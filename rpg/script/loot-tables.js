@@ -19,8 +19,9 @@ export function rollLoot(table,player,items,random=Math.random){
 }
 export function pruneLoot(scene,now){scene.objects=scene.objects.filter(o=>!o.monsterLoot||(!o.collected&&o.expiresAt>now));}
 export function dropMonsterLoot(game,enemy,now,random=Math.random){
- if(enemy.dummy||!enemy.def.lootTable||!Object.hasOwn(game.world.lootTables??{},enemy.def.lootTable))return [];
- const scene=game.scene,world=game.world,drops=rollLoot(world.lootTables?.[enemy.def.lootTable],game.player,world.items,random);
+ if(enemy.dummy)return [];
+ const scene=game.scene,world=game.world,drops=rollLoot(Object.hasOwn(world.lootTables??{},enemy.def.lootTable)?world.lootTables[enemy.def.lootTable]:null,game.player,world.items,random);
+ if(enemy.boss&&game.fisherQuest?.stage===3&&!drops.some(d=>d.id==="broken_fishing_rod"))drops.unshift({id:"broken_fishing_rod",quantity:1});
  if(!drops.length)return [];
  pruneLoot(scene,now);const x=enemy.x/scene.tileSize-.5,y=enemy.y/scene.tileSize-.5;
  const placed=new Map();let count=scene.objects.filter(o=>o.monsterLoot&&!o.collected).length;
@@ -39,4 +40,4 @@ export function dropMonsterLoot(game,enemy,now,random=Math.random){
 }
 export async function readLootDefaults(){const r=await fetch(new URL("../json/loot-tables.json",import.meta.url));if(!r.ok)throw Error("Loot definitions unavailable");return r.json();}
 export async function loadLootTables(items,strict=false){const [defaults,docs]=await Promise.all([readLootDefaults(),strict?readRpgCollection("rpgLootTables"):optionalRpgCollection("rpgLootTables")]);const out={...defaults};for(const [id,d] of Object.entries(docs))if(validLootTable(id,d.table,items))out[id]=d.table;return out;}
-export async function loadQuestKeys(){const docs=await readRpgCollection("rpgQuestKeys");return Object.fromEntries(Object.entries(docs).filter(([id,d])=>validLootId(id)&&typeof d.name==="string"&&d.name.length>0&&d.name.length<=60).map(([id,d])=>[id,d.name]));}
+export async function loadQuestKeys(){const docs=await readRpgCollection("rpgQuestKeys");return Object.fromEntries([["fishermens_lost_rod","Fishermen’s Lost Rod"],...Object.entries(docs).filter(([id,d])=>validLootId(id)&&typeof d.name==="string"&&d.name.length>0&&d.name.length<=60).map(([id,d])=>[id,d.name])]);}

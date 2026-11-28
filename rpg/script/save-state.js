@@ -9,7 +9,7 @@ export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const inDungeon=p.mapId===DUNGEON_ID,exit=w.returnPoints[DUNGEON_ID];
   return {
     position:{x:inDungeon?(exit.x+.5)*w.tileSize:Math.round(p.x*100)/100,y:inDungeon?(exit.y+.5)*w.tileSize:Math.round(p.y*100)/100,facing:p.facing,mapId:inDungeon?"outside":validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
-    bank:game.bank,fisherQuest:game.fisherQuest,
+    bank:game.bank,fisherQuest:game.fisherQuest,pickupRemaining:Object.fromEntries(w.objects.filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
     messages:game.messages.snapshot(),
     shopPurchases:game.shopPurchases??{},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
@@ -61,6 +61,7 @@ export function restoreSave(game,state){
   if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r)removeRock(w,r,entry.collected===true);}
   const collected=new Set(Array.isArray(state.collected)?state.collected:[]);
   for(const obj of [...w.objects,...Object.values(w.interiors??{}).flatMap(s=>s.objects)])if(["pickup","chest"].includes(obj.type)&&collected.has(obj.id))obj.collected=true;
+  for(const o of w.objects){const n=state.pickupRemaining?.[o.id];if(o.type==="pickup"&&!o.collected&&Number.isInteger(n)&&n>0&&n<=o.quantity)o.quantity=n;}
   if(validGameTime(pos?.gameMinutes))game.clock.minutes=pos.gameMinutes;
   const mapId=validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);
   if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}

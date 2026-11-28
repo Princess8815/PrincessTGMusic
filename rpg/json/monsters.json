@@ -29,6 +29,9 @@
     "color": "#3f947a",
     "aggressive": true,
     "aggroRange": 180,
-    "lootTable": "giant_slime"
+    "lootTable": "giant_slime",
+    "jumpDamage": 6,
+    "jumpWarning": 1250,
+    "jumpCooldown": 6000
   }
 }

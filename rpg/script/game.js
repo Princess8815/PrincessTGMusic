@@ -147,7 +147,7 @@ export class VillageGame {
   }
   leave() {
     if(this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
-    if(this.scene?.dungeon){this.notify("Leave the dungeon through its entrance first.");return;}
+    if(this.world&&this.player&&this.scene?.dungeon){this.notify("Leave the dungeon through its entrance first.");return;}
     if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
     this.workQueue.cancel("");
@@ -205,7 +205,7 @@ export class VillageGame {
     this.audio.playEffect("select");
   }
   keyDown(event) {
-    if(!this.active||!this.world||this.saves?.deathPending||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
+    if(!this.active||!this.world||(this.saves?.deathPending||this.saves?.bankPending)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
     const key=event.key.toLowerCase(),action=this.controls.action(key);
     const panels={messages:["messages-dialog",()=>this.messages.toggle()],map:["map-dialog",()=>this.mapHUD.toggle()],skills:["skills-dialog",()=>this.toggleSkills()],inventory:["inventory-dialog",()=>this.toggleInventory()]};

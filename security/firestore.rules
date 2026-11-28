@@ -50,7 +50,7 @@ service cloud.firestore {
       function validMonster(s) {
         return s is map
           && s.keys().hasAll(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange'])
-          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense','lootTable'])
+          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense','lootTable','jumpDamage','jumpWarning','jumpCooldown'])
           && s.name is string && s.name.size() >= 1 && s.name.size() <= 40
           && s.appearance in ['slime','beetle','spirit']
           && s.color is string && s.color.matches('^#[0-9a-fA-F]{6}$')
@@ -67,7 +67,10 @@ service cloud.firestore {
           && s.aggroRange is int && s.aggroRange >= 48 && s.aggroRange <= 384
           && (!s.keys().hasAny(['equipmentAttack']) || (s.equipmentAttack is int && s.equipmentAttack >= 0 && s.equipmentAttack <= 10000))
           && (!s.keys().hasAny(['equipmentStrength']) || (s.equipmentStrength is int && s.equipmentStrength >= 0 && s.equipmentStrength <= 10000))
-          && (!s.keys().hasAny(['equipmentDefense']) || (s.equipmentDefense is int && s.equipmentDefense >= 0 && s.equipmentDefense <= 10000));
+          && (!s.keys().hasAny(['equipmentDefense']) || (s.equipmentDefense is int && s.equipmentDefense >= 0 && s.equipmentDefense <= 10000))
+          && (!s.keys().hasAny(['jumpDamage']) || (s.jumpDamage is int && s.jumpDamage >= 0 && s.jumpDamage <= 10000))
+          && (!s.keys().hasAny(['jumpWarning']) || (s.jumpWarning is int && s.jumpWarning >= 0 && s.jumpWarning <= 10000))
+          && (!s.keys().hasAny(['jumpCooldown']) || (s.jumpCooldown is int && s.jumpCooldown >= 0 && s.jumpCooldown <= 10000));
       }
       allow get, list: if true;
       allow create, update: if isStaff()
@@ -204,12 +207,13 @@ service cloud.firestore {
           && d.updatedAt == request.time
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest'])
+            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining'])
             && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp','tinderbox'])))
             && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
             && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
             && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
             && (!s.keys().hasAny(['bank']) || (s.bank is map && s.bank.keys().hasOnly(['capacity','stacks']) && s.bank.capacity is int && s.bank.capacity >= 100 && s.bank.capacity <= 500 && (s.bank.capacity - 100) % 25 == 0 && s.bank.stacks is map && s.bank.stacks.size() <= s.bank.capacity))
+            && (!s.keys().hasAny(['pickupRemaining']) || (s.pickupRemaining is map && s.pickupRemaining.size() <= 2000))
             && (!s.keys().hasAny(['fisherQuest']) || (s.fisherQuest is map && s.fisherQuest.keys().hasOnly(['stage','kills']) && s.fisherQuest.stage is int && s.fisherQuest.stage >= 0 && s.fisherQuest.stage <= 7 && s.fisherQuest.kills is int && s.fisherQuest.kills >= 0 && s.fisherQuest.kills <= 5))
             && s.position is map && s.stats is map && s.skills is map
             && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking'])
