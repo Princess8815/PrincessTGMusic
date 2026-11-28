@@ -56,7 +56,14 @@ export class Inventory {
   }
   select(index) {
     if(!this.isUnlocked(index)||index>=HOTBAR_SLOTS)return false;
-    this.selected=index;this.inspected=index;this.render();this.onSelect?.();return true;
+    this.selected=index;this.inspected=index;this.updateSelection();this.onSelect?.();return true;
+  }
+  updateSelection(){
+    for(const [parent,selected] of [[this.element,this.selected],[this.grid,this.inspected]])for(const [index,button] of [...parent.children].entries()){
+      const active=this.isUnlocked(index)&&index===selected;button.classList.toggle("selected",active);button.setAttribute("aria-pressed",String(active));
+    }
+    this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);
+    this.renderInspection();
   }
   describe(index) {
     if(!this.isUnlocked(index))return "Locked";
@@ -66,7 +73,7 @@ export class Inventory {
   inspect(index) {
     if(!this.isUnlocked(index))return;
     if(index<HOTBAR_SLOTS){this.select(index);return;}
-    this.inspected=index;this.render();
+    this.inspected=index;this.updateSelection();
   }
   open() {
     this.inspected=this.selected;
@@ -105,6 +112,9 @@ export class Inventory {
     this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);
     this.grid.replaceChildren(...Array.from({length:SLOT_COUNT},(_,i)=>this.makeSlot(i,true)));
     this.capacityLabel.textContent=this.unlockedSlots+" / "+SLOT_COUNT+" slots unlocked";
+    this.renderInspection();
+  }
+  renderInspection(){
     const inspected=this.slots[this.inspected],item=inspected?this.items[inspected.id]:null;
     this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected);
     this.equipButton.disabled=!item?.equipmentSlot;this.equipButton.textContent=item?.equipmentSlot?"Equip "+item.name:"Equip selected item";

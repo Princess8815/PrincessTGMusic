@@ -1,4 +1,3 @@
-import {statSummary} from "./item-stats.js";
 import {COMBAT_GROUPS,STAT_SHORT,combatTotals,appendStatSection} from "./equipment-stats.js";
 // The loadout is the single source of truth for worn gear and the five tool slots.
 export const TOOL_TYPES=["sword","hatchet","pickaxe","hoe","watering_can"];
@@ -83,7 +82,6 @@ export class EquipmentHUD {
       this.selectedSlot=type;
       if(isTool&&item)this.tools.selectType(type);else this.render();
     });
-    button.addEventListener("dblclick",()=>{if(item)this.onUnequip(type);});
     return button;
   }
   render(){
