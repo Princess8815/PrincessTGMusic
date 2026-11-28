@@ -189,3 +189,5 @@ body.in-game { overflow:hidden; }
 .bank-shell .bank-deposit-all{width:100%;margin-top:.65rem;background:#28585b!important;border-color:#d7ba80!important;font-weight:700;}
 .bank-hint,.bank-empty,.bank-status{font-size:.78rem;margin:.3rem 0;color:#dce9ce;line-height:1.4}.bank-status{min-height:1.3em;color:#ffe098}.bank-empty[hidden]{display:none}
 @media(max-width:600px){.bank-columns{grid-template-columns:1fr}.bank-grid{max-height:35dvh}.bank-inventory-grid{grid-template-columns:repeat(10,minmax(0,1fr))}.bank-slot-icon{font-size:clamp(.8rem,4vw,1.4rem)}.bank-toolbar select{flex:1}.bank-bag{padding:.4rem}}
+
+.weather-dialog{width:min(95vw,800px);max-height:90dvh;overflow:auto}.weather-dialog select{max-width:100%;background:#102c30;color:#fff1cf;padding:.5rem;border:1px solid #72968b;border-radius:5px}.forecast-row{display:grid;grid-template-columns:1.35fr .85fr 1.1fr .6fr .6fr 1fr;gap:.45rem;padding:.6rem .35rem;border-bottom:1px solid #72968b55;font-size:clamp(.64rem,2vw,.85rem);align-items:center}.forecast-head{font-weight:bold;color:#ffe098}#weather-now{padding:.7rem;background:#102c30;border-radius:6px;color:#ffe098}

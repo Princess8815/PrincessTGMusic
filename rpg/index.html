@@ -40,7 +40,7 @@
     <canvas id="world-canvas" tabindex="0" aria-label="Top-down village map. Use WASD or arrow keys to move, E to interact, T to switch tools, I for inventory, K for skills, M for maps."></canvas>
     <header class="game-hud">
       <div class="game-hud-left">
-      <div class="location-panel"><span class="game-kicker">Willowfin region</span><h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span></p></div>
+      <div class="location-panel"><span class="game-kicker" id="rpg-climate-region">Willowfin Region · Moderate</span><h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span></p></div>
       <div class="rpg-calendar" aria-label="Game calendar and time"><span id="rpg-game-date">Spring · Tuesday, March 20, 2001</span><strong id="rpg-game-time">6:00 AM</strong></div>
       <p id="rpg-xp-event" class="rpg-xp-event" hidden></p>
       <p id="rpg-save-status" class="rpg-save-status" role="status">Loading save…</p>
@@ -55,7 +55,7 @@
         </div>
       </section>
       </div>
-      <div class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
+      <div class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
     </header>
     <div id="dummy-damage" class="dummy-damage" role="status" hidden></div>
     <p id="dungeon-loot" class="dungeon-loot" hidden></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard at-risk loot</button>
@@ -90,6 +90,7 @@
     <div class="npc-dialogue-body"><canvas id="npc-dialogue-portrait" width="112" height="112" aria-hidden="true"></canvas><p id="npc-dialogue-text" aria-live="polite"></p></div>
     <div id="npc-dialogue-choices" class="npc-dialogue-choices" aria-label="Conversation choices"></div>
   </dialog>
+  <dialog id="weather-dialog" class="game-dialog weather-dialog" aria-labelledby="weather-title"><div class="inventory-header"><h2 id="weather-title">Regional weather forecast</h2><button type="button" id="weather-close">Close</button></div><label>Region <select id="weather-region"></select></label><p id="weather-now"></p><p>Next 72 game hours · 6-hour periods</p><div class="forecast-row forecast-head"><span>Date</span><span>From</span><span>Weather</span><span>Temp</span><span>Precip.</span><span>Wind</span></div><div id="weather-forecast"></div></dialog>
   <dialog id="map-dialog" class="game-dialog rpg-map-dialog" aria-labelledby="rpg-map-title">
     <div class="inventory-header"><h2 id="rpg-map-title">Area map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
     <div class="rpg-map-tabs" role="group" aria-label="Map type"><button type="button" id="rpg-area-map" aria-pressed="true">Area map</button><button type="button" id="rpg-world-map" aria-pressed="false">World map</button></div>

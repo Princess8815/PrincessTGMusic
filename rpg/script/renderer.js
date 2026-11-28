@@ -15,7 +15,7 @@ export class WorldRenderer {
     if (this.canvas.width!==w||this.canvas.height!==h) {this.canvas.width=w;this.canvas.height=h;}
     this.width=rect.width;this.height=rect.height;this.dpr=dpr;
   }
-  draw(world,player,time) {
+  draw(world,player,time,weather=null) {
     this.resize();
     const c=this.ctx,t=world.tileSize,w=this.width,h=this.height;
     const mapW=world.width*t,mapH=world.height*t;
@@ -51,6 +51,16 @@ export class WorldRenderer {
     for(const enemy of world.enemies??[])if(enemy.hp>0)foreground.push({y:enemy.y+8,draw:()=>{if(enemy.boss){c.save();c.translate(enemy.x,enemy.y-(enemy.jump?55:0));c.scale(1.8,1.8);c.translate(-enemy.x,-enemy.y);this.drawMonster(c,enemy,time,player);c.restore();}else this.drawMonster(c,enemy,time,player);}});
     foreground.push({y:player.y+9,draw:()=>{const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit:"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
+    c.restore();if(weather)this.drawWeather(c,w,h,time,weather);
+  }
+  drawWeather(c,w,h,time,weather){
+    const condition=weather.condition,hour=(weather.minutes%1440)/60,night=hour<5||hour>=20;
+    c.save();if(night){c.fillStyle="#15294b58";c.fillRect(0,0,w,h);}
+    if(["Cloudy","Rain","Storm","Snow"].includes(condition)){c.fillStyle=condition==="Storm"?"#25364859":"#64768d26";c.fillRect(0,0,w,h);}
+    const density=Math.min(250,Math.max(35,Math.floor(w*h/4500)));
+    if(condition==="Rain"||condition==="Storm"){c.strokeStyle=condition==="Storm"?"#c5d6efaa":"#c5dcf078";c.lineWidth=1.3;const speed=condition==="Storm"?620:420,wind=weather.wind*2;c.beginPath();for(let i=0;i<density*(condition==="Storm"?2:1);i++){const x=((noise(i,4)*w+time*wind)%w+w)%w,y=(noise(i,9)*h+time*speed)%h;c.moveTo(x,y);c.lineTo(x+wind/9,y+15);}c.stroke();if(condition==="Storm"&&Math.sin(time*1.37)> .998){c.fillStyle="#e8efff69";c.fillRect(0,0,w,h);}}
+    if(condition==="Snow"){c.fillStyle="#f2f8ffcd";for(let i=0;i<density;i++){const x=((noise(i,3)*w+time*weather.wind*.6+Math.sin(time+i)*10)%w+w)%w,y=(noise(i,7)*h+time*(18+noise(i,8)*22))%h;c.beginPath();c.arc(x,y,1+noise(i,5)*1.6,0,Math.PI*2);c.fill();}}
+    if(condition==="Fog"){c.fillStyle="#d8e6e34b";c.fillRect(0,0,w,h);for(let i=0;i<4;i++){const x=((time*12+i*w*.4)%(w+350))-175,gradient=c.createRadialGradient(x,h*(.2+i*.18),5,x,h*(.2+i*.18),Math.max(120,w*.45));gradient.addColorStop(0,"#e2ede773");gradient.addColorStop(1,"#e2ede700");c.fillStyle=gradient;c.fillRect(0,0,w,h);}}
     c.restore();
   }
   drawAttack(c,p,a,q){

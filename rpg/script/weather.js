@@ -1,0 +1,30 @@
+import {calendarAt,formatTime} from "./calendar.js";
+import {playerRegion} from "./geography.js";
+export const WEATHER=["Clear","Cloudy","Rain","Fog","Storm","Snow"];
+// Temperature baselines in Celsius by season, and chance of a wet weather front.
+const profiles={Moderate:{temps:[12,24,13,-2],wet:.36},Tropical:{temps:[27,30,28,26],wet:.62},Arid:{temps:[23,37,25,14],wet:.09},Mediterranean:{temps:[18,29,19,10],wet:.25},Cold:{temps:[3,15,4,-15],wet:.40},Polar:{temps:[-12,2,-9,-28],wet:.30}};
+const seasons=["Spring","Summer","Autumn","Winter"];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function rng(seed,n){let h=2166136261;for(const ch of String(seed)+":"+n){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);return ((h^(h>>>16))>>>0)/4294967296;}
+export function regionalWeather(region,minutes){
+ const id=region.id??"willowfin",profile=profiles[region.climate]??profiles.Moderate,day=Math.floor(minutes/1440),block=Math.floor(minutes/360),hour=(minutes%1440)/60;
+ const season=calendarAt(minutes).season,seasonIndex=seasons.indexOf(season),base=profile.temps[seasonIndex]??12;
+ const wetness=.65*rng(id+":front",day)+.35*rng(id+":front",day-1),local=rng(id+":period",block),wet=wetness>1-profile.wet;
+ const temp=Math.round(base+Math.sin((hour-9)*Math.PI/12)*5+(rng(id+":temp",day)-.5)*9+(wet?-2:1)),cloud=wet||local>.65;
+ let condition=wet?(temp<=0?"Snow":local>.78?"Storm":"Rain"):hour<9&&local>.8&&temp>0?"Fog":cloud?"Cloudy":"Clear";
+ if(condition==="Storm"&&region.climate==="Polar")condition="Snow";
+ const wind=Math.round((condition==="Storm"?32:condition==="Rain"||condition==="Snow"?12:5)+rng(id+":wind",block)*(condition==="Storm"?30:15));
+ const rainChance=condition==="Rain"||condition==="Storm"||condition==="Snow"?Math.round(75+local*24):condition==="Cloudy"?Math.round(15+local*20):Math.round(local*12);
+ const humidity=Math.round(clamp((wet?78:region.climate==="Arid"?25:50)+local*18,10,99));
+ return {condition,temp,wind,windDirection:["N","NE","E","SE","S","SW","W","NW"][Math.floor(rng(id+":direction",block)*8)],humidity,rainChance,region,minutes};
+}
+export function weatherForPlayer(world,p,minutes){return regionalWeather(playerRegion(world,p),minutes);}
+export function forecast(region,minutes,days=3){const start=Math.floor(minutes/360)*360;return Array.from({length:days*4},(_,i)=>regionalWeather(region,start+i*360+180));}
+export const FISH_WEATHER_DIFFICULTY={Clear:0,Cloudy:0,Rain:-1,Fog:1,Storm:2,Snow:1};
+export const WEATHER_ICONS={Clear:"☀",Cloudy:"☁",Rain:"☂",Fog:"≋",Storm:"ϟ",Snow:"❄"};
+export class WeatherHUD{
+ constructor(game){this.game=game;this.dialog=document.getElementById("weather-dialog");this.label=document.getElementById("rpg-weather");this.region=document.getElementById("rpg-climate-region");this.select=document.getElementById("weather-region");this.body=document.getElementById("weather-forecast");this.now=document.getElementById("weather-now");this.select.onchange=()=>this.draw();document.getElementById("weather-open").onclick=()=>{if(!game.active||!game.world||document.querySelector("dialog[open]"))return;game.clearKeys();this.select.replaceChildren(...Object.entries(game.world.geography.regions).map(([id,r])=>{const o=document.createElement("option");o.value=id;o.textContent=r.name+" ("+r.climate+")";return o;}));this.select.value=playerRegion(game.world,game.player).id;this.draw();this.dialog.showModal();};document.getElementById("weather-close").onclick=()=>this.close();this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});}
+ close(){if(this.dialog.open)this.dialog.close();}
+ update(w,indoors){const text=(indoors?"Outside: ":"")+WEATHER_ICONS[w.condition]+" "+w.condition+" · "+w.temp+"°C";if(this.label.textContent!==text)this.label.textContent=text;const name=w.region.name+" · "+w.region.climate;if(this.region.textContent!==name)this.region.textContent=name;}
+ draw(){const g=this.game,id=this.select.value,r={id,...g.world.geography.regions[id]},m=g.clock.minutes,w=regionalWeather(r,m);this.now.textContent=w.condition+" · "+w.temp+"°C · Wind "+w.windDirection+" "+w.wind+" km/h · Humidity "+w.humidity+"%";this.body.replaceChildren();for(const entry of forecast(r,m)){const c=calendarAt(entry.minutes),row=document.createElement("div");row.className="forecast-row";for(const s of [c.weekday+" "+c.month+" "+c.date,formatTime(Math.floor(entry.minutes/360)*360%1440),WEATHER_ICONS[entry.condition]+" "+entry.condition,entry.temp+"°C",entry.rainChance+"%",entry.windDirection+" "+entry.wind+" km/h"]){const span=document.createElement("span");span.textContent=s;row.append(span);}this.body.append(row);}}
+}

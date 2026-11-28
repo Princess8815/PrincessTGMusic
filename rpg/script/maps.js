@@ -1,4 +1,5 @@
 // Maps read the actual current tile data, including trees removed by the player.
+import {regionAtTile} from "./geography.js";
 import {QUEST_COLORS,questMarkers} from './quest-log.js';
 const COLORS={G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#536e3d",H:"#ad7977",R:"#89958d",F:"#c68f83",L:"#68985c",S:"#9a805b","#":"#785c4b",".":"#d6b68d",b:"#d483a2",J:"#777f87",D:"#e8d6a0"};
 export function mapBounds(world,scene,player,mode){
@@ -55,7 +56,7 @@ export class MapHUD{
   if(overview){
    for(const region of w.regions){
     ctx.strokeStyle="#fff1cc";ctx.lineWidth=1.5;ctx.strokeRect((region.startX??0)*size+.75,region.startY*size+.75,((region.endX??w.width)-(region.startX??0))*size-1.5,(region.endY-region.startY)*size-1.5);
-    label(region.name,((region.startX??0)+(region.endX??w.width))*size/2,(region.startY+region.endY)*size/2);
+    label(region.name,((region.startX??0)+(region.endX??w.width))*size/2,(region.startY+region.endY)*size/2);const gRegion=regionAtTile(w,region.startX,region.startY);label(gRegion.name,((region.startX??0)+(region.endX??w.width))*size/2,(region.startY+region.endY)*size/2+17);
    }
   }else{ctx.strokeStyle="#fff1cc";ctx.lineWidth=2;ctx.strokeRect(1,1,width-2,height-2);}
   const pos=overview&&g.player.mapId!=="outside"?g.world.returnPoints[g.player.mapId]:null;

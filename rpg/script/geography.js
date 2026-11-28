@@ -1,0 +1,21 @@
+import {optionalRpgCollection} from "./monster-config.js";
+export const CLIMATES=["Moderate","Tropical","Arid","Mediterranean","Cold","Polar"];
+export const WATER_TYPES=["River","Pond","Lake","Ocean","Swamp","Stream"];
+export const PERIODS=["Morning","Noon","Night"];
+export const AREA_IDS=["farm","village","south","mines","slime-meadow"];
+export const DEFAULT_GEOGRAPHY={regions:{willowfin:{name:"Willowfin Region",climate:"Moderate"}},areas:Object.fromEntries(AREA_IDS.map(id=>[id,{region:"willowfin",water:"River"}])),waterTiles:{}};
+const validId=id=>typeof id==="string"&&/^[a-z0-9_-]{1,40}$/.test(id)&&!["__proto__","constructor","prototype"].includes(id);
+export function validGeography(g,world){
+ if(!g||!g.regions||!g.areas||!g.waterTiles||Object.keys(g.regions).length<1||Object.keys(g.regions).length>30||Object.keys(g.waterTiles).length>2000)return false;
+ if(!Object.entries(g.regions).every(([id,r])=>validId(id)&&typeof r?.name==="string"&&r.name.trim().length>0&&r.name.length<=60&&CLIMATES.includes(r.climate)))return false;
+ if(!world.regions.every(a=>Object.hasOwn(g.areas,a.id)&&Object.hasOwn(g.regions,g.areas[a.id]?.region)&&WATER_TYPES.includes(g.areas[a.id]?.water)))return false;
+ return Object.entries(g.waterTiles).every(([key,type])=>{const m=/^([a-z0-9_-]+):(\d+),(\d+)$/.exec(key);if(!m||!WATER_TYPES.includes(type))return false;const a=world.regions.find(a=>a.id===m[1]),x=Number(m[2]),y=Number(m[3]);return !!a&&x<a.endX-a.startX&&y<a.endY-a.startY&&world.tiles[y+a.startY]?.[x+a.startX]==="W";});
+}
+export function defaultGeography(world){const g=structuredClone(DEFAULT_GEOGRAPHY);for(const a of world.regions)g.areas[a.id]??={region:"willowfin",water:"River"};const village=world.regions.find(a=>a.id==="village");if(village)for(let y=village.startY;y<village.endY;y++)for(let x=village.startX+30;x<village.endX;x++)if(world.tiles[y]?.[x]==="W")g.waterTiles["village:"+(x-village.startX)+","+(y-village.startY)]="Pond";return g;}
+export async function loadGeography(world){const docs=await optionalRpgCollection("rpgGeography"),g=docs.world?.config;return validGeography(g,world)?g:defaultGeography(world);}
+export function areaAt(world,x,y){return world.regions.find(a=>x>=a.startX&&x<a.endX&&y>=a.startY&&y<a.endY);}
+export function regionAtTile(world,x,y){const area=areaAt(world,x,y),g=world.geography??DEFAULT_GEOGRAPHY,assignment=g.areas[area?.id],id=assignment?.region??"willowfin";return {id,...(g.regions[id]??DEFAULT_GEOGRAPHY.regions.willowfin),area};}
+export function playerRegion(world,p){const pos=p.mapId&&p.mapId!=="outside"?world.returnPoints?.[p.mapId]:null;return regionAtTile(world,pos?.x??p.x/world.tileSize,pos?.y??p.y/world.tileSize);}
+export function waterAt(world,x,y){const a=areaAt(world,x,y);if(!a||world.tiles[y]?.[x]!=="W")return null;const g=world.geography??DEFAULT_GEOGRAPHY,key=a.id+":"+(x-a.startX)+","+(y-a.startY);return {type:g.waterTiles[key]??g.areas[a.id]?.water??"River",region:regionAtTile(world,x,y),x,y};}
+export function nearbyWater(world,p){if(world.id!=="outside")return null;const t=world.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t),facing={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing],dirs=[[1,0],[-1,0],[0,1],[0,-1]];if(facing)dirs.unshift(facing);for(const [dx,dy] of dirs){const water=waterAt(world,x+dx,y+dy);if(water)return water;}return null;}
+export function periodAt(minutes){const h=Math.floor(minutes/60)%24;return h>=5&&h<11?"Morning":h>=11&&h<18?"Noon":"Night";}

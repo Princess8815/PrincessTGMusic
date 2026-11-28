@@ -4,6 +4,22 @@ service cloud.firestore {
 
   match /databases/{database}/documents {
 
+    match /rpgGeography/{id} {
+      allow get, list: if true;
+      allow create, update: if isStaff() && id == 'world'
+        && request.resource.data.keys().hasOnly(['config','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.config is map
+        && request.resource.data.config.keys().hasOnly(['regions','areas','waterTiles'])
+        && request.resource.data.config.regions is map
+        && request.resource.data.config.regions.size() >= 1
+        && request.resource.data.config.regions.size() <= 30
+        && request.resource.data.config.areas is map
+        && request.resource.data.config.areas.size() <= 100
+        && request.resource.data.config.waterTiles is map
+        && request.resource.data.config.waterTiles.size() <= 2000;
+      allow delete: if false;
+    }
     match /rpgLifeSkills/{id} {
       allow get, list: if true;
       allow create, update: if isStaff() && id.matches('^[a-z0-9_]{1,40}$')

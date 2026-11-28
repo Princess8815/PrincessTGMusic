@@ -7,14 +7,13 @@
       "xp": 12,
       "weight": 65,
       "difficulty": 1,
-      "start": 0,
-      "end": 0,
       "weather": [
         "Clear",
         "Rain",
         "Fog",
         "Storm",
-        "Snow"
+        "Snow",
+        "Cloudy"
       ],
       "seasons": [
         "Spring",
@@ -22,12 +21,23 @@
         "Autumn",
         "Winter"
       ],
-      "regions": [
-        "village"
-      ],
       "cookLevel": 1,
       "cookXp": 10,
-      "burn": 20
+      "burn": 20,
+      "climates": [
+        "Moderate"
+      ],
+      "waterTypes": [
+        "River",
+        "Pond",
+        "Lake",
+        "Stream"
+      ],
+      "periods": [
+        "Morning",
+        "Noon",
+        "Night"
+      ]
     },
     "trout": {
       "raw": "raw_trout",
@@ -36,12 +46,11 @@
       "xp": 25,
       "weight": 30,
       "difficulty": 4,
-      "start": 360,
-      "end": 1080,
       "weather": [
         "Clear",
         "Rain",
-        "Fog"
+        "Fog",
+        "Cloudy"
       ],
       "seasons": [
         "Spring",
@@ -49,12 +58,21 @@
         "Autumn",
         "Winter"
       ],
-      "regions": [
-        "village"
-      ],
       "cookLevel": 5,
       "cookXp": 20,
-      "burn": 30
+      "burn": 30,
+      "climates": [
+        "Moderate"
+      ],
+      "waterTypes": [
+        "River",
+        "Lake",
+        "Stream"
+      ],
+      "periods": [
+        "Morning",
+        "Noon"
+      ]
     },
     "salmon": {
       "raw": "raw_salmon",
@@ -63,8 +81,6 @@
       "xp": 40,
       "weight": 15,
       "difficulty": 6,
-      "start": 300,
-      "end": 720,
       "weather": [
         "Rain",
         "Fog"
@@ -73,12 +89,19 @@
         "Spring",
         "Autumn"
       ],
-      "regions": [
-        "village"
-      ],
       "cookLevel": 10,
       "cookXp": 35,
-      "burn": 35
+      "burn": 35,
+      "climates": [
+        "Moderate"
+      ],
+      "waterTypes": [
+        "River",
+        "Stream"
+      ],
+      "periods": [
+        "Morning"
+      ]
     }
   },
   "fire": {

@@ -1,4 +1,5 @@
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
+import {loadGeography} from "./geography.js";
 import {loadLife} from "./life-skills.js";
 import {loadLootTables} from "./loot-tables.js";
 import {loadMonsters,optionalRpgCollection} from "./monster-config.js";
@@ -84,7 +85,7 @@ export async function loadWorld({placements=true}={}) {
   world.interiors[DUNGEON_ID]=createDungeon(world);
   world.portals.push({x:eastX+12,y:farm.height+14,target:DUNGEON_ID,label:"Enter Slime Burrow"});
   world.objects.push({id:"slime-burrow-dirt",type:"dirt",x:eastX+12,y:farm.height+14});
-  const [monsters,placementDocs,lootTables]=await Promise.all([loadMonsters(),placements?optionalRpgCollection("rpgAreaPlacements"):Promise.resolve({}),loadLootTables(world.items)]);world.monsters=monsters;world.lootTables=lootTables;world.life=await loadLife(world.items);
+  const [monsters,placementDocs,lootTables]=await Promise.all([loadMonsters(),placements?optionalRpgCollection("rpgAreaPlacements"):Promise.resolve({}),loadLootTables(world.items)]);world.monsters=monsters;world.lootTables=lootTables;[world.life,world.geography]=await Promise.all([loadLife(world.items),loadGeography(world)]);
   if(placements)applyPlacements(world,placementDocs);world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
