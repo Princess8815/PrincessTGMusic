@@ -6,16 +6,24 @@ import {applyRockOverrides} from "./rock-system.js";
 import { loadTreeDefaults,readTreeOverrides } from "./tree-config.js";
 import { validHardness,applyHardnessOverrides,HARDNESS_MAX,validTreeXp,TREE_XP_MAX,validTreeLevel } from "./tree-system.js";
 const $=id=>document.getElementById(id);
-const content=$("rpg-tree-content"),status=$("rpg-tree-status"),rows=$("rpg-tree-rows"),save=$("rpg-tree-save"),search=$("rpg-tree-search"),category=$("rpg-resource-category");
+const content=$("rpg-tree-content"),status=$("rpg-tree-status"),save=$("rpg-tree-save"),search=$("rpg-tree-search");
+const resourceTabs=["tree","rock"].map(id=>({id,button:$("rpg-resource-tab-"+id),panel:$("rpg-resource-panel-"+id),rows:$(id==="tree"?"rpg-tree-rows":"rpg-rock-rows")}));
+let activeKind="tree";
 let allowed=false,generation=0,defaults={},baseline={},draft={},busy=false;
-function deny(message){generation++;allowed=false;busy=false;content.hidden=true;rows.replaceChildren();save.disabled=true;status.textContent=message;}
+function deny(message){generation++;allowed=false;busy=false;content.hidden=true;for(const tab of resourceTabs)tab.rows.replaceChildren();save.disabled=true;status.textContent=message;}
 const changed=(id)=>draft[id].hardness!==baseline[id].hardness||draft[id].xp!==baseline[id].xp||draft[id].requiredLevel!==baseline[id].requiredLevel||draft[id].paidRequired!==baseline[id].paidRequired;
 const valid=()=>Object.values(draft).every(t=>validHardness(t.hardness)&&validTreeXp(t.xp)&&validTreeLevel(t.requiredLevel)&&typeof t.paidRequired==="boolean");
-function updateSave(){save.disabled=!allowed||busy||!Object.keys(draft).some(changed)||!valid();}
+function updateSave(){
+  const edits=Object.keys(draft).filter(changed);
+  save.disabled=!allowed||busy||!edits.length||!valid();
+  $("rpg-resource-dirty").textContent=edits.length?edits.length+" unsaved resource change(s) across both tabs."+(valid()?"":" Correct invalid values before saving."):"";
+}
 function render(){
   if(!allowed)return;
   const query=search.value.toLowerCase().trim();
-  rows.replaceChildren(...Object.entries(defaults).filter(([id,t])=>(!category.value||t.kind===category.value)&&(id+" "+t.name+" "+t.kind).toLowerCase().includes(query)).map(([id,t])=>{
+  const rows=resourceTabs.find(t=>t.id===activeKind).rows;
+  for(const tab of resourceTabs)if(tab.id!==activeKind)tab.rows.replaceChildren();
+  rows.replaceChildren(...Object.entries(defaults).filter(([id,t])=>t.kind===activeKind&&(id+" "+t.name+" "+t.kind).toLowerCase().includes(query)).map(([id,t])=>{
     const tr=document.createElement("tr");
     const pic=document.createElement("td"),img=document.createElement("img");img.className="rpg-tree-preview";img.alt=t.name;img.src=new URL("../"+t.iconAsset,import.meta.url).href;pic.append(img);tr.append(pic);
     const name=document.createElement("td");name.textContent=t.name;tr.append(name);
@@ -44,7 +52,26 @@ async function load(){
 watchStaffRole(role=>{if(role!==true){deny(role===null?"Verifying staff access…":"Administrator access required.");return;}if(!allowed)void load();});
 $("admin-main-tab-rpg").addEventListener("click",()=>{if(!allowed)void load();});
 $("rpg-tree-refresh").addEventListener("click",()=>{if(!busy)void load();});
-search.addEventListener("input",render);category.addEventListener("change",render);
+function selectResourceTab(id,focus=false){
+  activeKind=id;
+  for(const tab of resourceTabs){
+    const selected=tab.id===id;
+    tab.button.setAttribute("aria-selected",String(selected));
+    tab.button.tabIndex=selected?0:-1;
+    tab.panel.hidden=!selected;
+    if(selected&&focus)tab.button.focus();
+  }
+  search.value="";render();
+}
+for(const [index,tab] of resourceTabs.entries()){
+  tab.button.addEventListener("click",()=>selectResourceTab(tab.id));
+  tab.button.addEventListener("keydown",e=>{
+    if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+    e.preventDefault();const next=e.key==="Home"?0:e.key==="End"?resourceTabs.length-1:(index+1)%resourceTabs.length;
+    selectResourceTab(resourceTabs[next].id,true);
+  });
+}
+search.addEventListener("input",render);
 $("rpg-tree-form").addEventListener("submit",async event=>{
   event.preventDefault();if(!allowed||busy||!valid())return;
   const changes=Object.entries(draft).filter(([id])=>changed(id));if(!changes.length)return;

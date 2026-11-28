@@ -1562,9 +1562,19 @@
     <p id="rpg-tree-status" role="status" aria-live="polite">Verifying staff access…</p>
     <div id="rpg-tree-content" hidden>
       <p>Configure trees and rocks: hardness, skill XP reward, required level, and paid membership. Changes affect fresh game sessions. Unplaced resource types are not automatically added to the map.</p>
-      <div class="rpg-item-filters"><label>Search resources<input type="search" id="rpg-tree-search" placeholder="Name or ID"></label><label>Resource type<select id="rpg-resource-category"><option value="">All resources</option><option value="tree">Trees</option><option value="rock">Rocks and ores</option></select></label><button type="button" id="rpg-tree-refresh">Reload settings</button></div>
+      <nav class="rpg-admin-tabs rpg-resource-tabs" role="tablist" aria-label="Resource categories">
+        <button type="button" id="rpg-resource-tab-tree" role="tab" aria-selected="true" aria-controls="rpg-resource-panel-tree" tabindex="0">Trees</button>
+        <button type="button" id="rpg-resource-tab-rock" role="tab" aria-selected="false" aria-controls="rpg-resource-panel-rock" tabindex="-1">Rocks</button>
+      </nav>
+      <div class="rpg-item-filters"><label>Search resources<input type="search" id="rpg-tree-search" placeholder="Name or ID"></label><button type="button" id="rpg-tree-refresh">Reload settings</button></div>
       <form id="rpg-tree-form">
-        <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Design</th><th scope="col">Resource</th><th scope="col">Skill</th><th scope="col">Hardness</th><th scope="col">XP per resource</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-tree-rows"></tbody></table></div>
+        <section id="rpg-resource-panel-tree" role="tabpanel" aria-labelledby="rpg-resource-tab-tree">
+          <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Design</th><th scope="col">Resource</th><th scope="col">Skill</th><th scope="col">Hardness</th><th scope="col">Woodcutting XP</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-tree-rows"></tbody></table></div>
+        </section>
+        <section id="rpg-resource-panel-rock" role="tabpanel" aria-labelledby="rpg-resource-tab-rock" hidden>
+          <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Design</th><th scope="col">Resource</th><th scope="col">Skill</th><th scope="col">Hardness</th><th scope="col">Mining XP</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-rock-rows"></tbody></table></div>
+        </section>
+        <p id="rpg-resource-dirty" role="status"></p>
         <button id="rpg-tree-save" type="submit" disabled>Save resource settings</button>
       </form>
     </div>
