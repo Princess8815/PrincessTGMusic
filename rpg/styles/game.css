@@ -97,3 +97,12 @@ body.in-game { overflow:hidden; }
 .skill-panel:hover .skill-tooltip,.skill-panel:focus-visible .skill-tooltip{display:block;}
 .skill-detail{min-height:2.5em;padding:.65rem;border-radius:6px;background:#153337;color:#ffe098;font-size:.85rem;}
 @media(max-width:600px){.skills-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.game-actions{flex-wrap:wrap;justify-content:flex-end;}}
+
+.rpg-xp-event,.rpg-save-status{margin:0;padding:.4rem .55rem;background:#173a3eea;border:1px solid #d7ba80;border-radius:7px;font-size:.7rem;color:#fff1cf;}
+.rpg-xp-event{background:#624b26;color:#ffe8a5;font-weight:700;}
+.rpg-save-status{border-color:#72968b;color:#dce9ce;}
+#rpg-save-options{display:grid;gap:.5rem;}
+#rpg-save-options p{margin:0;font-size:.8rem;}
+#rpg-save-options .menu-button{width:100%;}
+.rpg-reset-button{border-color:#d67f80!important;background:#653e46!important;color:#fff0f0!important;}
+#options-dialog{max-height:90dvh;overflow:auto;}

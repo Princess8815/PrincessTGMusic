@@ -5,6 +5,10 @@ import { Inventory } from "./inventory.js";
 import { ToolSlot } from "./tools.js";
 import { Equipment,EquipmentHUD } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
+import { SaveManager } from "./save-manager.js";
+import { restoreSave } from "./save-state.js";
+import { RpgMembership } from "./membership.js";
+import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp } from "./skills.js";
 import { targetTree,chopTree } from "./tree-system.js";
 
@@ -23,6 +27,14 @@ export class VillageGame {
     this.terrain=document.getElementById("terrain-label");
     this.location=document.getElementById("map-name");
     this.vitals=new VitalsHUD();
+    this.membership=new RpgMembership();
+    this.xpEvent=null;this.eventBadge=document.getElementById("rpg-xp-event");
+    watchGlobalXp(event=>{this.xpEvent=event;}).catch(error=>console.warn("XP events unavailable",error));
+    this.saveOptions=document.getElementById("rpg-save-options");
+    this.resetButton=document.getElementById("rpg-reset-account");
+    this.resetButton.addEventListener("click",()=>void this.resetProgress());
+    document.getElementById("rpg-save-now").addEventListener("click",()=>void this.saves?.save());
+    document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.active)void this.saves?.save();});
     this.inventoryDialog=document.getElementById("inventory-dialog");
     this.skillsDialog=document.getElementById("skills-dialog");
     document.getElementById("open-skills").addEventListener("click",()=>this.toggleSkills());
@@ -38,7 +50,9 @@ export class VillageGame {
   }
   clearKeys() { this.keys.clear(); }
   async enter() {
-    if(this.active&&this.world) return;
+    if(this.entering||(this.active&&this.world)) return;
+    this.entering=true;
+    this.saveOptions.hidden=true;
     this.active=true;
     document.querySelector(".home").hidden=true;
     document.querySelector(".village").hidden=true;
@@ -49,7 +63,11 @@ export class VillageGame {
         this.loadPromise??=loadWorld();
         const world=await this.loadPromise;
         if(!this.world) {
+          this.saves=new SaveManager(this);
+          const saved=await this.saves.load();
+          if(!this.active){this.saves.dispose();return;}
           this.world=world;this.player=createPlayer(world);
+          Object.defineProperty(this.player,"paidMembership",{get:()=>this.membership.paid});
           this.skillsHUD=new SkillsHUD(this.player.skills);
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
@@ -62,22 +80,27 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools);
+          restoreSave(this,saved);
           document.getElementById("map-name").textContent=world.name;
         }
       }
       if(!this.active) return;
       this.vitals.render(this.player.stats);
+      this.saveOptions.hidden=false;this.saves.start();
       this.loading.hidden=true;this.canvas.focus();
       this.notify("Follow the north path to your house and farm.");
       this.lastTime=performance.now();
       if(this.frame===null) this.frame=requestAnimationFrame(time=>this.tick(time));
     } catch(error) {
-      this.loadPromise=null;
-      console.error("Could not load RPG map",error);
-      if(this.active) {this.loadingMessage.textContent="Could not load village. Try again.";this.retry.hidden=false;}
-    }
+      this.loadPromise=null;this.saves?.dispose();this.world=null;
+      console.error("Could not load RPG map or save",error);
+      if(this.active) {this.loadingMessage.textContent="Could not load village or saved progress. Try again.";this.retry.hidden=false;}
+    }finally{this.entering=false;}
   }
   leave() {
+    if(this.saves?.resetting)return;
+    if(this.world){void this.saves?.save();this.saves?.stop();}
+    this.saveOptions.hidden=true;
     this.active=false;this.clearKeys();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
@@ -86,6 +109,14 @@ export class VillageGame {
     document.querySelector(".home").hidden=false;document.querySelector(".village").hidden=false;
     document.getElementById("play-button").focus();
   }
+  async resetProgress(){
+    if(!this.active||!this.saves||this.saves.resetting)return;
+    if(!confirm("Reset all Axolotl RPG progress? Skills, inventory, tools and world progress will be reset. Your website account and collectibles will not change. This cannot be undone."))return;
+    this.clearKeys();this.resetButton.disabled=true;
+    const ok=await this.saves.reset();
+    if(ok)location.reload();else this.resetButton.disabled=false;
+  }
+  gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
   paused() { return document.hidden||Boolean(document.querySelector("dialog[open]")); }
   toggleInventory(){
     if(!this.active||!this.inventory||document.querySelector("dialog[open]:not(#inventory-dialog)"))return;
@@ -122,13 +153,14 @@ export class VillageGame {
   notify(text) { this.message.textContent=text;this.messageUntil=performance.now()+3500; }
   interact() {
     const tree=targetTree(this.world,this.player);
+    if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership){this.notify("Paid membership required to chop this tree.");return;}
     if(tree&&this.player.tool?.toolType==="hatchet"){
       const result=chopTree(this.world,this.player,tree);
       if(!result.ok){this.notify(result.reason);return;}
       this.audio.playEffect(result.felled?"tree-fall":"chop");
       this.vitals.render(this.player.stats);
       if(result.felled){
-        const gain=awardXp(this.player.skills,"woodcutting",result.xp);
+        const gain=this.gainXp("woodcutting",result.xp);
         this.skillsHUD.render();
         const xpText=gain?" +"+gain.amount+" Woodcutting XP":"";
         const levelText=gain?.leveledUp?" · Level "+gain.level+"!":"";
@@ -163,9 +195,13 @@ export class VillageGame {
     const object=nearestObject(this.world,this.player);
     const tree=targetTree(this.world,this.player);
     this.prompt.hidden=!object&&!tree;
-    if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
+    if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
+    else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
     else if(object)this.prompt.textContent="E · "+(object.type==="sign"?"Read sign":object.type==="npc"?"Talk":object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
     else if(tree)this.prompt.textContent="T · Equip hatchet";
+    const event=eventState(this.xpEvent);
+    this.eventBadge.hidden=!event.active;
+    if(event.active){const label=eventLabel(this.xpEvent);if(this.eventBadge.textContent!==label)this.eventBadge.textContent=label;}
     if(now>this.messageUntil)this.message.textContent="";
     this.frame=requestAnimationFrame(time=>this.tick(time));
   }

@@ -1,0 +1,49 @@
+import { levelForXp } from "./skills.js";
+import { canOccupy } from "./world.js";
+export function captureSave(game){
+  const {player:p,inventory:i,world:w,tools}=game;
+  return {
+    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing},
+    stats:{health:p.stats.health,stamina:p.stats.stamina},
+    skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
+    inventory:{slots:i.slots.map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
+    equipment:structuredClone(p.equipment.slots),activeTool:tools.currentType,
+    trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),
+    felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
+    collected:w.objects.filter(o=>o.collected&&!o.id.startsWith("tree-drop-")).map(o=>o.id)
+  };
+}
+const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
+export function restoreSave(game,state){
+  if(!state||typeof state!=="object")return;
+  const {player:p,inventory:i,world:w,tools}=game;
+  for(const [id,skill] of Object.entries(p.skills)){
+    const xp=state.skills?.[id];if(Number.isSafeInteger(xp)&&xp>=0){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
+  }
+  p.stats.health=bounded(state.stats?.health,0,p.stats.maxHealth,p.stats.health);
+  p.stats.stamina=bounded(state.stats?.stamina,0,p.stats.maxStamina,p.stats.stamina);
+  if([10,20,30].includes(state.inventory?.unlockedSlots))i.unlockedSlots=state.inventory.unlockedSlots;
+  if(Array.isArray(state.inventory?.slots))for(let index=0;index<i.unlockedSlots;index++){
+    const slot=state.inventory.slots[index];
+    if(slot&&Object.hasOwn(w.items,slot.id)&&w.items[slot.id].category!=="Tool"&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=99)i.slots[index]={id:slot.id,quantity:slot.quantity};
+  }
+  if(Number.isInteger(state.inventory?.selected)&&state.inventory.selected>=0&&state.inventory.selected<10)i.selected=i.inspected=state.inventory.selected;
+  for(const [slot,entry] of Object.entries(state.equipment??{}))if(entry&&p.equipment.accepts(slot,entry.id,entry.quantity))p.equipment.slots[slot]={id:entry.id,quantity:entry.quantity};
+  if(Array.isArray(state.trees))for(const entry of state.trees){
+    if(!entry)continue;const t=w.trees.get(entry.x+","+entry.y);
+    if(t&&!t.protected&&Number.isInteger(entry.remaining)&&entry.remaining>0)t.remaining=Math.min(t.maxHardness,entry.remaining);
+  }
+  if(Array.isArray(state.felled))for(const entry of state.felled){
+    if(!entry)continue;const t=w.trees.get(entry.x+","+entry.y);
+    if(!t||t.protected)continue;
+    const row=w.tiles[t.y];w.tiles[t.y]=row.slice(0,t.x)+"G"+row.slice(t.x+1);w.trees.delete(t.x+","+t.y);
+    w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});
+  }
+  const collected=new Set(Array.isArray(state.collected)?state.collected:[]);
+  for(const obj of w.objects)if(["pickup","chest"].includes(obj.type)&&collected.has(obj.id))obj.collected=true;
+  const pos=state.position;
+  if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(w,pos.x,pos.y,p.radius)){p.x=pos.x;p.y=pos.y;}
+  if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
+  tools.selectType(state.activeTool);
+  i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
+}

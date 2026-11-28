@@ -41,6 +41,8 @@
     <header class="game-hud">
       <div class="game-hud-left">
       <div class="location-panel"><span class="game-kicker">Willowfin region</span><h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p></div>
+      <p id="rpg-xp-event" class="rpg-xp-event" hidden></p>
+      <p id="rpg-save-status" class="rpg-save-status" role="status">Loading save…</p>
       <section class="player-vitals" aria-label="Player stats">
         <div class="vital-row">
           <label for="health-bar">Health</label><output id="health-value" for="health-bar">10 / 10</output>
@@ -116,6 +118,14 @@
         <input type="range" id="sound-volume" min="0" max="100" step="1" value="70">
       </div>
       <p class="audio-hint">Set either slider to 0% to mute that channel.</p>
+    </fieldset>
+    <fieldset id="rpg-save-options" class="audio-settings" hidden>
+      <legend>RPG progress</legend>
+      <p>Automatic saving every 30 seconds.</p>
+      <p id="rpg-options-save-status" role="status"></p>
+      <button type="button" id="rpg-save-now" class="menu-button">Save now</button>
+      <button type="button" id="rpg-reset-account" class="menu-button rpg-reset-button">Reset RPG account</button>
+      <p class="audio-hint">Resets RPG progress only. Website account, collectibles and Star Coins are unaffected.</p>
     </fieldset>
     <button class="menu-button primary" type="button" data-close="options-dialog">Done</button>
   </dialog>

@@ -10,11 +10,12 @@ service cloud.firestore {
       allow create, update: if isStaff()
         && treeId in ['regular', 'oak', 'birch', 'willow', 'maple', 'dark_oak', 'blood', 'magic', 'axolotl', 'pine', 'crystal', 'golden', 'cherry', 'frost', 'ancient']
         && request.resource.data.keys().hasAll(['hardness','updatedAt'])
-        && request.resource.data.keys().hasOnly(['hardness','woodcuttingXp','requiredLevel','updatedAt'])
+        && request.resource.data.keys().hasOnly(['hardness','woodcuttingXp','requiredLevel','paidRequired','updatedAt'])
         && request.resource.data.hardness is int
         && request.resource.data.hardness >= 1
         && request.resource.data.hardness <= 100000
         && (!request.resource.data.keys().hasAny(['woodcuttingXp']) || (request.resource.data.woodcuttingXp is int && request.resource.data.woodcuttingXp >= 0 && request.resource.data.woodcuttingXp <= 1000000))
+        && (!request.resource.data.keys().hasAny(['paidRequired']) || request.resource.data.paidRequired is bool)
         && (!request.resource.data.keys().hasAny(['requiredLevel']) || (request.resource.data.requiredLevel is int && request.resource.data.requiredLevel >= 1 && request.resource.data.requiredLevel <= 1000))
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
