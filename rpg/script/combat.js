@@ -21,7 +21,7 @@ export class Combat{
  nearest(){const g=this.game,p=g.player;if(p.mapId!=="outside")return null;const profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.world.enemies??[]){const dist=Math.hypot(e.x-p.x,e.y-p.y);if(e.hp>0&&dist<=d){best=e;d=dist;}}return best;}
  engage(enemy=this.nearest()){
   const g=this.game,p=g.player;if(!enemy||enemy.hp<=0||p.mapId!=="outside")return false;
-  if(!p.equipment.item("sword")||g.tools.currentType!=="sword"){g.notify("Switch to your equipped weapon with T.");return true;}
+  if(!p.equipment.item("sword")||g.tools.currentType!=="sword"){g.notify("Switch to your equipped weapon first.");return true;}
   if(Math.hypot(p.x-enemy.x,p.y-enemy.y)>combatProfile(p,p.combatStyle).range)return false;
   if(this.target===enemy){this.stop();g.notify("Combat stopped.");return true;}
   g.workQueue.cancel("");this.target=enemy;enemy.attackAt=this.time+SLIME.cooldown;this.hud.hidden=false;return true;

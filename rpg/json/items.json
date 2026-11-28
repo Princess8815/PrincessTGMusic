@@ -4387,5 +4387,14 @@
     "icon": "🪵",
     "source": "Production / general store",
     "status": "Available"
+  },
+  "cooked_shrimp": {
+    "name": "Cooked Shrimp",
+    "category": "Food",
+    "icon": "🍤",
+    "heal": 3,
+    "source": "General Store",
+    "status": "Available",
+    "maxStack": 99
   }
 }

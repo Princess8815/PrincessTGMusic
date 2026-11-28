@@ -6,7 +6,7 @@ import { canOccupy } from "./world.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;
   return {
-    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle},
+    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle,quickFood:p.quickFood??null},
     messages:game.messages.snapshot(),
     shopPurchases:game.shopPurchases??{},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
@@ -23,7 +23,7 @@ export function captureSave(game){
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
   game.messages.restore(state?.messages);
-  game.shopPurchases={};const purchases=state?.shopPurchases;if(Number.isSafeInteger(purchases?.day)){game.shopPurchases.day=purchases.day;for(const id of ["knife","thread","bucket","leather"])if(Number.isInteger(purchases[id])&&purchases[id]>=0)game.shopPurchases[id]=purchases[id];}
+  game.shopPurchases={};const purchases=state?.shopPurchases;if(Number.isSafeInteger(purchases?.day)){game.shopPurchases.day=purchases.day;for(const id of ["knife","thread","bucket","leather","cooked_shrimp"])if(Number.isInteger(purchases[id])&&purchases[id]>=0)game.shopPurchases[id]=purchases[id];}
   if(!state||typeof state!=="object")return;
   const {player:p,inventory:i,world:w,tools}=game;
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
@@ -32,6 +32,7 @@ export function restoreSave(game,state){
     const xp=state.skills?.[id];if(Number.isSafeInteger(xp)&&xp>=0){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
   }
   if(["attack","strength","defense"].includes(pos?.combatStyle))p.combatStyle=pos.combatStyle;
+  p.quickFood=w.items[pos?.quickFood]?.heal?pos.quickFood:null;
   p.stats.maxHealth=p.skills.health.level;
   p.stats.health=bounded(state.stats?.health,0,p.stats.maxHealth,p.stats.health);
   p.stats.stamina=bounded(state.stats?.stamina,0,p.stats.maxStamina,p.stats.stamina);

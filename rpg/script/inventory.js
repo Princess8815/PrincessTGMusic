@@ -90,7 +90,7 @@ export class Inventory {
     button.classList.toggle("selected",active);
     button.setAttribute("aria-pressed",String(active));
     const number=document.createElement("span");number.className="slot-number";
-    number.textContent=expanded?String(index+1):String((index+1)%10);
+    number.textContent=expanded?String(index+1):(this.hotbarLabel?.(index)??String((index+1)%10));
     button.append(number);
     if(locked){
       const lock=document.createElement("span");lock.className="inventory-lock";lock.setAttribute("aria-hidden","true");
@@ -109,6 +109,7 @@ export class Inventory {
       button.addEventListener("dblclick",equip);
       this.contextMenu.bind(button,"Equip "+this.items[slot.id].name,equip);
     }
+    if(expanded&&slot&&this.items[slot.id].heal){const item=this.items[slot.id];this.contextMenu.bind(button,[{label:"Eat "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}},{label:"Assign to quick eat",action:()=>this.onQuickFood?.(slot.id)}]);}
     return button;
   }
   render(){

@@ -17,13 +17,13 @@ export class ItemContextMenu{
  open(target,label,action,x,y){
   if(!target.isConnected||!this.dialog.open)return;
   this.close();this.tooltip.hide();this.target=target;
-  const button=document.createElement("button");button.type="button";button.setAttribute("role","menuitem");button.textContent=label;
-  button.addEventListener("click",()=>{if(this.target!==target||!target.isConnected)return;this.close();action();});
-  this.menu.replaceChildren(button);this.menu.hidden=false;
+  const actions=Array.isArray(label)?label:[{label,action}];
+  const buttons=actions.map(item=>{const button=document.createElement("button");button.type="button";button.setAttribute("role","menuitem");button.textContent=item.label;button.addEventListener("click",()=>{if(this.target!==target||!target.isConnected)return;this.close();item.action();});return button;});
+  this.menu.replaceChildren(...buttons);this.menu.hidden=false;
   const rect=target.getBoundingClientRect();if(x===0&&y===0){x=rect.left;y=rect.bottom;}
   this.menu.style.left=Math.max(8,Math.min(x,innerWidth-this.menu.offsetWidth-8))+"px";
   this.menu.style.top=Math.max(8,Math.min(y,innerHeight-this.menu.offsetHeight-8))+"px";
-  button.focus({preventScroll:true});
+  buttons[0]?.focus({preventScroll:true});
  }
  close(restoreFocus=false){
   const target=this.target;this.target=null;this.menu.hidden=true;this.menu.replaceChildren();

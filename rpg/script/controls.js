@@ -1,0 +1,16 @@
+export const DEFAULT_KEYS=Object.freeze({up:"w",down:"s",left:"a",right:"d",interact:"e",tool:"t",inventory:"i",skills:"k",map:"m",messages:"j",craft:"c",eat:" ",use:"f",slot1:"1",slot2:"2",slot3:"3",slot4:"4",slot5:"5",slot6:"6",slot7:"7",slot8:"8",slot9:"9",slot10:"0"});
+const labels={up:"Move up",down:"Move down",left:"Move left",right:"Move right",interact:"Interact / fight",tool:"Switch tool",inventory:"Inventory",skills:"Skills",map:"Map",messages:"Messages",craft:"Crafting",eat:"Quick eat",use:"Use selected hotbar item"};
+const storage="axolotl-rpg:controls-v1";
+export const keyLabel=k=>k===" "?"Space":k?.startsWith("arrow")?k.slice(5).toUpperCase():(k??"").toUpperCase();
+export function validKey(k){return typeof k==="string"&&(/^[a-z0-9 ]$/.test(k)||["arrowup","arrowdown","arrowleft","arrowright"].includes(k));}
+export function normalizeBindings(raw){const out={...DEFAULT_KEYS};if(raw&&Object.keys(DEFAULT_KEYS).every(k=>validKey(raw[k]))&&new Set(Object.keys(DEFAULT_KEYS).map(k=>raw[k])).size===Object.keys(DEFAULT_KEYS).length)for(const k of Object.keys(out))out[k]=raw[k];return out;}
+export class Controls{
+ constructor(onChange){this.onChange=onChange;let saved;try{saved=JSON.parse(localStorage.getItem(storage));}catch{}this.keys=normalizeBindings(saved);this.capture=null;this.fields=document.getElementById("rpg-key-bindings");this.status=document.getElementById("rpg-key-status");
+ document.getElementById("rpg-keys-reset").addEventListener("click",()=>{this.keys={...DEFAULT_KEYS};this.capture=null;this.persist();this.status.textContent="Default controls restored.";});
+ document.getElementById("options-dialog").addEventListener("close",()=>{this.capture=null;this.render();});
+ this.render();}
+ action(key){const direct=Object.keys(this.keys).find(a=>this.keys[a]===key);if(direct)return direct;return ({arrowup:"up",arrowdown:"down",arrowleft:"left",arrowright:"right"})[key]??null;}
+ persist(){try{localStorage.setItem(storage,JSON.stringify(this.keys));}catch{}this.render();this.onChange?.();}
+ render(){this.fields.replaceChildren();for(const [id,k] of Object.entries(this.keys)){const row=document.createElement("label"),button=document.createElement("button");row.textContent=labels[id]??"Hotbar "+id.slice(4);button.type="button";button.textContent=this.capture===id?"Press a key…":keyLabel(k);button.addEventListener("click",()=>{this.capture=id;this.status.textContent="Press a letter, digit, Space or arrow key. Escape cancels.";this.render();});row.append(button);this.fields.append(row);}}
+ handleCapture(e){if(!this.capture)return false;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return true;const key=e.key.toLowerCase(),id=this.capture;if(key==="escape"){this.capture=null;this.render();this.status.textContent="Binding unchanged.";return true;}if(e.ctrlKey||e.metaKey||e.altKey||!validKey(key)){this.status.textContent="Choose a letter, digit, Space or arrow key.";return true;}const other=Object.keys(this.keys).find(a=>a!==id&&this.keys[a]===key);if(other){this.status.textContent=keyLabel(key)+" is already assigned to "+(labels[other]??other)+". Choose another key.";return true;}this.keys[id]=key;this.capture=null;this.persist();this.status.textContent="Control updated.";return true;}
+}

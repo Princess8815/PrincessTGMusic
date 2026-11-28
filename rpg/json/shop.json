@@ -14,5 +14,9 @@
   "leather": {
     "stock": 5,
     "price": 2
+  },
+  "cooked_shrimp": {
+    "stock": 10,
+    "price": 1
   }
 }

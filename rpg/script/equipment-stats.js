@@ -18,6 +18,7 @@ export function combatTotals(equipment){
 export function statSections(item){
  const keys=statKeys(item),sections=[];
  for(const [name,group] of COMBAT_GROUPS){const fields=group.filter(k=>keys.includes(k));if(fields.length)sections.push({name,fields:fields.map(k=>[k,STAT_SHORT[k],item[k]??0])});}
+ if(Number.isInteger(item?.heal)&&item.heal>0)sections.push({name:"Food",fields:[["heal","Health restored",item.heal]]});
  const other=keys.filter(k=>!COMBAT_KEYS.includes(k));if(other.length)sections.push({name:"Properties",fields:other.map(k=>[k,STAT_LABELS[k],item[k]??0])});
  return sections;
 }

@@ -71,6 +71,7 @@
         </button>
         <div id="inventory-bar" class="inventory-bar" role="group" aria-label="Inventory, ten slots"></div>
       </div>
+      <button type="button" id="quick-food" class="quick-food">Food (Space)</button>
       <p id="equipped-tool" class="equipped-tool" aria-live="polite">Equipped tool: Rusty Sword</p>
       <p id="selected-item" class="selected-item" aria-live="polite">Empty slot</p>
     </div>
@@ -123,7 +124,7 @@
     <div id="inventory-grid" class="inventory-grid" role="group" aria-label="Inventory, 30 slots"></div>
     <p id="inventory-detail" class="inventory-detail" aria-live="polite">Slot 1: Empty</p>
     <button type="button" id="equip-inventory-item" class="inventory-close" disabled>Equip selected item</button>
-    <p class="inventory-help">Right-click inventory items to equip or equipped gear to unequip. Double-click and the Equip/Unequip buttons also work.</p><div id="inventory-item-stats" class="inventory-item-stats"></div>
+    <p class="inventory-help">Right-click inventory items to equip, eat food, or assign quick eat. Right-click equipped gear to unequip.</p><div id="inventory-item-stats" class="inventory-item-stats"></div>
     <div id="rpg-item-tooltip" class="rpg-item-tooltip" role="tooltip" hidden></div>
     <div id="rpg-item-context" class="rpg-item-context" role="menu" aria-label="Item actions" hidden></div>
   </dialog>
@@ -152,6 +153,7 @@
       <p class="audio-hint">Set either slider to 0% to mute that channel.</p>
     </fieldset>
     <fieldset class="audio-settings"><legend>Combat style</legend><label>Train <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Damage grants XP to the selected skill, plus Health XP.</p></fieldset>
+    <fieldset class="audio-settings"><legend>Button configurations</legend><p class="audio-hint">Click a binding, then press its new key. Arrow keys also move unless assigned another action.</p><div id="rpg-key-bindings" class="rpg-key-bindings"></div><p id="rpg-key-status" role="status"></p><button type="button" id="rpg-keys-reset" class="inventory-close">Restore defaults</button></fieldset>
     <fieldset id="rpg-save-options" class="audio-settings" hidden>
       <legend>RPG progress</legend>
       <p>Automatic saving every 30 seconds.</p>
