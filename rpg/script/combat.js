@@ -1,3 +1,4 @@
+import {dropMonsterLoot,pruneLoot} from "./loot-tables.js";
 import {combatLevel,playerCombatLevel,equipmentBonus} from "./monster-config.js";
 import {combatTotals} from "./equipment-stats.js";
 export const STYLES=["attack","strength","defense"];
@@ -19,6 +20,8 @@ export function createEnemies(scene,monsters=scene.monsters){return (scene.enemy
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const homeDistance=(e,p)=>Math.hypot(p.x-e.homeX,p.y-e.homeY);
 export const pursuitRange=e=>Math.max(192,e.def.aggroRange*2);
+// Full recovery takes at most three active seconds after disengaging.
+export function regenerateMonster(e,dt){if(e.dummy||e.alert||e.hp<=0||e.hp>=e.maxHp)return;e.regenCarry=(e.regenCarry??0)+dt*e.maxHp/3;const heal=Math.floor(e.regenCarry+1e-9);if(heal>0){e.hp=Math.min(e.maxHp,e.hp+heal);e.regenCarry=Math.max(0,e.regenCarry-heal);}if(e.hp===e.maxHp)e.regenCarry=0;}
 export function attackPathClear(scene,a,b,canOccupy){const d=distance(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++){const q=i/steps;if(!canOccupy(scene,a.x+(b.x-a.x)*q,a.y+(b.y-a.y)*q,1))return false;}return true;}
 function stepToward(e,x,y,step,scene,canOccupy){const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);if(d<=0)return;const n=Math.min(d,step),nx=e.x+dx/d*n,ny=e.y+dy/d*n;if(canOccupy(scene,nx,ny,10)){e.x=nx;e.y=ny;}else{if(canOccupy(scene,nx,e.y,10))e.x=nx;if(canOccupy(scene,e.x,ny,10))e.y=ny;}}
 export class Combat{
@@ -31,12 +34,12 @@ export class Combat{
  init(){this.stop();this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
  stop(){this.target=null;this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
- clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;}this.stop();this.dummyHud.hidden=true;}
+ clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
  nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(e.hp>0&&dist<=d){best=e;d=dist;}}return best;}
  engage(enemy=this.target??this.nearest()){
   const g=this.game,p=g.player;if(!enemy||enemy.hp<=0)return false;
   if(!p.equipment.item("sword")||g.tools.currentType!=="sword"){g.notify("Switch to your equipped weapon first.");return true;}
-  if(this.target!==enemy){if(distance(p,enemy)>combatProfile(p,p.combatStyle).range)return false;g.workQueue.cancel("");this.target=enemy;if(!enemy.dummy){if(!enemy.alert)enemy.attackAt=this.time+enemy.def.cooldown;enemy.alert=true;enemy.returning=false;}this.hud.hidden=false;}
+  if(this.target!==enemy){if(distance(p,enemy)>combatProfile(p,p.combatStyle).range)return false;g.workQueue.cancel("");this.target=enemy;if(!enemy.dummy){if(!enemy.alert)enemy.attackAt=this.time+enemy.def.cooldown;enemy.alert=true;enemy.regenCarry=0;enemy.returning=false;}this.hud.hidden=false;}
   if(this.manual){const reason=this.tryAttack(enemy);if(reason)g.notify(reason);}
   return true;
  }
@@ -53,20 +56,23 @@ export class Combat{
   if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
-  if(e.hp<=0){e.respawn=this.time+e.def.respawn;e.alert=false;g.notify(e.def.name+" defeated!");this.stop();}return "";
+  if(e.hp<=0){e.respawn=this.time+e.def.respawn;e.alert=false;const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?" Loot dropped: "+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));this.stop();}return "";
  }
  tick(dt,canOccupy){
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
   const enemies=scene.enemies??[];
+  if(this.time>=(this.nextLootPrune??0)){this.nextLootPrune=this.time+1000;for(const s of [g.world,...Object.values(g.world.interiors??{})])pruneLoot(s,this.time);}
+
   if(this.target&&(!enemies.includes(this.target)||this.target.hp<=0||(this.target.dummy&&(distance(p,this.target)>profile.range+48||enemies.some(e=>!e.dummy&&e.alert)))))this.stop();
   for(const e of enemies){
    if(e.dummy)continue;
-   if(e.hp<=0){if(this.time>=e.respawn){e.hp=e.maxHp;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;}continue;}
+   if(e.hp<=0){if(this.time>=e.respawn){e.hp=e.maxHp;e.regenCarry=0;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;}continue;}
    const leash=pursuitRange(e);
    if(e.alert&&homeDistance(e,p)>leash){e.alert=false;e.returning=true;if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
+   regenerateMonster(e,dt);
    if(e.returning){stepToward(e,e.homeX,e.homeY,dt*e.def.speed,scene,canOccupy);if(Math.hypot(e.x-e.homeX,e.y-e.homeY)<=3||e.def.speed===0)e.returning=false;continue;}
-   if(e.def.aggressive&&!e.alert&&distance(e,p)<=e.def.aggroRange&&homeDistance(e,p)<=leash&&attackPathClear(scene,e,p,canOccupy)){e.alert=true;e.attackAt=this.time+e.def.cooldown;}
+   if(e.def.aggressive&&!e.alert&&distance(e,p)<=e.def.aggroRange&&homeDistance(e,p)<=leash&&attackPathClear(scene,e,p,canOccupy)){e.alert=true;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.alert){
     if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
     if(!this.target&&!this.manual&&g.tools.currentType==="sword"&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}

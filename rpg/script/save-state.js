@@ -6,7 +6,7 @@ import { canOccupy } from "./world.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;
   return {
-    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle,quickFood:p.quickFood??null},
+    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
     messages:game.messages.snapshot(),
     shopPurchases:game.shopPurchases??{},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
@@ -17,7 +17,7 @@ export function captureSave(game){
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
     rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),
     mined:w.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
-    collected:[...w.objects,...Object.values(w.interiors??{}).flatMap(s=>s.objects)].filter(o=>o.collected&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
+    collected:[...w.objects,...Object.values(w.interiors??{}).flatMap(s=>s.objects)].filter(o=>o.collected&&!o.monsterLoot&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
   };
 }
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
@@ -33,6 +33,7 @@ export function restoreSave(game,state){
   }
   if(["attack","strength","defense"].includes(pos?.combatStyle))p.combatStyle=pos.combatStyle;
   p.quickFood=w.items[pos?.quickFood]?.heal?pos.quickFood:null;
+  p.completedQuests=Array.isArray(pos?.completedQuests)?[...new Set(pos.completedQuests.filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)))].slice(0,100):[];
   p.stats.maxHealth=p.skills.health.level;
   p.stats.health=bounded(state.stats?.health,0,p.stats.maxHealth,p.stats.health);
   p.stats.stamina=bounded(state.stats?.stamina,0,p.stats.maxStamina,p.stats.stamina);

@@ -1,3 +1,4 @@
+import {loadLootTables} from "./loot-tables.js";
 import {loadMonsters,optionalRpgCollection} from "./monster-config.js";
 import {applyPlacements} from "./area-placements.js";
 import {loadItemStats} from "./item-stats.js";
@@ -78,7 +79,7 @@ export async function loadWorld({placements=true}={}) {
 
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));
   world.house=world.interiors.house;
-  const [monsters,placementDocs]=await Promise.all([loadMonsters(),placements?optionalRpgCollection("rpgAreaPlacements"):Promise.resolve({})]);world.monsters=monsters;
+  const [monsters,placementDocs,lootTables]=await Promise.all([loadMonsters(),placements?optionalRpgCollection("rpgAreaPlacements"):Promise.resolve({}),loadLootTables(world.items)]);world.monsters=monsters;world.lootTables=lootTables;
   if(placements)applyPlacements(world,placementDocs);
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};

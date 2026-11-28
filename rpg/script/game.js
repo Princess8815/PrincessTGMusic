@@ -242,6 +242,8 @@ export class VillageGame {
       return;
     }
     if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}this.wake("sleep");return;}
+    const nearbyLoot=nearestObject({...scene,objects:scene.objects.filter(o=>o.monsterLoot&&!o.collected&&o.expiresAt>this.combat.time)},this.player,48);
+    if(nearbyLoot&&!this.combat.target){if(this.inventory.add(nearbyLoot.item,nearbyLoot.quantity)){nearbyLoot.collected=true;this.notify("Collected "+this.world.items[nearbyLoot.item].name+" ×"+nearbyLoot.quantity);this.audio.playEffect("pickup");}else this.notify("Your inventory is full.");return;}
     if(this.combat.engage())return;
     const rock=targetRock(scene,this.player);
     if(rock){
@@ -311,6 +313,7 @@ export class VillageGame {
     const enemy=this.combat.target??this.combat.nearest();this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed&&!enemy;
     if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
+    else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
     else if(rock)this.prompt.textContent=rockRestriction(this.player,rock)||(this.player.tool?.toolType==="pickaxe"?"E · Mine "+rock.name+" ("+rock.remaining+"/"+rock.maxHardness+")":"T · Equip pickaxe");
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";

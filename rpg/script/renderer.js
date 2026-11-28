@@ -246,6 +246,7 @@ export class WorldRenderer {
     const bob=Math.sin(time*3+o.x)*2;
     c.font="23px system-ui, sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(world.items[o.item]?.icon||"?",x,y-4+bob);
     ellipse(c,x+13,y-15+bob,2,2,"#fff1ab");
+    if(o.monsterLoot){c.font="bold 10px system-ui";c.fillStyle="#ffe098";c.fillText("Loot ×"+o.quantity,x,y+14);}
   }
   drawWorking(c,p,time){
     const swing=Math.sin(time*8),forge=p.working==="forge";

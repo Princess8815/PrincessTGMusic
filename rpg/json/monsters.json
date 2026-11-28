@@ -12,6 +12,7 @@
     "appearance": "slime",
     "color": "#56b976",
     "aggressive": false,
-    "aggroRange": 120
+    "aggroRange": 120,
+    "lootTable": "slime_basic"
   }
 }
