@@ -35,7 +35,7 @@ export class SaveManager{
   watchWallet(){
     this.walletUnwatch?.();const label=document.getElementById("rpg-star-balance");if(!this.uid){label.textContent="Sign in for Star Coins";return;}
     label.textContent="Loading Star Coins…";const wallet=this.sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
-    this.walletUnwatch=this.sdk.onSnapshot(wallet,snap=>{if(this.auth.currentUser?.uid!==this.uid)return;const n=snap.data()?.balance??0;label.textContent=Number.isSafeInteger(n)&&n>=0?n.toLocaleString()+" Star Coins":"Star Coins unavailable";},()=>{label.textContent="Star Coins unavailable";});
+    this.walletUnwatch=this.sdk.onSnapshot(wallet,snap=>{if(this.auth.currentUser?.uid!==this.uid)return;const n=snap.data()?.balance??0;label.textContent=Number.isSafeInteger(n)&&n>=0?n.toLocaleString()+" Star Coins":"Star Coins unavailable";},()=>{if(this.auth.currentUser?.uid===this.uid)label.textContent="Star Coins unavailable";});
   }
   start(){
     if(this.timer!==null||this.blocked)return;

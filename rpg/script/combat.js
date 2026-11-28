@@ -30,7 +30,7 @@ export class Combat{
  }
  init(){this.stop();this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
  stop(){this.target=null;this.hud.hidden=true;}
- hostile(){return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
+ hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
  clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;}this.stop();this.dummyHud.hidden=true;}
  nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(e.hp>0&&dist<=d){best=e;d=dist;}}return best;}
  engage(enemy=this.target??this.nearest()){
@@ -59,7 +59,7 @@ export class Combat{
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
   const enemies=scene.enemies??[];
-  if(this.target&&(!enemies.includes(this.target)||this.target.hp<=0||(this.target.dummy&&distance(p,this.target)>profile.range+48)))this.stop();
+  if(this.target&&(!enemies.includes(this.target)||this.target.hp<=0||(this.target.dummy&&(distance(p,this.target)>profile.range+48||enemies.some(e=>!e.dummy&&e.alert)))))this.stop();
   for(const e of enemies){
    if(e.dummy)continue;
    if(e.hp<=0){if(this.time>=e.respawn){e.hp=e.maxHp;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;}continue;}
