@@ -119,3 +119,5 @@ body.in-game { overflow:hidden; }
 
 .rpg-calendar{display:grid;gap:.2rem;padding:.5rem .7rem;background:#173a3eea;border:1px solid #d7ba80;border-radius:9px;color:#fff1cf;}
 .rpg-calendar span{font-size:.72rem;color:#dce9ce;}.rpg-calendar strong{font-size:1.15rem;color:#ffe098;font-variant-numeric:tabular-nums;}
+
+.rpg-map-dialog{box-sizing:border-box;width:min(95vw,780px);max-height:94dvh;overflow:auto;}.rpg-map-tabs{display:flex;gap:.5rem;margin:.75rem 0;}.rpg-map-tabs button{background:#28585b;color:#fff1cf;border:1px solid #72968b;border-radius:7px;padding:.6rem 1rem;cursor:pointer;}.rpg-map-tabs button[aria-pressed=true]{background:#486548;border-color:#ffe098;color:#ffe098;}.rpg-map-stage{display:flex;justify-content:center;align-items:center;min-height:100px;background:#102c30;border:1px solid #72968b;border-radius:8px;padding:.5rem;}.rpg-map-stage canvas{display:block;max-width:100%;max-height:64dvh;object-fit:contain;image-rendering:pixelated;}.rpg-map-stage canvas{width:auto;height:auto;}

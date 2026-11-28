@@ -1,3 +1,4 @@
+import {MapHUD} from "./maps.js";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
@@ -33,6 +34,8 @@ export class VillageGame {
     this.location=document.getElementById("map-name");
     this.vitals=new VitalsHUD();this.calendarHUD=new CalendarHUD();
     this.buildingHours=defaultHours();watchBuildingHours(hours=>{this.buildingHours=hours;}).catch(e=>console.warn("Building hours unavailable",e));
+    this.mapHUD=new MapHUD(this);
+    document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();});
     this.membership=new RpgMembership();
     this.xpEvent=null;this.eventBadge=document.getElementById("rpg-xp-event");
@@ -108,7 +111,7 @@ export class VillageGame {
     if(this.saves?.resetting)return;
     if(this.world){void this.saves?.save();this.saves?.stop();}
     this.saveOptions.hidden=true;
-    this.active=false;this.clearKeys();this.servicesHUD.close();
+    this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
@@ -141,6 +144,7 @@ export class VillageGame {
   }
   keyDown(event) {
     if(!this.active||!this.world||document.hidden||event.ctrlKey||event.metaKey||event.altKey)return;
+    if(event.key.toLowerCase()==="m"&&!document.querySelector("dialog[open]:not(#map-dialog)")){event.preventDefault();if(!event.repeat)this.mapHUD.toggle();return;}
     if(event.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]:not(#skills-dialog)")){
       event.preventDefault();if(!event.repeat)this.toggleSkills();return;
     }

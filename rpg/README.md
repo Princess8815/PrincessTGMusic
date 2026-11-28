@@ -92,3 +92,6 @@ Admin → Games → Axolotl RPG → Buildings supports always open, scheduled ho
 
 ## Gregorian calendar and closures
 Calendar epoch March 20, 2001 UTC; existing elapsed game days are preserved. Real Gregorian weekdays, leap years and Easter calculation. Building settings support closed weekdays, selectable US federal and common cultural/Western Christian holidays, optional observed federal days, and up to 40 custom annual MM-DD dates. Holiday closure overrides even always-open and overnight schedules; exits always work. Juneteenth observed federal dates start in 2021. Deploy rules.
+
+## Area and world maps
+Press M or Map in the HUD. Area map shows current outdoor district or current building interior, actual terrain, stations, visible objects and player position. World map displays all outdoor regions at a small scale with names and borders; inside a building, marker shows its outdoor entrance. Both pause the game and require no save changes.
