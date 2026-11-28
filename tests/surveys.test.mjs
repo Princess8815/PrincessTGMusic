@@ -45,3 +45,9 @@ test("Native Word export separates responses and marks tests without account det
  assert.ok(!xml.includes("NEVER-EXPORTED"));
  assert.ok(!files.has("docProps/core.xml"));
 });
+
+import {surveyEndpoint} from "../script/survey-config.js";
+test("Real survey submissions use the live Worker on both production origins",()=>{
+ for(const origin of ["https://princesstgcreations.pages.dev","https://princesstg-creations.com"]){const endpoint=surveyEndpoint(origin);assert.equal(endpoint.live,true);assert.match(endpoint.url,/cd-store-live\./);}
+ for(const origin of ["https://preview.princesstgcreations.pages.dev","https://princess8815.github.io","http://127.0.0.1:5501","https://princesstg-creations.com.evil.test"]){const endpoint=surveyEndpoint(origin);assert.equal(endpoint.live,false);assert.match(endpoint.url,/cd-store\.transgirl1991/);}
+});

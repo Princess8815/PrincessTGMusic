@@ -5,11 +5,14 @@ import {sendSiteVerification,refreshSiteVerification} from "./email-verification
 import {publicError,siteError} from "./site-errors.js";
 import {SURVEY_ID,SURVEY_VERSION} from "./survey-schema.js";
 import {renderSurveyForm,collectSurveyAnswers} from "./survey-form.js";
-import {STORE_WORKER_URL} from "./store-config.js";
+import {surveyEndpoint,SURVEY_LIVE_PAGE} from "./survey-config.js";
+const endpoint=surveyEndpoint(location.origin);
 const $=id=>document.getElementById(id);
 const form=$("survey-form"),member=$("survey-member"),test=$("survey-is-test"),status=$("survey-status");
 let epoch=0,memberUid="",complete=false,busy=false,submissionToken=crypto.randomUUID(),previousUid="";
 renderSurveyForm($("survey-questions"));
+$("survey-preview-notice").hidden=endpoint.live;
+$("survey-live-link").href=SURVEY_LIVE_PAGE;
 function mode(){
  $("survey-test-banner").hidden=!test.checked;$("survey-completed").hidden=!complete;
  form.hidden=complete&&!test.checked;$("survey-submit").textContent=test.checked?"Save test response":"Submit anonymous answers";
@@ -55,6 +58,7 @@ form.addEventListener("submit",async event=>{
  event.preventDefault();if(busy)return;
  const user=auth.currentUser;if(!user||memberUid!==user.uid){await access(user);return;}
  const isTest=test.checked;
+ if(!endpoint.live&&!isTest){status.textContent="This preview cannot accept real responses (PTG-714). Your answers are still on this page. Use the live survey for real submissions.";status.scrollIntoView({block:"nearest"});return;}
  busy=true;$("survey-submit").disabled=true;test.disabled=true;status.textContent="Saving…";
  try{
   const answers=collectSurveyAnswers(form);
@@ -63,13 +67,13 @@ form.addEventListener("submit",async event=>{
   const token=await user.getIdTokenResult(true);
   if(auth.currentUser?.uid!==user.uid)throw siteError("PTG-005");
   if(token.claims.email_verified!==true)throw siteError("PTG-109");
-  const response=await fetch(STORE_WORKER_URL+"/surveys/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:token.token,surveyId:SURVEY_ID,version:SURVEY_VERSION,answers,isTest,submissionToken})});
+  const response=await fetch(endpoint.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:token.token,surveyId:SURVEY_ID,version:SURVEY_VERSION,answers,isTest,submissionToken})});
   let data;try{data=await response.json();}catch{throw siteError("PTG-711");}
-  if(!response.ok||!data.saved)throw siteError(data.code||"PTG-711");
+  if(!response.ok||data?.saved!==true)throw siteError(data?.code||"PTG-711");
   if(auth.currentUser?.uid!==user.uid)return;
   if(!isTest){complete=true;form.reset();renderSurveyForm($("survey-questions"));status.textContent=data.alreadySubmitted?"You've already completed this survey.":"Thank you. Your anonymous answers are saved and 500 Star Coins have been added to your account.";}
   else status.textContent="Test response saved. No coins awarded.";
   submissionToken=crypto.randomUUID();mode();
- }catch(error){if(auth.currentUser?.uid===user.uid)status.textContent=publicError(error,"PTG-711");}
+ }catch(error){if(auth.currentUser?.uid===user.uid){status.textContent=publicError(error,"PTG-711")+" Your answers are still in the form. Please retry before closing or refreshing this page.";status.scrollIntoView({block:"nearest"});}}
  finally{busy=false;$("survey-submit").disabled=false;test.disabled=false;for(const group of form.querySelectorAll("fieldset"))group.disabled=false;}
 });
