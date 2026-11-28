@@ -16,8 +16,8 @@ async function token(claims={}){
 }
 const identityToken=await token(),root="projects/survey-test/databases/(default)/documents/";
 const account={name:root+"users/member-one",fields:{role:{stringValue:"user"},status:{stringValue:"active"}},updateTime:"2026-11-25T12:00:00.000000Z"};
-let docs,commits,failCommit=false,archiveDuringCommit=false,storageStatus=503;
-function reset(){docs=new Map([[account.name,structuredClone(account)]]);commits=[];failCommit=false;archiveDuringCommit=false;storageStatus=503;}
+let docs,commits,failCommit=false,archiveDuringCommit=false,storageStatus=503,editDuringCommit=false;
+function reset(){docs=new Map([[account.name,structuredClone(account)]]);commits=[];failCommit=false;archiveDuringCommit=false;storageStatus=503;editDuringCommit=false;}
 function response(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});}
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async(url,options={})=>{
@@ -29,6 +29,7 @@ globalThis.fetch=async(url,options={})=>{
  if(url.endsWith(":commit")){
   const {writes}=JSON.parse(options.body);commits.push(writes);
   if(failCommit)return response({error:{message:"PRIVATE DATABASE DETAILS",status:storageStatus===403?"PERMISSION_DENIED":"UNAVAILABLE"}},storageStatus);
+  if(editDuringCommit){docs.get(account.name).updateTime="changed-but-active";editDuringCommit=false;}
   if(archiveDuringCommit){docs.get(account.name).fields.status={stringValue:"archived"};docs.get(account.name).updateTime="changed";archiveDuringCommit=false;}
   for(const write of writes){
    const existing=docs.get(write.update.name);
@@ -81,7 +82,7 @@ test("Forged, unverified, expired, wrong-project, inactive and malformed request
 });
 test("A failed commit or concurrent archive saves neither answers nor coins",async()=>{
  reset();failCommit=true;await assert.rejects(submitSurvey(env,submission()),{publicCode:"PTG-711"});assert.equal(docs.size,1);
- reset();archiveDuringCommit=true;await assert.rejects(submitSurvey(env,submission()),{publicCode:"PTG-009"});assert.equal(docs.size,1);
+ reset();archiveDuringCommit=true;await assert.rejects(submitSurvey(env,submission()),{publicCode:"PTG-003"});assert.equal(docs.size,1);
 });
 test("The HTTP route enforces origins and returns only public error codes",async()=>{
  reset();failCommit=true;
@@ -141,3 +142,7 @@ test("Owner connection checks save only TEST records and diagnostics omit privat
  }finally{console.warn=warn;}
 });
 test.after(()=>{globalThis.fetch=originalFetch;});
+
+test("An unrelated account edit during submission retries without duplicating answers or rewards",async()=>{
+ reset();editDuringCommit=true;const result=await submitSurvey(env,submission());assert.equal(result.awarded,500);assert.equal(commits.length,2);assert.equal([...docs.keys()].filter(path=>path.includes("/responses/")).length,1);assert.equal(docs.get(root+"users/member-one/wallets/starCoins").fields.balance.integerValue,"500");
+});
