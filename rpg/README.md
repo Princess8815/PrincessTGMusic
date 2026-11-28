@@ -130,3 +130,5 @@ Live signed-in defeat penalty: 1 Star Coin per four tiles of distance beyond the
 
 ## Monsters and areas
 Monsters admin: create/edit definitions, aggression, attack, strength, defense, HP, max hit, cooldown, respawn, movement speed, aggression range, color and three appearances. Combat level uses 1 + floor(.30*(Attack-1)+.30*(Strength-1)+.25*(Defense-1)+.15*max(0,HP-10)). Names toggle in Options; red lower, yellow equal, green higher. Area editor includes five outdoor regions and five interiors. Staff can add/remove custom placements (existing authored terrain and entities protected), up to 150 per area. Resources outdoors only. Custom pickups persist as collected. Monsters reload on session start. Deploy Firestore rules before using admin editors.
+
+Aggressive monsters can attack even when the player is not wielding a weapon, will pursue within their home leash, and interrupt production. Natural regeneration pauses while enemies are alerted. NPC wander points now shift with outdoor regions. Map editing does not delete bundled base map objects; only added placements can be removed.

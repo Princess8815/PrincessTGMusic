@@ -28,12 +28,13 @@ export class Combat{
   if(this.target===enemy){this.stop();g.notify("Combat stopped.");return true;}
   if(!p.equipment.item("sword")||g.tools.currentType!=="sword"){g.notify("Switch to your equipped weapon first.");return true;}
   if(distance(p,enemy)>combatProfile(p,p.combatStyle).range)return false;
-  g.workQueue.cancel("");this.target=enemy;enemy.alert=true;enemy.attackAt=Math.max(enemy.attackAt,this.time+enemy.def.cooldown);this.hud.hidden=false;return true;
+  g.workQueue.cancel("");this.target=enemy;if(!enemy.alert)enemy.attackAt=this.time+enemy.def.cooldown;enemy.alert=true;this.hud.hidden=false;return true;
  }
  tick(dt,canOccupy){
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style);this.time+=dt*1000;
   p.combatLevel=playerCombatLevel(p);
   const enemies=scene.enemies??[];
+  for(const other of [g.world,...Object.values(g.world.interiors??{})])if(other!==scene)for(const e of other.enemies??[])e.alert=false;
   if(this.target&&(!enemies.includes(this.target)||this.target.hp<=0||p.moving||g.tools.currentType!=="sword"||!p.equipment.item("sword")||distance(p,this.target)>profile.range+5))this.stop();
   for(const e of enemies){
    if(e.hp<=0){if(this.time>=e.respawn){e.hp=e.maxHp;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.attackAt=this.time+e.def.cooldown;}continue;}
@@ -41,6 +42,7 @@ export class Combat{
    if(e.def.aggressive&&distance(e,p)<=e.def.aggroRange&&homeDistance(e,p)<=leash&&!e.alert){e.alert=true;e.attackAt=this.time+e.def.cooldown;}
    if(e.alert&&(homeDistance(e,p)>leash||(!e.def.aggressive&&this.target!==e))){e.alert=false;}
    if(e.alert){
+    if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
     if(!this.target&&!p.moving&&g.tools.currentType==="sword"&&p.equipment.item("sword")&&distance(e,p)<=profile.range){this.target=e;this.hud.hidden=false;g.workQueue.cancel("");}
     const d=distance(e,p);if(d>38)stepToward(e,p.x,p.y,Math.min(d-38,dt*e.def.speed),scene,canOccupy);
     if(distance(e,p)<=48&&this.time>=e.attackAt){e.attackAt=this.time+e.def.cooldown;const hit=damageTaken(profile,style,Math.random,e.def);p.stats.health=Math.max(0,p.stats.health-hit);const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.stop();g.defeated();return;}}

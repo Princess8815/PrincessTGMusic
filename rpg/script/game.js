@@ -316,7 +316,7 @@ export class VillageGame {
     else if(object?.type==="service"&&!buildingOpen(this.buildingHours,scene.id,this.clock.minutes))this.prompt.textContent=closedMessage(this.buildingHours,scene.id,this.clock.minutes);
     else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
     else if(tree)this.prompt.textContent="T · Equip hatchet";
-    if(!this.prompt.hidden){const key=keyLabel(this.controls.keys.interact),tool=keyLabel(this.controls.keys.tool);this.prompt.textContent=this.prompt.textContent.replace(/^E \/ Space/ ,key).replace(/^E ·/,key+" ·").replace(/^T ·/,tool+" ·");}
+    if(!this.prompt.hidden){const key=keyLabel(this.controls.keys.interact),tool=keyLabel(this.controls.keys.tool);this.prompt.textContent=this.prompt.textContent.replace(/^(E|T) ·/,(_,prefix)=>(prefix==="E"?key:tool)+" ·");}
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;
     if(event.active){const label=eventLabel(this.xpEvent);if(this.eventBadge.textContent!==label)this.eventBadge.textContent=label;}
