@@ -7,10 +7,28 @@ export function buyItem(game,id){
  if(!game.inventory.exchange([{id:"coin",quantity:s.price}],[{id,quantity:1}]))return "Not enough village coins or inventory space.";
  const day=shopDay(game.clock.minutes);if(game.shopPurchases?.day!==day)game.shopPurchases={day};game.shopPurchases[id]=(game.shopPurchases[id]??0)+1;return "";
 }
+// Longest prefix first: stainless_steel must not be classified as steel.
+export function smithingMaterials(items,entries){
+ const metals=Object.entries(items).filter(([id,item])=>id.endsWith("_bar")&&item.category==="Bar").map(([id,item])=>({id:id.slice(0,-4),name:item.name.replace(/ Bar$/i,""),bar:item}));
+ metals.sort((a,b)=>b.id.length-a.id.length);
+ const groups=new Map();
+ for(const entry of entries){
+  const [id]=entry,material=metals.find(m=>id.startsWith(m.id+"_"));
+  const key=material?.id??"misc";
+  if(!groups.has(key))groups.set(key,{id:key,name:material?.name??"Misc",icon:material?.bar.icon??"⚒",entries:[]});
+  groups.get(key).entries.push(entry);
+ }
+ const list=[...groups.values()].filter(g=>g.id!=="misc").sort((a,b)=>{
+  const tier=g=>Math.min(...g.entries.map(([id,r])=>items[id].tier??r.level));
+  return tier(a)-tier(b)||a.name.localeCompare(b.name);
+ });
+ list.push(groups.get("misc")??{id:"misc",name:"Misc",icon:"⚒",entries:[]});
+ return list;
+}
 export class ProductionHUD{
  constructor(game){this.game=game;this.filter="crafting";}
  render(content,station){
-  const g=this.game;const previous=content.querySelector(".production-feedback")?.textContent??"";content.replaceChildren();content.classList.add("production-content");
+  const g=this.game;const previous=content.querySelector(".production-feedback")?.textContent??"";content.replaceChildren();content.classList.add("production-content");content.classList.remove("station-catalogue");
   const feedback=document.createElement("p");feedback.className="production-feedback";feedback.setAttribute("role","status");feedback.textContent=this.feedback??previous;content.append(feedback);
   const report=text=>{this.feedback=text;g.notify(text);};
   if(station==="forge"||station==="blacksmith"){this.stationCatalogue(content,station);return;}
@@ -33,19 +51,32 @@ export class ProductionHUD{
    this.row(content,g.world.items[id].name+" ×"+r.quantity,"Lv "+r.level+" · "+r.xp+" base XP · "+materials+(restriction?" · "+restriction:""),kind==="smelting"?"Smelt":"Make",!!restriction,()=>{const result=produce(g,id,station);report(result.ok?"Created "+g.world.items[id].name+" ×"+result.quantity+(result.gain?" · +"+result.gain.amount+" XP":""):result.reason);g.skillsHUD.render();this.render(content,station);});
   }
  }
- stationCatalogue(content,station){
+ stationCatalogue(content,station,material=null){
   const g=this.game,kind=station==="forge"?"smelting":"smithing";
   const entries=Object.entries(g.world.recipes).filter(([id,r])=>r.skill===kind&&(station!=="forge"||g.world.items[id].category==="Bar")).sort((a,b)=>a[1].level-b[1].level||g.world.items[a[0]].name.localeCompare(g.world.items[b[0]].name));
-  const heading=document.createElement("p");heading.className="station-hint";heading.textContent=station==="forge"?"Choose a metal bar to smelt.":"Choose equipment to smith.";content.append(heading);
-  const search=document.createElement("input");search.type="search";search.placeholder="Search "+(station==="forge"?"bars":"equipment");search.setAttribute("aria-label",search.placeholder);search.className="station-search";content.append(search);
+  content.replaceChildren();content.classList.add("production-content","station-catalogue");
+  const group=station==="blacksmith"?smithingMaterials(g.world.items,entries):null;
+  const selected=group?.find(m=>m.id===material);
+  const heading=document.createElement("p");heading.className="station-hint";heading.textContent=station==="forge"?"Choose a metal bar to smelt.":selected?"Choose an item to smith: "+selected.name:"Choose a material to smith.";content.append(heading);
+  if(selected){
+   const back=document.createElement("button");back.type="button";back.className="station-back";back.textContent="‹ Back to materials";back.onclick=()=>this.stationCatalogue(content,station);content.prepend(back);
+  }
+  const search=document.createElement("input");search.type="search";search.placeholder=group&&!selected?"Search materials":station==="forge"?"Search bars":"Search "+selected.name+" items";search.setAttribute("aria-label",search.placeholder);search.className="station-search";content.append(search);
   const grid=document.createElement("div");grid.className="station-grid";content.append(grid);
-  const draw=()=>{grid.replaceChildren();for(const [id,r] of entries){const item=g.world.items[id];if(!item.name.toLowerCase().includes(search.value.toLowerCase().trim()))continue;
-   const b=document.createElement("button");b.type="button";b.className="station-item";const icon=document.createElement("span"),name=document.createElement("strong"),level=document.createElement("small");icon.className="station-icon";icon.textContent=item.icon;name.textContent=item.name;level.textContent="Level "+r.level;b.append(icon,name,level);b.addEventListener("click",()=>this.stationDetail(content,station,id));grid.append(b);
-  }if(!grid.children.length)grid.textContent="No matching recipes.";};search.addEventListener("input",draw);draw();
+  const card=(icon,label,detail,action)=>{
+   const b=document.createElement("button");b.type="button";b.className="station-item";
+   const image=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");image.className="station-icon";image.textContent=icon;name.textContent=label;meta.textContent=detail;b.append(image,name,meta);b.addEventListener("click",action);grid.append(b);
+  };
+  const draw=()=>{
+   grid.replaceChildren();const q=search.value.toLowerCase().trim();
+   if(group&&!selected){for(const m of group){if(!m.name.toLowerCase().includes(q))continue;card(m.icon,m.name,m.entries.length+" recipes",()=>this.stationCatalogue(content,station,m.id));}}
+   else for(const [id,r] of selected?.entries??entries){const item=g.world.items[id];if(!item.name.toLowerCase().includes(q))continue;card(item.icon,item.name,"Level "+r.level,()=>this.stationDetail(content,station,id,selected?.id??null));}
+   if(!grid.children.length){const empty=document.createElement("p");empty.className="station-empty";empty.textContent=selected?.id==="misc"&&!q?"No miscellaneous smithing recipes yet.":"No matching recipes.";grid.append(empty);}
+  };search.addEventListener("input",draw);draw();content.scrollTop=0;
  }
- stationDetail(content,station,id){
-  const g=this.game,r=g.world.recipes[id],item=g.world.items[id];content.replaceChildren();
-  const back=document.createElement("button");back.type="button";back.textContent="‹ Back to items";back.className="station-back";back.onclick=()=>this.render(content,station);content.append(back);
+ stationDetail(content,station,id,material=null){
+  const g=this.game,r=g.world.recipes[id],item=g.world.items[id];content.replaceChildren();content.classList.remove("station-catalogue");content.scrollTop=0;
+  const back=document.createElement("button");back.type="button";back.textContent="‹ Back to items";back.className="station-back";back.onclick=()=>this.stationCatalogue(content,station,material);content.append(back);
   const title=document.createElement("h3");title.className="station-recipe-title";title.textContent=item.icon+" "+item.name;content.append(title);
   const meta=document.createElement("p");meta.textContent="Smithing level "+r.level+" · "+r.xp+" base XP per batch · "+(workDuration(r)/1000)+" sec per batch";content.append(meta);
   const label=document.createElement("label"),quantity=document.createElement("input");quantity.type="number";quantity.min="1";quantity.max="999";quantity.step="1";quantity.value="1";label.className="station-quantity";label.append("Quantity (batches)",quantity);content.append(label);
