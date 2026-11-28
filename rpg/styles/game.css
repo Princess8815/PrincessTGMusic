@@ -160,3 +160,5 @@ body.in-game { overflow:hidden; }
 #fishing-meter{position:relative;height:32px;background:#244c50;border:1px solid #e6c98c;margin:1rem 0;border-radius:6px}#fishing-zone{position:absolute;height:100%;background:#72b875}#fishing-marker{position:absolute;width:5px;height:100%;background:#fff1cf;transform:translateX(-50%)}
 
 .dungeon-loot{position:absolute;left:50%;bottom:28%;transform:translateX(-50%);max-width:80%;padding:.45rem .7rem;background:#46332ded;border:1px solid #d7ba80;color:#ffe098;border-radius:8px;pointer-events:none}.dungeon-loot[hidden]{display:none}
+
+.dungeon-discard{position:absolute;bottom:24%;left:50%;transform:translateX(-50%);z-index:6;background:#46332d;color:#ffe098;border:1px solid #d7ba80;border-radius:6px;padding:.3rem .5rem}.dungeon-discard[hidden]{display:none}

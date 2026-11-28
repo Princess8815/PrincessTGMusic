@@ -53,7 +53,7 @@ export class VillageGame {
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
-    this.productionHUD=new ProductionHUD(this);document.getElementById("quest-open").onclick=()=>{if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.renderQuest();document.getElementById("quest-dialog").showModal();};document.getElementById("quest-close").onclick=()=>document.getElementById("quest-dialog").close();this.life=new LifeSkills(this);
+    this.productionHUD=new ProductionHUD(this);document.getElementById("quest-open").onclick=()=>{if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.renderQuest();document.getElementById("quest-dialog").showModal();};document.getElementById("quest-close").onclick=()=>document.getElementById("quest-dialog").close();document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all at-risk dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
     document.getElementById("open-production").addEventListener("click",()=>this.openProduction());
     document.getElementById("equip-inventory-item").addEventListener("click",()=>this.equipInspected());
@@ -241,7 +241,7 @@ export class VillageGame {
     const scene=this.scene,portal=portalNear(scene,this.player);
     if(portal){
       if(portal.target===DUNGEON_ID&&this.fisherQuest.stage<3){this.notify("Loose dirt. Ask Old Fin about this place.");return;}
-      if(this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
+      if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
       if(scene.dungeon&&!exitDungeon(this))return;
       if(portal.target===DUNGEON_ID)resetDungeon(this);
@@ -315,7 +315,7 @@ export class VillageGame {
     else {this.clearKeys();this.player.moving=false;}
     this.workQueue.tick(now);
     this.renderer.draw(scene,this.player,now/1000);
-    const bag=document.getElementById("dungeon-loot");bag.hidden=!scene.dungeon;if(scene.dungeon){const s="At-risk loot: "+(this.dungeonLoot??[]).map(d=>this.world.items[d.id].name+" ×"+d.quantity).join(", ");if(bag.textContent!==s)bag.textContent=s;}
+    const bag=document.getElementById("dungeon-loot");bag.hidden=!scene.dungeon;const discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;if(scene.dungeon){const s="At-risk loot: "+(this.dungeonLoot??[]).map(d=>this.world.items[d.id].name+" ×"+d.quantity).join(", ");if(bag.textContent!==s)bag.textContent=s;}
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.renderFood();const weather=weatherAt(this.clock.minutes),weatherLabel=document.getElementById("rpg-weather");if(weatherLabel.textContent!==weather)weatherLabel.textContent=weather;const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
