@@ -15,6 +15,14 @@ export function itemCategory(id,item){
 }
 export const ARMOR_WEIGHTS={chest:28,legs:24,offhand:18,head:14,boots:8,gloves:8};
 export function materialArmor(items,material){return Object.entries(items).filter(([id,item])=>id.startsWith(material+"_")&&item.category==="Armor"&&Object.hasOwn(ARMOR_WEIGHTS,item.equipmentSlot));}
+export function bulkTargets(items,material,scope){
+ return Object.entries(items).filter(([id,item])=>id.startsWith(material+"_")&&(scope==="armor"?item.category==="Armor":scope==="weapon"?item.toolType==="sword"||item.category==="Weapon":scope==="tools"?item.category==="Tool"&&item.toolType!=="sword":scope==="ammo"?item.category==="Ammo":item.toolType===scope));
+}
+export function bulkPlan(items,material,scope,key,total){
+ if(scope==="armor"&&!key.endsWith("Level"))return distributeArmor(items,material,key,total);
+ if(!Number.isInteger(total))return {};
+ return Object.fromEntries(bulkTargets(items,material,scope).filter(([,item])=>statKeys(item).includes(key)).map(([id])=>[id,total]));
+}
 export function distributeArmor(items,material,key,total){
  const entries=materialArmor(items,material).filter(([,item])=>statKeys(item).includes(key));
  if(!entries.length||!Number.isInteger(total)||key.endsWith("Level")||key==="attackSpeed")return {};
@@ -22,6 +30,8 @@ export function distributeArmor(items,material,key,total){
  const pieces=entries.map(([id,item])=>{const raw=abs*ARMOR_WEIGHTS[item.equipmentSlot]/weight;return {id,n:Math.floor(raw),fraction:raw-Math.floor(raw),weight:ARMOR_WEIGHTS[item.equipmentSlot]};});
  let remaining=abs-pieces.reduce((n,p)=>n+p.n,0);
  pieces.sort((a,b)=>b.fraction-a.fraction||b.weight-a.weight||a.id.localeCompare(b.id));
- for(let i=0;i<remaining;i++)pieces[i].n++;
+ for(const piece of pieces){if(!remaining)break;if(/_(boots|gloves)$/.test(piece.id))continue;piece.n++;remaining--;}
+ if(remaining===2){for(const piece of pieces.filter(p=>/_(boots|gloves)$/.test(p.id)))piece.n++;remaining=0;}
+ if(remaining){for(const piece of pieces){if(!remaining)break;if(/_(boots|gloves)$/.test(piece.id))continue;piece.n++;remaining--;}}
  return Object.fromEntries(pieces.map(p=>[p.id,p.n*sign]));
 }

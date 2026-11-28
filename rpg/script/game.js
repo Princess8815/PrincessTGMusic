@@ -123,6 +123,7 @@ export class VillageGame {
   }
   leave() {
     if(this.saves?.resetting)return;
+    this.combat.stop();
     this.workQueue.cancel("");
     if(this.world){void this.saves?.save();this.saves?.stop();}
     this.saveOptions.hidden=true;

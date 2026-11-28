@@ -2,7 +2,7 @@ import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {db} from "../../script/firebase.js";
 import {doc,setDoc,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {STAT_LABELS,statKeys,statRange,defaultStats,validStats,mergeItemStats,readItemStatOverrides} from "./item-stats.js";
-import {ITEM_TABS,itemCategory,materialArmor,distributeArmor,ARMOR_WEIGHTS} from "./item-categories.js";
+import {ITEM_TABS,itemCategory,materialArmor,bulkTargets,bulkPlan,ARMOR_WEIGHTS} from "./item-categories.js";
 import {COMBAT_KEYS} from "./equipment-stats.js";
 import {PRODUCTION_SKILLS,validRecipe,loadRecipeDefaults,readRecipeOverrides,mergeRecipes} from "./recipes.js";
 const $=id=>document.getElementById(id),content=$("rpg-items-content"),status=$("rpg-items-status"),rows=$("rpg-item-rows"),search=$("rpg-item-search"),filter=$("rpg-item-status-filter"),tabs=$("rpg-item-tabs"),editor=$("rpg-recipe-editor");
@@ -16,21 +16,30 @@ function renderTabs(){
  $("rpg-bulk-stats").hidden=category!=="Equipment";
 }
 function bulkPreview(){
- const material=$("rpg-bulk-material").value,key=$("rpg-bulk-stat").value,total=$("rpg-bulk-total").valueAsNumber;
- const result=distributeArmor(items,material,key,total),preview=$("rpg-bulk-preview");preview.replaceChildren();
+ const material=$("rpg-bulk-material").value,key=$("rpg-bulk-stat").value,total=$("rpg-bulk-total").valueAsNumber,scope=$("rpg-bulk-type").value;
+ const result=bulkPlan(items,material,scope,key,total),preview=$("rpg-bulk-preview");preview.replaceChildren();
  for(const [id,value] of Object.entries(result)){const row=document.createElement("p");row.textContent=items[id].name+": "+(value>=0?"+":"")+value;preview.append(row);}
- $("rpg-bulk-save").disabled=!allowed||busy||!Object.keys(result).length||!Number.isInteger(total)||total< -10000||total>10000;return result;
+ $("rpg-bulk-save").disabled=!allowed||busy||!Object.keys(result).length||!Number.isInteger(total)||Object.entries(result).some(([id,value])=>{const [min,max]=statRange(key);return value<min||value>max;});return result;
+}
+function bulkFields(){
+ const scope=$("rpg-bulk-type").value,material=$("rpg-bulk-material").value,select=$("rpg-bulk-stat"),previous=select.value;
+ const keys=[...new Set(bulkTargets(items,material,scope).flatMap(([,item])=>statKeys(item)))];
+ options(select,keys.map(k=>[k,STAT_LABELS[k]]));if(keys.includes(previous))select.value=previous;
+ const range=scope==="armor"&&!select.value.endsWith("Level")?[-10000,10000]:statRange(select.value);
+ $("rpg-bulk-total").min=range[0];$("rpg-bulk-total").max=range[1];
+ $("rpg-bulk-value-label").textContent=scope==="armor"&&!select.value.endsWith("Level")?"Full set total":"Value per matching item";
+ bulkPreview();
 }
 function initBulk(){
  const materials=Object.keys(items).filter(id=>id.endsWith("_bar")).map(id=>id.slice(0,-4)).filter(id=>materialArmor(items,id).length);
  if(materialArmor(items,"leather").length)materials.push("leather");
  options($("rpg-bulk-material"),materials.map(id=>[id,id.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase())]));
- options($("rpg-bulk-stat"),COMBAT_KEYS.map(k=>[k,STAT_LABELS[k]]));bulkPreview();
+ bulkFields();
 }
-for(const id of ["rpg-bulk-material","rpg-bulk-stat","rpg-bulk-total"])$(id).addEventListener("input",bulkPreview);
+for(const id of ["rpg-bulk-material","rpg-bulk-type","rpg-bulk-stat"])$(id).addEventListener("change",bulkFields);$("rpg-bulk-total").addEventListener("input",bulkPreview);
 $("rpg-bulk-form").addEventListener("submit",async e=>{
  e.preventDefault();if(!allowed||busy)return;const plan=bulkPreview(),key=$("rpg-bulk-stat").value;if($("rpg-bulk-save").disabled)return;
- if(!confirm("Apply this stat to "+Object.keys(plan).length+" armor pieces? Other stats remain unchanged."))return;
+ if(!confirm("Apply this stat to "+Object.keys(plan).length+" items? Other stats remain unchanged."))return;
  const run=epoch;busy=true;bulkPreview();const message=$("rpg-bulk-result");
  try{if(!await verifyStaff()||run!==epoch)throw Error("Access changed");const batch=writeBatch(db),updates={};for(const [id,value] of Object.entries(plan)){const stats=Object.fromEntries(statKeys(items[id]).map(k=>[k,k===key?value:items[id][k]]));if(!validStats(items[id],stats))throw Error("Invalid stats");updates[id]=stats;batch.set(doc(db,"rpgItemStats",id),{stats,updatedAt:serverTimestamp()});}await batch.commit();if(run!==epoch)return;for(const [id,stats] of Object.entries(updates))items[id]={...items[id],...stats};editor.hidden=true;selected=null;message.textContent="Saved "+Object.keys(updates).length+" pieces. Applies to new sessions.";render();}
  catch(err){message.textContent="Bulk save failed.";console.error(err);}finally{busy=false;bulkPreview();}

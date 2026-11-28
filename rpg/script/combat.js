@@ -40,7 +40,7 @@ export class Combat{
   if(p.mapId!=="outside"||p.moving||g.tools.currentType!=="sword"||!p.equipment.item("sword")||e.hp<=0||Math.hypot(e.x-p.x,e.y-p.y)>profile.range+5){this.stop();return;}
   if(this.time>=this.nextAttack){
    if(profile.ranged){const ammo=p.equipment.get("ammo");if(!ammo){g.notify("Equip arrows first.");this.stop();return;}if(--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();}
-   this.nextAttack=this.time+profile.cooldown;const hit=Math.min(e.hp,rollHit(profile.accuracy,SLIME.defense,profile.maxHit));e.hp-=hit;e.hit=hit;e.hitUntil=this.time+750;p.attackFlash=performance.now()/1000+.25;
+   this.nextAttack=this.time+profile.cooldown;const hit=Math.min(e.hp,rollHit(profile.accuracy,SLIME.defense,profile.maxHit));e.hp-=hit;e.hit=hit;e.hitUntil=performance.now()/1000+.75;p.attackFlash=performance.now()/1000+.25;
    if(hit){g.gainXp(style,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
    if(e.hp<=0){e.respawn=this.time+SLIME.respawn;g.notify("Slime defeated!");this.stop();return;}
   }

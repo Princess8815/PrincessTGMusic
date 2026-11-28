@@ -55,7 +55,7 @@ export class WorldRenderer {
     const x=e.x,y=e.y,bob=Math.sin(time*4+e.homeX)*2;ellipse(c,x,y+9,17,5,"#213b3555");
     c.fillStyle="#56b976";c.beginPath();c.moveTo(x-18,y+6);c.bezierCurveTo(x-21,y-19+bob,x+21,y-19+bob,x+18,y+6);c.quadraticCurveTo(x,y+15,x-18,y+6);c.fill();
     ellipse(c,x-7,y-8+bob,6,3,"#b7f2ae");ellipse(c,x-6,y,2.5,3,"#163b32");ellipse(c,x+7,y,2.5,3,"#163b32");
-    round(c,x-18,y-29,36,5,2,"#243f3b");round(c,x-18,y-29,36*e.hp/e.maxHp,5,2,"#c9ec8e");c.fillStyle="#fff1cf";c.font="bold 10px system-ui";c.textAlign="center";c.fillText("Slime · 1",x,y-34);
+    round(c,x-18,y-29,36,5,2,"#243f3b");round(c,x-18,y-29,36*e.hp/e.maxHp,5,2,"#c9ec8e");c.fillStyle="#fff1cf";c.font="bold 10px system-ui";c.textAlign="center";c.fillText("Slime · 1",x,y-34);if(e.hitUntil>time){c.font="bold 13px system-ui";c.fillStyle=e.hit?"#ffb7a5":"#dce9ce";c.fillText(e.hit?"-"+e.hit:"Miss",x,y-47);}
   }
   drawRock(c,rock,x,y,t,tx,ty){
     let img=this.rockImages.get(rock.id);
