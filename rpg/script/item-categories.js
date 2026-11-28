@@ -1,5 +1,5 @@
 import {statKeys,statRange} from "./item-stats.js";
-export const ITEM_TABS={Equipment:["All","Weapons","Armor","Tools","Ammo"],Resources:["All","Rocks","Trees","Plants","Bars","Supplies","Misc"],Misc:["All","Currency","Misc"]};
+export const ITEM_TABS={Equipment:["All","Weapons","Armor","Tools","Ammo"],Resources:["All","Rocks","Trees","Plants","Bars","Food","Supplies","Misc"],Misc:["All","Currency","Misc"]};
 export function itemCategory(id,item){
  if(item.category==="Weapon"||item.toolType==="sword")return ["Equipment","Weapons"];
  if(item.category==="Armor")return ["Equipment","Armor"];
@@ -7,6 +7,7 @@ export function itemCategory(id,item){
  if(item.category==="Ammo")return ["Equipment","Ammo"];
  if(item.category==="Ore"||["stone","coal"].includes(id))return ["Resources","Rocks"];
  if(id==="wood"||id.endsWith("_log"))return ["Resources","Trees"];
+ if(item.category==="Food"&&item.heal)return ["Resources","Food"];
  if(["Food","Forage","Plant","Seed"].includes(item.category))return ["Resources","Plants"];
  if(item.category==="Bar")return ["Resources","Bars"];
  if(item.category==="Supply")return ["Resources","Supplies"];

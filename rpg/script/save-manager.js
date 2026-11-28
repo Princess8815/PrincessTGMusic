@@ -1,9 +1,11 @@
 import {captureSave} from "./save-state.js";
 export const AUTOSAVE_MS=30000;
 const GUEST_KEY="axolotl-rpg:guest-save-v1";
+const LIVE_ORIGINS=new Set(["https://princesstgcreations.pages.dev","https://princesstg-creations.com"]);
+export function cappedLoss(balance,penalty){return Number.isSafeInteger(balance)&&balance>=0&&Number.isInteger(penalty)&&penalty>=0?Math.min(balance,penalty,50):0;}
 export class SaveManager{
   constructor(game){
-    this.game=game;this.timer=null;this.pending=null;this.resetting=false;this.blocked=false;this.revision=null;this.last=null;
+    this.game=game;this.timer=null;this.pending=null;this.deathPending=null;this.resetting=false;this.blocked=false;this.revision=null;this.last=null;
     this.status=document.getElementById("rpg-save-status");this.optionsStatus=document.getElementById("rpg-options-save-status");
   }
   message(text){this.status.textContent=text;this.optionsStatus.textContent=text;}
@@ -34,40 +36,61 @@ export class SaveManager{
     this.timer=setInterval(()=>{if(this.game.active)void this.save();},AUTOSAVE_MS);
   }
   stop(){if(this.timer!==null)clearInterval(this.timer);this.timer=null;}
-  async write(state){
+  async saveDeath(penalty){
+    if(this.deathPending)return this.save();
+    if(!this.uid||!LIVE_ORIGINS.has(location.origin)||penalty<=0){if(penalty>0)this.game.notify("Preview or guest session: no real Star Coins deducted (would lose "+penalty+").");await this.pending;return this.save();}
+    this.deathPending={amount:Math.min(50,Math.max(0,Math.floor(penalty)))};
+    this.message("Saving defeat and Star Coin loss…");await this.pending;return this.save();
+  }
+  async write(state,death=null){
     if(this.blocked||(this.auth.currentUser?.uid??null)!==this.uid)throw Error("Account changed");
-    const revision=crypto.randomUUID(),expected=this.revision;
+    const revision=crypto.randomUUID(),expected=this.revision;let loss=0;
     if(this.uid){
       const {runTransaction,serverTimestamp}=this.sdk;
-      await runTransaction(this.db,async tx=>{
+      loss=await runTransaction(this.db,async tx=>{
         const snap=await tx.get(this.ref);
         if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");
-        tx.set(this.ref,{version:1,revision,state,updatedAt:serverTimestamp()});
+        let amount=0,savedState=state;
+        if(death&&state){
+          const wallet=this.sdk.doc(this.db,"users",this.uid,"wallets","starCoins"),walletSnap=await tx.get(wallet);
+          if(walletSnap.exists()){
+            const balance=walletSnap.data().balance;
+            if(!Number.isSafeInteger(balance)||balance<0)throw Error("Invalid Star Coin balance");
+            amount=cappedLoss(balance,death.amount);
+            if(amount>0){
+              savedState={...state,position:{...state.position,deathDebit:amount}};
+              tx.update(wallet,{balance:balance-amount});
+            }
+          }
+        }
+        tx.set(this.ref,{version:1,revision,state:savedState,updatedAt:serverTimestamp()});
+        return amount;
       });
     }else{
       const current=JSON.parse(localStorage.getItem(GUEST_KEY)||"null");
       if((current?.revision??null)!==expected)throw Error("SAVE_CONFLICT");
       localStorage.setItem(GUEST_KEY,JSON.stringify({version:1,revision,state,updatedAt:Date.now()}));
     }
-    this.revision=revision;
+    this.revision=revision;return loss;
   }
   save(){
     if(this.blocked||this.resetting||!this.game.world||!this.game.player)return Promise.resolve(false);
     if(this.pending)return this.pending;
-    const state=captureSave(this.game),serialized=JSON.stringify(state);
-    if(serialized===this.last)return Promise.resolve(true);
+    const death=this.deathPending,state=captureSave(this.game),serialized=JSON.stringify(state);
+    if(!death&&serialized===this.last)return Promise.resolve(true);
     this.message("Saving…");
-    this.pending=this.write(state).then(()=>{
+    this.pending=this.write(state,death).then(loss=>{
+      if(death&&this.deathPending===death){this.deathPending=null;this.game.notify(loss?"Lost "+loss+" Star Coin"+(loss===1?"":"s")+" after defeat.":"No Star Coins lost; wallet is empty.");}
       this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
     }).catch(e=>{
       if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();this.message("Save conflict. Reload before continuing.");this.game.notify("Progress changed in another tab. Reload to resume saving.");}
-      else{this.message("Save failed. Will retry in 30 seconds.");console.error(e);}
+      else{this.message(death?"Defeat save failed. Retrying in 30 seconds; use Save now to retry sooner.":"Save failed. Will retry in 30 seconds.");if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error(e);}
       return false;
     }).finally(()=>{this.pending=null;});
     return this.pending;
   }
   async reset(){
-    if(this.resetting||this.blocked)return false;
+    if(this.resetting||this.blocked||this.deathPending)return false;
     this.resetting=true;this.stop();
     try{
       await this.pending;

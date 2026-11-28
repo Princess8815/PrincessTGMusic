@@ -68,6 +68,7 @@ export class VillageGame {
     document.getElementById("open-inventory").addEventListener("click",()=>this.toggleInventory());
     document.getElementById("close-inventory").addEventListener("click",()=>this.inventoryDialog.close());
     this.inventoryDialog.addEventListener("close",()=>{this.clearKeys();if(this.active)this.canvas.focus();});
+    document.addEventListener("keydown",event=>this.controls.handleCapture(event),true);
     window.addEventListener("keydown",event=>this.keyDown(event));
     window.addEventListener("keyup",event=>{this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
     this.renderBindings();
@@ -83,9 +84,9 @@ export class VillageGame {
     document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move",label("interact")+" interact/fight",label("tool")+" tool",label("eat")+" quick eat",label("use")+" use selected item"].join(" · ");
     document.querySelector("#tool-slot .slot-number").textContent=label("tool");this.inventory?.render();this.renderFood();
   }
-  renderFood(){const button=document.getElementById("quick-food");if(!button)return;const id=this.player?.quickFood,item=id&&this.world?.items[id],count=item?this.inventory.count(id):0;button.textContent=(item?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";button.title=item?item.name+" · heal "+item.heal+" HP":"Right-click food in inventory to assign";}
+  renderFood(){const button=document.getElementById("quick-food");if(!button)return;const id=this.player?.quickFood,item=id&&this.world?.items[id],count=item?this.inventory.count(id):0,text=(item?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";if(button.textContent!==text)button.textContent=text;button.title=item?item.name+" · heal "+item.heal+" HP":"Right-click food in inventory to assign";}
   setQuickFood(id){if(!this.world.items[id]?.heal||!this.inventory.count(id))return;this.player.quickFood=id;this.renderFood();this.equipmentFeedback(this.world.items[id].name+" assigned to quick eat.");}
-  eat(index){const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP":result.reason);}
+  eat(index){if(this.saves?.deathPending)return;const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP":result.reason);}
   quickEat(){const id=this.player.quickFood;if(!id){this.notify("Right-click food in inventory to assign quick eat.");return;}const index=this.inventory.slots.findIndex(s=>s?.id===id);if(index<0){this.notify("No assigned food left.");return;}this.eat(index);}
   useHotbar(){const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(item?.heal)this.eat(index);else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
@@ -139,7 +140,7 @@ export class VillageGame {
     }finally{this.entering=false;}
   }
   leave() {
-    if(this.saves?.resetting)return;
+    if(this.saves?.resetting||this.saves?.deathPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     this.combat.stop();
     this.workQueue.cancel("");
     if(this.world){void this.saves?.save();this.saves?.stop();}
@@ -153,7 +154,7 @@ export class VillageGame {
     document.getElementById("play-button").focus();
   }
   async resetProgress(){
-    if(!this.active||!this.saves||this.saves.resetting)return;
+    if(!this.active||!this.saves||this.saves.resetting||this.saves.deathPending)return;
     if(!confirm("Reset all Axolotl RPG progress? Skills, inventory, tools and world progress will be reset. Your website account and collectibles will not change. This cannot be undone."))return;
     this.clearKeys();this.resetButton.disabled=true;
     const ok=await this.saves.reset();
@@ -166,7 +167,7 @@ export class VillageGame {
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
   }
   equipInspected(){
-    if(!this.inventoryDialog.open)return;
+    if(!this.inventoryDialog.open||this.saves?.deathPending)return;
     this.equipIndex(this.inventory.inspected);
   }
   equipIndex(index){
@@ -176,13 +177,13 @@ export class VillageGame {
     this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+".");
   }
   unequipGear(slot){
-    if(!this.inventoryDialog.open)return;
+    if(!this.inventoryDialog.open||this.saves?.deathPending)return;
     const result=unequipToInventory(this.player.equipment,this.inventory,slot);
     if(!result.ok){this.equipmentFeedback(result.reason);return;}
     this.tools.refresh();this.equipmentHUD.render();this.equipmentFeedback("Unequipped "+result.name+".");
   }
   toggleInventory(){
-    if(!this.active||!this.inventory||document.querySelector("dialog[open]:not(#inventory-dialog)"))return;
+    if(!this.active||!this.inventory||this.saves?.deathPending||document.querySelector("dialog[open]:not(#inventory-dialog)"))return;
     this.clearKeys();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     else {this.equipmentHUD.render();this.inventory.open();}
@@ -196,8 +197,7 @@ export class VillageGame {
     this.audio.playEffect("select");
   }
   keyDown(event) {
-    if(this.controls.handleCapture(event))return;
-    if(!this.active||!this.world||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
+    if(!this.active||!this.world||this.saves?.deathPending||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
     const key=event.key.toLowerCase(),action=this.controls.action(key);
     const panels={messages:["messages-dialog",()=>this.messages.toggle()],map:["map-dialog",()=>this.mapHUD.toggle()],skills:["skills-dialog",()=>this.toggleSkills()],inventory:["inventory-dialog",()=>this.toggleInventory()]};

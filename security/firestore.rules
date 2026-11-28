@@ -121,7 +121,7 @@ service cloud.firestore {
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
             && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases'])
-            && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather'])))
+            && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp'])))
             && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
             && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
             && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
@@ -206,8 +206,28 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
     match /users/{uid}/wallets/{walletId} {
+      // Only a bounded, self-funded debit, atomically paired with a new RPG
+      // defeat save. No client grants, transfers, creation or unrelated changes.
+      function rpgDefeatDebit() {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+        let after = getAfter(path).data;
+        let amount = resource.data.balance - request.resource.data.balance;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+          && resource.data.balance is int && request.resource.data.balance is int
+          && request.resource.data.balance >= 0
+          && amount > 0 && amount <= 50
+          && after.updatedAt == request.time
+          && after.state is map
+          && after.state.position.mapId == 'house'
+          && after.state.position.gameMinutes is int
+          && after.state.position.gameMinutes % 1440 == 360
+          && after.state.position.deathDebit == amount
+          && after.state.stats.health > 0
+          && (!exists(path) || get(path).data.revision != after.revision);
+      }
       allow get: if isOwner(uid) && walletId == "starCoins";
-      allow list, create, update, delete: if false;
+      allow update: if isOwner(uid) && walletId == "starCoins" && rpgDefeatDebit();
+      allow list, create, delete: if false;
     }
     // END Research & Surveys.
 
