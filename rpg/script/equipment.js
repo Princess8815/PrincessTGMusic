@@ -51,8 +51,8 @@ export function unequipToInventory(equipment,inventory,slot){
  equipment.slots[slot]=null;return {ok:true,slot,name:equipment.items[entry.id].name};
 }
 export class EquipmentHUD {
-  constructor(equipment,tools,tooltip,onUnequip){
-    this.equipment=equipment;this.tools=tools;this.tooltip=tooltip;this.selectedSlot=null;this.onUnequip=onUnequip;
+  constructor(equipment,tools,tooltip,onUnequip,contextMenu){
+    this.equipment=equipment;this.tools=tools;this.tooltip=tooltip;this.contextMenu=contextMenu;this.selectedSlot=null;this.onUnequip=onUnequip;
     this.totals=document.getElementById("combat-stats");this.unequip=document.getElementById("unequip-gear");this.unequip.addEventListener("click",()=>this.onUnequip(this.selectedSlot));
     this.armor=document.getElementById("armor-grid");this.toolGrid=document.getElementById("tools-grid");
     this.detail=document.getElementById("equipment-detail");
@@ -78,6 +78,7 @@ export class EquipmentHUD {
     button.append(image,title,name);
     if(active){const mark=document.createElement("span");mark.className="gear-current";mark.textContent="Active";button.append(mark);}
     this.tooltip?.bind(button,item,entry?.quantity??1);
+    if(item)this.contextMenu?.bind(button,"Unequip "+item.name,()=>{if(this.equipment.get(type)?.id===entry.id)this.onUnequip(type);});
     button.addEventListener("click",()=>{
       this.selectedSlot=type;
       if(isTool&&item)this.tools.selectType(type);else this.render();
@@ -85,7 +86,7 @@ export class EquipmentHUD {
     return button;
   }
   render(){
-    this.tooltip?.hide();
+    this.contextMenu?.close();this.tooltip?.hide();
     this.armor.replaceChildren(...ARMOR_SLOTS.map(([type,label])=>this.makeSlot(type,label,false)));
     this.toolGrid.replaceChildren(...TOOL_SLOTS.map(([type,label])=>this.makeSlot(type,label,true)));
     const selected=this.equipment.item(this.selectedSlot);

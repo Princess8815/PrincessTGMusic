@@ -116,3 +116,5 @@ Smithing now opens a material catalogue (including Misc), followed by the select
 
 ## Equipment and combat totals
 Equip from inventory or double-click, unequip via selected equipment slot. Weapon slot (saved as sword for compatibility) accepts swords and bows; ammunition equips as a stack. Equipment swaps return the previous gear atomically; attack/defense level requirements checked at equip. Empty slots restore correctly; T cycles only equipped tools. Combat totals include the equipped weapon, armor, offhand and ammo once per slot (even when a gathering tool is active), with weapon attack speed shown separately. Gathering stats excluded from totals; item tooltips and selected-item panel show appropriate stats. No combat simulation yet. No rule changes.
+
+Right-click an equippable inventory item to open its Equip action, or right-click worn gear to open Unequip. The menu uses the existing validated transfer handlers; keyboard context-menu key/Shift+F10 and Escape are supported. No save or rules changes.
