@@ -4,6 +4,21 @@ service cloud.firestore {
 
   match /databases/{database}/documents {
 
+    // Public rock balance; staff-only writes preserve the existing tree settings collection.
+    match /rpgRockTypes/{rockId} {
+      allow get, list: if true;
+      allow create, update: if isStaff()
+        && rockId in ['stone','tin','copper','iron','coal','silver','gold','nickel','zinc','platinum','titanium','mithril','adamantite','runite','axolotlite']
+        && request.resource.data.keys().hasAll(['hardness','miningXp','requiredLevel','paidRequired','updatedAt'])
+        && request.resource.data.keys().hasOnly(['hardness','miningXp','requiredLevel','paidRequired','updatedAt'])
+        && request.resource.data.hardness is int && request.resource.data.hardness >= 1 && request.resource.data.hardness <= 100000
+        && request.resource.data.miningXp is int && request.resource.data.miningXp >= 0 && request.resource.data.miningXp <= 1000000
+        && request.resource.data.requiredLevel is int && request.resource.data.requiredLevel >= 1 && request.resource.data.requiredLevel <= 1000
+        && request.resource.data.paidRequired is bool
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     // Public RPG balance settings; only active staff can modify known tree types.
     match /rpgTreeTypes/{treeId} {
       allow get, list: if true;
@@ -47,10 +62,12 @@ service cloud.firestore {
           && d.updatedAt == request.time
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages'])
+            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined'])
+            && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
+            && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
             && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
             && s.position is map && s.stats is map && s.skills is map
-            && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting'])
+            && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching'])
             && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() == 30
             && s.inventory.unlockedSlots in [10,20,30]
             && s.equipment is map && s.equipment.size() <= 12
@@ -86,7 +103,7 @@ service cloud.firestore {
     match /rpgSkillSettings/{skillId} {
       allow get, list: if true;
       allow create, update: if isStaff()
-        && skillId in ['attack','strength','defense','health','woodcutting','mining','smithing','crafting']
+        && skillId in ['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching']
         && request.resource.data.keys().hasAll(['startLevel','baseXp','growthPercent','updatedAt'])
         && request.resource.data.keys().hasOnly(['startLevel','baseXp','growthPercent','updatedAt'])
         && request.resource.data.startLevel is int && request.resource.data.startLevel >= 1 && request.resource.data.startLevel <= 30

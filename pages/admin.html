@@ -1537,7 +1537,7 @@
 
   <nav class="rpg-admin-tabs" id="rpg-admin-tabs" role="tablist" aria-label="Axolotl RPG admin sections">
     <button type="button" id="rpg-admin-tab-items" role="tab" aria-controls="rpg-admin-panel-items" aria-selected="true" tabindex="0" data-rpg-admin-tab="items">Item Catalogue</button>
-    <button type="button" id="rpg-admin-tab-trees" role="tab" aria-controls="rpg-admin-panel-trees" aria-selected="false" tabindex="-1" data-rpg-admin-tab="trees">Trees</button>
+    <button type="button" id="rpg-admin-tab-trees" role="tab" aria-controls="rpg-admin-panel-trees" aria-selected="false" tabindex="-1" data-rpg-admin-tab="trees">Resources</button>
     <button type="button" id="rpg-admin-tab-skills" role="tab" aria-controls="rpg-admin-panel-skills" aria-selected="false" tabindex="-1" data-rpg-admin-tab="skills">Skills &amp; XP</button>
     <button type="button" id="rpg-admin-tab-events" role="tab" aria-controls="rpg-admin-panel-events" aria-selected="false" tabindex="-1" data-rpg-admin-tab="events">XP Events</button>
     <button type="button" id="rpg-admin-tab-buildings" role="tab" aria-controls="rpg-admin-panel-buildings" aria-selected="false" tabindex="-1" data-rpg-admin-tab="buildings">Buildings</button>
@@ -1558,14 +1558,14 @@
     </div>
   </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-trees" role="tabpanel" aria-labelledby="rpg-admin-tab-trees" hidden>
-    <h2>Tree hardness and XP editor</h2>
+    <h2>Resource hardness and XP editor</h2>
     <p id="rpg-tree-status" role="status" aria-live="polite">Verifying staff access…</p>
     <div id="rpg-tree-content" hidden>
-      <p>Set the starting hardness, woodcutting XP reward required skill level and paid membership requirement for every tree species. Changes affect new game sessions. New species are not automatically placed on maps.</p>
-      <div class="rpg-item-filters"><label>Search trees<input type="search" id="rpg-tree-search" placeholder="Name or ID"></label><button type="button" id="rpg-tree-refresh">Reload settings</button></div>
+      <p>Configure trees and rocks: hardness, skill XP reward, required level, and paid membership. Changes affect fresh game sessions. Unplaced resource types are not automatically added to the map.</p>
+      <div class="rpg-item-filters"><label>Search resources<input type="search" id="rpg-tree-search" placeholder="Name or ID"></label><label>Resource type<select id="rpg-resource-category"><option value="">All resources</option><option value="tree">Trees</option><option value="rock">Rocks and ores</option></select></label><button type="button" id="rpg-tree-refresh">Reload settings</button></div>
       <form id="rpg-tree-form">
-        <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Tree design</th><th scope="col">Species</th><th scope="col">Hardness</th><th scope="col">XP per tree</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-tree-rows"></tbody></table></div>
-        <button id="rpg-tree-save" type="submit" disabled>Save tree settings</button>
+        <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Design</th><th scope="col">Resource</th><th scope="col">Skill</th><th scope="col">Hardness</th><th scope="col">XP per resource</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-tree-rows"></tbody></table></div>
+        <button id="rpg-tree-save" type="submit" disabled>Save resource settings</button>
       </form>
     </div>
   </div>
