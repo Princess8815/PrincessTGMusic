@@ -1,0 +1,32 @@
+// Equipment balance is independent of production recipes. Strength is the
+// actual harvesting power; combat strengthBonus is a separate bonus.
+export const STAT_LABELS={strength:"Tool strength",capacity:"Capacity",radius:"Radius (tiles)",stabAttack:"Stab attack",slashAttack:"Slash attack",crushAttack:"Crush attack",magicAttack:"Magic attack",rangedAttack:"Ranged attack",stabDefense:"Stab defense",slashDefense:"Slash defense",crushDefense:"Crush defense",magicDefense:"Magic defense",rangedDefense:"Ranged defense",strengthBonus:"Melee strength bonus",rangedStrength:"Ranged strength bonus",magicDamage:"Magic damage bonus (%)",prayer:"Prayer bonus",attackSpeed:"Attack speed (game ticks)",attackLevel:"Attack level required",defenseLevel:"Defense level required"};
+const attack=["stabAttack","slashAttack","crushAttack","magicAttack","rangedAttack"],defense=["stabDefense","slashDefense","crushDefense","magicDefense","rangedDefense"],bonuses=["strengthBonus","rangedStrength","magicDamage","prayer"];
+export function statKeys(item){
+ if(!item)return [];
+ if(["hoe","watering_can"].includes(item.toolType))return ["capacity","radius"];
+ if(item.toolType==="sword")return ["strength",...attack,...defense,...bonuses,"attackSpeed","attackLevel"];
+ if(item.category==="Weapon")return [...attack,...defense,...bonuses,"attackSpeed","attackLevel"];
+ if(item.category==="Armor")return [...attack,...defense,...bonuses,"defenseLevel"];
+ if(item.category==="Ammo")return ["rangedStrength","rangedAttack"];
+ if(item.category==="Tool")return ["strength"];
+ return [];
+}
+export function statRange(key){
+ if(key==="strength"||key==="capacity")return [1,100000];
+ if(key==="radius")return [0,30];
+ if(key==="attackSpeed")return [1,100];
+ if(key==="attackLevel"||key==="defenseLevel")return [1,1000];
+ return [-10000,10000];
+}
+export function defaultStats(item){
+ const t=item.tier??item.defense??1;
+ return Object.fromEntries(statKeys(item).map(k=>[k,Number.isInteger(item[k])?item[k]:k==="capacity"?Math.max(1,t*5):k==="radius"?0:k==="strength"?Math.max(1,t):k==="attackSpeed"?4:k==="attackLevel"||k==="defenseLevel"?1:k==="slashAttack"&&item.toolType==="sword"?t*2:k==="stabAttack"&&item.toolType==="sword"?t:k==="strengthBonus"&&item.toolType==="sword"?t:k==="rangedAttack"&&item.category==="Weapon"?t*2:k.endsWith("Defense")&&item.category==="Armor"&&k!=="magicDefense"?t:0]));
+}
+export function validStats(item,stats){const keys=statKeys(item);return !!stats&&typeof stats==="object"&&!Array.isArray(stats)&&keys.length>0&&Object.keys(stats).length===keys.length&&keys.every(k=>{const [min,max]=statRange(k);return Number.isInteger(stats[k])&&stats[k]>=min&&stats[k]<=max;});}
+export function mergeItemStats(items,overrides={}){
+ return Object.fromEntries(Object.entries(items).map(([id,item])=>{const merged={...item,...defaultStats(item),...(validStats(item,overrides[id])?overrides[id]:{})};if(["hoe","watering_can"].includes(item.toolType))delete merged.strength;return [id,merged];}));
+}
+export function statSummary(item){return statKeys(item).filter(k=>item[k]!==0||["radius","attackLevel","defenseLevel"].includes(k)).map(k=>STAT_LABELS[k]+": "+item[k]).join(" · ");}
+export async function readItemStatOverrides(){const [{db},{collection,getDocsFromServer}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js")]);const snap=await getDocsFromServer(collection(db,"rpgItemStats"));return Object.fromEntries(snap.docs.map(d=>[d.id,d.data().stats]));}
+export async function loadItemStats(items){let timer;try{return mergeItemStats(items,await Promise.race([readItemStatOverrides(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Item stats timeout")),2500);})]));}catch(e){console.warn("Using default item stats",e);return mergeItemStats(items);}finally{clearTimeout(timer);}}

@@ -1,3 +1,4 @@
+import {statSummary} from "./item-stats.js";
 // The loadout is the single source of truth for worn gear and the five tool slots.
 export const TOOL_TYPES=["sword","hatchet","pickaxe","hoe","watering_can"];
 export const ARMOR_SLOTS=[
@@ -53,13 +54,13 @@ export class EquipmentHUD {
     if(active){const mark=document.createElement("span");mark.className="gear-current";mark.textContent="Active";button.append(mark);}
     button.addEventListener("click",()=>{
       if(isTool&&item){this.tools.selectType(type);return;}
-      this.detail.textContent=label+": "+(item?item.name:"Empty equipment slot");
+      this.detail.textContent=label+": "+(item?item.name+" · "+statSummary(item):"Empty equipment slot");
     });
     return button;
   }
   render(){
     this.armor.replaceChildren(...ARMOR_SLOTS.map(([type,label])=>this.makeSlot(type,label,false)));
     this.toolGrid.replaceChildren(...TOOL_SLOTS.map(([type,label])=>this.makeSlot(type,label,true)));
-    this.detail.textContent="Active tool: "+(this.tools.current?.name||"None");
+    this.detail.textContent="Active tool: "+(this.tools.current?.name||"None")+(this.tools.current?" · "+statSummary(this.tools.current):"");
   }
 }

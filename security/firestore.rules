@@ -4,6 +4,43 @@ service cloud.firestore {
 
   match /databases/{database}/documents {
 
+    // Staff-only equipment balance; public read for the game.
+    match /rpgItemStats/{itemId} {
+      function validStat(s,k,lo,hi) {
+        return !s.keys().hasAny([k]) || (s[k] is int && s[k] >= lo && s[k] <= hi);
+      }
+      allow get, list: if true;
+      allow create, update: if isStaff()
+        && itemId.matches('^[a-z0-9_]{1,80}$')
+        && request.resource.data.keys().hasAll(['stats','updatedAt'])
+        && request.resource.data.keys().hasOnly(['stats','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.stats is map
+        && request.resource.data.stats.size() > 0
+        && request.resource.data.stats.keys().hasOnly(['strength','capacity','radius','stabAttack','slashAttack','crushAttack','magicAttack','rangedAttack','stabDefense','slashDefense','crushDefense','magicDefense','rangedDefense','strengthBonus','rangedStrength','magicDamage','prayer','attackSpeed','attackLevel','defenseLevel'])
+        && validStat(request.resource.data.stats,'strength',1,100000)
+        && validStat(request.resource.data.stats,'capacity',1,100000)
+        && validStat(request.resource.data.stats,'radius',0,30)
+        && validStat(request.resource.data.stats,'stabAttack',-10000,10000)
+        && validStat(request.resource.data.stats,'slashAttack',-10000,10000)
+        && validStat(request.resource.data.stats,'crushAttack',-10000,10000)
+        && validStat(request.resource.data.stats,'magicAttack',-10000,10000)
+        && validStat(request.resource.data.stats,'rangedAttack',-10000,10000)
+        && validStat(request.resource.data.stats,'stabDefense',-10000,10000)
+        && validStat(request.resource.data.stats,'slashDefense',-10000,10000)
+        && validStat(request.resource.data.stats,'crushDefense',-10000,10000)
+        && validStat(request.resource.data.stats,'magicDefense',-10000,10000)
+        && validStat(request.resource.data.stats,'rangedDefense',-10000,10000)
+        && validStat(request.resource.data.stats,'strengthBonus',-10000,10000)
+        && validStat(request.resource.data.stats,'rangedStrength',-10000,10000)
+        && validStat(request.resource.data.stats,'magicDamage',-10000,10000)
+        && validStat(request.resource.data.stats,'prayer',-10000,10000)
+        && validStat(request.resource.data.stats,'attackSpeed',1,100)
+        && validStat(request.resource.data.stats,'attackLevel',1,1000)
+        && validStat(request.resource.data.stats,'defenseLevel',1,1000);
+      allow delete: if false;
+    }
+
     // Staff-editable recipes, validated again against the item catalogue by the game.
     match /rpgRecipes/{itemId} {
       allow get, list: if true;

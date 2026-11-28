@@ -1,3 +1,4 @@
+import {statSummary} from "./item-stats.js";
 // The hotbar is row 1 of the same inventory, not a separate container.
 export const HOTBAR_SLOTS=10;
 export const EXTRA_ROWS=2;
@@ -101,6 +102,7 @@ export class Inventory {
     this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);
     this.grid.replaceChildren(...Array.from({length:SLOT_COUNT},(_,i)=>this.makeSlot(i,true)));
     this.capacityLabel.textContent=this.unlockedSlots+" / "+SLOT_COUNT+" slots unlocked";
-    this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected);
+    const inspected=this.slots[this.inspected];const stats=inspected?statSummary(this.items[inspected.id]):"";
+    this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected)+(stats?" · "+stats:"");
   }
 }
