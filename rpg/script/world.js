@@ -29,7 +29,7 @@ async function readJson(url) {
   return response.json();
 }
 export async function loadWorld() {
-  const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes] = await Promise.all([
+  const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes,mines] = await Promise.all([
     readJson(new URL("../json/maps/willowfin.json",import.meta.url)),
     readJson(new URL("../json/maps/farm.json",import.meta.url)),
     readJson(new URL("../json/items.json",import.meta.url)),
@@ -42,27 +42,33 @@ export async function loadWorld() {
     readJson(new URL("../json/maps/forge.json",import.meta.url)),
     readJson(new URL("../json/maps/bank.json",import.meta.url)),
     readJson(new URL("../json/services.json",import.meta.url)),
-    loadRockTypes()
+    loadRockTypes(),
+    readJson(new URL("../json/maps/mines.json",import.meta.url))
   ]);
-  for (const region of [map,farm,south]) {
+  for (const region of [map,farm,south,mines]) {
     if (!region.tiles.every(row=>row.length===region.width) || region.tiles.length!==region.height) throw new Error("Invalid map dimensions");
   }
   if (map.width!==farm.width || map.tileSize!==farm.tileSize||south.width!==map.width||south.tileSize!==map.tileSize) throw new Error("Incompatible region dimensions");
   // The farm is directly north. Shift the original village's tile coordinates by its height.
-  const southY=farm.height+map.height;
-  const southPortals=south.portals.map(p=>({...p,y:p.y+southY}));
+  const southY=farm.height+map.height,west=mines.width;
+  const shift=(o,dy=0)=>({...o,x:o.x+west,y:o.y+dy});
+  const southPortals=south.portals.map(p=>shift(p,southY));
+  const houseReturn=shift(farm.houseReturn);
+  const mainTiles=[...farm.tiles,...map.tiles,...south.tiles];
+  const tiles=mainTiles.map((row,y)=>(y>=farm.height&&y<southY?mines.tiles[y-farm.height]:"W".repeat(west))+row);
   const world=initializeTrees({
-    ...map, id:"outside", items, skillSettings, portals:[...(farm.portals??[]),...southPortals],houseReturn:farm.houseReturn,services,height:southY+south.height,
-    tiles:[...farm.tiles,...map.tiles,...south.tiles],
-    spawn:{...map.spawn,y:map.spawn.y+farm.height},
-    regions:[{name:farm.name,startY:0,endY:farm.height},{name:map.name,startY:farm.height,endY:southY},{name:south.name,startY:southY,endY:southY+south.height}],
-    buildings:[...farm.buildings,...south.buildings.map(b=>({...b,y:b.y+southY}))],
-    objects:[...farm.objects,...map.objects.map(object=>({...object,y:object.y+farm.height})),...south.objects.map(object=>({...object,y:object.y+southY}))].map(object=>({...object,collected:false}))
+    ...map,id:"outside",width:west+map.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
+    tiles,spawn:shift(map.spawn,farm.height),
+    portals:[...(farm.portals??[]).map(p=>shift(p)),...southPortals],houseReturn,
+    regions:[{id:"farm",name:farm.name,startX:west,endX:west+map.width,startY:0,endY:farm.height},{id:"village",name:map.name,startX:west,endX:west+map.width,startY:farm.height,endY:southY},{id:"south",name:south.name,startX:west,endX:west+map.width,startY:southY,endY:southY+south.height},{id:"mines",name:mines.name,startX:0,endX:west,startY:farm.height,endY:southY}],
+    buildings:[...farm.buildings.map(o=>shift(o)),...south.buildings.map(o=>shift(o,southY))],
+    objects:[...farm.objects.map(o=>shift(o)),...map.objects.map(o=>shift(o,farm.height)),...south.objects.map(o=>shift(o,southY)),...mines.objects.map(o=>({...o,y:o.y+farm.height,wander:o.wander.map(p=>({...p,y:p.y+farm.height}))}))].map(o=>({...o,collected:false}))
   },types);
   initializeRocks(world,rockTypes);
+  world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));
   world.house=world.interiors.house;
-  world.returnPoints={house:farm.houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
+  world.returnPoints={house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
   return world;
 }
 export function tileAt(world,x,y) {
@@ -95,7 +101,5 @@ export function nearestObject(world,player,range=64) {
   return nearest;
 }
 
-export function regionAt(world,y) {
-  const tileY=Math.floor(y/world.tileSize);
-  return world.regions.find(region=>tileY>=region.startY&&tileY<region.endY)?.name??world.name;
-}
+export function regionFor(world,x,y){const tx=Math.floor(x/world.tileSize),ty=Math.floor(y/world.tileSize);return world.regions.find(r=>tx>=(r.startX??0)&&tx<(r.endX??world.width)&&ty>=r.startY&&ty<r.endY);}
+export function regionAt(world,y,x=0){return regionFor(world,x,y)?.name??world.name;}

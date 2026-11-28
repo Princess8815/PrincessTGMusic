@@ -6,7 +6,7 @@ import { canOccupy } from "./world.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;
   return {
-    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes},
+    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2},
     messages:game.messages.snapshot(),
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
@@ -24,6 +24,8 @@ export function restoreSave(game,state){
   game.messages.restore(state?.messages);
   if(!state||typeof state!=="object")return;
   const {player:p,inventory:i,world:w,tools}=game;
+  const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
+  const pos=state.position;
   for(const [id,skill] of Object.entries(p.skills)){
     const xp=state.skills?.[id];if(Number.isSafeInteger(xp)&&xp>=0){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
   }
@@ -37,23 +39,22 @@ export function restoreSave(game,state){
   if(Number.isInteger(state.inventory?.selected)&&state.inventory.selected>=0&&state.inventory.selected<10)i.selected=i.inspected=state.inventory.selected;
   for(const [slot,entry] of Object.entries(state.equipment??{}))if(entry&&p.equipment.accepts(slot,entry.id,entry.quantity))p.equipment.slots[slot]={id:entry.id,quantity:entry.quantity};
   if(Array.isArray(state.trees))for(const entry of state.trees){
-    if(!entry)continue;const t=w.trees.get(entry.x+","+entry.y);
+    if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y);
     if(t&&!t.protected&&Number.isInteger(entry.remaining)&&entry.remaining>0)t.remaining=Math.min(t.maxHardness,entry.remaining);
   }
   if(Array.isArray(state.felled))for(const entry of state.felled){
-    if(!entry)continue;const t=w.trees.get(entry.x+","+entry.y);
+    if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y);
     if(!t||t.protected)continue;
     const row=w.tiles[t.y];w.tiles[t.y]=row.slice(0,t.x)+"G"+row.slice(t.x+1);w.trees.delete(t.x+","+t.y);
     w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});
   }
-  if(Array.isArray(state.rocks))for(const entry of state.rocks){if(!entry)continue;const r=w.rocks.get(entry.x+","+entry.y);if(r&&Number.isInteger(entry.remaining)&&entry.remaining>0)r.remaining=Math.min(r.maxHardness,entry.remaining);}
-  if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get(entry.x+","+entry.y);if(r)removeRock(w,r,entry.collected===true);}
+  if(Array.isArray(state.rocks))for(const entry of state.rocks){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r&&Number.isInteger(entry.remaining)&&entry.remaining>0)r.remaining=Math.min(r.maxHardness,entry.remaining);}
+  if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r)removeRock(w,r,entry.collected===true);}
   const collected=new Set(Array.isArray(state.collected)?state.collected:[]);
   for(const obj of w.objects)if(["pickup","chest"].includes(obj.type)&&collected.has(obj.id))obj.collected=true;
-  const pos=state.position;
   if(validGameTime(pos?.gameMinutes))game.clock.minutes=pos.gameMinutes;
   const mapId=validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);
-  if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x,pos.y,p.radius)){p.x=pos.x;p.y=pos.y;p.mapId=mapId;}
+  if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
   tools.selectType(state.activeTool);

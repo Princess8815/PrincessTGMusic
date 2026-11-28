@@ -1,0 +1,122 @@
+{
+  "id": "mines",
+  "name": "Willowfin Mines",
+  "width": 24,
+  "height": 24,
+  "tileSize": 48,
+  "tiles": [
+    "TTTTTTTTTTTTTTTTTTTTTTTT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGnGGGGGnGGGnGGGGGGGGGGT",
+    "TGGGGGGGGPGGGGGGGGGGGnGT",
+    "TGG2GG2GGPGGG1GGG1GGGGGT",
+    "TGGG2GGGGPGGGGG1GGGGGGGT",
+    "TGGGGGGRGPGGRGGGGGGGGGGT",
+    "TGGGG2GGGPGGGGGGGG1GGGGT",
+    "TGG2GGGGGPGGGG1GGGGGGnGT",
+    "TGGGGGGGGPGGGGGGGGGGGGGT",
+    "TGGGGGGGGPGGGGGGGGGGGGGT",
+    "TPPPPPPPPPPPPPPPPPPPPPPP",
+    "TPPPPPPPPPPPPPPPPPPPPPPP",
+    "TGnGGGGGGPGGGGGGGGGGGGGT",
+    "TGGGGGGGGPGGGGGGGGGGGGGT",
+    "TGGG3GGGGPGGGG4GGGG4GGGT",
+    "TGGGGG3GGPGGGGGG4GGGGGGT",
+    "TGGGGGGGGPGGGGGGGGGGRGGT",
+    "TGG3GGGGGPGGRGGGGGGGGGGT",
+    "TGGGGGG3GPGGGGGGG4GGGGGT",
+    "TGGGG3GGGPGGGGGGGGGG4GGT",
+    "TGnGGGGGGGGnGGGGGGGGGnGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  "objects": [
+    {
+      "id": "miner-0",
+      "type": "npc",
+      "name": "Flint Fin",
+      "role": "Miner",
+      "skin": "#b6c5c6",
+      "gills": "#778d92",
+      "x": 7,
+      "y": 9,
+      "text": "Welcome to the mines! Copper, tin, iron and coal are here.",
+      "wander": [
+        {
+          "x": 7,
+          "y": 9
+        },
+        {
+          "x": 8,
+          "y": 9
+        },
+        {
+          "x": 8,
+          "y": 10
+        },
+        {
+          "x": 7,
+          "y": 10
+        }
+      ]
+    },
+    {
+      "id": "miner-1",
+      "type": "npc",
+      "name": "Copper Curl",
+      "role": "Miner",
+      "skin": "#e9ae79",
+      "gills": "#ba7358",
+      "x": 15,
+      "y": 10,
+      "text": "Welcome to the mines! Copper, tin, iron and coal are here.",
+      "wander": [
+        {
+          "x": 15,
+          "y": 10
+        },
+        {
+          "x": 16,
+          "y": 10
+        },
+        {
+          "x": 16,
+          "y": 11
+        },
+        {
+          "x": 15,
+          "y": 11
+        }
+      ]
+    },
+    {
+      "id": "miner-2",
+      "type": "npc",
+      "name": "Coal Nib",
+      "role": "Miner",
+      "skin": "#9297b0",
+      "gills": "#555e83",
+      "x": 12,
+      "y": 14,
+      "text": "Welcome to the mines! Copper, tin, iron and coal are here.",
+      "wander": [
+        {
+          "x": 12,
+          "y": 14
+        },
+        {
+          "x": 13,
+          "y": 14
+        },
+        {
+          "x": 13,
+          "y": 15
+        },
+        {
+          "x": 12,
+          "y": 15
+        }
+      ]
+    }
+  ]
+}

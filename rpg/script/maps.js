@@ -3,8 +3,8 @@ const COLORS={G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#53
 export function mapBounds(world,scene,player,mode){
  if(mode==="world")return {world,x:0,y:0,width:world.width,height:world.height};
  if(scene!==world)return {world:scene,x:0,y:0,width:scene.width,height:scene.height};
- const y=player.y/world.tileSize,region=world.regions.find(r=>y>=r.startY&&y<r.endY)??world.regions[0];
- return {world,x:0,y:region.startY,width:world.width,height:region.endY-region.startY};
+ const y=player.y/world.tileSize,x=player.x/world.tileSize,region=world.regions.find(r=>y>=r.startY&&y<r.endY&&x>=(r.startX??0)&&x<(r.endX??world.width))??world.regions[0];
+ return {world,x:region.startX??0,y:region.startY,width:(region.endX??world.width)-(region.startX??0),height:region.endY-region.startY};
 }
 export class MapHUD{
  constructor(game){
@@ -28,7 +28,7 @@ export class MapHUD{
   const width=b.width*size,height=b.height*size;
   this.canvas.width=width;this.canvas.height=height;
   this.area.setAttribute("aria-pressed",String(!overview));this.world.setAttribute("aria-pressed",String(overview));
-  this.title.textContent=overview?"World map":w===g.world?(w.regions.find(r=>r.startY===b.y)?.name??w.name):w.name;
+  this.title.textContent=overview?"World map":w===g.world?(w.regions.find(r=>r.startY===b.y&&(r.startX??0)===b.x)?.name??w.name):w.name;
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, boundaries and player position");
   for(let y=0;y<b.height;y++)for(let x=0;x<b.width;x++){
    const tile=w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":COLORS[tile]??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
@@ -40,20 +40,20 @@ export class MapHUD{
    const tw=ctx.measureText(name).width+8;ctx.fillStyle="#102b30e8";ctx.fillRect(x-tw/2,y-8,tw,16);ctx.fillStyle="#fff2d0";ctx.fillText(name,x,y);
   };
   for(const building of w.buildings??[]){
-   if(building.y>=b.y+b.height||building.y+building.height<=b.y)continue;
+   if(building.y>=b.y+b.height||building.y+building.height<=b.y||building.x>=b.x+b.width||building.x+building.width<=b.x)continue;
    ctx.fillStyle=({shop:"#d3a05e",blacksmith:"#6c8792",forge:"#ae6650",bank:"#8da587"})[building.type]??"#b97278";
    ctx.fillRect((building.x-b.x)*size,(building.y-b.y)*size,building.width*size,building.height*size);
    if(!overview)label(building.label,(building.x+building.width/2-b.x)*size,(building.y+building.height/2-b.y)*size);
   }
   if(!overview)for(const o of w.objects??[]){
-   if(o.collected||o.y<b.y||o.y>=b.y+b.height)continue;
+   if(o.collected||o.y<b.y||o.y>=b.y+b.height||o.x<b.x||o.x>=b.x+b.width)continue;
    ctx.fillStyle=o.type==="npc"?"#f4d393":o.type==="sign"?"#795c3d":"#f7eee0";
    ctx.beginPath();ctx.arc((o.x+.5-b.x)*size,(o.y+.5-b.y)*size,Math.max(2,size*.14),0,Math.PI*2);ctx.fill();
   }
   if(overview){
    for(const region of w.regions){
-    ctx.strokeStyle="#fff1cc";ctx.lineWidth=1.5;ctx.strokeRect(.75,region.startY*size+.75,width-1.5,(region.endY-region.startY)*size-1.5);
-    label(region.name,width/2,(region.startY+region.endY)*size/2);
+    ctx.strokeStyle="#fff1cc";ctx.lineWidth=1.5;ctx.strokeRect((region.startX??0)*size+.75,region.startY*size+.75,((region.endX??w.width)-(region.startX??0))*size-1.5,(region.endY-region.startY)*size-1.5);
+    label(region.name,((region.startX??0)+(region.endX??w.width))*size/2,(region.startY+region.endY)*size/2);
    }
   }else{ctx.strokeStyle="#fff1cc";ctx.lineWidth=2;ctx.strokeRect(1,1,width-2,height-2);}
   const pos=overview&&g.player.mapId!=="outside"?g.world.returnPoints[g.player.mapId]:null;

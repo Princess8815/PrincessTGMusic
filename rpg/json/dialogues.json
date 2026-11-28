@@ -67,5 +67,44 @@
         "reply": "A place to keep your belongings safe when your adventures fill your pockets."
       }
     ]
+  },
+  "miner-0": {
+    "greeting": "Welcome to Willowfin Mines! I'm Flint Fin.",
+    "topics": [
+      {
+        "label": "What can I mine?",
+        "reply": "Tin and copper are in the north, iron and coal in the south. Higher-level ores require Mining levels."
+      },
+      {
+        "label": "When do rocks return?",
+        "reply": "Outside your farm, mined rocks and chopped trees regenerate every morning."
+      }
+    ]
+  },
+  "miner-1": {
+    "greeting": "Welcome to Willowfin Mines! I'm Copper Curl.",
+    "topics": [
+      {
+        "label": "What can I mine?",
+        "reply": "Tin and copper are in the north, iron and coal in the south. Higher-level ores require Mining levels."
+      },
+      {
+        "label": "When do rocks return?",
+        "reply": "Outside your farm, mined rocks and chopped trees regenerate every morning."
+      }
+    ]
+  },
+  "miner-2": {
+    "greeting": "Welcome to Willowfin Mines! I'm Coal Nib.",
+    "topics": [
+      {
+        "label": "What can I mine?",
+        "reply": "Tin and copper are in the north, iron and coal in the south. Higher-level ores require Mining levels."
+      },
+      {
+        "label": "When do rocks return?",
+        "reply": "Outside your farm, mined rocks and chopped trees regenerate every morning."
+      }
+    ]
   }
 }

@@ -1,6 +1,6 @@
 // Player vitals. Keep combat and farming rules separate from display.
 export const STARTING_HEALTH=10;
-export const STARTING_STAMINA=10;
+export const STARTING_STAMINA=50;
 
 export function createStats(){
   return {health:STARTING_HEALTH,maxHealth:STARTING_HEALTH,stamina:STARTING_STAMINA,maxStamina:STARTING_STAMINA};

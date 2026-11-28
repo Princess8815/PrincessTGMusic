@@ -1,3 +1,4 @@
+import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js";
@@ -104,7 +105,7 @@ export class VillageGame {
       this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
       this.saveOptions.hidden=false;this.saves.start();
       this.loading.hidden=true;this.canvas.focus();
-      this.notify(this.player.mapId==="outside"?"North: your farm. South: shops and services.":"Press E at the doorway to leave "+this.scene.name+".");
+      this.notify(this.player.mapId==="outside"?"North: your farm. South: shops. West: mines.":"Press E at the doorway to leave "+this.scene.name+".");
       this.lastTime=performance.now();
       if(this.frame===null) this.frame=requestAnimationFrame(time=>this.tick(time));
     } catch(error) {
@@ -172,7 +173,7 @@ export class VillageGame {
   wake(reason){
     this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
-    wakeClock(this.clock);recoverStamina(this.player.stats,reason);
+    wakeClock(this.clock);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
     const home=this.world.interiors.house,bed=home.furniture.find(b=>b.type==="bed");
     this.player.mapId="house";this.player.x=(bed.x+bed.width+.5)*home.tileSize;this.player.y=(bed.y+bed.height-1+.5)*home.tileSize;this.player.facing="down";this.player.moving=false;
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.location.textContent=home.name;
@@ -247,7 +248,7 @@ export class VillageGame {
     else {this.clearKeys();this.player.moving=false;}
     this.renderer.draw(scene,this.player,now/1000);
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
-    const region=regionAt(scene,this.player.y);
+    const region=regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
     const terrain=terrainAt(scene,this.player.x,this.player.y).name;
     if(this.terrain.textContent!==terrain)this.terrain.textContent=terrain;
