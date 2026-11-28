@@ -1,3 +1,4 @@
+import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
 import {eatFood,regenHealth,deathPenalty} from "./food.js";
 import {Combat,STYLES} from "./combat.js";
@@ -48,6 +49,7 @@ export class VillageGame {
     this.mapHUD=new MapHUD(this);
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
+    this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
     this.productionHUD=new ProductionHUD(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
     document.getElementById("open-production").addEventListener("click",()=>this.openProduction());
@@ -122,7 +124,7 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
-          restoreSave(this,saved);this.combat.init();this.renderBindings();
+          restoreSave(this,saved);this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -232,7 +234,7 @@ export class VillageGame {
     const scene=this.scene,portal=portalNear(scene,this.player);
     if(portal){
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
-      const destination=moveThroughPortal(this.world,this.player,portal);
+      this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
@@ -296,7 +298,7 @@ export class VillageGame {
     else {this.clearKeys();this.player.moving=false;}
     this.workQueue.tick(now);
     this.renderer.draw(scene,this.player,now/1000);
-    this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.renderFood();
+    this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
     const terrain=terrainAt(scene,this.player.x,this.player.y).name;
@@ -307,7 +309,7 @@ export class VillageGame {
     const enemy=this.combat.nearest();this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed&&!enemy;
     if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
-    else if(enemy)this.prompt.textContent=this.combat.target?"E · Stop combat":"E / Space · Fight Slime (Lv 1)";
+    else if(enemy)this.prompt.textContent=this.combat.target?"E · Stop combat":"E · Fight "+enemy.def.name+" (Lv "+enemy.level+")";
     else if(rock)this.prompt.textContent=rockRestriction(this.player,rock)||(this.player.tool?.toolType==="pickaxe"?"E · Mine "+rock.name+" ("+rock.remaining+"/"+rock.maxHardness+")":"T · Equip pickaxe");
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";

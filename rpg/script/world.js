@@ -1,3 +1,5 @@
+import {loadMonsters,optionalRpgCollection} from "./monster-config.js";
+import {applyPlacements} from "./area-placements.js";
 import {loadItemStats} from "./item-stats.js";
 import {loadRecipes} from "./recipes.js";
 import {initializeRocks} from "./rock-system.js";
@@ -30,7 +32,7 @@ async function readJson(url) {
   if (!response.ok) throw new Error("Cannot load " + url);
   return response.json();
 }
-export async function loadWorld() {
+export async function loadWorld({placements=true}={}) {
   const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes,mines,shopStock,east] = await Promise.all([
     readJson(new URL("../json/maps/willowfin.json",import.meta.url)),
     readJson(new URL("../json/maps/farm.json",import.meta.url)),
@@ -55,7 +57,7 @@ export async function loadWorld() {
   if (map.width!==farm.width || map.tileSize!==farm.tileSize||south.width!==map.width||south.tileSize!==map.tileSize) throw new Error("Incompatible region dimensions");
   // The farm is directly north. Shift the original village's tile coordinates by its height.
   const southY=farm.height+map.height,west=mines.width;
-  const shift=(o,dy=0)=>({...o,x:o.x+west,y:o.y+dy});
+  const shift=(o,dy=0)=>({...o,x:o.x+west,y:o.y+dy,...(o.wander?{wander:o.wander.map(p=>({...p,x:p.x+west,y:p.y+dy}))}:{})});
   const southPortals=south.portals.map(p=>shift(p,southY));
   const houseReturn=shift(farm.houseReturn);
   const mainTiles=[...farm.tiles,...map.tiles,...south.tiles];
@@ -73,9 +75,13 @@ export async function loadWorld() {
   },types);
   const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=balancedItems;world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
-  world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
+
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));
   world.house=world.interiors.house;
+  const [monsters,placementDocs]=await Promise.all([loadMonsters(),placements?optionalRpgCollection("rpgAreaPlacements"):Promise.resolve({})]);world.monsters=monsters;
+  if(placements)applyPlacements(world,placementDocs);
+  initializeTrees(world,types);initializeRocks(world,rockTypes);
+  world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.returnPoints={house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
   return world;
 }

@@ -17,7 +17,7 @@ export function captureSave(game){
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
     rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),
     mined:w.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
-    collected:w.objects.filter(o=>o.collected&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
+    collected:[...w.objects,...Object.values(w.interiors??{}).flatMap(s=>s.objects)].filter(o=>o.collected&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
   };
 }
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
@@ -56,7 +56,7 @@ export function restoreSave(game,state){
   if(Array.isArray(state.rocks))for(const entry of state.rocks){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r&&Number.isInteger(entry.remaining)&&entry.remaining>0)r.remaining=Math.min(r.maxHardness,entry.remaining);}
   if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r)removeRock(w,r,entry.collected===true);}
   const collected=new Set(Array.isArray(state.collected)?state.collected:[]);
-  for(const obj of w.objects)if(["pickup","chest"].includes(obj.type)&&collected.has(obj.id))obj.collected=true;
+  for(const obj of [...w.objects,...Object.values(w.interiors??{}).flatMap(s=>s.objects)])if(["pickup","chest"].includes(obj.type)&&collected.has(obj.id))obj.collected=true;
   if(validGameTime(pos?.gameMinutes))game.clock.minutes=pos.gameMinutes;
   const mapId=validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);
   if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
