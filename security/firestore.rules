@@ -47,7 +47,8 @@ service cloud.firestore {
           && d.updatedAt == request.time
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
+            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages'])
+            && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
             && s.position is map && s.stats is map && s.skills is map
             && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting'])
             && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() == 30

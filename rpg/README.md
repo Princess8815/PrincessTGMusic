@@ -95,3 +95,6 @@ Calendar epoch March 20, 2001 UTC; existing elapsed game days are preserved. Rea
 
 ## Area and world maps
 Press M or Map in the HUD. Area map shows current outdoor district or current building interior, actual terrain, stations, visible objects and player position. World map displays all outdoor regions at a small scale with names and borders; inside a building, marker shows its outdoor entrance. Both pause the game and require no save changes.
+
+## Message center and conversations
+J opens the message center, with game notifications and NPC conversation history, in-game timestamps, unread count and filters. The latest 100 entries are saved with RPG progress and old saves without messages still load. E near an NPC opens a portrait dialogue window with selectable topics. Dialogue content lives in json/dialogues.json; NPC text is the fallback. The game pauses while either panel is open. Shops and workstations continue to use their separate service interface. Deploy updated save rules.

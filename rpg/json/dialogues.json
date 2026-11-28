@@ -1,0 +1,71 @@
+{
+  "villager": {
+    "greeting": "Hello, adventurer! Welcome to Willowfin.",
+    "topics": [
+      {
+        "label": "Where is my house?",
+        "reply": "Follow the northern path to Willowfin Farm. Your house is there."
+      },
+      {
+        "label": "What can I do here?",
+        "reply": "Collect berries, wood and stones with E. Equip your hatchet with T to chop trees."
+      },
+      {
+        "label": "Where are the shops?",
+        "reply": "Follow the southern path to South Willowfin. You'll find the store, blacksmith, smeltery and bank."
+      }
+    ]
+  },
+  "shop-worker": {
+    "greeting": "Welcome to my little shop! I'm Pip Petal.",
+    "topics": [
+      {
+        "label": "What do you sell?",
+        "reply": "I'm still preparing my stock. Check the counter to view the store inventory."
+      },
+      {
+        "label": "Tell me about your shop.",
+        "reply": "I hope to keep useful supplies for Willowfin's adventurers. Stop by during opening hours!"
+      }
+    ]
+  },
+  "blacksmith-worker": {
+    "greeting": "Welcome! Nothing like the ring of a good anvil.",
+    "topics": [
+      {
+        "label": "How do I smith items?",
+        "reply": "The anvil is ready. Interact with it to see the smithing interface. Recipes are coming later."
+      },
+      {
+        "label": "Where do I get metal?",
+        "reply": "Cinder Glow runs the smeltery to the south. That's where ore will be turned into metal."
+      }
+    ]
+  },
+  "forge-worker": {
+    "greeting": "Hello! The furnace is warming up nicely.",
+    "topics": [
+      {
+        "label": "How do I smelt ore?",
+        "reply": "Use the furnace to open the smelting interface. Ore and recipes are coming later."
+      },
+      {
+        "label": "What do I do with metal?",
+        "reply": "Visit Ember Flint at the blacksmith when you're ready to work with metal."
+      }
+    ]
+  },
+  "bank-worker": {
+    "greeting": "Welcome to the bank! I'm Pearl Pebble.",
+    "topics": [
+      {
+        "label": "Can I store items here?",
+        "reply": "The bank counter is ready, but deposits and withdrawals aren't available yet."
+      },
+      {
+        "label": "What will the bank be for?",
+        "reply": "A place to keep your belongings safe when your adventures fill your pockets."
+      }
+    ]
+  }
+}

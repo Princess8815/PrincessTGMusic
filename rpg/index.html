@@ -55,12 +55,12 @@
         </div>
       </section>
       </div>
-      <div class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
+      <div class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
     </header>
     <div id="game-message" class="game-message" role="status" aria-live="polite"></div>
     <div id="interaction-prompt" class="interaction-prompt" hidden></div>
     <div class="game-bottom">
-      <p class="game-controls">WASD / Arrow keys · E interact/chop · T switch tool · I inventory · K skills · M map · 1–0 select item</p>
+      <p class="game-controls">WASD / Arrow keys · E interact/chop · T switch tool · I inventory · K skills · M map · J messages · 1–0 select item</p>
       <div class="equipment-bar">
         <button type="button" id="tool-slot" class="tool-slot" aria-label="Switch equipped tool" title="Switch tool (T)">
           <span class="slot-number">T</span>
@@ -74,6 +74,17 @@
     </div>
     <div id="game-loading" class="game-loading" hidden><p id="game-loading-message">Loading village…</p><button type="button" id="retry-game">Retry</button></div>
   </section>
+  <dialog id="messages-dialog" class="game-dialog rpg-messages-dialog" aria-labelledby="rpg-messages-title">
+    <div class="inventory-header"><h2 id="rpg-messages-title">Message Center</h2><button type="button" id="close-messages" class="inventory-close">Close (J)</button></div>
+    <div class="rpg-message-actions"><label>Show <select id="rpg-message-filter"><option value="all">All messages</option><option value="system">Game notifications</option><option value="dialogue">Conversations</option></select></label><button type="button" class="inventory-close" id="rpg-mark-read">Mark all read</button></div>
+    <ol id="rpg-message-list" class="rpg-message-list" aria-label="Recent messages"></ol>
+    <p class="inventory-help">Most recent 100 messages, newest first.</p>
+  </dialog>
+  <dialog id="npc-dialogue" class="game-dialog npc-dialogue" aria-labelledby="npc-dialogue-name">
+    <div class="inventory-header"><div><h2 id="npc-dialogue-name">Villager</h2><p id="npc-dialogue-role"></p></div><button type="button" id="npc-dialogue-close" class="inventory-close">Close</button></div>
+    <div class="npc-dialogue-body"><canvas id="npc-dialogue-portrait" width="112" height="112" aria-hidden="true"></canvas><p id="npc-dialogue-text" aria-live="polite"></p></div>
+    <div id="npc-dialogue-choices" class="npc-dialogue-choices" aria-label="Conversation choices"></div>
+  </dialog>
   <dialog id="map-dialog" class="game-dialog rpg-map-dialog" aria-labelledby="rpg-map-title">
     <div class="inventory-header"><h2 id="rpg-map-title">Area map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
     <div class="rpg-map-tabs" role="group" aria-label="Map type"><button type="button" id="rpg-area-map" aria-pressed="true">Area map</button><button type="button" id="rpg-world-map" aria-pressed="false">World map</button></div>

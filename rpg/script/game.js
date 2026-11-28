@@ -1,3 +1,5 @@
+import {MessageCenter} from "./messages.js";
+import {DialogueHUD,loadDialogues} from "./dialogue.js";
 import {MapHUD} from "./maps.js";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
@@ -34,6 +36,8 @@ export class VillageGame {
     this.location=document.getElementById("map-name");
     this.vitals=new VitalsHUD();this.calendarHUD=new CalendarHUD();
     this.buildingHours=defaultHours();watchBuildingHours(hours=>{this.buildingHours=hours;}).catch(e=>console.warn("Building hours unavailable",e));
+    this.messages=new MessageCenter(this);this.dialogueHUD=new DialogueHUD(this);
+    this.dialogueDefinitions=loadDialogues();
     this.mapHUD=new MapHUD(this);
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();});
@@ -71,7 +75,8 @@ export class VillageGame {
     try {
       if(!this.world) {
         this.loadPromise??=loadWorld();
-        const world=await this.loadPromise;
+        const [world,dialogues]=await Promise.all([this.loadPromise,this.dialogueDefinitions]);
+        this.dialogues=dialogues;
         if(!this.world) {
           this.saves=new SaveManager(this);
           const saved=await this.saves.load();
@@ -111,7 +116,7 @@ export class VillageGame {
     if(this.saves?.resetting)return;
     if(this.world){void this.saves?.save();this.saves?.stop();}
     this.saveOptions.hidden=true;
-    this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();
+    this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
@@ -144,6 +149,7 @@ export class VillageGame {
   }
   keyDown(event) {
     if(!this.active||!this.world||document.hidden||event.ctrlKey||event.metaKey||event.altKey)return;
+    if(event.key.toLowerCase()==="j"&&!document.querySelector("dialog[open]:not(#messages-dialog)")){event.preventDefault();if(!event.repeat)this.messages.toggle();return;}
     if(event.key.toLowerCase()==="m"&&!document.querySelector("dialog[open]:not(#map-dialog)")){event.preventDefault();if(!event.repeat)this.mapHUD.toggle();return;}
     if(event.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]:not(#skills-dialog)")){
       event.preventDefault();if(!event.repeat)this.toggleSkills();return;
@@ -161,7 +167,7 @@ export class VillageGame {
     if(/^[0-9]$/.test(key)){event.preventDefault();if(!event.repeat)this.inventory.select((Number(key)+9)%10);return;}
     if(key==="escape"){event.preventDefault();this.leave();}
   }
-  notify(text) { this.message.textContent=text;this.messageUntil=performance.now()+3500; }
+  notify(text) { this.message.textContent=text;this.messageUntil=performance.now()+3500;this.messages.add(text); }
   wake(reason){
     this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
@@ -207,9 +213,10 @@ export class VillageGame {
       if(!buildingOpen(this.buildingHours,scene.id,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,scene.id,this.clock.minutes));return;}
       this.clearKeys();if(this.servicesHUD.open(this.world.services[object.service]))this.audio.playEffect("open");return;
     }
-    if(object.type==="sign"||object.type==="npc"){
-      this.notify(object.name?object.name+": "+object.text:object.text);this.audio.playEffect("interact");return;
+    if(object.type==="npc"){
+      this.clearKeys();if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
     }
+    if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(this.inventory.add(object.item,object.quantity)){
       object.collected=true;
       this.notify("Collected "+this.world.items[object.item].name+" ×"+object.quantity);

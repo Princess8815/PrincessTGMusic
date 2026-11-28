@@ -46,7 +46,9 @@
       "type": "npc",
       "x": 7,
       "y": 13,
-      "text": "Hello, adventurer! Try collecting berries, wood, and stones with E."
+      "text": "Hello, adventurer! Try collecting berries, wood, and stones with E.",
+      "name": "Moss Willow",
+      "role": "Willowfin resident"
     },
     {
       "id": "berries1",

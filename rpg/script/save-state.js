@@ -6,6 +6,7 @@ export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;
   return {
     position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes},
+    messages:game.messages.snapshot(),
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
     inventory:{slots:i.slots.map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
@@ -17,6 +18,7 @@ export function captureSave(game){
 }
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
+  game.messages.restore(state?.messages);
   if(!state||typeof state!=="object")return;
   const {player:p,inventory:i,world:w,tools}=game;
   for(const [id,skill] of Object.entries(p.skills)){
