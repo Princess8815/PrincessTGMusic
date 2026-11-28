@@ -89,3 +89,6 @@ Spring March 20 Year 1 at 6 AM; one active second equals one game minute, paused
 
 ## Building hours
 Admin → Games → Axolotl RPG → Buildings supports always open, scheduled hours (including overnight), and locked for each enterable building. General Store defaults to 8 AM–5 PM; others default to always open. The player's own calendar controls opening. Entry and service access are blocked when closed; exits and emergency return home are never blocked. Live Firestore schedules update online players. If unavailable, default or last received schedules apply. Deploy updated rules.
+
+## Gregorian calendar and closures
+Calendar epoch March 20, 2001 UTC; existing elapsed game days are preserved. Real Gregorian weekdays, leap years and Easter calculation. Building settings support closed weekdays, selectable US federal and common cultural/Western Christian holidays, optional observed federal days, and up to 40 custom annual MM-DD dates. Holiday closure overrides even always-open and overnight schedules; exits always work. Juneteenth observed federal dates start in 2021. Deploy rules.

@@ -69,11 +69,15 @@ service cloud.firestore {
       allow create, update: if isStaff()
         && buildingId in ['house','shop','blacksmith','forge','bank']
         && request.resource.data.keys().hasAll(['mode','opens','closes','updatedAt'])
-        && request.resource.data.keys().hasOnly(['mode','opens','closes','updatedAt'])
+        && request.resource.data.keys().hasOnly(['mode','opens','closes','closedDays','closedHolidays','observed','customDates','updatedAt'])
         && request.resource.data.mode in ['always','scheduled','locked']
         && request.resource.data.opens is int && request.resource.data.opens >= 0 && request.resource.data.opens < 1440
         && request.resource.data.closes is int && request.resource.data.closes >= 0 && request.resource.data.closes < 1440
         && (request.resource.data.mode != 'scheduled' || request.resource.data.opens != request.resource.data.closes)
+        && (!request.resource.data.keys().hasAny(['closedDays']) || (request.resource.data.closedDays is list && request.resource.data.closedDays.size() <= 7 && request.resource.data.closedDays.hasOnly([0,1,2,3,4,5,6])))
+        && (!request.resource.data.keys().hasAny(['closedHolidays']) || (request.resource.data.closedHolidays is list && request.resource.data.closedHolidays.size() <= 34 && request.resource.data.closedHolidays.hasOnly(['new_year','mlk','groundhog','valentines','presidents','st_patrick','april_fools','earth','cinco','mothers','memorial','flag','fathers','juneteenth','independence','labor','patriot','columbus','halloween','veterans','thanksgiving','christmas_eve','christmas','new_year_eve','mardi_gras','ash_wednesday','palm_sunday','good_friday','easter','easter_monday','ascension','pentecost','black_friday','election'])))
+        && (!request.resource.data.keys().hasAny(['observed']) || request.resource.data.observed is bool)
+        && (!request.resource.data.keys().hasAny(['customDates']) || (request.resource.data.customDates is list && request.resource.data.customDates.size() <= 40))
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
