@@ -148,3 +148,5 @@ body.in-game { overflow:hidden; }
 
 /* In-dialog item context menu: stays above the modal and within the viewport. */
 .rpg-item-context{position:fixed;z-index:1001;min-width:145px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:4px;background:#102c30;border:1px solid #d7ba80;border-radius:6px;box-shadow:0 5px 16px #0009;}.rpg-item-context[hidden]{display:none}.rpg-item-context button{display:block;width:100%;background:transparent;border:1px solid transparent;border-radius:4px;padding:.55rem .7rem;color:#fff1cf;font-size:.85rem;text-align:left;cursor:pointer;overflow-wrap:anywhere}.rpg-item-context button:hover,.rpg-item-context button:focus-visible{background:#355e58;border-color:#ffe098;outline:none;}
+
+.combat-status{position:absolute;z-index:5;left:50%;top:18%;transform:translateX(-50%);width:min(85%,340px);background:#173a3eea;color:#fff1cf;border:1px solid #d7ba80;border-radius:8px;padding:.6rem;display:grid;gap:.3rem}.combat-status[hidden]{display:none}.combat-status progress{width:100%;accent-color:#d7ba80}.combat-status small{font-size:.72rem;color:#dce9ce}

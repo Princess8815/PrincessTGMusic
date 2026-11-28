@@ -1,21 +1,44 @@
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {db} from "../../script/firebase.js";
-import {doc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import {doc,setDoc,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {STAT_LABELS,statKeys,statRange,defaultStats,validStats,mergeItemStats,readItemStatOverrides} from "./item-stats.js";
+import {ITEM_TABS,itemCategory,materialArmor,distributeArmor,ARMOR_WEIGHTS} from "./item-categories.js";
+import {COMBAT_KEYS} from "./equipment-stats.js";
 import {PRODUCTION_SKILLS,validRecipe,loadRecipeDefaults,readRecipeOverrides,mergeRecipes} from "./recipes.js";
 const $=id=>document.getElementById(id),content=$("rpg-items-content"),status=$("rpg-items-status"),rows=$("rpg-item-rows"),search=$("rpg-item-search"),filter=$("rpg-item-status-filter"),tabs=$("rpg-item-tabs"),editor=$("rpg-recipe-editor");
-let items={},baseItems={},recipes={},allowed=false,epoch=0,category="All",selected=null,busy=false;
+let items={},baseItems={},recipes={},allowed=false,epoch=0,category="Equipment",subCategory="All",selected=null,busy=false;
 function clear(message){allowed=false;epoch++;rows.replaceChildren();content.hidden=true;editor.hidden=true;status.textContent=message;selected=null;}
 function button(text,action){const b=document.createElement("button");b.type="button";b.textContent=text;b.addEventListener("click",action);return b;}
 function options(select,entries){select.replaceChildren(...entries.map(([value,label])=>{const o=document.createElement("option");o.value=value;o.textContent=label;return o;}));}
 function renderTabs(){
- const cats=["All",...new Set(Object.values(items).map(i=>i.category))];
- tabs.replaceChildren(...cats.map(cat=>{const b=button(cat,()=>{category=cat;renderTabs();render();});b.setAttribute("aria-pressed",String(cat===category));return b;}));
+ tabs.replaceChildren(...Object.keys(ITEM_TABS).map(cat=>{const b=button(cat,()=>{category=cat;subCategory="All";renderTabs();render();});b.setAttribute("aria-pressed",String(cat===category));return b;}));
+ $("rpg-item-subtabs").replaceChildren(...ITEM_TABS[category].map(cat=>{const b=button(cat,()=>{subCategory=cat;renderTabs();render();});b.setAttribute("aria-pressed",String(cat===subCategory));return b;}));
+ $("rpg-bulk-stats").hidden=category!=="Equipment";
 }
+function bulkPreview(){
+ const material=$("rpg-bulk-material").value,key=$("rpg-bulk-stat").value,total=$("rpg-bulk-total").valueAsNumber;
+ const result=distributeArmor(items,material,key,total),preview=$("rpg-bulk-preview");preview.replaceChildren();
+ for(const [id,value] of Object.entries(result)){const row=document.createElement("p");row.textContent=items[id].name+": "+(value>=0?"+":"")+value;preview.append(row);}
+ $("rpg-bulk-save").disabled=!allowed||busy||!Object.keys(result).length||!Number.isInteger(total)||total< -10000||total>10000;return result;
+}
+function initBulk(){
+ const materials=Object.keys(items).filter(id=>id.endsWith("_bar")).map(id=>id.slice(0,-4)).filter(id=>materialArmor(items,id).length);
+ if(materialArmor(items,"leather").length)materials.push("leather");
+ options($("rpg-bulk-material"),materials.map(id=>[id,id.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase())]));
+ options($("rpg-bulk-stat"),COMBAT_KEYS.map(k=>[k,STAT_LABELS[k]]));bulkPreview();
+}
+for(const id of ["rpg-bulk-material","rpg-bulk-stat","rpg-bulk-total"])$(id).addEventListener("input",bulkPreview);
+$("rpg-bulk-form").addEventListener("submit",async e=>{
+ e.preventDefault();if(!allowed||busy)return;const plan=bulkPreview(),key=$("rpg-bulk-stat").value;if($("rpg-bulk-save").disabled)return;
+ if(!confirm("Apply this stat to "+Object.keys(plan).length+" armor pieces? Other stats remain unchanged."))return;
+ const run=epoch;busy=true;bulkPreview();const message=$("rpg-bulk-result");
+ try{if(!await verifyStaff()||run!==epoch)throw Error("Access changed");const batch=writeBatch(db),updates={};for(const [id,value] of Object.entries(plan)){const stats=Object.fromEntries(statKeys(items[id]).map(k=>[k,k===key?value:items[id][k]]));if(!validStats(items[id],stats))throw Error("Invalid stats");updates[id]=stats;batch.set(doc(db,"rpgItemStats",id),{stats,updatedAt:serverTimestamp()});}await batch.commit();if(run!==epoch)return;for(const [id,stats] of Object.entries(updates))items[id]={...items[id],...stats};editor.hidden=true;selected=null;message.textContent="Saved "+Object.keys(updates).length+" pieces. Applies to new sessions.";render();}
+ catch(err){message.textContent="Bulk save failed.";console.error(err);}finally{busy=false;bulkPreview();}
+});
 function render(){
  if(!allowed)return;
  const query=search.value.trim().toLowerCase();
- const visible=Object.entries(items).filter(([id,i])=>(category==="All"||i.category===category)&&(!filter.value||i.status===filter.value)&&[id,i.name,i.category,i.source,i.status].join(" ").toLowerCase().includes(query)).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+ const visible=Object.entries(items).filter(([id,i])=>(itemCategory(id,i)[0]===category&&(subCategory==="All"||itemCategory(id,i)[1]===subCategory))&&(!filter.value||i.status===filter.value)&&[id,i.name,i.category,i.source,i.status].join(" ").toLowerCase().includes(query)).sort((a,b)=>a[1].name.localeCompare(b[1].name));
  rows.replaceChildren(...visible.map(([id,i])=>{
   const tr=document.createElement("tr");for(const value of [i.name,id,i.category,i.source,i.status,recipes[id]?.skill??"None"]){const cell=document.createElement("td");cell.textContent=value;tr.append(cell);}
   const action=document.createElement("td");action.append(button("Edit item",()=>openEditor(id)));tr.append(action);return tr;
@@ -63,7 +86,7 @@ $("rpg-recipe-form").addEventListener("submit",async e=>{
 });
 async function load(){
  const run=++epoch;allowed=false;content.hidden=true;editor.hidden=true;status.textContent="Loading items and recipes…";
- try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides()]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;baseItems=data;items=mergeItemStats(data,statOverrides);recipes=mergeRecipes(base,overrides,items);category="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";renderTabs();render();}
+ try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides()]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;baseItems=data;items=mergeItemStats(data,statOverrides);recipes=mergeRecipes(base,overrides,items);category="Equipment";subCategory="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";initBulk();renderTabs();render();}
  catch(err){if(run===epoch)clear("Could not load item recipes. Check Firestore rules.");console.error(err);}
 }
 watchStaffRole(role=>{if(role!==true)clear(role===null?"Verifying staff access…":"Administrator access required.");else if(!allowed)void load();});

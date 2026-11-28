@@ -57,6 +57,7 @@
       </div>
       <div class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
     </header>
+    <section id="combat-status" class="combat-status" hidden><strong id="combat-label"></strong><progress id="combat-cooldown" max="1" value="0"></progress><small>Weapon cooldown · Move or E to disengage</small></section>
     <section id="work-progress" class="work-progress" aria-label="Production progress" hidden><strong id="work-label"></strong><progress id="work-bar" max="1" value="0"></progress><small>Move to cancel</small><button type="button" id="work-stop">Stop</button></section>
     <div id="game-message" class="game-message" role="status" aria-live="polite"></div>
     <div id="interaction-prompt" class="interaction-prompt" hidden></div>
@@ -150,6 +151,7 @@
       </div>
       <p class="audio-hint">Set either slider to 0% to mute that channel.</p>
     </fieldset>
+    <fieldset class="audio-settings"><legend>Combat style</legend><label>Train <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Damage grants XP to the selected skill, plus Health XP.</p></fieldset>
     <fieldset id="rpg-save-options" class="audio-settings" hidden>
       <legend>RPG progress</legend>
       <p>Automatic saving every 30 seconds.</p>

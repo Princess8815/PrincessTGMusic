@@ -6,7 +6,7 @@ import { canOccupy } from "./world.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;
   return {
-    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2},
+    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle},
     messages:game.messages.snapshot(),
     shopPurchases:game.shopPurchases??{},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
@@ -31,6 +31,8 @@ export function restoreSave(game,state){
   for(const [id,skill] of Object.entries(p.skills)){
     const xp=state.skills?.[id];if(Number.isSafeInteger(xp)&&xp>=0){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
   }
+  if(["attack","strength","defense"].includes(pos?.combatStyle))p.combatStyle=pos.combatStyle;
+  p.stats.maxHealth=p.skills.health.level;
   p.stats.health=bounded(state.stats?.health,0,p.stats.maxHealth,p.stats.health);
   p.stats.stamina=bounded(state.stats?.stamina,0,p.stats.maxStamina,p.stats.stamina);
   if([10,20,30].includes(state.inventory?.unlockedSlots))i.unlockedSlots=state.inventory.unlockedSlots;

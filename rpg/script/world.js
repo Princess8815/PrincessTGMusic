@@ -31,7 +31,7 @@ async function readJson(url) {
   return response.json();
 }
 export async function loadWorld() {
-  const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes,mines,shopStock] = await Promise.all([
+  const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes,mines,shopStock,east] = await Promise.all([
     readJson(new URL("../json/maps/willowfin.json",import.meta.url)),
     readJson(new URL("../json/maps/farm.json",import.meta.url)),
     readJson(new URL("../json/items.json",import.meta.url)),
@@ -46,9 +46,10 @@ export async function loadWorld() {
     readJson(new URL("../json/services.json",import.meta.url)),
     loadRockTypes(),
     readJson(new URL("../json/maps/mines.json",import.meta.url)),
-    readJson(new URL("../json/shop.json",import.meta.url))
+    readJson(new URL("../json/shop.json",import.meta.url)),
+    readJson(new URL("../json/maps/slime-meadow.json",import.meta.url))
   ]);
-  for (const region of [map,farm,south,mines]) {
+  for (const region of [map,farm,south,mines,east]) {
     if (!region.tiles.every(row=>row.length===region.width) || region.tiles.length!==region.height) throw new Error("Invalid map dimensions");
   }
   if (map.width!==farm.width || map.tileSize!==farm.tileSize||south.width!==map.width||south.tileSize!==map.tileSize) throw new Error("Incompatible region dimensions");
@@ -58,14 +59,17 @@ export async function loadWorld() {
   const southPortals=south.portals.map(p=>shift(p,southY));
   const houseReturn=shift(farm.houseReturn);
   const mainTiles=[...farm.tiles,...map.tiles,...south.tiles];
-  const tiles=mainTiles.map((row,y)=>(y>=farm.height&&y<southY?mines.tiles[y-farm.height]:"W".repeat(west))+row);
+  const eastX=west+map.width;
+  if(east.height!==map.height||east.tileSize!==map.tileSize)throw Error("Invalid east map");
+  const tiles=mainTiles.map((row,y)=>{const middle=y>=farm.height&&y<southY;return (middle?mines.tiles[y-farm.height]:"W".repeat(west))+row+(middle?east.tiles[y-farm.height]:"W".repeat(east.width));});
   const world=initializeTrees({
-    ...map,id:"outside",width:west+map.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
+    ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
     tiles,spawn:shift(map.spawn,farm.height),
     portals:[...(farm.portals??[]).map(p=>shift(p)),...southPortals],houseReturn,
-    regions:[{id:"farm",name:farm.name,startX:west,endX:west+map.width,startY:0,endY:farm.height},{id:"village",name:map.name,startX:west,endX:west+map.width,startY:farm.height,endY:southY},{id:"south",name:south.name,startX:west,endX:west+map.width,startY:southY,endY:southY+south.height},{id:"mines",name:mines.name,startX:0,endX:west,startY:farm.height,endY:southY}],
+    regions:[{id:"farm",name:farm.name,startX:west,endX:west+map.width,startY:0,endY:farm.height},{id:"village",name:map.name,startX:west,endX:west+map.width,startY:farm.height,endY:southY},{id:"south",name:south.name,startX:west,endX:west+map.width,startY:southY,endY:southY+south.height},{id:"mines",name:mines.name,startX:0,endX:west,startY:farm.height,endY:southY},{id:east.id,name:east.name,startX:eastX,endX:eastX+east.width,startY:farm.height,endY:southY}],
+    enemySpawns:east.spawns.map(s=>({...s,x:s.x+eastX,y:s.y+farm.height})),
     buildings:[...farm.buildings.map(o=>shift(o)),...south.buildings.map(o=>shift(o,southY))],
-    objects:[...farm.objects.map(o=>shift(o)),...map.objects.map(o=>shift(o,farm.height)),...south.objects.map(o=>shift(o,southY)),...mines.objects.map(o=>({...o,y:o.y+farm.height,wander:o.wander.map(p=>({...p,y:p.y+farm.height}))}))].map(o=>({...o,collected:false}))
+    objects:[...farm.objects.map(o=>shift(o)),...map.objects.map(o=>shift(o,farm.height)),...south.objects.map(o=>shift(o,southY)),...mines.objects.map(o=>({...o,y:o.y+farm.height,wander:o.wander.map(p=>({...p,y:p.y+farm.height}))})),...east.objects.map(o=>({...o,x:o.x+eastX,y:o.y+farm.height}))].map(o=>({...o,collected:false}))
   },types);
   const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=balancedItems;world.shopStock=shopStock;
   initializeRocks(world,rockTypes);

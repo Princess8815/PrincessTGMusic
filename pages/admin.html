@@ -1553,7 +1553,9 @@
         <label>Status<select id="rpg-item-status-filter"><option value="">All statuses</option></select></label>
         <button id="rpg-item-refresh" type="button">Refresh</button>
       </div>
-      <nav id="rpg-item-tabs" class="rpg-admin-tabs rpg-item-category-tabs" aria-label="Item categories"></nav><p id="rpg-item-count" role="status"></p>
+      <nav id="rpg-item-tabs" class="rpg-admin-tabs rpg-item-category-tabs" aria-label="Item categories"></nav>
+      <nav id="rpg-item-subtabs" class="rpg-admin-tabs rpg-item-category-tabs" aria-label="Item subcategories"></nav>
+      <details id="rpg-bulk-stats"><summary>Bulk material armor stats</summary><p>Set a full-set combat bonus. Chest 28%, legs 24%, shield 18%, helmet 14%, boots and gloves 8% each. Integer rounding preserves the total; missing pieces redistribute their share.</p><form id="rpg-bulk-form"><div class="rpg-item-filters"><label>Material<select id="rpg-bulk-material"></select></label><label>Stat<select id="rpg-bulk-stat"></select></label><label>Full set total<input type="number" id="rpg-bulk-total" min="-10000" max="10000" step="1" value="100" required></label></div><div id="rpg-bulk-preview"></div><button type="submit" id="rpg-bulk-save">Apply to material</button><p id="rpg-bulk-result" role="status"></p></form></details><p id="rpg-item-count" role="status"></p>
       <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Item</th><th scope="col">ID</th><th scope="col">Category</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Creates with</th><th scope="col">Recipe</th></tr></thead><tbody id="rpg-item-rows"></tbody></table></div>
       <section id="rpg-recipe-editor" hidden>
         <h3 id="rpg-recipe-title">Edit recipe</h3>

@@ -46,9 +46,16 @@ export class WorldRenderer {
       const p=centerOf(world,object);
       foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
     }
-    foreground.push({y:player.y+9,draw:()=>{this.drawAxolotl(c,player.x,player.y,player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working?null:player.tool);if(player.working)this.drawWorking(c,player,time);}});
+    for(const enemy of world.enemies??[])if(enemy.hp>0)foreground.push({y:enemy.y+8,draw:()=>this.drawSlime(c,enemy,time)});
+    foreground.push({y:player.y+9,draw:()=>{this.drawAxolotl(c,player.x,player.y,player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working?null:player.tool);if(player.working)this.drawWorking(c,player,time);if(player.attackFlash>time){c.strokeStyle="#fff0a7";c.lineWidth=3;c.beginPath();c.arc(player.x,player.y,23,time*8,time*8+1.7);c.stroke();}if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}}});
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
     c.restore();
+  }
+  drawSlime(c,e,time){
+    const x=e.x,y=e.y,bob=Math.sin(time*4+e.homeX)*2;ellipse(c,x,y+9,17,5,"#213b3555");
+    c.fillStyle="#56b976";c.beginPath();c.moveTo(x-18,y+6);c.bezierCurveTo(x-21,y-19+bob,x+21,y-19+bob,x+18,y+6);c.quadraticCurveTo(x,y+15,x-18,y+6);c.fill();
+    ellipse(c,x-7,y-8+bob,6,3,"#b7f2ae");ellipse(c,x-6,y,2.5,3,"#163b32");ellipse(c,x+7,y,2.5,3,"#163b32");
+    round(c,x-18,y-29,36,5,2,"#243f3b");round(c,x-18,y-29,36*e.hp/e.maxHp,5,2,"#c9ec8e");c.fillStyle="#fff1cf";c.font="bold 10px system-ui";c.textAlign="center";c.fillText("Slime · 1",x,y-34);
   }
   drawRock(c,rock,x,y,t,tx,ty){
     let img=this.rockImages.get(rock.id);

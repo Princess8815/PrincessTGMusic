@@ -1,0 +1,94 @@
+{
+  "id": "slime-meadow",
+  "name": "Slime Meadow",
+  "width": 24,
+  "height": 24,
+  "tileSize": 48,
+  "tiles": [
+    "TTTTTTTTTTTTTTTTTTTTTTTT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGOGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGOGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGOGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGOGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "PPPPPPPPPPPPPPPPPPPPPPPT",
+    "PPPPPPPPPPPPPPPPPPPPPPPT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGOGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGOGGGGGGGGGGGGOGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGOGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TGGGGGGGGGGGGGGGGGGGGGGT",
+    "TTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  "spawns": [
+    {
+      "id": "slime-0",
+      "x": 5,
+      "y": 6
+    },
+    {
+      "id": "slime-1",
+      "x": 10,
+      "y": 5
+    },
+    {
+      "id": "slime-2",
+      "x": 16,
+      "y": 5
+    },
+    {
+      "id": "slime-3",
+      "x": 20,
+      "y": 9
+    },
+    {
+      "id": "slime-4",
+      "x": 6,
+      "y": 15
+    },
+    {
+      "id": "slime-5",
+      "x": 11,
+      "y": 17
+    },
+    {
+      "id": "slime-6",
+      "x": 17,
+      "y": 16
+    },
+    {
+      "id": "slime-7",
+      "x": 20,
+      "y": 20
+    },
+    {
+      "id": "slime-8",
+      "x": 13,
+      "y": 9
+    },
+    {
+      "id": "slime-9",
+      "x": 8,
+      "y": 9
+    }
+  ],
+  "objects": [
+    {
+      "id": "slime-warning",
+      "type": "sign",
+      "x": 2,
+      "y": 10,
+      "text": "Slime Meadow: level 1 slimes. Press E or Space near a slime to fight; retreat to disengage."
+    }
+  ]
+}
