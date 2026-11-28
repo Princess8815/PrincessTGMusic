@@ -154,3 +154,5 @@ body.in-game { overflow:hidden; }
 .rpg-key-bindings{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:.4rem .8rem}.rpg-key-bindings label{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.8rem}.rpg-key-bindings button,.quick-food{background:#28585b;border:1px solid #d7ba80;color:#fff1cf;border-radius:6px;padding:.35rem .55rem;cursor:pointer}.game-bottom .quick-food{pointer-events:auto;margin-top:.3rem}.rpg-key-bindings button{min-width:50px}
 
 .location-panel .rpg-star-balance{color:#ffe098;font-weight:700;margin-top:.25rem}.dummy-damage{position:absolute;z-index:7;left:50%;top:43%;transform:translate(-50%,-50%);background:#102c30ed;color:#ffe098;font:bold clamp(1rem,3vw,1.5rem) system-ui;padding:.65rem 1rem;border:1px solid #d7ba80;border-radius:8px;pointer-events:none;text-align:center}.dummy-damage[hidden]{display:none}
+
+.bank-row{display:grid;grid-template-columns:minmax(0,1fr) 70px auto;gap:.4rem;align-items:center;margin:.3rem 0}.bank-row input{min-width:0;width:100%}

@@ -1,3 +1,4 @@
+import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
 import {eatFood,regenHealth,deathPenalty} from "./food.js";
@@ -142,7 +143,7 @@ export class VillageGame {
     }finally{this.entering=false;}
   }
   leave() {
-    if(this.saves?.resetting||this.saves?.deathPending){this.notify("Finish saving defeat recovery before leaving.");return;}
+    if(this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
     this.workQueue.cancel("");
@@ -164,7 +165,7 @@ export class VillageGame {
     if(ok)location.reload();else this.resetButton.disabled=false;
   }
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
-  paused() { return Boolean(this.saves?.deathPending)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(this.saves?.deathPending||this.saves?.bankPending)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
@@ -299,7 +300,7 @@ export class VillageGame {
     const dt=Math.min(.05,elapsed);
     if(!this.paused()&&advanceClock(this.clock,elapsed))this.wake("late");
     let scene=this.scene;
-    if(!this.paused()){movePlayer(this.player,scene,this.keys,dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;}
+    if(!this.paused()){movePlayer(this.player,scene,this.keys,dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.saves?.deathPending&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);}}
     else {this.clearKeys();this.player.moving=false;}
     this.workQueue.tick(now);
     this.renderer.draw(scene,this.player,now/1000);

@@ -26,7 +26,8 @@ export class Inventory {
     this.render();return true;
   }
   count(id){return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(s?.id===id?s.quantity:0),0);}
-  stackLimit(id){return this.items[id]?.maxStack??99;}
+  stackLimit(id){const item=this.items[id];return !item?1:["wood","stone"].includes(id)?99:["Tool","Weapon","Armor","Ammo","Material","Ore","Fuel","Bar","Forage","Supply","Food"].includes(item.category)?1:(item.maxStack??99);}
+  capacityFor(id){const limit=this.stackLimit(id);return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(!s?limit:s.id===id?Math.max(0,limit-s.quantity):0),0);}
   canExchange(cost,outputs){return this.exchange(cost,outputs,false);}
   exchange(cost,outputs,commit=true){
     const original=structuredClone(this.slots);const counts=new Map();for(const {id,quantity} of cost)counts.set(id,(counts.get(id)??0)+quantity);

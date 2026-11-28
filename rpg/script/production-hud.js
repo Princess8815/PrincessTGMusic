@@ -1,3 +1,4 @@
+import {renderBank} from "./bank.js";
 import {workDuration,workRestriction} from "./work-queue.js";
 import {produce,recipeRestriction} from "./recipes.js";
 export function shopDay(minutes){return Math.floor((minutes-360)/1440);}
@@ -40,6 +41,7 @@ export class ProductionHUD{
   const g=this.game;const previous=content.querySelector(".production-feedback")?.textContent??"";content.replaceChildren();content.classList.add("production-content");content.classList.remove("station-catalogue");
   const feedback=document.createElement("p");feedback.className="production-feedback";feedback.setAttribute("role","status");feedback.textContent=this.feedback??previous;content.append(feedback);
   const report=text=>{this.feedback=text;g.notify(text);};
+  if(station==="bank"){renderBank(g,content);return;}
   if(station==="forge"||station==="blacksmith"){this.stationCatalogue(content,station);return;}
   if(station==="shop"){
    const wallet=document.createElement("p");wallet.textContent="Village coins: "+g.inventory.count("coin")+" · Stock resets at 6 AM";content.append(wallet);

@@ -1,3 +1,4 @@
+import {restoreBank} from "./bank.js";
 import {removeRock} from "./rock-system.js";
 import { validGameTime } from "./calendar.js";
 import { levelForXp } from "./skills.js";
@@ -7,6 +8,7 @@ export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;
   return {
     position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
+    bank:game.bank,
     messages:game.messages.snapshot(),
     shopPurchases:game.shopPurchases??{},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
@@ -22,7 +24,7 @@ export function captureSave(game){
 }
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
-  game.messages.restore(state?.messages);
+  game.messages.restore(state?.messages);game.bank=restoreBank(state?.bank,game.world.items);
   game.shopPurchases={};const purchases=state?.shopPurchases;if(Number.isSafeInteger(purchases?.day)){game.shopPurchases.day=purchases.day;for(const id of ["knife","thread","bucket","leather","cooked_shrimp"])if(Number.isInteger(purchases[id])&&purchases[id]>=0)game.shopPurchases[id]=purchases[id];}
   if(!state||typeof state!=="object")return;
   const {player:p,inventory:i,world:w,tools}=game;
@@ -40,7 +42,7 @@ export function restoreSave(game,state){
   if([10,20,30].includes(state.inventory?.unlockedSlots))i.unlockedSlots=state.inventory.unlockedSlots;
   if(Array.isArray(state.inventory?.slots))for(let index=0;index<i.unlockedSlots;index++){
     const slot=state.inventory.slots[index];
-    if(slot&&Object.hasOwn(w.items,slot.id)&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=(w.items[slot.id].maxStack??99))i.slots[index]={id:slot.id,quantity:slot.quantity};
+    if(slot&&Object.hasOwn(w.items,slot.id)&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=(w.items[slot.id].maxStack??99)){const qty=Math.min(slot.quantity,i.stackLimit(slot.id));i.slots[index]={id:slot.id,quantity:qty};const excess=slot.quantity-qty;if(excess)game.bank.stacks[slot.id]=(game.bank.stacks[slot.id]??0)+excess;}
   }
   if(Number.isInteger(state.inventory?.selected)&&state.inventory.selected>=0&&state.inventory.selected<10)i.selected=i.inspected=state.inventory.selected;
   for(const [slot,entry] of Object.entries(state.equipment??{})){if(!Object.hasOwn(p.equipment.slots,slot))continue;if(entry===null)p.equipment.slots[slot]=null;else if(entry&&p.equipment.accepts(slot,entry.id,entry.quantity))p.equipment.slots[slot]={id:entry.id,quantity:entry.quantity};}

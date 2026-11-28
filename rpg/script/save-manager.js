@@ -1,3 +1,4 @@
+import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
 export const AUTOSAVE_MS=30000;
 const GUEST_KEY="axolotl-rpg:guest-save-v1";
@@ -42,6 +43,16 @@ export class SaveManager{
     this.timer=setInterval(()=>{if(this.game.active)void this.save();},AUTOSAVE_MS);
   }
   stop(){if(this.timer!==null)clearInterval(this.timer);this.timer=null;}
+  async buyBankSlots(){
+    if(!this.uid||!LIVE_ORIGINS.has(location.origin))return "Bank expansion is available on the live site with a signed-in account.";
+    if(this.bankPending||this.deathPending||this.blocked||this.resetting)return "Another save is in progress.";
+    this.bankPending=true;try{await this.pending;if(this.blocked||this.auth.currentUser?.uid!==this.uid)return "Account changed; reload.";
+    const b=this.game.bank;if(b.capacity>=BANK_MAX)return "Maximum capacity reached.";const state=captureSave(this.game),cost=bankPrice(b.capacity),revision=crypto.randomUUID(),expected=this.revision,sdk=this.sdk,wallet=sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
+    const next={...state,bank:{...b,capacity:b.capacity+BANK_STEP}};
+    await sdk.runTransaction(this.db,async tx=>{const snap=await tx.get(this.ref),coins=await tx.get(wallet);if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");const balance=coins.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins");if((snap.data()?.state?.bank?.capacity??100)!==b.capacity)throw Error("Bank capacity changed");tx.update(wallet,{balance:balance-cost});tx.set(this.ref,{version:1,revision,state:next,updatedAt:sdk.serverTimestamp()});});
+    b.capacity=next.bank.capacity;this.revision=revision;this.last=JSON.stringify(next);return "Purchased 25 bank slots.";
+    }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough Star Coins"?e.message:"Bank purchase failed. Reload and try again.";}finally{this.bankPending=false;}
+  }
   async saveDeath(penalty){
     if(this.deathPending)return this.save();
     if(!this.uid||!LIVE_ORIGINS.has(location.origin)||penalty<=0){if(penalty>0)this.game.notify("Preview or guest session: no real Star Coins deducted (would lose "+penalty+").");await this.pending;return this.save();}
@@ -80,7 +91,7 @@ export class SaveManager{
     this.revision=revision;return loss;
   }
   save(){
-    if(this.blocked||this.resetting||!this.game.world||!this.game.player)return Promise.resolve(false);
+    if(this.blocked||this.resetting||this.bankPending||!this.game.world||!this.game.player)return Promise.resolve(false);
     if(this.pending)return this.pending;
     const death=this.deathPending,state=captureSave(this.game),serialized=JSON.stringify(state);
     if(!death&&serialized===this.last)return Promise.resolve(true);

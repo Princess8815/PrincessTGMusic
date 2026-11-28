@@ -194,11 +194,12 @@ service cloud.firestore {
           && d.updatedAt == request.time
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases'])
+            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank'])
             && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp'])))
             && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
             && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
             && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
+            && (!s.keys().hasAny(['bank']) || (s.bank is map && s.bank.keys().hasOnly(['capacity','stacks']) && s.bank.capacity is int && s.bank.capacity >= 100 && s.bank.capacity <= 500 && (s.bank.capacity - 100) % 25 == 0 && s.bank.stacks is map && s.bank.stacks.size() <= s.bank.capacity))
             && s.position is map && s.stats is map && s.skills is map
             && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching'])
             && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() == 30
@@ -210,7 +211,19 @@ service cloud.firestore {
             && s.collected is list && s.collected.size() <= 2000));
       }
       allow get: if isOwner(uid) && saveId == 'character';
-      allow create, update: if isOwner(uid) && saveId == 'character' && validRpgSave();
+      function oldBankCapacity() {
+        return resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['bank']) ? resource.data.state.bank.capacity : 100;
+      }
+      function bankCapacityAuthorized() {
+        let s = request.resource.data.state;
+        let old = oldBankCapacity();
+        let next = s is map && s.keys().hasAny(['bank']) ? s.bank.capacity : 100;
+        let wallet = /databases/$(database)/documents/users/$(uid)/wallets/starCoins;
+        return s == null || next == old || (next == old + 25
+          && s.position.mapId == 'bank' && exists(wallet)
+          && get(wallet).data.balance - getAfter(wallet).data.balance == 1000 * (1 + (old - 100) / 25));
+      }
+      allow create, update: if isOwner(uid) && saveId == 'character' && validRpgSave() && bankCapacityAuthorized();
       allow list, delete: if false;
     }
 
@@ -300,7 +313,19 @@ service cloud.firestore {
           && (!exists(path) || get(path).data.revision != after.revision);
       }
       allow get: if isOwner(uid) && walletId == "starCoins";
-      allow update: if isOwner(uid) && walletId == "starCoins" && rpgDefeatDebit();
+      function rpgBankDebit() {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+        let after = getAfter(path).data;
+        let old = exists(path) && get(path).data.state is map && get(path).data.state.keys().hasAny(['bank']) ? get(path).data.state.bank.capacity : 100;
+        let amount = resource.data.balance - request.resource.data.balance;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+          && resource.data.balance is int && request.resource.data.balance is int
+          && request.resource.data.balance >= 0 && amount == 1000 * (1 + (old - 100) / 25)
+          && after.updatedAt == request.time && after.state.position.mapId == 'bank'
+          && after.state.bank.capacity == old + 25 && after.state.bank.capacity <= 500
+          && (!exists(path) || get(path).data.revision != after.revision);
+      }
+      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgDefeatDebit() || rpgBankDebit());
       allow list, create, delete: if false;
     }
     // END Research & Surveys.
