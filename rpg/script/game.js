@@ -48,7 +48,7 @@ export class VillageGame {
     this.dialogueDefinitions=loadDialogues();
     this.mapHUD=new MapHUD(this);
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
-    this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
+    this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
     this.productionHUD=new ProductionHUD(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
@@ -143,7 +143,8 @@ export class VillageGame {
   }
   leave() {
     if(this.saves?.resetting||this.saves?.deathPending){this.notify("Finish saving defeat recovery before leaving.");return;}
-    this.combat.stop();
+    if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
+    this.combat.clearEncounter();
     this.workQueue.cancel("");
     if(this.world){void this.saves?.save();this.saves?.stop();}
     this.saveOptions.hidden=true;
@@ -207,7 +208,7 @@ export class VillageGame {
     if(this.inventoryDialog.open&&action==="tool"){event.preventDefault();if(!event.repeat)this.tools.cycle();return;}
     if(this.paused())return;
     const move={up:"w",down:"s",left:"a",right:"d"}[action];
-    if(move){event.preventDefault();this.workQueue.cancel("Production stopped: you moved.");this.combat.stop();this.heldKeys.set(key,move);this.keys=new Set(this.heldKeys.values());return;}
+    if(move){event.preventDefault();this.workQueue.cancel("Production stopped: you moved.");this.heldKeys.set(key,move);this.keys=new Set(this.heldKeys.values());return;}
     if(action){event.preventDefault();if(event.repeat)return;
       if(action==="craft")this.openProduction();else if(action==="tool")this.tools.cycle();else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.interact();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
     }
@@ -219,7 +220,7 @@ export class VillageGame {
     this.wake("death",penalty);
   }
   wake(reason,penalty=0){
-    this.combat.stop();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
+    this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
     wakeClock(this.clock);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
     const home=this.world.interiors.house,bed=home.furniture.find(b=>b.type==="bed");
@@ -233,13 +234,14 @@ export class VillageGame {
     this.workQueue.cancel("Production stopped.");
     const scene=this.scene,portal=portalNear(scene,this.player);
     if(portal){
+      if(this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
       this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
-    if(bedNear(scene,this.player)){this.wake("sleep");return;}
+    if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}this.wake("sleep");return;}
     if(this.combat.engage())return;
     const rock=targetRock(scene,this.player);
     if(rock){
@@ -306,10 +308,10 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player);
     const tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const enemy=this.combat.nearest();this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed&&!enemy;
+    const enemy=this.combat.target??this.combat.nearest();this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed&&!enemy;
     if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
-    else if(enemy)this.prompt.textContent=this.combat.target?"E · Stop combat":"E · Fight "+enemy.def.name+" (Lv "+enemy.level+")";
+    else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
     else if(rock)this.prompt.textContent=rockRestriction(this.player,rock)||(this.player.tool?.toolType==="pickaxe"?"E · Mine "+rock.name+" ("+rock.remaining+"/"+rock.maxHardness+")":"T · Equip pickaxe");
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";

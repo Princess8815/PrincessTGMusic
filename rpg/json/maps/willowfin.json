@@ -113,5 +113,25 @@
       "y": 11,
       "text": "Fernfall Meadow. The pond is deep; stay on dry ground."
     }
+  ],
+  "dummies": [
+    {
+      "id": "town-dummy-1",
+      "x": 12,
+      "y": 10,
+      "dummy": true
+    },
+    {
+      "id": "town-dummy-2",
+      "x": 14,
+      "y": 10,
+      "dummy": true
+    },
+    {
+      "id": "town-dummy-3",
+      "x": 13,
+      "y": 13,
+      "dummy": true
+    }
   ]
 }

@@ -61,6 +61,7 @@ export class WorldRenderer {
   drawMonster(c,e,time,player){
     const a=e.attackAnim,q=a?(time-a.start)/.32:2,lunge=q>=0&&q<1?Math.sin(q*Math.PI)*10:0,x=e.x+(a?Math.cos(a.angle)*lunge:0),y=e.y+(a?Math.sin(a.angle)*lunge:0),bob=Math.sin(time*4+e.homeX)*2,hit=e.hitUntil>time;
     ellipse(c,x,y+9,17,5,"#213b3555");c.fillStyle=hit&&e.hit&&Math.floor(time*20)%2?"#ffe5dc":e.def.color;
+    if(e.dummy){round(c,x-19,y+11,38,7,3,"#72523a");round(c,x-3,y-9,6,26,2,"#805a3b");round(c,x-23,y-10,46,5,2,"#ab8055");round(c,x-12,y-15,24,24,5,"#d9b570");ellipse(c,x,y-24,10,10,"#e0bf83");c.strokeStyle="#915849";c.lineWidth=3;c.beginPath();c.arc(x,y-3,7,0,Math.PI*2);c.stroke();if(player.showMonsterNames!==false){c.font="bold 11px system-ui";c.textAlign="center";c.fillStyle="#ffe098";c.fillText("Training Dummy",x,y-39);}return;}
     if(e.def.appearance==="beetle"){c.beginPath();c.ellipse(x,y-1,17,13,0,0,Math.PI*2);c.fill();line(c,x,y-14,x,y+12,"#243f3b",2);for(const d of [-1,1])for(let i=0;i<3;i++)line(c,x+d*10,y-7+i*7,x+d*22,y-11+i*9,"#273d35",3);}
     else if(e.def.appearance==="spirit"){c.beginPath();c.arc(x,y-4+bob,15,Math.PI,0);c.lineTo(x+15,y+10);c.quadraticCurveTo(x+7,y+4,x,y+12);c.quadraticCurveTo(x-7,y+4,x-15,y+10);c.closePath();c.fill();}
     else {c.beginPath();c.moveTo(x-18,y+6);c.bezierCurveTo(x-21,y-19+bob,x+21,y-19+bob,x+18,y+6);c.quadraticCurveTo(x,y+15,x-18,y+6);c.fill();}

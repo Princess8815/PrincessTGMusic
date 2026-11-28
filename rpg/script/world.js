@@ -69,7 +69,7 @@ export async function loadWorld({placements=true}={}) {
     tiles,spawn:shift(map.spawn,farm.height),
     portals:[...(farm.portals??[]).map(p=>shift(p)),...southPortals],houseReturn,
     regions:[{id:"farm",name:farm.name,startX:west,endX:west+map.width,startY:0,endY:farm.height},{id:"village",name:map.name,startX:west,endX:west+map.width,startY:farm.height,endY:southY},{id:"south",name:south.name,startX:west,endX:west+map.width,startY:southY,endY:southY+south.height},{id:"mines",name:mines.name,startX:0,endX:west,startY:farm.height,endY:southY},{id:east.id,name:east.name,startX:eastX,endX:eastX+east.width,startY:farm.height,endY:southY}],
-    enemySpawns:east.spawns.map(s=>({...s,x:s.x+eastX,y:s.y+farm.height})),
+    enemySpawns:[...east.spawns.map(s=>({...s,x:s.x+eastX,y:s.y+farm.height})),...(map.dummies??[]).map(s=>shift(s,farm.height))],
     buildings:[...farm.buildings.map(o=>shift(o)),...south.buildings.map(o=>shift(o,southY))],
     objects:[...farm.objects.map(o=>shift(o)),...map.objects.map(o=>shift(o,farm.height)),...south.objects.map(o=>shift(o,southY)),...mines.objects.map(o=>({...o,y:o.y+farm.height,wander:o.wander.map(p=>({...p,y:p.y+farm.height}))})),...east.objects.map(o=>({...o,x:o.x+eastX,y:o.y+farm.height}))].map(o=>({...o,collected:false}))
   },types);

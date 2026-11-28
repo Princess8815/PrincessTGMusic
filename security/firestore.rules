@@ -9,7 +9,7 @@ service cloud.firestore {
       function validMonster(s) {
         return s is map
           && s.keys().hasAll(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange'])
-          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange'])
+          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense'])
           && s.name is string && s.name.size() >= 1 && s.name.size() <= 40
           && s.appearance in ['slime','beetle','spirit']
           && s.color is string && s.color.matches('^#[0-9a-fA-F]{6}$')
@@ -22,7 +22,10 @@ service cloud.firestore {
           && s.cooldown is int && s.cooldown >= 300 && s.cooldown <= 60000
           && s.respawn is int && s.respawn >= 1000 && s.respawn <= 600000
           && s.speed is int && s.speed >= 0 && s.speed <= 300
-          && s.aggroRange is int && s.aggroRange >= 48 && s.aggroRange <= 384;
+          && s.aggroRange is int && s.aggroRange >= 48 && s.aggroRange <= 384
+          && (!s.keys().hasAny(['equipmentAttack']) || (s.equipmentAttack is int && s.equipmentAttack >= 0 && s.equipmentAttack <= 10000))
+          && (!s.keys().hasAny(['equipmentStrength']) || (s.equipmentStrength is int && s.equipmentStrength >= 0 && s.equipmentStrength <= 10000))
+          && (!s.keys().hasAny(['equipmentDefense']) || (s.equipmentDefense is int && s.equipmentDefense >= 0 && s.equipmentDefense <= 10000));
       }
       allow get, list: if true;
       allow create, update: if isStaff()

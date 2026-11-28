@@ -10,7 +10,7 @@ export function eatFood(game,index){
 }
 export function regenHealth(game,dt){
  game.eatCooldown=Math.max(0,(game.eatCooldown??0)-dt);
- const p=game.player;if(game.combat.target||(game.scene?.enemies??[]).some(e=>e.hp>0&&e.alert)||p.stats.health>=p.stats.maxHealth){game.regenElapsed=0;return;}
+ const p=game.player;if((game.combat.target&&!game.combat.target.dummy)||(game.scene?.enemies??[]).some(e=>e.hp>0&&e.alert&&!e.dummy)||p.stats.health>=p.stats.maxHealth){game.regenElapsed=0;return;}
  game.regenElapsed=(game.regenElapsed??0)+dt;
  if(game.regenElapsed>=REGEN_SECONDS){const n=Math.floor(game.regenElapsed/REGEN_SECONDS);p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+n);game.regenElapsed-=n*REGEN_SECONDS;}
 }

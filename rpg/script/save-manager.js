@@ -26,10 +26,16 @@ export class SaveManager{
     this.revision=record?.revision??null;
     this.last=record?.state?JSON.stringify(record.state):null;
     this.message(this.uid?"Account save loaded":"Guest progress saves on this browser");
+    this.watchWallet();
     this.unwatch=authSdk.onAuthStateChanged(auth,user=>{
-      if((user?.uid??null)!==this.uid){this.blocked=true;this.stop();this.message("Account changed. Reload to continue saving.");this.game.notify("Account changed. Reload the RPG before continuing.");}
+      if((user?.uid??null)!==this.uid){this.walletUnwatch?.();document.getElementById("rpg-star-balance").textContent="Account changed; reload";this.blocked=true;this.stop();this.message("Account changed. Reload to continue saving.");this.game.notify("Account changed. Reload the RPG before continuing.");}
     });
     return record?.state??null;
+  }
+  watchWallet(){
+    this.walletUnwatch?.();const label=document.getElementById("rpg-star-balance");if(!this.uid){label.textContent="Sign in for Star Coins";return;}
+    label.textContent="Loading Star Coins…";const wallet=this.sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
+    this.walletUnwatch=this.sdk.onSnapshot(wallet,snap=>{if(this.auth.currentUser?.uid!==this.uid)return;const n=snap.data()?.balance??0;label.textContent=Number.isSafeInteger(n)&&n>=0?n.toLocaleString()+" Star Coins":"Star Coins unavailable";},()=>{label.textContent="Star Coins unavailable";});
   }
   start(){
     if(this.timer!==null||this.blocked)return;
@@ -100,5 +106,5 @@ export class SaveManager{
     }catch(e){this.message("Reset failed. Progress was not cleared.");console.error(e);return false;}
     finally{this.resetting=false;if(!this.blocked&&this.game.active)this.start();}
   }
-  dispose(){this.stop();this.unwatch?.();}
+  dispose(){this.stop();this.unwatch?.();this.walletUnwatch?.();}
 }

@@ -88,7 +88,7 @@
       "type": "sign",
       "x": 2,
       "y": 10,
-      "text": "Slime Meadow: level 1 slimes. Press E or Space near a slime to fight; retreat to disengage."
+      "text": "Slime Meadow: level 1 slimes. Press your interact key to fight; run beyond pursuit range to escape."
     }
   ]
 }
