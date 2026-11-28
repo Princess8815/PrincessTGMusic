@@ -25,12 +25,13 @@ export class Inventory {
   }
   count(id){return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(s?.id===id?s.quantity:0),0);}
   stackLimit(id){return this.items[id]?.maxStack??99;}
-  exchange(cost,outputs){
+  canExchange(cost,outputs){return this.exchange(cost,outputs,false);}
+  exchange(cost,outputs,commit=true){
     const original=structuredClone(this.slots);const counts=new Map();for(const {id,quantity} of cost)counts.set(id,(counts.get(id)??0)+quantity);
     if([...counts].some(([id,n])=>!Number.isInteger(n)||n<1||this.count(id)<n))return false;
     for(const [id,n] of counts){let left=n;for(let i=0;i<this.unlockedSlots&&left;i++){const s=this.slots[i];if(s?.id!==id)continue;const take=Math.min(s.quantity,left);s.quantity-=take;left-=take;if(!s.quantity)this.slots[i]=null;}}
-    for(const {id,quantity} of outputs)if(!this.add(id,quantity,false)){this.slots=original;this.render();return false;}
-    this.render();return true;
+    for(const {id,quantity} of outputs)if(!this.add(id,quantity,false)){this.slots=original;if(commit)this.render();return false;}
+    if(!commit)this.slots=original;else this.render();return true;
   }
   // Only unlocked slots contribute to capacity; insertion remains all-or-nothing.
   add(id,quantity=1,render=true) {

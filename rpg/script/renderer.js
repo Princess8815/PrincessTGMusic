@@ -46,7 +46,7 @@ export class WorldRenderer {
       const p=centerOf(world,object);
       foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
     }
-    foreground.push({y:player.y+9,draw:()=>this.drawAxolotl(c,player.x,player.y,player.facing,player.moving?Math.sin(player.walkTime*15)*2:0,false,player.tool)});
+    foreground.push({y:player.y+9,draw:()=>{this.drawAxolotl(c,player.x,player.y,player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working?null:player.tool);if(player.working)this.drawWorking(c,player,time);}});
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
     c.restore();
   }
@@ -166,10 +166,16 @@ export class WorldRenderer {
   drawStation(c,b,t){
     const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
     if(b.type==="anvil"){
-      round(c,x+21,y+17,w-42,28,4,"#805a41");
-      round(c,x+12,y+10,w-24,20,3,"#495763");
-      c.fillStyle="#9aadb5";c.beginPath();c.moveTo(x+3,y+8);c.lineTo(x+w-5,y+8);c.lineTo(x+w-18,y+22);c.lineTo(x+23,y+22);c.closePath();c.fill();
-      line(c,x+14,y+9,x+w-12,y+9,"#e3e8e7",2);return;
+      c.save();c.translate(x+w/2,y+h/2);
+      ellipse(c,0,18,39,7,"#27393655");
+      round(c,-25,-2,50,23,4,"#5e4335");round(c,-22,-5,44,22,4,"#9d7351");
+      for(let i=-15;i<20;i+=12)line(c,i,0,i,15,"#75503b",1.5);
+      round(c,-26,7,52,5,2,"#3d4548");
+      c.fillStyle="#424b52";c.beginPath();c.moveTo(-25,5);c.lineTo(-14,-8);c.lineTo(-14,-13);c.lineTo(14,-13);c.lineTo(14,-8);c.lineTo(25,5);c.closePath();c.fill();
+      c.fillStyle="#657580";c.beginPath();c.moveTo(-42,-18);c.lineTo(-21,-23);c.lineTo(31,-23);c.lineTo(34,-13);c.lineTo(12,-8);c.lineTo(-15,-8);c.lineTo(-31,-13);c.closePath();c.fill();
+      c.fillStyle="#b4c1c6";c.beginPath();c.moveTo(-42,-18);c.lineTo(-21,-25);c.lineTo(31,-25);c.lineTo(34,-20);c.lineTo(-20,-18);c.closePath();c.fill();
+      line(c,-20,-18,30,-18,"#d7e1e0",1.5);round(c,18,-23,5,3,1,"#343d46");
+      c.restore();return;
     }
     if(b.type==="furnace"){
       round(c,x+4,y+3,w-8,h-5,8,"#544b4e");
@@ -220,6 +226,15 @@ export class WorldRenderer {
     const bob=Math.sin(time*3+o.x)*2;
     c.font="23px system-ui, sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(world.items[o.item]?.icon||"?",x,y-4+bob);
     ellipse(c,x+13,y-15+bob,2,2,"#fff1ab");
+  }
+  drawWorking(c,p,time){
+    const swing=Math.sin(time*8),forge=p.working==="forge";
+    c.save();c.translate(p.x+16,p.y-6);c.rotate(-.65+swing*.8);
+    line(c,0,13,0,-14,"#9b7451",4);
+    if(forge){line(c,-4,-12,0,-18,"#c0c8cc",3);line(c,4,-12,0,-18,"#c0c8cc",3);}
+    else{round(c,-10,-19,20,9,2,"#8596a1");line(c,-8,-18,8,-18,"#d9e1e5",2);}
+    c.restore();
+    for(let k=0;k<4;k++){const phase=(time*2+k*.25)%1;ellipse(c,p.x+18+Math.sin(k*2.2)*phase*19,p.y-13-phase*22,1.8*(1-phase)+.5,2,forge?"#ffb45e":"#ffe396");}
   }
   drawAxolotl(c,x,y,facing,bob,npc,tool=null,appearance=null) {
     ellipse(c,x,y+10,17,7,"#324f4c55");

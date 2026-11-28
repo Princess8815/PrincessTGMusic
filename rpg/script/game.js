@@ -1,3 +1,4 @@
+import {WorkQueue} from "./work-queue.js";
 import {ProductionHUD} from "./production-hud.js";
 import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
@@ -43,6 +44,7 @@ export class VillageGame {
     this.dialogueDefinitions=loadDialogues();
     this.mapHUD=new MapHUD(this);
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
+    this.workQueue=new WorkQueue(this);
     this.productionHUD=new ProductionHUD(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
     document.getElementById("open-production").addEventListener("click",()=>this.openProduction());
@@ -54,7 +56,7 @@ export class VillageGame {
     this.resetButton=document.getElementById("rpg-reset-account");
     this.resetButton.addEventListener("click",()=>void this.resetProgress());
     document.getElementById("rpg-save-now").addEventListener("click",()=>void this.saves?.save());
-    document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.active)void this.saves?.save();});
+    document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.active){this.workQueue.cancel("Production stopped: game hidden.");void this.saves?.save();}});
     this.inventoryDialog=document.getElementById("inventory-dialog");
     this.skillsDialog=document.getElementById("skills-dialog");
     document.getElementById("open-skills").addEventListener("click",()=>this.toggleSkills());
@@ -120,6 +122,7 @@ export class VillageGame {
   }
   leave() {
     if(this.saves?.resetting)return;
+    this.workQueue.cancel("");
     if(this.world){void this.saves?.save();this.saves?.stop();}
     this.saveOptions.hidden=true;
     this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.messages.close();this.dialogueHUD.close();
@@ -176,7 +179,7 @@ export class VillageGame {
     if(this.paused())return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName)) return;
     const key=event.key.toLowerCase();
-    if(MOVE_KEYS.has(key)){event.preventDefault();this.keys.add(key);return;}
+    if(MOVE_KEYS.has(key)){event.preventDefault();this.workQueue.cancel("Production stopped: you moved.");this.keys.add(key);return;}
     if(key==="c"){event.preventDefault();if(!event.repeat)this.openProduction();return;}
     if(key==="t"){event.preventDefault();if(!event.repeat)this.tools.cycle();return;}
     if(key==="e"){event.preventDefault();if(!event.repeat)this.interact();return;}
@@ -185,7 +188,7 @@ export class VillageGame {
   }
   notify(text) { this.message.textContent=text;this.messageUntil=performance.now()+3500;this.messages.add(text); }
   wake(reason){
-    this.clearKeys();this.servicesHUD.close();
+    this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
     wakeClock(this.clock);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
     const home=this.world.interiors.house,bed=home.furniture.find(b=>b.type==="bed");
@@ -196,6 +199,7 @@ export class VillageGame {
   }
   get scene(){return sceneFor(this.world,this.player?.mapId);}
   interact() {
+    this.workQueue.cancel("Production stopped.");
     const scene=this.scene,portal=portalNear(scene,this.player);
     if(portal){
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
@@ -260,6 +264,7 @@ export class VillageGame {
     const scene=this.scene;
     if(!this.paused()){movePlayer(this.player,scene,this.keys,dt);updateNpcs(scene,this.player,dt,canOccupy);}
     else {this.clearKeys();this.player.moving=false;}
+    this.workQueue.tick(now);
     this.renderer.draw(scene,this.player,now/1000);
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
     const region=regionAt(scene,this.player.y,this.player.x);
