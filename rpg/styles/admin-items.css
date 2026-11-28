@@ -38,3 +38,5 @@
 #rpg-bulk-stats{border:1px solid #8886;border-radius:8px;padding:.7rem;margin:.7rem 0}#rpg-bulk-preview{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.3rem}#rpg-bulk-preview p{margin:.2rem 0}#rpg-item-subtabs{margin:.4rem 0;padding-bottom:.5rem;border-bottom:1px solid #8886}
 
 #rpg-area-editor-canvas{display:block;width:auto;max-width:100%;height:auto;image-rendering:pixelated;border:1px solid #888;cursor:crosshair;margin:.7rem 0}#rpg-placement-list{max-height:250px;overflow:auto}#rpg-placement-list>div{display:flex;align-items:center;justify-content:space-between;padding:.25rem;border-bottom:1px solid #8884}#rpg-monster-fields{margin:.7rem 0}
+
+.rpg-loot-entry{border:1px solid #8886;border-radius:8px;padding:.75rem;margin:.8rem 0}.rpg-loot-entry-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem}.rpg-loot-conditions{margin:.7rem 0 0;padding:.55rem;border-top:1px solid #8885}.rpg-loot-conditions .rpg-stat-fields{margin:.5rem 0;align-items:end}.loot-chance{align-self:end;font-size:.85rem}.rpg-quest-keys{margin-top:1rem;padding:.7rem;border:1px solid #8886;border-radius:8px}

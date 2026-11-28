@@ -4,16 +4,48 @@ service cloud.firestore {
 
   match /databases/{database}/documents {
 
+    // Reusable loot tables. Clients validate each nested entry before use.
+    match /rpgLootTables/{tableId} {
+      allow get, list: if true;
+      allow create, update: if isStaff()
+        && tableId.matches('^[a-z0-9_]{1,40}$')
+        && request.resource.data.keys().hasOnly(['table','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.table is map
+        && request.resource.data.table.keys().hasOnly(['name','rolls','entries'])
+        && request.resource.data.table.name is string
+        && request.resource.data.table.name.size() >= 1
+        && request.resource.data.table.name.size() <= 60
+        && request.resource.data.table.rolls is int
+        && request.resource.data.table.rolls >= 0
+        && request.resource.data.table.rolls <= 20
+        && request.resource.data.table.entries is list
+        && request.resource.data.table.entries.size() <= 40;
+      allow delete: if false;
+    }
+    match /rpgQuestKeys/{questId} {
+      allow get, list: if true;
+      allow create: if isStaff()
+        && questId.matches('^[a-z0-9_]{1,40}$')
+        && request.resource.data.keys().hasOnly(['name','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 60;
+      allow update, delete: if false;
+    }
+
     // Public monster definitions and area placements; only staff may change them.
     match /rpgMonsters/{monsterId} {
       function validMonster(s) {
         return s is map
           && s.keys().hasAll(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange'])
-          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense'])
+          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense','lootTable'])
           && s.name is string && s.name.size() >= 1 && s.name.size() <= 40
           && s.appearance in ['slime','beetle','spirit']
           && s.color is string && s.color.matches('^#[0-9a-fA-F]{6}$')
           && s.aggressive is bool
+          && (!s.keys().hasAny(['lootTable']) || (s.lootTable is string && (s.lootTable == '' || s.lootTable.matches('^[a-z0-9_]{1,40}$'))))
           && s.attack is int && s.attack >= 1 && s.attack <= 1000
           && s.strength is int && s.strength >= 1 && s.strength <= 1000
           && s.defense is int && s.defense >= 1 && s.defense <= 1000

@@ -41,6 +41,7 @@
   <script type="module" src="../rpg/script/admin-building-hours.js"></script>
   <script type="module" src="../rpg/script/admin-tabs.js"></script>
   <script type="module" src="../rpg/script/admin-monsters.js"></script>
+  <script type="module" src="../rpg/script/admin-loot.js"></script>
   <script type="module" src="../rpg/script/admin-areas.js"></script>
   <link rel="stylesheet" href="../rpg/styles/admin-items.css">
   <script type="module" src="../script/admin-starlight.js"></script><link rel="stylesheet" href="../styles/starlight.css">
@@ -1544,12 +1545,23 @@
     <button type="button" id="rpg-admin-tab-events" role="tab" aria-controls="rpg-admin-panel-events" aria-selected="false" tabindex="-1" data-rpg-admin-tab="events">XP Events</button>
     <button type="button" id="rpg-admin-tab-buildings" role="tab" aria-controls="rpg-admin-panel-buildings" aria-selected="false" tabindex="-1" data-rpg-admin-tab="buildings">Buildings</button>
     <button type="button" id="rpg-admin-tab-monsters" role="tab" aria-controls="rpg-admin-panel-monsters" aria-selected="false" tabindex="-1" data-rpg-admin-tab="monsters">Monsters</button>
+    <button type="button" id="rpg-admin-tab-loot" role="tab" aria-controls="rpg-admin-panel-loot" aria-selected="false" tabindex="-1" data-rpg-admin-tab="loot">Loot Tables</button>
     <button type="button" id="rpg-admin-tab-areas" role="tab" aria-controls="rpg-admin-panel-areas" aria-selected="false" tabindex="-1" data-rpg-admin-tab="areas">Areas & Maps</button>
   </nav>
+  <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-loot" role="tabpanel" aria-labelledby="rpg-admin-tab-loot" hidden>
+    <h2>Reusable loot tables</h2><p id="rpg-loot-status" role="status">Select this tab to load.</p>
+    <div id="rpg-loot-content" hidden>
+      <div class="rpg-item-filters"><label>Loot table<select id="rpg-loot-select"></select></label><button type="button" id="rpg-loot-new">New table</button><button type="button" id="rpg-loot-reload">Reload</button></div>
+      <form id="rpg-loot-form"><div class="rpg-stat-fields"><label>Table ID<input id="rpg-loot-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Table name<input id="rpg-loot-name" required maxlength="60"></label><label>Weighted rolls per kill<input id="rpg-loot-rolls" type="number" min="0" max="20" step="1" required></label></div>
+      <p>Each roll selects one eligible weighted row, with replacement. Guaranteed rows drop once independently. Conditions on a row must all pass. Blank item / No drop means nothing is awarded. Weights are relative, not percentages.</p>
+      <div id="rpg-loot-entries"></div><button type="button" id="rpg-loot-add">Add drop entry</button><p id="rpg-loot-preview"></p><button type="submit" id="rpg-loot-save">Save loot table</button></form>
+      <details class="rpg-quest-keys"><summary>Register quest condition keys</summary><p>Quest gameplay is not implemented yet. These keys let you prepare quest-gated drops; registering a key does not complete a quest.</p><form id="rpg-quest-key-form"><div class="rpg-stat-fields"><label>Quest ID<input id="rpg-quest-key-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Quest name<input id="rpg-quest-key-name" required maxlength="60"></label></div><button type="submit">Register quest key</button></form><p id="rpg-quest-key-list"></p></details>
+    </div>
+  </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-monsters" role="tabpanel" aria-labelledby="rpg-admin-tab-monsters" hidden>
     <h2>Monster catalogue</h2><p id="rpg-monster-status" role="status">Select this tab to load.</p>
     <div id="rpg-monster-content" hidden><div class="rpg-item-filters"><label>Monster<select id="rpg-monster-select"></select></label><button type="button" id="rpg-monster-new">New monster</button><button type="button" id="rpg-monster-refresh">Reload</button></div>
-    <form id="rpg-monster-form"><div class="rpg-stat-fields"><label>ID<input id="rpg-monster-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Name<input id="rpg-monster-name" required maxlength="40"></label><label>Appearance<select id="rpg-monster-appearance"></select></label><label>Color<input type="color" id="rpg-monster-color"></label></div><div id="rpg-monster-fields" class="rpg-stat-fields"></div><h3>Optional equipment bonuses</h3><p>These affect combat, not the calculated level. Blank means zero.</p><div id="rpg-monster-equipment-fields" class="rpg-stat-fields"></div><label><input type="checkbox" id="rpg-monster-aggressive"> Is aggressive (attacks nearby players)</label><p id="rpg-monster-level"></p><button type="submit">Save monster</button></form></div>
+    <form id="rpg-monster-form"><div class="rpg-stat-fields"><label>ID<input id="rpg-monster-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Name<input id="rpg-monster-name" required maxlength="40"></label><label>Appearance<select id="rpg-monster-appearance"></select></label><label>Color<input type="color" id="rpg-monster-color"></label></div><div id="rpg-monster-fields" class="rpg-stat-fields"></div><h3>Optional equipment bonuses</h3><p>These affect combat, not the calculated level. Blank means zero.</p><div id="rpg-monster-equipment-fields" class="rpg-stat-fields"></div><label><input type="checkbox" id="rpg-monster-aggressive"> Is aggressive (attacks nearby players)</label><label>Loot table<select id="rpg-monster-loot"><option value="">No loot</option></select></label><button type="button" id="rpg-monster-loot-reload">Refresh loot tables</button><p id="rpg-monster-level"></p><button type="submit">Save monster</button></form></div>
   </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-areas" role="tabpanel" aria-labelledby="rpg-admin-tab-areas" hidden>
     <h2>Area map editor</h2><p id="rpg-area-status" role="status">Select this tab to load.</p>
