@@ -4396,5 +4396,13 @@
     "source": "General Store",
     "status": "Available",
     "maxStack": 99
+  },
+  "slime": {
+    "name": "Slime",
+    "category": "Material",
+    "icon": "🟢",
+    "source": "Slime monster drop",
+    "status": "Available",
+    "maxStack": 99
   }
 }
