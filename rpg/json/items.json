@@ -4404,5 +4404,53 @@
     "source": "Slime monster drop",
     "status": "Available",
     "maxStack": 99
+  },
+  "tinderbox": {
+    "name": "Tinderbox",
+    "category": "Supply",
+    "icon": "🔥",
+    "maxStack": 1
+  },
+  "fishing_rod": {
+    "name": "Fishing Rod",
+    "category": "Tool",
+    "icon": "🎣",
+    "toolType": "fishing_rod",
+    "equipmentSlot": "fishing_rod",
+    "strength": 1,
+    "maxStack": 1
+  },
+  "broken_fishing_rod": {
+    "name": "Broken Fishing Rod",
+    "category": "Material",
+    "icon": "🎣",
+    "maxStack": 1
+  },
+  "raw_shrimp": {
+    "name": "Raw Shrimp",
+    "category": "Food",
+    "icon": "🦐"
+  },
+  "raw_trout": {
+    "name": "Raw Trout",
+    "category": "Food",
+    "icon": "🐟"
+  },
+  "cooked_trout": {
+    "name": "Cooked Trout",
+    "category": "Food",
+    "icon": "🐟",
+    "heal": 5
+  },
+  "raw_salmon": {
+    "name": "Raw Salmon",
+    "category": "Food",
+    "icon": "🐟"
+  },
+  "cooked_salmon": {
+    "name": "Cooked Salmon",
+    "category": "Food",
+    "icon": "🐟",
+    "heal": 8
   }
 }

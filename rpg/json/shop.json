@@ -18,5 +18,9 @@
   "cooked_shrimp": {
     "stock": 10,
     "price": 1
+  },
+  "tinderbox": {
+    "stock": 5,
+    "price": 3
   }
 }

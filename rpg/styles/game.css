@@ -156,3 +156,5 @@ body.in-game { overflow:hidden; }
 .location-panel .rpg-star-balance{color:#ffe098;font-weight:700;margin-top:.25rem}.dummy-damage{position:absolute;z-index:7;left:50%;top:43%;transform:translate(-50%,-50%);background:#102c30ed;color:#ffe098;font:bold clamp(1rem,3vw,1.5rem) system-ui;padding:.65rem 1rem;border:1px solid #d7ba80;border-radius:8px;pointer-events:none;text-align:center}.dummy-damage[hidden]{display:none}
 
 .bank-row{display:grid;grid-template-columns:minmax(0,1fr) 70px auto;gap:.4rem;align-items:center;margin:.3rem 0}.bank-row input{min-width:0;width:100%}
+
+#fishing-meter{position:relative;height:32px;background:#244c50;border:1px solid #e6c98c;margin:1rem 0;border-radius:6px}#fishing-zone{position:absolute;height:100%;background:#72b875}#fishing-marker{position:absolute;width:5px;height:100%;background:#fff1cf;transform:translateX(-50%)}

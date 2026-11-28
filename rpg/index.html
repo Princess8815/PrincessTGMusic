@@ -40,7 +40,7 @@
     <canvas id="world-canvas" tabindex="0" aria-label="Top-down village map. Use WASD or arrow keys to move, E to interact, T to switch tools, I for inventory, K for skills, M for maps."></canvas>
     <header class="game-hud">
       <div class="game-hud-left">
-      <div class="location-panel"><span class="game-kicker">Willowfin region</span><h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span></p></div>
+      <div class="location-panel"><span class="game-kicker">Willowfin region</span><h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span></p></div>
       <div class="rpg-calendar" aria-label="Game calendar and time"><span id="rpg-game-date">Spring · Tuesday, March 20, 2001</span><strong id="rpg-game-time">6:00 AM</strong></div>
       <p id="rpg-xp-event" class="rpg-xp-event" hidden></p>
       <p id="rpg-save-status" class="rpg-save-status" role="status">Loading save…</p>
@@ -95,6 +95,7 @@
     <div class="rpg-map-stage"><canvas id="rpg-map-canvas" role="img" aria-label="RPG map"></canvas></div>
     <p id="rpg-map-caption" class="inventory-help"></p>
   </dialog>
+  <dialog id="fishing-dialog" class="game-dialog"><div class="inventory-header"><h2>Fishing</h2><button id="fishing-close" type="button">Release fish</button></div><p id="fishing-status"></p><div id="fishing-meter"><div id="fishing-zone"></div><div id="fishing-marker"></div></div><button id="fishing-reel" type="button">Reel in!</button></dialog>
   <dialog id="service-dialog" class="game-dialog service-dialog" aria-labelledby="service-title">
     <div class="inventory-header"><h2 id="service-title">Village service</h2><button type="button" id="close-service" class="inventory-close">Close</button></div>
     <h3 id="service-heading">Available items</h3>

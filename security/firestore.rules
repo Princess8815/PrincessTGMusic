@@ -4,6 +4,16 @@ service cloud.firestore {
 
   match /databases/{database}/documents {
 
+    match /rpgLifeSkills/{id} {
+      allow get, list: if true;
+      allow create, update: if isStaff() && id.matches('^[a-z0-9_]{1,40}$')
+        && request.resource.data.keys().hasOnly(['kind','data','updatedAt'])
+        && request.resource.data.kind in ['fish','fire']
+        && request.resource.data.data is map
+        && request.resource.data.data.size() <= 20
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
     // Reusable loot tables. Clients validate each nested entry before use.
     match /rpgLootTables/{tableId} {
       allow get, list: if true;
@@ -195,17 +205,17 @@ service cloud.firestore {
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
             && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank'])
-            && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp'])))
+            && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp','tinderbox'])))
             && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
             && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
             && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
             && (!s.keys().hasAny(['bank']) || (s.bank is map && s.bank.keys().hasOnly(['capacity','stacks']) && s.bank.capacity is int && s.bank.capacity >= 100 && s.bank.capacity <= 500 && (s.bank.capacity - 100) % 25 == 0 && s.bank.stacks is map && s.bank.stacks.size() <= s.bank.capacity))
             && s.position is map && s.stats is map && s.skills is map
-            && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching'])
+            && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking'])
             && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() == 30
             && s.inventory.unlockedSlots in [10,20,30]
-            && s.equipment is map && s.equipment.size() <= 12
-            && s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can']
+            && s.equipment is map && s.equipment.size() <= 13
+            && s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod']
             && s.trees is list && s.trees.size() <= 2000
             && s.felled is list && s.felled.size() <= 2000
             && s.collected is list && s.collected.size() <= 2000));
@@ -249,7 +259,7 @@ service cloud.firestore {
     match /rpgSkillSettings/{skillId} {
       allow get, list: if true;
       allow create, update: if isStaff()
-        && skillId in ['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching']
+        && skillId in ['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking']
         && request.resource.data.keys().hasAll(['startLevel','baseXp','growthPercent','updatedAt'])
         && request.resource.data.keys().hasOnly(['startLevel','baseXp','growthPercent','updatedAt'])
         && request.resource.data.startLevel is int && request.resource.data.startLevel >= 1 && request.resource.data.startLevel <= 30

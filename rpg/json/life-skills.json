@@ -1,0 +1,104 @@
+{
+  "fish": {
+    "shrimp": {
+      "raw": "raw_shrimp",
+      "cooked": "cooked_shrimp",
+      "level": 1,
+      "xp": 12,
+      "weight": 65,
+      "difficulty": 1,
+      "start": 0,
+      "end": 0,
+      "weather": [
+        "Clear",
+        "Rain",
+        "Fog",
+        "Storm",
+        "Snow"
+      ],
+      "seasons": [
+        "Spring",
+        "Summer",
+        "Autumn",
+        "Winter"
+      ],
+      "regions": [
+        "village"
+      ],
+      "cookLevel": 1,
+      "cookXp": 10,
+      "burn": 20
+    },
+    "trout": {
+      "raw": "raw_trout",
+      "cooked": "cooked_trout",
+      "level": 5,
+      "xp": 25,
+      "weight": 30,
+      "difficulty": 4,
+      "start": 360,
+      "end": 1080,
+      "weather": [
+        "Clear",
+        "Rain",
+        "Fog"
+      ],
+      "seasons": [
+        "Spring",
+        "Summer",
+        "Autumn",
+        "Winter"
+      ],
+      "regions": [
+        "village"
+      ],
+      "cookLevel": 5,
+      "cookXp": 20,
+      "burn": 30
+    },
+    "salmon": {
+      "raw": "raw_salmon",
+      "cooked": "cooked_salmon",
+      "level": 10,
+      "xp": 40,
+      "weight": 15,
+      "difficulty": 6,
+      "start": 300,
+      "end": 720,
+      "weather": [
+        "Rain",
+        "Fog"
+      ],
+      "seasons": [
+        "Spring",
+        "Autumn"
+      ],
+      "regions": [
+        "village"
+      ],
+      "cookLevel": 10,
+      "cookXp": 35,
+      "burn": 35
+    }
+  },
+  "fire": {
+    "wood": {
+      "wood": "wood",
+      "level": 1,
+      "xp": 10,
+      "seconds": 60
+    },
+    "oak": {
+      "wood": "oak_log",
+      "level": 5,
+      "xp": 20,
+      "seconds": 90
+    },
+    "pine": {
+      "wood": "pine_log",
+      "level": 5,
+      "xp": 20,
+      "seconds": 90
+    }
+  }
+}

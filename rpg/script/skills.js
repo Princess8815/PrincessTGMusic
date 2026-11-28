@@ -50,7 +50,8 @@ export const SKILLS=[
     "icon": "🧵",
     "startLevel": 1
   } ,
-  {"id":"fletching","name":"Fletching","icon":"🏹","startLevel":1}
+  {"id":"fletching","name":"Fletching","icon":"🏹","startLevel":1},
+  {"id":"fishing","name":"Fishing","icon":"🎣","startLevel":1},{"id":"cooking","name":"Cooking","icon":"🍳","startLevel":1},{"id":"firemaking","name":"Firemaking","icon":"🔥","startLevel":1}
 ];
 export function defaultSkillSettings(){
   return Object.fromEntries(SKILLS.map(s=>[s.id,{startLevel:s.startLevel,baseXp:BASE_XP,growthPercent:10}]));

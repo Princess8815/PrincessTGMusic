@@ -1,12 +1,12 @@
 import {COMBAT_GROUPS,STAT_SHORT,combatTotals,appendStatSection} from "./equipment-stats.js";
 // The loadout is the single source of truth for worn gear and the five tool slots.
-export const TOOL_TYPES=["sword","hatchet","pickaxe","hoe","watering_can"];
+export const TOOL_TYPES=["sword","hatchet","pickaxe","hoe","watering_can","fishing_rod"];
 export const ARMOR_SLOTS=[
   ["head","Head"],["chest","Chest"],["legs","Legs"],["boots","Boots"],
   ["gloves","Gloves"],["offhand","Offhand"],["ammo","Ammo"]
 ];
 export const TOOL_SLOTS=[
-  ["sword","Weapon"],["hatchet","Hatchet"],["pickaxe","Pickaxe"],["hoe","Hoe"],["watering_can","Watering Can"]
+  ["sword","Weapon"],["hatchet","Hatchet"],["pickaxe","Pickaxe"],["hoe","Hoe"],["watering_can","Watering Can"],["fishing_rod","Fishing Rod"]
 ];
 export class Equipment {
   constructor(items){

@@ -238,6 +238,7 @@ export class WorldRenderer {
     round(c,mid-60,y+52,120,17,4,"#8c674e");c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff0cf";c.fillText(b.label,mid,y+60.5);
   }
   drawObject(c,world,o,p,time) {
+    if(o.type==="fire"){const x=p.x,y=p.y;line(c,x-13,y+7,x+13,y-2,"#785137",6);line(c,x+13,y+7,x-13,y-2,"#785137",6);c.fillStyle="#ff983f";c.beginPath();c.moveTo(x-12,y+2);c.quadraticCurveTo(x-18,y-12,x,y-28+Math.sin(time*13)*4);c.quadraticCurveTo(x+20,y-10,x+12,y+2);c.closePath();c.fill();ellipse(c,x,y-5,5,10,"#ffe098");return;}
     const {x,y}=p;
     ellipse(c,x,y+9,13,5,"#365b4d55");
     if(o.type==="npc"){this.drawAxolotl(c,x,y,o.facing||"down",Math.sin(time*2)*.6,true,null,o);if(o.name){c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";const width=c.measureText(o.name).width+12;round(c,x-width/2,y-43,width,17,4,"#173a3eea");c.fillStyle="#fff1cf";c.fillText(o.name,x,y-34.5);}return;}
