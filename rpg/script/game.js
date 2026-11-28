@@ -1,3 +1,4 @@
+import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
@@ -31,6 +32,7 @@ export class VillageGame {
     this.terrain=document.getElementById("terrain-label");
     this.location=document.getElementById("map-name");
     this.vitals=new VitalsHUD();this.calendarHUD=new CalendarHUD();
+    this.buildingHours=defaultHours();watchBuildingHours(hours=>{this.buildingHours=hours;}).catch(e=>console.warn("Building hours unavailable",e));
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();});
     this.membership=new RpgMembership();
     this.xpEvent=null;this.eventBadge=document.getElementById("rpg-xp-event");
@@ -170,6 +172,7 @@ export class VillageGame {
   interact() {
     const scene=this.scene,portal=portalNear(scene,this.player);
     if(portal){
+      if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target));return;}
       const destination=moveThroughPortal(this.world,this.player,portal);
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
@@ -197,6 +200,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player);
     if(!object){this.notify(tree?"Equip a hatchet with T to cut this tree.":"Move closer to an object to interact.");return;}
     if(object.type==="service"){
+      if(!buildingOpen(this.buildingHours,scene.id,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,scene.id));return;}
       this.clearKeys();if(this.servicesHUD.open(this.world.services[object.service]))this.audio.playEffect("open");return;
     }
     if(object.type==="sign"||object.type==="npc"){
@@ -227,10 +231,11 @@ export class VillageGame {
     const tree=targetTree(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
     this.prompt.hidden=!object&&!tree&&!portal&&!bed;
-    if(portal)this.prompt.textContent="E · "+portal.label;
+    if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target);
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
+    else if(object?.type==="service"&&!buildingOpen(this.buildingHours,scene.id,this.clock.minutes))this.prompt.textContent=closedMessage(this.buildingHours,scene.id);
     else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
     else if(tree)this.prompt.textContent="T · Equip hatchet";
     const event=eventState(this.xpEvent);

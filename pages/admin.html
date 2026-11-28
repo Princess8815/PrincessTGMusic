@@ -38,6 +38,7 @@
   <script type="module" src="../rpg/script/admin-trees.js"></script>
   <script type="module" src="../rpg/script/admin-skills.js"></script>
   <script type="module" src="../rpg/script/admin-xp-event.js"></script>
+  <script type="module" src="../rpg/script/admin-building-hours.js"></script>
   <script type="module" src="../rpg/script/admin-tabs.js"></script>
   <link rel="stylesheet" href="../rpg/styles/admin-items.css">
   <script type="module" src="../script/admin-starlight.js"></script><link rel="stylesheet" href="../styles/starlight.css">
@@ -1539,6 +1540,7 @@
     <button type="button" id="rpg-admin-tab-trees" role="tab" aria-controls="rpg-admin-panel-trees" aria-selected="false" tabindex="-1" data-rpg-admin-tab="trees">Trees</button>
     <button type="button" id="rpg-admin-tab-skills" role="tab" aria-controls="rpg-admin-panel-skills" aria-selected="false" tabindex="-1" data-rpg-admin-tab="skills">Skills &amp; XP</button>
     <button type="button" id="rpg-admin-tab-events" role="tab" aria-controls="rpg-admin-panel-events" aria-selected="false" tabindex="-1" data-rpg-admin-tab="events">XP Events</button>
+    <button type="button" id="rpg-admin-tab-buildings" role="tab" aria-controls="rpg-admin-panel-buildings" aria-selected="false" tabindex="-1" data-rpg-admin-tab="buildings">Buildings</button>
   </nav>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-items" role="tabpanel" aria-labelledby="rpg-admin-tab-items">
     <h2>Axolotl RPG · Item Catalogue</h2>
@@ -1590,6 +1592,16 @@
         <button id="rpg-event-stop" type="button">Stop event</button>
       </div>
       <p id="rpg-event-current" role="status"></p>
+    </form>
+  </div>
+  <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-buildings" role="tabpanel" aria-labelledby="rpg-admin-tab-buildings" hidden>
+    <h2>Building access and opening hours</h2>
+    <p id="rpg-building-status" role="status">Verifying staff access…</p>
+    <form id="rpg-building-form" hidden>
+      <p>Times use each player's in-game clock. Overnight hours are supported. Closed buildings block entry and services, but players can always leave. Forced sleep returns players home even if the house is locked.</p>
+      <div class="rpg-item-filters"><button type="button" id="rpg-building-refresh">Reload settings</button><button type="button" id="rpg-building-defaults">Restore defaults</button></div>
+      <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th>Building</th><th>Access</th><th>Opens</th><th>Closes</th></tr></thead><tbody id="rpg-building-rows"></tbody></table></div>
+      <button type="submit" id="rpg-building-save" disabled>Save building hours</button>
     </form>
   </div>
 </section></section>

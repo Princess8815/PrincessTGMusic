@@ -22,3 +22,6 @@
 .rpg-admin-tabs button[aria-selected="true"]{background:#4d3a73!important;color:#fff!important;border-color:#b5a0de!important;}
 .rpg-admin-tabs button:focus-visible{outline:2px solid #b5a0de;outline-offset:2px;}
 .rpg-admin-panel[hidden]{display:none!important;}
+
+#rpg-building-save{margin-top:.8rem;}
+#rpg-building-rows input,#rpg-building-rows select{max-width:100%;}

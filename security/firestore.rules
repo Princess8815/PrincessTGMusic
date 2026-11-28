@@ -63,6 +63,21 @@ service cloud.firestore {
       allow list, delete: if false;
     }
 
+    // Shared building opening schedules; staff only can edit them.
+    match /rpgBuildingHours/{buildingId} {
+      allow get, list: if true;
+      allow create, update: if isStaff()
+        && buildingId in ['house','shop','blacksmith','forge','bank']
+        && request.resource.data.keys().hasAll(['mode','opens','closes','updatedAt'])
+        && request.resource.data.keys().hasOnly(['mode','opens','closes','updatedAt'])
+        && request.resource.data.mode in ['always','scheduled','locked']
+        && request.resource.data.opens is int && request.resource.data.opens >= 0 && request.resource.data.opens < 1440
+        && request.resource.data.closes is int && request.resource.data.closes >= 0 && request.resource.data.closes < 1440
+        && (request.resource.data.mode != 'scheduled' || request.resource.data.opens != request.resource.data.closes)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     match /rpgSkillSettings/{skillId} {
       allow get, list: if true;
       allow create, update: if isStaff()

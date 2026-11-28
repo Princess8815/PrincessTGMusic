@@ -86,3 +86,6 @@ RPG admin controls are organized into Item Catalogue, Trees, and Skills & XP tab
 
 ## Calendar and workers
 Spring March 20 Year 1 at 6 AM; one active second equals one game minute, paused in dialogs, menu and hidden tabs. Sleep with E near bed restores full stamina at upcoming 6 AM. Exhaustion wakes at 70% maximum; 2 AM pass-out adds 70% maximum to remaining stamina, capped at maximum. Both wake beside the bed. Calendar stored in saved position, old saves default to start. Four named NPCs wander near their stations.
+
+## Building hours
+Admin → Games → Axolotl RPG → Buildings supports always open, scheduled hours (including overnight), and locked for each enterable building. General Store defaults to 8 AM–5 PM; others default to always open. The player's own calendar controls opening. Entry and service access are blocked when closed; exits and emergency return home are never blocked. Live Firestore schedules update online players. If unavailable, default or last received schedules apply. Deploy updated rules.
