@@ -43,6 +43,7 @@
   <script type="module" src="../rpg/script/admin-monsters.js"></script>
   <script type="module" src="../rpg/script/admin-loot.js"></script>
   <script type="module" src="../rpg/script/admin-life.js"></script>
+  <script type="module" src="../rpg/script/admin-geography.js"></script>
   <script type="module" src="../rpg/script/admin-areas.js"></script>
   <link rel="stylesheet" href="../rpg/styles/admin-items.css">
   <script type="module" src="../script/admin-starlight.js"></script><link rel="stylesheet" href="../styles/starlight.css">
@@ -1548,8 +1549,18 @@
     <button type="button" id="rpg-admin-tab-monsters" role="tab" aria-controls="rpg-admin-panel-monsters" aria-selected="false" tabindex="-1" data-rpg-admin-tab="monsters">Monsters</button>
     <button type="button" id="rpg-admin-tab-loot" role="tab" aria-controls="rpg-admin-panel-loot" aria-selected="false" tabindex="-1" data-rpg-admin-tab="loot">Loot Tables</button>
     <button type="button" id="rpg-admin-tab-life" role="tab" aria-controls="rpg-admin-panel-life" aria-selected="false" tabindex="-1" data-rpg-admin-tab="life">Fishing, Cooking &amp; Firemaking</button>
+    <button type="button" id="rpg-admin-tab-geography" role="tab" aria-controls="rpg-admin-panel-geography" aria-selected="false" tabindex="-1" data-rpg-admin-tab="geography">World Regions &amp; Climate</button>
     <button type="button" id="rpg-admin-tab-areas" role="tab" aria-controls="rpg-admin-panel-areas" aria-selected="false" tabindex="-1" data-rpg-admin-tab="areas">Areas & Maps</button>
   </nav>
+  <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-geography" role="tabpanel" aria-labelledby="rpg-admin-tab-geography" hidden>
+    <h2>World regions &amp; climate</h2><p id="rpg-geo-status" role="status">Select this tab to load.</p>
+    <div id="rpg-geo-content" hidden><p>Choose a named region and its climate. Click an outdoor area on the world map to select it and assign its region. Switch to water mode to classify actual water tiles without changing terrain.</p>
+    <div class="rpg-item-filters"><label>Region<select id="rpg-geo-region"></select></label><button type="button" id="rpg-geo-new">Create region</button><label>Region name<input id="rpg-geo-name" maxlength="60"></label><label>Climate<select id="rpg-geo-climate"></select></label><button type="button" id="rpg-geo-update">Update region</button></div>
+    <div class="rpg-item-filters"><label>Map mode<select id="rpg-geo-mode"><option value="area">Assign area</option><option value="water">Paint water types</option></select></label><label>Area<select id="rpg-geo-area"></select></label><button type="button" id="rpg-geo-assign">Assign selected region</button><label>Default water type<select id="rpg-geo-water-default"></select></label><button type="button" id="rpg-geo-water-apply">Set area default</button><label>Water brush<select id="rpg-geo-brush"></select></label></div>
+    <canvas id="rpg-geo-map" aria-label="World map showing region assignments"></canvas><p id="rpg-geo-summary"></p><div id="rpg-geo-legend"></div>
+    <button type="button" id="rpg-geo-save">Save world geography</button> <button type="button" id="rpg-geo-reload">Reload saved geography</button>
+    </div>
+  </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-life" role="tabpanel" aria-labelledby="rpg-admin-tab-life" hidden>
     <h2>Life skill balance</h2><p id="rpg-life-status" role="status">Select this tab to load.</p><div id="rpg-life-content" hidden><div class="rpg-item-filters"><label>Editor<select id="rpg-life-kind"><option value="fish">Fishing &amp; cooking</option><option value="fire">Firemaking</option></select></label><label>Definition<select id="rpg-life-select"></select></label><button type="button" id="rpg-life-new">New definition</button><button type="button" id="rpg-life-reload">Reload</button></div>
     <form id="rpg-life-form"><label>ID<input id="rpg-life-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><div class="rpg-stat-fields" id="rpg-life-fields"></div><p>Select the allowed climates, bodies of water, time periods, seasons and weather. Morning: 5–11 AM; Noon: 11 AM–6 PM; Night: 6 PM–5 AM. Use Ctrl/Cmd to select multiple options.</p><button type="submit">Save definition</button></form></div>

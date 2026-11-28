@@ -10,15 +10,16 @@ export function regionalWeather(region,minutes){
  const id=region.id??"willowfin",profile=profiles[region.climate]??profiles.Moderate,day=Math.floor(minutes/1440),block=Math.floor(minutes/360),hour=(minutes%1440)/60;
  const season=calendarAt(minutes).season,seasonIndex=seasons.indexOf(season),base=profile.temps[seasonIndex]??12;
  const wetness=.65*rng(id+":front",day)+.35*rng(id+":front",day-1),local=rng(id+":period",block),wet=wetness>1-profile.wet;
- const temp=Math.round(base+Math.sin((hour-9)*Math.PI/12)*5+(rng(id+":temp",day)-.5)*9+(wet?-2:1)),cloud=wet||local>.65;
- let condition=wet?(temp<=0?"Snow":local>.78?"Storm":"Rain"):hour<9&&local>.8&&temp>0?"Fog":cloud?"Cloudy":"Clear";
+ const centerHour=(block%4)*6+3,variation=(rng(id+":temp",day)-.5)*9+(wet?-2:1),temp=Math.round(base+Math.sin((hour-9)*Math.PI/12)*5+variation),blockTemp=base+Math.sin((centerHour-9)*Math.PI/12)*5+variation,cloud=wet||local>.65;
+ let condition=wet?(blockTemp<=0?"Snow":local>.78?"Storm":"Rain"):centerHour<9&&local>.8&&blockTemp>0?"Fog":cloud?"Cloudy":"Clear";
  if(condition==="Storm"&&region.climate==="Polar")condition="Snow";
  const wind=Math.round((condition==="Storm"?32:condition==="Rain"||condition==="Snow"?12:5)+rng(id+":wind",block)*(condition==="Storm"?30:15));
  const rainChance=condition==="Rain"||condition==="Storm"||condition==="Snow"?Math.round(75+local*24):condition==="Cloudy"?Math.round(15+local*20):Math.round(local*12);
  const humidity=Math.round(clamp((wet?78:region.climate==="Arid"?25:50)+local*18,10,99));
  return {condition,temp,wind,windDirection:["N","NE","E","SE","S","SW","W","NW"][Math.floor(rng(id+":direction",block)*8)],humidity,rainChance,region,minutes};
 }
-export function weatherForPlayer(world,p,minutes){return regionalWeather(playerRegion(world,p),minutes);}
+const weatherCache=new WeakMap();
+export function weatherForPlayer(world,p,minutes){const region=playerRegion(world,p),key=region.id+":"+minutes,old=weatherCache.get(world);if(old?.key===key)return old.value;const value=regionalWeather(region,minutes);weatherCache.set(world,{key,value});return value;}
 export function forecast(region,minutes,days=3){const start=Math.floor(minutes/360)*360;return Array.from({length:days*4},(_,i)=>regionalWeather(region,start+i*360+180));}
 export const FISH_WEATHER_DIFFICULTY={Clear:0,Cloudy:0,Rain:-1,Fog:1,Storm:2,Snow:1};
 export const WEATHER_ICONS={Clear:"☀",Cloudy:"☁",Rain:"☂",Fog:"≋",Storm:"ϟ",Snow:"❄"};
