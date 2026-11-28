@@ -34,8 +34,7 @@ export function chopTree(world,player,tree){
   if(tool?.toolType!=="hatchet"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a hatchet first."};
   if(tree.paidRequired&&player.paidMembership!==true)return {ok:false,reason:"Paid membership required to chop this tree."};
   if((player.skills?.woodcutting?.level??1)<tree.requiredLevel)return {ok:false,reason:"Woodcutting level "+tree.requiredLevel+" required."};
-  player.stats.stamina-=1;
-  if(player.stats.stamina<=0)player.stats.stamina=10;
+  player.stats.stamina=Math.max(0,player.stats.stamina-1);
   tree.remaining=Math.max(0,tree.remaining-tool.strength);
   if(tree.remaining>0)return {ok:true,felled:false,remaining:tree.remaining,max:tree.maxHardness};
   const row=world.tiles[tree.y];

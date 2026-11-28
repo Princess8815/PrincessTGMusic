@@ -83,3 +83,6 @@ RPG admin controls are organized into Item Catalogue, Trees, and Skills & XP tab
 - South village region is appended below the original map (no existing world coordinate shifts). Follow the southern path to the General Store, Blacksmith, Smeltery and Bank; E enters/exits each building and opens its station UI.
 - Four individual 10×10 interior JSON maps and distinct furniture (counter, anvil, furnace, bank counter). Service definitions in json/services.json. Empty service interfaces only; recipes, items, trades and bank transactions are intentionally not implemented yet.
 - Existing saves preserve world coordinates and now support each interior map ID. The hotbar is translucent while the inventory dialog remains opaque. No Firestore rules changes.
+
+## Calendar and workers
+Spring March 20 Year 1 at 6 AM; one active second equals one game minute, paused in dialogs, menu and hidden tabs. Sleep with E near bed restores full stamina at upcoming 6 AM. Exhaustion wakes at 70% maximum; 2 AM pass-out adds 70% maximum to remaining stamina, capped at maximum. Both wake beside the bed. Calendar stored in saved position, old saves default to start. Four named NPCs wander near their stations.

@@ -38,6 +38,36 @@
       "label": "Use furnace",
       "x": 4.5,
       "y": 3
+    },
+    {
+      "id": "forge-worker",
+      "type": "npc",
+      "name": "Cinder Glow",
+      "role": "Smelter",
+      "text": "The furnace is ready for future ores.",
+      "skin": "#ecab83",
+      "gills": "#c46354",
+      "x": 2,
+      "y": 2,
+      "wander": [
+        {
+          "x": 2,
+          "y": 2
+        },
+        {
+          "x": 3,
+          "y": 2
+        },
+        {
+          "x": 3,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 1
+        }
+      ],
+      "facing": "down"
     }
   ],
   "portals": [

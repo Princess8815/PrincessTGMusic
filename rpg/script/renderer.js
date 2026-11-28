@@ -206,18 +206,18 @@ export class WorldRenderer {
   drawObject(c,world,o,p,time) {
     const {x,y}=p;
     ellipse(c,x,y+9,13,5,"#365b4d55");
-    if(o.type==="npc"){this.drawAxolotl(c,x,y,"down",0,true);return;}
+    if(o.type==="npc"){this.drawAxolotl(c,x,y,o.facing||"down",Math.sin(time*2)*.6,true,null,o);if(o.name){c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";const width=c.measureText(o.name).width+12;round(c,x-width/2,y-43,width,17,4,"#173a3eea");c.fillStyle="#fff1cf";c.fillText(o.name,x,y-34.5);}return;}
     if(o.type==="sign"){round(c,x-3,y-2,6,24,2,"#866548");round(c,x-15,y-16,30,19,3,"#d6ac72");line(c,x-9,y-10,x+9,y-10,"#795b47");line(c,x-9,y-5,x+5,y-5,"#795b47");return;}
     if(o.type==="chest"){round(c,x-16,y-12,32,24,4,"#946641");round(c,x-16,y-12,32,10,4,"#d9a866");round(c,x-3,y-4,6,10,2,"#f9da86");return;}
     const bob=Math.sin(time*3+o.x)*2;
     c.font="23px system-ui, sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(world.items[o.item]?.icon||"?",x,y-4+bob);
     ellipse(c,x+13,y-15+bob,2,2,"#fff1ab");
   }
-  drawAxolotl(c,x,y,facing,bob,npc,tool=null) {
+  drawAxolotl(c,x,y,facing,bob,npc,tool=null,appearance=null) {
     ellipse(c,x,y+10,17,7,"#324f4c55");
     c.save();c.translate(x,y+bob);
     c.rotate(({down:0,left:Math.PI/2,up:Math.PI,right:-Math.PI/2})[facing]||0);
-    const skin=npc?"#9bd4b5":"#f3a7bd",gills=npc?"#529c96":"#d66a96";
+    const skin=appearance?.skin||(npc?"#9bd4b5":"#f3a7bd"),gills=appearance?.gills||(npc?"#529c96":"#d66a96");
     // Tail points behind the facing direction; eyes and gills rotate with the player.
     c.fillStyle=skin;c.beginPath();c.moveTo(-5,-6);c.quadraticCurveTo(-18,-26,3,-29);c.quadraticCurveTo(-4,-16,9,-7);c.fill();
     ellipse(c,0,-4,11,15,skin);

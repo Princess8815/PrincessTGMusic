@@ -1,6 +1,8 @@
+import { createClock,advanceClock,wakeClock,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
+import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import { sceneFor,portalNear,moveThroughPortal } from "./house.js";
-import { loadWorld,terrainAt,nearestObject,regionAt } from "./world.js";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
 import { WorldRenderer } from "./renderer.js";
 import { Inventory } from "./inventory.js";
@@ -28,7 +30,7 @@ export class VillageGame {
     this.retry=document.getElementById("retry-game");
     this.terrain=document.getElementById("terrain-label");
     this.location=document.getElementById("map-name");
-    this.vitals=new VitalsHUD();
+    this.vitals=new VitalsHUD();this.calendarHUD=new CalendarHUD();
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();});
     this.membership=new RpgMembership();
     this.xpEvent=null;this.eventBadge=document.getElementById("rpg-xp-event");
@@ -69,7 +71,7 @@ export class VillageGame {
           this.saves=new SaveManager(this);
           const saved=await this.saves.load();
           if(!this.active){this.saves.dispose();return;}
-          this.world=world;this.player=createPlayer(world);this.player.mapId="outside";
+          this.world=world;this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();
           Object.defineProperty(this.player,"paidMembership",{get:()=>this.membership.paid});
           this.skillsHUD=new SkillsHUD(this.player.skills);
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
@@ -88,7 +90,7 @@ export class VillageGame {
         }
       }
       if(!this.active) return;
-      this.vitals.render(this.player.stats);
+      this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
       this.saveOptions.hidden=false;this.saves.start();
       this.loading.hidden=true;this.canvas.focus();
       this.notify(this.player.mapId==="outside"?"North: your farm. South: shops and services.":"Press E at the doorway to leave "+this.scene.name+".");
@@ -154,6 +156,16 @@ export class VillageGame {
     if(key==="escape"){event.preventDefault();this.leave();}
   }
   notify(text) { this.message.textContent=text;this.messageUntil=performance.now()+3500; }
+  wake(reason){
+    this.clearKeys();this.servicesHUD.close();
+    if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
+    wakeClock(this.clock);recoverStamina(this.player.stats,reason);
+    const home=this.world.interiors.house,bed=home.furniture.find(b=>b.type==="bed");
+    this.player.mapId="house";this.player.x=(bed.x+bed.width+.5)*home.tileSize;this.player.y=(bed.y+bed.height-1+.5)*home.tileSize;this.player.facing="down";this.player.moving=false;
+    this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.location.textContent=home.name;
+    this.notify(reason==="sleep"?"Good morning! Stamina fully restored.":reason==="exhaustion"?"You ran out of stamina and passed out. Woke at 6 AM with "+this.player.stats.stamina+" stamina.":"You passed out at 2 AM. Woke at 6 AM with "+this.player.stats.stamina+" stamina.");
+    this.audio.playEffect("interact");void this.saves?.save();
+  }
   get scene(){return sceneFor(this.world,this.player?.mapId);}
   interact() {
     const scene=this.scene,portal=portalNear(scene,this.player);
@@ -163,6 +175,7 @@ export class VillageGame {
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
+    if(bedNear(scene,this.player)){this.wake("sleep");return;}
     const tree=targetTree(scene,this.player);
     if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership){this.notify("Paid membership required to chop this tree.");return;}
     if(tree&&this.player.tool?.toolType==="hatchet"){
@@ -178,6 +191,7 @@ export class VillageGame {
         this.notify(tree.name+" felled! "+this.world.items[result.item].name+" dropped."+xpText+levelText);
         if(gain?.leveledUp)this.audio.playEffect("play");
       }else this.notify(tree.name+" · "+result.remaining+" / "+result.max+" hardness");
+      if(this.player.stats.stamina===0)this.wake("exhaustion");
       return;
     }
     const object=nearestObject(this.scene,this.player);
@@ -186,7 +200,7 @@ export class VillageGame {
       this.clearKeys();if(this.servicesHUD.open(this.world.services[object.service]))this.audio.playEffect("open");return;
     }
     if(object.type==="sign"||object.type==="npc"){
-      this.notify(object.text);this.audio.playEffect("interact");return;
+      this.notify(object.name?object.name+": "+object.text:object.text);this.audio.playEffect("interact");return;
     }
     if(this.inventory.add(object.item,object.quantity)){
       object.collected=true;
@@ -197,23 +211,27 @@ export class VillageGame {
   tick(now) {
     this.frame=null;
     if(!this.active||!this.world) return;
-    const dt=Math.min(.05,Math.max(0,(now-this.lastTime)/1000));this.lastTime=now;
+    const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
+    const dt=Math.min(.05,elapsed);
+    if(!this.paused()&&advanceClock(this.clock,elapsed))this.wake("late");
     const scene=this.scene;
-    if(!this.paused())movePlayer(this.player,scene,this.keys,dt);
+    if(!this.paused()){movePlayer(this.player,scene,this.keys,dt);updateNpcs(scene,this.player,dt,canOccupy);}
     else {this.clearKeys();this.player.moving=false;}
     this.renderer.draw(scene,this.player,now/1000);
-    this.vitals.render(this.player.stats);
+    this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
     const region=regionAt(scene,this.player.y);
     if(this.location.textContent!==region)this.location.textContent=region;
     const terrain=terrainAt(scene,this.player.x,this.player.y).name;
     if(this.terrain.textContent!==terrain)this.terrain.textContent=terrain;
     const object=nearestObject(this.scene,this.player);
     const tree=targetTree(scene,this.player),portal=portalNear(scene,this.player);
-    this.prompt.hidden=!object&&!tree&&!portal;
+    const bed=bedNear(scene,this.player);
+    this.prompt.hidden=!object&&!tree&&!portal&&!bed;
     if(portal)this.prompt.textContent="E · "+portal.label;
+    else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
-    else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk":object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
+    else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
     else if(tree)this.prompt.textContent="T · Equip hatchet";
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;

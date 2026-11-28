@@ -116,3 +116,6 @@ body.in-game { overflow:hidden; }
 .service-dialog{box-sizing:border-box;width:min(94vw,640px);max-height:90dvh;overflow:auto;}
 .service-content{min-height:9rem;display:grid;place-items:center;border:1px dashed #72968b;border-radius:8px;background:#153337;margin:1rem 0;padding:1rem;}
 .service-empty{color:#e1e8d5;text-align:center;margin:0;}
+
+.rpg-calendar{display:grid;gap:.2rem;padding:.5rem .7rem;background:#173a3eea;border:1px solid #d7ba80;border-radius:9px;color:#fff1cf;}
+.rpg-calendar span{font-size:.72rem;color:#dce9ce;}.rpg-calendar strong{font-size:1.15rem;color:#ffe098;font-variant-numeric:tabular-nums;}
