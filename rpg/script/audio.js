@@ -146,6 +146,7 @@ export class RpgAudio {
       this.woodcut(name === "tree-fall");
       return;
     }
+    if(name==="mine"||name==="rock-break"){this.mineSound(name==="rock-break");return;}
     const effect = EFFECTS[name];
     if (!effect) return;
     const at = this.context.currentTime + .005;
@@ -157,6 +158,11 @@ export class RpgAudio {
 
   // Short filtered noise bursts and a damped wooden resonance, not musical notes.
   // Every swing has an axe impact; the last also has a crack and falling branches.
+  mineSound(broken){
+    const at=this.context.currentTime+.005,v=.9+Math.random()*.2;
+    this.woodNoise(at,.055,3300*v,1.8,.45,"bandpass");this.woodThump(at,620*v,.12,.25);
+    if(broken){this.woodNoise(at+.07,.18,1300,1,.4,"bandpass");this.woodNoise(at+.16,.12,4400,1.5,.2,"bandpass");this.woodThump(at+.09,110,.18,.22);}
+  }
   woodcut(felled) {
     const at = this.context.currentTime + .005;
     const variation = .90 + Math.random() * .20;

@@ -49,7 +49,8 @@ export const SKILLS=[
     "name": "Crafting",
     "icon": "🧵",
     "startLevel": 1
-  }
+  } ,
+  {"id":"fletching","name":"Fletching","icon":"🏹","startLevel":1}
 ];
 export function defaultSkillSettings(){
   return Object.fromEntries(SKILLS.map(s=>[s.id,{startLevel:s.startLevel,baseXp:BASE_XP,growthPercent:10}]));

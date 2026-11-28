@@ -1,0 +1,4 @@
+import {applyRockOverrides} from "./rock-system.js";
+export async function loadRockDefaults(){const res=await fetch(new URL("../json/rock-types.json",import.meta.url));if(!res.ok)throw Error("Rock definitions unavailable");return res.json();}
+export async function readRockOverrides(){const [{db},{collection,getDocsFromServer}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js")]);const snap=await getDocsFromServer(collection(db,"rpgRockTypes"));return Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));}
+export async function loadRockTypes(){const defaults=await loadRockDefaults();let timer;try{return applyRockOverrides(defaults,await Promise.race([readRockOverrides(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Rock settings timeout")),2500);})]));}catch(e){console.warn("Using default rock settings",e);return defaults;}finally{clearTimeout(timer);}}

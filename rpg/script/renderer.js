@@ -6,7 +6,7 @@ function line(c,x,y,x2,y2,color,width=2) { c.strokeStyle=color;c.lineWidth=width
 function round(c,x,y,w,h,r,color) { c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill(); }
 
 export class WorldRenderer {
-  constructor(canvas) { this.canvas=canvas; this.ctx=canvas.getContext("2d"); this.toolImages=new Map(); this.treeImages=new Map(); }
+  constructor(canvas) { this.canvas=canvas; this.ctx=canvas.getContext("2d"); this.toolImages=new Map(); this.treeImages=new Map();this.rockImages=new Map(); }
   resize() {
     const rect=this.canvas.getBoundingClientRect();
     const dpr=Math.min(devicePixelRatio||1,2);
@@ -30,7 +30,9 @@ export class WorldRenderer {
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
       const tile=world.tiles[y][x]; this.drawGround(c,world,x,y,t,tile,time);
       const tree=world.treeByTile?.[tile];
-      if(tree)foreground.push({y:(y+.8)*t,draw:()=>this.drawTree(c,tree,x*t,y*t,t,x,y)});
+      const rock=world.rockByTile?.[tile];
+      if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
+      else if(tree)foreground.push({y:(y+.8)*t,draw:()=>this.drawTree(c,tree,x*t,y*t,t,x,y)});
       else if (["H","R","S"].includes(tile)) foreground.push({y:(y+.8)*t,draw:()=>this.drawObstacle(c,x*t,y*t,t,tile,x,y)});
     }
     for(const furniture of world.furniture||[]){
@@ -47,6 +49,12 @@ export class WorldRenderer {
     foreground.push({y:player.y+9,draw:()=>this.drawAxolotl(c,player.x,player.y,player.facing,player.moving?Math.sin(player.walkTime*15)*2:0,false,player.tool)});
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
     c.restore();
+  }
+  drawRock(c,rock,x,y,t,tx,ty){
+    let img=this.rockImages.get(rock.id);
+    if(!img){img=new Image();img.src=new URL("../"+rock.iconAsset,import.meta.url).href;this.rockImages.set(rock.id,img);}
+    if(img.complete&&img.naturalWidth)c.drawImage(img,x-2,y-6,t+4,t+4);
+    else this.drawObstacle(c,x,y,t,"R",tx,ty);
   }
   drawTree(c,tree,x,y,t,tx,ty){
     let img=this.treeImages.get(tree.id);

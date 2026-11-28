@@ -31,7 +31,7 @@ export class MapHUD{
   this.title.textContent=overview?"World map":w===g.world?(w.regions.find(r=>r.startY===b.y)?.name??w.name):w.name;
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, boundaries and player position");
   for(let y=0;y<b.height;y++)for(let x=0;x<b.width;x++){
-   const tile=w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=w.treeByTile?.[tile]?"#426e4b":COLORS[tile]??"#8bb678";ctx.fillRect(x*size,y*size,size,size);
+   const tile=w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":COLORS[tile]??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
    if(!overview){ctx.strokeStyle="#273c3430";ctx.lineWidth=.5;ctx.strokeRect(x*size+.25,y*size+.25,size-.5,size-.5);}
   }
   const label=(name,x,y)=>{

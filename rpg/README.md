@@ -98,3 +98,6 @@ Press M or Map in the HUD. Area map shows current outdoor district or current bu
 
 ## Message center and conversations
 J opens the message center, with game notifications and NPC conversation history, in-game timestamps, unread count and filters. The latest 100 entries are saved with RPG progress and old saves without messages still load. E near an NPC opens a portrait dialogue window with selectable topics. Dialogue content lives in json/dialogues.json; NPC text is the fallback. The game pauses while either panel is open. Shops and workstations continue to use their separate service interface. Deploy updated save rules.
+
+## Mining and Fletching
+All existing outdoor R tiles are mineable Stone Rocks. Use T to select the Rusty Pickaxe (strength 1), face the rock and press E. Each hit uses one stamina and subtracts tool strength from hardness. Mining completion clears the tile, drops the resource and grants Mining XP via the global multiplier. Rocks and drops are saved separately from trees. Other ore definitions and their art exist but are not placed. Fletching starts at level 1; recipes are not implemented.

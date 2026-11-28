@@ -1,3 +1,4 @@
+import {removeRock} from "./rock-system.js";
 import { validGameTime } from "./calendar.js";
 import { levelForXp } from "./skills.js";
 import { sceneFor,validMapId } from "./house.js";
@@ -13,7 +14,9 @@ export function captureSave(game){
     equipment:structuredClone(p.equipment.slots),activeTool:tools.currentType,
     trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
-    collected:w.objects.filter(o=>o.collected&&!o.id.startsWith("tree-drop-")).map(o=>o.id)
+    rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),
+    mined:w.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
+    collected:w.objects.filter(o=>o.collected&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
   };
 }
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
@@ -43,6 +46,8 @@ export function restoreSave(game,state){
     const row=w.tiles[t.y];w.tiles[t.y]=row.slice(0,t.x)+"G"+row.slice(t.x+1);w.trees.delete(t.x+","+t.y);
     w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});
   }
+  if(Array.isArray(state.rocks))for(const entry of state.rocks){if(!entry)continue;const r=w.rocks.get(entry.x+","+entry.y);if(r&&Number.isInteger(entry.remaining)&&entry.remaining>0)r.remaining=Math.min(r.maxHardness,entry.remaining);}
+  if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get(entry.x+","+entry.y);if(r)removeRock(w,r,entry.collected===true);}
   const collected=new Set(Array.isArray(state.collected)?state.collected:[]);
   for(const obj of w.objects)if(["pickup","chest"].includes(obj.type)&&collected.has(obj.id))obj.collected=true;
   const pos=state.position;

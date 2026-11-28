@@ -17,7 +17,7 @@
     "name": "Stone",
     "icon": "🪨",
     "category": "Material",
-    "source": "Village forage",
+    "source": "Stone mining / village forage",
     "status": "Available"
   },
   "flower": {
@@ -66,7 +66,8 @@
     "tier": 1,
     "source": "Starter equipment",
     "status": "Equippable",
-    "equipmentSlot": "pickaxe"
+    "equipmentSlot": "pickaxe",
+    "strength": 1
   },
   "rusty_hoe": {
     "name": "Rusty Hoe",
@@ -186,6 +187,118 @@
     "icon": "🪵",
     "category": "Material",
     "source": "Ancient Tree chopping",
+    "status": "Not on map"
+  },
+  "tin_ore": {
+    "name": "Tin Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/tin.svg",
+    "category": "Ore",
+    "source": "Tin mining",
+    "status": "Not on map"
+  },
+  "copper_ore": {
+    "name": "Copper Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/copper.svg",
+    "category": "Ore",
+    "source": "Copper mining",
+    "status": "Not on map"
+  },
+  "iron_ore": {
+    "name": "Iron Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/iron.svg",
+    "category": "Ore",
+    "source": "Iron mining",
+    "status": "Not on map"
+  },
+  "coal": {
+    "name": "Coal",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/coal.svg",
+    "category": "Fuel",
+    "source": "Coal mining",
+    "status": "Not on map"
+  },
+  "silver_ore": {
+    "name": "Silver Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/silver.svg",
+    "category": "Ore",
+    "source": "Silver mining",
+    "status": "Not on map"
+  },
+  "gold_ore": {
+    "name": "Gold Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/gold.svg",
+    "category": "Ore",
+    "source": "Gold mining",
+    "status": "Not on map"
+  },
+  "nickel_ore": {
+    "name": "Nickel Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/nickel.svg",
+    "category": "Ore",
+    "source": "Nickel mining",
+    "status": "Not on map"
+  },
+  "zinc_ore": {
+    "name": "Zinc Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/zinc.svg",
+    "category": "Ore",
+    "source": "Zinc mining",
+    "status": "Not on map"
+  },
+  "platinum_ore": {
+    "name": "Platinum Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/platinum.svg",
+    "category": "Ore",
+    "source": "Platinum mining",
+    "status": "Not on map"
+  },
+  "titanium_ore": {
+    "name": "Titanium Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/titanium.svg",
+    "category": "Ore",
+    "source": "Titanium mining",
+    "status": "Not on map"
+  },
+  "mithril_ore": {
+    "name": "Mithril Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/mithril.svg",
+    "category": "Ore",
+    "source": "Mithril mining",
+    "status": "Not on map"
+  },
+  "adamantite_ore": {
+    "name": "Adamantite Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/adamantite.svg",
+    "category": "Ore",
+    "source": "Adamantite mining",
+    "status": "Not on map"
+  },
+  "runite_ore": {
+    "name": "Runite Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/runite.svg",
+    "category": "Ore",
+    "source": "Runite mining",
+    "status": "Not on map"
+  },
+  "axolotlite_ore": {
+    "name": "Axolotlite Ore",
+    "icon": "🪨",
+    "iconAsset": "images/rocks/axolotlite.svg",
+    "category": "Ore",
+    "source": "Axolotlite mining",
     "status": "Not on map"
   }
 }

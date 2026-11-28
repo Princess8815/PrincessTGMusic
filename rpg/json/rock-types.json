@@ -1,0 +1,167 @@
+{
+  "stone": {
+    "name": "Stone Rock",
+    "tile": "R",
+    "hardness": 3,
+    "requiredLevel": 1,
+    "miningXp": 10,
+    "paidRequired": false,
+    "dropItem": "stone",
+    "iconAsset": "images/rocks/stone.svg",
+    "color": "#858b91"
+  },
+  "tin": {
+    "name": "Tin Ore Rock",
+    "tile": "1",
+    "hardness": 4,
+    "requiredLevel": 1,
+    "miningXp": 12,
+    "paidRequired": false,
+    "dropItem": "tin_ore",
+    "iconAsset": "images/rocks/tin.svg",
+    "color": "#9ba5af"
+  },
+  "copper": {
+    "name": "Copper Ore Rock",
+    "tile": "2",
+    "hardness": 5,
+    "requiredLevel": 1,
+    "miningXp": 15,
+    "paidRequired": false,
+    "dropItem": "copper_ore",
+    "iconAsset": "images/rocks/copper.svg",
+    "color": "#b86d47"
+  },
+  "iron": {
+    "name": "Iron Ore Rock",
+    "tile": "3",
+    "hardness": 8,
+    "requiredLevel": 10,
+    "miningXp": 24,
+    "paidRequired": false,
+    "dropItem": "iron_ore",
+    "iconAsset": "images/rocks/iron.svg",
+    "color": "#8b5351"
+  },
+  "coal": {
+    "name": "Coal Rock",
+    "tile": "4",
+    "hardness": 6,
+    "requiredLevel": 5,
+    "miningXp": 18,
+    "paidRequired": false,
+    "dropItem": "coal",
+    "iconAsset": "images/rocks/coal.svg",
+    "color": "#30343a"
+  },
+  "silver": {
+    "name": "Silver Ore Rock",
+    "tile": "5",
+    "hardness": 12,
+    "requiredLevel": 20,
+    "miningXp": 36,
+    "paidRequired": false,
+    "dropItem": "silver_ore",
+    "iconAsset": "images/rocks/silver.svg",
+    "color": "#b3b9ca"
+  },
+  "gold": {
+    "name": "Gold Ore Rock",
+    "tile": "6",
+    "hardness": 15,
+    "requiredLevel": 30,
+    "miningXp": 45,
+    "paidRequired": false,
+    "dropItem": "gold_ore",
+    "iconAsset": "images/rocks/gold.svg",
+    "color": "#d4a42f"
+  },
+  "nickel": {
+    "name": "Nickel Ore Rock",
+    "tile": "7",
+    "hardness": 18,
+    "requiredLevel": 35,
+    "miningXp": 54,
+    "paidRequired": false,
+    "dropItem": "nickel_ore",
+    "iconAsset": "images/rocks/nickel.svg",
+    "color": "#849f82"
+  },
+  "zinc": {
+    "name": "Zinc Ore Rock",
+    "tile": "8",
+    "hardness": 10,
+    "requiredLevel": 15,
+    "miningXp": 30,
+    "paidRequired": false,
+    "dropItem": "zinc_ore",
+    "iconAsset": "images/rocks/zinc.svg",
+    "color": "#a5a7be"
+  },
+  "platinum": {
+    "name": "Platinum Ore Rock",
+    "tile": "9",
+    "hardness": 24,
+    "requiredLevel": 45,
+    "miningXp": 72,
+    "paidRequired": false,
+    "dropItem": "platinum_ore",
+    "iconAsset": "images/rocks/platinum.svg",
+    "color": "#b6c4cb"
+  },
+  "titanium": {
+    "name": "Titanium Ore Rock",
+    "tile": "0",
+    "hardness": 30,
+    "requiredLevel": 55,
+    "miningXp": 90,
+    "paidRequired": false,
+    "dropItem": "titanium_ore",
+    "iconAsset": "images/rocks/titanium.svg",
+    "color": "#748da5"
+  },
+  "mithril": {
+    "name": "Mithril Ore Rock",
+    "tile": "U",
+    "hardness": 40,
+    "requiredLevel": 65,
+    "miningXp": 120,
+    "paidRequired": false,
+    "dropItem": "mithril_ore",
+    "iconAsset": "images/rocks/mithril.svg",
+    "color": "#439baf"
+  },
+  "adamantite": {
+    "name": "Adamantite Ore Rock",
+    "tile": "V",
+    "hardness": 50,
+    "requiredLevel": 75,
+    "miningXp": 150,
+    "paidRequired": false,
+    "dropItem": "adamantite_ore",
+    "iconAsset": "images/rocks/adamantite.svg",
+    "color": "#5e9b61"
+  },
+  "runite": {
+    "name": "Runite Ore Rock",
+    "tile": "X",
+    "hardness": 65,
+    "requiredLevel": 85,
+    "miningXp": 195,
+    "paidRequired": false,
+    "dropItem": "runite_ore",
+    "iconAsset": "images/rocks/runite.svg",
+    "color": "#6858aa"
+  },
+  "axolotlite": {
+    "name": "Axolotlite Ore Rock",
+    "tile": "Y",
+    "hardness": 80,
+    "requiredLevel": 95,
+    "miningXp": 240,
+    "paidRequired": false,
+    "dropItem": "axolotlite_ore",
+    "iconAsset": "images/rocks/axolotlite.svg",
+    "color": "#dd75a5"
+  }
+}

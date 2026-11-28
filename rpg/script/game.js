@@ -1,3 +1,4 @@
+import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js";
 import {MapHUD} from "./maps.js";
@@ -189,6 +190,18 @@ export class VillageGame {
       return;
     }
     if(bedNear(scene,this.player)){this.wake("sleep");return;}
+    const rock=targetRock(scene,this.player);
+    if(rock){
+      const result=mineRock(scene,this.player,rock);
+      if(!result.ok){this.notify(result.reason);return;}
+      this.audio.playEffect(result.mined?"rock-break":"mine");
+      if(result.mined){
+        const gain=this.gainXp("mining",result.xp);this.skillsHUD.render();
+        this.notify(rock.name+" mined! "+this.world.items[result.item].name+" dropped."+(gain?" +"+gain.amount+" Mining XP":"")+(gain?.leveledUp?" · Level "+gain.level+"!":""));
+        if(gain?.leveledUp)this.audio.playEffect("play");
+      }else this.notify(rock.name+" · "+result.remaining+" / "+result.max+" hardness");
+      this.vitals.render(this.player.stats);if(this.player.stats.stamina===0)this.wake("exhaustion");return;
+    }
     const tree=targetTree(scene,this.player);
     if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership){this.notify("Paid membership required to chop this tree.");return;}
     if(tree&&this.player.tool?.toolType==="hatchet"){
@@ -239,11 +252,12 @@ export class VillageGame {
     const terrain=terrainAt(scene,this.player.x,this.player.y).name;
     if(this.terrain.textContent!==terrain)this.terrain.textContent=terrain;
     const object=nearestObject(this.scene,this.player);
-    const tree=targetTree(scene,this.player),portal=portalNear(scene,this.player);
+    const tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    this.prompt.hidden=!object&&!tree&&!portal&&!bed;
+    this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed;
     if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
+    else if(rock)this.prompt.textContent=rockRestriction(this.player,rock)||(this.player.tool?.toolType==="pickaxe"?"E · Mine "+rock.name+" ("+rock.remaining+"/"+rock.maxHardness+")":"T · Equip pickaxe");
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
     else if(object?.type==="service"&&!buildingOpen(this.buildingHours,scene.id,this.clock.minutes))this.prompt.textContent=closedMessage(this.buildingHours,scene.id,this.clock.minutes);

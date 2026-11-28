@@ -1,3 +1,5 @@
+import {initializeRocks} from "./rock-system.js";
+import {loadRockTypes} from "./rock-config.js";
 import { createHouse } from "./house.js";
 import { loadSkillSettings } from "./skill-config.js";
 import { loadTreeTypes } from "./tree-config.js";
@@ -27,7 +29,7 @@ async function readJson(url) {
   return response.json();
 }
 export async function loadWorld() {
-  const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services] = await Promise.all([
+  const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes] = await Promise.all([
     readJson(new URL("../json/maps/willowfin.json",import.meta.url)),
     readJson(new URL("../json/maps/farm.json",import.meta.url)),
     readJson(new URL("../json/items.json",import.meta.url)),
@@ -39,7 +41,8 @@ export async function loadWorld() {
     readJson(new URL("../json/maps/blacksmith.json",import.meta.url)),
     readJson(new URL("../json/maps/forge.json",import.meta.url)),
     readJson(new URL("../json/maps/bank.json",import.meta.url)),
-    readJson(new URL("../json/services.json",import.meta.url))
+    readJson(new URL("../json/services.json",import.meta.url)),
+    loadRockTypes()
   ]);
   for (const region of [map,farm,south]) {
     if (!region.tiles.every(row=>row.length===region.width) || region.tiles.length!==region.height) throw new Error("Invalid map dimensions");
@@ -56,6 +59,7 @@ export async function loadWorld() {
     buildings:[...farm.buildings,...south.buildings.map(b=>({...b,y:b.y+southY}))],
     objects:[...farm.objects,...map.objects.map(object=>({...object,y:object.y+farm.height})),...south.objects.map(object=>({...object,y:object.y+southY}))].map(object=>({...object,collected:false}))
   },types);
+  initializeRocks(world,rockTypes);
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));
   world.house=world.interiors.house;
   world.returnPoints={house:farm.houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
@@ -64,7 +68,7 @@ export async function loadWorld() {
 export function tileAt(world,x,y) {
   return world.tiles[Math.floor(y/world.tileSize)]?.[Math.floor(x/world.tileSize)] ?? "W";
 }
-export function terrainAt(world,x,y) { const tile=tileAt(world,x,y);const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
+export function terrainAt(world,x,y) { const tile=tileAt(world,x,y);const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
 export function centerOf(world,object) {
   return {x:(object.x+.5)*world.tileSize,y:(object.y+.5)*world.tileSize};
 }

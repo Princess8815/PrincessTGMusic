@@ -2,7 +2,7 @@
 export function createHouse(def,world){
   if(def.width!==10||def.height!==10||def.tiles.length!==10||def.tiles.some(row=>row.length!==10))throw Error("Invalid house dimensions");
   if(def.tileSize!==world.tileSize)throw Error("House tile size mismatch");
-  return {...def,items:world.items,objects:(def.objects??[]).map(o=>({...o,collected:false})),buildings:[],trees:new Map(),treeByTile:{},regions:[{name:def.name,startY:0,endY:def.height}]};
+  return {...def,items:world.items,objects:(def.objects??[]).map(o=>({...o,collected:false})),buildings:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},regions:[{name:def.name,startY:0,endY:def.height}]};
 }
 export function sceneFor(world,id){return world.interiors&&Object.hasOwn(world.interiors,id)?world.interiors[id]:world;}
 export function validMapId(world,id){return sceneFor(world,id)===world?"outside":id;}
