@@ -4452,5 +4452,11 @@
     "category": "Food",
     "icon": "🐟",
     "heal": 8
+  },
+  "repaired_fishing_rod": {
+    "name": "Repaired Fishing Rod",
+    "category": "Material",
+    "icon": "🎣",
+    "maxStack": 1
   }
 }

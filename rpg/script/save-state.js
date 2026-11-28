@@ -1,3 +1,4 @@
+import {questState,DUNGEON_ID} from "./fisher-quest.js";
 import {restoreBank} from "./bank.js";
 import {removeRock} from "./rock-system.js";
 import { validGameTime } from "./calendar.js";
@@ -5,10 +6,10 @@ import { levelForXp } from "./skills.js";
 import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
 export function captureSave(game){
-  const {player:p,inventory:i,world:w,tools}=game;
+  const {player:p,inventory:i,world:w,tools}=game;const inDungeon=p.mapId===DUNGEON_ID,exit=w.returnPoints[DUNGEON_ID];
   return {
-    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
-    bank:game.bank,
+    position:{x:inDungeon?(exit.x+.5)*w.tileSize:Math.round(p.x*100)/100,y:inDungeon?(exit.y+.5)*w.tileSize:Math.round(p.y*100)/100,facing:p.facing,mapId:inDungeon?"outside":validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
+    bank:game.bank,fisherQuest:game.fisherQuest,
     messages:game.messages.snapshot(),
     shopPurchases:game.shopPurchases??{},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
@@ -19,12 +20,12 @@ export function captureSave(game){
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
     rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),
     mined:w.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
-    collected:[...w.objects,...Object.values(w.interiors??{}).flatMap(s=>s.objects)].filter(o=>o.collected&&!o.monsterLoot&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
+    collected:[...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.collected&&!o.monsterLoot&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
   };
 }
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
-  game.messages.restore(state?.messages);game.bank=restoreBank(state?.bank,game.world.items);
+  game.messages.restore(state?.messages);game.bank=restoreBank(state?.bank,game.world.items);game.fisherQuest=questState(state?.fisherQuest);game.dungeonLoot=[];
   game.shopPurchases={};const purchases=state?.shopPurchases;if(Number.isSafeInteger(purchases?.day)){game.shopPurchases.day=purchases.day;for(const id of ["knife","thread","bucket","leather","cooked_shrimp","tinderbox"])if(Number.isInteger(purchases[id])&&purchases[id]>=0)game.shopPurchases[id]=purchases[id];}
   if(!state||typeof state!=="object")return;
   const {player:p,inventory:i,world:w,tools}=game;

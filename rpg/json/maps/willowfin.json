@@ -112,6 +112,16 @@
       "x": 29,
       "y": 11,
       "text": "Fernfall Meadow. The pond is deep; stay on dry ground."
+    },
+    {
+      "id": "old-fin",
+      "name": "Old Fin",
+      "type": "npc",
+      "x": 18,
+      "y": 9,
+      "role": "Fisherman",
+      "skin": "#a8bdd0",
+      "gills": "#9c7c9e"
     }
   ],
   "dummies": [

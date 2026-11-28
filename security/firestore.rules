@@ -80,7 +80,7 @@ service cloud.firestore {
     match /rpgAreaPlacements/{areaId} {
       allow get, list: if true;
       allow create, update: if isStaff()
-        && areaId in ['farm','village','south','mines','slime-meadow','house','shop','blacksmith','forge','bank']
+        && areaId in ['farm','village','south','mines','slime-meadow','house','shop','blacksmith','forge','bank','slime-dungeon']
         && request.resource.data.keys().hasOnly(['placements','updatedAt'])
         && request.resource.data.updatedAt == request.time
         && request.resource.data.placements is list
@@ -204,12 +204,13 @@ service cloud.firestore {
           && d.updatedAt == request.time
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank'])
+            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest'])
             && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp','tinderbox'])))
             && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
             && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
             && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
             && (!s.keys().hasAny(['bank']) || (s.bank is map && s.bank.keys().hasOnly(['capacity','stacks']) && s.bank.capacity is int && s.bank.capacity >= 100 && s.bank.capacity <= 500 && (s.bank.capacity - 100) % 25 == 0 && s.bank.stacks is map && s.bank.stacks.size() <= s.bank.capacity))
+            && (!s.keys().hasAny(['fisherQuest']) || (s.fisherQuest is map && s.fisherQuest.keys().hasOnly(['stage','kills']) && s.fisherQuest.stage is int && s.fisherQuest.stage >= 0 && s.fisherQuest.stage <= 7 && s.fisherQuest.kills is int && s.fisherQuest.kills >= 0 && s.fisherQuest.kills <= 5))
             && s.position is map && s.stats is map && s.skills is map
             && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking'])
             && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() == 30

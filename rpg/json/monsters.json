@@ -14,5 +14,21 @@
     "aggressive": false,
     "aggroRange": 120,
     "lootTable": "slime_basic"
+  },
+  "giant_slime": {
+    "name": "Giant Slime",
+    "attack": 3,
+    "strength": 3,
+    "defense": 2,
+    "maxHealth": 25,
+    "maxHit": 3,
+    "cooldown": 3000,
+    "respawn": 600000,
+    "speed": 42,
+    "appearance": "slime",
+    "color": "#3f947a",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "giant_slime"
   }
 }

@@ -47,7 +47,8 @@ export class WorldRenderer {
       const p=centerOf(world,object);
       foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
     }
-    for(const enemy of world.enemies??[])if(enemy.hp>0)foreground.push({y:enemy.y+8,draw:()=>this.drawMonster(c,enemy,time,player)});
+    for(const enemy of world.enemies??[])if(enemy.jump){ellipse(c,enemy.jump.x,enemy.jump.y,52,27,"#291c28aa");c.strokeStyle="#ff9c7d";c.lineWidth=2;c.beginPath();c.ellipse(enemy.jump.x,enemy.jump.y,52,27,0,0,Math.PI*2);c.stroke();}
+    for(const enemy of world.enemies??[])if(enemy.hp>0)foreground.push({y:enemy.y+8,draw:()=>{if(enemy.boss){c.save();c.translate(enemy.x,enemy.y-(enemy.jump?55:0));c.scale(1.8,1.8);c.translate(-enemy.x,-enemy.y);this.drawMonster(c,enemy,time,player);c.restore();}else this.drawMonster(c,enemy,time,player);}});
     foreground.push({y:player.y+9,draw:()=>{const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit:"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
     c.restore();
@@ -84,6 +85,7 @@ export class WorldRenderer {
   }
   drawGround(c,world,x,y,t,tile,time) {
     const px=x*t,py=y*t;
+    if(world.dungeon){c.fillStyle=tile==="#"?"#51473d":(x+y)%2?"#86725c":"#907a62";c.fillRect(px,py,t+.5,t+.5);return;}
     if(world.id!=="outside"){this.drawHouseTile(c,px,py,t,tile,x,y);return;}
     c.fillStyle=COLORS[tile]||COLORS.G;c.fillRect(px,py,t+.5,t+.5);
     if(tile==="W") {
@@ -240,6 +242,7 @@ export class WorldRenderer {
   drawObject(c,world,o,p,time) {
     if(o.type==="fire"){const x=p.x,y=p.y;line(c,x-13,y+7,x+13,y-2,"#785137",6);line(c,x+13,y+7,x-13,y-2,"#785137",6);c.fillStyle="#ff983f";c.beginPath();c.moveTo(x-12,y+2);c.quadraticCurveTo(x-18,y-12,x,y-28+Math.sin(time*13)*4);c.quadraticCurveTo(x+20,y-10,x+12,y+2);c.closePath();c.fill();ellipse(c,x,y-5,5,10,"#ffe098");return;}
     const {x,y}=p;
+    if(o.type==="dirt"){ellipse(c,x,y,23,17,"#916b49");ellipse(c,x,y+2,14,9,"#5a4534");return;}
     ellipse(c,x,y+9,13,5,"#365b4d55");
     if(o.type==="npc"){this.drawAxolotl(c,x,y,o.facing||"down",Math.sin(time*2)*.6,true,null,o);if(o.name){c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";const width=c.measureText(o.name).width+12;round(c,x-width/2,y-43,width,17,4,"#173a3eea");c.fillStyle="#fff1cf";c.fillText(o.name,x,y-34.5);}return;}
     if(o.type==="sign"){round(c,x-3,y-2,6,24,2,"#866548");round(c,x-15,y-16,30,19,3,"#d6ac72");line(c,x-9,y-10,x+9,y-10,"#795b47");line(c,x-9,y-5,x+5,y-5,"#795b47");return;}
