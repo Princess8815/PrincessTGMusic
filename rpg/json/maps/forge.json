@@ -1,0 +1,52 @@
+{
+  "id": "forge",
+  "name": "Smeltery",
+  "width": 10,
+  "height": 10,
+  "tileSize": 48,
+  "tiles": [
+    "##########",
+    "#........#",
+    "#...JJ...#",
+    "#...JJ...#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#####D####"
+  ],
+  "spawn": {
+    "x": 5,
+    "y": 8
+  },
+  "furniture": [
+    {
+      "id": "forge-station",
+      "type": "furnace",
+      "x": 4,
+      "y": 2,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "objects": [
+    {
+      "id": "forge-interaction",
+      "type": "service",
+      "service": "forge",
+      "label": "Use furnace",
+      "x": 4.5,
+      "y": 3
+    }
+  ],
+  "portals": [
+    {
+      "id": "forge-exit",
+      "x": 5,
+      "y": 9,
+      "target": "outside",
+      "label": "Leave Smeltery"
+    }
+  ]
+}

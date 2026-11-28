@@ -1,0 +1,52 @@
+{
+  "id": "blacksmith",
+  "name": "Blacksmith",
+  "width": 10,
+  "height": 10,
+  "tileSize": 48,
+  "tiles": [
+    "##########",
+    "#........#",
+    "#........#",
+    "#...JJ...#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#####D####"
+  ],
+  "spawn": {
+    "x": 5,
+    "y": 8
+  },
+  "furniture": [
+    {
+      "id": "blacksmith-station",
+      "type": "anvil",
+      "x": 4,
+      "y": 3,
+      "width": 2,
+      "height": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "blacksmith-interaction",
+      "type": "service",
+      "service": "blacksmith",
+      "label": "Use anvil",
+      "x": 4.5,
+      "y": 3
+    }
+  ],
+  "portals": [
+    {
+      "id": "blacksmith-exit",
+      "x": 5,
+      "y": 9,
+      "target": "outside",
+      "label": "Leave Blacksmith"
+    }
+  ]
+}

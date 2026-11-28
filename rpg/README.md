@@ -78,3 +78,8 @@ RPG admin controls are organized into Item Catalogue, Trees, and Skills & XP tab
 ## Player house
 - The farmhouse door opens a separate 10×10 tile map (json/maps/house.json). Press E at the exterior doorstep or interior exit. One bed occupies two vertically adjacent, solid tiles. No sleeping effects yet. The same character and inventory are used in both scenes.
 - Saves retain exterior tree/item state and the player's current map within the existing position object. Older saves without a mapId load outdoors. No new Firestore rule changes are needed for this feature.
+
+## South Willowfin
+- South village region is appended below the original map (no existing world coordinate shifts). Follow the southern path to the General Store, Blacksmith, Smeltery and Bank; E enters/exits each building and opens its station UI.
+- Four individual 10×10 interior JSON maps and distinct furniture (counter, anvil, furnace, bank counter). Service definitions in json/services.json. Empty service interfaces only; recipes, items, trades and bank transactions are intentionally not implemented yet.
+- Existing saves preserve world coordinates and now support each interior map ID. The hotbar is translucent while the inventory dialog remains opaque. No Firestore rules changes.

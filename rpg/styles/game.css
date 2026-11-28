@@ -106,3 +106,13 @@ body.in-game { overflow:hidden; }
 #rpg-save-options .menu-button{width:100%;}
 .rpg-reset-button{border-color:#d67f80!important;background:#653e46!important;color:#fff0f0!important;}
 #options-dialog{max-height:90dvh;overflow:auto;}
+
+/* HUD remains readable, but the world is visible through the hotbar. */
+.game-bottom{background:transparent;border:0;box-shadow:none;pointer-events:none;text-shadow:0 1px 3px #172626,0 0 4px #172626;}
+.game-bottom .inventory-slot,.game-bottom .tool-slot{pointer-events:auto;background:#142c3244;border-color:#e9e9cf99;box-shadow:none;}
+.game-bottom .inventory-slot.selected{border-color:#ffe098;background:#b995423d;box-shadow:0 0 0 1px #e8b86e;}
+.game-bottom .tool-slot{border-color:#f3cf87;background:#563f303b;}
+.game-bottom .slot-number,.game-bottom .slot-count{color:#fff7df;text-shadow:0 1px 3px #132f32,0 0 4px #132f32;}
+.service-dialog{box-sizing:border-box;width:min(94vw,640px);max-height:90dvh;overflow:auto;}
+.service-content{min-height:9rem;display:grid;place-items:center;border:1px dashed #72968b;border-radius:8px;background:#153337;margin:1rem 0;padding:1rem;}
+.service-empty{color:#e1e8d5;text-align:center;margin:0;}

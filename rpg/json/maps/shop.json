@@ -1,0 +1,52 @@
+{
+  "id": "shop",
+  "name": "General Store",
+  "width": 10,
+  "height": 10,
+  "tileSize": 48,
+  "tiles": [
+    "##########",
+    "#........#",
+    "#........#",
+    "#...JJJ..#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#####D####"
+  ],
+  "spawn": {
+    "x": 5,
+    "y": 8
+  },
+  "furniture": [
+    {
+      "id": "shop-station",
+      "type": "counter",
+      "x": 4,
+      "y": 3,
+      "width": 3,
+      "height": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "shop-interaction",
+      "type": "service",
+      "service": "shop",
+      "label": "View store",
+      "x": 5,
+      "y": 3
+    }
+  ],
+  "portals": [
+    {
+      "id": "shop-exit",
+      "x": 5,
+      "y": 9,
+      "target": "outside",
+      "label": "Leave General Store"
+    }
+  ]
+}

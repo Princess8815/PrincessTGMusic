@@ -73,6 +73,11 @@
     </div>
     <div id="game-loading" class="game-loading" hidden><p id="game-loading-message">Loading village…</p><button type="button" id="retry-game">Retry</button></div>
   </section>
+  <dialog id="service-dialog" class="game-dialog service-dialog" aria-labelledby="service-title">
+    <div class="inventory-header"><h2 id="service-title">Village service</h2><button type="button" id="close-service" class="inventory-close">Close</button></div>
+    <h3 id="service-heading">Available items</h3>
+    <div id="service-content" class="service-content" role="status"></div>
+  </dialog>
   <dialog id="skills-dialog" class="game-dialog skills-dialog" aria-labelledby="skills-title">
     <div class="inventory-header"><div><h2 id="skills-title">Skills</h2><p id="skill-total-level">Total level: 17</p></div><button type="button" id="close-skills" class="inventory-close">Close (K)</button></div>
     <p class="inventory-help">Hover over, focus or select a skill to see its experience.</p>

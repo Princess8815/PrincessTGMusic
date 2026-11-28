@@ -1,3 +1,4 @@
+import { ServicesHUD } from "./services.js";
 import { sceneFor,portalNear,moveThroughPortal } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
@@ -28,6 +29,7 @@ export class VillageGame {
     this.terrain=document.getElementById("terrain-label");
     this.location=document.getElementById("map-name");
     this.vitals=new VitalsHUD();
+    this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();});
     this.membership=new RpgMembership();
     this.xpEvent=null;this.eventBadge=document.getElementById("rpg-xp-event");
     watchGlobalXp(event=>{this.xpEvent=event;}).catch(error=>console.warn("XP events unavailable",error));
@@ -89,7 +91,7 @@ export class VillageGame {
       this.vitals.render(this.player.stats);
       this.saveOptions.hidden=false;this.saves.start();
       this.loading.hidden=true;this.canvas.focus();
-      this.notify(this.player.mapId==="house"?"Welcome home. Press E at the door to leave.":"Follow the north path to your house and farm.");
+      this.notify(this.player.mapId==="outside"?"North: your farm. South: shops and services.":"Press E at the doorway to leave "+this.scene.name+".");
       this.lastTime=performance.now();
       if(this.frame===null) this.frame=requestAnimationFrame(time=>this.tick(time));
     } catch(error) {
@@ -102,7 +104,7 @@ export class VillageGame {
     if(this.saves?.resetting)return;
     if(this.world){void this.saves?.save();this.saves?.stop();}
     this.saveOptions.hidden=true;
-    this.active=false;this.clearKeys();
+    this.active=false;this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
@@ -158,7 +160,7 @@ export class VillageGame {
     if(portal){
       const destination=moveThroughPortal(this.world,this.player,portal);
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
-      this.notify(portal.target==="house"?"Welcome home!":"Back on your farm.");
+      this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
     const tree=targetTree(scene,this.player);
@@ -180,6 +182,9 @@ export class VillageGame {
     }
     const object=nearestObject(this.scene,this.player);
     if(!object){this.notify(tree?"Equip a hatchet with T to cut this tree.":"Move closer to an object to interact.");return;}
+    if(object.type==="service"){
+      this.clearKeys();if(this.servicesHUD.open(this.world.services[object.service]))this.audio.playEffect("open");return;
+    }
     if(object.type==="sign"||object.type==="npc"){
       this.notify(object.text);this.audio.playEffect("interact");return;
     }
@@ -208,7 +213,7 @@ export class VillageGame {
     if(portal)this.prompt.textContent="E · "+portal.label;
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
-    else if(object)this.prompt.textContent="E · "+(object.type==="sign"?"Read sign":object.type==="npc"?"Talk":object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
+    else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk":object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
     else if(tree)this.prompt.textContent="T · Equip hatchet";
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;

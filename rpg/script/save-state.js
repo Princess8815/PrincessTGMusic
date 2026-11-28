@@ -1,10 +1,10 @@
 import { levelForXp } from "./skills.js";
-import { sceneFor } from "./house.js";
+import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;
   return {
-    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:p.mapId==="house"?"house":"outside"},
+    position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId)},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
     inventory:{slots:i.slots.map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
@@ -43,9 +43,9 @@ export function restoreSave(game,state){
   const collected=new Set(Array.isArray(state.collected)?state.collected:[]);
   for(const obj of w.objects)if(["pickup","chest"].includes(obj.type)&&collected.has(obj.id))obj.collected=true;
   const pos=state.position;
-  const mapId=pos?.mapId==="house"?"house":"outside",scene=sceneFor(w,mapId);
+  const mapId=validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);
   if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x,pos.y,p.radius)){p.x=pos.x;p.y=pos.y;p.mapId=mapId;}
-  else if(mapId==="house"){p.mapId="house";p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
+  else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
   tools.selectType(state.activeTool);
   i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);

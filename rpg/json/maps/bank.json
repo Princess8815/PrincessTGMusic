@@ -1,0 +1,52 @@
+{
+  "id": "bank",
+  "name": "Bank",
+  "width": 10,
+  "height": 10,
+  "tileSize": 48,
+  "tiles": [
+    "##########",
+    "#........#",
+    "#........#",
+    "#...JJJ..#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#####D####"
+  ],
+  "spawn": {
+    "x": 5,
+    "y": 8
+  },
+  "furniture": [
+    {
+      "id": "bank-station",
+      "type": "bank-counter",
+      "x": 4,
+      "y": 3,
+      "width": 3,
+      "height": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "bank-interaction",
+      "type": "service",
+      "service": "bank",
+      "label": "Open bank",
+      "x": 5,
+      "y": 3
+    }
+  ],
+  "portals": [
+    {
+      "id": "bank-exit",
+      "x": 5,
+      "y": 9,
+      "target": "outside",
+      "label": "Leave Bank"
+    }
+  ]
+}

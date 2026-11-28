@@ -1,0 +1,30 @@
+{
+  "shop": {
+    "name": "General Store",
+    "label": "View store",
+    "heading": "Store inventory",
+    "empty": "No merchandise is available yet.",
+    "entries": []
+  },
+  "blacksmith": {
+    "name": "Blacksmith",
+    "label": "Use anvil",
+    "heading": "Smithing recipes",
+    "empty": "No smithing recipes are available yet.",
+    "entries": []
+  },
+  "forge": {
+    "name": "Smeltery",
+    "label": "Use furnace",
+    "heading": "Smelting recipes",
+    "empty": "No smelting recipes are available yet.",
+    "entries": []
+  },
+  "bank": {
+    "name": "Bank",
+    "label": "Open bank",
+    "heading": "Bank storage",
+    "empty": "Bank deposits and withdrawals will be added later.",
+    "entries": []
+  }
+}

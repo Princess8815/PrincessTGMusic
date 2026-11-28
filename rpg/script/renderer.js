@@ -22,7 +22,7 @@ export class WorldRenderer {
     const cameraX=mapW>w?Math.max(0,Math.min(mapW-w,player.x-w/2)):(mapW-w)/2;
     const cameraY=mapH>h?Math.max(0,Math.min(mapH-h,player.y-h/2)):(mapH-h)/2;
     c.setTransform(this.dpr,0,0,this.dpr,0,0);
-    c.fillStyle=world.id==="house"?"#292b32":"#355f55";c.fillRect(0,0,w,h);
+    c.fillStyle=world.id!=="outside"?"#292b32":"#355f55";c.fillRect(0,0,w,h);
     c.save();c.translate(-cameraX,-cameraY);
     const x0=Math.max(0,Math.floor(cameraX/t)-1),x1=Math.min(world.width-1,Math.ceil((cameraX+w)/t)+1);
     const y0=Math.max(0,Math.floor(cameraY/t)-1),y1=Math.min(world.height-1,Math.ceil((cameraY+h)/t)+1);
@@ -34,13 +34,13 @@ export class WorldRenderer {
       else if (["H","R","S"].includes(tile)) foreground.push({y:(y+.8)*t,draw:()=>this.drawObstacle(c,x*t,y*t,t,tile,x,y)});
     }
     for(const furniture of world.furniture||[]){
-      if(furniture.type==="bed")foreground.push({y:(furniture.y+furniture.height)*t,draw:()=>this.drawBed(c,furniture,t)});
+      foreground.push({y:(furniture.y+furniture.height)*t,draw:()=>furniture.type==="bed"?this.drawBed(c,furniture,t):this.drawStation(c,furniture,t)});
     }
     for(const building of world.buildings||[]) {
       foreground.push({y:(building.y+building.height)*t,draw:()=>this.drawFarmhouse(c,building,t)});
     }
     for(const object of world.objects) {
-      if(object.collected) continue;
+      if(object.collected||object.type==="service") continue;
       const p=centerOf(world,object);
       foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
     }
@@ -56,7 +56,7 @@ export class WorldRenderer {
   }
   drawGround(c,world,x,y,t,tile,time) {
     const px=x*t,py=y*t;
-    if(world.id==="house"){this.drawHouseTile(c,px,py,t,tile,x,y);return;}
+    if(world.id!=="outside"){this.drawHouseTile(c,px,py,t,tile,x,y);return;}
     c.fillStyle=COLORS[tile]||COLORS.G;c.fillRect(px,py,t+.5,t+.5);
     if(tile==="W") {
       for(let i=0;i<3;i++){const ox=(noise(x,y,i)*25+time*8)%30;line(c,px+ox,py+9+i*13,px+ox+12,py+9+i*13,"#8cc3c8",1.4);}
@@ -155,15 +155,39 @@ export class WorldRenderer {
       else {round(c,x+13,y+23,18,12,3,"#f5dc99");line(c,x+22,y+23,x+22,y+35,"#936b55");}
     }
   }
+  drawStation(c,b,t){
+    const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
+    if(b.type==="anvil"){
+      round(c,x+21,y+17,w-42,28,4,"#805a41");
+      round(c,x+12,y+10,w-24,20,3,"#495763");
+      c.fillStyle="#9aadb5";c.beginPath();c.moveTo(x+3,y+8);c.lineTo(x+w-5,y+8);c.lineTo(x+w-18,y+22);c.lineTo(x+23,y+22);c.closePath();c.fill();
+      line(c,x+14,y+9,x+w-12,y+9,"#e3e8e7",2);return;
+    }
+    if(b.type==="furnace"){
+      round(c,x+4,y+3,w-8,h-5,8,"#544b4e");
+      for(let k=0;k<4;k++)line(c,x+8,y+17+k*17,x+w-8,y+17+k*17,"#89746b",2);
+      round(c,x+20,y+35,w-40,h-43,8,"#252730");
+      ellipse(c,x+w/2,y+h-20,20,12,"#ba4e30");
+      ellipse(c,x+w/2,y+h-25,13,17,"#f69a41");ellipse(c,x+w/2+3,y+h-20,8,10,"#ffe19b");
+      round(c,x+w/2-11,y+5,22,22,3,"#393a3c");return;
+    }
+    const bank=b.type==="bank-counter";
+    round(c,x+2,y+5,w-4,h-7,5,bank?"#74674f":"#8d6749");
+    round(c,x+2,y+3,w-4,20,4,bank?"#d0b56e":"#d5ad79");
+    for(let k=1;k<3;k++)line(c,x+k*w/3,y+25,x+k*w/3,y+h-5,"#604a39",2);
+    if(bank){round(c,x+w/2-16,y+6,32,14,3,"#50656a");ellipse(c,x+w/2,y+13,4,4,"#e8d28c");}
+    else{round(c,x+10,y+6,20,12,3,"#9c6654");round(c,x+w-29,y+6,19,12,3,"#648b75");}
+  }
   drawFarmhouse(c,b,t) {
     const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
     const mid=x+w/2,base=y+h;
+    const palette={shop:["#a47747","#d3a05e"],blacksmith:["#414f5e","#6c8792"],forge:["#774238","#ae6650"],bank:["#526757","#8da587"]}[b.type]??["#7e5360","#b97278"];
     // A single building covers its full collision footprint; the doorway leads to the separate house interior.
     ellipse(c,mid,base-4,w*.52,16,"#345b4e55");
     round(c,x+8,y+35,w-16,h-40,8,"#e8c8a0");
     c.fillStyle="#a47e55";c.fillRect(x+12,base-13,w-24,7);
-    c.fillStyle="#7e5360";c.beginPath();c.moveTo(x-5,y+52);c.lineTo(x+20,y+3);c.lineTo(mid,y-24);c.lineTo(x+w-20,y+3);c.lineTo(x+w+5,y+52);c.closePath();c.fill();
-    c.fillStyle="#b97278";c.beginPath();c.moveTo(x+4,y+42);c.lineTo(x+25,y+5);c.lineTo(mid,y-20);c.lineTo(x+w-25,y+5);c.lineTo(x+w-4,y+42);c.closePath();c.fill();
+    c.fillStyle=palette[0];c.beginPath();c.moveTo(x-5,y+52);c.lineTo(x+20,y+3);c.lineTo(mid,y-24);c.lineTo(x+w-20,y+3);c.lineTo(x+w+5,y+52);c.closePath();c.fill();
+    c.fillStyle=palette[1];c.beginPath();c.moveTo(x+4,y+42);c.lineTo(x+25,y+5);c.lineTo(mid,y-20);c.lineTo(x+w-25,y+5);c.lineTo(x+w-4,y+42);c.closePath();c.fill();
     for(let i=0;i<4;i++)line(c,x+20+i*5,y+12+i*9,x+w-20-i*5,y+12+i*9,"#995c68",2);
     round(c,x+w-61,y-10,22,37,3,"#a78067");round(c,x+w-65,y-14,30,9,3,"#775c54");
     for(const wx of [x+40,x+w-78]) {
@@ -177,7 +201,7 @@ export class WorldRenderer {
     ellipse(c,mid+11,base-24,3,3,"#f6d47c");
     round(c,mid-29,base-5,58,10,3,"#baa18a");
     // Door nameplate aligns with the exterior portal.
-    round(c,mid-41,y+52,82,17,4,"#8c674e");c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff0cf";c.fillText(b.label,mid,y+60.5);
+    round(c,mid-60,y+52,120,17,4,"#8c674e");c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff0cf";c.fillText(b.label,mid,y+60.5);
   }
   drawObject(c,world,o,p,time) {
     const {x,y}=p;
