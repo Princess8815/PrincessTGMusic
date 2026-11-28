@@ -15,7 +15,7 @@ export function smithingMaterials(items,entries){
  for(const entry of entries){
   const [id]=entry,material=metals.find(m=>id.startsWith(m.id+"_"));
   const key=material?.id??"misc";
-  if(!groups.has(key))groups.set(key,{id:key,name:material?.name??"Misc",icon:material?.bar.icon??"⚒",entries:[]});
+  if(!groups.has(key))groups.set(key,{id:key,name:material?.name??"Misc",icon:material?.bar.icon??"⚒",iconAsset:material?.bar.iconAsset,entries:[]});
   groups.get(key).entries.push(entry);
  }
  const list=[...groups.values()].filter(g=>g.id!=="misc").sort((a,b)=>{
@@ -24,6 +24,15 @@ export function smithingMaterials(items,entries){
  });
  list.push(groups.get("misc")??{id:"misc",name:"Misc",icon:"⚒",entries:[]});
  return list;
+}
+// Use the same item asset in the smeltery, material menu and recipe detail.
+function stationIcon(item){
+ const icon=document.createElement("span");icon.className="station-icon";
+ if(item?.iconAsset){
+  const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";
+  img.addEventListener("error",()=>{icon.textContent=item.icon??"▰";},{once:true});icon.append(img);
+ }else icon.textContent=item?.icon??"⚒";
+ return icon;
 }
 export class ProductionHUD{
  constructor(game){this.game=game;this.filter="crafting";}
@@ -63,21 +72,21 @@ export class ProductionHUD{
   }
   const search=document.createElement("input");search.type="search";search.placeholder=group&&!selected?"Search materials":station==="forge"?"Search bars":"Search "+selected.name+" items";search.setAttribute("aria-label",search.placeholder);search.className="station-search";content.append(search);
   const grid=document.createElement("div");grid.className="station-grid";content.append(grid);
-  const card=(icon,label,detail,action)=>{
+  const card=(item,label,detail,action)=>{
    const b=document.createElement("button");b.type="button";b.className="station-item";
-   const image=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");image.className="station-icon";image.textContent=icon;name.textContent=label;meta.textContent=detail;b.append(image,name,meta);b.addEventListener("click",action);grid.append(b);
+   const image=stationIcon(item),name=document.createElement("strong"),meta=document.createElement("small");name.textContent=label;meta.textContent=detail;b.append(image,name,meta);b.addEventListener("click",action);grid.append(b);
   };
   const draw=()=>{
    grid.replaceChildren();const q=search.value.toLowerCase().trim();
-   if(group&&!selected){for(const m of group){if(!m.name.toLowerCase().includes(q))continue;card(m.icon,m.name,m.entries.length+" recipes",()=>this.stationCatalogue(content,station,m.id));}}
-   else for(const [id,r] of selected?.entries??entries){const item=g.world.items[id];if(!item.name.toLowerCase().includes(q))continue;card(item.icon,item.name,"Level "+r.level,()=>this.stationDetail(content,station,id,selected?.id??null));}
+   if(group&&!selected){for(const m of group){if(!m.name.toLowerCase().includes(q))continue;card(m,m.name,m.entries.length+" recipes",()=>this.stationCatalogue(content,station,m.id));}}
+   else for(const [id,r] of selected?.entries??entries){const item=g.world.items[id];if(!item.name.toLowerCase().includes(q))continue;card(item,item.name,"Level "+r.level,()=>this.stationDetail(content,station,id,selected?.id??null));}
    if(!grid.children.length){const empty=document.createElement("p");empty.className="station-empty";empty.textContent=selected?.id==="misc"&&!q?"No miscellaneous smithing recipes yet.":"No matching recipes.";grid.append(empty);}
   };search.addEventListener("input",draw);draw();content.scrollTop=0;
  }
  stationDetail(content,station,id,material=null){
   const g=this.game,r=g.world.recipes[id],item=g.world.items[id];content.replaceChildren();content.classList.remove("station-catalogue");content.scrollTop=0;
   const back=document.createElement("button");back.type="button";back.textContent="‹ Back to items";back.className="station-back";back.onclick=()=>this.stationCatalogue(content,station,material);content.append(back);
-  const title=document.createElement("h3");title.className="station-recipe-title";title.textContent=item.icon+" "+item.name;content.append(title);
+  const title=document.createElement("h3");title.className="station-recipe-title";title.append(stationIcon(item),document.createTextNode(item.name));content.append(title);
   const meta=document.createElement("p");meta.textContent="Smithing level "+r.level+" · "+r.xp+" base XP per batch · "+(workDuration(r)/1000)+" sec per batch";content.append(meta);
   const label=document.createElement("label"),quantity=document.createElement("input");quantity.type="number";quantity.min="1";quantity.max="999";quantity.step="1";quantity.value="1";label.className="station-quantity";label.append("Quantity (batches)",quantity);content.append(label);
   const presets=document.createElement("div");presets.className="production-tabs";

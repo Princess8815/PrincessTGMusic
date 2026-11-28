@@ -138,3 +138,7 @@ body.in-game { overflow:hidden; }
 #service-content .station-grid .station-empty{grid-column:1/-1;text-align:center;color:#dce9ce;}
 #service-content .station-hint{margin:.5rem 0 .8rem;}
 @media(max-width:380px){#service-content .station-grid{gap:.3rem}#service-content .station-grid .station-item{padding:.35rem .15rem;min-height:78px}#service-content .station-icon{font-size:1.4rem}}
+
+/* Material-specific ingot artwork shared by the production menus. */
+.station-icon{display:inline-flex;align-items:center;justify-content:center;min-height:1.9rem;}.station-icon img{display:block;width:48px;height:34px;object-fit:contain;}.station-recipe-title{display:flex;align-items:center;gap:.6rem;}.station-recipe-title .station-icon img{width:64px;height:45px;}
+.slot-icon img{display:block;width:1.6em;height:1.2em;object-fit:contain;}

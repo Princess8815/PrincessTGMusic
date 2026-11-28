@@ -332,126 +332,144 @@
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/tin_bar.svg"
   },
   "copper_bar": {
     "name": "Copper Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/copper_bar.svg"
   },
   "iron_bar": {
     "name": "Iron Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/iron_bar.svg"
   },
   "zinc_bar": {
     "name": "Zinc Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/zinc_bar.svg"
   },
   "silver_bar": {
     "name": "Silver Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/silver_bar.svg"
   },
   "gold_bar": {
     "name": "Gold Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/gold_bar.svg"
   },
   "nickel_bar": {
     "name": "Nickel Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/nickel_bar.svg"
   },
   "platinum_bar": {
     "name": "Platinum Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/platinum_bar.svg"
   },
   "titanium_bar": {
     "name": "Titanium Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/titanium_bar.svg"
   },
   "mithril_bar": {
     "name": "Mithril Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/mithril_bar.svg"
   },
   "adamantite_bar": {
     "name": "Adamantite Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/adamantite_bar.svg"
   },
   "runite_bar": {
     "name": "Runite Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/runite_bar.svg"
   },
   "axolotlite_bar": {
     "name": "Axolotlite Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/axolotlite_bar.svg"
   },
   "bronze_bar": {
     "name": "Bronze Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/bronze_bar.svg"
   },
   "steel_bar": {
     "name": "Steel Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/steel_bar.svg"
   },
   "brass_bar": {
     "name": "Brass Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/brass_bar.svg"
   },
   "electrum_bar": {
     "name": "Electrum Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/electrum_bar.svg"
   },
   "stainless_steel_bar": {
     "name": "Stainless Steel Bar",
     "category": "Bar",
     "icon": "▰",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/bars/stainless_steel_bar.svg"
   },
   "tin_sword": {
     "name": "Tin Sword",
