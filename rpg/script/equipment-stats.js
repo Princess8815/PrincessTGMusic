@@ -29,7 +29,7 @@ export function appendStatSection(parent,name,fields){
  section.append(heading,list);parent.append(section);
 }
 export class ItemTooltip{
- constructor(dialog){this.dialog=dialog;this.element=document.getElementById("rpg-item-tooltip");this.target=null;
+ constructor(dialog,tooltipId="rpg-item-tooltip"){this.dialog=dialog;this.element=document.getElementById(tooltipId);this.target=null;
   dialog.addEventListener("close",()=>this.hide());dialog.addEventListener("scroll",()=>this.hide(),true);window.addEventListener("resize",()=>this.hide());
  }
  bind(button,item,quantity=1){

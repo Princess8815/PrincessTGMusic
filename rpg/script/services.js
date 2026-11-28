@@ -13,7 +13,7 @@ export class ServicesHUD{
     if(!service||document.querySelector("dialog[open]"))return false;
     this.title.textContent=service.name;this.heading.textContent=service.heading;
     const empty=document.createElement("p");empty.className="service-empty";empty.textContent=service.empty;
-    this.content.classList.remove("production-content");this.content.replaceChildren(empty);
+    this.content.classList.remove("production-content");this.content.setAttribute("role",station==="bank"?"group":"status");this.content.replaceChildren(empty);
     if(["shop","forge","blacksmith","portable","bank"].includes(station))this.production.render(this.content,station);
     this.dialog.showModal();return true;
   }

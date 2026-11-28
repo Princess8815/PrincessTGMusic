@@ -165,3 +165,27 @@ body.in-game { overflow:hidden; }
 
 /* Quest list uses name-only buttons. Detail page reveals learned journal entries. */
 .quest-dialog{width:min(94vw,570px);max-width:570px}.quest-dialog #quest-points{color:#ffe098;font-weight:700;margin:.6rem 0}.quest-list{display:grid;gap:.5rem}.quest-list[hidden],.quest-legend[hidden],#quest-detail[hidden]{display:none}.quest-legend{display:flex;flex-wrap:wrap;gap:.65rem;font-size:.8rem;margin:.4rem 0 .8rem}.quest-unstarted{color:#ff8d8d!important}.quest-started{color:#ffe078!important}.quest-completed{color:#91e3a2!important}.quest-name{width:100%;text-align:left;font-weight:700;background:#102c30;border:1px solid currentColor;border-radius:6px;padding:.65rem .85rem;cursor:pointer}.quest-name:hover,.quest-name:focus-visible{background:#28585b;outline:2px solid currentColor;outline-offset:2px}#quest-detail h3{margin:.9rem 0}#quest-detail h4{margin:.7rem 0 .25rem;color:#e8cb91}#quest-progress p{line-height:1.5;margin:.6rem 0}.quest-past-note{color:#baccc3}#quest-back{margin:.4rem 0}
+
+/* Bank: separate slot grids with a shared transfer quantity toolbar. */
+.service-dialog:has(.bank-shell){width:min(96vw,1000px);max-width:1000px;}
+#service-content:has(.bank-shell){border-style:solid;padding:.65rem;max-height:75dvh;overflow:auto;}
+.bank-shell{display:grid;gap:.7rem;min-width:0;color:#fff1cf;}
+.bank-top,.bank-toolbar,.bank-quantity{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;}
+.bank-top strong{color:#ffe098;white-space:nowrap}.bank-top progress{flex:1;min-width:80px;max-width:220px;accent-color:#d7ba80;}
+.bank-shell button:not(.bank-slot),.bank-shell input,.bank-shell select{box-sizing:border-box;background:#102c30;color:#fff1cf;border:1px solid #72968b;border-radius:5px;padding:.45rem .55rem;font:inherit;font-size:.82rem;min-width:0;}
+.bank-shell button:not(.bank-slot){cursor:pointer}.bank-shell button:disabled{cursor:default;opacity:.5}.bank-shell button[aria-pressed=true]{background:#52654c;border-color:#ffe098;color:#ffe098;}
+.bank-toolbar input{flex:1;min-width:115px}.bank-toolbar select{flex:0 1 auto;max-width:100%}.bank-quantity input{width:86px}.bank-quantity span{font-size:.8rem;color:#e8cb91}.bank-quantity button{min-width:34px}
+.bank-columns{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:.75rem;align-items:start}
+.bank-vault,.bank-bag{min-width:0;border:1px solid #72968b66;background:#102c30;border-radius:8px;padding:.55rem;}
+.bank-columns h4{font-size:.88rem;color:#e8cb91;margin:0 0 .6rem;}
+.bank-grid,.bank-inventory-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;align-content:start;}
+.bank-grid{max-height:44dvh;overflow-y:auto;overscroll-behavior:contain;padding:2px;scrollbar-width:thin;}
+.bank-inventory-grid{grid-template-columns:repeat(5,minmax(0,1fr));}
+.bank-slot{position:relative;display:grid;place-items:center;aspect-ratio:1;min-width:0;border:1px solid #72968b;border-radius:4px;background:linear-gradient(#305b58,#1b3d40);color:#fff1cf;padding:0;cursor:pointer;}
+.bank-slot:disabled{opacity:1;background:#1a3437;border-color:#47605c;}
+.bank-slot-locked:disabled{opacity:.45;font-size:.65rem;}.bank-slot:not(:disabled):hover,.bank-slot:focus-visible{border-color:#ffe098;background:#355e58;outline:1px solid #ffe098;outline-offset:-1px;}
+.bank-slot-icon{font-size:clamp(.9rem,2.3vw,1.7rem);line-height:1;display:grid;place-items:center;max-width:90%}.bank-slot-icon img{width:100%;max-width:42px;height:auto;max-height:36px;object-fit:contain}
+.bank-slot-count{position:absolute;right:2px;bottom:1px;font-size:clamp(.52rem,1.4vw,.72rem);font-weight:bold;color:#ffe098;text-shadow:1px 1px 2px #000;font-variant-numeric:tabular-nums}
+.bank-shell .bank-deposit-all{width:100%;margin-top:.65rem;background:#28585b!important;border-color:#d7ba80!important;font-weight:700;}
+.bank-hint,.bank-empty,.bank-status{font-size:.78rem;margin:.3rem 0;color:#dce9ce;line-height:1.4}.bank-status{min-height:1.3em;color:#ffe098}.bank-empty[hidden]{display:none}
+@media(max-width:600px){.bank-columns{grid-template-columns:1fr}.bank-grid{max-height:35dvh}.bank-inventory-grid{grid-template-columns:repeat(10,minmax(0,1fr))}.bank-slot-icon{font-size:clamp(.8rem,4vw,1.4rem)}.bank-toolbar select{flex:1}.bank-bag{padding:.4rem}}

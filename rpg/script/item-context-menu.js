@@ -1,7 +1,7 @@
 // One menu per inventory dialog. It never changes equipment until the action is chosen.
 export class ItemContextMenu{
- constructor(dialog,tooltip){
-  this.dialog=dialog;this.tooltip=tooltip;this.menu=document.getElementById("rpg-item-context");this.target=null;
+ constructor(dialog,tooltip,menuId="rpg-item-context"){
+  this.dialog=dialog;this.tooltip=tooltip;this.menu=document.getElementById(menuId);this.target=null;
   dialog.addEventListener("pointerdown",e=>{if(!this.menu.contains(e.target))this.close();},true);
   dialog.addEventListener("keydown",e=>{if(e.key==="Escape"&&this.target){e.preventDefault();e.stopImmediatePropagation();this.close(true);}},true);
   dialog.addEventListener("cancel",e=>{if(this.target){e.preventDefault();this.close(true);}});
