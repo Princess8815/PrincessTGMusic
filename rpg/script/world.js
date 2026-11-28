@@ -1,3 +1,4 @@
+import {loadRecipes} from "./recipes.js";
 import {initializeRocks} from "./rock-system.js";
 import {loadRockTypes} from "./rock-config.js";
 import { createHouse } from "./house.js";
@@ -29,7 +30,7 @@ async function readJson(url) {
   return response.json();
 }
 export async function loadWorld() {
-  const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes,mines] = await Promise.all([
+  const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes,mines,shopStock] = await Promise.all([
     readJson(new URL("../json/maps/willowfin.json",import.meta.url)),
     readJson(new URL("../json/maps/farm.json",import.meta.url)),
     readJson(new URL("../json/items.json",import.meta.url)),
@@ -43,7 +44,8 @@ export async function loadWorld() {
     readJson(new URL("../json/maps/bank.json",import.meta.url)),
     readJson(new URL("../json/services.json",import.meta.url)),
     loadRockTypes(),
-    readJson(new URL("../json/maps/mines.json",import.meta.url))
+    readJson(new URL("../json/maps/mines.json",import.meta.url)),
+    readJson(new URL("../json/shop.json",import.meta.url))
   ]);
   for (const region of [map,farm,south,mines]) {
     if (!region.tiles.every(row=>row.length===region.width) || region.tiles.length!==region.height) throw new Error("Invalid map dimensions");
@@ -64,6 +66,7 @@ export async function loadWorld() {
     buildings:[...farm.buildings.map(o=>shift(o)),...south.buildings.map(o=>shift(o,southY))],
     objects:[...farm.objects.map(o=>shift(o)),...map.objects.map(o=>shift(o,farm.height)),...south.objects.map(o=>shift(o,southY)),...mines.objects.map(o=>({...o,y:o.y+farm.height,wander:o.wander.map(p=>({...p,y:p.y+farm.height}))}))].map(o=>({...o,collected:false}))
   },types);
+  world.recipes=await loadRecipes(items);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));

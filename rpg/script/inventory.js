@@ -23,24 +23,34 @@ export class Inventory {
     this.unlockedSlots=Math.min(SLOT_COUNT,this.unlockedSlots+HOTBAR_SLOTS);
     this.render();return true;
   }
+  count(id){return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(s?.id===id?s.quantity:0),0);}
+  stackLimit(id){return this.items[id]?.maxStack??99;}
+  exchange(cost,outputs){
+    const original=structuredClone(this.slots);const counts=new Map();for(const {id,quantity} of cost)counts.set(id,(counts.get(id)??0)+quantity);
+    if([...counts].some(([id,n])=>!Number.isInteger(n)||n<1||this.count(id)<n))return false;
+    for(const [id,n] of counts){let left=n;for(let i=0;i<this.unlockedSlots&&left;i++){const s=this.slots[i];if(s?.id!==id)continue;const take=Math.min(s.quantity,left);s.quantity-=take;left-=take;if(!s.quantity)this.slots[i]=null;}}
+    for(const {id,quantity} of outputs)if(!this.add(id,quantity,false)){this.slots=original;this.render();return false;}
+    this.render();return true;
+  }
   // Only unlocked slots contribute to capacity; insertion remains all-or-nothing.
-  add(id,quantity=1) {
-    if(!this.items[id]||this.items[id].category==="Tool"||!Number.isInteger(quantity)||quantity<=0)return false;
-    const capacity=this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(!s?99:s.id===id?99-s.quantity:0),0);
+  add(id,quantity=1,render=true) {
+    if(!this.items[id]||!Number.isInteger(quantity)||quantity<=0)return false;
+    const limit=this.stackLimit(id);
+    const capacity=this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(!s?limit:s.id===id?Math.max(0,limit-s.quantity):0),0);
     if(capacity<quantity)return false;
     let remaining=quantity;
     for(let i=0;i<this.unlockedSlots&&remaining>0;i++){
       const slot=this.slots[i];
       if(slot?.id!==id)continue;
-      const take=Math.min(99-slot.quantity,remaining);
+      const take=Math.min(Math.max(0,limit-slot.quantity),remaining);
       slot.quantity+=take;remaining-=take;
     }
     for(let i=0;i<this.unlockedSlots&&remaining>0;i++){
       if(this.slots[i])continue;
-      const take=Math.min(99,remaining);
+      const take=Math.min(limit,remaining);
       this.slots[i]={id,quantity:take};remaining-=take;
     }
-    this.render();return true;
+    if(render)this.render();return true;
   }
   select(index) {
     if(!this.isUnlocked(index)||index>=HOTBAR_SLOTS)return false;

@@ -8,6 +8,7 @@ export function captureSave(game){
   return {
     position:{x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,facing:p.facing,mapId:validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2},
     messages:game.messages.snapshot(),
+    shopPurchases:game.shopPurchases??{},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
     inventory:{slots:i.slots.map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
@@ -22,6 +23,7 @@ export function captureSave(game){
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
   game.messages.restore(state?.messages);
+  game.shopPurchases=state?.shopPurchases&&typeof state.shopPurchases==="object"?state.shopPurchases:{};
   if(!state||typeof state!=="object")return;
   const {player:p,inventory:i,world:w,tools}=game;
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
@@ -34,7 +36,7 @@ export function restoreSave(game,state){
   if([10,20,30].includes(state.inventory?.unlockedSlots))i.unlockedSlots=state.inventory.unlockedSlots;
   if(Array.isArray(state.inventory?.slots))for(let index=0;index<i.unlockedSlots;index++){
     const slot=state.inventory.slots[index];
-    if(slot&&Object.hasOwn(w.items,slot.id)&&w.items[slot.id].category!=="Tool"&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=99)i.slots[index]={id:slot.id,quantity:slot.quantity};
+    if(slot&&Object.hasOwn(w.items,slot.id)&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=(w.items[slot.id].maxStack??99))i.slots[index]={id:slot.id,quantity:slot.quantity};
   }
   if(Number.isInteger(state.inventory?.selected)&&state.inventory.selected>=0&&state.inventory.selected<10)i.selected=i.inspected=state.inventory.selected;
   for(const [slot,entry] of Object.entries(state.equipment??{}))if(entry&&p.equipment.accepts(slot,entry.id,entry.quantity))p.equipment.slots[slot]={id:entry.id,quantity:entry.quantity};

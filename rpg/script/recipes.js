@@ -1,0 +1,24 @@
+export const PRODUCTION_SKILLS=["crafting","fletching","smithing","smelting"];
+export function validRecipe(r,items,output){
+ if(r===null)return true;
+ return !!items[output]&&PRODUCTION_SKILLS.includes(r?.skill)&&Number.isInteger(r.level)&&r.level>=1&&r.level<=1000&&Number.isInteger(r.xp)&&r.xp>=0&&r.xp<=1000000&&Number.isInteger(r.quantity)&&r.quantity>=1&&r.quantity<=99&&Array.isArray(r.ingredients)&&r.ingredients.length>=1&&r.ingredients.length<=12&&r.ingredients.every(i=>i&&i.id!==output&&Object.hasOwn(items,i.id)&&Number.isInteger(i.quantity)&&i.quantity>=1&&i.quantity<=999)&&new Set(r.ingredients.map(i=>i.id)).size===r.ingredients.length&&Array.isArray(r.requires)&&r.requires.length<=6&&new Set(r.requires).size===r.requires.length&&r.requires.every(id=>id!==output&&Object.hasOwn(items,id)&&!r.ingredients.some(i=>i.id===id));
+}
+export function mergeRecipes(base,overrides,items){const out={...base};for(const [id,r] of Object.entries(overrides)){if(!Object.hasOwn(items,id)||!validRecipe(r,items,id))continue;if(r===null)delete out[id];else out[id]=r;}return out;}
+export async function loadRecipeDefaults(){const r=await fetch(new URL("../json/recipes.json",import.meta.url));if(!r.ok)throw Error("Recipes unavailable");return r.json();}
+export async function readRecipeOverrides(){const [{db},{collection,getDocsFromServer}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js")]);const snap=await getDocsFromServer(collection(db,"rpgRecipes"));return Object.fromEntries(snap.docs.map(d=>[d.id,d.data().recipe]));}
+export async function loadRecipes(items){const base=await loadRecipeDefaults();let timer;try{return mergeRecipes(base,await Promise.race([readRecipeOverrides(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Recipe settings timeout")),2500);})]),items);}catch(e){console.warn("Default recipes in use",e);return base;}finally{clearTimeout(timer);}}
+export function productionSkill(skill){return skill==="smelting"?"smithing":skill;}
+export function recipeRestriction(game,r,station){
+ const expected=r.skill==="smelting"?"forge":r.skill==="smithing"?"blacksmith":"portable";
+ if(station!==expected)return "Use the correct station.";
+ const skill=productionSkill(r.skill);if(game.player.skills[skill].level<r.level)return skill[0].toUpperCase()+skill.slice(1)+" level "+r.level+" required.";
+ for(const id of r.requires)if(game.inventory.count(id)<1&&!Object.values(game.player.equipment.slots).some(s=>s?.id===id))return "Requires "+game.world.items[id].name+".";
+ for(const i of r.ingredients)if(game.inventory.count(i.id)<i.quantity)return "Not enough "+game.world.items[i.id].name+".";
+ return "";
+}
+export function produce(game,id,station){
+ const r=game.world.recipes[id];if(!r)return {ok:false,reason:"Recipe unavailable."};
+ const reason=recipeRestriction(game,r,station);if(reason)return {ok:false,reason};
+ if(!game.inventory.exchange(r.ingredients,[{id,quantity:r.quantity}]))return {ok:false,reason:"Not enough inventory space."};
+ return {ok:true,quantity:r.quantity,gain:game.gainXp(productionSkill(r.skill),r.xp)};
+}

@@ -1,6 +1,7 @@
 // Shared empty service UI; merchandise and recipes can be populated later.
 export class ServicesHUD{
-  constructor(onClose){
+  constructor(onClose,production){
+    this.production=production;
     this.dialog=document.getElementById("service-dialog");
     this.title=document.getElementById("service-title");
     this.heading=document.getElementById("service-heading");
@@ -8,11 +9,13 @@ export class ServicesHUD{
     document.getElementById("close-service").addEventListener("click",()=>this.dialog.close());
     this.dialog.addEventListener("close",onClose);
   }
-  open(service){
+  open(service,station){
     if(!service||document.querySelector("dialog[open]"))return false;
     this.title.textContent=service.name;this.heading.textContent=service.heading;
     const empty=document.createElement("p");empty.className="service-empty";empty.textContent=service.empty;
-    this.content.replaceChildren(empty);this.dialog.showModal();return true;
+    this.content.classList.remove("production-content");this.content.replaceChildren(empty);
+    if(["shop","forge","blacksmith","portable"].includes(station))this.production.render(this.content,station);
+    this.dialog.showModal();return true;
   }
   close(){if(this.dialog.open)this.dialog.close();}
 }

@@ -1,3 +1,4 @@
+import {ProductionHUD} from "./production-hud.js";
 import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
@@ -42,7 +43,10 @@ export class VillageGame {
     this.dialogueDefinitions=loadDialogues();
     this.mapHUD=new MapHUD(this);
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
-    this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();});
+    this.productionHUD=new ProductionHUD(this);
+    this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
+    document.getElementById("open-production").addEventListener("click",()=>this.openProduction());
+    document.getElementById("equip-inventory-item").addEventListener("click",()=>this.equipInspected());
     this.membership=new RpgMembership();
     this.xpEvent=null;this.eventBadge=document.getElementById("rpg-xp-event");
     watchGlobalXp(event=>{this.xpEvent=event;}).catch(error=>console.warn("XP events unavailable",error));
@@ -135,6 +139,15 @@ export class VillageGame {
   }
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
   paused() { return document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
+  equipInspected(){
+    if(!this.inventoryDialog.open)return;
+    const i=this.inventory,s=i.slots[i.inspected],item=s&&this.world.items[s.id],slot=item?.equipmentSlot;
+    if(!slot||!this.player.equipment.accepts(slot,s.id,1)){this.notify("Select an equippable item.");return;}
+    const previous=this.player.equipment.get(slot);
+    if(!i.exchange([{id:s.id,quantity:1}],previous?[previous]:[])){this.notify("Not enough inventory space.");return;}
+    this.player.equipment.slots[slot]={id:s.id,quantity:1};this.tools.selectType(this.tools.currentType);this.equipmentHUD.render();this.notify("Equipped "+item.name+".");
+  }
   toggleInventory(){
     if(!this.active||!this.inventory||document.querySelector("dialog[open]:not(#inventory-dialog)"))return;
     this.clearKeys();
@@ -164,6 +177,7 @@ export class VillageGame {
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName)) return;
     const key=event.key.toLowerCase();
     if(MOVE_KEYS.has(key)){event.preventDefault();this.keys.add(key);return;}
+    if(key==="c"){event.preventDefault();if(!event.repeat)this.openProduction();return;}
     if(key==="t"){event.preventDefault();if(!event.repeat)this.tools.cycle();return;}
     if(key==="e"){event.preventDefault();if(!event.repeat)this.interact();return;}
     if(/^[0-9]$/.test(key)){event.preventDefault();if(!event.repeat)this.inventory.select((Number(key)+9)%10);return;}
@@ -225,7 +239,7 @@ export class VillageGame {
     if(!object){this.notify(tree?"Equip a hatchet with T to cut this tree.":"Move closer to an object to interact.");return;}
     if(object.type==="service"){
       if(!buildingOpen(this.buildingHours,scene.id,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,scene.id,this.clock.minutes));return;}
-      this.clearKeys();if(this.servicesHUD.open(this.world.services[object.service]))this.audio.playEffect("open");return;
+      this.clearKeys();if(this.servicesHUD.open(this.world.services[object.service],object.service))this.audio.playEffect("open");return;
     }
     if(object.type==="npc"){
       this.clearKeys();if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;

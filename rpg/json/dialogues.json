@@ -21,7 +21,7 @@
     "topics": [
       {
         "label": "What do you sell?",
-        "reply": "I'm still preparing my stock. Check the counter to view the store inventory."
+        "reply": "Knives, thread, buckets and leather are stocked every morning. Use the counter to buy supplies or sell basic resources."
       },
       {
         "label": "Tell me about your shop.",
@@ -34,7 +34,7 @@
     "topics": [
       {
         "label": "How do I smith items?",
-        "reply": "The anvil is ready. Interact with it to see the smithing interface. Recipes are coming later."
+        "reply": "Bring bars to the anvil to smith equipment. Check the recipe requirements."
       },
       {
         "label": "Where do I get metal?",
@@ -47,7 +47,7 @@
     "topics": [
       {
         "label": "How do I smelt ore?",
-        "reply": "Use the furnace to open the smelting interface. Ore and recipes are coming later."
+        "reply": "Bring ore to the furnace to smelt bars and alloys. Check the recipe requirements."
       },
       {
         "label": "What do I do with metal?",
