@@ -1,0 +1,51 @@
+import {STAT_LABELS,statKeys} from "./item-stats.js";
+export const COMBAT_GROUPS=[
+ ["Attack bonuses",["stabAttack","slashAttack","crushAttack","magicAttack","rangedAttack"]],
+ ["Defense bonuses",["stabDefense","slashDefense","crushDefense","magicDefense","rangedDefense"]],
+ ["Other bonuses",["strengthBonus","rangedStrength","magicDamage","prayer"]]
+];
+export const COMBAT_KEYS=COMBAT_GROUPS.flatMap(([,keys])=>keys);
+export const STAT_SHORT={stabAttack:"Stab",slashAttack:"Slash",crushAttack:"Crush",magicAttack:"Magic",rangedAttack:"Ranged",stabDefense:"Stab",slashDefense:"Slash",crushDefense:"Crush",magicDefense:"Magic",rangedDefense:"Ranged",strengthBonus:"Melee strength",rangedStrength:"Ranged strength",magicDamage:"Magic damage",prayer:"Prayer"};
+export function formatStat(key,value){if(COMBAT_KEYS.includes(key))return (value>=0?"+":"")+value+(key==="magicDamage"?"%":"");return String(value)+(key==="attackSpeed"?" ticks":key==="radius"?" tiles":"");}
+export function combatTotals(equipment){
+ const totals=Object.fromEntries(COMBAT_KEYS.map(k=>[k,0]));
+ for(const slot of ["sword","head","chest","legs","boots","gloves","offhand","ammo"]){
+  const item=equipment.item(slot);if(!item)continue;
+  for(const k of COMBAT_KEYS)if(Number.isFinite(item[k])&&statKeys(item).includes(k))totals[k]+=item[k];
+ }
+ return {...totals,attackSpeed:equipment.item("sword")?.attackSpeed??null};
+}
+export function statSections(item){
+ const keys=statKeys(item),sections=[];
+ for(const [name,group] of COMBAT_GROUPS){const fields=group.filter(k=>keys.includes(k));if(fields.length)sections.push({name,fields:fields.map(k=>[k,STAT_SHORT[k],item[k]??0])});}
+ const other=keys.filter(k=>!COMBAT_KEYS.includes(k));if(other.length)sections.push({name:"Properties",fields:other.map(k=>[k,STAT_LABELS[k],item[k]??0])});
+ return sections;
+}
+export function appendStatSection(parent,name,fields){
+ const section=document.createElement("section"),heading=document.createElement("h4"),list=document.createElement("dl");
+ section.className="rpg-stat-section";heading.textContent=name;
+ for(const [key,label,value] of fields){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value===null?"—":formatStat(key,value);if(COMBAT_KEYS.includes(key)){if(value>0)dd.className="stat-positive";else if(value<0)dd.className="stat-negative";}list.append(dt,dd);}
+ section.append(heading,list);parent.append(section);
+}
+export class ItemTooltip{
+ constructor(dialog){this.dialog=dialog;this.element=document.getElementById("rpg-item-tooltip");this.target=null;
+  dialog.addEventListener("close",()=>this.hide());dialog.addEventListener("scroll",()=>this.hide(),true);window.addEventListener("resize",()=>this.hide());
+ }
+ bind(button,item,quantity=1){
+  if(!item)return;
+  button.addEventListener("pointerenter",()=>this.show(button,item,quantity));button.addEventListener("pointerleave",()=>{if(document.activeElement!==button)this.hide(button);});
+  button.addEventListener("focus",()=>this.show(button,item,quantity));button.addEventListener("blur",()=>this.hide(button));
+  button.addEventListener("pointerdown",()=>this.hide(button));
+ }
+ show(target,item,quantity){
+  if(!this.dialog.open||!target.isConnected)return;this.hide();this.target=target;
+  const el=this.element,title=document.createElement("strong"),subtitle=document.createElement("p");title.textContent=item.name;subtitle.textContent=item.category+" · Quantity "+quantity;el.replaceChildren(title,subtitle);
+  for(const section of statSections(item))appendStatSection(el,section.name,section.fields);
+  el.hidden=false;target.setAttribute("aria-describedby",el.id);
+  const rect=target.getBoundingClientRect(),width=el.offsetWidth,height=el.offsetHeight;
+  el.style.left=Math.max(8,Math.min(innerWidth-width-8,rect.right+10))+"px";
+  el.style.top=Math.max(8,Math.min(innerHeight-height-8,rect.top))+"px";
+  if(rect.right+width+10>innerWidth&&rect.left-width-10>=8)el.style.left=(rect.left-width-10)+"px";
+ }
+ hide(target){if(target&&target!==this.target)return;this.target?.removeAttribute("aria-describedby");this.target=null;this.element.hidden=true;}
+}

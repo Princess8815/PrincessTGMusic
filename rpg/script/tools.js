@@ -14,17 +14,22 @@ export class ToolSlot {
     this.icon.addEventListener("error",()=>{this.icon.hidden=true;this.fallback.hidden=false;});
     this.render();
   }
-  get currentType(){return this.order[this.index];}
+  get currentType(){return this.order[this.index]??null;}
   get currentId(){return this.equipment.get(this.currentType)?.id;}
   get current(){return this.equipment.item(this.currentType);}
+  refresh(preferred=this.currentType){
+    this.order=TOOL_TYPES.filter(type=>this.equipment.item(type));
+    this.index=Math.max(0,this.order.indexOf(preferred));this.render();
+  }
   selectType(type){
     const index=this.order.indexOf(type);
     if(index<0||!this.equipment.item(type))return false;
     this.index=index;this.render();this.onCycle?.();return true;
   }
-  cycle(){return this.selectType(this.order[(this.index+1)%this.order.length]);}
+  cycle(){return this.order.length?this.selectType(this.order[(this.index+1)%this.order.length]):false;}
   render(){
     const tool=this.current;
+    if(!tool){this.fallback.textContent="—";this.icon.hidden=true;this.fallback.hidden=false;this.label.textContent="No tool equipped";this.button.title="No tool equipped";this.button.setAttribute("aria-label","No tool equipped");this.onEquip?.(null);return;}
     this.fallback.textContent=tool.icon||"—";
     this.icon.hidden=!tool.iconAsset;this.fallback.hidden=Boolean(tool.iconAsset);
     if(tool.iconAsset)this.icon.src=new URL("../"+tool.iconAsset,import.meta.url).href;

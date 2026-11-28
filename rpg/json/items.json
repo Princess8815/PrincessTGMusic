@@ -4203,7 +4203,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "equipmentSlot": "sword"
   },
   "oak_bow": {
     "name": "Oak Bow",
@@ -4227,7 +4228,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "equipmentSlot": "sword"
   },
   "pine_bow": {
     "name": "Pine Bow",
@@ -4251,7 +4253,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "equipmentSlot": "sword"
   },
   "leather_helmet": {
     "name": "Leather Helmet",

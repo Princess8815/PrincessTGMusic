@@ -1,4 +1,4 @@
-import {statSummary} from "./item-stats.js";
+import {ItemTooltip,statSections,appendStatSection} from "./equipment-stats.js";
 // The hotbar is row 1 of the same inventory, not a separate container.
 export const HOTBAR_SLOTS=10;
 export const EXTRA_ROWS=2;
@@ -12,7 +12,7 @@ export class Inventory {
     this.dialog=document.getElementById("inventory-dialog");
     this.grid=document.getElementById("inventory-grid");
     this.capacityLabel=document.getElementById("inventory-capacity");
-    this.detail=document.getElementById("inventory-detail");
+    this.detail=document.getElementById("inventory-detail");this.tooltip=new ItemTooltip(this.dialog);this.equipButton=document.getElementById("equip-inventory-item");this.stats=document.getElementById("inventory-item-stats");
     this.render();
   }
   isUnlocked(index) {
@@ -94,16 +94,20 @@ export class Inventory {
       button.append(icon,count);
     }
     const description=this.describe(index);
-    button.title=description;button.setAttribute("aria-label","Slot "+(index+1)+": "+description);
+    if(!expanded||!slot)button.title=description;if(expanded&&slot)this.tooltip.bind(button,this.items[slot.id],slot.quantity);button.setAttribute("aria-label","Slot "+(index+1)+": "+description);
     button.addEventListener("click",()=>expanded?this.inspect(index):this.select(index));
+    if(expanded&&slot&&this.items[slot.id].equipmentSlot)button.addEventListener("dblclick",()=>{this.inspect(index);this.equipButton.click();});
     return button;
   }
   render(){
+    this.tooltip?.hide();
     this.element.replaceChildren(...Array.from({length:HOTBAR_SLOTS},(_,i)=>this.makeSlot(i)));
     this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);
     this.grid.replaceChildren(...Array.from({length:SLOT_COUNT},(_,i)=>this.makeSlot(i,true)));
     this.capacityLabel.textContent=this.unlockedSlots+" / "+SLOT_COUNT+" slots unlocked";
-    const inspected=this.slots[this.inspected];const stats=inspected?statSummary(this.items[inspected.id]):"";
-    this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected)+(stats?" · "+stats:"");
+    const inspected=this.slots[this.inspected],item=inspected?this.items[inspected.id]:null;
+    this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected);
+    this.equipButton.disabled=!item?.equipmentSlot;this.equipButton.textContent=item?.equipmentSlot?"Equip "+item.name:"Equip selected item";
+    this.stats.replaceChildren();if(item)for(const section of statSections(item))appendStatSection(this.stats,section.name,section.fields);
   }
 }

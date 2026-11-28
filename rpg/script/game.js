@@ -15,7 +15,7 @@ import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
 import { WorldRenderer } from "./renderer.js";
 import { Inventory } from "./inventory.js";
 import { ToolSlot } from "./tools.js";
-import { Equipment,EquipmentHUD } from "./equipment.js";
+import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js";
 import { restoreSave } from "./save-state.js";
@@ -102,7 +102,7 @@ export class VillageGame {
           },()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
-          this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools);
+          this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot));
           restoreSave(this,saved);
           document.getElementById("map-name").textContent=this.scene.name;
         }
@@ -143,13 +143,21 @@ export class VillageGame {
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
   paused() { return document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
+  equipmentFeedback(text){
+    document.getElementById("equipment-feedback").textContent=text;this.notify(text);
+  }
   equipInspected(){
     if(!this.inventoryDialog.open)return;
-    const i=this.inventory,s=i.slots[i.inspected],item=s&&this.world.items[s.id],slot=item?.equipmentSlot;
-    if(!slot||!this.player.equipment.accepts(slot,s.id,1)){this.notify("Select an equippable item.");return;}
-    const previous=this.player.equipment.get(slot);
-    if(!i.exchange([{id:s.id,quantity:1}],previous?[previous]:[])){this.notify("Not enough inventory space.");return;}
-    this.player.equipment.slots[slot]={id:s.id,quantity:1};this.tools.selectType(this.tools.currentType);this.equipmentHUD.render();this.notify("Equipped "+item.name+".");
+    const result=equipFromInventory(this.player.equipment,this.inventory,this.inventory.inspected,this.player.skills);
+    if(!result.ok){this.equipmentFeedback(result.reason);return;}
+    const previous=this.tools.currentType;this.equipmentHUD.selectedSlot=result.slot;
+    this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+".");
+  }
+  unequipGear(slot){
+    if(!this.inventoryDialog.open)return;
+    const result=unequipToInventory(this.player.equipment,this.inventory,slot);
+    if(!result.ok){this.equipmentFeedback(result.reason);return;}
+    this.tools.refresh();this.equipmentHUD.render();this.equipmentFeedback("Unequipped "+result.name+".");
   }
   toggleInventory(){
     if(!this.active||!this.inventory||document.querySelector("dialog[open]:not(#inventory-dialog)"))return;

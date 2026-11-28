@@ -1,4 +1,5 @@
 import {statSummary} from "./item-stats.js";
+import {COMBAT_GROUPS,STAT_SHORT,combatTotals,appendStatSection} from "./equipment-stats.js";
 // The loadout is the single source of truth for worn gear and the five tool slots.
 export const TOOL_TYPES=["sword","hatchet","pickaxe","hoe","watering_can"];
 export const ARMOR_SLOTS=[
@@ -6,7 +7,7 @@ export const ARMOR_SLOTS=[
   ["gloves","Gloves"],["offhand","Offhand"],["ammo","Ammo"]
 ];
 export const TOOL_SLOTS=[
-  ["sword","Sword"],["hatchet","Hatchet"],["pickaxe","Pickaxe"],["hoe","Hoe"],["watering_can","Watering Can"]
+  ["sword","Weapon"],["hatchet","Hatchet"],["pickaxe","Pickaxe"],["hoe","Hoe"],["watering_can","Watering Can"]
 ];
 export class Equipment {
   constructor(items){
@@ -22,13 +23,38 @@ export class Equipment {
   accepts(slot,id,quantity=1){
     if(!Object.hasOwn(this.slots,slot)||!Object.hasOwn(this.items,id)||!Number.isInteger(quantity)||quantity<1)return false;
     const item=this.items[id];
+    if(slot==="sword")return quantity===1&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword");
     if(TOOL_TYPES.includes(slot))return item.category==="Tool"&&item.toolType===slot&&quantity===1;
     return item.equipmentSlot===slot&&quantity<=(slot==="ammo"?(item.maxStack??99):1);
   }
 }
+export function equipRestriction(item,skills){
+ if((item.attackLevel??1)>(skills.attack?.level??1))return "Attack level "+item.attackLevel+" required.";
+ if((item.defenseLevel??1)>(skills.defense?.level??1))return "Defense level "+item.defenseLevel+" required.";
+ return "";
+}
+// Atomic inventory/equipment transfers. Unequipped items remain in inventory.
+export function equipFromInventory(equipment,inventory,index,skills){
+ const entry=inventory.slots[index],item=entry&&equipment.items[entry.id],slot=item?.equipmentSlot;
+ if(!inventory.isUnlocked(index)||!slot||!equipment.accepts(slot,entry.id,1))return {ok:false,reason:"Select an equippable item."};
+ const denied=equipRestriction(item,skills);if(denied)return {ok:false,reason:denied};
+ const previous=equipment.get(slot);
+ const sameAmmo=slot==="ammo"&&previous?.id===entry.id;
+ const amount=slot==="ammo"?Math.min(entry.quantity,(item.maxStack??99)-(sameAmmo?previous.quantity:0)):1;
+ if(amount<1)return {ok:false,reason:"Ammo slot is full."};
+ if(!inventory.exchange([{id:entry.id,quantity:amount}],previous&&!sameAmmo?[previous]:[]))return {ok:false,reason:"Not enough inventory space to swap equipment."};
+ equipment.slots[slot]={id:entry.id,quantity:amount+(sameAmmo?previous.quantity:0)};
+ return {ok:true,slot,name:item.name};
+}
+export function unequipToInventory(equipment,inventory,slot){
+ const entry=equipment.get(slot);if(!entry)return {ok:false,reason:"Select equipped gear first."};
+ if(!inventory.exchange([],[entry]))return {ok:false,reason:"Not enough inventory space."};
+ equipment.slots[slot]=null;return {ok:true,slot,name:equipment.items[entry.id].name};
+}
 export class EquipmentHUD {
-  constructor(equipment,tools){
-    this.equipment=equipment;this.tools=tools;
+  constructor(equipment,tools,tooltip,onUnequip){
+    this.equipment=equipment;this.tools=tools;this.tooltip=tooltip;this.selectedSlot=null;this.onUnequip=onUnequip;
+    this.totals=document.getElementById("combat-stats");this.unequip=document.getElementById("unequip-gear");this.unequip.addEventListener("click",()=>this.onUnequip(this.selectedSlot));
     this.armor=document.getElementById("armor-grid");this.toolGrid=document.getElementById("tools-grid");
     this.detail=document.getElementById("equipment-detail");
     this.render();
@@ -37,7 +63,7 @@ export class EquipmentHUD {
     const item=this.equipment.item(type),entry=this.equipment.get(type);
     const button=document.createElement("button");button.type="button";button.className="gear-slot";
     const active=isTool&&this.tools.currentType===type;
-    button.classList.toggle("gear-active",active);button.classList.toggle("gear-empty",!item);
+    button.classList.toggle("gear-selected",this.selectedSlot===type);button.classList.toggle("gear-active",active);button.classList.toggle("gear-empty",!item);
     button.setAttribute("aria-pressed",String(active));
     button.setAttribute("aria-label",label+": "+(item?item.name:"Empty")+(active?", active tool":""));
     const image=document.createElement("span");image.className="gear-icon";
@@ -52,15 +78,23 @@ export class EquipmentHUD {
     const name=document.createElement("span");name.className="gear-name";name.textContent=item?item.name+(type==="ammo"?" ×"+entry.quantity:""):"Empty";
     button.append(image,title,name);
     if(active){const mark=document.createElement("span");mark.className="gear-current";mark.textContent="Active";button.append(mark);}
+    this.tooltip?.bind(button,item,entry?.quantity??1);
     button.addEventListener("click",()=>{
-      if(isTool&&item){this.tools.selectType(type);return;}
-      this.detail.textContent=label+": "+(item?item.name+" · "+statSummary(item):"Empty equipment slot");
+      this.selectedSlot=type;
+      if(isTool&&item)this.tools.selectType(type);else this.render();
     });
+    button.addEventListener("dblclick",()=>{if(item)this.onUnequip(type);});
     return button;
   }
   render(){
+    this.tooltip?.hide();
     this.armor.replaceChildren(...ARMOR_SLOTS.map(([type,label])=>this.makeSlot(type,label,false)));
     this.toolGrid.replaceChildren(...TOOL_SLOTS.map(([type,label])=>this.makeSlot(type,label,true)));
-    this.detail.textContent="Active tool: "+(this.tools.current?.name||"None")+(this.tools.current?" · "+statSummary(this.tools.current):"");
+    const selected=this.equipment.item(this.selectedSlot);
+    this.unequip.disabled=!selected;this.unequip.textContent=selected?"Unequip "+selected.name:"Unequip selected gear";
+    this.detail.textContent=selected?"Selected: "+selected.name:"Active tool: "+(this.tools.current?.name||"None");
+    const totals=combatTotals(this.equipment);this.totals.replaceChildren();
+    for(const [name,keys] of COMBAT_GROUPS)appendStatSection(this.totals,name,keys.map(k=>[k,STAT_SHORT[k],totals[k]]));
+    appendStatSection(this.totals,"Weapon",[["attackSpeed","Attack speed",totals.attackSpeed]]);
   }
 }
