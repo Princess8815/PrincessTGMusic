@@ -62,9 +62,9 @@ export class MapHUD{
   const px=((pos?pos.x+.5:g.player.x/w.tileSize)-b.x)*size,py=((pos?pos.y+.5:g.player.y/w.tileSize)-b.y)*size;
   ctx.beginPath();ctx.arc(px,py,overview?4:Math.max(4,size*.25),0,Math.PI*2);ctx.fillStyle="#ff8eb8";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.stroke();
   const markers=questMarkers(g,b);
-  for(const q of markers){const x=q.x*size,y=q.y*size,r=overview?7:Math.max(8,Math.min(13,size*.43));ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle="#102b30";ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle=QUEST_COLORS[q.status];ctx.stroke();ctx.font="bold "+Math.round(r*1.5)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=QUEST_COLORS[q.status];ctx.fillText(q.status==="completed"?"✓":"!",x,y+.5);ctx.restore();}
+  for(const q of markers){const x=q.x*size,y=q.y*size,r=overview?7:Math.max(8,Math.min(13,size*.43));ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle="#102b30";ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle=QUEST_COLORS[q.status];ctx.stroke();ctx.font="bold "+Math.round(r*1.5)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=QUEST_COLORS[q.status];ctx.fillText("!",x,y+.5);ctx.restore();}
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, player position"+(markers.length?", quest starts: "+markers.map(q=>q.name+" ("+q.status+")").join(", "):""));
   this.legend.textContent=overview?"All outdoor regions • pale lines mark borders • pink dot: "+(pos?"current building entrance":"you"):"Current area • pink: you · green: trees · blue: water · tan: path · gold dots: NPCs";
-  if(markers.length)this.legend.textContent+=" · ! Quest start (red: unstarted, yellow: started, green check: completed)";
+  if(markers.length)this.legend.textContent+=" · ! Quest start (red: unstarted, yellow: started)";
  }
 }

@@ -15,7 +15,7 @@ export function fisherJournal(q,hasBrokenRod=false){
 export function questEntries(game){return [fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod")))];}
 export function questMarkers(game,bounds){
  const w=bounds.world;
- return questEntries(game).flatMap(q=>{const npc=(w.objects??[]).find(o=>o.id===q.startNpc);if(!npc||npc.x<bounds.x||npc.y<bounds.y||npc.x>=bounds.x+bounds.width||npc.y>=bounds.y+bounds.height)return [];return [{...q,x:npc.x+.5-bounds.x,y:npc.y+.5-bounds.y}];});
+ return questEntries(game).filter(q=>q.status!=="completed").flatMap(q=>{const npc=(w.objects??[]).find(o=>o.id===q.startNpc);if(!npc||npc.x<bounds.x||npc.y<bounds.y||npc.x>=bounds.x+bounds.width||npc.y>=bounds.y+bounds.height)return [];return [{...q,x:npc.x+.5-bounds.x,y:npc.y+.5-bounds.y}];});
 }
 export class QuestLog{
  constructor(game){
