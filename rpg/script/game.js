@@ -1,4 +1,5 @@
-import {QUEST_ID,DUNGEON_ID,STAGES,questState,resetDungeon,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk} from "./fisher-quest.js";
+import {QuestLog} from "./quest-log.js";
+import {DUNGEON_ID,questState,resetDungeon,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk} from "./fisher-quest.js";
 import {LifeSkills,weatherAt,riverNear,nearbyFire} from "./life-skills.js";
 import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
@@ -53,7 +54,7 @@ export class VillageGame {
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
-    this.productionHUD=new ProductionHUD(this);document.getElementById("quest-open").onclick=()=>{if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.renderQuest();document.getElementById("quest-dialog").showModal();};document.getElementById("quest-close").onclick=()=>document.getElementById("quest-dialog").close();document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all at-risk dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
+    this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all at-risk dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
     document.getElementById("open-production").addEventListener("click",()=>this.openProduction());
     document.getElementById("equip-inventory-item").addEventListener("click",()=>this.equipInspected());
@@ -93,7 +94,7 @@ export class VillageGame {
   setQuickFood(id){if(!this.world.items[id]?.heal||!this.inventory.count(id))return;this.player.quickFood=id;this.renderFood();this.equipmentFeedback(this.world.items[id].name+" assigned to quick eat.");}
   eat(index){if(this.saves?.deathPending)return;const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP":result.reason);}
   quickEat(){const id=this.player.quickFood;if(!id){this.notify("Right-click food in inventory to assign quick eat.");return;}const index=this.inventory.slots.findIndex(s=>s?.id===id);if(index<0){this.notify("No assigned food left.");return;}this.eat(index);}
-  renderQuest(){const q=this.fisherQuest;if(!q)return;document.getElementById("quest-progress").textContent=STAGES[q.stage]+(q.stage===1?" ("+q.kills+"/5)":"");document.getElementById("quest-points").textContent=(this.player.completedQuests?.includes(QUEST_ID)?1:0)+" Quest Points";}
+  renderQuest(){this.questLog.render();}
   useHotbar(){const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(item?.heal)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
     if(this.entering||(this.active&&this.world)) return;
@@ -153,7 +154,7 @@ export class VillageGame {
     this.workQueue.cancel("");
     if(this.world){void this.saves?.save();this.saves?.stop();}
     this.saveOptions.hidden=true;
-    this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.messages.close();this.dialogueHUD.close();
+    this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.questLog.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);

@@ -55,7 +55,7 @@
         </div>
       </section>
       </div>
-      <div class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quests</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
+      <div class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
     </header>
     <div id="dummy-damage" class="dummy-damage" role="status" hidden></div>
     <p id="dungeon-loot" class="dungeon-loot" hidden></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard at-risk loot</button>
@@ -96,7 +96,7 @@
     <div class="rpg-map-stage"><canvas id="rpg-map-canvas" role="img" aria-label="RPG map"></canvas></div>
     <p id="rpg-map-caption" class="inventory-help"></p>
   </dialog>
-  <dialog id="quest-dialog" class="game-dialog"><h2>Quest journal</h2><p id="quest-points">0 Quest Points</p><h3>Fishermen’s Lost Rod</h3><p id="quest-progress"></p><button id="quest-close" type="button">Close</button></dialog>
+  <dialog id="quest-dialog" class="game-dialog quest-dialog" aria-labelledby="quest-title"><div class="inventory-header"><h2 id="quest-title">Quest Log</h2><button id="quest-close" type="button">Close</button></div><p id="quest-points">0 Quest Points</p><div id="quest-legend" class="quest-legend"><span class="quest-unstarted">Unstarted</span><span class="quest-started">Started</span><span class="quest-completed">Completed</span></div><div id="quest-list" class="quest-list"></div><section id="quest-detail" hidden><button id="quest-back" type="button">Back to Quest Log</button><h3 id="quest-detail-name"></h3><h4>Start point</h4><p id="quest-start"></p><h4>Journal</h4><div id="quest-progress"></div></section></dialog>
   <dialog id="fishing-dialog" class="game-dialog"><div class="inventory-header"><h2>Fishing</h2><button id="fishing-close" type="button">Release fish</button></div><p id="fishing-status"></p><div id="fishing-meter"><div id="fishing-zone"></div><div id="fishing-marker"></div></div><button id="fishing-reel" type="button">Reel in!</button></dialog>
   <dialog id="service-dialog" class="game-dialog service-dialog" aria-labelledby="service-title">
     <div class="inventory-header"><h2 id="service-title">Village service</h2><button type="button" id="close-service" class="inventory-close">Close</button></div>

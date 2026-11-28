@@ -9,8 +9,8 @@ export function dungeonCapacity(g,id,quantity){for(let n=Math.min(quantity,g.inv
 export function exitDungeon(g){if(!g.inventory.exchange([],g.dungeonLoot??[])){g.notify("Make inventory space before leaving with your loot.");return false;}g.dungeonLoot=[];g.combat.clearEncounter();return true;}
 export function questKill(g,e){const q=g.fisherQuest;if(q.stage===1&&g.scene.id==="outside"&&e.monsterId==="slime"&&g.world.regions.some(r=>r.id==="slime-meadow"&&e.homeX/g.world.tileSize>=r.startX&&e.homeX/g.world.tileSize<r.endX&&e.homeY/g.world.tileSize>=r.startY&&e.homeY/g.world.tileSize<r.endY)){q.kills=Math.min(5,q.kills+1);if(q.kills===5){q.stage=2;g.notify("Five slimes defeated! Return to Old Fin.");}}}
 export function fisherTalk(g){const q=g.fisherQuest,i=g.inventory,p=g.player;let text="";
- if(q.stage===0){text="I'm Old Fin. A slime stole my fishing rod! Could you defeat five slimes in the eastern meadow and look for it?";q.stage=1;q.kills=0;}
- else if(q.stage===1)text="Have you found my rod? Slimes defeated: "+q.kills+"/5.";
+ if(q.stage===0){text="I'm Old Fin. A slime stole my fishing rod! Could you defeat some slimes in the eastern meadow and see if you can find it?";q.stage=1;q.kills=0;}
+ else if(q.stage===1)text="Any luck finding my rod? Try looking among the slimes in the eastern meadow.";
  else if(q.stage===2){q.stage=3;text="Not one of those little slimes, then. It was a giant slime! Look for the loose dirt in the middle of Slime Meadow. Its burrow is underneath. Be careful: if you fall inside, your new loot is lost.";}
  else if(q.stage===3){if(i.count("broken_fishing_rod")){q.stage=4;text="That's my rod, but it's snapped! Take it to the blacksmith's anvil and repair it, then come back.";}else text="Look for my broken rod in the giant slime's burrow.";}
  else if(q.stage===4)text="The anvil can repair my broken rod. Bring it back when it's repaired.";
