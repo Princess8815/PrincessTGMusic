@@ -1,10 +1,11 @@
 // Per-tree remaining hardness is independent of the shared type definitions.
 export const HARDNESS_MAX=100000;
 export function validHardness(n){return Number.isInteger(n)&&n>=1&&n<=HARDNESS_MAX;}
+export function validTreeLevel(n){return Number.isInteger(n)&&n>=1&&n<=1000;}
 export const TREE_XP_MAX=1000000;
 export function validTreeXp(n){return Number.isInteger(n)&&n>=0&&n<=TREE_XP_MAX;}
 export function applyHardnessOverrides(defaults,overrides={}){
-  return Object.fromEntries(Object.entries(defaults).map(([id,t])=>[id,{...t,hardness:validHardness(overrides[id]?.hardness)?overrides[id].hardness:t.hardness,woodcuttingXp:validTreeXp(overrides[id]?.woodcuttingXp)?overrides[id].woodcuttingXp:t.woodcuttingXp}]));
+  return Object.fromEntries(Object.entries(defaults).map(([id,t])=>[id,{...t,hardness:validHardness(overrides[id]?.hardness)?overrides[id].hardness:t.hardness,woodcuttingXp:validTreeXp(overrides[id]?.woodcuttingXp)?overrides[id].woodcuttingXp:t.woodcuttingXp,requiredLevel:validTreeLevel(overrides[id]?.requiredLevel)?overrides[id].requiredLevel:t.requiredLevel}]));
 }
 export function initializeTrees(world,types){
   world.treeTypes=types;
@@ -15,7 +16,7 @@ export function initializeTrees(world,types){
     if(!def)continue;
     // Map perimeter and inter-region forest walls remain protected.
     const boundary=x===0||x===world.width-1||world.regions.some(r=>y===r.startY||y===r.endY-1);
-    world.trees.set(x+","+y,{x,y,type:def.id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,protected:boundary});
+    world.trees.set(x+","+y,{x,y,type:def.id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,protected:boundary});
   }
   return world;
 }
@@ -31,6 +32,7 @@ export function chopTree(world,player,tree){
   if(tree.protected)return {ok:false,reason:"Boundary trees cannot be cut."};
   const tool=player.tool;
   if(tool?.toolType!=="hatchet"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a hatchet first."};
+  if((player.skills?.woodcutting?.level??1)<tree.requiredLevel)return {ok:false,reason:"Woodcutting level "+tree.requiredLevel+" required."};
   player.stats.stamina-=1;
   if(player.stats.stamina<=0)player.stats.stamina=10;
   tree.remaining=Math.max(0,tree.remaining-tool.strength);

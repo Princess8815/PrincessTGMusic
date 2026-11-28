@@ -10,15 +10,29 @@ service cloud.firestore {
       allow create, update: if isStaff()
         && treeId in ['regular', 'oak', 'birch', 'willow', 'maple', 'dark_oak', 'blood', 'magic', 'axolotl', 'pine', 'crystal', 'golden', 'cherry', 'frost', 'ancient']
         && request.resource.data.keys().hasAll(['hardness','updatedAt'])
-        && request.resource.data.keys().hasOnly(['hardness','woodcuttingXp','updatedAt'])
+        && request.resource.data.keys().hasOnly(['hardness','woodcuttingXp','requiredLevel','updatedAt'])
         && request.resource.data.hardness is int
         && request.resource.data.hardness >= 1
         && request.resource.data.hardness <= 100000
         && (!request.resource.data.keys().hasAny(['woodcuttingXp']) || (request.resource.data.woodcuttingXp is int && request.resource.data.woodcuttingXp >= 0 && request.resource.data.woodcuttingXp <= 1000000))
+        && (!request.resource.data.keys().hasAny(['requiredLevel']) || (request.resource.data.requiredLevel is int && request.resource.data.requiredLevel >= 1 && request.resource.data.requiredLevel <= 1000))
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
 
+
+    // One globally shared XP event. Server timestamp anchors the duration.
+    match /rpgEvents/{eventId} {
+      allow get: if eventId == 'globalXp';
+      allow list, delete: if false;
+      allow create, update: if eventId == 'globalXp' && isStaff()
+        && request.resource.data.keys().hasAll(['active','multiplierTenths','durationMinutes','startedAt'])
+        && request.resource.data.keys().hasOnly(['active','multiplierTenths','durationMinutes','startedAt'])
+        && request.resource.data.active is bool
+        && request.resource.data.multiplierTenths is int && request.resource.data.multiplierTenths >= 10 && request.resource.data.multiplierTenths <= 1000
+        && request.resource.data.durationMinutes is int && request.resource.data.durationMinutes >= 1 && request.resource.data.durationMinutes <= 10080
+        && request.resource.data.startedAt == request.time;
+    }
 
     match /rpgSkillSettings/{skillId} {
       allow get, list: if true;

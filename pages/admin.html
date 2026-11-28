@@ -37,6 +37,7 @@
   <script type="module" src="../rpg/script/admin-items.js"></script>
   <script type="module" src="../rpg/script/admin-trees.js"></script>
   <script type="module" src="../rpg/script/admin-skills.js"></script>
+  <script type="module" src="../rpg/script/admin-xp-event.js"></script>
   <script type="module" src="../rpg/script/admin-tabs.js"></script>
   <link rel="stylesheet" href="../rpg/styles/admin-items.css">
   <script type="module" src="../script/admin-starlight.js"></script><link rel="stylesheet" href="../styles/starlight.css">
@@ -1537,6 +1538,7 @@
     <button type="button" id="rpg-admin-tab-items" role="tab" aria-controls="rpg-admin-panel-items" aria-selected="true" tabindex="0" data-rpg-admin-tab="items">Item Catalogue</button>
     <button type="button" id="rpg-admin-tab-trees" role="tab" aria-controls="rpg-admin-panel-trees" aria-selected="false" tabindex="-1" data-rpg-admin-tab="trees">Trees</button>
     <button type="button" id="rpg-admin-tab-skills" role="tab" aria-controls="rpg-admin-panel-skills" aria-selected="false" tabindex="-1" data-rpg-admin-tab="skills">Skills &amp; XP</button>
+    <button type="button" id="rpg-admin-tab-events" role="tab" aria-controls="rpg-admin-panel-events" aria-selected="false" tabindex="-1" data-rpg-admin-tab="events">XP Events</button>
   </nav>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-items" role="tabpanel" aria-labelledby="rpg-admin-tab-items">
     <h2>Axolotl RPG · Item Catalogue</h2>
@@ -1557,10 +1559,10 @@
     <h2>Tree hardness and XP editor</h2>
     <p id="rpg-tree-status" role="status" aria-live="polite">Verifying staff access…</p>
     <div id="rpg-tree-content" hidden>
-      <p>Set the starting hardness and woodcutting XP reward for every tree species. Changes affect new game sessions. New species are not automatically placed on maps.</p>
+      <p>Set the starting hardness, woodcutting XP reward and required skill level for every tree species. Changes affect new game sessions. New species are not automatically placed on maps.</p>
       <div class="rpg-item-filters"><label>Search trees<input type="search" id="rpg-tree-search" placeholder="Name or ID"></label><button type="button" id="rpg-tree-refresh">Reload settings</button></div>
       <form id="rpg-tree-form">
-        <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Tree design</th><th scope="col">Species</th><th scope="col">Hardness</th><th scope="col">XP per tree</th><th scope="col">Defaults (hardness / XP)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-tree-rows"></tbody></table></div>
+        <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Tree design</th><th scope="col">Species</th><th scope="col">Hardness</th><th scope="col">XP per tree</th><th scope="col">Required level</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-tree-rows"></tbody></table></div>
         <button id="rpg-tree-save" type="submit" disabled>Save tree settings</button>
       </form>
     </div>
@@ -1576,6 +1578,19 @@
         <button type="submit" id="rpg-skill-save" disabled>Save skill settings</button>
       </form>
     </div>
+  </div>
+  <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-events" role="tabpanel" aria-labelledby="rpg-admin-tab-events" hidden>
+    <h2>Global XP event</h2><p id="rpg-event-status" role="status" aria-live="polite">Verifying staff access…</p>
+    <form id="rpg-event-form" hidden>
+      <p>Applies to every skill for all online RPG players. Starting a new event replaces the current one. Events expire automatically.</p>
+      <div class="rpg-item-filters">
+        <label>XP multiplier<input id="rpg-event-multiplier" type="number" min="1" max="100" step=".1" value="2" required></label>
+        <label>Duration (minutes)<input id="rpg-event-duration" type="number" min="1" max="10080" step="1" value="60" required></label>
+        <button id="rpg-event-start" type="submit">Start event</button>
+        <button id="rpg-event-stop" type="button">Stop event</button>
+      </div>
+      <p id="rpg-event-current" role="status"></p>
+    </form>
   </div>
 </section></section>
 <section id="admin-main-panel-advertisements" class="admin-main-panel" role="tabpanel" aria-labelledby="admin-main-tab-advertisements" hidden>

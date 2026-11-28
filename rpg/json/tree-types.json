@@ -5,7 +5,8 @@
     "hardness": 3,
     "dropItem": "wood",
     "iconAsset": "images/trees/regular.svg",
-    "woodcuttingXp": 10
+    "woodcuttingXp": 10,
+    "requiredLevel": 1
   },
   "oak": {
     "name": "Oak Tree",
@@ -13,7 +14,8 @@
     "hardness": 5,
     "dropItem": "oak_log",
     "iconAsset": "images/trees/oak.svg",
-    "woodcuttingXp": 15
+    "woodcuttingXp": 15,
+    "requiredLevel": 1
   },
   "birch": {
     "name": "Birch Tree",
@@ -21,7 +23,8 @@
     "hardness": 4,
     "dropItem": "birch_log",
     "iconAsset": "images/trees/birch.svg",
-    "woodcuttingXp": 12
+    "woodcuttingXp": 12,
+    "requiredLevel": 1
   },
   "willow": {
     "name": "Willow Tree",
@@ -29,7 +32,8 @@
     "hardness": 5,
     "dropItem": "willow_log",
     "iconAsset": "images/trees/willow.svg",
-    "woodcuttingXp": 15
+    "woodcuttingXp": 15,
+    "requiredLevel": 1
   },
   "maple": {
     "name": "Maple Tree",
@@ -37,7 +41,8 @@
     "hardness": 6,
     "dropItem": "maple_log",
     "iconAsset": "images/trees/maple.svg",
-    "woodcuttingXp": 18
+    "woodcuttingXp": 18,
+    "requiredLevel": 1
   },
   "dark_oak": {
     "name": "Dark Oak Tree",
@@ -45,7 +50,8 @@
     "hardness": 8,
     "dropItem": "dark_oak_log",
     "iconAsset": "images/trees/dark_oak.svg",
-    "woodcuttingXp": 24
+    "woodcuttingXp": 24,
+    "requiredLevel": 1
   },
   "blood": {
     "name": "Blood Tree",
@@ -53,7 +59,8 @@
     "hardness": 12,
     "dropItem": "blood_log",
     "iconAsset": "images/trees/blood.svg",
-    "woodcuttingXp": 36
+    "woodcuttingXp": 36,
+    "requiredLevel": 1
   },
   "magic": {
     "name": "Magic Tree",
@@ -61,7 +68,8 @@
     "hardness": 15,
     "dropItem": "magic_log",
     "iconAsset": "images/trees/magic.svg",
-    "woodcuttingXp": 45
+    "woodcuttingXp": 45,
+    "requiredLevel": 1
   },
   "axolotl": {
     "name": "Axolotl Tree",
@@ -69,7 +77,8 @@
     "hardness": 20,
     "dropItem": "axolotl_log",
     "iconAsset": "images/trees/axolotl.svg",
-    "woodcuttingXp": 60
+    "woodcuttingXp": 60,
+    "requiredLevel": 1
   },
   "pine": {
     "name": "Pine Tree",
@@ -77,7 +86,8 @@
     "hardness": 5,
     "dropItem": "pine_log",
     "iconAsset": "images/trees/pine.svg",
-    "woodcuttingXp": 15
+    "woodcuttingXp": 15,
+    "requiredLevel": 1
   },
   "crystal": {
     "name": "Crystal Tree",
@@ -85,7 +95,8 @@
     "hardness": 25,
     "dropItem": "crystal_log",
     "iconAsset": "images/trees/crystal.svg",
-    "woodcuttingXp": 75
+    "woodcuttingXp": 75,
+    "requiredLevel": 1
   },
   "golden": {
     "name": "Golden Tree",
@@ -93,7 +104,8 @@
     "hardness": 18,
     "dropItem": "golden_log",
     "iconAsset": "images/trees/golden.svg",
-    "woodcuttingXp": 54
+    "woodcuttingXp": 54,
+    "requiredLevel": 1
   },
   "cherry": {
     "name": "Cherry Blossom Tree",
@@ -101,7 +113,8 @@
     "hardness": 7,
     "dropItem": "cherry_log",
     "iconAsset": "images/trees/cherry.svg",
-    "woodcuttingXp": 21
+    "woodcuttingXp": 21,
+    "requiredLevel": 1
   },
   "frost": {
     "name": "Frost Tree",
@@ -109,7 +122,8 @@
     "hardness": 10,
     "dropItem": "frost_log",
     "iconAsset": "images/trees/frost.svg",
-    "woodcuttingXp": 30
+    "woodcuttingXp": 30,
+    "requiredLevel": 1
   },
   "ancient": {
     "name": "Ancient Tree",
@@ -117,6 +131,7 @@
     "hardness": 30,
     "dropItem": "ancient_log",
     "iconAsset": "images/trees/ancient.svg",
-    "woodcuttingXp": 90
+    "woodcuttingXp": 90,
+    "requiredLevel": 1
   }
 }

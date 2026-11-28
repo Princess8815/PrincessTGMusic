@@ -66,3 +66,7 @@ Walk with WASD or arrows, interact with E, select slots with 1–9 or 0. Invento
 - Admin → Games → Axolotl RPG → Skill and XP settings: starting level, base XP, and whole-percent growth per skill, with calculated starting XP and next-level cost. Tree hardness editor also supports XP per felled tree (0 disables XP). Defaults remain unchanged. Public balance definitions are staff-writable only; existing hardness-only documents remain readable. Deploy updated Firestore rules. Settings are loaded once per fresh session; no account saves or individual player XP editor yet.
 
 RPG admin controls are organized into Item Catalogue, Trees, and Skills & XP tabs. Tabs preserve unsaved form inputs when switching between sections.
+
+## XP events and tree requirements
+- Trees tab supports required Woodcutting level (default 1 for every species), independent of XP and hardness. Locked trees consume no stamina or hardness.
+- XP Events tab starts/replaces/stops a global multiplier for a duration in minutes. The event is stored with a server timestamp, expires automatically, and applies through the shared XP award path. The game listens to event updates; offline or cached events are ignored.

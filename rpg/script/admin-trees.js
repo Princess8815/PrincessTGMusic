@@ -2,13 +2,13 @@ import { verifyStaff,watchStaffRole } from "../../script/staff-auth.js";
 import { db } from "../../script/firebase.js";
 import { doc,writeBatch,serverTimestamp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import { loadTreeDefaults,readTreeOverrides } from "./tree-config.js";
-import { validHardness,applyHardnessOverrides,HARDNESS_MAX,validTreeXp,TREE_XP_MAX } from "./tree-system.js";
+import { validHardness,applyHardnessOverrides,HARDNESS_MAX,validTreeXp,TREE_XP_MAX,validTreeLevel } from "./tree-system.js";
 const $=id=>document.getElementById(id);
 const content=$("rpg-tree-content"),status=$("rpg-tree-status"),rows=$("rpg-tree-rows"),save=$("rpg-tree-save"),search=$("rpg-tree-search");
 let allowed=false,generation=0,defaults={},baseline={},draft={},busy=false;
 function deny(message){generation++;allowed=false;busy=false;content.hidden=true;rows.replaceChildren();save.disabled=true;status.textContent=message;}
-const changed=(id)=>draft[id].hardness!==baseline[id].hardness||draft[id].woodcuttingXp!==baseline[id].woodcuttingXp;
-const valid=()=>Object.values(draft).every(t=>validHardness(t.hardness)&&validTreeXp(t.woodcuttingXp));
+const changed=(id)=>draft[id].hardness!==baseline[id].hardness||draft[id].woodcuttingXp!==baseline[id].woodcuttingXp||draft[id].requiredLevel!==baseline[id].requiredLevel;
+const valid=()=>Object.values(draft).every(t=>validHardness(t.hardness)&&validTreeXp(t.woodcuttingXp)&&validTreeLevel(t.requiredLevel));
 function updateSave(){save.disabled=!allowed||busy||!Object.keys(draft).some(changed)||!valid();}
 function render(){
   if(!allowed)return;
@@ -19,7 +19,8 @@ function render(){
     const name=document.createElement("td");name.textContent=t.name;tr.append(name);
     const cell=document.createElement("td"),input=document.createElement("input");input.type="number";input.min="1";input.max=String(HARDNESS_MAX);input.step="1";input.required=true;input.value=Number.isFinite(draft[id].hardness)?String(draft[id].hardness):"";input.className="rpg-tree-hardness";input.setAttribute("aria-label",t.name+" hardness");input.disabled=busy;input.addEventListener("input",()=>{draft[id].hardness=input.valueAsNumber;updateSave();});cell.append(input);tr.append(cell);
     const xpCell=document.createElement("td"),xp=document.createElement("input");xp.type="number";xp.min="0";xp.max=String(TREE_XP_MAX);xp.step="1";xp.required=true;xp.value=Number.isFinite(draft[id].woodcuttingXp)?String(draft[id].woodcuttingXp):"";xp.className="rpg-tree-hardness";xp.setAttribute("aria-label",t.name+" woodcutting XP");xp.disabled=busy;xp.addEventListener("input",()=>{draft[id].woodcuttingXp=xp.valueAsNumber;updateSave();});xpCell.append(xp);tr.append(xpCell);
-    for(const text of [String(t.hardness)+" / "+String(t.woodcuttingXp),t.dropItem==="wood"?"Wood":t.dropItem.replaceAll("_"," "),["regular","oak"].includes(id)?"On map":"Not on map"]){const td=document.createElement("td");td.textContent=text;tr.append(td);}
+    const levelCell=document.createElement("td"),level=document.createElement("input");level.type="number";level.min="1";level.max="1000";level.step="1";level.required=true;level.value=Number.isFinite(draft[id].requiredLevel)?String(draft[id].requiredLevel):"";level.className="rpg-tree-hardness";level.setAttribute("aria-label",t.name+" required Woodcutting level");level.disabled=busy;level.addEventListener("input",()=>{draft[id].requiredLevel=level.valueAsNumber;updateSave();});levelCell.append(level);tr.append(levelCell);
+    for(const text of [String(t.hardness)+" / "+String(t.woodcuttingXp)+" / "+String(t.requiredLevel),t.dropItem==="wood"?"Wood":t.dropItem.replaceAll("_"," "),["regular","oak"].includes(id)?"On map":"Not on map"]){const td=document.createElement("td");td.textContent=text;tr.append(td);}
     return tr;
   }));
   updateSave();
@@ -32,7 +33,7 @@ async function load(){
     status.textContent="Loading tree settings…";
     const [base,overrides]=await Promise.all([loadTreeDefaults(),readTreeOverrides()]);
     if(run!==generation)return;
-    defaults=base;baseline=Object.fromEntries(Object.entries(applyHardnessOverrides(base,overrides)).map(([id,t])=>[id,{hardness:t.hardness,woodcuttingXp:t.woodcuttingXp}]));draft=structuredClone(baseline);allowed=true;content.hidden=false;status.textContent="";render();
+    defaults=base;baseline=Object.fromEntries(Object.entries(applyHardnessOverrides(base,overrides)).map(([id,t])=>[id,{hardness:t.hardness,woodcuttingXp:t.woodcuttingXp,requiredLevel:t.requiredLevel}]));draft=structuredClone(baseline);allowed=true;content.hidden=false;status.textContent="";render();
   }catch(e){if(run===generation)deny("Could not load server tree settings. Check Firestore rules or reopen the tab.");console.error(e);}
 }
 watchStaffRole(role=>{if(role!==true){deny(role===null?"Verifying staff access…":"Administrator access required.");return;}if(!allowed)void load();});
