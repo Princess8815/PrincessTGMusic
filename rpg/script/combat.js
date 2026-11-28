@@ -62,6 +62,7 @@ export class Combat{
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
   const enemies=scene.enemies??[];
+  for(const s of [g.world,...Object.values(g.world.interiors??{})])if(s!==scene)for(const e of s.enemies??[])regenerateMonster(e,dt);
   if(this.time>=(this.nextLootPrune??0)){this.nextLootPrune=this.time+1000;for(const s of [g.world,...Object.values(g.world.interiors??{})])pruneLoot(s,this.time);}
 
   if(this.target&&(!enemies.includes(this.target)||this.target.hp<=0||(this.target.dummy&&(distance(p,this.target)>profile.range+48||enemies.some(e=>!e.dummy&&e.alert)))))this.stop();

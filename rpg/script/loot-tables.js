@@ -1,7 +1,7 @@
 import {SKILLS} from "./skills.js";
 import {readRpgCollection,optionalRpgCollection} from "./monster-config.js";
 export const MAX_ROLLS=20,MAX_ENTRIES=40,MAX_CONDITIONS=6,LOOT_LIFETIME_MS=120000,MAX_GROUND_LOOT=300;
-export const validLootId=id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id);
+export const validLootId=id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)&&!["__proto__","constructor","prototype"].includes(id);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 export function validCondition(c,quests=null){return !!c&&(c.kind==="skill"?SKILLS.some(s=>s.id===c.id)&&integer(c.level,1,1000):c.kind==="quest"?validLootId(c.id)&&(!quests||Object.hasOwn(quests,c.id)):false);}
 export function validLootEntry(e,items,quests=null){
@@ -19,22 +19,23 @@ export function rollLoot(table,player,items,random=Math.random){
 }
 export function pruneLoot(scene,now){scene.objects=scene.objects.filter(o=>!o.monsterLoot||(!o.collected&&o.expiresAt>now));}
 export function dropMonsterLoot(game,enemy,now,random=Math.random){
- if(enemy.dummy||!enemy.def.lootTable)return [];
+ if(enemy.dummy||!enemy.def.lootTable||!Object.hasOwn(game.world.lootTables??{},enemy.def.lootTable))return [];
  const scene=game.scene,world=game.world,drops=rollLoot(world.lootTables?.[enemy.def.lootTable],game.player,world.items,random);
  if(!drops.length)return [];
  pruneLoot(scene,now);const x=enemy.x/scene.tileSize-.5,y=enemy.y/scene.tileSize-.5;
+ const placed=new Map();let count=scene.objects.filter(o=>o.monsterLoot&&!o.collected).length;
  // Auto-collect nothing: the existing pickup interaction grants the item once.
  for(const d of drops){
   const limit=world.items[d.id].maxStack??99;
   // Keep equipment quantities individually collectible, but stack ordinary loot.
   let remaining=d.quantity;while(remaining>0){
    const quantity=Math.min(remaining,limit);remaining-=quantity;
-   const current=scene.objects.filter(o=>o.monsterLoot&&!o.collected);
-   if(current.length>=MAX_GROUND_LOOT){game.notify("Ground loot limit reached; collect existing drops.");return drops;}
+   if(count>=MAX_GROUND_LOOT){game.notify("Ground loot limit reached; some drops could not be placed.");return [...placed].map(([id,quantity])=>({id,quantity}));}
+   count++;placed.set(d.id,(placed.get(d.id)??0)+quantity);
    scene.objects.push({id:"monster-loot-"+crypto.randomUUID(),type:"pickup",monsterLoot:true,item:d.id,quantity,x,y,collected:false,expiresAt:now+LOOT_LIFETIME_MS});
   }
  }
- return drops;
+ return [...placed].map(([id,quantity])=>({id,quantity}));
 }
 export async function readLootDefaults(){const r=await fetch(new URL("../json/loot-tables.json",import.meta.url));if(!r.ok)throw Error("Loot definitions unavailable");return r.json();}
 export async function loadLootTables(items,strict=false){const [defaults,docs]=await Promise.all([readLootDefaults(),strict?readRpgCollection("rpgLootTables"):optionalRpgCollection("rpgLootTables")]);const out={...defaults};for(const [id,d] of Object.entries(docs))if(validLootTable(id,d.table,items))out[id]=d.table;return out;}

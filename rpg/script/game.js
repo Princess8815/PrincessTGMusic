@@ -285,6 +285,7 @@ export class VillageGame {
       this.clearKeys();if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
     }
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
+    if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
     if(this.inventory.add(object.item,object.quantity)){
       object.collected=true;
       this.notify("Collected "+this.world.items[object.item].name+" ×"+object.quantity);

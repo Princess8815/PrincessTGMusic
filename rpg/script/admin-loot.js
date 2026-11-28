@@ -53,16 +53,16 @@ async function load(){
  items=catalog;baseline=docs;quests=keys;tables={...defs};for(const [id,d] of Object.entries(docs))if(validLootTable(id,d.table,items))tables[id]=d.table;allowed=true;tableOptions();selectTable(get("select").value);showQuestKeys();get("content").hidden=false;status.textContent="Create tables here, then assign them in Monsters. Applies to new game sessions.";
  }catch(e){if(run===epoch){allowed=false;get("content").hidden=true;status.textContent="Cannot load loot tables. Check access and rules.";console.error(e);}}
 }
-get("select").onchange=()=>{const id=get("select").value;if(confirmDiscard())selectTable(id);else get("select").value=selected;};
+get("select").onchange=()=>{if(busy){get("select").value=selected;return;}const id=get("select").value;if(confirmDiscard())selectTable(id);else get("select").value=selected;};
 get("new").onclick=()=>{if(!busy&&confirmDiscard())selectTable("",true);};
 get("reload").onclick=()=>{if(confirmDiscard())void load();};
 get("id").oninput=preview;get("name").oninput=()=>{draft.name=get("name").value;preview();};get("rolls").oninput=()=>{draft.rolls=get("rolls").valueAsNumber;preview();};
 get("add").onclick=()=>{if(!allowed||busy||draft.entries.length>=MAX_ENTRIES)return;draft.entries.push({item:"coin",min:1,max:1,weight:1,guaranteed:false,conditions:[]});render();};
 form.onsubmit=async e=>{
  e.preventDefault();if(!allowed||busy)return;const id=get("id").value,t=copy(draft);t.name=t.name.trim();if(!validLootTable(id,t,items,quests)||(creating&&Object.hasOwn(tables,id))){status.textContent="Invalid table or duplicate ID.";return;}
- busy=true;const run=epoch;preview();
+ busy=true;const run=epoch;preview();const fields=[...form.querySelectorAll("input,select,button")].map(el=>[el,el.disabled]);for(const [el] of fields)el.disabled=true;
  try{if(!await verifyStaff()||run!==epoch)throw Error("Access changed");const ref=doc(db,"rpgLootTables",id),old=baseline[id];await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(JSON.stringify(snap.data()?.table??null)!==JSON.stringify(old?.table??null))throw Error("Table changed; reload.");tx.set(ref,{table:t,updatedAt:serverTimestamp()});});if(run!==epoch)return;tables[id]=t;baseline[id]={table:t};tableOptions();selectTable(id);status.textContent="Loot table saved. Assign it to any monster.";
- }catch(e){status.textContent="Save failed. Reload if another administrator changed this table.";console.error(e);}finally{busy=false;preview();}
+ }catch(e){status.textContent="Save failed. Reload if another administrator changed this table.";console.error(e);}finally{busy=false;for(const [el,disabled] of fields)el.disabled=disabled;preview();}
 };
 $("rpg-quest-key-form").onsubmit=async e=>{
  e.preventDefault();if(!allowed||busy)return;const id=$("rpg-quest-key-id").value,name=$("rpg-quest-key-name").value.trim();if(!validLootId(id)||!name||name.length>60){status.textContent="Invalid quest key.";return;}busy=true;const run=epoch;
