@@ -1,3 +1,4 @@
+import { sceneFor,portalNear,moveThroughPortal } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
 import { WorldRenderer } from "./renderer.js";
@@ -66,7 +67,7 @@ export class VillageGame {
           this.saves=new SaveManager(this);
           const saved=await this.saves.load();
           if(!this.active){this.saves.dispose();return;}
-          this.world=world;this.player=createPlayer(world);
+          this.world=world;this.player=createPlayer(world);this.player.mapId="outside";
           Object.defineProperty(this.player,"paidMembership",{get:()=>this.membership.paid});
           this.skillsHUD=new SkillsHUD(this.player.skills);
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
@@ -81,14 +82,14 @@ export class VillageGame {
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools);
           restoreSave(this,saved);
-          document.getElementById("map-name").textContent=world.name;
+          document.getElementById("map-name").textContent=this.scene.name;
         }
       }
       if(!this.active) return;
       this.vitals.render(this.player.stats);
       this.saveOptions.hidden=false;this.saves.start();
       this.loading.hidden=true;this.canvas.focus();
-      this.notify("Follow the north path to your house and farm.");
+      this.notify(this.player.mapId==="house"?"Welcome home. Press E at the door to leave.":"Follow the north path to your house and farm.");
       this.lastTime=performance.now();
       if(this.frame===null) this.frame=requestAnimationFrame(time=>this.tick(time));
     } catch(error) {
@@ -151,11 +152,19 @@ export class VillageGame {
     if(key==="escape"){event.preventDefault();this.leave();}
   }
   notify(text) { this.message.textContent=text;this.messageUntil=performance.now()+3500; }
+  get scene(){return sceneFor(this.world,this.player?.mapId);}
   interact() {
-    const tree=targetTree(this.world,this.player);
+    const scene=this.scene,portal=portalNear(scene,this.player);
+    if(portal){
+      const destination=moveThroughPortal(this.world,this.player,portal);
+      this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
+      this.notify(portal.target==="house"?"Welcome home!":"Back on your farm.");
+      return;
+    }
+    const tree=targetTree(scene,this.player);
     if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership){this.notify("Paid membership required to chop this tree.");return;}
     if(tree&&this.player.tool?.toolType==="hatchet"){
-      const result=chopTree(this.world,this.player,tree);
+      const result=chopTree(scene,this.player,tree);
       if(!result.ok){this.notify(result.reason);return;}
       this.audio.playEffect(result.felled?"tree-fall":"chop");
       this.vitals.render(this.player.stats);
@@ -169,7 +178,7 @@ export class VillageGame {
       }else this.notify(tree.name+" · "+result.remaining+" / "+result.max+" hardness");
       return;
     }
-    const object=nearestObject(this.world,this.player);
+    const object=nearestObject(this.scene,this.player);
     if(!object){this.notify(tree?"Equip a hatchet with T to cut this tree.":"Move closer to an object to interact.");return;}
     if(object.type==="sign"||object.type==="npc"){
       this.notify(object.text);this.audio.playEffect("interact");return;
@@ -184,18 +193,20 @@ export class VillageGame {
     this.frame=null;
     if(!this.active||!this.world) return;
     const dt=Math.min(.05,Math.max(0,(now-this.lastTime)/1000));this.lastTime=now;
-    if(!this.paused())movePlayer(this.player,this.world,this.keys,dt);
+    const scene=this.scene;
+    if(!this.paused())movePlayer(this.player,scene,this.keys,dt);
     else {this.clearKeys();this.player.moving=false;}
-    this.renderer.draw(this.world,this.player,now/1000);
+    this.renderer.draw(scene,this.player,now/1000);
     this.vitals.render(this.player.stats);
-    const region=regionAt(this.world,this.player.y);
+    const region=regionAt(scene,this.player.y);
     if(this.location.textContent!==region)this.location.textContent=region;
-    const terrain=terrainAt(this.world,this.player.x,this.player.y).name;
+    const terrain=terrainAt(scene,this.player.x,this.player.y).name;
     if(this.terrain.textContent!==terrain)this.terrain.textContent=terrain;
-    const object=nearestObject(this.world,this.player);
-    const tree=targetTree(this.world,this.player);
-    this.prompt.hidden=!object&&!tree;
-    if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
+    const object=nearestObject(this.scene,this.player);
+    const tree=targetTree(scene,this.player),portal=portalNear(scene,this.player);
+    this.prompt.hidden=!object&&!tree&&!portal;
+    if(portal)this.prompt.textContent="E · "+portal.label;
+    else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
     else if(object)this.prompt.textContent="E · "+(object.type==="sign"?"Read sign":object.type==="npc"?"Talk":object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
     else if(tree)this.prompt.textContent="T · Equip hatchet";

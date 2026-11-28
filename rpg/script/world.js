@@ -1,8 +1,13 @@
+import { createHouse } from "./house.js";
 import { loadSkillSettings } from "./skill-config.js";
 import { loadTreeTypes } from "./tree-config.js";
 import { initializeTrees } from "./tree-system.js";
 // World coordinates are pixels; JSON positions are tile indices.
 export const TERRAIN = {
+  "#": { name:"Interior wall",solid:true,speed:0 },
+  ".": { name:"Wooden floor",solid:false,speed:1 },
+  b: { name:"Bed",solid:true,speed:0 },
+  D: { name:"Doorway",solid:false,speed:1 },
   G: { name:"Grass", solid:false, speed:1 },
   P: { name:"Path", solid:false, speed:1.08 },
   W: { name:"Deep water", solid:true, speed:0 },
@@ -21,26 +26,29 @@ async function readJson(url) {
   return response.json();
 }
 export async function loadWorld() {
-  const [map,farm,items,types,skillSettings] = await Promise.all([
+  const [map,farm,items,types,skillSettings,house] = await Promise.all([
     readJson(new URL("../json/maps/willowfin.json",import.meta.url)),
     readJson(new URL("../json/maps/farm.json",import.meta.url)),
     readJson(new URL("../json/items.json",import.meta.url)),
     loadTreeTypes(),
-    loadSkillSettings()
+    loadSkillSettings(),
+    readJson(new URL("../json/maps/house.json",import.meta.url))
   ]);
   for (const region of [map,farm]) {
     if (!region.tiles.every(row=>row.length===region.width) || region.tiles.length!==region.height) throw new Error("Invalid map dimensions");
   }
   if (map.width!==farm.width || map.tileSize!==farm.tileSize) throw new Error("Incompatible region dimensions");
   // The farm is directly north. Shift the original village's tile coordinates by its height.
-  return initializeTrees({
-    ...map, items, skillSettings, height:map.height+farm.height,
+  const world=initializeTrees({
+    ...map, id:"outside", items, skillSettings, portals:farm.portals??[],houseReturn:farm.houseReturn, height:map.height+farm.height,
     tiles:[...farm.tiles,...map.tiles],
     spawn:{...map.spawn,y:map.spawn.y+farm.height},
     regions:[{name:farm.name,startY:0,endY:farm.height},{name:map.name,startY:farm.height,endY:farm.height+map.height}],
     buildings:[...farm.buildings],
     objects:[...farm.objects,...map.objects.map(object=>({...object,y:object.y+farm.height}))].map(object=>({...object,collected:false}))
   },types);
+  world.house=createHouse(house,world);
+  return world;
 }
 export function tileAt(world,x,y) {
   return world.tiles[Math.floor(y/world.tileSize)]?.[Math.floor(x/world.tileSize)] ?? "W";

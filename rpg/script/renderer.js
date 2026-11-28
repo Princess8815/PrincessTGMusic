@@ -22,7 +22,7 @@ export class WorldRenderer {
     const cameraX=mapW>w?Math.max(0,Math.min(mapW-w,player.x-w/2)):(mapW-w)/2;
     const cameraY=mapH>h?Math.max(0,Math.min(mapH-h,player.y-h/2)):(mapH-h)/2;
     c.setTransform(this.dpr,0,0,this.dpr,0,0);
-    c.fillStyle="#355f55";c.fillRect(0,0,w,h);
+    c.fillStyle=world.id==="house"?"#292b32":"#355f55";c.fillRect(0,0,w,h);
     c.save();c.translate(-cameraX,-cameraY);
     const x0=Math.max(0,Math.floor(cameraX/t)-1),x1=Math.min(world.width-1,Math.ceil((cameraX+w)/t)+1);
     const y0=Math.max(0,Math.floor(cameraY/t)-1),y1=Math.min(world.height-1,Math.ceil((cameraY+h)/t)+1);
@@ -32,6 +32,9 @@ export class WorldRenderer {
       const tree=world.treeByTile?.[tile];
       if(tree)foreground.push({y:(y+.8)*t,draw:()=>this.drawTree(c,tree,x*t,y*t,t,x,y)});
       else if (["H","R","S"].includes(tile)) foreground.push({y:(y+.8)*t,draw:()=>this.drawObstacle(c,x*t,y*t,t,tile,x,y)});
+    }
+    for(const furniture of world.furniture||[]){
+      if(furniture.type==="bed")foreground.push({y:(furniture.y+furniture.height)*t,draw:()=>this.drawBed(c,furniture,t)});
     }
     for(const building of world.buildings||[]) {
       foreground.push({y:(building.y+building.height)*t,draw:()=>this.drawFarmhouse(c,building,t)});
@@ -53,6 +56,7 @@ export class WorldRenderer {
   }
   drawGround(c,world,x,y,t,tile,time) {
     const px=x*t,py=y*t;
+    if(world.id==="house"){this.drawHouseTile(c,px,py,t,tile,x,y);return;}
     c.fillStyle=COLORS[tile]||COLORS.G;c.fillRect(px,py,t+.5,t+.5);
     if(tile==="W") {
       for(let i=0;i<3;i++){const ox=(noise(x,y,i)*25+time*8)%30;line(c,px+ox,py+9+i*13,px+ox+12,py+9+i*13,"#8cc3c8",1.4);}
@@ -74,6 +78,42 @@ export class WorldRenderer {
       for(let i=0;i<5;i++){let a=px+4+noise(x,y,i+3)*40,b=py+4+noise(x,y,i+18)*40;line(c,a,b,a+2,b-4,"#719d65",1.3);}
       if(noise(x,y,42)>.85){ellipse(c,px+15,py+31,3,3,"#f7da88");ellipse(c,px+15,py+31,1.2,1.2,"#dc9a59");}
     }
+  }
+  drawHouseTile(c,x,y,t,tile,tx,ty){
+    // Warm plank floor with a visible 10x10 grid, solid outer walls and a door.
+    if(tile==="#"){
+      c.fillStyle="#80634f";c.fillRect(x,y,t+.5,t+.5);
+      c.fillStyle="#b99473";c.fillRect(x+2,y+2,t-4,t-9);
+      line(c,x+2,y+t-8,x+t-2,y+t-8,"#654c40",3);
+      line(c,x+t*.5,y+3,x+t*.5,y+t-9,"#9b775d",1);
+      if(ty===0&&(tx===3||tx===7)){
+        round(c,x+6,y+6,t-12,t-15,3,"#634d42");
+        round(c,x+9,y+9,t-18,t-21,2,"#b7dce0");
+        line(c,x+t/2,y+9,x+t/2,y+t-12,"#8b6a53",2);
+      }
+      return;
+    }
+    c.fillStyle=(tx+ty)%2?"#c9a77d":"#d2b289";c.fillRect(x,y,t+.5,t+.5);
+    for(let k=1;k<4;k++)line(c,x+1,y+k*t/4,x+t-1,y+k*t/4,"#b99570",.8);
+    c.strokeStyle="#98765766";c.lineWidth=1;c.strokeRect(x+.5,y+.5,t-1,t-1);
+    if(tile==="D"){
+      round(c,x+2,y+2,t-4,t-4,3,"#725849");
+      round(c,x+6,y+5,t-12,t-10,3,"#a8bfa4");
+      line(c,x+8,y+t-8,x+t-8,y+t-8,"#ead6aa",2);
+      c.fillStyle="#f3e2bc";c.font="bold 18px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("↓",x+t/2,y+t/2);
+    }
+  }
+  drawBed(c,b,t){
+    const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
+    // Furniture footprint is exactly one tile wide by two tiles tall.
+    round(c,x+3,y+3,w-6,h-5,5,"#815f4b");
+    round(c,x+5,y+9,w-10,h-15,5,"#f5e7d3");
+    round(c,x+9,y+13,w-18,19,5,"#fff6ed");
+    round(c,x+6,y+36,w-12,h-42,5,"#d483a2");
+    round(c,x+6,y+36,w-12,9,3,"#f3b5c8");
+    for(let i=0;i<3;i++)line(c,x+10,y+52+i*12,x+w-10,y+52+i*12,"#ba6b8b",1);
+    round(c,x+3,y+2,w-6,8,3,"#9a7659");
+    round(c,x+3,y+h-7,w-6,5,2,"#9a7659");
   }
   drawObstacle(c,x,y,t,tile,tx,ty) {
     const mx=x+t/2,my=y+t/2;
@@ -118,7 +158,7 @@ export class WorldRenderer {
   drawFarmhouse(c,b,t) {
     const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
     const mid=x+w/2,base=y+h;
-    // A single building covers its full collision footprint; the doorway is decorative.
+    // A single building covers its full collision footprint; the doorway leads to the separate house interior.
     ellipse(c,mid,base-4,w*.52,16,"#345b4e55");
     round(c,x+8,y+35,w-16,h-40,8,"#e8c8a0");
     c.fillStyle="#a47e55";c.fillRect(x+12,base-13,w-24,7);
@@ -136,7 +176,7 @@ export class WorldRenderer {
     round(c,mid-16,base-49,32,43,5,"#5a8674");
     ellipse(c,mid+11,base-24,3,3,"#f6d47c");
     round(c,mid-29,base-5,58,10,3,"#baa18a");
-    // Door nameplate is visual only; no interaction is registered.
+    // Door nameplate aligns with the exterior portal.
     round(c,mid-41,y+52,82,17,4,"#8c674e");c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff0cf";c.fillText(b.label,mid,y+60.5);
   }
   drawObject(c,world,o,p,time) {

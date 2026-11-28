@@ -38,5 +38,18 @@
       "label": "Your House"
     }
   ],
-  "objects": []
+  "objects": [],
+  "portals": [
+    {
+      "id": "house-entry",
+      "x": 14.5,
+      "y": 7,
+      "target": "house",
+      "label": "Enter house"
+    }
+  ],
+  "houseReturn": {
+    "x": 14.5,
+    "y": 7
+  }
 }

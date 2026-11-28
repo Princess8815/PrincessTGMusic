@@ -1,0 +1,42 @@
+{
+  "id": "house",
+  "name": "Your House",
+  "width": 10,
+  "height": 10,
+  "tileSize": 48,
+  "tiles": [
+    "##########",
+    "#........#",
+    "#.b......#",
+    "#.b......#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#........#",
+    "#####D####"
+  ],
+  "spawn": {
+    "x": 5,
+    "y": 8
+  },
+  "furniture": [
+    {
+      "id": "starter-bed",
+      "type": "bed",
+      "x": 2,
+      "y": 2,
+      "width": 1,
+      "height": 2
+    }
+  ],
+  "portals": [
+    {
+      "id": "house-exit",
+      "x": 5,
+      "y": 9,
+      "target": "outside",
+      "label": "Leave house"
+    }
+  ]
+}
