@@ -139,7 +139,7 @@ export class VillageGame {
   }
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
   paused() { return document.hidden||Boolean(document.querySelector("dialog[open]")); }
-  openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
+  openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipInspected(){
     if(!this.inventoryDialog.open)return;
     const i=this.inventory,s=i.slots[i.inspected],item=s&&this.world.items[s.id],slot=item?.equipmentSlot;
@@ -239,7 +239,7 @@ export class VillageGame {
     if(!object){this.notify(tree?"Equip a hatchet with T to cut this tree.":"Move closer to an object to interact.");return;}
     if(object.type==="service"){
       if(!buildingOpen(this.buildingHours,scene.id,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,scene.id,this.clock.minutes));return;}
-      this.clearKeys();if(this.servicesHUD.open(this.world.services[object.service],object.service))this.audio.playEffect("open");return;
+      this.clearKeys();if((this.productionHUD.feedback="",this.servicesHUD.open(this.world.services[object.service],object.service)))this.audio.playEffect("open");return;
     }
     if(object.type==="npc"){
       this.clearKeys();if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;

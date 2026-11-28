@@ -1546,15 +1546,24 @@
     <h2>Axolotl RPG · Item Catalogue</h2>
     <p id="rpg-items-status" role="status">Verifying staff access…</p>
     <div id="rpg-items-content" hidden>
-      <p>Read-only list of every defined inventory item. Changes to the game's item JSON automatically appear here after refresh.</p>
+      <p>Browse items by category and configure how each item is produced. Recipes apply to new game sessions.</p>
       <div class="rpg-item-filters">
         <label>Search items<input id="rpg-item-search" type="search" placeholder="Name, ID, category or source"></label>
-        <label>Category<select id="rpg-item-category"><option value="">All categories</option></select></label>
+        
         <label>Status<select id="rpg-item-status-filter"><option value="">All statuses</option></select></label>
         <button id="rpg-item-refresh" type="button">Refresh</button>
       </div>
-      <p id="rpg-item-count" role="status"></p>
-      <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Item</th><th scope="col">ID</th><th scope="col">Category</th><th scope="col">Source</th><th scope="col">Status</th></tr></thead><tbody id="rpg-item-rows"></tbody></table></div>
+      <nav id="rpg-item-tabs" class="rpg-admin-tabs rpg-item-category-tabs" aria-label="Item categories"></nav><p id="rpg-item-count" role="status"></p>
+      <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Item</th><th scope="col">ID</th><th scope="col">Category</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Creates with</th><th scope="col">Recipe</th></tr></thead><tbody id="rpg-item-rows"></tbody></table></div>
+      <section id="rpg-recipe-editor" hidden>
+        <h3 id="rpg-recipe-title">Edit recipe</h3>
+        <form id="rpg-recipe-form">
+          <div class="rpg-item-filters"><label>Production skill<select id="rpg-recipe-skill"><option value="">No recipe</option><option value="crafting">Crafting</option><option value="fletching">Fletching</option><option value="smithing">Smithing (anvil)</option><option value="smelting">Smelting (Smithing XP)</option></select></label><label>Required level<input type="number" id="rpg-recipe-level" min="1" max="1000" required></label><label>XP<input type="number" id="rpg-recipe-xp" min="0" max="1000000" required></label><label>Output quantity<input type="number" id="rpg-recipe-output" min="1" max="99" required></label></div>
+          <h4>Consumed ingredients</h4><div id="rpg-recipe-ingredients"></div><button type="button" id="rpg-recipe-add-ingredient">Add ingredient</button>
+          <h4>Reusable required items</h4><div id="rpg-recipe-tools"></div><button type="button" id="rpg-recipe-add-tool">Add required item</button>
+          <p id="rpg-recipe-result" role="status"></p><button type="submit" id="rpg-recipe-save">Save recipe</button> <button type="button" id="rpg-recipe-cancel">Close</button>
+        </form>
+      </section>
     </div>
   </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-trees" role="tabpanel" aria-labelledby="rpg-admin-tab-trees" hidden>

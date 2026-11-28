@@ -30,3 +30,5 @@
 
 /* Nested resource categories remain visually distinct from the main RPG tabs. */
 .rpg-resource-tabs{border-bottom:1px solid #8885;padding-bottom:.5rem;margin-bottom:.6rem;}.rpg-resource-tabs button{padding:.45rem .85rem;font-size:.9rem;}
+
+.rpg-item-category-tabs button[aria-pressed=true]{background:#4d3a73!important;color:white!important;border-color:#b5a0de!important;}#rpg-recipe-editor{margin-top:1rem;padding:1rem;border:1px solid #8886;border-radius:8px;}.rpg-recipe-ingredient{display:flex;gap:.5rem;align-items:center;margin:.4rem 0;flex-wrap:wrap;}.rpg-recipe-ingredient select{max-width:100%;flex:1 1 180px;}.rpg-recipe-ingredient input{width:6rem;}
