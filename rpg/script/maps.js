@@ -50,6 +50,7 @@ export class MapHUD{
    ctx.fillStyle=o.type==="npc"?"#f4d393":o.type==="sign"?"#795c3d":"#f7eee0";
    ctx.beginPath();ctx.arc((o.x+.5-b.x)*size,(o.y+.5-b.y)*size,Math.max(2,size*.14),0,Math.PI*2);ctx.fill();
   }
+  if(!overview)for(const e of w.enemies??[]){if(e.hp<=0||e.x/w.tileSize<b.x||e.x/w.tileSize>=b.x+b.width||e.y/w.tileSize<b.y||e.y/w.tileSize>=b.y+b.height)continue;ctx.fillStyle="#dc6271";ctx.beginPath();ctx.arc((e.x/w.tileSize-b.x)*size,(e.y/w.tileSize-b.y)*size,Math.max(2,size*.2),0,Math.PI*2);ctx.fill();}
   if(overview){
    for(const region of w.regions){
     ctx.strokeStyle="#fff1cc";ctx.lineWidth=1.5;ctx.strokeRect((region.startX??0)*size+.75,region.startY*size+.75,((region.endX??w.width)-(region.startX??0))*size-1.5,(region.endY-region.startY)*size-1.5);

@@ -36,3 +36,5 @@
 #rpg-item-stat-panel{border-top:1px solid #8886;margin-top:1.3rem;padding-top:1rem}.rpg-stat-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:.65rem}.rpg-stat-fields label{display:grid;gap:.3rem}.rpg-stat-fields input{width:100%;box-sizing:border-box}
 
 #rpg-bulk-stats{border:1px solid #8886;border-radius:8px;padding:.7rem;margin:.7rem 0}#rpg-bulk-preview{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.3rem}#rpg-bulk-preview p{margin:.2rem 0}#rpg-item-subtabs{margin:.4rem 0;padding-bottom:.5rem;border-bottom:1px solid #8886}
+
+#rpg-area-editor-canvas{display:block;width:auto;max-width:100%;height:auto;image-rendering:pixelated;border:1px solid #888;cursor:crosshair;margin:.7rem 0}#rpg-placement-list{max-height:250px;overflow:auto}#rpg-placement-list>div{display:flex;align-items:center;justify-content:space-between;padding:.25rem;border-bottom:1px solid #8884}#rpg-monster-fields{margin:.7rem 0}

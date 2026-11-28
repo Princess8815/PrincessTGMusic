@@ -40,6 +40,8 @@
   <script type="module" src="../rpg/script/admin-xp-event.js"></script>
   <script type="module" src="../rpg/script/admin-building-hours.js"></script>
   <script type="module" src="../rpg/script/admin-tabs.js"></script>
+  <script type="module" src="../rpg/script/admin-monsters.js"></script>
+  <script type="module" src="../rpg/script/admin-areas.js"></script>
   <link rel="stylesheet" href="../rpg/styles/admin-items.css">
   <script type="module" src="../script/admin-starlight.js"></script><link rel="stylesheet" href="../styles/starlight.css">
   <script type="module" src="../script/admin-code.js"></script>
@@ -1541,7 +1543,21 @@
     <button type="button" id="rpg-admin-tab-skills" role="tab" aria-controls="rpg-admin-panel-skills" aria-selected="false" tabindex="-1" data-rpg-admin-tab="skills">Skills &amp; XP</button>
     <button type="button" id="rpg-admin-tab-events" role="tab" aria-controls="rpg-admin-panel-events" aria-selected="false" tabindex="-1" data-rpg-admin-tab="events">XP Events</button>
     <button type="button" id="rpg-admin-tab-buildings" role="tab" aria-controls="rpg-admin-panel-buildings" aria-selected="false" tabindex="-1" data-rpg-admin-tab="buildings">Buildings</button>
+    <button type="button" id="rpg-admin-tab-monsters" role="tab" aria-controls="rpg-admin-panel-monsters" aria-selected="false" tabindex="-1" data-rpg-admin-tab="monsters">Monsters</button>
+    <button type="button" id="rpg-admin-tab-areas" role="tab" aria-controls="rpg-admin-panel-areas" aria-selected="false" tabindex="-1" data-rpg-admin-tab="areas">Areas & Maps</button>
   </nav>
+  <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-monsters" role="tabpanel" aria-labelledby="rpg-admin-tab-monsters" hidden>
+    <h2>Monster catalogue</h2><p id="rpg-monster-status" role="status">Select this tab to load.</p>
+    <div id="rpg-monster-content" hidden><div class="rpg-item-filters"><label>Monster<select id="rpg-monster-select"></select></label><button type="button" id="rpg-monster-new">New monster</button><button type="button" id="rpg-monster-refresh">Reload</button></div>
+    <form id="rpg-monster-form"><div class="rpg-stat-fields"><label>ID<input id="rpg-monster-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Name<input id="rpg-monster-name" required maxlength="40"></label><label>Appearance<select id="rpg-monster-appearance"></select></label><label>Color<input type="color" id="rpg-monster-color"></label></div><div id="rpg-monster-fields" class="rpg-stat-fields"></div><label><input type="checkbox" id="rpg-monster-aggressive"> Is aggressive (attacks nearby players)</label><p id="rpg-monster-level"></p><button type="submit">Save monster</button></form></div>
+  </div>
+  <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-areas" role="tabpanel" aria-labelledby="rpg-admin-tab-areas" hidden>
+    <h2>Area map editor</h2><p id="rpg-area-status" role="status">Select this tab to load.</p>
+    <div id="rpg-area-content" hidden><div class="rpg-item-filters"><label>Area<select id="rpg-area-select"></select></label><label>Place<select id="rpg-place-kind"><option value="enemy">Enemy</option><option value="item">Item pickup</option><option value="tree">Tree</option><option value="rock">Rock / ore</option><option value="remove">Remove added placement</option></select></label><label>Type<select id="rpg-place-id"></select></label><label>Quantity<input id="rpg-place-quantity" type="number" min="1" max="99" value="1"></label></div>
+    <p>Click a free tile to place the selected object. Existing map features are protected. Added placements are shown with a colored letter. Save the selected area to publish changes.</p>
+    <canvas id="rpg-area-editor-canvas" aria-label="Area tile grid"></canvas>
+    <div class="rpg-item-filters"><label>Tile X<input id="rpg-place-x" type="number" min="0" value="0"></label><label>Tile Y<input id="rpg-place-y" type="number" min="0" value="0"></label><button type="button" id="rpg-place-apply">Apply to tile</button><button type="button" id="rpg-area-save">Save area</button><button type="button" id="rpg-area-reload">Reload area data</button></div><p id="rpg-area-count"></p><div id="rpg-placement-list"></div></div>
+  </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-items" role="tabpanel" aria-labelledby="rpg-admin-tab-items">
     <h2>Axolotl RPG · Item Catalogue</h2>
     <p id="rpg-items-status" role="status">Verifying staff access…</p>

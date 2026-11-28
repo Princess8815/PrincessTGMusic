@@ -4,6 +4,45 @@ service cloud.firestore {
 
   match /databases/{database}/documents {
 
+    // Public monster definitions and area placements; only staff may change them.
+    match /rpgMonsters/{monsterId} {
+      function validMonster(s) {
+        return s is map
+          && s.keys().hasAll(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange'])
+          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange'])
+          && s.name is string && s.name.size() >= 1 && s.name.size() <= 40
+          && s.appearance in ['slime','beetle','spirit']
+          && s.color is string && s.color.matches('^#[0-9a-fA-F]{6}$')
+          && s.aggressive is bool
+          && s.attack is int && s.attack >= 1 && s.attack <= 1000
+          && s.strength is int && s.strength >= 1 && s.strength <= 1000
+          && s.defense is int && s.defense >= 1 && s.defense <= 1000
+          && s.maxHealth is int && s.maxHealth >= 1 && s.maxHealth <= 10000
+          && s.maxHit is int && s.maxHit >= 1 && s.maxHit <= 10000
+          && s.cooldown is int && s.cooldown >= 300 && s.cooldown <= 60000
+          && s.respawn is int && s.respawn >= 1000 && s.respawn <= 600000
+          && s.speed is int && s.speed >= 0 && s.speed <= 300
+          && s.aggroRange is int && s.aggroRange >= 48 && s.aggroRange <= 384;
+      }
+      allow get, list: if true;
+      allow create, update: if isStaff()
+        && monsterId.matches('^[a-z0-9_]{1,40}$')
+        && request.resource.data.keys().hasOnly(['stats','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && validMonster(request.resource.data.stats);
+      allow delete: if false;
+    }
+    match /rpgAreaPlacements/{areaId} {
+      allow get, list: if true;
+      allow create, update: if isStaff()
+        && areaId in ['farm','village','south','mines','slime-meadow','house','shop','blacksmith','forge','bank']
+        && request.resource.data.keys().hasOnly(['placements','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.placements is list
+        && request.resource.data.placements.size() <= 150;
+      allow delete: if false;
+    }
+
     // Staff-only equipment balance; public read for the game.
     match /rpgItemStats/{itemId} {
       function validStat(s,k,lo,hi) {
