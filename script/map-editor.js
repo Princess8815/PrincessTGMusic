@@ -1,4 +1,4 @@
-import {LIMITS,TERRAIN,key,grid,newMap,inside,cell,put,resize,line,rectangle,resolve,validate,encode,decode} from "./map-editor-core.mjs";
+import {LIMITS,TERRAIN,key,grid,newMap,inside,cell,put,resize,line,rectangle,resolve,validate,encode,decode,setSpecial,specialState,normalizeSpecial} from "./map-editor-core.mjs";
 const $=id=>document.getElementById(id);
 const svg=$("map-canvas"),viewport=$("viewport");
 const NS="http://www.w3.org/2000/svg";
@@ -42,19 +42,32 @@ function renderBoard(){
  for(const [k,c] of Object.entries(g.cells)){
   const [x,y]=k.split(",").map(Number);
   if(c.terrain||c.color)fragment.append(element("rect",{x,y,width:1,height:1,fill:c.color||TERRAIN[c.terrain]||TERRAIN.empty}));
-  if(c.memberOnly)fragment.append(element("rect",{x:x+.12,y:y+.12,width:.76,height:.76,fill:"none",stroke:"#d97706","stroke-width":.12,"stroke-dasharray":".15 .08"}));
+  
   if(c.child)fragment.append(element("rect",{x:x+.08,y:y+.08,width:.84,height:.84,rx:.08,fill:"none",stroke:"#7c3aed","stroke-width":.10}));
   if(c.label||c.entity||c.notes||c.exit){
    const mark=element("circle",{cx:x+.83,cy:y+.17,r:.10,fill:"#facc15",stroke:"#422006","stroke-width":.03});fragment.append(mark);
   }
-  if(c.label&&scale>=20){
-   const label=element("text",{x:x+.5,y:y+.58,"font-size":.21,"text-anchor":"middle",fill:"#182132","paint-order":"stroke",stroke:"#ffffff","stroke-width":.025});
-   label.textContent=c.label.length>9?c.label.slice(0,8)+"…":c.label;fragment.append(label);
+  if($("show-labels").checked&&scale>=26){
+   const label=element("text",{x:x+.5,y:y+.69,"font-size":.23,"text-anchor":"middle",fill:"#182132","paint-order":"stroke",stroke:"#ffffff","stroke-width":.025});
+   const name=c.label||c.terrain||"";label.textContent=name.length>9?name.slice(0,8)+"…":name;fragment.append(label);
   }
  }
  if($("show-grid").checked){
   const defs=element("defs"),pattern=element("pattern",{id:"cell-lines",width:1,height:1,patternUnits:"userSpaceOnUse"});
   pattern.append(element("path",{d:"M1 0H0V1",fill:"none",stroke:"#475569","stroke-opacity":.35,"stroke-width":.025}));defs.append(pattern);fragment.append(defs,element("rect",{width:g.width,height:g.height,fill:"url(#cell-lines)","pointer-events":"none"}));
+ }
+ // Draw gold above terrain and grid lines, with a soft halo and a crisp core.
+ for(const [k,c] of Object.entries(g.cells)){
+  const state=specialState(c);if(state==="none")continue;
+  const [x,y]=k.split(",").map(Number),attrs={x:x+.055,y:y+.055,width:.89,height:.89,rx:.09,fill:"none","pointer-events":"none"};
+  fragment.append(element("rect",{...attrs,stroke:"#ffbf00","stroke-width":.20,"stroke-opacity":.28}),element("rect",{...attrs,stroke:"#ffd54a","stroke-width":.10,"stroke-opacity":.85,...(state==="partial"?{"stroke-dasharray":".14 .10"}:{})}),element("rect",{...attrs,stroke:"#fff3b0","stroke-width":.035,...(state==="partial"?{"stroke-dasharray":".14 .10"}:{})}));
+ }
+ if($("show-coordinates").checked){
+  const step=Math.max(1,Math.ceil(24/scale));
+  for(let y=0;y<g.height;y+=step)for(let x=0;x<g.width;x+=step){
+   const t=element("text",{x:x+.5,y:y+.30,"font-size":Math.min(.28,10/scale),"font-weight":600,"text-anchor":"middle",fill:"#172033",stroke:"#fff","stroke-width":.035,"paint-order":"stroke","pointer-events":"none"});
+   t.textContent=x+","+y;fragment.append(t);
+  }
  }
  if(selected)fragment.append(element("rect",{x:selected[0]+.035,y:selected[1]+.035,width:.93,height:.93,fill:"none",stroke:"#2563eb","stroke-width":.09}));
  if(gesture&&["line","rectangle"].includes(gesture.tool)){
@@ -72,6 +85,9 @@ function inspector(){
  const c=cell(current(),...selected)||{};
  $("cell-terrain").value=c.terrain||"empty";for(const f of fields)$("cell-"+f).value=c[f]||"";
  $("cell-member-only").checked=c.memberOnly===true;
+ $("cell-member-only").indeterminate=specialState(c)==="partial";
+ $("special-hint").textContent=specialState(c)==="partial"?"Some attached cells are Special. Check to mark all.":"Gold glow = Special. Changes apply immediately to descendants.";
+ if(c.color)$("paint-color").value=c.color;
  $("cell-walkable").value=c.walkable===undefined?"":String(c.walkable);
  $("open-child").textContent=c.child?"Open attached grid: "+c.child.name:"Create attached grid";
  $("delete-child").disabled=!c.child;
@@ -84,10 +100,11 @@ function renderAll(){
 for(const [id,target,prop] of [["project-name","map","name"],["project-notes","map","notes"],["grid-name","grid","name"],["grid-notes","grid","notes"]]){
  $(id).onchange=()=>change(()=>{(target==="map"?map:current())[prop]=$(id).value;});
 }
-$("resize-grid").onclick=()=>change(()=>{resize(current(),Number($("grid-width").value),Number($("grid-height").value));if(selected&&!inside(current(),...selected))selected=null;});
+$("resize-grid").onclick=()=>change(()=>{resize(current(),Number($("grid-width").value),Number($("grid-height").value));normalizeSpecial(map);if(selected&&!inside(current(),...selected))selected=null;});
+$("cell-member-only").onchange=()=>{if(selected){const checked=$("cell-member-only").checked;change(()=>setSpecial(map,path,...selected,checked));}};
 $("apply-cell").onclick=()=>{if(!selected)return;change(()=>{
  const patch={terrain:$("cell-terrain").value};for(const f of fields)patch[f]=$("cell-"+f).value;
- patch.memberOnly=$("cell-member-only").checked?true:undefined;
+ 
  const w=$("cell-walkable").value;patch.walkable=w===""?undefined:w==="true";
  if(patch.terrain!=="custom")patch.color=undefined;else patch.color=$("paint-color").value;
  put(current(),...selected,patch);
@@ -97,17 +114,17 @@ function openChild(){
  const k=key(...selected),c=cell(current(),...selected);
  if(c?.child){navigate([...path,k]);return;}
  if(path.length>=LIMITS.depth){status("Maximum nesting depth reached.");return;}
- change(()=>{put(current(),...selected,{child:grid(c?.label||"Cell "+k,Number($("child-width").value),Number($("child-height").value))});path.push(k);selected=null;});
+ change(()=>{put(current(),...selected,{child:grid(c?.label||"Cell "+k,Number($("child-width").value),Number($("child-height").value))});if(c?.memberOnly)normalizeSpecial(map);path.push(k);selected=null;});
 }
 $("open-child").onclick=openChild;
 $("delete-child").onclick=()=>{if(selected&&cell(current(),...selected)?.child&&confirm("Delete this attached grid and all its descendants?"))change(()=>put(current(),...selected,{child:undefined}));};
-$("clear-cell").onclick=()=>{if(selected&&confirm("Clear terrain and information? Attached grids will be preserved."))change(()=>{const g=current(),k=key(...selected),child=g.cells[k]?.child;delete g.cells[k];if(child)put(g,...selected,{child});});};
+$("clear-cell").onclick=()=>{if(selected&&confirm("Clear terrain and information? Attached grids will be preserved."))change(()=>{const g=current(),k=key(...selected),child=g.cells[k]?.child;setSpecial(map,path,...selected,false);delete g.cells[k];if(child)put(g,...selected,{child});});};
 for(const [name,color] of Object.entries(TERRAIN)){
  const option=document.createElement("option");option.value=name;option.textContent=name;$("cell-terrain").append(option);
  const b=document.createElement("button");b.type="button";b.textContent=name;b.className="ptgm-swatch";b.style.setProperty("--swatch",color);b.setAttribute("aria-pressed",String(name===terrain));
  b.onclick=()=>{terrain=name;for(const el of $("terrain-palette").children)el.setAttribute("aria-pressed",String(el===b));if($("tool").value==="select")$("tool").value="brush";};$("terrain-palette").append(b);
 }
-$("view-zoom").oninput=renderBoard;$("show-grid").onchange=renderBoard;
+$("view-zoom").oninput=renderBoard;$("show-grid").onchange=renderBoard;$("show-coordinates").onchange=renderBoard;$("show-labels").onchange=renderBoard;
 $("fit-grid").onclick=()=>{const g=current();$("view-zoom").value=Math.max(4,Math.min(80,Math.floor(Math.min(viewport.clientWidth/g.width,viewport.clientHeight/g.height))));renderBoard();};
 function point(e){
  const r=svg.getBoundingClientRect(),g=current(),x=Math.floor((e.clientX-r.left)*g.width/r.width),y=Math.floor((e.clientY-r.top)*g.height/r.height);
