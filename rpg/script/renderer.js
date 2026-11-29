@@ -23,18 +23,18 @@ export class WorldRenderer {
     const c=this.ctx,t=world.tileSize,w=this.width,h=this.height;
     const mapW=world.width*t,mapH=world.height*t;
     // Keep the player in view; center a map smaller than the viewport.
-    const cameraX=mapW>w?Math.max(0,Math.min(mapW-w,player.x-w/2)):(mapW-w)/2;
-    const cameraY=mapH>h?Math.max(0,Math.min(mapH-h,player.y-h/2)):(mapH-h)/2;
+    const cameraX=world.visualTile?player.x-w/2:mapW>w?Math.max(0,Math.min(mapW-w,player.x-w/2)):(mapW-w)/2;
+    const cameraY=world.visualTile?player.y-h/2:mapH>h?Math.max(0,Math.min(mapH-h,player.y-h/2)):(mapH-h)/2;
     c.setTransform(this.dpr,0,0,this.dpr,0,0);
     c.fillStyle=world.id!=="outside"?"#292b32":"#355f55";c.fillRect(0,0,w,h);
     c.save();c.translate(-cameraX,-cameraY);
-    const x0=Math.max(0,Math.floor(cameraX/t)-1),x1=Math.min(world.width-1,Math.ceil((cameraX+w)/t)+1);
-    const y0=Math.max(0,Math.floor(cameraY/t)-1),y1=Math.min(world.height-1,Math.ceil((cameraY+h)/t)+1);
+    const x0=world.visualTile?Math.floor(cameraX/t)-1:Math.max(0,Math.floor(cameraX/t)-1),x1=world.visualTile?Math.ceil((cameraX+w)/t)+1:Math.min(world.width-1,Math.ceil((cameraX+w)/t)+1);
+    const y0=world.visualTile?Math.floor(cameraY/t)-1:Math.max(0,Math.floor(cameraY/t)-1),y1=world.visualTile?Math.ceil((cameraY+h)/t)+1:Math.min(world.height-1,Math.ceil((cameraY+h)/t)+1);
     const foreground=[];
     const visible=(x,y,pad=t*3)=>x>=cameraX-pad&&x<=cameraX+w+pad&&y>=cameraY-pad&&y<=cameraY+h+pad;
     const visibleRect=o=>o.x*t<=cameraX+w+3*t&&(o.x+(o.width??1))*t>=cameraX-3*t&&o.y*t<=cameraY+h+3*t&&(o.y+(o.height??1))*t>=cameraY-3*t;
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-      const tile=world.tiles[y][x]; this.drawGround(c,world,x,y,t,tile,time);drawFarmTile(c,world,x,y,t);
+      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; this.drawGround(c,world,x,y,t,tile,time);drawFarmTile(c,world,x,y,t);
       const tree=world.treeByTile?.[tile];
       const rock=world.rockByTile?.[tile];
       if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
