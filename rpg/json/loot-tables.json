@@ -50,5 +50,43 @@
         "conditions": []
       }
     ]
+  },
+  "cellar_rat": {
+    "name": "Cellar rat loot",
+    "rolls": 1,
+    "entries": [
+      {
+        "item": "rat_meat",
+        "min": 1,
+        "max": 1,
+        "weight": 1,
+        "guaranteed": true,
+        "conditions": []
+      },
+      {
+        "item": "bones",
+        "min": 1,
+        "max": 1,
+        "weight": 1,
+        "guaranteed": true,
+        "conditions": []
+      },
+      {
+        "item": "coin",
+        "min": 1,
+        "max": 3,
+        "weight": 20,
+        "guaranteed": false,
+        "conditions": []
+      },
+      {
+        "item": "",
+        "min": 1,
+        "max": 1,
+        "weight": 80,
+        "guaranteed": false,
+        "conditions": []
+      }
+    ]
   }
 }
