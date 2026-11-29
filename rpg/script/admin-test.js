@@ -8,10 +8,11 @@ export class AdminTestMode{
     this.game=game;this.allowed=false;this.busy=false;
     this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");
     this.skill=$("rpg-test-skill");this.level=$("rpg-test-level");this.apply=$("rpg-test-apply");
-    this.status=$("rpg-test-status");this.banner=$("rpg-test-banner");
+    this.heal=$("rpg-test-heal");this.status=$("rpg-test-status");this.banner=$("rpg-test-banner");
     for(const def of SKILLS){const option=document.createElement("option");option.value=def.id;option.textContent=def.name;this.skill.append(option);}
     this.skill.addEventListener("change",()=>this.readLevel());
     this.toggle.addEventListener("click",()=>void this.switchMode());
+    this.heal.addEventListener("click",()=>void this.restoreHealth());
     this.form.addEventListener("submit",event=>{event.preventDefault();void this.setLevel();});
     watchStaffRole(role=>{
       this.allowed=role===true;
@@ -28,6 +29,7 @@ export class AdminTestMode{
     this.banner.hidden=!test;
     this.controls.hidden=!this.allowed||!g.player;
     this.form.hidden=!this.allowed||!test;
+    this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;
     this.toggle.textContent=test?"Disable test mode / return to live character":"Enable admin test mode";
     this.toggle.disabled=this.busy;this.apply.disabled=this.busy;this.skill.disabled=this.busy;this.level.disabled=this.busy;
     if(test&&!this.busy)this.readLevel();
@@ -53,6 +55,21 @@ export class AdminTestMode{
       // Stop all subsequent writes before reload; SaveManager never changes its target in-place.
       s.blocked=true;s.stop();location.reload();
     }catch(e){this.status.textContent=e.message||"Could not switch characters.";}
+    finally{this.busy=false;this.refresh();}
+  }
+  async restoreHealth(){
+    const g=this.game,s=g.saves;
+    if(this.busy||!s?.testMode||!this.canUse(s))return;
+    this.busy=true;this.refresh();
+    try{
+      if(!await verifyStaff()||!this.canUse(s)||!s.testMode)throw Error("Administrator test access required.");
+      await s.pending;
+      if(!this.canUse(s)||!s.testMode)throw Error("Test save unavailable.");
+      const stats=g.player.stats;stats.health=stats.maxHealth;
+      g.vitals.render(stats);g.notify("Test health restored to "+stats.maxHealth+" HP.");
+      const saved=await s.save();
+      this.status.textContent=saved?"Full health restored. Test progress saved.":"Full health restored; test save failed.";
+    }catch(e){this.status.textContent=e.message||"Could not restore health.";}
     finally{this.busy=false;this.refresh();}
   }
   async setLevel(){
