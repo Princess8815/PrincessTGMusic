@@ -42,6 +42,7 @@
     <footer><span id="version-label">Alpha 0.01</span><span>PrincessTGCreations</span></footer>
   </main>
   <section id="game-screen" class="game-screen" aria-label="Axolotl RPG gameplay" hidden>
+    <button id="rpg-minimap-button" type="button" aria-label="Open map"><canvas id="rpg-minimap" width="144" height="144" aria-label="Local minimap"></canvas></button>
     <canvas id="world-canvas" tabindex="0" aria-label="Top-down village map. Use WASD or arrow keys to move, E to interact, T to switch tools, I for inventory, K for skills, M for maps."></canvas>
     <header class="game-hud">
       <div class="game-hud-left">
@@ -129,7 +130,8 @@
   <dialog id="map-dialog" class="game-dialog rpg-map-dialog" aria-labelledby="rpg-map-title">
     <div class="inventory-header">
 <h2 id="rpg-map-title">Area map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
-    <div class="rpg-map-tabs" role="group" aria-label="Map type"><button type="button" id="rpg-area-map" aria-pressed="true">Area map</button><button type="button" id="rpg-world-map" aria-pressed="false">World map</button></div>
+    <div class="rpg-map-tabs" role="group" aria-label="Map type"><button type="button" id="rpg-area-map" aria-pressed="true">Area map</button><button type="button" id="rpg-nearby-map" aria-pressed="false">Nearby 3×3</button><button type="button" id="rpg-world-map" aria-pressed="false">World map</button></div>
+    <p id="rpg-atlas-selection" role="status"></p><button type="button" id="rpg-atlas-travel" hidden>Explore selected area</button><button type="button" id="rpg-atlas-return" hidden>Return to Willowfin</button>
     <div class="rpg-map-stage"><canvas id="rpg-map-canvas" role="img" aria-label="RPG map"></canvas></div>
     <p id="rpg-map-caption" class="inventory-help"></p>
   </dialog>
