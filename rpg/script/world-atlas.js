@@ -30,6 +30,16 @@ for(const k of memberRegions){const [x,y]=k.split(",").map(Number);for(let j=0;j
 for(const [k,v] of Object.entries(data.areaSpecial)){const n=parseInt(k,36),x=n%32,y=Math.floor(n/32);for(const j of v){const i=Number(j);areaOutline.add(key(x*3+i%3,y*3+Math.floor(i/3)));}}
 export const memberAreas=enclosedSpecial(SIZE,SIZE,areaOutline);
 const willowNames=["Fernwood","Willowfin Farm","Gilded Grove","Willowfin Mines","Willowfin Village","Slime Meadow","Southwest water","South Willowfin","Moonmere Lake"];
+// Six launch destinations, spread along the free northern, western, eastern and southern routes.
+export const LODESTONES=[
+ {id:"willowfin",name:"Willowfin",x:49,y:49,localX:35,localY:35,home:true},
+ {id:"northwind",name:"Northwind Trail",x:49,y:45},
+ {id:"fernreach",name:"Fernreach Woods",x:46,y:46},
+ {id:"westmarch",name:"Westmarch Road",x:45,y:49},
+ {id:"frostway",name:"Frostway",x:52,y:50},
+ {id:"southwatch",name:"Southwatch",x:49,y:54}
+];
+const launchRoutes=new Set(["49,47","49,46","49,45","48,46","47,46","46,46","47,49","46,49","45,49","51,49","52,49","52,50","51,50","49,51","49,52","49,53","49,54","50,51","50,52","51,51","47,47","46,47"]);
 export function areaInfo(x,y){
  if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=SIZE||y>=SIZE)return null;
  const rx=Math.floor(x/3),ry=Math.floor(y/3),region=regionInfo(rx,ry),i=y%3*3+x%3,delta=overrides.get(ry*32+rx)||"";
@@ -38,8 +48,9 @@ export function areaInfo(x,y){
  if(home)terrain=["f","g","f","r","g","g","w","i","g"][i];
  const memberOnly=memberAreas.has(key(x,y));
  const distance=Math.max(Math.abs(x-49),Math.abs(y-49));
- const quest= !home&&distance===3 ? "fishermens_lost_rod":null;
- return {x,y,rx,ry,terrain,home,name:home?willowNames[i]:names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&distance>3};
+ const launch=launchRoutes.has(key(x,y));
+ const quest= !home&&!launch&&distance===3 ? "fishermens_lost_rod":null;
+ return {x,y,rx,ry,terrain,home,name:home?willowNames[i]:names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
 }
 export function access(a,player){
  if(!a)return "World boundary";
