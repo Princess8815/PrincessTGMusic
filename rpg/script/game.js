@@ -1,6 +1,8 @@
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js";
 import {QuestLog} from "./quest-log.js";
 import {MobileControls} from "./mobile-controls.js";
+import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
+import {wateringCanSource} from "./watering-can-art.js";
 import {Guides} from "./guides.js";
 import {sleepTransition} from "./day-transition.js";
 import {DUNGEON_ID,questState,resetDungeon,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
@@ -257,6 +259,7 @@ export class VillageGame {
   renderWater(){
     const meter=document.getElementById("rpg-water-meter"),tool=this.player?.tool,active=tool?.toolType==="watering_can";meter.hidden=!active;if(!active)return;
     const value=Math.max(0,Math.min(tool.capacity,this.waterSupply?.[this.tools.currentId]??0)),bar=document.getElementById("rpg-water-level"),label=document.getElementById("rpg-water-count");
+    const src=wateringCanSource(tool,value);if(this.tools.icon.getAttribute("src")!==src){this.tools.icon.src=src;this.tools.icon.hidden=false;this.tools.fallback.hidden=true;}
     bar.max=tool.capacity;bar.value=value;const text=value+"/"+tool.capacity;if(label.textContent!==text)label.textContent=text;
   }
   async sleep(reason="sleep"){
@@ -396,8 +399,8 @@ export class VillageGame {
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
     else if(priorityFarmPlot(this))this.prompt.textContent=farm;
     else if(fire)this.prompt.textContent="E · Cook at fire";
-    else if(farm)this.prompt.textContent=farm;
     else if(fishing)this.prompt.textContent="E · Fish ("+nearbyWater(scene,this.player).type+")";
+    else if(farm)this.prompt.textContent=farm;
     else if(rock)this.prompt.textContent=rockRestriction(this.player,rock)||(this.player.tool?.toolType==="pickaxe"?"E · Mine "+rock.name+" ("+rock.remaining+"/"+rock.maxHardness+")":"T · Equip pickaxe");
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
@@ -407,7 +410,9 @@ export class VillageGame {
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?"Browse collectibles":object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="T · Equip hatchet";
-    if(!this.prompt.hidden){const key=this.mobile.touch?"Tap Interact":keyLabel(this.controls.keys.interact),tool=this.mobile.touch?"Select tool":keyLabel(this.controls.keys.tool);this.prompt.textContent=this.prompt.textContent.replace(/^(E|T) ·/,(_,prefix)=>(prefix==="E"?key:tool)+" ·");}
+    const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal));
+    updateActionIndicator(document.getElementById("mobile-interact"),action,this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact));
+    this.prompt.hidden=true;
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;
     if(event.active){const label=eventLabel(this.xpEvent);if(this.eventBadge.textContent!==label)this.eventBadge.textContent=label;}

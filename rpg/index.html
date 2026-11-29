@@ -63,14 +63,14 @@
       <div id="rpg-game-actions" class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
     </header>
     <div id="rpg-touch-stick" class="rpg-touch-stick" aria-hidden="true" hidden><span></span></div>
-    <div class="mobile-only mobile-action-controls" aria-label="Touch gameplay controls"><button type="button" id="mobile-food" aria-label="Quick eat">Food</button><button type="button" id="mobile-use">Use item</button><button type="button" id="mobile-interact" aria-label="Interact or attack">Interact / Attack</button></div>
+    <div class="mobile-only mobile-action-controls" aria-label="Touch gameplay controls"><button type="button" id="mobile-food" aria-label="Quick eat">Food</button><button type="button" id="mobile-use">Use item</button></div>
     <div id="dummy-damage" class="dummy-damage" role="status" hidden></div>
     <aside id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden><h3>Dungeon loot</h3><div class="dungeon-hud-times"><span>Time <strong id="dungeon-run-time">0:00.00</strong></span><span>Best <strong id="dungeon-best-time">No record</strong></span></div><p id="dungeon-loot" class="dungeon-loot"></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard loot</button></aside>
     <section id="combat-status" class="combat-status" hidden><strong id="combat-label"></strong><progress id="combat-cooldown" max="1" value="0"></progress><small id="combat-hint">Weapon cooldown</small></section>
     <section id="work-progress" class="work-progress" aria-label="Production progress" hidden><strong id="work-label"></strong><progress id="work-bar" max="1" value="0"></progress><small>Move to cancel</small><button type="button" id="work-stop">Stop</button></section>
     <div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div>
     <div id="rpg-day-transition" class="rpg-day-transition" role="status" aria-live="polite" hidden><div class="day-transition-card"><p class="day-moon" aria-hidden="true">☾</p><p id="rpg-old-day"></p><p class="day-arrow" aria-hidden="true">↓</p><strong id="rpg-new-day"></strong><p id="rpg-day-status"></p></div></div>
-    <div id="interaction-prompt" class="interaction-prompt" hidden></div>
+    <div id="interaction-prompt" hidden aria-hidden="true"></div>
     <div class="game-bottom">
       <p class="game-controls" hidden></p>
       <div class="equipment-bar">
@@ -81,10 +81,9 @@
         </button>
         <div id="rpg-water-meter" class="rpg-water-meter" hidden><progress id="rpg-water-level" max="1" value="0" aria-label="Water remaining"></progress><span id="rpg-water-count"></span></div>
         <div id="inventory-bar" class="inventory-bar" role="group" aria-label="Inventory, ten slots"></div>
+        <button type="button" id="mobile-interact" class="interact-indicator" data-kind="idle" disabled aria-label="No interaction available" title="No interaction available"><span class="interact-circle"><span class="interact-symbol" aria-hidden="true"></span></span><span class="interact-key">E</span></button>
       </div>
-      <button type="button" id="quick-food" class="quick-food">Food (Space)</button>
-      <div class="active-tool-menu"><p id="equipped-tool" class="equipped-tool" aria-live="polite">Equipped tool: Rusty Sword</p><label>Tool <select id="rpg-tool-select" aria-label="Choose active tool"></select></label></div>
-      <p id="selected-item" class="selected-item" aria-live="polite">Empty slot</p>
+      <div class="hotbar-utilities"><button type="button" id="quick-food" class="quick-food">Food (Space)</button><div class="active-tool-menu"><p id="equipped-tool" hidden></p><label><select id="rpg-tool-select" aria-label="Choose active tool"></select></label></div><p id="selected-item" class="selected-item" aria-live="polite">Empty slot</p></div>
     </div>
     <div id="game-loading" class="game-loading" hidden><p id="game-loading-message">Loading village…</p><button type="button" id="retry-game">Retry</button></div>
   </section>

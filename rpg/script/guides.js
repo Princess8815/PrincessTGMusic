@@ -4,7 +4,7 @@ export function restoreGuides(raw){return Array.isArray(raw)?[...new Set(raw.fil
 const descriptions={
  basics:g=>({title:"Welcome to Willowfin!",rows:[
  ["Explore",g.mobile.touch?"Touch and drag the world to walk. Release to stop.":"Use "+["up","left","down","right"].map(k=>keyLabel(g.controls.keys[k])).join(" / ")+" or the arrow keys to walk."],
- ["Interact",g.mobile.touch?"Tap Interact / Attack to gather, talk, fight or enter a building.":"Press "+keyLabel(g.controls.keys.interact)+" to gather, talk, fight or enter buildings."],
+ ["Interact",g.mobile.touch?"Tap the round action button beside the hotbar to gather, talk, fight or enter a building.":"Press "+keyLabel(g.controls.keys.interact)+" to gather, talk, fight or enter buildings."],
  ["Tools and items",g.mobile.touch?"Tap the tool slot or choose a tool from the list. Hold inventory items for more actions.":"Press "+keyLabel(g.controls.keys.tool)+" to switch tools, "+keyLabel(g.controls.keys.inventory)+" for inventory, and 1–0 (default) to select hotbar items. Right-click items for more actions."],
  ["Your village","Your farm is north, shops south, mines west and Slime Meadow east. Chop fallen sticks with a hatchet for starter resources."],
  ["Rest and save","Sleep in your bed to restore stamina and advance to morning. Progress saves every five minutes, when sleeping, and when returning to the main menu."],

@@ -2,6 +2,7 @@ import {levelColor,playerCombatLevel} from "./monster-config.js";
 import { centerOf } from "./world.js";
 import {drawFarmTile,farmTargets} from "./farming.js";
 import {SLAM_RADIUS,slamPose} from "./boss-slam.js";
+import {wateringCanSource} from "./watering-can-art.js";
 const COLORS={G:"#8fb875",P:"#d9bf8c",W:"#518fa5",B:"#b99463",T:"#80aa70",O:"#80aa70",H:"#a1bd80",R:"#8fb875",F:"#b2c792",L:"#8ab06e",S:"#8fb875"};
 function noise(x,y,seed=0) { const n=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453; return n-Math.floor(n); }
 function ellipse(c,x,y,rx,ry,color) { c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill(); }
@@ -60,7 +61,7 @@ export class WorldRenderer {
       if(!visible(pose?.x??enemy.x,pose?.y??enemy.y,t*4))continue;
       foreground.push({y:pose?pose.y+8:enemy.y+8,draw:()=>{if(enemy.boss)this.drawBoss(c,enemy,time,player,combatTime,pose);else this.drawMonster(c,enemy,time,player);}});
     }
-    foreground.push({y:player.y+9,draw:()=>{const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool,player.character);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit+(player.hitDisplay.unblockable?"!":""):"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
+    foreground.push({y:player.y+9,draw:()=>{const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool,player.character,player.waterSupply?.[player.equipment?.get("watering_can")?.id]??0);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit+(player.hitDisplay.unblockable?"!":""):"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
     c.restore();if(weather)this.drawWeather(c,w,h,time,weather);
   }
@@ -324,7 +325,7 @@ export class WorldRenderer {
     for(let k=0;k<4;k++){const phase=(time*2+k*.25)%1;ellipse(c,p.x+18+Math.sin(k*2.2)*phase*19,p.y-13-phase*22,1.8*(1-phase)+.5,2,forge?"#ffb45e":"#ffe396");}
   }
   itemImage(item){if(!item?.iconAsset)return null;let image=this.toolImages.get(item.iconAsset);if(!image){image=new Image();image.src=new URL("../"+item.iconAsset,import.meta.url).href;this.toolImages.set(item.iconAsset,image);}return image;}
-  drawAxolotl(c,x,y,facing,bob,npc,tool=null,appearance=null){
+  drawAxolotl(c,x,y,facing,bob,npc,tool=null,appearance=null,water=0){
     const a=appearance??{},skin=a.skin||(npc?"#82c4a8":"#e991b4"),gills=a.gills||(npc?"#3b9184":"#c8588a"),belly=a.belly||(npc?"#d8efc7":"#ffe0e4"),eye=a.eyeColor||"#263344",accent=a.accessoryColor||"#e6b859",outline="#36404c";
     const oval=(x,y,rx,ry,fill)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();c.strokeStyle=outline;c.lineWidth=1.2;c.stroke();};
     const path=(fill,draw)=>{c.beginPath();draw();c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=outline;c.lineWidth=1.2;c.stroke();};
@@ -348,6 +349,6 @@ export class WorldRenderer {
     if(a.neck==="Scarf"){round(c,-12,-2,24,5,2,accent);round(c,6,-4,5,13,2,accent);}else if(a.neck==="Necklace"){c.strokeStyle=accent;c.lineWidth=2;c.beginPath();c.arc(0,-1,9,0,Math.PI);c.stroke();oval(0,7,3,3,accent);}else if(a.neck==="Bow tie"){path(accent,()=>{c.moveTo(-8,-5);c.lineTo(0,-1);c.lineTo(8,-5);c.lineTo(8,4);c.lineTo(0,0);c.lineTo(-8,4);});}
     if(a.head==="Bow"){path(accent,()=>{c.moveTo(4,-2);c.lineTo(-1,-10);c.lineTo(9,-8);c.lineTo(17,-12);c.lineTo(18,-2);c.lineTo(9,-4);});oval(9,-5,3,3,accent);}else if(a.head==="Flower"){for(let i=0;i<5;i++)ellipse(c,10+Math.cos(i*1.256)*4,-3+Math.sin(i*1.256)*4,3,3,accent);oval(10,-3,2.5,2.5,belly);}else if(a.head==="Beanie"){path(accent,()=>{c.moveTo(-14,1);c.quadraticCurveTo(-12,-16,0,-15);c.quadraticCurveTo(12,-16,14,1);});round(c,-15,-3,30,5,2,accent);}else if(a.head==="Crown"){path(accent,()=>{c.moveTo(-10,-3);c.lineTo(-13,-13);c.lineTo(-5,-9);c.lineTo(0,-17);c.lineTo(5,-9);c.lineTo(13,-13);c.lineTo(10,-3);});}
     if(a.face&&a.face!=="None"){c.strokeStyle=outline;c.lineWidth=1.5;for(const side of [-1,1]){c.beginPath();if(a.face==="Round glasses")c.arc(side*7,8,5.2,0,Math.PI*2);else c.roundRect(side*7-5,3,10,10,2);c.stroke();}line(c,-2,8,2,8,outline,1.5);}
-    const image=this.itemImage(tool);if(image?.complete&&image.naturalWidth)c.drawImage(image,13,-8,26,26);c.restore();
+    let image;if(tool?.toolType==="watering_can"){const src=wateringCanSource(tool,water);image=this.toolImages.get(src);if(!image){image=new Image();image.src=src;this.toolImages.set(src,image);}}else image=this.itemImage(tool);if(image?.complete&&image.naturalWidth)c.drawImage(image,13,-8,26,26);c.restore();
   }
 }
