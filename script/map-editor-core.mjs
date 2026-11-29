@@ -45,6 +45,7 @@ export function validate(raw){
    if(v.terrain!==undefined){if(!Object.hasOwn(TERRAIN,v.terrain))throw Error("Unknown terrain");c.terrain=v.terrain;}
    if(v.color!==undefined){if(typeof v.color!=="string"||!/^#[0-9a-f]{6}$/i.test(v.color))throw Error("Invalid color");c.color=v.color;}
    for(const [field,max] of Object.entries({label:120,notes:12000,region:120,climate:120,entity:120,exit:240,elevation:40})){if(v[field]!==undefined)c[field]=text(v[field],max,field);}
+   if(v.memberOnly!==undefined){if(typeof v.memberOnly!=="boolean")throw Error("Invalid membership restriction");c.memberOnly=v.memberOnly;}
    if(v.walkable!==undefined){if(typeof v.walkable!=="boolean")throw Error("Invalid walkability");c.walkable=v.walkable;}
    if(v.child!==undefined)c.child=readGrid(v.child,depth+1);
    put(g,x,y,c);
