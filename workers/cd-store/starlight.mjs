@@ -1,6 +1,8 @@
 
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
 import {validId,validPrice,purchaseCheck,BUILTIN_TYPES} from "../../script/starlight-model.mjs";
+import {GROVE_AXOLOTL,isGroveCollectible} from "../../script/gilded-grove-collectible.mjs";
+import {activeMembershipStaff,effectiveMembership} from "../../script/staff-membership-core.mjs";
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const fields=data=>Object.fromEntries(Object.entries(data).map(([k,v])=>[k,typeof v==="string"?{stringValue:v}:typeof v==="boolean"?{booleanValue:v}:{integerValue:String(v)}]));
 const decode=d=>d?Object.fromEntries(Object.entries(d.fields||{}).map(([k,v])=>[k,"integerValue" in v?Number(v.integerValue):v.stringValue??v.booleanValue])):null;
@@ -15,12 +17,21 @@ export async function purchaseWithStorage({read,commit,root,uid,itemId,expectedP
  const verify=(path,d)=>({verify:root+"/"+path,currentDocument:{updateTime:d.updateTime}});
  for(let n=0;n<5;n++){
   const [account,item,wallet,owned]=await Promise.all([read(userPath),read(itemPath),read(walletPath),read(ownedPath)]);
-  const data=decode(item),result=purchaseCheck({account:decode(account),item:data,wallet:decode(wallet),owned:!!owned,expectedPrice});
+  const exclusive=isGroveCollectible(itemId),data=exclusive?GROVE_AXOLOTL:decode(item),accountData=decode(account),result=purchaseCheck({account:accountData,item:data,wallet:decode(wallet),owned:!!owned,expectedPrice});
   if(result.alreadyOwned)return result;
-  if(!account?.updateTime||!wallet?.updateTime||!item?.updateTime)fail("Purchase records unavailable.",503);
-  const writes=[verify(userPath,account),verify(itemPath,item),
+  if(!account?.updateTime||!wallet?.updateTime||(!exclusive&&!item?.updateTime))fail("Purchase records unavailable.",503);
+  const membershipChecks=[];
+  if(exclusive){
+   const membershipPath="memberships/"+uid,overridePath="staffMembershipOverrides/"+uid,staff=activeMembershipStaff(accountData);
+   const [membership,override]=await Promise.all([read(membershipPath),staff?read(overridePath):Promise.resolve(null)]);
+   const expiresAt=membership?.fields?.expiresAt?.timestampValue??null,mode=decode(override)?.mode??"actual";
+   if(effectiveMembership(expiresAt,mode,staff).status!=="paid")fail("Paid membership is required.",403);
+   if(!staff){if(!membership?.updateTime)fail("Membership unavailable.",403);membershipChecks.push(verify(membershipPath,membership));}
+   if(staff)membershipChecks.push(override?.updateTime?verify(overridePath,override):{verify:root+"/"+overridePath,currentDocument:{exists:false}});
+  }
+  const writes=[verify(userPath,account),...(!exclusive?[verify(itemPath,item)]:[]),...membershipChecks,
    {update:{name:root+"/"+walletPath,fields:fields({currency:"starCoins",balance:result.balance})},updateMask:{fieldPaths:["currency","balance"]},currentDocument:{updateTime:wallet.updateTime}},
-   {update:{name:root+"/"+ownedPath,fields:{...fields({itemId,name:data.name,typeId:data.typeId,image:data.image,pricePaid:data.price,source:"starlight-store"}),foundAt:{timestampValue:new Date().toISOString()}}},currentDocument:{exists:false}}];
+   {update:{name:root+"/"+ownedPath,fields:{...fields({itemId,name:data.name,typeId:data.typeId,image:data.image,pricePaid:data.price,source:exclusive?"rpg-gilded-grove":"starlight-store"}),foundAt:{timestampValue:new Date().toISOString()}}},currentDocument:{exists:false}}];
   if(!BUILTIN_TYPES.some(t=>t.id===data.typeId)){const path="starlightTypes/"+data.typeId,category=await read(path);if(!category?.updateTime)fail("Collection type unavailable.",409);writes.push(verify(path,category));}
   if(await commit(writes))return result;
  }

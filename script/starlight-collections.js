@@ -3,6 +3,7 @@ import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {collection,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {mergeTypes,validImage,earnedOnlyType} from "./starlight-model.mjs";
+import {GROVE_AXOLOTL,isGroveCollectible} from "./gilded-grove-collectible.mjs";
 import {isElementalDragon,dragonPerksLabel} from "./starlight-dragons.mjs";
 import {STORE_AXOLOTL_CLUE,attachReefClue} from "./reef-clues.mjs";
 const $=id=>document.getElementById(id),nav=$("sl-collection-tabs"),grid=$("sl-owned-grid"),section=$("sl-owned-section");
@@ -15,7 +16,7 @@ if(nav&&grid&&section){
   $("sl-original-reef").hidden=selected!=="axolotls";$("trophy-panel").hidden=selected!=="trophies";$("medal-panel").hidden=selected!=="medals";$("diploma-panel").hidden=selected!=="diplomas";
   const builtIn=selected==="axolotls"||earnedOnlyType(selected),found=owned.filter(i=>i.typeId===selected);
   const ownedIds=new Set(owned.map(i=>i.id));
-  const missing=selected==="axolotls"&&loaded&&auth.currentUser?catalog.filter(i=>i.typeId==="axolotls"&&!ownedIds.has(i.id)):[];
+  const missing=selected==="axolotls"&&loaded&&auth.currentUser?[...catalog.filter(i=>!isGroveCollectible(i.id)),GROVE_AXOLOTL].filter(i=>i.typeId==="axolotls"&&!ownedIds.has(i.id)):[];
   $("sl-owned-heading").textContent=builtIn?"Starlight Store purchases":tabs.find(t=>t.id===selected)?.name||"Collection";
   section.hidden=builtIn&&!found.length&&!missing.length&&!error;grid.replaceChildren();
   for(const item of found){const card=document.createElement("article");card.className="sl-card"+(isElementalDragon(item)?" sl-dragon":"");
@@ -24,7 +25,7 @@ if(nav&&grid&&section){
   for(const item of missing){const card=document.createElement("article");card.className="sl-card reef-store-locked";
    const art=document.createElement("div");art.className="reef-card-art reef-mystery";art.textContent="?";
    const heading=document.createElement("h3");heading.textContent="???";const label=document.createElement("p");label.textContent="Not yet collected";
-   card.append(art,heading,label);attachReefClue(card,STORE_AXOLOTL_CLUE);grid.append(card);}
+   card.append(art,heading,label);attachReefClue(card,isGroveCollectible(item.id)?"Beyond the golden trees, a crown awaits a generous adventurer.":STORE_AXOLOTL_CLUE);grid.append(card);}
   $("sl-owned-status").textContent=error?"Purchased collections unavailable. Reload to retry.":!loaded?"Loading collection…":missing.length?found.length+" / "+(found.length+missing.length)+" collected":found.length?found.length+" collected":"Nothing collected in this category yet.";
  }
  onSnapshot(query(collection(db,"starlightItems"),where("active","==",true)),s=>{catalog=s.docs.map(d=>({...d.data(),id:d.id})).filter(i=>i.typeId==="axolotls").sort((a,b)=>a.name.localeCompare(b.name));render();},()=>{catalog=[];render();});

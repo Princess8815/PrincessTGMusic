@@ -3,6 +3,7 @@ import {auth,db,usingLocalFirebaseEmulators} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {collection,doc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {mergeTypes,validImage,validPrice} from "./starlight-model.mjs";
+import {isGroveCollectible} from "./gilded-grove-collectible.mjs";
 import {isElementalDragon,dragonPerksLabel} from "./starlight-dragons.mjs";
 const $=id=>document.getElementById(id),list=$("sl-items"),status=$("sl-status"),endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/starlight/buy";
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -37,7 +38,7 @@ async function buy(item){
  finally{if(current===epoch){busy=false;status.dataset.purchase="1";render();}}
 }
 onSnapshot(collection(db,"starlightTypes"),s=>{types=mergeTypes(s.docs.map(d=>({...d.data(),id:d.id})));render();},()=>{});
-onSnapshot(query(collection(db,"starlightItems"),where("active","==",true)),s=>{items=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.name.localeCompare(b.name));loaded=true;catalogError=false;render();},()=>{catalogError=true;status.textContent="Catalog unavailable. Check Firestore rules and reload.";});
+onSnapshot(query(collection(db,"starlightItems"),where("active","==",true)),s=>{items=s.docs.map(d=>({...d.data(),id:d.id})).filter(i=>!isGroveCollectible(i.id)).sort((a,b)=>a.name.localeCompare(b.name));loaded=true;catalogError=false;render();},()=>{catalogError=true;status.textContent="Catalog unavailable. Check Firestore rules and reload.";});
 onAuthStateChanged(auth,user=>{
  const current=++epoch;stops.forEach(s=>s());stops=[];owned=new Set();balance=null;ownershipReady=false;busy=false;delete status.dataset.purchase;
  $("sl-login").hidden=!!user||usingLocalFirebaseEmulators;

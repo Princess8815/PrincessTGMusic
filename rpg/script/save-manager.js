@@ -1,6 +1,7 @@
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
 import {inventoryPrice} from "./inventory-capacity.js";
+import {GROVE_AXOLOTL} from "../../script/gilded-grove-collectible.mjs";
 import {verifyStaff} from "../../script/staff-auth.js";
 export const TEST_MODE_KEY="axolotl-rpg:admin-test-mode-v1";
 export const TEST_REENTER_KEY="axolotl-rpg:admin-test-reenter-v1";
@@ -75,6 +76,17 @@ export class SaveManager{
     this.timer=setInterval(()=>{if(this.game.active)void this.save();},AUTOSAVE_MS);
   }
   stop(){if(this.timer!==null)clearInterval(this.timer);this.timer=null;}
+  async buyTestGroveCollectible(){
+    if(!this.testMode||!this.game.player.paidMembership||this.blocked||this.resetting||this.bankPending||this.deathPending)return "Test purchase unavailable.";
+    if(this.game.testGroveOwned)return "Already owned in test mode.";
+    this.bankPending=true;try{
+      await this.pending;
+      if(!this.testMode||this.blocked||!this.game.player.paidMembership||this.auth.currentUser?.uid!==this.uid)return "Account or membership changed.";
+      if(this.game.testGroveOwned)return "Already owned in test mode.";
+      const state=captureSave(this.game);state.position.testGroveOwned=true;
+      this.writeTest(state,GROVE_AXOLOTL.price);this.game.testGroveOwned=true;this.last=JSON.stringify(state);return "";
+    }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough Star Coins"?e.message:"Test purchase failed. Reload and try again.";}finally{this.bankPending=false;}
+  }
   async buyBankSlots(){
     if(!this.testMode&&(!this.uid||!LIVE_ORIGINS.has(location.origin)))return "Bank expansion is available on the live site with a signed-in account.";
     if(this.bankPending||this.deathPending||this.blocked||this.resetting)return "Another save is in progress.";
