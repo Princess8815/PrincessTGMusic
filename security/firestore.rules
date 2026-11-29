@@ -1800,6 +1800,10 @@ service cloud.firestore {
           && (!data.keys().hasAny(["originalReleaseDate"]) || validReleaseDate(data.originalReleaseDate));
       }
 
+      function validAudioFile(data) {
+        return !data.keys().hasAny(["file"]) || (data.file is string && data.file.size() <= 350 && data.file.matches("audio/[^/]+[.]mp3") && !data.file.matches(".*[.][.].*"));
+      }
+
       function validNewSong() {
 
         let data = request.resource.data;
@@ -1818,6 +1822,7 @@ service cloud.firestore {
           "lyricsCollapsed",
           "translationCollapsed",
           "newsletterQueued",
+          "file",
           "submittedBy",
           "createdAt",
           "updatedAt"
@@ -1857,6 +1862,7 @@ service cloud.firestore {
         && data.genre.size() <= 150
 
         && validSongDates(data)
+        && validAudioFile(data)
 
         && data.lyrics is string
 
@@ -1931,6 +1937,7 @@ service cloud.firestore {
       // Existing unrelated edits are unchanged. Validate membership and dates
       // when those particular fields are touched, without rejecting older records.
       allow update: if isStaff()
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["file"]) || validAudioFile(request.resource.data))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["album", "albums"])
           || validAlbumMembership(request.resource.data))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["releaseDate", "originalReleaseDate"])
