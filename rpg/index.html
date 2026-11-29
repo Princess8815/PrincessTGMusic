@@ -67,14 +67,14 @@
       <button type="button" id="mobile-menu-toggle" class="mobile-only mobile-menu-toggle" aria-controls="rpg-game-actions" aria-expanded="false">Menu ☰</button>
       <div id="rpg-game-actions" class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
     </header>
-    <aside class="rpg-map-rail"><button id="rpg-minimap-button" type="button" aria-label="Open map"><canvas id="rpg-minimap" width="144" height="144" aria-label="Local minimap"></canvas></button><div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div></aside>
+    <aside class="rpg-map-rail"><button id="rpg-minimap-button" type="button" aria-label="Open map"><canvas id="rpg-minimap" width="144" height="144" aria-label="Local minimap"></canvas></button><div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div><section id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
+<h3>Dungeon loot</h3>
+<div class="dungeon-hud-times"><span>Time <strong id="dungeon-run-time">0:00.00</strong></span><span>Best <strong id="dungeon-best-time">No record</strong></span></div><p id="dungeon-loot" class="dungeon-loot"></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard loot</button></section></aside>
     <div id="rpg-death-overlay" hidden role="status">Defeated</div>
     <div id="rpg-touch-stick" class="rpg-touch-stick" aria-hidden="true" hidden><span></span></div>
     <div class="mobile-only mobile-action-controls" aria-label="Touch gameplay controls"><button type="button" id="mobile-food" aria-label="Quick eat">Food</button><button type="button" id="mobile-use">Use item</button></div>
     <div id="dummy-damage" class="dummy-damage" role="status" hidden></div>
-    <aside id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
-<h3>Dungeon loot</h3>
-<div class="dungeon-hud-times"><span>Time <strong id="dungeon-run-time">0:00.00</strong></span><span>Best <strong id="dungeon-best-time">No record</strong></span></div><p id="dungeon-loot" class="dungeon-loot"></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard loot</button></aside>
+    
     <section id="combat-status" class="combat-status" hidden><strong id="combat-label"></strong><progress id="combat-cooldown" max="1" value="0"></progress><small id="combat-hint">Weapon cooldown</small></section>
     <section id="work-progress" class="work-progress" aria-label="Production progress" hidden><strong id="work-label"></strong><progress id="work-bar" max="1" value="0"></progress><small>Move to cancel</small><button type="button" id="work-stop">Stop</button></section>
     
