@@ -19,7 +19,7 @@ import {
 } from "./staff-auth.js";
 
 import {
-  loadAllSongs
+  loadAllSongs, invalidateSongCatalog
 } from "./song-data.js";
 
 import {
@@ -407,7 +407,7 @@ if (translation.length > 100000) {
       showStatus("Checking existing songs...");
 
       const existingSongs = await loadAllSongs(
-        SONG_JSON_URL
+        SONG_JSON_URL, {strict:true}
       );
 
       const usedIds = new Set(
@@ -493,6 +493,7 @@ translationCollapsed: translationCollapsedInput.checked,
         pageId
       );
 
+      invalidateSongCatalog();
       form.reset();
 
       submittedByInput.value = getUsername(

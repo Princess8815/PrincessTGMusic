@@ -1,5 +1,5 @@
 
-import { db } from "./firebase.js";
+import { db, usingLocalFirebaseEmulators } from "./firebase.js";
 
 import {
   collection,
@@ -16,6 +16,26 @@ import {
 const SONG_COLLECTION = "songs";
 
 const jsonCache = new Map();
+const CATALOG_TTL = 5 * 60 * 1000;
+const CATALOG_KEY = "ptg-public-song-catalog-v1:" + (usingLocalFirebaseEmulators ? "emulator" : "production");
+let catalogCache = null;
+let catalogPending = null;
+function cachedCatalog() {
+  if (!catalogCache) {
+    try { catalogCache = JSON.parse(sessionStorage.getItem(CATALOG_KEY) || "null"); } catch {}
+  }
+  if (!catalogCache || !Array.isArray(catalogCache.songs) || !Number.isFinite(catalogCache.checked) || Date.now() - catalogCache.checked >= CATALOG_TTL) return null;
+  return catalogCache.songs;
+}
+function rememberCatalog(songs) {
+  catalogCache = {checked: Date.now(), songs};
+  try { sessionStorage.setItem(CATALOG_KEY, JSON.stringify(catalogCache)); } catch {}
+}
+export function invalidateSongCatalog() {
+  catalogCache = null;
+  try { sessionStorage.removeItem(CATALOG_KEY); } catch {}
+}
+
 
 // ==========================================
 // NORMALIZE SONG IDS
@@ -117,7 +137,19 @@ function mergeSong(jsonSong, databaseSong, id) {
 // Firestore takes priority.
 // ==========================================
 
-export async function loadAllSongs(jsonURL, {strict=false}={}) {
+export async function loadAllSongs(jsonURL, {strict=false,refresh=false}={}) {
+  if (!strict && !refresh) {
+    const cached = cachedCatalog();
+    if (cached) return structuredClone(cached);
+    if (catalogPending) return structuredClone(await catalogPending);
+  }
+  const task = readSongCatalog(jsonURL, strict);
+  if (strict || refresh) return task;
+  catalogPending = task;
+  try { return structuredClone(await task); }
+  finally { if (catalogPending === task) catalogPending = null; }
+}
+async function readSongCatalog(jsonURL, strict) {
 
   const [jsonResult, databaseResult] =
     await Promise.allSettled([
@@ -218,6 +250,7 @@ export async function loadAllSongs(jsonURL, {strict=false}={}) {
     `Loaded ${result.length} songs from JSON + Firestore.`
   );
 
+  if (databaseResult.status === "fulfilled") rememberCatalog(result);
   return result;
 }
 

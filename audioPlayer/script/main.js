@@ -229,7 +229,7 @@ function applyMetadata(details,paths,generation){
     if(track)nowPlaying.textContent=track.title+" — "+formatAlbums(track.albums);
   }
 }
-async function loadTracks(){
+async function loadTracks(refresh=false){
   const generation=++loadGeneration;
   setStatus("Loading audio index...");
   // Start public JSON requests immediately. Firebase is optional enrichment,
@@ -239,7 +239,7 @@ async function loadTracks(){
     .then(data=>Array.isArray(data)?data:[])
     .catch(error=>{console.warn("Local song details unavailable:",error);return [];});
   try{
-    const paths=await getAudioIndex({refresh:true});
+    const paths=await getAudioIndex({refresh});
     if(!paths.length)throw Error("No audio files found in the catalog");
     if(generation!==loadGeneration)return;
     tracks=applyOrder(catalogTracks(paths,[]));
@@ -257,7 +257,7 @@ async function loadTracks(){
       if(previousFilter!=="all"&&currentAlbumFilter==="all")currentAlbumFilter=previousFilter;
       applyMetadata(details,paths,generation);
     });
-    void import("../../script/song-data.js").then(({loadAllSongs})=>loadAllSongs(SONG_DETAILS)).then(details=>{
+    void import("../../script/song-data.js").then(({loadAllSongs})=>loadAllSongs(SONG_DETAILS,{refresh})).then(details=>{
       if(generation!==loadGeneration||!Array.isArray(details)||!details.length)return;
       localApplied=true;
       if(previousFilter!=="all"&&currentAlbumFilter==="all")currentAlbumFilter=previousFilter;
@@ -283,7 +283,7 @@ syncAlbumAction();
 
 $("playBtn").addEventListener("click",playCurrentOrTop);
 $("stopBtn").addEventListener("click",stopPlayback);
-$("refreshBtn").addEventListener("click",()=>void loadTracks());
+$("refreshBtn").addEventListener("click",()=>void loadTracks(true));
 $("orderResetBtn").addEventListener("click",()=>{
   saveJson(ORDER_STORAGE_KEY,[]);void loadTracks();
 });

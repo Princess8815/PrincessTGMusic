@@ -1,3 +1,4 @@
+import {invalidateSongCatalog} from "./song-data.js";
 import {mountSongAudio} from "./admin-song-audio.js";
 import {publicError,withErrorCode} from "./site-errors.js";
 import {songAlbums,albumRecordMap,fillAlbumSelectors,validatedAlbums,membershipFields,releaseForAlbums} from "./song-albums.js";
@@ -990,6 +991,7 @@ const changes = {
       // SUCCESS
       // ====================================
 
+      invalidateSongCatalog();
       const wasImported =
         !selectedExistsInDatabase;
 

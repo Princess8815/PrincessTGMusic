@@ -5,12 +5,13 @@ let pending=null, cached=null, checked=0;
 const CACHE_KEY="ptg-audio-catalog-v1", TTL=5*60*1000;
 function restore(){try{const v=JSON.parse(sessionStorage.getItem(CACHE_KEY)||"null");if(!v||Date.now()-v.checked>=TTL||!Array.isArray(v.entries))return;const entries=v.entries.filter(e=>Array.isArray(e)&&valid(e[0])&&typeof e[1]==="string"&&e[1].startsWith("https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/"));if(entries.length!==v.entries.length)return;for(const [p,u] of entries)urls.set(p,u);cached=entries.map(e=>e[0]);checked=v.checked;}catch{}}
 const valid=p=>typeof p==="string"&&/^audio\/[^/\\]+\.mp3$/i.test(p)&&!p.includes("..");
-restore();
 export function audioLink(path){
   if(!valid(path))return null;
   return urls.get(path)||new URL("../audioPlayer/"+path.split("/").map(encodeURIComponent).join("/"),import.meta.url).href;
 }
 export async function getAudioIndex({refresh=false}={}){
+  const {usingLocalFirebaseEmulators}=await import("./firebase.js");
+  if(!usingLocalFirebaseEmulators&&!refresh&&!cached)restore();
   if(pending)return pending;
   if(!refresh&&cached&&Date.now()-checked<TTL)return cached;
   pending=(async()=>{
@@ -40,7 +41,10 @@ export async function getAudioIndex({refresh=false}={}){
     }else if(cached){for(const p of cached)paths.add(p);}
     if(!paths.size&&legacy.status==="rejected"&&remote.status==="rejected")throw Error("Audio catalog unavailable.");
     cached=[...paths];checked=Date.now();
-    if(remote.status==="fulfilled"&&remote.value?.cutover){try{sessionStorage.setItem(CACHE_KEY,JSON.stringify({checked,entries:[...urls]}));}catch{}}
+    try{
+      if(remote.status==="fulfilled"&&remote.value?.cutover)sessionStorage.setItem(CACHE_KEY,JSON.stringify({checked,entries:[...urls]}));
+      else if(!usingLocalFirebaseEmulators&&remote.status==="fulfilled")sessionStorage.removeItem(CACHE_KEY);
+    }catch{}
     return cached;
   })().finally(()=>{pending=null;});
   return pending;
