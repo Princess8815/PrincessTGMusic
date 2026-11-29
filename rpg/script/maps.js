@@ -60,7 +60,7 @@ export class MapHUD{
   const g=this.game,w=g.scene,c=this.mini.getContext("2d"),size=6,n=24,t=w.tileSize;
   const px=Math.floor(g.player.x/t),py=Math.floor(g.player.y/t);
   c.clearRect(0,0,144,144);for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-   const tile=w.tiles[py+y-12]?.[px+x-12];c.fillStyle=COLORS[tile]??(tile?"#8bb678":"#263d48");c.fillRect(x*size,y*size,size,size);
+   const tile=w.visualTile?.(px+x-12,py+y-12)??w.tiles[py+y-12]?.[px+x-12];c.fillStyle=COLORS[tile]??(tile?"#8bb678":"#263d48");c.fillRect(x*size,y*size,size,size);
   }
   c.fillStyle="#ff8eb8";c.beginPath();c.arc(75,75,4,0,Math.PI*2);c.fill();
  }
