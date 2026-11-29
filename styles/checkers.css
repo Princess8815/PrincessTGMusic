@@ -41,3 +41,18 @@
   line-height: 1;
   text-shadow: 0 1px 2px #573700, 1px 0 #573700;
 }
+
+.ck-board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ck-board-toolbar h2 {
+  margin: 0;
+}
+.ck-board-toolbar button {
+  flex: 0 0 auto;
+}
