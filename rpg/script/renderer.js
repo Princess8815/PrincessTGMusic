@@ -23,8 +23,8 @@ export class WorldRenderer {
     const c=this.ctx,t=world.tileSize,w=this.width,h=this.height;
     const mapW=world.width*t,mapH=world.height*t;
     // Keep the player in view; center a map smaller than the viewport.
-    const cameraX=world.visualTile?player.x-w/2:mapW>w?Math.max(0,Math.min(mapW-w,player.x-w/2)):(mapW-w)/2;
-    const cameraY=world.visualTile?player.y-h/2:mapH>h?Math.max(0,Math.min(mapH-h,player.y-h/2)):(mapH-h)/2;
+    const cameraX=player.x-w/2;
+    const cameraY=player.y-h/2;
     c.setTransform(this.dpr,0,0,this.dpr,0,0);
     c.fillStyle=world.id!=="outside"?"#292b32":"#355f55";c.fillRect(0,0,w,h);
     c.save();c.translate(-cameraX,-cameraY);
@@ -152,7 +152,7 @@ export class WorldRenderer {
     if(tile==="W") {
       for(let i=0;i<3;i++){const ox=(noise(x,y,i)*25+time*8)%30;line(c,px+ox,py+9+i*13,px+ox+12,py+9+i*13,"#8cc3c8",1.4);}
       for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
-        const n=world.tiles[y+dy]?.[x+dx];
+        const n=world.visualTile?.(x+dx,y+dy)??world.tiles[y+dy]?.[x+dx];
         if(n&&n!=="W"&&n!=="B"){c.fillStyle="#b6d0a1";c.fillRect(px+(dx>0?t-4:0),py+(dy>0?t-4:0),dx?4:t,dy?4:t);}
       }
     } else if(tile==="B") {
