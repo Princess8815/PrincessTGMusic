@@ -7,7 +7,27 @@ const endpoint = "https://princesstg-cd-store-live.transgirl1991.workers.dev/gam
 let game = initialCheckers(), ratings = initialRatings(), remote = null;
 let mode = "pvp", side = "b", level = 1, blackLevel = 1;
 let selected = null, started = false, busy = false, paused = false, timer = null, epoch = 0;
-const name = s => s === "b" ? "Black" : "Red";
+let pieceStyle = "classic";
+try {
+  if (localStorage.getItem("ptg-checkers-piece-style") === "axolotl") pieceStyle = "axolotl";
+} catch {
+  // Storage is optional; the toggle still works in this session.
+}
+$("piece-style").value = pieceStyle;
+const name = s => pieceStyle === "axolotl" ? (s === "b" ? "Blue" : "Pink") : (s === "b" ? "Black" : "Red");
+
+function updatePieceLabels() {
+  $("side").options[0].textContent = name("b");
+  $("side").options[1].textContent = name("r");
+  $("first-bot-label").textContent = name("b") + " bot difficulty";
+  $("first-side").textContent = name("b");
+}
+
+$("piece-style").onchange = () => {
+  pieceStyle = $("piece-style").value;
+  try { localStorage.setItem("ptg-checkers-piece-style", pieceStyle); } catch {}
+  render();
+};
 const message = text => { $("message").textContent = text; };
 for (const id of ["level", "black-level"]) {
   BOT_ELO.forEach((elo, i) => $(""+id).add(new Option("Level " + (i + 1) + " · " + elo + " starting Elo", i + 1)));
@@ -16,6 +36,7 @@ function humanTurn() {
   return started && !game.winner && !busy && (mode === "pvp" || mode !== "bvb" && game.turn === side);
 }
 function render() {
+  updatePieceLabels();
   const board = $("board");
   const legal = moves(game);
   board.replaceChildren();
@@ -32,7 +53,23 @@ function render() {
     if (piece) {
       const token = document.createElement("span");
       token.className = "ck-piece " + (owner(piece) === "b" ? "ck-black" : "ck-red");
-      token.textContent = piece === piece.toUpperCase() ? "♛" : "";
+      const king = piece === piece.toUpperCase();
+      if (pieceStyle === "axolotl") {
+        token.classList.add("ck-axolotl");
+        const img = document.createElement("img");
+        img.src = "../images/games/checkers-" + (owner(piece) === "b" ? "blue" : "pink") + ".svg";
+        img.alt = "";
+        img.draggable = false;
+        token.append(img);
+        if (king) {
+          const crown = document.createElement("span");
+          crown.className = "ck-crown";
+          crown.textContent = "♛";
+          token.append(crown);
+        }
+      } else {
+        token.textContent = king ? "♛" : "";
+      }
       button.append(token);
     }
     button.onclick = () => select(i);
