@@ -1,3 +1,4 @@
+import {addMayorWorld} from "./mayor-quest.js";
 import {areaAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaInfo,access} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
@@ -122,6 +123,7 @@ export async function loadWorld({placements=true}={}) {
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
   world.returnPoints={[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
+  addMayorWorld(world,west,farm.height);
   return world;
 }
 export function tileAt(world,x,y) {
