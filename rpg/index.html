@@ -114,7 +114,7 @@
       <button type="button" id="quest-celebration-continue">Continue your adventure</button>
     </div>
   </dialog>
-  <dialog id="fishing-dialog" class="game-dialog"><div class="inventory-header"><h2>Fishing</h2><button id="fishing-close" type="button">Release fish</button></div><p id="fishing-status"></p><div id="fishing-meter"><div id="fishing-zone"></div><div id="fishing-marker"></div></div><button id="fishing-reel" type="button">Reel in!</button></dialog>
+  <dialog id="fishing-dialog" class="game-dialog"><div class="inventory-header"><h2>Fishing</h2><button id="fishing-close" type="button">Release fish</button></div><p id="fishing-status"></p><div id="fishing-meter"><div id="fishing-zone"></div><div id="fishing-marker" aria-hidden="true">🐟</div></div><label for="fishing-progress">Catch progress</label><progress id="fishing-progress" max="1" value="0.3"></progress><div class="fishing-controls"><button id="fishing-left" type="button" aria-label="Move green zone left">←</button><button id="fishing-right" type="button" aria-label="Move green zone right">→</button></div></dialog>
   <dialog id="service-dialog" class="game-dialog service-dialog" aria-labelledby="service-title">
     <div class="inventory-header"><h2 id="service-title">Village service</h2><button type="button" id="close-service" class="inventory-close">Close</button></div>
     <h3 id="service-heading">Available items</h3>

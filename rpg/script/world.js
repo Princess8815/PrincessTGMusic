@@ -70,6 +70,8 @@ export async function loadWorld({placements=true}={}) {
   const eastX=west+map.width;
   if(east.height!==map.height||east.tileSize!==map.tileSize)throw Error("Invalid east map");
   let tiles=mainTiles.map((row,y)=>{const middle=y>=farm.height&&y<southY;return (middle?mines.tiles[y-farm.height]:"W".repeat(west))+row+(middle?east.tiles[y-farm.height]:"W".repeat(east.width));});
+  // A refill pond in the farm, away from the farmhouse and paths.
+  for(let y=2;y<=4;y++)for(let x=west+29;x<=west+32;x++){const row=tiles[y];tiles[y]=row.slice(0,x)+"W"+row.slice(x+1);}
   const additions=expansionAreas(west,eastX,farm.height,southY,south.height,east.width);tiles=expandTiles(tiles,additions,west,eastX,farm.height,southY);
   const world=initializeTrees({
     ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
@@ -92,6 +94,7 @@ export async function loadWorld({placements=true}={}) {
   world.portals.push({x:eastX+12,y:farm.height+14,target:DUNGEON_ID,label:"Enter Slime Burrow"});
   world.objects.push({id:"slime-burrow-dirt",type:"dirt",x:eastX+12,y:farm.height+14});
   const [monsters,placementDocs,lootTables]=await Promise.all([loadMonsters(),placements?optionalRpgCollection("rpgAreaPlacements"):Promise.resolve({}),loadLootTables(world.items)]);world.monsters=monsters;world.lootTables=lootTables;[world.life,world.geography]=await Promise.all([loadLife(world.items),loadGeography(world)]);
+  for(const crop of Object.values(world.life.crop)){world.shopStock[crop.id+"_seed"].price=crop.seedPrice;world.items[crop.id].sellPrice=crop.sell;}
   if(placements)applyPlacements(world,placementDocs);world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};

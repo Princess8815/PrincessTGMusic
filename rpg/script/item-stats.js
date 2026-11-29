@@ -1,10 +1,11 @@
 // Equipment balance is independent of production recipes. Strength is the
 // actual harvesting power; combat strengthBonus is a separate bonus.
-export const STAT_LABELS={strength:"Tool strength",capacity:"Capacity",radius:"Radius (tiles)",stabAttack:"Stab attack",slashAttack:"Slash attack",crushAttack:"Crush attack",magicAttack:"Magic attack",rangedAttack:"Ranged attack",stabDefense:"Stab defense",slashDefense:"Slash defense",crushDefense:"Crush defense",magicDefense:"Magic defense",rangedDefense:"Ranged defense",strengthBonus:"Melee strength bonus",rangedStrength:"Ranged strength bonus",magicDamage:"Magic damage bonus (%)",prayer:"Prayer bonus",attackSpeed:"Weapon cooldown (0.6 sec per tick)",attackLevel:"Attack level required",defenseLevel:"Defense level required"};
+export const STAT_LABELS={strength:"Tool strength",zoneWidth:"Fishing green zone (%)",fishingLevel:"Fishing level required",capacity:"Capacity",radius:"Radius (tiles)",stabAttack:"Stab attack",slashAttack:"Slash attack",crushAttack:"Crush attack",magicAttack:"Magic attack",rangedAttack:"Ranged attack",stabDefense:"Stab defense",slashDefense:"Slash defense",crushDefense:"Crush defense",magicDefense:"Magic defense",rangedDefense:"Ranged defense",strengthBonus:"Melee strength bonus",rangedStrength:"Ranged strength bonus",magicDamage:"Magic damage bonus (%)",prayer:"Prayer bonus",attackSpeed:"Weapon cooldown (0.6 sec per tick)",attackLevel:"Attack level required",defenseLevel:"Defense level required"};
 const attack=["stabAttack","slashAttack","crushAttack","magicAttack","rangedAttack"],defense=["stabDefense","slashDefense","crushDefense","magicDefense","rangedDefense"],bonuses=["strengthBonus","rangedStrength","magicDamage","prayer"];
 export function statKeys(item){
  if(!item)return [];
  if(["hoe","watering_can"].includes(item.toolType))return ["capacity","radius"];
+ if(item.toolType==="fishing_rod")return ["zoneWidth","fishingLevel"];
  if(item.toolType==="sword")return ["strength",...attack,...defense,...bonuses,"attackSpeed","attackLevel"];
  if(item.category==="Weapon")return [...attack,...defense,...bonuses,"attackSpeed","attackLevel"];
  if(item.category==="Armor")return [...attack,...defense,...bonuses,"defenseLevel"];
@@ -15,13 +16,15 @@ export function statKeys(item){
 export function statRange(key){
  if(key==="strength"||key==="capacity")return [1,100000];
  if(key==="radius")return [0,30];
+ if(key==="zoneWidth")return [5,90];
+ if(key==="fishingLevel")return [1,1000];
  if(key==="attackSpeed")return [1,100];
  if(key==="attackLevel"||key==="defenseLevel")return [1,1000];
  return [-10000,10000];
 }
 export function defaultStats(item){
  const t=item.tier??item.defense??1;
- return Object.fromEntries(statKeys(item).map(k=>[k,Number.isInteger(item[k])?item[k]:k==="capacity"?Math.max(1,t*5):k==="radius"?Math.max(1,Math.floor(t/2)):k==="strength"?Math.max(1,t):k==="attackSpeed"?4:k==="attackLevel"||k==="defenseLevel"?1:k==="slashAttack"&&item.toolType==="sword"?t*2:k==="stabAttack"&&item.toolType==="sword"?t:k==="strengthBonus"&&item.toolType==="sword"?t:k==="rangedAttack"&&item.category==="Weapon"?t*2:k.endsWith("Defense")&&item.category==="Armor"&&k!=="magicDefense"?t:0]));
+ return Object.fromEntries(statKeys(item).map(k=>[k,Number.isInteger(item[k])?item[k]:k==="zoneWidth"?Math.min(90,20+t*4):k==="fishingLevel"?1:k==="capacity"?Math.max(1,t*5):k==="radius"?Math.max(1,Math.floor(t/2)):k==="strength"?Math.max(1,t):k==="attackSpeed"?4:k==="attackLevel"||k==="defenseLevel"?1:k==="slashAttack"&&item.toolType==="sword"?t*2:k==="stabAttack"&&item.toolType==="sword"?t:k==="strengthBonus"&&item.toolType==="sword"?t:k==="rangedAttack"&&item.category==="Weapon"?t*2:k.endsWith("Defense")&&item.category==="Armor"&&k!=="magicDefense"?t:0]));
 }
 export function validStats(item,stats){const keys=statKeys(item);return !!stats&&typeof stats==="object"&&!Array.isArray(stats)&&keys.length>0&&Object.keys(stats).length===keys.length&&keys.every(k=>{const [min,max]=statRange(k);return Number.isInteger(stats[k])&&stats[k]>=min&&stats[k]<=max;});}
 export function mergeItemStats(items,overrides={}){

@@ -38,5 +38,13 @@
   "pumpkin_seed": {
     "stock": 30,
     "price": 8
+  },
+  "willow_fishing_rod": {
+    "stock": 1,
+    "price": 65
+  },
+  "reinforced_fishing_rod": {
+    "stock": 1,
+    "price": 150
   }
 }

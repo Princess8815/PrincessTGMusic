@@ -4645,7 +4645,9 @@
     "equipmentSlot": "fishing_rod",
     "strength": 1,
     "maxStack": 1,
-    "iconAsset": "images/items/fishing_rod.svg"
+    "iconAsset": "images/items/fishing_rod.svg",
+    "zoneWidth": 24,
+    "fishingLevel": 1
   },
   "broken_fishing_rod": {
     "name": "Broken Fishing Rod",
@@ -4760,5 +4762,31 @@
     "source": "Farming",
     "status": "Available",
     "sellPrice": 22
+  },
+  "willow_fishing_rod": {
+    "name": "Willow Fishing Rod",
+    "category": "Tool",
+    "icon": "🎣",
+    "toolType": "fishing_rod",
+    "equipmentSlot": "fishing_rod",
+    "strength": 1,
+    "maxStack": 1,
+    "iconAsset": "images/items/fishing_rod.svg",
+    "zoneWidth": 34,
+    "fishingLevel": 5,
+    "source": "General store"
+  },
+  "reinforced_fishing_rod": {
+    "name": "Reinforced Fishing Rod",
+    "category": "Tool",
+    "icon": "🎣",
+    "toolType": "fishing_rod",
+    "equipmentSlot": "fishing_rod",
+    "strength": 1,
+    "maxStack": 1,
+    "iconAsset": "images/items/fishing_rod.svg",
+    "zoneWidth": 44,
+    "fishingLevel": 10,
+    "source": "General store"
   }
 }

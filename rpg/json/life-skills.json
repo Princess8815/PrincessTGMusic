@@ -37,7 +37,10 @@
         "Morning",
         "Noon",
         "Night"
-      ]
+      ],
+      "speed": 27,
+      "catchSeconds": 3,
+      "escapeSeconds": 5
     },
     "trout": {
       "raw": "raw_trout",
@@ -72,7 +75,10 @@
       "periods": [
         "Morning",
         "Noon"
-      ]
+      ],
+      "speed": 48,
+      "catchSeconds": 4,
+      "escapeSeconds": 5
     },
     "salmon": {
       "raw": "raw_salmon",
@@ -101,7 +107,10 @@
       ],
       "periods": [
         "Morning"
-      ]
+      ],
+      "speed": 62,
+      "catchSeconds": 5,
+      "escapeSeconds": 5
     }
   },
   "fire": {

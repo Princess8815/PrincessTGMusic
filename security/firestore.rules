@@ -24,7 +24,7 @@ service cloud.firestore {
       allow get, list: if true;
       allow create, update: if isStaff() && id.matches('^[a-z0-9_]{1,40}$')
         && request.resource.data.keys().hasOnly(['kind','data','updatedAt'])
-        && request.resource.data.kind in ['fish','fire']
+        && request.resource.data.kind in ['fish','fire','crop']
         && request.resource.data.data is map
         && request.resource.data.data.size() <= 20
         && request.resource.data.updatedAt == request.time;
@@ -126,10 +126,12 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && request.resource.data.stats is map
         && request.resource.data.stats.size() > 0
-        && request.resource.data.stats.keys().hasOnly(['strength','capacity','radius','stabAttack','slashAttack','crushAttack','magicAttack','rangedAttack','stabDefense','slashDefense','crushDefense','magicDefense','rangedDefense','strengthBonus','rangedStrength','magicDamage','prayer','attackSpeed','attackLevel','defenseLevel'])
+        && request.resource.data.stats.keys().hasOnly(['strength','capacity','radius','zoneWidth','fishingLevel','stabAttack','slashAttack','crushAttack','magicAttack','rangedAttack','stabDefense','slashDefense','crushDefense','magicDefense','rangedDefense','strengthBonus','rangedStrength','magicDamage','prayer','attackSpeed','attackLevel','defenseLevel'])
         && validStat(request.resource.data.stats,'strength',1,100000)
         && validStat(request.resource.data.stats,'capacity',1,100000)
         && validStat(request.resource.data.stats,'radius',0,30)
+        && validStat(request.resource.data.stats,'zoneWidth',5,90)
+        && validStat(request.resource.data.stats,'fishingLevel',1,1000)
         && validStat(request.resource.data.stats,'stabAttack',-10000,10000)
         && validStat(request.resource.data.stats,'slashAttack',-10000,10000)
         && validStat(request.resource.data.stats,'crushAttack',-10000,10000)
@@ -254,7 +256,7 @@ service cloud.firestore {
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
             && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
-            && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp','tinderbox','turnip_seed','carrot_seed','tomato_seed','pumpkin_seed'])))
+            && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp','tinderbox','turnip_seed','carrot_seed','tomato_seed','pumpkin_seed','willow_fishing_rod','reinforced_fishing_rod'])))
             && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
             && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
             && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
