@@ -94,24 +94,27 @@ function plantMenu(g){
   }
  };draw();
 }
+export function cropReady(world,plot){return !!plot?.crop&&!plot.dead&&plot.growth>=cropDefs(world)[plot.crop]?.days;}
+export function readyFarmPlot(g){const near=nearbyPlot(g);return cropReady(g.world,near?.plot)?near:null;}
 export function farmPrompt(g){
  const p=g.player,near=nearbyPlot(g),type=p.tool?.toolType;
+ if(cropReady(g.world,near?.plot))return "E · Harvest "+cropDefs(g.world)[near.plot.crop].name;
  if(type==="watering_can"&&nearbyWater(g.scene,p))return "E · Refill watering can";
- if(type==="watering_can"&&farmTargets(g.scene,p).some(t=>g.world.farmPlots?.[key(t.x,t.y)]))return "E · Water plots ("+(g.waterSupply?.[g.tools.currentId]??0)+"/"+p.tool.capacity+")";
- if(near){if(near.plot.dead)return "E · Clear dead crop";if(near.plot.crop&&near.plot.growth>=cropDefs(g.world)[near.plot.crop].days)return "E · Harvest "+cropDefs(g.world)[near.plot.crop].name;if(!near.plot.crop)return "E · Plant seeds";}
+ if(type==="watering_can"&&farmTargets(g.scene,p).some(t=>{const plot=g.world.farmPlots?.[key(t.x,t.y)];return plot&&!plot.dead&&!cropReady(g.world,plot);}))return "E · Water plots ("+(g.waterSupply?.[g.tools.currentId]??0)+"/"+p.tool.capacity+")";
+ if(near){if(near.plot.dead)return "E · Clear dead crop";if(!near.plot.crop)return "E · Plant seeds";}
  if(type==="hoe"&&farmTargets(g.scene,p).some(t=>!g.world.farmPlots?.[key(t.x,t.y)]))return "E · Till soil";
  return null;
 }
 export function interactFarm(g){
  const prompt=farmPrompt(g);if(!prompt)return false;
  const p=g.player,type=p.tool?.toolType,plots=g.world.farmPlots??={},near=nearbyPlot(g);
+ if(cropReady(g.world,near?.plot)){const d=cropDefs(g.world)[near.plot.crop];if(!g.inventory.add(d.id,1)){g.notify("Inventory full.");return true;}Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.gainXp("farming",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");g.notify("Harvested "+d.name+".");return true;}
  if(type==="watering_can"&&nearbyWater(g.scene,p)){g.waterSupply[g.tools.currentId]=p.tool.capacity;g.notify("Watering can refilled.");g.audio.playEffect("pickup");return true;}
- if(type==="watering_can"){
-  const day=farmDay(g.clock.minutes),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>plots[key(t.x,t.y)]).filter(v=>v&&!v.dead&&v.watered!==day),n=Math.min(g.waterSupply[id]??0,targets.length);
+ if(type==="watering_can"&&prompt.startsWith("E · Water plots")){
+  const day=farmDay(g.clock.minutes),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>plots[key(t.x,t.y)]).filter(v=>v&&!v.dead&&!cropReady(g.world,v)&&v.watered!==day),n=Math.min(g.waterSupply[id]??0,targets.length);
   for(const v of targets.slice(0,n))v.watered=day;g.waterSupply[id]=(g.waterSupply[id]??0)-n;g.notify(n?"Watered "+n+" plots.":targets.length?"Refill your watering can at a water source.":"These plots are already watered.");if(n){g.audio.playEffect("interact");}return true;
  }
  if(near?.plot.dead){Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.notify("Cleared dead crop.");return true;}
- if(near?.plot.crop&&near.plot.growth>=cropDefs(g.world)[near.plot.crop].days){const d=cropDefs(g.world)[near.plot.crop];if(!g.inventory.add(d.id,1)){g.notify("Inventory full.");return true;}Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.gainXp("farming",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");g.notify("Harvested "+d.name+".");return true;}
  if(near&&!near.plot.crop){plantMenu(g);return true;}
  if(type==="hoe"){const tiles=farmTargets(g.scene,p).filter(t=>!plots[key(t.x,t.y)]);for(const t of tiles)plots[key(t.x,t.y)]={crop:null,growth:0,watered:-1,dead:false};waterNewPlotsInRain(g);g.notify("Tilled "+tiles.length+" plots.");if(tiles.length){g.audio.playEffect("mine");}return true;}
  return false;
@@ -121,5 +124,7 @@ export function drawFarmTile(c,world,x,y,t){
  c.fillStyle=p.watered===world.currentFarmDay?"#654632":"#9b6c42";c.fillRect(x*t+3,y*t+3,t-6,t-6);
  c.strokeStyle="#593b2a";c.lineWidth=1;for(let i=1;i<=3;i++){c.beginPath();c.moveTo(x*t+5,y*t+i*t/4);c.lineTo((x+1)*t-5,y*t+i*t/4);c.stroke();}
  if(!p.crop)return;const d=cropDefs(world)[p.crop],cx=(x+.5)*t,cy=(y+.5)*t;
- c.font=(p.dead?"22":p.growth>=d.days?"27":String(11+Math.floor(12*p.growth/d.days)))+"px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText(p.dead?"🥀":p.growth>=d.days?d.icon:"🌱",cx,cy);
+ const ready=cropReady(world,p);
+ c.font=(p.dead?"22":ready?"27":String(11+Math.floor(12*p.growth/d.days)))+"px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText(p.dead?"🥀":ready?d.icon:"🌱",cx,cy);
+ if(ready){c.save();c.fillStyle="#ffe49b";c.strokeStyle="#503d27";c.lineWidth=1.5;c.beginPath();c.moveTo(cx,cy-20);c.lineTo(cx+5,cy-15);c.lineTo(cx,cy-10);c.lineTo(cx-5,cy-15);c.closePath();c.fill();c.stroke();c.restore();}
 }

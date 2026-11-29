@@ -29,7 +29,7 @@ import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
-import {advanceFarm,interactFarm,farmPrompt,farmDay} from "./farming.js";
+import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot} from "./farming.js";
 import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime} from "./dungeon-timing.js";
 import {enterDungeonRun} from "./dungeon-tutorial.js";
@@ -282,6 +282,7 @@ export class VillageGame {
     const nearbyLoot=nearestObject({...scene,objects:scene.objects.filter(o=>o.monsterLoot&&!o.collected&&o.expiresAt>this.combat.time)},this.player,48);
     if(nearbyLoot&&!this.combat.target){this.collectObject(nearbyLoot);return;}
     if(this.combat.engage())return;
+    if(readyFarmPlot(this)&&interactFarm(this))return;
     const fire=nearbyFire(scene,this.player,this.combat.time);if(fire){this.life.cook(fire);return;}
     if(this.life.startFishing())return;
     if(interactFarm(this))return;
@@ -372,6 +373,7 @@ export class VillageGame {
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
     else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
+    else if(readyFarmPlot(this))this.prompt.textContent=farm;
     else if(fire)this.prompt.textContent="E · Cook at fire";
     else if(farm)this.prompt.textContent=farm;
     else if(fishing)this.prompt.textContent="E · Fish ("+nearbyWater(scene,this.player).type+")";
