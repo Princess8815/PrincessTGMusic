@@ -57,7 +57,7 @@ export function ratTalk(g,npc){
 export function ratObjectNear(g){if(g.scene.id!==CELLAR)return null;const p=g.player,t=g.scene.tileSize;return g.scene.objects.find(o=>!o.collected&&["rat-door","rat-key","rat-puzzle"].includes(o.type)&&Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t)<t*1.25);}
 export function interactRatObject(g,o){
  const run=g.ratRun;if(!run)return;
- if(o.type==="rat-key"){run.keys.add(o.key);o.collected=true;g.notify("Found "+o.key+" cellar key.");return;}
+ if(o.type==="rat-key"){run.keys.add(o.key);o.collected=true;g.audio.playEffect("key");g.notify("Found "+o.key+" cellar key.");return;}
  if(o.type==="rat-puzzle"){
   const h=g.dialogueHUD,npc={name:"Cellar lock",role:"Puzzle",skin:"#888888"};
   if(!h.open(npc,{greeting:"I have teeth but cannot bite. What am I?"}))return;
@@ -65,7 +65,7 @@ export function interactRatObject(g,o){
  }
  if(o.type==="rat-door"){
   if(o.puzzle?!run.solved:!run.keys.has(o.key)){g.notify(o.puzzle?"Solve the cellar riddle first.":"Find the "+o.key+" key.");return;}
-  const row=g.scene.tiles[o.y];g.scene.tiles[o.y]=row.slice(0,o.x)+"."+row.slice(o.x+1);o.collected=true;g.notify("Door unlocked.");
+  const row=g.scene.tiles[o.y];g.scene.tiles[o.y]=row.slice(0,o.x)+"."+row.slice(o.x+1);o.collected=true;g.audio.playEffect("unlock");g.notify("Door unlocked.");
  }
 }
 export function ratBossClear(g){if(g.ratQuest.stage===1){g.ratQuest.stage=2;g.renderQuest();}clearDungeon(g);}
@@ -80,6 +80,6 @@ export function openCombatLamp(g,index){
  if(g.inventory.slots[index]?.id!==LAMP||g.saves?.blocked||g.saves?.bankPending||g.saves?.deathPending)return;
  const d=document.getElementById("combat-lamp-dialog"),grid=document.getElementById("combat-lamp-skills");if(d.open)return;
  const allowed=["attack","strength","defense"];
- grid.replaceChildren(...SKILLS.map(s=>{const b=document.createElement("button");b.type="button";b.textContent=s.icon;b.title=s.name;b.setAttribute("aria-label",s.name);b.disabled=!allowed.includes(s.id);b.onclick=()=>{if(!allowed.includes(s.id)||g.inventory.slots[index]?.id!==LAMP)return;if(!g.inventory.exchange([{id:LAMP,quantity:1}],[]))return;awardXp(g.player.skills,s.id,50);const before=g.player.stats.maxHealth;awardXp(g.player.skills,"health",30);g.player.stats.maxHealth=g.player.skills.health.level;g.player.stats.health=Math.min(g.player.stats.maxHealth,g.player.stats.health+Math.max(0,g.player.stats.maxHealth-before));g.skillsHUD.render();g.vitals.render(g.player.stats);d.close();g.notify("Lamp: +50 "+s.name+" XP and +30 Health XP.");};return b;}));
+ grid.replaceChildren(...SKILLS.map(s=>{const b=document.createElement("button");b.type="button";b.textContent=s.icon;b.title=s.name;b.setAttribute("aria-label",s.name);b.disabled=!allowed.includes(s.id);b.onclick=()=>{if(!allowed.includes(s.id)||g.inventory.slots[index]?.id!==LAMP)return;if(!g.inventory.exchange([{id:LAMP,quantity:1}],[]))return;awardXp(g.player.skills,s.id,50);const before=g.player.stats.maxHealth;awardXp(g.player.skills,"health",30);g.player.stats.maxHealth=g.player.skills.health.level;g.player.stats.health=Math.min(g.player.stats.maxHealth,g.player.stats.health+Math.max(0,g.player.stats.maxHealth-before));g.skillsHUD.render();g.vitals.render(g.player.stats);g.audio.playEffect("lamp");d.close();g.notify("Lamp: +50 "+s.name+" XP and +30 Health XP.");};return b;}));
  document.getElementById("combat-lamp-close").onclick=()=>d.close();g.clearKeys();d.showModal();
 }
