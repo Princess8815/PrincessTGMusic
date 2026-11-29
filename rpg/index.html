@@ -42,6 +42,7 @@
     <footer><span id="version-label">Alpha 0.01</span><span>PrincessTGCreations</span></footer>
   </main>
   <section id="game-screen" class="game-screen" aria-label="Axolotl RPG gameplay" hidden>
+    <button type="button" id="lodestone-open" class="rpg-lodestone-open">Lodestones</button>
     <button id="rpg-minimap-button" type="button" aria-label="Open map"><canvas id="rpg-minimap" width="144" height="144" aria-label="Local minimap"></canvas></button>
     <canvas id="world-canvas" tabindex="0" aria-label="Top-down village map. Use WASD or arrow keys to move, E to interact, T to switch tools, I for inventory, K for skills, M for maps."></canvas>
     <header class="game-hud">
@@ -127,6 +128,7 @@
 <h2 id="weather-title">Regional weather forecast</h2><button type="button" id="weather-close">Close</button></div><label>Region <select id="weather-region"></select></label><p id="weather-now"></p><p>Next 72 game hours · 6-hour periods</p>
 <div class="forecast-row forecast-head"><span>Date</span><span>From</span><span>Weather</span><span>Temp</span><span>Precip.</span><span>Wind</span></div>
 <div id="weather-forecast"></div></dialog>
+  <dialog id="lodestone-dialog" class="game-dialog"><h2>Lodestone travel</h2><p>Discover and activate each lodestone in person.</p><div id="lodestone-list"></div><button type="button" id="lodestone-close">Close</button></dialog>
   <dialog id="map-dialog" class="game-dialog rpg-map-dialog" aria-labelledby="rpg-map-title">
     <div class="inventory-header">
 <h2 id="rpg-map-title">Area map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
