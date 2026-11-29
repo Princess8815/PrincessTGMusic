@@ -1,5 +1,5 @@
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
-import {ExpeditionWindow} from "./expedition.js";
+import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js";
 import {QuestLog} from "./quest-log.js";
 import {MobileControls} from "./mobile-controls.js";
@@ -64,6 +64,7 @@ export class VillageGame {
     this.loadingMessage=document.getElementById("game-loading-message");
     this.retry=document.getElementById("retry-game");
     this.terrain=document.getElementById("terrain-label");
+    this.coordinates=document.getElementById("rpg-coordinates");
     this.location=document.getElementById("map-name");
     this.vitals=new VitalsHUD();this.calendarHUD=new CalendarHUD();
     this.buildingHours=defaultHours();watchBuildingHours(hours=>{this.buildingHours=hours;}).catch(e=>console.warn("Building hours unavailable",e));
@@ -391,6 +392,9 @@ export class VillageGame {
     if(this.location.textContent!==region)this.location.textContent=region;
     const terrain=terrainAt(scene,this.player.x,this.player.y).name;
     if(this.terrain.textContent!==terrain)this.terrain.textContent=terrain;
+    const a=this.player.mapId==="outside"?areaAtGlobal(this.player.x/scene.tileSize,this.player.y/scene.tileSize):null;
+    const coords=`X: ${a?.x??Math.floor(this.player.x/scene.tileSize)} · Y: ${this.player.elevation??0} · Z: ${a?.y??Math.floor(this.player.y/scene.tileSize)}`+(a?"":" (local)");
+    if(this.coordinates.textContent!==coords)this.coordinates.textContent=coords;
     const object=nearestObject(this.scene,this.player);
     const tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
