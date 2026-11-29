@@ -25,7 +25,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
 import { WorldRenderer } from "./renderer.js";
 import { Inventory } from "./inventory.js";
-import {openRewardChest,chestEntries} from "./reward-chest.js";
+import {openRewardChest} from "./reward-chest.js";
 import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
@@ -60,7 +60,7 @@ export class VillageGame {
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
-    this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);this.wardrobe=new Wardrobe(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all at-risk dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
+    this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);this.wardrobe=new Wardrobe(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all collected dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
     document.getElementById("open-production").addEventListener("click",()=>this.openProduction());
     document.getElementById("equip-inventory-item").addEventListener("click",()=>this.equipInspected());
@@ -326,12 +326,13 @@ export class VillageGame {
     const dt=Math.min(.05,elapsed);
     if(!this.paused()&&advanceClock(this.clock,elapsed))this.wake("late");
     let scene=this.scene;
-    if(!this.paused()){movePlayer(this.player,scene,this.keys,dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.saves?.deathPending&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
+    if(!this.paused()){movePlayer(this.player,scene,this.keys,dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     this.workQueue.tick(now);
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");
-    const bag=document.getElementById("dungeon-loot");bag.hidden=!scene.dungeon;const discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;if(scene.dungeon){const s=(this.dungeonCleared?"Dungeon cleared · loot goes to bank":"At-risk loot: ")+(this.dungeonLoot??[]).map(d=>this.world.items[d.id].name+" ×"+d.quantity).join(", ");if(bag.textContent!==s)bag.textContent=s;}
-    const clear=document.getElementById("dungeon-clear");clear.hidden=!scene.dungeon||!this.dungeonCleared||now>=this.dungeonClearUntil;if(!clear.hidden)document.getElementById("dungeon-clear-detail").textContent=chestEntries(this).length?"Loot banked. Overflow sent to your home reward chest.":"Loot sent to bank!";
+    const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;
+    const bag=document.getElementById("dungeon-loot"),discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;
+    if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";if(bag.textContent!==s)bag.textContent=s;}
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;

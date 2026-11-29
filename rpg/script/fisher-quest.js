@@ -1,11 +1,13 @@
 import {createEnemies} from "./combat.js";
 import {slamHits,IMPACT_MS} from "./boss-slam.js";
 import {isQuestItem} from "./item-stacking.js";
+import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js";
+import {moveThroughPortal} from "./house.js";
 export const QUEST_ID="fishermens_lost_rod",DUNGEON_ID="slime-dungeon";
 export const STAGES=["Talk to Old Fin by the village river.","Defeat five slimes in Slime Meadow.","Return to Old Fin.","Enter the loose dirt mound in Slime Meadow and retrieve the broken rod from the Giant Slime.","Bring the broken rod to Old Fin.","Repair the broken rod at the blacksmith's anvil.","Return the repaired rod to Old Fin.","Quest complete: Fishing unlocked."];
 export function questState(raw){return {stage:Number.isInteger(raw?.stage)&&raw.stage>=0&&raw.stage<=7?raw.stage:0,kills:Number.isInteger(raw?.kills)?Math.max(0,Math.min(5,raw.kills)):0};}
 export function createDungeon(world){const width=13,height=29,tiles=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||x===width-1||y===0||y===height-1?"#":y<10||[4,5,6,7,8].includes(x)?"." : "#").join(""));return {id:DUNGEON_ID,name:"Slime Burrow",dungeon:true,width,height,tileSize:world.tileSize,tiles,items:world.items,spawn:{x:6,y:26},portals:[{x:6,y:27,target:"outside",label:"Leave dungeon"}],objects:[{id:"burrow-chest-1",type:"chest",item:"cooked_shrimp",quantity:2,x:4,y:20,collected:false},{id:"burrow-chest-2",type:"chest",item:"coin",quantity:8,x:8,y:11,collected:false}],enemySpawns:[{id:"giant-slime",monster:"giant_slime",boss:true,x:6,y:4},...[[5,24],[7,21],[5,18],[7,15],[5,12],[3,7],[9,7]].map(([x,y],i)=>({id:"burrow-slime-"+i,monster:"slime",x,y}))],regions:[{id:DUNGEON_ID,name:"Slime Burrow",startY:0,endY:height}],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},buildings:[],furniture:[]};}
-export function resetDungeon(g){const d=g.world.interiors[DUNGEON_ID];d.objects=structuredClone(d.originalObjects??d.objects.filter(o=>!o.monsterLoot));for(const o of d.objects)o.collected=false;d.enemies=createEnemies(d,g.world.monsters);g.dungeonLoot=[];g.dungeonCleared=false;g.dungeonClearUntil=0;}
+export function resetDungeon(g){const d=g.world.interiors[DUNGEON_ID];d.objects=structuredClone(d.originalObjects??d.objects.filter(o=>!o.monsterLoot));for(const o of d.objects)o.collected=false;d.enemies=createEnemies(d,g.world.monsters);g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;}
 export function queueDungeonReward(g,id,quantity){
  if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(quantity)||quantity<1)return false;
  const rewards=g.dungeonRewards??={};const next=(rewards[id]??0)+quantity;if(!Number.isSafeInteger(next))return false;rewards[id]=next;return true;
@@ -26,13 +28,15 @@ export function deliverDungeonReward(g,id,quantity){
  const b=g.bank,old=b.stacks[id]??0,room=old||Object.keys(b.stacks).length<b.capacity?Math.max(0,1000000000-old):0;
  const banked=Math.min(quantity,room),overflow=quantity-banked;
  if(overflow&&!queueDungeonReward(g,id,overflow))return false;
- if(banked)b.stacks[id]=old+banked;
+ if(banked){b.stacks[id]=old+banked;recordDungeonReward(g,id,banked,"Bank");}
+ if(overflow)recordDungeonReward(g,id,overflow,"Home reward chest");
  return true;
 }
 export function collectDungeonLoot(g,id,quantity){
  if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(quantity)||quantity<1)return false;
  if(isQuestItem(id,g.world.items[id])){
-  if(!g.inventory.add(id,quantity)){if(!queueDungeonReward(g,id,quantity))return false;g.notify("Quest item reserved; free inventory space to receive it.");}
+  if(!g.inventory.add(id,quantity)){if(!queueDungeonReward(g,id,quantity))return false;recordDungeonReward(g,id,quantity,"Quest reward reserved");g.notify("Quest item reserved; free inventory space to receive it.");}
+  else recordDungeonReward(g,id,quantity,"Inventory · Quest item");
   return true;
  }
  if(g.dungeonCleared)return deliverDungeonReward(g,id,quantity);
@@ -43,9 +47,15 @@ export function collectDungeonLoot(g,id,quantity){
 export function dungeonCapacity(g,id,quantity){return Object.hasOwn(g.world.items,id)&&Number.isSafeInteger(quantity)&&quantity>0?quantity:0;}
 export function clearDungeon(g){
  if(g.dungeonCleared)return;
- g.dungeonCleared=true;for(const d of g.dungeonLoot??[])deliverDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
- claimDungeonRewards(g);g.dungeonClearUntil=performance.now()+6500;
- g.notify("LEVEL CLEAR! Loot sent to bank; overflow is in the reward chest by your house.");g.audio.playEffect("play");
+ g.dungeonCleared=true;const name=g.scene.name;
+ // Record rewards actually delivered, including overflow and quest items, before clearing the run.
+ for(const d of g.dungeonLoot??[])deliverDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
+ claimDungeonRewards(g);const results=(g.dungeonRunRewards??[]).map(r=>({...r}));
+ g.combat.clearEncounter();g.workQueue.cancel("");g.clearKeys();
+ const destination=moveThroughPortal(g.world,g.player,{target:"outside"});
+ g.player.attackAnim=null;g.location.textContent=destination.name;
+ g.notify("LEVEL CLEAR! "+name+" completed.");g.audio.playEffect("play");
+ showDungeonResults(g,name,results);
  void (async()=>{await g.saves?.pending;await g.saves?.save();})();
 }
 export function exitDungeon(g){
