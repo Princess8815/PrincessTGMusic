@@ -46,12 +46,6 @@
               <option value="2000">2 seconds</option>
             </select>
           </label>
-          <label>Piece style
-            <select id="ck-piece-style">
-              <option value="classic">Regular checkers</option>
-              <option value="axolotl">Pink vs Blue axolotls</option>
-            </select>
-          </label>
           <label>Light squares <input id="ck-light" type="color" value="#f0d9b5"></label>
           <label>Dark squares <input id="ck-dark" type="color" value="#9870a8"></label>
         </div>
@@ -65,7 +59,10 @@
       </section>
       <div class="ch-layout">
         <section class="chess-card">
-          <h2 id="ck-turn" aria-live="polite">Start a match</h2>
+          <div class="ck-board-toolbar">
+            <h2 id="ck-turn" aria-live="polite">Start a match</h2>
+            <button id="ck-piece-style" type="button" aria-pressed="false">Use axolotl pieces</button>
+          </div>
           <div id="ck-board" class="ch-board ptg-theme-exempt" aria-label="Checkers board"></div>
           <p id="ck-coins"></p>
         </section>
