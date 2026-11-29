@@ -83,9 +83,35 @@ export class SaveManager{
       await this.pending;
       if(!this.testMode||this.blocked||!this.game.player.paidMembership||this.auth.currentUser?.uid!==this.uid)return "Account or membership changed.";
       if(this.game.testGroveOwned)return "Already owned in test mode.";
-      const state=captureSave(this.game);state.position.testGroveOwned=true;
-      this.writeTest(state,GROVE_AXOLOTL.price);this.game.testGroveOwned=true;this.last=JSON.stringify(state);return "";
-    }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough Star Coins"?e.message:"Test purchase failed. Reload and try again.";}finally{this.bankPending=false;}
+      const inv=this.game.inventory,original=structuredClone(inv.slots);
+      if(!inv.exchange([{id:"coin",quantity:GROVE_AXOLOTL.price}],[]))return "Not enough village coins.";
+      try{const state=captureSave(this.game);state.position.testGroveOwned=true;
+       this.writeTest(state);this.game.testGroveOwned=true;this.last=JSON.stringify(state);return "";
+      }catch(e){inv.slots=original;inv.render();throw e;}
+    }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough village coins"?e.message:"Test purchase failed. Reload and try again.";}finally{this.bankPending=false;}
+  }
+  async buyLiveGroveCollectible(endpoint,user){
+    const g=this.game,inv=g.inventory,item=GROVE_AXOLOTL;
+    if(this.testMode||this.emulator||!this.deathDebitAllowed||this.bankPending||this.deathPending||this.blocked||this.resetting||!g.player.paidMembership||user?.uid!==this.uid||!user.emailVerified)return {error:"Purchase unavailable."};
+    if(inv.count("coin")<item.price)return {error:"Not enough village coins."};
+    await this.pending;if(!await this.save()||this.blocked||this.bankPending)return {error:"Save your character and try again."};
+    this.bankPending=true;
+    let sent=false;
+    try{
+      if(this.auth.currentUser!==user||!g.player.paidMembership||inv.count("coin")<item.price||!this.revision)throw Error("Character or membership changed.");
+      const idToken=await user.getIdToken();if(this.auth.currentUser!==user||!g.player.paidMembership)throw Error("Account changed.");
+      sent=true;
+      const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,itemId:item.id,expectedPrice:item.price,expectedRevision:this.revision})});
+      const data=await res.json();
+      if(!res.ok){if(res.status<500&&res.status!==409)sent=false;throw Error(data.error||"Purchase unavailable.");}
+      if(data.alreadyOwned)return {alreadyOwned:true};
+      if(data.currency!=="villageCoins"||data.charged!==item.price||typeof data.revision!=="string"||!data.revision||this.auth.currentUser!==user)throw Error("Purchase response not confirmed.");
+      if(!inv.exchange([{id:"coin",quantity:item.price}],[]))throw Error("Reload to synchronize the purchase.");
+      this.revision=data.revision;this.last=JSON.stringify(captureSave(g));return {alreadyOwned:false};
+    }catch(e){
+      if(sent){this.blocked=true;this.stop();this.message("Reload to synchronize the collectible purchase.");return {error:(e.message||"Purchase could not be confirmed.")+" Reload the RPG before continuing."};}
+      return {error:e.message||"Purchase unavailable."};
+    }finally{this.bankPending=false;}
   }
   async buyBankSlots(){
     if(!this.testMode&&(!this.uid||!LIVE_ORIGINS.has(location.origin)))return "Bank expansion is available on the live site with a signed-in account.";
