@@ -77,6 +77,8 @@ export class ExpeditionWindow{
   game.player.mapId="expedition";game.player.x=(CHUNK*1.5+.5)*this.world.tileSize;game.player.y=(CHUNK*1.5+.5)*this.world.tileSize;game.clearKeys();game.notify("Exploring "+this.scene.name);return true;
  }
  teleport(game,l){
+  const p=game.player,s=game.scene,source=s.objects.find(o=>o.type==="lodestone"&&p.lodestones?.includes(o.lodestone)&&Math.hypot(p.x-(o.x+.5)*s.tileSize,p.y-(o.y+.5)*s.tileSize)<s.tileSize*1.4);
+  if(!source||!p.lodestones?.includes(l.id)||access(areaInfo(l.x,l.y),p))return false;
   if(l.home){if(this.anchor)this.exit(game);game.player.mapId="outside";game.player.x=(l.localX+.5)*this.world.tileSize;game.player.y=(l.localY+1.5)*this.world.tileSize;return;}
   if(!this.anchor)this.anchor={x:game.player.x,y:game.player.y,facing:game.player.facing};
   this.world.interiors.expedition=this.load(l.x,l.y,game.player);
