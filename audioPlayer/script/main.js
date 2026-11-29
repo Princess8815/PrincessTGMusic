@@ -2,7 +2,7 @@ import {publicError} from "../../script/site-errors.js";
 import {songAlbums} from "../../script/song-albums.js";
 import {wireDragReorder} from "../../script/drag-reorder.js";
 
-const AUDIO_INDEX="audio/index.json";
+import {getAudioIndex,audioLink} from "../../script/audio-catalog.js";
 const SONG_DETAILS="audio/song-details.json";
 const ORDER_STORAGE_KEY="audio-player-order-v1";
 const DISABLED_STORAGE_KEY="audio-player-disabled-v1";
@@ -53,7 +53,7 @@ function loadTrack(path,autoplay=true){
   const track=tracks.find(item=>item.path===path);
   if(!track||disabledTracks.has(track.path))return;
   currentPath=track.path;isStopped=false;
-  player.src=track.path;
+  player.src=audioLink(track.path);
   nowPlaying.textContent=track.title+" — "+formatAlbums(track.albums);
   updateActiveTrack();
   if(autoplay)void player.play().catch(()=>setStatus(publicError(null,"PTG-502")));
@@ -239,11 +239,8 @@ async function loadTracks(){
     .then(data=>Array.isArray(data)?data:[])
     .catch(error=>{console.warn("Local song details unavailable:",error);return [];});
   try{
-    const response=await fetch(AUDIO_INDEX,{cache:"no-store"});
-    if(!response.ok)throw Error("Audio index error: "+response.status);
-    const raw=await response.json();
-    const paths=Array.isArray(raw)?[...new Set(raw.map(entry=>typeof entry==="string"?entry:entry?.path||entry?.file||entry?.src).filter(path=>typeof path==="string"&&path.startsWith("audio/")))]:[];
-    if(!paths.length)throw Error("No audio files found in audio/index.json");
+    const paths=await getAudioIndex({refresh:true});
+    if(!paths.length)throw Error("No audio files found in the catalog");
     if(generation!==loadGeneration)return;
     tracks=applyOrder(catalogTracks(paths,[]));
     disabledTracks=new Set(readJson(DISABLED_STORAGE_KEY,[]).filter(path=>paths.includes(path)));
