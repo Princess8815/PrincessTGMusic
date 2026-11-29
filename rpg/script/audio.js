@@ -153,7 +153,7 @@ export class RpgAudio {
     if(name==="swing"||name==="miss"){this.woodNoise(atFx,.095,2200,1,.16,"bandpass");return;}
     if(name==="hit"||name==="hurt"){this.woodNoise(atFx,.055,1300,1.2,.24,"bandpass");this.woodThump(atFx, name==="hurt"?100:160,.12,.25);return;}
     if(name==="monster-death"){this.woodNoise(atFx,.16,950,.8,.22,"lowpass");this.woodThump(atFx,125,.24,.24);return;}
-    if(name==="rat-death"){for(const [pitch,offset] of [[88,0],[83,.07],[76,.14]])this.note(this.effectsBus,pitch,atFx+offset,.11,.08,"triangle",.005);return;}
+    if(name==="rat-death"||name==="rat-squeak"){this.ratVoice(name==="rat-death");return;}
     if(name==="player-death"){this.woodThump(atFx,95,.36,.27);for(const [pitch,offset,duration] of [[60,0,.35],[56,.25,.36],[53,.5,.45],[48,.8,.65]])this.note(this.effectsBus,pitch,atFx+offset,duration,.12,"triangle",.02);return;}
     if(name==="key"||name==="unlock"||name==="lamp"){const notes=name==="lamp"?[72,76,79,84]:name==="unlock"?[55,67]:[79,86];notes.forEach((pitch,i)=>this.note(this.effectsBus,pitch,atFx+i*.09,.18,.11,"triangle",.008));return;}
     if(name==="step"){this.woodNoise(atFx,.035,560,1,.055,"lowpass");return;}
@@ -224,6 +224,17 @@ export class RpgAudio {
     source.start(at);
   }
 
+  ratVoice(death){
+    const ctx=this.context,at=ctx.currentTime+.005,d=death?.48:.13;
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),vibrato=ctx.createOscillator(),depth=ctx.createGain(),filter=ctx.createBiquadFilter();
+    osc.type="sawtooth";vibrato.frequency.value=death?43:32;depth.gain.value=death?210:110;vibrato.connect(depth);depth.connect(osc.frequency);
+    const f=death?1850:2400;osc.frequency.setValueAtTime(f,at);osc.frequency.exponentialRampToValueAtTime(f*1.35,at+.035);osc.frequency.exponentialRampToValueAtTime(f*.48,at+d);
+    filter.type="bandpass";filter.frequency.value=2600;filter.Q.value=1.6;
+    gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(death?.40:.10,at+.018);gain.gain.exponentialRampToValueAtTime(.001,at+d);
+    osc.connect(filter);filter.connect(gain);gain.connect(this.effectsBus);osc.start(at);vibrato.start(at);osc.stop(at+d+.01);vibrato.stop(at+d+.01);
+    osc.onended=()=>{osc.disconnect();vibrato.disconnect();depth.disconnect();filter.disconnect();gain.disconnect();};
+    if(death){this.woodNoise(at,.24,3400,1.2,.17,"bandpass");this.woodThump(at+.25,100,.18,.18);}
+  }
   woodThump(at, frequency, duration, volume) {
     const ctx = this.context;
     const osc = ctx.createOscillator();
