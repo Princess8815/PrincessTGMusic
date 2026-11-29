@@ -249,3 +249,5 @@ body.in-game { overflow:hidden; }
 .rpg-stat-section dd{white-space:normal;overflow-wrap:anywhere;max-width:160px}.trade-tile[aria-disabled=true]{opacity:.65;cursor:not-allowed}.trade-tile .seed-growth-summary{color:#d3edb5;font-size:.67rem;line-height:1.25}.rpg-item-tooltip{background:#0e272cef}
 
 #rpg-minimap-button{position:absolute;top:12px;right:12px;z-index:5;padding:3px;border:2px solid #d8c898;border-radius:9px;background:#223d46;cursor:pointer}#rpg-minimap{display:block;width:clamp(72px,12vw,144px);height:auto;image-rendering:pixelated}#rpg-atlas-travel[hidden],#rpg-atlas-return[hidden]{display:none}@media(max-width:650px){#rpg-minimap-button{top:8px;right:8px}}
+
+.rpg-lodestone-open{position:absolute;right:12px;top:calc(clamp(72px,12vw,144px) + 24px);z-index:5}#lodestone-list{display:grid;gap:8px;margin:12px 0}#lodestone-list button:disabled{opacity:.5}
