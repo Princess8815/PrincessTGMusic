@@ -1,7 +1,7 @@
 export const MONSTER_FIELDS={attack:["Attack",1,1000],strength:["Strength",1,1000],defense:["Defense",1,1000],maxHealth:["Health",1,10000],maxHit:["Base max hit",1,10000],cooldown:["Attack cooldown (ms)",300,60000],respawn:["Respawn (ms)",1000,600000],speed:["Movement speed (px/sec)",0,300],aggroRange:["Aggression range (px)",48,384]};
 export const MONSTER_EQUIPMENT_FIELDS={equipmentAttack:"Equipment accuracy bonus",equipmentStrength:"Equipment damage bonus",equipmentDefense:"Equipment defense bonus",jumpDamage:"Boss slam damage",jumpWarning:"Boss slam warning (ms)",jumpCooldown:"Boss slam cooldown (ms)"};
 export function equipmentBonus(monster,key){const n=monster?.[key];return Number.isInteger(n)&&n>=0&&n<=10000?n:0;}
-export const APPEARANCES=["slime","beetle","spirit"];
+export const APPEARANCES=["slime","beetle","spirit","rat"];
 export function combatLevel(s){return Math.max(1,1+Math.floor(.30*(s.attack-1)+.30*(s.strength-1)+.25*(s.defense-1)+.15*Math.max(0,s.maxHealth-10)));}
 export function playerCombatLevel(p){return combatLevel({attack:p.skills.attack.level,strength:p.skills.strength.level,defense:p.skills.defense.level,maxHealth:p.stats.maxHealth});}
 export function levelColor(enemy,player){const d=Math.max(-15,Math.min(15,enemy-player));return "hsl("+(60-d*4)+",85%,65%)";}
