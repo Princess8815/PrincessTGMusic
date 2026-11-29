@@ -177,20 +177,7 @@ const stem = path => {
   try {filename = decodeURIComponent(filename);} catch {}
   return slug(filename.replace(/\.[^.]+$/, ""));
 };
-let indexPromise = null;
-export async function getAudioIndex() {
-  if (!indexPromise) {
-    const url = new URL("../audioPlayer/audio/index.json", import.meta.url);
-    indexPromise = fetch(url, {cache:"no-store"}).then(async res => {
-      if (!res.ok) throw Error("Audio catalog unavailable.");
-      const entries = await res.json();
-      if (!Array.isArray(entries)) throw Error("Audio index is invalid.");
-      return entries.map(item => typeof item === "string" ? item : item?.path || item?.file || item?.src || "")
-        .filter(path => typeof path === "string" && path.startsWith("audio/"));
-    }).catch(err => {indexPromise = null;throw err;});
-  }
-  return indexPromise;
-}
+export {getAudioIndex, audioLink} from "./audio-catalog.js";
 export function songId(song) {return normalize(song?.pageId || slug(song?.title));}
 export function keyForSong(song, paths = []) {
   const wanted = stem(song?.file || song?.title || "");
@@ -199,11 +186,6 @@ export function keyForSong(song, paths = []) {
 }
 export function songLink(id) {
   return new URL("../audioPlayer/pages/song.html?id=" + encodeURIComponent(id), import.meta.url).href;
-}
-export function audioLink(path) {
-  if (!path?.startsWith("audio/") || path.includes("..") || path.includes("\\"))
-    return null;
-  return new URL("../audioPlayer/" + path.split("/").map(encodeURIComponent).join("/"), import.meta.url).href;
 }
 export function orderByIds(songs, ids) {
   const ranks = new Map((Array.isArray(ids) ? ids : []).map((id,i)=>[String(id),i]));
