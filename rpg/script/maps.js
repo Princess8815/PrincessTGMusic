@@ -2,7 +2,7 @@ import {regionInfo,areaInfo,areaColors,legacyArea,access,CHUNK} from "./world-at
 // Maps read the actual current tile data, including trees removed by the player.
 import {regionAtTile} from "./geography.js";
 import {QUEST_COLORS,questMarkers} from './quest-log.js';
-const COLORS={"^":"#777f87","|":"#987f6b","!":"#d6a644","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#536e3d",H:"#ad7977",R:"#89958d",F:"#c68f83",L:"#68985c",S:"#9a805b","#":"#785c4b",".":"#d6b68d",b:"#d483a2",J:"#777f87",D:"#e8d6a0"};
+const COLORS={"?":"#d6a644","^":"#777f87","|":"#987f6b","!":"#d6a644","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#536e3d",H:"#ad7977",R:"#89958d",F:"#c68f83",L:"#68985c",S:"#9a805b","#":"#785c4b",".":"#d6b68d",b:"#d483a2",J:"#777f87",D:"#e8d6a0"};
 export function mapBounds(world,scene,player,mode){
  if(mode==="world")return {world,x:0,y:0,width:world.width,height:world.height};
  if(scene.id==="expedition")return {world:scene,x:CHUNK,y:CHUNK,width:CHUNK,height:CHUNK};
@@ -51,7 +51,7 @@ export class MapHUD{
   ctx.fillStyle="#ff8eb8";ctx.beginPath();ctx.arc((px+.5)*size,(py+.5)*size,world?4:7,0,Math.PI*2);ctx.fill();
   this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Gold: members · Dark: locked or future content · Pink: your area";
   const a=this.selected;this.selection.textContent=a?a.name+" · "+(access(a,this.game.player)||"Open"):"";
-  this.travel.hidden=world||!a||a.home||Boolean(access(a,this.game.player))||this.game.player.mapId!=="outside";
+  this.travel.hidden=world||!a||a.home||Boolean(access(a,this.game.player))||this.game.player.mapId!=="outside"||Math.abs(a.x-p.x)+Math.abs(a.y-p.y)!==1;
   this.back.hidden=this.game.player.mapId!=="expedition";
  }
  drawMinimap(now){
