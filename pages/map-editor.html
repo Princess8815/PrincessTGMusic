@@ -45,6 +45,14 @@
       </aside>
       <section class="ptgm-board">
         <div id="grid-heading" class="ptgm-grid-heading"></div>
+        <nav id="sibling-nav" class="ptgm-actions ptgm-sibling-nav" aria-label="Move between neighboring parent cells" hidden>
+          <span>Adjacent parent cell:</span>
+          <button type="button" data-sibling="-1,0" aria-label="West" title="West (Alt+Left)">←</button>
+          <button type="button" data-sibling="0,-1" aria-label="North" title="North (Alt+Up)">↑</button>
+          <button type="button" data-sibling="0,1" aria-label="South" title="South (Alt+Down)">↓</button>
+          <button type="button" data-sibling="1,0" aria-label="East" title="East (Alt+Right)">→</button>
+          <span class="ptgm-hint">Arrow keys when no cell is selected, or Alt + arrow anytime.</span>
+        </nav>
         <div id="viewport" class="ptgm-viewport">
           <svg id="map-canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Editable vector map" tabindex="0"></svg>
         </div>
