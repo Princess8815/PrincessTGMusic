@@ -18,6 +18,7 @@ export const TERMINAL_COMMANDS=Object.freeze([
  command("build","Local testing","Build the site","Rebuild the generated dist folder.","node build-site.cjs cloudflare"),
  command("preview","Local testing","Preview the built site","Open http://127.0.0.1:5501 after building. Keep this terminal open; Ctrl+C stops it.","npx http-server dist -a 127.0.0.1 -p 5501 -c-1","Local"),
  command("emulators","Local testing","Start local account and database services","Use a separate terminal for your local preview. Ctrl+C stops these services.","npx firebase-tools emulators:start --only auth,firestore --project demo-princesstg","Local"),
+ command("checkers-tests","Checks & logs","Run Checkers tests","Run from the repository root; no Worker deployment needed.","node --test workers/cd-store/tests/checkers.test.mjs"),
  command("tests","Checks & logs","Run all automated tests","Check the site and Worker tests.","node --test"),
  command("tail-test","Checks & logs","Watch test Worker logs","Leave open, retry the failed action, then read the result. Ctrl+C stops logging.","npx wrangler tail "+TEST,"Test"),
  command("tail-live","Checks & logs","Watch live Worker logs","Show live service logs. Ctrl+C stops logging.","npx wrangler tail "+LIVE,"Live"),
