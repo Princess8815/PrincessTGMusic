@@ -8,6 +8,7 @@ export function applyHardnessOverrides(defaults,overrides={}){
   return Object.fromEntries(Object.entries(defaults).map(([id,t])=>[id,{...t,hardness:validHardness(overrides[id]?.hardness)?overrides[id].hardness:t.hardness,woodcuttingXp:validTreeXp(overrides[id]?.woodcuttingXp)?overrides[id].woodcuttingXp:t.woodcuttingXp,requiredLevel:validTreeLevel(overrides[id]?.requiredLevel)?overrides[id].requiredLevel:t.requiredLevel,paidRequired:typeof overrides[id]?.paidRequired==="boolean"?overrides[id].paidRequired:t.paidRequired===true}]));
 }
 export function initializeTrees(world,types){
+  types={...types,stick:{name:"Fallen sticks",tile:"S",hardness:1,dropItem:"stick",woodcuttingXp:1,requiredLevel:1,paidRequired:false}};
   world.treeTypes=types;
   world.treeByTile=Object.fromEntries(Object.entries(types).map(([id,t])=>[t.tile,{...t,id}]));
   world.trees=new Map();
@@ -16,7 +17,7 @@ export function initializeTrees(world,types){
     if(!def)continue;
     // Map perimeter and inter-region forest walls remain protected.
     const boundary=x===0||x===world.width-1||world.regions.some(r=>x>=(r.startX??0)&&x<(r.endX??world.width)&&y>=r.startY&&y<r.endY&&(y===r.startY||y===r.endY-1||x===(r.startX??0)||x===(r.endX??world.width)-1));
-    world.trees.set(x+","+y,{x,y,type:def.id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,protected:boundary});
+    world.trees.set(x+","+y,{x,y,type:def.id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,protected:boundary&&def.id!=="stick"});
   }
   return world;
 }

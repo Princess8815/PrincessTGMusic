@@ -136,6 +136,7 @@ export class WorldRenderer {
     else this.drawObstacle(c,x,y,t,"R",tx,ty);
   }
   drawTree(c,tree,x,y,t,tx,ty){
+    if(tree.tile==="S"){this.drawObstacle(c,x,y,t,"S",tx,ty);return;}
     let img=this.treeImages.get(tree.id);
     if(!img){img=new Image();img.src=new URL("../"+tree.iconAsset,import.meta.url).href;this.treeImages.set(tree.id,img);}
     if(img.complete&&img.naturalWidth)c.drawImage(img,x-t*.19,y-t*.48,t*1.38,t*1.48);

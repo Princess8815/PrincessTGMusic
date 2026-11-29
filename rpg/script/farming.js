@@ -96,12 +96,15 @@ function plantMenu(g){
 }
 export function cropReady(world,plot){return !!plot?.crop&&!plot.dead&&plot.growth>=cropDefs(world)[plot.crop]?.days;}
 export function readyFarmPlot(g){const near=nearbyPlot(g);return cropReady(g.world,near?.plot)?near:null;}
+export function priorityFarmPlot(g){const near=nearbyPlot(g);return near&&(cropReady(g.world,near.plot)||near.plot.dead||!near.plot.crop)?near:null;}
 export function farmPrompt(g){
  const p=g.player,near=nearbyPlot(g),type=p.tool?.toolType;
  if(cropReady(g.world,near?.plot))return "E · Harvest "+cropDefs(g.world)[near.plot.crop].name;
+ if(near?.plot.dead)return "E · Clear dead crop";
+ if(near&&!near.plot.crop)return "E · Plant seeds";
  if(type==="watering_can"&&nearbyWater(g.scene,p))return "E · Refill watering can";
- if(type==="watering_can"&&farmTargets(g.scene,p).some(t=>{const plot=g.world.farmPlots?.[key(t.x,t.y)];return plot&&!plot.dead&&!cropReady(g.world,plot);}))return "E · Water plots ("+(g.waterSupply?.[g.tools.currentId]??0)+"/"+p.tool.capacity+")";
- if(near){if(near.plot.dead)return "E · Clear dead crop";if(!near.plot.crop)return "E · Plant seeds";}
+ if(type==="watering_can"&&farmTargets(g.scene,p).some(t=>{const plot=g.world.farmPlots?.[key(t.x,t.y)];return plot?.crop&&!plot.dead&&!cropReady(g.world,plot);}))return "E · Water plots ("+(g.waterSupply?.[g.tools.currentId]??0)+"/"+p.tool.capacity+")";
+
  if(type==="hoe"&&farmTargets(g.scene,p).some(t=>!g.world.farmPlots?.[key(t.x,t.y)]))return "E · Till soil";
  return null;
 }
@@ -109,13 +112,13 @@ export function interactFarm(g){
  const prompt=farmPrompt(g);if(!prompt)return false;
  const p=g.player,type=p.tool?.toolType,plots=g.world.farmPlots??={},near=nearbyPlot(g);
  if(cropReady(g.world,near?.plot)){const d=cropDefs(g.world)[near.plot.crop];if(!g.inventory.add(d.id,1)){g.notify("Inventory full.");return true;}Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.gainXp("farming",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");g.notify("Harvested "+d.name+".");return true;}
- if(type==="watering_can"&&nearbyWater(g.scene,p)){g.waterSupply[g.tools.currentId]=p.tool.capacity;g.notify("Watering can refilled.");g.audio.playEffect("pickup");return true;}
- if(type==="watering_can"&&prompt.startsWith("E · Water plots")){
-  const day=farmDay(g.clock.minutes),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>plots[key(t.x,t.y)]).filter(v=>v&&!v.dead&&!cropReady(g.world,v)&&v.watered!==day),n=Math.min(g.waterSupply[id]??0,targets.length);
-  for(const v of targets.slice(0,n))v.watered=day;g.waterSupply[id]=(g.waterSupply[id]??0)-n;g.notify(n?"Watered "+n+" plots.":targets.length?"Refill your watering can at a water source.":"These plots are already watered.");if(n){g.audio.playEffect("interact");}return true;
- }
  if(near?.plot.dead){Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.notify("Cleared dead crop.");return true;}
  if(near&&!near.plot.crop){plantMenu(g);return true;}
+ if(type==="watering_can"&&nearbyWater(g.scene,p)){g.waterSupply[g.tools.currentId]=p.tool.capacity;g.notify("Watering can refilled.");g.audio.playEffect("pickup");return true;}
+ if(type==="watering_can"&&prompt.startsWith("E · Water plots")){
+  const day=farmDay(g.clock.minutes),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>plots[key(t.x,t.y)]).filter(v=>v?.crop&&!v.dead&&!cropReady(g.world,v)&&v.watered!==day),n=Math.min(g.waterSupply[id]??0,targets.length);
+  for(const v of targets.slice(0,n))v.watered=day;g.waterSupply[id]=(g.waterSupply[id]??0)-n;g.notify(n?"Watered "+n+" plots.":targets.length?"Refill your watering can at a water source.":"These plots are already watered.");if(n){g.audio.playEffect("interact");}return true;
+ }
  if(type==="hoe"){const tiles=farmTargets(g.scene,p).filter(t=>!plots[key(t.x,t.y)]);for(const t of tiles)plots[key(t.x,t.y)]={crop:null,growth:0,watered:-1,dead:false};waterNewPlotsInRain(g);g.notify("Tilled "+tiles.length+" plots.");if(tiles.length){g.audio.playEffect("mine");}return true;}
  return false;
 }

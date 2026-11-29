@@ -1,8 +1,10 @@
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js";
 import {QuestLog} from "./quest-log.js";
 import {MobileControls} from "./mobile-controls.js";
+import {Guides} from "./guides.js";
+import {sleepTransition} from "./day-transition.js";
 import {DUNGEON_ID,questState,resetDungeon,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
-import {WeatherHUD,weatherForPlayer} from "./weather.js";
+import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js";
 import {nearbyWater} from "./geography.js";
 import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js";
 import {autoPickup} from "./pickups.js";
@@ -18,7 +20,7 @@ import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js";
 import {MapHUD} from "./maps.js";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
-import { createClock,advanceClock,wakeClock,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
+import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import { sceneFor,portalNear,moveThroughPortal } from "./house.js";
@@ -29,7 +31,7 @@ import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
-import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot} from "./farming.js";
+import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot} from "./farming.js";
 import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime} from "./dungeon-timing.js";
 import {enterDungeonRun} from "./dungeon-tutorial.js";
@@ -96,7 +98,7 @@ export class VillageGame {
     document.getElementById("quick-food").addEventListener("click",()=>{if(this.active&&this.world&&!this.paused())this.quickEat();});
     window.addEventListener("blur",()=>this.clearKeys());
     document.addEventListener("visibilitychange",()=>this.clearKeys());
-    this.mobile=new MobileControls(this);
+    this.mobile=new MobileControls(this);this.guidesSeen=[];this.guides=new Guides(this);
   }
   clearKeys() { this.keys.clear();this.heldKeys.clear();this.mobile?.stop(); }
   renderBindings(){
@@ -147,7 +149,7 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
-          restoreSave(this,saved);this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          restoreSave(this,saved);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -165,7 +167,7 @@ export class VillageGame {
     }finally{this.entering=false;}
   }
   async leave() {
-    if(this.leaving)return;
+    if(this.leaving||this.sleeping)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon);
     if(inDungeon){if(!exitDungeon(this))return;}
@@ -195,7 +197,7 @@ export class VillageGame {
     if(ok)location.reload();else this.resetButton.disabled=false;
   }
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
-  paused() { return Boolean(this.mobile?.blocked||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(this.mobile?.blocked||this.sleeping||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
@@ -231,7 +233,7 @@ export class VillageGame {
     this.audio.playEffect("select");
   }
   keyDown(event) {
-    if(!this.active||!this.world||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
+    if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
     const key=event.key.toLowerCase(),action=this.controls.action(key);
     const panels={messages:["messages-dialog",()=>this.messages.toggle()],map:["map-dialog",()=>this.mapHUD.toggle()],skills:["skills-dialog",()=>this.toggleSkills()],inventory:["inventory-dialog",()=>this.toggleInventory()]};
@@ -245,7 +247,25 @@ export class VillageGame {
     }
     if(key==="escape"){event.preventDefault();this.leave();}
   }
-  notify(text) { this.message.textContent=text;this.messageUntil=performance.now()+3500;this.messages.add(text); }
+  notify(text,warning=false) {
+    if(typeof text!=="string"||!text)return;
+    const warn=warning||/\b(failed|cannot|can't|denied|required|not enough|inventory full|no inventory|no room|expired|defeated|lost|unblockable|dodge|leaping|passed out|closed|refill|escape|reload|unavailable|already watered|move closer)\b/i.test(text);
+    const last=this.message.lastElementChild;if(last?.textContent===text){last.expiresAt=performance.now()+4500;return;}
+    const row=document.createElement("p");row.className=warn?"rpg-toast warning":"rpg-toast";row.textContent=text;row.expiresAt=performance.now()+(warn?6500:3500);this.message.append(row);
+    while(this.message.children.length>3)this.message.firstElementChild.remove();this.messages.add(text);
+  }
+  renderWater(){
+    const meter=document.getElementById("rpg-water-meter"),tool=this.player?.tool,active=tool?.toolType==="watering_can";meter.hidden=!active;if(!active)return;
+    const value=Math.max(0,Math.min(tool.capacity,this.waterSupply?.[this.tools.currentId]??0)),bar=document.getElementById("rpg-water-level"),label=document.getElementById("rpg-water-count");
+    bar.max=tool.capacity;bar.value=value;const text=value+"/"+tool.capacity;if(label.textContent!==text)label.textContent=text;
+  }
+  async sleep(){
+    if(this.sleeping||this.saves?.bankPending||this.saves?.deathPending||this.saves?.resetting)return;
+    this.sleeping=true;this.clearKeys();this.workQueue.cancel("");
+    const old=this.clock.minutes,next=nextMorning(old);
+    try{await sleepTransition(this,old,next,{advance:()=>this.wake("sleep"),persist:()=>this.saves.flush()});}
+    finally{this.sleeping=false;this.lastTime=performance.now();if(this.active)this.canvas.focus();}
+  }
   defeated(){
     const penalty=deathPenalty(this.world,this.player);this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;
     this.wake("death",penalty);
@@ -274,15 +294,16 @@ export class VillageGame {
       this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
       if(destination.dungeon)enterDungeonRun(this,destination);
+      if(scene.id==="house"&&destination.id==="outside"&&!this.guidesSeen.includes("rain")&&watersCrops(weatherForPlayer(this.world,this.player,this.clock.minutes).condition))this.pendingRainGuide=true;
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
     if(wardrobeNear(this)){this.wardrobe.open();return;}
-    if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}this.wake("sleep");return;}
+    if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}void this.sleep();return;}
     const nearbyLoot=nearestObject({...scene,objects:scene.objects.filter(o=>o.monsterLoot&&!o.collected&&o.expiresAt>this.combat.time)},this.player,48);
     if(nearbyLoot&&!this.combat.target){this.collectObject(nearbyLoot);return;}
     if(this.combat.engage())return;
-    if(readyFarmPlot(this)&&interactFarm(this))return;
+    if(priorityFarmPlot(this)&&interactFarm(this))return;
     const fire=nearbyFire(scene,this.player,this.combat.time);if(fire){this.life.cook(fire);return;}
     if(this.life.startFishing())return;
     if(interactFarm(this))return;
@@ -310,7 +331,7 @@ export class VillageGame {
         this.skillsHUD.render();
         const xpText=gain?" +"+gain.amount+" Woodcutting XP":"";
         const levelText=gain?.leveledUp?" · Level "+gain.level+"!":"";
-        this.notify(tree.name+" felled! "+this.world.items[result.item].name+" dropped."+xpText+levelText);
+        this.notify(tree.name+(tree.type==="stick"?" broken! ":" felled! ")+this.world.items[result.item].name+" dropped."+xpText+levelText);
         if(gain?.leveledUp)this.audio.playEffect("play");
       }else this.notify(tree.name+" · "+result.remaining+" / "+result.max+" hardness");
       if(this.player.stats.stamina===0)this.wake("exhaustion");
@@ -354,7 +375,7 @@ export class VillageGame {
     this.workQueue.tick(now);
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");
-    const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;
+    const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));
     const bag=document.getElementById("dungeon-loot"),discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;
     if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";if(bag.textContent!==s)bag.textContent=s;
       const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(this.dungeonBestTimes?.[scene.id]);if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
@@ -373,7 +394,7 @@ export class VillageGame {
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
     else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
-    else if(readyFarmPlot(this))this.prompt.textContent=farm;
+    else if(priorityFarmPlot(this))this.prompt.textContent=farm;
     else if(fire)this.prompt.textContent="E · Cook at fire";
     else if(farm)this.prompt.textContent=farm;
     else if(fishing)this.prompt.textContent="E · Fish ("+nearbyWater(scene,this.player).type+")";
@@ -390,7 +411,8 @@ export class VillageGame {
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;
     if(event.active){const label=eventLabel(this.xpEvent);if(this.eventBadge.textContent!==label)this.eventBadge.textContent=label;}
-    if(now>this.messageUntil)this.message.textContent="";
+    for(const row of this.message.children)if(row.expiresAt<=now)row.remove();
+    this.renderWater();this.guides.maybeShow();
     this.frame=requestAnimationFrame(time=>this.tick(time));
   }
 }
