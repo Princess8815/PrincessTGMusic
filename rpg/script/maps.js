@@ -15,7 +15,7 @@ export class MapHUD{
   this.game=game;this.mode="area";this.dialog=document.getElementById("map-dialog");
   this.canvas=document.getElementById("rpg-map-canvas");this.title=document.getElementById("rpg-map-title");this.legend=document.getElementById("rpg-map-caption");
   this.area=document.getElementById("rpg-area-map");this.world=document.getElementById("rpg-world-map");
-  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>this.selectAtlas(e);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=()=>{this.game.expedition.exit(this.game);this.close();};
+  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>this.selectAtlas(e);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
   this.area.addEventListener("click",()=>this.setMode("area"));this.world.addEventListener("click",()=>this.setMode("world"));
   document.getElementById("close-map").addEventListener("click",()=>this.dialog.close());
   this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});
@@ -53,7 +53,7 @@ export class MapHUD{
   this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Gold: members · Dark: locked or future content · Pink: your area";
   const a=this.selected;this.selection.textContent=a?a.name+" · "+(access(a,this.game.player)||"Open"):"";
   this.travel.hidden=world||!a||a.home||Boolean(access(a,this.game.player))||this.game.player.mapId!=="outside"||Math.abs(a.x-p.x)+Math.abs(a.y-p.y)!==1;
-  this.back.hidden=this.game.player.mapId!=="expedition";
+  this.back.hidden=true;
  }
  drawMinimap(now){
   if(now-(this.lastMini??-1000)<200)return;this.lastMini=now;
@@ -66,7 +66,7 @@ export class MapHUD{
  }
  draw(){
   this.area.setAttribute("aria-pressed",String(this.mode==="area"));this.world.setAttribute("aria-pressed",String(this.mode==="world"));this.nearby.setAttribute("aria-pressed",String(this.mode==="nearby"));
-  this.travel.hidden=true;this.back.hidden=this.game.player.mapId!=="expedition";this.selection.textContent="";
+  this.travel.hidden=true;this.back.hidden=true;this.selection.textContent="";
   if(this.mode!=="area"){this.drawAtlas();return;}
   const g=this.game,b=mapBounds(g.world,g.scene,g.player,this.mode),w=b.world,overview=this.mode==="world";
   const ctx=this.canvas.getContext("2d"),size=overview?Math.min(7,Math.max(3,Math.floor(400/b.height))):Math.min(24,Math.max(6,Math.floor(660/Math.max(b.width,b.height))));
