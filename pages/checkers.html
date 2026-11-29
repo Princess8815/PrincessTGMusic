@@ -38,12 +38,18 @@
             </select>
           </label>
           <label>Opponent difficulty <select id="ck-level"></select></label>
-          <label>Black bot difficulty <select id="ck-black-level"></select></label>
+          <label><span id="ck-first-bot-label">Black bot difficulty</span> <select id="ck-black-level"></select></label>
           <label>Bot viewing speed
             <select id="ck-speed">
               <option value="500">0.5 seconds</option>
               <option value="1000" selected>1 second</option>
               <option value="2000">2 seconds</option>
+            </select>
+          </label>
+          <label>Piece style
+            <select id="ck-piece-style">
+              <option value="classic">Regular checkers</option>
+              <option value="axolotl">Pink vs Blue axolotls</option>
             </select>
           </label>
           <label>Light squares <input id="ck-light" type="color" value="#f0d9b5"></label>
@@ -68,7 +74,7 @@
           <p id="ck-ratings">Sign in for rated matches.</p>
           <div id="ck-bots" class="ch-rankings"></div>
           <h2>Rules</h2>
-          <p>Black moves first. Move diagonally on dark squares. Captures are mandatory, and consecutive jumps must use the same piece. Reach the opposite end to become a king; crowning ends your turn. Kings move both directions. A player with no legal moves loses. Threefold repetition or 80 quiet king half-moves draws the game.</p>
+          <p><span id="ck-first-side">Black</span> moves first. Move diagonally on dark squares. Captures are mandatory, and consecutive jumps must use the same piece. Reach the opposite end to become a king; crowning ends your turn. Kings move both directions. A player with no legal moves loses. Threefold repetition or 80 quiet king half-moves draws the game.</p>
           <p>Practice and spectator matches do not change ratings or award Star Coins.</p>
         </aside>
       </div>
