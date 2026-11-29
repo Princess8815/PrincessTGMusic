@@ -1,5 +1,6 @@
 import {levelColor,playerCombatLevel} from "./monster-config.js";
 import { centerOf } from "./world.js";
+import {SLAM_RADIUS,slamPose} from "./boss-slam.js";
 const COLORS={G:"#8fb875",P:"#d9bf8c",W:"#518fa5",B:"#b99463",T:"#80aa70",O:"#80aa70",H:"#a1bd80",R:"#8fb875",F:"#b2c792",L:"#8ab06e",S:"#8fb875"};
 function noise(x,y,seed=0) { const n=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453; return n-Math.floor(n); }
 function ellipse(c,x,y,rx,ry,color) { c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill(); }
@@ -15,7 +16,7 @@ export class WorldRenderer {
     if (this.canvas.width!==w||this.canvas.height!==h) {this.canvas.width=w;this.canvas.height=h;}
     this.width=rect.width;this.height=rect.height;this.dpr=dpr;
   }
-  draw(world,player,time,weather=null) {
+  draw(world,player,time,weather=null,combatTime=0) {
     this.resize();
     const c=this.ctx,t=world.tileSize,w=this.width,h=this.height;
     const mapW=world.width*t,mapH=world.height*t;
@@ -47,9 +48,12 @@ export class WorldRenderer {
       const p=centerOf(world,object);
       foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
     }
-    for(const enemy of world.enemies??[])if(enemy.jump){ellipse(c,enemy.jump.x,enemy.jump.y,52,52,"#291c28aa");c.strokeStyle="#ff9c7d";c.lineWidth=2;c.beginPath();c.ellipse(enemy.jump.x,enemy.jump.y,52,52,0,0,Math.PI*2);c.stroke();}
-    for(const enemy of world.enemies??[])if(enemy.hp>0)foreground.push({y:enemy.y+8,draw:()=>{if(enemy.boss){c.save();c.translate(enemy.x,enemy.y-(enemy.jump?55:0));c.scale(1.8,1.8);c.translate(-enemy.x,-enemy.y);this.drawMonster(c,enemy,time,player);c.restore();}else this.drawMonster(c,enemy,time,player);}});
-    foreground.push({y:player.y+9,draw:()=>{const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool,player.character);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit:"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
+    for(const enemy of world.enemies??[])if(enemy.hp>0&&enemy.boss)this.drawSlamGround(c,enemy,combatTime);
+    for(const enemy of world.enemies??[])if(enemy.hp>0){
+      const pose=enemy.jump?slamPose(enemy.jump,combatTime):null;
+      foreground.push({y:pose?pose.y+8:enemy.y+8,draw:()=>{if(enemy.boss)this.drawBoss(c,enemy,time,player,combatTime,pose);else this.drawMonster(c,enemy,time,player);}});
+    }
+    foreground.push({y:player.y+9,draw:()=>{const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool,player.character);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit+(player.hitDisplay.unblockable?"!":""):"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
     c.restore();if(weather)this.drawWeather(c,w,h,time,weather);
   }
@@ -69,9 +73,46 @@ export class WorldRenderer {
     line(c,x,y,x+Math.cos(angle)*25,y+Math.sin(angle)*25,"#e2edf0",5);line(c,x-3,y-3,x+3,y+3,"#b69562",5);
     c.strokeStyle="#fff0a7";c.lineWidth=3;c.beginPath();c.arc(p.x,p.y,36,angle-.7,angle+.15);c.stroke();
   }
-  drawMonster(c,e,time,player){
+  drawSlamGround(c,e,combatTime){
+    c.save();
+    if(e.jump){
+      const j=e.jump,p=slamPose(j,combatTime);
+      ellipse(c,j.x,j.y,SLAM_RADIUS,SLAM_RADIUS,"#842e291f");
+      c.strokeStyle="#ff9d79";c.lineWidth=2;c.setLineDash([6,5]);
+      c.beginPath();c.arc(j.x,j.y,SLAM_RADIUS,0,Math.PI*2);c.stroke();c.setLineDash([]);
+      ellipse(c,j.x,j.y,p.shadowRadius,p.shadowRadius,"rgba(19,12,23,"+(.28+.53*p.progress)+")");
+      c.strokeStyle=p.progress>.75?"#ffce91":"#e97d66";c.lineWidth=2.5;
+      c.beginPath();c.arc(j.x,j.y,p.shadowRadius,0,Math.PI*2);c.stroke();
+      c.font="bold 11px system-ui";c.textAlign="center";c.fillStyle="#ffddae";
+      c.strokeStyle="#291c28";c.lineWidth=3;c.strokeText("DODGE",j.x,j.y+4);c.fillText("DODGE",j.x,j.y+4);
+    }
+    if(e.impact&&combatTime<e.impact.end){
+      const i=e.impact,q=Math.max(0,(combatTime-i.start)/(i.end-i.start));
+      c.globalAlpha=1-q;
+      ellipse(c,i.x,i.y,SLAM_RADIUS,SLAM_RADIUS,"#f49a6144");
+      c.strokeStyle="#ffe3ac";c.lineWidth=4*(1-q)+1;
+      c.beginPath();c.arc(i.x,i.y,SLAM_RADIUS*(.45+.65*q),0,Math.PI*2);c.stroke();
+      for(let n=0;n<12;n++){
+        const angle=n*Math.PI/6,dist=12+q*62;
+        ellipse(c,i.x+Math.cos(angle)*dist,i.y+Math.sin(angle)*dist,3*(1-q)+1,2*(1-q)+1,"#e9c69a");
+      }
+    }
+    c.restore();
+  }
+  drawBoss(c,e,time,player,combatTime,pose){
+    let x=e.x,y=e.y,height=0,sx=1,sy=1;
+    if(pose){({x,y,height,sx,sy}=pose);}
+    else if(e.impact&&combatTime<e.impact.end){
+      const q=Math.max(0,(combatTime-e.impact.start)/(e.impact.end-e.impact.start)),squash=Math.max(0,1-q*3);
+      sx+=.34*squash;sy-=.34*squash;
+    }
+    c.save();c.translate(x,y-height);c.scale(1.8*sx,1.8*sy);c.translate(-e.x,-e.y);
+    this.drawMonster(c,e,time,player,!pose);
+    c.restore();
+  }
+  drawMonster(c,e,time,player,groundShadow=true){
     const a=e.attackAnim,q=a?(time-a.start)/.32:2,lunge=q>=0&&q<1?Math.sin(q*Math.PI)*10:0,x=e.x+(a?Math.cos(a.angle)*lunge:0),y=e.y+(a?Math.sin(a.angle)*lunge:0),bob=Math.sin(time*4+e.homeX)*2,hit=e.hitUntil>time;
-    ellipse(c,x,y+9,17,5,"#213b3555");c.fillStyle=hit&&e.hit&&Math.floor(time*20)%2?"#ffe5dc":e.def.color;
+    if(groundShadow)ellipse(c,x,y+9,17,5,"#213b3555");c.fillStyle=hit&&e.hit&&Math.floor(time*20)%2?"#ffe5dc":e.def.color;
     if(e.dummy){round(c,x-19,y+11,38,7,3,"#72523a");round(c,x-3,y-9,6,26,2,"#805a3b");round(c,x-23,y-10,46,5,2,"#ab8055");round(c,x-12,y-15,24,24,5,"#d9b570");ellipse(c,x,y-24,10,10,"#e0bf83");c.strokeStyle="#915849";c.lineWidth=3;c.beginPath();c.arc(x,y-3,7,0,Math.PI*2);c.stroke();if(player.showMonsterNames!==false){c.font="bold 11px system-ui";c.textAlign="center";c.fillStyle="#ffe098";c.fillText("Training Dummy",x,y-39);}return;}
     if(e.def.appearance==="beetle"){c.beginPath();c.ellipse(x,y-1,17,13,0,0,Math.PI*2);c.fill();line(c,x,y-14,x,y+12,"#243f3b",2);for(const d of [-1,1])for(let i=0;i<3;i++)line(c,x+d*10,y-7+i*7,x+d*22,y-11+i*9,"#273d35",3);}
     else if(e.def.appearance==="spirit"){c.beginPath();c.arc(x,y-4+bob,15,Math.PI,0);c.lineTo(x+15,y+10);c.quadraticCurveTo(x+7,y+4,x,y+12);c.quadraticCurveTo(x-7,y+4,x-15,y+10);c.closePath();c.fill();}

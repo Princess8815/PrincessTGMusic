@@ -35,7 +35,7 @@ export class Combat{
  init(){this.stop();this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
  stop(){this.target=null;this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
- clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
+ clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
  nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(e.hp>0&&dist<=d){best=e;d=dist;}}return best;}
  engage(enemy=this.target??this.nearest()){
   const g=this.game,p=g.player;if(!enemy||enemy.hp<=0)return false;
@@ -47,7 +47,8 @@ export class Combat{
  tryAttack(e){
   const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);
   if(!e||e.hp<=0||!(g.scene.enemies??[]).includes(e))return "No target.";
-  if(g.tools.currentType!=="sword"||!p.equipment.item("sword"))return "Equip your weapon.";
+  if(e.jump)return "Giant Slime is in the air. Dodge the slam.";
+   if(g.tools.currentType!=="sword"||!p.equipment.item("sword"))return "Equip your weapon.";
   if(distance(p,e)>profile.range)return "Target is out of range.";
   if(!attackPathClear(g.scene,p,e,g.canOccupy))return "Attack path is blocked.";
   if(this.time<this.nextAttack)return "Weapon is cooling down.";
@@ -57,7 +58,7 @@ export class Combat{
   if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
-  if(e.hp<=0){e.respawn=g.scene.dungeon?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;questKill(g,e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?" Loot dropped: "+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));this.stop();}return "";
+  if(e.hp<=0){e.respawn=g.scene.dungeon?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?" Loot dropped: "+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));this.stop();}return "";
  }
  tick(dt,canOccupy){
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);
@@ -71,7 +72,7 @@ export class Combat{
    if(e.dummy)continue;
    if(e.hp<=0){if(this.time>=e.respawn){e.hp=e.maxHp;e.regenCarry=0;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;}continue;}
    const leash=pursuitRange(e);
-   if(e.alert&&homeDistance(e,p)>leash){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
+   if(e.alert&&!e.jump&&homeDistance(e,p)>leash){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
    regenerateMonster(e,dt);
    if(e.returning){stepToward(e,e.homeX,e.homeY,dt*e.def.speed,scene,canOccupy);if(Math.hypot(e.x-e.homeX,e.y-e.homeY)<=3||e.def.speed===0)e.returning=false;continue;}
    if(e.def.aggressive&&!e.alert&&distance(e,p)<=e.def.aggroRange&&homeDistance(e,p)<=leash&&attackPathClear(scene,e,p,canOccupy)){e.alert=true;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}

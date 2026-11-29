@@ -322,7 +322,7 @@ export class VillageGame {
     if(!this.paused()){movePlayer(this.player,scene,this.keys,dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.saves?.deathPending&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     this.workQueue.tick(now);
-    const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null);this.weatherHUD.update(weather,scene.id!=="outside");
+    const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");
     const bag=document.getElementById("dungeon-loot");bag.hidden=!scene.dungeon;const discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;if(scene.dungeon){const s="At-risk loot: "+(this.dungeonLoot??[]).map(d=>this.world.items[d.id].name+" ×"+d.quantity).join(", ");if(bag.textContent!==s)bag.textContent=s;}
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=regionAt(scene,this.player.y,this.player.x);

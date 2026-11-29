@@ -1,4 +1,5 @@
 import {createEnemies} from "./combat.js";
+import {slamHits,IMPACT_MS} from "./boss-slam.js";
 export const QUEST_ID="fishermens_lost_rod",DUNGEON_ID="slime-dungeon";
 export const STAGES=["Talk to Old Fin by the village river.","Defeat five slimes in Slime Meadow.","Return to Old Fin.","Enter the loose dirt mound in Slime Meadow and retrieve the broken rod from the Giant Slime.","Bring the broken rod to Old Fin.","Repair the broken rod at the blacksmith's anvil.","Return the repaired rod to Old Fin.","Quest complete: Fishing unlocked."];
 export function questState(raw){return {stage:Number.isInteger(raw?.stage)&&raw.stage>=0&&raw.stage<=7?raw.stage:0,kills:Number.isInteger(raw?.kills)?Math.max(0,Math.min(5,raw.kills)):0};}
@@ -19,4 +20,33 @@ export function fisherTalk(g){const q=g.fisherQuest,i=g.inventory,p=g.player;let
  g.notify(text);g.servicesHUD.open({name:"Old Fin",heading:"Fishermen's Lost Rod",empty:text},"quest");g.servicesHUD.content.textContent=text;g.renderQuest();
 }
 export function repairRod(g){if(g.fisherQuest.stage!==4||!g.inventory.count("broken_fishing_rod"))return false;if(!g.inventory.exchange([{id:"broken_fishing_rod",quantity:1}],[{id:"repaired_fishing_rod",quantity:1}]))return false;g.fisherQuest.stage=5;g.notify("Repaired fishing rod. Return to Old Fin.");g.renderQuest();return true;}
-export function bossJump(game,e,dt,canOccupy,time){if(!e.boss||!e.alert||e.hp<=0)return false;const p=game.player;const damage=e.def.jumpDamage??6,warning=Math.max(500,e.def.jumpWarning??1250),cooldown=Math.max(1000,e.def.jumpCooldown??6000);if(!e.nextJump)e.nextJump=time+cooldown;if(e.jump){const j=e.jump;if(time>=j.land){e.jump=null;e.nextJump=time+cooldown;if(canOccupy(game.scene,j.x,j.y,12)){e.x=j.x;e.y=j.y;}if(Math.hypot(p.x-j.x,p.y-j.y)<52){p.stats.health=Math.max(0,p.stats.health-damage);p.damageFlash=performance.now()/1000+.5;game.notify("Giant Slime crushes you for "+damage+" damage!");if(!p.stats.health){game.defeated();return true;}}else game.notify("You dodged the slime slam!");}return true;}if(time>=e.nextJump){e.jump={x:p.x,y:p.y,land:time+warning};game.notify("Giant Slime leaps! Move away from the shadow!");return true;}return false;}
+export function bossJump(game,e,dt,canOccupy,time){
+  if(!e.boss||!e.alert||e.hp<=0)return false;
+  const p=game.player,damage=Math.max(1,e.def.jumpDamage??6),warning=Math.max(500,e.def.jumpWarning??1250),cooldown=Math.max(1000,e.def.jumpCooldown??6000);
+  if(!e.nextJump)e.nextJump=time+cooldown;
+  if(e.jump){
+    const j=e.jump;
+    if(time<j.land)return true;
+    e.jump=null;e.nextJump=time+cooldown;
+    e.x=j.x;e.y=j.y;e.impact={x:j.x,y:j.y,start:time,end:time+IMPACT_MS};
+    e.attackAt=Math.max(e.attackAt??0,time+e.def.cooldown);
+    if(slamHits(p,j)){
+      // No accuracy roll, armor, defense style, or damage reduction.
+      p.stats.health=Math.max(0,p.stats.health-damage);
+      const now=performance.now()/1000;p.damageFlash=now+.5;p.hitDisplay={hit:damage,start:now,unblockable:true};
+      game.notify("Unblockable slime slam! -"+damage+" HP");
+      if(!p.stats.health){game.defeated();return true;}
+    }else game.notify("You dodged the slime slam!");
+    return true;
+  }
+  if(e.impact&&time<e.impact.end)return true;
+  e.impact=null;
+  if(time>=e.nextJump){
+    if(!canOccupy(game.scene,p.x,p.y,p.radius??11))return false;
+    e.attackAnim=null;e.jump={fromX:e.x,fromY:e.y,x:p.x,y:p.y,start:time,land:time+warning};
+    game.workQueue.cancel("");
+    game.notify("Giant Slime is leaping! Run out of the shadow!");
+    return true;
+  }
+  return false;
+}
