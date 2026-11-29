@@ -1,3 +1,4 @@
+import {areaInfo,access} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
 import {expansionAreas,expandTiles} from "./expansion-areas.js";
@@ -78,6 +79,20 @@ export async function loadWorld({placements=true}={}) {
   // Replace artificial tree walls with open seams or terrain barriers. Keep the paid enclosure.
   const borders=tiles.map(row=>row.split(""));for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){if(!["T","O"].includes(borders[y][x]))continue;const edge=x===0||y===0||x===borders[y].length-1||y===borders.length-1;const grove=x>=eastX&&y<farm.height&&(x===eastX||x===borders[y].length-1||y===0||y===farm.height-1);if(grove)borders[y][x]="|";else if(edge)borders[y][x]="^";else if([west-1,west,eastX-1,eastX].includes(x)||[farm.height-1,farm.height,southY-1,southY].includes(y))borders[y][x]="G";}
   for(const x of [eastX+10,eastX+11])borders[farm.height-1][x]="?";
+  // Two-tile walkable exits connect the old map to the streamed world.
+  const xs=[0,west,eastX,eastX+east.width],ys=[0,farm.height,southY,southY+south.height];
+  const open=(col,row,dx,dy)=>{
+   const next=areaInfo(48+col+dx,48+row+dy),here=areaInfo(48+col,48+row);
+   if(!here||here.memberOnly||access(here,{})||access(next,{}))return;
+   const cx=Math.floor((xs[col]+xs[col+1])/2),cy=Math.floor((ys[row]+ys[row+1])/2);
+   // Extend only through the edge strip to avoid altering buildings and farms.
+   for(let i=0;i<4;i++)for(const o of [-1,0]){
+    const x=dx<0?xs[col]+i:dx>0?xs[col+1]-1-i:cx+o;
+    const y=dy<0?ys[row]+i:dy>0?ys[row+1]-1-i:cy+o;
+    borders[y][x]=borders[y][x]==="W"?"B":"P";
+   }
+  };
+  for(let i=0;i<3;i++){open(i,0,0,-1);open(i,2,0,1);open(0,i,-1,0);open(2,i,1,0);}
   tiles=borders.map(row=>row.join(""));
   const world=initializeTrees({
     ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
