@@ -50,7 +50,7 @@ export function collectDungeonLoot(g,id,quantity){
 export function dungeonCapacity(g,id,quantity){return Object.hasOwn(g.world.items,id)&&Number.isSafeInteger(quantity)&&quantity>0?quantity:0;}
 export function clearDungeon(g){
  if(g.dungeonCleared)return;
- g.dungeonCleared=true;const name=g.scene.name,timing=finishDungeonRun(g,g.scene.id,performance.now());
+ g.dungeonCleared=true;const name=g.scene.name,timing=finishDungeonRun(g,g.scene.id,g.dungeonVictoryAt??performance.now());
  // Record rewards actually delivered, including overflow and quest items, before clearing the run.
  for(const d of g.dungeonLoot??[])deliverDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
  claimDungeonRewards(g);const results=(g.dungeonRunRewards??[]).map(r=>({...r}));
