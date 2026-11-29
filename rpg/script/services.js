@@ -7,10 +7,11 @@ export class ServicesHUD{
     this.heading=document.getElementById("service-heading");
     this.content=document.getElementById("service-content");
     document.getElementById("close-service").addEventListener("click",()=>this.dialog.close());
-    this.dialog.addEventListener("close",onClose);
+    this.dialog.addEventListener("close",()=>{const after=this.afterClose;this.afterClose=null;onClose();after?.();});
   }
-  open(service,station){
+  open(service,station,afterClose=null){
     if(!service||document.querySelector("dialog[open]"))return false;
+    this.afterClose=typeof afterClose==="function"?afterClose:null;
     this.title.textContent=service.name;this.heading.textContent=service.heading;
     const empty=document.createElement("p");empty.className="service-empty";empty.textContent=service.empty;
     this.content.classList.remove("production-content");this.content.setAttribute("role",station==="bank"?"group":"status");this.content.replaceChildren(empty);

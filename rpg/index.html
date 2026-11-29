@@ -100,6 +100,20 @@
     <p id="rpg-map-caption" class="inventory-help"></p>
   </dialog>
   <dialog id="quest-dialog" class="game-dialog quest-dialog" aria-labelledby="quest-title"><div class="inventory-header"><h2 id="quest-title">Quest Log</h2><button id="quest-close" type="button">Close</button></div><p id="quest-points">0 Quest Points</p><div id="quest-legend" class="quest-legend"><span class="quest-unstarted">Unstarted</span><span class="quest-started">Started</span><span class="quest-completed">Completed</span></div><div id="quest-list" class="quest-list"></div><section id="quest-detail" hidden><button id="quest-back" type="button">Back to Quest Log</button><h3 id="quest-detail-name"></h3><h4>Start point</h4><p id="quest-start"></p><h4>Journal</h4><div id="quest-progress"></div></section></dialog>
+  <dialog id="quest-celebration" class="quest-celebration" aria-labelledby="quest-celebration-title">
+    <div class="quest-celebration-sparkles" id="quest-celebration-sparkles" aria-hidden="true"></div>
+    <div class="quest-scroll">
+      <div class="quest-scroll-seal" aria-hidden="true"><span>✦</span></div>
+      <p class="quest-scroll-eyebrow">Willowfin Adventurers</p>
+      <h2 id="quest-celebration-title">Quest Complete!</h2>
+      <div class="quest-scroll-divider" aria-hidden="true">◆ ✧ ◆</div>
+      <h3 id="quest-celebration-name"></h3>
+      <p id="quest-celebration-summary"></p>
+      <h4>Rewards earned</h4>
+      <ul id="quest-celebration-rewards" class="quest-scroll-rewards"></ul>
+      <button type="button" id="quest-celebration-continue">Continue your adventure</button>
+    </div>
+  </dialog>
   <dialog id="fishing-dialog" class="game-dialog"><div class="inventory-header"><h2>Fishing</h2><button id="fishing-close" type="button">Release fish</button></div><p id="fishing-status"></p><div id="fishing-meter"><div id="fishing-zone"></div><div id="fishing-marker"></div></div><button id="fishing-reel" type="button">Reel in!</button></dialog>
   <dialog id="service-dialog" class="game-dialog service-dialog" aria-labelledby="service-title">
     <div class="inventory-header"><h2 id="service-title">Village service</h2><button type="button" id="close-service" class="inventory-close">Close</button></div>

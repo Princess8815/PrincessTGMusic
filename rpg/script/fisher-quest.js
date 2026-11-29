@@ -4,6 +4,7 @@ import {isQuestItem} from "./item-stacking.js";
 import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js";
 import {moveThroughPortal} from "./house.js";
 import {cancelDungeonRun,finishDungeonRun} from "./dungeon-timing.js";
+import {showQuestCelebration} from "./quest-celebration.js";
 export const QUEST_ID="fishermens_lost_rod",DUNGEON_ID="slime-dungeon";
 export const STAGES=["Talk to Old Fin by the village river.","Defeat five slimes in Slime Meadow.","Return to Old Fin.","Enter the loose dirt mound in Slime Meadow and retrieve the broken rod from the Giant Slime.","Bring the broken rod to Old Fin.","Repair the broken rod at the blacksmith's anvil.","Return the repaired rod to Old Fin.","Quest complete: Fishing unlocked."];
 export function questState(raw){return {stage:Number.isInteger(raw?.stage)&&raw.stage>=0&&raw.stage<=7?raw.stage:0,kills:Number.isInteger(raw?.kills)?Math.max(0,Math.min(5,raw.kills)):0};}
@@ -64,15 +65,36 @@ export function exitDungeon(g){
  g.dungeonLoot=[];cancelDungeonRun(g);g.combat.clearEncounter();return true;
 }
 export function questKill(g,e){const q=g.fisherQuest;if(q.stage===1&&g.scene.id==="outside"&&e.monsterId==="slime"&&g.world.regions.some(r=>r.id==="slime-meadow"&&e.homeX/g.world.tileSize>=r.startX&&e.homeX/g.world.tileSize<r.endX&&e.homeY/g.world.tileSize>=r.startY&&e.homeY/g.world.tileSize<r.endY)){q.kills=Math.min(5,q.kills+1);if(q.kills===5){q.stage=2;g.notify("Five slimes defeated! Return to Old Fin.");}}}
-export function fisherTalk(g){const q=g.fisherQuest,i=g.inventory,p=g.player;let text="";
+export function fisherTalk(g){const q=g.fisherQuest,i=g.inventory;let text="",afterClose=null;
  if(q.stage===0){text="I'm Old Fin. A slime stole my fishing rod! Could you defeat some slimes in the eastern meadow and see if you can find it?";q.stage=1;q.kills=0;}
  else if(q.stage===1)text="Any luck finding my rod? Try looking among the slimes in the eastern meadow.";
  else if(q.stage===2){q.stage=3;text="Not one of those little slimes, then. It was a giant slime! Look for the loose dirt in the middle of Slime Meadow. Its burrow is underneath. Be careful: if you fall inside, your new loot is lost.";}
  else if(q.stage===3){if(i.count("broken_fishing_rod")){q.stage=4;text="That's my rod, but it's snapped! Take it to the blacksmith's anvil and repair it, then come back.";}else text="Look for my broken rod in the giant slime's burrow.";}
  else if(q.stage===4)text="The anvil can repair my broken rod. Bring it back when it's repaired.";
- else if(q.stage===5){if(!i.count("repaired_fishing_rod"))text="Bring me the repaired rod.";else if(i.exchange([{id:"repaired_fishing_rod",quantity:1}],[])){if(p.equipment.get("fishing_rod")){if(!i.add("fishing_rod")){i.add("repaired_fishing_rod");g.notify("Make room for the rod.");return;}}else p.equipment.slots.fishing_rod={id:"fishing_rod",quantity:1};p.completedQuests??=[];if(!p.completedQuests.includes(QUEST_ID))p.completedQuests.push(QUEST_ID);q.stage=7;g.tools.refresh("fishing_rod");g.equipmentHUD.render();text="My old fins aren't what they used to be. You keep the rod. Fishermen's Lost Rod complete! +1 Quest Point. Fishing unlocked.";}}
+ else if(q.stage===5){
+  if(!i.count("repaired_fishing_rod"))text="Bring me the repaired rod.";
+  else {text="My old fins aren't what they used to be. You've gone to so much trouble to find my rod and repair it. You keep it, young adventurer. You've earned it!";afterClose=()=>completeFisherQuest(g);}
+ }
  else text="Enjoy fishing, young adventurer!";
- g.notify(text);g.servicesHUD.open({name:"Old Fin",heading:"Fishermen's Lost Rod",empty:text},"quest");g.servicesHUD.content.textContent=text;g.renderQuest();
+ if(g.servicesHUD.open({name:"Old Fin",heading:"Fishermen's Lost Rod",empty:text},"quest",afterClose)){g.notify(text);g.servicesHUD.content.textContent=text;g.renderQuest();}
+}
+// Grant once, only after Old Fin's final dialogue is dismissed.
+export function completeFisherQuest(g){
+ const q=g.fisherQuest,i=g.inventory,p=g.player;
+ if(!g.active||g.saves?.blocked||g.saves?.resetting||g.saves?.deathPending||g.saves?.bankPending||q?.stage!==5||(p.completedQuests??[]).includes(QUEST_ID)||!i.count("repaired_fishing_rod"))return false;
+ const alreadyEquipped=Boolean(p.equipment.get("fishing_rod"));
+ if(!i.exchange([{id:"repaired_fishing_rod",quantity:1}],alreadyEquipped?[{id:"fishing_rod",quantity:1}]:[])){g.notify("Make room for the fishing rod, then speak to Old Fin again.");return false;}
+ if(!alreadyEquipped)p.equipment.slots.fishing_rod={id:"fishing_rod",quantity:1};
+ p.completedQuests??=[];p.completedQuests.push(QUEST_ID);q.stage=7;
+ g.tools.refresh("fishing_rod");g.equipmentHUD.render();g.renderQuest();
+ g.notify("Quest complete: Fishermen's Lost Rod! +1 Quest Point. Fishing unlocked.");
+ showQuestCelebration(g,{name:"Fishermen's Lost Rod",description:"You braved the Slime Burrow, recovered Old Fin's lost rod, and repaired it. Willowfin has a new fisher!",rewards:[
+ {icon:"✦",label:"+1 Quest Point",detail:"Added to your quest log"},
+ {item:"fishing_rod",label:"Fishing Rod ×1",detail:alreadyEquipped?"Added to your inventory":"Equipped in your fishing tool slot"},
+ {icon:"🎣",label:"Fishing unlocked",detail:"You can now fish in suitable waters."}
+ ]});
+ void (async()=>{await g.saves?.pending;await g.saves?.save();})();
+ return true;
 }
 export function repairRod(g){if(g.fisherQuest.stage!==4||!g.inventory.count("broken_fishing_rod"))return false;if(!g.inventory.exchange([{id:"broken_fishing_rod",quantity:1}],[{id:"repaired_fishing_rod",quantity:1}]))return false;g.fisherQuest.stage=5;g.notify("Repaired fishing rod. Return to Old Fin.");g.renderQuest();return true;}
 export function bossJump(game,e,dt,canOccupy,time){

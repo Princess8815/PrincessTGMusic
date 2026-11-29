@@ -1,0 +1,17 @@
+// Shared presentation for completed quests; reward grants happen in quest logic.
+export function showQuestCelebration(game,{name,description,rewards}){
+ const dialog=document.getElementById("quest-celebration"),title=document.getElementById("quest-celebration-name"),summary=document.getElementById("quest-celebration-summary"),list=document.getElementById("quest-celebration-rewards"),done=document.getElementById("quest-celebration-continue"),sparkles=document.getElementById("quest-celebration-sparkles");
+ title.textContent=name;summary.textContent=description;
+ list.replaceChildren(...rewards.map(reward=>{
+  const row=document.createElement("li"),icon=document.createElement("span"),body=document.createElement("div"),label=document.createElement("strong"),detail=document.createElement("small");
+  row.className="quest-reward-row";icon.className="quest-reward-icon";icon.setAttribute("aria-hidden","true");icon.textContent=reward.icon??"✦";
+  const item=reward.item&&game.world.items[reward.item];
+  if(item?.iconAsset){const img=document.createElement("img");img.alt="";img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.onerror=()=>{icon.textContent=item.icon??"✦";};icon.replaceChildren(img);}
+  label.textContent=reward.label;detail.textContent=reward.detail??"";body.append(label,detail);row.append(icon,body);return row;
+ }));
+ sparkles.replaceChildren(...Array.from({length:18},(_,i)=>{const star=document.createElement("span");star.textContent=i%3===0?"✧":"✦";star.style.setProperty("--x",(5+(i*37)%90)+"%");star.style.setProperty("--delay",((i%7)*.14)+"s");star.style.setProperty("--drift",((i%2?1:-1)*(12+i*3))+"px");return star;}));
+ done.onclick=()=>dialog.close();
+ dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();},{once:true});
+ game.clearKeys();dialog.showModal();done.focus({preventScroll:true});
+ game.audio.playEffect("quest-complete");
+}

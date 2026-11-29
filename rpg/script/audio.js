@@ -147,6 +147,7 @@ export class RpgAudio {
       return;
     }
     if(name==="mine"||name==="rock-break"){this.mineSound(name==="rock-break");return;}
+    if(name==="quest-complete"){this.questFanfare();return;}
     const effect = EFFECTS[name];
     if (!effect) return;
     const at = this.context.currentTime + .005;
@@ -154,6 +155,20 @@ export class RpgAudio {
       this.note(this.effectsBus, pitch, at + offset, length, .19, "triangle", .008);
       this.note(this.effectsBus, pitch + 12, at + offset, length * .65, .025, "sine", .008);
     }
+  }
+
+  // Original celebratory fanfare: ascending bells, warm brass-like harmony and a final chord.
+  questFanfare(){
+    const at=this.context.currentTime+.01,bus=this.effectsBus;
+    const melody=[[72,0,.20],[76,.16,.20],[79,.32,.20],[84,.48,.29],[83,.76,.18],[84,.94,.65]];
+    for(const [pitch,offset,length] of melody){
+      this.note(bus,pitch,at+offset,length,.14,"triangle",.015);
+      this.note(bus,pitch+12,at+offset,length*.75,.035,"sine",.01);
+    }
+    for(const [notes,offset,length] of [[[48,55,64],0,.46],[[53,60,69],.48,.42],[[55,62,71],.76,.22],[[48,60,64,67,72],.94,.76]]){
+      for(const pitch of notes)this.note(bus,pitch,at+offset,length,.055,"triangle",.025);
+    }
+    for(const [pitch,offset] of [[91,1.02],[96,1.15],[100,1.28]])this.note(bus,pitch,at+offset,.35,.025,"sine",.008);
   }
 
   // Short filtered noise bursts and a damped wooden resonance, not musical notes.
