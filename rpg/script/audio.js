@@ -149,6 +149,14 @@ export class RpgAudio {
     if(name==="mine"||name==="rock-break"){this.mineSound(name==="rock-break");return;}
     if(name==="quest-complete"){this.questFanfare();return;}
     if(name==="anvil-strike"){const at=this.context.currentTime+.005;this.woodNoise(at,.055,4300,3,.28,"bandpass");for(const [pitch,length] of [[84,.32],[95,.20],[101,.13]])this.note(this.effectsBus,pitch,at,length,.09,"triangle",.004);return;}
+    const atFx=this.context.currentTime+.005;
+    if(name==="swing"||name==="miss"){this.woodNoise(atFx,.095,2200,1,.16,"bandpass");return;}
+    if(name==="hit"||name==="hurt"){this.woodNoise(atFx,.055,1300,1.2,.24,"bandpass");this.woodThump(atFx, name==="hurt"?100:160,.12,.25);return;}
+    if(name==="monster-death"){this.woodNoise(atFx,.16,950,.8,.22,"lowpass");this.woodThump(atFx,125,.24,.24);return;}
+    if(name==="rat-death"){for(const [pitch,offset] of [[88,0],[83,.07],[76,.14]])this.note(this.effectsBus,pitch,atFx+offset,.11,.08,"triangle",.005);return;}
+    if(name==="player-death"){this.woodThump(atFx,95,.36,.27);for(const [pitch,offset,duration] of [[60,0,.35],[56,.25,.36],[53,.5,.45],[48,.8,.65]])this.note(this.effectsBus,pitch,atFx+offset,duration,.12,"triangle",.02);return;}
+    if(name==="key"||name==="unlock"||name==="lamp"){const notes=name==="lamp"?[72,76,79,84]:name==="unlock"?[55,67]:[79,86];notes.forEach((pitch,i)=>this.note(this.effectsBus,pitch,atFx+i*.09,.18,.11,"triangle",.008));return;}
+    if(name==="step"){this.woodNoise(atFx,.035,560,1,.055,"lowpass");return;}
     const effect = EFFECTS[name];
     if (!effect) return;
     const at = this.context.currentTime + .005;
