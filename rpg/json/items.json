@@ -1,5 +1,13 @@
 {
-  "stick": {"name":"Stick","icon":"🪵","category":"Material","source":"Farm forage","status":"Available","maxStack":99,"iconAsset":"images/items/stick.svg"},
+  "stick": {
+    "name": "Stick",
+    "icon": "🪵",
+    "category": "Material",
+    "source": "Farm forage",
+    "status": "Available",
+    "maxStack": 99,
+    "iconAsset": "images/items/stick.svg"
+  },
   "berry": {
     "name": "Wild berries",
     "icon": "🫐",
@@ -38,7 +46,8 @@
     "category": "Currency",
     "source": "Treasure chest",
     "status": "Available",
-    "iconAsset": "images/items/coin.svg"
+    "iconAsset": "images/items/coin.svg",
+    "maxStack": 9999
   },
   "rusty_sword": {
     "name": "Rusty Sword",
@@ -107,7 +116,7 @@
     "equipmentSlot": "hoe",
     "maxStack": 1,
     "capacity": 5,
-    "radius": 0
+    "radius": 1
   },
   "rusty_watering_can": {
     "name": "Rusty Watering Can",
@@ -121,7 +130,7 @@
     "equipmentSlot": "watering_can",
     "maxStack": 1,
     "capacity": 5,
-    "radius": 0
+    "radius": 1
   },
   "oak_log": {
     "name": "Oak Log",
@@ -557,7 +566,7 @@
     "tier": 2,
     "maxStack": 1,
     "capacity": 10,
-    "radius": 0,
+    "radius": 1,
     "iconAsset": "images/items/tin_hoe.svg"
   },
   "tin_watering_can": {
@@ -571,7 +580,7 @@
     "tier": 2,
     "maxStack": 1,
     "capacity": 10,
-    "radius": 0,
+    "radius": 1,
     "iconAsset": "images/items/tin_watering_can.svg"
   },
   "tin_helmet": {
@@ -814,7 +823,7 @@
     "tier": 3,
     "maxStack": 1,
     "capacity": 15,
-    "radius": 0,
+    "radius": 1,
     "iconAsset": "images/items/copper_hoe.svg"
   },
   "copper_watering_can": {
@@ -828,7 +837,7 @@
     "tier": 3,
     "maxStack": 1,
     "capacity": 15,
-    "radius": 0,
+    "radius": 1,
     "iconAsset": "images/items/copper_watering_can.svg"
   },
   "copper_helmet": {
@@ -1071,7 +1080,7 @@
     "tier": 4,
     "maxStack": 1,
     "capacity": 20,
-    "radius": 0,
+    "radius": 2,
     "iconAsset": "images/items/bronze_hoe.svg"
   },
   "bronze_watering_can": {
@@ -1085,7 +1094,7 @@
     "tier": 4,
     "maxStack": 1,
     "capacity": 20,
-    "radius": 0,
+    "radius": 2,
     "iconAsset": "images/items/bronze_watering_can.svg"
   },
   "bronze_helmet": {
@@ -1328,7 +1337,7 @@
     "tier": 5,
     "maxStack": 1,
     "capacity": 25,
-    "radius": 0,
+    "radius": 2,
     "iconAsset": "images/items/iron_hoe.svg"
   },
   "iron_watering_can": {
@@ -1342,7 +1351,7 @@
     "tier": 5,
     "maxStack": 1,
     "capacity": 25,
-    "radius": 0,
+    "radius": 2,
     "iconAsset": "images/items/iron_watering_can.svg"
   },
   "iron_helmet": {
@@ -1585,7 +1594,7 @@
     "tier": 6,
     "maxStack": 1,
     "capacity": 30,
-    "radius": 0,
+    "radius": 3,
     "iconAsset": "images/items/zinc_hoe.svg"
   },
   "zinc_watering_can": {
@@ -1599,7 +1608,7 @@
     "tier": 6,
     "maxStack": 1,
     "capacity": 30,
-    "radius": 0,
+    "radius": 3,
     "iconAsset": "images/items/zinc_watering_can.svg"
   },
   "zinc_helmet": {
@@ -1842,7 +1851,7 @@
     "tier": 7,
     "maxStack": 1,
     "capacity": 35,
-    "radius": 0,
+    "radius": 3,
     "iconAsset": "images/items/steel_hoe.svg"
   },
   "steel_watering_can": {
@@ -1856,7 +1865,7 @@
     "tier": 7,
     "maxStack": 1,
     "capacity": 35,
-    "radius": 0,
+    "radius": 3,
     "iconAsset": "images/items/steel_watering_can.svg"
   },
   "steel_helmet": {
@@ -2099,7 +2108,7 @@
     "tier": 8,
     "maxStack": 1,
     "capacity": 40,
-    "radius": 0,
+    "radius": 4,
     "iconAsset": "images/items/brass_hoe.svg"
   },
   "brass_watering_can": {
@@ -2113,7 +2122,7 @@
     "tier": 8,
     "maxStack": 1,
     "capacity": 40,
-    "radius": 0,
+    "radius": 4,
     "iconAsset": "images/items/brass_watering_can.svg"
   },
   "brass_helmet": {
@@ -2356,7 +2365,7 @@
     "tier": 9,
     "maxStack": 1,
     "capacity": 45,
-    "radius": 0,
+    "radius": 4,
     "iconAsset": "images/items/nickel_hoe.svg"
   },
   "nickel_watering_can": {
@@ -2370,7 +2379,7 @@
     "tier": 9,
     "maxStack": 1,
     "capacity": 45,
-    "radius": 0,
+    "radius": 4,
     "iconAsset": "images/items/nickel_watering_can.svg"
   },
   "nickel_helmet": {
@@ -2613,7 +2622,7 @@
     "tier": 10,
     "maxStack": 1,
     "capacity": 50,
-    "radius": 0,
+    "radius": 5,
     "iconAsset": "images/items/stainless_steel_hoe.svg"
   },
   "stainless_steel_watering_can": {
@@ -2627,7 +2636,7 @@
     "tier": 10,
     "maxStack": 1,
     "capacity": 50,
-    "radius": 0,
+    "radius": 5,
     "iconAsset": "images/items/stainless_steel_watering_can.svg"
   },
   "stainless_steel_helmet": {
@@ -2870,7 +2879,7 @@
     "tier": 11,
     "maxStack": 1,
     "capacity": 55,
-    "radius": 0,
+    "radius": 5,
     "iconAsset": "images/items/platinum_hoe.svg"
   },
   "platinum_watering_can": {
@@ -2884,7 +2893,7 @@
     "tier": 11,
     "maxStack": 1,
     "capacity": 55,
-    "radius": 0,
+    "radius": 5,
     "iconAsset": "images/items/platinum_watering_can.svg"
   },
   "platinum_helmet": {
@@ -3127,7 +3136,7 @@
     "tier": 12,
     "maxStack": 1,
     "capacity": 60,
-    "radius": 0,
+    "radius": 6,
     "iconAsset": "images/items/titanium_hoe.svg"
   },
   "titanium_watering_can": {
@@ -3141,7 +3150,7 @@
     "tier": 12,
     "maxStack": 1,
     "capacity": 60,
-    "radius": 0,
+    "radius": 6,
     "iconAsset": "images/items/titanium_watering_can.svg"
   },
   "titanium_helmet": {
@@ -3384,7 +3393,7 @@
     "tier": 13,
     "maxStack": 1,
     "capacity": 65,
-    "radius": 0,
+    "radius": 6,
     "iconAsset": "images/items/mithril_hoe.svg"
   },
   "mithril_watering_can": {
@@ -3398,7 +3407,7 @@
     "tier": 13,
     "maxStack": 1,
     "capacity": 65,
-    "radius": 0,
+    "radius": 6,
     "iconAsset": "images/items/mithril_watering_can.svg"
   },
   "mithril_helmet": {
@@ -3641,7 +3650,7 @@
     "tier": 14,
     "maxStack": 1,
     "capacity": 70,
-    "radius": 0,
+    "radius": 7,
     "iconAsset": "images/items/adamantite_hoe.svg"
   },
   "adamantite_watering_can": {
@@ -3655,7 +3664,7 @@
     "tier": 14,
     "maxStack": 1,
     "capacity": 70,
-    "radius": 0,
+    "radius": 7,
     "iconAsset": "images/items/adamantite_watering_can.svg"
   },
   "adamantite_helmet": {
@@ -3898,7 +3907,7 @@
     "tier": 15,
     "maxStack": 1,
     "capacity": 75,
-    "radius": 0,
+    "radius": 7,
     "iconAsset": "images/items/runite_hoe.svg"
   },
   "runite_watering_can": {
@@ -3912,7 +3921,7 @@
     "tier": 15,
     "maxStack": 1,
     "capacity": 75,
-    "radius": 0,
+    "radius": 7,
     "iconAsset": "images/items/runite_watering_can.svg"
   },
   "runite_helmet": {
@@ -4155,7 +4164,7 @@
     "tier": 16,
     "maxStack": 1,
     "capacity": 80,
-    "radius": 0,
+    "radius": 8,
     "iconAsset": "images/items/axolotlite_hoe.svg"
   },
   "axolotlite_watering_can": {
@@ -4169,7 +4178,7 @@
     "tier": 16,
     "maxStack": 1,
     "capacity": 80,
-    "radius": 0,
+    "radius": 8,
     "iconAsset": "images/items/axolotlite_watering_can.svg"
   },
   "axolotlite_helmet": {
@@ -4683,5 +4692,73 @@
     "icon": "🎣",
     "maxStack": 1,
     "iconAsset": "images/items/repaired_fishing_rod.svg"
+  },
+  "turnip_seed": {
+    "name": "Turnip Seeds",
+    "icon": "🌰",
+    "category": "Seed",
+    "maxStack": 99,
+    "source": "General store",
+    "status": "Available"
+  },
+  "turnip": {
+    "name": "Turnip",
+    "icon": "🌱",
+    "category": "Plant",
+    "maxStack": 99,
+    "source": "Farming",
+    "status": "Available",
+    "sellPrice": 5
+  },
+  "carrot_seed": {
+    "name": "Carrot Seeds",
+    "icon": "🌰",
+    "category": "Seed",
+    "maxStack": 99,
+    "source": "General store",
+    "status": "Available"
+  },
+  "carrot": {
+    "name": "Carrot",
+    "icon": "🥕",
+    "category": "Plant",
+    "maxStack": 99,
+    "source": "Farming",
+    "status": "Available",
+    "sellPrice": 8
+  },
+  "tomato_seed": {
+    "name": "Tomato Seeds",
+    "icon": "🌰",
+    "category": "Seed",
+    "maxStack": 99,
+    "source": "General store",
+    "status": "Available"
+  },
+  "tomato": {
+    "name": "Tomato",
+    "icon": "🍅",
+    "category": "Plant",
+    "maxStack": 99,
+    "source": "Farming",
+    "status": "Available",
+    "sellPrice": 13
+  },
+  "pumpkin_seed": {
+    "name": "Pumpkin Seeds",
+    "icon": "🌰",
+    "category": "Seed",
+    "maxStack": 99,
+    "source": "General store",
+    "status": "Available"
+  },
+  "pumpkin": {
+    "name": "Pumpkin",
+    "icon": "🎃",
+    "category": "Plant",
+    "maxStack": 99,
+    "source": "Farming",
+    "status": "Available",
+    "sellPrice": 22
   }
 }

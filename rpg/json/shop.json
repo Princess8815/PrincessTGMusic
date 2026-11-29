@@ -22,5 +22,21 @@
   "tinderbox": {
     "stock": 5,
     "price": 3
+  },
+  "turnip_seed": {
+    "stock": 30,
+    "price": 2
+  },
+  "carrot_seed": {
+    "stock": 30,
+    "price": 3
+  },
+  "tomato_seed": {
+    "stock": 30,
+    "price": 5
+  },
+  "pumpkin_seed": {
+    "stock": 30,
+    "price": 8
   }
 }

@@ -10,10 +10,11 @@ import { levelForXp } from "./skills.js";
 import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
 import {ejectFromPaidArea} from "./expansion-areas.js";
+import {restoreFarm} from "./farming.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const inDungeon=p.mapId===DUNGEON_ID,exit=w.returnPoints[DUNGEON_ID];
   return {
-    position:{x:inDungeon?(exit.x+.5)*w.tileSize:Math.round(p.x*100)/100,y:inDungeon?(exit.y+.5)*w.tileSize:Math.round(p.y*100)/100,facing:p.facing,mapId:inDungeon?"outside":validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
+    position:{x:inDungeon?(exit.x+.5)*w.tileSize:Math.round(p.x*100)/100,y:inDungeon?(exit.y+.5)*w.tileSize:Math.round(p.y*100)/100,facing:p.facing,mapId:inDungeon?"outside":validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,farmPlots:structuredClone(w.farmPlots??{}),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
     character:restoreCharacter(p.character),bank:structuredClone(game.bank),fisherQuest:game.fisherQuest,pickupRemaining:Object.fromEntries([...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
     messages:game.messages.snapshot(),
     shopPurchases:game.shopPurchases??{},
@@ -31,8 +32,9 @@ export function captureSave(game){
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
   game.player.character=restoreCharacter(state?.character);game.messages.restore(state?.messages);game.bank=restoreBank(state?.bank,game.world.items);game.fisherQuest=questState(state?.fisherQuest);game.dungeonLoot=[];game.dungeonCleared=false;game.dungeonRun=null;game.dungeonTutorialSeen=state?.position?.dungeonTutorialSeen===true;game.testGroveOwned=game.saves?.testMode===true&&state?.position?.testGroveOwned===true;game.dungeonBestTimes=restoreDungeonTimes(state?.position?.dungeonBestTimes,game.world);game.dungeonRewards={};for(const [id,n] of Object.entries(state?.position?.dungeonRewards??{}))queueDungeonReward(game,id,n);for(const [id,n] of Object.entries(game.bank.stacks))if(isQuestItem(id,game.world.items[id])){delete game.bank.stacks[id];queueDungeonReward(game,id,n);}
-  game.shopPurchases={};const purchases=state?.shopPurchases;if(Number.isSafeInteger(purchases?.day)){game.shopPurchases.day=purchases.day;for(const id of ["knife","thread","bucket","leather","cooked_shrimp","tinderbox"])if(Number.isInteger(purchases[id])&&purchases[id]>=0)game.shopPurchases[id]=purchases[id];}
-  if(!state||typeof state!=="object")return;
+  game.shopPurchases={};const purchases=state?.shopPurchases;if(Number.isSafeInteger(purchases?.day)){game.shopPurchases.day=purchases.day;for(const id of Object.keys(game.world.shopStock))if(Number.isInteger(purchases[id])&&purchases[id]>=0)game.shopPurchases[id]=purchases[id];}
+  const job=state?.position?.villageJob;game.villageJob=job&&Number.isInteger(job.day)&&Number.isInteger(job.completed)&&job.completed>=0&&job.completed<=5&&Number.isInteger(job.index)&&job.index>=0&&job.index<4?{...job}:null;
+  if(!state||typeof state!=="object"){restoreFarm(game,null);return;}
   const {player:p,inventory:i,world:w,tools}=game;
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
   const pos=state.position;
@@ -72,7 +74,7 @@ export function restoreSave(game,state){
   if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
-  ejectFromPaidArea(w,p);
+  restoreFarm(game,pos);ejectFromPaidArea(w,p);
   tools.refresh(state.activeTool);
   claimDungeonRewards(game);i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
 }

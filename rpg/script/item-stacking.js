@@ -4,6 +4,7 @@ export const isQuestItem=(id,item)=>QUEST_ITEMS.has(id)||item?.questItem===true;
 export function stackLimit(id,item){
  if(!item||isQuestItem(id,item)||item.equipmentSlot&&item.equipmentSlot!=="ammo")return 1;
  if(Number.isInteger(item.stackLimit)&&item.stackLimit>=1&&item.stackLimit<=9999)return item.stackLimit;
+ if(id==="coin")return 9999;
  if(["wood","stone","stick","slime"].includes(id))return 99;
  if(Number.isInteger(item.maxStack)&&item.maxStack>=1)return Math.min(9999,item.maxStack);
  return ["Tool","Weapon","Armor","Ammo","Material","Ore","Fuel","Bar","Forage","Supply","Food"].includes(item.category)?1:99;

@@ -1,5 +1,6 @@
 import {levelColor,playerCombatLevel} from "./monster-config.js";
 import { centerOf } from "./world.js";
+import {drawFarmTile,farmTargets} from "./farming.js";
 import {SLAM_RADIUS,slamPose} from "./boss-slam.js";
 const COLORS={G:"#8fb875",P:"#d9bf8c",W:"#518fa5",B:"#b99463",T:"#80aa70",O:"#80aa70",H:"#a1bd80",R:"#8fb875",F:"#b2c792",L:"#8ab06e",S:"#8fb875"};
 function noise(x,y,seed=0) { const n=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453; return n-Math.floor(n); }
@@ -30,13 +31,14 @@ export class WorldRenderer {
     const y0=Math.max(0,Math.floor(cameraY/t)-1),y1=Math.min(world.height-1,Math.ceil((cameraY+h)/t)+1);
     const foreground=[];
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-      const tile=world.tiles[y][x]; this.drawGround(c,world,x,y,t,tile,time);
+      const tile=world.tiles[y][x]; this.drawGround(c,world,x,y,t,tile,time);drawFarmTile(c,world,x,y,t);
       const tree=world.treeByTile?.[tile];
       const rock=world.rockByTile?.[tile];
       if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
       else if(tree)foreground.push({y:(y+.8)*t,draw:()=>this.drawTree(c,tree,x*t,y*t,t,x,y)});
       else if (["H","R","S"].includes(tile)) foreground.push({y:(y+.8)*t,draw:()=>this.drawObstacle(c,x*t,y*t,t,tile,x,y)});
     }
+    if(player.tool?.toolType==="hoe"||player.tool?.toolType==="watering_can"){c.save();c.strokeStyle="#77f48b";c.fillStyle="#79ec8a25";c.lineWidth=2;for(const p of farmTargets(world,player)){c.fillRect(p.x*t+2,p.y*t+2,t-4,t-4);c.strokeRect(p.x*t+2,p.y*t+2,t-4,t-4);}c.restore();}
     for(const furniture of world.furniture||[]){
       foreground.push({y:(furniture.y+furniture.height)*t,draw:()=>furniture.type==="bed"?this.drawBed(c,furniture,t):this.drawStation(c,furniture,t)});
     }

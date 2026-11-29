@@ -1,0 +1,29 @@
+import {isQuestItem} from "./item-stacking.js";
+const BASE_SELL=new Set(["wood","stone","stick","slime","oak_log","pine_log","tin_ore","copper_ore","iron_ore","coal","berry","raw_shrimp","raw_trout","raw_salmon"]);
+export function sellPrice(id,item){return isQuestItem(id,item)||id==="coin"?0:Number.isInteger(item.sellPrice)?item.sellPrice:BASE_SELL.has(id)?1:0;}
+function tile(item,qty,price,action,enabled,click){
+ const b=document.createElement("button");b.type="button";b.className="trade-tile";b.disabled=!enabled;
+ const icon=document.createElement("span");icon.className="trade-icon";
+ if(item.iconAsset){const img=document.createElement("img");img.alt="";img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.onerror=()=>{icon.textContent=item.icon??"?"};icon.append(img);}else icon.textContent=item.icon??"?";
+ const name=document.createElement("strong");name.textContent=item.name;
+ const count=document.createElement("small");count.textContent="×"+qty+" · "+(price?price+" coin"+(price===1?"":"s"):"Not for sale");
+ b.title=action+" "+item.name;b.append(icon,name,count);b.onclick=click;return b;
+}
+export function renderGeneralStore(g,content,stockLeft,buyItem,shopDay){
+ content.replaceChildren();const wallet=document.createElement("p"),qty=document.createElement("select"),status=document.createElement("p"),layout=document.createElement("div");layout.className="trade-layout";
+ for(const n of [1,5,10,"all"]){const o=document.createElement("option");o.value=n;o.textContent=n==="all"?"All":"×"+n;qty.append(o);}
+ const controls=document.createElement("label");controls.textContent="Trade amount ";controls.append(qty);status.setAttribute("role","status");
+ const side=(name)=>{const box=document.createElement("section"),h=document.createElement("h3"),grid=document.createElement("div");grid.className="trade-grid";h.textContent=name;box.append(h,grid);layout.append(box);return grid;};
+ const left=side("Your inventory · Sell"),right=side("Store inventory · Buy");
+ function draw(){wallet.textContent="Village coins: "+g.inventory.count("coin").toLocaleString()+" · Stock resets at 6 AM";left.replaceChildren();right.replaceChildren();
+  const amount=(max)=>Math.min(max,qty.value==="all"?max:Number(qty.value));
+  const finish=msg=>{status.textContent=msg;g.notify(msg);g.audio.playEffect("select");draw();void(async()=>{await g.saves?.pending;await g.saves?.save();})();};
+  for(const [index,s] of g.inventory.slots.slice(0,g.inventory.unlockedSlots).entries()){
+   if(!s){const empty=document.createElement("span");empty.className="trade-empty";empty.textContent="—";left.append(empty);continue;}
+   const item=g.world.items[s.id],price=sellPrice(s.id,item);
+   left.append(tile(item,s.quantity,price,"Sell",price>0,()=>{const n=amount(g.inventory.slots[index]?.id===s.id?g.inventory.slots[index].quantity:0);if(!n||!g.inventory.exchange([{id:s.id,quantity:n}],[{id:"coin",quantity:n*price}])){status.textContent="Not enough room for your coins.";return;}finish("Sold "+n+" "+item.name+".");}));
+  }
+  for(const [id,s] of Object.entries(g.world.shopStock)){const stock=stockLeft(g,id),item=g.world.items[id];right.append(tile(item,stock,s.price,"Buy",stock>0&&g.inventory.count("coin")>=s.price,()=>{const n=amount(Math.min(stockLeft(g,id),Math.floor(g.inventory.count("coin")/s.price)));if(!n||!g.inventory.exchange([{id:"coin",quantity:n*s.price}],[{id,quantity:n}])){status.textContent="Not enough coins or inventory space.";return;}const day=shopDay(g.clock.minutes);if(g.shopPurchases?.day!==day)g.shopPurchases={day};g.shopPurchases[id]=(g.shopPurchases[id]??0)+n;finish("Bought "+n+" "+item.name+".");}));}
+ }
+ qty.onchange=draw;content.append(wallet,controls,layout,status);draw();
+}

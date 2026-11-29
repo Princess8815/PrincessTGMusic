@@ -28,6 +28,8 @@ import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
+import {advanceFarm,interactFarm,farmPrompt,farmDay} from "./farming.js";
+import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime} from "./dungeon-timing.js";
 import {enterDungeonRun} from "./dungeon-tutorial.js";
 import {inventoryPrice} from "./inventory-capacity.js";
@@ -242,7 +244,7 @@ export class VillageGame {
     const lostDungeon=this.scene?.dungeon===true;if(lostDungeon)resetDungeon(this);
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
-    wakeClock(this.clock);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
+    wakeClock(this.clock);advanceFarm(this);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
     const home=this.world.interiors.house,bed=home.furniture.find(b=>b.type==="bed");
     this.player.mapId="house";this.player.x=(bed.x+bed.width+.5)*home.tileSize;this.player.y=(bed.y+bed.height-1+.5)*home.tileSize;this.player.facing="down";this.player.moving=false;
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.location.textContent=home.name;
@@ -272,6 +274,7 @@ export class VillageGame {
     if(this.combat.engage())return;
     const fire=nearbyFire(scene,this.player,this.combat.time);if(fire){this.life.cook(fire);return;}
     if(this.life.startFishing())return;
+    if(interactFarm(this))return;
     const rock=targetRock(scene,this.player);
     if(rock){
       const result=mineRock(scene,this.player,rock);
@@ -312,7 +315,7 @@ export class VillageGame {
       this.clearKeys();if((this.productionHUD.feedback="",this.servicesHUD.open(this.world.services[object.service],object.service)))this.audio.playEffect("open");return;
     }
     if(object.type==="npc"){
-      this.clearKeys();if(object.id==="old-fin"){fisherTalk(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
+      this.clearKeys();if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
     }
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
@@ -336,6 +339,7 @@ export class VillageGame {
     let scene=this.scene;
     if(!this.paused()){movePlayer(this.player,scene,this.keys,dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
+    advanceFarm(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
     this.workQueue.tick(now);
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;
@@ -350,7 +354,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player);
     const tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const enemy=this.combat.target??this.combat.nearest();const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire;
+    const enemy=this.combat.target??this.combat.nearest(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm;
     if(portal?.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))this.prompt.hidden=true;
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
@@ -358,6 +362,7 @@ export class VillageGame {
     else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
     else if(fire)this.prompt.textContent="E · Cook at fire";
+    else if(farm)this.prompt.textContent=farm;
     else if(fishing)this.prompt.textContent="E · Fish ("+nearbyWater(scene,this.player).type+")";
     else if(rock)this.prompt.textContent=rockRestriction(this.player,rock)||(this.player.tool?.toolType==="pickaxe"?"E · Mine "+rock.name+" ("+rock.remaining+"/"+rock.maxHardness+")":"T · Equip pickaxe");
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";

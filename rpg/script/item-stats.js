@@ -21,7 +21,7 @@ export function statRange(key){
 }
 export function defaultStats(item){
  const t=item.tier??item.defense??1;
- return Object.fromEntries(statKeys(item).map(k=>[k,Number.isInteger(item[k])?item[k]:k==="capacity"?Math.max(1,t*5):k==="radius"?0:k==="strength"?Math.max(1,t):k==="attackSpeed"?4:k==="attackLevel"||k==="defenseLevel"?1:k==="slashAttack"&&item.toolType==="sword"?t*2:k==="stabAttack"&&item.toolType==="sword"?t:k==="strengthBonus"&&item.toolType==="sword"?t:k==="rangedAttack"&&item.category==="Weapon"?t*2:k.endsWith("Defense")&&item.category==="Armor"&&k!=="magicDefense"?t:0]));
+ return Object.fromEntries(statKeys(item).map(k=>[k,Number.isInteger(item[k])?item[k]:k==="capacity"?Math.max(1,t*5):k==="radius"?Math.max(1,Math.floor(t/2)):k==="strength"?Math.max(1,t):k==="attackSpeed"?4:k==="attackLevel"||k==="defenseLevel"?1:k==="slashAttack"&&item.toolType==="sword"?t*2:k==="stabAttack"&&item.toolType==="sword"?t:k==="strengthBonus"&&item.toolType==="sword"?t:k==="rangedAttack"&&item.category==="Weapon"?t*2:k.endsWith("Defense")&&item.category==="Armor"&&k!=="magicDefense"?t:0]));
 }
 export function validStats(item,stats){const keys=statKeys(item);return !!stats&&typeof stats==="object"&&!Array.isArray(stats)&&keys.length>0&&Object.keys(stats).length===keys.length&&keys.every(k=>{const [min,max]=statRange(k);return Number.isInteger(stats[k])&&stats[k]>=min&&stats[k]<=max;});}
 export function mergeItemStats(items,overrides={}){

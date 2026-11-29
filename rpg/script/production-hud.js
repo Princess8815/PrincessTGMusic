@@ -1,4 +1,5 @@
 import {renderBank} from "./bank.js";
+import {renderGeneralStore} from "./general-store.js";
 import {workDuration,workRestriction} from "./work-queue.js";
 import {produce,recipeRestriction} from "./recipes.js";
 export function shopDay(minutes){return Math.floor((minutes-360)/1440);}
@@ -44,15 +45,7 @@ export class ProductionHUD{
   if(station==="bank"){renderBank(g,content);return;}
   if(station==="blacksmith"&&g.fisherQuest?.stage===4&&g.inventory.count("broken_fishing_rod")){this.row(content,"Repair broken fishing rod","Quest repair","Repair",false,()=>{const error=g.workQueue.startRodRepair();if(error){report(error);return;}g.servicesHUD.close();g.clearKeys();g.canvas.focus();});this.row(content,"Smithing","Open regular anvil","Open",false,()=>this.stationCatalogue(content,station));return;}
   if(station==="forge"||station==="blacksmith"){this.stationCatalogue(content,station);return;}
-  if(station==="shop"){
-   const wallet=document.createElement("p");wallet.textContent="Village coins: "+g.inventory.count("coin")+" · Stock resets at 6 AM";content.append(wallet);
-   for(const [id,s] of Object.entries(g.world.shopStock)){
-    this.row(content,g.world.items[id].name,s.price+" coin(s) · "+stockLeft(g,id)+" / "+s.stock+" remaining","Buy",stockLeft(g,id)<1,()=>{const err=buyItem(g,id);report(err||"Bought "+g.world.items[id].name+".");this.render(content,station);});
-   }
-   const title=document.createElement("h3");title.textContent="Sell basic resources";content.append(title);
-   for(const id of ["wood","stone","oak_log","pine_log","tin_ore","copper_ore","iron_ore","coal"]){if(!g.inventory.count(id))continue;this.row(content,g.world.items[id].name,"1 village coin each","Sell",false,()=>{const ok=g.inventory.exchange([{id,quantity:1}],[{id:"coin",quantity:1}]);report(ok?"Sold "+g.world.items[id].name+".":"Not enough inventory space.");this.render(content,station);});}
-   return;
-  }
+  if(station==="shop"){renderGeneralStore(g,content,stockLeft,buyItem,shopDay);return;}
   if(station==="portable"){
    const tabs=document.createElement("div");tabs.className="production-tabs";for(const id of ["crafting","fletching"]){const button=document.createElement("button");button.type="button";button.textContent=id[0].toUpperCase()+id.slice(1);button.setAttribute("aria-pressed",String(id===this.filter));button.onclick=()=>{this.filter=id;this.render(content,station);};tabs.append(button);}content.append(tabs);
   }
