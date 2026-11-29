@@ -17,7 +17,7 @@ import { loadTreeTypes } from "./tree-config.js";
 import { initializeTrees } from "./tree-system.js";
 // World coordinates are pixels; JSON positions are tile indices.
 export const TERRAIN = {
- "^":{name:"Cliff",solid:true,speed:0},"|":{name:"Stone wall",solid:true,speed:0},"!":{name:"Locked gate",solid:true,speed:0},"@":{name:"Sand",solid:false,speed:.9},"~":{name:"Snow",solid:false,speed:.85},"%":{name:"Marsh",solid:false,speed:.75},
+ "^":{name:"Cliff",solid:true,speed:0},"|":{name:"Stone wall",solid:true,speed:0},"!":{name:"Locked gate",solid:true,speed:0},"?":{name:"Membership gate",solid:false,speed:1},"@":{name:"Sand",solid:false,speed:.9},"~":{name:"Snow",solid:false,speed:.85},"%":{name:"Marsh",solid:false,speed:.75},
   "#": { name:"Interior wall",solid:true,speed:0 },
   ".": { name:"Wooden floor",solid:false,speed:1 },
   b: { name:"Bed",solid:true,speed:0 },
@@ -77,6 +77,7 @@ export async function loadWorld({placements=true}={}) {
   const additions=expansionAreas(west,eastX,farm.height,southY,south.height,east.width);tiles=expandTiles(tiles,additions,west,eastX,farm.height,southY);
   // Replace artificial tree walls with open seams or terrain barriers. Keep the paid enclosure.
   const borders=tiles.map(row=>row.split(""));for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){if(!["T","O"].includes(borders[y][x]))continue;const edge=x===0||y===0||x===borders[y].length-1||y===borders.length-1;const grove=x>=eastX&&y<farm.height&&(x===eastX||x===borders[y].length-1||y===0||y===farm.height-1);if(grove)borders[y][x]="|";else if(edge)borders[y][x]="^";else if([west-1,west,eastX-1,eastX].includes(x)||[farm.height-1,farm.height,southY-1,southY].includes(y))borders[y][x]="G";}
+  for(const x of [eastX+10,eastX+11])borders[farm.height-1][x]="?";
   tiles=borders.map(row=>row.join(""));
   const world=initializeTrees({
     ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
