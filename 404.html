@@ -6,64 +6,7 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#101d32">
   <title>404 | You swam too deep! | PrincessTG Creations</title>
-  <style>
-    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
-    *{box-sizing:border-box}
-    html{min-height:100%}
-    body{
-      min-height:100vh;margin:0;padding:clamp(20px,4vw,55px) 18px;
-      color:#ecfdff;
-      background:
-        radial-gradient(ellipse 35% 30% at 17% 18%,#214d65 0%,transparent 100%),
-        radial-gradient(ellipse 30% 30% at 88% 84%,#20385e 0%,transparent 100%),
-        linear-gradient(160deg,#0d2039,#131a37 65%,#1e1940);
-      display:grid;place-items:center;overflow-x:hidden;
-    }
-    .reef{width:min(680px,100%);text-align:center;position:relative;isolation:isolate}
-    .glow{position:absolute;inset:2% 4% auto;height:65%;z-index:-1;
-      border-radius:50%;background:#46bec01c;filter:blur(50px)}
-    .eyebrow{color:#a7edec;text-transform:uppercase;font-size:.85rem;
-      font-weight:850;letter-spacing:.18em;margin:0}
-    h1{font-size:clamp(2.4rem,7.2vw,4.75rem);line-height:1.07;
-      letter-spacing:-.05em;margin:10px auto 16px;text-wrap:balance}
-    h1 span{color:#99f6e4}
-    .lead{font-size:clamp(1rem,2.7vw,1.23rem);line-height:1.65;
-      color:#d4e7f6;margin:0 auto;max-width:540px}
-    .sea-portrait{position:relative;max-width:550px;margin:10px auto -4px}
-    .axolotl{display:block;width:100%;height:auto;overflow:visible;
-      filter:drop-shadow(0 21px 25px #050a2066);
-      animation:float 4s ease-in-out infinite;
-      --body:#ffadc5;--belly:#ffe8f1;--gill:#fa719b;--fin:#f887af;--spark:#ffedf4;
-    }
-    .axolotl .body{fill:var(--body)}
-    .axolotl .belly{fill:var(--belly)}
-    .axolotl .gill{fill:var(--gill)}
-    .axolotl .fin{fill:var(--fin)}
-    .axolotl .shine{fill:var(--spark)}
-    .axolotl .outline{stroke:#3a506d;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
-    .axolotl .freckle{fill:#d47494;opacity:.75}
-    .axolotl .face{fill:#273247}
-    .axolotl .smile{fill:none;stroke:#744c73;stroke-width:4;stroke-linecap:round}
-    .axolotl .bubble{fill:none;stroke:#82dced;stroke-width:4;opacity:.65}
-    .axolotl [data-decor]{display:none}
-    .axolotl [data-decor="bow"]{display:block}
-    .caption{margin:-7px 0 25px;color:#a9dfe9;font-size:.91rem}
-    .actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-    .actions a{min-height:50px;display:inline-flex;align-items:center;justify-content:center;
-      border-radius:13px;padding:12px 24px;font-size:1rem;font-weight:850;
-      text-decoration:none;transition:transform .15s,background .15s}
-    .actions a:hover{transform:translateY(-2px)}
-    .actions a:focus-visible{outline:3px solid #80f6ee;outline-offset:4px}
-    .primary{background:#94f5d9;color:#10253c;box-shadow:0 7px 20px #57eac43b}
-    .primary:hover{background:#c1fff0}
-    .secondary{background:#24334d;border:1px solid #648ba2;color:#e9fdff}
-    .secondary:hover{background:#334661}
-    footer{margin-top:27px;font-size:.82rem;color:#9ab3c9}
-    @keyframes float{0%,100%{transform:translateY(0) rotate(-1deg)}
-      50%{transform:translateY(-8px) rotate(1deg)}}
-    @media(prefers-reduced-motion:reduce){.axolotl{animation:none}.actions a{transition:none}}
-    @media(max-width:440px){.actions a{width:100%}}
-  </style>
+  <link rel="stylesheet" href="./404.page-1.css">
 </head>
 <body>
   <main class="reef">
@@ -154,62 +97,6 @@
     <nav class="actions" aria-label="Save your discovery"><a class="secondary" id="reef-login" href="/PrincessTGMusic/pages/profile.html?reefSignIn=login#tab-collections">Log in</a><a class="secondary" id="reef-register" href="/PrincessTGMusic/pages/profile.html?reefSignIn=register#tab-collections">Register</a></nav>
     <footer>PrincessTG Creations · Even the best swimmers take a wrong turn.</footer>
   </main>
-  <script>
-    (function(){
-      // One randomized axolotl design per page load. No external images or
-      // network calls, so the 404 also works when broken asset URLs are involved.
-      const friends=[
-        {name:"Marina",description:"pink with a bow",
-          body:"#ffa9c3",belly:"#ffe7ef",gill:"#fa76a2",fin:"#ef94b7",spark:"#fff6fa",
-          freckle:"#e47c9d",decor:"bow"},
-        {name:"Luna",description:"lavender with a star",
-          body:"#c3b0ff",belly:"#f3eaff",gill:"#9879e8",fin:"#aa9cf0",spark:"#faf3ff",
-          freckle:"#9a81cd",decor:"star"},
-        {name:"Sprout",description:"mint green with a leaf",
-          body:"#89dfb7",belly:"#e2fff0",gill:"#55bb9b",fin:"#79d0bf",spark:"#f2fff7",
-          freckle:"#60b898",decor:"leaf"},
-        {name:"Sunny",description:"golden with a tiny crown",
-          body:"#ffc77c",belly:"#fff0cf",gill:"#f39583",fin:"#f6af67",spark:"#fff9e6",
-          freckle:"#e99a78",decor:"crown"},
-        {name:"Pearl",description:"sky blue with a seashell",
-          body:"#93cfff",belly:"#e8f6ff",gill:"#74a7e7",fin:"#7cbae9",spark:"#f4fbff",
-          freckle:"#86a1d5",decor:"shell"}
-      ];
-      const picked=friends[Math.floor(Math.random()*friends.length)];
-      const art=document.getElementById("axolotl");
-      for(const property of ["body","belly","gill","fin","spark"])
-        art.style.setProperty("--"+property,picked[property]);
-      art.querySelectorAll(".freckle").forEach(node=>node.style.fill=picked.freckle);
-      art.querySelectorAll("[data-decor]").forEach(node=>{
-        node.style.display=node.dataset.decor===picked.decor?"block":"none";
-      });
-      document.getElementById("axolotl-title").textContent=
-        "A cute "+picked.description+" axolotl";
-      document.getElementById("axolotl-caption").textContent=
-        picked.name+" the axolotl is here to guide you back.";
-      // GitHub Pages project sites are hosted under the repository path;
-      // Live Server and future custom domains normally use their own root.
-      const base=location.hostname.endsWith(".github.io")
-        ?"/PrincessTGMusic/":"/";
-      document.getElementById("redirect-now").href=base;
-      document.getElementById("browse-songs").href=base+"audioPlayer/index.html";
-      for(const mode of ["login","register"])document.getElementById("reef-"+mode).href=base+"pages/profile.html?reefSignIn="+mode+"#tab-collections";
-      const id=picked.name.toLowerCase();
-      // Save immediately, even if the network/module is unavailable on a 404.
-      try{localStorage.setItem("ptg-reef-pending-v1:"+id,"1");}catch{}
-      import(base+"script/reef-collection.js").then(async reef=>{
-        reef.discoverAxolotl(id);
-        const {auth}=await import(base+"script/firebase.js");
-        await auth.authStateReady();
-        if(auth.currentUser){
-          document.getElementById("reef-discovery-note").textContent="You found "+picked.name+"! Check your collection in your profile.";
-          document.getElementById("reef-login").textContent="My collection";
-          document.getElementById("reef-login").href=base+"pages/profile.html#tab-collections";
-          document.getElementById("reef-register").hidden=true;
-          document.getElementById("reef-register").style.display="none";
-        }
-      }).catch(()=>{});
-    })();
-  </script>
+  <script src="./404.page-1.js"></script>
 </body>
 </html>

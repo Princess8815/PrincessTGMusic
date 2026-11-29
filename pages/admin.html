@@ -18,7 +18,8 @@
   <script type="module" src="../script/admin-songs.js"></script>
   <script type="module" src="../script/admin-albums.js"></script>
   <script type="module" src="../script/admin-store.js"></script>
-  <script type="module" src="../script/admin-digital-packs.js"></script><link rel="stylesheet" href="../styles/digital-packs.css">
+  <script type="module" src="../script/admin-digital-packs.js"></script>
+<link rel="stylesheet" href="../styles/digital-packs.css">
   <script type="module" src="../script/admin-shipping.js"></script>
   <script type="module" src="../script/admin-inventory.js"></script>
   <script type="module" src="../script/admin-merchandise.js"></script>
@@ -46,292 +47,15 @@
   <script type="module" src="../rpg/script/admin-geography.js"></script>
   <script type="module" src="../rpg/script/admin-areas.js"></script>
   <link rel="stylesheet" href="../rpg/styles/admin-items.css">
-  <script type="module" src="../script/admin-starlight.js"></script><link rel="stylesheet" href="../styles/starlight.css">
+  <script type="module" src="../script/admin-starlight.js"></script>
+<link rel="stylesheet" href="../styles/starlight.css">
   <script type="module" src="../script/admin-code.js"></script>
   <link rel="stylesheet" href="../styles/admin-code.css">
   <script type="module" src="../script/admin-surveys.js"></script>
   <link rel="stylesheet" href="../styles/surveys.css">
 
-  <style>
-    * { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    body {
-      margin: 0;
-      background: #111827;
-      color: #f9fafb;
-      font-family: Arial, sans-serif;
-      line-height: 1.5;
-    }
-    .admin-main {
-      max-width: 1000px;
-      margin: 35px auto;
-      padding: 20px;
-    }
-    h1 { color: #c084fc; margin-bottom: 10px; }
-    h2 { margin-top: 0; }
-    a { color: #c4b5fd; }
-    .admin-card {
-      margin-top: 0;
-      background: #1f2937;
-      border: 1px solid #374151;
-      border-radius: 12px;
-      padding: 25px;
-    }
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-    .form-field {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      min-width: 0;
-    }
-    .full-width { grid-column: 1 / -1; }
-    label { font-weight: 600; }
-    .required { color: #fda4af; }
-    .helper {
-      color: #cbd5e1;
-      font-size: .9rem;
-      margin: 0;
-    }
-    .admin-card input,
-    .admin-card select,
-    .admin-card textarea {
-      width: 100%;
-      padding: 12px;
-      background: #111827;
-      border: 1px solid #6b7280;
-      border-radius: 7px;
-      color: white;
-      font: inherit;
-    }
-    .admin-card input:focus,
-    .admin-card select:focus,
-    .admin-card textarea:focus {
-      outline: 2px solid #c084fc;
-      outline-offset: 1px;
-    }
-    .admin-card input[readonly] { opacity: .75; }
-    textarea { min-height: 120px; resize: vertical; }
-    #song-lyrics { min-height: 280px; }
-    .form-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 25px;
-    }
-    .admin-card button {
-      padding: 12px 20px;
-      border: 0;
-      border-radius: 8px;
-      background: #8b5cf6;
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .admin-card button.secondary { background: #374151; }
-    .admin-card button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-    #add-song-status,
-    #edit-song-save-status,
-    #account-save-status {
-      margin-top: 15px;
-      overflow-wrap: anywhere;
-    }
-    #lyrics-preview {
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      background: #111827;
-      padding: 15px;
-      border-radius: 8px;
-      max-height: 400px;
-      overflow-y: auto;
-    }
-    .edit-song-filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin: 16px 0;
-    }
-    .edit-song-filters button.active { background: #7c3aed; }
-    .edit-song-results {
-      list-style: none;
-      padding: 0;
-      margin: 12px 0 24px;
-      max-height: 320px;
-      overflow-y: auto;
-    }
-    .edit-song-results li { margin-bottom: 5px; }
-    .edit-song-results button {
-      display: block;
-      width: 100%;
-      text-align: left;
-      background: #111827;
-      border: 1px solid #374151;
-      border-radius: 6px;
-    }
-    .edit-song-results button:hover,
-    .edit-song-results button:focus-visible {
-      border-color: #c084fc;
-      background: #312e81;
-    }
-    .edit-result-note {
-      display: block;
-      font-size: .8rem;
-      color: #cbd5e1;
-      font-weight: normal;
-      margin-top: 3px;
-    }
-    #edit-song-form {
-      border-top: 1px solid #374151;
-      padding-top: 20px;
-    }
-    .account-results {
-      max-height: 280px;
-      overflow-y: auto;
-      margin: 12px 0;
-    }
-    .account-result {
-      display: block;
-      width: 100%;
-      margin: 5px 0;
-      text-align: left;
-      background: #111827 !important;
-      border: 1px solid #4b5563 !important;
-    }
-    .account-result:hover { background: #312e81 !important; }
-    .account-result small {
-      display: block;
-      color: #cbd5e1;
-      margin-top: 5px;
-    }
-    #account-editor { margin-top: 24px; }
-    #account-editor hr {
-      border: 0;
-      border-top: 1px solid #4b5563;
-      margin-bottom: 20px;
-    }
-    #account-current-status { font-weight: bold; }
-
-    #account-verification-status{margin-top:12px;overflow-wrap:anywhere}
-    #account-subpanel-verification h4{font-size:1.07rem;color:#ddd6fe;margin:12px 0 7px}
-    #account-verification-warning{border-left:3px solid #fbbf24;padding-left:12px}
-    #account-verification-bypass-status[data-enabled="true"]{color:#86efac;font-weight:800}
-    #account-verification-toggle[data-action="revoke"]{background:#9f1239}
-    #account-verification-toggle:focus-visible{outline:3px solid #22d3ee;outline-offset:3px}
-
-    /* MAIN NAVIGATION */
-    .admin-main-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin: 22px 0;
-    }
-    .admin-main-tabs button {
-      padding: 12px 18px;
-      border: 2px solid #4b5563;
-      border-radius: 9px;
-      background: #374151;
-      color: #f9fafb;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .admin-main-tabs button[aria-selected="true"] {
-      background: #312e81;
-      border-color: #c084fc;
-      box-shadow: 0 0 0 2px #7c3aed;
-    }
-    .admin-main-tabs button.has-unread {
-      background: #166534;
-      border-color: #4ade80;
-      color: #f0fdf4;
-    }
-    .admin-main-tabs button.has-unread[aria-selected="true"] {
-      box-shadow: 0 0 0 2px #c084fc;
-    }
-    .admin-main-tabs button:focus-visible {
-      outline: 3px solid #c084fc;
-      outline-offset: 3px;
-    }
-
-    /* COLLAPSIBLE LYRIC EDITORS */
-    .admin-editor-details {
-      border: 1px solid #4b5563;
-      border-radius: 9px;
-      padding: 12px 14px;
-      background: #182235;
-    }
-    .admin-editor-details > summary {
-      font-weight: 700;
-      color: #e9d5ff;
-      cursor: pointer;
-      padding: 4px;
-    }
-    .admin-editor-details[open] > summary {
-      margin-bottom: 14px;
-    }
-    .admin-inline-check {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 13px;
-      cursor: pointer;
-    }
-    .admin-card .admin-inline-check input[type="checkbox"] {
-      width: auto;
-      min-width: 18px;
-      height: 18px;
-      flex-shrink: 0;
-    }
-    .admin-flag-help {
-      font-size: .86rem;
-      color: #cbd5e1;
-      margin: 4px 0 0;
-    }
-
-    @media (max-width: 650px) {
-      .form-grid { grid-template-columns: 1fr; }
-      .admin-card { padding: 16px; }
-      .admin-main-tabs {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .admin-main-tabs button { padding: 11px 7px; }
-    }
-    .admin-subtabs { display:flex; flex-wrap:wrap; gap:9px; margin:0 0 15px; }
-    .admin-subtabs button { border:1px solid #6b7280; background:#252b3b; color:#f9fafb; padding:11px 20px; border-radius:8px; cursor:pointer; font-weight:700; }
-    .admin-subtabs button[aria-selected="true"] { background:#7c3aed; border-color:#c4b5fd; }
-    .admin-subpanel[hidden], .admin-subtabs button[hidden] { display:none !important; }
-    .admin-subpanel .form-field { margin-top:15px; }
-    .admin-main-panel .admin-main-panel { margin-top:0; }
-
-    /* Genre bulk editor keeps long catalogs navigable and save actions visible. */
-    .bulk-genre-toolbar{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin:18px 0 10px}
-    .bulk-genre-toolbar>.form-field{flex:1 1 300px}
-    .bulk-genre-list{max-height:min(64vh,670px);overflow:auto;display:grid;gap:8px;
-      margin:12px 0;border:1px solid #475569;border-radius:12px;padding:9px;
-      background:#111827;min-height:88px}
-    .bulk-genre-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,245px);
-      align-items:center;gap:12px;padding:11px 12px;background:#1f2937;
-      border:1px solid #42516a;border-radius:10px}
-    .bulk-genre-row[data-selected="true"]{border-color:#b39aff;background:#292444}
-    .bulk-genre-row strong{display:block;overflow-wrap:anywhere}
-    .bulk-genre-row small{display:block;color:#cbd5e1;font-size:.83rem;margin-top:3px;overflow-wrap:anywhere}
-    .bulk-genre-row label{font-size:.83rem;color:#e9d5ff;font-weight:750}
-    .bulk-genre-row select{width:100%;margin-top:4px}
-    .bulk-genre-empty{margin:auto;color:#cbd5e1;text-align:center;padding:18px 10px}
-    .bulk-genre-actions{position:sticky;bottom:0;z-index:1;display:flex;align-items:center;
-      flex-wrap:wrap;gap:11px;padding:12px;border:1px solid #536276;
-      border-radius:12px;background:#1e293b;box-shadow:0 -8px 20px #0005}
-    .bulk-genre-actions #bulk-genre-selected{margin-right:auto;font-weight:750}
-    #bulk-genre-status{margin-top:12px;overflow-wrap:anywhere;white-space:pre-wrap}
-    @media(max-width:600px){.bulk-genre-row{grid-template-columns:minmax(0,1fr)}}
-  </style>
+  <link rel="stylesheet" href="./admin.page-1.css">
+  <link rel="stylesheet" href="./admin.attributes.css">
 </head>
 
 <body>
@@ -974,7 +698,7 @@
                    autocomplete="off">
           </div>
 
-          <div class="form-field" style="margin-top:18px;">
+          <div class="form-field ptg-static-admin-1">
             <label for="delete-song-select">
               Select Song to Delete
             </label>
@@ -1004,7 +728,7 @@
               <strong>Database ID:</strong>
               <span id="delete-song-id"></span>
             </p>
-            <p style="color:#fca5a5;">
+            <p class="ptg-static-admin-2">
               Warning: This action cannot be undone.
             </p>
 
@@ -1055,8 +779,8 @@
               <div class="form-field"><label for="new-album-description">Description</label>
                 <textarea id="new-album-description" maxlength="5000"></textarea></div>
               <div class="form-field">
-                <label for="new-album-onsite" style="display:flex;align-items:center;gap:9px;">
-                  <input id="new-album-onsite" type="checkbox" style="width:auto;min-width:18px;height:18px;">
+                <label class="ptg-static-admin-3" for="new-album-onsite">
+                  <input class="ptg-static-admin-4" id="new-album-onsite" type="checkbox">
                   Use image from this site's images folder
                 </label>
               </div>
@@ -1095,8 +819,8 @@
               <div class="form-field"><label for="edit-album-description">Description</label>
                 <textarea id="edit-album-description" maxlength="5000"></textarea></div>
               <div class="form-field">
-                <label for="edit-album-onsite" style="display:flex;align-items:center;gap:9px;">
-                  <input id="edit-album-onsite" type="checkbox" style="width:auto;min-width:18px;height:18px;">
+                <label class="ptg-static-admin-5" for="edit-album-onsite">
+                  <input class="ptg-static-admin-6" id="edit-album-onsite" type="checkbox">
                   Use image from this site's images folder
                 </label>
               </div>
@@ -1134,7 +858,7 @@
               <select id="delete-album-select"><option value="">Choose an album...</option></select></div>
             <div class="form-field"><label for="delete-album-confirm">Type DELETE to confirm</label>
               <input id="delete-album-confirm" placeholder="DELETE" autocomplete="off"></div>
-            <button type="button" id="delete-album-button" style="background:#dc2626;">Delete Album</button>
+            <button class="ptg-static-admin-7" type="button" id="delete-album-button">Delete Album</button>
             <p id="delete-album-status" role="status" aria-live="polite"></p>
           </section>
         </section>
@@ -1181,7 +905,7 @@
               <select id="delete-genre-select"></select></div>
             <div class="form-field"><label for="delete-genre-confirm">Type DELETE to confirm</label>
               <input id="delete-genre-confirm" placeholder="DELETE" autocomplete="off"></div>
-            <button type="button" id="delete-genre-button" style="background:#dc2626;">Delete Genre</button>
+            <button class="ptg-static-admin-8" type="button" id="delete-genre-button">Delete Genre</button>
             <p id="delete-genre-status" role="status"></p>
           </section>
         </section>
@@ -1461,14 +1185,24 @@
       </section>
 
 
-      <section id="admin-main-panel-store" class="admin-main-panel" role="tabpanel" aria-labelledby="admin-main-tab-store" hidden><nav class="admin-subtabs" aria-label="store management" role="tablist"><button type="button" role="tab" data-admin-subtab="store:cds" aria-selected="true">CD Listings</button><button type="button" role="tab" data-admin-subtab="store:merch" aria-selected="false">Merchandise</button><button type="button" role="tab" data-admin-subtab="store:inventory" aria-selected="false">Inventory & Orders</button><button type="button" role="tab" data-admin-subtab="store:shipping" aria-selected="false">Shipping</button><button type="button" role="tab" id="admin-main-tab-digital" data-admin-subtab="store:digital" aria-selected="false" hidden>Digital Packs</button><button type="button" role="tab" id="admin-main-tab-starlight" data-admin-subtab="store:starlight" aria-selected="false">Starlight Store</button></nav><section class="admin-subpanel" data-admin-subpanel="store:cds"><section class="admin-card">
+      <section id="admin-main-panel-store" class="admin-main-panel" role="tabpanel" aria-labelledby="admin-main-tab-store" hidden>
+<nav class="admin-subtabs" aria-label="store management" role="tablist"><button type="button" role="tab" data-admin-subtab="store:cds" aria-selected="true">CD Listings</button><button type="button" role="tab" data-admin-subtab="store:merch" aria-selected="false">Merchandise</button><button type="button" role="tab" data-admin-subtab="store:inventory" aria-selected="false">Inventory & Orders</button><button type="button" role="tab" data-admin-subtab="store:shipping" aria-selected="false">Shipping</button><button type="button" role="tab" id="admin-main-tab-digital" data-admin-subtab="store:digital" aria-selected="false" hidden>Digital Packs</button><button type="button" role="tab" id="admin-main-tab-starlight" data-admin-subtab="store:starlight" aria-selected="false">Starlight Store</button></nav>
+<section class="admin-subpanel" data-admin-subpanel="store:cds">
+<section class="admin-card">
  <h2>CD store listings</h2><p class="helper">Choose an album, enable it for sale, set the number of CDs and assign its songs. Each CD defaults to $10.00 USD.</p>
  <button type="button" id="cd-admin-load">Load / refresh albums</button>
- <form id="cd-admin-form"><div class="form-field"><label for="cd-admin-album">Album</label><select id="cd-admin-album" required><option value="">Load albums first</option></select></div>
+ <form id="cd-admin-form">
+<div class="form-field"><label for="cd-admin-album">Album</label><select id="cd-admin-album" required><option value="">Load albums first</option></select></div>
  <div id="cd-admin-fields" hidden><label class="admin-inline-check"><input id="cd-sellable" type="checkbox"> Sell this album in the store</label>
  <div class="form-field"><label for="cd-volume-count">Number of CDs</label><input id="cd-volume-count" type="number" min="1" max="20" step="1" value="1" required></div>
- <datalist id="cd-category-suggestions"></datalist><div id="cd-volume-editor"></div><p class="helper">Use an existing category or type a new one to create its store tab. Feature any individual CD using its checkbox.</p><p class="helper">A single-disc album uses the album name and includes all its songs.</p><div id="cd-track-section" hidden><h3>Track assignments</h3><p class="helper">Each track belongs to one volume.</p><div id="cd-track-assignments"></div></div>
- <button id="cd-admin-save" type="submit">Save CD listing</button></div></form><p id="cd-admin-status" role="status" aria-live="polite"></p></section></section><section class="admin-subpanel" data-admin-subpanel="store:merch" hidden><section class="admin-card" aria-labelledby="merch-title">
+ <datalist id="cd-category-suggestions"></datalist>
+<div id="cd-volume-editor"></div><p class="helper">Use an existing category or type a new one to create its store tab. Feature any individual CD using its checkbox.</p><p class="helper">A single-disc album uses the album name and includes all its songs.</p>
+<div id="cd-track-section" hidden>
+<h3>Track assignments</h3><p class="helper">Each track belongs to one volume.</p>
+<div id="cd-track-assignments"></div></div>
+ <button id="cd-admin-save" type="submit">Save CD listing</button></div></form><p id="cd-admin-status" role="status" aria-live="polite"></p></section></section>
+<section class="admin-subpanel" data-admin-subpanel="store:merch" hidden>
+<section class="admin-card" aria-labelledby="merch-title">
 <h2 id="merch-title">Products &amp; shipping profiles</h2>
 <p class="helper">Add merchandise and choose its packaging. Save drafts with Publish unchecked. Manage stock in Inventory.</p>
 <button type="button" id="merch-load">Load / refresh catalog</button>
@@ -1512,12 +1246,36 @@
 <label class="admin-inline-check"><input name="featured" type="checkbox"> Feature in store</label>
 <label class="admin-inline-check"><input name="enabled" type="checkbox"> Publish / available for sale</label>
 <button type="submit">Save product</button></form>
-<p class="helper">Customers must order items with different packaging profiles separately for now. Manage stock and processing time in Inventory below. No digital delivery.</p></section></section><section class="admin-subpanel" data-admin-subpanel="store:inventory" hidden><div class="admin-card"><section aria-labelledby="inventory-admin-title"><h3 id="inventory-admin-title">Inventory and order fulfillment</h3><p>Existing listings default to made to order, 2–3 business days. Available stock excludes reserved and sold units. Refunded stock must be restocked manually after inspection.</p><button type="button" id="inventory-load">Load inventory and orders</button><p id="inventory-status" role="status"></p><form id="inventory-form"><label>Product <select name="sku" required></select></label><label>Availability <select name="mode"><option value="made_to_order">Made to order</option><option value="in_stock">In stock</option><option value="out_of_stock">Out of stock</option></select></label><label>Available quantity <input name="stock" type="number" min="0" max="1000000" required value="0"></label><label>Minimum processing business days <input name="minDays" type="number" min="0" max="60" required value="2"></label><label>Maximum processing business days <input name="maxDays" type="number" min="0" max="60" required value="3"></label><button type="submit">Save availability</button></form><h4>Recent orders</h4><p>Manually mark production, packaging, shipping and delivery. Tracking is entered after purchasing the label in Shippo. Payment and refund state remain separate.</p><div id="fulfillment-orders"></div></section></div></section><section class="admin-subpanel" data-admin-subpanel="store:shipping" hidden><div class="admin-card"><section aria-labelledby="shipping-admin-title"><h3 id="shipping-admin-title">Shipping management</h3><p>Review package configuration and selected carrier for paid orders. Labels, insurance and tracking are managed manually in Shippo.</p><button type="button" id="shipping-admin-load">Load shipping configuration</button><form id="shipping-admin-form"><label>Order reference <input id="shipping-admin-order" required maxlength="36"></label><button type="submit">Look up shipping</button></form><pre id="shipping-admin-result" style="white-space:pre-wrap" role="status"></pre><p><a href="https://app.goshippo.com/" target="_blank" rel="noopener noreferrer">Open Shippo dashboard</a></p></section></div></section><section id="admin-main-panel-digital" class="admin-subpanel dp-owner" data-admin-subpanel="store:digital" role="tabpanel" aria-labelledby="admin-main-tab-digital" hidden><div id="dp-owner-content" hidden class="admin-card"><h2>Membership &amp; Star Coin packs</h2><p>Owner only. Prices and descriptions are editable; hidden packs are not sold. Time and quantities are snapshotted when a checkout begins.</p><div class="dp-actions"><button type="button" id="dp-new">New pack</button><button type="button" id="dp-refresh">Refresh</button></div><div id="dp-admin-list" class="dp-admin-list"></div><form id="dp-form"><div class="dp-fields"><label>Pack ID<input id="dp-id" pattern="[a-z0-9][a-z0-9-]{0,59}" maxlength="60" required placeholder="membership-30"></label><label>Type<select id="dp-kind"><option value="membership">Membership</option><option value="coins">Star Coins</option></select></label><label class="dp-wide">Name<input id="dp-name" maxlength="80" required></label><label class="dp-wide">Description<textarea id="dp-description" maxlength="1000" rows="4" required></textarea></label><label>Price (USD)<input id="dp-price" type="number" min=".50" max="10000" step=".01" required></label><label><span id="dp-units-label">Membership duration (days)</span><input id="dp-units" type="number" min="1" step="1" required></label><label>Stripe tax code<input id="dp-tax" pattern="txcd_[0-9]{8}" placeholder="txcd_########" required></label><label class="dp-check"><input id="dp-active" type="checkbox"> Available for purchase</label></div><p>Choose the applicable tax classification in your Stripe dashboard. No tax code is assumed. Memberships do not renew automatically.</p><button id="dp-save" type="submit" disabled>Save pack</button></form><p id="dp-admin-status" role="status"></p><hr><h3>Digital purchase lookup</h3><label>Order reference<input id="dp-order-id" placeholder="Purchase UUID"></label><button id="dp-order-check" type="button">Find purchase</button><p id="dp-order-result" class="dp-order-result" role="status"></p></div></section><section id="admin-main-panel-starlight" class="admin-subpanel sl-admin" data-admin-subpanel="store:starlight" role="tabpanel" aria-labelledby="admin-main-tab-starlight" hidden>
-       <div class="admin-card"><h2>Starlight Store administration</h2><p id="sl-admin-status" role="status">Checking staff access…</p>
+<p class="helper">Customers must order items with different packaging profiles separately for now. Manage stock and processing time in Inventory below. No digital delivery.</p></section></section>
+<section class="admin-subpanel" data-admin-subpanel="store:inventory" hidden>
+<div class="admin-card">
+<section aria-labelledby="inventory-admin-title">
+<h3 id="inventory-admin-title">Inventory and order fulfillment</h3><p>Existing listings default to made to order, 2–3 business days. Available stock excludes reserved and sold units. Refunded stock must be restocked manually after inspection.</p><button type="button" id="inventory-load">Load inventory and orders</button><p id="inventory-status" role="status"></p>
+<form id="inventory-form"><label>Product <select name="sku" required></select></label><label>Availability <select name="mode"><option value="made_to_order">Made to order</option><option value="in_stock">In stock</option><option value="out_of_stock">Out of stock</option></select></label><label>Available quantity <input name="stock" type="number" min="0" max="1000000" required value="0"></label><label>Minimum processing business days <input name="minDays" type="number" min="0" max="60" required value="2"></label><label>Maximum processing business days <input name="maxDays" type="number" min="0" max="60" required value="3"></label><button type="submit">Save availability</button></form>
+<h4>Recent orders</h4><p>Manually mark production, packaging, shipping and delivery. Tracking is entered after purchasing the label in Shippo. Payment and refund state remain separate.</p>
+<div id="fulfillment-orders"></div></section></div></section>
+<section class="admin-subpanel" data-admin-subpanel="store:shipping" hidden>
+<div class="admin-card">
+<section aria-labelledby="shipping-admin-title">
+<h3 id="shipping-admin-title">Shipping management</h3><p>Review package configuration and selected carrier for paid orders. Labels, insurance and tracking are managed manually in Shippo.</p><button type="button" id="shipping-admin-load">Load shipping configuration</button>
+<form id="shipping-admin-form"><label>Order reference <input id="shipping-admin-order" required maxlength="36"></label><button type="submit">Look up shipping</button></form><pre class="ptg-static-admin-9" id="shipping-admin-result" role="status"></pre><p><a href="https://app.goshippo.com/" target="_blank" rel="noopener noreferrer">Open Shippo dashboard</a></p></section></div></section>
+<section id="admin-main-panel-digital" class="admin-subpanel dp-owner" data-admin-subpanel="store:digital" role="tabpanel" aria-labelledby="admin-main-tab-digital" hidden>
+<div id="dp-owner-content" hidden class="admin-card">
+<h2>Membership &amp; Star Coin packs</h2><p>Owner only. Prices and descriptions are editable; hidden packs are not sold. Time and quantities are snapshotted when a checkout begins.</p>
+<div class="dp-actions"><button type="button" id="dp-new">New pack</button><button type="button" id="dp-refresh">Refresh</button></div>
+<div id="dp-admin-list" class="dp-admin-list"></div>
+<form id="dp-form">
+<div class="dp-fields"><label>Pack ID<input id="dp-id" pattern="[a-z0-9][a-z0-9-]{0,59}" maxlength="60" required placeholder="membership-30"></label><label>Type<select id="dp-kind"><option value="membership">Membership</option><option value="coins">Star Coins</option></select></label><label class="dp-wide">Name<input id="dp-name" maxlength="80" required></label><label class="dp-wide">Description<textarea id="dp-description" maxlength="1000" rows="4" required></textarea></label><label>Price (USD)<input id="dp-price" type="number" min=".50" max="10000" step=".01" required></label><label><span id="dp-units-label">Membership duration (days)</span><input id="dp-units" type="number" min="1" step="1" required></label><label>Stripe tax code<input id="dp-tax" pattern="txcd_[0-9]{8}" placeholder="txcd_########" required></label><label class="dp-check"><input id="dp-active" type="checkbox"> Available for purchase</label></div><p>Choose the applicable tax classification in your Stripe dashboard. No tax code is assumed. Memberships do not renew automatically.</p><button id="dp-save" type="submit" disabled>Save pack</button></form><p id="dp-admin-status" role="status"></p><hr>
+<h3>Digital purchase lookup</h3><label>Order reference<input id="dp-order-id" placeholder="Purchase UUID"></label><button id="dp-order-check" type="button">Find purchase</button><p id="dp-order-result" class="dp-order-result" role="status"></p></div></section>
+<section id="admin-main-panel-starlight" class="admin-subpanel sl-admin" data-admin-subpanel="store:starlight" role="tabpanel" aria-labelledby="admin-main-tab-starlight" hidden>
+       <div class="admin-card">
+<h2>Starlight Store administration</h2><p id="sl-admin-status" role="status">Checking staff access…</p>
         <div id="sl-admin-body" hidden>
-         <form id="sl-type-form"><fieldset><legend>Collection tabs</legend><p>Create a new category or rename one. Built-in Axolotls and Cards can be sold. Trophies remain skill-based achievements.</p>
+         <form id="sl-type-form">
+<fieldset><legend>Collection tabs</legend><p>Create a new category or rename one. Built-in Axolotls and Cards can be sold. Trophies remain skill-based achievements.</p>
           <label>Choose tab<select id="sl-type-edit"></select></label><label>Tab name<input id="sl-type-name" required maxlength="80"></label><button type="submit">Save collection tab</button></fieldset></form>
-         <form id="sl-item-form"><fieldset><legend>Collectibles</legend>
+         <form id="sl-item-form">
+<fieldset><legend>Collectibles</legend>
           <label>Choose collectible<select id="sl-item-edit"></select></label>
           <label>Name<input id="sl-item-name" required maxlength="80"></label>
           <label>Collectible type<select id="sl-item-type" required></select></label>
@@ -1527,17 +1285,28 @@
           <p>Uncheck availability to retire an item without removing anyone's collection. Item type cannot change after creation.</p>
           <button type="submit">Save collectible</button>
          </fieldset></form>
-         <form id="sl-pack-form"><fieldset><legend>Card packs (draft foundation)</legend><p>Design future packs now. No pack can be purchased or opened until the feature is implemented.</p>
+         <form id="sl-pack-form">
+<fieldset><legend>Card packs (draft foundation)</legend><p>Design future packs now. No pack can be purchased or opened until the feature is implemented.</p>
           <label>Choose pack<select id="sl-pack-edit"></select></label>
           <label>Pack name<input id="sl-pack-name" maxlength="80" required></label>
           <label>Star Coin price<input id="sl-pack-price" required type="number" min="1" max="100000000" step="1"></label>
           <label>Pack artwork<input id="sl-pack-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><img class="sl-preview" id="sl-pack-preview" alt="Card pack preview" hidden>
           <label>Cards per pack<input id="sl-pack-count" type="number" min="1" max="20" step="1" value="5" required></label>
-          <p>Eligible card pool (distinct cards)</p><div id="sl-pack-pool" class="sl-pack-cards"></div><button type="submit">Save draft card pack</button>
+          <p>Eligible card pool (distinct cards)</p>
+<div id="sl-pack-pool" class="sl-pack-cards"></div><button type="submit">Save draft card pack</button>
          </fieldset></form>
         </div></div>
       </section></section>
-<section id="admin-main-panel-games" class="admin-main-panel" role="tabpanel" aria-labelledby="admin-main-tab-games" hidden><nav class="admin-subtabs" aria-label="games management" role="tablist"><button type="button" role="tab" id="admin-main-tab-orange" data-admin-subtab="games:orange" aria-selected="true">Orange Knock Down</button><button type="button" role="tab" id="admin-main-tab-shiny" data-admin-subtab="games:shiny" aria-selected="false">Banana Beams</button><button type="button" role="tab" id="admin-main-tab-rpg" data-admin-subtab="games:rpg" aria-selected="false" aria-controls="admin-main-panel-rpg">Axolotl RPG</button></nav><section id="admin-main-panel-orange" class="admin-subpanel" data-admin-subpanel="games:orange" role="tabpanel" aria-labelledby="admin-main-tab-orange" ><div class="admin-card"><h2>Orange Knock Down campaign</h2><p>Publish official levels and choose which level introduces each mechanic. Existing attempts remain unchanged.</p><p><a href="orange-level-editor.html?official=1">Open official level editor</a></p><form id="orange-unlock-form"><div id="orange-unlock-fields"></div><button type="submit" id="orange-unlock-save" disabled>Save unlock schedule</button></form><p id="orange-admin-status" role="status"></p></div></section><section id="admin-main-panel-shiny" class="admin-subpanel" data-admin-subpanel="games:shiny" role="tabpanel" aria-labelledby="admin-main-tab-shiny" hidden><div class="admin-card"><h2>Shiny’s Banana Beams campaign</h2><p>Manage official levels, grid dimensions and feature unlocks. Test puzzle layouts without rewards.</p><p><a href="shiny-light-editor.html">Open Banana Beams level editor</a></p></div></section>
+<section id="admin-main-panel-games" class="admin-main-panel" role="tabpanel" aria-labelledby="admin-main-tab-games" hidden>
+<nav class="admin-subtabs" aria-label="games management" role="tablist"><button type="button" role="tab" id="admin-main-tab-orange" data-admin-subtab="games:orange" aria-selected="true">Orange Knock Down</button><button type="button" role="tab" id="admin-main-tab-shiny" data-admin-subtab="games:shiny" aria-selected="false">Banana Beams</button><button type="button" role="tab" id="admin-main-tab-rpg" data-admin-subtab="games:rpg" aria-selected="false" aria-controls="admin-main-panel-rpg">Axolotl RPG</button></nav>
+<section id="admin-main-panel-orange" class="admin-subpanel" data-admin-subpanel="games:orange" role="tabpanel" aria-labelledby="admin-main-tab-orange" >
+<div class="admin-card">
+<h2>Orange Knock Down campaign</h2><p>Publish official levels and choose which level introduces each mechanic. Existing attempts remain unchanged.</p><p><a href="orange-level-editor.html?official=1">Open official level editor</a></p>
+<form id="orange-unlock-form">
+<div id="orange-unlock-fields"></div><button type="submit" id="orange-unlock-save" disabled>Save unlock schedule</button></form><p id="orange-admin-status" role="status"></p></div></section>
+<section id="admin-main-panel-shiny" class="admin-subpanel" data-admin-subpanel="games:shiny" role="tabpanel" aria-labelledby="admin-main-tab-shiny" hidden>
+<div class="admin-card">
+<h2>Shiny’s Banana Beams campaign</h2><p>Manage official levels, grid dimensions and feature unlocks. Test puzzle layouts without rewards.</p><p><a href="shiny-light-editor.html">Open Banana Beams level editor</a></p></div></section>
 <section id="admin-main-panel-rpg" class="admin-subpanel" data-admin-subpanel="games:rpg" role="tabpanel" aria-labelledby="admin-main-tab-rpg" hidden>
 
   <nav class="rpg-admin-tabs" id="rpg-admin-tabs" role="tablist" aria-label="Axolotl RPG admin sections">
@@ -1557,35 +1326,49 @@
     <div id="rpg-geo-content" hidden><p>Choose a named region and its climate. Click an outdoor area on the world map to select it and assign its region. Switch to water mode to classify actual water tiles without changing terrain.</p>
     <div class="rpg-item-filters"><label>Region<select id="rpg-geo-region"></select></label><button type="button" id="rpg-geo-new">Create region</button><label>Region name<input id="rpg-geo-name" maxlength="60"></label><label>Climate<select id="rpg-geo-climate"></select></label><button type="button" id="rpg-geo-update">Update region</button></div>
     <div class="rpg-item-filters"><label>Map mode<select id="rpg-geo-mode"><option value="area">Assign area</option><option value="water">Paint water types</option></select></label><label>Area<select id="rpg-geo-area"></select></label><button type="button" id="rpg-geo-assign">Assign selected region</button><label>Default water type<select id="rpg-geo-water-default"></select></label><button type="button" id="rpg-geo-water-apply">Set area default</button><label>Water brush<select id="rpg-geo-brush"></select></label></div>
-    <canvas id="rpg-geo-map" aria-label="World map showing region assignments"></canvas><p id="rpg-geo-summary"></p><div id="rpg-geo-legend"></div>
+    <canvas id="rpg-geo-map" aria-label="World map showing region assignments"></canvas><p id="rpg-geo-summary"></p>
+<div id="rpg-geo-legend"></div>
     <button type="button" id="rpg-geo-save">Save world geography</button> <button type="button" id="rpg-geo-reload">Reload saved geography</button>
     </div>
   </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-life" role="tabpanel" aria-labelledby="rpg-admin-tab-life" hidden>
-    <h2>Life skill balance</h2><p id="rpg-life-status" role="status">Select this tab to load.</p><div id="rpg-life-content" hidden><div class="rpg-item-filters"><label>Editor<select id="rpg-life-kind"><option value="fish">Fishing &amp; cooking</option><option value="fire">Firemaking</option><option value="crop">Farming crops</option></select></label><label>Definition<select id="rpg-life-select"></select></label><button type="button" id="rpg-life-new">New definition</button><button type="button" id="rpg-life-reload">Reload</button></div>
-    <form id="rpg-life-form"><label>ID<input id="rpg-life-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><div class="rpg-stat-fields" id="rpg-life-fields"></div><p>Select the allowed climates, bodies of water, time periods, seasons and weather. Morning: 5–11 AM; Noon: 11 AM–6 PM; Night: 6 PM–5 AM. Use Ctrl/Cmd to select multiple options.</p><button type="submit">Save definition</button></form></div>
+    <h2>Life skill balance</h2><p id="rpg-life-status" role="status">Select this tab to load.</p>
+<div id="rpg-life-content" hidden>
+<div class="rpg-item-filters"><label>Editor<select id="rpg-life-kind"><option value="fish">Fishing &amp; cooking</option><option value="fire">Firemaking</option><option value="crop">Farming crops</option></select></label><label>Definition<select id="rpg-life-select"></select></label><button type="button" id="rpg-life-new">New definition</button><button type="button" id="rpg-life-reload">Reload</button></div>
+    <form id="rpg-life-form"><label>ID<input id="rpg-life-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label>
+<div class="rpg-stat-fields" id="rpg-life-fields"></div><p>Select the allowed climates, bodies of water, time periods, seasons and weather. Morning: 5–11 AM; Noon: 11 AM–6 PM; Night: 6 PM–5 AM. Use Ctrl/Cmd to select multiple options.</p><button type="submit">Save definition</button></form></div>
   </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-loot" role="tabpanel" aria-labelledby="rpg-admin-tab-loot" hidden>
     <h2>Reusable loot tables</h2><p id="rpg-loot-status" role="status">Select this tab to load.</p>
     <div id="rpg-loot-content" hidden>
       <div class="rpg-item-filters"><label>Loot table<select id="rpg-loot-select"></select></label><button type="button" id="rpg-loot-new">New table</button><button type="button" id="rpg-loot-reload">Reload</button></div>
-      <form id="rpg-loot-form"><div class="rpg-stat-fields"><label>Table ID<input id="rpg-loot-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Table name<input id="rpg-loot-name" required maxlength="60"></label><label>Weighted rolls per kill<input id="rpg-loot-rolls" type="number" min="0" max="20" step="1" required></label></div>
+      <form id="rpg-loot-form">
+<div class="rpg-stat-fields"><label>Table ID<input id="rpg-loot-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Table name<input id="rpg-loot-name" required maxlength="60"></label><label>Weighted rolls per kill<input id="rpg-loot-rolls" type="number" min="0" max="20" step="1" required></label></div>
       <p>Each roll selects one eligible weighted row, with replacement. Guaranteed rows drop once independently. Conditions on a row must all pass. Blank item / No drop means nothing is awarded. Weights are relative, not percentages.</p>
       <div id="rpg-loot-entries"></div><button type="button" id="rpg-loot-add">Add drop entry</button><p id="rpg-loot-preview"></p><button type="submit" id="rpg-loot-save">Save loot table</button></form>
-      <details class="rpg-quest-keys"><summary>Register quest condition keys</summary><p>Quest gameplay is not implemented yet. These keys let you prepare quest-gated drops; registering a key does not complete a quest.</p><form id="rpg-quest-key-form"><div class="rpg-stat-fields"><label>Quest ID<input id="rpg-quest-key-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Quest name<input id="rpg-quest-key-name" required maxlength="60"></label></div><button type="submit">Register quest key</button></form><p id="rpg-quest-key-list"></p></details>
+      <details class="rpg-quest-keys"><summary>Register quest condition keys</summary><p>Quest gameplay is not implemented yet. These keys let you prepare quest-gated drops; registering a key does not complete a quest.</p>
+<form id="rpg-quest-key-form">
+<div class="rpg-stat-fields"><label>Quest ID<input id="rpg-quest-key-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Quest name<input id="rpg-quest-key-name" required maxlength="60"></label></div><button type="submit">Register quest key</button></form><p id="rpg-quest-key-list"></p></details>
     </div>
   </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-monsters" role="tabpanel" aria-labelledby="rpg-admin-tab-monsters" hidden>
     <h2>Monster catalogue</h2><p id="rpg-monster-status" role="status">Select this tab to load.</p>
-    <div id="rpg-monster-content" hidden><div class="rpg-item-filters"><label>Monster<select id="rpg-monster-select"></select></label><button type="button" id="rpg-monster-new">New monster</button><button type="button" id="rpg-monster-refresh">Reload</button></div>
-    <form id="rpg-monster-form"><div class="rpg-stat-fields"><label>ID<input id="rpg-monster-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Name<input id="rpg-monster-name" required maxlength="40"></label><label>Appearance<select id="rpg-monster-appearance"></select></label><label>Color<input type="color" id="rpg-monster-color"></label></div><div id="rpg-monster-fields" class="rpg-stat-fields"></div><h3>Optional equipment bonuses</h3><p>These affect combat, not the calculated level. Blank means zero.</p><div id="rpg-monster-equipment-fields" class="rpg-stat-fields"></div><label><input type="checkbox" id="rpg-monster-aggressive"> Is aggressive (attacks nearby players)</label><label>Loot table<select id="rpg-monster-loot"><option value="">No loot</option></select></label><button type="button" id="rpg-monster-loot-reload">Refresh loot tables</button><p id="rpg-monster-level"></p><button type="submit">Save monster</button></form></div>
+    <div id="rpg-monster-content" hidden>
+<div class="rpg-item-filters"><label>Monster<select id="rpg-monster-select"></select></label><button type="button" id="rpg-monster-new">New monster</button><button type="button" id="rpg-monster-refresh">Reload</button></div>
+    <form id="rpg-monster-form">
+<div class="rpg-stat-fields"><label>ID<input id="rpg-monster-id" required maxlength="40" pattern="[a-z0-9_]{1,40}"></label><label>Name<input id="rpg-monster-name" required maxlength="40"></label><label>Appearance<select id="rpg-monster-appearance"></select></label><label>Color<input type="color" id="rpg-monster-color"></label></div>
+<div id="rpg-monster-fields" class="rpg-stat-fields"></div>
+<h3>Optional equipment bonuses</h3><p>These affect combat, not the calculated level. Blank means zero.</p>
+<div id="rpg-monster-equipment-fields" class="rpg-stat-fields"></div><label><input type="checkbox" id="rpg-monster-aggressive"> Is aggressive (attacks nearby players)</label><label>Loot table<select id="rpg-monster-loot"><option value="">No loot</option></select></label><button type="button" id="rpg-monster-loot-reload">Refresh loot tables</button><p id="rpg-monster-level"></p><button type="submit">Save monster</button></form></div>
   </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-areas" role="tabpanel" aria-labelledby="rpg-admin-tab-areas" hidden>
     <h2>Area map editor</h2><p id="rpg-area-status" role="status">Select this tab to load.</p>
-    <div id="rpg-area-content" hidden><div class="rpg-item-filters"><label>Area<select id="rpg-area-select"></select></label><label>Place<select id="rpg-place-kind"><option value="enemy">Enemy</option><option value="item">Item pickup</option><option value="chest">Treasure chest</option><option value="tree">Tree</option><option value="rock">Rock / ore</option><option value="remove">Remove added placement</option></select></label><label>Type<select id="rpg-place-id"></select></label><label>Quantity<input id="rpg-place-quantity" type="number" min="1" max="99" value="1"></label></div>
+    <div id="rpg-area-content" hidden>
+<div class="rpg-item-filters"><label>Area<select id="rpg-area-select"></select></label><label>Place<select id="rpg-place-kind"><option value="enemy">Enemy</option><option value="item">Item pickup</option><option value="chest">Treasure chest</option><option value="tree">Tree</option><option value="rock">Rock / ore</option><option value="remove">Remove added placement</option></select></label><label>Type<select id="rpg-place-id"></select></label><label>Quantity<input id="rpg-place-quantity" type="number" min="1" max="99" value="1"></label></div>
     <p>Click a free tile to place the selected object. Existing map features are protected. Added placements are shown with a colored letter. Save the selected area to publish changes.</p>
     <canvas id="rpg-area-editor-canvas" aria-label="Area tile grid"></canvas>
-    <div class="rpg-item-filters"><label>Tile X<input id="rpg-place-x" type="number" min="0" value="0"></label><label>Tile Y<input id="rpg-place-y" type="number" min="0" value="0"></label><button type="button" id="rpg-place-apply">Apply to tile</button><button type="button" id="rpg-area-save">Save area</button><button type="button" id="rpg-area-reload">Reload area data</button></div><p id="rpg-area-count"></p><div id="rpg-placement-list"></div></div>
+    <div class="rpg-item-filters"><label>Tile X<input id="rpg-place-x" type="number" min="0" value="0"></label><label>Tile Y<input id="rpg-place-y" type="number" min="0" value="0"></label><button type="button" id="rpg-place-apply">Apply to tile</button><button type="button" id="rpg-area-save">Save area</button><button type="button" id="rpg-area-reload">Reload area data</button></div><p id="rpg-area-count"></p>
+<div id="rpg-placement-list"></div></div>
   </div>
   <div class="admin-card rpg-admin rpg-admin-panel" id="rpg-admin-panel-items" role="tabpanel" aria-labelledby="rpg-admin-tab-items">
     <h2>Axolotl RPG · Item Catalogue</h2>
@@ -1600,19 +1383,27 @@
       </div>
       <nav id="rpg-item-tabs" class="rpg-admin-tabs rpg-item-category-tabs" aria-label="Item categories"></nav>
       <nav id="rpg-item-subtabs" class="rpg-admin-tabs rpg-item-category-tabs" aria-label="Item subcategories"></nav>
-      <details id="rpg-bulk-stats"><summary>Bulk material equipment stats</summary><p>Set a full-set combat bonus. Chest 28%, legs 24%, shield 18%, helmet 14%, boots and gloves 8% each. Integer rounding preserves the total; missing pieces redistribute their share.</p><form id="rpg-bulk-form"><div class="rpg-item-filters"><label>Material<select id="rpg-bulk-material"></select></label><label>Equipment type<select id="rpg-bulk-type"><option value="armor">Full armor set</option><option value="weapon">Weapons</option><option value="tools">All gathering tools</option><option value="hatchet">Hatchets</option><option value="pickaxe">Pickaxes</option><option value="hoe">Hoes</option><option value="watering_can">Watering cans</option><option value="ammo">Ammo</option></select></label><label>Stat<select id="rpg-bulk-stat"></select></label><label><span id="rpg-bulk-value-label">Full set total</span><input type="number" id="rpg-bulk-total" min="-10000" max="10000" step="1" value="100" required></label></div><div id="rpg-bulk-preview"></div><button type="submit" id="rpg-bulk-save">Apply to material</button><p id="rpg-bulk-result" role="status"></p></form></details><p id="rpg-item-count" role="status"></p>
-      <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Item</th><th scope="col">ID</th><th scope="col">Category</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Creates with</th><th scope="col">Recipe</th></tr></thead><tbody id="rpg-item-rows"></tbody></table></div>
+      <details id="rpg-bulk-stats"><summary>Bulk material equipment stats</summary><p>Set a full-set combat bonus. Chest 28%, legs 24%, shield 18%, helmet 14%, boots and gloves 8% each. Integer rounding preserves the total; missing pieces redistribute their share.</p>
+<form id="rpg-bulk-form">
+<div class="rpg-item-filters"><label>Material<select id="rpg-bulk-material"></select></label><label>Equipment type<select id="rpg-bulk-type"><option value="armor">Full armor set</option><option value="weapon">Weapons</option><option value="tools">All gathering tools</option><option value="hatchet">Hatchets</option><option value="pickaxe">Pickaxes</option><option value="hoe">Hoes</option><option value="watering_can">Watering cans</option><option value="ammo">Ammo</option></select></label><label>Stat<select id="rpg-bulk-stat"></select></label><label><span id="rpg-bulk-value-label">Full set total</span><input type="number" id="rpg-bulk-total" min="-10000" max="10000" step="1" value="100" required></label></div>
+<div id="rpg-bulk-preview"></div><button type="submit" id="rpg-bulk-save">Apply to material</button><p id="rpg-bulk-result" role="status"></p></form></details><p id="rpg-item-count" role="status"></p>
+      <div class="rpg-item-table-wrap">
+<table class="rpg-item-table"><thead>
+<tr><th scope="col">Item</th><th scope="col">ID</th><th scope="col">Category</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Creates with</th><th scope="col">Recipe</th></tr></thead><tbody id="rpg-item-rows"></tbody></table></div>
       <section id="rpg-recipe-editor" hidden>
         <h3 id="rpg-recipe-title">Edit recipe</h3>
         <form id="rpg-recipe-form">
           <div class="rpg-item-filters"><label>Production skill<select id="rpg-recipe-skill"><option value="">No recipe</option><option value="crafting">Crafting</option><option value="fletching">Fletching</option><option value="smithing">Smithing (anvil)</option><option value="smelting">Smelting (Smithing XP)</option></select></label><label>Required level<input type="number" id="rpg-recipe-level" min="1" max="1000" required></label><label>XP<input type="number" id="rpg-recipe-xp" min="0" max="1000000" required></label><label>Output quantity<input type="number" id="rpg-recipe-output" min="1" max="99" required></label></div>
-          <h4>Consumed ingredients</h4><div id="rpg-recipe-ingredients"></div><button type="button" id="rpg-recipe-add-ingredient">Add ingredient</button>
-          <h4>Reusable required items</h4><div id="rpg-recipe-tools"></div><button type="button" id="rpg-recipe-add-tool">Add required item</button>
+          <h4>Consumed ingredients</h4>
+<div id="rpg-recipe-ingredients"></div><button type="button" id="rpg-recipe-add-ingredient">Add ingredient</button>
+          <h4>Reusable required items</h4>
+<div id="rpg-recipe-tools"></div><button type="button" id="rpg-recipe-add-tool">Add required item</button>
           <p id="rpg-recipe-result" role="status"></p><button type="submit" id="rpg-recipe-save">Save recipe</button> <button type="button" id="rpg-recipe-cancel">Close</button>
         </form>
         <section id="rpg-item-stat-panel" hidden>
           <h3>Equipment stats</h3><p>Combat bonuses follow RPG-style attack and defense types. Farming tools use capacity and radius, not tool strength. Weapon cooldown and combat stats affect slime combat; farming attributes are reserved for future farming.</p>
-          <form id="rpg-item-stat-form"><div id="rpg-item-stat-fields" class="rpg-stat-fields"></div><p id="rpg-item-stat-result" role="status"></p><button type="submit" id="rpg-item-stat-save">Save equipment stats</button> <button type="button" id="rpg-item-stat-defaults">Restore default stats</button></form>
+          <form id="rpg-item-stat-form">
+<div id="rpg-item-stat-fields" class="rpg-stat-fields"></div><p id="rpg-item-stat-result" role="status"></p><button type="submit" id="rpg-item-stat-save">Save equipment stats</button> <button type="button" id="rpg-item-stat-defaults">Restore default stats</button></form>
         </section>
       </section>
     </div>
@@ -1629,10 +1420,14 @@
       <div class="rpg-item-filters"><label>Search resources<input type="search" id="rpg-tree-search" placeholder="Name or ID"></label><button type="button" id="rpg-tree-refresh">Reload settings</button></div>
       <form id="rpg-tree-form">
         <section id="rpg-resource-panel-tree" role="tabpanel" aria-labelledby="rpg-resource-tab-tree">
-          <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Design</th><th scope="col">Resource</th><th scope="col">Skill</th><th scope="col">Hardness</th><th scope="col">Woodcutting XP</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-tree-rows"></tbody></table></div>
+          <div class="rpg-item-table-wrap">
+<table class="rpg-item-table"><thead>
+<tr><th scope="col">Design</th><th scope="col">Resource</th><th scope="col">Skill</th><th scope="col">Hardness</th><th scope="col">Woodcutting XP</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-tree-rows"></tbody></table></div>
         </section>
         <section id="rpg-resource-panel-rock" role="tabpanel" aria-labelledby="rpg-resource-tab-rock" hidden>
-          <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Design</th><th scope="col">Resource</th><th scope="col">Skill</th><th scope="col">Hardness</th><th scope="col">Mining XP</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-rock-rows"></tbody></table></div>
+          <div class="rpg-item-table-wrap">
+<table class="rpg-item-table"><thead>
+<tr><th scope="col">Design</th><th scope="col">Resource</th><th scope="col">Skill</th><th scope="col">Hardness</th><th scope="col">Mining XP</th><th scope="col">Required level</th><th scope="col">Paid plan required</th><th scope="col">Defaults (hardness / XP / level)</th><th scope="col">Drop</th><th scope="col">Map status</th></tr></thead><tbody id="rpg-rock-rows"></tbody></table></div>
         </section>
         <p id="rpg-resource-dirty" role="status"></p>
         <button id="rpg-tree-save" type="submit" disabled>Save resource settings</button>
@@ -1646,7 +1441,9 @@
       <p>Configure each skill's starting level and XP curve. Growth is the percentage increase in XP cost for each successive level. Changes apply to fresh game sessions, not active characters.</p>
       <div class="rpg-item-filters"><button type="button" id="rpg-skill-refresh">Reload settings</button><button type="button" id="rpg-skill-defaults">Restore default values</button></div>
       <form id="rpg-skill-form">
-        <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th scope="col">Skill</th><th scope="col">Starting level</th><th scope="col">Base XP (level 1 → 2)</th><th scope="col">Growth %</th><th scope="col">Starting total XP</th><th scope="col">XP to next level</th></tr></thead><tbody id="rpg-skill-rows"></tbody></table></div>
+        <div class="rpg-item-table-wrap">
+<table class="rpg-item-table"><thead>
+<tr><th scope="col">Skill</th><th scope="col">Starting level</th><th scope="col">Base XP (level 1 → 2)</th><th scope="col">Growth %</th><th scope="col">Starting total XP</th><th scope="col">XP to next level</th></tr></thead><tbody id="rpg-skill-rows"></tbody></table></div>
         <button type="submit" id="rpg-skill-save" disabled>Save skill settings</button>
       </form>
     </div>
@@ -1670,7 +1467,9 @@
     <form id="rpg-building-form" hidden>
       <p>Times use each player's in-game clock and Gregorian calendar. Select weekly closure days, holidays, observed federal holidays or custom annual dates (MM-DD). Closures override daily hours, including overnight hours. Closed buildings block entry and services, but players can always leave. Forced sleep returns players home even if the house is locked.</p>
       <div class="rpg-item-filters"><button type="button" id="rpg-building-refresh">Reload settings</button><button type="button" id="rpg-building-defaults">Restore defaults</button></div>
-      <div class="rpg-item-table-wrap"><table class="rpg-item-table"><thead><tr><th>Building</th><th>Access</th><th>Opens</th><th>Closes</th><th>Closed weekdays</th><th>Holiday closures</th></tr></thead><tbody id="rpg-building-rows"></tbody></table></div>
+      <div class="rpg-item-table-wrap">
+<table class="rpg-item-table"><thead>
+<tr><th>Building</th><th>Access</th><th>Opens</th><th>Closes</th><th>Closed weekdays</th><th>Holiday closures</th></tr></thead><tbody id="rpg-building-rows"></tbody></table></div>
       <button type="submit" id="rpg-building-save" disabled>Save building hours</button>
     </form>
   </div>
@@ -1690,7 +1489,8 @@
     <label class="ad-check"><input type="checkbox" id="ad-rewarded-requested"> Enable rewarded advertisements (planned)</label>
     <div class="ad-timing"><label>Completed levels between game ads<input type="number" id="ad-levels" min="5" max="100" step="1" required></label><label>Minimum minutes between game ads<input type="number" id="ad-minutes" min="10" max="1440" step="1" required></label></div>
     <p>Paid membership exemption is always enabled. Interstitials may only occur at natural breaks. Rewarded ads must be optional; no rewards are awarded in this phase.</p>
-    <details><summary>Individual banner page settings (36 routes)</summary><div class="ad-page-grid" id="ad-page-controls"></div></details>
+    <details><summary>Individual banner page settings (36 routes)</summary>
+<div class="ad-page-grid" id="ad-page-controls"></div></details>
     <div class="form-actions"><button type="submit" id="ad-config-save">Save settings</button><button type="button" id="ad-config-reset" class="secondary">Discard edits</button></div>
    </fieldset>
   </form>

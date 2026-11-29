@@ -1,0 +1,8 @@
+.profile-health-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:18px 0}
+    .profile-health-summary>div{padding:14px;border:1px solid #5e6385;border-radius:12px;background:#171e31}
+    .profile-health-summary span{display:block;color:#c2d1e3;font-size:.85rem}
+    .profile-health-summary strong{display:block;color:#bbf7d0;font-size:1.2rem;overflow-wrap:anywhere}
+    .profile-health-cta{display:inline-block;border-radius:10px;padding:12px 18px;
+      background:#a78bfa;color:#171027;text-decoration:none;font-weight:800;margin-top:8px}
+    .profile-health-cta:focus-visible{outline:3px solid #5eead4;outline-offset:3px}
+    @media(max-width:520px){.profile-health-summary{grid-template-columns:1fr}}

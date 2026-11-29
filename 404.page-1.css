@@ -1,0 +1,56 @@
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+    *{box-sizing:border-box}
+    html{min-height:100%}
+    body{
+      min-height:100vh;margin:0;padding:clamp(20px,4vw,55px) 18px;
+      color:#ecfdff;
+      background:
+        radial-gradient(ellipse 35% 30% at 17% 18%,#214d65 0%,transparent 100%),
+        radial-gradient(ellipse 30% 30% at 88% 84%,#20385e 0%,transparent 100%),
+        linear-gradient(160deg,#0d2039,#131a37 65%,#1e1940);
+      display:grid;place-items:center;overflow-x:hidden;
+    }
+    .reef{width:min(680px,100%);text-align:center;position:relative;isolation:isolate}
+    .glow{position:absolute;inset:2% 4% auto;height:65%;z-index:-1;
+      border-radius:50%;background:#46bec01c;filter:blur(50px)}
+    .eyebrow{color:#a7edec;text-transform:uppercase;font-size:.85rem;
+      font-weight:850;letter-spacing:.18em;margin:0}
+    h1{font-size:clamp(2.4rem,7.2vw,4.75rem);line-height:1.07;
+      letter-spacing:-.05em;margin:10px auto 16px;text-wrap:balance}
+    h1 span{color:#99f6e4}
+    .lead{font-size:clamp(1rem,2.7vw,1.23rem);line-height:1.65;
+      color:#d4e7f6;margin:0 auto;max-width:540px}
+    .sea-portrait{position:relative;max-width:550px;margin:10px auto -4px}
+    .axolotl{display:block;width:100%;height:auto;overflow:visible;
+      filter:drop-shadow(0 21px 25px #050a2066);
+      animation:float 4s ease-in-out infinite;
+      --body:#ffadc5;--belly:#ffe8f1;--gill:#fa719b;--fin:#f887af;--spark:#ffedf4;
+    }
+    .axolotl .body{fill:var(--body)}
+    .axolotl .belly{fill:var(--belly)}
+    .axolotl .gill{fill:var(--gill)}
+    .axolotl .fin{fill:var(--fin)}
+    .axolotl .shine{fill:var(--spark)}
+    .axolotl .outline{stroke:#3a506d;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+    .axolotl .freckle{fill:#d47494;opacity:.75}
+    .axolotl .face{fill:#273247}
+    .axolotl .smile{fill:none;stroke:#744c73;stroke-width:4;stroke-linecap:round}
+    .axolotl .bubble{fill:none;stroke:#82dced;stroke-width:4;opacity:.65}
+    .axolotl [data-decor]{display:none}
+    .axolotl [data-decor="bow"]{display:block}
+    .caption{margin:-7px 0 25px;color:#a9dfe9;font-size:.91rem}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+    .actions a{min-height:50px;display:inline-flex;align-items:center;justify-content:center;
+      border-radius:13px;padding:12px 24px;font-size:1rem;font-weight:850;
+      text-decoration:none;transition:transform .15s,background .15s}
+    .actions a:hover{transform:translateY(-2px)}
+    .actions a:focus-visible{outline:3px solid #80f6ee;outline-offset:4px}
+    .primary{background:#94f5d9;color:#10253c;box-shadow:0 7px 20px #57eac43b}
+    .primary:hover{background:#c1fff0}
+    .secondary{background:#24334d;border:1px solid #648ba2;color:#e9fdff}
+    .secondary:hover{background:#334661}
+    footer{margin-top:27px;font-size:.82rem;color:#9ab3c9}
+    @keyframes float{0%,100%{transform:translateY(0) rotate(-1deg)}
+      50%{transform:translateY(-8px) rotate(1deg)}}
+    @media(prefers-reduced-motion:reduce){.axolotl{animation:none}.actions a{transition:none}}
+    @media(max-width:440px){.actions a{width:100%}}

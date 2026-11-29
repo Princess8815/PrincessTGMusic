@@ -14,7 +14,9 @@
 </head>
 <body>
   <div class="village" aria-hidden="true">
-    <div class="sky"></div><div class="clouds"></div><div class="landscape"></div>
+    <div class="sky"></div>
+<div class="clouds"></div>
+<div class="landscape"></div>
     <div class="walker walker-one"><img src="images/pink.svg" alt=""></div>
     <div class="walker walker-two"><img src="images/mint.svg" alt=""></div>
     <div class="walker walker-three"><img src="images/gold.svg" alt=""></div>
@@ -43,7 +45,8 @@
     <canvas id="world-canvas" tabindex="0" aria-label="Top-down village map. Use WASD or arrow keys to move, E to interact, T to switch tools, I for inventory, K for skills, M for maps."></canvas>
     <header class="game-hud">
       <div class="game-hud-left">
-      <div class="location-panel"><span class="game-kicker" id="rpg-climate-region">Willowfin Region · Moderate</span><h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span></p></div>
+      <div class="location-panel"><span class="game-kicker" id="rpg-climate-region">Willowfin Region · Moderate</span>
+<h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span></p></div>
       <div class="rpg-calendar" aria-label="Game calendar and time"><span id="rpg-game-date">Spring · Tuesday, March 20, 2001</span><strong id="rpg-game-time">6:00 AM</strong></div>
       <p id="rpg-xp-event" class="rpg-xp-event" hidden></p>
       <p id="rpg-test-banner" class="rpg-test-banner" hidden>ADMIN TEST CHARACTER · No live progress or Star Coins affected</p>
@@ -65,11 +68,14 @@
     <div id="rpg-touch-stick" class="rpg-touch-stick" aria-hidden="true" hidden><span></span></div>
     <div class="mobile-only mobile-action-controls" aria-label="Touch gameplay controls"><button type="button" id="mobile-food" aria-label="Quick eat">Food</button><button type="button" id="mobile-use">Use item</button></div>
     <div id="dummy-damage" class="dummy-damage" role="status" hidden></div>
-    <aside id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden><h3>Dungeon loot</h3><div class="dungeon-hud-times"><span>Time <strong id="dungeon-run-time">0:00.00</strong></span><span>Best <strong id="dungeon-best-time">No record</strong></span></div><p id="dungeon-loot" class="dungeon-loot"></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard loot</button></aside>
+    <aside id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
+<h3>Dungeon loot</h3>
+<div class="dungeon-hud-times"><span>Time <strong id="dungeon-run-time">0:00.00</strong></span><span>Best <strong id="dungeon-best-time">No record</strong></span></div><p id="dungeon-loot" class="dungeon-loot"></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard loot</button></aside>
     <section id="combat-status" class="combat-status" hidden><strong id="combat-label"></strong><progress id="combat-cooldown" max="1" value="0"></progress><small id="combat-hint">Weapon cooldown</small></section>
     <section id="work-progress" class="work-progress" aria-label="Production progress" hidden><strong id="work-label"></strong><progress id="work-bar" max="1" value="0"></progress><small>Move to cancel</small><button type="button" id="work-stop">Stop</button></section>
     <div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div>
-    <div id="rpg-day-transition" class="rpg-day-transition" role="status" aria-live="polite" hidden><div class="day-transition-card"><p class="day-moon" aria-hidden="true">☾</p><p id="rpg-old-day"></p><p class="day-arrow" aria-hidden="true">↓</p><strong id="rpg-new-day"></strong><p id="rpg-day-status"></p></div></div>
+    <div id="rpg-day-transition" class="rpg-day-transition" role="status" aria-live="polite" hidden>
+<div class="day-transition-card"><p class="day-moon" aria-hidden="true">☾</p><p id="rpg-old-day"></p><p class="day-arrow" aria-hidden="true">↓</p><strong id="rpg-new-day"></strong><p id="rpg-day-status"></p></div></div>
     <div id="interaction-prompt" hidden aria-hidden="true"></div>
     <div class="game-bottom">
       <p class="game-controls" hidden></p>
@@ -83,31 +89,60 @@
         <div id="inventory-bar" class="inventory-bar" role="group" aria-label="Inventory, ten slots"></div>
         <button type="button" id="mobile-interact" class="interact-indicator" data-kind="idle" disabled aria-label="No interaction available" title="No interaction available"><span class="interact-circle"><span class="interact-symbol" aria-hidden="true"></span></span><span class="interact-key">E</span></button>
       </div>
-      <div class="hotbar-utilities"><button type="button" id="quick-food" class="quick-food">Food (Space)</button><div class="active-tool-menu"><p id="equipped-tool" hidden></p><label><select id="rpg-tool-select" aria-label="Choose active tool"></select></label></div><p id="selected-item" class="selected-item" aria-live="polite">Empty slot</p></div>
+      <div class="hotbar-utilities"><button type="button" id="quick-food" class="quick-food">Food (Space)</button>
+<div class="active-tool-menu"><p id="equipped-tool" hidden></p><label><select id="rpg-tool-select" aria-label="Choose active tool"></select></label></div><p id="selected-item" class="selected-item" aria-live="polite">Empty slot</p></div>
     </div>
     <div id="game-loading" class="game-loading" hidden><p id="game-loading-message">Loading village…</p><button type="button" id="retry-game">Retry</button></div>
   </section>
-  <dialog id="rpg-rotate-dialog" class="rotate-dialog" aria-labelledby="rpg-rotate-title"><span class="rotate-phone" aria-hidden="true">↻</span><h2 id="rpg-rotate-title">Rotate your device</h2><p>Axolotl RPG is played in landscape. Turn your phone sideways to continue.</p><button type="button" id="rpg-rotate-exit">Main Menu</button></dialog>
+  <dialog id="rpg-rotate-dialog" class="rotate-dialog" aria-labelledby="rpg-rotate-title"><span class="rotate-phone" aria-hidden="true">↻</span>
+<h2 id="rpg-rotate-title">Rotate your device</h2><p>Axolotl RPG is played in landscape. Turn your phone sideways to continue.</p><button type="button" id="rpg-rotate-exit">Main Menu</button></dialog>
   <dialog id="messages-dialog" class="game-dialog rpg-messages-dialog" aria-labelledby="rpg-messages-title">
-    <div class="inventory-header"><h2 id="rpg-messages-title">Message Center</h2><button type="button" id="close-messages" class="inventory-close">Close (J)</button></div>
+    <div class="inventory-header">
+<h2 id="rpg-messages-title">Message Center</h2><button type="button" id="close-messages" class="inventory-close">Close (J)</button></div>
     <div class="rpg-message-actions"><label>Show <select id="rpg-message-filter"><option value="all">All messages</option><option value="system">Game notifications</option><option value="dialogue">Conversations</option></select></label><button type="button" class="inventory-close" id="rpg-mark-read">Mark all read</button></div>
     <ol id="rpg-message-list" class="rpg-message-list" aria-label="Recent messages"></ol>
     <p class="inventory-help">Most recent 100 messages, newest first.</p>
   </dialog>
   <dialog id="npc-dialogue" class="game-dialog npc-dialogue" aria-labelledby="npc-dialogue-name">
-    <div class="inventory-header"><div><h2 id="npc-dialogue-name">Villager</h2><p id="npc-dialogue-role"></p></div><button type="button" id="npc-dialogue-close" class="inventory-close">Close</button></div>
+    <div class="inventory-header">
+<div>
+<h2 id="npc-dialogue-name">Villager</h2><p id="npc-dialogue-role"></p></div><button type="button" id="npc-dialogue-close" class="inventory-close">Close</button></div>
     <div class="npc-dialogue-body"><canvas id="npc-dialogue-portrait" width="112" height="112" aria-hidden="true"></canvas><p id="npc-dialogue-text" aria-live="polite"></p></div>
     <div id="npc-dialogue-choices" class="npc-dialogue-choices" aria-label="Conversation choices"></div>
   </dialog>
-  <dialog id="wardrobe-dialog" class="game-dialog wardrobe-dialog" aria-labelledby="wardrobe-title"><h2 id="wardrobe-title">House wardrobe</h2><form id="wardrobe-form"><div class="wardrobe-layout"><div class="wardrobe-preview"><canvas id="wardrobe-preview" width="200" height="180" aria-label="Live axolotl preview"></canvas><button type="button" id="wardrobe-turn">Turn character</button><div id="wardrobe-palette" class="wardrobe-palette"></div></div><div><div class="wardrobe-identity"><label>Character name<input id="wardrobe-name" required maxlength="24"></label><p id="wardrobe-name-hint"></p><label>Pronouns<input id="wardrobe-pronouns" maxlength="40" required list="wardrobe-pronoun-list"><datalist id="wardrobe-pronoun-list"><option value="she/her"><option value="he/him"><option value="they/them"><option value="she/they"><option value="he/they"><option value="any pronouns"></datalist></label></div><h3>Appearance and accessories</h3><div id="wardrobe-fields"></div></div></div><p id="wardrobe-status" role="status"></p><div class="wardrobe-actions"><button type="button" id="wardrobe-reset">Restore appearance defaults</button><button type="button" id="wardrobe-cancel">Close</button><button type="submit">Save character</button></div></form></dialog>
-  <dialog id="weather-dialog" class="game-dialog weather-dialog" aria-labelledby="weather-title"><div class="inventory-header"><h2 id="weather-title">Regional weather forecast</h2><button type="button" id="weather-close">Close</button></div><label>Region <select id="weather-region"></select></label><p id="weather-now"></p><p>Next 72 game hours · 6-hour periods</p><div class="forecast-row forecast-head"><span>Date</span><span>From</span><span>Weather</span><span>Temp</span><span>Precip.</span><span>Wind</span></div><div id="weather-forecast"></div></dialog>
+  <dialog id="wardrobe-dialog" class="game-dialog wardrobe-dialog" aria-labelledby="wardrobe-title">
+<h2 id="wardrobe-title">House wardrobe</h2>
+<form id="wardrobe-form">
+<div class="wardrobe-layout">
+<div class="wardrobe-preview"><canvas id="wardrobe-preview" width="200" height="180" aria-label="Live axolotl preview"></canvas><button type="button" id="wardrobe-turn">Turn character</button>
+<div id="wardrobe-palette" class="wardrobe-palette"></div></div>
+<div>
+<div class="wardrobe-identity"><label>Character name<input id="wardrobe-name" required maxlength="24"></label><p id="wardrobe-name-hint"></p><label>Pronouns<input id="wardrobe-pronouns" maxlength="40" required list="wardrobe-pronoun-list"><datalist id="wardrobe-pronoun-list"><option value="she/her"><option value="he/him"><option value="they/them"><option value="she/they"><option value="he/they"><option value="any pronouns"></datalist></label></div>
+<h3>Appearance and accessories</h3>
+<div id="wardrobe-fields"></div></div></div><p id="wardrobe-status" role="status"></p>
+<div class="wardrobe-actions"><button type="button" id="wardrobe-reset">Restore appearance defaults</button><button type="button" id="wardrobe-cancel">Close</button><button type="submit">Save character</button></div></form></dialog>
+  <dialog id="weather-dialog" class="game-dialog weather-dialog" aria-labelledby="weather-title">
+<div class="inventory-header">
+<h2 id="weather-title">Regional weather forecast</h2><button type="button" id="weather-close">Close</button></div><label>Region <select id="weather-region"></select></label><p id="weather-now"></p><p>Next 72 game hours · 6-hour periods</p>
+<div class="forecast-row forecast-head"><span>Date</span><span>From</span><span>Weather</span><span>Temp</span><span>Precip.</span><span>Wind</span></div>
+<div id="weather-forecast"></div></dialog>
   <dialog id="map-dialog" class="game-dialog rpg-map-dialog" aria-labelledby="rpg-map-title">
-    <div class="inventory-header"><h2 id="rpg-map-title">Area map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
+    <div class="inventory-header">
+<h2 id="rpg-map-title">Area map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
     <div class="rpg-map-tabs" role="group" aria-label="Map type"><button type="button" id="rpg-area-map" aria-pressed="true">Area map</button><button type="button" id="rpg-world-map" aria-pressed="false">World map</button></div>
     <div class="rpg-map-stage"><canvas id="rpg-map-canvas" role="img" aria-label="RPG map"></canvas></div>
     <p id="rpg-map-caption" class="inventory-help"></p>
   </dialog>
-  <dialog id="quest-dialog" class="game-dialog quest-dialog" aria-labelledby="quest-title"><div class="inventory-header"><h2 id="quest-title">Quest Log</h2><button id="quest-close" type="button">Close</button></div><p id="quest-points">0 Quest Points</p><div id="quest-legend" class="quest-legend"><span class="quest-unstarted">Unstarted</span><span class="quest-started">Started</span><span class="quest-completed">Completed</span></div><div id="quest-list" class="quest-list"></div><section id="quest-detail" hidden><button id="quest-back" type="button">Back to Quest Log</button><h3 id="quest-detail-name"></h3><h4>Start point</h4><p id="quest-start"></p><h4>Journal</h4><div id="quest-progress"></div></section></dialog>
+  <dialog id="quest-dialog" class="game-dialog quest-dialog" aria-labelledby="quest-title">
+<div class="inventory-header">
+<h2 id="quest-title">Quest Log</h2><button id="quest-close" type="button">Close</button></div><p id="quest-points">0 Quest Points</p>
+<div id="quest-legend" class="quest-legend"><span class="quest-unstarted">Unstarted</span><span class="quest-started">Started</span><span class="quest-completed">Completed</span></div>
+<div id="quest-list" class="quest-list"></div>
+<section id="quest-detail" hidden><button id="quest-back" type="button">Back to Quest Log</button>
+<h3 id="quest-detail-name"></h3>
+<h4>Start point</h4><p id="quest-start"></p>
+<h4>Journal</h4>
+<div id="quest-progress"></div></section></dialog>
   <dialog id="quest-celebration" class="quest-celebration" aria-labelledby="quest-celebration-title">
     <div class="quest-celebration-sparkles" id="quest-celebration-sparkles" aria-hidden="true"></div>
     <div class="quest-scroll">
@@ -122,9 +157,16 @@
       <button type="button" id="quest-celebration-continue">Continue your adventure</button>
     </div>
   </dialog>
-  <dialog id="fishing-dialog" class="game-dialog"><div class="inventory-header"><h2>Fishing</h2><button id="fishing-close" type="button">Release fish</button></div><p id="fishing-status"></p><div id="fishing-meter"><div id="fishing-zone"></div><div id="fishing-marker" aria-hidden="true">🐟</div></div><label for="fishing-progress">Catch progress</label><progress id="fishing-progress" max="1" value="0.3"></progress><div class="fishing-controls"><button id="fishing-left" type="button" aria-label="Move green zone left">←</button><button id="fishing-right" type="button" aria-label="Move green zone right">→</button></div></dialog>
+  <dialog id="fishing-dialog" class="game-dialog">
+<div class="inventory-header">
+<h2>Fishing</h2><button id="fishing-close" type="button">Release fish</button></div><p id="fishing-status"></p>
+<div id="fishing-meter">
+<div id="fishing-zone"></div>
+<div id="fishing-marker" aria-hidden="true">🐟</div></div><label for="fishing-progress">Catch progress</label><progress id="fishing-progress" max="1" value="0.3"></progress>
+<div class="fishing-controls"><button id="fishing-left" type="button" aria-label="Move green zone left">←</button><button id="fishing-right" type="button" aria-label="Move green zone right">→</button></div></dialog>
   <dialog id="service-dialog" class="game-dialog service-dialog" aria-labelledby="service-title">
-    <div class="inventory-header"><h2 id="service-title">Village service</h2><button type="button" id="close-service" class="inventory-close">Close</button></div>
+    <div class="inventory-header">
+<h2 id="service-title">Village service</h2><button type="button" id="close-service" class="inventory-close">Close</button></div>
     <h3 id="service-heading">Available items</h3>
     <div id="service-content" class="service-content" role="status"></div>
     <div id="bank-item-context" class="rpg-item-context" role="menu" aria-label="Bank item actions" hidden></div>
@@ -132,7 +174,9 @@
     <div id="store-item-tooltip" class="rpg-item-tooltip" role="tooltip" hidden></div>
   </dialog>
   <dialog id="skills-dialog" class="game-dialog skills-dialog" aria-labelledby="skills-title">
-    <div class="inventory-header"><div><h2 id="skills-title">Skills</h2><p id="skill-total-level">Total level: 18</p></div><button type="button" id="close-skills" class="inventory-close">Close (K)</button></div>
+    <div class="inventory-header">
+<div>
+<h2 id="skills-title">Skills</h2><p id="skill-total-level">Total level: 18</p></div><button type="button" id="close-skills" class="inventory-close">Close (K)</button></div>
     <p class="inventory-help">Hover over, focus or select a skill to see its experience.</p>
     <div id="skills-grid" class="skills-grid" role="group" aria-label="Player skills"></div>
     <p id="skill-detail" class="skill-detail" aria-live="polite"></p>
@@ -149,15 +193,25 @@
     </section>
   </dialog>
   <dialog id="inventory-dialog" class="game-dialog inventory-dialog" aria-labelledby="inventory-title">
-    <div class="inventory-header"><div><h2 id="inventory-title">Inventory</h2><p id="inventory-capacity">10 / 30 slots unlocked</p></div><button type="button" id="close-inventory" class="inventory-close">Close (I)</button></div>
+    <div class="inventory-header">
+<div>
+<h2 id="inventory-title">Inventory</h2><p id="inventory-capacity">10 / 30 slots unlocked</p></div><button type="button" id="close-inventory" class="inventory-close">Close (I)</button></div>
     <section class="equipment-inventory" aria-labelledby="equipment-title">
-      <div class="equipment-heading"><h3 id="equipment-title">Equipment</h3><span>Tools: T to switch</span></div>
-      <div class="equipment-and-stats"><div class="equipment-layout">
-        <div class="equipment-group"><h4>Armor &amp; accessories</h4><div id="armor-grid" class="gear-grid" role="group" aria-label="Armor, offhand and ammo slots"></div></div>
+      <div class="equipment-heading">
+<h3 id="equipment-title">Equipment</h3><span>Tools: T to switch</span></div>
+      <div class="equipment-and-stats">
+<div class="equipment-layout">
+        <div class="equipment-group">
+<h4>Armor &amp; accessories</h4>
+<div id="armor-grid" class="gear-grid" role="group" aria-label="Armor, offhand and ammo slots"></div></div>
         <div class="equipment-portrait"><canvas id="equipment-character-portrait" width="160" height="160" aria-label="Your axolotl"></canvas><p id="rpg-character-name">Unnamed adventurer</p></div>
-        <div class="equipment-group"><h4>Weapon &amp; tools</h4><div id="tools-grid" class="gear-grid" role="group" aria-label="Tool equipment slots"></div></div>
+        <div class="equipment-group">
+<h4>Weapon &amp; tools</h4>
+<div id="tools-grid" class="gear-grid" role="group" aria-label="Tool equipment slots"></div></div>
       </div>
-      <aside class="combat-stat-panel" aria-labelledby="combat-stat-title"><h3 id="combat-stat-title">Combat stats</h3><p>Equipped weapon, armor and ammo</p><div id="combat-stats"></div></aside></div>
+      <aside class="combat-stat-panel" aria-labelledby="combat-stat-title">
+<h3 id="combat-stat-title">Combat stats</h3><p>Equipped weapon, armor and ammo</p>
+<div id="combat-stats"></div></aside></div>
       <p id="equipment-detail" class="inventory-detail" aria-live="polite">Active tool: Rusty Sword</p>
       <button type="button" id="unequip-gear" class="inventory-close" disabled>Unequip selected gear</button>
       <p id="equipment-feedback" class="inventory-detail" role="status"></p>
@@ -168,11 +222,15 @@
     <div id="inventory-grid" class="inventory-grid" role="group" aria-label="Inventory page"></div>
     <p id="inventory-detail" class="inventory-detail" aria-live="polite">Slot 1: Empty</p>
     <button type="button" id="equip-inventory-item" class="inventory-close" disabled>Equip selected item</button>
-    <p class="inventory-help">Right-click inventory items to equip, eat food, or assign quick eat. Right-click equipped gear to unequip.</p><div id="inventory-item-stats" class="inventory-item-stats"></div>
+    <p class="inventory-help">Right-click inventory items to equip, eat food, or assign quick eat. Right-click equipped gear to unequip.</p>
+<div id="inventory-item-stats" class="inventory-item-stats"></div>
     <div id="rpg-item-tooltip" class="rpg-item-tooltip" role="tooltip" hidden></div>
     <div id="rpg-item-context" class="rpg-item-context" role="menu" aria-label="Item actions" hidden></div>
   </dialog>
-  <dialog id="rpg-guides-dialog" class="game-dialog guide-dialog" aria-labelledby="rpg-guides-title"><div class="inventory-header"><h2 id="rpg-guides-title">Guides</h2><button id="rpg-guides-close" type="button" class="inventory-close">Close</button></div><div id="rpg-guides-content"></div><button id="rpg-guides-back" type="button" class="inventory-close" hidden>All guides</button></dialog>
+  <dialog id="rpg-guides-dialog" class="game-dialog guide-dialog" aria-labelledby="rpg-guides-title">
+<div class="inventory-header">
+<h2 id="rpg-guides-title">Guides</h2><button id="rpg-guides-close" type="button" class="inventory-close">Close</button></div>
+<div id="rpg-guides-content"></div><button id="rpg-guides-back" type="button" class="inventory-close" hidden>All guides</button></dialog>
   <dialog id="options-dialog" class="game-dialog" aria-labelledby="options-title">
     <h2 id="options-title">Options</h2>
     <label class="setting"><span>Animate the village</span><input id="motion-setting" type="checkbox" checked></label>
@@ -199,7 +257,8 @@
     </fieldset>
     <fieldset class="audio-settings"><legend>Combat style</legend><label>Attack mode <select id="combat-mode"><option value="auto">Automatic</option><option value="manual">Manual (press interact per attack)</option></select></label><p id="player-combat-level">Combat level: 1</p><label class="setting">Show monster names and combat levels <input type="checkbox" id="monster-nameplates" checked></label><label>Train <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Damage grants XP to the selected skill, plus Health XP.</p></fieldset>
     <fieldset class="audio-settings"><legend>Guides</legend><button type="button" id="rpg-open-guides" class="menu-button">Read gameplay guides</button></fieldset>
-    <fieldset class="audio-settings"><legend>Button configurations</legend><p class="audio-hint">Click a binding, then press its new key. Arrow keys also move unless assigned another action.</p><div id="rpg-key-bindings" class="rpg-key-bindings"></div><p id="rpg-key-status" role="status"></p><button type="button" id="rpg-keys-reset" class="inventory-close">Restore defaults</button></fieldset>
+    <fieldset class="audio-settings"><legend>Button configurations</legend><p class="audio-hint">Click a binding, then press its new key. Arrow keys also move unless assigned another action.</p>
+<div id="rpg-key-bindings" class="rpg-key-bindings"></div><p id="rpg-key-status" role="status"></p><button type="button" id="rpg-keys-reset" class="inventory-close">Restore defaults</button></fieldset>
     <fieldset id="rpg-save-options" class="audio-settings" hidden>
       <legend>RPG progress</legend>
       <p>Automatic saving every 5 minutes and before returning to the main menu. Save now is available at any time.</p>
