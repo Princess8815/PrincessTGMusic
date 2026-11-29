@@ -16,3 +16,5 @@ firebase-export/
 
 # Generated site publishing output
 /dist/
+
+/audio-functions/node_modules/
