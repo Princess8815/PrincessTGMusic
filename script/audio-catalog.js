@@ -1,0 +1,42 @@
+// Keep legacy audio keys stable for playlists and ordering.
+const localIndex=new URL("../audioPlayer/audio/index.json",import.meta.url);
+const urls=new Map();
+let pending=null, cached=null, checked=0;
+const valid=p=>typeof p==="string"&&/^audio\/[^/\\]+\.mp3$/i.test(p)&&!p.includes("..");
+export function audioLink(path){
+  if(!valid(path))return null;
+  return urls.get(path)||new URL("../audioPlayer/"+path.split("/").map(encodeURIComponent).join("/"),import.meta.url).href;
+}
+export async function getAudioIndex({refresh=false}={}){
+  if(pending)return pending;
+  if(!refresh&&cached&&Date.now()-checked<60000)return cached;
+  pending=(async()=>{
+    const local=fetch(localIndex,{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Legacy index unavailable");return r.json();});
+    const cloud=(async()=>{
+      const {db,usingLocalFirebaseEmulators}=await import("./firebase.js");
+      if(usingLocalFirebaseEmulators)return null;
+      const {collection,getDocs,doc,getDoc}=await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js");
+      const [snapshot,config]=await Promise.all([getDocs(collection(db,"audioIndex")),getDoc(doc(db,"audioCatalogConfig","migration"))]);
+      return {snapshot,cutover:config.data()?.complete===true};
+    })();
+    let timer;
+    const [legacy,remote]=await Promise.allSettled([local,Promise.race([cloud,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Cloud audio index timeout")),5000);})])]);
+    clearTimeout(timer);
+    const paths=new Set();
+    if(remote.status!=="fulfilled"||!remote.value?.cutover){
+      if(legacy.status==="fulfilled"&&Array.isArray(legacy.value))for(const entry of legacy.value){const p=typeof entry==="string"?entry:entry?.path||entry?.file||entry?.src;if(valid(p))paths.add(p);}
+    }
+    if(remote.status==="fulfilled"&&remote.value){
+      urls.clear();
+      for(const item of remote.value.snapshot.docs){
+        const {path,url}=item.data();
+        if(valid(path)&&typeof url==="string"&&url.startsWith("https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/")){
+          paths.add(path);urls.set(path,url);
+        }
+      }
+    }else if(cached){for(const p of cached)paths.add(p);}
+    if(!paths.size&&legacy.status==="rejected"&&remote.status==="rejected")throw Error("Audio catalog unavailable.");
+    cached=[...paths];checked=Date.now();return cached;
+  })().finally(()=>{pending=null;});
+  return pending;
+}
