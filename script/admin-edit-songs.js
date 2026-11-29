@@ -1,3 +1,4 @@
+import {mountSongAudio} from "./admin-song-audio.js";
 import {publicError,withErrorCode} from "./site-errors.js";
 import {songAlbums,albumRecordMap,fillAlbumSelectors,validatedAlbums,membershipFields,releaseForAlbums} from "./song-albums.js";
 
@@ -240,6 +241,8 @@ let originalTitlesById = new Map();
   // JSON-only songs remain searchable.
   // ========================================
 
+  const songAudio=mountSongAudio(editor,titleInput,{edit:true});
+  let saving=false;
   async function loadCatalog() {
     searchStatus.textContent =
       "Loading songs…";
@@ -633,6 +636,7 @@ let originalTitlesById = new Map();
   // ========================================
 
   async function selectSong(id) {
+    if(saving||songAudio.isBusy())return;
     const cached = allSongs.find(
       song => song.pageId === id
     );
@@ -769,6 +773,7 @@ translationCollapsedInput.checked =
       // DISPLAY DATABASE SOURCE
       // ====================================
 
+      songAudio.reset(song);
       source.textContent =
         selectedExistsInDatabase
           ? "Saved song"
@@ -804,8 +809,8 @@ translationCollapsedInput.checked =
   editor.addEventListener("submit", async event => {
     event.preventDefault();
 
-    if (!selectedSongId) return;
-
+    if (!selectedSongId||saving||songAudio.isBusy()) return;
+    saving=true;
     saveButton.disabled = true;
     showSaveStatus("Saving song...");
 
@@ -907,7 +912,9 @@ translationCollapsedInput.checked =
       // FIELDS THAT THE EDITOR MAY CHANGE
       // ====================================
 
+const audioFields=await songAudio.prepare(title,id);
 const changes = {
+  ...audioFields,
   title,
   description,
   ...membershipFields(names),
@@ -1003,6 +1010,8 @@ const changes = {
       albumRecords=freshRecords;
       previewRelease();
       lyricsInput.value = lyrics;
+      if(audioFields.file)audioInput.value=audioFields.file;
+      songAudio.reset({...allSongs.find(s=>s.pageId===id),...audioFields,title,pageId:id});
 
       showSaveStatus(
         wasImported
@@ -1036,6 +1045,7 @@ const changes = {
       );
 
     } finally {
+      saving=false;
       saveButton.disabled = false;
     }
   });
