@@ -4796,5 +4796,25 @@
     "zoneWidth": 44,
     "fishingLevel": 10,
     "source": "General store"
+  },
+  "rat_meat": {
+    "name": "Raw Rat Meat",
+    "category": "Material",
+    "icon": "🥩",
+    "maxStack": 99
+  },
+  "bones": {
+    "name": "Bones",
+    "category": "Material",
+    "icon": "🦴",
+    "maxStack": 99
+  },
+  "combat_xp_lamp": {
+    "name": "Combat XP Lamp",
+    "category": "Material",
+    "icon": "🪔",
+    "maxStack": 1,
+    "questItem": true,
+    "description": "50 XP in Attack, Strength or Defense plus 30 Health XP. Cannot be traded or banked."
   }
 }
