@@ -301,6 +301,7 @@ export class WorldRenderer {
     round(c,mid-60,y+52,120,17,4,"#8c674e");c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff0cf";c.fillText(b.label,mid,y+60.5);
   }
   drawObject(c,world,o,p,time) {
+    if(o.type==="lodestone"){ellipse(c,p.x,p.y+12,21,8,"#283e48");round(c,p.x-18,p.y+4,36,9,4,"#7d8999");c.fillStyle="#7e76b8";c.beginPath();c.moveTo(p.x,p.y-31);c.lineTo(p.x+12,p.y-12);c.lineTo(p.x+8,p.y+4);c.lineTo(p.x-8,p.y+4);c.lineTo(p.x-12,p.y-12);c.closePath();c.fill();c.strokeStyle="#e6d5ff";c.lineWidth=2;c.stroke();ellipse(c,p.x,p.y-10,4,4,"#fff2b0");return;}
     if(o.type==="fire"){const x=p.x,y=p.y;line(c,x-13,y+7,x+13,y-2,"#785137",6);line(c,x+13,y+7,x-13,y-2,"#785137",6);c.fillStyle="#ff983f";c.beginPath();c.moveTo(x-12,y+2);c.quadraticCurveTo(x-18,y-12,x,y-28+Math.sin(time*13)*4);c.quadraticCurveTo(x+20,y-10,x+12,y+2);c.closePath();c.fill();ellipse(c,x,y-5,5,10,"#ffe098");return;}
     const {x,y}=p;
     if(o.type==="wardrobe"){round(c,x-20,y-32,40,48,4,"#5a4235");round(c,x-17,y-28,34,38,3,"#b98a58");round(c,x-15,y-25,13,32,2,"#966d46");round(c,x+2,y-25,13,32,2,"#966d46");ellipse(c,x-4,y-8,2,2,"#f0ca7b");ellipse(c,x+4,y-8,2,2,"#f0ca7b");round(c,x-18,y+10,36,5,2,"#795437");return;}
