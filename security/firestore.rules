@@ -244,7 +244,7 @@ service cloud.firestore {
         let s = request.resource.data.state;
         let old = resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['character']) ? resource.data.state.character : null;
         return s == null || (old == null || old.get('name','') == ''
-          ? (!s.keys().hasAny(['character']) || s.character.name == '' || s.position.mapId == 'house')
+          ? (!s.keys().hasAny(['character']) || s.character.name == '' || validCharacter(s.character))
           : (s.keys().hasAny(['character']) && s.character.name == old.name
              && (s.character == old || s.position.mapId == 'house')));
       }
@@ -265,7 +265,9 @@ service cloud.firestore {
           && boundedMap(p.get('dungeonRewards',{}),1000)
           && boundedMap(p.get('farmPlots',{}),1000)
           && boundedList(p.get('farmTiles',[]),1000)
-          && boundedMap(p.get('waterSupply',{}),100);
+          && boundedMap(p.get('waterSupply',{}),100)
+          && boundedList(p.get('lodestones',[]),6)
+          && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch']);
       }
       function validPrivateInventory(i) {
         return i is map && i.slots is list
