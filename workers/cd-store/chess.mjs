@@ -1,3 +1,4 @@
+import { checkersWithStorage } from "./checkers.mjs";
 import {academyWithStorage} from "./chess-academy.mjs";
 import {schoolWithStorage} from "./chess-school.mjs";
 import {gameCoinAward} from "./game-coin-rewards.mjs";
@@ -106,11 +107,11 @@ export async function chessWithStorage({read,commit,root,uid,input,preview=false
  }
  fail("Chess save changed. Retry or reload.",409);
 }
-export async function chessService(env,input,preview=false){
+export async function chessService(env,input,preview=false,checkers=false){
  if(env.STORE_MODE!=="live"||!env.FIREBASE_PROJECT||env.REWARD_FIREBASE_PROJECT!==env.FIREBASE_PROJECT)fail("Chess reward service unavailable.",503);
  const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,input?.idToken,true),token=await accessToken(env,env.FIREBASE_PROJECT);
  const root="projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents",url="https://firestore.googleapis.com/v1/"+root,headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
  const read=async p=>{const r=await fetch(url+"/"+p.split("/").map(encodeURIComponent).join("/"),{headers});if(r.status===404)return null;if(!r.ok)fail("Chess storage unavailable.",503);return r.json();};
  const commit=async writes=>{const r=await fetch(url+":commit",{method:"POST",headers,body:JSON.stringify({writes})});if(r.ok)return true;const e=await r.json().catch(()=>({}));if([409,412].includes(r.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(e.error?.status))return false;fail("Chess save not confirmed. Retry.",503);};
- try{return await (input?.academy===true?(["associates","bachelors"].includes(input.school)?schoolWithStorage({read,commit,root,uid,input}):academyWithStorage({read,commit,root,uid,input})):chessWithStorage({read,commit,root,uid,input,preview}));}catch(e){if(e.status)throw e;fail(e.message);}
+ try{return await (checkers?checkersWithStorage({read,commit,root,uid,input,preview}):input?.academy===true?(["associates","bachelors"].includes(input.school)?schoolWithStorage({read,commit,root,uid,input}):academyWithStorage({read,commit,root,uid,input})):chessWithStorage({read,commit,root,uid,input,preview}));}catch(e){if(e.status)throw e;fail(e.message);}
 }
