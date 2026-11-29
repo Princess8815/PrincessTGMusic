@@ -1,3 +1,4 @@
+import {ExpeditionWindow} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js";
 import {QuestLog} from "./quest-log.js";
 import {MobileControls} from "./mobile-controls.js";
@@ -135,7 +136,7 @@ export class VillageGame {
           this.saves=new SaveManager(this);
           const saved=await this.saves.load();
           if(!this.active){this.saves.dispose();return;}
-          this.world=world;this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();
+          this.world=world;this.expedition=new ExpeditionWindow(world);this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();
           Object.defineProperty(this.player,"paidMembership",{get:()=>this.membership.paid});
           this.skillsHUD=new SkillsHUD(this.player.skills);
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
@@ -372,12 +373,12 @@ export class VillageGame {
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter Gilded Grove.");}
     let scene=this.scene;
-    if(!this.paused()){movePlayer(this.player,scene,this.mobile.movement(this.keys),dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
+    if(!this.paused()){movePlayer(this.player,scene,this.mobile.movement(this.keys),dt);this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     advanceFarm(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
     this.workQueue.tick(now);
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
-    const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");
+    const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");this.mapHUD.drawMinimap(now);
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));
     const bag=document.getElementById("dungeon-loot"),discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;
     if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";if(bag.textContent!==s)bag.textContent=s;
