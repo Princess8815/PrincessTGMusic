@@ -5,7 +5,7 @@ import {publicError,siteError,errorCode} from "../script/site-errors.js";
 
 // Execute the shipped controller with a small DOM and controllable auth/network
 // boundaries so role metadata transitions can race with a real button handler.
-const source=(await readFile(new URL("../script/admin-code.js",import.meta.url),"utf8")).replace(/^import[\s\S]*?;\n/gm,"");
+const source=(await readFile(new URL("../script/admin-code.js",import.meta.url),"utf8")).replace(/\r\n/g,"\n").replace(/^import[\s\S]*?;\n/gm,"");
 class Element{
  constructor(){this.hidden=false;this.disabled=false;this.textContent="";this.value="";this.children=[];this.listeners={};}
  addEventListener(name,callback){this.listeners[name]=callback;}
