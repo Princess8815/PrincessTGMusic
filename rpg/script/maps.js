@@ -1,9 +1,11 @@
+import {regionInfo,areaInfo,areaColors,legacyArea,access,CHUNK} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
 import {regionAtTile} from "./geography.js";
 import {QUEST_COLORS,questMarkers} from './quest-log.js';
-const COLORS={G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#536e3d",H:"#ad7977",R:"#89958d",F:"#c68f83",L:"#68985c",S:"#9a805b","#":"#785c4b",".":"#d6b68d",b:"#d483a2",J:"#777f87",D:"#e8d6a0"};
+const COLORS={"^":"#777f87","|":"#987f6b","!":"#d6a644","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#536e3d",H:"#ad7977",R:"#89958d",F:"#c68f83",L:"#68985c",S:"#9a805b","#":"#785c4b",".":"#d6b68d",b:"#d483a2",J:"#777f87",D:"#e8d6a0"};
 export function mapBounds(world,scene,player,mode){
  if(mode==="world")return {world,x:0,y:0,width:world.width,height:world.height};
+ if(scene.id==="expedition")return {world:scene,x:CHUNK,y:CHUNK,width:CHUNK,height:CHUNK};
  if(scene!==world)return {world:scene,x:0,y:0,width:scene.width,height:scene.height};
  const y=player.y/world.tileSize,x=player.x/world.tileSize,region=world.regions.find(r=>y>=r.startY&&y<r.endY&&x>=(r.startX??0)&&x<(r.endX??world.width))??world.regions[0];
  return {world,x:region.startX??0,y:region.startY,width:(region.endX??world.width)-(region.startX??0),height:region.endY-region.startY};
@@ -13,6 +15,7 @@ export class MapHUD{
   this.game=game;this.mode="area";this.dialog=document.getElementById("map-dialog");
   this.canvas=document.getElementById("rpg-map-canvas");this.title=document.getElementById("rpg-map-title");this.legend=document.getElementById("rpg-map-caption");
   this.area=document.getElementById("rpg-area-map");this.world=document.getElementById("rpg-world-map");
+  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>this.selectAtlas(e);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=()=>{this.game.expedition.exit(this.game);this.close();};
   this.area.addEventListener("click",()=>this.setMode("area"));this.world.addEventListener("click",()=>this.setMode("world"));
   document.getElementById("close-map").addEventListener("click",()=>this.dialog.close());
   this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});
@@ -23,8 +26,47 @@ export class MapHUD{
   this.game.clearKeys();if(this.dialog.open)this.dialog.close();else{this.mode="area";this.dialog.showModal();this.draw();}
  }
  close(){if(this.dialog.open)this.dialog.close();}
- setMode(mode){this.mode=mode;this.draw();}
+ setMode(mode){this.mode=mode;this.selected=null;this.draw();}
+ position(){const g=this.game;return g.expedition?.center&&g.player.mapId==="expedition"?g.expedition.center:legacyArea(g.world,g.player);}
+ selectAtlas(e){
+  if(!["world","nearby"].includes(this.mode))return;
+  const r=this.canvas.getBoundingClientRect(),p=this.position(),n=this.mode==="world"?32:3;
+  const x=Math.min(n-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*n))),y=Math.min(n-1,Math.max(0,Math.floor((e.clientY-r.top)/r.height*n)));
+  if(this.mode==="world"){const a=regionInfo(x,y);this.selection.textContent=a.name+(a.memberOnly?" · Members only":"");this.travel.hidden=true;return;}
+  const a=areaInfo(p.x+x-1,p.y+y-1);this.selected=a;this.drawAtlas();
+ }
+ drawAtlas(){
+  const p=this.position(),world=this.mode==="world",n=world?32:3,size=world?16:150,ctx=this.canvas.getContext("2d");
+  this.canvas.width=this.canvas.height=n*size;
+  this.title.textContent=world?"World map · 32×32 regions":"Nearby areas · 3×3";
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const a=world?regionInfo(x,y):areaInfo(p.x+x-1,p.y+y-1);
+   ctx.fillStyle=areaColors(a);ctx.fillRect(x*size,y*size,size,size);
+   if(a?.memberOnly){ctx.strokeStyle="#ffd34d";ctx.lineWidth=world?2:4;ctx.strokeRect(x*size+2,y*size+2,size-4,size-4);}
+   if(!world&&a){const lock=access(a,this.game.player);if(lock){ctx.fillStyle="#17232b88";ctx.fillRect(x*size,y*size,size,size);}
+    ctx.fillStyle="#fff";ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(a.name,x*size+size/2,y*size+size/2,size-8);ctx.font="11px system-ui";ctx.fillText(lock||a.x+","+a.y,x*size+size/2,y*size+size/2+17,size-8);}
+   ctx.strokeStyle="#182d38a0";ctx.lineWidth=1;ctx.strokeRect(x*size,y*size,size,size);
+  }
+  const px=world?Math.floor(p.x/3):1,py=world?Math.floor(p.y/3):1;
+  ctx.fillStyle="#ff8eb8";ctx.beginPath();ctx.arc((px+.5)*size,(py+.5)*size,world?4:7,0,Math.PI*2);ctx.fill();
+  this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Gold: members · Dark: locked or future content · Pink: your area";
+  const a=this.selected;this.selection.textContent=a?a.name+" · "+(access(a,this.game.player)||"Open"):"";
+  this.travel.hidden=world||!a||a.home||Boolean(access(a,this.game.player))||this.game.player.mapId!=="outside";
+  this.back.hidden=this.game.player.mapId!=="expedition";
+ }
+ drawMinimap(now){
+  if(now-(this.lastMini??-1000)<200)return;this.lastMini=now;
+  const g=this.game,w=g.scene,c=this.mini.getContext("2d"),size=6,n=24,t=w.tileSize;
+  const px=Math.floor(g.player.x/t),py=Math.floor(g.player.y/t);
+  c.clearRect(0,0,144,144);for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const tile=w.tiles[py+y-12]?.[px+x-12];c.fillStyle=COLORS[tile]??(tile?"#8bb678":"#263d48");c.fillRect(x*size,y*size,size,size);
+  }
+  c.fillStyle="#ff8eb8";c.beginPath();c.arc(75,75,4,0,Math.PI*2);c.fill();
+ }
  draw(){
+  this.area.setAttribute("aria-pressed",String(this.mode==="area"));this.world.setAttribute("aria-pressed",String(this.mode==="world"));this.nearby.setAttribute("aria-pressed",String(this.mode==="nearby"));
+  this.travel.hidden=true;this.back.hidden=this.game.player.mapId!=="expedition";this.selection.textContent="";
+  if(this.mode!=="area"){this.drawAtlas();return;}
   const g=this.game,b=mapBounds(g.world,g.scene,g.player,this.mode),w=b.world,overview=this.mode==="world";
   const ctx=this.canvas.getContext("2d"),size=overview?Math.min(7,Math.max(3,Math.floor(400/b.height))):Math.min(24,Math.max(6,Math.floor(660/Math.max(b.width,b.height))));
   const width=b.width*size,height=b.height*size;
