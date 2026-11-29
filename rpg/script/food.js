@@ -15,8 +15,13 @@ export function regenHealth(game,dt){
  if(game.regenElapsed>=REGEN_SECONDS){const n=Math.floor(game.regenElapsed/REGEN_SECONDS);p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+n);game.regenElapsed-=n*REGEN_SECONDS;}
 }
 export function deathPenalty(world,p){
- if(p.mapId!=="outside")return 0;
- const r=world.regions.find(r=>r.id==="village"),t=world.tileSize,x=p.x/t,y=p.y/t;
+ const r=world.regions.find(r=>r.id==="village"),t=world.tileSize;
+ if(!r||!t)return 0;
+ const interior=p.mapId&&p.mapId!=="outside",dungeon=interior&&world.interiors?.[p.mapId]?.dungeon;
+ // Dungeon deaths use the outdoor entrance rather than local interior coordinates.
+ if(interior&&!dungeon)return 0;
+ const entrance=dungeon?world.returnPoints?.[p.mapId]:null;
+ const x=entrance?entrance.x+.5:p.x/t,y=entrance?entrance.y+.5:p.y/t;
  const distance=Math.hypot(Math.max(r.startX-x,0,x-r.endX),Math.max(r.startY-y,0,y-r.endY));
- return Math.min(50,Math.ceil(distance/4));
+ return Math.min(50,Math.max(dungeon?1:0,Math.ceil(distance/4)));
 }

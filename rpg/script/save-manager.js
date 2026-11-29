@@ -1,8 +1,16 @@
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
+import {isLocalPreview,getLocalFirebaseMode} from "../../script/firebase-mode.js";
 export const AUTOSAVE_MS=30000;
 const GUEST_KEY="axolotl-rpg:guest-save-v1";
 const LIVE_ORIGINS=new Set(["https://princesstgcreations.pages.dev","https://princesstg-creations.com"]);
+export function deathDebitEnabled(uid,origin,localMode,emulator){
+  if(!uid)return false;
+  if(LIVE_ORIGINS.has(origin))return !emulator;
+  // Only explicit local Live Firebase selection can reach a real wallet.
+  if(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))return emulator===true||localMode==="production"&&emulator===false;
+  return false;
+}
 export function cappedLoss(balance,penalty){return Number.isSafeInteger(balance)&&balance>=0&&Number.isInteger(penalty)&&penalty>=0?Math.min(balance,penalty,50):0;}
 export class SaveManager{
   constructor(game){
@@ -11,11 +19,11 @@ export class SaveManager{
   }
   message(text){this.status.textContent=text;this.optionsStatus.textContent=text;}
   async load(){
-    const [{auth,db},sdk,authSdk]=await Promise.all([
+    const [{auth,db,usingLocalFirebaseEmulators},sdk,authSdk]=await Promise.all([
       import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
     ]);
     await auth.authStateReady();
-    this.auth=auth;this.db=db;this.sdk=sdk;this.uid=auth.currentUser?.uid??null;
+    this.auth=auth;this.db=db;this.sdk=sdk;this.uid=auth.currentUser?.uid??null;this.emulator=usingLocalFirebaseEmulators;this.deathDebitAllowed=deathDebitEnabled(this.uid,location.origin,isLocalPreview()?getLocalFirebaseMode():null,this.emulator);
     let record;
     if(this.uid){
       this.ref=sdk.doc(db,"users",this.uid,"rpgSaves","character");
@@ -55,7 +63,9 @@ export class SaveManager{
   }
   async saveDeath(penalty){
     if(this.deathPending)return this.save();
-    if(!this.uid||!LIVE_ORIGINS.has(location.origin)||penalty<=0){if(penalty>0)this.game.notify("Preview or guest session: no real Star Coins deducted (would lose "+penalty+").");await this.pending;return this.save();}
+    if(penalty<=0){this.game.notify("No Star Coins lost: safe village or non-dungeon interior.");await this.pending;return this.save();}
+    if(!this.deathDebitAllowed){this.game.notify("Guest or protected preview: no Star Coins deducted (would lose "+penalty+").");await this.pending;return this.save();}
+    this.game.notify("Defeat penalty: up to "+penalty+" "+(this.emulator?"test ":"")+"Star Coins. Saving…");
     this.deathPending={amount:Math.min(50,Math.max(0,Math.floor(penalty)))};
     this.message("Saving defeat and Star Coin loss…");await this.pending;return this.save();
   }
@@ -97,7 +107,7 @@ export class SaveManager{
     if(!death&&serialized===this.last)return Promise.resolve(true);
     this.message("Saving…");
     this.pending=this.write(state,death).then(loss=>{
-      if(death&&this.deathPending===death){this.deathPending=null;this.game.notify(loss?"Lost "+loss+" Star Coin"+(loss===1?"":"s")+" after defeat.":"No Star Coins lost; wallet is empty.");}
+      if(death&&this.deathPending===death){this.deathPending=null;this.game.notify(loss?"Lost "+loss+" Star Coin"+(loss===1?"":"s")+" after defeat.":"No Star Coins lost; wallet is empty or does not exist.");}
       this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
     }).catch(e=>{
       if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();this.message("Save conflict. Reload before continuing.");this.game.notify("Progress changed in another tab. Reload to resume saving.");}
