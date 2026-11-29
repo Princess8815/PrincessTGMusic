@@ -1,0 +1,6 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {beginDungeonRun,cancelDungeonRun,finishDungeonRun,formatClearTime,restoreDungeonTimes} from "../rpg/script/dungeon-timing.js";
+test("first clear sets record; slower clear preserves it; faster clear replaces it",()=>{const game={};beginDungeonRun(game,"slime-dungeon",1000);assert.deepEqual(finishDungeonRun(game,"slime-dungeon",61000),{elapsed:60000,best:60000,previous:null,newBest:true});beginDungeonRun(game,"slime-dungeon",0);assert.equal(finishDungeonRun(game,"slime-dungeon",70000).best,60000);beginDungeonRun(game,"slime-dungeon",0);assert.equal(finishDungeonRun(game,"slime-dungeon",50000).best,50000);assert.equal(finishDungeonRun(game,"slime-dungeon",90000),null);});
+test("abandoned run does not set a record",()=>{const game={};beginDungeonRun(game,"slime-dungeon",0);cancelDungeonRun(game);assert.equal(finishDungeonRun(game,"slime-dungeon",1000),null);assert.equal(game.dungeonBestTimes,undefined);});
+test("format and restore only legitimate dungeon records",()=>{assert.equal(formatClearTime(61123),"1:01.12");assert.equal(formatClearTime(null),"No record");assert.deepEqual(restoreDungeonTimes({"slime-dungeon":123,house:10,bad:-1},{interiors:{"slime-dungeon":{dungeon:true},house:{dungeon:false}}}),{"slime-dungeon":123});});
