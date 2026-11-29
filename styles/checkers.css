@@ -56,3 +56,34 @@
 .ck-board-toolbar button {
   flex: 0 0 auto;
 }
+
+.ck-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ck-back, .ck-style-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border: 1px solid var(--ptg-border, #7777);
+  border-radius: 10px;
+  background: var(--ptg-highlight, #a78bfa);
+  color: #171323 !important;
+  font: 600 1rem system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ck-back:hover, .ck-style-toggle:hover { filter: brightness(1.12); }
+.ck-style-toggle {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  box-shadow: 0 3px 12px #0005;
+}
+#ck-service-status:empty { display: none; }
