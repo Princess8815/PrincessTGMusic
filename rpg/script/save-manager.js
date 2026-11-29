@@ -1,5 +1,6 @@
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
+import {saveDiagnostics} from "./save-diagnostics.js";
 import {inventoryPrice} from "./inventory-capacity.js";
 import {GROVE_AXOLOTL} from "../../script/gilded-grove-collectible.mjs";
 import {verifyStaff} from "../../script/staff-auth.js";
@@ -11,7 +12,7 @@ import {isLocalPreview,getLocalFirebaseMode} from "../../script/firebase-mode.js
 export const AUTOSAVE_MS=30000;
 export function saveErrorMessage(error,emulator=false){
  const code=String(error?.code??"").replace(/^firestore\//,"");
- if(code==="permission-denied")return emulator?"Save denied by emulator rules. Check the current Firestore rules.":"Save denied by Firestore. Update the RPG Firestore rules, then use Save now.";
+ if(code==="permission-denied")return emulator?"Save denied by emulator. See console for validation details.":"Save rejected by Firestore. See console for validation details.";
  if(code==="unauthenticated")return "Save failed: account authentication expired. Check your sign-in.";
  if(code==="invalid-argument")return "Save data rejected (invalid argument). See browser console.";
  if(code==="resource-exhausted")return "Save unavailable: Firebase quota or resource limit. Retrying.";
@@ -164,12 +165,13 @@ export class SaveManager{
   async write(state,death=null){
     if(this.blocked||(this.auth.currentUser?.uid??null)!==this.uid)throw Error("Account changed");
     if(this.testMode)return this.writeTest(state,death?cappedLoss(this.testCoins,death.amount):0);
-    const revision=crypto.randomUUID(),expected=this.revision;let loss=0;
+    const revision=crypto.randomUUID(),expected=this.revision;let loss=0;this.lastValidation=[];
     if(this.uid){
       const {runTransaction,serverTimestamp}=this.sdk;
       loss=await runTransaction(this.db,async tx=>{
         const snap=await tx.get(this.ref);
         if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");
+        this.lastValidation=saveDiagnostics(state,snap.data()?.state);
         let amount=0,savedState=state;
         if(death&&state){
           const wallet=this.sdk.doc(this.db,"users",this.uid,"wallets","starCoins"),walletSnap=await tx.get(wallet);
@@ -204,7 +206,7 @@ export class SaveManager{
       this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
     }).catch(e=>{
       if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();this.message("Save conflict. Reload before continuing.");this.game.notify("Progress changed in another tab. Reload to resume saving.");}
-      else{const detail=saveErrorMessage(e,this.emulator);this.message(death?"Defeat recovery: "+detail:detail);if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error("RPG save failed", {code:e?.code??null,name:e?.name??null,message:e?.message??String(e)});}
+      else{const detail=saveErrorMessage(e,this.emulator);this.message(death?"Defeat recovery: "+detail:this.lastValidation?.length?"Save rejected: "+this.lastValidation.join(", ")+".":detail);if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error("RPG save failed", {code:e?.code??null,name:e?.name??null,message:e?.message??String(e),validation:this.lastValidation??[],project:this.db?.app?.options?.projectId??null,emulator:this.emulator===true});}
       return false;
     }).finally(()=>{this.pending=null;});
     return this.pending;

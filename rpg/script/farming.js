@@ -26,8 +26,17 @@ export function farmTargets(world,p){
  }
  return out;
 }
+// Store plots as ordinary records with numeric coordinates rather than dynamic
+// coordinate field names. Read both formats for older characters.
+export function captureFarmPlots(world){
+ return Object.entries(world.farmPlots??{}).map(([k,p])=>{
+  const [x,y]=k.split(",").map(Number);
+  return {x,y,crop:p.crop??null,growth:p.growth,watered:p.watered,dead:p.dead===true};
+ });
+}
 export function restoreFarm(game,pos){
- const plots={};for(const [k,v] of Object.entries(pos?.farmPlots??{})){
+ const stored=Array.isArray(pos?.farmTiles)?pos.farmTiles.filter(v=>v&&Number.isSafeInteger(v.x)&&Number.isSafeInteger(v.y)).map(v=>[key(v.x,v.y),v]):Object.entries(pos?.farmPlots??{});
+ const plots={};for(const [k,v] of stored){
   if(!/^\d+,\d+$/.test(k)||!v||typeof v!=="object")continue;
   const [x,y]=k.split(",").map(Number);if(!farmTile(game.world,x,y))continue;
   const crop=typeof v.crop==="string"&&Object.hasOwn(cropDefs(game.world),v.crop)?v.crop:null;

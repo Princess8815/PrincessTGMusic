@@ -10,14 +10,14 @@ import { levelForXp } from "./skills.js";
 import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
 import {ejectFromPaidArea} from "./expansion-areas.js";
-import {restoreFarm} from "./farming.js";
+import {captureFarmPlots,restoreFarm} from "./farming.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const inDungeon=p.mapId===DUNGEON_ID,exit=w.returnPoints[DUNGEON_ID];
   return {
-    position:{x:inDungeon?(exit.x+.5)*w.tileSize:Math.round(p.x*100)/100,y:inDungeon?(exit.y+.5)*w.tileSize:Math.round(p.y*100)/100,facing:p.facing,mapId:inDungeon?"outside":validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,farmPlots:structuredClone(w.farmPlots??{}),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
-    character:restoreCharacter(p.character),bank:structuredClone(game.bank),fisherQuest:game.fisherQuest,pickupRemaining:Object.fromEntries([...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
+    position:{x:inDungeon?(exit.x+.5)*w.tileSize:Math.round(p.x*100)/100,y:inDungeon?(exit.y+.5)*w.tileSize:Math.round(p.y*100)/100,facing:p.facing,mapId:inDungeon?"outside":validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
+    character:restoreCharacter(p.character),bank:structuredClone(game.bank),fisherQuest:{...game.fisherQuest},pickupRemaining:Object.fromEntries([...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
     messages:game.messages.snapshot(),
-    shopPurchases:game.shopPurchases??{},
+    shopPurchases:{...game.shopPurchases},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
     inventory:{slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},

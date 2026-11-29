@@ -270,6 +270,7 @@ service cloud.firestore {
             && s.inventory.unlockedSlots in [10,20,30,40,50,60,70,80,90,100] && s.inventory.slots.size() >= s.inventory.unlockedSlots
             && (!s.position.keys().hasAny(['dungeonRewards']) || (s.position.dungeonRewards is map && s.position.dungeonRewards.size() <= 1000))
             && (!s.position.keys().hasAny(['farmPlots']) || (s.position.farmPlots is map && s.position.farmPlots.size() <= 1000))
+            && (!s.position.keys().hasAny(['farmTiles']) || (s.position.farmTiles is list && s.position.farmTiles.size() <= 1000))
             && (!s.position.keys().hasAny(['waterSupply']) || (s.position.waterSupply is map && s.position.waterSupply.size() <= 100))
             && s.equipment is map && s.equipment.size() <= 13
             && s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod']
