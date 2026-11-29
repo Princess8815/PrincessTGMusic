@@ -1,3 +1,4 @@
+import {openPipeLock} from "./pipe-lock.js";
 import {createEnemies} from "./combat.js";
 import {claimDungeonRewards,queueDungeonReward,clearDungeon} from "./fisher-quest.js";
 import {cancelDungeonRun} from "./dungeon-timing.js";
@@ -29,10 +30,10 @@ export function createCellar(w){
  room(12,7,1,3);room(8,1,9,6);
  const doors=[{id:"bronze-door",type:"rat-door",key:"bronze",x:12,y:23},{id:"iron-door",type:"rat-door",key:"iron",x:12,y:16},{id:"puzzle-door",type:"rat-door",puzzle:true,x:12,y:7}];
  for(const o of doors)grid[o.y][o.x]="#";
- const objects=[...doors,{id:"bronze-key",type:"rat-key",key:"bronze",x:4,y:26},{id:"iron-key",type:"rat-key",key:"iron",x:3,y:18},{id:"cellar-riddle",type:"rat-puzzle",x:21,y:9}];
+ const objects=[...doors,{id:"bronze-key",type:"rat-key",key:"bronze",x:4,y:26},{id:"iron-key",type:"rat-key",key:"iron",x:3,y:18}];
  const spawns=[[13,27],[5,26],[11,20],[20,19],[4,17],[11,13],[4,9],[20,10]].map(([x,y],i)=>({id:"cellar-rat-"+i,monster:"cellar_rat",x,y}));
  spawns.push({id:"rat-king",monster:"rat_king",boss:true,x:12,y:3});
- const d=scene(CELLAR,"Mayor's Cellar · Easy",w,grid.map(r=>r.join("")),objects,[{x:12,y:29,target:"outside",label:"Leave cellar"}],{x:12,y:28});
+ const d=scene(CELLAR,"Mayor's Cellar · Easy",w,grid.map(r=>r.join("")),objects,[{x:12,y:29,target:HALL,label:"Leave cellar"}],{x:12,y:28});
  return {...d,dungeon:true,elevation:-1,enemySpawns:spawns,baseTiles:[...d.tiles],originalObjects:structuredClone(objects)};
 }
 export function resetRatCellar(g){const d=g.world.interiors[CELLAR];d.tiles=[...d.baseTiles];d.objects=structuredClone(d.originalObjects);d.enemies=createEnemies(d,g.world.monsters);g.ratRun={keys:new Set(),solved:false};g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);}
@@ -58,14 +59,10 @@ export function ratObjectNear(g){if(g.scene.id!==CELLAR)return null;const p=g.pl
 export function interactRatObject(g,o){
  const run=g.ratRun;if(!run)return;
  if(o.type==="rat-key"){run.keys.add(o.key);o.collected=true;g.audio.playEffect("key");g.notify("Found "+o.key+" cellar key.");return;}
- if(o.type==="rat-puzzle"){
-  const h=g.dialogueHUD,npc={name:"Cellar lock",role:"Puzzle",skin:"#888888"};
-  if(!h.open(npc,{greeting:"I have teeth but cannot bite. What am I?"}))return;
-  h.choices.replaceChildren(...["A comb","A rat","A candle"].map(answer=>{const b=document.createElement("button");b.type="button";b.textContent=answer;b.onclick=()=>{if(answer==="A comb"){run.solved=true;o.collected=true;h.say("Correct! The puzzle lock clicks.");h.choices.replaceChildren();const done=document.createElement("button");done.type="button";done.textContent="Continue";done.onclick=()=>h.close();h.choices.append(done);}else h.say("Not quite. Try again.");};return b;}));return;
- }
  if(o.type==="rat-door"){
-  if(o.puzzle?!run.solved:!run.keys.has(o.key)){g.notify(o.puzzle?"Solve the cellar riddle first.":"Find the "+o.key+" key.");return;}
-  const row=g.scene.tiles[o.y];g.scene.tiles[o.y]=row.slice(0,o.x)+"."+row.slice(o.x+1);o.collected=true;g.audio.playEffect("unlock");g.notify("Door unlocked.");
+  const unlock=()=>{if(o.collected)return;const row=g.scene.tiles[o.y];g.scene.tiles[o.y]=row.slice(0,o.x)+"."+row.slice(o.x+1);o.collected=true;g.audio.playEffect("unlock");g.notify("Door unlocked.");};
+  if(o.puzzle){openPipeLock(g,o,unlock);return;}
+  if(!run.keys.has(o.key)){g.notify("Find the "+o.key+" key.");return;}unlock();
  }
 }
 export function ratBossClear(g){if(g.ratQuest.stage===1){g.ratQuest.stage=2;g.renderQuest();}clearDungeon(g);}
