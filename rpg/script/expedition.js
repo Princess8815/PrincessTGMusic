@@ -1,4 +1,4 @@
-import {areaInfo,access,neighborhood,CHUNK} from "./world-atlas.js";
+import {areaInfo,access,neighborhood,CHUNK,legacyArea} from "./world-atlas.js";
 // An expedition is a terrain-only preview of new areas. Only its current 3x3
 // neighborhood is materialized. Existing Willowfin resources and saves stay intact.
 const TILES={w:"W",f:"G",d:"@",g:"G",s:"~",b:"%",m:"^",r:"@",p:"P",h:"B",i:"G",c:"G"};
@@ -52,6 +52,7 @@ export class ExpeditionWindow{
  }
  enter(game,x,y){
   const reason=access(areaInfo(x,y),game.player);if(reason){game.notify(reason);return false;}
+  const home=legacyArea(this.world,game.player);if(Math.abs(home.x-x)+Math.abs(home.y-y)!==1||areaInfo(x,y)?.home){game.notify("Choose a directly neighboring expansion area.");return false;}
   if(game.player.mapId!=="outside"||game.combat.hostile()){game.notify("Travel from outside, away from combat.");return false;}
   this.anchor={x:game.player.x,y:game.player.y,facing:game.player.facing};
   this.world.interiors.expedition=this.load(x,y,game.player);
