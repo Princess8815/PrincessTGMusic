@@ -1,5 +1,6 @@
 import { centerOf,canOccupy,terrainAt } from "./world.js";
 import { createStats } from "./stats.js";
+import {areaAccess} from "./expansion-areas.js";
 import { createSkills } from "./skills.js";
 export const MOVE_KEYS = new Set(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"]);
 export function createPlayer(world) {
@@ -18,8 +19,8 @@ export function movePlayer(player,world,keys,dt) {
   dx=dx/length*distance; dy=dy/length*distance;
   const oldX=player.x,oldY=player.y;
   // Resolve each axis independently so the character slides along obstacles.
-  if (canOccupy(world,player.x+dx,player.y,player.radius)) player.x+=dx;
-  if (canOccupy(world,player.x,player.y+dy,player.radius)) player.y+=dy;
+  if (areaAccess(world,player,player.x+dx,player.y,player.radius)&&canOccupy(world,player.x+dx,player.y,player.radius)) player.x+=dx;
+  if (areaAccess(world,player,player.x,player.y+dy,player.radius)&&canOccupy(world,player.x,player.y+dy,player.radius)) player.y+=dy;
   player.moving=player.x!==oldX||player.y!==oldY;
   if (player.moving) player.walkTime+=dt;
 }

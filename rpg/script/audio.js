@@ -148,6 +148,7 @@ export class RpgAudio {
     }
     if(name==="mine"||name==="rock-break"){this.mineSound(name==="rock-break");return;}
     if(name==="quest-complete"){this.questFanfare();return;}
+    if(name==="anvil-strike"){const at=this.context.currentTime+.005;this.woodNoise(at,.055,4300,3,.28,"bandpass");for(const [pitch,length] of [[84,.32],[95,.20],[101,.13]])this.note(this.effectsBus,pitch,at,length,.09,"triangle",.004);return;}
     const effect = EFFECTS[name];
     if (!effect) return;
     const at = this.context.currentTime + .005;

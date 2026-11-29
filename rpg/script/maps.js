@@ -56,7 +56,7 @@ export class MapHUD{
   if(overview){
    for(const region of w.regions){
     ctx.strokeStyle="#fff1cc";ctx.lineWidth=1.5;ctx.strokeRect((region.startX??0)*size+.75,region.startY*size+.75,((region.endX??w.width)-(region.startX??0))*size-1.5,(region.endY-region.startY)*size-1.5);
-    label(region.name,((region.startX??0)+(region.endX??w.width))*size/2,(region.startY+region.endY)*size/2);const gRegion=regionAtTile(w,region.startX,region.startY);label(gRegion.name,((region.startX??0)+(region.endX??w.width))*size/2,(region.startY+region.endY)*size/2+17);
+    label(region.name+(region.paidRequired?" (Members)":""),((region.startX??0)+(region.endX??w.width))*size/2,(region.startY+region.endY)*size/2);const gRegion=regionAtTile(w,region.startX,region.startY);label(gRegion.name,((region.startX??0)+(region.endX??w.width))*size/2,(region.startY+region.endY)*size/2+17);
    }
   }else{ctx.strokeStyle="#fff1cc";ctx.lineWidth=2;ctx.strokeRect(1,1,width-2,height-2);}
   const pos=overview&&g.player.mapId!=="outside"?g.world.returnPoints[g.player.mapId]:null;

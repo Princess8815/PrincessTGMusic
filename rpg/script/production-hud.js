@@ -1,4 +1,3 @@
-import {repairRod} from "./fisher-quest.js";
 import {renderBank} from "./bank.js";
 import {workDuration,workRestriction} from "./work-queue.js";
 import {produce,recipeRestriction} from "./recipes.js";
@@ -43,7 +42,7 @@ export class ProductionHUD{
   const feedback=document.createElement("p");feedback.className="production-feedback";feedback.setAttribute("role","status");feedback.textContent=this.feedback??previous;content.append(feedback);
   const report=text=>{this.feedback=text;g.notify(text);};
   if(station==="bank"){renderBank(g,content);return;}
-  if(station==="blacksmith"&&g.fisherQuest?.stage===4&&g.inventory.count("broken_fishing_rod")){this.row(content,"Repair broken fishing rod","Quest repair","Repair",false,()=>{if(repairRod(g)){g.servicesHUD.close();void (async()=>{await g.saves?.pending;await g.saves?.save();})();}else report("Unable to repair the fishing rod. Check your inventory.");});this.row(content,"Smithing","Open regular anvil","Open",false,()=>this.stationCatalogue(content,station));return;}
+  if(station==="blacksmith"&&g.fisherQuest?.stage===4&&g.inventory.count("broken_fishing_rod")){this.row(content,"Repair broken fishing rod","Quest repair","Repair",false,()=>{const error=g.workQueue.startRodRepair();if(error){report(error);return;}g.servicesHUD.close();g.clearKeys();g.canvas.focus();});this.row(content,"Smithing","Open regular anvil","Open",false,()=>this.stationCatalogue(content,station));return;}
   if(station==="forge"||station==="blacksmith"){this.stationCatalogue(content,station);return;}
   if(station==="shop"){
    const wallet=document.createElement("p");wallet.textContent="Village coins: "+g.inventory.count("coin")+" · Stock resets at 6 AM";content.append(wallet);

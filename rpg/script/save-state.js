@@ -9,6 +9,7 @@ import { validGameTime } from "./calendar.js";
 import { levelForXp } from "./skills.js";
 import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
+import {ejectFromPaidArea} from "./expansion-areas.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const inDungeon=p.mapId===DUNGEON_ID,exit=w.returnPoints[DUNGEON_ID];
   return {
@@ -71,6 +72,7 @@ export function restoreSave(game,state){
   if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
+  ejectFromPaidArea(w,p);
   tools.refresh(state.activeTool);
   claimDungeonRewards(game);i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
 }

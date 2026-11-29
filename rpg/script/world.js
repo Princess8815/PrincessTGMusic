@@ -1,4 +1,5 @@
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
+import {expansionAreas,expandTiles} from "./expansion-areas.js";
 import {loadGeography} from "./geography.js";
 import {loadLife} from "./life-skills.js";
 import {loadLootTables} from "./loot-tables.js";
@@ -68,16 +69,18 @@ export async function loadWorld({placements=true}={}) {
   const mainTiles=[...farm.tiles,...map.tiles,...south.tiles];
   const eastX=west+map.width;
   if(east.height!==map.height||east.tileSize!==map.tileSize)throw Error("Invalid east map");
-  const tiles=mainTiles.map((row,y)=>{const middle=y>=farm.height&&y<southY;return (middle?mines.tiles[y-farm.height]:"W".repeat(west))+row+(middle?east.tiles[y-farm.height]:"W".repeat(east.width));});
+  let tiles=mainTiles.map((row,y)=>{const middle=y>=farm.height&&y<southY;return (middle?mines.tiles[y-farm.height]:"W".repeat(west))+row+(middle?east.tiles[y-farm.height]:"W".repeat(east.width));});
+  const additions=expansionAreas(west,eastX,farm.height,southY,south.height,east.width);tiles=expandTiles(tiles,additions,west,eastX,farm.height,southY);
   const world=initializeTrees({
     ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
     tiles,spawn:shift(map.spawn,farm.height),
     portals:[...(farm.portals??[]).map(p=>shift(p)),...southPortals],houseReturn,
-    regions:[{id:"farm",name:farm.name,startX:west,endX:west+map.width,startY:0,endY:farm.height},{id:"village",name:map.name,startX:west,endX:west+map.width,startY:farm.height,endY:southY},{id:"south",name:south.name,startX:west,endX:west+map.width,startY:southY,endY:southY+south.height},{id:"mines",name:mines.name,startX:0,endX:west,startY:farm.height,endY:southY},{id:east.id,name:east.name,startX:eastX,endX:eastX+east.width,startY:farm.height,endY:southY}],
+    regions:[{id:"farm",name:farm.name,startX:west,endX:west+map.width,startY:0,endY:farm.height},{id:"village",name:map.name,startX:west,endX:west+map.width,startY:farm.height,endY:southY},{id:"south",name:south.name,startX:west,endX:west+map.width,startY:southY,endY:southY+south.height},{id:"mines",name:mines.name,startX:0,endX:west,startY:farm.height,endY:southY},{id:east.id,name:east.name,startX:eastX,endX:eastX+east.width,startY:farm.height,endY:southY},...additions],
     enemySpawns:[...east.spawns.map(s=>({...s,x:s.x+eastX,y:s.y+farm.height})),...(map.dummies??[]).map(s=>shift(s,farm.height))],
     buildings:[...farm.buildings.map(o=>shift(o)),...south.buildings.map(o=>shift(o,southY))],
     objects:[...farm.objects.map(o=>shift(o)),...map.objects.map(o=>shift(o,farm.height)),...south.objects.map(o=>shift(o,southY)),...mines.objects.map(o=>({...o,y:o.y+farm.height,wander:o.wander.map(p=>({...p,y:p.y+farm.height}))})),...east.objects.map(o=>({...o,x:o.x+eastX,y:o.y+farm.height}))].map(o=>({...o,collected:false}))
   },types);
+  world.objects.push({id:"fernwood-sign",type:"sign",x:12,y:farm.height-3,text:"Fernwood · Woodland paths and quiet pools."},{id:"moonmere-sign",type:"sign",x:eastX+12,y:southY+2,text:"Moonmere Lake · A peaceful lakeside retreat."},{id:"gilded-grove-gate",type:"sign",x:eastX+12,y:farm.height+1,text:"Gilded Grove · Paid members only."},{id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+13,y:6,name:"Gilded Grove Collectibles"});
   const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);world.shopStock=shopStock;
   for(let y=0;y<farm.height;y++)for(let x=west;x<west+farm.width;x++)if(world.tiles[y][x]==="S"){const row=world.tiles[y];world.tiles[y]=row.slice(0,x)+"G"+row.slice(x+1);world.objects.push({id:"farm-stick-"+x+"-"+y,type:"pickup",item:"stick",quantity:1,x,y,collected:false});}
   initializeRocks(world,rockTypes);

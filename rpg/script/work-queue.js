@@ -1,4 +1,5 @@
 import {produce,recipeRestriction} from "./recipes.js";
+import {repairRod} from "./fisher-quest.js";
 import {buildingOpen} from "./building-hours.js";
 export const UNIT_MS=3000;
 export function workDuration(recipe){return UNIT_MS*recipe.quantity;}
@@ -10,6 +11,12 @@ export function workRestriction(game,id,station){
  if(!object||Math.hypot(game.player.x-(object.x+.5)*t,game.player.y-(object.y+.5)*t)>=64)return "Move closer to the station.";
  return recipeRestriction(game,r,station)||(!game.inventory.canExchange(r.ingredients,[{id,quantity:r.quantity}])?"Inventory full.":"");
 }
+function rodRestriction(g){
+ if(g.fisherQuest?.stage!==4||!g.inventory.count("broken_fishing_rod"))return "The quest rod is unavailable.";
+ const station=g.scene.objects.find(o=>o.type==="service"&&o.service==="blacksmith"),t=g.scene.tileSize;
+ if(g.player.mapId!=="blacksmith"||!station||Math.hypot(g.player.x-(station.x+.5)*t,g.player.y-(station.y+.5)*t)>=64||!buildingOpen(g.buildingHours,"blacksmith",g.clock.minutes))return "Move closer to the anvil.";
+ return g.inventory.canExchange([{id:"broken_fishing_rod",quantity:1}],[{id:"repaired_fishing_rod",quantity:1}])?"":"Make room for the repaired rod.";
+}
 export class WorkQueue{
  constructor(game){this.game=game;this.job=null;this.panel=document.getElementById("work-progress");this.label=document.getElementById("work-label");this.bar=document.getElementById("work-bar");document.getElementById("work-stop").addEventListener("click",()=>this.cancel("Production stopped."));}
  start(id,station,count,now=performance.now()){
@@ -19,12 +26,17 @@ export class WorkQueue{
   this.job={id,station,count,done:0,start:now,duration:workDuration(g.world.recipes[id]),x:g.player.x,y:g.player.y};
   g.player.working=station;this.panel.hidden=false;this.paint(now);return "";
  }
- paint(now){const j=this.job;if(!j)return;this.label.textContent=(j.station==="forge"?"Smelting ":"Smithing ")+this.game.world.items[j.id].name+" · "+j.done+"/"+j.count+" batches";this.bar.value=Math.max(0,Math.min(1,(now-j.start)/j.duration));}
+ startRodRepair(now=performance.now()){
+  if(this.job)return "Already working.";const g=this.game,reason=rodRestriction(g);if(reason)return reason;
+  this.job={id:"repaired_fishing_rod",station:"blacksmith",questRepair:true,count:1,done:0,start:now,duration:3000,x:g.player.x,y:g.player.y,nextSound:now+650};g.player.working="blacksmith";this.panel.hidden=false;g.audio.playEffect("anvil-strike");this.paint(now);return "";
+ }
+ paint(now){const j=this.job;if(!j)return;if(j.questRepair){this.label.textContent="Repairing Old Fin’s fishing rod";this.bar.value=Math.max(0,Math.min(1,(now-j.start)/3000));return;}this.label.textContent=(j.station==="forge"?"Smelting ":"Smithing ")+this.game.world.items[j.id].name+" · "+j.done+"/"+j.count+" batches";this.bar.value=Math.max(0,Math.min(1,(now-j.start)/j.duration));}
  cancel(message="Production stopped."){if(!this.job)return;this.job=null;this.game.player.working=null;this.panel.hidden=true;if(message)this.game.notify(message);}
  tick(now){
   const j=this.job;if(!j)return;const g=this.game;
   if(g.player.x!==j.x||g.player.y!==j.y||g.player.mapId!==j.station){this.cancel("Production stopped: you moved.");return;}
   if(g.paused()){this.cancel("Production stopped.");return;}
+  if(j.questRepair){const reason=rodRestriction(g);if(reason){this.cancel(reason);return;}if(now-j.start<j.duration){if(now>=j.nextSound){g.audio.playEffect("anvil-strike");j.nextSound=now+650;}this.paint(now);return;}this.cancel("");if(repairRod(g)){g.audio.playEffect("pickup");void (async()=>{await g.saves?.pending;await g.saves?.save();})();}else g.notify("Unable to repair the rod.");return;}
   const reason=workRestriction(g,j.id,j.station);if(reason){this.cancel(reason);return;}
   if(now-j.start<j.duration){this.paint(now);return;}
   const result=produce(g,j.id,j.station);

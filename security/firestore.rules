@@ -99,7 +99,7 @@ service cloud.firestore {
     match /rpgAreaPlacements/{areaId} {
       allow get, list: if true;
       allow create, update: if isStaff()
-        && areaId in ['farm','village','south','mines','slime-meadow','house','shop','blacksmith','forge','bank','slime-dungeon']
+        && areaId in ['farm','village','south','mines','slime-meadow','fernwood','moonmere','gilded-grove','house','shop','blacksmith','forge','bank','slime-dungeon']
         && request.resource.data.keys().hasOnly(['placements','updatedAt'])
         && request.resource.data.updatedAt == request.time
         && request.resource.data.placements is list
