@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Axolotl Checkers | Board Games</title>
+    <link rel="stylesheet" href="../styles/site-shell.css">
+    <link rel="stylesheet" href="../styles/auth.css">
+    <link rel="stylesheet" href="../styles/chess.css">
+    <link rel="stylesheet" href="../styles/checkers.css">
+    <script type="module" src="../script/site-shell.js"></script>
+    <script type="module" src="../script/auth.js"></script>
+    <script type="module" src="../script/checkers.js"></script>
+  </head>
+  <body>
+    <div id="auth-container"></div>
+    <main class="chess-main">
+      <header class="chess-card">
+        <a href="board-games.html">Board Games</a>
+        <h1>Axolotl Checkers <span class="game-beta">Beta</span></h1>
+      </header>
+      <section class="chess-card">
+        <h2>Match setup</h2>
+        <div class="chess-settings">
+          <label>Mode
+            <select id="ck-mode">
+              <option value="pvp">Local player vs player</option>
+              <option value="pvb">Player vs bot (practice)</option>
+              <option value="bvb">Bot vs bot</option>
+              <option value="rated">Rated player vs bot</option>
+            </select>
+          </label>
+          <label>Play as
+            <select id="ck-side">
+              <option value="b">Black</option>
+              <option value="r">Red</option>
+              <option value="random">Random</option>
+            </select>
+          </label>
+          <label>Opponent difficulty <select id="ck-level"></select></label>
+          <label>Black bot difficulty <select id="ck-black-level"></select></label>
+          <label>Bot viewing speed
+            <select id="ck-speed">
+              <option value="500">0.5 seconds</option>
+              <option value="1000" selected>1 second</option>
+              <option value="2000">2 seconds</option>
+            </select>
+          </label>
+          <label>Light squares <input id="ck-light" type="color" value="#f0d9b5"></label>
+          <label>Dark squares <input id="ck-dark" type="color" value="#9870a8"></label>
+        </div>
+        <div class="ch-actions">
+          <button id="ck-start">Start match</button>
+          <button id="ck-resume">Resume rated match</button>
+          <button id="ck-resign">Resign rated match</button>
+          <button id="ck-pause">Pause bots</button>
+        </div>
+        <p id="ck-message" role="status"></p>
+      </section>
+      <div class="ch-layout">
+        <section class="chess-card">
+          <h2 id="ck-turn" aria-live="polite">Start a match</h2>
+          <div id="ck-board" class="ch-board ptg-theme-exempt" aria-label="Checkers board"></div>
+          <p id="ck-coins"></p>
+        </section>
+        <aside class="chess-card">
+          <h2>Checkers ratings</h2>
+          <p id="ck-ratings">Sign in for rated matches.</p>
+          <div id="ck-bots" class="ch-rankings"></div>
+          <h2>Rules</h2>
+          <p>Black moves first. Move diagonally on dark squares. Captures are mandatory, and consecutive jumps must use the same piece. Reach the opposite end to become a king; crowning ends your turn. Kings move both directions. A player with no legal moves loses. Threefold repetition or 80 quiet king half-moves draws the game.</p>
+          <p>Practice and spectator matches do not change ratings or award Star Coins.</p>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>
