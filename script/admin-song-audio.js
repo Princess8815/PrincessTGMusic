@@ -44,7 +44,7 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
   const generation=++seq;
   try{
    const paths=await getAudioIndex({refresh:true});if(generation!==seq)return;
-   const current=key(selected?.audio?.storagePath)||key(selected?.file);
+   const current=key(selected?.file)||key(selected?.audio?.storagePath);
    const found=paths.filter(p=>p===current||stem(p)===stem(titleInput.value));
    const prior=matches.value;
    matches.replaceChildren(new Option("Keep current / no selection",""));
@@ -58,7 +58,7 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
  matches.onchange=()=>{prepared=null;if(matches.value){file.value="";showPreview(audioLink(matches.value));}else showPreview(null);};
  file.onchange=()=>{prepared=null;const f=file.files[0];if(f){showPreview(null);objectUrl=URL.createObjectURL(f);preview.src=objectUrl;preview.hidden=false;message(f.name+" selected. Save to upload.");}};
  quality.onchange=()=>{prepared=null;};
- form.addEventListener("reset",()=>queueMicrotask(()=>reset()));
+ form.addEventListener("reset",event=>{if(busy){event.preventDefault();return;}queueMicrotask(()=>reset());});
  async function prepare(title,id){
   const input=file.files[0],choice=matches.value;
   if(!input&&!choice)return {};
@@ -73,9 +73,9 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
    const existing=key(selected?.audio?.storagePath)||key(selected?.file);
    const matching=paths.filter(p=>stem(p)===stem(selected?.title||title));
    const current=existing&&paths.includes(existing)?existing:matching.length===1?matching[0]:"";
-   if(edit&&matching.length>1&&!existing&&!choice)throw Error("Choose the existing audio file to replace.");
+   if(edit&&matching.length>1&&!existing)throw Error("Multiple audio files match; attach the intended file and save before replacing it.");
    const safe=String(title).replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").trim().replace(/\.+$/,"");
-   const path=edit&&(choice||current)?choice||current:"audio/"+safe+(id!==stem(title)?"-"+id:"")+".mp3";
+   const path=edit&&current?current:"audio/"+safe+(id!==stem(title)?"-"+id:"")+".mp3";
    if(!valid(path))throw Error("Invalid audio filename; use a shorter title without double dots.");
    const storageRef=ref(getStorage(app),path);
    let exists=false;
@@ -100,7 +100,7 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
   try{
    await staff();const config=await getDocFromServer(doc(db,"audioCatalogConfig","migration"));
    if(config.data()?.complete!==true)throw Error("Finish the cloud catalog migration before deleting audio; the legacy MP3 would otherwise still play.");
-   const p=key(selected.audio?.storagePath)||key(selected.file)||matches.value;
+   const p=key(selected.file)||key(selected.audio?.storagePath)||matches.value;
    if(!valid(p))throw Error("Select an existing audio file first.");
    if(!confirm("Permanently delete "+p+" from Storage? Every playlist or song using it will lose playback. Lyrics remain."))return;
    lock(true);await deleteObject(ref(getStorage(app),p));reset(selected);message("Audio deleted. The index will update automatically.");
