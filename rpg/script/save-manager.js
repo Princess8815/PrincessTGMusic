@@ -9,6 +9,16 @@ export const TEST_START_COINS=1000000;
 export function testSaveKey(uid,emulator){return "axolotl-rpg:admin-test-save-v1:"+(emulator?"emulator:":"live:")+uid;}
 import {isLocalPreview,getLocalFirebaseMode} from "../../script/firebase-mode.js";
 export const AUTOSAVE_MS=30000;
+export function saveErrorMessage(error,emulator=false){
+ const code=String(error?.code??"").replace(/^firestore\//,"");
+ if(code==="permission-denied")return emulator?"Save denied by emulator rules. Check the current Firestore rules.":"Save denied by Firestore. Update the RPG Firestore rules, then use Save now.";
+ if(code==="unauthenticated")return "Save failed: account authentication expired. Check your sign-in.";
+ if(code==="invalid-argument")return "Save data rejected (invalid argument). See browser console.";
+ if(code==="resource-exhausted")return "Save unavailable: Firebase quota or resource limit. Retrying.";
+ if(code==="unavailable"||code==="deadline-exceeded")return "Save connection unavailable. Retrying in 30 seconds.";
+ if(error?.name==="QuotaExceededError")return "Browser storage is full. Free space before saving.";
+ return "Save failed"+(code?" ("+code+")":"")+". Retrying in 30 seconds.";
+}
 const GUEST_KEY="axolotl-rpg:guest-save-v1";
 const LIVE_ORIGINS=new Set(["https://princesstgcreations.pages.dev","https://princesstg-creations.com"]);
 export function deathDebitEnabled(uid,origin,localMode,emulator){
@@ -194,7 +204,7 @@ export class SaveManager{
       this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
     }).catch(e=>{
       if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();this.message("Save conflict. Reload before continuing.");this.game.notify("Progress changed in another tab. Reload to resume saving.");}
-      else{this.message(death?"Defeat save failed. Retrying in 30 seconds; use Save now to retry sooner.":"Save failed. Will retry in 30 seconds.");if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error(e);}
+      else{const detail=saveErrorMessage(e,this.emulator);this.message(death?"Defeat recovery: "+detail:detail);if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error("RPG save failed", {code:e?.code??null,name:e?.name??null,message:e?.message??String(e)});}
       return false;
     }).finally(()=>{this.pending=null;});
     return this.pending;

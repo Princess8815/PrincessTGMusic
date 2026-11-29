@@ -292,7 +292,7 @@ service cloud.firestore {
       }
       function inventoryCapacityAuthorized() {
         let s = request.resource.data.state;
-        let old = resource != null && resource.data.state is map ? resource.data.state.inventory.unlockedSlots : 10;
+        let old = resource != null && resource.data.state is map && resource.data.state.inventory is map && resource.data.state.inventory.keys().hasAny(['unlockedSlots']) ? resource.data.state.inventory.unlockedSlots : 10;
         let wallet = /databases/$(database)/documents/users/$(uid)/wallets/starCoins;
         return s == null || s.inventory.unlockedSlots == old || (s.inventory.unlockedSlots == old + 10 && inventoryUpgradePrice(old) > 0 && exists(wallet) && get(wallet).data.balance - getAfter(wallet).data.balance == inventoryUpgradePrice(old));
       }
