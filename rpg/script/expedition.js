@@ -38,7 +38,7 @@ export function sampleTile(gx,gy,player){
   const next=biome(x+dx,y+dy);if(!next)continue;
   const edge=dx<0?lx:dx>0?CHUNK-lx:dy<0?ly:CHUNK-ly,along=dx?ly:lx;
   if(next.memberOnly!==a.memberOnly&&edge<1)return Math.abs(along-mid)<1.1?access(a,player)||access(next,player)?"!":"?":"|";
-  if(access(a,player)||access(next,player))continue;
+  if([a,next].some(z=>{const reason=access(z,player);return reason&&reason!=="Impassable terrain";}))continue;
   const trail=road||next.terrain==="p"||next.terrain==="h"||next.home||LODESTONES.some(l=>l.x===next.x&&l.y===next.y);
   const sway=Math.sin(edge/CHUNK*Math.PI*2)*1.7;
   const dist=pathDistance(lx+(dy?sway:0),ly+(dx?sway:0),mid,mid,mid+dx*mid,mid+dy*mid);
@@ -84,7 +84,7 @@ export class ExpeditionWindow{
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.visualTile=(x,y)=>this.tile(x,y);
-  w.accessTile=(x,y,p=player)=>!access(areaAtGlobal(x+.5,y+.5),p);
+  w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
   this.updateWindow(player);
