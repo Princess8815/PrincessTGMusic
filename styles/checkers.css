@@ -83,18 +83,16 @@
 
 
 .ck-board-settings {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
+  position: relative;
   z-index: 30;
   width: max-content;
-  max-width: calc(100vw - 32px);
+  max-width: 100%;
   font-family: system-ui, sans-serif;
 }
 .ck-board-settings > summary {
   box-shadow: 0 3px 12px #0005;
   list-style: none;
-  float: right;
+
 }
 .ck-board-settings > summary::-webkit-details-marker {
   display: none;
@@ -102,7 +100,7 @@
 .ck-settings-panel {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 8px);
+  top: calc(100% + 8px);
   display: grid;
   gap: 10px;
   width: min(300px, calc(100vw - 32px));
@@ -137,4 +135,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+@media (max-width: 480px) {
+  .ck-board-settings { width: 100%; }
+  .ck-settings-panel { left: 0; right: auto; }
 }
