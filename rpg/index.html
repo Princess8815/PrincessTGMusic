@@ -43,6 +43,7 @@
       <div class="location-panel"><span class="game-kicker" id="rpg-climate-region">Willowfin Region · Moderate</span><h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span></p></div>
       <div class="rpg-calendar" aria-label="Game calendar and time"><span id="rpg-game-date">Spring · Tuesday, March 20, 2001</span><strong id="rpg-game-time">6:00 AM</strong></div>
       <p id="rpg-xp-event" class="rpg-xp-event" hidden></p>
+      <p id="rpg-test-banner" class="rpg-test-banner" hidden>ADMIN TEST CHARACTER · No live progress or Star Coins affected</p>
       <p id="rpg-save-status" class="rpg-save-status" role="status">Loading save…</p>
       <section class="player-vitals" aria-label="Player stats">
         <div class="vital-row">
@@ -112,6 +113,16 @@
     <p class="inventory-help">Hover over, focus or select a skill to see its experience.</p>
     <div id="skills-grid" class="skills-grid" role="group" aria-label="Player skills"></div>
     <p id="skill-detail" class="skill-detail" aria-live="polite"></p>
+    <section id="rpg-test-controls" hidden>
+      <button type="button" id="rpg-test-toggle" class="inventory-close">Enable admin test mode</button>
+      <p id="rpg-test-status" class="inventory-help" role="status"></p>
+      <form id="rpg-test-skills" class="rpg-test-skills" hidden>
+        <h3>Admin skill editor</h3><p class="inventory-help">Changes apply only to the test character.</p>
+        <label for="rpg-test-skill">Skill</label><select id="rpg-test-skill"></select>
+        <label for="rpg-test-level">Target level</label><input id="rpg-test-level" type="number" min="1" step="1" required>
+        <button type="submit" class="inventory-close" id="rpg-test-apply">Set skill level</button>
+      </form>
+    </section>
   </dialog>
   <dialog id="inventory-dialog" class="game-dialog inventory-dialog" aria-labelledby="inventory-title">
     <div class="inventory-header"><div><h2 id="inventory-title">Inventory</h2><p id="inventory-capacity">10 / 30 slots unlocked</p></div><button type="button" id="close-inventory" class="inventory-close">Close (I)</button></div>

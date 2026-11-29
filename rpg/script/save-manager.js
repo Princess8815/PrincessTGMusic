@@ -1,5 +1,10 @@
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
+import {verifyStaff} from "../../script/staff-auth.js";
+export const TEST_MODE_KEY="axolotl-rpg:admin-test-mode-v1";
+export const TEST_REENTER_KEY="axolotl-rpg:admin-test-reenter-v1";
+export const TEST_START_COINS=1000000;
+export function testSaveKey(uid,emulator){return "axolotl-rpg:admin-test-save-v1:"+(emulator?"emulator:":"live:")+uid;}
 import {isLocalPreview,getLocalFirebaseMode} from "../../script/firebase-mode.js";
 export const AUTOSAVE_MS=30000;
 const GUEST_KEY="axolotl-rpg:guest-save-v1";
@@ -17,7 +22,7 @@ export class SaveManager{
     this.game=game;this.timer=null;this.pending=null;this.deathPending=null;this.resetting=false;this.blocked=false;this.revision=null;this.last=null;
     this.status=document.getElementById("rpg-save-status");this.optionsStatus=document.getElementById("rpg-options-save-status");
   }
-  message(text){this.status.textContent=text;this.optionsStatus.textContent=text;}
+  message(text){const label=(this.testMode?"TEST · ":"")+text;this.status.textContent=label;this.optionsStatus.textContent=label;}
   async load(){
     const [{auth,db,usingLocalFirebaseEmulators},sdk,authSdk]=await Promise.all([
       import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
@@ -25,7 +30,14 @@ export class SaveManager{
     await auth.authStateReady();
     this.auth=auth;this.db=db;this.sdk=sdk;this.uid=auth.currentUser?.uid??null;this.emulator=usingLocalFirebaseEmulators;this.deathDebitAllowed=deathDebitEnabled(this.uid,location.origin,isLocalPreview()?getLocalFirebaseMode():null,this.emulator);
     let record;
-    if(this.uid){
+    const requested=sessionStorage.getItem(TEST_MODE_KEY);
+    this.testMode=Boolean(requested);
+    if(this.testMode){
+      if(!this.uid||requested!==this.uid||!await verifyStaff()){sessionStorage.removeItem(TEST_MODE_KEY);throw Error("Admin test access expired; select Play again.");}
+      this.testKey=testSaveKey(this.uid,this.emulator);this.deathDebitAllowed=true;
+      record=JSON.parse(localStorage.getItem(this.testKey)||"null");
+      this.testCoins=Number.isSafeInteger(record?.testCoins)&&record.testCoins>=0?record.testCoins:TEST_START_COINS;
+    }else if(this.uid){
       this.ref=sdk.doc(db,"users",this.uid,"rpgSaves","character");
       const snap=await sdk.getDocFromServer(this.ref);record=snap.exists()?snap.data():null;
     }else{
@@ -34,7 +46,7 @@ export class SaveManager{
     if(record&&record.version!==1)throw Error("Unsupported RPG save version");
     this.revision=record?.revision??null;
     this.last=record?.state?JSON.stringify(record.state):null;
-    this.message(this.uid?"Account save loaded":"Guest progress saves on this browser");
+    this.message(this.testMode?"Separate test save loaded (this browser)":this.uid?"Account save loaded":"Guest progress saves on this browser");
     this.watchWallet();
     this.unwatch=authSdk.onAuthStateChanged(auth,user=>{
       if((user?.uid??null)!==this.uid){this.walletUnwatch?.();document.getElementById("rpg-star-balance").textContent="Account changed; reload";this.blocked=true;this.stop();this.message("Account changed. Reload to continue saving.");this.game.notify("Account changed. Reload the RPG before continuing.");}
@@ -42,9 +54,20 @@ export class SaveManager{
     return record?.state??null;
   }
   watchWallet(){
-    this.walletUnwatch?.();const label=document.getElementById("rpg-star-balance");if(!this.uid){label.textContent="Sign in for Star Coins";return;}
+    this.walletUnwatch?.();const label=document.getElementById("rpg-star-balance");if(this.testMode){this.renderTestWallet();return;}if(!this.uid){label.textContent="Sign in for Star Coins";return;}
     label.textContent="Loading Star Coins…";const wallet=this.sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
     this.walletUnwatch=this.sdk.onSnapshot(wallet,snap=>{if(this.auth.currentUser?.uid!==this.uid)return;const n=snap.data()?.balance??0;label.textContent=Number.isSafeInteger(n)&&n>=0?n.toLocaleString()+" Star Coins":"Star Coins unavailable";},()=>{if(this.auth.currentUser?.uid===this.uid)label.textContent="Star Coins unavailable";});
+  }
+  renderTestWallet(){document.getElementById("rpg-star-balance").textContent=this.testCoins.toLocaleString()+" TEST Star Coins";}
+  writeTest(state,debit=0){
+    if(!this.testMode||!this.testKey||this.blocked||this.auth.currentUser?.uid!==this.uid)throw Error("Test account changed");
+    const current=JSON.parse(localStorage.getItem(this.testKey)||"null");
+    if((current?.revision??null)!==this.revision)throw Error("SAVE_CONFLICT");
+    if(!Number.isSafeInteger(debit)||debit<0||debit>this.testCoins)throw Error("Not enough Star Coins");
+    const revision=crypto.randomUUID(),testCoins=this.testCoins-debit;
+    localStorage.setItem(this.testKey,JSON.stringify({version:1,revision,state,testCoins,updatedAt:Date.now()}));
+    this.revision=revision;this.testCoins=testCoins;this.renderTestWallet();
+    return debit;
   }
   start(){
     if(this.timer!==null||this.blocked)return;
@@ -52,11 +75,13 @@ export class SaveManager{
   }
   stop(){if(this.timer!==null)clearInterval(this.timer);this.timer=null;}
   async buyBankSlots(){
-    if(!this.uid||!LIVE_ORIGINS.has(location.origin))return "Bank expansion is available on the live site with a signed-in account.";
+    if(!this.testMode&&(!this.uid||!LIVE_ORIGINS.has(location.origin)))return "Bank expansion is available on the live site with a signed-in account.";
     if(this.bankPending||this.deathPending||this.blocked||this.resetting)return "Another save is in progress.";
     this.bankPending=true;try{await this.pending;if(this.blocked||this.auth.currentUser?.uid!==this.uid)return "Account changed; reload.";
-    const b=this.game.bank;if(b.capacity>=BANK_MAX)return "Maximum capacity reached.";const state=captureSave(this.game),cost=bankPrice(b.capacity),revision=crypto.randomUUID(),expected=this.revision,sdk=this.sdk,wallet=sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
+    const b=this.game.bank;if(b.capacity>=BANK_MAX)return "Maximum capacity reached.";const state=captureSave(this.game),cost=bankPrice(b.capacity);
     const next={...state,bank:{...b,capacity:b.capacity+BANK_STEP}};
+    if(this.testMode){this.writeTest(next,cost);b.capacity=next.bank.capacity;this.last=JSON.stringify(next);return "Purchased 25 bank slots with TEST Star Coins.";}
+    const revision=crypto.randomUUID(),expected=this.revision,sdk=this.sdk,wallet=sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
     await sdk.runTransaction(this.db,async tx=>{const snap=await tx.get(this.ref),coins=await tx.get(wallet);if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");const balance=coins.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins");if((snap.data()?.state?.bank?.capacity??100)!==b.capacity)throw Error("Bank capacity changed");tx.update(wallet,{balance:balance-cost});tx.set(this.ref,{version:1,revision,state:next,updatedAt:sdk.serverTimestamp()});});
     b.capacity=next.bank.capacity;this.revision=revision;this.last=JSON.stringify(next);return "Purchased 25 bank slots.";
     }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough Star Coins"?e.message:"Bank purchase failed. Reload and try again.";}finally{this.bankPending=false;}
@@ -65,12 +90,13 @@ export class SaveManager{
     if(this.deathPending)return this.save();
     if(penalty<=0){this.game.notify("No Star Coins lost: safe village or non-dungeon interior.");await this.pending;return this.save();}
     if(!this.deathDebitAllowed){this.game.notify("Guest or protected preview: no Star Coins deducted (would lose "+penalty+").");await this.pending;return this.save();}
-    this.game.notify("Defeat penalty: up to "+penalty+" "+(this.emulator?"test ":"")+"Star Coins. Saving…");
+    this.game.notify("Defeat penalty: up to "+penalty+" "+(this.testMode||this.emulator?"test ":"")+"Star Coins. Saving…");
     this.deathPending={amount:Math.min(50,Math.max(0,Math.floor(penalty)))};
     this.message("Saving defeat and Star Coin loss…");await this.pending;return this.save();
   }
   async write(state,death=null){
     if(this.blocked||(this.auth.currentUser?.uid??null)!==this.uid)throw Error("Account changed");
+    if(this.testMode)return this.writeTest(state,death?cappedLoss(this.testCoins,death.amount):0);
     const revision=crypto.randomUUID(),expected=this.revision;let loss=0;
     if(this.uid){
       const {runTransaction,serverTimestamp}=this.sdk;

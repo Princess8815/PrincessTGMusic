@@ -1,6 +1,7 @@
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js";
 import { VillageGame } from "./game.js";
+import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
 const motionInput = document.getElementById("motion-setting");
@@ -140,3 +141,4 @@ window.addEventListener("pageshow", event => {
 applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();
+if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}

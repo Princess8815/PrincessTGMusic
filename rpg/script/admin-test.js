@@ -1,0 +1,77 @@
+import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
+import {SKILLS,xpForLevel,levelForXp} from "./skills.js";
+import {TEST_MODE_KEY,TEST_REENTER_KEY} from "./save-manager.js";
+
+const $=id=>document.getElementById(id);
+export class AdminTestMode{
+  constructor(game){
+    this.game=game;this.allowed=false;this.busy=false;
+    this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");
+    this.skill=$("rpg-test-skill");this.level=$("rpg-test-level");this.apply=$("rpg-test-apply");
+    this.status=$("rpg-test-status");this.banner=$("rpg-test-banner");
+    for(const def of SKILLS){const option=document.createElement("option");option.value=def.id;option.textContent=def.name;this.skill.append(option);}
+    this.skill.addEventListener("change",()=>this.readLevel());
+    this.toggle.addEventListener("click",()=>void this.switchMode());
+    this.form.addEventListener("submit",event=>{event.preventDefault();void this.setLevel();});
+    watchStaffRole(role=>{
+      this.allowed=role===true;
+      if(role===false&&game.saves?.testMode){
+        game.saves.blocked=true;game.saves.stop();
+        sessionStorage.removeItem(TEST_MODE_KEY);sessionStorage.removeItem(TEST_REENTER_KEY);
+        location.reload();return;
+      }
+      this.refresh();
+    });
+  }
+  refresh(){
+    const g=this.game,test=g.saves?.testMode===true;
+    this.banner.hidden=!test;
+    this.controls.hidden=!this.allowed||!g.player;
+    this.form.hidden=!this.allowed||!test;
+    this.toggle.textContent=test?"Disable test mode / return to live character":"Enable admin test mode";
+    this.toggle.disabled=this.busy;this.apply.disabled=this.busy;this.skill.disabled=this.busy;this.level.disabled=this.busy;
+    if(test&&!this.busy)this.readLevel();
+  }
+  readLevel(){
+    const skill=this.game.player?.skills[this.skill.value];if(!skill)return;
+    this.level.max=String(levelForXp(Number.MAX_SAFE_INTEGER,skill.curve));this.level.value=String(skill.level);
+  }
+  canUse(s){return this.allowed&&this.game.active&&s?.uid&&!s.blocked&&!s.resetting&&!s.deathPending&&!s.bankPending&&s.auth.currentUser?.uid===s.uid;}
+  async switchMode(){
+    const g=this.game,s=g.saves;
+    if(this.busy||!this.canUse(s))return;
+    if(g.scene?.dungeon||g.combat.hostile()){this.status.textContent="Leave the dungeon or escape combat before switching characters.";return;}
+    if(!confirm(s.testMode?"Save test progress and return to your live character?":"Save live progress and switch to your separate test character?"))return;
+    this.busy=true;this.refresh();this.status.textContent="Verifying and saving current character…";
+    try{
+      if(!await verifyStaff()||!this.canUse(s))throw Error("Administrator access required.");
+      g.clearKeys();g.workQueue.cancel("");
+      await s.pending;
+      if(!this.canUse(s)||!await s.save()||!this.canUse(s))throw Error("Current character could not be saved. Switching canceled.");
+      if(s.testMode)sessionStorage.removeItem(TEST_MODE_KEY);else sessionStorage.setItem(TEST_MODE_KEY,s.uid);
+      try{sessionStorage.setItem(TEST_REENTER_KEY,"1");}catch(e){if(s.testMode)sessionStorage.setItem(TEST_MODE_KEY,s.uid);else sessionStorage.removeItem(TEST_MODE_KEY);throw e;}
+      // Stop all subsequent writes before reload; SaveManager never changes its target in-place.
+      s.blocked=true;s.stop();location.reload();
+    }catch(e){this.status.textContent=e.message||"Could not switch characters.";}
+    finally{this.busy=false;this.refresh();}
+  }
+  async setLevel(){
+    const g=this.game,s=g.saves,id=this.skill.value,level=this.level.valueAsNumber;
+    if(this.busy||!s?.testMode||!this.canUse(s)||!SKILLS.some(def=>def.id===id))return;
+    const skill=g.player.skills[id],xp=xpForLevel(level,skill.curve);
+    if(!Number.isSafeInteger(level)||level<1||!Number.isSafeInteger(xp)||levelForXp(xp,skill.curve)!==level){this.status.textContent="Enter a valid level for the current XP curve.";return;}
+    if(level===skill.level){this.status.textContent="Skill is already at that level.";return;}
+    this.busy=true;this.refresh();
+    try{
+      if(!await verifyStaff()||!this.canUse(s)||!s.testMode)throw Error("Administrator test access required.");
+      await s.pending;
+      if(!this.canUse(s))throw Error("Test save unavailable.");
+      skill.xp=xp;skill.level=level;
+      if(id==="health"){const stats=g.player.stats,delta=level-stats.maxHealth;stats.maxHealth=level;stats.health=Math.max(1,Math.min(level,stats.health+delta));}
+      g.skillsHUD.render();g.vitals.render(g.player.stats);g.equipmentHUD.render();
+      const saved=await s.save();
+      this.status.textContent=SKILLS.find(def=>def.id===id).name+" set to level "+level+(saved?". Test progress saved.":". Test save failed; use Save now to retry.");
+    }catch(e){this.status.textContent=e.message||"Could not set skill level.";}
+    finally{this.busy=false;this.refresh();}
+  }
+}

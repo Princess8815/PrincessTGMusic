@@ -33,6 +33,7 @@ import { restoreSave } from "./save-state.js";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp } from "./skills.js";
+import { AdminTestMode } from "./admin-test.js";
 import { targetTree,chopTree } from "./tree-system.js";
 
 export class VillageGame {
@@ -71,6 +72,7 @@ export class VillageGame {
     document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.active){this.workQueue.cancel("Production stopped: game hidden.");void this.saves?.save();}});
     this.inventoryDialog=document.getElementById("inventory-dialog");
     this.skillsDialog=document.getElementById("skills-dialog");
+    this.adminTest=new AdminTestMode(this);
     document.getElementById("open-skills").addEventListener("click",()=>this.toggleSkills());
     document.getElementById("close-skills").addEventListener("click",()=>this.skillsDialog.close());
     this.skillsDialog.addEventListener("close",()=>{this.clearKeys();if(this.active)this.canvas.focus();});
@@ -139,7 +141,7 @@ export class VillageGame {
       }
       if(!this.active) return;
       this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
-      this.saveOptions.hidden=false;this.saves.start();
+      this.saveOptions.hidden=false;this.saves.start();this.adminTest.refresh();
       this.loading.hidden=true;this.canvas.focus();
       this.notify(this.player.mapId==="outside"?"North: your farm. South: shops. West: mines.":"Press E at the doorway to leave "+this.scene.name+".");
       this.lastTime=performance.now();
@@ -151,7 +153,7 @@ export class VillageGame {
     }finally{this.entering=false;}
   }
   leave() {
-    if(this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
+    if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     if(this.world&&this.player&&this.scene?.dungeon){this.notify("Leave the dungeon through its entrance first.");return;}
     if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
@@ -174,7 +176,7 @@ export class VillageGame {
     if(ok)location.reload();else this.resetButton.disabled=false;
   }
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
-  paused() { return Boolean(this.saves?.deathPending||this.saves?.bankPending)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
@@ -206,11 +208,11 @@ export class VillageGame {
     if(!this.active||!this.skillsHUD||document.querySelector("dialog[open]:not(#skills-dialog)"))return;
     this.clearKeys();
     if(this.skillsDialog.open)this.skillsDialog.close();
-    else {this.skillsHUD.render();this.skillsDialog.showModal();}
+    else {this.skillsHUD.render();this.adminTest.refresh();this.skillsDialog.showModal();}
     this.audio.playEffect("select");
   }
   keyDown(event) {
-    if(!this.active||!this.world||(this.saves?.deathPending||this.saves?.bankPending)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
+    if(!this.active||!this.world||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
     const key=event.key.toLowerCase(),action=this.controls.action(key);
     const panels={messages:["messages-dialog",()=>this.messages.toggle()],map:["map-dialog",()=>this.mapHUD.toggle()],skills:["skills-dialog",()=>this.toggleSkills()],inventory:["inventory-dialog",()=>this.toggleInventory()]};
