@@ -14,7 +14,7 @@ import {captureFarmPlots,restoreFarm} from "./farming.js";
 import {dungeonSavePosition} from "./dungeon-exit.js";
 import {restoreGuides} from "./guides.js";
 export function captureSave(game){
-  const {player:p,inventory:i,world:w,tools}=game;const exit=dungeonSavePosition(w,p);
+  const {player:p,inventory:i,world:w,tools}=game;const exit=p.mapId==="expedition"&&game.expedition?.anchor?{...game.expedition.anchor,mapId:"outside"}:dungeonSavePosition(w,p);
   return {
     position:{x:exit?.x??Math.round(p.x*100)/100,y:exit?.y??Math.round(p.y*100)/100,facing:exit?.facing??p.facing,mapId:exit?.mapId??validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,guidesSeen:restoreGuides(game.guidesSeen),farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
     character:restoreCharacter(p.character),bank:structuredClone(game.bank),fisherQuest:{...game.fisherQuest},pickupRemaining:Object.fromEntries([...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
