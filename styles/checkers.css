@@ -65,7 +65,7 @@
   gap: 12px;
   margin-bottom: 16px;
 }
-.ck-back, .ck-style-toggle {
+.ck-back, .ck-board-settings > summary, .ck-settings-panel button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -78,23 +78,63 @@
   text-decoration: none;
   cursor: pointer;
 }
-.ck-back:hover, .ck-style-toggle:hover { filter: brightness(1.12); }
-.ck-style-toggle {
+.ck-back:hover, .ck-board-settings > summary:hover, .ck-settings-panel button:hover { filter: brightness(1.12); }
+#ck-service-status:empty { display: none; }
+
+
+.ck-board-settings {
   position: fixed;
   right: 16px;
   bottom: 16px;
   z-index: 30;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  font-family: system-ui, sans-serif;
+}
+.ck-board-settings > summary {
   box-shadow: 0 3px 12px #0005;
+  list-style: none;
+  float: right;
 }
-#ck-service-status:empty { display: none; }
-
-.ck-flip {
-  padding: 8px 14px;
+.ck-board-settings > summary::-webkit-details-marker {
+  display: none;
+}
+.ck-settings-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  gap: 10px;
+  width: min(300px, calc(100vw - 32px));
+  max-height: 65vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 16px;
   border: 1px solid var(--ptg-border, #7777);
-  border-radius: 10px;
-  background: var(--ptg-highlight, #a78bfa);
-  color: #171323 !important;
-  font: 600 0.95rem system-ui, sans-serif;
-  cursor: pointer;
+  border-radius: 14px;
+  background: var(--ptg-secondary, #1f2937);
+  box-shadow: 0 4px 20px #0006;
 }
-.ck-flip:hover { filter: brightness(1.12); }
+.ck-board-settings:not([open]) > .ck-settings-panel {
+  display: none;
+}
+.ck-settings-panel h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+.ck-settings-panel button {
+  width: 100%;
+}
+.ck-color-settings > summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.ck-color-fields {
+  display: grid;
+  gap: 8px;
+}
+.ck-color-fields label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
