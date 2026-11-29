@@ -39,6 +39,8 @@
         <label>Visual zoom <input id="view-zoom" type="range" min="4" max="80" value="28"></label>
         <button id="fit-grid">Fit grid to view</button>
         <label class="ptgm-check"><input id="show-grid" type="checkbox" checked> Show grid lines</label>
+        <label class="ptgm-check"><input id="show-coordinates" type="checkbox" checked> Show cell coordinates</label>
+        <label class="ptgm-check"><input id="show-labels" type="checkbox" checked> Show cell names / terrain</label>
         <p class="ptgm-hint">Select a cell to edit its information. Double-click a cell in Select mode to open or create its attached grid. Drag with drawing tools. Scroll to pan around large grids.</p>
       </aside>
       <section class="ptgm-board">
@@ -46,6 +48,7 @@
         <div id="viewport" class="ptgm-viewport">
           <svg id="map-canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Editable vector map" tabindex="0"></svg>
         </div>
+        <p class="ptgm-hint">Purple outline: attached grid · Gold glow: Special · Dashed gold: partially Special</p>
         <div id="coordinates" aria-live="polite">No cell selected.</div>
       </section>
       <aside class="ptgm-sidebar ptgm-inspector">
@@ -53,18 +56,19 @@
         <p id="selection-label">Select a cell.</p>
         <fieldset id="cell-fields" disabled>
           <label>Terrain<select id="cell-terrain"></select></label>
-          <label>Name / label<input id="cell-label" maxlength="120"></label>
-          <label>Region<input id="cell-region" maxlength="120" placeholder="Willowfin"></label>
+          <label>Cell name / label<input id="cell-label" maxlength="120"></label>
+          <label>Region / grouping<input id="cell-region" maxlength="120" placeholder="Willowfin"></label>
           <label>Climate<input id="cell-climate" maxlength="120" placeholder="Temperate"></label>
           <label>Entity / landmark<input id="cell-entity" maxlength="120" placeholder="NPC, shop, tree, boss…"></label>
           <label>Exit / connection<input id="cell-exit" maxlength="240" placeholder="Destination and coordinates"></label>
-          <label>Elevation<input id="cell-elevation" maxlength="40"></label>
-          <label class="ptgm-check"><input id="cell-member-only" type="checkbox"> Members only (includes attached areas)</label>
+          <label>Elevation / height<input id="cell-elevation" maxlength="40"></label>
+          <label class="ptgm-check"><input id="cell-member-only" type="checkbox"> Special</label>
+          <p id="special-hint" class="ptgm-hint">Gold glow = Special. Marking a cell marks all descendants; clearing a child clears its ancestors, not its siblings.</p>
           <label>Walkability<select id="cell-walkable"><option value="">Unspecified</option><option value="true">Walkable</option><option value="false">Blocked</option></select></label>
           <label>Notes / design instructions<textarea id="cell-notes" rows="5" maxlength="12000"></textarea></label>
           <button id="apply-cell">Apply cell information</button>
           <hr>
-          <div class="ptgm-pair"><label>Child columns<input id="child-width" type="number" min="1" max="256" value="32"></label><label>Child rows<input id="child-height" type="number" min="1" max="256" value="32"></label></div>
+          <div class="ptgm-pair"><label>Attached grid columns<input id="child-width" type="number" min="1" max="256" value="32"></label><label>Attached grid rows<input id="child-height" type="number" min="1" max="256" value="32"></label></div>
           <button id="open-child" class="primary">Open / create attached grid</button>
           <button id="delete-child">Delete attached grid</button>
           <button id="clear-cell">Clear cell information</button>
