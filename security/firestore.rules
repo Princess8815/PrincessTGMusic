@@ -108,6 +108,12 @@ service cloud.firestore {
     }
 
     // Staff-only equipment balance; public read for the game.
+    match /rpgItemStacking/{itemId} {
+      allow get, list: if true;
+      allow create, update: if isStaff() && itemId.matches('^[a-z0-9_]{1,80}$') && request.resource.data.keys().hasOnly(['limit','updatedAt']) && request.resource.data.limit is int && request.resource.data.limit >= 1 && request.resource.data.limit <= 9999 && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    function inventoryUpgradePrice(n) { return n == 10 ? 500 : n == 20 ? 1000 : n == 30 ? 2000 : n == 40 ? 4000 : n == 50 ? 8000 : n == 60 ? 16000 : n == 70 ? 32000 : n == 80 ? 64000 : n == 90 ? 128000 : -1; }
     match /rpgItemStats/{itemId} {
       function validStat(s,k,lo,hi) {
         return !s.keys().hasAny([k]) || (s[k] is int && s[k] >= lo && s[k] <= hi);
@@ -258,8 +264,9 @@ service cloud.firestore {
             && (!s.keys().hasAny(['character']) || validCharacter(s.character))
             && s.position is map && s.stats is map && s.skills is map
             && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking'])
-            && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() == 30
-            && s.inventory.unlockedSlots in [10,20,30]
+            && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() >= 30 && s.inventory.slots.size() <= 100
+            && s.inventory.unlockedSlots in [10,20,30,40,50,60,70,80,90,100] && s.inventory.slots.size() >= s.inventory.unlockedSlots
+            && (!s.position.keys().hasAny(['dungeonRewards']) || (s.position.dungeonRewards is map && s.position.dungeonRewards.size() <= 1000))
             && s.equipment is map && s.equipment.size() <= 13
             && s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod']
             && s.trees is list && s.trees.size() <= 2000
@@ -279,7 +286,13 @@ service cloud.firestore {
           && s.position.mapId == 'bank' && exists(wallet)
           && get(wallet).data.balance - getAfter(wallet).data.balance == 1000 * (1 + (old - 100) / 25));
       }
-      allow create, update: if isOwner(uid) && saveId == 'character' && validRpgSave() && bankCapacityAuthorized() && characterAuthorized();
+      function inventoryCapacityAuthorized() {
+        let s = request.resource.data.state;
+        let old = resource != null && resource.data.state is map ? resource.data.state.inventory.unlockedSlots : 10;
+        let wallet = /databases/$(database)/documents/users/$(uid)/wallets/starCoins;
+        return s == null || s.inventory.unlockedSlots == old || (s.inventory.unlockedSlots == old + 10 && inventoryUpgradePrice(old) > 0 && exists(wallet) && get(wallet).data.balance - getAfter(wallet).data.balance == inventoryUpgradePrice(old));
+      }
+      allow create, update: if isOwner(uid) && saveId == 'character' && validRpgSave() && bankCapacityAuthorized() && characterAuthorized() && inventoryCapacityAuthorized();
       allow list, delete: if false;
     }
 
@@ -381,7 +394,14 @@ service cloud.firestore {
           && after.state.bank.capacity == old + 25 && after.state.bank.capacity <= 500
           && (!exists(path) || get(path).data.revision != after.revision);
       }
-      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgDefeatDebit() || rpgBankDebit());
+      function rpgInventoryDebit() {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+        let after = getAfter(path).data;
+        let old = exists(path) && get(path).data.state is map ? get(path).data.state.inventory.unlockedSlots : 10;
+        let amount = resource.data.balance - request.resource.data.balance;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance']) && resource.data.balance is int && request.resource.data.balance is int && request.resource.data.balance >= 0 && inventoryUpgradePrice(old) > 0 && amount == inventoryUpgradePrice(old) && after.updatedAt == request.time && after.state.inventory.unlockedSlots == old + 10 && after.state.inventory.unlockedSlots <= 100 && (!exists(path) || get(path).data.revision != after.revision);
+      }
+      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgDefeatDebit() || rpgBankDebit() || rpgInventoryDebit());
       allow list, create, delete: if false;
     }
     // END Research & Surveys.

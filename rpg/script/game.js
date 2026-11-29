@@ -25,6 +25,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
 import { WorldRenderer } from "./renderer.js";
 import { Inventory } from "./inventory.js";
+import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
@@ -126,6 +127,7 @@ export class VillageGame {
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
+          this.inventory.isBusy=()=>Boolean(this.saves?.bankPending||this.saves?.deathPending||this.saves?.blocked||this.saves?.resetting);this.inventory.canUpgrade=()=>Boolean(this.saves?.uid&&(this.saves?.testMode||this.saves?.deathDebitAllowed));this.inventory.onFeedback=text=>this.equipmentFeedback(text);this.inventory.onUpgrade=async()=>{const cost=inventoryPrice(this.inventory.unlockedSlots);if(cost===null||!confirm("Spend "+cost.toLocaleString()+" Star Coins for 10 inventory slots?"))return;this.inventory.upgrade.disabled=true;const result=await this.saves.buyInventorySlots();this.inventory.render();this.equipmentFeedback(result);};
           this.inventory.onEat=index=>this.eat(index);this.inventory.onQuickFood=id=>this.setQuickFood(id);this.inventory.hotbarLabel=index=>keyLabel(this.controls.keys["slot"+(index+1)]);
           this.player.equipment=new Equipment(world.items);
           this.tools=new ToolSlot(this.player.equipment,tool=>{

@@ -72,7 +72,7 @@ export function renderBank(game,content){
   vaultTitle.textContent=filtered?"Bank storage · "+results.length+" matches":"Bank storage";empty.hidden=!filtered||results.length>0;empty.textContent="No matching items.";
   const slots=results.map(([id,n])=>makeSlot(id,n,false));if(!filtered)for(let i=count;i<b.capacity;i++)slots.push(makeSlot(null,0,false));vaultGrid.replaceChildren(...slots);vaultGrid.scrollTop=scroll;
   const inv=game.inventory;bagTitle.textContent="Inventory · "+inv.slots.slice(0,inv.unlockedSlots).filter(Boolean).length+" / "+inv.unlockedSlots;
-  bagGrid.replaceChildren(...inv.slots.map((s,i)=>makeSlot(i<inv.unlockedSlots?s?.id:null,s?.quantity??0,true,i>=inv.unlockedSlots)));depositButton.disabled=transferBlocked(game)||!inv.slots.slice(0,inv.unlockedSlots).some(Boolean);
+  bagGrid.replaceChildren(...inv.slots.slice(0,inv.unlockedSlots).map(s=>makeSlot(s?.id,s?.quantity??0,true,false)));depositButton.disabled=transferBlocked(game)||!inv.slots.slice(0,inv.unlockedSlots).some(Boolean);
  }
  draw();
 }

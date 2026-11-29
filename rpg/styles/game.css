@@ -203,3 +203,5 @@ body.in-game { overflow:hidden; }
 .rpg-test-skills input,.rpg-test-skills select{min-width:0;background:#153337;color:#fff1cf;border:1px solid #72968b;border-radius:6px;padding:.5rem;}
 
 .dungeon-clear{position:absolute;z-index:5;top:28%;left:50%;transform:translateX(-50%);background:#183b35ee;border:2px solid #ffe098;border-radius:12px;padding:1rem 1.5rem;text-align:center;color:#fff1cf;pointer-events:none;box-shadow:0 8px 30px #0008}.dungeon-clear strong{display:block;font-size:clamp(1.5rem,4vw,2.5rem);color:#ffe098}.dungeon-clear span{display:block;font-size:.85rem}.dungeon-clear[hidden]{display:none}
+
+.inventory-pages{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}.inventory-pages [aria-pressed="true"]{background:#8a632b;color:#fff7db}.inventory-grid .hotbar-slot{border:2px solid #e5b85f;background:#4e4934}.inventory-grid .hotbar-slot.selected{outline:2px solid #fff0b5}

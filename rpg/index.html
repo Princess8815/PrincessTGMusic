@@ -140,8 +140,9 @@
       <p id="equipment-feedback" class="inventory-detail" role="status"></p>
     </section>
     <h3 class="storage-title">Item storage</h3>
-    <p class="inventory-help">The first row is your hotbar. Locked rows are reserved for future expansions.</p>
-    <div id="inventory-grid" class="inventory-grid" role="group" aria-label="Inventory, 30 slots"></div>
+    <p class="inventory-help">The highlighted first row is your hotbar. Buy extra rows and use the page buttons to browse your backpack.</p>
+    <div id="inventory-pages" class="inventory-pages" aria-label="Inventory pages"></div><button type="button" id="inventory-upgrade" class="inventory-close">Buy inventory slots</button>
+    <div id="inventory-grid" class="inventory-grid" role="group" aria-label="Inventory page"></div>
     <p id="inventory-detail" class="inventory-detail" aria-live="polite">Slot 1: Empty</p>
     <button type="button" id="equip-inventory-item" class="inventory-close" disabled>Equip selected item</button>
     <p class="inventory-help">Right-click inventory items to equip, eat food, or assign quick eat. Right-click equipped gear to unequip.</p><div id="inventory-item-stats" class="inventory-item-stats"></div>

@@ -1,21 +1,21 @@
 import {ItemTooltip,statSections,appendStatSection} from "./equipment-stats.js";
 import {ItemContextMenu} from "./item-context-menu.js";
 import {stackLimit} from "./item-stacking.js";
-// The hotbar is row 1 of the same inventory, not a separate container.
-export const HOTBAR_SLOTS=10;
-export const EXTRA_ROWS=2;
-export const SLOT_COUNT=HOTBAR_SLOTS*(1+EXTRA_ROWS);
+import {HOTBAR_SLOTS,INVENTORY_MAX,INVENTORY_PAGE,inventoryPrice} from "./inventory-capacity.js";
+export {HOTBAR_SLOTS};
+export const EXTRA_ROWS=9;
+export const SLOT_COUNT=INVENTORY_MAX;
 export const STARTING_SLOTS=HOTBAR_SLOTS;
 export class Inventory {
   constructor(element,label,items,onSelect) {
     this.element=element;this.label=label;this.items=items;this.onSelect=onSelect;
     this.slots=Array(SLOT_COUNT).fill(null);
-    this.unlockedSlots=STARTING_SLOTS;this.selected=0;this.inspected=0;
+    this.unlockedSlots=STARTING_SLOTS;this.selected=0;this.inspected=0;this.page=0;
     this.dialog=document.getElementById("inventory-dialog");
     this.grid=document.getElementById("inventory-grid");
     this.capacityLabel=document.getElementById("inventory-capacity");
     this.detail=document.getElementById("inventory-detail");this.tooltip=new ItemTooltip(this.dialog);this.contextMenu=new ItemContextMenu(this.dialog,this.tooltip);this.equipButton=document.getElementById("equip-inventory-item");this.stats=document.getElementById("inventory-item-stats");
-    this.render();
+    this.pages=document.getElementById("inventory-pages");this.upgrade=document.getElementById("inventory-upgrade");this.upgrade.onclick=()=>this.onUpgrade?.();this.render();
   }
   isUnlocked(index) {
     return Number.isInteger(index)&&index>=0&&index<this.unlockedSlots;
@@ -63,7 +63,7 @@ export class Inventory {
   }
   updateSelection(){
     for(const [parent,selected] of [[this.element,this.selected],[this.grid,this.inspected]])for(const [index,button] of [...parent.children].entries()){
-      const active=this.isUnlocked(index)&&index===selected;button.classList.toggle("selected",active);button.setAttribute("aria-pressed",String(active));
+      const slotIndex=Number(button.dataset.slotIndex??index);const active=this.isUnlocked(slotIndex)&&slotIndex===selected;button.classList.toggle("selected",active);button.setAttribute("aria-pressed",String(active));
     }
     this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);
     this.renderInspection();
@@ -79,14 +79,14 @@ export class Inventory {
     this.inspected=index;this.updateSelection();
   }
   open() {
-    this.inspected=this.selected;
+    this.inspected=this.selected;this.page=0;
     this.render();
     if(!this.dialog.open)this.dialog.showModal();
   }
   makeSlot(index,expanded=false) {
     const slot=this.slots[index],locked=!this.isUnlocked(index);
     const button=document.createElement("button");
-    button.type="button";button.className="inventory-slot";
+    button.type="button";button.className="inventory-slot";button.dataset.slotIndex=String(index);button.classList.toggle("hotbar-slot",expanded&&index<HOTBAR_SLOTS);
     button.classList.toggle("locked",locked);
     const active=!locked&&index===(expanded?this.inspected:this.selected);
     button.classList.toggle("selected",active);
@@ -106,20 +106,34 @@ export class Inventory {
     const description=this.describe(index);
     if(!expanded||!slot)button.title=description;if(expanded&&slot)this.tooltip.bind(button,this.items[slot.id],slot.quantity);button.setAttribute("aria-label","Slot "+(index+1)+": "+description);
     button.addEventListener("click",()=>expanded?this.inspect(index):this.select(index));
-    if(expanded&&slot&&this.items[slot.id].equipmentSlot){
-      const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};
-      button.addEventListener("dblclick",equip);
-      this.contextMenu.bind(button,"Equip "+this.items[slot.id].name,equip);
+    if(expanded&&slot){
+      const item=this.items[slot.id],actions=[];
+      if(item.equipmentSlot){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
+      if(item.heal)actions.push({label:"Eat "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}},{label:"Assign to quick eat",action:()=>this.onQuickFood?.(slot.id)});
+      actions.push({label:index<HOTBAR_SLOTS?"Move out of hotbar":"Move to hotbar",action:()=>this.moveHotbar(index)});
+      this.contextMenu.bind(button,actions);
     }
-    if(expanded&&slot&&this.items[slot.id].heal){const item=this.items[slot.id];this.contextMenu.bind(button,[{label:"Eat "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}},{label:"Assign to quick eat",action:()=>this.onQuickFood?.(slot.id)}]);}
+    if(!expanded&&slot)button.addEventListener("contextmenu",event=>{event.preventDefault();if(this.isBusy?.())return;this.open();this.inspect(index);const target=this.grid.querySelector('[data-slot-index="'+index+'"]');if(target)this.contextMenu.open(target,[{label:"Move out of hotbar",action:()=>this.moveHotbar(index)}],null,event.clientX,event.clientY);});
     return button;
+  }
+  moveHotbar(index){
+    if(!this.isUnlocked(index)||!this.slots[index]||this.isBusy?.())return false;
+    const from=this.slots[index],start=index<HOTBAR_SLOTS?HOTBAR_SLOTS:0,end=index<HOTBAR_SLOTS?this.unlockedSlots:HOTBAR_SLOTS;
+    let dest=-1;for(let n=start;n<end;n++)if(this.slots[n]?.id===from.id&&this.slots[n].quantity+from.quantity<=this.stackLimit(from.id)){dest=n;break;}
+    if(dest<0)for(let n=start;n<end;n++)if(!this.slots[n]){dest=n;break;}
+    if(dest<0){this.onFeedback?.("No room in the destination. Free a slot first.");return false;}
+    if(this.slots[dest])this.slots[dest].quantity+=from.quantity;else this.slots[dest]=from;
+    this.slots[index]=null;this.inspected=dest;this.page=Math.floor(dest/INVENTORY_PAGE);if(dest<HOTBAR_SLOTS)this.selected=dest;this.render();return true;
   }
   render(){
     this.contextMenu?.close();this.tooltip?.hide();
     this.element.replaceChildren(...Array.from({length:HOTBAR_SLOTS},(_,i)=>this.makeSlot(i)));
     this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);
-    this.grid.replaceChildren(...Array.from({length:SLOT_COUNT},(_,i)=>this.makeSlot(i,true)));
-    this.capacityLabel.textContent=this.unlockedSlots+" / "+SLOT_COUNT+" slots unlocked";
+    const pageCount=Math.ceil(Math.min(SLOT_COUNT,this.unlockedSlots+10)/INVENTORY_PAGE);this.page=Math.min(this.page,pageCount-1);
+    this.grid.replaceChildren(...Array.from({length:INVENTORY_PAGE},(_,n)=>this.makeSlot(this.page*INVENTORY_PAGE+n,true)));
+    this.pages.replaceChildren(...Array.from({length:pageCount},(_,n)=>{const button=document.createElement("button");button.type="button";button.className="inventory-close";button.textContent="Page "+(n+1)+(n===0?" (Hotbar)":"");button.setAttribute("aria-pressed",String(n===this.page));button.onclick=()=>{this.page=n;this.render();};return button;}));
+    this.capacityLabel.textContent=this.slots.slice(0,this.unlockedSlots).filter(Boolean).length+" / "+this.unlockedSlots+" used · "+SLOT_COUNT+" maximum";
+    const price=inventoryPrice(this.unlockedSlots);this.upgrade.textContent=price===null?"Inventory fully unlocked":"Buy 10 slots · "+price.toLocaleString()+" Star Coins";this.upgrade.disabled=price===null||!this.onUpgrade||!this.canUpgrade?.()||this.isBusy?.();
     this.renderInspection();
   }
   renderInspection(){

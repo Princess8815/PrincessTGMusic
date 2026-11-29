@@ -1,5 +1,6 @@
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
+import {inventoryPrice} from "./inventory-capacity.js";
 import {verifyStaff} from "../../script/staff-auth.js";
 export const TEST_MODE_KEY="axolotl-rpg:admin-test-mode-v1";
 export const TEST_REENTER_KEY="axolotl-rpg:admin-test-reenter-v1";
@@ -85,6 +86,24 @@ export class SaveManager{
     await sdk.runTransaction(this.db,async tx=>{const snap=await tx.get(this.ref),coins=await tx.get(wallet);if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");const balance=coins.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins");if((snap.data()?.state?.bank?.capacity??100)!==b.capacity)throw Error("Bank capacity changed");tx.update(wallet,{balance:balance-cost});tx.set(this.ref,{version:1,revision,state:next,updatedAt:sdk.serverTimestamp()});});
     b.capacity=next.bank.capacity;this.revision=revision;this.last=JSON.stringify(next);return "Purchased 25 bank slots.";
     }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough Star Coins"?e.message:"Bank purchase failed. Reload and try again.";}finally{this.bankPending=false;}
+  }
+  async buyInventorySlots(){
+    if(!this.testMode&&(!this.uid||!this.deathDebitAllowed))return "Inventory expansion requires a signed-in live account or emulator.";
+    if(this.bankPending||this.deathPending||this.blocked||this.resetting)return "Another save is in progress.";
+    this.bankPending=true;
+    try{
+      await this.pending;if(this.blocked||this.auth.currentUser?.uid!==this.uid)return "Account changed; reload.";
+      const inv=this.game.inventory,old=inv.unlockedSlots,cost=inventoryPrice(old);
+      if(cost===null)return "Inventory fully unlocked.";
+      const state=captureSave(this.game),slots=inv.slots.slice(0,Math.max(30,old+10)).map(s=>s?{...s}:null),next={...state,inventory:{...state.inventory,slots,unlockedSlots:old+10}};
+      if(this.testMode)this.writeTest(next,cost);
+      else{
+        const sdk=this.sdk,revision=crypto.randomUUID(),expected=this.revision,wallet=sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
+        await sdk.runTransaction(this.db,async tx=>{const snap=await tx.get(this.ref),coins=await tx.get(wallet);if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");if((snap.data()?.state?.inventory?.unlockedSlots??10)!==old)throw Error("Inventory capacity changed");const balance=coins.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins");tx.update(wallet,{balance:balance-cost});tx.set(this.ref,{version:1,revision,state:next,updatedAt:sdk.serverTimestamp()});});
+        this.revision=revision;
+      }
+      inv.unlockedSlots=old+10;this.last=JSON.stringify(next);return "Purchased 10 inventory slots.";
+    }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough Star Coins"?e.message:"Inventory purchase failed. Check deployed rules or reload.";}finally{this.bankPending=false;}
   }
   async saveDeath(penalty){
     if(this.deathPending)return this.save();

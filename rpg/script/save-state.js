@@ -1,6 +1,7 @@
 import {restoreCharacter} from "./character.js";
 import {questState,DUNGEON_ID,queueDungeonReward,claimDungeonRewards} from "./fisher-quest.js";
 import {isQuestItem} from "./item-stacking.js";
+import {validCapacity} from "./inventory-capacity.js";
 import {restoreBank} from "./bank.js";
 import {removeRock} from "./rock-system.js";
 import { validGameTime } from "./calendar.js";
@@ -16,7 +17,7 @@ export function captureSave(game){
     shopPurchases:game.shopPurchases??{},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
-    inventory:{slots:i.slots.map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
+    inventory:{slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
     equipment:structuredClone(p.equipment.slots),activeTool:tools.currentType??"sword",
     trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
@@ -42,7 +43,7 @@ export function restoreSave(game,state){
   p.stats.maxHealth=p.skills.health.level;
   p.stats.health=bounded(state.stats?.health,0,p.stats.maxHealth,p.stats.health);
   p.stats.stamina=bounded(state.stats?.stamina,0,p.stats.maxStamina,p.stats.stamina);
-  if([10,20,30].includes(state.inventory?.unlockedSlots))i.unlockedSlots=state.inventory.unlockedSlots;
+  if(validCapacity(state.inventory?.unlockedSlots))i.unlockedSlots=state.inventory.unlockedSlots;
   if(Array.isArray(state.inventory?.slots))for(let index=0;index<i.unlockedSlots;index++){
     const slot=state.inventory.slots[index];
     if(slot&&Object.hasOwn(w.items,slot.id)&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=9999){const qty=Math.min(slot.quantity,i.stackLimit(slot.id));i.slots[index]={id:slot.id,quantity:qty};const excess=slot.quantity-qty;if(excess)queueDungeonReward(game,slot.id,excess);}

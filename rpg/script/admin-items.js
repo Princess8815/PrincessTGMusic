@@ -4,6 +4,8 @@ import {doc,setDoc,serverTimestamp,writeBatch} from "https://www.gstatic.com/fir
 import {STAT_LABELS,statKeys,statRange,defaultStats,validStats,mergeItemStats,readItemStatOverrides} from "./item-stats.js";
 import {ITEM_TABS,itemCategory,materialArmor,bulkTargets,bulkPlan,ARMOR_WEIGHTS} from "./item-categories.js";
 import {COMBAT_KEYS} from "./equipment-stats.js";
+import {stackLimit,mergeStackSettings,isQuestItem} from "./item-stacking.js";
+import {readRpgCollection} from "./monster-config.js";
 import {PRODUCTION_SKILLS,validRecipe,loadRecipeDefaults,readRecipeOverrides,mergeRecipes} from "./recipes.js";
 const $=id=>document.getElementById(id),content=$("rpg-items-content"),status=$("rpg-items-status"),rows=$("rpg-item-rows"),search=$("rpg-item-search"),filter=$("rpg-item-status-filter"),tabs=$("rpg-item-tabs"),editor=$("rpg-recipe-editor");
 let items={},baseItems={},recipes={},allowed=false,epoch=0,category="Equipment",subCategory="All",selected=null,busy=false;
@@ -58,10 +60,20 @@ function ingredientRow(data={id:"",quantity:1}){const row=document.createElement
 function toolRow(id=""){const row=document.createElement("div");row.className="rpg-recipe-ingredient";const select=itemSelect(id);select.className="recipe-required";row.append(select,button("Remove",()=>row.remove()));$("rpg-recipe-tools").append(row);}
 function openEditor(id){
  if(busy)return;selected=id;const r=recipes[id];$("rpg-recipe-title").textContent="Edit: "+items[id].name;
- renderStats(id);
+ renderStats(id);renderStackEditor(id);
  $("rpg-recipe-skill").value=r?.skill??"";$("rpg-recipe-level").value=r?.level??1;$("rpg-recipe-xp").value=r?.xp??10;$("rpg-recipe-output").value=r?.quantity??1;
  $("rpg-recipe-ingredients").replaceChildren();$("rpg-recipe-tools").replaceChildren();for(const i of r?.ingredients??[])ingredientRow(i);for(const i of r?.requires??[])toolRow(i);
  $("rpg-recipe-result").textContent="";editor.hidden=false;editor.scrollIntoView({block:"nearest"});$("rpg-recipe-skill").focus();
+}
+function renderStackEditor(id){
+ let panel=$("rpg-stack-editor");if(!panel){panel=document.createElement("section");panel.id="rpg-stack-editor";$("rpg-item-stat-panel").before(panel);}
+ panel.replaceChildren();const item=items[id],locked=isQuestItem(id,item)||item.equipmentSlot&&item.equipmentSlot!=="ammo";
+ const title=document.createElement("h3");title.textContent="Inventory stacking";
+ const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=stackLimit(id,item)>1;check.disabled=Boolean(locked);label.append(check," Stackable");
+ const qty=document.createElement("input");qty.type="number";qty.min=2;qty.max=9999;qty.step=1;qty.value=String(check.checked?stackLimit(id,item):99);qty.disabled=!check.checked||Boolean(locked);qty.setAttribute("aria-label","Maximum stack size");
+ check.onchange=()=>qty.disabled=!check.checked;const result=document.createElement("p");
+ const save=button("Save stacking",async()=>{if(!allowed||busy||selected!==id||locked)return;const limit=check.checked?qty.valueAsNumber:1;if(!Number.isInteger(limit)||limit<1||limit>9999||check.checked&&limit<2){result.textContent="Invalid stack size.";return;}busy=true;save.disabled=true;const run=epoch;try{if(!await verifyStaff()||run!==epoch)throw Error("Staff access changed");await setDoc(doc(db,"rpgItemStacking",id),{limit,updatedAt:serverTimestamp()});if(run!==epoch)return;items[id]={...items[id],stackLimit:limit};result.textContent="Saved. Applies to new game sessions.";}catch(e){result.textContent="Save failed; check deployed rules.";}finally{busy=false;save.disabled=false;}});
+ save.disabled=Boolean(locked);panel.append(title,label,qty,save,result);
 }
 function renderStats(id,defaults=false){
  const panel=$("rpg-item-stat-panel"),fields=$("rpg-item-stat-fields"),item=items[id],keys=statKeys(item);panel.hidden=!keys.length;fields.replaceChildren();$("rpg-item-stat-result").textContent="";
@@ -95,7 +107,7 @@ $("rpg-recipe-form").addEventListener("submit",async e=>{
 });
 async function load(){
  const run=++epoch;allowed=false;content.hidden=true;editor.hidden=true;status.textContent="Loading items and recipes…";
- try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides()]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;baseItems=data;items=mergeItemStats(data,statOverrides);recipes=mergeRecipes(base,overrides,items);category="Equipment";subCategory="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";initBulk();renderTabs();render();}
+ try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides,stackOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides(),readRpgCollection("rpgItemStacking").catch(()=>({}))]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;baseItems=data;items=mergeStackSettings(mergeItemStats(data,statOverrides),stackOverrides);recipes=mergeRecipes(base,overrides,items);category="Equipment";subCategory="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";initBulk();renderTabs();render();}
  catch(err){if(run===epoch)clear("Could not load item recipes. Check Firestore rules.");console.error(err);}
 }
 watchStaffRole(role=>{if(role!==true)clear(role===null?"Verifying staff access…":"Administrator access required.");else if(!allowed)void load();});
