@@ -1,3 +1,4 @@
+import {isLocalPreview,getLocalFirebaseMode,setLocalFirebaseMode} from "./firebase-mode.js";
 import {publicError,withErrorCode} from "./site-errors.js";
 import {
   getSiteSettings,saveSiteSettings,applySiteSettings,
@@ -147,3 +148,25 @@ window.addEventListener("storage",event=>{
 });
 
 
+
+// The environment switch is available only on localhost, including signed-out previews.
+if(isLocalPreview()){
+  const section=$("firebase-developer-settings");
+  const toggle=$("firebase-emulator-switch");
+  const modeStatus=$("firebase-mode-status");
+  const updateMode=()=>{
+    toggle.checked=getLocalFirebaseMode()==="emulator";
+    modeStatus.textContent=toggle.checked?"Emulator mode is ON.":"Emulator mode is OFF. Using Live Firebase.";
+  };
+  updateMode();
+  section.hidden=false;
+  toggle.addEventListener("change",()=>{
+    const next=toggle.checked?"emulator":"production";
+    if(next==="production"&&!confirm("Switch to Live Firebase? Your actions may affect real account data.")){
+      updateMode();
+      return;
+    }
+    try{setLocalFirebaseMode(next);location.reload();}
+    catch(error){updateMode();modeStatus.textContent="Unable to save Firebase mode: "+error.message;}
+  });
+}
