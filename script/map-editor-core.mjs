@@ -31,6 +31,37 @@ export function line(x0,y0,x1,y1){
 }
 export function rectangle(x0,y0,x1,y1){const p=[];for(let y=Math.min(y0,y1);y<=Math.max(y0,y1);y++)for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++)p.push([x,y]);return p;}
 export function resolve(map,path){let g=map.root;for(const k of path){g=g.cells[k]?.child;if(!g)throw Error("Missing nested grid");}return g;}
+// Special is a generic designation; retain memberOnly in v1 for older RPG blueprints.
+export function setSpecial(map,path,x,y,enabled){
+ const g=resolve(map,path);
+ function mark(g,x,y,on){
+  const child=cell(g,x,y)?.child;
+  put(g,x,y,{memberOnly:on?true:undefined});
+  if(child){
+   if(on){for(let j=0;j<child.height;j++)for(let i=0;i<child.width;i++)mark(child,i,j,true);}
+   else for(const k of Object.keys(child.cells)){const [i,j]=k.split(",").map(Number);mark(child,i,j,false);}
+  }
+ }
+ mark(g,x,y,enabled);
+ if(!enabled)for(let i=0;i<path.length;i++){
+  const parent=resolve(map,path.slice(0,i)),[a,b]=path[i].split(",").map(Number);
+  put(parent,a,b,{memberOnly:undefined});
+ }
+}
+export function specialState(c){
+ if(c?.memberOnly)return "all";
+ if(c?.child&&Object.values(c.child.cells).some(v=>specialState(v)!=="none"))return "partial";
+ return "none";
+}
+export function normalizeSpecial(map){
+ function visit(g,inherited){
+  if(inherited){
+   for(let y=0;y<g.height;y++)for(let x=0;x<g.width;x++)put(g,x,y,{memberOnly:true});
+  }
+  for(const c of Object.values(g.cells))if(c.child)visit(c.child,c.memberOnly===true);
+ }
+ visit(map.root,false);return map;
+}
 export function validate(raw){
  if(!raw||raw.format!=="ptgmap"||raw.version!==1)throw Error("Unsupported PTG map format/version");
  let grids=0,cells=0;
@@ -56,4 +87,4 @@ export function validate(raw){
  return {map,grids,cells};
 }
 export function encode(map){const result=JSON.stringify(validate(map).map,null,2);if(new TextEncoder().encode(result).length>LIMITS.bytes)throw Error("Map exceeds 32 MiB");return result;}
-export function decode(str){if(new TextEncoder().encode(str).length>LIMITS.bytes)throw Error("Map exceeds 32 MiB");return validate(JSON.parse(str)).map;}
+export function decode(str){if(new TextEncoder().encode(str).length>LIMITS.bytes)throw Error("Map exceeds 32 MiB");const map=normalizeSpecial(validate(JSON.parse(str)).map);validate(map);return map;}
