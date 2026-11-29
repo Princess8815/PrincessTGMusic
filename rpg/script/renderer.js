@@ -12,7 +12,7 @@ export class WorldRenderer {
   constructor(canvas) { this.canvas=canvas; this.ctx=canvas.getContext("2d"); this.toolImages=new Map(); this.treeImages=new Map();this.rockImages=new Map(); }
   resize() {
     const rect=this.canvas.getBoundingClientRect();
-    const dpr=Math.min(devicePixelRatio||1,2);
+    const dpr=Math.min(devicePixelRatio||1,document.body.classList.contains("touch-rpg")?1.5:2);
     const w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
     if (this.canvas.width!==w||this.canvas.height!==h) {this.canvas.width=w;this.canvas.height=h;}
     this.width=rect.width;this.height=rect.height;this.dpr=dpr;
@@ -30,6 +30,8 @@ export class WorldRenderer {
     const x0=Math.max(0,Math.floor(cameraX/t)-1),x1=Math.min(world.width-1,Math.ceil((cameraX+w)/t)+1);
     const y0=Math.max(0,Math.floor(cameraY/t)-1),y1=Math.min(world.height-1,Math.ceil((cameraY+h)/t)+1);
     const foreground=[];
+    const visible=(x,y,pad=t*3)=>x>=cameraX-pad&&x<=cameraX+w+pad&&y>=cameraY-pad&&y<=cameraY+h+pad;
+    const visibleRect=o=>o.x*t<=cameraX+w+3*t&&(o.x+(o.width??1))*t>=cameraX-3*t&&o.y*t<=cameraY+h+3*t&&(o.y+(o.height??1))*t>=cameraY-3*t;
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
       const tile=world.tiles[y][x]; this.drawGround(c,world,x,y,t,tile,time);drawFarmTile(c,world,x,y,t);
       const tree=world.treeByTile?.[tile];
@@ -40,19 +42,22 @@ export class WorldRenderer {
     }
     if(player.tool?.toolType==="hoe"||player.tool?.toolType==="watering_can"){c.save();c.strokeStyle="#77f48b";c.fillStyle="#79ec8a25";c.lineWidth=2;for(const p of farmTargets(world,player)){c.fillRect(p.x*t+2,p.y*t+2,t-4,t-4);c.strokeRect(p.x*t+2,p.y*t+2,t-4,t-4);}c.restore();}
     for(const furniture of world.furniture||[]){
+      if(!visibleRect(furniture))continue;
       foreground.push({y:(furniture.y+furniture.height)*t,draw:()=>furniture.type==="bed"?this.drawBed(c,furniture,t):this.drawStation(c,furniture,t)});
     }
     for(const building of world.buildings||[]) {
+      if(!visibleRect(building))continue;
       foreground.push({y:(building.y+building.height)*t,draw:()=>this.drawFarmhouse(c,building,t)});
     }
     for(const object of world.objects) {
       if(object.collected||object.type==="service") continue;
-      const p=centerOf(world,object);
+      const p=centerOf(world,object);if(!visible(p.x,p.y))continue;
       foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
     }
-    for(const enemy of world.enemies??[])if(enemy.hp>0&&enemy.boss)this.drawSlamGround(c,enemy,combatTime);
+    for(const enemy of world.enemies??[])if(enemy.hp>0&&enemy.boss&&visible(enemy.jump?.x??enemy.impact?.x??enemy.x,enemy.jump?.y??enemy.impact?.y??enemy.y,t*4))this.drawSlamGround(c,enemy,combatTime);
     for(const enemy of world.enemies??[])if(enemy.hp>0){
       const pose=enemy.jump?slamPose(enemy.jump,combatTime):null;
+      if(!visible(pose?.x??enemy.x,pose?.y??enemy.y,t*4))continue;
       foreground.push({y:pose?pose.y+8:enemy.y+8,draw:()=>{if(enemy.boss)this.drawBoss(c,enemy,time,player,combatTime,pose);else this.drawMonster(c,enemy,time,player);}});
     }
     foreground.push({y:player.y+9,draw:()=>{const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool,player.character);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit+(player.hitDisplay.unblockable?"!":""):"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});

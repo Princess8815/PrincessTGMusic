@@ -1,0 +1,2 @@
+import test from "node:test";import assert from "node:assert/strict";import {dragDirections} from "../rpg/script/mobile-controls.js";
+test("drag dead zone and eight directions",()=>{for(const [x,y,expected] of [[0,0,[]],[3,4,[]],[20,0,["d"]],[-20,0,["a"]],[0,-20,["w"]],[0,20,["s"]],[20,20,["d","s"]],[-20,-20,["a","w"]],[20,-20,["d","w"]],[-20,20,["a","s"]]])assert.deepEqual(dragDirections(x,y),expected);});

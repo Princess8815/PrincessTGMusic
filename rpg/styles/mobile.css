@@ -1,0 +1,72 @@
+/* Glass-style RPG UI. Keep foreground text opaque and preserve selection cues. */
+:root{--ui-glass:rgba(20,49,53,.64);--ui-button:rgba(29,69,71,.42);--ui-selected:rgba(154,126,59,.48)}
+.menu-card,.game-dialog{background:var(--ui-glass);box-shadow:0 8px 26px #102e354d}
+.game-dialog::backdrop{background:#10252c42;backdrop-filter:none}
+.game-screen :is(.location-panel,.player-vitals,.rpg-calendar,.rpg-save-status,.rpg-xp-event,.rpg-test-banner,.game-message,.interaction-prompt,.game-loading,.dungeon-loot-panel,.combat-status,.work-progress,.dummy-damage){background:var(--ui-glass);box-shadow:none;text-shadow:0 1px 2px #102c30}
+.game-screen .game-bottom{background:transparent}
+body button:not([type=color]),body select{background:var(--ui-button)!important;box-shadow:none}
+body button:not(:disabled):hover,body button:not(:disabled):focus-visible{background:rgba(59,106,103,.56)!important}
+body button[aria-pressed=true],body button.selected,body button.gear-active,body .menu-button.primary{background:var(--ui-selected)!important;color:#fff1cf;border-color:#ffe098}
+body button:disabled{opacity:.55}
+.game-dialog :is(.equipment-inventory,.service-content,.combat-stat-panel,.rpg-map-stage,.npc-dialogue-body,.rpg-message-list li,.station-costs,.skill-detail,.trade-empty,.dungeon-result-row,.dungeon-tutorial-row,.rpg-item-tooltip,.rpg-item-context,.bank-slot,.dungeon-result-times>div){background:rgba(17,42,45,.36);box-shadow:none}
+body .bank-shell .bank-deposit-all,body .rpg-reset-button{background:var(--ui-button)!important}
+.quest-scroll{background:linear-gradient(90deg,#be8a4fe8,#ead3a0ed 8%,#f4e1b2f0 50%,#ead3a0ed 92%,#be8a4fe8)}
+body #quest-celebration-continue{background:#68421ec9!important;color:#fff6d5}
+.quest-celebration::backdrop{background:#10252c66;backdrop-filter:none}
+.game-actions{pointer-events:none}.game-actions button,.game-bottom select{pointer-events:auto}
+.mobile-only{display:none!important}
+#world-canvas{touch-action:none}
+.rpg-touch-stick{position:fixed;z-index:12;width:100px;height:100px;border:2px solid #fff1cf80;background:#173a3e33;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.rpg-touch-stick span{position:absolute;left:50%;top:50%;width:38px;height:38px;border:2px solid #fff1cfaa;border-radius:50%;background:#d7ba8066;transform:translate(-50%,-50%)}
+.rotate-dialog{position:fixed;inset:0;margin:auto;padding:1.4rem;width:min(90vw,360px);color:#fff1cf;text-align:center;background:#173a3eed;border:1px solid #d7ba80;border-radius:15px;z-index:20}
+.rotate-dialog::backdrop{background:#10252ce8}.rotate-dialog button{color:#fff1cf;border:1px solid #d7ba80;border-radius:8px;padding:.75rem 1.2rem}.rotate-phone{font-size:3rem;color:#ffe098}
+body.touch-rpg .mobile-only{display:flex!important}
+body.touch-rpg.in-game{overscroll-behavior:none}
+body.touch-rpg .game-screen{height:100dvh;width:100vw;touch-action:none}
+body.touch-rpg .game-hud{inset:max(5px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) auto max(6px,env(safe-area-inset-left));gap:4px}
+body.touch-rpg .game-hud-left{width:clamp(105px,19vw,170px);gap:3px}
+body.touch-rpg .location-panel{padding:4px 6px}
+body.touch-rpg .game-kicker{font-size:8px;letter-spacing:0}
+body.touch-rpg .location-panel h2{font-size:14px;margin:0}
+body.touch-rpg .location-panel p{font-size:10px;line-height:1.25}
+body.touch-rpg #terrain-label{display:none}
+body.touch-rpg .rpg-calendar{padding:3px 6px;gap:0}
+body.touch-rpg .rpg-calendar span,body.touch-rpg .rpg-save-status,body.touch-rpg .rpg-test-banner,body.touch-rpg .rpg-xp-event{font-size:9px;line-height:1.2;padding:3px 5px}
+body.touch-rpg .rpg-calendar strong{font-size:12px}
+body.touch-rpg .player-vitals{padding:4px 6px;gap:3px}
+body.touch-rpg .vital-row{font-size:10px;gap:1px 3px}
+body.touch-rpg .vital-bar{height:7px}
+body.touch-rpg .mobile-menu-toggle{pointer-events:auto;position:absolute;right:0;top:0;align-items:center;justify-content:center;min-height:44px;min-width:82px;border:1px solid #d7ba80;border-radius:8px;color:#fff1cf;font-size:14px;font-weight:700}
+body.touch-rpg .game-actions{display:none;position:absolute;top:48px;right:0;max-width:min(46vw,320px);max-height:calc(100dvh - 120px);overflow:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:5px;background:var(--ui-glass);border:1px solid #d7ba80;border-radius:8px;pointer-events:auto;touch-action:pan-y;z-index:14}
+body.touch-rpg .game-actions.mobile-open{display:grid}
+body.touch-rpg .game-actions button{font-size:11px;padding:4px;min-height:40px;white-space:normal}
+body.touch-rpg .game-bottom{bottom:max(3px,env(safe-area-inset-bottom));width:min(62vw,650px);padding:0;left:50%}
+body.touch-rpg .equipment-bar{gap:3px}
+body.touch-rpg .inventory-bar{gap:2px}
+body.touch-rpg .game-controls,body.touch-rpg .game-bottom .quick-food,body.touch-rpg .game-bottom .equipped-tool{display:none}
+body.touch-rpg .selected-item{font-size:9px;margin:1px 0}
+body.touch-rpg .active-tool-menu{gap:3px}
+body.touch-rpg .active-tool-menu label,body.touch-rpg .active-tool-menu select{font-size:11px;line-height:1.1}
+body.touch-rpg .active-tool-menu select{min-height:30px;padding:3px;max-width:160px}
+body.touch-rpg .mobile-action-controls{position:absolute;right:max(7px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));flex-direction:column;gap:5px;align-items:flex-end;z-index:10;pointer-events:none}
+body.touch-rpg .mobile-action-controls button{pointer-events:auto;touch-action:manipulation;color:#fff1cf;border:1px solid #d7ba80;border-radius:13px;min-height:44px;min-width:80px;padding:5px;font-size:11px;font-weight:700;text-shadow:0 1px 2px #102c30}
+body.touch-rpg #mobile-interact{min-height:60px;width:92px;background:#234c50a6!important}
+body.touch-rpg .interaction-prompt{bottom:calc(max(3px,env(safe-area-inset-bottom)) + min(5.7vw,59px) + 50px);max-width:58vw;white-space:normal;text-align:center;font-size:11px;padding:4px 7px}
+body.touch-rpg .game-message{top:max(6px,env(safe-area-inset-top));max-width:48vw;font-size:11px;padding:4px 7px}
+body.touch-rpg .dungeon-loot-panel{top:55px;right:max(6px,env(safe-area-inset-right));width:clamp(100px,17vw,155px);max-height:28dvh;font-size:10px;padding:4px 6px;touch-action:pan-y}
+body.touch-rpg .dungeon-loot-panel h3{font-size:11px}
+body.touch-rpg .dungeon-hud-times{gap:1px;padding:2px 0}
+body.touch-rpg .dungeon-discard{font-size:10px;min-height:30px}
+body.touch-rpg .combat-status,body.touch-rpg .work-progress{top:45px;width:min(42vw,250px);font-size:11px;padding:4px;gap:2px}
+body.touch-rpg .game-dialog,body.touch-rpg .quest-celebration{max-height:calc(100dvh - 12px);max-width:calc(100vw - 20px);padding:10px;overscroll-behavior:contain;touch-action:pan-y}
+body.touch-rpg .game-dialog button:not(.inventory-slot):not(.gear-slot):not(.bank-slot){min-height:38px;touch-action:manipulation}
+body.touch-rpg .game-dialog h2{font-size:1.2rem}
+body.touch-rpg .game-dialog .inventory-header{position:sticky;top:-10px;background:#173a3ebf;padding:5px 0;z-index:4}
+body.touch-rpg .inventory-slot,body.touch-rpg .gear-slot,body.touch-rpg .bank-slot{-webkit-touch-callout:none;user-select:none}
+body.touch-rpg .game-dialog .inventory-grid{grid-template-columns:repeat(10,minmax(0,1fr))}
+body.touch-rpg .game-dialog .equipment-layout{grid-template-columns:1fr .6fr 1fr}
+body.touch-rpg .game-dialog .equipment-portrait{display:block}
+body.touch-rpg #fishing-left,body.touch-rpg #fishing-right{touch-action:none!important;min-height:50px;min-width:90px}
+body.touch-rpg .game-dialog select,body.touch-rpg .game-dialog input:not([type=range]):not([type=checkbox]){font-size:16px}
+body.touch-rpg .game-dialog .rpg-item-context{z-index:25}
+@media (orientation:landscape) and (max-height:520px){body.touch-rpg .home{min-height:100dvh;padding:10px;gap:6px;justify-content:center}body.touch-rpg h1{font-size:clamp(2.3rem,8vh,4.4rem)}body.touch-rpg .subtitle{margin:4px 0;font-size:1rem}body.touch-rpg .menu-area{padding:0}body.touch-rpg .menu-card{padding:8px 14px;max-width:250px}body.touch-rpg .menu-caption{margin:0;font-size:.85rem}body.touch-rpg .menu-button{padding:.45rem;margin:.35rem 0}body.touch-rpg .portrait{position:static;width:min(15vw,140px)}body.touch-rpg footer{font-size:10px}}

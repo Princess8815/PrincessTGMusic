@@ -1,5 +1,5 @@
 import {ItemTooltip,statSections,appendStatSection} from "./equipment-stats.js";
-import {ItemContextMenu} from "./item-context-menu.js";
+import {ItemContextMenu,bindTouchContext} from "./item-context-menu.js";
 import {stackLimit} from "./item-stacking.js";
 import {HOTBAR_SLOTS,INVENTORY_MAX,INVENTORY_PAGE,inventoryPrice} from "./inventory-capacity.js";
 export {HOTBAR_SLOTS};
@@ -113,6 +113,7 @@ export class Inventory {
       actions.push({label:index<HOTBAR_SLOTS?"Move out of hotbar":"Move to hotbar",action:()=>this.moveHotbar(index)});
       this.contextMenu.bind(button,actions);
     }
+    if(!expanded&&slot)bindTouchContext(button);
     if(!expanded&&slot)button.addEventListener("contextmenu",event=>{event.preventDefault();if(this.isBusy?.())return;this.open();this.inspect(index);const target=this.grid.querySelector('[data-slot-index="'+index+'"]');if(target)this.contextMenu.open(target,[{label:"Move out of hotbar",action:()=>this.moveHotbar(index)}],null,event.clientX,event.clientY);});
     return button;
   }
