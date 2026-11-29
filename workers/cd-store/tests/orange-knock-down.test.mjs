@@ -308,9 +308,9 @@ test("tightened allowances still permit sampled wins and enforce game over after
  for(const [l,route] of Object.entries(solutions)){
   const map=designMap(builtInOrangeDesign(Number(l)));let s=initialOrange(42);s.level=Number(l);s.levelMap=map;s.board=boardFromMap(map);
   for(const shot of route){const result=applyOrange(s,{kind:"shot",shot},()=>.99);assert.ok(result.applied);s=result.state;}
-  assert.equal(s.board.won,true);
+  assert.equal(s.board.won,true, "Sampled solution failed at level "+l);
   s.board=boardFromMap(map);for(let i=0;i<map.shots;i++){const q=applyOrange(s,{kind:"shot",shot:{type:"marina",angle:-20,power:1}},()=>.99);assert.ok(q.applied);s=q.state;}
-  assert.ok(orangeGameOver(s.board));assert.equal(applyOrange(s,{kind:"shot",shot:{type:"marina",angle:20,power:100}}).applied,false);
+  assert.ok(orangeGameOver(s.board),"Missed throws did not end level "+l);assert.equal(applyOrange(s,{kind:"shot",shot:{type:"marina",angle:20,power:100}}).applied,false,"Extra throw accepted at level "+l);
  }
 });
 
