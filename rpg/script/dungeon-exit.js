@@ -6,7 +6,7 @@ export function abandonDungeon(game){
  game.dungeonLoot=[];game.dungeonRunRewards=[];game.dungeonCleared=false;
  cancelDungeonRun(game);
  game.combat.clearEncounter();game.workQueue.cancel("");game.clearKeys();
- const destination=moveThroughPortal(game.world,game.player,{target:"outside"});
+ const destination=moveThroughPortal(game.world,game.player,{target:game.scene.id==="rat-cellar"?"townhall":"outside"});
  game.player.attackAnim=null;game.location.textContent=destination.name;
  return true;
 }
