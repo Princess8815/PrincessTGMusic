@@ -20,30 +20,27 @@ export function addMayorWorld(w,west,farmHeight){
  w.interiors[CELLAR]=createCellar(w);
 }
 export function createCellar(w){
- const width=25,height=29,grid=Array.from({length:height},()=>Array(width).fill("#"));
+ const width=25,height=31,grid=Array.from({length:height},()=>Array(width).fill("#"));
  const room=(x,y,ww,hh)=>{for(let j=y;j<y+hh;j++)for(let i=x;i<x+ww;i++)grid[j][i]=".";};
- // A winding route through rooms, with two side branches containing keys.
- room(9,23,7,5);room(3,17,7,5);room(15,17,7,5);room(9,11,7,5);room(3,5,7,5);room(15,5,7,5);room(10,1,5,3);
- room(11,20,2,4);room(9,19,7,2);room(18,15,2,3);room(12,14,7,2);
- room(6,9,2,9);room(7,12,3,2);room(15,12,5,2);room(18,9,2,4);room(12,3,2,3);room(7,5,12,2);
- const doors=[{id:"bronze-door",type:"rat-door",key:"bronze",x:12,y:22},{id:"iron-door",type:"rat-door",key:"iron",x:13,y:14},{id:"puzzle-door",type:"rat-door",puzzle:true,x:12,y:4}];
- // Make the three gates span their corridors; no alternate route past a gate.
- // Use a two-tile-wide entrance corridor but a single doorway at each choke.
- for(const [x,y] of [[11,22],[12,22],[12,4],[13,4]])grid[y][x]="#";
- grid[22][12]="#";grid[4][12]="#";
- // First key is in the entrance side room; second and puzzle beyond first.
- const objects=[...doors,{id:"bronze-key",type:"rat-key",key:"bronze",x:10,y:25},{id:"iron-key",type:"rat-key",key:"iron",x:5,y:19},{id:"cellar-riddle",type:"rat-puzzle",x:18,y:7}];
- const spawns=[[13,25],[5,20],[17,19],[11,12],[5,7],[20,7],[7,15]].map(([x,y],i)=>({id:"cellar-rat-"+i,monster:"cellar_rat",x,y}));
- spawns.push({id:"rat-king",monster:"rat_king",boss:true,x:12,y:2});
- const d=scene(CELLAR,"Mayor's Cellar · Easy",w,grid.map(r=>r.join("")),objects,[{x:12,y:27,target:"outside",label:"Leave cellar"}],{x:12,y:26});
+ room(9,25,7,5);room(3,25,6,3);room(7,26,3,1);room(12,23,1,2);
+ room(9,18,7,5);room(15,20,6,1);room(19,18,4,3);
+ room(4,18,6,1);room(2,17,5,3);room(12,16,1,2);
+ room(9,10,7,6);room(4,11,6,1);room(2,7,5,5);room(15,12,6,1);room(19,8,4,5);
+ room(12,7,1,3);room(8,1,9,6);
+ const doors=[{id:"bronze-door",type:"rat-door",key:"bronze",x:12,y:23},{id:"iron-door",type:"rat-door",key:"iron",x:12,y:16},{id:"puzzle-door",type:"rat-door",puzzle:true,x:12,y:7}];
+ for(const o of doors)grid[o.y][o.x]="#";
+ const objects=[...doors,{id:"bronze-key",type:"rat-key",key:"bronze",x:4,y:26},{id:"iron-key",type:"rat-key",key:"iron",x:3,y:18},{id:"cellar-riddle",type:"rat-puzzle",x:21,y:9}];
+ const spawns=[[13,27],[5,26],[11,20],[20,19],[4,17],[11,13],[4,9],[20,10]].map(([x,y],i)=>({id:"cellar-rat-"+i,monster:"cellar_rat",x,y}));
+ spawns.push({id:"rat-king",monster:"rat_king",boss:true,x:12,y:3});
+ const d=scene(CELLAR,"Mayor's Cellar · Easy",w,grid.map(r=>r.join("")),objects,[{x:12,y:29,target:"outside",label:"Leave cellar"}],{x:12,y:28});
  return {...d,dungeon:true,elevation:-1,enemySpawns:spawns,baseTiles:[...d.tiles],originalObjects:structuredClone(objects)};
 }
 export function resetRatCellar(g){const d=g.world.interiors[CELLAR];d.tiles=[...d.baseTiles];d.objects=structuredClone(d.originalObjects);d.enemies=createEnemies(d,g.world.monsters);g.ratRun={keys:new Set(),solved:false};g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);}
 export function ratTalk(g,npc){
  const q=g.ratQuest,h=g.dialogueHUD,c=g.player.character;
- const intro=!q.introduced;q.introduced=true;
+ const intro=!q.introduced;
  const greeting=q.stage===0?(intro?"I'm Mayor Maribel. You must be "+c.pronouns+" "+c.name+"! You look new around here. Can I get your help with something?":"Can I get your help with something?"):q.stage===1?"I have a rat problem in my cellar. It's a bit of a mess. Can you clear it?":q.stage===2?"You cleared my cellar! Thank you so much. Please accept this combat experience lamp.":"Thank you again! The medium cellar is unlocked, but is not available yet.";
- if(!h.open(npc,{greeting}))return;
+ if(!h.open(npc,{greeting}))return;q.introduced=true;
  const buttons=entries=>{h.choices.replaceChildren(...entries.map(([label,fn])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;}));};
  const goodbye=()=>h.close();
  if(q.stage===0)buttons([["Yes",()=>{q.stage=1;h.say("I have a rat problem in my cellar. It's a bit of a mess. Can you clear it?");buttons([["I'll take care of it.",goodbye]]);g.renderQuest();}],["No",()=>{h.say("I'm sorry to bother you. Have a good day!");buttons([["Goodbye",goodbye]]);} ]]);
@@ -57,7 +54,7 @@ export function interactRatObject(g,o){
  if(o.type==="rat-puzzle"){
   const h=g.dialogueHUD,npc={name:"Cellar lock",role:"Puzzle",skin:"#888888"};
   if(!h.open(npc,{greeting:"I have teeth but cannot bite. What am I?"}))return;
-  h.choices.replaceChildren(...["A comb","A rat","A candle"].map(answer=>{const b=document.createElement("button");b.type="button";b.textContent=answer;b.onclick=()=>{if(answer==="A comb"){run.solved=true;o.collected=true;h.say("Correct! The puzzle lock clicks.");}else h.say("Not quite. Try again.");};return b;}));return;
+  h.choices.replaceChildren(...["A comb","A rat","A candle"].map(answer=>{const b=document.createElement("button");b.type="button";b.textContent=answer;b.onclick=()=>{if(answer==="A comb"){run.solved=true;o.collected=true;h.say("Correct! The puzzle lock clicks.");h.choices.replaceChildren();const done=document.createElement("button");done.type="button";done.textContent="Continue";done.onclick=()=>h.close();h.choices.append(done);}else h.say("Not quite. Try again.");};return b;}));return;
  }
  if(o.type==="rat-door"){
   if(o.puzzle?!run.solved:!run.keys.has(o.key)){g.notify(o.puzzle?"Solve the cellar riddle first.":"Find the "+o.key+" key.");return;}
