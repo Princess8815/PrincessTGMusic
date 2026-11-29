@@ -103,6 +103,7 @@ async function api(body) {
   const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken, ...body }) });
   const data = await response.json();
+  if (response.status === 404) throw Error("Rated Checkers is not deployed on the Worker yet. Local practice is available.");
   if (!response.ok) throw Error(data.error || "Checkers service unavailable.");
   if (auth.currentUser?.uid !== user.uid) throw Error("Account changed.");
   return data;
@@ -175,10 +176,11 @@ onAuthStateChanged(auth, async user => {
   remote = null; ratings = initialRatings(); busy = false;
   if (mode === "rated") { game = initialCheckers(); started = false; mode = "pvp"; }
   render();
+  $("service-status").textContent = "";
   if (!user?.emailVerified || usingLocalFirebaseEmulators) return;
   try {
     const data = await api({ action: "state" });
     if (currentEpoch === epoch && !busy && !remote) { remote = data; ratings = data.ratings; render(); }
-  } catch (error) { if (currentEpoch === epoch) message(error.message); }
+  } catch (error) { if (currentEpoch === epoch) $("service-status").textContent = error.message; }
 });
 render();
