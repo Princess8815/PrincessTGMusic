@@ -1,3 +1,4 @@
+import {mountSongAudio} from "./admin-song-audio.js";
 import {publicError,withErrorCode} from "./site-errors.js";
 import {songAlbums,albumRecordMap,fillAlbumSelectors,validatedAlbums,membershipFields,releaseForAlbums} from "./song-albums.js";
 
@@ -152,6 +153,7 @@ form.addEventListener("reset", () => {
   });
 
   if (!allowed) return;
+  const songAudio=mountSongAudio(form,titleInput);
 
   let allowedAlbums = [];
 
@@ -428,7 +430,9 @@ if (translation.length > 100000) {
       // CREATE NEW SONG OBJECT
       // ====================================
 
+      const audioFields=await songAudio.prepare(title,pageId);
       const newSong = {
+        ...audioFields,
         title,
         pageId,
         description,
