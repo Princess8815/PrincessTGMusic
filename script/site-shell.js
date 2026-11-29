@@ -183,6 +183,7 @@ const GROUPS=[
     ["Surveys","pages/research-surveys.html","docs"]]},
   {title:"Productivity",links:[
     ["PrincessTG Docs","pages/docs.html","docs"],
+    ["PTG Map Editor","pages/map-editor.html","docs"],
     ["Public Doc Board","pages/docs-board.html","docs"]]},
   {title:"Wellness",links:[
     ["Health Tracker","pages/health.html","health"]]},
