@@ -16,3 +16,7 @@ Example:
 For RPG conversion: use grid names and coordinate paths as stable area identifiers, translate terrain to the RPG's tile alphabet, use labels/notes/entities to define buildings and NPCs, and interpret explicit exit destinations and walkability. Ask before inventing ambiguous connections or scale. The editor does not change live RPG content.
 
 A memberOnly:true cell marks that area and its descendants as paid-member-only in the blueprint; omitted means no additional restriction. The editor shows an amber dashed border. Runtime access enforcement must be implemented separately.
+
+## Special and navigation
+
+The editor calls the legacy memberOnly field Special so it can be used for arbitrary design purposes. Checking it marks all cells of every attached descendant grid. Clearing one cell clears its descendants and ancestor flags while retaining its siblings. Gold glow denotes a fully marked cell; dashed gold denotes a cell with marked descendants. Existing memberOnly files are expanded on import. For RPG conversion, interpret Special as membership-required only when specified by the designer. Use the adjacent parent-cell arrows to move between existing sibling grids. On the canvas, Alt+arrow navigates sibling grids, as do ordinary arrow keys when no cell is selected; ordinary arrows otherwise move selection within the current grid.
