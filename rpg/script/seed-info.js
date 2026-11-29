@@ -7,7 +7,7 @@ export function applySeedInfo(items,crops){
 }
 export function seedGrowthText(item){
  const d=item?.growingInfo;if(!d)return "";
- return d.days+" in-game day"+(d.days===1?"":"s")+" (water daily)";
+ return d.days+" day"+(d.days===1?"":"s")+" (water daily)";
 }
 export function seedDescription(item){
  const d=item?.growingInfo;if(!d)return "";
