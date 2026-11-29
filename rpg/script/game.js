@@ -76,8 +76,9 @@ export class VillageGame {
     this.saveOptions=document.getElementById("rpg-save-options");
     this.resetButton=document.getElementById("rpg-reset-account");
     this.resetButton.addEventListener("click",()=>void this.resetProgress());
-    document.getElementById("rpg-save-now").addEventListener("click",()=>void this.saves?.save());
-    document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.active){this.workQueue.cancel("Production stopped: game hidden.");void this.saves?.save();}});
+    document.getElementById("rpg-save-now").addEventListener("click",()=>void this.saves?.flush());
+    document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.active)this.workQueue.cancel("Production stopped: game hidden.");});
+    window.addEventListener("beforeunload",event=>{if(this.active&&this.saves?.hasUnsavedProgress()){event.preventDefault();event.returnValue="";}});
     this.inventoryDialog=document.getElementById("inventory-dialog");
     this.skillsDialog=document.getElementById("skills-dialog");
     this.adminTest=new AdminTestMode(this);
@@ -161,13 +162,19 @@ export class VillageGame {
       if(this.active) {this.loadingMessage.textContent="Could not load village or saved progress. Try again.";this.retry.hidden=false;}
     }finally{this.entering=false;}
   }
-  leave() {
+  async leave() {
+    if(this.leaving)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     if(this.world&&this.player&&this.scene?.dungeon){this.notify("Leave the dungeon through its entrance first.");return;}
     if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
     this.workQueue.cancel("");
-    if(this.world){void this.saves?.save();this.saves?.stop();}
+    if(this.world&&this.saves){
+      this.leaving=true;this.clearKeys();const exit=document.getElementById("exit-game");exit.disabled=true;this.saves.stop();
+      try{if(!await this.saves.flush()){this.notify("Could not save. You are still in the game; retry before leaving.");this.saves.start();return;}}
+      catch(error){console.error("Save before logout failed",error);this.notify("Could not save. Retry before leaving.");this.saves.start();return;}
+      finally{this.leaving=false;exit.disabled=false;}
+    }
     this.saveOptions.hidden=true;
     this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
@@ -185,7 +192,7 @@ export class VillageGame {
     if(ok)location.reload();else this.resetButton.disabled=false;
   }
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
-  paused() { return Boolean(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
@@ -221,7 +228,7 @@ export class VillageGame {
     this.audio.playEffect("select");
   }
   keyDown(event) {
-    if(!this.active||!this.world||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
+    if(!this.active||!this.world||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
     const key=event.key.toLowerCase(),action=this.controls.action(key);
     const panels={messages:["messages-dialog",()=>this.messages.toggle()],map:["map-dialog",()=>this.mapHUD.toggle()],skills:["skills-dialog",()=>this.toggleSkills()],inventory:["inventory-dialog",()=>this.toggleInventory()]};
@@ -249,7 +256,7 @@ export class VillageGame {
     this.player.mapId="house";this.player.x=(bed.x+bed.width+.5)*home.tileSize;this.player.y=(bed.y+bed.height-1+.5)*home.tileSize;this.player.facing="down";this.player.moving=false;
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.location.textContent=home.name;
     this.notify(lostDungeon?"Dungeon run lost. All newly collected dungeon loot is gone; your original belongings are safe.":reason==="death"?"You were defeated and woke at 6 AM. Your items are safe.":reason==="sleep"?"Good morning! Stamina fully restored.":reason==="exhaustion"?"You ran out of stamina and passed out. Woke at 6 AM with "+this.player.stats.stamina+" stamina.":"You passed out at 2 AM. Woke at 6 AM with "+this.player.stats.stamina+" stamina.");
-    this.audio.playEffect("interact");if(reason==="death")void this.saves?.saveDeath(penalty);else void this.saves?.save();
+    this.audio.playEffect("interact");if(reason==="death")void this.saves?.saveDeath(penalty);
   }
   get scene(){return sceneFor(this.world,this.player?.mapId);}
   interact() {

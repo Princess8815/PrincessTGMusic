@@ -47,7 +47,7 @@ export class LifeSkills{
   this.position=clamp(this.position+Math.sign(delta)*Math.min(Math.abs(delta),speed*dt),.025,.975);
   this.zone.style.width=this.width*100+"%";this.zone.style.left=(this.center-this.width/2)*100+"%";this.marker.style.left=this.position*100+"%";
   const inside=Math.abs(this.position-this.center)<=this.width/2;this.progressValue=clamp(this.progressValue+dt*(inside?1/d.catchSeconds:-1/d.escapeSeconds),0,1);this.progress.value=this.progressValue;
-  if(this.progressValue>=1){const g=this.game,ok=g.inventory.add(d.raw,1);if(ok){g.gainXp("fishing",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");void(async()=>{await g.saves?.pending;await g.saves?.save();})();}g.notify(ok?"Caught "+g.world.items[d.raw].name+"!":"Inventory full; fish released.");this.dialog.close();return;}
+  if(this.progressValue>=1){const g=this.game,ok=g.inventory.add(d.raw,1);if(ok){g.gainXp("fishing",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");}g.notify(ok?"Caught "+g.world.items[d.raw].name+"!":"Inventory full; fish released.");this.dialog.close();return;}
   if(this.progressValue<=0){this.game.notify("The fish escaped.");this.dialog.close();return;}
   this.frame=requestAnimationFrame(t=>this.animate(t));
  }

@@ -9,7 +9,7 @@ export function enterDungeonRun(game,destination){
   if(!game.active||game.scene?.id!==id)return;
   game.dungeonTutorialSeen=true;
   beginDungeonRun(game,id);
-  void (async()=>{await game.saves?.pending;await game.saves?.save();})();
+  
  };
  if(!hud.open({name:"Discovering Dungeons",heading:"Your first dungeon",empty:""},"dungeon-tutorial",start)){beginDungeonRun(game,id);return;}
  const content=hud.content,wrap=document.createElement("section");wrap.className="dungeon-tutorial";

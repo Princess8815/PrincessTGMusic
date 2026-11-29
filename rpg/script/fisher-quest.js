@@ -58,7 +58,7 @@ export function clearDungeon(g){
  g.player.attackAnim=null;g.location.textContent=destination.name;
  g.notify("LEVEL CLEAR! "+name+" completed.");g.audio.playEffect("play");
  showDungeonResults(g,name,results,timing);
- void (async()=>{await g.saves?.pending;await g.saves?.save();})();
+ 
 }
 export function exitDungeon(g){
  if(!g.dungeonCleared&&g.dungeonLoot?.length&&!confirm("Leave before defeating the boss? Unbanked dungeon loot will be lost."))return false;
@@ -93,7 +93,7 @@ export function completeFisherQuest(g){
  {item:"fishing_rod",label:"Fishing Rod ×1",detail:alreadyEquipped?"Added to your inventory":"Equipped in your fishing tool slot"},
  {icon:"🎣",label:"Fishing unlocked",detail:"You can now fish in suitable waters."}
  ]});
- void (async()=>{await g.saves?.pending;await g.saves?.save();})();
+ 
  return true;
 }
 export function repairRod(g){if(g.fisherQuest.stage!==4||!g.inventory.count("broken_fishing_rod"))return false;if(!g.inventory.exchange([{id:"broken_fishing_rod",quantity:1}],[{id:"repaired_fishing_rod",quantity:1}]))return false;g.fisherQuest.stage=5;g.notify("Repaired fishing rod. Return to Old Fin.");g.renderQuest();return true;}

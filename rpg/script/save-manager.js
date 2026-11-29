@@ -9,16 +9,17 @@ export const TEST_REENTER_KEY="axolotl-rpg:admin-test-reenter-v1";
 export const TEST_START_COINS=1000000;
 export function testSaveKey(uid,emulator){return "axolotl-rpg:admin-test-save-v1:"+(emulator?"emulator:":"live:")+uid;}
 import {isLocalPreview,getLocalFirebaseMode} from "../../script/firebase-mode.js";
-export const AUTOSAVE_MS=30000;
+export const AUTOSAVE_MS=5*60*1000;
+export const DEFEAT_RETRY_MS=30000;
 export function saveErrorMessage(error,emulator=false){
  const code=String(error?.code??"").replace(/^firestore\//,"");
  if(code==="permission-denied")return emulator?"Save denied by emulator. See console for validation details.":"Save rejected by Firestore. See console for validation details.";
  if(code==="unauthenticated")return "Save failed: account authentication expired. Check your sign-in.";
  if(code==="invalid-argument")return "Save data rejected (invalid argument). See browser console.";
  if(code==="resource-exhausted")return "Save unavailable: Firebase quota or resource limit. Retrying.";
- if(code==="unavailable"||code==="deadline-exceeded")return "Save connection unavailable. Retrying in 30 seconds.";
+ if(code==="unavailable"||code==="deadline-exceeded")return "Save connection unavailable. Retry with Save now or next autosave.";
  if(error?.name==="QuotaExceededError")return "Browser storage is full. Free space before saving.";
- return "Save failed"+(code?" ("+code+")":"")+". Retrying in 30 seconds.";
+ return "Save failed"+(code?" ("+code+")":"")+". Retry with Save now or next autosave.";
 }
 const GUEST_KEY="axolotl-rpg:guest-save-v1";
 const LIVE_ORIGINS=new Set(["https://princesstgcreations.pages.dev","https://princesstg-creations.com"]);
@@ -84,9 +85,10 @@ export class SaveManager{
   }
   start(){
     if(this.timer!==null||this.blocked)return;
-    this.timer=setInterval(()=>{if(this.game.active)void this.save();},AUTOSAVE_MS);
+    this.timer=setInterval(()=>{if(this.game.active&&!this.game.leaving&&!this.deathPending)void this.save();},AUTOSAVE_MS);
+    this.defeatTimer=setInterval(()=>{if(this.game.active&&this.deathPending&&!this.pending&&!this.blocked)void this.save();},DEFEAT_RETRY_MS);
   }
-  stop(){if(this.timer!==null)clearInterval(this.timer);this.timer=null;}
+  stop(){if(this.timer!==null)clearInterval(this.timer);if(this.defeatTimer!=null)clearInterval(this.defeatTimer);this.timer=null;this.defeatTimer=null;}
   async buyTestGroveCollectible(){
     if(!this.testMode||!this.game.player.paidMembership||this.blocked||this.resetting||this.bankPending||this.deathPending)return "Test purchase unavailable.";
     if(this.game.testGroveOwned)return "Already owned in test mode.";
@@ -156,8 +158,8 @@ export class SaveManager{
   }
   async saveDeath(penalty){
     if(this.deathPending)return this.save();
-    if(penalty<=0){this.game.notify("No Star Coins lost: safe village or non-dungeon interior.");await this.pending;return this.save();}
-    if(!this.deathDebitAllowed){this.game.notify("Guest or protected preview: no Star Coins deducted (would lose "+penalty+").");await this.pending;return this.save();}
+    if(penalty<=0){this.game.notify("No Star Coins lost: safe village or non-dungeon interior.");return true;}
+    if(!this.deathDebitAllowed){this.game.notify("Guest or protected preview: no Star Coins deducted (would lose "+penalty+").");return true;}
     this.game.notify("Defeat penalty: up to "+penalty+" "+(this.testMode||this.emulator?"test ":"")+"Star Coins. Saving…");
     this.deathPending={amount:Math.min(50,Math.max(0,Math.floor(penalty)))};
     this.message("Saving defeat and Star Coin loss…");await this.pending;return this.save();
@@ -194,6 +196,12 @@ export class SaveManager{
       localStorage.setItem(GUEST_KEY,JSON.stringify({version:1,revision,state,updatedAt:Date.now()}));
     }
     this.revision=revision;return loss;
+  }
+  hasUnsavedProgress(){return Boolean(this.game.world&&this.game.player&&(this.deathPending||JSON.stringify(captureSave(this.game))!==this.last));}
+  async flush(){
+    // An earlier in-flight autosave may contain an older snapshot. Capture again after it finishes.
+    if(this.pending)await this.pending;
+    return this.save();
   }
   save(){
     if(this.blocked||this.resetting||this.bankPending||!this.game.world||!this.game.player)return Promise.resolve(false);

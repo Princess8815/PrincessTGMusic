@@ -10,7 +10,7 @@ export function openJobs(g){
   if(j.completed>=5){ask.textContent="That's all the work I have today. Come back tomorrow.";content.append(p,ask);return;}
   ask.textContent="Job "+(j.completed+1)+"/5: Bring "+d.quantity+" "+item.name+" · Reward: "+d.pay+" village coins.";
   b.textContent="Complete job ("+g.inventory.count(d.id)+"/"+d.quantity+")";b.disabled=g.inventory.count(d.id)<d.quantity;
-  b.onclick=()=>{if(!g.inventory.exchange([{id:d.id,quantity:d.quantity}],[{id:"coin",quantity:d.pay}])){g.notify("You need the resources and room for the coins.");return;}j.completed++;j.index=(j.index+1)%JOBS.length;g.audio.playEffect("pickup");g.notify("Job complete! +"+d.pay+" village coins.");void(async()=>{await g.saves?.pending;await g.saves?.save();})();draw();};
+  b.onclick=()=>{if(!g.inventory.exchange([{id:d.id,quantity:d.quantity}],[{id:"coin",quantity:d.pay}])){g.notify("You need the resources and room for the coins.");return;}j.completed++;j.index=(j.index+1)%JOBS.length;g.audio.playEffect("pickup");g.notify("Job complete! +"+d.pay+" village coins.");draw();};
   content.append(p,ask,b);
  }draw();
 }

@@ -17,7 +17,7 @@ export function renderGeneralStore(g,content,stockLeft,buyItem,shopDay){
  const left=side("Your inventory · Sell"),right=side("Store inventory · Buy");
  function draw(){wallet.textContent="Village coins: "+g.inventory.count("coin").toLocaleString()+" · Stock resets at 6 AM";left.replaceChildren();right.replaceChildren();
   const amount=(max)=>Math.min(max,qty.value==="all"?max:Number(qty.value));
-  const finish=msg=>{status.textContent=msg;g.notify(msg);g.audio.playEffect("select");draw();void(async()=>{await g.saves?.pending;await g.saves?.save();})();};
+  const finish=msg=>{status.textContent=msg;g.notify(msg);g.audio.playEffect("select");draw();};
   for(const [index,s] of g.inventory.slots.slice(0,g.inventory.unlockedSlots).entries()){
    if(!s){const empty=document.createElement("span");empty.className="trade-empty";empty.textContent="—";left.append(empty);continue;}
    const item=g.world.items[s.id],price=sellPrice(s.id,item);

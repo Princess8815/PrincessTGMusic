@@ -14,19 +14,18 @@ export function openRewardChest(game){
  const content=hud.content,status=document.createElement("p");status.setAttribute("role","status");
  const entries=document.createElement("div"),intro=document.createElement("p");intro.textContent="Dungeon loot that does not fit in your bank is stored here. Withdraw only; deposits are not allowed.";
  const all=document.createElement("button");all.type="button";all.className="inventory-close";all.textContent="Withdraw all that fits";
- const persist=async()=>{await game.saves?.pending;await game.saves?.save();};
  function draw(){
   const rows=chestEntries(game);all.disabled=!rows.length;
   entries.replaceChildren(...rows.map(([id,n])=>{
    const row=document.createElement("div");row.className="reward-chest-row";
    const item=game.world.items[id],label=document.createElement("span");label.textContent=item.name+" × "+n.toLocaleString();
-   const take=amount=>{const qty=withdrawReward(game,id,amount);status.textContent=qty?"Withdrew "+qty+" × "+item.name:"No inventory space for "+item.name;draw();if(qty)void persist();};
+   const take=amount=>{const qty=withdrawReward(game,id,amount);status.textContent=qty?"Withdrew "+qty+" × "+item.name:"No inventory space for "+item.name;draw();};
    const one=document.createElement("button"),many=document.createElement("button");for(const button of [one,many]){button.type="button";button.className="inventory-close";}
    one.textContent="Take 1";many.textContent="Take all";one.onclick=()=>take(1);many.onclick=()=>take(Infinity);
    row.append(label,one,many);return row;
   }));
   if(!rows.length){const empty=document.createElement("p");empty.textContent="Your reward chest is empty.";entries.append(empty);}
  }
- all.onclick=()=>{let total=0;for(const [id] of chestEntries(game))total+=withdrawReward(game,id);status.textContent=total?"Withdrew "+total+" items.":"No items fit in your inventory.";draw();if(total)void persist();};
+ all.onclick=()=>{let total=0;for(const [id] of chestEntries(game))total+=withdrawReward(game,id);status.textContent=total?"Withdrew "+total+" items.":"No items fit in your inventory.";draw();};
  content.replaceChildren(intro,all,entries,status);draw();
 }

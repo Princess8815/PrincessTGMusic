@@ -36,7 +36,7 @@ export class WorkQueue{
   const j=this.job;if(!j)return;const g=this.game;
   if(g.player.x!==j.x||g.player.y!==j.y||g.player.mapId!==j.station){this.cancel("Production stopped: you moved.");return;}
   if(g.paused()){this.cancel("Production stopped.");return;}
-  if(j.questRepair){const reason=rodRestriction(g);if(reason){this.cancel(reason);return;}if(now-j.start<j.duration){if(now>=j.nextSound){g.audio.playEffect("anvil-strike");j.nextSound=now+650;}this.paint(now);return;}this.cancel("");if(repairRod(g)){g.audio.playEffect("pickup");void (async()=>{await g.saves?.pending;await g.saves?.save();})();}else g.notify("Unable to repair the rod.");return;}
+  if(j.questRepair){const reason=rodRestriction(g);if(reason){this.cancel(reason);return;}if(now-j.start<j.duration){if(now>=j.nextSound){g.audio.playEffect("anvil-strike");j.nextSound=now+650;}this.paint(now);return;}this.cancel("");if(repairRod(g)){g.audio.playEffect("pickup");}else g.notify("Unable to repair the rod.");return;}
   const reason=workRestriction(g,j.id,j.station);if(reason){this.cancel(reason);return;}
   if(now-j.start<j.duration){this.paint(now);return;}
   const result=produce(g,j.id,j.station);
