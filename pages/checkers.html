@@ -18,6 +18,23 @@
       <header class="chess-card">
         <div class="ck-header-actions">
           <a class="ck-back" href="board-games.html">← Back to Board Games</a>
+          <details class="ck-board-settings" id="ck-board-settings">
+            <summary>⚙ Board Settings</summary>
+            <div class="ck-settings-panel">
+              <h2>Board Settings</h2>
+              <button id="ck-piece-style" type="button" aria-pressed="true">Use regular pieces</button>
+              <button id="ck-flip" type="button" aria-pressed="false">↻ Flip board</button>
+              <details class="ck-color-settings">
+                <summary>Customize board colors</summary>
+                <div class="ck-color-fields">
+                  <label>Light squares <input id="ck-light" type="color" value="#f0d9b5"></label>
+                  <label>Dark squares <input id="ck-dark" type="color" value="#9870a8"></label>
+                  <button id="ck-reset-colors" type="button">Reset colors</button>
+                </div>
+              </details>
+              <button id="ck-close-settings" type="button">Close settings</button>
+            </div>
+          </details>
         </div>
         <h1>Axolotl Checkers <span class="game-beta">Beta</span></h1>
       </header>
@@ -75,23 +92,6 @@
           <p>Practice and spectator matches do not change ratings or award Star Coins.</p>
         </aside>
       </div>
-      <details class="ck-board-settings" id="ck-board-settings">
-        <summary>⚙ Board Settings</summary>
-        <div class="ck-settings-panel">
-          <h2>Board Settings</h2>
-          <button id="ck-piece-style" type="button" aria-pressed="true">Use regular pieces</button>
-          <button id="ck-flip" type="button" aria-pressed="false">↻ Flip board</button>
-          <details class="ck-color-settings">
-            <summary>Customize board colors</summary>
-            <div class="ck-color-fields">
-              <label>Light squares <input id="ck-light" type="color" value="#f0d9b5"></label>
-              <label>Dark squares <input id="ck-dark" type="color" value="#9870a8"></label>
-              <button id="ck-reset-colors" type="button">Reset colors</button>
-            </div>
-          </details>
-          <button id="ck-close-settings" type="button">Close settings</button>
-        </div>
-      </details>
     </main>
   </body>
 </html>
