@@ -33,8 +33,9 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
  const matches=el("select"),scan=el("button",{type:"button"},"Find existing audio"),preview=el("audio",{controls:true,preload:"none",hidden:true}),progress=el("progress",{max:100,value:0,hidden:true}),status=el("p",{className:"helper",role:"status"}),remove=el("button",{type:"button",hidden:!edit},"Remove stored audio");
  const label=(text,node)=>{const l=el("label",{},text+" ");l.append(node);return l;};
  panel.append(legend,el("p",{className:"helper"},"MP3 uploads unchanged. WAV converts locally; only the MP3 is uploaded. Save the song to attach the selected audio."),label("Audio file",file),label("WAV conversion quality",quality),scan,label("Existing audio",matches),preview,progress,status,remove);
- const actions=form.querySelector(".form-actions")||form.querySelector('button[type="submit"]')?.parentElement;
- form.insertBefore(panel,actions?.parentElement===form?actions:null);
+ form.prepend(panel);
+ panel.style.minWidth="0";
+ panel.style.gridColumn="1 / -1";
  let selected=null,objectUrl="",busy=false,seq=0,prepared=null;
  const message=t=>{status.textContent=t;};
  const lock=v=>{busy=v;for(const node of [file,quality,matches,scan,remove])node.disabled=v;};
@@ -56,7 +57,13 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
  }
  scan.onclick=()=>void refresh();
  matches.onchange=()=>{prepared=null;if(matches.value){file.value="";showPreview(audioLink(matches.value));}else showPreview(null);};
- file.onchange=()=>{prepared=null;const f=file.files[0];if(f){showPreview(null);objectUrl=URL.createObjectURL(f);preview.src=objectUrl;preview.hidden=false;message(f.name+" selected. Save to upload.");}};
+ file.onchange=()=>{prepared=null;const f=file.files[0];if(f){
+  const filenameTitle=f.name.replace(/\.(mp3|wav)$/i,"").trim();
+  if(filenameTitle&&(!edit||!titleInput.value.trim())){
+   titleInput.value=filenameTitle;
+   titleInput.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  showPreview(null);objectUrl=URL.createObjectURL(f);preview.src=objectUrl;preview.hidden=false;message(f.name+" selected. Save to upload.");}};
  quality.onchange=()=>{prepared=null;};
  form.addEventListener("reset",event=>{if(busy){event.preventDefault();return;}queueMicrotask(()=>reset());});
  async function prepare(title,id){
