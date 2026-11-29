@@ -173,7 +173,7 @@ export class VillageGame {
     }finally{this.entering=false;}
   }
   async leave() {
-    if(this.leaving||this.sleeping||this.dying)return;
+    if(this.leaving||this.sleeping||this.dying||this.dungeonVictoryPending)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon);
     if(inDungeon){if(!exitDungeon(this))return;}
@@ -203,7 +203,7 @@ export class VillageGame {
     if(ok)location.reload();else this.resetButton.disabled=false;
   }
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
-  paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
@@ -294,6 +294,7 @@ export class VillageGame {
   }
   get scene(){return sceneFor(this.world,this.player?.mapId);}
   interact() {
+    if(this.dying||this.dungeonVictoryPending)return;
     if(!this.player.character.name)return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
     this.workQueue.cancel("Production stopped.");
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
