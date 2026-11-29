@@ -7,17 +7,20 @@ const special=new Set(data.special);
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 const key=(x,y)=>x+","+y;
 // Flood exterior from the map edges; every remaining enclosed cell is Special too.
-export function enclosedSpecial(w,h,outline){
+export function enclosedSpecial(w,h,outline,seed=null){
  const outside=new Set(),queue=[];
  const add=(x,y)=>{const k=key(x,y);if(x<0||y<0||x>=w||y>=h||outline.has(k)||outside.has(k))return;outside.add(k);queue.push([x,y]);};
- for(let x=0;x<w;x++){add(x,0);add(x,h-1);}
- for(let y=0;y<h;y++){add(0,y);add(w-1,y);}
+ if(seed)add(...seed);else{
+  for(let x=0;x<w;x++){add(x,0);add(x,h-1);}
+  for(let y=0;y<h;y++){add(0,y);add(w-1,y);}
+ }
  for(let i=0;i<queue.length;i++)for(const [dx,dy] of dirs)add(queue[i][0]+dx,queue[i][1]+dy);
  const result=new Set(outline);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!outside.has(key(x,y)))result.add(key(x,y));
  return result;
 }
-export const memberRegions=enclosedSpecial(32,32,special);
+// The uploaded outline runs from the north edge to the east edge. Treat the world edge as its closure; Willowfin is on the free side.
+export const memberRegions=enclosedSpecial(32,32,special,[16,16]);
 export function regionInfo(x,y){
  const terrain=data.rows[y]?.[x];if(!terrain)return null;
  return {x,y,terrain,name:terrain==="c"?"Willowfin":names[terrain]+" "+x+","+y,memberOnly:memberRegions.has(key(x,y))};
