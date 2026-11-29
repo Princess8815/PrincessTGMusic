@@ -7,7 +7,7 @@ const endpoint = "https://princesstg-cd-store-live.transgirl1991.workers.dev/gam
 let game = initialCheckers(), ratings = initialRatings(), remote = null;
 let mode = "pvp", side = "b", level = 1, blackLevel = 1;
 let selected = null, started = false, busy = false, paused = false, timer = null, epoch = 0;
-let pieceStyle = "classic";
+let pieceStyle = "axolotl";
 let flipped = false;
 const bottomIsRed = () => (side === "r" && mode !== "pvp" && mode !== "bvb") !== flipped;
 $("flip").onclick = () => {
@@ -15,7 +15,7 @@ $("flip").onclick = () => {
   render();
 };
 try {
-  if (localStorage.getItem("ptg-checkers-piece-style") === "axolotl") pieceStyle = "axolotl";
+  if (localStorage.getItem("ptg-checkers-piece-style") === "classic") pieceStyle = "classic";
 } catch {
   // Storage is optional; the toggle still works in this session.
 }
@@ -36,6 +36,22 @@ $("piece-style").onclick = () => {
   pieceStyle = pieceStyle === "axolotl" ? "classic" : "axolotl";
   try { localStorage.setItem("ptg-checkers-piece-style", pieceStyle); } catch {}
   render();
+};
+$("close-settings").onclick = () => {
+  $("board-settings").open = false;
+  $("board-settings").querySelector("summary").focus();
+};
+$("board-settings").addEventListener("keydown", event => {
+  if (event.key === "Escape" && $("board-settings").open) {
+    $("board-settings").open = false;
+    $("board-settings").querySelector("summary").focus();
+  }
+});
+$("reset-colors").onclick = () => {
+  for (const id of ["light", "dark"]) {
+    $(id).value = $(id).defaultValue;
+    $(id).dispatchEvent(new Event("input"));
+  }
 };
 const message = text => { $("message").textContent = text; };
 for (const id of ["level", "black-level"]) {
