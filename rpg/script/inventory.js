@@ -1,4 +1,5 @@
 import {ItemTooltip,statSections,appendStatSection} from "./equipment-stats.js";
+import {seedDescription} from "./seed-info.js";
 import {ItemContextMenu,bindTouchContext} from "./item-context-menu.js";
 import {stackLimit} from "./item-stacking.js";
 import {HOTBAR_SLOTS,INVENTORY_MAX,INVENTORY_PAGE,inventoryPrice} from "./inventory-capacity.js";
@@ -104,7 +105,7 @@ export class Inventory {
       button.append(icon,count);
     }
     const description=this.describe(index);
-    if(!expanded||!slot)button.title=description;if(expanded&&slot)this.tooltip.bind(button,this.items[slot.id],slot.quantity);button.setAttribute("aria-label","Slot "+(index+1)+": "+description);
+    const seed=slot?seedDescription(this.items[slot.id]):"";if(!expanded||!slot)button.title=description+(seed?"\n"+seed:"");if(expanded&&slot)this.tooltip.bind(button,this.items[slot.id],slot.quantity);button.setAttribute("aria-label","Slot "+(index+1)+": "+description+(seed?"\n"+seed:""));
     button.addEventListener("click",()=>expanded?this.inspect(index):this.select(index));
     if(expanded&&slot){
       const item=this.items[slot.id],actions=[];

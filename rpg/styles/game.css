@@ -244,3 +244,6 @@ body.in-game { overflow:hidden; }
 #fishing-meter{height:48px;overflow:hidden}#fishing-zone{border:2px solid #b3f8a8;box-sizing:border-box;background:#71c67788;border-radius:5px}#fishing-marker{width:30px;background:none;display:grid;place-items:center;font-size:26px;z-index:1}#fishing-progress{width:100%;accent-color:#75c87d;height:18px}.fishing-controls{display:flex;justify-content:center;gap:.8rem;margin-top:.65rem}.fishing-controls button{touch-action:none;min-width:70px;padding:.75rem;font-size:1.3rem;background:#28585b;color:#fff1cf;border:1px solid #d7ba80;border-radius:8px}
 
 .active-tool-menu{display:flex;justify-content:center;align-items:center;gap:.75rem;flex-wrap:wrap}.active-tool-menu label{font-size:.75rem;color:#e8cb91}.active-tool-menu select{max-width:160px;background:#102c30;color:#fff1cf;border:1px solid #72968b;border-radius:5px;padding:.25rem;font-size:.75rem}
+
+/* Seed info stays legible in the tooltip and on touch store tiles. */
+.rpg-stat-section dd{white-space:normal;overflow-wrap:anywhere;max-width:160px}.trade-tile[aria-disabled=true]{opacity:.65;cursor:not-allowed}.trade-tile .seed-growth-summary{color:#d3edb5;font-size:.67rem;line-height:1.25}.rpg-item-tooltip{background:#0e272cef}

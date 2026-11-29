@@ -1,4 +1,5 @@
 import {STAT_LABELS,statKeys} from "./item-stats.js";
+import {seedGrowthText} from "./seed-info.js";
 export const COMBAT_GROUPS=[
  ["Attack bonuses",["stabAttack","slashAttack","crushAttack","magicAttack","rangedAttack"]],
  ["Defense bonuses",["stabDefense","slashDefense","crushDefense","magicDefense","rangedDefense"]],
@@ -19,6 +20,7 @@ export function statSections(item){
  const keys=statKeys(item),sections=[];
  for(const [name,group] of COMBAT_GROUPS){const fields=group.filter(k=>keys.includes(k));if(fields.length)sections.push({name,fields:fields.map(k=>[k,STAT_SHORT[k],item[k]??0])});}
  if(Number.isInteger(item?.heal)&&item.heal>0)sections.push({name:"Food",fields:[["heal","Health restored",item.heal]]});
+ if(item?.growingInfo){const d=item.growingInfo;sections.push({name:"Growing information",fields:[["growth","Growth time",seedGrowthText(item)],["farmingLevel","Farming level",d.level],["seasons","Seasons",d.seasons.join(", ")]]});}
  const other=keys.filter(k=>!COMBAT_KEYS.includes(k));if(other.length)sections.push({name:"Properties",fields:other.map(k=>[k,STAT_LABELS[k],item[k]??0])});
  return sections;
 }
