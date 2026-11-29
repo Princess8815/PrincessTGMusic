@@ -8,6 +8,12 @@ let game = initialCheckers(), ratings = initialRatings(), remote = null;
 let mode = "pvp", side = "b", level = 1, blackLevel = 1;
 let selected = null, started = false, busy = false, paused = false, timer = null, epoch = 0;
 let pieceStyle = "classic";
+let flipped = false;
+const bottomIsRed = () => (side === "r" && mode !== "pvp" && mode !== "bvb") !== flipped;
+$("flip").onclick = () => {
+  flipped = !flipped;
+  render();
+};
 try {
   if (localStorage.getItem("ptg-checkers-piece-style") === "axolotl") pieceStyle = "axolotl";
 } catch {
@@ -40,11 +46,13 @@ function humanTurn() {
 }
 function render() {
   updatePieceLabels();
+  $("flip").setAttribute("aria-pressed", String(flipped));
+  $("flip").title = name(bottomIsRed() ? "r" : "b") + " is at the bottom";
   const board = $("board");
   const legal = moves(game);
   board.replaceChildren();
   for (let j = 0; j < 64; j++) {
-    const i = side === "r" && mode !== "pvp" && mode !== "bvb" ? 63 - j : j;
+    const i = bottomIsRed() ? 63 - j : j;
     const piece = game.board[i], button = document.createElement("button");
     const target = legal.find(m => m.from === selected && m.to === i);
     button.type = "button";
