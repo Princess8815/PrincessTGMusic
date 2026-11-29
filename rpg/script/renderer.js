@@ -3,7 +3,7 @@ import { centerOf } from "./world.js";
 import {drawFarmTile,farmTargets} from "./farming.js";
 import {SLAM_RADIUS,slamPose} from "./boss-slam.js";
 import {wateringCanSource} from "./watering-can-art.js";
-const COLORS={"^":"#777f87","|":"#987f6b","!":"#a27842","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8fb875",P:"#d9bf8c",W:"#518fa5",B:"#b99463",T:"#80aa70",O:"#80aa70",H:"#a1bd80",R:"#8fb875",F:"#b2c792",L:"#8ab06e",S:"#8fb875"};
+const COLORS={"?":"#bca678","^":"#777f87","|":"#987f6b","!":"#a27842","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8fb875",P:"#d9bf8c",W:"#518fa5",B:"#b99463",T:"#80aa70",O:"#80aa70",H:"#a1bd80",R:"#8fb875",F:"#b2c792",L:"#8ab06e",S:"#8fb875"};
 function noise(x,y,seed=0) { const n=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453; return n-Math.floor(n); }
 function ellipse(c,x,y,rx,ry,color) { c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill(); }
 function line(c,x,y,x2,y2,color,width=2) { c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke(); }
@@ -148,7 +148,7 @@ export class WorldRenderer {
     if(world.dungeon){c.fillStyle=tile==="#"?"#51473d":(x+y)%2?"#86725c":"#907a62";c.fillRect(px,py,t+.5,t+.5);return;}
     if(world.id!=="outside"&&world.id!=="expedition"){this.drawHouseTile(c,px,py,t,tile,x,y);return;}
     c.fillStyle=COLORS[tile]||COLORS.G;c.fillRect(px,py,t+.5,t+.5);
-    if(["^","|","!"].includes(tile)){c.fillStyle=tile==="^"?"#515965":"#675442";c.fillRect(px+2,py+7,t-4,t-9);c.strokeStyle=tile==="!"?"#ffcf60":"#a99b8a";c.lineWidth=3;c.strokeRect(px+3,py+8,t-6,t-11);if(tile==="!")for(let i=1;i<4;i++){c.beginPath();c.moveTo(px+i*t/4,py+8);c.lineTo(px+i*t/4,py+t-4);c.stroke();}return;}
+    if(["^","|","!","?"].includes(tile)){if(tile==="?"){c.fillStyle="#795c3d";c.fillRect(px+2,py+4,5,t-8);c.fillRect(px+t-7,py+4,5,t-8);c.strokeStyle="#ffcf60";c.lineWidth=3;c.beginPath();c.moveTo(px+5,py+5);c.lineTo(px+t-5,py+5);c.stroke();return;}c.fillStyle=tile==="^"?"#515965":"#675442";c.fillRect(px+2,py+7,t-4,t-9);c.strokeStyle=tile==="!"?"#ffcf60":"#a99b8a";c.lineWidth=3;c.strokeRect(px+3,py+8,t-6,t-11);if(tile==="!")for(let i=1;i<4;i++){c.beginPath();c.moveTo(px+i*t/4,py+8);c.lineTo(px+i*t/4,py+t-4);c.stroke();}return;}
     if(tile==="W") {
       for(let i=0;i<3;i++){const ox=(noise(x,y,i)*25+time*8)%30;line(c,px+ox,py+9+i*13,px+ox+12,py+9+i*13,"#8cc3c8",1.4);}
       for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
