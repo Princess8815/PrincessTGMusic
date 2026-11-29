@@ -1,0 +1,16 @@
+# PTG Map file format (v1)
+
+A .ptgmap file is UTF-8 JSON. It is a design blueprint, not a directly executable RPG map. The editor does not require login, Firebase, or a paid membership.
+
+Root object: format="ptgmap", version=1, name, notes, root.
+Each grid: name, width, height, notes, cells (sparse object keyed by "x,y").
+Coordinates are local integers: (0,0) is top left, +x east, +y south. Each cell represents one unit square in SVG vector space. Child grids subdivide a parent cell conceptually; their coordinates are independent, not automatically game-tile dimensions. A cell can contain terrain, color, label, region, climate, entity, exit, elevation, walkable, notes, child. Exit strings are design instructions, not executable links. Omitted cells are blank; omitted walkable is unspecified. Child grids may contain further child grids.
+
+Limits: width/height 1–256 each, nesting depth 12 below root, 2,048 grids, 200,000 stored cells, 32 MiB serialized. Browser draft storage is best effort; exported files are the portable authoritative copy.
+
+Example:
+```json
+{"format":"ptgmap","version":1,"name":"Axolotl world","notes":"","root":{"name":"World","width":32,"height":32,"notes":"","cells":{"3,5":{"terrain":"grass","label":"Willowfin","region":"Willowfin","climate":"Temperate","child":{"name":"Village","width":36,"height":24,"notes":"","cells":{"9,11":{"terrain":"path","label":"Spawn","walkable":true,"notes":"Player starts here"}}}}}}}
+```
+
+For RPG conversion: use grid names and coordinate paths as stable area identifiers, translate terrain to the RPG's tile alphabet, use labels/notes/entities to define buildings and NPCs, and interpret explicit exit destinations and walkability. Ask before inventing ambiguous connections or scale. The editor does not change live RPG content.
