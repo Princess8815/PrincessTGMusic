@@ -48,7 +48,7 @@ import { SaveManager } from "./save-manager.js";
 import { restoreSave } from "./save-state.js";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
-import { SkillsHUD,awardXp } from "./skills.js";
+import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js";
 import { targetTree,chopTree } from "./tree-system.js";
 
@@ -202,7 +202,16 @@ export class VillageGame {
     const ok=await this.saves.reset();
     if(ok)location.reload();else this.resetButton.disabled=false;
   }
-  gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
+  gainXp(id,base,exact=false){
+    const gain=awardXp(this.player.skills,id,exact?base:boostedXp(base,this.xpEvent));
+    if(gain?.leveledUp){
+      const name=SKILLS.find(s=>s.id===id)?.name??id;
+      this.notify("Level up! "+name+" reached level "+gain.level+".");
+      const toast=this.message.lastElementChild;if(toast){toast.classList.add("level-up");toast.expiresAt=performance.now()+8000;}
+      this.audio.playEffect("level-up");
+    }
+    return gain;
+  }
   paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
@@ -329,7 +338,7 @@ export class VillageGame {
       if(result.mined){
         const gain=this.gainXp("mining",result.xp);this.skillsHUD.render();
         this.notify(rock.name+" mined! "+this.world.items[result.item].name+" dropped."+(gain?" +"+gain.amount+" Mining XP":"")+(gain?.leveledUp?" · Level "+gain.level+"!":""));
-        if(gain?.leveledUp)this.audio.playEffect("play");
+        
       }else this.notify(rock.name+" · "+result.remaining+" / "+result.max+" hardness");
       this.vitals.render(this.player.stats);if(this.player.stats.stamina===0)void this.sleep("exhaustion");return;
     }
@@ -346,7 +355,7 @@ export class VillageGame {
         const xpText=gain?" +"+gain.amount+" Woodcutting XP":"";
         const levelText=gain?.leveledUp?" · Level "+gain.level+"!":"";
         this.notify(tree.name+(tree.type==="stick"?" broken! ":" felled! ")+this.world.items[result.item].name+" dropped."+xpText+levelText);
-        if(gain?.leveledUp)this.audio.playEffect("play");
+        
       }else this.notify(tree.name+" · "+result.remaining+" / "+result.max+" hardness");
       if(this.player.stats.stamina===0)void this.sleep("exhaustion");
       return;
