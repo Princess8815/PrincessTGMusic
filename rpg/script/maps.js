@@ -1,4 +1,4 @@
-import {regionInfo,areaInfo,areaColors,legacyArea,access,CHUNK} from "./world-atlas.js";
+import {regionInfo,areaInfo,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
 import {regionAtTile} from "./geography.js";
 import {QUEST_COLORS,questMarkers} from './quest-log.js';
@@ -47,6 +47,7 @@ export class MapHUD{
     ctx.fillStyle="#fff";ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(a.name,x*size+size/2,y*size+size/2,size-8);ctx.font="11px system-ui";ctx.fillText(lock||a.x+","+a.y,x*size+size/2,y*size+size/2+17,size-8);}
    ctx.strokeStyle="#182d38a0";ctx.lineWidth=1;ctx.strokeRect(x*size,y*size,size,size);
   }
+  for(const l of LODESTONES){const x=world?Math.floor(l.x/3):l.x-p.x+1,y=world?Math.floor(l.y/3):l.y-p.y+1;if(x<0||y<0||x>=n||y>=n)continue;ctx.fillStyle=this.game.player.lodestones?.includes(l.id)?"#f9de75":"#b9a6e8";ctx.beginPath();const cx=(x+.82)*size,cy=(y+.18)*size,r=world?3:8;ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r,cy);ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r,cy);ctx.closePath();ctx.fill();}
   const px=world?Math.floor(p.x/3):1,py=world?Math.floor(p.y/3):1;
   ctx.fillStyle="#ff8eb8";ctx.beginPath();ctx.arc((px+.5)*size,(py+.5)*size,world?4:7,0,Math.PI*2);ctx.fill();
   this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Gold: members · Dark: locked or future content · Pink: your area";
@@ -91,7 +92,7 @@ export class MapHUD{
   }
   if(!overview)for(const o of w.objects??[]){
    if(o.collected||o.y<b.y||o.y>=b.y+b.height||o.x<b.x||o.x>=b.x+b.width)continue;
-   ctx.fillStyle=o.type==="npc"?"#f4d393":o.type==="sign"?"#795c3d":"#f7eee0";
+   ctx.fillStyle=o.type==="lodestone"?"#d8b5ff":o.type==="npc"?"#f4d393":o.type==="sign"?"#795c3d":"#f7eee0";
    ctx.beginPath();ctx.arc((o.x+.5-b.x)*size,(o.y+.5-b.y)*size,Math.max(2,size*.14),0,Math.PI*2);ctx.fill();
   }
   if(!overview)for(const e of w.enemies??[]){if(e.hp<=0||e.x/w.tileSize<b.x||e.x/w.tileSize>=b.x+b.width||e.y/w.tileSize<b.y||e.y/w.tileSize>=b.y+b.height)continue;ctx.fillStyle="#dc6271";ctx.beginPath();ctx.arc((e.x/w.tileSize-b.x)*size,(e.y/w.tileSize-b.y)*size,Math.max(2,size*.2),0,Math.PI*2);ctx.fill();}
