@@ -122,7 +122,7 @@ export class WorldRenderer {
     const a=e.attackAnim,q=a?(time-a.start)/.32:2,lunge=q>=0&&q<1?Math.sin(q*Math.PI)*10:0,x=e.x+(a?Math.cos(a.angle)*lunge:0),y=e.y+(a?Math.sin(a.angle)*lunge:0),bob=Math.sin(time*4+e.homeX)*2,hit=e.hitUntil>time;
     if(groundShadow)ellipse(c,x,y+9,17,5,"#213b3555");c.fillStyle=hit&&e.hit&&Math.floor(time*20)%2?"#ffe5dc":e.def.color;
     if(e.dummy){round(c,x-19,y+11,38,7,3,"#72523a");round(c,x-3,y-9,6,26,2,"#805a3b");round(c,x-23,y-10,46,5,2,"#ab8055");round(c,x-12,y-15,24,24,5,"#d9b570");ellipse(c,x,y-24,10,10,"#e0bf83");c.strokeStyle="#915849";c.lineWidth=3;c.beginPath();c.arc(x,y-3,7,0,Math.PI*2);c.stroke();if(player.showMonsterNames!==false){c.font="bold 11px system-ui";c.textAlign="center";c.fillStyle="#ffe098";c.fillText("Training Dummy",x,y-39);}return;}
-    if(e.def.appearance==="beetle"){c.beginPath();c.ellipse(x,y-1,17,13,0,0,Math.PI*2);c.fill();line(c,x,y-14,x,y+12,"#243f3b",2);for(const d of [-1,1])for(let i=0;i<3;i++)line(c,x+d*10,y-7+i*7,x+d*22,y-11+i*9,"#273d35",3);}
+    if(e.def.appearance==="rat"){ellipse(c,x,y,16,10,e.def.color);ellipse(c,x+11,y-5,9,8,e.def.color);ellipse(c,x+7,y-12,5,5,"#c8a7a5");ellipse(c,x+15,y-11,4,4,"#c8a7a5");ellipse(c,x+15,y-5,2,2,"#222");line(c,x-13,y+3,x-26,y+9,"#d1a5a1",3);if(e.boss){c.fillStyle="#e4bd57";c.fillRect(x+3,y-19,17,5);}}else if(e.def.appearance==="beetle"){c.beginPath();c.ellipse(x,y-1,17,13,0,0,Math.PI*2);c.fill();line(c,x,y-14,x,y+12,"#243f3b",2);for(const d of [-1,1])for(let i=0;i<3;i++)line(c,x+d*10,y-7+i*7,x+d*22,y-11+i*9,"#273d35",3);}
     else if(e.def.appearance==="spirit"){c.beginPath();c.arc(x,y-4+bob,15,Math.PI,0);c.lineTo(x+15,y+10);c.quadraticCurveTo(x+7,y+4,x,y+12);c.quadraticCurveTo(x-7,y+4,x-15,y+10);c.closePath();c.fill();}
     else {c.beginPath();c.moveTo(x-18,y+6);c.bezierCurveTo(x-21,y-19+bob,x+21,y-19+bob,x+18,y+6);c.quadraticCurveTo(x,y+15,x-18,y+6);c.fill();}
     ellipse(c,x-7,y-8+bob,6,3,"#ffffff55");ellipse(c,x-6,y,2.5,3,"#163b32");ellipse(c,x+7,y,2.5,3,"#163b32");
@@ -278,7 +278,7 @@ export class WorldRenderer {
   drawFarmhouse(c,b,t) {
     const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
     const mid=x+w/2,base=y+h;
-    const palette={shop:["#a47747","#d3a05e"],blacksmith:["#414f5e","#6c8792"],forge:["#774238","#ae6650"],bank:["#526757","#8da587"]}[b.type]??["#7e5360","#b97278"];
+    const palette={townhall:["#4a627b","#7194b1"],shop:["#a47747","#d3a05e"],blacksmith:["#414f5e","#6c8792"],forge:["#774238","#ae6650"],bank:["#526757","#8da587"]}[b.type]??["#7e5360","#b97278"];
     // A single building covers its full collision footprint; the doorway leads to the separate house interior.
     ellipse(c,mid,base-4,w*.52,16,"#345b4e55");
     round(c,x+8,y+35,w-16,h-40,8,"#e8c8a0");
@@ -301,6 +301,8 @@ export class WorldRenderer {
     round(c,mid-60,y+52,120,17,4,"#8c674e");c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff0cf";c.fillText(b.label,mid,y+60.5);
   }
   drawObject(c,world,o,p,time) {
+    if(o.type==="quest-marker")return;
+    if(["rat-door","rat-key","rat-puzzle","cellar-stairs"].includes(o.type)){if(o.collected)return;c.font="bold 27px system-ui";c.textAlign="center";c.fillStyle="#ffdc81";c.fillText(o.type==="rat-door"?"▣":o.type==="rat-key"?"⚿":o.type==="rat-puzzle"?"?":"↓",p.x,p.y+8);return;}
     if(o.type==="lodestone"){ellipse(c,p.x,p.y+12,21,8,"#283e48");round(c,p.x-18,p.y+4,36,9,4,"#7d8999");c.fillStyle="#7e76b8";c.beginPath();c.moveTo(p.x,p.y-31);c.lineTo(p.x+12,p.y-12);c.lineTo(p.x+8,p.y+4);c.lineTo(p.x-8,p.y+4);c.lineTo(p.x-12,p.y-12);c.closePath();c.fill();c.strokeStyle="#e6d5ff";c.lineWidth=2;c.stroke();ellipse(c,p.x,p.y-10,4,4,"#fff2b0");return;}
     if(o.type==="fire"){const x=p.x,y=p.y;line(c,x-13,y+7,x+13,y-2,"#785137",6);line(c,x+13,y+7,x-13,y-2,"#785137",6);c.fillStyle="#ff983f";c.beginPath();c.moveTo(x-12,y+2);c.quadraticCurveTo(x-18,y-12,x,y-28+Math.sin(time*13)*4);c.quadraticCurveTo(x+20,y-10,x+12,y+2);c.closePath();c.fill();ellipse(c,x,y-5,5,10,"#ffe098");return;}
     const {x,y}=p;
