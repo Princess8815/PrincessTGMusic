@@ -63,6 +63,7 @@ export async function submitSurvey(env,input){
  const accountPath="users/"+encodeURIComponent(uid);
  const claimPath=accountPath+"/surveyRewards/"+SURVEY_ID;
  const responsePath="researchSurveys/"+SURVEY_ID+"/responses/"+await hash((input.isTest?"test:":"response:")+input.submissionToken);
+ for(let attempt=0;attempt<3;attempt++){
  const account=await read(accountPath);
  if(!account||!account.updateTime||(account.fields?.status?.stringValue||"active")!=="active"||account.fields?.role?.stringValue==="banned")fail("PTG-003",403);
  if(!input.isTest&&await read(claimPath))return {saved:true,alreadySubmitted:true,awarded:0};
@@ -83,7 +84,9 @@ export async function submitSurvey(env,input){
    const existing=await read(responsePath);
    if(existing?.fields?.isTest?.booleanValue===true&&JSON.stringify(validateAnswers(unpack(existing.fields.answers)))===JSON.stringify(answers))return {saved:true,isTest:true,awarded:0};
   }
+  if(attempt<2)continue;
   fail("PTG-009",409);
  }
  await storageFailure(result,"Save answers");
+ }
 }
