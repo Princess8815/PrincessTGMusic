@@ -3,6 +3,9 @@ rules_version = '2';
 service cloud.firestore {
 
   match /databases/{database}/documents {
+    // Audio metadata is public; only trusted Admin SDK jobs may write.
+    match /audioIndex/{id} { allow read: if true; allow write: if false; }
+    match /audioCatalogConfig/{id} { allow read: if id == 'migration'; allow write: if false; }
 
     match /rpgGeography/{id} {
       allow get, list: if true;
