@@ -1,3 +1,4 @@
+import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js";
 import {QuestLog} from "./quest-log.js";
 import {DUNGEON_ID,questState,resetDungeon,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk} from "./fisher-quest.js";
 import {WeatherHUD,weatherForPlayer} from "./weather.js";
@@ -56,7 +57,7 @@ export class VillageGame {
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
-    this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all at-risk dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
+    this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);this.wardrobe=new Wardrobe(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all at-risk dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
     document.getElementById("open-production").addEventListener("click",()=>this.openProduction());
     document.getElementById("equip-inventory-item").addEventListener("click",()=>this.equipInspected());
@@ -96,6 +97,7 @@ export class VillageGame {
   setQuickFood(id){if(!this.world.items[id]?.heal||!this.inventory.count(id))return;this.player.quickFood=id;this.renderFood();this.equipmentFeedback(this.world.items[id].name+" assigned to quick eat.");}
   eat(index){if(this.saves?.deathPending)return;const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP":result.reason);}
   quickEat(){const id=this.player.quickFood;if(!id){this.notify("Right-click food in inventory to assign quick eat.");return;}const index=this.inventory.slots.findIndex(s=>s?.id===id);if(index<0){this.notify("No assigned food left.");return;}this.eat(index);}
+  renderCharacter(){const p=this.player,c=p.character;document.getElementById("rpg-character-name").textContent=c.name?c.name+" · "+c.pronouns:"Unnamed adventurer";const canvas=document.getElementById("equipment-character-portrait"),ctx=canvas.getContext("2d");ctx.clearRect(0,0,160,160);ctx.save();ctx.translate(80,88);ctx.scale(2.2,2.2);this.renderer.drawAxolotl(ctx,0,0,"down",0,false,null,c);ctx.restore();}
   renderQuest(){this.questLog.render();}
   useHotbar(){const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(item?.heal)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
@@ -131,7 +133,7 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
-          restoreSave(this,saved);this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          restoreSave(this,saved);this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -156,7 +158,7 @@ export class VillageGame {
     this.workQueue.cancel("");
     if(this.world){void this.saves?.save();this.saves?.stop();}
     this.saveOptions.hidden=true;
-    this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.messages.close();this.dialogueHUD.close();
+    this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
@@ -253,6 +255,7 @@ export class VillageGame {
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
+    if(wardrobeNear(this)){this.wardrobe.open();return;}
     if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}this.wake("sleep");return;}
     const nearbyLoot=nearestObject({...scene,objects:scene.objects.filter(o=>o.monsterLoot&&!o.collected&&o.expiresAt>this.combat.time)},this.player,48);
     if(nearbyLoot&&!this.combat.target){if(scene.dungeon?collectDungeonLoot(this,nearbyLoot.item,nearbyLoot.quantity):this.inventory.add(nearbyLoot.item,nearbyLoot.quantity)){nearbyLoot.collected=true;this.notify("Collected "+this.world.items[nearbyLoot.item].name+" ×"+nearbyLoot.quantity);this.audio.playEffect("pickup");}else this.notify("Your inventory is full.");return;}
@@ -330,6 +333,7 @@ export class VillageGame {
     const enemy=this.combat.target??this.combat.nearest();const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire;
     if(portal&&portal.target===DUNGEON_ID&&this.fisherQuest.stage<3)this.prompt.textContent="Loose dirt · quest required";
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
+    else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
     else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
@@ -339,6 +343,7 @@ export class VillageGame {
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
     else if(object?.type==="service"&&!buildingOpen(this.buildingHours,scene.id,this.clock.minutes))this.prompt.textContent=closedMessage(this.buildingHours,scene.id,this.clock.minutes);
+    else if(object?.type==="wardrobe")this.prompt.textContent="E · Open wardrobe";
     else if(object?.type==="dirt")this.prompt.textContent="Loose dirt";
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);

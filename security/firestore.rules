@@ -213,6 +213,30 @@ service cloud.firestore {
 
     // Private RPG saves only; no authority over site wallets, memberships or collectibles.
     match /users/{uid}/rpgSaves/{saveId} {
+      function validCharacter(c) {
+        return c is map && c.keys().hasAll(['name','pronouns','skin','belly','gills','eyeColor','accessoryColor','eyes','gillStyle','tail','pattern','head','face','neck','blush'])
+          && c.keys().hasOnly(['name','pronouns','skin','belly','gills','eyeColor','accessoryColor','eyes','gillStyle','tail','pattern','head','face','neck','blush'])
+          && c.name is string && c.name.size() <= 24
+          && c.pronouns is string && c.pronouns.size() >= 1 && c.pronouns.size() <= 40
+          && c.skin is string && c.skin.matches('^#[0-9a-fA-F]{6}$')
+          && c.belly is string && c.belly.matches('^#[0-9a-fA-F]{6}$')
+          && c.gills is string && c.gills.matches('^#[0-9a-fA-F]{6}$')
+          && c.eyeColor is string && c.eyeColor.matches('^#[0-9a-fA-F]{6}$')
+          && c.accessoryColor is string && c.accessoryColor.matches('^#[0-9a-fA-F]{6}$')
+          && c.eyes in ['Round','Sleepy','Sparkle'] && c.gillStyle in ['Feathery','Rounded','Long']
+          && c.tail in ['Curved','Straight','Fan'] && c.pattern in ['Plain','Spots','Freckles','Stripes']
+          && c.head in ['None','Bow','Flower','Beanie','Crown']
+          && c.face in ['None','Round glasses','Square glasses']
+          && c.neck in ['None','Scarf','Necklace','Bow tie'] && c.blush is bool;
+      }
+      function characterAuthorized() {
+        let s = request.resource.data.state;
+        let old = resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['character']) ? resource.data.state.character : null;
+        return s == null || (old == null || old.name == ''
+          ? (!s.keys().hasAny(['character']) || s.character.name == '' || s.position.mapId == 'house')
+          : (s.keys().hasAny(['character']) && s.character.name == old.name
+             && (s.character == old || s.position.mapId == 'house')));
+      }
       function validRpgSave() {
         let d = request.resource.data;
         let s = d.state;
@@ -223,7 +247,7 @@ service cloud.firestore {
           && d.updatedAt == request.time
           && (s == null || (s is map
             && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining'])
+            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
             && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp','tinderbox'])))
             && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
             && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
@@ -231,6 +255,7 @@ service cloud.firestore {
             && (!s.keys().hasAny(['bank']) || (s.bank is map && s.bank.keys().hasOnly(['capacity','stacks']) && s.bank.capacity is int && s.bank.capacity >= 100 && s.bank.capacity <= 500 && (s.bank.capacity - 100) % 25 == 0 && s.bank.stacks is map && s.bank.stacks.size() <= s.bank.capacity))
             && (!s.keys().hasAny(['pickupRemaining']) || (s.pickupRemaining is map && s.pickupRemaining.size() <= 2000))
             && (!s.keys().hasAny(['fisherQuest']) || (s.fisherQuest is map && s.fisherQuest.keys().hasOnly(['stage','kills']) && s.fisherQuest.stage is int && s.fisherQuest.stage >= 0 && s.fisherQuest.stage <= 7 && s.fisherQuest.kills is int && s.fisherQuest.kills >= 0 && s.fisherQuest.kills <= 5))
+            && (!s.keys().hasAny(['character']) || validCharacter(s.character))
             && s.position is map && s.stats is map && s.skills is map
             && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking'])
             && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() == 30
@@ -254,7 +279,7 @@ service cloud.firestore {
           && s.position.mapId == 'bank' && exists(wallet)
           && get(wallet).data.balance - getAfter(wallet).data.balance == 1000 * (1 + (old - 100) / 25));
       }
-      allow create, update: if isOwner(uid) && saveId == 'character' && validRpgSave() && bankCapacityAuthorized();
+      allow create, update: if isOwner(uid) && saveId == 'character' && validRpgSave() && bankCapacityAuthorized() && characterAuthorized();
       allow list, delete: if false;
     }
 
