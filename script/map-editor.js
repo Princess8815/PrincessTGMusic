@@ -42,6 +42,7 @@ function renderBoard(){
  for(const [k,c] of Object.entries(g.cells)){
   const [x,y]=k.split(",").map(Number);
   if(c.terrain||c.color)fragment.append(element("rect",{x,y,width:1,height:1,fill:c.color||TERRAIN[c.terrain]||TERRAIN.empty}));
+  if(c.memberOnly)fragment.append(element("rect",{x:x+.12,y:y+.12,width:.76,height:.76,fill:"none",stroke:"#d97706","stroke-width":.12,"stroke-dasharray":".15 .08"}));
   if(c.child)fragment.append(element("rect",{x:x+.08,y:y+.08,width:.84,height:.84,rx:.08,fill:"none",stroke:"#7c3aed","stroke-width":.10}));
   if(c.label||c.entity||c.notes||c.exit){
    const mark=element("circle",{cx:x+.83,cy:y+.17,r:.10,fill:"#facc15",stroke:"#422006","stroke-width":.03});fragment.append(mark);
@@ -70,6 +71,7 @@ function inspector(){
  if(!active)return;
  const c=cell(current(),...selected)||{};
  $("cell-terrain").value=c.terrain||"empty";for(const f of fields)$("cell-"+f).value=c[f]||"";
+ $("cell-member-only").checked=c.memberOnly===true;
  $("cell-walkable").value=c.walkable===undefined?"":String(c.walkable);
  $("open-child").textContent=c.child?"Open attached grid: "+c.child.name:"Create attached grid";
  $("delete-child").disabled=!c.child;
@@ -85,6 +87,7 @@ for(const [id,target,prop] of [["project-name","map","name"],["project-notes","m
 $("resize-grid").onclick=()=>change(()=>{resize(current(),Number($("grid-width").value),Number($("grid-height").value));if(selected&&!inside(current(),...selected))selected=null;});
 $("apply-cell").onclick=()=>{if(!selected)return;change(()=>{
  const patch={terrain:$("cell-terrain").value};for(const f of fields)patch[f]=$("cell-"+f).value;
+ patch.memberOnly=$("cell-member-only").checked?true:undefined;
  const w=$("cell-walkable").value;patch.walkable=w===""?undefined:w==="true";
  if(patch.terrain!=="custom")patch.color=undefined;else patch.color=$("paint-color").value;
  put(current(),...selected,patch);
