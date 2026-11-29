@@ -350,7 +350,7 @@ export class VillageGame {
     if(!this.paused()){movePlayer(this.player,scene,this.mobile.movement(this.keys),dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     advanceFarm(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
-    if(!this.mobile.blocked)this.workQueue.tick(now);
+    this.workQueue.tick(now);
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;

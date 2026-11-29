@@ -31,7 +31,7 @@ export class MobileControls{
   document.body.classList.toggle("touch-rpg",this.touch);
   if(!this.touch)this.setMenu(false);
   const blocked=this.blocked;
-  if(blocked&&!this.rotate.open){this.game.clearKeys();this.rotate.showModal();}
+  if(blocked&&!this.rotate.open){this.game.clearKeys();this.game.workQueue?.cancel("Production stopped: rotate to continue.");this.rotate.showModal();}
   else if(!blocked&&this.rotate.open)this.rotate.close();
   if(blocked!==this.wasBlocked){this.game.lastTime=performance.now();this.wasBlocked=blocked;}
  }
