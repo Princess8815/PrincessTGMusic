@@ -98,7 +98,7 @@ export class Inventory {
       button.append(lock);button.disabled=true;
     }else if(slot){
       const icon=document.createElement("span");icon.className="slot-icon";const item=this.items[slot.id];icon.textContent=item.icon;icon.setAttribute("aria-hidden","true");
-      if(item.category==="Bar"&&item.iconAsset){const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";img.addEventListener("error",()=>{icon.textContent=item.icon;},{once:true});icon.replaceChildren(img);}
+      if(item.iconAsset){const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";img.addEventListener("error",()=>{icon.textContent=item.icon;},{once:true});icon.replaceChildren(img);}
       const count=document.createElement("span");count.className="slot-count";count.textContent=slot.quantity;
       button.append(icon,count);
     }

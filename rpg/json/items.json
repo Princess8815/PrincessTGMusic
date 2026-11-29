@@ -4,35 +4,40 @@
     "icon": "🫐",
     "category": "Food",
     "source": "Village forage",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/berry.svg"
   },
   "wood": {
     "name": "Wood",
     "icon": "🪵",
     "category": "Material",
     "source": "Village forage",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/wood.svg"
   },
   "stone": {
     "name": "Stone",
     "icon": "🪨",
     "category": "Material",
     "source": "Stone mining / village forage",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/stone.svg"
   },
   "flower": {
     "name": "Meadow flower",
     "icon": "🌼",
     "category": "Forage",
     "source": "Meadow forage",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/flower.svg"
   },
   "coin": {
     "name": "Village coin",
     "icon": "🪙",
     "category": "Currency",
     "source": "Treasure chest",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/coin.svg"
   },
   "rusty_sword": {
     "name": "Rusty Sword",
@@ -122,98 +127,112 @@
     "icon": "🪵",
     "category": "Material",
     "source": "Oak Tree chopping",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/oak_log.svg"
   },
   "birch_log": {
     "name": "Birch Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Birch Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/birch_log.svg"
   },
   "willow_log": {
     "name": "Willow Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Willow Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/willow_log.svg"
   },
   "maple_log": {
     "name": "Maple Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Maple Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/maple_log.svg"
   },
   "dark_oak_log": {
     "name": "Dark Oak Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Dark Oak Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/dark_oak_log.svg"
   },
   "blood_log": {
     "name": "Blood Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Blood Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/blood_log.svg"
   },
   "magic_log": {
     "name": "Magic Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Magic Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/magic_log.svg"
   },
   "axolotl_log": {
     "name": "Axolotl Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Axolotl Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/axolotl_log.svg"
   },
   "pine_log": {
     "name": "Pine Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Pine Tree chopping",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/pine_log.svg"
   },
   "crystal_log": {
     "name": "Crystal Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Crystal Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/crystal_log.svg"
   },
   "golden_log": {
     "name": "Golden Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Golden Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/golden_log.svg"
   },
   "cherry_log": {
     "name": "Cherry Blossom Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Cherry Blossom Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/cherry_log.svg"
   },
   "frost_log": {
     "name": "Frost Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Frost Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/frost_log.svg"
   },
   "ancient_log": {
     "name": "Ancient Log",
     "icon": "🪵",
     "category": "Material",
     "source": "Ancient Tree chopping",
-    "status": "Not on map"
+    "status": "Not on map",
+    "iconAsset": "images/items/ancient_log.svg"
   },
   "tin_ore": {
     "name": "Tin Ore",
@@ -497,7 +516,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/tin_sword.svg"
   },
   "tin_hatchet": {
     "name": "Tin Hatchet",
@@ -509,7 +529,8 @@
     "equipmentSlot": "hatchet",
     "tier": 2,
     "strength": 2,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/tin_hatchet.svg"
   },
   "tin_pickaxe": {
     "name": "Tin Pickaxe",
@@ -521,7 +542,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 2,
     "strength": 2,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/tin_pickaxe.svg"
   },
   "tin_hoe": {
     "name": "Tin Hoe",
@@ -534,7 +556,8 @@
     "tier": 2,
     "maxStack": 1,
     "capacity": 10,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/tin_hoe.svg"
   },
   "tin_watering_can": {
     "name": "Tin Watering Can",
@@ -547,7 +570,8 @@
     "tier": 2,
     "maxStack": 1,
     "capacity": 10,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/tin_watering_can.svg"
   },
   "tin_helmet": {
     "name": "Tin Helmet",
@@ -573,7 +597,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/tin_helmet.svg"
   },
   "tin_chestplate": {
     "name": "Tin Chestplate",
@@ -599,7 +624,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/tin_chestplate.svg"
   },
   "tin_leggings": {
     "name": "Tin Leggings",
@@ -625,7 +651,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/tin_leggings.svg"
   },
   "tin_boots": {
     "name": "Tin Boots",
@@ -651,7 +678,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/tin_boots.svg"
   },
   "tin_gloves": {
     "name": "Tin Gloves",
@@ -677,7 +705,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/tin_gloves.svg"
   },
   "tin_shield": {
     "name": "Tin Shield",
@@ -703,7 +732,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/tin_shield.svg"
   },
   "tin_arrow": {
     "name": "Tin Arrow",
@@ -714,7 +744,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/tin_arrow.svg"
   },
   "copper_sword": {
     "name": "Copper Sword",
@@ -742,7 +773,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/copper_sword.svg"
   },
   "copper_hatchet": {
     "name": "Copper Hatchet",
@@ -754,7 +786,8 @@
     "equipmentSlot": "hatchet",
     "tier": 3,
     "strength": 3,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/copper_hatchet.svg"
   },
   "copper_pickaxe": {
     "name": "Copper Pickaxe",
@@ -766,7 +799,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 3,
     "strength": 3,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/copper_pickaxe.svg"
   },
   "copper_hoe": {
     "name": "Copper Hoe",
@@ -779,7 +813,8 @@
     "tier": 3,
     "maxStack": 1,
     "capacity": 15,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/copper_hoe.svg"
   },
   "copper_watering_can": {
     "name": "Copper Watering Can",
@@ -792,7 +827,8 @@
     "tier": 3,
     "maxStack": 1,
     "capacity": 15,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/copper_watering_can.svg"
   },
   "copper_helmet": {
     "name": "Copper Helmet",
@@ -818,7 +854,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/copper_helmet.svg"
   },
   "copper_chestplate": {
     "name": "Copper Chestplate",
@@ -844,7 +881,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/copper_chestplate.svg"
   },
   "copper_leggings": {
     "name": "Copper Leggings",
@@ -870,7 +908,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/copper_leggings.svg"
   },
   "copper_boots": {
     "name": "Copper Boots",
@@ -896,7 +935,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/copper_boots.svg"
   },
   "copper_gloves": {
     "name": "Copper Gloves",
@@ -922,7 +962,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/copper_gloves.svg"
   },
   "copper_shield": {
     "name": "Copper Shield",
@@ -948,7 +989,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/copper_shield.svg"
   },
   "copper_arrow": {
     "name": "Copper Arrow",
@@ -959,7 +1001,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/copper_arrow.svg"
   },
   "bronze_sword": {
     "name": "Bronze Sword",
@@ -987,7 +1030,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/bronze_sword.svg"
   },
   "bronze_hatchet": {
     "name": "Bronze Hatchet",
@@ -999,7 +1043,8 @@
     "equipmentSlot": "hatchet",
     "tier": 4,
     "strength": 4,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/bronze_hatchet.svg"
   },
   "bronze_pickaxe": {
     "name": "Bronze Pickaxe",
@@ -1011,7 +1056,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 4,
     "strength": 4,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/bronze_pickaxe.svg"
   },
   "bronze_hoe": {
     "name": "Bronze Hoe",
@@ -1024,7 +1070,8 @@
     "tier": 4,
     "maxStack": 1,
     "capacity": 20,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/bronze_hoe.svg"
   },
   "bronze_watering_can": {
     "name": "Bronze Watering Can",
@@ -1037,7 +1084,8 @@
     "tier": 4,
     "maxStack": 1,
     "capacity": 20,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/bronze_watering_can.svg"
   },
   "bronze_helmet": {
     "name": "Bronze Helmet",
@@ -1063,7 +1111,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/bronze_helmet.svg"
   },
   "bronze_chestplate": {
     "name": "Bronze Chestplate",
@@ -1089,7 +1138,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/bronze_chestplate.svg"
   },
   "bronze_leggings": {
     "name": "Bronze Leggings",
@@ -1115,7 +1165,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/bronze_leggings.svg"
   },
   "bronze_boots": {
     "name": "Bronze Boots",
@@ -1141,7 +1192,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/bronze_boots.svg"
   },
   "bronze_gloves": {
     "name": "Bronze Gloves",
@@ -1167,7 +1219,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/bronze_gloves.svg"
   },
   "bronze_shield": {
     "name": "Bronze Shield",
@@ -1193,7 +1246,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/bronze_shield.svg"
   },
   "bronze_arrow": {
     "name": "Bronze Arrow",
@@ -1204,7 +1258,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/bronze_arrow.svg"
   },
   "iron_sword": {
     "name": "Iron Sword",
@@ -1232,7 +1287,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/iron_sword.svg"
   },
   "iron_hatchet": {
     "name": "Iron Hatchet",
@@ -1244,7 +1300,8 @@
     "equipmentSlot": "hatchet",
     "tier": 5,
     "strength": 5,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/iron_hatchet.svg"
   },
   "iron_pickaxe": {
     "name": "Iron Pickaxe",
@@ -1256,7 +1313,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 5,
     "strength": 5,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/iron_pickaxe.svg"
   },
   "iron_hoe": {
     "name": "Iron Hoe",
@@ -1269,7 +1327,8 @@
     "tier": 5,
     "maxStack": 1,
     "capacity": 25,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/iron_hoe.svg"
   },
   "iron_watering_can": {
     "name": "Iron Watering Can",
@@ -1282,7 +1341,8 @@
     "tier": 5,
     "maxStack": 1,
     "capacity": 25,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/iron_watering_can.svg"
   },
   "iron_helmet": {
     "name": "Iron Helmet",
@@ -1308,7 +1368,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/iron_helmet.svg"
   },
   "iron_chestplate": {
     "name": "Iron Chestplate",
@@ -1334,7 +1395,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/iron_chestplate.svg"
   },
   "iron_leggings": {
     "name": "Iron Leggings",
@@ -1360,7 +1422,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/iron_leggings.svg"
   },
   "iron_boots": {
     "name": "Iron Boots",
@@ -1386,7 +1449,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/iron_boots.svg"
   },
   "iron_gloves": {
     "name": "Iron Gloves",
@@ -1412,7 +1476,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/iron_gloves.svg"
   },
   "iron_shield": {
     "name": "Iron Shield",
@@ -1438,7 +1503,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/iron_shield.svg"
   },
   "iron_arrow": {
     "name": "Iron Arrow",
@@ -1449,7 +1515,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/iron_arrow.svg"
   },
   "zinc_sword": {
     "name": "Zinc Sword",
@@ -1477,7 +1544,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/zinc_sword.svg"
   },
   "zinc_hatchet": {
     "name": "Zinc Hatchet",
@@ -1489,7 +1557,8 @@
     "equipmentSlot": "hatchet",
     "tier": 6,
     "strength": 6,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/zinc_hatchet.svg"
   },
   "zinc_pickaxe": {
     "name": "Zinc Pickaxe",
@@ -1501,7 +1570,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 6,
     "strength": 6,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/zinc_pickaxe.svg"
   },
   "zinc_hoe": {
     "name": "Zinc Hoe",
@@ -1514,7 +1584,8 @@
     "tier": 6,
     "maxStack": 1,
     "capacity": 30,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/zinc_hoe.svg"
   },
   "zinc_watering_can": {
     "name": "Zinc Watering Can",
@@ -1527,7 +1598,8 @@
     "tier": 6,
     "maxStack": 1,
     "capacity": 30,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/zinc_watering_can.svg"
   },
   "zinc_helmet": {
     "name": "Zinc Helmet",
@@ -1553,7 +1625,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/zinc_helmet.svg"
   },
   "zinc_chestplate": {
     "name": "Zinc Chestplate",
@@ -1579,7 +1652,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/zinc_chestplate.svg"
   },
   "zinc_leggings": {
     "name": "Zinc Leggings",
@@ -1605,7 +1679,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/zinc_leggings.svg"
   },
   "zinc_boots": {
     "name": "Zinc Boots",
@@ -1631,7 +1706,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/zinc_boots.svg"
   },
   "zinc_gloves": {
     "name": "Zinc Gloves",
@@ -1657,7 +1733,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/zinc_gloves.svg"
   },
   "zinc_shield": {
     "name": "Zinc Shield",
@@ -1683,7 +1760,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/zinc_shield.svg"
   },
   "zinc_arrow": {
     "name": "Zinc Arrow",
@@ -1694,7 +1772,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/zinc_arrow.svg"
   },
   "steel_sword": {
     "name": "Steel Sword",
@@ -1722,7 +1801,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/steel_sword.svg"
   },
   "steel_hatchet": {
     "name": "Steel Hatchet",
@@ -1734,7 +1814,8 @@
     "equipmentSlot": "hatchet",
     "tier": 7,
     "strength": 7,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/steel_hatchet.svg"
   },
   "steel_pickaxe": {
     "name": "Steel Pickaxe",
@@ -1746,7 +1827,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 7,
     "strength": 7,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/steel_pickaxe.svg"
   },
   "steel_hoe": {
     "name": "Steel Hoe",
@@ -1759,7 +1841,8 @@
     "tier": 7,
     "maxStack": 1,
     "capacity": 35,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/steel_hoe.svg"
   },
   "steel_watering_can": {
     "name": "Steel Watering Can",
@@ -1772,7 +1855,8 @@
     "tier": 7,
     "maxStack": 1,
     "capacity": 35,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/steel_watering_can.svg"
   },
   "steel_helmet": {
     "name": "Steel Helmet",
@@ -1798,7 +1882,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/steel_helmet.svg"
   },
   "steel_chestplate": {
     "name": "Steel Chestplate",
@@ -1824,7 +1909,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/steel_chestplate.svg"
   },
   "steel_leggings": {
     "name": "Steel Leggings",
@@ -1850,7 +1936,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/steel_leggings.svg"
   },
   "steel_boots": {
     "name": "Steel Boots",
@@ -1876,7 +1963,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/steel_boots.svg"
   },
   "steel_gloves": {
     "name": "Steel Gloves",
@@ -1902,7 +1990,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/steel_gloves.svg"
   },
   "steel_shield": {
     "name": "Steel Shield",
@@ -1928,7 +2017,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/steel_shield.svg"
   },
   "steel_arrow": {
     "name": "Steel Arrow",
@@ -1939,7 +2029,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/steel_arrow.svg"
   },
   "brass_sword": {
     "name": "Brass Sword",
@@ -1967,7 +2058,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/brass_sword.svg"
   },
   "brass_hatchet": {
     "name": "Brass Hatchet",
@@ -1979,7 +2071,8 @@
     "equipmentSlot": "hatchet",
     "tier": 8,
     "strength": 8,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/brass_hatchet.svg"
   },
   "brass_pickaxe": {
     "name": "Brass Pickaxe",
@@ -1991,7 +2084,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 8,
     "strength": 8,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/brass_pickaxe.svg"
   },
   "brass_hoe": {
     "name": "Brass Hoe",
@@ -2004,7 +2098,8 @@
     "tier": 8,
     "maxStack": 1,
     "capacity": 40,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/brass_hoe.svg"
   },
   "brass_watering_can": {
     "name": "Brass Watering Can",
@@ -2017,7 +2112,8 @@
     "tier": 8,
     "maxStack": 1,
     "capacity": 40,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/brass_watering_can.svg"
   },
   "brass_helmet": {
     "name": "Brass Helmet",
@@ -2043,7 +2139,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/brass_helmet.svg"
   },
   "brass_chestplate": {
     "name": "Brass Chestplate",
@@ -2069,7 +2166,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/brass_chestplate.svg"
   },
   "brass_leggings": {
     "name": "Brass Leggings",
@@ -2095,7 +2193,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/brass_leggings.svg"
   },
   "brass_boots": {
     "name": "Brass Boots",
@@ -2121,7 +2220,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/brass_boots.svg"
   },
   "brass_gloves": {
     "name": "Brass Gloves",
@@ -2147,7 +2247,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/brass_gloves.svg"
   },
   "brass_shield": {
     "name": "Brass Shield",
@@ -2173,7 +2274,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/brass_shield.svg"
   },
   "brass_arrow": {
     "name": "Brass Arrow",
@@ -2184,7 +2286,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/brass_arrow.svg"
   },
   "nickel_sword": {
     "name": "Nickel Sword",
@@ -2212,7 +2315,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/nickel_sword.svg"
   },
   "nickel_hatchet": {
     "name": "Nickel Hatchet",
@@ -2224,7 +2328,8 @@
     "equipmentSlot": "hatchet",
     "tier": 9,
     "strength": 9,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/nickel_hatchet.svg"
   },
   "nickel_pickaxe": {
     "name": "Nickel Pickaxe",
@@ -2236,7 +2341,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 9,
     "strength": 9,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/nickel_pickaxe.svg"
   },
   "nickel_hoe": {
     "name": "Nickel Hoe",
@@ -2249,7 +2355,8 @@
     "tier": 9,
     "maxStack": 1,
     "capacity": 45,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/nickel_hoe.svg"
   },
   "nickel_watering_can": {
     "name": "Nickel Watering Can",
@@ -2262,7 +2369,8 @@
     "tier": 9,
     "maxStack": 1,
     "capacity": 45,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/nickel_watering_can.svg"
   },
   "nickel_helmet": {
     "name": "Nickel Helmet",
@@ -2288,7 +2396,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/nickel_helmet.svg"
   },
   "nickel_chestplate": {
     "name": "Nickel Chestplate",
@@ -2314,7 +2423,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/nickel_chestplate.svg"
   },
   "nickel_leggings": {
     "name": "Nickel Leggings",
@@ -2340,7 +2450,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/nickel_leggings.svg"
   },
   "nickel_boots": {
     "name": "Nickel Boots",
@@ -2366,7 +2477,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/nickel_boots.svg"
   },
   "nickel_gloves": {
     "name": "Nickel Gloves",
@@ -2392,7 +2504,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/nickel_gloves.svg"
   },
   "nickel_shield": {
     "name": "Nickel Shield",
@@ -2418,7 +2531,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/nickel_shield.svg"
   },
   "nickel_arrow": {
     "name": "Nickel Arrow",
@@ -2429,7 +2543,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/nickel_arrow.svg"
   },
   "stainless_steel_sword": {
     "name": "Stainless Steel Sword",
@@ -2457,7 +2572,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/stainless_steel_sword.svg"
   },
   "stainless_steel_hatchet": {
     "name": "Stainless Steel Hatchet",
@@ -2469,7 +2585,8 @@
     "equipmentSlot": "hatchet",
     "tier": 10,
     "strength": 10,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/stainless_steel_hatchet.svg"
   },
   "stainless_steel_pickaxe": {
     "name": "Stainless Steel Pickaxe",
@@ -2481,7 +2598,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 10,
     "strength": 10,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/stainless_steel_pickaxe.svg"
   },
   "stainless_steel_hoe": {
     "name": "Stainless Steel Hoe",
@@ -2494,7 +2612,8 @@
     "tier": 10,
     "maxStack": 1,
     "capacity": 50,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/stainless_steel_hoe.svg"
   },
   "stainless_steel_watering_can": {
     "name": "Stainless Steel Watering Can",
@@ -2507,7 +2626,8 @@
     "tier": 10,
     "maxStack": 1,
     "capacity": 50,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/stainless_steel_watering_can.svg"
   },
   "stainless_steel_helmet": {
     "name": "Stainless Steel Helmet",
@@ -2533,7 +2653,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/stainless_steel_helmet.svg"
   },
   "stainless_steel_chestplate": {
     "name": "Stainless Steel Chestplate",
@@ -2559,7 +2680,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/stainless_steel_chestplate.svg"
   },
   "stainless_steel_leggings": {
     "name": "Stainless Steel Leggings",
@@ -2585,7 +2707,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/stainless_steel_leggings.svg"
   },
   "stainless_steel_boots": {
     "name": "Stainless Steel Boots",
@@ -2611,7 +2734,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/stainless_steel_boots.svg"
   },
   "stainless_steel_gloves": {
     "name": "Stainless Steel Gloves",
@@ -2637,7 +2761,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/stainless_steel_gloves.svg"
   },
   "stainless_steel_shield": {
     "name": "Stainless Steel Shield",
@@ -2663,7 +2788,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/stainless_steel_shield.svg"
   },
   "stainless_steel_arrow": {
     "name": "Stainless Steel Arrow",
@@ -2674,7 +2800,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/stainless_steel_arrow.svg"
   },
   "platinum_sword": {
     "name": "Platinum Sword",
@@ -2702,7 +2829,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/platinum_sword.svg"
   },
   "platinum_hatchet": {
     "name": "Platinum Hatchet",
@@ -2714,7 +2842,8 @@
     "equipmentSlot": "hatchet",
     "tier": 11,
     "strength": 11,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/platinum_hatchet.svg"
   },
   "platinum_pickaxe": {
     "name": "Platinum Pickaxe",
@@ -2726,7 +2855,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 11,
     "strength": 11,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/platinum_pickaxe.svg"
   },
   "platinum_hoe": {
     "name": "Platinum Hoe",
@@ -2739,7 +2869,8 @@
     "tier": 11,
     "maxStack": 1,
     "capacity": 55,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/platinum_hoe.svg"
   },
   "platinum_watering_can": {
     "name": "Platinum Watering Can",
@@ -2752,7 +2883,8 @@
     "tier": 11,
     "maxStack": 1,
     "capacity": 55,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/platinum_watering_can.svg"
   },
   "platinum_helmet": {
     "name": "Platinum Helmet",
@@ -2778,7 +2910,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/platinum_helmet.svg"
   },
   "platinum_chestplate": {
     "name": "Platinum Chestplate",
@@ -2804,7 +2937,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/platinum_chestplate.svg"
   },
   "platinum_leggings": {
     "name": "Platinum Leggings",
@@ -2830,7 +2964,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/platinum_leggings.svg"
   },
   "platinum_boots": {
     "name": "Platinum Boots",
@@ -2856,7 +2991,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/platinum_boots.svg"
   },
   "platinum_gloves": {
     "name": "Platinum Gloves",
@@ -2882,7 +3018,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/platinum_gloves.svg"
   },
   "platinum_shield": {
     "name": "Platinum Shield",
@@ -2908,7 +3045,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/platinum_shield.svg"
   },
   "platinum_arrow": {
     "name": "Platinum Arrow",
@@ -2919,7 +3057,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/platinum_arrow.svg"
   },
   "titanium_sword": {
     "name": "Titanium Sword",
@@ -2947,7 +3086,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/titanium_sword.svg"
   },
   "titanium_hatchet": {
     "name": "Titanium Hatchet",
@@ -2959,7 +3099,8 @@
     "equipmentSlot": "hatchet",
     "tier": 12,
     "strength": 12,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/titanium_hatchet.svg"
   },
   "titanium_pickaxe": {
     "name": "Titanium Pickaxe",
@@ -2971,7 +3112,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 12,
     "strength": 12,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/titanium_pickaxe.svg"
   },
   "titanium_hoe": {
     "name": "Titanium Hoe",
@@ -2984,7 +3126,8 @@
     "tier": 12,
     "maxStack": 1,
     "capacity": 60,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/titanium_hoe.svg"
   },
   "titanium_watering_can": {
     "name": "Titanium Watering Can",
@@ -2997,7 +3140,8 @@
     "tier": 12,
     "maxStack": 1,
     "capacity": 60,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/titanium_watering_can.svg"
   },
   "titanium_helmet": {
     "name": "Titanium Helmet",
@@ -3023,7 +3167,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/titanium_helmet.svg"
   },
   "titanium_chestplate": {
     "name": "Titanium Chestplate",
@@ -3049,7 +3194,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/titanium_chestplate.svg"
   },
   "titanium_leggings": {
     "name": "Titanium Leggings",
@@ -3075,7 +3221,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/titanium_leggings.svg"
   },
   "titanium_boots": {
     "name": "Titanium Boots",
@@ -3101,7 +3248,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/titanium_boots.svg"
   },
   "titanium_gloves": {
     "name": "Titanium Gloves",
@@ -3127,7 +3275,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/titanium_gloves.svg"
   },
   "titanium_shield": {
     "name": "Titanium Shield",
@@ -3153,7 +3302,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/titanium_shield.svg"
   },
   "titanium_arrow": {
     "name": "Titanium Arrow",
@@ -3164,7 +3314,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/titanium_arrow.svg"
   },
   "mithril_sword": {
     "name": "Mithril Sword",
@@ -3192,7 +3343,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/mithril_sword.svg"
   },
   "mithril_hatchet": {
     "name": "Mithril Hatchet",
@@ -3204,7 +3356,8 @@
     "equipmentSlot": "hatchet",
     "tier": 13,
     "strength": 13,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/mithril_hatchet.svg"
   },
   "mithril_pickaxe": {
     "name": "Mithril Pickaxe",
@@ -3216,7 +3369,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 13,
     "strength": 13,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/mithril_pickaxe.svg"
   },
   "mithril_hoe": {
     "name": "Mithril Hoe",
@@ -3229,7 +3383,8 @@
     "tier": 13,
     "maxStack": 1,
     "capacity": 65,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/mithril_hoe.svg"
   },
   "mithril_watering_can": {
     "name": "Mithril Watering Can",
@@ -3242,7 +3397,8 @@
     "tier": 13,
     "maxStack": 1,
     "capacity": 65,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/mithril_watering_can.svg"
   },
   "mithril_helmet": {
     "name": "Mithril Helmet",
@@ -3268,7 +3424,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/mithril_helmet.svg"
   },
   "mithril_chestplate": {
     "name": "Mithril Chestplate",
@@ -3294,7 +3451,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/mithril_chestplate.svg"
   },
   "mithril_leggings": {
     "name": "Mithril Leggings",
@@ -3320,7 +3478,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/mithril_leggings.svg"
   },
   "mithril_boots": {
     "name": "Mithril Boots",
@@ -3346,7 +3505,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/mithril_boots.svg"
   },
   "mithril_gloves": {
     "name": "Mithril Gloves",
@@ -3372,7 +3532,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/mithril_gloves.svg"
   },
   "mithril_shield": {
     "name": "Mithril Shield",
@@ -3398,7 +3559,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/mithril_shield.svg"
   },
   "mithril_arrow": {
     "name": "Mithril Arrow",
@@ -3409,7 +3571,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/mithril_arrow.svg"
   },
   "adamantite_sword": {
     "name": "Adamantite Sword",
@@ -3437,7 +3600,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/adamantite_sword.svg"
   },
   "adamantite_hatchet": {
     "name": "Adamantite Hatchet",
@@ -3449,7 +3613,8 @@
     "equipmentSlot": "hatchet",
     "tier": 14,
     "strength": 14,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/adamantite_hatchet.svg"
   },
   "adamantite_pickaxe": {
     "name": "Adamantite Pickaxe",
@@ -3461,7 +3626,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 14,
     "strength": 14,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/adamantite_pickaxe.svg"
   },
   "adamantite_hoe": {
     "name": "Adamantite Hoe",
@@ -3474,7 +3640,8 @@
     "tier": 14,
     "maxStack": 1,
     "capacity": 70,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/adamantite_hoe.svg"
   },
   "adamantite_watering_can": {
     "name": "Adamantite Watering Can",
@@ -3487,7 +3654,8 @@
     "tier": 14,
     "maxStack": 1,
     "capacity": 70,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/adamantite_watering_can.svg"
   },
   "adamantite_helmet": {
     "name": "Adamantite Helmet",
@@ -3513,7 +3681,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/adamantite_helmet.svg"
   },
   "adamantite_chestplate": {
     "name": "Adamantite Chestplate",
@@ -3539,7 +3708,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/adamantite_chestplate.svg"
   },
   "adamantite_leggings": {
     "name": "Adamantite Leggings",
@@ -3565,7 +3735,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/adamantite_leggings.svg"
   },
   "adamantite_boots": {
     "name": "Adamantite Boots",
@@ -3591,7 +3762,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/adamantite_boots.svg"
   },
   "adamantite_gloves": {
     "name": "Adamantite Gloves",
@@ -3617,7 +3789,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/adamantite_gloves.svg"
   },
   "adamantite_shield": {
     "name": "Adamantite Shield",
@@ -3643,7 +3816,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/adamantite_shield.svg"
   },
   "adamantite_arrow": {
     "name": "Adamantite Arrow",
@@ -3654,7 +3828,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/adamantite_arrow.svg"
   },
   "runite_sword": {
     "name": "Runite Sword",
@@ -3682,7 +3857,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/runite_sword.svg"
   },
   "runite_hatchet": {
     "name": "Runite Hatchet",
@@ -3694,7 +3870,8 @@
     "equipmentSlot": "hatchet",
     "tier": 15,
     "strength": 15,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/runite_hatchet.svg"
   },
   "runite_pickaxe": {
     "name": "Runite Pickaxe",
@@ -3706,7 +3883,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 15,
     "strength": 15,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/runite_pickaxe.svg"
   },
   "runite_hoe": {
     "name": "Runite Hoe",
@@ -3719,7 +3897,8 @@
     "tier": 15,
     "maxStack": 1,
     "capacity": 75,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/runite_hoe.svg"
   },
   "runite_watering_can": {
     "name": "Runite Watering Can",
@@ -3732,7 +3911,8 @@
     "tier": 15,
     "maxStack": 1,
     "capacity": 75,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/runite_watering_can.svg"
   },
   "runite_helmet": {
     "name": "Runite Helmet",
@@ -3758,7 +3938,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/runite_helmet.svg"
   },
   "runite_chestplate": {
     "name": "Runite Chestplate",
@@ -3784,7 +3965,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/runite_chestplate.svg"
   },
   "runite_leggings": {
     "name": "Runite Leggings",
@@ -3810,7 +3992,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/runite_leggings.svg"
   },
   "runite_boots": {
     "name": "Runite Boots",
@@ -3836,7 +4019,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/runite_boots.svg"
   },
   "runite_gloves": {
     "name": "Runite Gloves",
@@ -3862,7 +4046,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/runite_gloves.svg"
   },
   "runite_shield": {
     "name": "Runite Shield",
@@ -3888,7 +4073,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/runite_shield.svg"
   },
   "runite_arrow": {
     "name": "Runite Arrow",
@@ -3899,7 +4085,8 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/runite_arrow.svg"
   },
   "axolotlite_sword": {
     "name": "Axolotlite Sword",
@@ -3927,7 +4114,8 @@
     "magicDamage": 0,
     "prayer": 0,
     "attackSpeed": 4,
-    "attackLevel": 1
+    "attackLevel": 1,
+    "iconAsset": "images/items/axolotlite_sword.svg"
   },
   "axolotlite_hatchet": {
     "name": "Axolotlite Hatchet",
@@ -3939,7 +4127,8 @@
     "equipmentSlot": "hatchet",
     "tier": 16,
     "strength": 16,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/axolotlite_hatchet.svg"
   },
   "axolotlite_pickaxe": {
     "name": "Axolotlite Pickaxe",
@@ -3951,7 +4140,8 @@
     "equipmentSlot": "pickaxe",
     "tier": 16,
     "strength": 16,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/axolotlite_pickaxe.svg"
   },
   "axolotlite_hoe": {
     "name": "Axolotlite Hoe",
@@ -3964,7 +4154,8 @@
     "tier": 16,
     "maxStack": 1,
     "capacity": 80,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/axolotlite_hoe.svg"
   },
   "axolotlite_watering_can": {
     "name": "Axolotlite Watering Can",
@@ -3977,7 +4168,8 @@
     "tier": 16,
     "maxStack": 1,
     "capacity": 80,
-    "radius": 0
+    "radius": 0,
+    "iconAsset": "images/items/axolotlite_watering_can.svg"
   },
   "axolotlite_helmet": {
     "name": "Axolotlite Helmet",
@@ -4003,7 +4195,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/axolotlite_helmet.svg"
   },
   "axolotlite_chestplate": {
     "name": "Axolotlite Chestplate",
@@ -4029,7 +4222,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/axolotlite_chestplate.svg"
   },
   "axolotlite_leggings": {
     "name": "Axolotlite Leggings",
@@ -4055,7 +4249,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/axolotlite_leggings.svg"
   },
   "axolotlite_boots": {
     "name": "Axolotlite Boots",
@@ -4081,7 +4276,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/axolotlite_boots.svg"
   },
   "axolotlite_gloves": {
     "name": "Axolotlite Gloves",
@@ -4107,7 +4303,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/axolotlite_gloves.svg"
   },
   "axolotlite_shield": {
     "name": "Axolotlite Shield",
@@ -4133,7 +4330,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/axolotlite_shield.svg"
   },
   "axolotlite_arrow": {
     "name": "Axolotlite Arrow",
@@ -4144,42 +4342,48 @@
     "equipmentSlot": "ammo",
     "maxStack": 99,
     "rangedStrength": 0,
-    "rangedAttack": 0
+    "rangedAttack": 0,
+    "iconAsset": "images/items/axolotlite_arrow.svg"
   },
   "knife": {
     "name": "Knife",
     "category": "Supply",
     "icon": "🔪",
     "source": "General Store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/knife.svg"
   },
   "thread": {
     "name": "Thread",
     "category": "Supply",
     "icon": "🧵",
     "source": "General Store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/thread.svg"
   },
   "bucket": {
     "name": "Bucket",
     "category": "Supply",
     "icon": "🪣",
     "source": "General Store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/bucket.svg"
   },
   "leather": {
     "name": "Leather",
     "category": "Supply",
     "icon": "▧",
     "source": "General Store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/leather.svg"
   },
   "arrow_shaft": {
     "name": "Arrow Shaft",
     "category": "Material",
     "icon": "➶",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/arrow_shaft.svg"
   },
   "wooden_bow": {
     "name": "Wooden Bow",
@@ -4204,7 +4408,8 @@
     "prayer": 0,
     "attackSpeed": 4,
     "attackLevel": 1,
-    "equipmentSlot": "sword"
+    "equipmentSlot": "sword",
+    "iconAsset": "images/items/wooden_bow.svg"
   },
   "oak_bow": {
     "name": "Oak Bow",
@@ -4229,7 +4434,8 @@
     "prayer": 0,
     "attackSpeed": 4,
     "attackLevel": 1,
-    "equipmentSlot": "sword"
+    "equipmentSlot": "sword",
+    "iconAsset": "images/items/oak_bow.svg"
   },
   "pine_bow": {
     "name": "Pine Bow",
@@ -4254,7 +4460,8 @@
     "prayer": 0,
     "attackSpeed": 4,
     "attackLevel": 1,
-    "equipmentSlot": "sword"
+    "equipmentSlot": "sword",
+    "iconAsset": "images/items/pine_bow.svg"
   },
   "leather_helmet": {
     "name": "Leather Helmet",
@@ -4279,7 +4486,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/leather_helmet.svg"
   },
   "leather_chestplate": {
     "name": "Leather Chestplate",
@@ -4304,7 +4512,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/leather_chestplate.svg"
   },
   "leather_leggings": {
     "name": "Leather Leggings",
@@ -4329,7 +4538,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/leather_leggings.svg"
   },
   "leather_boots": {
     "name": "Leather Boots",
@@ -4354,7 +4564,8 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/leather_boots.svg"
   },
   "leather_gloves": {
     "name": "Leather Gloves",
@@ -4379,14 +4590,16 @@
     "rangedStrength": 0,
     "magicDamage": 0,
     "prayer": 0,
-    "defenseLevel": 1
+    "defenseLevel": 1,
+    "iconAsset": "images/items/leather_gloves.svg"
   },
   "wooden_handle": {
     "name": "Wooden Handle",
     "category": "Material",
     "icon": "🪵",
     "source": "Production / general store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/wooden_handle.svg"
   },
   "cooked_shrimp": {
     "name": "Cooked Shrimp",
@@ -4395,7 +4608,8 @@
     "heal": 3,
     "source": "General Store",
     "status": "Available",
-    "maxStack": 99
+    "maxStack": 99,
+    "iconAsset": "images/items/cooked_shrimp.svg"
   },
   "slime": {
     "name": "Slime",
@@ -4403,13 +4617,15 @@
     "icon": "🟢",
     "source": "Slime monster drop",
     "status": "Available",
-    "maxStack": 99
+    "maxStack": 99,
+    "iconAsset": "images/items/slime.svg"
   },
   "tinderbox": {
     "name": "Tinderbox",
     "category": "Supply",
     "icon": "🔥",
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/tinderbox.svg"
   },
   "fishing_rod": {
     "name": "Fishing Rod",
@@ -4418,45 +4634,53 @@
     "toolType": "fishing_rod",
     "equipmentSlot": "fishing_rod",
     "strength": 1,
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/fishing_rod.svg"
   },
   "broken_fishing_rod": {
     "name": "Broken Fishing Rod",
     "category": "Material",
     "icon": "🎣",
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/broken_fishing_rod.svg"
   },
   "raw_shrimp": {
     "name": "Raw Shrimp",
     "category": "Food",
-    "icon": "🦐"
+    "icon": "🦐",
+    "iconAsset": "images/items/raw_shrimp.svg"
   },
   "raw_trout": {
     "name": "Raw Trout",
     "category": "Food",
-    "icon": "🐟"
+    "icon": "🐟",
+    "iconAsset": "images/items/raw_trout.svg"
   },
   "cooked_trout": {
     "name": "Cooked Trout",
     "category": "Food",
     "icon": "🐟",
-    "heal": 5
+    "heal": 5,
+    "iconAsset": "images/items/cooked_trout.svg"
   },
   "raw_salmon": {
     "name": "Raw Salmon",
     "category": "Food",
-    "icon": "🐟"
+    "icon": "🐟",
+    "iconAsset": "images/items/raw_salmon.svg"
   },
   "cooked_salmon": {
     "name": "Cooked Salmon",
     "category": "Food",
     "icon": "🐟",
-    "heal": 8
+    "heal": 8,
+    "iconAsset": "images/items/cooked_salmon.svg"
   },
   "repaired_fishing_rod": {
     "name": "Repaired Fishing Rod",
     "category": "Material",
     "icon": "🎣",
-    "maxStack": 1
+    "maxStack": 1,
+    "iconAsset": "images/items/repaired_fishing_rod.svg"
   }
 }
