@@ -11,7 +11,7 @@ import {addToPlaylistControl, keyForSong, getAudioIndex} from "../../script/musi
 // ==========================================
 
 const SONG_JSON = "../audio/song-details.json";
-const AUDIO_INDEX = "../audio/index.json";
+import {audioLink} from "../../script/audio-catalog.js";
 const TRANSLATIONS = "../../data/translation.json";
 
 // ==========================================
@@ -76,19 +76,7 @@ async function setupAudio(song) {
   showAudioNotice("Checking audio availability...");
 
   try {
-    const response = await fetch(AUDIO_INDEX, {
-      cache: "no-store"
-    });
-
-    if (!response.ok) {
-      throw new Error("Audio index unavailable.");
-    }
-
-    const index = await response.json();
-
-    if (!Array.isArray(index)) {
-      throw new Error("Invalid audio index.");
-    }
+    const index = await getAudioIndex();
 
     const wantedFile = fileKey(
       song.file || song.title
@@ -136,10 +124,7 @@ async function setupAudio(song) {
       ""
     );
 
-    player.src = new URL(
-      "../" + cleanPath,
-      document.baseURI
-    ).href;
+    player.src = audioLink(cleanPath);
 
     audioSection.hidden = false;
 

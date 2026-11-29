@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function activeStaff() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin','owner']
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('status','active') == 'active';
+    }
+    match /audio/{filename} {
+      allow get: if activeStaff();
+      allow list: if false;
+      allow create, update: if activeStaff()
+        && filename.matches('.*[.]mp3')
+        && !filename.matches('.*[.][.].*')
+        && filename.size() <= 344
+        && request.resource.size > 0
+        && request.resource.size <= 100 * 1024 * 1024
+        && request.resource.contentType == 'audio/mpeg';
+      allow delete: if activeStaff();
+    }
+  }
+}
