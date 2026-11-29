@@ -4,7 +4,7 @@ import {areaAccess} from "./expansion-areas.js";
 import { createSkills } from "./skills.js";
 export const MOVE_KEYS = new Set(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"]);
 export function createPlayer(world) {
-  const player={...centerOf(world,world.spawn), radius:11, speed:170, facing:"down", moving:false, walkTime:0, stats:createStats(), combatStyle:"attack", skills:createSkills(world.skillSettings)};player.stats.health=player.stats.maxHealth=player.skills.health.level;return player;
+  const player={...centerOf(world,world.spawn), elevation:0, radius:11, speed:170, facing:"down", moving:false, walkTime:0, stats:createStats(), combatStyle:"attack", skills:createSkills(world.skillSettings)};player.stats.health=player.stats.maxHealth=player.skills.health.level;return player;
 }
 export function movePlayer(player,world,keys,dt) {
   const has=(a,b)=>keys.has(a)||keys.has(b);
