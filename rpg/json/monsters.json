@@ -33,5 +33,37 @@
     "jumpDamage": 6,
     "jumpWarning": 1250,
     "jumpCooldown": 6000
+  },
+  "cellar_rat": {
+    "name": "Cellar Rat",
+    "attack": 1,
+    "strength": 1,
+    "defense": 1,
+    "maxHealth": 1,
+    "maxHit": 1,
+    "cooldown": 4000,
+    "respawn": 600000,
+    "speed": 45,
+    "appearance": "rat",
+    "color": "#8f847d",
+    "aggressive": true,
+    "aggroRange": 100,
+    "lootTable": "cellar_rat"
+  },
+  "rat_king": {
+    "name": "Rat King",
+    "attack": 1,
+    "strength": 1,
+    "defense": 1,
+    "maxHealth": 60,
+    "maxHit": 1,
+    "cooldown": 5000,
+    "respawn": 600000,
+    "speed": 35,
+    "appearance": "rat",
+    "color": "#71635f",
+    "aggressive": true,
+    "aggroRange": 100,
+    "lootTable": "cellar_rat"
   }
 }
