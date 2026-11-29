@@ -5,6 +5,7 @@ import {loadLootTables} from "./loot-tables.js";
 import {loadMonsters,optionalRpgCollection} from "./monster-config.js";
 import {applyPlacements} from "./area-placements.js";
 import {loadItemStats} from "./item-stats.js";
+import {loadStackSettings} from "./item-stacking.js";
 import {loadRecipes} from "./recipes.js";
 import {initializeRocks} from "./rock-system.js";
 import {loadRockTypes} from "./rock-config.js";
@@ -77,7 +78,8 @@ export async function loadWorld({placements=true}={}) {
     buildings:[...farm.buildings.map(o=>shift(o)),...south.buildings.map(o=>shift(o,southY))],
     objects:[...farm.objects.map(o=>shift(o)),...map.objects.map(o=>shift(o,farm.height)),...south.objects.map(o=>shift(o,southY)),...mines.objects.map(o=>({...o,y:o.y+farm.height,wander:o.wander.map(p=>({...p,y:p.y+farm.height}))})),...east.objects.map(o=>({...o,x:o.x+eastX,y:o.y+farm.height}))].map(o=>({...o,collected:false}))
   },types);
-  const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=balancedItems;world.shopStock=shopStock;
+  const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);world.shopStock=shopStock;
+  for(let y=0;y<farm.height;y++)for(let x=west;x<west+farm.width;x++)if(world.tiles[y][x]==="S"){const row=world.tiles[y];world.tiles[y]=row.slice(0,x)+"G"+row.slice(x+1);world.objects.push({id:"farm-stick-"+x+"-"+y,type:"pickup",item:"stick",quantity:1,x,y,collected:false});}
   initializeRocks(world,rockTypes);
 
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));

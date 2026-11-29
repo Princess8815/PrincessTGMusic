@@ -1,5 +1,6 @@
 import {ItemTooltip,statSections,appendStatSection} from "./equipment-stats.js";
 import {ItemContextMenu} from "./item-context-menu.js";
+import {stackLimit} from "./item-stacking.js";
 // The hotbar is row 1 of the same inventory, not a separate container.
 export const HOTBAR_SLOTS=10;
 export const EXTRA_ROWS=2;
@@ -26,7 +27,7 @@ export class Inventory {
     this.render();return true;
   }
   count(id){return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(s?.id===id?s.quantity:0),0);}
-  stackLimit(id){const item=this.items[id];return !item?1:["wood","stone"].includes(id)?99:["Tool","Weapon","Armor","Ammo","Material","Ore","Fuel","Bar","Forage","Supply","Food"].includes(item.category)?1:(item.maxStack??99);}
+  stackLimit(id){return stackLimit(id,this.items[id]);}
   capacityFor(id){const limit=this.stackLimit(id);return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(!s?limit:s.id===id?Math.max(0,limit-s.quantity):0),0);}
   canExchange(cost,outputs){return this.exchange(cost,outputs,false);}
   exchange(cost,outputs,commit=true){

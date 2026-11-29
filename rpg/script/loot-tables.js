@@ -1,4 +1,6 @@
 import {SKILLS} from "./skills.js";
+import {collectDungeonLoot} from "./fisher-quest.js";
+import {isQuestItem} from "./item-stacking.js";
 import {readRpgCollection,optionalRpgCollection} from "./monster-config.js";
 export const MAX_ROLLS=20,MAX_ENTRIES=40,MAX_CONDITIONS=6,LOOT_LIFETIME_MS=120000,MAX_GROUND_LOOT=300;
 export const validLootId=id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)&&!["__proto__","constructor","prototype"].includes(id);
@@ -22,6 +24,7 @@ export function dropMonsterLoot(game,enemy,now,random=Math.random){
  if(enemy.dummy)return [];
  const scene=game.scene,world=game.world,drops=rollLoot(Object.hasOwn(world.lootTables??{},enemy.def.lootTable)?world.lootTables[enemy.def.lootTable]:null,game.player,world.items,random);
  if(enemy.boss&&game.fisherQuest?.stage===3&&!drops.some(d=>d.id==="broken_fishing_rod"))drops.unshift({id:"broken_fishing_rod",quantity:1});
+ if(scene.dungeon){const placed=[];for(const d of drops){if(isQuestItem(d.id,world.items[d.id])&&((d.id==="broken_fishing_rod"&&game.fisherQuest?.stage!==3)||game.inventory.count(d.id)||(game.dungeonRewards?.[d.id]??0)>0))continue;if(collectDungeonLoot(game,d.id,d.quantity))placed.push(d);}return placed;}
  if(!drops.length)return [];
  pruneLoot(scene,now);const x=enemy.x/scene.tileSize-.5,y=enemy.y/scene.tileSize-.5;
  const placed=new Map();let count=scene.objects.filter(o=>o.monsterLoot&&!o.collected).length;

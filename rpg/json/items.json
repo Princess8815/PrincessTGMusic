@@ -1,4 +1,5 @@
 {
+  "stick": {"name":"Stick","icon":"🪵","category":"Material","source":"Farm forage","status":"Available","maxStack":99,"iconAsset":"images/items/stick.svg"},
   "berry": {
     "name": "Wild berries",
     "icon": "🫐",

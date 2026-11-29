@@ -1,13 +1,51 @@
 import {createEnemies} from "./combat.js";
 import {slamHits,IMPACT_MS} from "./boss-slam.js";
+import {isQuestItem} from "./item-stacking.js";
 export const QUEST_ID="fishermens_lost_rod",DUNGEON_ID="slime-dungeon";
 export const STAGES=["Talk to Old Fin by the village river.","Defeat five slimes in Slime Meadow.","Return to Old Fin.","Enter the loose dirt mound in Slime Meadow and retrieve the broken rod from the Giant Slime.","Bring the broken rod to Old Fin.","Repair the broken rod at the blacksmith's anvil.","Return the repaired rod to Old Fin.","Quest complete: Fishing unlocked."];
 export function questState(raw){return {stage:Number.isInteger(raw?.stage)&&raw.stage>=0&&raw.stage<=7?raw.stage:0,kills:Number.isInteger(raw?.kills)?Math.max(0,Math.min(5,raw.kills)):0};}
 export function createDungeon(world){const width=13,height=29,tiles=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||x===width-1||y===0||y===height-1?"#":y<10||[4,5,6,7,8].includes(x)?"." : "#").join(""));return {id:DUNGEON_ID,name:"Slime Burrow",dungeon:true,width,height,tileSize:world.tileSize,tiles,items:world.items,spawn:{x:6,y:26},portals:[{x:6,y:27,target:"outside",label:"Leave dungeon"}],objects:[{id:"burrow-chest-1",type:"chest",item:"cooked_shrimp",quantity:2,x:4,y:20,collected:false},{id:"burrow-chest-2",type:"chest",item:"coin",quantity:8,x:8,y:11,collected:false}],enemySpawns:[{id:"giant-slime",monster:"giant_slime",boss:true,x:6,y:4},...[[5,24],[7,21],[5,18],[7,15],[5,12],[3,7],[9,7]].map(([x,y],i)=>({id:"burrow-slime-"+i,monster:"slime",x,y}))],regions:[{id:DUNGEON_ID,name:"Slime Burrow",startY:0,endY:height}],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},buildings:[],furniture:[]};}
-export function resetDungeon(g){const d=g.world.interiors[DUNGEON_ID];d.objects=structuredClone(d.originalObjects??d.objects.filter(o=>!o.monsterLoot));for(const o of d.objects)o.collected=false;d.enemies=createEnemies(d,g.world.monsters);g.dungeonLoot=[];}
-export function collectDungeonLoot(g,id,quantity){const bag=g.dungeonLoot??=[];const combined=[...bag,{id,quantity}];if(!g.inventory.canExchange([],combined))return false;const old=bag.find(s=>s.id===id);if(old)old.quantity+=quantity;else bag.push({id,quantity});return true;}
-export function dungeonCapacity(g,id,quantity){for(let n=Math.min(quantity,g.inventory.capacityFor(id));n>0;n--)if(g.inventory.canExchange([],[...(g.dungeonLoot??[]),{id,quantity:n}]))return n;return 0;}
-export function exitDungeon(g){if(!g.inventory.exchange([],g.dungeonLoot??[])){g.notify("Make inventory space before leaving with your loot.");return false;}g.dungeonLoot=[];g.combat.clearEncounter();return true;}
+export function resetDungeon(g){const d=g.world.interiors[DUNGEON_ID];d.objects=structuredClone(d.originalObjects??d.objects.filter(o=>!o.monsterLoot));for(const o of d.objects)o.collected=false;d.enemies=createEnemies(d,g.world.monsters);g.dungeonLoot=[];g.dungeonCleared=false;g.dungeonClearUntil=0;}
+export function queueDungeonReward(g,id,quantity){
+ if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(quantity)||quantity<1)return false;
+ const rewards=g.dungeonRewards??={};const next=(rewards[id]??0)+quantity;if(!Number.isSafeInteger(next))return false;rewards[id]=next;return true;
+}
+export function claimDungeonRewards(g){
+ if(!g.inventory||!g.bank||g.saves?.bankPending||g.saves?.blocked)return;
+ const rewards=g.dungeonRewards??={};
+ for(const [id,n] of Object.entries(rewards)){
+  if(isQuestItem(id,g.world.items[id])){
+   const qty=Math.min(n,g.inventory.capacityFor(id));if(qty&&g.inventory.add(id,qty)){rewards[id]-=qty;}
+  }else{
+   const old=g.bank.stacks[id]??0;if(!old&&Object.keys(g.bank.stacks).length>=g.bank.capacity)continue;
+   const qty=Math.min(n,1000000000-old);if(qty>0){g.bank.stacks[id]=old+qty;rewards[id]-=qty;}
+  }
+  if(rewards[id]===0)delete rewards[id];
+ }
+}
+export function collectDungeonLoot(g,id,quantity){
+ if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(quantity)||quantity<1)return false;
+ if(isQuestItem(id,g.world.items[id])){
+  if(!g.inventory.add(id,quantity)){if(!queueDungeonReward(g,id,quantity))return false;g.notify("Quest item reserved; free inventory space to receive it.");}
+  return true;
+ }
+ if(g.dungeonCleared){if(!queueDungeonReward(g,id,quantity))return false;claimDungeonRewards(g);return true;}
+ const bag=g.dungeonLoot??=[];const old=bag.find(s=>s.id===id);
+ if(old){if(!Number.isSafeInteger(old.quantity+quantity))return false;old.quantity+=quantity;}else bag.push({id,quantity});
+ return true;
+}
+export function dungeonCapacity(g,id,quantity){return Object.hasOwn(g.world.items,id)&&Number.isSafeInteger(quantity)&&quantity>0?quantity:0;}
+export function clearDungeon(g){
+ if(g.dungeonCleared)return;
+ g.dungeonCleared=true;for(const d of g.dungeonLoot??[])queueDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
+ claimDungeonRewards(g);g.dungeonClearUntil=performance.now()+6500;
+ g.notify("LEVEL CLEAR! Dungeon loot sent to your bank. Quest items stay with you.");g.audio.playEffect("play");
+ void (async()=>{await g.saves?.pending;await g.saves?.save();})();
+}
+export function exitDungeon(g){
+ if(!g.dungeonCleared&&g.dungeonLoot?.length&&!confirm("Leave before defeating the boss? Unbanked dungeon loot will be lost."))return false;
+ g.dungeonLoot=[];g.combat.clearEncounter();return true;
+}
 export function questKill(g,e){const q=g.fisherQuest;if(q.stage===1&&g.scene.id==="outside"&&e.monsterId==="slime"&&g.world.regions.some(r=>r.id==="slime-meadow"&&e.homeX/g.world.tileSize>=r.startX&&e.homeX/g.world.tileSize<r.endX&&e.homeY/g.world.tileSize>=r.startY&&e.homeY/g.world.tileSize<r.endY)){q.kills=Math.min(5,q.kills+1);if(q.kills===5){q.stage=2;g.notify("Five slimes defeated! Return to Old Fin.");}}}
 export function fisherTalk(g){const q=g.fisherQuest,i=g.inventory,p=g.player;let text="";
  if(q.stage===0){text="I'm Old Fin. A slime stole my fishing rod! Could you defeat some slimes in the eastern meadow and see if you can find it?";q.stage=1;q.kills=0;}

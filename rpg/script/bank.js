@@ -1,4 +1,6 @@
 import {itemCategory} from "./item-categories.js";
+import {isQuestItem} from "./item-stacking.js";
+import {claimDungeonRewards} from "./fisher-quest.js";
 import {ItemContextMenu} from "./item-context-menu.js";
 import {ItemTooltip} from "./equipment-stats.js";
 export const BANK_INITIAL=100,BANK_STEP=25,BANK_MAX=500;
@@ -6,13 +8,13 @@ const STACK_MAX=1000000000;
 export function bankPrice(capacity){return 1000*(1+(capacity-BANK_INITIAL)/BANK_STEP);}
 export function restoreBank(raw,items){const capacity=Number.isInteger(raw?.capacity)&&raw.capacity>=BANK_INITIAL&&raw.capacity<=BANK_MAX&&(raw.capacity-BANK_INITIAL)%BANK_STEP===0?raw.capacity:BANK_INITIAL;const stacks={};for(const [id,n] of Object.entries(raw?.stacks??{}))if(Object.hasOwn(items,id)&&Number.isSafeInteger(n)&&n>0&&n<=STACK_MAX&&Object.keys(stacks).length<capacity)stacks[id]=n;return {capacity,stacks};}
 const transferBlocked=g=>Boolean(g.saves?.bankPending||g.saves?.deathPending||g.saves?.resetting||g.saves?.blocked);
-export function bankDeposit(game,id,n){const b=game.bank;if(transferBlocked(game))return "Bank is busy. Try again after saving.";if(!Number.isSafeInteger(n)||n<1||!Object.hasOwn(game.world.items,id)||game.inventory.count(id)<n)return "Not enough items.";if(!b.stacks[id]&&Object.keys(b.stacks).length>=b.capacity)return "Bank is full.";if((b.stacks[id]??0)+n>STACK_MAX)return "Stack limit reached.";if(!game.inventory.exchange([{id,quantity:n}],[]))return "Deposit failed.";b.stacks[id]=(b.stacks[id]??0)+n;return "";}
+export function bankDeposit(game,id,n){if(isQuestItem(id,game.world.items[id]))return "Quest items cannot be banked.";const b=game.bank;if(transferBlocked(game))return "Bank is busy. Try again after saving.";if(!Number.isSafeInteger(n)||n<1||!Object.hasOwn(game.world.items,id)||game.inventory.count(id)<n)return "Not enough items.";if(!b.stacks[id]&&Object.keys(b.stacks).length>=b.capacity)return "Bank is full.";if((b.stacks[id]??0)+n>STACK_MAX)return "Stack limit reached.";if(!game.inventory.exchange([{id,quantity:n}],[]))return "Deposit failed.";b.stacks[id]=(b.stacks[id]??0)+n;return "";}
 export function bankWithdraw(game,id,n){const b=game.bank;if(transferBlocked(game))return "Bank is busy. Try again after saving.";if(!Number.isSafeInteger(n)||n<1||(b.stacks[id]??0)<n)return "Not enough items.";if(!game.inventory.add(id,n))return "Not enough inventory space.";b.stacks[id]-=n;if(!b.stacks[id])delete b.stacks[id];return "";}
 // Plan all deposits before changing either inventory or bank. Existing stacks
 // have priority even when the bank is full; nothing is discarded.
 export function depositAll(game){
  if(transferBlocked(game))return {moved:0,left:0,error:"Bank is busy. Try again after saving."};
- const b=game.bank,counts=new Map();for(const s of game.inventory.slots.slice(0,game.inventory.unlockedSlots))if(s&&Object.hasOwn(game.world.items,s.id))counts.set(s.id,(counts.get(s.id)??0)+s.quantity);
+ const b=game.bank,counts=new Map();for(const s of game.inventory.slots.slice(0,game.inventory.unlockedSlots))if(s&&Object.hasOwn(game.world.items,s.id)&&!isQuestItem(s.id,game.world.items[s.id]))counts.set(s.id,(counts.get(s.id)??0)+s.quantity);
  const ordered=[...counts].sort(([a],[z])=>Number(Boolean(b.stacks[z]))-Number(Boolean(b.stacks[a]))),next={...b.stacks},cost=[];let moved=0,left=0;
  for(const [id,n] of ordered){const existing=next[id]??0,room=existing||Object.keys(next).length<b.capacity?STACK_MAX-existing:0,qty=Math.min(n,Math.max(0,room));if(qty){next[id]=existing+qty;cost.push({id,quantity:qty});moved+=qty;}left+=n-qty;}
  if(cost.length&&!game.inventory.exchange(cost,[]))return {moved:0,left:moved+left,error:"Deposit failed."};
@@ -21,6 +23,7 @@ export function depositAll(game){
 export function bankTransfer(game,id,requested,deposit){
  if(transferBlocked(game))return {moved:0,error:"Bank is busy. Try again after saving."};
  if(!Object.hasOwn(game.world.items,id)||!(requested===Infinity||Number.isSafeInteger(requested)&&requested>0))return {moved:0,error:"Choose a positive quantity."};
+ if(deposit&&isQuestItem(id,game.world.items[id]))return {moved:0,error:"Quest items cannot be banked."};
  const b=game.bank,available=deposit?game.inventory.count(id):(b.stacks[id]??0),wanted=Math.min(requested,available);
  if(!wanted)return {moved:0,error:"No items to transfer."};
  const room=deposit?(b.stacks[id]||Object.keys(b.stacks).length<b.capacity?STACK_MAX-(b.stacks[id]??0):0):game.inventory.capacityFor(id);
@@ -51,7 +54,7 @@ export function renderBank(game,content){
  const filter=select(BANK_FILTERS.map(v=>[v,v]),prefs.filter,"Filter bank by item type",v=>{prefs.filter=v;draw();});const sort=select([["default","Bank order"],["name","Name A–Z"],["name-desc","Name Z–A"],["quantity","Largest stacks"],["category","Item type"]],prefs.sort,"Sort bank",v=>{prefs.sort=v;draw();});toolbar.append(search,filter,sort);shell.append(toolbar);
  const controls=element("div",undefined,"bank-quantity"),quantityLabel=element("span","Quantity:"),custom=element("input");custom.type="number";custom.min=1;custom.max=STACK_MAX;custom.step=1;custom.value=prefs.custom;custom.setAttribute("aria-label","Custom transfer quantity");custom.oninput=()=>{const n=custom.valueAsNumber;if(Number.isSafeInteger(n)&&n>=1&&n<=STACK_MAX){prefs.custom=n;prefs.quantity="X";updateQuantity();}};const modes=["1","5","10","X","All"];const qButtons=modes.map(q=>button(q,()=>{prefs.quantity=q;updateQuantity();if(q==="X")custom.focus();}));const updateQuantity=()=>qButtons.forEach((btn,i)=>btn.setAttribute("aria-pressed",String(modes[i]===prefs.quantity)));controls.append(quantityLabel,...qButtons,custom);updateQuantity();shell.append(controls);
  const columns=element("div",undefined,"bank-columns"),vault=element("section",undefined,"bank-vault"),bag=element("section",undefined,"bank-bag"),vaultTitle=element("h4","Bank storage"),bagTitle=element("h4"),vaultGrid=element("div",undefined,"bank-grid"),bagGrid=element("div",undefined,"bank-inventory-grid"),empty=element("p",undefined,"bank-empty");vaultGrid.setAttribute("aria-label","Bank item slots");bagGrid.setAttribute("aria-label","Inventory item slots");vault.append(vaultTitle,empty,vaultGrid);
- const depositButton=button("Deposit All",()=>{const r=depositAll(game);status.textContent=r.error||(r.moved?"Deposited "+r.moved.toLocaleString()+" items."+(r.left?" "+r.left.toLocaleString()+" left in inventory (bank full or stack limit).":""):"Nothing could be deposited.");draw();},"bank-deposit-all");bag.append(bagTitle,bagGrid,depositButton,element("p","Equipped items stay equipped.","bank-hint"));columns.append(vault,bag);shell.append(columns);
+ const depositButton=button("Deposit All",()=>{const r=depositAll(game);status.textContent=r.error||(r.moved?"Deposited "+r.moved.toLocaleString()+" items."+(r.left?" "+r.left.toLocaleString()+" left in inventory (bank full or stack limit).":""):"Nothing could be deposited.");draw();},"bank-deposit-all");bag.append(bagTitle,bagGrid,depositButton,element("p","Equipped items and quest items stay in your inventory.","bank-hint"));columns.append(vault,bag);shell.append(columns);
  const status=element("p","Click a slot to transfer. Right-click for more quantities.","bank-status");status.setAttribute("role","status");shell.append(status);
  function chosen(){return prefs.quantity==="All"?Infinity:prefs.quantity==="X"?custom.valueAsNumber:Number(prefs.quantity);}
  function transfer(id,qty,deposit){const result=bankTransfer(game,id,qty,deposit);status.textContent=result.error||((deposit?"Deposited ":"Withdrew ")+result.moved.toLocaleString()+" × "+items[id].name+(result.partial?" (as many as fit).":"."));draw();}
@@ -63,6 +66,7 @@ export function renderBank(game,content){
   return slot;
  }
  function draw(){
+  claimDungeonRewards(game);
   ui.menu.close();ui.tooltip.hide();const count=Object.keys(b.stacks).length;heading.textContent=count+" / "+b.capacity+" bank slots";capacity.max=b.capacity;capacity.value=count;upgrade.textContent=b.capacity>=BANK_MAX?"Maximum capacity":" +25 slots · "+bankPrice(b.capacity).toLocaleString()+" ★";upgrade.disabled=b.capacity>=BANK_MAX||!game.saves?.uid||transferBlocked(game);
   const results=bankEntries(b,items,prefs.filter,prefs.search,prefs.sort),filtered=prefs.filter!=="All"||Boolean(prefs.search.trim()),scroll=vaultGrid.scrollTop;
   vaultTitle.textContent=filtered?"Bank storage · "+results.length+" matches":"Bank storage";empty.hidden=!filtered||results.length>0;empty.textContent="No matching items.";
