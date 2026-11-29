@@ -5,7 +5,7 @@ const TILES={w:"W",f:"G",d:"@",g:"G",s:"~",b:"%",m:"^",r:"@",p:"P",h:"B",i:"G",c
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 // Sample an interpolated atlas field in global tile coordinates. Shared edges
 // use the same samples regardless of which window generated them.
-function field(gx,gy){
+export function field(gx,gy){
  const u=gx/CHUNK-.5,v=gy/CHUNK-.5,x=Math.floor(u),y=Math.floor(v),fx=u-x,fy=v-y;
  const weights={};for(let j=0;j<2;j++)for(let i=0;i<2;i++){
   const a=areaInfo(x+i,y+j),k=a?.terrain??"w",w=(i?fx:1-fx)*(j?fy:1-fy);weights[k]=(weights[k]??0)+w;
@@ -25,7 +25,7 @@ export function buildChunk(a,player){
   for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++)if(!["W","^"].includes(rows[y][x]))rows[y][x]="^";
   return rows.map(r=>r.join(""));
  }
- if(reason)return rows.map(r=>r.join(""));
+ if(reason)return rows.map(r=>r.map(t=>["W","^"].includes(t)?t:a.terrain==="w"?"W":"^").join(""));
  for(let y=2;y<CHUNK-2;y++)for(let x=2;x<CHUNK-2;x++){
   const n=(x*71+y*37+a.x*19+a.y*53)%97;
   if(a.terrain==="f"&&rows[y][x]==="G"&&n<16)rows[y][x]="L";
@@ -65,16 +65,23 @@ export class ExpeditionWindow{
   for(let row=0;row<CHUNK*3;row++){rows[row]="";for(let col=0;col<3;col++)rows[row]+=this.chunks.get((x+col-1)+","+(y+Math.floor(row/CHUNK)-1))?.[row%CHUNK]??"W".repeat(CHUNK);}
   const current=areaInfo(x,y);
   this.center={x,y};
-  this.scene={id:"expedition",name:current.name,width:CHUNK*3,height:CHUNK*3,tileSize:this.world.tileSize,tiles:rows,objects:LODESTONES.filter(l=>!l.home&&areas.some(a=>a.x===l.x&&a.y===l.y&&!access(a,player))).map(l=>({id:"lodestone-"+l.id,type:"lodestone",name:l.name,lodestone:l.id,x:(l.x-x+1)*CHUNK+CHUNK/2,y:(l.y-y+1)*CHUNK+CHUNK/2-2})),enemies:[],buildings:[],furniture:[],portals:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},regions:areas.map(a=>({...a,startX:(a.x-x+1)*CHUNK,endX:(a.x-x+2)*CHUNK,startY:(a.y-y+1)*CHUNK,endY:(a.y-y+2)*CHUNK})),items:this.world.items,spawn:{x:CHUNK+CHUNK/2,y:CHUNK+CHUNK/2}};
+  this.scene={visualTile:(tx,ty)=>rows[ty]?.[tx]??field((x-1)*CHUNK+tx+.5,(y-1)*CHUNK+ty+.5),id:"expedition",name:current.name,width:CHUNK*3,height:CHUNK*3,tileSize:this.world.tileSize,tiles:rows,objects:LODESTONES.filter(l=>!l.home&&areas.some(a=>a.x===l.x&&a.y===l.y&&!access(a,player))).map(l=>({id:"lodestone-"+l.id,type:"lodestone",name:l.name,lodestone:l.id,x:(l.x-x+1)*CHUNK+CHUNK/2,y:(l.y-y+1)*CHUNK+CHUNK/2-2})),enemies:[],buildings:[],furniture:[],portals:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},regions:areas.map(a=>({...a,startX:(a.x-x+1)*CHUNK,endX:(a.x-x+2)*CHUNK,startY:(a.y-y+1)*CHUNK,endY:(a.y-y+2)*CHUNK})),items:this.world.items,spawn:{x:CHUNK+CHUNK/2,y:CHUNK+CHUNK/2}};
   return this.scene;
  }
- enter(game,x,y){
+ walkOut(game){
+  const p=game.player,w=this.world,t=w.tileSize,tx=Math.floor(p.x/t),ty=Math.floor(p.y/t);
+  const a=legacyArea(w,p);let dx=0,dy=0;
+  if(tx===0&&p.facing==="left")dx=-1;else if(tx===w.width-1&&p.facing==="right")dx=1;else if(ty===0&&p.facing==="up")dy=-1;else if(ty===w.height-1&&p.facing==="down")dy=1;else return false;
+  const target=areaInfo(a.x+dx,a.y+dy);if(!target||access(target,p)||game.combat.hostile())return false;
+  return this.enter(game,target.x,target.y,{dx,dy});
+ }
+ enter(game,x,y,edge=null){
   const reason=access(areaInfo(x,y),game.player);if(reason){game.notify(reason);return false;}
   const home=legacyArea(this.world,game.player);if(Math.abs(home.x-x)+Math.abs(home.y-y)!==1||areaInfo(x,y)?.home){game.notify("Choose a directly neighboring expansion area.");return false;}
   if(game.player.mapId!=="outside"||game.combat.hostile()){game.notify("Travel from outside, away from combat.");return false;}
   this.anchor={x:game.player.x,y:game.player.y,facing:game.player.facing};
   this.world.interiors.expedition=this.load(x,y,game.player);
-  game.player.mapId="expedition";game.player.x=(CHUNK*1.5+.5)*this.world.tileSize;game.player.y=(CHUNK*1.5+.5)*this.world.tileSize;game.clearKeys();game.notify("Exploring "+this.scene.name);return true;
+  game.player.mapId="expedition";game.player.x=(CHUNK*1.5+.5)*this.world.tileSize;game.player.y=(CHUNK*1.5+.5)*this.world.tileSize;if(edge){const t=this.world.tileSize;game.player.x=(edge.dx===1?CHUNK+.5:edge.dx===-1?2*CHUNK-.5:CHUNK*1.5+.5)*t;game.player.y=(edge.dy===1?CHUNK+.5:edge.dy===-1?2*CHUNK-.5:CHUNK*1.5+.5)*t;}game.clearKeys();game.notify("Exploring "+this.scene.name);return true;
  }
  teleport(game,l){
   const p=game.player,s=game.scene,source=s.objects.find(o=>o.type==="lodestone"&&p.lodestones?.includes(o.lodestone)&&Math.hypot(p.x-(o.x+.5)*s.tileSize,p.y-(o.y+.5)*s.tileSize)<s.tileSize*1.4);
@@ -99,7 +106,7 @@ export class ExpeditionWindow{
   if(!dx&&!dy&&sig===this.signature)return;
   const x=c.x+dx,y=c.y+dy,reason=access(areaInfo(x,y),p);
   if(reason){this.exit(game);game.notify(reason);return;}
-  if(areaInfo(x,y).home){this.exit(game);return;}
+  if(areaInfo(x,y).home){const col=x-48,row=y-48;const xs=[0,24,60,84],ys=[0,22,46,68];this.exit(game);p.x=((dx>0?xs[col]+.5:dx<0?xs[col+1]-.5:(xs[col]+xs[col+1])/2+.5))*t;p.y=((dy>0?ys[row]+.5:dy<0?ys[row+1]-.5:(ys[row]+ys[row+1])/2+.5))*t;return;}
   p.x-=dx*CHUNK*t;p.y-=dy*CHUNK*t;
   this.world.interiors.expedition=this.load(x,y,p);
  }
