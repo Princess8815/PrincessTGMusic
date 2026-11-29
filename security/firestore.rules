@@ -266,8 +266,8 @@ service cloud.firestore {
           && boundedMap(p.get('farmPlots',{}),1000)
           && boundedList(p.get('farmTiles',[]),1000)
           && boundedMap(p.get('waterSupply',{}),100)
-          && boundedList(p.get('lodestones',[]),6)
-          && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch']);
+          && boundedList(p.get('lodestones',[]),14)
+          && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch','northstar','ivory-crown','emerald-haven','sunshore','southern-woods','western-cape','pinecrest','amber-coast']);
       }
       function validPrivateInventory(i) {
         return i is map && i.slots is list
