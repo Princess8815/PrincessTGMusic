@@ -10,7 +10,7 @@ export function recordDungeonReward(game,id,quantity,destination){
 export function showDungeonResults(game,name,rewards,timing=null){
  const hud=game.servicesHUD;
  if(!hud.open({name:"Dungeon Complete",heading:name+" completed",empty:"No loot collected."},"dungeon-results"))return;
- const content=hud.content,desc=document.createElement("p");desc.textContent="You have been returned to the dungeon entrance. Your rewards are secured.";
+ const content=hud.content,desc=document.createElement("p");desc.textContent="Your rewards are secured.";
  const times=document.createElement("section");times.className="dungeon-result-times";times.setAttribute("aria-label","Dungeon clear times");
  for(const [label,ms] of [["Clear time",timing?.elapsed],["Personal best",timing?.best]]){
   const block=document.createElement("div"),title=document.createElement("small"),value=document.createElement("strong");
