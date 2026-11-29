@@ -13,18 +13,21 @@ try {
 } catch {
   // Storage is optional; the toggle still works in this session.
 }
-$("piece-style").value = pieceStyle;
+
 const name = s => pieceStyle === "axolotl" ? (s === "b" ? "Blue" : "Pink") : (s === "b" ? "Black" : "Red");
 
 function updatePieceLabels() {
+  const toggle = $("piece-style");
+  toggle.setAttribute("aria-pressed", String(pieceStyle === "axolotl"));
+  toggle.textContent = pieceStyle === "axolotl" ? "Use regular pieces" : "Use axolotl pieces";
   $("side").options[0].textContent = name("b");
   $("side").options[1].textContent = name("r");
   $("first-bot-label").textContent = name("b") + " bot difficulty";
   $("first-side").textContent = name("b");
 }
 
-$("piece-style").onchange = () => {
-  pieceStyle = $("piece-style").value;
+$("piece-style").onclick = () => {
+  pieceStyle = pieceStyle === "axolotl" ? "classic" : "axolotl";
   try { localStorage.setItem("ptg-checkers-piece-style", pieceStyle); } catch {}
   render();
 };
