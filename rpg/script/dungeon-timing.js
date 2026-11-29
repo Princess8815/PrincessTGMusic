@@ -1,4 +1,4 @@
-// Real elapsed time, including menus, measured from entry to final boss defeat.
+// Real elapsed time, including menus, measured from entry (or first tutorial dismissal) to final boss defeat.
 export function formatClearTime(ms){
  if(!Number.isSafeInteger(ms)||ms<0)return "No record";
  const hundredths=Math.floor(ms/10),minutes=Math.floor(hundredths/6000),seconds=Math.floor(hundredths/100)%60,cs=hundredths%100;

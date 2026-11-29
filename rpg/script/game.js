@@ -26,7 +26,8 @@ import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
 import { WorldRenderer } from "./renderer.js";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
-import {beginDungeonRun,currentDungeonTime,formatClearTime} from "./dungeon-timing.js";
+import {currentDungeonTime,formatClearTime} from "./dungeon-timing.js";
+import {enterDungeonRun} from "./dungeon-tutorial.js";
 import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
@@ -251,14 +252,14 @@ export class VillageGame {
     this.workQueue.cancel("Production stopped.");
     const scene=this.scene,portal=portalNear(scene,this.player);
     if(portal){
-      if(portal.target===DUNGEON_ID&&this.fisherQuest.stage<3){this.notify("Loose dirt. Ask Old Fin about this place.");return;}
+      if(portal.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))return;
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
       if(scene.dungeon&&!exitDungeon(this))return;
       if(portal.target===DUNGEON_ID)resetDungeon(this);
       this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);
-      if(destination.dungeon)beginDungeonRun(this,destination.id);
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
+      if(destination.dungeon)enterDungeonRun(this,destination);
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
@@ -335,7 +336,7 @@ export class VillageGame {
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;
     const bag=document.getElementById("dungeon-loot"),discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;
     if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";if(bag.textContent!==s)bag.textContent=s;
-      const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=formatClearTime(currentDungeonTime(this,scene.id,now)),record=formatClearTime(this.dungeonBestTimes?.[scene.id]);if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
+      const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(this.dungeonBestTimes?.[scene.id]);if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
@@ -345,7 +346,7 @@ export class VillageGame {
     const tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
     const enemy=this.combat.target??this.combat.nearest();const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);this.prompt.hidden=!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire;
-    if(portal&&portal.target===DUNGEON_ID&&this.fisherQuest.stage<3)this.prompt.textContent="Loose dirt · quest required";
+    if(portal?.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))this.prompt.hidden=true;
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
@@ -358,7 +359,7 @@ export class VillageGame {
     else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
     else if(object?.type==="service"&&!buildingOpen(this.buildingHours,scene.id,this.clock.minutes))this.prompt.textContent=closedMessage(this.buildingHours,scene.id,this.clock.minutes);
     else if(object?.type==="wardrobe")this.prompt.textContent="E · Open wardrobe";
-    else if(object?.type==="dirt")this.prompt.textContent="Loose dirt";
+    else if(object?.type==="dirt"){if(object.id==="slime-burrow-dirt"&&this.fisherQuest.stage<3)this.prompt.hidden=true;else this.prompt.textContent="Loose dirt";}
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="T · Equip hatchet";

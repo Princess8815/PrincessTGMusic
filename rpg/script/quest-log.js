@@ -5,7 +5,7 @@ export function fisherJournal(q,hasBrokenRod=false){
  if(stage===0)notes.push("I should speak to Old Fin to find out if he needs any help.");
  if(stage>=1)notes.push("Old Fin says a slime stole his fishing rod and wants me to look for it. I'll kill five slimes in Slime Meadow to see if one of them has it."+(stage===1?" ("+(q.kills??0)+"/5 defeated.)":""));
  if(stage>=2)notes.push("I've defeated five slimes, but none had the rod. I should return to Old Fin.");
- if(stage>=3)notes.push("Old Fin thinks a giant slime took his rod. He told me about loose dirt in the middle of Slime Meadow, with a burrow underneath. I need to search it for his rod. If I die inside, I'll lose the loot I collected there.");
+ if(stage>=3)notes.push("Old Fin thinks there might be an underground slime nest somewhere in Slime Meadow. He asked me to search the meadow, find the nest, and look inside for his missing rod.");
  if(stage===3&&hasBrokenRod)notes.push("I've recovered the broken rod. I should take it back to Old Fin.");
  if(stage>=4)notes.push("I showed Old Fin his broken rod. He asked me to repair it at the blacksmith's anvil.");
  if(stage>=5)notes.push("I've repaired the fishing rod. I should take it back to Old Fin.");
