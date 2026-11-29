@@ -17,7 +17,7 @@ export function initializeTrees(world,types){
     if(!def)continue;
     // Map perimeter and inter-region forest walls remain protected.
     const boundary=x===0||x===world.width-1||world.regions.some(r=>x>=(r.startX??0)&&x<(r.endX??world.width)&&y>=r.startY&&y<r.endY&&(y===r.startY||y===r.endY-1||x===(r.startX??0)||x===(r.endX??world.width)-1));
-    world.trees.set(x+","+y,{x,y,type:def.id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,protected:boundary&&def.id!=="stick"});
+    world.trees.set(x+","+y,{x,y,type:def.id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,protected:boundary&&def.id!=="stick"&&!world.regions.some(r=>r.id==="fernwood"||r.id==="moonmere"||r.id==="gilded-grove")});
   }
   return world;
 }
