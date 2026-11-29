@@ -240,43 +240,79 @@ service cloud.firestore {
       function characterAuthorized() {
         let s = request.resource.data.state;
         let old = resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['character']) ? resource.data.state.character : null;
-        return s == null || (old == null || old.name == ''
+        return s == null || (old == null || old.get('name','') == ''
           ? (!s.keys().hasAny(['character']) || s.character.name == '' || s.position.mapId == 'house')
           : (s.keys().hasAny(['character']) && s.character.name == old.name
              && (s.character == old || s.position.mapId == 'house')));
       }
-      function validRpgSave() {
-        let d = request.resource.data;
-        let s = d.state;
+      function validSaveEnvelope(d) {
         return d.keys().hasAll(['version','revision','state','updatedAt'])
           && d.keys().hasOnly(['version','revision','state','updatedAt'])
-          && d.version == 1
-          && d.revision is string && d.revision.size() == 36
-          && d.updatedAt == request.time
-          && (s == null || (s is map
-            && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-            && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
-            && (!s.keys().hasAny(['shopPurchases']) || (s.shopPurchases is map && s.shopPurchases.keys().hasOnly(['day','knife','thread','bucket','leather','cooked_shrimp','tinderbox','turnip_seed','carrot_seed','tomato_seed','pumpkin_seed','willow_fishing_rod','reinforced_fishing_rod'])))
-            && (!s.keys().hasAny(['rocks']) || (s.rocks is list && s.rocks.size() <= 2000))
-            && (!s.keys().hasAny(['mined']) || (s.mined is list && s.mined.size() <= 2000))
-            && (!s.keys().hasAny(['messages']) || (s.messages is list && s.messages.size() <= 100))
-            && (!s.keys().hasAny(['bank']) || (s.bank is map && s.bank.keys().hasOnly(['capacity','stacks']) && s.bank.capacity is int && s.bank.capacity >= 100 && s.bank.capacity <= 500 && (s.bank.capacity - 100) % 25 == 0 && s.bank.stacks is map && s.bank.stacks.size() <= s.bank.capacity))
-            && (!s.keys().hasAny(['pickupRemaining']) || (s.pickupRemaining is map && s.pickupRemaining.size() <= 2000))
-            && (!s.keys().hasAny(['fisherQuest']) || (s.fisherQuest is map && s.fisherQuest.keys().hasOnly(['stage','kills']) && s.fisherQuest.stage is int && s.fisherQuest.stage >= 0 && s.fisherQuest.stage <= 7 && s.fisherQuest.kills is int && s.fisherQuest.kills >= 0 && s.fisherQuest.kills <= 5))
-            && (!s.keys().hasAny(['character']) || validCharacter(s.character))
-            && s.position is map && s.stats is map && s.skills is map
-            && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])
-            && s.inventory is map && s.inventory.slots is list && s.inventory.slots.size() >= 30 && s.inventory.slots.size() <= 100
-            && s.inventory.unlockedSlots in [10,20,30,40,50,60,70,80,90,100] && s.inventory.slots.size() >= s.inventory.unlockedSlots
-            && (!s.position.keys().hasAny(['dungeonRewards']) || (s.position.dungeonRewards is map && s.position.dungeonRewards.size() <= 1000))
-            && (!s.position.keys().hasAny(['farmPlots']) || (s.position.farmPlots is map && s.position.farmPlots.size() <= 1000))
-            && (!s.position.keys().hasAny(['farmTiles']) || (s.position.farmTiles is list && s.position.farmTiles.size() <= 1000))
-            && (!s.position.keys().hasAny(['waterSupply']) || (s.position.waterSupply is map && s.position.waterSupply.size() <= 100))
-            && s.equipment is map && s.equipment.size() <= 13
-            && s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod']
-            && s.trees is list && s.trees.size() <= 2000
-            && s.felled is list && s.felled.size() <= 2000
-            && s.collected is list && s.collected.size() <= 2000));
+          && d.version == 1 && d.revision is string && d.revision.size() == 36
+          && d.updatedAt == request.time;
+      }
+      function boundedList(v,limit) {
+        return v is list && v.size() <= limit;
+      }
+      function boundedMap(v,limit) {
+        return v is map && v.size() <= limit;
+      }
+      function validPrivatePosition(p) {
+        return p is map
+          && boundedMap(p.get('dungeonRewards',{}),1000)
+          && boundedMap(p.get('farmPlots',{}),1000)
+          && boundedList(p.get('farmTiles',[]),1000)
+          && boundedMap(p.get('waterSupply',{}),100);
+      }
+      function validPrivateInventory(i) {
+        return i is map && i.slots is list
+          && i.slots.size() >= 30 && i.slots.size() <= 100
+          && i.unlockedSlots in [10,20,30,40,50,60,70,80,90,100]
+          && i.slots.size() >= i.unlockedSlots;
+      }
+      function validPrivateBank(b) {
+        return b is map && b.keys().hasOnly(['capacity','stacks'])
+          && b.capacity is int && b.capacity >= 100 && b.capacity <= 500
+          && (b.capacity - 100) % 25 == 0
+          && boundedMap(b.stacks,b.capacity);
+      }
+      function validPrivateQuest(q) {
+        return q is map && q.keys().hasOnly(['stage','kills'])
+          && q.stage is int && q.stage >= 0 && q.stage <= 7
+          && q.kills is int && q.kills >= 0 && q.kills <= 5;
+      }
+      function validGameplayState(s) {
+        return s is map
+          && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
+          && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
+          && validPrivatePosition(s.position)
+          && s.stats is map && boundedMap(s.skills,13)
+          && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])
+          && validPrivateInventory(s.inventory)
+          && boundedMap(s.equipment,13)
+          && s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod']
+          && validPrivateBank(s.get('bank',{'capacity':100,'stacks':{}}))
+          && validPrivateQuest(s.get('fisherQuest',{'stage':0,'kills':0}))
+          && boundedMap(s.get('pickupRemaining',{}),2000)
+          && boundedMap(s.get('shopPurchases',{}),32)
+          && boundedList(s.get('messages',[]),100)
+          && boundedList(s.get('rocks',[]),2000)
+          && boundedList(s.get('mined',[]),2000)
+          && boundedList(s.trees,2000) && boundedList(s.felled,2000)
+          && boundedList(s.collected,2000);
+      }
+      // Existing, unchanged cosmetics have already passed character validation.
+      // Validate new or modified cosmetics separately, not on every farming autosave.
+      function validSaveCharacter(s) {
+        let prior = resource != null && resource.data.state is map
+          ? resource.data.state.get('character',null) : null;
+        let next = s.get('character',null);
+        return next == null || next == prior || validCharacter(next);
+      }
+      function validRpgSave() {
+        let d = request.resource.data;
+        return validSaveEnvelope(d) && (d.state == null
+          || (validGameplayState(d.state) && validSaveCharacter(d.state)));
       }
       allow get: if isOwner(uid) && saveId == 'character';
       function oldBankCapacity() {
