@@ -60,6 +60,15 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       }
     });
   }
+  const redirectFile=path.join(root,"_redirects");
+  if(fs.existsSync(redirectFile)){
+    if(mode==="cloudflare")fs.copyFileSync(redirectFile,path.join(output,"_redirects"));
+    else for(const line of fs.readFileSync(redirectFile,"utf8").split(/\r?\n/)){
+      const [from,to,status]=line.trim().split(/\s+/);if(status!=="301"||!from?.startsWith("/")||!to?.startsWith("/"))continue;
+      const file=path.join(output,from.slice(1));fs.mkdirSync(path.dirname(file),{recursive:true});
+      fs.writeFileSync(file,`<!doctype html>\n<html lang="en">\n<head>\n<title>Page moved</title>\n</head>\n<body>\n<a href="${escaped(DEST+to)}">Open updated page</a>\n</body>\n</html>\n`);
+    }
+  }
   let count=0;
   function walk(folder){
     for(const item of fs.readdirSync(folder,{withFileTypes:true})){
