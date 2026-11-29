@@ -173,7 +173,7 @@ export class VillageGame {
     }finally{this.entering=false;}
   }
   async leave() {
-    if(this.leaving||this.sleeping)return;
+    if(this.leaving||this.sleeping||this.dying)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon);
     if(inDungeon){if(!exitDungeon(this))return;}
@@ -203,7 +203,7 @@ export class VillageGame {
     if(ok)location.reload();else this.resetButton.disabled=false;
   }
   gainXp(id,base){return awardXp(this.player.skills,id,boostedXp(base,this.xpEvent));}
-  paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
@@ -267,18 +267,22 @@ export class VillageGame {
     bar.max=tool.capacity;bar.value=value;const text=value+"/"+tool.capacity;if(label.textContent!==text)label.textContent=text;
   }
   async sleep(reason="sleep"){
-    if(this.sleeping||this.saves?.bankPending||this.saves?.deathPending||this.saves?.resetting)return;
+    if(this.dying||this.sleeping||this.saves?.bankPending||this.saves?.deathPending||this.saves?.resetting)return;
     this.sleeping=true;this.clearKeys();this.workQueue.cancel("");
     const old=this.clock.minutes,next=nextMorning(old);
     try{await sleepTransition(this,old,next,{advance:()=>this.wake(reason),persist:()=>this.saves.flush(),reason});}
     finally{this.sleeping=false;this.lastTime=performance.now();if(this.active)this.canvas.focus();}
   }
   defeated(){
-    const penalty=deathPenalty(this.world,this.player);this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;
-    this.wake("death",penalty);
+    if(this.dying)return;
+    const penalty=deathPenalty(this.world,this.player);
+    this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
+    this.clearKeys();this.workQueue.cancel("");this.combat.stop();this.audio.playEffect("player-death");
+    const overlay=document.getElementById("rpg-death-overlay");overlay.hidden=false;this.vitals.render(this.player.stats);
+    setTimeout(()=>{if(!this.active)return;this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;this.player.deathAnim=null;this.wake("death",penalty);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();},1600);
   }
   wake(reason,penalty=0){
-    const lostDungeon=this.scene?.dungeon===true;if(lostDungeon)resetDungeon(this);
+    const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.id===CELLAR)resetRatCellar(this);else resetDungeon(this);}
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
     wakeClock(this.clock);advanceFarm(this);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
@@ -378,7 +382,7 @@ export class VillageGame {
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter Gilded Grove.");}
     let scene=this.scene;
-    if(!this.paused()){movePlayer(this.player,scene,this.mobile.movement(this.keys),dt);this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
+    if(!this.paused()){movePlayer(this.player,scene,this.mobile.movement(this.keys),dt);if(this.player.moving&&now-(this.lastFootstep??-1000)>340){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     
     advanceFarm(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
