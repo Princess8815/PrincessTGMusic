@@ -138,7 +138,7 @@ export class Inventory {
   }
   renderInspection(){
     const inspected=this.slots[this.inspected],item=inspected?this.items[inspected.id]:null;
-    this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected);
+    this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected)+(item?" · "+(this.stackLimit(inspected.id)>1?"Stackable (max "+this.stackLimit(inspected.id)+")":"Not stackable"):"");
     this.equipButton.disabled=!item?.equipmentSlot;this.equipButton.textContent=item?.equipmentSlot?"Equip "+item.name:"Equip selected item";
     this.stats.replaceChildren();if(item)for(const section of statSections(item))appendStatSection(this.stats,section.name,section.fields);
   }

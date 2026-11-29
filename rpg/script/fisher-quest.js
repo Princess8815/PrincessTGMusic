@@ -16,12 +16,18 @@ export function claimDungeonRewards(g){
  for(const [id,n] of Object.entries(rewards)){
   if(isQuestItem(id,g.world.items[id])){
    const qty=Math.min(n,g.inventory.capacityFor(id));if(qty&&g.inventory.add(id,qty)){rewards[id]-=qty;}
-  }else{
-   const old=g.bank.stacks[id]??0;if(!old&&Object.keys(g.bank.stacks).length>=g.bank.capacity)continue;
-   const qty=Math.min(n,1000000000-old);if(qty>0){g.bank.stacks[id]=old+qty;rewards[id]-=qty;}
   }
   if(rewards[id]===0)delete rewards[id];
  }
+}
+// Only new cleared loot is offered to the bank. Overflow stays in the home chest.
+export function deliverDungeonReward(g,id,quantity){
+ if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(quantity)||quantity<1||isQuestItem(id,g.world.items[id]))return false;
+ const b=g.bank,old=b.stacks[id]??0,room=old||Object.keys(b.stacks).length<b.capacity?Math.max(0,1000000000-old):0;
+ const banked=Math.min(quantity,room),overflow=quantity-banked;
+ if(overflow&&!queueDungeonReward(g,id,overflow))return false;
+ if(banked)b.stacks[id]=old+banked;
+ return true;
 }
 export function collectDungeonLoot(g,id,quantity){
  if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(quantity)||quantity<1)return false;
@@ -29,7 +35,7 @@ export function collectDungeonLoot(g,id,quantity){
   if(!g.inventory.add(id,quantity)){if(!queueDungeonReward(g,id,quantity))return false;g.notify("Quest item reserved; free inventory space to receive it.");}
   return true;
  }
- if(g.dungeonCleared){if(!queueDungeonReward(g,id,quantity))return false;claimDungeonRewards(g);return true;}
+ if(g.dungeonCleared)return deliverDungeonReward(g,id,quantity);
  const bag=g.dungeonLoot??=[];const old=bag.find(s=>s.id===id);
  if(old){if(!Number.isSafeInteger(old.quantity+quantity))return false;old.quantity+=quantity;}else bag.push({id,quantity});
  return true;
@@ -37,9 +43,9 @@ export function collectDungeonLoot(g,id,quantity){
 export function dungeonCapacity(g,id,quantity){return Object.hasOwn(g.world.items,id)&&Number.isSafeInteger(quantity)&&quantity>0?quantity:0;}
 export function clearDungeon(g){
  if(g.dungeonCleared)return;
- g.dungeonCleared=true;for(const d of g.dungeonLoot??[])queueDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
+ g.dungeonCleared=true;for(const d of g.dungeonLoot??[])deliverDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
  claimDungeonRewards(g);g.dungeonClearUntil=performance.now()+6500;
- g.notify("LEVEL CLEAR! Dungeon loot sent to your bank. Quest items stay with you.");g.audio.playEffect("play");
+ g.notify("LEVEL CLEAR! Loot sent to bank; overflow is in the reward chest by your house.");g.audio.playEffect("play");
  void (async()=>{await g.saves?.pending;await g.saves?.save();})();
 }
 export function exitDungeon(g){

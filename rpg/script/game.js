@@ -25,6 +25,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
 import { WorldRenderer } from "./renderer.js";
 import { Inventory } from "./inventory.js";
+import {openRewardChest,chestEntries} from "./reward-chest.js";
 import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
@@ -262,7 +263,7 @@ export class VillageGame {
     if(wardrobeNear(this)){this.wardrobe.open();return;}
     if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}this.wake("sleep");return;}
     const nearbyLoot=nearestObject({...scene,objects:scene.objects.filter(o=>o.monsterLoot&&!o.collected&&o.expiresAt>this.combat.time)},this.player,48);
-    if(nearbyLoot&&!this.combat.target){if(scene.dungeon?collectDungeonLoot(this,nearbyLoot.item,nearbyLoot.quantity):this.inventory.add(nearbyLoot.item,nearbyLoot.quantity)){nearbyLoot.collected=true;this.notify("Collected "+this.world.items[nearbyLoot.item].name+" ×"+nearbyLoot.quantity);this.audio.playEffect("pickup");}else this.notify("Your inventory is full.");return;}
+    if(nearbyLoot&&!this.combat.target){this.collectObject(nearbyLoot);return;}
     if(this.combat.engage())return;
     const fire=nearbyFire(scene,this.player,this.combat.time);if(fire){this.life.cook(fire);return;}
     if(this.life.startFishing())return;
@@ -298,6 +299,7 @@ export class VillageGame {
     }
     const object=nearestObject(this.scene,this.player);
     if(!object){this.notify(tree?"Equip a hatchet with T to cut this tree.":"Move closer to an object to interact.");return;}
+    if(object.type==="reward-chest"){this.clearKeys();openRewardChest(this);return;}
     if(object.type==="service"){
       if(!buildingOpen(this.buildingHours,scene.id,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,scene.id,this.clock.minutes));return;}
       this.clearKeys();if((this.productionHUD.feedback="",this.servicesHUD.open(this.world.services[object.service],object.service)))this.audio.playEffect("open");return;
@@ -308,11 +310,14 @@ export class VillageGame {
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
     if(object.type==="dirt"||object.type==="fire")return;
-    if(scene.dungeon?collectDungeonLoot(this,object.item,object.quantity):this.inventory.add(object.item,object.quantity)){
-      object.collected=true;
-      this.notify("Collected "+this.world.items[object.item].name+" ×"+object.quantity);
-      this.audio.playEffect("pickup");
-    }else this.notify("Your inventory is full.");
+    this.collectObject(object);
+  }
+  collectObject(object){
+    const item=this.world.items[object.item];if(!item||!Number.isInteger(object.quantity)||object.quantity<=0)return;
+    const qty=this.scene.dungeon?object.quantity:Math.min(object.quantity,this.inventory.capacityFor(object.item));
+    if(!qty||!(this.scene.dungeon?collectDungeonLoot(this,object.item,qty):this.inventory.add(object.item,qty))){this.notify("No inventory space for "+item.name+".");return;}
+    object.quantity-=qty;object.collected=object.quantity===0;
+    this.notify("Collected "+item.name+" ×"+qty+(object.quantity?" · "+object.quantity+" left":""));this.audio.playEffect("pickup");
   }
   tick(now) {
     this.frame=null;
@@ -326,7 +331,7 @@ export class VillageGame {
     this.workQueue.tick(now);
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");
     const bag=document.getElementById("dungeon-loot");bag.hidden=!scene.dungeon;const discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;if(scene.dungeon){const s=(this.dungeonCleared?"Dungeon cleared · loot goes to bank":"At-risk loot: ")+(this.dungeonLoot??[]).map(d=>this.world.items[d.id].name+" ×"+d.quantity).join(", ");if(bag.textContent!==s)bag.textContent=s;}
-    const clear=document.getElementById("dungeon-clear");clear.hidden=!scene.dungeon||!this.dungeonCleared||now>=this.dungeonClearUntil;if(!clear.hidden)document.getElementById("dungeon-clear-detail").textContent=Object.keys(this.dungeonRewards??{}).length?"Loot secured. Overflow waits for available space.":"Loot sent to bank!";
+    const clear=document.getElementById("dungeon-clear");clear.hidden=!scene.dungeon||!this.dungeonCleared||now>=this.dungeonClearUntil;if(!clear.hidden)document.getElementById("dungeon-clear-detail").textContent=chestEntries(this).length?"Loot banked. Overflow sent to your home reward chest.":"Loot sent to bank!";
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
@@ -351,7 +356,7 @@ export class VillageGame {
     else if(object?.type==="wardrobe")this.prompt.textContent="E · Open wardrobe";
     else if(object?.type==="dirt")this.prompt.textContent="Loose dirt";
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
-    else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="chest"?"Open chest":"Collect "+this.world.items[object.item].name);
+    else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="T · Equip hatchet";
     if(!this.prompt.hidden){const key=keyLabel(this.controls.keys.interact),tool=keyLabel(this.controls.keys.tool);this.prompt.textContent=this.prompt.textContent.replace(/^(E|T) ·/,(_,prefix)=>(prefix==="E"?key:tool)+" ·");}
     const event=eventState(this.xpEvent);

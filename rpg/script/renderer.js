@@ -298,6 +298,7 @@ export class WorldRenderer {
     ellipse(c,x,y+9,13,5,"#365b4d55");
     if(o.type==="npc"){this.drawAxolotl(c,x,y,o.facing||"down",Math.sin(time*2)*.6,true,null,o);if(o.name){c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";const width=c.measureText(o.name).width+12;round(c,x-width/2,y-43,width,17,4,"#173a3eea");c.fillStyle="#fff1cf";c.fillText(o.name,x,y-34.5);}return;}
     if(o.type==="sign"){round(c,x-3,y-2,6,24,2,"#866548");round(c,x-15,y-16,30,19,3,"#d6ac72");line(c,x-9,y-10,x+9,y-10,"#795b47");line(c,x-9,y-5,x+5,y-5,"#795b47");return;}
+    if(o.type==="reward-chest"){round(c,x-18,y-14,36,27,4,"#75523e");round(c,x-18,y-14,36,11,4,"#e4b568");round(c,x-4,y-4,8,10,2,"#ffe098");line(c,x-11,y-12,x-11,y+11,"#cfab68",2);line(c,x+11,y-12,x+11,y+11,"#cfab68",2);c.font="bold 10px system-ui";c.textAlign="center";c.fillStyle="#fff1cf";c.strokeStyle="#173a3e";c.lineWidth=3;c.strokeText("Reward Chest",x,y-21);c.fillText("Reward Chest",x,y-21);return;}
     if(o.type==="chest"){round(c,x-16,y-12,32,24,4,"#946641");round(c,x-16,y-12,32,10,4,"#d9a866");round(c,x-3,y-4,6,10,2,"#f9da86");return;}
     const bob=Math.sin(time*3+o.x)*2;
     const item=world.items[o.item],image=this.itemImage(item);if(image?.complete&&image.naturalWidth)c.drawImage(image,x-14,y-18+bob,28,28);else{c.font="23px system-ui, sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(item?.icon||"?",x,y-4+bob);}
