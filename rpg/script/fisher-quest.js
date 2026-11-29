@@ -5,6 +5,7 @@ import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js";
 import {moveThroughPortal} from "./house.js";
 import {cancelDungeonRun,finishDungeonRun} from "./dungeon-timing.js";
 import {showQuestCelebration} from "./quest-celebration.js";
+import {abandonDungeon} from "./dungeon-exit.js";
 export const QUEST_ID="fishermens_lost_rod",DUNGEON_ID="slime-dungeon";
 export const STAGES=["Talk to Old Fin by the village river.","Defeat five slimes in Slime Meadow.","Return to Old Fin.","Find the suspected underground slime nest in Slime Meadow and search for the missing rod.","Bring the broken rod to Old Fin.","Repair the broken rod at the blacksmith's anvil.","Return the repaired rod to Old Fin.","Quest complete: Fishing unlocked."];
 export function questState(raw){return {stage:Number.isInteger(raw?.stage)&&raw.stage>=0&&raw.stage<=7?raw.stage:0,kills:Number.isInteger(raw?.kills)?Math.max(0,Math.min(5,raw.kills)):0};}
@@ -61,8 +62,9 @@ export function clearDungeon(g){
  
 }
 export function exitDungeon(g){
- if(!g.dungeonCleared&&g.dungeonLoot?.length&&!confirm("Leave before defeating the boss? Unbanked dungeon loot will be lost."))return false;
- g.dungeonLoot=[];cancelDungeonRun(g);g.combat.clearEncounter();return true;
+ if(!g.dungeonCleared&&g.dungeonLoot?.length&&!confirm("Leave before defeating the boss? All unsecured dungeon loot will be lost. No Star Coins or health will be lost for leaving."))return false;
+ if(!abandonDungeon(g))return false;
+ g.notify("Dungeon abandoned. Unsecured loot lost.");return true;
 }
 export function questKill(g,e){const q=g.fisherQuest;if(q.stage===1&&g.scene.id==="outside"&&e.monsterId==="slime"&&g.world.regions.some(r=>r.id==="slime-meadow"&&e.homeX/g.world.tileSize>=r.startX&&e.homeX/g.world.tileSize<r.endX&&e.homeY/g.world.tileSize>=r.startY&&e.homeY/g.world.tileSize<r.endY)){q.kills=Math.min(5,q.kills+1);if(q.kills===5){q.stage=2;g.notify("Five slimes defeated! Return to Old Fin.");}}}
 export function fisherTalk(g){const q=g.fisherQuest,i=g.inventory;let text="",afterClose=null;

@@ -11,10 +11,11 @@ import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
 import {ejectFromPaidArea} from "./expansion-areas.js";
 import {captureFarmPlots,restoreFarm} from "./farming.js";
+import {dungeonSavePosition} from "./dungeon-exit.js";
 export function captureSave(game){
-  const {player:p,inventory:i,world:w,tools}=game;const inDungeon=p.mapId===DUNGEON_ID,exit=w.returnPoints[DUNGEON_ID];
+  const {player:p,inventory:i,world:w,tools}=game;const exit=dungeonSavePosition(w,p);
   return {
-    position:{x:inDungeon?(exit.x+.5)*w.tileSize:Math.round(p.x*100)/100,y:inDungeon?(exit.y+.5)*w.tileSize:Math.round(p.y*100)/100,facing:p.facing,mapId:inDungeon?"outside":validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
+    position:{x:exit?.x??Math.round(p.x*100)/100,y:exit?.y??Math.round(p.y*100)/100,facing:exit?.facing??p.facing,mapId:exit?.mapId??validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
     character:restoreCharacter(p.character),bank:structuredClone(game.bank),fisherQuest:{...game.fisherQuest},pickupRemaining:Object.fromEntries([...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
     messages:game.messages.snapshot(),
     shopPurchases:{...game.shopPurchases},
@@ -70,8 +71,9 @@ export function restoreSave(game,state){
   for(const obj of [...w.objects,...Object.values(w.interiors??{}).flatMap(s=>s.objects)])if(["pickup","chest"].includes(obj.type)&&collected.has(obj.id))obj.collected=true;
   for(const o of [...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)]){const n=state.pickupRemaining?.[o.id];if(o.type==="pickup"&&!o.collected&&Number.isInteger(n)&&n>0&&n<=o.quantity)o.quantity=n;}
   if(validGameTime(pos?.gameMinutes))game.clock.minutes=pos.gameMinutes;
-  const mapId=validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);
-  if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
+  const savedExit=dungeonSavePosition(w,{mapId:pos?.mapId}),mapId=savedExit?.mapId??validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);
+  if(savedExit){p.x=savedExit.x;p.y=savedExit.y;p.mapId="outside";p.facing=savedExit.facing;}
+  if(!savedExit&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
   restoreFarm(game,pos);ejectFromPaidArea(w,p);

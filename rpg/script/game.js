@@ -165,8 +165,9 @@ export class VillageGame {
   async leave() {
     if(this.leaving)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
-    if(this.world&&this.player&&this.scene?.dungeon){this.notify("Leave the dungeon through its entrance first.");return;}
-    if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
+    const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon);
+    if(inDungeon){if(!exitDungeon(this))return;}
+    else if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
     this.workQueue.cancel("");
     if(this.world&&this.saves){
@@ -266,7 +267,7 @@ export class VillageGame {
       if(portal.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))return;
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
-      if(scene.dungeon&&!exitDungeon(this))return;
+      if(scene.dungeon){exitDungeon(this);return;}
       if(portal.target===DUNGEON_ID)resetDungeon(this);
       this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
