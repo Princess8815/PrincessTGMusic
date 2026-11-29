@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import {grid,newMap,put,cell,resize,line,rectangle,resolve,encode,decode,validate,LIMITS} from "../script/map-editor-core.mjs";
 test("nested maps round-trip with coordinates, metadata and custom colors",()=>{
  const m=newMap(),child=grid("Willowfin",36,24);
- put(m.root,3,5,{terrain:"forest",label:"Village",child,region:"Temperate"});
+ put(m.root,3,5,{terrain:"forest",label:"Village",child,region:"Temperate",memberOnly:true});
  put(child,9,11,{terrain:"custom",color:"#abcdef",walkable:false,notes:"Spawn nearby",exit:"World 3,5"});
  assert.deepEqual(decode(encode(m)),m);
  assert.equal(cell(resolve(m,["3,5"]),9,11).walkable,false);
  assert.equal(validate(m).grids,2);
+ assert.equal(cell(decode(encode(m)).root,3,5).memberOnly,true);
 });
 test("resize refuses loss and eraser preserves nested information",()=>{
  const g=grid("Town",10,10);put(g,9,9,{terrain:"water",child:grid()});
