@@ -36,10 +36,17 @@ export function createCellar(w){
  return {...d,dungeon:true,elevation:-1,enemySpawns:spawns,baseTiles:[...d.tiles],originalObjects:structuredClone(objects)};
 }
 export function resetRatCellar(g){const d=g.world.interiors[CELLAR];d.tiles=[...d.baseTiles];d.objects=structuredClone(d.originalObjects);d.enemies=createEnemies(d,g.world.monsters);g.ratRun={keys:new Set(),solved:false};g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);}
+// Use a courtesy title when the selected pronouns clearly indicate one.
+export function mayorAddress(character){
+ const name=character.name,pronouns=String(character.pronouns??"").trim().toLowerCase().split(/\s*\/\s*/);
+ if(pronouns.length===2&&pronouns[0]==="she"&&pronouns[1]==="her")return "Miss "+name;
+ if(pronouns.length===2&&pronouns[0]==="he"&&pronouns[1]==="him")return "Mr. "+name;
+ return name;
+}
 export function ratTalk(g,npc){
  const q=g.ratQuest,h=g.dialogueHUD,c=g.player.character;
  const intro=!q.introduced;
- const greeting=q.stage===0?(intro?"I'm Mayor Maribel. You must be "+c.pronouns+" "+c.name+"! You look new around here. Can I get your help with something?":"Can I get your help with something?"):q.stage===1?"I have a rat problem in my cellar. It's a bit of a mess. Can you clear it?":q.stage===2?"You cleared my cellar! Thank you so much. Please accept this combat experience lamp.":"Thank you again! The medium cellar is unlocked, but is not available yet.";
+ const greeting=q.stage===0?(intro?"I'm Mayor Maribel. You must be "+mayorAddress(c)+"! You look new around here. Can I get your help with something?":"Can I get your help with something?"):q.stage===1?"I have a rat problem in my cellar. It's a bit of a mess. Can you clear it?":q.stage===2?"You cleared my cellar! Thank you so much. Please accept this combat experience lamp.":"Thank you again! The medium cellar is unlocked, but is not available yet.";
  if(!h.open(npc,{greeting}))return;q.introduced=true;
  const buttons=entries=>{h.choices.replaceChildren(...entries.map(([label,fn])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;}));};
  const goodbye=()=>h.close();
