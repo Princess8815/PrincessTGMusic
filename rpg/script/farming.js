@@ -1,5 +1,6 @@
 import {calendarAt} from "./calendar.js";
-import {nearbyWater} from "./geography.js";
+import {nearbyWater,regionAtTile} from "./geography.js";
+import {rainBetween} from "./weather.js";
 export const CROPS={"turnip":{"id":"turnip","name":"Turnip","icon":"🌱","days":3,"level":1,"seasons":["Spring","Autumn"],"seedPrice":2,"sell":5,"xp":12},"carrot":{"id":"carrot","name":"Carrot","icon":"🥕","days":4,"level":3,"seasons":["Spring","Summer"],"seedPrice":3,"sell":8,"xp":20},"tomato":{"id":"tomato","name":"Tomato","icon":"🍅","days":5,"level":5,"seasons":["Summer"],"seedPrice":5,"sell":13,"xp":32},"pumpkin":{"id":"pumpkin","name":"Pumpkin","icon":"🎃","days":7,"level":8,"seasons":["Autumn"],"seedPrice":8,"sell":22,"xp":50}};
 export function validCrop(id,d){return Object.hasOwn(CROPS,id)&&!!d&&Number.isInteger(d.days)&&d.days>=1&&d.days<=60&&Number.isInteger(d.level)&&d.level>=1&&d.level<=1000&&Number.isInteger(d.seedPrice)&&d.seedPrice>=1&&d.seedPrice<=10000&&Number.isInteger(d.sell)&&d.sell>=1&&d.sell<=10000&&Number.isInteger(d.xp)&&d.xp>=0&&d.xp<=100000&&Array.isArray(d.seasons)&&d.seasons.length>0&&d.seasons.every(s=>["Spring","Summer","Autumn","Winter"].includes(s));}
 export const cropDefs=world=>world.life?.crop??CROPS;
@@ -35,18 +36,38 @@ export function restoreFarm(game,pos){
  game.world.farmPlots=plots;game.farmLastDay=Number.isSafeInteger(pos?.farmLastDay)?Math.min(farmDay(pos?.gameMinutes??360),Math.max(0,pos.farmLastDay)):farmDay(pos?.gameMinutes??360);
  game.waterSupply={};for(const [id,n] of Object.entries(pos?.waterSupply??{})){const item=game.world.items[id];if(item?.toolType==="watering_can"&&Number.isInteger(n)&&n>=0)game.waterSupply[id]=Math.min(n,item.capacity);}
  game.player.waterSupply=game.waterSupply;
+ game.farmWeatherMinute=pos?.gameMinutes??360;
+}
+function farmWeatherRegion(world){
+ const a=world.regions?.find(r=>r.id==="farm");
+ return a?regionAtTile(world,a.startX,a.startY):null;
 }
 export function advanceFarm(g){
- const day=farmDay(g.clock.minutes),last=g.farmLastDay??day;
- if(day<=last)return;const plots=g.world.farmPlots??{};
- for(const p of Object.values(plots)){
-  if(!p.crop||p.dead)continue;const d=cropDefs(g.world)[p.crop];
-  for(let n=Math.max(last,day-366);n<day;n++){
-   if(!d.seasons.includes(calendarAt((n+1)*1440+360).season)){p.dead=true;break;}
-   if(p.watered===n&&p.growth<d.days)p.growth++;
+ const now=g.clock.minutes,day=farmDay(now),last=g.farmLastDay??day,plots=Object.values(g.world.farmPlots??{});
+ const previous=Math.min(now,g.farmWeatherMinute??now);
+ if(day<=last&&g.farmWeatherMinute===now)return;
+ const region=farmWeatherRegion(g.world);
+ // Process rain that actually occurred, even when the character was elsewhere
+ // or a sleep skipped the rainy hours. Growth is still awarded at most once per day.
+ for(let n=Math.max(last,day-366);n<day;n++){
+  const rained=rainBetween(region,Math.max(previous,n*1440+360),(n+1)*1440+359);
+  const season=calendarAt((n+1)*1440+360).season;
+  for(const p of plots){
+   if(!p.crop||p.dead)continue;const d=cropDefs(g.world)[p.crop];
+   if(!d.seasons.includes(season)){p.dead=true;continue;}
+   if((p.watered===n||rained)&&p.growth<d.days)p.growth++;
   }
  }
- g.farmLastDay=day;
+ if(rainBetween(region,Math.max(previous,day*1440+360),now)){
+  let watered=0;for(const p of plots){if(!p.dead&&p.watered!==day){p.watered=day;watered++;}}
+  if(watered)g.notify?.("Rain watered your farm.");
+ }
+ g.farmLastDay=day;g.farmWeatherMinute=now;
+}
+function waterNewPlotsInRain(g){
+ const now=g.clock.minutes;
+ if(!rainBetween(farmWeatherRegion(g.world),now,now))return;
+ const day=farmDay(now);for(const p of Object.values(g.world.farmPlots??{}))if(!p.dead)p.watered=day;
 }
 function save(g){void (async()=>{await g.saves?.pending;await g.saves?.save();})();}
 function nearbyPlot(g){
@@ -61,7 +82,7 @@ function plantMenu(g){
   for(const d of Object.values(cropDefs(g.world))){
    const id=d.id+"_seed",count=g.inventory.count(id),n=Math.min(count,plots.length),b=document.createElement("button");b.type="button";b.className="farm-seed-choice";b.textContent=d.name+" · Lv "+d.level+" · "+d.days+" watered days · "+d.seasons.join(", ")+" · "+count+" seeds · Plant "+n;
    b.disabled=!n||g.player.skills.farming.level<d.level||!d.seasons.includes(season);
-   b.onclick=()=>{if(b.disabled||!g.inventory.exchange([{id,quantity:n}],[]))return;for(const p of plots.slice(0,n)){p.crop=d.id;p.growth=0;p.dead=false;}g.audio.playEffect("pickup");g.notify("Planted "+n+" "+d.name+" seeds.");save(g);draw();};content.append(b);
+   b.onclick=()=>{if(b.disabled||!g.inventory.exchange([{id,quantity:n}],[]))return;for(const p of plots.slice(0,n)){p.crop=d.id;p.growth=0;p.dead=false;}waterNewPlotsInRain(g);g.audio.playEffect("pickup");g.notify("Planted "+n+" "+d.name+" seeds.");save(g);draw();};content.append(b);
   }
  };draw();
 }
@@ -84,7 +105,7 @@ export function interactFarm(g){
  if(near?.plot.dead){Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.notify("Cleared dead crop.");save(g);return true;}
  if(near?.plot.crop&&near.plot.growth>=cropDefs(g.world)[near.plot.crop].days){const d=cropDefs(g.world)[near.plot.crop];if(!g.inventory.add(d.id,1)){g.notify("Inventory full.");return true;}Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.gainXp("farming",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");g.notify("Harvested "+d.name+".");save(g);return true;}
  if(near&&!near.plot.crop){plantMenu(g);return true;}
- if(type==="hoe"){const tiles=farmTargets(g.scene,p).filter(t=>!plots[key(t.x,t.y)]);for(const t of tiles)plots[key(t.x,t.y)]={crop:null,growth:0,watered:-1,dead:false};g.notify("Tilled "+tiles.length+" plots.");if(tiles.length){g.audio.playEffect("mine");save(g);}return true;}
+ if(type==="hoe"){const tiles=farmTargets(g.scene,p).filter(t=>!plots[key(t.x,t.y)]);for(const t of tiles)plots[key(t.x,t.y)]={crop:null,growth:0,watered:-1,dead:false};waterNewPlotsInRain(g);g.notify("Tilled "+tiles.length+" plots.");if(tiles.length){g.audio.playEffect("mine");save(g);}return true;}
  return false;
 }
 export function drawFarmTile(c,world,x,y,t){
