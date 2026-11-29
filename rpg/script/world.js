@@ -1,3 +1,4 @@
+import {areaAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaInfo,access} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
@@ -76,23 +77,19 @@ export async function loadWorld({placements=true}={}) {
   // A refill pond in the farm, away from the farmhouse and paths.
   for(let y=2;y<=4;y++)for(let x=west+29;x<=west+32;x++){const row=tiles[y];tiles[y]=row.slice(0,x)+"W"+row.slice(x+1);}
   const additions=expansionAreas(west,eastX,farm.height,southY,south.height,east.width);tiles=expandTiles(tiles,additions,west,eastX,farm.height,southY);
-  // Replace artificial tree walls with open seams or terrain barriers. Keep the paid enclosure.
-  const borders=tiles.map(row=>row.split(""));for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){if(!["T","O"].includes(borders[y][x]))continue;const edge=x===0||y===0||x===borders[y].length-1||y===borders.length-1;const grove=x>=eastX&&y<farm.height&&(x===eastX||x===borders[y].length-1||y===0||y===farm.height-1);if(grove)borders[y][x]="|";else if(edge)borders[y][x]="^";else if([west-1,west,eastX-1,eastX].includes(x)||[farm.height-1,farm.height,southY-1,southY].includes(y))borders[y][x]="G";}
-  for(const x of [eastX+10,eastX+11])borders[farm.height-1][x]="?";
-  // Two-tile walkable exits connect the old map to the streamed world.
-  const xs=[0,west,eastX,eastX+east.width],ys=[0,farm.height,southY,southY+south.height];
-  const open=(col,row,dx,dy)=>{
-   const next=areaInfo(48+col+dx,48+row+dy),here=areaInfo(48+col,48+row);
-   if(!here||here.memberOnly||access(here,{})||access(next,{}))return;
-   const cx=Math.floor((xs[col]+xs[col+1])/2),cy=Math.floor((ys[row]+ys[row+1])/2);
-   // Extend only through the edge strip to avoid altering buildings and farms.
-   for(let i=0;i<4;i++)for(const o of [-1,0]){
-    const x=dx<0?xs[col]+i:dx>0?xs[col+1]-1-i:cx+o;
-    const y=dy<0?ys[row]+i:dy>0?ys[row+1]-1-i:cy+o;
-    borders[y][x]=borders[y][x]==="W"?"B":"P";
+  // Remove old perimeter walls wherever they are not actual membership boundaries.
+  const borders=tiles.map(row=>row.split(""));
+  for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){
+   const edge=x===0||y===0||x===borders[y].length-1||y===borders.length-1;
+   const seam=[west-1,west,eastX-1,eastX].includes(x)||[farm.height-1,farm.height,southY-1,southY].includes(y);
+   const grove=x>=eastX&&y<farm.height&&(x===eastX||x===borders[y].length-1||y===0||y===farm.height-1);
+   if(grove){borders[y][x]=y===farm.height-1&&[eastX+10,eastX+11].includes(x)?"?":"|";continue;}
+   if((edge||seam)&&["T","O","^","|","#"].includes(borders[y][x]))borders[y][x]="G";
+   if(edge&&borders[y][x]!=="P"&&borders[y][x]!=="B"){
+    const a=areaAtGlobal(x+.5,y+.5);
+    if(a?.terrain!=="w")borders[y][x]=sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),{paidMembership:true});
    }
-  };
-  for(let i=0;i<3;i++){open(i,0,0,-1);open(i,2,0,1);open(0,i,-1,0);open(2,i,1,0);}
+  }
   tiles=borders.map(row=>row.join(""));
   const world=initializeTrees({
     ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
@@ -128,7 +125,7 @@ export async function loadWorld({placements=true}={}) {
   return world;
 }
 export function tileAt(world,x,y) {
-  return world.tiles[Math.floor(y/world.tileSize)]?.[Math.floor(x/world.tileSize)] ?? "W";
+  const tx=Math.floor(x/world.tileSize),ty=Math.floor(y/world.tileSize);return world.visualTile?.(tx,ty)??world.tiles[ty]?.[tx]??"W";
 }
 export function terrainAt(world,x,y) { const tile=tileAt(world,x,y);const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
 export function centerOf(world,object) {
@@ -137,6 +134,7 @@ export function centerOf(world,object) {
 export function canOccupy(world,x,y,radius) {
   // Check all four corners of the small player collision box, not the decorative gills.
   for (const dx of [-radius,radius]) for (const dy of [-radius,radius]) {
+    if(world.accessTile&&!world.accessTile(Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize)))return false;
     if (terrainAt(world,x+dx,y+dy).solid) return false;
   }
   for (const object of world.objects) {
