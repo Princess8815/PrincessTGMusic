@@ -35,3 +35,5 @@
 .ptgm footer{padding:8px 0}
 @media(max-width:1050px){.ptgm-workspace{grid-template-columns:210px minmax(0,1fr)}.ptgm-inspector{grid-column:1/-1}.ptgm-inspector fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.ptgm-workspace,.ptgm-project{grid-template-columns:1fr}.ptgm-board{grid-row:1}.ptgm-inspector fieldset{grid-template-columns:1fr}.ptgm-viewport{height:55vh}.ptgm-sidebar{grid-template-columns:1fr 1fr}.ptgm-sidebar h2,.ptgm-sidebar fieldset,.ptgm-hint,.ptgm-palette{grid-column:1/-1}}
+
+.ptgm #special-hint{margin:0;color:inherit;border-left:3px solid #e5ac24;padding-left:8px}.ptgm label:has(#cell-member-only){font-weight:700;background:#e5ac2420;border:1px solid #e5ac24;border-radius:8px;padding:9px}.ptgm label{font-weight:600}.ptgm label input,.ptgm label select,.ptgm label textarea{font-weight:400}
