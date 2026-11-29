@@ -16,7 +16,10 @@
     <div id="auth-container"></div>
     <main class="chess-main">
       <header class="chess-card">
-        <a href="board-games.html">Board Games</a>
+        <div class="ck-header-actions">
+          <a class="ck-back" href="board-games.html">← Back to Board Games</a>
+          <button class="ck-style-toggle" id="ck-piece-style" type="button" aria-pressed="false">Use axolotl pieces</button>
+        </div>
         <h1>Axolotl Checkers <span class="game-beta">Beta</span></h1>
       </header>
       <section class="chess-card">
@@ -61,13 +64,13 @@
         <section class="chess-card">
           <div class="ck-board-toolbar">
             <h2 id="ck-turn" aria-live="polite">Start a match</h2>
-            <button id="ck-piece-style" type="button" aria-pressed="false">Use axolotl pieces</button>
           </div>
           <div id="ck-board" class="ch-board ptg-theme-exempt" aria-label="Checkers board"></div>
           <p id="ck-coins"></p>
         </section>
         <aside class="chess-card">
           <h2>Checkers ratings</h2>
+          <p id="ck-service-status" role="status"></p>
           <p id="ck-ratings">Sign in for rated matches.</p>
           <div id="ck-bots" class="ch-rankings"></div>
           <h2>Rules</h2>
