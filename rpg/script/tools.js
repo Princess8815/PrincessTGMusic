@@ -8,7 +8,7 @@ export class ToolSlot {
     this.button=document.getElementById("tool-slot");
     this.icon=document.getElementById("tool-icon");
     this.fallback=document.getElementById("tool-fallback");
-    this.label=document.getElementById("equipped-tool");
+    this.label=document.getElementById("equipped-tool");this.menu=document.getElementById("rpg-tool-select");this.menu?.addEventListener("change",()=>this.selectType(this.menu.value));
     this.onEquip=onEquip;this.onCycle=onCycle;
     this.button.addEventListener("click",()=>this.cycle());
     this.icon.addEventListener("error",()=>{this.icon.hidden=true;this.fallback.hidden=false;});
@@ -29,6 +29,7 @@ export class ToolSlot {
   cycle(){return this.order.length?this.selectType(this.order[(this.index+1)%this.order.length]):false;}
   render(){
     const tool=this.current;
+    if(this.menu){this.menu.replaceChildren(...this.order.map(type=>{const option=document.createElement("option");option.value=type;option.textContent=this.equipment.item(type).name;return option;}));this.menu.disabled=!this.order.length;this.menu.value=this.currentType??"";}
     if(!tool){this.fallback.textContent="—";this.icon.hidden=true;this.fallback.hidden=false;this.label.textContent="No tool equipped";this.button.title="No tool equipped";this.button.setAttribute("aria-label","No tool equipped");this.onEquip?.(null);return;}
     this.fallback.textContent=tool.icon||"—";
     this.icon.hidden=!tool.iconAsset;this.fallback.hidden=Boolean(tool.iconAsset);

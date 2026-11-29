@@ -32,7 +32,7 @@ export function restoreFarm(game,pos){
   const crop=typeof v.crop==="string"&&Object.hasOwn(cropDefs(game.world),v.crop)?v.crop:null;
   plots[k]={crop,growth:Number.isInteger(v.growth)&&v.growth>=0?Math.min(v.growth,cropDefs(game.world)[crop]?.days??0):0,watered:Number.isSafeInteger(v.watered)?v.watered:-1,dead:!!crop&&v.dead===true};
  }
- game.world.farmPlots=plots;game.farmLastDay=Number.isSafeInteger(pos?.farmLastDay)?Math.max(0,pos.farmLastDay):farmDay(pos?.gameMinutes??360);
+ game.world.farmPlots=plots;game.farmLastDay=Number.isSafeInteger(pos?.farmLastDay)?Math.min(farmDay(pos?.gameMinutes??360),Math.max(0,pos.farmLastDay)):farmDay(pos?.gameMinutes??360);
  game.waterSupply={};for(const [id,n] of Object.entries(pos?.waterSupply??{})){const item=game.world.items[id];if(item?.toolType==="watering_can"&&Number.isInteger(n)&&n>=0)game.waterSupply[id]=Math.min(n,item.capacity);}
  game.player.waterSupply=game.waterSupply;
 }

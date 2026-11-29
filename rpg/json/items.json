@@ -4701,7 +4701,8 @@
     "category": "Seed",
     "maxStack": 99,
     "source": "General store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/turnip_seed.svg"
   },
   "turnip": {
     "name": "Turnip",
@@ -4710,7 +4711,8 @@
     "maxStack": 99,
     "source": "Farming",
     "status": "Available",
-    "sellPrice": 5
+    "sellPrice": 5,
+    "iconAsset": "images/items/turnip.svg"
   },
   "carrot_seed": {
     "name": "Carrot Seeds",
@@ -4718,7 +4720,8 @@
     "category": "Seed",
     "maxStack": 99,
     "source": "General store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/carrot_seed.svg"
   },
   "carrot": {
     "name": "Carrot",
@@ -4727,7 +4730,8 @@
     "maxStack": 99,
     "source": "Farming",
     "status": "Available",
-    "sellPrice": 8
+    "sellPrice": 8,
+    "iconAsset": "images/items/carrot.svg"
   },
   "tomato_seed": {
     "name": "Tomato Seeds",
@@ -4735,7 +4739,8 @@
     "category": "Seed",
     "maxStack": 99,
     "source": "General store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/tomato_seed.svg"
   },
   "tomato": {
     "name": "Tomato",
@@ -4744,7 +4749,8 @@
     "maxStack": 99,
     "source": "Farming",
     "status": "Available",
-    "sellPrice": 13
+    "sellPrice": 13,
+    "iconAsset": "images/items/tomato.svg"
   },
   "pumpkin_seed": {
     "name": "Pumpkin Seeds",
@@ -4752,7 +4758,8 @@
     "category": "Seed",
     "maxStack": 99,
     "source": "General store",
-    "status": "Available"
+    "status": "Available",
+    "iconAsset": "images/items/pumpkin_seed.svg"
   },
   "pumpkin": {
     "name": "Pumpkin",
@@ -4761,7 +4768,8 @@
     "maxStack": 99,
     "source": "Farming",
     "status": "Available",
-    "sellPrice": 22
+    "sellPrice": 22,
+    "iconAsset": "images/items/pumpkin.svg"
   },
   "willow_fishing_rod": {
     "name": "Willow Fishing Rod",
