@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {grid,newMap,put,cell,resize,line,rectangle,resolve,encode,decode,validate,LIMITS} from "../script/map-editor-core.mjs";
+import {grid,newMap,put,cell,resize,line,rectangle,resolve,encode,decode,validate,LIMITS,setSpecial,specialState} from "../script/map-editor-core.mjs";
 test("nested maps round-trip with coordinates, metadata and custom colors",()=>{
  const m=newMap(),child=grid("Willowfin",36,24);
  put(m.root,3,5,{terrain:"forest",label:"Village",child,region:"Temperate",memberOnly:true});
  put(child,9,11,{terrain:"custom",color:"#abcdef",walkable:false,notes:"Spawn nearby",exit:"World 3,5"});
+ setSpecial(m,[],3,5,true);
  assert.deepEqual(decode(encode(m)),m);
  assert.equal(cell(resolve(m,["3,5"]),9,11).walkable,false);
  assert.equal(validate(m).grids,2);
@@ -31,4 +32,24 @@ test("nesting cap enforced and empty cells remain sparse",()=>{
  for(let i=0;i<=LIMITS.depth;i++){const child=grid();put(g,0,0,{child});g=child;}
  assert.throws(()=>validate(m),/Grid limit/);
  const n=newMap();put(n.root,0,0,{terrain:"empty"});assert.deepEqual(n.root.cells,{});
+});
+
+test("Special cascades down and clearing one child clears ancestors but preserves siblings",()=>{
+ const m=newMap(),g=grid("Region",3,3),a=grid("Area",2,2);
+ put(m.root,16,16,{child:g});put(g,1,1,{child:a});
+ setSpecial(m,[],16,16,true);
+ assert.equal(Object.keys(g.cells).length,9);
+ assert.equal(Object.keys(a.cells).length,4);
+ assert.equal(cell(a,0,0).memberOnly,true);
+ setSpecial(m,["16,16","1,1"],0,0,false);
+ assert.equal(cell(m.root,16,16).memberOnly,undefined);
+ assert.equal(cell(g,1,1).memberOnly,undefined);
+ assert.equal(cell(a,0,0),undefined);
+ assert.equal(cell(a,1,0).memberOnly,true);
+ assert.equal(cell(g,0,0).memberOnly,true);
+ assert.equal(specialState(cell(m.root,16,16)),"partial");
+ const restored=decode(encode(m));
+ assert.equal(specialState(cell(restored.root,16,16)),"partial");
+ setSpecial(m,[],16,16,false);
+ assert.equal(specialState(cell(m.root,16,16)),"none");
 });
