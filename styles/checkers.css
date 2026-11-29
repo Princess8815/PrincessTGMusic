@@ -87,3 +87,14 @@
   box-shadow: 0 3px 12px #0005;
 }
 #ck-service-status:empty { display: none; }
+
+.ck-flip {
+  padding: 8px 14px;
+  border: 1px solid var(--ptg-border, #7777);
+  border-radius: 10px;
+  background: var(--ptg-highlight, #a78bfa);
+  color: #171323 !important;
+  font: 600 0.95rem system-ui, sans-serif;
+  cursor: pointer;
+}
+.ck-flip:hover { filter: brightness(1.12); }
