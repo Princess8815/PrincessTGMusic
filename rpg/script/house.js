@@ -18,7 +18,7 @@ export function portalNear(scene,player){
 export function moveThroughPortal(world,player,portal){
   const destination=sceneFor(world,portal.target);
   const entering=destination!==world;
-  const spawn=entering?destination.spawn:world.returnPoints?.[player.mapId]??world.houseReturn;
+  const spawn=player.mapId==="rat-cellar"&&portal.target==="townhall"?{x:8,y:3}:entering?destination.spawn:world.returnPoints?.[player.mapId]??world.houseReturn;
   player.mapId=entering?destination.id:"outside";
   player.x=(spawn.x+.5)*destination.tileSize;
   player.y=(spawn.y+.5)*destination.tileSize;
