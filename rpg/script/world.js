@@ -109,6 +109,7 @@ export async function loadWorld({placements=true}={}) {
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
   world.returnPoints={[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
+  world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   return world;
 }
 export function tileAt(world,x,y) {
