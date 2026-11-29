@@ -1,36 +1,54 @@
-import {areaInfo,access,neighborhood,CHUNK,legacyArea} from "./world-atlas.js";
+import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
 // An expedition is a terrain-only preview of new areas. Only its current 3x3
 // neighborhood is materialized. Existing Willowfin resources and saves stay intact.
 const TILES={w:"W",f:"G",d:"@",g:"G",s:"~",b:"%",m:"^",r:"@",p:"P",h:"B",i:"G",c:"G"};
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+// Sample an interpolated atlas field in global tile coordinates. Shared edges
+// use the same samples regardless of which window generated them.
+function field(gx,gy){
+ const u=gx/CHUNK-.5,v=gy/CHUNK-.5,x=Math.floor(u),y=Math.floor(v),fx=u-x,fy=v-y;
+ const weights={};for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+  const a=areaInfo(x+i,y+j),k=a?.terrain??"w",w=(i?fx:1-fx)*(j?fy:1-fy);weights[k]=(weights[k]??0)+w;
+ }
+ const wave=.075*Math.sin(gx*.29+Math.sin(gy*.17))+.055*Math.cos(gy*.31+gx*.11);
+ if((weights.w??0)+wave>.49)return "W";
+ if((weights.m??0)-wave>.57)return "^";
+ const land=Object.entries(weights).filter(([k])=>!["w","m"].includes(k)).sort((a,b)=>b[1]-a[1])[0]?.[0]??"g";
+ if((weights.w??0)>.23)return "@";
+ return TILES[land]??"G";
+}
 export function buildChunk(a,player){
- const reason=access(a,player),base=TILES[a?.terrain]??"W";
- const rows=Array.from({length:CHUNK},()=>Array(CHUNK).fill(base));
- if(reason){const tile=reason==="Impassable terrain"?base:reason==="Paid membership required"?"|":"^";for(const row of rows)row.fill(tile);return rows.map(r=>r.join(""));}
- const mid=CHUNK/2;
- // Terrain features, not perimeter trees. Roads join neighboring open areas.
+ const reason=access(a,player),mid=CHUNK/2;
+ const rows=Array.from({length:CHUNK},(_,y)=>Array.from({length:CHUNK},(_,x)=>field(a.x*CHUNK+x+.5,a.y*CHUNK+y+.5)));
+ if(reason&&reason!=="Impassable terrain"){
+  // Locked territory cannot be crossed even where the coastline is walkable.
+  for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++)if(!["W","^"].includes(rows[y][x]))rows[y][x]="^";
+  return rows.map(r=>r.join(""));
+ }
+ if(reason)return rows.map(r=>r.join(""));
  for(let y=2;y<CHUNK-2;y++)for(let x=2;x<CHUNK-2;x++){
   const n=(x*71+y*37+a.x*19+a.y*53)%97;
-  if(a.terrain==="f"&&n<9)rows[y][x]="L";
-  if(a.terrain==="b"&&n<13)rows[y][x]="W";
-  if(a.terrain==="r"&&n<9)rows[y][x]="^";
+  if(a.terrain==="f"&&rows[y][x]==="G"&&n<16)rows[y][x]="L";
  }
  for(const [dx,dy] of dirs){
   const next=areaInfo(a.x+dx,a.y+dy),lock=access(next,player);
   for(let i=0;i<CHUNK;i++){
    const x=dx===-1?0:dx===1?CHUNK-1:i,y=dy===-1?0:dy===1?CHUNK-1:i;
-   if(next?.memberOnly!==a.memberOnly&&(next?.memberOnly||a.memberOnly)){
-    rows[y][x]=i===mid||i===mid-1?lock?"!":"P":"|";
-   }else if(lock){rows[y][x]=next?.terrain==="w"?"W":"^";}
+   if(next&&next.memberOnly!==a.memberOnly)rows[y][x]=i===mid||i===mid-1?lock?"!":"?":"|";
+   else if(lock&&!["W","^"].includes(rows[y][x]))rows[y][x]="^";
   }
   if(!lock||next?.memberOnly){
-   for(let i=0;i<=mid;i++){
-    const x=dx===-1?i:dx===1?CHUNK-1-i:mid,y=dy===-1?i:dy===1?CHUNK-1-i:mid;
-    if(i>0||!lock)rows[y][x]="P";
+   for(let i=1;i<=mid;i++)for(const offset of [-1,0]){
+    const x=dx===-1?i:dx===1?CHUNK-1-i:mid+offset,y=dy===-1?i:dy===1?CHUNK-1-i:mid+offset;
+    rows[y][x]=rows[y][x]==="W"?"B":"P";
+   }
+   if(!lock&&next.memberOnly===a.memberOnly)for(const offset of [-1,0]){
+    const x=dx===-1?0:dx===1?CHUNK-1:mid+offset,y=dy===-1?0:dy===1?CHUNK-1:mid+offset;
+    rows[y][x]=rows[y][x]==="W"?"B":"P";
    }
   }
  }
- rows[mid][mid]="P";
+ for(let y=mid-2;y<=mid+2;y++)for(let x=mid-2;x<=mid+2;x++)rows[y][x]="P";
  return rows.map(r=>r.join(""));
 }
 export class ExpeditionWindow{
@@ -47,7 +65,7 @@ export class ExpeditionWindow{
   for(let row=0;row<CHUNK*3;row++){rows[row]="";for(let col=0;col<3;col++)rows[row]+=this.chunks.get((x+col-1)+","+(y+Math.floor(row/CHUNK)-1))?.[row%CHUNK]??"W".repeat(CHUNK);}
   const current=areaInfo(x,y);
   this.center={x,y};
-  this.scene={id:"expedition",name:current.name,width:CHUNK*3,height:CHUNK*3,tileSize:this.world.tileSize,tiles:rows,objects:[],enemies:[],buildings:[],furniture:[],portals:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},regions:areas.map(a=>({...a,startX:(a.x-x+1)*CHUNK,endX:(a.x-x+2)*CHUNK,startY:(a.y-y+1)*CHUNK,endY:(a.y-y+2)*CHUNK})),items:this.world.items,spawn:{x:CHUNK+CHUNK/2,y:CHUNK+CHUNK/2}};
+  this.scene={id:"expedition",name:current.name,width:CHUNK*3,height:CHUNK*3,tileSize:this.world.tileSize,tiles:rows,objects:LODESTONES.filter(l=>!l.home&&areas.some(a=>a.x===l.x&&a.y===l.y&&!access(a,player))).map(l=>({id:"lodestone-"+l.id,type:"lodestone",name:l.name,lodestone:l.id,x:(l.x-x+1)*CHUNK+CHUNK/2,y:(l.y-y+1)*CHUNK+CHUNK/2-2})),enemies:[],buildings:[],furniture:[],portals:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},regions:areas.map(a=>({...a,startX:(a.x-x+1)*CHUNK,endX:(a.x-x+2)*CHUNK,startY:(a.y-y+1)*CHUNK,endY:(a.y-y+2)*CHUNK})),items:this.world.items,spawn:{x:CHUNK+CHUNK/2,y:CHUNK+CHUNK/2}};
   return this.scene;
  }
  enter(game,x,y){
@@ -57,6 +75,12 @@ export class ExpeditionWindow{
   this.anchor={x:game.player.x,y:game.player.y,facing:game.player.facing};
   this.world.interiors.expedition=this.load(x,y,game.player);
   game.player.mapId="expedition";game.player.x=(CHUNK*1.5+.5)*this.world.tileSize;game.player.y=(CHUNK*1.5+.5)*this.world.tileSize;game.clearKeys();game.notify("Exploring "+this.scene.name);return true;
+ }
+ teleport(game,l){
+  if(l.home){if(this.anchor)this.exit(game);game.player.mapId="outside";game.player.x=(l.localX+.5)*this.world.tileSize;game.player.y=(l.localY+1.5)*this.world.tileSize;return;}
+  if(!this.anchor)this.anchor={x:game.player.x,y:game.player.y,facing:game.player.facing};
+  this.world.interiors.expedition=this.load(l.x,l.y,game.player);
+  game.player.mapId="expedition";game.player.x=(CHUNK*1.5+.5)*this.world.tileSize;game.player.y=(CHUNK*1.5-.5)*this.world.tileSize;
  }
  exit(game){
   if(!this.anchor)return;
