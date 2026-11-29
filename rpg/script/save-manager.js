@@ -85,7 +85,7 @@ export class SaveManager{
   }
   start(){
     if(this.timer!==null||this.blocked)return;
-    this.timer=setInterval(()=>{if(this.game.active&&!this.game.leaving&&!this.deathPending)void this.save();},AUTOSAVE_MS);
+    this.timer=setInterval(()=>{if(this.game.active&&!this.game.leaving&&!this.game.sleeping&&!this.deathPending)void this.save();},AUTOSAVE_MS);
     this.defeatTimer=setInterval(()=>{if(this.game.active&&this.deathPending&&!this.pending&&!this.blocked)void this.save();},DEFEAT_RETRY_MS);
   }
   stop(){if(this.timer!==null)clearInterval(this.timer);if(this.defeatTimer!=null)clearInterval(this.defeatTimer);this.timer=null;this.defeatTimer=null;}

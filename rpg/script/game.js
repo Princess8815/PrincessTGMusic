@@ -259,11 +259,11 @@ export class VillageGame {
     const value=Math.max(0,Math.min(tool.capacity,this.waterSupply?.[this.tools.currentId]??0)),bar=document.getElementById("rpg-water-level"),label=document.getElementById("rpg-water-count");
     bar.max=tool.capacity;bar.value=value;const text=value+"/"+tool.capacity;if(label.textContent!==text)label.textContent=text;
   }
-  async sleep(){
+  async sleep(reason="sleep"){
     if(this.sleeping||this.saves?.bankPending||this.saves?.deathPending||this.saves?.resetting)return;
     this.sleeping=true;this.clearKeys();this.workQueue.cancel("");
     const old=this.clock.minutes,next=nextMorning(old);
-    try{await sleepTransition(this,old,next,{advance:()=>this.wake("sleep"),persist:()=>this.saves.flush()});}
+    try{await sleepTransition(this,old,next,{advance:()=>this.wake(reason),persist:()=>this.saves.flush(),reason});}
     finally{this.sleeping=false;this.lastTime=performance.now();if(this.active)this.canvas.focus();}
   }
   defeated(){
@@ -317,7 +317,7 @@ export class VillageGame {
         this.notify(rock.name+" mined! "+this.world.items[result.item].name+" dropped."+(gain?" +"+gain.amount+" Mining XP":"")+(gain?.leveledUp?" · Level "+gain.level+"!":""));
         if(gain?.leveledUp)this.audio.playEffect("play");
       }else this.notify(rock.name+" · "+result.remaining+" / "+result.max+" hardness");
-      this.vitals.render(this.player.stats);if(this.player.stats.stamina===0)this.wake("exhaustion");return;
+      this.vitals.render(this.player.stats);if(this.player.stats.stamina===0)void this.sleep("exhaustion");return;
     }
     const tree=targetTree(scene,this.player);
     if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership){this.notify("Paid membership required to chop this tree.");return;}
@@ -334,7 +334,7 @@ export class VillageGame {
         this.notify(tree.name+(tree.type==="stick"?" broken! ":" felled! ")+this.world.items[result.item].name+" dropped."+xpText+levelText);
         if(gain?.leveledUp)this.audio.playEffect("play");
       }else this.notify(tree.name+" · "+result.remaining+" / "+result.max+" hardness");
-      if(this.player.stats.stamina===0)this.wake("exhaustion");
+      if(this.player.stats.stamina===0)void this.sleep("exhaustion");
       return;
     }
     const object=nearestObject(this.scene,this.player);
@@ -366,7 +366,7 @@ export class VillageGame {
     if(!this.active||!this.world) return;
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);
-    if(!this.paused()&&advanceClock(this.clock,elapsed))this.wake("late");
+    if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter Gilded Grove.");}
     let scene=this.scene;
     if(!this.paused()){movePlayer(this.player,scene,this.mobile.movement(this.keys),dt);updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
