@@ -24,13 +24,28 @@ function restore(from,to){if(!from.length)return;to.push(snapshot());const s=fro
 $("undo-map").onclick=()=>restore(undo,redo);
 $("redo-map").onclick=()=>restore(redo,undo);
 try{const saved=localStorage.getItem(storageKey);if(saved){map=decode(saved);status("Restored your local draft.");}}catch{status("Local draft could not be loaded. Open a saved .ptgmap file.");}
-function navigate(p){path=p;selected=null;gesture=null;viewport.scrollTop=viewport.scrollLeft=0;renderAll();}
+function navigate(p){path=p;selected=null;gesture=null;viewport.scrollTop=viewport.scrollLeft=0;renderAll();svg.focus();}
+function siblingTarget(dx,dy){
+ if(!path.length)return null;
+ const parentPath=path.slice(0,-1),g=resolve(map,parentPath),[x,y]=path.at(-1).split(",").map(Number);
+ const k=key(x+dx,y+dy);
+ return inside(g,x+dx,y+dy)&&g.cells[k]?.child?[...parentPath,k]:null;
+}
+function moveSibling(dx,dy){
+ const target=siblingTarget(dx,dy);
+ if(target){navigate(target);svg.focus();}else status("No attached grid in that direction.");
+}
+for(const b of document.querySelectorAll("[data-sibling]")){
+ const [dx,dy]=b.dataset.sibling.split(",").map(Number);b.onclick=()=>moveSibling(dx,dy);
+}
 function renderNav(){
  const nav=$("breadcrumbs");nav.replaceChildren();
  for(let i=0;i<=path.length;i++){
   const p=path.slice(0,i),b=document.createElement("button");
   b.textContent=(i?path[i-1]+" · ":"")+resolve(map,p).name;b.disabled=i===path.length;b.onclick=()=>navigate(p);nav.append(b);
  }
+ $("sibling-nav").hidden=!path.length;
+ for(const b of document.querySelectorAll("[data-sibling]")){const [dx,dy]=b.dataset.sibling.split(",").map(Number);b.disabled=!siblingTarget(dx,dy);}
  $("grid-heading").textContent=current().name+" · "+current().width+" × "+current().height+" · Depth "+path.length+"/"+LIMITS.depth;
 }
 function renderBoard(){
@@ -155,7 +170,7 @@ svg.addEventListener("dblclick",()=>{if($("tool").value==="select")openChild();}
 svg.addEventListener("keydown",e=>{
  if(e.key==="Enter"&&selected){e.preventDefault();openChild();return;}
  const dirs={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
- if(!dirs[e.key])return;e.preventDefault();const p=selected||[0,0],d=dirs[e.key],g=current();selected=[Math.max(0,Math.min(g.width-1,p[0]+d[0])),Math.max(0,Math.min(g.height-1,p[1]+d[1]))];renderBoard();inspector();
+ if(!dirs[e.key])return;e.preventDefault();const d=dirs[e.key];if(path.length&&(e.altKey||!selected)){moveSibling(...d);return;}const p=selected||[0,0],g=current();selected=[Math.max(0,Math.min(g.width-1,p[0]+d[0])),Math.max(0,Math.min(g.height-1,p[1]+d[1]))];renderBoard();inspector();
 });
 $("new-map").onclick=()=>{if(dirty&&!confirm("Start a new map? Download your current map first if needed."))return;change(()=>{map=newMap();path=[];selected=null;});};
 $("open-map").onclick=()=>$("map-file").click();
