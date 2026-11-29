@@ -17,6 +17,7 @@ import { loadTreeTypes } from "./tree-config.js";
 import { initializeTrees } from "./tree-system.js";
 // World coordinates are pixels; JSON positions are tile indices.
 export const TERRAIN = {
+ "^":{name:"Cliff",solid:true,speed:0},"|":{name:"Stone wall",solid:true,speed:0},"!":{name:"Locked gate",solid:true,speed:0},"@":{name:"Sand",solid:false,speed:.9},"~":{name:"Snow",solid:false,speed:.85},"%":{name:"Marsh",solid:false,speed:.75},
   "#": { name:"Interior wall",solid:true,speed:0 },
   ".": { name:"Wooden floor",solid:false,speed:1 },
   b: { name:"Bed",solid:true,speed:0 },
@@ -74,6 +75,9 @@ export async function loadWorld({placements=true}={}) {
   // A refill pond in the farm, away from the farmhouse and paths.
   for(let y=2;y<=4;y++)for(let x=west+29;x<=west+32;x++){const row=tiles[y];tiles[y]=row.slice(0,x)+"W"+row.slice(x+1);}
   const additions=expansionAreas(west,eastX,farm.height,southY,south.height,east.width);tiles=expandTiles(tiles,additions,west,eastX,farm.height,southY);
+  // Replace artificial tree walls with open seams or terrain barriers. Keep the paid enclosure.
+  const borders=tiles.map(row=>row.split(""));for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){if(!["T","O"].includes(borders[y][x]))continue;const edge=x===0||y===0||x===borders[y].length-1||y===borders.length-1;const grove=x>=eastX&&y<farm.height&&(x===eastX||x===borders[y].length-1||y===0||y===farm.height-1);if(grove)borders[y][x]="|";else if(edge)borders[y][x]="^";else if([west-1,west,eastX-1,eastX].includes(x)||[farm.height-1,farm.height,southY-1,southY].includes(y))borders[y][x]="G";}
+  tiles=borders.map(row=>row.join(""));
   const world=initializeTrees({
     ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
     tiles,spawn:shift(map.spawn,farm.height),
@@ -97,6 +101,9 @@ export async function loadWorld({placements=true}={}) {
   for(const crop of Object.values(world.life.crop)){world.shopStock[crop.id+"_seed"].price=crop.seedPrice;world.items[crop.id].sellPrice=crop.sell;}
   applySeedInfo(world.items,world.life.crop);
   if(placements)applyPlacements(world,placementDocs);world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
+  // Move blocking signs and NPCs off roads onto nearby free grass, without moving service entrances.
+  const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
+  for(const o of world.objects){if(!["sign","npc","collectible-shop"].includes(o.type)||world.tiles[Math.floor(o.y)]?.[Math.floor(o.x)]!=="P")continue;const region=world.regions.find(a=>o.x>=a.startX&&o.x<a.endX&&o.y>=a.startY&&o.y<a.endY);if(!region)continue;let moved=false;for(let d=1;d<=5&&!moved;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=o.x+dx,y=o.y+dy;if(x<region.startX||x>=region.endX||y<region.startY||y>=region.endY||world.tiles[y]?.[x]!=="G"||occupied.has(x+","+y))continue;occupied.delete(o.x+","+o.y);o.x=x;o.y=y;delete o.wander;occupied.add(x+","+y);moved=true;break;}}
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
