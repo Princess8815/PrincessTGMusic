@@ -1,3 +1,4 @@
+import {areaAtGlobal,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {regionInfo,areaInfo,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
 import {regionAtTile} from "./geography.js";
@@ -7,7 +8,8 @@ export function mapBounds(world,scene,player,mode){
  if(mode==="world")return {world,x:0,y:0,width:world.width,height:world.height};
  if(scene.id==="expedition")return {world:scene,x:CHUNK,y:CHUNK,width:CHUNK,height:CHUNK};
  if(scene!==world)return {world:scene,x:0,y:0,width:scene.width,height:scene.height};
- const y=player.y/world.tileSize,x=player.x/world.tileSize,region=world.regions.find(r=>y>=r.startY&&y<r.endY&&x>=(r.startX??0)&&x<(r.endX??world.width))??world.regions[0];
+ const y=player.y/world.tileSize,x=player.x/world.tileSize;if(world.continuousOutdoor&&(x<0||y<0||x>=world.width||y>=world.height)){const a=areaAtGlobal(x,y);if(a){const left=fromAtlasAxis(a.x*CHUNK,HOME_X),top=fromAtlasAxis(a.y*CHUNK,HOME_Y);return {world,x:left,y:top,width:CHUNK,height:CHUNK};}}
+ const region=world.regions.find(r=>y>=r.startY&&y<r.endY&&x>=(r.startX??0)&&x<(r.endX??world.width))??world.regions[0];
  return {world,x:region.startX??0,y:region.startY,width:(region.endX??world.width)-(region.startX??0),height:region.endY-region.startY};
 }
 export class MapHUD{
@@ -27,7 +29,7 @@ export class MapHUD{
  }
  close(){if(this.dialog.open)this.dialog.close();}
  setMode(mode){this.mode=mode;this.selected=null;this.draw();}
- position(){const g=this.game;return g.expedition?.center&&g.player.mapId==="expedition"?g.expedition.center:legacyArea(g.world,g.player);}
+ position(){const g=this.game;return g.player.mapId==="outside"?areaAtGlobal(g.player.x/g.world.tileSize,g.player.y/g.world.tileSize)??legacyArea(g.world,g.player):legacyArea(g.world,g.player);}
  selectAtlas(e){
   if(!["world","nearby"].includes(this.mode))return;
   const r=this.canvas.getBoundingClientRect(),p=this.position(),n=this.mode==="world"?32:3;
@@ -52,7 +54,7 @@ export class MapHUD{
   ctx.fillStyle="#ff8eb8";ctx.beginPath();ctx.arc((px+.5)*size,(py+.5)*size,world?4:7,0,Math.PI*2);ctx.fill();
   this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Gold: members · Dark: locked or future content · Pink: your area";
   const a=this.selected;this.selection.textContent=a?a.name+" · "+(access(a,this.game.player)||"Open"):"";
-  this.travel.hidden=world||!a||a.home||Boolean(access(a,this.game.player))||this.game.player.mapId!=="outside"||Math.abs(a.x-p.x)+Math.abs(a.y-p.y)!==1;
+  this.travel.hidden=true;
   this.back.hidden=true;
  }
  drawMinimap(now){
@@ -76,7 +78,7 @@ export class MapHUD{
   this.title.textContent=overview?"World map":w===g.world?(w.regions.find(r=>r.startY===b.y&&(r.startX??0)===b.x)?.name??w.name):w.name;
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, boundaries and player position");
   for(let y=0;y<b.height;y++)for(let x=0;x<b.width;x++){
-   const tile=w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":COLORS[tile]??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
+   const tile=w.visualTile?.(b.x+x,b.y+y)??w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":COLORS[tile]??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
    if(!overview){ctx.strokeStyle="#273c3430";ctx.lineWidth=.5;ctx.strokeRect(x*size+.25,y*size+.25,size-.5,size-.5);}
   }
   const label=(name,x,y)=>{
