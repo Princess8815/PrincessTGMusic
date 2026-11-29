@@ -115,3 +115,14 @@ body.touch-rpg .game-bottom .hotbar-utilities .selected-item{font-size:9px}
 body.touch-rpg .game-bottom .hotbar-utilities{gap:4px}
 body.touch-rpg .game-bottom .active-tool-menu select{min-height:24px;font-size:11px;padding:2px}
 @media(max-width:480px){.game-bottom .hotbar-utilities{gap:3px}.game-bottom .equipment-bar{gap:2px;grid-template-columns:minmax(0,1fr) minmax(0,10fr) 42px}}
+
+/* Shared right-hand HUD rail: normal document flow prevents overlapping panels. */
+.rpg-map-rail{width:clamp(155px,16vw,240px);max-height:calc(100dvh - 130px);gap:6px}
+.game-hud{right:calc(clamp(155px,16vw,240px) + 20px)}
+.rpg-map-rail #game-message{flex:0 0 auto;max-height:20vh;overflow:auto;pointer-events:auto}
+.rpg-map-rail #dungeon-loot-panel{position:static;inset:auto;flex:0 1 auto;min-height:0;width:100%;max-height:32vh;box-sizing:border-box;pointer-events:auto;overflow:auto;z-index:auto}
+.rpg-map-rail #dungeon-loot-panel[hidden]{display:none}
+@media(max-width:700px){.rpg-map-rail{width:clamp(100px,24vw,155px);max-height:calc(100dvh - 100px)}.game-hud{right:calc(clamp(100px,24vw,155px) + 14px)}.rpg-map-rail #game-message{max-height:17vh}.rpg-map-rail #dungeon-loot-panel{max-height:25vh}}
+body.touch-rpg .game-hud{right:calc(clamp(100px,24vw,155px) + 14px)}
+body.touch-rpg .rpg-map-rail #game-message{width:100%;max-width:none}
+body.touch-rpg .rpg-map-rail #dungeon-loot-panel{width:100%;max-height:25dvh}
