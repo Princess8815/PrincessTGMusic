@@ -375,6 +375,7 @@ export class VillageGame {
     let scene=this.scene;
     if(!this.paused()){movePlayer(this.player,scene,this.mobile.movement(this.keys),dt);this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
+    if(this.player.mapId!=="expedition"&&this.expedition?.anchor)this.expedition.update(this);
     advanceFarm(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
     this.workQueue.tick(now);
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
