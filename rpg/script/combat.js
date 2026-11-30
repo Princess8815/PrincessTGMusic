@@ -30,16 +30,26 @@ function stepToward(e,x,y,step,scene,canOccupy){const dx=x-e.x,dy=y-e.y,d=Math.h
 export class Combat{
  constructor(game){
   this.game=game;this.target=null;this.time=0;this.nextAttack=0;this.lastCooldown=2400;this.manual=false;this.style=document.getElementById("combat-style");this.mode=document.getElementById("combat-mode");this.hud=document.getElementById("combat-status");this.label=document.getElementById("combat-label");this.bar=document.getElementById("combat-cooldown");this.hint=document.getElementById("combat-hint");this.dummyHud=document.getElementById("dummy-damage");this.dummyUntil=0;
+  document.getElementById("combat-switch-target").addEventListener("click",()=>{if(game.active&&!game.paused())this.cycleTarget();});
   try{this.manual=localStorage.getItem("rpg-combat-mode")==="manual";}catch{}this.mode.value=this.manual?"manual":"auto";
   this.mode.addEventListener("change",()=>{this.manual=this.mode.value==="manual";try{localStorage.setItem("rpg-combat-mode",this.mode.value);}catch{}});
   this.style.addEventListener("change",()=>{if(game.player&&STYLES.includes(this.style.value))game.player.combatStyle=this.style.value;});
  }
  init(){this.stop();this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
- stop(){this.target=null;this.hud.hidden=true;}
+ stop(){this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
  clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
  targetable(e){const g=this.game;return e?.hp>0&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
  nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
+ cycleTarget(){
+  const g=this.game,p=g.player;if(!p||!p.equipment.item("sword"))return false;
+  const range=combatProfile(p,p.combatStyle).range;
+  const candidates=(g.scene.enemies??[]).filter(e=>this.targetable(e)&&distance(p,e)<=range&&attackPathClear(g.scene,p,e,g.canOccupy)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+  if(!candidates.length){g.notify("No reachable targets.");return false;}
+  const next=candidates[(candidates.indexOf(this.target)+1)%candidates.length];this.target=next;this.hud.hidden=false;g.workQueue.cancel("");
+  if(!next.dummy){if(!next.alert)next.attackAt=this.time+next.def.cooldown;next.alert=true;next.returning=false;next.regenCarry=0;}
+  g.notify("Target: "+next.def.name);return true;
+ }
  preferredTarget(){const e=this.target,g=this.game,p=g.player;return this.targetable(e)&&distance(e,p)<=combatProfile(p,p.combatStyle).range&&attackPathClear(g.scene,p,e,g.canOccupy)?e:this.nearest();}
  engage(enemy=this.preferredTarget()){
   const g=this.game,p=g.player;if(!this.targetable(enemy)){if(this.target&&!this.targetable(this.target))this.stop();return false;}
