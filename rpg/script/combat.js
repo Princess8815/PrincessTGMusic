@@ -1,3 +1,4 @@
+import {MINE,KING,mineAttackGuard,miningTick,miningSpecial,miningKill,miningVictory} from "./mining-dungeon.js";
 import {CELLAR,ratBossClear} from "./mayor-quest.js";
 import {questKill,bossJump,clearDungeon} from "./fisher-quest.js";
 import {dropMonsterLoot,pruneLoot} from "./loot-tables.js";
@@ -56,14 +57,16 @@ export class Combat{
   if(profile.ranged){const ammo=p.equipment.get("ammo");if(!ammo)return "Equip arrows first.";if(--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();}
   this.lastCooldown=profile.cooldown;this.nextAttack=this.time+profile.cooldown;
   const rolled=rollHit(profile.accuracy,e.def.defense+equipmentBonus(e.def,"equipmentDefense"),profile.maxHit),hit=e.dummy?rolled:Math.min(e.hp,rolled);
+  const guard=mineAttackGuard(g,e,hit,this.time);if(guard){g.notify(guard);return guard;}
   g.audio.playEffect(hit?"hit":"miss");if(hit&&e.def.appearance==="rat"&&e.hp>hit)g.audio.playEffect("rat-squeak");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
-  if(e.hp<=0){e.deathAnim={start:now};g.audio.playEffect(e.def.appearance==="rat"?"rat-death":"monster-death");e.respawn=g.scene.dungeon?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&g.scene.enemies.every(other=>!other.boss||other.hp<=0)){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
+  if(e.hp<=0){e.deathAnim={start:now};g.audio.playEffect(e.def.appearance==="rat"?"rat-death":"monster-death");e.respawn=g.scene.dungeon?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&g.scene.enemies.every(other=>!other.boss||other.hp<=0)){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
  }
  tick(dt,canOccupy){
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
+  if(miningTick(g,this.time,dt))return;
   const enemies=scene.enemies??[];
   for(const s of [g.world,...Object.values(g.world.interiors??{})])if(s!==scene)for(const e of s.enemies??[])regenerateMonster(e,dt);
   if(this.time>=(this.nextLootPrune??0)){this.nextLootPrune=this.time+1000;for(const s of [g.world,...Object.values(g.world.interiors??{})])pruneLoot(s,this.time);}
@@ -78,7 +81,8 @@ export class Combat{
    if(e.returning){stepToward(e,e.homeX,e.homeY,dt*e.def.speed,scene,canOccupy);if(Math.hypot(e.x-e.homeX,e.y-e.homeY)<=3||e.def.speed===0)e.returning=false;continue;}
    if(e.def.aggressive&&!e.alert&&distance(e,p)<=e.def.aggroRange&&homeDistance(e,p)<=leash&&attackPathClear(scene,e,p,canOccupy)){e.alert=true;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.alert){
-    if(e.monsterId!=="rat_king"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
+    if(scene.id===MINE&&miningSpecial(g,e,this.time)){if(g.dying)return;continue;}
+    if(scene.id!==MINE&&e.monsterId!=="rat_king"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
     if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
     if(!this.target&&!this.manual&&g.tools.currentType==="sword"&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
     const d=distance(e,p);if(d>38)stepToward(e,p.x,p.y,Math.min(d-38,dt*e.def.speed),scene,canOccupy);
@@ -86,6 +90,7 @@ export class Combat{
    }else{const phase=this.time/1000+e.homeX/48;stepToward(e,e.homeX+Math.sin(phase*.55)*25,e.homeY+Math.cos(phase*.43)*25,dt*Math.min(26,e.def.speed),scene,canOccupy);}
   }
   const e=this.target;if(!e)return;
+  if(g.dying||g.dungeonVictoryPending)return;
   const reason=this.manual?"Manual attacks: press your interact key":this.tryAttack(e);
   if(this.target!==e)return;
   this.label.textContent=e.def.name+(e.dummy?" · Practice": " · Lv "+e.level+" · "+e.hp+"/"+e.maxHp+" HP")+" · "+style;
