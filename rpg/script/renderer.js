@@ -204,17 +204,18 @@ export class WorldRenderer {
       return;
     }
     if(tile==="|"){
-      c.fillStyle="#86ab73";c.fillRect(px,py,t,t);
+      const raw=world.fenceGround?.(x,y),under=["G","L","P","@","~","%","^","W","B"].includes(raw)?raw:"G";this.drawGround(c,world,x,y,t,under,time);
       const connected=(a,b)=>["|","!","?"].includes(ground(a,b));
       const cx=px+t/2,cy=py+t/2;
       for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])if(connected(x+dx,y+dy)){
-       line(c,cx,cy+8,cx+dx*t/2,cy+dy*t/2+8,"#70553b",5);
-       line(c,cx,cy-7,cx+dx*t/2,cy+dy*t/2-7,"#b69a6e",5);
+       const h=world.elevationAt?.(x,y)??0,nh=world.elevationAt?.(x+dx,y+dy)??h, rise=Math.max(-8,Math.min(8,(h-nh)*5));
+       line(c,cx,cy+8,cx+dx*t/2,cy+dy*t/2+8+rise,"#70553b",5);
+       line(c,cx,cy-7,cx+dx*t/2,cy+dy*t/2-7+rise,"#b69a6e",5);
       }
       round(c,cx-4,cy-15,8,34,2,"#76573d");round(c,cx-5,cy-17,10,6,2,"#cfb082");return;
     }
     if(tile==="!"||tile==="?"){
-      c.fillStyle="#c9af83";c.fillRect(px,py,t+.5,t+.5);
+      this.drawGround(c,world,x,y,t,"P",time);
       const vertical=["!","?"].includes(ground(x,y-1))||["!","?"].includes(ground(x,y+1));
       c.save();c.translate(px+t/2,py+t/2);if(vertical)c.rotate(Math.PI/2);
       for(const a of [-t*.43,t*.43]){round(c,a-4,-11,8,22,3,"#635345");round(c,a-5,-14,10,6,2,"#d4bc8f");}
