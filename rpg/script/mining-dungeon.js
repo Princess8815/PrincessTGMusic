@@ -18,10 +18,10 @@ export function mineAttackGuard(g,e,hit,time){
  if(e.reflectUntil>time){if(hit)mineDamage(g,hit);return "Reflect! Your damage was returned to you.";}
  return null;
 }
-export function miningRockNear(g){if(g.scene.id!==MINE||g.player.tool?.toolType!=="pickaxe")return null;const t=g.scene.tileSize;return g.scene.mineHazards?.find(h=>h.kind==="shield-rock"&&dist(g.player,h)<t*1.15);}
-export function mineShieldRock(g,h){const p=g.player;if(p.stats.stamina<1){g.notify("Not enough stamina.");return;}p.stats.stamina--;h.hp-=Math.max(1,p.tool.strength??1);g.audio.playEffect("mine");if(h.hp<=0){g.scene.mineHazards=g.scene.mineHazards.filter(a=>a!==h);const e=g.scene.enemies.find(e=>e.id===h.owner);if(e&&!g.scene.mineHazards.some(a=>a.kind==="shield-rock"&&a.owner===e.id)){e.shield=false;g.notify("Golem shield shattered!");g.audio.playEffect("rock-break");}}}
+export function miningRockNear(g){if(g.scene.id!==MINE)return null;const t=g.scene.tileSize;return g.scene.mineHazards?.filter(h=>h.kind==="shield-rock"&&dist(g.player,h)<t*1.35).sort((a,b)=>dist(g.player,a)-dist(g.player,b))[0];}
+export function mineShieldRock(g,h){const p=g.player;if(p.stats.stamina<1){g.notify("Not enough stamina.");return;}p.stats.stamina--;const pick=p.equipment.item("pickaxe");h.hp-=Math.max(1,pick?.strength??1);g.notify("Shield rock: "+Math.max(0,h.hp)+" HP remaining.");g.audio.playEffect("mine");if(h.hp<=0){g.scene.mineHazards=g.scene.mineHazards.filter(a=>a!==h);const e=g.scene.enemies.find(e=>e.id===h.owner);if(e&&!g.scene.mineHazards.some(a=>["shield-rock","fall"].includes(a.kind)&&a.owner===e.id)){e.shield=false;g.notify("Golem shield shattered!");g.audio.playEffect("rock-break");}}}
 function hazard(d,h){d.mineHazards??=[];d.mineHazards.push(h);}
-function shield(g,e,time){const d=g.scene,t=d.tileSize;e.shield=true;g.notify("Rocks are falling from the ceiling! Mine them to break the shield.");g.audio.playEffect("mine-roar");for(let i=0;i<3;i++){const a=i*Math.PI*2/3;let x=e.x+Math.cos(a)*t*1.6,y=e.y+Math.sin(a)*t*1.6;if(!g.canOccupy(d,x,y,10)){x=e.x;y=e.y;}hazard(d,{kind:"fall",owner:e.id,x,y,until:time+1600});}}
+function shield(g,e,time){const d=g.scene,t=d.tileSize;e.shield=true;g.notify("Rocks are falling from the ceiling! Mine them to break the shield.");g.audio.playEffect("mine-roar");for(let i=0;i<3;i++){const a=i*Math.PI*2/3;let x=e.x+Math.cos(a)*t*1.6,y=e.y+Math.sin(a)*t*1.6;if(!g.canOccupy(d,x,y,10)){for(let k=1;k<=12;k++){const a2=a+k*Math.PI/6,xx=e.x+Math.cos(a2)*t*1.5,yy=e.y+Math.sin(a2)*t*1.5;if(g.canOccupy(d,xx,yy,10)){x=xx;y=yy;break;}}if(!g.canOccupy(d,x,y,10)){x=e.x;y=e.y;}}hazard(d,{kind:"fall",owner:e.id,x,y,start:time,until:time+1600});}}
 export function miningTick(g,time,dt){
  const d=g.scene;if(d.id!==MINE)return false;
  if(!g.player.paidMembership){g.notify("Paid membership required.");g.player.mapId="outside";const p=g.world.returnPoints[MINE];g.player.x=(p.x+.5)*d.tileSize;g.player.y=(p.y+.5)*d.tileSize;resetMiningDungeon(g);return true;}
@@ -42,7 +42,7 @@ export function miningSpecial(g,e,time){
   if(kind==="wave"){for(let i=0;i<5;i++){const a=i*Math.PI*2/5,x=p.x+Math.cos(a)*t*1.35,y=p.y+Math.sin(a)*t*1.35;hazard(d,{kind:"pool",x,y,until:time+10000});}}
   return true;
  }
- if(e.shield)return true;
+ if(e.shield){if(!d.mineHazards?.some(h=>h.owner===e.id&&["fall","shield-rock"].includes(h.kind)))e.shield=false;return false;}
  e.reflecting=e.reflectUntil>time;if(e.reflecting)return true;
  if(!e.specialAt)e.specialAt=time+4500;
  if(time<e.specialAt)return false;
