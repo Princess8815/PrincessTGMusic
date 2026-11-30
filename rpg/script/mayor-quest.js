@@ -1,3 +1,5 @@
+import {moveThroughPortal} from "./house.js";
+import {beginDungeonRun} from "./dungeon-timing.js";
 import {openPipeLock} from "./pipe-lock.js";
 import {createEnemies} from "./combat.js";
 import {collectDungeonLoot,clearDungeon} from "./fisher-quest.js";
@@ -6,7 +8,18 @@ import {showQuestCelebration} from "./quest-celebration.js";
 import {SKILLS,awardXp} from "./skills.js";
 export const RAT_QUEST="mayors_rat_problem",CELLAR="rat-cellar",HALL="townhall",LAMP="combat_xp_lamp";
 export const MAYOR={id:"mayor-maribel",type:"npc",name:"Mayor Maribel",role:"Mayor of Willowfin",x:5,y:3,skin:"#b7a6dd",gills:"#8055ac",head:"Bow",facing:"down"};
-export function ratState(raw){return {introduced:raw?.introduced===true,lampAwarded:raw?.lampAwarded===true||raw?.stage===3,stage:[0,1,2,3].includes(raw?.stage)?raw.stage:0};}
+export const LAMP_COOLDOWN=3600000;
+export const CELLAR_MODES=["easy","medium","hard"];
+export function ratState(raw){
+ const stage=[0,1,2,3].includes(raw?.stage)?raw.stage:0;
+ const oldAward=raw?.lampAwarded===true||stage===3;
+ return {introduced:raw?.introduced===true,stage,
+  highestClear:Math.max(stage>=2?1:0,[0,1,2,3].includes(raw?.highestClear)?raw.highestClear:0),
+  lastLampAt:Number.isSafeInteger(raw?.lastLampAt)&&raw.lastLampAt>=0?raw.lastLampAt:oldAward?Date.now():0};
+}
+export function lampRemaining(q,now=Date.now()){return Math.max(0,(q.lastLampAt??0)+LAMP_COOLDOWN-now);}
+export function canStartCellar(q,mode){return CELLAR_MODES.includes(mode)&&q.stage>=1&&(q.stage===1?mode==="easy":q.stage===3&&CELLAR_MODES.indexOf(mode)<=q.highestClear);}
+
 function scene(id,name,world,tiles,objects,portals,spawn){return {id,name,width:tiles[0].length,height:tiles.length,tileSize:world.tileSize,tiles,objects,portals,spawn,items:world.items,buildings:[],furniture:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},regions:[{id,name,startX:0,endX:tiles[0].length,startY:0,endY:tiles.length}]};}
 export function addMayorWorld(w,west,farmHeight){
  const x=west+4,y=farmHeight+4;
@@ -33,10 +46,41 @@ export function createCellar(w){
  const objects=[...doors,{id:"bronze-key",type:"rat-key",key:"bronze",x:4,y:26},{id:"iron-key",type:"rat-key",key:"iron",x:3,y:18}];
  const spawns=[[13,27],[5,26],[11,20],[20,19],[4,17],[11,13],[4,9],[20,10]].map(([x,y],i)=>({id:"cellar-rat-"+i,monster:"cellar_rat",x,y}));
  spawns.push({id:"rat-king",monster:"rat_king",boss:true,x:12,y:3});
+ const decor=[[10,27],[14,25],[3,25],[10,18],[21,18],[2,19],[10,10],[22,8],[9,2],[15,5]].map(([x,y],i)=>({id:"cellar-debris-"+i,type:"cellar-debris",style:i%3,x,y}));
+ objects.push(...decor);
  const d=scene(CELLAR,"Mayor's Cellar · Easy",w,grid.map(r=>r.join("")),objects,[{x:12,y:29,target:HALL,label:"Leave cellar"}],{x:12,y:28});
  return {...d,dungeon:true,elevation:-1,enemySpawns:spawns,baseTiles:[...d.tiles],originalObjects:structuredClone(objects)};
 }
-export function resetRatCellar(g){const d=g.world.interiors[CELLAR];d.tiles=[...d.baseTiles];d.objects=structuredClone(d.originalObjects);d.enemies=createEnemies(d,g.world.monsters);g.ratRun={keys:new Set(),solved:false};g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);}
+export function resetRatCellar(g,mode="easy"){
+ const d=g.world.interiors[CELLAR];d.tiles=[...d.baseTiles];d.objects=structuredClone(d.originalObjects);
+ d.mode=mode;d.dungeon=mode!=="cleared";d.name="Mayor's Cellar · "+(mode==="cleared"?"Cleared":mode[0].toUpperCase()+mode.slice(1));
+ d.regions[0].name=d.name;
+ d.enemies=mode==="cleared"?[]:createEnemies(d,g.world.monsters);
+ if(mode==="cleared"){
+  for(const o of d.objects.filter(o=>o.type==="rat-door")){const row=d.tiles[o.y];d.tiles[o.y]=row.slice(0,o.x)+"."+row.slice(o.x+1);}
+  d.objects=d.objects.filter(o=>o.type==="cellar-debris");
+ }else if(mode!=="easy"){
+  const tier=mode==="medium"?2:3;
+  for(const e of d.enemies){e.def={...e.def,maxHealth:e.boss?60*tier:3*tier,attack:tier,strength:tier,defense:tier,maxHit:tier,cooldown:e.boss?4000:3000};e.hp=e.maxHp=e.def.maxHealth;e.level=Math.max(e.level,tier*3);}
+ }
+ g.ratRun={keys:new Set(),solved:false,mode};g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);
+}
+export function openCellarEntrance(g){
+ const q=g.ratQuest;
+ if(q.stage===0){g.notify("Speak to Mayor Maribel first.");return;}
+ if(q.stage===2){g.notify("Speak to Mayor Maribel to finish the quest before entering again.");return;}
+ if(g.combat.hostile())return;
+ const enter=mode=>{
+  if(mode==="cleared"?q.stage!==3:!canStartCellar(q,mode))return;
+  resetRatCellar(g,mode);g.combat.stop();const d=moveThroughPortal(g.world,g.player,{target:CELLAR});g.clearKeys();g.location.textContent=d.name;g.audio.playEffect("interact");
+  if(d.dungeon)beginDungeonRun(g,d.id);
+ };
+ if(q.stage===1){enter("easy");return;}
+ const h=g.servicesHUD;if(!h.open({name:"Mayor's Cellar",heading:"Choose how to enter",empty:""},"cellar-selection"))return;
+ const remaining=lampRemaining(q),hint=document.createElement("p");hint.textContent=remaining?"Easy boss lamp available in "+Math.ceil(remaining/60000)+" min.":"Easy boss lamp available.";h.content.replaceChildren(hint);
+ for(const mode of ["cleared",...CELLAR_MODES]){const button=document.createElement("button");button.type="button";button.className="cellar-mode";button.textContent=mode==="cleared"?"Explore cleared cellar":mode[0].toUpperCase()+mode.slice(1);const locked=mode!=="cleared"&&!canStartCellar(q,mode);button.disabled=locked;if(locked)button.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";button.onclick=()=>{h.close();enter(mode);};h.content.append(button);}
+}
+
 // Use a courtesy title when the selected pronouns clearly indicate one.
 export function mayorAddress(character){
  const name=character.name,pronouns=String(character.pronouns??"").trim().toLowerCase().split(/\s*\/\s*/);
@@ -47,7 +91,7 @@ export function mayorAddress(character){
 export function ratTalk(g,npc){
  const q=g.ratQuest,h=g.dialogueHUD,c=g.player.character;
  const intro=!q.introduced;
- const greeting=q.stage===0?(intro?"I'm Mayor Maribel. You must be "+mayorAddress(c)+"! You look new around here. Can I get your help with something?":"Can I get your help with something?"):q.stage===1?"I have a rat problem in my cellar. It's a bit of a mess. Can you clear it?":q.stage===2?"You cleared my cellar! Thank you so much. The combat experience lamp is yours. Thank you for your help!":"Thank you again! The medium cellar is unlocked, but is not available yet.";
+ const greeting=q.stage===0?(intro?"I'm Mayor Maribel. You must be "+mayorAddress(c)+"! You look new around here. Can I get your help with something?":"Can I get your help with something?"):q.stage===1?"I have a rat problem in my cellar. It's a bit of a mess. Can you clear it?":q.stage===2?"You cleared my cellar! Thank you so much for your help!":"Thank you again for helping Willowfin!";
  if(!h.open(npc,{greeting}))return;q.introduced=true;
  const buttons=entries=>{h.choices.replaceChildren(...entries.map(([label,fn])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;}));};
  const goodbye=()=>h.close();
@@ -65,15 +109,21 @@ export function interactRatObject(g,o){
   if(!run.keys.has(o.key)){g.notify("Find the "+o.key+" key.");return;}unlock();
  }
 }
-export function ratBossClear(g){if(g.ratQuest.stage===1||g.ratQuest.stage===2&&!g.ratQuest.lampAwarded){if(!awardRatLamp(g))return;g.ratQuest.stage=2;g.renderQuest();}clearDungeon(g);}
-export function awardRatLamp(g){if(g.ratQuest.lampAwarded)return true;if(!collectDungeonLoot(g,LAMP,1))return false;g.ratQuest.lampAwarded=true;return true;}
+export function ratBossClear(g,now=Date.now()){
+ const q=g.ratQuest,mode=g.ratRun?.mode??"easy";
+ if(mode==="easy"&&!lampRemaining(q,now)){
+  if(collectDungeonLoot(g,LAMP,1))q.lastLampAt=now;
+ }
+ q.highestClear=Math.max(q.highestClear??0,CELLAR_MODES.indexOf(mode)+1);
+ if(q.stage===1)q.stage=2;
+ g.renderQuest();clearDungeon(g);
+}
 export function completeRatQuest(g){
  if(g.ratQuest.stage!==2||g.player.completedQuests?.includes(RAT_QUEST))return false;
- if(!awardRatLamp(g))return false;
  g.player.completedQuests??=[];g.player.completedQuests.push(RAT_QUEST);g.ratQuest.stage=3;g.renderQuest();
- showQuestCelebration(g,{name:"Mayor's Rat Problem",description:"Mayor Maribel's cellar is clear. The medium cellar is unlocked for a future update.",rewards:[{icon:"✦",label:"+1 Quest Point"},{item:LAMP,label:"Combat XP Lamp",detail:"50 XP in Attack, Strength or Defense; 30 Health XP."},{icon:"🔓",label:"Medium cellar unlocked"}]});return true;
+ showQuestCelebration(g,{name:"Mayor's Rat Problem",description:"Mayor Maribel's cellar is clear.",rewards:[{icon:"✦",label:"+1 Quest Point"},{icon:"🔓",label:"Medium cellar unlocked"}]});return true;
 }
-export function ratJournal(g){const s=g.ratQuest?.stage??0;return {id:RAT_QUEST,name:"Mayor's Rat Problem",status:s===3?"completed":s?"started":"unstarted",startNpc:"townhall-marker",start:"Mayor Maribel, inside Willowfin Town Hall.",notes:s===0?["Speak to the mayor."]:s===1?["Clear the rats and defeat the Rat King in the cellar."]:s===2?["The Rat King is defeated. Your combat XP lamp is awarded. Return to Mayor Maribel."]:["Cellar cleared. Received a combat XP lamp and 1 Quest Point. Medium cellar unlocked."]};}
+export function ratJournal(g){const s=g.ratQuest?.stage??0;return {id:RAT_QUEST,name:"Mayor's Rat Problem",status:s===3?"completed":s?"started":"unstarted",startNpc:"townhall-marker",start:"Mayor Maribel, inside Willowfin Town Hall.",notes:s===0?["Speak to the mayor."]:s===1?["Clear the rats and defeat the Rat King in the cellar."]:s===2?["The Rat King is defeated. Return to Mayor Maribel."]:["Cellar cleared. Earned 1 Quest Point. Medium cellar unlocked."]};}
 export function openCombatLamp(g,index){
  if(g.inventory.slots[index]?.id!==LAMP||g.saves?.blocked||g.saves?.bankPending||g.saves?.deathPending)return;
  const d=document.getElementById("combat-lamp-dialog"),grid=document.getElementById("combat-lamp-skills");if(d.open)return;
