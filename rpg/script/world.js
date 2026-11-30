@@ -1,3 +1,4 @@
+import {undergroundMine} from "./mine-sites.js";
 import {addVillageLife} from "./village-life.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
@@ -137,10 +138,8 @@ export async function loadWorld({placements=true}={}) {
   scatterHomeTrees(world);
   // Terrain symbols must never overlap the resource catalog.
   for(const symbol of [":","="])if(world.treeByTile[symbol]||world.rockByTile[symbol])throw Error("Mine terrain symbol collision: "+symbol);
-  // Preserve the authored Willowfin ore nodes and NPCs; replace grass with an excavated floor.
-  for(let y=farm.height+1;y<southY-1;y++){const row=world.tiles[y].split("");for(let x=1;x<west-1;x++){if(row[x]==="P")row[x]="=";else if(row[x]==="G"||row[x]==="L"||world.treeByTile[row[x]])row[x]=":";}world.tiles[y]=row.join("");}
-  for(const [x,y,style] of [[3,10,0],[13,9,1],[18,10,2],[3,14,1],[17,13,0],[10,20,2],[20,9,0]])world.objects.push({id:"willowfin-mine-decor-"+x+"-"+y,type:"mine-decor",x,y:y+farm.height,style});
-  addVillageLife(world);
+  for(let y=farm.height;y<southY;y++){const row=world.tiles[y].split("");for(let x=0;x<west;x++){if(world.rockByTile[row[x]])row[x]="G";else if(row[x]===":"||row[x]==="=")row[x]="G";}world.tiles[y]=row.join("");}
+  // Move the existing boss entrance underground rather than duplicate it on the surface.
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
@@ -148,6 +147,11 @@ export async function loadWorld({placements=true}={}) {
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   addMayorWorld(world,west,farm.height);
   addMiningDungeon(world,farm.height);
+  const bossPortal=world.portals.find(p=>p.target==="mining-dungeon");
+  world.mineSites=[undergroundMine(world,{name:"Willowfin Mines",ores:["stone","tin","copper","iron","coal"]},9,farm.height+10,mines.tiles)];
+  const mine=world.interiors[world.mineSites[0].ids[0]];
+  if(bossPortal){world.portals=world.portals.filter(p=>p!==bossPortal);mine.portals.push({...bossPortal,x:11,y:2});world.interiors["mining-dungeon"].portals.forEach(p=>{if(p.target==="outside"){p.target=mine.id;p.arrival={x:11,y:3};}});}
+  for(const d of Object.values(world.interiors))if(d.mine)initializeRocks(d,rockTypes);
   return world;
 }
 export function tileAt(world,x,y) {
