@@ -80,7 +80,7 @@ export function restoreSave(game,state){
   for(const o of [...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)]){const n=state.pickupRemaining?.[o.id];if(o.type==="pickup"&&!o.collected&&Number.isInteger(n)&&n>0&&n<=o.quantity)o.quantity=n;}
   if(validGameTime(pos?.gameMinutes))game.clock.minutes=pos.gameMinutes;
   const savedExit=dungeonSavePosition(w,{mapId:pos?.mapId}),mapId=savedExit?.mapId??validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);
-  if(savedExit){p.x=savedExit.x;p.y=savedExit.y;p.mapId="outside";p.facing=savedExit.facing;}
+  if(savedExit){p.x=savedExit.x;p.y=savedExit.y;p.mapId=savedExit.mapId;p.facing=savedExit.facing;}
   if(!savedExit&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
