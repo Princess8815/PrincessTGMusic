@@ -260,16 +260,17 @@ service cloud.firestore {
       function boundedMap(v,limit) {
         return v is map && v.size() <= limit;
       }
+      function validStaminaShards(v) {
+        return v is map && v.keys().hasAll(['upgrades','progress'])
+          && v.keys().hasOnly(['upgrades','progress'])
+          && v.upgrades is int && v.upgrades >= 0 && v.upgrades <= 1000000
+          && v.progress is int && v.progress >= 0 && v.progress <= v.upgrades;
+      }
       function validPrivatePosition(p) {
+        let shards = p.get('staminaShards',{'upgrades':0,'progress':0});
         return p is map
-          && p.get('staminaShards',{'upgrades':0,'progress':0}) is map
-          && p.get('staminaShards',{'upgrades':0,'progress':0}).keys().hasOnly(['upgrades','progress'])
-          && p.get('staminaShards',{'upgrades':0,'progress':0}).upgrades is int
-          && p.get('staminaShards',{'upgrades':0,'progress':0}).upgrades >= 0
-          && p.get('staminaShards',{'upgrades':0,'progress':0}).upgrades <= 1000000
-          && p.get('staminaShards',{'upgrades':0,'progress':0}).progress is int
-          && p.get('staminaShards',{'upgrades':0,'progress':0}).progress >= 0
-          && p.get('staminaShards',{'upgrades':0,'progress':0}).progress <= p.get('staminaShards',{'upgrades':0,'progress':0}).upgrades
+          && validStaminaShards(shards)
+          && p.get('abyssalHighestClear',0) in [0,1,2,3]
           && boundedMap(p.get('mineResources',{}),20)
           && boundedMap(p.get('dungeonRewards',{}),1000)
           && boundedMap(p.get('farmPlots',{}),1000)
