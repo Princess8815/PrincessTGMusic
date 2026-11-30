@@ -1,3 +1,4 @@
+import {groveBorder} from "./elevation.js";
 import {addNorthernCity} from "./northern-city.js";
 import {undergroundMine} from "./mine-sites.js";
 import {addVillageLife} from "./village-life.js";
@@ -89,8 +90,7 @@ export async function loadWorld({placements=true}={}) {
   for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){
    const edge=x===0||y===0||x===borders[y].length-1||y===borders.length-1;
    const seam=[west-1,west,eastX-1,eastX].includes(x)||[farm.height-1,farm.height,southY-1,southY].includes(y);
-   const grove=x>=eastX&&y<farm.height&&(x===eastX||x===borders[y].length-1||y===0||y===farm.height-1);
-   if(grove){borders[y][x]=y===farm.height-1&&[eastX+10,eastX+11].includes(x)?"?":"|";continue;}
+   if(x>=eastX&&y<farm.height){const border=groveBorder(x-eastX,y,east.width,farm.height);if(border){borders[y][x]=border;continue;}if(["T","O","|"].includes(borders[y][x])&&seam)borders[y][x]="G";}
    if((edge||seam)&&["T","O","^","|","#"].includes(borders[y][x]))borders[y][x]="G";
    if(edge&&borders[y][x]!=="P"&&borders[y][x]!=="B"){
     const a=areaAtGlobal(x+.5,y+.5);
@@ -189,4 +189,4 @@ export function nearestObject(world,player,range=64) {
 }
 
 export function regionFor(world,x,y){const tx=Math.floor(x/world.tileSize),ty=Math.floor(y/world.tileSize);return world.regions.find(r=>tx>=(r.startX??0)&&tx<(r.endX??world.width)&&ty>=r.startY&&ty<r.endY);}
-export function regionAt(world,y,x=0){return regionFor(world,x,y)?.name??world.name;}
+export function regionAt(world,y,x=0){return regionFor(world,x,y)?.name??world.areaAt?.(Math.floor(x/world.tileSize),Math.floor(y/world.tileSize))?.name??world.name;}
