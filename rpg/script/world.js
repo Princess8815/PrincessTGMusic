@@ -1,3 +1,4 @@
+import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js";
 import {areaAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
@@ -126,6 +127,7 @@ export async function loadWorld({placements=true}={}) {
   world.returnPoints={[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   addMayorWorld(world,west,farm.height);
+  addMiningDungeon(world,farm.height);
   return world;
 }
 export function tileAt(world,x,y) {
