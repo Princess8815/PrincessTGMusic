@@ -138,7 +138,7 @@ export async function loadWorld({placements=true}={}) {
   scatterHomeTrees(world);
   // Terrain symbols must never overlap the resource catalog.
   for(const symbol of [":","="])if(world.treeByTile[symbol]||world.rockByTile[symbol])throw Error("Mine terrain symbol collision: "+symbol);
-  for(let y=farm.height;y<southY;y++){const row=world.tiles[y].split("");for(let x=0;x<west;x++){if(world.rockByTile[row[x]])row[x]="G";else if(row[x]===":"||row[x]==="=")row[x]="G";}world.tiles[y]=row.join("");}
+  for(let y=0;y<world.height;y++){const row=world.tiles[y].split("");for(let x=0;x<world.width;x++){if(world.rockByTile[row[x]])row[x]="G";else if(row[x]===":"||row[x]==="=")row[x]="G";}world.tiles[y]=row.join("");}
   // Move the existing boss entrance underground rather than duplicate it on the surface.
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
