@@ -262,6 +262,7 @@ service cloud.firestore {
       }
       function validPrivatePosition(p) {
         return p is map
+          && boundedMap(p.get('mineResources',{}),20)
           && boundedMap(p.get('dungeonRewards',{}),1000)
           && boundedMap(p.get('farmPlots',{}),1000)
           && boundedList(p.get('farmTiles',[]),1000)
