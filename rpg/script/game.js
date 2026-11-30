@@ -1,3 +1,4 @@
+import {openCarpenter} from "./village-life.js";
 import {MINE,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
@@ -373,7 +374,7 @@ export class VillageGame {
       this.clearKeys();if((this.productionHUD.feedback="",this.servicesHUD.open(this.world.services[object.service],object.service)))this.audio.playEffect("open");return;
     }
     if(object.type==="npc"){
-      this.clearKeys();if(object.id==="mayor-maribel"){ratTalk(this,object);return;}if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
+      this.clearKeys();if(object.id==="carpenter"){openCarpenter(this);return;}if(object.id==="mayor-maribel"){ratTalk(this,object);return;}if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
     }
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
