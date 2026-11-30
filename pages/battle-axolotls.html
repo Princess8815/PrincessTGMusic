@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Battle Axolotls | Board Games</title>
+<link rel="stylesheet" href="../styles/site-shell.css">
+<link rel="stylesheet" href="../styles/auth.css">
+<link rel="stylesheet" href="../styles/chess.css">
+<link rel="stylesheet" href="../styles/battle-axolotls.css">
+<script type="module" src="../script/site-shell.js"></script>
+<script type="module" src="../script/auth.js"></script>
+<script type="module" src="../script/battle-axolotls.js"></script>
+</head>
+<body>
+<div id="auth-container"></div>
+<main class="chess-main ba">
+<header class="chess-card">
+<a href="board-games.html">← Back to Board Games</a>
+<h1>Battle Axolotls <span class="game-beta">Alpha</span></h1>
+<p>Fleet Command • Mission 01: First Contact</p>
+<label><input type="checkbox" id="voice" checked> Commander voice</label>
+<button id="start">Begin mission</button>
+</header>
+<section class="chess-card">
+<h2 id="status" role="status">Awaiting orders, Commander.</h2>
+<p id="brief">Deploy five axolotl units, then alternate single shots with the opposing fleet until one fleet is defeated.</p>
+<div id="setup" hidden>
+<div id="fleet"></div>
+<button id="rotate">Rotate selected (R)</button>
+<button id="random">Random deployment</button>
+<button id="deploy" disabled>Deploy fleet</button>
+<p>Drag a unit onto your grid, or select it and tap a square. Select a placed unit to reposition it.</p>
+</div>
+<div class="ba-boards">
+<section><h2>Friendly waters</h2><div id="friendly" class="ba-grid" aria-label="Friendly fleet"></div></section>
+<section><h2>Enemy waters</h2><div id="enemy" class="ba-grid" aria-label="Enemy fleet"></div></section>
+</div>
+<p id="counts"></p>
+<ol id="log" aria-label="Battle log"></ol>
+</section>
+</main>
+</body>
+</html>
