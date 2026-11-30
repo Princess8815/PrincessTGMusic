@@ -96,11 +96,11 @@ export class SaveManager{
       await this.pending;
       if(!this.testMode||this.blocked||!this.game.player.paidMembership||this.auth.currentUser?.uid!==this.uid)return "Account or membership changed.";
       if(this.game.testGroveOwned)return "Already owned in test mode.";
-      const inv=this.game.inventory,original=structuredClone(inv.slots);
+      const inv=this.game.inventory,original=structuredClone(inv.slots),originalCoins=inv.coins;
       if(!inv.exchange([{id:"coin",quantity:GROVE_AXOLOTL.price}],[]))return "Not enough village coins.";
       try{const state=captureSave(this.game);state.position.testGroveOwned=true;
        this.writeTest(state);this.game.testGroveOwned=true;this.last=JSON.stringify(state);return "";
-      }catch(e){inv.slots=original;inv.render();throw e;}
+      }catch(e){inv.slots=original;inv.coins=originalCoins;inv.render();throw e;}
     }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough village coins"?e.message:"Test purchase failed. Reload and try again.";}finally{this.bankPending=false;}
   }
   async buyLiveGroveCollectible(endpoint,user){
