@@ -25,7 +25,7 @@ export function removeRock(world,r,collected=false){
 export function mineRock(world,p,r){
  if(!r||(!r.streamed&&world.rocks.get(r.x+","+r.y)!==r))return {ok:false,reason:"No rock in reach."};
  const restriction=rockRestriction(p,r);if(restriction)return {ok:false,reason:restriction};
- const tool=p.tool;if(tool?.toolType!=="pickaxe"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a pickaxe first."};
+ const tool=p.equipment?.item("pickaxe")??(p.tool?.toolType==="pickaxe"?p.tool:null);if(tool?.toolType!=="pickaxe"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a pickaxe first."};
  if(p.stats.stamina<=0)return {ok:false,reason:"Not enough stamina."};
  p.stats.stamina=Math.max(0,p.stats.stamina-1);r.remaining=Math.max(0,r.remaining-tool.strength);
  if(r.streamed)world.streamRockDamage.set(r.x+","+r.y,r.remaining);
