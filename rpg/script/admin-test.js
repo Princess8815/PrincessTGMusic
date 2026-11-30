@@ -8,6 +8,8 @@ export class AdminTestMode{
     this.game=game;this.allowed=false;this.busy=false;
     this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");
     this.skill=$("rpg-test-skill");this.level=$("rpg-test-level");this.apply=$("rpg-test-apply");
+    this.itemForm=$("rpg-test-items");this.itemSearch=$("rpg-test-item-search");this.item=$("rpg-test-item");this.quantity=$("rpg-test-quantity");this.give=$("rpg-test-give");
+    this.itemSearch.addEventListener("input",()=>this.listItems());this.itemForm.addEventListener("submit",e=>{e.preventDefault();void this.giveItem();});
     this.heal=$("rpg-test-heal");this.status=$("rpg-test-status");this.banner=$("rpg-test-banner");
     for(const def of SKILLS){const option=document.createElement("option");option.value=def.id;option.textContent=def.name;this.skill.append(option);}
     this.skill.addEventListener("change",()=>this.readLevel());
@@ -29,10 +31,33 @@ export class AdminTestMode{
     this.banner.hidden=!test;
     this.controls.hidden=!this.allowed||!g.player;
     this.form.hidden=!this.allowed||!test;
+    this.itemForm.hidden=!this.allowed||!test;for(const el of [this.itemSearch,this.item,this.quantity,this.give])el.disabled=this.busy||!test||!this.allowed;
+    if(test&&this.catalog!==g.world?.items){this.catalog=g.world?.items;this.listItems();}
     this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;
     this.toggle.textContent=test?"Disable test mode / return to live character":"Enable admin test mode";
     this.toggle.disabled=this.busy;this.apply.disabled=this.busy;this.skill.disabled=this.busy;this.level.disabled=this.busy;
     if(test&&!this.busy)this.readLevel();
+  }
+  listItems(){
+    const query=this.itemSearch.value.trim().toLowerCase(),selected=this.item.value;
+    const entries=Object.entries(this.game.world?.items??{}).filter(([id,v])=>(id+" "+v.name).toLowerCase().includes(query)).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));
+    this.item.replaceChildren(...entries.map(([id,v])=>{const o=document.createElement("option");o.value=id;o.textContent=v.name+" ("+id+")";return o;}));
+    if(entries.some(([id])=>id===selected))this.item.value=selected;
+  }
+  async giveItem(){
+    const g=this.game,s=g.saves,id=this.item.value,n=this.quantity.valueAsNumber;
+    if(this.busy||!s?.testMode||!this.canUse(s)||!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(n)||n<1)return;
+    this.busy=true;this.refresh();
+    try{
+      if(!await verifyStaff()||!this.canUse(s)||!s.testMode)throw Error("Administrator test access required.");
+      await s.pending;
+      if(!this.canUse(s)||!s.testMode)throw Error("Test save unavailable.");
+      if(!g.inventory.add(id,n))throw Error("Not enough inventory or currency pouch space.");
+      g.notify("Test item granted: "+g.world.items[id].name+" ×"+n);
+      const saved=await s.save();
+      this.status.textContent=saved?"Item granted. Test progress saved.":"Item granted locally; test save failed. Use Save now to retry.";
+    }catch(e){this.status.textContent=e.message||"Could not grant item.";}
+    finally{this.busy=false;this.refresh();}
   }
   readLevel(){
     const skill=this.game.player?.skills[this.skill.value];if(!skill)return;
