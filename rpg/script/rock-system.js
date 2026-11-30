@@ -6,7 +6,7 @@ export function initializeRocks(world,types){
  world.rockTypes=types;world.rockByTile=Object.fromEntries(Object.entries(types).map(([id,r])=>[r.tile,{...r,id}]));world.rocks=new Map();
  for(let y=0;y<world.height;y++)for(let x=0;x<world.width;x++){
   const r=world.rockByTile[world.tiles[y][x]];if(r)world.rocks.set(x+","+y,{x,y,type:r.id,name:r.name,remaining:r.hardness,maxHardness:r.hardness,xp:r.miningXp,requiredLevel:r.requiredLevel,paidRequired:r.paidRequired,dropItem:r.dropItem});
- }return world;
+ }if(world.mine){world.originalMineTiles=[...world.tiles];world.originalMineRocks=new Map([...world.rocks].map(([k,v])=>[k,{...v}]));}return world;
 }
 export function targetRock(world,p){
  const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing];if(!d)return null;
