@@ -1,9 +1,9 @@
-export const DEFAULT_KEYS=Object.freeze({up:"w",down:"s",left:"a",right:"d",interact:"e",tool:"t",inventory:"i",skills:"k",map:"m",messages:"j",craft:"c",eat:" ",use:"f",slot1:"1",slot2:"2",slot3:"3",slot4:"4",slot5:"5",slot6:"6",slot7:"7",slot8:"8",slot9:"9",slot10:"0"});
-const labels={up:"Move up",down:"Move down",left:"Move left",right:"Move right",interact:"Interact / fight",tool:"Switch tool",inventory:"Inventory",skills:"Skills",map:"Map",messages:"Messages",craft:"Crafting",eat:"Quick eat",use:"Use selected hotbar item"};
+export const DEFAULT_KEYS=Object.freeze({up:"w",down:"s",left:"a",right:"d",interact:"e",target:"r",tool:"t",inventory:"i",skills:"k",map:"m",messages:"j",craft:"c",eat:" ",use:"f",slot1:"1",slot2:"2",slot3:"3",slot4:"4",slot5:"5",slot6:"6",slot7:"7",slot8:"8",slot9:"9",slot10:"0"});
+const labels={up:"Move up",down:"Move down",left:"Move left",right:"Move right",interact:"Interact / fight",target:"Switch combat target",tool:"Switch tool",inventory:"Inventory",skills:"Skills",map:"Map",messages:"Messages",craft:"Crafting",eat:"Quick eat",use:"Use selected hotbar item"};
 const storage="axolotl-rpg:controls-v1";
 export const keyLabel=k=>k===" "?"Space":k?.startsWith("arrow")?k.slice(5).toUpperCase():(k??"").toUpperCase();
 export function validKey(k){return typeof k==="string"&&(/^[a-z0-9 ]$/.test(k)||["arrowup","arrowdown","arrowleft","arrowright"].includes(k));}
-export function normalizeBindings(raw){const out={...DEFAULT_KEYS};if(raw&&Object.keys(DEFAULT_KEYS).every(k=>validKey(raw[k]))&&new Set(Object.keys(DEFAULT_KEYS).map(k=>raw[k])).size===Object.keys(DEFAULT_KEYS).length)for(const k of Object.keys(out))out[k]=raw[k];return out;}
+export function normalizeBindings(raw){const out={...DEFAULT_KEYS};if(raw){const used=new Set();for(const k of Object.keys(out).filter(k=>k!=="target")){const v=validKey(raw[k])?raw[k]:out[k];if(used.has(v))return {...DEFAULT_KEYS};out[k]=v;used.add(v);}out.target=[raw.target,"r",..."abcdefghijklmnopqrstuvwxyz"].find(k=>validKey(k)&&!used.has(k))??"r";}return out;}
 export class Controls{
  constructor(onChange){this.onChange=onChange;let saved;try{saved=JSON.parse(localStorage.getItem(storage));}catch{}this.keys=normalizeBindings(saved);this.capture=null;this.fields=document.getElementById("rpg-key-bindings");this.status=document.getElementById("rpg-key-status");
  document.getElementById("rpg-keys-reset").addEventListener("click",()=>{this.keys={...DEFAULT_KEYS};this.capture=null;this.persist();this.status.textContent="Default controls restored.";});
