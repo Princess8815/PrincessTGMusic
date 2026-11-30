@@ -24,8 +24,15 @@ export function rollShards(g,source,enemy=null,random=Math.random){
  const n=source==="monster"?Math.min(12,Math.max(1,Math.ceil(hp/25))):1;
  grantShards(g,n);return n;
 }
+// Individual dungeon reward tables, independent of other dungeons.
+export const DUNGEON_SHARD_REWARDS={
+ "rat-cellar":{easy:2,medium:3,hard:5},
+ "slime-dungeon":{easy:4,medium:6,hard:9},
+ "mining-dungeon":{default:12}
+};
 export function dungeonShards(g){
- const mode=g.scene.mode??g.ratRun?.mode??g.slimeRun?.mode??"easy";
- const n=g.scene.id==="mining-dungeon"?12:mode==="hard"?8:mode==="medium"?5:3;
- grantShards(g,n);return n;
+ const id=g.scene.id,table=DUNGEON_SHARD_REWARDS[id];
+ const mode=id==="rat-cellar"?g.ratRun?.mode:id==="slime-dungeon"?g.slimeRun?.mode:g.scene.mode;
+ const n=table?.[mode??"easy"]??table?.default??0;
+ if(n>0)grantShards(g,n);return n;
 }
