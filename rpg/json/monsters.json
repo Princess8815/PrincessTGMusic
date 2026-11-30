@@ -128,5 +128,21 @@
     "color": "#51436f",
     "aggressive": true,
     "aggroRange": 260
+  },
+  "chicken": {
+    "name": "Chicken",
+    "attack": 1,
+    "strength": 1,
+    "defense": 1,
+    "maxHealth": 3,
+    "maxHit": 1,
+    "cooldown": 3500,
+    "respawn": 30000,
+    "speed": 24,
+    "appearance": "chicken",
+    "color": "#f5e8d3",
+    "aggressive": false,
+    "aggroRange": 48,
+    "lootTable": "chicken"
   }
 }
