@@ -1,3 +1,4 @@
+import {addNorthernCity} from "./northern-city.js";
 import {undergroundMine} from "./mine-sites.js";
 import {addVillageLife} from "./village-life.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
@@ -153,6 +154,7 @@ export async function loadWorld({placements=true}={}) {
   mine.objects.push(...mines.objects.map(o=>({...o,collected:false})));world.objects=world.objects.filter(o=>!mines.objects.some(m=>m.id===o.id));
   if(bossPortal){world.interiors["mining-dungeon"].elevation=-2;world.portals=world.portals.filter(p=>p!==bossPortal);mine.portals.push({...bossPortal,x:11,y:2});world.interiors["mining-dungeon"].portals.forEach(p=>{if(p.target==="outside"){p.target=mine.id;p.arrival={x:11,y:3};}});}
   for(const d of Object.values(world.interiors))if(d.mine)initializeRocks(d,rockTypes);
+  addNorthernCity(world);
   return world;
 }
 export function tileAt(world,x,y) {
