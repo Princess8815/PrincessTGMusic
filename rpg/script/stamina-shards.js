@@ -28,7 +28,7 @@ export function rollShards(g,source,enemy=null,random=Math.random){
 export const DUNGEON_SHARD_REWARDS={
  "rat-cellar":{easy:2,medium:3,hard:5},
  "slime-dungeon":{easy:4,medium:6,hard:9},
- "mining-dungeon":{default:12}
+ "mining-dungeon":{easy:12,medium:18,hard:28}
 };
 export function dungeonShards(g){
  const id=g.scene.id,table=DUNGEON_SHARD_REWARDS[id];
