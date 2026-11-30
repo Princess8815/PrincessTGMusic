@@ -10,7 +10,7 @@ function line(c,x,y,x2,y2,color,width=2) { c.strokeStyle=color;c.lineWidth=width
 function round(c,x,y,w,h,r,color) { c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill(); }
 
 export class WorldRenderer {
-  constructor(canvas) { this.canvas=canvas; this.ctx=canvas.getContext("2d"); this.toolImages=new Map(); this.treeImages=new Map();this.rockImages=new Map(); }
+  constructor(canvas) { this.canvas=canvas; this.ctx=canvas.getContext("2d"); this.toolImages=new Map(); this.treeImages=new Map();this.rockImages=new Map();this.groundCache=new Map(); }
   resize() {
     const rect=this.canvas.getBoundingClientRect();
     const dpr=Math.min(devicePixelRatio||1,document.body.classList.contains("touch-rpg")?1.5:2);
@@ -34,7 +34,7 @@ export class WorldRenderer {
     const visible=(x,y,pad=t*3)=>x>=cameraX-pad&&x<=cameraX+w+pad&&y>=cameraY-pad&&y<=cameraY+h+pad;
     const visibleRect=o=>o.x*t<=cameraX+w+3*t&&(o.x+(o.width??1))*t>=cameraX-3*t&&o.y*t<=cameraY+h+3*t&&(o.y+(o.height??1))*t>=cameraY-3*t;
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; this.drawGround(c,world,x,y,t,tile,time);drawFarmTile(c,world,x,y,t);
+      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; this.cachedGround(c,world,x,y,t,tile,time);drawFarmTile(c,world,x,y,t);
       const tree=world.treeByTile?.[tile];
       const rock=world.rockByTile?.[tile];
       if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
@@ -155,6 +155,15 @@ export class WorldRenderer {
     if(!img){img=new Image();img.src=new URL("../"+tree.iconAsset,import.meta.url).href;this.treeImages.set(tree.id,img);}
     if(img.complete&&img.naturalWidth)c.drawImage(img,x-t*.19,y-t*.48,t*1.38,t*1.48);
     else this.drawObstacle(c,x,y,t,tree.tile==="O"?"O":"T",tx,ty);
+  }
+  cachedGround(c,world,x,y,t,tile,time){
+    if(world.id!=="outside"&&world.id!=="expedition"){this.drawGround(c,world,x,y,t,tile,time);return;}
+    const get=(a,b)=>world.visualTile?.(a,b)??world.tiles[b]?.[a];
+    const key=[x,y,t,tile,get(x-1,y),get(x+1,y),get(x,y-1),get(x,y+1)].join(":");
+    let image=this.groundCache.get(key);
+    if(!image){image=document.createElement("canvas");image.width=image.height=t;const g=image.getContext("2d");g.translate(-x*t,-y*t);this.drawGround(g,world,x,y,t,tile,0);if(this.groundCache.size>=4096)this.groundCache.clear();this.groundCache.set(key,image);}
+    c.drawImage(image,x*t,y*t,t,t);
+    if(tile==="W"){const ox=(noise(x,y,7)*25+time*8)%30;line(c,x*t+ox,y*t+23,x*t+ox+10,y*t+23,"#a5d0d466",1);}
   }
   drawGround(c,world,x,y,t,tile,time) {
     const px=x*t,py=y*t;
