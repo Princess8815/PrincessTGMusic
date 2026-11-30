@@ -29,6 +29,8 @@ const areaOutline=new Set();
 for(const k of memberRegions){const [x,y]=k.split(",").map(Number);for(let j=0;j<3;j++)for(let i=0;i<3;i++)areaOutline.add(key(x*3+i,y*3+j));}
 for(const [k,v] of Object.entries(data.areaSpecial)){const n=parseInt(k,36),x=n%32,y=Math.floor(n/32);for(const j of v){const i=Number(j);areaOutline.add(key(x*3+i%3,y*3+Math.floor(i/3)));}}
 export const memberAreas=enclosedSpecial(SIZE,SIZE,areaOutline);
+// The ridge immediately north of Gilded Grove belongs to the paid territory.
+for(const y of [45,46,47,48])memberAreas.add(key(50,y));
 const willowNames=["Fernwood","Willowfin Farm","Gilded Grove","Willowfin Mines","Willowfin Village","Slime Meadow","Southwest water","South Willowfin","Moonmere Lake"];
 // Six launch destinations, spread along the free northern, western, eastern and southern routes.
 export const LODESTONES=[
