@@ -270,3 +270,5 @@ body.in-game { overflow:hidden; }
 @media(prefers-reduced-motion:reduce){#rpg-death-overlay{animation:none}}
 
 #pipe-lock-dialog{width:min(94vw,430px)}.pipe-lock-shell{display:grid;grid-template-columns:24px 1fr 24px;align-items:start;margin:1rem 0}.pipe-source{align-self:start;color:#ffe273;margin-top:8px}.pipe-sink{align-self:end;color:#ffe273;margin-bottom:8px}#pipe-lock-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:#102a30;padding:3px}.pipe-cell{aspect-ratio:1;background:#28464c;color:#849b9e;border:1px solid #48656a;border-radius:4px;padding:0;cursor:pointer}.pipe-cell svg{display:block;width:100%;height:100%}.pipe-cell.powered{color:#ffe274;background:#425b41}.pipe-cell:disabled{opacity:1}
+
+.cellar-mode{display:block;width:100%;margin:.4rem 0;padding:.65rem;color:#fff1cf;background:#28585b;border:1px solid #72968b;border-radius:7px;text-align:left;cursor:pointer}.cellar-mode:disabled{opacity:.45;cursor:not-allowed}
