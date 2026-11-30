@@ -20,7 +20,7 @@
 <h1>Battle Axolotls <span class="game-beta">Alpha</span></h1>
 <p id="mission-title">Fleet Command • Mission 01: First Contact</p>
 <label for="mission">Mission</label>
-<select id="mission"><option value="1">01: First Contact</option><option value="2">02: Fleet Salvo</option><option value="3">03: Relentless Assault</option></select>
+<select id="mission"><option value="1">01: First Contact</option><option value="2">02: Fleet Salvo</option><option value="3">03: Relentless Assault</option><option value="4">04: Advanced Fleet Command</option></select>
 <label><input type="checkbox" id="voice" checked> Commander voice</label>
 <p id="voice-status" role="status">Commander audio enabled.</p>
 <button id="retreat" type="button" disabled>Retreat</button>
@@ -41,6 +41,14 @@
 <button id="deploy" disabled>Deploy fleet</button>
 <p>Drag a unit onto your grid, or select it and tap a square. Select a placed unit to reposition it.</p>
 </div>
+<section id="advanced-panel" hidden>
+<div id="dragon-setup" hidden><button id="place-dragon" type="button">Place two dragons</button> <span id="dragon-setup-count"></span></div>
+<div id="advanced-controls" hidden>
+<label for="advanced-action">Combat action</label>
+<select id="advanced-action"><option value="shot">Normal shot</option><option value="destroyer">Destroyer missile</option><option value="torpedo">Submarine torpedo</option><option value="scan">Submarine scan</option><option value="battle">Battleship missile</option><option value="carrier">Carrier missile</option><option value="dragon">Launch dragon</option><option value="air">Anti-air shot</option></select>
+<label id="advanced-shape-label" for="advanced-shape">Pattern</label><select id="advanced-shape"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select>
+<p id="advanced-help"></p><p id="advanced-inventory"></p>
+</div></section>
 <div class="ba-boards">
 <section><h2>Friendly waters</h2><div id="friendly" class="ba-grid" aria-label="Friendly fleet"></div></section>
 <section><h2>Enemy waters</h2><div id="enemy" class="ba-grid" aria-label="Enemy fleet"></div></section>
