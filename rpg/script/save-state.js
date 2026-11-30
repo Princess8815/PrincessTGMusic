@@ -28,7 +28,7 @@ export function captureSave(game){
     equipment:structuredClone(p.equipment.slots),activeTool:tools.currentType??"sword",
     trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})).concat([...w.streamTreeDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
-    rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),
+    rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})).concat([...w.streamRockDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
     mined:w.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
     collected:[...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.collected&&!o.monsterLoot&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
   };
@@ -71,8 +71,8 @@ export function restoreSave(game,state){
     const row=w.tiles[t.y];w.tiles[t.y]=row.slice(0,t.x)+"G"+row.slice(t.x+1);w.trees.delete(t.x+","+t.y);
     w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});
   }
-  if(Array.isArray(state.rocks))for(const entry of state.rocks){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r&&Number.isInteger(entry.remaining)&&entry.remaining>0)r.remaining=Math.min(r.maxHardness,entry.remaining);}
-  if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r)removeRock(w,r,entry.collected===true);}
+  if(Array.isArray(state.rocks))for(const entry of state.rocks){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y)??w.streamRockAt?.(entry.x+offset,entry.y);if(r&&Number.isInteger(entry.remaining)&&entry.remaining>0){r.remaining=Math.min(r.maxHardness,entry.remaining);if(r.streamed)w.streamRockDamage.set(r.x+","+r.y,r.remaining);}}
+  if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y)??w.streamRockAt?.(entry.x+offset,entry.y);if(r)removeRock(w,r,entry.collected===true);}
   const collected=new Set(Array.isArray(state.collected)?state.collected:[]);
   // Older alpha versions represented farm sticks as direct pickups. Preserve cleared tiles and planted soil without awarding another stick.
   const farmKeys=new Set(Array.isArray(pos?.farmTiles)?pos.farmTiles.map(v=>v?.x+","+v?.y):Object.keys(pos?.farmPlots??{}));
