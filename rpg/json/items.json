@@ -4816,5 +4816,21 @@
     "maxStack": 1,
     "questItem": true,
     "description": "50 XP in Attack, Strength or Defense plus 30 Health XP. Cannot be traded or banked."
+  },
+  "kings_letter": {
+    "name": "Letter from the King",
+    "category": "Material",
+    "icon": "✉",
+    "questItem": true,
+    "maxStack": 1,
+    "description": "A sealed letter from the Abyssal King. Keep it for a future quest."
+  },
+  "abyssal_axolotl_token": {
+    "name": "Abyssal King Collectible",
+    "category": "Material",
+    "icon": "👑",
+    "questItem": true,
+    "maxStack": 1,
+    "description": "Proof of victory over the Abyssal King."
   }
 }
