@@ -262,6 +262,14 @@ service cloud.firestore {
       }
       function validPrivatePosition(p) {
         return p is map
+          && p.get('staminaShards',{'upgrades':0,'progress':0}) is map
+          && p.get('staminaShards',{'upgrades':0,'progress':0}).keys().hasOnly(['upgrades','progress'])
+          && p.get('staminaShards',{'upgrades':0,'progress':0}).upgrades is int
+          && p.get('staminaShards',{'upgrades':0,'progress':0}).upgrades >= 0
+          && p.get('staminaShards',{'upgrades':0,'progress':0}).upgrades <= 1000000
+          && p.get('staminaShards',{'upgrades':0,'progress':0}).progress is int
+          && p.get('staminaShards',{'upgrades':0,'progress':0}).progress >= 0
+          && p.get('staminaShards',{'upgrades':0,'progress':0}).progress <= p.get('staminaShards',{'upgrades':0,'progress':0}).upgrades
           && boundedMap(p.get('mineResources',{}),20)
           && boundedMap(p.get('dungeonRewards',{}),1000)
           && boundedMap(p.get('farmPlots',{}),1000)
