@@ -86,6 +86,7 @@ export class VillageGame {
     this.membership=new RpgMembership();
     this.xpEvent=null;this.eventBadge=document.getElementById("rpg-xp-event");
     watchGlobalXp(event=>{this.xpEvent=event;}).catch(error=>console.warn("XP events unavailable",error));
+    document.getElementById("rpg-teleport-home").addEventListener("click",async()=>{if(!this.active||this.paused()||!this.saves)return;const b=document.getElementById("rpg-teleport-home");b.disabled=true;try{const result=await this.saves.teleportHome();if(result)this.notify(result);}finally{b.disabled=false;}});
     this.saveOptions=document.getElementById("rpg-save-options");
     this.resetButton=document.getElementById("rpg-reset-account");
     this.resetButton.addEventListener("click",()=>void this.resetProgress());
