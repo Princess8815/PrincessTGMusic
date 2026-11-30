@@ -26,10 +26,10 @@ export function targetTree(world,player){
   if(!direction)return null;
   const t=world.tileSize,tx=Math.floor((player.x+direction[0]*(player.radius+12))/t),ty=Math.floor((player.y+direction[1]*(player.radius+12))/t);
   const tree=world.trees.get(tx+","+ty);
-  return tree||null;
+  return tree||world.streamTreeAt?.(tx,ty)||null;
 }
 export function chopTree(world,player,tree){
-  if(!tree||world.trees.get(tree.x+","+tree.y)!==tree)return {ok:false,reason:"No tree in reach."};
+  if(!tree||(!tree.streamed&&world.trees.get(tree.x+","+tree.y)!==tree))return {ok:false,reason:"No tree in reach."};
   if(tree.protected)return {ok:false,reason:"Boundary trees cannot be cut."};
   const tool=player.tool;
   if(tool?.toolType!=="hatchet"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a hatchet first."};
@@ -37,10 +37,9 @@ export function chopTree(world,player,tree){
   if((player.skills?.woodcutting?.level??1)<tree.requiredLevel)return {ok:false,reason:"Woodcutting level "+tree.requiredLevel+" required."};
   player.stats.stamina=Math.max(0,player.stats.stamina-1);
   tree.remaining=Math.max(0,tree.remaining-tool.strength);
+  if(tree.streamed)world.streamTreeDamage.set(tree.x+","+tree.y,tree.remaining);
   if(tree.remaining>0)return {ok:true,felled:false,remaining:tree.remaining,max:tree.maxHardness};
-  const row=world.tiles[tree.y];
-  world.tiles[tree.y]=row.slice(0,tree.x)+"G"+row.slice(tree.x+1);
-  world.trees.delete(tree.x+","+tree.y);
+  if(!tree.streamed){const row=world.tiles[tree.y];world.tiles[tree.y]=row.slice(0,tree.x)+"G"+row.slice(tree.x+1);world.trees.delete(tree.x+","+tree.y);}
   world.objects.push({id:"tree-drop-"+tree.x+"-"+tree.y,type:"pickup",item:tree.dropItem,quantity:1,x:tree.x,y:tree.y,collected:false});
   return {ok:true,felled:true,item:tree.dropItem,xp:tree.xp};
 }
