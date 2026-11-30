@@ -186,19 +186,32 @@ export class WorldRenderer {
       const grad=c.createLinearGradient(edgeX,edgeY,edgeX-dx*depth,edgeY-dy*depth);grad.addColorStop(0,color+"b0");grad.addColorStop(1,color+"00");c.fillStyle=grad;
       if(dx)c.fillRect(dx>0?px+t-depth:px,py,depth,t);else c.fillRect(px,dy>0?py+t-depth:py,t,depth);
     }
-    if(tile==="^"||tile==="|"){
-      // Seamless angular rock strata, not individual bordered blocks.
-      const h=world.elevationAt?.(x,y)??3, v=noise(x,y,91), rock=tile==="^";
-      c.fillStyle=rock?(h>=7?"#89929a":h>=4?"#777f7b":"#85877a"):"#797667";c.fillRect(px,py,t+.5,t+.5);
-      const polygon=(color,points)=>{c.fillStyle=color;c.beginPath();points.forEach(([a,b],i)=>i?c.lineTo(px+a*t,py+b*t):c.moveTo(px+a*t,py+b*t));c.closePath();c.fill();};
-      const ridge=.28+v*.34;
-      polygon("#434f55",[[0,.72],[ridge,.12],[1,.78],[1,1],[0,1]]);
-      polygon("#a0a69e",[[0,.72],[ridge,.12],[ridge-.08,.56],[.2,1],[0,1]]);
-      polygon("#626e70",[[ridge,.12],[1,.78],[1,1],[ridge+.12,.7]]);
-      if(h>=7)polygon("#d4e0e1",[[ridge,.12],[ridge-.16,.37],[ridge-.03,.32],[ridge+.08,.43],[ridge+.19,.34]]);
-      if(ground(x,y+1)!=="^"&&ground(x,y+1)!=="|"){polygon("#52634c",[[0,.83],[.2,.92],[.4,.82],[.72,.95],[1,.84],[1,1],[0,1]]);}
-      for(let k=0;k<3;k++){const a=noise(x,y,k+93)*t,b=noise(x,y,k+98)*t;line(c,px+a,py+b,px+Math.min(t,a+7),py+Math.min(t,b+5),"#c3bbaa55",1.3);}
+    if(tile==="^"){
+      // Sample the same global field across tiles. No repeated peak sprites.
+      const height=(a,b)=>world.elevationAt?.(a,b)??3;
+      const h00=height(x,y),h10=height(x+1,y),h01=height(x,y+1),h11=height(x+1,y+1);
+      const dx=(h10+h11-h00-h01)/2,dy=(h01+h11-h00-h10)/2;
+      const get=(a,b)=>ground(a,b);
+      const rock=(a,b)=>get(a,b)==="^"?1:0;
+      for(let yy=0;yy<t;yy+=3)for(let xx=0;xx<t;xx+=3){
+       const u=(xx+1.5)/t,v=(yy+1.5)/t,h=(h00*(1-u)+h10*u)*(1-v)+(h01*(1-u)+h11*u)*v;
+       const gx=x+u,gy=y+v,texture=4*Math.sin(gx*11+gy*7)+3*Math.sin(gx*23-gy*16)+5*Math.sin(gx*3+gy*5);
+       const light=Math.max(-24,Math.min(24,-dx*22-dy*30))+texture;
+       let blend=1;for(const [dist,a,b] of [[u,x-1,y],[1-u,x+1,y],[v,x,y-1],[1-v,x,y+1]])if(!rock(a,b))blend=Math.min(blend,Math.min(1,dist*3));
+       const snow=Math.max(0,Math.min(1,(h-10)/3));const r=(115+snow*89)*blend+125*(1-blend)+light,g=(121+snow*91)*blend+159*(1-blend)+light,b=(116+snow*100)*blend+102*(1-blend)+light;
+       c.fillStyle="rgb("+Math.round(r)+","+Math.round(g)+","+Math.round(b)+")";c.fillRect(px+xx,py+yy,Math.min(3,t-xx),Math.min(3,t-yy));
+      }
       return;
+    }
+    if(tile==="|"){
+      c.fillStyle="#86ab73";c.fillRect(px,py,t,t);
+      const connected=(a,b)=>["|","!","?"].includes(ground(a,b));
+      const cx=px+t/2,cy=py+t/2;
+      for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])if(connected(x+dx,y+dy)){
+       line(c,cx,cy+8,cx+dx*t/2,cy+dy*t/2+8,"#70553b",5);
+       line(c,cx,cy-7,cx+dx*t/2,cy+dy*t/2-7,"#b69a6e",5);
+      }
+      round(c,cx-4,cy-15,8,34,2,"#76573d");round(c,cx-5,cy-17,10,6,2,"#cfb082");return;
     }
     if(tile==="!"||tile==="?"){
       c.fillStyle="#c9af83";c.fillRect(px,py,t+.5,t+.5);
@@ -212,7 +225,7 @@ export class WorldRenderer {
     // Terrain lighting follows continuous height rather than tile borders.
     if(world.elevationAt&&["G","L","P","@","~","%"].includes(tile)){
       const h=world.elevationAt(x,y),north=world.elevationAt(x,y-1),west=world.elevationAt(x-1,y);
-      const shade=Math.max(-.14,Math.min(.16,(h-north+west-h)*.065+h*.012));
+      const shade=Math.max(-.25,Math.min(.25,((h-north)+(h-west))*.17));
       if(shade){c.fillStyle=shade>0?"rgba(255,248,207,"+shade+")":"rgba(35,55,43,"+(-shade)+")";c.fillRect(px,py,t,t);}
     }
     if(tile==="W") {
