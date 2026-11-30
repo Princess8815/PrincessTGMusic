@@ -752,6 +752,19 @@ function selectAdvanced(mode){if(phase!=='player'||!allowed(advanced.player,frie
  for(const mode of ['shot','scan','air','dragon'])$('action-'+mode).onclick=()=>selectAdvanced(mode);
 function shapes(){const m=$('advanced-action').value;const options=['carrier','dragon'].includes(m)?[['x','X pattern'],['plus','+ pattern']]:[['horizontal','Horizontal'],['vertical','Vertical']];$('advanced-shape').replaceChildren();for(const [value,label] of options){const o=document.createElement('option');o.value=value;o.textContent=label;$('advanced-shape').append(o);}render();}
 $('advanced-action').onchange=shapes;$('advanced-shape').onchange=render;
+function triangulateDragon(found,defendingFleet,damage){
+ if(!found.length)return [];
+ const expected=new Set(found);
+ const candidates=[];
+ for(let center=0;center<total();center++){
+  const possible=['x','plus'].some(shape=>{
+   const report=area(center,'dragon',shape).filter(c=>unitAt(defendingFleet,c)&&!damage.has(c));
+   return report.length===expected.size&&report.every(c=>expected.has(c));
+  });
+  if(possible)candidates.push(center);
+ }
+ return candidates;
+}
 function executeAdvanced(actor,mode,i,shape){
  const player=actor==='player',side=advanced[actor],other=advanced[player?'bot':'player'],fleet=player?friendly:enemy,target=player?enemy:friendly,damage=player?theirs:ours,shots=player?ours:theirs;
  if(!allowed(side,fleet,damage,mode)||!validTarget(i,mode,shape,shots))return null;
@@ -759,14 +772,15 @@ function executeAdvanced(actor,mode,i,shape){
  side.turn++;
  const pattern=area(i,mode,shape),hits=[],misses=[],destroyed=[];let report='',dragonLost=0,found=[];
  if(mode==='air'){
- const d=other.dragons.find(d=>d.state==='air'&&d.cell===i);if(d){d.state='lost';const clue=side.dragonClues.findIndex(c=>c.found.join(',')===(d.revealed||[]).join(','));if(clue!==-1)side.dragonClues.splice(clue,1);}
+ const d=other.dragons.find(d=>d.state==='air'&&d.cell===i);if(d)d.state='lost';side.dragonClues=side.dragonClues.filter(clue=>!clue.candidates?.includes(i));
  report=d?'Airborne dragon destroyed.':'Anti-air shot missed.';
  }else if(mode==='scan'){
  const detected=pattern.some(c=>unitAt(target,c));side.scanAreas.push({cells:pattern,detected});side.scanMarkers.set(i,detected?'detected':'clear');if(!detected)pattern.forEach(c=>{side.cleared.add(c);shots.add(c);if(!player)botReports.set(c,'miss');});
  report=detected?'Enemy detected.':'Scan missed. No enemy detected.';
  }else if(mode==='dragon'){
  const d=side.dragons.find(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));d.state='air';d.cell=i;
- found=pattern.filter(c=>unitAt(target,c)&&!shots.has(c));found.forEach(c=>side.intel.add(c));d.revealed=found;other.dragonClues.push({found:[...found]});
+ found=pattern.filter(c=>unitAt(target,c)&&!shots.has(c));found.forEach(c=>side.intel.add(c));d.revealed=found;// A new flight may be a relocation. Discard stale clues rather than guessing which dragon moved.
+ other.dragonClues=[{found:[...found],candidates:triangulateDragon(found,target,shots)}];
  report=found.length?'Dragon reconnaissance: '+found.map(coord).join(', '):'Dragon reconnaissance: no contacts.';
  }else{
  for(const c of pattern){
@@ -838,12 +852,9 @@ function chooseAdvanced(){
  const known=[...side.intel].filter(i=>!theirs.has(i)),hits=[...botReports].filter(([,v])=>v==='hit').map(([i])=>i);
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  const endangered=['carrier','battle','torpedo','destroyer'].filter(mode=>allowed(side,enemy,ours,mode)&&enemy[shipFor[mode]].cells.some(c=>ours.has(c)));
- const airborne=side.dragonClues.filter(d=>d.found.length);
- // Public reconnaissance results constrain possible dragon centers, never inspect hidden location.
- if(!endangered.length&&airborne.length&&Math.random()<.18){
- const hints=airborne.flatMap(d=>d.found),candidates=Array.from({length:total()},(_,i)=>i).filter(i=>hints.some(c=>area(i,'dragon','x').includes(c)||area(i,'dragon','plus').includes(c)));
- if(candidates.length)return ['air',pick(candidates),'plus'];
- }
+ // Fire only when one current public report identifies exactly one possible center.
+ const certain=side.dragonClues.filter(clue=>clue.candidates?.length===1);
+ if(!endangered.length&&certain.length)return ['air',certain[0].candidates[0],'plus'];
  const target=known.length?pick(known):chooseBotShot(difficulty==='easy'?'medium':difficulty,botReports,botRemaining);
  if(!endangered.length&&side.turn%6===0&&allowed(side,enemy,ours,'dragon'))return ['dragon',target,'plus'];
  if(!endangered.length&&side.turn%7===0&&allowed(side,enemy,ours,'scan'))return ['scan',target,'plus'];
