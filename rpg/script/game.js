@@ -41,7 +41,7 @@ import {openGroveShop} from "./grove-shop.js";
 import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot} from "./farming.js";
 import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing.js";
-import {enterDungeonRun} from "./dungeon-tutorial.js";
+import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
 import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
@@ -311,7 +311,7 @@ export class VillageGame {
     const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
     if(portal){
-      if(portal.target===MINE){if(!this.player.paidMembership){this.notify("Paid membership required to enter Abyssal Mines.");return;}if(this.combat.hostile())return;resetMiningDungeon(this);}
+      if(portal.target===MINE){if(!this.player.paidMembership){this.notify("Paid membership required to enter Abyssal Mines.");return;}if(this.combat.hostile())return;if(!payDungeonEntry(this))return;resetMiningDungeon(this);}
       if(portal.target===CELLAR){openCellarEntrance(this);return;}
       if(portal.target===DUNGEON_ID){openSlimeEntrance(this);return;}
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
@@ -344,7 +344,7 @@ export class VillageGame {
         this.notify(rock.name+" mined! "+this.world.items[result.item].name+" dropped."+(gain?" +"+gain.amount+" Mining XP":"")+(gain?.leveledUp?" · Level "+gain.level+"!":""));
         
       }else this.notify(rock.name+" · "+result.remaining+" / "+result.max+" hardness");
-      this.vitals.render(this.player.stats);if(this.player.stats.stamina===0)void this.sleep("exhaustion");return;
+      this.vitals.render(this.player.stats);if(!scene.dungeon&&this.player.stats.stamina===0)void this.sleep("exhaustion");return;
     }
     const tree=targetTree(scene,this.player);
     if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership){this.notify("Paid membership required to chop this tree.");return;}
