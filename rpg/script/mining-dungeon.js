@@ -1,0 +1,64 @@
+import {createEnemies} from "./combat.js";
+import {collectDungeonLoot,clearDungeon} from "./fisher-quest.js";
+import {cancelDungeonRun} from "./dungeon-timing.js";
+export const MINE="mining-dungeon",KING="abyssal_king";
+const oreIds=["copper","iron","titanium"],colors=["#b66d42","#9b7773","#819bb2"];
+export function addMiningDungeon(w,farmHeight){
+ const width=19,height=49,tiles=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x>0&&x<18&&y>0&&y<48&&(y%12!==0||x===9)?".":"#").join(""));
+ const gates=[36,24,12];for(const y of gates)tiles[y]=tiles[y].slice(0,9)+"#"+tiles[y].slice(10);
+ const d={id:MINE,name:"Abyssal Mines",dungeon:true,elevation:-1,width,height,tileSize:w.tileSize,tiles,baseTiles:[...tiles],items:w.items,spawn:{x:9,y:46},portals:[{x:9,y:47,target:"outside",label:"Leave Abyssal Mines"}],objects:[],enemySpawns:[...oreIds.map((id,i)=>({id:"guardian-"+id,monster:id+"_golem",x:9,y:42-i*12})),{id:"abyssal-king",monster:KING,boss:true,x:9,y:6}],regions:[{id:MINE,name:"Abyssal Mines",startY:0,endY:height}],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},buildings:[],furniture:[]};
+ w.interiors[MINE]=d;w.portals.push({x:9,y:farmHeight+3,target:MINE,label:"Enter Abyssal Mines (Members)"});w.returnPoints[MINE]={x:9,y:farmHeight+4};w.objects.push({id:"abyssal-mine-entrance",type:"sign",x:8,y:farmHeight+3,text:"Abyssal Mines · Members only. Bring a pickaxe and strong equipment."});
+}
+export function resetMiningDungeon(g){const d=g.world.interiors[MINE];d.tiles=[...d.baseTiles];d.objects=[];d.enemies=createEnemies(d,g.world.monsters);d.rocks.clear();d.mineHazards=[];d.minePhase=false;g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+export function mineDamage(g,n){const p=g.player;p.stats.health=Math.max(0,p.stats.health-n);p.hitDisplay={hit:n,start:performance.now()/1000,unblockable:true};p.damageFlash=performance.now()/1000+.4;g.audio.playEffect("hurt");if(!p.stats.health){g.defeated();return true;}return false;}
+export function mineAttackGuard(g,e,hit,time){
+ if(g.scene.id!==MINE)return null;
+ if(e.shield||e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0))return "Mine the shield rocks or defeat the summoned guardians first.";
+ if(e.reflectUntil>time){if(hit)mineDamage(g,hit);return "Reflect! Your damage was returned to you.";}
+ return null;
+}
+export function miningRockNear(g){if(g.scene.id!==MINE||g.player.tool?.toolType!=="pickaxe")return null;const t=g.scene.tileSize;return g.scene.mineHazards?.find(h=>h.kind==="shield-rock"&&dist(g.player,h)<t*1.15);}
+export function mineShieldRock(g,h){const p=g.player;if(p.stats.stamina<1){g.notify("Not enough stamina.");return;}p.stats.stamina--;h.hp-=Math.max(1,p.tool.strength??1);g.audio.playEffect("mine");if(h.hp<=0){g.scene.mineHazards=g.scene.mineHazards.filter(a=>a!==h);const e=g.scene.enemies.find(e=>e.id===h.owner);if(e&&!g.scene.mineHazards.some(a=>a.kind==="shield-rock"&&a.owner===e.id)){e.shield=false;g.notify("Golem shield shattered!");g.audio.playEffect("rock-break");}}}
+function hazard(d,h){d.mineHazards??=[];d.mineHazards.push(h);}
+function shield(g,e,time){const d=g.scene,t=d.tileSize;e.shield=true;g.notify("Rocks are falling from the ceiling! Mine them to break the shield.");g.audio.playEffect("mine-roar");for(let i=0;i<3;i++){const a=i*Math.PI*2/3;let x=e.x+Math.cos(a)*t*1.6,y=e.y+Math.sin(a)*t*1.6;if(!g.canOccupy(d,x,y,10)){x=e.x;y=e.y;}hazard(d,{kind:"fall",owner:e.id,x,y,until:time+1600});}}
+export function miningTick(g,time,dt){
+ const d=g.scene;if(d.id!==MINE)return false;
+ if(!g.player.paidMembership){g.notify("Paid membership required.");g.player.mapId="outside";const p=g.world.returnPoints[MINE];g.player.x=(p.x+.5)*d.tileSize;g.player.y=(p.y+.5)*d.tileSize;resetMiningDungeon(g);return true;}
+ for(const h of [...d.mineHazards??[]]){
+  if(h.kind==="fall"&&time>=h.until){d.mineHazards=d.mineHazards.filter(a=>a!==h);hazard(d,{...h,kind:"shield-rock",hp:3});if(dist(g.player,h)<25&&mineDamage(g,5))return true;}
+  if(h.kind==="pool"&&time>=h.until)d.mineHazards=d.mineHazards.filter(a=>a!==h);
+  else if(h.kind==="pool"&&dist(g.player,h)<35&&time>=(h.next??0)){h.next=time+850;if(mineDamage(g,4))return true;}
+  if(h.kind==="shot"){h.x+=h.vx*dt;h.y+=h.vy*dt;if(time>=h.until||!g.canOccupy(d,h.x,h.y,1)){d.mineHazards=d.mineHazards.filter(a=>a!==h);continue;}if(dist(g.player,h)<22){d.mineHazards=d.mineHazards.filter(a=>a!==h);if(mineDamage(g,14))return true;}}
+ }
+ return false;
+}
+export function miningSpecial(g,e,time){
+ if(g.scene.id!==MINE)return false;const d=g.scene,p=g.player,t=d.tileSize;
+ if(e.monsterId===KING&&e.hp<=e.maxHp/2&&!d.minePhase){d.minePhase=true;g.notify("The king summons three corrupted guardians!");g.audio.playEffect("mine-roar");const mini=createEnemies({...d,enemySpawns:oreIds.map((id,i)=>({id:"mini-"+id,monster:id+"_golem",x:5+i*4,y:8}))},g.world.monsters);for(const m of mini){m.mini=true;m.hp=m.maxHp=Math.ceil(m.maxHp/3);m.alert=true;m.attackAt=time+1200;}d.enemies.push(...mini);return true;}
+ if(e.cast){if(time<e.cast.until)return true;const kind=e.cast.kind;e.cast=null;
+  if(kind==="slam"){if(dist(p,e)<90&&mineDamage(g,24))return true;}
+  if(kind==="burst"){for(let i=0;i<6;i++){const a=i*Math.PI/3;hazard(d,{kind:"shot",x:e.x,y:e.y,vx:Math.cos(a)*240,vy:Math.sin(a)*240,until:time+3500});}}
+  if(kind==="wave"){for(let i=0;i<5;i++){const a=i*Math.PI*2/5,x=p.x+Math.cos(a)*t*1.35,y=p.y+Math.sin(a)*t*1.35;hazard(d,{kind:"pool",x,y,until:time+10000});}}
+  return true;
+ }
+ if(e.shield)return true;
+ if(e.reflectUntil>time)return true;
+ if(!e.specialAt)e.specialAt=time+4500;
+ if(time<e.specialAt)return false;
+ e.specialAt=time+8500;
+ const cycle=e.specialCycle??0;e.specialCycle=cycle+1;
+ if(e.monsterId===KING){const kind=cycle%2?"wave":"burst";e.cast={kind,until:time+1800};g.notify(kind==="burst"?"Abyssal Burst! The king is glowing.":"Corrupted Wave! Avoid the poisonous pools.");g.audio.playEffect("mine-roar");return true;}
+ const tier=oreIds.findIndex(id=>e.monsterId===id+"_golem");if(tier<0)return false;
+ const kind=cycle%(tier+1);
+ if(kind===0){shield(g,e,time);return true;}
+ if(kind===1){e.reflectUntil=time+3500;g.notify("REFLECT! Stop attacking the glowing golem!");g.audio.playEffect("mine-roar");return true;}
+ e.cast={kind:"slam",until:time+2000};g.notify("Titanium Golem raises its arms! Get out of melee range!");g.audio.playEffect("mine-roar");return true;
+}
+export function miningKill(g,e){
+ if(g.scene.id!==MINE)return;
+ const d=g.scene;d.mineHazards=(d.mineHazards??[]).filter(h=>h.owner!==e.id);
+ const tier=oreIds.findIndex(id=>e.monsterId===id+"_golem");
+ if(tier>=0){if(!e.mini){const y=36-tier*12;d.tiles[y]=d.tiles[y].slice(0,9)+"."+d.tiles[y].slice(10);g.notify("The next chamber is unlocked.");g.audio.playEffect("unlock");}}
+}
+export function miningVictory(g){if(!g.player.paidMembership)return;const first=!(g.player.completedQuests??[]).includes("abyssal_mines_clear");if(first){g.player.completedQuests??=[];g.player.completedQuests.push("abyssal_mines_clear");collectDungeonLoot(g,"kings_letter",1);collectDungeonLoot(g,"abyssal_axolotl_token",1);}collectDungeonLoot(g,"coin",150);g.gainXp("mining",250);g.gainXp(g.player.combatStyle,200);g.gainXp("health",100);g.player.stats.maxHealth=g.player.skills.health.level;g.skillsHUD.render();clearDungeon(g);}
