@@ -88,7 +88,7 @@ export class VillageGame {
     this.resetButton.addEventListener("click",()=>void this.resetProgress());
     document.getElementById("rpg-save-now").addEventListener("click",()=>void this.saves?.flush());
     document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.active)this.workQueue.cancel("Production stopped: game hidden.");});
-    window.addEventListener("beforeunload",event=>{if(this.active&&this.saves?.hasUnsavedProgress()){event.preventDefault();event.returnValue="";}});
+    window.addEventListener("beforeunload",event=>{if(!this.confirmedReload&&this.active&&this.saves?.hasUnsavedProgress()){event.preventDefault();event.returnValue="";}});
     this.inventoryDialog=document.getElementById("inventory-dialog");
     this.skillsDialog=document.getElementById("skills-dialog");
     this.adminTest=new AdminTestMode(this);
@@ -201,7 +201,7 @@ export class VillageGame {
     if(!confirm("Reset all Axolotl RPG progress? Skills, inventory, tools and world progress will be reset. Your website account and collectibles will not change. This cannot be undone."))return;
     this.clearKeys();this.resetButton.disabled=true;
     const ok=await this.saves.reset();
-    if(ok)location.reload();else this.resetButton.disabled=false;
+    if(ok){this.confirmedReload=true;location.reload();}else this.resetButton.disabled=false;
   }
   gainXp(id,base,exact=false){
     const gain=awardXp(this.player.skills,id,exact?base:boostedXp(base,this.xpEvent));
