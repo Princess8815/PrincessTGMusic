@@ -416,10 +416,11 @@ export class VillageGame {
     const coords=`X: ${a?.x??Math.floor(this.player.x/scene.tileSize)} · Y: ${scene.elevation??0} · Z: ${a?.y??Math.floor(this.player.y/scene.tileSize)}`+(a?"":" (local)");
     if(this.coordinates.textContent!==coords)this.coordinates.textContent=coords;
     const object=nearestObject(this.scene,this.player);
-    const tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
+    const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const enemy=this.combat.target??this.combat.nearest(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);const lodestone=nearLodestone(this);this.prompt.hidden=!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm;
-    if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
+    const enemy=this.combat.target??this.combat.nearest(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);const lodestone=nearLodestone(this);this.prompt.hidden=!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm;
+    if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
+    else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))this.prompt.hidden=true;
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
