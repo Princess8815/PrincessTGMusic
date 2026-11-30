@@ -8,7 +8,7 @@ import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
 import {wateringCanSource} from "./watering-can-art.js";
 import {Guides} from "./guides.js";
 import {sleepTransition} from "./day-transition.js";
-import {DUNGEON_ID,questState,resetDungeon,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
+import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
 import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js";
 import {nearbyWater} from "./geography.js";
 import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js";
@@ -309,11 +309,11 @@ export class VillageGame {
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
     if(portal){
       if(portal.target===CELLAR){openCellarEntrance(this);return;}
-      if(portal.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.fisherQuest.stage===4||this.fisherQuest.stage===5||this.fisherQuest.stage===3&&(this.inventory.count("broken_fishing_rod")||this.dungeonRewards?.broken_fishing_rod)){this.notify("Speak to Old Fin to continue the quest.");return;}if(this.combat.hostile())return;}
+      if(portal.target===DUNGEON_ID){openSlimeEntrance(this);return;}
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
       if(scene.dungeon){exitDungeon(this);return;}
-      if(portal.target===DUNGEON_ID)resetDungeon(this);
+      
       this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
       if(destination.dungeon)enterDungeonRun(this,destination);
@@ -374,7 +374,7 @@ export class VillageGame {
     }
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
-    if(["dirt","fire","quest-marker","cellar-stairs","rat-door","rat-key","rat-puzzle","cellar-debris"].includes(object.type))return;
+    if(["dirt","fire","quest-marker","cellar-stairs","rat-door","rat-key","rat-puzzle","cellar-debris","burrow-decor"].includes(object.type))return;
     this.collectObject(object);
   }
   collectObject(object){
