@@ -13,6 +13,7 @@ export function abandonDungeon(game){
 // A saved character never resumes an incomplete dungeon. The temporary bag,
 // timer and enemy state are intentionally excluded from persistent saves.
 export function dungeonSavePosition(world,player){
+ if(player.mapId==="rat-cellar"){const t=world.tileSize;return {x:8.5*t,y:3.5*t,mapId:"townhall",facing:"down"};}
  if(!world.interiors?.[player.mapId]?.dungeon)return null;
  const exit=world.returnPoints?.[player.mapId]??world.houseReturn;
  return {x:(exit.x+.5)*world.tileSize,y:(exit.y+.5)*world.tileSize,mapId:"outside",facing:"down"};
