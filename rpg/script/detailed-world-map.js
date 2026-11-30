@@ -12,7 +12,7 @@ export function worldPins(g){
   const type={blacksmith:"anvil",forge:"smeltery",shop:"shop",bank:"bank",townhall:"town",house:"farm"}[id];if(type)add(type,{anvil:"Blacksmith's anvil",smeltery:"Smeltery",shop:"General store",bank:"Bank",town:"Town Hall",farm:"Farmhouse"}[type],p.x,p.y);
  }
  for(const m of w.mineSites??[])add("mine",m.site.name,m.x,m.y,m.site.ores.join(", "));
- add("mine","Willowfin Mines",9,33,"Stone, copper, tin, iron and coal");
+ const wm=w.mineSites?.find(m=>m.site.name==="Willowfin Mines");if(wm)add("dungeon","Abyssal Mines",wm.x,wm.y,"Members only · inside Willowfin Mines");
  const hall=w.portals?.find(p=>p.target==="townhall");if(hall)add("dungeon","Mayor's Cellar",hall.x,hall.y,"Enter Town Hall, then the cellar stairs.");
  const farm=w.regions.find(r=>r.id==="farm");if(farm)add("farm","Willowfin Farm",(farm.startX+farm.endX)/2,(farm.startY+farm.endY)/2,"Farming plots");
  for(const o of w.objects??[]){if(o.id==="carpenter")add("shop","Cedar the Carpenter",o.x,o.y,"Log to plank conversion");if(o.id==="chicken-farm-sign")add("farm","Clover Farm",o.x,o.y,"Chicken farm");}
