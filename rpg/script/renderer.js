@@ -186,7 +186,35 @@ export class WorldRenderer {
       const grad=c.createLinearGradient(edgeX,edgeY,edgeX-dx*depth,edgeY-dy*depth);grad.addColorStop(0,color+"b0");grad.addColorStop(1,color+"00");c.fillStyle=grad;
       if(dx)c.fillRect(dx>0?px+t-depth:px,py,depth,t);else c.fillRect(px,dy>0?py+t-depth:py,t,depth);
     }
-    if(["^","|","!","?"].includes(tile)){if(tile==="?"){c.fillStyle="#795c3d";c.fillRect(px+2,py+4,5,t-8);c.fillRect(px+t-7,py+4,5,t-8);c.strokeStyle="#ffcf60";c.lineWidth=3;c.beginPath();c.moveTo(px+5,py+5);c.lineTo(px+t-5,py+5);c.stroke();return;}c.fillStyle=tile==="^"?"#515965":"#675442";c.fillRect(px+2,py+7,t-4,t-9);c.strokeStyle=tile==="!"?"#ffcf60":"#a99b8a";c.lineWidth=3;c.strokeRect(px+3,py+8,t-6,t-11);if(tile==="!")for(let i=1;i<4;i++){c.beginPath();c.moveTo(px+i*t/4,py+8);c.lineTo(px+i*t/4,py+t-4);c.stroke();}return;}
+    if(tile==="^"||tile==="|"){
+      // Seamless angular rock strata, not individual bordered blocks.
+      const h=world.elevationAt?.(x,y)??3, v=noise(x,y,91), rock=tile==="^";
+      c.fillStyle=rock?(h>=7?"#89929a":h>=4?"#777f7b":"#85877a"):"#797667";c.fillRect(px,py,t+.5,t+.5);
+      const polygon=(color,points)=>{c.fillStyle=color;c.beginPath();points.forEach(([a,b],i)=>i?c.lineTo(px+a*t,py+b*t):c.moveTo(px+a*t,py+b*t));c.closePath();c.fill();};
+      const ridge=.28+v*.34;
+      polygon("#434f55",[[0,.72],[ridge,.12],[1,.78],[1,1],[0,1]]);
+      polygon("#a0a69e",[[0,.72],[ridge,.12],[ridge-.08,.56],[.2,1],[0,1]]);
+      polygon("#626e70",[[ridge,.12],[1,.78],[1,1],[ridge+.12,.7]]);
+      if(h>=7)polygon("#d4e0e1",[[ridge,.12],[ridge-.16,.37],[ridge-.03,.32],[ridge+.08,.43],[ridge+.19,.34]]);
+      if(ground(x,y+1)!=="^"&&ground(x,y+1)!=="|"){polygon("#52634c",[[0,.83],[.2,.92],[.4,.82],[.72,.95],[1,.84],[1,1],[0,1]]);}
+      for(let k=0;k<3;k++){const a=noise(x,y,k+93)*t,b=noise(x,y,k+98)*t;line(c,px+a,py+b,px+Math.min(t,a+7),py+Math.min(t,b+5),"#c3bbaa55",1.3);}
+      return;
+    }
+    if(tile==="!"||tile==="?"){
+      c.fillStyle="#c9af83";c.fillRect(px,py,t+.5,t+.5);
+      const vertical=["!","?"].includes(ground(x,y-1))||["!","?"].includes(ground(x,y+1));
+      c.save();c.translate(px+t/2,py+t/2);if(vertical)c.rotate(Math.PI/2);
+      for(const a of [-t*.43,t*.43]){round(c,a-4,-11,8,22,3,"#635345");round(c,a-5,-14,10,6,2,"#d4bc8f");}
+      if(tile==="!"){line(c,-t*.42,-7,t*.42,-7,"#8d6847",5);line(c,-t*.42,5,t*.42,5,"#8d6847",5);for(let k=-3;k<=3;k++)line(c,k*t/8,-11,k*t/8,10,"#bfa371",3);}
+      else {line(c,-t*.42,-7,-t*.25,-17,"#a88b5d",4);line(c,t*.42,-7,t*.25,-17,"#a88b5d",4);}
+      c.restore();return;
+    }
+    // Terrain lighting follows continuous height rather than tile borders.
+    if(world.elevationAt&&["G","L","P","@","~","%"].includes(tile)){
+      const h=world.elevationAt(x,y),north=world.elevationAt(x,y-1),west=world.elevationAt(x-1,y);
+      const shade=Math.max(-.14,Math.min(.16,(h-north+west-h)*.065+h*.012));
+      if(shade){c.fillStyle=shade>0?"rgba(255,248,207,"+shade+")":"rgba(35,55,43,"+(-shade)+")";c.fillRect(px,py,t,t);}
+    }
     if(tile==="W") {
       for(let i=0;i<3;i++){const ox=(noise(x,y,i)*25+time*8)%30;line(c,px+ox,py+9+i*13,px+ox+12,py+9+i*13,"#8cc3c8",1.4);}
       for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
