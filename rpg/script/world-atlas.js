@@ -58,11 +58,12 @@ export function areaInfo(x,y){
  let terrain=region.terrain;for(let j=0;j<delta.length;j+=2)if(Number(delta[j])===i)terrain=delta[j+1];
  const home=rx===16&&ry===16;
  if(home)terrain=["f","g","f","r","g","g","w","i","g"][i];
- const memberOnly=memberAreas.has(key(x,y));
+ const city=x===49&&[46,47].includes(y);if(city)terrain="i";
+ const memberOnly=city?false:memberAreas.has(key(x,y));
  const distance=Math.max(Math.abs(x-49),Math.abs(y-49));
  const launch=launchLand(x,y);
  const quest= !home&&!launch&&distance===3 ? "fishermens_lost_rod":null;
- return {x,y,rx,ry,terrain,home,name:home?willowNames[i]:names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
+ return {x,y,rx,ry,terrain,home,name:city?"Silverfin City":home?willowNames[i]:names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
 }
 export function access(a,player){
  if(!a)return "World boundary";
