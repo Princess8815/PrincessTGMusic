@@ -19,10 +19,12 @@ export function movePlayer(player,world,keys,dt) {
   const distance=player.speed*terrainAt(world,player.x,player.y).speed*Math.min(dt,.05);
   dx=dx/length*distance; dy=dy/length*distance;
   const oldX=player.x,oldY=player.y;
-  const slopeOK=(x,y)=>Math.abs(height(x,y)-height(player.x,player.y))<=1.25||["Path","Wooden bridge","Membership gate"].includes(terrainAt(world,x,y).name);
+  // Elevation affects movement speed; only actual solid terrain blocks walking.
+  const slopeFactor=(x,y)=>Math.max(.45,1-Math.max(0,height(x,y)-height(player.x,player.y))*.18);
+  dx*=slopeFactor(player.x+dx,player.y);dy*=slopeFactor(player.x,player.y+dy);
   // Resolve each axis independently so the character slides along obstacles.
-  if (areaAccess(world,player,player.x+dx,player.y,player.radius)&&slopeOK(player.x+dx,player.y)&&canOccupy(world,player.x+dx,player.y,player.radius)) player.x+=dx;
-  if (areaAccess(world,player,player.x,player.y+dy,player.radius)&&slopeOK(player.x,player.y+dy)&&canOccupy(world,player.x,player.y+dy,player.radius)) player.y+=dy;
+  if (areaAccess(world,player,player.x+dx,player.y,player.radius)&&canOccupy(world,player.x+dx,player.y,player.radius)) player.x+=dx;
+  if (areaAccess(world,player,player.x,player.y+dy,player.radius)&&canOccupy(world,player.x,player.y+dy,player.radius)) player.y+=dy;
   player.moving=player.x!==oldX||player.y!==oldY;
   player.elevation=height(player.x,player.y);if (player.moving) player.walkTime+=dt;
 }
