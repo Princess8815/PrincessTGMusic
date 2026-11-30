@@ -1,3 +1,4 @@
+import {addVillageLife} from "./village-life.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js";
@@ -93,6 +94,18 @@ export async function loadWorld({placements=true}={}) {
     if(a?.terrain!=="w")borders[y][x]=sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),{paidMembership:true});
    }
   }
+  // Blend the old rectangular lake/sea masks into the continuous atlas at their edges.
+  // Keep paths, buildings and all authored non-water resources intact.
+  const original=borders.map(row=>row.slice());
+  for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){
+    if(original[y][x]!=="W")continue;
+    let distance=99;
+    for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
+      const v=original[y+dy]?.[x+dx];if(v&&v!=="W"&&v!=="B")distance=Math.min(distance,Math.hypot(dx,dy));
+    }
+    const wave=1.5+.85*Math.sin(x*.47+y*.24)+.65*Math.cos(y*.61-x*.19);
+    if(distance<=wave)borders[y][x]=distance<1.2?"G":"@";
+  }
   tiles=borders.map(row=>row.join(""));
   const world=initializeTrees({
     ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
@@ -121,6 +134,7 @@ export async function loadWorld({placements=true}={}) {
   const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
   for(const o of world.objects){if(!["sign","npc","collectible-shop"].includes(o.type)||world.tiles[Math.floor(o.y)]?.[Math.floor(o.x)]!=="P")continue;const region=world.regions.find(a=>o.x>=a.startX&&o.x<a.endX&&o.y>=a.startY&&o.y<a.endY);if(!region)continue;let moved=false;for(let d=1;d<=5&&!moved;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=o.x+dx,y=o.y+dy;if(x<region.startX||x>=region.endX||y<region.startY||y>=region.endY||world.tiles[y]?.[x]!=="G"||occupied.has(x+","+y))continue;occupied.delete(o.x+","+o.y);o.x=x;o.y=y;delete o.wander;occupied.add(x+","+y);moved=true;break;}}
   scatterHomeTrees(world);
+  addVillageLife(world);
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
