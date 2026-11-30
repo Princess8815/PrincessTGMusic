@@ -39,8 +39,19 @@ function say(...keys){
 function playNextVoice(){
  if(activeAudio||!voiceQueue.length||!$('voice').checked)return;
  const key=voiceQueue.shift(),generation=voiceGeneration;
- const audio=new Audio(new URL(key+'.mp3',audioBase));activeAudio=audio;
+ // These four recordings begin with sound effects before the narration.
+ // Use a media fragment and a playback guard to preserve the original MP3s.
+ const effectEnd={'direct-hit':1.45,'friendly-hit':1.45,'miss':0.45,'friendly-miss':0.45}[key];
+ const url=new URL(key+'.mp3',audioBase);
+ if(effectEnd)url.hash='t=0,'+effectEnd;
+ const audio=new Audio(url);activeAudio=audio;
+ let cutoffTimer;
+ const stopAtEffectEnd=()=>{
+  if(activeAudio!==audio)return;
+  audio.pause();finish();
+ };
  const finish=(error=false)=>{
+  clearTimeout(cutoffTimer);
   if(generation!==voiceGeneration||activeAudio!==audio)return;
   activeAudio=null;
   $('voice-status').textContent=error?'Could not play '+key+'.mp3. Check that the recorded audio is deployed.':'Commander voice: recorded audio';
@@ -48,6 +59,11 @@ function playNextVoice(){
   playNextVoice();notifyVoiceIdle();
  };
  audio.onended=()=>finish();audio.onerror=()=>finish(true);
+ if(effectEnd){
+  audio.onplaying=()=>{clearTimeout(cutoffTimer);cutoffTimer=setTimeout(stopAtEffectEnd,Math.max(0,(effectEnd-audio.currentTime)*1000));};
+  audio.ontimeupdate=()=>{if(audio.currentTime>=effectEnd)stopAtEffectEnd();};
+  audio.onpause=()=>{if(activeAudio===audio&&audio.currentTime>=effectEnd-.08)finish();};
+ }
  audio.play().catch(()=>finish(true));
 }
 $('test-voice').onclick=()=>{if(phase==='idle'||phase==='done'){stopVoice();say('battle-start');}};
