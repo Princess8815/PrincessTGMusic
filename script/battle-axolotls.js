@@ -22,39 +22,31 @@ function artwork(u,k,segment=null){
  svg.innerHTML='<path d="M65 50 Q'+(w-70)+' 9 '+tail+' 50 Q'+(w-70)+' 91 65 50Z" fill="'+c+'" stroke="#553b62" stroke-width="3"/><path d="M75 50 Q'+(w-80)+' 18 '+(w-12)+' 50 Q'+(w-80)+' 82 75 50" fill="#ffffff" opacity=".23"/><g fill="'+c+'" stroke="#553b62" stroke-width="3"><path d="M95 31 Q82 8 112 8 L124 32 M95 69 Q82 92 112 92 L124 68"/><path d="M'+(w-85)+' 35 q-12 -25 12 -24 l12 27 M'+(w-85)+' 65 q-12 25 12 24 l12 -27"/></g><g stroke="#b34d86" stroke-width="5" stroke-linecap="round"><path d="M42 29 L18 8 M53 25 L40 4 M65 29 L72 9 M42 71 L18 92 M53 75 L40 96 M65 71 L72 91"/></g><ellipse cx="47" cy="50" rx="37" ry="29" fill="'+c+'" stroke="#553b62" stroke-width="3"/><g fill="#29223b"><circle cx="30" cy="37" r="4.5"/><circle cx="30" cy="63" r="4.5"/></g><path d="M19 46 Q12 50 19 54" fill="none" stroke="#553b62" stroke-width="2.5" stroke-linecap="round"/>';
  return svg;
 }
-let speechQueue=[], speaking=false, voiceGeneration=0;
+const audioBase=new URL('../audio/battle-axolotls/mission-01/',import.meta.url);
+let voiceQueue=[],activeAudio=null,voiceGeneration=0;
 function stopVoice(){
- voiceGeneration++;speechQueue=[];speaking=false;
- if('speechSynthesis' in window)speechSynthesis.cancel();
+ voiceGeneration++;voiceQueue=[];
+ if(activeAudio){activeAudio.pause();activeAudio=null;}
 }
-function say(msg){
- if(!$('voice').checked||!('speechSynthesis' in window))return;
- speechQueue.push(msg);playNextVoice();
+function say(...keys){
+ if(!$('voice').checked)return;
+ voiceQueue.push(...keys);playNextVoice();
 }
 function playNextVoice(){
- if(speaking||!speechQueue.length||!$('voice').checked)return;
- const synth=window.speechSynthesis;
- const voices=synth.getVoices();
- const english=voices.filter(v=>/^en/i.test(v.lang));
- const voice=english.find(v=>/female|zira|samantha|aria|jenny|hazel|susan|libby|google us english|karen|moira|tessa|serena|ava|allison|emma|olivia|michelle|natasha|sonia/i.test(v.name)&&!/male|david|mark|guy|daniel/i.test(v.name.replace(/female/ig,'')));
- if(!voice){
-   if(!voices.length){return;}
-   $('voice-status').textContent='No recognized female browser voice is installed. Commander announcements are shown as text.';
-   speechQueue=[];return;
- }
- $('voice-status').textContent='Commander voice: '+voice.name;
- const speech=new SpeechSynthesisUtterance(speechQueue.shift());
- speech.voice=voice;speech.lang=voice.lang;speech.rate=.94;
- speaking=true;const generation=voiceGeneration;
- speech.onend=()=>{if(generation!==voiceGeneration)return;speaking=false;playNextVoice();};
- speech.onerror=()=>{if(generation!==voiceGeneration)return;speaking=false;$('voice-status').textContent='Browser speech playback failed. Use Test voice to retry.';speechQueue=[];};
- synth.resume();synth.speak(speech);
+ if(activeAudio||!voiceQueue.length||!$('voice').checked)return;
+ const key=voiceQueue.shift(),generation=voiceGeneration;
+ const audio=new Audio(new URL(key+'.mp3',audioBase));activeAudio=audio;
+ const finish=(error=false)=>{
+  if(generation!==voiceGeneration||activeAudio!==audio)return;
+  activeAudio=null;
+  $('voice-status').textContent=error?'Could not play '+key+'.mp3. Check that the recorded audio is deployed.':'Commander voice: recorded audio';
+  if(error){voiceQueue=[];return;}
+  playNextVoice();
+ };
+ audio.onended=()=>finish();audio.onerror=()=>finish(true);
+ audio.play().catch(()=>finish(true));
 }
-if('speechSynthesis' in window){
- window.speechSynthesis.addEventListener('voiceschanged',playNextVoice);
- window.speechSynthesis.getVoices();
-}
-$('test-voice').onclick=()=>{stopVoice();say('Commander, communications check. Fleet command is online.');};
+$('test-voice').onclick=()=>{stopVoice();say('fleet-ready');};
 function status(msg){$('status').textContent=msg;}
 function log(msg){const li=document.createElement('li');li.textContent=msg;$('log').prepend(li);}
 function place(i){if(phase!=='setup')return;const u=friendly[selected];if(!fits(friendly,selected,i,u.vertical)){status('Invalid deployment: clear water required.');return;}u.cells=cells(i,u.size,u.vertical);status(u.name+' positioned.');render();}
@@ -62,9 +54,31 @@ function rotate(){if(phase!=='setup')return;const u=friendly[selected],v=!u.vert
 function preview(i){clearPreview();const u=friendly[selected],ok=fits(friendly,selected,i,u.vertical);for(const c of cells(i,u.size,u.vertical)){if(c>=0&&c<100)$('friendly').querySelector('[data-cell="'+c+'"]')?.classList.add(ok?'preview':'invalid');}}
 function clearPreview(){document.querySelectorAll('.ba-grid .preview,.ba-grid .invalid').forEach(e=>e.classList.remove('preview','invalid'));}
 function board(id,f,shots,own){const root=$(id);root.replaceChildren();for(let row=-1;row<10;row++)for(let col=-1;col<10;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*10+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?phase!=='setup':phase!=='player'||shot;b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(own&&phase==='setup'){b.onclick=()=>{if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?10:1);return !v&&Math.floor(a/10)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>fire(i);root.append(b);}}
-function render(){ $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=!friendly.every(u=>u.cells.length===u.size);board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
+function render(){ $('retreat').disabled=!['setup','player','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=!friendly.every(u=>u.cells.length===u.size);board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
 function strike(f,s,i,who){s.add(i);const u=unitAt(f,i);log(who+' '+coord(i)+': '+(u?(sunk(u,s)?u.name+' defeated':'Hit'):'Miss'));return u;}
-function end(won){phase='done';status(won?'Victory! Enemy fleet defeated.':'Defeat. Friendly fleet lost.');say(won?'Mission accomplished, Commander. Enemy fleet neutralized.':'Mission failed, Commander. All friendly units lost.');render();}
-function fire(i){if(phase!=='player'||ours.has(i))return;const hit=strike(enemy,ours,i,'You fired at');if(defeated(enemy,ours)){end(true);return;}phase='bot';status(hit?'Direct hit. Enemy preparing response.':'Miss. Enemy preparing response.');render();const token=serial;timer=setTimeout(()=>{if(token!==serial||phase!=='bot')return;const available=Array.from({length:100},(_,j)=>j).filter(j=>!theirs.has(j));const j=available[Math.floor(Math.random()*available.length)];strike(friendly,theirs,j,'Enemy fired at');if(defeated(friendly,theirs)){end(false);return;}phase='player';status('Your turn, Commander. Select a target.');render();},700);}
-$('start').onclick=()=>{clearTimeout(timer);stopVoice();serial++;friendly=blank();enemy=randomFleet();ours=new Set();theirs=new Set();selected=0;phase='setup';$('log').replaceChildren();status('Deploy your axolotl fleet.');say('Attention, Commander. Hostile forces have entered our waters. Deploy your axolotl fleet, secure your positions, and await the order to engage. The reef is counting on you.');render();};
-$('rotate').onclick=rotate;$('random').onclick=()=>{if(phase==='setup'){friendly=randomFleet();render();}};$('deploy').onclick=()=>{if(phase!=='setup'||!friendly.every(u=>u.cells.length===u.size))return;phase='player';status('Fleet deployed. Your turn, Commander.');say('All units in position. You are authorized to engage. Fire at will, Commander.');render();};document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&phase==='setup'){e.preventDefault();rotate();}});$('voice').onchange=()=>{if(!$('voice').checked)stopVoice();};render();
+function end(won){phase='done';status(won?'Victory! Enemy fleet defeated.':'Defeat. Friendly fleet lost.');stopVoice();say(won?'victory':'defeat');render();}
+function fire(i){
+ if(phase!=='player'||ours.has(i))return;
+ const hit=strike(enemy,ours,i,'You fired at');
+ if(defeated(enemy,ours)){end(true);return;}
+ const destroyed=hit&&sunk(hit,ours);
+ say(destroyed?'enemy-destroyed':hit?'direct-hit':'miss');
+ if(destroyed&&enemy.filter(u=>!sunk(u,ours)).length===1)say('last-enemy');
+ phase='bot';status(hit?'Direct hit. Enemy preparing response.':'Miss. Enemy preparing response.');render();say('enemy-turn');
+ const token=serial;
+ timer=setTimeout(()=>{
+  if(token!==serial||phase!=='bot')return;
+  const available=Array.from({length:100},(_,j)=>j).filter(j=>!theirs.has(j));
+  const j=available[Math.floor(Math.random()*available.length)];
+  const result=strike(friendly,theirs,j,'Enemy fired at');
+  if(defeated(friendly,theirs)){end(false);return;}
+  const lost=result&&sunk(result,theirs);
+  say(lost?'friendly-destroyed':result?'friendly-hit':'friendly-miss');
+  if(lost&&friendly.filter(u=>!sunk(u,theirs)).length===1)say('last-friendly');
+  phase='player';status('Your turn, Commander. Select a target.');render();
+  if(voiceQueue.length<3)say('player-turn');
+ },700);
+}
+$('start').onclick=()=>{clearTimeout(timer);stopVoice();serial++;friendly=blank();enemy=randomFleet();ours=new Set();theirs=new Set();selected=0;phase='setup';$('log').replaceChildren();status('Deploy your axolotl fleet.');say('mission-01-intro','deploy-fleet');render();};
+$('retreat').onclick=()=>{if(!['setup','player','bot'].includes(phase))return;clearTimeout(timer);serial++;phase='done';stopVoice();say('retreat');status('Fleet recalled. Mission ended.');render();};
+$('rotate').onclick=rotate;$('random').onclick=()=>{if(phase==='setup'){friendly=randomFleet();render();}};$('deploy').onclick=()=>{if(phase!=='setup'||!friendly.every(u=>u.cells.length===u.size))return;phase='player';status('Fleet deployed. Your turn, Commander.');stopVoice();say('fleet-ready','battle-start','player-turn');render();};document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&phase==='setup'){e.preventDefault();rotate();}});$('voice').onchange=()=>{if(!$('voice').checked)stopVoice();};render();
