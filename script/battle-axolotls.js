@@ -1,11 +1,13 @@
+import {PTGVoice} from './ptg-voice.js';
 const $=id=>document.getElementById(id);
+let cols=10;const rows=10,total=()=>rows*cols;
 const units=[['Leviathan',5],['Guardian',4],['Reef Scout',3],['Wave Rider',3],['Tadpole Patrol',2]];
 const blank=()=>units.map(([name,size])=>({name,size,cells:[],vertical:false}));
 let friendly=blank(),enemy=blank(),ours=new Set(),theirs=new Set(),selected=0,phase='idle',timer,serial=0;
-const coord=i=>'ABCDEFGHIJ'[Math.floor(i/10)]+(i%10+1);
-const cells=(i,size,v)=>Array.from({length:size},(_,j)=>v?i+j*10:i+j);
-function fits(fleet,k,i,v){const u=fleet[k];return i>=0&&i<100&&(v?Math.floor(i/10)+u.size<=10:i%10+u.size<=10)&&cells(i,u.size,v).every(c=>!fleet.some((x,j)=>j!==k&&x.cells.includes(c)));}
-function randomFleet(){const f=blank();for(let k=0;k<f.length;k++){const options=[];for(let i=0;i<100;i++)for(const v of [false,true])if(fits(f,k,i,v))options.push([i,v]);const [i,v]=options[Math.floor(Math.random()*options.length)];f[k].vertical=v;f[k].cells=cells(i,f[k].size,v);}return f;}
+const coord=i=>'ABCDEFGHIJ'[Math.floor(i/cols)]+(i%cols+1);
+const cells=(i,size,v)=>Array.from({length:size},(_,j)=>v?i+j*cols:i+j);
+function fits(fleet,k,i,v){const u=fleet[k];return i>=0&&i<total()&&(v?Math.floor(i/cols)+u.size<=rows:i%cols+u.size<=cols)&&cells(i,u.size,v).every(c=>!fleet.some((x,j)=>j!==k&&x.cells.includes(c)));}
+function randomFleet(){const f=blank();for(let k=0;k<f.length;k++){const options=[];for(let i=0;i<total();i++)for(const v of [false,true])if(fits(f,k,i,v))options.push([i,v]);const [i,v]=options[Math.floor(Math.random()*options.length)];f[k].vertical=v;f[k].cells=cells(i,f[k].size,v);}return f;}
 const presets=[
   {
     "name": "Reef Guard",
@@ -512,11 +514,11 @@ function loadPreset(index){
  if(phase!=='setup'||!presets[index])return;
  const preset=presets[index],fleet=blank();
  for(let k=0;k<fleet.length;k++){
-  const [i,v]=preset.positions[k];
+  const [old,v]=preset.positions[k];const i=Math.floor(old/10)*cols+old%10;
   if(!fits(fleet,k,i,v)){status('Invalid preset.');return;}
   fleet[k].vertical=v;fleet[k].cells=cells(i,fleet[k].size,v);
  }
- friendly=fleet;dragOffset=0;selected=0;
+ friendly=fleet;if(mission==='4')resetDocked();dragOffset=0;selected=0;
  status(preset.name+' deployed on the grid. Adjust your units or deploy fleet.');
  render();
 }
@@ -525,20 +527,20 @@ presets.forEach((preset,i)=>{const option=document.createElement('option');optio
 $('apply-preset').onclick=()=>loadPreset(Number(presetSelect.value));
 // Original shot-selection logic. Only public shot results and sunk-unit reports are used.
 function chooseBotShot(level, reports, remaining, rng=Math.random){
- const available=Array.from({length:100},(_,i)=>i).filter(i=>!reports.has(i));
+ const available=Array.from({length:total()},(_,i)=>i).filter(i=>!reports.has(i));
  if(!available.length)return null;
  const pick=a=>a[Math.floor(rng()*a.length)];
  if(level==='easy')return pick(available);
  const hits=[...reports].filter(([,v])=>v==='hit').map(([i])=>i);
- const neighbors=i=>[i>=10?i-10:-1,i<90?i+10:-1,i%10?i-1:-1,i%10<9?i+1:-1].filter(j=>j>=0&&!reports.has(j));
+ const neighbors=i=>[i>=cols?i-cols:-1,i<total()-cols?i+cols:-1,i%cols?i-1:-1,i%cols<cols-1?i+1:-1].filter(j=>j>=0&&!reports.has(j));
  if(level==='medium'){
   const targets=[...new Set(hits.flatMap(neighbors))];
   return pick(targets.length?targets:available);
  }
- const scores=Array(100).fill(0);
- for(const size of remaining)for(let i=0;i<100;i++)for(const vertical of [false,true]){
-  if(vertical?Math.floor(i/10)+size>10:i%10+size>10)continue;
-  const placement=Array.from({length:size},(_,j)=>i+j*(vertical?10:1));
+ const scores=Array(total()).fill(0);
+ for(const size of remaining)for(let i=0;i<total();i++)for(const vertical of [false,true]){
+  if(vertical?Math.floor(i/cols)+size>rows:i%cols+size>cols)continue;
+  const placement=Array.from({length:size},(_,j)=>i+j*(vertical?cols:1));
   if(placement.some(j=>['miss','sunk'].includes(reports.get(j))))continue;
   const count=placement.filter(j=>reports.get(j)==='hit').length;
   if(placement.every(j=>reports.has(j)))continue;
@@ -557,7 +559,8 @@ const defeated=(f,s)=>f.every(u=>sunk(u,s));
 const missions={
  '1':{title:'Mission 01: First Contact',brief:'Deploy five axolotl units, then alternate single shots with the opposing fleet until one fleet is defeated.'},
  '2':{title:'Mission 02: Fleet Salvo',brief:'Each surviving axolotl unit grants one shot per turn. Destroy enemy units to reduce their next salvo. Both fleets follow the same rules.'},
- '3':{title:'Mission 03: Relentless Assault',brief:'Keep firing as long as you hit an enemy unit. Every successful hit, including sinking a unit, grants another shot. The first miss ends your turn. Both fleets follow the same rules.'}
+ '3':{title:'Mission 03: Relentless Assault',brief:'Keep firing as long as you hit an enemy unit. Every successful hit, including sinking a unit, grants another shot. The first miss ends your turn. Both fleets follow the same rules.'},
+ '4':{title:'Mission 04: Advanced Fleet Command',brief:'A–J × 1–14. Deploy two dragons on your carrier. Each turn choose one shot, special weapon, scan, reconnaissance flight, or anti-air shot.'}
 };
 let mission='1',shotsLeft=0,turnBudget=0,hitStreak=0;
 function resolveShot(hit){
@@ -572,6 +575,7 @@ function missionInfo(){
 }
 $('mission').onchange=missionInfo;
 function beginPlayerTurn(){
+ if(mission==='4'){$('advanced-action').value='shot';phase='player';status('Choose a weapon or reconnaissance action.');render();return;}
  phase='player';hitStreak=0;turnBudget=shotBudget(friendly,theirs);shotsLeft=turnBudget;
  status('Your turn, Commander. '+(mission==='2'?shotsLeft+' shots available.':mission==='3'?'Hit to earn another shot. A miss ends your turn.':'Select a target.'));
  render();
@@ -595,6 +599,7 @@ function voiceIdle(){return !activeAudio&&!voiceQueue.length;}
 function notifyVoiceIdle(){if(voiceIdle()){const callbacks=voiceWaiters.splice(0);callbacks.forEach(fn=>fn());}}
 function afterVoice(fn){if(voiceIdle())fn();else voiceWaiters.push(fn);}
 function stopVoice(){
+ PTGVoice.stop();
  voiceGeneration++;voiceQueue=[];
  if(activeAudio){activeAudio.pause();activeAudio=null;}
  notifyVoiceIdle();
@@ -635,12 +640,12 @@ function playNextVoice(){
 }
 function status(msg){$('status').textContent=msg;}
 function log(msg){const li=document.createElement('li');li.textContent=msg;$('log').prepend(li);}
-function place(i){if(phase!=='setup')return;const u=friendly[selected];if(!fits(friendly,selected,i,u.vertical)){status('Invalid deployment: clear water required.');return;}u.cells=cells(i,u.size,u.vertical);status(u.name+' positioned.');render();}
-function rotate(){if(phase!=='setup')return;const u=friendly[selected],v=!u.vertical;if(u.cells.length&&!fits(friendly,selected,u.cells[0],v)){status('No room to rotate here. Move the unit first.');return;}u.vertical=v;if(u.cells.length)u.cells=cells(u.cells[0],u.size,v);render();}
-function preview(i){clearPreview();const u=friendly[selected],ok=fits(friendly,selected,i,u.vertical);for(const c of cells(i,u.size,u.vertical)){if(c>=0&&c<100)$('friendly').querySelector('[data-cell="'+c+'"]')?.classList.add(ok?'preview':'invalid');}}
+function place(i){if(phase!=='setup')return;const u=friendly[selected];if(!fits(friendly,selected,i,u.vertical)){status('Invalid deployment: clear water required.');return;}u.cells=cells(i,u.size,u.vertical);if(mission==='4'&&selected===0)resetDocked();status(u.name+' positioned.');render();}
+function rotate(){if(phase!=='setup')return;const u=friendly[selected],v=!u.vertical;if(u.cells.length&&!fits(friendly,selected,u.cells[0],v)){status('No room to rotate here. Move the unit first.');return;}u.vertical=v;if(u.cells.length)u.cells=cells(u.cells[0],u.size,v);if(mission==='4'&&selected===0)resetDocked();render();}
+function preview(i){clearPreview();const u=friendly[selected],ok=fits(friendly,selected,i,u.vertical);for(const c of cells(i,u.size,u.vertical)){if(c>=0&&c<total())$('friendly').querySelector('[data-cell="'+c+'"]')?.classList.add(ok?'preview':'invalid');}}
 function clearPreview(){document.querySelectorAll('.ba-grid .preview,.ba-grid .invalid').forEach(e=>e.classList.remove('preview','invalid'));}
-function board(id,f,shots,own){const root=$(id);root.replaceChildren();for(let row=-1;row<10;row++)for(let col=-1;col<10;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*10+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?phase!=='setup':phase!=='player'||shot;b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(own&&phase==='setup'){b.onclick=()=>{if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?10:1);return !v&&Math.floor(a/10)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>fire(i);root.append(b);}}
-function render(){ $('mission').disabled=['setup','briefing','player','player-report','bot'].includes(phase); $('salvo-count').hidden=mission==='1'||!['player','player-report','bot'].includes(phase); $('salvo-count').textContent=mission==='3'?(phase==='bot'?'Enemy':'Your')+' hit streak: '+hitStreak+' • '+(shotsLeft?'Hit to continue':'Turn ending'):(phase==='bot'?'Enemy salvo':'Your salvo')+': '+shotsLeft+' / '+turnBudget+' shots remaining'; $('difficulty').disabled=['briefing','player','player-report','bot'].includes(phase); $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','player-report','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size);board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
+function board(id,f,shots,own){const root=$(id);root.style.gridTemplateColumns='repeat('+(cols+1)+',minmax(0,1fr))';root.replaceChildren();for(let row=-1;row<rows;row++)for(let col=-1;col<cols;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*cols+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?phase!=='setup':phase!=='player'||(mission==='4'? !validAdvancedTarget(i):shot);b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(mission==='4'&&own){const d=advanced.player.dragons.find(d=>d.cell===i&&d.state!=='lost');if(d){const marker=document.createElement('span');marker.className='ba-dragon';marker.textContent=d.state==='air'?'🐉':'♞';b.append(marker);}if(phase==='setup'&&placingDragon&&u===friendly[0])b.classList.add('dragon-placement');}if(mission==='4'&&!own&&advanced.player.intel.has(i)&&!shot)b.classList.add('recon-hit');if(own&&phase==='setup'){b.onclick=()=>{if(mission==='4'&&placingDragon){placeDragon(i);return;}if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?cols:1);return !v&&Math.floor(a/cols)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>mission==='4'?advancedFire(i):fire(i);root.append(b);}}
+function render(){ renderAdvanced(); $('mission').disabled=['setup','briefing','player','player-report','bot'].includes(phase); $('salvo-count').hidden=['1','4'].includes(mission)||!['player','player-report','bot'].includes(phase); $('salvo-count').textContent=mission==='3'?(phase==='bot'?'Enemy':'Your')+' hit streak: '+hitStreak+' • '+(shotsLeft?'Hit to continue':'Turn ending'):(phase==='bot'?'Enemy salvo':'Your salvo')+': '+shotsLeft+' / '+turnBudget+' shots remaining'; $('difficulty').disabled=['briefing','player','player-report','bot'].includes(phase); $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','player-report','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size)||(mission==='4'&&!advanced.player.dragons.every(d=>d.cell!==null));board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
 function strike(f,s,i,who){s.add(i);const u=unitAt(f,i);log(who+' '+coord(i)+': '+(u?(sunk(u,s)?u.name+' defeated':'Hit'):'Miss'));return u;}
 function end(won){phase='done';status(won?'Victory! Enemy fleet defeated.':'Defeat. Friendly fleet lost.');stopVoice();say(won?'victory':'defeat');render();}
 function fire(i){
@@ -690,6 +695,145 @@ function scheduleBotShot(token){
   });
  },mission==='1'?1000:550);
 }
-$('start').onclick=()=>{clearTimeout(timer);serial++;voiceWaiters=[];stopVoice();mission=$('mission').value;shotsLeft=0;turnBudget=0;hitStreak=0;missionInfo();friendly=blank();enemy=randomFleet();ours=new Set();theirs=new Set();botReports=new Map();botRemaining=units.map(u=>u[1]);selected=0;phase='setup';$('log').replaceChildren();presetSelect.selectedIndex=0;status('Deploy your axolotl fleet.');if(mission==='1')say('mission-01-intro','deploy-fleet');else say('deploy-fleet');render();};
+
+// Mission 4: all actions consume one turn; weapons belong to surviving units.
+const roles=['Aircraft carrier','Battleship','Submarine','Destroyer','Patrol boat'];
+const makeSide=()=>({ammo:[2,1,2,2,0],dragons:[{state:'dock',cell:null},{state:'dock',cell:null}],intel:new Set(),cleared:new Set(),scanAreas:[],lastScan:-10,turn:0});
+let advanced={player:makeSide(),bot:makeSide()},placingDragon=false;
+function resetAdvanced(){advanced={player:makeSide(),bot:makeSide()};placingDragon=false;$('advanced-action').value='shot';}
+function resetDocked(){advanced.player.dragons.forEach(d=>{d.cell=null;d.state='dock';});placingDragon=false;}
+function placeDragon(i){
+ if(!friendly[0].cells.includes(i)||advanced.player.dragons.some(d=>d.cell===i)){status('Select an unused square on the aircraft carrier.');return;}
+ const d=advanced.player.dragons.find(d=>d.cell===null);if(d)d.cell=i;
+ placingDragon=advanced.player.dragons.some(d=>d.cell===null);status(placingDragon?'Place the second dragon.':'Both dragons ready. Deploy your fleet.');render();
+}
+$('place-dragon').onclick=()=>{if(phase==='setup'&&mission==='4'){resetDocked();placingDragon=true;status('Select two different squares on your aircraft carrier.');render();}};
+const modes={shot:'Normal shot',destroyer:'Destroyer missile',torpedo:'Submarine torpedo',scan:'Submarine scan',battle:'Battleship missile',carrier:'Carrier missile',dragon:'Dragon reconnaissance',air:'Anti-air shot'};
+const shipFor={destroyer:3,torpedo:2,scan:2,battle:1,carrier:0};
+function allowed(side,fleet,damage,mode){
+ const k=shipFor[mode];if(k!==undefined&&(sunk(fleet[k],damage)||(mode!=='scan'&&side.ammo[k]<=0)))return false;
+ if(mode==='dragon')return side.dragons.some(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));
+ return true;
+}
+function area(i,mode,shape){
+ const r=Math.floor(i/cols),c=i%cols,out=[];
+ const add=(y,x)=>{if(y>=0&&y<rows&&x>=0&&x<cols)out.push(y*cols+x);};
+ if(mode==='torpedo'){if(shape==='vertical'){for(let y=r;y<rows;y++)add(y,c);}else for(let x=c;x<cols;x++)add(r,x);return out;}
+ const radius=mode==='scan'?4:mode==='shot'||mode==='air'?0:1;
+ for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+ if(mode==='destroyer'&&(shape==='vertical'?x!==0:y!==0))continue;
+ if((mode==='carrier'||mode==='dragon')&&(shape==='x'?Math.abs(y)!==Math.abs(x):Math.abs(y)+Math.abs(x)>1))continue;
+ add(r+y,c+x);
+ }return out;
+}
+function validTarget(i,mode,shape,shots){
+ if(i<0||i>=total())return false;
+ if(mode==='torpedo')return shape==='vertical'?Math.floor(i/cols)===0:i%cols===0;
+ if(mode==='shot')return !shots.has(i);
+ if(mode==='air'||mode==='scan'||mode==='dragon')return true;
+ return area(i,mode,shape).some(c=>!shots.has(c));
+}
+function validAdvancedTarget(i){return allowed(advanced.player,friendly,theirs,$('advanced-action').value)&&validTarget(i,$('advanced-action').value,$('advanced-shape').value,ours);}
+function renderAdvanced(){
+ const on=mission==='4';$('advanced-panel').hidden=!on;$('dragon-setup').hidden=!on||phase!=='setup';
+ if(!on)return;
+ $('advanced-controls').hidden=!['player','player-report','bot'].includes(phase);
+ $('dragon-setup-count').textContent=advanced.player.dragons.filter(d=>d.cell!==null).length+' / 2 dragons placed';
+ $('advanced-action').disabled=phase!=='player';$('advanced-shape').disabled=phase!=='player';
+ for(const option of $('advanced-action').options)option.disabled=!allowed(advanced.player,friendly,theirs,option.value);
+ const m=$('advanced-action').value;
+ $('advanced-shape').hidden=!['destroyer','torpedo','carrier','dragon'].includes(m);
+ $('advanced-shape-label').hidden=$('advanced-shape').hidden;
+ $('advanced-inventory').textContent='Carrier '+advanced.player.ammo[0]+' • Battleship '+advanced.player.ammo[1]+' • Torpedoes '+advanced.player.ammo[2]+' • Destroyer '+advanced.player.ammo[3]+' • Dragons '+advanced.player.dragons.filter(d=>d.state!=='lost').length;
+ $('advanced-help').textContent=m==='torpedo'?'Choose A-row (vertical) or column 1 (horizontal). Stops at first intact ship square.':m==='scan'?'Choose center of a 9 × 9 scan. Only presence or absence is reported.':m==='air'?'Choose exact airborne dragon location. Ships cannot be hit.':m==='dragon'?'Launch a dragon to the selected center and reveal ships in its search pattern.': 'Choose target center on enemy board.';
+}
+function shapes(){const m=$('advanced-action').value;const options=['carrier','dragon'].includes(m)?[['x','X pattern'],['plus','+ pattern']]:[['horizontal','Horizontal'],['vertical','Vertical']];$('advanced-shape').replaceChildren();for(const [value,label] of options){const o=document.createElement('option');o.value=value;o.textContent=label;$('advanced-shape').append(o);}render();}
+$('advanced-action').onchange=shapes;$('advanced-shape').onchange=render;
+function executeAdvanced(actor,mode,i,shape){
+ const player=actor==='player',side=advanced[actor],other=advanced[player?'bot':'player'],fleet=player?friendly:enemy,target=player?enemy:friendly,damage=player?theirs:ours,shots=player?ours:theirs;
+ if(!allowed(side,fleet,damage,mode)||!validTarget(i,mode,shape,shots))return null;
+ const k=shipFor[mode];if(k!==undefined&&mode!=='scan')side.ammo[k]--;
+ side.turn++;
+ const pattern=area(i,mode,shape),hits=[],misses=[],destroyed=[];let report='';
+ if(mode==='air'){
+ const d=other.dragons.find(d=>d.state==='air'&&d.cell===i);if(d)d.state='lost';
+ report=d?'Airborne dragon destroyed.':'Anti-air shot missed.';
+ }else if(mode==='scan'){
+ const detected=pattern.some(c=>unitAt(target,c)&&!shots.has(c));side.scanAreas.push({cells:pattern,detected});if(!detected)pattern.forEach(c=>side.cleared.add(c));
+ report=detected?'Enemy detected in scan area.':'Scan clear. No enemy detected.';
+ }else if(mode==='dragon'){
+ const d=side.dragons.find(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));d.state='air';d.cell=i;
+ const found=pattern.filter(c=>unitAt(target,c)&&!shots.has(c));found.forEach(c=>side.intel.add(c));d.revealed=found;
+ report=found.length?'Dragon reconnaissance: '+found.map(coord).join(', '):'Dragon reconnaissance: no contacts.';
+ }else{
+ for(const c of pattern){
+ if(shots.has(c))continue;
+ const u=unitAt(target,c);shots.add(c);
+ if(u){
+ hits.push(c);side.intel.delete(c);
+ for(const d of other.dragons)if(d.state==='dock'&&d.cell===c)d.state='lost';
+ if(sunk(u,shots)){const idx=target.indexOf(u);other.ammo[idx]=0;destroyed.push(u.name);}
+ if(mode==='torpedo')break;
+ }else misses.push(c);
+ }
+ report=hits.length?'Hit at '+hits.map(coord).join(', '):'Miss.';
+ if(destroyed.length)report+=' Destroyed: '+destroyed.join(', ')+'.';
+ if(!player){for(const c of [...hits,...misses])botReports.set(c,hits.includes(c)?'hit':'miss');for(const u of target)if(sunk(u,shots))for(const c of u.cells)botReports.set(c,'sunk');botRemaining=target.filter(u=>!sunk(u,shots)).map(u=>u.size);}
+ }
+ log((player?'You: ':'Enemy: ')+modes[mode]+' at '+coord(i)+'. '+report);status(report);
+ return {hits,misses,report,found:mode==='dragon'?side.dragons.find(d=>d.state==='air'&&d.cell===i)?.revealed||[]:[]};
+}
+async function advancedSpeech(actor,mode,i,result,token){
+ if(!$('voice').checked)return;
+ try{
+ await PTGVoice.speak((actor==='player'?'firing at ':'incoming fire at ')+coord(i),{gap:0.025});
+ if(token!==serial||!$('voice').checked)return;
+ if(result.hits.length){for(const c of result.hits){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak('direct hit at '+coord(c));}}
+ else if(['shot','torpedo','destroyer','battle','carrier','air'].includes(mode))await PTGVoice.speak('miss at '+coord(i));
+ else if(mode==='dragon')for(const c of result.found){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak(coord(c));}
+ }catch(e){$('voice-status').textContent='Indexed voice unavailable: '+e.message;}
+}
+async function advancedFire(i){
+ if(phase!=='player'||!validAdvancedTarget(i))return;
+ phase='player-report';const token=serial,mode=$('advanced-action').value,shape=$('advanced-shape').value;
+ const result=executeAdvanced('player',mode,i,shape);render();
+ if(defeated(enemy,ours)){end(true);return;}
+ await advancedSpeech('player',mode,i,result,token);
+ if(token!==serial||phase!=='player-report')return;
+ phase='bot';status('Enemy turn. Targeting locked.');render();timer=setTimeout(()=>advancedBot(token),650);
+}
+function chooseAdvanced(){
+ const side=advanced.bot,available=Array.from({length:total()},(_,i)=>i).filter(i=>!theirs.has(i));
+ const known=[...side.intel].filter(i=>!theirs.has(i)),hits=[...botReports].filter(([,v])=>v==='hit').map(([i])=>i);
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ const airborne=advanced.player.dragons.filter(d=>d.state==='air'&&d.revealed?.length);
+ // Public reconnaissance results constrain possible dragon centers, never inspect hidden location.
+ if(airborne.length&&Math.random()<.18){
+ const hints=airborne.flatMap(d=>d.revealed),candidates=Array.from({length:total()},(_,i)=>i).filter(i=>hints.some(c=>area(i,'dragon','x').includes(c)||area(i,'dragon','plus').includes(c)));
+ if(candidates.length)return ['air',pick(candidates),'plus'];
+ }
+ const target=known.length?pick(known):chooseBotShot(difficulty==='easy'?'medium':difficulty,botReports,botRemaining);
+ if(side.turn%6===0&&allowed(side,enemy,ours,'dragon'))return ['dragon',target,'plus'];
+ if(side.turn%7===0&&allowed(side,enemy,ours,'scan'))return ['scan',target,'plus'];
+ const options=[];
+ for(const mode of ['battle','carrier','destroyer','torpedo'])if(allowed(side,enemy,ours,mode)){
+ for(const shape of mode==='carrier'?['x','plus']:['horizontal','vertical']){
+ for(let i=0;i<total();i++)if(validTarget(i,mode,shape,theirs)){
+ const a=area(i,mode,shape),fresh=a.filter(c=>!theirs.has(c));let score=fresh.reduce((n,c)=>n+(known.includes(c)?6:side.cleared.has(c)?0:hits.some(h=>Math.abs(Math.floor(h/cols)-Math.floor(c/cols))+Math.abs(h%cols-c%cols)===1)?3:1),0);
+ if(mode==='torpedo')score=Math.min(score,5);
+ options.push({mode,i,shape,score});}
+ }}
+ if(options.length&&(side.turn%3===0||known.length>1)){options.sort((a,b)=>b.score-a.score);const o=options[0];return [o.mode,o.i,o.shape];}
+ return ['shot',target??pick(available),'plus'];
+}
+async function advancedBot(token){
+ if(token!==serial||phase!=='bot')return;
+ const [mode,i,shape]=chooseAdvanced(),result=executeAdvanced('bot',mode,i,shape);render();
+ if(defeated(friendly,theirs)){end(false);return;}
+ if(result)await advancedSpeech('bot',mode,i,result,token);
+ if(token!==serial||phase!=='bot')return;beginPlayerTurn();
+}
+
+$('start').onclick=()=>{clearTimeout(timer);serial++;voiceWaiters=[];stopVoice();mission=$('mission').value;cols=mission==='4'?14:10;resetAdvanced();shotsLeft=0;turnBudget=0;hitStreak=0;missionInfo();friendly=blank();enemy=randomFleet();if(mission==='4'){advanced.bot.dragons.forEach((d,i)=>d.cell=enemy[0].cells[i*2]);}ours=new Set();theirs=new Set();botReports=new Map();botRemaining=units.map(u=>u[1]);selected=0;phase='setup';$('log').replaceChildren();presetSelect.selectedIndex=0;status('Deploy your axolotl fleet.');if(mission==='1')say('mission-01-intro','deploy-fleet');else say('deploy-fleet');render();};
 $('retreat').onclick=()=>{if(!['setup','briefing','player','player-report','bot'].includes(phase))return;clearTimeout(timer);serial++;voiceWaiters=[];phase='done';stopVoice();say('retreat');status('Fleet recalled. Mission ended.');render();};
-$('rotate').onclick=rotate;$('random').onclick=()=>{if(phase==='setup'){friendly=randomFleet();render();}};$('deploy').onclick=()=>{if(phase!=='setup'||!friendly.every(u=>u.cells.length===u.size))return;difficulty=$('difficulty').value;phase='briefing';status('Battle stations! Stand by to engage.');stopVoice();say('battle-start');render();const token=serial;afterVoice(()=>{if(token!==serial||phase!=='briefing')return;beginPlayerTurn();});};document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&phase==='setup'){e.preventDefault();rotate();}});$('voice').onchange=()=>{if(!$('voice').checked)stopVoice();};render();
+$('rotate').onclick=rotate;$('random').onclick=()=>{if(phase==='setup'){friendly=randomFleet();if(mission==='4')resetDocked();render();}};$('deploy').onclick=()=>{if(phase!=='setup'||!friendly.every(u=>u.cells.length===u.size))return;if(mission==='4'&&!advanced.player.dragons.every(d=>d.cell!==null))return;difficulty=$('difficulty').value;phase='briefing';status('Battle stations! Stand by to engage.');stopVoice();say('battle-start');render();const token=serial;afterVoice(()=>{if(token!==serial||phase!=='briefing')return;beginPlayerTurn();});};document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&phase==='setup'){e.preventDefault();rotate();}});$('voice').onchange=()=>{if(!$('voice').checked)stopVoice();};render();
