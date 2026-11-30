@@ -31,7 +31,7 @@ export function targetTree(world,player){
 export function chopTree(world,player,tree){
   if(!tree||(!tree.streamed&&world.trees.get(tree.x+","+tree.y)!==tree))return {ok:false,reason:"No tree in reach."};
   if(tree.protected)return {ok:false,reason:"Boundary trees cannot be cut."};
-  const tool=player.tool;
+  const tool=player.equipment?.item("hatchet")??(player.tool?.toolType==="hatchet"?player.tool:null);
   if(tool?.toolType!=="hatchet"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a hatchet first."};
   if(tree.paidRequired&&player.paidMembership!==true)return {ok:false,reason:"Paid membership required to chop this tree."};
   if((player.skills?.woodcutting?.level??1)<tree.requiredLevel)return {ok:false,reason:"Woodcutting level "+tree.requiredLevel+" required."};
