@@ -762,7 +762,7 @@ function executeAdvanced(actor,mode,i,shape){
  const d=other.dragons.find(d=>d.state==='air'&&d.cell===i);if(d){d.state='lost';const clue=side.dragonClues.findIndex(c=>c.found.join(',')===(d.revealed||[]).join(','));if(clue!==-1)side.dragonClues.splice(clue,1);}
  report=d?'Airborne dragon destroyed.':'Anti-air shot missed.';
  }else if(mode==='scan'){
- const detected=pattern.some(c=>unitAt(target,c)&&!shots.has(c));side.scanAreas.push({cells:pattern,detected});side.scanMarkers.set(i,detected?'detected':'clear');if(!detected)pattern.forEach(c=>side.cleared.add(c));
+ const detected=pattern.some(c=>unitAt(target,c)&&!shots.has(c));side.scanAreas.push({cells:pattern,detected});side.scanMarkers.set(i,detected?'detected':'clear');if(!detected)pattern.forEach(c=>{if(!unitAt(target,c)){side.cleared.add(c);shots.add(c);if(!player)botReports.set(c,'miss');}});
  report=detected?'Enemy detected.':'Scan missed. No enemy detected.';
  }else if(mode==='dragon'){
  const d=side.dragons.find(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));d.state='air';d.cell=i;
