@@ -523,6 +523,34 @@ function loadPreset(index){
 const presetSelect=$('preset-select');
 presets.forEach((preset,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=(i+1)+'. '+preset.name;presetSelect.append(option);});
 $('apply-preset').onclick=()=>loadPreset(Number(presetSelect.value));
+// Original shot-selection logic. Only public shot results and sunk-unit reports are used.
+function chooseBotShot(level, reports, remaining, rng=Math.random){
+ const available=Array.from({length:100},(_,i)=>i).filter(i=>!reports.has(i));
+ if(!available.length)return null;
+ const pick=a=>a[Math.floor(rng()*a.length)];
+ if(level==='easy')return pick(available);
+ const hits=[...reports].filter(([,v])=>v==='hit').map(([i])=>i);
+ const neighbors=i=>[i>=10?i-10:-1,i<90?i+10:-1,i%10?i-1:-1,i%10<9?i+1:-1].filter(j=>j>=0&&!reports.has(j));
+ if(level==='medium'){
+  const targets=[...new Set(hits.flatMap(neighbors))];
+  return pick(targets.length?targets:available);
+ }
+ const scores=Array(100).fill(0);
+ for(const size of remaining)for(let i=0;i<100;i++)for(const vertical of [false,true]){
+  if(vertical?Math.floor(i/10)+size>10:i%10+size>10)continue;
+  const placement=Array.from({length:size},(_,j)=>i+j*(vertical?10:1));
+  if(placement.some(j=>['miss','sunk'].includes(reports.get(j))))continue;
+  const count=placement.filter(j=>reports.get(j)==='hit').length;
+  if(placement.every(j=>reports.has(j)))continue;
+  const weight=hits.length?(count?100**count:0):1;
+  for(const j of placement)if(!reports.has(j))scores[j]+=weight;
+ }
+ const max=Math.max(...available.map(i=>scores[i]));
+ if(!max){const targets=[...new Set(hits.flatMap(neighbors))];return pick(targets.length?targets:available);}
+ return pick(available.filter(i=>scores[i]===max));
+}
+
+let botReports=new Map(),botRemaining=units.map(u=>u[1]),difficulty='easy';
 const unitAt=(f,i)=>f.find(u=>u.cells.includes(i));
 const sunk=(u,s)=>u.cells.length>0&&u.cells.every(c=>s.has(c));
 const defeated=(f,s)=>f.every(u=>sunk(u,s));
@@ -590,7 +618,7 @@ function rotate(){if(phase!=='setup')return;const u=friendly[selected],v=!u.vert
 function preview(i){clearPreview();const u=friendly[selected],ok=fits(friendly,selected,i,u.vertical);for(const c of cells(i,u.size,u.vertical)){if(c>=0&&c<100)$('friendly').querySelector('[data-cell="'+c+'"]')?.classList.add(ok?'preview':'invalid');}}
 function clearPreview(){document.querySelectorAll('.ba-grid .preview,.ba-grid .invalid').forEach(e=>e.classList.remove('preview','invalid'));}
 function board(id,f,shots,own){const root=$(id);root.replaceChildren();for(let row=-1;row<10;row++)for(let col=-1;col<10;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*10+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?phase!=='setup':phase!=='player'||shot;b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(own&&phase==='setup'){b.onclick=()=>{if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?10:1);return !v&&Math.floor(a/10)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>fire(i);root.append(b);}}
-function render(){ $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size);board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
+function render(){ $('difficulty').disabled=['briefing','player','bot'].includes(phase); $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size);board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
 function strike(f,s,i,who){s.add(i);const u=unitAt(f,i);log(who+' '+coord(i)+': '+(u?(sunk(u,s)?u.name+' defeated':'Hit'):'Miss'));return u;}
 function end(won){phase='done';status(won?'Victory! Enemy fleet defeated.':'Defeat. Friendly fleet lost.');stopVoice();say(won?'victory':'defeat');render();}
 function fire(i){
@@ -608,9 +636,10 @@ function fire(i){
   if(token!==serial||phase!=='bot')return;
   timer=setTimeout(()=>{
    if(token!==serial||phase!=='bot')return;
-   const available=Array.from({length:100},(_,j)=>j).filter(j=>!theirs.has(j));
-   const j=available[Math.floor(Math.random()*available.length)];
+   const j=chooseBotShot(difficulty,botReports,botRemaining);
    const result=strike(friendly,theirs,j,'Enemy fired at');
+   botReports.set(j,result?'hit':'miss');
+   if(result&&sunk(result,theirs)){for(const c of result.cells)botReports.set(c,'sunk');botRemaining.splice(botRemaining.indexOf(result.size),1);}
    if(defeated(friendly,theirs)){end(false);return;}
    const lost=result&&sunk(result,theirs);
    status((result?'Enemy hit ':'Enemy missed ')+coord(j)+'. Awaiting combat report.');
@@ -624,6 +653,6 @@ function fire(i){
   },1000);
  });
 }
-$('start').onclick=()=>{clearTimeout(timer);serial++;voiceWaiters=[];stopVoice();friendly=blank();enemy=randomFleet();ours=new Set();theirs=new Set();selected=0;phase='setup';$('log').replaceChildren();presetSelect.selectedIndex=0;status('Deploy your axolotl fleet.');say('mission-01-intro','deploy-fleet');render();};
+$('start').onclick=()=>{clearTimeout(timer);serial++;voiceWaiters=[];stopVoice();friendly=blank();enemy=randomFleet();ours=new Set();theirs=new Set();botReports=new Map();botRemaining=units.map(u=>u[1]);selected=0;phase='setup';$('log').replaceChildren();presetSelect.selectedIndex=0;status('Deploy your axolotl fleet.');say('mission-01-intro','deploy-fleet');render();};
 $('retreat').onclick=()=>{if(!['setup','briefing','player','bot'].includes(phase))return;clearTimeout(timer);serial++;voiceWaiters=[];phase='done';stopVoice();say('retreat');status('Fleet recalled. Mission ended.');render();};
-$('rotate').onclick=rotate;$('random').onclick=()=>{if(phase==='setup'){friendly=randomFleet();render();}};$('deploy').onclick=()=>{if(phase!=='setup'||!friendly.every(u=>u.cells.length===u.size))return;phase='briefing';status('Battle stations! Stand by to engage.');stopVoice();say('battle-start');render();const token=serial;afterVoice(()=>{if(token!==serial||phase!=='briefing')return;phase='player';status('Your turn, Commander. Select a target.');render();});};document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&phase==='setup'){e.preventDefault();rotate();}});$('voice').onchange=()=>{if(!$('voice').checked)stopVoice();};render();
+$('rotate').onclick=rotate;$('random').onclick=()=>{if(phase==='setup'){friendly=randomFleet();render();}};$('deploy').onclick=()=>{if(phase!=='setup'||!friendly.every(u=>u.cells.length===u.size))return;difficulty=$('difficulty').value;phase='briefing';status('Battle stations! Stand by to engage.');stopVoice();say('battle-start');render();const token=serial;afterVoice(()=>{if(token!==serial||phase!=='briefing')return;phase='player';status('Your turn, Commander. Select a target.');render();});};document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&phase==='setup'){e.preventDefault();rotate();}});$('voice').onchange=()=>{if(!$('voice').checked)stopVoice();};render();
