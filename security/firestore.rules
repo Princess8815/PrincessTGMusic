@@ -1023,6 +1023,37 @@ service cloud.firestore {
 
     // Prevent users bypassing the send-per-day limit or the cooldown.
     // This document must be updated with exactly one message in each batch.
+    // Authenticated feedback, staff-only inbox and one submission per minute.
+    match /siteFeedback/{id} {
+      allow read: if isStaff();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid','source','message','createdAt','readAt'])
+        && request.resource.data.uid == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('status','active') == 'active'
+        && request.resource.data.source is string && request.resource.data.source.size() <= 500
+        && request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 3000
+        && request.resource.data.createdAt == request.time && request.resource.data.readAt == null
+        && getAfter(/databases/$(database)/documents/siteFeedbackRate/$(request.auth.uid)).data.feedbackId == id
+        && getAfter(/databases/$(database)/documents/siteFeedbackRate/$(request.auth.uid)).data.lastAt == request.time;
+      allow update: if isStaff() && resource.data.readAt == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+        && request.resource.data.readAt == request.time;
+      allow delete: if false;
+    }
+    match /siteFeedbackRate/{uid} {
+      function validFeedbackRate() {
+        return isOwner(uid) && request.resource.data.keys().hasOnly(['lastAt','feedbackId'])
+          && request.resource.data.lastAt == request.time
+          && request.resource.data.feedbackId is string
+          && getAfter(/databases/$(database)/documents/siteFeedback/$(request.resource.data.feedbackId)).data.uid == uid
+          && getAfter(/databases/$(database)/documents/siteFeedback/$(request.resource.data.feedbackId)).data.createdAt == request.time;
+      }
+      allow get: if isOwner(uid);
+      allow create: if validFeedbackRate();
+      allow update: if validFeedbackRate() && resource.data.lastAt + duration.value(60,'s') <= request.time;
+      allow list, delete: if false;
+    }
     match /siteMailThrottle/{uid} {
       function validRateFields() {
         return request.resource.data.keys().hasOnly([
