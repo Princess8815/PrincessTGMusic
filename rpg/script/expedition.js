@@ -42,7 +42,6 @@ export function sampleTile(gx,gy,player){
  for(const [dx,dy] of dirs){
   const next=biome(x+dx,y+dy);if(!next)continue;
   const edge=dx<0?lx:dx>0?CHUNK-lx:dy<0?ly:CHUNK-ly,along=dx?ly:lx;
-  if(next.memberOnly!==a.memberOnly){const pass=road||next.home||["p","h"].includes(next.terrain)||LODESTONES.some(l=>l.x===next.x&&l.y===next.y);const barrier=boundaryTerrain(edge,along,gx,gy,pass,player?.paidMembership);if(barrier)return barrier;}
   if([a,next].some(z=>{const reason=access(z,player);return reason&&reason!=="Impassable terrain";}))continue;
   const trail=road||next.terrain==="p"||next.terrain==="h"||next.home||LODESTONES.some(l=>l.x===next.x&&l.y===next.y);
   const sway=Math.sin(edge/CHUNK*Math.PI*2)*1.7;
@@ -77,8 +76,25 @@ export function legacyVisual(world,x,y,player){
 export function areaAtGlobal(x,y){
  return areaInfo(Math.floor(toAtlasAxis(x,HOME_X)/CHUNK),Math.floor(toAtlasAxis(y,HOME_Y)/CHUNK));
 }
+// One fence row, on the paid side of every shared boundary. Authored and streamed
+// terrain use exactly the same global tile membership mask.
+export function membershipFence(x,y,player){
+ const a=areaAtGlobal(x+.5,y+.5);if(!a?.memberOnly)return null;
+ const edges=dirs.filter(([dx,dy])=>{const n=areaAtGlobal(x+dx+.5,y+dy+.5);return n&&!n.memberOnly;});
+ if(!edges.length)return null;
+ if(edges.length===1){
+  const [dx,dy]=edges[0],n=areaAtGlobal(x+dx+.5,y+dy+.5);
+  const grove=a.x===50&&a.y===48&&dy===1;
+  const along=dx?toAtlasAxis(y+.5,HOME_Y):toAtlasAxis(x+.5,HOME_X);
+  const road=["p","h"].includes(a.terrain)||["p","h"].includes(n.terrain)||a.home||n.home;
+  const gate=grove?[70,71].includes(x):road&&a.terrain!=="m"&&n.terrain!=="m"&&Math.abs(along%CHUNK-12)<1;
+  if(gate)return player?.paidMembership===true?"?":"!";
+ }
+ return "|";
+}
 export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++)if(biome(ax+i,ay+j)?.terrain==="m")mountain+=(i?fx:1-fx)*(j?fy:1-fy);const h=heightField(gx,gy,mountain);const blend=Math.max(0,Math.min(1,(Math.max(Math.abs(x-42),Math.abs(y+36))-11)/12));return 1+(h-1)*blend;}
 export function globalTile(world,x,y,player){
+ const fence=membershipFence(x,y,player);if(fence)return fence;
  const city=cityTile(x,y);if(city)return city;
  const home=world.tiles[y]?.[x];if(home!==undefined)return home;
  return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),player);
@@ -101,6 +117,7 @@ export class ExpeditionWindow{
   this.updateWindow(player);
  }
  baseTile(x,y){
+  const fence=membershipFence(x,y,this.player);if(fence)return fence;
   const city=cityTile(x,y);if(city)return city;
   const w=this.world,home=w.tiles[y]?.[x];if(home!==undefined)return home;
   const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),ax=Math.floor(gx/CHUNK),ay=Math.floor(gy/CHUNK);
@@ -120,7 +137,7 @@ export class ExpeditionWindow{
  }
  rockTile(){return null;}
  rockAt(x,y){const tile=this.rockTile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
- tile(x,y){const home=this.world.tiles[y]?.[x];if(home!==undefined)return home==="?"&&!this.player.paidMembership?"!":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=null;v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
+ tile(x,y){const fence=membershipFence(x,y,this.player);if(fence)return fence;const home=this.world.tiles[y]?.[x];if(home!==undefined)return ["|","!","?"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=null;v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
  treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
