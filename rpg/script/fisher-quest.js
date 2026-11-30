@@ -1,3 +1,4 @@
+import {dungeonShards} from "./stamina-shards.js";
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
 import {createEnemies} from "./combat.js";
 import {slamHits,IMPACT_MS} from "./boss-slam.js";
@@ -72,7 +73,7 @@ export function collectDungeonLoot(g,id,quantity){
 export function dungeonCapacity(g,id,quantity){return Object.hasOwn(g.world.items,id)&&Number.isSafeInteger(quantity)&&quantity>0?quantity:0;}
 export function clearDungeon(g){
  if(g.dungeonCleared)return;
- g.dungeonCleared=true;if(g.scene.id===DUNGEON_ID){const mode=g.slimeRun?.mode??"easy";g.fisherQuest.highestClear=Math.max(g.fisherQuest.highestClear??0,SLIME_MODES.indexOf(mode)+1);}
+ g.dungeonCleared=true;dungeonShards(g);if(g.scene.id===DUNGEON_ID){const mode=g.slimeRun?.mode??"easy";g.fisherQuest.highestClear=Math.max(g.fisherQuest.highestClear??0,SLIME_MODES.indexOf(mode)+1);}
  const name=g.scene.name,timing=finishDungeonRun(g,g.scene.id,g.dungeonVictoryAt??performance.now());
  // Record rewards actually delivered, including overflow and quest items, before clearing the run.
  for(const d of g.dungeonLoot??[])deliverDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
