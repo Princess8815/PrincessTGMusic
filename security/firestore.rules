@@ -222,6 +222,13 @@ service cloud.firestore {
         && request.resource.data.startedAt == request.time;
     }
 
+    // Exchange escrow and order book are writable only by the trusted backend.
+    match /rpgExchangeOrders/{id} {
+      allow read, write: if false;
+    }
+    match /rpgExchangeBooks/{id} {
+      allow read, write: if false;
+    }
     // Private RPG saves only; no authority over site wallets, memberships or collectibles.
     match /users/{uid}/rpgSaves/{saveId} {
       function validCharacter(c) {
