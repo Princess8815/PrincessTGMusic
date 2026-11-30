@@ -47,7 +47,13 @@ export const LODESTONES=[
  {id:"southern-woods",name:"Southern Woods",x:40,y:80},
  {id:"western-cape",name:"Western Cape",x:12,y:35},
  {id:"pinecrest",name:"Pinecrest",x:30,y:15},
- {id:"amber-coast",name:"Amber Coast",x:85,y:55}
+ {id:"amber-coast",name:"Amber Coast",x:85,y:55},
+ {id:"silverfin",name:"Silverfin City",x:49,y:46,localX:42,localY:-36},
+ {id:"gilded-grove",name:"Gilded Grove",x:50,y:48,localX:72,localY:11},
+ {id:"westbridge",name:"Westbridge Road",x:35,y:49},
+ {id:"northcross",name:"Northcross",x:49,y:40},
+ {id:"southcross",name:"Southcross",x:49,y:60},
+ {id:"greenreach",name:"Greenreach",x:62,y:60}
 ];
 // Broad launch provinces, not narrow single-area corridors. Natural barriers
 // and inherited membership territory still apply.
