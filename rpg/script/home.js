@@ -139,6 +139,7 @@ window.addEventListener("pageshow", event => {
   }
 });
 
+for(const b of document.querySelectorAll("[data-rpg-feedback]"))b.addEventListener("click",()=>import("../../script/site-feedback.js").then(m=>m.openFeedback()));
 applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();
