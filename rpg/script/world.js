@@ -1,4 +1,3 @@
-import {groveBorder} from "./elevation.js";
 import {addNorthernCity} from "./northern-city.js";
 import {undergroundMine} from "./mine-sites.js";
 import {addVillageLife} from "./village-life.js";
@@ -90,7 +89,7 @@ export async function loadWorld({placements=true}={}) {
   for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){
    const edge=x===0||y===0||x===borders[y].length-1||y===borders.length-1;
    const seam=[west-1,west,eastX-1,eastX].includes(x)||[farm.height-1,farm.height,southY-1,southY].includes(y);
-   if(x>=eastX&&y<farm.height){const border=groveBorder(x-eastX,y,east.width,farm.height);if(border){borders[y][x]=border;continue;}if(["T","O","|"].includes(borders[y][x])&&seam)borders[y][x]="G";}
+   if(x>=eastX&&y<farm.height&&["T","O","|","?","!"].includes(borders[y][x])&&(seam||edge))borders[y][x]="G";
    if((edge||seam)&&["T","O","^","|","#"].includes(borders[y][x]))borders[y][x]="G";
    if(edge&&borders[y][x]!=="P"&&borders[y][x]!=="B"){
     const a=areaAtGlobal(x+.5,y+.5);
