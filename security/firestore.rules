@@ -465,7 +465,18 @@ service cloud.firestore {
         let amount = resource.data.balance - request.resource.data.balance;
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance']) && resource.data.balance is int && request.resource.data.balance is int && request.resource.data.balance >= 0 && inventoryUpgradePrice(old) > 0 && amount == inventoryUpgradePrice(old) && after.updatedAt == request.time && after.state.inventory.unlockedSlots == old + 10 && after.state.inventory.unlockedSlots <= 100 && (!exists(path) || get(path).data.revision != after.revision);
       }
-      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgDefeatDebit() || rpgBankDebit() || rpgInventoryDebit());
+      function rpgHomeTeleportDebit() {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+        let after = getAfter(path).data;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+          && resource.data.balance is int && request.resource.data.balance is int
+          && request.resource.data.balance >= 0 && resource.data.balance - request.resource.data.balance == 500
+          && after.updatedAt == request.time && after.state.position.mapId == 'house'
+          && after.state.position.x == 264 && after.state.position.y == 408
+          && after.state.position.get('homeTeleportDebit',0) == 500
+          && (!exists(path) || get(path).data.revision != after.revision);
+      }
+      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgHomeTeleportDebit() || rpgDefeatDebit() || rpgBankDebit() || rpgInventoryDebit());
       allow list, create, delete: if false;
     }
     // END Research & Surveys.
