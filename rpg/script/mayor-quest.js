@@ -17,7 +17,7 @@ export function ratState(raw){
   highestClear:Math.max(stage>=2?1:0,[0,1,2,3].includes(raw?.highestClear)?raw.highestClear:0),
   lastLampAt:Number.isSafeInteger(raw?.lastLampAt)&&raw.lastLampAt>=0?raw.lastLampAt:oldAward?Date.now():0};
 }
-export function lampRemaining(q,now=Date.now()){return Math.max(0,(q.lastLampAt??0)+LAMP_COOLDOWN-now);}
+export function lampRemaining(q,now=Date.now()){return q.lastLampAt?Math.max(0,q.lastLampAt+LAMP_COOLDOWN-now):0;}
 export function canStartCellar(q,mode){return CELLAR_MODES.includes(mode)&&q.stage>=1&&(q.stage===1?mode==="easy":q.stage===3&&CELLAR_MODES.indexOf(mode)<=q.highestClear);}
 
 function scene(id,name,world,tiles,objects,portals,spawn){return {id,name,width:tiles[0].length,height:tiles.length,tileSize:world.tileSize,tiles,objects,portals,spawn,items:world.items,buildings:[],furniture:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},regions:[{id,name,startX:0,endX:tiles[0].length,startY:0,endY:tiles.length}]};}
