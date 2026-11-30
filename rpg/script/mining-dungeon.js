@@ -10,6 +10,7 @@ export function addMiningDungeon(w,farmHeight){
  w.interiors[MINE]=d;w.portals.push({x:9,y:farmHeight+3,target:MINE,label:"Enter Abyssal Mines (Members)"});w.returnPoints[MINE]={x:9,y:farmHeight+4};w.objects.push({id:"abyssal-mine-entrance",type:"sign",x:8,y:farmHeight+3,text:"Abyssal Mines · Members only. Bring a pickaxe and strong equipment."});
 }
 export function resetMiningDungeon(g){const d=g.world.interiors[MINE];d.tiles=[...d.baseTiles];d.objects=[];d.enemies=createEnemies(d,g.world.monsters);d.rocks.clear();d.mineHazards=[];d.minePhase=false;g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);}
+export const ROCK_FALL_COOLDOWN=30000;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function mineDamage(g,n){const p=g.player;p.stats.health=Math.max(0,p.stats.health-n);p.hitDisplay={hit:n,start:performance.now()/1000,unblockable:true};p.damageFlash=performance.now()/1000+.4;g.audio.playEffect("hurt");if(!p.stats.health){g.defeated();return true;}return false;}
 export function mineAttackGuard(g,e,hit,time){
@@ -19,7 +20,7 @@ export function mineAttackGuard(g,e,hit,time){
  return null;
 }
 export function miningRockNear(g){if(g.scene.id!==MINE)return null;const t=g.scene.tileSize;return g.scene.mineHazards?.filter(h=>h.kind==="shield-rock"&&dist(g.player,h)<t*1.35).sort((a,b)=>dist(g.player,a)-dist(g.player,b))[0];}
-export function mineShieldRock(g,h){const p=g.player;if(p.stats.stamina<1){g.notify("Not enough stamina.");return;}p.stats.stamina--;const pick=p.equipment?.item("pickaxe");h.hp-=Math.max(1,pick?.strength??1);g.notify("Shield rock: "+Math.max(0,h.hp)+" HP remaining.");g.audio.playEffect("mine");if(h.hp<=0){g.scene.mineHazards=g.scene.mineHazards.filter(a=>a!==h);const e=g.scene.enemies.find(e=>e.id===h.owner);if(e&&!g.scene.mineHazards.some(a=>["shield-rock","fall"].includes(a.kind)&&a.owner===e.id)){e.shield=false;g.notify("Golem shield shattered!");g.audio.playEffect("rock-break");}}}
+export function mineShieldRock(g,h){const p=g.player;if(p.stats.stamina<1){g.notify("Not enough stamina.");return;}p.stats.stamina--;const pick=p.equipment?.item("pickaxe");h.hp-=Math.max(1,pick?.strength??1);g.notify("Shield rock: "+Math.max(0,h.hp)+" HP remaining.");g.audio.playEffect("mine");if(h.hp<=0){g.scene.mineHazards=g.scene.mineHazards.filter(a=>a!==h);const e=g.scene.enemies.find(e=>e.id===h.owner);if(e&&!g.scene.mineHazards.some(a=>["shield-rock","fall"].includes(a.kind)&&a.owner===e.id)){e.shield=false;e.specialAt=Math.max(e.specialAt??0,(g.combat?.time??0)+ROCK_FALL_COOLDOWN);g.notify("Golem shield shattered!");g.audio.playEffect("rock-break");}}}
 function hazard(d,h){d.mineHazards??=[];d.mineHazards.push(h);}
 function shield(g,e,time){const d=g.scene,t=d.tileSize;e.shield=true;g.notify("Rocks are falling from the ceiling! Mine them to break the shield.");g.audio.playEffect("mine-roar");for(let i=0;i<3;i++){const a=i*Math.PI*2/3;let x=e.x+Math.cos(a)*t*1.6,y=e.y+Math.sin(a)*t*1.6;if(!g.canOccupy(d,x,y,10)){for(let k=1;k<=12;k++){const a2=a+k*Math.PI/6,xx=e.x+Math.cos(a2)*t*1.5,yy=e.y+Math.sin(a2)*t*1.5;if(g.canOccupy(d,xx,yy,10)){x=xx;y=yy;break;}}if(!g.canOccupy(d,x,y,10)){x=e.x;y=e.y;}}hazard(d,{kind:"fall",owner:e.id,x,y,start:time,until:time+1600});}}
 export function miningTick(g,time,dt){
@@ -42,9 +43,9 @@ export function miningSpecial(g,e,time){
   if(kind==="wave"){for(let i=0;i<5;i++){const a=i*Math.PI*2/5,x=p.x+Math.cos(a)*t*1.35,y=p.y+Math.sin(a)*t*1.35;hazard(d,{kind:"pool",x,y,until:time+10000});}}
   return true;
  }
- if(e.shield){if(!d.mineHazards?.some(h=>h.owner===e.id&&["fall","shield-rock"].includes(h.kind)))e.shield=false;return false;}
+ if(e.shield){if(!d.mineHazards?.some(h=>h.owner===e.id&&["fall","shield-rock"].includes(h.kind))){e.shield=false;e.specialAt=time+ROCK_FALL_COOLDOWN;}return false;}
  e.reflecting=e.reflectUntil>time;if(e.reflecting)return true;
- if(!e.specialAt)e.specialAt=time+4500;
+ if(!e.specialAt)e.specialAt=time+(e.monsterId===KING?4500:15000);
  if(time<e.specialAt)return false;
  e.specialAt=time+8500;
  const cycle=e.specialCycle??0;e.specialCycle=cycle+1;
