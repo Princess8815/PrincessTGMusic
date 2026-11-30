@@ -282,7 +282,8 @@ service cloud.firestore {
           && boundedMap(b.stacks,b.capacity);
       }
       function validPrivateQuest(q) {
-        return q is map && q.keys().hasOnly(['stage','kills'])
+        return q is map && q.keys().hasOnly(['stage','kills','highestClear'])
+          && q.get('highestClear',0) in [0,1,2,3]
           && q.stage is int && q.stage >= 0 && q.stage <= 7
           && q.kills is int && q.kills >= 0 && q.kills <= 5;
       }
