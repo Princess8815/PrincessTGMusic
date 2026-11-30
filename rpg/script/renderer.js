@@ -345,6 +345,7 @@ export class WorldRenderer {
     round(c,-w/2,-36,w,19,5,"#182c35e8");c.fillStyle=color;c.fillText(name,0,-26);c.font="bold 17px system-ui";c.fillText(up?"↑":down?"↓":"↗",0,-7);c.restore();
   }
   drawObject(c,world,o,p,time) {
+    if(o.type==="exchange-counter"||o.type==="city-bank"){const {x,y}=p;const color=o.type==="exchange-counter"?"#d7b761":"#8dc3b0";round(c,x-85,y-35,170,65,8,"#8b8579");round(c,x-79,y-30,158,48,6,"#d2c6ae");for(const dx of [-58,0,58]){round(c,x+dx-21,y-32,42,23,4,"#36565c");ellipse(c,x+dx,y-20,9,8,color);}round(c,x-85,y+8,170,18,4,"#76664d");round(c,x-78,y-57,156,21,5,"#273f42");c.font="bold 12px system-ui";c.textAlign="center";c.fillStyle=color;c.fillText(o.name,x,y-42);return;}
     if(o.type==="quest-marker")return;
     if(o.type==="mine-entrance"){const {x,y}=p;round(c,x-22,y-26,44,39,8,"#59534d");round(c,x-15,y-20,30,31,6,"#27252b");line(c,x-19,y+13,x-19,y-24,"#98714d",6);line(c,x+19,y+13,x+19,y-24,"#98714d",6);line(c,x-23,y-24,x+23,y-24,"#98714d",6);return;}
     if(o.type==="mine-decor"){const {x,y}=p;if(o.style===0){line(c,x-16,y+14,x-16,y-25,"#503a28",7);line(c,x+16,y+14,x+16,y-25,"#503a28",7);line(c,x-20,y-25,x+20,y-25,"#876245",8);ellipse(c,x+10,y-18,5,7,"#ffc867");}else if(o.style===1){round(c,x-14,y-11,28,24,3,"#856247");line(c,x-12,y-9,x+12,y+10,"#b58b5f",3);line(c,x+12,y-9,x-12,y+10,"#b58b5f",3);}else{round(c,x-16,y-9,32,19,4,"#4e5357");for(const dx of [-10,10])ellipse(c,x+dx,y+12,5,5,"#292d30");}return;}
