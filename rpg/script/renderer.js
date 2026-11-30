@@ -62,8 +62,9 @@ export class WorldRenderer {
       foreground.push({y:pose?pose.y+8:enemy.y+8,draw:()=>{if(enemy.hp<=0){const age=time-enemy.deathAnim.start,q=Math.max(0,Math.min(1,age/.32));c.save();c.globalAlpha=1-Math.max(0,(age-.85)/.35);c.translate(enemy.x,enemy.y);c.rotate(q*Math.PI/2);c.scale(1,1-q*.25);c.translate(-enemy.x,-enemy.y);this.drawMonster(c,enemy,time,{...player,showMonsterNames:false});c.restore();return;}if(enemy.boss)this.drawBoss(c,enemy,time,player,combatTime,pose);else this.drawMonster(c,enemy,time,player);}});
     }
     foreground.push({y:player.y+9,draw:()=>{if(player.deathAnim){const q=Math.min(1,Math.max(0,(time-player.deathAnim.start)/.85));c.save();c.translate(player.x,player.y);c.rotate(q*Math.PI/2);c.globalAlpha=1-q*.35;this.drawAxolotl(c,0,0,player.facing,0,false,null,player.character);c.restore();return;}const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool,player.character,player.waterSupply?.[player.equipment?.get("watering_can")?.id]??0);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit+(player.hitDisplay.unblockable?"!":""):"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
-    if(world.id==="mining-dungeon")for(const h of world.mineHazards??[]){if(h.kind==="pool"){ellipse(c,h.x,h.y,35,25,"#75c53c88");ellipse(c,h.x,h.y,25,16,"#3b782b88");}else if(h.kind==="shot"){ellipse(c,h.x,h.y,12,12,"#b989f8");ellipse(c,h.x,h.y,6,6,"#fff1ff");}else if(h.kind==="fall"){ellipse(c,h.x,h.y,26,15,"#e58b5355");c.strokeStyle="#ffad61";c.lineWidth=3;c.beginPath();c.arc(h.x,h.y,25,0,Math.PI*2);c.stroke();}else if(h.kind==="shield-rock"){ellipse(c,h.x,h.y,20,15,"#666c76");ellipse(c,h.x-5,h.y-5,12,8,"#b1a396");c.fillStyle="#fff1cf";c.font="12px system-ui";c.fillText(String(h.hp),h.x,h.y-17);}}
+    if(world.id==="mining-dungeon")for(const h of world.mineHazards??[]){if(h.kind==="pool"){ellipse(c,h.x,h.y,35,25,"#75c53c88");ellipse(c,h.x,h.y,25,16,"#3b782b88");}else if(h.kind==="shot"){ellipse(c,h.x,h.y,12,12,"#b989f8");ellipse(c,h.x,h.y,6,6,"#fff1ff");}else if(h.kind==="fall"){const q=Math.max(0,Math.min(1,(combatTime-h.start)/1600));ellipse(c,h.x,h.y,26,15,"#e58b5355");ellipse(c,h.x,h.y-100*(1-q),13,12,"#777e87");c.strokeStyle="#ffad61";c.lineWidth=3;c.beginPath();c.arc(h.x,h.y,25,0,Math.PI*2);c.stroke();}else if(h.kind==="shield-rock"){ellipse(c,h.x,h.y,20,15,"#666c76");ellipse(c,h.x-5,h.y-5,12,8,"#b1a396");c.fillStyle="#fff1cf";c.font="12px system-ui";c.textAlign="center";c.fillText("E · Mine "+h.hp,h.x,h.y-23);c.fillStyle="#23262b";c.fillRect(h.x-17,h.y-17,34,4);c.fillStyle="#edba71";c.fillRect(h.x-17,h.y-17,34*Math.min(1,h.hp/3),4);}}
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
+    for(const portal of world.portals??[]){const p=centerOf(world,portal);if(visible(p.x,p.y))this.drawPortalMarker(c,world,portal,p,time);}
     c.restore();if(weather)this.drawWeather(c,w,h,time,weather);
   }
   drawWeather(c,w,h,time,weather){
@@ -336,6 +337,12 @@ export class WorldRenderer {
     round(c,mid-29,base-5,58,10,3,"#baa18a");
     // Door nameplate aligns with the exterior portal.
     round(c,mid-60,y+52,120,17,4,"#8c674e");c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff0cf";c.fillText(b.label,mid,y+60.5);
+  }
+  drawPortalMarker(c,world,portal,p,time){
+    const label=portal.label??"Exit",down=/down|enter/i.test(label),up=/up/i.test(label),color=up?"#ffd47c":down?"#86ceff":"#a1f0a6";
+    c.save();c.translate(p.x,p.y);c.strokeStyle=color;c.lineWidth=2.5;c.globalAlpha=.8+.2*Math.sin(time*3);c.beginPath();c.ellipse(0,8,19,10,0,0,Math.PI*2);c.stroke();c.globalAlpha=1;
+    c.font="bold 11px system-ui";c.textAlign="center";c.textBaseline="middle";const name=label.replace(/ \(Members\)$/,""),w=c.measureText(name).width+14;
+    round(c,-w/2,-36,w,19,5,"#182c35e8");c.fillStyle=color;c.fillText(name,0,-26);c.font="bold 17px system-ui";c.fillText(up?"↑":down?"↓":"↗",0,-7);c.restore();
   }
   drawObject(c,world,o,p,time) {
     if(o.type==="quest-marker")return;
