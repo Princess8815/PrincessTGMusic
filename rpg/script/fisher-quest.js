@@ -1,4 +1,4 @@
-import {enterDungeonRun} from "./dungeon-tutorial.js";
+import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
 import {createEnemies} from "./combat.js";
 import {slamHits,IMPACT_MS} from "./boss-slam.js";
 import {isQuestItem} from "./item-stacking.js";
@@ -26,11 +26,11 @@ export function openSlimeEntrance(g){
  const q=g.fisherQuest;
  if(q.stage!==7&&(q.stage!==3||g.inventory.count("broken_fishing_rod")||g.inventory.count("repaired_fishing_rod")||g.dungeonRewards?.broken_fishing_rod||q.highestClear)){g.notify("Speak to Old Fin to continue the quest.");return;}
  if(g.combat.hostile())return;
- const enter=mode=>{if(mode==="explore"?q.stage!==7:!slimeCanEnter(q,mode))return;resetDungeon(g,mode);g.combat.stop();const d=moveThroughPortal(g.world,g.player,{target:DUNGEON_ID});g.clearKeys();g.location.textContent=d.name;g.audio.playEffect("interact");if(d.dungeon)enterDungeonRun(g,d);};
+ const enter=mode=>{if(mode==="explore"?q.stage!==7:!slimeCanEnter(q,mode))return;if(!payDungeonEntry(g))return;resetDungeon(g,mode);g.combat.stop();const d=moveThroughPortal(g.world,g.player,{target:DUNGEON_ID});g.clearKeys();g.location.textContent=d.name;g.audio.playEffect("interact");if(d.dungeon)enterDungeonRun(g,d);};
  if(q.stage===3){enter("easy");return;}
  const h=g.servicesHUD;if(!h.open({name:"Slime Burrow",heading:"Choose how to enter",empty:""},"slime-selection"))return;
  h.content.replaceChildren();
- for(const mode of ["explore",...SLIME_MODES]){const b=document.createElement("button");b.type="button";b.className="cellar-mode";b.textContent=mode==="explore"?"Explore Slime Burrow":mode[0].toUpperCase()+mode.slice(1);b.disabled=mode!=="explore"&&!slimeCanEnter(q,mode);if(b.disabled)b.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";b.onclick=()=>{h.close();enter(mode);};h.content.append(b);}
+ for(const mode of ["explore",...SLIME_MODES]){const b=document.createElement("button");b.type="button";b.className="cellar-mode";b.textContent=mode==="explore"?"Explore Slime Burrow":mode[0].toUpperCase()+mode.slice(1);b.disabled=mode!=="explore"&&!slimeCanEnter(q,mode);if(b.disabled)b.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";b.textContent+=" · 10 stamina";b.onclick=()=>{h.close();enter(mode);};h.content.append(b);}
 }
 export function queueDungeonReward(g,id,quantity){
  if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(quantity)||quantity<1)return false;
