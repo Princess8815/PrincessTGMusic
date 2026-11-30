@@ -813,14 +813,14 @@ async function advancedSpeech(actor,mode,i,result,token){
  if(!$('voice').checked)return;
  try{
   const lines=advancedLines(actor,mode,i,result);
-  for(const line of lines){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak(line,{gap:0.025});}
+  for(const [index,line] of lines.entries()){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak(line,{gap:0.005,rate:1.04});if(index<lines.length-1)await new Promise(resolve=>setTimeout(resolve,220));}
   $('voice-status').textContent='Commander voice: shared indexed recordings';
  }catch(e){$('voice-status').textContent='Indexed voice unavailable: '+e.message;}
 }
 async function reportAdvanced(actor,mode,i,result,token){
  if(!$('voice').checked)return;
  let timeout;
- const duration=Math.min(26000,Math.max(4000,advancedLines(actor,mode,i,result).join(' ').split(/\s+/).length*900+1500));
+ const duration=Math.min(45000,Math.max(4000,advancedLines(actor,mode,i,result).join(' ').split(/\s+/).length*1100+2000));
  try{await Promise.race([advancedSpeech(actor,mode,i,result,token),new Promise(resolve=>{timeout=setTimeout(()=>{if(token===serial)PTGVoice.stop();resolve();},duration);})]);}finally{clearTimeout(timeout);}
 }
 async function advancedFire(i){
@@ -831,7 +831,7 @@ async function advancedFire(i){
  if(defeated(enemy,ours)){end(true);return;}
  if(mode==='scan'){void advancedSpeech('player',mode,i,result,token);}else await reportAdvanced('player',mode,i,result,token);
  if(token!==serial||phase!=='player-report')return;
- phase='bot';status((mode==='scan'?result.report+' ':'')+'Enemy turn. Targeting locked.');render();timer=setTimeout(()=>advancedBot(token),650);
+ phase='bot';status((mode==='scan'?result.report+' ':'')+'Enemy turn. Targeting locked.');render();timer=setTimeout(()=>advancedBot(token),1000);
 }
 function chooseAdvanced(){
  const side=advanced.bot,available=Array.from({length:total()},(_,i)=>i).filter(i=>!theirs.has(i));
@@ -861,7 +861,8 @@ async function advancedBot(token){
  if(token!==serial||phase!=='bot')return;
  const [mode,i,shape]=chooseAdvanced(),result=executeAdvanced('bot',mode,i,shape);render();
  if(defeated(friendly,theirs)){end(false);return;}
- if(result){if(mode==='scan')void advancedSpeech('bot',mode,i,result,token);else await reportAdvanced('bot',mode,i,result,token);}
+ if(result)await reportAdvanced('bot',mode,i,result,token);
+ await new Promise(resolve=>setTimeout(resolve,900));
  if(token!==serial||phase!=='bot')return;beginPlayerTurn();
 }
 
