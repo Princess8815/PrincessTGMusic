@@ -43,7 +43,7 @@ export function miningSpecial(g,e,time){
   return true;
  }
  if(e.shield)return true;
- if(e.reflectUntil>time)return true;
+ e.reflecting=e.reflectUntil>time;if(e.reflecting)return true;
  if(!e.specialAt)e.specialAt=time+4500;
  if(time<e.specialAt)return false;
  e.specialAt=time+8500;
@@ -52,7 +52,7 @@ export function miningSpecial(g,e,time){
  const tier=oreIds.findIndex(id=>e.monsterId===id+"_golem");if(tier<0)return false;
  const kind=cycle%(tier+1);
  if(kind===0){shield(g,e,time);return true;}
- if(kind===1){e.reflectUntil=time+3500;g.notify("REFLECT! Stop attacking the glowing golem!");g.audio.playEffect("mine-roar");return true;}
+ if(kind===1){e.reflectUntil=time+3500;e.reflecting=true;g.notify("REFLECT! Stop attacking the glowing golem!");g.audio.playEffect("mine-roar");return true;}
  e.cast={kind:"slam",until:time+2000};g.notify("Titanium Golem raises its arms! Get out of melee range!");g.audio.playEffect("mine-roar");return true;
 }
 export function miningKill(g,e){
