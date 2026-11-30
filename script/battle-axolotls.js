@@ -644,8 +644,8 @@ function place(i){if(phase!=='setup')return;const u=friendly[selected];if(!fits(
 function rotate(){if(phase!=='setup')return;const u=friendly[selected],v=!u.vertical;if(u.cells.length&&!fits(friendly,selected,u.cells[0],v)){status('No room to rotate here. Move the unit first.');return;}u.vertical=v;if(u.cells.length)u.cells=cells(u.cells[0],u.size,v);if(mission==='4'&&selected===0)resetDocked();render();}
 function preview(i){clearPreview();const u=friendly[selected],ok=fits(friendly,selected,i,u.vertical);for(const c of cells(i,u.size,u.vertical)){if(c>=0&&c<total())$('friendly').querySelector('[data-cell="'+c+'"]')?.classList.add(ok?'preview':'invalid');}}
 function clearPreview(){document.querySelectorAll('.ba-grid .preview,.ba-grid .invalid').forEach(e=>e.classList.remove('preview','invalid'));}
-function board(id,f,shots,own){const root=$(id);root.style.gridTemplateColumns='repeat('+(cols+1)+',minmax(0,1fr))';root.replaceChildren();for(let row=-1;row<rows;row++)for(let col=-1;col<cols;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*cols+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?phase!=='setup':phase!=='player'||(mission==='4'? !validAdvancedTarget(i):shot);b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(mission==='4'&&own){const d=advanced.player.dragons.find(d=>d.cell===i&&d.state!=='lost');if(d){const marker=document.createElement('span');marker.className='ba-dragon';marker.textContent=d.state==='air'?'🐉':'♞';b.append(marker);}if(phase==='setup'&&placingDragon&&u===friendly[0])b.classList.add('dragon-placement');}if(mission==='4'&&!own&&advanced.player.intel.has(i)&&!shot)b.classList.add('recon-hit');if(own&&phase==='setup'){b.onclick=()=>{if(mission==='4'&&placingDragon){placeDragon(i);return;}if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?cols:1);return !v&&Math.floor(a/cols)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>mission==='4'?advancedFire(i):fire(i);root.append(b);}}
-function render(){ renderAdvanced(); $('mission').disabled=['setup','briefing','player','player-report','bot'].includes(phase); $('salvo-count').hidden=['1','4'].includes(mission)||!['player','player-report','bot'].includes(phase); $('salvo-count').textContent=mission==='3'?(phase==='bot'?'Enemy':'Your')+' hit streak: '+hitStreak+' • '+(shotsLeft?'Hit to continue':'Turn ending'):(phase==='bot'?'Enemy salvo':'Your salvo')+': '+shotsLeft+' / '+turnBudget+' shots remaining'; $('difficulty').disabled=['briefing','player','player-report','bot'].includes(phase); $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','player-report','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size)||(mission==='4'&&!advanced.player.dragons.every(d=>d.cell!==null));board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
+function board(id,f,shots,own){const root=$(id);root.style.gridTemplateColumns='repeat('+(cols+1)+',minmax(0,1fr))';root.classList.toggle('wide-grid',cols===14);root.replaceChildren();for(let row=-1;row<rows;row++)for(let col=-1;col<cols;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*cols+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?phase!=='setup':phase!=='player'||(mission==='4'? !validAdvancedTarget(i):shot);b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(mission==='4'&&own){const d=advanced.player.dragons.find(d=>d.cell===i&&d.state!=='lost');if(d){const marker=document.createElement('span');marker.className='ba-dragon';marker.textContent=d.state==='air'?'🐉':'♞';b.append(marker);}if(phase==='setup'&&placingDragon&&u===friendly[0])b.classList.add('dragon-placement');}if(mission==='4'&&!own&&advanced.player.intel.has(i)&&!shot)b.classList.add('recon-hit');if(own&&phase==='setup'){b.onclick=()=>{if(mission==='4'&&placingDragon){placeDragon(i);return;}if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?cols:1);return !v&&Math.floor(a/cols)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>mission==='4'?advancedFire(i):fire(i);root.append(b);}}
+function render(){ renderAdvanced(); $('mission').disabled=['setup','briefing','player','player-report','bot'].includes(phase); $('salvo-count').hidden=['1','4'].includes(mission)||!['player','player-report','bot'].includes(phase); $('salvo-count').textContent=mission==='3'?(phase==='bot'?'Enemy':'Your')+' hit streak: '+hitStreak+' • '+(shotsLeft?'Hit to continue':'Turn ending'):(phase==='bot'?'Enemy salvo':'Your salvo')+': '+shotsLeft+' / '+turnBudget+' shots remaining'; $('difficulty').disabled=['briefing','player','player-report','bot'].includes(phase); $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','player-report','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+(mission==='4'?' ('+roles[k]+')':'')+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size)||(mission==='4'&&!advanced.player.dragons.every(d=>d.cell!==null));board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
 function strike(f,s,i,who){s.add(i);const u=unitAt(f,i);log(who+' '+coord(i)+': '+(u?(sunk(u,s)?u.name+' defeated':'Hit'):'Miss'));return u;}
 function end(won){phase='done';status(won?'Victory! Enemy fleet defeated.':'Defeat. Friendly fleet lost.');stopVoice();say(won?'victory':'defeat');render();}
 function fire(i){
@@ -698,7 +698,7 @@ function scheduleBotShot(token){
 
 // Mission 4: all actions consume one turn; weapons belong to surviving units.
 const roles=['Aircraft carrier','Battleship','Submarine','Destroyer','Patrol boat'];
-const makeSide=()=>({ammo:[2,1,2,2,0],dragons:[{state:'dock',cell:null},{state:'dock',cell:null}],intel:new Set(),cleared:new Set(),scanAreas:[],lastScan:-10,turn:0});
+const makeSide=()=>({ammo:[2,1,2,2,0],dragons:[{state:'dock',cell:null},{state:'dock',cell:null}],intel:new Set(),cleared:new Set(),scanAreas:[],dragonClues:[],lastScan:-10,turn:0});
 let advanced={player:makeSide(),bot:makeSide()},placingDragon=false;
 function resetAdvanced(){advanced={player:makeSide(),bot:makeSide()};placingDragon=false;$('advanced-action').value='shot';}
 function resetDocked(){advanced.player.dragons.forEach(d=>{d.cell=null;d.state='dock';});placingDragon=false;}
@@ -756,14 +756,14 @@ function executeAdvanced(actor,mode,i,shape){
  side.turn++;
  const pattern=area(i,mode,shape),hits=[],misses=[],destroyed=[];let report='';
  if(mode==='air'){
- const d=other.dragons.find(d=>d.state==='air'&&d.cell===i);if(d)d.state='lost';
+ const d=other.dragons.find(d=>d.state==='air'&&d.cell===i);if(d){d.state='lost';const clue=side.dragonClues.findIndex(c=>c.found.join(',')===(d.revealed||[]).join(','));if(clue!==-1)side.dragonClues.splice(clue,1);}
  report=d?'Airborne dragon destroyed.':'Anti-air shot missed.';
  }else if(mode==='scan'){
  const detected=pattern.some(c=>unitAt(target,c)&&!shots.has(c));side.scanAreas.push({cells:pattern,detected});if(!detected)pattern.forEach(c=>side.cleared.add(c));
  report=detected?'Enemy detected in scan area.':'Scan clear. No enemy detected.';
  }else if(mode==='dragon'){
  const d=side.dragons.find(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));d.state='air';d.cell=i;
- const found=pattern.filter(c=>unitAt(target,c)&&!shots.has(c));found.forEach(c=>side.intel.add(c));d.revealed=found;
+ const found=pattern.filter(c=>unitAt(target,c)&&!shots.has(c));found.forEach(c=>side.intel.add(c));d.revealed=found;other.dragonClues.push({found:[...found]});
  report=found.length?'Dragon reconnaissance: '+found.map(coord).join(', '):'Dragon reconnaissance: no contacts.';
  }else{
  for(const c of pattern){
@@ -781,22 +781,23 @@ function executeAdvanced(actor,mode,i,shape){
  if(!player){for(const c of [...hits,...misses])botReports.set(c,hits.includes(c)?'hit':'miss');for(const u of target)if(sunk(u,shots))for(const c of u.cells)botReports.set(c,'sunk');botRemaining=target.filter(u=>!sunk(u,shots)).map(u=>u.size);}
  }
  log((player?'You: ':'Enemy: ')+modes[mode]+' at '+coord(i)+'. '+report);status(report);
- return {hits,misses,report,found:mode==='dragon'?side.dragons.find(d=>d.state==='air'&&d.cell===i)?.revealed||[]:[]};
+ return {hits,misses,report,airHit:mode==='air'&&report==='Airborne dragon destroyed.',found:mode==='dragon'?side.dragons.find(d=>d.state==='air'&&d.cell===i)?.revealed||[]:[]};
 }
 async function advancedSpeech(actor,mode,i,result,token){
  if(!$('voice').checked)return;
  try{
  await PTGVoice.speak((actor==='player'?'firing at ':'incoming fire at ')+coord(i),{gap:0.025});
  if(token!==serial||!$('voice').checked)return;
- if(result.hits.length){for(const c of result.hits){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak('direct hit at '+coord(c));}}
- else if(['shot','torpedo','destroyer','battle','carrier','air'].includes(mode))await PTGVoice.speak('miss at '+coord(i));
+ if(result.airHit)await PTGVoice.speak('direct hit at '+coord(i));
+ else if(result.hits.length){for(const c of result.hits){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak('direct hit at '+coord(c));}}
+ else if(['shot','torpedo','destroyer','battle','carrier','air'].includes(mode))await PTGVoice.speak('miss at '+coord(mode==='torpedo'?(result.misses.at(-1)??i):i));
  else if(mode==='dragon')for(const c of result.found){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak(coord(c));}
  }catch(e){$('voice-status').textContent='Indexed voice unavailable: '+e.message;}
 }
 async function advancedFire(i){
  if(phase!=='player'||!validAdvancedTarget(i))return;
  phase='player-report';const token=serial,mode=$('advanced-action').value,shape=$('advanced-shape').value;
- const result=executeAdvanced('player',mode,i,shape);render();
+ const result=executeAdvanced('player',mode,i,shape);render();if(!result){beginPlayerTurn();return;}
  if(defeated(enemy,ours)){end(true);return;}
  await advancedSpeech('player',mode,i,result,token);
  if(token!==serial||phase!=='player-report')return;
@@ -806,10 +807,10 @@ function chooseAdvanced(){
  const side=advanced.bot,available=Array.from({length:total()},(_,i)=>i).filter(i=>!theirs.has(i));
  const known=[...side.intel].filter(i=>!theirs.has(i)),hits=[...botReports].filter(([,v])=>v==='hit').map(([i])=>i);
  const pick=a=>a[Math.floor(Math.random()*a.length)];
- const airborne=advanced.player.dragons.filter(d=>d.state==='air'&&d.revealed?.length);
+ const airborne=side.dragonClues.filter(d=>d.found.length);
  // Public reconnaissance results constrain possible dragon centers, never inspect hidden location.
  if(airborne.length&&Math.random()<.18){
- const hints=airborne.flatMap(d=>d.revealed),candidates=Array.from({length:total()},(_,i)=>i).filter(i=>hints.some(c=>area(i,'dragon','x').includes(c)||area(i,'dragon','plus').includes(c)));
+ const hints=airborne.flatMap(d=>d.found),candidates=Array.from({length:total()},(_,i)=>i).filter(i=>hints.some(c=>area(i,'dragon','x').includes(c)||area(i,'dragon','plus').includes(c)));
  if(candidates.length)return ['air',pick(candidates),'plus'];
  }
  const target=known.length?pick(known):chooseBotShot(difficulty==='easy'?'medium':difficulty,botReports,botRemaining);
