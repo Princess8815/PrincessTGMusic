@@ -24,7 +24,7 @@ export function captureSave(game){
     shopPurchases:{...game.shopPurchases},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
-    inventory:{slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
+    inventory:{coins:i.coins,slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
     equipment:structuredClone(p.equipment.slots),activeTool:tools.currentType??"sword",
     trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})).concat([...w.streamTreeDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
@@ -54,9 +54,10 @@ export function restoreSave(game,state){
   p.stats.health=bounded(state.stats?.health,0,p.stats.maxHealth,p.stats.health);
   p.stats.stamina=bounded(state.stats?.stamina,0,p.stats.maxStamina,p.stats.stamina);
   if(validCapacity(state.inventory?.unlockedSlots))i.unlockedSlots=state.inventory.unlockedSlots;
+  i.coins=Number.isSafeInteger(state.inventory?.coins)?Math.max(0,Math.min(1000000000,state.inventory.coins)):0;
   if(Array.isArray(state.inventory?.slots))for(let index=0;index<i.unlockedSlots;index++){
     const slot=state.inventory.slots[index];
-    if(slot&&Object.hasOwn(w.items,slot.id)&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=9999){const qty=Math.min(slot.quantity,i.stackLimit(slot.id));i.slots[index]={id:slot.id,quantity:qty};const excess=slot.quantity-qty;if(excess)queueDungeonReward(game,slot.id,excess);}
+    if(slot&&Object.hasOwn(w.items,slot.id)&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=9999){if(slot.id==="coin"){i.coins+=slot.quantity;continue;}const qty=Math.min(slot.quantity,i.stackLimit(slot.id));i.slots[index]={id:slot.id,quantity:qty};const excess=slot.quantity-qty;if(excess)queueDungeonReward(game,slot.id,excess);}
   }
   if(Number.isInteger(state.inventory?.selected)&&state.inventory.selected>=0&&state.inventory.selected<10)i.selected=i.inspected=state.inventory.selected;
   for(const [slot,entry] of Object.entries(state.equipment??{})){if(!Object.hasOwn(p.equipment.slots,slot))continue;if(entry===null)p.equipment.slots[slot]=null;else if(entry&&p.equipment.accepts(slot,entry.id,entry.quantity))p.equipment.slots[slot]={id:entry.id,quantity:entry.quantity};}
