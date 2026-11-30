@@ -23,6 +23,7 @@ export function scatterHomeTrees(world){
   if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>["P","B","?","!","|"].includes(rows[y+dy]?.[x+dx])))continue;
   const region=world.regions.find(r=>x>=r.startX&&x<r.endX&&y>=r.startY&&y<r.endY);
   if(region&&[region.startX,region.endX-1].includes(x)||region&&[region.startY,region.endY-1].includes(y))continue;
+  if(region?.id==="mines")continue;
   if(region?.id==="village"&&x>=world.legacyOffsetX+3&&x<=world.legacyOffsetX+7&&y>=farm.endY+3&&y<=farm.endY+7)continue;
   const water=[-2,-1,0,1,2].some(d=>rows[y+d]?.[x]==="W"||rows[y]?.[x+d]==="W");
   const id=woodlandSpecies(x,y,rows[y][x],water,region?.id==="fernwood"?5:region?.id==="moonmere"?4:1,region?.id==="fernwood");
