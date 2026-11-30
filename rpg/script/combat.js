@@ -38,10 +38,12 @@ export class Combat{
  stop(){this.target=null;this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
  clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
- nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(e.hp>0&&dist<=d){best=e;d=dist;}}return best;}
- engage(enemy=this.target??this.nearest()){
-  const g=this.game,p=g.player;if(!enemy||enemy.hp<=0)return false;
-  if(!p.equipment.item("sword")||g.tools.currentType!=="sword"){g.notify("Switch to your equipped weapon first.");return true;}
+ targetable(e){const g=this.game;return e?.hp>0&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
+ nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
+ preferredTarget(){const e=this.target,g=this.game,p=g.player;return this.targetable(e)&&distance(e,p)<=combatProfile(p,p.combatStyle).range&&attackPathClear(g.scene,p,e,g.canOccupy)?e:this.nearest();}
+ engage(enemy=this.preferredTarget()){
+  const g=this.game,p=g.player;if(!this.targetable(enemy)){if(this.target&&!this.targetable(this.target))this.stop();return false;}
+  if(!p.equipment.item("sword")){g.notify("Equip a weapon first.");return true;}
   if(this.target!==enemy){if(distance(p,enemy)>combatProfile(p,p.combatStyle).range)return false;g.workQueue.cancel("");this.target=enemy;if(!enemy.dummy){if(!enemy.alert)enemy.attackAt=this.time+enemy.def.cooldown;enemy.alert=true;enemy.regenCarry=0;enemy.returning=false;}this.hud.hidden=false;}
   if(this.manual){const reason=this.tryAttack(enemy);if(reason)g.notify(reason);}
   return true;
@@ -50,7 +52,7 @@ export class Combat{
   const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);
   if(!e||e.hp<=0||!(g.scene.enemies??[]).includes(e))return "No target.";
   if(e.jump)return "Giant Slime is in the air. Dodge the slam.";
-   if(g.tools.currentType!=="sword"||!p.equipment.item("sword"))return "Equip your weapon.";
+   if(!p.equipment.item("sword"))return "Equip your weapon.";
   if(distance(p,e)>profile.range)return "Target is out of range.";
   if(!attackPathClear(g.scene,p,e,g.canOccupy))return "Attack path is blocked.";
   if(this.time<this.nextAttack)return "Weapon is cooling down.";
@@ -58,7 +60,7 @@ export class Combat{
   this.lastCooldown=profile.cooldown;this.nextAttack=this.time+profile.cooldown;
   const rolled=rollHit(profile.accuracy,e.def.defense+equipmentBonus(e.def,"equipmentDefense"),profile.maxHit),hit=e.dummy?rolled:Math.min(e.hp,rolled);
   const guard=mineAttackGuard(g,e,rolled,this.time);if(guard){if(!e.shield)g.notify(guard);return guard;}
-  g.audio.playEffect(hit?"hit":"miss");if(hit&&e.def.appearance==="rat"&&e.hp>hit)g.audio.playEffect("rat-squeak");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
+  g.audio.playEffect(hit?"hit":"miss");if(hit&&e.def.appearance==="rat"&&e.hp>hit)g.audio.playEffect("rat-squeak");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={tool:p.equipment.item("sword"),start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
   if(e.hp<=0){e.deathAnim={start:now};g.audio.playEffect(e.def.appearance==="rat"?"rat-death":"monster-death");e.respawn=g.scene.dungeon?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&g.scene.enemies.every(other=>!other.boss||other.hp<=0)){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
@@ -71,7 +73,7 @@ export class Combat{
   for(const s of [g.world,...Object.values(g.world.interiors??{})])if(s!==scene)for(const e of s.enemies??[])regenerateMonster(e,dt);
   if(this.time>=(this.nextLootPrune??0)){this.nextLootPrune=this.time+1000;for(const s of [g.world,...Object.values(g.world.interiors??{})])pruneLoot(s,this.time);}
 
-  if(this.target&&(!enemies.includes(this.target)||this.target.hp<=0||(this.target.dummy&&(distance(p,this.target)>profile.range+48||enemies.some(e=>!e.dummy&&e.alert)))))this.stop();
+  if(this.target&&(!enemies.includes(this.target)||!this.targetable(this.target)||(this.target.dummy&&(distance(p,this.target)>profile.range+48||enemies.some(e=>!e.dummy&&e.alert)))))this.stop();
   for(const e of enemies){
    if(e.dummy)continue;
    if(e.hp<=0){if(this.time>=e.respawn){e.deathAnim=null;e.hp=e.maxHp;e.regenCarry=0;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;}continue;}
@@ -84,11 +86,13 @@ export class Combat{
     if(scene.id===MINE&&miningSpecial(g,e,this.time)){if(g.dying)return;continue;}
     if(scene.id!==MINE&&e.monsterId!=="rat_king"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
     if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
-    if(!this.target&&!this.manual&&g.tools.currentType==="sword"&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
+    if(!this.target&&!this.manual&&this.targetable(e)&&distance(e,p)<=profile.range&&attackPathClear(scene,p,e,canOccupy)&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
     const d=distance(e,p);if(d>38)stepToward(e,p.x,p.y,Math.min(d-38,dt*e.def.speed),scene,canOccupy);
     if(distance(e,p)<=48&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){e.attackAt=this.time+e.def.cooldown;e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=damageTaken(profile,style,Math.random,e.def);g.audio.playEffect(hit?"hurt":"miss");if(e.def.appearance==="rat")g.audio.playEffect("rat-squeak");p.stats.health=Math.max(0,p.stats.health-hit);const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
    }else{const phase=this.time/1000+e.homeX/48;stepToward(e,e.homeX+Math.sin(phase*.55)*25,e.homeY+Math.cos(phase*.43)*25,dt*Math.min(26,e.def.speed),scene,canOccupy);}
   }
+  if(this.target&&!this.targetable(this.target))this.stop();
+  if(!this.manual&&(!this.target||distance(p,this.target)>profile.range)){const next=this.nearest();if(next&&next!==this.target&&!next.dummy&&p.equipment.item("sword"))this.engage(next);}
   const e=this.target;if(!e)return;
   if(g.dying||g.dungeonVictoryPending)return;
   const reason=this.manual?"Manual attacks: press your interact key":this.tryAttack(e);
