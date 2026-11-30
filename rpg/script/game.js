@@ -1,4 +1,4 @@
-import {CELLAR,HALL,ratTalk,resetRatCellar,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
+import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js";
@@ -308,7 +308,7 @@ export class VillageGame {
     this.workQueue.cancel("Production stopped.");
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
     if(portal){
-      if(portal.target===CELLAR){if(!this.ratQuest?.stage){this.notify("Speak to Mayor Maribel first.");return;}if(this.ratQuest.stage===3){this.notify("Medium cellar unlocked; coming in a future update. Easy remains available.");}resetRatCellar(this);}
+      if(portal.target===CELLAR){openCellarEntrance(this);return;}
       if(portal.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))return;
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
@@ -374,7 +374,7 @@ export class VillageGame {
     }
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
-    if(["dirt","fire","quest-marker","cellar-stairs","rat-door","rat-key","rat-puzzle"].includes(object.type))return;
+    if(["dirt","fire","quest-marker","cellar-stairs","rat-door","rat-key","rat-puzzle","cellar-debris"].includes(object.type))return;
     this.collectObject(object);
   }
   collectObject(object){
