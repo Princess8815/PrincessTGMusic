@@ -114,6 +114,7 @@ document.getElementById("options-dialog").addEventListener("close", () => {
 });
 document.getElementById("exit-game").addEventListener("click", () => game.leave());
 document.getElementById("retry-game").addEventListener("click", () => game.enter());
+document.getElementById("changelog-button").addEventListener("click", () => openDialog("changelog-dialog"));
 document.getElementById("options-button").addEventListener("click", () => openDialog("options-dialog"));
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close());
