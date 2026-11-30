@@ -138,3 +138,5 @@ main>.ptg-public-test-banner{width:100%;max-width:970px;margin:24px auto;min-wid
 
 /* Game development status */
 .game-beta{display:inline-block;vertical-align:middle;margin-inline-start:.35em;border:1px solid #d6b36e;border-radius:5px;background:#f5d899!important;color:#352b1e!important;font:700 .72rem/1.2 system-ui,sans-serif!important;letter-spacing:.025em;padding:.2em .45em;white-space:nowrap;text-transform:none;text-shadow:none;}
+
+.ptg-unread-flash{outline:2px solid #e4b85b;animation:ptg-unread-pulse 1.6s ease-in-out infinite}@keyframes ptg-unread-pulse{50%{box-shadow:0 0 12px #e4b85b;background-color:#6f542e}}@media(prefers-reduced-motion:reduce){.ptg-unread-flash{animation:none}}.ptg-feedback-banner{display:block;padding:12px;text-align:center;background:#705324;color:white;font-weight:bold}.ptg-feedback-button{width:100%;cursor:pointer;text-align:left}.ptg-feedback-dialog{max-width:min(92vw,560px);background:#182b32;color:#f8ebd1;border:1px solid #b89a64;border-radius:12px;padding:20px}.ptg-feedback-dialog textarea{box-sizing:border-box;width:100%;padding:10px}.ptg-feedback-dialog button{margin:8px;padding:8px 14px}
