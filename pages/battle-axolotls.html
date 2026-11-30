@@ -44,9 +44,10 @@
 <section id="advanced-panel" hidden>
 <div id="dragon-setup" hidden><button id="place-dragon" type="button">Place two dragons</button> <span id="dragon-setup-count"></span></div>
 <div id="advanced-controls" hidden>
-<div class="ba-action-buttons"><button id="action-shot" type="button">Normal shot</button><button id="action-scan" type="button">Scan</button><button id="action-air" type="button">Anti-dragon</button><button id="action-dragon" type="button">Launch dragon</button></div>
+<div class="ba-action-buttons"><button id="action-shot" type="button">Normal shot</button><button id="action-scan" type="button">Scan</button><button id="action-air" type="button">Anti-dragon</button><button id="action-dragon" type="button">Fly dragon</button></div>
 <p>Click a surviving friendly ship to select its missile or torpedo. Selected: <strong id="selected-action">Normal shot</strong></p>
 <select id="advanced-action" hidden aria-hidden="true" tabindex="-1"><option value="shot">Normal shot</option><option value="destroyer">Destroyer missile</option><option value="torpedo">Submarine torpedo</option><option value="scan">Submarine scan</option><option value="battle">Battleship missile</option><option value="carrier">Carrier missile</option><option value="dragon">Launch dragon</option><option value="air">Anti-air shot</option></select>
+<label id="dragon-select-label" for="dragon-select" hidden>Dragon</label><select id="dragon-select" hidden><option value="0">Dragon 1</option><option value="1">Dragon 2</option></select>
 <label id="advanced-shape-label" for="advanced-shape">Pattern</label><select id="advanced-shape"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select>
 <p id="advanced-help"></p><p id="scan-result" role="status" aria-live="polite"></p><p id="advanced-inventory"></p>
 </div></section>
