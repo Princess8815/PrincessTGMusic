@@ -6,6 +6,523 @@ const coord=i=>'ABCDEFGHIJ'[Math.floor(i/10)]+(i%10+1);
 const cells=(i,size,v)=>Array.from({length:size},(_,j)=>v?i+j*10:i+j);
 function fits(fleet,k,i,v){const u=fleet[k];return i>=0&&i<100&&(v?Math.floor(i/10)+u.size<=10:i%10+u.size<=10)&&cells(i,u.size,v).every(c=>!fleet.some((x,j)=>j!==k&&x.cells.includes(c)));}
 function randomFleet(){const f=blank();for(let k=0;k<f.length;k++){const options=[];for(let i=0;i<100;i++)for(const v of [false,true])if(fits(f,k,i,v))options.push([i,v]);const [i,v]=options[Math.floor(Math.random()*options.length)];f[k].vertical=v;f[k].cells=cells(i,f[k].size,v);}return f;}
+const presets=[
+  {
+    "name": "Reef Guard",
+    "positions": [
+      [
+        44,
+        true
+      ],
+      [
+        5,
+        true
+      ],
+      [
+        67,
+        true
+      ],
+      [
+        95,
+        false
+      ],
+      [
+        20,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Deepwater Patrol",
+    "positions": [
+      [
+        22,
+        true
+      ],
+      [
+        56,
+        true
+      ],
+      [
+        20,
+        true
+      ],
+      [
+        73,
+        true
+      ],
+      [
+        58,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Northern Watch",
+    "positions": [
+      [
+        64,
+        false
+      ],
+      [
+        50,
+        false
+      ],
+      [
+        23,
+        true
+      ],
+      [
+        7,
+        false
+      ],
+      [
+        32,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Southern Watch",
+    "positions": [
+      [
+        81,
+        false
+      ],
+      [
+        58,
+        true
+      ],
+      [
+        37,
+        true
+      ],
+      [
+        39,
+        true
+      ],
+      [
+        31,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Eastern Shield",
+    "positions": [
+      [
+        64,
+        false
+      ],
+      [
+        32,
+        false
+      ],
+      [
+        86,
+        false
+      ],
+      [
+        54,
+        false
+      ],
+      [
+        71,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Western Shield",
+    "positions": [
+      [
+        44,
+        false
+      ],
+      [
+        31,
+        false
+      ],
+      [
+        71,
+        true
+      ],
+      [
+        53,
+        true
+      ],
+      [
+        70,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Crosscurrent",
+    "positions": [
+      [
+        50,
+        true
+      ],
+      [
+        42,
+        false
+      ],
+      [
+        23,
+        false
+      ],
+      [
+        16,
+        false
+      ],
+      [
+        81,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Coral Bastion",
+    "positions": [
+      [
+        56,
+        true
+      ],
+      [
+        43,
+        true
+      ],
+      [
+        26,
+        false
+      ],
+      [
+        59,
+        true
+      ],
+      [
+        30,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Tidal Wall",
+    "positions": [
+      [
+        39,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        73,
+        true
+      ],
+      [
+        55,
+        false
+      ],
+      [
+        8,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Ocean Spear",
+    "positions": [
+      [
+        14,
+        false
+      ],
+      [
+        53,
+        false
+      ],
+      [
+        42,
+        true
+      ],
+      [
+        75,
+        true
+      ],
+      [
+        72,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Silent Current",
+    "positions": [
+      [
+        30,
+        true
+      ],
+      [
+        5,
+        false
+      ],
+      [
+        56,
+        false
+      ],
+      [
+        63,
+        true
+      ],
+      [
+        48,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Twin Reefs",
+    "positions": [
+      [
+        34,
+        true
+      ],
+      [
+        58,
+        true
+      ],
+      [
+        81,
+        false
+      ],
+      [
+        84,
+        false
+      ],
+      [
+        61,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Outer Ring",
+    "positions": [
+      [
+        48,
+        true
+      ],
+      [
+        7,
+        true
+      ],
+      [
+        72,
+        true
+      ],
+      [
+        10,
+        true
+      ],
+      [
+        62,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Inner Guard",
+    "positions": [
+      [
+        55,
+        true
+      ],
+      [
+        9,
+        true
+      ],
+      [
+        10,
+        true
+      ],
+      [
+        14,
+        false
+      ],
+      [
+        47,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Broken Wave",
+    "positions": [
+      [
+        41,
+        false
+      ],
+      [
+        5,
+        false
+      ],
+      [
+        16,
+        false
+      ],
+      [
+        48,
+        true
+      ],
+      [
+        19,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Sea Serpent",
+    "positions": [
+      [
+        63,
+        false
+      ],
+      [
+        10,
+        false
+      ],
+      [
+        33,
+        true
+      ],
+      [
+        76,
+        false
+      ],
+      [
+        93,
+        false
+      ]
+    ]
+  },
+  {
+    "name": "Harbor Defense",
+    "positions": [
+      [
+        5,
+        true
+      ],
+      [
+        50,
+        true
+      ],
+      [
+        17,
+        false
+      ],
+      [
+        56,
+        true
+      ],
+      [
+        0,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Storm Formation",
+    "positions": [
+      [
+        8,
+        true
+      ],
+      [
+        90,
+        false
+      ],
+      [
+        17,
+        true
+      ],
+      [
+        66,
+        true
+      ],
+      [
+        67,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Scattered Fleet",
+    "positions": [
+      [
+        92,
+        false
+      ],
+      [
+        72,
+        false
+      ],
+      [
+        57,
+        false
+      ],
+      [
+        67,
+        false
+      ],
+      [
+        23,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "Royal Armada",
+    "positions": [
+      [
+        23,
+        false
+      ],
+      [
+        62,
+        false
+      ],
+      [
+        43,
+        false
+      ],
+      [
+        33,
+        false
+      ],
+      [
+        94,
+        false
+      ]
+    ]
+  }
+];
+function loadPreset(index){
+ if(phase!=='setup'||!presets[index])return;
+ const preset=presets[index],fleet=blank();
+ for(let k=0;k<fleet.length;k++){
+  const [i,v]=preset.positions[k];
+  if(!fits(fleet,k,i,v)){status('Invalid preset.');return;}
+  fleet[k].vertical=v;fleet[k].cells=cells(i,fleet[k].size,v);
+ }
+ friendly=fleet;dragOffset=0;selected=0;
+ status(preset.name+' deployed on the grid. Adjust your units or deploy fleet.');
+ render();
+}
+const presetSelect=$('preset-select');
+presets.forEach((preset,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=(i+1)+'. '+preset.name;presetSelect.append(option);});
+$('apply-preset').onclick=()=>loadPreset(Number(presetSelect.value));
 const unitAt=(f,i)=>f.find(u=>u.cells.includes(i));
 const sunk=(u,s)=>u.cells.length>0&&u.cells.every(c=>s.has(c));
 const defeated=(f,s)=>f.every(u=>sunk(u,s));
@@ -66,7 +583,6 @@ function playNextVoice(){
  }
  audio.play().catch(()=>finish(true));
 }
-$('test-voice').onclick=()=>{if(phase==='idle'||phase==='done'){stopVoice();say('battle-start');}};
 function status(msg){$('status').textContent=msg;}
 function log(msg){const li=document.createElement('li');li.textContent=msg;$('log').prepend(li);}
 function place(i){if(phase!=='setup')return;const u=friendly[selected];if(!fits(friendly,selected,i,u.vertical)){status('Invalid deployment: clear water required.');return;}u.cells=cells(i,u.size,u.vertical);status(u.name+' positioned.');render();}
@@ -74,7 +590,7 @@ function rotate(){if(phase!=='setup')return;const u=friendly[selected],v=!u.vert
 function preview(i){clearPreview();const u=friendly[selected],ok=fits(friendly,selected,i,u.vertical);for(const c of cells(i,u.size,u.vertical)){if(c>=0&&c<100)$('friendly').querySelector('[data-cell="'+c+'"]')?.classList.add(ok?'preview':'invalid');}}
 function clearPreview(){document.querySelectorAll('.ba-grid .preview,.ba-grid .invalid').forEach(e=>e.classList.remove('preview','invalid'));}
 function board(id,f,shots,own){const root=$(id);root.replaceChildren();for(let row=-1;row<10;row++)for(let col=-1;col<10;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*10+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?phase!=='setup':phase!=='player'||shot;b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(own&&phase==='setup'){b.onclick=()=>{if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?10:1);return !v&&Math.floor(a/10)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>fire(i);root.append(b);}}
-function render(){ $('test-voice').disabled=!['idle','done'].includes(phase); $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size);board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
+function render(){ $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size);board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
 function strike(f,s,i,who){s.add(i);const u=unitAt(f,i);log(who+' '+coord(i)+': '+(u?(sunk(u,s)?u.name+' defeated':'Hit'):'Miss'));return u;}
 function end(won){phase='done';status(won?'Victory! Enemy fleet defeated.':'Defeat. Friendly fleet lost.');stopVoice();say(won?'victory':'defeat');render();}
 function fire(i){
@@ -108,6 +624,6 @@ function fire(i){
   },1000);
  });
 }
-$('start').onclick=()=>{clearTimeout(timer);serial++;voiceWaiters=[];stopVoice();friendly=blank();enemy=randomFleet();ours=new Set();theirs=new Set();selected=0;phase='setup';$('log').replaceChildren();status('Deploy your axolotl fleet.');say('mission-01-intro','deploy-fleet');render();};
+$('start').onclick=()=>{clearTimeout(timer);serial++;voiceWaiters=[];stopVoice();friendly=blank();enemy=randomFleet();ours=new Set();theirs=new Set();selected=0;phase='setup';$('log').replaceChildren();presetSelect.selectedIndex=0;status('Deploy your axolotl fleet.');say('mission-01-intro','deploy-fleet');render();};
 $('retreat').onclick=()=>{if(!['setup','briefing','player','bot'].includes(phase))return;clearTimeout(timer);serial++;voiceWaiters=[];phase='done';stopVoice();say('retreat');status('Fleet recalled. Mission ended.');render();};
 $('rotate').onclick=rotate;$('random').onclick=()=>{if(phase==='setup'){friendly=randomFleet();render();}};$('deploy').onclick=()=>{if(phase!=='setup'||!friendly.every(u=>u.cells.length===u.size))return;phase='briefing';status('Battle stations! Stand by to engage.');stopVoice();say('battle-start');render();const token=serial;afterVoice(()=>{if(token!==serial||phase!=='briefing')return;phase='player';status('Your turn, Commander. Select a target.');render();});};document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&phase==='setup'){e.preventDefault();rotate();}});$('voice').onchange=()=>{if(!$('voice').checked)stopVoice();};render();
