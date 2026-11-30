@@ -4,6 +4,7 @@ export function addVillageLife(w){
  for(let j=y;j<Math.min(y+4,south.endY-1);j++)for(let i=x;i<x+7;i++){const row=w.tiles[j];if(["G","T","O","b","y","m","L"].includes(row[i]))w.tiles[j]=row.slice(0,i)+"G"+row.slice(i+1);}
  w.objects.push({id:"chicken-farm-sign",type:"sign",x:x-1,y:y,text:"Clover Farm · Chickens"});
  for(let i=0;i<6;i++)w.enemySpawns.push({id:"farm-chicken-"+i,monster:"chicken",x:x+1+i%3*2,y:y+Math.floor(i/3)*2});
+ {const row=w.tiles[south.startY+10],i=south.startX+13;w.tiles[south.startY+10]=row.slice(0,i)+"G"+row.slice(i+1);}
  w.objects.push({id:"carpenter",type:"npc",name:"Cedar",role:"Carpenter",x:south.startX+13,y:south.startY+10,skin:"#c8ab88",gills:"#966d4b",facing:"down"});
  const tx=south.startX+12,ty=south.startY+11;
  for(let j=ty;j<ty+2;j++)for(let i=tx;i<tx+4;i++){const row=w.tiles[j];w.tiles[j]=row.slice(0,i)+"F"+row.slice(i+1);}
