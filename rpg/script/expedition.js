@@ -1,3 +1,4 @@
+import {cityTile} from "./northern-city.js";
 import {initializeRocks} from "./rock-system.js";
 import {MINE_SITES,undergroundMine} from "./mine-sites.js";
 import {woodlandSpecies,treeNoise} from "./woodland.js";
@@ -76,6 +77,7 @@ export function areaAtGlobal(x,y){
  return areaInfo(Math.floor(toAtlasAxis(x,HOME_X)/CHUNK),Math.floor(toAtlasAxis(y,HOME_Y)/CHUNK));
 }
 export function globalTile(world,x,y,player){
+ const city=cityTile(x,y);if(city)return city;
  const home=world.tiles[y]?.[x];if(home!==undefined)return home;
  return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),player);
 }
@@ -96,13 +98,14 @@ export class ExpeditionWindow{
   this.updateWindow(player);
  }
  baseTile(x,y){
+  const city=cityTile(x,y);if(city)return city;
   const w=this.world,home=w.tiles[y]?.[x];if(home!==undefined)return home;
   const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),ax=Math.floor(gx/CHUNK),ay=Math.floor(gy/CHUNK);
   const chunk=this.chunks.get(ax+","+ay),tx=Math.floor(gx-ax*CHUNK),ty=Math.floor(gy-ay*CHUNK);
   return chunk?.[ty]?.[tx]??sampleTile(gx,gy,this.player);
  }
  mineAt(x,y){return this.mineLayouts.some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
- treeTile(x,y){if(this.mineAt(x,y))return null;
+ treeTile(x,y){if(cityTile(x,y)||this.mineAt(x,y))return null;
   const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
   const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
   const t=this.baseTile(x,y);if(!["G","L","%"].includes(t))return null;
