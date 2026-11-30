@@ -78,7 +78,7 @@ export function clearDungeon(g){
  for(const d of g.dungeonLoot??[])deliverDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
  claimDungeonRewards(g);const results=(g.dungeonRunRewards??[]).map(r=>({...r}));
  g.combat.clearEncounter();g.workQueue.cancel("");g.clearKeys();
- const destination=moveThroughPortal(g.world,g.player,{target:g.scene.id==="rat-cellar"?"townhall":"outside"});
+ const destination=moveThroughPortal(g.world,g.player,{target:g.scene.id==="rat-cellar"?"townhall":g.scene.id==="mining-dungeon"?"ore-mine-willowfin-mines-1":"outside",...(g.scene.id==="mining-dungeon"?{arrival:{x:11,y:3}}:{})});
  g.player.attackAnim=null;g.location.textContent=destination.name;
  g.notify("LEVEL CLEAR! "+name+" completed.");g.audio.playEffect("play");
  showDungeonResults(g,name,results,timing);
