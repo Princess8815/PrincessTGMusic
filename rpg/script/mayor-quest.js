@@ -78,7 +78,7 @@ export function openCellarEntrance(g){
  if(q.stage===1){enter("easy");return;}
  const h=g.servicesHUD;if(!h.open({name:"Mayor's Cellar",heading:"Choose how to enter",empty:""},"cellar-selection"))return;
  const remaining=lampRemaining(q),hint=document.createElement("p");hint.textContent=remaining?"Easy boss lamp available in "+Math.ceil(remaining/60000)+" min.":"Easy boss lamp available.";h.content.replaceChildren(hint);
- for(const mode of ["cleared",...CELLAR_MODES]){const button=document.createElement("button");button.type="button";button.className="cellar-mode";button.textContent=mode==="cleared"?"Explore cleared cellar":mode[0].toUpperCase()+mode.slice(1);const locked=mode!=="cleared"&&!canStartCellar(q,mode);button.disabled=locked;if(locked)button.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";button.onclick=()=>{h.close();enter(mode);};h.content.append(button);}
+ for(const mode of ["cleared",...CELLAR_MODES]){const button=document.createElement("button");button.type="button";button.className="cellar-mode";button.textContent=mode==="cleared"?"Explore cellar":mode[0].toUpperCase()+mode.slice(1);const locked=mode!=="cleared"&&!canStartCellar(q,mode);button.disabled=locked;if(locked)button.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";button.onclick=()=>{h.close();enter(mode);};h.content.append(button);}
 }
 
 // Use a courtesy title when the selected pronouns clearly indicate one.
