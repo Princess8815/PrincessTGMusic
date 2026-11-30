@@ -18,6 +18,7 @@ const numbers = ['zero','one','two','three','four','five','six','seven','eight',
 const letters = ['alpha','bravo','charlie','delta','echo','foxtrot','golf','hotel','india','juliet'];
 function tokenize(text, segments) {
   const normalized = text.toLowerCase().replace(/\b([a-j])\s*(1[0-4]|[1-9])\b/g, (_,l,n) => `${letters[l.charCodeAt(0)-97]} ${numbers[+n]}`).replace(/\b(1[0-4]|[1-9])\b/g, (_,n)=>numbers[+n]).replace(/[^a-z0-9\s]/g,' ').trim();
+  if(normalized==='miss'&&segments['miss at'])return ['miss'];
   const words = normalized.split(/\s+/), keys = Object.keys(segments).sort((a,b)=>b.split(' ').length-a.split(' ').length);
   const result=[];
   for(let i=0;i<words.length;) {
@@ -36,7 +37,7 @@ export function speak(text, { rate=1, volume=1, gap=0.045 }={}) {
     const keys=tokenize(text,index.segments); let when=context.currentTime+0.025;
     const done=[];
     for(const key of keys){
-      const [start,end]=index.segments[key], length=Math.min(end,buffer.duration)-start;
+      const [start,end]=key==='miss'? [index.segments['miss at'][0],Math.min(index.segments['miss at'][0]+0.42,index.segments['miss at'][1])]:index.segments[key], length=Math.min(end,buffer.duration)-start;
       if(length<=0)throw new Error('Invalid segment: '+key);
       const source=context.createBufferSource(), gain=context.createGain();
       source.buffer=buffer; source.playbackRate.value=rate; gain.gain.value=volume;
