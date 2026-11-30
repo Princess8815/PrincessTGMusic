@@ -348,7 +348,7 @@ export class VillageGame {
     }
     const tree=targetTree(scene,this.player);
     if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership){this.notify("Paid membership required to chop this tree.");return;}
-    if(tree&&this.player.tool?.toolType==="hatchet"){
+    if(tree){
       const result=chopTree(scene,this.player,tree);
       if(!result.ok){this.notify(result.reason);return;}
       this.audio.playEffect(result.felled?"tree-fall":"chop");
@@ -365,7 +365,7 @@ export class VillageGame {
       return;
     }
     const object=nearestObject(this.scene,this.player);
-    if(!object){this.notify(tree?"Equip a hatchet with T to cut this tree.":"Move closer to an object to interact.");return;}
+    if(!object){this.notify(tree?"Equip a hatchet to cut this tree.":"Move closer to an object to interact.");return;}
     if(!areaAccess(scene,this.player,(object.x+.5)*scene.tileSize,(object.y+.5)*scene.tileSize))return;
     if(object.type==="collectible-shop"){this.clearKeys();openGroveShop(this);return;}
     if(object.type==="reward-chest"){this.clearKeys();openRewardChest(this);return;}
@@ -418,7 +418,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const enemy=this.combat.target??this.combat.nearest(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);const lodestone=nearLodestone(this);this.prompt.hidden=!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm;
+    const enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);const lodestone=nearLodestone(this);this.prompt.hidden=!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm;
     if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))this.prompt.hidden=true;
@@ -431,15 +431,15 @@ export class VillageGame {
     else if(fire)this.prompt.textContent="E · Cook at fire";
     else if(fishing)this.prompt.textContent="E · Fish ("+nearbyWater(scene,this.player).type+")";
     else if(farm)this.prompt.textContent=farm;
-    else if(rock)this.prompt.textContent=rockRestriction(this.player,rock)||(this.player.tool?.toolType==="pickaxe"?"E · Mine "+rock.name+" ("+rock.remaining+"/"+rock.maxHardness+")":"T · Equip pickaxe");
+    else if(rock)this.prompt.textContent=rockRestriction(this.player,rock)||(this.player.equipment.item("pickaxe")?"E · Mine "+rock.name+" ("+rock.remaining+"/"+rock.maxHardness+")":"Equip a pickaxe");
     else if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership)this.prompt.textContent="Paid membership required to chop this tree.";
-    else if(tree&&this.player.tool?.toolType==="hatchet")this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
+    else if(tree&&this.player.equipment.item("hatchet"))this.prompt.textContent=tree.protected?"Protected boundary tree":this.player.skills.woodcutting.level<tree.requiredLevel?"Woodcutting level "+tree.requiredLevel+" required":"E · Chop "+tree.name+" ("+tree.remaining+"/"+tree.maxHardness+")";
     else if(object?.type==="service"&&!buildingOpen(this.buildingHours,scene.id,this.clock.minutes))this.prompt.textContent=closedMessage(this.buildingHours,scene.id,this.clock.minutes);
     else if(object?.type==="wardrobe")this.prompt.textContent="E · Open wardrobe";
     else if(object?.type==="dirt"){if(object.id==="slime-burrow-dirt"&&this.fisherQuest.stage<3)this.prompt.hidden=true;else this.prompt.textContent="Loose dirt";}
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(object)this.prompt.textContent="E · "+(object.type==="service"?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?"Browse collectibles":object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
-    else if(tree)this.prompt.textContent="T · Equip hatchet";
+    else if(tree)this.prompt.textContent="Equip a hatchet";
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal));
     updateActionIndicator(document.getElementById("mobile-interact"),action,this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact));
     this.prompt.hidden=true;
