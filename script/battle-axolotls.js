@@ -644,7 +644,7 @@ function place(i){if(phase!=='setup')return;const u=friendly[selected];if(!fits(
 function rotate(){if(phase!=='setup')return;const u=friendly[selected],v=!u.vertical;if(u.cells.length&&!fits(friendly,selected,u.cells[0],v)){status('No room to rotate here. Move the unit first.');return;}u.vertical=v;if(u.cells.length)u.cells=cells(u.cells[0],u.size,v);if(mission==='4'&&selected===0)resetDocked();render();}
 function preview(i){clearPreview();const u=friendly[selected],ok=fits(friendly,selected,i,u.vertical);for(const c of cells(i,u.size,u.vertical)){if(c>=0&&c<total())$('friendly').querySelector('[data-cell="'+c+'"]')?.classList.add(ok?'preview':'invalid');}}
 function clearPreview(){document.querySelectorAll('.ba-grid .preview,.ba-grid .invalid').forEach(e=>e.classList.remove('preview','invalid'));}
-function board(id,f,shots,own){const root=$(id);root.style.gridTemplateColumns='repeat('+(cols+1)+',minmax(0,1fr))';root.classList.toggle('wide-grid',cols===14);root.replaceChildren();for(let row=-1;row<rows;row++)for(let col=-1;col<cols;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*cols+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?!(phase==='setup'||(mission==='4'&&phase==='player'&&u&&!sunk(u,shots)&&f.indexOf(u)<4)):phase!=='player'||(mission==='4'? !validAdvancedTarget(i):shot);b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(mission==='4'){const dragons=advanced.player.dragons.filter(d=>d.cell===i&&d.state===(own?'dock':'air'));if(dragons.length){const marker=document.createElement('span');marker.className='ba-dragon';marker.textContent=(own?'♞':'🐉')+(dragons.length>1?'×'+dragons.length:'');marker.title=own?'Your docked dragon':'Your airborne dragon';b.append(marker);b.setAttribute('aria-label',b.getAttribute('aria-label')+'; '+marker.title);}if(own&&phase==='setup'&&placingDragon&&u===friendly[0])b.classList.add('dragon-placement');}if(mission==='4'&&!own&&advanced.player.intel.has(i)&&!shot)b.classList.add('recon-hit');if(mission==='4'&&!own&&advanced.player.scanMarkers.get(i)==='detected'){b.classList.add('scan-detected');b.title='Scan detected an enemy somewhere in this area; not an exact ship location.';}if(mission==='4'&&own&&phase==='player'&&u&&!sunk(u,shots)){const mode=['carrier','battle','torpedo','destroyer'][f.indexOf(u)];if(mode&&allowed(advanced.player,friendly,theirs,mode)){b.classList.add('weapon-ready');if($('advanced-action').value===mode)b.classList.add('weapon-selected');b.onclick=()=>selectAdvanced(mode);}}if(own&&phase==='setup'){b.onclick=()=>{if(mission==='4'&&placingDragon){placeDragon(i);return;}if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?cols:1);return !v&&Math.floor(a/cols)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>mission==='4'?advancedFire(i):fire(i);root.append(b);}}
+function board(id,f,shots,own){const root=$(id);root.style.gridTemplateColumns='repeat('+(cols+1)+',minmax(0,1fr))';root.classList.toggle('wide-grid',cols===14);root.replaceChildren();for(let row=-1;row<rows;row++)for(let col=-1;col<cols;col++){if(row<0||col<0){const label=document.createElement('span');label.className='ba-label';label.textContent=row<0?(col<0?'':col+1):'ABCDEFGHIJ'[row];root.append(label);continue;}const i=row*cols+col,u=unitAt(f,i),shot=shots.has(i),b=document.createElement('button');b.type='button';b.dataset.cell=i;b.setAttribute('aria-label',coord(i)+(shot?(u?' hit':' miss'):own&&u?' '+u.name:''));b.disabled=own?!(phase==='setup'||(mission==='4'&&phase==='player'&&u&&!sunk(u,shots)&&f.indexOf(u)<4)):phase!=='player'||(mission==='4'? !validAdvancedTarget(i):shot);b.textContent=shot?(u?'✕':'•'):'';if(u&&(own||sunk(u,shots))){b.classList.add('unit');b.prepend(artwork(u,f.indexOf(u),u.cells.indexOf(i)));if(shot)b.classList.add('damaged-art');}if(shot)b.classList.add(u?(sunk(u,shots)?'sunk':'hit'):'miss');if(mission==='4'){const dragons=advanced.player.dragons.filter(d=>d.cell===i&&d.state===(own?'dock':'air'));if(dragons.length){const marker=document.createElement('span');marker.className='ba-dragon';marker.textContent=(own?'♞':'🐉')+dragons.map(d=>advanced.player.dragons.indexOf(d)+1).join('/');marker.title=own?'Your docked dragon':'Your airborne dragon';b.append(marker);b.setAttribute('aria-label',b.getAttribute('aria-label')+'; '+marker.title);}if(own&&phase==='setup'&&placingDragon&&u===friendly[0])b.classList.add('dragon-placement');}if(mission==='4'&&!own&&advanced.player.intel.has(i)&&!shot)b.classList.add('recon-hit');if(mission==='4'&&!own&&advanced.player.scanMarkers.get(i)==='detected'){b.classList.add('scan-detected');b.title='Scan detected an enemy somewhere in this area; not an exact ship location.';}if(mission==='4'&&own&&phase==='player'&&u&&!sunk(u,shots)){const mode=['carrier','battle','torpedo','destroyer'][f.indexOf(u)];if(mode&&allowed(advanced.player,friendly,theirs,mode)){b.classList.add('weapon-ready');if($('advanced-action').value===mode)b.classList.add('weapon-selected');b.onclick=()=>selectAdvanced(mode);}}if(own&&phase==='setup'){b.onclick=()=>{if(mission==='4'&&placingDragon){placeDragon(i);return;}if(u){selected=f.indexOf(u);render();}else place(i);};const anchor=()=>{const v=friendly[selected].vertical;const a=i-dragOffset*(v?cols:1);return !v&&Math.floor(a/cols)!==row?-1:a;};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';preview(anchor());};b.ondragleave=clearPreview;b.ondrop=e=>{e.preventDefault();clearPreview();place(anchor());dragOffset=0;};if(u){b.draggable=true;b.ondragstart=e=>{selected=f.indexOf(u);dragOffset=u.cells.indexOf(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(selected));};b.ondragend=()=>{dragOffset=0;clearPreview();};}}else if(!own)b.onclick=()=>mission==='4'?advancedFire(i):fire(i);root.append(b);}}
 function render(){ renderAdvanced(); $('mission').disabled=['setup','briefing','player','player-report','bot'].includes(phase); $('salvo-count').hidden=['1','4'].includes(mission)||!['player','player-report','bot'].includes(phase); $('salvo-count').textContent=mission==='3'?(phase==='bot'?'Enemy':'Your')+' hit streak: '+hitStreak+' • '+(shotsLeft?'Hit to continue':'Turn ending'):(phase==='bot'?'Enemy salvo':'Your salvo')+': '+shotsLeft+' / '+turnBudget+' shots remaining'; $('difficulty').disabled=['briefing','player','player-report','bot'].includes(phase); $('enemy').classList.toggle('turn-locked',phase!=='player'); $('enemy').setAttribute('aria-disabled',String(phase!=='player')); $('deploy').disabled=phase!=='setup'; $('retreat').disabled=!['setup','briefing','player','player-report','bot'].includes(phase); $('setup').hidden=phase!=='setup';$('fleet').replaceChildren();friendly.forEach((u,k)=>{const b=document.createElement('button');b.textContent=u.name+(mission==='4'?' ('+roles[k]+')':'')+' · '+u.size+' · '+(u.vertical?'Vertical':'Horizontal')+(u.cells.length?' ✓':'');b.prepend(artwork(u,k));b.className=k===selected?'selected':'';b.draggable=true;b.onclick=()=>{selected=k;render();};b.ondragstart=e=>{selected=k;dragOffset=0;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(k));};b.ondragend=()=>{dragOffset=0;clearPreview();};$('fleet').append(b);});$('deploy').disabled=phase!=='setup'||!friendly.every(u=>u.cells.length===u.size)||(mission==='4'&&!advanced.player.dragons.every(d=>d.cell!==null));board('friendly',friendly,theirs,true);board('enemy',enemy,ours,false);$('counts').textContent='Friendly units afloat: '+friendly.filter(u=>!sunk(u,theirs)).length+' / 5 • Enemy units afloat: '+enemy.filter(u=>!sunk(u,ours)).length+' / 5';}
 function strike(f,s,i,who){s.add(i);const u=unitAt(f,i);log(who+' '+coord(i)+': '+(u?(sunk(u,s)?u.name+' defeated':'Hit'):'Miss'));return u;}
 function end(won){phase='done';status(won?'Victory! Enemy fleet defeated.':'Defeat. Friendly fleet lost.');stopVoice();say(won?'victory':'defeat');render();}
@@ -699,8 +699,8 @@ function scheduleBotShot(token){
 // Mission 4: all actions consume one turn; weapons belong to surviving units.
 const roles=['Aircraft carrier','Battleship','Submarine','Destroyer','Patrol boat'];
 const makeSide=()=>({ammo:[2,1,2,2,0],dragons:[{state:'dock',cell:null},{state:'dock',cell:null}],intel:new Set(),cleared:new Set(),scanAreas:[],scanMarkers:new Map(),dragonClues:[],lastScan:-10,turn:0});
-let advanced={player:makeSide(),bot:makeSide()},placingDragon=false;
-function resetAdvanced(){advanced={player:makeSide(),bot:makeSide()};placingDragon=false;$('advanced-action').value='shot';$('scan-result').textContent='';}
+let advanced={player:makeSide(),bot:makeSide()},placingDragon=false,selectedDragon=0;
+function resetAdvanced(){advanced={player:makeSide(),bot:makeSide()};placingDragon=false;selectedDragon=0;$('advanced-action').value='shot';$('scan-result').textContent='';}
 function resetDocked(){advanced.player.dragons.forEach(d=>{d.cell=null;d.state='dock';});placingDragon=false;}
 function placeDragon(i){
  if(!friendly[0].cells.includes(i)||advanced.player.dragons.some(d=>d.cell===i)){status('Select an unused square on the aircraft carrier.');return;}
@@ -710,9 +710,10 @@ function placeDragon(i){
 $('place-dragon').onclick=()=>{if(phase==='setup'&&mission==='4'){resetDocked();placingDragon=true;status('Select two different squares on your aircraft carrier.');render();}};
 const modes={shot:'Normal shot',destroyer:'Destroyer missile',torpedo:'Submarine torpedo',scan:'Submarine scan',battle:'Battleship missile',carrier:'Carrier missile',dragon:'Dragon reconnaissance',air:'Anti-air shot'};
 const shipFor={destroyer:3,torpedo:2,scan:2,battle:1,carrier:0};
+function canFly(d,damage){return !!d&&(d.state==='air'||(d.state==='dock'&&d.cell!==null&&!damage.has(d.cell)));}
 function allowed(side,fleet,damage,mode){
  const k=shipFor[mode];if(k!==undefined&&(sunk(fleet[k],damage)||(mode!=='scan'&&side.ammo[k]<=0)))return false;
- if(mode==='dragon')return side.dragons.some(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));
+ if(mode==='dragon')return side.dragons.some(d=>canFly(d,damage));
  return true;
 }
 function area(i,mode,shape){
@@ -733,7 +734,7 @@ function validTarget(i,mode,shape,shots){
  if(mode==='air'||mode==='scan'||mode==='dragon')return true;
  return area(i,mode,shape).some(c=>!shots.has(c));
 }
-function validAdvancedTarget(i){return allowed(advanced.player,friendly,theirs,$('advanced-action').value)&&validTarget(i,$('advanced-action').value,$('advanced-shape').value,ours);}
+function validAdvancedTarget(i){if($('advanced-action').value==='dragon'){const d=advanced.player.dragons[selectedDragon];if(!canFly(d,theirs)||(d.state==='air'&&d.cell===i))return false;}return allowed(advanced.player,friendly,theirs,$('advanced-action').value)&&validTarget(i,$('advanced-action').value,$('advanced-shape').value,ours);}
 function renderAdvanced(){
  const on=mission==='4';$('advanced-panel').hidden=!on;$('dragon-setup').hidden=!on||phase!=='setup';
  if(!on)return;
@@ -742,13 +743,14 @@ function renderAdvanced(){
  $('advanced-action').disabled=phase!=='player';$('advanced-shape').disabled=phase!=='player';
  for(const option of $('advanced-action').options)option.disabled=!allowed(advanced.player,friendly,theirs,option.value);
  for(const mode of ['shot','scan','air','dragon']){const button=$('action-'+mode);button.disabled=phase!=='player'||!allowed(advanced.player,friendly,theirs,mode);button.setAttribute('aria-pressed',String($('advanced-action').value===mode));}
- const m=$('advanced-action').value;$('selected-action').textContent=modes[m];
+ const m=$('advanced-action').value;$('selected-action').textContent=modes[m];$('dragon-select').hidden=m!=='dragon';$('dragon-select-label').hidden=m!=='dragon';$('dragon-select').disabled=phase!=='player';for(const option of $('dragon-select').options){const d=advanced.player.dragons[+option.value];option.disabled=!canFly(d,theirs);option.textContent='Dragon '+(+option.value+1)+' • '+(d.state==='lost'?'Lost':d.state==='air'?'Airborne '+coord(d.cell):'On carrier');}$('dragon-select').value=String(selectedDragon);
  $('advanced-shape').hidden=!['destroyer','torpedo','carrier','dragon'].includes(m);
  $('advanced-shape-label').hidden=$('advanced-shape').hidden;
  $('advanced-inventory').textContent='Carrier '+advanced.player.ammo[0]+' • Battleship '+advanced.player.ammo[1]+' • Torpedoes '+advanced.player.ammo[2]+' • Destroyer '+advanced.player.ammo[3]+' • Dragons '+advanced.player.dragons.filter(d=>d.state!=='lost').length;
- $('advanced-help').textContent=m==='torpedo'?'Choose A-row (vertical) or column 1 (horizontal). Stops at first intact ship square.':m==='scan'?'Choose center of a 3 × 3 scan. Only presence or absence is reported.':m==='air'?'Choose exact airborne dragon location. Ships cannot be hit.':m==='dragon'?'Launch a dragon to the selected center and reveal ships in its search pattern.': 'Choose target center on enemy board.';
+ $('advanced-help').textContent=m==='torpedo'?'Choose A-row (vertical) or column 1 (horizontal). Stops at first intact ship square.':m==='scan'?'Choose center of a 3 × 3 scan. Only presence or absence is reported.':m==='air'?'Choose exact airborne dragon location. Ships cannot be hit.':m==='dragon'?'Select Dragon 1 or 2, choose its search pattern, then click a new destination. Launch or relocation uses one turn.': 'Choose target center on enemy board.';
 }
-function selectAdvanced(mode){if(phase!=='player'||!allowed(advanced.player,friendly,theirs,mode))return;$('advanced-action').value=mode;shapes();}
+function selectAdvanced(mode){if(phase!=='player'||!allowed(advanced.player,friendly,theirs,mode))return;if(mode==='dragon'&&!canFly(advanced.player.dragons[selectedDragon],theirs))selectedDragon=advanced.player.dragons.findIndex(d=>canFly(d,theirs));$('advanced-action').value=mode;shapes();}
+$('dragon-select').onchange=()=>{if(phase==='player'){selectedDragon=Number($('dragon-select').value);render();}};
  for(const mode of ['shot','scan','air','dragon'])$('action-'+mode).onclick=()=>selectAdvanced(mode);
 function shapes(){const m=$('advanced-action').value;const options=['carrier','dragon'].includes(m)?[['x','X pattern'],['plus','+ pattern']]:[['horizontal','Horizontal'],['vertical','Vertical']];$('advanced-shape').replaceChildren();for(const [value,label] of options){const o=document.createElement('option');o.value=value;o.textContent=label;$('advanced-shape').append(o);}render();}
 $('advanced-action').onchange=shapes;$('advanced-shape').onchange=render;
@@ -765,9 +767,11 @@ function triangulateDragon(found,defendingFleet,damage){
  }
  return candidates;
 }
-function executeAdvanced(actor,mode,i,shape){
+function executeAdvanced(actor,mode,i,shape,dragonIndex){
  const player=actor==='player',side=advanced[actor],other=advanced[player?'bot':'player'],fleet=player?friendly:enemy,target=player?enemy:friendly,damage=player?theirs:ours,shots=player?ours:theirs;
  if(!allowed(side,fleet,damage,mode)||!validTarget(i,mode,shape,shots))return null;
+ const flyer=mode==='dragon'?(dragonIndex===undefined?side.dragons.find(d=>canFly(d,damage)&&!(d.state==='air'&&d.cell===i)):side.dragons[dragonIndex]):null;
+ if(mode==='dragon'&&(!canFly(flyer,damage)||(flyer.state==='air'&&flyer.cell===i)))return null;
  const k=shipFor[mode];if(k!==undefined&&mode!=='scan')side.ammo[k]--;
  side.turn++;
  const pattern=area(i,mode,shape),hits=[],misses=[],destroyed=[];let report='',dragonLost=0,found=[];
@@ -778,7 +782,7 @@ function executeAdvanced(actor,mode,i,shape){
  const detected=pattern.some(c=>unitAt(target,c));side.scanAreas.push({cells:pattern,detected});side.scanMarkers.set(i,detected?'detected':'clear');if(!detected)pattern.forEach(c=>{side.cleared.add(c);shots.add(c);if(!player)botReports.set(c,'miss');});
  report=detected?'Enemy detected.':'Scan missed. No enemy detected.';
  }else if(mode==='dragon'){
- const d=side.dragons.find(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));d.state='air';d.cell=i;
+ const d=flyer;d.state='air';d.cell=i;
  found=pattern.filter(c=>unitAt(target,c)&&!shots.has(c));found.forEach(c=>side.intel.add(c));d.revealed=found;// A new flight may be a relocation. Discard stale clues rather than guessing which dragon moved.
  other.dragonClues=[{found:[...found],candidates:triangulateDragon(found,target,shots)}];
  report=found.length?'Dragon reconnaissance: '+found.map(coord).join(', '):'Dragon reconnaissance: no contacts.';
@@ -841,9 +845,9 @@ async function advancedFire(i){
  if(phase!=='player'||!validAdvancedTarget(i))return;
  if($('voice').checked)PTGVoice.unlock().catch(()=>{});
  phase='player-report';const token=serial,mode=$('advanced-action').value,shape=$('advanced-shape').value;
- const result=executeAdvanced('player',mode,i,shape);render();if(!result){beginPlayerTurn();return;}
+ const result=executeAdvanced('player',mode,i,shape,mode==='dragon'?selectedDragon:undefined);render();if(!result){beginPlayerTurn();return;}
  if(defeated(enemy,ours)){end(true);return;}
- if(mode==='scan'){void advancedSpeech('player',mode,i,result,token);}else await reportAdvanced('player',mode,i,result,token);
+ await reportAdvanced('player',mode,i,result,token);
  if(token!==serial||phase!=='player-report')return;
  phase='bot';status((mode==='scan'?result.report+' ':'')+'Enemy turn. Targeting locked.');render();timer=setTimeout(()=>advancedBot(token),1000);
 }
@@ -856,7 +860,7 @@ function chooseAdvanced(){
  const certain=side.dragonClues.filter(clue=>clue.candidates?.length===1);
  if(!endangered.length&&certain.length)return ['air',certain[0].candidates[0],'plus'];
  const target=known.length?pick(known):chooseBotShot(difficulty==='easy'?'medium':difficulty,botReports,botRemaining);
- if(!endangered.length&&side.turn%6===0&&allowed(side,enemy,ours,'dragon'))return ['dragon',target,'plus'];
+ if(!endangered.length&&side.turn%6===0&&allowed(side,enemy,ours,'dragon')){const idx=side.dragons.findIndex(d=>d.state==='dock'&&canFly(d,ours));const k=idx>=0?idx:side.dragons.findIndex(d=>canFly(d,ours)&&d.cell!==target);if(k>=0)return ['dragon',target,'plus',k];}
  if(!endangered.length&&side.turn%7===0&&allowed(side,enemy,ours,'scan'))return ['scan',target,'plus'];
  const options=[];
  for(const mode of (endangered.length?endangered:['battle','carrier','destroyer','torpedo']))if(allowed(side,enemy,ours,mode)){
@@ -871,7 +875,7 @@ function chooseAdvanced(){
 }
 async function advancedBot(token){
  if(token!==serial||phase!=='bot')return;
- const [mode,i,shape]=chooseAdvanced(),result=executeAdvanced('bot',mode,i,shape);render();
+ const [mode,i,shape,dragonIndex]=chooseAdvanced(),result=executeAdvanced('bot',mode,i,shape,dragonIndex);render();
  if(defeated(friendly,theirs)){end(false);return;}
  if(result)await reportAdvanced('bot',mode,i,result,token);
  await new Promise(resolve=>setTimeout(resolve,900));
