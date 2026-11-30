@@ -36,7 +36,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let activeTab = "appeals";
   let staffUid = null;
-  let appeals = [];
+  let appeals = [],feedback=[];
+  const feedbackPanel=panels.feedback;
   let accounts = new Map();
   let readKeys = new Set();
   let selectedKey = null;
@@ -99,7 +100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? appeals.filter(unread).length
         : 0,
       billing: 0,
-      feedback: 0,
+      feedback: feedback.filter(f=>!f.readAt).length,
       flagged: 0
     };
 
@@ -167,7 +168,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     detail.append(title, info, messageHeading, message);
   }
 
+  function renderFeedback(){
+    feedbackPanel.replaceChildren(el("h3","Feedback"));
+    if(!feedback.length)feedbackPanel.append(el("p","No feedback submitted yet."));
+    for(const f of [...feedback].sort((a,b)=>(b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0))){
+      const card=el("article",undefined,"inbox-full-message"),a=accounts.get(f.uid);
+      card.append(el("h4",(f.readAt?"":"NEW · ")+accountName(a,f.uid)),el("p",accountEmail(a)),el("p","From: "+f.source),el("small",dateText(f.createdAt)),el("p",f.message));
+      if(!f.readAt){const b=el("button","Mark as read");b.type="button";b.onclick=async()=>{b.disabled=true;try{await setDoc(doc(db,"siteFeedback",f.id),{readAt:serverTimestamp()},{merge:true});}catch(e){b.disabled=false;b.textContent="Retry marking as read";}};card.append(b);}feedbackPanel.append(card);
+    }
+  }
   function renderInbox() {
+    renderFeedback();
     const unreadCount = updateTabs();
 
     if (loadError) {
@@ -249,6 +260,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       throw new Error("Administrator or owner access required.");
     }
     staffUid = auth.currentUser.uid;
+    unsubscribe.push(onSnapshot(collection(db,"siteFeedback"),s=>{feedback=s.docs.map(d=>({...d.data(),id:d.id}));renderInbox();},e=>{feedbackPanel.replaceChildren(el("p","Feedback unavailable: "+publicError(e,"PTG-901")));}));
 
     // Accounts are needed to show name, email and current ban status.
     unsubscribe.push(onSnapshot(
