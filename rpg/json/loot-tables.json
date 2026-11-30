@@ -88,5 +88,47 @@
         "conditions": []
       }
     ]
+  },
+  "copper_golem": {
+    "name": "copper golem ores",
+    "rolls": 0,
+    "entries": [
+      {
+        "item": "copper_ore",
+        "min": 20,
+        "max": 20,
+        "weight": 1,
+        "guaranteed": true,
+        "conditions": []
+      }
+    ]
+  },
+  "iron_golem": {
+    "name": "iron golem ores",
+    "rolls": 0,
+    "entries": [
+      {
+        "item": "iron_ore",
+        "min": 20,
+        "max": 20,
+        "weight": 1,
+        "guaranteed": true,
+        "conditions": []
+      }
+    ]
+  },
+  "titanium_golem": {
+    "name": "titanium golem ores",
+    "rolls": 0,
+    "entries": [
+      {
+        "item": "titanium_ore",
+        "min": 20,
+        "max": 20,
+        "weight": 1,
+        "guaranteed": true,
+        "conditions": []
+      }
+    ]
   }
 }
