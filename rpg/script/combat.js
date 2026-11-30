@@ -57,7 +57,7 @@ export class Combat{
   if(profile.ranged){const ammo=p.equipment.get("ammo");if(!ammo)return "Equip arrows first.";if(--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();}
   this.lastCooldown=profile.cooldown;this.nextAttack=this.time+profile.cooldown;
   const rolled=rollHit(profile.accuracy,e.def.defense+equipmentBonus(e.def,"equipmentDefense"),profile.maxHit),hit=e.dummy?rolled:Math.min(e.hp,rolled);
-  const guard=mineAttackGuard(g,e,hit,this.time);if(guard){g.notify(guard);return guard;}
+  const guard=mineAttackGuard(g,e,rolled,this.time);if(guard){g.notify(guard);return guard;}
   g.audio.playEffect(hit?"hit":"miss");if(hit&&e.def.appearance==="rat"&&e.hp>hit)g.audio.playEffect("rat-squeak");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
