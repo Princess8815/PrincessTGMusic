@@ -49,6 +49,7 @@ export function claimDungeonRewards(g){
 // Only new cleared loot is offered to the bank. Overflow stays in the home chest.
 export function deliverDungeonReward(g,id,quantity){
  if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(quantity)||quantity<1||isQuestItem(id,g.world.items[id]))return false;
+ if(id==="coin"&&g.inventory.add(id,quantity)){recordDungeonReward(g,id,quantity,"Currency pouch");return true;}
  const b=g.bank,old=b.stacks[id]??0,room=old||Object.keys(b.stacks).length<b.capacity?Math.max(0,1000000000-old):0;
  const banked=Math.min(quantity,room),overflow=quantity-banked;
  if(overflow&&!queueDungeonReward(g,id,overflow))return false;
