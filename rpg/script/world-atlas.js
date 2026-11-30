@@ -59,7 +59,7 @@ export function areaInfo(x,y){
  const home=rx===16&&ry===16;
  if(home)terrain=["f","g","f","r","g","g","w","i","g"][i];
  const city=x===49&&[46,47].includes(y);if(city)terrain="i";
- const memberOnly=city?false:memberAreas.has(key(x,y));
+ const memberOnly=memberAreas.has(key(x,y))||(home&&i===2);
  const distance=Math.max(Math.abs(x-49),Math.abs(y-49));
  const launch=launchLand(x,y);
  const quest= !home&&!launch&&distance===3 ? "fishermens_lost_rod":null;
@@ -67,9 +67,9 @@ export function areaInfo(x,y){
 }
 export function access(a,player){
  if(!a)return "World boundary";
- if(a.terrain==="w"||a.terrain==="m")return "Impassable terrain";
- if(a.reserved)return "Future expansion";
  if(a.memberOnly&&!player?.paidMembership)return "Paid membership required";
+ if(a.reserved)return "Future expansion";
+ if(a.terrain==="w"||a.terrain==="m")return "Impassable terrain";
  if(a.quest&&!player?.completedQuests?.includes(a.quest))return "Complete Fishermen's Lost Rod";
  return "";
 }
