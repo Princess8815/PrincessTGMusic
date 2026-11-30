@@ -1,6 +1,6 @@
 import {rollShards} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
-import {MINE,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
+import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
@@ -312,7 +312,7 @@ export class VillageGame {
     const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
     if(portal){
-      if(portal.target===MINE){if(!this.player.paidMembership){this.notify("Paid membership required to enter Abyssal Mines.");return;}if(this.combat.hostile())return;if(!payDungeonEntry(this))return;resetMiningDungeon(this);}
+      if(portal.target===MINE){openMiningEntrance(this);return;}
       if(portal.target===CELLAR){openCellarEntrance(this);return;}
       if(portal.target===DUNGEON_ID){openSlimeEntrance(this);return;}
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
