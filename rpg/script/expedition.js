@@ -1,3 +1,4 @@
+import {woodlandSpecies} from "./woodland.js";
 import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
 // An expedition is a terrain-only preview of new areas. Only its current 3x3
 // neighborhood is materialized. Existing Willowfin resources and saves stay intact.
@@ -83,18 +84,30 @@ export class ExpeditionWindow{
  constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];}
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
-  w.visualTile=(x,y)=>this.tile(x,y);
+  w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
   this.updateWindow(player);
  }
- tile(x,y){
+ baseTile(x,y){
   const w=this.world,home=w.tiles[y]?.[x];if(home!==undefined)return home;
   const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),ax=Math.floor(gx/CHUNK),ay=Math.floor(gy/CHUNK);
   const chunk=this.chunks.get(ax+","+ay),tx=Math.floor(gx-ax*CHUNK),ty=Math.floor(gy-ay*CHUNK);
   return chunk?.[ty]?.[tx]??sampleTile(gx,gy,this.player);
  }
+ treeTile(x,y){
+  const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
+  const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
+  const t=this.baseTile(x,y);if(!["G","L","%"].includes(t))return null;
+  if(LODESTONES.some(l=>l.x===a.x&&l.y===a.y&&Math.hypot(x-globalLodestone(l).x,y-globalLodestone(l).y)<4))return null;
+  if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>["P","B","|","?","!"].includes(this.baseTile(x+dx,y+dy))))return null;
+  const water=[[2,0],[-2,0],[0,2],[0,-2],[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>this.baseTile(x+dx,y+dy)==="W");
+  const id=woodlandSpecies(x,y,t,water,Math.hypot(a.x-49,a.y-49),a.terrain==="f");
+  return id?this.world.treeTypes[id]?.tile??null:null;
+ }
+ tile(x,y){const t=this.baseTile(x,y);if(this.world.tiles[y]?.[x]!==undefined)return t;const tree=this.treeTile(x,y);return tree&&this.world.streamTreeDamage.get(x+","+y)!==0?tree:t;}
+ treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
   const sig=String(p.paidMembership)+":"+String(p.completedQuests?.includes("fishermens_lost_rod"));
