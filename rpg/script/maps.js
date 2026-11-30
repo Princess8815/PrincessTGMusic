@@ -65,6 +65,7 @@ export class MapHUD{
   c.clearRect(0,0,144,144);for(let y=0;y<n;y++)for(let x=0;x<n;x++){
    const tile=w.visualTile?.(px+x-12,py+y-12)??w.tiles[py+y-12]?.[px+x-12];c.fillStyle=COLORS[tile]??(tile?"#8bb678":"#263d48");c.fillRect(x*size,y*size,size,size);
   }
+  for(const portal of w.portals??[]){const x=(portal.x-px+12.5)*size,y=(portal.y-py+12.5)*size;if(x<0||y<0||x>144||y>144)continue;c.fillStyle=/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
   c.fillStyle="#ff8eb8";c.beginPath();c.arc(75,75,4,0,Math.PI*2);c.fill();
  }
  draw(){
