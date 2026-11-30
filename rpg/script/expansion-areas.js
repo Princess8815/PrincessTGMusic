@@ -31,11 +31,11 @@ export function expandTiles(tiles,areas,west,eastX,farmHeight,southY){
 export function paidAreaAt(world,x,y,radius=0){
  if(world.id!=="outside")return null;
  const t=world.tileSize;
- return world.regions.find(a=>a.paidRequired&&x+radius>=a.startX*t&&x-radius<a.endX*t&&y+radius>=a.startY*t&&y-radius<a.endY*t)??null;
+ const local=world.regions.find(a=>a.paidRequired&&x+radius>=a.startX*t&&x-radius<a.endX*t&&y+radius>=a.startY*t&&y-radius<a.endY*t);if(local)return local;for(const dx of [-radius,radius])for(const dy of [-radius,radius]){const a=world.areaAt?.(Math.floor((x+dx)/t),Math.floor((y+dy)/t));if(a?.memberOnly)return a;}return null;
 }
 export function areaAccess(world,player,x,y,radius=0){return player.paidMembership===true||!paidAreaAt(world,x,y,radius);}
 export function ejectFromPaidArea(world,player){
  if(player.mapId!=="outside"||player.paidMembership===true||!paidAreaAt(world,player.x,player.y,player.radius))return false;
  const a=paidAreaAt(world,player.x,player.y,player.radius),t=world.tileSize;
- player.x=(a.startX+10.5)*t;player.y=(a.endY+1.5)*t;player.moving=false;return true;
+ if(a.startX!==undefined){player.x=(a.startX+10.5)*t;player.y=(a.endY+1.5)*t;}else{player.x=(world.spawn.x+.5)*t;player.y=(world.spawn.y+.5)*t;}player.moving=false;return true;
 }
