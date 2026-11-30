@@ -1,3 +1,4 @@
+import {payDungeonEntry} from "./dungeon-tutorial.js";
 import {moveThroughPortal} from "./house.js";
 import {beginDungeonRun} from "./dungeon-timing.js";
 import {openPipeLock} from "./pipe-lock.js";
@@ -72,13 +73,14 @@ export function openCellarEntrance(g){
  if(g.combat.hostile())return;
  const enter=mode=>{
   if(mode==="cleared"?q.stage!==3:!canStartCellar(q,mode))return;
+  if(!payDungeonEntry(g))return;
   resetRatCellar(g,mode);g.combat.stop();const d=moveThroughPortal(g.world,g.player,{target:CELLAR});g.clearKeys();g.location.textContent=d.name;g.audio.playEffect("interact");
   if(d.dungeon)beginDungeonRun(g,d.id);
  };
  if(q.stage===1){enter("easy");return;}
  const h=g.servicesHUD;if(!h.open({name:"Mayor's Cellar",heading:"Choose how to enter",empty:""},"cellar-selection"))return;
  const remaining=lampRemaining(q),hint=document.createElement("p");hint.textContent=remaining?"Easy boss lamp available in "+Math.ceil(remaining/60000)+" min.":"Easy boss lamp available.";h.content.replaceChildren(hint);
- for(const mode of ["cleared",...CELLAR_MODES]){const button=document.createElement("button");button.type="button";button.className="cellar-mode";button.textContent=mode==="cleared"?"Explore cellar":mode[0].toUpperCase()+mode.slice(1);const locked=mode!=="cleared"&&!canStartCellar(q,mode);button.disabled=locked;if(locked)button.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";button.onclick=()=>{h.close();enter(mode);};h.content.append(button);}
+ for(const mode of ["cleared",...CELLAR_MODES]){const button=document.createElement("button");button.type="button";button.className="cellar-mode";button.textContent=mode==="cleared"?"Explore cellar":mode[0].toUpperCase()+mode.slice(1);const locked=mode!=="cleared"&&!canStartCellar(q,mode);button.disabled=locked;if(locked)button.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";button.textContent+=" · 10 stamina";button.onclick=()=>{h.close();enter(mode);};h.content.append(button);}
 }
 
 // Use a courtesy title when the selected pronouns clearly indicate one.
