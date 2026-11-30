@@ -206,13 +206,28 @@ export class WorldRenderer {
     if(tile==="|"){
       const raw=world.fenceGround?.(x,y),under=["G","L","P","@","~","%","^","W","B"].includes(raw)?raw:"G";this.drawGround(c,world,x,y,t,under,time);
       const connected=(a,b)=>["|","!","?"].includes(ground(a,b));
-      const cx=px+t/2,cy=py+t/2;
+      // Each post has a stable world-space position; adjacent tiles share the
+      // exact midpoint of the same rail. No gaps at cached tile boundaries.
+      const post=(a,b)=>{
+        const gate=ground(a,b)!=="|";
+        const h=world.elevationAt?.(a,b)??0;
+        const ox=gate?0:t*(.19*Math.sin(a*.43+b*.31)+.07*Math.sin(a*.87-b*.49));
+        const oy=gate?0:t*(.19*Math.cos(a*.32-b*.39)+.07*Math.sin(b*.81+a*.29));
+        return {x:(a+.5)*t+ox,y:(b+.5)*t+oy-Math.min(t*.075,Math.max(0,h)*.22)};
+      };
+      const q=post(x,y),cx=q.x,cy=q.y;
       for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])if(connected(x+dx,y+dy)){
-       const h=world.elevationAt?.(x,y)??0,nh=world.elevationAt?.(x+dx,y+dy)??h, rise=Math.max(-8,Math.min(8,(h-nh)*5));
-       line(c,cx,cy+8,cx+dx*t/2,cy+dy*t/2+8+rise,"#70553b",5);
-       line(c,cx,cy-7,cx+dx*t/2,cy+dy*t/2-7+rise,"#b69a6e",5);
+        const n=post(x+dx,y+dy);
+        // Draw the full segment, clipped by the cached tile canvas. Both
+        // neighbors draw the same geometry, including through corners.
+        for(const [offset,color,width] of [[8,"#70553b",5],[-7,"#b69a6e",5],[-8.5,"#d1b389",1.3]]){
+          line(c,cx,cy+offset,n.x,n.y+offset,color,width);
+        }
       }
-      round(c,cx-4,cy-15,8,34,2,"#76573d");round(c,cx-5,cy-17,10,6,2,"#cfb082");return;
+      const lean=(noise(x,y,76)-.5)*.15;
+      c.save();c.translate(cx,cy);c.rotate(lean);
+      round(c,-4,-15,8,34,2,"#76573d");round(c,-5,-17,10,6,2,"#cfb082");
+      line(c,-2,-9,-2,14,"#9a7951",1);c.restore();return;
     }
     if(tile==="!"||tile==="?"){
       this.drawGround(c,world,x,y,t,"P",time);
