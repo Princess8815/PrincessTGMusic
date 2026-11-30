@@ -250,6 +250,7 @@ function buildSidebar(){
     }
     nav.append(section);
   }
+  const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);
   aside.append(nav);
   const bottom=document.createElement("p");
   bottom.className="ptg-sidebar-bottom";bottom.textContent="Original music, stories & more";
@@ -356,6 +357,7 @@ function init(){
   // Firebase may be slow or blocked. The public menu should still work.
   // Keep account-only links hidden until authentication is verified.
   void attachAccountVisibility(special);
+  void import("./site-feedback.js").then(m=>m.attachNotifications(special.profile,special.admin,toggle)).catch(e=>console.warn("Notifications unavailable",e));
 }
 async function attachAccountVisibility(special){
   if(!special.profile && !special.admin)return;
