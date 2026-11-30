@@ -1,4 +1,4 @@
-import {woodlandSpecies} from "./woodland.js";
+import {woodlandSpecies,treeNoise} from "./woodland.js";
 import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
 // An expedition is a terrain-only preview of new areas. Only its current 3x3
 // neighborhood is materialized. Existing Willowfin resources and saves stay intact.
@@ -84,7 +84,7 @@ export class ExpeditionWindow{
  constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];}
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
-  w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
+  w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
@@ -106,7 +106,22 @@ export class ExpeditionWindow{
   const id=woodlandSpecies(x,y,t,water,Math.hypot(a.x-49,a.y-49),a.terrain==="f");
   return id?this.world.treeTypes[id]?.tile??null:null;
  }
- tile(x,y){const t=this.baseTile(x,y);if(this.world.tiles[y]?.[x]!==undefined)return t;const tree=this.treeTile(x,y);return tree&&this.world.streamTreeDamage.get(x+","+y)!==0?tree:t;}
+ rockTile(x,y){
+  const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
+  const a=areaAtGlobal(x+.5,y+.5),t=this.baseTile(x,y);if(!a||a.home||!["G","L","@","~"].includes(t))return null;
+  if(this.treeTile(x,y))return null;
+  if(LODESTONES.some(l=>l.x===a.x&&l.y===a.y&&Math.hypot(x-globalLodestone(l).x,y-globalLodestone(l).y)<4))return null;
+  const adjacent=dirs.map(([dx,dy])=>this.baseTile(x+dx,y+dy));if(adjacent.some(v=>["P","B","|","?","!"].includes(v)))return null;
+  if(!adjacent.some(v=>["G","L","@","~","%"].includes(v)))return null;
+  const rocky=["m","r"].includes(a.terrain)||adjacent.includes("^");
+  const density=rocky?.12:a.terrain==="f"?.012:.025;
+  if(treeNoise(x,y,31)>density)return null;
+  const distance=Math.hypot(a.x-49,a.y-49),v=treeNoise(x,y,32);
+  const ids=distance<5?["stone","tin","copper","iron","coal"]:distance<15?["stone","tin","copper","iron","coal","zinc","silver","gold"]:distance<28?["iron","coal","zinc","silver","gold","nickel","platinum","titanium"]:["silver","gold","nickel","platinum","titanium","mithril","adamantite","runite","axolotlite"];
+  const id=ids[Math.floor(v*ids.length)];return w.rockTypes[id]?.tile??null;
+ }
+ rockAt(x,y){const tile=this.rockTile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
+ tile(x,y){const t=this.baseTile(x,y);if(this.world.tiles[y]?.[x]!==undefined)return t;const tree=this.treeTile(x,y);if(tree&&this.world.streamTreeDamage.get(x+","+y)!==0)return tree;const rock=this.rockTile(x,y);return rock&&this.world.streamRockDamage.get(x+","+y)!==0?rock:t;}
  treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
