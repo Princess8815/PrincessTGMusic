@@ -53,7 +53,7 @@ export class AdminTestMode{
       if(s.testMode)sessionStorage.removeItem(TEST_MODE_KEY);else sessionStorage.setItem(TEST_MODE_KEY,s.uid);
       try{sessionStorage.setItem(TEST_REENTER_KEY,"1");}catch(e){if(s.testMode)sessionStorage.setItem(TEST_MODE_KEY,s.uid);else sessionStorage.removeItem(TEST_MODE_KEY);throw e;}
       // Stop all subsequent writes before reload; SaveManager never changes its target in-place.
-      s.blocked=true;s.stop();location.reload();
+      s.blocked=true;s.stop();g.confirmedReload=true;location.reload();
     }catch(e){this.status.textContent=e.message||"Could not switch characters.";}
     finally{this.busy=false;this.refresh();}
   }
