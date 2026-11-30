@@ -1,3 +1,5 @@
+import {payDungeonEntry,enterDungeonRun} from "./dungeon-tutorial.js";
+import {moveThroughPortal} from "./house.js";
 import {rollShards} from "./stamina-shards.js";
 import {createEnemies} from "./combat.js";
 import {collectDungeonLoot,clearDungeon} from "./fisher-quest.js";
@@ -10,10 +12,20 @@ export function addMiningDungeon(w,farmHeight){
  const d={id:MINE,name:"Abyssal Mines",dungeon:true,elevation:-1,width,height,tileSize:w.tileSize,tiles,baseTiles:[...tiles],items:w.items,spawn:{x:9,y:46},portals:[{x:9,y:47,target:"outside",label:"Leave Abyssal Mines"}],objects:[],enemySpawns:[...oreIds.map((id,i)=>({id:"guardian-"+id,monster:id+"_golem",x:9,y:42-i*12})),{id:"abyssal-king",monster:KING,boss:true,x:9,y:6}],regions:[{id:MINE,name:"Abyssal Mines",startY:0,endY:height}],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},buildings:[],furniture:[]};
  w.interiors[MINE]=d;w.portals.push({x:9,y:farmHeight+3,target:MINE,label:"Enter Abyssal Mines (10 stamina)"});w.returnPoints[MINE]={x:9,y:farmHeight+4};w.objects.push({id:"abyssal-mine-entrance",type:"sign",x:8,y:farmHeight+3,text:"Abyssal Mines · Members only. Bring a pickaxe and strong equipment."});
 }
-export function resetMiningDungeon(g){const d=g.world.interiors[MINE];d.tiles=[...d.baseTiles];d.objects=[];d.enemies=createEnemies(d,g.world.monsters);d.rocks.clear();d.mineHazards=[];d.minePhase=false;g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);}
+export const ABYSSAL_MODES={easy:{hp:.7,combat:.7,damage:.65,coins:100},medium:{hp:1,combat:1,damage:1,coins:150},hard:{hp:1.5,combat:1.3,damage:1.35,coins:250}};
+export function openMiningEntrance(g){
+ if(!g.player.paidMembership){g.notify("Paid membership required to enter Abyssal Mines.");return;}
+ if(g.combat.hostile())return;
+ const h=g.servicesHUD;if(!h.open({name:"Abyssal Mines",heading:"Choose difficulty",empty:""},"abyssal-selection"))return;
+ h.content.replaceChildren();
+ const modes=Object.keys(ABYSSAL_MODES);
+ for(const [i,mode] of modes.entries()){const b=document.createElement("button");b.type="button";b.className="cellar-mode";b.textContent=mode[0].toUpperCase()+mode.slice(1)+" · 10 stamina";b.disabled=i>(g.player.abyssalHighestClear??0);if(b.disabled)b.textContent+=" · Clear "+modes[i-1]+" first";b.onclick=()=>{h.close();if(!g.player.paidMembership||g.combat.hostile()||i>(g.player.abyssalHighestClear??0)||!payDungeonEntry(g))return;resetMiningDungeon(g,mode);g.combat.stop();const d=moveThroughPortal(g.world,g.player,{target:MINE});g.clearKeys();g.location.textContent=d.name;g.audio.playEffect("interact");enterDungeonRun(g,d);};h.content.append(b);}
+}
+function scaleGuardian(e,mode){const cfg=ABYSSAL_MODES[mode]??ABYSSAL_MODES.easy;e.def={...e.def};for(const k of ["attack","strength","defense","maxHit"])e.def[k]=Math.max(1,Math.round((e.def[k]??1)*cfg.combat));e.hp=e.maxHp=Math.max(1,Math.round(e.maxHp*cfg.hp));e.def.maxHealth=e.maxHp;return e;}
+export function resetMiningDungeon(g,mode="easy"){const d=g.world.interiors[MINE];d.tiles=[...d.baseTiles];d.objects=[];d.mode=Object.hasOwn(ABYSSAL_MODES,mode)?mode:"easy";d.enemies=createEnemies(d,g.world.monsters).map(e=>scaleGuardian(e,d.mode));d.rocks.clear();d.mineHazards=[];d.minePhase=false;g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);}
 export const ROCK_FALL_COOLDOWN=30000;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export function mineDamage(g,n){const p=g.player;p.stats.health=Math.max(0,p.stats.health-n);p.hitDisplay={hit:n,start:performance.now()/1000,unblockable:true};p.damageFlash=performance.now()/1000+.4;g.audio.playEffect("hurt");if(!p.stats.health){g.defeated();return true;}return false;}
+export function mineDamage(g,n){n=Math.max(1,Math.round(n*(ABYSSAL_MODES[g.scene.mode]?.damage??1)));const p=g.player;p.stats.health=Math.max(0,p.stats.health-n);p.hitDisplay={hit:n,start:performance.now()/1000,unblockable:true};p.damageFlash=performance.now()/1000+.4;g.audio.playEffect("hurt");if(!p.stats.health){g.defeated();return true;}return false;}
 export function mineAttackGuard(g,e,hit,time){
  if(g.scene.id!==MINE)return null;
  if(e.shield||e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0))return "Mine the shield rocks or defeat the summoned guardians first.";
@@ -37,7 +49,7 @@ export function miningTick(g,time,dt){
 }
 export function miningSpecial(g,e,time){
  if(g.scene.id!==MINE)return false;const d=g.scene,p=g.player,t=d.tileSize;
- if(e.monsterId===KING&&e.hp<=e.maxHp/2&&!d.minePhase){d.minePhase=true;g.notify("The king summons three corrupted guardians!");g.audio.playEffect("mine-roar");const mini=createEnemies({...d,enemySpawns:oreIds.map((id,i)=>({id:"mini-"+id,monster:id+"_golem",x:5+i*4,y:8}))},g.world.monsters);for(const m of mini){m.mini=true;m.hp=m.maxHp=Math.ceil(m.maxHp/3);m.alert=true;m.attackAt=time+1200;}d.enemies.push(...mini);g.combat.stop();return true;}
+ if(e.monsterId===KING&&e.hp<=e.maxHp/2&&!d.minePhase){d.minePhase=true;g.notify("The king summons three corrupted guardians!");g.audio.playEffect("mine-roar");const mini=createEnemies({...d,enemySpawns:oreIds.map((id,i)=>({id:"mini-"+id,monster:id+"_golem",x:5+i*4,y:8}))},g.world.monsters);for(const m of mini){scaleGuardian(m,d.mode);m.mini=true;m.hp=m.maxHp=Math.ceil(m.maxHp/3);m.alert=true;m.attackAt=time+1200;}d.enemies.push(...mini);g.combat.stop();return true;}
  if(e.cast){if(time<e.cast.until)return true;const kind=e.cast.kind;e.cast=null;
   if(kind==="slam"){if(dist(p,e)<90&&mineDamage(g,24))return true;}
   if(kind==="burst"){for(let i=0;i<6;i++){const a=i*Math.PI/3;hazard(d,{kind:"shot",x:e.x,y:e.y,vx:Math.cos(a)*240,vy:Math.sin(a)*240,until:time+3500});}}
@@ -63,4 +75,4 @@ export function miningKill(g,e){
  const tier=oreIds.findIndex(id=>e.monsterId===id+"_golem");
  if(tier>=0){if(!e.mini){const y=36-tier*12;d.tiles[y]=d.tiles[y].slice(0,9)+"."+d.tiles[y].slice(10);g.notify("The next chamber is unlocked.");g.audio.playEffect("unlock");}}
 }
-export function miningVictory(g){if(!g.player.paidMembership)return;const first=!(g.player.completedQuests??[]).includes("abyssal_mines_clear");if(first){g.player.completedQuests??=[];g.player.completedQuests.push("abyssal_mines_clear");collectDungeonLoot(g,"kings_letter",1);collectDungeonLoot(g,"abyssal_axolotl_token",1);}collectDungeonLoot(g,"coin",150);g.gainXp("mining",250);g.gainXp(g.player.combatStyle,200);g.gainXp("health",100);g.player.stats.maxHealth=g.player.skills.health.level;g.skillsHUD.render();clearDungeon(g);}
+export function miningVictory(g){if(!g.player.paidMembership)return;const first=!(g.player.completedQuests??[]).includes("abyssal_mines_clear");if(first){g.player.completedQuests??=[];g.player.completedQuests.push("abyssal_mines_clear");collectDungeonLoot(g,"kings_letter",1);collectDungeonLoot(g,"abyssal_axolotl_token",1);}const mode=g.scene.mode??"easy";g.player.abyssalHighestClear=Math.max(g.player.abyssalHighestClear??0,Object.keys(ABYSSAL_MODES).indexOf(mode)+1);collectDungeonLoot(g,"coin",ABYSSAL_MODES[mode].coins);g.gainXp("mining",250);g.gainXp(g.player.combatStyle,200);g.gainXp("health",100);g.player.stats.maxHealth=g.player.skills.health.level;g.skillsHUD.render();clearDungeon(g);}
