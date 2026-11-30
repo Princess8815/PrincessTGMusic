@@ -13,6 +13,7 @@ export function worldPins(g){
  }
  const hall=w.portals?.find(p=>p.target==="townhall");if(hall)add("dungeon","Mayor's Cellar",hall.x,hall.y,"Enter Town Hall, then the cellar stairs.");
  const farm=w.regions.find(r=>r.id==="farm");if(farm)add("farm","Willowfin Farm",(farm.startX+farm.endX)/2,(farm.startY+farm.endY)/2,"Farming plots");
+ for(const o of w.objects??[]){if(o.id==="carpenter")add("shop","Cedar the Carpenter",o.x,o.y,"Log to plank conversion");if(o.id==="chicken-farm-sign")add("farm","Clover Farm",o.x,o.y,"Chicken farm");}
  for(const o of w.objects??[])if(o.type==="collectible-shop")add("shop",o.name??"Collectible shop",o.x,o.y,"Members only");
  for(const q of questEntries(g)){const o=w.objects.find(o=>o.id===q.startNpc);if(o)add("quest",q.name,o.x,o.y,q.status+" · "+q.start,QUEST_COLORS[q.status]);}
  for(const l of LODESTONES){const p=globalLodestone(l);add("lodestone",l.name,p.x,p.y,(g.player.lodestones?.includes(l.id)?"Activated":"Not activated")+(access(areaInfo(l.x,l.y),g.player)?" · "+access(areaInfo(l.x,l.y),g.player):""));}
