@@ -1,7 +1,7 @@
 import {formatClearTime} from "./dungeon-timing.js";
 // A quest-only boss reward replaces the regular loot roll while the rod is needed.
 export function needsBrokenRod(game,enemy){
- return enemy.monsterId==="giant_slime"&&game.fisherQuest?.stage===3&&!(game.inventory.count("broken_fishing_rod")||game.inventory.count("repaired_fishing_rod")||(game.dungeonRewards?.broken_fishing_rod??0)||(game.dungeonRewards?.repaired_fishing_rod??0));
+ return enemy.monsterId==="giant_slime"&&game.fisherQuest?.stage===3&&(game.slimeRun?.mode??"easy")==="easy"&&!(game.inventory.count("broken_fishing_rod")||game.inventory.count("repaired_fishing_rod")||(game.dungeonRewards?.broken_fishing_rod??0)||(game.dungeonRewards?.repaired_fishing_rod??0));
 }
 export function recordDungeonReward(game,id,quantity,destination){
  const list=game.dungeonRunRewards??=[];const old=list.find(r=>r.id===id&&r.destination===destination);
