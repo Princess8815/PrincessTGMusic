@@ -76,25 +76,43 @@ export function legacyVisual(world,x,y,player){
 export function areaAtGlobal(x,y){
  return areaInfo(Math.floor(toAtlasAxis(x,HOME_X)/CHUNK),Math.floor(toAtlasAxis(y,HOME_Y)/CHUNK));
 }
-// One fence row, on the paid side of every shared boundary. Authored and streamed
-// terrain use exactly the same global tile membership mask.
-export function membershipFence(x,y,player){
- const a=areaAtGlobal(x+.5,y+.5);if(!a?.memberOnly)return null;
+// Raw terrain, before membership overlays. Water and mountains remain intact.
+export function boundaryGround(world,x,y){
+ const city=cityTile(x,y);if(city&&!["|","!","?"].includes(city))return city;
+ const authored=world.tiles[y]?.[x];
+ if(authored!==undefined&&!["|","!","?"].includes(authored))return authored;
+ return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),{paidMembership:true,completedQuests:["fishermens_lost_rod"]});
+}
+const naturalBarrier=t=>t==="W"||t==="^";
+const paidAt=(x,y)=>areaAtGlobal(x+.5,y+.5)?.memberOnly===true;
+export function membershipFence(x,y,player,world){
+ if(!world||!paidAt(x,y))return null;
+ const tile=boundaryGround(world,x,y);
+ if(naturalBarrier(tile))return null;
  const edges=dirs.filter(([dx,dy])=>{const n=areaAtGlobal(x+dx+.5,y+dy+.5);return n&&!n.memberOnly;});
- if(!edges.length)return null;
- if(edges.length===1){
-  const [dx,dy]=edges[0],n=areaAtGlobal(x+dx+.5,y+dy+.5);
-  const grove=a.x===50&&a.y===48&&dy===1;
-  const along=dx?toAtlasAxis(y+.5,HOME_Y):toAtlasAxis(x+.5,HOME_X);
-  const road=["p","h"].includes(a.terrain)||["p","h"].includes(n.terrain)||a.home||n.home;
-  const gate=grove?[70,71].includes(x):road&&a.terrain!=="m"&&n.terrain!=="m"&&Math.abs(along%CHUNK-12)<1;
-  if(gate)return player?.paidMembership===true?"?":"!";
+ if(edges.length){
+  // A bridge is a crossing, never a stretch of fence through open water.
+  if(["P","B"].includes(tile))return player?.paidMembership===true?"?":"!";
+  if(edges.some(([dx,dy])=>!naturalBarrier(boundaryGround(world,x+dx,y+dy))))return "|";
  }
- return "|";
+ // Follow the paid-side shoreline when a lake or ridge crosses the political
+ // boundary. Trace the connected natural obstacle toward the frontier, rather
+ // than replacing its water/rock tiles with fence. Bound work per candidate.
+ if(!dirs.some(([dx,dy])=>naturalBarrier(boundaryGround(world,x+dx,y+dy))))return null;
+ const a=areaAtGlobal(x+.5,y+.5);
+ if(!dirs.some(([dx,dy])=>{const n=areaInfo(a.x+dx,a.y+dy);return n&&!n.memberOnly;}))return null;
+ const queue=[],seen=new Set();
+ for(const [dx,dy] of dirs){const nx=x+dx,ny=y+dy;if(naturalBarrier(boundaryGround(world,nx,ny)))queue.push([nx,ny]);}
+ for(let k=0;k<queue.length&&k<160;k++){
+  const [nx,ny]=queue[k],key=nx+","+ny;if(seen.has(key))continue;seen.add(key);
+  if(!paidAt(nx,ny))return "|";
+  for(const [dx,dy] of dirs){const xx=nx+dx,yy=ny+dy;if(Math.abs(xx-x)+Math.abs(yy-y)>12||seen.has(xx+","+yy))continue;if(naturalBarrier(boundaryGround(world,xx,yy)))queue.push([xx,yy]);}
+ }
+ return null;
 }
 export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++)if(biome(ax+i,ay+j)?.terrain==="m")mountain+=(i?fx:1-fx)*(j?fy:1-fy);const h=heightField(gx,gy,mountain);const blend=Math.max(0,Math.min(1,(Math.max(Math.abs(x-42),Math.abs(y+36))-11)/12));return 1+(h-1)*blend;}
 export function globalTile(world,x,y,player){
- const fence=membershipFence(x,y,player);if(fence)return fence;
+ const fence=membershipFence(x,y,player,world);if(fence)return fence;
  const city=cityTile(x,y);if(city)return city;
  const home=world.tiles[y]?.[x];if(home!==undefined)return home;
  return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),player);
@@ -103,12 +121,12 @@ export function globalLodestone(l){
  return Number.isFinite(l.localX)&&Number.isFinite(l.localY)?{x:l.localX,y:l.localY}:{x:Math.floor(fromAtlasAxis((l.x+.5)*CHUNK,HOME_X)),y:Math.floor(fromAtlasAxis((l.y+.5)*CHUNK-2,HOME_Y))};
 }
 export class ExpeditionWindow{
- constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];this.resourceCache=new Map();this.mineLayouts=[];}
+ constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];this.resourceCache=new Map();this.mineLayouts=[];this.fenceCache=new Map();}
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   const heights=new Map();w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();heights.set(k,elevationAtGlobal(x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
-  w.fenceGround=(x,y)=>{const authored=w.tiles[y]?.[x];return authored&&!["|","!","?"].includes(authored)?authored:sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),this.player);};
+  w.fenceGround=(x,y)=>boundaryGround(w,x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
@@ -117,8 +135,9 @@ export class ExpeditionWindow{
   for(const m of this.mineLayouts)for(const id of m.ids)initializeRocks(w.interiors[id],w.rockTypes);
   this.updateWindow(player);
  }
+ fenceAt(x,y){const key=x+","+y;let v=this.fenceCache.get(key);if(v===undefined){v=membershipFence(x,y,{paidMembership:true},this.world)??false;if(this.fenceCache.size>=60000)this.fenceCache.clear();this.fenceCache.set(key,v);}return v==="?"&&!this.player.paidMembership?"!":v||null;}
  baseTile(x,y){
-  const fence=membershipFence(x,y,this.player);if(fence)return fence;
+  const fence=this.fenceAt(x,y);if(fence)return fence;
   const city=cityTile(x,y);if(city)return city;
   const w=this.world,home=w.tiles[y]?.[x];if(home!==undefined)return home;
   const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),ax=Math.floor(gx/CHUNK),ay=Math.floor(gy/CHUNK);
@@ -138,7 +157,7 @@ export class ExpeditionWindow{
  }
  rockTile(){return null;}
  rockAt(x,y){const tile=this.rockTile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
- tile(x,y){const fence=membershipFence(x,y,this.player);if(fence)return fence;const home=this.world.tiles[y]?.[x];if(home!==undefined)return ["|","!","?"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=null;v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
+ tile(x,y){const fence=this.fenceAt(x,y);if(fence)return fence;const home=this.world.tiles[y]?.[x];if(home!==undefined)return ["|","!","?"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=null;v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
  treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
