@@ -23,6 +23,7 @@ import { loadTreeTypes } from "./tree-config.js";
 import { initializeTrees } from "./tree-system.js";
 // World coordinates are pixels; JSON positions are tile indices.
 export const TERRAIN = {
+ "j":{name:"Mine floor",solid:false,speed:1},"q":{name:"Minecart track",solid:false,speed:1},
  "^":{name:"Cliff",solid:true,speed:0},"|":{name:"Stone wall",solid:true,speed:0},"!":{name:"Locked gate",solid:true,speed:0},"?":{name:"Membership gate",solid:false,speed:1},"@":{name:"Sand",solid:false,speed:.9},"~":{name:"Snow",solid:false,speed:.85},"%":{name:"Marsh",solid:false,speed:.75},
   "#": { name:"Interior wall",solid:true,speed:0 },
   ".": { name:"Wooden floor",solid:false,speed:1 },
@@ -134,6 +135,9 @@ export async function loadWorld({placements=true}={}) {
   const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
   for(const o of world.objects){if(!["sign","npc","collectible-shop"].includes(o.type)||world.tiles[Math.floor(o.y)]?.[Math.floor(o.x)]!=="P")continue;const region=world.regions.find(a=>o.x>=a.startX&&o.x<a.endX&&o.y>=a.startY&&o.y<a.endY);if(!region)continue;let moved=false;for(let d=1;d<=5&&!moved;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=o.x+dx,y=o.y+dy;if(x<region.startX||x>=region.endX||y<region.startY||y>=region.endY||world.tiles[y]?.[x]!=="G"||occupied.has(x+","+y))continue;occupied.delete(o.x+","+o.y);o.x=x;o.y=y;delete o.wander;occupied.add(x+","+y);moved=true;break;}}
   scatterHomeTrees(world);
+  // Preserve the authored Willowfin ore nodes and NPCs; replace grass with an excavated floor.
+  for(let y=farm.height+1;y<southY-1;y++){const row=world.tiles[y].split("");for(let x=1;x<west-1;x++){if(row[x]==="G"||row[x]==="L")row[x]="j";else if(row[x]==="P")row[x]="q";}world.tiles[y]=row.join("");}
+  for(const [x,y,style] of [[3,10,0],[13,9,1],[18,10,2],[3,14,1],[17,13,0],[10,20,2],[20,9,0]])world.objects.push({id:"willowfin-mine-decor-"+x+"-"+y,type:"mine-decor",x,y:y+farm.height,style});
   addVillageLife(world);
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
