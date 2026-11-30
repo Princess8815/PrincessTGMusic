@@ -150,7 +150,8 @@ export async function loadWorld({placements=true}={}) {
   const bossPortal=world.portals.find(p=>p.target==="mining-dungeon");
   world.mineSites=[undergroundMine(world,{name:"Willowfin Mines",ores:["stone","tin","copper","iron","coal"]},9,farm.height+10,mines.tiles)];
   const mine=world.interiors[world.mineSites[0].ids[0]];
-  if(bossPortal){world.portals=world.portals.filter(p=>p!==bossPortal);mine.portals.push({...bossPortal,x:11,y:2});world.interiors["mining-dungeon"].portals.forEach(p=>{if(p.target==="outside"){p.target=mine.id;p.arrival={x:11,y:3};}});}
+  mine.objects.push(...mines.objects.map(o=>({...o,collected:false})));world.objects=world.objects.filter(o=>!mines.objects.some(m=>m.id===o.id));
+  if(bossPortal){world.interiors["mining-dungeon"].elevation=-2;world.portals=world.portals.filter(p=>p!==bossPortal);mine.portals.push({...bossPortal,x:11,y:2});world.interiors["mining-dungeon"].portals.forEach(p=>{if(p.target==="outside"){p.target=mine.id;p.arrival={x:11,y:3};}});}
   for(const d of Object.values(world.interiors))if(d.mine)initializeRocks(d,rockTypes);
   return world;
 }
