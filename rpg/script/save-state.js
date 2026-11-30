@@ -26,7 +26,7 @@ export function captureSave(game){
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
     inventory:{slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
     equipment:structuredClone(p.equipment.slots),activeTool:tools.currentType??"sword",
-    trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),
+    trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})).concat([...w.streamTreeDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
     rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),
     mined:w.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
@@ -62,11 +62,12 @@ export function restoreSave(game,state){
   for(const [slot,entry] of Object.entries(state.equipment??{})){if(!Object.hasOwn(p.equipment.slots,slot))continue;if(entry===null)p.equipment.slots[slot]=null;else if(entry&&p.equipment.accepts(slot,entry.id,entry.quantity))p.equipment.slots[slot]={id:entry.id,quantity:entry.quantity};}
   if(Array.isArray(state.trees))for(const entry of state.trees){
     if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y);
-    if(t&&!t.protected&&Number.isInteger(entry.remaining)&&entry.remaining>0)t.remaining=Math.min(t.maxHardness,entry.remaining);
+    if(t&&!t.protected&&Number.isInteger(entry.remaining)&&entry.remaining>0)t.remaining=Math.min(t.maxHardness,entry.remaining);else if(!t&&Number.isInteger(entry.x)&&Number.isInteger(entry.y)&&Number.isInteger(entry.remaining)&&entry.remaining>0&&w.streamTreeAt?.(entry.x+offset,entry.y))w.streamTreeDamage.set((entry.x+offset)+","+entry.y,entry.remaining);
   }
   if(Array.isArray(state.felled))for(const entry of state.felled){
-    if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y);
+    if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y)??w.streamTreeAt?.(entry.x+offset,entry.y);
     if(!t||t.protected)continue;
+    if(t.streamed){w.streamTreeDamage.set(t.x+","+t.y,0);w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});continue;}
     const row=w.tiles[t.y];w.tiles[t.y]=row.slice(0,t.x)+"G"+row.slice(t.x+1);w.trees.delete(t.x+","+t.y);
     w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});
   }
