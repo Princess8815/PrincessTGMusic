@@ -38,7 +38,7 @@ import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
 import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot} from "./farming.js";
 import {openJobs} from "./village-jobs.js";
-import {currentDungeonTime,formatClearTime} from "./dungeon-timing.js";
+import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing.js";
 import {enterDungeonRun} from "./dungeon-tutorial.js";
 import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js";
@@ -309,7 +309,7 @@ export class VillageGame {
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
     if(portal){
       if(portal.target===CELLAR){openCellarEntrance(this);return;}
-      if(portal.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))return;
+      if(portal.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.fisherQuest.stage===4||this.fisherQuest.stage===5||this.fisherQuest.stage===3&&(this.inventory.count("broken_fishing_rod")||this.dungeonRewards?.broken_fishing_rod)){this.notify("Speak to Old Fin to continue the quest.");return;}if(this.combat.hostile())return;}
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
       if(scene.dungeon){exitDungeon(this);return;}
@@ -402,7 +402,7 @@ export class VillageGame {
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));
     const bag=document.getElementById("dungeon-loot"),discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;
     if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";if(bag.textContent!==s)bag.textContent=s;
-      const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(this.dungeonBestTimes?.[scene.id]);if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
+      const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(dungeonRecord(this,scene.id));if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
