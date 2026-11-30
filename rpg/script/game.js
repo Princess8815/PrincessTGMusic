@@ -1,3 +1,4 @@
+import {MINE,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
@@ -291,7 +292,7 @@ export class VillageGame {
     setTimeout(()=>{if(!this.active)return;this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;this.player.deathAnim=null;this.wake("death",penalty);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();},1600);
   }
   wake(reason,penalty=0){
-    const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.id===CELLAR)resetRatCellar(this);else resetDungeon(this);}
+    const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.id===CELLAR)resetRatCellar(this);else if(this.scene.id===MINE)resetMiningDungeon(this);else resetDungeon(this);}
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
     wakeClock(this.clock);advanceFarm(this);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
@@ -306,8 +307,10 @@ export class VillageGame {
     if(this.dying||this.dungeonVictoryPending)return;
     if(!this.player.character.name)return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
     this.workQueue.cancel("Production stopped.");
+    const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
     if(portal){
+      if(portal.target===MINE){if(!this.player.paidMembership){this.notify("Paid membership required to enter Abyssal Mines.");return;}if(this.combat.hostile())return;resetMiningDungeon(this);}
       if(portal.target===CELLAR){openCellarEntrance(this);return;}
       if(portal.target===DUNGEON_ID){openSlimeEntrance(this);return;}
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
