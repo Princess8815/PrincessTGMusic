@@ -1,3 +1,4 @@
+import {heightField,boundaryTerrain} from "./elevation.js";
 import {cityTile} from "./northern-city.js";
 import {initializeRocks} from "./rock-system.js";
 import {MINE_SITES,undergroundMine} from "./mine-sites.js";
@@ -41,7 +42,7 @@ export function sampleTile(gx,gy,player){
  for(const [dx,dy] of dirs){
   const next=biome(x+dx,y+dy);if(!next)continue;
   const edge=dx<0?lx:dx>0?CHUNK-lx:dy<0?ly:CHUNK-ly,along=dx?ly:lx;
-  if(next.memberOnly!==a.memberOnly&&edge<1)return Math.abs(along-mid)<1.1?access(a,player)||access(next,player)?"!":"?":"|";
+  if(next.memberOnly!==a.memberOnly){const pass=road||["p","h"].includes(next.terrain);const barrier=boundaryTerrain(edge,along,gx,gy,pass,player?.paidMembership);if(barrier)return barrier;}
   if([a,next].some(z=>{const reason=access(z,player);return reason&&reason!=="Impassable terrain";}))continue;
   const trail=road||next.terrain==="p"||next.terrain==="h"||next.home||LODESTONES.some(l=>l.x===next.x&&l.y===next.y);
   const sway=Math.sin(edge/CHUNK*Math.PI*2)*1.7;
@@ -76,6 +77,7 @@ export function legacyVisual(world,x,y,player){
 export function areaAtGlobal(x,y){
  return areaInfo(Math.floor(toAtlasAxis(x,HOME_X)/CHUNK),Math.floor(toAtlasAxis(y,HOME_Y)/CHUNK));
 }
+export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++)if(biome(ax+i,ay+j)?.terrain==="m")mountain+=(i?fx:1-fx)*(j?fy:1-fy);return cityTile(x,y)?1:heightField(gx,gy,mountain);}
 export function globalTile(world,x,y,player){
  const city=cityTile(x,y);if(city)return city;
  const home=world.tiles[y]?.[x];if(home!==undefined)return home;
@@ -89,7 +91,8 @@ export class ExpeditionWindow{
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
-  w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain";};
+  w.elevationAt=(x,y)=>elevationAtGlobal(x,y);w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
+  w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
   this.mineLayouts=MINE_SITES.map((site,index)=>{const l=LODESTONES.find(l=>l.x===site.x&&l.y===site.y);if(!l)return null;const p=globalLodestone(l);let point=null;for(let d=2;d<=9&&!point;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=Math.floor(p.x)+dx,y=Math.floor(p.y)+dy;if(["G","L","@","~","%","P"].includes(this.baseTile(x,y))){point={x,y};break;}}if(!point)return null;const floors=index<2?[site.ores]:[site.ores.slice(0,2),site.ores.slice(2)];if(index===4)floors.splice(0,floors.length,...site.ores.map(o=>[o]));return undergroundMine(w,{...site,floors},point.x,point.y);}).filter(Boolean);
@@ -117,7 +120,7 @@ export class ExpeditionWindow{
  }
  rockTile(){return null;}
  rockAt(x,y){const tile=this.rockTile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
- tile(x,y){const home=this.world.tiles[y]?.[x];if(home!==undefined)return home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=null;v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
+ tile(x,y){const home=this.world.tiles[y]?.[x];if(home!==undefined)return home==="?"&&!this.player.paidMembership?"!":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=null;v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
  treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
@@ -142,7 +145,7 @@ export class ExpeditionWindow{
  teleport(game,l){
   const p=game.player,s=game.scene,source=s.objects.find(o=>o.type==="lodestone"&&p.lodestones?.includes(o.lodestone)&&Math.hypot(p.x-(o.x+.5)*s.tileSize,p.y-(o.y+.5)*s.tileSize)<s.tileSize*1.4);
   if(!source||!p.lodestones?.includes(l.id)||access(areaInfo(l.x,l.y),p)||game.combat.hostile())return false;
-  const pos=globalLodestone(l),t=s.tileSize;p.x=(pos.x+.5)*t;p.y=(pos.y+1.5)*t;p.moving=false;
+  const pos=globalLodestone(l),t=s.tileSize;if(!this.world.accessTile(pos.x,pos.y+1,p))return false;p.x=(pos.x+.5)*t;p.y=(pos.y+1.5)*t;p.moving=false;
   this.updateWindow(p);return true;
  }
 }
