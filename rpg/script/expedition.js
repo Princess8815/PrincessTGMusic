@@ -21,7 +21,7 @@ export function field(gx,gy){
  }
  const wave=.12*Math.sin(gx*.19+Math.sin(gy*.13))+.08*Math.cos(gy*.21+gx*.11);
  if((weights.w??0)+wave>.51)return "W";
- if((weights.m??0)-wave>.64)return "^";
+ if((weights.m??0)-wave>.72)return "^";
  if((weights.w??0)+wave>.26)return "@";
  if((weights.s??0)+wave>.55)return "~";
  if((weights.b??0)+wave>.60)return Math.sin(gx*.23)*Math.cos(gy*.27)>.73?"W":"%";
@@ -42,7 +42,7 @@ export function sampleTile(gx,gy,player){
  for(const [dx,dy] of dirs){
   const next=biome(x+dx,y+dy);if(!next)continue;
   const edge=dx<0?lx:dx>0?CHUNK-lx:dy<0?ly:CHUNK-ly,along=dx?ly:lx;
-  if(next.memberOnly!==a.memberOnly){const pass=road||["p","h"].includes(next.terrain);const barrier=boundaryTerrain(edge,along,gx,gy,pass,player?.paidMembership);if(barrier)return barrier;}
+  if(next.memberOnly!==a.memberOnly){const pass=road||next.home||["p","h"].includes(next.terrain)||LODESTONES.some(l=>l.x===next.x&&l.y===next.y);const barrier=boundaryTerrain(edge,along,gx,gy,pass,player?.paidMembership);if(barrier)return barrier;}
   if([a,next].some(z=>{const reason=access(z,player);return reason&&reason!=="Impassable terrain";}))continue;
   const trail=road||next.terrain==="p"||next.terrain==="h"||next.home||LODESTONES.some(l=>l.x===next.x&&l.y===next.y);
   const sway=Math.sin(edge/CHUNK*Math.PI*2)*1.7;
@@ -77,7 +77,7 @@ export function legacyVisual(world,x,y,player){
 export function areaAtGlobal(x,y){
  return areaInfo(Math.floor(toAtlasAxis(x,HOME_X)/CHUNK),Math.floor(toAtlasAxis(y,HOME_Y)/CHUNK));
 }
-export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++)if(biome(ax+i,ay+j)?.terrain==="m")mountain+=(i?fx:1-fx)*(j?fy:1-fy);return cityTile(x,y)?1:heightField(gx,gy,mountain);}
+export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++)if(biome(ax+i,ay+j)?.terrain==="m")mountain+=(i?fx:1-fx)*(j?fy:1-fy);const h=heightField(gx,gy,mountain);const blend=Math.max(0,Math.min(1,(Math.max(Math.abs(x-42),Math.abs(y+36))-11)/12));return 1+(h-1)*blend;}
 export function globalTile(world,x,y,player){
  const city=cityTile(x,y);if(city)return city;
  const home=world.tiles[y]?.[x];if(home!==undefined)return home;
@@ -91,7 +91,7 @@ export class ExpeditionWindow{
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
-  w.elevationAt=(x,y)=>elevationAtGlobal(x,y);w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
+  const heights=new Map();w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();heights.set(k,elevationAtGlobal(x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
