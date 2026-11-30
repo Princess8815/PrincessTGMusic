@@ -10,7 +10,8 @@ export function movePlayer(player,world,keys,dt) {
   const has=(a,b)=>keys.has(a)||keys.has(b);
   let dx=Number(has("d","arrowright"))-Number(has("a","arrowleft"));
   let dy=Number(has("s","arrowdown"))-Number(has("w","arrowup"));
-  player.moving=false;
+  const height=(x,y)=>world.elevationAt?.(Math.floor(x/world.tileSize),Math.floor(y/world.tileSize))??world.elevation??0;
+  player.elevation=height(player.x,player.y);player.moving=false;
   if (!dx&&!dy) return;
   if (Math.abs(dx)>Math.abs(dy)) player.facing=dx>0?"right":"left";
   else player.facing=dy>0?"down":"up";
@@ -18,9 +19,10 @@ export function movePlayer(player,world,keys,dt) {
   const distance=player.speed*terrainAt(world,player.x,player.y).speed*Math.min(dt,.05);
   dx=dx/length*distance; dy=dy/length*distance;
   const oldX=player.x,oldY=player.y;
+  const slopeOK=(x,y)=>Math.abs(height(x,y)-height(player.x,player.y))<=1;
   // Resolve each axis independently so the character slides along obstacles.
-  if (areaAccess(world,player,player.x+dx,player.y,player.radius)&&canOccupy(world,player.x+dx,player.y,player.radius)) player.x+=dx;
-  if (areaAccess(world,player,player.x,player.y+dy,player.radius)&&canOccupy(world,player.x,player.y+dy,player.radius)) player.y+=dy;
+  if (areaAccess(world,player,player.x+dx,player.y,player.radius)&&slopeOK(player.x+dx,player.y)&&canOccupy(world,player.x+dx,player.y,player.radius)) player.x+=dx;
+  if (areaAccess(world,player,player.x,player.y+dy,player.radius)&&slopeOK(player.x,player.y+dy)&&canOccupy(world,player.x,player.y+dy,player.radius)) player.y+=dy;
   player.moving=player.x!==oldX||player.y!==oldY;
-  if (player.moving) player.walkTime+=dt;
+  player.elevation=height(player.x,player.y);if (player.moving) player.walkTime+=dt;
 }
