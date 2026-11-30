@@ -36,7 +36,7 @@ export function miningTick(g,time,dt){
 }
 export function miningSpecial(g,e,time){
  if(g.scene.id!==MINE)return false;const d=g.scene,p=g.player,t=d.tileSize;
- if(e.monsterId===KING&&e.hp<=e.maxHp/2&&!d.minePhase){d.minePhase=true;g.notify("The king summons three corrupted guardians!");g.audio.playEffect("mine-roar");const mini=createEnemies({...d,enemySpawns:oreIds.map((id,i)=>({id:"mini-"+id,monster:id+"_golem",x:5+i*4,y:8}))},g.world.monsters);for(const m of mini){m.mini=true;m.hp=m.maxHp=Math.ceil(m.maxHp/3);m.alert=true;m.attackAt=time+1200;}d.enemies.push(...mini);return true;}
+ if(e.monsterId===KING&&e.hp<=e.maxHp/2&&!d.minePhase){d.minePhase=true;g.notify("The king summons three corrupted guardians!");g.audio.playEffect("mine-roar");const mini=createEnemies({...d,enemySpawns:oreIds.map((id,i)=>({id:"mini-"+id,monster:id+"_golem",x:5+i*4,y:8}))},g.world.monsters);for(const m of mini){m.mini=true;m.hp=m.maxHp=Math.ceil(m.maxHp/3);m.alert=true;m.attackAt=time+1200;}d.enemies.push(...mini);g.combat.stop();return true;}
  if(e.cast){if(time<e.cast.until)return true;const kind=e.cast.kind;e.cast=null;
   if(kind==="slam"){if(dist(p,e)<90&&mineDamage(g,24))return true;}
   if(kind==="burst"){for(let i=0;i<6;i++){const a=i*Math.PI/3;hazard(d,{kind:"shot",x:e.x,y:e.y,vx:Math.cos(a)*240,vy:Math.sin(a)*240,until:time+3500});}}
