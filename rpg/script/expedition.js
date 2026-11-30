@@ -81,7 +81,7 @@ export function globalLodestone(l){
  return l.home?{x:l.localX,y:l.localY}:{x:Math.floor(fromAtlasAxis((l.x+.5)*CHUNK,HOME_X)),y:Math.floor(fromAtlasAxis((l.y+.5)*CHUNK-2,HOME_Y))};
 }
 export class ExpeditionWindow{
- constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];}
+ constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];this.resourceCache=new Map();}
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
@@ -121,13 +121,13 @@ export class ExpeditionWindow{
   const id=ids[Math.floor(v*ids.length)];return w.rockTypes[id]?.tile??null;
  }
  rockAt(x,y){const tile=this.rockTile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
- tile(x,y){const t=this.baseTile(x,y);if(this.world.tiles[y]?.[x]!==undefined)return t;const tree=this.treeTile(x,y);if(tree&&this.world.streamTreeDamage.get(x+","+y)!==0)return tree;const rock=this.rockTile(x,y);return rock&&this.world.streamRockDamage.get(x+","+y)!==0?rock:t;}
+ tile(x,y){const home=this.world.tiles[y]?.[x];if(home!==undefined)return home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const t=this.baseTile(x,y),tree=this.treeTile(x,y),rock=tree?null:this.rockTile(x,y);v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
  treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
   const sig=String(p.paidMembership)+":"+String(p.completedQuests?.includes("fishermens_lost_rod"));
   if(this.center?.x===a.x&&this.center?.y===a.y&&sig===this.signature)return;
-  if(sig!==this.signature)this.chunks.clear();
+  if(sig!==this.signature){this.chunks.clear();this.resourceCache.clear();}
   this.signature=sig;this.center={x:a.x,y:a.y};
   const areas=neighborhood(a.x,a.y),wanted=new Set(areas.map(a=>a.x+","+a.y));
   for(const k of this.chunks.keys())if(!wanted.has(k))this.chunks.delete(k);
