@@ -719,7 +719,7 @@ function area(i,mode,shape){
  const r=Math.floor(i/cols),c=i%cols,out=[];
  const add=(y,x)=>{if(y>=0&&y<rows&&x>=0&&x<cols)out.push(y*cols+x);};
  if(mode==='torpedo'){if(shape==='vertical'){for(let y=r;y<rows;y++)add(y,c);}else for(let x=c;x<cols;x++)add(r,x);return out;}
- const radius=mode==='scan'?4:mode==='shot'||mode==='air'?0:1;
+ const radius=mode==='scan'?1:mode==='shot'||mode==='air'?0:1;
  for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
  if(mode==='destroyer'&&(shape==='vertical'?x!==0:y!==0))continue;
  if((mode==='carrier'||mode==='dragon')&&(shape==='x'?Math.abs(y)!==Math.abs(x):Math.abs(y)+Math.abs(x)>1))continue;
@@ -746,7 +746,7 @@ function renderAdvanced(){
  $('advanced-shape').hidden=!['destroyer','torpedo','carrier','dragon'].includes(m);
  $('advanced-shape-label').hidden=$('advanced-shape').hidden;
  $('advanced-inventory').textContent='Carrier '+advanced.player.ammo[0]+' • Battleship '+advanced.player.ammo[1]+' • Torpedoes '+advanced.player.ammo[2]+' • Destroyer '+advanced.player.ammo[3]+' • Dragons '+advanced.player.dragons.filter(d=>d.state!=='lost').length;
- $('advanced-help').textContent=m==='torpedo'?'Choose A-row (vertical) or column 1 (horizontal). Stops at first intact ship square.':m==='scan'?'Choose center of a 9 × 9 scan. Only presence or absence is reported.':m==='air'?'Choose exact airborne dragon location. Ships cannot be hit.':m==='dragon'?'Launch a dragon to the selected center and reveal ships in its search pattern.': 'Choose target center on enemy board.';
+ $('advanced-help').textContent=m==='torpedo'?'Choose A-row (vertical) or column 1 (horizontal). Stops at first intact ship square.':m==='scan'?'Choose center of a 3 × 3 scan. Only presence or absence is reported.':m==='air'?'Choose exact airborne dragon location. Ships cannot be hit.':m==='dragon'?'Launch a dragon to the selected center and reveal ships in its search pattern.': 'Choose target center on enemy board.';
 }
 function selectAdvanced(mode){if(phase!=='player'||!allowed(advanced.player,friendly,theirs,mode))return;$('advanced-action').value=mode;shapes();}
  for(const mode of ['shot','scan','air','dragon'])$('action-'+mode).onclick=()=>selectAdvanced(mode);
@@ -762,7 +762,7 @@ function executeAdvanced(actor,mode,i,shape){
  const d=other.dragons.find(d=>d.state==='air'&&d.cell===i);if(d){d.state='lost';const clue=side.dragonClues.findIndex(c=>c.found.join(',')===(d.revealed||[]).join(','));if(clue!==-1)side.dragonClues.splice(clue,1);}
  report=d?'Airborne dragon destroyed.':'Anti-air shot missed.';
  }else if(mode==='scan'){
- const detected=pattern.some(c=>unitAt(target,c)&&!shots.has(c));side.scanAreas.push({cells:pattern,detected});side.scanMarkers.set(i,detected?'detected':'clear');if(!detected)pattern.forEach(c=>{if(!unitAt(target,c)){side.cleared.add(c);shots.add(c);if(!player)botReports.set(c,'miss');}});
+ const detected=pattern.some(c=>unitAt(target,c));side.scanAreas.push({cells:pattern,detected});side.scanMarkers.set(i,detected?'detected':'clear');if(!detected)pattern.forEach(c=>{side.cleared.add(c);shots.add(c);if(!player)botReports.set(c,'miss');});
  report=detected?'Enemy detected.':'Scan missed. No enemy detected.';
  }else if(mode==='dragon'){
  const d=side.dragons.find(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));d.state='air';d.cell=i;
@@ -804,9 +804,9 @@ async function advancedFire(i){
  phase='player-report';const token=serial,mode=$('advanced-action').value,shape=$('advanced-shape').value;
  const result=executeAdvanced('player',mode,i,shape);render();if(!result){beginPlayerTurn();return;}
  if(defeated(enemy,ours)){end(true);return;}
- await advancedSpeech('player',mode,i,result,token);
+ if(mode==='scan'){void advancedSpeech('player',mode,i,result,token);}else await Promise.race([advancedSpeech('player',mode,i,result,token),new Promise(resolve=>setTimeout(resolve,6000))]);
  if(token!==serial||phase!=='player-report')return;
- phase='bot';status('Enemy turn. Targeting locked.');render();timer=setTimeout(()=>advancedBot(token),650);
+ phase='bot';status((mode==='scan'?result.report+' ':'')+'Enemy turn. Targeting locked.');render();timer=setTimeout(()=>advancedBot(token),650);
 }
 function chooseAdvanced(){
  const side=advanced.bot,available=Array.from({length:total()},(_,i)=>i).filter(i=>!theirs.has(i));
@@ -836,7 +836,7 @@ async function advancedBot(token){
  if(token!==serial||phase!=='bot')return;
  const [mode,i,shape]=chooseAdvanced(),result=executeAdvanced('bot',mode,i,shape);render();
  if(defeated(friendly,theirs)){end(false);return;}
- if(result)await advancedSpeech('bot',mode,i,result,token);
+ if(result){if(mode==='scan')void advancedSpeech('bot',mode,i,result,token);else await Promise.race([advancedSpeech('bot',mode,i,result,token),new Promise(resolve=>setTimeout(resolve,6000))]);}
  if(token!==serial||phase!=='bot')return;beginPlayerTurn();
 }
 
