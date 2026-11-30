@@ -126,6 +126,36 @@ export class SaveManager{
       return {error:e.message||"Purchase unavailable."};
     }finally{this.bankPending=false;}
   }
+  async teleportHome(){
+    const g=this.game,p=g.player;
+    if(!this.uid||this.blocked||this.resetting||this.bankPending||this.deathPending)return "Teleport unavailable. Sign in or finish saving first.";
+    if(p.mapId==="house")return "You are already home.";
+    if(g.combat.hostile()||g.scene.dungeon)return "Leave combat and the dungeon before teleporting.";
+    this.bankPending=true;
+    try{
+      await this.pending;
+      if(this.blocked||this.auth.currentUser?.uid!==this.uid)throw Error("Account changed.");
+      const staff=await verifyStaff(),cost=staff?0:500;
+      if(this.auth.currentUser?.uid!==this.uid)throw Error("Account changed.");
+      if(!confirm(cost?"Teleport home for 500 Star Coins?":"Teleport home for free (staff)?"))return "";
+      const h=g.world.interiors.house,t=h.tileSize,state=captureSave(g);
+      const next={...state,position:{...state.position,mapId:"house",x:(h.spawn.x+.5)*t,y:(h.spawn.y+.5)*t,facing:"down",elevation:0}};
+      if(this.testMode){if(!staff)throw Error("Staff access expired.");this.writeTest(next,0);}
+      else{
+        const sdk=this.sdk,revision=crypto.randomUUID(),expected=this.revision,wallet=sdk.doc(this.db,"users",this.uid,"wallets","starCoins"),user=sdk.doc(this.db,"users",this.uid);
+        await sdk.runTransaction(this.db,async tx=>{
+          const snap=await tx.get(this.ref),account=await tx.get(user);
+          const a=account.data();if(!a||(a.status??"active")!=="active"||a.role==="banned")throw Error("Active account required.");
+          const actualStaff=["admin","owner"].includes(a.role);
+          if(actualStaff!==staff)throw Error("Role changed. Try again.");
+          if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");
+          if(cost){const w=await tx.get(wallet),balance=w.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins.");tx.update(wallet,{balance:balance-cost});}
+          tx.set(this.ref,{version:1,revision,state:{...next,position:{...next.position,homeTeleportDebit:cost}},updatedAt:sdk.serverTimestamp()});
+        });this.revision=revision;
+      }
+      g.combat.clearEncounter();g.workQueue.cancel("");g.clearKeys();Object.assign(p,{mapId:"house",x:next.position.x,y:next.position.y,facing:"down",elevation:0,moving:false});this.last=JSON.stringify(next);g.canvas.focus();return cost?"Teleported home for 500 Star Coins.":"Teleported home for free.";
+    }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}console.error("Home teleport failed",e);return e.message||"Teleport failed.";}finally{this.bankPending=false;}
+  }
   async buyBankSlots(){
     if(!this.testMode&&(!this.uid||!LIVE_ORIGINS.has(location.origin)))return "Bank expansion is available on the live site with a signed-in account.";
     if(this.bankPending||this.deathPending||this.blocked||this.resetting)return "Another save is in progress.";
