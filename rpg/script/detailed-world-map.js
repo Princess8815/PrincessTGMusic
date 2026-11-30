@@ -1,7 +1,7 @@
 import {areaInfo,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
 import {toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y,globalLodestone} from "./expedition.js";
 import {questEntries,QUEST_COLORS} from "./quest-log.js";
-const categories=[["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
+const categories=[["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
 const palette={":":"#797164","=":"#a18a6c",G:"#8bb678",L:"#68985c",W:"#528ba8",P:"#dbbe88",B:"#ae8c59","@":"#e8c993","~":"#dceaf0","%":"#718953","^":"#777f87","|":"#987f6b","!":"#d6a644","?":"#d6a644",F:"#c68f83",H:"#ad7977"};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ax=x=>toAtlasAxis(x,HOME_X)/CHUNK,ay=y=>toAtlasAxis(y,HOME_Y)/CHUNK;
@@ -11,6 +11,7 @@ export function worldPins(g){
   if(["slime-dungeon","rat-cellar","mining-dungeon"].includes(id))add("dungeon",id==="mining-dungeon"?"Abyssal Mines":id==="slime-dungeon"?"Slime Burrow":"Mayor's Cellar",p.x,p.y,id==="mining-dungeon"?"Members only · underground":id==="slime-dungeon"?"Fishermen's Lost Rod · underground":"Inside Town Hall · underground");
   const type={blacksmith:"anvil",forge:"smeltery",shop:"shop",bank:"bank",townhall:"town",house:"farm"}[id];if(type)add(type,{anvil:"Blacksmith's anvil",smeltery:"Smeltery",shop:"General store",bank:"Bank",town:"Town Hall",farm:"Farmhouse"}[type],p.x,p.y);
  }
+ for(const o of w.objects??[]){if(o.type==="exchange-counter")add("exchange","Grand Exchange",o.x,o.y,"Silverfin City");if(o.type==="city-bank")add("bank","Silverfin Bank",o.x,o.y,"Shared bank storage");}
  for(const m of w.mineSites??[])add("mine",m.site.name,m.x,m.y,m.site.ores.join(", "));
  const wm=w.mineSites?.find(m=>m.site.name==="Willowfin Mines");if(wm)add("dungeon","Abyssal Mines",wm.x,wm.y,"Members only · inside Willowfin Mines");
  const hall=w.portals?.find(p=>p.target==="townhall");if(hall)add("dungeon","Mayor's Cellar",hall.x,hall.y,"Enter Town Hall, then the cellar stairs.");
