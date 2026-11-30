@@ -127,7 +127,7 @@ export class ExpeditionWindow{
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   const heights=new Map();w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();heights.set(k,elevationAtGlobal(x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
-  w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain";};
+  w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
   this.mineLayouts=MINE_SITES.map((site,index)=>{const l=LODESTONES.find(l=>l.x===site.x&&l.y===site.y);if(!l)return null;const p=globalLodestone(l);let point=null;for(let d=2;d<=9&&!point;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=Math.floor(p.x)+dx,y=Math.floor(p.y)+dy;if(["G","L","@","~","%","P"].includes(this.baseTile(x,y))){point={x,y};break;}}if(!point)return null;const floors=index<2?[site.ores]:[site.ores.slice(0,2),site.ores.slice(2)];if(index===4)floors.splice(0,floors.length,...site.ores.map(o=>[o]));return undergroundMine(w,{...site,floors},point.x,point.y);}).filter(Boolean);
