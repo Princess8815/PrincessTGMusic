@@ -421,7 +421,7 @@ export class VillageGame {
     if(this.terrain.textContent!==terrain)this.terrain.textContent=terrain;
     const a=this.player.mapId==="outside"?areaAtGlobal(this.player.x/scene.tileSize,this.player.y/scene.tileSize):null;
     this.player.elevation=scene.elevationAt?.(Math.floor(this.player.x/scene.tileSize),Math.floor(this.player.y/scene.tileSize))??scene.elevation??0;
-    const coords=`X: ${a?.x??Math.floor(this.player.x/scene.tileSize)} · Y: ${this.player.elevation} · Z: ${a?.y??Math.floor(this.player.y/scene.tileSize)}`+(a?"":" (local)");
+    const coords=`X: ${a?.x??Math.floor(this.player.x/scene.tileSize)} · Y: ${Math.round(this.player.elevation*10)/10} · Z: ${a?.y??Math.floor(this.player.y/scene.tileSize)}`+(a?"":" (local)");
     if(this.coordinates.textContent!==coords)this.coordinates.textContent=coords;
     const object=nearestObject(this.scene,this.player);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
