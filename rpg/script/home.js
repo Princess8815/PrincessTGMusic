@@ -114,6 +114,7 @@ document.getElementById("options-dialog").addEventListener("close", () => {
 });
 document.getElementById("exit-game").addEventListener("click", () => game.leave());
 document.getElementById("retry-game").addEventListener("click", () => game.enter());
+document.getElementById("changelog-button").addEventListener("click", () => openDialog("changelog-dialog"));
 document.getElementById("options-button").addEventListener("click", () => openDialog("options-dialog"));
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close());
@@ -138,6 +139,7 @@ window.addEventListener("pageshow", event => {
   }
 });
 
+for(const b of document.querySelectorAll("[data-rpg-feedback]"))b.addEventListener("click",()=>import("../../script/site-feedback.js").then(m=>m.openFeedback()));
 applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();

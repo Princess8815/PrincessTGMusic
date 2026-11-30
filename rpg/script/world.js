@@ -1,3 +1,11 @@
+import {addNorthernCity} from "./northern-city.js";
+import {undergroundMine} from "./mine-sites.js";
+import {addVillageLife} from "./village-life.js";
+import {addMiningDungeon} from "./mining-dungeon.js";
+import {scatterHomeTrees} from "./woodland.js";
+import {addMayorWorld} from "./mayor-quest.js";
+import {areaAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
+import {areaInfo,access} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
 import {expansionAreas,expandTiles} from "./expansion-areas.js";
@@ -17,6 +25,8 @@ import { loadTreeTypes } from "./tree-config.js";
 import { initializeTrees } from "./tree-system.js";
 // World coordinates are pixels; JSON positions are tile indices.
 export const TERRAIN = {
+ ":":{name:"Mine floor",solid:false,speed:1},"=":{name:"Minecart track",solid:false,speed:1},
+ "^":{name:"Cliff",solid:true,speed:0},"|":{name:"Stone wall",solid:true,speed:0},"!":{name:"Locked gate",solid:true,speed:0},"?":{name:"Membership gate",solid:false,speed:1},"@":{name:"Sand",solid:false,speed:.9},"~":{name:"Snow",solid:false,speed:.85},"%":{name:"Marsh",solid:false,speed:.75},
   "#": { name:"Interior wall",solid:true,speed:0 },
   ".": { name:"Wooden floor",solid:false,speed:1 },
   b: { name:"Bed",solid:true,speed:0 },
@@ -74,6 +84,31 @@ export async function loadWorld({placements=true}={}) {
   // A refill pond in the farm, away from the farmhouse and paths.
   for(let y=2;y<=4;y++)for(let x=west+29;x<=west+32;x++){const row=tiles[y];tiles[y]=row.slice(0,x)+"W"+row.slice(x+1);}
   const additions=expansionAreas(west,eastX,farm.height,southY,south.height,east.width);tiles=expandTiles(tiles,additions,west,eastX,farm.height,southY);
+  // Remove old perimeter walls wherever they are not actual membership boundaries.
+  const borders=tiles.map(row=>row.split(""));
+  for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){
+   const edge=x===0||y===0||x===borders[y].length-1||y===borders.length-1;
+   const seam=[west-1,west,eastX-1,eastX].includes(x)||[farm.height-1,farm.height,southY-1,southY].includes(y);
+   if(x>=eastX&&y<farm.height&&["T","O","|","?","!"].includes(borders[y][x])&&(seam||edge))borders[y][x]="G";
+   if((edge||seam)&&["T","O","^","|","#"].includes(borders[y][x]))borders[y][x]="G";
+   if(edge&&borders[y][x]!=="P"&&borders[y][x]!=="B"){
+    const a=areaAtGlobal(x+.5,y+.5);
+    if(a?.terrain!=="w")borders[y][x]=sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),{paidMembership:true});
+   }
+  }
+  // Blend the old rectangular lake/sea masks into the continuous atlas at their edges.
+  // Keep paths, buildings and all authored non-water resources intact.
+  const original=borders.map(row=>row.slice());
+  for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){
+    if(original[y][x]!=="W")continue;
+    let distance=99;
+    for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
+      const v=original[y+dy]?.[x+dx];if(v&&v!=="W"&&v!=="B")distance=Math.min(distance,Math.hypot(dx,dy));
+    }
+    const wave=1.5+.85*Math.sin(x*.47+y*.24)+.65*Math.cos(y*.61-x*.19);
+    if(distance<=wave)borders[y][x]=distance<1.2?"G":"@";
+  }
+  tiles=borders.map(row=>row.join(""));
   const world=initializeTrees({
     ...map,id:"outside",width:eastX+east.width,legacyOffsetX:west,items,skillSettings,services,height:southY+south.height,
     tiles,spawn:shift(map.spawn,farm.height),
@@ -97,14 +132,32 @@ export async function loadWorld({placements=true}={}) {
   for(const crop of Object.values(world.life.crop)){world.shopStock[crop.id+"_seed"].price=crop.seedPrice;world.items[crop.id].sellPrice=crop.sell;}
   applySeedInfo(world.items,world.life.crop);
   if(placements)applyPlacements(world,placementDocs);world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
+  // Move blocking signs and NPCs off roads onto nearby free grass, without moving service entrances.
+  const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
+  for(const o of world.objects){if(!["sign","npc","collectible-shop"].includes(o.type)||world.tiles[Math.floor(o.y)]?.[Math.floor(o.x)]!=="P")continue;const region=world.regions.find(a=>o.x>=a.startX&&o.x<a.endX&&o.y>=a.startY&&o.y<a.endY);if(!region)continue;let moved=false;for(let d=1;d<=5&&!moved;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=o.x+dx,y=o.y+dy;if(x<region.startX||x>=region.endX||y<region.startY||y>=region.endY||world.tiles[y]?.[x]!=="G"||occupied.has(x+","+y))continue;occupied.delete(o.x+","+o.y);o.x=x;o.y=y;delete o.wander;occupied.add(x+","+y);moved=true;break;}}
+  scatterHomeTrees(world);
+  // Terrain symbols must never overlap the resource catalog.
+  for(const symbol of [":","="])if(world.treeByTile[symbol]||world.rockByTile[symbol])throw Error("Mine terrain symbol collision: "+symbol);
+  for(let y=0;y<world.height;y++){const row=world.tiles[y].split("");for(let x=0;x<world.width;x++){if(world.rockByTile[row[x]])row[x]="G";else if(row[x]===":"||row[x]==="=")row[x]="G";}world.tiles[y]=row.join("");}
+  // Move the existing boss entrance underground rather than duplicate it on the surface.
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
   world.returnPoints={[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
+  world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
+  addMayorWorld(world,west,farm.height);
+  addMiningDungeon(world,farm.height);
+  const bossPortal=world.portals.find(p=>p.target==="mining-dungeon");
+  world.mineSites=[undergroundMine(world,{name:"Willowfin Mines",ores:["stone","tin","copper","iron","coal"]},9,farm.height+10,mines.tiles)];
+  const mine=world.interiors[world.mineSites[0].ids[0]];
+  mine.objects.push(...mines.objects.map(o=>({...o,collected:false})));world.objects=world.objects.filter(o=>!mines.objects.some(m=>m.id===o.id));
+  if(bossPortal){world.interiors["mining-dungeon"].elevation=-2;world.portals=world.portals.filter(p=>p!==bossPortal);mine.portals.push({...bossPortal,x:11,y:2});world.interiors["mining-dungeon"].portals.forEach(p=>{if(p.target==="outside"){p.target=mine.id;p.arrival={x:11,y:3};}});}
+  for(const d of Object.values(world.interiors))if(d.mine)initializeRocks(d,rockTypes);
+  addNorthernCity(world);
   return world;
 }
 export function tileAt(world,x,y) {
-  return world.tiles[Math.floor(y/world.tileSize)]?.[Math.floor(x/world.tileSize)] ?? "W";
+  const tx=Math.floor(x/world.tileSize),ty=Math.floor(y/world.tileSize);return world.visualTile?.(tx,ty)??world.tiles[ty]?.[tx]??"W";
 }
 export function terrainAt(world,x,y) { const tile=tileAt(world,x,y);const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
 export function centerOf(world,object) {
@@ -113,6 +166,7 @@ export function centerOf(world,object) {
 export function canOccupy(world,x,y,radius) {
   // Check all four corners of the small player collision box, not the decorative gills.
   for (const dx of [-radius,radius]) for (const dy of [-radius,radius]) {
+    if(world.accessTile&&!world.accessTile(Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize)))return false;
     if (terrainAt(world,x+dx,y+dy).solid) return false;
   }
   for (const object of world.objects) {
@@ -134,4 +188,4 @@ export function nearestObject(world,player,range=64) {
 }
 
 export function regionFor(world,x,y){const tx=Math.floor(x/world.tileSize),ty=Math.floor(y/world.tileSize);return world.regions.find(r=>tx>=(r.startX??0)&&tx<(r.endX??world.width)&&ty>=r.startY&&ty<r.endY);}
-export function regionAt(world,y,x=0){return regionFor(world,x,y)?.name??world.name;}
+export function regionAt(world,y,x=0){return regionFor(world,x,y)?.name??world.areaAt?.(Math.floor(x/world.tileSize),Math.floor(y/world.tileSize))?.name??world.name;}

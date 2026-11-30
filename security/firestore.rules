@@ -222,6 +222,13 @@ service cloud.firestore {
         && request.resource.data.startedAt == request.time;
     }
 
+    // Exchange escrow and order book are writable only by the trusted backend.
+    match /rpgExchangeOrders/{id} {
+      allow read, write: if false;
+    }
+    match /rpgExchangeBooks/{id} {
+      allow read, write: if false;
+    }
     // Private RPG saves only; no authority over site wallets, memberships or collectibles.
     match /users/{uid}/rpgSaves/{saveId} {
       function validCharacter(c) {
@@ -244,7 +251,7 @@ service cloud.firestore {
         let s = request.resource.data.state;
         let old = resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['character']) ? resource.data.state.character : null;
         return s == null || (old == null || old.get('name','') == ''
-          ? (!s.keys().hasAny(['character']) || s.character.name == '' || s.position.mapId == 'house')
+          ? (!s.keys().hasAny(['character']) || s.character.name == '' || validCharacter(s.character))
           : (s.keys().hasAny(['character']) && s.character.name == old.name
              && (s.character == old || s.position.mapId == 'house')));
       }
@@ -260,15 +267,27 @@ service cloud.firestore {
       function boundedMap(v,limit) {
         return v is map && v.size() <= limit;
       }
+      function validStaminaShards(v) {
+        return v is map && v.keys().hasAll(['upgrades','progress'])
+          && v.keys().hasOnly(['upgrades','progress'])
+          && v.upgrades is int && v.upgrades >= 0 && v.upgrades <= 1000000
+          && v.progress is int && v.progress >= 0 && v.progress <= v.upgrades;
+      }
       function validPrivatePosition(p) {
+        let shards = p.get('staminaShards',{'upgrades':0,'progress':0});
         return p is map
+          && validStaminaShards(shards)
+          && p.get('abyssalHighestClear',0) in [0,1,2,3]
+          && boundedMap(p.get('mineResources',{}),20)
           && boundedMap(p.get('dungeonRewards',{}),1000)
           && boundedMap(p.get('farmPlots',{}),1000)
           && boundedList(p.get('farmTiles',[]),1000)
-          && boundedMap(p.get('waterSupply',{}),100);
+          && boundedMap(p.get('waterSupply',{}),100)
+          && boundedList(p.get('lodestones',[]),20)
+          && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch','northstar','ivory-crown','emerald-haven','sunshore','southern-woods','western-cape','pinecrest','amber-coast','silverfin','gilded-grove','westbridge','northcross','southcross','greenreach']);
       }
       function validPrivateInventory(i) {
-        return i is map && i.slots is list
+        return i is map && i.get("coins",0) is int && i.get("coins",0) >= 0 && i.get("coins",0) <= 1000000000 && i.slots is list
           && i.slots.size() >= 30 && i.slots.size() <= 100
           && i.unlockedSlots in [10,20,30,40,50,60,70,80,90,100]
           && i.slots.size() >= i.unlockedSlots;
@@ -280,7 +299,8 @@ service cloud.firestore {
           && boundedMap(b.stacks,b.capacity);
       }
       function validPrivateQuest(q) {
-        return q is map && q.keys().hasOnly(['stage','kills'])
+        return q is map && q.keys().hasOnly(['stage','kills','highestClear'])
+          && q.get('highestClear',0) in [0,1,2,3]
           && q.stage is int && q.stage >= 0 && q.stage <= 7
           && q.kills is int && q.kills >= 0 && q.kills <= 5;
       }
@@ -445,7 +465,18 @@ service cloud.firestore {
         let amount = resource.data.balance - request.resource.data.balance;
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance']) && resource.data.balance is int && request.resource.data.balance is int && request.resource.data.balance >= 0 && inventoryUpgradePrice(old) > 0 && amount == inventoryUpgradePrice(old) && after.updatedAt == request.time && after.state.inventory.unlockedSlots == old + 10 && after.state.inventory.unlockedSlots <= 100 && (!exists(path) || get(path).data.revision != after.revision);
       }
-      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgDefeatDebit() || rpgBankDebit() || rpgInventoryDebit());
+      function rpgHomeTeleportDebit() {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+        let after = getAfter(path).data;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+          && resource.data.balance is int && request.resource.data.balance is int
+          && request.resource.data.balance >= 0 && resource.data.balance - request.resource.data.balance == 500
+          && after.updatedAt == request.time && after.state.position.mapId == 'house'
+          && after.state.position.x == 264 && after.state.position.y == 408
+          && after.state.position.get('homeTeleportDebit',0) == 500
+          && (!exists(path) || get(path).data.revision != after.revision);
+      }
+      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgHomeTeleportDebit() || rpgDefeatDebit() || rpgBankDebit() || rpgInventoryDebit());
       allow list, create, delete: if false;
     }
     // END Research & Surveys.
@@ -992,6 +1023,37 @@ service cloud.firestore {
 
     // Prevent users bypassing the send-per-day limit or the cooldown.
     // This document must be updated with exactly one message in each batch.
+    // Authenticated feedback, staff-only inbox and one submission per minute.
+    match /siteFeedback/{id} {
+      allow read: if isStaff();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid','source','message','createdAt','readAt'])
+        && request.resource.data.uid == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('status','active') == 'active'
+        && request.resource.data.source is string && request.resource.data.source.size() <= 500
+        && request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 3000
+        && request.resource.data.createdAt == request.time && request.resource.data.readAt == null
+        && getAfter(/databases/$(database)/documents/siteFeedbackRate/$(request.auth.uid)).data.feedbackId == id
+        && getAfter(/databases/$(database)/documents/siteFeedbackRate/$(request.auth.uid)).data.lastAt == request.time;
+      allow update: if isStaff() && resource.data.readAt == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+        && request.resource.data.readAt == request.time;
+      allow delete: if false;
+    }
+    match /siteFeedbackRate/{uid} {
+      function validFeedbackRate() {
+        return isOwner(uid) && request.resource.data.keys().hasOnly(['lastAt','feedbackId'])
+          && request.resource.data.lastAt == request.time
+          && request.resource.data.feedbackId is string
+          && getAfter(/databases/$(database)/documents/siteFeedback/$(request.resource.data.feedbackId)).data.uid == uid
+          && getAfter(/databases/$(database)/documents/siteFeedback/$(request.resource.data.feedbackId)).data.createdAt == request.time;
+      }
+      allow get: if isOwner(uid);
+      allow create: if validFeedbackRate();
+      allow update: if validFeedbackRate() && resource.data.lastAt + duration.value(60,'s') <= request.time;
+      allow list, delete: if false;
+    }
     match /siteMailThrottle/{uid} {
       function validRateFields() {
         return request.resource.data.keys().hasOnly([

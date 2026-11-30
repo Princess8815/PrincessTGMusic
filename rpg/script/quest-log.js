@@ -1,3 +1,4 @@
+import {ratJournal} from "./mayor-quest.js";
 // Quest descriptions reveal only events the player has reached.
 export const QUEST_COLORS={unstarted:"#ff8d8d",started:"#ffe078",completed:"#91e3a2"};
 export function fisherJournal(q,hasBrokenRod=false){
@@ -12,7 +13,7 @@ export function fisherJournal(q,hasBrokenRod=false){
  if(completed)notes.push("Old Fin decided he was getting too old to fish and let me keep the rod. I can now fish! I earned 1 Quest Point.");
  return {id:"fishermens_lost_rod",name:"Fishermen's Lost Rod",status,startNpc:"old-fin",start:"Old Fin, on the west bank of the river in Willowfin Village, just north of the bridge.",notes};
 }
-export function questEntries(game){return [fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod")))];}
+export function questEntries(game){return [fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game)];}
 export function questMarkers(game,bounds){
  const w=bounds.world;
  return questEntries(game).filter(q=>q.status!=="completed").flatMap(q=>{const npc=(w.objects??[]).find(o=>o.id===q.startNpc);if(!npc||npc.x<bounds.x||npc.y<bounds.y||npc.x>=bounds.x+bounds.width||npc.y>=bounds.y+bounds.height)return [];return [{...q,x:npc.x+.5-bounds.x,y:npc.y+.5-bounds.y}];});

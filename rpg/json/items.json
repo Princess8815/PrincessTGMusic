@@ -4796,5 +4796,143 @@
     "zoneWidth": 44,
     "fishingLevel": 10,
     "source": "General store"
+  },
+  "rat_meat": {
+    "name": "Raw Rat Meat",
+    "category": "Material",
+    "icon": "🥩",
+    "maxStack": 99
+  },
+  "bones": {
+    "name": "Bones",
+    "category": "Material",
+    "icon": "🦴",
+    "maxStack": 99
+  },
+  "combat_xp_lamp": {
+    "name": "Combat XP Lamp",
+    "category": "Material",
+    "icon": "🪔",
+    "maxStack": 1,
+    "questItem": true,
+    "description": "50 XP in Attack, Strength or Defense plus 30 Health XP. Cannot be traded or banked."
+  },
+  "kings_letter": {
+    "name": "Letter from the King",
+    "category": "Material",
+    "icon": "✉",
+    "questItem": true,
+    "maxStack": 1,
+    "description": "A sealed letter from the Abyssal King. Keep it for a future quest."
+  },
+  "abyssal_axolotl_token": {
+    "name": "Abyssal King Collectible",
+    "category": "Material",
+    "icon": "👑",
+    "questItem": true,
+    "maxStack": 1,
+    "description": "Proof of victory over the Abyssal King."
+  },
+  "feather": {
+    "name": "Feather",
+    "category": "Material",
+    "icon": "🪶",
+    "maxStack": 99
+  },
+  "raw_chicken": {
+    "name": "Raw Chicken",
+    "category": "Material",
+    "icon": "🍗",
+    "maxStack": 99
+  },
+  "plank": {
+    "name": "Wooden Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "oak_plank": {
+    "name": "Oak Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "birch_plank": {
+    "name": "Birch Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "willow_plank": {
+    "name": "Willow Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "maple_plank": {
+    "name": "Maple Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "dark_oak_plank": {
+    "name": "Dark Oak Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "blood_plank": {
+    "name": "Blood Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "magic_plank": {
+    "name": "Magic Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "axolotl_plank": {
+    "name": "Axolotl Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "pine_plank": {
+    "name": "Pine Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "crystal_plank": {
+    "name": "Crystal Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "golden_plank": {
+    "name": "Golden Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "cherry_plank": {
+    "name": "Cherry Blossom Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "frost_plank": {
+    "name": "Frost Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
+  },
+  "ancient_plank": {
+    "name": "Ancient Plank",
+    "category": "Material",
+    "icon": "🪵",
+    "maxStack": 99
   }
 }

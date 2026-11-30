@@ -1,5 +1,8 @@
 // Reset renewable outdoor resources at the next 6 AM; never change the farm.
 export function regenerateResources(world){
+ const streamed=world.streamTreeDamage; if(streamed){const drops=new Set([...streamed.keys()].map(k=>"tree-drop-"+k.replace(",","-")));world.objects=world.objects.filter(o=>!drops.has(o.id));streamed.clear();}
+ const streamedRocks=world.streamRockDamage;if(streamedRocks){const drops=new Set([...streamedRocks.keys()].map(k=>"rock-drop-"+k.replace(",","-")));world.objects=world.objects.filter(o=>!drops.has(o.id));streamedRocks.clear();}
+ for(const d of Object.values(world.interiors??{}))if(d.mine&&d.originalMineTiles){d.tiles=[...d.originalMineTiles];d.rocks=new Map([...d.originalMineRocks].map(([k,v])=>[k,{...v}]));d.objects=d.objects.filter(o=>!o.id.startsWith("rock-drop-"));}
  const originals=world.resourceOriginal;if(!originals)return;
  const farm=world.regions.find(r=>r.id==="farm");
  const outsideFarm=r=>!(r.x>=farm.startX&&r.x<farm.endX&&r.y>=farm.startY&&r.y<farm.endY);

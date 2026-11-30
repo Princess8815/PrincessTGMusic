@@ -6,12 +6,12 @@ export function initializeRocks(world,types){
  world.rockTypes=types;world.rockByTile=Object.fromEntries(Object.entries(types).map(([id,r])=>[r.tile,{...r,id}]));world.rocks=new Map();
  for(let y=0;y<world.height;y++)for(let x=0;x<world.width;x++){
   const r=world.rockByTile[world.tiles[y][x]];if(r)world.rocks.set(x+","+y,{x,y,type:r.id,name:r.name,remaining:r.hardness,maxHardness:r.hardness,xp:r.miningXp,requiredLevel:r.requiredLevel,paidRequired:r.paidRequired,dropItem:r.dropItem});
- }return world;
+ }if(world.mine){world.originalMineTiles=[...world.tiles];world.originalMineRocks=new Map([...world.rocks].map(([k,v])=>[k,{...v}]));}return world;
 }
 export function targetRock(world,p){
  const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing];if(!d)return null;
  const t=world.tileSize,x=Math.floor((p.x+d[0]*(p.radius+12))/t),y=Math.floor((p.y+d[1]*(p.radius+12))/t);
- return world.rocks?.get(x+","+y)??null;
+ return world.rocks?.get(x+","+y)??world.streamRockAt?.(x,y)??null;
 }
 export function rockRestriction(p,r){
  if(r.paidRequired&&p.paidMembership!==true)return "Paid membership required to mine this rock.";
@@ -19,15 +19,16 @@ export function rockRestriction(p,r){
  return "";
 }
 export function removeRock(world,r,collected=false){
- const row=world.tiles[r.y];world.tiles[r.y]=row.slice(0,r.x)+"G"+row.slice(r.x+1);world.rocks.delete(r.x+","+r.y);
+ if(r.streamed)world.streamRockDamage.set(r.x+","+r.y,0);else{const row=world.tiles[r.y];world.tiles[r.y]=row.slice(0,r.x)+(world.regions?.some(a=>a.id==="mines"&&r.x>=a.startX&&r.x<a.endX&&r.y>=a.startY&&r.y<a.endY)?":":"G")+row.slice(r.x+1);world.rocks.delete(r.x+","+r.y);}
  world.objects.push({id:"rock-drop-"+r.x+"-"+r.y,type:"pickup",item:r.dropItem,quantity:1,x:r.x,y:r.y,collected});
 }
 export function mineRock(world,p,r){
- if(!r||world.rocks.get(r.x+","+r.y)!==r)return {ok:false,reason:"No rock in reach."};
+ if(!r||(!r.streamed&&world.rocks.get(r.x+","+r.y)!==r))return {ok:false,reason:"No rock in reach."};
  const restriction=rockRestriction(p,r);if(restriction)return {ok:false,reason:restriction};
- const tool=p.tool;if(tool?.toolType!=="pickaxe"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a pickaxe first."};
- if(p.stats.stamina<=0)return {ok:false,reason:"Not enough stamina."};
- p.stats.stamina=Math.max(0,p.stats.stamina-1);r.remaining=Math.max(0,r.remaining-tool.strength);
+ const tool=p.equipment?.item("pickaxe")??(p.tool?.toolType==="pickaxe"?p.tool:null);if(tool?.toolType!=="pickaxe"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a pickaxe first."};
+ if(!world.dungeon&&p.stats.stamina<=0)return {ok:false,reason:"Not enough stamina."};
+ if(!world.dungeon)p.stats.stamina=Math.max(0,p.stats.stamina-1);r.remaining=Math.max(0,r.remaining-tool.strength);
+ if(r.streamed)world.streamRockDamage.set(r.x+","+r.y,r.remaining);
  if(r.remaining>0)return {ok:true,mined:false,remaining:r.remaining,max:r.maxHardness};
  removeRock(world,r);return {ok:true,mined:true,item:r.dropItem,xp:r.xp};
 }

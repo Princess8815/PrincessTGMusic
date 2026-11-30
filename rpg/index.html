@@ -11,6 +11,11 @@
   <link rel="stylesheet" href="styles/game.css">
   <link rel="stylesheet" href="styles/mobile.css">
   <script type="module" src="script/home.js"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23354f43%27/%3E%3Cpath d=%27M16 32L5 15 9 36 5 45 20 45M48 32L59 15 55 36 59 45 44 45%27 fill=%27%23e78aab%27/%3E%3Cellipse cx=%2732%27 cy=%2735%27 rx=%2721%27 ry=%2718%27 fill=%27%23f6b8cd%27/%3E%3Ccircle cx=%2723%27 cy=%2733%27 r=%273%27/%3E%3Ccircle cx=%2741%27 cy=%2733%27 r=%273%27/%3E%3C/svg%3E">
+<style>
+.ge-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;box-sizing:border-box;gap:10px}.ge-slot{border:1px solid #9f9770;border-radius:9px;padding:12px;background:#263c40;min-height:125px}.ge-slot p{margin:7px 0}.ge-slot button,.ge-items button{margin:3px;padding:8px}.ge-progress{height:13px;background:#111;border:1px solid #596562;border-radius:4px;overflow:hidden;margin:8px 0}.ge-progress div{height:100%}.ge-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));max-height:240px;overflow:auto;gap:5px;margin:8px 0}#service-content>label{display:block;margin:8px 0}
+</style>
+<link rel="stylesheet" href="../styles/feedback.css">
 </head>
 <body>
   <div class="village" aria-hidden="true">
@@ -25,7 +30,7 @@
   <main class="home">
     <header class="game-heading">
       <p class="eyebrow">A little world. A big adventure.</p>
-      <h1>Axolotl <span>RPG</span> <span class="game-beta">Alpha 0.01</span></h1>
+      <h1>Axolotl <span>RPG</span> <span class="game-beta">Alpha 0.2.0</span></h1>
       <p class="subtitle">Welcome to Willowfin Village</p>
     </header>
     <section class="menu-area" aria-label="Main menu">
@@ -34,19 +39,22 @@
         <p class="menu-caption">Your story begins here</p>
         <button class="menu-button primary" id="play-button" type="button">Play Game</button>
         <button class="menu-button" id="options-button" type="button">Options</button>
+        <button class="menu-button" id="changelog-button" type="button">Changelog</button><button class="menu-button" type="button" data-rpg-feedback>Feedback</button>
         <p id="audio-status" class="audio-status" role="status"></p>
         <a class="site-link" href="../index.html">Return to PrincessTGCreations</a>
       </div>
       <img class="portrait portrait-right" src="images/mint.svg" alt="Mint green adventurer axolotl">
     </section>
-    <footer><span id="version-label">Alpha 0.01</span><span>PrincessTGCreations</span></footer>
+    <footer><span id="version-label">Alpha 0.2.0</span><span>PrincessTGCreations</span></footer>
   </main>
   <section id="game-screen" class="game-screen" aria-label="Axolotl RPG gameplay" hidden>
+    
+    
     <canvas id="world-canvas" tabindex="0" aria-label="Top-down village map. Use WASD or arrow keys to move, E to interact, T to switch tools, I for inventory, K for skills, M for maps."></canvas>
     <header class="game-hud">
       <div class="game-hud-left">
       <div class="location-panel"><span class="game-kicker" id="rpg-climate-region">Willowfin Region · Moderate</span>
-<h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span></p></div>
+<h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-coordinates" aria-label="World coordinates">X: 49 · Y: 0 · Z: 49</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span><div id="village-coin-hud">0 Village Coins</div></p></div>
       <div class="rpg-calendar" aria-label="Game calendar and time"><span id="rpg-game-date">Spring · Tuesday, March 20, 2001</span><strong id="rpg-game-time">6:00 AM</strong></div>
       <p id="rpg-xp-event" class="rpg-xp-event" hidden></p>
       <p id="rpg-test-banner" class="rpg-test-banner" hidden>ADMIN TEST CHARACTER · No live progress or Star Coins affected</p>
@@ -58,22 +66,24 @@
         </div>
         <div class="vital-row">
           <label for="stamina-bar">Stamina</label><output id="stamina-value" for="stamina-bar">50 / 50</output>
-          <progress id="stamina-bar" class="vital-bar stamina-bar" max="50" value="50">50 / 50</progress>
+          <progress id="stamina-bar" class="vital-bar stamina-bar" max="50" value="50">50 / 50</progress><small id="stamina-shard-progress">Stamina shards: 0 / 1 · +0 max stamina</small>
         </div>
       </section>
       </div>
       <button type="button" id="mobile-menu-toggle" class="mobile-only mobile-menu-toggle" aria-controls="rpg-game-actions" aria-expanded="false">Menu ☰</button>
-      <div id="rpg-game-actions" class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" id="exit-game">Main Menu</button></div>
+      <div id="rpg-game-actions" class="game-actions"><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="game-options">Options</button><button type="button" data-rpg-feedback>Feedback</button><button type="button" id="rpg-teleport-home">Teleport Home</button><button type="button" id="exit-game">Main Menu</button></div>
     </header>
+    <aside class="rpg-map-rail"><button id="rpg-minimap-button" type="button" aria-label="Open map"><canvas id="rpg-minimap" width="144" height="144" aria-label="Local minimap"></canvas></button><div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div><section id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
+<h3>Dungeon loot</h3>
+<div class="dungeon-hud-times"><span>Time <strong id="dungeon-run-time">0:00.00</strong></span><span>Best <strong id="dungeon-best-time">No record</strong></span></div><p id="dungeon-loot" class="dungeon-loot"></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard loot</button></section></aside>
+    <div id="rpg-death-overlay" hidden role="status">Defeated</div>
     <div id="rpg-touch-stick" class="rpg-touch-stick" aria-hidden="true" hidden><span></span></div>
     <div class="mobile-only mobile-action-controls" aria-label="Touch gameplay controls"><button type="button" id="mobile-food" aria-label="Quick eat">Food</button><button type="button" id="mobile-use">Use item</button></div>
     <div id="dummy-damage" class="dummy-damage" role="status" hidden></div>
-    <aside id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
-<h3>Dungeon loot</h3>
-<div class="dungeon-hud-times"><span>Time <strong id="dungeon-run-time">0:00.00</strong></span><span>Best <strong id="dungeon-best-time">No record</strong></span></div><p id="dungeon-loot" class="dungeon-loot"></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard loot</button></aside>
-    <section id="combat-status" class="combat-status" hidden><strong id="combat-label"></strong><progress id="combat-cooldown" max="1" value="0"></progress><small id="combat-hint">Weapon cooldown</small></section>
+    
+    <section id="combat-status" class="combat-status" hidden><strong id="combat-label"></strong><progress id="combat-cooldown" max="1" value="0"></progress><small id="combat-hint">Weapon cooldown</small><button type="button" id="combat-switch-target" class="inventory-close" title="Switch combat target">Switch target</button></section>
     <section id="work-progress" class="work-progress" aria-label="Production progress" hidden><strong id="work-label"></strong><progress id="work-bar" max="1" value="0"></progress><small>Move to cancel</small><button type="button" id="work-stop">Stop</button></section>
-    <div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div>
+    
     <div id="rpg-day-transition" class="rpg-day-transition" role="status" aria-live="polite" hidden>
 <div class="day-transition-card"><p class="day-moon" aria-hidden="true">☾</p><p id="rpg-old-day"></p><p class="day-arrow" aria-hidden="true">↓</p><strong id="rpg-new-day"></strong><p id="rpg-day-status"></p></div></div>
     <div id="interaction-prompt" hidden aria-hidden="true"></div>
@@ -126,10 +136,15 @@
 <h2 id="weather-title">Regional weather forecast</h2><button type="button" id="weather-close">Close</button></div><label>Region <select id="weather-region"></select></label><p id="weather-now"></p><p>Next 72 game hours · 6-hour periods</p>
 <div class="forecast-row forecast-head"><span>Date</span><span>From</span><span>Weather</span><span>Temp</span><span>Precip.</span><span>Wind</span></div>
 <div id="weather-forecast"></div></dialog>
+  <dialog id="lodestone-dialog" class="game-dialog"><h2>Lodestone travel</h2><p>Gold: activated · Purple: undiscovered or locked · White: current lodestone. Select an activated destination.</p><div id="lodestone-list"></div><button type="button" id="lodestone-close">Close</button></dialog>
+  <dialog id="pipe-lock-dialog" class="game-dialog"><h2>Electronic door lock</h2><p id="pipe-lock-status">Connect the power source to the lock.</p><div class="pipe-lock-shell"><span class="pipe-source" aria-label="Power source">⚡</span><div id="pipe-lock-grid"></div><span class="pipe-sink" aria-label="Electronic lock">▣</span></div><button type="button" id="pipe-lock-close">Cancel</button></dialog>
+  <dialog id="combat-lamp-dialog" class="game-dialog"><h2>Combat XP Lamp</h2><p>Choose a combat skill. Health receives 30 XP automatically.</p><div id="combat-lamp-skills"></div><button id="combat-lamp-close" type="button">Cancel</button></dialog>
   <dialog id="map-dialog" class="game-dialog rpg-map-dialog" aria-labelledby="rpg-map-title">
     <div class="inventory-header">
 <h2 id="rpg-map-title">Area map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
-    <div class="rpg-map-tabs" role="group" aria-label="Map type"><button type="button" id="rpg-area-map" aria-pressed="true">Area map</button><button type="button" id="rpg-world-map" aria-pressed="false">World map</button></div>
+    <div class="rpg-map-tabs" role="group" aria-label="Map type"><button type="button" id="rpg-area-map" aria-pressed="true">Area map</button><button type="button" id="rpg-nearby-map" aria-pressed="false">Nearby 3×3</button><button type="button" id="rpg-world-map" aria-pressed="false">World map</button></div>
+    <p id="rpg-atlas-selection" role="status"></p><button type="button" id="rpg-atlas-travel" hidden>Explore selected area</button><button type="button" id="rpg-atlas-return" hidden>Return to Willowfin</button>
+    <section id="world-map-controls" hidden><div class="world-map-tools"><button type="button" id="world-map-minus" aria-label="Zoom out">−</button><output id="world-map-zoom">100%</output><button type="button" id="world-map-plus" aria-label="Zoom in">+</button><button type="button" id="world-map-center">Find me</button><button type="button" id="world-map-reset">Full world</button><button type="button" id="world-map-all">Toggle all markers</button></div><div id="world-map-filters" role="group" aria-label="Visible map markers"></div></section>
     <div class="rpg-map-stage"><canvas id="rpg-map-canvas" role="img" aria-label="RPG map"></canvas></div>
     <p id="rpg-map-caption" class="inventory-help"></p>
   </dialog>
@@ -190,12 +205,18 @@
         <label for="rpg-test-level">Target level</label><input id="rpg-test-level" type="number" min="1" step="1" required>
         <button type="submit" class="inventory-close" id="rpg-test-apply">Set skill level</button>
       </form>
+      <form id="rpg-test-items" class="rpg-test-skills" hidden>
+        <h3>Give test character items</h3><label for="rpg-test-item-search">Search items</label><input id="rpg-test-item-search" type="search" placeholder="Name or item ID">
+        <label for="rpg-test-item">Item</label><select id="rpg-test-item" required></select>
+        <label for="rpg-test-quantity">Quantity</label><input id="rpg-test-quantity" type="number" min="1" max="1000000000" step="1" value="1" required>
+        <button type="submit" id="rpg-test-give" class="inventory-close">Give item</button>
+      </form>
     </section>
   </dialog>
   <dialog id="inventory-dialog" class="game-dialog inventory-dialog" aria-labelledby="inventory-title">
     <div class="inventory-header">
 <div>
-<h2 id="inventory-title">Inventory</h2><p id="inventory-capacity">10 / 30 slots unlocked</p></div><button type="button" id="close-inventory" class="inventory-close">Close (I)</button></div>
+<h2 id="inventory-title">Inventory</h2><p id="inventory-capacity">10 / 30 slots unlocked</p><p id="village-coin-pouch">0 Village Coins</p></div><button type="button" id="close-inventory" class="inventory-close">Close (I)</button></div>
     <section class="equipment-inventory" aria-labelledby="equipment-title">
       <div class="equipment-heading">
 <h3 id="equipment-title">Equipment</h3><span>Tools: T to switch</span></div>
@@ -269,5 +290,14 @@
     </fieldset>
     <button class="menu-button primary" type="button" data-close="options-dialog">Done</button>
   </dialog>
+<dialog id="changelog-dialog" class="game-dialog service-dialog" aria-labelledby="changelog-title">
+<div class="inventory-header"><h2 id="changelog-title">Alpha 0.2.0 Changelog</h2><button type="button" class="inventory-close" data-close="changelog-dialog">Close</button></div>
+<p>What is new since Alpha 0.01</p>
+<section class="release-notes-section"><h3>World and exploration</h3><ul><li>Expanded the overworld into a continuous 96 × 96 area atlas with regional terrain, streamed exploration and a detailed zoomable world map.</li><li>Added Silverfin City, its Grand Exchange and shared bank, plus 20 total lodestones for discoverable fast travel.</li><li>Added underground mines with multiple floors, new ore locations, continuous elevation, uphill movement and terrain shading.</li><li>Reworked membership boundaries, fences, gates and shoreline blending.</li></ul></section>
+<section class="release-notes-section"><h3>Quests and dungeons</h3><ul><li>Added Mayor Maribel's rat quest, cellar keys, pipe puzzle and rat boss.</li><li>Added the members-only Abyssal Mines with golem guardians, shield rocks, special attacks and the Abyssal King.</li><li>Added easy, medium and hard dungeon modes, progressive unlocks, completion records and dungeon-specific rewards.</li><li>Dungeon entry costs 10 stamina; dungeon mining does not consume stamina.</li></ul></section>
+<section class="release-notes-section"><h3>Progression and economy</h3><ul><li>Added permanent stamina upgrades from randomly obtained stamina shards and guaranteed dungeon-clear rewards. Each successive upgrade requires one additional shard.</li><li>Added Village Coin pouch support and live Grand Exchange buy/sell offers with escrow, matching, partial fills, cancellation and collection. Four slots for free players; eight for members.</li><li>Added Clover Farm chickens and Cedar the Carpenter's log-to-plank service.</li><li>Added Teleport Home for 500 Star Coins, free for admins and owners. Sleeping restores full health and stamina.</li></ul></section>
+<section class="release-notes-section"><h3>Combat and usability</h3><ul><li>Added target switching, improved enemy selection, and use of equipped swords, hatchets and pickaxes without switching the active tool.</li><li>Updated dungeon exits, boss hazard timing, graphics, audio and mobile interfaces.</li><li>Expanded administrator test tools with item grants and skill testing; improved save diagnostics and resource caching.</li></ul></section>
+<p>Alpha testing: trading, terrain and save behavior may still need adjustments.</p>
+</dialog>
 </body>
 </html>

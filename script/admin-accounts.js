@@ -279,12 +279,6 @@ async function verifyManager() {
 
     results.replaceChildren();
 
-    if (!query) {
-      searchStatus.textContent =
-        `${accounts.length} accounts loaded. ` +
-        "Type a name or email to search.";
-      return;
-    }
 
     const matches = accounts.filter(data =>
       getName(data).toLocaleLowerCase()
@@ -295,7 +289,7 @@ async function verifyManager() {
 
     const fragment = document.createDocumentFragment();
 
-    for (const data of matches.slice(0, 40)) {
+    for (const data of matches) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "account-result";
@@ -312,6 +306,7 @@ async function verifyManager() {
 
       button.addEventListener("click", () => {
         selectAccount(data.uid);
+        editor.scrollIntoView({block:"start",behavior:"auto"});
       });
 
       fragment.appendChild(button);
@@ -320,10 +315,7 @@ async function verifyManager() {
     results.appendChild(fragment);
 
     searchStatus.textContent =
-      `${matches.length} matching accounts` +
-      (matches.length > 40
-        ? " (showing first 40)"
-        : "");
+      `${matches.length} ${query?"matching":"registered"} accounts`;
   }
 
   // ========================================

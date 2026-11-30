@@ -1,0 +1,2354 @@
+{
+  "stick": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "berry": {
+    "category": "Food",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "wood": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stone": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "flower": {
+    "category": "Forage",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "coin": {
+    "category": "Currency",
+    "equipmentSlot": null,
+    "maxStack": 9999,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "rusty_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "rusty_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "rusty_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "rusty_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "rusty_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "oak_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "birch_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "willow_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "maple_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "dark_oak_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "blood_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "magic_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotl_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "pine_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "crystal_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "golden_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "cherry_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "frost_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "ancient_log": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "coal": {
+    "category": "Fuel",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "silver_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "gold_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_ore": {
+    "category": "Ore",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "silver_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "gold_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "electrum_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_bar": {
+    "category": "Bar",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tin_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "copper_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bronze_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "iron_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "zinc_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "steel_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "brass_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "nickel_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "stainless_steel_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "platinum_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "titanium_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "mithril_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "adamantite_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "runite_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_sword": {
+    "category": "Tool",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_hatchet": {
+    "category": "Tool",
+    "equipmentSlot": "hatchet",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_pickaxe": {
+    "category": "Tool",
+    "equipmentSlot": "pickaxe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_hoe": {
+    "category": "Tool",
+    "equipmentSlot": "hoe",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_watering_can": {
+    "category": "Tool",
+    "equipmentSlot": "watering_can",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_shield": {
+    "category": "Armor",
+    "equipmentSlot": "offhand",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotlite_arrow": {
+    "category": "Ammo",
+    "equipmentSlot": "ammo",
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "knife": {
+    "category": "Supply",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "thread": {
+    "category": "Supply",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bucket": {
+    "category": "Supply",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "leather": {
+    "category": "Supply",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "arrow_shaft": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "wooden_bow": {
+    "category": "Weapon",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "oak_bow": {
+    "category": "Weapon",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "pine_bow": {
+    "category": "Weapon",
+    "equipmentSlot": "sword",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "leather_helmet": {
+    "category": "Armor",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "leather_chestplate": {
+    "category": "Armor",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "leather_leggings": {
+    "category": "Armor",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "leather_boots": {
+    "category": "Armor",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "leather_gloves": {
+    "category": "Armor",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "wooden_handle": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "cooked_shrimp": {
+    "category": "Food",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "slime": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tinderbox": {
+    "category": "Supply",
+    "equipmentSlot": null,
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "fishing_rod": {
+    "category": "Tool",
+    "equipmentSlot": "fishing_rod",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "broken_fishing_rod": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "raw_shrimp": {
+    "category": "Food",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "raw_trout": {
+    "category": "Food",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "cooked_trout": {
+    "category": "Food",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "raw_salmon": {
+    "category": "Food",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "cooked_salmon": {
+    "category": "Food",
+    "equipmentSlot": null,
+    "maxStack": null,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "repaired_fishing_rod": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "turnip_seed": {
+    "category": "Seed",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "turnip": {
+    "category": "Plant",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "carrot_seed": {
+    "category": "Seed",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "carrot": {
+    "category": "Plant",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tomato_seed": {
+    "category": "Seed",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "tomato": {
+    "category": "Plant",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "pumpkin_seed": {
+    "category": "Seed",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "pumpkin": {
+    "category": "Plant",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "willow_fishing_rod": {
+    "category": "Tool",
+    "equipmentSlot": "fishing_rod",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "reinforced_fishing_rod": {
+    "category": "Tool",
+    "equipmentSlot": "fishing_rod",
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "rat_meat": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "bones": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "combat_xp_lamp": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": true,
+    "tradeable": true
+  },
+  "kings_letter": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": true,
+    "tradeable": true
+  },
+  "abyssal_axolotl_token": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 1,
+    "stackLimit": null,
+    "questItem": true,
+    "tradeable": true
+  },
+  "feather": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "raw_chicken": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "oak_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "birch_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "willow_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "maple_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "dark_oak_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "blood_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "magic_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "axolotl_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "pine_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "crystal_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "golden_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "cherry_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "frost_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  },
+  "ancient_plank": {
+    "category": "Material",
+    "equipmentSlot": null,
+    "maxStack": 99,
+    "stackLimit": null,
+    "questItem": false,
+    "tradeable": true
+  }
+}

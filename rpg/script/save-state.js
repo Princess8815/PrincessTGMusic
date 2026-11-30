@@ -1,3 +1,7 @@
+import {restoreOffers} from "./grand-exchange.js";
+import {restoreShards} from "./stamina-shards.js";
+import {ratState} from "./mayor-quest.js";
+import {restoreLodestones} from "./lodestones.js";
 import {restoreCharacter} from "./character.js";
 import {questState,DUNGEON_ID,queueDungeonReward,claimDungeonRewards} from "./fisher-quest.js";
 import {isQuestItem} from "./item-stacking.js";
@@ -16,31 +20,35 @@ import {restoreGuides} from "./guides.js";
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const exit=dungeonSavePosition(w,p);
   return {
-    position:{x:exit?.x??Math.round(p.x*100)/100,y:exit?.y??Math.round(p.y*100)/100,facing:exit?.facing??p.facing,mapId:exit?.mapId??validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,guidesSeen:restoreGuides(game.guidesSeen),farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
+    position:{x:exit?.x??Math.round(p.x*100)/100,y:exit?.y??Math.round(p.y*100)/100,facing:exit?.facing??p.facing,mapId:exit?.mapId??validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,abyssalHighestClear:p.abyssalHighestClear??0,staminaShards:restoreShards(p.staminaShards),ratQuest:ratState(game.ratQuest),elevation:p.elevation??0,lodestones:restoreLodestones(p.lodestones),mineResources:Object.fromEntries(Object.values(w.interiors).filter(d=>d.mine).map(d=>[d.id,{rocks:[...d.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),mined:d.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected}))}])),dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,guidesSeen:restoreGuides(game.guidesSeen),farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true,testExchangeOffers:restoreOffers(game.exchangeOffers,w.items)}:{}),combatStyle:p.combatStyle,quickFood:p.quickFood??null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
     character:restoreCharacter(p.character),bank:structuredClone(game.bank),fisherQuest:{...game.fisherQuest},pickupRemaining:Object.fromEntries([...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
     messages:game.messages.snapshot(),
     shopPurchases:{...game.shopPurchases},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
-    inventory:{slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
+    inventory:{coins:i.coins,slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
     equipment:structuredClone(p.equipment.slots),activeTool:tools.currentType??"sword",
-    trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),
+    trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})).concat([...w.streamTreeDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
-    rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),
+    rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})).concat([...w.streamRockDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
     mined:w.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
     collected:[...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.collected&&!o.monsterLoot&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>o.id)
   };
 }
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
+  game.exchangeOffers=restoreOffers(game.saves?.testMode?state?.position?.testExchangeOffers:null,game.world.items);
+  game.player.abyssalHighestClear=Math.max(0,Math.min(3,Number.isInteger(state?.position?.abyssalHighestClear)?state.position.abyssalHighestClear:(state?.position?.completedQuests??[]).includes("abyssal_mines_clear")?2:0));
+  game.player.staminaShards=restoreShards(state?.position?.staminaShards);game.player.stats.maxStamina+=game.player.staminaShards.upgrades;
   game.guidesSeen=restoreGuides(state?.position?.guidesSeen);game.pendingRainGuide=false;
-  game.player.character=restoreCharacter(state?.character);game.messages.restore(state?.messages);game.bank=restoreBank(state?.bank,game.world.items);game.fisherQuest=questState(state?.fisherQuest);game.dungeonLoot=[];game.dungeonCleared=false;game.dungeonRun=null;game.dungeonTutorialSeen=state?.position?.dungeonTutorialSeen===true;game.testGroveOwned=game.saves?.testMode===true&&state?.position?.testGroveOwned===true;game.dungeonBestTimes=restoreDungeonTimes(state?.position?.dungeonBestTimes,game.world);game.dungeonRewards={};for(const [id,n] of Object.entries(state?.position?.dungeonRewards??{}))queueDungeonReward(game,id,n);for(const [id,n] of Object.entries(game.bank.stacks))if(isQuestItem(id,game.world.items[id])){delete game.bank.stacks[id];queueDungeonReward(game,id,n);}
+  game.ratQuest=ratState(state?.position?.ratQuest);game.player.lodestones=restoreLodestones(state?.position?.lodestones);game.player.character=restoreCharacter(state?.character);game.messages.restore(state?.messages);game.bank=restoreBank(state?.bank,game.world.items);game.fisherQuest=questState(state?.fisherQuest);game.dungeonLoot=[];game.dungeonCleared=false;game.dungeonRun=null;game.dungeonTutorialSeen=state?.position?.dungeonTutorialSeen===true;game.testGroveOwned=game.saves?.testMode===true&&state?.position?.testGroveOwned===true;game.dungeonBestTimes=restoreDungeonTimes(state?.position?.dungeonBestTimes,game.world);game.dungeonRewards={};for(const [id,n] of Object.entries(state?.position?.dungeonRewards??{}))queueDungeonReward(game,id,n);for(const [id,n] of Object.entries(game.bank.stacks))if(isQuestItem(id,game.world.items[id])){delete game.bank.stacks[id];queueDungeonReward(game,id,n);}
   game.shopPurchases={};const purchases=state?.shopPurchases;if(Number.isSafeInteger(purchases?.day)){game.shopPurchases.day=purchases.day;for(const id of Object.keys(game.world.shopStock))if(Number.isInteger(purchases[id])&&purchases[id]>=0)game.shopPurchases[id]=purchases[id];}
   const job=state?.position?.villageJob;game.villageJob=job&&Number.isInteger(job.day)&&Number.isInteger(job.completed)&&job.completed>=0&&job.completed<=5&&Number.isInteger(job.index)&&job.index>=0&&job.index<4?{...job}:null;
   if(!state||typeof state!=="object"){restoreFarm(game,null);return;}
   const {player:p,inventory:i,world:w,tools}=game;
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
   const pos=state.position;
+  p.elevation=0; // Ground level until vertical traversal is implemented.
   for(const [id,skill] of Object.entries(p.skills)){
     const xp=state.skills?.[id];if(Number.isSafeInteger(xp)&&xp>=0){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
   }
@@ -51,24 +59,27 @@ export function restoreSave(game,state){
   p.stats.health=bounded(state.stats?.health,0,p.stats.maxHealth,p.stats.health);
   p.stats.stamina=bounded(state.stats?.stamina,0,p.stats.maxStamina,p.stats.stamina);
   if(validCapacity(state.inventory?.unlockedSlots))i.unlockedSlots=state.inventory.unlockedSlots;
+  i.coins=Number.isSafeInteger(state.inventory?.coins)?Math.max(0,Math.min(1000000000,state.inventory.coins)):0;
   if(Array.isArray(state.inventory?.slots))for(let index=0;index<i.unlockedSlots;index++){
     const slot=state.inventory.slots[index];
-    if(slot&&Object.hasOwn(w.items,slot.id)&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=9999){const qty=Math.min(slot.quantity,i.stackLimit(slot.id));i.slots[index]={id:slot.id,quantity:qty};const excess=slot.quantity-qty;if(excess)queueDungeonReward(game,slot.id,excess);}
+    if(slot&&Object.hasOwn(w.items,slot.id)&&Number.isInteger(slot.quantity)&&slot.quantity>=1&&slot.quantity<=9999){if(slot.id==="coin"){i.coins+=slot.quantity;continue;}const qty=Math.min(slot.quantity,i.stackLimit(slot.id));i.slots[index]={id:slot.id,quantity:qty};const excess=slot.quantity-qty;if(excess)queueDungeonReward(game,slot.id,excess);}
   }
   if(Number.isInteger(state.inventory?.selected)&&state.inventory.selected>=0&&state.inventory.selected<10)i.selected=i.inspected=state.inventory.selected;
   for(const [slot,entry] of Object.entries(state.equipment??{})){if(!Object.hasOwn(p.equipment.slots,slot))continue;if(entry===null)p.equipment.slots[slot]=null;else if(entry&&p.equipment.accepts(slot,entry.id,entry.quantity))p.equipment.slots[slot]={id:entry.id,quantity:entry.quantity};}
   if(Array.isArray(state.trees))for(const entry of state.trees){
     if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y);
-    if(t&&!t.protected&&Number.isInteger(entry.remaining)&&entry.remaining>0)t.remaining=Math.min(t.maxHardness,entry.remaining);
+    if(t&&!t.protected&&Number.isInteger(entry.remaining)&&entry.remaining>0)t.remaining=Math.min(t.maxHardness,entry.remaining);else if(!t&&Number.isInteger(entry.x)&&Number.isInteger(entry.y)&&Number.isInteger(entry.remaining)&&entry.remaining>0&&w.streamTreeAt?.(entry.x+offset,entry.y))w.streamTreeDamage.set((entry.x+offset)+","+entry.y,entry.remaining);
   }
   if(Array.isArray(state.felled))for(const entry of state.felled){
-    if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y);
+    if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y)??w.streamTreeAt?.(entry.x+offset,entry.y);
     if(!t||t.protected)continue;
+    if(t.streamed){w.streamTreeDamage.set(t.x+","+t.y,0);w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});continue;}
     const row=w.tiles[t.y];w.tiles[t.y]=row.slice(0,t.x)+"G"+row.slice(t.x+1);w.trees.delete(t.x+","+t.y);
     w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});
   }
-  if(Array.isArray(state.rocks))for(const entry of state.rocks){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r&&Number.isInteger(entry.remaining)&&entry.remaining>0)r.remaining=Math.min(r.maxHardness,entry.remaining);}
-  if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y);if(r)removeRock(w,r,entry.collected===true);}
+  if(Array.isArray(state.rocks))for(const entry of state.rocks){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y)??w.streamRockAt?.(entry.x+offset,entry.y);if(r&&Number.isInteger(entry.remaining)&&entry.remaining>0){r.remaining=Math.min(r.maxHardness,entry.remaining);if(r.streamed)w.streamRockDamage.set(r.x+","+r.y,r.remaining);}}
+  if(Array.isArray(state.mined))for(const entry of state.mined){if(!entry)continue;const r=w.rocks.get((entry.x+offset)+","+entry.y)??w.streamRockAt?.(entry.x+offset,entry.y);if(r)removeRock(w,r,entry.collected===true);}
+  for(const [id,v] of Object.entries(pos?.mineResources??{})){const d=w.interiors[id];if(!d?.mine)continue;for(const e of v.rocks??[]){const r=d.rocks.get(e.x+","+e.y);if(r&&Number.isInteger(e.remaining)&&e.remaining>0)r.remaining=Math.min(r.maxHardness,e.remaining);}for(const e of v.mined??[]){const r=d.rocks.get(e.x+","+e.y);if(r)removeRock(d,r,e.collected===true);}}
   const collected=new Set(Array.isArray(state.collected)?state.collected:[]);
   // Older alpha versions represented farm sticks as direct pickups. Preserve cleared tiles and planted soil without awarding another stick.
   const farmKeys=new Set(Array.isArray(pos?.farmTiles)?pos.farmTiles.map(v=>v?.x+","+v?.y):Object.keys(pos?.farmPlots??{}));
@@ -77,7 +88,7 @@ export function restoreSave(game,state){
   for(const o of [...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)]){const n=state.pickupRemaining?.[o.id];if(o.type==="pickup"&&!o.collected&&Number.isInteger(n)&&n>0&&n<=o.quantity)o.quantity=n;}
   if(validGameTime(pos?.gameMinutes))game.clock.minutes=pos.gameMinutes;
   const savedExit=dungeonSavePosition(w,{mapId:pos?.mapId}),mapId=savedExit?.mapId??validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);
-  if(savedExit){p.x=savedExit.x;p.y=savedExit.y;p.mapId="outside";p.facing=savedExit.facing;}
+  if(savedExit){p.x=savedExit.x;p.y=savedExit.y;p.mapId=savedExit.mapId;p.facing=savedExit.facing;}
   if(!savedExit&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;

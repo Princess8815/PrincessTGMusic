@@ -10,7 +10,7 @@ export const STARTING_SLOTS=HOTBAR_SLOTS;
 export class Inventory {
   constructor(element,label,items,onSelect) {
     this.element=element;this.label=label;this.items=items;this.onSelect=onSelect;
-    this.slots=Array(SLOT_COUNT).fill(null);
+    this.slots=Array(SLOT_COUNT).fill(null);this.coins=0;
     this.unlockedSlots=STARTING_SLOTS;this.selected=0;this.inspected=0;this.page=0;
     this.dialog=document.getElementById("inventory-dialog");
     this.grid=document.getElementById("inventory-grid");
@@ -27,20 +27,21 @@ export class Inventory {
     this.unlockedSlots=Math.min(SLOT_COUNT,this.unlockedSlots+HOTBAR_SLOTS);
     this.render();return true;
   }
-  count(id){return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(s?.id===id?s.quantity:0),0);}
+  count(id){if(id==="coin")return this.coins;return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(s?.id===id?s.quantity:0),0);}
   stackLimit(id){return stackLimit(id,this.items[id]);}
-  capacityFor(id){const limit=this.stackLimit(id);return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(!s?limit:s.id===id?Math.max(0,limit-s.quantity):0),0);}
+  capacityFor(id){if(id==="coin")return Math.max(0,1000000000-this.coins);const limit=this.stackLimit(id);return this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(!s?limit:s.id===id?Math.max(0,limit-s.quantity):0),0);}
   canExchange(cost,outputs){return this.exchange(cost,outputs,false);}
   exchange(cost,outputs,commit=true){
-    const original=structuredClone(this.slots);const counts=new Map();for(const {id,quantity} of cost)counts.set(id,(counts.get(id)??0)+quantity);
+    const original=structuredClone(this.slots),originalCoins=this.coins;const counts=new Map();for(const {id,quantity} of cost)counts.set(id,(counts.get(id)??0)+quantity);
     if([...counts].some(([id,n])=>!Number.isInteger(n)||n<1||this.count(id)<n))return false;
-    for(const [id,n] of counts){let left=n;for(let i=0;i<this.unlockedSlots&&left;i++){const s=this.slots[i];if(s?.id!==id)continue;const take=Math.min(s.quantity,left);s.quantity-=take;left-=take;if(!s.quantity)this.slots[i]=null;}}
-    for(const {id,quantity} of outputs)if(!this.add(id,quantity,false)){this.slots=original;if(commit)this.render();return false;}
-    if(!commit)this.slots=original;else this.render();return true;
+    for(const [id,n] of counts){if(id==="coin"){this.coins-=n;continue;}let left=n;for(let i=0;i<this.unlockedSlots&&left;i++){const s=this.slots[i];if(s?.id!==id)continue;const take=Math.min(s.quantity,left);s.quantity-=take;left-=take;if(!s.quantity)this.slots[i]=null;}}
+    for(const {id,quantity} of outputs)if(!this.add(id,quantity,false)){this.slots=original;this.coins=originalCoins;if(commit)this.render();return false;}
+    if(!commit){this.slots=original;this.coins=originalCoins;}else this.render();return true;
   }
   // Only unlocked slots contribute to capacity; insertion remains all-or-nothing.
   add(id,quantity=1,render=true) {
     if(!this.items[id]||!Number.isInteger(quantity)||quantity<=0)return false;
+    if(id==="coin"){if(quantity>this.capacityFor(id))return false;this.coins+=quantity;if(render)this.render();return true;}
     const limit=this.stackLimit(id);
     const capacity=this.slots.slice(0,this.unlockedSlots).reduce((n,s)=>n+(!s?limit:s.id===id?Math.max(0,limit-s.quantity):0),0);
     if(capacity<quantity)return false;
@@ -110,6 +111,7 @@ export class Inventory {
     if(expanded&&slot){
       const item=this.items[slot.id],actions=[];
       if(item.equipmentSlot){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
+      if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
       if(item.heal)actions.push({label:"Eat "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}},{label:"Assign to quick eat",action:()=>this.onQuickFood?.(slot.id)});
       actions.push({label:index<HOTBAR_SLOTS?"Move out of hotbar":"Move to hotbar",action:()=>this.moveHotbar(index)});
       this.contextMenu.bind(button,actions);
@@ -128,6 +130,7 @@ export class Inventory {
     this.slots[index]=null;this.inspected=dest;this.page=Math.floor(dest/INVENTORY_PAGE);if(dest<HOTBAR_SLOTS)this.selected=dest;this.render();return true;
   }
   render(){
+    const pouch=document.getElementById("village-coin-pouch"),hud=document.getElementById("village-coin-hud");if(pouch)pouch.textContent=this.coins.toLocaleString()+" Village Coins";if(hud)hud.textContent="◈ "+this.coins.toLocaleString()+" Village Coins";
     this.contextMenu?.close();this.tooltip?.hide();
     this.element.replaceChildren(...Array.from({length:HOTBAR_SLOTS},(_,i)=>this.makeSlot(i)));
     this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);

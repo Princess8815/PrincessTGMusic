@@ -1,5 +1,12 @@
 import {beginDungeonRun} from "./dungeon-timing.js";
 
+export const DUNGEON_ENTRY_STAMINA=10;
+export function payDungeonEntry(g){
+ const stats=g.player.stats;
+ if(stats.stamina<DUNGEON_ENTRY_STAMINA){g.notify("You need at least 10 stamina to enter this dungeon.");return false;}
+ stats.stamina-=DUNGEON_ENTRY_STAMINA;g.vitals.render(stats);return true;
+}
+
 // A single tutorial per character, shared by future dungeons.
 export function enterDungeonRun(game,destination){
  const id=destination.id;
@@ -13,7 +20,7 @@ export function enterDungeonRun(game,destination){
  };
  if(!hud.open({name:"Discovering Dungeons",heading:"Your first dungeon",empty:""},"dungeon-tutorial",start)){beginDungeonRun(game,id);return;}
  const content=hud.content,wrap=document.createElement("section");wrap.className="dungeon-tutorial";
- const intro=document.createElement("p");intro.textContent="You found a hidden dungeon! Explore carefully, prepare for combat, and make it to the final boss.";
+ const intro=document.createElement("p");intro.textContent="You found a hidden dungeon! Entering costs 10 stamina. Mining inside dungeons costs no stamina. Explore carefully, prepare for combat, and make it to the final boss.";
  wrap.append(intro);
  const lessons=[
   ["⚔","Explore and defeat enemies","Fight monsters and search chests. Watch enemy attacks and move out of dangerous areas."],

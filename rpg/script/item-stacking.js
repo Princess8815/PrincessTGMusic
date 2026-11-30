@@ -1,5 +1,5 @@
 import {optionalRpgCollection} from "./monster-config.js";
-export const QUEST_ITEMS=new Set(["broken_fishing_rod","repaired_fishing_rod"]);
+export const QUEST_ITEMS=new Set(["broken_fishing_rod","repaired_fishing_rod","combat_xp_lamp"]);
 export const isQuestItem=(id,item)=>QUEST_ITEMS.has(id)||item?.questItem===true;
 export function stackLimit(id,item){
  if(!item||isQuestItem(id,item)||item.equipmentSlot&&item.equipmentSlot!=="ammo")return 1;
