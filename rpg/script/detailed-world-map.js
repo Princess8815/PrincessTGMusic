@@ -1,8 +1,8 @@
 import {areaInfo,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
 import {toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y,globalLodestone} from "./expedition.js";
 import {questEntries,QUEST_COLORS} from "./quest-log.js";
-const categories=[["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
-const palette={G:"#8bb678",L:"#68985c",W:"#528ba8",P:"#dbbe88",B:"#ae8c59","@":"#e8c993","~":"#dceaf0","%":"#718953","^":"#777f87","|":"#987f6b","!":"#d6a644","?":"#d6a644",F:"#c68f83",H:"#ad7977"};
+const categories=[["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
+const palette={j:"#797164",q:"#a18a6c",G:"#8bb678",L:"#68985c",W:"#528ba8",P:"#dbbe88",B:"#ae8c59","@":"#e8c993","~":"#dceaf0","%":"#718953","^":"#777f87","|":"#987f6b","!":"#d6a644","?":"#d6a644",F:"#c68f83",H:"#ad7977"};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ax=x=>toAtlasAxis(x,HOME_X)/CHUNK,ay=y=>toAtlasAxis(y,HOME_Y)/CHUNK;
 export function worldPins(g){
@@ -11,6 +11,8 @@ export function worldPins(g){
   if(["slime-dungeon","rat-cellar","mining-dungeon"].includes(id))add("dungeon",id==="mining-dungeon"?"Abyssal Mines":id==="slime-dungeon"?"Slime Burrow":"Mayor's Cellar",p.x,p.y,id==="mining-dungeon"?"Members only · underground":id==="slime-dungeon"?"Fishermen's Lost Rod · underground":"Inside Town Hall · underground");
   const type={blacksmith:"anvil",forge:"smeltery",shop:"shop",bank:"bank",townhall:"town",house:"farm"}[id];if(type)add(type,{anvil:"Blacksmith's anvil",smeltery:"Smeltery",shop:"General store",bank:"Bank",town:"Town Hall",farm:"Farmhouse"}[type],p.x,p.y);
  }
+ for(const m of w.mineSites??[])add("mine",m.site.name,m.x,m.y,m.site.ores.join(", "));
+ add("mine","Willowfin Mines",9,33,"Stone, copper, tin, iron and coal");
  const hall=w.portals?.find(p=>p.target==="townhall");if(hall)add("dungeon","Mayor's Cellar",hall.x,hall.y,"Enter Town Hall, then the cellar stairs.");
  const farm=w.regions.find(r=>r.id==="farm");if(farm)add("farm","Willowfin Farm",(farm.startX+farm.endX)/2,(farm.startY+farm.endY)/2,"Farming plots");
  for(const o of w.objects??[]){if(o.id==="carpenter")add("shop","Cedar the Carpenter",o.x,o.y,"Log to plank conversion");if(o.id==="chicken-farm-sign")add("farm","Clover Farm",o.x,o.y,"Chicken farm");}
