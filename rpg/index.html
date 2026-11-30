@@ -200,6 +200,12 @@
         <label for="rpg-test-level">Target level</label><input id="rpg-test-level" type="number" min="1" step="1" required>
         <button type="submit" class="inventory-close" id="rpg-test-apply">Set skill level</button>
       </form>
+      <form id="rpg-test-items" class="rpg-test-skills" hidden>
+        <h3>Give test character items</h3><label for="rpg-test-item-search">Search items</label><input id="rpg-test-item-search" type="search" placeholder="Name or item ID">
+        <label for="rpg-test-item">Item</label><select id="rpg-test-item" required></select>
+        <label for="rpg-test-quantity">Quantity</label><input id="rpg-test-quantity" type="number" min="1" max="1000000000" step="1" value="1" required>
+        <button type="submit" id="rpg-test-give" class="inventory-close">Give item</button>
+      </form>
     </section>
   </dialog>
   <dialog id="inventory-dialog" class="game-dialog inventory-dialog" aria-labelledby="inventory-title">
