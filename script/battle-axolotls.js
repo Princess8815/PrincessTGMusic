@@ -757,7 +757,7 @@ function executeAdvanced(actor,mode,i,shape){
  if(!allowed(side,fleet,damage,mode)||!validTarget(i,mode,shape,shots))return null;
  const k=shipFor[mode];if(k!==undefined&&mode!=='scan')side.ammo[k]--;
  side.turn++;
- const pattern=area(i,mode,shape),hits=[],misses=[],destroyed=[];let report='';
+ const pattern=area(i,mode,shape),hits=[],misses=[],destroyed=[];let report='',dragonLost=0,found=[];
  if(mode==='air'){
  const d=other.dragons.find(d=>d.state==='air'&&d.cell===i);if(d){d.state='lost';const clue=side.dragonClues.findIndex(c=>c.found.join(',')===(d.revealed||[]).join(','));if(clue!==-1)side.dragonClues.splice(clue,1);}
  report=d?'Airborne dragon destroyed.':'Anti-air shot missed.';
@@ -766,7 +766,7 @@ function executeAdvanced(actor,mode,i,shape){
  report=detected?'Enemy detected.':'Scan missed. No enemy detected.';
  }else if(mode==='dragon'){
  const d=side.dragons.find(d=>d.state==='dock'&&d.cell!==null&&!damage.has(d.cell));d.state='air';d.cell=i;
- const found=pattern.filter(c=>unitAt(target,c)&&!shots.has(c));found.forEach(c=>side.intel.add(c));d.revealed=found;other.dragonClues.push({found:[...found]});
+ found=pattern.filter(c=>unitAt(target,c)&&!shots.has(c));found.forEach(c=>side.intel.add(c));d.revealed=found;other.dragonClues.push({found:[...found]});
  report=found.length?'Dragon reconnaissance: '+found.map(coord).join(', '):'Dragon reconnaissance: no contacts.';
  }else{
  for(const c of pattern){
@@ -774,7 +774,7 @@ function executeAdvanced(actor,mode,i,shape){
  const u=unitAt(target,c);shots.add(c);
  if(u){
  hits.push(c);side.intel.delete(c);
- for(const d of other.dragons)if(d.state==='dock'&&d.cell===c)d.state='lost';
+ for(const d of other.dragons)if(d.state==='dock'&&d.cell===c){d.state='lost';dragonLost++;}
  if(sunk(u,shots)){const idx=target.indexOf(u);other.ammo[idx]=0;destroyed.push(u.name);}
  if(mode==='torpedo')break;
  }else misses.push(c);
@@ -784,27 +784,52 @@ function executeAdvanced(actor,mode,i,shape){
  if(!player){for(const c of [...hits,...misses])botReports.set(c,hits.includes(c)?'hit':'miss');for(const u of target)if(sunk(u,shots))for(const c of u.cells)botReports.set(c,'sunk');botRemaining=target.filter(u=>!sunk(u,shots)).map(u=>u.size);}
  }
  log((player?'You: ':'Enemy: ')+modes[mode]+(['scan','dragon'].includes(mode)?'. ':' at '+coord(i)+'. ')+report);status(report);if(mode==='scan'&&player)$('scan-result').textContent=report;
- return {hits,misses,report,detected:mode==='scan'&&side.scanMarkers.get(i)==='detected',airHit:mode==='air'&&report==='Airborne dragon destroyed.',found:mode==='dragon'?side.dragons.find(d=>d.state==='air'&&d.cell===i)?.revealed||[]:[]};
+ return {hits,misses,report,detected:mode==='scan'&&side.scanMarkers.get(i)==='detected',airHit:mode==='air'&&report==='Airborne dragon destroyed.',found,dragonLost,destroyed};
+}
+function advancedLines(actor,mode,i,result){
+ const player=actor==='player', lines=[];
+ if(mode==='scan')return [result.detected?'enemy detected':'scan clear'];
+ if(mode==='dragon'){
+  lines.push(player?'reconnaissance dragon deployed':'enemy reconnaissance dragon detected');
+  if(result.found.length)for(const c of result.found)lines.push((player?'enemy vessel located at ':'friendly vessel exposed at ')+coord(c));
+  else lines.push('no vessels located');
+  return lines;
+ }
+ if(mode==='air')return [result.airHit?(player?'enemy dragon destroyed':'friendly dragon lost'):'anti-air shot missed'];
+ if(mode==='torpedo'){
+  lines.push(player?'torpedo launched':'incoming enemy torpedo');
+  lines.push(result.hits.length?'direct hit at '+coord(result.hits[0]):'torpedo missed');
+ }else{
+  lines.push(mode==='shot'?(player?'firing at ':'incoming fire at ')+coord(i):player?'missile launched':'incoming enemy missile');
+  if(result.hits.length>1)lines.push('multiple impacts confirmed');
+  if(result.hits.length)for(const c of result.hits)lines.push('direct hit at '+coord(c));
+  else lines.push('miss');
+ }
+ for(const _ of result.destroyed||[])lines.push(player?'enemy vessel destroyed':'friendly vessel destroyed');
+ for(let k=0;k<(result.dragonLost||0);k++)lines.push(player?'enemy dragon destroyed':'friendly dragon lost');
+ return lines;
 }
 async function advancedSpeech(actor,mode,i,result,token){
  if(!$('voice').checked)return;
  try{
- if(mode==='scan'){await PTGVoice.speak(result.detected?'target acquired':'miss');return;}
- if(mode==='dragon'){if(result.found.length)for(const c of result.found){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak(coord(c));}else await PTGVoice.speak('miss');return;}
- await PTGVoice.speak((actor==='player'?'firing at ':'incoming fire at ')+coord(i),{gap:0.025});
- if(token!==serial||!$('voice').checked)return;
- if(result.airHit)await PTGVoice.speak('direct hit at '+coord(i));
- else if(result.hits.length){for(const c of result.hits){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak('direct hit at '+coord(c));}}
- else if(['shot','torpedo','destroyer','battle','carrier','air'].includes(mode))await PTGVoice.speak('miss at '+coord(mode==='torpedo'?(result.misses.at(-1)??i):i));
- else if(mode==='dragon')for(const c of result.found){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak(coord(c));}
+  const lines=advancedLines(actor,mode,i,result);
+  for(const line of lines){if(token!==serial||!$('voice').checked)return;await PTGVoice.speak(line,{gap:0.025});}
+  $('voice-status').textContent='Commander voice: shared indexed recordings';
  }catch(e){$('voice-status').textContent='Indexed voice unavailable: '+e.message;}
+}
+async function reportAdvanced(actor,mode,i,result,token){
+ if(!$('voice').checked)return;
+ let timeout;
+ const duration=Math.min(26000,Math.max(4000,advancedLines(actor,mode,i,result).join(' ').split(/\s+/).length*900+1500));
+ try{await Promise.race([advancedSpeech(actor,mode,i,result,token),new Promise(resolve=>{timeout=setTimeout(()=>{if(token===serial)PTGVoice.stop();resolve();},duration);})]);}finally{clearTimeout(timeout);}
 }
 async function advancedFire(i){
  if(phase!=='player'||!validAdvancedTarget(i))return;
+ if($('voice').checked)PTGVoice.unlock().catch(()=>{});
  phase='player-report';const token=serial,mode=$('advanced-action').value,shape=$('advanced-shape').value;
  const result=executeAdvanced('player',mode,i,shape);render();if(!result){beginPlayerTurn();return;}
  if(defeated(enemy,ours)){end(true);return;}
- if(mode==='scan'){void advancedSpeech('player',mode,i,result,token);}else await Promise.race([advancedSpeech('player',mode,i,result,token),new Promise(resolve=>setTimeout(resolve,6000))]);
+ if(mode==='scan'){void advancedSpeech('player',mode,i,result,token);}else await reportAdvanced('player',mode,i,result,token);
  if(token!==serial||phase!=='player-report')return;
  phase='bot';status((mode==='scan'?result.report+' ':'')+'Enemy turn. Targeting locked.');render();timer=setTimeout(()=>advancedBot(token),650);
 }
@@ -836,7 +861,7 @@ async function advancedBot(token){
  if(token!==serial||phase!=='bot')return;
  const [mode,i,shape]=chooseAdvanced(),result=executeAdvanced('bot',mode,i,shape);render();
  if(defeated(friendly,theirs)){end(false);return;}
- if(result){if(mode==='scan')void advancedSpeech('bot',mode,i,result,token);else await Promise.race([advancedSpeech('bot',mode,i,result,token),new Promise(resolve=>setTimeout(resolve,6000))]);}
+ if(result){if(mode==='scan')void advancedSpeech('bot',mode,i,result,token);else await reportAdvanced('bot',mode,i,result,token);}
  if(token!==serial||phase!=='bot')return;beginPlayerTurn();
 }
 
