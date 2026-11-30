@@ -20,8 +20,7 @@
 <h1>Battle Axolotls <span class="game-beta">Alpha</span></h1>
 <p>Fleet Command • Mission 01: First Contact</p>
 <label><input type="checkbox" id="voice" checked> Commander voice</label>
-<button id="test-voice" type="button">Test commander voice</button>
-<p id="voice-status" role="status">Commander voice ready for testing.</p>
+<p id="voice-status" role="status">Commander audio enabled.</p>
 <button id="retreat" type="button" disabled>Retreat</button>
 <button id="start">Begin mission</button>
 </header>
@@ -32,6 +31,9 @@
 <div id="fleet"></div>
 <button id="rotate">Rotate selected (R)</button>
 <button id="random">Random deployment</button>
+<label for="preset-select">Preset deployment</label>
+<select id="preset-select"></select>
+<button id="apply-preset" type="button">Use preset</button>
 <button id="deploy" disabled>Deploy fleet</button>
 <p>Drag a unit onto your grid, or select it and tap a square. Select a placed unit to reposition it.</p>
 </div>
