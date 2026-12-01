@@ -1,3 +1,4 @@
+import {lazyAdminPanel} from "./admin-lazy.js";
 import { verifyStaff,watchStaffRole } from "../../script/staff-auth.js";
 import { db } from "../../script/firebase.js";
 import { doc,writeBatch,serverTimestamp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -49,8 +50,8 @@ async function load(){
     defaults=combine(base,rockBase);baseline=Object.fromEntries(Object.entries(combine(applyHardnessOverrides(base,overrides),applyRockOverrides(rockBase,rockOverrides))).map(([id,t])=>[id,{hardness:t.hardness,xp:t.xp,requiredLevel:t.requiredLevel,paidRequired:t.paidRequired===true}]));draft=structuredClone(baseline);allowed=true;content.hidden=false;status.textContent="";render();
   }catch(e){if(run===generation)deny("Could not load server resource settings. Check Firestore rules or reopen the tab.");console.error(e);}
 }
-watchStaffRole(role=>{if(role!==true){deny(role===null?"Verifying staff access…":"Administrator access required.");return;}if(!allowed)void load();});
-$("admin-main-tab-rpg").addEventListener("click",()=>{if(!allowed)void load();});
+watchStaffRole(lazyAdminPanel("trees",load,role=>deny(role===null?"Verifying staff access…":"Administrator access required.")));
+
 $("rpg-tree-refresh").addEventListener("click",()=>{if(!busy)void load();});
 function selectResourceTab(id,focus=false){
   activeKind=id;
