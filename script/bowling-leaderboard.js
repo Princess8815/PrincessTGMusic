@@ -4,7 +4,10 @@ import {collection,query,orderBy,limit,getDocsFromServer} from "https://www.gsta
 const functions=getFunctions(app,"us-central1");
 if(usingLocalFirebaseEmulators)connectFunctionsEmulator(functions,"127.0.0.1",5001);
 const submit=httpsCallable(functions,"submitBowlingScore"),$=id=>document.getElementById("bw-"+id);
-let pending=null,submitting=false,lastRefresh=0,loading=null;
+let submitting=false,lastRefresh=0,loading=null;
+const queues=new Map();
+function queue(uid){if(!queues.has(uid)){let q=[];try{const raw=JSON.parse(localStorage.getItem('ptg-bowling-pending:'+uid)||'[]');q=Array.isArray(raw)?raw:raw?.uid===uid?[raw]:[];}catch{}queues.set(uid,q);}return queues.get(uid);}
+function persist(uid){try{localStorage.setItem('ptg-bowling-pending:'+uid,JSON.stringify(queue(uid)));}catch{}}
 export function refreshBowlingLeaderboard(force=false){
  if(loading)return loading;
  if(!force&&Date.now()-lastRefresh<60000)return Promise.resolve();
@@ -17,19 +20,17 @@ export function refreshBowlingLeaderboard(force=false){
  })().finally(()=>{loading=null;});return loading;
 }
 export async function saveBowlingGame(gameId,frames,score){
- await auth.authStateReady();
- if(!auth.currentUser){$("save-status").textContent="Sign in before playing to save a ranked score. Your local best is still saved.";return;}
- pending={uid:auth.currentUser.uid,gameId,frames:structuredClone(frames),score};
- try{localStorage.setItem("ptg-bowling-pending:"+pending.uid,JSON.stringify(pending));}catch{}
- return retryBowlingScore();
+ await auth.authStateReady();const uid=auth.currentUser?.uid;
+ if(!uid){$("save-status").textContent="Sign in to save a ranked score. Your local best is still saved.";return;}
+ const q=queue(uid);if(!q.some(g=>g.gameId===gameId))q.push({uid,gameId,frames:structuredClone(frames),score});persist(uid);return retryBowlingScore();
 }
 export async function retryBowlingScore(){
- if(submitting)return;await auth.authStateReady();const uid=auth.currentUser?.uid;if(!uid)return;
- if(pending?.uid!==uid){try{pending=JSON.parse(localStorage.getItem("ptg-bowling-pending:"+uid)||"null");}catch{pending=null;}}
- if(!pending||pending.uid!==uid)return;
- submitting=true;const game=pending;$("save-status").textContent="Saving score…";$("retry-score").hidden=true;
- try{const r=await submit({gameId:game.gameId,frames:game.frames});$("save-status").textContent="Score saved: "+r.data.score+" · Account best: "+r.data.bestScore+" · Perfect games: "+r.data.perfectGames;try{localStorage.removeItem("ptg-bowling-pending:"+uid);}catch{}pending=null;if($("leaderboard").open)await refreshBowlingLeaderboard(true);else lastRefresh=0;}
- catch(e){console.warn("Bowling save",e);$("save-status").textContent="Score not saved online. Retry when connected."; $("retry-score").hidden=false;}
+ await auth.authStateReady();const uid=auth.currentUser?.uid;if(!uid||submitting)return;
+ const q=queue(uid);if(!q.length)return;submitting=true;
+ $("save-status").textContent="Saving scores…";$("retry-score").hidden=true;
+ try{while(q.length&&auth.currentUser?.uid===uid){const game=q[0],r=await submit({gameId:game.gameId,frames:game.frames});q.shift();persist(uid);if(auth.currentUser?.uid===uid)$("save-status").textContent="Score saved: "+r.data.score+" · Account best: "+r.data.bestScore+" · Perfect games: "+r.data.perfectGames;}
+ if($("leaderboard").open)await refreshBowlingLeaderboard(true);else lastRefresh=0;
+ }catch(e){console.warn("Bowling save",e);$("save-status").textContent="Score not saved online. Retry when connected."; $("retry-score").hidden=false;}
  finally{submitting=false;}
 }
 $("leaderboard").addEventListener("toggle",()=>{if($("leaderboard").open)void refreshBowlingLeaderboard();});
