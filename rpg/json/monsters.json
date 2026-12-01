@@ -144,5 +144,21 @@
     "aggressive": false,
     "aggroRange": 48,
     "lootTable": "chicken"
+  },
+  "cow": {
+    "name": "Cow",
+    "attack": 1,
+    "strength": 1,
+    "defense": 1,
+    "maxHealth": 8,
+    "maxHit": 1,
+    "cooldown": 3500,
+    "respawn": 30000,
+    "speed": 20,
+    "appearance": "cow",
+    "color": "#ede4d6",
+    "aggressive": false,
+    "aggroRange": 48,
+    "lootTable": "cow"
   }
 }
