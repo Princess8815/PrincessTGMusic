@@ -160,5 +160,27 @@
         "conditions": []
       }
     ]
+  },
+  "cow": {
+    "name": "Cow loot",
+    "rolls": 0,
+    "entries": [
+      {
+        "item": "raw_beef",
+        "min": 1,
+        "max": 1,
+        "weight": 1,
+        "guaranteed": true,
+        "conditions": []
+      },
+      {
+        "item": "bones",
+        "min": 1,
+        "max": 1,
+        "weight": 1,
+        "guaranteed": true,
+        "conditions": []
+      }
+    ]
   }
 }
