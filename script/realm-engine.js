@@ -44,7 +44,33 @@ export function beginTurn(g){if(g.winner!==null)return;const p=g.active,a=g.play
 }
 export function discard(g,index){const p=g.players[g.active];if(index<0||index>=p.hand.length)return false;p.discard.push(p.hand.splice(index,1)[0]);return true;}
 export const overHand=g=>g.players[g.active].hand.length>handCap(g,g.active);
-export function play(g,h,i){if(g.winner!==null||overHand(g))return false;const p=g.active,a=g.players[p],c=BY_ID[a.hand[h]],t=g.board[i];if(!c)return false;
+// A shared, non-mutating placement validator for UI and engine.
+export function placementError(g,h,i){
+ if(g.winner!==null)return "The battle is over.";
+ const p=g.active,a=g.players[p],c=BY_ID[a.hand[h]],t=g.board[i];
+ if(!c)return "Select a card first.";
+ // Playing a card reduces the hand by one. Allow it to resolve an overflow
+ // instead of forcing players to discard before every ordinary turn.
+ if(c.type==="resource")return null;
+ if(!t)return "Select a battlefield tile.";
+ if(t.owner!==p)return "You can only deploy on territory you own.";
+ if(t.unit)return "This tile already contains a unit.";
+ if(c.type==="unit"){
+  if(t.building)return "This tile contains a building.";
+  if(c.requires&&!g.board.some(x=>x.building?.owner===p&&x.building.id===c.requires&&!x.building.remaining))return "Requires a completed "+BY_ID[c.requires].name+".";
+  if(!canPay(a,{food:c.food}))return "Need "+c.food+" food (you have "+a.resources.food+").";
+ }else{
+  const b=t.building;
+  if(b&&(b.id!==c.id||b.owner!==p))return "Only a matching building card can upgrade this building.";
+  if(b?.remaining)return "Wait for construction to finish.";
+  if(b?.level>=3)return "This building is already level 3.";
+  const cost=c.levels[b?b.level:0].cost;
+  const missing=RES.filter(k=>a.resources[k]<(cost[k]||0));
+  if(missing.length)return "Not enough resources: "+missing.map(k=>k+" "+a.resources[k]+"/"+cost[k]).join(", ")+".";
+ }
+ return null;
+}
+export function play(g,h,i){if(placementError(g,h,i))return false;const p=g.active,a=g.players[p],c=BY_ID[a.hand[h]],t=g.board[i];
  if(c.type==="resource"){if(c.effect==="redistribute"){const cap=capacity(g,p);let total=RES.reduce((n,r)=>n+a.resources[r],0);for(const r of RES)a.resources[r]=0;while(total>0){let changed=false;for(const r of RES)if(total>0&&a.resources[r]<cap[r]){a.resources[r]++;total--;changed=true;}if(!changed)break;}}else if(c.effect==="production"){for(const r of RES)a.production[r]+=c.amounts[r]||0;}else gain(g,p,c.amounts);a.discard.push(c.id);}
  else if(!t||t.owner!==p||t.unit)return false;
  else if(c.type==="unit"){if(t.building||!canPay(a,{food:c.food})||c.requires&&!g.board.some(x=>x.building?.owner===p&&x.building.id===c.requires&&!x.building.remaining))return false;pay(a,{food:c.food});t.unit={id:c.id,owner:p,hp:c.hp,acted:!c.traits.includes("haste"),kills:0,assigned:null,uid:++g.uid};}
