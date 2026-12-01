@@ -1,3 +1,4 @@
+import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {DetailedWorldMap} from "./detailed-world-map.js";
 import {areaAtGlobal,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {regionInfo,areaInfo,areaCoordinateLabel,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
@@ -10,6 +11,7 @@ export function mapBounds(world,scene,player,mode){
  if(scene.id==="expedition")return {world:scene,x:CHUNK,y:CHUNK,width:CHUNK,height:CHUNK};
  if(scene!==world)return {world:scene,x:0,y:0,width:scene.width,height:scene.height};
  const y=player.y/world.tileSize,x=player.x/world.tileSize;if(world.continuousOutdoor&&(x<0||y<0||x>=world.width||y>=world.height)){const a=areaAtGlobal(x,y);if(a){const left=fromAtlasAxis(a.x*CHUNK,HOME_X),top=fromAtlasAxis(a.y*CHUNK,HOME_Y);return {world,x:left,y:top,width:CHUNK,height:CHUNK};}}
+ if(world.continuousOutdoor){const b=areaTileBounds(areaAtGlobal(x,y));if(b)return {world,...b};}
  const region=world.regions.find(r=>y>=r.startY&&y<r.endY&&x>=(r.startX??0)&&x<(r.endX??world.width))??world.regions[0];
  return {world,x:region.startX??0,y:region.startY,width:(region.endX??world.width)-(region.startX??0),height:region.endY-region.startY};
 }
@@ -32,6 +34,13 @@ export class MapHUD{
  setMode(mode){this.mode=mode;this.selected=null;this.draw();}
  position(){const g=this.game;return g.player.mapId==="outside"?areaAtGlobal(g.player.x/g.world.tileSize,g.player.y/g.world.tileSize)??legacyArea(g.world,g.player):legacyArea(g.world,g.player);}
  selectAtlas(e){
+  if(this.mode==="area"){
+   const g=this.game,b=mapBounds(g.world,g.scene,g.player,"area"),r=this.canvas.getBoundingClientRect();
+   const x=Math.floor((e.clientX-r.left)/r.width*b.width),z=Math.floor((e.clientY-r.top)/r.height*b.height);
+   if(x<0||z<0||x>=b.width||z>=b.height)return;
+   this.selection.textContent=tileCoordinateLabel(tileCoordinates(b.x+x,b.y+z,g.scene===g.world?"outside":g.scene.id));
+   return;
+  }
   if(!["world","nearby"].includes(this.mode))return;
   const r=this.canvas.getBoundingClientRect(),p=this.position(),n=this.mode==="world"?32:3;
   const x=Math.min(n-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*n))),y=Math.min(n-1,Math.max(0,Math.floor((e.clientY-r.top)/r.height*n)));
@@ -115,7 +124,7 @@ export class MapHUD{
   for(const q of markers){const x=q.x*size,y=q.y*size,r=overview?7:Math.max(8,Math.min(13,size*.43));ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle="#102b30";ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle=QUEST_COLORS[q.status];ctx.stroke();ctx.font="bold "+Math.round(r*1.5)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=QUEST_COLORS[q.status];ctx.fillText("!",x,y+.5);ctx.restore();}
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, player position"+(markers.length?", quest starts: "+markers.map(q=>q.name+" ("+q.status+")").join(", "):""));
   this.legend.textContent=overview?"All outdoor regions • pale lines mark borders • pink dot: "+(pos?"current building entrance":"you"):"Current area • pink: you · green: trees · blue: water · tan: path · gold dots: NPCs";
-  this.legend.textContent+=" · "+areaCoordinateLabel(this.position());
+  this.legend.textContent+=" · "+tileCoordinateLabel(tileCoordinates(Math.floor(g.player.x/w.tileSize),Math.floor(g.player.y/w.tileSize),g.scene===g.world?"outside":g.scene.id))+" · Click any tile for its building coordinates";
   if(markers.length)this.legend.textContent+=" · ! Quest start (red: unstarted, yellow: started)";
  }
 }
