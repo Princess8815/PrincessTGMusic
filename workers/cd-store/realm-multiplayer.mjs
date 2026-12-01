@@ -7,7 +7,7 @@ const string=v=>({stringValue:v});
 export function publicView(room,uid,now=Date.now()){
  const seat=room.members.indexOf(uid);if(seat<0)fail("Not a participant.",403);
  if(!room.game)return {seat,code:room.code,width:room.width,mode:room.mode,waiting:true,version:room.version,serverNow:now};
- const g=structuredClone(room.game);
+ const g=structuredClone(room.game);g.log=[];
  for(let i=0;i<2;i++){g.players[i].deckCount=g.players[i].deck.length;g.players[i].handCount=g.players[i].hand.length;delete g.players[i].deck;if(i!==seat)delete g.players[i].hand;delete g.players[i].discard;}
  return {seat,code:room.code,version:room.version,deadline:room.deadline,serverNow:now,game:g};
 }
@@ -56,7 +56,7 @@ export async function realmMultiplayer(env,input){
  if(room.members.includes(uid))return publicView(room,uid);
  if(room.members.length!==1||Date.now()-room.created>3600000)fail("Room full or expired.",409);
  const style=await starter(uid);room.members.push(uid);room.styles.push(style);
- room.game=createGame({width:room.width,mode:room.mode,decks:room.styles.map(s=>makeDeck(8,s)),rng:random});delete room.game.rng;room.deadline=Date.now()+RULES.turnSeconds*1000;
+ room.game=createGame({width:room.width,mode:room.mode,decks:room.styles.map(s=>makeDeck(8,s)),rng:random});delete room.game.rng;for(const p of room.game.players)for(const key of Object.keys(p.production))p.production[key]=2;room.deadline=Date.now()+RULES.turnSeconds*1000;
  }else{
  if(!room.members.includes(uid))fail("Not a participant.",403);
  if(action==="poll"&&(!room.game||room.game.winner!==null||Date.now()<room.deadline))return publicView(room,uid);
