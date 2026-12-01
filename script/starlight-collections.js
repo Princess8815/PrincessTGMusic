@@ -1,4 +1,5 @@
 
+import {PHOENIX_ID} from "./phoenix-secret.mjs";
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {collection,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -10,7 +11,7 @@ const $=id=>document.getElementById(id),nav=$("sl-collection-tabs"),grid=$("sl-o
 if(nav&&grid&&section){
  let types=mergeTypes([]),owned=[],catalog=[],selected="axolotls",stop=()=>{},epoch=0,loaded=false,error=false;
  function render(){
-  const tabs=[...types];for(const item of owned)if(!tabs.some(t=>t.id===item.typeId))tabs.push({id:item.typeId,name:"Other collectibles"});
+  const tabs=[...types];for(const item of owned)if(!tabs.some(t=>t.id===item.typeId))tabs.push({id:item.typeId,name:item.typeId==="dragons"?"Dragons":"Other collectibles"});
   if(!tabs.some(t=>t.id===selected))selected="axolotls";
   nav.replaceChildren();for(const t of tabs){const b=document.createElement("button");b.type="button";b.textContent=t.name;b.setAttribute("aria-pressed",String(t.id===selected));b.onclick=()=>{selected=t.id;render();};nav.append(b);}
   $("sl-original-reef").hidden=selected!=="axolotls";$("trophy-panel").hidden=selected!=="trophies";$("medal-panel").hidden=selected!=="medals";$("diploma-panel").hidden=selected!=="diplomas";
@@ -20,8 +21,8 @@ if(nav&&grid&&section){
   $("sl-owned-heading").textContent=builtIn?"Starlight Store purchases":tabs.find(t=>t.id===selected)?.name||"Collection";
   section.hidden=builtIn&&!found.length&&!missing.length&&!error;grid.replaceChildren();
   for(const item of found){const card=document.createElement("article");card.className="sl-card"+(isElementalDragon(item)?" sl-dragon":"");
-   if(validImage(item.image)){const img=document.createElement("img");img.src=item.image;img.alt=item.name;img.loading="lazy";card.append(img);}
-   const title=document.createElement("h3");title.textContent=item.name;const label=document.createElement("p");label.textContent=isElementalDragon(item)?"Collected · "+dragonPerksLabel:"Collected";card.append(title,label);grid.append(card);}
+   if(item.id===PHOENIX_ID){const img=document.createElement("img");img.src=new URL("../assets/realm/phoenix.svg",import.meta.url).href;img.alt="Phoenix";card.append(img);card.tabIndex=0;card.setAttribute("role","link");card.style.cursor="pointer";const open=()=>location.assign(new URL("../pages/phoenix.html",import.meta.url).href);card.onclick=open;card.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};}else if(validImage(item.image)){const img=document.createElement("img");img.src=item.image;img.alt=item.name;img.loading="lazy";card.append(img);}
+   const title=document.createElement("h3");title.textContent=item.name;const label=document.createElement("p");label.textContent=item.id===PHOENIX_ID?"Mythic · Open secret":isElementalDragon(item)?"Collected · "+dragonPerksLabel:"Collected";card.append(title,label);grid.append(card);}
   for(const item of missing){const card=document.createElement("article");card.className="sl-card reef-store-locked";
    const art=document.createElement("div");art.className="reef-card-art reef-mystery";art.textContent="?";
    const heading=document.createElement("h3");heading.textContent="???";const label=document.createElement("p");label.textContent="Not yet collected";
