@@ -24,7 +24,8 @@
 <label><span>Start each ball locked</span><input id="bw-start-locked" type="checkbox"></label>
 <label><span>Sound effects</span><input id="bw-sound" type="checkbox" checked></label>
 <label for="bw-position">Ball position <output id="bw-position-value">0</output></label><input id="bw-position" type="range" min="-100" max="100" value="0">
-<button id="bw-reset" type="button">New game</button>
+<button id="bw-reset" type="button">New game</button><p id="bw-save-status" role="status"></p><button id="bw-retry-score" type="button" hidden>Retry score save</button><button id="bw-show-rankings" type="button">High scores</button>
 <h3>How to bowl</h3><p>Use the pointer or left/right arrows to position the ball. Space locks or unlocks it. Flick forward to throw; the direction and speed of your gesture determine the release. Trackpad mode: move slowly to position the ball, then flick one finger upward quickly over the lane or swipe with two fingers. No ready button or click required.</p>
 </aside></div>
+<details class="bw-card bw-leaderboard" id="bw-leaderboard"><summary>High scores · Global rankings</summary><p id="bw-leaderboard-status" role="status"></p><button id="bw-refresh-leaderboard" type="button">Refresh rankings</button><div class="bw-scroll"><table><thead><tr><th>Rank</th><th>Player</th><th>Best score</th><th>300 games</th><th>Games played</th></tr></thead><tbody id="bw-leaderboard-rows"></tbody></table></div></details>
 </main></body></html>
