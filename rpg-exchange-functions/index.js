@@ -72,3 +72,22 @@ exports.rpgExchange=onCall({region:"us-central1",maxInstances:10},async req=>{
   return {revision:next,inventory:inv,offer:result,limit};
  });
 });
+
+const {scoreGame}=require("./bowling-score.cjs");
+exports.submitBowlingScore=onCall({region:"us-central1",maxInstances:5},async req=>{
+ const uid=req.auth?.uid;if(!uid)fail("unauthenticated","Sign in to save scores.");
+ const {gameId,frames}=req.data??{};
+ if(typeof gameId!=="string"||!/^[a-f0-9-]{36}$/.test(gameId))fail("invalid-argument","Invalid game ID.");
+ let score;try{score=scoreGame(frames);}catch(e){fail("invalid-argument",e.message);}
+ const ref=db.doc("bowlingLeaderboard/"+uid),receipt=ref.collection("games").doc(gameId);
+ return db.runTransaction(async tx=>{
+  const [user,previous,existing]=await Promise.all([tx.get(db.doc("users/"+uid)),tx.get(ref),tx.get(receipt)]);
+  const u=user.data();if(!u||(u.status??"active")!=="active"||u.role==="banned")fail("permission-denied","Active account required.");
+  const old=previous.data()??{};if(existing.exists)return {score:existing.data().score,bestScore:old.bestScore,perfectGames:old.perfectGames,duplicate:true};
+  const name=String(u.auth?.displayName||req.auth.token.name||"Bowler").trim().slice(0,80)||"Bowler";
+  const bestScore=Math.max(old.bestScore??0,score),perfectGames=(old.perfectGames??0)+(score===300?1:0),gamesPlayed=(old.gamesPlayed??0)+1;
+  tx.set(ref,{name,bestScore,perfectGames,gamesPlayed,updatedAt:FieldValue.serverTimestamp()});
+  tx.create(receipt,{score,frames:frames.map(rolls=>({rolls})),createdAt:FieldValue.serverTimestamp()});
+  return {score,bestScore,perfectGames};
+ });
+});
