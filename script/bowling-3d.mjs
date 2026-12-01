@@ -3,6 +3,7 @@ export async function createBowling3D(canvas,audio){
  const [THREE,{default:R}]=await Promise.all([import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"),import("https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js")]);
  await R.init();
  const width=1.054,length=18.288,radius=.108;
+ // Use a regulation-size stable pin base and reduce energy carried by repeated impacts.
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x20283a);
  const camera=new THREE.PerspectiveCamera(48,1.5,.05,80);camera.position.set(0,1.55,-3.8);camera.lookAt(0,.48,4.8);
@@ -37,7 +38,7 @@ export async function createBowling3D(canvas,audio){
  box(0,.001,0,width,.002,.025,material(0x57362a));
  for(let i=-3;i<=3;i++){const mark=new THREE.Mesh(new THREE.ConeGeometry(.025,.08,3),material(0x59412d));mark.rotation.x=-Math.PI/2;mark.position.set(i*.135,.002,4.6+Math.abs(i)*.25);scene.add(mark);}
  // Full-height convex hull matching the pin profile, with physical base and neck.
- const profile=[[0,0],[.026,0],[.043,.018],[.057,.065],[.061,.115],[.052,.17],[.032,.225],[.024,.27],[.029,.315],[.027,.35],[.014,.38],[0,.381]];
+ const profile=[[0,0],[.0285,0],[.043,.018],[.057,.065],[.061,.115],[.052,.17],[.032,.225],[.024,.27],[.029,.315],[.027,.35],[.014,.38],[0,.381]];
  const geometry=new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y-.17)),24);
  const vertices=[];for(const [r,y] of profile)for(let i=0;i<16;i++){const a=i*Math.PI/8;vertices.push(r*Math.cos(a),y-.17,r*Math.sin(a));}
  const hull=new Float32Array(vertices),white=material(0xfdf9eb,.29),red=material(0xb71c35,.35),ballMat=new THREE.MeshStandardMaterial({color:0xad6df2,roughness:.24,metalness:.08,emissive:0x36145c,emissiveIntensity:.35});
@@ -46,13 +47,13 @@ export async function createBowling3D(canvas,audio){
  function pinMesh(){const group=new THREE.Group(),m=new THREE.Mesh(geometry,white);m.castShadow=true;group.add(m);for(const y of [.095,.123]){const band=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.014,24),red);band.position.y=y;group.add(band);}return group;}
  function ballMesh(){const group=new THREE.Group(),m=new THREE.Mesh(ballGeo,ballMat);m.castShadow=true;group.add(m);for(const [x,z] of [[-.03,-.025],[.03,-.025],[0,.035]]){const hole=new THREE.Mesh(new THREE.SphereGeometry(.012,10,8),material(0x21172f));hole.position.set(x,Math.sqrt(radius*radius-x*x-z*z),z);group.add(hole);}return group;}
  function remove(o){if(!o)return;pinHandles.delete(o.collider?.handle);scene.remove(o.mesh);world.removeRigidBody(o.body);}
- function upright(p){const q=p.body.rotation(),t=p.body.translation();return !p.gutter&&1-2*(q.x*q.x+q.z*q.z)>.80&&t.y>.09&&Math.abs(t.x)<width/2+.025&&t.z<20.15;}
- function rack(){pins.forEach(remove);pins=[];for(let row=0;row<4;row++)for(let i=0;i<=row;i++){const x=(i-row/2)*.3048,z=length+row*.3048*Math.sqrt(3)/2;const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x,.171,z).setCcdEnabled(true).setLinearDamping(.08).setAngularDamping(.12));const collider=R.ColliderDesc.convexHull(hull);if(!collider)throw Error("Pin collider creation failed");const c=world.createCollider(collider.setMass(1.55).setFriction(.32).setRestitution(.28).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(18),body);pinHandles.add(c.handle);const mesh=pinMesh();scene.add(mesh);pins.push({body,mesh,x,z,collider:c});}}
+ function upright(p){const q=p.body.rotation(),t=p.body.translation();return !p.gutter&&1-2*(q.x*q.x+q.z*q.z)>.64&&t.y>.09&&Math.abs(t.x)<width/2+.025&&t.z<20.15;}
+ function rack(){pins.forEach(remove);pins=[];for(let row=0;row<4;row++)for(let i=0;i<=row;i++){const x=(i-row/2)*.3048,z=length+row*.3048*Math.sqrt(3)/2;const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x,.171,z).setCcdEnabled(true).setLinearDamping(.20).setAngularDamping(.26));const collider=R.ColliderDesc.convexHull(hull);if(!collider)throw Error("Pin collider creation failed");const c=world.createCollider(collider.setMass(1.60).setFriction(.40).setRestitution(.16).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(18),body);pinHandles.add(c.handle);const mesh=pinMesh();scene.add(mesh);pins.push({body,mesh,x,z,collider:c});}}
  function clearBall(){audio?.stop();remove(ball);ball=null;if(preview){scene.remove(preview);preview=null;}}
  function aim(position){if(!preview){preview=ballMesh();scene.add(preview);}preview.position.set(position*.00405,radius+.002,launchZ);preview.visible=true;}
- function launch(position,dx,dy,ms){clearBall();const angle=Math.max(-.09,Math.min(.09,dx/Math.max(12,dy)*.085)),speed=Math.max(4.5,Math.min(10.5,4+Math.hypot(dx,dy)/Math.max(50,ms)*5));const vx=Math.sin(angle)*speed,vz=Math.cos(angle)*speed;
+ function launch(position,dx,dy,ms){clearBall();const angle=Math.max(-.09,Math.min(.09,dx/Math.max(12,dy)*.085)),speed=Math.max(3.5,Math.min(8.5,3.2+Math.hypot(dx,dy)/Math.max(50,ms)*3.0));const vx=Math.sin(angle)*speed,vz=Math.cos(angle)*speed;
   const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(position*.00405,radius+.002,launchZ).setCcdEnabled(true).setLinearDamping(.012).setAngularDamping(.02));
-  const c=world.createCollider(R.ColliderDesc.ball(radius).setMass(6.8).setFriction(.19).setRestitution(.18).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(25),body);
+  const c=world.createCollider(R.ColliderDesc.ball(radius).setMass(6.35).setFriction(.19).setRestitution(.12).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(25),body);
   body.setLinvel({x:vx,y:0,z:vz},true);body.setAngvel({x:vz/radius,y:Math.max(-9,Math.min(9,dx/Math.max(12,dy)*12)),z:-vx/radius},true);
   const mesh=ballMesh();scene.add(mesh);ball={body,mesh,collider:c,gutter:false};
  }
