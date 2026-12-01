@@ -555,6 +555,7 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
     // Casual lobby only: no battle state or rewards can be written by clients.
+    match /realmMatches/{code} { allow read, write: if false; }
     match /realmLobbies/{uid} {
       allow get, list: if request.auth != null;
       allow create, update: if isOwner(uid)
