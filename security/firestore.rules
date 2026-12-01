@@ -549,6 +549,18 @@ service cloud.firestore {
 
 
     // Hanggirl: the authoritative answer and counters are Worker-only.
+    // Immutable one-time Realm of Axolotls starter selection.
+    match /users/{uid}/realmSettings/{id} {
+      allow get: if isOwner(uid) && id == 'starter';
+      allow create: if isOwner(uid) && id == 'starter'
+        && request.resource.data.keys().hasOnly(['style','createdAt'])
+        && request.resource.data.keys().hasAll(['style','createdAt'])
+        && request.resource.data.style is int
+        && request.resource.data.style in [0,1,2]
+        && request.resource.data.createdAt == request.time;
+      allow list, update, delete: if false;
+    }
+
     match /users/{uid}/privateGames/{gameId} {
       allow read, write: if false;
     }
