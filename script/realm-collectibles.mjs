@@ -1,5 +1,5 @@
 // Stable collectible-derived card IDs, including previously earned collectibles.
-export const DRAGON_CARDS={"fire-dragon":"195","ice-dragon":"196","water-dragon":"197","earth-dragon":"198","wind-dragon":"199","spirit-dragon":"200"};
+export const DRAGON_CARDS={"break-the-loop-phoenix":"201","fire-dragon":"195","ice-dragon":"196","water-dragon":"197","earth-dragon":"198","wind-dragon":"199","spirit-dragon":"200"};
 export function collectibleCard(group,id,data={}){
  if(group==="starlightCollectibles"&&DRAGON_CARDS[id])return {id:DRAGON_CARDS[id]};
  const name=String(data.name||data.displayName||id.replace(/[-_]/g," ")).slice(0,80);
