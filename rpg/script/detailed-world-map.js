@@ -1,4 +1,4 @@
-import {areaInfo,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
+import {areaInfo,areaCoordinateLabel,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
 import {toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y,globalLodestone} from "./expedition.js";
 import {questEntries,QUEST_COLORS} from "./quest-log.js";
 const categories=[["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
@@ -36,7 +36,7 @@ export class DetailedWorldMap{
  }
  point(e){const r=this.canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*this.canvas.width/r.width,y:(e.clientY-r.top)*this.canvas.height/r.height};}
  scale(f,p={x:this.canvas.width/2,y:this.canvas.height/2}){const old=this.s||1,zoom=clamp(this.zoom*f,1,96),ratio=zoom/this.zoom;this.cx+=(p.x-this.canvas.width/2)/old*(1-1/ratio);this.cy+=(p.y-this.canvas.height/2)/old*(1-1/ratio);this.zoom=zoom;this.draw();}
- select(p){const near=this.hits.filter(h=>Math.hypot(h.px-p.x,h.py-p.y)<13).sort((a,b)=>Math.hypot(a.px-p.x,a.py-p.y)-Math.hypot(b.px-p.x,b.py-p.y))[0];if(near){this.hud.selection.textContent=near.name+" · X: "+Math.floor(near.x)+" · Z: "+Math.floor(near.y)+(near.detail?" · "+near.detail:"");return;}const x=Math.floor(this.cx+(p.x-this.canvas.width/2)/this.s),y=Math.floor(this.cy+(p.y-this.canvas.height/2)/this.s),a=areaInfo(x,y);if(a)this.hud.selection.textContent=a.name+" · X: "+x+" · Z: "+y+" · "+(access(a,this.hud.game.player)||"Open");}
+ select(p){const near=this.hits.filter(h=>Math.hypot(h.px-p.x,h.py-p.y)<13).sort((a,b)=>Math.hypot(a.px-p.x,a.py-p.y)-Math.hypot(b.px-p.x,b.py-p.y))[0];if(near){this.hud.selection.textContent=near.name+" · "+areaCoordinateLabel({x:Math.floor(near.x),y:Math.floor(near.y)})+(near.detail?" · "+near.detail:"");return;}const x=Math.floor(this.cx+(p.x-this.canvas.width/2)/this.s),y=Math.floor(this.cy+(p.y-this.canvas.height/2)/this.s),a=areaInfo(x,y);if(a)this.hud.selection.textContent=a.name+" · "+areaCoordinateLabel(a)+" · "+(access(a,this.hud.game.player)||"Open");}
  draw(){
  const g=this.hud.game,w=g.world,c=this.canvas,ctx=c.getContext("2d");const W=Math.max(280,Math.floor(this.stage.clientWidth-4)),H=Math.max(220,Math.min(650,Math.floor(window.innerHeight*.61)));c.width=W;c.height=H;this.s=Math.min(W,H)/SIZE*this.zoom;const s=this.s;
  this.cx=clamp(this.cx,Math.min(48,W/2/s),Math.max(48,96-W/2/s));this.cy=clamp(this.cy,Math.min(48,H/2/s),Math.max(48,96-H/2/s));const left=this.cx-W/2/s,top=this.cy-H/2/s,X=x=>(x-left)*s,Y=y=>(y-top)*s;
@@ -51,6 +51,6 @@ export class DetailedWorldMap{
  ctx.fillStyle="#17333a";ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle=p.color??info[3];ctx.lineWidth=1.6;ctx.stroke();ctx.fillStyle=p.color??info[3];ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(info[2],px,py);
  if(s>=70){ctx.font="11px system-ui";ctx.textAlign="left";ctx.fillStyle="#142e35e8";ctx.fillRect(px+11,py-8,ctx.measureText(p.name).width+6,16);ctx.fillStyle="#fff1cf";ctx.fillText(p.name,px+14,py);}
  }
- document.getElementById("world-map-zoom").textContent=Math.round(this.zoom*100)+"%";this.hud.title.textContent="World map";this.hud.legend.textContent="Drag to pan · Scroll or pinch to zoom · Click a marker for coordinates";
+ document.getElementById("world-map-zoom").textContent=Math.round(this.zoom*100)+"%";this.hud.title.textContent="World map";this.hud.legend.textContent="Drag to pan · Scroll or pinch to zoom · Click an area or marker for global and subcoordinates";
  }
 }
