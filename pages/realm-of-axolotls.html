@@ -25,6 +25,7 @@
 <button id="realm-show-cards">Browse catalogue</button>
 <button id="realm-show-owned" disabled>My cards & deck</button>
 </section>
+<section class="realm-panel"><h2>Live PvP · Lobby preview</h2><p>Find waiting players. Live battle engine is not enabled yet.</p><button id="realm-queue">Join waiting lobby</button><button id="realm-leave-queue">Leave lobby</button><p id="realm-lobby-status" role="status"></p><ul id="realm-lobby-list"></ul></section>
 <section id="realm-campaign" class="realm-panel"><h2>Bot arena · Kingdom leagues</h2><p id="realm-campaign-status">Choose a starter to begin your campaign.</p><div id="realm-leagues"></div><h3>Your kingdom · Castle town</h3><p id="realm-bank"></p><div id="realm-upgrades"></div></section>
 <section id="realm-owned" class="realm-panel" hidden><h2>Personal collection & active deck</h2><p id="realm-deck-status"></p><button id="realm-deck-save">Save 60-card deck</button><button id="realm-deck-reset">Restore starter deck</button><div id="realm-owned-cards" class="realm-cards"></div></section>
 <section id="realm-catalogue" class="realm-panel" hidden><label>Find card <input id="realm-filter" type="search"></label><div id="realm-cards" class="realm-cards"></div></section>
@@ -40,7 +41,7 @@
 <div id="realm-result-banner" hidden role="status" aria-live="polite"><div class="realm-result-inner"><span id="realm-result-symbol"></span><h2 id="realm-result-title"></h2><p id="realm-result-text"></p><button id="realm-result-close" type="button">Continue</button></div></div>
 <dialog id="realm-log-dialog"><button id="realm-log-close" type="button">Close</button><ol id="realm-log"></ol></dialog>
 </section>
-<details class="realm-panel"><summary>How to play</summary><p>Select a card and then an empty owned tile to deploy it. Resource cards play immediately. Select a unit and Advance to move forward. Select a worker, then Assign, then an adjacent building. Select a matching building card and its existing tile to upgrade. Discard down to hand capacity before playing. Stationary units attack automatically at turn end. Units need food each turn.</p><p>Your starter deck is chosen once per account. Ordinary units deal 25% of normal damage to buildings; siege units deal double damage. Only siege units can attack castles. Practice battles do not spend Star Coins.</p></details>
+<details class="realm-panel"><summary>How to play</summary><p>Select a card and then an empty owned tile to deploy it. Resource cards play immediately. Select a unit and Advance to move forward. Select a worker, then Assign, then an adjacent building. Select a matching building card and its existing tile to upgrade. Discard down to hand capacity before playing. Stationary units attack automatically at turn end. Units need food each turn.</p><p>Your starter deck is chosen once per account. Ordinary units deal 25% of normal damage to buildings; siege units deal double damage. Ordinary units also deal quarter damage to castles. Practice battles do not spend Star Coins.</p></details>
 </main>
 </body>
 </html>
