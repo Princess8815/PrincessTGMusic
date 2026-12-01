@@ -1,0 +1,61 @@
+// Three.js renders the lane; Rapier owns all dynamic positions and rotations.
+export async function createBowling3D(canvas){
+ const [THREE,{default:R}]=await Promise.all([import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"),import("https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js")]);
+ await R.init();
+ const width=1.054,length=18.288,radius=.108;
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x20283a);
+ const camera=new THREE.PerspectiveCamera(48,1.5,.05,80);camera.position.set(0,1.65,-2.65);camera.lookAt(0,.25,7);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x655344,2.1));
+ const light=new THREE.DirectionalLight(0xffecd0,2.3);light.position.set(3,7,10);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-4,right:4,top:13,bottom:-13,near:.1,far:40});scene.add(light,light.target);light.target.position.set(0,0,10);
+ const world=new R.World({x:0,y:-9.81,z:0});world.timestep=1/240;world.numSolverIterations=12;
+ const material=(color,roughness=.45)=>new THREE.MeshStandardMaterial({color,roughness});
+ function box(x,y,z,w,h,d,mat,friction=null){
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);mesh.receiveShadow=true;scene.add(mesh);
+  if(friction!==null)world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z).setFriction(friction).setRestitution(.12));
+  return mesh;
+ }
+ const boards=[0xd6ad73,0xcda16a,0xe1bc83].map(c=>material(c,.32));
+ for(let i=0;i<39;i++)box(-width/2+(i+.5)*width/39,-.013,9.25,width/39-.0004,.024,21,boards[i%3]);
+ // Oiled front and dry back are separate colliders, not scripted curves.
+ world.createCollider(R.ColliderDesc.cuboid(width/2,.06,7).setTranslation(0,-.06,5.7).setFriction(.045).setRestitution(.10));
+ world.createCollider(R.ColliderDesc.cuboid(width/2,.06,3.65).setTranslation(0,-.06,16.35).setFriction(.24).setRestitution(.10));
+ const gutter=material(0x39414c,.7);
+ for(const side of [-1,1]){
+  box(side*.656,-.16,9.3,.25,.10,21,gutter,.25);
+  box(side*.815,-.035,9.3,.065,.15,21,gutter,.3);
+ }
+ box(0,-.22,20.7,1.65,.15,1.4,gutter,.5);
+ box(0,.45,21.2,1.7,1,.16,material(0x191b23),.5);
+ box(0,1.15,20.15,3.8,.5,.2,material(0x242b3b));
+ for(let i=-3;i<=3;i++)if(i){box(i*1.7,-.05,9.3,1.08,.1,21,boards[1]);box(i*1.7,.65,20,1.4,1.3,.2,material(0x30394a));}
+ box(0,.001,0,width,.002,.025,material(0x57362a));
+ for(let i=-3;i<=3;i++){const mark=new THREE.Mesh(new THREE.ConeGeometry(.025,.08,3),material(0x59412d));mark.rotation.x=-Math.PI/2;mark.position.set(i*.135,.002,4.6+Math.abs(i)*.25);scene.add(mark);}
+ // Full-height convex hull matching the pin profile, with physical base and neck.
+ const profile=[[0,0],[.026,0],[.043,.018],[.057,.065],[.061,.115],[.052,.17],[.032,.225],[.024,.27],[.029,.315],[.027,.35],[.014,.38],[0,.381]];
+ const geometry=new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y-.17)),24);
+ const vertices=[];for(const [r,y] of profile)for(let i=0;i<16;i++){const a=i*Math.PI/8;vertices.push(r*Math.cos(a),y-.17,r*Math.sin(a));}
+ const hull=new Float32Array(vertices),white=material(0xfdf9eb,.29),red=material(0xb71c35,.35),ballMat=material(0x8051ba,.19);
+ const ballGeo=new THREE.SphereGeometry(radius,32,24);
+ let pins=[],ball=null,preview=null;
+ function pinMesh(){const group=new THREE.Group(),m=new THREE.Mesh(geometry,white);m.castShadow=true;group.add(m);for(const y of [.095,.123]){const band=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.014,24),red);band.position.y=y;group.add(band);}return group;}
+ function ballMesh(){const group=new THREE.Group(),m=new THREE.Mesh(ballGeo,ballMat);m.castShadow=true;group.add(m);for(const [x,z] of [[-.03,-.025],[.03,-.025],[0,.035]]){const hole=new THREE.Mesh(new THREE.SphereGeometry(.012,10,8),material(0x21172f));hole.position.set(x,Math.sqrt(radius*radius-x*x-z*z),z);group.add(hole);}return group;}
+ function remove(o){if(!o)return;scene.remove(o.mesh);world.removeRigidBody(o.body);}
+ function upright(p){const q=p.body.rotation(),t=p.body.translation();return !p.gutter&&1-2*(q.x*q.x+q.z*q.z)>.80&&t.y>.09&&Math.abs(t.x)<width/2+.025&&t.z<20.15;}
+ function rack(){pins.forEach(remove);pins=[];for(let row=0;row<4;row++)for(let i=0;i<=row;i++){const x=(i-row/2)*.3048,z=length+row*.3048*Math.sqrt(3)/2;const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x,.171,z).setCcdEnabled(true).setLinearDamping(.08).setAngularDamping(.12));const collider=R.ColliderDesc.convexHull(hull);if(!collider)throw Error("Pin collider creation failed");world.createCollider(collider.setMass(1.55).setFriction(.32).setRestitution(.28),body);const mesh=pinMesh();scene.add(mesh);pins.push({body,mesh,x,z});}}
+ function clearBall(){remove(ball);ball=null;if(preview){scene.remove(preview);preview=null;}}
+ function aim(position){if(!preview){preview=ballMesh();scene.add(preview);}preview.position.set(position*.00405,radius, -.45);}
+ function launch(position,dx,dy,ms){clearBall();const angle=Math.max(-.09,Math.min(.09,dx/Math.max(12,dy)*.085)),speed=Math.max(4.5,Math.min(10.5,4+Math.hypot(dx,dy)/Math.max(50,ms)*5));const vx=Math.sin(angle)*speed,vz=Math.cos(angle)*speed;
+  const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(position*.00405,radius+.002,-.45).setCcdEnabled(true).setLinearDamping(.012).setAngularDamping(.02));
+  world.createCollider(R.ColliderDesc.ball(radius).setMass(6.8).setFriction(.19).setRestitution(.18),body);
+  body.setLinvel({x:vx,y:0,z:vz},true);body.setAngvel({x:vz/radius,y:Math.max(-9,Math.min(9,dx/Math.max(12,dy)*12)),z:-vx/radius},true);
+  const mesh=ballMesh();scene.add(mesh);ball={body,mesh,gutter:false};
+ }
+ function sync(o){const p=o.body.translation(),q=o.body.rotation();o.mesh.position.set(p.x,p.y,p.z);o.mesh.quaternion.set(q.x,q.y,q.z,q.w);}
+ function step(){world.step();if(ball){const p=ball.body.translation();if(Math.abs(p.x)>width/2+.025&&p.y<radius-.035)ball.gutter=true;if(ball.gutter&&p.z>length-.7){clearBall();}}}
+ function ballFinished(){if(!ball)return true;const p=ball.body.translation(),v=ball.body.linvel();return p.z>20.8||p.y<-.8||Math.hypot(v.x,v.y,v.z)<.12;}
+ function count(){return pins.filter(upright).length;}
+ function sweep(){const keep=[];for(const p of pins){if(upright(p)){p.body.setTranslation({x:p.x,y:.171,z:p.z},true);p.body.setRotation({x:0,y:0,z:0,w:1},true);p.body.setLinvel({x:0,y:0,z:0},true);p.body.setAngvel({x:0,y:0,z:0},true);keep.push(p);}else remove(p);}pins=keep;}
+ function render(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);if(renderer.domElement.width!==Math.round(w*renderer.getPixelRatio())||renderer.domElement.height!==Math.round(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}pins.forEach(sync);if(ball)sync(ball);renderer.render(scene,camera);}
+ return {rack,aim,launch,clearBall,step,ballFinished,count,sweep,render};
+}
