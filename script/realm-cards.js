@@ -4997,6 +4997,7 @@ export const CARDS = [
     "workerBonus": 0,
     "requires": "057",
     "exclusive": true
-  }
+  },
+  {"id":"201","name":"Phoenix","type":"unit","rarity":"Mythic","food":8,"upkeep":2,"hp":10,"attack":7,"defense":2,"range":2,"traits":["flying","magical"],"workerBonus":0,"requires":null,"exclusive":true}
 ];
 export const BY_ID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
