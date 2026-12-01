@@ -174,7 +174,7 @@ export const CARDS = [
     "id": "018",
     "name": "Food Large Shipment",
     "type": "resource",
-    "rarity": "Uncommon",
+    "rarity": "Common",
     "effect": "supply",
     "amounts": {
       "food": 6
@@ -184,7 +184,7 @@ export const CARDS = [
     "id": "019",
     "name": "Food Royal Shipment",
     "type": "resource",
-    "rarity": "Rare",
+    "rarity": "Common",
     "effect": "supply",
     "amounts": {
       "food": 9
@@ -194,7 +194,7 @@ export const CARDS = [
     "id": "020",
     "name": "Food Trade Agreement",
     "type": "resource",
-    "rarity": "Uncommon",
+    "rarity": "Common",
     "effect": "production",
     "amounts": {
       "food": 1
@@ -740,7 +740,7 @@ export const CARDS = [
     "id": "039",
     "name": "Fishing Pond",
     "type": "building",
-    "rarity": "Uncommon",
+    "rarity": "Common",
     "effect": "production",
     "resource": "food",
     "levels": [
