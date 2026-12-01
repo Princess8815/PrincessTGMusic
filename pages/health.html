@@ -24,18 +24,18 @@
 
     <section class="health-card health-guest" id="health-guest">
       <h2>Start your health journal</h2>
-      <p>Browse the free food lookup and home workout guides below. Sign in or create a free account using the site's account menu to save your diary, plans, and progress across devices.</p>
+      <p>Browse home workout guides below and sign in to search the USDA food database. Sign in or create a free account using the site's account menu to save your diary, plans, and progress across devices.</p>
       <button type="button" id="health-guest-signin">Sign in / Create account to save</button>
     </section>
 
     <section class="health-card" id="health-guest-lookup">
-      <h2>Free calorie quick lookup</h2>
-      <p>Search common foods and select one for an approximate per-serving estimate. Labels and recipes can differ.</p>
+      <h2>USDA calorie lookup</h2>
+      <p>Sign in and start typing to search USDA foods. Labels and recipes can differ.</p>
       <label for="health-public-food-search">Food name</label>
       <input id="health-public-food-search" type="search" autocomplete="off"
-        placeholder="Search common foods...">
+        placeholder="Type a food name or brand...">
       <div id="health-public-food-results" class="health-food-results" role="list"></div>
-      <p id="health-public-food-selected" class="health-hint" role="status">Select a food to see its reference serving and estimate.</p>
+      <p id="health-public-food-selected" class="health-hint" role="status"></p>
       <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">Open USDA FoodData Central</a>
     </section>
 
@@ -121,10 +121,10 @@
           </section>
           <section class="health-card">
             <h2>Find calorie estimates</h2>
-            <label for="health-food-search">Search common foods</label>
+            <label for="health-food-search">Search USDA foods</label>
             <input id="health-food-search" type="search" placeholder="Try salmon, eggs, potatoes..." autocomplete="off">
             <div id="health-food-results" class="health-food-results" role="list"></div>
-            <p class="health-hint">Quick-reference values are approximate per listed portion. Check your food packaging or a trusted nutrition source for accuracy. You can edit the calories before saving.</p>
+            <p class="health-hint">USDA values are estimates for the selected portion. Check your food packaging or a trusted nutrition source for accuracy. You can edit the calories before saving.</p>
             <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">USDA FoodData Central for detailed nutrition lookup</a>
           </section>
         </div>
@@ -166,7 +166,7 @@
         <section class="health-card">
           <h2>Plan meals for any date</h2>
           <p>Choose a date, including a future date. Planned meals don't count as eaten until you add them to your diary.</p>
-          <label for="health-plan-food-search">Quick-fill a meal using calorie lookup</label>
+          <label for="health-plan-food-search">Quick-fill a meal using USDA food lookup</label>
           <input id="health-plan-food-search" type="search" autocomplete="off"
             placeholder="Search foods, then click to fill the meal form">
           <div id="health-plan-food-results" class="health-food-results" role="list"></div>
