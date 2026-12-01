@@ -1,4 +1,6 @@
 
+import {REALM_PACKS} from "./realm-collectibles.mjs";
+import {BY_ID} from "./realm-cards.js";
 import {auth,db,usingLocalFirebaseEmulators} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {collection,doc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -10,10 +12,11 @@ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.
 let items=[],types=mergeTypes([]),owned=new Set(),balance=null,selected="",loaded=false,busy=false,epoch=0,stops=[],catalogError=false,ownershipReady=false,page=0;const pageSize=12;
 function render(){
  const nav=$("sl-categories");nav.replaceChildren();
- const visible=types.filter(t=>items.some(i=>i.typeId===t.id));
+ const visible=types.filter(t=>t.id==="cards"||items.some(i=>i.typeId===t.id));
  if(selected&&!visible.some(t=>t.id===selected))selected="";
  for(const t of [{id:"",name:"All"},...visible]){const b=el("button",t.name);b.type="button";b.setAttribute("aria-pressed",String(selected===t.id));b.onclick=()=>{selected=t.id;page=0;render();};nav.append(b);}
  list.replaceChildren();
+ if(!selected||selected==="cards"){for(const pack of REALM_PACKS){const card=el("article");card.className="sl-card";const title=el("h3",pack.name),art=el("p","♜ · Five Realm of Axolotls cards"),price=el("p",pack.price+" Star Coins"),b=el("button","Open booster");b.disabled=busy||!auth.currentUser?.emailVerified||usingLocalFirebaseEmulators||balance===null||balance<pack.price;b.onclick=()=>buyPack(pack);card.append(title,art,price,b);list.append(card);}}
  const filtered=items.filter(x=>(!selected||x.typeId===selected)&&validImage(x.image)&&validPrice(x.price)),pages=Math.max(1,Math.ceil(filtered.length/pageSize));page=Math.max(0,Math.min(page,pages-1));const pager=$("starlight-pages");pager.hidden=pages<=1;pager.querySelector("[data-page-prev]").disabled=page===0;pager.querySelector("[data-page-next]").disabled=page>=pages-1;pager.querySelector("[data-page-label]").textContent="Page "+(page+1)+" of "+pages+" · "+filtered.length+" items";
  for(const item of filtered.slice(page*pageSize,(page+1)*pageSize)){
   const card=el("article");card.className="sl-card"+(isElementalDragon(item)?" sl-dragon":"");const img=el("img");img.src=item.image;img.alt=item.name;img.loading="lazy";
@@ -49,3 +52,14 @@ onAuthStateChanged(auth,user=>{
 });
 $("starlight-pages").querySelector("[data-page-prev]").onclick=()=>{page--;render();};$("starlight-pages").querySelector("[data-page-next]").onclick=()=>{page++;render();};
 $("sl-login").onclick=()=>$("auth-open")?.click();render();
+
+async function buyPack(pack){
+ const user=auth.currentUser;if(!user||busy)return;
+ const key="realm-pending-pack:"+user.uid+":"+pack.id;let requestId=localStorage.getItem(key);
+ if(!confirm(requestId?"Retry the previous pack purchase?":"Buy "+pack.name+" for "+pack.price+" Star Coins?"))return;
+ if(!requestId){requestId=crypto.randomUUID();localStorage.setItem(key,requestId);}
+ const current=epoch;busy=true;render();
+ try{const idToken=await user.getIdToken();if(current!==epoch)return;const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,itemId:pack.id,expectedPrice:pack.price,requestId})});const data=await res.json();if(!res.ok)throw Error(data.error||"Pack unavailable.");if(!Array.isArray(data.cards))throw Error("Pack receipt missing.");localStorage.removeItem(key);if(current!==epoch)return;if(Number.isSafeInteger(data.balance))balance=data.balance;status.textContent="Pack opened: "+data.cards.map(id=>BY_ID[id]?.name||id).join(", ")+". Refresh Realm of Axolotls to use them.";
+ }catch(e){if(current===epoch)status.textContent=e.message+" Retry the same purchase to recover its receipt.";}
+ finally{if(current===epoch){busy=false;status.dataset.purchase="1";render();}}
+}
