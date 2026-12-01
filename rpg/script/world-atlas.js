@@ -60,6 +60,16 @@ export const LODESTONES=[
 function launchLand(x,y){
  return (x>=14&&x<=52&&y>=28&&y<=51)||(x>=35&&x<=72&&y>=48&&y<=72);
 }
+// Region-local area coordinates are zero-based and independent of global area IDs.
+export function areaCoordinates(x,y){
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=SIZE||y>=SIZE)return null;
+ const rx=Math.floor(x/3),ry=Math.floor(y/3),subX=x%3,subZ=y%3;
+ return {rx,ry,subX,subZ,subY:subZ,subIndex:subZ*3+subX,coordinateId:rx+","+ry+":"+subX+","+subZ};
+}
+export function areaCoordinateLabel(a){
+ const c=a&&areaCoordinates(a.x,a.y);
+ return c?"X: "+a.x+" · Z: "+a.y+" · Region: "+c.rx+","+c.ry+" · Sub: "+c.subX+","+c.subZ:"Unknown area";
+}
 export function areaInfo(x,y){
  if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=SIZE||y>=SIZE)return null;
  const rx=Math.floor(x/3),ry=Math.floor(y/3),region=regionInfo(rx,ry),i=y%3*3+x%3,delta=overrides.get(ry*32+rx)||"";
@@ -71,7 +81,7 @@ export function areaInfo(x,y){
  const distance=Math.max(Math.abs(x-49),Math.abs(y-49));
  const launch=launchLand(x,y);
  const quest= !home&&!launch&&distance===3 ? "fishermens_lost_rod":null;
- return {x,y,rx,ry,terrain,home,name:city?"Silverfin City":home?willowNames[i]:names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
+ return {x,y,...areaCoordinates(x,y),terrain,home,name:city?"Silverfin City":home?willowNames[i]:names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
 }
 export function access(a,player){
  if(!a)return "World boundary";
