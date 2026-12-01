@@ -114,25 +114,11 @@ async function loadAccountCards(uid,epoch){
  progress.accountCards=ids;
 }
 
-let stopLobby=null;
-onAuthStateChanged(auth,user=>{
- if(stopLobby){stopLobby();stopLobby=null;}
- $("lobby-list").replaceChildren();$("queue").disabled=!user;$("leave-queue").disabled=!user;
- $("lobby-status").textContent=user?"Join to advertise your availability for a future casual match.":"Sign in to view waiting players.";
- if(!user)return;
- stopLobby=onSnapshot(collection(db,"realmLobbies"),snap=>{
- if(auth.currentUser?.uid!==user.uid)return;
- const active=snap.docs.filter(d=>Date.now()-(d.data().updatedAt?.toMillis()||0)<300000);
- $("lobby-list").replaceChildren(...active.map(d=>node("li",(d.id===user.uid?"You":"Waiting player "+d.id.slice(0,6))+" · "+d.data().width+" columns")));
- },()=>{$("lobby-status").textContent="Lobby unavailable; check deployed Firestore rules.";});
-});
-$("queue").onclick=async()=>{const u=auth.currentUser,w=Number($("width").value);if(!u||!Number.isInteger(w)||w<3||w>15)return;try{await setDoc(doc(db,"realmLobbies",u.uid),{state:"waiting",width:w,updatedAt:serverTimestamp()});$("lobby-status").textContent="Waiting lobby joined for five minutes. Join again to renew.";}catch(e){$("lobby-status").textContent="Could not join lobby."; }};
-$("leave-queue").onclick=async()=>{const u=auth.currentUser;if(!u)return;try{await deleteDoc(doc(db,"realmLobbies",u.uid));$("lobby-status").textContent="Left lobby.";}catch(e){$("lobby-status").textContent="Could not leave lobby."; }};
-
 const multiplayerEndpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/realm-multiplayer";
 function onlineClock(){return online?.deadline?Math.max(0,Math.ceil((online.deadline-Date.now()-online.offset)/1000))+"s":"";}
-function stopOnline(){onlineGeneration++;clearInterval(onlineTimer);onlineTimer=null;online=null;onlineBusy=false;game=null;hand=tile=-1;assigning=false;$("match").hidden=true;document.body.classList.remove("realm-playing");}
-function onlineView(view){const prev=online?.version;online={...view,offset:view.serverNow-Date.now()};$("room-code").value=view.code;$("lobby-status").textContent=view.waiting?"Room "+view.code+" · Share this code with your opponent.":"Room "+view.code+" · Connected";
+function stopOnline(){ $("cancel-room").disabled=true;onlineGeneration++;clearInterval(onlineTimer);onlineTimer=null;online=null;onlineBusy=false;game=null;hand=tile=-1;assigning=false;$("match").hidden=true;document.body.classList.remove("realm-playing");}
+function onlineView(view){const prev=online?.version;online={...view,offset:view.serverNow-Date.now()};$("room-code").value=view.code;$("lobby-status").textContent=view.waiting?"Room "+view.code+(view.visibility==="public"?" · Public room, waiting for opponent.":" · Share this code with your opponent."):"Room "+view.code+" · Connected";
+ $("cancel-room").disabled=!view.waiting||view.seat!==0;
  if(!view.game)return;
  if(prev===view.version&&game)return;
  const g=view.game;const seat=view.seat;
@@ -155,12 +141,30 @@ async function sendOnline(action,a,b){
  catch(e){if(generation===onlineGeneration){$("lobby-status").textContent=e.message;if(game)status(e.message);}}
  finally{if(generation===onlineGeneration){onlineBusy=false;if(game){$("clock").textContent=onlineClock();if(action!=="poll")render();else if(game.active===0&&game.winner===null){for(const k of ["end","move","assign","repair","demolish","discard"])$(k).disabled=false;$("end").disabled=overHand(game);$("cancel").disabled=hand<0&&tile<0&&!assigning;}}}}
 }
-async function openOnline(action){
+async function openOnline(action,code){
+ if(onlineBusy)return;
  if(!starterReady||starter===null){$("lobby-status").textContent="Choose your permanent starter deck in practice first.";return;}
+ if(online?.waiting&&!confirm("Leave your current waiting room? Close it first if you no longer want an opponent."))return;
  unlockAudio();stopOnline();clearTimeout(botTimer);const generation=onlineGeneration;onlineBusy=true;
- try{const view=await onlineRequest(action,action==="create"?{width:Number($("width").value),mode:$("mode").value}:{code:$("room-code").value.trim()});if(generation!==onlineGeneration)return;onlineView(view);onlineTimer=setInterval(()=>{if(online){if(game)$("clock").textContent=onlineClock();if(game?.winner==null)sendOnline("poll");}},2000);}
+ try{const view=await onlineRequest(action,action==="create"?{width:Number($("width").value),mode:$("mode").value,visibility:$("room-visibility").value}:{code:code||$("room-code").value.trim()});if(generation!==onlineGeneration)return;onlineView(view);onlineTimer=setInterval(()=>{if(online){if(game)$("clock").textContent=onlineClock();if(game?.winner==null)sendOnline("poll");}},2000);}
  catch(e){if(generation===onlineGeneration)$("lobby-status").textContent=e.message;}
  finally{if(generation===onlineGeneration){onlineBusy=false;if(game)render();}}
 }
 $("create-room").onclick=()=>openOnline("create");
 $("join-room").onclick=()=>openOnline("join");
+
+let roomListTimer=null,roomListBusy=false,roomListEpoch=0;
+const modeNames={conquest:"Conquest",domination:"Domination",economy:"Economic supremacy",hill:"King of the hill",siege:"Siege",annihilation:"Annihilation"};
+async function refreshPublicRooms(){
+ const user=auth.currentUser;if(!user||roomListBusy||game)return;
+ const epoch=roomListEpoch;roomListBusy=true;
+ try{const data=await onlineRequest("list");if(epoch!==roomListEpoch||auth.currentUser?.uid!==user.uid)return;
+ const list=$("lobby-list");list.replaceChildren();
+ for(const room of data.rooms||[]){const li=node("li","");const label=node("span",(modeNames[room.mode]||room.mode)+" · "+room.width+" columns · 1/2 players"+(room.mine?" · Your room":""));const button=node("button",room.mine?"Resume":"Join room");button.type="button";button.disabled=!!onlineBusy;button.onclick=()=>openOnline("join",room.code);li.append(label,button);list.append(li);}
+ if(!list.childElementCount)list.append(node("li","No open public rooms. Create one to invite a challenger."));
+ }catch(e){if(epoch===roomListEpoch)$("lobby-list").replaceChildren(node("li",e.message));}
+ finally{roomListBusy=false;}
+}
+$("refresh-rooms").onclick=refreshPublicRooms;
+$("cancel-room").onclick=async()=>{if(!online?.waiting||onlineBusy)return;const generation=onlineGeneration;onlineBusy=true;try{await onlineRequest("cancel",{code:online.code});if(generation!==onlineGeneration)return;stopOnline();$("lobby-status").textContent="Waiting room closed.";refreshPublicRooms();}catch(e){if(generation===onlineGeneration)$("lobby-status").textContent=e.message;}finally{if(generation===onlineGeneration)onlineBusy=false;}};
+onAuthStateChanged(auth,user=>{roomListEpoch++;clearInterval(roomListTimer);$("lobby-list").replaceChildren();for(const id of ["create-room","join-room","refresh-rooms"])$(id).disabled=!user;if(!user){$("lobby-status").textContent="Sign in to join multiplayer.";return;}refreshPublicRooms();roomListTimer=setInterval(refreshPublicRooms,10000);});
