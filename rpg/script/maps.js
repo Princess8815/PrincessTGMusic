@@ -1,6 +1,6 @@
 import {DetailedWorldMap} from "./detailed-world-map.js";
 import {areaAtGlobal,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
-import {regionInfo,areaInfo,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
+import {regionInfo,areaInfo,areaCoordinateLabel,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
 import {regionAtTile} from "./geography.js";
 import {QUEST_COLORS,questMarkers} from './quest-log.js';
@@ -47,14 +47,14 @@ export class MapHUD{
    ctx.fillStyle=areaColors(a);ctx.fillRect(x*size,y*size,size,size);
    if(a?.memberOnly){ctx.strokeStyle="#ffd34d";ctx.lineWidth=world?2:4;ctx.strokeRect(x*size+2,y*size+2,size-4,size-4);}
    if(!world&&a){const lock=access(a,this.game.player);if(lock){ctx.fillStyle="#17232b88";ctx.fillRect(x*size,y*size,size,size);}
-    ctx.fillStyle="#fff";ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(a.name,x*size+size/2,y*size+size/2,size-8);ctx.font="11px system-ui";ctx.fillText(lock||a.x+","+a.y,x*size+size/2,y*size+size/2+17,size-8);}
+    ctx.fillStyle="#fff";ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(a.name,x*size+size/2,y*size+size/2,size-8);ctx.font="11px system-ui";ctx.fillText(a.x+","+a.y+" · Sub "+a.subX+","+a.subZ,x*size+size/2,y*size+size/2+17,size-8);if(lock)ctx.fillText(lock,x*size+size/2,y*size+size/2+32,size-8);}
    ctx.strokeStyle="#182d38a0";ctx.lineWidth=1;ctx.strokeRect(x*size,y*size,size,size);
   }
   for(const l of LODESTONES){const x=world?Math.floor(l.x/3):l.x-p.x+1,y=world?Math.floor(l.y/3):l.y-p.y+1;if(x<0||y<0||x>=n||y>=n)continue;ctx.fillStyle=this.game.player.lodestones?.includes(l.id)?"#f9de75":"#b9a6e8";ctx.beginPath();const cx=(x+.82)*size,cy=(y+.18)*size,r=world?3:8;ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r,cy);ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r,cy);ctx.closePath();ctx.fill();}
   const px=world?Math.floor(p.x/3):1,py=world?Math.floor(p.y/3):1;
   ctx.fillStyle="#ff8eb8";ctx.beginPath();ctx.arc((px+.5)*size,(py+.5)*size,world?4:7,0,Math.PI*2);ctx.fill();
   this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Gold: members · Dark: locked or future content · Pink: your area";
-  const a=this.selected;this.selection.textContent=a?a.name+" · "+(access(a,this.game.player)||"Open"):"";
+  const a=this.selected;this.selection.textContent=a?a.name+" · "+areaCoordinateLabel(a)+" · "+(access(a,this.game.player)||"Open"):"";
   this.travel.hidden=true;
   this.back.hidden=true;
  }
@@ -115,6 +115,7 @@ export class MapHUD{
   for(const q of markers){const x=q.x*size,y=q.y*size,r=overview?7:Math.max(8,Math.min(13,size*.43));ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle="#102b30";ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle=QUEST_COLORS[q.status];ctx.stroke();ctx.font="bold "+Math.round(r*1.5)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=QUEST_COLORS[q.status];ctx.fillText("!",x,y+.5);ctx.restore();}
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, player position"+(markers.length?", quest starts: "+markers.map(q=>q.name+" ("+q.status+")").join(", "):""));
   this.legend.textContent=overview?"All outdoor regions • pale lines mark borders • pink dot: "+(pos?"current building entrance":"you"):"Current area • pink: you · green: trees · blue: water · tan: path · gold dots: NPCs";
+  this.legend.textContent+=" · "+areaCoordinateLabel(this.position());
   if(markers.length)this.legend.textContent+=" · ! Quest start (red: unstarted, yellow: started)";
  }
 }
