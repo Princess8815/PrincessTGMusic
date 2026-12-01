@@ -13,15 +13,15 @@ function update(){
  const table=$("frames");table.replaceChildren();const head=table.insertRow(),rolls=table.insertRow(),totals=table.insertRow();frames.forEach((f,i)=>{const th=document.createElement("th");th.scope="col";th.textContent=i+1;head.append(th);const r=rolls.insertCell(),t=totals.insertCell();r.textContent=rollSymbols(f,i).join("  ");t.textContent=score.frames[i].total??"";if(i===frame&&phase!=="done")th.className=r.className=t.className="active";});
 }
 function disarm(){armed=false;swipe=null;}
-function reset(){if(!engine)return;engine.clearBall();engine.rack();frames=Array.from({length:10},()=>[]);frame=0;position=0;locked=false;phase="aim";gesture=null;disarm();engine.aim(position);status("Position your ball.");update();}
-function aim(v){if(phase!=="aim"||locked)return;position=clamp(v,-100,100);engine.aim(position);update();}
+function reset(){if(!engine)return;engine.clearBall();engine.rack();frames=Array.from({length:10},()=>[]);frame=0;position=0;locked=false;phase="aim";gesture=null;disarm();engine.aim(-position);status("Position your ball.");update();}
+function aim(v){if(phase!=="aim"||locked)return;position=clamp(v,-100,100);engine.aim(-position);update();}
 function toggle(){if(phase!=="aim")return;disarm();locked=!locked;update();}
 function ready(){if(phase!=="aim"||device()!=="trackpad")return;if(armed){disarm();status("Ready cancelled.");}else{locked=true;armed=true;swipe=null;status("Ready! Swipe upward now, with one or two fingers.");}update();canvas.focus({preventScroll:true});}
-function launch(dx,dy,ms){if(phase!=="aim"||dy<10)return;locked=true;phase="roll";initial=engine.count();gesture=null;disarm();elapsed=0;engine.launch(position,dx,dy,ms);status("Rolling…");update();}
+function launch(dx,dy,ms){if(phase!=="aim"||dy<10)return;locked=true;phase="roll";initial=engine.count();gesture=null;disarm();elapsed=0;engine.launch(-position,-dx,dy,ms);status("Rolling…");update();}
 function finish(){
  const hit=clamp(initial-engine.count(),0,initial),old=frame,r=nextRoll(frames,frame,hit),f=frames[old];engine.clearBall();
  const label=hit===10?"Strike!":f.length===2&&f[0]!==10&&f[0]+f[1]===10?"Spare!":hit+" pins knocked down";
- frame=r.frame;if(r.done){phase="done";const score=scoreFrames(frames).total;if(score>best){best=score;try{localStorage.setItem("ptg-bowling-best",String(best));}catch{}}status("Game complete! Final score: "+score+" / 300");}else{if(r.reset)engine.rack();else engine.sweep();phase="aim";locked=true;engine.aim(position);status(label+" · Ready for the next ball.");}update();
+ frame=r.frame;if(r.done){phase="done";const score=scoreFrames(frames).total;if(score>best){best=score;try{localStorage.setItem("ptg-bowling-best",String(best));}catch{}}status("Game complete! Final score: "+score+" / 300");}else{if(r.reset)engine.rack();else engine.sweep();phase="aim";locked=true;engine.aim(-position);status(label+" · Ready for the next ball.");}update();
 }
 function tick(now){const dt=Math.min(.05,(now-last)/1000||.016);last=now;accumulator+=dt;while(accumulator>=1/240){engine.step();accumulator-=1/240;if(phase==="roll"){elapsed+=1/240;if(elapsed>.4&&(engine.ballFinished()||elapsed>12)){engine.clearBall();phase="settle";elapsed=0;}}else if(phase==="settle"){elapsed+=1/240;if(elapsed>3)finish();}}engine.render();requestAnimationFrame(tick);}
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*640/r.height};}
