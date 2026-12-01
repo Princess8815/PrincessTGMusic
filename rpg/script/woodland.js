@@ -16,6 +16,7 @@ export function scatterHomeTrees(world){
  const farm=world.regions.find(r=>r.id==="farm");
  const rows=world.tiles.map(r=>r.split(""));
  for(let y=1;y<world.height-1;y++)for(let x=1;x<world.width-1;x++){
+  if(world.cloverFarm&&x>=world.cloverFarm.x&&x<world.cloverFarm.x+world.cloverFarm.width&&y>=world.cloverFarm.y&&y<world.cloverFarm.y+world.cloverFarm.height)continue;
   if(farm&&x>=farm.startX&&x<farm.endX&&y>=farm.startY&&y<farm.endY)continue;
   if(!["G","L","%"].includes(rows[y][x]))continue;
   if(reserved.some(o=>Math.abs(o.x-x)<=1&&Math.abs(o.y-y)<=1))continue;
