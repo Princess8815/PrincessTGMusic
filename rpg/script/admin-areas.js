@@ -1,3 +1,4 @@
+import {lazyAdminPanel} from "./admin-lazy.js";
 import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {db} from "../../script/firebase.js";
@@ -29,4 +30,4 @@ function render(){const a=current();if(!a)return;const entries=draft[a.id]??[];c
  canvas.addEventListener("pointermove",e=>{const a=current();if(!a)return;const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*canvas.width/r.width/size),y=Math.floor((e.clientY-r.top)*canvas.height/r.height/size);if(x>=0&&y>=0&&x<a.width&&y<a.height)coordReadout.textContent=address(a,x,y)+" · Editor "+x+","+y;});
  canvas.addEventListener("click",e=>{const r=canvas.getBoundingClientRect();apply(Math.floor((e.clientX-r.left)*canvas.width/r.width/size),Math.floor((e.clientY-r.top)*canvas.height/r.height/size));});
  get("save").onclick=async()=>{if(!allowed||busy)return;const a=current(),entries=structuredClone(draft[a.id]??[]),accepted=[];for(const p of entries){const reason=placementReason(world,a,p,accepted);if(reason){get("status").textContent=reason;return;}accepted.push(p);}busy=true;const run=epoch;try{if(!await verifyStaff()||run!==epoch)throw Error("Access changed");const ref=doc(db,"rpgAreaPlacements",a.id);await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(JSON.stringify(snap.data()?.placements??[])!==JSON.stringify(baseline[a.id]??[]))throw Error("Another admin changed this area. Reload.");tx.set(ref,{placements:entries,updatedAt:serverTimestamp()});});if(run!==epoch)return;baseline[a.id]=entries;get("status").textContent="Area saved.";render();}catch(e){get("status").textContent="Save failed. Reload if another admin edited the area.";console.error(e);}finally{busy=false;}};
- $("rpg-admin-tab-areas").addEventListener("click",()=>{if(!allowed)void load();});watchStaffRole(access=>{if(access===null)return;if(!access){allowed=false;epoch++;get("content").hidden=true;return;}if(!allowed&&!$("rpg-admin-panel-areas").hidden)void load();});
+ watchStaffRole(lazyAdminPanel("areas",load,()=>{allowed=false;epoch++;get("content").hidden=true;}));
