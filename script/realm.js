@@ -1,0 +1,27 @@
+import {CARDS,BY_ID} from "./realm-cards.js";
+import {createGame,beginTurn,endTurn,play,move,assign,repair,demolish,discard,overHand,capacity,botTurn,RES,RULES,checkWin} from "./realm-engine.js";
+const $=id=>document.getElementById("realm-"+id);
+let game=null,hand=-1,tile=-1,assigning=false,deadline=0,botTimer=null;
+const status=s=>{$("status").textContent=s;};
+const node=(tag,text)=>{let n=document.createElement(tag);n.textContent=text;return n;};
+function card(id,index=-1){let c=BY_ID[id],n=node("button","");n.type="button";n.className="realm-card"+(index===hand&&index>=0?" selected":"");n.dataset.rarity=c.rarity;n.append(node("small",c.id+" · "+c.rarity+" · "+c.type),node("strong",c.name));
+ if(c.type==="unit")n.append(node("span","Food "+c.food+" · upkeep "+c.upkeep),node("span","HP "+c.hp+" · ATK "+c.attack+" · DEF "+c.defense+" · range "+c.range),node("small",c.traits.join(", ")+(c.requires?" · Requires "+BY_ID[c.requires].name:"")));
+ if(c.type==="building")n.append(node("span",c.effect+" · "+(c.resource||"")),node("small",Object.entries(c.levels[0].cost).filter(x=>x[1]).map(x=>x.join(" ")).join(" · ")),node("small","Build "+c.levels[0].time+" turn(s)"));
+ if(c.type==="resource")n.append(node("span",c.effect),node("small",Object.entries(c.amounts).filter(x=>x[1]).map(x=>x.join(" ")).join(" · ")));
+ if(index>=0)n.onclick=()=>{if(!human())return;hand=index;tile=-1;assigning=false;if(c.type==="resource"&&!overHand(game)){if(play(game,hand,-1)){hand=-1;status("Resource card played.");}else status("This effect is not implemented yet.");}render();};else n.disabled=true;return n;}
+function human(){return game&&game.active===0&&game.winner===null;}
+function render(){if(!game)return;let g=game;for(let p=0;p<2;p++){let a=g.players[p],cap=capacity(g,p);$(p?"enemy":"player").textContent=(p?"Enemy":"Your")+" castle: "+Math.max(0,a.castle)+"/20 HP · "+RES.map(r=>r+" "+a.resources[r]+"/"+cap[r]).join(" · ")+" · deck "+a.deck.length+" · hand "+a.hand.length;}
+ $("board").style.gridTemplateColumns="repeat("+g.width+",90px)";$("board").replaceChildren(...g.board.map((t,i)=>{let n=node("button","");n.type="button";n.className="realm-tile"+(tile===i?" selected":"");n.dataset.owner=t.owner??"neutral";n.append(node("small",Math.floor(i/g.width)+1+":"+(i%g.width+1)));if(t.unit)n.append(node("strong",BY_ID[t.unit.id].name),node("span","HP "+t.unit.hp+(t.unit.acted?" · used":" · ready")));if(t.building)n.append(node("strong",BY_ID[t.building.id].name+" L"+t.building.level),node("span","HP "+t.building.hp+(t.building.remaining?" · "+t.building.remaining+"t":"")));n.onclick=()=>{if(!human())return;if(assigning){status(assign(g,tile,i)?"Worker assigned.":"Cannot assign worker there.");assigning=false;}else if(hand>=0&&!overHand(g)){if(play(g,hand,i)){hand=-1;status("Card played.");}else status("Cannot play there: check resources, ownership, occupancy and requirements.");}else{tile=i;hand=-1;}render();};return n;}));
+ $("hand").replaceChildren(...g.players[0].hand.map((id,i)=>card(id,i)));$("log").replaceChildren(...g.log.map(l=>node("li",l)));$("turn").textContent=g.winner!==null?(g.winner===0?"Victory!":"Defeat"):("Turn "+g.turn+" · "+(g.active?"Bot":"You"));
+ for(const k of ["end","move","assign","repair","demolish","discard"])$(k).disabled=!human();if(human()&&overHand(g))status("Hand is full. Select a card and discard before taking actions.");}
+function next(timeout=false){if(!human())return;if(!endTurn(game,{timeout})){status("Discard excess cards first.");return;}hand=tile=-1;assigning=false;render();if(game.winner===null){let current=game;botTimer=setTimeout(()=>{if(game!==current)return;botTurn(game);deadline=Date.now()+RULES.turnSeconds*1000;status("");render();},650);}}
+$("start").onclick=()=>{let w=Number($("width").value),d=Number($("difficulty").value);if(!Number.isInteger(w)||w<3||w>15||!Number.isInteger(d)||d<1||d>20){alert("Choose 3–15 columns and difficulty 1–20.");return;}clearTimeout(botTimer);game=createGame({width:w,difficulty:d,style:Number($("style").value),mode:$("mode").value});hand=tile=-1;assigning=false;deadline=Date.now()+RULES.turnSeconds*1000;$("match").hidden=false;status("Select a card to begin.");render();};
+$("end").onclick=()=>next();
+$("move").onclick=()=>{if(human()){status(move(game,tile)?"Unit advanced.":"Movement unavailable.");tile=-1;render();}};
+$("assign").onclick=()=>{if(human()&&tile>=0){assigning=true;status("Select an adjacent friendly building.");}};
+$("repair").onclick=()=>{if(human()){status(repair(game,tile)?"Repaired.":"Cannot repair.");render();}};
+$("demolish").onclick=()=>{if(human()&&confirm("Demolish without refund?")){status(demolish(game,tile)?"Demolished.":"Cannot demolish.");render();}};
+$("discard").onclick=()=>{if(human()&&discard(game,hand)){hand=-1;status("Card discarded.");render();}};
+setInterval(()=>{if(!human()){$("clock").textContent="";return;}let sec=Math.max(0,Math.ceil((deadline-Date.now())/1000));$("clock").textContent=sec+"s";if(sec===0)next(true);},250);
+function catalogue(){const q=$("filter").value.toLowerCase();$("cards").replaceChildren(...CARDS.filter(c=>(c.name+" "+c.type+" "+c.rarity).toLowerCase().includes(q)).map(c=>card(c.id)));}
+$("show-cards").onclick=()=>{$("catalogue").hidden=!$("catalogue").hidden;if(!$("catalogue").hidden)catalogue();};$("filter").oninput=catalogue;
