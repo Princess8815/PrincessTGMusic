@@ -1,3 +1,4 @@
+import {tileCoordinates} from "./tile-coordinates.js";
 import {openExchange} from "./grand-exchange.js";
 import {rollShards} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
@@ -423,7 +424,9 @@ export class VillageGame {
     const a=this.player.mapId==="outside"?areaAtGlobal(this.player.x/scene.tileSize,this.player.y/scene.tileSize):null;
     this.player.elevation=scene.elevationAt?.(Math.floor(this.player.x/scene.tileSize),Math.floor(this.player.y/scene.tileSize))??scene.elevation??0;
     const coords=`X: ${a?.x??Math.floor(this.player.x/scene.tileSize)} · Y: ${Math.round(this.player.elevation*10)/10} · Z: ${a?.y??Math.floor(this.player.y/scene.tileSize)}`+(a?"":" (local)");
-    if(this.coordinates.textContent!==coords)this.coordinates.textContent=coords;
+    const tile=tileCoordinates(Math.floor(this.player.x/scene.tileSize),Math.floor(this.player.y/scene.tileSize),this.player.mapId);
+    const display=coords+(tile?" · Tile X: "+tile.tileX+" · Tile Z: "+tile.tileZ:"");
+    if(this.coordinates.textContent!==display)this.coordinates.textContent=display;
     const object=nearestObject(this.scene,this.player);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
