@@ -25,7 +25,7 @@
 <button id="realm-show-cards">Browse catalogue</button>
 <button id="realm-show-owned" disabled>My cards & deck</button>
 </section>
-<section id="realm-campaign" class="realm-panel"><h2>Bot arena · Kingdom leagues</h2><p id="realm-campaign-status">Choose a starter to begin your campaign.</p><div id="realm-leagues"></div><h3>Castle workshop</h3><p id="realm-bank"></p><div id="realm-upgrades"></div></section>
+<section id="realm-campaign" class="realm-panel"><h2>Bot arena · Kingdom leagues</h2><p id="realm-campaign-status">Choose a starter to begin your campaign.</p><div id="realm-leagues"></div><h3>Your kingdom · Castle town</h3><p id="realm-bank"></p><div id="realm-upgrades"></div></section>
 <section id="realm-owned" class="realm-panel" hidden><h2>Personal collection & active deck</h2><p id="realm-deck-status"></p><button id="realm-deck-save">Save 60-card deck</button><button id="realm-deck-reset">Restore starter deck</button><div id="realm-owned-cards" class="realm-cards"></div></section>
 <section id="realm-catalogue" class="realm-panel" hidden><label>Find card <input id="realm-filter" type="search"></label><div id="realm-cards" class="realm-cards"></div></section>
 <section id="realm-match" class="ptg-theme-exempt" hidden>
@@ -37,6 +37,7 @@
 </div>
 <div class="realm-panel realm-control-bar"><strong id="realm-turn"></strong> <span id="realm-clock"></span><p id="realm-status" role="status"></p><div class="realm-actions"><button id="realm-end">End turn</button> <button id="realm-move">Advance selected unit</button> <button id="realm-assign">Assign selected worker</button> <button id="realm-repair">Repair selected building</button> <button id="realm-demolish">Demolish selected building</button> <button id="realm-cancel" type="button" disabled>Cancel selection</button> <button id="realm-discard">Discard selected card</button></div></div>
 <div class="realm-hand-shell"><div class="realm-handbar"><strong>Your hand</strong><button id="realm-hand-prev" type="button">‹</button><span id="realm-hand-page"></span><button id="realm-hand-next" type="button">›</button><button id="realm-log-toggle" type="button">Battle log</button></div><div id="realm-hand" class="realm-cards"></div></div>
+<div id="realm-result-banner" hidden role="status" aria-live="polite"><div class="realm-result-inner"><span id="realm-result-symbol"></span><h2 id="realm-result-title"></h2><p id="realm-result-text"></p><button id="realm-result-close" type="button">Continue</button></div></div>
 <dialog id="realm-log-dialog"><button id="realm-log-close" type="button">Close</button><ol id="realm-log"></ol></dialog>
 </section>
 <details class="realm-panel"><summary>How to play</summary><p>Select a card and then an empty owned tile to deploy it. Resource cards play immediately. Select a unit and Advance to move forward. Select a worker, then Assign, then an adjacent building. Select a matching building card and its existing tile to upgrade. Discard down to hand capacity before playing. Stationary units attack automatically at turn end. Units need food each turn.</p><p>Your starter deck is chosen once per account. Ordinary units deal 25% of normal damage to buildings; siege units deal double damage. Only siege units can attack castles. Practice battles do not spend Star Coins.</p></details>
