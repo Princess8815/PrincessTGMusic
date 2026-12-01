@@ -7,6 +7,7 @@ import {LEAGUES,UPGRADE_KEYS,emptyProgress,enemyCastle,upgradeCost,ownedCards,va
 import {cardArt} from "./realm-art.js";
 import {createGame,beginTurn,endTurn,play,move,assign,repair,demolish,discard,overHand,capacity,botTurn,RES,RULES,checkWin,placementError,makeDeck} from "./realm-engine.js";
 const $=id=>document.getElementById("realm-"+id);
+let online=null,onlineBusy=false,onlineTimer=null,onlineGeneration=0;
 let game=null,hand=-1,tile=-1,assigning=false,botTimer=null,handPage=0;
 let progress=null,draftDeck=[],arenaLevel=0,pendingArena=0;
 let starter=null,starterReady=false,starterBusy=false,starterEpoch=0;
@@ -18,15 +19,15 @@ function card(id,index=-1){let c=BY_ID[id],n=node("button","");n.type="button";n
  if(c.type==="unit")n.append(node("span","Food "+c.food+" · upkeep "+c.upkeep),node("span","HP "+c.hp+" · ATK "+c.attack+" · DEF "+c.defense+" · range "+c.range),node("small",c.traits.join(", ")+(c.requires?" · Requires "+BY_ID[c.requires].name:"")));
  if(c.type==="building")n.append(node("span",c.effect+" · "+(c.resource||"")),node("small",Object.entries(c.levels[0].cost).filter(x=>x[1]).map(x=>x.join(" ")).join(" · ")),node("small","Build "+c.levels[0].time+" turn(s)"));
  if(c.type==="resource")n.append(node("span",c.effect),node("small",Object.entries(c.amounts).filter(x=>x[1]).map(x=>x.join(" ")).join(" · ")));
- if(index>=0)n.onclick=()=>{if(!human())return;if(hand===index){cancelSelection();return;}hand=index;tile=-1;assigning=false;if(c.type==="resource"){if(play(game,hand,-1)){hand=-1;status("Resource card played.");}else status(placementError(game,hand,-1)||"Cannot play this resource.");}else status("Selected "+c.name+". Choose a highlighted tile, or click this card again to cancel.");render();};else n.disabled=true;return n;}
-function human(){return game&&game.active===0&&game.winner===null;}
+ if(index>=0)n.onclick=()=>{if(!human())return;if(hand===index){cancelSelection();return;}hand=index;tile=-1;assigning=false;if(c.type==="resource"){if(online){sendOnline("play",hand,-1);return;}if(play(game,hand,-1)){hand=-1;status("Resource card played.");}else status(placementError(game,hand,-1)||"Cannot play this resource.");}else status("Selected "+c.name+". Choose a highlighted tile, or click this card again to cancel.");render();};else n.disabled=true;return n;}
+function human(){return game&&game.active===0&&game.winner===null&&!onlineBusy;}
 function cancelSelection(){if(!human())return;hand=-1;tile=-1;assigning=false;status("Selection cleared. Choose another card or unit.");render();}
 function render(){if(!game)return;let g=game;if(g.winner!==null&&arenaLevel&&!g.rewardHandled){g.rewardHandled=true;if(g.winner===0){const result=reward(progress,g,arenaLevel);progress=result.next;saveProgress();drawCampaign();status("Arena victory! Loot: "+result.loot.map(id=>BY_ID[id].name).join(", ")+" · Remaining resources +1 each banked.");}else status("Arena defeat. Replay to try again.");}if(g.winner!==null&&!g.bannerShown){g.bannerShown=true;showResult(g.winner===0,arenaLevel?$("status").textContent:"");}for(let p=0;p<2;p++){let a=g.players[p],cap=capacity(g,p);const bar=$(p?"enemy":"player");const castle=node("strong","♜ "+(p?"Enemy":"Your")+" castle · "+Math.max(0,a.castle)+"/"+a.castleMax+" HP · ATK "+a.castleAttack+" · DEF "+a.castleDefense);castle.className="realm-castle";bar.replaceChildren(castle,...RES.map((r,i)=>{const chip=node("span",["♧","◆","⚒","❧","●"][i]+" "+r+" "+a.resources[r]+"/"+cap[r]);chip.className="realm-resource-chip";return chip;}),node("small","Deck "+a.deck.length+" · Hand "+a.hand.length));}
- $("match").style.setProperty("--realm-columns",g.width);$("board").style.setProperty("--realm-columns",g.width);$("board").style.gridTemplateColumns="repeat("+g.width+",minmax(0,1fr))";$("board").replaceChildren(...g.board.map((t,i)=>{let n=node("button","");n.type="button";n.className="realm-tile ptg-theme-exempt"+(tile===i?" selected":"");n.dataset.owner=t.owner??"neutral";if(human()&&hand>=0&&BY_ID[g.players[0].hand[hand]]?.type!=="resource"&&!placementError(g,hand,i))n.classList.add("realm-valid-placement");n.append(node("small",Math.floor(i/g.width)+1+":"+(i%g.width+1)));if(t.unit)n.append(node("strong",BY_ID[t.unit.id].name),node("span","HP "+t.unit.hp+(t.unit.acted?" · used":" · ready")));if(t.building)n.append(node("strong",BY_ID[t.building.id].name+" L"+t.building.level),node("span","HP "+t.building.hp+(t.building.remaining?" · "+t.building.remaining+"t":"")));const piece=t.unit||t.building;if(piece){n.classList.add("occupied");const art=node("div","");art.className="realm-piece-art";art.innerHTML=cardArt(BY_ID[piece.id]);n.prepend(art);}n.title=n.textContent;n.onclick=()=>{if(!human())return;if(assigning){status(assign(g,tile,i)?"Worker assigned.":"Cannot assign worker there.");assigning=false;}else if(hand>=0){const reason=placementError(g,hand,i);if(!reason&&play(g,hand,i)){hand=-1;status("Card played.");}else status(reason||"Cannot play this card here.");}else{tile=i;hand=-1;}render();};return n;}));
- const pageSize=window.innerWidth<600?3:5;const all=g.players[0].hand;const pages=Math.max(1,Math.ceil(all.length/pageSize));handPage=Math.min(handPage,pages-1);$("hand").style.setProperty("--realm-hand-columns",pageSize);$("hand").replaceChildren(...all.slice(handPage*pageSize,(handPage+1)*pageSize).map((id,i)=>{const n=card(id,handPage*pageSize+i);n.title=n.textContent;return n;}));$("hand-page").textContent=(handPage+1)+"/"+pages+" · "+all.length+" cards";$("hand-prev").disabled=handPage===0;$("hand-next").disabled=handPage>=pages-1;$("log").replaceChildren(...g.log.map(l=>node("li",l)));$("turn").textContent=g.winner!==null?(g.winner===0?"Victory!":"Defeat"):("Turn "+g.turn+" · "+(g.active?"Bot":"You"));
- for(const k of ["end","move","assign","repair","demolish","discard"])$(k).disabled=!human();$("cancel").disabled=!human()||(hand<0&&tile<0&&!assigning);$("end").disabled=!human()||overHand(g);$("clock").textContent=human()?"Untimed":"";}
-function next(timeout=false){if(!human())return;if(!endTurn(game,{timeout})){status("Play or discard excess cards before ending your turn.");return;}hand=tile=-1;assigning=false;render();if(game.winner===null){let current=game;botTimer=setTimeout(()=>{if(game!==current)return;botTurn(game);status("");render();},650);}}
-$("start").onclick=async()=>{if(!starterReady||starterBusy||!auth.currentUser)return;unlockAudio();let w=Number($("width").value),d=Number($("difficulty").value);if(!Number.isInteger(w)||w<3||w>15||!Number.isInteger(d)||d<1||d>20){alert("Choose 3–15 columns and difficulty 1–20.");return;}const user=auth.currentUser,epoch=starterEpoch,requested=Number($("style").value);if(starter===null&&!confirm("Permanently choose "+$("style").selectedOptions[0].textContent+" as your starter deck? This cannot be changed.")){pendingArena=0;return;}
+ $("match").style.setProperty("--realm-columns",g.width);$("board").style.setProperty("--realm-columns",g.width);$("board").style.gridTemplateColumns="repeat("+g.width+",minmax(0,1fr))";$("board").replaceChildren(...g.board.map((t,i)=>{let n=node("button","");n.type="button";n.className="realm-tile ptg-theme-exempt"+(tile===i?" selected":"");n.dataset.owner=t.owner??"neutral";if(human()&&hand>=0&&BY_ID[g.players[0].hand[hand]]?.type!=="resource"&&!placementError(g,hand,i))n.classList.add("realm-valid-placement");n.append(node("small",Math.floor(i/g.width)+1+":"+(i%g.width+1)));if(t.unit)n.append(node("strong",BY_ID[t.unit.id].name),node("span","HP "+t.unit.hp+(t.unit.acted?" · used":" · ready")));if(t.building)n.append(node("strong",BY_ID[t.building.id].name+" L"+t.building.level),node("span","HP "+t.building.hp+(t.building.remaining?" · "+t.building.remaining+"t":"")));const piece=t.unit||t.building;if(piece){n.classList.add("occupied");const art=node("div","");art.className="realm-piece-art";art.innerHTML=cardArt(BY_ID[piece.id]);n.prepend(art);}n.title=n.textContent;n.onclick=()=>{if(!human())return;if(assigning){if(online){sendOnline("assign",tile,i);return;}status(assign(g,tile,i)?"Worker assigned.":"Cannot assign worker there.");assigning=false;}else if(hand>=0){if(online){sendOnline("play",hand,i);return;}const reason=placementError(g,hand,i);if(!reason&&play(g,hand,i)){hand=-1;status("Card played.");}else status(reason||"Cannot play this card here.");}else{tile=i;hand=-1;}render();};return n;}));
+ const pageSize=window.innerWidth<600?3:5;const all=g.players[0].hand;const pages=Math.max(1,Math.ceil(all.length/pageSize));handPage=Math.min(handPage,pages-1);$("hand").style.setProperty("--realm-hand-columns",pageSize);$("hand").replaceChildren(...all.slice(handPage*pageSize,(handPage+1)*pageSize).map((id,i)=>{const n=card(id,handPage*pageSize+i);n.title=n.textContent;return n;}));$("hand-page").textContent=(handPage+1)+"/"+pages+" · "+all.length+" cards";$("hand-prev").disabled=handPage===0;$("hand-next").disabled=handPage>=pages-1;$("log").replaceChildren(...g.log.map(l=>node("li",l)));$("turn").textContent=g.winner!==null?(g.winner===0?"Victory!":"Defeat"):("Turn "+g.turn+" · "+(g.active?(online?"Opponent":"Bot"):"You"));
+ for(const k of ["end","move","assign","repair","demolish","discard"])$(k).disabled=!human();$("cancel").disabled=!human()||(hand<0&&tile<0&&!assigning);$("end").disabled=!human()||overHand(g);$("clock").textContent=online?onlineClock():human()?"Untimed":"";}
+function next(timeout=false){if(!human())return;if(online){sendOnline("end");return;}if(!endTurn(game,{timeout})){status("Play or discard excess cards before ending your turn.");return;}hand=tile=-1;assigning=false;render();if(game.winner===null){let current=game;botTimer=setTimeout(()=>{if(game!==current)return;botTurn(game);status("");render();},650);}}
+$("start").onclick=async()=>{if(!starterReady||starterBusy||!auth.currentUser)return;unlockAudio();if(online)stopOnline();let w=Number($("width").value),d=Number($("difficulty").value);if(!Number.isInteger(w)||w<3||w>15||!Number.isInteger(d)||d<1||d>20){alert("Choose 3–15 columns and difficulty 1–20.");return;}const user=auth.currentUser,epoch=starterEpoch,requested=Number($("style").value);if(starter===null&&!confirm("Permanently choose "+$("style").selectedOptions[0].textContent+" as your starter deck? This cannot be changed.")){pendingArena=0;return;}
  starterBusy=true;syncStarter();
  try{
   if(starter===null){const ref=starterRef(user.uid);const chosen=await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(snap.exists())return snap.data().style;tx.set(ref,{style:requested,createdAt:serverTimestamp()});return requested;});if(epoch!==starterEpoch||auth.currentUser?.uid!==user.uid)return;starter=chosen;}
@@ -38,11 +39,11 @@ $("start").onclick=async()=>{if(!starterReady||starterBusy||!auth.currentUser)re
 $("end").onclick=()=>next();
 $("cancel").onclick=cancelSelection;
 window.addEventListener("keydown",event=>{if(event.key==="Escape"&&human()&&!$("log-dialog").open&&(hand>=0||tile>=0||assigning)){event.preventDefault();cancelSelection();}});
-$("move").onclick=()=>{if(human()){status(move(game,tile)?"Unit advanced.":"Movement unavailable.");tile=-1;render();}};
+$("move").onclick=()=>{if(human()){if(online){sendOnline("move",tile);return;}status(move(game,tile)?"Unit advanced.":"Movement unavailable.");tile=-1;render();}};
 $("assign").onclick=()=>{if(human()&&tile>=0){assigning=true;status("Select an adjacent friendly building.");}};
-$("repair").onclick=()=>{if(human()){status(repair(game,tile)?"Repaired.":"Cannot repair.");render();}};
-$("demolish").onclick=()=>{if(human()&&confirm("Demolish without refund?")){status(demolish(game,tile)?"Demolished.":"Cannot demolish.");render();}};
-$("discard").onclick=()=>{if(human()&&discard(game,hand)){hand=-1;status("Card discarded.");render();}};
+$("repair").onclick=()=>{if(human()){if(online){sendOnline("repair",tile);return;}status(repair(game,tile)?"Repaired.":"Cannot repair.");render();}};
+$("demolish").onclick=()=>{if(human()&&confirm("Demolish without refund?")){if(online){sendOnline("demolish",tile);return;}status(demolish(game,tile)?"Demolished.":"Cannot demolish.");render();}};
+$("discard").onclick=()=>{if(human()&&online){sendOnline("discard",hand);return;}if(human()&&discard(game,hand)){hand=-1;status("Card discarded.");render();}};
 
 function catalogue(){const q=$("filter").value.toLowerCase();$("cards").replaceChildren(...CARDS.filter(c=>(c.name+" "+c.type+" "+c.rarity).toLowerCase().includes(q)).map(c=>card(c.id)));}
 $("show-cards").onclick=()=>{$("catalogue").hidden=!$("catalogue").hidden;if(!$("catalogue").hidden)catalogue();};$("filter").oninput=catalogue;
@@ -51,7 +52,7 @@ $("hand-prev").onclick=()=>{handPage=Math.max(0,handPage-1);render();};
 $("hand-next").onclick=()=>{handPage++;render();};
 $("log-toggle").onclick=()=>{$("log-dialog").showModal();};
 $("log-close").onclick=()=>{$("log-dialog").close();};
-$("exit").onclick=()=>{if(game?.winner===null&&!confirm("Leave this practice battle?"))return;clearTimeout(botTimer);game=null;hand=tile=-1;assigning=false;$("match").hidden=true;document.body.classList.remove("realm-playing");};
+$("exit").onclick=()=>{if(online){if(game?.winner===null&&!confirm("Leave the screen? Your match continues; use its code to resume."))return;stopOnline();return;}if(game?.winner===null&&!confirm("Leave this practice battle?"))return;clearTimeout(botTimer);game=null;hand=tile=-1;assigning=false;$("match").hidden=true;document.body.classList.remove("realm-playing");};
 window.addEventListener("resize",()=>{if(game)render();});
 
 // Theme exemptions must be on each button, not just its parent.
@@ -62,7 +63,7 @@ document.body.append($("match"));
 // Firestore is authoritative; never silently substitute a local or guest choice.
 syncStarter();
 onAuthStateChanged(auth,async user=>{
- const epoch=++starterEpoch;progress=null;draftDeck=[];pendingArena=arenaLevel=0;starter=null;starterReady=false;starterBusy=false;
+ const epoch=++starterEpoch;if(online)stopOnline();progress=null;draftDeck=[];pendingArena=arenaLevel=0;starter=null;starterReady=false;starterBusy=false;
  if(game){clearTimeout(botTimer);game=null;$("match").hidden=true;document.body.classList.remove("realm-playing");}
  syncStarter();
  if(!user){drawCampaign();$("starter-status").textContent="Sign in to choose your permanent starter deck.";return;}
@@ -127,3 +128,39 @@ onAuthStateChanged(auth,user=>{
 });
 $("queue").onclick=async()=>{const u=auth.currentUser,w=Number($("width").value);if(!u||!Number.isInteger(w)||w<3||w>15)return;try{await setDoc(doc(db,"realmLobbies",u.uid),{state:"waiting",width:w,updatedAt:serverTimestamp()});$("lobby-status").textContent="Waiting lobby joined for five minutes. Join again to renew.";}catch(e){$("lobby-status").textContent="Could not join lobby."; }};
 $("leave-queue").onclick=async()=>{const u=auth.currentUser;if(!u)return;try{await deleteDoc(doc(db,"realmLobbies",u.uid));$("lobby-status").textContent="Left lobby.";}catch(e){$("lobby-status").textContent="Could not leave lobby."; }};
+
+const multiplayerEndpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/realm-multiplayer";
+function onlineClock(){return online?.deadline?Math.max(0,Math.ceil((online.deadline-Date.now()-online.offset)/1000))+"s":"";}
+function stopOnline(){onlineGeneration++;clearInterval(onlineTimer);onlineTimer=null;online=null;onlineBusy=false;game=null;hand=tile=-1;assigning=false;$("match").hidden=true;document.body.classList.remove("realm-playing");}
+function onlineView(view){const prev=online?.version;online={...view,offset:view.serverNow-Date.now()};$("room-code").value=view.code;$("lobby-status").textContent=view.waiting?"Room "+view.code+" · Share this code with your opponent.":"Room "+view.code+" · Connected";
+ if(!view.game)return;
+ if(prev===view.version&&game)return;
+ const g=view.game;const seat=view.seat;
+ for(const p of g.players){p.deck=Array(p.deckCount).fill(null);if(!p.hand)p.hand=Array(p.handCount).fill(null);p.discard=[];}
+ if(seat===1){g.players.reverse();g.board.reverse();for(const t of g.board){if(t.owner!==null)t.owner=1-t.owner;for(const k of ["unit","building"])if(t[k]){t[k].owner=1-t[k].owner;if(k==="unit"&&t[k].assigned!==null)t[k].assigned=g.board.length-1-t[k].assigned;}}g.active=1-g.active;if(g.winner!==null)g.winner=1-g.winner;g.held.reverse();}
+ const first=!game,alreadyShown=game?.bannerShown;game=g;if(alreadyShown)game.bannerShown=true;arenaLevel=0;hand=tile=-1;assigning=false;if(first){handPage=0;$("result-banner").hidden=true;}
+ $("match").hidden=false;document.body.classList.add("realm-playing");status(g.active===0?"Your turn.":"Waiting for opponent.");render();
+}
+async function onlineRequest(action,extra={}){
+ const user=auth.currentUser;if(!user)throw Error("Sign in first.");
+ const res=await fetch(multiplayerEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:await user.getIdToken(),action,...extra})});const data=await res.json();if(!res.ok)throw Error(data.error||"Multiplayer unavailable.");return data;
+}
+async function sendOnline(action,a,b){
+ if(!online||onlineBusy)return;const generation=onlineGeneration;onlineBusy=true;
+ const seat=online.seat,convert=i=>seat===1&&Number.isInteger(i)&&i>=0?game.board.length-1-i:i;
+ const extra={code:online.code,version:online.version};
+ if(a!==undefined)extra.a=["play","discard"].includes(action)?a:convert(a);
+ if(b!==undefined)extra.b=convert(b);
+ try{const v=await onlineRequest(action,extra);if(generation===onlineGeneration)onlineView(v);}
+ catch(e){if(generation===onlineGeneration){$("lobby-status").textContent=e.message;if(game)status(e.message);}}
+ finally{if(generation===onlineGeneration){onlineBusy=false;if(game){$("clock").textContent=onlineClock();if(action!=="poll")render();else if(game.active===0&&game.winner===null){for(const k of ["end","move","assign","repair","demolish","discard"])$(k).disabled=false;$("end").disabled=overHand(game);$("cancel").disabled=hand<0&&tile<0&&!assigning;}}}}
+}
+async function openOnline(action){
+ if(!starterReady||starter===null){$("lobby-status").textContent="Choose your permanent starter deck in practice first.";return;}
+ unlockAudio();stopOnline();clearTimeout(botTimer);const generation=onlineGeneration;onlineBusy=true;
+ try{const view=await onlineRequest(action,action==="create"?{width:Number($("width").value),mode:$("mode").value}:{code:$("room-code").value.trim()});if(generation!==onlineGeneration)return;onlineView(view);onlineTimer=setInterval(()=>{if(online){if(game)$("clock").textContent=onlineClock();if(game?.winner==null)sendOnline("poll");}},2000);}
+ catch(e){if(generation===onlineGeneration)$("lobby-status").textContent=e.message;}
+ finally{if(generation===onlineGeneration){onlineBusy=false;if(game)render();}}
+}
+$("create-room").onclick=()=>openOnline("create");
+$("join-room").onclick=()=>openOnline("join");
