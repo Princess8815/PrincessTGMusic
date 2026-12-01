@@ -51,6 +51,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "bowlingLeaderboard",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "bestScore",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "perfectGames",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []
