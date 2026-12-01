@@ -1,8 +1,14 @@
 import {CARDS,BY_ID} from "./realm-cards.js";
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
+import {doc,getDocFromServer,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {cardArt} from "./realm-art.js";
 import {createGame,beginTurn,endTurn,play,move,assign,repair,demolish,discard,overHand,capacity,botTurn,RES,RULES,checkWin,placementError} from "./realm-engine.js";
 const $=id=>document.getElementById("realm-"+id);
 let game=null,hand=-1,tile=-1,assigning=false,botTimer=null,handPage=0;
+let starter=null,starterReady=false,starterBusy=false,starterEpoch=0;
+const starterRef=uid=>doc(db,"users",uid,"realmSettings","starter");
+function syncStarter(){ $("style").disabled=!starterReady||starterBusy||starter!==null; $("start").disabled=!starterReady||starterBusy; if(starter!==null)$("style").value=String(starter); }
 const status=s=>{$("status").textContent=s;};
 const node=(tag,text)=>{let n=document.createElement(tag);n.textContent=text;return n;};
 function card(id,index=-1){let c=BY_ID[id],n=node("button","");n.type="button";n.className="realm-card ptg-theme-exempt"+(index===hand&&index>=0?" selected":"");n.dataset.rarity=c.rarity;n.dataset.cardType=c.type;const meta=node("small",c.id+" · "+c.rarity+" · "+c.type);meta.className="realm-card-meta";const title=node("strong",c.name);title.className="realm-card-title";const art=node("div","");art.className="realm-card-art";art.innerHTML=cardArt(c);n.append(title,art,meta);
@@ -16,7 +22,15 @@ function render(){if(!game)return;let g=game;for(let p=0;p<2;p++){let a=g.player
  const pageSize=window.innerWidth<600?3:5;const all=g.players[0].hand;const pages=Math.max(1,Math.ceil(all.length/pageSize));handPage=Math.min(handPage,pages-1);$("hand").style.setProperty("--realm-hand-columns",pageSize);$("hand").replaceChildren(...all.slice(handPage*pageSize,(handPage+1)*pageSize).map((id,i)=>{const n=card(id,handPage*pageSize+i);n.title=n.textContent;return n;}));$("hand-page").textContent=(handPage+1)+"/"+pages+" · "+all.length+" cards";$("hand-prev").disabled=handPage===0;$("hand-next").disabled=handPage>=pages-1;$("log").replaceChildren(...g.log.map(l=>node("li",l)));$("turn").textContent=g.winner!==null?(g.winner===0?"Victory!":"Defeat"):("Turn "+g.turn+" · "+(g.active?"Bot":"You"));
  for(const k of ["end","move","assign","repair","demolish","discard"])$(k).disabled=!human();$("end").disabled=!human()||overHand(g);$("clock").textContent=human()?"Untimed":"";}
 function next(timeout=false){if(!human())return;if(!endTurn(game,{timeout})){status("Play or discard excess cards before ending your turn.");return;}hand=tile=-1;assigning=false;render();if(game.winner===null){let current=game;botTimer=setTimeout(()=>{if(game!==current)return;botTurn(game);status("");render();},650);}}
-$("start").onclick=()=>{let w=Number($("width").value),d=Number($("difficulty").value);if(!Number.isInteger(w)||w<3||w>15||!Number.isInteger(d)||d<1||d>20){alert("Choose 3–15 columns and difficulty 1–20.");return;}clearTimeout(botTimer);game=createGame({width:w,difficulty:d,style:Number($("style").value),mode:$("mode").value});hand=tile=-1;handPage=0;assigning=false;$("match").hidden=false;document.body.classList.add("realm-playing");status("Select a card to begin.");render();};
+$("start").onclick=async()=>{if(!starterReady||starterBusy||!auth.currentUser)return;let w=Number($("width").value),d=Number($("difficulty").value);if(!Number.isInteger(w)||w<3||w>15||!Number.isInteger(d)||d<1||d>20){alert("Choose 3–15 columns and difficulty 1–20.");return;}const user=auth.currentUser,epoch=starterEpoch,requested=Number($("style").value);if(starter===null&&!confirm("Permanently choose "+$("style").selectedOptions[0].textContent+" as your starter deck? This cannot be changed."))return;
+ starterBusy=true;syncStarter();
+ try{
+  if(starter===null){const ref=starterRef(user.uid);const chosen=await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(snap.exists())return snap.data().style;tx.set(ref,{style:requested,createdAt:serverTimestamp()});return requested;});if(epoch!==starterEpoch||auth.currentUser?.uid!==user.uid)return;starter=chosen;}
+  if(epoch!==starterEpoch||auth.currentUser?.uid!==user.uid)return;
+  $("starter-status").textContent="Permanent starter: "+$("style").options[starter].textContent;
+  clearTimeout(botTimer);game=createGame({width:w,difficulty:d,style:starter,mode:$("mode").value});
+ }catch(e){if(epoch===starterEpoch)$("starter-status").textContent="Could not save starter choice. Check connection and deployed Firestore rules, then retry.";return;}
+ finally{if(epoch===starterEpoch){starterBusy=false;syncStarter();}}hand=tile=-1;handPage=0;assigning=false;$("match").hidden=false;document.body.classList.add("realm-playing");status("Select a card to begin.");render();};
 $("end").onclick=()=>next();
 $("move").onclick=()=>{if(human()){status(move(game,tile)?"Unit advanced.":"Movement unavailable.");tile=-1;render();}};
 $("assign").onclick=()=>{if(human()&&tile>=0){assigning=true;status("Select an adjacent friendly building.");}};
@@ -38,3 +52,18 @@ window.addEventListener("resize",()=>{if(game)render();});
 document.querySelectorAll("#realm-match button").forEach(b=>b.classList.add("ptg-theme-exempt"));
 // Move the overlay outside the themed site shell to avoid ancestor compositing.
 document.body.append($("match"));
+
+// Firestore is authoritative; never silently substitute a local or guest choice.
+syncStarter();
+onAuthStateChanged(auth,async user=>{
+ const epoch=++starterEpoch;starter=null;starterReady=false;starterBusy=false;
+ if(game){clearTimeout(botTimer);game=null;$("match").hidden=true;document.body.classList.remove("realm-playing");}
+ syncStarter();
+ if(!user){$("starter-status").textContent="Sign in to choose your permanent starter deck.";return;}
+ $("starter-status").textContent="Loading your starter deck...";
+ try{const snap=await getDocFromServer(starterRef(user.uid));if(epoch!==starterEpoch)return;
+  if(snap.exists()){const value=snap.data().style;if(![0,1,2].includes(value))throw Error("Invalid starter");starter=value;}
+  starterReady=true;$("starter-status").textContent=starter===null?"Choose carefully: your starter deck is permanent.":"Permanent starter: "+$("style").options[starter].textContent;
+ }catch(e){if(epoch===starterEpoch)$("starter-status").textContent="Could not load starter deck. Verify Firestore rules and refresh.";}
+ finally{if(epoch===starterEpoch)syncStarter();}
+});
