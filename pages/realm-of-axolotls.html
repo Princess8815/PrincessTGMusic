@@ -24,13 +24,15 @@
 <button id="realm-show-cards">Browse catalogue</button>
 </section>
 <section id="realm-catalogue" class="realm-panel" hidden><label>Find card <input id="realm-filter" type="search"></label><div id="realm-cards" class="realm-cards"></div></section>
-<section id="realm-match" hidden>
-<div class="realm-match-top"><strong>Realm of Axolotls</strong><button id="realm-exit" type="button">Exit battle</button></div>
+<section id="realm-match" class="ptg-theme-exempt" hidden>
+<div class="realm-match-top"><strong>♜ Realm of Axolotls</strong><span>Founding Collection</span><button id="realm-exit" type="button">Exit battle</button></div>
+<div class="realm-war-table">
 <div id="realm-enemy" class="realm-panel"></div>
 <div class="realm-board-wrap"><div id="realm-board" class="realm-board"></div></div>
 <div id="realm-player" class="realm-panel"></div>
-<div class="realm-panel"><strong id="realm-turn"></strong> <span id="realm-clock"></span><p id="realm-status" role="status"></p><button id="realm-end">End turn</button> <button id="realm-move">Advance selected unit</button> <button id="realm-assign">Assign selected worker</button> <button id="realm-repair">Repair selected building</button> <button id="realm-demolish">Demolish selected building</button> <button id="realm-discard">Discard selected card</button></div>
-<div class="realm-handbar"><strong>Your hand</strong><button id="realm-hand-prev" type="button">‹</button><span id="realm-hand-page"></span><button id="realm-hand-next" type="button">›</button><button id="realm-log-toggle" type="button">Battle log</button></div><div id="realm-hand" class="realm-cards"></div>
+</div>
+<div class="realm-panel realm-control-bar"><strong id="realm-turn"></strong> <span id="realm-clock"></span><p id="realm-status" role="status"></p><div class="realm-actions"><button id="realm-end">End turn</button> <button id="realm-move">Advance selected unit</button> <button id="realm-assign">Assign selected worker</button> <button id="realm-repair">Repair selected building</button> <button id="realm-demolish">Demolish selected building</button> <button id="realm-discard">Discard selected card</button></div></div>
+<div class="realm-hand-shell"><div class="realm-handbar"><strong>Your hand</strong><button id="realm-hand-prev" type="button">‹</button><span id="realm-hand-page"></span><button id="realm-hand-next" type="button">›</button><button id="realm-log-toggle" type="button">Battle log</button></div><div id="realm-hand" class="realm-cards"></div></div>
 <dialog id="realm-log-dialog"><button id="realm-log-close" type="button">Close</button><ol id="realm-log"></ol></dialog>
 </section>
 <details class="realm-panel"><summary>How to play</summary><p>Select a card and then an empty owned tile to deploy it. Resource cards play immediately. Select a unit and Advance to move forward. Select a worker, then Assign, then an adjacent building. Select a matching building card and its existing tile to upgrade. Discard down to hand capacity before playing. Stationary units attack automatically at turn end. Units need food each turn.</p><p>Practice alpha: all starter decks are available to try; no purchases, rewards or ownership changes.</p></details>
