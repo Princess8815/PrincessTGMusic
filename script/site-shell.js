@@ -178,7 +178,7 @@ const GROUPS=[
     ["Hanggirl","pages/hanggirl.html","challenges"],
     ["Fruity Paradice","pages/fruity-paradice.html","challenges"],
     ["Board Games","pages/board-games.html","challenges"],
-    ["Games","pages/games.html","challenges"],
+    ["Sports","pages/games.html","challenges"],
     ["Axolotl RPG","rpg/index.html","challenges"]]},
   {title:"Research & Surveys",links:[
     ["Surveys","pages/research-surveys.html","docs"]]},
