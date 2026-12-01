@@ -106,3 +106,7 @@ body.realm-playing #realm-match #realm-end{background:linear-gradient(#a17a3b,#7
 #realm-log-dialog{font-family:Georgia,serif;background:#20382e;color:#f4e5c3;border:2px solid #b79b67}
 @media(max-width:600px){#realm-match .realm-match-top>span{display:none}#realm-match .realm-war-table{width:100%;min-width:0}#realm-match .realm-control-bar{width:100%}#realm-match .realm-actions button{font-size:9px!important}#realm-match .realm-hand-shell{width:100%}}
 @media(max-height:550px){body.realm-playing #realm-match:not([hidden]){grid-template-rows:auto minmax(0,1fr) auto minmax(0,120px)}#realm-match .realm-card{font-size:8px!important;padding:2px!important;gap:1px!important}#realm-match .realm-card-art{min-height:18px}#realm-match .realm-tile strong{font-size:7px}}
+
+/* Legal deployment targets remain visible above territory colors. */
+body.realm-playing #realm-match button.realm-tile.realm-valid-placement{outline:2px solid #e8ce78!important;outline-offset:-3px;box-shadow:inset 0 0 15px #e8ce7866!important;cursor:crosshair}
+#realm-match .realm-card-art,#realm-match .realm-piece-art{pointer-events:none}
