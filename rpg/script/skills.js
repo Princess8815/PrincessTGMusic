@@ -1,5 +1,5 @@
 // XP is cumulative. Each next-level cost grows by 10% from the level 1 base.
-export const BASE_XP=100;
+export const BASE_XP=80;
 export const XP_GROWTH=1.1;
 export const SKILLS=[
   {
@@ -65,7 +65,7 @@ export function mergeSkillSettings(overrides={}){
   const defaults=defaultSkillSettings();
   for(const id of Object.keys(defaults))if(validSkillSettings(overrides[id])){
     const {startLevel,baseXp,growthPercent}=overrides[id];
-    defaults[id]={startLevel,baseXp,growthPercent};
+    defaults[id]={startLevel,baseXp:baseXp===100&&growthPercent===10?BASE_XP:baseXp,growthPercent};
   }
   return defaults;
 }
