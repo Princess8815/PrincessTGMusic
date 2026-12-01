@@ -6,7 +6,7 @@ const modes=["conquest","domination","economy","hill","siege","annihilation"];
 const string=v=>({stringValue:v});
 export function publicView(room,uid,now=Date.now()){
  const seat=room.members.indexOf(uid);if(seat<0)fail("Not a participant.",403);
- if(!room.game)return {seat,code:room.code,width:room.width,mode:room.mode,waiting:true,version:room.version,serverNow:now};
+ if(!room.game)return {seat,code:room.code,width:room.width,mode:room.mode,waiting:true,visibility:room.visibility||"private",version:room.version,serverNow:now};
  const g=structuredClone(room.game);g.log=[];
  for(let i=0;i<2;i++){g.players[i].deckCount=g.players[i].deck.length;g.players[i].handCount=g.players[i].hand.length;delete g.players[i].deck;if(i!==seat)delete g.players[i].hand;delete g.players[i].discard;}
  return {seat,code:room.code,version:room.version,deadline:room.deadline,serverNow:now,game:g};
@@ -39,19 +39,26 @@ export async function realmMultiplayer(env,input){
  const token=await accessToken(env,env.FIREBASE_PROJECT),root="projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents",base="https://firestore.googleapis.com/v1/"+root;
  const headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
  const read=async path=>{const res=await fetch(base+"/"+path.split("/").map(encodeURIComponent).join("/"),{headers});if(res.status===404)return null;if(!res.ok)fail("Match service unavailable.",503);return res.json();};
- const write=async(path,room,old)=>{const res=await fetch(base+":commit",{method:"POST",headers,body:JSON.stringify({writes:[{update:{name:root+"/"+path,fields:{payload:string(JSON.stringify(room))}},currentDocument:old?{updateTime:old.updateTime}:{exists:false}}]})});if(res.ok)return true;const err=await res.json().catch(()=>({}));if([409,412].includes(res.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(err.error?.status))return false;fail("Match update unavailable.",503);};
+ const write=async(path,room,old)=>{const res=await fetch(base+":commit",{method:"POST",headers,body:JSON.stringify({writes:[{update:{name:root+"/"+path,fields:{payload:string(JSON.stringify(room)),openPublic:{booleanValue:room.visibility==="public"&&!room.game&&!room.cancelled},expiresAt:{timestampValue:new Date(room.created+3600000).toISOString()}}},currentDocument:old?{updateTime:old.updateTime}:{exists:false}}]})});if(res.ok)return true;const err=await res.json().catch(()=>({}));if([409,412].includes(res.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(err.error?.status))return false;fail("Match update unavailable.",503);};
  const account=await read("users/"+uid);if(!account||!["active",undefined].includes(account.fields?.status?.stringValue))fail("Active account required.",403);
  const starter=async id=>{const d=await read("users/"+id+"/realmSettings/starter");const v=Number(d?.fields?.style?.integerValue);if(![0,1,2].includes(v))fail("Choose your starter deck first.",409);return v;};
  const action=input.action;
+ if(action==="list"){
+ const response=await fetch(base+":runQuery",{method:"POST",headers,body:JSON.stringify({structuredQuery:{from:[{collectionId:"realmMatches"}],where:{fieldFilter:{field:{fieldPath:"openPublic"},op:"EQUAL",value:{booleanValue:true}}},limit:200}})});
+ if(!response.ok)fail("Room list unavailable.",503);
+ const rows=await response.json();const rooms=rows.flatMap(row=>{if(!row.document)return [];const room=JSON.parse(row.document.fields.payload.stringValue);return room.visibility==="public"&&!room.cancelled&&!room.game&&Date.now()-room.created<3600000?[{code:room.code,width:room.width,mode:room.mode,mine:room.members.includes(uid),created:room.created}]:[];});return {rooms:rooms.sort((a,b)=>b.created-a.created)};
+ }
  if(action==="create"){
  const width=input.width,mode=input.mode;if(!Number.isInteger(width)||width<3||width>15||!modes.includes(mode))fail("Invalid match settings.");
  const style=await starter(uid);
- for(let i=0;i<4;i++){const code=crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase(),room={code,width,mode,members:[uid],styles:[style],version:0,deadline:null,game:null,created:Date.now()};if(await write("realmMatches/"+code,room,null))return publicView(room,uid);}
+ for(let i=0;i<4;i++){const code=crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase(),room={code,width,mode,visibility:input.visibility==="public"?"public":"private",members:[uid],styles:[style],version:0,deadline:null,game:null,created:Date.now()};if(await write("realmMatches/"+code,room,null))return publicView(room,uid);}
  fail("Could not create room.",503);
  }
  const code=String(input.code||"").toUpperCase();if(!/^[A-F0-9]{10}$/.test(code))fail("Invalid room code.");
  const path="realmMatches/"+code;
  for(let i=0;i<4;i++){const old=await read(path);if(!old)fail("Room not found.",404);const room=JSON.parse(old.fields.payload.stringValue);
+ if(room.cancelled)fail("Room closed.",409);
+ if(action==="cancel"){if(room.members[0]!==uid||room.game)fail("Cannot close this room.",409);room.cancelled=true;room.version++;if(await write(path,room,old))return {closed:true};continue;}
  if(action==="join"){
  if(room.members.includes(uid))return publicView(room,uid);
  if(room.members.length!==1||Date.now()-room.created>3600000)fail("Room full or expired.",409);
