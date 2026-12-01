@@ -31,6 +31,7 @@ export function isStaffRole(role) {
 // role in the browser.
 // ==========================================
 
+const staffChecks=new Map();
 export async function verifyStaff() {
   // Wait for Firebase Authentication to
   // finish restoring the login session.
@@ -42,12 +43,14 @@ export async function verifyStaff() {
     return false;
   }
 
+  if(staffChecks.has(user.uid))return staffChecks.get(user.uid);
+  const pending=(async()=>{
   try {
     const snapshot = await getDocFromServer(
       doc(db, "users", user.uid)
     );
 
-    if (!snapshot.exists()) {
+    if (auth.currentUser?.uid!==user.uid || !snapshot.exists()) {
       return false;
     }
 
@@ -63,6 +66,8 @@ export async function verifyStaff() {
     // If verification fails, deny access.
     return false;
   }
+  })();staffChecks.set(user.uid,pending);
+  try{return await pending;}finally{if(staffChecks.get(user.uid)===pending)staffChecks.delete(user.uid);}
 }
 
 // ==========================================
