@@ -1,4 +1,5 @@
 
+import {showPackReveal,closePackReveal} from "./realm-pack-reveal.js";
 import {REALM_PACKS} from "./realm-collectibles.mjs";
 import {BY_ID} from "./realm-cards.js";
 import {auth,db,usingLocalFirebaseEmulators} from "./firebase.js";
@@ -43,7 +44,7 @@ async function buy(item){
 onSnapshot(collection(db,"starlightTypes"),s=>{types=mergeTypes(s.docs.map(d=>({...d.data(),id:d.id})));render();},()=>{});
 onSnapshot(query(collection(db,"starlightItems"),where("active","==",true)),s=>{items=s.docs.map(d=>({...d.data(),id:d.id})).filter(i=>!isGroveCollectible(i.id)).sort((a,b)=>a.name.localeCompare(b.name));loaded=true;catalogError=false;render();},()=>{catalogError=true;status.textContent="Catalog unavailable. Check Firestore rules and reload.";});
 onAuthStateChanged(auth,user=>{
- const current=++epoch;stops.forEach(s=>s());stops=[];owned=new Set();balance=null;ownershipReady=false;busy=false;delete status.dataset.purchase;
+ const current=++epoch;closePackReveal();stops.forEach(s=>s());stops=[];owned=new Set();balance=null;ownershipReady=false;busy=false;delete status.dataset.purchase;
  $("sl-login").hidden=!!user||usingLocalFirebaseEmulators;
  $("sl-member").textContent=usingLocalFirebaseEmulators?"Select Live Firebase in Settings to spend your real Star Coins.":!user?"Sign in to buy collectibles.":!user.emailVerified?"Verify your email before buying.":"Your purchases are saved to your account.";
  render();if(!user||usingLocalFirebaseEmulators)return;
@@ -59,7 +60,7 @@ async function buyPack(pack){
  if(!confirm(requestId?"Retry the previous pack purchase?":"Buy "+pack.name+" for "+pack.price+" Star Coins?"))return;
  if(!requestId){requestId=crypto.randomUUID();localStorage.setItem(key,requestId);}
  const current=epoch;busy=true;render();
- try{const idToken=await user.getIdToken();if(current!==epoch)return;const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,itemId:pack.id,expectedPrice:pack.price,requestId})});const data=await res.json();if(!res.ok)throw Error(data.error||"Pack unavailable.");if(!Array.isArray(data.cards))throw Error("Pack receipt missing.");localStorage.removeItem(key);if(current!==epoch)return;if(Number.isSafeInteger(data.balance))balance=data.balance;status.textContent="Pack opened: "+data.cards.map(id=>BY_ID[id]?.name||id).join(", ")+". Refresh Realm of Axolotls to use them.";
+ try{const idToken=await user.getIdToken();if(current!==epoch)return;const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,itemId:pack.id,expectedPrice:pack.price,requestId})});const data=await res.json();if(!res.ok)throw Error(data.error||"Pack unavailable.");if(!Array.isArray(data.cards)||data.cards.length!==5||data.cards.some(id=>!BY_ID[id]))throw Error("Pack receipt missing or invalid.");localStorage.removeItem(key);if(current!==epoch)return;if(Number.isSafeInteger(data.balance))balance=data.balance;status.textContent="Pack opened: "+data.cards.map(id=>BY_ID[id]?.name||id).join(", ")+". Refresh Realm of Axolotls to use them.";try{showPackReveal(pack,data.cards);}catch(e){console.warn("Pack reveal unavailable",e);}
  }catch(e){if(current===epoch)status.textContent=e.message+" Retry the same purchase to recover its receipt.";}
  finally{if(current===epoch){busy=false;status.dataset.purchase="1";render();}}
 }
