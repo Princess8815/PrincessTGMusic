@@ -110,3 +110,15 @@ body.realm-playing #realm-match #realm-end{background:linear-gradient(#a17a3b,#7
 /* Legal deployment targets remain visible above territory colors. */
 body.realm-playing #realm-match button.realm-tile.realm-valid-placement{outline:2px solid #e8ce78!important;outline-offset:-3px;box-shadow:inset 0 0 15px #e8ce7866!important;cursor:crosshair}
 #realm-match .realm-card-art,#realm-match .realm-piece-art{pointer-events:none}
+
+#realm-leagues{display:grid;gap:12px;position:relative;padding:12px;background:linear-gradient(135deg,#263c34,#394f43);border:1px solid #b49a62;border-radius:12px}
+.realm-league{display:grid;grid-template-columns:minmax(110px,1.3fr) repeat(4,minmax(0,1fr));align-items:center;gap:8px;padding:8px;background:#152b26;border:1px solid #a88e54;border-radius:8px;color:#f3dfb4}
+.realm-league:nth-child(2n){margin-left:4%}
+.realm-league:nth-child(2n+1){margin-right:4%}
+.realm-league button{min-width:0;font-size:.85rem}
+#realm-upgrades{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+#realm-owned-cards>div{width:155px;text-align:center}
+#realm-owned-cards .realm-card{height:210px}
+#realm-owned-cards p{font-size:.8rem;margin:4px}
+#realm-owned-cards>div>button:not(.realm-card){margin:2px;min-width:32px}
+@media(max-width:600px){.realm-league{grid-template-columns:repeat(4,minmax(0,1fr));margin:0!important}.realm-league strong{grid-column:1/-1}.realm-league button{padding:5px}}
