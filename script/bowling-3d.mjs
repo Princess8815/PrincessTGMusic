@@ -1,5 +1,5 @@
 // Three.js renders the lane; Rapier owns all dynamic positions and rotations.
-export async function createBowling3D(canvas){
+export async function createBowling3D(canvas,audio){
  const [THREE,{default:R}]=await Promise.all([import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"),import("https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js")]);
  await R.init();
  const width=1.054,length=18.288,radius=.108;
@@ -9,6 +9,7 @@ export async function createBowling3D(canvas){
  scene.add(new THREE.HemisphereLight(0xffffff,0x655344,2.1));
  const light=new THREE.DirectionalLight(0xffecd0,2.3);light.position.set(3,7,10);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-4,right:4,top:13,bottom:-13,near:.1,far:40});scene.add(light,light.target);light.target.position.set(0,0,10);
  const world=new R.World({x:0,y:-9.81,z:0});world.timestep=1/240;world.numSolverIterations=12;
+ const events=new R.EventQueue(true),pinHandles=new Set();
  const material=(color,roughness=.45)=>new THREE.MeshStandardMaterial({color,roughness});
  function box(x,y,z,w,h,d,mat,friction=null){
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);mesh.receiveShadow=true;scene.add(mesh);
@@ -44,19 +45,19 @@ export async function createBowling3D(canvas){
  let pins=[],ball=null,preview=null;
  function pinMesh(){const group=new THREE.Group(),m=new THREE.Mesh(geometry,white);m.castShadow=true;group.add(m);for(const y of [.095,.123]){const band=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.014,24),red);band.position.y=y;group.add(band);}return group;}
  function ballMesh(){const group=new THREE.Group(),m=new THREE.Mesh(ballGeo,ballMat);m.castShadow=true;group.add(m);for(const [x,z] of [[-.03,-.025],[.03,-.025],[0,.035]]){const hole=new THREE.Mesh(new THREE.SphereGeometry(.012,10,8),material(0x21172f));hole.position.set(x,Math.sqrt(radius*radius-x*x-z*z),z);group.add(hole);}return group;}
- function remove(o){if(!o)return;scene.remove(o.mesh);world.removeRigidBody(o.body);}
+ function remove(o){if(!o)return;pinHandles.delete(o.collider?.handle);scene.remove(o.mesh);world.removeRigidBody(o.body);}
  function upright(p){const q=p.body.rotation(),t=p.body.translation();return !p.gutter&&1-2*(q.x*q.x+q.z*q.z)>.80&&t.y>.09&&Math.abs(t.x)<width/2+.025&&t.z<20.15;}
- function rack(){pins.forEach(remove);pins=[];for(let row=0;row<4;row++)for(let i=0;i<=row;i++){const x=(i-row/2)*.3048,z=length+row*.3048*Math.sqrt(3)/2;const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x,.171,z).setCcdEnabled(true).setLinearDamping(.08).setAngularDamping(.12));const collider=R.ColliderDesc.convexHull(hull);if(!collider)throw Error("Pin collider creation failed");world.createCollider(collider.setMass(1.55).setFriction(.32).setRestitution(.28),body);const mesh=pinMesh();scene.add(mesh);pins.push({body,mesh,x,z});}}
- function clearBall(){remove(ball);ball=null;if(preview){scene.remove(preview);preview=null;}}
+ function rack(){pins.forEach(remove);pins=[];for(let row=0;row<4;row++)for(let i=0;i<=row;i++){const x=(i-row/2)*.3048,z=length+row*.3048*Math.sqrt(3)/2;const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x,.171,z).setCcdEnabled(true).setLinearDamping(.08).setAngularDamping(.12));const collider=R.ColliderDesc.convexHull(hull);if(!collider)throw Error("Pin collider creation failed");const c=world.createCollider(collider.setMass(1.55).setFriction(.32).setRestitution(.28).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(18),body);pinHandles.add(c.handle);const mesh=pinMesh();scene.add(mesh);pins.push({body,mesh,x,z,collider:c});}}
+ function clearBall(){audio?.stop();remove(ball);ball=null;if(preview){scene.remove(preview);preview=null;}}
  function aim(position){if(!preview){preview=ballMesh();scene.add(preview);}preview.position.set(position*.00405,radius+.002,launchZ);preview.visible=true;}
  function launch(position,dx,dy,ms){clearBall();const angle=Math.max(-.09,Math.min(.09,dx/Math.max(12,dy)*.085)),speed=Math.max(4.5,Math.min(10.5,4+Math.hypot(dx,dy)/Math.max(50,ms)*5));const vx=Math.sin(angle)*speed,vz=Math.cos(angle)*speed;
   const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(position*.00405,radius+.002,launchZ).setCcdEnabled(true).setLinearDamping(.012).setAngularDamping(.02));
-  world.createCollider(R.ColliderDesc.ball(radius).setMass(6.8).setFriction(.19).setRestitution(.18),body);
+  const c=world.createCollider(R.ColliderDesc.ball(radius).setMass(6.8).setFriction(.19).setRestitution(.18).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(25),body);
   body.setLinvel({x:vx,y:0,z:vz},true);body.setAngvel({x:vz/radius,y:Math.max(-9,Math.min(9,dx/Math.max(12,dy)*12)),z:-vx/radius},true);
-  const mesh=ballMesh();scene.add(mesh);ball={body,mesh,gutter:false};
+  const mesh=ballMesh();scene.add(mesh);ball={body,mesh,collider:c,gutter:false};
  }
  function sync(o){const p=o.body.translation(),q=o.body.rotation();o.mesh.position.set(p.x,p.y,p.z);o.mesh.quaternion.set(q.x,q.y,q.z,q.w);}
- function step(){world.step();if(ball){const p=ball.body.translation();if(Math.abs(p.x)>width/2+.025&&p.y<radius-.035)ball.gutter=true;if(ball.gutter&&p.z>length-.7){clearBall();}}}
+ function step(){world.step(events);events.drainContactForceEvents(e=>{const a=e.collider1(),b=e.collider2();const isPin=h=>pinHandles.has(h);const isBall=h=>ball?.collider.handle===h;if((isPin(a)&&isPin(b))||(isPin(a)&&isBall(b))||(isPin(b)&&isBall(a))){const force=e.totalForceMagnitude();if(force>45)audio?.impact(Math.min(18,force/100));}});if(ball){const p=ball.body.translation(),v=ball.body.linvel();audio?.speed(Math.hypot(v.x,v.z));if(!ball.gutter&&Math.abs(p.x)>width/2+.025&&p.y<radius-.035){ball.gutter=true;audio?.gutter();}if(ball.gutter&&p.z>length-.7){clearBall();}}}
  function ballFinished(){if(!ball)return true;const p=ball.body.translation(),v=ball.body.linvel();return p.z>20.8||p.y<-.8||Math.hypot(v.x,v.y,v.z)<.12;}
  function count(){return pins.filter(upright).length;}
  function sweep(){const keep=[];for(const p of pins){if(upright(p)){p.body.setTranslation({x:p.x,y:.171,z:p.z},true);p.body.setRotation({x:0,y:0,z:0,w:1},true);p.body.setLinvel({x:0,y:0,z:0},true);p.body.setAngvel({x:0,y:0,z:0},true);keep.push(p);}else remove(p);}pins=keep;}
