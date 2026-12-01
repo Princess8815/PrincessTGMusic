@@ -7,7 +7,15 @@ export function playerCombatLevel(p){return combatLevel({attack:p.skills.attack.
 export function levelColor(enemy,player){const d=Math.max(-15,Math.min(15,enemy-player));return "hsl("+(60-d*4)+",85%,65%)";}
 export function validMonster(id,s){return /^[a-z0-9_]{1,40}$/.test(id)&&s&&typeof s.name==="string"&&s.name.trim().length>0&&s.name.length<=40&&APPEARANCES.includes(s.appearance)&&/^#[0-9a-f]{6}$/i.test(s.color)&&typeof s.aggressive==="boolean"&&(s.lootTable===undefined||s.lootTable===""||typeof s.lootTable==="string"&&/^[a-z0-9_]{1,40}$/.test(s.lootTable))&&Object.keys(MONSTER_EQUIPMENT_FIELDS).every(k=>s[k]===undefined||(Number.isInteger(s[k])&&s[k]>=0&&s[k]<=10000))&&Object.entries(MONSTER_FIELDS).every(([key,[,min,max]])=>Number.isInteger(s[key])&&s[key]>=min&&s[key]<=max);}
 export async function readMonsterDefaults(){const r=await fetch(new URL("../json/monsters.json",import.meta.url));if(!r.ok)throw Error("Monster catalogue unavailable");return r.json();}
-export async function readRpgCollection(name){const [{db},{collection,getDocsFromServer}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js")]);const snap=await getDocsFromServer(collection(db,name));return Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));}
+const pendingCollections=new Map();
+export async function readRpgCollection(name){
+ const [{db,auth},{collection,getDocsFromServer}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js")]);
+ const uid=auth.currentUser?.uid??"guest",key=uid+":"+name;
+ let pending=pendingCollections.get(key);
+ if(!pending){pending=getDocsFromServer(collection(db,name)).then(snap=>Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])));pendingCollections.set(key,pending);}
+ try{const value=await pending;if((auth.currentUser?.uid??"guest")!==uid)throw Error("Account changed");return structuredClone(value);}
+ finally{if(pendingCollections.get(key)===pending)pendingCollections.delete(key);}
+}
 export async function optionalRpgCollection(name){let timer;try{return await Promise.race([readRpgCollection(name),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Settings timeout")),2500);})]);}catch(e){console.warn("Using bundled RPG settings:",name,e);return {};}finally{clearTimeout(timer);}}
 export function mergeMonsters(defaults,overrides){const out={...defaults};for(const [id,v] of Object.entries(overrides))if(validMonster(id,v.stats))out[id]={...defaults[id],...v.stats};return out;}
 export async function loadMonsters(strict=false){const [defaults,overrides]=await Promise.all([readMonsterDefaults(),strict?readRpgCollection("rpgMonsters"):optionalRpgCollection("rpgMonsters")]);return mergeMonsters(defaults,overrides);}
