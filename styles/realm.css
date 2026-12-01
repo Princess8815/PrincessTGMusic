@@ -1,1 +1,29 @@
 .realm{max-width:1250px;margin:auto;padding:1rem;color:var(--text-color,inherit)}.realm header{text-align:center;padding:1.5rem;background:#243751;color:#fff;border-radius:1rem}.realm h1{font-family:Georgia,serif;font-size:clamp(2rem,5vw,3.5rem);color:#f5d58a;margin:.4rem}.realm-panel{padding:1rem;border:1px solid #8795aa66;border-radius:.7rem;margin:.7rem 0}.realm label{display:inline-flex;gap:.4rem;align-items:center;margin:.35rem;flex-wrap:wrap}.realm button,.realm input,.realm select{font:inherit;padding:.5rem;border-radius:.4rem}.realm button{cursor:pointer}.realm button:disabled{cursor:not-allowed;opacity:.5}.realm-board-wrap{overflow:auto}.realm-board{display:grid;gap:4px;min-width:max-content}.realm-tile{width:90px;height:94px;white-space:normal;font-size:.75rem!important;overflow-wrap:anywhere;border:1px solid #ffffff66;color:#fff;background:#535e53;display:flex;flex-direction:column;align-items:center;justify-content:center}.realm-tile[data-owner="0"]{background:#315f86}.realm-tile[data-owner="1"]{background:#873f49}.realm-tile.selected,.realm-card.selected{outline:3px solid #e9bf53;outline-offset:-3px}.realm-cards{display:flex;gap:.6rem;flex-wrap:wrap}.realm-card{width:145px;min-height:130px;text-align:left;border:2px solid #999;background:#25364c;color:#fff;display:flex;flex-direction:column;gap:.3rem}.realm-card[data-rarity="Uncommon"]{border-color:#52b47c}.realm-card[data-rarity="Rare"]{border-color:#5da5f6}.realm-card[data-rarity="Epic"]{border-color:#b882ed}.realm-card[data-rarity="Legendary"]{border-color:#f3c84e}.realm-card[data-rarity="Mythic"]{border-color:#fa6588}.realm-card small{font-size:.75rem}.realm [hidden]{display:none!important}.realm #realm-status{min-height:1.5em}.realm #realm-clock{font-variant-numeric:tabular-nums}
+/* The match is a viewport-sized overlay, independent of the site shell. */
+body.realm-playing{overflow:hidden!important}
+.realm #realm-match:not([hidden]){
+ position:fixed;inset:0;z-index:2147483000;box-sizing:border-box;
+ width:100%;height:100dvh;max-height:100dvh;padding:clamp(4px,1vh,10px);
+ background:#152438;color:#f0f4fb;display:grid;
+ grid-template-rows:auto auto minmax(0,1fr) auto auto auto minmax(0,clamp(70px,19dvh,155px));
+ gap:clamp(3px,.65vh,7px);overflow:hidden;font-size:clamp(10px,1.7vh,14px);
+}
+#realm-match *{box-sizing:border-box}
+#realm-match .realm-panel{padding:clamp(3px,.65vh,7px);margin:0;border-radius:5px;min-width:0;line-height:1.2}
+#realm-match button{padding:clamp(2px,.5vh,6px);font-size:inherit;line-height:1.1}
+.realm-match-top,.realm-handbar{display:flex;align-items:center;gap:6px;min-width:0;justify-content:space-between}
+.realm-handbar{justify-content:flex-start}
+#realm-log-toggle{margin-left:auto}
+#realm-match .realm-board-wrap{min-height:0;min-width:0;overflow:hidden;display:flex;justify-content:center}
+#realm-match .realm-board{width:100%;max-width:1400px;height:100%;min-width:0;grid-template-rows:repeat(5,minmax(0,1fr));gap:3px}
+#realm-match .realm-tile{width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;font-size:clamp(7px,min(1.5vh,calc(80vw / var(--realm-columns))),12px)!important;padding:2px;line-height:1.05}
+#realm-match .realm-tile strong,#realm-match .realm-tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#realm-match .realm-tile strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#realm-match .realm-tile small{font-size:.85em}
+#realm-match #realm-status{min-height:0;margin:3px 0;line-height:1.2}
+#realm-match #realm-hand{display:grid;grid-template-columns:repeat(var(--realm-hand-columns,5),minmax(0,1fr));gap:4px;min-width:0;min-height:0;overflow:hidden;align-items:stretch}
+#realm-match .realm-card{width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;gap:2px;font-size:clamp(8px,1.55vh,13px);overflow-wrap:anywhere}
+#realm-match .realm-card small{font-size:.9em}
+#realm-log-dialog{max-width:min(90vw,600px);max-height:80dvh;overflow:auto;background:#20334c;color:white;border:1px solid #899ab6;border-radius:8px}
+#realm-log-dialog::backdrop{background:#0009}
+@media(max-height:500px){#realm-match .realm-tile small{display:none}#realm-match .realm-card small{font-size:.78em}#realm-match .realm-panel{padding:3px}#realm-match #realm-status{margin:1px 0}}
