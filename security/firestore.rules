@@ -230,6 +230,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
     // Private RPG saves only; no authority over site wallets, memberships or collectibles.
+    match /bowlingLeaderboard/{uid} {
+      allow get: if true;
+      allow list: if request.query.limit != null && request.query.limit <= 50;
+      allow write: if false;
+      match /games/{gameId} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+
     match /users/{uid}/rpgSaves/{saveId} {
       function validCharacter(c) {
         return c is map && c.keys().hasAll(['name','pronouns','skin','belly','gills','eyeColor','accessoryColor','eyes','gillStyle','tail','pattern','head','face','neck','blush'])
