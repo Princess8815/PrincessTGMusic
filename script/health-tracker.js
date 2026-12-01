@@ -12,7 +12,6 @@ import {
   hasTrackedCalories,hasCompleteFoodLog,untrackedFoodCount,
   weeklyStats,monthlyStats,recentWeeks,recentMonths,lastDays,pounds,calories
 } from "./health-math.js";
-import {searchFoods} from "./health-foods.js";
 
 const $=id=>document.getElementById(id);
 const TODAY=()=>localDay();
@@ -209,67 +208,34 @@ async function saveAction(action,success){
 function renderFoodLookup(inputId,resultsId,populate=true){
   const search=$(inputId),list=$(resultsId);
   if(!search||!list)return;
-  const draw=()=>{
-    list.replaceChildren();
-    const matches=searchFoods(search.value);
-    if(!matches.length){
-      list.append(text("p","No quick estimate found. Enter your own food and label calories.","health-hint"));
-      return;
-    }
-    for(const food of matches){
-      const item=document.createElement("button");
-      item.type="button";item.className="health-food-choice";
-      item.append(
-        text("span",food.name+" · "+food.portion),
-        text("span",formatCount(food.calories)+" kcal")
-      );
-      item.title="Approximate calories. Food packaging may differ.";
-      item.addEventListener("click",()=>{
-        if(populate==="plan"){
-          $("health-plan-name").value=food.name;
-          $("health-plan-calories").value=food.calories;
-          $("health-plan-notes").value="Reference serving: "+food.portion+
-            ". Confirm calories from the packaging.";
-          chooseTab("planner");
-          $("health-plan-name").focus();
-          return;
-        }
-        if(!populate){
-          $("health-public-food-selected").textContent=food.name+" · "+food.portion+
-            " · approximately "+calories(food.calories)+". Check the food label for accuracy.";
-          return;
-        }
-        $("health-food-name").value=food.name;
-        $("health-food-calories").value=food.calories;
-        $("health-food-portion").value=food.portion;
-        $("health-food-servings").value="1";
-        updateFoodPreview();
-        chooseTab("diary");
-        $("health-food-name").focus();
-      });
-      list.append(item);
-    }
-  };
-  search.addEventListener("input",draw);
-  draw();
-  if(!populate)return; // Preserve the free offline guest lookup.
-  const controls=document.createElement("div");
-  controls.className="health-actions";
-  const lookup=document.createElement("button");
-  lookup.type="button";lookup.textContent="Search USDA database";
   const status=text("p","","health-hint");status.setAttribute("role","status");
-  const live=document.createElement("div");live.className="health-food-results";
-  controls.append(lookup);list.after(controls,status,live);
-  let version=0;
-  search.addEventListener("input",()=>{version++;live.replaceChildren();status.textContent="";lookup.disabled=false;});
-  lookup.addEventListener("click",async()=>{
-    const query=search.value.trim(),user=auth.currentUser;
-    if(!user){status.textContent="Sign in to search USDA.";return;}
-    if(query.length<2||query.length>100){status.textContent="Enter 2–100 characters.";return;}
-    const current=++version;lookup.disabled=true;live.replaceChildren();status.textContent="Searching USDA...";
+  list.before(status);
+  const live=list;
+  let version=0,timer,controller;
+  const clear=()=>{
+    version++;clearTimeout(timer);controller?.abort();
+    live.replaceChildren();status.textContent="";
+    if(!populate)$("health-public-food-selected").textContent="";
+  };
+  onAuthStateChanged(auth,clear);
+  search.addEventListener("input",()=>{
+    clear();
+    const query=search.value.trim();
+    if(query.length<2)return;
+    if(query.length>100){status.textContent="Enter at most 100 characters.";return;}
+    timer=setTimeout(()=>void lookup(query),650);
+  });
+  async function lookup(query){
+    const user=auth.currentUser;
+    if(!user){status.textContent="Sign in to search the USDA database.";return;}
+    const current=++version;
+    controller=new AbortController();
+    const signal=controller.signal;
+    status.textContent="Searching USDA...";
     try{
       const token=await user.getIdToken();
-      const response=await fetch("https://usda-food-api.transgirl1991.workers.dev/search?q="+encodeURIComponent(query),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+      if(signal.aborted||current!==version)return;
+      const response=await fetch("https://usda-food-api.transgirl1991.workers.dev/search?q="+encodeURIComponent(query),{headers:{Authorization:"Bearer "+token},cache:"no-store",signal});
       if(!response.ok)throw new Error("Search unavailable");
       const data=await response.json();
       if(current!==version||auth.currentUser?.uid!==user.uid)return;
@@ -287,7 +253,7 @@ function renderFoodLookup(inputId,resultsId,populate=true){
             const option=document.createElement("option");option.value=value;option.textContent=label;unit.append(option);
           }
           const preview=text("p","","health-hint");preview.setAttribute("role","status");
-          const use=document.createElement("button");use.type="button";use.textContent=populate==="plan"?"Fill meal plan":"Fill food entry";
+          const use=document.createElement("button");use.type="button";use.textContent=!populate?"Show portion estimate":populate==="plan"?"Fill meal plan":"Fill food entry";
           const grams=()=>Number(amount.value)*(unit.value==="oz"?28.349523125:unit.value==="serving"?food.servingGrams:1);
           const total=()=>food.kcal==null?null:Math.round(food.kcal*grams()/100*10)/10;
           const update=()=>{
@@ -299,6 +265,7 @@ function renderFoodLookup(inputId,resultsId,populate=true){
           use.addEventListener("click",()=>{
             if(auth.currentUser?.uid!==user.uid||use.disabled)return;
             const name=String(food.name||"Food").slice(0,120),portion=Number(grams().toFixed(2))+" g";
+            if(!populate){$("health-public-food-selected").textContent=name+" · "+portion+" · "+(total()===null?"Calories unknown":total()+" kcal");return;}
             if(populate==="plan"){
               $("health-plan-name").value=name;$("health-plan-calories").value=Math.round(total());$("health-plan-notes").value="USDA FDC "+food.id+" · "+portion;chooseTab("planner");$("health-plan-name").focus();
             }else{
@@ -309,9 +276,8 @@ function renderFoodLookup(inputId,resultsId,populate=true){
         });
         live.append(item);
       }
-    }catch{if(current===version)status.textContent="USDA search unavailable. Quick estimates and manual entry still work.";}
-    finally{if(current===version)lookup.disabled=false;}
-  });
+    }catch{if(current===version&&!signal.aborted)status.textContent="USDA search unavailable. Manual entry is still available.";}
+  }
 }
 function updateFoodPreview(){
   const raw=$("health-food-calories").value.trim();
