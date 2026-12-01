@@ -6,7 +6,7 @@ const actions=[
  [/^(Attack|Fight|Test attack)\b/i,"attack","⚔"],
  [/^Talk\b/i,"talk","💬"],
  [/^Harvest\b/i,"harvest","🌾"],
- [/^(Water|Refill)\b/i,"water","💧"],
+ [/^(Water|Refill|Milk)\b/i,"water","💧"],
  [/^(Plant|Till|Clear dead crop)\b/i,"plant","🌱"],
  [/^Fish\b/i,"fish","🎣"],
  [/^Cook\b/i,"cook","🔥"],
