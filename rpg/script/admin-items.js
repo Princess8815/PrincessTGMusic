@@ -1,3 +1,4 @@
+import {lazyAdminPanel} from "./admin-lazy.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {db} from "../../script/firebase.js";
 import {doc,setDoc,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -110,5 +111,5 @@ async function load(){
  try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides,stackOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides(),readRpgCollection("rpgItemStacking").catch(()=>({}))]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;baseItems=data;items=mergeStackSettings(mergeItemStats(data,statOverrides),stackOverrides);recipes=mergeRecipes(base,overrides,items);category="Equipment";subCategory="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";initBulk();renderTabs();render();}
  catch(err){if(run===epoch)clear("Could not load item recipes. Check Firestore rules.");console.error(err);}
 }
-watchStaffRole(role=>{if(role!==true)clear(role===null?"Verifying staff access…":"Administrator access required.");else if(!allowed)void load();});
-$("admin-main-tab-rpg").addEventListener("click",()=>{if(!allowed)void load();});$("rpg-item-refresh").addEventListener("click",()=>{if(!busy)void load();});search.addEventListener("input",render);filter.addEventListener("change",render);
+watchStaffRole(lazyAdminPanel("items",load,role=>clear(role===null?"Verifying staff access…":"Administrator access required.")));
+$("rpg-item-refresh").addEventListener("click",()=>{if(!busy)void load();});search.addEventListener("input",render);filter.addEventListener("change",render);
