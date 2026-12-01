@@ -6,3 +6,19 @@
 #bw-lane{background:#20283a}
 
 .bw-controls input[type=checkbox]{width:auto;min-width:20px;min-height:20px}
+
+/* Fullscreen uses a bounded grid: no page scrolling or clipped lane. */
+html.bw-fullscreen-active,html.bw-fullscreen-active body{overflow:hidden!important}
+.bw-main:fullscreen{position:fixed;inset:0;margin:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;overflow:hidden!important;display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;padding:8px;box-sizing:border-box}
+.bw-main:fullscreen .bw-layout{min-height:0;min-width:0;height:100%;grid-template-columns:minmax(0,1fr) minmax(160px,230px);align-items:stretch;overflow:hidden}
+.bw-main:fullscreen .bw-lane-card{min-height:0;min-width:0;height:100%;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;overflow:hidden;padding:6px}
+.bw-main:fullscreen #bw-lane{width:100%;height:100%;min-height:0;max-height:100%;max-width:100%;aspect-ratio:auto;object-fit:contain}
+.bw-main:fullscreen .bw-controls{min-height:0;max-height:100%;align-self:start;box-sizing:border-box;gap:6px;padding:8px;font-size:clamp(11px,2vh,16px);overflow:hidden}
+.bw-main:fullscreen .bw-controls h3,.bw-main:fullscreen .bw-controls h3+p{display:none}
+.bw-main:fullscreen .bw-controls h2{margin:0;font-size:1em}
+.bw-main:fullscreen .bw-controls select,.bw-main:fullscreen .bw-controls button{padding:5px}
+.bw-main:fullscreen .bw-scroll{overflow:hidden}
+.bw-main:fullscreen .bw-score table{min-width:0}
+.bw-main:fullscreen .bw-score th,.bw-main:fullscreen .bw-score td{padding:2px;font-size:clamp(10px,1.8vh,14px)}
+@media(max-height:480px){.bw-main:fullscreen #bw-help,.bw-main:fullscreen .bw-controls h2{display:none}}
+@media(max-width:560px) and (orientation:portrait){.bw-main:fullscreen .bw-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.bw-main:fullscreen .bw-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.bw-main:fullscreen .bw-controls h2,.bw-main:fullscreen #bw-help{display:none}.bw-main:fullscreen .bw-controls label{align-items:center}}
