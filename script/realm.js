@@ -1,7 +1,8 @@
+import {collectibleCard} from "./realm-collectibles.mjs";
 import {CARDS,BY_ID} from "./realm-cards.js";
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
-import {doc,getDocFromServer,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import {doc,getDocFromServer,runTransaction,serverTimestamp,collection,getDocsFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {LEAGUES,UPGRADE_KEYS,emptyProgress,enemyCastle,upgradeCost,ownedCards,validDeck,reward} from "./realm-campaign.js";
 import {cardArt} from "./realm-art.js";
 import {createGame,beginTurn,endTurn,play,move,assign,repair,demolish,discard,overHand,capacity,botTurn,RES,RULES,checkWin,placementError,makeDeck} from "./realm-engine.js";
@@ -13,7 +14,7 @@ const starterRef=uid=>doc(db,"users",uid,"realmSettings","starter");
 function syncStarter(){ $("style").disabled=!starterReady||starterBusy||starter!==null; $("start").disabled=!starterReady||starterBusy; if(starter!==null)$("style").value=String(starter); }
 const status=s=>{$("status").textContent=s;};
 const node=(tag,text)=>{let n=document.createElement(tag);n.textContent=text;return n;};
-function card(id,index=-1){let c=BY_ID[id],n=node("button","");n.type="button";n.className="realm-card ptg-theme-exempt"+(index===hand&&index>=0?" selected":"");n.dataset.rarity=c.rarity;n.dataset.cardType=c.type;const meta=node("small",c.id+" · "+c.rarity+" · "+c.type);meta.className="realm-card-meta";const title=node("strong",c.name);title.className="realm-card-title";const art=node("div","");art.className="realm-card-art";art.innerHTML=cardArt(c);n.append(title,art,meta);
+function card(id,index=-1){let c=BY_ID[id],n=node("button","");n.type="button";n.className="realm-card ptg-theme-exempt"+(index===hand&&index>=0?" selected":"");n.dataset.rarity=c.rarity;n.dataset.cardType=c.type;const meta=node("small",c.id+" · "+c.rarity+" · "+c.type);meta.className="realm-card-meta";const title=node("strong",c.name);title.className="realm-card-title";const art=node("div","");art.className="realm-card-art";if(c.image&&/^data:image\/(webp|png|jpeg);base64,/.test(c.image)){const img=node("img","");img.src=c.image;img.alt=c.name;img.style.cssText="width:100%;height:100%;object-fit:contain";art.append(img);}else art.innerHTML=cardArt(c);n.append(title,art,meta);
  if(c.type==="unit")n.append(node("span","Food "+c.food+" · upkeep "+c.upkeep),node("span","HP "+c.hp+" · ATK "+c.attack+" · DEF "+c.defense+" · range "+c.range),node("small",c.traits.join(", ")+(c.requires?" · Requires "+BY_ID[c.requires].name:"")));
  if(c.type==="building")n.append(node("span",c.effect+" · "+(c.resource||"")),node("small",Object.entries(c.levels[0].cost).filter(x=>x[1]).map(x=>x.join(" ")).join(" · ")),node("small","Build "+c.levels[0].time+" turn(s)"));
  if(c.type==="resource")n.append(node("span",c.effect),node("small",Object.entries(c.amounts).filter(x=>x[1]).map(x=>x.join(" ")).join(" · ")));
@@ -68,16 +69,16 @@ onAuthStateChanged(auth,async user=>{
  $("starter-status").textContent="Loading your starter deck...";
  try{const snap=await getDocFromServer(starterRef(user.uid));if(epoch!==starterEpoch)return;
   if(snap.exists()){const value=snap.data().style;if(![0,1,2].includes(value))throw Error("Invalid starter");starter=value;}
-  starterReady=true;loadProgress(user.uid);drawCampaign();$("starter-status").textContent=starter===null?"Choose carefully: your starter deck is permanent.":"Permanent starter: "+$("style").options[starter].textContent;
+  loadProgress(user.uid);await loadAccountCards(user.uid,epoch);if(epoch!==starterEpoch)return;starterReady=true;drawCampaign();$("starter-status").textContent=starter===null?"Choose carefully: your starter deck is permanent.":"Permanent starter: "+$("style").options[starter].textContent;
  }catch(e){if(epoch===starterEpoch)$("starter-status").textContent="Could not load starter deck. Verify Firestore rules and refresh.";}
  finally{if(epoch===starterEpoch)syncStarter();}
 });
 
 function loadProgress(uid){
  progress=emptyProgress();
- try{const saved=JSON.parse(localStorage.getItem("realm-arena-v1:"+uid)||"null");if(saved&&Array.isArray(saved.loot)&&saved.bank&&saved.levels)progress={...progress,...saved};}catch{}
+ try{const saved=JSON.parse(localStorage.getItem("realm-arena-v1:"+uid)||"null");if(saved&&Array.isArray(saved.loot)&&saved.bank&&saved.levels)progress={...progress,...saved,accountCards:[]};}catch{}
 }
-function saveProgress(){if(auth.currentUser&&progress)try{localStorage.setItem("realm-arena-v1:"+auth.currentUser.uid,JSON.stringify(progress));}catch{$("campaign-status").textContent="Local save unavailable.";} }
+function saveProgress(){if(auth.currentUser&&progress)try{localStorage.setItem("realm-arena-v1:"+auth.currentUser.uid,JSON.stringify({...progress,accountCards:[]}));}catch{$("campaign-status").textContent="Local save unavailable.";} }
 function drawCampaign(){
  const ready=starterReady&&!!progress;
  $("show-owned").disabled=!ready||starter===null;
@@ -99,3 +100,15 @@ function unlockAudio(){try{const Ctx=window.AudioContext||window.webkitAudioCont
 function playResultSound(win){try{if(!resultAudio||resultAudio.state!=="running")return;const ctx=resultAudio,t=ctx.currentTime+.03;const notes=win?[392,523.25,659.25,783.99]:[392,329.63,261.63,196];notes.forEach((f,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain(),start=t+i*.18,duration=i===3?.55:.22;osc.type="triangle";osc.frequency.value=f;gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(.09,start+.025);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(ctx.destination);osc.start(start);osc.stop(start+duration+.02);});}catch{}}
 function showResult(win,detail){const banner=$("result-banner");banner.dataset.result=win?"win":"loss";$("result-symbol").textContent=win?"♛":"♜";$("result-title").textContent=win?"Victory!":"Defeat!";$("result-text").textContent=detail||(win?"Your kingdom stands triumphant.":"Regroup your forces and try again.");banner.hidden=false;playResultSound(win);$("result-close").focus();}
 $("result-close").onclick=()=>{$("result-banner").hidden=true;};
+
+async function loadAccountCards(uid,epoch){
+ const groups=["axolotls","starlightCollectibles","trophies","medals","diplomas","realmPackReceipts"];
+ const results=await Promise.all(groups.map(async group=>({group,snap:await getDocsFromServer(collection(db,"users",uid,group))})));
+ if(epoch!==starterEpoch)return;
+ const ids=[];
+ for(const {group,snap} of results)for(const d of snap.docs){
+  if(group==="realmPackReceipts"){for(const id of d.data().cards||[])if(BY_ID[id]&&!BY_ID[id].exclusive)ids.push(id);continue;}
+  const c=collectibleCard(group,d.id,d.data());if(!BY_ID[c.id])BY_ID[c.id]=c;ids.push(c.id);
+ }
+ progress.accountCards=ids;
+}
