@@ -71,6 +71,7 @@ export class VillageGame {
     this.retry=document.getElementById("retry-game");
     this.terrain=document.getElementById("terrain-label");
     this.coordinates=document.getElementById("rpg-coordinates");
+    this.tileCoordinateHud=document.getElementById("rpg-tile-coordinates");
     this.location=document.getElementById("map-name");
     this.vitals=new VitalsHUD();this.calendarHUD=new CalendarHUD();
     this.buildingHours=defaultHours();watchBuildingHours(hours=>{this.buildingHours=hours;}).catch(e=>console.warn("Building hours unavailable",e));
@@ -425,8 +426,9 @@ export class VillageGame {
     this.player.elevation=scene.elevationAt?.(Math.floor(this.player.x/scene.tileSize),Math.floor(this.player.y/scene.tileSize))??scene.elevation??0;
     const coords=`X: ${a?.x??Math.floor(this.player.x/scene.tileSize)} · Y: ${Math.round(this.player.elevation*10)/10} · Z: ${a?.y??Math.floor(this.player.y/scene.tileSize)}`+(a?"":" (local)");
     const tile=tileCoordinates(Math.floor(this.player.x/scene.tileSize),Math.floor(this.player.y/scene.tileSize),this.player.mapId);
-    const display=coords+(tile?" · Tile X: "+tile.tileX+" · Tile Z: "+tile.tileZ:"");
-    if(this.coordinates.textContent!==display)this.coordinates.textContent=display;
+    const tileText=tile?"Tile X: "+tile.tileX+" · Tile Z: "+tile.tileZ:"Tile X: -- · Tile Z: --";
+    if(this.coordinates.textContent!==coords)this.coordinates.textContent=coords;
+    if(this.tileCoordinateHud&&this.tileCoordinateHud.textContent!==tileText)this.tileCoordinateHud.textContent=tileText;
     const object=nearestObject(this.scene,this.player);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
