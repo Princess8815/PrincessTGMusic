@@ -1,5 +1,19 @@
 # Axolotl RPG changelog
 
+## Alpha 0.2.1
+
+### Clover Farm and improvements
+
+- Added Clover Farm in Fernwood, west of Willowfin Farm, with an enterable farmhouse and walkable, non-harvestable turnip, carrot, tomato and pumpkin fields.
+- Added a separate cow barn and chicken coop. Chickens are level 1 and drop raw chicken, bones and feathers; cows drop raw beef and bones.
+- Use an empty bucket near a living cow to obtain a bucket of milk.
+- Added individual tile coordinates to the location HUD, maps and admin placement editor for precise building placement.
+- Reduced default skill XP requirements by approximately 20% while preserving unlocks through level 120.
+- Reduced unnecessary Firestore reads by loading RPG admin editors on demand and combining concurrent identical requests.
+
+<details>
+<summary>Alpha 0.2.0 · Previous release</summary>
+
 ## Alpha 0.2.0
 
 Compared with Alpha 0.01 on main (base 6b2497d).
@@ -34,3 +48,5 @@ Compared with Alpha 0.01 on main (base 6b2497d).
 ### Alpha testing notes
 
 Live trading requires the RPG exchange Firebase Functions and Firestore composite indexes. Terrain, trading and save behavior remain subject to alpha testing.
+
+</details>
