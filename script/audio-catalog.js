@@ -1,4 +1,5 @@
 // Keep legacy audio keys stable for playlists and ordering.
+import {registerPhoenixTrack} from "./phoenix-listener.js";
 const localIndex=new URL("../audioPlayer/audio/index.json",import.meta.url);
 const urls=new Map();
 let pending=null, cached=null, checked=0;
@@ -7,7 +8,8 @@ function restore(){try{const v=JSON.parse(sessionStorage.getItem(CACHE_KEY)||"nu
 const valid=p=>typeof p==="string"&&/^audio\/[^/\\]+\.mp3$/i.test(p)&&!p.includes("..");
 export function audioLink(path){
   if(!valid(path))return null;
-  return urls.get(path)||new URL("../audioPlayer/"+path.split("/").map(encodeURIComponent).join("/"),import.meta.url).href;
+  const url=urls.get(path)||new URL("../audioPlayer/"+path.split("/").map(encodeURIComponent).join("/"),import.meta.url).href;
+  registerPhoenixTrack(url,path);return url;
 }
 export async function getAudioIndex({refresh=false}={}){
   const {usingLocalFirebaseEmulators}=await import("./firebase.js");
