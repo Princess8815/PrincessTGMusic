@@ -1,3 +1,4 @@
+import {lazyAdminPanel} from "./admin-lazy.js";
 import { verifyStaff,watchStaffRole } from "../../script/staff-auth.js";
 import { db } from "../../script/firebase.js";
 import { doc,writeBatch,serverTimestamp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -35,8 +36,8 @@ async function load(){
     baseline=mergeSkillSettings(overrides);draft=structuredClone(baseline);allowed=true;content.hidden=false;status.textContent="";render();
   }catch(e){if(run===generation)deny("Could not load skill settings. Check deployed Firestore rules.");console.error(e);}
 }
-watchStaffRole(role=>{if(role!==true){deny(role===null?"Verifying staff access…":"Administrator access required.");return;}if(!allowed)void load();});
-$("admin-main-tab-rpg").addEventListener("click",()=>{if(!allowed)void load();});
+watchStaffRole(lazyAdminPanel("skills",load,role=>deny(role===null?"Verifying staff access…":"Administrator access required.")));
+
 $("rpg-skill-refresh").addEventListener("click",()=>{if(!busy)void load();});
 $("rpg-skill-defaults").addEventListener("click",()=>{if(allowed&&!busy){draft=defaultSkillSettings();render();}});
 $("rpg-skill-form").addEventListener("submit",async event=>{
