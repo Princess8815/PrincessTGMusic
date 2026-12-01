@@ -1,3 +1,4 @@
+import {registerPhoenixTrack} from "../../script/phoenix-listener.js";
 import {publicError} from "../../script/site-errors.js";
 import {songAlbums} from "../../script/song-albums.js";
 import {db} from "../../script/firebase.js";
@@ -33,7 +34,7 @@ async function playTrack(track,auto=true,remember=true){
     refreshNowPlaying(track);
     return;
   }
-  const link=audioLink(track.audioKey);
+  const link=audioLink(track.audioKey);registerPhoenixTrack(link,track.title);
   if(!link) return;
   if(remember && currentId && currentId!==track.id) history.push(currentId);
   currentId=track.id;

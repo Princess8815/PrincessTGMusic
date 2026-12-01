@@ -1,3 +1,4 @@
+import {registerPhoenixTrack} from "./phoenix-listener.js";
 import {publicError} from "./site-errors.js";
 import {auth} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
@@ -43,7 +44,7 @@ function stopAudio(){
 }
 async function playKey(key){
   if(!audioPaths.includes(key)){status("No on-site audio for this song. Open its details instead.");return;}
-  const url=audioLink(key);
+  const url=audioLink(key);registerPhoenixTrack(url,songEntry(key).title);
   if(!url)return;
   currentKey=key;
   if(audio.src!==url){audio.src=url;audio.load();}

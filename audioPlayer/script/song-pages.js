@@ -1,3 +1,4 @@
+import {registerPhoenixTrack} from "../../script/phoenix-listener.js";
 import {publicError} from "../../script/site-errors.js";
 import {songAlbums} from "../../script/song-albums.js";
 
@@ -125,6 +126,7 @@ async function setupAudio(song) {
     );
 
     player.src = audioLink(cleanPath);
+    registerPhoenixTrack(player.src,song.title);
 
     audioSection.hidden = false;
 
