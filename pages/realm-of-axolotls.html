@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Realm of Axolotls | PrincessTG Creations</title>
+<link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
+<link rel="stylesheet" href="../styles/auth.css">
+<link rel="stylesheet" href="../styles/realm.css">
+<script type="module" src="../script/site-shell.js"></script>
+<script type="module" src="../script/auth.js"></script>
+<script type="module" src="../script/realm.js"></script>
+</head>
+<body>
+<div id="auth-container"></div>
+<main class="realm">
+<header><p>Founding Collection · Alpha 0.01</p><h1>Realm of Axolotls</h1><p>Build your kingdom. Command your creatures. Conquer your realm.</p></header>
+<section class="realm-panel">
+<label>Columns <input id="realm-width" type="number" min="3" max="15" value="5"></label>
+<label>Bot difficulty <input id="realm-difficulty" type="number" min="1" max="20" value="1"></label>
+<label>Starter deck <select id="realm-style"><option value="0">Emerald Kingdom</option><option value="1" selected>Axolotl Legion</option><option value="2">Arcane Dominion</option></select></label>
+<label>Victory <select id="realm-mode"><option value="conquest">Conquest</option><option value="domination">Domination</option><option value="economy">Economic supremacy</option><option value="hill">King of the hill</option><option value="siege">Siege</option><option value="annihilation">Annihilation</option></select></label>
+<button id="realm-start">New practice battle</button>
+<button id="realm-show-cards">Browse catalogue</button>
+</section>
+<section id="realm-catalogue" class="realm-panel" hidden><label>Find card <input id="realm-filter" type="search"></label><div id="realm-cards" class="realm-cards"></div></section>
+<section id="realm-match" hidden>
+<div id="realm-enemy" class="realm-panel"></div>
+<div class="realm-board-wrap"><div id="realm-board" class="realm-board"></div></div>
+<div id="realm-player" class="realm-panel"></div>
+<div class="realm-panel"><strong id="realm-turn"></strong> <span id="realm-clock"></span><p id="realm-status" role="status"></p><button id="realm-end">End turn</button> <button id="realm-move">Advance selected unit</button> <button id="realm-assign">Assign selected worker</button> <button id="realm-repair">Repair selected building</button> <button id="realm-demolish">Demolish selected building</button> <button id="realm-discard">Discard selected card</button></div>
+<h2>Your hand</h2><div id="realm-hand" class="realm-cards"></div>
+<details><summary>Battle log</summary><ol id="realm-log"></ol></details>
+</section>
+<details class="realm-panel"><summary>How to play</summary><p>Select a card and then an empty owned tile to deploy it. Resource cards play immediately. Select a unit and Advance to move forward. Select a worker, then Assign, then an adjacent building. Select a matching building card and its existing tile to upgrade. Discard down to hand capacity before playing. Stationary units attack automatically at turn end. Units need food each turn.</p><p>Practice alpha: all starter decks are available to try; no purchases, rewards or ownership changes.</p></details>
+</main>
+</body>
+</html>
