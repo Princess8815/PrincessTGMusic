@@ -122,3 +122,32 @@ body.realm-playing #realm-match button.realm-tile.realm-valid-placement{outline:
 #realm-owned-cards p{font-size:.8rem;margin:4px}
 #realm-owned-cards>div>button:not(.realm-card){margin:2px;min-width:32px}
 @media(max-width:600px){.realm-league{grid-template-columns:repeat(4,minmax(0,1fr));margin:0!important}.realm-league strong{grid-column:1/-1}.realm-league button{padding:5px}}
+
+/* Campaign atlas and illustrated town. */
+#realm-leagues{display:grid;grid-template-rows:repeat(5,1fr);gap:0;aspect-ratio:5/3;padding:0 11% 9%;background:#d6ca98 url("../assets/realm/league-map.svg") center/100% 100% no-repeat;border:3px double #8b7049;border-radius:12px;overflow:hidden}
+#realm-leagues .realm-league{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;align-items:center;margin:0!important;padding:0;border:0;background:none;gap:0}
+#realm-leagues .realm-region-label{position:absolute;top:3%;left:0;grid-column:auto;color:#382d20!important;font:bold clamp(10px,1.5vw,18px) Georgia,serif;text-shadow:0 1px #f5e8bd;letter-spacing:.05em}
+#realm-leagues button.realm-map-node{width:clamp(34px,6vw,70px);aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:3px double #927344!important;border-radius:50%;background:linear-gradient(#f7e6b6,#d1b377)!important;color:#493921!important;box-shadow:0 4px 8px #382b2255;min-height:0;padding:2px;font-size:clamp(10px,1.3vw,16px)}
+#realm-leagues .realm-map-node span{font-size:1.3em;color:inherit!important}
+#realm-leagues .realm-map-node strong{color:inherit!important}
+#realm-leagues .realm-map-node[data-state="cleared"]{background:#476d46!important;color:#fff2c9!important}
+#realm-leagues .realm-map-node[data-state="available"]{background:#f4ce72!important;box-shadow:0 0 0 5px #ffdb7766,0 3px 9px #604a30}
+#realm-leagues .realm-map-node:disabled{background:#746e60!important;color:#e5d9bd!important;opacity:.85}
+#realm-upgrades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,2vw,25px);padding:clamp(8px,2vw,25px);background:#769064 url("../assets/realm/town-map.svg") center/100% 100% no-repeat;border:3px double #baa16d;border-radius:12px}
+#realm-upgrades button.realm-town-lot{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:7px;border:2px solid #b79a64!important;border-radius:8px;background:linear-gradient(#eee0ba,#cdb581)!important;color:#392e21!important;box-shadow:0 5px 10px #26352280;font-size:clamp(10px,1.3vw,15px)}
+#realm-upgrades .realm-town-lot:disabled{opacity:1;filter:saturate(.65)}
+#realm-upgrades .realm-town-lot strong,#realm-upgrades .realm-town-lot span,#realm-upgrades .realm-town-lot small{color:inherit!important}
+#realm-upgrades .realm-town-lot small{font-size:.75em}
+.realm-town-art{width:100%;aspect-ratio:16/8;overflow:hidden;border:1px solid #987a48;border-radius:5px}
+.realm-town-art svg{display:block;width:100%;height:100%}
+#realm-result-banner[hidden]{display:none!important}
+#realm-result-banner{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:#08171099;padding:12px}
+#realm-result-banner .realm-result-inner{width:min(85vw,580px);text-align:center;padding:clamp(16px,4vh,40px);color:#fff5d7;border:4px double #d5bd7e;border-radius:12px;box-shadow:0 14px 55px #0009;animation:realm-result-in .35s ease-out;background:linear-gradient(135deg,#295e39,#123921)}
+#realm-result-banner[data-result="loss"] .realm-result-inner{background:linear-gradient(135deg,#9a3939,#501b22)}
+#realm-result-symbol{display:block;font-size:clamp(30px,7vh,65px);color:#f0d391!important}
+#realm-result-title{font: bold clamp(28px,6vh,58px) Georgia,serif;color:#fff5d7!important;margin:5px}
+#realm-result-text{color:#fff5d7!important;line-height:1.5}
+#realm-result-close{margin-top:10px;min-width:100px}
+@keyframes realm-result-in{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+@media(max-width:600px){#realm-leagues{aspect-ratio:1/1;padding:0 5% 9%}#realm-leagues .realm-region-label{top:0}#realm-upgrades{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){#realm-result-banner .realm-result-inner{animation:none}}
