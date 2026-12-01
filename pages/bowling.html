@@ -12,20 +12,20 @@
 <section class="bw-card bw-score"><div class="bw-score-head"><h2>Scorecard</h2><strong id="bw-total">Score: 0</strong><span id="bw-best">Personal best: 0</span></div><div class="bw-scroll"><table id="bw-frames" aria-label="Ten-frame bowling scorecard"></table></div></section>
 <div class="bw-layout">
 <section class="bw-card bw-lane-card">
-<div class="bw-toolbar"><strong id="bw-turn">Frame 1 · Ball 1</strong><span id="bw-mode">Position mode</span></div>
-<canvas id="bw-lane" class="ptg-theme-exempt" width="480" height="700" tabindex="0" aria-label="Bowling lane. Arrow keys aim, space switches position and curve, Enter throws."></canvas>
+<div class="bw-toolbar"><strong id="bw-turn">Frame 1 · Ball 1</strong><span id="bw-mode">Adjust position</span></div>
+<canvas id="bw-lane" class="ptg-theme-exempt" width="480" height="700" tabindex="0" aria-label="Bowling lane. Arrow keys aim, space locks position, then curve, then unlocks aim, Enter throws."></canvas>
 <p id="bw-status" role="status" aria-live="polite">Aim your ball, then throw!</p>
 </section>
 <aside class="bw-card bw-controls">
 <h2>Controls</h2>
 <label for="bw-device">Throwing method</label><select id="bw-device"><option value="mouse">Mouse (click and flick)</option><option value="trackpad">Trackpad (two-finger swipe)</option><option value="keyboard">Keyboard</option><option value="touch">Touchscreen (swipe)</option></select>
 <p id="bw-help"></p>
-<button id="bw-switch" type="button">Switch to curve (Space)</button>
+<button id="bw-switch" type="button">Lock position (Space)</button>
 <label for="bw-position">Ball position <output id="bw-position-value">0</output></label><input id="bw-position" type="range" min="-100" max="100" value="0">
 <label for="bw-curve">Curve <output id="bw-curve-value">0</output></label><input id="bw-curve" type="range" min="-100" max="100" value="0">
 <label for="bw-power">Keyboard / button power <output id="bw-power-value">70%</output></label><input id="bw-power" type="range" min="25" max="100" value="70">
 <button id="bw-roll" type="button">Throw ball (Enter)</button>
 <button id="bw-reset" type="button">New game</button>
-<h3>How to bowl</h3><p>Left/right arrows adjust position or curve. Up/down arrows adjust power. Space toggles aiming mode. Negative curve bends left; positive bends right. Knock down all ten pins for a strike or clear the remainder for a spare.</p>
+<h3>How to bowl</h3><p>Left/right arrows adjust position or curve. Up/down arrows adjust power. Space locks position, then locks curve, then unlocks aiming again. Both stay locked while you prepare your throw. Negative curve bends left; positive bends right. Knock down all ten pins for a strike or clear the remainder for a spare.</p>
 </aside></div>
 </main></body></html>
