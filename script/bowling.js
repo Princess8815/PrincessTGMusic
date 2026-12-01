@@ -1,7 +1,7 @@
 import {clamp,scoreFrames,nextRoll,rack,trajectory,rollSymbols} from "./bowling-core.mjs";
 const $=id=>document.getElementById("bw-"+id),canvas=$("lane"),ctx=canvas.getContext("2d");
 let frames,frame,pins,position=0,curve=0,power=70,mode="position",phase="aim",ball=null,gesture=null,swipe=null,last=0,settle=0,initial=10;
-let best=0;try{best=Number(localStorage.getItem("ptg-bowling-best"))||0;}catch{}
+let wheelLockUntil=0;let best=0;try{best=Number(localStorage.getItem("ptg-bowling-best"))||0;}catch{}
 const device=()=>$("device").value;
 const help={mouse:"Move the pointer to aim. Click and hold on the lower lane, flick upward, then release to throw. Your flick controls speed.",trackpad:"Move the pointer to aim, then two-finger swipe upward over the lane to throw. No clicking or dragging required.",keyboard:"Use arrow keys to aim and set power, Space to switch aiming mode, and Enter to throw.",touch:"Use the sliders to aim, then swipe upward on the lane to throw."};
 function reset(){frames=Array.from({length:10},()=>[]);frame=0;pins=rack();position=0;curve=0;power=70;mode="position";phase="aim";ball=null;gesture=null;swipe=null;settle=0;$("status").textContent="Aim your ball, then throw!";update();}
@@ -51,11 +51,11 @@ function draw(){
 }
 function tick(now){let dt=Math.min(.05,(now-last)/1000||.016);last=now;while(dt>0){const step=Math.min(dt,1/120);simulate(step);dt-=step;}draw();requestAnimationFrame(tick);}
 function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*480/r.width,y:(e.clientY-r.top)*700/r.height};}
-canvas.addEventListener("pointermove",e=>{if(phase!=="aim")return;if(gesture)return;if(device()==="mouse"||device()==="trackpad"){const p=point(e);aim((p.x-240)/1.12);}});
-canvas.addEventListener("pointerdown",e=>{if(phase!=="aim"||!["mouse","touch"].includes(device())||e.button!==0)return;const p=point(e);if(p.y<500)return;gesture={...p,time:performance.now(),id:e.pointerId};canvas.setPointerCapture(e.pointerId);e.preventDefault();});
+canvas.addEventListener("pointermove",e=>{if(phase!=="aim")return;if(gesture||e.buttons)return;if(device()==="mouse"||device()==="trackpad"){const p=point(e);aim((p.x-240)/1.12);}});
+canvas.addEventListener("pointerdown",e=>{if(phase!=="aim"||!["mouse","touch"].includes(device())||e.button!==0)return;const p=point(e);if(p.y<500)return;canvas.focus();gesture={...p,time:performance.now(),id:e.pointerId};canvas.setPointerCapture(e.pointerId);e.preventDefault();});
 canvas.addEventListener("pointerup",e=>{if(!gesture||gesture.id!==e.pointerId)return;const p=point(e),g=gesture;gesture=null;const dy=g.y-p.y,ms=Math.max(40,performance.now()-g.time);if(dy<18){$("status").textContent="Flick upward to throw.";return;}launch(clamp(25+dy/ms*80,25,100));});
 canvas.addEventListener("pointercancel",()=>{gesture=null;});
-canvas.addEventListener("wheel",e=>{if(device()!=="trackpad")return;e.preventDefault();if(phase!=="aim"||e.ctrlKey)return;const now=performance.now(),scale=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
+canvas.addEventListener("wheel",e=>{if(device()!=="trackpad")return;e.preventDefault();const now=performance.now();if(phase!=="aim"||e.ctrlKey){wheelLockUntil=now+220;return;}if(now<wheelLockUntil){wheelLockUntil=now+220;return;}const scale=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
  if(!swipe||now-swipe.last>180)swipe={sum:0,start:now,last:now};swipe.last=now;swipe.sum+=-e.deltaY*scale;
  if(swipe.sum>65){const strength=clamp(30+swipe.sum/Math.max(35,now-swipe.start)*50,25,100);launch(strength);}
 },{passive:false});
