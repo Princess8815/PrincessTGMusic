@@ -1,3 +1,4 @@
+import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {areaInfo,areaCoordinateLabel,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
 import {toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y,globalLodestone} from "./expedition.js";
 import {questEntries,QUEST_COLORS} from "./quest-log.js";
@@ -36,7 +37,7 @@ export class DetailedWorldMap{
  }
  point(e){const r=this.canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*this.canvas.width/r.width,y:(e.clientY-r.top)*this.canvas.height/r.height};}
  scale(f,p={x:this.canvas.width/2,y:this.canvas.height/2}){const old=this.s||1,zoom=clamp(this.zoom*f,1,96),ratio=zoom/this.zoom;this.cx+=(p.x-this.canvas.width/2)/old*(1-1/ratio);this.cy+=(p.y-this.canvas.height/2)/old*(1-1/ratio);this.zoom=zoom;this.draw();}
- select(p){const near=this.hits.filter(h=>Math.hypot(h.px-p.x,h.py-p.y)<13).sort((a,b)=>Math.hypot(a.px-p.x,a.py-p.y)-Math.hypot(b.px-p.x,b.py-p.y))[0];if(near){this.hud.selection.textContent=near.name+" · "+areaCoordinateLabel({x:Math.floor(near.x),y:Math.floor(near.y)})+(near.detail?" · "+near.detail:"");return;}const x=Math.floor(this.cx+(p.x-this.canvas.width/2)/this.s),y=Math.floor(this.cy+(p.y-this.canvas.height/2)/this.s),a=areaInfo(x,y);if(a)this.hud.selection.textContent=a.name+" · "+areaCoordinateLabel(a)+" · "+(access(a,this.hud.game.player)||"Open");}
+ select(p){const near=this.hits.filter(h=>Math.hypot(h.px-p.x,h.py-p.y)<13).sort((a,b)=>Math.hypot(a.px-p.x,a.py-p.y)-Math.hypot(b.px-p.x,b.py-p.y))[0];if(near){this.hud.selection.textContent=near.name+" · "+areaCoordinateLabel({x:Math.floor(near.x),y:Math.floor(near.y)})+(near.detail?" · "+near.detail:"");return;}const x=Math.floor(this.cx+(p.x-this.canvas.width/2)/this.s),y=Math.floor(this.cy+(p.y-this.canvas.height/2)/this.s),a=areaInfo(x,y);if(a){const gx=Math.floor(fromAtlasAxis((this.cx+(p.x-this.canvas.width/2)/this.s)*CHUNK,HOME_X)),gz=Math.floor(fromAtlasAxis((this.cy+(p.y-this.canvas.height/2)/this.s)*CHUNK,HOME_Y));this.hud.selection.textContent=a.name+" · "+areaCoordinateLabel(a)+" · "+tileCoordinateLabel(tileCoordinates(gx,gz))+" · "+(access(a,this.hud.game.player)||"Open");}}
  draw(){
  const g=this.hud.game,w=g.world,c=this.canvas,ctx=c.getContext("2d");const W=Math.max(280,Math.floor(this.stage.clientWidth-4)),H=Math.max(220,Math.min(650,Math.floor(window.innerHeight*.61)));c.width=W;c.height=H;this.s=Math.min(W,H)/SIZE*this.zoom;const s=this.s;
  this.cx=clamp(this.cx,Math.min(48,W/2/s),Math.max(48,96-W/2/s));this.cy=clamp(this.cy,Math.min(48,H/2/s),Math.max(48,96-H/2/s));const left=this.cx-W/2/s,top=this.cy-H/2/s,X=x=>(x-left)*s,Y=y=>(y-top)*s;
