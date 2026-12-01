@@ -1,6 +1,6 @@
 import {addNorthernCity} from "./northern-city.js";
 import {undergroundMine} from "./mine-sites.js";
-import {addCloverFarm,cloverInterior,CROP_TILES} from "./clover-farm.js";
+import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js";
@@ -25,7 +25,7 @@ import { loadTreeTypes } from "./tree-config.js";
 import { initializeTrees } from "./tree-system.js";
 // World coordinates are pixels; JSON positions are tile indices.
 export const TERRAIN = {
- ...Object.fromEntries(Object.entries(CROP_TILES).map(([tile,name])=>[tile,{name:"Private "+name+" crop",solid:true,speed:0} ])),
+ ...Object.fromEntries(Object.entries(CROP_TILES).map(([tile,name])=>[tile,{name:"Private "+name+" crop",solid:false,speed:1} ])),
  ":":{name:"Mine floor",solid:false,speed:1},"=":{name:"Minecart track",solid:false,speed:1},
  "^":{name:"Cliff",solid:true,speed:0},"|":{name:"Stone wall",solid:true,speed:0},"!":{name:"Locked gate",solid:true,speed:0},"?":{name:"Membership gate",solid:false,speed:1},"@":{name:"Sand",solid:false,speed:.9},"~":{name:"Snow",solid:false,speed:.85},"%":{name:"Marsh",solid:false,speed:.75},
   "#": { name:"Interior wall",solid:true,speed:0 },
@@ -132,7 +132,7 @@ export async function loadWorld({placements=true}={}) {
   const [monsters,placementDocs,lootTables]=await Promise.all([loadMonsters(),placements?optionalRpgCollection("rpgAreaPlacements"):Promise.resolve({}),loadLootTables(world.items)]);world.monsters=monsters;world.lootTables=lootTables;[world.life,world.geography]=await Promise.all([loadLife(world.items),loadGeography(world)]);
   for(const crop of Object.values(world.life.crop)){world.shopStock[crop.id+"_seed"].price=crop.seedPrice;world.items[crop.id].sellPrice=crop.sell;}
   applySeedInfo(world.items,world.life.crop);
-  addCloverFarm(world);world.interiors["clover-farmhouse"]=cloverInterior(world);
+  addCloverFarm(world);world.interiors["clover-farmhouse"]=cloverInterior(world);Object.assign(world.interiors,cloverAnimalInteriors(world));
   if(placements)applyPlacements(world,placementDocs);world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
   // Move blocking signs and NPCs off roads onto nearby free grass, without moving service entrances.
   const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
@@ -145,7 +145,7 @@ export async function loadWorld({placements=true}={}) {
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
-  world.returnPoints={"clover-farmhouse":world.cloverReturn,[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
+  world.returnPoints={...world.cloverAnimalReturns,"clover-farmhouse":world.cloverReturn,[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   addMayorWorld(world,west,farm.height);
   addMiningDungeon(world,farm.height);
