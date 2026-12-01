@@ -1,3 +1,4 @@
+import {lazyAdminPanel} from "./admin-lazy.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {db} from "../../script/firebase.js";
 import {doc,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -68,5 +69,5 @@ $("rpg-quest-key-form").onsubmit=async e=>{
  e.preventDefault();if(!allowed||busy)return;const id=$("rpg-quest-key-id").value,name=$("rpg-quest-key-name").value.trim();if(!validLootId(id)||!name||name.length>60){status.textContent="Invalid quest key.";return;}busy=true;const run=epoch;
  try{if(!await verifyStaff()||run!==epoch)throw Error("Access changed");const ref=doc(db,"rpgQuestKeys",id);await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(snap.exists())throw Error("Quest key already registered.");tx.set(ref,{name,updatedAt:serverTimestamp()});});if(run!==epoch)return;quests[id]=name;showQuestKeys();render();e.target.reset();status.textContent="Quest key registered.";}catch(err){status.textContent="Quest registration failed (possibly duplicate key).";console.error(err);}finally{busy=false;preview();}
 };
-$("rpg-admin-tab-loot").addEventListener("click",()=>{if(!allowed)void load();});
-watchStaffRole(access=>{if(access===null)return;if(!access){allowed=false;epoch++;get("content").hidden=true;return;}if(!allowed&&!$("rpg-admin-panel-loot").hidden)void load();});
+
+watchStaffRole(lazyAdminPanel("loot",load,()=>{allowed=false;epoch++;get("content").hidden=true;}));
