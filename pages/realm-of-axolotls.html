@@ -18,9 +18,10 @@
 <section class="realm-panel">
 <label>Columns <input id="realm-width" type="number" min="3" max="15" value="5"></label>
 <label>Bot difficulty <input id="realm-difficulty" type="number" min="1" max="20" value="1"></label>
-<label>Starter deck <select id="realm-style"><option value="0">Emerald Kingdom</option><option value="1" selected>Axolotl Legion</option><option value="2">Arcane Dominion</option></select></label>
+<label>Starter deck <select id="realm-style" disabled><option value="0">Emerald Kingdom</option><option value="1" selected>Axolotl Legion</option><option value="2">Arcane Dominion</option></select></label>
 <label>Victory <select id="realm-mode"><option value="conquest">Conquest</option><option value="domination">Domination</option><option value="economy">Economic supremacy</option><option value="hill">King of the hill</option><option value="siege">Siege</option><option value="annihilation">Annihilation</option></select></label>
-<button id="realm-start">New practice battle</button>
+<button id="realm-start" disabled>New practice battle</button>
+<p id="realm-starter-status" role="status">Checking account...</p>
 <button id="realm-show-cards">Browse catalogue</button>
 </section>
 <section id="realm-catalogue" class="realm-panel" hidden><label>Find card <input id="realm-filter" type="search"></label><div id="realm-cards" class="realm-cards"></div></section>
@@ -35,7 +36,7 @@
 <div class="realm-hand-shell"><div class="realm-handbar"><strong>Your hand</strong><button id="realm-hand-prev" type="button">‹</button><span id="realm-hand-page"></span><button id="realm-hand-next" type="button">›</button><button id="realm-log-toggle" type="button">Battle log</button></div><div id="realm-hand" class="realm-cards"></div></div>
 <dialog id="realm-log-dialog"><button id="realm-log-close" type="button">Close</button><ol id="realm-log"></ol></dialog>
 </section>
-<details class="realm-panel"><summary>How to play</summary><p>Select a card and then an empty owned tile to deploy it. Resource cards play immediately. Select a unit and Advance to move forward. Select a worker, then Assign, then an adjacent building. Select a matching building card and its existing tile to upgrade. Discard down to hand capacity before playing. Stationary units attack automatically at turn end. Units need food each turn.</p><p>Practice alpha: all starter decks are available to try; no purchases, rewards or ownership changes.</p></details>
+<details class="realm-panel"><summary>How to play</summary><p>Select a card and then an empty owned tile to deploy it. Resource cards play immediately. Select a unit and Advance to move forward. Select a worker, then Assign, then an adjacent building. Select a matching building card and its existing tile to upgrade. Discard down to hand capacity before playing. Stationary units attack automatically at turn end. Units need food each turn.</p><p>Your starter deck is chosen once per account. Ordinary units deal 25% of normal damage to buildings; siege units deal double damage. Only siege units can attack castles. Practice battles do not spend Star Coins.</p></details>
 </main>
 </body>
 </html>
