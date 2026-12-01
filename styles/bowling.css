@@ -22,3 +22,5 @@ html.bw-fullscreen-active,html.bw-fullscreen-active body{overflow:hidden!importa
 .bw-main:fullscreen .bw-score th,.bw-main:fullscreen .bw-score td{padding:2px;font-size:clamp(10px,1.8vh,14px)}
 @media(max-height:480px){.bw-main:fullscreen #bw-help,.bw-main:fullscreen .bw-controls h2{display:none}}
 @media(max-width:560px) and (orientation:portrait){.bw-main:fullscreen .bw-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.bw-main:fullscreen .bw-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.bw-main:fullscreen .bw-controls h2,.bw-main:fullscreen #bw-help{display:none}.bw-main:fullscreen .bw-controls label{align-items:center}}
+
+.bw-leaderboard summary{cursor:pointer;font-weight:700}.bw-leaderboard table{width:100%;border-collapse:collapse;margin-top:10px;text-align:left}.bw-leaderboard th,.bw-leaderboard td{padding:8px;border-bottom:1px solid var(--ptg-border,#7777)}.bw-main:fullscreen .bw-leaderboard{display:none}.bw-controls [hidden]{display:none!important}#bw-save-status:empty{display:none}
