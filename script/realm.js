@@ -2,10 +2,12 @@ import {CARDS,BY_ID} from "./realm-cards.js";
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {doc,getDocFromServer,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import {LEAGUES,UPGRADE_KEYS,emptyProgress,enemyCastle,upgradeCost,ownedCards,validDeck,reward} from "./realm-campaign.js";
 import {cardArt} from "./realm-art.js";
-import {createGame,beginTurn,endTurn,play,move,assign,repair,demolish,discard,overHand,capacity,botTurn,RES,RULES,checkWin,placementError} from "./realm-engine.js";
+import {createGame,beginTurn,endTurn,play,move,assign,repair,demolish,discard,overHand,capacity,botTurn,RES,RULES,checkWin,placementError,makeDeck} from "./realm-engine.js";
 const $=id=>document.getElementById("realm-"+id);
 let game=null,hand=-1,tile=-1,assigning=false,botTimer=null,handPage=0;
+let progress=null,draftDeck=[],arenaLevel=0,pendingArena=0;
 let starter=null,starterReady=false,starterBusy=false,starterEpoch=0;
 const starterRef=uid=>doc(db,"users",uid,"realmSettings","starter");
 function syncStarter(){ $("style").disabled=!starterReady||starterBusy||starter!==null; $("start").disabled=!starterReady||starterBusy; if(starter!==null)$("style").value=String(starter); }
@@ -18,18 +20,18 @@ function card(id,index=-1){let c=BY_ID[id],n=node("button","");n.type="button";n
  if(index>=0)n.onclick=()=>{if(!human())return;if(hand===index){cancelSelection();return;}hand=index;tile=-1;assigning=false;if(c.type==="resource"){if(play(game,hand,-1)){hand=-1;status("Resource card played.");}else status(placementError(game,hand,-1)||"Cannot play this resource.");}else status("Selected "+c.name+". Choose a highlighted tile, or click this card again to cancel.");render();};else n.disabled=true;return n;}
 function human(){return game&&game.active===0&&game.winner===null;}
 function cancelSelection(){if(!human())return;hand=-1;tile=-1;assigning=false;status("Selection cleared. Choose another card or unit.");render();}
-function render(){if(!game)return;let g=game;for(let p=0;p<2;p++){let a=g.players[p],cap=capacity(g,p);const bar=$(p?"enemy":"player");const castle=node("strong","♜ "+(p?"Enemy":"Your")+" castle · "+Math.max(0,a.castle)+"/20 HP");castle.className="realm-castle";bar.replaceChildren(castle,...RES.map((r,i)=>{const chip=node("span",["♧","◆","⚒","❧","●"][i]+" "+r+" "+a.resources[r]+"/"+cap[r]);chip.className="realm-resource-chip";return chip;}),node("small","Deck "+a.deck.length+" · Hand "+a.hand.length));}
+function render(){if(!game)return;let g=game;if(g.winner!==null&&arenaLevel&&!g.rewardHandled){g.rewardHandled=true;if(g.winner===0){const result=reward(progress,g,arenaLevel);progress=result.next;saveProgress();drawCampaign();status("Arena victory! Loot: "+result.loot.map(id=>BY_ID[id].name).join(", ")+" · Remaining resources +1 each banked.");}else status("Arena defeat. Replay to try again.");}for(let p=0;p<2;p++){let a=g.players[p],cap=capacity(g,p);const bar=$(p?"enemy":"player");const castle=node("strong","♜ "+(p?"Enemy":"Your")+" castle · "+Math.max(0,a.castle)+"/"+a.castleMax+" HP · ATK "+a.castleAttack+" · DEF "+a.castleDefense);castle.className="realm-castle";bar.replaceChildren(castle,...RES.map((r,i)=>{const chip=node("span",["♧","◆","⚒","❧","●"][i]+" "+r+" "+a.resources[r]+"/"+cap[r]);chip.className="realm-resource-chip";return chip;}),node("small","Deck "+a.deck.length+" · Hand "+a.hand.length));}
  $("match").style.setProperty("--realm-columns",g.width);$("board").style.setProperty("--realm-columns",g.width);$("board").style.gridTemplateColumns="repeat("+g.width+",minmax(0,1fr))";$("board").replaceChildren(...g.board.map((t,i)=>{let n=node("button","");n.type="button";n.className="realm-tile ptg-theme-exempt"+(tile===i?" selected":"");n.dataset.owner=t.owner??"neutral";if(human()&&hand>=0&&BY_ID[g.players[0].hand[hand]]?.type!=="resource"&&!placementError(g,hand,i))n.classList.add("realm-valid-placement");n.append(node("small",Math.floor(i/g.width)+1+":"+(i%g.width+1)));if(t.unit)n.append(node("strong",BY_ID[t.unit.id].name),node("span","HP "+t.unit.hp+(t.unit.acted?" · used":" · ready")));if(t.building)n.append(node("strong",BY_ID[t.building.id].name+" L"+t.building.level),node("span","HP "+t.building.hp+(t.building.remaining?" · "+t.building.remaining+"t":"")));const piece=t.unit||t.building;if(piece){n.classList.add("occupied");const art=node("div","");art.className="realm-piece-art";art.innerHTML=cardArt(BY_ID[piece.id]);n.prepend(art);}n.title=n.textContent;n.onclick=()=>{if(!human())return;if(assigning){status(assign(g,tile,i)?"Worker assigned.":"Cannot assign worker there.");assigning=false;}else if(hand>=0){const reason=placementError(g,hand,i);if(!reason&&play(g,hand,i)){hand=-1;status("Card played.");}else status(reason||"Cannot play this card here.");}else{tile=i;hand=-1;}render();};return n;}));
  const pageSize=window.innerWidth<600?3:5;const all=g.players[0].hand;const pages=Math.max(1,Math.ceil(all.length/pageSize));handPage=Math.min(handPage,pages-1);$("hand").style.setProperty("--realm-hand-columns",pageSize);$("hand").replaceChildren(...all.slice(handPage*pageSize,(handPage+1)*pageSize).map((id,i)=>{const n=card(id,handPage*pageSize+i);n.title=n.textContent;return n;}));$("hand-page").textContent=(handPage+1)+"/"+pages+" · "+all.length+" cards";$("hand-prev").disabled=handPage===0;$("hand-next").disabled=handPage>=pages-1;$("log").replaceChildren(...g.log.map(l=>node("li",l)));$("turn").textContent=g.winner!==null?(g.winner===0?"Victory!":"Defeat"):("Turn "+g.turn+" · "+(g.active?"Bot":"You"));
  for(const k of ["end","move","assign","repair","demolish","discard"])$(k).disabled=!human();$("cancel").disabled=!human()||(hand<0&&tile<0&&!assigning);$("end").disabled=!human()||overHand(g);$("clock").textContent=human()?"Untimed":"";}
 function next(timeout=false){if(!human())return;if(!endTurn(game,{timeout})){status("Play or discard excess cards before ending your turn.");return;}hand=tile=-1;assigning=false;render();if(game.winner===null){let current=game;botTimer=setTimeout(()=>{if(game!==current)return;botTurn(game);status("");render();},650);}}
-$("start").onclick=async()=>{if(!starterReady||starterBusy||!auth.currentUser)return;let w=Number($("width").value),d=Number($("difficulty").value);if(!Number.isInteger(w)||w<3||w>15||!Number.isInteger(d)||d<1||d>20){alert("Choose 3–15 columns and difficulty 1–20.");return;}const user=auth.currentUser,epoch=starterEpoch,requested=Number($("style").value);if(starter===null&&!confirm("Permanently choose "+$("style").selectedOptions[0].textContent+" as your starter deck? This cannot be changed."))return;
+$("start").onclick=async()=>{if(!starterReady||starterBusy||!auth.currentUser)return;let w=Number($("width").value),d=Number($("difficulty").value);if(!Number.isInteger(w)||w<3||w>15||!Number.isInteger(d)||d<1||d>20){alert("Choose 3–15 columns and difficulty 1–20.");return;}const user=auth.currentUser,epoch=starterEpoch,requested=Number($("style").value);if(starter===null&&!confirm("Permanently choose "+$("style").selectedOptions[0].textContent+" as your starter deck? This cannot be changed.")){pendingArena=0;return;}
  starterBusy=true;syncStarter();
  try{
   if(starter===null){const ref=starterRef(user.uid);const chosen=await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(snap.exists())return snap.data().style;tx.set(ref,{style:requested,createdAt:serverTimestamp()});return requested;});if(epoch!==starterEpoch||auth.currentUser?.uid!==user.uid)return;starter=chosen;}
   if(epoch!==starterEpoch||auth.currentUser?.uid!==user.uid)return;
   $("starter-status").textContent="Permanent starter: "+$("style").options[starter].textContent;
-  clearTimeout(botTimer);game=createGame({width:w,difficulty:d,style:starter,mode:$("mode").value});
+  clearTimeout(botTimer);if(!progress)loadProgress(user.uid);arenaLevel=pendingArena;pendingArena=0;game=createGame({width:w,difficulty:arenaLevel||d,style:starter,mode:arenaLevel?"conquest":$("mode").value,decks:[validDeck(progress.deck,starter,progress)?progress.deck:makeDeck(8,starter)],castleLevels:arenaLevel?[progress.levels,enemyCastle(arenaLevel)]:[{},{}]});drawCampaign();
  }catch(e){if(epoch===starterEpoch)$("starter-status").textContent="Could not save starter choice. Check connection and deployed Firestore rules, then retry.";return;}
  finally{if(epoch===starterEpoch){starterBusy=false;syncStarter();}}hand=tile=-1;handPage=0;assigning=false;$("match").hidden=false;document.body.classList.add("realm-playing");status("Select a card to begin.");render();};
 $("end").onclick=()=>next();
@@ -59,14 +61,35 @@ document.body.append($("match"));
 // Firestore is authoritative; never silently substitute a local or guest choice.
 syncStarter();
 onAuthStateChanged(auth,async user=>{
- const epoch=++starterEpoch;starter=null;starterReady=false;starterBusy=false;
+ const epoch=++starterEpoch;progress=null;draftDeck=[];pendingArena=arenaLevel=0;starter=null;starterReady=false;starterBusy=false;
  if(game){clearTimeout(botTimer);game=null;$("match").hidden=true;document.body.classList.remove("realm-playing");}
  syncStarter();
- if(!user){$("starter-status").textContent="Sign in to choose your permanent starter deck.";return;}
+ if(!user){drawCampaign();$("starter-status").textContent="Sign in to choose your permanent starter deck.";return;}
  $("starter-status").textContent="Loading your starter deck...";
  try{const snap=await getDocFromServer(starterRef(user.uid));if(epoch!==starterEpoch)return;
   if(snap.exists()){const value=snap.data().style;if(![0,1,2].includes(value))throw Error("Invalid starter");starter=value;}
-  starterReady=true;$("starter-status").textContent=starter===null?"Choose carefully: your starter deck is permanent.":"Permanent starter: "+$("style").options[starter].textContent;
+  starterReady=true;loadProgress(user.uid);drawCampaign();$("starter-status").textContent=starter===null?"Choose carefully: your starter deck is permanent.":"Permanent starter: "+$("style").options[starter].textContent;
  }catch(e){if(epoch===starterEpoch)$("starter-status").textContent="Could not load starter deck. Verify Firestore rules and refresh.";}
  finally{if(epoch===starterEpoch)syncStarter();}
 });
+
+function loadProgress(uid){
+ progress=emptyProgress();
+ try{const saved=JSON.parse(localStorage.getItem("realm-arena-v1:"+uid)||"null");if(saved&&Array.isArray(saved.loot)&&saved.bank&&saved.levels)progress={...progress,...saved};}catch{}
+}
+function saveProgress(){if(auth.currentUser&&progress)try{localStorage.setItem("realm-arena-v1:"+auth.currentUser.uid,JSON.stringify(progress));}catch{$("campaign-status").textContent="Local save unavailable.";} }
+function drawCampaign(){
+ const ready=starterReady&&!!progress;
+ $("show-owned").disabled=!ready||starter===null;
+ $("leagues").replaceChildren();$("upgrades").replaceChildren();
+ $("bank").textContent=ready?RES.map(r=>r+" "+progress.bank[r]).join(" · "):"";
+ $("campaign-status").textContent=ready?"Replay unlocked battles to earn cards and castle resources. Alpha progress is saved on this browser only.":"Sign in to access the bot arena.";
+ LEAGUES.forEach((name,i)=>{const row=node("div","");row.className="realm-league";row.append(node("strong",name));for(let j=1;j<=4;j++){const level=i*4+j,b=node("button",level<= (progress?.unlocked||0)?"Battle "+level:"Locked "+level);b.disabled=!ready||level>progress.unlocked;b.onclick=()=>{pendingArena=level;$("start").click();};row.append(b);}$("leagues").append(row);});
+ if(!ready)return;
+ for(const k of UPGRADE_KEYS){const l=progress.levels[k]||0,cost=upgradeCost(k,l),b=node("button",k+" Lv "+l+" → "+(l+1)+" · "+RES.map(r=>r+" "+cost[r]).join(", "));b.disabled=l>=10||RES.some(r=>progress.bank[r]<cost[r]);b.onclick=()=>{if(RES.some(r=>progress.bank[r]<cost[r])||l>=10)return;for(const r of RES)progress.bank[r]-=cost[r];progress.levels[k]=l+1;saveProgress();drawCampaign();};$("upgrades").append(b);}
+}
+function drawOwned(){if(starter===null||!progress)return;const owned=ownedCards(starter,progress);$("deck-status").textContent=draftDeck.length+"/60 cards · "+Object.keys(owned).length+" unique owned";$("deck-save").disabled=!validDeck(draftDeck,starter,progress);$("owned-cards").replaceChildren(...Object.keys(owned).sort().map(id=>{const wrap=node("div",""),c=card(id);c.disabled=false;c.onclick=null;const count=draftDeck.filter(x=>x===id).length;const label=node("p",count+" in deck / "+owned[id]+" owned");const minus=node("button","−"),plus=node("button","+");minus.disabled=!count;plus.disabled=draftDeck.length>=60||count>=Math.min(owned[id],RULES.copies[BY_ID[id].rarity]);minus.onclick=()=>{draftDeck.splice(draftDeck.indexOf(id),1);drawOwned();};plus.onclick=()=>{draftDeck.push(id);drawOwned();};wrap.append(c,label,minus,plus);return wrap;}));}
+$("show-owned").onclick=()=>{if(starter===null||!progress)return;$("owned").hidden=!$("owned").hidden;if(!$("owned").hidden){draftDeck=[...(progress.deck||makeDeck(8,starter))];drawOwned();}};
+$("deck-reset").onclick=()=>{draftDeck=makeDeck(8,starter);drawOwned();};
+$("deck-save").onclick=()=>{if(validDeck(draftDeck,starter,progress)){progress.deck=[...draftDeck];saveProgress();$("deck-status").textContent="Saved 60-card deck."; }};
+drawCampaign();
