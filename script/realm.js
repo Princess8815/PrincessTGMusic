@@ -2,7 +2,7 @@ import {collectibleCard} from "./realm-collectibles.mjs";
 import {CARDS,BY_ID} from "./realm-cards.js";
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
-import {doc,getDocFromServer,runTransaction,serverTimestamp,collection,getDocsFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import {doc,getDocFromServer,runTransaction,serverTimestamp,collection,getDocsFromServer,onSnapshot,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {LEAGUES,UPGRADE_KEYS,emptyProgress,enemyCastle,upgradeCost,ownedCards,validDeck,reward} from "./realm-campaign.js";
 import {cardArt} from "./realm-art.js";
 import {createGame,beginTurn,endTurn,play,move,assign,repair,demolish,discard,overHand,capacity,botTurn,RES,RULES,checkWin,placementError,makeDeck} from "./realm-engine.js";
@@ -112,3 +112,18 @@ async function loadAccountCards(uid,epoch){
  }
  progress.accountCards=ids;
 }
+
+let stopLobby=null;
+onAuthStateChanged(auth,user=>{
+ if(stopLobby){stopLobby();stopLobby=null;}
+ $("lobby-list").replaceChildren();$("queue").disabled=!user;$("leave-queue").disabled=!user;
+ $("lobby-status").textContent=user?"Join to advertise your availability for a future casual match.":"Sign in to view waiting players.";
+ if(!user)return;
+ stopLobby=onSnapshot(collection(db,"realmLobbies"),snap=>{
+ if(auth.currentUser?.uid!==user.uid)return;
+ const active=snap.docs.filter(d=>Date.now()-(d.data().updatedAt?.toMillis()||0)<300000);
+ $("lobby-list").replaceChildren(...active.map(d=>node("li",(d.id===user.uid?"You":"Waiting player "+d.id.slice(0,6))+" · "+d.data().width+" columns")));
+ },()=>{$("lobby-status").textContent="Lobby unavailable; check deployed Firestore rules.";});
+});
+$("queue").onclick=async()=>{const u=auth.currentUser,w=Number($("width").value);if(!u||!Number.isInteger(w)||w<3||w>15)return;try{await setDoc(doc(db,"realmLobbies",u.uid),{state:"waiting",width:w,updatedAt:serverTimestamp()});$("lobby-status").textContent="Waiting lobby joined for five minutes. Join again to renew.";}catch(e){$("lobby-status").textContent="Could not join lobby."; }};
+$("leave-queue").onclick=async()=>{const u=auth.currentUser;if(!u)return;try{await deleteDoc(doc(db,"realmLobbies",u.uid));$("lobby-status").textContent="Left lobby.";}catch(e){$("lobby-status").textContent="Could not leave lobby."; }};
