@@ -1,3 +1,4 @@
+import {registerPhoenixTrack} from "../../script/phoenix-listener.js";
 import {publicError} from "../../script/site-errors.js";
 import {songAlbums} from "../../script/song-albums.js";
 import {wireDragReorder} from "../../script/drag-reorder.js";
@@ -53,7 +54,7 @@ function loadTrack(path,autoplay=true){
   const track=tracks.find(item=>item.path===path);
   if(!track||disabledTracks.has(track.path))return;
   currentPath=track.path;isStopped=false;
-  player.src=audioLink(track.path);
+  player.src=audioLink(track.path);registerPhoenixTrack(player.src,track.title);
   nowPlaying.textContent=track.title+" — "+formatAlbums(track.albums);
   updateActiveTrack();
   if(autoplay)void player.play().catch(()=>setStatus(publicError(null,"PTG-502")));
