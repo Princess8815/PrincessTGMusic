@@ -1,3 +1,4 @@
+import {lazyAdminPanel} from "./admin-lazy.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {db} from "../../script/firebase.js";
 import {collection,getDocsFromServer,doc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -39,8 +40,8 @@ async function load(){
  try{if(!await verifyStaff()){if(run===epoch)deny("Administrator access required.");return;}const snap=await getDocsFromServer(collection(db,"rpgBuildingHours"));if(run!==epoch)return;baseline=mergeHours(Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])));draft=structuredClone(baseline);allowed=true;form.hidden=false;status.textContent="";render();}
  catch(e){if(run===epoch)deny("Could not load building hours. Check Firestore rules.");console.error(e);}
 }
-watchStaffRole(role=>{if(role!==true)deny(role===null?"Verifying staff access…":"Administrator access required.");else if(!allowed)void load();});
-$("rpg-admin-tab-buildings").addEventListener("click",()=>{if(!allowed)void load();});
+watchStaffRole(lazyAdminPanel("buildings",load,role=>deny(role===null?"Verifying staff access…":"Administrator access required.")));
+
 $("rpg-building-refresh").addEventListener("click",()=>{if(!busy)void load();});
 $("rpg-building-defaults").addEventListener("click",()=>{if(allowed&&!busy){draft=defaultHours();render();}});
 form.addEventListener("submit",async e=>{
