@@ -3,24 +3,24 @@ const $=id=>document.getElementById("bw-"+id),canvas=$("lane"),ctx=canvas.getCon
 let frames,frame,pins,position=0,curve=0,power=70,mode="position",phase="aim",ball=null,gesture=null,swipe=null,last=0,settle=0,initial=10;
 let wheelLockUntil=0;let best=0;try{best=Number(localStorage.getItem("ptg-bowling-best"))||0;}catch{}
 const device=()=>$("device").value;
-const help={mouse:"Move the pointer to aim. Click and hold on the lower lane, flick upward, then release to throw. Your flick controls speed.",trackpad:"Move the pointer to aim, then two-finger swipe upward over the lane to throw. No clicking or dragging required.",keyboard:"Use arrow keys to aim and set power, Space to switch aiming mode, and Enter to throw.",touch:"Use the sliders to aim, then swipe upward on the lane to throw."};
+const help={mouse:"Move the pointer to aim. Click and hold on the lower lane, flick upward, then release to throw. Your flick controls speed.",trackpad:"Move the pointer to aim, then two-finger swipe upward over the lane to throw. No clicking or dragging required.",keyboard:"Use arrow keys to aim and set power, Space to lock position, then lock curve, and Enter to throw.",touch:"Use the sliders to aim, then swipe upward on the lane to throw."};
 function reset(){frames=Array.from({length:10},()=>[]);frame=0;pins=rack();position=0;curve=0;power=70;mode="position";phase="aim";ball=null;gesture=null;swipe=null;settle=0;$("status").textContent="Aim your ball, then throw!";update();}
 function update(){
  const score=scoreFrames(frames);$("total").textContent="Score: "+score.total;$("best").textContent="Personal best: "+best;
  $("turn").textContent=phase==="done"?"Game complete":"Frame "+(frame+1)+" · Ball "+(frames[frame].length+1);
- $("mode").textContent=mode==="position"?"Position mode":"Curve mode";$("switch").textContent="Switch to "+(mode==="position"?"curve":"position")+" (Space)";
- for(const [id,v] of [["position",position],["curve",curve],["power",power]]){$(id).value=v;$(id+"-value").textContent=Math.round(v)+(id==="power"?"%":"");$(id).disabled=phase!=="aim";}
+ $("mode").textContent=mode==="position"?"Adjust position":mode==="curve"?"Position locked · Adjust curve":"Position & curve locked";$("switch").textContent=(mode==="position"?"Lock position":mode==="curve"?"Lock curve":"Unlock aim")+" (Space)";
+ for(const [id,v] of [["position",position],["curve",curve],["power",power]]){$(id).value=v;$(id+"-value").textContent=Math.round(v)+(id==="power"?"%":"");$(id).disabled=phase!=="aim"||(id==="position"&&mode!=="position")||(id==="curve"&&mode!=="curve");}
  $("roll").disabled=$("switch").disabled=phase!=="aim";$("help").textContent=help[device()];
  const table=$("frames");table.replaceChildren();const head=table.insertRow(),rolls=table.insertRow(),totals=table.insertRow();
  frames.forEach((f,i)=>{const th=document.createElement("th");th.scope="col";th.textContent=i+1;head.append(th);const r=rolls.insertCell(),t=totals.insertCell();r.textContent=rollSymbols(f,i).join("  ");t.textContent=score.frames[i].total??"";if(i===frame&&phase!=="done"){th.className=r.className=t.className="active";}});
 }
-function aim(v){if(phase!=="aim")return;if(mode==="position")position=clamp(v,-100,100);else curve=clamp(v,-100,100);update();}
-function toggle(){if(phase!=="aim")return;mode=mode==="position"?"curve":"position";update();}
-function launch(strength=power){if(phase!=="aim")return;phase="roll";initial=pins.filter(p=>p.standing).length;ball={x:trajectory(position,curve,0),y:630,t:0,speed:420+clamp(strength,25,100)*8,vx:0,vy:0,gutter:false};settle=0;gesture=null;swipe=null;$("status").textContent="Rolling…";update();}
+function aim(v){if(phase!=="aim"||mode==="locked")return;if(mode==="position")position=clamp(v,-100,100);else curve=clamp(v,-100,100);update();}
+function toggle(){if(phase!=="aim")return;mode=mode==="position"?"curve":mode==="curve"?"locked":"position";update();}
+function launch(strength=power){if(phase!=="aim")return;mode="locked";phase="roll";initial=pins.filter(p=>p.standing).length;ball={x:trajectory(position,curve,0),y:630,t:0,speed:420+clamp(strength,25,100)*8,vx:0,vy:0,gutter:false};settle=0;gesture=null;swipe=null;$("status").textContent="Rolling…";update();}
 function finish(){
  const hit=initial-pins.filter(p=>p.standing).length,old=frame,r=nextRoll(frames,frame,hit),f=frames[old];
  const label=hit===10?"Strike!":f.length===2&&f[0]!==10&&f[0]+f[1]===10?"Spare!":hit===0?"Gutter / no pins":" "+hit+" pin"+(hit===1?"":"s")+" knocked down";
- frame=r.frame;ball=null;if(r.done){phase="done";const score=scoreFrames(frames).total;if(score>best){best=score;try{localStorage.setItem("ptg-bowling-best",String(best));}catch{}}$("status").textContent="Game complete! Final score: "+score+" / 300";}else{if(r.reset)pins=rack();else pins=pins.filter(p=>p.standing);phase="aim";$("status").textContent=label.trim()+" · Ready for the next ball.";}update();
+ frame=r.frame;ball=null;if(r.done){phase="done";const score=scoreFrames(frames).total;if(score>best){best=score;try{localStorage.setItem("ptg-bowling-best",String(best));}catch{}}$("status").textContent="Game complete! Final score: "+score+" / 300";}else{if(r.reset)pins=rack();else pins=pins.filter(p=>p.standing);phase="aim";mode="locked";$("status").textContent=label.trim()+" · Ready for the next ball.";}update();
 }
 function knock(p,vx,vy){if(!p.standing)return;p.standing=false;p.vx=vx;p.vy=vy;p.angle=Math.atan2(vy,vx);}
 function simulate(dt){
@@ -60,6 +60,13 @@ canvas.addEventListener("wheel",e=>{if(device()!=="trackpad")return;e.preventDef
  if(swipe.sum>65){const strength=clamp(30+swipe.sum/Math.max(35,now-swipe.start)*50,25,100);launch(strength);}
 },{passive:false});
 document.addEventListener("keydown",e=>{if(e.target.closest("input,select,button,textarea,a,[contenteditable],dialog"))return;if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space","Enter"].includes(e.code))return;e.preventDefault();if(phase!=="aim")return;if(e.code==="Space"){if(!e.repeat)toggle();}else if(e.code==="Enter"){if(!e.repeat)launch();}else if(e.code==="ArrowLeft"||e.code==="ArrowRight")aim((mode==="position"?position:curve)+(e.code==="ArrowLeft"?-4:4));else{power=clamp(power+(e.code==="ArrowUp"?5:-5),25,100);update();}});
-for(const id of ["position","curve","power"])$(id).addEventListener("input",()=>{if(phase!=="aim")return;const v=Number($(id).value);if(id==="position")position=v;else if(id==="curve")curve=v;else power=v;update();});
+for(const id of ["position","curve","power"])$(id).addEventListener("input",()=>{if(phase!=="aim"||(id==="position"&&mode!=="position")||(id==="curve"&&mode!=="curve"))return;const v=Number($(id).value);if(id==="position")position=v;else if(id==="curve")curve=v;else power=v;update();});
 $("device").addEventListener("change",()=>{gesture=null;swipe=null;update();canvas.focus();});$("switch").onclick=()=>{toggle();canvas.focus();};$("roll").onclick=()=>{launch();canvas.focus();};$("reset").onclick=()=>{reset();canvas.focus();};
-if(matchMedia("(pointer:coarse)").matches)$("device").value="touch";reset();requestAnimationFrame(tick);
+if(matchMedia("(pointer:coarse)").matches)$("device").value="touch";reset();
+function fitLane(){
+ const top=canvas.getBoundingClientRect().top;
+ const available=Math.max(100,Math.floor((window.visualViewport?.height??window.innerHeight)-Math.max(0,top)-48));
+ canvas.style.width=Math.min(480,available*480/700)+"px";
+}
+window.addEventListener("resize",fitLane);window.visualViewport?.addEventListener("resize",fitLane);
+window.addEventListener("scroll",fitLane,{passive:true});new ResizeObserver(fitLane).observe(document.querySelector(".bw-score"));fitLane();requestAnimationFrame(tick);
