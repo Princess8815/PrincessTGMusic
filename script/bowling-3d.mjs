@@ -72,5 +72,11 @@ export async function createBowling3D(canvas,audio){
  }
  let renderW=0,renderH=0;
  function render(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);if(w!==renderW||h!==renderH){renderW=w;renderH=h;renderer.setSize(w,h,false);fitCamera(w/h);}pins.forEach(sync);if(ball)sync(ball);renderer.render(scene,camera);}
- return {rack,aim,launch,clearBall,step,ballFinished,count,sweep,render};
+ function positionAtPointer(clientX){
+ const rect=canvas.getBoundingClientRect(),target=(clientX-rect.left)/Math.max(1,rect.width)*2-1;
+ camera.updateMatrixWorld(true);
+ const left=new THREE.Vector3(-.405,radius+.002,launchZ).project(camera).x,right=new THREE.Vector3(.405,radius+.002,launchZ).project(camera).x;
+ return Math.max(-100,Math.min(100,((target-left)/(right-left)*200-100)));
+ }
+ return {rack,aim,launch,clearBall,step,ballFinished,count,sweep,render,positionAtPointer};
 }
