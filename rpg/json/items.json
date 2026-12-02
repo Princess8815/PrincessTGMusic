@@ -4984,7 +4984,7 @@
     "category": "Material",
     "icon": "🔩",
     "maxStack": 9999,
-    "source": "General Store / Blacksmith",
+    "source": "Sawmill / Blacksmith",
     "status": "Available"
   },
   "tin_nails": {
