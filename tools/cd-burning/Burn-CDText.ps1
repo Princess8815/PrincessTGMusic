@@ -3,7 +3,8 @@ param(
  [Parameter(Mandatory=$true)][string]$Directory,
  [Parameter(Mandatory=$true)][string]$Device,
  [Parameter(Mandatory=$true)][string]$Engine,
- [Parameter(Mandatory=$true)]$Recorder
+ [Parameter(Mandatory=$true)]$Recorder,
+ [switch]$SkipSimulation,[switch]$DryRun,[ValidateRange(1,25)][int]$Copies=1
 )
 $ErrorActionPreference='Stop'
 function Quote-Text([string]$s){
@@ -21,13 +22,15 @@ $lines=@('CD_DA','CD_TEXT {','LANGUAGE_MAP { 0 : EN }','LANGUAGE 0 {')+(Text-Lin
 for($i=0;$i -lt $JobData.tracks.Count;$i++){
  $lines+=@('TRACK AUDIO','CD_TEXT {','LANGUAGE 0 {')+(Text-Lines $JobData.tracks[$i].title)+@('}','}',('FILE "{0}.wav" 0' -f ($i+1)))
 }
+function Get-BlankCapacity {
 $probe=New-Object -ComObject IMAPI2.MsftDiscFormat2Data
 try{
  $probe.Recorder=$Recorder;$probe.ClientName='PrincessTG preflight'
  if(!$probe.IsCurrentMediaSupported($Recorder) -or !$probe.MediaHeuristicallyBlank){throw 'Insert a blank compatible CD. No disc written.'}
  if([int]$probe.CurrentPhysicalMediaType -notin @(2,3)){throw 'Insert CD-R or CD-RW, not DVD. No disc written.'}
- $capacity=[long]$probe.FreeSectorsOnMedia
+ return [long]$probe.FreeSectorsOnMedia
 }finally{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($probe)}
+}
 Push-Location -LiteralPath $Directory
 try{
  [IO.File]::WriteAllLines((Join-Path $Directory 'album.toc'),[string[]]$lines,(New-Object System.Text.UTF8Encoding($false)))
@@ -37,10 +40,23 @@ try{
  $sizeText=($sizeOutput -join [Environment]::NewLine).Trim()
  if($sizeText -notmatch '^\d+$'){throw "Cannot verify TOC sector count: $sizeText"}
  $sectors=[long]$sizeText
- if($sectors -le 0 -or $sectors -gt $capacity){throw "Album exceeds available CD capacity ($sectors / $capacity sectors). No disc written."}
+ if($sectors -le 0){throw 'Invalid album duration.'}
+ if($DryRun){
+  Invoke-Dao @('read-test','album.toc')
+  Write-Host ("Dry run passed: {0} tracks, {1:N2} minutes. No disc written." -f $JobData.tracks.Count,($sectors/4500))
+  return
+ }
+ for($copy=1;$copy -le $Copies;$copy++){
+ if($copy -gt 1){
+  if((Read-BurnAnswer 'reload' "Insert a NEW blank disc for copy $copy of $Copies." 'READY') -cne 'READY'){throw 'Batch cancelled; earlier discs unchanged.'}
+  Start-Sleep -Seconds 5
+ }
+ $capacity=Get-BlankCapacity
+ if($sectors -gt $capacity){throw "Album exceeds available CD capacity ($sectors / $capacity sectors). No disc written."}
  Write-Host ("Album duration approximately {0:N2} minutes; capacity {1:N2} minutes." -f ($sectors/4500),($capacity/4500))
  Invoke-Dao @('disk-info','--device',$Device)
- Write-Host 'Starting mandatory laser-off simulation. This does not write music to the disc.'
+ if(!$SkipSimulation -and $copy -eq 1){
+ Write-Host 'Starting laser-off simulation. This does not write music to the disc.'
  Invoke-Dao @('simulate','--device',$Device,'album.toc')
  Write-Host 'Simulation passed. CD-Text is included in the mastering layout.'
  Write-Host 'Manually eject the disc, reinsert the SAME disc, and close the tray fully.'
@@ -54,10 +70,14 @@ try{
  }finally{$ErrorActionPreference=$previousPreference}
  $check | ForEach-Object {Write-Host $_}
  if($checkExit -ne 0 -or ($check -join ' ') -notmatch 'CD-R empty\s*:\s*yes'){throw 'Reloaded disc was not confirmed blank. No disc written.'}
- if((Read-BurnAnswer 'burn' 'Confirm physical recording of this audio CD with CD-Text.' 'BURN') -cne 'BURN'){throw 'Cancelled; no disc written.'}
+ }
+ $capacity=Get-BlankCapacity
+ if($capacity -lt $sectors){throw 'Disc capacity changed; no further disc written.'}
+ if((Read-BurnAnswer 'burn' "Confirm physical recording of copy $copy of $Copies with CD-Text." 'BURN') -cne 'BURN'){throw 'Cancelled; no disc written.'}
  Invoke-Dao @('write','--device',$Device,'album.toc')
  Write-Host 'Audio CD writing completed. Reading CD-Text back from disc.'
  try{
+  Remove-Item -LiteralPath 'verified.toc' -Force -ErrorAction SilentlyContinue
   Invoke-Dao @('read-toc','--device',$Device,'verified.toc')
   $actual=Get-Content -LiteralPath 'verified.toc' -Raw -Encoding UTF8
   $parts=[regex]::Split($actual,'(?m)^\s*TRACK\s+AUDIO\b')
@@ -71,6 +91,8 @@ try{
   }
   Write-Host 'Verified CD-Text: album title, all track titles, performer and songwriter.'
  }catch{
-  Write-Warning "Disc was written, but CD-Text readback could not be verified: $($_.Exception.Message). Do not burn again automatically."
+  throw "Disc was written, but CD-Text readback could not be verified: $($_.Exception.Message). Batch stopped; do not burn again automatically."
+ }
+ Write-Host "Copy $copy of $Copies verified."
  }
 }finally{Pop-Location}
