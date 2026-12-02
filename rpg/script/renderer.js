@@ -432,13 +432,13 @@ export class WorldRenderer {
     if(o.monsterLoot){c.font="bold 10px system-ui";c.fillStyle="#ffe098";c.fillText("Loot ×"+o.quantity,x,y+14);}
   }
   drawWorking(c,p,time){
-    const swing=Math.sin(time*8),forge=p.working==="forge";
+    const building=p.working==="construction",swing=building?Math.sin(time*Math.PI*2/.75):Math.sin(time*8),forge=p.working==="forge";
     c.save();c.translate(p.x+16,p.y-6);c.rotate(-.65+swing*.8);
     line(c,0,13,0,-14,"#9b7451",4);
     if(forge){line(c,-4,-12,0,-18,"#c0c8cc",3);line(c,4,-12,0,-18,"#c0c8cc",3);}
     else{round(c,-10,-19,20,9,2,"#8596a1");line(c,-8,-18,8,-18,"#d9e1e5",2);}
     c.restore();
-    for(let k=0;k<4;k++){const phase=(time*2+k*.25)%1;ellipse(c,p.x+18+Math.sin(k*2.2)*phase*19,p.y-13-phase*22,1.8*(1-phase)+.5,2,forge?"#ffb45e":"#ffe396");}
+    for(let k=0;k<4;k++){const phase=(time*2+k*.25)%1;ellipse(c,p.x+18+Math.sin(k*2.2)*phase*19,p.y-13-phase*22,1.8*(1-phase)+.5,2,forge?"#ffb45e":building?"#d8b584":"#ffe396");}
   }
   itemImage(item){if(!item?.iconAsset)return null;let image=this.toolImages.get(item.iconAsset);if(!image){image=new Image();image.src=new URL("../"+item.iconAsset,import.meta.url).href;this.toolImages.set(item.iconAsset,image);}return image;}
   drawAxolotl(c,x,y,facing,bob,npc,tool=null,appearance=null,water=0){
