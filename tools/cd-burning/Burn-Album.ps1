@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Job,[string]$BridgeDir,[string]$DriveLetter,[ValidateSet('AUDIO','DATA')][string]$Format)
+param([Parameter(Mandatory=$true)][string]$Job,[string]$BridgeDir,[string]$DriveLetter,[ValidateSet('AUDIO','DATA')][string]$Format,[switch]$SkipSimulation,[switch]$DryRun,[ValidateRange(1,25)][int]$Copies=1,[string]$CacheDir)
 function Read-BurnAnswer([string]$Phase,[string]$Prompt,[string]$Expected){
  if(!$BridgeDir){return Read-Host $Prompt}
  $id=[guid]::NewGuid().ToString('N')
@@ -76,7 +76,24 @@ try{
  foreach($t in $j.tracks){
   $i++;$u=Check-Url $t.url
   if($u.Host -ne 'firebasestorage.googleapis.com' -or !$u.AbsolutePath.StartsWith('/v0/b/music-and-poetry.firebasestorage.app/o/')){throw 'Unexpected audio source'}
-  $src=Join-Path $dir 'source.mp3';Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $src
+  $src=Join-Path $dir 'source.mp3'
+  $cached=$false
+  if($CacheDir -and $mode -eq 'AUDIO'){
+   New-Item -ItemType Directory -Path $CacheDir -Force|Out-Null
+   $sha=[Security.Cryptography.SHA256]::Create()
+   try{$key=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($u.AbsoluteUri)))).Replace('-','')}finally{$sha.Dispose()}
+   $cacheFile=Join-Path $CacheDir ($key+'.wav')
+   if(Test-Path -LiteralPath $cacheFile){
+    $entry=Get-Item -LiteralPath $cacheFile
+    if($entry.Length -gt 44 -and $entry.LastWriteTimeUtc -gt [DateTime]::UtcNow.AddHours(-24)){
+     Copy-Item -LiteralPath $cacheFile -Destination (Join-Path $dir "$i.wav")
+     Write-Host "Using cached audio for track $i"
+     $raws+=(Join-Path $dir "$i.wav")
+     continue
+    }
+   }
+  }
+  Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $src
   Write-Host "Preparing $i : $($t.title)"
   if($mode -eq 'DATA'){
    $dest=Join-Path $out ('{0:00} - {1}.mp3' -f $i,(Safe $t.title))
@@ -84,7 +101,7 @@ try{
   }else{
    $dest=Join-Path $dir "$i.wav"
    & ffmpeg -nostdin -loglevel error -i $src -map 0:a:0 -ar 44100 -ac 2 -c:a pcm_s16le -f wav -y $dest
-   if($LASTEXITCODE -eq 0){$raws+= $dest}
+   if($LASTEXITCODE -eq 0){$raws+= $dest;if($CacheDir){Copy-Item -LiteralPath $dest -Destination $cacheFile -Force}}
   }
   if($LASTEXITCODE -ne 0){throw 'Audio preparation failed'}
  }
@@ -101,7 +118,7 @@ try{
   $imageStream=$image.ImageStream
   $writer.Write($imageStream)
  }else{
-  & (Join-Path $PSScriptRoot 'Burn-CDText.ps1') -JobData $j -Directory $dir -Device $device -Engine $dao.Source -Recorder $rec
+  & (Join-Path $PSScriptRoot 'Burn-CDText.ps1') -JobData $j -Directory $dir -Device $device -Engine $dao.Source -Recorder $rec -SkipSimulation:$SkipSimulation -DryRun:$DryRun -Copies $Copies
 
  }
  if($mode -eq 'DATA'){Write-Host 'Disc writing completed. Verify playback before distribution.'}
