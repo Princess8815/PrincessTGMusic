@@ -34,12 +34,15 @@ function render(){
 }
 $("album").onchange=render;
 $("export").onclick=async()=>{try{await owner();if(!allowed||!job||$("export").disabled)return;const url=URL.createObjectURL(new Blob([JSON.stringify(job,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=slug(job.album)+".ptgcd.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){$("status").textContent=e.message;}};
-watchOwnerRole(async ok=>{const g=++generation;allowed=false;job=null;overrides.clear();$("studio").hidden=true;$("export").disabled=true;if(ok!==true){$("status").textContent=ok===null?"Checking owner…":"Owner access required.";return;}try{await owner();const [a,s,p]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true}),getAudioIndex({refresh:true})]);if(g!==generation)return;records=a.docs.map(d=>d.data()).filter(x=>x.name).sort((x,y)=>x.name.localeCompare(y.name));songs=s;paths=p;$("album").replaceChildren(new Option("Choose album","-1"),...records.map((x,i)=>new Option(x.name,String(i))));allowed=true;$("studio").hidden=false;$("status").textContent="Choose an album.";}catch(e){$("status").textContent=e.message;}});
+watchOwnerRole(async ok=>{const g=++generation;allowed=false;job=null;overrides.clear();$("studio").hidden=true;$("export").disabled=true;if(ok!==true){$("status").textContent=ok===null?"Checking owner…":"Owner access required.";return;}try{await owner();const [a,s,p]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true}),getAudioIndex({refresh:true})]);if(g!==generation)return;records=a.docs.map(d=>d.data()).filter(x=>x.name).sort((x,y)=>x.name.localeCompare(y.name));songs=s;paths=p;$("album").replaceChildren(new Option("Choose album","-1"),...records.map((x,i)=>new Option(x.name,String(i))));allowed=true;$("studio").hidden=false;$("status").textContent="Choose an album.";restorePair();}catch(e){$("status").textContent=e.message;}});
 
 const bridgeURL="http://127.0.0.1:47821";
 let pairing="",connected=false,bridgeJob=null,pollTimer=null,polling=false,requestBusy=false;
 function updateBurnControls(){
  $("start-burn").disabled=!allowed||!connected||!job||$("export").disabled||requestBusy||!!bridgeJob?.running;
+ $("dry-run").disabled=$("start-burn").disabled;
+ $("copies").disabled=!!bridgeJob?.running||requestBusy;
+ $("simulate").disabled=!!bridgeJob?.running||requestBusy;
  $("connect").disabled=requestBusy;
  $("drive").disabled=!!bridgeJob?.running||requestBusy;
 }
@@ -55,7 +58,7 @@ async function bridge(path,body){
 function showBridge(result){
  connected=true;bridgeJob=result.job;
  const j=bridgeJob,p=j?.prompt;
- $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished. Read the verification output below."):"Stopped. Check the recording log before trying again.";
+ $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Dry run passed:")?"Dry run passed. No disc written.":j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished. Read the verification output below."):"Stopped. Check the recording log before trying again.";
  const log=$("burn-log"),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
  log.textContent=j?.log||"";
  if(atBottom)log.scrollTop=log.scrollHeight;
@@ -75,19 +78,31 @@ $("connect").onclick=async()=>{
  pairing=$("pair-code").value.trim();
  if(!pairing){$("bridge-status").textContent="Enter the code displayed by the companion.";return;}
  await poll();
- if(connected)$("pair-code").value="";
+ if(connected){$("pair-code").value="";try{localStorage.setItem("ptg-cd-pair:"+auth.currentUser.uid,pairing);}catch{}}
  if(!pollTimer)pollTimer=setInterval(()=>{void poll();},4000);
 };
-$("start-burn").onclick=async()=>{
+function restorePair(){
+ try{pairing=localStorage.getItem("ptg-cd-pair:"+auth.currentUser.uid)||"";}catch{pairing="";}
+ if(pairing){void poll();if(!pollTimer)pollTimer=setInterval(()=>void poll(),4000);}
+}
+$("forget-pair").onclick=()=>{
+ try{localStorage.removeItem("ptg-cd-pair:"+auth.currentUser.uid);}catch{}
+ pairing="";connected=false;bridgeJob=null;$("burn-prompt").hidden=true;$("bridge-status").textContent="Pairing forgotten.";updateBurnControls();
+};
+async function startBurn(dryRun){
  if($("start-burn").disabled)return;
  const selected=structuredClone(job),drive=$("drive").value.trim().toUpperCase();
  if(!/^[A-Z]:$/.test(drive)){$("bridge-status").textContent="Enter a Windows drive letter, such as D:.";return;}
- if(!confirm("Prepare "+selected.album+" on "+drive+"? No physical writing until you confirm after simulation."))return;
+ const copies=Number($("copies").value),simulate=$("simulate").checked;
+ if(!Number.isInteger(copies)||copies<1||copies>25){$("bridge-status").textContent="Choose 1–25 copies.";return;}
+ if(!dryRun&&!confirm("Prepare "+copies+" copy/copies of "+selected.album+" on "+drive+"? Each physical burn requires confirmation."))return;
  requestBusy=true;updateBurnControls();
- try{await bridge("/start",{job:selected,drive,format:"AUDIO"});$("bridge-status").textContent="Preparing audio and CD-Text…";}
+ try{await bridge("/start",{job:selected,drive,format:"AUDIO",copies:dryRun?1:copies,simulate,dryRun});$("bridge-status").textContent="Preparing audio and CD-Text…";}
  catch(e){$("bridge-status").textContent=e.message;}
  finally{requestBusy=false;await poll();updateBurnControls();}
-};
+}
+$("start-burn").onclick=()=>void startBurn(false);
+$("dry-run").onclick=()=>void startBurn(true);
 async function answer(cancel){
  const j=bridgeJob,p=j?.prompt;
  if(!p||requestBusy)return;
