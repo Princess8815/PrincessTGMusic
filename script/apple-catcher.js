@@ -27,19 +27,29 @@ function draw(){
 
  for(const a of game.apples){
   const x=game.version>=2?a.x:(a.lane+.5)*w/LANES,y=game.version>=2?a.y:44+(ground-70)*Math.max(0,Math.min(1,(game.tick-a.born)/(a.due-a.born)));
-  if(["double","life","frenzy","half","taxes","tax"].includes(a.kind)){
-   const color={double:"#ffd14a",life:"#ef6bba",frenzy:"#67d8ff",half:"#b69ae9",taxes:"#e28d61",tax:"#e55a52"}[a.kind];
+  if(["double","life","frenzy","half","taxes","tax","life-loss"].includes(a.kind)){
+   const color={double:"#ffd14a",life:"#ef6bba",frenzy:"#67d8ff",half:"#b69ae9",taxes:"#e28d61",tax:"#e55a52","life-loss":"#922735"}[a.kind];
    ctx.save();ctx.shadowColor=color;ctx.shadowBlur=12;ctx.fillStyle=color;ctx.strokeStyle="#314523";ctx.lineWidth=2;
    ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
-   ctx.fillStyle="#172537";ctx.font=a.kind==="tax"?"bold 12px system-ui":"bold 15px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText({double:"2×",life:"+1",frenzy:"⚡",half:"½",taxes:"TAX",tax:"−"+(game.multiplier||1)}[a.kind],x,y);ctx.restore();continue;
+   ctx.fillStyle=a.kind==="life-loss"?"#fff":"#172537";ctx.font=a.kind==="tax"?"bold 12px system-ui":"bold 15px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText({double:"2×",life:"+1",frenzy:"⚡",half:"½",taxes:"TAX",tax:"−"+(game.multiplier||1),"life-loss":"−♥"}[a.kind],x,y);ctx.restore();continue;
+  }
+  if(a.kind==="axolotl"){
+   ctx.save();ctx.translate(x,y);
+   ctx.strokeStyle="#a34d77";ctx.lineWidth=3;ctx.fillStyle="#ef90b7";
+   for(const side of [-1,1])for(const dy of [-12,-4,4]){ctx.beginPath();ctx.moveTo(side*10,dy+5);ctx.lineTo(side*25,dy-4);ctx.stroke();}
+   ctx.beginPath();ctx.ellipse(0,8,12,14,0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle="#ffc0d6";ctx.beginPath();ctx.ellipse(0,-5,17,12,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+   ctx.fillStyle="#44213d";for(const dx of [-7,7]){ctx.beginPath();ctx.arc(dx,-6,2.4,0,Math.PI*2);ctx.fill();}
+   ctx.beginPath();ctx.arc(0,-3,4,0,Math.PI);ctx.stroke();
+   ctx.font="bold 11px system-ui";ctx.textAlign="center";ctx.fillText("+10",0,30);ctx.restore();continue;
   }
   const rotten=a.kind==="rotten"||a.rotten;
-  ctx.fillStyle=rotten?"#71683c":"#dd3d48";ctx.strokeStyle=rotten?"#443e2a":"#9c2431";ctx.lineWidth=2;
+  ctx.fillStyle=rotten?"#71683c":a.kind==="golden"?"#ffcf38":"#dd3d48";ctx.strokeStyle=rotten?"#443e2a":a.kind==="golden"?"#a56b05":"#9c2431";ctx.lineWidth=2;
   ctx.beginPath();ctx.ellipse(x-11,y,19,21,-.25,0,Math.PI*2);ctx.ellipse(x+11,y,19,21,.25,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.strokeStyle="#65412b";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,y-12);ctx.lineTo(x+3,y-27);ctx.stroke();
   ctx.fillStyle="#3d813b";ctx.beginPath();ctx.ellipse(x+10,y-23,10,5,-.45,0,Math.PI*2);ctx.fill();
   if(rotten){ctx.fillStyle="#302a22";for(const [dx,dy] of [[-9,-2],[8,5],[0,10]]){ctx.beginPath();ctx.arc(x+dx,y+dy,4,0,Math.PI*2);ctx.fill();}ctx.strokeStyle="#fff1bb";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-12,y-12);ctx.lineTo(x+12,y+12);ctx.moveTo(x+12,y-12);ctx.lineTo(x-12,y+12);ctx.stroke();}
-  else{ctx.fillStyle="#ffb3a6";ctx.beginPath();ctx.ellipse(x-11,y-8,4,7,.5,0,Math.PI*2);ctx.fill();}
+  else{ctx.fillStyle=a.kind==="golden"?"#fff9b0":"#ffb3a6";ctx.beginPath();ctx.ellipse(x-11,y-8,4,7,.5,0,Math.PI*2);ctx.fill();}
  }
  const bx=game.version>=2?game.x:(game.lane+.5)*w/LANES;
  ctx.save();ctx.translate(bx,ground-8);ctx.rotate(Math.max(-.12,Math.min(.12,(game.vx||0)*.003)));ctx.translate(-bx,-(ground-8));
@@ -48,7 +58,7 @@ function draw(){
  ctx.fillStyle="#e8ba77";ctx.fillRect(bx-49,ground-32,98,8);ctx.restore();
  const frenzy=Math.max(0,(game.frenzyUntil||0)-game.tick),recovery=Math.max(0,(game.recoveryUntil||0)-game.tick);
  $("ac-multiplier").textContent=(game.multiplier||1)+"×";
- $("ac-power-status").textContent=frenzy?"Apple Frenzy! "+(frenzy*TICK_MS/1000).toFixed(1)+"s · no lives lost":recovery?"Recovery · "+(recovery*TICK_MS/1000).toFixed(1)+"s":game.taxUntil>game.tick?"Taxes active · "+((game.taxUntil-game.tick)*TICK_MS/1000).toFixed(1)+"s · dodge red tokens":"Catch 2×, +1 and frenzy · avoid ½ and TAX!";
+ $("ac-power-status").textContent=frenzy?"Apple Frenzy! "+(frenzy*TICK_MS/1000).toFixed(1)+"s · no lives lost":recovery?"Recovery · "+(recovery*TICK_MS/1000).toFixed(1)+"s":game.taxUntil>game.tick?"Taxes active · "+((game.taxUntil-game.tick)*TICK_MS/1000).toFixed(1)+"s · dodge red tokens":"Catch bonuses · avoid ½, −♥ and TAX!";
  if(frenzy){ctx.strokeStyle="#fbd34d";ctx.lineWidth=6;ctx.strokeRect(3,3,w-6,h-6);}
  $("ac-score").textContent=game.score;$("ac-lives").textContent=game.lives;$("ac-level").textContent=difficulty(game.tick)+1;$("ac-best").textContent=Math.max(best,game.score);$("ac-saved").textContent=saved;
  
@@ -86,7 +96,7 @@ async function save(action){
 }
 $("ac-start").onclick=async()=>{
  if(busy||playing||!eligible())return;const current=epoch,id=crypto.randomUUID();busy=true;controls();status("Starting your orchard…");
- try{const data=await request("start",{runId:id,version:3});if(current!==epoch)return;accept(data);busy=false;resume();canvas.focus({preventScroll:true});}
+ try{const data=await request("start",{runId:id,version:4});if(current!==epoch)return;accept(data);busy=false;resume();canvas.focus({preventScroll:true});}
  catch(e){if(current===epoch){busy=false;status(e.message);controls();}}
 };
 $("ac-retry").onclick=()=>save(failed?.action||"checkpoint");
