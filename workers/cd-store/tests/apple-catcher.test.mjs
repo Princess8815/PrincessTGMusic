@@ -3,12 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {newGame,step,replay,rollRewards,fruiterDenominator,difficulty} from "../../../script/apple-catcher-core.mjs";
 test("replay matches the browser simulation, including a lost run",()=>{
- let s=newGame(42),moves=[];const start=s;while(!s.done&&s.tick<300){const t=s.tick+1,target=Math.floor(t/20)%5;if(target!==s.target)moves.push([t,target]);s=step(s,target).state;}
+ let s=newGame(42,1),moves=[];const start=s;while(!s.done&&s.tick<300){const t=s.tick+1,target=Math.floor(t/20)%5;if(target!==s.target)moves.push([t,target]);s=step(s,target).state;}
  assert.deepEqual(replay(start,s.tick,moves).state,s);
  assert.throws(()=>replay(start,400,[]));assert.throws(()=>replay(start,2,[[1,5]]));
 });
 test("fresh apple earns one point; misses and rotten catches cost lives",()=>{
- const a={lane:2,born:0,due:1,rotten:false},s={...newGame(7),apples:[a]};
+ const a={lane:2,born:0,due:1,rotten:false},s={...newGame(7,1),apples:[a]};
  assert.equal(step(s).state.score,1);assert.equal(step(s).catches.length,1);
  assert.equal(step({...s,apples:[{...a,lane:0}]}).state.lives,2);
  assert.equal(step({...s,apples:[{...a,rotten:true}]}).state.lives,2);
@@ -22,7 +22,7 @@ test("milestones and increasingly likely Fruiter",()=>{
  assert.equal(fruiterDenominator(0),10000);assert.ok(fruiterDenominator(600)<10000);assert.equal(difficulty(600),1);
 });
 test("a perfect solver can reach 1,000 without impossible overlapping arrivals",()=>{
- let s=newGame(42);while(!s.done&&s.score<1000&&s.tick<100000){
+ let s=newGame(42,1);while(!s.done&&s.score<1000&&s.tick<100000){
  const a=s.apples[0];let t=s.target;
  if(a)t=a.rotten?(a.lane+1)%5:a.lane;
  s=step(s,t).state;
@@ -37,4 +37,24 @@ test("Appey rolls on every fresh catch at score 50 and above, with one unlock pe
  assert.deepEqual(found,["appey"]);
  assert.deepEqual(rollRewards(eligible,n=>n===5?0:n-1),["appey"]);
  assert.deepEqual(rollRewards([{score:49,tick:1}],n=>n===5?0:n-1),[]);
+});
+
+test("continuous replay and stackable bonuses",()=>{
+ let s=newGame(123),moves=[];const start=s;
+ while(!s.done&&s.tick<250){const t=s.tick+1,target=49+(t*17)%503;if(target!==s.target)moves.push([t,target]);s=step(s,target).state;}
+ assert.deepEqual(replay(start,s.tick,moves).state,s);
+ const drop=kind=>({x:300,y:321,vx:0,vy:8,kind});
+ s={...newGame(4),nextSpawn:999,apples:[drop("double"),drop("double"),drop("life"),drop("apple")]};
+ s=step(s).state;assert.equal(s.multiplier,4);assert.equal(s.score,4);assert.equal(s.lives,4);
+});
+test("rim collision deflects, missed bonus is harmless, frenzy protects and pauses",()=>{
+ const s={...newGame(3),nextSpawn:999};
+ let r=step({...s,apples:[{x:345,y:301,vx:0,vy:12,kind:"apple"}]}).state;
+ assert.ok(r.apples[0].vx>0);assert.equal(r.score,0);
+ r=step({...s,apples:[{x:30,y:409,vx:0,vy:8,kind:"double"}]}).state;assert.equal(r.lives,3);
+ r=step({...s,apples:[{x:300,y:321,vx:0,vy:8,kind:"frenzy"}]}).state;
+ assert.equal(r.frenzyUntil-r.tick,200);assert.equal(r.recoveryUntil-r.frenzyUntil,40);
+ r=step({...r,apples:[{x:30,y:409,vx:0,vy:8,kind:"apple"}]}).state;assert.equal(r.lives,3);
+ r=step({...r,tick:r.frenzyUntil-1,nextSpawn:r.frenzyUntil,apples:[]}).state;assert.equal(r.apples.length,0);assert.equal(r.nextSpawn,r.recoveryUntil);
+ assert.deepEqual(rollRewards([{score:1002,previousScore:998,tick:1}],n=>n-1),["apple-tree-basket"]);
 });
