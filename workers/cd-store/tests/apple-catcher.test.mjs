@@ -58,3 +58,19 @@ test("rim collision deflects, missed bonus is harmless, frenzy protects and paus
  r=step({...r,tick:r.frenzyUntil-1,nextSpawn:r.frenzyUntil,apples:[]}).state;assert.equal(r.apples.length,0);assert.equal(r.nextSpawn,r.recoveryUntil);
  assert.deepEqual(rollRewards([{score:1002,previousScore:998,tick:1}],n=>n-1),["apple-tree-basket"]);
 });
+
+test("v3 harmless misses, rotten catches and tax penalties",()=>{
+ const drop=(kind,x=300,y=321)=>({x,y,vx:0,vy:8,kind});
+ const s={...newGame(5,3),score:30,multiplier:8,nextSpawn:999};
+ assert.equal(step({...s,apples:[drop("apple",30,409)]}).state.lives,3);
+ assert.equal(step({...s,apples:[drop("rotten")]}).state.lives,2);
+ assert.equal(step({...s,apples:[drop("half")]}).state.multiplier,4);
+ assert.equal(step({...s,multiplier:1,apples:[drop("half")]}).state.multiplier,1);
+ const taxed=step({...s,apples:[drop("taxes")]}).state;
+ assert.equal(taxed.taxUntil-taxed.tick,200);
+ assert.ok(step(taxed).state.apples.some(a=>a.kind==="tax"));
+ const penalty=step({...s,apples:[drop("tax")]});assert.equal(penalty.state.score,22);assert.equal(penalty.catches.length,0);
+ assert.equal(step({...s,score:2,apples:[drop("tax")]}).state.score,0);
+ assert.equal(step({...s,apples:[drop("tax",30,409)]}).state.score,30);
+ const legacy={...newGame(5,2),nextSpawn:999,apples:[drop("apple",30,409)]};assert.equal(step(legacy).state.lives,2);
+});
