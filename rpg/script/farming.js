@@ -1,9 +1,10 @@
+import {EXTRA_CROPS} from "./crop-catalog.js";
 import {constructionBlocked} from "./construction.js";
 import {calendarAt} from "./calendar.js";
 import {ownedLand,MAX_FARM_PLOTS} from "./farm-land.js";
 import {nearbyWater,regionAtTile} from "./geography.js";
 import {rainBetween} from "./weather.js";
-export const CROPS={"turnip":{"id":"turnip","name":"Turnip","icon":"🌱","days":3,"level":1,"seasons":["Spring","Autumn"],"seedPrice":2,"sell":5,"xp":12},"carrot":{"id":"carrot","name":"Carrot","icon":"🥕","days":4,"level":3,"seasons":["Spring","Summer"],"seedPrice":3,"sell":8,"xp":20},"tomato":{"id":"tomato","name":"Tomato","icon":"🍅","days":5,"level":5,"seasons":["Summer"],"seedPrice":5,"sell":13,"xp":32},"pumpkin":{"id":"pumpkin","name":"Pumpkin","icon":"🎃","days":7,"level":8,"seasons":["Autumn"],"seedPrice":8,"sell":22,"xp":50}};
+export const CROPS={...EXTRA_CROPS,"turnip":{"id":"turnip","name":"Turnip","icon":"🌱","days":3,"level":1,"seasons":["Spring","Autumn"],"seedPrice":2,"sell":5,"xp":12},"carrot":{"id":"carrot","name":"Carrot","icon":"🥕","days":4,"level":3,"seasons":["Spring","Summer"],"seedPrice":3,"sell":8,"xp":20},"tomato":{"id":"tomato","name":"Tomato","icon":"🍅","days":5,"level":5,"seasons":["Summer"],"seedPrice":5,"sell":13,"xp":32},"pumpkin":{"id":"pumpkin","name":"Pumpkin","icon":"🎃","days":7,"level":8,"seasons":["Autumn"],"seedPrice":8,"sell":22,"xp":50}};
 export function validCrop(id,d){return Object.hasOwn(CROPS,id)&&!!d&&Number.isInteger(d.days)&&d.days>=1&&d.days<=60&&Number.isInteger(d.level)&&d.level>=1&&d.level<=1000&&Number.isInteger(d.seedPrice)&&d.seedPrice>=1&&d.seedPrice<=10000&&Number.isInteger(d.sell)&&d.sell>=1&&d.sell<=10000&&Number.isInteger(d.xp)&&d.xp>=0&&d.xp<=100000&&Array.isArray(d.seasons)&&d.seasons.length>0&&d.seasons.every(s=>["Spring","Summer","Autumn","Winter"].includes(s));}
 export const cropDefs=world=>world.life?.crop??CROPS;
 export const farmDay=minutes=>Math.max(0,Math.floor((minutes-360)/1440));
@@ -96,8 +97,9 @@ function plantMenu(g){
  const content=hud.content,draw=()=>{
   content.replaceChildren();const plots=Object.values(g.world.farmPlots).filter(p=>!p.crop),season=calendarAt(g.clock.minutes).season;
   const heading=document.createElement("p");heading.textContent=plots.length+" empty tilled plots · "+season;content.append(heading);
+  const eligible=Object.values(cropDefs(g.world)).filter(d=>d.seasons.includes(season));const wild=Math.min(plots.length,g.inventory.count("wild_seed"));if(wild&&eligible.length){const b=document.createElement("button");b.textContent="Plant "+wild+" wild seeds · any seasonal crop";b.onclick=()=>{if(!g.inventory.exchange([{id:"wild_seed",quantity:wild}],[]))return;for(const p of plots.slice(0,wild)){const d=eligible[Math.floor(Math.random()*eligible.length)];Object.assign(p,{crop:d.id,growth:0,dead:false});}waterNewPlotsInRain(g);draw();};content.append(b);}
   for(const d of Object.values(cropDefs(g.world))){
-   const id=d.id+"_seed",count=g.inventory.count(id),n=Math.min(count,plots.length),b=document.createElement("button");b.type="button";b.className="farm-seed-choice";b.textContent=d.name+" · Lv "+d.level+" · "+d.days+" watered days · "+d.seasons.join(", ")+" · "+count+" seeds · Plant "+n;
+   const id=d.id+"_seed",count=g.inventory.count(id),n=Math.min(count,plots.length);if(!count)continue;const b=document.createElement("button");b.type="button";b.className="farm-seed-choice";b.textContent=d.name+" · Lv "+d.level+" · "+d.days+" watered days · "+d.seasons.join(", ")+" · "+count+" seeds · Plant "+n;
    b.disabled=!n||g.player.skills.farming.level<d.level||!d.seasons.includes(season);
    b.onclick=()=>{if(b.disabled||!g.inventory.exchange([{id,quantity:n}],[]))return;for(const p of plots.slice(0,n)){p.crop=d.id;p.growth=0;p.dead=false;}waterNewPlotsInRain(g);g.audio.playEffect("pickup");g.notify("Planted "+n+" "+d.name+" seeds.");draw();};content.append(b);
   }

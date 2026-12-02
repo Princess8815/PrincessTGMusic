@@ -254,7 +254,7 @@ export class VillageGame {
     if(!this.active||!this.skillsHUD||document.querySelector("dialog[open]:not(#skills-dialog)"))return;
     this.clearKeys();
     if(this.skillsDialog.open)this.skillsDialog.close();
-    else {this.skillsHUD.render();const c=this.featureState.construction,b=document.createElement("button");b.type="button";b.className="skill-panel";b.textContent="🔨 Construction · Lv "+effectiveLevel(this)+" · "+(this.player.paidMembership?"Members":"Members XP locked");b.onclick=()=>{document.getElementById("skill-detail").textContent="Construction · Stored XP: "+c.xp+" · Free players can build level 1 only.";};document.getElementById("skills-grid").append(b);this.adminTest.refresh();this.skillsDialog.showModal();}
+    else {this.skillsHUD.render();const c=this.featureState.construction,b=document.createElement("button");b.type="button";b.className="skill-panel";b.textContent="🔨 Construction · Lv "+effectiveLevel(this)+(this.player.paidMembership?"":" · Members only");b.onclick=()=>{document.getElementById("skill-detail").textContent="Construction · Stored XP: "+c.xp+(this.player.paidMembership?"":" · Free players can build level 1 only.");};document.getElementById("skills-grid").append(b);this.adminTest.refresh();this.skillsDialog.showModal();}
     this.audio.playEffect("select");
   }
   keyDown(event) {

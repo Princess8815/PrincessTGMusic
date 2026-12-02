@@ -1,3 +1,4 @@
+import {registerCropItems,EXTRA_CROPS} from "./crop-catalog.js";
 import {addNorthernCity} from "./northern-city.js";
 import {addFurnitureStore,constructionBlocked} from "./construction.js";
 import {addSawmill} from "./sawmill.js";
@@ -124,6 +125,7 @@ export async function loadWorld({placements=true}={}) {
   },types);
   world.objects.push({id:"fernwood-sign",type:"sign",x:12,y:farm.height-3,text:"Fernwood · Woodland paths and quiet pools."},{id:"moonmere-sign",type:"sign",x:eastX+12,y:southY+2,text:"Moonmere Lake · A peaceful lakeside retreat."},{id:"gilded-grove-gate",type:"sign",x:eastX+12,y:farm.height+1,text:"Gilded Grove · Paid members only."},{id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+13,y:6,name:"Gilded Grove Collectibles"});
   world.farmPlots={};world.objects.push({id:"bramble-jobs",type:"npc",name:"Bramble",role:"Village job broker",x:west+12,y:farm.height+13,skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
+  registerCropItems(items);for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
   const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
 
@@ -133,7 +135,7 @@ export async function loadWorld({placements=true}={}) {
   world.portals.push({x:eastX+12,y:farm.height+14,target:DUNGEON_ID,label:"Enter Slime Burrow"});
   world.objects.push({id:"slime-burrow-dirt",type:"dirt",x:eastX+12,y:farm.height+14});
   const [monsters,placementDocs,lootTables]=await Promise.all([loadMonsters(),placements?optionalRpgCollection("rpgAreaPlacements"):Promise.resolve({}),loadLootTables(world.items)]);world.monsters=monsters;world.lootTables=lootTables;[world.life,world.geography]=await Promise.all([loadLife(world.items),loadGeography(world)]);
-  for(const crop of Object.values(world.life.crop)){world.shopStock[crop.id+"_seed"].price=crop.seedPrice;world.items[crop.id].sellPrice=crop.sell;}
+  for(const crop of Object.values(world.life.crop)){if(world.shopStock[crop.id+"_seed"])world.shopStock[crop.id+"_seed"].price=crop.seedPrice;world.items[crop.id].sellPrice=crop.sell;}
   applySeedInfo(world.items,world.life.crop);
   addCloverFarm(world);world.interiors["clover-farmhouse"]=cloverInterior(world);Object.assign(world.interiors,cloverAnimalInteriors(world));
   addSawmill(world,createHouse);

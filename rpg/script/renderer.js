@@ -70,12 +70,12 @@ export class WorldRenderer {
     // Unfinished house additions are previews outside the solid expansion wall, not walkable rooms.
     for(const site of world.expansionSites??[]){if(!visibleRect({...site,width:site.w,height:site.h}))continue;c.save();c.globalAlpha=.88;drawEstateObject(c,site,t,b=>this.drawFarmhouse(c,b,t));c.restore();const x=site.x*t,y=5*t;c.save();c.strokeStyle="#f8d080";c.lineWidth=3;c.setLineDash([5,4]);c.strokeRect(x+3,y-t+3,t-6,2*t-6);c.setLineDash([]);c.fillStyle="#2b2921e8";c.fillRect(x-96,y-12,96,24);c.fillStyle="#fff0c4";c.font="bold 11px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("Build here →",x-48,y);c.restore();}
     c.restore();if(weather)this.drawWeather(c,w,h,time,weather);
-    this.drawCriticalVitals(c,w,h,player.stats,time);
+    this.drawCriticalVitals(c,w,h,player.stats,time,world.dungeon);
   }
-  drawCriticalVitals(c,w,h,stats,time){
+  drawCriticalVitals(c,w,h,stats,time,dungeon=false){
     if(!stats||w<=0||h<=0)return;
     const lowHealth=stats.maxHealth>0&&stats.health/stats.maxHealth<.1;
-    const lowStamina=stats.maxStamina>0&&stats.stamina/stats.maxStamina<.1;
+    const lowStamina=!dungeon&&stats.maxStamina>0&&stats.stamina/stats.maxStamina<.1;
     if(!lowHealth&&!lowStamina)return;
     const rgb=lowHealth?"255,36,48":"255,215,32";
     const depth=Math.min(100,w*.18,h*.18),alpha=.54+.09*Math.sin(time*2.5);

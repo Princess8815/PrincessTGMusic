@@ -1,6 +1,7 @@
 import {ownedLand} from "./farm-land.js";
 import {levelForXp,xpForLevel} from "./skills.js";
 export const PLANS={
+ seedmaker:{name:"Seed Maker",level:5,w:3,h:3,xp:320,materials:{plank:30,iron_nails:40,stone:15,iron_bar:5}},
  coop:{name:"Chicken Coop",level:1,w:3,h:3,xp:100,materials:{plank:12,iron_nails:12,stone:4}},
  barn:{name:"Barn",level:1,w:6,h:4,xp:240,materials:{plank:30,iron_nails:30,stone:12}},
  stable:{name:"Stable",level:1,w:5,h:3,xp:180,materials:{plank:24,iron_nails:24,stone:8}},
@@ -26,7 +27,7 @@ export function normalizeConstruction(raw){
   if(!b||!Object.hasOwn(PLANS,b.kind)||typeof b.id!=="string"||ids.has(b.id)||!isInt(b.x,0,3000)||!isInt(b.y,0,3000))continue;
   const used={};for(const [k,n] of Object.entries(PLANS[b.kind].materials))used[k]=isInt(b.used?.[k],0,n)?b.used[k]:0;
   if(["room","kitchen"].includes(b.kind)&&c.buildings.some(x=>x.kind===b.kind))continue;
-  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used});
+  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used,tier:isInt(b.tier,1,3)?b.tier:1});
  }
  for(const [id,n] of Object.entries(raw?.stock??{}))if(Object.hasOwn(FURNITURE,id)&&isInt(n,1,999))c.stock[id]=n;
  for(const f of Array.isArray(raw?.furniture)?raw.furniture.slice(0,200):[])if(f&&Object.hasOwn(FURNITURE,f.kind)&&["house","outside"].includes(f.scene)&&isInt(f.x,0,3000)&&isInt(f.y,0,3000)&&typeof f.id==="string"&&!ids.has(f.id)){ids.add(f.id);c.furniture.push({id:f.id,kind:f.kind,scene:f.scene,x:f.x,y:f.y});}
@@ -151,7 +152,7 @@ export function drawEstateObject(ctx,o,t,drawBuilding){
 export function addFurnitureStore(w,createHouse){
  const south=w.regions.find(r=>r.id==="south"),x=south.startX+12,y=south.startY+2,width=6,height=3;
  const rows=w.tiles.map(r=>r.split(""));for(let yy=y;yy<y+height;yy++)for(let xx=x;xx<x+width;xx++)rows[yy][xx]="F";for(let xx=south.startX+8;xx<=x+3;xx++)rows[y+height][xx]="P";w.tiles=rows.map(r=>r.join(""));
- w.buildings.push({id:"ikea",type:"ikea",label:"IKEA",x,y,width,height});const p={x:x+2.5,y:y+height};w.portals.push({id:"ikea-entry",target:"ikea",...p,label:"Enter IKEA"});w.ikeaReturn=p;
- w.interiors.ikea=createHouse({id:"ikea",name:"IKEA Furniture",width:10,height:10,tileSize:w.tileSize,tiles:["##########","#........#","#........#","#...JJJ..#","#........#","#........#","#........#","#........#","#........#","#####D####"],spawn:{x:5,y:8},furniture:[{type:"counter",x:4,y:3,width:3,height:1}],objects:[{id:"ikea-counter",type:"service",service:"ikea",label:"Browse daily furniture",x:5,y:3}],portals:[{x:5,y:9,target:"outside",label:"Leave IKEA"}]},w);
- w.services.ikea={name:"IKEA",heading:"Daily furniture selection",empty:""};
+ w.buildings.push({id:"ikea",type:"ikea",label:"AxKEA",x,y,width,height});const p={x:x+2.5,y:y+height};w.portals.push({id:"ikea-entry",target:"ikea",...p,label:"Enter AxKEA"});w.ikeaReturn=p;
+ w.interiors.ikea=createHouse({id:"ikea",name:"AxKEA Furniture",width:10,height:10,tileSize:w.tileSize,tiles:["##########","#........#","#........#","#...JJJ..#","#........#","#........#","#........#","#........#","#........#","#####D####"],spawn:{x:5,y:8},furniture:[{type:"counter",x:4,y:3,width:3,height:1}],objects:[{id:"ikea-counter",type:"service",service:"ikea",label:"Browse daily furniture",x:5,y:3}],portals:[{x:5,y:9,target:"outside",label:"Leave AxKEA"}]},w);
+ w.services.ikea={name:"AxKEA",heading:"Daily furniture selection",empty:""};
 }
