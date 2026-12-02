@@ -1,6 +1,6 @@
 import {auth} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
-import {digitalRequest,digitalMode,digitalAvailable,money,packBenefit} from "./digital-packs-api.js";
+import {digitalCatalogRequest,digitalRequest,digitalMode,digitalAvailable,money,packBenefit} from "./digital-packs-api.js";
 const $=id=>document.getElementById(id),status=t=>$("digital-status").textContent=t;
 const pendingKey=uid=>digitalMode()==="live"?"ptg-digital-checkout-v1:"+uid:"ptg-digital-checkout-test-v1:"+uid;
 const kind=document.querySelector("[data-digital-kind]").dataset.digitalKind,perPage=12;let packs=[],busy=false,pending=null,page=0,catalogLoaded=false,catalogError=false;
@@ -45,5 +45,5 @@ onAuthStateChanged(auth,user=>{
  else if(!user&&(returned||canceled))status("Sign in to the account that started this purchase to check its status.");
  render();void testBalance();
 });
-async function load(){try{const data=await digitalRequest("catalog",{},false);packs=data.packs;catalogLoaded=true;catalogError=false;page=0;status(sandbox()?"SANDBOX · Stripe test payments only. Test credits are separate from your real account.":"One-time purchases. No automatic renewals or shipping.");render();}catch(e){catalogError=true;status("Catalog unavailable: "+e.message);render();}}
+async function load(){try{const data=await digitalCatalogRequest();packs=data.packs;catalogLoaded=true;catalogError=false;page=0;status(sandbox()?"LIVE catalog · Stripe sandbox checkout only. Test credits are separate from your real account.":"One-time purchases. No automatic renewals or shipping.");render();}catch(e){packs=[];catalogLoaded=false;catalogError=true;status("Live catalog unavailable: "+e.message);render();}}
 $("digital-pages").querySelector("[data-page-prev]").onclick=()=>{page--;render();};$("digital-pages").querySelector("[data-page-next]").onclick=()=>{page++;render();};$("digital-refresh").onclick=load;render();void load();
