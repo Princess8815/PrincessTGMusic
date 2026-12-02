@@ -46,5 +46,10 @@
   "reinforced_fishing_rod": {
     "stock": 1,
     "price": 150
+  },
+  "iron_nails": {
+    "stock": 300,
+    "price": 1,
+    "bundle": 10
   }
 }

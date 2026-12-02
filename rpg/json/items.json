@@ -4984,7 +4984,143 @@
     "category": "Material",
     "icon": "🔩",
     "maxStack": 9999,
-    "source": "Sawmill",
+    "source": "General Store / Blacksmith",
+    "status": "Available"
+  },
+  "tin_nails": {
+    "name": "Tin Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "copper_nails": {
+    "name": "Copper Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "zinc_nails": {
+    "name": "Zinc Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "silver_nails": {
+    "name": "Silver Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "gold_nails": {
+    "name": "Gold Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "nickel_nails": {
+    "name": "Nickel Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "platinum_nails": {
+    "name": "Platinum Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "titanium_nails": {
+    "name": "Titanium Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "mithril_nails": {
+    "name": "Mithril Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "adamantite_nails": {
+    "name": "Adamantite Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "runite_nails": {
+    "name": "Runite Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "axolotlite_nails": {
+    "name": "Axolotlite Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "bronze_nails": {
+    "name": "Bronze Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "steel_nails": {
+    "name": "Steel Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "brass_nails": {
+    "name": "Brass Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "electrum_nails": {
+    "name": "Electrum Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
+    "status": "Available"
+  },
+  "stainless_steel_nails": {
+    "name": "Stainless Steel Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Blacksmith",
     "status": "Available"
   }
 }

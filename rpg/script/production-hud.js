@@ -7,9 +7,9 @@ import {produce,recipeRestriction} from "./recipes.js";
 export function shopDay(minutes){return Math.floor((minutes-360)/1440);}
 export function stockLeft(game,id){const s=game.world.shopStock[id],p=game.shopPurchases;return Math.max(0,s.stock-(p?.day===shopDay(game.clock.minutes)&&Number.isInteger(p[id])?Math.max(0,p[id]):0));}
 export function buyItem(game,id){
- const s=game.world.shopStock[id];if(!s||stockLeft(game,id)<1)return "Sold out for today.";
- if(!game.inventory.exchange([{id:"coin",quantity:s.price}],[{id,quantity:1}]))return "Not enough village coins or inventory space.";
- const day=shopDay(game.clock.minutes);if(game.shopPurchases?.day!==day)game.shopPurchases={day};game.shopPurchases[id]=(game.shopPurchases[id]??0)+1;return "";
+ const s=game.world.shopStock[id];if(!s||stockLeft(game,id)<(s.bundle??1))return "Sold out for today.";
+ const n=s.bundle??1;if(!game.inventory.exchange([{id:"coin",quantity:s.price*n}],[{id,quantity:n}]))return "Not enough village coins or inventory space.";
+ const day=shopDay(game.clock.minutes);if(game.shopPurchases?.day!==day)game.shopPurchases={day};game.shopPurchases[id]=(game.shopPurchases[id]??0)+n;return "";
 }
 // Longest prefix first: stainless_steel must not be classified as steel.
 export function smithingMaterials(items,entries){

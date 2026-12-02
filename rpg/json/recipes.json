@@ -3158,5 +3158,239 @@
     "requires": [
       "knife"
     ]
+  },
+  "tin_nails": {
+    "skill": "smithing",
+    "level": 1,
+    "xp": 5,
+    "ingredients": [
+      {
+        "id": "tin_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "copper_nails": {
+    "skill": "smithing",
+    "level": 1,
+    "xp": 5,
+    "ingredients": [
+      {
+        "id": "copper_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "iron_nails": {
+    "skill": "smithing",
+    "level": 10,
+    "xp": 20,
+    "ingredients": [
+      {
+        "id": "iron_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "zinc_nails": {
+    "skill": "smithing",
+    "level": 15,
+    "xp": 30,
+    "ingredients": [
+      {
+        "id": "zinc_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "silver_nails": {
+    "skill": "smithing",
+    "level": 20,
+    "xp": 40,
+    "ingredients": [
+      {
+        "id": "silver_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "gold_nails": {
+    "skill": "smithing",
+    "level": 30,
+    "xp": 60,
+    "ingredients": [
+      {
+        "id": "gold_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "nickel_nails": {
+    "skill": "smithing",
+    "level": 35,
+    "xp": 70,
+    "ingredients": [
+      {
+        "id": "nickel_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "platinum_nails": {
+    "skill": "smithing",
+    "level": 45,
+    "xp": 90,
+    "ingredients": [
+      {
+        "id": "platinum_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "titanium_nails": {
+    "skill": "smithing",
+    "level": 55,
+    "xp": 110,
+    "ingredients": [
+      {
+        "id": "titanium_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "mithril_nails": {
+    "skill": "smithing",
+    "level": 65,
+    "xp": 130,
+    "ingredients": [
+      {
+        "id": "mithril_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "adamantite_nails": {
+    "skill": "smithing",
+    "level": 75,
+    "xp": 150,
+    "ingredients": [
+      {
+        "id": "adamantite_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "runite_nails": {
+    "skill": "smithing",
+    "level": 85,
+    "xp": 170,
+    "ingredients": [
+      {
+        "id": "runite_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "axolotlite_nails": {
+    "skill": "smithing",
+    "level": 95,
+    "xp": 190,
+    "ingredients": [
+      {
+        "id": "axolotlite_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "bronze_nails": {
+    "skill": "smithing",
+    "level": 1,
+    "xp": 8,
+    "ingredients": [
+      {
+        "id": "bronze_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "steel_nails": {
+    "skill": "smithing",
+    "level": 15,
+    "xp": 30,
+    "ingredients": [
+      {
+        "id": "steel_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "brass_nails": {
+    "skill": "smithing",
+    "level": 15,
+    "xp": 30,
+    "ingredients": [
+      {
+        "id": "brass_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "electrum_nails": {
+    "skill": "smithing",
+    "level": 30,
+    "xp": 60,
+    "ingredients": [
+      {
+        "id": "electrum_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
+  },
+  "stainless_steel_nails": {
+    "skill": "smithing",
+    "level": 40,
+    "xp": 80,
+    "ingredients": [
+      {
+        "id": "stainless_steel_bar",
+        "quantity": 1
+      }
+    ],
+    "quantity": 15,
+    "requires": []
   }
 }
