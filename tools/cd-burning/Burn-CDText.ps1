@@ -96,5 +96,12 @@ try{
   throw "Disc was written, but CD-Text readback could not be verified: $($_.Exception.Message). Batch stopped; do not burn again automatically."
  }
  Write-Host "Copy $copy of $Copies verified."
+ # Eject only after successful readback; never interrupt recording or dry runs.
+ try{
+  $Recorder.EjectMedia()
+  Write-Host 'Verified disc ejected. Remove the completed CD.'
+ }catch{
+  Write-Warning 'Disc verified successfully, but automatic eject failed. Open the tray manually.'
+ }
  }
 }finally{Pop-Location}
