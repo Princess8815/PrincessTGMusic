@@ -375,7 +375,7 @@ service cloud.firestore {
     match /rpgBuildingHours/{buildingId} {
       allow get, list: if true;
       allow create, update: if isStaff()
-        && buildingId in ['house','shop','blacksmith','forge','bank']
+        && buildingId in ['house','shop','blacksmith','forge','bank','sawmill']
         && request.resource.data.keys().hasAll(['mode','opens','closes','updatedAt'])
         && request.resource.data.keys().hasOnly(['mode','opens','closes','closedDays','closedHolidays','observed','customDates','updatedAt'])
         && request.resource.data.mode in ['always','scheduled','locked']
