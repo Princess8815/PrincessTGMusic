@@ -70,7 +70,7 @@ export function initConstruction(g){g.featureState??={};g.featureState.construct
 export function expansionWall(kind){return {x:kind==="room"?9:15,y:4.5};}
 function nearby(g,b){const t=g.world.tileSize,p=g.player;if(isExpansion(b)){const wall=expansionWall(b.kind);return p.mapId==="house"&&(b.kind!=="kitchen"||g.featureState.construction.buildings.some(v=>v.kind==="room"&&percent(v)===100))&&Math.hypot(p.x/t-(wall.x-.5),p.y/t-(wall.y+.5))<=1.35;}if(p.mapId!=="outside")return false;const d=PLANS[b.kind],x=p.x/t,y=p.y/t;return Math.hypot(Math.max(b.x-x,0,x-b.x-d.w),Math.max(b.y-y,0,y-b.y-d.h))<=1.8;}
 function stop(g,msg){if(!g.constructionTask)return;g.constructionTask=null;if(g.player.working==="construction")g.player.working=null;if(msg)g.notify(msg);}
-export function startConstruction(g,b){if(!nearby(g,b)||!canBuild(g,PLANS[b.kind])||percent(b)===100)return;g.workQueue?.cancel("");const now=performance.now();g.constructionTask={id:b.id,next:now+3000,nextSound:now};g.player.working="construction";g.notify("Building "+PLANS[b.kind].name+" · one material every 3 seconds.");}
+export function startConstruction(g,b){if(!nearby(g,b)||!canBuild(g,PLANS[b.kind])||percent(b)===100)return;g.workQueue?.cancel("");const now=performance.now();g.constructionTask={id:b.id,next:now+3000,nextSound:now};g.player.working="construction";g.notify("Building "+PLANS[b.kind].name+" · up to 5 nails or 1 other material every 3 seconds.");}
 export function interactConstruction(g){
  const b=g.featureState?.construction?.buildings.find(b=>percent(b)<100&&nearby(g,b));
  if(!b)return false;if(g.constructionTask?.id===b.id){stop(g,"Construction paused.");return true;}
@@ -89,8 +89,9 @@ export function tickConstruction(g,now){
  if(now<task.next)return;task.next=now+3000;
  const id=Object.keys(d.materials).find(k=>b.used[k]<d.materials[k]&&g.inventory.count(k)>0);
  if(!id){stop(g,"Bring more missing construction materials.");return;}
- if(!g.inventory.exchange([{id,quantity:1}],[])){stop(g,"Construction paused.");return;}
- const previousStage=stage(b);b.used[id]++;
+ const quantity=Math.min(id==="iron_nails"?5:1,d.materials[id]-b.used[id],g.inventory.count(id));
+ if(!g.inventory.exchange([{id,quantity}],[])){stop(g,"Construction paused.");return;}
+ const previousStage=stage(b);b.used[id]+=quantity;
  if(percent(b)===100){if(g.player.paidMembership)c.xp=Math.min(Number.MAX_SAFE_INTEGER,c.xp+d.xp);syncConstruction(g);g.audio?.playEffect("construction-complete");stop(g,d.name+" completed!"+(g.player.paidMembership?" +"+d.xp+" Construction XP":""));}else{if(stage(b)!==previousStage)g.audio?.playEffect("construction-stage");g.notify(d.name+" · "+percent(b)+"% · "+stageName(b));}
 }
 function detail(g,d,b){return Object.entries(d.materials).map(([id,n])=>(g.world.items[id]?.name??id)+" "+(b?b.used[id]+"/":"")+n).join(" · ")+" · "+d.xp+" total XP";}
