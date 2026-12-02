@@ -74,6 +74,8 @@ try{
  $capacity=Get-BlankCapacity
  if($capacity -lt $sectors){throw 'Disc capacity changed; no further disc written.'}
  if((Read-BurnAnswer 'burn' "Confirm physical recording of copy $copy of $Copies with CD-Text." 'BURN') -cne 'BURN'){throw 'Cancelled; no disc written.'}
+ $capacity=Get-BlankCapacity
+ if($capacity -lt $sectors){throw 'Disc capacity changed after confirmation; no further disc written.'}
  Invoke-Dao @('write','--device',$Device,'album.toc')
  Write-Host 'Audio CD writing completed. Reading CD-Text back from disc.'
  try{
