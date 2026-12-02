@@ -322,7 +322,7 @@ export default {
    if(url.pathname==="/shipping-admin")return json(await shippingAdmin(env,b));
    if(url.pathname==="/inventory-admin"){if(!await verifiedShippingStaff(env,b.idToken))fail("Administrator access required.",403);if(b.action==="save")await saveInventory(env,b.inventory);else if(b.action==="stage")await orderStage(env,b);else if(b.action!=="list")fail("Unknown inventory action.");return json({mode:env.STORE_MODE,inventory:await inventoryList(env),orders:await fulfillmentOrders(env),products:(await catalog(env,true)).products});}
    if(url.pathname==="/catalog-admin"){if(!await verifiedShippingStaff(env,b.idToken))fail("Administrator access required.",403);return json(await saveCatalog(env,b));}
-   if(localDigitalAdmin&&!["list","save","order"].includes(b.action))fail("Local live access is restricted to catalog administration.",403);
+   if(localDigitalAdmin&&!["catalog","list","save","order"].includes(b.action))fail("Local live access is restricted to catalog viewing and owner administration.",403);
    if(url.pathname==="/digital-packs")return json(await digitalEndpoint(env,b,(path,params,key)=>stripe(env,path,params,key),origin));
    if(url.pathname==="/checkout")return json(await startOrder(env,b));
    if(url.pathname==="/status")return json(await status(env,b,ctx));
