@@ -1,7 +1,7 @@
 
 import {auth,usingLocalFirebaseEmulators} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
-import {TICK_MS,CHECKPOINT_TICKS,step,newGame,difficulty,LANES,BASKET_MIN,BASKET_MAX} from "./apple-catcher-core.mjs";
+import {TICK_MS,CHECKPOINT_TICKS,step,newGame,difficulty,LANES,BASKET_MIN,BASKET_MAX,hungerLimit} from "./apple-catcher-core.mjs";
 import {showToast} from "./toast-sound.js";
 const $=id=>document.getElementById(id),canvas=$("ac-board"),ctx=canvas.getContext("2d"),endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/apple-catcher";
 let game=newGame(1),runId=null,best=0,saved=0,baseTick=0,moves=[],target=300,playing=false,busy=false,failed=null,epoch=0,frame=0,last=0,acc=0,seen=new Set(),loaded=false;
@@ -60,6 +60,9 @@ function draw(){
  $("ac-multiplier").textContent=(game.multiplier||1)+"×";
  $("ac-power-status").textContent=frenzy?"Apple Frenzy! "+(frenzy*TICK_MS/1000).toFixed(1)+"s · no lives lost":recovery?"Recovery · "+(recovery*TICK_MS/1000).toFixed(1)+"s":game.taxUntil>game.tick?"Taxes active · "+((game.taxUntil-game.tick)*TICK_MS/1000).toFixed(1)+"s · dodge red tokens":"Catch bonuses · avoid ½, −♥ and TAX!";
  if(frenzy){ctx.strokeStyle="#fbd34d";ctx.lineWidth=6;ctx.strokeRect(3,3,w-6,h-6);}
+ const hunger=$("ac-hunger"),meter=$("ac-hunger-meter");
+ $("ac-hunger-wrap").hidden=game.version!==5;
+ if(game.version===5){const seconds=Math.max(0,game.hunger*TICK_MS/1000);hunger.textContent=seconds.toFixed(1)+"s";meter.max=hungerLimit(game.tick);meter.value=Math.min(meter.max,game.hunger);meter.classList.toggle("ac-hunger-danger",seconds<=2);if(game.lastDamage&&game.tick-game.lastDamage.tick<30){ctx.save();ctx.strokeStyle="#cf263c";ctx.lineWidth=7;ctx.strokeRect(3,3,w-6,h-6);ctx.font="bold 18px system-ui";ctx.textAlign="center";ctx.fillStyle="#8a1125";ctx.fillText(game.lastDamage.reason+" · −1 life",300,80);ctx.restore();}}
  $("ac-score").textContent=game.score;$("ac-lives").textContent=game.lives;$("ac-level").textContent=difficulty(game.tick)+1;$("ac-best").textContent=Math.max(best,game.score);$("ac-saved").textContent=saved;
  
 }
@@ -96,7 +99,7 @@ async function save(action){
 }
 $("ac-start").onclick=async()=>{
  if(busy||playing||!eligible())return;const current=epoch,id=crypto.randomUUID();busy=true;controls();status("Starting your orchard…");
- try{const data=await request("start",{runId:id,version:4});if(current!==epoch)return;accept(data);busy=false;resume();canvas.focus({preventScroll:true});}
+ try{const data=await request("start",{runId:id,version:5});if(current!==epoch)return;accept(data);busy=false;resume();canvas.focus({preventScroll:true});}
  catch(e){if(current===epoch){busy=false;status(e.message);controls();}}
 };
 $("ac-retry").onclick=()=>save(failed?.action||"checkpoint");
