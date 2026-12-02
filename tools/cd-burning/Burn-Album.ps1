@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Job,[string]$BridgeDir,[string]$DriveLetter,[ValidateSet('AUDIO','DATA')][string]$Format,[switch]$SkipSimulation,[switch]$DryRun,[ValidateRange(1,25)][int]$Copies=1,[string]$CacheDir)
+param([Parameter(Mandatory=$true)][string]$Job,[string]$BridgeDir,[string]$DriveLetter,[ValidateSet('AUDIO','DATA')][string]$Format,[switch]$SkipSimulation,[switch]$DryRun,[ValidateRange(1,25)][int]$Copies=1,[string]$CacheDir,[string]$MasterDir)
 function Read-BurnAnswer([string]$Phase,[string]$Prompt,[string]$Expected){
  if(!$BridgeDir){return Read-Host $Prompt}
  $id=[guid]::NewGuid().ToString('N')
@@ -73,6 +73,19 @@ try{
  if($LASTEXITCODE -ne 0){throw 'Artwork conversion failed'}
  }
  $i=0;$raws=@()
+ $prepared=$false
+ if($MasterDir -and $mode -eq 'AUDIO' -and (Test-Path -LiteralPath (Join-Path $MasterDir 'album.toc'))){
+  $prepared=$true
+  for($k=1;$k -le $j.tracks.Count;$k++){
+   $source=Join-Path $MasterDir "$k.wav"
+   if(!(Test-Path -LiteralPath $source) -or (Get-Item -LiteralPath $source).Length -le 44){$prepared=$false;break}
+  }
+  if($prepared){
+   for($k=1;$k -le $j.tracks.Count;$k++){Copy-Item -LiteralPath (Join-Path $MasterDir "$k.wav") -Destination (Join-Path $dir "$k.wav")}
+   Write-Host 'Using permanently prepared album master. No downloads or conversions needed.'
+  }
+ }
+ if(!$prepared){
  foreach($t in $j.tracks){
   $i++;$u=Check-Url $t.url
   if($u.Host -ne 'firebasestorage.googleapis.com' -or !$u.AbsolutePath.StartsWith('/v0/b/music-and-poetry.firebasestorage.app/o/')){throw 'Unexpected audio source'}
@@ -105,6 +118,7 @@ try{
   }
   if($LASTEXITCODE -ne 0){throw 'Audio preparation failed'}
  }
+ }
  if($mode -eq 'DATA'){
   Copy-Item $cover (Join-Path $out 'cover.jpg')
   $writer=New-Object -ComObject IMAPI2.MsftDiscFormat2Data
@@ -118,7 +132,7 @@ try{
   $imageStream=$image.ImageStream
   $writer.Write($imageStream)
  }else{
-  & (Join-Path $PSScriptRoot 'Burn-CDText.ps1') -JobData $j -Directory $dir -Device $device -Engine $dao.Source -Recorder $rec -SkipSimulation:$SkipSimulation -DryRun:$DryRun -Copies $Copies
+  & (Join-Path $PSScriptRoot 'Burn-CDText.ps1') -JobData $j -Directory $dir -Device $device -Engine $dao.Source -Recorder $rec -SkipSimulation:$SkipSimulation -DryRun:$DryRun -Copies $Copies -MasterDir $MasterDir
 
  }
  if($mode -eq 'DATA'){Write-Host 'Disc writing completed. Verify playback before distribution.'}
