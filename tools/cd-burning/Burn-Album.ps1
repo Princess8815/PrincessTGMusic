@@ -73,6 +73,7 @@ try{
  if($LASTEXITCODE -ne 0){throw 'Artwork conversion failed'}
  }
  $i=0;$raws=@()
+ if($MasterDir){Copy-Item -LiteralPath $Job -Destination (Join-Path $dir 'master-job.json')}
  $prepared=$false
  if($MasterDir -and $mode -eq 'AUDIO' -and (Test-Path -LiteralPath (Join-Path $MasterDir 'album.toc'))){
   $prepared=$true
@@ -80,6 +81,7 @@ try{
    $source=Join-Path $MasterDir "$k.wav"
    if(!(Test-Path -LiteralPath $source) -or (Get-Item -LiteralPath $source).Length -le 44){$prepared=$false;break}
   }
+  if(!$prepared){Remove-Item -LiteralPath $MasterDir -Recurse -Force}
   if($prepared){
    for($k=1;$k -le $j.tracks.Count;$k++){Copy-Item -LiteralPath (Join-Path $MasterDir "$k.wav") -Destination (Join-Path $dir "$k.wav")}
    Write-Host 'Using permanently prepared album master. No downloads or conversions needed.'
