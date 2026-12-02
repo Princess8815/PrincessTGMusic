@@ -5,7 +5,7 @@ export const MATURITY_DAYS={chicken:3,cow:7,horse:10};
 export const BASE_HORSE_STATS={speed:165,attack:10,health:50,defense:10};
 const statKeys=Object.keys(BASE_HORSE_STATS);
 const roundStat=n=>Math.round(n*100)/100;
-export function inheritHorseStats(a,b,random=Math.random){return Object.fromEntries(statKeys.map(k=>[k,roundStat(Math.max(1,((a[k]+b[k])/2)*(0.95+random()*.1)))]));}
+export function inheritHorseStats(a,b,random=Math.random){return Object.fromEntries(statKeys.map(k=>[k,roundStat(Math.min(10000,Math.max(1,((a[k]+b[k])/2)*(0.95+random()*.1))))]));}
 function validHorseStats(raw){return Object.fromEntries(statKeys.map(k=>[k,Number.isFinite(raw?.[k])&&raw[k]>=1&&raw[k]<=10000?roundStat(raw[k]):BASE_HORSE_STATS[k]]));}
 export const mature=a=>a.age>=MATURITY_DAYS[a.kind];
 const maxHp=a=>a.kind==="horse"?Math.max(1,Math.round(a.stats?.health??50)):ANIMALS[a.kind].hp;
@@ -84,7 +84,7 @@ export function advanceSeedMakers(g,random=Math.random){
  const machines=g.featureState.seedMakers??={};
  for(const b of g.featureState.construction.buildings.filter(b=>b.kind==="seedmaker"&&percent(b)===100)){
   const m=machines[b.id]??={queue:[],output:{},next:g.clock.minutes+SEED_MINUTES};
-  if(!m.queue.length){m.next=g.clock.minutes+SEED_MINUTES;continue;}
+  if(!m.queue.length)continue;
   while(m.queue.length&&m.next<=g.clock.minutes){
    const id=m.queue[0]+"_seed";if((m.output[id]??0)>SEED_OUTPUT_LIMIT-3||(m.output.wild_seed??0)>=SEED_OUTPUT_LIMIT){m.next=g.clock.minutes+SEED_MINUTES;break;}
    m.queue.shift();m.output[id]=(m.output[id]??0)+2+Math.floor(random()*2);if(random()<.05)m.output.wild_seed=(m.output.wild_seed??0)+1;m.next+=SEED_MINUTES;
