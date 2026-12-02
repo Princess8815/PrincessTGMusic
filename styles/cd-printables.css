@@ -30,3 +30,9 @@
 .illustrated:has(.back-tracks[style*="--columns: 2"]) .back-tracks{width:100%;background:rgba(255,255,255,.82)}
 .illustrated .track-number{color:#81366a}
 .illustrated .back-content footer{align-self:start;border:0;border-radius:1mm;background:rgba(255,255,255,.88);color:#20152b;padding:1mm 2mm}
+
+/* Front-sleeve insert: 118 mm trim, with 1 mm clearance on each edge of a nominal 120 mm sleeve. Both printed sides use the same geometry. */
+.sheet{--insert-size:118mm;--insert-left:8.89mm;--insert-top:10.668mm;--insert-bottom:148.732mm}
+.sheet > img,.sheet > .generated-back{width:var(--insert-size);height:var(--insert-size);left:var(--insert-left);top:var(--insert-top)}
+.sheet.back > img,.sheet.back > .generated-back{left:calc(215.9mm - var(--insert-left) - var(--insert-size))}
+.sheet > :nth-child(2),.sheet > .generated-back:nth-child(2){top:var(--insert-bottom)}
