@@ -21,7 +21,7 @@ function resolve(s){
  return matches.length===1?matches[0]:null;
 }
 function render(){
- job=null;$("export").disabled=true;$("tracks").replaceChildren();$("cover").hidden=true;
+ job=null;$("export").disabled=true;$("start-burn").disabled=true;$("tracks").replaceChildren();$("cover").hidden=true;
  const a=records[Number($("album").value)];if(!a)return;
  const rank=new Map((a.trackOrder||[]).map((id,i)=>[String(id),i]));
  const ordered=songs.filter(s=>songAlbums(s).some(n=>albumKey(n)===albumKey(a.name))).sort((x,y)=>(rank.get(String(x.pageId||slug(x.title)))??Infinity)-(rank.get(String(y.pageId||slug(y.title)))??Infinity)||x.title.localeCompare(y.title));
@@ -30,8 +30,72 @@ function render(){
  if(a.coverUrl){$("cover").src=a.coverUrl;$("cover").hidden=false;}
  job={version:1,album:a.name,performer:"PrincessTG",songwriter:"Kirstin Lathrop",artwork:a.coverUrl||"",tracks};
  $("export").disabled=!allowed||!tracks.length||tracks.some(t=>!t.url)||!job.artwork;
- $("status").textContent=$("export").disabled?"Album needs artwork and audio for every track.":"Ready to export.";
+ $("status").textContent=$("export").disabled?"Album needs artwork and audio for every track.":"Ready to prepare.";updateBurnControls();
 }
 $("album").onchange=render;
 $("export").onclick=async()=>{try{await owner();if(!allowed||!job||$("export").disabled)return;const url=URL.createObjectURL(new Blob([JSON.stringify(job,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=slug(job.album)+".ptgcd.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){$("status").textContent=e.message;}};
 watchOwnerRole(async ok=>{const g=++generation;allowed=false;job=null;overrides.clear();$("studio").hidden=true;$("export").disabled=true;if(ok!==true){$("status").textContent=ok===null?"Checking owner…":"Owner access required.";return;}try{await owner();const [a,s,p]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true}),getAudioIndex({refresh:true})]);if(g!==generation)return;records=a.docs.map(d=>d.data()).filter(x=>x.name).sort((x,y)=>x.name.localeCompare(y.name));songs=s;paths=p;$("album").replaceChildren(new Option("Choose album","-1"),...records.map((x,i)=>new Option(x.name,String(i))));allowed=true;$("studio").hidden=false;$("status").textContent="Choose an album.";}catch(e){$("status").textContent=e.message;}});
+
+const bridgeURL="http://127.0.0.1:47821";
+let pairing="",connected=false,bridgeJob=null,pollTimer=null,polling=false,requestBusy=false;
+function updateBurnControls(){
+ $("start-burn").disabled=!allowed||!connected||!job||$("export").disabled||requestBusy||!!bridgeJob?.running;
+ $("connect").disabled=requestBusy;
+ $("drive").disabled=!!bridgeJob?.running||requestBusy;
+}
+async function bridge(path,body){
+ await owner();
+ if(!allowed||!auth.currentUser)throw Error("Owner access required.");
+ const token=await auth.currentUser.getIdToken();
+ const response=await fetch(bridgeURL+path,{method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,"X-PTG-Pair":pairing,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",signal:AbortSignal.timeout(25000)});
+ const result=await response.json();
+ if(!response.ok)throw Error(result.error||"Companion request failed.");
+ return result;
+}
+function showBridge(result){
+ connected=true;bridgeJob=result.job;
+ const j=bridgeJob,p=j?.prompt;
+ $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished. Read the verification output below."):"Stopped. Check the recording log before trying again.";
+ const log=$("burn-log"),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
+ log.textContent=j?.log||"";
+ if(atBottom)log.scrollTop=log.scrollHeight;
+ $("burn-prompt").hidden=!p;
+ if(p){$("prompt-text").textContent=p.message;$("confirm-burn").textContent=p.phase==="reload"?"Disc reloaded — continue":"Burn CD now";$("confirm-burn").disabled=requestBusy;$("cancel-burn").disabled=requestBusy;}
+ updateBurnControls();
+}
+async function poll(){
+ if(polling||requestBusy||!pairing||!allowed)return;
+ polling=true;
+ try{showBridge(await bridge("/status"));}
+ catch(e){connected=false;$("bridge-status").textContent="Connection unavailable: "+e.message;$("burn-prompt").hidden=true;updateBurnControls();}
+ finally{polling=false;}
+}
+$("connect").onclick=async()=>{
+ if(requestBusy)return;
+ pairing=$("pair-code").value.trim();
+ if(!pairing){$("bridge-status").textContent="Enter the code displayed by the companion.";return;}
+ await poll();
+ if(connected)$("pair-code").value="";
+ if(!pollTimer)pollTimer=setInterval(()=>{void poll();},4000);
+};
+$("start-burn").onclick=async()=>{
+ if($("start-burn").disabled)return;
+ const selected=structuredClone(job),drive=$("drive").value.trim().toUpperCase();
+ if(!/^[A-Z]:$/.test(drive)){$("bridge-status").textContent="Enter a Windows drive letter, such as D:.";return;}
+ if(!confirm("Prepare "+selected.album+" on "+drive+"? No physical writing until you confirm after simulation."))return;
+ requestBusy=true;updateBurnControls();
+ try{await bridge("/start",{job:selected,drive,format:"AUDIO"});$("bridge-status").textContent="Preparing audio and CD-Text…";}
+ catch(e){$("bridge-status").textContent=e.message;}
+ finally{requestBusy=false;await poll();updateBurnControls();}
+};
+async function answer(cancel){
+ const j=bridgeJob,p=j?.prompt;
+ if(!p||requestBusy)return;
+ if(!cancel&&p.phase==="burn"&&!confirm("Write "+j.album+" to the inserted blank CD now?"))return;
+ requestBusy=true;updateBurnControls();$("confirm-burn").disabled=true;$("cancel-burn").disabled=true;
+ try{await bridge("/answer",{jobId:j.id,promptId:p.id,value:cancel?"CANCEL":p.expected});$("burn-prompt").hidden=true;}
+ catch(e){$("bridge-status").textContent=e.message;}
+ finally{requestBusy=false;await poll();updateBurnControls();}
+}
+$("confirm-burn").onclick=()=>void answer(false);
+$("cancel-burn").onclick=()=>void answer(true);
