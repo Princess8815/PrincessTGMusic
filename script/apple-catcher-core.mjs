@@ -30,7 +30,7 @@ function legacyStep(s,target=s.target){
 }
 export function replay(s,to,moves){
  if(!Number.isInteger(to)||to<s.tick||to-s.tick>MAX_BATCH||!Array.isArray(moves)||moves.length>MAX_BATCH)throw Error("Invalid checkpoint.");
- let last=s.tick;for(const m of moves){if(!Array.isArray(m)||m.length!==2||!Number.isInteger(m[0])||m[0]<=last||m[0]>to||!Number.isInteger(m[1])||m[1]<0||m[1]>(s.version===2?WIDTH:LANES-1))throw Error("Invalid basket movement.");last=m[0];}
+ let last=s.tick;for(const m of moves){if(!Array.isArray(m)||m.length!==2||!Number.isInteger(m[0])||m[0]<=last||m[0]>to||!Number.isInteger(m[1])||m[1]<(s.version===2?BASKET_MIN:0)||m[1]>(s.version===2?BASKET_MAX:LANES-1))throw Error("Invalid basket movement.");last=m[0];}
  let i=0,catches=[];while(s.tick<to&&!s.done){const target=moves[i]?.[0]===s.tick+1?moves[i++][1]:s.target;const next=step(s,target);s=next.state;catches.push(...next.catches);}
  if(s.tick!==to)throw Error("Checkpoint exceeds the end of the run.");
  return {state:s,catches};
@@ -62,7 +62,7 @@ export function step(s,target=s.target){
  let apples=s.apples.slice(),catches=[];
  const protectedNow=()=>tick<frenzyUntil||tick<recoveryUntil;
  if(s.frenzyUntil&&tick===s.frenzyUntil){
-  apples=apples.filter(a=>a.kind!=="frenzy-apple");
+  apples=[];
   nextSpawn=Math.max(nextSpawn,tick+RECOVERY_TICKS);
  }
  if(tick>=nextSpawn&&(tick<frenzyUntil||tick>=recoveryUntil)){
