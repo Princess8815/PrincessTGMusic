@@ -17,3 +17,16 @@
 .track-name{overflow-wrap:anywhere;min-width:0}
 .back-content footer{flex:none;text-align:center;font-size:2.15mm;border-top:.25mm solid #fff8;padding-top:1.6mm}
 @media print{.generated-back,.back-shade,.back-content,.back-tracks{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* Individually illustrated backs: retain original brightness and color.
+   Only the tracklist itself receives a light translucent reading panel. */
+.illustrated .back-art{opacity:1}
+.illustrated .back-shade{display:none}
+.illustrated .back-content{border:0;box-shadow:none;padding:0;inset:4mm;gap:2mm}
+.illustrated .back-content header{align-self:stretch;padding:2mm 3mm;background:rgba(255,255,255,.88);color:#20152b;border-radius:2mm}
+.illustrated .back-content h2{text-shadow:none}
+.illustrated .back-content header p{color:#20152b}
+.illustrated .back-tracks{width:65%;padding:2mm 2.5mm;border:0;border-radius:2mm;background:rgba(255,255,255,.86);color:#20152b}
+.illustrated:has(.back-tracks[style*="--columns: 2"]) .back-tracks{width:100%;background:rgba(255,255,255,.82)}
+.illustrated .track-number{color:#81366a}
+.illustrated .back-content footer{align-self:start;border:0;border-radius:1mm;background:rgba(255,255,255,.88);color:#20152b;padding:1mm 2mm}
