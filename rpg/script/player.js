@@ -16,7 +16,7 @@ export function movePlayer(player,world,keys,dt) {
   if (Math.abs(dx)>Math.abs(dy)) player.facing=dx>0?"right":"left";
   else player.facing=dy>0?"down":"up";
   const length=Math.hypot(dx,dy);
-  const distance=player.speed*terrainAt(world,player.x,player.y).speed*Math.min(dt,.05);
+  const distance=player.speed*(player.mount?1.65:1)*terrainAt(world,player.x,player.y).speed*Math.min(dt,.05);
   dx=dx/length*distance; dy=dy/length*distance;
   const oldX=player.x,oldY=player.y;
   // Elevation affects movement speed; only actual solid terrain blocks walking.

@@ -1,3 +1,4 @@
+import {horseDamage} from "./livestock.js";
 import {rollShards} from "./stamina-shards.js";
 import {MINE,KING,mineAttackGuard,miningTick,miningSpecial,miningKill,miningVictory} from "./mining-dungeon.js";
 import {CELLAR,ratBossClear} from "./mayor-quest.js";
@@ -99,7 +100,7 @@ export class Combat{
     if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
     if(!this.target&&!this.manual&&this.targetable(e)&&distance(e,p)<=profile.range&&attackPathClear(scene,p,e,canOccupy)&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
     const d=distance(e,p);if(d>38)stepToward(e,p.x,p.y,Math.min(d-38,dt*e.def.speed),scene,canOccupy);
-    if(distance(e,p)<=48&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){e.attackAt=this.time+e.def.cooldown;e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=damageTaken(profile,style,Math.random,e.def);g.audio.playEffect(hit?"hurt":"miss");if(e.def.appearance==="rat")g.audio.playEffect("rat-squeak");p.stats.health=Math.max(0,p.stats.health-hit);const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
+    if(distance(e,p)<=48&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){e.attackAt=this.time+e.def.cooldown;e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=damageTaken(profile,style,Math.random,e.def);g.audio.playEffect(hit?"hurt":"miss");if(e.def.appearance==="rat")g.audio.playEffect("rat-squeak");p.stats.health=Math.max(0,p.stats.health-Math.max(0,hit-horseDamage(g,hit)));const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
    }else{const phase=this.time/1000+e.homeX/48;stepToward(e,e.homeX+Math.sin(phase*.55)*25,e.homeY+Math.cos(phase*.43)*25,dt*Math.min(26,e.def.speed),scene,canOccupy);}
   }
   if(this.target&&!this.targetable(this.target))this.stop();

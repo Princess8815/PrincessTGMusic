@@ -71,7 +71,7 @@ export function initConstruction(g){g.featureState??={};g.featureState.construct
 export function expansionWall(kind){return {x:kind==="room"?9:15,y:4.5};}
 function nearby(g,b){const t=g.world.tileSize,p=g.player;if(isExpansion(b)){const wall=expansionWall(b.kind);return p.mapId==="house"&&(b.kind!=="kitchen"||g.featureState.construction.buildings.some(v=>v.kind==="room"&&percent(v)===100))&&Math.hypot(p.x/t-(wall.x-.5),p.y/t-(wall.y+.5))<=1.35;}if(p.mapId!=="outside")return false;const d=PLANS[b.kind],x=p.x/t,y=p.y/t;return Math.hypot(Math.max(b.x-x,0,x-b.x-d.w),Math.max(b.y-y,0,y-b.y-d.h))<=1.8;}
 function stop(g,msg){if(!g.constructionTask)return;g.constructionTask=null;if(g.player.working==="construction")g.player.working=null;if(msg)g.notify(msg);}
-export function startConstruction(g,b){if(!nearby(g,b)||!canBuild(g,PLANS[b.kind])||percent(b)===100)return;g.workQueue?.cancel("");const now=performance.now();g.constructionTask={id:b.id,next:now+3000,nextSound:now};g.player.working="construction";g.notify("Building "+PLANS[b.kind].name+" · up to 5 nails or 1 other material every 3 seconds.");}
+export function startConstruction(g,b){if(g.player.mount||!nearby(g,b)||!canBuild(g,PLANS[b.kind])||percent(b)===100)return;g.workQueue?.cancel("");const now=performance.now();g.constructionTask={id:b.id,next:now+3000,nextSound:now};g.player.working="construction";g.notify("Building "+PLANS[b.kind].name+" · up to 5 nails or 1 other material every 3 seconds.");}
 export function interactConstruction(g){
  const b=g.featureState?.construction?.buildings.find(b=>percent(b)<100&&nearby(g,b));
  if(!b)return false;if(g.constructionTask?.id===b.id){stop(g,"Construction paused.");return true;}
@@ -118,7 +118,7 @@ export function renderFurnitureShop(g,content){
  const c=g.featureState.construction;function draw(){content.replaceChildren();content.append(text("p","10 rotating furniture items · changes daily at 00:00 UTC · Village Coins: "+g.inventory.count("coin")));for(const id of dailyFurniture()){const d=FURNITURE[id],row=document.createElement("div");row.className="production-row";row.append(text("span",d.icon+" "+d.name+" · "+d.price+" coins · "+d.w+"×"+d.h),button("Buy",()=>{if(!dailyFurniture().includes(id)|| (c.stock[id]??0)>=999||!g.inventory.exchange([{id:"coin",quantity:d.price}],[]))return;c.stock[id]=(c.stock[id]??0)+1;draw();},g.inventory.count("coin")<d.price));content.append(row);}}draw();
 }
 export function openEstateEdit(g){
- const scene=g.scene.id,c=g.featureState.construction,p=g.player,t=g.world.tileSize;if(scene!=="house"&&!(scene==="outside"&&owns(g.world,Math.floor(p.x/t),Math.floor(p.y/t))))return;
+ const scene=g.scene.id,c=g.featureState.construction,p=g.player,t=g.world.tileSize;if(p.mount||scene!=="house"&&!(scene==="outside"&&owns(g.world,Math.floor(p.x/t),Math.floor(p.y/t))))return;
  if(!g.servicesHUD.open({name:"Estate edit mode",heading:"Place, move or store furniture",empty:""},"estate-edit"))return;
  const root=g.servicesHUD.content;let chosen=null,move=null;
  const a=g.world.areaAt?.(Math.floor(p.x/t),Math.floor(p.y/t)),parcels=["49,51",...(g.world.farmLand??[])];let parcel=parcels.includes(a?.x+","+a?.y)?a.x+","+a.y:parcels[0];

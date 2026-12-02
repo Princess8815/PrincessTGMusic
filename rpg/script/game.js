@@ -1,3 +1,4 @@
+import {initLivestock,syncMount,dismount,openLivestock,interactFarmService,nearbyFarmService} from "./livestock.js";
 import {initConstruction,tickConstruction,interactConstruction,openEstateEdit,effectiveLevel,constructionPrompt} from "./construction.js";
 import {milkCow,nearbyMilkCow} from "./clover-farm.js";
 import {tileCoordinates} from "./tile-coordinates.js";
@@ -65,6 +66,7 @@ export class VillageGame {
     this.screen=document.getElementById("game-screen");
     this.canvas=document.getElementById("world-canvas");
     this.estateEditButton=document.createElement("button");this.estateEditButton.type="button";this.estateEditButton.textContent="Edit mode";this.estateEditButton.hidden=true;this.estateEditButton.style.cssText="position:absolute;right:12px;bottom:150px;z-index:15;padding:10px";this.estateEditButton.onclick=()=>openEstateEdit(this);this.screen.append(this.estateEditButton);
+    this.mountButton=document.createElement("button");this.mountButton.type="button";this.mountButton.hidden=true;this.mountButton.style.cssText="position:absolute;right:12px;bottom:195px;z-index:16;padding:10px";this.mountButton.onclick=()=>dismount(this);this.screen.append(this.mountButton);
     this.renderer=new WorldRenderer(this.canvas);
     this.keys=new Set();this.heldKeys=new Map();this.controls=new Controls(()=>{this.clearKeys();this.renderBindings();});this.active=false;this.world=null;this.frame=null;this.loadPromise=null;
     this.prompt=document.getElementById("interaction-prompt");
@@ -130,7 +132,7 @@ export class VillageGame {
   quickEat(){const id=this.player.quickFood;if(!id){this.notify("Right-click food in inventory to assign quick eat.");return;}const index=this.inventory.slots.findIndex(s=>s?.id===id);if(index<0){this.notify("No assigned food left.");return;}this.eat(index);}
   renderCharacter(){const p=this.player,c=p.character;document.getElementById("rpg-character-name").textContent=c.name?c.name+" · "+c.pronouns:"Unnamed adventurer";const canvas=document.getElementById("equipment-character-portrait"),ctx=canvas.getContext("2d");ctx.clearRect(0,0,160,160);ctx.save();ctx.translate(80,88);ctx.scale(2.2,2.2);this.renderer.drawAxolotl(ctx,0,0,"down",0,false,null,c);ctx.restore();}
   renderQuest(){this.questLog.render();}
-  useHotbar(){const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.heal)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
+  useHotbar(){if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.heal)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
     if(this.entering||(this.active&&this.world)) return;
     this.entering=true;
@@ -165,7 +167,7 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
-          this.expedition.attach(this.player);restoreSave(this,saved);initConstruction(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          this.expedition.attach(this.player);restoreSave(this,saved);initConstruction(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -223,7 +225,7 @@ export class VillageGame {
     return gain;
   }
   paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
-  openProduction(){if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
+  openProduction(){if(this.player?.mount){this.notify("Dismount to craft.");return;}if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
   }
@@ -287,7 +289,7 @@ export class VillageGame {
   }
   async sleep(reason="sleep"){
     if(this.dying||this.sleeping||this.saves?.bankPending||this.saves?.deathPending||this.saves?.resetting)return;
-    this.sleeping=true;this.clearKeys();this.workQueue.cancel("");
+    dismount(this);this.sleeping=true;this.clearKeys();this.workQueue.cancel("");
     // Sleep interrupts construction without discarding consumed materials or progress.
     this.constructionTask=null;if(this.player.working==="construction")this.player.working=null;
     const old=this.clock.minutes,next=nextMorning(old);
@@ -303,6 +305,7 @@ export class VillageGame {
     setTimeout(()=>{if(!this.active)return;this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;this.player.deathAnim=null;this.wake("death",penalty);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();},1600);
   }
   wake(reason,penalty=0){
+    dismount(this);
     const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.id===CELLAR)resetRatCellar(this);else if(this.scene.id===MINE)resetMiningDungeon(this);else resetDungeon(this);}
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
@@ -317,7 +320,7 @@ export class VillageGame {
   get scene(){return sceneFor(this.world,this.player?.mapId);}
   interact() {
     if(this.dying||this.dungeonVictoryPending)return;
-    if(!this.player.character.name)return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
+    if(!this.player.character.name)return;if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
     this.workQueue.cancel("Production stopped.");
     const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
@@ -343,6 +346,7 @@ export class VillageGame {
     if(nearbyLoot&&!this.combat.target){this.collectObject(nearbyLoot);return;}
     if(this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this)){milkCow(this);return;}
     if(this.combat.engage())return;
+    if(interactFarmService(this))return;
     if(priorityFarmPlot(this)&&interactFarm(this))return;
     const fire=nearbyFire(scene,this.player,this.combat.time);if(fire){this.life.cook(fire);return;}
     if(this.life.startFishing())return;
@@ -391,7 +395,7 @@ export class VillageGame {
       this.clearKeys();if((this.productionHUD.feedback="",this.servicesHUD.open(this.world.services[object.service],object.service)))this.audio.playEffect("open");return;
     }
     if(object.type==="npc"){
-      this.clearKeys();if(object.id==="carpenter"){openCarpenter(this);return;}if(object.id==="mayor-maribel"){ratTalk(this,object);return;}if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
+      this.clearKeys();if(object.id==="farmer-finn"){openLivestock(this);return;}if(object.id==="carpenter"){openCarpenter(this);return;}if(object.id==="mayor-maribel"){ratTalk(this,object);return;}if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
     }
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
@@ -417,7 +421,7 @@ export class VillageGame {
     else {this.clearKeys();this.player.moving=false;}
     
     advanceFarm(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
-    this.workQueue.tick(now);tickConstruction(this,now);
+    this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);if(this.player.mount)this.estateEditButton.hidden=true;
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");this.mapHUD.drawMinimap(now);
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));
@@ -439,7 +443,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this);this.prompt.hidden=!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
+    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))this.prompt.hidden=true;
@@ -462,7 +466,9 @@ export class VillageGame {
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(object)this.prompt.textContent="E · "+(["exchange-counter","city-bank","service"].includes(object.type)?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?"Browse collectibles":object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="Equip a hatchet";
+    if(farmService&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+(farmService.kind==="seedmaker"?"Use Seed Maker":"Manage livestock");}
     if(buildPrompt&&!shieldRock&&!lodestone&&!portal&&!bed&&!wardrobeNear(this)){this.prompt.hidden=false;this.prompt.textContent=buildPrompt;}
+    if(this.player.mount){this.prompt.hidden=false;this.prompt.textContent=enemy?"E · Attack":"Dismount to interact";}
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal));
     updateActionIndicator(document.getElementById("mobile-interact"),action,this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact));
     this.prompt.hidden=true;

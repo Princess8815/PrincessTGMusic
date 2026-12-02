@@ -30,7 +30,7 @@ export function addCloverFarm(w){
  w.tiles=rows.map(r=>r.join(""));
 }
 export function cloverInterior(w){
- return createHouse({id:"clover-farmhouse",name:"Clover Farmhouse",width:10,height:10,tileSize:w.tileSize,tiles:["##########","#........#","#.JJ.....#","#........#","#......J.#","#........#","#.JJ.....#","#........#","#........#","#####D####"],spawn:{x:5,y:8},objects:[],portals:[{id:"clover-exit",target:"outside",x:5,y:9,label:"Leave farmhouse"}]},w);
+ return createHouse({id:"clover-farmhouse",name:"Clover Farmhouse",width:10,height:10,tileSize:w.tileSize,tiles:["##########","#........#","#.JJ.....#","#........#","#......J.#","#........#","#.JJ.....#","#........#","#........#","#####D####"],spawn:{x:5,y:8},objects:[{id:"farmer-finn",type:"npc",name:"Farmer Finn",role:"Livestock trader",x:4,y:4,text:"Build animal housing on your farm and I can sell you livestock.",skin:"#c0dbaa",gills:"#779c64"}],portals:[{id:"clover-exit",target:"outside",x:5,y:9,label:"Leave farmhouse"}]},w);
 }
 export function cloverAnimalInteriors(w){
  return Object.fromEntries([{id:"clover-barn",name:"Cow Barn",animal:"cow",count:4},{id:"clover-coop",name:"Chicken Coop",animal:"chicken",count:6}].map(b=>{
