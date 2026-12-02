@@ -1,7 +1,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import {newGame,step,replay,rollRewards,fruiterDenominator,difficulty} from "../../../script/apple-catcher-core.mjs";
+import {newGame,step,replay,rollRewards,fruiterDenominator,difficulty,dropKind} from "../../../script/apple-catcher-core.mjs";
 test("replay matches the browser simulation, including a lost run",()=>{
  let s=newGame(42,1),moves=[];const start=s;while(!s.done&&s.tick<300){const t=s.tick+1,target=Math.floor(t/20)%5;if(target!==s.target)moves.push([t,target]);s=step(s,target).state;}
  assert.deepEqual(replay(start,s.tick,moves).state,s);
@@ -73,4 +73,15 @@ test("v3 harmless misses, rotten catches and tax penalties",()=>{
  assert.equal(step({...s,score:2,apples:[drop("tax")]}).state.score,0);
  assert.equal(step({...s,apples:[drop("tax",30,409)]}).state.score,30);
  const legacy={...newGame(5,2),nextSpawn:999,apples:[drop("apple",30,409)]};assert.equal(step(legacy).state.lives,2);
+});
+
+test("v4 drop balance and multiplier-based bonus points",()=>{
+ const counts=tick=>{const out={};for(let i=0;i<1000;i++){const k=dropKind(i,tick);out[k]=(out[k]||0)+1;}return out;};
+ const early=counts(0),late=counts(15000);
+ assert.equal(early.life,2);assert.equal(early.double,40);assert.equal(early.half,40);assert.ok(late.rotten>early.rotten);
+ const drop=kind=>({x:300,y:321,vx:0,vy:8,kind});const s={...newGame(5,4),multiplier:4,nextSpawn:999};
+ const bonus=step({...s,apples:[drop("axolotl"),drop("golden")]});assert.equal(bonus.state.score,440);assert.ok(bonus.catches.every(c=>c.bonus));
+ assert.equal(step({...s,apples:[drop("life-loss")]}).state.lives,2);
+ assert.equal(step({...s,frenzyUntil:200,apples:[drop("life-loss")]}).state.lives,3);
+ assert.deepEqual(rollRewards([{score:1000,previousScore:900,tick:1,bonus:true}],()=>0),["apple-tree-basket"]);
 });
