@@ -58,3 +58,5 @@
 .ac-games .ac-card a.ac-button.ptg-theme-exempt:focus-visible{outline:3px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 5px #24334d}
 
 .ac-power-bar{flex:none;font-size:.8rem;line-height:1.25;padding:3px 7px;border-radius:7px;background:#263d30;color:#fff3bb;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.ac-power-bar strong{color:#ffdb71}.ac-power-bar #ac-power-status{color:#e0f5e5}#ac-board{cursor:crosshair}
+
+#ac-hunger-wrap[hidden]{display:none!important}#ac-hunger-meter{flex:1;min-width:70px;height:10px;accent-color:#9bdf78}#ac-hunger-meter.ac-hunger-danger{accent-color:#ff4f65}#ac-hunger-wrap{background:#352c22}
