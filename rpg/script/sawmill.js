@@ -2,11 +2,11 @@
 export const NAIL_PRICE=1, NAIL_DAILY_STOCK=100;
 export function plankPrice(log){return log==="wood"?1:log==="oak_log"?2:log==="willow_log"?3:4;}
 export function addSawmill(w,createHouse){
- const village=w.regions.find(r=>r.id==="village"),x=village.startX+10,y=village.startY+2,width=6,height=3;
+ const village=w.regions.find(r=>r.id==="village"),x=village.startX+22,y=village.startY+2,width=6,height=3;
  const rows=w.tiles.map(r=>r.split(""));
  for(let dy=0;dy<height;dy++)for(let dx=0;dx<width;dx++)rows[y+dy][x+dx]="F";
  // Connect the south-facing entrance to the village's north-south road.
- for(let xx=village.startX+8;xx<=x+3;xx++)rows[y+height][xx]="P";
+ for(let xx=x+2;xx<=village.startX+28;xx++)rows[y+height][xx]="P";
  w.tiles=rows.map(r=>r.join(""));
  w.buildings.push({id:"sawmill",type:"sawmill",label:"Sawmill",x,y,width,height});
  w.sawmillReturn={x:x+2.5,y:y+height};
@@ -31,6 +31,7 @@ export function renderSawmill(g,content){
   list.replaceChildren();wallet.textContent="Village coins: "+g.inventory.count("coin")+" · Planks take one inventory slot each.";
   for(const [id,item] of Object.entries(g.world.items)){
    if(id!=="wood"&&!id.endsWith("_log"))continue;
+   if(!["wood","oak_log","willow_log"].includes(id)&&!g.inventory.count(id))continue;
    const output=id==="wood"?"plank":id.replace(/_log$/,"_plank");if(!g.world.items[output])continue;
    const price=plankPrice(id),held=g.inventory.count(id),n=quantity(Math.min(held,Math.floor(g.inventory.count("coin")/price)));
    row(g.world.items[output].name,item.name+" ×"+held+" · "+price+" coins per plank","Cut "+(n||1),()=>{
