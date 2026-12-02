@@ -40,15 +40,15 @@ test("Appey rolls on every fresh catch at score 50 and above, with one unlock pe
 });
 
 test("continuous replay and stackable bonuses",()=>{
- let s=newGame(123),moves=[];const start=s;
+ let s=newGame(123,4),moves=[];const start=s;
  while(!s.done&&s.tick<250){const t=s.tick+1,target=49+(t*17)%503;if(target!==s.target)moves.push([t,target]);s=step(s,target).state;}
  assert.deepEqual(replay(start,s.tick,moves).state,s);
  const drop=kind=>({x:300,y:321,vx:0,vy:8,kind});
- s={...newGame(4),nextSpawn:999,apples:[drop("double"),drop("double"),drop("life"),drop("apple")]};
+ s={...newGame(4,4),nextSpawn:999,apples:[drop("double"),drop("double"),drop("life"),drop("apple")]};
  s=step(s).state;assert.equal(s.multiplier,4);assert.equal(s.score,4);assert.equal(s.lives,4);
 });
 test("rim collision deflects, missed bonus is harmless, frenzy protects and pauses",()=>{
- const s={...newGame(3),nextSpawn:999};
+ const s={...newGame(3,4),nextSpawn:999};
  let r=step({...s,apples:[{x:345,y:301,vx:0,vy:12,kind:"apple"}]}).state;
  assert.ok(r.apples[0].vx>0);assert.equal(r.score,0);
  r=step({...s,apples:[{x:30,y:409,vx:0,vy:8,kind:"double"}]}).state;assert.equal(r.lives,3);
@@ -99,4 +99,11 @@ test("v5 harvest timer, hazard wave and difficulty",()=>{
  assert.equal(wave.length,3);assert.equal(wave.filter(a=>a.kind==="rotten").length,2);
  const count=t=>Array.from({length:1000},(_,i)=>hardDropKind(i,t)).filter(k=>k==="rotten").length;
  assert.ok(count(12000)>count(0));assert.equal(hungerLimit(99999),70);
+});
+
+test("v6 frenzy ends without clearing airborne drops or delaying ordinary spawns",()=>{
+ const s={...newGame(8,6),nextSpawn:999,nextHazard:999,apples:[{x:300,y:321,vx:0,vy:8,kind:"frenzy"},{x:150,y:100,vx:0,vy:5,kind:"rotten"}]};
+ const active=step(s).state;assert.equal(active.frenzyUntil-active.tick,200);assert.equal(active.recoveryUntil,active.frenzyUntil);assert.ok(active.apples.some(a=>a.kind==="rotten"));
+ const end=step({...active,tick:active.frenzyUntil-1,nextSpawn:active.frenzyUntil,apples:[{x:200,y:100,vx:0,vy:5,kind:"frenzy-apple"}]}).state;
+ assert.ok(end.apples.some(a=>a.kind==="frenzy-apple"));assert.ok(end.apples.length>=2);assert.ok(end.nextSpawn-end.tick<40);
 });
