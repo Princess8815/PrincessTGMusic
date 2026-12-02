@@ -1,1 +1,19 @@
-*{box-sizing:border-box}body{margin:0;background:#111827;color:#f1f5f9;font:16px system-ui}#controls{max-width:850px;margin:auto;padding:24px}a{color:#a5b4fc}label{display:block;margin:12px 0}select,input,button{font:inherit;max-width:100%;padding:8px;margin:4px}button{background:#c7d2fe;border:0;border-radius:6px;color:#111827;font-weight:700}button:disabled{opacity:.5}[hidden]{display:none!important}#sheets{overflow:auto;padding:12px}.sheet{position:relative;width:215.9mm;height:279.4mm;background:white;margin:0 auto 16px;overflow:hidden;flex:none}.sheet img{position:absolute;width:120mm;height:120mm;object-fit:contain;left:8.89mm;top:10.668mm}.sheet img+img{top:148.732mm}.sheet.back img{left:87.01mm}@page{size:letter portrait;margin:0}@media print{html,body{margin:0!important;padding:0!important;background:white!important}#controls{display:none!important}#sheets{padding:0;overflow:visible}.sheet{margin:0;break-inside:avoid;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}}
+*{box-sizing:border-box}body{margin:0;background:#111827;color:#f1f5f9;font:16px system-ui}#controls{max-width:850px;margin:auto;padding:24px}a{color:#a5b4fc}label{display:block;margin:12px 0}select,input,button{font:inherit;max-width:100%;padding:8px;margin:4px}button{background:#c7d2fe;border:0;border-radius:6px;color:#111827;font-weight:700}button:disabled{opacity:.5}[hidden]{display:none!important}#sheets{overflow:auto;padding:12px}.sheet{position:relative;width:215.9mm;height:279.4mm;background:white;margin:0 auto 16px;overflow:hidden;flex:none}.sheet > img{position:absolute;width:120mm;height:120mm;object-fit:contain;left:8.89mm;top:10.668mm}.sheet > :nth-child(2){top:148.732mm}.sheet.back > img{left:87.01mm}@page{size:letter portrait;margin:0}@media print{html,body{margin:0!important;padding:0!important;background:white!important}#controls{display:none!important}#sheets{padding:0;overflow:visible}.sheet{margin:0;break-inside:avoid;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}}
+
+/* Both sides share identical trim geometry. Generated artwork is live HTML,
+   preserving sharp text at printer resolution and avoiding cross-origin canvas restrictions. */
+.sheet > .generated-back{position:absolute;left:87.01mm;top:10.668mm;width:120mm;height:120mm;overflow:hidden;background:#161020;color:white;isolation:isolate;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.sheet > .generated-back:nth-child(2){top:148.732mm}
+.generated-back .back-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.72;z-index:-2}
+.back-shade{position:absolute;inset:0;background:linear-gradient(140deg,rgba(10,6,20,.72),rgba(10,6,20,.9) 65%,rgba(10,6,20,.65));z-index:-1}
+.back-content{position:absolute;inset:4mm;border:0.35mm solid rgba(255,255,255,.7);padding:4mm;display:flex;flex-direction:column;gap:2mm;box-shadow:inset 0 0 4mm rgba(255,255,255,.18);overflow:hidden}
+.back-content header{text-align:center;flex:0 0 auto}
+.back-content header small{font-size:2.6mm;letter-spacing:.65mm;font-weight:800}
+.back-content h2{font-size:7mm;line-height:1.03;margin:1mm 0;max-height:17mm;overflow:hidden;overflow-wrap:anywhere;text-shadow:0 1px 5px #000}
+.back-content header p{font-size:4.2mm;font-weight:800;margin:0 0 1mm;color:#fff}
+.back-tracks{list-style:none;margin:0;padding:2mm 0 0;border-top:.3mm solid #fff8;flex:1 1 0;min-height:0;column-count:var(--columns);column-gap:4mm;column-fill:auto;overflow:hidden;font-size:3.7mm;line-height:1.23}
+.back-tracks li{display:flex;align-items:baseline;gap:1.5mm;break-inside:avoid;margin:0 0 .8mm}
+.track-number{font-weight:800;color:#e8ddff;flex:none;font-variant-numeric:tabular-nums}
+.track-name{overflow-wrap:anywhere;min-width:0}
+.back-content footer{flex:none;text-align:center;font-size:2.15mm;border-top:.25mm solid #fff8;padding-top:1.6mm}
+@media print{.generated-back,.back-shade,.back-content,.back-tracks{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
