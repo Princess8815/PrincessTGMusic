@@ -76,8 +76,26 @@ function resetFiles(){
  frontOverride=backOverride="";
  $("front-file").value=$("back-file").value="";
 }
+// Rasterize just the artwork to the physical insert's required resolution.
+// The catalog originals remain untouched; tracklist text stays vector-sharp.
 async function image(url){
- const i=new Image();i.src=url;await i.decode();return i;
+ const i=new Image();
+ const resolved=new URL(url,location.href);
+ if(resolved.origin!==location.origin&&!["blob:","data:"].includes(resolved.protocol))i.crossOrigin="anonymous";
+ i.src=resolved.href;
+ await i.decode();
+ const dpi=Number($("print-resolution").value)||200;
+ const max=Math.round(120/25.4*dpi);
+ const scale=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight));
+ const canvas=document.createElement("canvas");
+ canvas.width=Math.max(1,Math.round(i.naturalWidth*scale));canvas.height=Math.max(1,Math.round(i.naturalHeight*scale));
+ const ctx=canvas.getContext("2d",{alpha:false});
+ ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.imageSmoothingQuality="high";
+ ctx.drawImage(i,0,0,canvas.width,canvas.height);
+ const data=canvas.toDataURL("image/jpeg",.88);
+ const optimized=new Image();optimized.src=data;await optimized.decode();
+ return optimized;
 }
 function orderedTracks(a){
  const slug=s=>String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
@@ -148,6 +166,7 @@ async function render(){
  }catch(e){if(v===renderVersion){$("sheets").hidden=true;$("warning").textContent=e.message||"Artwork could not load.";}}
 }
 $("album").onchange=()=>{resetFiles();void render();};
+$("print-resolution").onchange=()=>void render();
 for(const side of ["front","back"]){$(side+"-file").onchange=()=>{const f=$(side+"-file").files[0];const old=side==="front"?frontOverride:backOverride;if(old)URL.revokeObjectURL(old);const url=f?URL.createObjectURL(f):"";if(side==="front")frontOverride=url;else {backOverride=url;}void render();};}
 $("print").onclick=async()=>{try{await owner();if(allowed&&!$("print").disabled)window.print();}catch(e){$("status").textContent=e.message;}};
 watchOwnerRole(async ok=>{
