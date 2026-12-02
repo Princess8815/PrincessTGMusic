@@ -18,6 +18,7 @@
   <script type="module" src="../script/admin-songs.js"></script>
   <script type="module" src="../script/admin-albums.js"></script>
   <script type="module" src="../script/admin-store.js"></script>
+  <script type="module" src="../script/admin-cd-burning-link.js"></script>
   <script type="module" src="../script/admin-digital-packs.js"></script>
 <link rel="stylesheet" href="../styles/digital-packs.css">
   <script type="module" src="../script/admin-shipping.js"></script>
@@ -1189,7 +1190,7 @@
 <nav class="admin-subtabs" aria-label="store management" role="tablist"><button type="button" role="tab" data-admin-subtab="store:cds" aria-selected="true">CD Listings</button><button type="button" role="tab" data-admin-subtab="store:merch" aria-selected="false">Merchandise</button><button type="button" role="tab" data-admin-subtab="store:inventory" aria-selected="false">Inventory & Orders</button><button type="button" role="tab" data-admin-subtab="store:shipping" aria-selected="false">Shipping</button><button type="button" role="tab" id="admin-main-tab-digital" data-admin-subtab="store:digital" aria-selected="false" hidden>Digital Packs</button><button type="button" role="tab" id="admin-main-tab-starlight" data-admin-subtab="store:starlight" aria-selected="false">Starlight Store</button></nav>
 <section class="admin-subpanel" data-admin-subpanel="store:cds">
 <section class="admin-card">
- <h2>CD store listings</h2><p class="helper">Choose an album, enable it for sale, set the number of CDs and assign its songs. Each CD defaults to $10.00 USD.</p>
+ <h2>CD store listings</h2><p id="cd-burning-owner-link" hidden><a href="cd-burning.html">CD Burning Studio · Owner</a></p><p class="helper">Choose an album, enable it for sale, set the number of CDs and assign its songs. Each CD defaults to $10.00 USD.</p>
  <button type="button" id="cd-admin-load">Load / refresh albums</button>
  <form id="cd-admin-form">
 <div class="form-field"><label for="cd-admin-album">Album</label><select id="cd-admin-album" required><option value="">Load albums first</option></select></div>

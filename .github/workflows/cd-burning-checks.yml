@@ -1,0 +1,27 @@
+name: CD burning static checks
+on:
+  push:
+    paths:
+      - 'tools/cd-burning/**'
+      - 'script/cd-burning.js'
+      - '.github/workflows/cd-burning-checks.yml'
+  pull_request:
+    paths:
+      - 'tools/cd-burning/**'
+      - 'script/cd-burning.js'
+      - '.github/workflows/cd-burning-checks.yml'
+  workflow_dispatch:
+jobs:
+  syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Parse Windows scripts
+        shell: powershell
+        run: ./tools/cd-burning/Test-Companion.ps1
+      - name: Parse browser module
+        shell: pwsh
+        run: Get-Content -Raw script/cd-burning.js | node --input-type=module --check

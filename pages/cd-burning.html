@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PrincessTG CD Burning Studio</title><link rel="stylesheet" href="../styles/cd-burning.css"></head><body><main><a href="admin.html">Back to administration</a><h1>CD Burning Studio</h1><p id="status" role="status">Verifying owner access…</p><section id="studio" hidden><div class="burn-layout"><div class="burn-main"><p><a href="cd-printables.html">CD Cover Print Studio</a></p><label>Album <select id="album"></select></label><p>Performer: PrincessTG · Songwriter: Kirstin Lathrop</p><img id="cover" alt="Album artwork" hidden><ol id="tracks"></ol><fieldset><legend>Direct Windows burning</legend>
+<p>Start the local companion once and enter its pairing code. Audio CDs include mandatory CD-Text, not embedded images.</p>
+<label>Pairing code <input id="pair-code" type="password" autocomplete="off" spellcheck="false"></label>
+<button id="connect" type="button">Connect to burner</button>
+<p id="bridge-status" role="status">Not connected.</p>
+<label>CD burner drive <input id="drive" value="D:" maxlength="2" autocomplete="off"></label>
+<label>Copies <input id="copies" type="number" min="1" max="25" value="1"></label>
+<label><input id="simulate" type="checkbox"> Run laser-off simulation before first copy</label>
+<button id="dry-run" type="button" disabled>Prepare and save album (no disc needed)</button>
+<button id="start-burn" type="button" disabled>Prepare audio CD + CD-Text</button>
+<button id="forget-pair" type="button">Forget saved pairing</button>
+<div id="burn-prompt" hidden><p id="prompt-text"></p><button id="confirm-burn" type="button"></button><button id="cancel-burn" type="button">Cancel</button></div>
+<pre id="burn-log" aria-label="Burning progress" tabindex="0"></pre>
+</fieldset>
+<details><summary>Manual fallback</summary><button id="export" disabled>Export burning job</button><p>Open the exported job with the Windows companion.</p></details></div><aside class="master-sidebar" aria-label="Prepared album library"><h2>Prepared albums on this computer</h2><p>Masters remain on this PC until deleted. Changed track lists or audio URLs create a new master. For an audio replacement at the same URL, delete the old master before preparing again.</p><button id="refresh-library" type="button">Refresh prepared albums</button><p id="library-status" role="status"></p><ul id="prepared-library"></ul></aside></div></section></main><script type="module" src="../script/cd-burning.js"></script></body></html>
