@@ -13,8 +13,8 @@ export function addSawmill(w,createHouse){
  w.portals.push({id:"sawmill-door",target:"sawmill",...w.sawmillReturn,label:"Enter Sawmill"});
  w.services["build-bench"]={name:"Build bench",heading:"Plan farm buildings and house expansions",empty:""};
  w.interiors.sawmill=createHouse({id:"sawmill",name:"Willowfin Sawmill",width:10,height:10,tileSize:w.tileSize,
- tiles:["##########","#........#","#........#","#...JJJ..#","#........#","#........#","#........#","#........#","#........#","#####D####"],spawn:{x:5,y:8},
- furniture:[{id:"sawmill-counter",type:"counter",x:4,y:3,width:3,height:1}],
+ tiles:["##########","#........#","#........#","#...JJJ..#","#........#","#........#","#.J......#","#........#","#........#","#####D####"],spawn:{x:5,y:8},
+ furniture:[{id:"construction-bench",type:"counter",x:2,y:6,width:1,height:1},{id:"sawmill-counter",type:"counter",x:4,y:3,width:3,height:1}],
  objects:[{id:"build-bench",type:"service",service:"build-bench",label:"Use construction bench",x:2,y:5},{id:"sawmill-service",type:"service",service:"sawmill",label:"Use sawmill",x:5,y:3},{id:"sawmill-worker",type:"npc",name:"Sawyer",role:"Sawmill operator",text:"Bring me logs and a few village coins. I can cut them into planks or sell you iron nails.",x:2,y:2}],
  portals:[{id:"sawmill-exit",x:5,y:9,target:"outside",label:"Leave Sawmill"}]},w);
 }
