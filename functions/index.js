@@ -103,14 +103,27 @@ function goodSignature(uid, mode, sig) {
 function renderMail({subject, intro, planned = [], songs = [], advert = false}, uid) {
   const mode = advert ? "promo" : "weekly";
   const unsub = signedUnsub(uid, mode);
-  const head = `${advert ? "Advertisement from" : "News from"} PrincessTG Music`;
+  const head = `${advert ? "Advertisement from" : "News from"} PrincessTG Creations`;
   const blocks = [intro, ...planned.map(x => x.body)].filter(Boolean);
   const text = [head, "", ...blocks, songs.length ? "Songs in this issue:" : "",
     ...songs.map(s => `• ${s.title}: ${s.url}`), "",
     `Mailing address: ${ADDRESS}`, `Unsubscribe: ${unsub}`].filter(Boolean).join("\n\n");
-  const paragraphs = blocks.map(x => `<p style="white-space:pre-line;line-height:1.65">${esc(x)}</p>`).join("");
-  const links = songs.map(s => `<li style="margin:10px 0"><a href="${esc(s.url)}" style="color:#a78bfa">${esc(s.title)}</a></li>`).join("");
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#111827;color:#f9fafb;font:16px Arial,sans-serif"><div style="max-width:650px;margin:auto;padding:26px;border:1px solid #374151;border-radius:12px;background:#1f2937"><h1 style="color:#c084fc">PrincessTG Music</h1>${advert ? '<p><strong>Advertisement</strong></p>' : ""}<h2>${esc(subject)}</h2>${paragraphs}${links ? `<h3>Featured Songs</h3><ul>${links}</ul>` : ""}<hr style="border:0;border-top:1px solid #374151;margin:28px 0"><p style="font-size:12px;color:#cbd5e1">${esc(ADDRESS)}<br><a href="${esc(unsub)}" style="color:#c4b5fd">Unsubscribe from ${advert ? "promotions" : "weekly updates"}</a></p></div></body></html>`;
+  const paragraphs = blocks.map(x => `<p style="font-family:Arial,sans-serif;font-size:16px;line-height:1.7;color:#111827;margin:0 0 18px;">${esc(x).replace(/\r\n|\r|\n/g, "<br>")}</p>`).join("");
+  const links = songs.map(s => `<li style="margin:10px 0;color:#111827;"><a href="${esc(s.url)}" style="color:#1d4ed8;text-decoration:underline;">${esc(s.title)}</a></li>`).join("");
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
+<body bgcolor="#f3f4f6" style="margin:0;padding:0;background-color:#f3f4f6;color:#111827;font-family:Arial,sans-serif;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f3f4f6" style="background-color:#f3f4f6;"><tr><td align="center" style="padding:20px 12px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="max-width:650px;background-color:#ffffff;border:1px solid #d1d5db;border-radius:12px;"><tr><td bgcolor="#ffffff" style="padding:26px;background-color:#ffffff;color:#111827;font:16px Arial,sans-serif;">
+<h1 style="margin:0 0 12px;color:#6d28d9;font-size:26px;line-height:1.3;">PrincessTG Creations</h1>
+${advert ? '<p style="color:#92400e;font-weight:bold;margin:0 0 16px;">Advertisement</p>' : ""}
+<h2 style="margin:0 0 20px;color:#111827;font-size:22px;line-height:1.4;">${esc(subject)}</h2>
+${paragraphs}
+${links ? `<h3 style="color:#111827;margin:24px 0 12px;">Featured Songs</h3><ul style="padding-left:22px;margin:0 0 20px;">${links}</ul>` : ""}
+<p style="margin:24px 0 0;"><a href="${esc(SITE)}" style="color:#1d4ed8;text-decoration:underline;font-weight:bold;">Visit PrincessTG Creations</a></p>
+<hr style="border:0;border-top:1px solid #d1d5db;margin:24px 0;">
+<p style="font-size:13px;line-height:1.6;color:#4b5563;margin:0;">Mailing address: ${esc(ADDRESS)}<br><a href="${esc(unsub)}" style="color:#1d4ed8;text-decoration:underline;">Unsubscribe from ${advert ? "promotions" : "weekly updates"}</a></p>
+</td></tr></table></td></tr></table></body></html>`;
   return {text, html, unsub};
 }
 async function sendProviderEmail({to, subject, intro, planned = [], songs = [], advert = false, uid, key}) {
@@ -157,7 +170,7 @@ async function selectContent(dueThrough) {
 function weeklyContent(selection) {
   const intro = selection.rotating?.body || "";
   return {
-    subject: `PrincessTG Music | Weekly Update`, intro,
+    subject: `PrincessTG Creations | Weekly Update`, intro,
     planned: selection.planned.map(m => ({body: m.body, id:m.id})),
     songs: selection.songs, advert: false
   };
