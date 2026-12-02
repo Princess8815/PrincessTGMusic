@@ -31,7 +31,6 @@ export function renderSawmill(g,content){
   list.replaceChildren();wallet.textContent="Village coins: "+g.inventory.count("coin")+" · Planks take one inventory slot each.";
   for(const [id,item] of Object.entries(g.world.items)){
    if(id!=="wood"&&!id.endsWith("_log"))continue;
-   if(!["wood","oak_log","willow_log"].includes(id)&&!g.inventory.count(id))continue;
    const output=id==="wood"?"plank":id.replace(/_log$/,"_plank");if(!g.world.items[output])continue;
    const price=plankPrice(id),held=g.inventory.count(id),n=quantity(Math.min(held,Math.floor(g.inventory.count("coin")/price)));
    row(g.world.items[output].name,item.name+" ×"+held+" · "+price+" coins per plank","Cut "+(n||1),()=>{
