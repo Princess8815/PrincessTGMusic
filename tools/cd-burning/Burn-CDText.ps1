@@ -44,7 +44,7 @@ try{
  Invoke-Dao @('simulate','--device',$Device,'album.toc')
  Write-Host 'Simulation passed. CD-Text is included in the mastering layout.'
  Write-Host 'Manually eject the disc, reinsert the SAME disc, and close the tray fully.'
- if((Read-Host 'Type READY after reloading the disc') -cne 'READY'){throw 'Cancelled; no disc written.'}
+ if((Read-BurnAnswer 'reload' 'Eject and reinsert the same blank disc, then confirm that the tray is closed.' 'READY') -cne 'READY'){throw 'Cancelled; no disc written.'}
  Start-Sleep -Seconds 5
  $previousPreference=$ErrorActionPreference
  try{
@@ -54,7 +54,7 @@ try{
  }finally{$ErrorActionPreference=$previousPreference}
  $check | ForEach-Object {Write-Host $_}
  if($checkExit -ne 0 -or ($check -join ' ') -notmatch 'CD-R empty\s*:\s*yes'){throw 'Reloaded disc was not confirmed blank. No disc written.'}
- if((Read-Host 'Type BURN to write audio CD with CD-Text') -cne 'BURN'){throw 'Cancelled; no disc written.'}
+ if((Read-BurnAnswer 'burn' 'Confirm physical recording of this audio CD with CD-Text.' 'BURN') -cne 'BURN'){throw 'Cancelled; no disc written.'}
  Invoke-Dao @('write','--device',$Device,'album.toc')
  Write-Host 'Audio CD writing completed. Reading CD-Text back from disc.'
  try{
