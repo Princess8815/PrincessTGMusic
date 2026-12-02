@@ -24,3 +24,13 @@ test("owner can save a newly tilled plot using the normal transaction; protected
  const bank=structuredClone(planted);bank.bank.capacity=125;await assertFails(setDoc(ref,envelope(bank)));
  await assertFails(setDoc(doc(env.authenticatedContext("another-player").firestore(),path),envelope(planted)));
 });
+
+test("farm estate migration and sawmill purchases save with existing protections",async()=>{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(state));});
+ const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),next=structuredClone(state);
+ Object.assign(next.position,{farmEstateVersion:1,farmLand:["49,52"],farmTiles:Array.from({length:1100},(_,i)=>({x:24+i%36,y:68+Math.floor(i/36),crop:null,growth:0,watered:18,dead:false})),staminaShards:{upgrades:1,progress:0},lodestones:["willowfin","northwind"]});
+ next.inventory.coins=63;next.shopPurchases={day:20,iron_nails:10};
+ await assertSucceeds(runTransaction(db,async tx=>{await tx.get(ref);tx.set(ref,envelope(next));}));
+ const invalid=structuredClone(next);invalid.position.farmLand=Array(40).fill("49,52");await assertFails(setDoc(ref,envelope(invalid)));
+});
