@@ -1,10 +1,10 @@
 
 import {auth,usingLocalFirebaseEmulators} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
-import {TICK_MS,CHECKPOINT_TICKS,step,newGame,difficulty,LANES} from "./apple-catcher-core.mjs";
+import {TICK_MS,CHECKPOINT_TICKS,step,newGame,difficulty,LANES,BASKET_MIN,BASKET_MAX} from "./apple-catcher-core.mjs";
 import {showToast} from "./toast-sound.js";
 const $=id=>document.getElementById(id),canvas=$("ac-board"),ctx=canvas.getContext("2d"),endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/apple-catcher";
-let game=newGame(1),runId=null,best=0,saved=0,baseTick=0,moves=[],target=2,playing=false,busy=false,failed=null,epoch=0,frame=0,last=0,acc=0,seen=new Set(),loaded=false;
+let game=newGame(1),runId=null,best=0,saved=0,baseTick=0,moves=[],target=300,playing=false,busy=false,failed=null,epoch=0,frame=0,last=0,acc=0,seen=new Set(),loaded=false;
 const playArea=$("ac-play-area"),fullscreenButton=$("ac-fullscreen"),boardWrap=canvas.parentElement;
 const held=new Set();let keyRepeatTick=0,expanded=false,oldOverflow="";
 const eligible=()=>!!auth.currentUser?.emailVerified&&!usingLocalFirebaseEmulators;
@@ -24,22 +24,34 @@ function draw(){
  ctx.clearRect(0,0,w,h);ctx.fillStyle="#d7f1cd";ctx.fillRect(0,0,w,h);
  ctx.fillStyle="#7dad64";ctx.fillRect(0,0,w,48);ctx.fillStyle="#527d42";for(let i=0;i<8;i++){ctx.beginPath();ctx.arc(i*88,16,52,0,Math.PI*2);ctx.fill();}
  ctx.fillStyle="#8ac66b";ctx.fillRect(0,ground,w,h-ground);
- for(let i=1;i<LANES;i++){ctx.strokeStyle="#31583920";ctx.beginPath();ctx.moveTo(i*w/LANES,50);ctx.lineTo(i*w/LANES,ground);ctx.stroke();}
+
  for(const a of game.apples){
-  const x=(a.lane+.5)*w/LANES,y=44+(ground-70)*Math.max(0,Math.min(1,(game.tick-a.born)/(a.due-a.born)));
-  ctx.fillStyle=a.rotten?"#71683c":"#dd3d48";ctx.strokeStyle=a.rotten?"#443e2a":"#9c2431";ctx.lineWidth=2;
+  const x=game.version===2?a.x:(a.lane+.5)*w/LANES,y=game.version===2?a.y:44+(ground-70)*Math.max(0,Math.min(1,(game.tick-a.born)/(a.due-a.born)));
+  if(["double","life","frenzy"].includes(a.kind)){
+   const color={double:"#ffd14a",life:"#ef6bba",frenzy:"#67d8ff"}[a.kind];
+   ctx.save();ctx.shadowColor=color;ctx.shadowBlur=12;ctx.fillStyle=color;ctx.strokeStyle="#314523";ctx.lineWidth=2;
+   ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+   ctx.fillStyle="#172537";ctx.font="bold 15px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText({double:"2×",life:"+1",frenzy:"⚡"}[a.kind],x,y);ctx.restore();continue;
+  }
+  const rotten=a.kind==="rotten"||a.rotten;
+  ctx.fillStyle=rotten?"#71683c":"#dd3d48";ctx.strokeStyle=rotten?"#443e2a":"#9c2431";ctx.lineWidth=2;
   ctx.beginPath();ctx.ellipse(x-11,y,19,21,-.25,0,Math.PI*2);ctx.ellipse(x+11,y,19,21,.25,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.strokeStyle="#65412b";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,y-12);ctx.lineTo(x+3,y-27);ctx.stroke();
   ctx.fillStyle="#3d813b";ctx.beginPath();ctx.ellipse(x+10,y-23,10,5,-.45,0,Math.PI*2);ctx.fill();
-  if(a.rotten){ctx.fillStyle="#302a22";for(const [dx,dy] of [[-9,-2],[8,5],[0,10]]){ctx.beginPath();ctx.arc(x+dx,y+dy,4,0,Math.PI*2);ctx.fill();}ctx.strokeStyle="#fff1bb";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-12,y-12);ctx.lineTo(x+12,y+12);ctx.moveTo(x+12,y-12);ctx.lineTo(x-12,y+12);ctx.stroke();}
+  if(rotten){ctx.fillStyle="#302a22";for(const [dx,dy] of [[-9,-2],[8,5],[0,10]]){ctx.beginPath();ctx.arc(x+dx,y+dy,4,0,Math.PI*2);ctx.fill();}ctx.strokeStyle="#fff1bb";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-12,y-12);ctx.lineTo(x+12,y+12);ctx.moveTo(x+12,y-12);ctx.lineTo(x-12,y+12);ctx.stroke();}
   else{ctx.fillStyle="#ffb3a6";ctx.beginPath();ctx.ellipse(x-11,y-8,4,7,.5,0,Math.PI*2);ctx.fill();}
  }
- const bx=(game.lane+.5)*w/LANES;
+ const bx=game.version===2?game.x:(game.lane+.5)*w/LANES;
+ ctx.save();ctx.translate(bx,ground-8);ctx.rotate(Math.max(-.12,Math.min(.12,(game.vx||0)*.003)));ctx.translate(-bx,-(ground-8));
  ctx.fillStyle="#c28a48";ctx.strokeStyle="#76512e";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(bx-47,ground-28);ctx.lineTo(bx+47,ground-28);ctx.lineTo(bx+32,ground+21);ctx.lineTo(bx-32,ground+21);ctx.closePath();ctx.fill();ctx.stroke();
  ctx.strokeStyle="#855a33";for(let i=-25;i<=25;i+=10){ctx.beginPath();ctx.moveTo(bx+i,ground-22);ctx.lineTo(bx+i*.7,ground+17);ctx.stroke();}
- ctx.fillStyle="#e8ba77";ctx.fillRect(bx-49,ground-32,98,8);
+ ctx.fillStyle="#e8ba77";ctx.fillRect(bx-49,ground-32,98,8);ctx.restore();
+ const frenzy=Math.max(0,(game.frenzyUntil||0)-game.tick),recovery=Math.max(0,(game.recoveryUntil||0)-game.tick);
+ $("ac-multiplier").textContent=(game.multiplier||1)+"×";
+ $("ac-power-status").textContent=frenzy?"Apple Frenzy! "+(frenzy*TICK_MS/1000).toFixed(1)+"s · no lives lost":recovery?"Recovery · "+(recovery*TICK_MS/1000).toFixed(1)+"s":"Catch gold 2×, pink +1 life, or blue frenzy!";
+ if(frenzy){ctx.strokeStyle="#fbd34d";ctx.lineWidth=6;ctx.strokeRect(3,3,w-6,h-6);}
  $("ac-score").textContent=game.score;$("ac-lives").textContent=game.lives;$("ac-level").textContent=difficulty(game.tick)+1;$("ac-best").textContent=Math.max(best,game.score);$("ac-saved").textContent=saved;
- for(const b of document.querySelectorAll("[data-lane]"))b.setAttribute("aria-pressed",String(Number(b.dataset.lane)===target));
+ 
 }
 async function request(action,payload={}){
  const user=auth.currentUser;if(!eligible())throw Error("Sign in with a verified Live Firebase account.");
@@ -58,7 +70,7 @@ function resume(){playing=true;last=0;acc=0;status("Catch the fresh apples!");co
 function loop(now){
  if(!playing)return;if(!last)last=now;acc+=Math.min(250,now-last);last=now;
  while(acc>=TICK_MS&&playing){acc-=TICK_MS;const tick=game.tick+1;
-  if(held.size&&tick>=keyRepeatTick){const dir=heldDirection();if(dir)aim(target+dir);keyRepeatTick=tick+3;}
+  if(held.size&&tick>=keyRepeatTick){const dir=heldDirection();if(dir)aim(target+dir*(game.version===2?28:1));keyRepeatTick=tick+(game.version===2?1:3);}
   if(target!==game.target)moves.push([tick,target]);game=step(game,target).state;
   if(game.done||game.tick-baseTick>=CHECKPOINT_TICKS){void save(game.done?"finish":"checkpoint");break;}
  }
@@ -74,17 +86,17 @@ async function save(action){
 }
 $("ac-start").onclick=async()=>{
  if(busy||playing||!eligible())return;const current=epoch,id=crypto.randomUUID();busy=true;controls();status("Starting your orchard…");
- try{const data=await request("start",{runId:id});if(current!==epoch)return;accept(data);busy=false;resume();canvas.focus({preventScroll:true});}
+ try{const data=await request("start",{runId:id,version:2});if(current!==epoch)return;accept(data);busy=false;resume();canvas.focus({preventScroll:true});}
  catch(e){if(current===epoch){busy=false;status(e.message);controls();}}
 };
 $("ac-retry").onclick=()=>save(failed?.action||"checkpoint");
 $("ac-finish").onclick=()=>save("finish");
 $("ac-login").onclick=()=>$("auth-open")?.click();
-function aim(lane){if(playing)target=Math.max(0,Math.min(LANES-1,lane));}
-for(const b of document.querySelectorAll("[data-lane]"))b.onclick=()=>aim(Number(b.dataset.lane));
-function pointer(e){held.clear();const r=canvas.getBoundingClientRect();aim(Math.floor((e.clientX-r.left)/r.width*LANES));}
+function aim(position){if(playing)target=game.version===2?Math.max(BASKET_MIN,Math.min(BASKET_MAX,Math.round(position))):Math.max(0,Math.min(LANES-1,Math.round(position)));}
+
+function pointer(e){held.clear();const r=canvas.getBoundingClientRect();const fraction=Math.max(0,Math.min(.999999,(e.clientX-r.left)/r.width));aim(game.version===2?fraction*600:Math.floor(fraction*LANES));}
 canvas.addEventListener("pointerdown",e=>{canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointer(e);});
-canvas.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||e.buttons)pointer(e);});
+canvas.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||canvas.hasPointerCapture(e.pointerId)||e.buttons)pointer(e);});
 function heldDirection(){const left=held.has("arrowleft")||held.has("a"),right=held.has("arrowright")||held.has("d");return Number(right)-Number(left);}
 function keyboardAvailable(e){return !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false]),dialog[open]")&&!document.querySelector("dialog[open]");}
 document.addEventListener("keydown",e=>{
@@ -93,8 +105,8 @@ document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();
  if(["arrowleft","a","arrowright","d"].includes(k)){
   e.preventDefault();
-  if(!held.has(k)){held.add(k);const dir=heldDirection();if(dir)aim(target+dir);keyRepeatTick=game.tick+4;}
- }else if(/^[1-5]$/.test(k)){e.preventDefault();held.clear();aim(Number(k)-1);}
+  if(!held.has(k)){held.add(k);const dir=heldDirection();if(dir)aim(target+dir*(game.version===2?28:1));keyRepeatTick=game.tick+(game.version===2?1:4);}
+ }else if(/^[1-5]$/.test(k)){e.preventDefault();held.clear();aim(game.version===2?(Number(k)-.5)*120:Number(k)-1);}
 }, {capture:true});
 document.addEventListener("keyup",e=>held.delete(e.key.toLowerCase()),{capture:true});
 window.addEventListener("blur",()=>held.clear());
@@ -143,7 +155,7 @@ queueFit();
 document.addEventListener("visibilitychange",()=>{if(document.hidden)held.clear();if(document.hidden&&playing)void save("checkpoint");else if(!document.hidden&&runId&&!game.done&&!busy&&!failed&&!playing&&$("ac-status").textContent.startsWith("Saved. Return"))resume();});
 window.addEventListener("beforeunload",e=>{if(playing||busy||failed){e.preventDefault();e.returnValue="";}});
 onAuthStateChanged(auth,async user=>{
- const current=++epoch;held.clear();pause();busy=false;failed=null;loaded=false;runId=null;game=newGame(1);saved=0;best=0;seen=new Set();draw();controls();
+ const current=++epoch;held.clear();pause();busy=false;failed=null;loaded=false;runId=null;game=newGame(1);target=game.target;saved=0;best=0;seen=new Set();draw();controls();
  if(!eligible()){status(usingLocalFirebaseEmulators?"Choose Live Firebase in Settings to play.":!user?"Sign in to play.":"Verify your email to play.");return;}
  busy=true;controls();try{const data=await request("state");if(current!==epoch)return;accept(data,false);busy=false;loaded=true;controls();if(data&&!data.closed&&!data.state.done){status("Resuming your saved run.");resume();}else status("Ready to play.");}
  catch(e){if(current===epoch){busy=false;loaded=true;status(e.message);controls();}}
