@@ -48,7 +48,8 @@ try{
   $fsi.Root.AddTree($out,$false);$image=$fsi.CreateResultImage()
   if($image.TotalBlocks -gt $writer.FreeSectorsOnMedia){throw 'Disc too small'}
   if((Read-Host 'Type BURN to write the disc') -cne 'BURN'){throw 'Cancelled'}
-  $writer.Write($image.ImageStream)
+  $imageStream=$image.ImageStream
+  $writer.Write($imageStream)
  }else{
   $writer=New-Object -ComObject IMAPI2.MsftDiscFormat2TrackAtOnce
   $writer.Recorder=$rec;$writer.ClientName='PrincessTG'
@@ -63,4 +64,20 @@ try{
   }finally{$writer.ReleaseMedia()}
  }
  Write-Host 'Disc writing completed. Verify playback before distribution.'
-}finally{Remove-Item -LiteralPath $dir -Recurse -Force}
+}finally{
+ # Release COM references before deleting the source files held by the image.
+ foreach($name in @('stream','imageStream','image','fsi','writer','rec','r','master')){
+  $v=Get-Variable -Name $name -ValueOnly -ErrorAction SilentlyContinue
+  if($null -ne $v -and [Runtime.InteropServices.Marshal]::IsComObject($v)){
+   try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($v)}catch{}
+  }
+  Remove-Variable -Name $name -ErrorAction SilentlyContinue
+ }
+ [GC]::Collect()
+ [GC]::WaitForPendingFinalizers()
+ [GC]::Collect()
+ for($attempt=0;$attempt -lt 6;$attempt++){
+  try{if(Test-Path -LiteralPath $dir){Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop};break}
+  catch{if($attempt -eq 5){Write-Warning "Temporary cleanup incomplete: $dir. Delete it after the program exits."}else{Start-Sleep -Milliseconds 500}}
+ }
+}
