@@ -4,7 +4,7 @@ param(
  [Parameter(Mandatory=$true)][string]$Device,
  [Parameter(Mandatory=$true)][string]$Engine,
  [Parameter(Mandatory=$true)]$Recorder,
- [switch]$SkipSimulation,[switch]$DryRun,[ValidateRange(1,25)][int]$Copies=1
+ [switch]$SkipSimulation,[switch]$DryRun,[ValidateRange(1,25)][int]$Copies=1,[string]$MasterDir
 )
 $ErrorActionPreference='Stop'
 function Quote-Text([string]$s){
@@ -41,8 +41,24 @@ try{
  if($sizeText -notmatch '^\d+$'){throw "Cannot verify TOC sector count: $sizeText"}
  $sectors=[long]$sizeText
  if($sectors -le 0){throw 'Invalid album duration.'}
- if($DryRun){
+ if($MasterDir -or $DryRun){
   Invoke-Dao @('read-test','album.toc')
+  if($MasterDir){
+   if(!(Test-Path -LiteralPath (Join-Path $MasterDir 'album.toc'))){
+    $stage=$MasterDir+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
+    try{
+     New-Item -ItemType Directory -Path $stage -Force|Out-Null
+     for($k=1;$k -le $JobData.tracks.Count;$k++){Copy-Item -LiteralPath (Join-Path $Directory "$k.wav") -Destination $stage}
+     Copy-Item -LiteralPath (Join-Path $Directory 'album.toc') -Destination $stage
+     Copy-Item -LiteralPath (Join-Path $Directory 'master-job.json') -Destination (Join-Path $stage 'job.json')
+     if(Test-Path -LiteralPath $MasterDir){Remove-Item -LiteralPath $MasterDir -Recurse -Force}
+     Move-Item -LiteralPath $stage -Destination $MasterDir
+    }finally{if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force}}
+   }
+   Write-Host 'Permanent album master ready.'
+  }
+ }
+ if($DryRun){
   Write-Host ("Dry run passed: {0} tracks, {1:N2} minutes. No disc written." -f $JobData.tracks.Count,($sectors/4500))
   return
  }
