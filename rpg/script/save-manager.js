@@ -217,6 +217,14 @@ export class SaveManager{
             }
           }
         }
+        // Local-only reproduction fixture: no tokens, account identifiers or wallet data.
+        if(isLocalPreview()){
+          const prior=structuredClone(snap.data()?.state??null),attempt=structuredClone(savedState);
+          globalThis.downloadRpgSaveDiagnostic=()=>{
+            const blob=new Blob([JSON.stringify({prior,attempt},null,2)],{type:"application/json"});
+            const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="rpg-save-diagnostic.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+          };
+        }
         tx.set(this.ref,{version:1,revision,state:savedState,updatedAt:serverTimestamp()});
         return amount;
       });
@@ -244,7 +252,7 @@ export class SaveManager{
       this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
     }).catch(e=>{
       if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();this.message("Save conflict. Reload before continuing.");this.game.notify("Progress changed in another tab. Reload to resume saving.");}
-      else{const detail=saveErrorMessage(e,this.emulator);this.message(death?"Defeat recovery: "+detail:this.lastValidation?.length?"Save rejected: "+this.lastValidation.join(", ")+".":detail);if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error("RPG save failed", {code:e?.code??null,name:e?.name??null,message:e?.message??String(e),validation:this.lastValidation??[],project:this.db?.app?.options?.projectId??null,emulator:this.emulator===true});}
+      else{const detail=saveErrorMessage(e,this.emulator);this.message(death?"Defeat recovery: "+detail:this.lastValidation?.length?"Save rejected: "+this.lastValidation.join(", ")+".":detail);if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error("RPG save failed", {code:e?.code??null,name:e?.name??null,message:e?.message??String(e),validation:this.lastValidation??[],diagnostic:isLocalPreview()?"Run downloadRpgSaveDiagnostic() in console to export a local reproduction fixture.":undefined,project:this.db?.app?.options?.projectId??null,emulator:this.emulator===true});}
       return false;
     }).finally(()=>{this.pending=null;});
     return this.pending;
