@@ -110,27 +110,29 @@ export function awardXp(skills,id,amount){
 }
 const fmt=n=>Number.isFinite(n)?n.toLocaleString():"Maximum";
 export class SkillsHUD{
-  constructor(skills){
-    this.skills=skills;this.grid=document.getElementById("skills-grid");
+  constructor(skills,extraSkills=()=>[]){
+    this.skills=skills;this.extraSkills=extraSkills;this.grid=document.getElementById("skills-grid");
     this.detail=document.getElementById("skill-detail");
     this.total=document.getElementById("skill-total-level");
     this.selected="health";this.render();
   }
+  definitions(){return [...SKILLS,...this.extraSkills()];}
+  progressFor(def){return skillProgress(def.skill??this.skills[def.id]);}
   showDetail(id){
     this.selected=id;
-    const def=SKILLS.find(s=>s.id===id),p=skillProgress(this.skills[id]);
-    this.detail.textContent=def.name+" · Level "+p.level+" · Total XP: "+fmt(p.totalXp)+" · XP to next level: "+fmt(p.remaining);
+    const def=this.definitions().find(s=>s.id===id);if(!def)return;const p=this.progressFor(def);
+    this.detail.textContent=def.name+" · Level "+p.level+" · Total XP: "+fmt(p.totalXp)+" · XP to next level: "+fmt(p.remaining)+(def.locked?" · Members only · XP frozen; usable construction level 1":"");
   }
   render(){
-    this.total.textContent="Total level: "+SKILLS.reduce((n,s)=>n+this.skills[s.id].level,0);
-    this.grid.replaceChildren(...SKILLS.map(def=>{
-      const p=skillProgress(this.skills[def.id]),button=document.createElement("button");
+    this.total.textContent="Total level: "+this.definitions().reduce((n,s)=>n+this.progressFor(s).level,0);
+    this.grid.replaceChildren(...this.definitions().map(def=>{
+      const p=this.progressFor(def),button=document.createElement("button");
       button.type="button";button.className="skill-panel";
       const icon=document.createElement("span");icon.className="skill-icon";icon.textContent=def.icon;icon.setAttribute("aria-hidden","true");
-      const title=document.createElement("span");title.className="skill-name";title.textContent=def.name;
+      const title=document.createElement("span");title.className="skill-name";title.textContent=def.name+(def.locked?" · Members only":"");
       const level=document.createElement("span");level.className="skill-level";level.textContent="Lv. "+p.level;
       const progress=document.createElement("progress");progress.className="skill-progress";progress.max=Number.isFinite(p.required)?p.required:1;progress.value=Number.isFinite(p.required)?p.progress:0;progress.setAttribute("aria-label",def.name+" level progress");
-      const tip=document.createElement("span");tip.className="skill-tooltip";tip.textContent="Total XP: "+fmt(p.totalXp)+" · XP to next level: "+fmt(p.remaining);
+      const tip=document.createElement("span");tip.className="skill-tooltip";tip.textContent="Total XP: "+fmt(p.totalXp)+" · XP to next level: "+fmt(p.remaining)+(def.locked?" · Members only · XP frozen":"");
       button.title=tip.textContent;button.setAttribute("aria-label",def.name+", level "+p.level+", "+tip.textContent);
       button.append(icon,title,level,progress,tip);
       for(const event of ["mouseenter","focus","click"])button.addEventListener(event,()=>this.showDetail(def.id));

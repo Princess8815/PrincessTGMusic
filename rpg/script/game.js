@@ -153,7 +153,7 @@ export class VillageGame {
           if(!this.active){this.saves.dispose();return;}
           this.world=world;this.expedition=new ExpeditionWindow(world);this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();
           Object.defineProperty(this.player,"paidMembership",{get:()=>this.membership.paid});
-          this.skillsHUD=new SkillsHUD(this.player.skills);
+          this.skillsHUD=new SkillsHUD(this.player.skills,()=>[{id:"construction",name:"Construction",icon:"🔨",skill:{xp:this.featureState?.construction?.xp??0},locked:!this.player.paidMembership}]);
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
@@ -256,7 +256,7 @@ export class VillageGame {
     if(!this.active||!this.skillsHUD||document.querySelector("dialog[open]:not(#skills-dialog)"))return;
     this.clearKeys();
     if(this.skillsDialog.open)this.skillsDialog.close();
-    else {this.skillsHUD.render();const c=this.featureState.construction,b=document.createElement("button");b.type="button";b.className="skill-panel";b.textContent="🔨 Construction · Lv "+effectiveLevel(this)+(this.player.paidMembership?"":" · Members only");b.onclick=()=>{document.getElementById("skill-detail").textContent="Construction · Stored XP: "+c.xp+(this.player.paidMembership?"":" · Free players can build level 1 only.");};document.getElementById("skills-grid").append(b);this.adminTest.refresh();this.skillsDialog.showModal();}
+    else {this.skillsHUD.render();this.adminTest.refresh();this.skillsDialog.showModal();}
     this.audio.playEffect("select");
   }
   keyDown(event) {
