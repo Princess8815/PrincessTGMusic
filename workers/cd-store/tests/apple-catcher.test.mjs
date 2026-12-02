@@ -17,7 +17,7 @@ test("fresh apple earns one point; misses and rotten catches cost lives",()=>{
 test("milestones and increasingly likely Fruiter",()=>{
  assert.deepEqual(rollRewards([{score:49,tick:1}],n=>n-1),[]);
  assert.deepEqual(rollRewards([{score:50,tick:1}],n=>n===5?0:n-1),["appey"]);
- assert.deepEqual(rollRewards([{score:1000,tick:1}],n=>n-1),["apple-tree-basket"]);
+ assert.deepEqual(rollRewards([{score:25000,tick:1}],n=>n-1),["apple-tree-basket"]);
  assert.deepEqual(rollRewards([{score:1,tick:1}],()=>0),["fruiter"]);
  assert.equal(fruiterDenominator(0),10000);assert.ok(fruiterDenominator(600)<10000);assert.equal(difficulty(600),1);
 });
@@ -56,7 +56,7 @@ test("rim collision deflects, missed bonus is harmless, frenzy protects and paus
  assert.equal(r.frenzyUntil-r.tick,200);assert.equal(r.recoveryUntil-r.frenzyUntil,40);
  r=step({...r,apples:[{x:30,y:409,vx:0,vy:8,kind:"apple"}]}).state;assert.equal(r.lives,3);
  r=step({...r,tick:r.frenzyUntil-1,nextSpawn:r.frenzyUntil,apples:[]}).state;assert.equal(r.apples.length,0);assert.equal(r.nextSpawn,r.recoveryUntil);
- assert.deepEqual(rollRewards([{score:1002,previousScore:998,tick:1}],n=>n-1),["apple-tree-basket"]);
+ assert.deepEqual(rollRewards([{score:25002,previousScore:24998,tick:1}],n=>n-1),["apple-tree-basket"]);
 });
 
 test("v3 harmless misses, rotten catches and tax penalties",()=>{
@@ -83,7 +83,7 @@ test("v4 drop balance and multiplier-based bonus points",()=>{
  const bonus=step({...s,apples:[drop("axolotl"),drop("golden")]});assert.equal(bonus.state.score,440);assert.ok(bonus.catches.every(c=>c.bonus));
  assert.equal(step({...s,apples:[drop("life-loss")]}).state.lives,2);
  assert.equal(step({...s,frenzyUntil:200,apples:[drop("life-loss")]}).state.lives,3);
- assert.deepEqual(rollRewards([{score:1000,previousScore:900,tick:1,bonus:true}],()=>0),["apple-tree-basket"]);
+ assert.deepEqual(rollRewards([{score:25000,previousScore:24900,tick:1,bonus:true}],()=>0),["apple-tree-basket"]);
 });
 
 test("v5 harvest timer, hazard wave and difficulty",()=>{
