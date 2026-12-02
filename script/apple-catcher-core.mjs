@@ -46,9 +46,9 @@ export function rollRewards(catches,randomInt){
 export const WIDTH=600, BASKET_MIN=49,BASKET_MAX=551;
 export const FRENZY_TICKS=200, RECOVERY_TICKS=40;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-export function newGame(seed,version=5){
+export function newGame(seed,version=6){
  if(version===1)return legacyNewGame(seed);
- return {version:[2,3,4,5].includes(version)?version:5,tick:0,seed:seed>>>0||1,score:0,lives:3,x:300,target:300,vx:0,nextSpawn:10,apples:[],multiplier:1,frenzyUntil:0,recoveryUntil:0,taxUntil:0,nextTax:0,...(version===5?{hunger:200,nextHazard:180,lastDamage:null}:{}),done:false};
+ return {version:[2,3,4,5,6].includes(version)?version:6,tick:0,seed:seed>>>0||1,score:0,lives:3,x:300,target:300,vx:0,nextSpawn:10,apples:[],multiplier:1,frenzyUntil:0,recoveryUntil:0,taxUntil:0,nextTax:0,...(version>=5?{hunger:200,nextHazard:180,lastDamage:null}:{}),done:false};
 }
 export function fallSpeed(tick){return Math.min(19,4.7+tick/950);}
 export function spawnInterval(tick){return Math.max(8,Math.round(28-tick/190));}
@@ -79,7 +79,7 @@ export function hardDropKind(roll,tick){
  return "apple";
 }
 export function step(s,target=s.target){
- if(![2,3,4,5].includes(s.version))return legacyStep(s,target);
+ if(![2,3,4,5,6].includes(s.version))return legacyStep(s,target);
  if(s.done)return {state:s,catches:[]};
  const tick=s.tick+1;
  target=clamp(Math.round(target),BASKET_MIN,BASKET_MAX);
@@ -90,7 +90,7 @@ export function step(s,target=s.target){
  let hunger=s.hunger??200,nextHazard=s.nextHazard??180,lastDamage=s.lastDamage??null;
  const damage=reason=>{lives--;lastDamage={reason,tick};};
  const protectedNow=()=>tick<frenzyUntil||tick<recoveryUntil;
- if(s.frenzyUntil&&tick===s.frenzyUntil){
+ if(s.version<6&&s.frenzyUntil&&tick===s.frenzyUntil){
   apples=[];
   nextSpawn=Math.max(nextSpawn,tick+RECOVERY_TICKS);
  }
@@ -156,7 +156,7 @@ export function step(s,target=s.target){
    else if(a.kind==="taxes"){taxUntil=tick+200;nextTax=tick+1;}
    else if(a.kind==="tax")score=Math.max(0,score-multiplier);
    else if(a.kind==="frenzy"){
-    frenzyUntil=tick+FRENZY_TICKS;recoveryUntil=frenzyUntil+RECOVERY_TICKS;
+    frenzyUntil=tick+FRENZY_TICKS;recoveryUntil=frenzyUntil+(s.version>=6?0:RECOVERY_TICKS);
     // Clear pre-frenzy hazards below after processing this tick.
     nextSpawn=tick+1;
    }else{
@@ -170,6 +170,6 @@ export function step(s,target=s.target){
  }
  if(hard){if(protectedNow())hunger=hungerLimit(tick);else if(hunger<=0){damage("Empty harvest");hunger=hungerLimit(tick);}}
  // Recovery protects any apples already airborne while spawns pause.
- const remaining=tick===frenzyUntil-FRENZY_TICKS?pending.filter(a=>a.kind!=="rotten"):pending;
+ const remaining=s.version<6&&tick===frenzyUntil-FRENZY_TICKS?pending.filter(a=>a.kind!=="rotten"):pending;
  return {state:{version:s.version,tick,seed,score,lives:Math.max(0,lives),x,target,vx,nextSpawn,apples:remaining,multiplier,frenzyUntil,recoveryUntil,...(modern?{taxUntil,nextTax}:{}),...(hard?{hunger,nextHazard,lastDamage}:{}),done:lives<=0},catches};
 }
