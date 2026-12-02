@@ -21,8 +21,12 @@ if($mode -eq 'AUDIO'){
  if($LASTEXITCODE -ne 0){throw 'CD-Text drive scan failed. No disc was written.'}
  $device=Read-Host 'Enter the cdrdao device ID for the selected HP drive (from scanbus)'
  if($device -notmatch '^[A-Za-z0-9,.:/_-]+$'){throw 'Invalid device identifier'}
- $info=@(& $dao.Source drive-info --device $device 2>&1)
- $exit=$LASTEXITCODE
+ $previousPreference=$ErrorActionPreference
+ try{
+  $ErrorActionPreference='Continue'
+  $info=@(& $dao.Source drive-info --device $device 2>&1 | ForEach-Object { $_.ToString() })
+  $exit=$LASTEXITCODE
+ }finally{$ErrorActionPreference=$previousPreference}
  $info | ForEach-Object {Write-Host $_}
  if($exit -ne 0 -or ($info -join ' ') -notmatch 'CD-TEXT writing is supported'){throw 'CD-Text capability check failed. No disc was written.'}
 }
