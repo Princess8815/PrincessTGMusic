@@ -73,6 +73,17 @@ export function step(s,target=s.target){
   const kind=frenzy?"frenzy-apple":roll<20?"double":roll<40?"life":roll<55?"frenzy":modern&&roll<75?"half":modern&&roll<90?"taxes":roll<(modern?90:55)+Math.min(220,120+difficulty(tick)*8)?"rotten":"apple";
   seed=random(seed);const drift=(seed%9-4)*.11;
   apples.push({x:ax,y:20,vx:drift,vy:fallSpeed(tick),kind});
+  // Independent drops may overlap in position and arrival time.
+  if(modern){
+   seed=random(seed);
+   if(seed%100<Math.min(48,12+difficulty(tick)*3)+(frenzy?25:0)){
+    seed=random(seed);const secondX=20+seed%561;
+    seed=random(seed);const secondRoll=seed%1000;
+    const secondKind=frenzy?"frenzy-apple":secondRoll<20?"double":secondRoll<40?"life":secondRoll<55?"frenzy":secondRoll<75?"half":secondRoll<90?"taxes":secondRoll<90+Math.min(220,120+difficulty(tick)*8)?"rotten":"apple";
+    seed=random(seed);
+    apples.push({x:secondX,y:20,vx:(seed%9-4)*.11,vy:fallSpeed(tick),kind:secondKind});
+   }
+  }
   nextSpawn=tick+(frenzy?3:spawnInterval(tick));
  }
  if(modern&&tick<taxUntil&&tick>=nextTax&&!protectedNow()){
