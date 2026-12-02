@@ -16,3 +16,24 @@ test("one material every three seconds; free completion gains no XP",()=>{
  let consumed=0;const g={featureState:{construction:c},world:w,scene:{id:"outside"},player:{mapId:"outside",x:48,y:48,paidMembership:false},estateEditButton:{},constructionTask:{id:b.id,next:3000},inventory:{count:()=>1,exchange:()=>{consumed++;return true;}},paused:()=>false,combat:{hostile:()=>false},notify:()=>{}};
  tickConstruction(g,2999);assert.equal(consumed,0);tickConstruction(g,3000);assert.equal(consumed,1);assert.equal(c.xp,80);assert.equal(percent(c.buildings[0]),100);assert.equal(g.constructionTask,null);
 });
+
+test("construction consumes nails across expanded inventory pages without selecting hotbar slots",async()=>{
+ const {Inventory}=await import("../rpg/script/inventory.js");
+ const inventory=Object.create(Inventory.prototype);
+ Object.assign(inventory,{slots:Array(100).fill(null),unlockedSlots:40,selected:0,coins:0,render:()=>{}});
+ inventory.slots[12]={id:"iron_nails",quantity:2};
+ inventory.slots[35]={id:"iron_nails",quantity:5};
+ inventory.slots[39]={id:"plank",quantity:1};
+ const b=plan(),c=normalizeConstruction({buildings:[b]});
+ c.buildings[0].used.plank=12;
+ const g={featureState:{construction:c},world:{tileSize:48,areaAt:()=>({x:49,y:51})},scene:{id:"outside"},player:{mapId:"outside",x:48,y:48,paidMembership:false},estateEditButton:{},constructionTask:{id:b.id,next:3000},inventory,paused:()=>false,combat:{hostile:()=>false},notify:()=>{}};
+ tickConstruction(g,3000);
+ assert.equal(c.buildings[0].used.iron_nails,5);
+ assert.equal(inventory.slots[12],null);
+ assert.equal(inventory.slots[35].quantity,2);
+ assert.equal(inventory.selected,0);
+ assert.equal(inventory.slots[39].quantity,1);
+ tickConstruction(g,6000);
+ assert.equal(c.buildings[0].used.iron_nails,7);
+ assert.equal(inventory.slots[35],null);
+});
