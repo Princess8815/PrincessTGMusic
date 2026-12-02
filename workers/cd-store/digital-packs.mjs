@@ -50,7 +50,7 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
  const user="users/"+uid,account=await read(user);if(!active(account))fail("Active verified account required.",403);
  const path=orderPath(input.id,mode);let doc=await read(path),order=unpack(doc);
  if(!order){
-  let configPath=catalogPath(mode),config=await read(configPath),pack=validateCatalog(unpack(config)||[]).find(p=>p.id===input.packId);const guards=[{verify:root+"/"+configPath,currentDocument:pre(config)}];if(!pack&&mode==="test"){configPath=catalogPath("live");config=await read(configPath);pack=validateCatalog(unpack(config)||[]).find(p=>p.id===input.packId);guards.push({verify:root+"/"+configPath,currentDocument:pre(config)});}if(pack&&!pack.active)pack=null;
+  const configPath=catalogPath("live"),config=await read(configPath);let pack=validateCatalog(unpack(config)||[]).find(p=>p.id===input.packId);const guards=[{verify:root+"/"+configPath,currentDocument:pre(config)}];if(pack&&!pack.active)pack=null;
   if(!pack)fail("Pack no longer available.",404);
   order={id:input.id,uid,pack,created:clock(),status:"pending",sessionId:null,mode};
   if(!await commit([{verify:root+"/"+user,currentDocument:pre(account)},...guards,jsonWrite(root,path,order,null)]))fail("Checkout changed. Retry the same reference.",409);
@@ -125,7 +125,7 @@ async function verifySession(session,stripe,mode="live"){
 }
 export async function digitalEndpoint(env,input,stripe,origin){
  const s=await storage(env),action=input?.action,mode=s.mode;
- if(action==="catalog")return {mode,packs:(await catalog(s.read,mode)).filter(p=>p.active).map(({taxCode,...p})=>p)};
+ if(action==="catalog")return {mode,packs:(await catalog(s.read,"live")).filter(p=>p.active).map(({taxCode,...p})=>p)};
  const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,input?.idToken,true);
  if(["list","save","order"].includes(action))return {...await digitalAdminAction({...s,uid,input}),mode};
  if(action==="start")return digitalStart({...s,uid,input,stripe,origin});
