@@ -1,4 +1,25 @@
-param([Parameter(Mandatory=$true)][string]$Job)
+param([Parameter(Mandatory=$true)][string]$Job,[string]$BridgeDir,[string]$DriveLetter,[ValidateSet('AUDIO','DATA')][string]$Format)
+function Read-BurnAnswer([string]$Phase,[string]$Prompt,[string]$Expected){
+ if(!$BridgeDir){return Read-Host $Prompt}
+ $id=[guid]::NewGuid().ToString('N')
+ $promptFile=Join-Path $BridgeDir 'prompt.json'
+ $answerFile=Join-Path $BridgeDir 'answer.json'
+ $pending=Join-Path $BridgeDir 'prompt.tmp'
+ [IO.File]::WriteAllText($pending,(@{id=$id;phase=$Phase;message=$Prompt;expected=$Expected}|ConvertTo-Json -Compress),(New-Object System.Text.UTF8Encoding($false)))
+ Move-Item -LiteralPath $pending -Destination $promptFile -Force
+ try{
+  $deadline=[DateTime]::UtcNow.AddMinutes(15)
+  while([DateTime]::UtcNow -lt $deadline){
+   if(Test-Path -LiteralPath $answerFile){
+    $answer=Get-Content -LiteralPath $answerFile -Raw -Encoding UTF8|ConvertFrom-Json
+    Remove-Item -LiteralPath $answerFile -Force
+    if($answer.id -eq $id){return [string]$answer.value}
+   }
+   Start-Sleep -Milliseconds 300
+  }
+  throw 'Website confirmation timed out. No further recording attempted.'
+ }finally{Remove-Item -LiteralPath $promptFile -Force -ErrorAction SilentlyContinue}
+}
 $ErrorActionPreference='Stop'
 $j=Get-Content -LiteralPath $Job -Raw -Encoding UTF8 | ConvertFrom-Json
 if($j.version -ne 1 -or $j.performer -ne 'PrincessTG' -or $j.songwriter -ne 'Kirstin Lathrop' -or !$j.tracks -or $j.tracks.Count -gt 99){throw 'Invalid job'}
@@ -8,18 +29,29 @@ Get-Command ffmpeg -ErrorAction Stop | Out-Null
 $master=New-Object -ComObject IMAPI2.MsftDiscMaster2
 if(!$master.IsSupportedEnvironment -or !$master.Count){throw 'No compatible optical drive detected'}
 for($i=0;$i -lt $master.Count;$i++){$r=New-Object -ComObject IMAPI2.MsftDiscRecorder2;$r.InitializeDiscRecorder($master.Item($i));Write-Host "$i : $($r.ProductId) $($r.VolumePathNames -join ', ')";}
-$n=0;if(![int]::TryParse((Read-Host 'Select drive number'),[ref]$n) -or $n -lt 0 -or $n -ge $master.Count){throw 'Invalid drive'}
+$n=0
+if($BridgeDir){
+ if($DriveLetter -notmatch '^[A-Za-z]:$' -or $Format -ne 'AUDIO'){throw 'Invalid website drive or format'}
+ $matches=@()
+ for($k=0;$k -lt $master.Count;$k++){
+  $candidate=New-Object -ComObject IMAPI2.MsftDiscRecorder2
+  try{$candidate.InitializeDiscRecorder($master.Item($k));if(@($candidate.VolumePathNames) -contains ($DriveLetter+'\')){$matches+=$k}}
+  finally{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($candidate)}
+ }
+ if($matches.Count -ne 1){throw 'Selected drive not found or ambiguous'}
+ $n=$matches[0]
+}else{if(![int]::TryParse((Read-Host 'Select drive number'),[ref]$n) -or $n -lt 0 -or $n -ge $master.Count){throw 'Invalid drive'}}
 $rec=New-Object -ComObject IMAPI2.MsftDiscRecorder2
 $rec.InitializeDiscRecorder($master.Item($n))
 Write-Host "Album: $($j.album) - $($j.tracks.Count) tracks"
-$mode=Read-Host 'Type DATA for tagged MP3 CD or AUDIO for audio CD with mandatory CD-Text'
+$mode=if($BridgeDir){$Format}else{Read-Host 'Type DATA for tagged MP3 CD or AUDIO for audio CD with mandatory CD-Text'}
 if($mode -notin @('DATA','AUDIO')){throw 'Cancelled'}
 if($mode -eq 'AUDIO'){
  $dao=Get-Command cdrdao.exe -CommandType Application -ErrorAction SilentlyContinue
  if(!$dao){throw 'CD-Text requires cdrdao 1.2.6. Install it and add its folder to PATH. No disc was written.'}
  & $dao.Source scanbus
  if($LASTEXITCODE -ne 0){throw 'CD-Text drive scan failed. No disc was written.'}
- $device=Read-Host 'Enter the cdrdao device ID for the selected HP drive (from scanbus)'
+ $device=if($BridgeDir){$DriveLetter}else{Read-Host 'Enter the cdrdao device ID for the selected HP drive (from scanbus)'}
  if($device -notmatch '^[A-Za-z0-9,.:/_-]+$'){throw 'Invalid device identifier'}
  $previousPreference=$ErrorActionPreference
  try{
@@ -65,7 +97,7 @@ try{
   $fsi.ChooseImageDefaults($rec);$fsi.FileSystemsToCreate=3;$fsi.VolumeName='PRINCESSTG'
   $fsi.Root.AddTree($out,$false);$image=$fsi.CreateResultImage()
   if($image.TotalBlocks -gt $writer.FreeSectorsOnMedia){throw 'Disc too small'}
-  if((Read-Host 'Type BURN to write the disc') -cne 'BURN'){throw 'Cancelled'}
+  if((Read-BurnAnswer 'burn' 'Confirm physical recording' 'BURN') -cne 'BURN'){throw 'Cancelled'}
   $imageStream=$image.ImageStream
   $writer.Write($imageStream)
  }else{
