@@ -56,3 +56,5 @@
 .ac-games .ac-card a.ac-button.ptg-theme-exempt,.ac-games .ac-card a.ac-button.ptg-theme-exempt:visited{background:#ffd0a6!important;color:#352014!important;border:1px solid #d48a5b!important;text-decoration:none!important;font-weight:700}
 .ac-games .ac-card a.ac-button.ptg-theme-exempt:hover{background:#ffe5cb!important;color:#352014!important;border-color:#ab6944!important}
 .ac-games .ac-card a.ac-button.ptg-theme-exempt:focus-visible{outline:3px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 5px #24334d}
+
+.ac-power-bar{flex:none;font-size:.8rem;line-height:1.25;padding:3px 7px;border-radius:7px;background:#263d30;color:#fff3bb;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.ac-power-bar strong{color:#ffdb71}.ac-power-bar #ac-power-status{color:#e0f5e5}#ac-board{cursor:crosshair}
