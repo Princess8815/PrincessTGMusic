@@ -27,7 +27,7 @@ export async function playAppleCatcher(env,input,preview=false){
   if(input.action==="start"){
    if(prev?.id===input.runId)return present(prev,prev.lastRewards||[]);
    // A new run replaces the old one; already committed coins remain.
-   run={id:input.runId,game:newGame(crypto.getRandomValues(new Uint32Array(1))[0],[2,3,4,5].includes(input.version)?input.version:1),best:prev?.best||0,savedAt:Date.now(),closed:false,lastRewards:[],creditedCoins:0};
+   run={id:input.runId,game:newGame(crypto.getRandomValues(new Uint32Array(1))[0],[2,3,4,5,6].includes(input.version)?input.version:1),best:prev?.best||0,savedAt:Date.now(),closed:false,lastRewards:[],creditedCoins:0};
   }else{
    if(!prev||prev.id!==input.runId)fail("This run was replaced. Start a new game.",409);
    if(prev.closed||input.to<prev.game.tick||(input.to===prev.game.tick&&input.action!=="finish"))return present(prev,prev.lastRewards||[]);
