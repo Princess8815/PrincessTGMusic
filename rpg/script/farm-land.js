@@ -9,7 +9,7 @@ export function landState(w,x,z){
  if(!estateArea(x,z))return null;if(ownedLand(w,x,z))return "owned";
  return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>ownedLand(w,x+dx,z+dz))?"available":"locked";
 }
-export function restoreLand(w,raw){w.farmLand=[];if(!Array.isArray(raw))return;for(const id of raw){if(typeof id!=="string")continue;const [x,z]=id.split(",").map(Number);if(id===farmKey(x,z)&&landState(w,x,z)==="available")w.farmLand.push(id);}}
+export function restoreLand(w,raw){w.farmLand=[];if(!Array.isArray(raw))return;for(const id of raw){if(typeof id!=="string")continue;const [x,z]=id.split(",").map(Number);if(id===farmKey(x,z)&&estateArea(x,z)&&id!==STARTER&&!w.farmLand.includes(id))w.farmLand.push(id);}}
 export function estateTile(x,y){return x>=0&&y>=0;}
 // Starter parcel local origin (24 tiles per atlas area south of legacy Willowfin).
 export function relocateFarm(w,x,y){

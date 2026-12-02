@@ -339,11 +339,27 @@ service cloud.firestore {
       }
       // Existing saves were validated on write. Only revalidate changed groups,
       // avoiding the 1000-expression limit on normal autosaves.
+      // Never permit an older client to erase a feature namespace or farm estate.
+      // Farm parcels, tilled plots and construction plots are permanent in the current game.
+      // Explicit character reset (state == null) remains supported.
+      function preservesFarmProgress(s, old) {
+        let before = old.position;
+        let after = s.position;
+        let previous = old.get('features',{});
+        let next = s.get('features',{});
+        return next.keys().hasAll(previous.keys())
+          && after.get('farmEstateVersion',0) >= before.get('farmEstateVersion',0)
+          && after.get('farmLand',[]).hasAll(before.get('farmLand',[]))
+          && after.get('farmTiles',[]).size() >= before.get('farmTiles',[]).size()
+          && next.get('construction',{}).get('buildings',[]).size() >= previous.get('construction',{}).get('buildings',[]).size()
+          && next.get('construction',{}).get('xp',0) >= previous.get('construction',{}).get('xp',0);
+      }
       function validGameplayUpdate(s, old) {
         let changed = s.diff(old).affectedKeys();
         return s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
           && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
           && (!changed.hasAny(['position']) || validPrivatePosition(s.position))
+          && (!changed.hasAny(['position','features']) || preservesFarmProgress(s,old))
           && (!changed.hasAny(['features']) || boundedMap(s.get('features',{}),128))
           && (!changed.hasAny(['stats']) || s.stats is map)
           && (!changed.hasAny(['skills']) || (s.skills is map && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])))

@@ -47,3 +47,10 @@ test("new private gameplay features need no per-feature rules and cannot alter p
  const oversized=structuredClone(next);oversized.features=Object.fromEntries(Array.from({length:129},(_,i)=>["feature"+i,{}]));await assertFails(setDoc(ref,envelope(oversized)));
  await assertFails(setDoc(doc(env.authenticatedContext("another-player").firestore(),path),envelope(next)));
 });
+
+test("old clients cannot erase purchased farm land, tilled plots or construction",async()=>{
+ await env.clearFirestore();const saved=structuredClone(state);Object.assign(saved.position,{farmEstateVersion:1,farmLand:["49,52"],farmTiles:[{x:25,y:68,crop:null,growth:0,watered:11,dead:false}]});saved.features={construction:{xp:80,buildings:[{id:"barn",kind:"barn",used:{plank:30}}]},livestock:{animals:[]}};
+ await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(saved));});const ref=doc(env.authenticatedContext(uid).firestore(),path);
+ for(const change of [v=>{delete v.features;},v=>{delete v.position.farmLand;},v=>{delete v.position.farmEstateVersion;},v=>{v.position.farmTiles=[];},v=>{v.features.construction.buildings=[];},v=>{delete v.features.livestock;}]){const next=structuredClone(saved);change(next);await assertFails(setDoc(ref,envelope(next)));}
+ const next=structuredClone(saved);next.position.farmTiles[0].crop="turnip";next.features.construction.buildings[0].used.iron_nails=5;await assertSucceeds(setDoc(ref,envelope(next)));await assertSucceeds(setDoc(ref,envelope(null)));
+});

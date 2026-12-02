@@ -1,5 +1,6 @@
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
+import {farmLoss,archiveFarmSnapshot,readFarmSnapshots} from "./save-protection.js";
 import {saveDiagnostics} from "./save-diagnostics.js";
 import {inventoryPrice} from "./inventory-capacity.js";
 import {GROVE_AXOLOTL} from "../../script/gilded-grove-collectible.mjs";
@@ -60,6 +61,9 @@ export class SaveManager{
     if(record&&record.version!==1)throw Error("Unsupported RPG save version");
     this.revision=record?.revision??null;
     this.last=record?.state?JSON.stringify(record.state):null;
+    this.backupKey="axolotl-rpg:farm-backups:v1:"+String(this.db?.app?.options?.projectId??"local")+":"+(this.emulator?"emulator":"live")+":"+(this.testMode?"test:":"")+(this.uid??"guest");
+    archiveFarmSnapshot(this.backupKey,record?.state,record?.revision);
+    if(isLocalPreview())globalThis.downloadRpgFarmBackups=()=>{const blob=new Blob([JSON.stringify(readFarmSnapshots(this.backupKey),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="rpg-farm-backups.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
     this.message(this.testMode?"Separate test save loaded (this browser)":this.uid?"Account save loaded":"Guest progress saves on this browser");
     this.watchWallet();
     this.unwatch=authSdk.onAuthStateChanged(auth,user=>{
@@ -196,6 +200,7 @@ export class SaveManager{
   }
   async write(state,death=null){
     if(this.blocked||(this.auth.currentUser?.uid??null)!==this.uid)throw Error("Account changed");
+    if(state){const previous=this.last?JSON.parse(this.last):null;const problems=farmLoss(previous,state);if(problems.length){archiveFarmSnapshot(this.backupKey,previous,this.revision);throw Error("FARM_DATA_LOSS: "+problems.join(", "));}}
     if(this.testMode)return this.writeTest(state,death?cappedLoss(this.testCoins,death.amount):0);
     const revision=crypto.randomUUID(),expected=this.revision;let loss=0;this.lastValidation=[];
     if(this.uid){
@@ -204,6 +209,7 @@ export class SaveManager{
         const snap=await tx.get(this.ref);
         if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");
         this.lastValidation=saveDiagnostics(state,snap.data()?.state);
+        const problems=state?farmLoss(snap.data()?.state,state):[];if(problems.length)throw Error("FARM_DATA_LOSS: "+problems.join(", "));
         let amount=0,savedState=state;
         if(death&&state){
           const wallet=this.sdk.doc(this.db,"users",this.uid,"wallets","starCoins"),walletSnap=await tx.get(wallet);
@@ -249,9 +255,10 @@ export class SaveManager{
     this.message("Saving…");
     this.pending=this.write(state,death).then(loss=>{
       if(death&&this.deathPending===death){this.deathPending=null;this.game.notify(loss?"Lost "+loss+" Star Coin"+(loss===1?"":"s")+" after defeat.":"No Star Coins lost; wallet is empty or does not exist.");}
-      this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
+      archiveFarmSnapshot(this.backupKey,state,this.revision);this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
     }).catch(e=>{
-      if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();this.message("Save conflict. Reload before continuing.");this.game.notify("Progress changed in another tab. Reload to resume saving.");}
+      if(String(e.message).includes("FARM_DATA_LOSS")){this.blocked=true;this.stop();this.message("Save blocked: farm data would be lost. Keep your backups and reload.");this.game.notify("Save protection stopped an unsafe farm update. Do not reset your character.");console.error(e);}
+      else if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();this.message("Save conflict. Reload before continuing.");this.game.notify("Progress changed in another tab. Reload to resume saving.");}
       else{const detail=saveErrorMessage(e,this.emulator);this.message(death?"Defeat recovery: "+detail:this.lastValidation?.length?"Save rejected: "+this.lastValidation.join(", ")+".":detail);if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error("RPG save failed", {code:e?.code??null,name:e?.name??null,message:e?.message??String(e),validation:this.lastValidation??[],diagnostic:isLocalPreview()?"Run downloadRpgSaveDiagnostic() in console to export a local reproduction fixture.":undefined,project:this.db?.app?.options?.projectId??null,emulator:this.emulator===true});}
       return false;
     }).finally(()=>{this.pending=null;});
