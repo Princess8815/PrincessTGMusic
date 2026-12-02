@@ -15,7 +15,7 @@ export function combatProfile(player,style){
  const accuracy=level("attack")+Math.max(0,ranged?t.rangedAttack:Math.max(t.stabAttack,t.slashAttack,t.crushAttack))/4+(style==="attack"?3:0);
  const maxHit=Math.max(1,Math.floor(1+(level("strength")+(ranged?t.rangedStrength:t.strengthBonus)+(style==="strength"?4:0))/4));
  const defense=level("defense")+Math.max(0,t.crushDefense)/4+(style==="defense"?3:0);
- return {accuracy,maxHit,defense,ranged,range:ranged?192:64,cooldown:weaponCooldown(weapon)};
+ return {accuracy:accuracy*(1+(player.mount?.attack??0)/100),maxHit:Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))),defense:defense*(1+(player.mount?.defense??0)/100),ranged,range:ranged?192:64,cooldown:weaponCooldown(weapon)};
 }
 export function hitChance(accuracy,defense){return clamp((accuracy+2)/(accuracy+defense+4),.1,.95);}
 export function rollHit(accuracy,defense,maxHit,random=Math.random){return random()<hitChance(accuracy,defense)?1+Math.floor(random()*maxHit):0;}
