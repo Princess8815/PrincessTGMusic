@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const port=47821,host='127.0.0.1';
-const origins=new Set(['http://127.0.0.1:5502','http://localhost:5502']);
+const origins=new Set(['http://127.0.0.1:5502','http://localhost:5502','https://princesstg-creations.com']);
 const home=join(process.env.LOCALAPPDATA||tmpdir(),'PrincessTG-CD-Burning');
 await mkdir(home,{recursive:true});
 const pairPath=join(home,'pairing.txt');
@@ -94,7 +94,7 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  res.setHeader('Content-Type','application/json');
  const send=(status,obj)=>{res.writeHead(status);res.end(JSON.stringify(obj));};
- if(req.headers.host!==host+':'+port||!origins.has(origin))return send(403,{error:'Only the local website preview is allowed.'});
+ if(req.headers.host!==host+':'+port||!origins.has(origin))return send(403,{error:'Only the official website and local preview are allowed.'});
  res.setHeader('Access-Control-Allow-Origin',origin);
  res.setHeader('Vary','Origin');
  res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, X-PTG-Pair');
@@ -124,4 +124,4 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){return send(e.status||500,{error:e.status?e.message:'Local companion error. Check that your Firebase session and network are available.'});}
 });
 server.on('error',e=>{console.error('Could not start local companion:',e.message);process.exitCode=1;});
-server.listen(port,host,()=>{console.log('PrincessTG CD Burning companion ready at http://'+host+':'+port);console.log('Pairing code: '+secret);console.log('Open the owner CD Burning Studio in Live Server on port 5502. Pairing persists across restarts.');});
+server.listen(port,host,()=>{console.log('PrincessTG CD Burning companion ready at http://'+host+':'+port);console.log('Pairing code: '+secret);console.log('Open the owner CD Burning Studio on the official site or Live Server on port 5502. Pairing persists across restarts.');});
