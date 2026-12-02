@@ -43,6 +43,17 @@ try{
  Write-Host 'Starting mandatory laser-off simulation. This does not write music to the disc.'
  Invoke-Dao @('simulate','--device',$Device,'album.toc')
  Write-Host 'Simulation passed. CD-Text is included in the mastering layout.'
+ Write-Host 'Manually eject the disc, reinsert the SAME disc, and close the tray fully.'
+ if((Read-Host 'Type READY after reloading the disc') -cne 'READY'){throw 'Cancelled; no disc written.'}
+ Start-Sleep -Seconds 5
+ $previousPreference=$ErrorActionPreference
+ try{
+  $ErrorActionPreference='Continue'
+  $check=@(& $Engine disk-info --device $Device 2>&1 | ForEach-Object { $_.ToString() })
+  $checkExit=$LASTEXITCODE
+ }finally{$ErrorActionPreference=$previousPreference}
+ $check | ForEach-Object {Write-Host $_}
+ if($checkExit -ne 0 -or ($check -join ' ') -notmatch 'CD-R empty\s*:\s*yes'){throw 'Reloaded disc was not confirmed blank. No disc written.'}
  if((Read-Host 'Type BURN to write audio CD with CD-Text') -cne 'BURN'){throw 'Cancelled; no disc written.'}
  Invoke-Dao @('write','--device',$Device,'album.toc')
  Write-Host 'Audio CD writing completed. Reading CD-Text back from disc.'
