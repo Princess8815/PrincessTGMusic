@@ -1,4 +1,5 @@
 import data from "./world-atlas-data.js";
+import {estateArea} from "./farm-land.js";
 export const SIZE=96,CHUNK=24;
 export const ATLAS_COLORS={w:"#528ba8",f:"#426f45",d:"#e8c993",g:"#8bb678",s:"#dceaf0",b:"#718953",m:"#777f87",r:"#89958d",p:"#dbbe88",c:"#8bb678",h:"#ae8c59",i:"#ad7977"};
 const names={w:"Ocean",f:"Forest",d:"Coast",g:"Grassland",s:"Frostlands",b:"Swampland",m:"Mountains",r:"Rocklands",p:"Road",c:"Willowfin",h:"Bridge",i:"Settlement"};
@@ -77,11 +78,12 @@ export function areaInfo(x,y){
  const home=rx===16&&ry===16;
  if(home)terrain=["f","g","f","r","g","g","w","i","g"][i];
  const city=x===49&&[46,47].includes(y);if(city)terrain="i";
- const memberOnly=memberAreas.has(key(x,y))||(home&&i===2);
+ const estate=estateArea(x,y);if(estate)terrain="g";
+ const memberOnly=!estate&&(memberAreas.has(key(x,y))||(home&&i===2));
  const distance=Math.max(Math.abs(x-49),Math.abs(y-49));
- const launch=launchLand(x,y);
+ const launch=estate||launchLand(x,y);
  const quest= !home&&!launch&&distance===3 ? "fishermens_lost_rod":null;
- return {x,y,...areaCoordinates(x,y),terrain,home,name:city?"Silverfin City":home?willowNames[i]:names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
+ return {x,y,...areaCoordinates(x,y),terrain,home,name:estate?(x===49&&y===51?"Willowfin Farm":"Farm Expansion "+x+","+y):city?"Silverfin City":home?(i===1?"North Willowfin Fields":willowNames[i]):names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
 }
 export function access(a,player){
  if(!a)return "World boundary";

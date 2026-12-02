@@ -1,12 +1,13 @@
 import {addNorthernCity} from "./northern-city.js";
 import {addSawmill} from "./sawmill.js";
+import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
 import {undergroundMine} from "./mine-sites.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js";
-import {areaAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
-import {areaInfo,access} from "./world-atlas.js";
+import {areaAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
+import {areaInfo,access,CHUNK} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
 import {expansionAreas,expandTiles} from "./expansion-areas.js";
@@ -160,6 +161,8 @@ export async function loadWorld({placements=true}={}) {
   if(bossPortal){world.interiors["mining-dungeon"].elevation=-2;world.portals=world.portals.filter(p=>p!==bossPortal);mine.portals.push({...bossPortal,x:11,y:2});world.interiors["mining-dungeon"].portals.forEach(p=>{if(p.target==="outside"){p.target=mine.id;p.arrival={x:11,y:3};}});}
   for(const d of Object.values(world.interiors))if(d.mine)initializeRocks(d,rockTypes);
   addNorthernCity(world);
+  relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
+  world.resourceOriginal.tiles=[...world.tiles];
   return world;
 }
 export function tileAt(world,x,y) {

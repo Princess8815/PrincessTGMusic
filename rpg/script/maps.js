@@ -1,5 +1,6 @@
 import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {DetailedWorldMap} from "./detailed-world-map.js";
+import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaAtGlobal,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {regionInfo,areaInfo,areaCoordinateLabel,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
@@ -20,7 +21,7 @@ export class MapHUD{
   this.game=game;this.mode="area";this.dialog=document.getElementById("map-dialog");
   this.canvas=document.getElementById("rpg-map-canvas");this.title=document.getElementById("rpg-map-title");this.legend=document.getElementById("rpg-map-caption");
   this.area=document.getElementById("rpg-area-map");this.world=document.getElementById("rpg-world-map");
-  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.selectAtlas(e);};this.detail=new DetailedWorldMap(this);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
+  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.selectAtlas(e);};this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
   this.area.addEventListener("click",()=>this.setMode("area"));this.world.addEventListener("click",()=>this.setMode("world"));
   document.getElementById("close-map").addEventListener("click",()=>this.dialog.close());
   this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});
@@ -38,6 +39,7 @@ export class MapHUD{
    const g=this.game,b=mapBounds(g.world,g.scene,g.player,"area"),r=this.canvas.getBoundingClientRect();
    const x=Math.floor((e.clientX-r.left)/r.width*b.width),z=Math.floor((e.clientY-r.top)/r.height*b.height);
    if(x<0||z<0||x>=b.width||z>=b.height)return;
+   this.landButton.hidden=true;const a=g.scene===g.world?areaAtGlobal(b.x+x+.5,b.y+z+.5):null;if(a&&selectLand(this,a.x,a.y))return;
    this.selection.textContent=tileCoordinateLabel(tileCoordinates(b.x+x,b.y+z,g.scene===g.world?"outside":g.scene.id));
    return;
   }
@@ -55,17 +57,18 @@ export class MapHUD{
    const a=world?regionInfo(x,y):areaInfo(p.x+x-1,p.y+y-1);
    ctx.fillStyle=areaColors(a);ctx.fillRect(x*size,y*size,size,size);
    if(a?.memberOnly){ctx.strokeStyle="#ffd34d";ctx.lineWidth=world?2:4;ctx.strokeRect(x*size+2,y*size+2,size-4,size-4);}
-   if(!world&&a){const lock=access(a,this.game.player);if(lock){ctx.fillStyle="#17232b88";ctx.fillRect(x*size,y*size,size,size);}
+   if(!world&&a){const land=landState(this.game.world,a.x,a.y);if(land){ctx.fillStyle=landColor(land);ctx.fillRect(x*size+3,y*size+3,size-6,size-6);ctx.fillStyle="#152f29";ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(describeLand(this.game.world,a.x,a.y),x*size+size/2,y*size+size*.82,size-8);}const lock=access(a,this.game.player);if(lock){ctx.fillStyle="#17232b88";ctx.fillRect(x*size,y*size,size,size);}
     ctx.fillStyle="#fff";ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(a.name,x*size+size/2,y*size+size/2,size-8);ctx.font="11px system-ui";ctx.fillText(a.x+","+a.y+" · Sub "+a.subX+","+a.subZ,x*size+size/2,y*size+size/2+17,size-8);if(lock)ctx.fillText(lock,x*size+size/2,y*size+size/2+32,size-8);}
    ctx.strokeStyle="#182d38a0";ctx.lineWidth=1;ctx.strokeRect(x*size,y*size,size,size);
   }
   for(const l of LODESTONES){const x=world?Math.floor(l.x/3):l.x-p.x+1,y=world?Math.floor(l.y/3):l.y-p.y+1;if(x<0||y<0||x>=n||y>=n)continue;ctx.fillStyle=this.game.player.lodestones?.includes(l.id)?"#f9de75":"#b9a6e8";ctx.beginPath();const cx=(x+.82)*size,cy=(y+.18)*size,r=world?3:8;ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r,cy);ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r,cy);ctx.closePath();ctx.fill();}
   const px=world?Math.floor(p.x/3):1,py=world?Math.floor(p.y/3):1;
   ctx.fillStyle="#ff8eb8";ctx.beginPath();ctx.arc((px+.5)*size,(py+.5)*size,world?4:7,0,Math.PI*2);ctx.fill();
-  this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Gold: members · Dark: locked or future content · Pink: your area";
+  this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Farm land: green owned · yellow for sale · brown adjoining purchase required · Pink: your area";
   const a=this.selected;this.selection.textContent=a?a.name+" · "+areaCoordinateLabel(a)+" · "+(access(a,this.game.player)||"Open"):"";
   this.travel.hidden=true;
   this.back.hidden=true;
+  if(a)selectLand(this,a.x,a.y);
  }
  drawMinimap(now){
   if(now-(this.lastMini??-1000)<200)return;this.lastMini=now;
@@ -79,7 +82,7 @@ export class MapHUD{
  }
  draw(){
   this.area.setAttribute("aria-pressed",String(this.mode==="area"));this.world.setAttribute("aria-pressed",String(this.mode==="world"));this.nearby.setAttribute("aria-pressed",String(this.mode==="nearby"));
-  this.travel.hidden=true;this.back.hidden=true;this.selection.textContent="";
+  this.travel.hidden=true;this.back.hidden=true;this.landButton.hidden=true;this.selection.textContent="";
   this.detail.controls.hidden=this.mode!=="world";this.canvas.classList.toggle("detailed-atlas",this.mode==="world");this.canvas.tabIndex=this.mode==="world"?0:-1;
   if(this.mode==="world"){this.detail.draw();return;}
   if(this.mode!=="area"){this.drawAtlas();return;}

@@ -291,7 +291,8 @@ service cloud.firestore {
           && boundedMap(p.get('mineResources',{}),20)
           && boundedMap(p.get('dungeonRewards',{}),1000)
           && boundedMap(p.get('farmPlots',{}),1000)
-          && boundedList(p.get('farmTiles',[]),1000)
+          && boundedList(p.get('farmTiles',[]),5000)
+          && boundedList(p.get('farmLand',[]),39)
           && boundedMap(p.get('waterSupply',{}),100)
           && boundedList(p.get('lodestones',[]),20)
           && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch','northstar','ivory-crown','emerald-haven','sunshore','southern-woods','western-cape','pinecrest','amber-coast','silverfin','gilded-grove','westbridge','northcross','southcross','greenreach']);

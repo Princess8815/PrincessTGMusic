@@ -2,14 +2,14 @@
 const map=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const same=(a,b)=>map(a)&&map(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
 const skillIds=new Set(["attack","strength","defense","health","woodcutting","mining","smithing","crafting","fletching","fishing","cooking","firemaking","farming"]);
-const shopIds=new Set(["day","knife","thread","bucket","leather","cooked_shrimp","tinderbox","turnip_seed","carrot_seed","tomato_seed","pumpkin_seed","willow_fishing_rod","reinforced_fishing_rod"]);
+const shopIds=new Set(["day","knife","thread","bucket","leather","cooked_shrimp","tinderbox","turnip_seed","carrot_seed","tomato_seed","pumpkin_seed","willow_fishing_rod","reinforced_fishing_rod","iron_nails"]);
 export function saveDiagnostics(state,previous){
  if(!state)return [];
  const problems=[],pos=state.position,inv=state.inventory,old=previous??{};
  const check=(ok,message)=>{if(!ok)problems.push(message);};
  check(map(pos),"position");
  check(!pos?.farmPlots||(map(pos.farmPlots)&&Object.keys(pos.farmPlots).length<=1000),"legacy farm plot map");
- check(!pos?.farmTiles||(Array.isArray(pos.farmTiles)&&pos.farmTiles.length<=1000),"farm tile list");
+ check(!pos?.farmTiles||(Array.isArray(pos.farmTiles)&&pos.farmTiles.length<=5000),"farm tile list");
  check(!pos?.waterSupply||(map(pos.waterSupply)&&Object.keys(pos.waterSupply).length<=100),"watering can storage");
  check(map(state.skills)&&Object.keys(state.skills).every(k=>skillIds.has(k)),"skill names");
  check(map(state.shopPurchases)&&Object.keys(state.shopPurchases).every(k=>shopIds.has(k)),"shop item names");
