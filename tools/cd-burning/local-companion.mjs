@@ -3,19 +3,32 @@
 import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {mkdtemp,writeFile,readFile,rename,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,rename,rm,mkdir,readdir,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const port=47821,host='127.0.0.1';
 const origins=new Set(['http://127.0.0.1:5502','http://localhost:5502']);
-const secret=randomBytes(16).toString('hex');
+const home=join(process.env.LOCALAPPDATA||tmpdir(),'PrincessTG-CD-Burning');
+await mkdir(home,{recursive:true});
+const pairPath=join(home,'pairing.txt');
+let secret;
+try{secret=(await readFile(pairPath,'utf8')).trim();if(!/^[a-f0-9]{32}$/.test(secret))throw Error('Invalid pairing file');}
+catch(e){if(e.code!=='ENOENT')throw e;secret=randomBytes(16).toString('hex');await writeFile(pairPath,secret,{flag:'wx'});}
+const cache=join(home,'audio-cache');
+await mkdir(cache,{recursive:true});
+async function pruneCache(){
+ const entries=[];
+ for(const name of await readdir(cache)){if(!/^[A-F0-9]{64}\.wav$/.test(name))continue;const file=join(cache,name);const s=await stat(file);if(s.mtimeMs<Date.now()-86400000)await rm(file,{force:true});else entries.push({file,time:s.mtimeMs,size:s.size});}
+ let size=entries.reduce((sum,x)=>sum+x.size,0);
+ for(const item of entries.sort((a,b)=>a.time-b.time)){if(size<=2*1024**3)break;await rm(item.file,{force:true});size-=item.size;}
+}
 const project='music-and-poetry';
 const apiKey='AIzaSyCwvrTr8JBvk1YC9uTNeXjGLZmH9G1zKig';
 const script=join(dirname(fileURLToPath(import.meta.url)),'Burn-Album.ps1');
 let active=null, starting=false;
 function fail(message,status=400){throw Object.assign(new Error(message),{status});}
-function paired(value){return typeof value==='string'&&value.length===secret.length&&timingSafeEqual(Buffer.from(value,'utf8'),Buffer.from(secret,'utf8'));}
+function paired(value){return typeof value==='string'&&/^[a-f0-9]{32}$/.test(value)&&timingSafeEqual(Buffer.from(value,'utf8'),Buffer.from(secret,'utf8'));}
 async function owner(req){
  if(!paired(req.headers['x-ptg-pair']))fail('Invalid local pairing code.',403);
  const h=req.headers.authorization||'';
@@ -41,6 +54,7 @@ async function body(req){
 function safeText(x){return typeof x==='string'&&x.trim()&&x.length<=200&&!/[\x00-\x1f\x7f"\\]/.test(x);}
 function validate(x){
  if(!x||!/^([A-Za-z]):$/.test(x.drive||'')||x.format!=='AUDIO')fail('Select a valid drive and AUDIO format.');
+ if(typeof x.simulate!=='boolean'||typeof x.dryRun!=='boolean'||!Number.isInteger(x.copies)||x.copies<1||x.copies>25)fail('Invalid recording options.');
  const j=x.job;
  if(!j||j.version!==1||j.performer!=='PrincessTG'||j.songwriter!=='Kirstin Lathrop'||!safeText(j.album)||!Array.isArray(j.tracks)||j.tracks.length<1||j.tracks.length>99)fail('Invalid album job.');
  const tracks=j.tracks.map(t=>{
@@ -49,7 +63,7 @@ function validate(x){
   if(u.origin!=='https://firebasestorage.googleapis.com'||u.username||u.password||!u.pathname.startsWith('/v0/b/music-and-poetry.firebasestorage.app/o/audio%2F')||!u.pathname.toLowerCase().endsWith('.mp3')||u.searchParams.get('alt')!=='media')fail('Unexpected audio source.');
   return {title:t.title,url:u.href};
  });
- return {drive:x.drive.toUpperCase(),job:{version:1,album:j.album,performer:j.performer,songwriter:j.songwriter,tracks}};
+ return {drive:x.drive.toUpperCase(),simulate:x.simulate,dryRun:x.dryRun,copies:x.copies,job:{version:1,album:j.album,performer:j.performer,songwriter:j.songwriter,tracks}};
 }
 function addLog(job,chunk){
  const clean=String(chunk).replace(/https?:\/\/[^\s"'<>]+/gi,'[URL redacted]').replace(/[\x00-\x08\x0b-\x1f\x7f]/g,'');
@@ -60,14 +74,14 @@ async function start(uid,x){
  starting=true;
  let dir;
  try{
-  const v=validate(x);dir=await mkdtemp(join(tmpdir(),'ptg-web-burn-'));
+  const v=validate(x);await pruneCache();dir=await mkdtemp(join(tmpdir(),'ptg-web-burn-'));
   const jobPath=join(dir,'job.json');await writeFile(jobPath,JSON.stringify(v.job),{encoding:'utf8',flag:'wx'});
   const job={id:randomBytes(16).toString('hex'),uid,dir,running:true,log:'',exit:null,album:v.job.album,answered:null,answering:false};
-  const child=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script,'-Job',jobPath,'-BridgeDir',dir,'-DriveLetter',v.drive,'-Format','AUDIO'],{windowsHide:true,stdio:['ignore','pipe','pipe'],shell:false});
+  const child=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script,'-Job',jobPath,'-BridgeDir',dir,'-DriveLetter',v.drive,'-Format','AUDIO','-Copies',String(v.copies),'-CacheDir',cache,...(v.simulate?[]:['-SkipSimulation']),...(v.dryRun?['-DryRun']:[])],{windowsHide:true,stdio:['ignore','pipe','pipe'],shell:false});
   active=job;
   child.stdout.on('data',c=>addLog(job,c));child.stderr.on('data',c=>addLog(job,c));
   child.on('error',e=>addLog(job,'\nCould not launch burning engine: '+e.message+'\n'));
-  child.on('close',(code,signal)=>{job.running=false;job.exit=code??-1;job.signal=signal;void rm(dir,{recursive:true,force:true}).catch(()=>{});});
+  child.on('close',(code,signal)=>{job.running=false;job.exit=code??-1;job.signal=signal;void pruneCache().catch(()=>{});void rm(dir,{recursive:true,force:true}).catch(()=>{});});
   return {id:job.id};
  }catch(e){if(dir)await rm(dir,{recursive:true,force:true}).catch(()=>{});throw e;}finally{starting=false;}
 }
@@ -110,4 +124,4 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){return send(e.status||500,{error:e.status?e.message:'Local companion error. Check that your Firebase session and network are available.'});}
 });
 server.on('error',e=>{console.error('Could not start local companion:',e.message);process.exitCode=1;});
-server.listen(port,host,()=>{console.log('PrincessTG CD Burning companion ready at http://'+host+':'+port);console.log('Pairing code: '+secret);console.log('Open the owner CD Burning Studio in Live Server on port 5502. Keep this window open.');});
+server.listen(port,host,()=>{console.log('PrincessTG CD Burning companion ready at http://'+host+':'+port);console.log('Pairing code: '+secret);console.log('Open the owner CD Burning Studio in Live Server on port 5502. Pairing persists across restarts.');});
