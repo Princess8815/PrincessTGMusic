@@ -32,6 +32,7 @@ export function normalizeConstruction(raw){
  for(const f of Array.isArray(raw?.furniture)?raw.furniture.slice(0,200):[])if(f&&Object.hasOwn(FURNITURE,f.kind)&&["house","outside"].includes(f.scene)&&isInt(f.x,0,3000)&&isInt(f.y,0,3000)&&typeof f.id==="string"&&!ids.has(f.id)){ids.add(f.id);c.furniture.push({id:f.id,kind:f.kind,scene:f.scene,x:f.x,y:f.y});}
  return c;
 }
+export const constructionPrompt=g=>{const b=g.featureState?.construction?.buildings.find(b=>percent(b)<100&&nearby(g,b));return b?"E · "+(g.constructionTask?.id===b.id?"Pause ":"Build ")+PLANS[b.kind].name+" ("+percent(b)+"%)":null;};
 export const effectiveLevel=g=>g.player.paidMembership?levelForXp(g.featureState.construction.xp):1;
 const canBuild=(g,d)=>effectiveLevel(g)>=d.level;
 const isExpansion=b=>["room","kitchen"].includes(b.kind);
@@ -47,6 +48,7 @@ function siteClear(g,scene,x,y,d,ignore=null){
   else if(s.tiles[yy]?.[xx]!==".")return false;
   if(s.objects.some(o=>!o.collected&&Math.floor(o.x)===xx&&Math.floor(o.y)===yy)||s.portals.some(o=>Math.floor(o.x)===xx&&Math.floor(o.y)===yy))return false;
  }
+ if(g.player.mapId===scene&&overlap(r,{x:Math.floor(g.player.x/w.tileSize),y:Math.floor(g.player.y/w.tileSize),w:1,h:1}))return false;
  if(scene==="outside"&&c.buildings.some(b=>!isExpansion(b)&&b.id!==ignore&&overlap(r,rect(b,PLANS[b.kind]))))return false;
  if(c.furniture.some(f=>f.scene===scene&&f.id!==ignore&&overlap(r,rect(f,FURNITURE[f.kind]))))return false;
  return true;
@@ -79,7 +81,7 @@ export function tickConstruction(g,now){
  g.estateEditButton.hidden=!(a||g.scene?.id==="house");
  const task=g.constructionTask;if(!task)return;
  const b=c.buildings.find(b=>b.id===task.id),d=b&&PLANS[b.kind];
- if(!b||!nearby(g,b)||g.player.moving||g.paused()||g.inventory.isBusy?.()||g.combat.hostile()||!canBuild(g,d)){stop(g,"Construction paused.");return;}
+ if(!b||!nearby(g,b)||g.player.moving||g.workQueue?.job||g.paused()||g.inventory.isBusy?.()||g.combat.hostile()||!canBuild(g,d)){stop(g,"Construction paused.");return;}
  if(now<task.next)return;task.next=now+3000;
  const id=Object.keys(d.materials).find(k=>b.used[k]<d.materials[k]&&g.inventory.count(k)>0);
  if(!id){stop(g,"Bring more missing construction materials.");return;}
