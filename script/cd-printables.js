@@ -12,6 +12,58 @@ const special=[
  {name:"Braking The Roolz",front:root+"braking-the-roolz-front.jpg",back:root+"braking-the-roolz-back.jpg"},
  {name:"Music From The Year",front:root+"music-from-the-year-front.jpg",back:root+"music-from-the-year-back.jpg"}
 ];
+const illustratedAlbums=[
+  {
+    "name": "God's Love",
+    "front": "../images/gods-love.png",
+    "illustration": "gods-love-back.png"
+  },
+  {
+    "name": "Confrontation",
+    "front": "../images/confrontation.png",
+    "illustration": "confrontation-back.png"
+  },
+  {
+    "name": "Another Season",
+    "front": "../images/another-season.png",
+    "illustration": "another-season-back.png"
+  },
+  {
+    "name": "Moving On",
+    "front": "../images/Moving%20On.jpg",
+    "illustration": "moving-on-back.png"
+  },
+  {
+    "name": "Fight For Love",
+    "front": "../images/fight%20for%20love.png",
+    "illustration": "fight-for-love-back.png"
+  },
+  {
+    "name": "Fire And Peace",
+    "front": "../images/fire%20and%20peace.jpg",
+    "illustration": "fire-and-peace-back.png"
+  },
+  {
+    "name": "Empowerment",
+    "front": "../images/empowerment.png",
+    "illustration": "empowerment-back.png"
+  },
+  {
+    "name": "Pride",
+    "front": "../images/pride.png",
+    "illustration": "pride-back.png"
+  },
+  {
+    "name": "Hope",
+    "front": "../images/hope.png",
+    "illustration": "hope-back.png"
+  },
+  {
+    "name": "7 Songs in 7 Days",
+    "front": "../images/7-songs-in-7-days.png",
+    "illustration": "7-songs-in-7-days-back.png"
+  }
+];
 let songs=[],albums=[],allowed=false,generation=0,renderVersion=0,frontOverride="",backOverride="";
 async function owner(){
  const u=auth.currentUser;
@@ -81,7 +133,14 @@ async function render(){
   const pages=[{img:first,back:false}];
   let reverse=null;
   if(back){try{reverse=await image(back);}catch{if(backOverride)throw Error("Custom back artwork could not load.");$("warning").textContent="Saved back unavailable; generating a matching tracklist back.";}}
-  if(!reverse){reverse=generatedBack(a,first,orderedTracks(a));if(!Array.isArray(a.trackOrder)||!a.trackOrder.length)$("warning").textContent="No saved album track order; using the CD Burning Studio alphabetical fallback.";}
+  if(!reverse){
+   if(!a.illustration)throw Error("Custom reverse artwork is missing for this album.");
+   const art=await image(root+a.illustration).catch(()=>{throw Error("The individual reverse illustration is missing from assets/cd-printables/. Install the artwork pack.");});
+   const tracks=orderedTracks(a);
+   if(a.name==="7 Songs in 7 Days"&&tracks.length!==7)throw Error("The seven-song album needs its actual seven tracks assigned in the catalog before printing.");
+   reverse=generatedBack(a,art,tracks);reverse.classList.add("illustrated");
+   if(!Array.isArray(a.trackOrder)||!a.trackOrder.length)$("warning").textContent="No saved album track order; using the CD Burning Studio alphabetical fallback.";
+  }
   pages.push({img:reverse,back:true});
   if(v!==renderVersion||!allowed)return;
   for(const p of pages){const section=document.createElement("section");section.className="sheet"+(p.back?" back":"");for(let j=0;j<2;j++){const img=p.img.cloneNode(true);if(img.tagName==="IMG")img.alt=a.name+(p.back?" back":" front");section.append(img);} $("sheets").append(section);}
@@ -97,8 +156,10 @@ watchOwnerRole(async ok=>{
  try{
   await owner();const [snap,loadedSongs]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true})]);if(g!==generation)return;songs=loadedSongs;
   const map=new Map(snap.docs.map(d=>d.data()).filter(a=>a.name).map(a=>[key(a.name),a]));
+  for(const a of illustratedAlbums){const k=key(a.name),existing=map.get(k);map.set(k,{...a,...existing,illustration:a.illustration,front:existing?.coverUrl||a.front});}
   for(const a of special){const k=key(a.name);map.set(k,{...map.get(k),...a});}
-  albums=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  const approved=new Set([...illustratedAlbums,...special].map(a=>key(a.name)));
+  albums=[...map.values()].filter(a=>approved.has(key(a.name))&&(key(a.name)==="7songsin7days"||orderedTracks(a).length>=12)).sort((a,b)=>a.name.localeCompare(b.name));
   $("album").replaceChildren(new Option("Choose album","-1"),...albums.map((a,i)=>new Option(a.name,String(i))));
   allowed=true;$("options").hidden=false;$("status").textContent="Choose an album.";
  }catch(e){$("status").textContent=e.message;}
