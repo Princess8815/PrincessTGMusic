@@ -152,6 +152,9 @@ export class RpgAudio {
     if(name==="quest-complete"){this.questFanfare();return;}
     if(name==="anvil-strike"){const at=this.context.currentTime+.005;this.woodNoise(at,.055,4300,3,.28,"bandpass");for(const [pitch,length] of [[84,.32],[95,.20],[101,.13]])this.note(this.effectsBus,pitch,at,length,.09,"triangle",.004);return;}
     const atFx=this.context.currentTime+.005;
+    if(name==="construction-hammer"){const v=.9+Math.random()*.2;this.woodThump(atFx,190*v,.13,.32);this.woodNoise(atFx,.045,2600*v,1.5,.30,"bandpass");this.woodNoise(atFx,.025,5200*v,2,.13,"highpass");return;}
+    if(name==="construction-stage"){this.woodThump(atFx,105,.18,.22);[67,72,76].forEach((n,i)=>this.note(this.effectsBus,n,atFx+.05+i*.09,.19,.09,"triangle",.008));return;}
+    if(name==="construction-complete"){this.questFanfare();return;}
     if(name==="swing"||name==="miss"){this.woodNoise(atFx,.095,2200,1,.16,"bandpass");return;}
     if(name==="hit"||name==="hurt"){this.woodNoise(atFx,.055,1300,1.2,.24,"bandpass");this.woodThump(atFx, name==="hurt"?100:160,.12,.25);return;}
     if(name==="monster-death"){this.woodNoise(atFx,.16,950,.8,.22,"lowpass");this.woodThump(atFx,125,.24,.24);return;}
