@@ -1,9 +1,16 @@
 name: RPG save rules regression
 on:
   push:
-    branches: [rpg]
     paths:
       - security/firestore.rules
+      - rpg/**
+      - tests/rpg-farm-save.test.mjs
+      - tests/rpg-save-rules.test.mjs
+      - .github/workflows/rpg-save-rules.yml
+  pull_request:
+    paths:
+      - security/firestore.rules
+      - rpg/**
       - tests/rpg-save-rules.test.mjs
       - .github/workflows/rpg-save-rules.yml
   workflow_dispatch:
