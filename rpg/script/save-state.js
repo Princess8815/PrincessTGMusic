@@ -15,6 +15,7 @@ import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
 import {ejectFromPaidArea} from "./expansion-areas.js";
 import {captureFarmPlots,restoreFarm} from "./farming.js";
+import {initConstruction} from "./construction.js";
 import {restoreLand} from "./farm-land.js";
 import {dungeonSavePosition} from "./dungeon-exit.js";
 import {restoreGuides} from "./guides.js";
@@ -52,7 +53,7 @@ export function restoreSave(game,state){
   if(!state||typeof state!=="object"){restoreFarm(game,null);return;}
   const {player:p,inventory:i,world:w,tools}=game;
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
-  const pos=state.position;restoreLand(w,pos?.farmLand);
+  const pos=state.position;restoreLand(w,pos?.farmLand);initConstruction(game);
   p.elevation=0; // Ground level until vertical traversal is implemented.
   for(const [id,skill] of Object.entries(p.skills)){
     const xp=state.skills?.[id];if(Number.isSafeInteger(xp)&&xp>=0){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
