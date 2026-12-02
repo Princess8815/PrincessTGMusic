@@ -1,7 +1,7 @@
 
 export const TICK_MS=50,LANES=5,CHECKPOINT_TICKS=300,MAX_BATCH=340;
 export const REEF_REWARDS=[["appey","Appey","#f7a5a2","#a62f46","leaf"],["fruiter","Fruiter","#ffda78","#ee8b62","crown"]];
-export const TROPHY=["apple-tree-basket","Orchard Master","Score at least 1,000 points in a single Apple Catcher game."];
+export const TROPHY=["apple-tree-basket","Orchard Master","Score at least 25,000 points in a single Apple Catcher game."];
 export function difficulty(tick){return Math.floor(tick/600);}
 export function fruiterDenominator(tick){return Math.max(500,Math.floor(10000/(1+difficulty(tick)*.20)));}
 function random(seed){let x=seed|0;x^=x<<13;x^=x>>>17;x^=x<<5;return x>>>0||1;}
@@ -39,7 +39,7 @@ export function rollRewards(catches,randomInt){
  const found=new Set();for(const c of catches){
   if(!c.bonus&&c.score>=50&&randomInt(5)===0)found.add("appey");
   if(!c.bonus&&randomInt(fruiterDenominator(c.tick))===0)found.add("fruiter");
-  if(c.score>=1000&&(c.previousScore??c.score-1)<1000)found.add("apple-tree-basket");
+  if(c.score>=25000&&(c.previousScore??c.score-1)<25000)found.add("apple-tree-basket");
  }return [...found];
 }
 
