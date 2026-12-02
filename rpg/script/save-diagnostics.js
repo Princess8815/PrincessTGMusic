@@ -2,7 +2,7 @@
 const map=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const same=(a,b)=>map(a)&&map(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
 const skillIds=new Set(["attack","strength","defense","health","woodcutting","mining","smithing","crafting","fletching","fishing","cooking","firemaking","farming"]);
-const shopIds=new Set(["day","knife","thread","bucket","leather","cooked_shrimp","tinderbox","turnip_seed","carrot_seed","tomato_seed","pumpkin_seed","willow_fishing_rod","reinforced_fishing_rod","iron_nails","wheat_seed","oat_seed","barley_seed"]);
+const shopIds=new Set(["day","knife","thread","bucket","leather","cooked_shrimp","tinderbox","turnip_seed","carrot_seed","tomato_seed","pumpkin_seed","willow_fishing_rod","reinforced_fishing_rod","iron_nails","wheat_seed","oat_seed","barley_seed","wild_seed"]);
 export function saveDiagnostics(state,previous){
  if(!state)return [];
  const problems=[],pos=state.position,inv=state.inventory,old=previous??{};

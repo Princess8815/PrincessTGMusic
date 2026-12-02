@@ -37,10 +37,10 @@ export function openLivestock(g,only=null){
  const cost=upgradeCost(b);if((b.tier??1)<3)section.append(ui("p","Upgrade · Construction Lv "+cost.level+" · "+cost.materials.map(m=>g.world.items[m.id].name+" ×"+m.quantity).join(", ")),btn("Upgrade capacity",()=>{if(effectiveLevel(g)<cost.level||!g.inventory.exchange(cost.materials,[]))return;b.tier=(b.tier??1)+1;g.featureState.construction.xp+=cost.xp;draw();},effectiveLevel(g)<cost.level||cost.materials.some(m=>g.inventory.count(m.id)<m.quantity)));
  for(const a of list){const row=document.createElement("div");row.append(ui("p",d.icon+" "+d.name+" · HP "+a.hp+"/"+d.hp+" · "+(fed(g,a)?"Fed":"Hungry")),btn("Feed",()=>{feed(g,a);draw();},fed(g,a)||!foodId(g,a)));
  if(kind==="chicken"||kind==="cow"){const milk=kind==="cow";row.append(btn(milk?"Collect milk":"Collect egg",()=>{if(!fed(g,a)||a.productDay===day(g)||!g.inventory.exchange(milk?[{id:"bucket",quantity:1}]:[],[{id:milk?"bucket_of_milk":"farm_egg",quantity:1}]))return;a.productDay=day(g);g.gainXp("farming",8);draw();},!fed(g,a)||a.productDay===day(g)||(milk&&!g.inventory.count("bucket"))));}
- if(kind==="horse"&&only)row.append(btn("Ride horse",()=>{if(g.player.mapId!=="outside"||!fed(g,a))return;state(g).mounted=a.id;syncMount(g);g.servicesHUD.close();},!fed(g,a)||!!g.player.mount));
+ if(kind==="horse"&&only)row.append(btn("Ride horse",()=>{if(g.player.mapId!=="outside"||!fed(g,a)||g.combat.hostile()||g.inventory.isBusy?.())return;state(g).mounted=a.id;syncMount(g);g.servicesHUD.close();},!fed(g,a)||!!g.player.mount));
  section.append(row);}
  section.append(btn("Breed two fed "+d.name.toLowerCase()+"s",()=>{if(breed(g,b))draw();},list.length>=capacity(b)||list.filter(a=>fed(g,a)&&a.breedDay!==day(g)).length<2));root.append(section);}
- if(!farms(g).length)root.append(ui("p","Build a barn, chicken coop or stable at your farm first."));
+ if(!farms(g).filter(b=>!only||b.id===only).length)root.append(ui("p","Build a barn, chicken coop or stable at your farm first."));
  }draw();
 }
 export function openSeedMaker(g){
