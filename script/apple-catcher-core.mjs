@@ -30,7 +30,7 @@ function legacyStep(s,target=s.target){
 }
 export function replay(s,to,moves){
  if(!Number.isInteger(to)||to<s.tick||to-s.tick>MAX_BATCH||!Array.isArray(moves)||moves.length>MAX_BATCH)throw Error("Invalid checkpoint.");
- let last=s.tick;for(const m of moves){if(!Array.isArray(m)||m.length!==2||!Number.isInteger(m[0])||m[0]<=last||m[0]>to||!Number.isInteger(m[1])||m[1]<(s.version===2?BASKET_MIN:0)||m[1]>(s.version===2?BASKET_MAX:LANES-1))throw Error("Invalid basket movement.");last=m[0];}
+ let last=s.tick;for(const m of moves){if(!Array.isArray(m)||m.length!==2||!Number.isInteger(m[0])||m[0]<=last||m[0]>to||!Number.isInteger(m[1])||m[1]<(s.version>=2?BASKET_MIN:0)||m[1]>(s.version>=2?BASKET_MAX:LANES-1))throw Error("Invalid basket movement.");last=m[0];}
  let i=0,catches=[];while(s.tick<to&&!s.done){const target=moves[i]?.[0]===s.tick+1?moves[i++][1]:s.target;const next=step(s,target);s=next.state;catches.push(...next.catches);}
  if(s.tick!==to)throw Error("Checkpoint exceeds the end of the run.");
  return {state:s,catches};
@@ -46,20 +46,21 @@ export function rollRewards(catches,randomInt){
 export const WIDTH=600, BASKET_MIN=49,BASKET_MAX=551;
 export const FRENZY_TICKS=200, RECOVERY_TICKS=40;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-export function newGame(seed,version=2){
+export function newGame(seed,version=3){
  if(version===1)return legacyNewGame(seed);
- return {version:2,tick:0,seed:seed>>>0||1,score:0,lives:3,x:300,target:300,vx:0,nextSpawn:10,apples:[],multiplier:1,frenzyUntil:0,recoveryUntil:0,done:false};
+ return {version:version===3?3:2,tick:0,seed:seed>>>0||1,score:0,lives:3,x:300,target:300,vx:0,nextSpawn:10,apples:[],multiplier:1,frenzyUntil:0,recoveryUntil:0,taxUntil:0,nextTax:0,done:false};
 }
 export function fallSpeed(tick){return Math.min(19,4.7+tick/950);}
 export function spawnInterval(tick){return Math.max(8,Math.round(28-tick/190));}
 export function step(s,target=s.target){
- if(s.version!==2)return legacyStep(s,target);
+ if(s.version!==2&&s.version!==3)return legacyStep(s,target);
  if(s.done)return {state:s,catches:[]};
  const tick=s.tick+1;
  target=clamp(Math.round(target),BASKET_MIN,BASKET_MAX);
  const x=clamp(s.x+clamp(target-s.x,-38,38),BASKET_MIN,BASKET_MAX),vx=x-s.x;
  let {seed,score,lives,nextSpawn,multiplier,frenzyUntil,recoveryUntil}=s;
  let apples=s.apples.slice(),catches=[];
+ let taxUntil=s.taxUntil||0,nextTax=s.nextTax||0;const modern=s.version===3;
  const protectedNow=()=>tick<frenzyUntil||tick<recoveryUntil;
  if(s.frenzyUntil&&tick===s.frenzyUntil){
   apples=[];
@@ -69,10 +70,15 @@ export function step(s,target=s.target){
   seed=random(seed);const ax=20+seed%561;
   seed=random(seed);const roll=seed%1000;
   const frenzy=tick<frenzyUntil;
-  const kind=frenzy?"frenzy-apple":roll<20?"double":roll<40?"life":roll<55?"frenzy":roll<55+Math.min(220,120+difficulty(tick)*8)?"rotten":"apple";
+  const kind=frenzy?"frenzy-apple":roll<20?"double":roll<40?"life":roll<55?"frenzy":modern&&roll<75?"half":modern&&roll<90?"taxes":roll<(modern?90:55)+Math.min(220,120+difficulty(tick)*8)?"rotten":"apple";
   seed=random(seed);const drift=(seed%9-4)*.11;
   apples.push({x:ax,y:20,vx:drift,vy:fallSpeed(tick),kind});
   nextSpawn=tick+(frenzy?3:spawnInterval(tick));
+ }
+ if(modern&&tick<taxUntil&&tick>=nextTax&&!protectedNow()){
+  seed=random(seed);const ax=20+seed%561;seed=random(seed);
+  apples.push({x:ax,y:20,vx:(seed%9-4)*.11,vy:fallSpeed(tick),kind:"tax"});
+  nextTax=tick+Math.max(5,Math.round(spawnInterval(tick)/2));
  }
  const pending=[];
  // Substep the collision so fast apples cannot tunnel through the rim.
@@ -100,6 +106,9 @@ export function step(s,target=s.target){
    if(a.kind==="rotten"){if(!protectedNow())lives--;}
    else if(a.kind==="life")lives++;
    else if(a.kind==="double")multiplier=Math.min(1024,multiplier*2);
+   else if(a.kind==="half")multiplier=Math.max(1,multiplier/2);
+   else if(a.kind==="taxes"){taxUntil=tick+200;nextTax=tick+1;}
+   else if(a.kind==="tax")score=Math.max(0,score-multiplier);
    else if(a.kind==="frenzy"){
     frenzyUntil=tick+FRENZY_TICKS;recoveryUntil=frenzyUntil+RECOVERY_TICKS;
     // Clear pre-frenzy hazards below after processing this tick.
@@ -109,10 +118,10 @@ export function step(s,target=s.target){
     catches.push({score,previousScore,tick});
    }
   }else if(a.y>410){
-   if(a.kind==="apple"&&!protectedNow())lives--;
+   if(!modern&&a.kind==="apple"&&!protectedNow())lives--;
   }else pending.push(a);
  }
  // Recovery protects any apples already airborne while spawns pause.
  const remaining=tick===frenzyUntil-FRENZY_TICKS?pending.filter(a=>a.kind!=="rotten"):pending;
- return {state:{version:2,tick,seed,score,lives:Math.max(0,lives),x,target,vx,nextSpawn,apples:remaining,multiplier,frenzyUntil,recoveryUntil,done:lives<=0},catches};
+ return {state:{version:s.version,tick,seed,score,lives:Math.max(0,lives),x,target,vx,nextSpawn,apples:remaining,multiplier,frenzyUntil,recoveryUntil,...(modern?{taxUntil,nextTax}:{}),done:lives<=0},catches};
 }
