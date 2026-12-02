@@ -1,0 +1,141 @@
+import {ownedLand} from "./farm-land.js";
+import {levelForXp,xpForLevel} from "./skills.js";
+export const PLANS={
+ coop:{name:"Chicken Coop",level:1,w:3,h:3,xp:100,materials:{plank:12,iron_nails:12,stone:4}},
+ barn:{name:"Barn",level:1,w:6,h:4,xp:240,materials:{plank:30,iron_nails:30,stone:12}},
+ stable:{name:"Stable",level:1,w:5,h:3,xp:180,materials:{plank:24,iron_nails:24,stone:8}},
+ room:{name:"House expansion 1 · Extra room",level:1,w:1,h:1,xp:180,materials:{plank:20,iron_nails:20,stone:8}},
+ kitchen:{name:"House expansion 2 · Kitchen",level:1,w:1,h:1,xp:300,materials:{plank:30,iron_nails:30,stone:12,iron_bar:4}}
+};
+const rows=[
+["Oak chair","🪑",18],["Pine chair","🪑",12],["Rocking chair","🪑",35],["Dining table","▤",45,2,1],["Coffee table","▤",28,2,1],["Writing desk","▤",48,2,1],["Bookcase","📚",55,2,1],["Small bookcase","📚",25],["Blue sofa","🛋️",65,2,1],["Rose sofa","🛋️",65,2,1],["Green armchair","🛋️",38],["Floor lamp","💡",24],["Table lamp","💡",14],["Potted fern","🪴",12],["Potted palm","🪴",20],["Flower pot","🌷",10],["Red rug","▧",22,2,2],["Blue rug","▧",22,2,2],["Kitchen counter","▤",48,2,1],["Kitchen sink","🚰",55],["Stove","♨",65],["Refrigerator","▣",80],["Cupboard","▣",42],["Sideboard","▤",35,2,1],["Garden bench","🪑",30,2,1],["Picnic table","▤",42,2,2],["Garden lantern","🏮",18],["Birdbath","⛲",36],["Stone fountain","⛲",90,2,2],["Flower planter","🌼",24,2,1],["Garden statue","🗿",50],["Barrel","🛢️",15],["Wooden crate","▣",10],["Decorative basket","🧺",12],["Coat rack","♜",18],["Mirror","▯",25],["Clock","🕰️",35],["Display cabinet","▣",65,2,1],["Tea trolley","▤",32],["Nightstand","▤",19],["Toy axolotl","🧸",16],["Painting","🖼️",30],["Outdoor umbrella","⛱️",40,2,2],["Hedge planter","🌿",20,2,1],["Stone seat","▰",25],["Storage chest","▣",35],["Vanity","▤",45,2,1],["Aquarium decoration","🐠",70,2,1]];
+export const FURNITURE=Object.fromEntries(rows.map(([name,icon,price,w=1,h=1],i)=>["f"+i,{name,icon,price,w,h}]));
+const total=d=>Object.values(d.materials).reduce((a,b)=>a+b,0);
+export const percent=b=>Math.floor(Object.values(b.used).reduce((a,n)=>a+n,0)*100/total(PLANS[b.kind]));
+export const stage=b=>percent(b)===100?3:percent(b)>=67?2:percent(b)>=34?1:0;
+export const stageName=b=>["Plot","Partly built","Almost built","Built"][stage(b)];
+export function dailyFurniture(now=Date.now()){
+ const day=Math.floor(now/86400000),ids=Object.keys(FURNITURE);let seed=(day^0x9e3779b9)>>>0;
+ for(let i=ids.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[ids[i],ids[j]]=[ids[j],ids[i]];}return ids.slice(0,10);
+}
+const isInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+export function normalizeConstruction(raw){
+ const c={xp:isInt(raw?.xp,0,Number.MAX_SAFE_INTEGER)?raw.xp:0,buildings:[],furniture:[],stock:{}};
+ const ids=new Set();
+ for(const b of Array.isArray(raw?.buildings)?raw.buildings.slice(0,150):[]){
+  if(!b||!Object.hasOwn(PLANS,b.kind)||typeof b.id!=="string"||ids.has(b.id)||!isInt(b.x,0,3000)||!isInt(b.y,0,3000))continue;
+  const used={};for(const [k,n] of Object.entries(PLANS[b.kind].materials))used[k]=isInt(b.used?.[k],0,n)?b.used[k]:0;
+  if(["room","kitchen"].includes(b.kind)&&c.buildings.some(x=>x.kind===b.kind))continue;
+  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used});
+ }
+ for(const [id,n] of Object.entries(raw?.stock??{}))if(Object.hasOwn(FURNITURE,id)&&isInt(n,1,999))c.stock[id]=n;
+ for(const f of Array.isArray(raw?.furniture)?raw.furniture.slice(0,200):[])if(f&&Object.hasOwn(FURNITURE,f.kind)&&["house","outside"].includes(f.scene)&&isInt(f.x,0,3000)&&isInt(f.y,0,3000)&&typeof f.id==="string"&&!ids.has(f.id)){ids.add(f.id);c.furniture.push({id:f.id,kind:f.kind,scene:f.scene,x:f.x,y:f.y});}
+ return c;
+}
+export const effectiveLevel=g=>g.player.paidMembership?levelForXp(g.featureState.construction.xp):1;
+const canBuild=(g,d)=>effectiveLevel(g)>=d.level;
+const isExpansion=b=>["room","kitchen"].includes(b.kind);
+const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+const rect=(b,d)=>({x:b.x,y:b.y,w:d.w,h:d.h});
+const text=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;return e;};
+function button(label,fn,disabled=false){const b=text("button",label);b.type="button";b.disabled=disabled;b.onclick=fn;return b;}
+function owns(w,x,y){const a=w.areaAt?.(x,y);return !!a&&ownedLand(w,a.x,a.y);}
+function siteClear(g,scene,x,y,d,ignore=null){
+ const w=g.world,s=scene==="outside"?w:w.house,r={x,y,w:d.w,h:d.h},c=g.featureState.construction;
+ for(let yy=y;yy<y+d.h;yy++)for(let xx=x;xx<x+d.w;xx++){
+  if(scene==="outside"){if(!owns(w,xx,yy)||!["G","L"].includes(w.visualTile?.(xx,yy)??w.tiles[yy]?.[xx])||w.farmPlots?.[xx+","+yy])return false;}
+  else if(s.tiles[yy]?.[xx]!==".")return false;
+  if(s.objects.some(o=>!o.collected&&Math.floor(o.x)===xx&&Math.floor(o.y)===yy)||s.portals.some(o=>Math.floor(o.x)===xx&&Math.floor(o.y)===yy))return false;
+ }
+ if(scene==="outside"&&c.buildings.some(b=>!isExpansion(b)&&b.id!==ignore&&overlap(r,rect(b,PLANS[b.kind]))))return false;
+ if(c.furniture.some(f=>f.scene===scene&&f.id!==ignore&&overlap(r,rect(f,FURNITURE[f.kind]))))return false;
+ return true;
+}
+export function constructionBlocked(scene,x,y){return (scene.estateObjects??[]).some(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h);}
+export function syncConstruction(g){
+ const w=g.world,c=g.featureState.construction;
+ if(!w.house.baseEstateTiles)w.house.baseEstateTiles=[...w.house.tiles];
+ const house=w.house,base=house.baseEstateTiles;
+ const room=c.buildings.some(b=>b.kind==="room"&&percent(b)===100),kitchen=c.buildings.some(b=>b.kind==="kitchen"&&percent(b)===100);
+ const width=10+(room?6:0)+(room&&kitchen?6:0);
+ house.tiles=base.map((row,y)=>{let s=row;if(room){s+=(y===0||y===9)?"######":".....#";if(y===4||y===5)s=s.slice(0,9)+"."+s.slice(10);}if(room&&kitchen){s+=(y===0||y===9)?"######":".....#";if(y===4||y===5)s=s.slice(0,15)+"."+s.slice(16);}return s;});
+ house.width=width;house.regions=[{name:"Your House",startY:0,endY:10}];
+ w.estateObjects=c.buildings.filter(b=>!isExpansion(b)).map(b=>({...rect(b,PLANS[b.kind]),building:b})).concat(c.furniture.filter(f=>f.scene==="outside").map(f=>({...rect(f,FURNITURE[f.kind]),furniture:f})));
+ house.estateObjects=c.furniture.filter(f=>f.scene==="house").map(f=>({...rect(f,FURNITURE[f.kind]),furniture:f}));
+}
+export function initConstruction(g){g.featureState??={};g.featureState.construction=normalizeConstruction(g.featureState.construction);g.constructionTask=null;syncConstruction(g);}
+function nearby(g,b){const t=g.world.tileSize,p=g.player;if(isExpansion(b))return p.mapId==="house";if(p.mapId!=="outside")return false;const d=PLANS[b.kind],x=p.x/t,y=p.y/t;return Math.hypot(Math.max(b.x-x,0,x-b.x-d.w),Math.max(b.y-y,0,y-b.y-d.h))<=1.8;}
+function stop(g,msg){if(!g.constructionTask)return;g.constructionTask=null;if(msg)g.notify(msg);}
+export function startConstruction(g,b){if(!nearby(g,b)||!canBuild(g,PLANS[b.kind])||percent(b)===100)return;g.constructionTask={id:b.id,next:performance.now()+3000};g.notify("Building "+PLANS[b.kind].name+" · one material every 3 seconds.");}
+export function interactConstruction(g){
+ const b=g.featureState?.construction?.buildings.find(b=>percent(b)<100&&nearby(g,b));
+ if(!b)return false;if(g.constructionTask?.id===b.id){stop(g,"Construction paused.");return true;}
+ if(!canBuild(g,PLANS[b.kind])){g.notify("Construction level or membership required.");return true;}
+ startConstruction(g,b);return true;
+}
+export function tickConstruction(g,now){
+ const c=g.featureState?.construction;if(!c)return;
+ const a=g.scene?.id==="outside"&&owns(g.world,Math.floor(g.player.x/g.world.tileSize),Math.floor(g.player.y/g.world.tileSize));
+ g.estateEditButton.hidden=!(a||g.scene?.id==="house");
+ const task=g.constructionTask;if(!task)return;
+ const b=c.buildings.find(b=>b.id===task.id),d=b&&PLANS[b.kind];
+ if(!b||!nearby(g,b)||g.player.moving||g.paused()||g.inventory.isBusy?.()||g.combat.hostile()||!canBuild(g,d)){stop(g,"Construction paused.");return;}
+ if(now<task.next)return;task.next=now+3000;
+ const id=Object.keys(d.materials).find(k=>b.used[k]<d.materials[k]&&g.inventory.count(k)>0);
+ if(!id){stop(g,"Bring more missing construction materials.");return;}
+ if(!g.inventory.exchange([{id,quantity:1}],[])){stop(g,"Construction paused.");return;}
+ b.used[id]++;
+ if(percent(b)===100){if(g.player.paidMembership)c.xp=Math.min(Number.MAX_SAFE_INTEGER,c.xp+d.xp);syncConstruction(g);stop(g,d.name+" completed!"+(g.player.paidMembership?" +"+d.xp+" Construction XP":""));}else g.notify(d.name+" · "+percent(b)+"% · "+stageName(b));
+}
+function detail(g,d,b){return Object.entries(d.materials).map(([id,n])=>(g.world.items[id]?.name??id)+" "+(b?b.used[id]+"/":"")+n).join(" · ")+" · "+d.xp+" total XP";}
+function grid(g,root,scene,origin,width,height,selected,onTile){
+ const el=document.createElement("canvas");el.width=width*20;el.height=height*20;el.style.cssText="max-width:100%;height:auto;border:1px solid #b3ae85;touch-action:none;cursor:crosshair";el.setAttribute("aria-label","Top-down placement grid");const ctx=el.getContext("2d"),w=g.world,s=scene==="outside"?w:w.house;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const xx=x+origin.x,yy=y+origin.y,t=s.visualTile?.(xx,yy)??s.tiles[yy]?.[xx],occupied=constructionBlocked(s,xx,yy);ctx.fillStyle=occupied?"#ad8752":t==="W"?"#538cba":t==="F"?"#855a49":t==="P"?"#c7b58a":t==="."?"#c49d72":t==="G"||t==="L"?"#82ad75":"#454b43";if(scene==="outside"&&!owns(w,xx,yy))ctx.fillStyle="#38443e";ctx.fillRect(x*20,y*20,19,19);}
+ for(const o of s.estateObjects??[]){const x=(o.x-origin.x)*20,y=(o.y-origin.y)*20;ctx.fillStyle="#fff2d0";ctx.font="10px sans-serif";ctx.fillText(o.building?PLANS[o.building.kind].name:FURNITURE[o.furniture.kind].icon,x+2,y+12);}
+ if(selected){ctx.strokeStyle="#ffe68b";ctx.lineWidth=2;ctx.strokeRect((selected.x-origin.x)*20,(selected.y-origin.y)*20,selected.w*20,selected.h*20);}
+ el.onclick=e=>{const r=el.getBoundingClientRect();onTile(origin.x+Math.floor((e.clientX-r.left)*width/r.width),origin.y+Math.floor((e.clientY-r.top)*height/r.height));};root.append(el);
+}
+export function renderBuildBench(g,content){
+ const c=g.featureState.construction;let chosen="coop",parcel=0,selected=null;
+ function draw(){content.replaceChildren();content.append(text("p","Construction Lv "+effectiveLevel(g)+" · "+c.xp+" stored XP · "+(g.player.paidMembership?"Paid: earns XP":"Free: level 1 only; XP frozen")));
+ const wrap=document.createElement("div");wrap.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px";const left=document.createElement("div"),right=document.createElement("div");wrap.append(left,right);content.append(wrap);
+ for(const [id,d] of Object.entries(PLANS)){const locked=!canBuild(g,d),b=button(d.name+" · Lv "+d.level,()=>{chosen=id;selected=null;draw();},locked);if(locked)b.style.color="#ff8d8d";if(chosen===id)b.style.outline="2px solid gold";left.append(b,text("p",detail(g,d)));}
+ const d=PLANS[chosen],exp=["room","kitchen"].includes(chosen),existing=c.buildings.find(b=>b.kind===chosen&&exp);
+ if(exp){right.append(text("p",existing?stageName(existing)+" · "+percent(existing)+"%": "Reserve expansion at no cost. Build inside your house."));right.append(button("Reserve expansion",()=>{c.buildings.push({id:crypto.randomUUID(),kind:chosen,x:0,y:0,used:Object.fromEntries(Object.keys(d.materials).map(k=>[k,0]))});draw();},!!existing||!canBuild(g,d)||chosen==="kitchen"&&!c.buildings.some(b=>b.kind==="room"&&percent(b)===100)));}
+ else {const parcels=["49,51",...g.world.farmLand],p=parcels[parcel]??parcels[0],[ax,az]=p.split(",").map(Number),origin={x:g.world.farmOrigin.x+(ax-49)*24,y:g.world.farmOrigin.y+(az-51)*24};right.append(button("Previous parcel",()=>{parcel--;selected=null;draw();},parcel===0),text("span"," Parcel "+p+" "),button("Next parcel",()=>{parcel++;selected=null;draw();},parcel>=parcels.length-1));grid(g,right,"outside",origin,24,24,selected,(x,y)=>{selected={x,y,w:d.w,h:d.h};draw();});right.append(button("Place free building plot",()=>{if(!selected||!siteClear(g,"outside",selected.x,selected.y,d))return;c.buildings.push({id:crypto.randomUUID(),kind:chosen,x:selected.x,y:selected.y,used:Object.fromEntries(Object.keys(d.materials).map(k=>[k,0]))});selected=null;syncConstruction(g);draw();},!selected||!canBuild(g,d)||c.buildings.length>=150||!siteClear(g,"outside",selected.x,selected.y,d)));}
+ for(const b of c.buildings)content.append(text("p",PLANS[b.kind].name+" · "+stageName(b)+" "+percent(b)+"% · "+detail(g,PLANS[b.kind],b)));
+ }draw();
+}
+export function renderFurnitureShop(g,content){
+ const c=g.featureState.construction;function draw(){content.replaceChildren();content.append(text("p","10 rotating furniture items · changes daily at 00:00 UTC · Village Coins: "+g.inventory.count("coin")));for(const id of dailyFurniture()){const d=FURNITURE[id],row=document.createElement("div");row.className="production-row";row.append(text("span",d.icon+" "+d.name+" · "+d.price+" coins · "+d.w+"×"+d.h),button("Buy",()=>{if(!dailyFurniture().includes(id)|| (c.stock[id]??0)>=999||!g.inventory.exchange([{id:"coin",quantity:d.price}],[]))return;c.stock[id]=(c.stock[id]??0)+1;draw();},g.inventory.count("coin")<d.price));content.append(row);}}draw();
+}
+export function openEstateEdit(g){
+ const scene=g.scene.id,c=g.featureState.construction,p=g.player,t=g.world.tileSize;if(scene!=="house"&&!(scene==="outside"&&owns(g.world,Math.floor(p.x/t),Math.floor(p.y/t))))return;
+ if(!g.servicesHUD.open({name:"Estate edit mode",heading:"Place, move or store furniture",empty:""},"estate-edit"))return;
+ const root=g.servicesHUD.content;let chosen=null,move=null;
+ const a=g.world.areaAt?.(Math.floor(p.x/t),Math.floor(p.y/t)),origin=scene==="house"?{x:0,y:0}:{x:g.world.farmOrigin.x+(a.x-49)*24,y:g.world.farmOrigin.y+(a.y-51)*24},width=scene==="house"?g.world.house.width:24,height=scene==="house"?10:24;
+ function draw(){root.replaceChildren();root.append(text("p","Select a stored item, then click a free tile. Select placed furniture to move or store it."));
+ for(const [id,n] of Object.entries(c.stock))if(n>0)root.append(button(FURNITURE[id].icon+" "+FURNITURE[id].name+" ×"+n,()=>{chosen=id;move=null;draw();}));
+ root.append(text("p",chosen?"Selected: "+FURNITURE[chosen].name:"No item selected"));
+ grid(g,root,scene,origin,width,height,null,(x,y)=>{
+ if(chosen){const d=FURNITURE[chosen];if(!siteClear(g,scene,x,y,d,move?.id)){g.notify("This tile is occupied.");return;}if(move){move.x=x;move.y=y;}else{if(c.furniture.length>=200||!c.stock[chosen])return;c.stock[chosen]--;c.furniture.push({id:crypto.randomUUID(),kind:chosen,scene,x,y});}chosen=null;move=null;syncConstruction(g);draw();return;}
+ const f=c.furniture.find(f=>f.scene===scene&&overlap({x,y,w:1,h:1},rect(f,FURNITURE[f.kind])));if(f){move=f;chosen=f.kind;draw();}
+ });
+ if(move)root.append(button("Return to furniture storage",()=>{if((c.stock[move.kind]??0)>=999)return;c.stock[move.kind]=(c.stock[move.kind]??0)+1;c.furniture=c.furniture.filter(f=>f.id!==move.id);move=null;chosen=null;syncConstruction(g);draw();}));
+ if(chosen)root.append(button("Cancel selection",()=>{chosen=null;move=null;draw();}));
+ for(const b of c.buildings.filter(b=>nearby(g,b)&&percent(b)<100))root.append(button("Build "+PLANS[b.kind].name+" · "+percent(b)+"%",()=>{g.servicesHUD.close();startConstruction(g,b);}));
+ }draw();
+}
+export function drawEstateObject(ctx,o,t,drawBuilding){
+ const x=o.x*t,y=o.y*t,w=o.w*t,h=o.h*t;
+ if(o.building){const b=o.building,d=PLANS[b.kind],s=stage(b);if(s===3){drawBuilding({x:o.x,y:o.y,width:o.w,height:o.h,type:b.kind,label:d.name});return;}
+ ctx.save();ctx.fillStyle="#98794e";ctx.fillRect(x+4,y+4,w-8,h-8);ctx.strokeStyle="#e8c883";ctx.setLineDash([5,4]);ctx.strokeRect(x+4,y+4,w-8,h-8);ctx.setLineDash([]);if(s>=1){ctx.fillStyle="#b78d5e";for(let i=0;i<o.w;i++)ctx.fillRect(x+i*t+6,y+12,8,h-24);ctx.fillRect(x+8,y+12,w-16,9);}if(s>=2){ctx.fillStyle="#805d43";ctx.fillRect(x+8,y+8,w-16,h*.55);}ctx.fillStyle="#fef4d7";ctx.font="bold 13px system-ui";ctx.textAlign="center";ctx.fillText(d.name+" "+percent(b)+"%",x+w/2,y+h/2);ctx.restore();
+ }else{const d=FURNITURE[o.furniture.kind];ctx.save();ctx.fillStyle="#73553b55";ctx.fillRect(x+5,y+5,w-10,h-10);ctx.font=Math.min(36,t*.75)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(d.icon,x+w/2,y+h/2);ctx.restore();}
+}
+export function addFurnitureStore(w,createHouse){
+ const south=w.regions.find(r=>r.id==="south"),x=south.startX+12,y=south.startY+2,width=6,height=3;
+ const rows=w.tiles.map(r=>r.split(""));for(let yy=y;yy<y+height;yy++)for(let xx=x;xx<x+width;xx++)rows[yy][xx]="F";for(let xx=south.startX+8;xx<=x+3;xx++)rows[y+height][xx]="P";w.tiles=rows.map(r=>r.join(""));
+ w.buildings.push({id:"ikea",type:"ikea",label:"IKEA",x,y,width,height});const p={x:x+2.5,y:y+height};w.portals.push({id:"ikea-entry",target:"ikea",...p,label:"Enter IKEA"});w.ikeaReturn=p;
+ w.interiors.ikea=createHouse({id:"ikea",name:"IKEA Furniture",width:10,height:10,tileSize:w.tileSize,tiles:["##########","#........#","#........#","#...JJJ..#","#........#","#........#","#........#","#........#","#........#","#####D####"],spawn:{x:5,y:8},furniture:[{type:"counter",x:4,y:3,width:3,height:1}],objects:[{id:"ikea-counter",type:"service",service:"ikea",label:"Browse daily furniture",x:5,y:3}],portals:[{x:5,y:9,target:"outside",label:"Leave IKEA"}]},w);
+ w.services.ikea={name:"IKEA",heading:"Daily furniture selection",empty:""};
+}

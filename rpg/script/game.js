@@ -1,3 +1,4 @@
+import {initConstruction,tickConstruction,interactConstruction,openEstateEdit,effectiveLevel} from "./construction.js";
 import {milkCow,nearbyMilkCow} from "./clover-farm.js";
 import {tileCoordinates} from "./tile-coordinates.js";
 import {openExchange} from "./grand-exchange.js";
@@ -63,6 +64,7 @@ export class VillageGame {
     this.audio=audio;
     this.screen=document.getElementById("game-screen");
     this.canvas=document.getElementById("world-canvas");
+    this.estateEditButton=document.createElement("button");this.estateEditButton.type="button";this.estateEditButton.textContent="Edit mode";this.estateEditButton.hidden=true;this.estateEditButton.style.cssText="position:absolute;right:12px;bottom:150px;z-index:15;padding:10px";this.estateEditButton.onclick=()=>openEstateEdit(this);this.screen.append(this.estateEditButton);
     this.renderer=new WorldRenderer(this.canvas);
     this.keys=new Set();this.heldKeys=new Map();this.controls=new Controls(()=>{this.clearKeys();this.renderBindings();});this.active=false;this.world=null;this.frame=null;this.loadPromise=null;
     this.prompt=document.getElementById("interaction-prompt");
@@ -163,7 +165,7 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
-          this.expedition.attach(this.player);restoreSave(this,saved);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          this.expedition.attach(this.player);restoreSave(this,saved);initConstruction(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -252,7 +254,7 @@ export class VillageGame {
     if(!this.active||!this.skillsHUD||document.querySelector("dialog[open]:not(#skills-dialog)"))return;
     this.clearKeys();
     if(this.skillsDialog.open)this.skillsDialog.close();
-    else {this.skillsHUD.render();this.adminTest.refresh();this.skillsDialog.showModal();}
+    else {this.skillsHUD.render();const c=this.featureState.construction,b=document.createElement("button");b.type="button";b.className="skill-panel";b.textContent="🔨 Construction · Lv "+effectiveLevel(this)+" · "+(this.player.paidMembership?"Members":"Members XP locked");b.onclick=()=>{document.getElementById("skill-detail").textContent="Construction · Stored XP: "+c.xp+" · Free players can build level 1 only.";};document.getElementById("skills-grid").append(b);this.adminTest.refresh();this.skillsDialog.showModal();}
     this.audio.playEffect("select");
   }
   keyDown(event) {
@@ -314,6 +316,7 @@ export class VillageGame {
   interact() {
     if(this.dying||this.dungeonVictoryPending)return;
     if(!this.player.character.name)return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
+    if(interactConstruction(this))return;
     this.workQueue.cancel("Production stopped.");
     const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
@@ -412,7 +415,7 @@ export class VillageGame {
     else {this.clearKeys();this.player.moving=false;}
     
     advanceFarm(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
-    this.workQueue.tick(now);
+    this.workQueue.tick(now);tickConstruction(this,now);
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");this.mapHUD.drawMinimap(now);
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));

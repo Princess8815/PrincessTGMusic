@@ -1,3 +1,4 @@
+import {renderBuildBench,renderFurnitureShop} from "./construction.js";
 import {renderBank} from "./bank.js";
 import {renderSawmill} from "./sawmill.js";
 import {renderGeneralStore} from "./general-store.js";
@@ -44,6 +45,8 @@ export class ProductionHUD{
   const feedback=document.createElement("p");feedback.className="production-feedback";feedback.setAttribute("role","status");feedback.textContent=this.feedback??previous;content.append(feedback);
   const report=text=>{this.feedback=text;g.notify(text);};
   if(station==="bank"){renderBank(g,content);return;}
+  if(station==="build-bench"){renderBuildBench(g,content);return;}
+  if(station==="ikea"){renderFurnitureShop(g,content);return;}
   if(station==="sawmill"){renderSawmill(g,content);return;}
   if(station==="blacksmith"&&g.fisherQuest?.stage===4&&g.inventory.count("broken_fishing_rod")){this.row(content,"Repair broken fishing rod","Quest repair","Repair",false,()=>{const error=g.workQueue.startRodRepair();if(error){report(error);return;}g.servicesHUD.close();g.clearKeys();g.canvas.focus();});this.row(content,"Smithing","Open regular anvil","Open",false,()=>this.stationCatalogue(content,station));return;}
   if(station==="forge"||station==="blacksmith"){this.stationCatalogue(content,station);return;}

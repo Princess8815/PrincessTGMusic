@@ -1,4 +1,5 @@
 import {addNorthernCity} from "./northern-city.js";
+import {addFurnitureStore,constructionBlocked} from "./construction.js";
 import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
 import {undergroundMine} from "./mine-sites.js";
@@ -136,6 +137,7 @@ export async function loadWorld({placements=true}={}) {
   applySeedInfo(world.items,world.life.crop);
   addCloverFarm(world);world.interiors["clover-farmhouse"]=cloverInterior(world);Object.assign(world.interiors,cloverAnimalInteriors(world));
   addSawmill(world,createHouse);
+  addFurnitureStore(world,createHouse);
   world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
   // Move blocking signs and NPCs off roads onto nearby free grass, without moving service entrances.
   const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
@@ -150,7 +152,7 @@ export async function loadWorld({placements=true}={}) {
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
-  world.returnPoints={sawmill:world.sawmillReturn,...world.cloverAnimalReturns,"clover-farmhouse":world.cloverReturn,[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
+  world.returnPoints={ikea:world.ikeaReturn,sawmill:world.sawmillReturn,...world.cloverAnimalReturns,"clover-farmhouse":world.cloverReturn,[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   addMayorWorld(world,west,farm.height);
   addMiningDungeon(world,farm.height);
@@ -176,7 +178,7 @@ export function canOccupy(world,x,y,radius) {
   // Check all four corners of the small player collision box, not the decorative gills.
   for (const dx of [-radius,radius]) for (const dy of [-radius,radius]) {
     if(world.accessTile&&!world.accessTile(Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize)))return false;
-    if (terrainAt(world,x+dx,y+dy).solid) return false;
+    if (terrainAt(world,x+dx,y+dy).solid||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
   }
   for (const object of world.objects) {
     if (object.collected || !["sign","npc","chest"].includes(object.type)) continue;

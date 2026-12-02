@@ -1,3 +1,4 @@
+import {drawEstateObject} from "./construction.js";
 import {levelColor,playerCombatLevel} from "./monster-config.js";
 import { centerOf } from "./world.js";
 import {drawFarmTile,farmTargets} from "./farming.js";
@@ -42,6 +43,7 @@ export class WorldRenderer {
       else if (["H","R","S"].includes(tile)) foreground.push({y:(y+.8)*t,draw:()=>this.drawObstacle(c,x*t,y*t,t,tile,x,y)});
     }
     if(player.tool?.toolType==="hoe"||player.tool?.toolType==="watering_can"){c.save();c.strokeStyle="#77f48b";c.fillStyle="#79ec8a25";c.lineWidth=2;for(const p of farmTargets(world,player)){c.fillRect(p.x*t+2,p.y*t+2,t-4,t-4);c.strokeRect(p.x*t+2,p.y*t+2,t-4,t-4);}c.restore();}
+    for(const o of world.estateObjects??[]){if(!visibleRect({...o,width:o.w,height:o.h}))continue;foreground.push({y:(o.y+o.h)*t,draw:()=>drawEstateObject(c,o,t,b=>this.drawFarmhouse(c,b,t))});}
     for(const furniture of world.furniture||[]){
       if(!visibleRect(furniture))continue;
       foreground.push({y:(furniture.y+furniture.height)*t,draw:()=>furniture.type==="bed"?this.drawBed(c,furniture,t):this.drawStation(c,furniture,t)});
@@ -377,7 +379,7 @@ export class WorldRenderer {
   drawFarmhouse(c,b,t) {
     const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
     const mid=x+w/2,base=y+h;
-    const palette={barn:["#713c32","#af5945"],coop:["#94704a","#c49a62"],townhall:["#4a627b","#7194b1"],shop:["#a47747","#d3a05e"],blacksmith:["#414f5e","#6c8792"],forge:["#774238","#ae6650"],bank:["#526757","#8da587"],sawmill:["#654326","#b88650"]}[b.type]??["#7e5360","#b97278"];
+    const palette={barn:["#713c32","#af5945"],coop:["#94704a","#c49a62"],townhall:["#4a627b","#7194b1"],shop:["#a47747","#d3a05e"],blacksmith:["#414f5e","#6c8792"],forge:["#774238","#ae6650"],bank:["#526757","#8da587"],sawmill:["#654326","#b88650"],ikea:["#2458a1","#f0ce44"],stable:["#705442","#a17c52"]}[b.type]??["#7e5360","#b97278"];
     // A single building covers its full collision footprint; the doorway leads to the separate house interior.
     ellipse(c,mid,base-4,w*.52,16,"#345b4e55");
     round(c,x+8,y+35,w-16,h-40,8,"#e8c8a0");

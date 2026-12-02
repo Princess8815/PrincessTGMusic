@@ -1,3 +1,4 @@
+import {constructionBlocked} from "./construction.js";
 import {calendarAt} from "./calendar.js";
 import {ownedLand,MAX_FARM_PLOTS} from "./farm-land.js";
 import {nearbyWater,regionAtTile} from "./geography.js";
@@ -14,7 +15,7 @@ export function rectangleForRadius(radius){
 }
 export function farmTile(world,x,y){
  const area=world.areaAt?.(x,y);
- return !!area&&ownedLand(world,area.x,area.y)&&["G","L"].includes(world.visualTile?.(x,y)??world.tiles[y]?.[x])&&!world.objects.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===y);
+ return !!area&&ownedLand(world,area.x,area.y)&&!constructionBlocked(world,x,y)&&["G","L"].includes(world.visualTile?.(x,y)??world.tiles[y]?.[x])&&!world.objects.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===y);
 }
 export function farmTargets(world,p){
  if(world.id!=="outside"||!["hoe","watering_can"].includes(p.tool?.toolType))return [];
