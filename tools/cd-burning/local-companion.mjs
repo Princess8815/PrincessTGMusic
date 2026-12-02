@@ -1,7 +1,7 @@
 // Local-only, dependency-free Windows companion. Node 18+.
 // Run from the owner-cd-burning checkout; never expose this port to the network.
 import http from 'node:http';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {randomBytes,timingSafeEqual,createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {mkdtemp,writeFile,readFile,rename,rm,mkdir,readdir,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -17,6 +17,9 @@ try{secret=(await readFile(pairPath,'utf8')).trim();if(!/^[a-f0-9]{32}$/.test(se
 catch(e){if(e.code!=='ENOENT')throw e;secret=randomBytes(16).toString('hex');await writeFile(pairPath,secret,{flag:'wx'});}
 const cache=join(home,'audio-cache');
 await mkdir(cache,{recursive:true});
+const masters=join(home,'prepared-albums');await mkdir(masters,{recursive:true});
+const masterKey=j=>createHash('sha256').update(JSON.stringify(j)).digest('hex');
+async function library(){const items=[];for(const id of await readdir(masters)){if(!/^[a-f0-9]{64}$/.test(id))continue;try{const dir=join(masters,id),j=JSON.parse(await readFile(join(dir,'job.json'),'utf8'));await stat(join(dir,'album.toc'));let size=0;for(const f of await readdir(dir))size+=(await stat(join(dir,f))).size;items.push({id,album:j.album,tracks:j.tracks.length,size});}catch{}}return items;}
 async function pruneCache(){
  const entries=[];
  for(const name of await readdir(cache)){if(!/^[A-F0-9]{64}\.wav$/.test(name))continue;const file=join(cache,name);const s=await stat(file);if(s.mtimeMs<Date.now()-86400000)await rm(file,{force:true});else entries.push({file,time:s.mtimeMs,size:s.size});}
@@ -77,7 +80,7 @@ async function start(uid,x){
   const v=validate(x);await pruneCache();dir=await mkdtemp(join(tmpdir(),'ptg-web-burn-'));
   const jobPath=join(dir,'job.json');await writeFile(jobPath,JSON.stringify(v.job),{encoding:'utf8',flag:'wx'});
   const job={id:randomBytes(16).toString('hex'),uid,dir,running:true,log:'',exit:null,album:v.job.album,answered:null,answering:false};
-  const child=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script,'-Job',jobPath,'-BridgeDir',dir,'-DriveLetter',v.drive,'-Format','AUDIO','-Copies',String(v.copies),'-CacheDir',cache,...(v.simulate?[]:['-SkipSimulation']),...(v.dryRun?['-DryRun']:[])],{windowsHide:true,stdio:['ignore','pipe','pipe'],shell:false});
+  const child=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script,'-Job',jobPath,'-BridgeDir',dir,'-DriveLetter',v.drive,'-Format','AUDIO','-Copies',String(v.copies),'-CacheDir',cache,'-MasterDir',join(masters,masterKey(v.job)),...(v.simulate?[]:['-SkipSimulation']),...(v.dryRun?['-DryRun']:[])],{windowsHide:true,stdio:['ignore','pipe','pipe'],shell:false});
   active=job;
   child.stdout.on('data',c=>addLog(job,c));child.stderr.on('data',c=>addLog(job,c));
   child.on('error',e=>addLog(job,'\nCould not launch burning engine: '+e.message+'\n'));
@@ -103,6 +106,8 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
  try{
   const uid=await owner(req);
+  if(req.method==='GET'&&req.url==='/library')return send(200,{items:await library()});
+  if(req.method==='POST'&&req.url==='/library/delete'){const x=await body(req);if(starting||active?.running)fail('Wait for the current job to finish.',409);if(!/^[a-f0-9]{64}$/.test(x.id||''))fail('Invalid master ID.');starting=true;try{await rm(join(masters,x.id),{recursive:true,force:true});return send(200,{items:await library()});}finally{starting=false;}}
   if(req.method==='GET'&&req.url==='/status'){
    if(active&&active.uid!==uid)fail('Another owner controls this job.',403);
    return send(200,{connected:true,job:active?{id:active.id,album:active.album,running:active.running,exit:active.exit,log:active.log,prompt:await prompt(active)}:null});
