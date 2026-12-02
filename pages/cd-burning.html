@@ -1,2 +1,12 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PrincessTG CD Burning Studio</title><link rel="stylesheet" href="../styles/cd-burning.css"></head><body><main><a href="admin.html">Back to administration</a><h1>CD Burning Studio</h1><p id="status" role="status">Verifying owner access…</p><section id="studio" hidden><label>Album <select id="album"></select></label><p>Performer: PrincessTG · Songwriter: Kirstin Lathrop</p><img id="cover" alt="Album artwork" hidden><ol id="tracks"></ol><button id="export" disabled>Export burning job</button><p>Open the exported job with the Windows companion. No disc is written until you confirm locally.</p></section></main><script type="module" src="../script/cd-burning.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PrincessTG CD Burning Studio</title><link rel="stylesheet" href="../styles/cd-burning.css"></head><body><main><a href="admin.html">Back to administration</a><h1>CD Burning Studio</h1><p id="status" role="status">Verifying owner access…</p><section id="studio" hidden><label>Album <select id="album"></select></label><p>Performer: PrincessTG · Songwriter: Kirstin Lathrop</p><img id="cover" alt="Album artwork" hidden><ol id="tracks"></ol><fieldset><legend>Direct Windows burning (local preview)</legend>
+<p>Start the local companion once and enter its pairing code. Audio CDs include mandatory CD-Text, not embedded images.</p>
+<label>Pairing code <input id="pair-code" type="password" autocomplete="off" spellcheck="false"></label>
+<button id="connect" type="button">Connect to burner</button>
+<p id="bridge-status" role="status">Not connected.</p>
+<label>CD burner drive <input id="drive" value="D:" maxlength="2" autocomplete="off"></label>
+<button id="start-burn" type="button" disabled>Prepare audio CD + CD-Text</button>
+<div id="burn-prompt" hidden><p id="prompt-text"></p><button id="confirm-burn" type="button"></button><button id="cancel-burn" type="button">Cancel</button></div>
+<pre id="burn-log" aria-label="Burning progress" tabindex="0"></pre>
+</fieldset>
+<details><summary>Manual fallback</summary><button id="export" disabled>Export burning job</button><p>Open the exported job with the Windows companion.</p></details></section></main><script type="module" src="../script/cd-burning.js"></script></body></html>
