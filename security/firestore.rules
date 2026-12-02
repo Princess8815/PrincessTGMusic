@@ -319,8 +319,9 @@ service cloud.firestore {
         let keys = s.keys();
         return s is map
           && keys.hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-          && keys.hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
+          && keys.hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
           && validPrivatePosition(s.position)
+          && boundedMap(s.get('features',{}),128)
           && s.stats is map && s.skills is map
           && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])
           && validPrivateInventory(s.inventory)
@@ -341,8 +342,9 @@ service cloud.firestore {
       function validGameplayUpdate(s, old) {
         let changed = s.diff(old).affectedKeys();
         return s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-          && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
+          && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
           && (!changed.hasAny(['position']) || validPrivatePosition(s.position))
+          && (!changed.hasAny(['features']) || boundedMap(s.get('features',{}),128))
           && (!changed.hasAny(['stats']) || s.stats is map)
           && (!changed.hasAny(['skills']) || (s.skills is map && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])))
           && (!changed.hasAny(['inventory']) || validPrivateInventory(s.inventory))

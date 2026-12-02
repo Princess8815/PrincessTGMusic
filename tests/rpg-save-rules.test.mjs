@@ -34,3 +34,16 @@ test("farm estate migration and sawmill purchases save with existing protections
  await assertSucceeds(runTransaction(db,async tx=>{await tx.get(ref);tx.set(ref,envelope(next));}));
  const invalid=structuredClone(next);invalid.position.farmLand=Array(40).fill("49,52");await assertFails(setDoc(ref,envelope(invalid)));
 });
+
+test("new private gameplay features need no per-feature rules and cannot alter protected capacities",async()=>{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(state));});
+ const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),next=structuredClone(state);
+ next.features={construction:{level:2,blueprints:["shed"]},newQuest:{stage:1},futureSkill:{xp:12}};
+ await assertSucceeds(setDoc(ref,envelope(next)));
+ const bad=structuredClone(next);bad.inventory.unlockedSlots=20;await assertFails(setDoc(ref,envelope(bad)));
+ const bank=structuredClone(next);bank.bank.capacity=125;await assertFails(setDoc(ref,envelope(bank)));
+ const invalid=structuredClone(next);invalid.features=[];await assertFails(setDoc(ref,envelope(invalid)));
+ const oversized=structuredClone(next);oversized.features=Object.fromEntries(Array.from({length:129},(_,i)=>["feature"+i,{}]));await assertFails(setDoc(ref,envelope(oversized)));
+ await assertFails(setDoc(doc(env.authenticatedContext("another-player").firestore(),path),envelope(next)));
+});

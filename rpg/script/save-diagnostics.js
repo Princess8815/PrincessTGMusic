@@ -22,8 +22,9 @@ export function saveDiagnostics(state,previous){
  check(bounded(state.bank?.stacks??{},state.bank?.capacity??100),"bank stack count");
  check(Number.isInteger(state.bank?.capacity)&&state.bank.capacity>=100&&state.bank.capacity<=500&&(state.bank.capacity-100)%25===0,"bank capacity format");
  check(map(state.stats),"stats format");
+ check(bounded(state.features??{},128),"feature data map limit/type");
  const required=["position","stats","skills","inventory","equipment","activeTool","trees","felled","collected"];
- const allowed=[...required,"messages","rocks","mined","shopPurchases","bank","fisherQuest","pickupRemaining","character"];
+ const allowed=[...required,"messages","rocks","mined","shopPurchases","bank","fisherQuest","pickupRemaining","character","features"];
  check(required.every(k=>Object.hasOwn(state,k))&&Object.keys(state).every(k=>allowed.includes(k)),"save root keys");
  check(!pos?.farmPlots||(map(pos.farmPlots)&&Object.keys(pos.farmPlots).length<=1000),"legacy farm plot map");
  check(!pos?.farmTiles||(Array.isArray(pos.farmTiles)&&pos.farmTiles.length<=5000),"farm tile list");
