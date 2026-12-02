@@ -135,11 +135,13 @@ export async function loadWorld({placements=true}={}) {
   applySeedInfo(world.items,world.life.crop);
   addCloverFarm(world);world.interiors["clover-farmhouse"]=cloverInterior(world);Object.assign(world.interiors,cloverAnimalInteriors(world));
   addSawmill(world,createHouse);
-  if(placements)applyPlacements(world,placementDocs);world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
+  world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
   // Move blocking signs and NPCs off roads onto nearby free grass, without moving service entrances.
   const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
   for(const o of world.objects){if(!["sign","npc","collectible-shop"].includes(o.type)||world.tiles[Math.floor(o.y)]?.[Math.floor(o.x)]!=="P")continue;const region=world.regions.find(a=>o.x>=a.startX&&o.x<a.endX&&o.y>=a.startY&&o.y<a.endY);if(!region)continue;let moved=false;for(let d=1;d<=5&&!moved;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=o.x+dx,y=o.y+dy;if(x<region.startX||x>=region.endX||y<region.startY||y>=region.endY||world.tiles[y]?.[x]!=="G"||occupied.has(x+","+y))continue;occupied.delete(o.x+","+o.y);o.x=x;o.y=y;delete o.wander;occupied.add(x+","+y);moved=true;break;}}
   scatterHomeTrees(world);
+  if(placements)applyPlacements(world,placementDocs);
+  world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
   // Terrain symbols must never overlap the resource catalog.
   for(const symbol of [":","="])if(world.treeByTile[symbol]||world.rockByTile[symbol])throw Error("Mine terrain symbol collision: "+symbol);
   for(let y=0;y<world.height;y++){const row=world.tiles[y].split("");for(let x=0;x<world.width;x++){if(world.rockByTile[row[x]])row[x]="G";else if(row[x]===":"||row[x]==="=")row[x]="G";}world.tiles[y]=row.join("");}
