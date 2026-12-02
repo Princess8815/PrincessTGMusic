@@ -46,9 +46,9 @@ export function rollRewards(catches,randomInt){
 export const WIDTH=600, BASKET_MIN=49,BASKET_MAX=551;
 export const FRENZY_TICKS=200, RECOVERY_TICKS=40;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-export function newGame(seed,version=4){
+export function newGame(seed,version=5){
  if(version===1)return legacyNewGame(seed);
- return {version:[2,3,4].includes(version)?version:4,tick:0,seed:seed>>>0||1,score:0,lives:3,x:300,target:300,vx:0,nextSpawn:10,apples:[],multiplier:1,frenzyUntil:0,recoveryUntil:0,taxUntil:0,nextTax:0,done:false};
+ return {version:[2,3,4,5].includes(version)?version:5,tick:0,seed:seed>>>0||1,score:0,lives:3,x:300,target:300,vx:0,nextSpawn:10,apples:[],multiplier:1,frenzyUntil:0,recoveryUntil:0,taxUntil:0,nextTax:0,...(version===5?{hunger:200,nextHazard:180,lastDamage:null}:{}),done:false};
 }
 export function fallSpeed(tick){return Math.min(19,4.7+tick/950);}
 export function spawnInterval(tick){return Math.max(8,Math.round(28-tick/190));}
@@ -65,15 +65,30 @@ export function dropKind(roll,tick){
  if(roll<139+Math.min(600,120+Math.floor(tick/150)*5))return "rotten";
  return "apple";
 }
+export function hungerLimit(tick){return Math.max(70,200-Math.floor(tick/600)*10);}
+export function hardDropKind(roll,tick){
+ if(roll<35)return "double";
+ if(roll<85)return "half";
+ if(roll<86)return "life";
+ if(roll<116)return "life-loss";
+ if(roll<124)return "frenzy";
+ if(roll<144)return "taxes";
+ if(roll<162)return "axolotl";
+ if(roll<164)return "golden";
+ if(roll<164+Math.min(610,230+Math.floor(tick/100)*6))return "rotten";
+ return "apple";
+}
 export function step(s,target=s.target){
- if(![2,3,4].includes(s.version))return legacyStep(s,target);
+ if(![2,3,4,5].includes(s.version))return legacyStep(s,target);
  if(s.done)return {state:s,catches:[]};
  const tick=s.tick+1;
  target=clamp(Math.round(target),BASKET_MIN,BASKET_MAX);
  const x=clamp(s.x+clamp(target-s.x,-38,38),BASKET_MIN,BASKET_MAX),vx=x-s.x;
  let {seed,score,lives,nextSpawn,multiplier,frenzyUntil,recoveryUntil}=s;
  let apples=s.apples.slice(),catches=[];
- let taxUntil=s.taxUntil||0,nextTax=s.nextTax||0;const modern=s.version>=3,balanced=s.version>=4;
+ let taxUntil=s.taxUntil||0,nextTax=s.nextTax||0;const modern=s.version>=3,balanced=s.version>=4,hard=s.version>=5;
+ let hunger=s.hunger??200,nextHazard=s.nextHazard??180,lastDamage=s.lastDamage??null;
+ const damage=reason=>{lives--;lastDamage={reason,tick};};
  const protectedNow=()=>tick<frenzyUntil||tick<recoveryUntil;
  if(s.frenzyUntil&&tick===s.frenzyUntil){
   apples=[];
@@ -83,34 +98,41 @@ export function step(s,target=s.target){
   seed=random(seed);const ax=20+seed%561;
   seed=random(seed);const roll=seed%1000;
   const frenzy=tick<frenzyUntil;
-  const kind=frenzy?"frenzy-apple":balanced?dropKind(roll,tick):roll<20?"double":roll<40?"life":roll<55?"frenzy":modern&&roll<75?"half":modern&&roll<90?"taxes":roll<(modern?90:55)+Math.min(220,120+difficulty(tick)*8)?"rotten":"apple";
+  const kind=frenzy?"frenzy-apple":hard?hardDropKind(roll,tick):balanced?dropKind(roll,tick):roll<20?"double":roll<40?"life":roll<55?"frenzy":modern&&roll<75?"half":modern&&roll<90?"taxes":roll<(modern?90:55)+Math.min(220,120+difficulty(tick)*8)?"rotten":"apple";
   seed=random(seed);const drift=(seed%9-4)*.11;
-  apples.push({x:ax,y:20,vx:drift,vy:fallSpeed(tick),kind});
+  apples.push({x:ax,y:20,vx:drift,vy:hard?Math.min(28,5.5+tick/450):fallSpeed(tick),kind});
   // Independent drops may overlap in position and arrival time.
   if(modern){
    seed=random(seed);
-   if(seed%100<Math.min(48,12+difficulty(tick)*3)+(frenzy?25:0)){
+   if(seed%100<(hard?Math.min(80,25+difficulty(tick)*6):Math.min(48,12+difficulty(tick)*3))+(frenzy?25:0)){
     seed=random(seed);const secondX=20+seed%561;
     seed=random(seed);const secondRoll=seed%1000;
-    const secondKind=frenzy?"frenzy-apple":balanced?dropKind(secondRoll,tick):secondRoll<20?"double":secondRoll<40?"life":secondRoll<55?"frenzy":secondRoll<75?"half":secondRoll<90?"taxes":secondRoll<90+Math.min(220,120+difficulty(tick)*8)?"rotten":"apple";
+    const secondKind=frenzy?"frenzy-apple":hard?hardDropKind(secondRoll,tick):balanced?dropKind(secondRoll,tick):secondRoll<20?"double":secondRoll<40?"life":secondRoll<55?"frenzy":secondRoll<75?"half":secondRoll<90?"taxes":secondRoll<90+Math.min(220,120+difficulty(tick)*8)?"rotten":"apple";
     seed=random(seed);
-    apples.push({x:secondX,y:20,vx:(seed%9-4)*.11,vy:fallSpeed(tick),kind:secondKind});
+    apples.push({x:secondX,y:20,vx:(seed%9-4)*.11,vy:hard?Math.min(28,5.5+tick/450):fallSpeed(tick),kind:secondKind});
    }
   }
-  nextSpawn=tick+(frenzy?3:spawnInterval(tick));
+  nextSpawn=tick+(frenzy?3:hard?Math.max(3,Math.round(22-tick/145)):spawnInterval(tick));
  }
  if(modern&&tick<taxUntil&&tick>=nextTax&&!protectedNow()){
   seed=random(seed);const ax=20+seed%561;seed=random(seed);
-  apples.push({x:ax,y:20,vx:(seed%9-4)*.11,vy:fallSpeed(tick),kind:"tax"});
+  apples.push({x:ax,y:20,vx:(seed%9-4)*.11,vy:hard?Math.min(28,5.5+tick/450):fallSpeed(tick),kind:"tax"});
   nextTax=tick+Math.max(5,Math.round(spawnInterval(tick)/2));
  }
+ // Periodic paired hazards flank a fresh apple, forcing precise positioning.
+ if(hard&&tick>=nextHazard&&!protectedNow()){
+  seed=random(seed);const ax=95+seed%411;
+  for(const offset of [-62,0,62])apples.push({x:ax+offset,y:20,vx:0,vy:Math.min(28,5.5+tick/450),kind:offset===0?"apple":"rotten"});
+  nextHazard=tick+Math.max(35,180-Math.floor(tick/100)*3);
+ }
+ if(hard&&!protectedNow())hunger--;
  const pending=[];
  // Substep the collision so fast apples cannot tunnel through the rim.
  for(const original of apples){
   let a={...original},caught=false;
   for(let k=1;k<=4&&!caught;k++){
    const bx=s.x+(x-s.x)*k/4,oldY=a.y,oldX=a.x;
-   a.vy=Math.min(24,a.vy+.045);
+   a.vy=Math.min(hard?32:24,a.vy+.045);
    a.x+=a.vx/4;a.y+=a.vy/4;
    if(a.x<17||a.x>583){a.x=clamp(a.x,17,583);a.vx*=-.7;}
    const dx=a.x-bx,abs=Math.abs(dx);
@@ -127,9 +149,9 @@ export function step(s,target=s.target){
    }
   }
   if(caught){
-   if(a.kind==="rotten"||a.kind==="life-loss"){if(!protectedNow())lives--;}
+   if(a.kind==="rotten"||a.kind==="life-loss"){if(!protectedNow())damage(a.kind==="rotten"?"Rotten apple":"Life-loss token");}
    else if(a.kind==="life")lives++;
-   else if(a.kind==="double")multiplier=Math.min(1024,multiplier*2);
+   else if(a.kind==="double")multiplier=Math.min(hard?64:1024,multiplier*2);
    else if(a.kind==="half")multiplier=Math.max(1,multiplier/2);
    else if(a.kind==="taxes"){taxUntil=tick+200;nextTax=tick+1;}
    else if(a.kind==="tax")score=Math.max(0,score-multiplier);
@@ -138,6 +160,7 @@ export function step(s,target=s.target){
     // Clear pre-frenzy hazards below after processing this tick.
     nextSpawn=tick+1;
    }else{
+    if(hard&&(a.kind==="apple"||a.kind==="frenzy-apple"))hunger=hungerLimit(tick);
     const previousScore=score;const base=a.kind==="axolotl"?10:a.kind==="golden"?100:1;score+=base*multiplier;
     catches.push({score,previousScore,tick,...(base!==1?{bonus:true}:{})});
    }
@@ -145,7 +168,8 @@ export function step(s,target=s.target){
    if(!modern&&a.kind==="apple"&&!protectedNow())lives--;
   }else pending.push(a);
  }
+ if(hard){if(protectedNow())hunger=hungerLimit(tick);else if(hunger<=0){damage("Empty harvest");hunger=hungerLimit(tick);}}
  // Recovery protects any apples already airborne while spawns pause.
  const remaining=tick===frenzyUntil-FRENZY_TICKS?pending.filter(a=>a.kind!=="rotten"):pending;
- return {state:{version:s.version,tick,seed,score,lives:Math.max(0,lives),x,target,vx,nextSpawn,apples:remaining,multiplier,frenzyUntil,recoveryUntil,...(modern?{taxUntil,nextTax}:{}),done:lives<=0},catches};
+ return {state:{version:s.version,tick,seed,score,lives:Math.max(0,lives),x,target,vx,nextSpawn,apples:remaining,multiplier,frenzyUntil,recoveryUntil,...(modern?{taxUntil,nextTax}:{}),...(hard?{hunger,nextHazard,lastDamage}:{}),done:lives<=0},catches};
 }
