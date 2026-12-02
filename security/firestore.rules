@@ -316,11 +316,12 @@ service cloud.firestore {
           && q.kills is int && q.kills >= 0 && q.kills <= 5;
       }
       function validGameplayState(s) {
+        let keys = s.keys();
         return s is map
-          && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-          && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
+          && keys.hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
+          && keys.hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
           && validPrivatePosition(s.position)
-          && s.stats is map && boundedMap(s.skills,13)
+          && s.stats is map && s.skills is map
           && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])
           && validPrivateInventory(s.inventory)
           && boundedMap(s.equipment,13)
@@ -335,6 +336,29 @@ service cloud.firestore {
           && boundedList(s.trees,2000) && boundedList(s.felled,2000)
           && boundedList(s.collected,2000);
       }
+      // Existing saves were validated on write. Only revalidate changed groups,
+      // avoiding the 1000-expression limit on normal autosaves.
+      function validGameplayUpdate(s, old) {
+        let changed = s.diff(old).affectedKeys();
+        return s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
+          && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
+          && (!changed.hasAny(['position']) || validPrivatePosition(s.position))
+          && (!changed.hasAny(['stats']) || s.stats is map)
+          && (!changed.hasAny(['skills']) || (s.skills is map && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])))
+          && (!changed.hasAny(['inventory']) || validPrivateInventory(s.inventory))
+          && (!changed.hasAny(['equipment']) || boundedMap(s.equipment,13))
+          && (!changed.hasAny(['activeTool']) || s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod'])
+          && (!changed.hasAny(['bank']) || validPrivateBank(s.get('bank',{'capacity':100,'stacks':{}})))
+          && (!changed.hasAny(['fisherQuest']) || validPrivateQuest(s.get('fisherQuest',{'stage':0,'kills':0})))
+          && (!changed.hasAny(['pickupRemaining']) || boundedMap(s.get('pickupRemaining',{}),2000))
+          && (!changed.hasAny(['shopPurchases']) || boundedMap(s.get('shopPurchases',{}),32))
+          && (!changed.hasAny(['messages']) || boundedList(s.get('messages',[]),100))
+          && (!changed.hasAny(['rocks']) || boundedList(s.get('rocks',[]),2000))
+          && (!changed.hasAny(['mined']) || boundedList(s.get('mined',[]),2000))
+          && (!changed.hasAny(['trees']) || boundedList(s.trees,2000))
+          && (!changed.hasAny(['felled']) || boundedList(s.felled,2000))
+          && (!changed.hasAny(['collected']) || boundedList(s.collected,2000));
+      }
       // Existing, unchanged cosmetics have already passed character validation.
       // Validate new or modified cosmetics separately, not on every farming autosave.
       function validSaveCharacter(s) {
@@ -346,7 +370,7 @@ service cloud.firestore {
       function validRpgSave() {
         let d = request.resource.data;
         return validSaveEnvelope(d) && (d.state == null
-          || (validGameplayState(d.state) && validSaveCharacter(d.state)));
+          || ((resource != null && resource.data.state is map ? validGameplayUpdate(d.state, resource.data.state) : validGameplayState(d.state)) && validSaveCharacter(d.state)));
       }
       allow get: if isOwner(uid) && saveId == 'character';
       function oldBankCapacity() {
