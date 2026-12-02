@@ -342,25 +342,38 @@ service cloud.firestore {
       // Never permit an older client to erase a feature namespace or farm estate.
       // Farm parcels, tilled plots and construction plots are permanent in the current game.
       // Explicit character reset (state == null) remains supported.
-      function preservesFarmProgress(s, old) {
-        let before = old.position;
-        let after = s.position;
-        let previous = old.get('features',{});
-        let next = s.get('features',{});
+      function preservesFarmPosition(p, old) {
+        return p.get('farmEstateVersion',0) >= old.get('farmEstateVersion',0)
+          && p.get('farmLand',[]).hasAll(old.get('farmLand',[]))
+          && p.get('farmTiles',[]).size() >= old.get('farmTiles',[]).size();
+      }
+      function preservesFeatures(next, previous) {
+        let c = next.get('construction',{});
+        let old = previous.get('construction',{});
         return next.keys().hasAll(previous.keys())
-          && after.get('farmEstateVersion',0) >= before.get('farmEstateVersion',0)
-          && after.get('farmLand',[]).hasAll(before.get('farmLand',[]))
-          && after.get('farmTiles',[]).size() >= before.get('farmTiles',[]).size()
-          && next.get('construction',{}).get('buildings',[]).size() >= previous.get('construction',{}).get('buildings',[]).size()
-          && next.get('construction',{}).get('xp',0) >= previous.get('construction',{}).get('xp',0);
+          && c.get('buildings',[]).size() >= old.get('buildings',[]).size()
+          && c.get('xp',0) >= old.get('xp',0);
+      }
+      function validPositionUpdate(p, old) {
+        let changed = p.diff(old).affectedKeys();
+        return (!changed.hasAny(['staminaShards']) || validStaminaShards(p.get('staminaShards',{'upgrades':0,'progress':0})))
+          && (!changed.hasAny(['abyssalHighestClear']) || p.get('abyssalHighestClear',0) in [0,1,2,3])
+          && (!changed.hasAny(['mineResources']) || boundedMap(p.get('mineResources',{}),20))
+          && (!changed.hasAny(['dungeonRewards']) || boundedMap(p.get('dungeonRewards',{}),1000))
+          && (!changed.hasAny(['farmPlots']) || boundedMap(p.get('farmPlots',{}),1000))
+          && (!changed.hasAny(['farmTiles']) || boundedList(p.get('farmTiles',[]),5000))
+          && (!changed.hasAny(['farmLand']) || boundedList(p.get('farmLand',[]),39))
+          && (!changed.hasAny(['waterSupply']) || boundedMap(p.get('waterSupply',{}),100))
+          && (!changed.hasAny(['lodestones']) || (boundedList(p.get('lodestones',[]),20)
+            && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch','northstar','ivory-crown','emerald-haven','sunshore','southern-woods','western-cape','pinecrest','amber-coast','silverfin','gilded-grove','westbridge','northcross','southcross','greenreach'])))
+          && (!changed.hasAny(['farmEstateVersion','farmLand','farmTiles']) || preservesFarmPosition(p,old));
       }
       function validGameplayUpdate(s, old) {
         let changed = s.diff(old).affectedKeys();
         return s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
           && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
-          && (!changed.hasAny(['position']) || validPrivatePosition(s.position))
-          && (!changed.hasAny(['position','features']) || preservesFarmProgress(s,old))
-          && (!changed.hasAny(['features']) || boundedMap(s.get('features',{}),128))
+          && (!changed.hasAny(['position']) || validPositionUpdate(s.position,old.position))
+          && (!changed.hasAny(['features']) || (boundedMap(s.get('features',{}),128) && preservesFeatures(s.get('features',{}),old.get('features',{}))))
           && (!changed.hasAny(['stats']) || s.stats is map)
           && (!changed.hasAny(['skills']) || (s.skills is map && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])))
           && (!changed.hasAny(['inventory']) || validPrivateInventory(s.inventory))
