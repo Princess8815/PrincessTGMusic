@@ -136,7 +136,13 @@ export function openEstateEdit(g){
 export function drawEstateObject(ctx,o,t,drawBuilding){
  const x=o.x*t,y=o.y*t,w=o.w*t,h=o.h*t;
  if(o.building){const b=o.building,d=PLANS[b.kind],s=stage(b);if(s===3){drawBuilding({x:o.x,y:o.y,width:o.w,height:o.h,type:b.kind,label:d.name});return;}
- ctx.save();ctx.fillStyle="#98794e";ctx.fillRect(x+4,y+4,w-8,h-8);ctx.strokeStyle="#e8c883";ctx.setLineDash([5,4]);ctx.strokeRect(x+4,y+4,w-8,h-8);ctx.setLineDash([]);if(s>=1){ctx.fillStyle="#b78d5e";for(let i=0;i<o.w;i++)ctx.fillRect(x+i*t+6,y+12,8,h-24);ctx.fillRect(x+8,y+12,w-16,9);}if(s>=2){ctx.fillStyle="#805d43";ctx.fillRect(x+8,y+8,w-16,h*.55);}ctx.fillStyle="#fef4d7";ctx.font="bold 13px system-ui";ctx.textAlign="center";ctx.fillText(d.name+" "+percent(b)+"%",x+w/2,y+h/2);ctx.restore();
+ ctx.save();ctx.fillStyle="#98794e";ctx.fillRect(x+4,y+4,w-8,h-8);ctx.strokeStyle="#e8c883";ctx.setLineDash([5,4]);ctx.strokeRect(x+4,y+4,w-8,h-8);ctx.setLineDash([]);if(s>=1){ctx.fillStyle="#b78d5e";for(let i=0;i<o.w;i++)ctx.fillRect(x+i*t+6,y+12,8,h-24);ctx.fillRect(x+8,y+12,w-16,9);}if(s>=2){ctx.fillStyle="#805d43";ctx.fillRect(x+8,y+8,w-16,h*.55);}ctx.fillStyle="#fef4d7";ctx.font="bold 13px system-ui";ctx.textAlign="center";const missing=Object.entries(d.materials).filter(([id,n])=>(b.used[id]??0)<n).map(([id,n])=>({label:({plank:"Wooden planks",iron_nails:"Iron nails",stone:"Stone",iron_bar:"Iron bars"})[id]??id.replaceAll("_"," "),count:n-(b.used[id]??0)}));
+ const lineHeight=17,panelHeight=38+missing.length*lineHeight+4,panelWidth=Math.min(w-16,240),px=x+(w-panelWidth)/2,py=y+(h-panelHeight)/2;
+ ctx.fillStyle="#29251fdd";ctx.beginPath();ctx.roundRect(px,py,panelWidth,panelHeight,7);ctx.fill();ctx.strokeStyle="#e8c88399";ctx.stroke();
+ ctx.textBaseline="middle";ctx.fillStyle="#fff3d4";ctx.font="bold 13px system-ui";ctx.fillText(d.name+" · "+percent(b)+"%",x+w/2,py+13,panelWidth-12);
+ ctx.font="10px system-ui";ctx.fillStyle="#e3d3b2";ctx.fillText("Materials still needed",x+w/2,py+29,panelWidth-12);
+ ctx.font="12px system-ui";for(const [i,m] of missing.entries()){ctx.fillStyle="#ffd28e";ctx.textAlign="left";ctx.fillText(m.label,px+9,py+42+i*lineHeight,panelWidth-44);ctx.textAlign="right";ctx.fillText("×"+m.count,px+panelWidth-9,py+42+i*lineHeight);}
+ ctx.restore();
  }else{const d=FURNITURE[o.furniture.kind];ctx.save();ctx.fillStyle="#73553b55";ctx.fillRect(x+5,y+5,w-10,h-10);ctx.font=Math.min(36,t*.75)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(d.icon,x+w/2,y+h/2);ctx.restore();}
 }
 export function addFurnitureStore(w,createHouse){
