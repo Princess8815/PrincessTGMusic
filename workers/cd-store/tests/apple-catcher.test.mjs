@@ -1,7 +1,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import {newGame,step,replay,rollRewards,fruiterDenominator,difficulty,dropKind} from "../../../script/apple-catcher-core.mjs";
+import {newGame,step,replay,rollRewards,fruiterDenominator,difficulty,dropKind,hardDropKind,hungerLimit} from "../../../script/apple-catcher-core.mjs";
 test("replay matches the browser simulation, including a lost run",()=>{
  let s=newGame(42,1),moves=[];const start=s;while(!s.done&&s.tick<300){const t=s.tick+1,target=Math.floor(t/20)%5;if(target!==s.target)moves.push([t,target]);s=step(s,target).state;}
  assert.deepEqual(replay(start,s.tick,moves).state,s);
@@ -84,4 +84,19 @@ test("v4 drop balance and multiplier-based bonus points",()=>{
  assert.equal(step({...s,apples:[drop("life-loss")]}).state.lives,2);
  assert.equal(step({...s,frenzyUntil:200,apples:[drop("life-loss")]}).state.lives,3);
  assert.deepEqual(rollRewards([{score:1000,previousScore:900,tick:1,bonus:true}],()=>0),["apple-tree-basket"]);
+});
+
+test("v5 harvest timer, hazard wave and difficulty",()=>{
+ const drop=(kind,x=300,y=321)=>({x,y,vx:0,vy:8,kind});
+ const s={...newGame(5,5),nextSpawn:999,nextHazard:999,hunger:1};
+ assert.equal(step(s).state.lives,2);
+ assert.equal(step({...s,apples:[drop("apple")]}).state.lives,3);
+ assert.equal(step({...s,apples:[drop("apple")]}).state.hunger,hungerLimit(1));
+ assert.equal(step({...s,frenzyUntil:200,recoveryUntil:240}).state.lives,3);
+ assert.equal(step({...s,hunger:100,apples:[drop("apple",30,409)]}).state.lives,3);
+ assert.equal(step({...s,hunger:100,multiplier:64,apples:[drop("double")]}).state.multiplier,64);
+ const wave=step({...s,hunger:100,nextHazard:1}).state.apples;
+ assert.equal(wave.length,3);assert.equal(wave.filter(a=>a.kind==="rotten").length,2);
+ const count=t=>Array.from({length:1000},(_,i)=>hardDropKind(i,t)).filter(k=>k==="rotten").length;
+ assert.ok(count(12000)>count(0));assert.equal(hungerLimit(99999),70);
 });
