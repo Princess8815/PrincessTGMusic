@@ -7,14 +7,18 @@ export function woodlandSpecies(x,y,terrain,nearWater,distance,forest=false){
  if(treeNoise(x,y,1)>density+patch)return null;
  const v=treeNoise(x,y,2);
  if(nearWater&&v<.65)return "willow";
- if(distance<3)return v<.72?"regular":v<.96?"oak":"birch";
- if(distance<10)return v<.36?"regular":v<.75?"oak":v<.95?"birch":"maple";
- return v<.23?"regular":v<.46?"oak":v<.74?"birch":"maple";
+ return v<.65?"regular":"oak";
 }
 export function scatterHomeTrees(world){
  const reserved=[...world.objects,...world.portals,...world.enemySpawns,world.spawn];
  const farm=world.regions.find(r=>r.id==="farm");
  const rows=world.tiles.map(r=>r.split(""));
+ // Normalize authored trees too, including admin placements and old map tiles.
+ for(let y=0;y<rows.length;y++)for(let x=0;x<rows[y].length;x++){
+  const t=world.treeByTile[rows[y][x]];if(!t||["regular","oak","stick"].includes(t.id))continue;
+  const water=[-2,-1,1,2].some(d=>rows[y+d]?.[x]==="W"||rows[y]?.[x+d]==="W");
+  if(t.id!=="willow"||!water)rows[y][x]=treeNoise(x,y,3)<.65?"T":"O";
+ }
  for(let y=1;y<world.height-1;y++)for(let x=1;x<world.width-1;x++){
   if(world.cloverFarm&&x>=world.cloverFarm.x&&x<world.cloverFarm.x+world.cloverFarm.width&&y>=world.cloverFarm.y&&y<world.cloverFarm.y+world.cloverFarm.height)continue;
   if(farm&&x>=farm.startX&&x<farm.endX&&y>=farm.startY&&y<farm.endY)continue;

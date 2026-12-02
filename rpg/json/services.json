@@ -26,5 +26,12 @@
     "heading": "Bank storage",
     "empty": "Bank deposits and withdrawals will be added later.",
     "entries": []
+  },
+  "sawmill": {
+    "name": "Willowfin Sawmill",
+    "label": "Use sawmill",
+    "heading": "Cut planks and buy iron nails",
+    "empty": "Bring logs and village coins.",
+    "entries": []
   }
 }

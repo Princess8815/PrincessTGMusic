@@ -15,6 +15,8 @@ export function placementReason(world,area,p,entries=[]){
  if(entries.some(o=>o.x===p.x&&o.y===p.y))return "Placement already exists.";
  const catalogue=p.kind==="enemy"?world.monsters:["item","chest"].includes(p.kind)?world.items:p.kind==="tree"?world.treeTypes:world.rockTypes;
  if(typeof p.id!=="string"||!Object.hasOwn(catalogue??{},p.id))return "Unknown type.";
+ if(p.kind==="tree"&&!["regular","oak","willow","stick"].includes(p.id))return "This tree is not currently available on the map.";
+ if(p.kind==="tree"&&p.id==="willow"&&![-2,-1,1,2].some(d=>s.tiles[y+d]?.[x]==="W"||s.tiles[y]?.[x+d]==="W"))return "Willows must grow within two tiles of water.";
  if(["item","chest"].includes(p.kind)&&(!Number.isInteger(p.quantity)||p.quantity<1||p.quantity>99))return "Quantity must be 1–99.";
  return "";
 }

@@ -1,4 +1,5 @@
 import {addNorthernCity} from "./northern-city.js";
+import {addSawmill} from "./sawmill.js";
 import {undergroundMine} from "./mine-sites.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
@@ -133,6 +134,7 @@ export async function loadWorld({placements=true}={}) {
   for(const crop of Object.values(world.life.crop)){world.shopStock[crop.id+"_seed"].price=crop.seedPrice;world.items[crop.id].sellPrice=crop.sell;}
   applySeedInfo(world.items,world.life.crop);
   addCloverFarm(world);world.interiors["clover-farmhouse"]=cloverInterior(world);Object.assign(world.interiors,cloverAnimalInteriors(world));
+  addSawmill(world,createHouse);
   if(placements)applyPlacements(world,placementDocs);world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
   // Move blocking signs and NPCs off roads onto nearby free grass, without moving service entrances.
   const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
@@ -145,7 +147,7 @@ export async function loadWorld({placements=true}={}) {
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
-  world.returnPoints={...world.cloverAnimalReturns,"clover-farmhouse":world.cloverReturn,[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
+  world.returnPoints={sawmill:world.sawmillReturn,...world.cloverAnimalReturns,"clover-farmhouse":world.cloverReturn,[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   addMayorWorld(world,west,farm.height);
   addMiningDungeon(world,farm.height);

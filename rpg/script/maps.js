@@ -101,7 +101,7 @@ export class MapHUD{
   };
   for(const building of w.buildings??[]){
    if(building.y>=b.y+b.height||building.y+building.height<=b.y||building.x>=b.x+b.width||building.x+building.width<=b.x)continue;
-   ctx.fillStyle=({shop:"#d3a05e",blacksmith:"#6c8792",forge:"#ae6650",bank:"#8da587"})[building.type]??"#b97278";
+   ctx.fillStyle=({shop:"#d3a05e",blacksmith:"#6c8792",forge:"#ae6650",bank:"#8da587",sawmill:"#b88650"})[building.type]??"#b97278";
    ctx.fillRect((building.x-b.x)*size,(building.y-b.y)*size,building.width*size,building.height*size);
    if(!overview)label(building.label,(building.x+building.width/2-b.x)*size,(building.y+building.height/2-b.y)*size);
   }

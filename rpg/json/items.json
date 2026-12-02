@@ -153,7 +153,7 @@
     "icon": "🪵",
     "category": "Material",
     "source": "Willow Tree chopping",
-    "status": "Not on map",
+    "status": "Available",
     "iconAsset": "images/items/willow_log.svg"
   },
   "maple_log": {
@@ -201,7 +201,7 @@
     "icon": "🪵",
     "category": "Material",
     "source": "Pine Tree chopping",
-    "status": "Available",
+    "status": "Not on map",
     "iconAsset": "images/items/pine_log.svg"
   },
   "crystal_log": {
@@ -4849,91 +4849,121 @@
     "name": "Wooden Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "oak_plank": {
     "name": "Oak Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "birch_plank": {
     "name": "Birch Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "willow_plank": {
     "name": "Willow Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "maple_plank": {
     "name": "Maple Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "dark_oak_plank": {
     "name": "Dark Oak Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "blood_plank": {
     "name": "Blood Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "magic_plank": {
     "name": "Magic Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "axolotl_plank": {
     "name": "Axolotl Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "pine_plank": {
     "name": "Pine Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "crystal_plank": {
     "name": "Crystal Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "golden_plank": {
     "name": "Golden Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "cherry_plank": {
     "name": "Cherry Blossom Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "frost_plank": {
     "name": "Frost Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "ancient_plank": {
     "name": "Ancient Plank",
     "category": "Material",
     "icon": "🪵",
-    "maxStack": 99
+    "maxStack": 1,
+    "stackLimit": 1,
+    "source": "Sawmill"
   },
   "raw_beef": {
     "name": "Raw Beef",
@@ -4948,5 +4978,13 @@
     "icon": "🥛",
     "maxStack": 1,
     "iconAsset": "images/items/bucket_of_milk.svg"
+  },
+  "iron_nails": {
+    "name": "Iron Nails",
+    "category": "Material",
+    "icon": "🔩",
+    "maxStack": 9999,
+    "source": "Sawmill",
+    "status": "Available"
   }
 }

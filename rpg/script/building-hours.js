@@ -1,6 +1,6 @@
 import {HOLIDAYS,WEEKDAYS,holidaysAt,validCustomDate} from "./holidays.js";
 import {gameDate,formatTime} from "./calendar.js";
-export const BUILDINGS=[{id:"house",name:"Your House"},{id:"shop",name:"General Store"},{id:"blacksmith",name:"Blacksmith"},{id:"forge",name:"Smeltery"},{id:"bank",name:"Bank"}];
+export const BUILDINGS=[{id:"house",name:"Your House"},{id:"shop",name:"General Store"},{id:"blacksmith",name:"Blacksmith"},{id:"forge",name:"Smeltery"},{id:"bank",name:"Bank"},{id:"sawmill",name:"Sawmill"}];
 export function defaultHours(){return Object.fromEntries(BUILDINGS.map(b=>[b.id,{mode:b.id==="shop"?"scheduled":"always",opens:480,closes:1020,closedDays:[],closedHolidays:[],observed:false,customDates:[]}]));}
 const holidayIds=new Set(HOLIDAYS.map(h=>h.id));
 const unique=(a,fn,max)=>Array.isArray(a)&&a.length<=max&&new Set(a).size===a.length&&a.every(fn);
