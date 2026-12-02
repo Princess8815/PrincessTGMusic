@@ -56,9 +56,11 @@ async function bridge(path,body){
  return result;
 }
 function showBridge(result){
+ const refresh=!connected|| (bridgeJob?.running&&!result.job?.running);
  connected=true;bridgeJob=result.job;
+ if(refresh)void refreshLibrary();
  const j=bridgeJob,p=j?.prompt;
- $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Dry run passed:")?"Dry run passed. No disc written.":j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished. Read the verification output below."):"Stopped. Check the recording log before trying again.";
+ $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Dry run passed:")?"Album prepared and saved locally. No disc written.":j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished. Read the verification output below."):"Stopped. Check the recording log before trying again.";
  const log=$("burn-log"),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
  log.textContent=j?.log||"";
  if(atBottom)log.scrollTop=log.scrollHeight;
@@ -114,3 +116,12 @@ async function answer(cancel){
 }
 $("confirm-burn").onclick=()=>void answer(false);
 $("cancel-burn").onclick=()=>void answer(true);
+
+async function refreshLibrary(){
+ if(!connected)return;
+ try{const result=await bridge('/library');const list=$('prepared-library');list.replaceChildren();let total=0;
+ for(const item of result.items){total+=item.size;const li=document.createElement('li');li.textContent=item.album+' · '+item.tracks+' tracks · '+(item.size/1048576).toFixed(1)+' MiB ';const del=document.createElement('button');del.type='button';del.textContent='Delete master';del.onclick=async()=>{if(!confirm('Delete the local prepared master for '+item.album+'?'))return;try{await bridge('/library/delete',{id:item.id});await refreshLibrary();}catch(e){$('library-status').textContent=e.message;}};li.append(del);list.append(li);}
+ $('library-status').textContent=result.items.length+' prepared masters · '+(total/1073741824).toFixed(2)+' GiB total';
+ }catch(e){$('library-status').textContent=e.message;}
+}
+$('refresh-library').onclick=()=>void refreshLibrary();
