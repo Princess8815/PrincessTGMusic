@@ -1,23 +1,23 @@
 export const LESSONS = [
   {
     "title": "Getting started: your first website",
-    "teaching": "No prior knowledge needed. A browser displays HTML (structure), CSS (appearance), and JavaScript (behavior). You can use this school's playground immediately without installing anything. For working on your own computer, install Visual Studio Code from the official download link below, or use a plain-text editor. Create a folder named my-website. In it create index.html, style.css and script.js; make sure the extensions are not .txt. Open index.html in your browser. Save changes and refresh. Press F12 or Ctrl+Shift+I to open developer tools and find the Console. Node.js is optional and not needed for this course.",
+    "teaching": "No prior knowledge needed. A browser displays HTML (structure), CSS (appearance), and JavaScript (behavior). You can use this school's playground immediately without installing anything. For working on your own computer, install Visual Studio Code from the official download link below, or use a plain-text editor. Create a folder named my-website. In it create index.html, style.css and script.js; make sure the extensions are not .txt. Open index.html in your browser. Save changes and refresh. Press F12 or Ctrl+Shift+I to open developer tools and find the Console. Node.js is optional and not needed for this course.\n\nOn Windows, download the VS Code User Installer from the official link, run it, then open VS Code. In File Explorer turn on View > Show > File name extensions. On macOS, download the macOS build, unzip if necessary and move Visual Studio Code to Applications. On Linux, use the official package for your distribution. In VS Code choose File > Open Folder, select your my-website folder, and create the three files using the New File button. Save with Ctrl+S (Command+S on Mac). Double-click index.html in your file manager to open it in your browser. No paid editor, extensions, terminal, Git or server is required.",
     "example": {
       "html": "<h1>Hello, world!</h1>\n<p id=\"message\">My first website.</p>\n<button id=\"hello\">Click me</button>",
       "css": "body { font-family: sans-serif; }\nh1 { color: purple; }",
       "js": "document.querySelector('#hello').addEventListener('click', () => {\n  document.querySelector('#message').textContent = 'I wrote JavaScript!';\n});"
     },
-    "practice": "Change the heading, color, and click message. Save the three files locally if you installed an editor. In a real index.html, put <link rel=\"stylesheet\" href=\"style.css\"> in the head and <script src=\"script.js\" defer></script> in the head.",
+    "practice": "Change the heading, color, and click message. Save the three files locally if you installed an editor. In a real index.html, put <link rel=\"stylesheet\" href=\"style.css\"> in the head and <script src=\"script.js\" defer></script> in the head.\nA full index.html starts with <!doctype html>, then <html lang=\"en\"><head><meta charset=\"utf-8\"><title>My site</title> ... </head><body> ... </body></html>. Put the CSS and JS links inside head. Copy the HTML example into body, CSS into style.css, and JavaScript into script.js. Save all three, open index.html and click the button.",
     "questions": [
       [
         "Which tool displays a web page?",
         [
-          "Browser",
-          "Spreadsheet",
           "Compiler only",
-          "File manager"
+          "File manager",
+          "Spreadsheet",
+          "Browser"
         ],
-        0
+        3
       ],
       [
         "Which file normally describes page structure?",
@@ -32,22 +32,22 @@ export const LESSONS = [
       [
         "Which file controls appearance?",
         [
-          "script.js",
           "index.html",
-          "style.css",
-          "README"
+          "README",
+          "script.js",
+          "style.css"
         ],
-        2
+        3
       ],
       [
         "Do you need Node.js to run the examples here?",
         [
           "Yes",
-          "Only on Windows",
           "Only on Mac",
-          "No"
+          "No",
+          "Only on Windows"
         ],
-        3
+        2
       ]
     ]
   },
@@ -74,32 +74,32 @@ export const LESSONS = [
       [
         "What tag represents a button?",
         [
-          "<p>",
           "<button>",
-          "<h1>",
-          "<head>"
+          "<head>",
+          "<p>",
+          "<h1>"
         ],
-        1
+        0
       ],
       [
         "Where does visible content belong?",
         [
           "head",
-          "doctype",
           "body",
-          "title"
+          "title",
+          "doctype"
         ],
-        2
+        1
       ],
       [
         "Which attribute should be unique in a page?",
         [
-          "class",
           "style",
+          "id",
           "type",
-          "id"
+          "class"
         ],
-        3
+        1
       ]
     ]
   },
@@ -116,39 +116,39 @@ export const LESSONS = [
       [
         "Which selector targets class=\"card\"?",
         [
-          "#card",
           ".card",
-          "card()",
-          "@card"
+          "@card",
+          "#card",
+          "card()"
         ],
-        1
+        0
       ],
       [
         "What is space inside the border?",
         [
           "margin",
-          "gap",
           "padding",
-          "outline"
+          "outline",
+          "gap"
         ],
-        2
+        1
       ],
       [
         "Which property changes text color?",
         [
-          "color",
           "font-color",
+          "paint",
           "text-background",
-          "paint"
+          "color"
         ],
-        0
+        3
       ],
       [
         "Which layout supports rows and columns?",
         [
-          "display: none",
-          "float only",
           "opacity",
+          "float only",
+          "display: none",
           "display: grid"
         ],
         3
@@ -169,41 +169,41 @@ export const LESSONS = [
         "What is 2 ** 3?",
         [
           "6",
-          "8",
           "9",
-          "5"
+          "5",
+          "8"
         ],
-        1
+        3
       ],
       [
         "What does Number('5') + 2 return?",
         [
-          "'52'",
           "NaN",
+          "52",
           "7",
-          "52"
+          "'52'"
         ],
         2
       ],
       [
         "Which declaration allows reassignment?",
         [
-          "let",
-          "const",
           "return",
+          "const",
+          "let",
           "true"
         ],
-        0
+        2
       ],
       [
         "What is 17 % 5?",
         [
+          "2",
           "3",
           "5",
-          "12",
-          "2"
+          "12"
         ],
-        3
+        0
       ]
     ]
   },
@@ -220,19 +220,19 @@ export const LESSONS = [
       [
         "Which checks strict equality?",
         [
-          "=",
           "==",
+          "=>",
           "===",
-          "=>"
+          "="
         ],
         2
       ],
       [
         "What does && mean?",
         [
-          "OR",
-          "AND",
           "NOT",
+          "AND",
+          "OR",
           "Add"
         ],
         1
@@ -240,22 +240,22 @@ export const LESSONS = [
       [
         "Which tests whether a number is finite?",
         [
+          "x.length",
           "Number.isFinite(x)",
           "x.isString()",
-          "Math.round(x)",
-          "x.length"
+          "Math.round(x)"
         ],
-        0
+        1
       ],
       [
         "Why check an empty string before Number()?",
         [
           "It becomes 1",
-          "It always throws",
+          "It becomes 0",
           "It becomes Infinity",
-          "It becomes 0"
+          "It always throws"
         ],
-        3
+        1
       ]
     ]
   },
@@ -272,42 +272,42 @@ export const LESSONS = [
       [
         "What does return do?",
         [
-          "Ends the function and supplies a value",
-          "Creates a CSS rule",
           "Adds an event",
+          "Creates a CSS rule",
+          "Ends the function and supplies a value",
           "Starts a loop"
         ],
-        0
+        2
       ],
       [
         "What is square(7) if square returns n*n?",
         [
+          "7",
           "14",
           "49",
-          "77",
-          "7"
+          "77"
         ],
-        1
+        2
       ],
       [
         "What is a parameter?",
         [
           "A CSS class",
-          "A browser tab",
+          "A file extension",
           "A named function input",
-          "A file extension"
+          "A browser tab"
         ],
         2
       ],
       [
         "What is a pure function?",
         [
-          "One that edits the DOM",
           "One that always logs",
           "One that changes a global variable",
-          "One that computes without side effects"
+          "One that computes without side effects",
+          "One that edits the DOM"
         ],
-        3
+        2
       ]
     ]
   },
@@ -324,39 +324,39 @@ export const LESSONS = [
       [
         "What is [10,20,30][0]?",
         [
+          "undefined",
           "10",
           "20",
-          "30",
-          "undefined"
+          "30"
         ],
-        0
+        1
       ],
       [
         "How do you access the grade property?",
         [
           "student[grade()]",
-          "student.grade",
+          "grade.student",
           "student->grade",
-          "grade.student"
+          "student.grade"
         ],
-        1
+        3
       ],
       [
         "Which loop iterates array values?",
         [
-          "if...else",
           "switch",
           "for...of",
-          "return"
+          "return",
+          "if...else"
         ],
-        2
+        1
       ],
       [
         "What does map return?",
         [
           "A number always",
-          "Nothing",
           "A DOM element",
+          "Nothing",
           "A new array of transformed values"
         ],
         3
@@ -377,28 +377,28 @@ export const LESSONS = [
         "Which finds the first matching DOM element?",
         [
           "Math.find",
-          "document.querySelector",
+          "CSS.query",
           "Number.parse",
-          "CSS.query"
+          "document.querySelector"
         ],
-        1
+        3
       ],
       [
         "What is the usual type of input.value?",
         [
-          "Boolean",
           "Array",
           "String",
-          "Function"
+          "Function",
+          "Boolean"
         ],
-        2
+        1
       ],
       [
         "Which writes text rather than parsing HTML?",
         [
           "textContent",
-          "innerHTML",
           "eval",
+          "innerHTML",
           "document.write"
         ],
         0
@@ -406,18 +406,18 @@ export const LESSONS = [
       [
         "What listens for a click?",
         [
-          "setAttribute",
           "Math.click",
-          "querySelectorAll alone",
-          "addEventListener('click', handler)"
+          "setAttribute",
+          "addEventListener('click', handler)",
+          "querySelectorAll alone"
         ],
-        3
+        2
       ]
     ]
   },
   {
     "title": "Math and scientific operations",
-    "teaching": "Math.sqrt calculates square roots; Math.pow or ** powers; Math.log is natural log and Math.log10 is base-10 log. Math.sin/cos/tan expect radians. Convert degrees using angle * Math.PI / 180. Reject invalid domains: negative square roots, logs of zero or below, division by zero and tangent at odd multiples of 90 degrees. Floating-point results sometimes need tolerance or display rounding.",
+    "teaching": "Math.sqrt calculates square roots; Math.pow or ** powers; Math.log is natural log and Math.log10 is base-10 log. Math.sin/cos/tan expect radians. Convert degrees using angle * Math.PI / 180. Reject invalid domains: negative square roots, logs of zero or below, division by zero and tangent at odd multiples of 90 degrees. Floating-point results sometimes need tolerance or display rounding.\n\nMath.exp(x) computes e raised to x, Math.abs(x) removes the sign, and 1 / x computes a reciprocal. For factorial, start a product at 1 and multiply by each integer from 2 through n using a loop. Reject non-integers, negatives, and values over 170 (to avoid overflow). 0! is 1. For tangent, reject angles where Math.abs(Math.cos(radians)) < 1e-10. Use Math.PI for π and Math.E for e. When displaying results, keep enough precision for small decimal values.",
     "example": {
       "html": "<p id=\"out\"></p>",
       "css": "",
@@ -428,42 +428,42 @@ export const LESSONS = [
       [
         "What unit does Math.sin expect?",
         [
-          "Radians",
           "Degrees",
           "Percent",
-          "Gradians"
+          "Gradians",
+          "Radians"
         ],
-        0
+        3
       ],
       [
         "Which computes log base 10?",
         [
           "Math.log",
-          "Math.log10",
           "Math.exp",
+          "Math.log10",
           "Math.abs"
-        ],
-        1
-      ],
-      [
-        "Which is invalid for a real square root?",
-        [
-          "4",
-          "0",
-          "-4",
-          "9"
         ],
         2
       ],
       [
-        "How do you convert degrees to radians?",
+        "Which is invalid for a real square root?",
         [
-          "x / Math.PI",
-          "x * 180",
-          "x + Math.PI",
-          "x * Math.PI / 180"
+          "0",
+          "4",
+          "9",
+          "-4"
         ],
         3
+      ],
+      [
+        "How do you convert degrees to radians?",
+        [
+          "x + Math.PI",
+          "x * Math.PI / 180",
+          "x / Math.PI",
+          "x * 180"
+        ],
+        1
       ]
     ]
   },
@@ -475,14 +475,14 @@ export const LESSONS = [
       "css": "",
       "js": "function near(a, b) { return Math.abs(a - b) < 1e-8; }\nconsole.log(near(0.1 + 0.2, 0.3));\nconsole.log(Number.isFinite(1 / 0));\ndocument.querySelector('#out').textContent = 'Check the console!';"
     },
-    "practice": "Test a division function with 6/2, 0/2 and 1/0. Make invalid inputs display Error rather than Infinity or NaN.",
+    "practice": "Test a division function with 6/2, 0/2 and 1/0. Make invalid inputs display Error rather than Infinity or NaN.\nUse a switch statement or operation map to dispatch a chosen operation. For example, switch (operation) { case 'add': return a + b; default: return 'Error'; }. Add your own cases. Attach buttons to the function with click listeners, update a result output, and test both degree and radian modes.",
     "questions": [
       [
         "Why use a tolerance for floating point?",
         [
           "Some decimals cannot be represented exactly",
-          "It changes HTML",
           "It prevents all syntax errors",
+          "It changes HTML",
           "All numbers are strings"
         ],
         0
@@ -490,32 +490,32 @@ export const LESSONS = [
       [
         "What should division by zero display in this project?",
         [
-          "Infinity",
           "Error",
-          "0",
-          "The previous answer"
+          "Infinity",
+          "The previous answer",
+          "0"
         ],
-        1
+        0
       ],
       [
         "Which is safer than evaluating an arbitrary expression?",
         [
-          "eval",
-          "new Function",
           "Explicit operation dispatch",
-          "document.write"
+          "document.write",
+          "eval",
+          "new Function"
         ],
-        2
+        0
       ],
       [
         "Which inputs belong in a test suite?",
         [
-          "Only easy inputs",
-          "Only random inputs",
           "Only valid integers",
-          "Normal, boundary and invalid inputs"
+          "Normal, boundary and invalid inputs",
+          "Only random inputs",
+          "Only easy inputs"
         ],
-        3
+        1
       ]
     ]
   }
