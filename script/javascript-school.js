@@ -11,7 +11,7 @@ const page=()=>typeof current==="number"?LESSONS[current].pages[pageIndex]:null;
 const isLessonExam=()=>typeof current==="number"&&pageIndex===LESSONS[current].pages.length;
 const codeReady=()=>!page()?.checks.length||practiceResults?.length===page().checks.length&&practiceResults.every(Boolean);
 const text=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n;};
-const feedback=value=>{$("js-feedback").textContent=value;};
+const feedback=value=>{$("js-feedback").textContent=value;$("js-playground-feedback").textContent=value;};
 const source=()=>({html:$(controls[0]).value,css:$(controls[1]).value,js:$(controls[2]).value});
 const setSource=s=>{controls.forEach((id,i)=>$(id).value=s[["html","css","js"][i]]||"");saveDraft();};
 const storageKey=()=>scope?"ptg-js-draft-v2:"+scope+":"+current+":"+pageIndex:null;
@@ -65,6 +65,8 @@ function render(){
  $("js-check-practice").hidden=!page()?.checks.length;$("js-check-practice").disabled=busy||!ready;
  $("js-test-project").hidden=current!=="project"||state.project;$("js-test-project").disabled=busy||!ready||!remote||!allPassed(state);
  $("js-playground-card").hidden=isLessonExam()||current==="exam";
+ $("js-playground-task").textContent=page()?.task||(current==="project"?"Build and test your scientific calculator here.":"");
+ $("js-back-to-questions").hidden=!page();
  $("js-run").disabled=busy;$("js-stop").disabled=busy&&!testing;$("js-clear").disabled=busy;
  for(const id of controls)$(id).disabled=busy;
  if(typeof current==="number"){
@@ -159,8 +161,13 @@ async function submitPage(answers){
 $("js-project").onclick=()=>go("project");
 $("js-exam").onclick=()=>go("exam");
 $("js-load-example").onclick=()=>loadCode(page()?.example);
+$("js-back-to-questions").onclick=()=>$("js-assessment").scrollIntoView({block:"start",behavior:"smooth"});
 $("js-check-practice").onclick=()=>{
  const p=page();if(!p?.checks.length||busy)return;
+ const draft=source();
+ if(p.example.js.trim()&&!draft.js.trim()){feedback("Write JavaScript for this exercise before checking your code.");return;}
+ if(p.example.css.trim()&&!draft.css.trim()){feedback("Write CSS for this exercise before checking your code.");return;}
+ if(p.example.html.trim()&&!draft.html.trim()){feedback("Write HTML for this exercise before checking your code.");return;}
  const epoch=generation,i=current,j=pageIndex;testing=true;busy=true;practiceResults=null;feedback("Checking your practice code in the isolated preview…");render();
  run(null,()=>{},p.checks,(error,results)=>{
   if(epoch!==generation||i!==current||j!==pageIndex||!testing)return;
