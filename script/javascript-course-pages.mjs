@@ -30,7 +30,7 @@ export const uniqueQuestions=questions=>[...new Map(questions.map(q=>[q[0],q])).
 export function shuffled(items,random){const a=[...items];for(let i=a.length-1;i>0;i--){const j=random(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
 export function makeQuestions(bank,count,random){return shuffled(uniqueQuestions(bank),random).slice(0,count).map(([question,options,answer])=>{const order=shuffled([0,1,2,3],random);return {question,options:order.map(i=>options[i]),answer:order.indexOf(answer)};});}
 export function scoreQuestions(questions,answers){if(!Array.isArray(answers)||answers.length!==questions.length||answers.some(a=>!Number.isInteger(a)||a<0||a>3))throw Error("Answer every question.");return Math.round(100*questions.filter((q,i)=>q[2]===answers[i]).length/questions.length);}
-export function practiceAction(s,input){
+export function practiceAction(s,input,{bank=lessonBank,random=n=>Math.floor(Math.random()*n)}={}){
  const next=JSON.parse(JSON.stringify(s)),i=input.lesson,j=input.page;
  if(input.action==="page-complete"){
   if(!pageAccessible(next,i,j))throw Error("Complete the preceding page first.");
@@ -42,7 +42,7 @@ export function practiceAction(s,input){
  }else if(input.action==="lesson-exam-start"){
   if(!lessonReady(next,i))throw Error("Complete every page in the lesson first.");
   if(next.scores[i]>=LESSON_PASS)throw Error("This lesson exam is already passed.");
-  next.lessonExam={lesson:i,questions:makeQuestions(lessonBank(i),LESSON_QUESTION_COUNT,n=>Math.floor(Math.random()*n))};
+  next.lessonExam={lesson:i,questions:makeQuestions(bank(i),LESSON_QUESTION_COUNT,random)};
   next.feedback="Answer all "+LESSON_QUESTION_COUNT+" questions.";
  }else if(input.action==="lesson-exam-submit"){
   if(!lessonReady(next,i)||next.lessonExam?.lesson!==i||next.scores[i]>=LESSON_PASS)throw Error("Start this lesson exam first.");
