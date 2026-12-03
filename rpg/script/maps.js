@@ -1,3 +1,4 @@
+import {homeVector,drawHomeArrow} from "./combat-grounds.js";
 import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {DetailedWorldMap} from "./detailed-world-map.js";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
@@ -75,10 +76,10 @@ export class MapHUD{
   const g=this.game,w=g.scene,c=this.mini.getContext("2d"),size=6,n=24,t=w.tileSize;
   const px=Math.floor(g.player.x/t),py=Math.floor(g.player.y/t);
   c.clearRect(0,0,144,144);for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-   const tile=w.visualTile?.(px+x-12,py+y-12)??w.tiles[py+y-12]?.[px+x-12];c.fillStyle=COLORS[tile]??(tile?"#8bb678":"#263d48");c.fillRect(x*size,y*size,size,size);
+   const tile=w.visualTile?.(px+x-12,py+y-12)??w.tiles[py+y-12]?.[px+x-12];c.fillStyle=(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48");c.fillRect(x*size,y*size,size,size);
   }
   for(const portal of w.portals??[]){const x=(portal.x-px+12.5)*size,y=(portal.y-py+12.5)*size;if(x<0||y<0||x>144||y>144)continue;c.fillStyle=/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
-  c.fillStyle="#ff8eb8";c.beginPath();c.arc(75,75,4,0,Math.PI*2);c.fill();
+  c.fillStyle="#ff8eb8";c.beginPath();c.arc(75,75,4,0,Math.PI*2);c.fill();drawHomeArrow(c,homeVector(g),75,75,54);
  }
  draw(){
   this.area.setAttribute("aria-pressed",String(this.mode==="area"));this.world.setAttribute("aria-pressed",String(this.mode==="world"));this.nearby.setAttribute("aria-pressed",String(this.mode==="nearby"));
@@ -94,7 +95,7 @@ export class MapHUD{
   this.title.textContent=overview?"World map":w===g.world?(w.regions.find(r=>r.startY===b.y&&(r.startX??0)===b.x)?.name??w.name):w.name;
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, boundaries and player position");
   for(let y=0;y<b.height;y++)for(let x=0;x<b.width;x++){
-   const tile=w.visualTile?.(b.x+x,b.y+y)??w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":COLORS[tile]??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
+   const tile=w.visualTile?.(b.x+x,b.y+y)??w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
    if(!overview){ctx.strokeStyle="#273c3430";ctx.lineWidth=.5;ctx.strokeRect(x*size+.25,y*size+.25,size-.5,size-.5);}
   }
   const label=(name,x,y)=>{
@@ -123,6 +124,7 @@ export class MapHUD{
   const pos=overview&&g.player.mapId!=="outside"?g.world.returnPoints[g.player.mapId]:null;
   const px=((pos?pos.x+.5:g.player.x/w.tileSize)-b.x)*size,py=((pos?pos.y+.5:g.player.y/w.tileSize)-b.y)*size;
   ctx.beginPath();ctx.arc(px,py,overview?4:Math.max(4,size*.25),0,Math.PI*2);ctx.fillStyle="#ff8eb8";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.stroke();
+  drawHomeArrow(ctx,homeVector(g),Math.max(20,Math.min(width-20,px)),Math.max(20,Math.min(height-20,py)),12);
   const markers=questMarkers(g,b);
   for(const q of markers){const x=q.x*size,y=q.y*size,r=overview?7:Math.max(8,Math.min(13,size*.43));ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle="#102b30";ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle=QUEST_COLORS[q.status];ctx.stroke();ctx.font="bold "+Math.round(r*1.5)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=QUEST_COLORS[q.status];ctx.fillText("!",x,y+.5);ctx.restore();}
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, player position"+(markers.length?", quest starts: "+markers.map(q=>q.name+" ("+q.status+")").join(", "):""));

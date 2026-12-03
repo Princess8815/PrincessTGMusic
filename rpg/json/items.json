@@ -5131,5 +5131,11 @@
     "source": "Blacksmith",
     "status": "Available",
     "sellPrice": 20
+  },
+  "mole_claws": {
+    "name": "Mole Claws",
+    "category": "Material",
+    "icon": "🦴",
+    "maxStack": 99
   }
 }

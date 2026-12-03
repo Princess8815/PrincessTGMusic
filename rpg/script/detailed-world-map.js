@@ -1,3 +1,4 @@
+import {homeVector,drawHomeArrow} from "./combat-grounds.js";
 import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaInfo,areaCoordinateLabel,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
@@ -11,6 +12,7 @@ export function worldPins(g){
  const w=g.world,pins=[],add=(type,name,x,y,detail="",color=null)=>{if(Number.isFinite(x)&&Number.isFinite(y))pins.push({type,name,x:ax(x+.5),y:ay(y+.5),detail,color});};
  for(const p of w.portals??[]){const id=p.target;
   if(["slime-dungeon","rat-cellar","mining-dungeon"].includes(id))add("dungeon",id==="mining-dungeon"?"Abyssal Mines":id==="slime-dungeon"?"Slime Burrow":"Mayor's Cellar",p.x,p.y,id==="mining-dungeon"?"Members only · underground":id==="slime-dungeon"?"Fishermen's Lost Rod · underground":"Inside Town Hall · underground");
+  if(id==="hedge-maze"||id==="knight-arena")add("dungeon",id==="hedge-maze"?"Mole’s Hedge Maze":"Knight Training Grounds",p.x,p.y,id==="hedge-maze"?"Giant Mole":"Bronze, iron and steel knights");
   const type={blacksmith:"anvil",forge:"smeltery",shop:"shop",sawmill:"shop",bank:"bank",townhall:"town",house:"farm"}[id];if(id==="clover-farmhouse")add("farm","Clover Farmhouse",p.x,p.y,"Private crops");if(id==="clover-barn")add("farm","Cow Barn",p.x,p.y,"Cows · milk and beef");if(id==="clover-coop")add("farm","Chicken Coop",p.x,p.y,"Chickens · meat and feathers");if(id==="ikea")add("shop","AxKEA",p.x,p.y,"Daily furniture catalog");else if(id==="sawmill")add("shop","Sawmill",p.x,p.y,"Log conversion, iron nails and construction bench");else if(type)add(type,{anvil:"Blacksmith's anvil",smeltery:"Smeltery",shop:"General store",bank:"Bank",town:"Town Hall",farm:"Farmhouse"}[type],p.x,p.y);
  }
  for(const o of w.objects??[]){if(o.type==="exchange-counter")add("exchange","Grand Exchange",o.x,o.y,"Silverfin City");if(o.type==="city-bank")add("bank","Silverfin Bank",o.x,o.y,"Shared bank storage");}
@@ -54,6 +56,7 @@ export class DetailedWorldMap{
  ctx.fillStyle="#17333a";ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle=p.color??info[3];ctx.lineWidth=1.6;ctx.stroke();ctx.fillStyle=p.color??info[3];ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(info[2],px,py);
  if(s>=70){ctx.font="11px system-ui";ctx.textAlign="left";ctx.fillStyle="#142e35e8";ctx.fillRect(px+11,py-8,ctx.measureText(p.name).width+6,16);ctx.fillStyle="#fff1cf";ctx.fillText(p.name,px+14,py);}
  }
+ drawHomeArrow(ctx,homeVector(g),W-40,40,18);
  document.getElementById("world-map-zoom").textContent=Math.round(this.zoom*100)+"%";this.hud.title.textContent="World map";this.hud.legend.textContent="Drag to pan · Scroll or pinch to zoom · Click farm parcels to buy · Green: owned · Yellow: for sale · Brown: adjoining purchase required";
  }
 }

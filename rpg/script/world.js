@@ -1,3 +1,4 @@
+import {addCombatGrounds} from "./combat-grounds.js";
 import {registerCropItems,EXTRA_CROPS} from "./crop-catalog.js";
 import {addNorthernCity} from "./northern-city.js";
 import {addFurnitureStore,constructionBlocked} from "./construction.js";
@@ -166,6 +167,7 @@ export async function loadWorld({placements=true}={}) {
   for(const d of Object.values(world.interiors))if(d.mine)initializeRocks(d,rockTypes);
   addNorthernCity(world);
   relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
+  addCombatGrounds(world);
   world.resourceOriginal.tiles=[...world.tiles];
   return world;
 }

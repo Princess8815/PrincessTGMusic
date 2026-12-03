@@ -1,3 +1,4 @@
+import {moleBurrow} from "./combat-grounds.js";
 import {horseDamage} from "./livestock.js";
 import {rollShards} from "./stamina-shards.js";
 import {MINE,KING,mineAttackGuard,miningTick,miningSpecial,miningKill,miningVictory} from "./mining-dungeon.js";
@@ -40,8 +41,8 @@ export class Combat{
  init(){this.stop();this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
  stop(){this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
- clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
- targetable(e){const g=this.game;return e?.hp>0&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
+ clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
+ targetable(e){const g=this.game;return e?.hp>0&&!e.burrow&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
  nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
  cycleTarget(){
   const g=this.game,p=g.player;if(!p||!p.equipment.item("sword"))return false;
@@ -63,6 +64,7 @@ export class Combat{
  tryAttack(e){
   const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);
   if(!e||e.hp<=0||!(g.scene.enemies??[]).includes(e))return "No target.";
+  if(e.burrow)return "The mole is underground.";
   if(e.jump)return "Giant Slime is in the air. Dodge the slam.";
    if(!p.equipment.item("sword"))return "Equip your weapon.";
   if(distance(p,e)>profile.range)return "Target is out of range.";
@@ -89,14 +91,15 @@ export class Combat{
   for(const e of enemies){
    if(e.dummy)continue;
    if(e.hp<=0){if(this.time>=e.respawn){e.deathAnim=null;e.hp=e.maxHp;e.regenCarry=0;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;}continue;}
+   if(e.monsterId==="maze_mole"&&moleBurrow(g,e,this.time,canOccupy)){if(this.target===e)this.stop();continue;}
    const leash=pursuitRange(e);
    if(e.alert&&!e.jump&&homeDistance(e,p)>leash){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
-   regenerateMonster(e,dt);
+   if(e.monsterId!=="maze_mole")regenerateMonster(e,dt);
    if(e.returning){stepToward(e,e.homeX,e.homeY,dt*e.def.speed,scene,canOccupy);if(Math.hypot(e.x-e.homeX,e.y-e.homeY)<=3||e.def.speed===0)e.returning=false;continue;}
    if(e.def.aggressive&&!e.alert&&distance(e,p)<=e.def.aggroRange&&homeDistance(e,p)<=leash&&attackPathClear(scene,e,p,canOccupy)){e.alert=true;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.alert){
     if(scene.id===MINE&&miningSpecial(g,e,this.time)){if(g.dying)return;continue;}
-    if(scene.id!==MINE&&e.monsterId!=="rat_king"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
+    if(scene.id!==MINE&&e.monsterId!=="rat_king"&&e.monsterId!=="maze_mole"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
     if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
     if(!this.target&&!this.manual&&this.targetable(e)&&distance(e,p)<=profile.range&&attackPathClear(scene,p,e,canOccupy)&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
     const d=distance(e,p);if(d>38)stepToward(e,p.x,p.y,Math.min(d-38,dt*e.def.speed),scene,canOccupy);
