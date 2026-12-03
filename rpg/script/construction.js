@@ -13,6 +13,7 @@ const rows=[
 ["Oak chair","🪑",18],["Pine chair","🪑",12],["Rocking chair","🪑",35],["Dining table","▤",45,2,1],["Coffee table","▤",28,2,1],["Writing desk","▤",48,2,1],["Bookcase","📚",55,2,1],["Small bookcase","📚",25],["Blue sofa","🛋️",65,2,1],["Rose sofa","🛋️",65,2,1],["Green armchair","🛋️",38],["Floor lamp","💡",24],["Table lamp","💡",14],["Potted fern","🪴",12],["Potted palm","🪴",20],["Flower pot","🌷",10],["Red rug","▧",22,2,2],["Blue rug","▧",22,2,2],["Kitchen counter","▤",48,2,1],["Kitchen sink","🚰",55],["Stove","♨",65],["Refrigerator","▣",80],["Cupboard","▣",42],["Sideboard","▤",35,2,1],["Garden bench","🪑",30,2,1],["Picnic table","▤",42,2,2],["Garden lantern","🏮",18],["Birdbath","⛲",36],["Stone fountain","⛲",90,2,2],["Flower planter","🌼",24,2,1],["Garden statue","🗿",50],["Barrel","🛢️",15],["Wooden crate","▣",10],["Decorative basket","🧺",12],["Coat rack","♜",18],["Mirror","▯",25],["Clock","🕰️",35],["Display cabinet","▣",65,2,1],["Tea trolley","▤",32],["Nightstand","▤",19],["Toy axolotl","🧸",16],["Painting","🖼️",30],["Outdoor umbrella","⛱️",40,2,2],["Hedge planter","🌿",20,2,1],["Stone seat","▰",25],["Storage chest","▣",35],["Vanity","▤",45,2,1],["Aquarium decoration","🐠",70,2,1]];
 export const FURNITURE=Object.fromEntries(rows.map(([name,icon,price,w=1,h=1],i)=>["f"+i,{name,icon,price,w,h,walkable:/rug|painting|mirror|clock/.test(name.toLowerCase())}]));
 const total=d=>Object.values(d.materials).reduce((a,b)=>a+b,0);
+export const materialXp=b=>Math.floor(Object.values(b.used).reduce((a,n)=>a+n,0)*PLANS[b.kind].xp/total(PLANS[b.kind]));
 export const percent=b=>Math.floor(Object.values(b.used).reduce((a,n)=>a+n,0)*100/total(PLANS[b.kind]));
 export const stage=b=>percent(b)===100?3:percent(b)>=67?2:percent(b)>=34?1:0;
 export const stageName=b=>["Plot","Partly built","Almost built","Built"][stage(b)];
@@ -94,8 +95,9 @@ export function tickConstruction(g,now){
  if(!id){stop(g,"Bring more missing construction materials.");return;}
  const quantity=Math.min(id==="iron_nails"?5:1,d.materials[id]-b.used[id],g.inventory.count(id));
  if(!g.inventory.exchange([{id,quantity}],[])){stop(g,"Construction paused.");return;}
- const previousStage=stage(b);b.used[id]+=quantity;
- if(percent(b)===100){if(g.player.paidMembership)c.xp=Math.min(Number.MAX_SAFE_INTEGER,c.xp+d.xp);syncConstruction(g);g.audio?.playEffect("construction-complete");stop(g,d.name+" completed!"+(g.player.paidMembership?" +"+d.xp+" Construction XP":""));}else{if(stage(b)!==previousStage)g.audio?.playEffect("construction-stage");g.notify(d.name+" · "+percent(b)+"% · "+stageName(b));}
+ const previousStage=stage(b),previousXp=materialXp(b);b.used[id]+=quantity;
+ const xp=g.player.paidMembership?materialXp(b)-previousXp:0,before=levelForXp(c.xp);if(xp)c.xp=Math.min(Number.MAX_SAFE_INTEGER,c.xp+xp);const after=levelForXp(c.xp),reward=xp?" · +"+xp+" Construction XP":"";if(after>before)g.notify("Level up! Construction reached level "+after+".");if(xp)g.skillsHUD?.render();
+ if(percent(b)===100){syncConstruction(g);g.audio?.playEffect("construction-complete");stop(g,d.name+" completed!"+reward);}else{if(stage(b)!==previousStage)g.audio?.playEffect("construction-stage");g.notify(d.name+" · "+percent(b)+"% · "+stageName(b)+reward);}
 }
 function detail(g,d,b){return Object.entries(d.materials).map(([id,n])=>(g.world.items[id]?.name??id)+" "+(b?b.used[id]+"/":"")+n).join(" · ")+" · "+d.xp+" total XP";}
 function grid(g,root,scene,origin,width,height,selected,onTile){
