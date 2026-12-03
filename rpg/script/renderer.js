@@ -1,4 +1,4 @@
-import {drawEstateObject} from "./construction.js";
+import {drawEstateObject,FURNITURE} from "./construction.js";
 import {levelColor,playerCombatLevel} from "./monster-config.js";
 import { centerOf } from "./world.js";
 import {drawFarmTile,farmTargets} from "./farming.js";
@@ -11,7 +11,7 @@ function line(c,x,y,x2,y2,color,width=2) { c.strokeStyle=color;c.lineWidth=width
 function round(c,x,y,w,h,r,color) { c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill(); }
 
 export class WorldRenderer {
-  constructor(canvas) { this.canvas=canvas; this.ctx=canvas.getContext("2d"); this.toolImages=new Map(); this.treeImages=new Map();this.rockImages=new Map();this.groundCache=new Map(); }
+  constructor(canvas) { this.canvas=canvas; this.ctx=canvas.getContext("2d"); this.toolImages=new Map(); this.treeImages=new Map();this.rockImages=new Map();this.groundCache=new Map();this.lightCanvas=document.createElement("canvas"); }
   resize() {
     const rect=this.canvas.getBoundingClientRect();
     const dpr=Math.min(devicePixelRatio||1,document.body.classList.contains("touch-rpg")?1.5:2);
@@ -67,12 +67,34 @@ export class WorldRenderer {
     foreground.push({y:player.y+9,draw:()=>{if(player.deathAnim){const q=Math.min(1,Math.max(0,(time-player.deathAnim.start)/.85));c.save();c.translate(player.x,player.y);c.rotate(q*Math.PI/2);c.globalAlpha=1-q*.35;this.drawAxolotl(c,0,0,player.facing,0,false,null,player.character);c.restore();return;}const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;if(player.mount){c.save();c.font="38px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("🐎",player.x,player.y+12);c.restore();}this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0)-(player.mount?15:0),player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:player.tool,player.character,player.waterSupply?.[player.equipment?.get("watering_can")?.id]??0);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit+(player.hitDisplay.unblockable?"!":""):"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
     if(world.id==="mining-dungeon")for(const h of world.mineHazards??[]){if(h.kind==="pool"){ellipse(c,h.x,h.y,35,25,"#75c53c88");ellipse(c,h.x,h.y,25,16,"#3b782b88");}else if(h.kind==="shot"){ellipse(c,h.x,h.y,12,12,"#b989f8");ellipse(c,h.x,h.y,6,6,"#fff1ff");}else if(h.kind==="fall"){const q=Math.max(0,Math.min(1,(combatTime-h.start)/1600));ellipse(c,h.x,h.y,26,15,"#e58b5355");ellipse(c,h.x,h.y-100*(1-q),13,12,"#777e87");c.strokeStyle="#ffad61";c.lineWidth=3;c.beginPath();c.arc(h.x,h.y,25,0,Math.PI*2);c.stroke();}else if(h.kind==="shield-rock"){ellipse(c,h.x,h.y,20,15,"#666c76");ellipse(c,h.x-5,h.y-5,12,8,"#b1a396");c.fillStyle="#fff1cf";c.font="12px system-ui";c.textAlign="center";c.fillText("E · Mine "+h.hp,h.x,h.y-23);c.fillStyle="#23262b";c.fillRect(h.x-17,h.y-17,34,4);c.fillStyle="#edba71";c.fillRect(h.x-17,h.y-17,34*Math.min(1,h.hp/3),4);}}
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
+    c.restore();this.drawLighting(c,world,player,w,h,time,weather,cameraX,cameraY);if(weather)this.drawWeather(c,w,h,time,weather);c.save();c.translate(-cameraX,-cameraY);
     for(const site of [...(world.modularConstructionSites??[]),...(world.estateObjects??[]).filter(o=>o.indoor&&o.building)]){if(!visibleRect({...site,width:site.w,height:site.h}))continue;drawEstateObject(c,site,t,b=>this.drawFarmhouse(c,b,t));}
     for(const portal of world.portals??[]){const p=centerOf(world,portal);if(visible(p.x,p.y))this.drawPortalMarker(c,world,portal,p,time);}
     // Unfinished house additions are previews outside the solid expansion wall, not walkable rooms.
     for(const site of world.expansionSites??[]){if(!visibleRect({...site,width:site.w,height:site.h}))continue;c.save();c.globalAlpha=.88;drawEstateObject(c,site,t,b=>this.drawFarmhouse(c,b,t));c.restore();const x=site.x*t,y=5*t;c.save();c.strokeStyle="#f8d080";c.lineWidth=3;c.setLineDash([5,4]);c.strokeRect(x+3,y-t+3,t-6,2*t-6);c.setLineDash([]);c.fillStyle="#2b2921e8";c.fillRect(x-96,y-12,96,24);c.fillStyle="#fff0c4";c.font="bold 11px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("Build here →",x-48,y);c.restore();}
-    c.restore();if(weather)this.drawWeather(c,w,h,time,weather);
+    c.restore();
     this.drawCriticalVitals(c,w,h,player.stats,time,world.dungeon);
+  }
+  drawLighting(c,world,player,w,h,time,weather,cameraX,cameraY){
+    const outdoor=world.id==="outside"||!!world.balconyView,underground=!!(world.mine||world.dungeon),hour=((weather?.minutes??720)%1440)/60;
+    const daylight=Math.max(0,Math.min(1,(Math.sin((hour-6)*Math.PI/12)+.12)/.62));
+    const dusk=Math.max(0,1-Math.abs(hour-6)/2,1-Math.abs(hour-18)/2);
+    const ambient=outdoor?.59*(1-daylight)+dusk*.09:underground?.57:.14;
+    if(ambient<.015)return;
+    const t=world.tileSize,scale=.5,canvas=this.lightCanvas,W=Math.max(1,Math.ceil(w*scale)),H=Math.max(1,Math.ceil(h*scale));
+    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
+    const g=canvas.getContext("2d");g.setTransform(scale,0,0,scale,0,0);g.globalCompositeOperation="source-over";g.clearRect(0,0,w,h);
+    g.fillStyle=outdoor?(dusk>.45?"rgba(75,39,58,"+ambient+")":"rgba(13,26,62,"+ambient+")"):underground?"rgba(12,21,34,"+ambient+")":"rgba(57,37,25,"+ambient+")";g.fillRect(0,0,w,h);
+    const lights=[];const add=(x,y,r,power,color)=>{x-=cameraX;y-=cameraY;if(x+r<0||y+r<0||x-r>w||y-r>h)return;lights.push({x,y,r,power,color});};
+    add(player.x,player.y,underground?t*2.6:t*1.7,underground?.84:.42,"#e3eaff");
+    for(const o of world.estateObjects??[]){const d=FURNITURE[o.furniture?.kind];if(!d||!/lamp|lantern/i.test(d.name))continue;add((o.x+o.w/2)*t,(o.y+o.h/2)*t,t*3.6,.92,"#ffd48b");}
+    for(const o of world.objects??[]){if(o.collected)continue;if(/fire|torch|lantern|campfire/i.test(o.type??""))add((o.x+.5)*t,(o.y+.5)*t,t*3.8*(1+.035*Math.sin(time*7+o.x)),.95,"#ffbd6b");else if(o.type==="lodestone")add((o.x+.5)*t,(o.y+.5)*t,t*2.2,.64,"#8ed9ff");}
+    if(outdoor&&!world.balconyView)for(const b of world.buildings??[]){const x=(b.x+b.width/2)*t,y=(b.y+b.height-.7)*t;add(x,y,t*2.7,.68,"#ffdb9b");for(const q of b.estateExterior?.balconies??[])if(q.lit)add(x,y-(q.floor-1)*t*.94,t*2.4,.86,"#ffd18a");}
+    g.globalCompositeOperation="destination-out";
+    for(const l of lights.slice(0,64)){const grad=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);grad.addColorStop(0,"rgba(0,0,0,"+l.power+")");grad.addColorStop(.35,"rgba(0,0,0,"+l.power*.7+")");grad.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=grad;g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2);}
+    g.globalCompositeOperation="source-over";c.save();c.drawImage(canvas,0,0,w,h);c.globalCompositeOperation="screen";
+    for(const l of lights.slice(0,64)){const radius=l.r*.72,grad=c.createRadialGradient(l.x,l.y,0,l.x,l.y,radius);grad.addColorStop(0,l.color+"28");grad.addColorStop(1,l.color+"00");c.globalAlpha=Math.min(1,ambient*1.6)*l.power;c.fillStyle=grad;c.fillRect(l.x-radius,l.y-radius,radius*2,radius*2);}
+    c.restore();
   }
   drawCriticalVitals(c,w,h,stats,time,dungeon=false){
     if(!stats||w<=0||h<=0)return;
@@ -93,7 +115,7 @@ export class WorldRenderer {
   }
   drawWeather(c,w,h,time,weather){
     const condition=weather.condition,hour=(weather.minutes%1440)/60,night=hour<5||hour>=20;
-    c.save();if(night){c.fillStyle="#15294b58";c.fillRect(0,0,w,h);}
+    c.save();
     if(["Cloudy","Rain","Storm","Snow"].includes(condition)){c.fillStyle=condition==="Storm"?"#25364859":"#64768d26";c.fillRect(0,0,w,h);}
     const density=Math.min(250,Math.max(35,Math.floor(w*h/4500)));
     if(condition==="Rain"||condition==="Storm"){c.strokeStyle=condition==="Storm"?"#c5d6efaa":"#c5dcf078";c.lineWidth=1.3;const speed=condition==="Storm"?620:420,wind=weather.wind*2;c.beginPath();for(let i=0;i<density*(condition==="Storm"?2:1);i++){const x=((noise(i,4)*w+time*wind)%w+w)%w,y=(noise(i,9)*h+time*speed)%h;c.moveTo(x,y);c.lineTo(x+wind/9,y+15);}c.stroke();if(condition==="Storm"&&Math.sin(time*1.37)> .998){c.fillStyle="#e8efff69";c.fillRect(0,0,w,h);}}
@@ -188,7 +210,7 @@ export class WorldRenderer {
     let image=this.groundCache.get(key);
     if(!image){image=document.createElement("canvas");image.width=image.height=t;const g=image.getContext("2d");g.translate(-x*t,-y*t);this.drawGround(g,world,x,y,t,tile,0);if(this.groundCache.size>=4096)this.groundCache.clear();this.groundCache.set(key,image);}
     c.drawImage(image,x*t,y*t,t,t);
-    if(tile==="W"){const ox=(noise(x,y,7)*25+time*8)%30;line(c,x*t+ox,y*t+23,x*t+ox+10,y*t+23,"#a5d0d466",1);}
+    if(tile==="W"){c.save();c.beginPath();c.rect(x*t,y*t,t,t);c.clip();for(let k=0;k<2;k++){const ox=((noise(x,y,k+7)*t+time*(5+k*2))%t+t)%t,yy=y*t+t*(.3+k*.4);c.strokeStyle="#b6e1df77";c.lineWidth=1;c.beginPath();c.moveTo(x*t+ox-8,yy);c.quadraticCurveTo(x*t+ox,yy-2,x*t+ox+9,yy);c.stroke();}c.restore();}
   }
   drawGround(c,world,x,y,t,tile,time) {
     const px=x*t,py=y*t;
@@ -205,6 +227,10 @@ export class WorldRenderer {
     if(mine&&tile==="#"){c.fillStyle="#343138";c.fillRect(px,py,t+.5,t+.5);line(c,px+2,py+t-5,px+t-2,py+t-5,"#605852",4);return;}
     if(mine){c.fillStyle=noise(x,y,1)>.5?"#726b61":"#797164";c.fillRect(px,py,t+.5,t+.5);for(let i=0;i<5;i++)ellipse(c,px+noise(x,y,i+2)*t,py+noise(x,y,i+8)*t,3,1.5,"#514c45");if(tile==="="){const horizontal=(world.visualTile?.(x-1,y)??world.tiles[y]?.[x-1])==="="||(world.visualTile?.(x+1,y)??world.tiles[y]?.[x+1])==="=";c.save();c.translate(px+t/2,py+t/2);if(!horizontal)c.rotate(Math.PI/2);for(let k=-20;k<24;k+=12)line(c,k,-13,k,13,"#493b30",5);for(const k of [-9,9])line(c,-t/2,k,t/2,k,"#a6a49e",3);c.restore();}return;}
     c.fillStyle=COLORS[tile]||COLORS.G;c.fillRect(px,py,t+.5,t+.5);
+    if(["G","L","%","P","@","~","W"].includes(tile)){
+      // Continuous terrain variation sampled in world coordinates, cached with ground.
+      for(let yy=0;yy<t;yy+=6)for(let xx=0;xx<t;xx+=6){const gx=x+xx/t,gy=y+yy/t,n=Math.sin(gx*2.7+Math.sin(gy*1.8))+Math.cos(gy*3.3-gx*.9)+.45*Math.sin(gx*19+gy*15);const a=Math.min(.12,Math.abs(n)*.045);c.fillStyle=n>0?"rgba(255,244,198,"+a+")":"rgba(29,52,43,"+a+")";c.fillRect(px+xx,py+yy,Math.min(6,t-xx),Math.min(6,t-yy));}
+    }
     const ground=(a,b)=>{const v=world.visualTile?.(a,b)??world.tiles[b]?.[a];return world.id==="outside"&&world.rockByTile?.[v]?world.streamGroundTile?.(a,b)??"G":v;};
     // Feather terrain transitions into neighbouring tiles with a wavy, translucent edge.
     const base=COLORS[tile]||COLORS.G;
@@ -289,8 +315,15 @@ export class WorldRenderer {
       }
     } else if(tile==="P") {
       for(let i=0;i<5;i++){ellipse(c,px+noise(x,y,i+1)*t,py+noise(x,y,i+12)*t,1.6,1,"#c0a479");}
+    } else if(tile==="@"){
+      for(let i=0;i<12;i++){const a=px+noise(x,y,i+21)*t,b=py+noise(x,y,i+45)*t;ellipse(c,a,b,1.4,.7,i%2?"#ac905b66":"#fff0be88");}
+      if(noise(x,y,86)>.65){c.strokeStyle="#b99b6888";c.beginPath();c.moveTo(px+4,py+t*.65);c.quadraticCurveTo(px+t*.5,py+t*.4,px+t-4,py+t*.65);c.stroke();}
+    } else if(tile==="~"){
+      for(let i=0;i<9;i++){const a=px+noise(x,y,i+9)*t,b=py+noise(x,y,i+17)*t;ellipse(c,a,b,2.6,1.4,i%2?"#ffffff99":"#a6c0d255");}
+    } else if(tile==="%"){
+      for(let i=0;i<9;i++){const a=px+noise(x,y,i+7)*t,b=py+noise(x,y,i+29)*t;ellipse(c,a,b,3.5,1.9,"#526e4055");line(c,a,b,a-2,b-5,"#9eb270",1.2);}
     } else {
-      for(let i=0;i<8;i++){let a=px+4+noise(x,y,i+3)*40,b=py+4+noise(x,y,i+18)*40;line(c,a,b,a+2,b-4,"#719d65",1.3);}
+      for(let i=0;i<8;i++){let a=px+4+noise(x,y,i+3)*40,b=py+4+noise(x,y,i+18)*40;line(c,a,b,a+2,b-4,"#719d65",1.3);if(i%3===0){line(c,a,b,a-3,b-6,"#5d8b52",1);line(c,a,b,a+4,b-7,"#aecb83",1);}}
       if(noise(x,y,42)>.68){ellipse(c,px+15,py+31,3,3,"#f7da88");ellipse(c,px+15,py+31,1.2,1.2,"#dc9a59");}
     }
   }
