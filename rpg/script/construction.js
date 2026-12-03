@@ -221,6 +221,8 @@ export function addFurnitureStore(w,createHouse){
 // Modular rooms use stable interior IDs instead of rebasing the existing house.
 // Four wall sockets per room. Room records live in the existing construction namespace.
 const sides=["North","East","South","West"];
+// Keep each section and its furniture in its original save coordinate system.
+export function balconyGroups(rooms){const groups=[];for(const b of rooms.filter(b=>b.kind==="balcony").sort((a,b)=>(a.floor??2)-(b.floor??2)||String(a.parent).localeCompare(String(b.parent))||(a.doorX??4)-(b.doorX??4))){const x=b.doorX??4,floor=b.floor??2,last=groups.at(-1);if(last&&last.floor===floor&&last.parent===b.parent&&x-last.end<=2){last.end=x;last.sections.push(b);}else groups.push({floor,parent:b.parent,start:x,end:x,sections:[b]});}return groups;}
 function wallSocket(scene,side){return [{x:Math.floor(scene.width/2),y:0},{x:scene.width-1,y:Math.floor(scene.height/2)},{x:Math.floor(scene.width/2),y:scene.height-1},{x:0,y:Math.floor(scene.height/2)}][side];}
 function innerSocket(scene,side){const p=wallSocket(scene,side),v=[[0,1],[-1,0],[0,-1],[1,0]][side];return {x:p.x+v[0],y:p.y+v[1]};}
 function doorPoint(scene,b){return Number.isInteger(b.doorX)&&Number.isInteger(b.doorY)?{x:b.doorX,y:b.doorY}:wallSocket(scene,b.side??1);}
@@ -237,18 +239,19 @@ function syncModularRooms(g){
  const scene={id:b.roomScene,name:d.name,tileSize:w.tileSize,width:size,height:size,tiles:Array.from({length:size},(_,y)=>y===0||y===size-1?"#".repeat(size):"#"+".".repeat(size-2)+"#"),objects:[],portals:[],buildings:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},items:w.items,regions:[{name:d.name,startY:0,endY:size}],estateRoom:b.kind,estateFloor:b.floor??1,...(b.kind==="balcony"?{balconyView:w,balconyOrigin:{x:w.houseReturn.x,y:w.houseReturn.y},elevation:(b.floor??2)-1}: {})};
  const from=approachPoint(parent,b),to=innerSocket(scene,back),door=doorPoint(parent,b),returnDoor=wallSocket(scene,back);knockOut(parent,door);knockOut(scene,returnDoor);scene.spawn=to;parent.portals.push({...door,target:scene.id,arrival:to,label:"Enter "+d.name,estatePortal:true});scene.portals.push({...returnDoor,target:parent.id,arrival:from,label:"Return to "+parent.name,estatePortal:true});w.interiors[scene.id]=scene;pending.splice(i,1);
  }}
+ const groups=balconyGroups(rooms);for(const group of groups){const sections=group.sections.filter(b=>w.interiors[b.roomScene]);for(let i=0;i<sections.length;i++){const scene=w.interiors[sections[i].roomScene];scene.balconyConnected={left:i>0,right:i<sections.length-1};scene.balconyOrigin={x:w.houseReturn.x+(i-(sections.length-1)/2)*4,y:w.houseReturn.y};if(i>0){const other=w.interiors[sections[i-1].roomScene],from={x:0,y:Math.floor(scene.height/2)},to={x:other.width-1,y:Math.floor(other.height/2)};knockOut(scene,from);knockOut(other,to);scene.portals.push({...from,target:other.id,arrival:{x:to.x-1,y:to.y},label:"Walk left along balcony",estatePortal:true});other.portals.push({...to,target:scene.id,arrival:{x:1,y:from.y},label:"Walk right along balcony",estatePortal:true});}}}
  for(const scene of [house,...Object.values(w.interiors).filter(v=>v.estateRoom)]){
  scene.estateObjects=c.furniture.filter(f=>f.scene===scene.id).map(f=>({...rect(f,FURNITURE[f.kind]),walkable:FURNITURE[f.kind].walkable,furniture:f}));
  for(const b of c.buildings.filter(b=>b.parent===scene.id&&!b.retiredLegacy&&PLANS[b.kind]?.fixture)){scene.estateObjects.push(percent(b)===100?{...rect(b,PLANS[b.kind]),fixture:b}:{...rect(b,PLANS[b.kind]),building:b,indoor:true});}
  scene.modularConstructionSites=c.buildings.filter(b=>b.parent===scene.id&&b.roomScene&&!b.retiredLegacy&&percent(b)<100).map(b=>({...doorPoint(scene,b),w:1,h:1,building:b,indoor:true,entrance:true}));
  }
- w.estateExterior={floors:Math.max(1,...rooms.map(b=>b.floor??1)),rooms:rooms.length,balconies:rooms.filter(b=>b.kind==="balcony").map(b=>({floor:b.floor??2,side:b.side??2,doorX:b.doorX??4}))};const exterior=w.buildings.find(b=>b.id==="player-house");if(exterior)exterior.estateExterior=w.estateExterior;
+ w.estateExterior={floors:Math.max(1,...rooms.map(b=>b.floor??1)),rooms:rooms.length,balconies:groups.map(q=>({floor:q.floor,parent:q.parent,start:q.start,end:q.end,sections:q.sections.length,doorX:(q.start+q.end)/2,lit:q.sections.some(b=>c.furniture.some(f=>f.scene===b.roomScene&&/lamp|lantern/i.test(FURNITURE[f.kind]?.name??"")))}))};const exterior=w.buildings.find(b=>b.id==="player-house");if(exterior)exterior.estateExterior=w.estateExterior;
 }
 function wallCandidate(g,sceneId,x,y,kind=null){
  const scene=g.world.interiors[sceneId],c=g.featureState.construction;if(!scene||scene.tiles[y]?.[x]!=="#")return null;
  const side=y===0&&x>0&&x<scene.width-1?0:x===scene.width-1&&y>0&&y<scene.height-1?1:y===scene.height-1&&x>0&&x<scene.width-1?2:x===0&&y>0&&y<scene.height-1?3:-1;
  if(side<0||kind==="balcony"&&side!==2||scene.estateRoom==="balcony")return null;const v=[[0,1],[-1,0],[0,-1],[1,0]][side],p={x:x+v[0],y:y+v[1]};
- if(scene.tiles[p.y]?.[p.x]!=="."||constructionBlocked(scene,p.x,p.y)||scene.objects.some(o=>!o.collected&&Math.floor(o.x)===p.x&&Math.floor(o.y)===p.y)||scene.portals.some(o=>Math.hypot(o.x-x,o.y-y)<1.5||Math.hypot(o.x-p.x,o.y-p.y)<1))return null;
+ if(scene.tiles[p.y]?.[p.x]!=="."||constructionBlocked(scene,p.x,p.y)||scene.objects.some(o=>!o.collected&&Math.floor(o.x)===p.x&&Math.floor(o.y)===p.y)||scene.portals.some(o=>Math.hypot(o.x-x,o.y-y)<(kind==="balcony"?1:1.5)||Math.hypot(o.x-p.x,o.y-p.y)<1))return null;
  if(c.buildings.some(b=>b.parent===sceneId&&b.roomScene&&!b.retiredLegacy&&(()=>{const q=doorPoint(scene,b);return q.x===x&&q.y===y;})()))return null;
  return {side,p};
 }
