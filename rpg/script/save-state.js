@@ -15,7 +15,7 @@ import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
 import {ejectFromPaidArea} from "./expansion-areas.js";
 import {captureFarmPlots,restoreFarm} from "./farming.js";
-import {initConstruction} from "./construction.js";
+import {initConstruction,retireLegacyExpansions} from "./construction.js";
 import {restoreLand} from "./farm-land.js";
 import {dungeonSavePosition} from "./dungeon-exit.js";
 import {restoreGuides} from "./guides.js";
@@ -98,7 +98,7 @@ export function restoreSave(game,state){
   if(!savedExit&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
-  restoreFarm(game,pos);ejectFromPaidArea(w,p);
+  retireLegacyExpansions(game);restoreFarm(game,pos);ejectFromPaidArea(w,p);
   tools.refresh(state.activeTool);
   claimDungeonRewards(game);i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
 }

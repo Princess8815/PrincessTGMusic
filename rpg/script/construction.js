@@ -51,7 +51,7 @@ export function normalizeConstruction(raw){
   if(!b||!Object.hasOwn(PLANS,b.kind)||typeof b.id!=="string"||ids.has(b.id)||!isInt(b.x,0,3000)||!isInt(b.y,0,3000))continue;
   const used={};for(const [k,n] of Object.entries(PLANS[b.kind].materials))used[k]=isInt(b.used?.[k],0,n)?b.used[k]:0;
   if(["room","kitchen"].includes(b.kind)&&!b.roomScene&&c.buildings.some(x=>x.kind===b.kind&&!x.roomScene))continue;
-  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used,tier:isInt(b.tier,1,3)?b.tier:1,...(typeof b.roomScene==="string"&&/^estate-[a-z0-9-]{1,80}$/.test(b.roomScene)?{roomScene:b.roomScene}:{}),...(typeof b.parent==="string"?{parent:b.parent}:{}),...(isInt(b.side,0,3)?{side:b.side}:{}),...(isInt(b.rotation,0,3)?{rotation:b.rotation}:{}),...(isInt(b.floor,1,3)?{floor:b.floor}:{}),...(isInt(b.doorX,0,3000)&&isInt(b.doorY,0,3000)?{doorX:b.doorX,doorY:b.doorY}:{})});
+  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used,tier:isInt(b.tier,1,3)?b.tier:1,...(b.retiredLegacy===true&&["room","kitchen"].includes(b.kind)&&!b.roomScene?{retiredLegacy:true}:{}),...(typeof b.roomScene==="string"&&/^estate-[a-z0-9-]{1,80}$/.test(b.roomScene)?{roomScene:b.roomScene}:{}),...(typeof b.parent==="string"?{parent:b.parent}:{}),...(isInt(b.side,0,3)?{side:b.side}:{}),...(isInt(b.rotation,0,3)?{rotation:b.rotation}:{}),...(isInt(b.floor,1,3)?{floor:b.floor}:{}),...(isInt(b.doorX,0,3000)&&isInt(b.doorY,0,3000)?{doorX:b.doorX,doorY:b.doorY}:{})});
  }
  for(const [id,n] of Object.entries(raw?.stock??{}))if(Object.hasOwn(FURNITURE,id)&&isInt(n,1,999))c.stock[id]=n;
  for(const f of Array.isArray(raw?.furniture)?raw.furniture.slice(0,200):[])if(f&&Object.hasOwn(FURNITURE,f.kind)&&(["house","outside"].includes(f.scene)||/^estate-[a-z0-9-]{1,80}$/.test(f.scene))&&isInt(f.x,0,3000)&&isInt(f.y,0,3000)&&typeof f.id==="string"&&!ids.has(f.id)){ids.add(f.id);c.furniture.push({id:f.id,kind:f.kind,scene:f.scene,x:f.x,y:f.y,rotation:isInt(f.rotation,0,3)?f.rotation:0});}
@@ -88,15 +88,24 @@ export function syncConstruction(g){
  const room=c.buildings.some(b=>b.kind==="room"&&!b.roomScene&&percent(b)===100),kitchen=c.buildings.some(b=>b.kind==="kitchen"&&!b.roomScene&&percent(b)===100);
  const width=10+(room?6:0)+(room&&kitchen?6:0);
  house.tiles=base.map((row,y)=>{let s=row;if(room){s+=(y===0||y===9)?"######":".....#";if(y===4||y===5)s=s.slice(0,9)+"."+s.slice(10);}if(room&&kitchen){s+=(y===0||y===9)?"######":".....#";if(y===4||y===5)s=s.slice(0,15)+"."+s.slice(16);}return s;});
- house.expansionSites=c.buildings.filter(b=>["room","kitchen"].includes(b.kind)&&!b.roomScene&&percent(b)<100&&(b.kind==="room"||room)).map(b=>({x:expansionWall(b.kind).x,y:3,w:5,h:4,building:b}));
+ house.expansionSites=c.buildings.filter(b=>["room","kitchen"].includes(b.kind)&&!b.roomScene&&!b.retiredLegacy&&percent(b)<100&&(b.kind==="room"||room)).map(b=>({x:expansionWall(b.kind).x,y:3,w:5,h:4,building:b}));
  house.width=width;house.regions=[{name:"Your House",startY:0,endY:10}];
  w.estateObjects=c.buildings.filter(b=>!isExpansion(b)).map(b=>({...rect(b,PLANS[b.kind]),building:b})).concat(c.furniture.filter(f=>f.scene==="outside").map(f=>({...rect(f,FURNITURE[f.kind]),walkable:FURNITURE[f.kind].walkable,furniture:f})));
  house.estateObjects=c.furniture.filter(f=>f.scene==="house").map(f=>({...rect(f,FURNITURE[f.kind]),walkable:FURNITURE[f.kind].walkable,furniture:f}));
  syncModularRooms(g);
 }
+// Keep a retired record as a save-protection tombstone, not a usable project.
+// Refund and retirement are captured together in the same character save.
+export function retireLegacyExpansions(g){
+ const c=g.featureState.construction;let count=0;for(const b of c.buildings){if(b.retiredLegacy||b.roomScene||!["room","kitchen"].includes(b.kind)||percent(b)===100)continue;
+ const materials=Object.entries(b.used).filter(([,n])=>n>0);if(materials.some(([id,n])=>!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger((g.dungeonRewards?.[id]??0)+n)))continue;
+ for(const [id,n] of materials){const amount=Math.min(n,g.inventory.capacityFor(id));const returned=amount&&g.inventory.add(id,amount)?amount:0;if(n>returned){g.dungeonRewards??={};g.dungeonRewards[id]=(g.dungeonRewards[id]??0)+n-returned;}}
+ b.retiredLegacy=true;count++;}
+ if(count){syncConstruction(g);g.notify("Retired "+count+" old house expansion reservation"+(count===1?"":"s")+". Materials returned to inventory or home reward chest.");}
+}
 export function initConstruction(g){g.featureState??={};g.featureState.construction=normalizeConstruction(g.featureState.construction);g.constructionTask=null;syncConstruction(g);}
 export function expansionWall(kind){return {x:kind==="room"?9:15,y:4.5};}
-function nearby(g,b){const t=g.world.tileSize,p=g.player;if(b.roomScene||PLANS[b.kind]?.fixture)return modularNearby(g,b);if(isExpansion(b)){const wall=expansionWall(b.kind);return p.mapId==="house"&&(b.kind!=="kitchen"||g.featureState.construction.buildings.some(v=>v.kind==="room"&&percent(v)===100))&&Math.hypot(p.x/t-(wall.x-.5),p.y/t-(wall.y+.5))<=1.35;}if(p.mapId!=="outside")return false;const d=PLANS[b.kind],x=p.x/t,y=p.y/t;return Math.hypot(Math.max(b.x-x,0,x-b.x-d.w),Math.max(b.y-y,0,y-b.y-d.h))<=1.8;}
+function nearby(g,b){if(b.retiredLegacy)return false;const t=g.world.tileSize,p=g.player;if(b.roomScene||PLANS[b.kind]?.fixture)return modularNearby(g,b);if(isExpansion(b)){const wall=expansionWall(b.kind);return p.mapId==="house"&&(b.kind!=="kitchen"||g.featureState.construction.buildings.some(v=>v.kind==="room"&&percent(v)===100))&&Math.hypot(p.x/t-(wall.x-.5),p.y/t-(wall.y+.5))<=1.35;}if(p.mapId!=="outside")return false;const d=PLANS[b.kind],x=p.x/t,y=p.y/t;return Math.hypot(Math.max(b.x-x,0,x-b.x-d.w),Math.max(b.y-y,0,y-b.y-d.h))<=1.8;}
 function stop(g,msg){if(!g.constructionTask)return;g.constructionTask=null;if(g.player.working==="construction")g.player.working=null;if(msg)g.notify(msg);}
 export function startConstruction(g,b){if(g.player.mount||!nearby(g,b)||!canBuild(g,PLANS[b.kind])||percent(b)===100)return;g.workQueue?.cancel("");const now=performance.now();g.constructionTask={id:b.id,next:now+3000,nextSound:now};g.player.working="construction";g.notify("Building "+PLANS[b.kind].name+" · up to 5 nails or 1 other material every 3 seconds.");}
 export function interactConstruction(g){
@@ -253,5 +262,5 @@ function renderRoomOptions(g,root,sceneId,redraw,selected,choose){
  if(selected)select.value=selected;
  const description=text("p",""),reserve=button("Choose entrance / placement",()=>choose(select.value));
  const update=()=>{const d=PLANS[select.value];if(!d)return;description.textContent=detail(g,d);reserve.disabled=!canBuild(g,d);};select.onchange=update;details.append(select,description,reserve);update();root.append(details);
- for(const b of c.buildings.filter(b=>b.parent===sceneId&&percent(b)<100))root.append(text("p",PLANS[b.kind].name+" · "+percent(b)+"% · "+detail(g,PLANS[b.kind],b)));
+ for(const b of c.buildings.filter(b=>b.parent===sceneId&&!b.retiredLegacy&&percent(b)<100))root.append(text("p",PLANS[b.kind].name+" · "+percent(b)+"% · "+detail(g,PLANS[b.kind],b)));
 }
