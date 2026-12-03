@@ -78,7 +78,7 @@ function siteClear(g,scene,x,y,d,ignore=null){
   if(s.objects.some(o=>!o.collected&&Math.floor(o.x)===xx&&Math.floor(o.y)===yy)||s.portals.some(o=>Math.floor(o.x)===xx&&Math.floor(o.y)===yy))return false;
  }
  if(!d.walkable&&g.player.mapId===scene&&overlap(r,{x:Math.floor(g.player.x/w.tileSize),y:Math.floor(g.player.y/w.tileSize),w:1,h:1}))return false;
- if(scene!=="outside"&&c.buildings.some(b=>b.parent===scene&&PLANS[b.kind]?.fixture&&b.id!==ignore&&overlap(r,rect(b,PLANS[b.kind]))))return false;
+ if(scene!=="outside"&&c.buildings.some(b=>b.parent===scene&&!b.retiredLegacy&&b.id!==ignore&&(PLANS[b.kind]?.fixture?overlap(r,rect(b,PLANS[b.kind])):b.roomScene&&percent(b)<100&&overlap(r,{...approachPoint(s,b),w:1,h:1}))))return false;
  if(scene==="outside"&&c.buildings.some(b=>!isExpansion(b)&&b.id!==ignore&&overlap(r,rect(b,PLANS[b.kind]))))return false;
  if(c.furniture.some(f=>f.scene===scene&&f.id!==ignore&&!(d.walkable!==FURNITURE[f.kind].walkable&& (d.walkable||FURNITURE[f.kind].walkable))&&overlap(r,rect(f,FURNITURE[f.kind]))))return false;
  return true;
@@ -201,12 +201,12 @@ export function drawEstateObject(ctx,o,t,drawBuilding){
  const x=o.x*t,y=o.y*t,w=o.w*t,h=o.h*t;
  if(o.fixture){const appliance={kitchen_range:"f20",kitchen_sink:"f19",kitchen_fridge:"f21"}[o.fixture.kind];if(appliance){const d=PLANS[o.fixture.kind];drawFurniture(ctx,{...FURNITURE[appliance],w:d.w,h:d.h},x,y,t,0);return;}const d=PLANS[o.fixture.kind];ctx.save();ctx.fillStyle="#8d6947";ctx.beginPath();ctx.roundRect(x+3,y+3,w-6,h-6,5);ctx.fill();ctx.fillStyle="#fff0ce";ctx.font="bold 11px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(d.name,x+w/2,y+h/2,w-8);ctx.restore();return;}
  if(o.building){const b=o.building,d=PLANS[b.kind],s=stage(b);if(s===3){drawBuilding({x:o.x,y:o.y,width:o.w,height:o.h,type:b.kind,label:d.name});return;}
- ctx.save();ctx.fillStyle="#98794e";ctx.fillRect(x+4,y+4,w-8,h-8);ctx.strokeStyle="#e8c883";ctx.setLineDash([5,4]);ctx.strokeRect(x+4,y+4,w-8,h-8);ctx.setLineDash([]);if(s>=1){ctx.fillStyle="#b78d5e";for(let i=0;i<o.w;i++)ctx.fillRect(x+i*t+6,y+12,8,h-24);ctx.fillRect(x+8,y+12,w-16,9);}if(s>=2){ctx.fillStyle="#805d43";ctx.fillRect(x+8,y+8,w-16,h*.55);}ctx.fillStyle="#fef4d7";ctx.font="bold 13px system-ui";ctx.textAlign="center";const missing=Object.entries(d.materials).filter(([id,n])=>(b.used[id]??0)<n).map(([id,n])=>({label:({plank:"Wooden planks",iron_nails:"Iron nails",stone:"Stone",iron_bar:"Iron bars"})[id]??id.replaceAll("_"," "),count:n-(b.used[id]??0)}));
- const lineHeight=17,panelHeight=38+missing.length*lineHeight+4,panelWidth=Math.min(w-16,240),px=x+(w-panelWidth)/2,py=y+(h-panelHeight)/2;
+ ctx.save();ctx.fillStyle=o.indoor?"#d5ae6155":"#98794e";ctx.fillRect(x+4,y+4,w-8,h-8);ctx.strokeStyle="#e8c883";ctx.lineWidth=o.indoor?3:1;ctx.setLineDash([5,4]);ctx.strokeRect(x+4,y+4,w-8,h-8);ctx.setLineDash([]);if(s>=1){ctx.fillStyle="#b78d5e";for(let i=0;i<o.w;i++)ctx.fillRect(x+i*t+6,y+12,8,h-24);ctx.fillRect(x+8,y+12,w-16,9);}if(s>=2){ctx.fillStyle="#805d43";ctx.fillRect(x+8,y+8,w-16,h*.55);}ctx.fillStyle="#fef4d7";ctx.font="bold 13px system-ui";ctx.textAlign="center";const missing=Object.entries(d.materials).filter(([id,n])=>(b.used[id]??0)<n).map(([id,n])=>({label:({plank:"Wooden planks",iron_nails:"Iron nails",stone:"Stone",iron_bar:"Iron bars"})[id]??id.replaceAll("_"," "),count:n-(b.used[id]??0),used:b.used[id]??0,total:n}));
+ const lineHeight=17,panelHeight=38+missing.length*lineHeight+4,panelWidth=o.indoor?224:Math.max(120,Math.min(w-16,240)),px=x+(w-panelWidth)/2,py=o.indoor?y-panelHeight-10:y+(h-panelHeight)/2;
  ctx.fillStyle="#29251fdd";ctx.beginPath();ctx.roundRect(px,py,panelWidth,panelHeight,7);ctx.fill();ctx.strokeStyle="#e8c88399";ctx.stroke();
  ctx.textBaseline="middle";ctx.fillStyle="#fff3d4";ctx.font="bold 13px system-ui";ctx.fillText(d.name+" · "+percent(b)+"%",x+w/2,py+13,panelWidth-12);
  ctx.font="10px system-ui";ctx.fillStyle="#e3d3b2";ctx.fillText("Materials still needed",x+w/2,py+29,panelWidth-12);
- ctx.font="12px system-ui";for(const [i,m] of missing.entries()){ctx.fillStyle="#ffd28e";ctx.textAlign="left";ctx.fillText(m.label,px+9,py+42+i*lineHeight,panelWidth-44);ctx.textAlign="right";ctx.fillText("×"+m.count,px+panelWidth-9,py+42+i*lineHeight);}
+ ctx.font="12px system-ui";for(const [i,m] of missing.entries()){ctx.fillStyle="#ffd28e";ctx.textAlign="left";ctx.fillText(m.label,px+9,py+42+i*lineHeight,panelWidth-(o.indoor?100:44));ctx.textAlign="right";ctx.fillText(o.indoor?m.used+"/"+m.total+" (−"+m.count+")":"×"+m.count,px+panelWidth-9,py+42+i*lineHeight);}
  ctx.restore();
  }else{drawFurniture(ctx,FURNITURE[o.furniture.kind],x,y,t,o.furniture.rotation??0);}
 }
@@ -239,7 +239,8 @@ function syncModularRooms(g){
  }}
  for(const scene of [house,...Object.values(w.interiors).filter(v=>v.estateRoom)]){
  scene.estateObjects=c.furniture.filter(f=>f.scene===scene.id).map(f=>({...rect(f,FURNITURE[f.kind]),walkable:FURNITURE[f.kind].walkable,furniture:f}));
- for(const b of c.buildings.filter(b=>b.parent===scene.id&&PLANS[b.kind]?.fixture&&percent(b)===100)){scene.estateObjects.push({...rect(b,PLANS[b.kind]),fixture:b});}
+ for(const b of c.buildings.filter(b=>b.parent===scene.id&&!b.retiredLegacy&&PLANS[b.kind]?.fixture)){scene.estateObjects.push(percent(b)===100?{...rect(b,PLANS[b.kind]),fixture:b}:{...rect(b,PLANS[b.kind]),building:b,indoor:true});}
+ scene.modularConstructionSites=c.buildings.filter(b=>b.parent===scene.id&&b.roomScene&&!b.retiredLegacy&&percent(b)<100).map(b=>({...doorPoint(scene,b),w:1,h:1,building:b,indoor:true,entrance:true}));
  }
  w.estateExterior={floors:Math.max(1,...rooms.map(b=>b.floor??1)),rooms:rooms.length,balconies:rooms.filter(b=>b.kind==="balcony").length};const exterior=w.buildings.find(b=>b.id==="player-house");if(exterior)exterior.estateExterior=w.estateExterior;
 }
