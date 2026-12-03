@@ -11,15 +11,19 @@ export function makeMaze(seed=731){
 }
 function scene(w,id,name,tiles,spawn,enemySpawns){return {id,name,width:tiles[0].length,height:tiles.length,tileSize:w.tileSize,tiles,spawn,enemySpawns,objects:[],portals:[{x:spawn.x,y:tiles.length-1,target:"outside",label:"Leave "+name}],buildings:[],furniture:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},regions:[{id,name,startX:0,endX:tiles[0].length,startY:0,endY:tiles.length}]};}
 export function addCombatGrounds(w){
- const village=w.regions.find(r=>r.id==="south"),occupied=(x,y)=>w.objects.some(o=>Math.hypot(o.x-x,o.y-y)<2)||w.portals.some(o=>Math.hypot(o.x-x,o.y-y)<3)||w.buildings.some(b=>x>=b.x-1&&x<=b.x+b.width&&y>=b.y-1&&y<=b.y+b.height);
- const candidates=[];for(let y=village.startY+2;y<village.endY-2;y++)for(let x=village.startX+2;x<village.endX-2;x++){if(w.tiles[y]?.[x]!=="G"||!["G","P"].includes(w.tiles[y+1]?.[x])||occupied(x,y)||occupied(x,y+1))continue;if(![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>w.tiles[y+dy]?.[x+dx]==="P"))continue;candidates.push({x,y});}
- const first=candidates.find(p=>p.x>village.startX+10)??candidates[0],second=candidates.find(p=>first&&Math.hypot(p.x-first.x,p.y-first.y)>8);
- if(!first||!second)throw Error("No safe combat ground entrances");
+ // Fixed world coordinates derived from the atlas: Westmarch Road (15,49)
+ // and the free mountain pass at (47,50), immediately south of a cliff.
+ const first={x:-780,y:40},second={x:-15,y:55};
+ w.combatTerrain??=new Map();
+ for(let dy=-3;dy<=1;dy++)for(let dx=-3;dx<=3;dx++)w.combatTerrain.set(key(first.x+dx,first.y+dy),dy===1?"P":"G");
+ // Connect the academy forecourt to the Westmarch lodestone.
+ for(let y=33;y<=41;y++)w.combatTerrain.set(key(first.x,y),"P");
+ for(let dx=-1;dx<=1;dx++)for(let dy=0;dy<=1;dy++)w.combatTerrain.set(key(second.x+dx,second.y+dy),"P");
  const arena=Array.from({length:25},(_,y)=>Array.from({length:31},(_,x)=>x===0||x===30||y===0||y===24||((x===10||x===20)&&y<20)?"#":"."));
  arena[24][15]="D";const spawns=[];for(const [i,tier] of ["bronze","iron","steel"].entries())for(let j=0;j<3;j++)spawns.push({id:tier+"-knight-"+j,monster:tier+"_knight",x:5+i*10,y:4+j*5});
- const a=scene(w,KNIGHT_ARENA,"Knight Training Grounds",arena.map(r=>r.join("")),{x:15,y:22},spawns);a.combatGround=true;
+ const a=scene(w,KNIGHT_ARENA,"Westmarch Training Academy",arena.map(r=>r.join("")),{x:15,y:22},spawns);a.combatGround=true;
  const maze=makeMaze(),m=scene(w,HEDGE_MAZE,"Mole's Hedge Maze",maze.tiles,{x:1,y:23},[{id:"maze-mole",monster:"maze_mole",boss:true,x:21,y:21}]);m.dungeon=true;m.hedgeMaze=true;m.moleClearings=maze.clearings;
- for(const [s,p] of [[a,first],[m,second]]){w.interiors[s.id]=s;w.portals.push({...p,target:s.id,label:"Enter "+s.name});w.returnPoints[s.id]={x:p.x,y:p.y+1};w.objects.push({id:s.id+"-gate",type:s.hedgeMaze?"hedge-gate":"knight-gate",x:p.x,y:p.y,name:s.name});}
+ for(const [s,p] of [[a,first],[m,second]]){w.interiors[s.id]=s;w.portals.push({...p,target:s.id,label:"Enter "+s.name});w.returnPoints[s.id]={x:p.x,y:p.y+1};w.objects.push({id:s.id+"-gate",type:s.hedgeMaze?"mole-cave":"knight-academy",x:p.x,y:p.y,name:s.name});}
  return {arena:a,maze:m};
 }
 export function resetMoleRun(g,createEnemies){const s=g.world.interiors[HEDGE_MAZE];s.enemies=createEnemies(s,g.world.monsters);g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;g.dungeonRun=null;}

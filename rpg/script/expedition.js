@@ -138,6 +138,7 @@ export class ExpeditionWindow{
  }
  fenceAt(x,y){const key=x+","+y;let v=this.fenceCache.get(key);if(v===undefined){v=membershipFence(x,y,{paidMembership:true},this.world)??false;if(this.fenceCache.size>=60000)this.fenceCache.clear();this.fenceCache.set(key,v);}return v==="?"&&!this.player.paidMembership?"!":v||null;}
  baseTile(x,y){
+  const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat;
   const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;
   const fence=this.fenceAt(x,y);if(fence)return fence;
   const city=cityTile(x,y);if(city)return city;
@@ -147,7 +148,7 @@ export class ExpeditionWindow{
   return chunk?.[ty]?.[tx]??sampleTile(gx,gy,this.player);
  }
  mineAt(x,y){return this.mineLayouts.some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
- treeTile(x,y){if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
+ treeTile(x,y){if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
   const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
   const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
   const t=this.baseTile(x,y);if(!["G","L","%"].includes(t))return null;
@@ -158,6 +159,7 @@ export class ExpeditionWindow{
   return id?this.world.treeTypes[id]?.tile??null:null;
  }
  rockTile(x,y){
+  if(this.world.combatTerrain?.has(farmKey(x,y)))return null;
   const w=this.world,a=areaAtGlobal(x+.5,y+.5);
   if(!a||estateArea(a.x,a.y)||w.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
   const ground=this.baseTile(x,y);if(!["G","L","%","@","~"].includes(ground))return null;
@@ -172,7 +174,7 @@ export class ExpeditionWindow{
   return h/4294967296<.018?w.rockTypes.stone.tile:null;
  }
  rockAt(x,y){const tile=this.tile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||tile!==this.world.rockTypes.stone.tile||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
- tile(x,y){const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;const fence=this.fenceAt(x,y);if(fence)return fence;const home=this.world.tiles[y]?.[x];if(home!==undefined&&(!["G","L","%","@","~"].includes(home)))return ["|","!","?"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=this.rockTile(x,y);v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
+ tile(x,y){const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat;const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;const fence=this.fenceAt(x,y);if(fence)return fence;const home=this.world.tiles[y]?.[x];if(home!==undefined&&(!["G","L","%","@","~"].includes(home)))return ["|","!","?"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=this.rockTile(x,y);v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
  treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
