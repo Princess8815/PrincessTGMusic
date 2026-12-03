@@ -2,7 +2,7 @@ name: Website regression tests
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, rpg-sawmill-woodlands]
   workflow_dispatch:
 jobs:
   unit:
