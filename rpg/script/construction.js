@@ -2,6 +2,28 @@ import {drawFurniture} from "./furniture-art.js";
 import {ownedLand} from "./farm-land.js";
 import {levelForXp,xpForLevel} from "./skills.js";
 export const PLANS={
+"trophy":{"name":"Trophy room","level":10,"w":6,"h":6,"xp":250,"materials":{"plank":40,"iron_nails":50,"stone":20,"iron_bar":2},"room":true},
+"workshop":{"name":"Workshop","level":15,"w":6,"h":6,"xp":375,"materials":{"plank":50,"iron_nails":60,"stone":25,"iron_bar":3},"room":true},
+"aquarium":{"name":"Aquarium room","level":20,"w":6,"h":6,"xp":500,"materials":{"plank":60,"iron_nails":70,"stone":30,"iron_bar":4},"room":true},
+"study":{"name":"Study","level":25,"w":6,"h":6,"xp":625,"materials":{"plank":70,"iron_nails":80,"stone":35,"iron_bar":5},"room":true},
+"garden":{"name":"Herb garden","level":30,"w":6,"h":6,"xp":750,"materials":{"plank":80,"iron_nails":90,"stone":40,"iron_bar":6},"room":true},
+"secondfloor":{"name":"Second floor","level":35,"w":6,"h":6,"xp":875,"materials":{"plank":90,"iron_nails":100,"stone":45,"iron_bar":7},"room":true},
+"greenhouse":{"name":"Magical greenhouse","level":40,"w":6,"h":6,"xp":1000,"materials":{"plank":100,"iron_nails":110,"stone":50,"iron_bar":8},"room":true},
+"music":{"name":"Music room","level":45,"w":6,"h":6,"xp":1125,"materials":{"plank":110,"iron_nails":120,"stone":55,"iron_bar":9},"room":true},
+"thirdfloor":{"name":"Third floor","level":50,"w":6,"h":6,"xp":1250,"materials":{"plank":120,"iron_nails":130,"stone":60,"iron_bar":10},"room":true},
+"balcony":{"name":"Balcony","level":55,"w":6,"h":6,"xp":1375,"materials":{"plank":130,"iron_nails":140,"stone":65,"iron_bar":11},"room":true},
+"dungeon":{"name":"Personal dungeon","level":60,"w":6,"h":6,"xp":1500,"materials":{"plank":140,"iron_nails":150,"stone":70,"iron_bar":12},"room":true},
+"nexus":{"name":"Teleportation nexus","level":70,"w":6,"h":6,"xp":1750,"materials":{"plank":160,"iron_nails":170,"stone":80,"iron_bar":14},"room":true},
+"trophy_display":{"name":"Trophy display","level":10,"w":2,"h":1,"xp":100,"materials":{"plank":20,"iron_nails":25,"stone":10},"fixture":true,"requires":"trophy"},
+"workbench":{"name":"Workbench","level":15,"w":2,"h":1,"xp":150,"materials":{"plank":25,"iron_nails":30,"stone":12},"fixture":true,"requires":"workshop"},
+"grinder":{"name":"Grinder","level":18,"w":2,"h":1,"xp":180,"materials":{"plank":28,"iron_nails":33,"stone":14},"fixture":true,"requires":"workshop"},
+"tank_small":{"name":"Small aquarium","level":20,"w":2,"h":1,"xp":200,"materials":{"plank":30,"iron_nails":35,"stone":15},"fixture":true,"requires":"aquarium"},
+"tank_medium":{"name":"Medium aquarium","level":25,"w":2,"h":1,"xp":250,"materials":{"plank":35,"iron_nails":40,"stone":17},"fixture":true,"requires":"aquarium"},
+"tank_large":{"name":"Large aquarium","level":30,"w":2,"h":1,"xp":300,"materials":{"plank":40,"iron_nails":45,"stone":20},"fixture":true,"requires":"aquarium"},
+"music_upgrade":{"name":"Worldwide music upgrade","level":55,"w":2,"h":1,"xp":550,"materials":{"plank":65,"iron_nails":70,"stone":32},"fixture":true,"requires":"music"},
+"nexus_stone":{"name":"Personal lodestone","level":70,"w":2,"h":1,"xp":700,"materials":{"plank":80,"iron_nails":85,"stone":40},"fixture":true,"requires":"nexus"},
+"nexus_portal":{"name":"Nexus portal","level":72,"w":2,"h":1,"xp":720,"materials":{"plank":82,"iron_nails":87,"stone":41},"fixture":true,"requires":"nexus"},
+
  seedmaker:{name:"Seed Maker",level:5,w:3,h:3,xp:320,materials:{plank:30,iron_nails:40,stone:15,iron_bar:5}},
  coop:{name:"Chicken Coop",level:1,w:3,h:3,xp:100,materials:{plank:12,iron_nails:12,stone:4}},
  barn:{name:"Barn",level:1,w:6,h:4,xp:240,materials:{plank:30,iron_nails:30,stone:12}},
@@ -28,17 +50,17 @@ export function normalizeConstruction(raw){
  for(const b of Array.isArray(raw?.buildings)?raw.buildings.slice(0,150):[]){
   if(!b||!Object.hasOwn(PLANS,b.kind)||typeof b.id!=="string"||ids.has(b.id)||!isInt(b.x,0,3000)||!isInt(b.y,0,3000))continue;
   const used={};for(const [k,n] of Object.entries(PLANS[b.kind].materials))used[k]=isInt(b.used?.[k],0,n)?b.used[k]:0;
-  if(["room","kitchen"].includes(b.kind)&&c.buildings.some(x=>x.kind===b.kind))continue;
-  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used,tier:isInt(b.tier,1,3)?b.tier:1});
+  if(["room","kitchen"].includes(b.kind)&&!b.roomScene&&c.buildings.some(x=>x.kind===b.kind&&!x.roomScene))continue;
+  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used,tier:isInt(b.tier,1,3)?b.tier:1,...(typeof b.roomScene==="string"&&/^estate-[a-z0-9-]{1,80}$/.test(b.roomScene)?{roomScene:b.roomScene}:{}),...(typeof b.parent==="string"?{parent:b.parent}:{}),...(isInt(b.side,0,3)?{side:b.side}:{}),...(isInt(b.rotation,0,3)?{rotation:b.rotation}:{}),...(isInt(b.floor,1,3)?{floor:b.floor}:{})});
  }
  for(const [id,n] of Object.entries(raw?.stock??{}))if(Object.hasOwn(FURNITURE,id)&&isInt(n,1,999))c.stock[id]=n;
- for(const f of Array.isArray(raw?.furniture)?raw.furniture.slice(0,200):[])if(f&&Object.hasOwn(FURNITURE,f.kind)&&["house","outside"].includes(f.scene)&&isInt(f.x,0,3000)&&isInt(f.y,0,3000)&&typeof f.id==="string"&&!ids.has(f.id)){ids.add(f.id);c.furniture.push({id:f.id,kind:f.kind,scene:f.scene,x:f.x,y:f.y,rotation:isInt(f.rotation,0,3)?f.rotation:0});}
+ for(const f of Array.isArray(raw?.furniture)?raw.furniture.slice(0,200):[])if(f&&Object.hasOwn(FURNITURE,f.kind)&&(["house","outside"].includes(f.scene)||/^estate-[a-z0-9-]{1,80}$/.test(f.scene))&&isInt(f.x,0,3000)&&isInt(f.y,0,3000)&&typeof f.id==="string"&&!ids.has(f.id)){ids.add(f.id);c.furniture.push({id:f.id,kind:f.kind,scene:f.scene,x:f.x,y:f.y,rotation:isInt(f.rotation,0,3)?f.rotation:0});}
  return c;
 }
 export const constructionPrompt=g=>{const b=g.featureState?.construction?.buildings.find(b=>percent(b)<100&&nearby(g,b));return b?"E · "+(g.constructionTask?.id===b.id?"Pause ":"Build ")+PLANS[b.kind].name+" ("+percent(b)+"%)":null;};
 export const effectiveLevel=g=>g.player.paidMembership?levelForXp(g.featureState.construction.xp):1;
 const canBuild=(g,d)=>effectiveLevel(g)>=d.level;
-const isExpansion=b=>["room","kitchen"].includes(b.kind);
+const isExpansion=b=>["room","kitchen"].includes(b.kind)||PLANS[b.kind]?.room||PLANS[b.kind]?.fixture;
 const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 const footprint=(d,rotation=0)=>rotation%2?{...d,w:d.h,h:d.w}:{...d};
 const rect=(b,d)=>({x:b.x,y:b.y,...((v)=>({w:v.w,h:v.h}))(footprint(d,b.rotation??0))});
@@ -46,13 +68,14 @@ const text=(tag,value)=>{const e=document.createElement(tag);e.textContent=value
 function button(label,fn,disabled=false){const b=text("button",label);b.type="button";b.disabled=disabled;b.onclick=fn;return b;}
 function owns(w,x,y){const a=w.areaAt?.(x,y);return !!a&&ownedLand(w,a.x,a.y);}
 function siteClear(g,scene,x,y,d,ignore=null){
- const w=g.world,s=scene==="outside"?w:w.house,r={x,y,w:d.w,h:d.h},c=g.featureState.construction;
+ const w=g.world,s=scene==="outside"?w:w.interiors[scene],r={x,y,w:d.w,h:d.h},c=g.featureState.construction;
  for(let yy=y;yy<y+d.h;yy++)for(let xx=x;xx<x+d.w;xx++){
   if(scene==="outside"){if(!owns(w,xx,yy)||!["G","L"].includes(w.visualTile?.(xx,yy)??w.tiles[yy]?.[xx])||w.farmPlots?.[xx+","+yy])return false;}
   else if(s.tiles[yy]?.[xx]!==".")return false;
   if(s.objects.some(o=>!o.collected&&Math.floor(o.x)===xx&&Math.floor(o.y)===yy)||s.portals.some(o=>Math.floor(o.x)===xx&&Math.floor(o.y)===yy))return false;
  }
  if(!d.walkable&&g.player.mapId===scene&&overlap(r,{x:Math.floor(g.player.x/w.tileSize),y:Math.floor(g.player.y/w.tileSize),w:1,h:1}))return false;
+ if(scene!=="outside"&&c.buildings.some(b=>b.parent===scene&&PLANS[b.kind]?.fixture&&b.id!==ignore&&overlap(r,rect(b,PLANS[b.kind]))))return false;
  if(scene==="outside"&&c.buildings.some(b=>!isExpansion(b)&&b.id!==ignore&&overlap(r,rect(b,PLANS[b.kind]))))return false;
  if(c.furniture.some(f=>f.scene===scene&&f.id!==ignore&&!(d.walkable!==FURNITURE[f.kind].walkable&& (d.walkable||FURNITURE[f.kind].walkable))&&overlap(r,rect(f,FURNITURE[f.kind]))))return false;
  return true;
@@ -62,17 +85,18 @@ export function syncConstruction(g){
  const w=g.world,c=g.featureState.construction;
  if(!w.house.baseEstateTiles)w.house.baseEstateTiles=[...w.house.tiles];
  const house=w.house,base=house.baseEstateTiles;
- const room=c.buildings.some(b=>b.kind==="room"&&percent(b)===100),kitchen=c.buildings.some(b=>b.kind==="kitchen"&&percent(b)===100);
+ const room=c.buildings.some(b=>b.kind==="room"&&!b.roomScene&&percent(b)===100),kitchen=c.buildings.some(b=>b.kind==="kitchen"&&!b.roomScene&&percent(b)===100);
  const width=10+(room?6:0)+(room&&kitchen?6:0);
  house.tiles=base.map((row,y)=>{let s=row;if(room){s+=(y===0||y===9)?"######":".....#";if(y===4||y===5)s=s.slice(0,9)+"."+s.slice(10);}if(room&&kitchen){s+=(y===0||y===9)?"######":".....#";if(y===4||y===5)s=s.slice(0,15)+"."+s.slice(16);}return s;});
- house.expansionSites=c.buildings.filter(b=>isExpansion(b)&&percent(b)<100&&(b.kind==="room"||room)).map(b=>({x:expansionWall(b.kind).x,y:3,w:5,h:4,building:b}));
+ house.expansionSites=c.buildings.filter(b=>["room","kitchen"].includes(b.kind)&&!b.roomScene&&percent(b)<100&&(b.kind==="room"||room)).map(b=>({x:expansionWall(b.kind).x,y:3,w:5,h:4,building:b}));
  house.width=width;house.regions=[{name:"Your House",startY:0,endY:10}];
  w.estateObjects=c.buildings.filter(b=>!isExpansion(b)).map(b=>({...rect(b,PLANS[b.kind]),building:b})).concat(c.furniture.filter(f=>f.scene==="outside").map(f=>({...rect(f,FURNITURE[f.kind]),walkable:FURNITURE[f.kind].walkable,furniture:f})));
  house.estateObjects=c.furniture.filter(f=>f.scene==="house").map(f=>({...rect(f,FURNITURE[f.kind]),walkable:FURNITURE[f.kind].walkable,furniture:f}));
+ syncModularRooms(g);
 }
 export function initConstruction(g){g.featureState??={};g.featureState.construction=normalizeConstruction(g.featureState.construction);g.constructionTask=null;syncConstruction(g);}
 export function expansionWall(kind){return {x:kind==="room"?9:15,y:4.5};}
-function nearby(g,b){const t=g.world.tileSize,p=g.player;if(isExpansion(b)){const wall=expansionWall(b.kind);return p.mapId==="house"&&(b.kind!=="kitchen"||g.featureState.construction.buildings.some(v=>v.kind==="room"&&percent(v)===100))&&Math.hypot(p.x/t-(wall.x-.5),p.y/t-(wall.y+.5))<=1.35;}if(p.mapId!=="outside")return false;const d=PLANS[b.kind],x=p.x/t,y=p.y/t;return Math.hypot(Math.max(b.x-x,0,x-b.x-d.w),Math.max(b.y-y,0,y-b.y-d.h))<=1.8;}
+function nearby(g,b){const t=g.world.tileSize,p=g.player;if(b.roomScene||PLANS[b.kind]?.fixture)return modularNearby(g,b);if(isExpansion(b)){const wall=expansionWall(b.kind);return p.mapId==="house"&&(b.kind!=="kitchen"||g.featureState.construction.buildings.some(v=>v.kind==="room"&&percent(v)===100))&&Math.hypot(p.x/t-(wall.x-.5),p.y/t-(wall.y+.5))<=1.35;}if(p.mapId!=="outside")return false;const d=PLANS[b.kind],x=p.x/t,y=p.y/t;return Math.hypot(Math.max(b.x-x,0,x-b.x-d.w),Math.max(b.y-y,0,y-b.y-d.h))<=1.8;}
 function stop(g,msg){if(!g.constructionTask)return;g.constructionTask=null;if(g.player.working==="construction")g.player.working=null;if(msg)g.notify(msg);}
 export function startConstruction(g,b){if(g.player.mount||!nearby(g,b)||!canBuild(g,PLANS[b.kind])||percent(b)===100)return;g.workQueue?.cancel("");const now=performance.now();g.constructionTask={id:b.id,next:now+3000,nextSound:now};g.player.working="construction";g.notify("Building "+PLANS[b.kind].name+" · up to 5 nails or 1 other material every 3 seconds.");}
 export function interactConstruction(g){
@@ -84,7 +108,7 @@ export function interactConstruction(g){
 export function tickConstruction(g,now){
  const c=g.featureState?.construction;if(!c)return;
  const a=g.scene?.id==="outside"&&owns(g.world,Math.floor(g.player.x/g.world.tileSize),Math.floor(g.player.y/g.world.tileSize));
- g.estateEditButton.hidden=!(a||g.scene?.id==="house");
+ g.estateEditButton.hidden=!(a||g.scene?.id==="house"||g.scene?.id?.startsWith("estate-"));
  const task=g.constructionTask;if(!task)return;
  const b=c.buildings.find(b=>b.id===task.id),d=b&&PLANS[b.kind];
  if(!b||!nearby(g,b)||g.player.moving||g.workQueue?.job||g.paused()||g.inventory.isBusy?.()||g.combat.hostile()||!canBuild(g,d)){stop(g,"Construction paused.");return;}
@@ -111,7 +135,7 @@ export function renderBuildBench(g,content){
  const c=g.featureState.construction;let chosen="coop",parcel=0,selected=null;
  function draw(){content.replaceChildren();content.append(text("p","Construction Lv "+effectiveLevel(g)+" · "+c.xp+" stored XP"+(g.player.paidMembership?"":" · Members only XP; level 1 construction available")));
  const wrap=document.createElement("div");wrap.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px";const left=document.createElement("div"),right=document.createElement("div");wrap.append(left,right);content.append(wrap);
- for(const [id,d] of Object.entries(PLANS)){if(id==="kitchen"&&!c.buildings.some(b=>b.kind==="room"&&percent(b)===100))continue;const locked=!canBuild(g,d),b=button(d.name+" · Lv "+d.level,()=>{chosen=id;selected=null;draw();},locked);if(locked)b.style.color="#ff8d8d";if(chosen===id)b.style.outline="2px solid gold";left.append(b,text("p",detail(g,d)));}
+ for(const [id,d] of Object.entries(PLANS)){if(d.room||d.fixture)continue;if(id==="kitchen"&&!c.buildings.some(b=>b.kind==="room"&&percent(b)===100))continue;const locked=!canBuild(g,d),b=button(d.name+" · Lv "+d.level,()=>{chosen=id;selected=null;draw();},locked);if(locked)b.style.color="#ff8d8d";if(chosen===id)b.style.outline="2px solid gold";left.append(b,text("p",detail(g,d)));}
  const d=PLANS[chosen],exp=["room","kitchen"].includes(chosen),existing=c.buildings.find(b=>b.kind===chosen&&exp);
  if(exp){right.append(text("p",existing?stageName(existing)+" · "+percent(existing)+"%": "Reserve expansion at no cost. Approach the marked right-hand wall inside your house and press E."));right.append(button("Reserve expansion",()=>{c.buildings.push({id:crypto.randomUUID(),kind:chosen,x:expansionWall(chosen).x,y:4,used:Object.fromEntries(Object.keys(d.materials).map(k=>[k,0]))});syncConstruction(g);draw();},!!existing||!canBuild(g,d)||chosen==="kitchen"&&!c.buildings.some(b=>b.kind==="room"&&percent(b)===100)));}
  else {const parcels=["49,51",...g.world.farmLand],p=parcels[parcel]??parcels[0],[ax,az]=p.split(",").map(Number),origin={x:g.world.farmOrigin.x+(ax-49)*24,y:g.world.farmOrigin.y+(az-51)*24};right.append(button("Previous parcel",()=>{parcel--;selected=null;draw();},parcel===0),text("span"," Parcel "+p+" "),button("Next parcel",()=>{parcel++;selected=null;draw();},parcel>=parcels.length-1));grid(g,right,"outside",origin,24,24,selected,(x,y)=>{selected={x,y,w:d.w,h:d.h};draw();});right.append(button("Place free building plot",()=>{if(!selected||!siteClear(g,"outside",selected.x,selected.y,d))return;c.buildings.push({id:crypto.randomUUID(),kind:chosen,x:selected.x,y:selected.y,used:Object.fromEntries(Object.keys(d.materials).map(k=>[k,0]))});selected=null;syncConstruction(g);draw();},!selected||!canBuild(g,d)||c.buildings.length>=150||!siteClear(g,"outside",selected.x,selected.y,d)));}
@@ -122,19 +146,19 @@ export function renderFurnitureShop(g,content){
  const c=g.featureState.construction;function draw(){content.replaceChildren();content.append(text("p","10 rotating furniture items · changes daily at 00:00 UTC · Village Coins: "+g.inventory.count("coin")));for(const id of dailyFurniture()){const d=FURNITURE[id],row=document.createElement("div");row.className="production-row";row.append(text("span",d.icon+" "+d.name+" · "+d.price+" coins · "+d.w+"×"+d.h),button("Buy",()=>{if(!dailyFurniture().includes(id)|| (c.stock[id]??0)>=999||!g.inventory.exchange([{id:"coin",quantity:d.price}],[]))return;c.stock[id]=(c.stock[id]??0)+1;draw();},g.inventory.count("coin")<d.price));content.append(row);}}draw();
 }
 export function openEstateEdit(g){
- const scene=g.scene.id,c=g.featureState.construction,p=g.player,t=g.world.tileSize;if(p.mount||scene!=="house"&&!(scene==="outside"&&owns(g.world,Math.floor(p.x/t),Math.floor(p.y/t))))return;
+ const scene=g.scene.id,c=g.featureState.construction,p=g.player,t=g.world.tileSize;if(p.mount||scene!=="house"&&!scene.startsWith("estate-")&&!(scene==="outside"&&owns(g.world,Math.floor(p.x/t),Math.floor(p.y/t))))return;
  const dialog=g.servicesHUD.dialog;let chosen=null,move=null,rotation=0,hover=null,paint=()=>{};
  const keydown=e=>{if(e.code==="Space"){e.preventDefault();e.stopImmediatePropagation();chosen=null;move=null;hover=null;draw();}};
  if(!g.servicesHUD.open({name:"Estate edit mode",heading:"Select furniture · move mouse to preview · right-click rotate · left-click place · Space cancel",empty:""},"estate-edit",()=>window.removeEventListener("keydown",keydown,true)))return;
  window.addEventListener("keydown",keydown,true);
  const root=g.servicesHUD.content,a=g.world.areaAt?.(Math.floor(p.x/t),Math.floor(p.y/t)),parcels=["49,51",...(g.world.farmLand??[])];let parcel=parcels.includes(a?.x+","+a?.y)?a.x+","+a.y:parcels[0];
- const width=scene==="house"?g.world.house.width:24,height=scene==="house"?10:24,cell=40;
+ const width=scene!=="outside"?g.world.interiors[scene].width:24,height=scene!=="outside"?g.world.interiors[scene].height:24,cell=40;
  function draw(){
- root.replaceChildren();const [ax,az]=parcel.split(",").map(Number),origin=scene==="house"?{x:0,y:0}:{x:g.world.farmOrigin.x+(ax-49)*24,y:g.world.farmOrigin.y+(az-51)*24},w=g.world,world=scene==="outside"?w:w.house;
+ root.replaceChildren();const [ax,az]=parcel.split(",").map(Number),origin=scene!=="outside"?{x:0,y:0}:{x:g.world.farmOrigin.x+(ax-49)*24,y:g.world.farmOrigin.y+(az-51)*24},w=g.world,world=scene==="outside"?w:w.interiors[scene];
  if(scene==="outside"){const nav=document.createElement("div"),select=document.createElement("select");for(const id of parcels){const o=document.createElement("option");o.value=id;o.textContent=id;select.append(o);}select.value=parcel;select.onchange=()=>{parcel=select.value;hover=null;draw();};const i=parcels.indexOf(parcel);nav.append(button("‹ Previous",()=>{parcel=parcels[i-1];hover=null;draw();},i===0),select,button("Next ›",()=>{parcel=parcels[i+1];hover=null;draw();},i>=parcels.length-1));root.append(nav);}
  const tray=document.createElement("div");tray.style.cssText="display:flex;flex-wrap:wrap;gap:6px;max-height:170px;overflow:auto";
  for(const [id,n] of Object.entries(c.stock))if(n>0){const d=FURNITURE[id],b=button(d.name+" ×"+n,()=>{chosen=id;move=null;rotation=0;hover=null;draw();});b.style.cssText="display:flex;align-items:center;gap:6px;"+(chosen===id&&!move?"outline:2px solid gold":"");const icon=document.createElement("canvas");icon.width=icon.height=40;const scale=36/Math.max(d.w,d.h);drawFurniture(icon.getContext("2d"),d,(40-d.w*scale)/2,(40-d.h*scale)/2,scale);b.prepend(icon);tray.append(b);}
- root.append(tray);
+ root.append(tray);if(scene!=="outside")renderRoomOptions(g,root,scene,draw);
  const status=text("p",chosen?"Selected: "+FURNITURE[chosen].name:"Click an existing item or select one from storage.");root.append(status);
  const el=document.createElement("canvas");el.width=width*cell;el.height=height*cell;el.style.cssText="max-width:100%;height:auto;touch-action:none;cursor:crosshair;border:1px solid #b3ae85";el.tabIndex=0;root.append(el);const ctx=el.getContext("2d");
  const xy=e=>{const r=el.getBoundingClientRect();return {x:origin.x+Math.floor((e.clientX-r.left)*width/r.width),y:origin.y+Math.floor((e.clientY-r.top)*height/r.height)};};
@@ -175,4 +199,39 @@ export function addFurnitureStore(w,createHouse){
  w.buildings.push({id:"ikea",type:"ikea",label:"AxKEA",x,y,width,height});const p={x:x+2.5,y:y+height};w.portals.push({id:"ikea-entry",target:"ikea",...p,label:"Enter AxKEA"});w.ikeaReturn=p;
  w.interiors.ikea=createHouse({id:"ikea",name:"AxKEA Furniture",width:10,height:10,tileSize:w.tileSize,tiles:["##########","#........#","#........#","#...JJJ..#","#........#","#........#","#........#","#........#","#........#","#####D####"],spawn:{x:5,y:8},furniture:[{type:"counter",x:4,y:3,width:3,height:1}],objects:[{id:"ikea-counter",type:"service",service:"ikea",label:"Browse daily furniture",x:5,y:3}],portals:[{x:5,y:9,target:"outside",label:"Leave AxKEA"}]},w);
  w.services.ikea={name:"AxKEA",heading:"Daily furniture selection",empty:""};
+}
+
+// Modular rooms use stable interior IDs instead of rebasing the existing house.
+// Four wall sockets per room. Room records live in the existing construction namespace.
+const sides=["North","East","South","West"];
+function wallSocket(scene,side){return [{x:Math.floor(scene.width/2),y:0},{x:scene.width-1,y:Math.floor(scene.height/2)},{x:Math.floor(scene.width/2),y:scene.height-1},{x:0,y:Math.floor(scene.height/2)}][side];}
+function innerSocket(scene,side){const p=wallSocket(scene,side),v=[[0,1],[-1,0],[0,-1],[1,0]][side];return {x:p.x+v[0],y:p.y+v[1]};}
+function modularNearby(g,b){const scene=g.world.interiors[b.parent];if(!scene||g.player.mapId!==b.parent)return false;const q=PLANS[b.kind].fixture?{x:b.x,y:b.y}:innerSocket(scene,b.side??1),t=g.world.tileSize;return Math.hypot(g.player.x/t-q.x-.5,g.player.y/t-q.y-.5)<=1.7;}
+function syncModularRooms(g){
+ const w=g.world,c=g.featureState.construction,house=w.house;
+ house.portals=house.portals.filter(p=>!p.estatePortal);house.objects=house.objects.filter(o=>!o.estateFixture);
+ for(const id of Object.keys(w.interiors))if(id.startsWith("estate-"))delete w.interiors[id];
+ const rooms=c.buildings.filter(b=>b.roomScene&&PLANS[b.kind]&&!PLANS[b.kind].fixture&&percent(b)===100);
+ const pending=[...rooms];for(let pass=0;pass<rooms.length+1&&pending.length;pass++){
+ for(let i=pending.length-1;i>=0;i--){const b=pending[i],parent=w.interiors[b.parent];if(!parent)continue;const d=PLANS[b.kind],size=8,side=b.side??1,back=(side+2)%4;
+ const scene={id:b.roomScene,name:d.name,tileSize:w.tileSize,width:size,height:size,tiles:Array.from({length:size},(_,y)=>y===0||y===size-1?"#".repeat(size):"#"+".".repeat(size-2)+"#"),objects:[],portals:[],buildings:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},items:w.items,regions:[{name:d.name,startY:0,endY:size}],estateRoom:b.kind,estateFloor:b.floor??1};
+ const from=innerSocket(parent,side),to=innerSocket(scene,back);scene.spawn=to;parent.portals.push({...from,target:scene.id,arrival:to,label:"Enter "+d.name,estatePortal:true});scene.portals.push({...to,target:parent.id,arrival:from,label:"Return to "+parent.name,estatePortal:true});w.interiors[scene.id]=scene;pending.splice(i,1);
+ }}
+ for(const scene of [house,...Object.values(w.interiors).filter(v=>v.estateRoom)]){
+ scene.estateObjects=c.furniture.filter(f=>f.scene===scene.id).map(f=>({...rect(f,FURNITURE[f.kind]),walkable:FURNITURE[f.kind].walkable,furniture:f}));
+ for(const b of c.buildings.filter(b=>b.parent===scene.id&&PLANS[b.kind]?.fixture&&percent(b)===100)){scene.estateObjects.push({...rect(b,PLANS[b.kind]),building:b});}
+ }
+ w.estateExterior={floors:Math.max(1,...rooms.map(b=>b.floor??1)),rooms:rooms.length,balconies:rooms.filter(b=>b.kind==="balcony").length};
+}
+function renderRoomOptions(g,root,sceneId,redraw){
+ const c=g.featureState.construction,scene=g.world.interiors[sceneId],parent=c.buildings.find(b=>b.roomScene===sceneId),floor=parent?.floor??1;
+ const details=document.createElement("details");details.append(text("summary","Construct rooms and fixtures"));const select=document.createElement("select"),wall=document.createElement("select");
+ for(const [id,d] of Object.entries(PLANS)){if(!d.room&&!d.fixture&&!["room","kitchen"].includes(id))continue;if(d.fixture&&d.requires!==parent?.kind)continue;if(id==="balcony"&&floor<2||id==="secondfloor"&&floor!==1||id==="thirdfloor"&&floor!==2)continue;const o=document.createElement("option");o.value=id;o.textContent=d.name+" · Lv "+d.level;select.append(o);}
+ for(let i=0;i<4;i++){const o=document.createElement("option");o.value=i;o.textContent=sides[i]+" wall";wall.append(o);}
+ const description=text("p","");const reserve=button("Reserve construction",()=>{const id=select.value,d=PLANS[id],side=Number(wall.value);if(!d||!canBuild(g,d)||c.buildings.length>=150)return;
+ if(d.fixture){const pos=innerSocket(scene,side);if(!siteClear(g,sceneId,pos.x,pos.y,d)||c.buildings.some(b=>b.parent===sceneId&&PLANS[b.kind]?.fixture&&overlap(rect(b,PLANS[b.kind]),{...pos,w:d.w,h:d.h})))return;c.buildings.push({id:crypto.randomUUID(),kind:id,parent:sceneId,x:pos.x,y:pos.y,used:Object.fromEntries(Object.keys(d.materials).map(k=>[k,0]))});}
+ else {if(c.buildings.some(b=>b.roomScene&&b.parent===sceneId&&b.side===side)||scene.portals.some(p=>Math.hypot(p.x-innerSocket(scene,side).x,p.y-innerSocket(scene,side).y)<1))return;const uid=crypto.randomUUID(),pos=innerSocket(scene,side);c.buildings.push({id:uid,kind:id,parent:sceneId,roomScene:"estate-"+uid,side,rotation:side,floor:id==="secondfloor"?2:id==="thirdfloor"?3:floor,x:pos.x,y:pos.y,used:Object.fromEntries(Object.keys(d.materials).map(k=>[k,0]))});}
+ syncConstruction(g);redraw();});
+ const update=()=>{const d=PLANS[select.value];if(!d)return;description.textContent=detail(g,d);reserve.disabled=!canBuild(g,d);};select.onchange=update;details.append(select,wall,description,reserve);update();root.append(details);
+ for(const b of c.buildings.filter(b=>b.parent===sceneId&&percent(b)<100))root.append(text("p",PLANS[b.kind].name+" · "+sides[b.side??0]+" · "+percent(b)+"% · "+detail(g,PLANS[b.kind],b)));
 }
