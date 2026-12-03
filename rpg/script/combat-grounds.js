@@ -11,17 +11,17 @@ export function makeMaze(seed=731){
 }
 function scene(w,id,name,tiles,spawn,enemySpawns){return {id,name,width:tiles[0].length,height:tiles.length,tileSize:w.tileSize,tiles,spawn,enemySpawns,objects:[],portals:[{x:spawn.x,y:tiles.length-1,target:"outside",label:"Leave "+name}],buildings:[],furniture:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},regions:[{id,name,startX:0,endX:tiles[0].length,startY:0,endY:tiles.length}]};}
 export function addCombatGrounds(w){
- // Fixed world coordinates derived from the atlas: Westmarch Road (15,49)
+ // Fixed world coordinates derived from the atlas: the western road beside Willowfin (47,49)
  // and the free mountain pass at (47,50), immediately south of a cliff.
- const first={x:-780,y:40},second={x:-15,y:55};
+ const first={x:-5,y:34},second={x:-15,y:55};
  w.combatTerrain??=new Map();
  for(let dy=-3;dy<=1;dy++)for(let dx=-3;dx<=3;dx++)w.combatTerrain.set(key(first.x+dx,first.y+dy),dy===1?"P":"G");
- // Connect the academy forecourt to the Westmarch lodestone.
- for(let y=33;y<=41;y++)w.combatTerrain.set(key(first.x,y),"P");
+ // Short approach to the existing westbound road, outside the settlement.
+ for(let x=first.x;x<=-1;x++)w.combatTerrain.set(key(x,first.y+1),"P");
  for(let dx=-1;dx<=1;dx++)for(let dy=0;dy<=1;dy++)w.combatTerrain.set(key(second.x+dx,second.y+dy),"P");
  const arena=Array.from({length:25},(_,y)=>Array.from({length:31},(_,x)=>x===0||x===30||y===0||y===24||((x===10||x===20)&&y<20)?"#":"."));
  arena[24][15]="D";const spawns=[];for(const [i,tier] of ["bronze","iron","steel"].entries())for(let j=0;j<3;j++)spawns.push({id:tier+"-knight-"+j,monster:tier+"_knight",x:5+i*10,y:4+j*5});
- const a=scene(w,KNIGHT_ARENA,"Westmarch Training Academy",arena.map(r=>r.join("")),{x:15,y:22},spawns);a.combatGround=true;
+ const a=scene(w,KNIGHT_ARENA,"Willowfin Training Academy",arena.map(r=>r.join("")),{x:15,y:22},spawns);a.combatGround=true;
  const maze=makeMaze(),m=scene(w,HEDGE_MAZE,"Mole's Hedge Maze",maze.tiles,{x:1,y:23},[{id:"maze-mole",monster:"maze_mole",boss:true,x:21,y:21}]);m.dungeon=true;m.hedgeMaze=true;m.moleClearings=maze.clearings;
  for(const [s,p] of [[a,first],[m,second]]){w.interiors[s.id]=s;w.portals.push({...p,target:s.id,label:"Enter "+s.name});w.returnPoints[s.id]={x:p.x,y:p.y+1};w.objects.push({id:s.id+"-gate",type:s.hedgeMaze?"mole-cave":"knight-academy",x:p.x,y:p.y,name:s.name});}
  return {arena:a,maze:m};
