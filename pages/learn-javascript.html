@@ -14,21 +14,21 @@
 <body>
   <div id="auth-container"></div>
   <main class="js-school">
-    <header class="js-card"><a href="school.html">School</a><h1>Associate’s in JavaScript</h1><p>From your first line of HTML to a scientific calculator. No coding experience required.</p><p id="js-status" role="status">Loading course…</p><button id="js-retry" type="button" hidden>Retry saved progress</button><button id="js-local" type="button" hidden>Practice without saving</button><progress id="js-progress" max="12" value="0"></progress><p id="js-progress-text"></p></header>
+    <header class="js-card"><a href="school.html">School</a><h1>Associate’s in JavaScript</h1><p>From your first line of HTML to a scientific calculator. No coding experience required.</p><p id="js-status" role="status">Loading course…</p><button id="js-retry" type="button" hidden>Retry saved progress</button><button id="js-local" type="button" hidden>Practice without saving</button><progress id="js-progress" max="79" value="0"></progress><p id="js-progress-text"></p></header>
     <div class="js-layout">
-      <nav class="js-card js-lessons" aria-label="Course lessons"><h2>Lessons</h2><div id="js-lessons"></div><button id="js-project" type="button">Scientific calculator project</button><button id="js-exam" type="button">Final exam</button></nav>
+      <nav class="js-card js-lessons" aria-label="Course lessons"><h2>Lessons</h2><div id="js-lessons"></div><button id="js-project" type="button">Scientific calculator project</button><button id="js-exam" type="button">Graduation exam · 50 questions</button></nav>
       <section class="js-card" aria-labelledby="js-title">
-        <h2 id="js-title"></h2><p id="js-teach"></p><p id="js-downloads"><a href="https://code.visualstudio.com/Download" target="_blank" rel="noopener noreferrer">Download Visual Studio Code (optional)</a> · Your browser is all you need here.</p><pre id="js-example"></pre><p id="js-practice"></p><button id="js-load-example" type="button">Load example into playground</button><div id="js-assessment"></div><p id="js-feedback" role="status" aria-live="polite"></p>
+        <p id="js-page-count" class="js-page-count"></p><h2 id="js-title"></h2><p id="js-downloads"><a href="https://code.visualstudio.com/Download" target="_blank" rel="noopener noreferrer">Download Visual Studio Code (optional)</a> · Your browser is all you need here.</p><p id="js-teach"></p><pre id="js-example"></pre><p id="js-practice"></p><button id="js-load-example" type="button">Load example into playground</button><div id="js-page-controls" class="js-actions"></div><div id="js-assessment"></div><p id="js-feedback" role="status" aria-live="polite"></p>
       </section>
     </div>
-    <section class="js-card" aria-labelledby="js-playground-title">
+    <section id="js-playground-card" class="js-card" aria-labelledby="js-playground-title">
       <h2 id="js-playground-title">Coding playground</h2><p>Write your HTML, CSS and JavaScript separately. Your code runs only inside the sandboxed preview, not on PrincessTG Creations. Code stays in your browser; external resources and network APIs are disabled. Put scripts in the JavaScript editor. Running or stopping replaces the preview.</p>
       <div class="js-editors">
         <label>HTML<textarea id="js-html" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="HTML editor"></textarea></label>
         <label>CSS<textarea id="js-css" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="CSS editor"></textarea></label>
         <label>JavaScript<textarea id="js-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="JavaScript editor"></textarea></label>
       </div>
-      <div class="js-actions"><button id="js-run" type="button">Run code</button><button id="js-stop" type="button">Stop / clear preview</button><button id="js-clear" type="button">Clear editors</button><button id="js-test-project" type="button" hidden>Test and submit calculator</button></div>
+      <div class="js-actions"><button id="js-run" type="button">Run code</button><button id="js-stop" type="button">Stop / clear preview</button><button id="js-clear" type="button">Clear editors</button><button id="js-check-practice" type="button" hidden>Check practice code</button><button id="js-test-project" type="button" hidden>Test and submit calculator</button></div>
       <div id="js-preview" class="js-preview"></div><h3>Console</h3><pre id="js-console" aria-live="polite"></pre>
     </section>
     <section id="js-graduation" class="js-card" hidden><h2>Congratulations, graduate!</h2><p id="js-grade"></p><a href="profile.html#tab-collections">View your Associate’s diploma in Collections</a></section>
