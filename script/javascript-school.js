@@ -85,12 +85,12 @@ async function api(action,extra={}){
 }
 async function refresh(){
  const epoch=++generation;busy=true;testing=false;ready=false;state=fresh();current=0;stop();feedback("");render();
- $("js-retry").hidden=true;
+ $("js-retry").hidden=true;$("js-local").hidden=true;
  try{
   if(remote){const saved=await api("state");if(epoch!==generation)return;state=saved;current=state.completed?"exam":state.project?"exam":state.scores.findIndex(s=>s===null||s<PRACTICE_PASS);if(current===-1)current="project";$("js-status").textContent="Your grades and diploma are saved to your account.";}
   else $("js-status").textContent="Guest practice: try lessons and the playground freely. Sign in and verify your account to earn a saved diploma.";
   ready=true;
- }catch(error){if(epoch!==generation)return;$("js-status").textContent=error.message;$("js-retry").hidden=false;}
+ }catch(error){if(epoch!==generation)return;$("js-status").textContent=error.message;$("js-retry").hidden=false;$("js-local").hidden=false;}
  finally{if(epoch===generation){busy=false;render();}}
 }
 async function mutate(action,extra={}){
@@ -102,10 +102,17 @@ async function mutate(action,extra={}){
  }catch(error){if(epoch===generation){feedback(error.message);$("js-retry").hidden=false;}return null;}
  finally{if(epoch===generation){busy=false;render();}}
 }
+function showPracticeReview(lesson,answers){
+ if(current!==lesson)return;
+ const mistakes=LESSONS[lesson].questions.filter((q,i)=>q[2]!==answers[i]);
+ const review=document.createElement("section");review.append(text("h3",mistakes.length?"Review your answers":"All answers correct!"));
+ for(const q of mistakes)review.append(text("p",q[0]+" Correct answer: "+q[1][q[2]]));
+ $("js-assessment").append(review);
+}
 function submitQuiz(lesson,answers){
- if(remote)return mutate("quiz",{lesson,answers});
+ if(remote)return mutate("quiz",{lesson,answers}).then(next=>{if(next)showPracticeReview(lesson,answers);});
  const qs=LESSONS[lesson].questions,pct=Math.round(100*qs.filter((q,i)=>q[2]===answers[i]).length/qs.length);
- state.scores[lesson]=Math.max(state.scores[lesson]??0,pct);feedback("Practice score: "+pct+"%. "+(pct>=PRACTICE_PASS?"Passed!":"Review and retry."));render();
+ state.scores[lesson]=Math.max(state.scores[lesson]??0,pct);feedback("Practice score: "+pct+"%. "+(pct>=PRACTICE_PASS?"Passed!":"Review and retry."));render();showPracticeReview(lesson,answers);
 }
 $("js-project").onclick=()=>{current="project";feedback("");render();};
 $("js-exam").onclick=()=>{current="exam";feedback("");render();};
@@ -113,7 +120,8 @@ $("js-load-example").onclick=()=>{if(typeof current!=="number")return;if(Object.
 $("js-run").onclick=()=>run();
 $("js-stop").onclick=()=>{stop();consoleLine("Preview stopped.");if(testing){testing=false;busy=false;feedback("Calculator check cancelled. Retry when ready.");render();}};
 $("js-clear").onclick=()=>{if(confirm("Clear all three editors?")){stop();setSource({html:"",css:"",js:""});}};
-$("js-retry").onclick=()=>refresh();
+$("js-retry").onclick=()=>{remote=!!auth.currentUser?.emailVerified&&!usingLocalFirebaseEmulators;void refresh();};
+$("js-local").onclick=()=>{remote=false;void refresh();};
 controls.forEach(id=>$(id).addEventListener("input",saveDraft));
 $("js-test-project").onclick=async()=>{
  const s=source();if(!s.html.trim()||!s.css.trim()||!s.js.trim()){feedback("Write your own HTML, CSS and JavaScript first.");return;}
