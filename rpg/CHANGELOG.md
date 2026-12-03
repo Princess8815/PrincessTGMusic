@@ -1,5 +1,56 @@
 # Axolotl RPG changelog
 
+## Alpha 1.0.0 · Farm Estates, Construction & Combat
+
+Compared with Alpha 0.2.1 on main: 72 commits and 58 changed files before this release-notes update. This changelog focuses on RPG changes.
+
+### Farm estate and agriculture
+
+- Moved the player farm south to area 49,51. Purchase adjoining parcels with Village Coins and expand your estate.
+- Expanded the crop catalogue to 250 crops, with seasonal growing requirements and new seed options.
+- Added the Seed Maker for timed seed production and limited wild-seed starter access.
+- Build chicken coops, barns and stables; purchase, feed, breed and raise livestock, upgrade housing capacity and ride mature horses. Horses inherit stats from their parents.
+- Craft iron sprinklers at Smithing level 15 to irrigate surrounding 3 × 3 plots automatically.
+
+### Construction and home customization
+
+- Introduced the Construction skill, with staged projects, visible material requirements, hammer animation and XP awarded as materials are consumed. Paid membership unlocks skill progression.
+- Added Willowfin Sawmill for log-to-plank conversion, iron nails in packs of ten and farm building plans. Planks occupy individual inventory slots; nails can also be smithed from metal bars.
+- Added AxKEA furniture shop with ten rotating items daily, illustrated furniture, placement previews, rotation, repositioning and walkable rugs.
+- Design modular rooms by choosing their wall entrances. Build Room and Kitchen at level 1, then construct individual kitchen appliances.
+- Added second and third floors, south-facing balconies with live farm views, adjacent balcony connections and furniture lighting.
+- Added higher-level blueprints for trophy rooms, workshops, aquarium rooms, studies, herb gardens, magical greenhouses, music rooms, personal dungeons and teleportation nexuses. Specialized room functions are still under development.
+
+### Combat and exploration
+
+- Added Willowfin Training Academy on the western road (47,49), with separate bronze, iron and steel knight sections and chances to obtain matching equipment.
+- Added Mole's Hedge Maze in a mountain cave at 47,50. Navigate hedge corridors and fight the Giant Mole, which burrows and resurfaces elsewhere while retaining damage. Earn Mole Claws and low-tier loot.
+- Added Manual Start combat mode: initiate fights yourself, then attack automatically without selecting new targets automatically.
+- Added a gold home-direction indicator to maps; indoors it points toward an exit.
+- Scattered mineable ordinary stones throughout safe outdoor terrain and refined woodland species and placements.
+
+### Visuals and usability
+
+- Added gradual day/night lighting, warm localized lights, dungeon visibility and animated water ripples.
+- Improved terrain textures, redesigned mountain mine entrances and added distinctive academy and cave exteriors.
+- Added critical health and stamina edge glows, improved construction previews and material counters, and expanded nearby loot collection.
+- Integrated Construction into the standard skill menu and improved mounted interaction restrictions.
+
+### Save protection and reliability
+
+- Added account-scoped farm recovery snapshots and client/server checks against losing owned parcels, tilled plots, construction XP or material progress.
+- Added a persistent feature-save namespace, save diagnostics and more targeted Firestore validation to reduce evaluation cost.
+- Added compatibility handling for obsolete expansion blueprints, with refunds of consumed materials where applicable.
+- Expanded automated coverage for construction, livestock, farming, maps, combat modes, maze connectivity and Firestore rules.
+
+### Release notes
+
+- This is an alpha release. Higher-level room utilities, visual rendering and gameplay balance may still require testing.
+- Deploy the updated Firestore rules before releasing the new save format. The unrelated Orange Knock Down campaign replay test is temporarily skipped; other automated checks remain enabled.
+
+<details>
+<summary>Alpha 0.2.1 · Previous release</summary>
+
 ## Alpha 0.2.1
 
 ### Clover Farm and improvements
@@ -10,6 +61,8 @@
 - Added individual tile coordinates to the location HUD, maps and admin placement editor for precise building placement.
 - Reduced default skill XP requirements by approximately 20% while preserving unlocks through level 120.
 - Reduced unnecessary Firestore reads by loading RPG admin editors on demand and combining concurrent identical requests.
+
+</details>
 
 <details>
 <summary>Alpha 0.2.0 · Previous release</summary>
