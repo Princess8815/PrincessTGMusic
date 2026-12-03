@@ -51,7 +51,7 @@ export function normalizeConstruction(raw){
   if(!b||!Object.hasOwn(PLANS,b.kind)||typeof b.id!=="string"||ids.has(b.id)||!isInt(b.x,0,3000)||!isInt(b.y,0,3000))continue;
   const used={};for(const [k,n] of Object.entries(PLANS[b.kind].materials))used[k]=isInt(b.used?.[k],0,n)?b.used[k]:0;
   if(["room","kitchen"].includes(b.kind)&&!b.roomScene&&c.buildings.some(x=>x.kind===b.kind&&!x.roomScene))continue;
-  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used,tier:isInt(b.tier,1,3)?b.tier:1,...(b.retiredLegacy===true&&["room","kitchen"].includes(b.kind)&&!b.roomScene?{retiredLegacy:true}:{}),...(typeof b.roomScene==="string"&&/^estate-[a-z0-9-]{1,80}$/.test(b.roomScene)?{roomScene:b.roomScene}:{}),...(typeof b.parent==="string"?{parent:b.parent}:{}),...(isInt(b.side,0,3)?{side:b.side}:{}),...(isInt(b.rotation,0,3)?{rotation:b.rotation}:{}),...(isInt(b.floor,1,3)?{floor:b.floor}:{}),...(isInt(b.doorX,0,3000)&&isInt(b.doorY,0,3000)?{doorX:b.doorX,doorY:b.doorY}:{})});
+  ids.add(b.id);c.buildings.push({id:b.id,kind:b.kind,x:b.x,y:b.y,used,tier:isInt(b.tier,1,3)?b.tier:1,...(b.retiredLegacy===true&&["room","kitchen"].includes(b.kind)?{retiredLegacy:true}:{}),...(typeof b.roomScene==="string"&&/^estate-[a-z0-9-]{1,80}$/.test(b.roomScene)?{roomScene:b.roomScene}:{}),...(typeof b.parent==="string"?{parent:b.parent}:{}),...(isInt(b.side,0,3)?{side:b.side}:{}),...(isInt(b.rotation,0,3)?{rotation:b.rotation}:{}),...(isInt(b.floor,1,3)?{floor:b.floor}:{}),...(isInt(b.doorX,0,3000)&&isInt(b.doorY,0,3000)?{doorX:b.doorX,doorY:b.doorY}:{})});
  }
  for(const [id,n] of Object.entries(raw?.stock??{}))if(Object.hasOwn(FURNITURE,id)&&isInt(n,1,999))c.stock[id]=n;
  for(const f of Array.isArray(raw?.furniture)?raw.furniture.slice(0,200):[])if(f&&Object.hasOwn(FURNITURE,f.kind)&&(["house","outside"].includes(f.scene)||/^estate-[a-z0-9-]{1,80}$/.test(f.scene))&&isInt(f.x,0,3000)&&isInt(f.y,0,3000)&&typeof f.id==="string"&&!ids.has(f.id)){ids.add(f.id);c.furniture.push({id:f.id,kind:f.kind,scene:f.scene,x:f.x,y:f.y,rotation:isInt(f.rotation,0,3)?f.rotation:0});}
@@ -97,7 +97,7 @@ export function syncConstruction(g){
 // Keep a retired record as a save-protection tombstone, not a usable project.
 // Refund and retirement are captured together in the same character save.
 export function retireLegacyExpansions(g){
- const c=g.featureState.construction;let count=0;for(const b of c.buildings){if(b.retiredLegacy||b.roomScene||!["room","kitchen"].includes(b.kind)||percent(b)===100)continue;
+ const c=g.featureState.construction;let count=0;for(const b of c.buildings){if(b.retiredLegacy||!["room","kitchen"].includes(b.kind)||percent(b)===100)continue;
  const materials=Object.entries(b.used).filter(([,n])=>n>0);if(materials.some(([id,n])=>!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger((g.dungeonRewards?.[id]??0)+n)))continue;
  for(const [id,n] of materials){const amount=Math.min(n,g.inventory.capacityFor(id));const returned=amount&&g.inventory.add(id,amount)?amount:0;if(n>returned){g.dungeonRewards??={};g.dungeonRewards[id]=(g.dungeonRewards[id]??0)+n-returned;}}
  b.retiredLegacy=true;count++;}
@@ -155,6 +155,7 @@ export function renderFurnitureShop(g,content){
  const c=g.featureState.construction;function draw(){content.replaceChildren();content.append(text("p","10 rotating furniture items · changes daily at 00:00 UTC · Village Coins: "+g.inventory.count("coin")));for(const id of dailyFurniture()){const d=FURNITURE[id],row=document.createElement("div");row.className="production-row";row.append(text("span",d.icon+" "+d.name+" · "+d.price+" coins · "+d.w+"×"+d.h),button("Buy",()=>{if(!dailyFurniture().includes(id)|| (c.stock[id]??0)>=999||!g.inventory.exchange([{id:"coin",quantity:d.price}],[]))return;c.stock[id]=(c.stock[id]??0)+1;draw();},g.inventory.count("coin")<d.price));content.append(row);}}draw();
 }
 export function openEstateEdit(g){
+ retireLegacyExpansions(g);
  const scene=g.scene.id,c=g.featureState.construction,p=g.player,t=g.world.tileSize;if(p.mount||scene!=="house"&&!scene.startsWith("estate-")&&!(scene==="outside"&&owns(g.world,Math.floor(p.x/t),Math.floor(p.y/t))))return;
  const dialog=g.servicesHUD.dialog;let chosen=null,move=null,rotation=0,hover=null,paint=()=>{},roomChoice=null;
  const keydown=e=>{if(e.code==="Space"){e.preventDefault();e.stopImmediatePropagation();chosen=null;move=null;roomChoice=null;hover=null;draw();}};
@@ -244,7 +245,7 @@ function wallCandidate(g,sceneId,x,y){
  const side=y===0&&x>0&&x<scene.width-1?0:x===scene.width-1&&y>0&&y<scene.height-1?1:y===scene.height-1&&x>0&&x<scene.width-1?2:x===0&&y>0&&y<scene.height-1?3:-1;
  if(side<0)return null;const v=[[0,1],[-1,0],[0,-1],[1,0]][side],p={x:x+v[0],y:y+v[1]};
  if(scene.tiles[p.y]?.[p.x]!=="."||constructionBlocked(scene,p.x,p.y)||scene.objects.some(o=>!o.collected&&Math.floor(o.x)===p.x&&Math.floor(o.y)===p.y)||scene.portals.some(o=>Math.hypot(o.x-x,o.y-y)<1.5||Math.hypot(o.x-p.x,o.y-p.y)<1))return null;
- if(c.buildings.some(b=>b.parent===sceneId&&b.roomScene&&(()=>{const q=doorPoint(scene,b);return q.x===x&&q.y===y;})()))return null;
+ if(c.buildings.some(b=>b.parent===sceneId&&b.roomScene&&!b.retiredLegacy&&(()=>{const q=doorPoint(scene,b);return q.x===x&&q.y===y;})()))return null;
  return {side,p};
 }
 function reserveRoomAt(g,sceneId,id,x,y){
@@ -262,5 +263,5 @@ function renderRoomOptions(g,root,sceneId,redraw,selected,choose){
  if(selected)select.value=selected;
  const description=text("p",""),reserve=button("Choose entrance / placement",()=>choose(select.value));
  const update=()=>{const d=PLANS[select.value];if(!d)return;description.textContent=detail(g,d);reserve.disabled=!canBuild(g,d);};select.onchange=update;details.append(select,description,reserve);update();root.append(details);
- for(const b of c.buildings.filter(b=>b.parent===sceneId&&!b.retiredLegacy&&percent(b)<100))root.append(text("p",PLANS[b.kind].name+" · "+percent(b)+"% · "+detail(g,PLANS[b.kind],b)));
+ for(const b of c.buildings.filter(b=>b.parent===sceneId&&!b.retiredLegacy&&!["room","kitchen"].includes(b.kind)&&percent(b)<100))root.append(text("p",PLANS[b.kind].name+" · "+percent(b)+"% · "+detail(g,PLANS[b.kind],b)));
 }
