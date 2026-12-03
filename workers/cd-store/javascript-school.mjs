@@ -1,4 +1,4 @@
-import {LESSONS,PRACTICE_PASS,FINAL_PASS} from "../../script/javascript-curriculum.mjs";
+import {LESSONS,LESSON_PASS,FINAL_PASS,FINAL_QUESTION_COUNT,freshCourse,migrateCourse,allPassed,practiceAction,publicCourse,gradeFor,makeQuestions,lessonBank,uniqueQuestions} from "../../script/javascript-course-pages.mjs";
 const EXAM_BANK=[
   [
     "A button click should update a heading. Which combination is appropriate?",
@@ -246,9 +246,9 @@ const str=stringValue=>({stringValue});
 const pre=d=>d?{updateTime:d.updateTime}:{exists:false};
 const random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 function shuffle(items){const a=[...items];for(let i=a.length-1;i>0;i--){const j=random(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
-export const initialState=()=>({revision:0,scores:LESSONS.map(()=>null),project:false,challenge:null,exam:null,finalScore:null,grade:null,completed:false});
-const ready=s=>s.scores.every(v=>typeof v==="number"&&v>=PRACTICE_PASS);
-export function publicState(s){return {revision:s.revision,scores:s.scores,project:s.project,challenge:s.challenge?.map(({op,a,b,mode})=>({op,a,b,mode}))||null,exam:s.exam?.map(q=>({question:q.question,options:q.options}))||null,finalScore:s.finalScore,grade:s.grade,completed:s.completed};}
+export const initialState=freshCourse;
+const ready=allPassed;
+export function publicState(s){return publicCourse(s);}
 function score(questions,answers){if(!Array.isArray(answers)||answers.length!==questions.length||answers.some(a=>!Number.isInteger(a)||a<0||a>3))fail("Answer every question.");return Math.round(100*questions.filter((q,i)=>q[2]===answers[i]).length/questions.length);}
 export function scientificValue({op,a,b,mode}){
  if(a===""||!Number.isFinite(Number(a)))return "Error";
@@ -272,14 +272,18 @@ export function makeChallenge(){
  return shuffle([c("add",n(),n()),c("subtract",n(),n()),c("multiply",n(),n()),c("divide",n(),n()),c("mod",n(),n()),c("pow",n(),2+random(3)),c("sqrt",n()**2),c("sqrt",-n()),c("sin",30+random(4)*15),c("cos",0.2+random(5)/10,"","rad"),c("tan",45),c("tan",90),c("ln",n()),c("ln",0),c("log10",1000),c("exp",2),c("abs",-n()),c("factorial",3+random(5)),c("factorial",0),c("factorial",-1),c("reciprocal",n()),c("reciprocal",0),c("divide",n(),0),c("add","",n()),c("multiply",0.1,0.2),c("sin",Math.PI/2,"","rad"),c("cos",60),c("log10",-2),c("mod",n(),0)]);
 }
 export function matches(expected,answer){if(expected==="Error")return answer==="Error";if(typeof answer!=="string"||!answer.trim()||answer.length>100)return false;const n=Number(answer);return Number.isFinite(n)&&Math.abs(n-expected)<=1e-7*Math.max(1,Math.abs(expected));}
-function makeExam(){return shuffle(EXAM_BANK).slice(0,20).map(([question,options,answer])=>{const order=shuffle([0,1,2,3]);return {question,options:order.map(i=>options[i]),answer:order.indexOf(answer)};});}
+function makeExam(){
+ const bank=uniqueQuestions([...EXAM_BANK,...LESSONS.flatMap((_,i)=>lessonBank(i))]);
+ return makeQuestions(bank,FINAL_QUESTION_COUNT,random);
+}
 export function applyAction(old,input){
- const s=JSON.parse(JSON.stringify(old));
- if(input.action==="quiz"){
-  const i=input.lesson;if(!Number.isInteger(i)||i<0||i>=LESSONS.length||s.scores.slice(0,i).some(x=>x===null||x<PRACTICE_PASS))fail("Complete the preceding lesson first.");
-  const grade=score(LESSONS[i].questions,input.answers);s.scores[i]=Math.max(s.scores[i]??0,grade);s.feedback="Practice score: "+grade+"%. "+(grade>=PRACTICE_PASS?"Passed!":"Review the lesson and retry.");
- }else if(input.action==="project-start"){
-  if(!ready(s))fail("Pass all practice quizzes first.");
+ const s=migrateCourse(JSON.parse(JSON.stringify(old)));
+ if(["page-complete","lesson-exam-start","lesson-exam-submit"].includes(input.action)){
+  if(s.completed)fail("You have already graduated.");
+  try{return practiceAction(s,input);}catch(e){fail(e.message);}
+ }
+ if(input.action==="project-start"){
+  if(!ready(s))fail("Pass all ten lesson exams first.");
   if(s.completed||s.project)fail("Your calculator is already passed.");
   s.challenge=makeChallenge();s.feedback="Calculator checks ready. Run your implementation.";
  }else if(input.action==="project-submit"){
@@ -290,11 +294,11 @@ export function applyAction(old,input){
   s.feedback=s.project?"Calculator passed all scientific, arithmetic and error checks. Final exam unlocked.":"Calculator needs more work. Failed: "+failed.join("; ")+". Retry after fixing your code.";
  }else if(input.action==="exam-start"){
   if(!ready(s)||!s.project||s.completed)fail("Pass the calculator project before starting the final.");
-  s.exam=makeExam();s.feedback="Answer all 20 questions.";
+  s.exam=makeExam();s.feedback="Answer all 50 questions.";
  }else if(input.action==="exam-submit"){
   if(!s.project||!s.exam||s.completed)fail("Start the final exam first.");
   const pct=score(s.exam.map(q=>[q.question,q.options,q.answer]),input.answers);
-  s.finalScore=pct;s.grade=pct>=90?"A":pct>=80?"B":pct>=70?"C":pct>=60?"D":"F";s.completed=pct>=FINAL_PASS;s.exam=null;
+  s.finalScore=pct;s.grade=gradeFor(pct);s.completed=pct>=FINAL_PASS;s.exam=null;
   s.feedback="Final exam: "+pct+"% ("+s.grade+"). "+(s.completed?"Congratulations, graduate!":"80% required. Review and retry.");
  }else fail("Unknown school action.");
  s.revision++;return s;
@@ -304,7 +308,7 @@ export async function javascriptSchoolWithStorage({read,commit,root,uid,input}){
  for(let i=0;i<4;i++){
   const [account,old]=await Promise.all([read(user),read(path)]);
   if(!account?.updateTime||(account.fields?.status?.stringValue||"active")!=="active"||account.fields?.role?.stringValue==="banned")fail("Active verified account required.",403);
-  const s=old?JSON.parse(old.fields.payload.stringValue):initialState();
+  const s=old?migrateCourse(JSON.parse(old.fields.payload.stringValue)):initialState();
   if(input.action==="state")return publicState(s);
   if(typeof input.requestId!=="string"||!/^[a-z0-9-]{1,64}$/.test(input.requestId)||!Number.isInteger(input.revision))fail("Refresh your course.");
   if(s.lastRequest===input.requestId)return {...publicState(s),feedback:s.feedback};
