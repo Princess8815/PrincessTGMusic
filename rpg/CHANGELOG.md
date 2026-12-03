@@ -45,8 +45,8 @@ Compared with Alpha 0.2.1 on main: 72 commits and 58 changed files before this r
 
 ### Release notes
 
-- This is an alpha release. Higher-level room utilities, visual rendering and gameplay balance may still require testing.
-- Deploy the updated Firestore rules before releasing the new save format. The unrelated Orange Knock Down campaign replay test is temporarily skipped; other automated checks remain enabled.
+- Axolotl RPG is still in alpha. Some features may be unstable or unfinished, and gameplay balance may change.
+- You may encounter bugs or unexpected behavior. Please use the Feedback button to report any issues you find. Thank you for helping improve the game.
 
 <details>
 <summary>Alpha 0.2.1 · Previous release</summary>
