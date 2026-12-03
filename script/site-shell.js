@@ -179,6 +179,7 @@ const GROUPS=[
     ["Fruity Paradice","pages/fruity-paradice.html","challenges"],
     ["Board Games","pages/board-games.html","challenges"],
     ["Sports","pages/games.html","challenges"],
+    ["School","pages/school.html","challenges"],
     ["Axolotl RPG","rpg/index.html","challenges"]]},
   {title:"Research & Surveys",links:[
     ["Surveys","pages/research-surveys.html","docs"]]},
