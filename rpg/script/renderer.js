@@ -28,6 +28,7 @@ export class WorldRenderer {
     const cameraY=player.y-h/2;
     c.setTransform(this.dpr,0,0,this.dpr,0,0);
     c.fillStyle=world.id!=="outside"?"#292b32":"#355f55";c.fillRect(0,0,w,h);
+    if(world.balconyView)this.drawBalconyVista(c,world,player,w,h,time);
     c.save();c.translate(-cameraX,-cameraY);
     const x0=world.visualTile?Math.floor(cameraX/t)-1:Math.max(0,Math.floor(cameraX/t)-1),x1=world.visualTile?Math.ceil((cameraX+w)/t)+1:Math.min(world.width-1,Math.ceil((cameraX+w)/t)+1);
     const y0=world.visualTile?Math.floor(cameraY/t)-1:Math.max(0,Math.floor(cameraY/t)-1),y1=world.visualTile?Math.ceil((cameraY+h)/t)+1:Math.min(world.height-1,Math.ceil((cameraY+h)/t)+1);
@@ -198,6 +199,7 @@ export class WorldRenderer {
     if(world.id==="slime-dungeon"){const n=noise(x,y,1);c.fillStyle=tile==="#"?(n>.5?"#34464a":"#3c5050"):(n>.5?"#68786a":"#707e70");c.fillRect(px,py,t+.5,t+.5);if(tile==="#"){c.fillStyle="#273a3d";c.beginPath();c.moveTo(px,py+t*.2);c.lineTo(px+t*.4,py+t*.06);c.lineTo(px+t,py+t*.35);c.lineTo(px+t*.8,py+t*.8);c.lineTo(px+t*.15,py+t*.93);c.closePath();c.fill();line(c,px+t*.15,py+t*.3,px+t*.65,py+t*.18,"#526863",2);}else if(n>.65){ellipse(c,px+t*.35,py+t*.6,12,6,"#426b5155");ellipse(c,px+t*.4,py+t*.55,5,2,"#a5cf8b44");}return;}
     if(world.id==="rat-cellar"){c.fillStyle=tile==="#"?"#51473d":(x+y)%2?"#86725c":"#907a62";c.fillRect(px,py,t+.5,t+.5);if(tile==="#"){c.strokeStyle="#322c28";c.lineWidth=1.4;for(let k=0;k<3;k++){const yy=py+k*t/3;c.beginPath();c.moveTo(px,yy);c.lineTo(px+t,yy);c.stroke();c.beginPath();c.moveTo(px+(k%2?.3:.7)*t,yy);c.lineTo(px+(k%2?.3:.7)*t,yy+t/3);c.stroke();}if((x*7+y*11)%5===0){c.strokeStyle="#211e1b";c.lineWidth=2;c.beginPath();c.moveTo(px+t*.2,py);c.lineTo(px+t*.45,py+t*.3);c.lineTo(px+t*.35,py+t*.5);c.lineTo(px+t*.62,py+t);c.stroke();}}else if((x*13+y*7)%6===0){ellipse(c,px+t*.4,py+t*.65,9,4,"#5d514344");}return;}
     if(world.dungeon){c.fillStyle=tile==="#"?"#51473d":(x+y)%2?"#86725c":"#907a62";c.fillRect(px,py,t+.5,t+.5);return;}
+    if(world.balconyView){this.drawBalconyTile(c,world,px,py,t,tile,x,y);return;}
     if(!world.mine&&world.id!=="outside"&&world.id!=="expedition"){this.drawHouseTile(c,px,py,t,tile,x,y);return;}
     const mine=world.mine||world.id==="outside"&&(tile===":"||tile==="="||world.rockByTile?.[tile]&&(x>=0&&x<24&&y>=22&&y<46||world.mineSites?.some(m=>Math.abs(m.x-x)<=3&&Math.abs(m.y-y)<=3)));
     if(mine&&tile==="#"){c.fillStyle="#343138";c.fillRect(px,py,t+.5,t+.5);line(c,px+2,py+t-5,px+t-2,py+t-5,"#605852",4);return;}
@@ -291,6 +293,25 @@ export class WorldRenderer {
       for(let i=0;i<8;i++){let a=px+4+noise(x,y,i+3)*40,b=py+4+noise(x,y,i+18)*40;line(c,a,b,a+2,b-4,"#719d65",1.3);}
       if(noise(x,y,42)>.68){ellipse(c,px+15,py+31,3,3,"#f7da88");ellipse(c,px+15,py+31,1.2,1.2,"#dc9a59");}
     }
+  }
+  drawBalconyVista(c,scene,player,w,h,time){
+    const farm=scene.balconyView,t=farm.tileSize,scale=scene.estateFloor===3?.55:.72,origin=scene.balconyOrigin;
+    c.save();c.translate(w/2,h*.56);c.scale(scale,scale);c.translate(-origin.x*t,-(origin.y+5)*t);
+    const rx=Math.ceil(w/(2*t*scale))+2,ry=Math.ceil(h/(2*t*scale))+3,cx=Math.floor(origin.x),cy=Math.floor(origin.y+5);
+    for(let yy=cy-ry;yy<=cy+ry;yy++)for(let xx=cx-rx;xx<=cx+rx;xx++){
+      const tile=farm.visualTile?.(xx,yy)??farm.tiles[yy]?.[xx]??"G",ground=farm.rockByTile?.[tile]?farm.streamGroundTile?.(xx,yy)??"G":tile;
+      this.cachedGround(c,farm,xx,yy,t,ground,time);drawFarmTile(c,farm,xx,yy,t);
+      const tree=farm.treeByTile?.[tile],rock=farm.rockByTile?.[tile];if(tree)this.drawTree(c,tree,xx*t,yy*t,t,xx,yy);else if(rock)this.drawRock(c,rock,xx*t,yy*t,t,xx,yy);
+    }
+    for(const o of farm.estateObjects??[]){if(Math.abs(o.x-cx)>rx+8||Math.abs(o.y-cy)>ry+8)continue;drawEstateObject(c,o,t,b=>this.drawFarmhouse(c,b,t));}
+    for(const b of farm.buildings??[]){if(b.id==="player-house"||Math.abs(b.x-cx)>rx+8||Math.abs(b.y-cy)>ry+8)continue;this.drawFarmhouse(c,b,t);}
+    c.restore();c.fillStyle="#17364a20";c.fillRect(0,0,w,h);
+  }
+  drawBalconyTile(c,scene,x,y,t,tile,tx,ty){
+    if(ty===0){this.drawHouseTile(c,x,y,t,tile,tx,ty);return;}
+    c.fillStyle=(tx+ty)%2?"#b68d61":"#c49b6e";c.fillRect(x,y,t+.5,t+.5);
+    for(let k=1;k<4;k++)line(c,x+2,y+k*t/4,x+t-2,y+k*t/4,"#886749",1);
+    if(tile==="#"){const side=tx===0||tx===scene.width-1,xx=tx===0?x+5:x+t-5,yy=y+t-6;for(let k=0;k<3;k++){if(side)round(c,xx-3,y+k*t/3,6,12,2,"#e8c69b");else round(c,x+k*t/3+4,yy-23,7,25,2,"#e8c69b");}if(side)line(c,xx,y,xx,y+t,"#f0d2a7",7);else line(c,x,yy-23,x+t,yy-23,"#f0d2a7",7);}
   }
   drawHouseTile(c,x,y,t,tile,tx,ty){
     // Warm plank floor with a visible 10x10 grid, solid outer walls and a door.
@@ -400,7 +421,7 @@ export class WorldRenderer {
   drawFarmhouse(c,b,t) {
     const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
     const mid=x+w/2,base=y+h;
-    if(b.estateExterior?.floors>1){const count=b.estateExterior.floors-1;for(let i=count;i>=1;i--){const yy=y-i*34;round(c,x+12,yy,w-24,49,5,"#e5c39b");for(let k=0;k<3;k++){round(c,x+25+k*(w-65)/3,yy+9,25,24,3,"#806750");round(c,x+29+k*(w-65)/3,yy+13,17,16,2,"#f8e8b2");}if(b.estateExterior.balconies){round(c,x+6,yy+32,w-12,16,3,"#8e6848");for(let k=12;k<w-10;k+=12)line(c,x+k,yy+21,x+k,yy+42,"#cda975",3);line(c,x+6,yy+21,x+w-6,yy+21,"#e2b77e",4);}}}
+    if(b.estateExterior?.floors>1){this.drawEstateHouse(c,b,t);return;}
     const palette={barn:["#713c32","#af5945"],coop:["#94704a","#c49a62"],townhall:["#4a627b","#7194b1"],shop:["#a47747","#d3a05e"],blacksmith:["#414f5e","#6c8792"],forge:["#774238","#ae6650"],bank:["#526757","#8da587"],sawmill:["#654326","#b88650"],ikea:["#2458a1","#f0ce44"],stable:["#705442","#a17c52"]}[b.type]??["#7e5360","#b97278"];
     // A single building covers its full collision footprint; the doorway leads to the separate house interior.
     ellipse(c,mid,base-4,w*.52,16,"#345b4e55");
@@ -422,6 +443,29 @@ export class WorldRenderer {
     round(c,mid-29,base-5,58,10,3,"#baa18a");
     // Door nameplate aligns with the exterior portal.
     round(c,mid-60,y+52,120,17,4,"#8c674e");c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff0cf";c.fillText(b.label,mid,y+60.5);
+  }
+  drawEstateHouse(c,b,t){
+    const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t,base=y+h,mid=x+w/2,levels=Math.min(3,b.estateExterior.floors),story=t*.94;
+    const balconies=Array.isArray(b.estateExterior.balconies)?b.estateExterior.balconies:[];
+    ellipse(c,mid,base,w*.54,15,"#345b4e55");
+    const window=(xx,yy,ww,hh)=>{round(c,xx-3,yy-3,ww+6,hh+6,4,"#795a48");round(c,xx,yy,ww,hh,2,"#b6dbe2");line(c,xx+ww/2,yy,xx+ww/2,yy+hh,"#997558",2);line(c,xx,yy+hh/2,xx+ww,yy+hh/2,"#997558",2);round(c,xx-5,yy+hh+2,ww+10,5,2,"#99714b");};
+    for(let floor=1;floor<=levels;floor++){
+      const inset=(floor-1)*t*.48,xx=x+inset+7,ww=w-2*inset-14,yy=base-(floor-1)*story-(floor===1?t*1.65:t*.94),hh=floor===1?t*1.65:story;
+      const grad=c.createLinearGradient(xx,yy,xx+ww,yy+hh);grad.addColorStop(0,"#f0d5ad");grad.addColorStop(1,"#c49a71");round(c,xx,yy,ww,hh+3,5,grad);
+      for(let k=1;k<4;k++)line(c,xx+4,yy+hh*k/4,xx+ww-4,yy+hh*k/4,"#b58e6955",1);
+      round(c,xx-3,yy+hh-7,ww+6,9,3,"#99714f");if(floor===1){window(xx+ww*.15,yy+18,t*.55,t*.48);window(xx+ww*.72,yy+18,t*.55,t*.48);round(c,mid-t*.34,base-t*.9,t*.68,t*.82,5,"#426a64");round(c,mid-t*.26,base-t*.81,t*.52,t*.69,4,"#6b9a86");ellipse(c,mid+t*.16,base-t*.4,3,3,"#f4d69a");}else{
+       const attached=balconies.filter(q=>q.floor===floor),n=attached.length;
+       window(xx+ww*.13,yy+10,t*.52,t*.46);window(xx+ww*.73,yy+10,t*.52,t*.46);
+       if(n){const deckW=Math.min(ww-16,t*(1.9+.55*(n-1))),dx=mid-deckW/2,dy=yy+hh-8;round(c,mid-t*.3,yy+5,t*.6,hh-10,4,"#745b49");round(c,mid-t*.23,yy+10,t*.46,hh-18,3,"#b5d8d8");
+        for(const px of [dx+8,dx+deckW-8]){line(c,px,dy+11,px+(px<mid?10:-10),dy+story*.48,"#76543e",6);}
+        round(c,dx-4,dy-4,deckW+8,15,3,"#694c38");round(c,dx,dy-7,deckW,10,2,"#bc9267");for(let k=0;k<=deckW;k+=13)line(c,dx+k,dy-29,dx+k,dy-5,"#d2ab7e",4);line(c,dx-2,dy-29,dx+deckW+2,dy-29,"#f2d3a2",6);}
+      }
+    }
+    const inset=(levels-1)*t*.48,rx=x+inset, rw=w-2*inset,ry=base-(levels-1)*story-t*1.65;
+    c.beginPath();c.moveTo(rx-8,ry+9);c.lineTo(mid,ry-t*.85);c.lineTo(rx+rw+8,ry+9);c.closePath();c.fillStyle="#534954";c.fill();
+    c.beginPath();c.moveTo(rx+4,ry+3);c.lineTo(mid,ry-t*.72);c.lineTo(rx+rw-4,ry+3);c.closePath();c.fillStyle="#85717e";c.fill();
+    for(let i=1;i<5;i++){const f=i/5,yy=ry-t*.72*(1-f);line(c,mid-rw*.48*f,yy,mid+rw*.48*f,yy,"#655765",2);}
+    round(c,rx+rw*.75,ry-t*.62,17,28,2,"#a0806c");round(c,rx+rw*.75-3,ry-t*.65,23,6,2,"#675550");
   }
   drawPortalMarker(c,world,portal,p,time){
     const label=portal.label??"Exit",down=/down|enter/i.test(label),up=/up/i.test(label),color=up?"#ffd47c":down?"#86ceff":"#a1f0a6";

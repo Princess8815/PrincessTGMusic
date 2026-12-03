@@ -181,7 +181,7 @@ export function openEstateEdit(g){
  ctx.clearRect(0,0,el.width,el.height);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){const xx=origin.x+x,yy=origin.y+y,tile=world.visualTile?.(xx,yy)??world.tiles[yy]?.[xx];ctx.fillStyle=tile==="."?((x+y)%2?"#d1aa80":"#c79d72"):tile==="W"?"#5895b4":tile==="P"?"#d6bd8d":tile==="G"||tile==="L"?"#8fb875":"#62665b";ctx.fillRect(x*cell,y*cell,cell,cell);ctx.strokeStyle="#342f2822";ctx.strokeRect(x*cell,y*cell,cell,cell);}
  ctx.save();ctx.translate(-origin.x*cell,-origin.y*cell);
- if(roomChoice&&!PLANS[roomChoice].fixture){for(let yy=0;yy<height;yy++)for(let xx=0;xx<width;xx++){const q=wallCandidate(g,scene,xx,yy);if(q){ctx.fillStyle="#87ef9b55";ctx.fillRect(xx*cell,yy*cell,cell,cell);}}if(hover){const q=wallCandidate(g,scene,hover.x,hover.y);ctx.strokeStyle=q?"#b9ff92":"#ff6060";ctx.lineWidth=3;ctx.strokeRect(hover.x*cell+1,hover.y*cell+1,cell-2,cell-2);}}
+ if(roomChoice&&!PLANS[roomChoice].fixture){for(let yy=0;yy<height;yy++)for(let xx=0;xx<width;xx++){const q=wallCandidate(g,scene,xx,yy,roomChoice);if(q){ctx.fillStyle="#87ef9b55";ctx.fillRect(xx*cell,yy*cell,cell,cell);}}if(hover){const q=wallCandidate(g,scene,hover.x,hover.y,roomChoice);ctx.strokeStyle=q?"#b9ff92":"#ff6060";ctx.lineWidth=3;ctx.strokeRect(hover.x*cell+1,hover.y*cell+1,cell-2,cell-2);}}
  for(const o of (world.estateObjects??[]).filter(o=>o.building)){ctx.fillStyle="#98794e";ctx.fillRect(o.x*cell,o.y*cell,o.w*cell,o.h*cell);ctx.fillStyle="#fff4d8";ctx.font="12px sans-serif";ctx.fillText(PLANS[o.building.kind].name,o.x*cell+4,o.y*cell+16);}
  for(const f of c.furniture.filter(f=>f.scene===scene&&f.id!==move?.id).sort((a,b)=>Number(FURNITURE[b.kind].walkable)-Number(FURNITURE[a.kind].walkable)||a.y-b.y)){drawFurniture(ctx,FURNITURE[f.kind],f.x*cell,f.y*cell,cell,f.rotation??0);}
  if(chosen&&hover){const d=footprint(FURNITURE[chosen],rotation),ok=valid();ctx.save();ctx.globalAlpha=.65;drawFurniture(ctx,FURNITURE[chosen],hover.x*cell,hover.y*cell,cell,rotation);ctx.restore();ctx.strokeStyle=ok?"#b9ff92":"#ff6060";ctx.lineWidth=3;ctx.setLineDash([6,3]);ctx.strokeRect(hover.x*cell+1,hover.y*cell+1,d.w*cell-2,d.h*cell-2);ctx.setLineDash([]);}
@@ -234,7 +234,7 @@ function syncModularRooms(g){
  const rooms=c.buildings.filter(b=>b.roomScene&&PLANS[b.kind]&&!PLANS[b.kind].fixture&&percent(b)===100);
  const pending=[...rooms];for(let pass=0;pass<rooms.length+1&&pending.length;pass++){
  for(let i=pending.length-1;i>=0;i--){const b=pending[i],parent=w.interiors[b.parent];if(!parent)continue;const d=PLANS[b.kind],size=8,side=b.side??1,back=(side+2)%4;
- const scene={id:b.roomScene,name:d.name,tileSize:w.tileSize,width:size,height:size,tiles:Array.from({length:size},(_,y)=>y===0||y===size-1?"#".repeat(size):"#"+".".repeat(size-2)+"#"),objects:[],portals:[],buildings:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},items:w.items,regions:[{name:d.name,startY:0,endY:size}],estateRoom:b.kind,estateFloor:b.floor??1};
+ const scene={id:b.roomScene,name:d.name,tileSize:w.tileSize,width:size,height:size,tiles:Array.from({length:size},(_,y)=>y===0||y===size-1?"#".repeat(size):"#"+".".repeat(size-2)+"#"),objects:[],portals:[],buildings:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},items:w.items,regions:[{name:d.name,startY:0,endY:size}],estateRoom:b.kind,estateFloor:b.floor??1,...(b.kind==="balcony"?{balconyView:w,balconyOrigin:{x:w.houseReturn.x,y:w.houseReturn.y},elevation:(b.floor??2)-1}: {})};
  const from=approachPoint(parent,b),to=innerSocket(scene,back),door=doorPoint(parent,b),returnDoor=wallSocket(scene,back);knockOut(parent,door);knockOut(scene,returnDoor);scene.spawn=to;parent.portals.push({...door,target:scene.id,arrival:to,label:"Enter "+d.name,estatePortal:true});scene.portals.push({...returnDoor,target:parent.id,arrival:from,label:"Return to "+parent.name,estatePortal:true});w.interiors[scene.id]=scene;pending.splice(i,1);
  }}
  for(const scene of [house,...Object.values(w.interiors).filter(v=>v.estateRoom)]){
@@ -242,12 +242,12 @@ function syncModularRooms(g){
  for(const b of c.buildings.filter(b=>b.parent===scene.id&&!b.retiredLegacy&&PLANS[b.kind]?.fixture)){scene.estateObjects.push(percent(b)===100?{...rect(b,PLANS[b.kind]),fixture:b}:{...rect(b,PLANS[b.kind]),building:b,indoor:true});}
  scene.modularConstructionSites=c.buildings.filter(b=>b.parent===scene.id&&b.roomScene&&!b.retiredLegacy&&percent(b)<100).map(b=>({...doorPoint(scene,b),w:1,h:1,building:b,indoor:true,entrance:true}));
  }
- w.estateExterior={floors:Math.max(1,...rooms.map(b=>b.floor??1)),rooms:rooms.length,balconies:rooms.filter(b=>b.kind==="balcony").length};const exterior=w.buildings.find(b=>b.id==="player-house");if(exterior)exterior.estateExterior=w.estateExterior;
+ w.estateExterior={floors:Math.max(1,...rooms.map(b=>b.floor??1)),rooms:rooms.length,balconies:rooms.filter(b=>b.kind==="balcony").map(b=>({floor:b.floor??2,side:b.side??2,doorX:b.doorX??4}))};const exterior=w.buildings.find(b=>b.id==="player-house");if(exterior)exterior.estateExterior=w.estateExterior;
 }
-function wallCandidate(g,sceneId,x,y){
+function wallCandidate(g,sceneId,x,y,kind=null){
  const scene=g.world.interiors[sceneId],c=g.featureState.construction;if(!scene||scene.tiles[y]?.[x]!=="#")return null;
  const side=y===0&&x>0&&x<scene.width-1?0:x===scene.width-1&&y>0&&y<scene.height-1?1:y===scene.height-1&&x>0&&x<scene.width-1?2:x===0&&y>0&&y<scene.height-1?3:-1;
- if(side<0)return null;const v=[[0,1],[-1,0],[0,-1],[1,0]][side],p={x:x+v[0],y:y+v[1]};
+ if(side<0||kind==="balcony"&&side!==2||scene.estateRoom==="balcony")return null;const v=[[0,1],[-1,0],[0,-1],[1,0]][side],p={x:x+v[0],y:y+v[1]};
  if(scene.tiles[p.y]?.[p.x]!=="."||constructionBlocked(scene,p.x,p.y)||scene.objects.some(o=>!o.collected&&Math.floor(o.x)===p.x&&Math.floor(o.y)===p.y)||scene.portals.some(o=>Math.hypot(o.x-x,o.y-y)<1.5||Math.hypot(o.x-p.x,o.y-p.y)<1))return null;
  if(c.buildings.some(b=>b.parent===sceneId&&b.roomScene&&!b.retiredLegacy&&(()=>{const q=doorPoint(scene,b);return q.x===x&&q.y===y;})()))return null;
  return {side,p};
@@ -257,15 +257,15 @@ function reserveRoomAt(g,sceneId,id,x,y){
  if(!d||!scene||!canBuild(g,d)||c.buildings.length>=150||(!d.room&&!d.fixture)||id==="balcony"&&floor<2||id==="secondfloor"&&floor!==1||id==="thirdfloor"&&floor!==2)return false;
  const used=Object.fromEntries(Object.keys(d.materials).map(k=>[k,0])),uid=crypto.randomUUID();
  if(d.fixture){if(d.requires!==parent?.kind||!siteClear(g,sceneId,x,y,d))return false;c.buildings.push({id:uid,kind:id,parent:sceneId,x,y,used});}
- else {const q=wallCandidate(g,sceneId,x,y);if(!q)return false;c.buildings.push({id:uid,kind:id,parent:sceneId,roomScene:"estate-"+uid,modularV2:true,side:q.side,rotation:q.side,floor:id==="secondfloor"?2:id==="thirdfloor"?3:floor,x:q.p.x,y:q.p.y,doorX:x,doorY:y,used});}
+ else {const q=wallCandidate(g,sceneId,x,y,id);if(!q)return false;c.buildings.push({id:uid,kind:id,parent:sceneId,roomScene:"estate-"+uid,modularV2:true,side:q.side,rotation:q.side,floor:id==="secondfloor"?2:id==="thirdfloor"?3:floor,x:q.p.x,y:q.p.y,doorX:x,doorY:y,used});}
  return true;
 }
 function renderRoomOptions(g,root,sceneId,redraw,selected,choose){
  const c=g.featureState.construction,parent=c.buildings.find(b=>b.roomScene===sceneId),floor=parent?.floor??1;
  const details=document.createElement("details");details.open=!!selected;details.append(text("summary","Construct rooms and fixtures"));const select=document.createElement("select");
- for(const [id,d] of Object.entries(PLANS)){if(!d.room&&!d.fixture)continue;if(d.fixture&&d.requires!==parent?.kind)continue;if(id==="balcony"&&floor<2||id==="secondfloor"&&floor!==1||id==="thirdfloor"&&floor!==2)continue;const o=document.createElement("option");o.value=id;o.textContent=d.name+" · Lv "+d.level;select.append(o);}
+ for(const [id,d] of Object.entries(PLANS)){if(!d.room&&!d.fixture)continue;if(g.world.interiors[sceneId]?.estateRoom==="balcony"&&!d.fixture)continue;if(d.fixture&&d.requires!==parent?.kind)continue;if(id==="balcony"&&floor<2||id==="secondfloor"&&floor!==1||id==="thirdfloor"&&floor!==2)continue;const o=document.createElement("option");o.value=id;o.textContent=d.name+" · Lv "+d.level;select.append(o);}
  if(selected)select.value=selected;
  const description=text("p",""),reserve=button("Choose entrance / placement",()=>choose(select.value));
- const update=()=>{const d=PLANS[select.value];if(!d)return;description.textContent=detail(g,d);reserve.disabled=!canBuild(g,d);};select.onchange=update;details.append(select,description,reserve);update();root.append(details);
+ const update=()=>{const d=PLANS[select.value];if(!d)return;description.textContent=detail(g,d)+(select.value==="balcony"?" · Farm-facing south wall only":"");reserve.disabled=!canBuild(g,d);};select.onchange=update;details.append(select,description,reserve);update();root.append(details);
  for(const b of c.buildings.filter(b=>b.parent===sceneId&&!b.retiredLegacy&&percent(b)<100))root.append(text("p",PLANS[b.kind].name+" · "+percent(b)+"% · "+detail(g,PLANS[b.kind],b)));
 }
