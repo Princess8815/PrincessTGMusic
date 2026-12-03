@@ -22,14 +22,15 @@
       </section>
     </div>
     <section id="js-playground-card" class="js-card" aria-labelledby="js-playground-title">
-      <h2 id="js-playground-title">Coding playground</h2><p>Write your HTML, CSS and JavaScript separately. Your code runs only inside the sandboxed preview, not on PrincessTG Creations. Code stays in your browser; external resources and network APIs are disabled. Put scripts in the JavaScript editor. Running or stopping replaces the preview.</p>
+      <h2 id="js-playground-title">Coding playground</h2><p id="js-playground-task" class="js-task"></p><p>Write your HTML, CSS and JavaScript separately. Your code runs only inside the sandboxed preview, not on PrincessTG Creations. Code stays in your browser; external resources and network APIs are disabled. Put scripts in the JavaScript editor. Running or stopping replaces the preview.</p>
       <div class="js-editors">
         <label>HTML<textarea id="js-html" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="HTML editor"></textarea></label>
         <label>CSS<textarea id="js-css" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="CSS editor"></textarea></label>
         <label>JavaScript<textarea id="js-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="JavaScript editor"></textarea></label>
       </div>
       <div class="js-actions"><button id="js-run" type="button">Run code</button><button id="js-stop" type="button">Stop / clear preview</button><button id="js-clear" type="button">Clear editors</button><button id="js-check-practice" type="button" hidden>Check practice code</button><button id="js-test-project" type="button" hidden>Test and submit calculator</button></div>
-      <div id="js-preview" class="js-preview"></div><h3>Console</h3><pre id="js-console" aria-live="polite"></pre>
+      <p id="js-playground-feedback" role="status" aria-live="polite"></p>
+      <div id="js-preview" class="js-preview"></div><h3>Console</h3><pre id="js-console" aria-live="polite"></pre><button id="js-back-to-questions" type="button">Return to practice questions</button>
     </section>
     <section id="js-graduation" class="js-card" hidden><h2>Congratulations, graduate!</h2><p id="js-grade"></p><a href="profile.html#tab-collections">View your Associate’s diploma in Collections</a></section>
   </main>
