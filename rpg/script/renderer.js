@@ -399,6 +399,7 @@ export class WorldRenderer {
   drawFarmhouse(c,b,t) {
     const x=b.x*t,y=b.y*t,w=b.width*t,h=b.height*t;
     const mid=x+w/2,base=y+h;
+    if(b.estateExterior?.floors>1){const count=b.estateExterior.floors-1;for(let i=count;i>=1;i--){const yy=y-i*34;round(c,x+12,yy,w-24,49,5,"#e5c39b");for(let k=0;k<3;k++){round(c,x+25+k*(w-65)/3,yy+9,25,24,3,"#806750");round(c,x+29+k*(w-65)/3,yy+13,17,16,2,"#f8e8b2");}if(b.estateExterior.balconies){round(c,x+6,yy+32,w-12,16,3,"#8e6848");for(let k=12;k<w-10;k+=12)line(c,x+k,yy+21,x+k,yy+42,"#cda975",3);line(c,x+6,yy+21,x+w-6,yy+21,"#e2b77e",4);}}}
     const palette={barn:["#713c32","#af5945"],coop:["#94704a","#c49a62"],townhall:["#4a627b","#7194b1"],shop:["#a47747","#d3a05e"],blacksmith:["#414f5e","#6c8792"],forge:["#774238","#ae6650"],bank:["#526757","#8da587"],sawmill:["#654326","#b88650"],ikea:["#2458a1","#f0ce44"],stable:["#705442","#a17c52"]}[b.type]??["#7e5360","#b97278"];
     // A single building covers its full collision footprint; the doorway leads to the separate house interior.
     ellipse(c,mid,base-4,w*.52,16,"#345b4e55");

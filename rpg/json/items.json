@@ -5122,5 +5122,14 @@
     "maxStack": 9999,
     "source": "Blacksmith",
     "status": "Available"
+  },
+  "sprinkler": {
+    "name": "Iron Sprinkler",
+    "category": "Material",
+    "icon": "💧",
+    "maxStack": 99,
+    "source": "Blacksmith",
+    "status": "Available",
+    "sellPrice": 20
   }
 }

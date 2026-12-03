@@ -64,6 +64,8 @@ function farmWeatherRegion(world){
 export function advanceFarm(g){
  const now=g.clock.minutes,day=farmDay(now),last=g.farmLastDay??day,plots=Object.values(g.world.farmPlots??{});
  const previous=Math.min(now,g.farmWeatherMinute??now);
+ const sprinklers=(g.featureState?.construction?.furniture??[]).filter(f=>f.kind==="f48"&&f.scene==="outside");
+ const irrigated=new Set();for(const f of sprinklers)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)irrigated.add(key(f.x+dx,f.y+dy));
  if(day<=last&&g.farmWeatherMinute===now)return;
  const region=farmWeatherRegion(g.world);
  // Process rain that actually occurred, even when the character was elsewhere
@@ -71,16 +73,17 @@ export function advanceFarm(g){
  for(let n=Math.max(last,day-366);n<day;n++){
   const rained=rainBetween(region,Math.max(previous,n*1440+360),(n+1)*1440+359);
   const season=calendarAt((n+1)*1440+360).season;
-  for(const p of plots){
+  for(const [k,p] of Object.entries(g.world.farmPlots??{})){
    if(!p.crop||p.dead)continue;const d=cropDefs(g.world)[p.crop];
    if(!d.seasons.includes(season)){p.dead=true;continue;}
-   if((p.watered===n||rained)&&p.growth<d.days)p.growth++;
+   if((p.watered===n||rained||irrigated.has(k))&&p.growth<d.days)p.growth++;
   }
  }
  if(rainBetween(region,Math.max(previous,day*1440+360),now)){
   let watered=0;for(const p of plots){if(!p.dead&&p.watered!==day){p.watered=day;watered++;}}
   if(watered)g.notify?.("Rain watered your farm.");
  }
+ for(const k of irrigated){const p=g.world.farmPlots?.[k];if(p&&!p.dead)p.watered=day;}
  g.farmLastDay=day;g.farmWeatherMinute=now;
 }
 function waterNewPlotsInRain(g){

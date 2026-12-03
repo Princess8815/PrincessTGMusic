@@ -3392,5 +3392,22 @@
     ],
     "quantity": 15,
     "requires": []
+  },
+  "sprinkler": {
+    "skill": "smithing",
+    "level": 15,
+    "xp": 35,
+    "ingredients": [
+      {
+        "id": "iron_bar",
+        "quantity": 5
+      },
+      {
+        "id": "iron_nails",
+        "quantity": 10
+      }
+    ],
+    "quantity": 1,
+    "requires": []
   }
 }
