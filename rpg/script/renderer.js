@@ -35,7 +35,7 @@ export class WorldRenderer {
     const visible=(x,y,pad=t*3)=>x>=cameraX-pad&&x<=cameraX+w+pad&&y>=cameraY-pad&&y<=cameraY+h+pad;
     const visibleRect=o=>o.x*t<=cameraX+w+3*t&&(o.x+(o.width??1))*t>=cameraX-3*t&&o.y*t<=cameraY+h+3*t&&(o.y+(o.height??1))*t>=cameraY-3*t;
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; this.cachedGround(c,world,x,y,t,tile,time);drawFarmTile(c,world,x,y,t);
+      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);drawFarmTile(c,world,x,y,t);
       const tree=world.treeByTile?.[tile];
       const rock=world.rockByTile?.[tile];
       if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
@@ -181,7 +181,7 @@ export class WorldRenderer {
   }
   cachedGround(c,world,x,y,t,tile,time){
     if(world.id!=="outside"&&world.id!=="expedition"){this.drawGround(c,world,x,y,t,tile,time);return;}
-    const get=(a,b)=>world.visualTile?.(a,b)??world.tiles[b]?.[a];
+    const get=(a,b)=>{const v=world.visualTile?.(a,b)??world.tiles[b]?.[a];return world.id==="outside"&&world.rockByTile?.[v]?world.streamGroundTile?.(a,b)??"G":v;};
     const key=[x,y,t,tile,get(x-1,y),get(x+1,y),get(x,y-1),get(x,y+1)].join(":");
     let image=this.groundCache.get(key);
     if(!image){image=document.createElement("canvas");image.width=image.height=t;const g=image.getContext("2d");g.translate(-x*t,-y*t);this.drawGround(g,world,x,y,t,tile,0);if(this.groundCache.size>=4096)this.groundCache.clear();this.groundCache.set(key,image);}
@@ -202,7 +202,7 @@ export class WorldRenderer {
     if(mine&&tile==="#"){c.fillStyle="#343138";c.fillRect(px,py,t+.5,t+.5);line(c,px+2,py+t-5,px+t-2,py+t-5,"#605852",4);return;}
     if(mine){c.fillStyle=noise(x,y,1)>.5?"#726b61":"#797164";c.fillRect(px,py,t+.5,t+.5);for(let i=0;i<5;i++)ellipse(c,px+noise(x,y,i+2)*t,py+noise(x,y,i+8)*t,3,1.5,"#514c45");if(tile==="="){const horizontal=(world.visualTile?.(x-1,y)??world.tiles[y]?.[x-1])==="="||(world.visualTile?.(x+1,y)??world.tiles[y]?.[x+1])==="=";c.save();c.translate(px+t/2,py+t/2);if(!horizontal)c.rotate(Math.PI/2);for(let k=-20;k<24;k+=12)line(c,k,-13,k,13,"#493b30",5);for(const k of [-9,9])line(c,-t/2,k,t/2,k,"#a6a49e",3);c.restore();}return;}
     c.fillStyle=COLORS[tile]||COLORS.G;c.fillRect(px,py,t+.5,t+.5);
-    const ground=(a,b)=>world.visualTile?.(a,b)??world.tiles[b]?.[a];
+    const ground=(a,b)=>{const v=world.visualTile?.(a,b)??world.tiles[b]?.[a];return world.id==="outside"&&world.rockByTile?.[v]?world.streamGroundTile?.(a,b)??"G":v;};
     // Feather terrain transitions into neighbouring tiles with a wavy, translucent edge.
     const base=COLORS[tile]||COLORS.G;
     if(!["B","F","H","|","?","!"].includes(tile))for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
