@@ -105,14 +105,14 @@ export function planEscapeLadders(w,height,seeds){
  const terrain=(x,z)=>w.streamGroundTile?.(Math.floor(x),Math.floor(z))??w.visualTile?.(Math.floor(x),Math.floor(z));
  const clear=(x,z,member)=>{
   if(blocked.has(terrain(x,z))||w.waterModel?.sample(x,z)?.edge>=-.05)return false;
-  if(w.areaAt?.(Math.floor(x),Math.floor(z))?.memberOnly!==member)return false;
+  if(Boolean(w.areaAt?.(Math.floor(x),Math.floor(z))?.memberOnly)!==member)return false;
   if(w.buildings?.some(b=>x>=b.x-.35&&x<=b.x+(b.width??1)+.35&&z>=b.y-.35&&z<=b.y+(b.height??1)+.35))return false;
   if(w.farmTerrain?.has(Math.floor(x)+","+Math.floor(z))||w.combatTerrain?.has(Math.floor(x)+","+Math.floor(z)))return false;
   return true;
  };
  for(const [sx,sz] of seeds){
   if(result.some(l=>Math.hypot(l.x-sx,l.z-sz)<7))continue;
-  const member=w.areaAt?.(Math.floor(sx),Math.floor(sz))?.memberOnly;
+  const member=Boolean(w.areaAt?.(Math.floor(sx),Math.floor(sz))?.memberOnly);
   const points=[];
   for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
    const x=sx+i,z=sz+j;
