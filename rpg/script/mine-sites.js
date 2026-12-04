@@ -26,7 +26,7 @@ export function mineCell(layout,x,y){
 }
 
 export function undergroundMine(w,site,x,y,original=null){
- const root="ore-mine-"+site.name.toLowerCase().replace(/[^a-z]+/g,"-"),groups=site.floors??[site.ores];
+ const root="ore-mine-"+(site.id?String(site.id).toLowerCase().replace(/[^a-z0-9-]/g,"-"):site.name.toLowerCase().replace(/[^a-z]+/g,"-")),groups=site.floors??[site.ores];
  const ids=groups.map((_,i)=>root+"-"+(i+1));
  for(let i=0;i<groups.length;i++){
   const width=24,height=24,grid=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||y===0||x===23||y===23?"#":":"));
