@@ -4,7 +4,8 @@ import {readFileSync} from "node:fs";
 import {SPRING,headwaterContour,installWillowfinHeadwaters,willowfinHeadwaterWater,drawWillowfinSpring} from "../rpg/script/willowfin-headwaters.js";
 import {willowfinCrossingWater} from "../rpg/script/willowfin-crossing.js";
 import {createWaterField,waterMeshData} from "../rpg/script/water-system-3d.js";
-import {groundHeight,walkHeight,baseGroundHeight} from "../rpg/script/landscape-3d.js";
+import {bridgeTileModel,headwaterBridgeApproach} from "../rpg/script/bridge-3d.js";
+import {groundHeight,walkHeight,baseGroundHeight,slopeAt} from "../rpg/script/landscape-3d.js";
 import {createMoonmereReservoir} from "../rpg/script/moonmere-reservoir.js";
 const read=name=>JSON.parse(readFileSync(new URL("../rpg/json/maps/"+name+".json",import.meta.url),"utf8"));
 function fixture(){
@@ -50,4 +51,28 @@ test("spring stones are grounded and no higher water step returns immediately af
  for(let z=34;z<=41;z+=.25){const s=native.sample(44.5,z);if(s?.edge>0){assert.ok(s.height<=prev+.10,"uphill step at "+z);prev=s.height;}}
  const rows=[];drawWillowfinSpring((...a)=>rows.push(a),(x,z)=>groundHeight(w,x,z));
  assert.equal(rows.length,9);assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
+});
+
+test("both northern bridges overlap the intact road and keep the original river channel open",()=>{
+ const w=fixture();assert.ok(installWillowfinHeadwaters(w));field(w);
+ const raw=(x,z)=>baseGroundHeight(w,x,z),ground=(x,z)=>groundHeight(w,x,z),walk=(x,z)=>walkHeight(w,x,z);
+ for(const z of [11,20]){
+  const xs=Array.from({length:12},(_,i)=>42+i).filter(x=>w.visualTile(x,z)==="B");
+  const first=xs[0],last=xs.at(-1)+1,v=z+.5,rows=[];
+  for(const x of xs)bridgeTileModel((...a)=>rows.push(a),w,x,z,raw,ground);
+  const planks=rows.filter(a=>a[0]==="box"&&a[7]===1.005);
+  for(let x=first-1.49;x<last+1.49;x+=.025){
+   assert.ok(planks.some(a=>Math.abs(a[2]-x)<=a[5]/2),"missing decking at "+x+","+z);
+   assert.ok(slopeAt(walk,x,v).grade<.55);
+   assert.ok(walk(x,v)>=ground(x,v)-.01);
+  }
+  for(const x of [first-1.5,last+1.5]){
+   assert.ok(Math.abs(walk(x,v)-ground(x,v))<.025);
+   assert.equal(w.visualTile(Math.floor(x),z),"P");
+  }
+  for(const x of [first-.15,last+.15])assert.ok(headwaterBridgeApproach(w,x,v,ground,raw)!==null);
+  const s=w.waterModel.sample((first+last)/2,v);
+  assert.ok(ground((first+last)/2,v)<s.height-.04);
+  assert.ok(walk((first+last)/2,v)>s.height+.65);
+ }
 });
