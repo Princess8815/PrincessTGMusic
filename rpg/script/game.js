@@ -25,6 +25,7 @@ import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
 import {wateringCanSource} from "./watering-can-art.js";
 import {Guides} from "./guides.js";
 import {sleepTransition} from "./day-transition.js";
+import {slimeBurrowPrompt} from "./dungeon-approach.js";
 import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
 import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js";
 import {nearbyWater} from "./geography.js";
@@ -493,7 +494,7 @@ export class VillageGame {
     if(opening)this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):"E · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
-    else if(portal?.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))this.prompt.hidden=true;
+    else if(portal?.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.combat.hostile())this.prompt.hidden=true;else this.prompt.textContent="E · "+slimeBurrowPrompt(this.player);}
     else if(portal&&!portalMembershipAllowed(this.world,this.player,portal))this.prompt.textContent="Members only · Mine";
     else if(portal?.estatePortal){this.prompt.textContent="Walk through · "+portal.label;this.prompt.hidden=false;}
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
