@@ -19,25 +19,26 @@ export function exteriorLayout(world,b,ground){
  }
  if(!door)return {x,z,base,supports,door:null};
  const half=Math.min(.78,Math.max(.48,width*.23)),landingStart=front-.04,landingEnd=front+.68;
- // Search a clear front approach. A steep hillside must not silently
- // turn a raised entrance into a porch with no stairs.
+ // A porch is a local entrance, not a route to the foot of a hill.
+ // End the steps on the hillside immediately in front of the building.
  const raised=Math.max(base-ground(x,landingEnd),base-ground(x,front+.1))>.10;
- let best=null,preferred=null;
- const clear=(a,c)=>{const t=world.visualTile?.(Math.floor(a),Math.floor(c))??world.tiles?.[Math.floor(c)]?.[Math.floor(a)];return t!=null&&!["W","#","H","F","|","!","J","b"].includes(t)&&!(world.buildings??[]).some(o=>o!==b&&a>=o.x&&a<o.x+(o.width??1)&&c>=o.y&&c<o.y+(o.height??1));};
- // Sample at short intervals so a stair cannot jump over a blocked tile.
- for(let run=.15;run<=9.001;run+=.15){
-  const end=landingEnd+run;
+ if(!raised)return {x,z,base,supports,door,porch:null};
+ let approach=null;
+ const clear=(a,c)=>{const tx=Math.floor(a),tz=Math.floor(c),t=world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];return t!=null&&!["W","#","H","F","|","!","J","b"].includes(t)&&!world.farmPlots?.[tx+","+tz]&&!(world.buildings??[]).some(o=>o!==b&&a>=o.x&&a<o.x+(o.width??1)&&c>=o.y&&c<o.y+(o.height??1));};
+ // Never chase a gentle grade farther down the mountain. A maximum
+ // one-tile flight and six treads keep the entrance compact.
+ for(let i=1;i<=6;i++){
+  const run=i*.15,end=landingEnd+run;
   if(![x-half*.85,x,x+half*.85].every(a=>clear(a,end)))break;
   const endHeight=ground(x,end),rise=base-endHeight;
-  if(rise<=.10||run<.45)continue;
-  const grade=rise/run;
-  const q={end,endHeight,rise,grade};
-  if(!best||grade<best.grade)best=q;
-  if(grade<=.58){preferred=q;break;}
+  if(rise<=.10){break;}
+  if(i<2)continue;
+  const steps=Math.min(6,Math.max(2,Math.ceil(rise/.20)));
+  approach={end,endHeight,rise,steps};
+  if(run/steps>=.14)break;
  }
- const approach=preferred??best,stairs=!!approach;
- if(!raised&&!stairs)return {x,z,base,supports,door,porch:null};
- return {x,z,base,supports,door,porch:{x,half,front:landingStart,landingEnd,end:stairs?approach.end:landingEnd,base,endHeight:stairs?approach.endHeight:base,stairs,steps:stairs?Math.max(2,Math.ceil(approach.rise/.15)):0}};
+ const stairs=!!approach;
+ return {x,z,base,supports,door,porch:{x,half,front:landingStart,landingEnd,end:stairs?approach.end:landingEnd,base,endHeight:stairs?approach.endHeight:base,stairs,steps:stairs?approach.steps:0}};
 }
 export function exteriorLayouts(world,ground){
  if(world.id!=="outside")return [];
@@ -51,7 +52,7 @@ export function entranceSurface(world,x,z,ground){
  if(world.id!=="outside")return ground(x,z);
  const h=ground(x,z);
  // Fast rejection before computing/caching plans for a scene.
- if(!(world.buildings??[]).some(b=>Math.abs(x-(b.x+(b.width??1)/2))<=1.05&&z>=b.y+(b.height??1)-.06&&z<=b.y+(b.height??1)+10))return h;
+ if(!(world.buildings??[]).some(b=>Math.abs(x-(b.x+(b.width??1)/2))<=1.05&&z>=b.y+(b.height??1)-.06&&z<=b.y+(b.height??1)+2))return h;
  for(const layout of exteriorLayouts(world,ground)){
   const p=layout.porch;if(!p||Math.abs(x-p.x)>p.half||z<p.front||z>p.end)continue;
   const y=z<=p.landingEnd?p.base:mix(p.base,p.endHeight,clamp((z-p.landingEnd)/(p.end-p.landingEnd)));
@@ -61,7 +62,7 @@ export function entranceSurface(world,x,z,ground){
 }
 // Only the interior of a real staircase receives assisted climbing.
 export function stairGrade(world,x,z,ground){
- if(world.id!=="outside"||!(world.buildings??[]).some(b=>Math.abs(x-(b.x+(b.width??1)/2))<1&&z>=b.y+(b.height??1)-.06&&z<=b.y+(b.height??1)+10))return null;
+ if(world.id!=="outside"||!(world.buildings??[]).some(b=>Math.abs(x-(b.x+(b.width??1)/2))<1&&z>=b.y+(b.height??1)-.06&&z<=b.y+(b.height??1)+2))return null;
  for(const {porch:p} of exteriorLayouts(world,ground)){
   if(p?.stairs&&Math.abs(x-p.x)<=Math.max(.20,p.half-.24)&&z>=p.landingEnd-.18&&z<=p.end+.18)return (p.base-p.endHeight)/(p.end-p.landingEnd);
  }
