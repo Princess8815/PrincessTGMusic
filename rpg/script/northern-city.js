@@ -4,7 +4,7 @@ export function cityTile(x,y){
  const dx=x-CITY.x,dy=y-CITY.y;
  if(Math.abs(dx)<=1&&dy>=12&&dy<=36)return "P";
  if(Math.abs(dx)>11||Math.abs(dy)>11)return null;
- if((Math.abs(dx)===11||Math.abs(dy)===11)&&Math.abs(dx)>1&&Math.abs(dy)>1)return "|";
+ if(Math.abs(dx)===11||Math.abs(dy)===11)return "G"; // Open city perimeter, no stone cube wall.
  for(const [a,b,w,h] of [[-9,-8,5,4],[5,-8,5,4],[-9,3,5,4],[5,3,5,4]])if(dx>=a&&dx<a+w&&dy>=b&&dy<b+h)return "F";
  return "P";
 }
