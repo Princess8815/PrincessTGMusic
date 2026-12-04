@@ -35,14 +35,26 @@ export const VISIBLE_GEAR=["head","chest","legs","boots","gloves","offhand","amm
 const metals={tin:[0xb0bbc1,0xe0e8e9,0x6c7a83],copper:[0xb66e48,0xe4a77d,0x754632],bronze:[0xa47b42,0xd8af68,0x6e5031],iron:[0x65717c,0xa6b2bc,0x424d58],zinc:[0xa9bac4,0xd5e5e9,0x71848c],steel:[0x879ba9,0xd4e2e9,0x4f6374],brass:[0xc3a24e,0xf0d584,0x8b6e30],nickel:[0x99a39c,0xc9d4cc,0x616e66],stainless_steel:[0xc0ccd0,0xe6f2f4,0x788b91],platinum:[0xc8c3da,0xf4efff,0x878198],titanium:[0x647d95,0xa6c4d6,0x40546c],mithril:[0x5788bd,0x9ad5f5,0x345b91],adamantite:[0x488e70,0x8cd6ac,0x285c49],runite:[0x5172bc,0x8aa8f2,0x303e80],axolotlite:[0xcc76a9,0xffbfe2,0x844975],leather:[0x95663f,0xc89969,0x59402d],dragon:[0xb33d49,0xf07f68,0x742735],gold:[0xd4aa4b,0xffdf84,0x91652a]};
 export function gearPalette(id){const key=String(id??"").toLowerCase().replace(/ /g,"_");return metals[Object.keys(metals).sort((a,b)=>b.length-a.length).find(k=>key===k||key.startsWith(k+"_"))]??[0x8b8794,0xc7c1d2,0x5b5967];}
 export function equippedVisuals(equipment){return Object.fromEntries(VISIBLE_GEAR.flatMap(slot=>{const id=equipment?.get?.(slot)?.id,item=equipment?.item?.(slot);return id&&item?[[slot,{id,name:item.name}]]:[];}));}
+export function gearStyle(gear){const key=(String(gear?.id??"")+" "+String(gear?.name??"")).toLowerCase();return /leather|hide/.test(key)?"leather":/cloth|robe|linen|hood/.test(key)?"cloth":"metal";}
 export function armorModel(piece,gear,firstPerson=false){
- const emit=(slot,fn)=>{if(!gear?.[slot])return;const [c,edge,dark]=gearPalette(gear[slot].id);fn(c,edge,dark);};
- if(firstPerson){emit("gloves",(c,e,d)=>{piece("box",c,0,-.09,.075,.22,.22,.19);piece("box",e,0,.015,.075,.23,.055,.20);});return;}
- emit("head",(c,e,d)=>{piece("ball",c,0,.91,-.015,.71,.36,.55);piece("box",e,0,.9,.26,.52,.08,.065);piece("box",d,0,1.075,-.015,.055,.04,.40);for(const s of [-1,1])piece("box",c,s*.29,.79,.17,.07,.17,.13);});
- emit("chest",(c,e,d)=>{piece("ball",c,0,.43,0,.50,.58,.43);piece("box",e,0,.45,.235,.32,.31,.05);piece("box",d,0,.23,.07,.48,.075,.36);for(const s of [-1,1])piece("ball",c,s*.29,.55,.06,.23,.20,.22);});
- emit("legs",(c,e,d)=>{piece("box",d,0,.235,.015,.38,.15,.27);for(const s of [-1,1]){piece("ball",c,s*.17,.22,.055,.21,.24,.27);piece("box",e,s*.17,.22,.19,.14,.095,.04);}});
- emit("boots",(c,e,d)=>{for(const s of [-1,1]){piece("ball",c,s*.23,.12,.11,.22,.20,.32);piece("box",d,s*.23,.045,.11,.22,.055,.30);piece("box",e,s*.23,.19,.12,.17,.055,.22);}});
- emit("gloves",(c,e,d)=>{for(const s of [-1,1]){piece("ball",c,s*.31,.30,.095,.19,.20,.19);piece("box",e,s*.29,.39,.10,.19,.07,.18);}});
- emit("offhand",(c,e,d)=>{piece("box",d,-.42,.40,.25,.34,.48,.10,0,-.12);piece("box",c,-.42,.40,.31,.30,.44,.045,0,-.12);piece("ball",e,-.42,.40,.35,.14,.14,.08);});
- emit("ammo",(c,e,d)=>{piece("cylinder",0x77563d,.21,.52,-.25,.13,.43,.13,0,-.35);for(let i=0;i<3;i++){piece("cylinder",0x94744d,.16+i*.05,.79,-.25,.022,.28,.022,0,-.35);piece("cone",e,.16+i*.05,.94,-.25,.065,.10,.065);}});
+ const emit=(slot,fn)=>{if(!gear?.[slot])return;const [c,e,d]=gearPalette(gear[slot].id),finish=gearStyle(gear[slot]);const p=(part,type,color,x,y,z,w,h,depth,ry=0,rz=0)=>piece(type,color,x,y,z,w,h,depth,ry,rz,part,finish);fn(p,c,e,d,finish);};
+ if(firstPerson){emit("gloves",(p,c,e)=>{p("body","ball",c,0,-.09,.075,.22,.23,.20);p("body","cylinder",e,0,.015,.075,.23,.075,.23);});return;}
+ emit("head",(p,c,e,d,f)=>{
+  p("head","ball",c,0,.94,-.035,.73,.39,.58);p("head","ball",d,0,.81,-.16,.59,.30,.34);
+  p("head","box",e,0,.95,.26,.55,.065,.065);p("head","box",c,0,1.07,.02,.095,.07,.39);
+  for(const s of [-1,1]){p("head","box",c,s*.29,.79,.16,.075,.18,.14,0,s*.13);p("head","ball",e,s*.29,.85,.24,.053,.053,.035);}
+  if(f==="metal"){p("head","box",d,0,.995,.28,.08,.095,.035);p("head","ball",e,0,1.02,.30,.07,.07,.04);}
+ });
+ emit("chest",(p,c,e,d,f)=>{
+  p("body","ball",d,0,.42,0,.52,.59,.43);p("body","ball",c,0,.45,.065,.49,.53,.43);p("body","ball",c,0,.45,-.13,.42,.49,.22);
+  if(f==="metal"){for(let i=0;i<3;i++)p("body","ball",i===0?e:c,0,.34+i*.075,.25,.30-i*.025,.13,.085);p("body","box",e,0,.54,.264,.045,.15,.025);}
+  else{for(const s of [-1,1])p("body","box",e,s*.10,.47,.262,.045,.35,.025,0,s*.22);}
+  p("body","box",d,0,.225,.035,.48,.08,.40);p("body","box",e,0,.23,.25,.12,.09,.045);p("body","box",d,0,.23,.277,.055,.044,.018);
+  for(const [s,side] of [[-1,"left"],[1,"right"]]){p(side+"Arm","ball",c,s*.29,.55,.04,.24,.19,.23);p(side+"Arm","ball",e,s*.30,.59,.055,.22,.075,.21);p(side+"Arm","ball",d,s*.30,.49,.055,.19,.10,.20);p("body","ball",e,s*.16,.53,.249,.037,.037,.024);}
+ });
+ emit("legs",(p,c,e,d)=>{for(const [s,side] of [[-1,"left"],[1,"right"]]){p(side+"Leg","ball",c,s*.18,.25,.01,.22,.24,.26);p(side+"Leg","box",e,s*.18,.265,.148,.13,.075,.035);p(side+"Knee","ball",d,s*.18,.15,.075,.19,.21,.23);p(side+"Knee","ball",c,s*.18,.18,.155,.15,.12,.09);p(side+"Knee","ball",e,s*.18,.195,.20,.065,.045,.025);}});
+ emit("boots",(p,c,e,d)=>{for(const [s,side] of [[-1,"left"],[1,"right"]]){p(side+"Knee","ball",c,s*.18,.11,.10,.22,.23,.32);p(side+"Knee","ball",e,s*.18,.07,.23,.20,.115,.15);p(side+"Knee","box",d,s*.18,.025,.13,.22,.045,.29);p(side+"Knee","cylinder",d,s*.18,.18,.075,.205,.052,.205);p(side+"Knee","box",e,s*.18,.145,.21,.12,.05,.025);}});
+ emit("gloves",(p,c,e,d)=>{for(const [s,side] of [[-1,"left"],[1,"right"]]){p(side+"Elbow","ball",c,s*.30,.26,.10,.17,.17,.19);p(side+"Elbow","cylinder",d,s*.30,.35,.075,.18,.095,.18);p(side+"Elbow","box",e,s*.30,.27,.20,.13,.055,.035);}});
+ emit("offhand",(p,c,e,d)=>{p("leftElbow","shield",d,-.42,.35,.24,.40,.51,.09,0,-.12);p("leftElbow","shield",e,-.42,.35,.30,.36,.47,.045,0,-.12);p("leftElbow","shield",c,-.42,.35,.334,.30,.40,.035,0,-.12);p("leftElbow","ball",e,-.42,.37,.37,.14,.14,.085);for(const s of [-1,1])p("leftElbow","ball",d,-.42+s*.11,.46,.35,.045,.045,.035);});
+ emit("ammo",(p,c,e,d)=>{p("body","cylinder",0x77563d,.21,.52,-.25,.13,.43,.13,0,-.35);for(let i=0;i<3;i++){p("body","cylinder",0x94744d,.16+i*.05,.79,-.25,.022,.28,.022,0,-.35);p("body","cone",e,.16+i*.05,.94,-.25,.065,.10,.065);}});
 }
