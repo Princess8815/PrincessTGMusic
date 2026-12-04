@@ -38,16 +38,66 @@ export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=
 
 // Shared continuous ground surface for camera, terrain, and movement.
 export function baseGroundHeight(world,x,z){return visualElevation(smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z),world.id==="outside");}
+// Shoreline samples are cached per water field. All banks, including sea,
+// river and reservoir shores, use the same continuous grade. Only actual
+// wetted points influence the surface, never the edge of a biome/chunk.
+const shorelineCache=new WeakMap();
+function shoreline(w,x,z){
+ const field=w.waterModel;if(!field)return null;
+ let cache=shorelineCache.get(w);
+ if(!cache||cache.field!==field){cache={field,edges:new Map(),near:new Map()};shorelineCache.set(w,cache);}
+ const sample=(a,b)=>field.sample(a,b),wet=s=>s?.edge>=0;
+ const edgePoints=(i,j)=>{
+  const key=i+","+j;if(cache.edges.has(key))return cache.edges.get(key);
+  const x=i+.5,z=j+.5,center=sample(x,z),out=[];
+  if(wet(center))for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   if(wet(sample(x+dx,z+dz)))continue;
+   let lo=0,hi=1,level=center.height;
+   for(let k=0;k<7;k++){const t=(lo+hi)/2,s=sample(x+dx*t,z+dz*t);if(wet(s)){lo=t;level=s.height;}else hi=t;}
+   out.push({x:x+dx*(lo+hi)/2,z:z+dz*(lo+hi)/2,height:level});
+  }
+  if(cache.edges.size>=60000)cache.edges.clear();cache.edges.set(key,out);return out;
+ };
+ const i=Math.floor(x),j=Math.floor(z),key=i+","+j;
+ let points=cache.near.get(key);
+ if(!points){
+  points=[];for(let dz=-8;dz<=8;dz++)for(let dx=-8;dx<=8;dx++)if(dx*dx+dz*dz<=72)points.push(...edgePoints(i+dx,j+dz));
+  if(cache.near.size>=14000)cache.near.clear();cache.near.set(key,points);
+ }
+ let d=Infinity;for(const p of points)d=Math.min(d,Math.hypot(x-p.x,z-p.z));
+ if(d>7.5)return null;
+ let level=0,total=0;
+ for(const p of points){const distance=Math.hypot(x-p.x,z-p.z),q=Math.max(0,1-(distance-d)/1.1);if(q){level+=p.height*q*q;total+=q*q;}}
+ return total?{distance:d,height:level/total}:null;
+}
 function naturalGroundHeight(world,x,z){
  const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);
  const base=visualElevation(raw,world.id==="outside");
- if(world.id!=="outside")return base;
- const s=world.waterModel?.sample(x,z);
- if(s?.headwater&&world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return base;
- if(s?.forcedChannel)return world.waterModel.bed(x,z,base);
- const lake=world.reservoir?.sample(x,z);
- if(lake||world.reservoir?.affectsTerrain(x,z)||world.reservoir?.isDam(Math.floor(x),Math.floor(z)))return world.reservoir.ground(x,z,base);
- return world.waterModel?.bed(x,z,base)??base;
+ if(world.id!=="outside"||!world.waterModel)return base;
+ const s=world.waterModel.sample(x,z);
+ const building=world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1));
+ if(s?.headwater&&building)return base;
+ // Use the exact water contour and keep the entire wet area submerged.
+ if(s?.edge>=0){
+  const rim=s.height-.045,bottom=s.height-Math.max(.12,s.depth);
+  return Math.min(base,mix(rim,bottom,smooth(clamp(s.edge/(s.headwater?.55:.40),0,1))));
+ }
+ const q=shoreline(world,x,z);
+ if(!q)return base;
+ // The dry slope rises from the actual shoreline, not from tile edges.
+ // A .48 grade is below the movement limit, and blends to the rolling
+ // landscape with no cliff-like seam. Keep a dry lip around low basins.
+ let d=q.distance,level=q.height;
+ if(s&&s.edge<0&&s.edge>-.16){
+  const t=smooth(clamp((-s.edge)/.16,0,1));level=mix(s.height,level,t);d=mix(Math.min(d,-s.edge),d,t);
+ }
+ const rim=level+.035,run=.48*d;
+ const graded=clamp(base,rim-run,rim+run);
+ // Mountain cascades are authored features; ordinary land follows the bank.
+ const fade=smooth(clamp((d-6.5)/1,0,1));
+ let h=mix(graded,base,fade);
+ if(world.reservoir?.isDam(Math.floor(x),Math.floor(z)))h=Math.max(h,world.reservoir.sample(x,z)?.height??3.25);
+ return h;
 }
 // Fill the narrow dry depression immediately north of the village cottages.
 // Local village tile (12,0) is global (36,22); the ditch is at global z=24.
