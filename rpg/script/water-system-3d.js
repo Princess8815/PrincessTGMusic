@@ -3,7 +3,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth
 const directions=[[1,0],[-1,0],[0,1],[0,-1]];
 export const WATER_SUBDIVISIONS=4;
 export const SEA_LEVEL=.035;
-export function createWaterField({tile,centerHeight,river=null,authored=null,openWater=null,outdoor=true}){
+export function createWaterField({tile,centerHeight,river=null,authored=null,reservoir=null,openWater=null,outdoor=true}){
  const tileCache=new Map(),levels=new Map(),fieldCache=new Map(),ordinaryCache=new Map(),channelCache=new Map();const cached=(cache,fn)=>(x,z)=>{const key=x+","+z;if(cache.has(key))return cache.get(key);if(cache.size>=100000)cache.clear();const value=fn(x,z);cache.set(key,value);return value;};
  const memo=(x,z)=>{const key=x+","+z;if(tileCache.has(key))return tileCache.get(key);if(tileCache.size>90000)tileCache.clear();const t=tile(x,z),wet=(t==="W"||t==="B")&&(!authored?.(x,z)||openWater?.(x,z));tileCache.set(key,wet);return wet;};
  const basin=(x,z)=>{
@@ -41,12 +41,14 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,ope
   if(streamLevels.size>90000)streamLevels.clear();streamLevels.set(key,h);return h;
  };
  const ordinary=cached(ordinaryCache,(x,z)=>{
+  const lake=reservoir?.(x,z);if(lake?.edge>=0)return lake;
   const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j,rows=[[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];
   let density=0,closest=null,best=Infinity;const wetRows=[];
   for(const [a,b,q] of rows)if(memo(a,b)){density+=q;wetRows.push([a,b,q]);const d=Math.hypot(x-a-.5,z-b-.5);if(d<best){best=d;closest=[a,b];}}
-  if(!closest)return null;
+  if(!closest)return lake??null;
   // Rounded contour, not the tile boundary. The low amplitude keeps dry tile centers dry.
   const edge=density-.5+.025*Math.sin(x*5.1+z*2.7)*Math.sin(z*4.3-x*1.9);
+  if(lake&&edge<0)return lake;
   const basinInfo=basin(...closest),stream=basinInfo.stream;
   let h=basinInfo.height;
   if(stream&&density>0)h=wetRows.reduce((sum,[a,b,q])=>sum+streamLevel(a,b,basinInfo)*q,0)/density;
