@@ -258,7 +258,7 @@ export class ThreeWorld{
   if(w.id==="outside"&&near(FISHING_DOCK.x,FISHING_DOCK.z,8))drawFishingDock((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of w.escapeLadders??ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
-  this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
+  const usedSigns=new Set(this.signRoot.children.map(m=>m.material));for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
  }
  axolotl(group,a={}){return buildRig(this.T,group,(...args)=>this.piece(...args),{...a,skin:color(a.skin,0xe991b4),belly:color(a.belly,0xffe0e4),gill:color(a.gills,0xc8588a),eye:color(a.eyeColor,0x233244),accessory:color(a.accessoryColor,0xe6b859)},armorModel);}
  animateCharacter(g,x,z,time,moving,walkTime,working=false,attack=1,holding=false,mounted=false,facing="down"){const state=g.userData.gait??={};const dt=Math.min(.1,Math.max(0,time-(state.time??time)));updateGait(state,time,x,z,moving,walkTime);const pose=gaitPose(state.phase,state.amount,time,working,attack,holding,mounted);const rig=g.userData.rig;if(rig)applyGait(rig,pose);g.rotation.y=smoothFacing(state.heading,facingYaw(facing),dt);state.heading=g.rotation.y;return pose;}
