@@ -90,13 +90,32 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   let d=2;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(protectedTiles.has(key(tx+i,tz+j)))d=Math.min(d,Math.hypot(x-(tx+i+.5),z-(tz+j+.5)));
   return smooth((d-.48)/.85);
  };
- const affectsTerrain=(x,z)=>{const q=shore(x,z);return !!q&&q.distance<3.2&&protection(x,z)>0;};
+ // Grade the west-facing hillside immediately north of AxKEA.
+ // South Willowfin (18,0) = global (42,46). Do not redirect players south.
+ // Raise only the low part of the existing slope toward its western crest.
+ let westCrest;
+ const westSlopeWeight=(x,z)=>{
+  if(x<=34.1||x>=44.7||z<=42.8||z>=49.3)return 0;
+  const tx=Math.floor(x),tz=Math.floor(z),t=rawTile(tx,tz);
+  if(!["G","L","T","O","S","R","@","%"].includes(t)||isWet(tx,tz)||isDam(tx,tz)||sample(x,z)?.edge>=0)return 0;
+  if(w.farmTerrain?.has(key(tx,tz))||w.combatTerrain?.has(key(tx,tz)))return 0;
+  let foundation=1;
+  for(const b of w.buildings??[]){
+   const dx=Math.max(b.x-x,x-b.x-(b.width??1),0),dz=Math.max(b.y-z,z-b.y-(b.height??1),0);
+   foundation=Math.min(foundation,smooth(Math.hypot(dx,dz)/.65));
+   if(!foundation)return 0;
+  }
+  const west=smooth((x-34.1)/1.4),east=1-smooth((x-43.0)/1.7);
+  const north=smooth((z-42.8)/2.4),south=1-smooth((z-47.25)/2.05);
+  return west*east*north*south*foundation;
+ };
+ const affectsTerrain=(x,z)=>{if(westSlopeWeight(x,z)>0)return true;const q=shore(x,z);return !!q&&q.distance<3.2&&protection(x,z)>0;};
  const cliffWeight=(x,z)=>{
   if(isDam(Math.floor(x),Math.floor(z)))return 0;
   const q=shore(x,z);if(!q||q.distance>3.2||sample(x,z)?.edge>=0)return 0;
   return (1-smooth((q.distance-1.25)/1.95))*protection(x,z)*(1-inletBankWeight(x,z));
  };
- const ground=(x,z,h)=>{
+ const originalGround=(x,z,h)=>{
   if(!inBounds(x,z,4))return h;
   const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z),q=shore(x,z);
   if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
@@ -132,7 +151,14 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const trailHeight=Math.max(upstream()+.10,Math.min(h,upstream()+.26+Math.max(0,42.5-x)*.20));
   return mix(h,mix(bank,trailHeight,trail),protect);
  };
- return {tile,sample,ground,cliffWeight,affectsTerrain,wet,dam,isWet,isDam,protectedTiles};
+ const ground=(x,z,h)=>{
+  const base=originalGround(x,z,h),weight=westSlopeWeight(x,z);
+  if(!weight)return base;
+  westCrest??=centerHeight(35,46);
+  const target=westCrest-.18*(x-35.5);
+  return mix(base,Math.max(base,target),weight);
+ };
+ return {tile,sample,ground,cliffWeight,affectsTerrain,westSlopeWeight,wet,dam,isWet,isDam,protectedTiles};
 }
 export function reservoirDamTile(add,x,z,y){
  // Broad stone-faced retaining wall, a continuous coping cap and buttresses.
