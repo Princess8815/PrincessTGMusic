@@ -1,3 +1,4 @@
+import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-arrow.js";
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
@@ -65,8 +66,8 @@ export class MapHUD{
   }
   for(const l of LODESTONES){const x=world?Math.floor(l.x/3):l.x-p.x+1,y=world?Math.floor(l.y/3):l.y-p.y+1;if(x<0||y<0||x>=n||y>=n)continue;ctx.fillStyle=this.game.player.lodestones?.includes(l.id)?"#f9de75":"#b9a6e8";ctx.beginPath();const cx=(x+.82)*size,cy=(y+.18)*size,r=world?3:8;ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r,cy);ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r,cy);ctx.closePath();ctx.fill();}
   const px=world?Math.floor(p.x/3):1,py=world?Math.floor(p.y/3):1;
-  ctx.fillStyle="#ff8eb8";ctx.beginPath();ctx.arc((px+.5)*size,(py+.5)*size,world?4:7,0,Math.PI*2);ctx.fill();
-  this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Farm land: green owned · yellow for sale · brown adjoining purchase required · Pink: your area";
+  drawPlayerArrow(ctx,(px+.5)*size,(py+.5)*size,playerMapDirection(this.game.player,this.game.renderer),world?5:10);
+  this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Farm land: green owned · yellow for sale · brown adjoining purchase required · Pink arrow: your facing direction";
   const a=this.selected;this.selection.textContent=a?a.name+" · "+areaCoordinateLabel(a)+" · "+(access(a,this.game.player)||"Open"):"";
   this.travel.hidden=true;
   this.back.hidden=true;
@@ -77,9 +78,10 @@ export class MapHUD{
   const yaw=g.renderer?.movementYaw??0,px=p.x/t,py=p.y/t,ix=Math.floor(px),iy=Math.floor(py);
   // Redraw immediately when walking or turning the camera, otherwise at 5Hz.
   const moved=Math.abs(px-(this.miniX??Infinity))+Math.abs(py-(this.miniY??Infinity))>.035;
+  const facingChanged=this.miniFacing!==p.facing;this.miniFacing=p.facing;
   const turned=Math.abs(Math.atan2(Math.sin(yaw-(this.miniYaw??0)),Math.cos(yaw-(this.miniYaw??0))))>.025;
   const questStamp=JSON.stringify([g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
-  if(!moved&&!turned&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
+  if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
   this.lastMini=now;this.miniX=px;this.miniY=py;this.miniYaw=yaw;this.miniScene=w;
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
@@ -91,10 +93,8 @@ export class MapHUD{
   c.restore();
   // Draw quest icons in screen space so their exclamation marks remain upright.
   for(const marker of minimapQuestMarkers(g,w,px,py,yaw,size,center))drawQuestIcon(c,marker,7);
-  // The player stays at the center; the yellow arrow is the actual home bearing
-  // in the same rotated coordinate system as the terrain.
-  c.fillStyle="#ff8eb8";c.strokeStyle="#fff5df";c.lineWidth=1;c.beginPath();c.arc(center,center,4,0,Math.PI*2);c.fill();c.stroke();
-  const dir=({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]})[p.facing]??[0,-1],f=rotateMapVector({dx:dir[0],dy:dir[1]},yaw);c.strokeStyle="#fff5df";c.lineWidth=2;c.beginPath();c.moveTo(center+f.dx*6,center+f.dy*6);c.lineTo(center+f.dx*10,center+f.dy*10);c.stroke();
+  // Pink arrow is player heading; yellow arrow is home bearing.
+  drawPlayerArrow(c,center,center,playerMapDirection(p,g.renderer,yaw),7);
   if(marker){if(marker.tiles<.7){c.fillStyle="#ffdf72";c.strokeStyle="#26362a";c.lineWidth=1.5;c.beginPath();c.arc(center,center,8,0,Math.PI*2);c.stroke();}else drawHomeArrow(c,v,center,center,Math.max(13,marker.radius));}
   const north=rotateMapVector({dx:0,dy:-1},yaw);c.fillStyle="#18382e";c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("N",center+north.dx*63,center+north.dy*63);
   const status=document.getElementById("rpg-home-distance");if(status){const label=marker?(marker.tiles<.7?"At home":home.label+" · "+Math.max(1,Math.round(marker.tiles))+" tiles"):"Home unavailable";if(status.textContent!==label)status.textContent=label;status.hidden=!marker;}
@@ -142,12 +142,12 @@ export class MapHUD{
   }else{ctx.strokeStyle="#fff1cc";ctx.lineWidth=2;ctx.strokeRect(1,1,width-2,height-2);}
   const pos=overview&&g.player.mapId!=="outside"?g.world.returnPoints[g.player.mapId]:null;
   const px=((pos?pos.x+.5:g.player.x/w.tileSize)-b.x)*size,py=((pos?pos.y+.5:g.player.y/w.tileSize)-b.y)*size;
-  ctx.beginPath();ctx.arc(px,py,overview?4:Math.max(4,size*.25),0,Math.PI*2);ctx.fillStyle="#ff8eb8";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.stroke();
-  drawHomeArrow(ctx,homeVector(g),Math.max(20,Math.min(width-20,px)),Math.max(20,Math.min(height-20,py)),12);
+  drawPlayerArrow(ctx,px,py,playerMapDirection(g.player,g.renderer),Math.max(8,Math.min(13,size*.55)));
   const markers=questMarkers(g,b);
   for(const q of markers)drawQuestIcon(ctx,{...q,x:q.x*size,y:q.y*size},Math.max(8,Math.min(13,size*.43)));
+  drawHomeMapKey(ctx,homeVector(g),width);
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, player position"+(markers.length?", quests: "+markers.map(q=>q.name+" ("+q.status+")").join(", "):""));
-  this.legend.textContent=overview?"All outdoor regions • pale lines mark borders • pink dot: "+(pos?"current building entrance":"you"):"Current area • pink: you · green: trees · blue: water · tan: path · gold dots: NPCs";
+  this.legend.textContent=overview?"All outdoor regions • pale lines mark borders • pink dot: "+(pos?"current building entrance":"you"):"Current area • pink arrow: your facing direction · gold arrow: home · green: trees · blue: water · tan: path · gold dots: NPCs";
   this.legend.textContent+=" · "+tileCoordinateLabel(tileCoordinates(Math.floor(g.player.x/w.tileSize),Math.floor(g.player.y/w.tileSize),g.scene===g.world?"outside":g.scene.id))+" · Click any tile for its building coordinates";
   if(markers.length)this.legend.textContent+=" · ! Quest (blue: available, yellow: active)";
  }

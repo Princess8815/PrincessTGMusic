@@ -1,4 +1,5 @@
-import {homeVector,drawHomeArrow} from "./combat-grounds.js";
+import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-arrow.js";
+import {homeVector} from "./combat-grounds.js";
 import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaInfo,areaCoordinateLabel,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
@@ -53,10 +54,10 @@ export class DetailedWorldMap{
  this.hits=[];const occupied=[];for(const p of worldPins(g).filter(p=>this.enabled.has(p.type))){let px=X(p.x),py=Y(p.y);if(px<0||py<0||px>W||py>H)continue;const info=categories.find(c=>c[0]===p.type);if(!info)continue;
  // Separate clustered symbols in screen space while keeping their actual coordinates.
  let n=0;while(occupied.some(o=>Math.hypot(o.x-px,o.y-py)<19)&&n<12){n++;const a=n*2.4;px=X(p.x)+Math.cos(a)*Math.ceil(n/3)*17;py=Y(p.y)+Math.sin(a)*Math.ceil(n/3)*17;}if(n){ctx.strokeStyle="#f4e6bb88";ctx.beginPath();ctx.moveTo(X(p.x),Y(p.y));ctx.lineTo(px,py);ctx.stroke();}occupied.push({x:px,y:py});this.hits.push({...p,px,py});
- ctx.fillStyle="#17333a";ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle=p.color??info[3];ctx.lineWidth=1.6;ctx.stroke();ctx.fillStyle=p.color??info[3];ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(info[2],px,py);
+ if(p.type==="player"){drawPlayerArrow(ctx,px,py,playerMapDirection(g.player,g.renderer),10);}else{ctx.fillStyle="#17333a";ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle=p.color??info[3];ctx.lineWidth=1.6;ctx.stroke();ctx.fillStyle=p.color??info[3];ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(info[2],px,py);}
  if(s>=70){ctx.font="11px system-ui";ctx.textAlign="left";ctx.fillStyle="#142e35e8";ctx.fillRect(px+11,py-8,ctx.measureText(p.name).width+6,16);ctx.fillStyle="#fff1cf";ctx.fillText(p.name,px+14,py);}
  }
- drawHomeArrow(ctx,homeVector(g),W-40,40,18);
- document.getElementById("world-map-zoom").textContent=Math.round(this.zoom*100)+"%";this.hud.title.textContent="World map";this.hud.legend.textContent="Drag to pan · Scroll or pinch to zoom · Click farm parcels to buy · Green: owned · Yellow: for sale · Brown: adjoining purchase required";
+ drawHomeMapKey(ctx,homeVector(g),W);
+ document.getElementById("world-map-zoom").textContent=Math.round(this.zoom*100)+"%";this.hud.title.textContent="World map";this.hud.legend.textContent="Pink arrow: facing · Gold arrow: home · Drag to pan · Scroll or pinch to zoom · Click farm parcels to buy · Green: owned · Yellow: for sale · Brown: adjoining purchase required";
  }
 }
