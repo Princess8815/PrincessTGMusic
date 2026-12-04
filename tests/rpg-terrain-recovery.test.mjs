@@ -24,3 +24,13 @@ test("same-bank rescue can leave only its initial overlapping water edge",()=>{
  assert.equal(recoverySearch({x:0,y:0},{...config,barrier:(x,y)=>x<36,occupy:(x,y)=>x>=36,leaveBarrier:(x,y)=>x<0||x>=12&&x<36}).status,"none");
  assert.equal(recoverySearch({x:48,y:0},config).status,"walkable");
 });
+
+test("flat isolated foothold is not a safe place and same-bank recovery can escape",()=>{
+ const config={...base,bankRescue:true,occupy:(x,y)=>x>=-8,barrier:(x,y)=>x< -8,grade:(x,y)=>x>=12&&x<48?1.6:0,height:(x,y)=>Math.max(0,Math.min(x-12,36))/48*1.6,gradient:(x,y)=>({dx:x>=12&&x<48?1.6:0,dz:0,grade:x>=12&&x<48?1.6:0}),stable:(x,y)=>x>=60};
+ const r=recoverySearch({x:0,y:0},config);assert.equal(r.status,"recovered");assert.ok(r.point.x>=60);
+ const blocked=recoverySearch({x:0,y:0},{...config,barrier:(x,y)=>x< -8||x>=24&&x<=36});assert.equal(blocked.status,"none");
+});
+test("recovery does not plan walking along a steep sliding surface as if it were ordinary ground",()=>{
+ const config={...base,bankRescue:true,occupy:(x,y)=>x>=0,barrier:(x,y)=>x<0,grade:(x,y)=>x<24?1.2:0,height:(x,y)=>Math.max(0,24-x)/48*1.2,gradient:(x,y)=>({dx:x<24?-1.2:0,dz:0,grade:x<24?1.2:0})};
+ const r=recoverySearch({x:0,y:0},config);assert.equal(r.status,"recovered");assert.ok(r.point.x>=24);
+});
