@@ -28,7 +28,7 @@ test("Grove Mine contains exactly the six requested ore types, six rocks each, a
  assert.deepEqual(counts,{tin:6,copper:6,silver:6,gold:6,titanium:6,axolotlite:6});
 });
 test("membership is enforced on portal transfer and both floors including an expired membership inside",()=>{
- const {w,m}=fixture(),entry=w.portals[0],p={mapId:"outside",paidMembership:false,x:84.5*48,y:1.5*48};
+ const {w,m}=fixture(),entry=w.portals[0],p={mapId:"outside",paidMembership:false,x:85.5*48,y:1.5*48};
  assert.equal(portalMembershipAllowed(w,p,entry),false);assert.equal(moveThroughPortal(w,p,entry),w);assert.equal(p.mapId,"outside");
  p.paidMembership=true;assert.equal(moveThroughPortal(w,p,entry).id,m.ids[0]);
  const stairs=w.interiors[m.ids[0]].portals.find(q=>q.target===m.ids[1]);assert.equal(moveThroughPortal(w,p,stairs).id,m.ids[1]);
@@ -71,16 +71,33 @@ test("mine ladder terminates at ground height without an oversized staircase or 
 
 test("mine portal is on a dry hillside approach with a recessed tunnel, preserving nearby land",()=>{
  const {w,m}=fixture(),p=w.portals[0];
- assert.equal(p.x,84);assert.equal(p.y,1);assert.equal(isGroveMineEntrance(p),true);
+ assert.equal(p.x,85);assert.equal(p.y,1);assert.equal(isGroveMineEntrance(p),true);
  assert.deepEqual(w.returnPoints[m.ids[0]],{x:83,y:1});
  const h=(x,z)=>1.8+Math.max(0,x-84)*1.4;
  const g=(x,z)=>groveMineRecess(w,x,z,h(x,z),h);
  assert.ok(g(85.05,1.5)<h(85.05,1.5));assert.ok(g(85.05,1.5)<2);
- for(const [x,z] of [[83,1.5],[87,1.5],[85,3],[85,0]])assert.equal(g(x,z),h(x,z));
+ for(const [x,z] of [[83,1.5],[88,1.5],[85,3],[85,0]])assert.equal(g(x,z),h(x,z));
  assert.equal(groveMineRecess({...w,waterModel:{sample:()=>({edge:1})}},85,1.5,h(85,1.5),h),h(85,1.5));
  const rows=[];drawGroveMineEntrance((...a)=>rows.push(a),g);
  assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
  const back=rows.find(r=>r[1]===0x191d1a);
- assert.ok(back[2]>GROVE_MINE_MOUTH.faceX+.8);
+ assert.ok(back[2]>GROVE_MINE_MOUTH.faceX&&back[2]<GROVE_MINE_MOUTH.faceX+.2);
  assert.ok(rows.some(r=>r[0]==="box"&&r[2]===GROVE_MINE_MOUTH.faceX&&r[6]>1));
+});
+
+test("hillside conceals the rear and roof while the western doorway and approach stay clear",()=>{
+ const {w}=fixture(),m=GROVE_MINE_MOUTH;
+ // Sampled east hillside elevations at tile centers, around z=1.5.
+ const samples=[1.76,2.12,3.17,4.68,6.70,8.23];
+ const h=(x,z)=>{const u=Math.max(0,Math.min(samples.length-1,x-83.5)),i=Math.floor(u);return samples[i]+((samples[i+1]??samples[i])-samples[i])*(u-i)+.25*Math.abs(z-m.z);};
+ const g=(x,z)=>groveMineRecess(w,x,z,h(x,z),h);
+ const floor=g(85.5,m.z);
+ for(let x=84.5;x<=m.faceX+.01;x+=.05)assert.ok(Math.abs(g(x,m.z)-floor)<.05);
+ for(let z=m.z-.65;z<=m.z+.65;z+=.05)assert.ok(g(m.faceX+.5,z)>=floor+1.9-1e-8);
+ const rows=[];drawGroveMineEntrance((...a)=>rows.push(a),g);
+ assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
+ // No freestanding shell extends behind the door into the solid hillside.
+ assert.ok(rows.every(r=>r[2]+r[5]/2<=m.faceX+.26));
+ assert.ok(rows.filter(r=>r[0]==="rock").every(r=>Math.abs(r[4]-m.z)-r[7]/2>=.65));
+ assert.equal(g(88,m.z),h(88,m.z));
 });
