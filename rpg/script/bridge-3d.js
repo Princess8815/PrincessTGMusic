@@ -1,3 +1,4 @@
+import {villageBridgeTile} from "./willowfin-crossing.js";
 // Bridge deck is a separate walking surface, never a raised riverbed.
 const cache=new WeakMap(),mix=(a,b,t)=>a+(b-a)*t,clamp=t=>Math.max(0,Math.min(1,t));
 const tile=(w,x,z)=>w.streamGroundTile?.(x,z)??w.visualTile?.(x,z)??w.tiles?.[z]?.[x];
@@ -46,6 +47,37 @@ export function bridgeSurface(w,x,z,ground,raw,bankOnly=false){
 }
 export function bridgeTileModel(add,w,x,z,raw,ground){
  const q=plan(w,x,z,raw);if(!q)return;
+ if(villageBridgeTile(x,z)&&q.axis===0&&q.first===43&&q.last===46){
+  const slope=(q.high-q.low)/(q.last-q.first),angle=Math.atan(slope),h=u=>deck(q,u);
+  // Full-width deck planks and continuous under-deck stringers. Draw only
+  // once across the two lanes instead of stacking overlapping timber slabs.
+  if(z===33){
+   for(let i=0;i<6;i++){
+    const u=x+(i+.5)/6,wood=[0xa17a4b,0xb28a56,0xa9804d,0xb89460][(x*6+i)%4];
+    add("box",wood,u,h(u)-.065,34,.157,.13,2.04,0,angle);
+    for(const v of [33.18,34.82])add("box",0x575a55,u,h(u)+.006,v,.035,.013,.035);
+   }
+   for(const v of [33.19,34,34.81])add("box",0x704e34,x+.5,h(x+.5)-.21,v,1.015,.20,.18,0,angle);
+   // Transverse joists are above the water, leaving an unobstructed channel.
+   add("box",0x755337,x+.5,h(x+.5)-.34,34,.19,.16,1.92);
+   // Bank-side stone abutments stay outside the wet channel.
+   if(x===43||x===45){
+    const u=x===43?42.86:46.14,edge=x===43?43:46,top=h(edge)-.14;
+    const bottom=Math.min(top-.18,ground(u,34)-.12);
+    add("box",0x7f8178,u,(bottom+top)/2,34,.28,top-bottom,2.06);
+    add("box",0xa09c8b,u,top+.015,34,.34,.10,2.12);
+   }
+  }
+  const v=z===33?33.07:34.93;
+  // Handrails extend the full length on the two outer edges.
+  add("box",0x79573a,x+.5,h(x+.5)+.54,v,1.012,.10,.105,0,angle);
+  add("box",0x866340,x+.5,h(x+.5)+.27,v,1.012,.065,.075,0,angle);
+  for(const u of [x+.08,...(x===45?[x+.92]:[])]){
+   add("box",0x6e4d34,u,h(u)+.29,v,.12,.68,.13);
+   add("box",0x9b784e,u,h(u)+.66,v,.16,.08,.17);
+  }
+  return;
+ }
  const along=q.axis?z:x,across=q.axis?x:z,step=.25,slope=(q.high-q.low)/(q.last-q.first);
  const at=(c,u,v,h,s,t,d,tilt=false)=>add("box",c,q.axis?v:u,h,q.axis?u:v,q.axis?d:s,t,q.axis?s:d,0,tilt&&!q.axis?Math.atan(slope):0,tilt&&q.axis?-Math.atan(slope):0);
  for(let i=0;i<4;i++){const u=along+(i+.5)*step,h=deck(q,u);at(i%2?0xb78b52:0xc59b64,u,across+.5,h-.045,step+.008,.09,1.005,true);}
