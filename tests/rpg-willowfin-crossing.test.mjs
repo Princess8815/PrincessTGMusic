@@ -4,6 +4,8 @@ import {readFileSync} from "node:fs";
 import {preserveCrossingWater,villageBridgeTile,willowfinCrossingWater} from "../rpg/script/willowfin-crossing.js";
 import {bridgeSurface,bridgeTileModel} from "../rpg/script/bridge-3d.js";
 import {createWaterField,waterMeshData} from "../rpg/script/water-system-3d.js";
+import {createMoonmereReservoir} from "../rpg/script/moonmere-reservoir.js";
+import {groundHeight,walkHeight,baseGroundHeight} from "../rpg/script/landscape-3d.js";
 const map=JSON.parse(readFileSync(new URL("../rpg/json/maps/willowfin.json",import.meta.url),"utf8"));
 const original=(x,z)=>map.tiles[z-22]?.[x-24]??"G";
 const tile=(x,z)=>{
@@ -47,4 +49,30 @@ test("full-width bridge planks have separate timber beams and stone abutments ou
 });
 test("local riverbank profile joins the wet shelf without an abrupt step",()=>{
  for(const z of [32,35.5])for(const x of [43,46])assert.ok(Math.abs(ground(x-.01,z)-ground(x+.01,z))<.15);
+});
+
+test("actual shared ground pipeline keeps reservoir shaping out of the open bridge channel",()=>{
+ const native=createWaterField({tile,centerHeight:center,crossing:willowfinCrossingWater(center)});
+ const world={id:"outside",visualTile:tile,streamGroundTile:tile,elevationAt:(x,z)=>center(x,z)/.44};
+ world.reservoir=createMoonmereReservoir(world,tile,center,native);
+ assert.ok(world.reservoir);
+ world.waterModel=createWaterField({tile:(x,z)=>world.reservoir.tile(x,z)??tile(x,z),centerHeight:center,baseOrdinary:native.ordinary,reservoir:world.reservoir.sample});
+ const bed=(x,z)=>groundHeight(world,x,z);
+ let conflicting=0;
+ for(let z=31.25;z<=36.25;z+=.25)for(let x=43.25;x<=45.75;x+=.25){
+  const s=world.waterModel.ordinary(x,z);
+  assert.ok(s?.forcedChannel);
+  if(world.reservoir.affectsTerrain(x,z)&&world.reservoir.ground(x,z,baseGroundHeight(world,x,z))>s.height)conflicting++;
+  assert.ok(bed(x,z)<=s.height-.8,"dry obstruction at "+x+","+z);
+ }
+ assert.ok(conflicting>0,"fixture must reproduce reservoir override");
+ const mesh=waterMeshData(42,31,46,36,world.waterModel,bed,4,{layer:"ordinary"});
+ for(let z=31.25;z<=36.25;z+=.25)for(let x=43.25;x<=45.75;x+=.25){
+  assert.ok(mesh.positions.some((a,i)=>i%3===0&&Math.abs(a-x)<1e-6&&Math.abs(mesh.positions[i+2]-z)<1e-6),"missing water at "+x+","+z);
+ }
+ for(const z of [33.5,34.5]){
+  assert.ok(walkHeight(world,44.5,z)-world.waterModel.sample(44.5,z).height>.75);
+  assert.ok(Math.abs(walkHeight(world,42.999,z)-walkHeight(world,43.001,z))<.025);
+  assert.ok(Math.abs(walkHeight(world,45.999,z)-walkHeight(world,46.001,z))<.025);
+ }
 });
