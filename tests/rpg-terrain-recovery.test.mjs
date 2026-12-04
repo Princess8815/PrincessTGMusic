@@ -11,3 +11,16 @@ test("long steep connected paths are not falsely treated as traps",()=>{const co
 
 test("recovery supplies walking waypoints",()=>{const r=recoverySearch({x:0,y:0},base);assert.equal(r.status,"walkable");assert.ok(r.route.length>0);assert.ok(Math.hypot(r.route[0].x,r.route[0].y)<=17);});
 test("steep slopes cannot be escaped by imaginary uphill walking",()=>{const config={...base,occupy:(x,y)=>x>=0,grade:(x,y)=>x<24?1.5:0,height:(x,y)=>x<24?x/48*1.5:.75,gradient:(x,y)=>({dx:x<24?1.5:0,dz:0,grade:x<24?1.5:0})};assert.equal(recoverySearch({x:0,y:0},config).status,"none");});
+test("trapped reservoir bank can recover uphill on the same dry bank",()=>{
+ const config={...base,bankRescue:true,occupy:(x,y)=>x>=0,barrier:(x,y)=>x<0,grade:(x,y)=>x<36?1.5:0,height:(x,y)=>Math.min(x,36)/48*1.5,gradient:(x,y)=>({dx:x<36?1.5:0,dz:0,grade:x<36?1.5:0})};
+ const r=recoverySearch({x:0,y:0},config);
+ assert.equal(r.status,"recovered");assert.ok(r.point.x>=36&&r.point.x<=240);
+ assert.equal(recoverySearch({x:0,y:0},{...config,bankRescue:false}).status,"none");
+ assert.equal(recoverySearch({x:0,y:0},{...config,barrier:(x,y)=>x<0||(x>=12&&x<=24)}).status,"none");
+});
+test("same-bank rescue can leave only its initial overlapping water edge",()=>{
+ const config={...base,bankRescue:true,occupy:(x,y)=>x>=12,barrier:(x,y)=>x<12,leaveBarrier:(x,y)=>x<0,grade:(x,y)=>x<36?1.5:0,height:(x,y)=>Math.min(x,36)/48*1.5,gradient:(x,y)=>({dx:x<36?1.5:0,dz:0,grade:x<36?1.5:0})};
+ const r=recoverySearch({x:0,y:0},config);assert.equal(r.status,"recovered");assert.ok(r.point.x>=36);
+ assert.equal(recoverySearch({x:0,y:0},{...config,barrier:(x,y)=>x<36,occupy:(x,y)=>x>=36,leaveBarrier:(x,y)=>x<0||x>=12&&x<36}).status,"none");
+ assert.equal(recoverySearch({x:48,y:0},config).status,"walkable");
+});
