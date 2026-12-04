@@ -54,3 +54,16 @@ test("Grove ladder reaches both safe landings and refuses restricted or obstruct
  assert.ok(rows.length>30&&rows.every(r=>r.slice(2).every(Number.isFinite)));
  for(let i=0;i<=40;i++){const p=q.point(i/40);assert.ok(p.y>=height(p.x,p.z)+.10-1e-8);}
 });
+
+test("mine ladder terminates at ground height without an oversized staircase or raised deck",()=>{
+ const l=ESCAPE_LADDERS.find(l=>l.id==="gilded-grove-mine-ladder");
+ const samples=[9.3,9.3,9.2,8.4,7,5.2,3.4,2.1,1.8,1.8,1.8];
+ const h=(x,z)=>{const u=Math.min(samples.length-1,Math.max(0,x-72.5)),i=Math.floor(u);return samples[i]+((samples[i+1]??samples[i])-samples[i])*(u-i);};
+ const q=escapeLadderProfile(l,h),rows=[];drawEscapeLadder((...args)=>rows.push(args),l,h);
+ assert.ok(Math.abs(q.top-h(l.topX,l.topZ)-.16)<1e-8);
+ for(let i=0;i<=240;i++){const p=q.point(i/240);assert.ok(p.y>=h(p.x,p.z)+.10);}
+ // Rungs are thin boards, never solid blocks extending down to the terrain.
+ assert.ok(rows.filter(r=>r[1]===0xa98655).every(r=>r[6]<=.085&&r[7]<=.13));
+ assert.ok(rows.every(r=>r[2]>=l.topX-.01&&r[2]<=l.x+.01));
+ assert.ok(rows.every(r=>r[3]+r[6]/2<=q.top+.33||r[1]===0x755337));
+});
