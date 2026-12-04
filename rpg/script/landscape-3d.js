@@ -103,7 +103,25 @@ export function fillWestVillageValley(world,x,z,ground,base=(a,b)=>baseGroundHei
  const target=x<=mid?mix(westHeight,middle,(x-west)/(mid-west)):mix(middle,base(east,z),(x-mid)/(east-mid));
  return mix(ground,Math.max(ground,target),ends*shore);
 }
-export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);return fillWestVillageValley(world,x,z,fillNorthFieldsCrevice(world,x,z,fillVillageCrevice(world,x,z,h)));}
+// Close the remaining foundation pocket on the eastern side of the filled
+// valley (Willowfin local 0,5 = global 24,27). Unlike the first pass, allow
+// soil under cottages: their supports and entrances follow the shared ground.
+export function fillWestCottagePocket(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
+ if(world.id!=="outside"||x<=23.5||x>=32.5||z<=23.5||z>=31.5)return ground;
+ const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
+ if(!tile||["W","B","P","|","!","?","#","J","b"].includes(tile))return ground;
+ if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
+ const water=world.waterModel?.sample(x,z);
+ if(water?.forcedChannel||water?.edge>=0)return ground;
+ const q=t=>smooth(clamp(t,0,1));
+ const weight=q((x-23.5)/1.25)*q((32.5-x)/1.5)*q((z-23.5)/1.5)*q((31.5-z)/2);
+ const shore=water?q(-water.edge/.65):1;
+ // Span the old depression using the intact western plateau and village
+ // road, not the depressed cottage edge that was previously an anchor.
+ const target=mix(base(13.5,z),base(32.5,z),(x-13.5)/19);
+ return mix(ground,Math.max(ground,target),weight*shore);
+}
+export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);return fillWestCottagePocket(world,x,z,fillWestVillageValley(world,x,z,fillNorthFieldsCrevice(world,x,z,fillVillageCrevice(world,x,z,h))));}
 export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
