@@ -27,3 +27,18 @@ test("saved flooded positions can find dry shore; dry saves are not relocated",(
  assert.ok(q);assert.equal(lake.tile(Math.floor(q.x/48),Math.floor(q.y/48)),null);assert.equal(reservoirShore(world,75*48,60*48,()=>true),null);
  const rows=[];reservoirDamTile((...a)=>rows.push(a),66.5,52.5,3.65);assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
 });
+
+test("southern retaining cliff supports the lake and tapers continuously into low valley",()=>{
+ const lake=createMoonmereReservoir(w,rawTile,h);
+ const x=59.5;let edge=0;for(let z=50;z<60;z+=.025)if(lake.sample(x,z)?.edge>=0)edge=z;
+ const low=1.25,ground=z=>lake.ground(x,z,low);
+ assert.ok(edge>55);
+ assert.ok(ground(edge+.55)>RESERVOIR_LEVEL+.25);
+ assert.ok(ground(edge+1.4)>low+.5);
+ assert.ok(Math.abs(ground(edge+3.5)-low)<.001);
+ assert.ok(lake.cliffWeight(x,edge+1)>.4);
+ assert.equal(lake.cliffWeight(x,edge+4),0);
+ assert.ok(Math.abs(ground(edge+.05)-ground(edge-.05))<.25);
+ for(let z=edge+.5;z<edge+3.2;z+=.05)assert.ok(Math.abs(ground(z+.05)-ground(z))<.20);
+ assert.equal(lake.ground(49.5,54.5,low),low);
+});
