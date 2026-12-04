@@ -8,14 +8,18 @@ const button=(label,fn)=>{const b=document.createElement("button");b.type="butto
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export class WorldDeveloper{
  constructor(g){
-  this.g=g;this.allowed=false;this.active=false;this.busy=false;this.fly=false;this.lastA=-Infinity;this.keys=new Set();this.index=0;this.category=null;
+  this.g=g;this.allowed=false;this.active=false;this.busy=false;this.fly=false;this.lastA=-Infinity;this.keys=new Set();this.index=0;this.category=0;this.browseCategories=true;
   this.toggle=button("Developer mode (F8)",()=>void this.switch());this.toggle.hidden=true;document.getElementById("game-options").after(this.toggle);
   this.panel=document.createElement("section");this.panel.hidden=true;this.panel.style.cssText="position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(94%,960px);z-index:40;background:#132e33ee;border:1px solid #d7c79b;border-radius:9px;padding:10px;color:#fff0ce;text-align:center;font:14px system-ui;box-sizing:border-box";
   this.status=document.createElement("div");this.status.setAttribute("role","status");this.status.style.marginBottom="7px";
-  this.bar=document.createElement("div");this.bar.style.cssText="display:flex;gap:5px;overflow-x:auto;justify-content:flex-start;padding:4px";
+  this.categoryBar=document.createElement("div");this.categoryBar.setAttribute("aria-label","Asset categories");this.categoryBar.style.cssText="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:4px";
+  this.assetLabel=document.createElement("div");this.assetLabel.style.cssText="font-size:12px;color:#e7d7ae;margin:3px 0";
+  this.bar=document.createElement("div");this.bar.setAttribute("aria-label","Assets in selected category");this.bar.style.cssText="display:flex;gap:5px;overflow-x:auto;justify-content:flex-start;padding:4px";
+  this.categoryBar.addEventListener("wheel",e=>{e.preventDefault();this.back();this.cycle(e.deltaY>0?1:-1);},{passive:false});
+  this.bar.addEventListener("wheel",e=>{e.preventDefault();if(this.browseCategories)this.select();this.cycle(e.deltaY>0?1:-1);},{passive:false});
   this.actions=document.createElement("div");this.actions.style.cssText="display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:6px";
   this.actions.append(button("Pick / cancel",()=>this.pick()),button("Place",()=>this.place()),button("Remove",()=>this.remove()),button("Rotate 90°",()=>this.rotate()),button("Fly",()=>this.toggleFlight()),button("↑",()=>this.nudge(2)),button("↓",()=>this.nudge(-2)),button("Categories",()=>this.back()),button("Publish layout",()=>void this.publish()),button("Discard / exit",()=>this.discard()),button("Exit",()=>void this.exit()));
-  this.panel.append(this.status,this.bar,this.actions);g.screen.append(this.panel);
+  this.panel.append(this.status,this.categoryBar,this.assetLabel,this.bar,this.actions);g.screen.append(this.panel);
   watchStaffRole(role=>{this.allowed=role===true;this.toggle.hidden=!this.allowed;if(!this.allowed&&this.active){if(role===false){g.confirmedReload=true;location.reload();}else{this.keys.clear();this.pad=null;}}});
   window.addEventListener("keyup",e=>this.keys.delete(e.key.toLowerCase()));
   const clearInput=()=>{this.keys.clear();this.pad=null;this.lastA=-Infinity;};
@@ -34,21 +38,27 @@ export class WorldDeveloper{
    if(!this.allowed||g.paused()||s.blocked||g.scene!==g.world||g.combat.hostile()||g.player.mount||g.player.jumpActive||g.workQueue.job)throw Error("Return to safe outdoor ground");
    this.original={x:g.player.x,y:g.player.y,facing:g.player.facing,mode:g.renderer.mode};this.pad=null;this.lastA=-Infinity;
    s.stop();g.clearKeys();g.combat.clearEncounter();g.workQueue.cancel("");g.player.furniturePreview=null;
-   g.player.devEditing=true;g.expedition.resourceCache.clear();this.active=true;this.fly=false;this.height=walkHeight(g.world,g.player.x/g.world.tileSize,g.player.y/g.world.tileSize);this.edits=[...g.worldLayout.edits];this.dirty=false;this.changedWorld=false;this.held=null;this.category=null;this.index=0;
+   g.player.devEditing=true;g.expedition.resourceCache.clear();this.active=true;this.fly=false;this.height=walkHeight(g.world,g.player.x/g.world.tileSize,g.player.y/g.world.tileSize);this.edits=[...g.worldLayout.edits];this.dirty=false;this.changedWorld=false;this.held=null;this.category=0;this.index=0;this.browseCategories=true;
    g.renderer.setMode("first");this.panel.hidden=false;this.toggle.textContent="Exit developer mode (F8)";
    this.hideElements=[...g.screen.querySelectorAll(".hotbar-utilities,#inventory-bar,#selected-item,#mobile-interact,#rpg-game-actions")];this.hiddenStyles=this.hideElements.map(el=>el.style.display);for(const el of this.hideElements)el.style.display="none";
-   this.renderBar();this.message(g.worldLayout.available?"Developer mode: no gameplay rewards or character saves.":"Shared layout unavailable: preview only. Deploy Firestore rules and reload to publish.");
+   this.catalogue=assetCatalogue(g.world);this.renderBar();this.message(g.worldLayout.available?"Developer mode: no gameplay rewards or character saves.":"Shared layout unavailable: preview only. Deploy Firestore rules and reload to publish.");
   }catch(e){g.notify(e.message);}finally{this.busy=false;}
  }
  message(s){this.notice=s;this.noticeUntil=performance.now()+3000;this.status.textContent=s;}
- choices(){const cats=assetCatalogue(this.g.world);return this.category===null?cats.map((c,i)=>({name:c.name,category:i})):cats[this.category]?.items??[];}
- renderBar(){const options=this.choices();this.index=clamp(this.index,0,Math.max(0,options.length-1));const start=Math.max(0,Math.min(this.index-4,options.length-10));
-  this.bar.replaceChildren(...options.slice(start,start+10).map((o,i)=>{const n=start+i,b=button(o.name,()=>{this.index=n;this.select();});b.style.cssText="flex:1 0 76px;min-height:48px;white-space:normal;border:1px solid "+(n===this.index?"#ffd879":"#80938d")+";background:"+(n===this.index?"#646244":"#23484c")+";color:#fff0ce;border-radius:5px";return b;}));
+ categories(){return this.catalogue??=assetCatalogue(this.g.world);}
+ choices(){return this.categories()[this.category]?.items??[];}
+ visibleIndices(){const n=this.choices().length,count=Math.min(n,10);if(!n)return [];if(n<=10)return Array.from({length:n},(_,i)=>i);const start=this.index-4;return Array.from({length:count},(_,i)=>(start+i+n)%n);}
+ chooseCategory(i,open=true){if(this.busy)return;const cats=this.categories();if(!cats.length)return;this.category=(i+cats.length)%cats.length;this.index=0;this.held=null;this.browseCategories=!open;if(open)this.select();else this.renderBar();}
+ renderBar(){
+  const cats=this.categories(),options=this.choices();this.index=clamp(this.index,0,Math.max(0,options.length-1));
+  this.categoryBar.replaceChildren(...cats.map((o,i)=>{const selected=i===this.category,b=button(o.name+" ("+o.items.length+")",()=>this.chooseCategory(i));b.setAttribute("aria-pressed",String(selected));b.style.cssText="flex:1 0 auto;padding:7px 10px;white-space:nowrap;border:1px solid "+(selected&&this.browseCategories?"#ffd879":selected?"#88d2c3":"#80938d")+";background:"+(selected?"#42665f":"#23484c")+";color:#fff0ce;border-radius:5px";return b;}));
+  const cat=cats[this.category];this.assetLabel.textContent=(cat?.name??"Assets")+" · "+(options.length?this.index+1:0)+" / "+options.length+" · "+(this.browseCategories?"Choose category (Y / Enter)":"LB / RB or wheel: browse every asset");
+  this.bar.replaceChildren(...this.visibleIndices().map((n,i)=>{const o=options[n],selected=n===this.index,b=button((i===9?"0":String(i+1))+" · "+o.name,()=>{this.browseCategories=false;this.index=n;this.select();});b.setAttribute("aria-pressed",String(selected&&!this.browseCategories));b.style.cssText="flex:1 1 0;min-width:68px;min-height:48px;overflow-wrap:anywhere;border:1px solid "+(selected&&!this.browseCategories?"#ffd879":"#80938d")+";background:"+(selected&&!this.browseCategories?"#646244":"#23484c")+";color:#fff0ce;border-radius:5px";return b;}));
  }
- cycle(d){const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;this.renderBar();if(this.category!==null&&!this.held?.source)this.select();}
- select(){const item=this.choices()[this.index];if(!item)return;if(this.category===null){this.category=item.category;this.index=0;this.held=null;this.renderBar();}else{this.held={...item};this.message("Selected "+item.name);}}
+ cycle(d){if(this.busy)return;if(this.browseCategories){this.chooseCategory(this.category+d,false);return;}const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;if(!this.held?.source)this.select();else this.renderBar();}
+ select(){if(this.busy)return;const item=this.choices()[this.index];this.browseCategories=false;if(!item){this.held=null;this.renderBar();return;}this.held={...item};this.renderBar();this.message("Selected "+item.name);}
  rotate(){if(!this.active||this.busy)return;if(!this.held){this.message("Pick up or select an asset first.");return;}const a=this.held;this.held=rotateAsset(a);if(a.kind==="mine"||a.kind==="portal")this.held.rotation=a.rotation==null?0:quarterTurn(a.rotation+1);this.message("Rotation: "+this.held.rotation*90+"°");}
- back(){this.held=null;this.category=null;this.index=0;this.renderBar();}
+ back(){if(this.busy)return;this.held=null;this.browseCategories=true;this.renderBar();}
  toggleFlight(){if(!this.active)return;const g=this.g,w=g.world,p=g.player,t=w.tileSize;
   if(this.fly){const ground=walkHeight(w,p.x/t,p.y/t);if(!canOccupy(w,p.x,p.y,p.radius,{terrainSlopes:true})||!w.accessTile(Math.floor(p.x/t),Math.floor(p.y/t))){this.message("Land on open accessible ground first");return;}this.height=ground;p.jumpHeight=0;}
   else this.height=walkHeight(w,p.x/t,p.y/t)+.8;
@@ -60,7 +70,7 @@ export class WorldDeveloper{
   if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift"].includes(k)){this.keys.add(k);return true;}
   if(k==="f8"||k==="escape"){void this.exit();return true;}
   if(k==="g"){this.tapA(performance.now());return true;}
-  if(k==="e")this.pick();else if(k==="q")this.place();else if(k==="delete")this.remove();else if(k==="r")this.back();else if(k==="t")this.rotate();else if(k==="enter")this.select();else if(k==="["||k==="]")this.cycle(k==="]"?1:-1);else if(/^[0-9]$/.test(k)){const n=(Number(k)+9)%10,start=Math.max(0,Math.min(this.index-4,this.choices().length-10));if(start+n<this.choices().length){this.index=start+n;this.select();}}
+  if(k==="e")this.pick();else if(k==="q")this.place();else if(k==="delete")this.remove();else if(k==="r")this.back();else if(k==="t")this.rotate();else if(k==="enter")this.select();else if(k==="["||k==="]")this.cycle(k==="]"?1:-1);else if(/^[0-9]$/.test(k)){const n=(Number(k)+9)%10;if(this.browseCategories){if(n<this.categories().length)this.chooseCategory(n);}else{const i=this.visibleIndices()[n];if(i!==undefined){this.index=i;this.select();}}}
   return true;
  }
  controller(now,dt,edge,down,x,y,cx,cy){
@@ -111,7 +121,7 @@ export class WorldDeveloper{
   const q=this.aim(),a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
   const wall=(a2.kind==="mine"||a2.kind==="portal")&&this.held?mineWall(w,x,y,a2.rotation):null;
   p.devPreview={x,y,w:a2.w,h:a2.h,valid:!reason,entries:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
-  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+" · "+x+", "+y+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / LB RB cycle / double A fly / View + Menu publish";
+  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+" · "+x+", "+y+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / View categories / LB RB browse / double A fly / View + Menu publish";
  }
  async publish(){if(!this.active||this.busy||!this.dirty)return;this.busy=true;try{
   if(!await verifyStaff()||!this.allowed)throw Error("Staff access required");
