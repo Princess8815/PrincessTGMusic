@@ -1,0 +1,41 @@
+// Match solid world props to the rendered footprint, in tile coordinates.
+export function objectFootprint(o){
+ if(!o||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
+ const type=o.type??"";
+ if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop"].includes(type)||/cave/.test(type))return null;
+ let w,d;
+ if(/counter|city-bank/.test(type)){w=2.12;d=.98;}
+ else if(type==="wardrobe"){w=.96;d=.96;}
+ else if(type==="knight-academy"){w=3.5;d=2.6;}
+ else if(type==="npc"){w=.625;d=.625;}
+ else if(type==="sign"){w=.20;d=.20;}
+ else if(/chest/.test(type)){w=.65;d=.62;}
+ else if(/barrel/.test(type)){w=d=.55;}
+ else if(/crate/.test(type)){w=.55;d=.62;}
+ else if(/bench/.test(type)){w=.87;d=.42;}
+ else if(/lamp/.test(type)){w=d=.18;}
+ else if(/well/.test(type)){w=d=.77;}
+ else if(/pillar/.test(type)){w=d=.45;}
+ else if(/log-pile/.test(type)){w=d=.68;}
+ else if(type==="lodestone"){w=d=.80;}
+ else if(type==="mine-decor"||type==="cellar-debris"){w=d=.60;}
+ else if(type==="burrow-decor"){if(o.style!==2)return null;w=d=.45;}
+ else {w=d=.46;}
+ if(Math.abs(o.rotation??0)%2===1)[w,d]=[d,w];
+ return {x:o.x+.5,y:o.y+.5,w,d};
+}
+function overlap(b,x,y,r){return Math.abs(x-b.x)<b.w/2+r&&Math.abs(y-b.y)<b.d/2+r;}
+function escapes(b,x,y,r,fx,fy){
+ if(!Number.isFinite(fx)||!Number.isFinite(fy)||!overlap(b,fx,fy,r))return false;
+ const ox=fx-b.x,oy=fy-b.y,dx=x-b.x,dy=y-b.y;
+ const ex=b.w/2+r-Math.abs(ox),ey=b.d/2+r-Math.abs(oy);
+ return ex<=ey?(ox===0||Math.sign(ox)===Math.sign(dx))&&Math.abs(dx)>Math.abs(ox)+1e-6:(oy===0||Math.sign(oy)===Math.sign(dy))&&Math.abs(dy)>Math.abs(oy)+1e-6;
+}
+export function objectBlocked(world,x,y,r,fromX,fromY){
+ for(const o of world.objects??[]){
+  if(Math.abs(o.x+.5-x)>2.5+r||Math.abs(o.y+.5-y)>2.5+r)continue;
+  const b=objectFootprint(o);
+  if(b&&overlap(b,x,y,r)&&!escapes(b,x,y,r,fromX,fromY))return true;
+ }
+ return false;
+}
