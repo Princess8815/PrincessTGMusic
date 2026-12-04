@@ -77,6 +77,7 @@ function siteClear(g,scene,x,y,d,ignore=null){
   else if(s.tiles[yy]?.[xx]!==".")return false;
   if((s.furniture??[]).some(f=>xx>=f.x&&xx<f.x+(f.width??1)&&yy>=f.y&&yy<f.y+(f.height??1))||(s.buildings??[]).some(f=>xx>=f.x&&xx<f.x+(f.width??1)&&yy>=f.y&&yy<f.y+(f.height??1)))return false;
   if(s.objects.some(o=>!o.collected&&Math.floor(o.x)===xx&&Math.floor(o.y)===yy)||s.portals.some(o=>Math.floor(o.x)===xx&&Math.floor(o.y)===yy))return false;
+  if(!d.walkable&&s.portals.some(o=>o.estatePortal&&((o.y===0&&xx===o.x&&yy===1)||(o.y===s.height-1&&xx===o.x&&yy===s.height-2)||(o.x===0&&xx===1&&yy===o.y)||(o.x===s.width-1&&xx===s.width-2&&yy===o.y))))return false;
  }
  if(!d.walkable&&g.player.mapId===scene&&overlap(r,{x:Math.floor(g.player.x/w.tileSize),y:Math.floor(g.player.y/w.tileSize),w:1,h:1}))return false;
  if(scene!=="outside"&&c.buildings.some(b=>b.parent===scene&&!b.retiredLegacy&&b.id!==ignore&&(PLANS[b.kind]?.fixture?overlap(r,rect(b,PLANS[b.kind])):b.roomScene&&percent(b)<100&&overlap(r,{...approachPoint(s,b),w:1,h:1}))))return false;

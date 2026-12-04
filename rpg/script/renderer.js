@@ -70,7 +70,7 @@ export class WorldRenderer {
     const preview=player.furniturePreview;if(preview){c.save();c.fillStyle=preview.valid?"#83ef9260":"#ff767660";c.strokeStyle=preview.valid?"#aaffb1":"#ff7777";c.lineWidth=3;c.fillRect(preview.x*t,preview.y*t,preview.w*t,preview.h*t);c.strokeRect(preview.x*t+1,preview.y*t+1,preview.w*t-2,preview.h*t-2);c.restore();}
     c.restore();this.drawLighting(c,world,player,w,h,time,weather,cameraX,cameraY);if(weather)this.drawWeather(c,w,h,time,weather);c.save();c.translate(-cameraX,-cameraY);
     for(const site of [...(world.modularConstructionSites??[]),...(world.estateObjects??[]).filter(o=>o.indoor&&o.building)]){if(!visibleRect({...site,width:site.w,height:site.h}))continue;drawEstateObject(c,site,t,b=>this.drawFarmhouse(c,b,t));}
-    for(const portal of world.portals??[]){const p=centerOf(world,portal);if(visible(p.x,p.y))this.drawPortalMarker(c,world,portal,p,time);}
+    for(const portal of world.portals??[]){if(portal.estatePortal)continue;const p=centerOf(world,portal);if(visible(p.x,p.y))this.drawPortalMarker(c,world,portal,p,time);}
     // Unfinished house additions are previews outside the solid expansion wall, not walkable rooms.
     for(const site of world.expansionSites??[]){if(!visibleRect({...site,width:site.w,height:site.h}))continue;c.save();c.globalAlpha=.88;drawEstateObject(c,site,t,b=>this.drawFarmhouse(c,b,t));c.restore();const x=site.x*t,y=5*t;c.save();c.strokeStyle="#f8d080";c.lineWidth=3;c.setLineDash([5,4]);c.strokeRect(x+3,y-t+3,t-6,2*t-6);c.setLineDash([]);c.fillStyle="#2b2921e8";c.fillRect(x-96,y-12,96,24);c.fillStyle="#fff0c4";c.font="bold 11px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("Build here →",x-48,y);c.restore();}
     c.restore();

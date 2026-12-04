@@ -27,3 +27,24 @@ export function moveThroughPortal(world,player,portal){
   player.moving=false;
   return destination;
 }
+
+// Completed estate doorways transfer only when movement enters the doorway tile.
+// Merely standing nearby, looking at it, or loading a save cannot trigger a transfer.
+export function walkedEstatePortal(scene,player,previousX,previousY){
+  if(!player.moving||player.mount||!(scene.id==="house"||scene.id?.startsWith("estate-")))return null;
+  const t=scene.tileSize,x=Math.floor(player.x/t),y=Math.floor(player.y/t);
+  if(x===Math.floor(previousX/t)&&y===Math.floor(previousY/t))return null;
+  const dx=player.x-previousX,dy=player.y-previousY;
+  return (scene.portals??[]).find(p=>p.estatePortal===true&&p.x===x&&p.y===y&&scene.tiles?.[y]?.[x]==="D"&&
+    (y===0?dy<0:y===scene.height-1?dy>0:x===0?dx<0:x===scene.width-1?dx>0:false))??null;
+}
+export function estatePortalArrival(world,scene,portal,canOccupy){
+  const destination=world.interiors?.[portal.target],a=portal.arrival;
+  if(!destination||!a||!(destination.id==="house"||destination.id?.startsWith("estate-")))return null;
+  const t=destination.tileSize,radius=11;
+  const clear=(x,y)=>destination.tiles?.[y]?.[x]==="."&&!(destination.portals??[]).some(p=>p.x===x&&p.y===y)&&canOccupy(destination,(x+.5)*t,(y+.5)*t,radius);
+  if(clear(a.x,a.y))return a;
+  // Old saves may already contain furniture at the arrival tile. Use a nearby free floor tile.
+  for(let n=1;n<=3;n++)for(let dy=-n;dy<=n;dy++)for(let dx=-n;dx<=n;dx++)if(Math.abs(dx)+Math.abs(dy)===n&&clear(a.x+dx,a.y+dy))return {x:a.x+dx,y:a.y+dy};
+  return null;
+}

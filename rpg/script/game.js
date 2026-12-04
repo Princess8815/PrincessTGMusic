@@ -38,7 +38,7 @@ import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./buil
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
-import { sceneFor,portalNear,moveThroughPortal } from "./house.js";
+import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js";
@@ -322,6 +322,11 @@ export class VillageGame {
     this.audio.playEffect("interact");if(reason==="death")void this.saves?.saveDeath(penalty);
   }
   get scene(){return sceneFor(this.world,this.player?.mapId);}
+  walkEstateDoor(scene,oldX,oldY){
+    const p=this.player,portal=walkedEstatePortal(scene,p,oldX,oldY);if(!portal||this.dying||this.dungeonVictoryPending||this.combat.hostile())return false;
+    const arrival=estatePortalArrival(this.world,scene,portal,canOccupy);if(!arrival){this.notify("The next room doorway is blocked.");return false;}
+    const facing=p.facing;this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,p,{...portal,arrival});p.facing=facing;this.audio.playEffect("interact");this.location.textContent=destination.name;this.notify("Entered "+destination.name+".");return true;
+  }
   interact() {
     if(this.dying||this.dungeonVictoryPending)return;
     if(!this.player.character.name)return;if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
@@ -337,7 +342,7 @@ export class VillageGame {
       if(scene.dungeon){exitDungeon(this);return;}
       
       if(portal.target===HEDGE_MAZE){if(!payDungeonEntry(this))return;resetMoleRun(this,createGroundEnemies);}
-      this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);
+      const arrival=portal.estatePortal?estatePortalArrival(this.world,scene,portal,canOccupy):null;if(portal.estatePortal&&!arrival){this.notify("The next room doorway is blocked.");return;}const facing=this.player.facing;this.combat.stop();const destination=moveThroughPortal(this.world,this.player,arrival?{...portal,arrival}:portal);if(portal.estatePortal)this.player.facing=facing;
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
       if(destination.dungeon)enterDungeonRun(this,destination);
       if(scene.id==="house"&&destination.id==="outside"&&!this.guidesSeen.includes("rain")&&watersCrops(weatherForPlayer(this.world,this.player,this.clock.minutes).condition))this.pendingRainGuide=true;
@@ -422,7 +427,7 @@ export class VillageGame {
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     let scene=this.scene;
-    if(!this.paused()){movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);if(this.renderer.firstPersonActive)this.player.facing=cameraFacing(this.renderer.yaw);if(this.player.moving&&now-(this.lastFootstep??-1000)>340){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
+    if(!this.paused()){const oldX=this.player.x,oldY=this.player.y;movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);if(this.renderer.firstPersonActive)this.player.facing=cameraFacing(this.renderer.yaw);this.walkEstateDoor(scene,oldX,oldY);scene=this.scene;if(this.player.moving&&now-(this.lastFootstep??-1000)>340){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
@@ -452,6 +457,7 @@ export class VillageGame {
     if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))this.prompt.hidden=true;
+    else if(portal?.estatePortal){this.prompt.textContent="Walk through · "+portal.label;this.prompt.hidden=false;}
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";

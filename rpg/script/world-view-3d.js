@@ -151,7 +151,7 @@ export class ThreeWorld{
    else if(o.item){this.add("rock",0xeedb9b,x,y+.14,z,.26,.27,.26);}
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
   }
-  for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);this.add("ring",kind?0xffc46c:0xffdf87,x,y+.065,z,.72,.72,1,0,0,-Math.PI/2);}
+  for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);this.add("ring",kind?0xffc46c:0xffdf87,x,y+.065,z,.72,.72,1,0,0,-Math.PI/2);}
   for(const f of farmTargets(w,p))if(near(f.x,f.y))this.add("ring",0x9bff9e,f.x+.5,this.height(w,f.x,f.y)+.075,f.y+.5,.9,.9,1,0,0,-Math.PI/2);
   this.flush();this.lastTerrainRequest=now;this.terrain(w,px,pz,r);this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.lastFacing=p.facing;this.lastTool=p.tool?.toolType;this.lastEstate=w.estateObjects;
  }
