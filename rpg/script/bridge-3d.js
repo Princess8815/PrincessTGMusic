@@ -36,23 +36,29 @@ function deck(q,u){return mix(q.low,q.high,clamp((u-q.first)/(q.last-q.first)));
 // The headwater banks are carved from a continuous water contour, which
 // extends beyond the integer bridge tiles. Carry the timber deck onto
 // the intact road rather than filling the channel with soil.
-function headwaterApproach(w,q,raw,side){
-
+function headwaterApproach(w,q,raw,side,ground=raw){
  const edge=side<0?q.first:q.last,road=side<0?edge-1:edge;
  const at=u=>q.axis?tile(w,q.across,u):tile(w,u,q.across);
  if(at(road)!=="P")return null;
- const length=at(road+side)==="P"?1.5:.85;
- const end=edge+side*length,outer=q.axis?raw(q.across+.5,end):raw(end,q.across+.5);
- return {edge,end,length,outer,inner:deck(q,edge),side};
+ const inner=deck(q,edge);
+ let result=null;
+ for(let length=.85;length<=3.85;length+=.25){
+  const end=edge+side*length;
+  if(at(Math.floor(end))!=="P")break;
+  const outer=q.axis?ground(q.across+.5,end):ground(end,q.across+.5);
+  result={edge,end,length,outer,inner,side};
+  if(length>=1.5&&Math.abs(outer-inner)/length<=.50)break;
+ }
+ return result;
 }
 const approachHeight=(a,u)=>mix(a.inner,a.outer,clamp(Math.abs(u-a.edge)/a.length));
 export function headwaterBridgeApproach(w,x,z,ground,raw){
  if(w.id!=="outside")return null;
  const tx=Math.floor(x),tz=Math.floor(z);
  if(tile(w,tx,tz)!=="P")return null;
- for(const axis of [0,1])for(const side of [-1,1])for(let d=1;d<=2;d++){
+ for(const axis of [0,1])for(const side of [-1,1])for(let d=1;d<=4;d++){
   const q=plan(w,tx-(axis?0:side*d),tz-(axis?side*d:0),raw);if(!q||q.axis!==axis)continue;
-  const a=headwaterApproach(w,q,raw,side),u=axis?z:x;
+  const a=headwaterApproach(w,q,raw,side,ground),u=axis?z:x;
   if(!a||Math.abs(u-a.edge)>a.length||(u-a.edge)*side<0)continue;
   return Math.max(ground(x,z),approachHeight(a,u));
  }
@@ -94,7 +100,7 @@ export function bridgeTileModel(add,w,x,z,raw,ground){
  // The far end overlaps the intact bank and is flush with its elevation.
  for(const side of [-1,1]){
   if(along!==(side<0?q.first:q.last-1))continue;
-  const a=headwaterApproach(w,q,raw,side);if(!a)continue;
+  const a=headwaterApproach(w,q,raw,side,ground);if(!a)continue;
   const n=Math.ceil(a.length/.20),step=a.length/n,angle=Math.atan2((a.outer-a.inner)*side,a.length);
   const draw=(color,u,v,y,l,h,d,tilt=false)=>add("box",color,q.axis?v:u,y,q.axis?u:v,q.axis?d:l,h,q.axis?l:d,0,tilt&&!q.axis?angle:0,tilt&&q.axis?-angle:0);
   for(let i=0;i<n;i++){
