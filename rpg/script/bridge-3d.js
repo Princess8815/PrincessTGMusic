@@ -32,6 +32,8 @@ function plan(w,x,z,raw){
 function deck(q,u){return mix(q.low,q.high,clamp((u-q.first)/(q.last-q.first)));}
 export function bridgeSurface(w,x,z,ground,raw,bankOnly=false){
  if(w.id!=="outside")return ground(x,z);
+ // Never extend the raised road approach into the carved river channel.
+ if(bankOnly&&w.waterModel?.sample(x,z)?.forcedChannel&&x>43&&x<46)return ground(x,z);
  const tx=Math.floor(x),tz=Math.floor(z),q=plan(w,tx,tz,raw);
  if(q)return bankOnly?ground(x,z):deck(q,q.axis?z:x);
  const h=ground(x,z);
