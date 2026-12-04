@@ -40,7 +40,7 @@ export function drawEscapeLadder(add,l,height){
  for(let i=0;i<count;i++){
   const a=point(i/count),b=point((i+1)/count),run=len/count,rise=b.y-a.y;
   // Local Z follows the uphill direction; rotate about local X to align rails.
-  for(const s of [-1,1])add("box",0x765032,(a.x+b.x)/2+nx*.32,(a.y+b.y)/2,(a.z+b.z)/2+nz*.32,.10,.12,Math.hypot(run,rise)+.025,yaw,0,-Math.atan2(rise,run));
+  for(const s of [-1,1])add("box",0x765032,(a.x+b.x)/2+nx*s*.32,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.32,.10,.12,Math.hypot(run,rise)+.025,yaw,0,-Math.atan2(rise,run));
   add("box",i%2?0xc09a60:0xb58a50,a.x,a.y+.04,a.z,.73,.085,.12,yaw);
  }
  for(const s of [-1,1])add("box",0x765032,l.topX+nx*s*.32,top+.34,l.topZ+nz*s*.32,.09,.68,.09);
