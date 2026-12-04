@@ -1,3 +1,4 @@
+import {isGroveMineEntrance,drawGroveMineEntrance} from "./grove-mine-entrance.js";
 import {groveShopFoundation} from "./grove-shop-site.js";
 import {CampfireView} from "./campfire-3d.js";
 import {drawAshPile} from "./campfire.js";
@@ -215,7 +216,7 @@ export class ThreeWorld{
    else if(o.item){this.add("rock",0xeedb9b,x,y+.14,z,.26,.27,.26);}
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
   }
-  for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
+  for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(isGroveMineEntrance(o))drawGroveMineEntrance((...args)=>this.add(...args),(a,b)=>this.height(w,a,b));else if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
   if(w.id==="outside"&&near(FISHING_DOCK.x,FISHING_DOCK.z,8))drawFishingDock((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
