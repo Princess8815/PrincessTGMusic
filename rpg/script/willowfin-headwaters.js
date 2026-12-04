@@ -20,7 +20,7 @@ export function headwaterContour(x,z){
 // modify a service, entrance, building or player-owned parcel.
 export function installWillowfinHeadwaters(w){
  const updates=[],rows=w.tiles.map(r=>r.split(""));
- const blocked=(x,z)=>w.buildings?.some(b=>x>=b.x-1&&x<b.x+(b.width??1)+1&&z>=b.y-1&&z<b.y+(b.height??1)+1)||[...(w.portals??[]),...(w.objects??[]),...(w.enemySpawns??[])].some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)||w.farmTerrain?.has(x+","+z)||w.combatTerrain?.has(x+","+z);
+ const blocked=(x,z)=>{const pad=z>=23&&x>=43&&x<=45?0:1;return w.buildings?.some(b=>x>=b.x-pad&&x<b.x+(b.width??1)+pad&&z>=b.y-pad&&z<b.y+(b.height??1)+pad)||[...(w.portals??[]),...(w.objects??[]),...(w.enemySpawns??[])].some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)||w.farmTerrain?.has(x+","+z)||w.combatTerrain?.has(x+","+z);};
  for(let z=6;z<=30;z++)for(let x=43;x<=52;x++){
   if(headwaterContour(x+.5,z+.5)<0)continue;
   const t=rows[z]?.[x];
