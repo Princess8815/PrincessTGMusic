@@ -56,12 +56,13 @@ function headwaterApproach(w,q,raw,side,ground=raw){
   const dryEnd=[.08,.5,.92].every(f=>{const s=w.waterModel?.sample(...point(end,q.across+f));return !(s?.edge>=0);});
   if(!dryEnd)continue;
   result={edge,end,length,outer,inner,side};
-  if(length>=.75&&Math.abs(outer-inner)/length<=.45)break;
+  if(length>=.75&&[.08,.5,.92].every(f=>Math.abs(ground(...point(end,q.across+f))-inner)/length<=.45))break;
  }
  if(state.approaches.size>40000)state.approaches.clear();
  state.approaches.set(key,result);return result;
 }
-const approachHeight=(a,u)=>mix(a.inner,a.outer,clamp(Math.abs(u-a.edge)/a.length));
+const approachHeight=(a,u,outer=a.outer)=>mix(a.inner,outer,clamp(Math.abs(u-a.edge)/a.length));
+const rampHeight=(a,q,u,v,ground)=>approachHeight(a,u,ground(q.axis?v:a.end,q.axis?a.end:v));
 function approachAt(w,x,z,ground,raw){
  const tx=Math.floor(x),tz=Math.floor(z),state=stateFor(w),key=tx+","+tz;
  if(!dry(tile(w,tx,tz)))return null;
@@ -70,7 +71,7 @@ function approachAt(w,x,z,ground,raw){
   candidates=[];
   for(const axis of [0,1])for(const side of [-1,1])for(let d=1;d<=MAX_APPROACH+1;d++){
    const bx=tx-(axis?0:side*d),bz=tz-(axis?side*d:0);
-   if(tile(w,bx,bz)!=="B")continue;
+   const t=tile(w,bx,bz);if(t!=="B"){if(!dry(t))break;continue;}
    const q=plan(w,bx,bz,raw);if(!q||q.axis!==axis)break;
    const a=headwaterApproach(w,q,raw,side,ground);
    if(a)candidates.push({a,q});break;
@@ -80,7 +81,7 @@ function approachAt(w,x,z,ground,raw){
  for(const {a,q} of candidates){
   const u=q.axis?z:x;
   if(Math.abs(u-a.edge)>a.length+1e-7||(u-a.edge)*a.side<0)continue;
-  return Math.max(ground(x,z),approachHeight(a,u));
+  return Math.max(ground(x,z),rampHeight(a,q,u,q.axis?x:z,ground));
  }
  return null;
 }
@@ -116,8 +117,13 @@ export function bridgeTileModel(add,w,x,z,raw,ground){
   const n=Math.ceil(a.length/.20),step=a.length/n,angle=Math.atan2((a.outer-a.inner)*side,a.length);
   const draw=(color,u,v,y,l,h,d,tilt=false)=>add("box",color,q.axis?v:u,y,q.axis?u:v,q.axis?d:l,h,q.axis?l:d,0,tilt&&!q.axis?angle:0,tilt&&q.axis?-angle:0);
   for(let i=0;i<n;i++){
-   const u=a.edge+side*(i+.5)*step,y=approachHeight(a,u);
-   draw(i%2?0xb78b52:0xc59b64,u,across+.5,y-.045,Math.hypot(step,Math.tan(angle)*step)+.012,.09,1.005,true);
+   const u=a.edge+side*(i+.5)*step;
+   // Narrow strips meet the actual bank across the entire bridge width.
+   for(let j=0;j<4;j++){
+    const v=across+(j+.5)/4,h0=rampHeight(a,q,u-step/2,v,ground),h1=rampHeight(a,q,u+step/2,v,ground),s=(h1-h0)/step;
+    const cross=(rampHeight(a,q,u,v+.125,ground)-rampHeight(a,q,u,v-.125,ground))/.25;
+    add("box",i%2?0xb78b52:0xc59b64,q.axis?v:u,(h0+h1)/2-.045,q.axis?u:v,q.axis?.253:Math.hypot(step,h1-h0)+.012,.09,q.axis?Math.hypot(step,h1-h0)+.012:.253,0,Math.atan(q.axis?cross:s),-Math.atan(q.axis?s:cross));
+   }
   }
   const mid=(a.edge+a.end)/2;
   for(const s of [-1,1]){
@@ -127,6 +133,7 @@ export function bridgeTileModel(add,w,x,z,raw,ground){
     const u=a.edge+side*a.length*t,top=approachHeight(a,u)-.15,bottom=ground(q.axis?v:u,q.axis?u:v)-.04;
     if(top-bottom>.10){draw(0x77766e,u,v,bottom+.07,.23,.14,.23);draw(0x65503e,u,v,(top+bottom)/2,.16,top-bottom,.16);}
    }
+   const neighbor=q.axis?tile(w,x+s,z):tile(w,x,z+s);if(neighbor==="B")continue;
    const rail=across+.5+s*.46;
    draw(0x775439,mid,rail,approachHeight(a,mid)+.43,a.length+.02,.075,.075,true);
    for(const t of [.02,.55,.98]){
