@@ -27,7 +27,7 @@ export function openSlimeEntrance(g){
  const q=g.fisherQuest;
  if(q.stage!==7&&(q.stage!==3||g.inventory.count("broken_fishing_rod")||g.inventory.count("repaired_fishing_rod")||g.dungeonRewards?.broken_fishing_rod||q.highestClear)){g.notify("Speak to Old Fin to continue the quest.");return;}
  if(g.combat.hostile())return;
- const enter=mode=>{if(mode==="explore"?q.stage!==7:!slimeCanEnter(q,mode))return;if(!payDungeonEntry(g))return;resetDungeon(g,mode);g.combat.stop();const d=moveThroughPortal(g.world,g.player,{target:DUNGEON_ID});g.clearKeys();g.location.textContent=d.name;g.audio.playEffect("interact");if(d.dungeon)enterDungeonRun(g,d);};
+ const enter=mode=>{if(mode==="explore"?q.stage!==7:!slimeCanEnter(q,mode))return;if(!payDungeonEntry(g))return;resetDungeon(g,mode);g.combat.stop();const d=moveThroughPortal(g.world,g.player,{target:DUNGEON_ID});if(d.id===DUNGEON_ID&&g.player.mapId===DUNGEON_ID)g.player.slimeBurrowDiscovered=true;g.clearKeys();g.location.textContent=d.name;g.audio.playEffect("interact");if(d.dungeon)enterDungeonRun(g,d);};
  if(q.stage===3){enter("easy");return;}
  const h=g.servicesHUD;if(!h.open({name:"Slime Burrow",heading:"Choose how to enter",empty:""},"slime-selection"))return;
  h.content.replaceChildren();
