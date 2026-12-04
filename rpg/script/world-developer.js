@@ -8,8 +8,9 @@ import {assetAt,pathAssetAt,pathAt,assetCatalogue,placementCheck,applyAssetEdit,
 const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const MAX_FLIGHT_CLEARANCE=12;
-export const flightHeight=(height,ground)=>clamp(height,ground+.12,ground+MAX_FLIGHT_CLEARANCE);
-export const flightPitch=(pitch,clearance)=>clamp(pitch,-Math.PI/2+.001,-Math.atan2(Math.max(0,clearance)+1.05,12));
+export const flightHeight=(height,ground)=>clamp(Number.isFinite(height)?height:ground+.8,ground+.12,ground+MAX_FLIGHT_CLEARANCE);
+export const flightPitch=(pitch,clearance)=>clamp(Number.isFinite(pitch)?pitch:-Math.PI*.40,-Math.PI/2+.001,-Math.atan2(Math.max(0,Number.isFinite(clearance)?clearance:0)+1.05,12));
+export const flightInput=(keys,active,pad)=>Number(keys.has(" ")||!!(active&&pad?.up))-Number(keys.has("shift")||!!(active&&pad?.down));
 export class WorldDeveloper{
  constructor(g){
   this.g=g;this.allowed=false;this.active=false;this.busy=false;this.fly=false;this.lastA=-Infinity;this.keys=new Set();this.index=0;this.category=0;this.browseCategories=true;this.menuLocked=false;
@@ -25,15 +26,15 @@ export class WorldDeveloper{
   this.actions=document.createElement("div");this.actions.style.cssText="display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:6px";
   this.menuToggle=button("Hide & lock menu (M / D-pad down)",()=>this.toggleMenu());this.menuToggle.setAttribute("aria-pressed","false");
   this.compact=document.createElement("div");this.compact.hidden=true;this.compact.style.cssText="position:absolute;right:12px;bottom:12px;z-index:40;display:none;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:5px 8px;border:1px solid #80938d;border-radius:6px;background:#132e33d9;color:#fff0ce;font:12px system-ui";
-  this.compactStatus=document.createElement("span");this.compactStatus.style.cssText="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  this.compactStatus=document.createElement("span");this.compactStatus.style.cssText="max-width:min(420px,50vw);white-space:normal;overflow-wrap:anywhere";
   this.showMenu=button("Unlock menu (M / ↓)",()=>this.toggleMenu());this.showMenu.style.cssText="white-space:nowrap;padding:4px 7px";
   this.compact.append(this.compactStatus,this.showMenu);g.screen.append(this.compact);
   this.actions.append(this.menuToggle,button("Pick / cancel",()=>this.pick()),button("Place",()=>this.place()),button("Remove",()=>this.remove()),button("Rotate 90°",()=>this.rotate()),button("Edit sign / membership lock (C)",()=>this.configure()),button("Fly",()=>this.toggleFlight()),button("↑",()=>this.nudge(2)),button("↓",()=>this.nudge(-2)),button("Categories",()=>this.back()),button("Look down",()=>this.lookDown()),button("Publish layout",()=>void this.publish()),button("Discard / exit",()=>this.discard()),button("Exit",()=>void this.exit()));
   this.panel.append(this.status,this.topMenu,this.categoryBar,this.assetLabel,this.bar,this.actions);g.screen.append(this.panel);
   watchStaffRole(role=>{this.allowed=role===true;this.toggle.hidden=!this.allowed;if(!this.allowed&&this.active){if(role===false){g.confirmedReload=true;location.reload();}else{this.keys.clear();this.pad=null;}}});
   window.addEventListener("keyup",e=>{this.keys.delete(e.key.toLowerCase());if(e.key.toLowerCase()==="q")this.endStroke("keyboard");});
-  const clearInput=()=>{this.keys.clear();this.pad=null;this.lastA=-Infinity;this.endStroke();this.paintPointer=null;};
-  window.addEventListener("blur",clearInput);document.addEventListener("visibilitychange",clearInput);
+  const clearInput=()=>{this.keys.clear();this.pad=null;this.lastA=-Infinity;this.endStroke();const id=this.paintPointer?.id;this.paintPointer=null;this.suppressClick=false;if(id!==undefined&&g.canvas.hasPointerCapture?.(id))try{g.canvas.releasePointerCapture(id);}catch{}g.renderer.drag=null;};
+  window.addEventListener("blur",clearInput);document.addEventListener("visibilitychange",clearInput);window.addEventListener("focus",()=>{if(this.active){clearInput();this.nextPreview=0;this.nextStream=0;this.repairCamera();}});
   // Do not allow an ordinary gameplay button or inventory dialog to act
   // while a developer avatar is flying through the world.
   document.addEventListener("click",e=>{if((this.active||this.busy)&&!this.panel.contains(e.target)&&!this.compact.contains(e.target)&&e.target!==this.toggle&&g.screen.contains(e.target)&&e.target.closest("button,select,input,a")){e.preventDefault();e.stopImmediatePropagation();}},true);
@@ -92,7 +93,8 @@ export class WorldDeveloper{
  select(){if(this.busy||this.menuLocked)return;this.endStroke();const item=this.choices()[this.index];this.browseCategories=false;if(!item){this.held=null;this.renderBar();return;}this.held={...item};this.nextPreview=0;this.renderBar();this.message("Selected "+item.name);}
  rotate(){if(!this.active||this.busy)return;this.endStroke();if(!this.held){this.message("Pick up or select an asset first.");return;}const a=this.held;if(a.kind==="landscape"&&opening(a.id)){this.message("Doors and gates inherit the direction of their host wall or fence.");return;}this.held=rotateAsset(a);if(a.kind==="mine"||a.kind==="portal")this.held.rotation=a.rotation==null?0:quarterTurn(a.rotation+1);this.nextPreview=0;this.message("Rotation: "+this.held.rotation*90+"°");}
  back(){if(this.busy||this.menuLocked)return;this.endStroke();this.held=null;this.browseCategories=true;this.nextPreview=0;this.renderBar();this.message("Category menu · LB / RB to browse, Y to open");}
- lookDown(){if(!this.active)return;this.g.renderer.pitch=-Math.PI*.40;this.nextPreview=0;}
+ repairCamera(){const g=this.g,p=g.player,w=g.world,t=w.tileSize,h=walkHeight(w,p.x/t,p.y/t);if(!Number.isFinite(g.renderer.yaw))g.renderer.yaw=0;if(!Number.isFinite(g.renderer.pitch))g.renderer.pitch=-Math.PI*.40;if(this.fly){this.height=flightHeight(this.height,h);p.jumpHeight=Math.max(0,this.height-h);g.renderer.pitch=flightPitch(g.renderer.pitch,p.jumpHeight);}else if(!Number.isFinite(p.jumpHeight))p.jumpHeight=0;}
+ lookDown(){if(!this.active)return;this.repairCamera();this.g.renderer.pitch=-Math.PI*.40;this.nextPreview=0;}
  toggleFlight(){if(!this.active)return;const g=this.g,w=g.world,p=g.player,t=w.tileSize;
   if(this.fly){const ground=walkHeight(w,p.x/t,p.y/t);if(!canOccupy(w,p.x,p.y,p.radius,{terrainSlopes:true})||!w.accessTile(Math.floor(p.x/t),Math.floor(p.y/t))){this.message("Land on open accessible ground first");return;}this.height=ground;p.jumpHeight=0;}
   else this.height=walkHeight(w,p.x/t,p.y/t)+.8;
@@ -110,7 +112,7 @@ export class WorldDeveloper{
  }
  controller(now,dt,edge,down,x,y,cx,cy){
   if(!this.active)return false;const g=this.g;
-  if(this.busy){this.pad=null;return true;}if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
+  if(this.busy){this.pad=null;return true;}this.repairCamera();if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
   if(edge(13)){this.toggleMenu();}if(down[13])y=0;if(!this.menuLocked&&(edge(10)||(edge(8)&&!down[9]))){this.back();this.pad={x,y,up:false,down:false};return true;}
   if(edge(12)){this.configure();this.pad=null;return true;}if(down[12])y=0;if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
   if(edge(11))this.rotate();if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.beginStroke("controller");if(!down[6])this.endStroke("controller");
@@ -173,11 +175,11 @@ export class WorldDeveloper{
   if(document.hidden||!document.hasFocus()){this.keys.clear();this.pad=null;this.endStroke();p.moving=false;return;}
   if(g.renderer.mode!=="first")g.renderer.setMode("first");
   if(!g.renderer.view){p.moving=false;this.status.textContent="Developer mode requires 3D rendering. Exit and retry your 3D camera if it fails to load.";return;}
-  const k=this.keys,dx=Number(k.has("d")||k.has("arrowright"))-Number(k.has("a")||k.has("arrowleft"))+(g.gamepad.active?this.pad?.x??0:0),dy=Number(k.has("s")||k.has("arrowdown"))-Number(k.has("w")||k.has("arrowup"))+(g.gamepad.active?this.pad?.y??0:0),n=Math.max(1,Math.hypot(dx,dy)),yaw=g.renderer.yaw,speed=this.fly?8:5;
+  this.repairCamera();const k=this.keys,dx=Number(k.has("d")||k.has("arrowright"))-Number(k.has("a")||k.has("arrowleft"))+(g.gamepad.active?this.pad?.x??0:0),dy=Number(k.has("s")||k.has("arrowdown"))-Number(k.has("w")||k.has("arrowup"))+(g.gamepad.active?this.pad?.y??0:0),n=Math.max(1,Math.hypot(dx,dy)),yaw=g.renderer.yaw,speed=this.fly?8:5;
   const a=p.x/t+(dx*Math.cos(yaw)-dy*Math.sin(yaw))*speed*dt/n,b=p.y/t+(dx*Math.sin(yaw)+dy*Math.cos(yaw))*speed*dt/n;
   if(w.areaAt(Math.floor(a),Math.floor(b))&&(this.fly||canOccupy(w,a*t,b*t,p.radius,{terrainSlopes:true}))){p.x=a*t;p.y=b*t;}
   const h=walkHeight(w,p.x/t,p.y/t);
-  if(this.fly){this.height=flightHeight(this.height+(Number(k.has(" ")||g.gamepad.active&&this.pad?.up)-Number(k.has("shift")||g.gamepad.active&&this.pad?.down))*5*dt,h);p.jumpHeight=Math.max(0,this.height-h);g.renderer.pitch=flightPitch(g.renderer.pitch,p.jumpHeight);}else{this.height=h;p.jumpHeight=0;}
+  if(this.fly){this.height=flightHeight(this.height+flightInput(k,g.gamepad.active,this.pad)*5*dt,h);p.jumpHeight=Math.max(0,this.height-h);g.renderer.pitch=flightPitch(g.renderer.pitch,p.jumpHeight);}else{this.height=h;p.jumpHeight=0;}
   p.moving=!!(dx||dy);p.facing=Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";p.combatTarget=null;if(now>=(this.nextStream??0)){this.nextStream=now+100;g.expedition.update(g);}
   if(now<(this.nextPreview??0))return;this.nextPreview=now+85;
   const q=this.aim();if(this.stroke?.input==="controller"&&!g.gamepad.active)this.endStroke();if(this.stroke)this.paintStroke(q);const a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
