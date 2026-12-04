@@ -78,7 +78,7 @@ export function fromAtlasAxis(v,edges){
  const i=Math.floor(q/CHUNK);return edges[i]+(q-i*CHUNK)*(edges[i+1]-edges[i])/CHUNK;
 }
 export function legacyVisual(world,x,y,player){
- return world.tiles[y]?.[x]??sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),player);
+ const tile=world.tiles[y]?.[x]??sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),player);return tile==="P"&&!world.farmTerrain?.has(farmKey(x,y))?"G":tile;
 }
 // Global coordinates use original Willowfin pixels as the origin. Every outdoor
 // tile is addressable without replacing the scene, moving the player, or rebasing
@@ -120,9 +120,9 @@ export function membershipFence(x,y,player,world){return null;}
 export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0,water=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++){const terrain=biome(ax+i,ay+j)?.terrain,q=(i?fx:1-fx)*(j?fy:1-fy);if(terrain==="m")mountain+=q;if(terrain==="w")water+=q;}return outdoorElevation(x+.5,y+.5,heightField(gx,gy,mountain),water);}
 export function globalTile(world,x,y,player){
  const fence=membershipFence(x,y,player,world);if(fence)return fence;
- const city=cityTile(x,y);if(city)return city;
- const home=world.tiles[y]?.[x];if(home!==undefined)return home;
- return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),player);
+ const city=cityTile(x,y);if(city)return city==="P"?"G":city;
+ const home=world.tiles[y]?.[x];if(home!==undefined)return home==="P"&&!world.farmTerrain?.has(farmKey(x,y))?"G":home;
+ const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),tile=sampleTile(gx,gy,player);return tile==="P"?field(gx,gy):tile;
 }
 export function globalLodestone(l){
  return Number.isFinite(l.localX)&&Number.isFinite(l.localY)?{x:l.localX,y:l.localY}:{x:Math.floor(fromAtlasAxis((l.x+.5)*CHUNK,HOME_X)),y:Math.floor(fromAtlasAxis((l.y+.5)*CHUNK-2,HOME_Y))};
@@ -160,7 +160,7 @@ export class ExpeditionWindow{
   this.updateWindow(player);
  }
  fenceAt(x,y){const key=x+","+y;let v=this.fenceCache.get(key);if(v===undefined){v=membershipFence(x,y,{paidMembership:true},this.world)??false;if(this.fenceCache.size>=60000)this.fenceCache.clear();this.fenceCache.set(key,v);}return v==="?"&&!this.player.paidMembership?"!":v||null;}
- baseTile(x,y,ignoreReservoir=false){const tile=this.nativeBaseTile(x,y,ignoreReservoir);return tile==="P"&&!this.world.farmTerrain?.has(farmKey(x,y))?"G":tile;}
+ baseTile(x,y,ignoreReservoir=false){const tile=this.nativeBaseTile(x,y,ignoreReservoir);if(tile!=="P"||this.world.farmTerrain?.has(farmKey(x,y)))return tile;return this.world.tiles[y]?.[x]!==undefined||cityTile(x,y)||this.world.combatTerrain?.has(farmKey(x,y))?"G":field(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y));}
  nativeBaseTile(x,y,ignoreReservoir=false){
   const reservoir=!ignoreReservoir&&this.world.reservoir?.tile(x,y);if(reservoir)return reservoir;
   const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat;
