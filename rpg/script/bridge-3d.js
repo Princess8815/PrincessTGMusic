@@ -17,9 +17,9 @@ function plan(w,x,z,raw){
  // individual planks forming a sawtooth across a two-tile-wide bridge.
  const across=q.axis?x:z,first=q.a,last=q.b+1;
  let low=0,high=0,n=0;
- for(let k=across-1;k<=across+1;k++){
-  const at=(u)=>q.axis?tile(w,k,u):tile(w,u,k);
-  if(at(q.a)!=="B"||at(q.b)!=="B")continue;
+ const lane=k=>{const at=u=>q.axis?tile(w,k,u):tile(w,u,k);return at(q.a)==="B"&&at(q.b)==="B";};
+ let left=across,right=across;for(let i=0;i<16&&lane(left-1);i++)left--;for(let i=0;i<16&&lane(right+1);i++)right++;
+ for(let k=left;k<=right;k++){
   const h=(u)=>q.axis?raw(k+.5,u):raw(u,k+.5);
   low+=h(first-.5);high+=h(last+.5);n++;
  }
@@ -29,10 +29,10 @@ function plan(w,x,z,raw){
  state.plans.set(key,result);return result;
 }
 function deck(q,u){return mix(q.low,q.high,clamp((u-q.first)/(q.last-q.first)));}
-export function bridgeSurface(w,x,z,ground,raw){
+export function bridgeSurface(w,x,z,ground,raw,bankOnly=false){
  if(w.id!=="outside")return ground(x,z);
  const tx=Math.floor(x),tz=Math.floor(z),q=plan(w,tx,tz,raw);
- if(q)return deck(q,q.axis?z:x);
+ if(q)return bankOnly?ground(x,z):deck(q,q.axis?z:x);
  const h=ground(x,z);
  // Only extend onto the actual dry approach, never onto neighboring water.
  if(!["P","G","L","@"].includes(tile(w,tx,tz)))return h;
