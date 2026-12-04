@@ -59,7 +59,7 @@ export function furnitureModel(add,name,x,y,z,w=1,d=1,rotation=0){
   for(let i=0;i<5;i++){const xx=(i-2)*.072,hh=.24+(i%3)*.12;at("ball",0xff6a21,xx,.31+hh*.27,.20,.105,hh,.14,0,(i-2)*.15);at("ball",heat,xx,.31+hh*.25,.25,.072,hh*.75,.10,0,(i-2)*.12);at("ball",0xffe69a,xx,.33,.29,.045,hh*.38,.055);}
   for(let i=0;i<5;i++)box(iron,(i-2)*.09,.235,.25,.025,.045,.40);
   // Pouring spout, ingot moulds and a riveted iron air inlet.
-  box(iron,.31,.49,.415,.17,.12,.15);box(0xaeb0a9,.31,.45,.47,.14,.05,.15);
+  box(iron,.31,.49,.415,.17,.12,.15);box(0xaeb0a9,.31,.45,.43,.14,.05,.14);
   box(iron,.32,.15,.32,.26,.09,.22);box(0xbe733e,.32,.20,.33,.19,.025,.15);
   for(const s of [-1,1]){box(iron,s*.435,.63,0,.025,.16,.47);for(let i=0;i<3;i++)ball(0xa2a2a0,s*.45,.63,(i-1)*.16,.035,.05,.05);}
   return n;
