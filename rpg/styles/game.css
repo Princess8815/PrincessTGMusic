@@ -276,3 +276,28 @@ body.in-game { overflow:hidden; }
 .rpg-map-dialog:has(.detailed-atlas){width:min(97vw,1180px)}#world-map-controls[hidden]{display:none}.world-map-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:.4rem 0}.world-map-tools button{border:1px solid #72968b;border-radius:6px;background:#28585b;color:#fff1cf;padding:.4rem .65rem;cursor:pointer}#world-map-zoom{min-width:4rem;text-align:center}#world-map-filters{display:flex;flex-wrap:wrap;gap:5px 12px;margin:.5rem 0;font-size:.85rem}#world-map-filters label{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}#world-map-filters input{accent-color:#d6ba78}.rpg-map-stage:has(.detailed-atlas){padding:0;overflow:hidden}.rpg-map-stage canvas.detailed-atlas{max-width:100%;max-height:none;width:100%;height:auto;touch-action:none;cursor:grab;image-rendering:auto}.rpg-map-stage canvas.detailed-atlas:active{cursor:grabbing}
 
 .service-dialog:has(.ge-grid){width:min(96vw,850px);max-width:850px}#service-content:has(.ge-grid){display:block;place-items:initial;min-width:0;box-sizing:border-box}#service-content .ge-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:10px}#service-content .ge-slot{min-width:0;box-sizing:border-box;overflow-wrap:anywhere}#service-content .ge-slot strong{display:block;margin-bottom:6px}
+
+/* Skill guides stay inside the existing Skills menu, including gamepad tabs. */
+#skills-overview[hidden],#skill-guide[hidden],#skill-guide-benefit[hidden]{display:none!important}
+#skill-guide{display:grid;gap:.65rem;text-align:left}
+#skill-guide p,#skill-guide h3{margin:0}
+.skill-guide-heading,.skill-guide-toolbar,.skill-guide-pagination{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.skill-guide-heading h3{font-size:1.3rem;color:#ffe098}
+#skill-guide-description{line-height:1.45;color:#f5ecd8}
+#skill-guide-level{font-weight:700;color:#ffe098}
+#skill-guide-benefit{padding:.65rem;background:#17383b;border-radius:6px;color:#dce9d3;line-height:1.4}
+.skill-guide-toolbar{justify-content:space-between;font-size:.83rem}
+.skill-unlocked-text{color:#a5eca0;font-weight:700}.skill-locked-text{color:#ff9d9d;font-weight:700}
+.skill-guide-pagination{justify-content:space-between;font-size:.82rem}
+.skill-guide-pagination button:disabled{opacity:.4}
+#skill-guide-list{list-style:none;padding:0;margin:0;display:grid;gap:.4rem}
+.skill-unlock{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:.65rem;align-items:center;padding:.6rem;border:1px solid;border-radius:7px;background:#18383b;line-height:1.35}
+.skill-unlock.skill-unlocked{border-color:#75a576}.skill-unlock.skill-locked{border-color:#b67171}
+.skill-unlocked strong,.skill-unlocked .skill-unlock-status{color:#a5eca0}
+.skill-locked strong,.skill-locked .skill-unlock-status{color:#ff9d9d}
+.skill-unlock-icon{width:36px;height:36px;object-fit:contain;text-align:center;font-size:1.35rem}
+.skill-unlock small{display:block;color:#e0e9df;margin-top:.2rem;overflow-wrap:anywhere}
+.skill-unlock .skill-unlock-reason{color:#ffb2b2}
+.skill-unlock-status{font-weight:700;font-size:.75rem}
+.skill-unlock:focus-visible{outline:2px solid #ffe098;outline-offset:2px}
+@media(max-width:600px){.skill-unlock{grid-template-columns:26px minmax(0,1fr);gap:.4rem}.skill-unlock-icon{width:26px;height:26px}.skill-unlock-status{grid-column:2}.skill-guide-toolbar{justify-content:flex-start}}

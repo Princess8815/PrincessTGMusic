@@ -196,7 +196,7 @@
     <div class="inventory-header">
 <div>
 <h2 id="skills-title">Skills</h2><p id="skill-total-level">Total level: 18</p></div><button type="button" id="close-skills" class="inventory-close">Close (K)</button></div>
-    <p class="inventory-help">Hover over, focus or select a skill to see its experience.</p>
+    <div id="skills-overview"><p class="inventory-help">Hover or focus to see experience. Select a skill to open its full unlock guide.</p>
     <div id="skills-grid" class="skills-grid" role="group" aria-label="Player skills"></div>
     <p id="skill-detail" class="skill-detail" aria-live="polite"></p>
     <section id="rpg-test-controls" hidden>
@@ -215,6 +215,15 @@
         <label for="rpg-test-quantity">Quantity</label><input id="rpg-test-quantity" type="number" min="1" max="1000000000" step="1" value="1" required>
         <button type="submit" id="rpg-test-give" class="inventory-close">Give item</button>
       </form>
+    </section>
+    </div>
+    <section id="skill-guide" hidden aria-labelledby="skill-guide-name">
+      <div class="skill-guide-heading"><button type="button" id="skill-guide-back" class="inventory-close">Back to skills</button><h3 id="skill-guide-name"></h3></div>
+      <p id="skill-guide-description"></p><p id="skill-guide-level"></p><p id="skill-guide-benefit" hidden></p>
+      <div class="skill-guide-toolbar"><span class="skill-unlocked-text">Green: Unlocked</span><span class="skill-locked-text">Red: Locked</span><label for="skill-guide-filter">Show <select id="skill-guide-filter"><option value="all">All unlocks</option><option value="unlocked">Unlocked</option><option value="locked">Locked</option></select></label></div>
+      <p class="inventory-help">Unlock status reflects your skill level, membership and quests. Materials, equipment, location and other activity conditions may still be needed.</p>
+      <div class="skill-guide-pagination"><button type="button" id="skill-guide-prev">Previous</button><span id="skill-guide-page" aria-live="polite"></span><button type="button" id="skill-guide-next">Next</button></div>
+      <ul id="skill-guide-list" aria-label="Skill unlocks"></ul>
     </section>
   </dialog>
   <dialog id="inventory-dialog" class="game-dialog inventory-dialog" aria-labelledby="inventory-title">
