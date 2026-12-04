@@ -50,3 +50,5 @@ export function slimeJiggle(time,phase=0,moving=false,airborne=false){
  const sy=1+a*wave+ripple+(airborne?.08:0),sx=1-(sy-1)*.48+Math.sin(time*7+phase)*.025;
  return {x:sx,y:sy,z:1-(sy-1)*.48-Math.sin(time*7+phase)*.025};
 }
+
+export function authoredRoadWeight(x,z){if(x<-39||x>8||z<39||z>77)return 0;const d=Math.min(trailProfile(x,z).distance,profile(approach,x,z).distance,profile(crossRoad,x,z).distance,profile(northRoad,x,z).distance);return 1-smooth((d-2)/12);}

@@ -1,3 +1,5 @@
+import {requestJump,JUMP_COST,WATER_MESSAGE,resetJump} from "./player-motion.js";
+import {groundHeight} from "./landscape-3d.js";
 import {skillGuide} from "./skill-guide.js";
 import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
@@ -118,6 +120,7 @@ export class VillageGame {
     window.addEventListener("keydown",event=>this.keyDown(event));
     window.addEventListener("keyup",event=>{this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
     this.renderBindings();
+    document.getElementById("rpg-jump").addEventListener("click",()=>this.jump());
     document.getElementById("quick-food").addEventListener("click",()=>{if(this.active&&this.world&&!this.paused())this.quickEat();});
     window.addEventListener("blur",()=>this.clearKeys());
     document.addEventListener("visibilitychange",()=>this.clearKeys());
@@ -128,8 +131,8 @@ export class VillageGame {
     const k=this.controls.keys,label=id=>keyLabel(k[id]);
     for(const [id,name,action] of [["open-inventory","Inventory","inventory"],["open-skills","Skills","skills"],["open-map","Map","map"],["open-production","Craft","craft"],["close-inventory","Close","inventory"],["close-skills","Close","skills"],["close-map","Close","map"],["close-messages","Close","messages"]])document.getElementById(id).textContent=name+" ("+label(action)+")";
     const messages=document.getElementById("open-messages");if(messages.firstChild)messages.firstChild.textContent="Messages ("+label("messages")+") ";
-    document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move",label("interact")+" interact/fight",label("tool")+" tool",label("eat")+" quick eat",label("use")+" use selected item"].join(" · ");
-    document.querySelector("#tool-slot .slot-number").textContent=label("tool");this.inventory?.render();this.renderFood();
+    document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move",label("interact")+" interact/fight",label("tool")+" tool",label("eat")+" quick eat",label("use")+" use selected item",label("jump")+" jump",label("sprint")+" sprint"].join(" · ");
+    document.getElementById("rpg-jump").textContent="Jump ("+label("jump")+")";document.querySelector("#tool-slot .slot-number").textContent=label("tool");this.inventory?.render();this.renderFood();
   }
   renderFood(){const button=document.getElementById("quick-food");if(!button)return;const id=this.player?.quickFood,item=id&&this.world?.items[id],count=item?this.inventory.count(id):0,text=(item?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";if(button.textContent!==text)button.textContent=text;button.title=item?item.name+" · heal "+item.heal+" HP":"Right-click or hold food in inventory to assign";const mobile=document.getElementById("mobile-food");if(mobile){const label=item?"Food · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}}
   setQuickFood(id){if(!this.world.items[id]?.heal||!this.inventory.count(id))return;this.player.quickFood=id;this.renderFood();this.equipmentFeedback(this.world.items[id].name+" assigned to quick eat.");}
@@ -264,6 +267,7 @@ export class VillageGame {
     else {this.skillsHUD.render();this.adminTest.refresh();this.skillsDialog.showModal();}
     this.audio.playEffect("select");
   }
+  jump(){if(!this.active||this.paused()||!this.player)return false;const p=this.player,s=this.scene;if(p.mount||p.jumpActive||p.sliding)return false;if(p.stats.stamina<JUMP_COST){this.notify("Not enough stamina to jump.");return false;}this.workQueue.cancel("Production stopped: you jumped.");return requestJump(p,s,groundHeight(s,p.x/s.tileSize,p.y/s.tileSize));}
   keyDown(event) {
     if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
@@ -276,8 +280,9 @@ export class VillageGame {
     if(this.renderer.firstPersonActive&&(action==="interact"||action==="use"))this.player.facing=cameraFacing(this.renderer.yaw);
     const move={up:"w",down:"s",left:"a",right:"d"}[action];
     if(move){event.preventDefault();this.workQueue.cancel("Production stopped: you moved.");this.heldKeys.set(key,move);this.keys=new Set(this.heldKeys.values());return;}
+    if(action==="sprint"){event.preventDefault();this.heldKeys.set(key,"sprint");this.keys=new Set(this.heldKeys.values());return;}
     if(action){event.preventDefault();if(event.repeat)return;
-      if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.interact();else if(action==="target")this.combat.cycleTarget();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
+      if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.interact();else if(action==="target")this.combat.cycleTarget();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
     }
     if(key==="escape"){event.preventDefault();this.leave();}
   }
@@ -306,7 +311,7 @@ export class VillageGame {
   defeated(){
     if(this.dying)return;
     const penalty=deathPenalty(this.world,this.player);
-    this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
+    resetJump(this.player);this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
     this.clearKeys();this.workQueue.cancel("");this.combat.stop();this.audio.playEffect("player-death");
     const overlay=document.getElementById("rpg-death-overlay");overlay.hidden=false;this.vitals.render(this.player.stats);
     setTimeout(()=>{if(!this.active)return;this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;this.player.deathAnim=null;this.wake("death",penalty);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();},1600);
@@ -430,7 +435,7 @@ export class VillageGame {
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     let scene=this.scene;
-    if(!this.paused()){const oldX=this.player.x,oldY=this.player.y;movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);if(this.renderer.firstPersonActive)this.player.facing=cameraFacing(this.renderer.yaw);this.walkEstateDoor(scene,oldX,oldY);scene=this.scene;if(this.player.moving&&now-(this.lastFootstep??-1000)>340){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
+    if(!this.paused()){const oldX=this.player.x,oldY=this.player.y;movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.jumpActive&&!this.dying)this.walkEstateDoor(scene,oldX,oldY);scene=this.scene;if(this.player.moving&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);

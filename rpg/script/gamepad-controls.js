@@ -34,7 +34,7 @@ export class GamepadControls{
  detect(){let pads=[];try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}return pads.find(p=>p.index===this.index)??pads[0]??null;}
  suspend(){this.keys.clear();this.releaseFishing();this.previous=[];this.neutral=true;this.navKey="";this.clearFocus();}
  disconnect(){this.suspend();this.index=null;this.active=false;this.status.hidden=true;this.help.hidden=true;document.body.classList.remove("rpg-controller-active");}
- activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Options menu":"Xbox controller · RT interact · LT use · Menu options";this.status.hidden=!this.game.active;}
+ activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Circle jump · L3 sprint":"Xbox controller · RT interact · LT use · B jump · L3 sprint";this.status.hidden=!this.game.active;}
  labels(){return this.ps?{a:"Cross",b:"Circle",x:"Square",y:"Triangle",lb:"L1",rb:"R1",lt:"L2",rt:"R2"}:{a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"};}
  clearFocus(){this.focus?.classList.remove("rpg-pad-focus");this.focus=null;this.cursor=null;this.cursorEl.hidden=true;}
  releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}}
@@ -74,16 +74,16 @@ export class GamepadControls{
   if(!g.world||!g.player||g.sleeping||g.dying||g.leaving||g.saves?.deathPending||g.saves?.bankPending||g.adminTest?.busy)return;
   if(edge(9)){press("game-options");return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
   if(edge(0)){press("open-inventory");return;}
-  if(edge(11))g.renderer.cycleMode();
+  if(edge(11)&&!down[10])g.renderer.cycleMode();
   if(cx||cy)g.renderer.look(cx,cy,dt);if(g.renderer.firstPersonActive&&(cx||cy||edge(7)||edge(6))){const a=g.renderer.yaw;g.player.facing=Math.abs(Math.sin(a))>Math.abs(Math.cos(a))?Math.sin(a)>0?"right":"left":Math.cos(a)>0?"up":"down";}
   if(edge(4))g.inventory.select((g.inventory.selected+9)%10);
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
-  if(edge(2)&&!rotateFurnitureHotbar(g))g.tools.cycle();if(edge(3))g.quickEat();if(edge(10))g.combat.cycleTarget();
-  if(edge(1)&&g.player.mount)g.mountButton.click();
+  if(edge(2)&&!rotateFurnitureHotbar(g))g.tools.cycle();if(edge(3))g.quickEat();if(edge(10)&&down[11])g.combat.cycleTarget();
+  if(edge(1)){if(g.player.mount)g.mountButton.click();else g.jump();}
   if(edge(7))g.interact();if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
-  const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set(dirs);
+  const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set([...dirs,...(down[10]?["sprint"]:[])]);
  }
- movement(keys){const yaw=this.game.renderer.movementYaw??0;const x=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),y=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));return new Set([...movementDirections(x,y,yaw),...this.keys]);}
+ movement(keys){const yaw=this.game.renderer.movementYaw??0;const x=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),y=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));return new Set([...movementDirections(x,y,yaw),...(keys.has("sprint")?["sprint"]:[]),...this.keys]);}
  openPanel(id){const d=activeDialog();if(!this.game.active||d?.id===id)return;const target=panels.find(p=>p[0]===id);if(!target)return;if(id==="service-dialog"&&this.game.player?.mount){this.game.notify("Dismount to craft.");return;}if(d?.id==="skills-dialog")this.game.skillsHUD?.guide?.close(false);if(d&&!closeDialog(d))return;this.clearFocus();this.scope=null;press(target[1]);}
  contextRoot(root){return Array.from(root.querySelectorAll(menus)).find(e=>!e.hidden&&e.getClientRects().length&&e.querySelector("button"))??null;}
  candidates(root){const context=this.contextRoot(root);return Array.from((context??root).querySelectorAll(focusable)).filter(visible);}

@@ -36,3 +36,5 @@
 /* Keep selected inventory name immediately below the ten hotbar slots, not in the tool controls. */
 .game-bottom .equipment-bar #selected-item{grid-column:2;grid-row:2;margin:2px 0 0;min-height:1.2em;text-align:center;font-size:clamp(11px,1.2vw,15px);font-weight:700;color:#fff4d9;text-shadow:0 1px 3px #142626,0 0 5px #142626;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 body.touch-rpg .game-bottom .equipment-bar #selected-item{font-size:10px;margin:0}
+
+#mobile-sprint[aria-pressed="true"]{border-color:#ffe078;background:#6d6536;color:#fff3cc}body.touch-rpg #rpg-jump{display:none}

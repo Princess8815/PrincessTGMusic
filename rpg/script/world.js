@@ -179,11 +179,11 @@ export function terrainAt(world,x,y) { const tile=tileAt(world,x,y);const rock=w
 export function centerOf(world,object) {
   return {x:(object.x+.5)*world.tileSize,y:(object.y+.5)*world.tileSize};
 }
-export function canOccupy(world,x,y,radius) {
+export function canOccupy(world,x,y,radius,{allowWater=false}={}) {
   // Check all four corners of the small player collision box, not the decorative gills.
   for (const dx of [-radius,radius]) for (const dy of [-radius,radius]) {
     if(world.accessTile&&!world.accessTile(Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize)))return false;
-    if (terrainAt(world,x+dx,y+dy).solid||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
+    if ((terrainAt(world,x+dx,y+dy).solid&&!(allowWater&&tileAt(world,x+dx,y+dy)==="W"))||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
   }
   for (const object of world.objects) {
     if (object.collected || !["sign","npc","chest"].includes(object.type)) continue;

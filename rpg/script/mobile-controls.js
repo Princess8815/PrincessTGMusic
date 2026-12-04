@@ -13,6 +13,8 @@ export class MobileControls{
   this.actions.addEventListener("click",e=>{if(this.touch&&e.target.closest("button"))this.setMenu(false);});
   document.getElementById("mobile-interact").onclick=()=>this.act(()=>game.interact());
   document.getElementById("mobile-use").onclick=()=>this.act(()=>game.useHotbar());
+  document.getElementById("mobile-jump").onclick=()=>this.act(()=>game.jump());
+  const sprint=document.getElementById("mobile-sprint");sprint.onclick=()=>this.act(()=>{this.sprint=!this.sprint;sprint.setAttribute("aria-pressed",String(this.sprint));});
   document.getElementById("mobile-food").onclick=()=>this.act(()=>game.quickEat());
   this.rotate.addEventListener("cancel",e=>e.preventDefault());
   document.getElementById("rpg-rotate-exit").onclick=()=>{this.rotate.close();void game.leave().finally(()=>this.sync());};
@@ -61,7 +63,7 @@ export class MobileControls{
   if(dirs.length&&!this.keys.size&&this.game.workQueue.job)this.game.workQueue.cancel("Production stopped: you moved.");
   this.keys=new Set(dirs);this.knob.style.transform="translate(calc(-50% + "+dx*scale+"px),calc(-50% + "+dy*scale+"px))";
  }
- stop(){const pointer=this.pointer;this.pointer=null;this.keys.clear();this.stick.hidden=true;if(pointer!==null){try{if(this.game.canvas.hasPointerCapture(pointer))this.game.canvas.releasePointerCapture(pointer);}catch{}}}
- movement(keyboard){return this.keys.size?new Set([...keyboard,...this.keys]):keyboard;}
+ stop(){this.sprint=false;document.getElementById("mobile-sprint")?.setAttribute("aria-pressed","false");const pointer=this.pointer;this.pointer=null;this.keys.clear();this.stick.hidden=true;if(pointer!==null){try{if(this.game.canvas.hasPointerCapture(pointer))this.game.canvas.releasePointerCapture(pointer);}catch{}}}
+ movement(keyboard){return new Set([...keyboard,...this.keys,...(this.sprint?["sprint"]:[])]);}
  shouldRender(now,scene){if(!this.touch||this.lastScene!==scene||now-(this.lastRender??-Infinity)>=1000/30-1){this.lastScene=scene;this.lastRender=now;return true;}return false;}
 }
