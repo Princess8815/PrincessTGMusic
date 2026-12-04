@@ -19,8 +19,8 @@ export function rotateFacing(facing,r){const a=["down","left","up","right"],i=a.
 export function rotatedAdder(add,frame){
  return (type,color,x,y,z,w,h,d,ry=0,rz=0,rx=0)=>{
   const [a,b]=frame.toWorld(x,z);
-  // The renderer composes Euler YXZ for rotated asset parts.
-  add(type,color,a,y,b,w,h,d,ry-frame.r*Math.PI/2,rz,rx);
+  // Compose the asset yaw outside the part\u0027s original Euler rotation.
+  add(type,color,a,y,b,w,h,d,ry,rz,rx,-frame.r*Math.PI/2);
  };
 }
 export function rotateAsset(asset,turn=1){
