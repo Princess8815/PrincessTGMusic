@@ -1,0 +1,117 @@
+import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
+import {groundHeight,walkHeight} from "./landscape-3d.js";
+import {resetJump} from "./player-motion.js";
+import {canOccupy} from "./world.js";
+import {assetAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,publishWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js";
+const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export class WorldDeveloper{
+ constructor(g){
+  this.g=g;this.allowed=false;this.active=false;this.busy=false;this.fly=false;this.lastA=-Infinity;this.keys=new Set();this.index=0;this.category=null;
+  this.toggle=button("Developer mode (F8)",()=>void this.switch());this.toggle.hidden=true;document.getElementById("game-options").after(this.toggle);
+  this.panel=document.createElement("section");this.panel.hidden=true;this.panel.style.cssText="position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(94%,960px);z-index:40;background:#132e33ee;border:1px solid #d7c79b;border-radius:9px;padding:10px;color:#fff0ce;text-align:center;font:14px system-ui;box-sizing:border-box";
+  this.status=document.createElement("div");this.status.setAttribute("role","status");this.status.style.marginBottom="7px";
+  this.bar=document.createElement("div");this.bar.style.cssText="display:flex;gap:5px;overflow-x:auto;justify-content:flex-start;padding:4px";
+  this.actions=document.createElement("div");this.actions.style.cssText="display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:6px";
+  this.actions.append(button("Pick / cancel",()=>this.pick()),button("Place",()=>this.place()),button("Remove",()=>this.remove()),button("Fly",()=>this.toggleFlight()),button("↑",()=>this.nudge(2)),button("↓",()=>this.nudge(-2)),button("Categories",()=>this.back()),button("Publish layout",()=>void this.publish()),button("Exit",()=>void this.exit()));
+  this.panel.append(this.status,this.bar,this.actions);g.screen.append(this.panel);
+  watchStaffRole(role=>{this.allowed=role===true;this.toggle.hidden=!this.allowed;if(!this.allowed&&this.active){if(role===false)location.reload();else this.keys.clear();}});
+  window.addEventListener("keyup",e=>this.keys.delete(e.key.toLowerCase()));
+  window.addEventListener("blur",()=>this.keys.clear());
+  // Do not allow an ordinary gameplay button or inventory dialog to act
+  // while a developer avatar is flying through the world.
+  document.addEventListener("click",e=>{if(this.active&&!this.panel.contains(e.target)&&e.target!==this.toggle&&g.screen.contains(e.target)&&e.target.closest("button,select,input,a")){e.preventDefault();e.stopImmediatePropagation();}},true);
+  g.canvas.addEventListener("wheel",e=>{if(!this.active)return;e.preventDefault();this.cycle(e.deltaY>0?1:-1);},{passive:false});
+ }
+ async switch(){if(this.active)return this.exit();const g=this.g,s=g.saves;
+  if(this.busy||!this.allowed||!g.active||!s?.uid||s.blocked||g.scene!==g.world||g.paused()||g.combat.hostile()||g.player.mount||g.player.jumpActive||g.workQueue.job){g.notify("Developer mode requires safe outdoor ground and no active work or combat.");return;}
+  this.busy=true;try{
+   if(!await verifyStaff()||!this.allowed||!g.active||s.auth.currentUser?.uid!==s.uid)throw Error("Staff access required");
+   if(!await s.flush())throw Error("Save your character before editing");
+   if(g.scene!==g.world||g.combat.hostile()||g.player.mount||g.player.jumpActive)throw Error("Return to safe outdoor ground");
+   this.original={x:g.player.x,y:g.player.y,facing:g.player.facing,mode:g.renderer.mode};
+   s.stop();g.clearKeys();g.combat.clearEncounter();g.workQueue.cancel("");g.player.furniturePreview=null;
+   g.player.devEditing=true;this.active=true;this.fly=false;this.height=walkHeight(g.world,g.player.x/g.world.tileSize,g.player.y/g.world.tileSize);this.edits=[...g.worldLayout.edits];this.dirty=false;this.held=null;this.category=null;this.index=0;
+   g.renderer.setMode("first");this.panel.hidden=false;this.toggle.textContent="Exit developer mode (F8)";
+   this.hideElements=[...g.screen.querySelectorAll(".hotbar-utilities,#inventory-bar,#selected-item,#mobile-interact,#rpg-game-actions")];this.hiddenStyles=this.hideElements.map(el=>el.style.display);for(const el of this.hideElements)el.style.display="none";
+   this.renderBar();this.message("Developer mode: no gameplay rewards or character saves.");
+  }catch(e){g.notify(e.message);}finally{this.busy=false;}
+ }
+ message(s){this.notice=s;this.noticeUntil=performance.now()+3000;this.status.textContent=s;}
+ choices(){const cats=assetCatalogue(this.g.world);return this.category===null?cats.map((c,i)=>({name:c.name,category:i})):cats[this.category]?.items??[];}
+ renderBar(){const options=this.choices();this.index=clamp(this.index,0,Math.max(0,options.length-1));const start=Math.max(0,Math.min(this.index-4,options.length-10));
+  this.bar.replaceChildren(...options.slice(start,start+10).map((o,i)=>{const n=start+i,b=button(o.name,()=>{this.index=n;this.select();});b.style.cssText="flex:1 0 76px;min-height:48px;white-space:normal;border:1px solid "+(n===this.index?"#ffd879":"#80938d")+";background:"+(n===this.index?"#646244":"#23484c")+";color:#fff0ce;border-radius:5px";return b;}));
+ }
+ cycle(d){const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;this.renderBar();}
+ select(){const item=this.choices()[this.index];if(!item)return;if(this.category===null){this.category=item.category;this.index=0;this.held=null;this.renderBar();}else{this.held={...item};this.message("Selected "+item.name);}}
+ back(){this.held=null;this.category=null;this.index=0;this.renderBar();}
+ toggleFlight(){if(!this.active)return;const g=this.g,w=g.world,p=g.player,t=w.tileSize;
+  if(this.fly){const ground=walkHeight(w,p.x/t,p.y/t);if(!canOccupy(w,p.x,p.y,p.radius,{terrainSlopes:true})||!w.accessTile(Math.floor(p.x/t),Math.floor(p.y/t))){this.message("Land on open accessible ground first");return;}this.height=ground;p.jumpHeight=0;}
+  else this.height=walkHeight(w,p.x/t,p.y/t)+.8;
+  this.fly=!this.fly;this.message(this.fly?"Flying enabled":"Flight disabled");
+ }
+ nudge(d){if(this.fly)this.height=clamp(this.height+d,-4,85);}
+ tapA(now){if(now-this.lastA<340){this.lastA=-Infinity;this.toggleFlight();}else this.lastA=now;}
+ keyboard(e){if(!this.active)return false;const k=e.key.toLowerCase();e.preventDefault();if(e.repeat)return true;
+  if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift"].includes(k)){this.keys.add(k);return true;}
+  if(k==="f8"||k==="escape"){void this.exit();return true;}
+  if(k==="g"){this.tapA(performance.now());return true;}
+  if(k==="e")this.pick();else if(k==="q")this.place();else if(k==="delete")this.remove();else if(k==="r")this.back();else if(k==="enter")this.select();else if(k==="["||k==="]")this.cycle(k==="]"?1:-1);else if(/^[0-9]$/.test(k)){const n=(Number(k)+9)%10,start=Math.max(0,Math.min(this.index-4,this.choices().length-10));if(start+n<this.choices().length){this.index=start+n;this.select();}}
+  return true;
+ }
+ controller(now,dt,edge,down,x,y,cx,cy){
+  if(!this.active)return false;const g=this.g;
+  if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
+  if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
+  if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.place();
+  if(edge(8))this.back();if(edge(9))void this.exit();
+  this.pad={x,y,up:!!down[0]&&this.fly&&now-this.lastA>340,down:!!down[1]&&this.fly};if(edge(1)&&!this.fly)this.back();
+  return true;
+ }
+ aim(){
+  const g=this.g,w=g.world,p=g.player,t=w.tileSize,x=p.x/t,z=p.y/t,base=walkHeight(w,x,z)+(p.jumpHeight??0)+1.05,yaw=g.renderer.yaw,pitch=g.renderer.pitch;
+  const dx=Math.sin(yaw)*Math.cos(pitch),dz=-Math.cos(yaw)*Math.cos(pitch),dy=Math.sin(pitch);
+  let hit=null,last={x:Math.floor(x+dx*4),y:Math.floor(z+dz*4)};
+  for(let d=.45;d<=24;d+=.2){const a=x+dx*d,b=z+dz*d,c=base+dy*d,tx=Math.floor(a),ty=Math.floor(b);if(!w.areaAt(tx,ty))break;const h=groundHeight(w,a,b),asset=assetAt(w,tx,ty);
+   if(asset&&!this.held&&c>=h-.15&&c<=h+(asset.kind==="building"?3.8:asset.kind==="tree"?4:1.75)){hit=asset;last={x:tx,y:ty};break;}
+   if(c<=h+.08){last={x:tx,y:ty};break;}
+   if(d<=5)last={x:tx,y:ty};
+  }
+  return {...last,hit:hit??assetAt(w,last.x,last.y)};
+ }
+ pick(){if(!this.active||this.busy)return;if(this.held){this.held=null;this.message("Selection cancelled");return;}
+  const a=this.aim().hit;if(!a){this.select();return;}this.held=a;this.message("Holding "+a.name+"; aim at new ground and place.");
+ }
+ edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y};
+  if(action!=="remove"&&(a.kind==="mine"||a.kind==="portal"))e.wall=mineWall(this.g.world,x,y);
+  if(!applyAssetEdit(this.g.world,e)){this.message("Asset change was rejected");return false;}
+  this.edits.push(e);this.dirty=true;this.g.expedition.resourceCache.clear();this.message(action==="remove"?"Removed "+a.name:"Placed "+a.name);return true;
+ }
+ place(){if(!this.active||this.busy)return;if(!this.held){this.select();if(!this.held)return;}
+  const a=this.held,{x,y}=this.aim(),t=this.g.world.tileSize,reason=placementCheck(this.g.world,a,x,y,{x:this.original.x/t,y:this.original.y/t});if(reason){this.message(reason);return;}
+  if(this.edit(a.source?"move":"place",a,x,y)&&a.source)this.held=null;
+ }
+ remove(){if(!this.active||this.busy)return;const a=this.held?.source?this.held:this.aim().hit;if(!a)return; if(this.edit("remove",a,a.x,a.y))this.held=null;}
+ update(now,dt){
+  const g=this.g,p=g.player,w=g.world,t=w.tileSize;
+  if(!this.allowed||g.saves.auth.currentUser?.uid!==g.saves.uid){if(!this.allowed)return;location.reload();return;}
+  if(g.renderer.mode!=="first")g.renderer.setMode("first");
+  const k=this.keys,dx=Number(k.has("d")||k.has("arrowright"))-Number(k.has("a")||k.has("arrowleft"))+(g.gamepad.active?this.pad?.x??0:0),dy=Number(k.has("s")||k.has("arrowdown"))-Number(k.has("w")||k.has("arrowup"))+(g.gamepad.active?this.pad?.y??0:0),n=Math.max(1,Math.hypot(dx,dy)),yaw=g.renderer.yaw,speed=this.fly?11:5;
+  const a=p.x/t+(dx*Math.cos(yaw)-dy*Math.sin(yaw))*speed*dt/n,b=p.y/t+(dx*Math.sin(yaw)+dy*Math.cos(yaw))*speed*dt/n;
+  if(w.areaAt(Math.floor(a),Math.floor(b))&&(this.fly||canOccupy(w,a*t,b*t,p.radius,{terrainSlopes:true}))){p.x=a*t;p.y=b*t;}
+  const h=walkHeight(w,p.x/t,p.y/t);
+  if(this.fly){this.height=clamp(Math.max(h+.12,this.height+(Number(k.has(" ")||g.gamepad.active&&this.pad?.up)-Number(k.has("shift")||g.gamepad.active&&this.pad?.down))*7*dt),-4,85);p.jumpHeight=Math.max(0,this.height-h);}else{this.height=h;p.jumpHeight=0;}
+  p.moving=!!(dx||dy);p.facing=Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";p.combatTarget=null;g.expedition.update(g);
+  const q=this.aim(),a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
+  p.devPreview={x,y,w:a2.w,h:a2.h,valid:!reason,entries:(a2.entries??[]).map(e=>({x:x+e.x-a2.x,y:y+e.y-a2.y}))};
+  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+" · "+x+", "+y+(reason?" · "+reason:"")+" · "+(this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / LB RB cycle / double A fly";
+ }
+ async publish(){if(!this.active||this.busy||!this.dirty)return;this.busy=true;try{
+  if(!await verifyStaff()||!this.allowed)throw Error("Staff access required");
+  const g=this.g,revision=await publishWorldLayout(g.saves,g.worldLayout,this.edits);
+  g.worldLayout={revision,edits:[...this.edits],available:true};this.dirty=false;this.message("World layout published for new game sessions");
+ }catch(e){this.message(e.message);}finally{this.busy=false;}}
+ async exit(){if(!this.active||this.busy)return;if(this.dirty){this.message("Publish changes before exiting, or reload to discard the unpublished layout.");return;}
+  const g=this.g,p=g.player;Object.assign(p,{x:this.original.x,y:this.original.y,facing:this.original.facing,devEditing:false,devPreview:null,moving:false});resetJump(p);p.jumpHeight=0;this.active=false;this.fly=false;this.keys.clear();this.panel.hidden=true;this.toggle.textContent="Developer mode (F8)";this.hideElements.forEach((el,i)=>el.style.display=this.hiddenStyles[i]);g.renderer.setMode(this.original.mode);g.expedition.update(g);g.combat.init();g.saves.start();g.notify("Developer mode exited. Character unchanged.");
+ }
+}
