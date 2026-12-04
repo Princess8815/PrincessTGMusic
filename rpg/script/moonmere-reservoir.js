@@ -1,6 +1,12 @@
 // Authored reservoir in the low valley east of South Willowfin.
 // Global tiles correspond to area 49,50 and 50,50; not the Mole mountain.
 export const RESERVOIR_LEVEL=3.25;
+// The original Moonmere pond and new lake share one elevation. Nearby dry
+// banks therefore do not form a steep ridge between incompatible water levels.
+export function moonmereNativeWater(x,z,s){
+ if(!s||s.ocean||x<64||x>85||z<45||z>69)return s;
+ return {...s,height:RESERVOIR_LEVEL,speed:.12,stream:false,flowX:0,flowZ:1};
+}
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 const key=(x,z)=>x+","+z,dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 const bounds={x0:41,x1:69,z0:37,z1:59};
