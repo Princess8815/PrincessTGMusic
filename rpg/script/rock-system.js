@@ -6,7 +6,7 @@ export function applyRockOverrides(defaults,overrides={}){
 export function initializeRocks(world,types){
  world.rockTypes=types;world.rockByTile=Object.fromEntries(Object.entries(types).map(([id,r])=>[r.tile,{...r,id}]));world.rocks=new Map();
  for(let y=0;y<world.height;y++)for(let x=0;x<world.width;x++){
-  const r=world.rockByTile[world.tiles[y][x]];if(r)world.rocks.set(x+","+y,{x,y,type:r.id,name:r.name,remaining:r.hardness,maxHardness:r.hardness,xp:r.miningXp,requiredLevel:r.requiredLevel,paidRequired:r.paidRequired,dropItem:r.dropItem});
+  const r=world.rockByTile[world.tiles[y][x]];if(r)world.rocks.set(x+","+y,{x,y,type:r.id,name:r.name,remaining:r.hardness,maxHardness:r.hardness,xp:r.miningXp,requiredLevel:r.requiredLevel,paidRequired:world.paidRequired===true||r.paidRequired,dropItem:r.dropItem});
  }if(world.mine){world.originalMineTiles=[...world.tiles];world.originalMineRocks=new Map([...world.rocks].map(([k,v])=>[k,{...v}]));}return world;
 }
 export function targetRock(world,p){return reachableResource(world,p,(x,y)=>world.rocks?.get(x+","+y)??world.streamRockAt?.(x,y)??null);}
