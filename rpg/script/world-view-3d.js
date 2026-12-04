@@ -43,9 +43,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const colors={G:0x79a65f,L:0x6b9854,P:0xcab38b,W:0x559fc3,B:0xb18a54,".":0xbf986e,D:0xcdb28d,"#":0x766d63,":":0x837e73,"=":0x8a8176,"^":0x8a9086,"|":0x9a927e,"!":0xc2ab76,"?":0xc2ab76,"@":0xdfc588,"~":0xdce8ec,"%":0x758b56,"F":0x9b926f,H:0x9b926f,"♠":0x8f6945,"♣":0x8f6945,"♥":0x8f6945,"♦":0x8f6945};
 const color=(v,otherwise)=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:otherwise;
 const facingYaw=f=>({up:Math.PI,down:0,left:-Math.PI/2,right:Math.PI/2})[f]??0;
-export function cameraPitch(mode,pitch){const limit=mode==="first"?Math.PI/2-.001:.65;return clamp(pitch,-limit,limit);}
+export function cameraPitch(mode,pitch){const limit=mode==="first"?Math.PI/2-.001:.65;return clamp(Number.isFinite(pitch)?pitch:0,-limit,limit);}
 export function cameraPose(mode,yaw,pitch,x,y,z,aspect=1){
- pitch=cameraPitch(mode,pitch);
+ pitch=cameraPitch(mode,pitch);yaw=Number.isFinite(yaw)?yaw:0;
  const s=Math.sin(yaw),c=Math.cos(yaw),forward=[s,0,-c];
  if(mode==="first"){const height=1.05;return {position:[x,y+height,z],target:[x+s*Math.cos(pitch)*10,y+height+Math.sin(pitch)*10,z-c*Math.cos(pitch)*10]};}
  const dist=mode==="top"?18:4.3,angle=mode==="top"?clamp(1.30+pitch,.65,1.54):clamp(.42+pitch,.13,1.14),h=mode==="top"?0:.72;
@@ -62,6 +62,7 @@ export class WorldView extends WorldRenderer{
   canvas.addEventListener("pointerdown",e=>{if(this.mode==="classic"||e.pointerType!=="mouse"||e.button!==2)return;e.preventDefault();this.drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{canvas.setPointerCapture(e.pointerId);}catch{}});
   canvas.addEventListener("pointermove",e=>{if(this.drag?.id!==e.pointerId)return;this.yaw+=(e.clientX-this.drag.x)*.006;this.pitch=cameraPitch(this.mode,this.pitch-(e.clientY-this.drag.y)*.005);this.drag.x=e.clientX;this.drag.y=e.clientY;});
   for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{this.drag=null;});
+  const releaseDrag=()=>{const id=this.drag?.id;this.drag=null;if(id!==undefined&&canvas.hasPointerCapture?.(id))try{canvas.releasePointerCapture(id);}catch{}};window.addEventListener("blur",releaseDrag);document.addEventListener("visibilitychange",releaseDrag);
   canvas.addEventListener("contextmenu",e=>{if(this.mode!=="classic")e.preventDefault();});
   if(this.mode!=="classic")void this.load();
  }
@@ -324,7 +325,7 @@ export class ThreeWorld{
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
   this.show();if(width<=0||height<=0)return;
-  const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=walkHeight(w,px,pz)+(p.mount?.28:0)+(p.jumpHeight??0);
+  const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0);
   if(observeFrame(this.frameStats,time,quality)||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";}const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
   const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
