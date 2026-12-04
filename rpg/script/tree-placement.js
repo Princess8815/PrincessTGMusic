@@ -5,6 +5,11 @@ export function treePlacementAllowed(w,x,z,ground){
  const cx=x+.5,cz=z+.5,key=x+","+z;
  if(w.farmTerrain?.has(key)||w.combatTerrain?.has(key))return false;
  if(w.buildings?.some(b=>cx>=b.x-.35&&cx<=b.x+(b.width??1)+.35&&cz>=b.y-.35&&cz<=b.y+(b.height??1)+.35))return false;
+ for(const l of w.escapeLadders??[]){
+  const dx=l.landingX-l.x,dz=l.landingZ-l.z,len=dx*dx+dz*dz;
+  const u=Math.max(0,Math.min(1,((cx-l.x)*dx+(cz-l.z)*dz)/(len||1)));
+  if(Math.hypot(cx-l.x-dx*u,cz-l.z-dz*u)<1.05)return false;
+ }
  const h=ground(cx,cz);
  if(!Number.isFinite(h))return false;
  const water=w.waterModel?.sample(cx,cz);
