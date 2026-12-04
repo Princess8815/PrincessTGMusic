@@ -131,7 +131,7 @@ export class ExpeditionWindow{
  constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];this.resourceCache=new Map();this.mineLayouts=[];this.fenceCache=new Map();}
  attach(player){
   const w=this.world;this.player=player;w.assetPlayer=player;w.continuousOutdoor=true;
-  w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamRockTile=(x,y)=>this.rockTile(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
+  w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamRockTile=(x,y)=>this.rockTile(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.bridgeNativeTile=(x,y)=>this.nativeBaseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   const heights=new Map(),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};
   w.waterfallAt=waterfallTile;w.riverContains=riverContains;w.waterSurfaceRaw=waterSurfaceRaw;w.riverBedRaw=riverBedRaw;
   // One height field for the ground and every road. Only the authored summit
