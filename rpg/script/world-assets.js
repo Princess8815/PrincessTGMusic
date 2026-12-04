@@ -23,7 +23,21 @@ export const BUILDING_PRESETS=[
  {id:"barn",name:"Barn",width:5,height:4,type:"barn"},
  {id:"hall",name:"Town hall",width:5,height:4,type:"townhall"},
  {id:"store",name:"Store exterior",width:4,height:3,type:"shop"},
- {id:"forge",name:"Forge exterior",width:4,height:3,type:"forge"}
+ {id:"forge",name:"Forge exterior",width:4,height:3,type:"forge"},
+ {id:"large-house",name:"Large farmhouse",width:6,height:3,type:"farmhouse"},
+ {id:"legacy-cottage",name:"Tiny cottage",width:1,height:1,type:"legacy-cottage"},
+ {id:"blacksmith",name:"Blacksmith exterior",width:6,height:3,type:"blacksmith"},
+ {id:"bank",name:"Bank exterior",width:6,height:3,type:"bank"},
+ {id:"sawmill",name:"Sawmill exterior",width:5,height:4,type:"sawmill"},
+ {id:"furniture-store",name:"AxKEA exterior",width:6,height:4,type:"ikea"},
+ {id:"coop",name:"Chicken coop",width:3,height:2,type:"coop"},
+ {id:"stable",name:"Stable",width:4,height:3,type:"stable"},
+ {id:"seedmaker",name:"Seed workshop",width:3,height:3,type:"seedmaker"},
+ {id:"academy",name:"Training academy",width:5,height:4,type:"academy"},
+ {id:"merchant-hall",name:"Merchant Hall",width:5,height:4,type:"merchant"},
+ {id:"archives",name:"City Archives",width:5,height:4,type:"archives"},
+ {id:"inn",name:"Silverfin Inn",width:5,height:4,type:"inn"},
+ {id:"guild-hall",name:"Guild Hall",width:5,height:4,type:"guild"}
 ];
 export const PATH_PRESETS=[{id:"dirt",name:"Dirt trail",color:0xa28054},{id:"gravel",name:"Gravel path",color:0xaaa69b},{id:"cobble",name:"Cobblestone",color:0x777e80},{id:"brick",name:"Brick walkway",color:0xa66b50},{id:"sand",name:"Sandstone path",color:0xd5b78a},{id:"wood",name:"Wooden plank path",color:0x98734d}];
 export const pathAt=(w,x,y)=>w.assetPaths?.get(key(x,y))??null;
@@ -102,16 +116,16 @@ export function assetAt(w,x,y){
  return null;
 }
 export function assetCatalogue(w){
- const entries=(o,kind)=>Object.entries(o??{}).map(([id,d])=>({kind,id,name:d.name??id,w:1,h:1,entries:[]}));
+ const entries=(o,kind)=>Object.entries(o??{}).map(([id,d])=>({kind,id,name:d.name??id,w:1,h:1,rotation:0,entries:[]}));
  return [
   {name:"Buildings",items:BUILDING_PRESETS.map(b=>({kind:"building",id:b.id,name:b.name,w:b.width,h:b.height,x:0,y:0,entries:[{x:Math.floor(b.width/2),y:b.height}]}))},
-  {name:"Paths",items:PATH_PRESETS.map(p=>({kind:"path",id:p.id,name:p.name,w:1,h:1,rotation:0,entries:[]}))},
-  {name:"Trees",items:entries(w.treeTypes,"tree")},
   {name:"Rocks & ores",items:entries(w.rockTypes,"rock")},
+  {name:"Trees",items:entries(w.treeTypes,"tree")},
+  {name:"Paths",items:PATH_PRESETS.map(p=>({kind:"path",id:p.id,name:p.name,w:1,h:1,rotation:0,entries:[]}))},
   {name:"Objects",items:[{kind:"object",id:"sign",name:"Sign",w:1,h:1,entries:[]},{kind:"object",id:"npc",name:"Village NPC",w:1,h:1,entries:[]}]},
   {name:"Enemies",items:entries(w.monsters,"enemy")},
   {name:"Mines",items:MINE_PRESETS.map(m=>({kind:"mine",id:m.id,name:m.name,w:1,h:1,x:0,y:0,entries:[{x:0,y:0}]}))}
- ].filter(c=>c.items.length);
+ ];
 }
 // Find a hillside behind an open approach without editing the terrain.
 // The doorway is vertical; yaw selects the side with solid rising earth.
