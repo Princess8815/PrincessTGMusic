@@ -16,6 +16,6 @@ export function willowfinCrossingWater(centerHeight){
   if(blend<=0)return s;
   datum??=Math.min(...[33,34].flatMap(j=>[centerHeight(42,j),centerHeight(46,j)]))-.95;
   const height=Math.min(s.height,datum-.055*(z-34));
-  return {...s,height:mix(s.height,height,blend),flowX:mix(s.flowX??0,0,blend),flowZ:mix(s.flowZ??1,1,blend),speed:mix(s.speed??.12,.48,blend),depth:Math.max(s.depth,.45+Math.max(0,s.edge)*.65)};
+  return {...s,bridgeCrossing:blend,height:mix(s.height,height,blend),flowX:mix(s.flowX??0,0,blend),flowZ:mix(s.flowZ??1,1,blend),speed:mix(s.speed??.12,.48,blend),depth:Math.max(s.depth,.45+Math.max(0,s.edge)*.65)};
  };
 }
