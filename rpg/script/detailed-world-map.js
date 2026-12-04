@@ -3,7 +3,7 @@ import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaInfo,areaCoordinateLabel,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
 import {toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y,globalLodestone} from "./expedition.js";
-import {questEntries,QUEST_COLORS} from "./quest-log.js";
+import {questLocations,QUEST_COLORS} from "./quest-log.js";
 const categories=[["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
 const palette={"♠":"#c2b08a","♣":"#d68a48","♥":"#c55d49","♦":"#d9a041",":":"#797164","=":"#a18a6c",G:"#8bb678",L:"#68985c",W:"#528ba8",P:"#dbbe88",B:"#ae8c59","@":"#e8c993","~":"#dceaf0","%":"#718953","^":"#777f87","|":"#987f6b","!":"#d6a644","?":"#d6a644",F:"#c68f83",H:"#ad7977"};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -22,7 +22,7 @@ export function worldPins(g){
  const farm=w.regions.find(r=>r.id==="farm");if(farm)add("farm","Willowfin Farm",(farm.startX+farm.endX)/2,(farm.startY+farm.endY)/2,"Farming plots");
  for(const o of w.objects??[]){if(o.id==="carpenter")add("shop","Cedar the Carpenter",o.x,o.y,"Log to plank conversion");if(o.id==="chicken-farm-sign")add("farm","Clover Farm",o.x,o.y,"Chicken farm");}
  for(const o of w.objects??[])if(o.type==="collectible-shop")add("shop",o.name??"Collectible shop",o.x,o.y,"Members only");
- for(const q of questEntries(g)){const o=w.objects.find(o=>o.id===q.startNpc);if(o)add("quest",q.name,o.x,o.y,q.status+" · "+q.start,QUEST_COLORS[q.status]);}
+ for(const q of questLocations(g,w))add("quest",q.name,q.x-.5,q.y-.5,q.status+" · "+q.label,QUEST_COLORS[q.status]);
  for(const l of LODESTONES){const p=globalLodestone(l);add("lodestone",l.name,p.x,p.y,(g.player.lodestones?.includes(l.id)?"Activated":"Not activated")+(access(areaInfo(l.x,l.y),g.player)?" · "+access(areaInfo(l.x,l.y),g.player):""));}
  const p=g.player,at=p.mapId==="outside"?{x:p.x/w.tileSize-.5,y:p.y/w.tileSize-.5}:w.returnPoints[p.mapId];if(at)add("player","Your location",at.x,at.y,p.mapId==="outside"?"Outside":"Current entrance");
  return pins;
