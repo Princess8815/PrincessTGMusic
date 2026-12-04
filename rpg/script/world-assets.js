@@ -25,7 +25,7 @@ export const BUILDING_PRESETS=[
  {id:"store",name:"Store exterior",width:4,height:3,type:"shop"},
  {id:"forge",name:"Forge exterior",width:4,height:3,type:"forge"}
 ];
-export const PATH_PRESETS=[{id:"dirt",name:"Dirt trail",color:0xa28054},{id:"gravel",name:"Gravel path",color:0xaaa69b},{id:"cobble",name:"Cobblestone",color:0x777e80},{id:"brick",name:"Brick walkway",color:0xa66b50},{id:"sand",name:"Sandstone path",color:0xd5b78a},{id:"wood",name:"Wooden boardwalk",color:0x98734d}];
+export const PATH_PRESETS=[{id:"dirt",name:"Dirt trail",color:0xa28054},{id:"gravel",name:"Gravel path",color:0xaaa69b},{id:"cobble",name:"Cobblestone",color:0x777e80},{id:"brick",name:"Brick walkway",color:0xa66b50},{id:"sand",name:"Sandstone path",color:0xd5b78a},{id:"wood",name:"Wooden plank path",color:0x98734d}];
 export const pathAt=(w,x,y)=>w.assetPaths?.get(key(x,y))??null;
 export const resourceRotation=(w,x,y)=>w.assetResources?.get(key(x,y))?.rotation??0;
 const MINE_PRESETS=[
@@ -169,7 +169,7 @@ export function placementCheck(w,asset,x,y,origin=null){
   const rx=x-wall.dx,ry=y-wall.dz,reason=blocked(rx,ry,true);
   if(reason)return "Mine approach blocked: "+reason;
   const mx=Math.floor(x+.5+wall.dx*wall.d),my=Math.floor(y+.5+wall.dz*wall.d);
-  const other=assetAt(w,mx,my);if(other&&other.source!==src)return "Mine mouth blocked";
+  const other=assetAt(w,mx,my);if(other&&other.kind!=="path"&&other.source!==src)return "Mine mouth blocked";
  }
  return "";
 }
@@ -209,7 +209,7 @@ export function applyAssetEdit(w,e){
    const layout=mineLayout(w,o),targets=layout?.ids??[o.target];
    if(remove){w.portals=w.portals.filter(p=>p!==o);if(entrance)w.objects=w.objects.filter(a=>a!==entrance);if(layout)w.mineSites=w.mineSites.filter(m=>m!==layout);}
    else {
-    const wall=e.wall??mineWall(w,x,y);if(!wall)return false;
+    const wall=e.wall??mineWall(w,x,y,e.rotation);if(!wall)return false;
     o.assetId=source;o.x=x;o.y=y;o.devWall=wall;o.devRotation=e.rotation??null;if(entrance){entrance.x=x;entrance.y=y;}
     if(layout){layout.x=x;layout.y=y;}
     for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
@@ -224,7 +224,7 @@ export function applyAssetEdit(w,e){
   const size=rotatedSize(b.width,b.height,rotation);w.buildings.push({assetId:"building:"+e.uid,id:"asset-"+e.uid,type:b.type,label:b.name,x,y,width:size.w,height:size.h,rotation});
  }else if(kind==="mine"){
   const m=MINE_PRESETS.find(m=>m.id===id);if(!m)return false;
-  const wall=e.wall??mineWall(w,x,y);if(!wall)return false;
+  const wall=e.wall??mineWall(w,x,y,e.rotation);if(!wall)return false;
   const layout=undergroundMine(w,{...m,id:e.uid,paidRequired:w.areaAt(x,y)?.memberOnly===true},x,y);
   const p=w.portals.find(p=>p.target===layout.ids[0]);if(p){p.devWall=wall;p.devRotation=e.rotation??null;}
   for(const target of layout.ids)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
