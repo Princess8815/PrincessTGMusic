@@ -37,7 +37,7 @@ export class WorldRenderer {
     const visible=(x,y,pad=t*3)=>x>=cameraX-pad&&x<=cameraX+w+pad&&y>=cameraY-pad&&y<=cameraY+h+pad;
     const visibleRect=o=>o.x*t<=cameraX+w+3*t&&(o.x+(o.width??1))*t>=cameraX-3*t&&o.y*t<=cameraY+h+3*t&&(o.y+(o.height??1))*t>=cameraY-3*t;
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);drawFarmTile(c,world,x,y,t);
+      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);const path=world.assetPaths?.get(x+","+y);if(path){const colors={dirt:"#a28054",gravel:"#aaa69b",cobble:"#777e80",brick:"#a66b50",sand:"#d5b78a",wood:"#98734d"};c.fillStyle=colors[path.id]??colors.dirt;c.fillRect(x*t,y*t,t,t);}drawFarmTile(c,world,x,y,t);
       const tree=world.treeByTile?.[tile];
       const rock=world.rockByTile?.[tile];
       if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
