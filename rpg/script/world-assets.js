@@ -42,6 +42,8 @@ export const BUILDING_PRESETS=[
 ];
 export const PATH_PRESETS=[{id:"dirt",name:"Dirt trail",color:0xa28054},{id:"gravel",name:"Gravel path",color:0xaaa69b},{id:"cobble",name:"Cobblestone",color:0x777e80},{id:"brick",name:"Brick walkway",color:0xa66b50},{id:"sand",name:"Sandstone path",color:0xd5b78a},{id:"wood",name:"Wooden plank path",color:0x98734d}];
 export const pathAt=(w,x,y)=>w.assetPaths?.get(key(x,y))??null;
+// Ground paths are independent of the foreground asset at the same coordinate.
+export function pathAssetAt(w,x,y){const p=pathAt(w,x,y);return p?{kind:"path",source:key(x,y),id:p.id,name:PATH_PRESETS.find(d=>d.id===p.id)?.name??p.id,x,y,w:1,h:1,rotation:p.rotation??0,entries:[]}:null;}
 export const resourceRotation=(w,x,y)=>w.assetResources?.get(key(x,y))?.rotation??0;
 const MINE_PRESETS=[
  {id:"copper",name:"Tin & copper mine",ores:["tin","copper"]},
@@ -114,8 +116,7 @@ export function assetAt(w,x,y){
   (w.treeByTile?.[raw]||w.rockByTile?.[raw]?raw:w.treeByTile?.[visual]||w.rockByTile?.[visual]?visual:w.streamTreeDamage?.get(k)===0?w.streamTreeTile?.(x,y):w.streamRockDamage?.get(k)===0?w.streamRockTile?.(x,y):null);
  const tree=w.treeByTile?.[t],rock=w.rockByTile?.[t];
  if(tree||rock)return {kind:tree?"tree":"rock",source:key(x,y),id:(tree??rock).id,name:(tree??rock).name,x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};
- const path=pathAt(w,x,y);if(path)return {kind:"path",source:key(x,y),id:path.id,name:PATH_PRESETS.find(p=>p.id===path.id)?.name??path.id,x,y,w:1,h:1,rotation:path.rotation??0,entries:[]};
- return null;
+ return pathAssetAt(w,x,y);
 }
 export function assetCatalogue(w){
  const entries=(o,kind)=>Object.entries(o??{}).map(([id,d])=>({kind,id,name:d.name??id,w:1,h:1,rotation:0,entries:[]}));
@@ -154,9 +155,10 @@ export function placementCheck(w,asset,x,y,origin=null){
  const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source;
  if(asset.kind==="landscape"&&!landscapeAllowed(w,asset.id,x,y,src))return opening(asset.id)?(asset.id.endsWith("-gate")?"Place on an existing fence":"Place on an existing wall"):"Asset already here";
  if(asset.kind==="path"){
-  const a=w.areaAt(x,y),t=w.streamGroundTile?.(x,y),other=assetAt(w,x,y);
+  const a=w.areaAt(x,y),t=w.streamGroundTile?.(x,y);
   if(estateArea(a.x,a.y)||w.farmTerrain?.has(key(x,y))||w.combatTerrain?.has(key(x,y))||["W","B","|","!","?","#"].includes(t)||w.waterModel?.sample(x+.5,y+.5)?.edge>=0)return "Protected or wet ground";
-  if(other&&other.kind!=="path")return "Move the existing asset first";
+  // Do not inspect foreground occupancy: buildings, NPCs, resources,
+  // walls, fences and their entrances can all sit above a path.
   return "";
  }
  const ownBuilding=asset.kind==="building"&&src?w.buildings.find(b=>buildingId(b)===src):null;
