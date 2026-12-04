@@ -33,12 +33,27 @@ export function undergroundMine(w,site,x,y,original=null){
   for(const y of [6,12,18])for(let x=1;x<23;x++)grid[y][x]="=";
   if(original&&i===0){for(let y=1;y<23;y++)for(let x=1;x<23;x++){const v=original[y][x];if(w.rockByTile[v])grid[y][x]=v;}}
   else for(let n=0;n<groups[i].length;n++)for(let k=0;k<6;k++){const xx=3+n*6+(k%2)*2,yy=3+Math.floor(k/2)*6;grid[yy][xx]=w.rockTypes[groups[i][n]]?.tile??":";}
-  const id=ids[i],d={id,name:site.name+" · Floor "+(i+1),mine:true,elevation:-i-1,width,height,tileSize:w.tileSize,tiles:grid.map(r=>r.join("")),items:w.items,spawn:{x:11,y:21},objects:[],portals:[{x:11,y:22,target:i?ids[i-1]:"outside",label:i?"Stairs up":"Exit mine",arrival:i?{x:11,y:2}:null}],regions:[{id:"mines",name:site.name,startX:0,endX:24,startY:0,endY:24}],trees:new Map(),treeByTile:{},buildings:[],furniture:[],enemySpawns:[],enemies:[]};
+  const id=ids[i],d={id,name:site.name+" · Floor "+(i+1),mine:true,paidRequired:site.paidRequired===true,elevation:-i-1,width,height,tileSize:w.tileSize,tiles:grid.map(r=>r.join("")),items:w.items,spawn:{x:11,y:21},objects:[],portals:[{x:11,y:22,target:i?ids[i-1]:"outside",label:i?"Stairs up":"Exit mine",arrival:i?{x:11,y:2}:null}],regions:[{id:"mines",name:site.name,startX:0,endX:24,startY:0,endY:24}],trees:new Map(),treeByTile:{},buildings:[],furniture:[],enemySpawns:[],enemies:[]};
   if(i+1<ids.length)d.portals.push({x:11,y:1,target:ids[i+1],label:"Stairs down",arrival:{x:11,y:21}});
   for(const [xx,yy,style] of [[9,5,0],[13,11,0],[9,17,0],[5,10,1],[18,16,2]])d.objects.push({id:id+"-decor-"+xx+"-"+yy,type:"mine-decor",x:xx,y:yy,style});
   w.interiors[id]=d;w.returnPoints[id]={x,y:y+1};
  }
- w.portals.push({x,y,target:ids[0],label:"Enter "+site.name});
+ w.portals.push({x,y,target:ids[0],label:"Enter "+site.name+(site.paidRequired?" (Members only)":""),paidRequired:site.paidRequired===true});
  w.objects.push({id:root+"-entrance",type:"mine-entrance",name:site.name,x,y});
  return {site,x,y,ids};
+}
+
+export const GROVE_MINE=Object.freeze({name:"Gilded Grove Mine",paidRequired:true,ores:["tin","copper","silver","gold","titanium","axolotlite"],floors:[["tin","copper","silver"],["gold","titanium","axolotlite"]]});
+// Clear only the approach and ladder footprint. Do not alter heights, paths or water.
+export function groveMineClearance(x,y){return y>=0&&y<=2&&x>=73&&x<=83;}
+export function installGroveMine(w){
+ const m=undergroundMine(w,GROVE_MINE,82,1);
+ for(let y=0;y<=2;y++)for(let x=73;x<=83;x++){
+  const k=x+","+y,t=w.tiles[y]?.[x];
+  if(!w.treeByTile?.[t]&&!w.rockByTile?.[t])continue;
+  w.tiles[y]=w.tiles[y].slice(0,x)+"G"+w.tiles[y].slice(x+1);
+  w.trees?.delete(k);w.rocks?.delete(k);w.resourceOriginal?.trees?.delete(k);w.resourceOriginal?.rocks?.delete(k);
+  const row=w.resourceOriginal?.tiles?.[y];if(row)w.resourceOriginal.tiles[y]=row.slice(0,x)+"G"+row.slice(x+1);
+ }
+ return m;
 }
