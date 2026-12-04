@@ -47,7 +47,7 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
   for(const [a,b,q] of rows)if(memo(a,b)){density+=q;wetRows.push([a,b,q]);const d=Math.hypot(x-a-.5,z-b-.5);if(d<best){best=d;closest=[a,b];}}
   if(!closest)return lake??null;
   // Rounded contour, not the tile boundary. The low amplitude keeps dry tile centers dry.
-  const edge=density-.5+.025*Math.sin(x*5.1+z*2.7)*Math.sin(z*4.3-x*1.9);
+  const edge=density-.5+.055*Math.sin(x*2.3+z*1.7)*Math.sin(z*2.1-x*1.3);
   if(lake&&edge<0)return lake;
   const basinInfo=basin(...closest),stream=basinInfo.stream;
   let h=basinInfo.height;
@@ -88,7 +88,7 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
    return mix(bed,shelf,crossing);
   }
   // The dry bank rises smoothly outside the water instead of following a vertical tile edge.
-  const blend=1-smooth(-s.edge/(s.stream?.48:.30)),normal=Math.min(ground,mix(ground,s.height-.06,blend));
+  const blend=1-smooth(-s.edge/(s.stream?.65:.45)),normal=Math.min(ground,mix(ground,s.height-.06,blend));
   const shoulder=mix(s.height-.055,ground,smooth(-s.edge/.50));
   return mix(normal,shoulder,crossing);}};
 }
