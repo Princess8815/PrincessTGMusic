@@ -12,7 +12,7 @@ export class ServicesHUD{
   open(service,station,afterClose=null){
     if(!service||document.querySelector("dialog[open]"))return false;
     this.afterClose=typeof afterClose==="function"?afterClose:null;
-    this.title.textContent=service.name;this.heading.textContent=service.heading;
+    this.dialog.dataset.station=station;this.title.textContent=service.name;this.heading.textContent=service.heading;
     const empty=document.createElement("p");empty.className="service-empty";empty.textContent=service.empty;
     this.content.classList.remove("production-content");this.content.setAttribute("role",station==="bank"?"group":"status");this.content.replaceChildren(empty);
     if(["shop","forge","blacksmith","portable","bank","sawmill","build-bench","ikea"].includes(station))this.production.render(this.content,station);

@@ -41,7 +41,7 @@ import { ServicesHUD } from "./services.js";
 import { sceneFor,portalNear,moveThroughPortal } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
-import { WorldView } from "./world-view-3d.js";
+import { WorldView,cameraFacing } from "./world-view-3d.js";
 import {GamepadControls} from "./gamepad-controls.js";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
@@ -270,6 +270,8 @@ export class VillageGame {
     if(panels[action]&&!document.querySelector("dialog[open]:not(#"+panels[action][0]+")")){event.preventDefault();if(!event.repeat)panels[action][1]();return;}
     if(this.inventoryDialog.open&&action==="tool"){event.preventDefault();if(!event.repeat)this.tools.cycle();return;}
     if(this.paused())return;
+    if(key==="v"&&!action){event.preventDefault();if(!event.repeat)this.renderer.cycleMode();return;}
+    if(this.renderer.firstPersonActive&&(action==="interact"||action==="use"))this.player.facing=cameraFacing(this.renderer.yaw);
     const move={up:"w",down:"s",left:"a",right:"d"}[action];
     if(move){event.preventDefault();this.workQueue.cancel("Production stopped: you moved.");this.heldKeys.set(key,move);this.keys=new Set(this.heldKeys.values());return;}
     if(action){event.preventDefault();if(event.repeat)return;
@@ -421,7 +423,7 @@ export class VillageGame {
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     let scene=this.scene;
-    if(!this.paused()){movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);if(this.player.moving&&now-(this.lastFootstep??-1000)>340){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
+    if(!this.paused()){movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);if(this.renderer.firstPersonActive)this.player.facing=cameraFacing(this.renderer.yaw);if(this.player.moving&&now-(this.lastFootstep??-1000)>340){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);

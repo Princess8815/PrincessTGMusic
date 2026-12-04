@@ -5,7 +5,10 @@ export function stickVector(x=0,y=0,dead=.22){const len=Math.hypot(x,y);if(!Numb
 export function movementDirections(x,y,yaw=0){if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x,y)<.001)return [];const c=Math.cos(yaw),s=Math.sin(yaw),angle=Math.atan2(x*s+y*c,x*c-y*s);const i=(Math.round(angle/(Math.PI/4))+8)%8;return [["d"],["d","s"],["s"],["a","s"],["a"],["a","w"],["w"],["d","w"]][i];}
 export function navDirection(x,y){if(Math.hypot(x,y)<.38)return null;return Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];}
 export function nextSpatial(rects,index,dx,dy){const a=rects[index];if(!a)return 0;let best=-1,score=Infinity;for(let i=0;i<rects.length;i++){if(i===index)continue;const b=rects[i],x=b.x-a.x,y=b.y-a.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);if(forward<3)continue;const n=forward+side*3+side*side/Math.max(forward,1);if(n<score){score=n;best=i;}}return best;}
-const panels=[["map-dialog","open-map"],["inventory-dialog","open-inventory"],["skills-dialog","open-skills"],["quest-dialog","quest-open"],["messages-dialog","open-messages"],["weather-dialog","weather-open"],["options-dialog","game-options"]];
+export const MENU_TABS=[["map-dialog","open-map","Map"],["inventory-dialog","open-inventory","Inventory"],["skills-dialog","open-skills","Skills"],["quest-dialog","quest-open","Quests"],["messages-dialog","open-messages","Messages"],["weather-dialog","weather-open","Forecast"],["service-dialog","open-production","Crafting"],["options-dialog","game-options","Options"]];
+export function nextMenuTab(id,direction){const i=MENU_TABS.findIndex(p=>p[0]===id);return MENU_TABS[((i<0?0:i+direction)+MENU_TABS.length)%MENU_TABS.length][0];}
+const panels=MENU_TABS;
+function tabPanel(d){return !!d&&panels.some(p=>p[0]===d.id)&&(d.id!=="service-dialog"||d.dataset.station==="portable");}
 const focusable='button,select,input:not([type="hidden"]),textarea,a[href],[tabindex]:not([tabindex="-1"])';
 const slots='.inventory-slot,.bank-slot,.trade-tile,[data-controller-slot]';
 const menus='#rpg-item-context,#bank-item-context,[role="menu"]';
@@ -24,8 +27,9 @@ export class GamepadControls{
   window.addEventListener("gamepadconnected",()=>this.detect());window.addEventListener("gamepaddisconnected",e=>{if(e.gamepad.index===this.index)this.disconnect();});
   window.addEventListener("blur",()=>this.suspend());document.addEventListener("visibilitychange",()=>this.suspend());
   for(const event of ["pointerdown","keydown"])document.addEventListener(event,e=>{if(e.isTrusted){this.active=false;this.keys.clear();this.clearFocus();this.help.hidden=true;this.status.hidden=true;document.body.classList.remove("rpg-controller-active");}},true);
-  requestAnimationFrame(t=>this.poll(t));
+  this.installMenuTabs();requestAnimationFrame(t=>this.poll(t));
  }
+ installMenuTabs(){for(const [id] of panels){const d=document.getElementById(id);if(!d)continue;const nav=document.createElement("nav");nav.className="rpg-menu-tabs";nav.setAttribute("aria-label","Game menu tabs");nav.hidden=true;const left=document.createElement("span"),right=document.createElement("span");left.className=right.className="rpg-menu-bumper";left.textContent="LB / L1";right.textContent="RB / R1";nav.append(left);for(const [target,,label] of panels){const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.menuTab=target;if(id===target)b.setAttribute("aria-current","page");b.onclick=()=>this.openPanel(target);nav.append(b);}nav.append(right);d.prepend(nav);const sync=()=>{nav.hidden=!this.game.active||!d.open||!tabPanel(d);d.classList.toggle("rpg-tabbed-menu",!nav.hidden);};new MutationObserver(sync).observe(d,{attributes:true,attributeFilter:["open","data-station"]});sync();}}
  detect(){let pads=[];try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}return pads.find(p=>p.index===this.index)??pads[0]??null;}
  suspend(){this.keys.clear();this.releaseFishing();this.previous=[];this.neutral=true;this.navKey="";this.clearFocus();}
  disconnect(){this.suspend();this.index=null;this.active=false;this.status.hidden=true;this.help.hidden=true;document.body.classList.remove("rpg-controller-active");}
@@ -51,10 +55,10 @@ export class GamepadControls{
    if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){d.append(this.help,this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
    if(d?.id==="fishing-dialog"){if(x){this.fishingKey=x<0?"ArrowLeft":"ArrowRight";g.life.keys.add(this.fishingKey);}if(edge(1))closeDialog(d);return;}
    if(edge(1)){const contextMenu=this.contextRoot(root);if(contextMenu){const owner=this.game.inventory?.contextMenu;if(owner?.menu===contextMenu)owner.close(true);else {contextMenu.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));}this.clearFocus();return;}if(this.focus?.tagName==="CANVAS"&&this.cursor){this.cursor=null;this.cursorEl.hidden=true;this.focus.classList.remove("rpg-pad-focus");this.focus=null;this.focusFirst(root,true);return;}if(d){closeDialog(d);this.clearFocus();}return;}
-   if(d&&edge(9)){if(d.id==="options-dialog")closeDialog(d);else if(panels.some(p=>p[0]===d.id))this.openPanel("options-dialog");return;}
-   if(d&&edge(8)&&panels.some(p=>p[0]===d.id)){if(d.id==="map-dialog")closeDialog(d);else this.openPanel("map-dialog");return;}
-   if(d&&panels.some(p=>p[0]===d.id)&&(edge(4)||edge(5))){const i=panels.findIndex(p=>p[0]===d.id);this.openPanel(panels[(i+(edge(5)?1:-1)+panels.length)%panels.length][0]);return;}
-   if(d&&(edge(4)||edge(5))&&!panels.some(p=>p[0]===d.id)){const candidates=this.candidates(root),groups=[...new Set(candidates.map(e=>e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null))];if(groups.length>1){const current=this.focus?.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null;const next=groups[(groups.indexOf(current)+(edge(5)?1:-1)+groups.length)%groups.length];this.setFocus(candidates.find(e=>(e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null)===next));}else this.focusFirst(root,true);return;}
+   if(d&&edge(9)){if(d.id==="options-dialog")closeDialog(d);else if(tabPanel(d))this.openPanel("options-dialog");return;}
+   if(d&&edge(8)&&tabPanel(d)){if(d.id==="map-dialog")closeDialog(d);else this.openPanel("map-dialog");return;}
+   if(d&&tabPanel(d)&&(edge(4)||edge(5))){this.openPanel(nextMenuTab(d.id,edge(5)?1:-1));return;}
+   if(d&&(edge(4)||edge(5))&&!tabPanel(d)){const candidates=this.candidates(root),groups=[...new Set(candidates.map(e=>e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null))];if(groups.length>1){const current=this.focus?.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null;const next=groups[(groups.indexOf(current)+(edge(5)?1:-1)+groups.length)%groups.length];this.setFocus(candidates.find(e=>(e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null)===next));}else this.focusFirst(root,true);return;}
    this.focusFirst(root);
    const dir=navDirection(x,y),key=dir?.join(",")??"";
    if(key&&(key!==this.navKey||now>=this.nextNav)){this.navigate(root,...dir);this.nextNav=now+(key!==this.navKey?280:105);}
@@ -70,7 +74,7 @@ export class GamepadControls{
   if(edge(9)){press("game-options");return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
   if(edge(0)){press("open-inventory");return;}
   if(edge(11))g.renderer.cycleMode();
-  if(cx||cy)g.renderer.look(cx,cy,dt);if(g.renderer.mode==="first"&&(cx||cy||edge(7)||edge(6))){const a=g.renderer.yaw;g.player.facing=Math.abs(Math.sin(a))>Math.abs(Math.cos(a))?Math.sin(a)>0?"right":"left":Math.cos(a)>0?"up":"down";}
+  if(cx||cy)g.renderer.look(cx,cy,dt);if(g.renderer.firstPersonActive&&(cx||cy||edge(7)||edge(6))){const a=g.renderer.yaw;g.player.facing=Math.abs(Math.sin(a))>Math.abs(Math.cos(a))?Math.sin(a)>0?"right":"left":Math.cos(a)>0?"up":"down";}
   if(edge(4))g.inventory.select((g.inventory.selected+9)%10);
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
   if(edge(2))g.tools.cycle();if(edge(3))g.quickEat();if(edge(10))g.combat.cycleTarget();
@@ -79,12 +83,12 @@ export class GamepadControls{
   const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set(dirs);
  }
  movement(keys){const yaw=this.game.renderer.movementYaw??0;const x=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),y=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));return new Set([...movementDirections(x,y,yaw),...this.keys]);}
- openPanel(id){const d=activeDialog();if(d&&!closeDialog(d))return;this.clearFocus();this.scope=null;const target=panels.find(p=>p[0]===id);if(target)press(target[1]);}
+ openPanel(id){const d=activeDialog();if(!this.game.active||d?.id===id)return;const target=panels.find(p=>p[0]===id);if(!target)return;if(id==="service-dialog"&&this.game.player?.mount){this.game.notify("Dismount to craft.");return;}if(d&&!closeDialog(d))return;this.clearFocus();this.scope=null;press(target[1]);}
  contextRoot(root){return Array.from(root.querySelectorAll(menus)).find(e=>!e.hidden&&e.getClientRects().length&&e.querySelector("button"))??null;}
  candidates(root){const context=this.contextRoot(root);return Array.from((context??root).querySelectorAll(focusable)).filter(visible);}
  focusFirst(root,force=false){const candidates=this.candidates(root);if(!candidates.length){this.clearFocus();return;}
-  if(!force&&candidates.includes(this.focus))return;
-  const focused=document.activeElement,hasContext=this.contextRoot(root);const first=hasContext?candidates[0]:force?candidates.find(e=>!e.matches(slots))??candidates[0]:candidates.find(e=>e.matches(".inventory-slot.selected"))??candidates.find(e=>e.matches(slots))??(candidates.includes(focused)?focused:candidates[0]);this.setFocus(first);
+  if(!force&&candidates.includes(this.focus)){if(document.activeElement!==this.focus)this.focus.focus({preventScroll:true});return;}
+  const focused=document.activeElement,hasContext=this.contextRoot(root),content=candidates.filter(e=>!e.closest(".rpg-menu-tabs")),preferred=content.find(e=>e.matches("[data-rpg-camera][aria-pressed=true],.rpg-map-tabs [aria-pressed=true]"));const first=hasContext?candidates[0]:force?content.find(e=>!e.matches(slots))??candidates[0]:content.find(e=>e.matches(".inventory-slot.selected"))??content.find(e=>e.matches(slots))??preferred??content.find(e=>!e.id.startsWith("close-")&&!e.id.endsWith("-close")&&!e.matches("[data-close]"))??(candidates.includes(focused)?focused:candidates[0]);this.setFocus(first);
  }
  setFocus(e){if(!e||!visible(e))return;this.focus?.classList.remove("rpg-pad-focus");this.cursor=null;this.cursorEl.hidden=true;this.focus=e;e.classList.add("rpg-pad-focus");e.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});e.focus({preventScroll:true});}
  navigate(root,dx,dy){const e=this.focus;if(!e)return this.focusFirst(root);

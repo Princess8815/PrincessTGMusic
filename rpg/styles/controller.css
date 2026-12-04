@@ -8,3 +8,22 @@
 .rpg-controller-menu-help{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;pointer-events:none;z-index:2147483647;background:#142c34f5;border:1px solid #ffdb6c;border-radius:7px;color:#fff4d7;padding:8px 12px;font-size:clamp(.68rem,1.6vw,.9rem);text-align:center;box-shadow:0 4px 15px #0008}
 .rpg-controller-cursor{position:fixed;z-index:2147483646;width:17px;height:17px;border:2px solid #fff7b9;border-radius:50%;box-shadow:0 0 0 2px #243c43;transform:translate(-50%,-50%);pointer-events:none}
 .rpg-controller-cursor:after{content:"";position:absolute;top:50%;left:50%;width:5px;height:5px;transform:translate(-50%,-50%);background:#ffdb6c}
+
+/* Main RPG menu tabs remain visible while the individual page scrolls. */
+.rpg-menu-tabs{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;padding:7px;margin:0 0 12px;background:#173a3ef5;border:1px solid #72968b;border-radius:9px;box-shadow:0 3px 8px #10252c99}
+.rpg-menu-tabs button,.rpg-camera-bar button,.rpg-camera-options button{border:1px solid #72968b;border-radius:6px;background:#28585b;color:#fff1cf;font:600 .78rem system-ui,sans-serif;padding:7px 10px;cursor:pointer}
+.rpg-menu-tabs button[aria-current=page],.rpg-camera-bar button[aria-pressed=true],.rpg-camera-options button[aria-pressed=true]{background:#6e633a;border-color:#ffdf87;color:#fff2c9;box-shadow:inset 0 -2px #ffdf87}
+.rpg-menu-bumper{color:#f5d797;font-weight:700;font-size:.68rem;padding:0 3px}
+.rpg-tabbed-menu .inventory-header{position:static!important}
+.rpg-tabbed-menu{scroll-padding-top:86px}
+.rpg-camera-bar{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;pointer-events:auto}
+.rpg-camera-bar button{padding:4px 7px;font-size:.7rem;background:#173a3eea}
+.rpg-camera-label{font-size:.65rem;color:#fff2c9}
+.rpg-camera-options{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#rpg-camera-hud-status{flex-basis:100%;margin:0;color:#fff2c9;background:#173a3ef0;border:1px solid #d7ba80;border-radius:6px;padding:5px 8px;font:600 .7rem system-ui,sans-serif}
+#rpg-camera-hud-status[data-state=error]{border-color:#fa9b8e;color:#ffd7cb}
+#rpg-camera-crosshair{position:absolute;top:50%;left:50%;width:17px;height:17px;transform:translate(-50%,-50%);pointer-events:none;z-index:3;filter:drop-shadow(0 1px 2px #15242b)}
+#rpg-camera-crosshair:before,#rpg-camera-crosshair:after{content:"";position:absolute;background:#fff4d7;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:2px}
+#rpg-camera-crosshair:before{width:17px;height:2px}#rpg-camera-crosshair:after{width:2px;height:17px}
+.rpg-controller-menu-help{bottom:max(14px,env(safe-area-inset-bottom));max-width:min(85vw,650px)}
+@media(max-width:750px){.rpg-menu-tabs{gap:3px;padding:5px}.rpg-menu-tabs button{padding:5px 7px;font-size:.7rem}.rpg-menu-bumper,.rpg-camera-label{display:none}.rpg-camera-bar button{font-size:.65rem;padding:3px 5px}}

@@ -5,7 +5,11 @@ import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
 import {TERRAIN} from "./world.js";
 
 export const CAMERA_MODES=["classic","top","third","first"];
-const MODE_KEY="rpg-camera-mode-v1",THREE_URL="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
+const MODE_KEY="rpg-camera-mode-v2",THREE_URL=new URL("../vendor/three/three.module.min.js",import.meta.url).href;
+export const PERSPECTIVES=["top","third","first"];
+export const CAMERA_NAMES={top:"Top-down",third:"Third person",first:"First person",classic:"Classic 2D"};
+export function nextPerspective(mode){return PERSPECTIVES[(PERSPECTIVES.indexOf(mode)+1)%PERSPECTIVES.length];}
+export function cameraFacing(yaw){return Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const colors={G:0x79a65f,L:0x6b9854,P:0xcab38b,W:0x559fc3,B:0xb18a54,".":0xbf986e,D:0xcdb28d,"#":0x766d63,":":0x837e73,"=":0x8a8176,"^":0x8a9086,"|":0x9a927e,"!":0xc2ab76,"?":0xc2ab76,"@":0xdfc588,"~":0xdce8ec,"%":0x758b56,"F":0x9b926f,H:0x9b926f,"♠":0x8f6945,"♣":0x8f6945,"♥":0x8f6945,"♦":0x8f6945};
 const color=(v,otherwise)=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:otherwise;
@@ -13,7 +17,7 @@ const facingYaw=f=>({up:Math.PI,down:0,left:-Math.PI/2,right:Math.PI/2})[f]??0;
 export function cameraPose(mode,yaw,pitch,x,y,z,aspect=1){
  const s=Math.sin(yaw),c=Math.cos(yaw),forward=[s,0,-c];
  if(mode==="first"){const height=1.05;return {position:[x,y+height,z],target:[x+s*Math.cos(pitch)*10,y+height+Math.sin(pitch)*10,z-c*Math.cos(pitch)*10]};}
- const dist=mode==="top"?18:4.3,angle=mode==="top"?clamp(.92+pitch,.65,1.48):clamp(.42+pitch,.13,1.14),h=mode==="top"?0:.72;
+ const dist=mode==="top"?18:4.3,angle=mode==="top"?clamp(1.30+pitch,.65,1.54):clamp(.42+pitch,.13,1.14),h=mode==="top"?0:.72;
  return {position:[x-s*dist*Math.cos(angle),y+h+dist*Math.sin(angle),z+c*dist*Math.cos(angle)],target:[x,y+h,z],forward,aspect};
 }
 export class WorldView extends WorldRenderer{
@@ -21,7 +25,8 @@ export class WorldView extends WorldRenderer{
   super(canvas);this.yaw=0;this.pitch=0;this.mode="top";this.generation=0;
   try{const saved=localStorage.getItem(MODE_KEY);if(CAMERA_MODES.includes(saved))this.mode=saved;}catch{}
   this.setting=document.getElementById("rpg-camera-mode");this.status=document.getElementById("rpg-camera-status");
-  this.setting.value=this.mode;this.setting.onchange=()=>this.setMode(this.setting.value);
+  this.cameraButtons=[...document.querySelectorAll("[data-rpg-camera]")];this.hudStatus=document.getElementById("rpg-camera-hud-status");this.crosshair=document.getElementById("rpg-camera-crosshair");
+  this.setting.value=this.mode;this.setting.onchange=()=>this.setMode(this.setting.value);for(const b of this.cameraButtons)b.onclick=()=>this.setMode(b.dataset.rpgCamera);document.getElementById("rpg-camera-retry").onclick=()=>this.setMode(this.mode==="classic"?"top":this.mode);this.syncCameraUI();
   document.getElementById("rpg-camera-reset").onclick=()=>{this.yaw=this.pitch=0;};
   canvas.addEventListener("pointerdown",e=>{if(this.mode==="classic"||e.pointerType!=="mouse"||e.button!==2)return;e.preventDefault();this.drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{canvas.setPointerCapture(e.pointerId);}catch{}});
   canvas.addEventListener("pointermove",e=>{if(this.drag?.id!==e.pointerId)return;this.yaw+=(e.clientX-this.drag.x)*.006;this.pitch=clamp(this.pitch-(e.clientY-this.drag.y)*.005,-.65,.65);this.drag.x=e.clientX;this.drag.y=e.clientY;});
@@ -30,28 +35,32 @@ export class WorldView extends WorldRenderer{
   if(this.mode!=="classic")void this.load();
  }
  get movementYaw(){return this.mode!=="classic"&&this.view?.shown?this.yaw:0;}
- setMode(mode){if(!CAMERA_MODES.includes(mode))return;if(["third","first"].includes(mode)&&!["third","first"].includes(this.mode)&&this.lastPlayerFacing)this.yaw=({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2})[this.lastPlayerFacing]??this.yaw;this.mode=mode;this.pitch=0;this.setting.value=mode;try{localStorage.setItem(MODE_KEY,mode);}catch{}if(mode==="classic"){this.view?.hide();this.status.textContent="Original 2D graphics";}else void this.load();}
- cycleMode(){const modes=["top","third","first","classic"];this.setMode(modes[(modes.indexOf(this.mode)+1)%modes.length]);}
+ get firstPersonActive(){return this.mode==="first"&&!!this.view?.shown;}
+ syncCameraUI(){this.setting.value=this.mode;for(const b of this.cameraButtons){b.setAttribute("aria-pressed",String(b.dataset.rpgCamera===this.mode));}this.crosshair.hidden=!this.firstPersonActive;}
+ setStatus(message,kind="ready"){this.status.textContent=message;this.hudStatus.textContent=message;this.hudStatus.dataset.state=kind;this.hudStatus.hidden=kind==="ready";document.getElementById("rpg-camera-retry").hidden=kind!=="error";}
+
+ setMode(mode){if(!CAMERA_MODES.includes(mode))return;if(mode!==this.mode){if(["third","first"].includes(mode)&&!["third","first"].includes(this.mode)&&this.lastPlayerFacing)this.yaw=({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2})[this.lastPlayerFacing]??this.yaw;this.mode=mode;this.pitch=0;}try{localStorage.setItem(MODE_KEY,mode);}catch{}if(mode==="classic"){this.view?.hide();this.setStatus("Original 2D graphics");}else if(this.view){this.setStatus(CAMERA_NAMES[mode]+" · 3D ready");}else void this.load();this.syncCameraUI();}
+ cycleMode(){this.setMode(nextPerspective(this.mode));}
  look(x,y,dt){if(this.mode==="classic")return;this.yaw=(this.yaw+x*2.4*dt)%(Math.PI*2);this.pitch=clamp(this.pitch-y*1.6*dt,-.65,.65);}
- async load(){if(this.view||this.loading3D)return;this.loading3D=true;this.status.textContent="Loading 3D renderer…";
-  try{const T=await import(THREE_URL);this.view=new ThreeWorld(T,this.canvas,()=>this.fail("WebGL context lost"));this.status.textContent="3D ready · R3 cycles camera · right stick or right mouse drag rotates";}
-  catch(e){console.warn("3D graphics unavailable",e);this.fail("3D unavailable. Using original 2D graphics.");}
+ async load(){if(this.view||this.loading3D)return;this.loading3D=true;this.setStatus("Loading local 3D engine…","loading");
+  try{const T=await import(THREE_URL);if(this.mode==="classic")return;this.view=new ThreeWorld(T,this.canvas,()=>this.fail("WebGL context lost"));this.setStatus(CAMERA_NAMES[this.mode]+" · 3D ready");}
+  catch(e){console.warn("3D graphics unavailable",e);if(this.mode!=="classic")this.fail(e?.message??"WebGL initialization failed");}
   finally{this.loading3D=false;}
  }
- fail(message){this.view?.dispose();this.view=null;this.setMode("classic");this.status.textContent=message;}
+ fail(message){const old=this.view;this.view=null;try{old?.dispose();}catch(e){console.warn("3D cleanup",e);this.canvas.classList.remove("rpg-world-overlay");}this.syncCameraUI();this.setStatus("3D unavailable: "+String(message).slice(0,180)+". Showing 2D temporarily. Select a camera to retry.","error");}
  draw(world,player,time,weather=null,combatTime=0){
-  this.lastPlayerFacing=player.facing;if(this.mode==="classic"||!this.view){this.view?.hide();return super.draw(world,player,time,weather,combatTime);}
-  try{this.resize();this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr);
+  this.lastPlayerFacing=player.facing;if(this.mode==="classic"||!this.view){this.view?.hide();this.crosshair.hidden=true;return super.draw(world,player,time,weather,combatTime);}
+  try{this.resize();this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr);this.crosshair.hidden=this.mode!=="first";
    const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.width,this.height);this.drawCriticalVitals(c,this.width,this.height,player.stats,time,world.dungeon);
-  }catch(e){console.warn("3D render failed",e);this.fail("3D rendering failed. Original 2D graphics restored.");super.draw(world,player,time,weather,combatTime);}
+  }catch(e){console.warn("3D render failed",e);this.fail(e?.message??"3D rendering failed");super.draw(world,player,time,weather,combatTime);}
  }
 }
-class ThreeWorld{
+export class ThreeWorld{
  constructor(T,canvas,onLost){
   this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
-  this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,17,32);
+  this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
   this.perspective=new T.PerspectiveCamera(65,1,.05,80);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
   this.ambient=new T.HemisphereLight(0xe9f7ff,0x72745e,2.1);this.sun=new T.DirectionalLight(0xffefce,2);this.sun.position.set(-8,13,5);this.scene.add(this.ambient,this.sun);
   this.staticRoot=new T.Group();this.dynamicRoot=new T.Group();this.scene.add(this.staticRoot,this.dynamicRoot);
@@ -164,7 +173,7 @@ class ThreeWorld{
   else camera.aspect=aspect;
   camera.updateProjectionMatrix();camera.position.set(...pose.position);
   if(mode==="third"){const a=new T.Vector3(px,py+.85,pz),b=camera.position.clone();for(let i=1;i<=15;i++){const q=i/15,v=a.clone().lerp(b,q),tile=this.tile(w,Math.floor(v.x),Math.floor(v.z));if(v.y<this.height(w,v.x,v.z)+.45||TERRAIN[tile]?.solid&&tile!=="W"&&v.y<this.height(w,v.x,v.z)+1.5){camera.position.copy(a.clone().lerp(b,Math.max(.16,(i-1)/15)));break;}}}
-  camera.lookAt(...pose.target);
+  camera.lookAt(...pose.target);this.scene.fog.near=mode==="top"?18:8;this.scene.fog.far=mode==="top"?42:19;
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.75+day*1.3:1.4;this.sun.intensity=outdoor?.3+day*1.65:.65;
   const wet=outdoor&&/rain|storm|snow/i.test(weather?.condition??"");this.rain.visible=wet;if(wet){for(let i=0;i<300;i++){const j=i*3;this.weatherPositions[j]=px+((i*17.31)%18)-9;this.weatherPositions[j+1]=py+((i*.73-time*5)%8+8)%8;this.weatherPositions[j+2]=pz+((i*31.43)%18)-9;}this.rain.geometry.attributes.position.needsUpdate=true;}
