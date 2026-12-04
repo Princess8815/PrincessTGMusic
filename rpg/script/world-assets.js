@@ -1,4 +1,4 @@
-import {LANDSCAPE_CATALOGUE,landscapeDef,landscapeAt,landscapeAllowed,applyLandscape,opening,signText} from "./landscape-assets.js";
+import {LANDSCAPE_CATALOGUE,landscapeDef,landscapeAt,landscapeAllowed,applyLandscape,family,opening,signText} from "./landscape-assets.js";
 import {estateArea} from "./farm-land.js";
 import {quarterTurn,rotatedSize,rotateTile,rotateFacing,rotateAsset} from "./asset-rotation.js";
 import {exteriorDoor} from "./building-access-3d.js";
@@ -152,7 +152,7 @@ export function mineWall(w,x,y,rotation=null){
 }
 export function placementCheck(w,asset,x,y,origin=null){
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
- const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source;
+ const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source,barrier=asset.kind==="landscape"&&!!family(asset.id);
  if(asset.kind==="landscape"&&!landscapeAllowed(w,asset.id,x,y,src))return opening(asset.id)?(asset.id.endsWith("-gate")?"Place on an existing fence":"Place on an existing wall"):"Asset already here";
  if(asset.kind==="path"){
   const a=w.areaAt(x,y),t=w.streamGroundTile?.(x,y);
@@ -167,13 +167,13 @@ export function placementCheck(w,asset,x,y,origin=null){
  const blocked=(i,j,entrance=false)=>{
   const a=w.areaAt?.(i,j),t=w.streamGroundTile?.(i,j);
   if(!a||estateArea(a.x,a.y)||a.memberOnly!==area.memberOnly||["W","B","|","!","?","#"].includes(t)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Protected or wet ground";
-  if(slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance ? .62 : asset.kind==="building" ? .28 : .62))return "Ground too steep";
+  if(!barrier&&slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance ? .62 : asset.kind==="building" ? .28 : .62))return "Ground too steep";
   if(w.portals.some(p=>!ownedDoors.has(p)&&(portalTile(p,i,j)||portalMouthTile(p,i,j))))return "Existing entrance";
   if(w.objects.some(o=>!o.collected&&protectedObject(o)&&Math.floor(o.x)===i&&Math.floor(o.y)===j&&!o.id?.startsWith("tree-drop-")&&!o.id?.startsWith("rock-drop-")&&!o.monsterLoot))return "Protected object";
   const other=assetAt(w,i,j);if(other&&other.kind!=="path"&&other.source!==src&&!(asset.kind==="landscape"&&opening(asset.id)&&other.kind==="landscape"&&landscapeAllowed(w,asset.id,i,j,src)))return "Asset already here";
   return "";
  };
- if(origin&&intersect(f,{x:origin.x-.5,y:origin.y-.5,w:1,h:1}))return "Keep your return position clear";
+ if(!barrier&&origin&&intersect(f,{x:origin.x-.5,y:origin.y-.5,w:1,h:1}))return "Keep your return position clear";
  const area=w.areaAt(x,y);
  if(estateArea(area.x,area.y)||w.farmTerrain?.has(key(x,y)))return "Personal farm is not a shared asset";
  for(let j=y;j<y+f.h;j++)for(let i=x;i<x+f.w;i++){
