@@ -19,22 +19,25 @@ export function exteriorLayout(world,b,ground){
  }
  if(!door)return {x,z,base,supports,door:null};
  const half=Math.min(.78,Math.max(.48,width*.23)),landingStart=front-.04,landingEnd=front+.68;
- // Search a bounded, straight approach on the authored entrance side.
- // Use a walkable grade and do not extend across water, walls or other buildings.
- let end=landingEnd+.45,endHeight=ground(x,end),found=false;
- const clear=(a,c)=>{const t=world.visualTile?.(Math.floor(a),Math.floor(c))??world.tiles?.[Math.floor(c)]?.[Math.floor(a)];return !["W","#","H","F","|","!","J","b"].includes(t)&&!(world.buildings??[]).some(o=>o!==b&&a>=o.x&&a<o.x+(o.width??1)&&c>=o.y&&c<o.y+(o.height??1));};
- for(let run=.45;run<=5.01;run+=.25){
-  const next=landingEnd+run;
-  if(![x-half*.65,x,x+half*.65].every(a=>clear(a,next)))break;
-  const y=ground(x,next);end=next;endHeight=y;
-  if(Math.abs(base-y)/run<=.58){found=true;break;}
- }
- // If terrain cannot support a long staircase, a short porch remains;
- // keep the structure within the existing walkable access corridor.
- const rise=base-endHeight,run=end-landingEnd,stairs=found&&rise>.10;
+ // Search a clear front approach. A steep hillside must not silently
+ // turn a raised entrance into a porch with no stairs.
  const raised=Math.max(base-ground(x,landingEnd),base-ground(x,front+.1))>.10;
+ let best=null,preferred=null;
+ const clear=(a,c)=>{const t=world.visualTile?.(Math.floor(a),Math.floor(c))??world.tiles?.[Math.floor(c)]?.[Math.floor(a)];return t!=null&&!["W","#","H","F","|","!","J","b"].includes(t)&&!(world.buildings??[]).some(o=>o!==b&&a>=o.x&&a<o.x+(o.width??1)&&c>=o.y&&c<o.y+(o.height??1));};
+ // Sample at short intervals so a stair cannot jump over a blocked tile.
+ for(let run=.15;run<=9.001;run+=.15){
+  const end=landingEnd+run;
+  if(![x-half*.85,x,x+half*.85].every(a=>clear(a,end)))break;
+  const endHeight=ground(x,end),rise=base-endHeight;
+  if(rise<=.10||run<.45)continue;
+  const grade=rise/run;
+  const q={end,endHeight,rise,grade};
+  if(!best||grade<best.grade)best=q;
+  if(grade<=.58){preferred=q;break;}
+ }
+ const approach=preferred??best,stairs=!!approach;
  if(!raised&&!stairs)return {x,z,base,supports,door,porch:null};
- return {x,z,base,supports,door,porch:{x,half,front:landingStart,landingEnd,end:stairs?end:landingEnd,base,endHeight:stairs?endHeight:base,stairs,steps:stairs?Math.max(2,Math.ceil(rise/.15)):0}};
+ return {x,z,base,supports,door,porch:{x,half,front:landingStart,landingEnd,end:stairs?approach.end:landingEnd,base,endHeight:stairs?approach.endHeight:base,stairs,steps:stairs?Math.max(2,Math.ceil(approach.rise/.15)):0}};
 }
 export function exteriorLayouts(world,ground){
  if(world.id!=="outside")return [];
@@ -48,13 +51,21 @@ export function entranceSurface(world,x,z,ground){
  if(world.id!=="outside")return ground(x,z);
  const h=ground(x,z);
  // Fast rejection before computing/caching plans for a scene.
- if(!(world.buildings??[]).some(b=>Math.abs(x-(b.x+(b.width??1)/2))<=1.05&&z>=b.y+(b.height??1)-.06&&z<=b.y+(b.height??1)+6))return h;
+ if(!(world.buildings??[]).some(b=>Math.abs(x-(b.x+(b.width??1)/2))<=1.05&&z>=b.y+(b.height??1)-.06&&z<=b.y+(b.height??1)+10))return h;
  for(const layout of exteriorLayouts(world,ground)){
   const p=layout.porch;if(!p||Math.abs(x-p.x)>p.half||z<p.front||z>p.end)continue;
   const y=z<=p.landingEnd?p.base:mix(p.base,p.endHeight,clamp((z-p.landingEnd)/(p.end-p.landingEnd)));
   return Math.max(h,y);
  }
  return h;
+}
+// Only the interior of a real staircase receives assisted climbing.
+export function stairGrade(world,x,z,ground){
+ if(world.id!=="outside"||!(world.buildings??[]).some(b=>Math.abs(x-(b.x+(b.width??1)/2))<1&&z>=b.y+(b.height??1)-.06&&z<=b.y+(b.height??1)+10))return null;
+ for(const {porch:p} of exteriorLayouts(world,ground)){
+  if(p?.stairs&&Math.abs(x-p.x)<=Math.max(.20,p.half-.24)&&z>=p.landingEnd-.18&&z<=p.end+.18)return (p.base-p.endHeight)/(p.end-p.landingEnd);
+ }
+ return null;
 }
 export function drawExteriorFoundation(add,layout,ground){
  const stone=0x77766e,wood=0x79563f,plank=0xa88056;
@@ -72,8 +83,9 @@ export function drawExteriorFoundation(add,layout,ground){
  if(!p.stairs)return;
  const run=p.end-p.landingEnd,step=run/p.steps;
  for(let i=0;i<p.steps;i++){
-  const a=p.landingEnd+i*step,b=a+step,z=(a+b)/2,top=mix(p.base,p.endHeight,(i+.5)/p.steps);
-  add("box",plank,p.x,top-.065,z,p.half*2,.13,step+.025);
+  const a=p.landingEnd+i*step,b=a+step,z=(a+b)/2,top=mix(p.base,p.endHeight,(i+1)/p.steps);
+  const riser=(p.base-p.endHeight)/p.steps,thickness=Math.max(.13,riser+.035);
+  add("box",plank,p.x,top-thickness/2,z,p.half*2,thickness,step+.025);
   for(const side of [-1,1]){const x=p.x+side*(p.half-.09);post(x,z,top-.09,.12);}
  }
  for(const side of [-1,1]){
