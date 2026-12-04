@@ -432,7 +432,7 @@ export class VillageGame {
     else {this.clearKeys();this.player.moving=false;}
     
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
-    this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";
+    this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"||scene.balconyView?weather:null,this.combat.time);this.weatherHUD.update(weather,scene.id!=="outside");this.mapHUD.drawMinimap(now);
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));
