@@ -73,6 +73,8 @@ export class GamepadControls{
   this.scope=null;this.clearFocus();this.help.hidden=true;this.navKey="";
   if(!g.world||!g.player||g.sleeping||g.dying||g.leaving||g.saves?.deathPending||g.saves?.bankPending||g.adminTest?.busy)return;
   if(g.developer?.controller(now,dt,edge,down,x,y,cx,cy))return;
+  if(g.developer?.busy)return;
+  if(g.developer?.allowed&&down[4]&&edge(9)){void g.developer.switch();return;}
   if(edge(9)){press("game-options");return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
   if(edge(0)&&!g.player.mount)g.jump();
   if(edge(1)){if(g.player.mount)g.mountButton.click();else{press("open-inventory");return;}}
