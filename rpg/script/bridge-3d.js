@@ -1,0 +1,67 @@
+// Bridge deck is a separate walking surface, never a raised riverbed.
+const cache=new WeakMap(),mix=(a,b,t)=>a+(b-a)*t,clamp=t=>Math.max(0,Math.min(1,t));
+const tile=(w,x,z)=>w.streamGroundTile?.(x,z)??w.visualTile?.(x,z)??w.tiles?.[z]?.[x];
+function plan(w,x,z,raw){
+ if(tile(w,x,z)!=="B")return null;
+ let state=cache.get(w);if(!state||state.tiles!==w.tiles||state.elevation!==w.elevationAt){state={tiles:w.tiles,elevation:w.elevationAt,plans:new Map()};cache.set(w,state);}
+ const key=x+","+z;if(state.plans.has(key))return state.plans.get(key);
+ if(state.plans.size>12000)state.plans.clear();
+ const span=(axis)=>{let a=axis?z:x,b=a;const t=n=>axis?tile(w,x,n):tile(w,n,z);
+  for(let i=0;i<128&&t(a-1)==="B";i++)a--;
+  for(let i=0;i<128&&t(b+1)==="B";i++)b++;
+  const path=t(a-1)==="P"?1:0,other=t(b+1)==="P"?1:0;
+  return {axis,a,b,score:(path+other)*100+(b-a)};
+ };
+ const a=span(0),b=span(1),q=a.score>=b.score?a:b;
+ // Average the bank elevations across the adjoining deck lanes to avoid
+ // individual planks forming a sawtooth across a two-tile-wide bridge.
+ const across=q.axis?x:z,first=q.a,last=q.b+1;
+ let low=0,high=0,n=0;
+ for(let k=across-1;k<=across+1;k++){
+  const at=(u)=>q.axis?tile(w,k,u):tile(w,u,k);
+  if(at(q.a)!=="B"||at(q.b)!=="B")continue;
+  const h=(u)=>q.axis?raw(k+.5,u):raw(u,k+.5);
+  low+=h(first-.5);high+=h(last+.5);n++;
+ }
+ if(!n)return null;
+ low/=n;high/=n;
+ const result={axis:q.axis,first,last,low,high,across};
+ state.plans.set(key,result);return result;
+}
+function deck(q,u){return mix(q.low,q.high,clamp((u-q.first)/(q.last-q.first)));}
+export function bridgeSurface(w,x,z,ground,raw){
+ if(w.id!=="outside")return ground(x,z);
+ const tx=Math.floor(x),tz=Math.floor(z),q=plan(w,tx,tz,raw);
+ if(q)return deck(q,q.axis?z:x);
+ const h=ground(x,z);
+ // Only extend onto the actual dry approach, never onto neighboring water.
+ if(!["P","G","L","@"].includes(tile(w,tx,tz)))return h;
+ for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const q=plan(w,tx+dx,tz+dz,raw);if(!q||q.axis!==Number(dz!==0))continue;
+  const u=q.axis?z:x,edge=dx+dz>0?q.first:q.last,dist=Math.abs(u-edge);
+  if(dist>.65)continue;
+  const t=clamp(1-dist/.65);return mix(h,deck(q,edge),t*t*(3-2*t));
+ }
+ return h;
+}
+export function bridgeTileModel(add,w,x,z,raw,ground){
+ const q=plan(w,x,z,raw);if(!q)return;
+ const along=q.axis?z:x,across=q.axis?x:z,step=.25,slope=(q.high-q.low)/(q.last-q.first);
+ const at=(c,u,v,h,s,t,d,tilt=false)=>add("box",c,q.axis?v:u,h,q.axis?u:v,q.axis?d:s,t,q.axis?s:d,0,tilt&&!q.axis?Math.atan(slope):0,tilt&&q.axis?-Math.atan(slope):0);
+ for(let i=0;i<4;i++){const u=along+(i+.5)*step,h=deck(q,u);at(i%2?0xb78b52:0xc59b64,u,across+.5,h-.045,step+.008,.09,1.005,true);}
+ // Under-deck longitudinal beams; side rails only at the water-facing edges.
+ for(const s of [-1,1]){
+  const v=across+.5+s*.40;
+  at(0x755337,along+.5,v,deck(q,along+.5)-.14,1.015,.12,.13,true);
+  const side=q.axis?tile(w,x+s,z):tile(w,x,z+s);
+  if(side==="B"||side==="P")continue;
+  const rail=across+.5+s*.46;
+  at(0x775439,along+.5,rail,deck(q,along+.5)+.43,1.02,.075,.075,true);
+  for(const u of [along+.05,along+.95])at(0x76543b,u,rail,deck(q,u)+.22,.09,.53,.09);
+ }
+ // Piers on every second span, reaching down to the actual channel floor.
+ if((along-q.first)%2===0)for(const s of [-1,1]){
+  const u=along+.5,v=across+.5+s*.35,h=deck(q,u)-.17,bottom=ground(q.axis?v:u,q.axis?u:v)-.04;
+  if(h-bottom>.15)at(0x65503e,u,v,(bottom+h)/2,.17,h-bottom,.17);
+ }
+}
