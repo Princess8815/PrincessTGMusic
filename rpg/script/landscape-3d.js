@@ -43,7 +43,7 @@ function naturalGroundHeight(world,x,z){const raw=smoothHeight((a,b)=>world.elev
 export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
  if(world.id!=="outside"||x<=35.75||x>=43||z<=23.5||z>=25.5)return ground;
  const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
- if(!tile||["W","B","P","H","F","|","!","?","#","J","b"].includes(tile))return ground;
+ if(!tile||["W","B","P","F","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
  if(world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
  const water=world.waterModel?.sample(x,z);
@@ -52,7 +52,8 @@ export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight
  const side=feather((x-35.75)/1.25)*feather((43-x)/.75);
  const shore=water?feather(-water.edge/.35):1;
  // Anchor to the intact north/south shoulders, rather than the bottom of the
- // ditch. Raise only low dry ground; both edges and the cottages stay fixed.
+ // ditch. The north half of a cottage tile may receive fill beneath its
+ // foundation, but its center at z=25.5 (model elevation) is unchanged.
  const target=mix(base(x,23.5),base(x,25.5),(z-23.5)/2);
  return mix(ground,Math.max(ground,target),side*shore);
 }
