@@ -1,4 +1,5 @@
 import {entranceSurface} from "./building-access-3d.js";
+import {bridgeSurface} from "./bridge-3d.js";
 // Render-only seamless terrain and animated surfaces.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t);
 export function smoothHeight(raw,x,z){const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j;return mix(mix(raw(i,j),raw(i+1,j),u),mix(raw(i,j+1),raw(i+1,j+1),u),v);}
@@ -35,8 +36,9 @@ export function surfaceMaterials(T){
 export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=i*2.4,x=Math.cos(a)*.12,z=Math.sin(a)*.12,h=.15+hash(i,7)*.19,k=p.length/3;const dx=Math.cos(a)*.035,dz=Math.sin(a)*.035;p.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dx*.5,h*.54,z+dz*.5,x+Math.sin(a)*.10,h,z+Math.cos(a)*.10);idx.push(k,k+1,k+2,k,k+2,k+3);}const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;}
 
 // Shared continuous ground surface for camera, terrain, and movement.
+export function baseGroundHeight(world,x,z){return visualElevation(smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z),world.id==="outside");}
 export function groundHeight(world,x,z){const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);const old=visualElevation(world.riverBedRaw?.(x-.5,z-.5,raw)??raw,world.id==="outside");return world.waterModel?.bed(x,z,old)??old;}
-export function walkHeight(world,x,z){return entranceSurface(world,x,z,(a,b)=>groundHeight(world,a,b));}
+export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);return bridgeSurface(world,x,z,(a,b)=>entranceSurface(world,a,b,ground),(a,b)=>baseGroundHeight(world,a,b));}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
 export const ELEVATION_SCALE=.44;
