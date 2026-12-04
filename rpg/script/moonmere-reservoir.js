@@ -3,12 +3,12 @@
 export const RESERVOIR_LEVEL=3.25;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 const key=(x,z)=>x+","+z,dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-const bounds={x0:41,x1:69,z0:40,z1:59};
+const bounds={x0:41,x1:69,z0:37,z1:59};
 const inBounds=(x,z,pad=0)=>x>=bounds.x0-pad&&x<=bounds.x1+pad&&z>=bounds.z0-pad&&z<=bounds.z1+pad;
 const inlet=[[44,43],[46,45],[49,47],[53,48],[57,49]];
 function segmentDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);}
 function inletDistance(x,z){return Math.min(...inlet.slice(1).map((p,i)=>segmentDistance(x,z,inlet[i],p)));}
-export function createMoonmereReservoir(w,rawTile,centerHeight){
+export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null){
  const wet=new Set(),dam=new Set(),protectedTiles=new Set();
  const protect=(x,z)=>protectedTiles.add(key(x,z));
  // Keep existing services, roads, house entrances, structures and quest NPCs dry.
@@ -25,6 +25,9 @@ export function createMoonmereReservoir(w,rawTile,centerHeight){
   const channel=inletDistance(x,z)<=1.22;
   if(!protectedTiles.has(key(x,z))&&(lake<1||neck<1||channel)&&x<66)wet.add(key(x,z));
  }
+ // Include the existing river just upstream of the falls so there is no
+ // artificial dry ridge or disconnected water surface at the junction.
+ for(let z=37;z<=44;z++)for(let x=43;x<=45;x++)if(rawTile(x,z)==="W"&&!protectedTiles.has(key(x,z)))wet.add(key(x,z));
  // Keep only the connected body, so protected roads cannot create isolated puddles.
  const seed=[59,52],queue=[seed],seen=new Set([key(...seed)]);
  if(!wet.has(key(...seed)))return null;
@@ -35,16 +38,33 @@ export function createMoonmereReservoir(w,rawTile,centerHeight){
  const tile=(x,z)=>isDam(x,z)?"|":isWet(x,z)?"W":null;
  // Match the upstream river level at the inlet and let it drop toward the
  // flat reservoir surface. The lake itself never follows a sloped mesh.
- let inletLevel;const upstream=()=>inletLevel??=(Math.max(RESERVOIR_LEVEL+.45,Math.min(centerHeight(42,43),centerHeight(46,43))-.25));
- const waterLevel=(x,z)=>mix(RESERVOIR_LEVEL,upstream(),1-smooth((x-44)/9));
+ let inletLevel;const upstream=()=>inletLevel??=Math.max(RESERVOIR_LEVEL+.65,nativeWater?.sample(44.5,40.5)?.height??Math.min(centerHeight(42,43),centerHeight(46,43))-.25);
+ // A broad approach, a short steep cascade, then a gently descending runout.
+ const waterLevel=(x,z)=>{
+  const drop=upstream()-RESERVOIR_LEVEL;
+  const upper=1-.76*smooth((z-42.1)/1.25);
+  return RESERVOIR_LEVEL+drop*upper*(1-smooth((x-45)/8));
+ };
+ const inJoin=(x,z)=>x>=41.5&&x<=47.5&&z>=36.5&&z<=45.5;
  const sample=(x,z)=>{
   if(!inBounds(x,z,1))return null;
   const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j;
   const cells=[[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];
   let density=0;for(const [a,b,q] of cells)if(isWet(a,b))density+=q;
-  if(density<=0&&!cells.some(([a,b])=>isWet(a,b)))return null;
-  const edge=density-.5,height=waterLevel(x-.5,z-.5);
-  return {edge,height,depth:.32+Math.max(0,edge)*1.5,flowX:x<53?.85:0,flowZ:x<53?.52:1,speed:x<53?.7:.10,ocean:false,reservoir:true};
+  const native=inJoin(x,z)?nativeWater?.sample(x,z):null;
+  if(!cells.some(([a,b])=>isWet(a,b))&&!native)return null;
+  let edge=density-.5,height=waterLevel(x-.5,z-.5);
+  // One union contour at the inlet. Blend height to the actual upstream
+  // river, rather than drawing separate water sheets through one another.
+  if(native){
+   edge=Math.max(edge,native.edge);
+   const blend=smooth((z-38)/3);
+   height=mix(native.height,height,blend);
+   if(z<=38)return {...native,edge,reservoir:true};
+  }
+  const falling=x<47&&z>42.35&&z<44.3&&upstream()-RESERVOIR_LEVEL>.45;
+  const turn=smooth((z-44)/2);
+  return {edge,height,depth:.32+Math.max(0,edge)*1.5,flowX:x<53?turn*.85:0,flowZ:x<53?1-turn*.48:1,speed:falling?2.35:x<53?.72:.10,ocean:false,reservoir:true};
  };
  // Cache the actual shore, including the southern edge facing the dry valley.
  // A one-tile lip cannot support a lake above the surrounding valley.
@@ -69,6 +89,7 @@ export function createMoonmereReservoir(w,rawTile,centerHeight){
   return smooth((d-.48)/.85);
  };
  const cliffWeight=(x,z)=>{
+  if(inJoin(x,z)&&z<45)return 0;
   if(isDam(Math.floor(x),Math.floor(z)))return 0;
   const q=shore(x,z);if(!q||q.distance>3.2||sample(x,z)?.edge>=0)return 0;
   return (1-smooth((q.distance-1.25)/1.95))*protection(x,z);
@@ -77,11 +98,14 @@ export function createMoonmereReservoir(w,rawTile,centerHeight){
   if(!inBounds(x,z,4))return h;
   const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z),q=shore(x,z);
   if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
+  if(inJoin(x,z)&&z<=38)return nativeWater?.bed(x,z,h)??h;
   if(s?.edge>=0){
    // Submerged shelf slopes up continuously toward the actual waterline.
    const bottom=Math.min(h,s.height-s.depth),rim=s.height-.035;
-   return mix(rim,bottom,smooth(s.edge/.40));
+   const bed=mix(rim,bottom,smooth(s.edge/.40));
+   return inJoin(x,z)&&nativeWater?mix(nativeWater.bed(x,z,h),bed,smooth((z-38)/3)):bed;
   }
+  if(inJoin(x,z)&&z<45){if(!s)return nativeWater?.bed(x,z,h)??h;const bank=mix(h,s.height+.06,1-smooth(-s.edge/.5));return Math.min(h,bank);}
   if(!q||q.distance>3.2)return h;
   const protect=protection(x,z);if(!protect)return h;
   const level=waterLevel(q.edge.cx-.5,q.edge.cz-.5),d=q.distance;
