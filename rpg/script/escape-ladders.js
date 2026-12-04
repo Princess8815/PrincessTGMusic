@@ -30,7 +30,7 @@ export function ladderDescending(w,p,l){
 export function ladderNear(w,p,access=()=>true){
  if(w.id!=="outside"||p.mount||(p.jumpActive&&!(p.terrainHazard&&p.jumpVelocity<=0)))return null;
  const x=p.x/w.tileSize,z=p.y/w.tileSize;
- for(const l of ESCAPE_LADDERS){
+ for(const l of w.escapeLadders??ESCAPE_LADDERS){
   if(ladderDescending(w,p,l)&&segmentClear(w,x,z,l.topX,l.topZ,access))return l;
   // Only the low side of the face can activate it, including both reported
   // trap tiles and the narrow shoreline between them. No remote climb.
@@ -55,39 +55,31 @@ export function ladderDestination(w,p,l,occupy,access,height,grade){
 export function escapeLadderProfile(l,height){
  const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=-uz,nz=ux;
  const surface=(t)=>Math.max(...[-.34,0,.34].map(s=>height(l.x+dx*t+nx*s,l.z+dz*t+nz*s)));
- const foot=surface(0)+.13,crest=surface(1)+.16;
- if(l.bidirectional){
-  // Keep both endpoints on land. A minimal upper envelope over the cliff
-  // gives a few joined rail sections, without extrapolating a tall tower.
-  const knots=[];
-  for(let i=0;i<=120;i++){
-   const t=i/120,y=surface(t)+.16;
-   while(knots.length>=2){
-    const a=knots.at(-2),b=knots.at(-1);
-    if((b.y-a.y)/(b.t-a.t)>(y-b.y)/(t-b.t)+1e-8)break;
-    knots.pop();
-   }
-   knots.push({t,y});
+ const crest=surface(1)+.16,knots=[];
+ // Use a compact upper envelope of the actual slope for every ladder.
+ // Both endpoints stay at ground height, never extrapolate into a tower.
+ for(let i=0;i<=120;i++){
+  const t=i/120,y=surface(t)+.16;
+  while(knots.length>=2){
+   const a=knots.at(-2),b=knots.at(-1);
+   if((b.y-a.y)/(b.t-a.t)>(y-b.y)/(t-b.t)+1e-8)break;
+   knots.pop();
   }
-  const point=t=>{
-   const i=Math.max(1,knots.findIndex(k=>k.t>=t)),a=knots[i-1],b=knots[i];
-   return {x:l.x+dx*t,z:l.z+dz*t,y:a.y+(b.y-a.y)*(t-a.t)/(b.t-a.t)};
-  };
-  return {dx,dz,len,nx,nz,foot:knots[0].y,top:crest,rise:crest-knots[0].y,point,knots};
+  knots.push({t,y});
  }
- // Single straight flight, with enough clearance across BOTH rails to avoid
- // buried rungs. Only lift the upper end as needed; the foot remains anchored.
- let top=crest;
- for(let i=1;i<=40;i++){const t=i/40;top=Math.max(top,(surface(t)+.105-foot*(1-t))/t);}
- const rise=top-foot,point=t=>({x:l.x+dx*t,z:l.z+dz*t,y:foot+rise*t});
- return {dx,dz,len,nx,nz,foot,top,rise,point};
+ const point=t=>{
+  t=Math.max(0,Math.min(1,t));
+  const i=Math.max(1,knots.findIndex(k=>k.t>=t)),a=knots[i-1],b=knots[i];
+  return {x:l.x+dx*t,z:l.z+dz*t,y:a.y+(b.y-a.y)*(t-a.t)/(b.t-a.t)};
+ };
+ return {dx,dz,len,nx,nz,foot:knots[0].y,top:crest,rise:crest-knots[0].y,point,knots};
 }
 export function drawEscapeLadder(add,l,height){
  const {dx,dz,len,nx,nz,foot,top,rise,point,knots}=escapeLadderProfile(l,height);
  const yaw=Math.atan2(dx,dz),ry=Math.atan2(dx,Math.hypot(dz,rise)),rx=Math.atan2(-rise,dz);
  const wood=0x755337,step=0xa98655,metal=0x535752;
  const a=point(0),b=point(1),length=Math.hypot(len,rise),count=Math.max(4,Math.ceil(length/.25));
- if(l.bidirectional){
+ {
   // A ladder fixed to the cliff, not a staircase above the rim.
   for(let i=1;i<knots.length;i++){
    const a=point(knots[i-1].t),b=point(knots[i].t),vx=b.x-a.x,vy=b.y-a.y,vz=b.z-a.z,L=Math.hypot(vx,vy,vz);
@@ -103,33 +95,63 @@ export function drawEscapeLadder(add,l,height){
    }
    add("box",wood,b.x+nx*s*.31,top+.16,b.z+nz*s*.31,.11,.32,.11);
   }
-  return; // Both ends meet existing ground. No upper steps or raised deck.
  }
- for(const s of [-1,1]){
-  add("box",wood,(a.x+b.x)/2+nx*s*.31,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.31,.11,.13,length+.10,ry,0,rx);
-  // Steel mounting brackets extend from the rail into the cliff, not into air.
-  for(const t of [.05,.30,.55,.80,.96]){
-   const q=point(t),x=q.x+nx*s*.31,z=q.z+nz*s*.31,g=height(x,z)-.045,h=q.y-g;
-   if(h>.04)add("box",metal,x,g+h/2,z,.085,h,.085);
-   add("box",metal,x,q.y+.015,z,.15,.055,.17,yaw);
+}
+// Assess the known problem pockets on final terrain. Only generate a new
+// escape ladder if a dry walking flood search cannot reach higher ground.
+export function planEscapeLadders(w,height,seeds){
+ const result=[...ESCAPE_LADDERS],dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+ const grade=(x,z)=>Math.hypot((height(x+.15,z)-height(x-.15,z))/.3,(height(x,z+.15)-height(x,z-.15))/.3);
+ const terrain=(x,z)=>w.streamGroundTile?.(Math.floor(x),Math.floor(z))??w.visualTile?.(Math.floor(x),Math.floor(z));
+ const clear=(x,z,member)=>{
+  if(blocked.has(terrain(x,z))||w.waterModel?.sample(x,z)?.edge>=-.05)return false;
+  if(w.areaAt?.(Math.floor(x),Math.floor(z))?.memberOnly!==member)return false;
+  if(w.buildings?.some(b=>x>=b.x-.35&&x<=b.x+(b.width??1)+.35&&z>=b.y-.35&&z<=b.y+(b.height??1)+.35))return false;
+  if(w.farmTerrain?.has(Math.floor(x)+","+Math.floor(z))||w.combatTerrain?.has(Math.floor(x)+","+Math.floor(z)))return false;
+  return true;
+ };
+ for(const [sx,sz] of seeds){
+  if(result.some(l=>Math.hypot(l.x-sx,l.z-sz)<7))continue;
+  const member=w.areaAt?.(Math.floor(sx),Math.floor(sz))?.memberOnly;
+  const points=[];
+  for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
+   const x=sx+i,z=sz+j;
+   if(clear(x,z,member)&&grade(x,z)<.5)points.push({x,z,y:height(x,z)});
   }
+  points.sort((a,b)=>a.y-b.y);
+  if(!points.length)continue;
+  const origin=points[0],queue=[origin],seen=new Set([origin.x+","+origin.z]);let escaped=false;
+  for(let i=0;i<queue.length;i++){
+   const p=queue[i];
+   if(p.y>=origin.y+2.1||Math.hypot(p.x-origin.x,p.z-origin.z)>=7){escaped=true;break;}
+   for(const [dx,dz] of dirs){
+    const x=p.x+dx*.5,z=p.z+dz*.5,k=x+","+z;
+    if(seen.has(k)||!clear(x,z,member)||!clear((x+p.x)/2,(z+p.z)/2,member))continue;
+    const y=height(x,z);
+    if(Math.abs(y-p.y)>.31||grade((x+p.x)/2,(z+p.z)/2)>.85)continue;
+    seen.add(k);queue.push({x,z,y});
+   }
+  }
+  if(escaped)continue;
+  let best=null;
+  for(const p of queue){
+   if(grade(p.x,p.z)>.5)continue;
+   for(const [dx,dz] of dirs)for(let d=1;d<=6;d+=.5){
+    const x=p.x+dx*d,z=p.z+dz*d;
+    if(!clear(x,z,member))break;
+    const landingX=x+dx*.75,landingZ=z+dz*.75;
+    if(!clear(landingX,landingZ,member)||grade(x,z)>.55||grade(landingX,landingZ)>.55||height(x,z)-p.y<1.6||Math.abs(height(x,z)-height(landingX,landingZ))>.45)continue;
+    let valid=true,steep=false;
+    for(let k=0;k<=d;k+=.125){
+     const a=p.x+dx*k,b=p.z+dz*k;
+     if(!clear(a,b,member)||!clear(a-dz*.38,b+dx*.38,member)||!clear(a+dz*.38,b-dx*.38,member)){valid=false;break;}
+     if(grade(a,b)>.85)steep=true;
+    }
+    if(!valid||!steep)continue;
+    if(!best||d<best.d)best={d,p,x,z,landingX,landingZ};
+   }
+  }
+  if(best)result.push({id:"terrain-escape-"+sx+"-"+sz,x:best.p.x,z:best.p.z,topX:best.x,topZ:best.z,landingX:best.landingX,landingZ:best.landingZ,range:1.1,label:"Climb escape ladder"});
  }
- for(let i=0;i<=count;i++){const q=point(i/count);add("box",step,q.x,q.y+.035,q.z,.72,.085,.13,yaw);}
- // Footing and a small upper landing with posts anchored to the existing road.
- add("box",wood,l.x,foot-.075,l.z,.87,.15,.36,yaw);
- const deckFraction=l.bidirectional?.13:.22,deckX=l.topX+(l.landingX-l.topX)*deckFraction,deckZ=l.topZ+(l.landingZ-l.topZ)*deckFraction;
- const deckY=top+.015;
- add("box",wood,deckX,deckY-.07,deckZ,.86,.14,.52,yaw);
- for(const s of [-1,1]){
-  const x=deckX+nx*s*.38,z=deckZ+nz*s*.38,g=height(x,z)-.06;
-  if(deckY>g)add("box",wood,x,(g+deckY)/2,z,.13,deckY-g,.13);
-  add("box",wood,l.topX+nx*s*.31,top+.32,l.topZ+nz*s*.31,.11,.67,.11);
- }
- const endFraction=l.bidirectional?.96:.58,endX=l.topX+(l.landingX-l.topX)*endFraction,endZ=l.topZ+(l.landingZ-l.topZ)*endFraction;
- const road=height(endX,endZ)+.055;
- const steps=Math.max(1,Math.ceil(Math.max(0,deckY-road)/.18));
- for(let i=1;i<=steps;i++){
-  const t=i/steps,x=deckX+(endX-deckX)*t,z=deckZ+(endZ-deckZ)*t,y=deckY+(road-deckY)*t,g=height(x,z)-.025;
-  if(y>g)add("box",step,x,(y+g)/2,z,.78,y-g,l.bidirectional?Math.max(.22,Math.hypot(endX-deckX,endZ-deckZ)/steps+.025):.22,yaw);
- }
+ return result;
 }
