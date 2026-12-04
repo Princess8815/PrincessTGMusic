@@ -72,7 +72,7 @@ export class GamepadControls{
   }
   this.scope=null;this.clearFocus();this.help.hidden=true;this.navKey="";
   if(!g.world||!g.player||g.sleeping||g.dying||g.leaving||g.saves?.deathPending||g.saves?.bankPending||g.adminTest?.busy)return;
-  if(g.developer?.controller(now,dt,edge,down,x,y,cx,cy)){this.status.textContent="Developer mode · "+l.lb+"/"+l.rb+" browse · "+l.y+" select · L3 / View categories · "+l.rt+" pick · "+l.lt+" place · R3 rotate";return;}if(this.status.textContent.startsWith("Developer mode"))this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Cross jump · Circle inventory / dismount · L3 sprint":"Xbox controller · RT interact · LT use · A jump · B inventory / dismount · L3 sprint";
+  if(g.developer?.controller(now,dt,edge,down,x,y,cx,cy)){const hint="Developer mode · "+l.lb+"/"+l.rb+" browse · "+l.y+" select · L3 / View categories · "+l.rt+" pick · "+l.lt+" place · R3 rotate";if(this.status.textContent!==hint)this.status.textContent=hint;return;}if(this.status.textContent.startsWith("Developer mode"))this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Cross jump · Circle inventory / dismount · L3 sprint":"Xbox controller · RT interact · LT use · A jump · B inventory / dismount · L3 sprint";
   if(g.developer?.busy)return;
   if(g.developer?.allowed&&down[4]&&edge(9)){void g.developer.switch();return;}
   if(edge(9)){press("game-options");return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
