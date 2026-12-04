@@ -1,3 +1,4 @@
+import {rotateFurnitureHotbar} from "./construction.js";
 // Standard Gamepad API layout: Xbox and DualShock/DualSense share these indices.
 export const BUTTON=Object.freeze({a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,view:8,start:9,ls:10,rs:11,up:12,down:13,left:14,right:15});
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -77,7 +78,7 @@ export class GamepadControls{
   if(cx||cy)g.renderer.look(cx,cy,dt);if(g.renderer.firstPersonActive&&(cx||cy||edge(7)||edge(6))){const a=g.renderer.yaw;g.player.facing=Math.abs(Math.sin(a))>Math.abs(Math.cos(a))?Math.sin(a)>0?"right":"left":Math.cos(a)>0?"up":"down";}
   if(edge(4))g.inventory.select((g.inventory.selected+9)%10);
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
-  if(edge(2))g.tools.cycle();if(edge(3))g.quickEat();if(edge(10))g.combat.cycleTarget();
+  if(edge(2)&&!rotateFurnitureHotbar(g))g.tools.cycle();if(edge(3))g.quickEat();if(edge(10))g.combat.cycleTarget();
   if(edge(1)&&g.player.mount)g.mountButton.click();
   if(edge(7))g.interact();if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
   const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set(dirs);
