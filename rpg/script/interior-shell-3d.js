@@ -50,7 +50,7 @@ export function interiorShell(add,w,kind,mode,ground=()=>0){
  }
  for(const p of w.portals??[]){
   const q=boundaryDoor(w,p);if(!q)continue;
-  const angle=q.side*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle);
+  const angle=-q.side*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle);
   // Local +Z points into the room, so -Z is the outside edge of the
   // doorway tile. Leave its walkable interior and interaction point clear.
   const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y,q.z-x*sn+z*cs,s,h,d,angle);
