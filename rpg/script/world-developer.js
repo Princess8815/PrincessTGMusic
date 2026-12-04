@@ -77,7 +77,7 @@ export class WorldDeveloper{
   const dx=Math.sin(yaw)*Math.cos(pitch),dz=-Math.cos(yaw)*Math.cos(pitch),dy=Math.sin(pitch);
   let hit=null,lastTile=null,lastAsset=null,last={x:Math.floor(x+dx*4),y:Math.floor(z+dz*4)};
   for(let d=.45;d<=24;d+=.2){const a=x+dx*d,b=z+dz*d,c=base+dy*d,tx=Math.floor(a),ty=Math.floor(b);if(!w.areaAt(tx,ty))break;const h=groundHeight(w,a,b),tileKey=tx+","+ty;if(tileKey!==lastTile){lastTile=tileKey;lastAsset=this.held?null:assetAt(w,tx,ty);}const asset=lastAsset;
-   if(asset&&!this.held&&c>=h-.15&&c<=h+(asset.kind==="building"?3.8:asset.kind==="tree"?4:1.75)){hit=asset;last={x:tx,y:ty};break;}
+   if(asset&&!this.held&&c>=h-.15&&c<=h+(asset.kind==="building"?3.8:asset.kind==="tree"?4:asset.kind==="path"?.10:1.75)){hit=asset;last={x:tx,y:ty};break;}
    if(c<=h+.08){last={x:tx,y:ty};break;}
    if(d<=5)last={x:tx,y:ty};
   }
@@ -109,7 +109,8 @@ export class WorldDeveloper{
   if(this.fly){this.height=clamp(Math.max(h+.12,this.height+(Number(k.has(" ")||g.gamepad.active&&this.pad?.up)-Number(k.has("shift")||g.gamepad.active&&this.pad?.down))*7*dt),-4,85);p.jumpHeight=Math.max(0,this.height-h);}else{this.height=h;p.jumpHeight=0;}
   p.moving=!!(dx||dy);p.facing=Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";p.combatTarget=null;g.expedition.update(g);
   const q=this.aim(),a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
-  p.devPreview={x,y,w:a2.w,h:a2.h,valid:!reason,entries:(a2.entries??[]).map(e=>({x:x+e.x-a2.x,y:y+e.y-a2.y}))};
+  const wall=(a2.kind==="mine"||a2.kind==="portal")&&this.held?mineWall(w,x,y,a2.rotation):null;
+  p.devPreview={x,y,w:a2.w,h:a2.h,valid:!reason,entries:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
   if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+" · "+x+", "+y+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / LB RB cycle / double A fly / View + Menu publish";
  }
  async publish(){if(!this.active||this.busy||!this.dirty)return;this.busy=true;try{
