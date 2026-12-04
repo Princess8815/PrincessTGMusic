@@ -131,7 +131,7 @@ export class ExpeditionWindow{
  constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];this.resourceCache=new Map();this.mineLayouts=[];this.fenceCache=new Map();}
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
-  w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
+  w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamRockTile=(x,y)=>this.rockTile(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   const heights=new Map(),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};
   w.waterfallAt=waterfallTile;w.riverContains=riverContains;w.waterSurfaceRaw=waterSurfaceRaw;w.riverBedRaw=riverBedRaw;
   // One height field for the ground and every road. Only the authored summit
@@ -150,7 +150,7 @@ export class ExpeditionWindow{
   w.escapeLadders=planEscapeLadders(w,(x,z)=>groundHeight(w,x,z),[[42.5,40.5],[43.5,50.5],[66.5,50.5],[86.5,1.5],[-7.5,51.5]]);
   pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
-  w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
+  w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a)return false;if(p.devEditing)return true;if(a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
   this.mineLayouts=MINE_SITES.map((site,index)=>{const l=LODESTONES.find(l=>l.x===site.x&&l.y===site.y);if(!l)return null;const p=globalLodestone(l);let point=null;for(let d=2;d<=9&&!point;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=Math.floor(p.x)+dx,y=Math.floor(p.y)+dy;if(["G","L","@","~","%","P"].includes(this.baseTile(x,y))){point={x,y};break;}}if(!point)return null;const floors=index<2?[site.ores]:[site.ores.slice(0,2),site.ores.slice(2)];if(index===4)floors.splice(0,floors.length,...site.ores.map(o=>[o]));return undergroundMine(w,{...site,floors},point.x,point.y);}).filter(Boolean);
@@ -169,7 +169,7 @@ export class ExpeditionWindow{
   // Stable global tile center, identical whether the atlas chunk is loaded or not.
   return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),this.player);
  }
- mineAt(x,y){return groveMineClearance(x,y)||this.mineLayouts.some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
+ mineAt(x,y){return (this.world.portals.some(p=>!p.devWall&&p.label?.includes("Gilded Grove Mine"))&&groveMineClearance(x,y))||(this.world.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
  treeTile(x,y){const override=assetResourceTile(this.world,x,y,"tree");if(override!==undefined)return override;if(assetBuildingAt(this.world,x,y))return null;if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
   const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
   const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
