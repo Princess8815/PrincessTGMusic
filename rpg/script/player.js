@@ -74,15 +74,17 @@ export function recoverTerrainPlayer(player,world,now){
  const stable=bankRescue?(x,y)=>{
   // A safe foothold must have a usable dry footprint and an open shoulder,
   // not merely a low gradient at the exact center of a tiny ledge.
-  let exits=0;
+  const here=world.waterModel?.sample(x/t,y/t);
+  if(here?.edge>=0&&here.height>ground(x,y)+.02&&tileAt(world,x,y)!=="B")return false;
+  let exits=0,axisX=false,axisY=false;
   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
    const a=x+dx*t*.38,b=y+dy*t*.38;
    if(!occupy(a,b)||barrier(a,b)||gradient(a,b).grade>=.85)continue;
    const s=world.waterModel?.sample(a/t,b/t);
    if(s?.edge>=0&&s.height>ground(a,b)+.02&&tileAt(world,a,b)!=="B")continue;
-   exits++;
+   exits++;axisX||=dx!==0;axisY||=dy!==0;
   }
-  return exits>=2;
+  return exits>=2&&axisX&&axisY;
  }:null;
  const result=recoverySearch(origin,{tileSize:t,occupy,bankRescue,leaveBarrier,stable,grade:(x,y)=>gradient(x,y).grade,height:ground,barrier,gradient,prior:player.recoveryAnchor?.scene===world?player.recoveryAnchor.point:null});
  if(result.status==="walkable"){player.terrainHazard=bankRescue;if(result.route?.length)player.recoveryRoute={scene:world,points:result.route};player.recoveryProgress=null;}
