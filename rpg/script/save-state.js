@@ -13,7 +13,9 @@ import { validGameTime } from "./calendar.js";
 import { levelForXp } from "./skills.js";
 import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
-import {ejectFromPaidArea} from "./expansion-areas.js";
+import {ejectFromPaidArea,areaAccess} from "./expansion-areas.js";
+import {reservoirShore} from "./moonmere-reservoir.js";
+import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {captureFarmPlots,restoreFarm} from "./farming.js";
 import {initConstruction,retireLegacyExpansions} from "./construction.js";
 import {restoreLand} from "./farm-land.js";
@@ -97,6 +99,10 @@ export function restoreSave(game,state){
   if(savedExit){p.x=savedExit.x;p.y=savedExit.y;p.mapId=savedExit.mapId;p.facing=savedExit.facing;}
   if(!savedExit&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
+  else if(!savedExit&&pos&&mapId==="outside"){
+   const t=w.tileSize,q=reservoirShore(w,pos.x+offset*t,pos.y,(x,y)=>areaAccess(w,p,x,y,p.radius)&&canOccupy(w,x,y,p.radius,{terrainSlopes:true})&&slopeAt((a,b)=>walkHeight(w,a,b),x/t,y/t).grade<=.55);
+   if(q){p.x=q.x;p.y=q.y;p.mapId="outside";}
+  }
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
   retireLegacyExpansions(game);restoreFarm(game,pos);ejectFromPaidArea(w,p);
   tools.refresh(state.activeTool);
