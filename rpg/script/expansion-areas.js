@@ -35,7 +35,11 @@ export function paidAreaAt(world,x,y,radius=0){
 }
 export function areaAccess(world,player,x,y,radius=0){return player.paidMembership===true||!paidAreaAt(world,x,y,radius);}
 export function ejectFromPaidArea(world,player){
- if(player.mapId!=="outside"||player.paidMembership===true||!paidAreaAt(world,player.x,player.y,player.radius))return false;
+ if(player.paidMembership===true)return false;
+ if(world.interiors?.[player.mapId]?.paidRequired===true){
+  const t=world.tileSize;player.mapId="outside";player.x=(world.spawn.x+.5)*t;player.y=(world.spawn.y+.5)*t;player.moving=false;return true;
+ }
+ if(player.mapId!=="outside"||!paidAreaAt(world,player.x,player.y,player.radius))return false;
  const a=paidAreaAt(world,player.x,player.y,player.radius),t=world.tileSize;
  if(a.startX!==undefined){player.x=(a.startX+10.5)*t;player.y=(a.endY+1.5)*t;}else{player.x=(world.spawn.x+.5)*t;player.y=(world.spawn.y+.5)*t;}player.moving=false;return true;
 }
