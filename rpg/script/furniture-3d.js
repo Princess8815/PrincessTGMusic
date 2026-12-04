@@ -40,7 +40,30 @@ export function furnitureModel(add,name,x,y,z,w=1,d=1,rotation=0){
  if(/aquarium/.test(n)){tank();return "aquarium";}
  if(n==="iron sprinkler"){cyl(M,0,.07,0,.30,.14,.30);cyl(0x68767c,0,.23,0,.065,.34,.065);for(const s of [-1,1])box(M,s*.15,.40,0,.30,.05,.055);cyl(B,0,.43,0,.12,.045,.12);return n;}
  if(n==="anvil"||n==="grinder"){box(D,0,.18,0,.73,.36,.60);box(wood,0,.35,0,.77,.09,.64);if(n==="anvil"){box(M,0,.49,0,.32,.24,.43);box(0x66737d,0,.64,0,.66,.12,.43);cone(M,-.38,.64,0,.35,.35,.32,0,Math.PI/2);}else{box(M,0,.50,0,.50,.25,.43);cyl(0x747b78,0,.75,0,.37,.13,.37,0,0,Math.PI/2);}return n;}
- if(n==="furnace"){box(0x72655b,0,.56,0,.86,1.12,.82);for(let i=0;i<5;i++)box(0x958479,0,.15+i*.20,.42,.84,.025,.025);box(0x252b30,0,.36,.444,.54,.46,.045);ball(0xe17c3d,0,.30,.48,.37,.28,.05);cone(0xffd071,0,.37,.51,.25,.33,.04);box(D,0,1.20,0,.27,.30,.28);return n;}
+ if(n==="furnace"){
+  const brick=0x695b51,stone=0x8d7e6b,iron=0x383b3e,heat=0xffa13a;
+  // Thick masonry, recessed fire chamber, arched firebrick opening and iron flue.
+  box(0x45423e,0,.09,0,.94,.18,.91);
+  box(brick,0,.69,-.20,.88,1.06,.44);
+  for(const s of [-1,1]){
+   box(brick,s*.33,.66,.15,.22,1.02,.56);
+   for(let i=0;i<5;i++)box(i%2?stone:brick,s*.33,.24+i*.18,.435,.23,.16,.045);
+  }
+  box(0x24201d,0,.56,-.045,.46,.74,.05);
+  box(iron,0,.19,.23,.51,.12,.48);
+  for(let i=0;i<7;i++){const q=i*Math.PI/6;box(stone,Math.cos(q)*.235,.67+Math.sin(q)*.36,.425,.125,.18,.12,0,q-Math.PI/2);}
+  box(brick,0,1.14,.07,.88,.27,.75);box(stone,0,1.30,0,.94,.09,.86);
+  at("shade",iron,0,1.47,-.12,.43,.30,.44);cyl(iron,0,1.81,-.12,.27,.49,.27);cyl(0x55565a,0,2.06,-.12,.33,.07,.33);
+  // Coals, layered tongues of flame and a metal grate, all in the recess.
+  for(let i=0;i<7;i++){at("rock",i%2?0xc54821:0x56352b,(i%4-1.5)*.10,.28, .14+Math.floor(i/4)*.12,.14,.12,.12,i*.5);}
+  for(let i=0;i<5;i++){const xx=(i-2)*.072,hh=.24+(i%3)*.12;at("ball",0xff6a21,xx,.31+hh*.27,.20,.105,hh,.14,0,(i-2)*.15);at("ball",heat,xx,.31+hh*.25,.25,.072,hh*.75,.10,0,(i-2)*.12);at("ball",0xffe69a,xx,.33,.29,.045,hh*.38,.055);}
+  for(let i=0;i<5;i++)box(iron,(i-2)*.09,.235,.25,.025,.045,.40);
+  // Pouring spout, ingot moulds and a riveted iron air inlet.
+  box(iron,.31,.49,.415,.17,.12,.15);box(0xaeb0a9,.31,.45,.47,.14,.05,.15);
+  box(iron,.32,.15,.32,.26,.09,.22);box(0xbe733e,.32,.20,.33,.19,.025,.15);
+  for(const s of [-1,1]){box(iron,s*.435,.63,0,.025,.16,.47);for(let i=0;i<3;i++)ball(0xa2a2a0,s*.45,.63,(i-1)*.16,.035,.05,.05);}
+  return n;
+ }
  if(n==="worldwide music upgrade"){cabinet(.72,2);for(const s of [-1,1]){box(D,s*.29,.99,0,.24,.44,.38);ball(0x414e51,s*.29,1.01,.20,.17,.17,.035);}box(M,0,.80,.03,.27,.07,.38);return n;}
  if(n==="personal lodestone"||n==="nexus portal"){cyl(M,0,.10,0,.82,.20,.82);if(n.includes("portal")){at("ring",0x9d84d8,0,.85,0,.79,1.42,.15);at("circle",0x6976ac,0,.85,.025,.70,1.27,.05);}else{at("rock",0xa69ce1,0,.73,0,.48,1.16,.48);cyl(0x788b99,0,.22,0,.49,.12,.49);}return n;}
  // Unknown future catalogue entries get an authored cabinet rather than an invisible object.
