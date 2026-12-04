@@ -1,4 +1,4 @@
-import {opening,signText,strokeTiles} from "./landscape-assets.js";
+import {family,opening,signText,strokeTiles} from "./landscape-assets.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {groundHeight,walkHeight} from "./landscape-3d.js";
 import {resetJump} from "./player-motion.js";
@@ -95,7 +95,7 @@ export class WorldDeveloper{
   if(!this.active)return false;const g=this.g;
   if(this.busy){this.pad=null;return true;}if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
   if(edge(10)||(edge(8)&&!down[9])){this.back();this.pad={x,y,up:false,down:false};return true;}
-  if(edge(3)&&down[5]){this.configure();return true;}if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
+  if(edge(3)&&down[5]){this.configure();return true;}if(edge(5)&&down[3]){this.configure();return true;}if(edge(4)||edge(5)&&!down[3])this.cycle(edge(5)?1:-1);
   if(edge(11))this.rotate();if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.beginStroke("controller");if(!down[6])this.endStroke("controller");
   if(edge(9)){if(down[8])void this.publish();else void this.exit();}
   this.pad={x,y,up:!!down[0]&&this.fly&&now-this.lastA>340,down:!!down[1]&&this.fly};if(edge(1)&&!this.fly)this.back();
@@ -137,7 +137,7 @@ export class WorldDeveloper{
  endStroke(input){if(!this.stroke||input&&this.stroke.input!==input)return;const count=this.stroke.count;this.stroke=null;if(count>1)this.message("Placed "+count+" assets");}
  paintStroke(q=this.aim()){
   const s=this.stroke;if(!s||!this.held||this.busy||!this.g.renderer.view)return;if(q.x===null||q.y===null){s.last=null;return;}
-  const point={x:q.x,y:q.y};for(const tile of strokeTiles(s.last,point)){const k=tile.x+","+tile.y;if(s.seen.has(k))continue;s.seen.add(k);if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}
+  const point={x:q.x,y:q.y};for(const tile of strokeTiles(s.last,point,s.asset.kind==="landscape"&&!!family(s.asset.id)&&!opening(s.asset.id))){const k=tile.x+","+tile.y;if(s.seen.has(k))continue;s.seen.add(k);if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}
   s.last=point;
  }
  placeAt(a,x,y){
