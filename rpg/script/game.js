@@ -41,7 +41,8 @@ import { ServicesHUD } from "./services.js";
 import { sceneFor,portalNear,moveThroughPortal } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS } from "./player.js";
-import { WorldRenderer } from "./renderer.js";
+import { WorldView } from "./world-view-3d.js";
+import {GamepadControls} from "./gamepad-controls.js";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -69,7 +70,7 @@ export class VillageGame {
     this.canvas=document.getElementById("world-canvas");
     this.estateEditButton=document.createElement("button");this.estateEditButton.type="button";this.estateEditButton.textContent="Edit mode";this.estateEditButton.hidden=true;this.estateEditButton.style.cssText="position:absolute;right:12px;bottom:150px;z-index:15;padding:10px";this.estateEditButton.onclick=()=>openEstateEdit(this);this.screen.append(this.estateEditButton);
     this.mountButton=document.createElement("button");this.mountButton.type="button";this.mountButton.hidden=true;this.mountButton.style.cssText="position:absolute;right:12px;bottom:195px;z-index:16;padding:10px";this.mountButton.onclick=()=>dismount(this);this.screen.append(this.mountButton);
-    this.renderer=new WorldRenderer(this.canvas);
+    this.renderer=new WorldView(this.canvas);
     this.keys=new Set();this.heldKeys=new Map();this.controls=new Controls(()=>{this.clearKeys();this.renderBindings();});this.active=false;this.world=null;this.frame=null;this.loadPromise=null;
     this.prompt=document.getElementById("interaction-prompt");
     this.message=document.getElementById("game-message");
@@ -118,7 +119,7 @@ export class VillageGame {
     document.getElementById("quick-food").addEventListener("click",()=>{if(this.active&&this.world&&!this.paused())this.quickEat();});
     window.addEventListener("blur",()=>this.clearKeys());
     document.addEventListener("visibilitychange",()=>this.clearKeys());
-    this.mobile=new MobileControls(this);this.guidesSeen=[];this.guides=new Guides(this);
+    this.mobile=new MobileControls(this);this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);
   }
   clearKeys() { this.keys.clear();this.heldKeys.clear();this.mobile?.stop(); }
   renderBindings(){
@@ -420,7 +421,7 @@ export class VillageGame {
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     let scene=this.scene;
-    if(!this.paused()){movePlayer(this.player,scene,this.mobile.movement(this.keys),dt);if(this.player.moving&&now-(this.lastFootstep??-1000)>340){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
+    if(!this.paused()){movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);if(this.player.moving&&now-(this.lastFootstep??-1000)>340){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
     else {this.clearKeys();this.player.moving=false;}
     
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
@@ -473,7 +474,7 @@ export class VillageGame {
     if(buildPrompt&&!shieldRock&&!lodestone&&!portal&&!bed&&!wardrobeNear(this)){this.prompt.hidden=false;this.prompt.textContent=buildPrompt;}
     if(this.player.mount){this.prompt.hidden=false;this.prompt.textContent=enemy?"E · Attack":"Dismount to interact";}
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal));
-    updateActionIndicator(document.getElementById("mobile-interact"),action,this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact));
+    updateActionIndicator(document.getElementById("mobile-interact"),action,this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact));
     this.prompt.hidden=true;
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;

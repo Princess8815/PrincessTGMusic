@@ -137,7 +137,7 @@ export function tickConstruction(g,now){
 }
 function detail(g,d,b){return Object.entries(d.materials).map(([id,n])=>(g.world.items[id]?.name??id)+" "+(b?b.used[id]+"/":"")+n).join(" · ")+" · "+d.xp+" total XP";}
 function grid(g,root,scene,origin,width,height,selected,onTile){
- const el=document.createElement("canvas");el.width=width*20;el.height=height*20;el.style.cssText="max-width:100%;height:auto;border:1px solid #b3ae85;touch-action:none;cursor:crosshair";el.setAttribute("aria-label","Top-down placement grid");const ctx=el.getContext("2d"),w=g.world,s=scene==="outside"?w:w.house;
+ const el=document.createElement("canvas");el.width=width*20;el.height=height*20;el.style.cssText="max-width:100%;height:auto;border:1px solid #b3ae85;touch-action:none;cursor:crosshair";el.setAttribute("aria-label","Top-down placement grid");el.tabIndex=0;const ctx=el.getContext("2d"),w=g.world,s=scene==="outside"?w:w.house;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){const xx=x+origin.x,yy=y+origin.y,t=s.visualTile?.(xx,yy)??s.tiles[yy]?.[xx],occupied=constructionBlocked(s,xx,yy);ctx.fillStyle=occupied?"#ad8752":t==="W"?"#538cba":t==="F"?"#855a49":t==="P"?"#c7b58a":t==="."?"#c49d72":t==="G"||t==="L"?"#82ad75":"#454b43";if(scene==="outside"&&!owns(w,xx,yy))ctx.fillStyle="#38443e";ctx.fillRect(x*20,y*20,19,19);}
  for(const o of s.estateObjects??[]){const x=(o.x-origin.x)*20,y=(o.y-origin.y)*20;ctx.fillStyle="#fff2d0";ctx.font="10px sans-serif";ctx.fillText(o.building?PLANS[o.building.kind].name:FURNITURE[o.furniture.kind].icon,x+2,y+12);}
  if(selected){ctx.strokeStyle="#ffe68b";ctx.lineWidth=2;ctx.strokeRect((selected.x-origin.x)*20,(selected.y-origin.y)*20,selected.w*20,selected.h*20);}

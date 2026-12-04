@@ -61,7 +61,7 @@ class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.hide();this.dom.remove();this.clearStatic();for(const e of this.entities.values())this.removeEntity(e);for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();this.batchMaterial.dispose();this.floorMarkMaterial.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.hide();this.dom.remove();this.clearStatic();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();this.batchMaterial.dispose();this.floorMarkMaterial.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c){if(!this.materials.has(c))this.materials.set(c,new this.T.MeshLambertMaterial({color:c}));return this.materials.get(c);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0){const m=new this.T.Mesh(this.geo[type],this.material(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx]);}
@@ -142,7 +142,7 @@ class ThreeWorld{
   const place=(g,x,z,bob=0)=>g.position.set(x,this.height(w,x,z)+bob,z);
   const player=this.entity("player","axolotl",{...p.character,mount:!!p.mount});place(player,px,pz,p.moving?Math.abs(Math.sin(time*13))*.055:0);player.rotation.y=facingYaw(p.facing);player.visible=mode!=="first";
   for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){const g=this.entity("npc:"+o.id,"axolotl",o,o.name??"");place(g,x,z);g.rotation.y=facingYaw(o.facing);}else if(o.monsterLoot){const g=this.entity("loot:"+o.id,"loot",{},(w.items[o.item]?.name??"Loot")+" ×"+o.quantity);place(g,x,z,.12+Math.sin(time*3)*.07);g.rotation.y=time;}}
-  for(const enemy of w.enemies??[]){if(enemy.hp<=0)continue;const pose=enemy.jump?slamPose(enemy.jump,combatTime):null,x=(pose?.x??enemy.x)/t,z=(pose?.y??enemy.y)/t;if(!near(x,z))continue;const g=this.entity("enemy:"+enemy.id,"enemy",{...enemy.def,boss:enemy.boss},p.showMonsterNames!==false?(enemy.def?.name??"Monster")+" · Lv "+enemy.level:"",enemy.hp/enemy.maxHp);place(g,x,z,pose?.lift?pose.lift/t:0);g.rotation.y=Number.isFinite(enemy.facingAngle)?Math.PI/2-enemy.facingAngle:Math.atan2(px-x,pz-z);}
+  for(const enemy of w.enemies??[]){if(enemy.hp<=0)continue;const pose=enemy.jump?slamPose(enemy.jump,combatTime):null,x=(pose?.x??enemy.x)/t,z=(pose?.y??enemy.y)/t;if(!near(x,z))continue;const g=this.entity("enemy:"+enemy.id,"enemy",{...enemy.def,boss:enemy.boss},p.showMonsterNames!==false?(enemy.def?.name??"Monster")+" · Lv "+enemy.level:"",enemy.hp/enemy.maxHp);place(g,x,z,pose?.height?pose.height/t:0);g.rotation.y=Number.isFinite(enemy.facingAngle)?Math.PI/2-enemy.facingAngle:Math.atan2(px-x,pz-z);}
   // Target and telegraphed attacks remain visible in all camera modes.
   const mark=(key,x,z,r,c)=>{let e=this.entities.get(key);if(!e){const g=new this.T.Group(),m=new this.T.Mesh(this.geo.ring,new this.T.MeshBasicMaterial({color:c,side:this.T.DoubleSide,transparent:true,opacity:.86}));m.rotation.x=-Math.PI/2;g.add(m);this.dynamicRoot.add(g);e={g,used:true,marker:m};this.entities.set(key,e);}e.used=true;e.g.visible=true;place(e.g,x,z,.055);e.marker.scale.set(r*2,r*2,1);};
   if(p.combatTarget?.hp>0)mark("target",p.combatTarget.x/t,p.combatTarget.y/t,.46,0xffca6b);
@@ -157,7 +157,7 @@ class ThreeWorld{
   if(this.lastWorld!==w||this.lastMode!==mode||this.lastFacing!==p.facing||this.lastTool!==p.tool?.toolType||Math.abs((this.lastTile?.[0]??-999)-Math.floor(px))>=2||Math.abs((this.lastTile?.[1]??-999)-Math.floor(pz))>=2||time-this.lastBuild>.30)this.buildTiles(w,p,time,mode);
   this.updateEntities(w,p,time,combatTime,mode);
   const camera=mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
-  if(mode==="top"){const span=9.4;camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
+  if(mode==="top"){const span=Math.min(9.4,17/Math.max(1,aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
   else camera.aspect=aspect;
   camera.updateProjectionMatrix();camera.position.set(...pose.position);
   if(mode==="third"){const a=new T.Vector3(px,py+.85,pz),b=camera.position.clone();for(let i=1;i<=15;i++){const q=i/15,v=a.clone().lerp(b,q),tile=this.tile(w,Math.floor(v.x),Math.floor(v.z));if(v.y<this.height(w,v.x,v.z)+.45||TERRAIN[tile]?.solid&&tile!=="W"&&v.y<this.height(w,v.x,v.z)+1.5){camera.position.copy(a.clone().lerp(b,Math.max(.16,(i-1)/15)));break;}}}

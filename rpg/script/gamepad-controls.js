@@ -48,14 +48,13 @@ export class GamepadControls{
  update(now,dt,edge,down,x,y,cx,cy){const g=this.game,d=activeDialog();this.status.hidden=!g.active;const l=this.labels();
   if(d||!g.active){
    const root=d??document.querySelector(".home");if(!root)return;
-   if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;}
+   if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){d.append(this.help,this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
    if(d?.id==="fishing-dialog"){if(x){this.fishingKey=x<0?"ArrowLeft":"ArrowRight";g.life.keys.add(this.fishingKey);}if(edge(1))closeDialog(d);return;}
    if(edge(1)){const contextMenu=this.contextRoot(root);if(contextMenu){const owner=this.game.inventory?.contextMenu;if(owner?.menu===contextMenu)owner.close(true);else {contextMenu.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));}this.clearFocus();return;}if(this.focus?.tagName==="CANVAS"&&this.cursor){this.cursor=null;this.cursorEl.hidden=true;this.focus.classList.remove("rpg-pad-focus");this.focus=null;this.focusFirst(root,true);return;}if(d){closeDialog(d);this.clearFocus();}return;}
    if(d&&edge(9)){if(d.id==="options-dialog")closeDialog(d);else if(panels.some(p=>p[0]===d.id))this.openPanel("options-dialog");return;}
    if(d&&edge(8)&&panels.some(p=>p[0]===d.id)){if(d.id==="map-dialog")closeDialog(d);else this.openPanel("map-dialog");return;}
    if(d&&panels.some(p=>p[0]===d.id)&&(edge(4)||edge(5))){const i=panels.findIndex(p=>p[0]===d.id);this.openPanel(panels[(i+(edge(5)?1:-1)+panels.length)%panels.length][0]);return;}
-   if(d&&edge(4)&&!panels.some(p=>p[0]===d.id)){this.focusFirst(root,true);return;}
-   if(d&&edge(5)&&!panels.some(p=>p[0]===d.id)){this.focusFirst(root,true);return;}
+   if(d&&(edge(4)||edge(5))&&!panels.some(p=>p[0]===d.id)){const candidates=this.candidates(root),groups=[...new Set(candidates.map(e=>e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,.inventory-grid")??null))];if(groups.length>1){const current=this.focus?.closest(".bank-grid,.bank-inventory-grid,.trade-grid,.inventory-grid")??null;const next=groups[(groups.indexOf(current)+(edge(5)?1:-1)+groups.length)%groups.length];this.setFocus(candidates.find(e=>(e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,.inventory-grid")??null)===next));}else this.focusFirst(root,true);return;}
    this.focusFirst(root);
    const dir=navDirection(x,y),key=dir?.join(",")??"";
    if(key&&(key!==this.navKey||now>=this.nextNav)){this.navigate(root,...dir);this.nextNav=now+(key!==this.navKey?280:105);}
@@ -71,7 +70,7 @@ export class GamepadControls{
   if(edge(9)){press("game-options");return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
   if(edge(0)){press("open-inventory");return;}
   if(edge(11))g.renderer.cycleMode();
-  if(cx||cy)g.renderer.look(cx,cy,dt);
+  if(cx||cy)g.renderer.look(cx,cy,dt);if(g.renderer.mode==="first"&&(cx||cy||edge(7)||edge(6))){const a=g.renderer.yaw;g.player.facing=Math.abs(Math.sin(a))>Math.abs(Math.cos(a))?Math.sin(a)>0?"right":"left":Math.cos(a)>0?"up":"down";}
   if(edge(4))g.inventory.select((g.inventory.selected+9)%10);
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
   if(edge(2))g.tools.cycle();if(edge(3))g.quickEat();if(edge(10))g.combat.cycleTarget();
@@ -79,7 +78,7 @@ export class GamepadControls{
   if(edge(7))g.interact();if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
   const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set(dirs);
  }
- movement(keys){return this.keys.size?new Set([...keys,...this.keys]):keys;}
+ movement(keys){const yaw=this.game.renderer.movementYaw??0;const x=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),y=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));return new Set([...movementDirections(x,y,yaw),...this.keys]);}
  openPanel(id){const d=activeDialog();if(d&&!closeDialog(d))return;this.clearFocus();this.scope=null;const target=panels.find(p=>p[0]===id);if(target)press(target[1]);}
  contextRoot(root){return Array.from(root.querySelectorAll(menus)).find(e=>!e.hidden&&e.getClientRects().length&&e.querySelector("button"))??null;}
  candidates(root){const context=this.contextRoot(root);return Array.from((context??root).querySelectorAll(focusable)).filter(visible);}

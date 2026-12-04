@@ -61,7 +61,7 @@ export function renderBank(game,content){
  function makeSlot(id,n,deposit,locked=false){
   const slot=element("button",undefined,"bank-slot"+(locked?" bank-slot-locked":""));slot.type="button";
   if(!id){slot.disabled=true;slot.setAttribute("aria-label",locked?"Locked inventory slot":"Empty slot");if(locked)slot.textContent="🔒";return slot;}
-  const item=items[id],verb=deposit?"Deposit":"Withdraw";slot.append(slotIcon(item),element("span",compactCount(n),"bank-slot-count"));slot.setAttribute("aria-label",item.name+", "+n.toLocaleString()+". "+verb);slot.onclick=()=>transfer(id,chosen(),deposit);
+  const item=items[id],verb=deposit?"Deposit":"Withdraw";slot.append(slotIcon(item),element("span",compactCount(n),"bank-slot-count"));slot.setAttribute("aria-label",item.name+", "+n.toLocaleString()+". "+verb);slot.onclick=()=>transfer(id,chosen(),deposit);slot.addEventListener("rpg-transfer-all",()=>transfer(id,Infinity,deposit));
   ui.tooltip.bind(slot,item,n);const actions=[1,5,10,"X","All"].map(q=>({label:verb+" "+q+(q==="X"?" ("+prefs.custom+")":""),action:()=>transfer(id,q==="All"?Infinity:q==="X"?prefs.custom:q,deposit)}));ui.menu.bind(slot,actions);
   return slot;
  }
