@@ -96,7 +96,11 @@ export function fillWestVillageValley(world,x,z,ground,base=(a,b)=>baseGroundHei
  const shore=water?q(-water.edge/.65):1;
  // Matching the actual shoulder heights at both edges makes the fill
  // continuous without a secondary steep lip from a lateral fade.
- const target=mix(base(west,z),base(east,z),(x-west)/(east-west));
+ // Keep the middle of the former valley at the main plateau grade.
+ // The lower cottage shoulder only influences the short eastern apron.
+ const westHeight=base(west,z),crest=base(30.5,z),mid=24.5;
+ const middle=mix(westHeight,crest,(mid-west)/(30.5-west));
+ const target=x<=mid?mix(westHeight,middle,(x-west)/(mid-west)):mix(middle,base(east,z),(x-mid)/(east-mid));
  return mix(ground,Math.max(ground,target),ends*shore);
 }
 export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);return fillWestVillageValley(world,x,z,fillNorthFieldsCrevice(world,x,z,fillVillageCrevice(world,x,z,h)));}
