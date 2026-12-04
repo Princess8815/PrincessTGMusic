@@ -1,3 +1,4 @@
+import {constructionMaterials} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign} from "./shop-signs-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
 import {shadowTexture,createContactShadow,positionContactShadow} from "./contact-shadows-3d.js";
@@ -136,7 +137,7 @@ export class ThreeWorld{
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   for(const b of w.buildings??[]){const x=b.x+(b.width??1)/2,z=b.y+(b.height??1)/2;if(!near(x,z,8))continue;const base=this.height(w,x,z);this.building(x,base,z,b.width??1,b.height??1,0xe6c8a2,0xad6c66,true,Math.max(1,b.estateExterior?.floors??1));const label=buildingSign(b);if(label){const s=facadeSignPose(b);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height);}}
   for(const o of [...(w.estateObjects??[]),...(w.modularConstructionSites??[]),...(w.expansionSites??[])]){const a=o.w??1,b=o.h??1,x=o.x+a/2,z=o.y+b/2,y=this.height(w,x,z);if(!near(x,z,8))continue;
-   if(o.building){const complete=stage(o.building)===3;if(o.indoor){this.add("box",complete?0xb68e61:0xe0b678,x,y+.045,z,a*.95,.09,b*.95);}else this.building(x,y,z,a,b,0xc39b72,o.building.kind==="barn"?0xaa544e:0x7e6151,complete);}
+   if(o.building){const complete=stage(o.building)===3;if(complete&&!o.indoor)this.building(x,y,z,a,b,0xc39b72,o.building.kind==="barn"?0xaa544e:0x7e6151,true);else if(!complete){if(!o.indoor){this.add("box",0xb49870,x,y+.025,z,a*.95,.05,b*.95);if(stage(o.building)>=2)this.building(x,y,z,a,b,0xc39b72,0x7e6151,false);}constructionMaterials((...args)=>this.add(...args),o,PLANS[o.building.kind],w,(a,b)=>this.height(w,a,b));}}
    else{const record=o.furniture??o.fixture,def=o.furniture?FURNITURE[record?.kind]:PLANS[record?.kind];if(def)this.furniture(def.name,x,y,z,def.w,def.h,record.rotation??0);}
   }
   for(const f of w.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2,y=this.height(w,x,z);if(!near(x,z))continue;this.furniture(f.type,x,y,z,a,b,f.rotation??0);}
