@@ -1,3 +1,4 @@
+import {GROVE_MINE_MOUTH} from "./grove-mine-entrance.js";
 // Dedicated outdoor mining sites, using the same world coordinates as trees.
 export const MINE_SITES=[
  {name:"Westmarch Quarry",x:15,y:49,ores:["stone","tin","copper"]},
@@ -45,10 +46,12 @@ export function undergroundMine(w,site,x,y,original=null){
 
 export const GROVE_MINE=Object.freeze({name:"Gilded Grove Mine",paidRequired:true,ores:["tin","copper","silver","gold","titanium","axolotlite"],floors:[["tin","copper","silver"],["gold","titanium","axolotlite"]]});
 // Clear only the approach and ladder footprint. Do not alter heights, paths or water.
-export function groveMineClearance(x,y){return y>=0&&y<=2&&x>=72&&x<=83;}
+export function groveMineClearance(x,y){return y>=0&&y<=2&&x>=72&&x<=86;}
 export function installGroveMine(w){
- const m=undergroundMine(w,GROVE_MINE,82,1);
- for(let y=0;y<=2;y++)for(let x=72;x<=83;x++){
+ const {x,y,returnX,returnY}=GROVE_MINE_MOUTH;
+ const m=undergroundMine(w,GROVE_MINE,x,y);
+ for(const id of m.ids)w.returnPoints[id]={x:returnX,y:returnY};
+ for(let y=0;y<=2;y++)for(let x=72;x<=86;x++){
   const k=x+","+y,t=w.tiles[y]?.[x];
   if(!w.treeByTile?.[t]&&!w.rockByTile?.[t])continue;
   w.tiles[y]=w.tiles[y].slice(0,x)+"G"+w.tiles[y].slice(x+1);
