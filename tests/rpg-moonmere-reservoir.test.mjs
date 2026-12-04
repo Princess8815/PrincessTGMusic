@@ -65,3 +65,25 @@ test("Willowfin river joins the reservoir without a dry break and uses flowing c
   assert.ok(y>=floor+.017);
  }
 });
+
+test("South Willowfin gully has a shallow dry escape ramp without changing buildings or road",()=>{
+ const tile=(x,z)=>z>=54&&z<=55?"P":x>=43&&x<=45&&z>=23&&z<=44?"W":"G";
+ const h=(x,z)=>7.5-4*Math.exp(-((z-46.5)**2)/3-((x-42.5)**2)/3);
+ const height=(x,z)=>h(x+.5,z+.5);
+ const native=createWaterField({tile,centerHeight:height});
+ const world={buildings:[{x:47,y:51,width:6,height:3},{x:35,y:43,width:4,height:3}]};
+ const lake=createMoonmereReservoir(world,tile,height,native);
+ const ground=(x,z)=>lake.ground(x,z,h(x,z));
+ assert.ok(ground(42.5,46.5)>h(42.5,46.5)+2);
+ for(let z=46;z<54.4;z+=.1){
+  assert.ok(!lake.tile(42,Math.floor(z)));
+  const rise=(ground(42.5,z+.1)-ground(42.5,z))/.1;
+  assert.ok(Math.abs(rise)<.65,"walkable grade at "+z+": "+rise);
+ }
+ for(const b of world.buildings)for(let x=b.x+.1;x<b.x+b.width;x+=.5)for(let z=b.y+.1;z<b.y+b.height;z+=.5){
+  assert.equal(lake.escapeWeight(x,z),0);assert.equal(ground(x,z),h(x,z));
+ }
+ assert.equal(ground(42.5,54.5),h(42.5,54.5));
+ for(const k of lake.wet){const [x,z]=k.split(",").map(Number);assert.equal(lake.escapeWeight(x+.5,z+.5),0);}
+ assert.equal(lake.escapeWeight(34,46.5),0);
+});
