@@ -38,7 +38,25 @@ export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=
 // Shared continuous ground surface for camera, terrain, and movement.
 export function baseGroundHeight(world,x,z){return visualElevation(smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z),world.id==="outside");}
 function naturalGroundHeight(world,x,z){const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);const old=visualElevation(world.riverBedRaw?.(x-.5,z-.5,raw)??raw,world.id==="outside");const channel=world.waterModel?.sample(x,z);if(channel?.headwater&&world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return old;if(channel?.forcedChannel)return Math.min(old,channel.height-channel.depth);const lake=world.reservoir?.sample(x,z);if(lake||world.reservoir?.affectsTerrain(x,z)||world.reservoir?.isDam(Math.floor(x),Math.floor(z)))return world.reservoir.ground(x,z,old);return world.waterModel?.bed(x,z,old)??old;}
-export function groundHeight(world,x,z){return bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);}
+// Fill the narrow dry depression immediately north of the village cottages.
+// Local village tile (12,0) is global (36,22); the ditch is at global z=24.
+export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
+ if(world.id!=="outside"||x<=35.75||x>=43||z<=23.5||z>=25.5)return ground;
+ const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
+ if(!tile||["W","B","P","H","F","|","!","?","#","J","b"].includes(tile))return ground;
+ if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
+ if(world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
+ const water=world.waterModel?.sample(x,z);
+ if(water?.forcedChannel||water?.edge>=0)return ground;
+ const feather=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ const side=feather((x-35.75)/1.25)*feather((43-x)/.75);
+ const shore=water?feather(-water.edge/.35):1;
+ // Anchor to the intact north/south shoulders, rather than the bottom of the
+ // ditch. Raise only low dry ground; both edges and the cottages stay fixed.
+ const target=mix(base(x,23.5),base(x,25.5),(z-23.5)/2);
+ return mix(ground,Math.max(ground,target),side*shore);
+}
+export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);return fillVillageCrevice(world,x,z,h);}
 export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const raw=(a,b)=>baseGroundHeight(world,a,b);const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
