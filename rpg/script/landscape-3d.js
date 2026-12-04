@@ -57,7 +57,24 @@ export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight
  const target=mix(base(x,23.5),base(x,25.5),(z-23.5)/2);
  return mix(ground,Math.max(ground,target),side*shore);
 }
-export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);return fillVillageCrevice(world,x,z,h);}
+// North Willowfin Fields (23,15) = global (47,15).
+// Fill only the dry two-row trench west of the new river bend.
+export function fillNorthFieldsCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
+ if(world.id!=="outside"||x<=36.5||x>=49.5||z<=14.5||z>=17.5)return ground;
+ const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
+ if(!tile||["W","B","P","H","F","|","!","?","#","J","b"].includes(tile))return ground;
+ if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
+ if(world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
+ const water=world.waterModel?.sample(x,z);
+ if(water?.forcedChannel||water?.edge>=0)return ground;
+ const side=smooth(clamp((x-36.5)/2,0,1))*smooth(clamp((49.5-x)/.8,0,1));
+ const shore=water?smooth(clamp(-water.edge/.65,0,1)):1;
+ // Interpolate the undisturbed shoulders. Never lower the terrain or
+ // raise the river bed. Preserve the exact heights at both ends.
+ const target=mix(base(x,14.5),base(x,17.5),(z-14.5)/3);
+ return mix(ground,Math.max(ground,target),side*shore);
+}
+export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);return fillNorthFieldsCrevice(world,x,z,fillVillageCrevice(world,x,z,h));}
 export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const raw=(a,b)=>baseGroundHeight(world,a,b);const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
