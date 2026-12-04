@@ -6,7 +6,7 @@ export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:
  // the dry grass above the beach to the open ground north of the shops.
  Object.freeze({id:"south-willowfin-coast",x:26.5,z:47.5,topX:29.3,topZ:47.5,landingX:30.5,landingZ:47.5,range:2.25,label:"Climb escape ladder"}),
  // Gilded Grove: connect the west rim to the dry basin floor north of the pond.
- Object.freeze({id:"gilded-grove-mine-ladder",x:79.5,z:1.5,topX:74.5,topZ:1.5,landingX:72.5,landingZ:1.5,bottomX:80.5,bottomZ:1.5,range:1.55,bidirectional:true,label:"Climb mine ladder"})];
+ Object.freeze({id:"gilded-grove-mine-ladder",x:79.5,z:1.5,topX:73.75,topZ:1.5,landingX:72.5,landingZ:1.5,bottomX:80.5,bottomZ:1.5,range:1.55,bidirectional:true,label:"Climb mine ladder"})];
 const blocked=new Set(["W","B","|","!","?","#","H","F","J","b",null,undefined]);
 const dryTile=(w,x,z)=>!blocked.has(w.visualTile?.(Math.floor(x),Math.floor(z))??w.tiles?.[Math.floor(z)]?.[Math.floor(x)]);
 const dry=(w,x,z)=>dryTile(w,x,z)&&!(w.waterModel?.sample(x,z)?.edge>=0);
@@ -56,6 +56,25 @@ export function escapeLadderProfile(l,height){
  const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=-uz,nz=ux;
  const surface=(t)=>Math.max(...[-.34,0,.34].map(s=>height(l.x+dx*t+nx*s,l.z+dz*t+nz*s)));
  const foot=surface(0)+.13,crest=surface(1)+.16;
+ if(l.bidirectional){
+  // Keep both endpoints on land. A minimal upper envelope over the cliff
+  // gives a few joined rail sections, without extrapolating a tall tower.
+  const knots=[];
+  for(let i=0;i<=120;i++){
+   const t=i/120,y=surface(t)+.16;
+   while(knots.length>=2){
+    const a=knots.at(-2),b=knots.at(-1);
+    if((b.y-a.y)/(b.t-a.t)>(y-b.y)/(t-b.t)+1e-8)break;
+    knots.pop();
+   }
+   knots.push({t,y});
+  }
+  const point=t=>{
+   const i=Math.max(1,knots.findIndex(k=>k.t>=t)),a=knots[i-1],b=knots[i];
+   return {x:l.x+dx*t,z:l.z+dz*t,y:a.y+(b.y-a.y)*(t-a.t)/(b.t-a.t)};
+  };
+  return {dx,dz,len,nx,nz,foot:knots[0].y,top:crest,rise:crest-knots[0].y,point,knots};
+ }
  // Single straight flight, with enough clearance across BOTH rails to avoid
  // buried rungs. Only lift the upper end as needed; the foot remains anchored.
  let top=crest;
@@ -64,10 +83,28 @@ export function escapeLadderProfile(l,height){
  return {dx,dz,len,nx,nz,foot,top,rise,point};
 }
 export function drawEscapeLadder(add,l,height){
- const {dx,dz,len,nx,nz,foot,top,rise,point}=escapeLadderProfile(l,height);
+ const {dx,dz,len,nx,nz,foot,top,rise,point,knots}=escapeLadderProfile(l,height);
  const yaw=Math.atan2(dx,dz),ry=Math.atan2(dx,Math.hypot(dz,rise)),rx=Math.atan2(-rise,dz);
  const wood=0x755337,step=0xa98655,metal=0x535752;
  const a=point(0),b=point(1),length=Math.hypot(len,rise),count=Math.max(4,Math.ceil(length/.25));
+ if(l.bidirectional){
+  // A ladder fixed to the cliff, not a staircase above the rim.
+  for(let i=1;i<knots.length;i++){
+   const a=point(knots[i-1].t),b=point(knots[i].t),vx=b.x-a.x,vy=b.y-a.y,vz=b.z-a.z,L=Math.hypot(vx,vy,vz);
+   for(const s of [-1,1])add("box",wood,(a.x+b.x)/2+nx*s*.31,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.31,.11,.13,L+.025,Math.asin(vx/L),0,Math.atan2(-vy,vz));
+   const count=Math.max(1,Math.ceil(L/.25));
+   for(let j=0;j<count;j++){const t=knots[i-1].t+(knots[i].t-knots[i-1].t)*j/count,q=point(t);add("box",step,q.x,q.y+.025,q.z,.72,.085,.13,yaw);}
+  }
+  add("box",step,b.x,b.y+.025,b.z,.72,.085,.13,yaw);
+  for(const s of [-1,1]){
+   for(const t of [.04,.22,.40,.60,.80,.98]){
+    const q=point(t),x=q.x+nx*s*.31,z=q.z+nz*s*.31,g=height(x,z)-.03,h=q.y-g;
+    if(h>.04)add("box",metal,x,g+h/2,z,.085,h,.085);
+   }
+   add("box",wood,b.x+nx*s*.31,top+.16,b.z+nz*s*.31,.11,.32,.11);
+  }
+  return; // Both ends meet existing ground. No upper steps or raised deck.
+ }
  for(const s of [-1,1]){
   add("box",wood,(a.x+b.x)/2+nx*s*.31,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.31,.11,.13,length+.10,ry,0,rx);
   // Steel mounting brackets extend from the rail into the cliff, not into air.
