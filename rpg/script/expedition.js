@@ -11,7 +11,7 @@ import {heightField,boundaryTerrain} from "./elevation.js";
 import {estateArea,farmKey} from "./farm-land.js";
 import {cityTile} from "./northern-city.js";
 import {initializeRocks} from "./rock-system.js";
-import {MINE_SITES,undergroundMine} from "./mine-sites.js";
+import {MINE_SITES,undergroundMine,groveMineClearance} from "./mine-sites.js";
 import {woodlandSpecies,treeNoise} from "./woodland.js";
 import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
 // An expedition is a terrain-only preview of new areas. Only its current 3x3
@@ -155,7 +155,7 @@ export class ExpeditionWindow{
   // Stable global tile center, identical whether the atlas chunk is loaded or not.
   return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),this.player);
  }
- mineAt(x,y){return this.mineLayouts.some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
+ mineAt(x,y){return groveMineClearance(x,y)||this.mineLayouts.some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
  treeTile(x,y){if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
   const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
   const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
