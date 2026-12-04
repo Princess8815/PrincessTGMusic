@@ -1,5 +1,5 @@
 import {requestJump,JUMP_COST,WATER_MESSAGE,resetJump} from "./player-motion.js";
-import {walkHeight} from "./landscape-3d.js";
+import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {skillGuide} from "./skill-guide.js";
 import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
@@ -45,6 +45,7 @@ import { ServicesHUD } from "./services.js";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
+import {ladderNear,ladderDestination} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js";
 import {GamepadControls} from "./gamepad-controls.js";
 import { Inventory } from "./inventory.js";
@@ -337,9 +338,19 @@ export class VillageGame {
     const arrival=estatePortalArrival(this.world,scene,portal,canOccupy);if(!arrival){this.notify("The next room doorway is blocked.");return false;}
     const facing=p.facing;this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,p,{...portal,arrival});p.facing=facing;this.audio.playEffect("interact");this.location.textContent=destination.name;this.notify("Entered "+destination.name+".");return true;
   }
+  escapeLadderNear(){const w=this.scene,p=this.player;return ladderNear(w,p,(x,y)=>areaAccess(w,p,x,y,p.radius)&&(!w.accessTile||w.accessTile(Math.floor(x/w.tileSize),Math.floor(y/w.tileSize),p)));}
+  climbEscapeLadder(ladder){
+    const w=this.scene,p=this.player,t=w.tileSize;
+    if(this.combat.hostile()){this.notify("Escape combat before climbing the ladder.");return;}
+    const access=(x,y)=>areaAccess(w,p,x,y,p.radius)&&(!w.accessTile||w.accessTile(Math.floor(x/t),Math.floor(y/t),p));
+    const height=(x,z)=>walkHeight(w,x,z),q=ladderDestination(w,p,ladder,(x,y)=>canOccupy(w,x,y,p.radius,{terrainSlopes:true}),access,height,(x,z)=>slopeAt(height,x,z).grade);
+    if(!q){this.notify("The ladder landing is obstructed.");return;}
+    this.clearKeys();this.workQueue.cancel("");resetJump(p);Object.assign(p,q,{motionX:q.x,motionY:q.y,terrainHazard:false,recoveryRoute:null,recoveryAnchor:null,recoveryProgress:null,needsRecovery:false,trappedTime:0,moving:false,sliding:false,sprinting:false});
+    this.expedition.update(this);this.audio.playEffect("interact");this.notify("Climbed the escape ladder to the upper bank.");
+  }
   interact() {
     if(this.dying||this.dungeonVictoryPending)return;
-    if(!this.player.character.name)return;if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
+    if(!this.player.character.name)return;const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.climbEscapeLadder(escapeLadder);return;}if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
     this.workQueue.cancel("Production stopped.");
     const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
     const scene=this.scene,ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
@@ -496,7 +507,8 @@ export class VillageGame {
     if(this.player.mount){this.prompt.hidden=false;this.prompt.textContent=enemy?"E · Attack":"Dismount to interact";}
     updateConstructionPanel(document.getElementById("rpg-construction-remaining"),nearbyConstructionReadout(this));
     const preview=this.player.furniturePreview,notice=document.getElementById("rpg-furniture-hint");if(notice){notice.hidden=!preview;const l=this.gamepad.active?this.gamepad.labels():null,msg=preview?(preview.valid?"Place ":"Blocked: ")+preview.name+" · "+(l?l.lt+"/"+l.x:keyLabel(this.controls.keys.use)+"/"+keyLabel(this.controls.keys.tool))+" place / rotate":"";if(notice.textContent!==msg)notice.textContent=msg;}
-    const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal));
+    const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent="E · Climb escape ladder";}
+    const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal)&&!escapeLadder);
     updateActionIndicator(document.getElementById("mobile-interact"),action,this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact));
     this.prompt.hidden=true;
     const event=eventState(this.xpEvent);
