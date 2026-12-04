@@ -30,6 +30,29 @@ function plan(w,x,z,raw){
  state.plans.set(key,result);return result;
 }
 function deck(q,u){return mix(q.low,q.high,clamp((u-q.first)/(q.last-q.first)));}
+// The headwater banks are carved from a continuous water contour, which
+// extends beyond the integer bridge tiles. Carry the timber deck onto
+// the intact road rather than filling the channel with soil.
+function headwaterApproach(w,q,raw,side){
+ if(!w.willowfinHeadwaters||q.axis!==0||![11,20].includes(q.across)||q.first<44||q.last>53)return null;
+ const edge=side<0?q.first:q.last,road=side<0?edge-1:edge;
+ if(tile(w,road,q.across)!=="P")return null;
+ const length=tile(w,road+side,q.across)==="P"?1.5:.85;
+ const end=edge+side*length,outer=raw(end,q.across+.5);
+ return {edge,end,length,outer,inner:deck(q,edge),side};
+}
+const approachHeight=(a,u)=>mix(a.inner,a.outer,clamp(Math.abs(u-a.edge)/a.length));
+export function headwaterBridgeApproach(w,x,z,ground,raw){
+ if(w.id!=="outside"||!w.willowfinHeadwaters||x<42||x>55||![11,20].includes(Math.floor(z)))return null;
+ const tx=Math.floor(x),tz=Math.floor(z);
+ if(tile(w,tx,tz)!=="P")return null;
+ for(const side of [-1,1])for(let d=1;d<=2;d++){
+  const q=plan(w,tx-side*d,tz,raw);if(!q)continue;
+  const a=headwaterApproach(w,q,raw,side);if(!a||Math.abs(x-a.edge)>a.length||(x-a.edge)*side<0)continue;
+  return Math.max(ground(x,z),approachHeight(a,x));
+ }
+ return null;
+}
 export function bridgeSurface(w,x,z,ground,raw,bankOnly=false){
  if(w.id!=="outside")return ground(x,z);
  // Never extend the raised road approach into the carved river channel.
@@ -92,6 +115,33 @@ export function bridgeTileModel(add,w,x,z,raw,ground){
   const rail=across+.5+s*.46;
   at(0x775439,along+.5,rail,deck(q,along+.5)+.43,1.02,.075,.075,true);
   for(const u of [along+.05,along+.95])at(0x76543b,u,rail,deck(q,u)+.22,.09,.53,.09);
+ }
+ // Add continuous timber approaches to the dry road on each side.
+ // The far end overlaps the intact bank and is flush with its elevation.
+ for(const side of [-1,1]){
+  if(along!==(side<0?q.first:q.last-1))continue;
+  const a=headwaterApproach(w,q,raw,side);if(!a)continue;
+  const n=Math.ceil(a.length/.20),step=a.length/n,angle=Math.atan2((a.outer-a.inner)*side,a.length);
+  const draw=(color,u,v,y,l,h,d,tilt=false)=>add("box",color,u,y,v,l,h,d,0,tilt?angle:0);
+  for(let i=0;i<n;i++){
+   const u=a.edge+side*(i+.5)*step,y=approachHeight(a,u);
+   draw(i%2?0xb78b52:0xc59b64,u,across+.5,y-.045,step+.012,.09,1.005,true);
+  }
+  const mid=(a.edge+a.end)/2;
+  for(const s of [-1,1]){
+   const v=across+.5+s*.40;
+   draw(0x755337,mid,v,approachHeight(a,mid)-.14,a.length+.02,.12,.13,true);
+   for(const t of [.35,.85]){
+    const u=a.edge+side*a.length*t,top=approachHeight(a,u)-.15,bottom=ground(u,v)-.04;
+    if(top-bottom>.10){draw(0x77766e,u,v,bottom+.07,.23,.14,.23);draw(0x65503e,u,v,(top+bottom)/2,.16,top-bottom,.16);}
+   }
+   const rail=across+.5+s*.46;
+   draw(0x775439,mid,rail,approachHeight(a,mid)+.43,a.length+.02,.075,.075,true);
+   for(const t of [.02,.55,.98]){
+    const u=a.edge+side*a.length*t;
+    draw(0x76543b,u,rail,approachHeight(a,u)+.22,.09,.53,.09);
+   }
+  }
  }
  // Piers on every second span, reaching down to the actual channel floor.
  if((along-q.first)%2===0)for(const s of [-1,1]){
