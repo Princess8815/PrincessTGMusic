@@ -18,7 +18,7 @@ export function treeModel(add,kind,x,y,z){
 export function sceneryModel(add,kind,x,y,z,seed=0){
  const a=visualNoise(x,z,seed)*6.283,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
  switch(kind){
- case "bush":for(let i=0;i<3;i++)at("ball",i===1?0x6d9c4b:0x477c43,(i-1)*.16,.16,.04,.33,.31,.31,a);break;
+ case "bush":for(let i=0;i<3;i++)at("bush",i===1?0x6d9c4b:0x477c43,(i-1)*.16,.16,.04,.33,.31,.31,a);break;
  case "flowers":for(let i=0;i<3;i++){const dx=(i-1)*.13,dz=(i%2)*.14;at("cylinder",0x54804a,dx,.11,dz,.025,.22,.025);at("ball",[0xf6d36b,0xe994b6,0xe9eee0][(i+seed)%3],dx,.23,dz,.12,.095,.12);}break;
  case "mushrooms":for(let i=0;i<2;i++){at("cylinder",0xe2d4b9,i*.13,.065,0,.065,.13,.065);at("ball",0xb66d55,i*.13,.15,0,.19,.10,.19);}break;
  case "pebbles":for(let i=0;i<3;i++)at("rock",0x8e9893,(i-1)*.13,.045,.05*i,.15,.11,.14,a+i);break;

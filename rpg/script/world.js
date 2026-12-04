@@ -1,3 +1,4 @@
+import {naturalRadius,overlapsNatural,naturalExit} from "./natural-collision.js";
 import {interactionScore} from "./interaction-reach.js";
 import {addCombatGrounds} from "./combat-grounds.js";
 import {registerCropItems,EXTRA_CROPS} from "./crop-catalog.js";
@@ -179,12 +180,15 @@ export function terrainAt(world,x,y) { const tile=tileAt(world,x,y);const rock=w
 export function centerOf(world,object) {
   return {x:(object.x+.5)*world.tileSize,y:(object.y+.5)*world.tileSize};
 }
-export function canOccupy(world,x,y,radius,{allowWater=false}={}) {
+export function movementTerrainSpeed(world,x,y){const t=terrainAt(world,x,y);return naturalRadius(t,world.tileSize)!==null?1:t.speed;}
+export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY}={}) {
   // Check all four corners of the small player collision box, not the decorative gills.
   for (const dx of [-radius,radius]) for (const dy of [-radius,radius]) {
     if(world.accessTile&&!world.accessTile(Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize)))return false;
-    if ((terrainAt(world,x+dx,y+dy).solid&&!(allowWater&&tileAt(world,x+dx,y+dy)==="W"))||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
+    const terrain=terrainAt(world,x+dx,y+dy),natural=naturalRadius(terrain,world.tileSize);
+    if ((terrain.solid&&natural===null&&!(allowWater&&tileAt(world,x+dx,y+dy)==="W"))||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
   }
+  const t=world.tileSize;for(let ty=Math.floor((y-radius-t*.3)/t);ty<=Math.floor((y+radius+t*.3)/t);ty++)for(let tx=Math.floor((x-radius-t*.3)/t);tx<=Math.floor((x+radius+t*.3)/t);tx++){const cx=(tx+.5)*t,cy=(ty+.5)*t,obstacle=naturalRadius(terrainAt(world,cx,cy),t);if(obstacle>0&&overlapsNatural(x,y,radius,cx,cy,obstacle)&&!(overlapsNatural(fromX,fromY,radius,cx,cy,obstacle)&&naturalExit(x,y,fromX,fromY,cx,cy)))return false;}
   for (const object of world.objects) {
     if (object.collected || !["sign","npc","chest"].includes(object.type)) continue;
     const p=centerOf(world,object);

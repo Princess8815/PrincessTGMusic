@@ -8,3 +8,6 @@ test("automatic recovery requires sustained obstruction and ignores airborne pla
 test("falling is free and has gravity",()=>{const p={x:0,y:0,stats:{stamina:8}};beginFall(p,{tileSize:48},3);assert.equal(p.stats.stamina,8);assert.equal(advanceJump(p,.05,0),false);assert.ok(p.jumpHeight>2);});
 
 test("long steep connected paths are not falsely treated as traps",()=>{const config={...base,occupy:(x,y)=>Math.abs(y)<7&&x>=0,grade:()=>.8,height:(x,y)=>-x/48*.8};assert.equal(recoverySearch({x:0,y:0},config).status,"walkable");});
+
+test("recovery supplies walking waypoints",()=>{const r=recoverySearch({x:0,y:0},base);assert.equal(r.status,"walkable");assert.ok(r.route.length>0);assert.ok(Math.hypot(r.route[0].x,r.route[0].y)<=17);});
+test("steep slopes cannot be escaped by imaginary uphill walking",()=>{const config={...base,occupy:(x,y)=>x>=0,grade:(x,y)=>x<24?1.5:0,height:(x,y)=>x<24?x/48*1.5:.75,gradient:(x,y)=>({dx:x<24?1.5:0,dz:0,grade:x<24?1.5:0})};assert.equal(recoverySearch({x:0,y:0},config).status,"none");});
