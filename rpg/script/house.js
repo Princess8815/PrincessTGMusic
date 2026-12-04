@@ -1,3 +1,4 @@
+import {interactionScore} from "./interaction-reach.js";
 // Separate interior map; doors transfer the same player, never create a new one.
 export function createHouse(def,world){
   if(def.width!==10||def.height!==10||def.tiles.length!==10||def.tiles.some(row=>row.length!==10))throw Error("Invalid house dimensions");
@@ -7,10 +8,10 @@ export function createHouse(def,world){
 export function sceneFor(world,id){return world.interiors&&Object.hasOwn(world.interiors,id)?world.interiors[id]:world;}
 export function validMapId(world,id){return sceneFor(world,id)===world?"outside":id;}
 export function portalNear(scene,player){
-  let nearest=null,distance=scene.tileSize*.95;
+  let nearest=null,distance=Infinity;
   for(const portal of scene.portals??[]){
     const x=(portal.x+.5)*scene.tileSize,y=(portal.y+.5)*scene.tileSize;
-    const d=Math.hypot(player.x-x,player.y-y);
+    const d=interactionScore(player,x,y,scene.tileSize*.95,scene.tileSize*.15);
     if(d<distance){nearest=portal;distance=d;}
   }
   return nearest;

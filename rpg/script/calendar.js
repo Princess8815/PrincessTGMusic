@@ -20,7 +20,7 @@ export function advanceClock(clock,seconds){
 }
 export function recoverStamina(stats,reason){const max=stats.maxStamina,bonus=Math.floor(max*.7+1e-9);stats.stamina=reason==="sleep"?max:reason==="exhaustion"?bonus:Math.min(max,Math.max(0,stats.stamina)+bonus);return stats.stamina;}
 export function wakeClock(clock){clock.minutes=nextMorning(clock.minutes);clock.fraction=0;}
-export function bedNear(scene,p){const t=scene.tileSize;return scene.id==="house"&&(scene.furniture??[]).some(b=>b.type==="bed"&&Math.hypot(p.x-Math.max(b.x*t,Math.min(p.x,(b.x+b.width)*t)),p.y-Math.max(b.y*t,Math.min(p.y,(b.y+b.height)*t)))<=t*.65);}
+export function bedNear(scene,p){const t=scene.tileSize;return scene.id==="house"&&(scene.furniture??[]).some(b=>b.type==="bed"&&Math.hypot(p.x-Math.max(b.x*t,Math.min(p.x,(b.x+b.width)*t)),p.y-Math.max(b.y*t,Math.min(p.y,(b.y+b.height)*t)))<=t*.78);}
 export class CalendarHUD{
  constructor(){this.date=document.getElementById("rpg-game-date");this.time=document.getElementById("rpg-game-time");}
  render(clock){const c=calendarAt(clock.minutes),date=c.season+" · "+c.weekday+", "+c.month+" "+c.date+", "+c.year+(c.holidays.length?" · "+c.holidays.join(", "):"");if(this.date.textContent!==date)this.date.textContent=date;if(this.time.textContent!==c.time)this.time.textContent=c.time;}

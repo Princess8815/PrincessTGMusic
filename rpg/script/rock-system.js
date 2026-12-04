@@ -1,3 +1,4 @@
+import {reachableResource} from "./interaction-reach.js";
 import {validHardness,validTreeXp,validTreeLevel} from "./tree-system.js";
 export function applyRockOverrides(defaults,overrides={}){
  return Object.fromEntries(Object.entries(defaults).map(([id,r])=>{const o=overrides[id];return [id,{...r,hardness:validHardness(o?.hardness)?o.hardness:r.hardness,miningXp:validTreeXp(o?.miningXp)?o.miningXp:r.miningXp,requiredLevel:validTreeLevel(o?.requiredLevel)?o.requiredLevel:r.requiredLevel,paidRequired:typeof o?.paidRequired==="boolean"?o.paidRequired:r.paidRequired}];}));
@@ -8,11 +9,7 @@ export function initializeRocks(world,types){
   const r=world.rockByTile[world.tiles[y][x]];if(r)world.rocks.set(x+","+y,{x,y,type:r.id,name:r.name,remaining:r.hardness,maxHardness:r.hardness,xp:r.miningXp,requiredLevel:r.requiredLevel,paidRequired:r.paidRequired,dropItem:r.dropItem});
  }if(world.mine){world.originalMineTiles=[...world.tiles];world.originalMineRocks=new Map([...world.rocks].map(([k,v])=>[k,{...v}]));}return world;
 }
-export function targetRock(world,p){
- const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing];if(!d)return null;
- const t=world.tileSize,x=Math.floor((p.x+d[0]*(p.radius+12))/t),y=Math.floor((p.y+d[1]*(p.radius+12))/t);
- return world.rocks?.get(x+","+y)??world.streamRockAt?.(x,y)??null;
-}
+export function targetRock(world,p){return reachableResource(world,p,(x,y)=>world.rocks?.get(x+","+y)??world.streamRockAt?.(x,y)??null);}
 export function rockRestriction(p,r){
  if(r.paidRequired&&p.paidMembership!==true)return "Paid membership required to mine this rock.";
  if((p.skills?.mining?.level??1)<r.requiredLevel)return "Mining level "+r.requiredLevel+" required.";

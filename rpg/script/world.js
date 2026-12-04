@@ -1,3 +1,4 @@
+import {interactionScore} from "./interaction-reach.js";
 import {addCombatGrounds} from "./combat-grounds.js";
 import {registerCropItems,EXTRA_CROPS} from "./crop-catalog.js";
 import {addNorthernCity} from "./northern-city.js";
@@ -192,11 +193,11 @@ export function canOccupy(world,x,y,radius) {
   return true;
 }
 export function nearestObject(world,player,range=64) {
-  let nearest=null, distance=range;
+  let nearest=null, distance=Infinity;
   for (const object of world.objects) {
     if (object.collected) continue;
     const p=centerOf(world,object);
-    const d=Math.hypot(p.x-player.x,p.y-player.y);
+    const d=interactionScore(player,p.x,p.y,range,range===64?10:0);
     if (d<distance) { nearest=object; distance=d; }
   }
   return nearest;

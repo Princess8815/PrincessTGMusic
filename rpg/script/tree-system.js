@@ -1,3 +1,4 @@
+import {reachableResource} from "./interaction-reach.js";
 // Per-tree remaining hardness is independent of the shared type definitions.
 export const HARDNESS_MAX=100000;
 export function validHardness(n){return Number.isInteger(n)&&n>=1&&n<=HARDNESS_MAX;}
@@ -21,13 +22,7 @@ export function initializeTrees(world,types){
   }
   return world;
 }
-export function targetTree(world,player){
-  const direction={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[player.facing];
-  if(!direction)return null;
-  const t=world.tileSize,tx=Math.floor((player.x+direction[0]*(player.radius+12))/t),ty=Math.floor((player.y+direction[1]*(player.radius+12))/t);
-  const tree=world.trees.get(tx+","+ty);
-  return tree||world.streamTreeAt?.(tx,ty)||null;
-}
+export function targetTree(world,player){return reachableResource(world,player,(x,y)=>world.trees?.get(x+","+y)??world.streamTreeAt?.(x,y)??null);}
 export function chopTree(world,player,tree){
   if(!tree||(!tree.streamed&&world.trees.get(tree.x+","+tree.y)!==tree))return {ok:false,reason:"No tree in reach."};
   if(tree.protected)return {ok:false,reason:"Boundary trees cannot be cut."};

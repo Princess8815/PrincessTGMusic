@@ -1,0 +1,48 @@
+// Render-only world art. Geometry is seeded by tile position; it never changes resources or collisions.
+export function visualNoise(x,z,s=0){let n=Math.imul(Math.floor(x),374761393)^Math.imul(Math.floor(z),668265263)^Math.imul(s+1,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
+export function treeModel(add,kind,x,y,z){
+ const n=s=>visualNoise(x,z,s),h=.85+n(1)*.35,b=.84+n(2)*.34,a=n(3)*6.283,at=(t,c,dx,dy,dz,w,hh,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx*b,y+dy*h,z+dz*b,w*b,hh*h,d*b,ry,rz,rx);
+ if(kind==="stick"||kind==="stump"){at("cylinder",0x795437,0,.12,0,.27,.24,.27);at("cylinder",0xd6ae78,0,.245,0,.22,.02,.22);if(kind==="stick")for(let i=0;i<3;i++)at("box",0x846242,(i-1)*.15,.07,.12,.08,.09,.55,a+i*.6);return;}
+ const palette={regular:[0x487d43,0x78a952,0x80583b],oak:[0x355e36,0x598c43,0x765039],willow:[0x638e48,0x98ba60,0x817052],pine:[0x315e4b,0x52836a,0x77583e],birch:[0x8baa4f,0xb5c975,0xe0d8c1],maple:[0xb65d37,0xe09a46,0x78523d],dark_oak:[0x294e39,0x46764a,0x503d30],blood:[0x8d354c,0xc24d62,0x543744],magic:[0x6c56a7,0x9e85db,0x59487b],axolotl:[0xc56f9f,0xefafd1,0x825a74],crystal:[0x60b6cb,0xb2e9f1,0x637e96],golden:[0xc8a23b,0xf3d878,0x946a3c]};
+ const [leaf,light,bark]=palette[kind]??palette.regular;
+ if(kind==="pine"){at("cylinder",bark,0,.75,0,.23,1.5,.23);for(let i=0;i<3;i++)at("cone",i===2?light:leaf,0,.95+i*.55,0,1.5-i*.35,1.15-i*.1,1.5-i*.35,a);return;}
+ if(kind==="willow"){at("cylinder",bark,0,.95,0,.26,1.9,.26);at("ball",light,0,1.85,0,1.45,.58,1.45);for(let i=0;i<7;i++){const q=a+i*Math.PI*2/7,dx=Math.cos(q)*.57,dz=Math.sin(q)*.57,len=.8+n(i+8)*.45;at("ball",i%2?leaf:light,dx,1.68-len*.4,dz,.33,len,.34,q);at("ball",leaf,dx*1.08,1.35-len*.45,dz*1.08,.19,.55,.20,q);}return;}
+ if(kind==="crystal"){at("cylinder",bark,0,.6,0,.26,1.2,.26);for(let i=0;i<5;i++){const q=a+i*1.26;at("rock",i%2?leaf:light,Math.cos(q)*.27,1.4+n(i+9)*.5,Math.sin(q)*.27,.38,1.05,.38,q,.18);}return;}
+ if(kind==="dead"){at("cylinder",bark,0,.9,0,.23,1.8,.23);for(let i=0;i<3;i++){const q=a+i*2.1;at("cylinder",bark,Math.cos(q)*.23,1.25+i*.12,Math.sin(q)*.23,.12,.65,.12,q,.65);}return;}
+ const oak=kind==="oak"||kind==="dark_oak",birch=kind==="birch",trunk=oak?1.2:birch?1.85:1.5;
+ at("cylinder",bark,0,trunk/2,0,oak?.35:.21,trunk,oak?.33:.20,0,(n(4)-.5)*.12);
+ if(birch)for(let i=0;i<4;i++)at("box",0x55544c,.08,.35+i*.33,.04,.12,.055,.17,a+i);
+ if(oak){at("ball",leaf,0,1.45,0,1.5,.8,1.4);for(let i=0;i<4;i++){const q=a+i*1.57;at("ball",i%2?leaf:light,Math.cos(q)*.49,1.63+n(i+10)*.2,Math.sin(q)*.49,.93,.68,.88);}}
+ else {at("ball",leaf,0,trunk+.1,0,.99,.99,.94);at("ball",light,Math.cos(a)*.28,trunk+.36,Math.sin(a)*.28,.74,.76,.73);at("ball",leaf,-Math.sin(a)*.31,trunk-.13,Math.cos(a)*.31,.64,.61,.68);}
+}
+export function sceneryModel(add,kind,x,y,z,seed=0){
+ const a=visualNoise(x,z,seed)*6.283,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
+ switch(kind){
+ case "bush":for(let i=0;i<3;i++)at("ball",i===1?0x6d9c4b:0x477c43,(i-1)*.16,.16,.04,.33,.31,.31,a);break;
+ case "flowers":for(let i=0;i<3;i++){const dx=(i-1)*.13,dz=(i%2)*.14;at("cylinder",0x54804a,dx,.11,dz,.025,.22,.025);at("ball",[0xf6d36b,0xe994b6,0xe9eee0][(i+seed)%3],dx,.23,dz,.12,.095,.12);}break;
+ case "mushrooms":for(let i=0;i<2;i++){at("cylinder",0xe2d4b9,i*.13,.065,0,.065,.13,.065);at("ball",0xb66d55,i*.13,.15,0,.19,.10,.19);}break;
+ case "pebbles":for(let i=0;i<3;i++)at("rock",0x8e9893,(i-1)*.13,.045,.05*i,.15,.11,.14,a+i);break;
+ case "barrel":at("cylinder",0x9e7043,0,.33,0,.52,.66,.52);for(const h of [.13,.53])at("cylinder",0x666e70,0,h,0,.55,.065,.55);at("cylinder",0xc19966,0,.665,0,.46,.025,.46);break;
+ case "crate":at("box",0x9a744b,0,.25,0,.55,.50,.55);for(const s of [-1,1]){at("box",0xc5a06a,s*.22,.25,.285,.065,.49,.035);at("box",0xc5a06a,0,.25+s*.20,.285,.51,.065,.035);}at("box",0xc5a06a,0,.25,.29,.065,.55,.03,0,.75);break;
+ case "bench":for(const s of [-1,1])at("box",0x675448,s*.33,.16,0,.12,.32,.28);at("box",0xba9062,0,.34,0,.87,.12,.42);at("box",0xae8255,0,.57,-.17,.87,.29,.09);break;
+ case "lamp":at("cylinder",0x515d5d,0,.65,0,.075,1.3,.075);at("box",0x49575b,0,1.29,0,.25,.08,.25);at("box",0xffdb81,0,1.43,0,.20,.24,.20);at("cone",0x49575b,0,1.63,0,.36,.19,.36,a);break;
+ case "well":at("cylinder",0x777e78,0,.27,0,.77,.54,.77);at("cylinder",0x39586a,0,.55,0,.60,.045,.60);for(const s of [-1,1])at("box",0x8a6244,s*.31,.85,0,.09,1.05,.09);at("roof",0xa46d55,0,1.45,0,.9,.45,.73);break;
+ case "logs":for(let i=0;i<3;i++)at("cylinder",0x91663e,(i-1)*.19,.14+(i===1?.14:0),0,.20,.63,.20,a,0,Math.PI/2);break;
+ case "pillar":at("box",0x939b91,0,.09,0,.45,.18,.45);at("cylinder",0xa1aaa0,0,.47,0,.29,.69,.29);at("box",0x8d978c,0,.86,0,.42,.13,.42);break;
+ }
+}
+export const VISIBLE_GEAR=["head","chest","legs","boots","gloves","offhand","ammo"];
+const metals={tin:[0xb0bbc1,0xe0e8e9,0x6c7a83],copper:[0xb66e48,0xe4a77d,0x754632],bronze:[0xa47b42,0xd8af68,0x6e5031],iron:[0x65717c,0xa6b2bc,0x424d58],zinc:[0xa9bac4,0xd5e5e9,0x71848c],steel:[0x879ba9,0xd4e2e9,0x4f6374],brass:[0xc3a24e,0xf0d584,0x8b6e30],nickel:[0x99a39c,0xc9d4cc,0x616e66],stainless_steel:[0xc0ccd0,0xe6f2f4,0x788b91],platinum:[0xc8c3da,0xf4efff,0x878198],titanium:[0x647d95,0xa6c4d6,0x40546c],mithril:[0x5788bd,0x9ad5f5,0x345b91],adamant:[0x488e70,0x8cd6ac,0x285c49],rune:[0x5172bc,0x8aa8f2,0x303e80],dragon:[0xb33d49,0xf07f68,0x742735],gold:[0xd4aa4b,0xffdf84,0x91652a]};
+export function gearPalette(id){const key=String(id??"").toLowerCase().replace(/ /g,"_");return metals[Object.keys(metals).sort((a,b)=>b.length-a.length).find(k=>key===k||key.startsWith(k+"_"))]??[0x8b8794,0xc7c1d2,0x5b5967];}
+export function equippedVisuals(equipment){return Object.fromEntries(VISIBLE_GEAR.flatMap(slot=>{const id=equipment?.get?.(slot)?.id,item=equipment?.item?.(slot);return id&&item?[[slot,{id,name:item.name}]]:[];}));}
+export function armorModel(piece,gear,firstPerson=false){
+ const emit=(slot,fn)=>{if(!gear?.[slot])return;const [c,edge,dark]=gearPalette(gear[slot].id);fn(c,edge,dark);};
+ if(firstPerson){emit("gloves",(c,e,d)=>{piece("box",c,0,-.09,.075,.22,.22,.19);piece("box",e,0,.015,.075,.23,.055,.20);});return;}
+ emit("head",(c,e,d)=>{piece("ball",c,0,.91,-.015,.71,.36,.55);piece("box",e,0,.9,.26,.52,.08,.065);piece("box",d,0,1.075,-.015,.055,.04,.40);for(const s of [-1,1])piece("box",c,s*.29,.79,.17,.07,.17,.13);});
+ emit("chest",(c,e,d)=>{piece("ball",c,0,.43,0,.50,.58,.43);piece("box",e,0,.45,.235,.32,.31,.05);piece("box",d,0,.23,.07,.48,.075,.36);for(const s of [-1,1])piece("ball",c,s*.29,.55,.06,.23,.20,.22);});
+ emit("legs",(c,e,d)=>{piece("box",d,0,.235,.015,.38,.15,.27);for(const s of [-1,1]){piece("ball",c,s*.17,.22,.055,.21,.24,.27);piece("box",e,s*.17,.22,.19,.14,.095,.04);}});
+ emit("boots",(c,e,d)=>{for(const s of [-1,1]){piece("ball",c,s*.23,.12,.11,.22,.20,.32);piece("box",d,s*.23,.045,.11,.22,.055,.30);piece("box",e,s*.23,.19,.12,.17,.055,.22);}});
+ emit("gloves",(c,e,d)=>{for(const s of [-1,1]){piece("ball",c,s*.31,.30,.095,.19,.20,.19);piece("box",e,s*.29,.39,.10,.19,.07,.18);}});
+ emit("offhand",(c,e,d)=>{piece("box",d,-.42,.40,.25,.34,.48,.10,0,-.12);piece("box",c,-.42,.40,.31,.30,.44,.045,0,-.12);piece("ball",e,-.42,.40,.35,.14,.14,.08);});
+ emit("ammo",(c,e,d)=>{piece("cylinder",0x77563d,.21,.52,-.25,.13,.43,.13,0,-.35);for(let i=0;i<3;i++){piece("cylinder",0x94744d,.16+i*.05,.79,-.25,.022,.28,.022,0,-.35);piece("cone",e,.16+i*.05,.94,-.25,.065,.10,.065);}});
+}
