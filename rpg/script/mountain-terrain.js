@@ -13,10 +13,17 @@ export const RIVER=[[-8,46,35,1.8],[-8,48,35,2.0],[-7,49,35,.85],[-7,50,29,.75],
 export const WATERFALLS=[{id:"upper-cascade",x:-7,top:49,bottom:51,high:35,low:20},{id:"lower-cascade",x:-1,top:52,bottom:53,high:10,low:4}];
 function profile(points,x,z){let best=null;for(let i=1;i<points.length;i++){const [ax,az,ah,aw=1]=points[i-1],[bx,bz,bh,bw=1]=points[i],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)),distance=Math.hypot(x-ax-t*dx,z-az-t*dz);if(!best||distance<best.distance)best={distance,height:mix(ah,bh,t),width:mix(aw,bw,t),segment:i-1};}return best;}
 export function trailProfile(x,z){return profile(MOLE_TRAIL,x,z);}
-export function riverProfile(x,z){if(x<-13||x>11||z<42||z>58)return null;return profile(RIVER,x,z);}
+export function riverProfile(x,z){
+ if(x<-17||x>15||z<38||z>62)return null;
+ const candidates=[];
+ for(let i=1;i<RIVER.length;i++){const [ax,az,ah,aw]=RIVER[i-1],[bx,bz,bh,bw]=RIVER[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),t=clamp(((x-ax)*dx+(z-az)*dz)/(len*len)),distance=Math.hypot(x-ax-t*dx,z-az-t*dz);candidates.push({distance,height:mix(ah,bh,t),width:mix(aw,bw,t),segment:i-1,flowX:dx/len,flowZ:dz/len,speed:Math.min(2.4,.20+Math.abs(bh-ah)*.44/len*.65)});}
+ const near=candidates.reduce((a,b)=>a.distance<=b.distance?a:b),blend=.42+Math.min(1.25,near.distance*.35);let total=0,height=0,width=0,flowX=0,flowZ=0,speed=0;
+ for(const p of candidates){const q=1-smooth((p.distance-near.distance)/blend);if(!q)continue;total+=q;height+=p.height*q;width+=p.width*q;flowX+=p.flowX*q;flowZ+=p.flowZ*q;speed+=p.speed*q;}
+ return {...near,height:height/total,width:width/total,flowX:flowX/total,flowZ:flowZ/total,speed:speed/total};
+}
 export function waterfallTile(x,z){const r=riverProfile(x,z);if(!r||r.distance>r.width)return null;return {kind:[2,3,7,8].includes(r.segment)?"cascade":"pool",height:r.height};}
 export function waterfallProfile(x,z,base){const r=riverProfile(x,z);if(!r)return base;const bank=r.distance-r.width;return mix(r.height-.55,base,smooth((bank+.05)/2.8));}
-export function riverBedRaw(x,z,raw){const r=riverProfile(x,z);if(!r)return raw;const bank=r.distance-r.width;return mix(r.height-.55,raw,smooth((bank+.04)/1.35));}
+export function riverBedRaw(x,z,raw){const r=riverProfile(x,z);if(!r)return raw;const bank=r.distance-r.width;return mix(r.height-.65,raw,smooth((bank+.04)/1.65));}
 export function waterSurfaceRaw(x,z){const r=riverProfile(x,z);return r&&r.distance<=r.width+.18?r.height:null;}
 export function riverContains(x,z){const r=riverProfile(x,z);return !!r&&r.distance<=r.width;}
 export function installSummitTerrain(w){
