@@ -1,6 +1,6 @@
 import {fishingDockSurface} from "./fishing-dock.js";
 import {entranceSurface} from "./building-access-3d.js";
-import {bridgeSurface} from "./bridge-3d.js";
+import {bridgeSurface,headwaterBridgeApproach} from "./bridge-3d.js";
 // Render-only seamless terrain and animated surfaces.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t);
 export function smoothHeight(raw,x,z){const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j;return mix(mix(raw(i,j),raw(i+1,j),u),mix(raw(i,j+1),raw(i+1,j+1),u),v);}
@@ -122,7 +122,7 @@ export function fillWestCottagePocket(world,x,z,ground,base=(a,b)=>baseGroundHei
  return mix(ground,Math.max(ground,target),weight*shore);
 }
 export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);return fillWestCottagePocket(world,x,z,fillWestVillageValley(world,x,z,fillNorthFieldsCrevice(world,x,z,fillVillageCrevice(world,x,z,h))));}
-export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
+export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const approach=headwaterBridgeApproach(world,x,z,ground,raw);if(approach!==null)return approach;const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
 export const ELEVATION_SCALE=.44;
