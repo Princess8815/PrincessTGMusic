@@ -16,3 +16,19 @@ This branch retains the original Canvas 2D renderer, movement/collision, world s
 
 ## Validation and limitations
 Unit tests cover directional input, button indices, spatial focus, and camera geometry. Run `node --test tests/rpg-controller-camera.test.mjs` and `node run-tests.mjs unit`. Physical controller and browser/WebGL acceptance tests still need to be run. Some browsers only expose gamepads after the first input, and nonstandard mappings are not assumed safe. Native browser confirmations and free-text fields still require keyboard/mouse or platform support. Procedural meshes are a first 3D art pass, not full parity with every existing 2D effect; Classic remains available. Test with an admin test character to avoid modifying live progress.
+
+## Staff world developer mode
+The editor operates inside the outdoor world rather than a separate map screen. It works on live or test characters for verified owner/admin accounts. Enter on safe outdoor ground when no combat, mount, active work or modal is present. The normal simulation and character autosave stop; the world layout is saved separately. Exit after editing reloads the last character save and published layout, preventing editor movement or resource changes from leaking into character progress.
+
+- Enter: F8, Developer mode button, or hold LB/L1 and press Menu/Options.
+- Move: WASD or left stick; aim: right mouse drag or right stick.
+- Fly: double A/Cross, double G on keyboard, or Fly button. Hold A/Cross or Space to ascend; hold B/Circle or Shift to descend.
+- LB/RB, mouse wheel, or [ / ] cycle the category/asset hotbar with wraparound. Y/Triangle or Enter opens the category/selects its asset.
+- RT/R2 or E picks up an existing asset or cancels the held selection. LT/L2 or Q places it. Left click picks up or places depending on whether an asset is held.
+- X/Square or Delete removes the targeted/held existing asset; R or View returns to categories.
+- Green footprint: valid placement. Red: invalid. Yellow: front/primary entrance. Blue: additional entrances.
+- Publish layout button or hold View and press Menu publishes the shared layout. Use Discard / exit to discard unpublished edits. A revision check prevents overwriting another staff member's layout.
+- Existing buildings keep their initial locations. Personal farm assets, quest rewards, lodestones, and pickups are not shared editor assets. New generic building presets are exteriors; moving existing service buildings preserves their existing door links. Mines need a dry hillside approach.
+- Deploy the branch's updated `security/firestore.rules` to enable layout publishing. If the layout cannot be read, the editor is preview-only and will not overwrite remote data.
+
+Run `node --test tests/rpg-world-assets.test.mjs` for regression tests. Browser/WebGL and physical controller checks are still required before merging.
