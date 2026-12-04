@@ -74,7 +74,7 @@ export class WorldDeveloper{
  }
  cycle(d){if(this.busy)return;if(this.browseCategories){this.chooseCategory(this.category+d,false);return;}const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;if(!this.held?.source)this.select();else this.renderBar();}
  select(){if(this.busy)return;this.endStroke();const item=this.choices()[this.index];this.browseCategories=false;if(!item){this.held=null;this.renderBar();return;}this.held={...item};this.nextPreview=0;this.renderBar();this.message("Selected "+item.name);}
- rotate(){if(!this.active||this.busy)return;this.endStroke();if(!this.held){this.message("Pick up or select an asset first.");return;}const a=this.held;this.held=rotateAsset(a);if(a.kind==="mine"||a.kind==="portal")this.held.rotation=a.rotation==null?0:quarterTurn(a.rotation+1);this.nextPreview=0;this.message("Rotation: "+this.held.rotation*90+"°");}
+ rotate(){if(!this.active||this.busy)return;this.endStroke();if(!this.held){this.message("Pick up or select an asset first.");return;}const a=this.held;if(a.kind==="landscape"&&opening(a.id)){this.message("Doors and gates inherit the direction of their host wall or fence.");return;}this.held=rotateAsset(a);if(a.kind==="mine"||a.kind==="portal")this.held.rotation=a.rotation==null?0:quarterTurn(a.rotation+1);this.nextPreview=0;this.message("Rotation: "+this.held.rotation*90+"°");}
  back(){if(this.busy)return;this.endStroke();this.held=null;this.browseCategories=true;this.nextPreview=0;this.renderBar();this.message("Category menu · LB / RB to browse, Y to open");}
  lookDown(){if(!this.active)return;this.g.renderer.pitch=-Math.PI*.40;this.nextPreview=0;}
  toggleFlight(){if(!this.active)return;const g=this.g,w=g.world,p=g.player,t=w.tileSize;
@@ -95,7 +95,7 @@ export class WorldDeveloper{
   if(!this.active)return false;const g=this.g;
   if(this.busy){this.pad=null;return true;}if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
   if(edge(10)||(edge(8)&&!down[9])){this.back();this.pad={x,y,up:false,down:false};return true;}
-  if(edge(3)&&down[5]){this.configure();return true;}if(edge(5)&&down[3]){this.configure();return true;}if(edge(4)||edge(5)&&!down[3])this.cycle(edge(5)?1:-1);
+  if(edge(12)){this.configure();this.pad=null;return true;}if(down[12])y=0;if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
   if(edge(11))this.rotate();if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.beginStroke("controller");if(!down[6])this.endStroke("controller");
   if(edge(9)){if(down[8])void this.publish();else void this.exit();}
   this.pad={x,y,up:!!down[0]&&this.fly&&now-this.lastA>340,down:!!down[1]&&this.fly};if(edge(1)&&!this.fly)this.back();
@@ -131,7 +131,7 @@ export class WorldDeveloper{
  }
  beginStroke(input){
   if(!this.active||this.busy||!this.held){this.place();return;}
-  if(this.held.source||this.held.w!==1||this.held.h!==1||["building","mine","portal","enemy"].includes(this.held.kind)){this.place();return;}
+  if(this.held.source){this.place();return;}
   this.stroke={input,last:null,seen:new Set(),asset:{...this.held},count:0};this.paintStroke();
  }
  endStroke(input){if(!this.stroke||input&&this.stroke.input!==input)return;const count=this.stroke.count;this.stroke=null;if(count>1)this.message("Placed "+count+" assets");}
@@ -164,7 +164,7 @@ export class WorldDeveloper{
   const q=this.aim();if(this.stroke?.input==="controller"&&!g.gamepad.active)this.endStroke();if(this.stroke)this.paintStroke(q);const a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
   const wall=(a2.kind==="mine"||a2.kind==="portal")&&this.held&&x!==null&&y!==null?mineWall(w,x,y,a2.rotation):null;
   p.devPreview=x===null||y===null?null:{x,y,w:a2.w,h:a2.h,valid:!reason,entries:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
-  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
+  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
  }
  async publish(){if(!this.active||this.busy||!this.dirty)return;this.endStroke();this.busy=true;try{
   if(!await verifyStaff()||!this.allowed)throw Error("Staff access required");
