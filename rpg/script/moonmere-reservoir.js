@@ -45,9 +45,11 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const upper=1-.76*smooth((z-42.1)/1.25);
   return RESERVOIR_LEVEL+drop*upper*(1-smooth((x-45)/8));
  };
- const inJoin=(x,z)=>x>=41.5&&x<=47.5&&z>=36.5&&z<=45.5;
+ const inJoin=(x,z)=>x>=41&&x<=48&&z>=36&&z<=46;
+ const inletBankWeight=(x,z)=>(1-smooth((z-44)/3))*(1-smooth((Math.abs(x-44.5)-2.1)/2));
  const sample=(x,z)=>{
   if(!inBounds(x,z,1))return null;
+  if(z<=37.75&&inJoin(x,z))return nativeWater?.sample(x,z)??null;
   const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j;
   const cells=[[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];
   let density=0;for(const [a,b,q] of cells)if(isWet(a,b))density+=q;
@@ -89,10 +91,9 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   return smooth((d-.48)/.85);
  };
  const cliffWeight=(x,z)=>{
-  if(inJoin(x,z)&&z<45)return 0;
   if(isDam(Math.floor(x),Math.floor(z)))return 0;
   const q=shore(x,z);if(!q||q.distance>3.2||sample(x,z)?.edge>=0)return 0;
-  return (1-smooth((q.distance-1.25)/1.95))*protection(x,z);
+  return (1-smooth((q.distance-1.25)/1.95))*protection(x,z)*(1-inletBankWeight(x,z));
  };
  const ground=(x,z,h)=>{
   if(!inBounds(x,z,4))return h;
@@ -105,7 +106,6 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
    const bed=mix(rim,bottom,smooth(s.edge/.40));
    return inJoin(x,z)&&nativeWater?mix(nativeWater.bed(x,z,h),bed,smooth((z-38)/3)):bed;
   }
-  if(inJoin(x,z)&&z<45){if(!s)return nativeWater?.bed(x,z,h)??h;const bank=mix(h,s.height+.06,1-smooth(-s.edge/.5));return Math.min(h,bank);}
   if(!q||q.distance>3.2)return h;
   const protect=protection(x,z);if(!protect)return h;
   const level=waterLevel(q.edge.cx-.5,q.edge.cz-.5),d=q.distance;
@@ -116,7 +116,8 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const crest=mix(level+.025,ridge,smooth(d/.48));
   const fall=1-smooth((d-.52)/2.68);
   const rock=Math.max(h,mix(h,crest,fall));
-  return mix(h,rock,protect);
+  const notch=mix(level+.035,h,smooth(d/1.45));
+  return mix(h,mix(rock,notch,inletBankWeight(x,z)),protect);
  };
  return {tile,sample,ground,cliffWeight,wet,dam,isWet,isDam,protectedTiles};
 }
