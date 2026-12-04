@@ -117,11 +117,11 @@ export class ThreeWorld{
  terrain(w,px,pz,r,stamp){
  const win=terrainWindow(px,pz,r);
  if(this.terrainWorld!==w||this.terrainStamp!==stamp||this.terrainTiles!==w.tiles){this.clearTerrain();this.terrainWorld=w;this.terrainStamp=stamp;this.terrainTiles=w.tiles;}
- if(this.terrainWindowKey===win.key)return;
+ if(this.terrainWindowKey===win.key){if(this.lastPathRevision!==(w.pathRevision??0)){for(const c of win.chunks)this.updatePathChunk(w,c.x,c.z,this.terrainChunks.get(c.key));this.lastPathRevision=w.pathRevision??0;}return;}
  this.terrainWindowKey=win.key;const wanted=new Set(win.chunks.map(c=>c.key));
  // Retain overlapping chunks instead of recreating their buffers.
  for(const [key,group] of this.terrainChunks)if(!wanted.has(key)){this.disposeTerrainGroup(group);this.terrainChunks.delete(key);}
- for(const c of win.chunks)if(!this.terrainChunks.has(c.key)){const root=new this.T.Group();this.buildTerrainChunk(w,c.x,c.z,c.x+CHUNK_SIZE-1,c.z+CHUNK_SIZE-1,root);this.terrainRoot.add(root);this.terrainChunks.set(c.key,root);}
+ for(const c of win.chunks){if(!this.terrainChunks.has(c.key)){const root=new this.T.Group();this.buildTerrainChunk(w,c.x,c.z,c.x+CHUNK_SIZE-1,c.z+CHUNK_SIZE-1,root);this.terrainRoot.add(root);this.terrainChunks.set(c.key,root);}this.updatePathChunk(w,c.x,c.z,this.terrainChunks.get(c.key));}this.lastPathRevision=w.pathRevision??0;
  if(this.horizonGroup)this.disposeTerrainGroup(this.horizonGroup);
  this.horizonGroup=null;
  if(w.id==="outside"&&w.waterModel){const {x0,z0,x1,z1}=win,far=waterMeshData(x0-12,z0-12,x1+12,z1+12,w.waterModel,()=>-1,1,{layer:"ordinary",horizon:{x0,z0,x1,z1}});if(far.indices.length){const root=new this.T.Group(),mesh=new this.T.Mesh(createSurfaceGeometry(this.T,far),this.surface.water);mesh.userData.ownedGeometry=true;root.add(mesh);this.terrainRoot.add(root);this.horizonGroup=root;}}
@@ -131,27 +131,36 @@ export class ThreeWorld{
  const heightCache=new Map(),h=(x,z)=>{const key=x+","+z;if(!heightCache.has(key))heightCache.set(key,this.height(w,x,z));return heightCache.get(key);},sub=WATER_SUBDIVISIONS;
  const addSurface=(data,mat,cast=false)=>{if(!data.indices.length)return;const mesh=new T.Mesh(createSurfaceGeometry(T,data),mat);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;mesh.castShadow=cast;root.add(mesh);};
  addSurface(terrainData(x0,z0,x1,z1,tile,h,shade,sub),this.surface.ground,true);
+ const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,this.surface.water);if(ordinary.falls.length)addSurface({...ordinary,indices:ordinary.falls},this.surface.cascade);
+ const data=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"channel"});if(data.indices.length||data.falls.length){const geo=createSurfaceGeometry(T,{...data,indices:[...data.indices,...data.falls]});geo.addGroup(0,data.indices.length,0);geo.addGroup(data.indices.length,data.falls.length,1);const mesh=new T.Mesh(geo,[this.surface.water,this.surface.cascade]);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);}
+ 
+ }
+
+ updatePathChunk(w,x0,z0,root){
+ if(!root)return;
+ const records=[];
+ for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){const p=pathAt(w,x,z);if(p)records.push([x,z,p.id,p.rotation]);}
+ const stamp=JSON.stringify(records);if(root.userData.pathStamp===stamp)return;root.userData.pathStamp=stamp;
+ const old=root.userData.pathMesh;if(old){old.removeFromParent();old.geometry.dispose();root.userData.pathMesh=null;}
  // Separate, non-colliding ground decals. Every vertex follows the same
  // terrain triangles as movement; no flat floating path blocks.
  const paths={positions:[],colors:[],uv:[],indices:[]};
- for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+ for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){
   const path=pathAt(w,x,z);if(!path)continue;
   const preset=PATH_PRESETS.find(p=>p.id===path.id);if(!preset)continue;
-  const base=rgb(preset.color),n=4,offset=paths.positions.length/3;
+  const color=new this.T.Color(preset.color),base=[color.r,color.g,color.b],n=WATER_SUBDIVISIONS,offset=paths.positions.length/3;
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const a=x+i/n,b=z+j/n,grain=landscapeNoise(a*13,b*13),u=path.rotation%2?b:a,v=path.rotation%2?a:b;
    let factor=.86+grain*.22;
    if(path.id==="wood"&&Math.abs(v*2-Math.round(v*2))<.08)factor*=.72;
    if(path.id==="brick"&&(Math.abs(v*2-Math.round(v*2))<.08||Math.abs(u+Math.floor(v*2)*.5-Math.round(u+Math.floor(v*2)*.5))<.08))factor*=.76;
    if(path.id==="cobble")factor*=.82+.18*landscapeNoise(a*7,b*7);
-   paths.positions.push(a,h(a,b)+.015,b);paths.colors.push(...base.map(c=>c*factor));paths.uv.push(a*.72,b*.72);
+   paths.positions.push(a,this.height(w,a,b)+.015,b);paths.colors.push(...base.map(c=>c*factor));paths.uv.push(a*.72,b*.72);
   }
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=offset+j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;paths.indices.push(a,c,b,b,c,d);}
  }
- addSurface(paths,this.surface.ground);
- const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,this.surface.water);if(ordinary.falls.length)addSurface({...ordinary,indices:ordinary.falls},this.surface.cascade);
- const data=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"channel"});if(data.indices.length||data.falls.length){const geo=createSurfaceGeometry(T,{...data,indices:[...data.indices,...data.falls]});geo.addGroup(0,data.indices.length,0);geo.addGroup(data.indices.length,data.falls.length,1);const mesh=new T.Mesh(geo,[this.surface.water,this.surface.cascade]);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);}
- 
+ if(paths.indices.length){const mesh=new this.T.Mesh(createSurfaceGeometry(this.T,paths),this.surface.ground);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);root.userData.pathMesh=mesh;}
+
  }
 
  tree(x,y,z,kind="regular",rotation=0){const f=buildingFrame({x:x-.5,y:z-.5,width:1,height:1,rotation});treeModel(rotatedAdder((...args)=>this.add(...args),f),kind,x,y,z);}
