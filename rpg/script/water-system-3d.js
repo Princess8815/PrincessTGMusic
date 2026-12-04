@@ -3,7 +3,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth
 const directions=[[1,0],[-1,0],[0,1],[0,-1]];
 export const WATER_SUBDIVISIONS=4;
 export const SEA_LEVEL=.035;
-export function createWaterField({tile,centerHeight,river=null,authored=null,reservoir=null,baseOrdinary=null,openWater=null,outdoor=true}){
+export function createWaterField({tile,centerHeight,river=null,authored=null,reservoir=null,baseOrdinary=null,crossing=null,openWater=null,outdoor=true}){
  const tileCache=new Map(),levels=new Map(),fieldCache=new Map(),ordinaryCache=new Map(),channelCache=new Map();const cached=(cache,fn)=>(x,z)=>{const key=x+","+z;if(cache.has(key))return cache.get(key);if(cache.size>=100000)cache.clear();const value=fn(x,z);cache.set(key,value);return value;};
  const memo=(x,z)=>{const key=x+","+z;if(tileCache.has(key))return tileCache.get(key);if(tileCache.size>90000)tileCache.clear();const t=tile(x,z),wet=(t==="W"||t==="B")&&(!authored?.(x,z)||openWater?.(x,z));tileCache.set(key,wet);return wet;};
  const basin=(x,z)=>{
@@ -58,7 +58,7 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
    const after=memo(a+dx,b+dz)?streamLevel(a+dx,b+dz,basinInfo):streamLevel(a,b,basinInfo);
    direction=after>before?-1:1;speed=.30+Math.min(.65,Math.abs(after-before)*.45);
   }
-  return {edge,height:h,flowX:stream&&!basinInfo.axis?direction:0,flowZ:stream&&!basinInfo.axis?0:direction,speed,depth:.18+Math.max(0,edge)*.72,ocean:basinInfo.ocean,stream};
+  const result={edge,height:h,flowX:stream&&!basinInfo.axis?direction:0,flowZ:stream&&!basinInfo.axis?0:direction,speed,depth:.18+Math.max(0,edge)*.72,ocean:basinInfo.ocean,stream};return crossing?crossing(x,z,result):result;
  });
  const channel=(x,z)=>{const r=river?.(x-.5,z-.5);if(!r)return null;return {edge:r.width-r.distance,height:r.height*.44+SEA_LEVEL,flowX:r.flowX??0,flowZ:r.flowZ??1,speed:r.speed??.5,depth:.18+Math.max(0,r.width-r.distance)*.16,ocean:false};};
  // Ocean is an independent, level body. Never blend its elevation with a river.
