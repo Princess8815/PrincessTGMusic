@@ -1,6 +1,7 @@
 import {recoverySearch,recoveryTick,RECOVERY_COOLDOWN} from "./terrain-recovery.js";
 import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall} from "./player-motion.js";
 import {groundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
+import {stairGrade} from "./building-access-3d.js";
 import {slopeMotion,uphillAllowed} from "./slope-physics.js";
 import { centerOf,canOccupy,terrainAt,tileAt,movementTerrainSpeed } from "./world.js";
 import { createStats } from "./stats.js";
@@ -18,13 +19,17 @@ export function movePlayer(player,world,keys,dt) {
   player.elevation=height(player.x,player.y);player.moving=false;player.sliding=false;player.sprinting=false;syncMotionScene(player,world);
   let route=player.recoveryRoute; if(route?.scene!==world||player.jumpActive){player.recoveryRoute=null;route=null;}if(route){while(route.points.length&&Math.hypot(route.points[0].x-player.x,route.points[0].y-player.y)<2)route.points.shift();if(!route.points.length){player.recoveryRoute=null;route=null;}else{dx=route.points[0].x-player.x;dy=route.points[0].y-player.y;}}
   const length=Math.hypot(dx,dy);if(length){dx/=length;dy/=length;if(Math.abs(dx)>Math.abs(dy))player.facing=dx>0?"right":"left";else player.facing=dy>0?"down":"up";}
-  const motion=outdoor&&!player.jumpActive?slopeMotion(slopeAt(ground,player.x/t,player.y/t),dx,dy):{dx,dy,sliding:false};player.sliding=motion.sliding;
+  const stairAt=(x,y)=>outdoor?stairGrade(world,x/t,y/t,(a,b)=>groundHeight(world,a,b)):null;
+  const stair=stairAt(player.x,player.y),gradient=outdoor?slopeAt(ground,player.x/t,player.y/t):null;
+  // A built stair flight has discrete treads, not the traction of a cliff.
+  const stairGradient=stair!==null&&stair>.58?{dx:0,dz:-.58,grade:.58}:gradient;
+  const motion=outdoor&&!player.jumpActive?slopeMotion(stairGradient,dx,dy):{dx,dy,sliding:false};player.sliding=motion.sliding;
   const sprint=!route&&keys.has("sprint")&&length>0&&!motion.sliding&&!player.mount&&!player.jumpActive&&player.stats.stamina>0;
   const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
-  const inputX=dx,inputY=dy,travel=route?Math.min(distance,length):distance;dx=motion.dx*travel;dy=motion.dy*travel;
+  const inputX=dx,inputY=dy,stairSpeed=stair!==null?Math.min(distance,.14*t/Math.max(.58,stair)):distance,travel=route?Math.min(stairSpeed,length):stairSpeed;dx=motion.dx*travel;dy=motion.dy*travel;
   const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius,{terrainSlopes:outdoor});
   const waterAt=(x,y)=>[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));
-  const allowed=(x,y)=>areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!player.jumpActive,fromX:player.x,fromY:player.y,terrainSlopes:outdoor})&&(!outdoor||uphillAllowed(ground,player.x,player.y,x,y,t)||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
+  const allowed=(x,y)=>areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!player.jumpActive,fromX:player.x,fromY:player.y,terrainSlopes:outdoor})&&(!outdoor||uphillAllowed(ground,player.x,player.y,x,y,t)||(stair!==null&&stairAt(x,y)!==null&&ground(x/t,y/t)-ground(player.x/t,player.y/t)<=Math.hypot(x-player.x,y-player.y)/t*(stair+.12))||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
   // Prefer the complete downhill vector, then slide along solid obstacles.
   if((dx||dy)&&allowed(player.x+dx,player.y+dy)){player.x+=dx;player.y+=dy;}else{if(dx&&allowed(player.x+dx,player.y))player.x+=dx;if(dy&&allowed(player.x,player.y+dy))player.y+=dy;}
   if(outdoor&&motion.sliding&&player.x===oldX&&player.y===oldY&&length){const gradient=slopeAt(ground,oldX/t,oldY/t),rise=inputX*gradient.dx+inputY*gradient.dz;if(rise<=.05){const sx=inputX*travel*.55,sy=inputY*travel*.55;if((sx||sy)&&allowed(oldX+sx,oldY+sy)){player.x=oldX+sx;player.y=oldY+sy;}}}
