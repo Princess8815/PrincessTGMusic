@@ -11,3 +11,28 @@ export function createRoadGrader(tile,raw,authored=()=>0,shape=(x,z,h)=>h){
  return {target,weight,height(x,z,h){const q=weight(x,z)*(1-clamp(authored(x,z)));return q===1?target(x,z):mix(h,target(x,z),q);}};
 }
 export function estateRoadLimit(x,z,h,b){if(!b)return h;const dist=Math.max(b.x0-x,x-b.x1,b.z0-z,z-b.z1,0);return Math.min(h,4+1.22*dist);}
+
+// The original road grader made thin high plateaus separated by deep dry
+// troughs. Extend the common grade across the affected inhabited districts.
+// Broad transitions retain natural relief outside these zones. Never alter
+// the northern Grove mine basin or the authored reservoir itself.
+const districtGrades=[
+ {x0:43,x1:56,z0:-13,z1:9,margin:12},
+ {x0:79,x1:96,z0:15,z1:32,margin:12},
+ {x0:66,x1:72,z0:36,z1:61,margin:8}
+];
+function districtWeight(x,z,r){
+ const d=Math.hypot(Math.max(r.x0-x,x-r.x1,0),Math.max(r.z0-z,z-r.z1,0));
+ return 1-smooth(d/r.margin);
+}
+export function inhabitedGroundGrade(x,z,h,roadTarget,tile){
+ // Keep the entire original mine slope intact.
+ const mine=smooth((z-6)/8)+(1-smooth((x-64)/8));
+ const reservoir=smooth((x-64)/5)+(1-smooth((z-34)/6))+smooth((z-61)/6);
+ const weight=Math.max(...districtGrades.map(r=>districtWeight(x,z,r)))*clamp(mine)*clamp(reservoir);
+ if(!weight||["W","B","^","H","F","|","#","J","b"].includes(tile))return h;
+ // Raw elevations are converted to world units later. Keep a small amount
+ // of rolling relief below the nearby road without leaving a deep trench.
+ const floor=roadTarget(x,z)-.8;
+ return mix(h,Math.max(h,floor),weight);
+}
