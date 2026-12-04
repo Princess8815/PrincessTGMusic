@@ -1,7 +1,10 @@
 // Fixed one-way escape ladders. Coordinates are continuous global tiles.
 // The climbable face is west of the dry Willowfin riverbank. The landing
 // is on the existing road, not the sloping grass immediately at the lip.
-export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:40.5,topX:39.75,topZ:40.5,landingX:38.5,landingZ:40.5,range:2.65,label:"Climb escape ladder"})];
+export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:40.5,topX:39.75,topZ:40.5,landingX:38.5,landingZ:40.5,range:2.65,label:"Climb escape ladder"}),
+ // South Willowfin (5,1), west-facing coastal slope. Climb east from
+ // the dry grass above the beach to the open ground north of the shops.
+ Object.freeze({id:"south-willowfin-coast",x:26.5,z:47.5,topX:29.3,topZ:47.5,landingX:30.5,landingZ:47.5,range:2.25,label:"Climb escape ladder"})];
 const blocked=new Set(["W","B","|","!","?","#","H","F","J","b",null,undefined]);
 const dryTile=(w,x,z)=>!blocked.has(w.visualTile?.(Math.floor(x),Math.floor(z))??w.tiles?.[Math.floor(z)]?.[Math.floor(x)]);
 const dry=(w,x,z)=>dryTile(w,x,z)&&!(w.waterModel?.sample(x,z)?.edge>=0);
@@ -22,7 +25,9 @@ export function ladderNear(w,p,access=()=>true){
  for(const l of ESCAPE_LADDERS){
   // Only the low side of the face can activate it, including both reported
   // trap tiles and the narrow shoreline between them. No remote climb.
-  if(x<l.x-.18||Math.hypot(x-l.x,z-l.z)>l.range)continue;
+  const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz);
+  const uphill=((x-l.x)*dx+(z-l.z)*dz)/len;
+  if(uphill>.18||Math.hypot(x-l.x,z-l.z)>l.range)continue;
   if(segmentClear(w,x,z,l.x,l.z,access,true))return l;
  }
  return null;
