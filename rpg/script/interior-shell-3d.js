@@ -1,0 +1,77 @@
+// Render-only enclosed rooms. Door placement is derived from the existing
+// boundary portal tiles; no movement, portal or save data is modified.
+const palettes={
+ forge:[0x4d4946,0x6d5f51,0x393735,0x594c41,0x4e4a43],
+ blacksmith:[0x65594f,0x8e7258,0x52483f,0x725139,0x50423a],
+ shop:[0xbfa479,0x785234,0xc7ad84,0x885a37,0x775234],
+ bank:[0xb7b9a8,0x47665c,0xd7d5c4,0x526b61,0x48645b],
+ ikea:[0xd6d8cf,0x38659b,0xe2e2d8,0x416a98,0x416a98],
+ sawmill:[0x9a7851,0x674a31,0xa27e53,0x6d4b30,0x684930],
+ farmhouse:[0xe4c9ab,0x936d4d,0xd7b58a,0x805a38,0x805a38],
+ barn:[0x9b6751,0x734d3b,0xb88c63,0x81533d,0x734d3b],
+ coop:[0xc3a46e,0x896b43,0xc6a271,0x805735,0x896b43],
+ stable:[0xa88b67,0x675747,0xb89b74,0x70543a,0x675747],
+ exchange:[0xc7b593,0x86653c,0xd4c6a6,0x85633e,0x86653c],
+ academy:[0x818c97,0x526274,0xa5acaf,0x576777,0x526274],
+ townhall:[0x766e64,0x8e795b,0xc6b494,0x79583d,0x72563c],
+ home:[0xc8b89c,0x9a7453,0xd4bda0,0x9a6742,0x805c40],
+ generic:[0x766e64,0x8b7764,0xb4a28b,0x805c40,0x71553e]
+};
+export const CEILING_HEIGHT=2.75;
+export function enclosedBuilding(w){
+ if(!w?.tiles?.length||w.id==="outside"||w.id==="expedition"||w.dungeon||w.mine||w.hedgeMaze||w.balconyView||w.estateRoom==="balcony")return false;
+ if(w.id==="house"||w.id?.startsWith("estate-"))return true;
+ return (w.portals??[]).some(p=>p.target==="outside"&&boundaryDoor(w,p));
+}
+function boundaryDoor(w,p){
+ const x=Math.floor(p.x),z=Math.floor(p.y),width=w.width??w.tiles[0].length,height=w.height??w.tiles.length;
+ if(w.tiles[z]?.[x]!=="D")return null;
+ const side=z===0?0:x===width-1?1:z===height-1?2:x===0?3:-1;
+ return side<0?null:{x:x+.5,z:z+.5,side};
+}
+export function interiorShell(add,w,kind,mode,ground=()=>0){
+ if(!enclosedBuilding(w))return false;
+ const [wall,trim,ceiling,door,beam]=palettes[kind]??palettes[w.id==="townhall"?"townhall":w.id==="house"||w.id?.startsWith("estate-")?"home":"generic"];
+ const width=w.width??w.tiles[0].length,height=w.height??w.tiles.length,base=ground(width/2,height/2);
+ const box=(c,x,y,z,s,h,d,ry=0)=>add("box",c,x,base+y,z,s,h,d,ry);
+ const roof=(c,x,y,z,s,h,d)=>add("ceiling-box",c,x,base+y,z,s,h,d);
+ // First-person has a complete room. The overhead cameras deliberately retain
+ // their cutaway walls and open roof so the player and furniture stay visible.
+ if(mode==="first"){
+  for(let z=0;z<height;z++)for(let x=0;x<width;x++){
+   if(w.tiles[z]?.[x]!=="#")continue;
+   box(wall,x+.5,(1.4+CEILING_HEIGHT)/2,z+.5,1,CEILING_HEIGHT-1.4,1);
+   box(trim,x+.5,CEILING_HEIGHT-.10,z+.5,1.012,.13,1.012);
+  }
+  roof(ceiling,width/2,CEILING_HEIGHT+.09,height/2,width+.04,.18,height+.04);
+  // Decorative structural beams under the solid ceiling, not a second floor.
+  for(let z=1.5;z<height;z+=2)roof(beam,width/2,CEILING_HEIGHT-.08,z,width,.16,.17);
+  for(const x of [.65,width-.65])roof(beam,x,CEILING_HEIGHT-.06,height/2,.15,.12,height);
+ }
+ for(const p of w.portals??[]){
+  const q=boundaryDoor(w,p);if(!q)continue;
+  const angle=q.side*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle);
+  // Local +Z points into the room, so -Z is the outside edge of the
+  // doorway tile. Leave its walkable interior and interaction point clear.
+  const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y,q.z-x*sn+z*cs,s,h,d,angle);
+  const open=!!p.estatePortal;
+  for(const s of [-1,1])at(trim,s*.43,.84,-.36,.14,1.68,.25);
+  at(trim,0,1.70,-.36,1,.16,.25);
+  at(trim,0,.025,-.35,.93,.05,.27);
+  if(!open){
+   at(0x40362d,0,.83,-.43,.75,1.56,.12);
+   at(door,0,.83,-.35,.70,1.49,.08);
+   for(let i=1;i<5;i++)at(beam,(i-2.5)*.14,.83,-.302,.015,1.42,.016);
+   for(const y of [.29,1.37])at(beam,0,y,-.29,.69,.085,.035);
+   for(const y of [.38,1.22])at(0x43464a,-.29,y,-.26,.17,.07,.035);
+   at(0xb49a62,.23,.84,-.25,.075,.13,.045);
+   add("ball",0xe2c27b,q.x+.23*cs-.20*sn,base+.84,q.z-.23*sn-.20*cs,.085,.085,.085);
+  }
+  if(mode==="first"){
+   // Close the gap above every doorway to meet the ceiling. For an estate
+   // portal the opening below stays unobstructed for automatic transfers.
+   at(wall,0,(1.78+CEILING_HEIGHT)/2,0,1,CEILING_HEIGHT-1.78,1);
+  }
+ }
+ return true;
+}
