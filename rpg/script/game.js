@@ -379,7 +379,7 @@ export class VillageGame {
     if(this.combat.engage())return;
     if(interactFarmService(this))return;
     if(priorityFarmPlot(this)&&interactFarm(this))return;
-    const fire=nearbyFire(scene,this.player,this.combat.time);if(fire){this.life.cook(fire);return;}
+    const fire=nearbyFire(scene,this.player,performance.now());if(fire){this.life.cook(fire);return;}
     if(this.life.startFishing())return;
     if(interactFarm(this))return;
     const rock=targetRock(scene,this.player);
@@ -448,9 +448,10 @@ export class VillageGame {
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     let scene=this.scene;const healthBefore=this.player.stats.health;let damage=0;
-    if(!this.paused()){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);const rescued=this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive)this.player.facing=cameraFacing(this.renderer.yaw);if(!rescued&&!this.player.jumpActive&&!this.dying)this.walkEstateDoor(scene,oldX,oldY);scene=this.scene;if(this.player.moving&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);this.life.tick();}}
+    if(!this.paused()){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;movePlayer(this.player,scene,this.gamepad.movement(this.mobile.movement(this.keys)),dt);const rescued=this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive)this.player.facing=cameraFacing(this.renderer.yaw);if(!rescued&&!this.player.jumpActive&&!this.dying)this.walkEstateDoor(scene,oldX,oldY);scene=this.scene;if(this.player.moving&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
     else {this.clearKeys();this.player.moving=false;}
     
+    this.life.tick(now);
     this.showDamageFeedback(now,damage);
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
     this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
@@ -477,7 +478,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,this.combat.time);const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
+    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID&&(this.fisherQuest.stage<3||this.combat.hostile()))this.prompt.hidden=true;
