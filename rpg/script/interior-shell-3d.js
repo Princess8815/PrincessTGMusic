@@ -47,6 +47,18 @@ export function interiorShell(add,w,kind,mode,ground=()=>0){
   // Decorative structural beams under the solid ceiling, not a second floor.
   for(let z=1.5;z<height;z+=2)roof(beam,width/2,CEILING_HEIGHT-.08,z,width,.16,.17);
   for(const x of [.65,width-.65])roof(beam,x,CEILING_HEIGHT-.06,height/2,.15,.12,height);
+  // Connect every furnace's existing flue to the ceiling. Keep the
+  // extension in the enclosed view only, so overhead cutaways stay clear.
+  for(const f of w.furniture??[]){
+   if(f.type!=="furnace")continue;
+   const fw=f.width??1,fd=f.height??1,a=-(((f.rotation??0)%4+4)%4)*Math.PI/2;
+   const x=f.x+fw/2,z=f.y+fd/2,v=-.12*fd,fx=x+v*Math.sin(a),fz=z+v*Math.cos(a);
+   const bottom=ground(x,z)+2.025,top=base+CEILING_HEIGHT+.18;
+   if(top<=bottom)continue;
+   add("cylinder",0x383b3e,fx,(bottom+top)/2,fz,.27*fw,top-bottom,.27*fd,a);
+   add("cylinder",0x55565a,fx,base+CEILING_HEIGHT-.035,fz,.39*fw,.07,.39*fd,a);
+   add("cylinder",0x55565a,fx,base+CEILING_HEIGHT+.19,fz,.33*fw,.055,.33*fd,a);
+  }
  }
  for(const p of w.portals??[]){
   const q=boundaryDoor(w,p);if(!q)continue;
