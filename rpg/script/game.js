@@ -510,7 +510,10 @@ export class VillageGame {
     const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent="E · Climb escape ladder";}
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal)&&!escapeLadder);
     updateActionIndicator(document.getElementById("mobile-interact"),action,this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact));
-    this.prompt.hidden=true;
+    if(escapeLadder&&!this.paused()){
+      this.prompt.hidden=false;
+      this.prompt.textContent=(this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact))+" · Climb escape ladder";
+    }else this.prompt.hidden=true;
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;
     if(event.active){const label=eventLabel(this.xpEvent);if(this.eventBadge.textContent!==label)this.eventBadge.textContent=label;}
