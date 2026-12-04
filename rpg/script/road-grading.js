@@ -19,7 +19,8 @@ export function estateRoadLimit(x,z,h,b){if(!b)return h;const dist=Math.max(b.x0
 const districtGrades=[
  {x0:43,x1:56,z0:-13,z1:9,margin:12},
  {x0:79,x1:96,z0:15,z1:32,margin:12},
- {x0:66,x1:72,z0:36,z1:61,margin:8}
+ {x0:60,x1:72,z0:35,z1:45,margin:10},
+ {x0:60,x1:72,z0:58,z1:64,margin:9}
 ];
 function districtWeight(x,z,r){
  const d=Math.hypot(Math.max(r.x0-x,x-r.x1,0),Math.max(r.z0-z,z-r.z1,0));
@@ -28,7 +29,7 @@ function districtWeight(x,z,r){
 export function inhabitedGroundGrade(x,z,h,roadTarget,tile){
  // Keep the entire original mine slope intact.
  const mine=smooth((z-6)/8)+(1-smooth((x-64)/8));
- const reservoir=smooth((x-64)/5)+(1-smooth((z-34)/6))+smooth((z-61)/6);
+ const reservoir=Math.max(smooth((x-64)/5),1-smooth((z-44)/5),smooth((z-55)/5));
  const weight=Math.max(...districtGrades.map(r=>districtWeight(x,z,r)))*clamp(mine)*clamp(reservoir);
  if(!weight||["W","B","^","H","F","|","#","J","b"].includes(tile))return h;
  // Raw elevations are converted to world units later. Keep a small amount
