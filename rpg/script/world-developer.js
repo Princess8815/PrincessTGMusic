@@ -112,11 +112,15 @@ export class WorldDeveloper{
  }
  controller(now,dt,edge,down,x,y,cx,cy){
   if(!this.active)return false;const g=this.g;
-  if(this.busy){this.pad=null;return true;}this.repairCamera();if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
+  if(this.busy){this.pad=null;return true;}
+  // Consume the developer shortcut before the ordinary Menu button or asset browsing.
+  if(edge(9)&&down[4]){this.pad=null;this.endStroke();void this.exit();return true;}
+  if(edge(9)&&down[8]){this.pad=null;void this.publish();return true;}
+  if(edge(9)){this.pad=null;if(this.menuLocked)this.toggleMenu();else this.message("LB + Menu: exit developer mode · View + Menu: publish");return true;}
+  this.repairCamera();if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
   if(edge(13)){this.toggleMenu();}if(down[13])y=0;if(!this.menuLocked&&(edge(10)||(edge(8)&&!down[9]))){this.back();this.pad={x,y,up:false,down:false};return true;}
   if(edge(12)){this.configure();this.pad=null;return true;}if(down[12])y=0;if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
   if(edge(11))this.rotate();if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.beginStroke("controller");if(!down[6])this.endStroke("controller");
-  if(edge(9)){if(down[8])void this.publish();else void this.exit();}
   this.pad={x,y,up:!!down[0]&&this.fly&&now-this.lastA>340,down:!!down[1]&&this.fly};if(edge(1)&&!this.fly)this.back();
   return true;
  }
@@ -185,7 +189,7 @@ export class WorldDeveloper{
   const q=this.aim();if(this.stroke?.input==="controller"&&!g.gamepad.active)this.endStroke();if(this.stroke)this.paintStroke(q);const a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
   const wall=(a2.kind==="mine"||a2.kind==="portal")&&this.held&&x!==null&&y!==null?mineWall(w,x,y,a2.rotation):null;
   p.devPreview=x===null||y===null?null:{x,y,w:a2.w,h:a2.h,valid:!reason,entries:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
-  if(this.menuLocked)this.updateCompact(now>(this.noticeUntil??0)?reason:this.notice);if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(this.pathLayer()?" [Ground layer]":"")+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
+  if(this.menuLocked)this.updateCompact(now>(this.noticeUntil??0)?reason:this.notice);if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(this.pathLayer()?" [Ground layer]":"")+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / double A fly / LB + Menu exit / View + Menu publish";
  }
  async publish(){if(!this.active||this.busy||!this.dirty)return;this.endStroke();this.busy=true;try{
   if(!await verifyStaff()||!this.allowed)throw Error("Staff access required");
@@ -194,7 +198,9 @@ export class WorldDeveloper{
  }catch(e){this.message(e.message);}finally{this.busy=false;}}
  discard(){if(!this.active||this.busy)return;if(this.dirty&&!confirm("Discard all unpublished world edits?"))return;if(!this.changedWorld){void this.exit();return;}this.reloadSaved();}
  reloadSaved(){this.g.renderer.setMode(this.original.mode);this.g.confirmedReload=true;location.reload();}
- async exit(){if(!this.active||this.busy)return;this.endStroke();if(this.dirty){this.message("Publish changes before exiting, or use Discard / exit.");return;}if(this.changedWorld){this.reloadSaved();return;}
-  const g=this.g,p=g.player;Object.assign(p,{x:this.original.x,y:this.original.y,facing:this.original.facing,devEditing:false,devFlying:false,devPreview:null,moving:false});resetJump(p);p.jumpHeight=0;this.active=false;g.expedition.resourceCache.clear();this.fly=false;this.keys.clear();this.pad=null;this.lastA=-Infinity;this.setMenuLocked(false);this.toggle.textContent="Developer mode (F8)";this.hideElements.forEach((el,i)=>el.style.display=this.hiddenStyles[i]);g.renderer.setMode(this.original.mode);g.expedition.update(g);g.combat.init();g.saves.start();g.notify("Developer mode exited. Character unchanged.");
+ async exit(){if(!this.active||this.busy)return;this.endStroke();if(this.dirty){if(this.menuLocked)this.setMenuLocked(false);this.message("Publish changes before exiting, or use Discard / exit.");return;}
+  // Published edits already exist in the active world; do not reload the page.
+  // Return to the pre-editor character position rather than granting fast travel.
+  const g=this.g,p=g.player;Object.assign(p,{x:this.original.x,y:this.original.y,facing:this.original.facing,devEditing:false,devFlying:false,devPreview:null,moving:false,recoveryRoute:null,recoveryProgress:null,recoveryAnchor:null});resetJump(p);p.jumpHeight=0;this.active=false;this.changedWorld=false;g.clearKeys();g.gamepad.suspend();g.expedition.resourceCache.clear();this.fly=false;this.keys.clear();this.pad=null;this.lastA=-Infinity;this.setMenuLocked(false);this.toggle.textContent="Developer mode (F8)";this.hideElements.forEach((el,i)=>el.style.display=this.hiddenStyles[i]);g.renderer.setMode(this.original.mode);g.expedition.update(g);g.combat.init();p.needsRecovery=!canOccupy(g.world,p.x,p.y,p.radius,{terrainSlopes:true});g.saves.start();g.canvas.focus();g.notify("Developer mode exited. Published layout kept; character returned to entry position.");
  }
 }
