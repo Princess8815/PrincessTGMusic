@@ -1,0 +1,70 @@
+// Authored reservoir in the low valley east of South Willowfin.
+// Global tiles correspond to area 49,50 and 50,50; not the Mole mountain.
+export const RESERVOIR_LEVEL=3.25;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
+const key=(x,z)=>x+","+z,dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+const bounds={x0:41,x1:69,z0:40,z1:59};
+const inBounds=(x,z,pad=0)=>x>=bounds.x0-pad&&x<=bounds.x1+pad&&z>=bounds.z0-pad&&z<=bounds.z1+pad;
+const inlet=[[44,43],[46,45],[49,47],[53,48],[57,49]];
+function segmentDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);}
+function inletDistance(x,z){return Math.min(...inlet.slice(1).map((p,i)=>segmentDistance(x,z,inlet[i],p)));}
+export function createMoonmereReservoir(w,rawTile,centerHeight){
+ const wet=new Set(),dam=new Set(),protectedTiles=new Set();
+ const protect=(x,z)=>protectedTiles.add(key(x,z));
+ // Keep existing services, roads, house entrances, structures and quest NPCs dry.
+ for(const b of w.buildings??[])for(let z=Math.floor(b.y)-1;z<Math.ceil(b.y+(b.height??1))+1;z++)for(let x=Math.floor(b.x)-1;x<Math.ceil(b.x+(b.width??1))+1;x++)if(inBounds(x,z,1))protect(x,z);
+ for(const o of [...(w.portals??[]),...(w.objects??[]).filter(o=>["npc","sign","service","chest","reward-chest","lodestone","quest-marker"].includes(o.type)),...(w.enemySpawns??[])])if(inBounds(o.x,o.y,2))for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)protect(Math.floor(o.x)+dx,Math.floor(o.y)+dz);
+ for(let z=bounds.z0;z<=bounds.z1;z++)for(let x=bounds.x0;x<=bounds.x1;x++){
+  const t=rawTile(x,z);if(!["G","L","T","O","S","R","@","%","W"].includes(t)||w.farmTerrain?.has(key(x,z))||w.combatTerrain?.has(key(x,z)))protect(x,z);
+ }
+ // A broad curved lake in the photographed valley, with a narrow feeder
+ // connecting to the existing village river at its southern end.
+ for(let z=41;z<=58;z++)for(let x=42;x<=67;x++){
+  const lake=((x-59.0)/8.1)**2+((z-51.8)/5.4)**2;
+  const neck=((x-52.0)/5.6)**2+((z-48.5)/2.7)**2;
+  const channel=inletDistance(x,z)<=1.22;
+  if(!protectedTiles.has(key(x,z))&&(lake<1||neck<1||channel)&&x<66)wet.add(key(x,z));
+ }
+ // Keep only the connected body, so protected roads cannot create isolated puddles.
+ const seed=[59,52],queue=[seed],seen=new Set([key(...seed)]);
+ if(!wet.has(key(...seed)))return null;
+ for(let i=0;i<queue.length;i++){const [x,z]=queue[i];for(const [dx,dz] of dirs){const k=key(x+dx,z+dz);if(wet.has(k)&&!seen.has(k)){seen.add(k);queue.push([x+dx,z+dz]);}}}
+ for(const k of wet)if(!seen.has(k))wet.delete(k);
+ for(let z=47;z<=57;z++)if(!protectedTiles.has(key(66,z))&&[z-1,z,z+1].some(zz=>wet.has(key(65,zz))))dam.add(key(66,z));
+ const isWet=(x,z)=>wet.has(key(x,z)),isDam=(x,z)=>dam.has(key(x,z));
+ const tile=(x,z)=>isDam(x,z)?"|":isWet(x,z)?"W":null;
+ // Match the upstream river level at the inlet and let it drop toward the
+ // flat reservoir surface. The lake itself never follows a sloped mesh.
+ const upstream=()=>Math.max(RESERVOIR_LEVEL+.45,Math.min(centerHeight(42,43),centerHeight(46,43))-.25);
+ const waterLevel=(x,z)=>mix(RESERVOIR_LEVEL,upstream(),1-smooth((x-44)/9));
+ const sample=(x,z)=>{
+  if(!inBounds(x,z,1))return null;
+  const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j;
+  const cells=[[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];
+  let density=0;for(const [a,b,q] of cells)if(isWet(a,b))density+=q;
+  if(density<=0&&!cells.some(([a,b])=>isWet(a,b)))return null;
+  const edge=density-.5,height=waterLevel(x-.5,z-.5);
+  return {edge,height,depth:.32+Math.max(0,edge)*1.5,flowX:x<53?.85:0,flowZ:x<53?.52:1,speed:x<53?.7:.10,ocean:false,reservoir:true};
+ };
+ const ground=(x,z,h)=>{
+  if(!inBounds(x,z,1))return h;
+  const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z);
+  // Solid dam foundation rises above the water and merges with dry banks.
+  if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
+  if(s){
+   if(s.edge>=0)return Math.min(h,s.height-s.depth);
+   // Contain the water even if the original valley continues below lake level.
+   const q=1-smooth(-s.edge/.5),bank=Math.max(h,s.height+.14);
+   return mix(h,bank,q);
+  }
+  return h;
+ };
+ return {tile,sample,ground,wet,dam,isWet,isDam,protectedTiles};
+}
+export function reservoirDamTile(add,x,z,y){
+ // Broad stone-faced retaining wall, a continuous coping cap and buttresses.
+ add("box",0x81796a,x,y+.36,z,.94,.72,1.015);
+ for(let i=0;i<3;i++)add("box",0x9e9583,x,y+.12+i*.22,z,.98,.045,1.02);
+ add("box",0xb8aa91,x,y+.78,z,1.08,.15,1.04);
+ if(Math.floor(z)%2===0)for(const s of [-1,1])add("box",0x6d665d,x+s*.52,y+.27,z,.25,.54,.43);
+}
