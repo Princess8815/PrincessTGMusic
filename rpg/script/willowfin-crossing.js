@@ -20,7 +20,7 @@ export function willowfinCrossingWater(centerHeight){
   if(forced){
    // Keep the full channel open even if a competing field reports dry land.
    const edge=Math.max(.025,Math.min(.5,x-43,46-x));
-   return {...s,edge,height:Math.min(s?.height??target,target),flowX:0,flowZ:1,speed:.48,depth:.85,stream:true,ocean:false,bridgeCrossing:1,forcedChannel:true};
+   return {...s,edge,height:Math.min(s?.height??target,target),flowX:0,flowZ:1,speed:.48,depth:mix(.055,.85,smooth(Math.min(x-43,46-x)/.25)),stream:true,ocean:false,bridgeCrossing:1,forcedChannel:true};
   }
   const height=Math.min(s.height,target);
   return {...s,bridgeCrossing:blend,height:mix(s.height,height,blend),flowX:mix(s.flowX??0,0,blend),flowZ:mix(s.flowZ??1,1,blend),speed:mix(s.speed??.12,.48,blend),depth:Math.max(s.depth,.45+Math.max(0,s.edge)*.65)};
