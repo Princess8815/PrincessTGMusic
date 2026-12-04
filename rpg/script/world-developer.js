@@ -136,7 +136,8 @@ export class WorldDeveloper{
   if(!last)return {hit:null,x:null,y:null};return {...last,hit:groundOnly?pathAssetAt(w,last.x,last.y):hit??(this.held?null:assetAt(w,last.x,last.y))};
  }
  pick(){if(!this.active||this.busy||this.menuLocked||!this.g.renderer.view)return;this.endStroke();if(this.held){this.held=null;this.nextPreview=0;this.message("Selection cancelled");return;}
-  const a=this.aim().hit;if(!a){this.message("Aim at an existing asset to pick it up.");return;}this.browseCategories=false;this.held=a;this.renderBar();this.message("Holding "+a.name+"; aim at new ground and place.");
+  const a=this.aim().hit;if(!a){this.message("Aim at an existing asset to pick it up.");return;}// Picking is a world action, not a catalogue navigation action. Only explicit selection opens a category.
+  this.held=a;this.nextPreview=0;this.message("Holding "+a.name+"; aim at new ground and place.");
  }
  edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;
   if(action!=="remove"&&(a.kind==="mine"||a.kind==="portal"&&a.id!=="slime-dungeon"))e.wall=mineWall(this.g.world,x,y,a.rotation);
