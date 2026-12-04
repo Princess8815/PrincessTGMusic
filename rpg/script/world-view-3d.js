@@ -81,7 +81,7 @@ export class WorldView extends WorldRenderer{
  draw(world,player,time,weather=null,combatTime=0){
   this.lastPlayerFacing=player.facing;if(this.mode==="classic"||!this.view){this.view?.hide();this.crosshair.hidden=true;return super.draw(world,player,time,weather,combatTime);}
   try{this.resize();this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.quality);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=this.mode!=="first";
-   const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.width,this.height);this.drawCriticalVitals(c,this.width,this.height,player.stats,time,world.dungeon);
+   const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.width,this.height);if(!player.devEditing)this.drawCriticalVitals(c,this.width,this.height,player.stats,time,world.dungeon);
   }catch(e){console.warn("3D render failed",e);this.fail(e?.message??"3D rendering failed");super.draw(world,player,time,weather,combatTime);}
  }
 }
@@ -124,7 +124,7 @@ export class ThreeWorld{
  // Build no more than one expensive chunk per flying frame after initial load.
  const count=flying&&this.terrainChunks.size?1:pending.length;
  for(let i=0;i<count&&pending.length;i++){const c=pending.shift();if(this.terrainChunks.has(c.key))continue;const root=new this.T.Group();this.buildTerrainChunk(w,c.x,c.z,c.x+CHUNK_SIZE-1,c.z+CHUNK_SIZE-1,root);this.terrainRoot.add(root);this.terrainChunks.set(c.key,root);this.updatePathChunk(w,c.x,c.z,root);}
- if(changed||!pending.length){for(const [key,group] of this.terrainChunks){if(wanted.has(key))continue;const [a,b]=key.split(",").map(Number);if(!pending.length||Math.abs(a*CHUNK_SIZE+4-px)>r+16||Math.abs(b*CHUNK_SIZE+4-pz)>r+16){this.disposeTerrainGroup(group);this.terrainChunks.delete(key);}}}
+ if(changed||count&& !pending.length){for(const [key,group] of this.terrainChunks){if(wanted.has(key))continue;const [a,b]=key.split(",").map(Number);if(!pending.length||Math.abs(a*CHUNK_SIZE+4-px)>r+16||Math.abs(b*CHUNK_SIZE+4-pz)>r+16){this.disposeTerrainGroup(group);this.terrainChunks.delete(key);}}}
  if(this.lastPathRevision!==(w.pathRevision??0)){for(const c of win.chunks)this.updatePathChunk(w,c.x,c.z,this.terrainChunks.get(c.key));this.lastPathRevision=w.pathRevision??0;}
  if(changed){
   if(this.horizonGroup)this.disposeTerrainGroup(this.horizonGroup);this.horizonGroup=null;
