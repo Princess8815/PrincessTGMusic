@@ -6,7 +6,7 @@ export function rotateOffset(x,z,r){
 }
 export function rotateTile(x,z,w,h,r){
  const q=rotatedSize(w,h,r),[a,b]=rotateOffset(x+.5-w/2,z+.5-h/2,r);
- return {x:Math.round(a+q.w/2-.5),y:Math.round(b+q.h/2-.5)};
+ return {x:a+q.w/2-.5,y:b+q.h/2-.5};
 }
 export function buildingFrame(b){
  const r=quarterTurn(b.rotation),w=b.width??1,h=b.height??1,cx=b.x+w/2,cz=b.y+h/2;
