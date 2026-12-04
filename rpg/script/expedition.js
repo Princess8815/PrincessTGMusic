@@ -2,7 +2,8 @@ import {willowfinHeadwaterWater} from "./willowfin-headwaters.js";
 import {willowfinCrossingWater} from "./willowfin-crossing.js";
 import {createWaterField} from "./water-system-3d.js";
 import {createMoonmereReservoir} from "./moonmere-reservoir.js";
-import {visualElevation} from "./landscape-3d.js";
+import {visualElevation,groundHeight} from "./landscape-3d.js";
+import {treePlacementAllowed,pruneUnsafeTrees} from "./tree-placement.js";
 import {createRoadGrader,estateRoadLimit} from "./road-grading.js";
 import {mountainHeight,flatEstateHeight,waterfallTile,waterSurfaceRaw,riverContains,riverBedRaw,summitRoadHeight,riverProfile} from "./mountain-terrain.js";
 import {slimeApproachOffset} from "./dungeon-approach.js";
@@ -135,6 +136,7 @@ export class ExpeditionWindow{
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   const heights=new Map(),slimeEntrance=w.portals.find(p=>p.target==="slime-dungeon"),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};w.waterfallAt=waterfallTile;w.riverContains=riverContains;w.waterSurfaceRaw=waterSurfaceRaw;w.riverBedRaw=riverBedRaw;const roadGrade=createRoadGrader((x,y)=>w.combatTerrain?.get(farmKey(x,y))??w.farmTerrain?.get(farmKey(x,y))??boundaryGround(w,x,y),elevationAtGlobal,()=>0,(x,y,h)=>estateRoadLimit(x,y,summitRoadHeight(x,y,h),estate));w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();let h=mountainHeight(x,y,elevationAtGlobal(x,y),this.baseTile(x,y));h=flatEstateHeight(x,y,h,estate);for(const b of w.buildings??[]){const dx=Math.max(b.x-x,x-(b.x+(b.width??1)-1),0),dz=Math.max(b.y-y,y-(b.y+(b.height??1)-1),0),d=Math.max(dx,dz);if(d<2){const center=elevationAtGlobal(b.x+(b.width??1)/2,b.y+(b.height??1)/2),q=smooth(d/2);h=h*q+center*(1-q);}}h=flatEstateHeight(x,y,h,estate);h=roadGrade.height(x,y,h);heights.set(k,h+slimeApproachOffset(slimeEntrance,x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);const nativeTile=(x,y)=>this.baseTile(x,y,true),waterHeight=(x,y)=>visualElevation(w.elevationAt(x,y),true),openWater=(x,y)=>w.areaAt(x,y)?.terrain==="w";const bridgeWater=willowfinCrossingWater(waterHeight),headwater=w.willowfinHeadwaters?willowfinHeadwaterWater(waterHeight):null;const nativeWater=createWaterField({tile:nativeTile,centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,crossing:(x,z,s)=>{const q=bridgeWater(x,z,s);return headwater?headwater(x,z,q):q;},openWater});w.reservoir=createMoonmereReservoir(w,nativeTile,waterHeight,nativeWater);w.waterModel=createWaterField({tile:(x,y)=>this.baseTile(x,y),centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,reservoir:w.reservoir?.sample,baseOrdinary:nativeWater.ordinary,openWater});
+  pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
   // Original objects remain saved in their existing coordinate space. Generated
@@ -164,7 +166,7 @@ export class ExpeditionWindow{
   if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>["P","B","|","?","!"].includes(this.baseTile(x+dx,y+dy))))return null;
   const water=[[2,0],[-2,0],[0,2],[0,-2],[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>this.baseTile(x+dx,y+dy)==="W");
   const id=woodlandSpecies(x,y,t,water,Math.hypot(a.x-49,a.y-49),a.terrain==="f");
-  return id?this.world.treeTypes[id]?.tile??null:null;
+  return id&&treePlacementAllowed(w,x,y,(a,b)=>groundHeight(w,a,b))?this.world.treeTypes[id]?.tile??null:null;
  }
  rockTile(x,y){
   if(this.world.combatTerrain?.has(farmKey(x,y)))return null;
