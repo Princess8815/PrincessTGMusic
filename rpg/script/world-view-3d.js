@@ -10,6 +10,7 @@ import {furnitureModel} from "./furniture-3d.js";
 import {buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
 import {interiorShell} from "./interior-shell-3d.js";
 import {bridgeTileModel} from "./bridge-3d.js";
+import {reservoirDamTile} from "./moonmere-reservoir.js";
 import {shadowTexture,createContactShadow,positionContactShadow} from "./contact-shadows-3d.js";
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
 import {entranceKind,caveModel} from "./dungeon-approach.js";
@@ -163,7 +164,7 @@ export class ThreeWorld{
    else if(rock||t==="R"){this.add("rock",0x969b9c,xx,y+.31,zz,.82,.68,.79,hash*.33);const ore={tin:0xc4c9ce,copper:0xc17b4d,iron:0x6c7482,coal:0x35383d,silver:0xdce3ea,gold:0xe8bb52};if(ore[rock?.id])for(let i=0;i<3;i++)this.add("rock",ore[rock.id],xx+(i-1)*.19,y+.37+i*.045,zz+.24,.19,.19,.16,hash); }
    else if(t==="#"){if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
    else if(t==="^"){if(w.id!=="outside")this.add("rock",0x89908c,xx,y+.83,zz,1.6,1.8,1.6,hash*.3);else if(hash%7===0&&slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade<.55)this.add("rock",0x757b77,xx,y+.06,zz,.46,.25,.47,hash*.3);}
-   else if(t==="|"||t==="!"){this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
+   else if(t==="|"||t==="!"){if(w.reservoir?.isDam(x,z))reservoirDamTile((...args)=>this.add(...args),xx,zz,y);else this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
    else if(t==="B"){bridgeTileModel((...args)=>this.add(...args),w,x,z,(a,b)=>baseGroundHeight(w,a,b),(a,b)=>this.height(w,a,b));}
    else if(t==="L"){for(let i=0;i<4;i++)this.add("grass",0x668d43,xx+(i%2-.5)*.36,y,zz+(Math.floor(i/2)-.5)*.35,1.2,1.4,1.2,hash+i); }
    else if(t==="H"){this.building(xx,y,zz,.98,.98);}
