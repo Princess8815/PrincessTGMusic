@@ -1,0 +1,111 @@
+// Standard Gamepad API layout: Xbox and DualShock/DualSense share these indices.
+export const BUTTON=Object.freeze({a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,view:8,start:9,ls:10,rs:11,up:12,down:13,left:14,right:15});
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export function stickVector(x=0,y=0,dead=.22){const len=Math.hypot(x,y);if(!Number.isFinite(len)||len<=dead)return [0,0];const strength=clamp((len-dead)/(1-dead),0,1);return [x/len*strength,y/len*strength];}
+export function movementDirections(x,y,yaw=0){if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x,y)<.001)return [];const c=Math.cos(yaw),s=Math.sin(yaw),angle=Math.atan2(x*s+y*c,x*c-y*s);const i=(Math.round(angle/(Math.PI/4))+8)%8;return [["d"],["d","s"],["s"],["a","s"],["a"],["a","w"],["w"],["d","w"]][i];}
+export function navDirection(x,y){if(Math.hypot(x,y)<.38)return null;return Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];}
+export function nextSpatial(rects,index,dx,dy){const a=rects[index];if(!a)return 0;let best=-1,score=Infinity;for(let i=0;i<rects.length;i++){if(i===index)continue;const b=rects[i],x=b.x-a.x,y=b.y-a.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);if(forward<3)continue;const n=forward+side*3+side*side/Math.max(forward,1);if(n<score){score=n;best=i;}}return best;}
+const panels=[["map-dialog","open-map"],["inventory-dialog","open-inventory"],["skills-dialog","open-skills"],["quest-dialog","quest-open"],["messages-dialog","open-messages"],["weather-dialog","weather-open"],["options-dialog","game-options"]];
+const focusable='button,select,input:not([type="hidden"]),textarea,a[href],[tabindex]:not([tabindex="-1"])';
+const slots='.inventory-slot,.bank-slot,.trade-tile,[data-controller-slot]';
+const menus='#rpg-item-context,#bank-item-context,[role="menu"]';
+const visible=e=>e instanceof HTMLElement&&!e.disabled&&e.getAttribute("aria-disabled")!=="true"&&!e.closest("[hidden],[inert]")&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden";
+const center=e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
+const activeDialog=()=>Array.from(document.querySelectorAll("dialog[open]")).at(-1)??null;
+const press=id=>document.getElementById(id)?.click();
+function closeDialog(d){if(!d?.open)return true;if(typeof d.requestClose==="function")d.requestClose();else if(d.dispatchEvent(new Event("cancel",{cancelable:true})))d.close();return !d.open;}
+function context(e){const p=center(e);e.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:p.x,clientY:p.y,button:2}));}
+export class GamepadControls{
+ constructor(game){
+  this.game=game;this.keys=new Set();this.previous=[];this.index=null;this.active=false;this.last=0;this.nextNav=0;this.navKey="";this.focus=null;this.scope=null;this.cursor=null;this.fishingKey=null;this.ps=false;
+  this.status=document.createElement("div");this.status.className="rpg-controller-status";this.status.hidden=true;this.status.setAttribute("role","status");game.screen.append(this.status);
+  this.help=document.createElement("div");this.help.className="rpg-controller-menu-help";this.help.hidden=true;document.body.append(this.help);
+  this.cursorEl=document.createElement("div");this.cursorEl.className="rpg-controller-cursor";this.cursorEl.hidden=true;document.body.append(this.cursorEl);
+  window.addEventListener("gamepadconnected",()=>this.detect());window.addEventListener("gamepaddisconnected",e=>{if(e.gamepad.index===this.index)this.disconnect();});
+  window.addEventListener("blur",()=>this.suspend());document.addEventListener("visibilitychange",()=>this.suspend());
+  for(const event of ["pointerdown","keydown"])document.addEventListener(event,e=>{if(e.isTrusted){this.active=false;this.keys.clear();this.clearFocus();this.help.hidden=true;this.status.hidden=true;document.body.classList.remove("rpg-controller-active");}},true);
+  requestAnimationFrame(t=>this.poll(t));
+ }
+ detect(){let pads=[];try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}return pads.find(p=>p.index===this.index)??pads[0]??null;}
+ suspend(){this.keys.clear();this.releaseFishing();this.previous=[];this.neutral=true;this.navKey="";this.clearFocus();}
+ disconnect(){this.suspend();this.index=null;this.active=false;this.status.hidden=true;this.help.hidden=true;document.body.classList.remove("rpg-controller-active");}
+ activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Options menu":"Xbox controller · RT interact · LT use · Menu options";this.status.hidden=!this.game.active;}
+ labels(){return this.ps?{a:"Cross",b:"Circle",x:"Square",y:"Triangle",lb:"L1",rb:"R1",lt:"L2",rt:"R2"}:{a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"};}
+ clearFocus(){this.focus?.classList.remove("rpg-pad-focus");this.focus=null;this.cursor=null;this.cursorEl.hidden=true;}
+ releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}}
+ poll(now){requestAnimationFrame(t=>this.poll(t));const dt=Math.min(.05,Math.max(0,(now-this.last)/1000));this.last=now;const pad=this.detect();
+  if(!pad){if(this.index!==null)this.disconnect();return;}
+  if(this.index!==pad.index){this.index=pad.index;this.previous=[];this.neutral=false;this.activate(pad);}
+  const down=pad.buttons.map(b=>!!b.pressed||b.value>.55),edge=i=>down[i]&&!this.previous[i],lx=pad.axes[0]??0,ly=pad.axes[1]??0,rx=pad.axes[2]??0,ry=pad.axes[3]??0;
+  const [x,y]=stickVector(lx,ly),[cx,cy]=stickVector(rx,ry,.18);const dpadX=Number(!!down[15])-Number(!!down[14]),dpadY=Number(!!down[13])-Number(!!down[12]);
+  if(document.hidden||!document.hasFocus()){this.suspend();this.previous=down;return;}
+  if(this.neutral){this.previous=down;if(!down.some(Boolean)&&!x&&!y&&!cx&&!cy)this.neutral=false;return;}
+  const used=down.some(Boolean)||x||y||cx||cy;if(used&&!this.active)this.activate(pad);
+  this.keys.clear();this.releaseFishing();
+  if(this.active){try{this.update(now,dt,edge,down,dpadX||x,dpadY||y,cx,cy);}catch(e){console.warn("RPG gamepad input",e);this.keys.clear();}}
+  this.previous=down;
+ }
+ update(now,dt,edge,down,x,y,cx,cy){const g=this.game,d=activeDialog();this.status.hidden=!g.active;const l=this.labels();
+  if(d||!g.active){
+   const root=d??document.querySelector(".home");if(!root)return;
+   if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;}
+   if(d?.id==="fishing-dialog"){if(x){this.fishingKey=x<0?"ArrowLeft":"ArrowRight";g.life.keys.add(this.fishingKey);}if(edge(1))closeDialog(d);return;}
+   if(edge(1)){const contextMenu=this.contextRoot(root);if(contextMenu){const owner=this.game.inventory?.contextMenu;if(owner?.menu===contextMenu)owner.close(true);else {contextMenu.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));}this.clearFocus();return;}if(this.focus?.tagName==="CANVAS"&&this.cursor){this.cursor=null;this.cursorEl.hidden=true;this.focus.classList.remove("rpg-pad-focus");this.focus=null;this.focusFirst(root,true);return;}if(d){closeDialog(d);this.clearFocus();}return;}
+   if(d&&edge(9)){if(d.id==="options-dialog")closeDialog(d);else if(panels.some(p=>p[0]===d.id))this.openPanel("options-dialog");return;}
+   if(d&&edge(8)&&panels.some(p=>p[0]===d.id)){if(d.id==="map-dialog")closeDialog(d);else this.openPanel("map-dialog");return;}
+   if(d&&panels.some(p=>p[0]===d.id)&&(edge(4)||edge(5))){const i=panels.findIndex(p=>p[0]===d.id);this.openPanel(panels[(i+(edge(5)?1:-1)+panels.length)%panels.length][0]);return;}
+   if(d&&edge(4)&&!panels.some(p=>p[0]===d.id)){this.focusFirst(root,true);return;}
+   if(d&&edge(5)&&!panels.some(p=>p[0]===d.id)){this.focusFirst(root,true);return;}
+   this.focusFirst(root);
+   const dir=navDirection(x,y),key=dir?.join(",")??"";
+   if(key&&(key!==this.navKey||now>=this.nextNav)){this.navigate(root,...dir);this.nextNav=now+(key!==this.navKey?280:105);}
+   this.navKey=key;
+   if(this.focus?.tagName==="CANVAS"&&this.cursor){if(cx||cy)this.moveCursor(cx*dt*1.7,cy*dt*1.7);if(edge(2))this.canvasAction("contextmenu");}
+   if(edge(0)||edge(7))this.confirm(root);
+   if(edge(2)&&this.focus?.tagName!=="CANVAS"&&this.focus?.matches(slots))context(this.focus);
+   if(edge(3))this.all(root);
+   this.menuHelp(root,l);return;
+  }
+  this.scope=null;this.clearFocus();this.help.hidden=true;this.navKey="";
+  if(!g.world||!g.player||g.sleeping||g.dying||g.leaving||g.saves?.deathPending||g.saves?.bankPending||g.adminTest?.busy)return;
+  if(edge(9)){press("game-options");return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
+  if(edge(0)){press("open-inventory");return;}
+  if(edge(11))g.renderer.cycleMode();
+  if(cx||cy)g.renderer.look(cx,cy,dt);
+  if(edge(4))g.inventory.select((g.inventory.selected+9)%10);
+  if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
+  if(edge(2))g.tools.cycle();if(edge(3))g.quickEat();if(edge(10))g.combat.cycleTarget();
+  if(edge(1)&&g.player.mount)g.mountButton.click();
+  if(edge(7))g.interact();if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
+  const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set(dirs);
+ }
+ movement(keys){return this.keys.size?new Set([...keys,...this.keys]):keys;}
+ openPanel(id){const d=activeDialog();if(d&&!closeDialog(d))return;this.clearFocus();this.scope=null;const target=panels.find(p=>p[0]===id);if(target)press(target[1]);}
+ contextRoot(root){return Array.from(root.querySelectorAll(menus)).find(e=>!e.hidden&&e.getClientRects().length&&e.querySelector("button"))??null;}
+ candidates(root){const context=this.contextRoot(root);return Array.from((context??root).querySelectorAll(focusable)).filter(visible);}
+ focusFirst(root,force=false){const candidates=this.candidates(root);if(!candidates.length){this.clearFocus();return;}
+  if(!force&&candidates.includes(this.focus))return;
+  const focused=document.activeElement,hasContext=this.contextRoot(root);const first=hasContext?candidates[0]:force?candidates.find(e=>!e.matches(slots))??candidates[0]:candidates.find(e=>e.matches(".inventory-slot.selected"))??candidates.find(e=>e.matches(slots))??(candidates.includes(focused)?focused:candidates[0]);this.setFocus(first);
+ }
+ setFocus(e){if(!e||!visible(e))return;this.focus?.classList.remove("rpg-pad-focus");this.cursor=null;this.cursorEl.hidden=true;this.focus=e;e.classList.add("rpg-pad-focus");e.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});e.focus({preventScroll:true});}
+ navigate(root,dx,dy){const e=this.focus;if(!e)return this.focusFirst(root);
+  if(e.tagName==="CANVAS"&&this.cursor){this.moveCursor(dx*.035,dy*.035);return;}
+  if(e.tagName==="SELECT"&&dx){e.selectedIndex=clamp(e.selectedIndex+dx,0,e.options.length-1);e.dispatchEvent(new Event("change",{bubbles:true}));return;}
+  if(e.tagName==="INPUT"&&["range","number"].includes(e.type)&&dx){const step=Number(e.step)||1,min=e.min===""?-Infinity:Number(e.min),max=e.max===""?Infinity:Number(e.max);e.value=String(clamp((Number(e.value)||0)+dx*step,min,max));e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return;}
+  const items=this.candidates(root),i=items.indexOf(e);const j=nextSpatial(items.map(center),i,dx,dy);if(j>=0)this.setFocus(items[j]);
+ }
+ confirm(root){const e=this.focus;if(!e||!visible(e))return;const id=e.id,slot=e.dataset.slotIndex,aria=e.getAttribute("aria-label"),index=this.candidates(root).indexOf(e);
+  if(e.tagName==="CANVAS"){if(!this.cursor){this.cursor={x:.5,y:.5};this.moveCursor(0,0);}else this.canvasAction("click");return;}
+  if(e.tagName==="SELECT"||e.tagName==="TEXTAREA"||e.tagName==="INPUT"&&!["checkbox","radio","button","submit"].includes(e.type)){e.focus();return;}
+  e.click();this.restore(root,id,slot,aria,index);
+ }
+ restore(root,id,slot,aria,index){if(!root.isConnected||root.tagName==="DIALOG"&&!root.open)return;if(this.focus?.isConnected&&visible(this.focus))return;const c=this.candidates(root);this.setFocus(c.find(e=>id&&e.id===id||slot!==undefined&&e.dataset.slotIndex===slot||aria&&e.getAttribute("aria-label")===aria)??c[clamp(index,0,c.length-1)]??c[0]);}
+ all(root){const e=this.focus;if(!e||!visible(e))return;const index=this.candidates(root).indexOf(e);
+  if(root.id==="inventory-dialog"&&e.matches(".inventory-slot")){const inv=this.game.inventory;if(inv.moveHotbar(Number(e.dataset.slotIndex)))this.setFocus(inv.grid.querySelector('[data-slot-index="'+inv.inspected+'"]'));return;}
+  if(e.matches(".bank-slot,.trade-tile,[data-controller-slot]")){e.dispatchEvent(new Event("rpg-transfer-all",{bubbles:false}));this.restore(root,e.id,e.dataset.slotIndex,e.getAttribute("aria-label"),index);return;}
+  if(e.matches(".inventory-slot"))context(e);
+ }
+ menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;const e=this.focus,description=e?.getAttribute("aria-label")||e?.title||e?.textContent?.trim()||"";const note=e?.matches(slots)?" · "+l.y+" all / move · "+l.x+" actions":e?.tagName==="CANVAS"?" · "+l.a+" cursor/select · "+l.x+" rotate":"";const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Tabs"+note+(description?" | "+description.slice(0,145):"");if(this.help.textContent!==text)this.help.textContent=text;}
+ moveCursor(dx,dy){if(!this.cursor||!this.focus)return;this.cursor.x=clamp(this.cursor.x+dx,.005,.995);this.cursor.y=clamp(this.cursor.y+dy,.005,.995);const r=this.focus.getBoundingClientRect();this.cursorEl.hidden=false;this.cursorEl.style.left=r.left+r.width*this.cursor.x+"px";this.cursorEl.style.top=r.top+r.height*this.cursor.y+"px";this.canvasAction("pointermove");}
+ canvasAction(type){const e=this.focus;if(!e||!this.cursor)return;const r=e.getBoundingClientRect(),opts={bubbles:true,cancelable:true,clientX:r.left+r.width*this.cursor.x,clientY:r.top+r.height*this.cursor.y};if(type==="click"&&e.id==="rpg-map-canvas"&&this.game.mapHUD.mode==="world"){this.game.mapHUD.detail.select(this.game.mapHUD.detail.point(opts));return;}e.dispatchEvent(type==="pointermove"?new PointerEvent(type,opts):new MouseEvent(type,{...opts,button:type==="contextmenu"?2:0}));if(!e.isConnected){this.cursor=null;this.cursorEl.hidden=true;this.focus=null;}}
+}
