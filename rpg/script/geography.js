@@ -1,3 +1,4 @@
+import {onFishingDock,fishingDockWater} from "./fishing-dock.js";
 import {optionalRpgCollection} from "./monster-config.js";
 export const CLIMATES=["Moderate","Tropical","Arid","Mediterranean","Cold","Polar"];
 export const WATER_TYPES=["River","Pond","Lake","Ocean","Swamp","Stream"];
@@ -17,5 +18,5 @@ export function areaAt(world,x,y){return world.regions.find(a=>x>=a.startX&&x<a.
 export function regionAtTile(world,x,y){const area=areaAt(world,x,y),g=world.geography??DEFAULT_GEOGRAPHY,assignment=g.areas[area?.id],id=assignment?.region??"willowfin";return {id,...(g.regions[id]??DEFAULT_GEOGRAPHY.regions.willowfin),area};}
 export function playerRegion(world,p){const pos=p.mapId&&p.mapId!=="outside"?world.returnPoints?.[p.mapId]:null;return regionAtTile(world,pos?.x??p.x/world.tileSize,pos?.y??p.y/world.tileSize);}
 export function waterAt(world,x,y){const a=areaAt(world,x,y);if(!a||(world.visualTile?.(x,y)??world.tiles[y]?.[x])!=="W")return null;const g=world.geography??DEFAULT_GEOGRAPHY,key=a.id+":"+(x-a.startX)+","+(y-a.startY);return {type:g.waterTiles[key]??g.areas[a.id]?.water??"River",region:regionAtTile(world,x,y),x,y};}
-export function nearbyWater(world,p){if(world.id!=="outside")return null;const t=world.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t),facing={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing],dirs=[[1,0],[-1,0],[0,1],[0,-1]];if(facing)dirs.unshift(facing);for(const [dx,dy] of dirs){const water=waterAt(world,x+dx,y+dy);if(water)return water;}return null;}
+export function nearbyWater(world,p){if(world.id!=="outside")return null;if(onFishingDock(world,p.x/world.tileSize,p.y/world.tileSize)){const q=fishingDockWater(world,p);if(!q)return null;return {...q,type:"Ocean",region:regionAtTile(world,q.x,q.y)};}const t=world.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t),facing={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing],dirs=[[1,0],[-1,0],[0,1],[0,-1]];if(facing)dirs.unshift(facing);for(const [dx,dy] of dirs){const water=waterAt(world,x+dx,y+dy);if(water)return water;}return null;}
 export function periodAt(minutes){const h=Math.floor(minutes/60)%24;return h>=5&&h<11?"Morning":h>=11&&h<18?"Noon":"Night";}
