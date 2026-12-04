@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {enclosedBuilding,interiorShell,CEILING_HEIGHT} from "../rpg/script/interior-shell-3d.js";
+const room=(id="forge",extra={})=>({id,width:5,height:5,tiles:["#####","#...#","#...#","#...#","##D##"],portals:[{x:2,y:4,target:"outside"}],...extra});
+const model=(w,mode="first",kind="forge",ground=()=>0)=>{const rows=[];interiorShell((...a)=>rows.push(a),w,kind,mode,ground);return rows;};
+test("all ordinary building scenes and expanded houses have a solid first-person ceiling",()=>{
+ for(const id of ["forge","blacksmith","shop","bank","ikea","sawmill","townhall","house","clover-barn","clover-coop","clover-farmhouse","estate-room"]){
+  const w=room(id),rows=model(w),ceiling=rows.find(r=>r[0]==="ceiling-box"&&r[5]>=w.width&&r[7]>=w.height);
+  assert.ok(enclosedBuilding(w));assert.ok(ceiling);assert.ok(Math.abs(ceiling[3]-ceiling[6]/2-CEILING_HEIGHT)<1e-9);
+  assert.ok(rows.some(r=>r[0]==="box"&&r[3]-r[6]/2>=1.39&&r[3]+r[6]/2>=CEILING_HEIGHT));
+  assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
+  for(const mode of ["top","third"])assert.ok(!model(w,mode).some(r=>r[0]==="ceiling-box"));
+ }
+ const w=room("house",{width:11,tiles:["###########","#.........#","#.........#","#.........#","##D########"]});
+ assert.ok(model(w).some(r=>r[0]==="ceiling-box"&&r[5]>=11));
+});
+test("exit door panels are behind the interaction point on each boundary side",()=>{
+ for(const [x,z,dx,dz] of [[2,0,0,-1],[4,2,1,0],[2,4,0,1],[0,2,-1,0]]){
+  const tiles=["#####","#...#","#...#","#...#","#####"];tiles[z]=tiles[z].slice(0,x)+"D"+tiles[z].slice(x+1);
+  const w=room("forge",{tiles,portals:[{x,y:z,target:"outside"}]});
+  const before=JSON.stringify(w),rows=model(w),door=rows.find(r=>r[0]==="box"&&r[1]===0x40362d);
+  assert.ok(door);assert.ok(Math.abs(door[2]-(x+.5+dx*.43))<1e-9);assert.ok(Math.abs(door[4]-(z+.5+dz*.43))<1e-9);assert.equal(JSON.stringify(w),before);
+ }
+});
+test("estate doorways stay open and outdoor, dungeon and balcony scenes remain uncovered",()=>{
+ const w=room("estate-workshop",{portals:[{x:2,y:4,target:"house",estatePortal:true}]});
+ assert.ok(model(w).some(r=>r[0]==="ceiling-box"));assert.ok(!model(w).some(r=>r[1]===0x40362d));
+ for(const w of [room("outside"),room("expedition"),room("mine",{mine:true}),room("dungeon",{dungeon:true}),room("estate-balcony",{balconyView:{}}),room("hedge",{hedgeMaze:true})])assert.deepEqual(model(w),[]);
+});
