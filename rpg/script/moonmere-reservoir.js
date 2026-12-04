@@ -78,10 +78,10 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
  }}
  const shoreCache=new Map();
  const shore=(x,z)=>{
-  if(!inBounds(x,z,4))return null;
+  if(!inBounds(x,z,7))return null;
   const k=key(x,z);if(shoreCache.has(k))return shoreCache.get(k);
   let distance=Infinity,edge=null;
-  for(const e of edges){if(Math.abs(x-e.cx)>4||Math.abs(z-e.cz)>4)continue;const d=segmentDistance(x,z,e.a,e.b);if(d<distance){distance=d;edge=e;}}
+  for(const e of edges){if(Math.abs(x-e.cx)>7||Math.abs(z-e.cz)>7)continue;const d=segmentDistance(x,z,e.a,e.b);if(d<distance){distance=d;edge=e;}}
   const result=edge?{distance,edge}:null;if(shoreCache.size>=50000)shoreCache.clear();shoreCache.set(k,result);return result;
  };
  const protection=(x,z)=>{
@@ -109,14 +109,14 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const north=smooth((z-42.8)/2.4),south=1-smooth((z-47.25)/2.05);
   return west*east*north*south*foundation;
  };
- const affectsTerrain=(x,z)=>{if(westSlopeWeight(x,z)>0)return true;const q=shore(x,z);return !!q&&q.distance<3.2&&protection(x,z)>0;};
+ const affectsTerrain=(x,z)=>{if(westSlopeWeight(x,z)>0)return true;const q=shore(x,z);return !!q&&q.distance<6.5&&protection(x,z)>0;};
  const cliffWeight=(x,z)=>{
   if(isDam(Math.floor(x),Math.floor(z)))return 0;
   const q=shore(x,z);if(!q||q.distance>3.2||sample(x,z)?.edge>=0)return 0;
   return (1-smooth((q.distance-1.25)/1.95))*protection(x,z)*(1-inletBankWeight(x,z));
  };
  const originalGround=(x,z,h)=>{
-  if(!inBounds(x,z,4))return h;
+  if(!inBounds(x,z,7))return h;
   const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z),q=shore(x,z);
   if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
   if(inJoin(x,z)&&z<=38)return nativeWater?.bed(x,z,h)??h;
@@ -126,7 +126,7 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
    const bed=mix(rim,bottom,smooth(s.edge/.40));
    return inJoin(x,z)&&nativeWater?mix(nativeWater.bed(x,z,h),bed,smooth((z-38)/3)):bed;
   }
-  if(!q||q.distance>3.2)return h;
+  if(!q||q.distance>6.5)return h;
   const protect=protection(x,z);if(!protect)return h;
   const level=waterLevel(q.edge.cx-.5,q.edge.cz-.5),d=q.distance;
   // Rounded crest followed by a steep, solid escarpment and a broad talus
@@ -135,7 +135,12 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const ridge=level+.48+.08*Math.sin(q.edge.cx*1.8+q.edge.cz*1.2);
   const crest=mix(level+.025,ridge,smooth(d/.48));
   const fall=1-smooth((d-.52)/2.68);
-  const rock=Math.max(h,mix(h,crest,fall));
+  // Keep the retaining ridge on low ground. On high banks, blend a broad
+  // shoreline slope instead of dropping straight from plateau to water.
+  const retained=Math.max(h,mix(h,crest,fall));
+  const grade=level+.04+.58*d;
+  const bankFade=1-smooth((d-4.5)/2);
+  const rock=h>grade?mix(retained,grade,bankFade):retained;
   let notch=mix(level+.035,h,smooth(d/1.45));
   // A narrow dry shoulder above the upper river allows players to walk
   // back along either bank instead of sliding into an inescapable trench.
