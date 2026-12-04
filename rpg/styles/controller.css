@@ -40,3 +40,42 @@ body.touch-rpg .game-bottom .equipment-bar #selected-item{font-size:10px;margin:
 #mobile-sprint[aria-pressed="true"]{border-color:#ffe078;background:#6d6536;color:#fff3cc}body.touch-rpg #rpg-jump{display:none}
 
 #rpg-damage-feedback[hidden]{display:none!important}#rpg-damage-feedback{position:fixed;inset:0;z-index:50;pointer-events:none;box-shadow:inset 0 0 80px 20px #d91a2599,inset 0 0 16px 4px #ff475bba;background:#e9182810}#rpg-damage-feedback span{position:absolute;left:50%;top:44%;transform:translate(-50%,calc(-1 * var(--damage-rise,0px)));font:bold clamp(25px,4vw,48px) system-ui;color:#ff666d;text-shadow:0 2px 3px #23080b,-1px -1px 0 #fff0e0,1px 1px 0 #fff0e0;white-space:nowrap}
+
+/* Lodestone travel: map, labels and controller instructions never overlap. */
+#lodestone-dialog[open]{
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;
+ width:min(680px,calc(100vw - 24px));max-width:calc(100vw - 24px);
+ height:auto;max-height:calc(100dvh - 24px);padding:clamp(10px,2vw,20px);
+ background:#142f34;color:#fff1cf;overflow:auto;overscroll-behavior:contain;
+ border-radius:16px;box-sizing:border-box;
+}
+#lodestone-dialog::backdrop{background:#08191dd9;backdrop-filter:none}
+#lodestone-dialog .lodestone-header{min-width:0;text-align:left}
+#lodestone-dialog h2{font-size:clamp(1.1rem,2.8vw,1.55rem);margin:0 0 7px}
+#lodestone-dialog .lodestone-header p{font-size:.85rem;line-height:1.25;margin:6px 0 0;color:#dddfce}
+#lodestone-dialog .lodestone-legend{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:.78rem;line-height:1.3}
+#lodestone-dialog .lodestone-legend span{display:inline-flex;align-items:center;gap:5px}
+#lodestone-dialog .lodestone-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;background:#d8b9ff;flex:none}
+#lodestone-dialog .lodestone-legend .activated{background:#ffe492}
+#lodestone-dialog .lodestone-legend .current{background:#fff}
+#lodestone-dialog .lodestone-map-stage{min-width:0;min-height:0;display:grid;place-items:center}
+#lodestone-dialog #lodestone-list{width:min(100%,520px,max(120px,calc(100dvh - 210px)));aspect-ratio:1;margin:0;overflow:hidden;border:1px solid #8aa39e;border-radius:8px}
+#lodestone-dialog #lodestone-list .lodestone-pin{width:5.5%;height:5.5%;min-width:0;min-height:0;padding:0;font-size:clamp(8px,1.7vh,16px);line-height:1;border:1px solid #243a42;box-shadow:none}
+#lodestone-dialog #lodestone-list .lodestone-pin:disabled{opacity:1;cursor:default}
+#lodestone-dialog #lodestone-list .lodestone-pin.undiscovered{background:#58447b;color:#e1caff}
+#lodestone-dialog #lodestone-list .lodestone-pin.current{background:#fff;color:#624879}
+#lodestone-dialog #lodestone-list .lodestone-pin.rpg-pad-focus{outline-offset:1px}
+#lodestone-dialog .lodestone-footer{display:grid;gap:6px;min-width:0}
+#lodestone-selection{min-height:1.3em;line-height:1.3;font-size:.86rem;font-weight:600;overflow-wrap:anywhere}
+#lodestone-dialog .lodestone-footer-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#lodestone-controller-help{flex:1;min-width:0}
+#lodestone-dialog .rpg-controller-menu-help{position:static;transform:none;max-width:none;width:auto;box-shadow:none;background:none;border:0;padding:0;text-align:left;font-size:.78rem;line-height:1.3}
+#lodestone-dialog #lodestone-close{margin-left:auto;padding:7px 16px;min-height:34px;flex:none}
+@media (orientation:landscape) and (max-height:480px){
+ #lodestone-dialog[open]{grid-template-columns:minmax(130px,1fr) minmax(0,1.4fr);grid-template-rows:minmax(0,1fr) auto;width:min(800px,calc(100vw - 20px));gap:8px;padding:10px}
+ #lodestone-dialog .lodestone-header{grid-column:1;grid-row:1}
+ #lodestone-dialog .lodestone-map-stage{grid-column:2;grid-row:1 / 3}
+ #lodestone-dialog .lodestone-footer{grid-column:1;grid-row:2}
+ #lodestone-dialog #lodestone-list{width:min(100%,calc(100dvh - 48px),520px)}
+ #lodestone-dialog .lodestone-footer-row{flex-wrap:wrap}
+}
