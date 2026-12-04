@@ -56,7 +56,7 @@ export function sampleTile(gx,gy,player){
   const trail=road||next.terrain==="p"||next.terrain==="h"||next.home||LODESTONES.some(l=>l.x===next.x&&l.y===next.y);
   const sway=Math.sin(edge/CHUNK*Math.PI*2)*1.7;
   const dist=pathDistance(lx+(dy?sway:0),ly+(dx?sway:0),mid,mid,mid+dx*mid,mid+dy*mid);
-  if(dist<1.2&&(trail||tile==="W"||tile==="^"))tile=tile==="W"?"B":"P";
+  if(dist<1.2&&(trail||tile==="W"||tile==="^"))tile=tile==="W"||tile==="B"?"B":"P";
  }
  if(LODESTONES.some(l=>l.x===x&&l.y===y)&&Math.hypot(lx-mid,ly-mid)<3)tile="G";
  return tile;
