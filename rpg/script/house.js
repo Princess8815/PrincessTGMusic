@@ -1,4 +1,4 @@
-import {doorBuilding} from "./building-access-3d.js";
+import {doorBuilding,buildingDoorApproach} from "./building-access-3d.js";
 import {interactionScore} from "./interaction-reach.js";
 // Separate interior map; doors transfer the same player, never create a new one.
 export function createHouse(def,world){
@@ -13,9 +13,10 @@ export function portalNear(scene,player){
   for(const portal of scene.portals??[]){
     const b=doorBuilding(scene,portal),t=scene.tileSize;
     const wall=portal.devWall;
-    const x=b?(b.x+(b.width??1)/2)*t:(portal.x+.5+(wall?wall.dx*Math.max(0,wall.d-.65):0))*t,y=b?(b.y+(b.height??1)+.10)*t:(portal.y+.5+(wall?wall.dz*Math.max(0,wall.d-.65):0))*t;
+    const approach=b?buildingDoorApproach(b,player.x/t,player.y/t):null;
+    const x=approach?approach.point[0]*t:(portal.x+.5+(wall?wall.dx*Math.max(0,wall.d-.65):0))*t,y=approach?approach.point[1]*t:(portal.y+.5+(wall?wall.dz*Math.max(0,wall.d-.65):0))*t;
     // Doors are reached from their front, not through a side or rear wall.
-    if(b&&(player.y<(b.y+(b.height??1)-.05)*t||Math.abs(player.x-x)>t*.93))continue;
+    if(approach&&!approach.allowed)continue;
     const d=interactionScore(player,x,y,b?t*1.05:wall?t*1.35:t*.95,t*.15);
     if(d<distance){nearest=portal;distance=d;}
   }
