@@ -1,14 +1,13 @@
-import {planEscapeLadders} from "./escape-ladders.js";
+import {ESCAPE_LADDERS,planEscapeLadders} from "./escape-ladders.js";
 import {willowfinHeadwaterWater} from "./willowfin-headwaters.js";
 import {willowfinCrossingWater} from "./willowfin-crossing.js";
 import {createWaterField} from "./water-system-3d.js";
 import {createMoonmereReservoir} from "./moonmere-reservoir.js";
 import {visualElevation,groundHeight} from "./landscape-3d.js";
 import {treePlacementAllowed,pruneUnsafeTrees} from "./tree-placement.js";
-import {createRoadGrader,estateRoadLimit,inhabitedGroundGrade} from "./road-grading.js";
 import {mountainHeight,flatEstateHeight,waterfallTile,waterSurfaceRaw,riverContains,riverBedRaw,summitRoadHeight,riverProfile} from "./mountain-terrain.js";
 import {slimeApproachOffset} from "./dungeon-approach.js";
-import {heightField,boundaryTerrain} from "./elevation.js";
+import {heightField,boundaryTerrain,outdoorElevation} from "./elevation.js";
 import {estateArea,farmKey} from "./farm-land.js";
 import {cityTile} from "./northern-city.js";
 import {initializeRocks} from "./rock-system.js";
@@ -118,7 +117,7 @@ export function boundaryGround(world,x,y){
 // Membership is enforced by area access, never by generated stone barriers.
 // Retain the public function for callers; reservoir dam tiles are independent.
 export function membershipFence(x,y,player,world){return null;}
-export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0,water=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++){const terrain=biome(ax+i,ay+j)?.terrain,q=(i?fx:1-fx)*(j?fy:1-fy);if(terrain==="m")mountain+=q;if(terrain==="w")water+=q;}const h=heightField(gx,gy,mountain)*(1-water)**2;const blend=Math.max(0,Math.min(1,(Math.max(Math.abs(x-42),Math.abs(y+36))-11)/12));return 1+(h-1)*blend;}
+export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0,water=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++){const terrain=biome(ax+i,ay+j)?.terrain,q=(i?fx:1-fx)*(j?fy:1-fy);if(terrain==="m")mountain+=q;if(terrain==="w")water+=q;}return outdoorElevation(x+.5,y+.5,heightField(gx,gy,mountain),water);}
 export function globalTile(world,x,y,player){
  const fence=membershipFence(x,y,player,world);if(fence)return fence;
  const city=cityTile(x,y);if(city)return city;
@@ -133,11 +132,22 @@ export class ExpeditionWindow{
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
-  const heights=new Map(),slimeEntrance=w.portals.find(p=>p.target==="slime-dungeon"),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};w.waterfallAt=waterfallTile;w.riverContains=riverContains;w.waterSurfaceRaw=waterSurfaceRaw;w.riverBedRaw=riverBedRaw;const roadGrade=createRoadGrader((x,y)=>w.combatTerrain?.get(farmKey(x,y))??w.farmTerrain?.get(farmKey(x,y))??boundaryGround(w,x,y),elevationAtGlobal,()=>0,(x,y,h)=>estateRoadLimit(x,y,summitRoadHeight(x,y,h),estate));w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();let h=mountainHeight(x,y,elevationAtGlobal(x,y),this.baseTile(x,y));h=flatEstateHeight(x,y,h,estate);h=inhabitedGroundGrade(x,y,h,roadGrade.target,this.baseTile(x,y));for(const b of w.buildings??[]){const dx=Math.max(b.x-x,x-(b.x+(b.width??1)-1),0),dz=Math.max(b.y-y,y-(b.y+(b.height??1)-1),0),d=Math.max(dx,dz);if(d<2){const center=elevationAtGlobal(b.x+(b.width??1)/2,b.y+(b.height??1)/2),q=smooth(d/2);h=h*q+center*(1-q);}}h=flatEstateHeight(x,y,h,estate);h=roadGrade.height(x,y,h);heights.set(k,h+slimeApproachOffset(slimeEntrance,x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);const nativeTile=(x,y)=>this.baseTile(x,y,true),waterHeight=(x,y)=>visualElevation(w.elevationAt(x,y),true),openWater=(x,y)=>w.areaAt(x,y)?.terrain==="w";const bridgeWater=willowfinCrossingWater(waterHeight),headwater=w.willowfinHeadwaters?willowfinHeadwaterWater(waterHeight):null;const nativeWater=createWaterField({tile:nativeTile,centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,crossing:(x,z,s)=>{const q=bridgeWater(x,z,s);return headwater?headwater(x,z,q):q;},openWater});w.reservoir=createMoonmereReservoir(w,nativeTile,waterHeight,nativeWater);w.waterModel=createWaterField({tile:(x,y)=>this.baseTile(x,y),centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,reservoir:w.reservoir?.sample,baseOrdinary:nativeWater.ordinary,openWater});
+  const heights=new Map(),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};
+  w.waterfallAt=waterfallTile;w.riverContains=riverContains;w.waterSurfaceRaw=waterSurfaceRaw;w.riverBedRaw=riverBedRaw;
+  // One height field for the ground and every road. Only the authored summit
+  // and farm are special. Do not grade each building or road independently.
+  w.elevationAt=(x,y)=>{
+   const k=x+","+y;if(heights.has(k))return heights.get(k);
+   let h=mountainHeight(x,y,elevationAtGlobal(x,y),this.baseTile(x,y,true));
+   const d=Math.max(estate.x0-x,x-estate.x1,estate.z0-y,y-estate.z1,0);
+   const t=Math.min(1,d/22);h=4+(h-4)*smooth(t);
+   if(heights.size>=60000)heights.clear();heights.set(k,h);return h;
+  };
+  w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);const nativeTile=(x,y)=>this.baseTile(x,y,true),waterHeight=(x,y)=>visualElevation(w.elevationAt(x,y),true),openWater=(x,y)=>w.areaAt(x,y)?.terrain==="w";const bridgeWater=willowfinCrossingWater(waterHeight),headwater=w.willowfinHeadwaters?willowfinHeadwaterWater(waterHeight):null;const nativeWater=createWaterField({tile:nativeTile,centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,crossing:(x,z,s)=>{const q=bridgeWater(x,z,s);return headwater?headwater(x,z,q):q;},openWater});w.reservoir=createMoonmereReservoir(w,nativeTile,waterHeight,nativeWater);w.waterModel=createWaterField({tile:(x,y)=>this.baseTile(x,y),centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,reservoir:w.reservoir?.sample,baseOrdinary:nativeWater.ordinary,openWater});
   clearGroveBorderTrees(w);
   pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
   // Assess the four reported regions once, not every animation frame.
-  w.escapeLadders=planEscapeLadders(w,(x,z)=>groundHeight(w,x,z),[[46.5,-2.5],[43.5,8.5],[78.5,20.5],[66.5,45.5],[67.5,58.5]]);
+  w.escapeLadders=planEscapeLadders(w,(x,z)=>groundHeight(w,x,z),[[42.5,40.5],[43.5,50.5],[66.5,50.5],[86.5,1.5],[-7.5,51.5]]);
   pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
