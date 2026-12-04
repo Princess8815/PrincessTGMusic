@@ -6,14 +6,14 @@ export function treeModel(add,kind,x,y,z){
  const palette={regular:[0x487d43,0x78a952,0x80583b],oak:[0x355e36,0x598c43,0x765039],willow:[0x638e48,0x98ba60,0x817052],pine:[0x315e4b,0x52836a,0x77583e],birch:[0x8baa4f,0xb5c975,0xe0d8c1],maple:[0xb65d37,0xe09a46,0x78523d],dark_oak:[0x294e39,0x46764a,0x503d30],blood:[0x8d354c,0xc24d62,0x543744],magic:[0x6c56a7,0x9e85db,0x59487b],axolotl:[0xc56f9f,0xefafd1,0x825a74],crystal:[0x60b6cb,0xb2e9f1,0x637e96],golden:[0xc8a23b,0xf3d878,0x946a3c]};
  const [leaf,light,bark]=palette[kind]??palette.regular;
  if(kind==="pine"){at("cylinder",bark,0,.75,0,.23,1.5,.23);for(let i=0;i<3;i++)at("cone",i===2?light:leaf,0,.95+i*.55,0,1.5-i*.35,1.15-i*.1,1.5-i*.35,a);return;}
- if(kind==="willow"){at("cylinder",bark,0,.95,0,.26,1.9,.26);at("ball",light,0,1.85,0,1.45,.58,1.45);for(let i=0;i<7;i++){const q=a+i*Math.PI*2/7,dx=Math.cos(q)*.57,dz=Math.sin(q)*.57,len=.8+n(i+8)*.45;at("ball",i%2?leaf:light,dx,1.68-len*.4,dz,.33,len,.34,q);at("ball",leaf,dx*1.08,1.35-len*.45,dz*1.08,.19,.55,.20,q);}return;}
+ if(kind==="willow"){at("cylinder",bark,0,.95,0,.26,1.9,.26);at("leaf",light,0,1.85,0,1.45,.58,1.45);for(let i=0;i<7;i++){const q=a+i*Math.PI*2/7,dx=Math.cos(q)*.57,dz=Math.sin(q)*.57,len=.8+n(i+8)*.45;at("leaf",i%2?leaf:light,dx,1.68-len*.4,dz,.33,len,.34,q);at("leaf",leaf,dx*1.08,1.35-len*.45,dz*1.08,.19,.55,.20,q);}return;}
  if(kind==="crystal"){at("cylinder",bark,0,.6,0,.26,1.2,.26);for(let i=0;i<5;i++){const q=a+i*1.26;at("rock",i%2?leaf:light,Math.cos(q)*.27,1.4+n(i+9)*.5,Math.sin(q)*.27,.38,1.05,.38,q,.18);}return;}
  if(kind==="dead"){at("cylinder",bark,0,.9,0,.23,1.8,.23);for(let i=0;i<3;i++){const q=a+i*2.1;at("cylinder",bark,Math.cos(q)*.23,1.25+i*.12,Math.sin(q)*.23,.12,.65,.12,q,.65);}return;}
- const oak=kind==="oak"||kind==="dark_oak",birch=kind==="birch",trunk=oak?1.2:birch?1.85:1.5;
- at("cylinder",bark,0,trunk/2,0,oak?.35:.21,trunk,oak?.33:.20,0,(n(4)-.5)*.12);
+ const oak=kind==="oak"||kind==="dark_oak",birch=kind==="birch",trunk=oak?1.35:birch?2.1:1.75;
+ at("branch",bark,0,trunk/2,0,oak?.38:.25,trunk,oak?.36:.24,0,(n(4)-.5)*.08);for(let i=0;i<4;i++){const q=a+i*1.57;at("branch",bark,Math.cos(q)*.15,.12,Math.sin(q)*.15,.11,.40,.13,q,1.13);}
+ for(let i=0;i<(oak?5:4);i++){const q=a+i*2.399,reach=oak?.61:.40,dy=.55+n(i+12)*.25;at("branch",bark,Math.cos(q)*reach*.55,trunk*.73+dy*.20,Math.sin(q)*reach*.55,.14,Math.hypot(reach,dy),.14,-q,Math.atan2(reach,dy));}
  if(birch)for(let i=0;i<4;i++)at("box",0x55544c,.08,.35+i*.33,.04,.12,.055,.17,a+i);
- if(oak){at("ball",leaf,0,1.45,0,1.5,.8,1.4);for(let i=0;i<4;i++){const q=a+i*1.57;at("ball",i%2?leaf:light,Math.cos(q)*.49,1.63+n(i+10)*.2,Math.sin(q)*.49,.93,.68,.88);}}
- else {at("ball",leaf,0,trunk+.1,0,.99,.99,.94);at("ball",light,Math.cos(a)*.28,trunk+.36,Math.sin(a)*.28,.74,.76,.73);at("ball",leaf,-Math.sin(a)*.31,trunk-.13,Math.cos(a)*.31,.64,.61,.68);}
+ const crown=oak?1.65:trunk+.12,spread=oak?.70:.46;at("leaf",leaf,0,crown,0,oak?1.45:.95,.87,oak?1.38:.96,a);for(let i=0;i<(oak?11:8);i++){const q=a+i*2.399,rad=spread*(.45+n(i+20)*.65),dy=(n(i+40)-.5)*.75,scale=.44+n(i+60)*.32;at("leaf",i%3===0?light:leaf,Math.cos(q)*rad,crown+dy,Math.sin(q)*rad,scale,scale*(.75+n(i+80)*.35),scale*.92,q,n(i+90)*.6);}
 }
 export function sceneryModel(add,kind,x,y,z,seed=0){
  const a=visualNoise(x,z,seed)*6.283,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);

@@ -1,3 +1,4 @@
+import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry} from "./landscape-3d.js";
 import {treeModel,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js";
 import {farmTargets,cropDefs} from "./farming.js";
@@ -58,54 +59,68 @@ export class WorldView extends WorldRenderer{
 }
 export class ThreeWorld{
  constructor(T,canvas,onLost){
-  this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
+  this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
   this.perspective=new T.PerspectiveCamera(65,1,.05,80);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
-  this.ambient=new T.HemisphereLight(0xe9f7ff,0x72745e,2.1);this.sun=new T.DirectionalLight(0xffefce,2);this.sun.position.set(-8,13,5);this.scene.add(this.ambient,this.sun);
+  this.ambient=new T.HemisphereLight(0xe9f7ff,0x72745e,2.1);this.sun=new T.DirectionalLight(0xffefce,2);this.sun.position.set(-8,13,5);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);Object.assign(this.sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.5,far:48});this.sun.shadow.camera.updateProjectionMatrix();this.sun.shadow.bias=-.0004;this.sun.shadow.normalBias=.025;this.scene.add(this.ambient,this.sun,this.sun.target);
   this.staticRoot=new T.Group();this.dynamicRoot=new T.Group();this.scene.add(this.staticRoot,this.dynamicRoot);
-  this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,10,8),rock:new T.IcosahedronGeometry(.5,0),cone:new T.ConeGeometry(.5,1,7),cylinder:new T.CylinderGeometry(.5,.5,1,8),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
-  this.materials=new Map();this.labels=new Map();this.entities=new Map();this.tmp=new T.Object3D();this.tint=new T.Color();this.batchMaterial=new T.MeshLambertMaterial({color:0xffffff});this.floorMarkMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});this.batches=new Map();
+  this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),rock:new T.IcosahedronGeometry(.5,1),leaf:new T.IcosahedronGeometry(.5,1),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
+  this.materials=new Map();this.labels=new Map();this.entities=new Map();this.tmp=new T.Object3D();this.tint=new T.Color();this.surface=surfaceMaterials(T);this.batchMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:.84});this.floorMarkMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});this.batches=new Map();
   this.hand=new T.Group();this.perspective.add(this.hand);this.scene.add(this.perspective);this.hand.visible=false;this.weatherPositions=new Float32Array(300*3);const bg=new T.BufferGeometry();bg.setAttribute("position",new T.BufferAttribute(this.weatherPositions,3));this.rain=new T.Points(bg,new T.PointsMaterial({color:0xcdeeff,size:.035,transparent:true,opacity:.8}));this.rain.frustumCulled=false;this.rain.visible=false;this.scene.add(this.rain);
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.hide();this.dom.remove();this.clearStatic();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();this.batchMaterial.dispose();this.floorMarkMaterial.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
- material(c){if(!this.materials.has(c))this.materials.set(c,new this.T.MeshLambertMaterial({color:c}));return this.materials.get(c);}
- piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0){const m=new this.T.Mesh(this.geo[type],this.material(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);group.add(m);return m;}
+ dispose(){this.hide();this.dom.remove();this.clearStatic();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();this.batchMaterial.dispose();this.floorMarkMaterial.dispose();for(const key of ["ground","water","foliage","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ material(c){if(!this.materials.has(c))this.materials.set(c,new this.T.MeshStandardMaterial({color:c,roughness:.66}));return this.materials.get(c);}
+ piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0){const m=new this.T.Mesh(this.geo[type],this.material(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx]);}
- clearStatic(){for(const m of [...this.staticRoot.children]){this.staticRoot.remove(m);m.dispose?.();}}
- flush(){this.clearStatic();for(const [type,rows] of this.batches){const T=this.T,m=new T.InstancedMesh(this.geo[type],["ring","circle"].includes(type)?this.floorMarkMaterial:this.batchMaterial,rows.length);for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();this.staticRoot.add(m);}this.batches.clear();}
+ clearStatic(){for(const m of [...this.staticRoot.children]){this.staticRoot.remove(m);if(m.userData.ownedGeometry)m.geometry.dispose();m.dispose?.();}}
+ flush(){this.clearStatic();for(const [type,rows] of this.batches){const T=this.T,foliage=type==="leaf"||type==="grass",mark=["ring","circle"].includes(type),m=new T.InstancedMesh(this.geo[type],mark?this.floorMarkMaterial:foliage?this.surface.foliage:this.batchMaterial,rows.length);m.castShadow=!mark&&type!=="grass";m.receiveShadow=!mark;for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();this.staticRoot.add(m);}this.batches.clear();}
  tile(w,x,z){return w.visualTile?.(x,z)??w.tiles?.[z]?.[x];}
- height(w,x,z){return clamp((w.elevationAt?.(Math.floor(x),Math.floor(z))??w.elevation??0)*.16,-.3,6);}
+ rawHeight(w,x,z){return clamp((w.elevationAt?.(x,z)??w.elevation??0)*.16,-.3,6);}
+ height(w,x,z){return smoothHeight((a,b)=>this.rawHeight(w,a,b),x,z);}
+ terrain(w,px,pz,r){const T=this.T,cache=new Map(),tile=(x,z)=>{const k=x+","+z;if(!cache.has(k))cache.set(k,this.tile(w,x,z));return cache.get(k);},groundColor=(x,z)=>{let t=tile(x,z);if(w.treeByTile?.[t]||w.rockByTile?.[t]||["T","O","S","R"].includes(t))t=w.streamGroundTile?.(x,z)??(w.mine?":":"G");return t==="W"||t==="B"?0x877c5b:colors[t]??(w.dungeon?0x77796c:0x7fa76d);},palette=new Map(),rgb=c=>{if(!palette.has(c)){const q=new T.Color(c);palette.set(c,[q.r,q.g,q.b]);}return palette.get(c);},shade=(x,z)=>{const out=[0,0,0];for(const [a,b,q] of blendWeights(x,z)){const c=rgb(groundColor(a,b));for(let i=0;i<3;i++)out[i]+=c[i]*q;}const n=.88+.19*landscapeNoise(x*.5,z*.5)+.07*landscapeNoise(x*2,z*2);return out.map(c=>c*n);},waterShade=(x,z)=>{const near=blendWeights(x,z).reduce((n,[a,b,q])=>n+(["W","B"].includes(tile(a,b))?q:0),0),c=rgb(near<.85?0x65a9a6:0x328aab);return c.map(v=>v*(.9+.18*landscapeNoise(x*.4,z*.4)));},h=(x,z)=>this.height(w,x,z);for(const wet of [false,true]){const data=terrainData(px-r,pz-r,px+r,pz+r,tile,h,wet?waterShade:shade,wet?4:3,wet);if(!data.indices.length)continue;const mesh=new T.Mesh(createSurfaceGeometry(T,data),wet?this.surface.water:this.surface.ground);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;this.staticRoot.add(mesh);}}
  tree(x,y,z,kind="regular"){treeModel((...args)=>this.add(...args),kind,x,y,z);}
  scenery(kind,x,y,z,seed=0){sceneryModel((...args)=>this.add(...args),kind,x,y,z,seed);}
  armor(group,gear,first=false){armorModel((...args)=>this.piece(group,...args),gear,first);}
- building(x,y,z,w,d,wall=0xe1c5a3,roof=0xa66561,completed=true,floors=1){const h=completed?1.7+(floors-1)*.95:.65;
+ building(x,y,z,w,d,wall=0xe1c5a3,roof=0xa66561,completed=true,floors=1){
+  const h=completed?1.9+(floors-1)*1.12:.65;
   this.add("box",wall,x,y+h/2,z,w*.96,h,d*.96);
   if(!completed){for(const a of [-1,1])for(const b of [-1,1])this.add("box",0x96744e,x+a*w*.44,y+.6,z+b*d*.44,.10,1.2,.10);return;}
-  this.add("roof",roof,x,y+h+.5,z,w,1.03,d);
-  this.add("box",0x73533d,x,y+.48,z+d*.485,.42,.96,.08);
-  for(let floor=0;floor<floors;floor++)for(const sign of [-1,1]){this.add("box",0x825f47,x+sign*w*.29,y+1+floor*.95,z+d*.486,.51,.55,.07);this.add("box",0x9cd4e3,x+sign*w*.29,y+1+floor*.95,z+d*.53,.38,.39,.045);}
+  const wood=0x79563f,trim=0xc5a27b,stone=0x929087,front=z+d*.49,back=z-d*.49;
+  this.add("box",stone,x,y+.12,z,w*.99,.24,d*.99);
+  for(const s of [-1,1])for(const q of [-1,1])this.add("box",wood,x+s*w*.47,y+h*.52,z+q*d*.47,.14,h*.98,.14);
+  for(let level=0;level<floors;level++){const yy=y+.25+level*1.12;for(const q of [-1,1])this.add("box",wood,x,yy,z+q*d*.485,w*.97,.085,.09);for(const q of [-1,1])this.add("box",wood,x+q*w*.485,yy,z,.09,.085,d*.97);}
+  this.add("box",wood,x,y+h-.03,z,w*1.03,.12,d*1.03);
+  const rise=Math.min(1.2,Math.max(.5,d*.32)),run=d*.55,slope=Math.atan2(rise,run),len=Math.hypot(rise,run);
+  for(const s of [-1,1]){this.add("box",roof,x,y+h+rise/2,z+s*run/2,w*1.08,.12,len,0,0,s*slope);for(let i=0;i<Math.min(12,Math.ceil(w/.5));i++){const xx=x-w*.51+(i+.5)*w*1.02/Math.min(12,Math.ceil(w/.5));this.add("box",0x8f5249,xx,y+h+rise/2+.075,z+s*run/2,.025,.025,len*.95,0,0,s*slope);}for(let i=1;i<5;i++){const f=i/5;this.add("box",roof,x,y+h+rise*(1-f)+.055,z+s*run*f,w*1.08,.045,.10,0,0,s*slope);}}
+  this.add("box",roof,x,y+h+rise+.08,z,w*1.12,.16,.18);this.add("roof",wall,x,y+h+rise*.38,z,w*.93,rise*.76,d*.94);
+  if(w>2){const cx=x+w*.30;this.add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);this.add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
+  const doorW=Math.min(.64,w*.34),doorH=Math.min(1.12,h*.65);
+  this.add("box",wood,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);this.add("box",0x946741,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)this.add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);this.add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);this.add("box",stone,x,y+.04,front+.13,doorW+.27,.08,.28);
+  const window=(xx,yy,zz,side)=>{this.add("box",wood,xx,yy,zz,.53,.56,.10,side);this.add("box",0x91b9c6,xx+Math.sin(side)*.064,yy,zz+Math.cos(side)*.064,.42,.44,.035,side);this.add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.045,.46,.035,side);this.add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.44,.045,.035,side);this.add("box",wood,xx+Math.sin(side)*.11,yy-.29,zz+Math.cos(side)*.11,.61,.07,.17,side);};
+  if(w>1.6)for(let level=0;level<floors;level++)for(const s of [-1,1]){window(x+s*w*.29,y+1+level*1.12,front,0);window(x+s*w*.29,y+1+level*1.12,back,Math.PI);}
+  if(d>1.5)for(const s of [-1,1])window(x+s*w*.49,y+1,z,s*Math.PI/2);
  }
+
  buildTiles(w,p,now,mode){
-  const px=Math.floor(p.x/w.tileSize),pz=Math.floor(p.y/w.tileSize),r=mode==="top"?19:15;
+  const px=Math.floor(p.x/w.tileSize),pz=Math.floor(p.y/w.tileSize),r=mode==="top"?19:21;
   // A bounded local visual window, never an atlas-sized scene.
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
    const t=this.tile(w,x,z);if(t===undefined||t===null)continue;const y=this.height(w,x,z),xx=x+.5,zz=z+.5,tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
-   const base=colors[under]??(w.dungeon?0x77796c:0x7fa76d),hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
-   this.tint.set(base).multiplyScalar(.94+hash*.006);const ground=this.tint.getHex();
-   this.add("box",ground,xx,y-.15,zz,1,.3,1);
+   const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t]);}
    else if(rock||t==="R"){this.add("rock",0x969b9c,xx,y+.31,zz,.82,.68,.79,hash*.33);const ore={tin:0xc4c9ce,copper:0xc17b4d,iron:0x6c7482,coal:0x35383d,silver:0xdce3ea,gold:0xe8bb52};if(ore[rock?.id])for(let i=0;i<3;i++)this.add("rock",ore[rock.id],xx+(i-1)*.19,y+.37+i*.045,zz+.24,.19,.19,.16,hash); }
    else if(t==="#")this.add("box",w.hedgeMaze?0x3c6f43:0x766e64,xx,y+.70,zz,1,1.4,1);
    else if(t==="^")this.add("rock",0x89908c,xx,y+.83,zz,1.6,1.8,1.6,hash*.3);
    else if(t==="|"||t==="!"){this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
    else if(t==="B"){for(let i=0;i<4;i++)this.add("box",0xb78b52,xx,y+.025,zz-.375+i*.25,.96,.08,.21);}
-   else if(t==="L"){for(let i=0;i<3;i++)this.add("cone",0x558847,xx+(i-1)*.18,y+.10,zz,.13,.26,.13,hash);}
+   else if(t==="L"){for(let i=0;i<4;i++)this.add("grass",0x668d43,xx+(i%2-.5)*.36,y,zz+(Math.floor(i/2)-.5)*.35,1.2,1.4,1.2,hash+i); }
    else if(t==="H"){this.building(xx,y,zz,.98,.98);}
    const plot=w.farmPlots?.[x+","+z];if(!plot&&!tree&&!rock&&w.id==="outside"&&["G","L","%"].includes(t)&&!w.areaAt?.(x,z)?.farm&&!(w.farmOrigin&&Math.abs(x-w.farmOrigin.x)<50&&Math.abs(z-w.farmOrigin.y)<50)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)&&!w.estateObjects?.some(b=>x>=b.x&&x<b.x+b.w&&z>=b.y&&z<b.y+b.h)&&!w.objects?.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===z)&&!w.portals?.some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)){const n=visualNoise(x,z,25);if(n<.024)this.scenery("flowers",xx,y,zz,hash);else if(n<.042)this.scenery("bush",xx,y,zz,hash);else if(n<.055)this.scenery("mushrooms",xx,y,zz,hash);else if(n<.068)this.scenery("pebbles",xx,y,zz,hash);}
+   if(!plot&&!tree&&!rock&&t==="G"&&w.id==="outside"&&visualNoise(x,z,29)<.25&&!w.farmTerrain?.has(x+","+z)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)){for(let i=0;i<2;i++){const a=visualNoise(x,z,30+i),b=visualNoise(x,z,32+i);this.add("grass",i?0x76984b:0x577d39,x+.15+a*.7,this.height(w,x+.15+a*.7,z+.15+b*.7),z+.15+b*.7,.65,.65,.65,hash+i);}}
    if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1),h=.12+growth*.40;this.add("cylinder",0x4e813a,xx,y+h/2,zz,.055,h,.055);this.add("ball",plot.dead?0x806044:growth>=1?0xe6ac4f:0x76ad52,xx,y+h,zz,.20+growth*.22,.18+growth*.20,.20+growth*.22);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
@@ -131,7 +146,7 @@ export class ThreeWorld{
   }
   for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(near(x,z))this.add("ring",0xffdf87,x,this.height(w,x,z)+.06,z,.72,.72,1,0,0,-Math.PI/2);}
   for(const f of farmTargets(w,p))if(near(f.x,f.y))this.add("ring",0x9bff9e,f.x+.5,this.height(w,f.x,f.y)+.075,f.y+.5,.9,.9,1,0,0,-Math.PI/2);
-  this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.lastFacing=p.facing;this.lastTool=p.tool?.toolType;
+  this.flush();this.terrain(w,px,pz,r);this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.lastFacing=p.facing;this.lastTool=p.tool?.toolType;
  }
  axolotl(group,a={}){const skin=color(a.skin,0xe991b4),belly=color(a.belly,0xffe0e4),gill=color(a.gills,0xc8588a),eye=color(a.eyeColor,0x233244);
   this.piece(group,"ball",skin,0,.41,0,.46,.58,.39);this.piece(group,"ball",belly,0,.38,.14,.30,.42,.16);this.piece(group,"ball",skin,0,.77,.03,.68,.45,.51);
@@ -152,7 +167,7 @@ export class ThreeWorld{
   if(type==="enemy"){if(!e.bar){const bar=new this.T.Mesh(this.geo.box,this.material(0xe05957));bar.position.set(0,1.12,0);e.g.add(bar);e.bar=bar;}e.bar.scale.set(clamp(hp,0,1)*.66,.065,.065);}
   return e.g;
  }
- updateTool(player,tool,q,time,working,mode,appearance){const id=tool?.id??tool?.toolType??tool?.name??"",first=mode==="first";const key=id+":"+first+":"+(appearance?.skin??"")+":"+ (appearance?.gear?.gloves?.id??"");if(this.toolStamp!==key||this.toolParent!==player){if(this.toolModel)this.toolModel.removeFromParent();this.hand.clear();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player).add(group);const skin=color(appearance?.skin,0xe991b4);if(first){this.piece(group,"ball",skin,0,-.12,.06,.20,.28,.18);this.armor(group,appearance?.gear,true);}if(id){const type=String(tool.toolType??tool.name??id).toLowerCase();this.piece(group,"cylinder",0x8c6341,0,.06,0,.055,.36,.055);if(/sword|dagger|blade/.test(type)){this.piece(group,"box",0xbacbd2,0,.36,0,.105,.36,.055);this.piece(group,"box",0xd4b16b,0,.20,0,.22,.06,.07);}else if(/watering/.test(type)){this.piece(group,"box",0x6da8bd,.07,.18,0,.25,.22,.20);this.piece(group,"cylinder",0x6da8bd,.22,.24,0,.07,.24,.07,0,-.8);}else this.piece(group,"box",/pick|axe|hoe/.test(type)?0xaab4b9:0xc6a879,.07,.22,0,.24,.12,.095);}}
+ updateTool(player,tool,q,time,working,mode,appearance){const id=tool?.id??tool?.toolType??tool?.name??"",first=mode==="first";const key=id+":"+first+":"+(appearance?.skin??"")+":"+ (appearance?.gear?.gloves?.id??"");if(this.toolStamp!==key||this.toolParent!==player){if(this.toolModel)this.toolModel.removeFromParent();this.hand.clear();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player).add(group);const skin=color(appearance?.skin,0xe991b4);if(first){this.piece(group,"ball",skin,0,-.12,.06,.20,.28,.18);this.armor(group,appearance?.gear,true);}if(id){const type=String(tool.toolType??tool.name??id).toLowerCase();this.piece(group,"cylinder",0x8c6341,0,.06,0,.055,.36,.055);if(/sword|dagger|blade/.test(type)){this.piece(group,"box",0xbacbd2,0,.36,0,.105,.36,.055);this.piece(group,"box",0xd4b16b,0,.20,0,.22,.06,.07);}else if(/watering/.test(type)){this.piece(group,"ball",0x6da8bd,.07,.18,0,.28,.24,.23);this.piece(group,"cylinder",0x426f81,.07,.32,0,.13,.045,.13);this.piece(group,"cylinder",0x6da8bd,.23,.23,0,.075,.28,.075,0,-1.02);this.piece(group,"cylinder",0xa1c5ce,.35,.30,0,.13,.045,.13,0,-1.02);this.piece(group,"ring",0x5c8796,-.045,.22,.005,.26,.27,.10);}else this.piece(group,"box",/pick|axe|hoe/.test(type)?0xaab4b9:0xc6a879,.07,.22,0,.24,.12,.095);}}
   const shieldId=appearance?.gear?.offhand?.id??"";if(this.firstShieldId!==shieldId){this.firstShield?.removeFromParent();this.firstShield=null;this.firstShieldId=shieldId;if(shieldId){const shield=new this.T.Group();this.armor(shield,{offhand:appearance.gear.offhand});shield.position.set(.02,-.72,-1.08);shield.rotation.y=Math.PI;shield.position.x=-.85;this.firstShield=shield;}}if(first&&this.firstShield&&this.firstShield.parent!==this.hand)this.hand.add(this.firstShield);if(this.firstShield)this.firstShield.visible=first;
   this.hand.visible=first;const model=this.toolModel;model.position.set(first?.37:.32,first?-.35:.43,first?-.75:.22);model.rotation.set((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0),0,-.45);model.visible=first||!!id;}
  removeEntity(e){this.dynamicRoot.remove(e.g);if(e.label){e.label.material.map.dispose();e.label.material.dispose();}}
@@ -181,9 +196,9 @@ export class ThreeWorld{
   else camera.aspect=aspect;
   camera.updateProjectionMatrix();camera.position.set(...pose.position);
   if(mode==="third"){const a=new T.Vector3(px,py+.85,pz),b=camera.position.clone();for(let i=1;i<=15;i++){const q=i/15,v=a.clone().lerp(b,q),tile=this.tile(w,Math.floor(v.x),Math.floor(v.z));if(v.y<this.height(w,v.x,v.z)+.45||TERRAIN[tile]?.solid&&tile!=="W"&&v.y<this.height(w,v.x,v.z)+1.5){camera.position.copy(a.clone().lerp(b,Math.max(.16,(i-1)/15)));break;}}}
-  camera.lookAt(...pose.target);this.scene.fog.near=mode==="top"?18:8;this.scene.fog.far=mode==="top"?42:19;
+  camera.lookAt(...pose.target);this.scene.fog.near=mode==="top"?22:12;this.scene.fog.far=mode==="top"?42:24;
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
-  const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.75+day*1.3:1.4;this.sun.intensity=outdoor?.3+day*1.65:.65;
+  const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:1.65;this.sun.intensity=outdoor?.18+day*2.1:.8;this.sun.color.set(outdoor&&day<.55?0xffc58a:0xfff1dc);this.sun.castShadow=!!outdoor;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.surface.clock.value=time;this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const wet=outdoor&&/rain|storm|snow/i.test(weather?.condition??"");this.rain.visible=wet;if(wet){for(let i=0;i<300;i++){const j=i*3;this.weatherPositions[j]=px+((i*17.31)%18)-9;this.weatherPositions[j+1]=py+((i*.73-time*5)%8+8)%8;this.weatherPositions[j+2]=pz+((i*31.43)%18)-9;}this.rain.geometry.attributes.position.needsUpdate=true;}
   this.renderer.render(this.scene,camera);
  }
