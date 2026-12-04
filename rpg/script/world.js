@@ -1,3 +1,4 @@
+import {objectBlocked} from "./world-object-collision.js";
 import {barrierBlocked} from "./landscape-assets.js";
 import {clearGroveShopSite,groveShopBlocked} from "./grove-shop-site.js";
 import {onFishingDock} from "./fishing-dock.js";
@@ -201,11 +202,7 @@ export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrain
     if ((terrain.solid&&natural===null&&!(terrainSlopes&&usesSlopeCollision(world,tileAt(world,x+dx,y+dy)))&&!(allowWater&&tileAt(world,x+dx,y+dy)==="W"))||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
   }
   const t=world.tileSize;for(let ty=Math.floor((y-radius-t*.3)/t);ty<=Math.floor((y+radius+t*.3)/t);ty++)for(let tx=Math.floor((x-radius-t*.3)/t);tx<=Math.floor((x+radius+t*.3)/t);tx++){const cx=(tx+.5)*t,cy=(ty+.5)*t,obstacle=naturalRadius(terrainAt(world,cx,cy),t);if(obstacle>0&&overlapsNatural(x,y,radius,cx,cy,obstacle)&&!(overlapsNatural(fromX,fromY,radius,cx,cy,obstacle)&&naturalExit(x,y,fromX,fromY,cx,cy)))return false;}
-  for (const object of world.objects) {
-    if (object.collected || !["sign","npc","chest"].includes(object.type)) continue;
-    const p=centerOf(world,object);
-    if (Math.abs(p.x-x)<radius+10 && Math.abs(p.y-y)<radius+10) return false;
-  }
+  if(objectBlocked(world,x/t,y/t,radius/t,fromX/t,fromY/t))return false;
   return true;
 }
 export function nearestObject(world,player,range=64) {
