@@ -3,7 +3,9 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=t=>{t=clamp(t);return 
 export const MOLE_SUMMIT={x:-17,y:53};
 export const MOLE_TRAIL=[[-13,65,12],[-13,62,15],[-18,62,20],[-18,59,23],[-11,59,30],[-11,56,33],[-17,56,39],[-17,53,42]];
 const approach=[[-14,68,9],[-14,65,11],[-13,65,12]];
-const crossRoad=[[-32,56,28],[-23,56,34],[-17,56,39],[-11,56,33],[-1,56,23],[1,56,21]];
+const westLink=[[-38,33,10],[-38,56,22],[-32,56,28]];
+const northLink=[[-14,33,10],[-14,45,22],[-13,47,30]];
+const crossRoad=[[-44,56,22],[-32,56,28],[-23,56,34],[-17,56,39],[-11,56,33],[-1,56,23],[1,56,21]];
 const northRoad=[[-13,47,30],[-13,50,33],[-15,50,35],[-15,53,39],[-17,53,42]];
 // One connected watershed: high spring lake, two cascades, plunge pool,
 // meandering outlet and existing coastal water. Heights decrease downstream.
@@ -19,10 +21,10 @@ export function waterSurfaceRaw(x,z){const r=riverProfile(x,z);return r&&r.dista
 export function riverContains(x,z){const r=riverProfile(x,z);return !!r&&r.distance<=r.width;}
 export function installSummitTerrain(w){
  w.combatTerrain??=new Map();const set=(x,z,t)=>w.combatTerrain.set(x+","+z,t);
- for(let z=47;z<=68;z++)for(let x=-32;x<=1;x++){
-  const p=trailProfile(x,z),a=profile(approach,x,z),c=profile(crossRoad,x,z),n=profile(northRoad,x,z);
-  if(Math.min(p.distance,a.distance,c.distance,n.distance)<.81||Math.hypot(x+17,z-53)<1.45)set(x,z,"P");
-  else if(p.distance<1.55||a.distance<1.45)set(x,z,"^");
+ for(let z=33;z<=68;z++)for(let x=-45;x<=1;x++){
+  const d=Math.min(...[MOLE_TRAIL,approach,crossRoad,northRoad,westLink,northLink].map(route=>profile(route,x,z).distance));
+  if(d<1.45||Math.hypot(x+17,z-53)<2.1)set(x,z,"P");
+  else if(d<2.5)set(x,z,"G");
  }
  // Keep river out of the summit trail, and join it to the existing sea.
  for(let z=43;z<=56;z++)for(let x=-11;x<=7;x++)if(waterfallTile(x,z))set(x,z,"W");
@@ -52,3 +54,7 @@ export function slimeJiggle(time,phase=0,moving=false,airborne=false){
 }
 
 export function authoredRoadWeight(x,z){if(x<-39||x>8||z<39||z>77)return 0;const d=Math.min(trailProfile(x,z).distance,profile(approach,x,z).distance,profile(crossRoad,x,z).distance,profile(northRoad,x,z).distance);return 1-smooth((d-2)/12);}
+
+// One low-gradient highland surface for intersecting roads. The cave sits on
+// a broad shelf, rather than a needle-shaped peak disconnected from its approach.
+export function summitRoadHeight(x,z,h){const d=Math.max(0,Math.hypot(x-MOLE_SUMMIT.x,z-MOLE_SUMMIT.y)-2);return Math.max(h,28-.82*d);}
