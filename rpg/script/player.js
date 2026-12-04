@@ -1,6 +1,6 @@
 import {recoverySearch,recoveryTick,RECOVERY_COOLDOWN} from "./terrain-recovery.js";
 import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall} from "./player-motion.js";
-import {groundHeight,slopeAt} from "./landscape-3d.js";
+import {groundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {slopeMotion,uphillAllowed} from "./slope-physics.js";
 import { centerOf,canOccupy,terrainAt,tileAt,movementTerrainSpeed } from "./world.js";
 import { createStats } from "./stats.js";
@@ -14,7 +14,7 @@ export function movePlayer(player,world,keys,dt) {
   const has=(a,b)=>keys.has(a)||keys.has(b);
   let dx=Number(has("d","arrowright"))-Number(has("a","arrowleft"));
   let dy=Number(has("s","arrowdown"))-Number(has("w","arrowup"));
-  const t=world.tileSize,outdoor=world.id==="outside"&&!!world.elevationAt,ground=(x,y)=>groundHeight(world,x,y),height=(x,y)=>world.elevationAt?.(Math.floor(x/t),Math.floor(y/t))??world.elevation??0;
+  const t=world.tileSize,outdoor=world.id==="outside"&&!!world.elevationAt,ground=(x,y)=>walkHeight(world,x,y),height=(x,y)=>world.elevationAt?.(Math.floor(x/t),Math.floor(y/t))??world.elevation??0;
   player.elevation=height(player.x,player.y);player.moving=false;player.sliding=false;player.sprinting=false;syncMotionScene(player,world);
   let route=player.recoveryRoute; if(route?.scene!==world||player.jumpActive){player.recoveryRoute=null;route=null;}if(route){while(route.points.length&&Math.hypot(route.points[0].x-player.x,route.points[0].y-player.y)<2)route.points.shift();if(!route.points.length){player.recoveryRoute=null;route=null;}else{dx=route.points[0].x-player.x;dy=route.points[0].y-player.y;}}
   const length=Math.hypot(dx,dy);if(length){dx/=length;dy/=length;if(Math.abs(dx)>Math.abs(dy))player.facing=dx>0?"right":"left";else player.facing=dy>0?"down":"up";}
@@ -39,13 +39,13 @@ export function movePlayer(player,world,keys,dt) {
 export function recoverTerrainPlayer(player,world,now){
  if(world.id!=="outside"||player.jumpActive||player.mount||now<(player.recoveryAfter??0))return {status:"unavailable"};
  player.recoveryAfter=now+RECOVERY_COOLDOWN*1000;player.trappedTime=0;
- const t=world.tileSize,origin={x:player.x,y:player.y},ground=(x,y)=>groundHeight(world,x/t,y/t);
+ const t=world.tileSize,origin={x:player.x,y:player.y},ground=(x,y)=>walkHeight(world,x/t,y/t);
  const access=(x,y)=>areaAccess(world,player,x,y,player.radius)&&[-player.radius,player.radius].every(a=>[-player.radius,player.radius].every(b=>!world.accessTile||world.accessTile(Math.floor((x+a)/t),Math.floor((y+b)/t),player)));
  const occupy=(x,y)=>access(x,y)&&canOccupy(world,x,y,player.radius,{terrainSlopes:true});
  
  const originTile=[Math.floor(origin.x/t),Math.floor(origin.y/t)];
  const barrier=(x,y)=>{if(!access(x,y))return true;for(const a of [-player.radius,player.radius])for(const b of [-player.radius,player.radius]){const tx=Math.floor((x+a)/t),ty=Math.floor((y+b)/t),tile=tileAt(world,x+a,y+b);if(["W","|","!","#","H","F","J","b","?"].includes(tile))return true;if(world.buildings?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.width??1)&&ty<o.y+(o.height??1)))return true;if(world.estateObjects?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.w??1)&&ty<o.y+(o.h??1)))return true;if(terrainAt(world,x+a,y+b).solid&&tile!=="^"&&!terrainAt(world,x+a,y+b).treeType&&!terrainAt(world,x+a,y+b).rockType&&(tx!==originTile[0]||ty!==originTile[1]))return true;}return false;};
- const result=recoverySearch(origin,{tileSize:t,occupy,grade:(x,y)=>slopeAt((a,b)=>groundHeight(world,a,b),x/t,y/t).grade,height:ground,barrier,gradient:(x,y)=>slopeAt((a,b)=>groundHeight(world,a,b),x/t,y/t),prior:player.recoveryAnchor?.scene===world?player.recoveryAnchor.point:null});
+ const result=recoverySearch(origin,{tileSize:t,occupy,grade:(x,y)=>slopeAt((a,b)=>walkHeight(world,a,b),x/t,y/t).grade,height:ground,barrier,gradient:(x,y)=>slopeAt((a,b)=>walkHeight(world,a,b),x/t,y/t),prior:player.recoveryAnchor?.scene===world?player.recoveryAnchor.point:null});
  if(result.status==="walkable"){player.terrainHazard=false;if(result.route?.length)player.recoveryRoute={scene:world,points:result.route};}
  if(result.status==="recovered"){Object.assign(player,result.point);resetJump(player);player.recoveryAnchor=null;player.recoveryRoute=null;player.terrainHazard=false;player.needsRecovery=false;player.moving=false;player.sliding=false;player.motionX=player.x;player.motionY=player.y;}
  return result;

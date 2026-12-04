@@ -1,3 +1,4 @@
+import {exteriorLayouts,exteriorLayout,drawExteriorFoundation} from "./building-access-3d.js";
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
@@ -9,7 +10,7 @@ import {furnitureModel} from "./furniture-3d.js";
 import {shadowTexture,createContactShadow,positionContactShadow} from "./contact-shadows-3d.js";
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
 import {entranceKind,caveModel} from "./dungeon-approach.js";
-import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,slopeAt} from "./landscape-3d.js";
+import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {treeModel,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js";
 import {farmTargets,cropDefs} from "./farming.js";
@@ -164,9 +165,10 @@ export class ThreeWorld{
    if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1),h=.12+growth*.40;this.add("cylinder",0x4e813a,xx,y+h/2,zz,.055,h,.055);this.add("ball",plot.dead?0x806044:growth>=1?0xe6ac4f:0x76ad52,xx,y+h,zz,.20+growth*.22,.18+growth*.20,.20+growth*.22);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
-  for(const b of w.buildings??[]){const x=b.x+(b.width??1)/2,z=b.y+(b.height??1)/2;if(!near(x,z,8))continue;const base=this.height(w,x,z);this.building(x,base,z,b.width??1,b.height??1,0xe6c8a2,0xad6c66,true,Math.max(1,b.estateExterior?.floors??1));const label=buildingSign(b);if(label){const s=facadeSignPose(b);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height);}}
+  const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
+  for(const b of w.buildings??[]){const x=b.x+(b.width??1)/2,z=b.y+(b.height??1)/2;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z);if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));this.building(x,base,z,b.width??1,b.height??1,0xe6c8a2,0xad6c66,true,Math.max(1,b.estateExterior?.floors??1));const label=buildingSign(b);if(label){const s=facadeSignPose(b);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height);}}
   for(const o of [...(w.estateObjects??[]),...(w.modularConstructionSites??[]),...(w.expansionSites??[])]){const a=o.w??1,b=o.h??1,x=o.x+a/2,z=o.y+b/2,y=this.height(w,x,z);if(!near(x,z,8))continue;
-   if(o.building){const complete=stage(o.building)===3;if(complete&&!o.indoor)this.building(x,y,z,a,b,0xc39b72,o.building.kind==="barn"?0xaa544e:0x7e6151,true);else if(!complete){if(!o.indoor){this.add("box",0xb49870,x,y+.025,z,a*.95,.05,b*.95);if(stage(o.building)>=2)this.building(x,y,z,a,b,0xc39b72,0x7e6151,false);}constructionMaterials((...args)=>this.add(...args),o,PLANS[o.building.kind],w,(a,b)=>this.height(w,a,b));}}
+   if(o.building){const complete=stage(o.building)===3;if(complete&&!o.indoor){if(w.id==="outside")drawExteriorFoundation((...args)=>this.add(...args),exteriorLayout(w,{x:o.x,y:o.y,width:a,height:b},(a,b)=>this.height(w,a,b)),(a,b)=>this.height(w,a,b));this.building(x,y,z,a,b,0xc39b72,o.building.kind==="barn"?0xaa544e:0x7e6151,true);}else if(!complete){if(!o.indoor){this.add("box",0xb49870,x,y+.025,z,a*.95,.05,b*.95);if(stage(o.building)>=2)this.building(x,y,z,a,b,0xc39b72,0x7e6151,false);}constructionMaterials((...args)=>this.add(...args),o,PLANS[o.building.kind],w,(a,b)=>this.height(w,a,b));}}
    else{const record=o.furniture??o.fixture,def=o.furniture?FURNITURE[record?.kind]:PLANS[record?.kind];if(def)this.furniture(def.name,x,y,z,def.w,def.h,record.rotation??0);}
   }
   for(const f of w.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2,y=this.height(w,x,z);if(!near(x,z))continue;this.furniture(f.type,x,y,z,a,b,f.rotation??0);}
@@ -185,7 +187,7 @@ export class ThreeWorld{
    else if(o.item){this.add("rock",0xeedb9b,x,y+.14,z,.26,.27,.26);}
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
   }
-  for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);this.add("ring",kind?0xffc46c:0xffdf87,x,y+.065,z,.72,.72,1,0,0,-Math.PI/2);}
+  for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
   this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
  }
  axolotl(group,a={}){return buildRig(this.T,group,(...args)=>this.piece(...args),{...a,skin:color(a.skin,0xe991b4),belly:color(a.belly,0xffe0e4),gill:color(a.gills,0xc8588a),eye:color(a.eyeColor,0x233244),accessory:color(a.accessoryColor,0xe6b859)},armorModel);}
@@ -221,7 +223,7 @@ export class ThreeWorld{
  removeEntity(e){this.dynamicRoot.remove(e.g);if(e.shadow){this.shadowRoot.remove(e.shadow);e.shadow.geometry.dispose();e.shadow.material.dispose();}if(e.label){e.label.material.map.dispose();e.label.material.dispose();}}
  updateEntities(w,p,time,combatTime,mode){
   for(const e of this.entities.values())e.used=false;const t=w.tileSize,px=p.x/t,pz=p.y/t,near=(x,z)=>Math.abs(x-px)<20&&Math.abs(z-pz)<20;
-  const place=(g,x,z,bob=0)=>{g.position.set(x,this.height(w,x,z)+bob,z);const s=g.userData.contactShadow;if(s)positionContactShadow(s,x,z,(a,b)=>this.height(w,a,b),bob,g.userData.shadowBoss,g.userData.shadowMounted);};
+  const place=(g,x,z,bob=0)=>{g.position.set(x,walkHeight(w,x,z)+bob,z);const s=g.userData.contactShadow;if(s)positionContactShadow(s,x,z,(a,b)=>walkHeight(w,a,b),bob,g.userData.shadowBoss,g.userData.shadowMounted);};
   const gear=equippedVisuals(p.equipment),player=this.entity("player","axolotl",{...p.character,mount:!!p.mount,gear}),attack=p.attackAnim,q=attack?clamp((time-attack.start)/.38,0,1):1,lunge=attack&&!attack.ranged&&q<1?Math.sin(q*Math.PI)*.18:0;place(player,px+(attack?Math.cos(attack.angle)*lunge:0),pz+(attack?Math.sin(attack.angle)*lunge:0),p.jumpHeight??0);player.visible=mode!=="first";
   const gather=p.gatherAnim&&time-p.gatherAnim.start<.45?p.gatherAnim:null,gatherQ=gather?clamp((time-gather.start)/.45,0,1):1,tool=q<1?attack.tool:gather?gather.tool:p.estateHammer?{id:"construction_hammer",toolType:"hammer"}:p.tool,actionQ=Math.min(q,gatherQ),pose=this.animateCharacter(player,px,pz,time,p.moving&&!p.jumpActive,p.walkTime,p.working,actionQ,!!tool,!!p.mount,p.facing);this.updateTool(player,tool,actionQ,time,p.working,mode,{...p.character,gear},pose);this.updateSelectedSupply(player,p.selectedSupply,mode,gear,pose,{...p.character,gear});
   for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){const g=this.entity("npc:"+o.id,"axolotl",o,o.name??"");place(g,x,z);this.animateCharacter(g,x,z,time,undefined,null,false,1,false,false,o.facing);}else if(o.monsterLoot){const g=this.entity("loot:"+o.id,"loot",{},(w.items[o.item]?.name??"Loot")+" ×"+o.quantity);place(g,x,z,.12+Math.sin(time*3)*.07);g.rotation.y=time;}}
@@ -238,7 +240,7 @@ export class ThreeWorld{
  updateFurniturePreview(w,p){const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
   this.show();if(width<=0||height<=0)return;
-  const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=this.height(w,px,pz)+(p.mount?.28:0)+(p.jumpHeight??0);
+  const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=walkHeight(w,px,pz)+(p.mount?.28:0)+(p.jumpHeight??0);
   if(observeFrame(this.frameStats,time,quality)||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";}const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
   const anchor=nearSceneryAnchor(px,pz),r=mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;}

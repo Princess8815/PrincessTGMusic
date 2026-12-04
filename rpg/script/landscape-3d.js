@@ -1,3 +1,4 @@
+import {entranceSurface} from "./building-access-3d.js";
 // Render-only seamless terrain and animated surfaces.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t);
 export function smoothHeight(raw,x,z){const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j;return mix(mix(raw(i,j),raw(i+1,j),u),mix(raw(i,j+1),raw(i+1,j+1),u),v);}
@@ -35,6 +36,7 @@ export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=
 
 // Shared continuous ground surface for camera, terrain, and movement.
 export function groundHeight(world,x,z){const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);const old=visualElevation(world.riverBedRaw?.(x-.5,z-.5,raw)??raw,world.id==="outside");return world.waterModel?.bed(x,z,old)??old;}
+export function walkHeight(world,x,z){return entranceSurface(world,x,z,(a,b)=>groundHeight(world,a,b));}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
 export const ELEVATION_SCALE=.44;

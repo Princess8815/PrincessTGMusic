@@ -1,0 +1,84 @@
+// Shared, tile-coordinate exterior entrance geometry. Ground meshes remain
+// unchanged; the walking surface follows the staircase/porch above them.
+const mix=(a,b,t)=>a+(b-a)*t,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const caches=new WeakMap();
+export function exteriorDoor(world,b){
+ const x=b.x+(b.width??1)/2,z=b.y+(b.height??1);
+ return (world.portals??[]).find(p=>!p.estatePortal&&Math.abs(p.x+.5-x)<.65&&Math.abs(p.y-z)<.51)??null;
+}
+export function doorBuilding(world,portal){
+ if(world.id!=="outside")return null;
+ return (world.buildings??[]).find(b=>exteriorDoor(world,b)===portal)??null;
+}
+export function exteriorLayout(world,b,ground){
+ const width=b.width??1,depth=b.height??1,x=b.x+width/2,z=b.y+depth/2,front=b.y+depth,base=ground(x,z),door=exteriorDoor(world,b);
+ const supports=[];
+ for(const dx of width>=4?[-.42,0,.42]:[-.42,.42])for(const dz of [-.40,.40]){
+  const a=x+dx*width,c=z+dz*depth,bottom=ground(a,c)-.08;
+  if(base-bottom>.12)supports.push({x:a,z:c,bottom,top:base+.10});
+ }
+ if(!door)return {x,z,base,supports,door:null};
+ const half=Math.min(.78,Math.max(.48,width*.23)),landingStart=front-.04,landingEnd=front+.68;
+ // Search a bounded, straight approach on the authored entrance side.
+ // Use a walkable grade and do not extend across water, walls or other buildings.
+ let end=landingEnd+.45,endHeight=ground(x,end),found=false;
+ const clear=(a,c)=>{const t=world.visualTile?.(Math.floor(a),Math.floor(c))??world.tiles?.[Math.floor(c)]?.[Math.floor(a)];return !["W","#","H","F","|","!","J","b"].includes(t)&&!(world.buildings??[]).some(o=>o!==b&&a>=o.x&&a<o.x+(o.width??1)&&c>=o.y&&c<o.y+(o.height??1));};
+ for(let run=.45;run<=5.01;run+=.25){
+  const next=landingEnd+run;
+  if(![x-half*.65,x,x+half*.65].every(a=>clear(a,next)))break;
+  const y=ground(x,next);end=next;endHeight=y;
+  if(Math.abs(base-y)/run<=.58){found=true;break;}
+ }
+ // If terrain cannot support a long staircase, a short porch remains;
+ // keep the structure within the existing walkable access corridor.
+ const rise=base-endHeight,run=end-landingEnd,stairs=found&&rise>.10;
+ const raised=Math.max(base-ground(x,landingEnd),base-ground(x,front+.1))>.10;
+ if(!raised&&!stairs)return {x,z,base,supports,door,porch:null};
+ return {x,z,base,supports,door,porch:{x,half,front:landingStart,landingEnd,end:stairs?end:landingEnd,base,endHeight:stairs?endHeight:base,stairs,steps:stairs?Math.max(2,Math.ceil(rise/.15)):0}};
+}
+export function exteriorLayouts(world,ground){
+ if(world.id!=="outside")return [];
+ const old=caches.get(world),buildings=world.buildings,portals=world.portals;
+ const stamp=(buildings??[]).map(b=>[b.x,b.y,b.width,b.height].join(",")).join(";");
+ if(old&&old.buildings===buildings&&old.portals===portals&&old.tiles===world.tiles&&old.elevation===world.elevationAt&&old.stamp===stamp)return old.layouts;
+ const layouts=(buildings??[]).map(b=>({building:b,...exteriorLayout(world,b,ground)}));
+ caches.set(world,{buildings,portals,tiles:world.tiles,elevation:world.elevationAt,stamp,layouts});return layouts;
+}
+export function entranceSurface(world,x,z,ground){
+ if(world.id!=="outside")return ground(x,z);
+ const h=ground(x,z);
+ // Fast rejection before computing/caching plans for a scene.
+ if(!(world.buildings??[]).some(b=>Math.abs(x-(b.x+(b.width??1)/2))<=1.05&&z>=b.y+(b.height??1)-.06&&z<=b.y+(b.height??1)+6))return h;
+ for(const layout of exteriorLayouts(world,ground)){
+  const p=layout.porch;if(!p||Math.abs(x-p.x)>p.half||z<p.front||z>p.end)continue;
+  const y=z<=p.landingEnd?p.base:mix(p.base,p.endHeight,clamp((z-p.landingEnd)/(p.end-p.landingEnd)));
+  return Math.max(h,y);
+ }
+ return h;
+}
+export function drawExteriorFoundation(add,layout,ground){
+ const stone=0x77766e,wood=0x79563f,plank=0xa88056;
+ const post=(x,z,top,thick=.19)=>{const bottom=ground(x,z)-.09;if(top-bottom>.10){add("box",stone,x,bottom+.12,z,thick*1.45,.24,thick*1.45);add("box",wood,x,(bottom+top)/2,z,thick,top-bottom,thick);}};
+ for(const s of layout.supports){post(s.x,s.z,s.top,.28);}
+ const p=layout.porch;if(!p)return;
+ const depth=p.landingEnd-p.front,mid=(p.front+p.landingEnd)/2;
+ add("box",wood,p.x,p.base-.10,mid,p.half*2+.10,.19,depth+.08);
+ const boards=Math.ceil(depth/.16);for(let i=0;i<boards;i++)add("box",plank,p.x,p.base-.025,p.front+(i+.5)*depth/boards,p.half*2,.05,depth/boards-.012);
+ for(const side of [-1,1]){
+  const x=p.x+side*(p.half-.055);
+  for(const z of [p.front+.12,p.landingEnd-.07]){post(x,z,p.base,.15);add("box",wood,x,p.base+.32,z,.10,.68,.10);}
+  add("box",wood,x,p.base+.60,mid,.105,.10,depth);
+ }
+ if(!p.stairs)return;
+ const run=p.end-p.landingEnd,step=run/p.steps;
+ for(let i=0;i<p.steps;i++){
+  const a=p.landingEnd+i*step,b=a+step,z=(a+b)/2,top=mix(p.base,p.endHeight,(i+.5)/p.steps);
+  add("box",plank,p.x,top-.065,z,p.half*2,.13,step+.025);
+  for(const side of [-1,1]){const x=p.x+side*(p.half-.09);post(x,z,top-.09,.12);}
+ }
+ for(const side of [-1,1]){
+  const x=p.x+side*(p.half-.055),rise=p.base-p.endHeight,len=Math.hypot(run,rise);
+  add("box",wood,x,(p.base+p.endHeight)/2+.60,(p.landingEnd+p.end)/2,.085,.085,len,0,0,Math.atan2(rise,run));
+  add("box",wood,x,p.endHeight+.31,p.end-.05,.10,.62,.10);
+ }
+}
