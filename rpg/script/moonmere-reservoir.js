@@ -80,8 +80,8 @@ export function createMoonmereReservoir(w,rawTile,centerHeight){
   if(!q||q.distance>3.2)return h;
   if(s?.edge>=0){
    // Submerged shelf slopes up continuously toward the actual waterline.
-   const depth=Math.min(s.depth,.035+q.distance*1.4);
-   return Math.min(h,s.height-depth);
+   const bottom=Math.min(h,s.height-s.depth),rim=s.height-.035;
+   return mix(rim,bottom,smooth(s.edge/.40));
   }
   const protect=protection(x,z);if(!protect)return h;
   const level=waterLevel(q.edge.cx-.5,q.edge.cz-.5),d=q.distance;
