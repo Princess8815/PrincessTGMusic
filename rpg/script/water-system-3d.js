@@ -3,7 +3,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth
 const directions=[[1,0],[-1,0],[0,1],[0,-1]];
 export const WATER_SUBDIVISIONS=4;
 export const SEA_LEVEL=.035;
-export function createWaterField({tile,centerHeight,river=null,authored=null,reservoir=null,openWater=null,outdoor=true}){
+export function createWaterField({tile,centerHeight,river=null,authored=null,reservoir=null,baseOrdinary=null,openWater=null,outdoor=true}){
  const tileCache=new Map(),levels=new Map(),fieldCache=new Map(),ordinaryCache=new Map(),channelCache=new Map();const cached=(cache,fn)=>(x,z)=>{const key=x+","+z;if(cache.has(key))return cache.get(key);if(cache.size>=100000)cache.clear();const value=fn(x,z);cache.set(key,value);return value;};
  const memo=(x,z)=>{const key=x+","+z;if(tileCache.has(key))return tileCache.get(key);if(tileCache.size>90000)tileCache.clear();const t=tile(x,z),wet=(t==="W"||t==="B")&&(!authored?.(x,z)||openWater?.(x,z));tileCache.set(key,wet);return wet;};
  const basin=(x,z)=>{
@@ -41,7 +41,7 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
   if(streamLevels.size>90000)streamLevels.clear();streamLevels.set(key,h);return h;
  };
  const ordinary=cached(ordinaryCache,(x,z)=>{
-  const lake=reservoir?.(x,z);if(lake?.edge>=0)return lake;
+  const lake=reservoir?.(x,z);if(baseOrdinary)return lake??baseOrdinary(x,z);if(lake?.edge>=0)return lake;
   const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j,rows=[[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];
   let density=0,closest=null,best=Infinity;const wetRows=[];
   for(const [a,b,q] of rows)if(memo(a,b)){density+=q;wetRows.push([a,b,q]);const d=Math.hypot(x-a-.5,z-b-.5);if(d<best){best=d;closest=[a,b];}}
@@ -93,7 +93,7 @@ export function waterMeshData(x0,z0,x1,z1,field,ground,sub=WATER_SUBDIVISIONS,{l
  const triangle=tri=>{
   if(tri.every(p=>p.edge<0))return;for(const p of tri)if(!p.valid)p.bed=ground(p.x,p.z);const clipped=clip(tri,p=>p.edge),poly=horizon?clipped:clip(clipped,p=>p.y-p.bed-.018);if(poly.length<3)return;
   // Water may meet an exposed bank; don't lift a whole surface to the ground.
-  const cascade=layer!=="ordinary"&&poly.reduce((n,p)=>n+p.speed,0)/poly.length>1.1;
+  const cascade=!horizon&&poly.reduce((n,p)=>n+p.speed,0)/poly.length>1.1;
   const out=cascade?falls:indices,first=vertex(poly[0]);for(let i=1;i<poly.length-1;i++){const b=vertex(poly[i]),c=vertex(poly[i+1]);if(first!==b&&b!==c&&first!==c)out.push(first,b,c);}
  };
  for(let j=z0*sub;j<(z1+1)*sub;j++)for(let i=x0*sub;i<(x1+1)*sub;i++){if(horizon&&i/sub>=horizon.x0&&i/sub<horizon.x1+1&&j/sub>=horizon.z0&&j/sub<horizon.z1+1)continue;const a=point(i,j),b=point(i+1,j),c=point(i,j+1),d=point(i+1,j+1);triangle([a,c,b]);triangle([b,c,d]);}
