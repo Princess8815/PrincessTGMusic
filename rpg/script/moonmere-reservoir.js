@@ -46,20 +46,55 @@ export function createMoonmereReservoir(w,rawTile,centerHeight){
   const edge=density-.5,height=waterLevel(x-.5,z-.5);
   return {edge,height,depth:.32+Math.max(0,edge)*1.5,flowX:x<53?.85:0,flowZ:x<53?.52:1,speed:x<53?.7:.10,ocean:false,reservoir:true};
  };
- const ground=(x,z,h)=>{
-  if(!inBounds(x,z,1))return h;
-  const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z);
-  // Solid dam foundation rises above the water and merges with dry banks.
-  if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
-  if(s){
-   if(s.edge>=0)return Math.min(h,s.height-s.depth);
-   // Contain the water even if the original valley continues below lake level.
-   const q=1-smooth(-s.edge/.5),bank=Math.max(h,s.height+.14);
-   return mix(h,bank,q);
-  }
-  return h;
+ // Cache the actual shore, including the southern edge facing the dry valley.
+ // A one-tile lip cannot support a lake above the surrounding valley.
+ const edges=[];
+ for(const k of wet){const [x,z]=k.split(",").map(Number);for(const [dx,dz] of dirs){
+  if(isWet(x+dx,z+dz))continue;
+  const cx=x+.5+dx*.5,cz=z+.5+dz*.5;
+  edges.push({a:[cx-dz*.5,cz-dx*.5],b:[cx+dz*.5,cz+dx*.5],cx,cz,dx,dz});
+ }}
+ const shoreCache=new Map();
+ const shore=(x,z)=>{
+  if(!inBounds(x,z,4))return null;
+  const k=key(x,z);if(shoreCache.has(k))return shoreCache.get(k);
+  let distance=Infinity,edge=null;
+  for(const e of edges){if(Math.abs(x-e.cx)>4||Math.abs(z-e.cz)>4)continue;const d=segmentDistance(x,z,e.a,e.b);if(d<distance){distance=d;edge=e;}}
+  const result=edge?{distance,edge}:null;if(shoreCache.size>=50000)shoreCache.clear();shoreCache.set(k,result);return result;
  };
- return {tile,sample,ground,wet,dam,isWet,isDam,protectedTiles};
+ const protection=(x,z)=>{
+  // Feather out near authored roads and structures, without modifying them.
+  const tx=Math.floor(x),tz=Math.floor(z);if(protectedTiles.has(key(tx,tz)))return 0;
+  let d=2;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(protectedTiles.has(key(tx+i,tz+j)))d=Math.min(d,Math.hypot(x-(tx+i+.5),z-(tz+j+.5)));
+  return smooth((d-.48)/.85);
+ };
+ const cliffWeight=(x,z)=>{
+  if(isDam(Math.floor(x),Math.floor(z)))return 0;
+  const q=shore(x,z);if(!q||q.distance>3.2||sample(x,z)?.edge>=0)return 0;
+  return (1-smooth((q.distance-1.25)/1.95))*protection(x,z);
+ };
+ const ground=(x,z,h)=>{
+  if(!inBounds(x,z,4))return h;
+  const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z),q=shore(x,z);
+  if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
+  if(!q||q.distance>3.2)return h;
+  if(s?.edge>=0){
+   // Submerged shelf slopes up continuously toward the actual waterline.
+   const depth=Math.min(s.depth,.035+q.distance*1.4);
+   return Math.min(h,s.height-depth);
+  }
+  const protect=protection(x,z);if(!protect)return h;
+  const level=waterLevel(q.edge.cx-.5,q.edge.cz-.5),d=q.distance;
+  // Rounded crest followed by a steep, solid escarpment and a broad talus
+  // skirt. Extend the base into the existing hillside rather than creating
+  // a vertical floating shelf. Natural higher ground is left intact.
+  const ridge=level+.48+.08*Math.sin(q.edge.cx*1.8+q.edge.cz*1.2);
+  const crest=mix(level+.025,ridge,smooth(d/.48));
+  const fall=1-smooth((d-.52)/2.68);
+  const rock=Math.max(h,mix(h,crest,fall));
+  return mix(h,rock,protect);
+ };
+ return {tile,sample,ground,cliffWeight,wet,dam,isWet,isDam,protectedTiles};
 }
 export function reservoirDamTile(add,x,z,y){
  // Broad stone-faced retaining wall, a continuous coping cap and buttresses.
