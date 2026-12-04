@@ -77,20 +77,20 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
   return b;
  };
  const sample=(x,z)=>{const key=x+","+z;if(fieldCache.has(key))return fieldCache.get(key);if(fieldCache.size>=100000)fieldCache.clear();const value=evaluate(x,z);fieldCache.set(key,value);return value;};
- return {sample,ordinary,channel:riverSurface,bed(x,z,ground){const s=sample(x,z);if(!s)return ground;const bottom=s.height-s.depth;
-  if(s.forcedChannel)return Math.min(ground,bottom);
-  const crossing=s.bridgeCrossing??0;
+ return {sample,ordinary,channel:riverSurface,bed(x,z,ground){
+  const s=sample(x,z);if(!s)return ground;
+  // Continuous shoreline: shallow water at the exact contour, deeper
+  // toward the center; no discontinuous forced-channel cut.
+  const rim=s.height-.045;
   if(s.edge>=0){
-   const bed=Math.min(ground,bottom);
-   // A submerged shelf meets the dry bank continuously rather than
-   // exposing a vertical strip of soil immediately beside the bridge.
-   const shelf=mix(s.height-.055,bed,smooth(s.edge/.40));
-   return mix(bed,shelf,crossing);
+   const bottom=s.height-Math.max(.12,s.depth);
+   return Math.min(ground,mix(rim,bottom,smooth(s.edge/(s.headwater?.55:.40))));
   }
-  // The dry bank rises smoothly outside the water instead of following a vertical tile edge.
-  const blend=1-smooth(-s.edge/(s.stream?.65:.45)),normal=Math.min(ground,mix(ground,s.height-.06,blend));
-  const shoulder=mix(s.height-.055,ground,smooth(-s.edge/.50));
-  return mix(normal,shoulder,crossing);}};
+  const width=s.headwater?.65:.5;
+  const q=smooth(-s.edge/width);
+  return Math.min(ground,mix(rim,ground,q));
+ }};
+
 }
 // Clip the same grid triangles as the ground mesh. Share edge vertices, so
 // there are no disconnected slabs or T-junctions at curved shorelines.
