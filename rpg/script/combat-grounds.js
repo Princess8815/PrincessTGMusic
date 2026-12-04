@@ -1,3 +1,4 @@
+import {MOLE_SUMMIT,installSummitTerrain} from "./mountain-terrain.js";
 // Authored combat grounds and a deterministic, connected hedge maze.
 export const KNIGHT_ARENA="knight-arena",HEDGE_MAZE="hedge-maze";
 const key=(x,y)=>x+","+y;
@@ -13,12 +14,12 @@ function scene(w,id,name,tiles,spawn,enemySpawns){return {id,name,width:tiles[0]
 export function addCombatGrounds(w){
  // Fixed world coordinates derived from the atlas: the western road beside Willowfin (47,49)
  // and the free mountain pass at (47,50), immediately south of a cliff.
- const first={x:-5,y:34},second={x:-15,y:55};
+ const first={x:-5,y:34},second={...MOLE_SUMMIT};
  w.combatTerrain??=new Map();
  for(let dy=-3;dy<=1;dy++)for(let dx=-3;dx<=3;dx++)w.combatTerrain.set(key(first.x+dx,first.y+dy),dy===1?"P":"G");
  // Short approach to the existing westbound road, outside the settlement.
  for(let x=first.x;x<=-1;x++)w.combatTerrain.set(key(x,first.y+1),"P");
- for(let dx=-1;dx<=1;dx++)for(let dy=0;dy<=1;dy++)w.combatTerrain.set(key(second.x+dx,second.y+dy),"P");
+ installSummitTerrain(w);
  const arena=Array.from({length:25},(_,y)=>Array.from({length:31},(_,x)=>x===0||x===30||y===0||y===24||((x===10||x===20)&&y<20)?"#":"."));
  arena[24][15]="D";const spawns=[];for(const [i,tier] of ["bronze","iron","steel"].entries())for(let j=0;j<3;j++)spawns.push({id:tier+"-knight-"+j,monster:tier+"_knight",x:5+i*10,y:4+j*5});
  const a=scene(w,KNIGHT_ARENA,"Willowfin Training Academy",arena.map(r=>r.join("")),{x:15,y:22},spawns);a.combatGround=true;
