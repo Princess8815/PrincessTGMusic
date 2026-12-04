@@ -6,6 +6,8 @@ import {drawAshPile} from "./campfire.js";
 import {FISHING_DOCK,onFishingDock,drawFishingDock} from "./fishing-dock.js";
 import {SPRING,drawWillowfinSpring} from "./willowfin-headwaters.js";
 import {ESCAPE_LADDERS,drawEscapeLadder} from "./escape-ladders.js";
+import {buildingFrame,rotatedAdder} from "./asset-rotation.js";
+import {pathAt,resourceRotation,PATH_PRESETS} from "./world-assets.js";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation} from "./building-access-3d.js";
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
@@ -108,7 +110,7 @@ export class ThreeWorld{
  clearTerrain(){for(const group of [...this.terrainRoot.children])this.disposeTerrainGroup(group);this.terrainChunks.clear();this.terrainWindowKey=null;this.horizonGroup=null;}
  clearFarmMarkers(){for(const mesh of [...this.farmMarkerRoot.children]){mesh.removeFromParent();mesh.dispose?.();}this.farmMarkerKey=null;}
  updateFarmMarkers(w,p){const targets=farmTargets(w,p),key=targets.map(f=>f.x+","+f.y).join(";");if(this.markerWorld===w&&this.farmMarkerKey===key)return;this.clearFarmMarkers();this.markerWorld=w;this.farmMarkerKey=key;if(!targets.length)return;const mesh=new this.T.InstancedMesh(this.geo.ring,this.floorMarkMaterial,targets.length);for(let i=0;i<targets.length;i++){const f=targets[i],x=f.x+.5,z=f.y+.5;this.tmp.position.set(x,this.height(w,x,z)+.075,z);this.tmp.scale.set(.9,.9,1);this.tmp.rotation.set(-Math.PI/2,0,0);this.tmp.updateMatrix();mesh.setMatrixAt(i,this.tmp.matrix);mesh.setColorAt(i,this.tint.set(0x9bff9e));}mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();this.farmMarkerRoot.add(mesh);}
- flush(){this.clearStatic();for(const [type,rows] of this.batches){const T=this.T,glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",baseType=glow?type.slice(5):ceiling?"box":type,foliage=type==="leaf"||type==="grass"||type==="bush",mark=["ring","circle"].includes(type),m=new T.InstancedMesh(this.geo[baseType],glow?this.fireMaterial:mark?this.floorMarkMaterial:foliage?this.surface.foliage:this.batchMaterial,rows.length);m.castShadow=!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!glow&&!mark;for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();this.staticRoot.add(m);}this.batches.clear();}
+ flush(){this.clearStatic();for(const [type,rows] of this.batches){const T=this.T,glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",baseType=glow?type.slice(5):ceiling?"box":type,foliage=type==="leaf"||type==="grass"||type==="bush",mark=["ring","circle"].includes(type),m=new T.InstancedMesh(this.geo[baseType],glow?this.fireMaterial:mark?this.floorMarkMaterial:foliage?this.surface.foliage:this.batchMaterial,rows.length);m.castShadow=!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!glow&&!mark;for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz,"YXZ");this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();this.staticRoot.add(m);}this.batches.clear();}
  tile(w,x,z){return w.visualTile?.(x,z)??w.tiles?.[z]?.[x];}
  rawHeight(w,x,z){return visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside");}
  height(w,x,z){return groundHeight(w,x,z);}
@@ -129,37 +131,54 @@ export class ThreeWorld{
  const heightCache=new Map(),h=(x,z)=>{const key=x+","+z;if(!heightCache.has(key))heightCache.set(key,this.height(w,x,z));return heightCache.get(key);},sub=WATER_SUBDIVISIONS;
  const addSurface=(data,mat,cast=false)=>{if(!data.indices.length)return;const mesh=new T.Mesh(createSurfaceGeometry(T,data),mat);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;mesh.castShadow=cast;root.add(mesh);};
  addSurface(terrainData(x0,z0,x1,z1,tile,h,shade,sub),this.surface.ground,true);
+ // Separate, non-colliding ground decals. Every vertex follows the same
+ // terrain triangles as movement; no flat floating path blocks.
+ const paths={positions:[],colors:[],uv:[],indices:[]};
+ for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+  const path=pathAt(w,x,z);if(!path)continue;
+  const preset=PATH_PRESETS.find(p=>p.id===path.id);if(!preset)continue;
+  const base=rgb(preset.color),n=4,offset=paths.positions.length/3;
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+   const a=x+i/n,b=z+j/n,grain=landscapeNoise(a*13,b*13),u=path.rotation%2?b:a,v=path.rotation%2?a:b;
+   let factor=.86+grain*.22;
+   if(path.id==="wood"&&Math.abs(v*4-Math.round(v*4))<.08)factor*=.72;
+   if(path.id==="brick"&&(Math.abs(v*4-Math.round(v*4))<.08||Math.abs(u*2+Math.floor(v*4)*.5-Math.round(u*2+Math.floor(v*4)*.5))<.08))factor*=.76;
+   paths.positions.push(a,h(a,b)+.015,b);paths.colors.push(...base.map(c=>c*factor));paths.uv.push(a*.72,b*.72);
+  }
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=offset+j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;paths.indices.push(a,c,b,b,c,d);}
+ }
+ addSurface(paths,this.surface.ground);
  const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,this.surface.water);if(ordinary.falls.length)addSurface({...ordinary,indices:ordinary.falls},this.surface.cascade);
  const data=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"channel"});if(data.indices.length||data.falls.length){const geo=createSurfaceGeometry(T,{...data,indices:[...data.indices,...data.falls]});geo.addGroup(0,data.indices.length,0);geo.addGroup(data.indices.length,data.falls.length,1);const mesh=new T.Mesh(geo,[this.surface.water,this.surface.cascade]);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);}
  
  }
 
- tree(x,y,z,kind="regular"){treeModel((...args)=>this.add(...args),kind,x,y,z);}
+ tree(x,y,z,kind="regular",rotation=0){const f=buildingFrame({x:x-.5,y:z-.5,width:1,height:1,rotation});treeModel(rotatedAdder((...args)=>this.add(...args),f),kind,x,y,z);}
  scenery(kind,x,y,z,seed=0){sceneryModel((...args)=>this.add(...args),kind,x,y,z,seed);}
  armor(group,gear,first=false){armorModel((type,c,x,y,z,w,h,d,ry=0,rz=0,part,finish)=>this.piece(group,type,c,x,y,z,w,h,d,ry,rz,finish),gear,first);}
  furniture(name,x,y,z,w,d,rotation=0){return furnitureModel((type,c,...args)=>this.add(name==="furnace"&&[0xff6a21,0xffa13a,0xffe69a,0xc54821].includes(c)?"glow-"+type:type,c,...args),name,x,y,z,w,d,rotation);}
- building(x,y,z,w,d,wall=0xe1c5a3,roof=0xa66561,completed=true,floors=1,style=null){
+ building(x,y,z,w,d,wall=0xe1c5a3,roof=0xa66561,completed=true,floors=1,style=null,add=(...args)=>this.add(...args)){
   const h=completed?1.9+(floors-1)*1.12:.65;
-  this.add("box",wall,x,y+h/2,z,w*.96,h,d*.96);
-  if(!completed){for(const a of [-1,1])for(const b of [-1,1])this.add("box",0x96744e,x+a*w*.44,y+.6,z+b*d*.44,.10,1.2,.10);return;}
+  add("box",wall,x,y+h/2,z,w*.96,h,d*.96);
+  if(!completed){for(const a of [-1,1])for(const b of [-1,1])add("box",0x96744e,x+a*w*.44,y+.6,z+b*d*.44,.10,1.2,.10);return;}
   const wood=style?.[2]??0x79563f,trim=style?.[3]??0xc5a27b,stone=0x929087,front=z+d*.49,back=z-d*.49,kind=style?.[4];
-  this.add("box",stone,x,y+.12,z,w*.99,.24,d*.99);
-  for(const s of [-1,1])for(const q of [-1,1])this.add("box",wood,x+s*w*.47,y+h*.52,z+q*d*.47,.14,h*.98,.14);
-  for(let level=0;level<floors;level++){const yy=y+.25+level*1.12;for(const q of [-1,1])this.add("box",wood,x,yy,z+q*d*.485,w*.97,.085,.09);for(const q of [-1,1])this.add("box",wood,x+q*w*.485,yy,z,.09,.085,d*.97);}
-  this.add("box",wood,x,y+h-.03,z,w*1.03,.12,d*1.03);
+  add("box",stone,x,y+.12,z,w*.99,.24,d*.99);
+  for(const s of [-1,1])for(const q of [-1,1])add("box",wood,x+s*w*.47,y+h*.52,z+q*d*.47,.14,h*.98,.14);
+  for(let level=0;level<floors;level++){const yy=y+.25+level*1.12;for(const q of [-1,1])add("box",wood,x,yy,z+q*d*.485,w*.97,.085,.09);for(const q of [-1,1])add("box",wood,x+q*w*.485,yy,z,.09,.085,d*.97);}
+  add("box",wood,x,y+h-.03,z,w*1.03,.12,d*1.03);
   const rise=Math.min(1.5,Math.max(.35,d*(kind==="barn"?.43:kind==="industrial"?.15:kind==="mill"?.22:.32))),run=d*.55,slope=Math.atan2(rise,run),len=Math.hypot(rise,run);
-  if(kind==="bank"||kind==="showroom"||kind==="academy"){this.add("box",roof,x,y+h+.08,z,w*1.08,.20,d*1.10);for(const s of [-1,1]){this.add("box",wood,x,y+h+.22,z+s*d*.49,w*1.06,.23,.13);this.add("box",wood,x+s*w*.49,y+h+.22,z,.13,.23,d*1.06);}}else{
-  for(const s of [-1,1]){this.add("box",roof,x,y+h+rise/2,z+s*run/2,w*1.08,.12,len,0,0,s*slope);for(let i=0;i<Math.min(12,Math.ceil(w/.5));i++){const xx=x-w*.51+(i+.5)*w*1.02/Math.min(12,Math.ceil(w/.5));this.add("box",0x8f5249,xx,y+h+rise/2+.075,z+s*run/2,.025,.025,len*.95,0,0,s*slope);}for(let i=1;i<5;i++){const f=i/5;this.add("box",roof,x,y+h+rise*(1-f)+.055,z+s*run*f,w*1.08,.045,.10,0,0,s*slope);}}
-  this.add("box",roof,x,y+h+rise+.08,z,w*1.12,.16,.18);this.add("roof",wall,x,y+h+rise*.38,z,w*.93,rise*.76,d*.94);}
-  if(w>2&&!["bank","showroom","academy","industrial","smith","barn","coop","stable","mill","seed"].includes(kind)){const cx=x+w*.30;this.add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);this.add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
+  if(kind==="bank"||kind==="showroom"||kind==="academy"){add("box",roof,x,y+h+.08,z,w*1.08,.20,d*1.10);for(const s of [-1,1]){add("box",wood,x,y+h+.22,z+s*d*.49,w*1.06,.23,.13);add("box",wood,x+s*w*.49,y+h+.22,z,.13,.23,d*1.06);}}else{
+  for(const s of [-1,1]){add("box",roof,x,y+h+rise/2,z+s*run/2,w*1.08,.12,len,0,0,s*slope);for(let i=0;i<Math.min(12,Math.ceil(w/.5));i++){const xx=x-w*.51+(i+.5)*w*1.02/Math.min(12,Math.ceil(w/.5));add("box",0x8f5249,xx,y+h+rise/2+.075,z+s*run/2,.025,.025,len*.95,0,0,s*slope);}for(let i=1;i<5;i++){const f=i/5;add("box",roof,x,y+h+rise*(1-f)+.055,z+s*run*f,w*1.08,.045,.10,0,0,s*slope);}}
+  add("box",roof,x,y+h+rise+.08,z,w*1.12,.16,.18);add("roof",wall,x,y+h+rise*.38,z,w*.93,rise*.76,d*.94);}
+  if(w>2&&!["bank","showroom","academy","industrial","smith","barn","coop","stable","mill","seed"].includes(kind)){const cx=x+w*.30;add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
   const doorW=Math.min(.64,w*.34),doorH=Math.min(1.12,h*.65);
-  this.add("box",wood,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);this.add("box",0x946741,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)this.add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);this.add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);this.add("box",stone,x,y+.04,front+.13,doorW+.27,.08,.28);
-  const window=(xx,yy,zz,side)=>{this.add("box",wood,xx,yy,zz,.53,.56,.10,side);this.add("box",0x91b9c6,xx+Math.sin(side)*.064,yy,zz+Math.cos(side)*.064,.42,.44,.035,side);this.add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.045,.46,.035,side);this.add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.44,.045,.035,side);this.add("box",wood,xx+Math.sin(side)*.11,yy-.29,zz+Math.cos(side)*.11,.61,.07,.17,side);};
+  add("box",wood,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);add("box",0x946741,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);add("box",stone,x,y+.04,front+.13,doorW+.27,.08,.28);
+  const window=(xx,yy,zz,side)=>{add("box",wood,xx,yy,zz,.53,.56,.10,side);add("box",0x91b9c6,xx+Math.sin(side)*.064,yy,zz+Math.cos(side)*.064,.42,.44,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.045,.46,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.44,.045,.035,side);add("box",wood,xx+Math.sin(side)*.11,yy-.29,zz+Math.cos(side)*.11,.61,.07,.17,side);};
   if(w>1.6)for(let level=0;level<floors;level++)for(const s of [-1,1]){window(x+s*w*.29,y+1+level*1.12,front,0);window(x+s*w*.29,y+1+level*1.12,back,Math.PI);}
   if(d>1.5)for(const s of [-1,1])window(x+s*w*.49,y+1,z,s*Math.PI/2);
  }
 
- shopSign(label,x,y,z,width,height,freestanding=false){const T=this.T;let material=this.signMaterials.get(label);if(!material){const canvas=paintSign(document.createElement("canvas"),label),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(label,material);}this.add("box",0x765337,x,y,z,width+.08,height+.08,.10);const face=new T.Mesh(this.signGeometry,material);face.position.set(x,y,z+.052);face.scale.set(width,height,1);this.signRoot.add(face);if(freestanding){for(const s of [-1,1])this.add("box",0x765337,x+s*width*.40,y-.38,z,.075,.76,.075);const back=new T.Mesh(this.signGeometry,material);back.position.set(x,y,z-.052);back.rotation.y=Math.PI;back.scale.set(width,height,1);this.signRoot.add(back);}}
+ shopSign(label,x,y,z,width,height,freestanding=false,frame=null){const T=this.T;let material=this.signMaterials.get(label);if(!material){const canvas=paintSign(document.createElement("canvas"),label),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(label,material);}const add=frame?rotatedAdder((...args)=>this.add(...args),frame):(...args)=>this.add(...args);add("box",0x765337,x,y,z,width+.08,height+.08,.10);const face=new T.Mesh(this.signGeometry,material);const q=frame?frame.toWorld(x,z+.052):[x,z+.052];face.position.set(q[0],y,q[1]);if(frame)face.rotation.y=-frame.r*Math.PI/2;face.scale.set(width,height,1);this.signRoot.add(face);if(freestanding){for(const s of [-1,1])this.add("box",0x765337,x+s*width*.40,y-.38,z,.075,.76,.075);const back=new T.Mesh(this.signGeometry,material);back.position.set(x,y,z-.052);back.rotation.y=Math.PI;back.scale.set(width,height,1);this.signRoot.add(back);}}
  buildTiles(w,p,now,mode){
   this.signRoot.clear();
   const [px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize),r=mode==="top"?21:23,room=interiorStyle(w);
@@ -168,23 +187,23 @@ export class ThreeWorld{
    const t=this.tile(w,x,z);if(t===undefined||t===null)continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(room&&roomTile((...args)=>this.add(...args),room,t,xx,y,zz,hash))continue;
-   if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t]);}
-   else if(rock||t==="R"){this.add("rock",0x969b9c,xx,y+.31,zz,.82,.68,.79,hash*.33);const ore={tin:0xc4c9ce,copper:0xc17b4d,iron:0x6c7482,coal:0x35383d,silver:0xdce3ea,gold:0xe8bb52};if(ore[rock?.id])for(let i=0;i<3;i++)this.add("rock",ore[rock.id],xx+(i-1)*.19,y+.37+i*.045,zz+.24,.19,.19,.16,hash); }
+   if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
+   else if(rock||t==="R"){const f=buildingFrame({x,y:z,width:1,height:1,rotation:resourceRotation(w,x,z)}),add=rotatedAdder((...args)=>this.add(...args),f);add("rock",0x969b9c,xx,y+.31,zz,.82,.68,.79,hash*.33);const ore={tin:0xc4c9ce,copper:0xc17b4d,iron:0x6c7482,coal:0x35383d,silver:0xdce3ea,gold:0xe8bb52};if(ore[rock?.id])for(let i=0;i<3;i++)add("rock",ore[rock.id],xx+(i-1)*.19,y+.37+i*.045,zz+.24,.19,.19,.16,hash); }
    else if(t==="#"){if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
    else if(t==="^"){if(w.id!=="outside")this.add("rock",0x89908c,xx,y+.83,zz,1.6,1.8,1.6,hash*.3);else if(hash%7===0&&slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade<.55)this.add("rock",0x757b77,xx,y+.06,zz,.46,.25,.47,hash*.3);}
    else if(t==="|"||t==="!"){if(w.reservoir?.isDam(x,z))reservoirDamTile((...args)=>this.add(...args),xx,zz,y);else this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
    else if(t==="B"&&!onFishingDock(w,xx,zz)){bridgeTileModel((...args)=>this.add(...args),w,x,z,(a,b)=>baseGroundHeight(w,a,b),(a,b)=>this.height(w,a,b));}
-   else if(t==="L"){for(let i=0;i<4;i++)this.add("grass",0x668d43,xx+(i%2-.5)*.36,y,zz+(Math.floor(i/2)-.5)*.35,1.2,1.4,1.2,hash+i); }
+   else if(t==="L"&&!pathAt(w,x,z)){for(let i=0;i<4;i++)this.add("grass",0x668d43,xx+(i%2-.5)*.36,y,zz+(Math.floor(i/2)-.5)*.35,1.2,1.4,1.2,hash+i); }
    else if(t==="H"){this.building(xx,y,zz,.98,.98);}
-   if(t==="."&&(w.id==="house"||w.id.startsWith("estate-"))){for(let k=0;k<4;k++){const zz2=z+(k+.5)/4;this.add("box",[0xb68b5e,0xc39a6d,0xd0a579][(hash+k)%3],xx,y+.012,zz2,.998,.024,.247);}}const plot=w.farmPlots?.[x+","+z];if(!plot&&!tree&&!rock&&w.id==="outside"&&["G","L","%"].includes(t)&&!w.areaAt?.(x,z)?.farm&&!(w.farmOrigin&&Math.abs(x-w.farmOrigin.x)<50&&Math.abs(z-w.farmOrigin.y)<50)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)&&!w.estateObjects?.some(b=>x>=b.x&&x<b.x+b.w&&z>=b.y&&z<b.y+b.h)&&!w.objects?.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===z)&&!w.portals?.some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)){const n=visualNoise(x,z,25);if(slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade>.55)continue;if(n<.024)this.scenery("flowers",xx,y,zz,hash);else if(n<.042)this.scenery("bush",xx,y,zz,hash);else if(n<.055)this.scenery("mushrooms",xx,y,zz,hash);else if(n<.068)this.scenery("pebbles",xx,y,zz,hash);}
-   if(!plot&&!tree&&!rock&&t==="G"&&w.id==="outside"&&visualNoise(x,z,29)<.25&&!w.farmTerrain?.has(x+","+z)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)){for(let i=0;i<2;i++){const a=visualNoise(x,z,30+i),b=visualNoise(x,z,32+i);this.add("grass",i?0x76984b:0x577d39,x+.15+a*.7,this.height(w,x+.15+a*.7,z+.15+b*.7),z+.15+b*.7,.65,.65,.65,hash+i);}}
+   if(t==="."&&(w.id==="house"||w.id.startsWith("estate-"))){for(let k=0;k<4;k++){const zz2=z+(k+.5)/4;this.add("box",[0xb68b5e,0xc39a6d,0xd0a579][(hash+k)%3],xx,y+.012,zz2,.998,.024,.247);}}const plot=w.farmPlots?.[x+","+z],path=pathAt(w,x,z);if(!path&&!plot&&!tree&&!rock&&w.id==="outside"&&["G","L","%"].includes(t)&&!w.areaAt?.(x,z)?.farm&&!(w.farmOrigin&&Math.abs(x-w.farmOrigin.x)<50&&Math.abs(z-w.farmOrigin.y)<50)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)&&!w.estateObjects?.some(b=>x>=b.x&&x<b.x+b.w&&z>=b.y&&z<b.y+b.h)&&!w.objects?.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===z)&&!w.portals?.some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)){const n=visualNoise(x,z,25);if(slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade>.55)continue;if(n<.024)this.scenery("flowers",xx,y,zz,hash);else if(n<.042)this.scenery("bush",xx,y,zz,hash);else if(n<.055)this.scenery("mushrooms",xx,y,zz,hash);else if(n<.068)this.scenery("pebbles",xx,y,zz,hash);}
+   if(!path&&!plot&&!tree&&!rock&&t==="G"&&w.id==="outside"&&visualNoise(x,z,29)<.25&&!w.farmTerrain?.has(x+","+z)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)){for(let i=0;i<2;i++){const a=visualNoise(x,z,30+i),b=visualNoise(x,z,32+i);this.add("grass",i?0x76984b:0x577d39,x+.15+a*.7,this.height(w,x+.15+a*.7,z+.15+b*.7),z+.15+b*.7,.65,.65,.65,hash+i);}}
    if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1),h=.12+growth*.40;this.add("cylinder",0x4e813a,xx,y+h/2,zz,.055,h,.055);this.add("ball",plot.dead?0x806044:growth>=1?0xe6ac4f:0x76ad52,xx,y+h,zz,.20+growth*.22,.18+growth*.20,.20+growth*.22);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
-  for(const b of w.buildings??[]){const x=b.x+(b.width??1)/2,z=b.y+(b.height??1)/2;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z);if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,b.width??1,b.height??1,style[0],style[1],true,floors,style);architectureDetails((...args)=>this.add(...args),b,x,base,z,b.width??1,b.height??1,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(b);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height);}}
+  for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f);if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
   for(const o of [...(w.estateObjects??[]),...(w.modularConstructionSites??[]),...(w.expansionSites??[])]){const a=o.w??1,b=o.h??1,x=o.x+a/2,z=o.y+b/2,y=this.height(w,x,z);if(!near(x,z,8))continue;
    if(o.building){const complete=stage(o.building)===3;if(complete&&!o.indoor){if(w.id==="outside")drawExteriorFoundation((...args)=>this.add(...args),exteriorLayout(w,{x:o.x,y:o.y,width:a,height:b},(a,b)=>this.height(w,a,b)),(a,b)=>this.height(w,a,b));const style=buildingStyle(o.building);this.building(x,y,z,a,b,style[0],style[1],true,1,style);architectureDetails((...args)=>this.add(...args),o.building,x,y,z,a,b);}else if(!complete){if(!o.indoor){this.add("box",0xb49870,x,y+.025,z,a*.95,.05,b*.95);if(stage(o.building)>=2)this.building(x,y,z,a,b,0xc39b72,0x7e6151,false);}constructionMaterials((...args)=>this.add(...args),o,PLANS[o.building.kind],w,(a,b)=>this.height(w,a,b));}}
    else{const record=o.furniture??o.fixture,def=o.furniture?FURNITURE[record?.kind]:PLANS[record?.kind];if(def)this.furniture(def.name,x,y,z,def.w,def.h,record.rotation??0);}
@@ -211,7 +230,7 @@ export class ThreeWorld{
    else if(o.campfireAsh){drawAshPile((...args)=>this.add(...args),x,y,z);}
    else if(o.type==="knight-academy"){const style=buildingStyle(o);this.building(x,y,z,3.5,2.6,style[0],style[1],true,1,style);architectureDetails((...args)=>this.add(...args),o,x,y,z,3.5,2.6);}
    else if(/cave|mine-entrance/.test(o.type)){if(!(w.portals??[]).some(p=>Math.abs(p.x-o.x)<.1&&Math.abs(p.y-o.y)<.1&&entranceKind(p)))caveModel((...args)=>this.add(...args),x,y,z,"cave");}
-   else if(o.type==="sign"){this.add("box",0x826243,x,y+.35,z,.08,.7,.08);this.add("box",0xc9a46c,x,y+.66,z,.6,.32,.12);}
+   else if(o.type==="sign"){const f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),add=rotatedAdder((...args)=>this.add(...args),f);add("box",0x826243,x,y+.35,z,.08,.7,.08);add("box",0xc9a46c,x,y+.66,z,.6,.32,.12);}
    else if(/chest/.test(o.type)){this.add("box",0x8a5d39,x,y+.18,z,.63,.36,.49);this.add("ball",0xa77a4a,x,y+.36,z,.65,.26,.50);for(const s of [-1,1]){this.add("box",0xb7a16e,x+s*.23,y+.23,z+.25,.065,.39,.035);this.add("box",0xc6ab69,x+s*.23,y+.48,z,.065,.035,.35);}this.add("box",0xd7b66b,x,y+.27,z+.275,.13,.17,.045);this.add("box",0x554a38,x,y+.27,z+.305,.034,.055,.015);}
    else if(o.type==="wardrobe"||/counter|city-bank/.test(o.type)){if(!(w.furniture??[]).some(f=>o.x>=f.x&&o.x<f.x+(f.width??1)&&o.y>=f.y&&o.y<f.y+(f.height??1)))this.furniture(o.type==="wardrobe"?"wardrobe":/bank/.test(o.type)?"bank-counter":"counter",x,y,z,o.type==="wardrobe"?1:2.3,1,o.rotation??0);}
    else if(o.item){this.add("rock",0xeedb9b,x,y+.14,z,.26,.27,.26);}
