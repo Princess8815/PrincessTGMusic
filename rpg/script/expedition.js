@@ -95,8 +95,30 @@ export function boundaryGround(world,x,y){
 }
 const naturalBarrier=t=>t==="W"||t==="^";
 const paidAt=(x,y)=>areaAtGlobal(x+.5,y+.5)?.memberOnly===true;
+ // Gilded Grove uses the ordinary area-access check, not a physical wall.
+ // Keep this local to the original Grove; other regional fences are unchanged.
+ export function openGroveBoundary(x,y){return x>=HOME_X[2]&&x<HOME_X[3]&&y>=HOME_Y[0]&&y<HOME_Y[1];}
+ export function clearGroveBorderTrees(w){
+  if(w.id!=="outside"||!w.trees)return;
+  const region=w.regions?.find(r=>r.id==="gilded-grove");
+  if(!region)return;
+  const {startX,endX,startY,endY}=region;
+  const clear=(x,y)=>{
+   const key=x+","+y,row=w.tiles[y],tree=w.trees.get(key);
+   if(!tree||tree.type==="stick"||!w.treeByTile?.[row?.[x]])return;
+   w.tiles[y]=row.slice(0,x)+"G"+row.slice(x+1);w.trees.delete(key);
+   w.resourceOriginal?.trees?.delete(key);
+   const original=w.resourceOriginal?.tiles?.[y];
+   if(original&&w.treeByTile?.[original[x]])w.resourceOriginal.tiles[y]=original.slice(0,x)+"G"+original.slice(x+1);
+  };
+  // The old map also seeded a dense perimeter of protected trees. Do not
+  // replace the removed membership wall with another collision barrier.
+  for(let y=startY;y<endY;y++){clear(startX,y);clear(endX-1,y);}
+  for(let x=startX+1;x<endX-1;x++){clear(x,startY);clear(x,endY-1);}
+ }
+
 export function membershipFence(x,y,player,world){
- if(!world||!paidAt(x,y))return null;
+ if(!world||!paidAt(x,y)||openGroveBoundary(x,y))return null;
  const tile=boundaryGround(world,x,y);
  if(naturalBarrier(tile))return null;
  const edges=dirs.filter(([dx,dy])=>{const n=areaAtGlobal(x+dx+.5,y+dy+.5);return n&&!n.memberOnly;});
@@ -136,6 +158,7 @@ export class ExpeditionWindow{
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   const heights=new Map(),slimeEntrance=w.portals.find(p=>p.target==="slime-dungeon"),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};w.waterfallAt=waterfallTile;w.riverContains=riverContains;w.waterSurfaceRaw=waterSurfaceRaw;w.riverBedRaw=riverBedRaw;const roadGrade=createRoadGrader((x,y)=>w.combatTerrain?.get(farmKey(x,y))??w.farmTerrain?.get(farmKey(x,y))??boundaryGround(w,x,y),elevationAtGlobal,()=>0,(x,y,h)=>estateRoadLimit(x,y,summitRoadHeight(x,y,h),estate));w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();let h=mountainHeight(x,y,elevationAtGlobal(x,y),this.baseTile(x,y));h=flatEstateHeight(x,y,h,estate);for(const b of w.buildings??[]){const dx=Math.max(b.x-x,x-(b.x+(b.width??1)-1),0),dz=Math.max(b.y-y,y-(b.y+(b.height??1)-1),0),d=Math.max(dx,dz);if(d<2){const center=elevationAtGlobal(b.x+(b.width??1)/2,b.y+(b.height??1)/2),q=smooth(d/2);h=h*q+center*(1-q);}}h=flatEstateHeight(x,y,h,estate);h=roadGrade.height(x,y,h);heights.set(k,h+slimeApproachOffset(slimeEntrance,x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);const nativeTile=(x,y)=>this.baseTile(x,y,true),waterHeight=(x,y)=>visualElevation(w.elevationAt(x,y),true),openWater=(x,y)=>w.areaAt(x,y)?.terrain==="w";const bridgeWater=willowfinCrossingWater(waterHeight),headwater=w.willowfinHeadwaters?willowfinHeadwaterWater(waterHeight):null;const nativeWater=createWaterField({tile:nativeTile,centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,crossing:(x,z,s)=>{const q=bridgeWater(x,z,s);return headwater?headwater(x,z,q):q;},openWater});w.reservoir=createMoonmereReservoir(w,nativeTile,waterHeight,nativeWater);w.waterModel=createWaterField({tile:(x,y)=>this.baseTile(x,y),centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,reservoir:w.reservoir?.sample,baseOrdinary:nativeWater.ordinary,openWater});
+  clearGroveBorderTrees(w);
   pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
