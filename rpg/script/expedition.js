@@ -93,10 +93,7 @@ export function boundaryGround(world,x,y){
  if(authored!==undefined&&!["|","!","?"].includes(authored))return authored;
  return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),{paidMembership:true,completedQuests:["fishermens_lost_rod"]});
 }
-const naturalBarrier=t=>t==="W"||t==="^";
-const paidAt=(x,y)=>areaAtGlobal(x+.5,y+.5)?.memberOnly===true;
- // Gilded Grove uses the ordinary area-access check, not a physical wall.
- // Keep this local to the original Grove; other regional fences are unchanged.
+ // Legacy Grove bounds retained for perimeter cleanup compatibility.
  export function openGroveBoundary(x,y){return x>=HOME_X[2]&&x<HOME_X[3]&&y>=HOME_Y[0]&&y<HOME_Y[1];}
  export function clearGroveBorderTrees(w){
   if(w.id!=="outside"||!w.trees)return;
@@ -117,31 +114,9 @@ const paidAt=(x,y)=>areaAtGlobal(x+.5,y+.5)?.memberOnly===true;
   for(let x=startX+1;x<endX-1;x++){clear(x,startY);clear(x,endY-1);}
  }
 
-export function membershipFence(x,y,player,world){
- if(!world||!paidAt(x,y)||openGroveBoundary(x,y))return null;
- const tile=boundaryGround(world,x,y);
- if(naturalBarrier(tile))return null;
- const edges=dirs.filter(([dx,dy])=>{const n=areaAtGlobal(x+dx+.5,y+dy+.5);return n&&!n.memberOnly;});
- if(edges.length){
-  // A bridge is a crossing, never a stretch of fence through open water.
-  if(["P","B"].includes(tile))return player?.paidMembership===true?"?":"!";
-  if(edges.some(([dx,dy])=>!naturalBarrier(boundaryGround(world,x+dx,y+dy))))return "|";
- }
- // Follow the paid-side shoreline when a lake or ridge crosses the political
- // boundary. Trace the connected natural obstacle toward the frontier, rather
- // than replacing its water/rock tiles with fence. Bound work per candidate.
- if(!dirs.some(([dx,dy])=>naturalBarrier(boundaryGround(world,x+dx,y+dy))))return null;
- const a=areaAtGlobal(x+.5,y+.5);
- if(!dirs.some(([dx,dy])=>{const n=areaInfo(a.x+dx,a.y+dy);return n&&!n.memberOnly;}))return null;
- const queue=[],seen=new Set();
- for(const [dx,dy] of dirs){const nx=x+dx,ny=y+dy;if(naturalBarrier(boundaryGround(world,nx,ny)))queue.push([nx,ny]);}
- for(let k=0;k<queue.length&&k<160;k++){
-  const [nx,ny]=queue[k],key=nx+","+ny;if(seen.has(key))continue;seen.add(key);
-  if(!paidAt(nx,ny))return "|";
-  for(const [dx,dy] of dirs){const xx=nx+dx,yy=ny+dy;if(Math.abs(xx-x)+Math.abs(yy-y)>12||seen.has(xx+","+yy))continue;if(naturalBarrier(boundaryGround(world,xx,yy)))queue.push([xx,yy]);}
- }
- return null;
-}
+// Membership is enforced by area access, never by generated stone barriers.
+// Retain the public function for callers; reservoir dam tiles are independent.
+export function membershipFence(x,y,player,world){return null;}
 export function elevationAtGlobal(x,y){const gx=toAtlasAxis(x+.5,HOME_X),gy=toAtlasAxis(y+.5,HOME_Y),u=gx/CHUNK-.5,v=gy/CHUNK-.5,ax=Math.floor(u),ay=Math.floor(v),fx=smooth(u-ax),fy=smooth(v-ay);let mountain=0,water=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++){const terrain=biome(ax+i,ay+j)?.terrain,q=(i?fx:1-fx)*(j?fy:1-fy);if(terrain==="m")mountain+=q;if(terrain==="w")water+=q;}const h=heightField(gx,gy,mountain)*(1-water)**2;const blend=Math.max(0,Math.min(1,(Math.max(Math.abs(x-42),Math.abs(y+36))-11)/12));return 1+(h-1)*blend;}
 export function globalTile(world,x,y,player){
  const fence=membershipFence(x,y,player,world);if(fence)return fence;
