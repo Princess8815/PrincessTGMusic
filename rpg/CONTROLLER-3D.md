@@ -32,3 +32,6 @@ The editor operates inside the outdoor world rather than a separate map screen. 
 - Deploy the branch's updated `security/firestore.rules` to enable layout publishing. If the layout cannot be read, the editor is preview-only and will not overwrite remote data.
 
 Run `node --test tests/rpg-world-assets.test.mjs` for regression tests. Browser/WebGL and physical controller checks are still required before merging.
+- Rotate the held asset 90 degrees with R3/right stick click, T, or Rotate 90°. Building footprint, portal links, and return coordinates rotate together; mines default to automatic hillside alignment until manually rotated.
+- Paths category: dirt, gravel, cobblestone, brick, sandstone and wood plank paths. Each tile conforms to the exact terrain mesh, including slopes, without changing the ground or collision. Place repeatedly with LT/Q or left click; pick up and remove like other assets. Water and existing bridges remain protected, and paths do not make unwalkable cliffs climbable. Only the affected path mesh is rebuilt.
+- Firestore layout edits already support these new fields. Deploy with `firebase deploy --only firestore:rules` from the repo root.
