@@ -8,7 +8,7 @@ export function sceneState(w,p,x,z,r){
  const depleted=map=>[...(map??[])].filter(([k,n])=>n===0&&near(...k.split(",").map(Number))).map(([k])=>k).sort();
  const plots=Object.entries(w.farmPlots??{}).filter(([k])=>near(...k.split(",").map(Number))).map(([k,o])=>[k,o.crop,o.growth,o.watered===w.currentFarmDay,o.dead]);
  const rows=(w.tiles??[]).slice(Math.max(0,z-r-8),Math.max(0,z+r+9)).map(row=>row.slice(Math.max(0,x-r-8),Math.max(0,x+r+9)));
- return JSON.stringify([p.paidMembership,p.completedQuests?.includes("fishermens_lost_rod"),rows,records(w.buildings),records(w.estateObjects),records(w.modularConstructionSites),records(w.expansionSites),records(w.furniture),records((w.objects??[]).filter(o=>!o.monsterLoot&&o.type!=="npc"&&o.type!=="service")),records(w.portals),depleted(w.streamRockDamage),depleted(w.streamTreeDamage),plots,w.farmTerrain?.size,w.combatTerrain?.size]);
+ return JSON.stringify([w.assetRevision??0,p.paidMembership,p.completedQuests?.includes("fishermens_lost_rod"),rows,records(w.buildings),records(w.estateObjects),records(w.modularConstructionSites),records(w.expansionSites),records(w.furniture),records((w.objects??[]).filter(o=>!o.monsterLoot&&o.type!=="npc"&&o.type!=="service")),records(w.portals),depleted(w.streamRockDamage),depleted(w.streamTreeDamage),plots,w.farmTerrain?.size,w.combatTerrain?.size]);
 }
 export function terrainState(w,p){return JSON.stringify([p.paidMembership,p.completedQuests?.includes("fishermens_lost_rod"),w.farmTerrain?.size,w.combatTerrain?.size,w.id!=="outside"?w.tiles:null]);}
 export function graphicsScale(mode,dpr,adaptive=1){const cap=mode==="high"?1.5:mode==="low"?.75:mode==="balanced"?1:adaptive;return Math.min(dpr||1,cap);}
