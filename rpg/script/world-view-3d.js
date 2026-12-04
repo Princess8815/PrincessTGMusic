@@ -223,16 +223,16 @@ export class ThreeWorld{
     continue;
    }
    const merchant=merchantSign(o);if(merchant)this.shopSign(merchant,x,y+1.35,z-.36,Math.min(2.4,Math.max(1.3,merchant.length*.12)),.40,true);
-   if(/barrel|crate|bench|lamp|well|pillar|log-pile|mushroom|flower|bush/.test(o.type)){const key=/log/.test(o.type)?"logs":/mushroom/.test(o.type)?"mushrooms":/flower/.test(o.type)?"flowers":o.type.split("-").at(-1);this.scenery(key,x,y,z);}
+   if(/barrel|crate|bench|lamp|well|pillar|log-pile|mushroom|flower|bush/.test(o.type)){const key=/log/.test(o.type)?"logs":/mushroom/.test(o.type)?"mushrooms":/flower/.test(o.type)?"flowers":o.type.split("-").at(-1);const f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation});sceneryModel(rotatedAdder((...args)=>this.add(...args),f),key,x,y,z,0);}
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);}
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}
    else if(o.type==="lodestone"){this.add("cylinder",0x8395ae,x,y+.09,z,.8,.18,.8);this.add("rock",0x9589e1,x,y+.65,z,.48,1.03,.48);}
    else if(o.type==="fire"){/* Animated separately by CampfireView. */}
    else if(o.campfireAsh){drawAshPile((...args)=>this.add(...args),x,y,z);}
-   else if(o.type==="knight-academy"){const style=buildingStyle(o);this.building(x,y,z,3.5,2.6,style[0],style[1],true,1,style);architectureDetails((...args)=>this.add(...args),o,x,y,z,3.5,2.6);}
+   else if(o.type==="knight-academy"){const style=buildingStyle(o),f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),add=rotatedAdder((...args)=>this.add(...args),f);this.building(x,y,z,3.5,2.6,style[0],style[1],true,1,style,add);architectureDetails(add,o,x,y,z,3.5,2.6);}
    else if(/cave|mine-entrance/.test(o.type)){if(!(w.portals??[]).some(p=>Math.abs(p.x-o.x)<.1&&Math.abs(p.y-o.y)<.1&&entranceKind(p)))caveModel((...args)=>this.add(...args),x,y,z,"cave");}
    else if(o.type==="sign"){const f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),add=rotatedAdder((...args)=>this.add(...args),f);add("box",0x826243,x,y+.35,z,.08,.7,.08);add("box",0xc9a46c,x,y+.66,z,.6,.32,.12);}
-   else if(/chest/.test(o.type)){this.add("box",0x8a5d39,x,y+.18,z,.63,.36,.49);this.add("ball",0xa77a4a,x,y+.36,z,.65,.26,.50);for(const s of [-1,1]){this.add("box",0xb7a16e,x+s*.23,y+.23,z+.25,.065,.39,.035);this.add("box",0xc6ab69,x+s*.23,y+.48,z,.065,.035,.35);}this.add("box",0xd7b66b,x,y+.27,z+.275,.13,.17,.045);this.add("box",0x554a38,x,y+.27,z+.305,.034,.055,.015);}
+   else if(/chest/.test(o.type)){const f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),add=rotatedAdder((...args)=>this.add(...args),f);add("box",0x8a5d39,x,y+.18,z,.63,.36,.49);add("ball",0xa77a4a,x,y+.36,z,.65,.26,.50);for(const s of [-1,1]){add("box",0xb7a16e,x+s*.23,y+.23,z+.25,.065,.39,.035);add("box",0xc6ab69,x+s*.23,y+.48,z,.065,.035,.35);}add("box",0xd7b66b,x,y+.27,z+.275,.13,.17,.045);add("box",0x554a38,x,y+.27,z+.305,.034,.055,.015);}
    else if(o.type==="wardrobe"||/counter|city-bank/.test(o.type)){if(!(w.furniture??[]).some(f=>o.x>=f.x&&o.x<f.x+(f.width??1)&&o.y>=f.y&&o.y<f.y+(f.height??1)))this.furniture(o.type==="wardrobe"?"wardrobe":/bank/.test(o.type)?"bank-counter":"counter",x,y,z,o.type==="wardrobe"?1:2.3,1,o.rotation??0);}
    else if(o.item){this.add("rock",0xeedb9b,x,y+.14,z,.26,.27,.26);}
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
