@@ -2,7 +2,7 @@
 // Coordinates are global outdoor tiles; nothing depends on streamed chunks.
 const clamp=t=>Math.max(0,Math.min(1,t)),smooth=t=>{t=clamp(t);return t*t*(3-2*t);},mix=(a,b,t)=>a+(b-a)*t;
 export const SPRING={x:47.5,z:8.1,rx:1.8,rz:1.75};
-const bends=[[8,47.5,1.0],[10,48.5,1.15],[13,48.5,1.15],[15.7,50.3,1.2],[17.2,49.9,1.35],[19,47.5,1.35],[22,47.5,1.35],[25.5,44.5,1.5],[28,44.5,1.5],[38,44.5,1.5]];
+const bends=[[8,47.5,1.0],[10,48.5,1.15],[13,48.5,1.15],[15.7,50.3,1.2],[17.2,49.9,1.35],[19,47.5,1.35],[21,47.5,1.35],[23.5,44.5,1.5],[28,44.5,1.5],[38,44.5,1.5]];
 function profile(z){
  for(let i=1;i<bends.length;i++){
   const [az,ax,aw]=bends[i-1],[bz,bx,bw]=bends[i];
@@ -24,7 +24,7 @@ export function installWillowfinHeadwaters(w){
  for(let z=6;z<=30;z++)for(let x=43;x<=52;x++){
   if(headwaterContour(x+.5,z+.5)<0)continue;
   const t=rows[z]?.[x];
-  if(!t||!["G","L","T","O","S","R","@","%","W","P","B"].includes(t)||blocked(x,z))return false;
+  if(!t||(!["G","L","T","O","S","R","@","%","W","P","B"].includes(t)&&!w.treeByTile?.[t]&&!w.rockByTile?.[t])||blocked(x,z))return false;
   updates.push([x,z,t==="P"||t==="B"?"B":"W"]);
  }
  for(const [x,z,t] of updates){rows[z][x]=t;const k=x+","+z;w.trees?.delete(k);w.rocks?.delete(k);w.resourceOriginal?.trees?.delete(k);w.resourceOriginal?.rocks?.delete(k);}
