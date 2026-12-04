@@ -1,3 +1,4 @@
+import {onFishingDock} from "./fishing-dock.js";
 import {installWillowfinHeadwaters} from "./willowfin-headwaters.js";
 import {preserveCrossingWater} from "./willowfin-crossing.js";
 import {naturalRadius,overlapsNatural,naturalExit} from "./natural-collision.js";
@@ -177,9 +178,10 @@ export async function loadWorld({placements=true}={}) {
   return world;
 }
 export function tileAt(world,x,y) {
+  if(onFishingDock(world,x/world.tileSize,y/world.tileSize))return "B";
   const tx=Math.floor(x/world.tileSize),ty=Math.floor(y/world.tileSize);return world.visualTile?.(tx,ty)??world.tiles[ty]?.[tx]??"W";
 }
-export function terrainAt(world,x,y) { const tile=tileAt(world,x,y);const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
+export function terrainAt(world,x,y) { if(onFishingDock(world,x/world.tileSize,y/world.tileSize))return {name:"Fishing dock",solid:false,speed:1};const tile=tileAt(world,x,y);const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
 export function centerOf(world,object) {
   return {x:(object.x+.5)*world.tileSize,y:(object.y+.5)*world.tileSize};
 }
