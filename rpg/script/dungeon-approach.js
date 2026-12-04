@@ -1,5 +1,5 @@
 // Authored approach uses the actual portal, never a second independent location.
-export function slimeApproachOffset(portal,x,z){if(!portal)return 0;const dx=(x-portal.x)/4.4,dz=(z-portal.y-.7)/5.2,d=Math.min(1,Math.hypot(dx,dz)),s=d*d*(3-2*d);return -5*(1-s);}
+export function slimeApproachOffset(portal,x,z){if(!portal)return 0;const dx=(x-portal.x)/4.4,dz=(z-portal.y-.7)/5.2,d=Math.min(1,Math.hypot(dx,dz)),s=d*d*(3-2*d);return d===1?0:-5*(1-s);}
 export function entranceKind(portal){const t=String(portal?.target??""),l=String(portal?.label??"");if(t==="slime-dungeon")return "slime";if(t==="hedge-maze")return "mole";if(t==="knight-arena")return "academy";if(/abyssal|dungeon|cellar|burrow|mine|stairs/i.test(t+" "+l))return /stairs|leave|exit|up|down/i.test(l)?"stairs":"cave";return null;}
 export function caveModel(add,x,y,z,kind){
  const stone=kind==="slime"?0x6f7760:kind==="mole"?0x7b8175:0x82827b,shade=0x53594e,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
