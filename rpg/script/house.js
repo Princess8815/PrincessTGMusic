@@ -12,10 +12,11 @@ export function portalNear(scene,player){
   let nearest=null,distance=Infinity;
   for(const portal of scene.portals??[]){
     const b=doorBuilding(scene,portal),t=scene.tileSize;
-    const x=b?(b.x+(b.width??1)/2)*t:(portal.x+.5)*t,y=b?(b.y+(b.height??1)+.10)*t:(portal.y+.5)*t;
+    const wall=portal.devWall;
+    const x=b?(b.x+(b.width??1)/2)*t:(portal.x+.5+(wall?wall.dx*Math.max(0,wall.d-.65):0))*t,y=b?(b.y+(b.height??1)+.10)*t:(portal.y+.5+(wall?wall.dz*Math.max(0,wall.d-.65):0))*t;
     // Doors are reached from their front, not through a side or rear wall.
     if(b&&(player.y<(b.y+(b.height??1)-.05)*t||Math.abs(player.x-x)>t*.93))continue;
-    const d=interactionScore(player,x,y,b?t*1.05:t*.95,t*.15);
+    const d=interactionScore(player,x,y,b?t*1.05:wall?t*1.35:t*.95,t*.15);
     if(d<distance){nearest=portal;distance=d;}
   }
   return nearest;
