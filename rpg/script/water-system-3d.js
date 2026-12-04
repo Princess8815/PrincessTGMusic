@@ -41,7 +41,7 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
   if(streamLevels.size>90000)streamLevels.clear();streamLevels.set(key,h);return h;
  };
  const ordinaryBase=(x,z)=>{
-  const lake=reservoir?.(x,z);if(baseOrdinary)return lake??baseOrdinary(x,z);if(lake?.edge>=0)return lake;
+  const lake=reservoir?.(x,z);if(baseOrdinary){const native=baseOrdinary(x,z);return lake?.edge>=0?lake:native?.edge>=0?native:lake??native;}if(lake?.edge>=0)return lake;
   const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j,rows=[[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];
   let density=0,closest=null,best=Infinity;const wetRows=[];
   for(const [a,b,q] of rows)if(memo(a,b)){density+=q;wetRows.push([a,b,q]);const d=Math.hypot(x-a-.5,z-b-.5);if(d<best){best=d;closest=[a,b];}}
