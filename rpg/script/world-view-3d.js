@@ -1,3 +1,4 @@
+import {SPRING,drawWillowfinSpring} from "./willowfin-headwaters.js";
 import {ESCAPE_LADDERS,drawEscapeLadder} from "./escape-ladders.js";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation} from "./building-access-3d.js";
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js";
@@ -199,6 +200,7 @@ export class ThreeWorld{
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
   }
   for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
+  if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
   this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
  }
