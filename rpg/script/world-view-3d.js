@@ -9,10 +9,11 @@ import {buildingSign,merchantSign,facadeSignPose,paintSign} from "./shop-signs-3
 import {furnitureModel} from "./furniture-3d.js";
 import {buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
 import {interiorShell} from "./interior-shell-3d.js";
+import {bridgeTileModel} from "./bridge-3d.js";
 import {shadowTexture,createContactShadow,positionContactShadow} from "./contact-shadows-3d.js";
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
 import {entranceKind,caveModel} from "./dungeon-approach.js";
-import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
+import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {treeModel,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js";
 import {farmTargets,cropDefs} from "./farming.js";
@@ -30,7 +31,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const colors={G:0x79a65f,L:0x6b9854,P:0xcab38b,W:0x559fc3,B:0xb18a54,".":0xbf986e,D:0xcdb28d,"#":0x766d63,":":0x837e73,"=":0x8a8176,"^":0x8a9086,"|":0x9a927e,"!":0xc2ab76,"?":0xc2ab76,"@":0xdfc588,"~":0xdce8ec,"%":0x758b56,"F":0x9b926f,H:0x9b926f,"♠":0x8f6945,"♣":0x8f6945,"♥":0x8f6945,"♦":0x8f6945};
 const color=(v,otherwise)=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:otherwise;
 const facingYaw=f=>({up:Math.PI,down:0,left:-Math.PI/2,right:Math.PI/2})[f]??0;
+export function cameraPitch(mode,pitch){const limit=mode==="first"?Math.PI/2-.001:.65;return clamp(pitch,-limit,limit);}
 export function cameraPose(mode,yaw,pitch,x,y,z,aspect=1){
+ pitch=cameraPitch(mode,pitch);
  const s=Math.sin(yaw),c=Math.cos(yaw),forward=[s,0,-c];
  if(mode==="first"){const height=1.05;return {position:[x,y+height,z],target:[x+s*Math.cos(pitch)*10,y+height+Math.sin(pitch)*10,z-c*Math.cos(pitch)*10]};}
  const dist=mode==="top"?18:4.3,angle=mode==="top"?clamp(1.30+pitch,.65,1.54):clamp(.42+pitch,.13,1.14),h=mode==="top"?0:.72;
@@ -45,7 +48,7 @@ export class WorldView extends WorldRenderer{
   this.qualitySetting=document.getElementById("rpg-graphics-quality");this.perfLabel=document.getElementById("rpg-performance");this.quality="auto";try{const q=localStorage.getItem("rpg-graphics-quality");if(["auto","low","balanced","high"].includes(q))this.quality=q;}catch{}this.qualitySetting.value=this.quality;this.qualitySetting.onchange=()=>{this.quality=this.qualitySetting.value;try{localStorage.setItem("rpg-graphics-quality",this.quality);}catch{}};this.setting.value=this.mode;this.setting.onchange=()=>this.setMode(this.setting.value);for(const b of this.cameraButtons)b.onclick=()=>this.setMode(b.dataset.rpgCamera);document.getElementById("rpg-camera-retry").onclick=()=>this.setMode(this.mode==="classic"?"top":this.mode);this.syncCameraUI();
   document.getElementById("rpg-camera-reset").onclick=()=>{this.yaw=this.pitch=0;};
   canvas.addEventListener("pointerdown",e=>{if(this.mode==="classic"||e.pointerType!=="mouse"||e.button!==2)return;e.preventDefault();this.drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{canvas.setPointerCapture(e.pointerId);}catch{}});
-  canvas.addEventListener("pointermove",e=>{if(this.drag?.id!==e.pointerId)return;this.yaw+=(e.clientX-this.drag.x)*.006;this.pitch=clamp(this.pitch-(e.clientY-this.drag.y)*.005,-.65,.65);this.drag.x=e.clientX;this.drag.y=e.clientY;});
+  canvas.addEventListener("pointermove",e=>{if(this.drag?.id!==e.pointerId)return;this.yaw+=(e.clientX-this.drag.x)*.006;this.pitch=cameraPitch(this.mode,this.pitch-(e.clientY-this.drag.y)*.005);this.drag.x=e.clientX;this.drag.y=e.clientY;});
   for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{this.drag=null;});
   canvas.addEventListener("contextmenu",e=>{if(this.mode!=="classic")e.preventDefault();});
   if(this.mode!=="classic")void this.load();
@@ -57,7 +60,7 @@ export class WorldView extends WorldRenderer{
 
  setMode(mode){if(!CAMERA_MODES.includes(mode))return;if(mode!==this.mode){if(["third","first"].includes(mode)&&!["third","first"].includes(this.mode)&&this.lastPlayerFacing)this.yaw=({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2})[this.lastPlayerFacing]??this.yaw;this.mode=mode;this.pitch=0;}try{localStorage.setItem(MODE_KEY,mode);}catch{}if(mode==="classic"){this.view?.hide();this.setStatus("Original 2D graphics");}else if(this.view){this.setStatus(CAMERA_NAMES[mode]+" · 3D ready");}else void this.load();this.syncCameraUI();}
  cycleMode(){this.setMode(nextPerspective(this.mode));}
- look(x,y,dt){if(this.mode==="classic")return;this.yaw=(this.yaw+x*2.4*dt)%(Math.PI*2);this.pitch=clamp(this.pitch-y*1.6*dt,-.65,.65);}
+ look(x,y,dt){if(this.mode==="classic")return;this.yaw=(this.yaw+x*2.4*dt)%(Math.PI*2);this.pitch=cameraPitch(this.mode,this.pitch-y*1.6*dt);}
  async load(){if(this.view||this.loading3D)return;this.loading3D=true;this.setStatus("Loading local 3D engine…","loading");
   try{const T=await import(THREE_URL);if(this.mode==="classic")return;this.view=new ThreeWorld(T,this.canvas,()=>this.fail("WebGL context lost"));this.setStatus(CAMERA_NAMES[this.mode]+" · 3D ready");}
   catch(e){console.warn("3D graphics unavailable",e);if(this.mode!=="classic")this.fail(e?.message??"WebGL initialization failed");}
@@ -161,7 +164,7 @@ export class ThreeWorld{
    else if(t==="#"){if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
    else if(t==="^"){if(w.id!=="outside")this.add("rock",0x89908c,xx,y+.83,zz,1.6,1.8,1.6,hash*.3);else if(hash%7===0&&slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade<.55)this.add("rock",0x757b77,xx,y+.06,zz,.46,.25,.47,hash*.3);}
    else if(t==="|"||t==="!"){this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
-   else if(t==="B"){for(let i=0;i<4;i++)this.add("box",0xb78b52,xx,y+.025,zz-.375+i*.25,.96,.08,.21);}
+   else if(t==="B"){bridgeTileModel((...args)=>this.add(...args),w,x,z,(a,b)=>baseGroundHeight(w,a,b),(a,b)=>this.height(w,a,b));}
    else if(t==="L"){for(let i=0;i<4;i++)this.add("grass",0x668d43,xx+(i%2-.5)*.36,y,zz+(Math.floor(i/2)-.5)*.35,1.2,1.4,1.2,hash+i); }
    else if(t==="H"){this.building(xx,y,zz,.98,.98);}
    if(t==="."&&(w.id==="house"||w.id.startsWith("estate-"))){for(let k=0;k<4;k++){const zz2=z+(k+.5)/4;this.add("box",[0xb68b5e,0xc39a6d,0xd0a579][(hash+k)%3],xx,y+.012,zz2,.998,.024,.247);}}const plot=w.farmPlots?.[x+","+z];if(!plot&&!tree&&!rock&&w.id==="outside"&&["G","L","%"].includes(t)&&!w.areaAt?.(x,z)?.farm&&!(w.farmOrigin&&Math.abs(x-w.farmOrigin.x)<50&&Math.abs(z-w.farmOrigin.y)<50)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)&&!w.estateObjects?.some(b=>x>=b.x&&x<b.x+b.w&&z>=b.y&&z<b.y+b.h)&&!w.objects?.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===z)&&!w.portals?.some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)){const n=visualNoise(x,z,25);if(n<.024)this.scenery("flowers",xx,y,zz,hash);else if(n<.042)this.scenery("bush",xx,y,zz,hash);else if(n<.055)this.scenery("mushrooms",xx,y,zz,hash);else if(n<.068)this.scenery("pebbles",xx,y,zz,hash);}
