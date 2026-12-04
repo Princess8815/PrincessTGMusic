@@ -20,7 +20,7 @@ export function surfaceMaterials(T){
  const detail=new T.DataTexture(bytes,size,size,T.RGBAFormat);detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.magFilter=T.LinearFilter;detail.minFilter=T.LinearMipmapLinearFilter;detail.generateMipmaps=true;detail.needsUpdate=true;
  const ground=new T.MeshStandardMaterial({vertexColors:true,map:detail,roughness:1});
  const makeWater=cascade=>{
-  const mat=new T.MeshPhongMaterial({vertexColors:true,color:0xffffff,shininess:cascade?24:38,specular:0x456d78,side:T.DoubleSide,transparent:false});
+  const mat=new T.MeshPhongMaterial({vertexColors:true,color:0xffffff,shininess:cascade?20:32,specular:0x557783,side:T.DoubleSide,transparent:false});
   mat.onBeforeCompile=s=>{s.uniforms.rpgTime=clock;s.uniforms.rpgWind=wind;
    s.vertexShader="uniform float rpgTime; uniform float rpgWind; attribute vec4 waterFlow; varying vec3 rpgWaterPos; varying vec4 rpgFlow;\n"+s.vertexShader;
    s.vertexShader=s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nrpgWaterPos=position; rpgFlow=waterFlow; float wave=sin(position.x*3.1+position.z*2.3+rpgTime*1.5)+0.45*sin(position.x*7.2-position.z*4.6-rpgTime*1.1); transformed.y+=wave*0.012*clamp(rpgFlow.w,0.0,1.0);");
@@ -38,7 +38,17 @@ export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=
 
 // Shared continuous ground surface for camera, terrain, and movement.
 export function baseGroundHeight(world,x,z){return visualElevation(smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z),world.id==="outside");}
-function naturalGroundHeight(world,x,z){const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);const old=visualElevation(world.riverBedRaw?.(x-.5,z-.5,raw)??raw,world.id==="outside");const channel=world.waterModel?.sample(x,z);if(channel?.headwater&&world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return old;if(channel?.forcedChannel)return Math.min(old,channel.height-channel.depth);const lake=world.reservoir?.sample(x,z);if(lake||world.reservoir?.affectsTerrain(x,z)||world.reservoir?.isDam(Math.floor(x),Math.floor(z)))return world.reservoir.ground(x,z,old);return world.waterModel?.bed(x,z,old)??old;}
+function naturalGroundHeight(world,x,z){
+ const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);
+ const base=visualElevation(raw,world.id==="outside");
+ if(world.id!=="outside")return base;
+ const s=world.waterModel?.sample(x,z);
+ if(s?.headwater&&world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return base;
+ if(s?.forcedChannel)return Math.min(base,s.height-s.depth);
+ const lake=world.reservoir?.sample(x,z);
+ if(lake||world.reservoir?.affectsTerrain(x,z)||world.reservoir?.isDam(Math.floor(x),Math.floor(z)))return world.reservoir.ground(x,z,base);
+ return world.waterModel?.bed(x,z,base)??base;
+}
 // Fill the narrow dry depression immediately north of the village cottages.
 // Local village tile (12,0) is global (36,22); the ditch is at global z=24.
 export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
@@ -138,7 +148,20 @@ export function fillEastFieldsValley(world,x,z,ground,base=(a,b)=>baseGroundHeig
  const target=mix(base(54.5,z),base(69.5,z),(x-54.5)/15);
  return mix(ground,Math.max(ground,target),ends*shore);
 }
-export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);const ground=fillEastFieldsValley(world,x,z,fillWestCottagePocket(world,x,z,fillWestVillageValley(world,x,z,fillNorthFieldsCrevice(world,x,z,fillVillageCrevice(world,x,z,h)))));return ground;}
+// Render and physics share exactly the same triangle interpolation. A
+// camera/player can no longer occupy a different height than the mesh.
+export const GROUND_SUBDIVISIONS=4;
+const groundCache=new WeakMap();
+export function groundHeight(world,x,z){
+ let q=groundCache.get(world);
+ if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles){
+  q={elevation:world.elevationAt,water:world.waterModel,tiles:world.tiles,points:new Map()};groundCache.set(world,q);
+ }
+ const n=GROUND_SUBDIVISIONS,i=Math.floor(x*n),j=Math.floor(z*n),u=x*n-i,v=z*n-j;
+ const at=(a,b)=>{const key=a+","+b;if(q.points.has(key))return q.points.get(key);const y=naturalGroundHeight(world,a/n,b/n);if(q.points.size>=160000)q.points.clear();q.points.set(key,y);return y;};
+ const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1);
+ return u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1);
+}
 export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const approach=headwaterBridgeApproach(world,x,z,ground,raw);if(approach!==null)return approach;const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
