@@ -50,7 +50,13 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,ope
   const basinInfo=basin(...closest),stream=basinInfo.stream;
   let h=basinInfo.height;
   if(stream&&density>0)h=wetRows.reduce((sum,[a,b,q])=>sum+streamLevel(a,b,basinInfo)*q,0)/density;
-  return {edge,height:h,flowX:stream&&!basinInfo.axis?1:0,flowZ:stream&&!basinInfo.axis?0:1,speed:stream?.42:.12,depth:.18+Math.max(0,edge)*.72,ocean:basinInfo.ocean,stream};
+  let direction=1,speed=.12;
+  if(stream){const [a,b]=closest,dx=basinInfo.axis?0:1,dz=basinInfo.axis?1:0;
+   const before=memo(a-dx,b-dz)?streamLevel(a-dx,b-dz,basinInfo):streamLevel(a,b,basinInfo);
+   const after=memo(a+dx,b+dz)?streamLevel(a+dx,b+dz,basinInfo):streamLevel(a,b,basinInfo);
+   direction=after>before?-1:1;speed=.30+Math.min(.65,Math.abs(after-before)*.45);
+  }
+  return {edge,height:h,flowX:stream&&!basinInfo.axis?direction:0,flowZ:stream&&!basinInfo.axis?0:direction,speed,depth:.18+Math.max(0,edge)*.72,ocean:basinInfo.ocean,stream};
  });
  const channel=(x,z)=>{const r=river?.(x-.5,z-.5);if(!r)return null;return {edge:r.width-r.distance,height:r.height*.44+SEA_LEVEL,flowX:r.flowX??0,flowZ:r.flowZ??1,speed:r.speed??.5,depth:.18+Math.max(0,r.width-r.distance)*.16,ocean:false};};
  // Ocean is an independent, level body. Never blend its elevation with a river.
