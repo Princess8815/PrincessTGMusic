@@ -4,7 +4,7 @@ export function treePlacementAllowed(w,x,z,ground){
  if(w.id!=="outside")return true;
  const cx=x+.5,cz=z+.5,key=x+","+z;
  if(w.farmTerrain?.has(key)||w.combatTerrain?.has(key))return false;
- if(w.buildings?.some(b=>cx>=b.x-.35&&cx<=b.x+(b.width??1)+.35&&cz>=b.y-.35&&cz<=b.y+(b.height??1)+.35))return false;
+ if((w.assetTerrainBuildings??w.buildings)?.some(b=>cx>=b.x-.35&&cx<=b.x+(b.width??1)+.35&&cz>=b.y-.35&&cz<=b.y+(b.height??1)+.35))return false;
  for(const l of w.escapeLadders??[]){
   const dx=l.landingX-l.x,dz=l.landingZ-l.z,len=dx*dx+dz*dz;
   const u=Math.max(0,Math.min(1,((cx-l.x)*dx+(cz-l.z)*dz)/(len||1)));
