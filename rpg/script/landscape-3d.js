@@ -44,7 +44,7 @@ function naturalGroundHeight(world,x,z){
  if(world.id!=="outside")return base;
  const s=world.waterModel?.sample(x,z);
  if(s?.headwater&&world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return base;
- if(s?.forcedChannel)return Math.min(base,s.height-s.depth);
+ if(s?.forcedChannel)return world.waterModel.bed(x,z,base);
  const lake=world.reservoir?.sample(x,z);
  if(lake||world.reservoir?.affectsTerrain(x,z)||world.reservoir?.isDam(Math.floor(x),Math.floor(z)))return world.reservoir.ground(x,z,base);
  return world.waterModel?.bed(x,z,base)??base;
