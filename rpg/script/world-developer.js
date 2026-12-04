@@ -2,6 +2,7 @@ import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {groundHeight,walkHeight} from "./landscape-3d.js";
 import {resetJump} from "./player-motion.js";
 import {canOccupy} from "./world.js";
+import {rotateAsset,quarterTurn} from "./asset-rotation.js";
 import {assetAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,publishWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js";
 const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -13,7 +14,7 @@ export class WorldDeveloper{
   this.status=document.createElement("div");this.status.setAttribute("role","status");this.status.style.marginBottom="7px";
   this.bar=document.createElement("div");this.bar.style.cssText="display:flex;gap:5px;overflow-x:auto;justify-content:flex-start;padding:4px";
   this.actions=document.createElement("div");this.actions.style.cssText="display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:6px";
-  this.actions.append(button("Pick / cancel",()=>this.pick()),button("Place",()=>this.place()),button("Remove",()=>this.remove()),button("Fly",()=>this.toggleFlight()),button("↑",()=>this.nudge(2)),button("↓",()=>this.nudge(-2)),button("Categories",()=>this.back()),button("Publish layout",()=>void this.publish()),button("Discard / exit",()=>this.discard()),button("Exit",()=>void this.exit()));
+  this.actions.append(button("Pick / cancel",()=>this.pick()),button("Place",()=>this.place()),button("Remove",()=>this.remove()),button("Rotate 90°",()=>this.rotate()),button("Fly",()=>this.toggleFlight()),button("↑",()=>this.nudge(2)),button("↓",()=>this.nudge(-2)),button("Categories",()=>this.back()),button("Publish layout",()=>void this.publish()),button("Discard / exit",()=>this.discard()),button("Exit",()=>void this.exit()));
   this.panel.append(this.status,this.bar,this.actions);g.screen.append(this.panel);
   watchStaffRole(role=>{this.allowed=role===true;this.toggle.hidden=!this.allowed;if(!this.allowed&&this.active){if(role===false){g.confirmedReload=true;location.reload();}else{this.keys.clear();this.pad=null;}}});
   window.addEventListener("keyup",e=>this.keys.delete(e.key.toLowerCase()));
@@ -46,6 +47,7 @@ export class WorldDeveloper{
  }
  cycle(d){const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;this.renderBar();if(this.category!==null&&!this.held?.source)this.select();}
  select(){const item=this.choices()[this.index];if(!item)return;if(this.category===null){this.category=item.category;this.index=0;this.held=null;this.renderBar();}else{this.held={...item};this.message("Selected "+item.name);}}
+ rotate(){if(!this.active||this.busy)return;if(!this.held){this.message("Pick up or select an asset first.");return;}const a=this.held;this.held=rotateAsset(a);if(a.kind==="mine"||a.kind==="portal")this.held.rotation=a.rotation==null?0:quarterTurn(a.rotation+1);this.message("Rotation: "+this.held.rotation*90+"°");}
  back(){this.held=null;this.category=null;this.index=0;this.renderBar();}
  toggleFlight(){if(!this.active)return;const g=this.g,w=g.world,p=g.player,t=w.tileSize;
   if(this.fly){const ground=walkHeight(w,p.x/t,p.y/t);if(!canOccupy(w,p.x,p.y,p.radius,{terrainSlopes:true})||!w.accessTile(Math.floor(p.x/t),Math.floor(p.y/t))){this.message("Land on open accessible ground first");return;}this.height=ground;p.jumpHeight=0;}
@@ -58,14 +60,14 @@ export class WorldDeveloper{
   if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift"].includes(k)){this.keys.add(k);return true;}
   if(k==="f8"||k==="escape"){void this.exit();return true;}
   if(k==="g"){this.tapA(performance.now());return true;}
-  if(k==="e")this.pick();else if(k==="q")this.place();else if(k==="delete")this.remove();else if(k==="r")this.back();else if(k==="enter")this.select();else if(k==="["||k==="]")this.cycle(k==="]"?1:-1);else if(/^[0-9]$/.test(k)){const n=(Number(k)+9)%10,start=Math.max(0,Math.min(this.index-4,this.choices().length-10));if(start+n<this.choices().length){this.index=start+n;this.select();}}
+  if(k==="e")this.pick();else if(k==="q")this.place();else if(k==="delete")this.remove();else if(k==="r")this.back();else if(k==="t")this.rotate();else if(k==="enter")this.select();else if(k==="["||k==="]")this.cycle(k==="]"?1:-1);else if(/^[0-9]$/.test(k)){const n=(Number(k)+9)%10,start=Math.max(0,Math.min(this.index-4,this.choices().length-10));if(start+n<this.choices().length){this.index=start+n;this.select();}}
   return true;
  }
  controller(now,dt,edge,down,x,y,cx,cy){
   if(!this.active)return false;const g=this.g;
   if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
   if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
-  if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.place();
+  if(edge(11))this.rotate();if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.place();
   if(edge(8)&&!down[9])this.back();if(edge(9)){if(down[8])void this.publish();else void this.exit();}
   this.pad={x,y,up:!!down[0]&&this.fly&&now-this.lastA>340,down:!!down[1]&&this.fly};if(edge(1)&&!this.fly)this.back();
   return true;
@@ -84,8 +86,8 @@ export class WorldDeveloper{
  pick(){if(!this.active||this.busy||!this.g.renderer.view)return;if(this.held){this.held=null;this.message("Selection cancelled");return;}
   const a=this.aim().hit;if(!a){this.select();return;}this.held=a;this.message("Holding "+a.name+"; aim at new ground and place.");
  }
- edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y};
-  if(action!=="remove"&&(a.kind==="mine"||a.kind==="portal"))e.wall=mineWall(this.g.world,x,y);
+ edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};
+  if(action!=="remove"&&(a.kind==="mine"||a.kind==="portal"))e.wall=mineWall(this.g.world,x,y,a.rotation);
   if(!applyAssetEdit(this.g.world,e)){this.message("Asset change was rejected");return false;}
   this.edits.push(e);this.dirty=true;this.changedWorld=true;this.g.expedition.resourceCache.clear();this.message(action==="remove"?"Removed "+a.name:"Placed "+a.name);return true;
  }
@@ -108,7 +110,7 @@ export class WorldDeveloper{
   p.moving=!!(dx||dy);p.facing=Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";p.combatTarget=null;g.expedition.update(g);
   const q=this.aim(),a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
   p.devPreview={x,y,w:a2.w,h:a2.h,valid:!reason,entries:(a2.entries??[]).map(e=>({x:x+e.x-a2.x,y:y+e.y-a2.y}))};
-  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+" · "+x+", "+y+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / LB RB cycle / double A fly / View + Menu publish";
+  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+" · "+x+", "+y+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / LB RB cycle / double A fly / View + Menu publish";
  }
  async publish(){if(!this.active||this.busy||!this.dirty)return;this.busy=true;try{
   if(!await verifyStaff()||!this.allowed)throw Error("Staff access required");
