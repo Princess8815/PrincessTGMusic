@@ -20,7 +20,7 @@ export function outdoorElevation(x,z,atlasHeight,waterWeight){
  const rolling=14.1+1.1*Math.sin(x*.065+z*.031)+.75*Math.cos(z*.071-x*.023)+.27*Math.sin(x*.17+z*.12);
  // Broad eastern hillside, with a genuine accessible foot at the mine.
  // It blends into the surrounding mountain rather than carving a pit.
- const hill=smooth((x-86)/8)*smooth((11-z)/10)*smooth((z+26)/15)*19;
+ const hill=smooth((x-86.4)/10)*smooth((11-z)/10)*smooth((z+26)/15)*19;
  const land=rolling+hill;
  const coast=1-smooth((waterWeight-.10)/.85);
  return (atlasHeight*(1-local)+land*local)*coast;
