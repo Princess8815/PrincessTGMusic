@@ -75,7 +75,7 @@ function naturalGroundHeight(world,x,z){
  const base=visualElevation(raw,world.id==="outside");
  if(world.id!=="outside"||!world.waterModel)return base;
  const s=world.waterModel.sample(x,z);
- const building=world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1));
+ const building=(world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1));
  if(s?.headwater&&building)return base;
  // Use the exact water contour and keep the entire wet area submerged.
  if(s?.edge>=0){
@@ -106,7 +106,7 @@ export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight
  const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","F","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
- if(world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
+ if((world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
  const water=world.waterModel?.sample(x,z);
  if(water?.forcedChannel||water?.edge>=0)return ground;
  const feather=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
@@ -125,7 +125,7 @@ export function fillNorthFieldsCrevice(world,x,z,ground,base=(a,b)=>baseGroundHe
  const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","H","F","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
- if(world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
+ if((world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
  const water=world.waterModel?.sample(x,z);
  if(water?.forcedChannel||water?.edge>=0)return ground;
  const side=smooth(clamp((x-36.5)/2,0,1))*smooth(clamp((49.5-x)/.8,0,1));
@@ -143,7 +143,7 @@ export function fillWestVillageValley(world,x,z,ground,base=(a,b)=>baseGroundHei
  const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","H","F","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
- if(world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
+ if((world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
  const water=world.waterModel?.sample(x,z);
  if(water?.forcedChannel||water?.edge>=0)return ground;
  const q=t=>smooth(clamp(t,0,1));
@@ -189,7 +189,7 @@ export function fillEastFieldsValley(world,x,z,ground,base=(a,b)=>baseGroundHeig
  const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","H","F","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
- if(world.buildings?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
+ if((world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
  const water=world.waterModel?.sample(x,z);
  if(water?.forcedChannel||water?.edge>=0)return ground;
  const q=t=>smooth(clamp(t,0,1));
