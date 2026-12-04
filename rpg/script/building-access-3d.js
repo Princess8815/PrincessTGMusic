@@ -5,7 +5,7 @@ const mix=(a,b,t)=>a+(b-a)*t,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const caches=new WeakMap();
 export function exteriorDoor(world,b){
  const f=buildingFrame(b),x=f.cx,z=f.local.y+f.local.height;
- return (world.portals??[]).find(p=>{const [a,d]=f.toLocal(p.x+.5,p.y+.5);return !p.estatePortal&&Math.abs(a-x)<.65&&Math.abs(d-.5-z)<.51;})??null;
+ return (world.portals??[]).find(p=>{const [a,d]=f.toLocal(p.x+.5,p.y+.5);return !p.estatePortal&&(!p.devBuilding||p.devBuilding===b.assetId)&&Math.abs(a-x)<.65&&Math.abs(d-.5-z)<.51;})??null;
 }
 export function buildingDoorApproach(b,x,z){
  const f=buildingFrame(b),[a,d]=f.toLocal(x,z),front=f.local.y+f.local.height;
