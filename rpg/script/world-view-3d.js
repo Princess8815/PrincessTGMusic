@@ -1,3 +1,4 @@
+import {FISHING_DOCK,onFishingDock,drawFishingDock} from "./fishing-dock.js";
 import {SPRING,drawWillowfinSpring} from "./willowfin-headwaters.js";
 import {ESCAPE_LADDERS,drawEscapeLadder} from "./escape-ladders.js";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation} from "./building-access-3d.js";
@@ -167,7 +168,7 @@ export class ThreeWorld{
    else if(t==="#"){if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
    else if(t==="^"){if(w.id!=="outside")this.add("rock",0x89908c,xx,y+.83,zz,1.6,1.8,1.6,hash*.3);else if(hash%7===0&&slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade<.55)this.add("rock",0x757b77,xx,y+.06,zz,.46,.25,.47,hash*.3);}
    else if(t==="|"||t==="!"){if(w.reservoir?.isDam(x,z))reservoirDamTile((...args)=>this.add(...args),xx,zz,y);else this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
-   else if(t==="B"){bridgeTileModel((...args)=>this.add(...args),w,x,z,(a,b)=>baseGroundHeight(w,a,b),(a,b)=>this.height(w,a,b));}
+   else if(t==="B"&&!onFishingDock(w,xx,zz)){bridgeTileModel((...args)=>this.add(...args),w,x,z,(a,b)=>baseGroundHeight(w,a,b),(a,b)=>this.height(w,a,b));}
    else if(t==="L"){for(let i=0;i<4;i++)this.add("grass",0x668d43,xx+(i%2-.5)*.36,y,zz+(Math.floor(i/2)-.5)*.35,1.2,1.4,1.2,hash+i); }
    else if(t==="H"){this.building(xx,y,zz,.98,.98);}
    if(t==="."&&(w.id==="house"||w.id.startsWith("estate-"))){for(let k=0;k<4;k++){const zz2=z+(k+.5)/4;this.add("box",[0xb68b5e,0xc39a6d,0xd0a579][(hash+k)%3],xx,y+.012,zz2,.998,.024,.247);}}const plot=w.farmPlots?.[x+","+z];if(!plot&&!tree&&!rock&&w.id==="outside"&&["G","L","%"].includes(t)&&!w.areaAt?.(x,z)?.farm&&!(w.farmOrigin&&Math.abs(x-w.farmOrigin.x)<50&&Math.abs(z-w.farmOrigin.y)<50)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)&&!w.estateObjects?.some(b=>x>=b.x&&x<b.x+b.w&&z>=b.y&&z<b.y+b.h)&&!w.objects?.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===z)&&!w.portals?.some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)){const n=visualNoise(x,z,25);if(n<.024)this.scenery("flowers",xx,y,zz,hash);else if(n<.042)this.scenery("bush",xx,y,zz,hash);else if(n<.055)this.scenery("mushrooms",xx,y,zz,hash);else if(n<.068)this.scenery("pebbles",xx,y,zz,hash);}
@@ -200,6 +201,7 @@ export class ThreeWorld{
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
   }
   for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
+  if(w.id==="outside"&&near(FISHING_DOCK.x,FISHING_DOCK.z,8))drawFishingDock((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
   this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
