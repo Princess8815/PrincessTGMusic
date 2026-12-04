@@ -248,6 +248,7 @@ export class SaveManager{
     return this.save();
   }
   save(){
+    if(this.game.developer?.active)return Promise.resolve(false);
     if(this.blocked||this.resetting||this.bankPending||!this.game.world||!this.game.player)return Promise.resolve(false);
     if(this.pending)return this.pending;
     const death=this.deathPending,state=captureSave(this.game),serialized=JSON.stringify(state);
