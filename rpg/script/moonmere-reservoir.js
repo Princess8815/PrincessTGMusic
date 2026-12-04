@@ -77,12 +77,12 @@ export function createMoonmereReservoir(w,rawTile,centerHeight){
   if(!inBounds(x,z,4))return h;
   const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z),q=shore(x,z);
   if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
-  if(!q||q.distance>3.2)return h;
   if(s?.edge>=0){
    // Submerged shelf slopes up continuously toward the actual waterline.
    const bottom=Math.min(h,s.height-s.depth),rim=s.height-.035;
    return mix(rim,bottom,smooth(s.edge/.40));
   }
+  if(!q||q.distance>3.2)return h;
   const protect=protection(x,z);if(!protect)return h;
   const level=waterLevel(q.edge.cx-.5,q.edge.cz-.5),d=q.distance;
   // Rounded crest followed by a steep, solid escarpment and a broad talus
