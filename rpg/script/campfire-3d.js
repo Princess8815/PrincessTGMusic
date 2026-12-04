@@ -25,7 +25,7 @@ export class CampfireView{
   return {g,flames,smoke,sparks,coals};
  }
  update(w,px,pz,time,ground,quality){
-  const now=time*1000,visible=(w.objects??[]).filter(o=>o.type==="fire"&&!o.collected&&o.expiresAt>now&&Math.hypot(o.x+.5-px,o.y+.5-pz)<20).sort((a,b)=>Math.hypot(a.x+.5-px,a.y+.5-pz)-Math.hypot(b.x+.5-px,b.y+.5-pz)).slice(0,12),ids=new Set(visible.map(o=>o.id));
+  const cycle=v=>v-Math.floor(v),now=time*1000,visible=(w.objects??[]).filter(o=>o.type==="fire"&&!o.collected&&o.expiresAt>now&&Math.hypot(o.x+.5-px,o.y+.5-pz)<20).sort((a,b)=>Math.hypot(a.x+.5-px,a.y+.5-pz)-Math.hypot(b.x+.5-px,b.y+.5-pz)).slice(0,12),ids=new Set(visible.map(o=>o.id));
   for(const [id,f] of this.fires)if(!ids.has(id)){f.g.removeFromParent();this.fires.delete(id);}
   for(let n=0;n<visible.length;n++){
    const o=visible[n],x=o.x+.5,z=o.y+.5,y=ground(x,z),strength=fireStrength(o,now),phase=time*5+x*2.7+z*1.3;
@@ -34,8 +34,8 @@ export class CampfireView{
    for(let i=0;i<f.flames.length;i++){const m=f.flames[i],a=i*2.39996+phase*.23,inner=i>=4,r=inner?.065:.15,osc=.84+.16*Math.sin(phase*1.7+i*2.1),h=(inner?.55:.77)*strength*osc;
     m.position.set(Math.cos(a)*r,.13+Math.sin(phase+i)*.016,Math.sin(a)*r);
     m.scale.set((inner?.19:.29)*(.65+.35*strength),h,(inner?.18:.28)*(.65+.35*strength));m.rotation.y=a+Math.sin(phase+i)*.5;m.rotation.z=.12*Math.sin(phase+i*1.3);}
-   for(let i=0;i<f.smoke.length;i++){const m=f.smoke[i],q=(time*.34+i/f.smoke.length+x*.1)%1,s=(.12+q*.45)*Math.sqrt(strength)*Math.sin(Math.PI*q);m.visible=quality!=="low";m.position.set(Math.sin(q*4+phase*.25)*.18+q*.27,.5+q*1.75,Math.cos(q*4+phase*.2)*.13);m.scale.set(s,s*.85,s);}
-   for(let i=0;i<f.sparks.length;i++){const m=f.sparks[i],q=(time*.8+i*.173+x*.19)%1,a=i*2.4+q*2;const s=.035*(1-q)*strength;m.position.set(Math.cos(a)*(.1+q*.21),.2+q*1.05,Math.sin(a)*(.1+q*.21));m.scale.set(s,s,s);m.visible=quality!=="low"&&strength>.25;}
+   for(let i=0;i<f.smoke.length;i++){const m=f.smoke[i],q=cycle(time*.34+i/f.smoke.length+x*.1),s=(.12+q*.45)*Math.sqrt(strength)*Math.sin(Math.PI*q);m.visible=quality!=="low";m.position.set(Math.sin(q*4+phase*.25)*.18+q*.27,.5+q*1.75,Math.cos(q*4+phase*.2)*.13);m.scale.set(s,s*.85,s);}
+   for(let i=0;i<f.sparks.length;i++){const m=f.sparks[i],q=cycle(time*.8+i*.173+x*.19),a=i*2.4+q*2;const s=.035*(1-q)*strength;m.position.set(Math.cos(a)*(.1+q*.21),.2+q*1.05,Math.sin(a)*(.1+q*.21));m.scale.set(s,s,s);m.visible=quality!=="low"&&strength>.25;}
    for(const m of f.coals)m.scale.y=.06+.025*Math.sin(phase*1.2)*strength;
    if(n<this.lights.length){const l=this.lights[n];l.position.set(x,y+.5,z);l.intensity=(2.1+.55*Math.sin(phase*2)+.28*Math.sin(phase*4.2))*strength;}
   }
