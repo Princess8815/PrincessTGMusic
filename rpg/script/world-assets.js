@@ -1,4 +1,5 @@
 import {estateArea} from "./farm-land.js";
+import {quarterTurn,rotatedSize,rotateTile,rotateFacing,rotateAsset} from "./asset-rotation.js";
 import {exteriorDoor} from "./building-access-3d.js";
 // Shared outdoor asset layout, independent of elevation and water generation.
 // An append-only edit log preserves the original map and stable service links.
@@ -24,6 +25,9 @@ export const BUILDING_PRESETS=[
  {id:"store",name:"Store exterior",width:4,height:3,type:"shop"},
  {id:"forge",name:"Forge exterior",width:4,height:3,type:"forge"}
 ];
+export const PATH_PRESETS=[{id:"dirt",name:"Dirt trail",color:0xa28054},{id:"gravel",name:"Gravel path",color:0xaaa69b},{id:"cobble",name:"Cobblestone",color:0x777e80},{id:"brick",name:"Brick walkway",color:0xa66b50},{id:"sand",name:"Sandstone path",color:0xd5b78a},{id:"wood",name:"Wooden boardwalk",color:0x98734d}];
+export const pathAt=(w,x,y)=>w.assetPaths?.get(key(x,y))??null;
+export const resourceRotation=(w,x,y)=>w.assetResources?.get(key(x,y))?.rotation??0;
 const MINE_PRESETS=[
  {id:"copper",name:"Tin & copper mine",ores:["tin","copper"]},
  {id:"silver",name:"Silver & gold mine",ores:["silver","gold"]},
@@ -31,7 +35,7 @@ const MINE_PRESETS=[
 ];
 export function prepareWorldAssets(w){
  if(w.assetReady)return;
- w.assetReady=true;w.assetResources=new Map();w.assetGround=new Set();w.assetRevision=0;
+ w.assetReady=true;w.assetResources=new Map();w.assetPaths=new Map();w.assetGround=new Set();w.assetRevision=0;
  // Preserve individual legacy cottages at their exact original tiles.
  for(let y=0;y<w.tiles.length;y++)for(let x=0;x<w.tiles[y].length;x++){
   if(w.tiles[y][x]!=="H")continue;
@@ -65,7 +69,8 @@ const buildingEntry=(b,p)=>({x:Math.floor(p.x),y:Math.floor(p.y)});
 function buildingEntries(w,b){
  const doors=links(w,b),front=exteriorDoor(w,b);
  if(front&&doors.includes(front)){doors.splice(doors.indexOf(front),1);doors.unshift(front);}
- return doors.length?doors.map(p=>buildingEntry(b,p)):[{x:Math.floor(b.x+(b.width??1)/2),y:b.y+(b.height??1)}];
+ if(doors.length)return doors.map(p=>buildingEntry(b,p));
+ const size=rotatedSize(b.width??1,b.height??1,b.rotation),q=rotateTile(Math.floor(size.w/2),size.h,size.w,size.h,b.rotation);return [{x:b.x+q.x,y:b.y+q.y}];
 }
 const portalTile=(p,x,y)=>Math.floor(p.x)===x&&Math.floor(p.y)===y;
 const portalMouthTile=(p,x,y)=>p.devWall&&Math.floor(p.x+.5+p.devWall.dx*p.devWall.d)===x&&Math.floor(p.y+.5+p.devWall.dz*p.devWall.d)===y;
@@ -78,26 +83,28 @@ function shiftReturns(w,targets,dx,dy){
 }
 export function assetAt(w,x,y){
  const b=assetBuildingAt(w,x,y);
- if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),entries:buildingEntries(w,b)};
+ if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),rotation:quarterTurn(b.rotation),entries:buildingEntries(w,b)};
  const portal=w.portals.find(p=>movablePortal(p)&&(portalTile(p,x,y)||portalMouthTile(p,x,y)));
- if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),name:portal.label,x:a,y:b,w:1,h:1,entries:[{x:a,y:b}]};}
+ if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),name:portal.label,x:a,y:b,w:1,h:1,rotation:portal.devRotation??null,entries:[{x:a,y:b}]};}
  const o=w.objects.find(o=>!protectedObject(o)&&Math.floor(o.x)===x&&Math.floor(o.y)===y&&!["mine-entrance"].includes(o.type));
- if(o)return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,x,y,w:1,h:1,entries:[]};
+ if(o)return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,x,y,w:1,h:1,rotation:quarterTurn(o.rotation),entries:[]};
  const enemy=w.enemySpawns?.find(o=>Math.floor(o.x)===x&&Math.floor(o.y)===y);
- if(enemy)return {kind:"enemy",source:"enemy:"+(enemy.id??[enemy.monster,x,y].join(":")),name:w.monsters?.[enemy.monster]?.name??enemy.monster,x,y,w:1,h:1,entries:[]};
+ if(enemy)return {kind:"enemy",source:"enemy:"+(enemy.id??[enemy.monster,x,y].join(":")),name:w.monsters?.[enemy.monster]?.name??enemy.monster,x,y,w:1,h:1,rotation:quarterTurn(enemy.rotation),entries:[]};
  const k=key(x,y),override=w.assetResources?.get(k);
  // Character-specific depletion must not make shared world assets disappear from the editor.
  const raw=w.resourceOriginal?.tiles?.[y]?.[x]??w.tiles?.[y]?.[x],visual=w.visualTile?.(x,y);
  const t=w.assetResources?.has(k)?(override?.kind==="tree"?w.treeTypes[override.id]?.tile:override?.kind==="rock"?w.rockTypes[override.id]?.tile:null):
   (w.treeByTile?.[raw]||w.rockByTile?.[raw]?raw:w.treeByTile?.[visual]||w.rockByTile?.[visual]?visual:w.streamTreeDamage?.get(k)===0?w.streamTreeTile?.(x,y):w.streamRockDamage?.get(k)===0?w.streamRockTile?.(x,y):null);
  const tree=w.treeByTile?.[t],rock=w.rockByTile?.[t];
- if(tree||rock)return {kind:tree?"tree":"rock",source:key(x,y),id:(tree??rock).id,name:(tree??rock).name,x,y,w:1,h:1,entries:[]};
+ if(tree||rock)return {kind:tree?"tree":"rock",source:key(x,y),id:(tree??rock).id,name:(tree??rock).name,x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};
+ const path=pathAt(w,x,y);if(path)return {kind:"path",source:key(x,y),id:path.id,name:PATH_PRESETS.find(p=>p.id===path.id)?.name??path.id,x,y,w:1,h:1,rotation:path.rotation??0,entries:[]};
  return null;
 }
 export function assetCatalogue(w){
  const entries=(o,kind)=>Object.entries(o??{}).map(([id,d])=>({kind,id,name:d.name??id,w:1,h:1,entries:[]}));
  return [
   {name:"Buildings",items:BUILDING_PRESETS.map(b=>({kind:"building",id:b.id,name:b.name,w:b.width,h:b.height,x:0,y:0,entries:[{x:Math.floor(b.width/2),y:b.height}]}))},
+  {name:"Paths",items:PATH_PRESETS.map(p=>({kind:"path",id:p.id,name:p.name,w:1,h:1,rotation:0,entries:[]}))},
   {name:"Trees",items:entries(w.treeTypes,"tree")},
   {name:"Rocks & ores",items:entries(w.rockTypes,"rock")},
   {name:"Objects",items:[{kind:"object",id:"sign",name:"Sign",w:1,h:1,entries:[]},{kind:"object",id:"npc",name:"Village NPC",w:1,h:1,entries:[]}]},
@@ -107,11 +114,12 @@ export function assetCatalogue(w){
 }
 // Find a hillside behind an open approach without editing the terrain.
 // The doorway is vertical; yaw selects the side with solid rising earth.
-export function mineWall(w,x,y){
+export function mineWall(w,x,y,rotation=null){
  const h=(a,b)=>groundHeight(w,a,b),cx=x+.5,cy=y+.5,base=h(cx,cy);
  if(slopeAt(h,cx,cy).grade>.68)return null;
  let best=null;
- for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+ const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
+ for(const [dx,dz] of rotation==null?dirs:[dirs[quarterTurn(rotation)]]){
   for(let d=.65;d<=3.2;d+=.15){
    const a=cx+dx*d,b=cy+dz*d,g=h(a,b),back=h(a+dx*1.6,b+dz*1.6);
    if(g-base>1.15)break;
@@ -125,6 +133,12 @@ export function mineWall(w,x,y){
 export function placementCheck(w,asset,x,y,origin=null){
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
  const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source;
+ if(asset.kind==="path"){
+  const a=w.areaAt(x,y),t=w.streamGroundTile?.(x,y),other=assetAt(w,x,y);
+  if(estateArea(a.x,a.y)||w.farmTerrain?.has(key(x,y))||w.combatTerrain?.has(key(x,y))||["W","B","|","!","?","#"].includes(t)||w.waterModel?.sample(x+.5,y+.5)?.edge>=0)return "Protected or wet ground";
+  if(other&&other.kind!=="path")return "Move the existing asset first";
+  return "";
+ }
  const ownBuilding=asset.kind==="building"&&src?w.buildings.find(b=>buildingId(b)===src):null;
  const ownPortal=asset.kind==="portal"&&src?w.portals.find(p=>portalId(p)===src):null;
  const ownedDoors=new Set(ownBuilding?links(w,ownBuilding):ownPortal?[ownPortal]:[]);
@@ -134,7 +148,7 @@ export function placementCheck(w,asset,x,y,origin=null){
   if(slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance ? .62 : asset.kind==="building" ? .28 : .62))return "Ground too steep";
   if(w.portals.some(p=>!ownedDoors.has(p)&&(portalTile(p,i,j)||portalMouthTile(p,i,j))))return "Existing entrance";
   if(w.objects.some(o=>!o.collected&&protectedObject(o)&&Math.floor(o.x)===i&&Math.floor(o.y)===j&&!o.id?.startsWith("tree-drop-")&&!o.id?.startsWith("rock-drop-")&&!o.monsterLoot))return "Protected object";
-  const other=assetAt(w,i,j);if(other&&other.source!==src)return "Asset already here";
+  const other=assetAt(w,i,j);if(other&&other.kind!=="path"&&other.source!==src)return "Asset already here";
   return "";
  };
  if(origin&&intersect(f,{x:origin.x-.5,y:origin.y-.5,w:1,h:1}))return "Keep your return position clear";
@@ -147,11 +161,11 @@ export function placementCheck(w,asset,x,y,origin=null){
   if(w.buildings.some(b=>buildingId(b)!==src&&intersect(f,footprint(b),1)))return "Leave at least one tile between buildings";
   for(const p of asset.entries??[]){const i=x+p.x-asset.x,j=y+p.y-asset.y,reason=blocked(i,j,true);if(reason)return "Entrance blocked: "+reason;}
   // Reserve the front landing as well as the doorway itself.
-  const fx=x+Math.floor(f.w/2),fy=y+f.h;
+  const front=asset.entries?.[0]??{x:(asset.x??0)+Math.floor(f.w/2),y:(asset.y??0)+f.h},fx=x+front.x-(asset.x??0),fy=y+front.y-(asset.y??0);
   const reason=blocked(fx,fy,true);if(reason)return "Front landing blocked: "+reason;
  }
  if(asset.kind==="mine"||asset.kind==="portal"){
-  const wall=mineWall(w,x,y);if(!wall)return "Place against the foot of a hillside";
+  const wall=mineWall(w,x,y,asset.rotation);if(!wall)return "Place against the foot of a hillside";
   const rx=x-wall.dx,ry=y-wall.dz,reason=blocked(rx,ry,true);
   if(reason)return "Mine approach blocked: "+reason;
   const mx=Math.floor(x+.5+wall.dx*wall.d),my=Math.floor(y+.5+wall.dz*wall.d);
@@ -167,19 +181,28 @@ function findSource(w,kind,source){
  return null;
 }
 export function applyAssetEdit(w,e){
- if(!e||!["building","object","portal","enemy","tree","rock","mine"].includes(e.kind)||!["place","move","remove"].includes(e.action)||typeof e.uid!=="string"||e.uid.length>100)return false;
- const {kind,action,source,id,x,y}=e,remove=action==="remove",move=action==="move";
+ if(!e||!["building","object","portal","enemy","tree","rock","mine","path"].includes(e.kind)||!["place","move","remove"].includes(e.action)||typeof e.uid!=="string"||e.uid.length>100)return false;
+ const {kind,action,source,id,x,y}=e,remove=action==="remove",move=action==="move",rotation=quarterTurn(e.rotation);
  if(!remove&&(!finite(x)||!finite(y)||!w.areaAt?.(x,y)))return false;
- if(kind==="tree"||kind==="rock"){
+ if(kind==="path"){
+  if(!PATH_PRESETS.some(p=>p.id===id))return false;
+  w.assetPaths??=new Map();if(move||remove){if(!w.assetPaths.has(source))return false;w.assetPaths.delete(source);}
+  if(!remove)w.assetPaths.set(key(x,y),{id,rotation});w.pathRevision=(w.pathRevision??0)+1;
+ }else if(kind==="tree"||kind==="rock"){
   const def=(kind==="tree"?w.treeTypes:w.rockTypes)?.[id];if(!def)return false;
   if(move||remove){const [a,b]=String(source).split(",").map(Number);if(!finite(a)||!finite(b))return false;clearResource(w,a,b);}
-  if(!remove){clearResource(w,x,y);w.assetResources.set(key(x,y),{kind,id});}
+  if(!remove){clearResource(w,x,y);w.assetResources.set(key(x,y),{kind,id,rotation});}
  }else if(move||remove){
   const o=findSource(w,kind,source);if(!o)return false;
   if(kind==="building"){
    const doors=links(w,o),dx=x-o.x,dy=y-o.y;
    if(remove){w.buildings=w.buildings.filter(b=>b!==o);w.portals=w.portals.filter(p=>!doors.includes(p));}
-   else {o.x=x;o.y=y;for(const p of doors){p.x+=dx;p.y+=dy;}shiftReturns(w,doors.map(p=>p.target),dx,dy);}
+   else {
+    const oldX=o.x,oldY=o.y,ow=o.width??1,oh=o.height??1,next=e.rotation==null?quarterTurn(o.rotation):rotation,turn=quarterTurn(next-(o.rotation??0)),size=rotatedSize(ow,oh,turn),seen=new Set();
+    const point=p=>{const q=rotateTile(p.x-oldX,p.y-oldY,ow,oh,turn);p.x=x+q.x;p.y=y+q.y;};
+    for(const p of doors){point(p);const r=w.returnPoints?.[p.target];if(r&&!seen.has(r)){seen.add(r);point(r);}}
+    o.x=x;o.y=y;o.width=size.w;o.height=size.h;o.rotation=next;
+   }
   }else if(kind==="portal"){
    const oldX=o.x,oldY=o.y,dx=x-oldX,dy=y-oldY;
    const entrance=w.objects.find(a=>a.type==="mine-entrance"&&a.x===oldX&&a.y===oldY);
@@ -187,31 +210,31 @@ export function applyAssetEdit(w,e){
    if(remove){w.portals=w.portals.filter(p=>p!==o);if(entrance)w.objects=w.objects.filter(a=>a!==entrance);if(layout)w.mineSites=w.mineSites.filter(m=>m!==layout);}
    else {
     const wall=e.wall??mineWall(w,x,y);if(!wall)return false;
-    o.assetId=source;o.x=x;o.y=y;o.devWall=wall;if(entrance){entrance.x=x;entrance.y=y;}
+    o.assetId=source;o.x=x;o.y=y;o.devWall=wall;o.devRotation=e.rotation??null;if(entrance){entrance.x=x;entrance.y=y;}
     if(layout){layout.x=x;layout.y=y;}
     for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
    }
   }else if(kind==="object"){
-   if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;delete o.wander;}
+   if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,rotation-(o.rotation??0));o.rotation=rotation;delete o.wander;}
   }else if(kind==="enemy"){
-   if(remove)w.enemySpawns=w.enemySpawns.filter(a=>a!==o);else {o.id??=source.slice(6);o.x=x;o.y=y;}
+   if(remove)w.enemySpawns=w.enemySpawns.filter(a=>a!==o);else {o.id??=source.slice(6);o.x=x;o.y=y;o.rotation=rotation;}
   }
  }else if(kind==="building"){
   const b=BUILDING_PRESETS.find(b=>b.id===id);if(!b)return false;
-  w.buildings.push({assetId:"building:"+e.uid,id:"asset-"+e.uid,type:b.type,label:b.name,x,y,width:b.width,height:b.height});
+  const size=rotatedSize(b.width,b.height,rotation);w.buildings.push({assetId:"building:"+e.uid,id:"asset-"+e.uid,type:b.type,label:b.name,x,y,width:size.w,height:size.h,rotation});
  }else if(kind==="mine"){
   const m=MINE_PRESETS.find(m=>m.id===id);if(!m)return false;
   const wall=e.wall??mineWall(w,x,y);if(!wall)return false;
   const layout=undergroundMine(w,{...m,id:e.uid,paidRequired:w.areaAt(x,y)?.memberOnly===true},x,y);
-  const p=w.portals.find(p=>p.target===layout.ids[0]);if(p)p.devWall=wall;
+  const p=w.portals.find(p=>p.target===layout.ids[0]);if(p){p.devWall=wall;p.devRotation=e.rotation??null;}
   for(const target of layout.ids)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
   for(const mid of layout.ids)initializeRocks(w.interiors[mid],w.rockTypes);
   w.mineSites.push(layout);
  }else if(kind==="object"){
   if(id!=="npc"&&id!=="sign")return false;
-  w.objects.push({id:"asset-"+e.uid,assetId:"object:"+e.uid,type:id,x,y,name:id==="npc"?"Villager":"Sign",text:"Welcome",skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
+  w.objects.push({id:"asset-"+e.uid,assetId:"object:"+e.uid,type:id,x,y,name:id==="npc"?"Villager":"Sign",text:"Welcome",skin:"#d8b98c",gills:"#b97554",facing:rotateFacing("down",rotation),rotation,collected:false});
  }else if(kind==="enemy"){
-  if(!w.monsters?.[id])return false;w.enemySpawns.push({id:e.uid,monster:id,x,y});
+  if(!w.monsters?.[id])return false;w.enemySpawns.push({id:e.uid,monster:id,x,y,rotation});
  }else return false;
  w.assetRevision=(w.assetRevision??0)+1;return true;
 }
