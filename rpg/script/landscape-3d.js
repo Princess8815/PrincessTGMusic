@@ -1,3 +1,4 @@
+import {fishingDockSurface} from "./fishing-dock.js";
 import {entranceSurface} from "./building-access-3d.js";
 import {bridgeSurface} from "./bridge-3d.js";
 // Render-only seamless terrain and animated surfaces.
@@ -75,7 +76,7 @@ export function fillNorthFieldsCrevice(world,x,z,ground,base=(a,b)=>baseGroundHe
  return mix(ground,Math.max(ground,target),side*shore);
 }
 export function groundHeight(world,x,z){const h=bridgeSurface(world,x,z,(a,b)=>naturalGroundHeight(world,a,b),(a,b)=>baseGroundHeight(world,a,b),true);return fillNorthFieldsCrevice(world,x,z,fillVillageCrevice(world,x,z,h));}
-export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const raw=(a,b)=>baseGroundHeight(world,a,b);const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
+export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
 export const ELEVATION_SCALE=.44;
