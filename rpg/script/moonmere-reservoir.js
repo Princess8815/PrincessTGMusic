@@ -90,13 +90,33 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   let d=2;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(protectedTiles.has(key(tx+i,tz+j)))d=Math.min(d,Math.hypot(x-(tx+i+.5),z-(tz+j+.5)));
   return smooth((d-.48)/.85);
  };
- const affectsTerrain=(x,z)=>{const q=shore(x,z);return !!q&&q.distance<3.2&&protection(x,z)>0;};
+ // South Willowfin local tile (18,0) is global (42,46). Grade the
+ // dry gully south to the existing market road, not up the cliff by AxKEA.
+ // The broad center is a shallow ramp; the edges feather into the hills.
+ const escapeWeight=(x,z)=>{
+  if(x<38.8||x>44.2||z<43.8||z>=54)return 0;
+  const tx=Math.floor(x),tz=Math.floor(z);
+  if(protectedTiles.has(key(tx,tz))||isWet(tx,tz)||isDam(tx,tz))return 0;
+  const s=sample(x,z);if(s?.edge>=0)return 0;
+  const q=shore(x,z),dry=q?smooth((q.distance-.04)/.32):1;
+  const lateral=smooth((x-38.8)/2.1)*(1-smooth((x-43.0)/1.2));
+  const ends=smooth((z-43.8)/1.8)*(1-smooth((z-53.2)/.8));
+  return lateral*ends*dry*protection(x,z);
+ };
+ let roadHeight;
+ const escapeHeight=z=>{
+  // Use the existing road elevation as the fixed endpoint. The slope
+  // rises only 0.18 world units per tile, below normal walking limits.
+  roadHeight??=centerHeight(42,54);
+  return roadHeight-.18*Math.max(0,54.5-z);
+ };
+ const affectsTerrain=(x,z)=>{if(escapeWeight(x,z)>0)return true;const q=shore(x,z);return !!q&&q.distance<3.2&&protection(x,z)>0;};
  const cliffWeight=(x,z)=>{
   if(isDam(Math.floor(x),Math.floor(z)))return 0;
   const q=shore(x,z);if(!q||q.distance>3.2||sample(x,z)?.edge>=0)return 0;
   return (1-smooth((q.distance-1.25)/1.95))*protection(x,z)*(1-inletBankWeight(x,z));
  };
- const ground=(x,z,h)=>{
+ const originalGround=(x,z,h)=>{
   if(!inBounds(x,z,4))return h;
   const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z),q=shore(x,z);
   if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
@@ -132,7 +152,11 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const trailHeight=Math.max(upstream()+.10,Math.min(h,upstream()+.26+Math.max(0,42.5-x)*.20));
   return mix(h,mix(bank,trailHeight,trail),protect);
  };
- return {tile,sample,ground,cliffWeight,affectsTerrain,wet,dam,isWet,isDam,protectedTiles};
+ const ground=(x,z,h)=>{
+  const base=originalGround(x,z,h),weight=escapeWeight(x,z);
+  return weight>0?mix(base,escapeHeight(z),weight):base;
+ };
+ return {tile,sample,ground,cliffWeight,affectsTerrain,escapeWeight,wet,dam,isWet,isDam,protectedTiles};
 }
 export function reservoirDamTile(add,x,z,y){
  // Broad stone-faced retaining wall, a continuous coping cap and buttresses.
