@@ -1,4 +1,5 @@
 import {estateArea} from "./farm-land.js";
+import {exteriorDoor} from "./building-access-3d.js";
 // Shared outdoor asset layout, independent of elevation and water generation.
 // An append-only edit log preserves the original map and stable service links.
 import {groundHeight,slopeAt} from "./landscape-3d.js";
@@ -60,16 +61,35 @@ function links(w,b){
  return w.portals.filter(p=>!p.estatePortal&&p.x>=f.x-.25&&p.x<=f.x+f.w&&p.y>=f.y-.25&&p.y<=f.y+f.h+.25);
 }
 const buildingEntry=(b,p)=>({x:Math.floor(p.x),y:Math.floor(p.y)});
+function buildingEntries(w,b){
+ const doors=links(w,b),front=exteriorDoor(w,b);
+ if(front&&doors.includes(front)){doors.splice(doors.indexOf(front),1);doors.unshift(front);}
+ return doors.length?doors.map(p=>buildingEntry(b,p)):[{x:Math.floor(b.x+(b.width??1)/2),y:b.y+(b.height??1)}];
+}
+const portalTile=(p,x,y)=>Math.floor(p.x)===x&&Math.floor(p.y)===y;
+const portalMouthTile=(p,x,y)=>p.devWall&&Math.floor(p.x+.5+p.devWall.dx*p.devWall.d)===x&&Math.floor(p.y+.5+p.devWall.dz*p.devWall.d)===y;
+const movablePortal=p=>!p.estatePortal&&/mine|dungeon|hedge-maze|slime-burrow/i.test(p.target);
+function mineLayout(w,p){return w.mineSites?.find(m=>m.ids?.includes(p.target));}
+function shiftReturns(w,targets,dx,dy){
+ // Some return points alias other world records. Move each object once.
+ const seen=new Set();
+ for(const target of targets){const r=w.returnPoints?.[target];if(r&&!seen.has(r)){seen.add(r);r.x+=dx;r.y+=dy;}}
+}
 export function assetAt(w,x,y){
  const b=assetBuildingAt(w,x,y);
- if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),entries:links(w,b).length?links(w,b).map(p=>buildingEntry(b,p)):[{x:Math.floor(b.x+(b.width??1)/2),y:b.y+(b.height??1)}]};
- const portal=w.portals.find(p=>!p.estatePortal&&/mine|dungeon|hedge-maze/i.test(p.target)&&Math.floor(p.x)===x&&Math.floor(p.y)===y);
- if(portal)return {kind:"portal",source:portalId(portal),name:portal.label,x,y,w:1,h:1,entries:[{x,y}]};
+ if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),entries:buildingEntries(w,b)};
+ const portal=w.portals.find(p=>movablePortal(p)&&(portalTile(p,x,y)||portalMouthTile(p,x,y)));
+ if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),name:portal.label,x:a,y:b,w:1,h:1,entries:[{x:a,y:b}]};}
  const o=w.objects.find(o=>!protectedObject(o)&&Math.floor(o.x)===x&&Math.floor(o.y)===y&&!["mine-entrance"].includes(o.type));
  if(o)return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,x,y,w:1,h:1,entries:[]};
  const enemy=w.enemySpawns?.find(o=>Math.floor(o.x)===x&&Math.floor(o.y)===y);
  if(enemy)return {kind:"enemy",source:"enemy:"+(enemy.id??[enemy.monster,x,y].join(":")),name:w.monsters?.[enemy.monster]?.name??enemy.monster,x,y,w:1,h:1,entries:[]};
- const t=w.visualTile?.(x,y),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t];
+ const k=key(x,y),override=w.assetResources?.get(k);
+ // Character-specific depletion must not make shared world assets disappear from the editor.
+ const raw=w.resourceOriginal?.tiles?.[y]?.[x]??w.tiles?.[y]?.[x];
+ const t=w.assetResources?.has(k)?(override?.kind==="tree"?w.treeTypes[override.id]?.tile:override?.kind==="rock"?w.rockTypes[override.id]?.tile:null):
+  (w.treeByTile?.[raw]||w.rockByTile?.[raw]?raw:w.streamTreeTile?.(x,y)??w.streamRockTile?.(x,y)??w.visualTile?.(x,y));
+ const tree=w.treeByTile?.[t],rock=w.rockByTile?.[t];
  if(tree||rock)return {kind:tree?"tree":"rock",source:key(x,y),id:(tree??rock).id,name:(tree??rock).name,x,y,w:1,h:1,entries:[]};
  return null;
 }
@@ -81,7 +101,7 @@ export function assetCatalogue(w){
   {name:"Rocks & ores",items:entries(w.rockTypes,"rock")},
   {name:"Objects",items:[{kind:"object",id:"sign",name:"Sign",w:1,h:1,entries:[]},{kind:"object",id:"npc",name:"Village NPC",w:1,h:1,entries:[]}]},
   {name:"Enemies",items:entries(w.monsters,"enemy")},
-  {name:"Mines",items:MINE_PRESETS.map(m=>({kind:"mine",id:m.id,name:m.name,w:1,h:1,entries:[]}))}
+  {name:"Mines",items:MINE_PRESETS.map(m=>({kind:"mine",id:m.id,name:m.name,w:1,h:1,x:0,y:0,entries:[{x:0,y:0}]}))}
  ].filter(c=>c.items.length);
 }
 // Find a hillside behind an open approach without editing the terrain.
@@ -104,26 +124,44 @@ export function mineWall(w,x,y){
 export function placementCheck(w,asset,x,y,origin=null){
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
  const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source;
+ const ownBuilding=asset.kind==="building"&&src?w.buildings.find(b=>buildingId(b)===src):null;
+ const ownPortal=asset.kind==="portal"&&src?w.portals.find(p=>portalId(p)===src):null;
+ const ownedDoors=new Set(ownBuilding?links(w,ownBuilding):ownPortal?[ownPortal]:[]);
+ const blocked=(i,j,entrance=false)=>{
+  const a=w.areaAt?.(i,j),t=w.streamGroundTile?.(i,j);
+  if(!a||estateArea(a.x,a.y)||a.memberOnly!==area.memberOnly||["W","B","|","!","?","#"].includes(t)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Protected or wet ground";
+  if(slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance?.62:asset.kind==="building"?.28:.62))return "Ground too steep";
+  if(w.portals.some(p=>!ownedDoors.has(p)&&(portalTile(p,i,j)||portalMouthTile(p,i,j))))return "Existing entrance";
+  if(w.objects.some(o=>!o.collected&&protectedObject(o)&&Math.floor(o.x)===i&&Math.floor(o.y)===j&&!o.id?.startsWith("tree-drop-")&&!o.id?.startsWith("rock-drop-")&&!o.monsterLoot))return "Protected object";
+  const other=assetAt(w,i,j);if(other&&other.source!==src)return "Asset already here";
+  return "";
+ };
  if(origin&&intersect(f,{x:origin.x-.5,y:origin.y-.5,w:1,h:1}))return "Keep your return position clear";
  const area=w.areaAt(x,y);
  if(estateArea(area.x,area.y)||w.farmTerrain?.has(key(x,y)))return "Personal farm is not a shared asset";
  for(let j=y;j<y+f.h;j++)for(let i=x;i<x+f.w;i++){
-  const a=w.areaAt?.(i,j),t=w.streamGroundTile?.(i,j);
-  if(!a||estateArea(a.x,a.y)||a.memberOnly!==area.memberOnly||["W","B","|","!","?","#"].includes(t)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Protected or wet ground";
-  if(slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(asset.kind==="building"?.28:.62))return "Ground too steep";
-  const other=assetAt(w,i,j);if(other&&other.source!==src)return "Asset already here";
+  const reason=blocked(i,j);if(reason)return reason;
  }
  if(asset.kind==="building"){
   if(w.buildings.some(b=>buildingId(b)!==src&&intersect(f,footprint(b),1)))return "Leave at least one tile between buildings";
-  for(const p of asset.entries??[]){const i=x+p.x-asset.x,j=y+p.y-asset.y;if(w.waterModel?.sample(i+.5,j+.5)?.edge>=0||assetAt(w,i,j)?.source&&assetAt(w,i,j)?.source!==src)return "Entrance blocked";}
+  for(const p of asset.entries??[]){const i=x+p.x-asset.x,j=y+p.y-asset.y,reason=blocked(i,j,true);if(reason)return "Entrance blocked: "+reason;}
+  // Reserve the front landing as well as the doorway itself.
+  const fx=x+Math.floor(f.w/2),fy=y+f.h;
+  const reason=blocked(fx,fy,true);if(reason)return "Front landing blocked: "+reason;
  }
- if((asset.kind==="mine"||asset.kind==="portal")&&!mineWall(w,x,y))return "Place against the foot of a hillside";
+ if(asset.kind==="mine"||asset.kind==="portal"){
+  const wall=mineWall(w,x,y);if(!wall)return "Place against the foot of a hillside";
+  const rx=x-wall.dx,ry=y-wall.dz,reason=blocked(rx,ry,true);
+  if(reason)return "Mine approach blocked: "+reason;
+  const mx=Math.floor(x+.5+wall.dx*wall.d),my=Math.floor(y+.5+wall.dz*wall.d);
+  const other=assetAt(w,mx,my);if(other&&other.source!==src)return "Mine mouth blocked";
+ }
  return "";
 }
 function findSource(w,kind,source){
  if(kind==="building")return w.buildings.find(b=>buildingId(b)===source&&b.id!=="player-house");
  if(kind==="object")return w.objects.find(o=>objectId(o)===source&&!protectedObject(o));
- if(kind==="portal")return w.portals.find(p=>portalId(p)===source&&!p.estatePortal&&/mine|dungeon|hedge-maze/i.test(p.target));
+ if(kind==="portal")return w.portals.find(p=>portalId(p)===source&&movablePortal(p));
  if(kind==="enemy")return w.enemySpawns?.find(o=>"enemy:"+(o.id??[o.monster,o.x,o.y].join(":"))===source);
  return null;
 }
@@ -140,12 +178,18 @@ export function applyAssetEdit(w,e){
   if(kind==="building"){
    const doors=links(w,o),dx=x-o.x,dy=y-o.y;
    if(remove){w.buildings=w.buildings.filter(b=>b!==o);w.portals=w.portals.filter(p=>!doors.includes(p));}
-   else {o.x=x;o.y=y;for(const p of doors){p.x+=dx;p.y+=dy;const r=w.returnPoints?.[p.target];if(r){r.x+=dx;r.y+=dy;}}}
+   else {o.x=x;o.y=y;for(const p of doors){p.x+=dx;p.y+=dy;}shiftReturns(w,doors.map(p=>p.target),dx,dy);}
   }else if(kind==="portal"){
    const oldX=o.x,oldY=o.y,dx=x-oldX,dy=y-oldY;
    const entrance=w.objects.find(a=>a.type==="mine-entrance"&&a.x===oldX&&a.y===oldY);
-   if(remove){w.portals=w.portals.filter(p=>p!==o);if(entrance)w.objects=w.objects.filter(a=>a!==entrance);}
-   else {o.assetId=source;o.x=x;o.y=y;o.devWall=e.wall??mineWall(w,x,y);if(entrance){entrance.x=x;entrance.y=y;}const r=w.returnPoints?.[o.target];if(r){r.x+=dx;r.y+=dy;}}
+   const layout=mineLayout(w,o),targets=layout?.ids??[o.target];
+   if(remove){w.portals=w.portals.filter(p=>p!==o);if(entrance)w.objects=w.objects.filter(a=>a!==entrance);if(layout)w.mineSites=w.mineSites.filter(m=>m!==layout);}
+   else {
+    const wall=e.wall??mineWall(w,x,y);if(!wall)return false;
+    o.assetId=source;o.x=x;o.y=y;o.devWall=wall;if(entrance){entrance.x=x;entrance.y=y;}
+    if(layout){layout.x=x;layout.y=y;}
+    for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
+   }
   }else if(kind==="object"){
    if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;delete o.wander;}
   }else if(kind==="enemy"){
@@ -156,8 +200,10 @@ export function applyAssetEdit(w,e){
   w.buildings.push({assetId:"building:"+e.uid,id:"asset-"+e.uid,type:b.type,label:b.name,x,y,width:b.width,height:b.height});
  }else if(kind==="mine"){
   const m=MINE_PRESETS.find(m=>m.id===id);if(!m)return false;
-  const layout=undergroundMine(w,{...m,name:m.name+" "+e.uid,paidRequired:true},x,y);
-  const p=w.portals.find(p=>p.target===layout.ids[0]);if(p)p.devWall=e.wall??mineWall(w,x,y);
+  const wall=e.wall??mineWall(w,x,y);if(!wall)return false;
+  const layout=undergroundMine(w,{...m,id:e.uid,paidRequired:w.areaAt(x,y)?.memberOnly===true},x,y);
+  const p=w.portals.find(p=>p.target===layout.ids[0]);if(p)p.devWall=wall;
+  for(const target of layout.ids)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
   for(const mid of layout.ids)initializeRocks(w.interiors[mid],w.rockTypes);
   w.mineSites.push(layout);
  }else if(kind==="object"){
