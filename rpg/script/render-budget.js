@@ -1,7 +1,7 @@
 // Render scheduling only: simulation, collisions, and game time are independent.
 export const CHUNK_SIZE=8,SCENERY_STEP=4;
 export function terrainWindow(x,z,r){const a=Math.floor((x-r)/CHUNK_SIZE),b=Math.floor((z-r)/CHUNK_SIZE),c=Math.floor((x+r)/CHUNK_SIZE),d=Math.floor((z+r)/CHUNK_SIZE);const chunks=[];for(let j=b;j<=d;j++)for(let i=a;i<=c;i++)chunks.push({key:i+","+j,x:i*CHUNK_SIZE,z:j*CHUNK_SIZE});return {key:[a,b,c,d].join(","),chunks,x0:a*CHUNK_SIZE,z0:b*CHUNK_SIZE,x1:(c+1)*CHUNK_SIZE-1,z1:(d+1)*CHUNK_SIZE-1};}
-export function nearSceneryAnchor(x,z){return [Math.floor(x/SCENERY_STEP)*SCENERY_STEP+2,Math.floor(z/SCENERY_STEP)*SCENERY_STEP+2];}
+export function nearSceneryAnchor(x,z,step=SCENERY_STEP){return [Math.floor(x/step)*step+step/2,Math.floor(z/step)*step+step/2];}
 export function sceneState(w,p,x,z,r){
  const near=(a,b)=>Math.abs(a-x)<=r+8&&Math.abs(b-z)<=r+8;
  const records=a=>(a??[]).filter(o=>near(o.x,o.y)).map(o=>[o.id,o.type,o.x,o.y,o.width,o.height,o.w,o.h,o.collected,o.target,o.rotation,o.building?.used,o.building?.kind,o.furniture?.kind,o.furniture?.rotation,o.fixture?.kind]);
