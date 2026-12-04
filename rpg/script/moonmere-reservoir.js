@@ -117,7 +117,13 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const crest=mix(level+.025,ridge,smooth(d/.48));
   const fall=1-smooth((d-.52)/2.68);
   const rock=Math.max(h,mix(h,crest,fall));
-  const notch=mix(level+.035,h,smooth(d/1.45));
+  let notch=mix(level+.035,h,smooth(d/1.45));
+  // A narrow dry shoulder above the upper river allows players to walk
+  // back along either bank instead of sliding into an inescapable trench.
+  const shelfWeight=(1-smooth((z-41.8)/1.3))*smooth((z-37.7)/1.1)*(1-smooth((d-1.0)/2.15));
+  const localWater=sample(q.edge.cx,q.edge.cz)?.height??level;
+  const shoulder=Math.max(localWater+.06,Math.min(h,localWater+.15+d*.38));
+  notch=mix(notch,shoulder,shelfWeight);
   return mix(h,mix(rock,notch,inletBankWeight(x,z)),protect);
  };
  return {tile,sample,ground,cliffWeight,affectsTerrain,wet,dam,isWet,isDam,protectedTiles};
