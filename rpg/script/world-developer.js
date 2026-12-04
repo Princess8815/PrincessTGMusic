@@ -48,12 +48,14 @@ export class WorldDeveloper{
  categories(){return this.catalogue??=assetCatalogue(this.g.world);}
  choices(){return this.categories()[this.category]?.items??[];}
  visibleIndices(){const n=this.choices().length,count=Math.min(n,10);if(!n)return [];if(n<=10)return Array.from({length:n},(_,i)=>i);const start=this.index-4;return Array.from({length:count},(_,i)=>(start+i+n)%n);}
- chooseCategory(i,open=true){if(this.busy)return;const cats=this.categories();if(!cats.length)return;this.category=(i+cats.length)%cats.length;this.index=0;this.held=null;this.browseCategories=!open;if(open)this.select();else this.renderBar();}
+ chooseCategory(i,open=true){if(this.busy)return;const cats=this.categories();if(!cats.length)return;this.category=((i%cats.length)+cats.length)%cats.length;this.index=0;this.held=null;this.browseCategories=!open;if(open)this.select();else this.renderBar();}
  renderBar(){
   const cats=this.categories(),options=this.choices();this.index=clamp(this.index,0,Math.max(0,options.length-1));
   this.categoryBar.replaceChildren(...cats.map((o,i)=>{const selected=i===this.category,b=button(o.name+" ("+o.items.length+")",()=>this.chooseCategory(i));b.setAttribute("aria-pressed",String(selected));b.style.cssText="flex:1 0 auto;padding:7px 10px;white-space:nowrap;border:1px solid "+(selected&&this.browseCategories?"#ffd879":selected?"#88d2c3":"#80938d")+";background:"+(selected?"#42665f":"#23484c")+";color:#fff0ce;border-radius:5px";return b;}));
   const cat=cats[this.category];this.assetLabel.textContent=(cat?.name??"Assets")+" · "+(options.length?this.index+1:0)+" / "+options.length+" · "+(this.browseCategories?"Choose category (Y / Enter)":"LB / RB or wheel: browse every asset");
   this.bar.replaceChildren(...this.visibleIndices().map((n,i)=>{const o=options[n],selected=n===this.index,b=button((i===9?"0":String(i+1))+" · "+o.name,()=>{this.browseCategories=false;this.index=n;this.select();});b.setAttribute("aria-pressed",String(selected&&!this.browseCategories));b.style.cssText="flex:1 1 0;min-width:68px;min-height:48px;overflow-wrap:anywhere;border:1px solid "+(selected&&!this.browseCategories?"#ffd879":"#80938d")+";background:"+(selected&&!this.browseCategories?"#646244":"#23484c")+";color:#fff0ce;border-radius:5px";return b;}));
+  // Keep the active slot visible even on a narrow mobile viewport.
+  const selected=this.bar.querySelector('[aria-pressed="true"]');if(selected){const left=selected.offsetLeft-this.bar.offsetLeft,right=left+selected.offsetWidth;if(left<this.bar.scrollLeft)this.bar.scrollLeft=left;else if(right>this.bar.scrollLeft+this.bar.clientWidth)this.bar.scrollLeft=right-this.bar.clientWidth;}
  }
  cycle(d){if(this.busy)return;if(this.browseCategories){this.chooseCategory(this.category+d,false);return;}const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;if(!this.held?.source)this.select();else this.renderBar();}
  select(){if(this.busy)return;const item=this.choices()[this.index];this.browseCategories=false;if(!item){this.held=null;this.renderBar();return;}this.held={...item};this.renderBar();this.message("Selected "+item.name);}
