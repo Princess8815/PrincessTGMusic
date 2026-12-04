@@ -62,9 +62,9 @@ export class WorldDeveloper{
   const selected=this.bar.querySelector('[aria-pressed="true"]');if(selected){const left=selected.offsetLeft-this.bar.offsetLeft,right=left+selected.offsetWidth;if(left<this.bar.scrollLeft)this.bar.scrollLeft=left;else if(right>this.bar.scrollLeft+this.bar.clientWidth)this.bar.scrollLeft=right-this.bar.clientWidth;}
  }
  cycle(d){if(this.busy)return;if(this.browseCategories){this.chooseCategory(this.category+d,false);return;}const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;if(!this.held?.source)this.select();else this.renderBar();}
- select(){if(this.busy)return;const item=this.choices()[this.index];this.browseCategories=false;if(!item){this.held=null;this.renderBar();return;}this.held={...item};this.renderBar();this.message("Selected "+item.name);}
- rotate(){if(!this.active||this.busy)return;if(!this.held){this.message("Pick up or select an asset first.");return;}const a=this.held;this.held=rotateAsset(a);if(a.kind==="mine"||a.kind==="portal")this.held.rotation=a.rotation==null?0:quarterTurn(a.rotation+1);this.message("Rotation: "+this.held.rotation*90+"°");}
- back(){if(this.busy)return;this.held=null;this.browseCategories=true;this.renderBar();this.message("Category menu · LB / RB to browse, Y to open");}
+ select(){if(this.busy)return;const item=this.choices()[this.index];this.browseCategories=false;if(!item){this.held=null;this.renderBar();return;}this.held={...item};this.nextPreview=0;this.renderBar();this.message("Selected "+item.name);}
+ rotate(){if(!this.active||this.busy)return;if(!this.held){this.message("Pick up or select an asset first.");return;}const a=this.held;this.held=rotateAsset(a);if(a.kind==="mine"||a.kind==="portal")this.held.rotation=a.rotation==null?0:quarterTurn(a.rotation+1);this.nextPreview=0;this.message("Rotation: "+this.held.rotation*90+"°");}
+ back(){if(this.busy)return;this.held=null;this.browseCategories=true;this.nextPreview=0;this.renderBar();this.message("Category menu · LB / RB to browse, Y to open");}
  lookDown(){if(!this.active)return;this.g.renderer.pitch=-Math.PI*.40;this.nextPreview=0;}
  toggleFlight(){if(!this.active)return;const g=this.g,w=g.world,p=g.player,t=w.tileSize;
   if(this.fly){const ground=walkHeight(w,p.x/t,p.y/t);if(!canOccupy(w,p.x,p.y,p.radius,{terrainSlopes:true})||!w.accessTile(Math.floor(p.x/t),Math.floor(p.y/t))){this.message("Land on open accessible ground first");return;}this.height=ground;p.jumpHeight=0;}
@@ -129,7 +129,7 @@ export class WorldDeveloper{
   const q=this.aim(),a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
   const wall=(a2.kind==="mine"||a2.kind==="portal")&&this.held&&x!==null&&y!==null?mineWall(w,x,y,a2.rotation):null;
   p.devPreview=x===null||y===null?null:{x,y,w:a2.w,h:a2.h,valid:!reason,entries:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
-  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+" · "+x+", "+y+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
+  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
  }
  async publish(){if(!this.active||this.busy||!this.dirty)return;this.busy=true;try{
   if(!await verifyStaff()||!this.allowed)throw Error("Staff access required");
