@@ -14,10 +14,18 @@ const profiles={
  seedmaker:[0x93a86a,0x4e7764,0x53664b,0xcad89b,"seed"],
  academy:[0xa2a6a6,0x46576e,0x646e79,0xb9a46f,"academy"],
  exchange:[0xd2b68b,0x8b6544,0x69553d,0xf0ce73,"market"],
+ merchant:[0xd7ae76,0x7d453e,0x674b36,0xf2cf91,"market"],
+ archives:[0xb6b9c0,0x5c6384,0x636777,0xc6c7c9,"bank"],
+ inn:[0xe7c49a,0x8e5945,0x6c4b36,0xc9a56c,"home"],
+ guild:[0x899e9f,0x414d5b,0x59646b,0xd1b975,"academy"],
  city:[0xc4b7aa,0x675c79,0x62534e,0xbda88c,"city"]
 };
 export function buildingKind(b){
  const s=[b.id,b.type,b.label,b.kind].filter(Boolean).join(" ").toLowerCase();
+ if(/merchant hall/.test(s))return "merchant";
+ if(/archives/.test(s))return "archives";
+ if(/guild hall/.test(s))return "guild";
+ if(/\binn\b/.test(s))return "inn";
  if(/forge|smelter/.test(s))return "forge";
  if(/blacksmith/.test(s))return "blacksmith";
  if(/ikea|axkea|furniture/.test(s))return "ikea";
@@ -68,8 +76,11 @@ export function architectureDetails(add,b,x,y,z,w,d,floors=1){
    for(let i=0;i<5;i++)box(trim,s*w*.28+(i-2)*w*.055,.74,f+.055,.045,1.1,.045);
    box(accent,s*w*.28,.72,f+.08,w*.27,.07,.07,0,s*.60);
    if(style==="mill")for(let j=0;j<3;j++)add("cylinder",accent,x+s*w*.36,y+.20+j*.14,z-d*.29,.13,.65,.13,0,0,Math.PI/2);
+   if(style==="stable"){box(0x493c30,s*w*.28,.67,f+.10,w*.25,.87,.07);for(let j=0;j<3;j++)box(accent,s*w*.28,.38+j*.22,f+.15,w*.26,.07,.05);}
    if(style==="coop"){box(0x38382e,s*w*.28,.80,f+.10,w*.25,.45,.07);for(let j=0;j<4;j++)box(accent,s*w*.28+(j-1.5)*w*.052,.80,f+.15,.025,.45,.025);}
   }
+ }else if(style==="seed"){
+  for(const s of [-1,1]){box(trim,s*w*.28,.80,f+.06,w*.37,.71,.11);box(0x91c7aa,s*w*.28,.80,f+.12,w*.32,.62,.04);for(let i=0;i<3;i++)box(accent,s*w*.28+(i-1)*w*.09,.80,f+.15,.045,.62,.04);box(accent,s*w*.28,.80,f+.15,w*.32,.045,.04);}
  }else{
   for(const s of [-1,1]){
    box(accent,s*w*.29,.57,f+.10,w*.30,.14,.19);
