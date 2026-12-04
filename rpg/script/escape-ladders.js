@@ -1,7 +1,7 @@
 // Fixed one-way escape ladders. Coordinates are continuous global tiles.
 // The climbable face is west of the dry Willowfin riverbank. The landing
 // is on the existing road, not the sloping grass immediately at the lip.
-export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:40.5,topX:39.55,topZ:40.5,landingX:38.5,landingZ:40.5,range:2.65,label:"Climb escape ladder"})];
+export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:40.5,topX:39.75,topZ:40.5,landingX:38.5,landingZ:40.5,range:2.65,label:"Climb escape ladder"})];
 const blocked=new Set(["W","B","|","!","?","#","H","F","J","b",null,undefined]);
 const dryTile=(w,x,z)=>!blocked.has(w.visualTile?.(Math.floor(x),Math.floor(z))??w.tiles?.[Math.floor(z)]?.[Math.floor(x)]);
 const dry=(w,x,z)=>dryTile(w,x,z)&&!(w.waterModel?.sample(x,z)?.edge>=0);
