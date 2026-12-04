@@ -100,7 +100,7 @@ export function drawEscapeLadder(add,l,height){
 // Assess the known problem pockets on final terrain. Only generate a new
 // escape ladder if a dry walking flood search cannot reach higher ground.
 export function planEscapeLadders(w,height,seeds){
- const result=[...ESCAPE_LADDERS],dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+ const result=[],dirs=[[1,0],[-1,0],[0,1],[0,-1]];
  const grade=(x,z)=>Math.hypot((height(x+.15,z)-height(x-.15,z))/.3,(height(x,z+.15)-height(x,z-.15))/.3);
  const terrain=(x,z)=>w.streamGroundTile?.(Math.floor(x),Math.floor(z))??w.visualTile?.(Math.floor(x),Math.floor(z));
  const clear=(x,z,member)=>{
@@ -110,6 +110,18 @@ export function planEscapeLadders(w,height,seeds){
   if(w.farmTerrain?.has(Math.floor(x)+","+Math.floor(z))||w.combatTerrain?.has(Math.floor(x)+","+Math.floor(z)))return false;
   return true;
  };
+ // Retain a fixed ladder only when the new terrain still needs it.
+ for(const l of ESCAPE_LADDERS){
+  const member=Boolean(w.areaAt?.(Math.floor(l.x),Math.floor(l.z))?.memberOnly);
+  if(height(l.topX,l.topZ)-height(l.x,l.z)<1.2||grade(l.landingX,l.landingZ)>.6||!clear(l.landingX,l.landingZ,member)||!clear(l.x,l.z,member))continue;
+  const dx=l.topX-l.x,dz=l.topZ-l.z;let ok=true,steep=false;
+  for(let i=0;i<=24;i++){
+   const x=l.x+dx*i/24,z=l.z+dz*i/24;
+   if(!clear(x,z,member)){ok=false;break;}
+   if(grade(x,z)>.8)steep=true;
+  }
+  if(ok&&steep)result.push(l);
+ }
  for(const [sx,sz] of seeds){
   if(result.some(l=>Math.hypot(l.x-sx,l.z-sz)<7))continue;
   const member=Boolean(w.areaAt?.(Math.floor(sx),Math.floor(sz))?.memberOnly);
