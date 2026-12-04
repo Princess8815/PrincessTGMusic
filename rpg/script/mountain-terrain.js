@@ -1,37 +1,47 @@
-// Authored summit trail and waterfalls use stable outdoor tile coordinates.
+// Continuous mountain profiles in stable global tile coordinates (tile centers).
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=t=>{t=clamp(t);return t*t*(3-2*t);},mix=(a,b,t)=>a+(b-a)*t;
 export const MOLE_SUMMIT={x:-17,y:53};
-export const MOLE_TRAIL=[[-13,65,12],[-13,62,17],[-18,62,24],[-18,59,29],[-11,59,37],[-11,56,42],[-17,56,49],[-17,53,55]];
-export const WATERFALLS=[{id:"west-cascade",x:-22,top:58,bottom:62,high:47,low:17},{id:"east-cascade",x:-5,top:49,bottom:53,high:38,low:12}];
-export function trailProfile(x,z){
- let nearest=null;
- for(let i=1;i<MOLE_TRAIL.length;i++){const [ax,az,ah]=MOLE_TRAIL[i-1],[bx,bz,bh]=MOLE_TRAIL[i],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)),distance=Math.hypot(x-ax-t*dx,z-az-t*dz);if(!nearest||distance<nearest.distance)nearest={distance,height:mix(ah,bh,t)};}
- return nearest;
-}
-export function waterfallTile(x,z){
- for(const f of WATERFALLS){const dx=Math.abs(x-f.x);if(dx<=1&&(z===f.top-1||z===f.top||z===f.bottom||z===f.bottom+1))return {fall:f,kind:"pool"};if(dx===0&&z>f.top&&z<f.bottom)return {fall:f,kind:"cascade"};}return null;
-}
-export function waterfallProfile(x,z,base){
- let h=base;
- for(const f of WATERFALLS){const d=Math.max(Math.abs(x-f.x)-.5,0,f.top-1-z,z-(f.bottom+1));if(d>=3)continue;const t=smooth((z-f.top)/(f.bottom-f.top));h=mix(h,mix(f.high,f.low,t),1-smooth(d/3));}
- return h;
-}
+export const MOLE_TRAIL=[[-13,65,12],[-13,62,15],[-18,62,20],[-18,59,23],[-11,59,30],[-11,56,33],[-17,56,39],[-17,53,42]];
+const approach=[[-14,68,9],[-14,65,11],[-13,65,12]];
+const crossRoad=[[-32,56,28],[-23,56,34],[-17,56,39],[-11,56,33],[-1,56,23],[1,56,21]];
+const northRoad=[[-13,47,30],[-13,50,33],[-15,50,35],[-15,53,39],[-17,53,42]];
+// One connected watershed: high spring lake, two cascades, plunge pool,
+// meandering outlet and existing coastal water. Heights decrease downstream.
+export const RIVER=[[-8,46,35,1.8],[-8,48,35,2.0],[-7,49,35,.85],[-7,50,29,.75],[-7,51,20,.8],[-6,52,19,1.4],[-4,52,19,1.0],[-2,52,17,.85],[-1,52,10,.8],[0,53,4,.9],[2,53,1,1.15],[5,53,0,1.5],[7,53,0,1.6]];
+export const WATERFALLS=[{id:"upper-cascade",x:-7,top:49,bottom:51,high:35,low:20},{id:"lower-cascade",x:-1,top:52,bottom:53,high:10,low:4}];
+function profile(points,x,z){let best=null;for(let i=1;i<points.length;i++){const [ax,az,ah,aw=1]=points[i-1],[bx,bz,bh,bw=1]=points[i],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)),distance=Math.hypot(x-ax-t*dx,z-az-t*dz);if(!best||distance<best.distance)best={distance,height:mix(ah,bh,t),width:mix(aw,bw,t),segment:i-1};}return best;}
+export function trailProfile(x,z){return profile(MOLE_TRAIL,x,z);}
+export function riverProfile(x,z){if(x<-13||x>11||z<42||z>58)return null;return profile(RIVER,x,z);}
+export function waterfallTile(x,z){const r=riverProfile(x,z);if(!r||r.distance>r.width)return null;return {kind:[2,3,7,8].includes(r.segment)?"cascade":"pool",height:r.height};}
+export function waterfallProfile(x,z,base){const r=riverProfile(x,z);if(!r)return base;const bank=r.distance-r.width;return mix(r.height-.55,base,smooth((bank+.05)/2.8));}
+export function waterSurfaceRaw(x,z){const r=riverProfile(x,z);return r&&r.distance<=r.width+.18?r.height:null;}
+export function riverContains(x,z){const r=riverProfile(x,z);return !!r&&r.distance<=r.width;}
 export function installSummitTerrain(w){
  w.combatTerrain??=new Map();const set=(x,z,t)=>w.combatTerrain.set(x+","+z,t);
- // One-tile switchbacks with neighboring cliff faces. Keep the existing cross-mountain road open.
- for(let z=53;z<=65;z++)for(let x=-20;x<=-9;x++){const p=trailProfile(x,z);if(p.distance<.51)set(x,z,"P");else if(p.distance<1.35&&z!==56)set(x,z,"^");}
- for(let z=52;z<=66;z++)for(let x=-23;x<=-3;x++){if(waterfallTile(x,z))set(x,z,"W");}
- for(const f of WATERFALLS)for(let z=f.top-1;z<=f.bottom+1;z++)for(let x=f.x-1;x<=f.x+1;x++)if(waterfallTile(x,z))set(x,z,"W");
- set(MOLE_SUMMIT.x,MOLE_SUMMIT.y,"P");set(MOLE_SUMMIT.x,MOLE_SUMMIT.y-1,"^");set(MOLE_SUMMIT.x,MOLE_SUMMIT.y+1,"P");
+ for(let z=47;z<=68;z++)for(let x=-32;x<=1;x++){
+  const p=trailProfile(x,z),a=profile(approach,x,z),c=profile(crossRoad,x,z),n=profile(northRoad,x,z);
+  if(Math.min(p.distance,a.distance,c.distance,n.distance)<.81||Math.hypot(x+17,z-53)<1.45)set(x,z,"P");
+  else if(p.distance<1.55||a.distance<1.45)set(x,z,"^");
+ }
+ // Keep river out of the summit trail, and join it to the existing sea.
+ for(let z=43;z<=56;z++)for(let x=-11;x<=7;x++)if(waterfallTile(x,z))set(x,z,"W");
+ set(MOLE_SUMMIT.x,MOLE_SUMMIT.y,"P");set(MOLE_SUMMIT.x,MOLE_SUMMIT.y-1,"^");
 }
 export function mountainHeight(x,z,base,tile){
- const p=trailProfile(x,z);let h=base;
- if(p.distance<4.0){const rise=tile==="^"?12:0;h=mix(base,p.height+rise,1-smooth(Math.max(0,p.distance-.5)/3.5));}
- else if(tile==="^")h+=10+5*(.5+.5*Math.sin(x*.71+z*.49))*Math.max(.35,Math.sin(x*.22-z*.19)**2);
+ // Do not add a step merely because a tile is classified as a cliff.
+ // A continuous height field creates solid ridges rather than spikes.
+ let h=base;
+ if(x>=-35&&x<=5&&z>=43&&z<=73){
+  const ridge=42*Math.exp(-(((x+19)/9)**2+((z-53)/9)**2));
+  h=Math.max(base,ridge+8);
+  const profiles=[profile(crossRoad,x,z),profile(northRoad,x,z),profile(approach,x,z),trailProfile(x,z)];
+  for(const r of profiles){const weight=1-smooth((r.distance-1.04)/2.9);h=mix(h,r.height,weight);}
+  const summit=Math.hypot(x+17,z-53);h=mix(h,42,1-smooth((summit-1.4)/2.2));
+ }
  return waterfallProfile(x,z,h);
 }
 export function flatEstateHeight(x,z,h,bounds){
- if(!bounds)return h;const d=Math.max(bounds.x0-x,x-bounds.x1,bounds.z0-z,z-bounds.z1,0);return mix(4,h,smooth(d/9));
+ if(!bounds)return h;const d=Math.max(bounds.x0-x,x-bounds.x1,z-bounds.z1,0);return mix(4,h,smooth(d/9));
 }
 export function slimeJiggle(time,phase=0,moving=false,airborne=false){
  const wave=Math.sin(time*(moving?10:4.5)+phase),ripple=Math.sin(time*15+phase)*.035,a=airborne?.14:moving?.15:.065;

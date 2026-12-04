@@ -1,4 +1,4 @@
-import {mountainHeight,flatEstateHeight,waterfallTile} from "./mountain-terrain.js";
+import {mountainHeight,flatEstateHeight,waterfallTile,waterSurfaceRaw,riverContains} from "./mountain-terrain.js";
 import {slimeApproachOffset} from "./dungeon-approach.js";
 import {heightField,boundaryTerrain} from "./elevation.js";
 import {estateArea,farmKey} from "./farm-land.js";
@@ -128,7 +128,7 @@ export class ExpeditionWindow{
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
-  const heights=new Map(),slimeEntrance=w.portals.find(p=>p.target==="slime-dungeon"),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};w.waterfallAt=waterfallTile;w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();let h=mountainHeight(x,y,elevationAtGlobal(x,y),this.baseTile(x,y));h=flatEstateHeight(x,y,h,estate);for(const b of w.buildings??[]){const dx=Math.max(b.x-x,x-(b.x+(b.width??1)-1),0),dz=Math.max(b.y-y,y-(b.y+(b.height??1)-1),0),d=Math.max(dx,dz);if(d<2){const center=elevationAtGlobal(b.x+(b.width??1)/2,b.y+(b.height??1)/2),q=smooth(d/2);h=h*q+center*(1-q);}}h=flatEstateHeight(x,y,h,estate);heights.set(k,h+slimeApproachOffset(slimeEntrance,x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
+  const heights=new Map(),slimeEntrance=w.portals.find(p=>p.target==="slime-dungeon"),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};w.waterfallAt=waterfallTile;w.riverContains=riverContains;w.waterSurfaceRaw=waterSurfaceRaw;w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();let h=mountainHeight(x,y,elevationAtGlobal(x,y),this.baseTile(x,y));h=flatEstateHeight(x,y,h,estate);for(const b of w.buildings??[]){const dx=Math.max(b.x-x,x-(b.x+(b.width??1)-1),0),dz=Math.max(b.y-y,y-(b.y+(b.height??1)-1),0),d=Math.max(dx,dz);if(d<2){const center=elevationAtGlobal(b.x+(b.width??1)/2,b.y+(b.height??1)/2),q=smooth(d/2);h=h*q+center*(1-q);}}h=flatEstateHeight(x,y,h,estate);heights.set(k,h+slimeApproachOffset(slimeEntrance,x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
   // Original objects remain saved in their existing coordinate space. Generated

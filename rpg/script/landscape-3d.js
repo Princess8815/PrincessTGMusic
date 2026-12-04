@@ -4,10 +4,10 @@ export function smoothHeight(raw,x,z){const i=Math.floor(x-.5),j=Math.floor(z-.5
 export function blendWeights(x,z){const i=Math.floor(x-.5),j=Math.floor(z-.5),u=smooth(clamp((x-.5-i-.25)/.5,0,1)),v=smooth(clamp((z-.5-j-.25)/.5,0,1));return [[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];}
 function hash(x,z){let n=Math.imul(x,374761393)^Math.imul(z,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
 export function landscapeNoise(x,z){const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j);return mix(mix(hash(i,j),hash(i+1,j),u),mix(hash(i,j+1),hash(i+1,j+1),u),v);}
-export function terrainData(x0,z0,x1,z1,tile,height,shade,sub=3,water=false){
+export function terrainData(x0,z0,x1,z1,tile,height,shade,sub=3,water=false,waterMask=null){
  const positions=[],colors=[],uv=[],indices=[],vertices=new Map();
  const point=(ix,iz)=>{const key=ix+","+iz;if(vertices.has(key))return vertices.get(key);const x=ix/sub,z=iz/sub,i=positions.length/3;positions.push(x,height(x,z)+(water?.045:0),z);colors.push(...shade(x,z));uv.push(x*.72,z*.72);vertices.set(key,i);return i;};
- for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const t=tile(x,z);if(t==null||(water&&t!=="W"&&t!=="B"))continue;for(let j=0;j<sub;j++)for(let i=0;i<sub;i++){const a=point(x*sub+i,z*sub+j),b=point(x*sub+i+1,z*sub+j),c=point(x*sub+i,z*sub+j+1),d=point(x*sub+i+1,z*sub+j+1);indices.push(a,c,b,b,c,d);}}
+ for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const t=tile(x,z);if(t==null||(water&&!waterMask&&t!=="W"&&t!=="B"))continue;for(let j=0;j<sub;j++)for(let i=0;i<sub;i++){if(water&&waterMask&&!waterMask(x+(i+.5)/sub,z+(j+.5)/sub,t))continue;const a=point(x*sub+i,z*sub+j),b=point(x*sub+i+1,z*sub+j),c=point(x*sub+i,z*sub+j+1),d=point(x*sub+i+1,z*sub+j+1);indices.push(a,c,b,b,c,d);}}
  return {positions,colors,uv,indices};
 }
 export function createSurfaceGeometry(T,data){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(data.positions,3));g.setAttribute("color",new T.Float32BufferAttribute(data.colors,3));g.setAttribute("uv",new T.Float32BufferAttribute(data.uv,2));g.setIndex(data.indices);g.computeVertexNormals();g.computeBoundingSphere();return g;}
@@ -24,6 +24,9 @@ export function surfaceMaterials(T){
 }
 export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=i*2.4,x=Math.cos(a)*.12,z=Math.sin(a)*.12,h=.15+hash(i,7)*.19,k=p.length/3;const dx=Math.cos(a)*.035,dz=Math.sin(a)*.035;p.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dx*.5,h*.54,z+dz*.5,x+Math.sin(a)*.10,h,z+Math.cos(a)*.10);idx.push(k,k+1,k+2,k,k+2,k+3);}const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;}
 
+// Shared continuous ground surface for camera, terrain, and movement.
+export function groundHeight(world,x,z){return smoothHeight((a,b)=>visualElevation(world.elevationAt?.(a,b)??world.elevation??0,world.id==="outside"),x,z);}
+export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
 export const ELEVATION_SCALE=.44;
 export function visualElevation(raw,outdoor){return clamp(raw*(outdoor?ELEVATION_SCALE:.16),-5,outdoor?40:12);}
