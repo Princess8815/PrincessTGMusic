@@ -130,7 +130,7 @@ export function globalLodestone(l){
 export class ExpeditionWindow{
  constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];this.resourceCache=new Map();this.mineLayouts=[];this.fenceCache=new Map();}
  attach(player){
-  const w=this.world;this.player=player;w.continuousOutdoor=true;
+  const w=this.world;this.player=player;w.assetPlayer=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamRockTile=(x,y)=>this.rockTile(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
   const heights=new Map(),estate={x0:fromAtlasAxis(47*CHUNK,HOME_X),x1:fromAtlasAxis(52*CHUNK,HOME_X)-1,z0:fromAtlasAxis(51*CHUNK,HOME_Y),z1:fromAtlasAxis(59*CHUNK,HOME_Y)-1};
   w.waterfallAt=waterfallTile;w.riverContains=riverContains;w.waterSurfaceRaw=waterSurfaceRaw;w.riverBedRaw=riverBedRaw;
@@ -160,7 +160,8 @@ export class ExpeditionWindow{
   this.updateWindow(player);
  }
  fenceAt(x,y){const key=x+","+y;let v=this.fenceCache.get(key);if(v===undefined){v=membershipFence(x,y,{paidMembership:true},this.world)??false;if(this.fenceCache.size>=60000)this.fenceCache.clear();this.fenceCache.set(key,v);}return v==="?"&&!this.player.paidMembership?"!":v||null;}
- baseTile(x,y,ignoreReservoir=false){
+ baseTile(x,y,ignoreReservoir=false){const tile=this.nativeBaseTile(x,y,ignoreReservoir);return tile==="P"&&!this.world.farmTerrain?.has(farmKey(x,y))?"G":tile;}
+ nativeBaseTile(x,y,ignoreReservoir=false){
   const reservoir=!ignoreReservoir&&this.world.reservoir?.tile(x,y);if(reservoir)return reservoir;
   const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat;
   const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;
@@ -174,9 +175,9 @@ export class ExpeditionWindow{
  treeTile(x,y){const override=assetResourceTile(this.world,x,y,"tree");if(override!==undefined)return override;if(assetBuildingAt(this.world,x,y))return null;if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
   const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
   const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
-  const t=this.baseTile(x,y);if(!["G","L","%"].includes(t))return null;
+  const t=this.nativeBaseTile(x,y);if(!["G","L","%"].includes(t))return null;
   if(LODESTONES.some(l=>l.x===a.x&&l.y===a.y&&Math.hypot(x-globalLodestone(l).x,y-globalLodestone(l).y)<4))return null;
-  if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>["P","B","|","?","!"].includes(this.baseTile(x+dx,y+dy))))return null;
+  if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>["P","B","|","?","!"].includes(this.nativeBaseTile(x+dx,y+dy))))return null;
   const water=[[2,0],[-2,0],[0,2],[0,-2],[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>this.baseTile(x+dx,y+dy)==="W");
   const id=woodlandSpecies(x,y,t,water,Math.hypot(a.x-49,a.y-49),a.terrain==="f");
   return id&&treePlacementAllowed(w,x,y,(a,b)=>groundHeight(w,a,b))?this.world.treeTypes[id]?.tile??null:null;
@@ -185,19 +186,19 @@ export class ExpeditionWindow{
   if(this.world.combatTerrain?.has(farmKey(x,y)))return null;
   const w=this.world,a=areaAtGlobal(x+.5,y+.5);
   if(!a||estateArea(a.x,a.y)||w.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
-  const ground=this.baseTile(x,y);if(!["G","L","%","@","~"].includes(ground))return null;
+  const ground=this.nativeBaseTile(x,y);if(!["G","L","%","@","~"].includes(ground))return null;
   if(w.trees?.has(farmKey(x,y))||this.treeTile(x,y))return null;
   if(LODESTONES.some(l=>l.x===a.x&&l.y===a.y&&Math.hypot(x-globalLodestone(l).x,y-globalLodestone(l).y)<4))return null;
   if(w.tiles[y]?.[x]!==undefined){
    if((w.assetTerrainBuildings??w.buildings).some(b=>x>=b.x-1&&x<b.x+b.width+1&&y>=b.y-1&&y<b.y+b.height+1)||(w.assetGeneration?.objects??w.objects).some(o=>!o.monsterLoot&&!o.streamedLodestone&&!o.collected&&!o.id?.startsWith("rock-drop-")&&!o.id?.startsWith("tree-drop-")&&o.type!=="npc"&&o.type!=="fire"&&Math.abs(o.x-x)<=1&&Math.abs(o.y-y)<=1)||(w.assetGeneration?.portals??w.portals).some(p=>Math.hypot(p.x-x,p.y-y)<2))return null;
   }
-  if(dirs.some(([dx,dy])=>["P","B","|","?","!"].includes(this.baseTile(x+dx,y+dy))))return null;
+  if(dirs.some(([dx,dy])=>["P","B","|","?","!"].includes(this.nativeBaseTile(x+dx,y+dy))))return null;
   // Stable coordinate hash: never reroll when a chunk unloads.
   let h=Math.imul(x,374761393)^Math.imul(y,668265263)^0x52bc29;h=Math.imul(h^(h>>>13),1274126177);h=(h^(h>>>16))>>>0;
   return h/4294967296<.018&&treePlacementAllowed(w,x,y,(a,b)=>groundHeight(w,a,b))?w.rockTypes.stone.tile:null;
  }
  rockAt(x,y){const tile=this.tile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
- tile(x,y){const w=this.world,k=farmKey(x,y),dev=this.player?.devEditing===true;if(assetBuildingAt(w,x,y))return "F";if(w.assetResources?.has(k)){const tree=assetResourceTile(w,x,y,"tree"),rock=assetResourceTile(w,x,y,"rock");if(tree&&(dev||w.streamTreeDamage.get(k)!==0))return tree;if(rock&&(dev||w.streamRockDamage.get(k)!==0))return rock;return this.baseTile(x,y);}const reservoir=this.world.reservoir?.tile(x,y);if(reservoir)return reservoir;const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat;const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;const fence=this.fenceAt(x,y);if(fence)return fence;const original=w.resourceOriginal?.tiles?.[y]?.[x];if(dev&&(w.treeByTile?.[original]||w.rockByTile?.[original]))return original;const home0=this.world.tiles[y]?.[x],home=this.world.assetGround?.has(k)&&["F","H"].includes(home0)?"G":home0;if(home!==undefined&&(!["G","L","%","@","~"].includes(home)))return ["|","!","?"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=this.rockTile(x,y);v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&(dev||this.world.streamTreeDamage.get(key)!==0))return v.tree;return v.rock&&(dev||this.world.streamRockDamage.get(key)!==0)?v.rock:v.t;}
+ tile(x,y){const w=this.world,k=farmKey(x,y),dev=this.player?.devEditing===true;if(assetBuildingAt(w,x,y))return "F";if(w.assetResources?.has(k)){const tree=assetResourceTile(w,x,y,"tree"),rock=assetResourceTile(w,x,y,"rock");if(tree&&(dev||w.streamTreeDamage.get(k)!==0))return tree;if(rock&&(dev||w.streamRockDamage.get(k)!==0))return rock;return this.baseTile(x,y);}const reservoir=this.world.reservoir?.tile(x,y);if(reservoir)return reservoir;const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat==="P"?"G":combat;const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;const fence=this.fenceAt(x,y);if(fence)return fence;const original=w.resourceOriginal?.tiles?.[y]?.[x];if(dev&&(w.treeByTile?.[original]||w.rockByTile?.[original]))return original;const home0=this.world.tiles[y]?.[x],home=this.world.assetGround?.has(k)&&["F","H"].includes(home0)?"G":home0;if(home!==undefined&&(!["G","L","%","@","~"].includes(home)))return ["|","!","?","P"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=this.rockTile(x,y);v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&(dev||this.world.streamTreeDamage.get(key)!==0))return v.tree;return v.rock&&(dev||this.world.streamRockDamage.get(key)!==0)?v.rock:v.t;}
  treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
