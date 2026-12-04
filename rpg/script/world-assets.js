@@ -104,7 +104,7 @@ export function assetAt(w,x,y){
  const b=assetBuildingAt(w,x,y);
  if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),rotation:quarterTurn(b.rotation),entries:buildingEntries(w,b)};
  const portal=w.portals.find(p=>movablePortal(p)&&(portalTile(p,x,y)||portalMouthTile(p,x,y)));
- if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),name:portal.label,x:a,y:b,w:1,h:1,rotation:portal.devRotation??null,entries:[{x:a,y:b}]};}
+ if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),id:portal.target,name:portal.label,x:a,y:b,w:1,h:1,rotation:portal.devRotation??null,entries:[{x:a,y:b}]};}
  const o=w.objects.find(o=>!protectedObject(o)&&Math.floor(o.x)===x&&Math.floor(o.y)===y&&!["mine-entrance"].includes(o.type));
  if(o)return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,id:o.type,text:o.type==="sign"?o.text:undefined,x,y,w:1,h:1,rotation:quarterTurn(o.rotation),entries:[]};
  const enemy=w.enemySpawns?.find(o=>Math.floor(o.x)===x&&Math.floor(o.y)===y);
@@ -186,7 +186,7 @@ export function placementCheck(w,asset,x,y,origin=null){
   const size=rotatedSize(f.w,f.h,asset.rotation),front=rotateTile(Math.floor(size.w/2),size.h,size.w,size.h,asset.rotation),fx=x+front.x,fy=y+front.y;
   const reason=blocked(fx,fy,true);if(reason)return "Front landing blocked: "+reason;
  }
- if(asset.kind==="mine"||asset.kind==="portal"){
+ if(asset.kind==="mine"||asset.kind==="portal"&&ownPortal?.target!=="slime-dungeon"){
   const wall=mineWall(w,x,y,asset.rotation);if(!wall)return "Place against the foot of a hillside";
   const rx=x-wall.dx,ry=y-wall.dz,reason=blocked(rx,ry,true);
   if(reason)return "Mine approach blocked: "+reason;
@@ -228,14 +228,14 @@ export function applyAssetEdit(w,e){
    }
   }else if(kind==="portal"){
    const oldX=o.x,oldY=o.y,dx=x-oldX,dy=y-oldY;
-   const entrance=w.objects.find(a=>a.type==="mine-entrance"&&a.x===oldX&&a.y===oldY);
+   const burrow=o.target==="slime-dungeon",entrance=w.objects.find(a=>(burrow?a.id==="slime-burrow-dirt":a.type==="mine-entrance")&&a.x===oldX&&a.y===oldY);
    const layout=mineLayout(w,o),targets=layout?.ids??[o.target];
    if(remove){w.portals=w.portals.filter(p=>p!==o);if(entrance)w.objects=w.objects.filter(a=>a!==entrance);if(layout)w.mineSites=w.mineSites.filter(m=>m!==layout);}
    else {
-    const wall=e.wall??mineWall(w,x,y,e.rotation);if(!wall)return false;
+    const wall=burrow?null:e.wall??mineWall(w,x,y,e.rotation);if(!burrow&&!wall)return false;
     o.assetId=source;o.x=x;o.y=y;o.devWall=wall;o.devRotation=e.rotation??null;if(entrance){entrance.x=x;entrance.y=y;}
     if(layout){layout.x=x;layout.y=y;}
-    for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
+    if(burrow){shiftReturns(w,targets,dx,dy);}else for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
    }
   }else if(kind==="object"){
    if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,(e.rotation==null?o.rotation??0:rotation)-(o.rotation??0));o.rotation=e.rotation==null?o.rotation??0:rotation;if(o.type==="sign"&&typeof e.text==="string")o.text=signText(e.text);delete o.wander;}
