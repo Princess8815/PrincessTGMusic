@@ -210,8 +210,9 @@ export function groundHeight(world,x,z){
  }
  const n=GROUND_SUBDIVISIONS,i=Math.floor(x*n),j=Math.floor(z*n),u=x*n-i,v=z*n-j;
  const at=(a,b)=>{const key=a+","+b;if(q.points.has(key))return q.points.get(key);const y=naturalGroundHeight(world,a/n,b/n);if(q.points.size>=160000)q.points.clear();q.points.set(key,y);return y;};
- const portal=world.id==="outside"?world.portals?.find(isSlimeBurrow):null;
- const sample=(a,b)=>at(a,b)+slimeHoleOffset(portal,a/n,b/n);
+ if(q.portals!==world.portals||q.assetRevision!==world.assetRevision||!q.portalReady){q.portals=world.portals;q.assetRevision=world.assetRevision;q.burrow=world.id==="outside"?world.portals?.find(isSlimeBurrow):null;q.portalReady=true;}
+ const portal=q.burrow,near=portal&&Math.abs(x-portal.x-.5)<.84&&Math.abs(z-portal.y-.5)<.84;
+ const sample=near?(a,b)=>at(a,b)+slimeHoleOffset(portal,a/n,b/n):at;
  const a=sample(i,j),b=sample(i+1,j),c=sample(i,j+1),d=sample(i+1,j+1);
  return u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1);
 }
