@@ -21,16 +21,17 @@ export function movePlayer(player,world,keys,dt) {
   const motion=outdoor&&!player.jumpActive?slopeMotion(slopeAt(ground,player.x/t,player.y/t),dx,dy):{dx,dy,sliding:false};player.sliding=motion.sliding;
   const sprint=!route&&keys.has("sprint")&&length>0&&!motion.sliding&&!player.mount&&!player.jumpActive&&player.stats.stamina>0;
   const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
-  const travel=route?Math.min(distance,length):distance;dx=motion.dx*travel;dy=motion.dy*travel;
-  const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius);
+  const inputX=dx,inputY=dy,travel=route?Math.min(distance,length):distance;dx=motion.dx*travel;dy=motion.dy*travel;
+  const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius,{terrainSlopes:outdoor});
   const waterAt=(x,y)=>[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));
-  const allowed=(x,y)=>areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!player.jumpActive,fromX:player.x,fromY:player.y})&&(!outdoor||uphillAllowed(ground,player.x,player.y,x,y,t)||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
+  const allowed=(x,y)=>areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!player.jumpActive,fromX:player.x,fromY:player.y,terrainSlopes:outdoor})&&(!outdoor||uphillAllowed(ground,player.x,player.y,x,y,t)||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
   // Prefer the complete downhill vector, then slide along solid obstacles.
   if((dx||dy)&&allowed(player.x+dx,player.y+dy)){player.x+=dx;player.y+=dy;}else{if(dx&&allowed(player.x+dx,player.y))player.x+=dx;if(dy&&allowed(player.x,player.y+dy))player.y+=dy;}
+  if(outdoor&&motion.sliding&&player.x===oldX&&player.y===oldY&&length){const gradient=slopeAt(ground,oldX/t,oldY/t),rise=inputX*gradient.dx+inputY*gradient.dz;if(rise<=.05){const sx=inputX*travel*.55,sy=inputY*travel*.55;if((sx||sy)&&allowed(oldX+sx,oldY+sy)){player.x=oldX+sx;player.y=oldY+sy;}}}
   player.moving=player.x!==oldX||player.y!==oldY;
   if(outdoor&&!player.jumpActive&&wasValid&&player.moving&&slopeAt(ground,oldX/t,oldY/t).grade<.55)player.recoveryAnchor={scene:world,point:{x:oldX,y:oldY}};
-  if(outdoor&&!player.jumpActive&&player.moving&&oldGround-ground(player.x/t,player.y/t)>.23)beginFall(player,world,oldGround);player.elevation=height(player.x,player.y);if(player.moving){player.sprinting=sprint;if(sprint)spendSprint(player,Math.min(dt,.05));player.walkTime+=dt*(sprint?1.55:1);}if(player.jumpActive){if(!waterAt(player.x,player.y)&&canOccupy(world,player.x,player.y,player.radius))player.jumpSafe={x:player.x,y:player.y};const groundY=ground(player.x/t,player.y/t),water=waterAt(player.x,player.y),surface=water?world.waterSurfaceRaw?.(player.x/t-.5,player.y/t-.5):null,landing=Number.isFinite(surface)?Math.max(groundY,surface*.44):groundY;if(advanceJump(player,Math.min(dt,.05),landing)){landJump(player,water);player.elevation=height(player.x,player.y);}}player.motionX=player.x;player.motionY=player.y;
-  const invalid=!areaAccess(world,player,player.x,player.y,player.radius)||!canOccupy(world,player.x,player.y,player.radius);
+  if(outdoor&&!player.jumpActive&&player.moving&&oldGround-ground(player.x/t,player.y/t)>.23)beginFall(player,world,oldGround);player.elevation=height(player.x,player.y);if(player.moving){player.sprinting=sprint;if(sprint)spendSprint(player,Math.min(dt,.05));player.walkTime+=dt*(sprint?1.55:1);}if(player.jumpActive){if(!waterAt(player.x,player.y)&&canOccupy(world,player.x,player.y,player.radius,{terrainSlopes:outdoor}))player.jumpSafe={x:player.x,y:player.y};const groundY=ground(player.x/t,player.y/t),water=waterAt(player.x,player.y),surface=water?world.waterSurfaceRaw?.(player.x/t-.5,player.y/t-.5):null,landing=Number.isFinite(surface)?Math.max(groundY,surface*.44):groundY;if(advanceJump(player,Math.min(dt,.05),landing)){landJump(player,water);player.elevation=height(player.x,player.y);}}player.motionX=player.x;player.motionY=player.y;
+  const invalid=!areaAccess(world,player,player.x,player.y,player.radius)||!canOccupy(world,player.x,player.y,player.radius,{terrainSlopes:outdoor});
   if(outdoor&&player.sliding)player.terrainHazard=true;
   if(player.moving&&!player.jumpActive&&!player.sliding&&!invalid&&slopeAt(ground,player.x/t,player.y/t).grade<.55)player.terrainHazard=false;
   player.needsRecovery=outdoor&&recoveryTick(player,Math.min(dt,.05),length>0||player.sliding||player.terrainHazard,invalid,player.moving);
@@ -40,7 +41,7 @@ export function recoverTerrainPlayer(player,world,now){
  player.recoveryAfter=now+RECOVERY_COOLDOWN*1000;player.trappedTime=0;
  const t=world.tileSize,origin={x:player.x,y:player.y},ground=(x,y)=>groundHeight(world,x/t,y/t);
  const access=(x,y)=>areaAccess(world,player,x,y,player.radius)&&[-player.radius,player.radius].every(a=>[-player.radius,player.radius].every(b=>!world.accessTile||world.accessTile(Math.floor((x+a)/t),Math.floor((y+b)/t),player)));
- const occupy=(x,y)=>access(x,y)&&canOccupy(world,x,y,player.radius);
+ const occupy=(x,y)=>access(x,y)&&canOccupy(world,x,y,player.radius,{terrainSlopes:true});
  
  const originTile=[Math.floor(origin.x/t),Math.floor(origin.y/t)];
  const barrier=(x,y)=>{if(!access(x,y))return true;for(const a of [-player.radius,player.radius])for(const b of [-player.radius,player.radius]){const tx=Math.floor((x+a)/t),ty=Math.floor((y+b)/t),tile=tileAt(world,x+a,y+b);if(["W","|","!","#","H","F","J","b","?"].includes(tile))return true;if(world.buildings?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.width??1)&&ty<o.y+(o.height??1)))return true;if(world.estateObjects?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.w??1)&&ty<o.y+(o.h??1)))return true;if(terrainAt(world,x+a,y+b).solid&&tile!=="^"&&!terrainAt(world,x+a,y+b).treeType&&!terrainAt(world,x+a,y+b).rockType&&(tx!==originTile[0]||ty!==originTile[1]))return true;}return false;};
