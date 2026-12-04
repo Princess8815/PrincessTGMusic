@@ -1,3 +1,4 @@
+import {ESCAPE_LADDERS,drawEscapeLadder} from "./escape-ladders.js";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation} from "./building-access-3d.js";
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
@@ -198,6 +199,7 @@ export class ThreeWorld{
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
   }
   for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
+  if(w.id==="outside")for(const ladder of ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
   this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
  }
  axolotl(group,a={}){return buildRig(this.T,group,(...args)=>this.piece(...args),{...a,skin:color(a.skin,0xe991b4),belly:color(a.belly,0xffe0e4),gill:color(a.gills,0xc8588a),eye:color(a.eyeColor,0x233244),accessory:color(a.accessoryColor,0xe6b859)},armorModel);}
