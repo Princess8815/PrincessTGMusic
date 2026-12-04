@@ -86,9 +86,9 @@ export function assetAt(w,x,y){
  if(enemy)return {kind:"enemy",source:"enemy:"+(enemy.id??[enemy.monster,x,y].join(":")),name:w.monsters?.[enemy.monster]?.name??enemy.monster,x,y,w:1,h:1,entries:[]};
  const k=key(x,y),override=w.assetResources?.get(k);
  // Character-specific depletion must not make shared world assets disappear from the editor.
- const raw=w.resourceOriginal?.tiles?.[y]?.[x]??w.tiles?.[y]?.[x];
+ const raw=w.resourceOriginal?.tiles?.[y]?.[x]??w.tiles?.[y]?.[x],visual=w.visualTile?.(x,y);
  const t=w.assetResources?.has(k)?(override?.kind==="tree"?w.treeTypes[override.id]?.tile:override?.kind==="rock"?w.rockTypes[override.id]?.tile:null):
-  (w.treeByTile?.[raw]||w.rockByTile?.[raw]?raw:w.streamTreeTile?.(x,y)??w.streamRockTile?.(x,y)??w.visualTile?.(x,y));
+  (w.treeByTile?.[raw]||w.rockByTile?.[raw]?raw:w.treeByTile?.[visual]||w.rockByTile?.[visual]?visual:w.streamTreeDamage?.get(k)===0?w.streamTreeTile?.(x,y):w.streamRockDamage?.get(k)===0?w.streamRockTile?.(x,y):null);
  const tree=w.treeByTile?.[t],rock=w.rockByTile?.[t];
  if(tree||rock)return {kind:tree?"tree":"rock",source:key(x,y),id:(tree??rock).id,name:(tree??rock).name,x,y,w:1,h:1,entries:[]};
  return null;
@@ -130,7 +130,7 @@ export function placementCheck(w,asset,x,y,origin=null){
  const blocked=(i,j,entrance=false)=>{
   const a=w.areaAt?.(i,j),t=w.streamGroundTile?.(i,j);
   if(!a||estateArea(a.x,a.y)||a.memberOnly!==area.memberOnly||["W","B","|","!","?","#"].includes(t)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Protected or wet ground";
-  if(slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance?.62:asset.kind==="building"?.28:.62))return "Ground too steep";
+  if(slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance ? .62 : asset.kind==="building" ? .28 : .62))return "Ground too steep";
   if(w.portals.some(p=>!ownedDoors.has(p)&&(portalTile(p,i,j)||portalMouthTile(p,i,j))))return "Existing entrance";
   if(w.objects.some(o=>!o.collected&&protectedObject(o)&&Math.floor(o.x)===i&&Math.floor(o.y)===j&&!o.id?.startsWith("tree-drop-")&&!o.id?.startsWith("rock-drop-")&&!o.monsterLoot))return "Protected object";
   const other=assetAt(w,i,j);if(other&&other.source!==src)return "Asset already here";
