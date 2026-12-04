@@ -10,7 +10,7 @@ import {addNorthernCity} from "./northern-city.js";
 import {addFurnitureStore,constructionBlocked,registerFurnitureItems} from "./construction.js";
 import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
-import {undergroundMine} from "./mine-sites.js";
+import {undergroundMine,installGroveMine} from "./mine-sites.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
@@ -170,6 +170,7 @@ export async function loadWorld({placements=true}={}) {
   const mine=world.interiors[world.mineSites[0].ids[0]];
   mine.objects.push(...mines.objects.map(o=>({...o,collected:false})));world.objects=world.objects.filter(o=>!mines.objects.some(m=>m.id===o.id));
   if(bossPortal){world.interiors["mining-dungeon"].elevation=-2;world.portals=world.portals.filter(p=>p!==bossPortal);mine.portals.push({...bossPortal,x:11,y:2});world.interiors["mining-dungeon"].portals.forEach(p=>{if(p.target==="outside"){p.target=mine.id;p.arrival={x:11,y:3};}});}
+  world.mineSites.push(installGroveMine(world));
   for(const d of Object.values(world.interiors))if(d.mine)initializeRocks(d,rockTypes);
   addNorthernCity(world);
   relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
