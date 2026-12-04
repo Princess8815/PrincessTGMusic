@@ -164,7 +164,7 @@ export class VillageGame {
           this.inventory.onUse=index=>{if(!milkCow(this,index))openCombatLamp(this,index);};this.inventory.onEat=index=>this.eat(index);this.inventory.onQuickFood=id=>this.setQuickFood(id);this.inventory.hotbarLabel=index=>keyLabel(this.controls.keys["slot"+(index+1)]);
           this.player.equipment=new Equipment(world.items);
           this.tools=new ToolSlot(this.player.equipment,tool=>{
-            this.player.tool=tool;
+            this.player.tool=tool?{...tool,id:this.player.equipment.get(tool.toolType??tool.equipmentSlot)?.id??tool.id}:null;
             this.equipmentHUD?.render();
           },()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
@@ -366,7 +366,7 @@ export class VillageGame {
     if(rock){
       const result=mineRock(scene,this.player,rock);
       if(!result.ok){this.notify(result.reason);return;}
-      this.audio.playEffect(result.mined?"rock-break":"mine");
+      this.player.gatherAnim={start:performance.now()/1000,tool:{...this.player.equipment.item("pickaxe"),id:this.player.equipment.get("pickaxe")?.id,toolType:"pickaxe"}};this.audio.playEffect(result.mined?"rock-break":"mine");
       if(result.mined){
         rollShards(this,"rock");
         const gain=this.gainXp("mining",result.xp);this.skillsHUD.render();
@@ -380,7 +380,7 @@ export class VillageGame {
     if(tree){
       const result=chopTree(scene,this.player,tree);
       if(!result.ok){this.notify(result.reason);return;}
-      this.audio.playEffect(result.felled?"tree-fall":"chop");
+      this.player.gatherAnim={start:performance.now()/1000,tool:{...this.player.equipment.item("hatchet"),id:this.player.equipment.get("hatchet")?.id,toolType:"hatchet"}};this.audio.playEffect(result.felled?"tree-fall":"chop");
       this.vitals.render(this.player.stats);
       if(result.felled){
         rollShards(this,"tree");

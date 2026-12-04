@@ -23,3 +23,8 @@ export function surfaceMaterials(T){
  return {ground,water,foliage,detail,clock,wind};
 }
 export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=i*2.4,x=Math.cos(a)*.12,z=Math.sin(a)*.12,h=.15+hash(i,7)*.19,k=p.length/3;const dx=Math.cos(a)*.035,dz=Math.sin(a)*.035;p.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dx*.5,h*.54,z+dz*.5,x+Math.sin(a)*.10,h,z+Math.cos(a)*.10);idx.push(k,k+1,k+2,k,k+2,k+3);}const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+
+// Stronger visual relief, preserving flat interiors and the authored elevation field.
+export const ELEVATION_SCALE=.44;
+export function visualElevation(raw,outdoor){return clamp(raw*(outdoor?ELEVATION_SCALE:.16),-5,12);}
+export function reliefShade(height,x,z){const dx=(height(x+.45,z)-height(x-.45,z))/.9,dz=(height(x,z+.45)-height(x,z-.45))/.9;return clamp(1+(-dx*.15+dz*.12),.72,1.22);}

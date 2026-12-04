@@ -1,8 +1,8 @@
 // The hotbar tool is a view of the equipment loadout, never a duplicate item.
-import { TOOL_TYPES } from "./equipment.js";
+import { ROTATING_TOOLS } from "./held-items-3d.js";
 export class ToolSlot {
   constructor(equipment,onEquip,onCycle){
-    this.equipment=equipment;this.order=TOOL_TYPES.filter(type=>equipment.item(type));
+    this.equipment=equipment;this.order=ROTATING_TOOLS.filter(type=>equipment.item(type));
     if(!this.order.length)throw Error("No starter tools configured");
     this.index=0;
     this.button=document.getElementById("tool-slot");
@@ -18,7 +18,7 @@ export class ToolSlot {
   get currentId(){return this.equipment.get(this.currentType)?.id;}
   get current(){return this.equipment.item(this.currentType);}
   refresh(preferred=this.currentType){
-    this.order=TOOL_TYPES.filter(type=>this.equipment.item(type));
+    this.order=ROTATING_TOOLS.filter(type=>this.equipment.item(type));
     this.index=Math.max(0,this.order.indexOf(preferred));this.render();
   }
   selectType(type){
