@@ -99,6 +99,19 @@ service cloud.firestore {
         && validMonster(request.resource.data.stats);
       allow delete: if false;
     }
+    // Shared world layout, never a character save. Only verified staff can publish.
+    match /rpgWorldLayouts/{layoutId} {
+      allow get: if layoutId == 'outside';
+      allow list, delete: if false;
+      allow create, update: if isStaff() && layoutId == 'outside'
+        && request.resource.data.keys().hasAll(['revision','edits','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasOnly(['revision','edits','updatedAt','updatedBy'])
+        && request.resource.data.revision is int
+        && request.resource.data.revision == (resource == null ? 1 : resource.data.revision + 1)
+        && request.resource.data.edits is list && request.resource.data.edits.size() <= 4000
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+    }
     match /rpgAreaPlacements/{areaId} {
       allow get, list: if true;
       allow create, update: if isStaff()
