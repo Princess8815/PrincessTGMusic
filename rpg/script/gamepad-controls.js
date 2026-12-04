@@ -54,13 +54,13 @@ export class GamepadControls{
    if(d&&edge(9)){if(d.id==="options-dialog")closeDialog(d);else if(panels.some(p=>p[0]===d.id))this.openPanel("options-dialog");return;}
    if(d&&edge(8)&&panels.some(p=>p[0]===d.id)){if(d.id==="map-dialog")closeDialog(d);else this.openPanel("map-dialog");return;}
    if(d&&panels.some(p=>p[0]===d.id)&&(edge(4)||edge(5))){const i=panels.findIndex(p=>p[0]===d.id);this.openPanel(panels[(i+(edge(5)?1:-1)+panels.length)%panels.length][0]);return;}
-   if(d&&(edge(4)||edge(5))&&!panels.some(p=>p[0]===d.id)){const candidates=this.candidates(root),groups=[...new Set(candidates.map(e=>e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,.inventory-grid")??null))];if(groups.length>1){const current=this.focus?.closest(".bank-grid,.bank-inventory-grid,.trade-grid,.inventory-grid")??null;const next=groups[(groups.indexOf(current)+(edge(5)?1:-1)+groups.length)%groups.length];this.setFocus(candidates.find(e=>(e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,.inventory-grid")??null)===next));}else this.focusFirst(root,true);return;}
+   if(d&&(edge(4)||edge(5))&&!panels.some(p=>p[0]===d.id)){const candidates=this.candidates(root),groups=[...new Set(candidates.map(e=>e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null))];if(groups.length>1){const current=this.focus?.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null;const next=groups[(groups.indexOf(current)+(edge(5)?1:-1)+groups.length)%groups.length];this.setFocus(candidates.find(e=>(e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null)===next));}else this.focusFirst(root,true);return;}
    this.focusFirst(root);
    const dir=navDirection(x,y),key=dir?.join(",")??"";
    if(key&&(key!==this.navKey||now>=this.nextNav)){this.navigate(root,...dir);this.nextNav=now+(key!==this.navKey?280:105);}
    this.navKey=key;
    if(this.focus?.tagName==="CANVAS"&&this.cursor){if(cx||cy)this.moveCursor(cx*dt*1.7,cy*dt*1.7);if(edge(2))this.canvasAction("contextmenu");}
-   if(edge(0)||edge(7))this.confirm(root);
+   if(edge(0))this.confirm(root);
    if(edge(2)&&this.focus?.tagName!=="CANVAS"&&this.focus?.matches(slots))context(this.focus);
    if(edge(3))this.all(root);
    this.menuHelp(root,l);return;
@@ -91,7 +91,7 @@ export class GamepadControls{
   if(e.tagName==="CANVAS"&&this.cursor){this.moveCursor(dx*.035,dy*.035);return;}
   if(e.tagName==="SELECT"&&dx){e.selectedIndex=clamp(e.selectedIndex+dx,0,e.options.length-1);e.dispatchEvent(new Event("change",{bubbles:true}));return;}
   if(e.tagName==="INPUT"&&["range","number"].includes(e.type)&&dx){const step=Number(e.step)||1,min=e.min===""?-Infinity:Number(e.min),max=e.max===""?Infinity:Number(e.max);e.value=String(clamp((Number(e.value)||0)+dx*step,min,max));e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return;}
-  const items=this.candidates(root),i=items.indexOf(e);const j=nextSpatial(items.map(center),i,dx,dy);if(j>=0)this.setFocus(items[j]);
+  const items=this.candidates(root),grid=e.closest('.bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid');const local=grid?items.filter(b=>grid.contains(b)):items;const localIndex=nextSpatial(local.map(center),local.indexOf(e),dx,dy);if(localIndex>=0){this.setFocus(local[localIndex]);return;}const j=nextSpatial(items.map(center),items.indexOf(e),dx,dy);if(j>=0)this.setFocus(items[j]);
  }
  confirm(root){const e=this.focus;if(!e||!visible(e))return;const id=e.id,slot=e.dataset.slotIndex,aria=e.getAttribute("aria-label"),index=this.candidates(root).indexOf(e);
   if(e.tagName==="CANVAS"){if(!this.cursor){this.cursor={x:.5,y:.5};this.moveCursor(0,0);}else this.canvasAction("click");return;}

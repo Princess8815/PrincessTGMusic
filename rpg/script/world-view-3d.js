@@ -30,7 +30,7 @@ export class WorldView extends WorldRenderer{
   if(this.mode!=="classic")void this.load();
  }
  get movementYaw(){return this.mode!=="classic"&&this.view?.shown?this.yaw:0;}
- setMode(mode){if(!CAMERA_MODES.includes(mode))return;this.mode=mode;this.pitch=0;this.setting.value=mode;try{localStorage.setItem(MODE_KEY,mode);}catch{}if(mode==="classic"){this.view?.hide();this.status.textContent="Original 2D graphics";}else void this.load();}
+ setMode(mode){if(!CAMERA_MODES.includes(mode))return;if(["third","first"].includes(mode)&&!["third","first"].includes(this.mode)&&this.lastPlayerFacing)this.yaw=({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2})[this.lastPlayerFacing]??this.yaw;this.mode=mode;this.pitch=0;this.setting.value=mode;try{localStorage.setItem(MODE_KEY,mode);}catch{}if(mode==="classic"){this.view?.hide();this.status.textContent="Original 2D graphics";}else void this.load();}
  cycleMode(){const modes=["top","third","first","classic"];this.setMode(modes[(modes.indexOf(this.mode)+1)%modes.length]);}
  look(x,y,dt){if(this.mode==="classic")return;this.yaw=(this.yaw+x*2.4*dt)%(Math.PI*2);this.pitch=clamp(this.pitch-y*1.6*dt,-.65,.65);}
  async load(){if(this.view||this.loading3D)return;this.loading3D=true;this.status.textContent="Loading 3D renderer…";
@@ -40,7 +40,7 @@ export class WorldView extends WorldRenderer{
  }
  fail(message){this.view?.dispose();this.view=null;this.setMode("classic");this.status.textContent=message;}
  draw(world,player,time,weather=null,combatTime=0){
-  if(this.mode==="classic"||!this.view){this.view?.hide();return super.draw(world,player,time,weather,combatTime);}
+  this.lastPlayerFacing=player.facing;if(this.mode==="classic"||!this.view){this.view?.hide();return super.draw(world,player,time,weather,combatTime);}
   try{this.resize();this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr);
    const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.width,this.height);this.drawCriticalVitals(c,this.width,this.height,player.stats,time,world.dungeon);
   }catch(e){console.warn("3D render failed",e);this.fail("3D rendering failed. Original 2D graphics restored.");super.draw(world,player,time,weather,combatTime);}
@@ -57,7 +57,7 @@ class ThreeWorld{
   this.staticRoot=new T.Group();this.dynamicRoot=new T.Group();this.scene.add(this.staticRoot,this.dynamicRoot);
   this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,10,8),rock:new T.IcosahedronGeometry(.5,0),cone:new T.ConeGeometry(.5,1,7),cylinder:new T.CylinderGeometry(.5,.5,1,8),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
   this.materials=new Map();this.labels=new Map();this.entities=new Map();this.tmp=new T.Object3D();this.tint=new T.Color();this.batchMaterial=new T.MeshLambertMaterial({color:0xffffff});this.floorMarkMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});this.batches=new Map();
-  this.weatherPositions=new Float32Array(300*3);const bg=new T.BufferGeometry();bg.setAttribute("position",new T.BufferAttribute(this.weatherPositions,3));this.rain=new T.Points(bg,new T.PointsMaterial({color:0xcdeeff,size:.035,transparent:true,opacity:.8}));this.rain.frustumCulled=false;this.rain.visible=false;this.scene.add(this.rain);
+  this.hand=new T.Group();this.perspective.add(this.hand);this.scene.add(this.perspective);this.hand.visible=false;this.weatherPositions=new Float32Array(300*3);const bg=new T.BufferGeometry();bg.setAttribute("position",new T.BufferAttribute(this.weatherPositions,3));this.rain=new T.Points(bg,new T.PointsMaterial({color:0xcdeeff,size:.035,transparent:true,opacity:.8}));this.rain.frustumCulled=false;this.rain.visible=false;this.scene.add(this.rain);
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
@@ -124,7 +124,7 @@ class ThreeWorld{
    for(let i=0;i<3;i++){this.piece(group,"ball",gill,s*(.35+i*.025),.81-i*.08,-.015,.30,.11,.10,0,s*(.50-i*.32));}}
   if(a.head&&a.head!=="None")this.piece(group,"cone",color(a.accessoryColor,0xe6b859),0,1.08,.02,.29,.24,.25);
  }
- entity(key,type,appearance={},label="",hp=1){let e=this.entities.get(key);const stamp=JSON.stringify([type,appearance.skin,appearance.gills,appearance.belly,appearance.eyeColor,appearance.head,appearance.color,appearance.appearance,appearance.boss,appearance.mount]);if(e?.stamp!==stamp){if(e)this.removeEntity(e);const g=new this.T.Group();this.dynamicRoot.add(g);e={g,stamp,label:null,bar:null,used:false};this.entities.set(key,e);
+ entity(key,type,appearance={},label="",hp=1){let e=this.entities.get(key);const stamp=JSON.stringify([type,appearance.skin,appearance.gills,appearance.belly,appearance.eyeColor,appearance.head,appearance.accessoryColor,appearance.color,appearance.appearance,appearance.boss,appearance.mount]);if(e?.stamp!==stamp){if(e)this.removeEntity(e);const g=new this.T.Group();this.dynamicRoot.add(g);e={g,stamp,label:null,bar:null,used:false};this.entities.set(key,e);
    if(type==="axolotl"){this.axolotl(g,appearance);if(appearance.mount){this.piece(g,"ball",0x8f694c,0,.15,0,.60,.50,1.03);this.piece(g,"ball",0x93694d,0,.54,.46,.27,.50,.35);}}
    else if(type==="enemy"){const c=color(appearance.color,0x6ea66a),a=appearance.appearance??"";if(/knight|dummy/i.test(a)){this.piece(g,"box",c,0,.48,0,.53,.63,.43);this.piece(g,"ball",0xaeb8bf,0,.92,0,.49,.47,.45);this.piece(g,"box",0x383f45,0,.94,.21,.30,.055,.05);this.piece(g,"box",0xc3c7c6,.37,.5,.15,.08,.7,.08);}
     else if(/rat|mole/i.test(a)){this.piece(g,"ball",c,0,.28,0,.61,.49,.83);this.piece(g,"ball",c,0,.38,.39,.42,.34,.39);this.piece(g,"ball",0x453c3b,0,.36,.58,.10,.09,.10);for(const s of [-1,1])this.piece(g,"ball",c,s*.16,.56,.33,.16,.19,.10);this.piece(g,"cylinder",0xa4786c,0,.16,-.55,.05,.55,.05,0,0).rotation.x=Math.PI/2;}
@@ -136,11 +136,14 @@ class ThreeWorld{
   if(type==="enemy"){if(!e.bar){const bar=new this.T.Mesh(this.geo.box,this.material(0xe05957));bar.position.set(0,1.12,0);e.g.add(bar);e.bar=bar;}e.bar.scale.set(clamp(hp,0,1)*.66,.065,.065);}
   return e.g;
  }
+ updateTool(player,tool,q,time,working,mode,appearance){const id=tool?.id??tool?.toolType??tool?.name??"",first=mode==="first";const key=id+":"+first+":"+(appearance?.skin??"");if(this.toolStamp!==key||this.toolParent!==player){if(this.toolModel)this.toolModel.removeFromParent();this.hand.clear();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player).add(group);const skin=color(appearance?.skin,0xe991b4);if(first)this.piece(group,"ball",skin,0,-.12,.06,.20,.28,.18);if(id){const type=String(tool.toolType??tool.name??id).toLowerCase();this.piece(group,"cylinder",0x8c6341,0,.06,0,.055,.36,.055);if(/sword|dagger|blade/.test(type)){this.piece(group,"box",0xbacbd2,0,.36,0,.105,.36,.055);this.piece(group,"box",0xd4b16b,0,.20,0,.22,.06,.07);}else if(/watering/.test(type)){this.piece(group,"box",0x6da8bd,.07,.18,0,.25,.22,.20);this.piece(group,"cylinder",0x6da8bd,.22,.24,0,.07,.24,.07,0,-.8);}else this.piece(group,"box",/pick|axe|hoe/.test(type)?0xaab4b9:0xc6a879,.07,.22,0,.24,.12,.095);}}
+  this.hand.visible=first;const model=this.toolModel;model.position.set(first?.37:.32,first?-.35:.43,first?-.75:.22);model.rotation.set((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0),0,-.45);model.visible=first||!!id;}
  removeEntity(e){this.dynamicRoot.remove(e.g);if(e.label){e.label.material.map.dispose();e.label.material.dispose();}}
  updateEntities(w,p,time,combatTime,mode){
   for(const e of this.entities.values())e.used=false;const t=w.tileSize,px=p.x/t,pz=p.y/t,near=(x,z)=>Math.abs(x-px)<20&&Math.abs(z-pz)<20;
   const place=(g,x,z,bob=0)=>g.position.set(x,this.height(w,x,z)+bob,z);
-  const player=this.entity("player","axolotl",{...p.character,mount:!!p.mount});place(player,px,pz,p.moving?Math.abs(Math.sin(time*13))*.055:0);player.rotation.y=facingYaw(p.facing);player.visible=mode!=="first";
+  const player=this.entity("player","axolotl",{...p.character,mount:!!p.mount}),attack=p.attackAnim,q=attack?clamp((time-attack.start)/.38,0,1):1,lunge=attack&&!attack.ranged&&q<1?Math.sin(q*Math.PI)*.18:0;place(player,px+(attack?Math.cos(attack.angle)*lunge:0),pz+(attack?Math.sin(attack.angle)*lunge:0),p.moving?Math.abs(Math.sin(time*13))*.055:0);player.rotation.y=facingYaw(p.facing);player.visible=mode!=="first";
+  const tool=q<1?attack.tool:p.tool;this.updateTool(player,tool,q,time,p.working,mode,p.character);
   for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){const g=this.entity("npc:"+o.id,"axolotl",o,o.name??"");place(g,x,z);g.rotation.y=facingYaw(o.facing);}else if(o.monsterLoot){const g=this.entity("loot:"+o.id,"loot",{},(w.items[o.item]?.name??"Loot")+" ×"+o.quantity);place(g,x,z,.12+Math.sin(time*3)*.07);g.rotation.y=time;}}
   for(const enemy of w.enemies??[]){if(enemy.hp<=0)continue;const pose=enemy.jump?slamPose(enemy.jump,combatTime):null,x=(pose?.x??enemy.x)/t,z=(pose?.y??enemy.y)/t;if(!near(x,z))continue;const g=this.entity("enemy:"+enemy.id,"enemy",{...enemy.def,boss:enemy.boss},p.showMonsterNames!==false?(enemy.def?.name??"Monster")+" · Lv "+enemy.level:"",enemy.hp/enemy.maxHp);place(g,x,z,pose?.height?pose.height/t:0);g.rotation.y=Number.isFinite(enemy.facingAngle)?Math.PI/2-enemy.facingAngle:Math.atan2(px-x,pz-z);}
   // Target and telegraphed attacks remain visible in all camera modes.
