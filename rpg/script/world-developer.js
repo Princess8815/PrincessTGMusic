@@ -4,7 +4,7 @@ import {groundHeight,walkHeight} from "./landscape-3d.js";
 import {resetJump} from "./player-motion.js";
 import {canOccupy} from "./world.js";
 import {rotateAsset,quarterTurn} from "./asset-rotation.js";
-import {assetAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,publishWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js";
+import {assetAt,pathAssetAt,pathAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,publishWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js";
 const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const MAX_FLIGHT_CLEARANCE=12;
@@ -101,15 +101,16 @@ export class WorldDeveloper{
   this.pad={x,y,up:!!down[0]&&this.fly&&now-this.lastA>340,down:!!down[1]&&this.fly};if(edge(1)&&!this.fly)this.back();
   return true;
  }
- aim(){
+ pathLayer(){return this.held?.kind==="path"||(!this.held&&!this.browseCategories&&this.categories()[this.category]?.name==="Paths");}
+ aim(groundOnly=this.pathLayer()){
   const g=this.g,w=g.world,p=g.player,t=w.tileSize,x=p.x/t,z=p.y/t,base=walkHeight(w,x,z)+(p.jumpHeight??0)+1.05,yaw=g.renderer.yaw,pitch=g.renderer.pitch;
   const dx=Math.sin(yaw)*Math.cos(pitch),dz=-Math.cos(yaw)*Math.cos(pitch),dy=Math.sin(pitch);
   let hit=null,lastTile=null,lastAsset=null,last=null;
-  for(let d=.45;d<=24;d+=.2){const a=x+dx*d,b=z+dz*d,c=base+dy*d,tx=Math.floor(a),ty=Math.floor(b);if(!w.areaAt(tx,ty))break;const h=groundHeight(w,a,b),tileKey=tx+","+ty;if(tileKey!==lastTile){lastTile=tileKey;lastAsset=this.held?null:assetAt(w,tx,ty);}const asset=lastAsset;
+  for(let d=.45;d<=24;d+=.2){const a=x+dx*d,b=z+dz*d,c=base+dy*d,tx=Math.floor(a),ty=Math.floor(b);if(!w.areaAt(tx,ty))break;const h=groundHeight(w,a,b),tileKey=tx+","+ty;if(tileKey!==lastTile){lastTile=tileKey;lastAsset=this.held||groundOnly?null:assetAt(w,tx,ty);}const asset=lastAsset;
    if(asset&&!this.held&&c>=h-.15&&c<=h+(asset.kind==="building"?3.8:asset.kind==="tree"?4:asset.kind==="path"?.10:1.75)){hit=asset;last={x:tx,y:ty};break;}
    if(c<=h+.08){last={x:tx,y:ty};break;}
   }
-  if(!last)return {hit:null,x:null,y:null};return {...last,hit:hit??(this.held?null:assetAt(w,last.x,last.y))};
+  if(!last)return {hit:null,x:null,y:null};return {...last,hit:groundOnly?pathAssetAt(w,last.x,last.y):hit??(this.held?null:assetAt(w,last.x,last.y))};
  }
  pick(){if(!this.active||this.busy||!this.g.renderer.view)return;this.endStroke();if(this.held){this.held=null;this.nextPreview=0;this.message("Selection cancelled");return;}
   const a=this.aim().hit;if(!a){this.message("Aim at an existing asset to pick it up.");return;}this.browseCategories=false;this.held=a;this.renderBar();this.message("Holding "+a.name+"; aim at new ground and place.");
@@ -142,12 +143,13 @@ export class WorldDeveloper{
  }
  placeAt(a,x,y){
   const reason=placementCheck(this.g.world,a,x,y,{x:this.original.x/this.g.world.tileSize,y:this.original.y/this.g.world.tileSize});if(reason){this.message(reason);return false;}
+  if(a.kind==="path"&&!a.source){const old=pathAt(this.g.world,x,y);if(old?.id===a.id&&(old.rotation??0)===quarterTurn(a.rotation))return false;}
   const ok=this.edit(a.source?"move":"place",a,x,y);if(ok&&a.source)this.held=null;return ok;
  }
  place(){if(!this.active||this.busy||!this.g.renderer.view)return;if(!this.held){this.message("Select an asset first.");return;}
   const a=this.held,{x,y}=this.aim();if(x===null||y===null){this.message("Aim at visible ground before placing.");return;}this.placeAt(a,x,y);
  }
- remove(){if(!this.active||this.busy||!this.g.renderer.view)return;this.endStroke();const a=this.held?.source?this.held:(this.held?null:this.aim().hit);if(!a){this.message("Cancel the selected template before removing an existing asset.");return;} if(this.edit("remove",a,a.x,a.y))this.held=null;}
+ remove(){if(!this.active||this.busy||!this.g.renderer.view)return;this.endStroke();const ground=this.pathLayer(),a=this.held?.source?this.held:ground?this.aim(true).hit:(this.held?null:this.aim().hit);if(!a){this.message(ground?"Aim at an existing path to remove it.":"Cancel the selected template before removing an existing asset.");return;}if(this.edit("remove",a,a.x,a.y)){if(!ground||this.held?.source)this.held=null;this.nextPreview=0;}}
  update(now,dt){
   const g=this.g,p=g.player,w=g.world,t=w.tileSize;
   if(!this.allowed||g.saves.auth.currentUser?.uid!==g.saves.uid){this.keys.clear();this.pad=null;if(g.saves.auth.currentUser?.uid!==g.saves.uid){g.confirmedReload=true;location.reload();}return;}
@@ -164,7 +166,7 @@ export class WorldDeveloper{
   const q=this.aim();if(this.stroke?.input==="controller"&&!g.gamepad.active)this.endStroke();if(this.stroke)this.paintStroke(q);const a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
   const wall=(a2.kind==="mine"||a2.kind==="portal")&&this.held&&x!==null&&y!==null?mineWall(w,x,y,a2.rotation):null;
   p.devPreview=x===null||y===null?null:{x,y,w:a2.w,h:a2.h,valid:!reason,entries:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
-  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
+  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(this.pathLayer()?" [Ground layer]":"")+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
  }
  async publish(){if(!this.active||this.busy||!this.dirty)return;this.endStroke();this.busy=true;try{
   if(!await verifyStaff()||!this.allowed)throw Error("Staff access required");
