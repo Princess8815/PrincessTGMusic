@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BUTTON,stickVector,movementDirections,navDirection,nextSpatial,nextMenuTab,MENU_TABS} from "../rpg/script/gamepad-controls.js";
-import {cameraPose,CAMERA_MODES,nextPerspective,cameraFacing} from "../rpg/script/world-view-3d.js";
+import {cameraPose,CAMERA_MODES,nextPerspective,cameraFacing,ThreeWorld} from "../rpg/script/world-view-3d.js";
 test("standard controller mapping and radial stick dead zone",()=>{
  assert.equal(BUTTON.rt,7);assert.equal(BUTTON.lt,6);assert.equal(BUTTON.a,0);assert.equal(BUTTON.y,3);
  assert.deepEqual(stickVector(.1,.1),[0,0]);assert.deepEqual(stickVector(1,0),[1,0]);
@@ -24,3 +24,5 @@ test("3D camera poses maintain forward, rear and overhead perspectives",()=>{
 
 test("camera cycling excludes legacy fallback and keeps movement orientation",()=>{assert.equal(nextPerspective("top"),"third");assert.equal(nextPerspective("third"),"first");assert.equal(nextPerspective("first"),"top");assert.equal(nextPerspective("classic"),"top");assert.equal(cameraFacing(0),"up");assert.equal(cameraFacing(Math.PI/2),"right");assert.equal(cameraFacing(Math.PI),"down");assert.equal(cameraFacing(-Math.PI/2),"left");});
 test("visible menu tabs and bumper rotation share an ordered registry",()=>{assert.equal(MENU_TABS.length,8);assert.equal(nextMenuTab("map-dialog",1),"inventory-dialog");assert.equal(nextMenuTab("map-dialog",-1),"options-dialog");assert.equal(nextMenuTab("options-dialog",1),"map-dialog");assert.equal(nextMenuTab("weather-dialog",1),"service-dialog");});
+
+test("viewport sizing never overwrites the terrain elevation method",()=>{const v=Object.create(ThreeWorld.prototype);v.T={Vector3:class{},Color:class{lerp(){return this}}};v.renderer={setPixelRatio(){},setSize(){},render(){}};v.show=()=>{};v.buildTiles=()=>{};v.updateEntities=()=>{};v.orthographic={position:{set(){}},lookAt(){},updateProjectionMatrix(){}};v.scene={background:{copy(){}},fog:{color:{copy(){}}}};v.ambient={};v.sun={};v.rain={};const w={id:"outside",tileSize:48,elevationAt:()=>2};const p={x:24,y:24};v.draw(w,p,1,{minutes:720,condition:"Clear"},0,"top",0,0,800,600,1);assert.equal(v.height(w,0,0),.32);assert.equal(v.viewportHeight,600);v.draw(w,p,2,{minutes:720,condition:"Clear"},0,"top",0,0,1200,800,1);assert.equal(v.height(w,0,0),.32);assert.equal(v.viewportHeight,800);});

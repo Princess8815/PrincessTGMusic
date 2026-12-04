@@ -165,7 +165,7 @@ export class ThreeWorld{
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr){
   this.show();if(width<=0||height<=0)return;
   const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=this.height(w,px,pz)+(p.mount?.28:0);
-  if(this.width!==width||this.height!==height||this.dpr!==dpr){this.renderer.setPixelRatio(Math.min(dpr,1.5));this.renderer.setSize(width,height,false);this.width=width;this.height=height;this.dpr=dpr;}
+  if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==dpr){this.renderer.setPixelRatio(Math.min(dpr,1.5));this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=dpr;}
   if(this.lastWorld!==w||this.lastMode!==mode||this.lastFacing!==p.facing||this.lastTool!==p.tool?.toolType||Math.abs((this.lastTile?.[0]??-999)-Math.floor(px))>=2||Math.abs((this.lastTile?.[1]??-999)-Math.floor(pz))>=2||time-this.lastBuild>.30)this.buildTiles(w,p,time,mode);
   this.updateEntities(w,p,time,combatTime,mode);
   const camera=mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
