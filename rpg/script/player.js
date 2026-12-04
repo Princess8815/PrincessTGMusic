@@ -3,6 +3,7 @@ import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,reset
 import {groundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {stairGrade} from "./building-access-3d.js";
 import {slopeMotion,uphillAllowed} from "./slope-physics.js";
+import {barrierBlocked} from "./landscape-assets.js";
 import { centerOf,canOccupy,terrainAt,tileAt,movementTerrainSpeed } from "./world.js";
 import { createStats } from "./stats.js";
 import {areaAccess} from "./expansion-areas.js";
@@ -67,7 +68,7 @@ export function recoverTerrainPlayer(player,world,now){
  
  const originTile=[Math.floor(origin.x/t),Math.floor(origin.y/t)];
  const originalWater=new Set();for(const a of [-player.radius,player.radius])for(const b of [-player.radius,player.radius]){const tx=Math.floor((origin.x+a)/t),ty=Math.floor((origin.y+b)/t);if(tileAt(world,origin.x+a,origin.y+b)==="W")originalWater.add(tx+","+ty);}
- const barrier=(x,y,leave=false)=>{if(!access(x,y))return true;for(const a of [-player.radius,player.radius])for(const b of [-player.radius,player.radius]){const tx=Math.floor((x+a)/t),ty=Math.floor((y+b)/t),tile=tileAt(world,x+a,y+b);if(tile==="W"&&leave&&originalWater.has(tx+","+ty))continue;if(["W","|","!","#","H","F","J","b","?"].includes(tile))return true;if(world.buildings?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.width??1)&&ty<o.y+(o.height??1)))return true;if(world.estateObjects?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.w??1)&&ty<o.y+(o.h??1)))return true;if(terrainAt(world,x+a,y+b).solid&&tile!=="^"&&!terrainAt(world,x+a,y+b).treeType&&!terrainAt(world,x+a,y+b).rockType&&(tx!==originTile[0]||ty!==originTile[1]))return true;}return false;};
+ const barrier=(x,y,leave=false)=>{if(!access(x,y)||barrierBlocked(world,x/t,y/t,player.radius/t,player))return true;for(const a of [-player.radius,player.radius])for(const b of [-player.radius,player.radius]){const tx=Math.floor((x+a)/t),ty=Math.floor((y+b)/t),tile=tileAt(world,x+a,y+b);if(tile==="W"&&leave&&originalWater.has(tx+","+ty))continue;if(["W","|","!","#","H","F","J","b","?"].includes(tile))return true;if(world.buildings?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.width??1)&&ty<o.y+(o.height??1)))return true;if(world.estateObjects?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.w??1)&&ty<o.y+(o.h??1)))return true;if(terrainAt(world,x+a,y+b).solid&&tile!=="^"&&!terrainAt(world,x+a,y+b).treeType&&!terrainAt(world,x+a,y+b).rockType&&(tx!==originTile[0]||ty!==originTile[1]))return true;}return false;};
  const ox=origin.x/t,oz=origin.y/t,lake=world.reservoir,bankRescue=!!lake&&(!!lake.sample(ox,oz)||lake.affectsTerrain(ox,oz));
  const leaveBarrier=(x,y)=>barrier(x,y,true)||!canOccupy(world,x,y,player.radius,{allowWater:true,terrainSlopes:true});
  const gradient=(x,y)=>slopeAt((a,b)=>walkHeight(world,a,b),x/t,y/t);
