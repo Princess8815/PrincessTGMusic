@@ -60,7 +60,7 @@ export function nearbyOpening(w,p){
  const t=w.tileSize,x=p.x/t,z=p.y/t;let best=null,dist=1.65;
  for(let j=Math.floor(z)-2;j<=Math.floor(z)+2;j++)for(let i=Math.floor(x)-2;i<=Math.floor(x)+2;i++){
   const o=landscapeAt(w,i,j);if(!opening(o?.id))continue;
-  const d=Math.hypot(x-i-.5,z-j-.5);if(d<dist){best=o;dist=d;}
+  const dx=i+.5-x,dz=j+.5-z,d=Math.hypot(dx,dz),facing={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing];if(d<dist&&(!facing||d<.45||dx*facing[0]+dz*facing[1]>=-.05)){best=o;dist=d;}
  }
  return best;
 }
@@ -70,10 +70,10 @@ export function toggleOpening(w,o,p){
  if(o.open&&Math.hypot(p.x/w.tileSize-o.x-.5,p.y/w.tileSize-o.y-.5)<.9)return "Move clear before closing";
  o.open=!o.open;w.assetRevision=(w.assetRevision??0)+1;return o.open?"Opened":"Closed";
 }
-export function strokeTiles(a,b){
+export function strokeTiles(a,b,connected=false){
  if(!a)return [b];let x=a.x,y=a.y,dx=Math.abs(b.x-x),dy=Math.abs(b.y-y),sx=x<b.x?1:-1,sy=y<b.y?1:-1,err=dx-dy,out=[];
  if(Math.max(dx,dy)>24)return [b];
- while(true){out.push({x,y});if(x===b.x&&y===b.y)break;const e=2*err;if(e>-dy){err-=dy;x+=sx;}if(e<dx){err+=dx;y+=sy;}}
+ while(true){out.push({x,y});if(x===b.x&&y===b.y)break;const e=2*err;if(e>-dy){err-=dy;x+=sx;if(connected&&e<dx)out.push({x,y});}if(e<dx){err+=dx;y+=sy;}}
  return out;
 }
 const plantColors={rose:0xd84959,tulip:0xe9a74c,daisy:0xffffff,lavender:0x9671c5,sunflower:0xf6ce42,bluebell:0x6b91e4,"pink-flower":0xe68fba,"white-flower":0xf3e9d6};
