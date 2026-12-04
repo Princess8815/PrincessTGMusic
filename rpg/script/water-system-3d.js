@@ -6,22 +6,51 @@ export const SEA_LEVEL=.035;
 export function createWaterField({tile,centerHeight,river=null,authored=null,openWater=null,outdoor=true}){
  const tileCache=new Map(),levels=new Map(),fieldCache=new Map(),ordinaryCache=new Map(),channelCache=new Map();const cached=(cache,fn)=>(x,z)=>{const key=x+","+z;if(cache.has(key))return cache.get(key);if(cache.size>=100000)cache.clear();const value=fn(x,z);cache.set(key,value);return value;};
  const memo=(x,z)=>{const key=x+","+z;if(tileCache.has(key))return tileCache.get(key);if(tileCache.size>90000)tileCache.clear();const t=tile(x,z),wet=(t==="W"||t==="B")&&(!authored?.(x,z)||openWater?.(x,z));tileCache.set(key,wet);return wet;};
- const level=(x,z)=>{
+ const basin=(x,z)=>{
   const key=x+","+z;if(levels.has(key))return levels.get(key);
-  const queue=[[x,z]],seen=new Set([key]);let low=Infinity,large=false,known=null;
-  // Finite local ponds get a fixed basin level; large bodies use the shared sea datum.
-  for(let i=0;i<queue.length;i++){const [a,b]=queue[i],k=a+","+b;if(levels.has(k)){known=levels.get(k);break;}if(openWater?.(a,b)){large=true;break;}low=Math.min(low,centerHeight(a,b));if(queue.length>=768){large=true;break;}for(const [dx,dz] of directions){const nx=a+dx,nz=b+dz,nk=nx+","+nz;if(!seen.has(nk)&&memo(nx,nz)){seen.add(nk);queue.push([nx,nz]);}}}
-  const h=known??(large?SEA_LEVEL:Math.max(-3,Number.isFinite(low)?low-.08:0)+SEA_LEVEL);
+  const queue=[[x,z]],seen=new Set([key]);let low=Infinity,large=false,known=null,minX=x,maxX=x,minZ=z,maxZ=z;
+  for(let i=0;i<queue.length;i++){
+   const [a,b]=queue[i],k=a+","+b;if(levels.has(k)){known=levels.get(k);break;}
+   if(openWater?.(a,b)){large=true;break;}
+   low=Math.min(low,centerHeight(a,b));minX=Math.min(minX,a);maxX=Math.max(maxX,a);minZ=Math.min(minZ,b);maxZ=Math.max(maxZ,b);
+   if(queue.length>=768){large=true;break;}
+   for(const [dx,dz] of directions){const nx=a+dx,nz=b+dz,nk=nx+","+nz;if(!seen.has(nk)&&memo(nx,nz)){seen.add(nk);queue.push([nx,nz]);}}
+  }
+  const sx=maxX-minX+1,sz=maxZ-minZ+1,stream=!large&&Math.max(sx,sz)>=7&&Math.min(sx,sz)<=8&&Math.max(sx,sz)>=Math.min(sx,sz)*2.3;
+  const h=known??{height:large?SEA_LEVEL:Math.max(-3,Number.isFinite(low)?low-.08:0)+SEA_LEVEL,ocean:large,stream,axis:sz>=sx?1:0};
   if(levels.size>90000)levels.clear();for(const k of seen)levels.set(k,h);return h;
+ };
+ // Narrow inland streams follow their local banks instead of taking the
+ // lowest elevation of the entire river (which excavates enormous ravines).
+ const streamLevels=new Map();
+ const streamLevel=(x,z,b)=>{
+  const key=x+","+z;if(streamLevels.has(key))return streamLevels.get(key);
+  let sum=0,n=0;
+  for(let offset=-2;offset<=2;offset++){
+   const a=x+(b.axis?0:offset),c=z+(b.axis?offset:0);
+   if(!memo(a,c))continue;
+   const banks=[];
+   for(const side of [-1,1])for(let d=1;d<=10;d++){
+    const tx=a+(b.axis?side*d:0),tz=c+(b.axis?0:side*d);
+    if(memo(tx,tz))continue;
+    const h=centerHeight(tx,tz);if(Number.isFinite(h))banks.push(h);break;
+   }
+   if(banks.length){const q=3-Math.abs(offset);sum+=(Math.min(...banks)-.34)*q;n+=q;}
+  }
+  const h=n?sum/n:b.height;
+  if(streamLevels.size>90000)streamLevels.clear();streamLevels.set(key,h);return h;
  };
  const ordinary=cached(ordinaryCache,(x,z)=>{
   const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j,rows=[[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];
-  let density=0,closest=null,best=Infinity;
-  for(const [a,b,q] of rows)if(memo(a,b)){density+=q;const d=Math.hypot(x-a-.5,z-b-.5);if(d<best){best=d;closest=[a,b];}}
+  let density=0,closest=null,best=Infinity;const wetRows=[];
+  for(const [a,b,q] of rows)if(memo(a,b)){density+=q;wetRows.push([a,b,q]);const d=Math.hypot(x-a-.5,z-b-.5);if(d<best){best=d;closest=[a,b];}}
   if(!closest)return null;
   // Rounded contour, not the tile boundary. The low amplitude keeps dry tile centers dry.
   const edge=density-.5+.025*Math.sin(x*5.1+z*2.7)*Math.sin(z*4.3-x*1.9);
-  const h=level(...closest);return {edge,height:h,flowX:0,flowZ:1,speed:.12,depth:.18+Math.max(0,edge)*.72,ocean:Math.abs(h-SEA_LEVEL)<1e-8};
+  const basinInfo=basin(...closest),stream=basinInfo.stream;
+  let h=basinInfo.height;
+  if(stream&&density>0)h=wetRows.reduce((sum,[a,b,q])=>sum+streamLevel(a,b,basinInfo)*q,0)/density;
+  return {edge,height:h,flowX:stream&&!basinInfo.axis?1:0,flowZ:stream&&!basinInfo.axis?0:1,speed:stream?.42:.12,depth:.18+Math.max(0,edge)*.72,ocean:basinInfo.ocean,stream};
  });
  const channel=(x,z)=>{const r=river?.(x-.5,z-.5);if(!r)return null;return {edge:r.width-r.distance,height:r.height*.44+SEA_LEVEL,flowX:r.flowX??0,flowZ:r.flowZ??1,speed:r.speed??.5,depth:.18+Math.max(0,r.width-r.distance)*.16,ocean:false};};
  // Ocean is an independent, level body. Never blend its elevation with a river.
@@ -39,10 +68,10 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,ope
   return b;
  };
  const sample=(x,z)=>{const key=x+","+z;if(fieldCache.has(key))return fieldCache.get(key);if(fieldCache.size>=100000)fieldCache.clear();const value=evaluate(x,z);fieldCache.set(key,value);return value;};
- return {sample,ordinary,channel:riverSurface,bed(x,z,ground){const s=sample(x,z);if(!s)return ground;const t=tile(Math.floor(x),Math.floor(z));if(t==="B")return ground;const bottom=s.height-s.depth;
+ return {sample,ordinary,channel:riverSurface,bed(x,z,ground){const s=sample(x,z);if(!s)return ground;const bottom=s.height-s.depth;
   if(s.edge>=0)return Math.min(ground,bottom);
   // The dry bank rises smoothly outside the water instead of following a vertical tile edge.
-  const blend=1-smooth(-s.edge/.30);return Math.min(ground,mix(ground,s.height-.06,blend));}};
+  const blend=1-smooth(-s.edge/(s.stream?.48:.30));return Math.min(ground,mix(ground,s.height-.06,blend));}};
 }
 // Clip the same grid triangles as the ground mesh. Share edge vertices, so
 // there are no disconnected slabs or T-junctions at curved shorelines.
