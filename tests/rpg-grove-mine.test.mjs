@@ -1,3 +1,4 @@
+import {GROVE_MINE_MOUTH,groveMineRecess,drawGroveMineEntrance,isGroveMineEntrance} from "../rpg/script/grove-mine-entrance.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -27,13 +28,13 @@ test("Grove Mine contains exactly the six requested ore types, six rocks each, a
  assert.deepEqual(counts,{tin:6,copper:6,silver:6,gold:6,titanium:6,axolotlite:6});
 });
 test("membership is enforced on portal transfer and both floors including an expired membership inside",()=>{
- const {w,m}=fixture(),entry=w.portals[0],p={mapId:"outside",paidMembership:false,x:82.5*48,y:2.5*48};
+ const {w,m}=fixture(),entry=w.portals[0],p={mapId:"outside",paidMembership:false,x:84.5*48,y:1.5*48};
  assert.equal(portalMembershipAllowed(w,p,entry),false);assert.equal(moveThroughPortal(w,p,entry),w);assert.equal(p.mapId,"outside");
  p.paidMembership=true;assert.equal(moveThroughPortal(w,p,entry).id,m.ids[0]);
  const stairs=w.interiors[m.ids[0]].portals.find(q=>q.target===m.ids[1]);assert.equal(moveThroughPortal(w,p,stairs).id,m.ids[1]);
  p.paidMembership=false;assert.equal(portalMembershipAllowed(w,p,w.interiors[m.ids[1]].portals[0]),false);
  assert.equal(ejectFromPaidArea(w,p),true);assert.equal(p.mapId,"outside");assert.equal(p.x,35.5*48);
- p.paidMembership=true;moveThroughPortal(w,p,entry);assert.equal(moveThroughPortal(w,p,w.interiors[m.ids[0]].portals[0]),w);assert.equal(p.x,82.5*48);assert.equal(p.y,2.5*48);
+ p.paidMembership=true;moveThroughPortal(w,p,entry);assert.equal(moveThroughPortal(w,p,w.interiors[m.ids[0]].portals[0]),w);assert.equal(p.x,83.5*48);assert.equal(p.y,1.5*48);
 });
 test("mine clearance removes only resources from the approach without altering road or water tiles",()=>{
  const {w}=fixture();w.tiles[1]=w.tiles[1].slice(0,72)+"TGPW"+w.tiles[1].slice(76);
@@ -66,4 +67,20 @@ test("mine ladder terminates at ground height without an oversized staircase or 
  assert.ok(rows.filter(r=>r[1]===0xa98655).every(r=>r[6]<=.085&&r[7]<=.13));
  assert.ok(rows.every(r=>r[2]>=l.topX-.01&&r[2]<=l.x+.01));
  assert.ok(rows.every(r=>r[3]+r[6]/2<=q.top+.33||r[1]===0x755337));
+});
+
+test("mine portal is on a dry hillside approach with a recessed tunnel, preserving nearby land",()=>{
+ const {w,m}=fixture(),p=w.portals[0];
+ assert.equal(p.x,84);assert.equal(p.y,1);assert.equal(isGroveMineEntrance(p),true);
+ assert.deepEqual(w.returnPoints[m.ids[0]],{x:83,y:1});
+ const h=(x,z)=>1.8+Math.max(0,x-84)*1.4;
+ const g=(x,z)=>groveMineRecess(w,x,z,h(x,z),h);
+ assert.ok(g(85.05,1.5)<h(85.05,1.5));assert.ok(g(85.05,1.5)<2);
+ for(const [x,z] of [[83,1.5],[87,1.5],[85,3],[85,0]])assert.equal(g(x,z),h(x,z));
+ assert.equal(groveMineRecess({...w,waterModel:{sample:()=>({edge:1})}},85,1.5,h(85,1.5),h),h(85,1.5));
+ const rows=[];drawGroveMineEntrance((...a)=>rows.push(a),g);
+ assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
+ const back=rows.find(r=>r[1]===0x191d1a);
+ assert.ok(back[2]>GROVE_MINE_MOUTH.faceX+.8);
+ assert.ok(rows.some(r=>r[0]==="box"&&r[2]===GROVE_MINE_MOUTH.faceX&&r[6]>1));
 });
