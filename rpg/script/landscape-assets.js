@@ -51,13 +51,16 @@ export function applyLandscape(w,e){
  return true;
 }
 export function closedBarrier(o,p){return !!family(o?.id)&&(!opening(o.id)||!o.open||o.memberOnly&&p?.paidMembership!==true);}
-export function barrierBlocked(w,x,z,r,p=w.assetPlayer){
+export function barrierBlocked(w,x,z,r,p=w.assetPlayer,fromX,fromZ){
  if(!w.sharedLandscape?.size)return false;
  for(let j=Math.floor(z-r-.5);j<=Math.floor(z+r+.5);j++)for(let i=Math.floor(x-r-.5);i<=Math.floor(x+r+.5);i++){
   const o=landscapeAt(w,i,j);if(!closedBarrier(o,p))continue;
   // A segment spans its tile, with a real thin collision band; connectors
   // join adjacent perpendicular pieces at corners.
-  for(const [a,b,c,d] of barrierSegments(w,o)){if(x+r>a&&x-r<c&&z+r>b&&z-r<d)return true;}
+  for(const [a,b,c,d] of barrierSegments(w,o)){if(x+r>a&&x-r<c&&z+r>b&&z-r<d){
+    if(!opening(o.id)&&Number.isFinite(fromX)&&Number.isFinite(fromZ)&&fromX+r>a&&fromX-r<c&&fromZ+r>b&&fromZ-r<d){const wide=c-a>d-b,mid=wide?(b+d)/2:(a+c)/2,old=(wide?fromZ:fromX)-mid,next=(wide?z:x)-mid;if((old===0||Math.sign(old)===Math.sign(next))&&Math.abs(next)>Math.abs(old)+1e-6)continue;}
+    return true;
+   }}
  }
  return false;
 }
@@ -105,13 +108,23 @@ export function drawLandscape(add,w,o,height,p){
   const h=f==="wall"?1.85:1.05,parts=barrierSegments(w,o);
   for(const [a,b,c,d] of parts){
    const cx=(a+c)/2,cz=(b+d)/2,wide=c-a>d-b,base=height(cx,cz),len=Math.max(c-a,d-b),thick=Math.min(c-a,d-b);
-   const box=(col,along,v,length,tall,depth)=>add("box",col,cx+(wide?along:0),base+v,cz+(wide?0:along),wide?length:depth,tall,wide?depth:length);
+   const ground=along=>height(cx+(wide?along:0),cz+(wide?0:along));
+   // Vertical posts have individual footings; rails follow the actual slope.
+   const box=(col,along,v,length,tall,depth)=>add("box",col,cx+(wide?along:0),ground(along)+v,cz+(wide?0:along),wide?length:depth,tall,wide?depth:length);
+   const rail=(col,v,tall,depth)=>{
+    const n=4;for(let i=0;i<n;i++){const l=-len/2+len*i/n,r=-len/2+len*(i+1)/n,m=(l+r)/2,h0=ground(l),h1=ground(r),rise=h1-h0,run=r-l,angle=Math.atan2(rise,run),length=Math.hypot(run,rise)+.025;
+     add("box",col,cx+(wide?m:0),(h0+h1)/2+v,cz+(wide?0:m),wide?length:depth,tall,wide?depth:length,0,wide?angle:0,wide?0:-angle);
+    }
+   };
+   const filled=(col,h,depth)=>{
+    const n=8;for(let i=0;i<n;i++){const l=-len/2+len*i/n,r=-len/2+len*(i+1)/n,m=(l+r)/2,lo=Math.min(ground(l),ground(m),ground(r))-.035,hi=Math.max(ground(l),ground(m),ground(r))+h;add("box",col,cx+(wide?m:0),(lo+hi)/2,cz+(wide?0:m),wide?len/n+.012:depth,hi-lo,wide?depth:len/n+.012);}
+   };
    if(opening(o.id)){for(const s of [-1,1])box(color,s*.45,h/2,.10,h,Math.max(.15,thick));if(f==="wall")box(color,0,h-.12,len,.24,thick);
     const doorH=f==="wall"?h-.27:h-.20;
     if(closedBarrier(o,p)){box(o.id.includes("iron")?0x50595c:0x855c3a,0,doorH/2,.82,doorH,.09);for(let k=0;k<5;k++)box(0x534e43,(k-2)*.145,doorH/2,.022,doorH,.105);if(o.memberOnly)box(0xe9bf58,.20,doorH*.55,.10,.12,.15);}
     else for(const s of [-1,1])add("box",0x855c3a,cx+(wide?s*.42:.20),base+doorH/2,cz+(wide?.20:s*.42),wide?.08:.40,doorH,wide?.40:.08);
-   }else if(f==="wall"||host.includes("hedge")){box(color,0,h/2,len+.015,h,thick);box(stone?0xb1b4ad:color,0,h+.035,len+.03,.07,thick+.035);if(f==="wall")for(let k=1;k<4;k++)box(0x696961,0,h*k/4,len,.025,thick+.006);}
-   else{for(const s of [-1,1])box(color,s*(len/2-.04),h/2,.09,h,.15);for(const v of [.35,.76])box(color,0,v,len,.085,.095);if(!wood||host.includes("white"))for(let i=0;i<5;i++)box(color,(i-2)*len/5,h*.48,.055,h*.90,.075);}
+   }else if(f==="wall"||host.includes("hedge")){filled(color,h,thick);rail(stone?0xb1b4ad:color,h+.035,.07,thick+.035);if(f==="wall")for(let k=1;k<4;k++)rail(0x696961,h*k/4,.025,thick+.006);}
+   else{for(const s of [-1,1])box(color,s*(len/2-.04),h/2,.09,h,.15);for(const v of [.35,.76])rail(color,v,.085,.095);if(!wood||host.includes("white"))for(let i=0;i<5;i++)box(color,(i-2)*len/5,h*.48,.055,h*.90,.075);}
   }
   return;
  }
