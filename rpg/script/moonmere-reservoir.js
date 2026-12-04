@@ -35,7 +35,7 @@ export function createMoonmereReservoir(w,rawTile,centerHeight){
  const tile=(x,z)=>isDam(x,z)?"|":isWet(x,z)?"W":null;
  // Match the upstream river level at the inlet and let it drop toward the
  // flat reservoir surface. The lake itself never follows a sloped mesh.
- const upstream=()=>Math.max(RESERVOIR_LEVEL+.45,Math.min(centerHeight(42,43),centerHeight(46,43))-.25);
+ let inletLevel;const upstream=()=>inletLevel??=(Math.max(RESERVOIR_LEVEL+.45,Math.min(centerHeight(42,43),centerHeight(46,43))-.25));
  const waterLevel=(x,z)=>mix(RESERVOIR_LEVEL,upstream(),1-smooth((x-44)/9));
  const sample=(x,z)=>{
   if(!inBounds(x,z,1))return null;
@@ -67,4 +67,19 @@ export function reservoirDamTile(add,x,z,y){
  for(let i=0;i<3;i++)add("box",0x9e9583,x,y+.12+i*.22,z,.98,.045,1.02);
  add("box",0xb8aa91,x,y+.78,z,1.08,.15,1.04);
  if(Math.floor(z)%2===0)for(const s of [-1,1])add("box",0x6d665d,x+s*.52,y+.27,z,.25,.54,.43);
+}
+
+// Save-load migration only. A previous save may now be in the new lake;
+// never use this routine for normal movement or combat recovery.
+export function reservoirShore(w,x,y,allowed){
+ const t=w.tileSize,lake=w.reservoir;
+ if(!lake||!Number.isFinite(x)||!Number.isFinite(y)||!lake.tile(Math.floor(x/t),Math.floor(y/t)))return null;
+ const cx=Math.floor(x/t),cz=Math.floor(y/t),choices=[];
+ for(let z=cz-12;z<=cz+12;z++)for(let a=cx-12;a<=cx+12;a++){
+  if(lake.tile(a,z))continue;
+  const px=(a+.5)*t,py=(z+.5)*t,d=Math.hypot(px-x,py-y);
+  if(d<=12*t)choices.push({x:px,y:py,d});
+ }
+ choices.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);
+ const p=choices.find(q=>allowed(q.x,q.y));return p?{x:p.x,y:p.y}:null;
 }
