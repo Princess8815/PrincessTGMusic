@@ -2,10 +2,10 @@
 const cache=new WeakMap(),mix=(a,b,t)=>a+(b-a)*t,clamp=t=>Math.max(0,Math.min(1,t));
 const tile=(w,x,z)=>w.streamGroundTile?.(x,z)??w.visualTile?.(x,z)??w.tiles?.[z]?.[x];
 function plan(w,x,z,raw){
- if(tile(w,x,z)!=="B")return null;
  let state=cache.get(w);if(!state||state.tiles!==w.tiles||state.elevation!==w.elevationAt){state={tiles:w.tiles,elevation:w.elevationAt,plans:new Map()};cache.set(w,state);}
  const key=x+","+z;if(state.plans.has(key))return state.plans.get(key);
- if(state.plans.size>12000)state.plans.clear();
+ if(state.plans.size>40000)state.plans.clear();
+ if(tile(w,x,z)!=="B"){state.plans.set(key,null);return null;}
  const span=(axis)=>{let a=axis?z:x,b=a;const t=n=>axis?tile(w,x,n):tile(w,n,z);
   for(let i=0;i<128&&t(a-1)==="B";i++)a--;
   for(let i=0;i<128&&t(b+1)==="B";i++)b++;
