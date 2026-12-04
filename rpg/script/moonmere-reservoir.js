@@ -124,7 +124,13 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const localWater=sample(q.edge.cx,q.edge.cz)?.height??level;
   const shoulder=Math.max(localWater+.06,Math.min(h,localWater+.15+d*.38));
   notch=mix(notch,shoulder,shelfWeight);
-  return mix(h,mix(rock,notch,inletBankWeight(x,z)),protect);
+  const bank=mix(rock,notch,inletBankWeight(x,z));
+  // West-bank trail beside village tiles 18,18 through 18,20.
+  // Keep its longitudinal grade independent of the rapidly falling water:
+  // a player must be able to retreat north along the bank above the falls.
+  const trail=smooth((x-39.5)/1.4)*(1-smooth((x-42.55)/.55))*smooth((z-37.5)/1.1)*(1-smooth((z-44.2)/1.8));
+  const trailHeight=Math.max(upstream()+.10,Math.min(h,upstream()+.26+Math.max(0,42.5-x)*.20));
+  return mix(h,mix(bank,trailHeight,trail),protect);
  };
  return {tile,sample,ground,cliffWeight,affectsTerrain,wet,dam,isWet,isDam,protectedTiles};
 }
