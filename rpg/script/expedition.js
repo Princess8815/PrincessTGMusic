@@ -1,3 +1,4 @@
+import {assetGroundTile,assetBuildingAt,assetResourceTile} from "./world-assets.js";
 import {planEscapeLadders} from "./escape-ladders.js";
 import {willowfinHeadwaterWater} from "./willowfin-headwaters.js";
 import {willowfinCrossingWater} from "./willowfin-crossing.js";
@@ -163,13 +164,13 @@ export class ExpeditionWindow{
   const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat;
   const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;
   const fence=this.fenceAt(x,y);if(fence)return fence;
-  const city=cityTile(x,y);if(city)return city;
-  const w=this.world,home=w.tiles[y]?.[x];if(home!==undefined)return home;
+  const w=this.world,city=cityTile(x,y);if(city)return assetGroundTile(w,x,y,city);
+  const home=w.tiles[y]?.[x];if(home!==undefined)return assetGroundTile(w,x,y,home);
   // Stable global tile center, identical whether the atlas chunk is loaded or not.
   return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),this.player);
  }
  mineAt(x,y){return groveMineClearance(x,y)||this.mineLayouts.some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
- treeTile(x,y){if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
+ treeTile(x,y){const override=assetResourceTile(this.world,x,y,"tree");if(override!==undefined)return override;if(assetBuildingAt(this.world,x,y))return null;if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
   const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
   const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
   const t=this.baseTile(x,y);if(!["G","L","%"].includes(t))return null;
@@ -179,7 +180,7 @@ export class ExpeditionWindow{
   const id=woodlandSpecies(x,y,t,water,Math.hypot(a.x-49,a.y-49),a.terrain==="f");
   return id&&treePlacementAllowed(w,x,y,(a,b)=>groundHeight(w,a,b))?this.world.treeTypes[id]?.tile??null:null;
  }
- rockTile(x,y){
+ rockTile(x,y){const override=assetResourceTile(this.world,x,y,"rock");if(override!==undefined)return override;if(assetBuildingAt(this.world,x,y))return null;
   if(this.world.combatTerrain?.has(farmKey(x,y)))return null;
   const w=this.world,a=areaAtGlobal(x+.5,y+.5);
   if(!a||estateArea(a.x,a.y)||w.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
@@ -194,8 +195,8 @@ export class ExpeditionWindow{
   let h=Math.imul(x,374761393)^Math.imul(y,668265263)^0x52bc29;h=Math.imul(h^(h>>>13),1274126177);h=(h^(h>>>16))>>>0;
   return h/4294967296<.018&&treePlacementAllowed(w,x,y,(a,b)=>groundHeight(w,a,b))?w.rockTypes.stone.tile:null;
  }
- rockAt(x,y){const tile=this.tile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||tile!==this.world.rockTypes.stone.tile||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
- tile(x,y){const reservoir=this.world.reservoir?.tile(x,y);if(reservoir)return reservoir;const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat;const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;const fence=this.fenceAt(x,y);if(fence)return fence;const home=this.world.tiles[y]?.[x];if(home!==undefined&&(!["G","L","%","@","~"].includes(home)))return ["|","!","?"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=this.rockTile(x,y);v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
+ rockAt(x,y){const tile=this.tile(x,y),def=this.world.rockByTile[tile],key=x+","+y;if(!def||this.world.streamRockDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamRockDamage.get(key)??def.hardness),maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:def.paidRequired,dropItem:def.dropItem,streamed:true};}
+ tile(x,y){const w=this.world,k=farmKey(x,y);if(assetBuildingAt(w,x,y))return "F";if(w.assetResources?.has(k)){const tree=assetResourceTile(w,x,y,"tree"),rock=assetResourceTile(w,x,y,"rock");if(tree&&w.streamTreeDamage.get(k)!==0)return tree;if(rock&&w.streamRockDamage.get(k)!==0)return rock;return this.baseTile(x,y);}const reservoir=this.world.reservoir?.tile(x,y);if(reservoir)return reservoir;const combat=this.world.combatTerrain?.get(farmKey(x,y));if(combat)return combat;const special=this.world.farmTerrain?.get(farmKey(x,y));if(special)return special;const fence=this.fenceAt(x,y);if(fence)return fence;const home0=this.world.tiles[y]?.[x],home=this.world.assetGround?.has(k)&&["F","H"].includes(home0)?"G":home0;if(home!==undefined&&(!["G","L","%","@","~"].includes(home)))return ["|","!","?"].includes(home)?"G":home;const key=x+","+y;let v=this.resourceCache.get(key);if(!v){const base=this.baseTile(x,y),t=this.world.rockByTile[base]?"G":base,tree=this.treeTile(x,y),rock=this.rockTile(x,y);v={t,tree,rock};if(this.resourceCache.size>=60000)this.resourceCache.clear();this.resourceCache.set(key,v);}if(v.tree&&this.world.streamTreeDamage.get(key)!==0)return v.tree;return v.rock&&this.world.streamRockDamage.get(key)!==0?v.rock:v.t;}
  treeAt(x,y){const tile=this.treeTile(x,y),def=this.world.treeByTile[tile],key=x+","+y;if(!def||this.world.streamTreeDamage.get(key)===0)return null;return {x,y,type:def.id,name:def.name,remaining:Math.min(def.hardness,this.world.streamTreeDamage.get(key)??def.hardness),maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:def.paidRequired===true,streamed:true};}
  updateWindow(p){
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
