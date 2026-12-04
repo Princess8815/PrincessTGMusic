@@ -140,7 +140,13 @@
 <h2 id="weather-title">Regional weather forecast</h2><button type="button" id="weather-close">Close</button></div><label>Region <select id="weather-region"></select></label><p id="weather-now"></p><p>Next 72 game hours · 6-hour periods</p>
 <div class="forecast-row forecast-head"><span>Date</span><span>From</span><span>Weather</span><span>Temp</span><span>Precip.</span><span>Wind</span></div>
 <div id="weather-forecast"></div></dialog>
-  <dialog id="lodestone-dialog" class="game-dialog"><h2>Lodestone travel</h2><p>Gold: activated · Purple: undiscovered or locked · White: current lodestone. Select an activated destination.</p><div id="lodestone-list"></div><button type="button" id="lodestone-close">Close</button></dialog>
+  <dialog id="lodestone-dialog" class="game-dialog" aria-labelledby="lodestone-heading">
+    <header class="lodestone-header"><h2 id="lodestone-heading">Lodestone travel</h2>
+      <div class="lodestone-legend" aria-label="Map legend"><span><i class="activated"></i> Activated</span><span><i class="undiscovered"></i> Locked / undiscovered</span><span><i class="current"></i> You are here</span></div>
+      <p>Choose an activated destination.</p></header>
+    <div class="lodestone-map-stage"><div id="lodestone-list"></div></div>
+    <footer class="lodestone-footer"><div id="lodestone-selection" aria-live="polite">Choose a destination</div><div class="lodestone-footer-row"><div id="lodestone-controller-help"></div><button type="button" id="lodestone-close">Close</button></div></footer>
+  </dialog>
   <dialog id="pipe-lock-dialog" class="game-dialog"><h2>Electronic door lock</h2><p id="pipe-lock-status">Connect the power source to the lock.</p><div class="pipe-lock-shell"><span class="pipe-source" aria-label="Power source">⚡</span><div id="pipe-lock-grid"></div><span class="pipe-sink" aria-label="Electronic lock">▣</span></div><button type="button" id="pipe-lock-close">Cancel</button></dialog>
   <dialog id="combat-lamp-dialog" class="game-dialog"><h2>Combat XP Lamp</h2><p>Choose a combat skill. Health receives 30 XP automatically.</p><div id="combat-lamp-skills"></div><button id="combat-lamp-close" type="button">Cancel</button></dialog>
   <dialog id="map-dialog" class="game-dialog rpg-map-dialog" aria-labelledby="rpg-map-title">
