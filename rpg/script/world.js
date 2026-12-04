@@ -1,3 +1,4 @@
+import {preserveCrossingWater} from "./willowfin-crossing.js";
 import {naturalRadius,overlapsNatural,naturalExit} from "./natural-collision.js";
 import {interactionScore} from "./interaction-reach.js";
 import {addCombatGrounds} from "./combat-grounds.js";
@@ -108,7 +109,7 @@ export async function loadWorld({placements=true}={}) {
   // Keep paths, buildings and all authored non-water resources intact.
   const original=borders.map(row=>row.slice());
   for(let y=0;y<borders.length;y++)for(let x=0;x<borders[y].length;x++){
-    if(original[y][x]!=="W")continue;
+    if(original[y][x]!=="W"||preserveCrossingWater(x,y,original[y][x]))continue;
     let distance=99;
     for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
       const v=original[y+dy]?.[x+dx];if(v&&v!=="W"&&v!=="B")distance=Math.min(distance,Math.hypot(dx,dy));
