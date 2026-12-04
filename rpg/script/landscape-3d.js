@@ -1,3 +1,4 @@
+import {isSlimeBurrow,slimeHoleOffset} from "./dungeon-approach.js";
 import {fishingDockSurface} from "./fishing-dock.js";
 import {entranceSurface} from "./building-access-3d.js";
 import {bridgeSurface,headwaterBridgeApproach} from "./bridge-3d.js";
@@ -209,7 +210,9 @@ export function groundHeight(world,x,z){
  }
  const n=GROUND_SUBDIVISIONS,i=Math.floor(x*n),j=Math.floor(z*n),u=x*n-i,v=z*n-j;
  const at=(a,b)=>{const key=a+","+b;if(q.points.has(key))return q.points.get(key);const y=naturalGroundHeight(world,a/n,b/n);if(q.points.size>=160000)q.points.clear();q.points.set(key,y);return y;};
- const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1);
+ const portal=world.id==="outside"?world.portals?.find(isSlimeBurrow):null;
+ const sample=(a,b)=>at(a,b)+slimeHoleOffset(portal,a/n,b/n);
+ const a=sample(i,j),b=sample(i+1,j),c=sample(i,j+1),d=sample(i+1,j+1);
  return u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1);
 }
 export function walkHeight(world,x,z){const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const approach=headwaterBridgeApproach(world,x,z,ground,raw);if(approach!==null)return approach;const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
