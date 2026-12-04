@@ -90,6 +90,7 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   let d=2;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(protectedTiles.has(key(tx+i,tz+j)))d=Math.min(d,Math.hypot(x-(tx+i+.5),z-(tz+j+.5)));
   return smooth((d-.48)/.85);
  };
+ const affectsTerrain=(x,z)=>{const q=shore(x,z);return !!q&&q.distance<3.2&&protection(x,z)>0;};
  const cliffWeight=(x,z)=>{
   if(isDam(Math.floor(x),Math.floor(z)))return 0;
   const q=shore(x,z);if(!q||q.distance>3.2||sample(x,z)?.edge>=0)return 0;
@@ -119,7 +120,7 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   const notch=mix(level+.035,h,smooth(d/1.45));
   return mix(h,mix(rock,notch,inletBankWeight(x,z)),protect);
  };
- return {tile,sample,ground,cliffWeight,wet,dam,isWet,isDam,protectedTiles};
+ return {tile,sample,ground,cliffWeight,affectsTerrain,wet,dam,isWet,isDam,protectedTiles};
 }
 export function reservoirDamTile(add,x,z,y){
  // Broad stone-faced retaining wall, a continuous coping cap and buttresses.
