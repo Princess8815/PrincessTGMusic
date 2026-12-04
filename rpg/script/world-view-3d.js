@@ -99,7 +99,7 @@ export class ThreeWorld{
  height(w,x,z){return groundHeight(w,x,z);}
  terrain(w,px,pz,r,stamp){
  const win=terrainWindow(px,pz,r);
- if(this.terrainWorld!==w||this.terrainStamp!==stamp){this.clearTerrain();this.terrainWorld=w;this.terrainStamp=stamp;}
+ if(this.terrainWorld!==w||this.terrainStamp!==stamp||this.terrainTiles!==w.tiles){this.clearTerrain();this.terrainWorld=w;this.terrainStamp=stamp;this.terrainTiles=w.tiles;}
  if(this.terrainWindowKey===win.key)return;
  this.terrainWindowKey=win.key;const wanted=new Set(win.chunks.map(c=>c.key));
  // Retain overlapping chunks instead of recreating their buffers.
@@ -239,7 +239,7 @@ export class ThreeWorld{
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
   this.show();if(width<=0||height<=0)return;
   const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=this.height(w,px,pz)+(p.mount?.28:0)+(p.jumpHeight??0);
-  if(observeFrame(this.frameStats,time,quality))this.performanceText=this.frameStats.fps+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
+  if(observeFrame(this.frameStats,time,quality)||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";}const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
   const anchor=nearSceneryAnchor(px,pz),r=mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;}
   this.terrain(w,Math.floor(px),Math.floor(pz),r,this.cachedTerrainStamp);
