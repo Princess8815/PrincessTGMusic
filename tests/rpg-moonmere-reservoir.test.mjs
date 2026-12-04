@@ -42,3 +42,26 @@ test("southern retaining cliff supports the lake and tapers continuously into lo
  for(let z=edge+.5;z<edge+3.2;z+=.05)assert.ok(Math.abs(ground(z+.05)-ground(z))<.20);
  assert.equal(lake.ground(49.5,54.5,low),low);
 });
+
+test("Willowfin river joins the reservoir without a dry break and uses flowing cascade triangles",()=>{
+ const tile=(x,z)=>x>=43&&x<=45&&z>=23&&z<=44?"W":"G",height=(x,z)=>8-(z-40)*.07;
+ const native=createWaterField({tile,centerHeight:height});
+ const lake=createMoonmereReservoir({},tile,height,native);
+ const field=createWaterField({tile:(x,z)=>lake.tile(x,z)??tile(x,z),centerHeight:height,reservoir:lake.sample,baseOrdinary:native.ordinary});
+ const ground=(x,z)=>lake.sample(x,z)||lake.affectsTerrain(x,z)?lake.ground(x,z,height(x,z)):native.bed(x,z,height(x,z));
+ for(let z=36;z<=44.4;z+=.1){
+  const s=field.sample(44.5,z);assert.ok(s?.edge>0);
+  assert.ok(ground(44.5,z)<s.height);
+  if(z<37.7)assert.equal(s.height,native.sample(44.5,z).height);
+ }
+ assert.ok(field.sample(44.5,42.5).height-field.sample(44.5,44.1).height>2);
+ const mesh=waterMeshData(41,37,48,46,field,ground,4,{layer:"ordinary"});
+ assert.ok(mesh.indices.length>0&&mesh.falls.length>0);
+ assert.ok(mesh.positions.every(Number.isFinite));
+ for(let i=0;i<mesh.positions.length;i+=3){
+  const [x,y,z]=mesh.positions.slice(i,i+3),ix=Math.floor(x*4+1e-7),iz=Math.floor(z*4+1e-7),u=x*4-ix,v=z*4-iz;
+  const a=ground(ix/4,iz/4),b=ground((ix+1)/4,iz/4),c=ground(ix/4,(iz+1)/4),d=ground((ix+1)/4,(iz+1)/4);
+  const floor=u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1);
+  assert.ok(y>=floor+.017);
+ }
+});
