@@ -1,3 +1,4 @@
+import {barrierBlocked} from "./landscape-assets.js";
 import {clearGroveShopSite,groveShopBlocked} from "./grove-shop-site.js";
 import {onFishingDock} from "./fishing-dock.js";
 import {installWillowfinHeadwaters} from "./willowfin-headwaters.js";
@@ -192,7 +193,7 @@ export function centerOf(world,object) {
 export function usesSlopeCollision(world,tile){return tile==="^"&&world.id==="outside"&&typeof world.elevationAt==="function";}
 export function movementTerrainSpeed(world,x,y){const t=terrainAt(world,x,y);if(usesSlopeCollision(world,tileAt(world,x,y)))return .85;return naturalRadius(t,world.tileSize)!==null?1:t.speed;}
 export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false}={}) {
-  if(groveShopBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize))return false;
+  if(groveShopBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize)||barrierBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize))return false;
   // Check all four corners of the small player collision box, not the decorative gills.
   for (const dx of [-radius,radius]) for (const dy of [-radius,radius]) {
     if(world.accessTile&&!world.accessTile(Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize)))return false;
