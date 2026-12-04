@@ -39,8 +39,9 @@ export function drawEscapeLadder(add,l,height){
  const point=t=>{const x=l.x+dx*t,z=l.z+dz*t;return {x,z,y:Math.max(foot+(top-foot)*t,height(x,z)+.12)};};
  for(let i=0;i<count;i++){
   const a=point(i/count),b=point((i+1)/count),run=len/count,rise=b.y-a.y;
-  // Local Z follows the uphill direction; rotate about local X to align rails.
-  for(const s of [-1,1])add("box",0x765032,(a.x+b.x)/2+nx*s*.32,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.32,.10,.12,Math.hypot(run,rise)+.025,yaw,0,-Math.atan2(rise,run));
+  // Match XYZ Euler order: Rx * Ry maps local Z onto the rail vector.
+  const ry=Math.atan2(b.x-a.x,Math.hypot(b.z-a.z,rise)),rx=Math.atan2(-rise,b.z-a.z);
+  for(const s of [-1,1])add("box",0x765032,(a.x+b.x)/2+nx*s*.32,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.32,.10,.12,Math.hypot(run,rise)+.025,ry,0,rx);
   add("box",i%2?0xc09a60:0xb58a50,a.x,a.y+.04,a.z,.73,.085,.12,yaw);
  }
  for(const s of [-1,1])add("box",0x765032,l.topX+nx*s*.32,top+.34,l.topZ+nz*s*.32,.09,.68,.09);
