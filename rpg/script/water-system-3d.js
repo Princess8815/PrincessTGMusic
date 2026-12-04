@@ -40,7 +40,7 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
   const h=n?sum/n:b.height;
   if(streamLevels.size>90000)streamLevels.clear();streamLevels.set(key,h);return h;
  };
- const ordinary=cached(ordinaryCache,(x,z)=>{
+ const ordinaryBase=(x,z)=>{
   const lake=reservoir?.(x,z);if(baseOrdinary)return lake??baseOrdinary(x,z);if(lake?.edge>=0)return lake;
   const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j,rows=[[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]];
   let density=0,closest=null,best=Infinity;const wetRows=[];
@@ -58,8 +58,9 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
    const after=memo(a+dx,b+dz)?streamLevel(a+dx,b+dz,basinInfo):streamLevel(a,b,basinInfo);
    direction=after>before?-1:1;speed=.30+Math.min(.65,Math.abs(after-before)*.45);
   }
-  const result={edge,height:h,flowX:stream&&!basinInfo.axis?direction:0,flowZ:stream&&!basinInfo.axis?0:direction,speed,depth:.18+Math.max(0,edge)*.72,ocean:basinInfo.ocean,stream};return crossing?crossing(x,z,result):result;
- });
+  return {edge,height:h,flowX:stream&&!basinInfo.axis?direction:0,flowZ:stream&&!basinInfo.axis?0:direction,speed,depth:.18+Math.max(0,edge)*.72,ocean:basinInfo.ocean,stream};
+ };
+ const ordinary=cached(ordinaryCache,(x,z)=>{const s=ordinaryBase(x,z);return crossing?crossing(x,z,s):s;});
  const channel=(x,z)=>{const r=river?.(x-.5,z-.5);if(!r)return null;return {edge:r.width-r.distance,height:r.height*.44+SEA_LEVEL,flowX:r.flowX??0,flowZ:r.flowZ??1,speed:r.speed??.5,depth:.18+Math.max(0,r.width-r.distance)*.16,ocean:false};};
  // Ocean is an independent, level body. Never blend its elevation with a river.
  const riverSurface=cached(channelCache,(x,z)=>{
@@ -77,6 +78,7 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
  };
  const sample=(x,z)=>{const key=x+","+z;if(fieldCache.has(key))return fieldCache.get(key);if(fieldCache.size>=100000)fieldCache.clear();const value=evaluate(x,z);fieldCache.set(key,value);return value;};
  return {sample,ordinary,channel:riverSurface,bed(x,z,ground){const s=sample(x,z);if(!s)return ground;const bottom=s.height-s.depth;
+  if(s.forcedChannel)return Math.min(ground,bottom);
   const crossing=s.bridgeCrossing??0;
   if(s.edge>=0){
    const bed=Math.min(ground,bottom);
