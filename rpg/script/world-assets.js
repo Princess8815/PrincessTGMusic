@@ -63,7 +63,8 @@ function clearResource(w,x,y){
 }
 function links(w,b){
  const f=footprint(b);
- return w.portals.filter(p=>!p.estatePortal&&p.x>=f.x-.25&&p.x<=f.x+f.w&&p.y>=f.y-.25&&p.y<=f.y+f.h+.25);
+ const id=buildingId(b),front=exteriorDoor(w,b);
+ return w.portals.filter(p=>!p.estatePortal&&(p.devBuilding?p.devBuilding===id:p===front||p.x>=f.x-.25&&p.x<=f.x+f.w&&p.y>=f.y-.25&&p.y<=f.y+f.h+.25));
 }
 const buildingEntry=(b,p)=>({x:Math.floor(p.x),y:Math.floor(p.y)});
 function buildingEntries(w,b){
@@ -161,7 +162,7 @@ export function placementCheck(w,asset,x,y,origin=null){
   if(w.buildings.some(b=>buildingId(b)!==src&&intersect(f,footprint(b),1)))return "Leave at least one tile between buildings";
   for(const p of asset.entries??[]){const i=x+p.x-asset.x,j=y+p.y-asset.y,reason=blocked(i,j,true);if(reason)return "Entrance blocked: "+reason;}
   // Reserve the front landing as well as the doorway itself.
-  const front=asset.entries?.[0]??{x:(asset.x??0)+Math.floor(f.w/2),y:(asset.y??0)+f.h},fx=x+front.x-(asset.x??0),fy=y+front.y-(asset.y??0);
+  const size=rotatedSize(f.w,f.h,asset.rotation),front=rotateTile(Math.floor(size.w/2),size.h,size.w,size.h,asset.rotation),fx=x+front.x,fy=y+front.y;
   const reason=blocked(fx,fy,true);if(reason)return "Front landing blocked: "+reason;
  }
  if(asset.kind==="mine"||asset.kind==="portal"){
@@ -200,7 +201,7 @@ export function applyAssetEdit(w,e){
    else {
     const oldX=o.x,oldY=o.y,ow=o.width??1,oh=o.height??1,next=e.rotation==null?quarterTurn(o.rotation):rotation,turn=quarterTurn(next-(o.rotation??0)),size=rotatedSize(ow,oh,turn),seen=new Set();
     const point=p=>{const q=rotateTile(p.x-oldX,p.y-oldY,ow,oh,turn);p.x=x+q.x;p.y=y+q.y;};
-    for(const p of doors){point(p);const r=w.returnPoints?.[p.target];if(r&&!seen.has(r)){seen.add(r);point(r);}}
+    for(const p of doors){p.devBuilding=buildingId(o);point(p);const r=w.returnPoints?.[p.target];if(r&&!seen.has(r)){seen.add(r);point(r);}}
     o.x=x;o.y=y;o.width=size.w;o.height=size.h;o.rotation=next;
    }
   }else if(kind==="portal"){
@@ -215,9 +216,9 @@ export function applyAssetEdit(w,e){
     for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
    }
   }else if(kind==="object"){
-   if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,rotation-(o.rotation??0));o.rotation=rotation;delete o.wander;}
+   if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,(e.rotation==null?o.rotation??0:rotation)-(o.rotation??0));o.rotation=e.rotation==null?o.rotation??0:rotation;delete o.wander;}
   }else if(kind==="enemy"){
-   if(remove)w.enemySpawns=w.enemySpawns.filter(a=>a!==o);else {o.id??=source.slice(6);o.x=x;o.y=y;o.rotation=rotation;}
+   if(remove)w.enemySpawns=w.enemySpawns.filter(a=>a!==o);else {o.id??=source.slice(6);o.x=x;o.y=y;o.rotation=e.rotation==null?o.rotation??0:rotation;}
   }
  }else if(kind==="building"){
   const b=BUILDING_PRESETS.find(b=>b.id===id);if(!b)return false;
