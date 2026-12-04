@@ -55,7 +55,7 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   let density=0;for(const [a,b,q] of cells)if(isWet(a,b))density+=q;
   const native=inJoin(x,z)?nativeWater?.sample(x,z):null;
   if(!cells.some(([a,b])=>isWet(a,b))&&!native)return null;
-  let edge=density-.5,height=waterLevel(x-.5,z-.5);
+  let edge=density-.5+.035*Math.sin(x*2.3+z*1.6)*Math.sin(z*2.1-x*1.3),height=waterLevel(x-.5,z-.5);
   // One union contour at the inlet. Blend height to the actual upstream
   // river, rather than drawing separate water sheets through one another.
   if(native){
@@ -110,58 +110,25 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   return west*east*north*south*foundation;
  };
  const affectsTerrain=(x,z)=>{if(westSlopeWeight(x,z)>0)return true;const q=shore(x,z);return !!q&&q.distance<6.5&&protection(x,z)>0;};
- const cliffWeight=(x,z)=>{
-  if(isDam(Math.floor(x),Math.floor(z)))return 0;
-  const q=shore(x,z);if(!q||q.distance>3.2||sample(x,z)?.edge>=0)return 0;
-  return (1-smooth((q.distance-1.25)/1.95))*protection(x,z)*(1-inletBankWeight(x,z));
- };
- const originalGround=(x,z,h)=>{
+ const cliffWeight=()=>0;
+ // Broad natural banks, no retaining cliff or narrow artificial ridges.
+ const ground=(x,z,h)=>{
   if(!inBounds(x,z,7))return h;
   const tx=Math.floor(x),tz=Math.floor(z),s=sample(x,z),q=shore(x,z);
-  if(isDam(tx,tz))return Math.max(h,RESERVOIR_LEVEL+.40);
   if(inJoin(x,z)&&z<=38)return nativeWater?.bed(x,z,h)??h;
   if(s?.edge>=0){
-   // Submerged shelf slopes up continuously toward the actual waterline.
-   const bottom=Math.min(h,s.height-s.depth),rim=s.height-.035;
+   const rim=s.height-.045,bottom=Math.min(h,s.height-s.depth);
    const bed=mix(rim,bottom,smooth(s.edge/.40));
    return inJoin(x,z)&&nativeWater?mix(nativeWater.bed(x,z,h),bed,smooth((z-38)/3)):bed;
   }
   if(!q||q.distance>6.5)return h;
-  const protect=protection(x,z);if(!protect)return h;
-  const level=waterLevel(q.edge.cx-.5,q.edge.cz-.5),d=q.distance;
-  // Rounded crest followed by a steep, solid escarpment and a broad talus
-  // skirt. Extend the base into the existing hillside rather than creating
-  // a vertical floating shelf. Natural higher ground is left intact.
-  const ridge=level+.48+.08*Math.sin(q.edge.cx*1.8+q.edge.cz*1.2);
-  const crest=mix(level+.025,ridge,smooth(d/.48));
-  const fall=1-smooth((d-.52)/2.68);
-  // Keep the retaining ridge on low ground. On high banks, blend a broad
-  // shoreline slope instead of dropping straight from plateau to water.
-  const retained=Math.max(h,mix(h,crest,fall));
-  const grade=level+.04+.58*d;
-  const bankFade=1-smooth((d-4.5)/2);
-  const rock=h>grade?mix(retained,grade,bankFade):retained;
-  let notch=mix(level+.035,h,smooth(d/1.45));
-  // A narrow dry shoulder above the upper river allows players to walk
-  // back along either bank instead of sliding into an inescapable trench.
-  const shelfWeight=(1-smooth((z-41.8)/1.3))*smooth((z-37.7)/1.1)*(1-smooth((d-1.0)/2.15));
-  const localWater=sample(q.edge.cx,q.edge.cz)?.height??level;
-  const shoulder=Math.max(localWater+.06,Math.min(h,localWater+.15+d*.38));
-  notch=mix(notch,shoulder,shelfWeight);
-  const bank=mix(rock,notch,inletBankWeight(x,z));
-  // West-bank trail beside village tiles 18,18 through 18,20.
-  // Keep its longitudinal grade independent of the rapidly falling water:
-  // a player must be able to retreat north along the bank above the falls.
-  const trail=smooth((x-39.5)/1.4)*(1-smooth((x-42.55)/.55))*smooth((z-37.5)/1.1)*(1-smooth((z-44.2)/1.8));
-  const trailHeight=Math.max(upstream()+.10,Math.min(h,upstream()+.26+Math.max(0,42.5-x)*.20));
-  return mix(h,mix(bank,trailHeight,trail),protect);
- };
- const ground=(x,z,h)=>{
-  const base=originalGround(x,z,h),weight=westSlopeWeight(x,z);
-  if(!weight)return base;
-  westCrest??=centerHeight(35,46);
-  const target=westCrest-.18*(x-35.5);
-  return mix(base,Math.max(base,target),weight);
+  const d=q.distance,level=sample(q.edge.cx,q.edge.cz)?.height??waterLevel(q.edge.cx-.5,q.edge.cz-.5);
+  const rim=level+.055;
+  const width=Math.min(6.5,Math.max(2,Math.abs(h-rim)*2.6));
+  let bank=mix(rim,h,smooth(d/width));
+  if(h<rim)bank=Math.max(bank,mix(rim+.12,h,smooth(d/4.5)));
+  if(isDam(tx,tz))return Math.max(bank,RESERVOIR_LEVEL+.16);
+  return mix(h,bank,protection(x,z));
  };
  return {tile,sample,ground,cliffWeight,affectsTerrain,westSlopeWeight,wet,dam,isWet,isDam,protectedTiles};
 }
