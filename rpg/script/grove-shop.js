@@ -1,8 +1,10 @@
+import {groveShopMembershipAllowed} from "./grove-shop-site.js";
 import {GROVE_AXOLOTL} from "../../script/gilded-grove-collectible.mjs";
 import {regionFor} from "./world.js";
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/starlight/buy";
-function canShop(g){return g.active&&g.player.paidMembership===true&&g.player.mapId==="outside"&&regionFor(g.world,g.player.x,g.player.y)?.id==="gilded-grove"&&!g.saves?.blocked;}
+function canShop(g){return g.active&&groveShopMembershipAllowed(g.player)&&g.player.mapId==="outside"&&regionFor(g.world,g.player.x,g.player.y)?.id==="gilded-grove"&&!g.saves?.blocked;}
 export function openGroveShop(g){
+ if(!groveShopMembershipAllowed(g.player)){g.notify("Paid membership required to shop at Gilded Grove Collectibles.");return;}
  if(!canShop(g))return;
  const hud=g.servicesHUD,s=g.saves,item=GROVE_AXOLOTL;
  if(!hud.open({name:"Gilded Grove Collectibles",heading:"An extraordinary treasure",empty:""},"grove-shop"))return;
