@@ -1,3 +1,4 @@
+import {groveShopFoundation} from "./grove-shop-site.js";
 import {CampfireView} from "./campfire-3d.js";
 import {drawAshPile} from "./campfire.js";
 import {FISHING_DOCK,onFishingDock,drawFishingDock} from "./fishing-dock.js";
@@ -188,6 +189,17 @@ export class ThreeWorld{
   }
   for(const f of w.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2,y=this.height(w,x,z);if(!near(x,z))continue;this.furniture(f.type,x,y,z,a,b,f.rotation??0);}
   for(const o of w.objects??[]){if(o.collected||o.type==="npc"||o.type==="service"||!near(o.x,o.y)||o.monsterLoot)continue;const x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
+   if(o.type==="collectible-shop"){
+    const s=groveShopFoundation(o,(a,b)=>this.height(w,a,b)),front=s.z+s.depth*.49;
+    this.building(s.x,s.base,s.z,s.width,s.depth,0xf0d7a2,0x395b40,true,1,[0xf0d7a2,0x395b40,0x61492d,0xc8a34f]);
+    // Continuous stone footing fills small grade differences without earthworks.
+    const bottom=Math.min(...s.corners.map(c=>c.y))-.04;
+    this.add("box",0x8b887c,s.x,(s.base+bottom)/2,s.z,s.width*.98,Math.max(.08,s.base-bottom),s.depth*.98);
+    this.shopSign("Gilded Grove Collectibles",s.x,s.base+1.67,front+.15,1.85,.32);
+    this.shopSign("Members only",s.x+.65,s.base+.48,front+.16,.56,.19);
+    this.add("box",0x9e8048,s.x,s.base+.045,front+.20,.92,.09,.36);
+    continue;
+   }
    const merchant=merchantSign(o);if(merchant)this.shopSign(merchant,x,y+1.35,z-.36,Math.min(2.4,Math.max(1.3,merchant.length*.12)),.40,true);
    if(/barrel|crate|bench|lamp|well|pillar|log-pile|mushroom|flower|bush/.test(o.type)){const key=/log/.test(o.type)?"logs":/mushroom/.test(o.type)?"mushrooms":/flower/.test(o.type)?"flowers":o.type.split("-").at(-1);this.scenery(key,x,y,z);}
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);}
