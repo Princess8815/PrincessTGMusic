@@ -1,12 +1,11 @@
-import {ESCAPE_LADDERS,planEscapeLadders} from "./escape-ladders.js";
+import {planEscapeLadders} from "./escape-ladders.js";
 import {willowfinHeadwaterWater} from "./willowfin-headwaters.js";
 import {willowfinCrossingWater} from "./willowfin-crossing.js";
 import {createWaterField} from "./water-system-3d.js";
-import {createMoonmereReservoir} from "./moonmere-reservoir.js";
+import {createMoonmereReservoir,moonmereNativeWater} from "./moonmere-reservoir.js";
 import {visualElevation,groundHeight} from "./landscape-3d.js";
 import {treePlacementAllowed,pruneUnsafeTrees} from "./tree-placement.js";
 import {mountainHeight,flatEstateHeight,waterfallTile,waterSurfaceRaw,riverContains,riverBedRaw,summitRoadHeight,riverProfile} from "./mountain-terrain.js";
-import {slimeApproachOffset} from "./dungeon-approach.js";
 import {heightField,boundaryTerrain,outdoorElevation} from "./elevation.js";
 import {estateArea,farmKey} from "./farm-land.js";
 import {cityTile} from "./northern-city.js";
@@ -138,12 +137,12 @@ export class ExpeditionWindow{
   // and farm are special. Do not grade each building or road independently.
   w.elevationAt=(x,y)=>{
    const k=x+","+y;if(heights.has(k))return heights.get(k);
-   let h=mountainHeight(x,y,elevationAtGlobal(x,y),this.baseTile(x,y,true));
+   let h=mountainHeight(x,y,elevationAtGlobal(x,y));
    const d=Math.max(estate.x0-x,x-estate.x1,estate.z0-y,y-estate.z1,0);
    const t=Math.min(1,d/22);h=4+(h-4)*smooth(t);
    if(heights.size>=60000)heights.clear();heights.set(k,h);return h;
   };
-  w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);const nativeTile=(x,y)=>this.baseTile(x,y,true),waterHeight=(x,y)=>visualElevation(w.elevationAt(x,y),true),openWater=(x,y)=>w.areaAt(x,y)?.terrain==="w";const bridgeWater=willowfinCrossingWater(waterHeight),headwater=w.willowfinHeadwaters?willowfinHeadwaterWater(waterHeight):null;const nativeWater=createWaterField({tile:nativeTile,centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,crossing:(x,z,s)=>{const q=bridgeWater(x,z,s);return headwater?headwater(x,z,q):q;},openWater});w.reservoir=createMoonmereReservoir(w,nativeTile,waterHeight,nativeWater);w.waterModel=createWaterField({tile:(x,y)=>this.baseTile(x,y),centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,reservoir:w.reservoir?.sample,baseOrdinary:nativeWater.ordinary,openWater});
+  w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);const nativeTile=(x,y)=>this.baseTile(x,y,true),waterHeight=(x,y)=>visualElevation(w.elevationAt(x,y),true),openWater=(x,y)=>w.areaAt(x,y)?.terrain==="w";const bridgeWater=willowfinCrossingWater(waterHeight),headwater=w.willowfinHeadwaters?willowfinHeadwaterWater(waterHeight):null;const nativeWater=createWaterField({tile:nativeTile,centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,crossing:(x,z,s)=>{const q=bridgeWater(x,z,s);return moonmereNativeWater(x,z,headwater?headwater(x,z,q):q);},openWater});w.reservoir=createMoonmereReservoir(w,nativeTile,waterHeight,nativeWater);w.waterModel=createWaterField({tile:(x,y)=>this.baseTile(x,y),centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,reservoir:w.reservoir?.sample,baseOrdinary:nativeWater.ordinary,openWater});
   clearGroveBorderTrees(w);
   pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
   // Assess the four reported regions once, not every animation frame.
