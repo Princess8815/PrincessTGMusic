@@ -1,4 +1,4 @@
-import {homeVector,drawHomeArrow} from "./combat-grounds.js";
+import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
 import {DetailedWorldMap} from "./detailed-world-map.js";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
@@ -72,15 +72,30 @@ export class MapHUD{
   if(a)selectLand(this,a.x,a.y);
  }
  drawMinimap(now){
-  if(now-(this.lastMini??-1000)<200)return;this.lastMini=now;
-  const g=this.game,w=g.scene,c=this.mini.getContext("2d"),size=6,n=24,t=w.tileSize;
-  const px=Math.floor(g.player.x/t),py=Math.floor(g.player.y/t);
-  c.clearRect(0,0,144,144);for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-   const tile=w.visualTile?.(px+x-12,py+y-12)??w.tiles[py+y-12]?.[px+x-12];c.fillStyle=(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48");c.fillRect(x*size,y*size,size,size);
+  const g=this.game,w=g.scene,p=g.player,c=this.mini.getContext("2d"),size=6,t=w.tileSize,center=72;
+  const yaw=g.renderer?.movementYaw??0,px=p.x/t,py=p.y/t,ix=Math.floor(px),iy=Math.floor(py);
+  // Redraw immediately when walking or turning the camera, otherwise at 5Hz.
+  const moved=Math.abs(px-(this.miniX??Infinity))+Math.abs(py-(this.miniY??Infinity))>.035;
+  const turned=Math.abs(Math.atan2(Math.sin(yaw-(this.miniYaw??0)),Math.cos(yaw-(this.miniYaw??0))))>.025;
+  if(!moved&&!turned&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
+  this.lastMini=now;this.miniX=px;this.miniY=py;this.miniYaw=yaw;this.miniScene=w;
+  const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
+  c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
+  for(let y=iy-radius;y<=iy+radius;y++)for(let x=ix-radius;x<=ix+radius;x++){
+   const tile=w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
   }
-  for(const portal of w.portals??[]){const x=(portal.x-px+12.5)*size,y=(portal.y-py+12.5)*size;if(x<0||y<0||x>144||y>144)continue;c.fillStyle=/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
-  c.fillStyle="#ff8eb8";c.beginPath();c.arc(75,75,4,0,Math.PI*2);c.fill();drawHomeArrow(c,homeVector(g),75,75,54);
+  for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}
+  for(const portal of w.portals??[]){const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
+  c.restore();
+  // The player stays at the center; the yellow arrow is the actual home bearing
+  // in the same rotated coordinate system as the terrain.
+  c.fillStyle="#ff8eb8";c.strokeStyle="#fff5df";c.lineWidth=1;c.beginPath();c.arc(center,center,4,0,Math.PI*2);c.fill();c.stroke();
+  const dir=({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]})[p.facing]??[0,-1],f=rotateMapVector({dx:dir[0],dy:dir[1]},yaw);c.strokeStyle="#fff5df";c.lineWidth=2;c.beginPath();c.moveTo(center+f.dx*6,center+f.dy*6);c.lineTo(center+f.dx*10,center+f.dy*10);c.stroke();
+  if(marker){if(marker.tiles<.7){c.fillStyle="#ffdf72";c.strokeStyle="#26362a";c.lineWidth=1.5;c.beginPath();c.arc(center,center,8,0,Math.PI*2);c.stroke();}else drawHomeArrow(c,v,center,center,Math.max(13,marker.radius));}
+  const north=rotateMapVector({dx:0,dy:-1},yaw);c.fillStyle="#18382e";c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("N",center+north.dx*63,center+north.dy*63);
+  const status=document.getElementById("rpg-home-distance");if(status){const label=marker?(marker.tiles<.7?"At home":home.label+" · "+Math.max(1,Math.round(marker.tiles))+" tiles"):"Home unavailable";if(status.textContent!==label)status.textContent=label;status.hidden=!marker;}
  }
+
  draw(){
   this.area.setAttribute("aria-pressed",String(this.mode==="area"));this.world.setAttribute("aria-pressed",String(this.mode==="world"));this.nearby.setAttribute("aria-pressed",String(this.mode==="nearby"));
   this.travel.hidden=true;this.back.hidden=true;this.landButton.hidden=true;this.selection.textContent="";
