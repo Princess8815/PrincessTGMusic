@@ -46,3 +46,22 @@ test("straight supported flight clears the real cliff profile and connects to th
  assert.ok(q.top-height(l.topX,l.topZ)<.6);
  assert.ok(rows.some(r=>r[1]===0x535752));
 });
+
+test("South Willowfin coastal ladder climbs east from the dry beach slope to safe grass",()=>{
+ const south=JSON.parse(readFileSync(new URL("../rpg/json/maps/south-willowfin.json",import.meta.url),"utf8"));
+ const coastal={...w,visualTile:(x,z)=>south.tiles[z-46]?.[x-24]??"W"};
+ const ladder=ESCAPE_LADDERS.find(q=>q.id==="south-willowfin-coast");
+ const heights=[2.3,3.6,5.3,6.8,7.8,7.9,7.9];
+ const h=(x,z)=>{const a=Math.max(0,Math.min(5.999,x-25.5)),i=Math.floor(a);return heights[i]+(heights[i+1]-heights[i])*(a-i);};
+ const bottom=player(25.5,47.5),landing=player(30.5,47.5);
+ assert.equal(ladderNear(coastal,bottom),ladder);
+ assert.deepEqual(ladderDestination(coastal,bottom,ladder,yes,yes,h,()=>.15),landing);
+ assert.equal(ladderNear(coastal,landing),null);
+ assert.equal(ladderNear(coastal,player(23.5,47.5)),null);
+ assert.equal(ladderDestination(coastal,bottom,ladder,yes,(x,y)=>x<29*48,h,()=>.15),null);
+ const rows=[];drawEscapeLadder((...args)=>rows.push(args),ladder,h);
+ assert.ok(rows.length>30);assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
+ const q=escapeLadderProfile(ladder,h);
+ assert.ok(q.rise>3);
+ for(let i=0;i<=40;i++){const a=q.point(i/40);assert.ok(a.y>=h(a.x,a.z)+.10-1e-8);}
+});
