@@ -14,11 +14,26 @@ export const landscapeAt=(w,x,y)=>w.sharedLandscape?.get(cellKey(x,y))??null;
 export const family=id=>id?.endsWith("-fence")||id?.endsWith("-gate")?"fence":id?.endsWith("-wall")||id?.endsWith("-door")?"wall":null;
 export const opening=id=>id?.endsWith("-gate")||id?.endsWith("-door");
 export const signText=s=>typeof s==="string"?s.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g," ").slice(0,160):"Welcome";
+function neighbors(w,o){
+ const f=family(o.id),out=[];
+ for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]){
+  const n=landscapeAt(w,o.x+dx,o.y+dz);
+  if(!n||family(n.id)!==f)continue;
+  if(opening(n.id)&&((n.rotation??0)%2===0)!==!!dx)continue;
+  out.push([dx,dz]);
+ }
+ return out;
+}
+export function hostRotation(w,o){
+ const ns=neighbors(w,o),horizontal=ns.some(([x])=>x),vertical=ns.some(([,z])=>z);
+ if(horizontal&&vertical)return null;
+ return horizontal?0:vertical?1:o.rotation??0;
+}
 export function landscapeAllowed(w,id,x,y,source){
  const at=landscapeAt(w,x,y);
  if(opening(id)){
   if(at&&at.key===source&&at.id===id)return true;
-  return !!at&&!opening(at.id)&&family(at.id)===family(id);
+  return !!at&&!opening(at.id)&&family(at.id)===family(id)&&hostRotation(w,at)!==null;
  }
  return !at||at.key===source;
 }
@@ -30,7 +45,7 @@ export function applyLandscape(w,e){
  const same=move&&e.source===dest,host=opening(e.id)?(same?old.host:map.get(dest)):null;
  if(!remove&&opening(e.id)&&!host)return false;
  if(move||remove){map.delete(e.source);if(old.host)map.set(e.source,{...old.host,key:e.source});}
- if(!remove){const rotation=host?.rotation??(Number.isInteger(e.rotation)?((e.rotation%4)+4)%4:old?.rotation??0);
+ if(!remove){const rotation=(host?(same?old.rotation:hostRotation(w,host)):null)??(Number.isInteger(e.rotation)?((e.rotation%4)+4)%4:old?.rotation??0);
   map.set(dest,{id:e.id,key:dest,x:e.x,y:e.y,rotation,memberOnly:opening(e.id)&&(typeof e.memberOnly==="boolean"?e.memberOnly:old?.memberOnly===true),host:host?{...host,open:false}:null,open:false});
  }
  return true;
@@ -48,11 +63,17 @@ export function barrierBlocked(w,x,z,r,p=w.assetPlayer){
 }
 export function barrierSegments(w,o){
  const x=o.x+.5,z=o.y+.5,t=family(o.id)==="wall"?.15:.075,even=(o.rotation??0)%2===0;
- const out=even?[[x-.5,z-t,x+.5,z+t]]:[[x-t,z-.5,x+t,z+.5]];
- if(!opening(o.id))for(const s of [-1,1]){
-  const n=landscapeAt(w,o.x+(even?0:s),o.y+(even?s:0));
-  if(n&&family(n.id)===family(o.id)&&!opening(n.id))out.push(even?[x-t,Math.min(z,z+s*.5),x+t,Math.max(z,z+s*.5)]:[Math.min(x,x+s*.5),z-t,Math.max(x,x+s*.5),z+t]);
- }
+ if(opening(o.id))return even?[[x-.5,z-t,x+.5,z+t]]:[[x-t,z-.5,x+t,z+.5]];
+ let ns=neighbors(w,o);
+ if(ns.length===0)ns=even?[[-1,0],[1,0]]:[[0,-1],[0,1]];
+ else if(ns.length===1)ns=[ns[0],[-ns[0][0],-ns[0][1]]];
+ const has=(dx,dz)=>ns.some(([a,b])=>a===dx&&b===dz),out=[];
+ if(has(-1,0)&&has(1,0))out.push([x-.5,z-t,x+.5,z+t]);
+ else if(has(-1,0))out.push([x-.5,z-t,x+t,z+t]);
+ else if(has(1,0))out.push([x-t,z-t,x+.5,z+t]);
+ if(has(0,-1)&&has(0,1))out.push([x-t,z-.5,x+t,z+.5]);
+ else if(has(0,-1))out.push([x-t,z-.5,x+t,z+t]);
+ else if(has(0,1))out.push([x-t,z-t,x+t,z+.5]);
  return out;
 }
 export function nearbyOpening(w,p){
