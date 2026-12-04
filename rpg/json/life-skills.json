@@ -120,6 +120,12 @@
       "xp": 10,
       "seconds": 60
     },
+    "birch": {
+      "wood": "birch_log",
+      "level": 3,
+      "xp": 15,
+      "seconds": 75
+    },
     "oak": {
       "wood": "oak_log",
       "level": 5,
@@ -131,6 +137,72 @@
       "level": 5,
       "xp": 20,
       "seconds": 90
+    },
+    "willow": {
+      "wood": "willow_log",
+      "level": 5,
+      "xp": 20,
+      "seconds": 90
+    },
+    "maple": {
+      "wood": "maple_log",
+      "level": 10,
+      "xp": 30,
+      "seconds": 120
+    },
+    "cherry": {
+      "wood": "cherry_log",
+      "level": 15,
+      "xp": 40,
+      "seconds": 150
+    },
+    "dark_oak": {
+      "wood": "dark_oak_log",
+      "level": 20,
+      "xp": 50,
+      "seconds": 180
+    },
+    "frost": {
+      "wood": "frost_log",
+      "level": 25,
+      "xp": 60,
+      "seconds": 210
+    },
+    "blood": {
+      "wood": "blood_log",
+      "level": 30,
+      "xp": 75,
+      "seconds": 240
+    },
+    "magic": {
+      "wood": "magic_log",
+      "level": 40,
+      "xp": 90,
+      "seconds": 300
+    },
+    "golden": {
+      "wood": "golden_log",
+      "level": 50,
+      "xp": 110,
+      "seconds": 360
+    },
+    "axolotl": {
+      "wood": "axolotl_log",
+      "level": 60,
+      "xp": 130,
+      "seconds": 420
+    },
+    "crystal": {
+      "wood": "crystal_log",
+      "level": 70,
+      "xp": 160,
+      "seconds": 480
+    },
+    "ancient": {
+      "wood": "ancient_log",
+      "level": 80,
+      "xp": 200,
+      "seconds": 600
     }
   }
 }
