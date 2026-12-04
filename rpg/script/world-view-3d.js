@@ -24,7 +24,7 @@ import {bridgeTileModel} from "./bridge-3d.js";
 import {reservoirDamTile} from "./moonmere-reservoir.js";
 import {shadowTexture,createContactShadow,positionContactShadow} from "./contact-shadows-3d.js";
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
-import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor,slimeHoleDistance} from "./dungeon-approach.js";
+import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {treeModel,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js";
@@ -157,7 +157,7 @@ export class ThreeWorld{
  for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){
   const path=pathAt(w,x,z);if(!path)continue;
   const preset=PATH_PRESETS.find(p=>p.id===path.id);if(!preset)continue;
-  if(w.portals?.some(p=>isSlimeBurrow(p)&&slimeHoleDistance(p,x+.5,z+.5)<.5))continue;
+  const burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null;
   const color=new this.T.Color(preset.color),base=[color.r,color.g,color.b],n=WATER_SUBDIVISIONS,offset=paths.positions.length/3;
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const a=x+i/n,b=z+j/n,grain=landscapeNoise(a*13,b*13),u=path.rotation%2?b:a,v=path.rotation%2?a:b;
@@ -165,7 +165,7 @@ export class ThreeWorld{
    if(path.id==="wood"&&Math.abs(v*2-Math.round(v*2))<.08)factor*=.72;
    if(path.id==="brick"&&(Math.abs(v*2-Math.round(v*2))<.08||Math.abs(u+Math.floor(v*2)*.5-Math.round(u+Math.floor(v*2)*.5))<.08))factor*=.76;
    if(path.id==="cobble")factor*=.82+.18*landscapeNoise(a*7,b*7);
-   paths.positions.push(a,this.height(w,a,b)+.015,b);paths.colors.push(...base.map(c=>c*factor));paths.uv.push(a*.72,b*.72);
+   paths.positions.push(a,this.height(w,a,b)+.015,b);const hole=slimeHoleColor(burrow,a,b),soil=hole?new this.T.Color(hole.color):null;paths.colors.push(...base.map((c,i)=>hole?(c*factor*(1-hole.weight)+[soil.r,soil.g,soil.b][i]*hole.weight):c*factor));paths.uv.push(a*.72,b*.72);
   }
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=offset+j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;paths.indices.push(a,c,b,b,c,d);}
  }
@@ -300,7 +300,7 @@ export class ThreeWorld{
   const gather=p.gatherAnim&&time-p.gatherAnim.start<.45?p.gatherAnim:null,gatherQ=gather?clamp((time-gather.start)/.45,0,1):1,tool=q<1?attack.tool:gather?gather.tool:p.estateHammer?{id:"construction_hammer",toolType:"hammer"}:p.devEditing?null:p.tool,actionQ=Math.min(q,gatherQ),pose=this.animateCharacter(player,px,pz,time,p.moving&&!p.jumpActive,p.walkTime,p.working,actionQ,!!tool,!!p.mount,p.facing);this.updateTool(player,tool,actionQ,time,p.working,mode,{...p.character,gear},pose);this.updateSelectedSupply(player,p.selectedSupply,mode,gear,pose,{...p.character,gear});
   for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){const g=this.entity("npc:"+o.id,"axolotl",o,o.name??"");place(g,x,z);this.animateCharacter(g,x,z,time,undefined,null,false,1,false,false,o.facing);}else if(o.monsterLoot){const g=this.entity("loot:"+o.id,"loot",{},(w.items[o.item]?.name??"Loot")+" ×"+o.quantity);place(g,x,z,.12+Math.sin(time*3)*.07);g.rotation.y=time;}}
   for(const site of unfinishedSites(w,PLANS)){const q=constructionSitePose(site,w);if(Math.hypot(q.x-px,q.z-pz)>7)continue;const data=constructionReadout(site.building,PLANS[site.building.kind],w.items),label=constructionReadoutLines(data).join("\n"),g=this.entity("construction-readout:"+site.building.id,"construction-readout",{},label);place(g,q.x,q.z);}
-  for(const o of w.portals??[]){const kind=entranceKind(o),x=o.x+.5,z=o.y+.5;if(!kind||!near(x,z)||kind==="slime"&&!slimeBurrowDiscovered(p))continue;const g=this.entity("entrance:"+o.target+":"+o.x+":"+o.y,"entrance",{},o.label??String(o.target));place(g,x,z);}
+  for(const o of w.portals??[]){const kind=entranceKind(o),x=o.x+.5,z=o.y+.5;if(!kind||!near(x,z)||kind==="slime"&&!slimeBurrowDiscovered(p))continue;const g=this.entity("entrance:"+o.target+":"+o.x+":"+o.y,"entrance",{},o.label??String(o.target));place(g,x,z);if(kind==="slime"){const label=this.entities.get("entrance:"+o.target+":"+o.x+":"+o.y)?.label;if(label)label.position.y=.75;}}
   for(const enemy of w.enemies??[]){if(enemy.hp<=0)continue;const pose=enemy.jump?slamPose(enemy.jump,combatTime):null,x=(pose?.x??enemy.x)/t,z=(pose?.y??enemy.y)/t;if(!near(x,z))continue;const g=this.entity("enemy:"+enemy.id,"enemy",{...enemy.def,boss:enemy.boss},p.showMonsterNames!==false?(enemy.def?.name??"Monster")+" · Lv "+enemy.level:"",enemy.hp/enemy.maxHp);place(g,x,z,pose?.height?pose.height/t:0);g.rotation.y=Number.isFinite(enemy.facingAngle)?Math.PI/2-enemy.facingAngle:Math.atan2(px-x,pz-z);if(g.userData.slimeBody){const old=g.userData.slimeLast,moving=!!old&&Math.hypot(x-old.x,z-old.z)>.002;g.userData.slimeLast={x,z};const j=slimeJiggle(time,(enemy.homeX??enemy.x)*.012+(enemy.homeY??enemy.y)*.008,moving,!!enemy.jump);g.userData.slimeBody.scale.set(j.x,j.y,j.z);}}
   // Target and telegraphed attacks remain visible in all camera modes.
   const mark=(key,x,z,r,c)=>{let e=this.entities.get(key);if(!e){const g=new this.T.Group(),m=new this.T.Mesh(this.geo.ring,new this.T.MeshBasicMaterial({color:c,side:this.T.DoubleSide,transparent:true,opacity:.86}));m.rotation.x=-Math.PI/2;g.add(m);this.dynamicRoot.add(g);e={g,used:true,marker:m};this.entities.set(key,e);}e.used=true;e.g.visible=true;place(e.g,x,z,.055);e.marker.scale.set(r*2,r*2,1);};
