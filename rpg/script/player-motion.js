@@ -5,8 +5,8 @@ export const SWIMMING_QUEST_ID="learn_to_swim";
 export function swimmingUnlocked(p){return p.completedQuests?.includes(SWIMMING_QUEST_ID)===true;}
 export function resetJump(p){p.jumpHeight=0;p.jumpVelocity=0;p.jumpActive=false;p.jumpSafe=null;}
 export function requestJump(p,scene,ground){if(!p||p.mount||p.jumpActive||p.sliding||p.stats.stamina<JUMP_COST)return false;p.stats.stamina-=JUMP_COST;p.jumpActive=true;p.jumpHeight=0;p.jumpVelocity=JUMP_SPEED;p.jumpGround=ground;p.motionScene=scene;p.jumpSafe={x:p.x,y:p.y};p.motionX=p.x;p.motionY=p.y;return true;}
-export function beginFall(p,scene,ground){p.jumpActive=true;p.jumpHeight=0;p.jumpVelocity=0;p.jumpGround=ground;p.motionScene=scene;p.jumpSafe=p.recoveryAnchor?.scene===scene?p.recoveryAnchor.point:{x:p.x,y:p.y};p.motionX=p.x;p.motionY=p.y;}
-export function syncMotionScene(p,scene){if(p.motionScene!==scene||(p.jumpActive&&Math.hypot(p.x-p.motionX,p.y-p.motionY)>scene.tileSize*.8)){resetJump(p);p.motionScene=scene;}}
+export function beginFall(p,scene,ground){p.terrainHazard=true;p.jumpActive=true;p.jumpHeight=0;p.jumpVelocity=0;p.jumpGround=ground;p.motionScene=scene;p.jumpSafe=p.recoveryAnchor?.scene===scene?p.recoveryAnchor.point:{x:p.x,y:p.y};p.motionX=p.x;p.motionY=p.y;}
+export function syncMotionScene(p,scene){if(p.motionScene!==scene||(p.jumpActive&&Math.hypot(p.x-p.motionX,p.y-p.motionY)>scene.tileSize*.8)){resetJump(p);p.motionScene=scene;p.terrainHazard=false;p.recoveryAnchor=null;p.trappedTime=0;}}
 export function advanceJump(p,dt,ground){if(!p.jumpActive)return false;p.jumpGround+=p.jumpVelocity*dt-.5*GRAVITY*dt*dt;p.jumpVelocity-=GRAVITY*dt;p.jumpHeight=Math.max(0,p.jumpGround-ground);return p.jumpGround<=ground&&p.jumpVelocity<=0;}
 export function landJump(p,inWater){if(inWater){if(p.jumpSafe){p.x=p.jumpSafe.x;p.y=p.jumpSafe.y;}p.stats.health=Math.max(0,p.stats.health-1);p.waterLanding=true;}resetJump(p);}
 export function spendSprint(p,dt){p.sprintTime=(p.sprintTime??0)+dt;while(p.sprintTime>=SPRINT_SECONDS_PER_STAMINA&&p.stats.stamina>0){p.sprintTime-=SPRINT_SECONDS_PER_STAMINA;p.stats.stamina=Math.max(0,p.stats.stamina-1);}if(!p.stats.stamina)p.sprintTime=0;}
