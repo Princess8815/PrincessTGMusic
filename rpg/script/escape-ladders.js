@@ -6,7 +6,7 @@ export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:
  // the dry grass above the beach to the open ground north of the shops.
  Object.freeze({id:"south-willowfin-coast",x:26.5,z:47.5,topX:29.3,topZ:47.5,landingX:30.5,landingZ:47.5,range:2.25,label:"Climb escape ladder"}),
  // Gilded Grove: connect the west rim to the dry basin floor north of the pond.
- Object.freeze({id:"gilded-grove-mine-ladder",x:79.5,z:1.5,topX:74.5,topZ:1.5,landingX:73.5,landingZ:1.5,bottomX:80.5,bottomZ:1.5,range:1.55,bidirectional:true,label:"Climb mine ladder"})];
+ Object.freeze({id:"gilded-grove-mine-ladder",x:79.5,z:1.5,topX:74.5,topZ:1.5,landingX:72.5,landingZ:1.5,bottomX:80.5,bottomZ:1.5,range:1.55,bidirectional:true,label:"Climb mine ladder"})];
 const blocked=new Set(["W","B","|","!","?","#","H","F","J","b",null,undefined]);
 const dryTile=(w,x,z)=>!blocked.has(w.visualTile?.(Math.floor(x),Math.floor(z))??w.tiles?.[Math.floor(z)]?.[Math.floor(x)]);
 const dry=(w,x,z)=>dryTile(w,x,z)&&!(w.waterModel?.sample(x,z)?.edge>=0);
@@ -22,7 +22,10 @@ function segmentClear(w,ax,az,bx,bz,access,leaveWetEdge=false){
  return onDry;
 }
 export function ladderDescending(w,p,l){
- return l.bidirectional===true&&Math.hypot(p.x/w.tileSize-l.landingX,p.y/w.tileSize-l.landingZ)<=1.05;
+ if(!l.bidirectional)return false;
+ const x=p.x/w.tileSize,z=p.y/w.tileSize,dx=l.landingX-l.topX,dz=l.landingZ-l.topZ;
+ const u=Math.max(0,Math.min(1,((x-l.topX)*dx+(z-l.topZ)*dz)/(dx*dx+dz*dz)));
+ return Math.hypot(x-l.topX-dx*u,z-l.topZ-dz*u)<=.8;
 }
 export function ladderNear(w,p,access=()=>true){
  if(w.id!=="outside"||p.mount||(p.jumpActive&&!(p.terrainHazard&&p.jumpVelocity<=0)))return null;
@@ -77,7 +80,7 @@ export function drawEscapeLadder(add,l,height){
  for(let i=0;i<=count;i++){const q=point(i/count);add("box",step,q.x,q.y+.035,q.z,.72,.085,.13,yaw);}
  // Footing and a small upper landing with posts anchored to the existing road.
  add("box",wood,l.x,foot-.075,l.z,.87,.15,.36,yaw);
- const deckX=l.topX+(l.landingX-l.topX)*.22,deckZ=l.topZ+(l.landingZ-l.topZ)*.22;
+ const deckFraction=l.bidirectional?.13:.22,deckX=l.topX+(l.landingX-l.topX)*deckFraction,deckZ=l.topZ+(l.landingZ-l.topZ)*deckFraction;
  const deckY=top+.015;
  add("box",wood,deckX,deckY-.07,deckZ,.86,.14,.52,yaw);
  for(const s of [-1,1]){
@@ -85,11 +88,11 @@ export function drawEscapeLadder(add,l,height){
   if(deckY>g)add("box",wood,x,(g+deckY)/2,z,.13,deckY-g,.13);
   add("box",wood,l.topX+nx*s*.31,top+.32,l.topZ+nz*s*.31,.11,.67,.11);
  }
- const endX=l.topX+(l.landingX-l.topX)*.58,endZ=l.topZ+(l.landingZ-l.topZ)*.58;
+ const endFraction=l.bidirectional?.96:.58,endX=l.topX+(l.landingX-l.topX)*endFraction,endZ=l.topZ+(l.landingZ-l.topZ)*endFraction;
  const road=height(endX,endZ)+.055;
  const steps=Math.max(1,Math.ceil(Math.max(0,deckY-road)/.18));
  for(let i=1;i<=steps;i++){
   const t=i/steps,x=deckX+(endX-deckX)*t,z=deckZ+(endZ-deckZ)*t,y=deckY+(road-deckY)*t,g=height(x,z)-.025;
-  if(y>g)add("box",step,x,(y+g)/2,z,.78,y-g,.22,yaw);
+  if(y>g)add("box",step,x,(y+g)/2,z,.78,y-g,l.bidirectional?Math.max(.22,Math.hypot(endX-deckX,endZ-deckZ)/steps+.025):.22,yaw);
  }
 }
