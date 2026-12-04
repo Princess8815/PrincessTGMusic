@@ -77,9 +77,18 @@ export function createWaterField({tile,centerHeight,river=null,authored=null,res
  };
  const sample=(x,z)=>{const key=x+","+z;if(fieldCache.has(key))return fieldCache.get(key);if(fieldCache.size>=100000)fieldCache.clear();const value=evaluate(x,z);fieldCache.set(key,value);return value;};
  return {sample,ordinary,channel:riverSurface,bed(x,z,ground){const s=sample(x,z);if(!s)return ground;const bottom=s.height-s.depth;
-  if(s.edge>=0)return Math.min(ground,bottom);
+  const crossing=s.bridgeCrossing??0;
+  if(s.edge>=0){
+   const bed=Math.min(ground,bottom);
+   // A submerged shelf meets the dry bank continuously rather than
+   // exposing a vertical strip of soil immediately beside the bridge.
+   const shelf=mix(s.height-.055,bed,smooth(s.edge/.40));
+   return mix(bed,shelf,crossing);
+  }
   // The dry bank rises smoothly outside the water instead of following a vertical tile edge.
-  const blend=1-smooth(-s.edge/(s.stream?.48:.30));return Math.min(ground,mix(ground,s.height-.06,blend));}};
+  const blend=1-smooth(-s.edge/(s.stream?.48:.30)),normal=Math.min(ground,mix(ground,s.height-.06,blend));
+  const shoulder=mix(s.height-.055,ground,smooth(-s.edge/.50));
+  return mix(normal,shoulder,crossing);}};
 }
 // Clip the same grid triangles as the ground mesh. Share edge vertices, so
 // there are no disconnected slabs or T-junctions at curved shorelines.
