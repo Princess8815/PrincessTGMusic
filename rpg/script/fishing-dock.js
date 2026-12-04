@@ -7,7 +7,7 @@ const rawTile=(w,x,z)=>w.streamGroundTile?.(x,z)??w.visualTile?.(x,z)??w.tiles?.
 export function onFishingDock(w,x,z){return w.id==="outside"&&boxes.some(b=>inside(b,x,z));}
 const cache=new WeakMap();
 export function fishingDockPlan(w,ground){
- let q=cache.get(w);if(q?.elevation===w.elevationAt&&q?.water===w.waterModel)return q;
+ let q=cache.get(w);if(q&&q.elevation===w.elevationAt&&q.water===w.waterModel)return q;
  let deck=-Infinity;
  for(let z=63.1;z<=69.01;z+=.4)for(let x=9.1;x<15;x+=.4)if(onFishingDock(w,x,z)){
   const water=w.waterModel?.sample(x,z);
@@ -57,6 +57,6 @@ export function drawFishingDock(add,w,ground){
   add("box",0x9b784e,x,y+.49,z,.23,.07,.23);
   add("box",metal,x,y-.09,z,.24,.085,.24);
  }
- // Two mooring cleats and small benches of timber on the pier.
+ // Two mooring cleats on the pier.
  for(const x of [9.65,14.35]){add("box",beam,x,deck+.10,64,.30,.20,.12);add("box",metal,x,deck+.21,64,.38,.07,.14);}
 }
