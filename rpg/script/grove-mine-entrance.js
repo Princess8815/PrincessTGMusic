@@ -1,6 +1,6 @@
 // Upright west-facing timber mine mouth set into the foot of the eastern
 // mountain. The terrain is not cut, raised, or covered by a bent black sheet.
-export const GROVE_MINE_MOUTH=Object.freeze({x:87,y:1,returnX:85,returnY:1,faceX:88,z:1.5,backX:91.6});
+export const GROVE_MINE_MOUTH=Object.freeze({x:86,y:1,returnX:84,returnY:1,faceX:87.15,z:1.5,backX:90.6});
 export const isGroveMineEntrance=p=>p?.target==="ore-mine-gilded-grove-mine-1";
 export function groveMineRecess(w,x,z,ground){return ground;}
 export function drawGroveMineEntrance(add,height){
