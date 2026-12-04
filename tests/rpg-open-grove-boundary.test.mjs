@@ -21,7 +21,7 @@ test("Grove boundary has no physical wall, including on the reported crossing",(
  }
  assert.equal(openGroveBoundary(59,13),false);
  assert.equal(openGroveBoundary(60,-30),false);
- assert.equal(membershipFence(60,-30,{paidMembership:true},w),"|");
+ assert.equal(membershipFence(60,-30,{paidMembership:true},w),null);
 });
 test("old perimeter trees and regeneration entries are removed while interior trees remain",()=>{
  const w=fixture();clearGroveBorderTrees(w);
@@ -44,4 +44,14 @@ test("open ground remains membership restricted without a physical barrier",()=>
  player={paidMembership:true};
  assert.equal(areaAccess(w,player,x,y,10),true);
  assert.equal(canOccupy(w,x,y,10),true);
+});
+
+test("no generated physical barriers anywhere, including beyond Grove and on roads or shorelines",()=>{
+ const w=fixture();
+ for(const tile of ["G","P","B","W","^"]){
+  w.tiles=Array.from({length:68},()=>tile.repeat(84));
+  for(let z=-48;z<=100;z+=2)for(let x=-24;x<=108;x+=2)for(const paidMembership of [false,true]){
+   assert.equal(membershipFence(x,z,{paidMembership},w),null);
+  }
+ }
 });
