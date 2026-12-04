@@ -121,7 +121,7 @@ export class ThreeWorld{
  const heightCache=new Map(),h=(x,z)=>{const key=x+","+z;if(!heightCache.has(key))heightCache.set(key,this.height(w,x,z));return heightCache.get(key);},sub=WATER_SUBDIVISIONS;
  const addSurface=(data,mat,cast=false)=>{if(!data.indices.length)return;const mesh=new T.Mesh(createSurfaceGeometry(T,data),mat);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;mesh.castShadow=cast;root.add(mesh);};
  addSurface(terrainData(x0,z0,x1,z1,tile,h,shade,sub),this.surface.ground,true);
- const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,this.surface.water);
+ const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,this.surface.water);if(ordinary.falls.length)addSurface({...ordinary,indices:ordinary.falls},this.surface.cascade);
  const data=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"channel"});if(data.indices.length||data.falls.length){const geo=createSurfaceGeometry(T,{...data,indices:[...data.indices,...data.falls]});geo.addGroup(0,data.indices.length,0);geo.addGroup(data.indices.length,data.falls.length,1);const mesh=new T.Mesh(geo,[this.surface.water,this.surface.cascade]);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);}
  
  }
