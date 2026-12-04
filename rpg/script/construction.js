@@ -1,3 +1,4 @@
+import {constructionReadout} from "./construction-materials-3d.js";
 import {eligibleExteriorWall,exteriorWallSide,sharedRoomWall} from "./estate-walls.js";
 import {drawFurniture} from "./furniture-art.js";
 import {ownedLand} from "./farm-land.js";
@@ -61,7 +62,9 @@ export function normalizeConstruction(raw){
  for(const f of Array.isArray(raw?.furniture)?raw.furniture.slice(0,200):[])if(f&&Object.hasOwn(FURNITURE,f.kind)&&(["house","outside"].includes(f.scene)||/^estate-[a-z0-9-]{1,80}$/.test(f.scene))&&isInt(f.x,0,3000)&&isInt(f.y,0,3000)&&typeof f.id==="string"&&!ids.has(f.id)){ids.add(f.id);c.furniture.push({id:f.id,kind:f.kind,scene:f.scene,x:f.x,y:f.y,rotation:isInt(f.rotation,0,3)?f.rotation:0});}
  return c;
 }
-export const constructionPrompt=g=>{const b=g.featureState?.construction?.buildings.find(b=>percent(b)<100&&nearby(g,b));return b?"E · "+(g.constructionTask?.id===b.id?"Pause ":"Build ")+PLANS[b.kind].name+" ("+percent(b)+"%)":null;};
+export function nearbyConstruction(g){const sites=g.featureState?.construction?.buildings??[];return sites.find(b=>b.id===g.constructionTask?.id&&percent(b)<100&&nearby(g,b))??sites.find(b=>percent(b)<100&&nearby(g,b));}
+export function nearbyConstructionReadout(g){const b=nearbyConstruction(g);return b?{...constructionReadout(b,PLANS[b.kind],g.world.items),active:g.constructionTask?.id===b.id}:null;}
+export const constructionPrompt=g=>{const b=nearbyConstruction(g);return b?"E · "+(g.constructionTask?.id===b.id?"Pause ":"Build ")+PLANS[b.kind].name+" ("+percent(b)+"%)":null;};
 export const effectiveLevel=g=>g.player.paidMembership?levelForXp(g.featureState.construction.xp):1;
 const canBuild=(g,d)=>effectiveLevel(g)>=d.level;
 const isExpansion=b=>["room","kitchen"].includes(b.kind)||PLANS[b.kind]?.room||PLANS[b.kind]?.fixture;
@@ -115,7 +118,7 @@ function nearby(g,b){if(b.retiredLegacy)return false;const t=g.world.tileSize,p=
 function stop(g,msg){if(!g.constructionTask)return;g.constructionTask=null;if(g.player.working==="construction")g.player.working=null;if(msg)g.notify(msg);}
 export function startConstruction(g,b){if(g.player.mount||!nearby(g,b)||!canBuild(g,PLANS[b.kind])||percent(b)===100)return;g.workQueue?.cancel("");const now=performance.now();g.constructionTask={id:b.id,next:now+3000,nextSound:now};g.player.working="construction";g.notify("Building "+PLANS[b.kind].name+" · up to 5 nails or 1 other material every 3 seconds.");}
 export function interactConstruction(g){
- const b=g.featureState?.construction?.buildings.find(b=>percent(b)<100&&nearby(g,b));
+ const b=nearbyConstruction(g);
  if(!b)return false;if(g.constructionTask?.id===b.id){stop(g,"Construction paused.");return true;}
  if(!canBuild(g,PLANS[b.kind])){g.notify("Construction level or membership required.");return true;}
  startConstruction(g,b);return true;

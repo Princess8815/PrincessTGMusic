@@ -23,3 +23,25 @@ export function constructionMaterials(add,site,plan,scene,height){
  // On outdoor plots and fixture footprints, progressively assemble visible framing.
  if(!p.doorway&&progress>=.34){const h=progress>=.67?.68:.39;for(const a of [-1,1])for(const s of [-1,1])at("box",0x98734c,a*.40,h/2,s*.40,.075,h,.075);for(const s of [-1,1])at("box",0xc19b6c,0,h*.88,s*.40,.85,.065,.07);if(progress>=.67){for(const a of [-1,1])at("box",0xb59167,a*.40,h*.88,0,.075,.065,.85);}}
 }
+
+const materialNames={plank:"Wooden planks",stone:"Stone",iron_nails:"Iron nails",iron_bar:"Iron bars"};
+export function remainingRequirements(building,plan,items={}){
+ return Object.entries(plan?.materials??{}).map(([id,required])=>({id,name:items[id]?.name??materialNames[id]??id.replaceAll("_"," "),required,remaining:Math.max(0,required-(building?.used?.[id]??0))})).filter(row=>row.remaining>0);
+}
+export function constructionReadout(building,plan,items={}){
+ const rows=remainingRequirements(building,plan,items),total=Object.values(plan?.materials??{}).reduce((a,n)=>a+n,0),left=rows.reduce((a,r)=>a+r.remaining,0);
+ return {name:plan?.name??"Construction",progress:total?Math.floor((total-left)*100/total):100,rows};
+}
+export function constructionReadoutLines(data){return [data.name+" · "+data.progress+"%", "Still required",...data.rows.map(r=>r.name+" × "+r.remaining)];}
+export function paintConstructionReadout(canvas,lines){
+ const width=640,row=48,height=32+row*lines.length;canvas.width=width;canvas.height=height;const c=canvas.getContext("2d");
+ c.fillStyle="#172e32f2";c.fillRect(0,0,width,height);c.strokeStyle="#e2c38b";c.lineWidth=5;c.strokeRect(4,4,width-8,height-8);
+ c.textAlign="center";c.textBaseline="middle";
+ lines.forEach((line,i)=>{c.font=(i===0?"bold 32":i===1?"bold 25":"30")+"px system-ui";c.fillStyle=i===0?"#ffe2a5":i===1?"#c8dcd3":"#fff7e2";c.fillText(line,width/2,16+row*(i+.5),width-32);});return canvas;
+}
+export function unfinishedSites(scene,plans){const seen=new Set();return [...(scene.estateObjects??[]),...(scene.modularConstructionSites??[]),...(scene.expansionSites??[])].filter(site=>{const b=site.building;if(!b||b.retiredLegacy||seen.has(b.id)||!remainingRequirements(b,plans[b.kind]).length)return false;seen.add(b.id);return true;});}
+export function updateConstructionPanel(panel,data){
+ if(!panel)return;panel.hidden=!data;if(!data)return;const key=JSON.stringify(data);if(panel.dataset.readout===key)return;panel.dataset.readout=key;
+ panel.querySelector("strong").textContent=data.name+" · "+data.progress+"%";panel.querySelector("progress").value=data.progress;
+ const list=panel.querySelector("ul");list.replaceChildren(...data.rows.map(r=>{const li=document.createElement("li"),name=document.createElement("span"),qty=document.createElement("b");name.textContent=r.name;qty.textContent="× "+r.remaining;li.append(name,qty);return li;}));panel.querySelector("small").textContent=data.active?"Building…":"Interact to continue construction";
+}
