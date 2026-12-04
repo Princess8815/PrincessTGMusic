@@ -1,3 +1,4 @@
+import {estateArea} from "./farm-land.js";
 // Shared outdoor asset layout, independent of elevation and water generation.
 // An append-only edit log preserves the original map and stable service links.
 import {groundHeight,slopeAt} from "./landscape-3d.js";
@@ -61,7 +62,7 @@ function links(w,b){
 const buildingEntry=(b,p)=>({x:Math.floor(p.x),y:Math.floor(p.y)});
 export function assetAt(w,x,y){
  const b=assetBuildingAt(w,x,y);
- if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),entries:links(w,b).map(p=>buildingEntry(b,p))};
+ if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),entries:links(w,b).length?links(w,b).map(p=>buildingEntry(b,p)):[{x:Math.floor(b.x+(b.width??1)/2),y:b.y+(b.height??1)}]};
  const portal=w.portals.find(p=>!p.estatePortal&&/mine|dungeon|hedge-maze/i.test(p.target)&&Math.floor(p.x)===x&&Math.floor(p.y)===y);
  if(portal)return {kind:"portal",source:portalId(portal),name:portal.label,x,y,w:1,h:1,entries:[{x,y}]};
  const o=w.objects.find(o=>!protectedObject(o)&&Math.floor(o.x)===x&&Math.floor(o.y)===y&&!["mine-entrance"].includes(o.type));
@@ -75,7 +76,7 @@ export function assetAt(w,x,y){
 export function assetCatalogue(w){
  const entries=(o,kind)=>Object.entries(o??{}).map(([id,d])=>({kind,id,name:d.name??id,w:1,h:1,entries:[]}));
  return [
-  {name:"Buildings",items:BUILDING_PRESETS.map(b=>({kind:"building",id:b.id,name:b.name,w:b.width,h:b.height,entries:[]}))},
+  {name:"Buildings",items:BUILDING_PRESETS.map(b=>({kind:"building",id:b.id,name:b.name,w:b.width,h:b.height,x:0,y:0,entries:[{x:Math.floor(b.width/2),y:b.height}]}))},
   {name:"Trees",items:entries(w.treeTypes,"tree")},
   {name:"Rocks & ores",items:entries(w.rockTypes,"rock")},
   {name:"Objects",items:[{kind:"object",id:"sign",name:"Sign",w:1,h:1,entries:[]},{kind:"object",id:"npc",name:"Village NPC",w:1,h:1,entries:[]}]},
@@ -105,10 +106,10 @@ export function placementCheck(w,asset,x,y,origin=null){
  const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source;
  if(origin&&intersect(f,{x:origin.x-.5,y:origin.y-.5,w:1,h:1}))return "Keep your return position clear";
  const area=w.areaAt(x,y);
- if(area.farm||w.farmTerrain?.has(key(x,y)))return "Personal farm is not a shared asset";
+ if(estateArea(area.x,area.y)||w.farmTerrain?.has(key(x,y)))return "Personal farm is not a shared asset";
  for(let j=y;j<y+f.h;j++)for(let i=x;i<x+f.w;i++){
   const a=w.areaAt?.(i,j),t=w.streamGroundTile?.(i,j);
-  if(!a||a.memberOnly!==area.memberOnly||["W","B","|","!","?","#"].includes(t)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Protected or wet ground";
+  if(!a||estateArea(a.x,a.y)||a.memberOnly!==area.memberOnly||["W","B","|","!","?","#"].includes(t)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Protected or wet ground";
   if(slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(asset.kind==="building"?.28:.62))return "Ground too steep";
   const other=assetAt(w,i,j);if(other&&other.source!==src)return "Asset already here";
  }
@@ -181,4 +182,26 @@ export async function publishWorldLayout(s,layout,edits){
   tx.set(ref,{revision:revision+1,edits,updatedAt:s.sdk.serverTimestamp(),updatedBy:s.uid});
   return revision+1;
  });
+}
+
+export function drawPlacedMine(add,p,height){
+ const {dx,dz,d}=p.devWall,px=p.x+.5,pz=p.y+.5,x=px+dx*d,z=pz+dz*d,y=height(x-dx*.18,z-dz*.18)+.03,sideX=-dz,sideZ=dx,wood=0x65472f;
+ const at=(type,color,depth,side,h,width,tall,length)=>add(type,color,x+dx*depth+sideX*side,y+h,z+dz*depth+sideZ*side,dx?length:width,tall,dx?width:length);
+ at("box",0x151c1a,.08,0,.72,1.05,1.44,.10);
+ for(const s of [-1,1]){
+  at("box",wood,0,s*.64,.72,.22,1.44,.25);
+  at("box",0x8c897d,0,s*.64,.075,.28,.15,.31);
+  for(let depth=.25;depth<=2.8;depth+=.27){
+   const a=x+dx*depth+sideX*s*.72,b=z+dz*depth+sideZ*s*.72,g=height(a,b),top=y+1.72;
+   if(g>=top-.07)continue;
+   const h=top-g;at("rock",0x797b70,depth,s*.72,g-y+h*.48,.65,h*1.1,.58);
+  }
+  const lx=x-dx*.43+sideX*s*.87,lz=z-dz*.43+sideZ*s*.87,ly=height(lx,lz);
+  add("cylinder",wood,lx,ly+.32,lz,.065,.64,.065);add("glow-ball",0xffbd56,lx,ly+.69,lz,.12,.18,.12);
+ }
+ at("box",wood,0,0,1.5,1.55,.24,.28);
+ for(let depth=.25;depth<=2.8;depth+=.29){
+  const g=height(x+dx*depth,z+dz*depth),top=y+1.72;if(g>=top-.08)continue;
+  at("rock",0x85867b,depth,0,1.57,1.6,.44,.62);
+ }
 }
