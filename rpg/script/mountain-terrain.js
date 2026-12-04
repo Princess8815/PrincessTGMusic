@@ -14,6 +14,7 @@ export function trailProfile(x,z){return profile(MOLE_TRAIL,x,z);}
 export function riverProfile(x,z){if(x<-13||x>11||z<42||z>58)return null;return profile(RIVER,x,z);}
 export function waterfallTile(x,z){const r=riverProfile(x,z);if(!r||r.distance>r.width)return null;return {kind:[2,3,7,8].includes(r.segment)?"cascade":"pool",height:r.height};}
 export function waterfallProfile(x,z,base){const r=riverProfile(x,z);if(!r)return base;const bank=r.distance-r.width;return mix(r.height-.55,base,smooth((bank+.05)/2.8));}
+export function riverBedRaw(x,z,raw){const r=riverProfile(x,z);if(!r)return raw;const bank=r.distance-r.width;return mix(r.height-.55,raw,smooth((bank+.04)/1.35));}
 export function waterSurfaceRaw(x,z){const r=riverProfile(x,z);return r&&r.distance<=r.width+.18?r.height:null;}
 export function riverContains(x,z){const r=riverProfile(x,z);return !!r&&r.distance<=r.width;}
 export function installSummitTerrain(w){
@@ -33,11 +34,12 @@ export function mountainHeight(x,z,base,tile){
  let h=base;
  if(x>=-35&&x<=5&&z>=43&&z<=73){
   const ridge=42*Math.exp(-(((x+19)/9)**2+((z-53)/9)**2));
-  h=Math.max(base,ridge+8);
+  const edge=Math.min(x+35,5-x,z-43,73-z);h=mix(base,Math.max(base,ridge+8),smooth(edge/5));
   const profiles=[profile(crossRoad,x,z),profile(northRoad,x,z),profile(approach,x,z),trailProfile(x,z)];
   for(const r of profiles){const weight=1-smooth((r.distance-1.04)/2.9);h=mix(h,r.height,weight);}
-  const summit=Math.hypot(x+17,z-53);h=mix(h,42,1-smooth((summit-1.4)/2.2));
+  const summit=Math.hypot(x+17,z-53);h=mix(h,42,1-smooth((summit-1.15)/1.6));
  }
+ const trail=trailProfile(x,z);if(trail.distance<1.25)h=mix(trail.height,h,smooth((trail.distance-.85)/.40));
  return waterfallProfile(x,z,h);
 }
 export function flatEstateHeight(x,z,h,bounds){
