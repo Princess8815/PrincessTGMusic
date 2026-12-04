@@ -1,50 +1,82 @@
 // Fixed one-way escape ladders. Coordinates are continuous global tiles.
-export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:41.65,z:39.0,topX:38.5,topZ:40.5,label:"Climb escape ladder"})];
-const dryTile=(w,x,z)=>!["W","B","|","!","?","#","H","F","J","b",null,undefined].includes(w.visualTile?.(Math.floor(x),Math.floor(z))??w.tiles?.[Math.floor(z)]?.[Math.floor(x)]);
-function dry(w,x,z){
- if(!dryTile(w,x,z))return false;
- const s=w.waterModel?.sample(x,z);return !(s?.edge>=0);
+// The climbable face is west of the dry Willowfin riverbank. The landing
+// is on the existing road, not the sloping grass immediately at the lip.
+export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:40.5,topX:39.55,topZ:40.5,landingX:38.5,landingZ:40.5,range:2.65,label:"Climb escape ladder"})];
+const blocked=new Set(["W","B","|","!","?","#","H","F","J","b",null,undefined]);
+const dryTile=(w,x,z)=>!blocked.has(w.visualTile?.(Math.floor(x),Math.floor(z))??w.tiles?.[Math.floor(z)]?.[Math.floor(x)]);
+const dry=(w,x,z)=>dryTile(w,x,z)&&!(w.waterModel?.sample(x,z)?.edge>=0);
+function segmentClear(w,ax,az,bx,bz,access,leaveWetEdge=false){
+ const t=w.tileSize,len=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(len/.08));
+ let onDry=false;
+ for(let i=0;i<=n;i++){
+  const f=i/n,x=ax+(bx-ax)*f,z=az+(bz-az)*f;
+  if(!dryTile(w,x,z)||!access(x*t,z*t))return false;
+  if(dry(w,x,z))onDry=true;
+  else if(!leaveWetEdge||onDry||len*f>.45)return false;
+ }
+ return onDry;
 }
 export function ladderNear(w,p,access=()=>true){
- if(w.id!=="outside"||p.mount||p.jumpActive)return null;
+ if(w.id!=="outside"||p.mount||(p.jumpActive&&!(p.terrainHazard&&p.jumpVelocity<=0)))return null;
  const x=p.x/w.tileSize,z=p.y/w.tileSize;
  for(const l of ESCAPE_LADDERS){
-  if(Math.hypot(x-l.x,z-l.z)>1.65)continue;
-  // Reach only the bottom of the ladder from its own dry bank.
-  let clear=true;
-  for(let i=0;i<=10;i++){const a=x+(l.x-x)*i/10,b=z+(l.z-z)*i/10;
-   if(!dry(w,a,b)||!access(a*w.tileSize,b*w.tileSize)){clear=false;break;}
-  }
-  if(clear)return l;
+  // Only the low side of the face can activate it, including both reported
+  // trap tiles and the narrow shoreline between them. No remote climb.
+  if(x<l.x-.18||Math.hypot(x-l.x,z-l.z)>l.range)continue;
+  if(segmentClear(w,x,z,l.x,l.z,access,true))return l;
  }
  return null;
 }
 export function ladderDestination(w,p,l,occupy,access,height,grade){
  if(ladderNear(w,p,access)!==l)return null;
- const t=w.tileSize,x=l.topX*t,y=l.topZ*t;
- if(!dry(w,l.topX,l.topZ)||!occupy(x,y)||!access(x,y)||grade(l.topX,l.topZ)>.65)return null;
- // Verify the actual span never crosses water or a restricted boundary.
- for(let i=0;i<=24;i++){const a=l.x+(l.topX-l.x)*i/24,b=l.z+(l.topZ-l.z)*i/24;
-  if(!dry(w,a,b)||!access(a*t,b*t))return null;
- }
- // Existing dry road must have an onward walkable exit.
- if(![-.5,.5].some(d=>dry(w,l.topX+d,l.topZ)&&occupy(x+d*t,y)&&access(x+d*t,y)&&Math.abs(height(l.topX+d,l.topZ)-height(l.topX,l.topZ))<=.36))return null;
+ const t=w.tileSize,x=l.landingX*t,y=l.landingZ*t;
+ if(!dry(w,l.landingX,l.landingZ)||!occupy(x,y)||!access(x,y)||grade(l.landingX,l.landingZ)>.65)return null;
+ if(!segmentClear(w,l.x,l.z,l.topX,l.topZ,access)||!segmentClear(w,l.topX,l.topZ,l.landingX,l.landingZ,access))return null;
+ // Require a genuine onward route on dry, permitted ground.
+ if(![[ -.5,0],[.5,0],[0,-.5],[0,.5]].some(([dx,dz])=>dry(w,l.landingX+dx,l.landingZ+dz)&&occupy(x+dx*t,y+dz*t)&&access(x+dx*t,y+dz*t)&&grade(l.landingX+dx,l.landingZ+dz)<=.65&&Math.abs(height(l.landingX+dx,l.landingZ+dz)-height(l.landingX,l.landingZ))<=.36))return null;
  return {x,y};
 }
+export function escapeLadderProfile(l,height){
+ const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=-uz,nz=ux;
+ const surface=(t)=>Math.max(...[-.34,0,.34].map(s=>height(l.x+dx*t+nx*s,l.z+dz*t+nz*s)));
+ const foot=surface(0)+.13,crest=surface(1)+.16;
+ // Single straight flight, with enough clearance across BOTH rails to avoid
+ // buried rungs. Only lift the upper end as needed; the foot remains anchored.
+ let top=crest;
+ for(let i=1;i<=40;i++){const t=i/40;top=Math.max(top,(surface(t)+.105-foot*(1-t))/t);}
+ const rise=top-foot,point=t=>({x:l.x+dx*t,z:l.z+dz*t,y:foot+rise*t});
+ return {dx,dz,len,nx,nz,foot,top,rise,point};
+}
 export function drawEscapeLadder(add,l,height){
- const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
- const nx=-uz,nz=ux,yaw=Math.atan2(ux,uz);
- const count=Math.max(10,Math.ceil(len/.23));
- const foot=height(l.x,l.z)+.14,top=height(l.topX,l.topZ)+.11;
- const point=t=>{const x=l.x+dx*t,z=l.z+dz*t;return {x,z,y:Math.max(foot+(top-foot)*t,height(x,z)+.12)};};
- for(let i=0;i<count;i++){
-  const a=point(i/count),b=point((i+1)/count),run=len/count,rise=b.y-a.y;
-  // Match XYZ Euler order: Rx * Ry maps local Z onto the rail vector.
-  const ry=Math.atan2(b.x-a.x,Math.hypot(b.z-a.z,rise)),rx=Math.atan2(-rise,b.z-a.z);
-  for(const s of [-1,1])add("box",0x765032,(a.x+b.x)/2+nx*s*.32,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.32,.10,.12,Math.hypot(run,rise)+.025,ry,0,rx);
-  add("box",i%2?0xc09a60:0xb58a50,a.x,a.y+.04,a.z,.73,.085,.12,yaw);
+ const {dx,dz,len,nx,nz,foot,top,rise,point}=escapeLadderProfile(l,height);
+ const yaw=Math.atan2(dx,dz),ry=Math.atan2(dx,Math.hypot(dz,rise)),rx=Math.atan2(-rise,dz);
+ const wood=0x755337,step=0xa98655,metal=0x535752;
+ const a=point(0),b=point(1),length=Math.hypot(len,rise),count=Math.max(4,Math.ceil(length/.25));
+ for(const s of [-1,1]){
+  add("box",wood,(a.x+b.x)/2+nx*s*.31,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.31,.11,.13,length+.10,ry,0,rx);
+  // Steel mounting brackets extend from the rail into the cliff, not into air.
+  for(const t of [.05,.30,.55,.80,.96]){
+   const q=point(t),x=q.x+nx*s*.31,z=q.z+nz*s*.31,g=height(x,z)-.045,h=q.y-g;
+   if(h>.04)add("box",metal,x,g+h/2,z,.085,h,.085);
+   add("box",metal,x,q.y+.015,z,.15,.055,.17,yaw);
+  }
  }
- for(const s of [-1,1])add("box",0x765032,l.topX+nx*s*.32,top+.34,l.topZ+nz*s*.32,.09,.68,.09);
- // Small golden marker at the foot, visible against shaded rock.
- add("box",0xa47a3c,l.x,foot+.30,l.z,.80,.17,.10,yaw);
+ for(let i=0;i<=count;i++){const q=point(i/count);add("box",step,q.x,q.y+.035,q.z,.72,.085,.13,yaw);}
+ // Footing and a small upper landing with posts anchored to the existing road.
+ add("box",wood,l.x,foot-.075,l.z,.87,.15,.36,yaw);
+ const deckX=l.topX+(l.landingX-l.topX)*.22,deckZ=l.topZ+(l.landingZ-l.topZ)*.22;
+ const deckY=top+.015;
+ add("box",wood,deckX,deckY-.07,deckZ,.86,.14,.52,yaw);
+ for(const s of [-1,1]){
+  const x=deckX+nx*s*.38,z=deckZ+nz*s*.38,g=height(x,z)-.06;
+  if(deckY>g)add("box",wood,x,(g+deckY)/2,z,.13,deckY-g,.13);
+  add("box",wood,l.topX+nx*s*.31,top+.32,l.topZ+nz*s*.31,.11,.67,.11);
+ }
+ const endX=l.topX+(l.landingX-l.topX)*.58,endZ=l.topZ+(l.landingZ-l.topZ)*.58;
+ const road=height(endX,endZ)+.055;
+ const steps=Math.max(1,Math.ceil(Math.max(0,deckY-road)/.18));
+ for(let i=1;i<=steps;i++){
+  const t=i/steps,x=deckX+(endX-deckX)*t,z=deckZ+(endZ-deckZ)*t,y=deckY+(road-deckY)*t,g=height(x,z)-.025;
+  if(y>g)add("box",step,x,(y+g)/2,z,.78,y-g,.22,yaw);
+ }
 }
