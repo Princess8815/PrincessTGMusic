@@ -38,3 +38,5 @@
 body.touch-rpg .game-bottom .equipment-bar #selected-item{font-size:10px;margin:0}
 
 #mobile-sprint[aria-pressed="true"]{border-color:#ffe078;background:#6d6536;color:#fff3cc}body.touch-rpg #rpg-jump{display:none}
+
+#rpg-damage-feedback[hidden]{display:none!important}#rpg-damage-feedback{position:fixed;inset:0;z-index:50;pointer-events:none;box-shadow:inset 0 0 80px 20px #d91a2599,inset 0 0 16px 4px #ff475bba;background:#e9182810}#rpg-damage-feedback span{position:absolute;left:50%;top:44%;transform:translate(-50%,calc(-1 * var(--damage-rise,0px)));font:bold clamp(25px,4vw,48px) system-ui;color:#ff666d;text-shadow:0 2px 3px #23080b,-1px -1px 0 #fff0e0,1px 1px 0 #fff0e0;white-space:nowrap}

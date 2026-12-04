@@ -1,4 +1,5 @@
-import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER} from "./player-motion.js";
+import {recoverySearch,recoveryTick,RECOVERY_COOLDOWN} from "./terrain-recovery.js";
+import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall} from "./player-motion.js";
 import {groundHeight,slopeAt} from "./landscape-3d.js";
 import {slopeMotion,uphillAllowed} from "./slope-physics.js";
 import { centerOf,canOccupy,terrainAt,tileAt } from "./world.js";
@@ -20,10 +21,26 @@ export function movePlayer(player,world,keys,dt) {
   const sprint=keys.has("sprint")&&length>0&&!motion.sliding&&!player.mount&&!player.jumpActive&&player.stats.stamina>0;
   const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,terrainAt(world,player.x,player.y).speed)*Math.min(dt,.05);
   dx=motion.dx*distance;dy=motion.dy*distance;
-  const oldX=player.x,oldY=player.y;
+  const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius);
   const waterAt=(x,y)=>[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));
   const allowed=(x,y)=>areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!player.jumpActive})&&(!outdoor||uphillAllowed(ground,player.x,player.y,x,y,t)||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
   // Prefer the complete downhill vector, then slide along solid obstacles.
   if((dx||dy)&&allowed(player.x+dx,player.y+dy)){player.x+=dx;player.y+=dy;}else{if(dx&&allowed(player.x+dx,player.y))player.x+=dx;if(dy&&allowed(player.x,player.y+dy))player.y+=dy;}
-  player.moving=player.x!==oldX||player.y!==oldY;player.elevation=height(player.x,player.y);if(player.moving){player.sprinting=sprint;if(sprint)spendSprint(player,Math.min(dt,.05));player.walkTime+=dt*(sprint?1.55:1);}if(player.jumpActive){if(!waterAt(player.x,player.y)&&canOccupy(world,player.x,player.y,player.radius))player.jumpSafe={x:player.x,y:player.y};const groundY=ground(player.x/t,player.y/t),water=waterAt(player.x,player.y),surface=water?world.waterSurfaceRaw?.(player.x/t-.5,player.y/t-.5):null,landing=Number.isFinite(surface)?Math.max(groundY,surface*.44):groundY;if(advanceJump(player,Math.min(dt,.05),landing)){landJump(player,water);player.elevation=height(player.x,player.y);}}player.motionX=player.x;player.motionY=player.y;
+  player.moving=player.x!==oldX||player.y!==oldY;
+  if(outdoor&&!player.jumpActive&&wasValid&&player.moving&&slopeAt(ground,oldX/t,oldY/t).grade<.55)player.recoveryAnchor={scene:world,point:{x:oldX,y:oldY}};
+  if(outdoor&&!player.jumpActive&&player.moving&&oldGround-ground(player.x/t,player.y/t)>.23)beginFall(player,world,oldGround);player.elevation=height(player.x,player.y);if(player.moving){player.sprinting=sprint;if(sprint)spendSprint(player,Math.min(dt,.05));player.walkTime+=dt*(sprint?1.55:1);}if(player.jumpActive){if(!waterAt(player.x,player.y)&&canOccupy(world,player.x,player.y,player.radius))player.jumpSafe={x:player.x,y:player.y};const groundY=ground(player.x/t,player.y/t),water=waterAt(player.x,player.y),surface=water?world.waterSurfaceRaw?.(player.x/t-.5,player.y/t-.5):null,landing=Number.isFinite(surface)?Math.max(groundY,surface*.44):groundY;if(advanceJump(player,Math.min(dt,.05),landing)){landJump(player,water);player.elevation=height(player.x,player.y);}}player.motionX=player.x;player.motionY=player.y;
+  const invalid=!areaAccess(world,player,player.x,player.y,player.radius)||!canOccupy(world,player.x,player.y,player.radius);
+  player.needsRecovery=outdoor&&recoveryTick(player,Math.min(dt,.05),length>0||player.sliding,invalid,player.moving);
+}
+export function recoverTerrainPlayer(player,world,now){
+ if(world.id!=="outside"||player.jumpActive||player.mount||now<(player.recoveryAfter??0))return {status:"unavailable"};
+ player.recoveryAfter=now+RECOVERY_COOLDOWN*1000;player.trappedTime=0;
+ const t=world.tileSize,origin={x:player.x,y:player.y},ground=(x,y)=>groundHeight(world,x/t,y/t);
+ const access=(x,y)=>areaAccess(world,player,x,y,player.radius)&&[-player.radius,player.radius].every(a=>[-player.radius,player.radius].every(b=>!world.accessTile||world.accessTile(Math.floor((x+a)/t),Math.floor((y+b)/t),player)));
+ const occupy=(x,y)=>access(x,y)&&canOccupy(world,x,y,player.radius);
+ const originTile=[Math.floor(origin.x/t),Math.floor(origin.y/t)];
+ const barrier=(x,y)=>{if(!access(x,y))return true;for(const a of [-player.radius,player.radius])for(const b of [-player.radius,player.radius]){const tx=Math.floor((x+a)/t),ty=Math.floor((y+b)/t),tile=tileAt(world,x+a,y+b);if(["W","|","!","#","H","F","J","b","?"].includes(tile))return true;if(world.buildings?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.width??1)&&ty<o.y+(o.height??1)))return true;if(world.estateObjects?.some(o=>tx>=o.x&&ty>=o.y&&tx<o.x+(o.w??1)&&ty<o.y+(o.h??1)))return true;if(terrainAt(world,x+a,y+b).solid&&tile!=="^"&&(tx!==originTile[0]||ty!==originTile[1]))return true;}return false;};
+ const result=recoverySearch(origin,{tileSize:t,occupy,grade:(x,y)=>slopeAt((a,b)=>groundHeight(world,a,b),x/t,y/t).grade,height:ground,barrier,prior:player.recoveryAnchor?.scene===world?player.recoveryAnchor.point:null});
+ if(result.status==="recovered"){Object.assign(player,result.point);resetJump(player);player.recoveryAnchor=null;player.needsRecovery=false;player.moving=false;player.sliding=false;player.motionX=player.x;player.motionY=player.y;}
+ return result;
 }
