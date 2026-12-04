@@ -32,3 +32,7 @@
 
 #rpg-construction-remaining{box-sizing:border-box;background:#173a3ef0;border:1px solid #e2c38b;border-radius:9px;padding:9px 12px;color:#fff1ce;display:grid;gap:4px;font:500 .79rem system-ui;pointer-events:none}#rpg-construction-remaining[hidden]{display:none!important}#rpg-construction-remaining strong{color:#ffe0a1;font-size:.9rem}#rpg-construction-remaining progress{width:100%;height:6px;accent-color:#b9d591}#rpg-construction-remaining ul{padding:0;margin:1px 0;list-style:none;display:grid;gap:2px}#rpg-construction-remaining li{display:flex;justify-content:space-between;gap:8px}#rpg-construction-remaining li b{font-variant-numeric:tabular-nums}#rpg-construction-remaining small{color:#c7dcd3;font-size:.69rem}
 @media(max-height:600px){#rpg-construction-remaining{padding:5px 8px;gap:2px;font-size:.67rem}#rpg-construction-remaining strong{font-size:.75rem}}
+
+/* Keep selected inventory name immediately below the ten hotbar slots, not in the tool controls. */
+.game-bottom .equipment-bar #selected-item{grid-column:2;grid-row:2;margin:2px 0 0;min-height:1.2em;text-align:center;font-size:clamp(11px,1.2vw,15px);font-weight:700;color:#fff4d9;text-shadow:0 1px 3px #142626,0 0 5px #142626;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+body.touch-rpg .game-bottom .equipment-bar #selected-item{font-size:10px;margin:0}
