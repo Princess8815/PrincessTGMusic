@@ -155,6 +155,7 @@ export class ExpeditionWindow{
   // lodestones are maintained only for the active neighboring areas.
   this.mineLayouts=MINE_SITES.map((site,index)=>{const l=LODESTONES.find(l=>l.x===site.x&&l.y===site.y);if(!l)return null;const p=globalLodestone(l);let point=null;for(let d=2;d<=9&&!point;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=Math.floor(p.x)+dx,y=Math.floor(p.y)+dy;if(["G","L","@","~","%","P"].includes(this.baseTile(x,y))){point={x,y};break;}}if(!point)return null;const floors=index<2?[site.ores]:[site.ores.slice(0,2),site.ores.slice(2)];if(index===4)floors.splice(0,floors.length,...site.ores.map(o=>[o]));return undergroundMine(w,{...site,floors},point.x,point.y);}).filter(Boolean);
   w.mineSites=[...(w.mineSites??[]),...this.mineLayouts];
+  w.assetGeneration={objects:w.objects.map(o=>({...o})),portals:w.portals.map(p=>({...p})),mines:w.mineSites.map(m=>({x:m.x,y:m.y}))};
   for(const m of this.mineLayouts)for(const id of m.ids)initializeRocks(w.interiors[id],w.rockTypes);
   this.updateWindow(player);
  }
@@ -169,7 +170,7 @@ export class ExpeditionWindow{
   // Stable global tile center, identical whether the atlas chunk is loaded or not.
   return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),this.player);
  }
- mineAt(x,y){return (this.world.portals.some(p=>!p.devWall&&p.label?.includes("Gilded Grove Mine"))&&groveMineClearance(x,y))||(this.world.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
+ mineAt(x,y){const w=this.world;return groveMineClearance(x,y)||(w.assetGeneration?.mines??w.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1)||(w.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
  treeTile(x,y){const override=assetResourceTile(this.world,x,y,"tree");if(override!==undefined)return override;if(assetBuildingAt(this.world,x,y))return null;if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
   const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
   const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
@@ -188,7 +189,7 @@ export class ExpeditionWindow{
   if(w.trees?.has(farmKey(x,y))||this.treeTile(x,y))return null;
   if(LODESTONES.some(l=>l.x===a.x&&l.y===a.y&&Math.hypot(x-globalLodestone(l).x,y-globalLodestone(l).y)<4))return null;
   if(w.tiles[y]?.[x]!==undefined){
-   if(w.buildings.some(b=>x>=b.x-1&&x<b.x+b.width+1&&y>=b.y-1&&y<b.y+b.height+1)||w.objects.some(o=>!o.monsterLoot&&!o.streamedLodestone&&!o.collected&&!o.id?.startsWith("rock-drop-")&&!o.id?.startsWith("tree-drop-")&&o.type!=="npc"&&o.type!=="fire"&&Math.abs(o.x-x)<=1&&Math.abs(o.y-y)<=1)||w.portals.some(p=>Math.hypot(p.x-x,p.y-y)<2))return null;
+   if((w.assetTerrainBuildings??w.buildings).some(b=>x>=b.x-1&&x<b.x+b.width+1&&y>=b.y-1&&y<b.y+b.height+1)||(w.assetGeneration?.objects??w.objects).some(o=>!o.monsterLoot&&!o.streamedLodestone&&!o.collected&&!o.id?.startsWith("rock-drop-")&&!o.id?.startsWith("tree-drop-")&&o.type!=="npc"&&o.type!=="fire"&&Math.abs(o.x-x)<=1&&Math.abs(o.y-y)<=1)||(w.assetGeneration?.portals??w.portals).some(p=>Math.hypot(p.x-x,p.y-y)<2))return null;
   }
   if(dirs.some(([dx,dy])=>["P","B","|","?","!"].includes(this.baseTile(x+dx,y+dy))))return null;
   // Stable coordinate hash: never reroll when a chunk unloads.
