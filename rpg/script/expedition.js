@@ -1,3 +1,4 @@
+import {slimeApproachOffset} from "./dungeon-approach.js";
 import {heightField,boundaryTerrain} from "./elevation.js";
 import {estateArea,farmKey} from "./farm-land.js";
 import {cityTile} from "./northern-city.js";
@@ -126,7 +127,7 @@ export class ExpeditionWindow{
  attach(player){
   const w=this.world;this.player=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamGroundTile=(x,y)=>this.baseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
-  const heights=new Map();w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();heights.set(k,elevationAtGlobal(x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
+  const heights=new Map(),slimeEntrance=w.portals.find(p=>p.target==="slime-dungeon");w.elevationAt=(x,y)=>{const k=x+","+y;if(!heights.has(k)){if(heights.size>60000)heights.clear();heights.set(k,elevationAtGlobal(x,y)+slimeApproachOffset(slimeEntrance,x,y));}return heights.get(k);};w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a||a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
   // Original objects remain saved in their existing coordinate space. Generated
