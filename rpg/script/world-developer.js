@@ -111,7 +111,7 @@ export class WorldDeveloper{
  controller(now,dt,edge,down,x,y,cx,cy){
   if(!this.active)return false;const g=this.g;
   if(this.busy){this.pad=null;return true;}if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
-  if(edge(13)){this.toggleMenu();}if(!this.menuLocked&&(edge(10)||(edge(8)&&!down[9]))){this.back();this.pad={x,y,up:false,down:false};return true;}
+  if(edge(13)){this.toggleMenu();}if(down[13])y=0;if(!this.menuLocked&&(edge(10)||(edge(8)&&!down[9]))){this.back();this.pad={x,y,up:false,down:false};return true;}
   if(edge(12)){this.configure();this.pad=null;return true;}if(down[12])y=0;if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
   if(edge(11))this.rotate();if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.beginStroke("controller");if(!down[6])this.endStroke("controller");
   if(edge(9)){if(down[8])void this.publish();else void this.exit();}
