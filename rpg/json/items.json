@@ -5137,5 +5137,6 @@
     "category": "Material",
     "icon": "🦴",
     "maxStack": 99
-  }
+  },
+  "ash": {"name":"Ash","icon":"🩶","category":"Material","source":"Burned-out campfires","status":"Available","iconAsset":"images/items/ash.svg"}
 }
