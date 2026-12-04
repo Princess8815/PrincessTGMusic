@@ -67,7 +67,7 @@ function shoreline(w,x,z){
  let d=Infinity;for(const p of points)d=Math.min(d,Math.hypot(x-p.x,z-p.z));
  if(d>7.5)return null;
  let level=0,total=0;
- for(const p of points){const distance=Math.hypot(x-p.x,z-p.z),q=Math.max(0,1-(distance-d)/1.1);if(q){level+=p.height*q*q;total+=q*q;}}
+ for(const p of points){const distance=Math.hypot(x-p.x,z-p.z),q=Math.max(0,1-(distance-d)/2.4);if(q){level+=p.height*q*q;total+=q*q;}}
  return total?{distance:d,height:level/total}:null;
 }
 function naturalGroundHeight(world,x,z){
