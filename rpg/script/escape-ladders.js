@@ -4,7 +4,9 @@
 export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:40.5,topX:39.75,topZ:40.5,landingX:38.5,landingZ:40.5,range:2.65,label:"Climb escape ladder"}),
  // South Willowfin (5,1), west-facing coastal slope. Climb east from
  // the dry grass above the beach to the open ground north of the shops.
- Object.freeze({id:"south-willowfin-coast",x:26.5,z:47.5,topX:29.3,topZ:47.5,landingX:30.5,landingZ:47.5,range:2.25,label:"Climb escape ladder"})];
+ Object.freeze({id:"south-willowfin-coast",x:26.5,z:47.5,topX:29.3,topZ:47.5,landingX:30.5,landingZ:47.5,range:2.25,label:"Climb escape ladder"}),
+ // Gilded Grove: connect the west rim to the dry basin floor north of the pond.
+ Object.freeze({id:"gilded-grove-mine-ladder",x:79.5,z:1.5,topX:74.5,topZ:1.5,landingX:73.5,landingZ:1.5,bottomX:80.5,bottomZ:1.5,range:1.55,bidirectional:true,label:"Climb mine ladder"})];
 const blocked=new Set(["W","B","|","!","?","#","H","F","J","b",null,undefined]);
 const dryTile=(w,x,z)=>!blocked.has(w.visualTile?.(Math.floor(x),Math.floor(z))??w.tiles?.[Math.floor(z)]?.[Math.floor(x)]);
 const dry=(w,x,z)=>dryTile(w,x,z)&&!(w.waterModel?.sample(x,z)?.edge>=0);
@@ -19,10 +21,14 @@ function segmentClear(w,ax,az,bx,bz,access,leaveWetEdge=false){
  }
  return onDry;
 }
+export function ladderDescending(w,p,l){
+ return l.bidirectional===true&&Math.hypot(p.x/w.tileSize-l.landingX,p.y/w.tileSize-l.landingZ)<=1.05;
+}
 export function ladderNear(w,p,access=()=>true){
  if(w.id!=="outside"||p.mount||(p.jumpActive&&!(p.terrainHazard&&p.jumpVelocity<=0)))return null;
  const x=p.x/w.tileSize,z=p.y/w.tileSize;
  for(const l of ESCAPE_LADDERS){
+  if(ladderDescending(w,p,l)&&segmentClear(w,x,z,l.topX,l.topZ,access))return l;
   // Only the low side of the face can activate it, including both reported
   // trap tiles and the narrow shoreline between them. No remote climb.
   const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz);
@@ -34,11 +40,13 @@ export function ladderNear(w,p,access=()=>true){
 }
 export function ladderDestination(w,p,l,occupy,access,height,grade){
  if(ladderNear(w,p,access)!==l)return null;
- const t=w.tileSize,x=l.landingX*t,y=l.landingZ*t;
- if(!dry(w,l.landingX,l.landingZ)||!occupy(x,y)||!access(x,y)||grade(l.landingX,l.landingZ)>.65)return null;
+ const down=ladderDescending(w,p,l),lx=down?l.bottomX:l.landingX,lz=down?l.bottomZ:l.landingZ;
+ const t=w.tileSize,x=lx*t,y=lz*t;
+ if(!dry(w,lx,lz)||!occupy(x,y)||!access(x,y)||grade(lx,lz)>.65)return null;
+ if(down&&!segmentClear(w,l.x,l.z,lx,lz,access))return null;
  if(!segmentClear(w,l.x,l.z,l.topX,l.topZ,access)||!segmentClear(w,l.topX,l.topZ,l.landingX,l.landingZ,access))return null;
  // Require a genuine onward route on dry, permitted ground.
- if(![[ -.5,0],[.5,0],[0,-.5],[0,.5]].some(([dx,dz])=>dry(w,l.landingX+dx,l.landingZ+dz)&&occupy(x+dx*t,y+dz*t)&&access(x+dx*t,y+dz*t)&&grade(l.landingX+dx,l.landingZ+dz)<=.65&&Math.abs(height(l.landingX+dx,l.landingZ+dz)-height(l.landingX,l.landingZ))<=.36))return null;
+ if(![[ -.5,0],[.5,0],[0,-.5],[0,.5]].some(([dx,dz])=>dry(w,lx+dx,lz+dz)&&occupy(x+dx*t,y+dz*t)&&access(x+dx*t,y+dz*t)&&grade(lx+dx,lz+dz)<=.65&&Math.abs(height(lx+dx,lz+dz)-height(lx,lz))<=.36))return null;
  return {x,y};
 }
 export function escapeLadderProfile(l,height){
