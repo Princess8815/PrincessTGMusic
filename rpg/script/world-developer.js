@@ -12,7 +12,7 @@ export const flightHeight=(height,ground)=>clamp(height,ground+.12,ground+MAX_FL
 export const flightPitch=(pitch,clearance)=>clamp(pitch,-Math.PI/2+.001,-Math.atan2(Math.max(0,clearance)+1.05,12));
 export class WorldDeveloper{
  constructor(g){
-  this.g=g;this.allowed=false;this.active=false;this.busy=false;this.fly=false;this.lastA=-Infinity;this.keys=new Set();this.index=0;this.category=0;this.browseCategories=true;
+  this.g=g;this.allowed=false;this.active=false;this.busy=false;this.fly=false;this.lastA=-Infinity;this.keys=new Set();this.index=0;this.category=0;this.browseCategories=true;this.menuLocked=false;
   this.toggle=button("Developer mode (F8)",()=>void this.switch());this.toggle.hidden=true;document.getElementById("game-options").after(this.toggle);
   this.panel=document.createElement("section");this.panel.hidden=true;this.panel.style.cssText="position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(94%,960px);z-index:40;background:#132e33ee;border:1px solid #d7c79b;border-radius:9px;padding:10px;color:#fff0ce;text-align:center;font:14px system-ui;box-sizing:border-box";
   this.status=document.createElement("div");this.status.setAttribute("role","status");this.status.style.marginBottom="7px";
@@ -23,7 +23,12 @@ export class WorldDeveloper{
   this.categoryBar.addEventListener("wheel",e=>{e.preventDefault();this.back();this.cycle(e.deltaY>0?1:-1);},{passive:false});
   this.bar.addEventListener("wheel",e=>{e.preventDefault();if(this.browseCategories)this.select();this.cycle(e.deltaY>0?1:-1);},{passive:false});
   this.actions=document.createElement("div");this.actions.style.cssText="display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:6px";
-  this.actions.append(button("Pick / cancel",()=>this.pick()),button("Place",()=>this.place()),button("Remove",()=>this.remove()),button("Rotate 90°",()=>this.rotate()),button("Edit sign / membership lock (C)",()=>this.configure()),button("Fly",()=>this.toggleFlight()),button("↑",()=>this.nudge(2)),button("↓",()=>this.nudge(-2)),button("Categories",()=>this.back()),button("Look down",()=>this.lookDown()),button("Publish layout",()=>void this.publish()),button("Discard / exit",()=>this.discard()),button("Exit",()=>void this.exit()));
+  this.menuToggle=button("Hide & lock menu (M / D-pad down)",()=>this.toggleMenu());this.menuToggle.setAttribute("aria-pressed","false");
+  this.compact=document.createElement("div");this.compact.hidden=true;this.compact.style.cssText="position:absolute;right:12px;bottom:12px;z-index:40;display:none;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:5px 8px;border:1px solid #80938d;border-radius:6px;background:#132e33d9;color:#fff0ce;font:12px system-ui";
+  this.compactStatus=document.createElement("span");this.compactStatus.style.cssText="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  this.showMenu=button("Unlock menu (M / ↓)",()=>this.toggleMenu());this.showMenu.style.cssText="white-space:nowrap;padding:4px 7px";
+  this.compact.append(this.compactStatus,this.showMenu);g.screen.append(this.compact);
+  this.actions.append(this.menuToggle,button("Pick / cancel",()=>this.pick()),button("Place",()=>this.place()),button("Remove",()=>this.remove()),button("Rotate 90°",()=>this.rotate()),button("Edit sign / membership lock (C)",()=>this.configure()),button("Fly",()=>this.toggleFlight()),button("↑",()=>this.nudge(2)),button("↓",()=>this.nudge(-2)),button("Categories",()=>this.back()),button("Look down",()=>this.lookDown()),button("Publish layout",()=>void this.publish()),button("Discard / exit",()=>this.discard()),button("Exit",()=>void this.exit()));
   this.panel.append(this.status,this.topMenu,this.categoryBar,this.assetLabel,this.bar,this.actions);g.screen.append(this.panel);
   watchStaffRole(role=>{this.allowed=role===true;this.toggle.hidden=!this.allowed;if(!this.allowed&&this.active){if(role===false){g.confirmedReload=true;location.reload();}else{this.keys.clear();this.pad=null;}}});
   window.addEventListener("keyup",e=>{this.keys.delete(e.key.toLowerCase());if(e.key.toLowerCase()==="q")this.endStroke("keyboard");});
@@ -31,7 +36,7 @@ export class WorldDeveloper{
   window.addEventListener("blur",clearInput);document.addEventListener("visibilitychange",clearInput);
   // Do not allow an ordinary gameplay button or inventory dialog to act
   // while a developer avatar is flying through the world.
-  document.addEventListener("click",e=>{if((this.active||this.busy)&&!this.panel.contains(e.target)&&e.target!==this.toggle&&g.screen.contains(e.target)&&e.target.closest("button,select,input,a")){e.preventDefault();e.stopImmediatePropagation();}},true);
+  document.addEventListener("click",e=>{if((this.active||this.busy)&&!this.panel.contains(e.target)&&!this.compact.contains(e.target)&&e.target!==this.toggle&&g.screen.contains(e.target)&&e.target.closest("button,select,input,a")){e.preventDefault();e.stopImmediatePropagation();}},true);
   g.canvas.addEventListener("pointerdown",e=>{
    if(!this.active||this.busy||e.button!==0||!this.held)return;
    e.preventDefault();e.stopImmediatePropagation();this.paintPointer={id:e.pointerId,x:e.clientX,y:e.clientY};this.suppressClick=true;
@@ -41,7 +46,7 @@ export class WorldDeveloper{
    if(!e.buttons&&e.pointerType==="mouse"){this.endStroke("mouse");this.paintPointer=null;return;}
    e.preventDefault();g.renderer.yaw+=(e.clientX-a.x)*.006;g.renderer.pitch=clamp(g.renderer.pitch-(e.clientY-a.y)*.005,-Math.PI/2+.001,Math.PI/2-.001);a.x=e.clientX;a.y=e.clientY;},true);
   for(const event of ["pointerup","pointercancel","lostpointercapture"])g.canvas.addEventListener(event,e=>{if(this.paintPointer?.id!==e.pointerId)return;this.paintPointer=null;this.endStroke("mouse");},true);
-  g.canvas.addEventListener("click",e=>{if(!this.active||this.busy||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();if(this.suppressClick){this.suppressClick=false;return;}if(this.held)this.place();else if(!this.browseCategories)this.pick();},true);
+  g.canvas.addEventListener("click",e=>{if(!this.active||this.busy||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();if(this.suppressClick){this.suppressClick=false;return;}if(this.held)this.place();else if(!this.browseCategories&&!this.menuLocked)this.pick();},true);
   g.canvas.addEventListener("pointerdown",e=>{if(e.button===0&&!this.held)this.suppressClick=false;},true);
   g.canvas.addEventListener("wheel",e=>{if(!this.active)return;e.preventDefault();this.cycle(e.deltaY>0?1:-1);},{passive:false});
  }
@@ -54,16 +59,27 @@ export class WorldDeveloper{
    this.original={x:g.player.x,y:g.player.y,facing:g.player.facing,mode:g.renderer.mode};this.pad=null;this.lastA=-Infinity;
    s.stop();g.clearKeys();g.combat.clearEncounter();g.workQueue.cancel("");g.player.furniturePreview=null;
    g.player.devEditing=true;g.player.devFlying=false;this.nextPreview=0;this.nextStream=0;g.expedition.resourceCache.clear();this.active=true;this.fly=false;this.height=walkHeight(g.world,g.player.x/g.world.tileSize,g.player.y/g.world.tileSize);this.edits=[...g.worldLayout.edits];this.dirty=false;this.changedWorld=false;this.held=null;this.category=0;this.index=0;this.browseCategories=true;
-   g.renderer.setMode("first");this.panel.hidden=false;this.toggle.textContent="Exit developer mode (F8)";
+   g.renderer.setMode("first");this.setMenuLocked(false);this.toggle.textContent="Exit developer mode (F8)";
    this.hideElements=[...g.screen.querySelectorAll(".hotbar-utilities,#inventory-bar,#selected-item,#mobile-interact,#rpg-game-actions")];this.hiddenStyles=this.hideElements.map(el=>el.style.display);for(const el of this.hideElements)el.style.display="none";
    this.catalogue=assetCatalogue(g.world);this.renderBar();this.message(g.worldLayout.available?"Developer mode: no gameplay rewards or character saves.":"Shared layout unavailable: preview only. Deploy Firestore rules and reload to publish.");
   }catch(e){g.notify(e.message);}finally{this.busy=false;}
  }
- message(s){this.notice=s;this.noticeUntil=performance.now()+3000;this.status.textContent=s;}
+ setMenuLocked(locked){
+  this.menuLocked=!!locked;this.panel.hidden=!this.active||this.menuLocked;this.panel.style.display=this.panel.hidden?"none":"";
+  this.compact.hidden=!this.active||!this.menuLocked;this.compact.style.display=this.compact.hidden?"none":"flex";
+  this.menuToggle.setAttribute("aria-pressed",String(this.menuLocked));
+  this.updateCompact();
+ }
+ toggleMenu(){if(!this.active||this.busy)return;this.endStroke();this.setMenuLocked(!this.menuLocked);this.message(this.menuLocked?"Menu locked · placement and movement still enabled":"Menu unlocked");}
+ updateCompact(reason=""){
+  if(!this.menuLocked)return;const label=(this.held?.name??"No asset selected")+(this.dirty?" · Unsaved":"")+(reason?" · "+reason:"");
+  if(this.compactStatus.textContent!==label)this.compactStatus.textContent=label;this.compactStatus.title=label;
+ }
+ message(s){this.notice=s;this.noticeUntil=performance.now()+3000;this.status.textContent=s;this.updateCompact(s);}
  categories(){return this.catalogue??=assetCatalogue(this.g.world);}
  choices(){return this.categories()[this.category]?.items??[];}
  visibleIndices(){const n=this.choices().length,count=Math.min(n,10);if(!n)return [];if(n<=10)return Array.from({length:n},(_,i)=>i);const start=this.index-4;return Array.from({length:count},(_,i)=>(start+i+n)%n);}
- chooseCategory(i,open=true){if(this.busy)return;this.endStroke();const cats=this.categories();if(!cats.length)return;this.category=((i%cats.length)+cats.length)%cats.length;this.index=0;this.held=null;this.browseCategories=!open;if(open)this.select();else this.renderBar();}
+ chooseCategory(i,open=true){if(this.busy||this.menuLocked)return;this.endStroke();const cats=this.categories();if(!cats.length)return;this.category=((i%cats.length)+cats.length)%cats.length;this.index=0;this.held=null;this.browseCategories=!open;if(open)this.select();else this.renderBar();}
  renderBar(){
   const cats=this.categories(),options=this.choices();this.index=clamp(this.index,0,Math.max(0,options.length-1));
   this.categoryBar.replaceChildren(...cats.map((o,i)=>{const selected=i===this.category,b=button(o.name+" ("+o.items.length+")",()=>this.chooseCategory(i));b.setAttribute("aria-pressed",String(selected));b.style.cssText="flex:1 0 auto;padding:7px 10px;white-space:nowrap;border:1px solid "+(selected&&this.browseCategories?"#ffd879":selected?"#88d2c3":"#80938d")+";background:"+(selected?"#42665f":"#23484c")+";color:#fff0ce;border-radius:5px";return b;}));
@@ -72,10 +88,10 @@ export class WorldDeveloper{
   // Keep the active slot visible even on a narrow mobile viewport.
   const selected=this.bar.querySelector('[aria-pressed="true"]');if(selected){const left=selected.offsetLeft-this.bar.offsetLeft,right=left+selected.offsetWidth;if(left<this.bar.scrollLeft)this.bar.scrollLeft=left;else if(right>this.bar.scrollLeft+this.bar.clientWidth)this.bar.scrollLeft=right-this.bar.clientWidth;}
  }
- cycle(d){if(this.busy)return;if(this.browseCategories){this.chooseCategory(this.category+d,false);return;}const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;if(!this.held?.source)this.select();else this.renderBar();}
- select(){if(this.busy)return;this.endStroke();const item=this.choices()[this.index];this.browseCategories=false;if(!item){this.held=null;this.renderBar();return;}this.held={...item};this.nextPreview=0;this.renderBar();this.message("Selected "+item.name);}
+ cycle(d){if(this.busy||this.menuLocked)return;if(this.browseCategories){this.chooseCategory(this.category+d,false);return;}const options=this.choices();if(!options.length)return;this.index=(this.index+d+options.length)%options.length;if(!this.held?.source)this.select();else this.renderBar();}
+ select(){if(this.busy||this.menuLocked)return;this.endStroke();const item=this.choices()[this.index];this.browseCategories=false;if(!item){this.held=null;this.renderBar();return;}this.held={...item};this.nextPreview=0;this.renderBar();this.message("Selected "+item.name);}
  rotate(){if(!this.active||this.busy)return;this.endStroke();if(!this.held){this.message("Pick up or select an asset first.");return;}const a=this.held;if(a.kind==="landscape"&&opening(a.id)){this.message("Doors and gates inherit the direction of their host wall or fence.");return;}this.held=rotateAsset(a);if(a.kind==="mine"||a.kind==="portal")this.held.rotation=a.rotation==null?0:quarterTurn(a.rotation+1);this.nextPreview=0;this.message("Rotation: "+this.held.rotation*90+"°");}
- back(){if(this.busy)return;this.endStroke();this.held=null;this.browseCategories=true;this.nextPreview=0;this.renderBar();this.message("Category menu · LB / RB to browse, Y to open");}
+ back(){if(this.busy||this.menuLocked)return;this.endStroke();this.held=null;this.browseCategories=true;this.nextPreview=0;this.renderBar();this.message("Category menu · LB / RB to browse, Y to open");}
  lookDown(){if(!this.active)return;this.g.renderer.pitch=-Math.PI*.40;this.nextPreview=0;}
  toggleFlight(){if(!this.active)return;const g=this.g,w=g.world,p=g.player,t=w.tileSize;
   if(this.fly){const ground=walkHeight(w,p.x/t,p.y/t);if(!canOccupy(w,p.x,p.y,p.radius,{terrainSlopes:true})||!w.accessTile(Math.floor(p.x/t),Math.floor(p.y/t))){this.message("Land on open accessible ground first");return;}this.height=ground;p.jumpHeight=0;}
@@ -86,6 +102,7 @@ export class WorldDeveloper{
  tapA(now){if(now-this.lastA<340){this.lastA=-Infinity;this.toggleFlight();}else this.lastA=now;}
  keyboard(e){if(!this.active)return false;const k=e.key.toLowerCase();e.preventDefault();if(e.repeat)return true;
   if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift"].includes(k)){this.keys.add(k);return true;}
+  if(k==="m"){this.toggleMenu();return true;}if(this.menuLocked&&["escape","tab","r","enter","[","]"].includes(k))return true;if(this.menuLocked&&/^[0-9]$/.test(k))return true;
   if(k==="f8"){void this.exit();return true;}if(k==="escape"||k==="tab"){this.back();return true;}if(k==="h"){this.lookDown();return true;}
   if(k==="g"){this.tapA(performance.now());return true;}
   if(k==="e")this.pick();else if(k==="q"){this.keys.add(k);this.beginStroke("keyboard");}else if(k==="c")this.configure();else if(k==="delete")this.remove();else if(k==="r")this.back();else if(k==="t")this.rotate();else if(k==="enter")this.select();else if(k==="["||k==="]")this.cycle(k==="]"?1:-1);else if(/^[0-9]$/.test(k)){const n=(Number(k)+9)%10;if(this.browseCategories){if(n<this.categories().length)this.chooseCategory(n);}else{const i=this.visibleIndices()[n];if(i!==undefined){this.index=i;this.select();}}}
@@ -94,7 +111,7 @@ export class WorldDeveloper{
  controller(now,dt,edge,down,x,y,cx,cy){
   if(!this.active)return false;const g=this.g;
   if(this.busy){this.pad=null;return true;}if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
-  if(edge(10)||(edge(8)&&!down[9])){this.back();this.pad={x,y,up:false,down:false};return true;}
+  if(edge(13)){this.toggleMenu();}if(!this.menuLocked&&(edge(10)||(edge(8)&&!down[9]))){this.back();this.pad={x,y,up:false,down:false};return true;}
   if(edge(12)){this.configure();this.pad=null;return true;}if(down[12])y=0;if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
   if(edge(11))this.rotate();if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.beginStroke("controller");if(!down[6])this.endStroke("controller");
   if(edge(9)){if(down[8])void this.publish();else void this.exit();}
@@ -112,7 +129,7 @@ export class WorldDeveloper{
   }
   if(!last)return {hit:null,x:null,y:null};return {...last,hit:groundOnly?pathAssetAt(w,last.x,last.y):hit??(this.held?null:assetAt(w,last.x,last.y))};
  }
- pick(){if(!this.active||this.busy||!this.g.renderer.view)return;this.endStroke();if(this.held){this.held=null;this.nextPreview=0;this.message("Selection cancelled");return;}
+ pick(){if(!this.active||this.busy||this.menuLocked||!this.g.renderer.view)return;this.endStroke();if(this.held){this.held=null;this.nextPreview=0;this.message("Selection cancelled");return;}
   const a=this.aim().hit;if(!a){this.message("Aim at an existing asset to pick it up.");return;}this.browseCategories=false;this.held=a;this.renderBar();this.message("Holding "+a.name+"; aim at new ground and place.");
  }
  edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;
@@ -166,7 +183,7 @@ export class WorldDeveloper{
   const q=this.aim();if(this.stroke?.input==="controller"&&!g.gamepad.active)this.endStroke();if(this.stroke)this.paintStroke(q);const a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,{x:this.original.x/t,y:this.original.y/t}):"";
   const wall=(a2.kind==="mine"||a2.kind==="portal")&&this.held&&x!==null&&y!==null?mineWall(w,x,y,a2.rotation):null;
   p.devPreview=x===null||y===null?null:{x,y,w:a2.w,h:a2.h,valid:!reason,entries:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
-  if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(this.pathLayer()?" [Ground layer]":"")+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
+  if(this.menuLocked)this.updateCompact(now>(this.noticeUntil??0)?reason:this.notice);if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+a2.name+(this.pathLayer()?" [Ground layer]":"")+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / double A fly / View + Menu publish";
  }
  async publish(){if(!this.active||this.busy||!this.dirty)return;this.endStroke();this.busy=true;try{
   if(!await verifyStaff()||!this.allowed)throw Error("Staff access required");
@@ -176,6 +193,6 @@ export class WorldDeveloper{
  discard(){if(!this.active||this.busy)return;if(this.dirty&&!confirm("Discard all unpublished world edits?"))return;if(!this.changedWorld){void this.exit();return;}this.reloadSaved();}
  reloadSaved(){this.g.renderer.setMode(this.original.mode);this.g.confirmedReload=true;location.reload();}
  async exit(){if(!this.active||this.busy)return;this.endStroke();if(this.dirty){this.message("Publish changes before exiting, or use Discard / exit.");return;}if(this.changedWorld){this.reloadSaved();return;}
-  const g=this.g,p=g.player;Object.assign(p,{x:this.original.x,y:this.original.y,facing:this.original.facing,devEditing:false,devFlying:false,devPreview:null,moving:false});resetJump(p);p.jumpHeight=0;this.active=false;g.expedition.resourceCache.clear();this.fly=false;this.keys.clear();this.pad=null;this.lastA=-Infinity;this.panel.hidden=true;this.toggle.textContent="Developer mode (F8)";this.hideElements.forEach((el,i)=>el.style.display=this.hiddenStyles[i]);g.renderer.setMode(this.original.mode);g.expedition.update(g);g.combat.init();g.saves.start();g.notify("Developer mode exited. Character unchanged.");
+  const g=this.g,p=g.player;Object.assign(p,{x:this.original.x,y:this.original.y,facing:this.original.facing,devEditing:false,devFlying:false,devPreview:null,moving:false});resetJump(p);p.jumpHeight=0;this.active=false;g.expedition.resourceCache.clear();this.fly=false;this.keys.clear();this.pad=null;this.lastA=-Infinity;this.setMenuLocked(false);this.toggle.textContent="Developer mode (F8)";this.hideElements.forEach((el,i)=>el.style.display=this.hiddenStyles[i]);g.renderer.setMode(this.original.mode);g.expedition.update(g);g.combat.init();g.saves.start();g.notify("Developer mode exited. Character unchanged.");
  }
 }
