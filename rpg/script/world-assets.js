@@ -37,6 +37,7 @@ export function prepareWorldAssets(w){
   if(w.tiles[y][x]!=="H")continue;
   if(!w.buildings.some(b=>inside(x,y,footprint(b))))w.buildings.push({id:"legacy-cottage-"+x+"-"+y,type:"legacy-cottage",x,y,width:1,height:1});
  }
+ w.assetTerrainBuildings=w.buildings.map(b=>({x:b.x,y:b.y,width:b.width??1,height:b.height??1}));
  for(const b of w.buildings){
   b.assetId=buildingId(b);const f=footprint(b);
   for(let y=f.y;y<f.y+f.h;y++)for(let x=f.x;x<f.x+f.w;x++)w.assetGround.add(key(x,y));
