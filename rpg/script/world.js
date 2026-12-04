@@ -1,3 +1,4 @@
+import {installWillowfinHeadwaters} from "./willowfin-headwaters.js";
 import {preserveCrossingWater} from "./willowfin-crossing.js";
 import {naturalRadius,overlapsNatural,naturalExit} from "./natural-collision.js";
 import {interactionScore} from "./interaction-reach.js";
@@ -171,6 +172,7 @@ export async function loadWorld({placements=true}={}) {
   addNorthernCity(world);
   relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
   addCombatGrounds(world);
+  installWillowfinHeadwaters(world);
   world.resourceOriginal.tiles=[...world.tiles];
   return world;
 }
