@@ -35,6 +35,7 @@ export const REEF_CLUES=Object.freeze({
  pebble:"Between the written word and the world beyond, I guard the crossing.",
  nori:"Approach a locked gate without a name, and a little lantern may light your way.",
  shelly:"Where melodies have price tags, a little traveler needs no fare.",
+ bowlotl:"I crossed a polished path. Something round was heading my way.",
  tide:"ty for the support"
 });
 export function reefClue(id){return REEF_CLUES[id]||"???";}
