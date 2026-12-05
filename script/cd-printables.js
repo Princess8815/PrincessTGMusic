@@ -2,7 +2,7 @@ import {auth,db,usingLocalFirebaseEmulators} from "./firebase.js";
 import {watchOwnerRole} from "./staff-auth.js";
 import {isActiveOwner} from "./owner-access.js";
 import {loadAllSongs} from "./song-data.js";
-import {songAlbums,albumKey} from "./song-albums.js";
+import {songAlbums,albumKey,firestoreAlbumDirectory} from "./song-albums.js";
 import {collection,getDocsFromServer,doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 const $=id=>document.getElementById(id);
 const key=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -169,7 +169,9 @@ async function render(){
  const a=albums[Number($("album").value)];
  if(!allowed||!a)return;
  try{
-  const first=frontOverride?await firstArtwork(frontOverride):await firstArtwork(a.coverUrl,a.front);
+  const slug=String(a.name).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  const extensions=["png","jpg","jpeg","webp"];
+  const first=frontOverride?await firstArtwork(frontOverride):await firstArtwork(a.coverUrl,a.front,...extensions.map(ext=>imageRoot+slug+"."+ext),...extensions.map(ext=>root+slug+"-front."+ext));
   if(!first)throw Error("No front artwork could load. Choose a local image.");
   const pages=[{img:first,back:false}];
   let reverse=null;
@@ -177,15 +179,15 @@ async function render(){
    reverse=await firstArtwork(backOverride);
    if(!reverse)throw Error("Custom back artwork could not load.");
   }else if(!frontOverride){
-   reverse=await firstArtwork(a.backCoverUrl,a.back,a.backImageUrl);
+   reverse=await firstArtwork(a.backCoverUrl,a.backImageUrl,a.back);
+   if(!reverse&&!a.illustration)reverse=await firstArtwork(...extensions.map(ext=>root+slug+"-back."+ext));
   }
   if(!reverse){
-   if(!a.illustration)throw Error("Custom reverse artwork is missing for this album.");
-   const art=await firstArtwork(root+a.illustration);
-   if(!art)throw Error("The reverse illustration could not load from assets/cd-printables/ or images/. Choose a custom back image.");
+   const illustration=a.illustration?await firstArtwork(root+a.illustration):null;
+   const art=illustration||first;
    const tracks=orderedTracks(a);
    if(a.name==="7 Songs in 7 Days"&&tracks.length!==7)throw Error("The seven-song album needs its actual seven tracks assigned in the catalog before printing.");
-   reverse=generatedBack(a,art,tracks);reverse.classList.add("illustrated");
+   reverse=generatedBack(a,art,tracks);if(illustration)reverse.classList.add("illustrated");
    if(!Array.isArray(a.trackOrder)||!a.trackOrder.length)$("warning").textContent="No saved album track order; using the CD Burning Studio alphabetical fallback.";
   }
   pages.push({img:reverse,back:true});
@@ -202,13 +204,22 @@ watchOwnerRole(async ok=>{
  const g=++generation;allowed=false;++renderVersion;$("options").hidden=true;$("sheets").hidden=true;$("print").disabled=true;
  if(ok!==true){$("status").textContent=ok===null?"Checking owner…":"Owner access required.";return;}
  try{
-  await owner();const [snap,loadedSongs]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true})]);if(g!==generation)return;songs=loadedSongs;
-  const map=new Map(snap.docs.map(d=>d.data()).filter(a=>a.name).map(a=>[key(a.name),a]));
-  for(const a of illustratedAlbums){const k=key(a.name),existing=map.get(k);map.set(k,{...a,...existing,illustration:a.illustration,front:a.front});}
-  for(const a of special){const k=key(a.name);map.set(k,{...map.get(k),...a});}
-  const approved=new Set([...illustratedAlbums,...special].map(a=>key(a.name)));
-  albums=[...map.values()].filter(a=>(a.coverUrl&&a.backCoverUrl)||(approved.has(key(a.name))&&(key(a.name)==="7songsin7days"||orderedTracks(a).length>=12))).sort((a,b)=>a.name.localeCompare(b.name));
+  await owner();
+  const [enums,snap,loadedSongs]=await Promise.all([
+   getDocFromServer(doc(db,"enums","albums")),
+   getDocsFromServer(collection(db,"albums")),
+   loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true})
+  ]);
+  if(g!==generation)return;songs=loadedSongs;
+  const names=enums.exists()?enums.data().values:[];
+  const directory=firestoreAlbumDirectory(names,snap.docs.map(d=>({...d.data(),id:d.id})));
+  // Legacy art is only a fallback for albums that exist in Firestore.
+  const legacy=new Map();
+  for(const a of [...illustratedAlbums,...special]){
+   const k=key(a.name);legacy.set(k,{...legacy.get(k),...a});
+  }
+  albums=directory.map(a=>({...legacy.get(key(a.name)),...a}));
   $("album").replaceChildren(new Option("Choose album","-1"),...albums.map((a,i)=>new Option(a.name,String(i))));
-  allowed=true;$("options").hidden=false;$("status").textContent="Choose an album.";
+  allowed=true;$("options").hidden=false;$("status").textContent=albums.length?"Choose an album. ("+albums.length+" in Firestore)":"No albums found in Firestore.";
  }catch(e){$("status").textContent=e.message;}
 });
