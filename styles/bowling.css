@@ -147,3 +147,17 @@ html.bw-fullscreen-active,html.bw-fullscreen-active body{overflow:hidden!importa
  #bw-announcement[data-kind="strike"]::before,#bw-announcement[data-kind="strike"]::after,
  #bw-announcement[data-kind="spare"]::before,#bw-announcement[data-kind="spare"]::after{animation:none}
 }
+
+/* League standings are accessible in fullscreen without obscuring the lane. */
+.bw-league-dialog{width:min(1040px,94vw);max-width:94vw}
+.bw-main .bw-league-table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+.bw-main .bw-league-table th,.bw-main .bw-league-table td{padding:7px 9px;border-bottom:1px solid var(--ptg-border,#85819a55);white-space:nowrap;text-align:right}
+.bw-main .bw-league-table th:nth-child(2),.bw-main .bw-league-table td:nth-child(2),.bw-main .bw-league-table th:last-child,.bw-main .bw-league-table td:last-child{text-align:left}
+.bw-main .bw-league-table tr.bw-league-you{background:#9474ed33;font-weight:700}
+.bw-main .bw-league-table tr.bw-league-cutoff td{border-bottom:2px solid #b6a1ec}
+#bw-result-league{border-top:1px solid var(--ptg-border,#85819a55);padding-top:10px;margin:10px 0}
+#bw-result-league h3{margin:0 0 6px}
+#bw-reset-average-wrap{border:1px solid var(--ptg-border,#85819a55);border-radius:10px;padding:10px;margin:10px 0}
+#bw-reset-average-info,#bw-series-info{font-size:.86rem;opacity:.9;margin:5px 0}
+.bw-main .bw-ball-price{font-weight:700;color:var(--ptg-text,#fff);padding:4px 7px!important;border-radius:6px;background:#9c81e625;white-space:nowrap;align-self:flex-start;font-variant-numeric:tabular-nums}
+#bw-ball-wallet{font-weight:700}
