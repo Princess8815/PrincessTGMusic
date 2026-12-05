@@ -47,15 +47,18 @@
 .volume-front img{width:100%;height:100%;object-fit:contain;display:block}
 .volume-front .volume-tag{position:absolute;right:3mm;top:13mm;max-width:75%;padding:2mm 3mm;border:.3mm solid #fff;border-radius:1mm;background:#141126eb;color:#fff;text-align:right;font-size:3.8mm;font-weight:800;overflow-wrap:anywhere;box-shadow:0 1mm 3mm #0008}
 .back-content .volume-subtitle{font-size:3.3mm;line-height:1.15;font-weight:700;margin:0 0 1mm;overflow-wrap:anywhere}
-.generated-back.themed{background:var(--base);color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-.themed .back-art,.themed .back-shade{display:none}
-.themed .theme-decoration{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:var(--accent);background:radial-gradient(ellipse at 90% 8%,var(--secondary),transparent 42%),radial-gradient(ellipse at 4% 96%,var(--accent),transparent 38%),var(--base)}
-.themed .back-content{inset:4mm;padding:4mm;border:.4mm solid var(--accent);box-shadow:inset 0 0 2mm var(--secondary);background:linear-gradient(150deg,transparent 0%,#0002 40%,#0004 100%)}
-.themed .back-content header{background:var(--base);border-bottom:.3mm solid var(--accent);padding:1.5mm 2mm}
-.themed .back-content header small{color:var(--gold)}
-.themed .back-content h2{color:var(--gold);font-family:Georgia,serif}
-.themed .back-content header p{color:var(--accent)}
-.themed .back-content .volume-subtitle{color:#fff}
-.themed .back-tracks{background:var(--base);border:.25mm solid var(--secondary);border-radius:1mm;padding:2mm 3mm}
-.themed .track-number{color:var(--gold)}
-.themed .back-content footer{background:var(--base);color:var(--gold);border-top:.25mm solid var(--accent);padding:1.3mm}
+
+/* Photo-based backs follow the existing Seven Songs insert: full-color art,
+   rounded translucent title/track/credit panels, and sharp live type. */
+.illustrated .back-content{inset:4mm;gap:2mm;display:flex;flex-direction:column}
+.illustrated .back-content header{padding:3mm 3mm 2.5mm;background:rgba(255,255,255,.86);border-radius:2mm}
+.illustrated .back-content header small{font-size:2.6mm;letter-spacing:.65mm;font-weight:900}
+.illustrated .back-content h2{font-size:4.8mm;line-height:1.1;margin:.8mm 0;max-height:15mm;font-weight:800}
+.illustrated .back-content header p{font-size:4.2mm;font-weight:850;margin:0}
+.illustrated .back-content header .volume-subtitle{font-size:3.1mm;margin-top:1mm}
+.illustrated .back-tracks{width:65%;flex:1 1 0;min-height:0;background:rgba(255,255,255,.84);padding:2.5mm;border-radius:2mm}
+.illustrated .back-tracks li{margin-bottom:.85mm}
+.illustrated .back-content footer{font-size:2.05mm;max-width:100%;overflow-wrap:anywhere}
+.front-derived .back-art{object-fit:cover;object-position:var(--art-position,50% 35%);transform:scale(1.25);transform-origin:var(--art-position,50% 35%);opacity:1}
+.front-derived.tracks-right .back-tracks{align-self:flex-end}
+.illustrated.wide-tracks .back-tracks{width:100%;align-self:stretch;background:rgba(255,255,255,.88)}
