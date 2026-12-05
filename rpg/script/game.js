@@ -340,7 +340,7 @@ export class VillageGame {
     this.notify(lostDungeon?"Dungeon run lost. All newly collected dungeon loot is gone; your original belongings are safe.":reason==="death"?"You were defeated and woke at 6 AM. Your items are safe.":reason==="sleep"?"Good morning! Health and stamina fully restored.":reason==="exhaustion"?"You ran out of stamina and passed out. Woke at 6 AM with "+this.player.stats.stamina+" stamina.":"You passed out at 2 AM. Woke at 6 AM with "+this.player.stats.stamina+" stamina.");
     this.audio.playEffect("interact");if(reason==="death")void this.saves?.saveDeath(penalty);
   }
-  get scene(){return sceneFor(this.world,this.player?.mapId);}
+  get scene(){const scene=sceneFor(this.world,this.player?.mapId);if(scene?.customMineFloor)scene.assetPlayer=this.player;return scene;}
   walkEstateDoor(scene,oldX,oldY){
     const p=this.player,portal=walkedEstatePortal(scene,p,oldX,oldY);if(!portal||this.dying||this.dungeonVictoryPending||this.combat.hostile())return false;
     const arrival=estatePortalArrival(this.world,scene,portal,canOccupy);if(!arrival){this.notify("The next room doorway is blocked.");return false;}
