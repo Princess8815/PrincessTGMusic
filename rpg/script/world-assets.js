@@ -272,7 +272,7 @@ function findSource(w,kind,source){
 function applyCaveAsset(root,e){
  const f=root.interiors?.[e.mapId];if(!f?.customMineFloor||typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
  if(e.kind==="mine-piece"||e.kind==="rock")return applyUndergroundEdit(root,e);
- if(e.kind==="terrain")return !placementCheck(f,e,e.x,e.y)&&applyTerrainBrush(f,e);
+ if(e.kind==="terrain")return !placementCheck(f,e,e.x,e.y)&&applyTerrainBrush(f,e,(x,z)=>groundHeight(f,x,z,true));
  const moving=e.action==="move",removing=e.action==="remove";
  let a={...e,w:1,h:1};
  if(e.kind==="building"){
@@ -292,7 +292,7 @@ function applyCaveAsset(root,e){
 }
 export function applyAssetEdit(w,e){
  if(e?.mapId&&e.mapId!=="outside")return applyCaveAsset(w,e);
- if(e?.kind==="terrain"){if(typeof e.uid!=="string"||e.uid.length>100||placementCheck(w,e,e.x,e.y))return false;return applyTerrainBrush(w,e);}
+ if(e?.kind==="terrain"){if(typeof e.uid!=="string"||e.uid.length>100||placementCheck(w,e,e.x,e.y))return false;return applyTerrainBrush(w,e,(x,z)=>groundHeight(w,x,z,true));}
  if(e?.kind==="mine"&&isSurfaceMine(e)){
   if(typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
   if(e.action!=="remove"&&(!finite(e.x)||!finite(e.y)||!w.areaAt?.(e.x,e.y)))return false;
