@@ -1,11 +1,32 @@
 // Sparse, deterministic shared terrain strokes. Never modify the procedural seed.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),key=(x,z)=>x+","+z;
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
-export const TERRAIN_BRUSHES=["mountain","lower","water","dry","smooth","flatten","roughen","reset-height","terrace"];
-export function terrainCatalogue(){return {name:"Terrain",items:TERRAIN_BRUSHES.map((id,i)=>({kind:"terrain",id,name:["Mountain brush","Lower terrain","Water brush","Erase water","Smooth terrain","Flatten to height","Roughen terrain","Restore original height","Terrace / steps"][i],radius:3,strength:1,w:1,h:1,entries:[]}))};}
+export const TERRAIN_BRUSHES=["mountain","lower","water","dry","smooth","flatten","roughen","reset-height","terrace","grass"];
+export function terrainCatalogue(){return {name:"Terrain",items:TERRAIN_BRUSHES.map((id,i)=>({kind:"terrain",id,name:["Mountain brush","Lower terrain","Water brush","Erase water","Smooth terrain","Flatten to height","Roughen terrain","Restore original height","Terrace / steps","Grass brush"][i],radius:3,strength:1,w:1,h:1,entries:[]}))};}
 export function validBrush(a){return TERRAIN_BRUSHES.includes(a?.id)&&Number.isInteger(a.radius)&&a.radius>=1&&a.radius<=8&&Number.isFinite(a.strength)&&a.strength>=.1&&a.strength<=4;}
 export function terrainDelta(w,x,z){const m=w.terrainHeightEdits;if(!m?.size)return 0;const i=Math.floor(x-.5),j=Math.floor(z-.5),u=x-.5-i,v=z-.5-j,at=(a,b)=>m.get(key(a,b))??0;return at(i,j)*(1-u)*(1-v)+at(i+1,j)*u*(1-v)+at(i,j+1)*(1-u)*v+at(i+1,j+1)*u*v;}
 export function caveBrushCell(w,x,z){return w.customMineFloor&&w.originalMineTiles?.[z]?.[x]!==undefined&&w.originalMineTiles[z][x]!=="#"&&Math.hypot(x-w.spawn.x,z-w.spawn.y)>=1.1&&!w.portals.some(p=>Math.hypot(x-p.x,z-p.y)<1.1)&&!w.buildings.some(b=>x>=b.x-1&&x<b.x+(b.width??1)+1&&z>=b.y-1&&z<b.y+(b.height??1)+1);}
+// Surface material edits are independent of elevations and resource placement.
+export function grassBrushCell(w,x,z){
+ const k=key(x,z);
+ if(w.customMineFloor){if(!caveBrushCell(w,x,z))return false;}
+ else{
+  if(w.id!=="outside"||!w.areaAt?.(x,z)||w.farmTerrain?.has(k)||w.farmPlots?.[k]||w.combatTerrain?.has(k))return false;
+  if((w.buildings??[]).some(b=>x>=b.x&&x<b.x+(b.width??1)&&z>=b.y&&z<b.y+(b.height??1)))return false;
+  if((w.portals??[]).some(p=>p.x===x&&p.y===z))return false;
+  if([...w.customMines?.values()??[]].some(m=>{const c=m.wall?.cut??m;return x>=c.x&&x<c.x+c.w&&z>=c.y&&z<c.y+c.h;}))return false;
+ }
+ const tile=w.streamGroundTile?.(x,z)??w.originalMineTiles?.[z]?.[x]??w.tiles?.[z]?.[x];
+ return !["W","B","|","!","?","#","F","H"].includes(tile)&&!(w.waterModel?.sample(x+.5,z+.5)?.edge>=0)&&!w.assetPaths?.get(k)?.id?.startsWith("rail-");
+}
+export function editedGrassTile(w,x,z,t){
+ if(!w.terrainGrassEdits?.has(key(x,z))||["W","B","|","!","?","#","F","H"].includes(t)||w.treeByTile?.[t]||w.rockByTile?.[t])return t;
+ return "G";
+}
+export function grassPaintAvailable(w,x,z,r){
+ for(let j=z-r;j<=z+r;j++)for(let i=x-r;i<=x+r;i++)if(Math.hypot(i-x,j-z)<=r-.5&&grassBrushCell(w,i,j))return true;
+ return false;
+}
 function waterStrokes(w,x,z){return w.terrainWaterBuckets?.get(key(Math.floor(x/8),Math.floor(z/8)))??[];}
 export function brushWater(w,x,z,native=null,layer="all"){
  if(w.customMineFloor&&!caveBrushCell(w,Math.floor(x),Math.floor(z)))return null;
@@ -35,9 +56,18 @@ export function installTerrainWater(w){
  w.waterModel={sample:(x,z)=>brushWater(w,x,z,base.sample(x,z)),ordinary:(x,z)=>brushWater(w,x,z,base.ordinary(x,z),"ordinary"),channel:(x,z)=>brushWater(w,x,z,base.channel(x,z),"channel"),bed:(x,z,g)=>{if(!waterStrokes(w,x,z).some(e=>Math.hypot(x-e.x-.5,z-e.y-.5)<=e.radius+.7))return base.bed?.(x,z,g)??g;const s=brushWater(w,x,z,base.sample(x,z));return s?.edge>=0?Math.min(g,s.height-s.depth):g;}};
 }
 export function applyTerrainBrush(w,e,heightAt=null){
- if(!validBrush(e)||!Number.isSafeInteger(e.x)||!Number.isSafeInteger(e.y)||e.action!=="place"||(w.customMineFloor?!caveBrushCell(w,e.x,e.y):w.id!=="outside"||!w.areaAt?.(e.x,e.y)))return false;
+ if(!validBrush(e)||!Number.isSafeInteger(e.x)||!Number.isSafeInteger(e.y)||e.action!=="place"||(e.id==="grass"?!grassPaintAvailable(w,e.x,e.y,e.radius):w.customMineFloor?!caveBrushCell(w,e.x,e.y):w.id!=="outside"||!w.areaAt?.(e.x,e.y)))return false;
  const {x,y:z,radius:r,id,strength}=e;
- if(id==="water"||id==="dry"){
+ if(id==="grass"){
+  w.terrainGrassEdits??=new Set();let changed=false,paths=false;
+  for(let j=z-r;j<=z+r;j++)for(let i=x-r;i<=x+r;i++){
+   if(Math.hypot(i-x,j-z)>r-.5||!grassBrushCell(w,i,j))continue;
+   const k=key(i,j);if(!w.terrainGrassEdits.has(k)){w.terrainGrassEdits.add(k);changed=true;}
+   if(w.assetPaths?.delete(k)){paths=true;changed=true;}
+  }
+  if(!changed)return false;
+  if(paths)w.pathRevision=(w.pathRevision??0)+1;
+ }else if(id==="water"||id==="dry"){
   if(id==="water"&&(!Number.isFinite(e.level)||Math.abs(e.level)>150))return false;
   installTerrainWater(w);w.terrainWaterBuckets??=new Map();
   const stroke={x,y:z,radius:r,id,level:e.level??0};
