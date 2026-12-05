@@ -1,5 +1,5 @@
 "use strict";
-const {randomBytes}=require("node:crypto");
+const {randomBytes,randomUUID}=require("node:crypto");
 const {scoreGame}=require("./bowling-score.cjs");
 module.exports=function({db,onCall,FieldValue,fail}){
  const core=import("./bowling-core.mjs");
@@ -14,7 +14,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
  return db.runTransaction(async tx=>{
  const [u,snap]=await Promise.all([tx.get(user),tx.get(ref)]);
  const a=u.data();if(!a||(a.status??"active")!=="active"||a.role==="banned")fail("permission-denied","Active account required.");
- const player=()=>({uid,name:String(a.auth?.displayName||req.auth.token.name||"Bowler").slice(0,60),frames:blank(),frame:0,standing:10,done:false});
+ const player=()=>({uid,gameId:randomUUID(),name:String(a.auth?.displayName||req.auth.token.name||"Bowler").slice(0,60),frames:blank(),frame:0,standing:10,done:false});
  if(action==="create"){if(snap.exists)fail("aborted","Room collision; retry.");const room={code:c,host:uid,phase:"lobby",players:[player()],active:0,seq:0,events:[],expires:Date.now()+6*3600000};tx.create(ref,room);return room;}
  if(!snap.exists||snap.data().expires<Date.now())fail("not-found","Room missing or expired.");
  const room=snap.data(),idx=room.players.findIndex(p=>p.uid===uid);
@@ -24,9 +24,9 @@ module.exports=function({db,onCall,FieldValue,fail}){
  if(action==="leave"){if(room.phase==="lobby"){room.players.splice(idx,1);if(!room.players.length){tx.delete(ref);return {phase:"closed"};}if(room.host===uid)room.host=room.players[0].uid;}else room.phase="closed";}
  else if(action==="start"){if(room.host!==uid||room.phase!=="lobby"||room.players.length<2)fail("failed-precondition","Host needs at least two players.");room.phase="playing";}
  else if(action==="roll"){
-  if(room.phase!=="playing")fail("failed-precondition","Room not playing.");
   if(!Number.isInteger(seq)||seq<0)fail("invalid-argument","Invalid sequence.");
   if(seq<room.seq&&room.events[seq]?.uid===uid)return room;
+  if(room.phase!=="playing")fail("failed-precondition","Room not playing.");
   if(room.seq!==seq||room.active!==idx)fail("failed-precondition","Not your turn or stale roll.");
   const p=room.players[idx];if(!Number.isInteger(pins)||pins<0||pins>p.standing)fail("invalid-argument","Invalid pin count.");
   const f=p.frames.map(x=>x.rolls),old=p.frame,standing=p.standing,ball=f[old].length;
