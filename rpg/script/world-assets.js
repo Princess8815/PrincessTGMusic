@@ -1,3 +1,4 @@
+import {terrainCatalogue,validBrush,applyTerrainBrush} from "./terrain-brush.js";
 import {mineCatalogue,isSurfaceMine,surfaceMineAt,pitPoints,dimensions,applySurfaceMine,undergroundAssetAt,undergroundCheck,applyUndergroundEdit} from "./custom-mines.js";
 import {LANDSCAPE_CATALOGUE,landscapeDef,landscapeAt,landscapeAllowed,applyLandscape,family,opening,signText} from "./landscape-assets.js";
 import {WILLOWFIN_SHAFT_ID,WILLOWFIN_MINE_TARGET,isMineShaft,shaftLanding} from "./mine-shaft.js";
@@ -134,7 +135,7 @@ export function assetCatalogue(w){
   {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
   {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",w:1,h:1,entries:[]}]},
   {name:"Enemies",items:entries(w.monsters,"enemy")},
-  {name:"Mines",items:mineCatalogue(w)}
+  {name:"Mines",items:mineCatalogue(w)},terrainCatalogue()
  ];
 }
 // Find a hillside behind an open approach without editing the terrain.
@@ -172,6 +173,12 @@ export function mountainRecess(w,x,y,rotation=null){
 export function placementCheck(w,asset,x,y,origin=null){
  if(w.customMineFloor)return undergroundCheck(w,asset,x,y);
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
+ if(asset.kind==="terrain"){
+  if(!validBrush(asset))return "Invalid brush settings";
+  const r=asset.radius;
+  for(let j=y-r;j<=y+r;j++)for(let i=x-r;i<=x+r;i++){if(Math.hypot(i-x,j-y)>r+.5)continue;const a=w.areaAt(i,j),t=w.streamGroundTile?.(i,j);if(!a||estateArea(a.x,a.y)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||["B","|","!","?"].includes(t)||surfaceMineAt(w,i,j)||w.buildings.some(b=>inside(i,j,footprint(b)))||w.portals.some(p=>Math.hypot(p.x-i,p.y-j)<1.5))return "Brush overlaps protected terrain, bridge, building or entrance";}
+  return "";
+ }
  const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source,excavation=asset.id==="custom-excavation",barrier=asset.kind==="landscape"&&!!family(asset.id);
  if(excavation&&!dimensions(f.w,f.h))return "Choose dimensions from 3 to 12 tiles";
  if(asset.kind==="landscape"&&!landscapeAllowed(w,asset.id,x,y,src))return opening(asset.id)?(asset.id.endsWith("-gate")?"Place on an existing fence":"Place on an existing wall"):"Asset already here";
@@ -240,6 +247,7 @@ function findSource(w,kind,source){
  return null;
 }
 export function applyAssetEdit(w,e){
+ if(e?.kind==="terrain"){if(typeof e.uid!=="string"||e.uid.length>100||placementCheck(w,e,e.x,e.y))return false;return applyTerrainBrush(w,e);}
  if(e?.mapId&&e.mapId!=="outside")return applyUndergroundEdit(w,e);
  if(e?.kind==="mine"&&isSurfaceMine(e)){
   if(typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
