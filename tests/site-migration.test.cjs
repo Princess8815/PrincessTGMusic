@@ -43,7 +43,7 @@ assert.ok(moved.includes('href="'+DEST+'/audioPlayer/pages/my-song.html"'));
 assert.ok(legacyPage(original,"404.html").includes('href="'+DEST+'/"'));
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"ptg-migration-"));
 try {
- for(const dir of ["albums","arts","audioPlayer","data","images","pages","rpg","script","styles"])fs.mkdirSync(path.join(root,dir));
+ for(const dir of ["albums","arts","assets","audioPlayer","data","images","pages","rpg","script","styles"])fs.mkdirSync(path.join(root,dir));
  for(const file of ["index.html","404.html","pages/store.html","rpg/index.html"])fs.writeFileSync(path.join(root,file),original);
  const phoenix='<!doctype html><html><body><script src="break-the-loop.js"></script></body></html>';
  const program="requestAnimationFrame(()=>{});";
@@ -52,6 +52,8 @@ try {
  const ads = "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n";
  fs.writeFileSync(path.join(root,"ads.txt"),ads);
  fs.writeFileSync(path.join(root,"images","asset.png"),"asset");
+ fs.mkdirSync(path.join(root,"assets","cd-printables"));
+ fs.writeFileSync(path.join(root,"assets","cd-printables","7-songs-in-7-days-back.png"),"back-art");
  fs.writeFileSync(path.join(root,"script","unused.bak"),"backup");
  fs.mkdirSync(path.join(root,"workers"));fs.writeFileSync(path.join(root,"workers","private.js"),"private");
  fs.mkdirSync(path.join(root,"rpg/script"));fs.mkdirSync(path.join(root,"rpg/json"));
@@ -68,6 +70,7 @@ try {
  assert.ok(!fs.existsSync(path.join(root,"dist/script/unused.bak")));
  assert.ok(!fs.existsSync(path.join(root,"dist/workers")));
  assert.equal(build("cloudflare",root),6);
+ assert.equal(fs.readFileSync(path.join(root,"dist/assets/cd-printables/7-songs-in-7-days-back.png"),"utf8"),"back-art");
  for(const file of ["phoenix.html","break-the-loop.html"])assert.equal(fs.readFileSync(path.join(root,"dist",file),"utf8"),phoenix);
  assert.equal(fs.readFileSync(path.join(root,"dist/break-the-loop.js"),"utf8"),program);
  assert.equal(fs.readFileSync(path.join(root,"dist/rpg/index.html"),"utf8"),normal);
