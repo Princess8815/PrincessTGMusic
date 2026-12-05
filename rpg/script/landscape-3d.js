@@ -76,7 +76,9 @@ function shoreline(w,x,z){
 function naturalGroundHeight(world,x,z){
  const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);
  const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);
- if(world.id!=="outside"||!world.waterModel)return base;
+ if(!world.waterModel)return base;
+ if(world.customMineFloor)return world.waterModel.bed?.(x,z,base)??base;
+ if(world.id!=="outside")return base;
  const s=world.waterModel.sample(x,z);
  const building=(world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1));
  if(s?.headwater&&building)return base;
