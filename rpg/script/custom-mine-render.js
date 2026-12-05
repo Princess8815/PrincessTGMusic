@@ -11,12 +11,12 @@ export function excavationMesh(m,height,x0,z0,x1,z1){
  const quad=(a,b,c,d,color,flip=false)=>{const n=data.positions.length/3;for(const p of [a,b,c,d]){data.positions.push(...p);data.colors.push(...color);data.uv.push(p[0]*.7,p[2]*.7+p[1]*.7);}data.indices.push(...(flip?[n,n+2,n+1,n+1,n+2,n+3]:[n,n+1,n+2,n+1,n+3,n+2]));};
  const y=m.bottom;
  for(let z=Math.max(m.y,z0);z<Math.min(m.y+m.h,z1+1);z++)for(let x=Math.max(m.x,x0);x<Math.min(m.x+m.w,x1+1);x++){
-  const variation=.92+.10*((x*37+z*23)%7+7)%7/7;quad([x,y,z],[x,y,z+1],[x+1,y,z],[x+1,y,z+1],floor.map(v=>v*variation));
+  const variation=.92+.10*(((x*37+z*23)%7+7)%7)/7;quad([x,y,z],[x,y,z+1],[x+1,y,z],[x+1,y,z+1],floor.map(v=>v*variation));
   for(const [side,edge] of [[0,z===m.y],[1,x===m.x+m.w-1],[2,z===m.y+m.h-1],[3,x===m.x]])if(edge){
    for(let k=0;k<4;k++){
     const t=k/4,u=(k+1)/4;
     const [a,b]=side===0?[[x+t,z],[x+u,z]]:side===1?[[x+1,z+t],[x+1,z+u]]:side===2?[[x+u,z+1],[x+t,z+1]]:[[x,z+u],[x,z+t]];
-    const ha=height(...a),hb=height(...b);quad([a[0],y,a[1]],[b[0],y,b[1]],[a[0],ha,a[1]],[b[0],hb,b[1]],wall,true);
+    const ha=height(...a),hb=height(...b);quad([a[0],y,a[1]],[b[0],y,b[1]],[a[0],ha,a[1]],[b[0],hb,b[1]],wall);
    }
   }
  }
