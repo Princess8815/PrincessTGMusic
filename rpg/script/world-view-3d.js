@@ -96,7 +96,7 @@ export class ThreeWorld{
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
-  this.perspective=new T.PerspectiveCamera(65,1,.05,80);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
+  this.perspective=new T.PerspectiveCamera(65,1,.05,160);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
   this.ambient=new T.HemisphereLight(0xe9f7ff,0x72745e,2.1);this.sun=new T.DirectionalLight(0xffefce,2);this.sun.position.set(-8,13,5);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);Object.assign(this.sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.5,far:48});this.sun.shadow.camera.updateProjectionMatrix();this.sun.shadow.bias=-.0004;this.sun.shadow.normalBias=.012;this.sun.shadow.radius=2;this.scene.add(this.ambient,this.sun,this.sun.target);this.furnaceLight=new T.PointLight(0xff7629,0,5,2);this.scene.add(this.furnaceLight);this.furnaceLight.visible=false;this.campfires=new CampfireView(T,this.scene);
   this.staticRoot=new T.Group();this.farmMarkerRoot=new T.Group();this.scene.add(this.farmMarkerRoot);this.terrainRoot=new T.Group();this.dynamicRoot=new T.Group();this.shadowRoot=new T.Group();this.scene.add(this.staticRoot,this.terrainRoot,this.shadowRoot,this.dynamicRoot);this.contactShadowTexture=shadowTexture(T);this.previewRoot=new T.Group();this.scene.add(this.previewRoot);this.previewMaterials=new Map();this.signRoot=new T.Group();this.scene.add(this.signRoot);this.signGeometry=new T.PlaneGeometry(1,1);this.signMaterials=new Map();
   this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),rock:new T.IcosahedronGeometry(.5,1),leaf:new T.IcosahedronGeometry(.5,1),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),shade:new T.CylinderGeometry(.30,.5,1,20),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
@@ -125,10 +125,12 @@ export class ThreeWorld{
  const windowKey=win.key+":"+flying,changed=this.terrainWindowKey!==windowKey;
  if(changed){this.terrainWindowKey=windowKey;this.terrainPending=win.chunks.filter(c=>!this.terrainChunks.has(c.key)).sort((a,b)=>Math.hypot(a.x+4-px,a.z+4-pz)-Math.hypot(b.x+4-px,b.z+4-pz));}
  const wanted=new Set(win.chunks.map(c=>c.key)),pending=this.terrainPending??[];
+ for(const c of win.chunks){const group=this.terrainChunks.get(c.key),rev=w.terrainDirtyChunks?.get(c.key)??0;if(group&&(group.userData.brushRevision??0)!==rev&&!pending.some(p=>p.key===c.key))pending.push(c);}
+ pending.sort((a,b)=>Math.hypot(a.x+4-px,a.z+4-pz)-Math.hypot(b.x+4-px,b.z+4-pz));
  // Keep the previous terrain visible while streaming new edge chunks.
  // Build no more than one expensive chunk per flying frame after initial load.
- const count=flying&&this.terrainChunks.size?1:pending.length;
- for(let i=0;i<count&&pending.length;i++){const c=pending.shift();if(this.terrainChunks.has(c.key))continue;const root=new this.T.Group();this.buildTerrainChunk(w,c.x,c.z,c.x+CHUNK_SIZE-1,c.z+CHUNK_SIZE-1,root);this.terrainRoot.add(root);this.terrainChunks.set(c.key,root);this.updatePathChunk(w,c.x,c.z,root);}
+ const count=this.terrainChunks.size&&(flying||w.terrainRevision)?Math.min(flying?2:3,pending.length):pending.length;
+ for(let i=0;i<count&&pending.length;i++){const c=pending.shift();const previous=this.terrainChunks.get(c.key),rev=w.terrainDirtyChunks?.get(c.key)??0;if(previous&&(previous.userData.brushRevision??0)===rev)continue;const root=new this.T.Group();root.userData.brushRevision=rev;this.buildTerrainChunk(w,c.x,c.z,c.x+CHUNK_SIZE-1,c.z+CHUNK_SIZE-1,root);this.terrainRoot.add(root);if(previous)this.disposeTerrainGroup(previous);this.terrainChunks.set(c.key,root);this.updatePathChunk(w,c.x,c.z,root);}
  if(changed||count&& !pending.length){for(const [key,group] of this.terrainChunks){if(wanted.has(key))continue;const [a,b]=key.split(",").map(Number);if(!pending.length||Math.abs(a*CHUNK_SIZE+4-px)>r+16||Math.abs(b*CHUNK_SIZE+4-pz)>r+16){this.disposeTerrainGroup(group);this.terrainChunks.delete(key);}}}
  if(this.lastPathRevision!==(w.pathRevision??0)){for(const c of win.chunks)this.updatePathChunk(w,c.x,c.z,this.terrainChunks.get(c.key));this.lastPathRevision=w.pathRevision??0;}
  if(changed){
@@ -158,7 +160,7 @@ export class ThreeWorld{
  // terrain triangles as movement; no flat floating path blocks.
  const paths={positions:[],colors:[],uv:[],indices:[]};
  for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){
-  const path=pathAt(w,x,z);if(!path||mineCutAt(w,x+.5,z+.5))continue;
+  const path=pathAt(w,x,z);if(!path||mineCutAt(w,x+.5,z+.5)||w.waterModel?.sample(x+.5,z+.5)?.edge>=0)continue;
   const preset=PATH_PRESETS.find(p=>p.id===path.id);if(!preset)continue;
   const burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null;
   const color=new this.T.Color(preset.color),base=[color.r,color.g,color.b],n=WATER_SUBDIVISIONS,offset=paths.positions.length/3;
@@ -324,7 +326,7 @@ export class ThreeWorld{
    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;indices.push(a,c,b,b,c,d);}
    const geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(points,3));geom.setIndex(indices);const m=new T.Mesh(geom,this.previewMaterials.get(materialKey));m.userData.devGeometry=true;m.renderOrder=20;this.previewRoot.add(m);
   };
-  for(let z=q.y;z<q.y+q.h;z++)for(let x=q.x;x<q.x+q.w;x++){if(q.minePiece&&!moduleOpen(q.minePiece,x-q.x,z-q.y))continue;draw(x,z,q.valid?0x38ef69:0xf34b46);}
+  for(let z=q.brush?q.y-q.brush:q.y;z<(q.brush?q.y+q.brush+1:q.y+q.h);z++)for(let x=q.brush?q.x-q.brush:q.x;x<(q.brush?q.x+q.brush+1:q.x+q.w);x++){if(q.brush&&Math.hypot(x-q.x,z-q.y)>q.brush)continue;if(q.minePiece&&!moduleOpen(q.minePiece,x-q.x,z-q.y))continue;draw(x,z,q.valid?0x38ef69:0xf34b46);}
   for(let i=0;i<(q.entries??[]).length;i++){const e=q.entries[i];if(Number.isFinite(e.x)&&Number.isFinite(e.y))draw(e.x,e.y,i===0?0xffe340:0x319fff);}
  }
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
@@ -332,7 +334,7 @@ export class ThreeWorld{
   this.show();if(width<=0||height<=0)return;
   const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0);
   if(observeFrame(this.frameStats,time,quality)||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";}const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
-  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
+  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=flying?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
   this.terrain(w,Math.floor(px),Math.floor(pz),r,this.cachedTerrainStamp,flying);
   this.updateFarmMarkers(w,p);
@@ -342,7 +344,7 @@ export class ThreeWorld{
   else camera.aspect=aspect;
   camera.updateProjectionMatrix();camera.position.set(...pose.position);
   if(mode==="third"){const a=new T.Vector3(px,py+.85,pz),b=camera.position.clone();for(let i=1;i<=15;i++){const q=i/15,v=a.clone().lerp(b,q),tile=this.tile(w,Math.floor(v.x),Math.floor(v.z));if(v.y<this.height(w,v.x,v.z)+.45||TERRAIN[tile]?.solid&&tile!=="W"&&v.y<this.height(w,v.x,v.z)+1.5){camera.position.copy(a.clone().lerp(b,Math.max(.16,(i-1)/15)));break;}}}
-  camera.lookAt(...pose.target);this.scene.fog.near=flying?24:mode==="top"?22:14;this.scene.fog.far=flying?40:mode==="top"?42:25;
+  camera.lookAt(...pose.target);this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):mode==="top"?42:25;
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:1.65;this.sun.intensity=outdoor?.18+day*2.1:1.05;this.sun.color.set(outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}
