@@ -1,4 +1,5 @@
 // Sparse, deterministic shared terrain strokes. Never modify the procedural seed.
+import {estateArea} from "./farm-land.js";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),key=(x,z)=>x+","+z;
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export const TERRAIN_BRUSHES=["mountain","lower","water","dry","smooth","flatten","roughen","reset-height","terrace","grass"];
@@ -11,16 +12,16 @@ export function grassBrushCell(w,x,z){
  const k=key(x,z);
  if(w.customMineFloor){if(!caveBrushCell(w,x,z))return false;}
  else{
-  if(w.id!=="outside"||!w.areaAt?.(x,z)||w.farmTerrain?.has(k)||w.farmPlots?.[k]||w.combatTerrain?.has(k))return false;
+  const area=w.areaAt?.(x,z);if(w.id!=="outside"||!area||estateArea(area.x,area.y)||w.farmTerrain?.has(k)||w.farmPlots?.[k]||w.combatTerrain?.has(k))return false;
   if((w.buildings??[]).some(b=>x>=b.x&&x<b.x+(b.width??1)&&z>=b.y&&z<b.y+(b.height??1)))return false;
   if((w.portals??[]).some(p=>p.x===x&&p.y===z))return false;
   if([...w.customMines?.values()??[]].some(m=>{const c=m.wall?.cut??m;return x>=c.x&&x<c.x+c.w&&z>=c.y&&z<c.y+c.h;}))return false;
  }
  const tile=w.streamGroundTile?.(x,z)??w.originalMineTiles?.[z]?.[x]??w.tiles?.[z]?.[x];
- return !["W","B","|","!","?","#","F","H"].includes(tile)&&!(w.waterModel?.sample(x+.5,z+.5)?.edge>=0)&&!w.assetPaths?.get(k)?.id?.startsWith("rail-");
+ return !["W","B","|","!","?","#","F","H","J","b"].includes(tile)&&!(w.waterModel?.sample(x+.5,z+.5)?.edge>=0)&&!w.assetPaths?.get(k)?.id?.startsWith("rail-");
 }
 export function editedGrassTile(w,x,z,t){
- if(!w.terrainGrassEdits?.has(key(x,z))||["W","B","|","!","?","#","F","H"].includes(t)||w.treeByTile?.[t]||w.rockByTile?.[t])return t;
+ if(!w.terrainGrassEdits?.has(key(x,z))||["W","B","|","!","?","#","F","H","J","b"].includes(t)||w.treeByTile?.[t]||w.rockByTile?.[t])return t;
  return "G";
 }
 export function grassPaintAvailable(w,x,z,r){
