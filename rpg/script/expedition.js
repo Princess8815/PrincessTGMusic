@@ -12,7 +12,6 @@ import {estateArea,farmKey} from "./farm-land.js";
 import {cityTile} from "./northern-city.js";
 import {initializeRocks} from "./rock-system.js";
 import {surfaceMineAt} from "./custom-mines.js";
-import {MINE_SITES,undergroundMine,groveMineClearance} from "./mine-sites.js";
 import {woodlandSpecies,treeNoise} from "./woodland.js";
 import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
 // An expedition is a terrain-only preview of new areas. Only its current 3x3
