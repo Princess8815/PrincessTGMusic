@@ -53,10 +53,8 @@ test("moving a mine relocates its entrance, visual mouth and every floor exit",(
  for(const id of w.mineSites[0].ids)assert.deepEqual(w.returnPoints[id],{x:14,y:12});
  assert.equal(assetAt(w,16,12).source,a.source);
 });
-test("two newly placed mines with numeric IDs have distinct interiors",()=>{
- const w=fixture(),wall={dx:1,dz:0,d:1.2};
- for(const [uid,x] of [["mine-123",10],["mine-456",20]])assert.ok(applyAssetEdit(w,{uid,kind:"mine",action:"place",id:"copper",x,y:13,wall}));
- assert.notEqual(w.mineSites[1].ids[0],w.mineSites[2].ids[0]);assert.equal(Object.keys(w.interiors).length,2);
+test("legacy ore mine templates do not generate new mines",()=>{
+ const w=fixture();assert.equal(applyAssetEdit(w,{uid:"old",kind:"mine",action:"place",id:"copper",x:10,y:13,wall:{dx:1,dz:0,d:1.2}}),false);
 });
 
 test("four quarter turns restore dimensions and all preview doors",()=>{
