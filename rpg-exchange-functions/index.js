@@ -91,3 +91,5 @@ exports.submitBowlingScore=onCall({region:"us-central1",maxInstances:5},async re
   return {score,bestScore,perfectGames};
  });
 });
+
+exports.bowlingCareer=require("./bowling-career.cjs")({db,onCall,FieldValue,fail});
