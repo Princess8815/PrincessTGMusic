@@ -31,6 +31,23 @@ export const bowlingAverage=(scores,fallback=150)=>{const valid=Array.isArray(sc
 // Each participant's average is independent. Bot average is its immutable skill,
 // whereas handicap uses that bowler's own past scores (never the opponent's).
 export const leagueHandicapAverage=p=>bowlingAverage(p.handicapHistory,p.average);
+// Older league documents had no per-bowler history. Recover the human's
+// actual saved scores without adding the provisional 150 as a played game.
+export function recoverLeagueHistory(league,careerScores=[],accountScores=[]){
+ if(!league?.players?.length)return false;
+ const human=league.players[0],valid=x=>Array.isArray(x)?x.filter(n=>Number.isInteger(n)&&n>=0&&n<=300).slice(-21):[];
+ const known=valid(careerScores),account=valid(accountScores),existing=valid(human.handicapHistory);
+ const played=Math.min(21,human.games??0);
+ if(Array.isArray(human.handicapHistory)&&existing.length>=played&&(existing.length||!known.length&&!account.length))return false;
+ // Account history includes all modes. Prefer it if it contains the known
+ // completed league scores in chronological order, otherwise preserve the
+ // authoritative league score list rather than guessing missing games.
+ const recent=known.slice(-played||known.length);let cursor=0;
+ for(const score of account)if(cursor<recent.length&&score===recent[cursor])cursor++;
+ const recovered=account.length&&cursor===recent.length&&account.length>=played?account:known.length?known:existing.length?existing:account;
+ human.handicapHistory=recovered;
+ return true;
+}
 export const leagueAdjusted=(score,p,mode)=>adjusted(score,leagueHandicapAverage(p),mode);
 export function newLeague(city,mode,average,history=[]){const players=[{id:"human",name:"You",average,handicapHistory:history.slice(-21),wins:0,pins:0,games:0},...Array.from({length:7},(_,i)=>({id:"bot"+i,name:["Gillbert","Pinny","Rollie","Shelly","Bubbles","Splasher","Finley"][i],average:botAverage(Math.min(10,city+3+Math.floor(i/3))),handicapHistory:[],wins:0,pins:0,games:0}))];return {city,mode,players,round:0,stage:"season",qualified:[],opponent:null,finished:false};}
 export function leaguePairs(l){const ids=l.players.slice(1);for(let i=0;i<l.round;i++)ids.unshift(ids.pop());const ordered=[l.players[0],...ids];return Array.from({length:4},(_,i)=>[ordered[i],ordered[7-i]]);}
