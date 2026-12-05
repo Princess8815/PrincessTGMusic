@@ -1,3 +1,4 @@
+import {floorHeight} from "./custom-mines.js";
 import {isSlimeBurrow,slimeHoleOffset} from "./dungeon-approach.js";
 import {fishingDockSurface} from "./fishing-dock.js";
 import {entranceSurface} from "./building-access-3d.js";
@@ -204,6 +205,7 @@ export function fillEastFieldsValley(world,x,z,ground,base=(a,b)=>baseGroundHeig
 export const GROUND_SUBDIVISIONS=4;
 const groundCache=new WeakMap();
 export function groundHeight(world,x,z){
+ const excavation=floorHeight(world,x,z);if(excavation!==null)return excavation;
  let q=groundCache.get(world);
  if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles){
   q={elevation:world.elevationAt,water:world.waterModel,tiles:world.tiles,points:new Map()};groundCache.set(world,q);
