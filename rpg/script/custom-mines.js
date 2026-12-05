@@ -28,13 +28,38 @@ export function pitPoints(m){
  if(r===2)return {rim:{x:mx,y:y-1},ladder:{x:mx,y},door:{x:mx,y:y+h-1},dir:[0,1]};
  return {rim:{x:x+w,y:my},ladder:{x:x+w-1,y:my},door:{x,y:my},dir:[-1,0]};
 }
+// Same deterministic rounded, uneven boundary for rendering and collision.
+export function pitRimPoint(m,x,z){
+ if(m.id!=="custom-excavation")return [x,z];
+ const a=x-m.x,b=z-m.y,W=m.w,H=m.h,eps=1e-6;
+ const q=pitPoints(m),door=q.door,lad=q.ladder;
+ const shape=(t,n,seed)=>.10+.15*(.5+.5*Math.sin(t*1.77+seed))+.10*Math.max(0,1-Math.min(t,n-t)/.8);
+ const keep=(px,pz)=>Math.min(1,Math.max(0,(Math.min(Math.hypot(px-door.x-.5,pz-door.y-.5),Math.hypot(px-lad.x-.5,pz-lad.y-.5))-.74)/.65));
+ const weight=keep(x,z);
+ return [x+(Math.abs(a)<eps?shape(b,H,m.x):Math.abs(a-W)<eps?-shape(b,H,m.y+3):0)*weight,z+(Math.abs(b)<eps?shape(a,W,m.y):Math.abs(b-H)<eps?-shape(a,W,m.x+5):0)*weight];
+}
+const rimCache=new WeakMap();
+export function pitPolygon(m){
+ let ring=rimCache.get(m);if(ring)return ring;ring=[];
+ for(let k=0;k<m.w*4;k++)ring.push(pitRimPoint(m,m.x+k/4,m.y));
+ for(let k=0;k<m.h*4;k++)ring.push(pitRimPoint(m,m.x+m.w,m.y+k/4));
+ for(let k=0;k<m.w*4;k++)ring.push(pitRimPoint(m,m.x+m.w-k/4,m.y+m.h));
+ for(let k=0;k<m.h*4;k++)ring.push(pitRimPoint(m,m.x,m.y+m.h-k/4));
+ rimCache.set(m,ring);return ring;
+}
+export function pitContains(m,x,z){
+ if(x<=m.x||z<=m.y||x>=m.x+m.w||z>=m.y+m.h)return false;
+ if(x>m.x+.36&&z>m.y+.36&&x<m.x+m.w-.36&&z<m.y+m.h-.36)return true;
+ let inside=false;const ring=pitPolygon(m);
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[c,d]=ring[j];if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside;}return inside;
+}
 export function pitAt(w,x,z){
  if(w.id!=="outside")return null;
- for(const m of w.customMines?.values()??[])if(m.id==="custom-excavation"&&x>m.x&&z>m.y&&x<m.x+m.w&&z<m.y+m.h)return m;
+ for(const m of w.customMines?.values()??[])if(m.id==="custom-excavation"&&pitContains(m,x,z))return m;
  return null;
 }
 export function mineCut(m){return m.id==="custom-excavation"?m:m.wall?.cut?{...m.wall.cut,uid:m.uid,id:m.id}:null;}
-export function mineCutAt(w,x,z){if(w.id!=="outside")return null;for(const m of w.customMines?.values()??[]){const c=mineCut(m);if(c&&x>c.x&&z>c.y&&x<c.x+c.w&&z<c.y+c.h)return c;}return null;}
+export function mineCutAt(w,x,z){if(w.id!=="outside")return null;for(const m of w.customMines?.values()??[]){const c=mineCut(m);if(c&&(c.id==="custom-excavation"?pitContains(c,x,z):x>c.x&&z>c.y&&x<c.x+c.w&&z<c.y+c.h))return c;}return null;}
 export function surfaceMineAt(w,x,y){
  for(const m of w.customMines?.values()??[]){
   if(m.id==="custom-excavation"&&x>=m.x&&y>=m.y&&x<m.x+m.w&&y<m.y+m.h||m.id==="custom-hillside"&&(m.wall?.cut?x>=m.wall.cut.x&&y>=m.wall.cut.y&&x<m.wall.cut.x+m.wall.cut.w&&y<m.wall.cut.y+m.wall.cut.h:x===m.x&&y===m.y)){
@@ -85,13 +110,24 @@ function gridFor(pieces){
  for(const p of pieces.values())for(let j=0;j<MODULE;j++)for(let i=0;i<MODULE;i++)if(moduleOpen(p,i,j))rows[p.y+j][p.x+i]=":";
  return rows;
 }
+export function alignCaveExit(f){
+ const p=f.portals.find(p=>p.target==="outside"&&!p.customPiece);if(!p)return;
+ const options=[];
+ for(let y=START;y<START+MODULE;y++)for(let x=START;x<START+MODULE;x++){
+  if(f.originalMineTiles?.[y]?.[x]!==":"||f.portals.some(q=>q!==p&&q.x===x&&q.y===y))continue;
+  for(const [dx,dz] of dirs)if(f.tiles[y+dz]?.[x+dx]==="#")options.push({x,y,dx,dz,d:Math.hypot(x-p.x,y-p.y)+(dz===1?0:.05)});
+ }
+ options.sort((a,b)=>a.d-b.d);
+ if(options.length){const {x,y,dx,dz}=options[0];Object.assign(p,{x,y,caveExit:{dx,dz}});}
+ else delete p.caveExit;
+}
 function rebuildFloor(floor,types){
  const rows=gridFor(floor.pieces),previous=floor.originalMineRocks??new Map(),old=floor.rocks??new Map();
  for(const r of previous.values())if(rows[r.y]?.[r.x]===":")rows[r.y][r.x]=types[r.type].tile;
  floor.tiles=rows.map(r=>r.join(""));initializeRocks(floor,types);
  // Preserve character-local depletion and partial damage during live staff edits.
  for(const [k,r] of previous){if(!floor.originalMineRocks.has(k))continue;const live=old.get(k);if(live)floor.rocks.get(k).remaining=live.remaining;else{floor.rocks.delete(k);setTile(floor,r.x,r.y,":");}}
- floor.assetRevision++;
+ alignCaveExit(floor);floor.assetRevision++;
 }
 function setTile(f,x,y,t){const row=f.tiles[y];f.tiles[y]=row.slice(0,x)+t+row.slice(x+1);}
 function setOriginal(f,x,y,t){const row=f.originalMineTiles[y];f.originalMineTiles[y]=row.slice(0,x)+t+row.slice(x+1);}
@@ -115,6 +151,7 @@ function piecePlan(f,a,x,y,remove=false){
  if(!connected(pieces))return {reason:"Connect matching tunnel openings to the entrance room"};
  const rows=gridFor(pieces);
  for(const p of f.portals)if(rows[p.y]?.[p.x]!==":")return {reason:"Move ladders and entrances first"};
+ if(f.portals.some(p=>p.target==="outside"&&!p.customPiece)&&!Array.from({length:MODULE*MODULE},(_,i)=>[START+i%MODULE,START+Math.floor(i/MODULE)]).some(([x,y])=>rows[y]?.[x]===":"&&!f.originalMineRocks.has(mineKey(x,y))&&!f.portals.some(p=>p.customPiece&&p.x===x&&p.y===y)&&dirs.some(([dx,dz])=>rows[y+dz]?.[x+dx]==="#")))return {reason:"Keep a rock wall for the mine exit"};
  for(const r of f.originalMineRocks.values())if(rows[r.y]?.[r.x]!==":")return {reason:"Move resources first"};
  return {pieces};
 }
@@ -143,7 +180,7 @@ function linkSurface(root,m){
   push({x:m.x,y:m.y,target:first.id,label:"Enter "+m.name,devWall:m.wall,devRotation:m.rotation,devMountainMine:true});
   first.portals[0]={...first.portals[0],target:"outside",arrival:{x:Math.floor(m.x+.5+m.wall.dx*(m.wall.d-.6)),y:Math.floor(m.y+.5+m.wall.dz*(m.wall.d-.6))},label:"Exit mine"};
  }
- root.returnPoints[first.id]=first.portals[0].arrival;
+ alignCaveExit(first);root.returnPoints[first.id]=first.portals[0].arrival;
 }
 function removeMine(root,m){
  const ids=Object.values(root.interiors).filter(f=>f.customMineFloor&&f.mineUid===m.uid).map(f=>f.id);
