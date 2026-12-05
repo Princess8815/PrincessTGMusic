@@ -127,8 +127,8 @@ async function image(url){
 function orderedTracks(a){
  const slug=s=>String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
  const rank=new Map((Array.isArray(a.trackOrder)?a.trackOrder:[]).map((id,i)=>[String(id),i]));
- const members=songs.filter(s=>songAlbums(s).some(n=>albumKey(n)===albumKey(a.name)||key(n)===key(a.name)));
- const position=s=>rank.get(String(s.pageId||slug(s.title)))??rank.get(String(s.title))??Infinity;
+ const members=songs.filter(s=>songAlbums(s).some(n=>albumKey(n)===albumKey(a.name)));
+ const position=s=>rank.get(String(s.pageId||slug(s.title)))??Infinity;
  return members.sort((x,y)=>position(x)-position(y)||String(x.title).localeCompare(String(y.title))).map(s=>String(s.title||"Untitled"));
 }
 // Decorative original vector art, generated in code rather than flattened into a tracklist image.
@@ -151,11 +151,7 @@ function decorate(panel,theme){
  const svg=document.createElementNS(ns,"svg");
  svg.setAttribute("viewBox","0 0 118 118");svg.setAttribute("class","theme-decoration");svg.setAttribute("aria-hidden","true");
  const shape=motifs[motif];
- svg.innerHTML='<defs><pattern id="motif-'+motif+'" width="28" height="28" patternUnits="userSpaceOnUse"><g stroke="'+accent+'" fill="none" stroke-width=".65" opacity=".28" transform="translate(5 5) scale(.65)">'+shape+'</g></pattern></defs><rect width="118" height="118" fill="url(#motif-'+motif+')"/><g fill="none" stroke="'+gold+'" stroke-width=".4" opacity=".8"><path d="M1 15V1h14M103 1h14v14M1 103v14h14M103 117h14v-14"/><circle cx="5" cy="5" r="2"/><circle cx="113" cy="113" r="2"/></g>';
- // Avoid document-wide SVG id collisions when identical backs are cloned.
- const pattern=svg.querySelector("pattern"),rect=svg.querySelector("rect");
- pattern.removeAttribute("id");rect.removeAttribute("fill");
- svg.querySelector("defs").remove();rect.remove();
+ svg.innerHTML='<g fill="none" stroke="'+gold+'" stroke-width=".4" opacity=".8"><path d="M1 15V1h14M103 1h14v14M1 103v14h14M103 117h14v-14"/><circle cx="5" cy="5" r="2"/><circle cx="113" cy="113" r="2"/></g>';
  for(let x=0;x<118;x+=20)for(let y=0;y<118;y+=20){
   const g=document.createElementNS(ns,"g");
   g.setAttribute("transform","translate("+x+" "+y+") scale(.68)");
@@ -249,17 +245,18 @@ async function render(){
   if(backOverride){
    reverse=await firstArtwork(backOverride);
    if(!reverse)throw Error("Custom back artwork could not load.");
-  }else if(!frontOverride&&!theme){
+  }else if(!frontOverride){
    reverse=await firstArtwork(a.backCoverUrl,a.backImageUrl,a.back);
    if(!reverse&&!a.illustration)reverse=await firstArtwork(...extensions.map(ext=>root+slug+"-back."+ext));
   }
   const illustration=a.illustration?await firstArtwork(root+a.illustration):null;
+  if(v!==renderVersion||!allowed)return;
   const selected=$("volume-print").value;
   const pages=[];
   for(const volume of volumes){
    if(selected!=="all"&&Number(selected)!==volume.number-1)continue;
    const split=volumes.length>1||Boolean(volume.name);
-   const useFinishedBack=reverse&&!split;
+   const useFinishedBack=reverse&&!split&&(!theme||Boolean(backOverride));
    let back=reverse;
    if(!useFinishedBack){
     if(a.name==="7 Songs in 7 Days"&&tracks.length!==7)throw Error("The seven-song album needs its actual seven tracks assigned in the catalog before printing.");
@@ -274,7 +271,7 @@ async function render(){
   if(v!==renderVersion||!allowed)return;
   if(!Array.isArray(a.trackOrder)||!a.trackOrder.length)$("warning").textContent="No saved album track order; using alphabetical order.";
   for(const p of pages){const section=document.createElement("section");section.className="sheet"+(p.back?" back":"");for(let j=0;j<2;j++){const img=p.img.cloneNode(true);if(img.tagName==="IMG")img.alt=a.name+(p.back?" back":" front");section.append(img);} $("sheets").append(section);}
-  $("sheets").hidden=false;for(const panel of $("sheets").querySelectorAll(".generated-back"))fitTracklist(panel);$("print").disabled=false;$("status").textContent="Ready to print "+a.name+".";
+  $("sheets").hidden=false;for(const panel of $("sheets").querySelectorAll(".generated-back"))fitTracklist(panel);$("print").disabled=false;$("status").textContent="Ready to print "+a.name+" · "+(pages.length/2)+" duplex sheet(s).";
  }catch(e){if(v===renderVersion){$("sheets").hidden=true;$("warning").textContent=e.message||"Artwork could not load.";}}
 }
 $("album").onchange=()=>{resetFiles();setupVolumes(true);void render();};
