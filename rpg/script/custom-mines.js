@@ -55,7 +55,8 @@ export function pitCollision(w,x,z,r,fx,fz){
  }
  return false;
 }
-export function floorHeight(w,x,z){return mineCutAt(w,x,z)?.bottom??null;}
+export function cutFloor(c,x,z){if(!c.front)return c.bottom;const side=c.openSide,along=side===0?z-c.y:side===1?c.x+c.w-x:side===2?c.y+c.h-z:x-c.x,cross=side%2?z-c.y:x-c.x,u=Math.max(0,Math.min(4,cross*4)),i=Math.min(3,Math.floor(u)),edge=c.front[i]+(c.front[i+1]-c.front[i])*(u-i);return edge+(c.bottom-edge)*Math.max(0,Math.min(1,along));}
+export function floorHeight(w,x,z){const c=mineCutAt(w,x,z);return c?cutFloor(c,x,z):null;}
 export function minePortalAllowed(scene,p,portal){
  if(portal.devMountainMine)return mineCutAt(scene,p.x/scene.tileSize,p.y/scene.tileSize)?.uid===portal.customMine;
  if(!portal.customPitSide)return true;
@@ -165,14 +166,14 @@ export function applySurfaceMine(root,e,wall=null,bottom=null){
  root.customMines.set(uid,m);linkSurface(root,m);return true;
 }
 export function applyUndergroundEdit(root,e){
- const f=root.interiors[e.mapId];if(!f?.customMineFloor)return false;
+ const f=root.interiors[e.mapId];if(!f?.customMineFloor||typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
  const {x,y,id,action,source}=e,remove=action==="remove",move=action==="move";
  if(!remove&&undergroundCheck(f,e,x,y))return false;
  if(e.kind==="mine-piece"&&ports[id]){
   const plan=piecePlan(f,e,x,y,remove);if(!plan.pieces)return false;f.pieces=plan.pieces;rebuildFloor(f,root.rockTypes);return true;
  }
  if(e.kind==="rock"){
-  const def=root.rockTypes[id],old=f.originalMineRocks.get(source);if(!def||(remove||move)&&!old)return false;
+  const def=root.rockTypes[id],old=f.originalMineRocks.get(source);if(!def||(remove||move)&&(!old||old.type!==id))return false;
   if(old){const k=mineKey(old.x,old.y);f.rocks.delete(k);f.originalMineRocks.delete(k);setTile(f,old.x,old.y,":");setOriginal(f,old.x,old.y,":");f.objects=f.objects.filter(o=>o.id!=="rock-drop-"+old.x+"-"+old.y);}
   if(!remove){const r={x,y,type:id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:f.paidRequired||def.paidRequired,dropItem:def.dropItem},k=mineKey(x,y);f.rocks.set(k,r);f.originalMineRocks.set(k,{...r});setTile(f,x,y,def.tile);setOriginal(f,x,y,def.tile);}
   f.assetRevision++;return true;
