@@ -1,4 +1,4 @@
-import {terrainCatalogue,validBrush,applyTerrainBrush} from "./terrain-brush.js";
+import {terrainCatalogue,validBrush,applyTerrainBrush,caveBrushCell} from "./terrain-brush.js";
 import {mineCatalogue,isSurfaceMine,surfaceMineAt,pitPoints,dimensions,applySurfaceMine,undergroundAssetAt,undergroundCheck,applyUndergroundEdit} from "./custom-mines.js";
 import {LANDSCAPE_CATALOGUE,landscapeDef,landscapeAt,landscapeAllowed,applyLandscape,family,opening,signText} from "./landscape-assets.js";
 import {WILLOWFIN_SHAFT_ID,WILLOWFIN_MINE_TARGET,isMineShaft,shaftLanding} from "./mine-shaft.js";
@@ -104,7 +104,7 @@ function shiftReturns(w,targets,dx,dy){
  for(const target of targets){const r=w.returnPoints?.[target];if(r&&!seen.has(r)){seen.add(r);r.x+=dx;r.y+=dy;}}
 }
 export function assetAt(w,x,y){
- if(w.customMineFloor)return undergroundAssetAt(w,x,y);const mine=surfaceMineAt(w,x,y);if(mine)return mine;
+ if(w.customMineFloor){const special=undergroundAssetAt(w,x,y,false);if(special)return special;const tree=w.originalMineTrees?.get(key(x,y));if(tree)return {kind:"tree",id:tree.type,name:tree.name,source:key(x,y),x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};}const mine=surfaceMineAt(w,x,y);if(mine)return mine;
  const decor=landscapeAt(w,x,y);if(decor)return {...landscapeDef(decor.id),x,y,source:decor.key,rotation:decor.rotation,memberOnly:decor.memberOnly};
  const b=assetBuildingAt(w,x,y);
  if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),rotation:quarterTurn(b.rotation),entries:buildingEntries(w,b)};
@@ -121,12 +121,11 @@ export function assetAt(w,x,y){
   (w.treeByTile?.[raw]||w.rockByTile?.[raw]?raw:w.treeByTile?.[visual]||w.rockByTile?.[visual]?visual:w.streamTreeDamage?.get(k)===0?w.streamTreeTile?.(x,y):w.streamRockDamage?.get(k)===0?w.streamRockTile?.(x,y):null);
  const tree=w.treeByTile?.[t],rock=w.rockByTile?.[t];
  if(tree||rock)return {kind:tree?"tree":"rock",source:key(x,y),id:(tree??rock).id,name:(tree??rock).name,x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};
- return pathAssetAt(w,x,y);
+ return pathAssetAt(w,x,y)??(w.customMineFloor?undergroundAssetAt(w,x,y):null);
 }
 export function assetCatalogue(w){
- if(w.customMineFloor)return mineCatalogue(w);
  const entries=(o,kind)=>Object.entries(o??{}).map(([id,d])=>({kind,id,name:d.name??id,w:1,h:1,rotation:0,entries:[]}));
- return [
+ const shared=[
   {name:"Buildings",items:BUILDING_PRESETS.map(b=>({kind:"building",id:b.id,name:b.name,w:b.width,h:b.height,x:0,y:0,entries:[{x:Math.floor(b.width/2),y:b.height}]}))},
   {name:"Rocks & ores",items:entries(w.rockTypes,"rock")},
   {name:"Trees",items:entries(w.treeTypes,"tree")},
@@ -135,8 +134,9 @@ export function assetCatalogue(w){
   {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
   {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",w:1,h:1,entries:[]}]},
   {name:"Enemies",items:entries(w.monsters,"enemy")},
-  {name:"Mines",items:mineCatalogue(w)},terrainCatalogue()
+  terrainCatalogue()
  ];
+ return w.customMineFloor?[...mineCatalogue(w).filter(c=>c.name!=="Rocks & ores"),...shared]:[...shared,{name:"Mines",items:mineCatalogue(w)}];
 }
 // Find a hillside behind an open approach without editing the terrain.
 // The doorway is vertical; yaw selects the side with solid rising earth.
@@ -170,8 +170,30 @@ export function mountainRecess(w,x,y,rotation=null){
  }
  return null;
 }
+const caveOpen=(w,x,y)=>w.originalMineTiles?.[y]?.[x]!==undefined&&w.originalMineTiles[y][x]!=="#";
+function cavePlacement(w,a,x,y,origin){
+ if(!a||!finite(x)||!finite(y))return "Outside the mine";
+ if(a.kind==="terrain")return validBrush(a)&&caveBrushCell(w,x,y)?"":"Aim at open floor away from arrivals and buildings";
+ if(a.kind==="mine-piece"||a.kind==="rock")return undergroundCheck(w,a,x,y);
+ if(!["building","object","enemy","tree","path","landscape"].includes(a.kind))return "Invalid mine asset";
+ if(a.kind==="landscape"&&!landscapeAllowed(w,a.id,x,y,a.source))return opening(a.id)?"Place on its matching fence or wall":"Asset already here";
+ const f={x,y,w:a.w??1,h:a.h??1},src=a.source;
+ const check=(i,j,landing=false)=>{
+  if(!caveOpen(w,i,j)||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Place on dry open cave floor";
+  if(a.kind==="path")return "";
+  if(Math.hypot(i-w.spawn.x,j-w.spawn.y)<1.1||w.portals.some(p=>Math.hypot(p.x-i,p.y-j)<1.1))return "Keep entrances and arrivals clear";
+  const other=assetAt(w,i,j);
+  if(other&&other.kind!=="mine-piece"&&other.kind!=="path"&&!(other.source===src&&other.kind===a.kind)&&!(a.kind==="landscape"&&other.kind==="landscape"&&opening(a.id)&&landscapeAllowed(w,a.id,i,j,src)))return "Asset already here";
+  if(!family(a.id)&&slopeAt((u,v)=>groundHeight(w,u,v),i+.5,j+.5).grade>(a.kind==="building"?.28:.62))return "Ground too steep";
+  return "";
+ };
+ if(origin&&a.kind!=="path"&&intersect(f,{x:origin.x-.5,y:origin.y-.5,w:1,h:1}))return "Keep your return position clear";
+ for(let j=y;j<y+f.h;j++)for(let i=x;i<x+f.w;i++){const reason=check(i,j);if(reason)return reason;}
+ if(a.kind==="building"){const s=rotatedSize(f.w,f.h,a.rotation),q=rotateTile(Math.floor(s.w/2),s.h,s.w,s.h,a.rotation),reason=check(x+q.x,y+q.y,true);if(reason)return "Front landing: "+reason;}
+ return "";
+}
 export function placementCheck(w,asset,x,y,origin=null){
- if(w.customMineFloor)return undergroundCheck(w,asset,x,y);
+ if(w.customMineFloor)return cavePlacement(w,asset,x,y,origin);
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
  if(asset.kind==="terrain"){
   if(!validBrush(asset))return "Invalid brush settings";
@@ -246,9 +268,30 @@ function findSource(w,kind,source){
  if(kind==="enemy")return w.enemySpawns?.find(o=>"enemy:"+(o.id??[o.monster,o.x,o.y].join(":"))===source);
  return null;
 }
+function applyCaveAsset(root,e){
+ const f=root.interiors?.[e.mapId];if(!f?.customMineFloor||typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
+ if(e.kind==="mine-piece"||e.kind==="rock")return applyUndergroundEdit(root,e);
+ if(e.kind==="terrain")return !placementCheck(f,e,e.x,e.y)&&applyTerrainBrush(f,e);
+ const moving=e.action==="move",removing=e.action==="remove";
+ let a={...e,w:1,h:1};
+ if(e.kind==="building"){
+  const b=moving||removing?findSource(f,"building",e.source):BUILDING_PRESETS.find(b=>b.id===e.id);if(!b)return false;
+  const size=rotatedSize(b.width,b.height,moving?quarterTurn(e.rotation-(b.rotation??0)):e.rotation);a={...a,...size};
+ }
+ if(!removing&&placementCheck(f,a,e.x,e.y))return false;
+ if(e.kind==="tree"){
+  const def=f.treeTypes?.[e.id],old=f.originalMineTrees.get(e.source);if(!def||(moving||removing)&&(!old||old.type!==e.id))return false;
+  const set=(x,y,t)=>{for(const rows of [f.tiles,f.originalMineTiles])rows[y]=rows[y].slice(0,x)+t+rows[y].slice(x+1);};
+  if(old){f.originalMineTrees.delete(e.source);f.trees.delete(e.source);f.assetResources.delete(e.source);set(old.x,old.y,":");f.objects=f.objects.filter(o=>o.id!=="tree-drop-"+old.x+"-"+old.y);}
+  if(!removing){const k=key(e.x,e.y),t={x:e.x,y:e.y,type:e.id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,dropItem:def.dropItem,xp:def.woodcuttingXp,requiredLevel:def.requiredLevel??1,paidRequired:f.paidRequired||def.paidRequired,protected:false};f.trees.set(k,t);f.originalMineTrees.set(k,{...t});f.assetResources.set(k,{kind:"tree",id:e.id,rotation:quarterTurn(e.rotation)});set(e.x,e.y,def.tile);}
+  f.assetRevision++;return true;
+ }
+ if(!["building","object","enemy","path","landscape"].includes(e.kind))return false;
+ return applyLocalAsset(f,e);
+}
 export function applyAssetEdit(w,e){
+ if(e?.mapId&&e.mapId!=="outside")return applyCaveAsset(w,e);
  if(e?.kind==="terrain"){if(typeof e.uid!=="string"||e.uid.length>100||placementCheck(w,e,e.x,e.y))return false;return applyTerrainBrush(w,e);}
- if(e?.mapId&&e.mapId!=="outside")return applyUndergroundEdit(w,e);
  if(e?.kind==="mine"&&isSurfaceMine(e)){
   if(typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
   if(e.action!=="remove"&&(!finite(e.x)||!finite(e.y)||!w.areaAt?.(e.x,e.y)))return false;
@@ -259,9 +302,12 @@ export function applyAssetEdit(w,e){
  }
  // Legacy generated mine edits no longer recreate removed mines.
  if(e?.kind==="mine")return false;
+ return applyLocalAsset(w,e);
+}
+function applyLocalAsset(w,e){
  if(!e||!["building","object","portal","enemy","tree","rock","mine","path","landscape"].includes(e.kind)||!["place","move","remove"].includes(e.action)||typeof e.uid!=="string"||e.uid.length>100)return false;
  const {kind,action,source,id,x,y}=e,remove=action==="remove",move=action==="move",rotation=quarterTurn(e.rotation);
- if(!remove&&(!finite(x)||!finite(y)||!w.areaAt?.(x,y)))return false;
+ if(!remove&&(!finite(x)||!finite(y)||(!w.customMineFloor&&!w.areaAt?.(x,y))))return false;
  if(kind==="landscape"){if(!applyLandscape(w,e))return false;}
  else if(kind==="path"){
   if(!PATH_PRESETS.some(p=>p.id===id))return false;
