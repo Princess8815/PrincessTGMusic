@@ -1,3 +1,4 @@
+import {objectFootprint} from "./world-object-collision.js";
 import {MINE_PROPS,MINE_RAILS,isMineProp} from "./mine-props.js";
 import {terrainCatalogue,validBrush,applyTerrainBrush,caveBrushCell} from "./terrain-brush.js";
 import {mineCatalogue,isSurfaceMine,surfaceMineAt,pitPoints,dimensions,applySurfaceMine,undergroundAssetAt,undergroundCheck,applyUndergroundEdit} from "./custom-mines.js";
@@ -104,6 +105,14 @@ function shiftReturns(w,targets,dx,dy){
  const seen=new Set();
  for(const target of targets){const r=w.returnPoints?.[target];if(r&&!seen.has(r)){seen.add(r);r.x+=dx;r.y+=dy;}}
 }
+// Some legacy buildings (notably the knight academy) are stored as
+// interactable objects, with their coordinates at the model's center tile.
+export function objectEditorAsset(o){
+ const b=objectFootprint(o),wide=!!b&&(b.w>1||b.d>1),academy=o.type==="knight-academy";
+ const w=wide?2*Math.ceil((b.w-1)/2)+1:1,h=wide?2*Math.ceil((b.d-1)/2)+1:1;
+ const x=Math.floor(o.x)-(w-1)/2,y=Math.floor(o.y)-(h-1)/2;
+ return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,npcName:o.type==="npc"?o.name:undefined,id:o.type,text:o.type==="sign"?o.text:undefined,x,y,w,h,rotation:quarterTurn(o.rotation),centeredObject:wide,outline:wide,modelW:wide?b.w:undefined,modelH:wide?b.d:undefined,outlineHeight:academy?2.9:1.45,entries:academy?[{x:Math.floor(o.x)+[0,-Math.ceil(b.w/2),0,Math.ceil(b.w/2)][quarterTurn(o.rotation)],y:Math.floor(o.y)+[Math.ceil(b.d/2),0,-Math.ceil(b.d/2),0][quarterTurn(o.rotation)]}]:[]};
+}
 export function assetAt(w,x,y){
  if(w.customMineFloor){const special=undergroundAssetAt(w,x,y,false);if(special)return special;const tree=w.originalMineTrees?.get(key(x,y));if(tree)return {kind:"tree",id:tree.type,name:tree.name,source:key(x,y),x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};}const mine=surfaceMineAt(w,x,y);if(mine)return mine;
  const decor=landscapeAt(w,x,y);if(decor)return {...landscapeDef(decor.id),x,y,source:decor.key,rotation:decor.rotation,memberOnly:decor.memberOnly};
@@ -111,8 +120,8 @@ export function assetAt(w,x,y){
  if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),rotation:quarterTurn(b.rotation),entries:buildingEntries(w,b)};
  const portal=w.portals.find(p=>movablePortal(p)&&(portalTile(p,x,y)||portalMouthTile(p,x,y)));
  if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),id:portal.target,name:portal.label,x:a,y:b,w:1,h:1,rotation:portal.devRotation??null,shaft:isMineShaft(portal),entries:[isMineShaft(portal)?shaftLanding(a,b,portal.devRotation):{x:a,y:b}]};}
- const o=w.objects.find(o=>!protectedObject(o)&&Math.floor(o.x)===x&&Math.floor(o.y)===y&&!["mine-entrance"].includes(o.type));
- if(o)return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,npcName:o.type==="npc"?o.name:undefined,id:o.type,text:o.type==="sign"?o.text:undefined,x,y,w:1,h:1,rotation:quarterTurn(o.rotation),entries:[]};
+ const o=w.objects.find(o=>!protectedObject(o)&&!["mine-entrance"].includes(o.type)&&inside(x,y,objectEditorAsset(o)));
+ if(o)return objectEditorAsset(o);
  const enemy=w.enemySpawns?.find(o=>Math.floor(o.x)===x&&Math.floor(o.y)===y);
  if(enemy)return {kind:"enemy",source:"enemy:"+(enemy.id??[enemy.monster,x,y].join(":")),name:w.monsters?.[enemy.monster]?.name??enemy.monster,x,y,w:1,h:1,rotation:quarterTurn(enemy.rotation),entries:[]};
  const k=key(x,y),override=w.assetResources?.get(k);
@@ -231,6 +240,7 @@ export function placementCheck(w,asset,x,y,origin=null){
  for(let j=y;j<y+f.h;j++)for(let i=x;i<x+f.w;i++){
   const reason=blocked(i,j);if(reason)return reason;
  }
+ if(asset.centeredObject){for(const p of asset.entries??[]){const reason=blocked(x+p.x-asset.x,y+p.y-asset.y,true);if(reason)return "Entrance blocked: "+reason;}}
  if(asset.kind==="building"){
   if(w.buildings.some(b=>buildingId(b)!==src&&intersect(f,footprint(b),1)))return "Leave at least one tile between buildings";
   for(const p of asset.entries??[]){const i=x+p.x-asset.x,j=y+p.y-asset.y,reason=blocked(i,j,true);if(reason)return "Entrance blocked: "+reason;}
@@ -279,7 +289,9 @@ function applyCaveAsset(root,e){
   const b=moving||removing?findSource(f,"building",e.source):BUILDING_PRESETS.find(b=>b.id===e.id);if(!b)return false;
   const size=rotatedSize(b.width,b.height,moving?quarterTurn(e.rotation-(b.rotation??0)):e.rotation);a={...a,...size};
  }
- if(!removing&&placementCheck(f,a,e.x,e.y))return false;
+ if(e.kind==="object"&&moving){const o=findSource(f,"object",e.source);if(o)a={...objectEditorAsset({...o,rotation:e.rotation??o.rotation}),...e};}
+ const px=a.centeredObject?e.x-(a.w-1)/2:e.x,py=a.centeredObject?e.y-(a.h-1)/2:e.y;
+ if(!removing&&placementCheck(f,a,px,py))return false;
  if(e.kind==="tree"){
   const def=f.treeTypes?.[e.id],old=f.originalMineTrees.get(e.source);if(!def||(moving||removing)&&(!old||old.type!==e.id))return false;
   const set=(x,y,t)=>{for(const rows of [f.tiles,f.originalMineTiles])rows[y]=rows[y].slice(0,x)+t+rows[y].slice(x+1);};
