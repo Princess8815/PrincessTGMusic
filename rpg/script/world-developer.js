@@ -132,6 +132,7 @@ export class WorldDeveloper{
   const dx=Math.sin(yaw)*Math.cos(pitch),dz=-Math.cos(yaw)*Math.cos(pitch),dy=Math.sin(pitch);
   let hit=null,lastTile=null,lastAsset=null,last=null;
   for(let d=.45;d<=(this.fly?Math.min(112,Math.max(24,(p.jumpHeight??0)*1.7+12)):24);d+=(this.fly?.3:.2)){const a=x+dx*d,b=z+dz*d,c=base+dy*d,tx=Math.floor(a),ty=Math.floor(b);if(w.customMineFloor?(tx<0||ty<0||tx>=w.width||ty>=w.height):!w.areaAt(tx,ty))break;const h=groundHeight(w,a,b),tileKey=tx+","+ty;if(tileKey!==lastTile){lastTile=tileKey;lastAsset=this.held||groundOnly?null:assetAt(w,tx,ty);}const asset=lastAsset;
+   if(w.customMineFloor&&this.held?.kind==="mine-piece"&&this.held.w===5&&w.tiles[ty]?.[tx]==="#"&&c>=h-.1&&c<=h+4.9){const dest=moduleAnchor(tx,ty);if(!w.pieces.has(dest.x+","+dest.y)){last={x:tx,y:ty};break;}}
    if(asset&&!this.held&&c>=h-.15&&c<=h+(asset.kind==="building"?3.8:asset.kind==="tree"?4:asset.kind==="path"?.10:1.75)){hit=asset;last={x:tx,y:ty};break;}
    if(c<=h+.08){last={x:tx,y:ty};break;}
   }
@@ -163,7 +164,7 @@ export class WorldDeveloper{
   if(this.held)this.held={...a};this.nextPreview=0;
   this.message(a.id==="sign"?"Sign text saved":a.memberOnly?"Members-only lock enabled":"Open to all players");
  }
- waterLevel(x,y){const w=this.g.world,s=w.waterModel?.sample(x+.5,y+.5);return s?.edge>=0?s.height:groundHeight(w,x+.5,y+.5,true)-.22;}
+ waterLevel(x,y){const w=this.g.scene,s=w.waterModel?.sample(x+.5,y+.5);return s?.edge>=0?s.height:groundHeight(w,x+.5,y+.5,true)-.22;}
  beginStroke(input){
   if(!this.active||this.busy||!this.held){this.place();return;}
   if(this.held.source||isSurfaceMine(this.held)||this.held.kind==="mine-piece"){this.place();return;}
@@ -177,7 +178,7 @@ export class WorldDeveloper{
  }
  placeAt(a,x,y){
   const w=this.g.scene,origin=w.id===this.original.mapId?{x:this.original.x/w.tileSize,y:this.original.y/w.tileSize}:null;const reason=placementCheck(w,a,x,y,origin);if(reason){this.message(reason);return false;}
-  if(a.kind==="path"&&!a.source){const old=pathAt(this.g.world,x,y);if(old?.id===a.id&&(old.rotation??0)===quarterTurn(a.rotation))return false;}
+  if(a.kind==="path"&&!a.source){const old=pathAt(w,x,y);if(old?.id===a.id&&(old.rotation??0)===quarterTurn(a.rotation))return false;}
   const ok=this.edit(a.source?"move":"place",a,x,y);if(ok&&a.source)this.held=null;return ok;
  }
  place(){if(!this.active||this.busy||!this.g.renderer.view)return;if(!this.held){this.message("Select an asset first.");return;}
