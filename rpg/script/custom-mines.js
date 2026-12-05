@@ -1,0 +1,186 @@
+// Staff-authored mines. All geometry and resources are reconstructed from the shared edit log.
+import {quarterTurn,rotateOffset} from "./asset-rotation.js";
+import {initializeRocks} from "./rock-system.js";
+export const MINE_SIZE=75,MODULE=5,START=35,MAX_FLOORS=20;
+export const SURFACE_IDS=["custom-excavation","custom-hillside"];
+export const isSurfaceMine=a=>a?.kind==="mine"&&SURFACE_IDS.includes(a.id);
+export const mineKey=(x,y)=>x+","+y;
+export const dimensions=(w,h)=>Number.isInteger(w)&&Number.isInteger(h)&&w>=3&&w<=12&&h>=3&&h<=12;
+export const moduleAnchor=(x,y)=>({x:Math.floor(x/MODULE)*MODULE,y:Math.floor(y/MODULE)*MODULE});
+export const floorId=(uid,n)=>"ore-mine-custom-"+uid+"-"+n;
+const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
+const names={straight:"Straight tunnel",corner:"L-shaped tunnel",tee:"T-junction",cross:"Cross junction",room:"Room",ladder:"Ladder down",boss:"Abyssal dungeon entrance"};
+const ports={straight:[0,2],corner:[0,1],tee:[0,1,2],cross:[0,1,2,3],room:[0,1,2,3]};
+const sidePorts=(id,r)=>ports[id]?.map(d=>quarterTurn(d+r))??[];
+export function mineCatalogue(w){
+ if(w.customMineFloor)return [
+  {name:"Tunnels & rooms",items:Object.keys(ports).map(id=>({kind:"mine-piece",id,name:names[id],w:MODULE,h:MODULE,rotation:0,entries:[]}))},
+  {name:"Ladders & entrances",items:["ladder","boss"].map(id=>({kind:"mine-piece",id,name:names[id],w:1,h:1,rotation:0,entries:[]}))},
+  {name:"Rocks & ores",items:Object.entries(w.rockTypes??{}).map(([id,r])=>({kind:"rock",id,name:r.name??id,w:1,h:1,rotation:0,entries:[]}))}
+ ];
+ return [{kind:"mine",id:"custom-excavation",name:"Ground excavation (5 × 5)",w:5,h:5,rotation:0,shaft:true,entries:[]},{kind:"mine",id:"custom-hillside",name:"Mountain mine entrance",w:1,h:1,rotation:null,shaft:false,entries:[]}];
+}
+export function pitPoints(m){
+ const {x,y,w,h}=m,r=quarterTurn(m.rotation),mx=x+Math.floor(w/2),my=y+Math.floor(h/2);
+ // Door opposite the ladder, both on actual floor tiles at the edge.
+ if(r===0)return {rim:{x:mx,y:y+h},ladder:{x:mx,y:y+h-1},door:{x:mx,y},dir:[0,-1]};
+ if(r===1)return {rim:{x:x-1,y:my},ladder:{x,y:my},door:{x:x+w-1,y:my},dir:[1,0]};
+ if(r===2)return {rim:{x:mx,y:y-1},ladder:{x:mx,y},door:{x:mx,y:y+h-1},dir:[0,1]};
+ return {rim:{x:x+w,y:my},ladder:{x:x+w-1,y:my},door:{x,y:my},dir:[-1,0]};
+}
+export function pitAt(w,x,z){
+ if(w.id!=="outside")return null;
+ for(const m of w.customMines?.values()??[])if(m.id==="custom-excavation"&&x>m.x&&z>m.y&&x<m.x+m.w&&z<m.y+m.h)return m;
+ return null;
+}
+export function surfaceMineAt(w,x,y){
+ for(const m of w.customMines?.values()??[]){
+  if(m.id==="custom-excavation"&&x>=m.x&&y>=m.y&&x<m.x+m.w&&y<m.y+m.h||m.id==="custom-hillside"&&(x===m.x&&y===m.y||x===Math.floor(m.x+.5+m.wall.dx*m.wall.d)&&y===Math.floor(m.y+.5+m.wall.dz*m.wall.d))){
+   return {...m,kind:"mine",source:m.uid,shaft:m.id==="custom-excavation",name:m.name,entries:m.id==="custom-excavation"?[pitPoints(m).door,pitPoints(m).ladder]:[{x:m.x,y:m.y}]};
+  }
+ }
+ return null;
+}
+export function pitCollision(w,x,z,r,fx,fz){
+ if(w.id!=="outside"||!w.customMines?.size)return false;
+ const m=pitAt(w,x,z);
+ for(const dx of [-r,r])for(const dz of [-r,r])if(pitAt(w,x+dx,z+dz)!==m)return true;
+ if(Number.isFinite(fx)&&Number.isFinite(fz)&&pitAt(w,fx,fz)!==m)return true;
+ return false;
+}
+export function floorHeight(w,x,z){return pitAt(w,x,z)?.bottom??null;}
+export function minePortalAllowed(scene,p,portal){
+ if(!portal.customPitSide)return true;
+ const pit=pitAt(scene,p.x/scene.tileSize,p.y/scene.tileSize);
+ return portal.customPitSide==="surface"?!pit:pit?.uid===portal.customMine;
+}
+function floorScene(root,m,n,uid){
+ const id=floorId(m.uid,uid),floor={id,name:m.name+" · Floor "+n,mine:true,customMineFloor:true,mineUid:m.uid,floorNumber:n,paidRequired:m.paidRequired,elevation:-n,width:MINE_SIZE,height:MINE_SIZE,tileSize:root.tileSize,tiles:Array.from({length:MINE_SIZE},()=>"#".repeat(MINE_SIZE)),items:root.items,spawn:{x:START+2,y:START+2},objects:[],portals:[],regions:[{id:"mines",name:m.name,startX:0,endX:MINE_SIZE,startY:0,endY:MINE_SIZE}],trees:new Map(),treeByTile:{},buildings:[],furniture:[],enemySpawns:[],enemies:[],pieces:new Map(),assetRevision:0};
+ floor.pieces.set(mineKey(START,START),{id:"room",x:START,y:START,rotation:0,source:"start",locked:true});
+ rebuildFloor(floor,root.rockTypes);root.interiors[id]=floor;return floor;
+}
+function moduleOpen(piece,i,j){
+ const p=sidePorts(piece.id,piece.rotation),core=i>=1&&i<=3&&j>=1&&j<=3;
+ if(core)return true;
+ if(piece.id==="room"&&((i>=1&&i<=3)||(j>=1&&j<=3)))return true;
+ return j===0&&i>=1&&i<=3&&p.includes(0)||i===4&&j>=1&&j<=3&&p.includes(1)||j===4&&i>=1&&i<=3&&p.includes(2)||i===0&&j>=1&&j<=3&&p.includes(3);
+}
+function connected(pieces){
+ const start=mineKey(START,START);if(!pieces.has(start))return false;
+ const visited=new Set([start]),queue=[pieces.get(start)];
+ while(queue.length){const p=queue.shift();for(const d of sidePorts(p.id,p.rotation)){const [dx,dy]=dirs[d],k=mineKey(p.x+dx*MODULE,p.y+dy*MODULE),n=pieces.get(k);if(n&&!visited.has(k)&&sidePorts(n.id,n.rotation).includes((d+2)%4)){visited.add(k);queue.push(n);}}}
+ return visited.size===pieces.size;
+}
+function gridFor(pieces){
+ const rows=Array.from({length:MINE_SIZE},()=>Array(MINE_SIZE).fill("#"));
+ for(const p of pieces.values())for(let j=0;j<MODULE;j++)for(let i=0;i<MODULE;i++)if(moduleOpen(p,i,j))rows[p.y+j][p.x+i]=":";
+ return rows;
+}
+function rebuildFloor(floor,types){
+ const rows=gridFor(floor.pieces),previous=floor.originalMineRocks??new Map(),old=floor.rocks??new Map();
+ for(const r of previous.values())if(rows[r.y]?.[r.x]===":")rows[r.y][r.x]=types[r.type].tile;
+ floor.tiles=rows.map(r=>r.join(""));initializeRocks(floor,types);
+ // Preserve character-local depletion and partial damage during live staff edits.
+ for(const [k,r] of previous){if(!floor.originalMineRocks.has(k))continue;const live=old.get(k);if(live)floor.rocks.get(k).remaining=live.remaining;else{floor.rocks.delete(k);setTile(floor,r.x,r.y,":");}}
+ floor.assetRevision++;
+}
+function setTile(f,x,y,t){const row=f.tiles[y];f.tiles[y]=row.slice(0,x)+t+row.slice(x+1);}
+function setOriginal(f,x,y,t){const row=f.originalMineTiles[y];f.originalMineTiles[y]=row.slice(0,x)+t+row.slice(x+1);}
+function openTile(f,x,y){return f.originalMineTiles?.[y]?.[x]===":";}
+function occupied(f,x,y){return f.portals.some(p=>p.x===x&&p.y===y)||f.originalMineRocks?.has(mineKey(x,y));}
+export function undergroundAssetAt(f,x,y){
+ const portal=f.portals.find(p=>p.x===x&&p.y===y&&p.customPiece);
+ if(portal)return {kind:"mine-piece",id:portal.customPiece,name:names[portal.customPiece],source:portal.assetId,x,y,w:1,h:1,rotation:0,entries:[]};
+ const rock=f.originalMineRocks?.get(mineKey(x,y));if(rock)return {kind:"rock",id:rock.type,name:rock.name,source:mineKey(x,y),x,y,w:1,h:1,rotation:0,entries:[]};
+ const a=moduleAnchor(x,y),piece=f.pieces.get(mineKey(a.x,a.y));return piece&&!piece.locked?{kind:"mine-piece",id:piece.id,name:names[piece.id],source:piece.source,x:piece.x,y:piece.y,w:MODULE,h:MODULE,rotation:piece.rotation,entries:[]}:null;
+}
+function piecePlan(f,a,x,y,remove=false){
+ const pieces=new Map(f.pieces),old=[...pieces.values()].find(p=>p.source===a.source);
+ if(a.source&&(!old||old.locked))return {reason:"Entrance room cannot be removed"};
+ if(old)pieces.delete(mineKey(old.x,old.y));
+ if(!remove){
+  if(x<5||y<5||x+MODULE>MINE_SIZE-5||y+MODULE>MINE_SIZE-5||x%MODULE||y%MODULE)return {reason:"Outside the mine grid"};
+  if(pieces.has(mineKey(x,y)))return {reason:"Tunnel section already exists"};
+  pieces.set(mineKey(x,y),{id:a.id,x,y,rotation:quarterTurn(a.rotation),source:a.source??a.uid});
+ }
+ if(!connected(pieces))return {reason:"Connect matching tunnel openings to the entrance room"};
+ const rows=gridFor(pieces);
+ for(const p of f.portals)if(rows[p.y]?.[p.x]!==":")return {reason:"Move ladders and entrances first"};
+ for(const r of f.originalMineRocks.values())if(rows[r.y]?.[r.x]!==":")return {reason:"Move resources first"};
+ return {pieces};
+}
+export function undergroundCheck(f,a,x,y){
+ if(!a||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)return "Outside the mine";
+ if(a.kind==="mine-piece"&&ports[a.id])return piecePlan(f,a,x,y).reason??"";
+ if(a.kind==="mine-piece"&&["ladder","boss"].includes(a.id)||a.kind==="rock"){
+  if(a.kind==="mine-piece"&&a.id==="ladder"&&f.floorNumber>=MAX_FLOORS)return "Maximum 20 floors";
+  if(!openTile(f,x,y)&&!(a.kind==="rock"&&a.source===mineKey(x,y)))return "Place on open mine floor";
+  if(occupied(f,x,y)&&!(a.source&&f.portals.some(p=>p.assetId===a.source&&p.x===x&&p.y===y))&&!(a.kind==="rock"&&a.source===mineKey(x,y)))return "Tile occupied";
+  if(Math.hypot(x-f.spawn.x,y-f.spawn.y)<1)return "Keep the arrival clear";
+  return "";
+ }
+ return "Only mine assets and ores can be placed underground";
+}
+function linkSurface(root,m){
+ const first=root.interiors[m.first],paidRequired=m.paidRequired;
+ root.portals=root.portals.filter(p=>p.customMine!==m.uid);
+ const push=p=>root.portals.push({...p,customMine:m.uid,paidRequired});
+ if(m.id==="custom-excavation"){
+  const q=pitPoints(m);push({...q.rim,target:"outside",label:"Climb down ladder",arrival:q.ladder,customPitSide:"surface",devPitLadder:true});
+  push({...q.ladder,target:"outside",label:"Climb ladder out",arrival:q.rim,customPitSide:"bottom",devPitLadder:true});
+  push({...q.door,target:first.id,label:"Enter "+m.name,customPitSide:"bottom",devPitDoor:true});
+  first.portals[0]={...first.portals[0],target:"outside",arrival:q.door,label:"Exit mine"};
+ }else{
+  push({x:m.x,y:m.y,target:first.id,label:"Enter "+m.name,devWall:m.wall,devRotation:m.rotation,devMountainMine:true});
+  first.portals[0]={...first.portals[0],target:"outside",arrival:{x:m.x-m.wall.dx,y:m.y-m.wall.dz},label:"Exit mine"};
+ }
+ root.returnPoints[first.id]=first.portals[0].arrival;
+}
+function removeMine(root,m){
+ const ids=Object.values(root.interiors).filter(f=>f.customMineFloor&&f.mineUid===m.uid).map(f=>f.id);
+ // Retain authored boss dungeon but detach its custom entrance and safely exit to home if needed.
+ if(ids.includes(root.interiors["mining-dungeon"]?.portals?.[0]?.target)){root.interiors["mining-dungeon"].portals[0]={x:9,y:47,target:"outside",label:"Leave Abyssal Mines"};delete root.returnPoints["mining-dungeon"];}
+ for(const id of ids){delete root.interiors[id];delete root.returnPoints[id];}
+ root.portals=root.portals.filter(p=>p.customMine!==m.uid);root.customMines.delete(m.uid);
+}
+export function applySurfaceMine(root,e,wall=null,bottom=null){
+ root.customMines??=new Map();
+ const old=root.customMines.get(e.source);
+ if(e.action==="remove"){if(!old)return false;removeMine(root,old);return true;}
+ const pit=e.id==="custom-excavation",w=pit?e.w??5:1,h=pit?e.h??5:1;
+ if(pit&&!dimensions(w,h)||!pit&&!wall||pit&&!Number.isFinite(bottom))return false;
+ if(e.action==="move"&&!old)return false;
+ const uid=old?.uid??e.uid;if(!old&&root.customMines.has(uid))return false;
+ const m={...old,uid,id:e.id,x:e.x,y:e.y,w,h,rotation:quarterTurn(e.rotation),bottom,wall,name:old?.name??(typeof e.name==="string"&&e.name.trim()?e.name.trim().slice(0,60):"Mine"),paidRequired:root.areaAt(e.x,e.y)?.memberOnly===true};
+ if(!old){const f=floorScene(root,m,1,"1");m.first=f.id;f.portals.push({x:START+2,y:START+3,target:"outside",label:"Exit mine"});}
+ for(const f of Object.values(root.interiors))if(f.customMineFloor&&f.mineUid===uid)f.paidRequired=m.paidRequired;
+ root.customMines.set(uid,m);linkSurface(root,m);return true;
+}
+export function applyUndergroundEdit(root,e){
+ const f=root.interiors[e.mapId];if(!f?.customMineFloor)return false;
+ const {x,y,id,action,source}=e,remove=action==="remove",move=action==="move";
+ if(!remove&&undergroundCheck(f,e,x,y))return false;
+ if(e.kind==="mine-piece"&&ports[id]){
+  const plan=piecePlan(f,e,x,y,remove);if(!plan.pieces)return false;f.pieces=plan.pieces;rebuildFloor(f,root.rockTypes);return true;
+ }
+ if(e.kind==="rock"){
+  const def=root.rockTypes[id],old=f.originalMineRocks.get(source);if(!def||(remove||move)&&!old)return false;
+  if(old){const k=mineKey(old.x,old.y);f.rocks.delete(k);f.originalMineRocks.delete(k);setTile(f,old.x,old.y,":");setOriginal(f,old.x,old.y,":");f.objects=f.objects.filter(o=>o.id!=="rock-drop-"+old.x+"-"+old.y);}
+  if(!remove){const r={x,y,type:id,name:def.name,remaining:def.hardness,maxHardness:def.hardness,xp:def.miningXp,requiredLevel:def.requiredLevel,paidRequired:f.paidRequired||def.paidRequired,dropItem:def.dropItem},k=mineKey(x,y);f.rocks.set(k,r);f.originalMineRocks.set(k,{...r});setTile(f,x,y,def.tile);setOriginal(f,x,y,def.tile);}
+  f.assetRevision++;return true;
+ }
+ if(e.kind!=="mine-piece"||!["ladder","boss"].includes(id))return false;
+ const old=f.portals.find(p=>p.assetId===source&&p.customPiece===id);
+ if((remove||move)&&!old)return false;
+ if(id==="ladder"){
+  if(remove){const child=root.interiors[old.target];if(!child||child.pieces.size>1||child.originalMineRocks.size||child.portals.some(p=>p.customPiece))return false;delete root.interiors[child.id];f.portals=f.portals.filter(p=>p!==old);}
+  else if(move){old.x=x;old.y=y;root.interiors[old.target].portals[0].arrival={x,y};}
+  else{const m=root.customMines.get(f.mineUid),child=floorScene(root,m,f.floorNumber+1,e.uid);child.portals.push({x:START+2,y:START+3,target:f.id,label:"Climb ladder up",arrival:{x,y},devShaftExit:true});f.portals.push({x,y,target:child.id,label:"Climb ladder down",assetId:e.uid,customPiece:id,devShaftExit:true});}
+ }else{
+  const boss=root.interiors["mining-dungeon"];if(!boss)return false;
+  if(!old&&Object.values(root.interiors).some(d=>d.customMineFloor&&d.portals.some(p=>p.customPiece==="boss")))return false;
+  if(remove){f.portals=f.portals.filter(p=>p!==old);boss.portals[0]={x:9,y:47,target:"outside",label:"Leave Abyssal Mines"};delete root.returnPoints[boss.id];}
+  else{if(old){old.x=x;old.y=y;}else f.portals.push({x,y,target:boss.id,label:"Enter Abyssal Mines (10 stamina)",paidRequired:true,assetId:e.uid,customPiece:id});boss.portals[0]={x:9,y:47,target:f.id,label:"Leave Abyssal Mines",arrival:{x,y}};root.returnPoints[boss.id]={x,y};}
+ }
+ f.assetRevision++;return true;
+}
