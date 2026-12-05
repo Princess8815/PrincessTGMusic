@@ -24,3 +24,25 @@ html.bw-fullscreen-active,html.bw-fullscreen-active body{overflow:hidden!importa
 @media(max-width:560px) and (orientation:portrait){.bw-main:fullscreen .bw-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.bw-main:fullscreen .bw-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.bw-main:fullscreen .bw-controls h2,.bw-main:fullscreen #bw-help{display:none}.bw-main:fullscreen .bw-controls label{align-items:center}}
 
 .bw-leaderboard summary{cursor:pointer;font-weight:700}.bw-leaderboard table{width:100%;border-collapse:collapse;margin-top:10px;text-align:left}.bw-leaderboard th,.bw-leaderboard td{padding:8px;border-bottom:1px solid var(--ptg-border,#7777)}.bw-main:fullscreen .bw-leaderboard{display:none}.bw-controls [hidden]{display:none!important}#bw-save-status:empty{display:none}
+
+/* Match setup and league career. Keep the lane in view when a standings card is present. */
+.bw-main [hidden]{display:none!important}
+#bw-menu{display:grid;gap:12px;max-width:780px;width:100%;box-sizing:border-box;justify-self:center}
+#bw-menu h2,#bw-match h2{margin:0}
+#bw-menu label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0}
+#bw-menu select,#bw-menu input,#bw-menu button,#bw-match button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--ptg-border,#85819a88)}
+#bw-menu button,#bw-match button{background:var(--ptg-highlight,#c1a8f1);color:#201829;font-weight:600;cursor:pointer}
+#bw-menu button:disabled,#bw-match button:disabled{opacity:.55;cursor:default}
+#bw-seat-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px}
+#bw-online,#bw-career{border-top:1px solid var(--ptg-border,#85819a55);padding-top:8px}
+#bw-match{padding:7px 12px}
+#bw-match h2{font-size:1rem}
+#bw-match-table{width:100%;border-collapse:collapse;text-align:left}
+#bw-match-table td,#bw-match-table th{padding:3px 8px;border-bottom:1px solid var(--ptg-border,#85819a55)}
+#bw-match-table tr.active{background:#7464a744}
+#bw-league-status{margin:4px 0;font-size:.88rem}
+#bw-match button{padding:4px 9px;margin-right:6px;font-size:.85rem}
+.bw-main.bw-menu-open .bw-score,.bw-main.bw-menu-open .bw-layout{display:none}
+.bw-main:fullscreen:has(#bw-match:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+.bw-main:fullscreen #bw-match{max-height:26vh;overflow:auto}
+.bw-main:fullscreen .bw-controls{overflow:auto}
