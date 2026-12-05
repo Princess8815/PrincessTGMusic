@@ -1,4 +1,5 @@
 import {drawLandscape,landscapeAt} from "./landscape-assets.js";
+import {isMineShaft,shaftAt,cutShaftTriangles,drawMineShaft,drawMineShaftExit} from "./mine-shaft.js";
 import {drawPlacedMine} from "./world-assets.js";
 import {isGroveMineEntrance,drawGroveMineEntrance} from "./grove-mine-entrance.js";
 import {groveShopFoundation} from "./grove-shop-site.js";
@@ -139,7 +140,7 @@ export class ThreeWorld{
  buildTerrainChunk(w,x0,z0,x1,z1,root){const T=this.T,burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null,cache=new Map(),tile=(x,z)=>{const k=x+","+z;if(!cache.has(k))cache.set(k,this.tile(w,x,z));return cache.get(k);},groundColor=(x,z)=>{let t=w.id==="outside"?(w.streamGroundTile?.(x,z)??tile(x,z)):tile(x,z);if(w.treeByTile?.[t]||w.rockByTile?.[t]||["T","O","S","R"].includes(t))t=w.streamGroundTile?.(x,z)??(w.mine?":":"G");return t==="W"||t==="B"?0x877c5b:colors[t]??(w.dungeon?0x77796c:0x7fa76d);},palette=new Map(),rgb=c=>{if(!palette.has(c)){const q=new T.Color(c);palette.set(c,[q.r,q.g,q.b]);}return palette.get(c);},shade=(x,z)=>{const out=[0,0,0];for(const [a,b,q] of blendWeights(x,z)){const c=rgb(groundColor(a,b));for(let i=0;i<3;i++)out[i]+=c[i]*q;}const hole=slimeHoleColor(burrow,x,z);if(hole){const soil=rgb(hole.color);for(let i=0;i<3;i++)out[i]=out[i]*(1-hole.weight)+soil[i]*hole.weight;}const n=.88+.19*landscapeNoise(x*.5,z*.5)+.07*landscapeNoise(x*2,z*2);const relief=w.id==="outside"?.65+.35*reliefShade(h,x,z):1;const grade=w.id==="outside"?slopeAt(h,x,z).grade:0,cliff=w.reservoir?.cliffWeight(x,z)??0,rockMix=Math.max(Math.min(.92,cliff*(.38+grade*.8)),Math.max(0,Math.min(.90,(grade-.55)/1.25))),rock=rgb(cliff>.1?0x797c74:0x858579),strata=.92+.09*Math.sin(h(x,z)*4.4+landscapeNoise(x*.9,z*.9)*2)+cliff*.055*Math.sin(h(x,z)*11+landscapeNoise(x*1.8,z*1.8)*3);return out.map((c,i)=>(c*(1-rockMix)+rock[i]*rockMix)*n*relief*(1+(strata-1)*rockMix));};if(!w.waterModel)w.waterModel=createWaterField({tile:(x,z)=>this.tile(w,x,z),centerHeight:(x,z)=>visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside"),outdoor:w.id==="outside"});
  const heightCache=new Map(),h=(x,z)=>{const key=x+","+z;if(!heightCache.has(key))heightCache.set(key,this.height(w,x,z));return heightCache.get(key);},sub=WATER_SUBDIVISIONS;
  const addSurface=(data,mat,cast=false)=>{if(!data.indices.length)return;const mesh=new T.Mesh(createSurfaceGeometry(T,data),mat);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;mesh.castShadow=cast;root.add(mesh);};
- addSurface(terrainData(x0,z0,x1,z1,tile,h,shade,sub),this.surface.ground,true);
+ const shafts=(w.portals??[]).filter(p=>isMineShaft(p)&&p.x>=x0&&p.x<=x1&&p.y>=z0&&p.y<=z1);addSurface(cutShaftTriangles(terrainData(x0,z0,x1,z1,tile,h,shade,sub),shafts),this.surface.ground,true);
  const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,this.surface.water);if(ordinary.falls.length)addSurface({...ordinary,indices:ordinary.falls},this.surface.cascade);
  const data=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"channel"});if(data.indices.length||data.falls.length){const geo=createSurfaceGeometry(T,{...data,indices:[...data.indices,...data.falls]});geo.addGroup(0,data.indices.length,0);geo.addGroup(data.indices.length,data.falls.length,1);const mesh=new T.Mesh(geo,[this.surface.water,this.surface.cascade]);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);}
  
@@ -169,7 +170,7 @@ export class ThreeWorld{
   }
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=offset+j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;paths.indices.push(a,c,b,b,c,d);}
  }
- if(paths.indices.length){const mesh=new this.T.Mesh(createSurfaceGeometry(this.T,paths),this.surface.ground);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);root.userData.pathMesh=mesh;}
+ if(paths.indices.length){const shafts=(w.portals??[]).filter(p=>isMineShaft(p)&&p.x>=x0&&p.x<x0+CHUNK_SIZE&&p.y>=z0&&p.y<z0+CHUNK_SIZE);const mesh=new this.T.Mesh(createSurfaceGeometry(this.T,cutShaftTriangles(paths,shafts)),this.surface.ground);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);root.userData.pathMesh=mesh;}
 
  }
 
@@ -256,7 +257,7 @@ export class ThreeWorld{
    else if(o.item){this.add("rock",0xeedb9b,x,y+.14,z,.26,.27,.26);}
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
   }
-  for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind==="slime")continue;if(o.devWall)drawPlacedMine((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));else if(isGroveMineEntrance(o))drawGroveMineEntrance((...args)=>this.add(...args),(a,b)=>this.height(w,a,b));else if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
+  for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.estatePortal)continue;const y=this.height(w,x,z),kind=entranceKind(o);if(kind==="slime")continue;if(o.devShaft){drawMineShaft((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}if(o.devShaftExit){drawMineShaftExit((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}if(o.devWall)drawPlacedMine((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));else if(isGroveMineEntrance(o))drawGroveMineEntrance((...args)=>this.add(...args),(a,b)=>this.height(w,a,b));else if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
   if(w.id==="outside"&&near(FISHING_DOCK.x,FISHING_DOCK.z,8))drawFishingDock((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of w.escapeLadders??ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
