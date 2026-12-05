@@ -19,16 +19,16 @@ export function refreshBowlingLeaderboard(force=false){
  }catch(e){console.warn("Bowling leaderboard",e);status.textContent="Rankings unavailable. Refresh to retry.";}
  })().finally(()=>{loading=null;});return loading;
 }
-export async function saveBowlingGame(gameId,frames,score){
+export async function saveBowlingGame(gameId,frames,score,averageEpoch=null){
  await auth.authStateReady();const uid=auth.currentUser?.uid;
  if(!uid){$("save-status").textContent="Sign in to save a ranked score. Your local best is still saved.";return;}
- const q=queue(uid);if(!q.some(g=>g.gameId===gameId))q.push({uid,gameId,frames:structuredClone(frames),score});persist(uid);return retryBowlingScore();
+ const q=queue(uid);if(!q.some(g=>g.gameId===gameId))q.push({uid,gameId,frames:structuredClone(frames),score,averageEpoch});persist(uid);return retryBowlingScore();
 }
 export async function retryBowlingScore(){
  await auth.authStateReady();const uid=auth.currentUser?.uid;if(!uid||submitting)return;
  const q=queue(uid);if(!q.length)return;submitting=true;
  $("save-status").textContent="Saving scores…";$("retry-score").hidden=true;
- try{while(q.length&&auth.currentUser?.uid===uid){const game=q[0],r=await submit({gameId:game.gameId,frames:game.frames});q.shift();persist(uid);if(auth.currentUser?.uid===uid)$("save-status").textContent="Score saved: "+r.data.score+" · Account best: "+r.data.bestScore+" · Perfect games: "+r.data.perfectGames;}
+ try{while(q.length&&auth.currentUser?.uid===uid){const game=q[0],r=await submit({gameId:game.gameId,frames:game.frames,averageEpoch:game.averageEpoch??null});q.shift();persist(uid);if(auth.currentUser?.uid===uid)$("save-status").textContent="Score saved: "+r.data.score+" · Account best: "+r.data.bestScore+" · Perfect games: "+r.data.perfectGames;}
  if($("leaderboard").open)await refreshBowlingLeaderboard(true);else lastRefresh=0;
  }catch(e){console.warn("Bowling save",e);$("save-status").textContent="Score not saved online. Retry when connected."; $("retry-score").hidden=false;}
  finally{submitting=false;}
