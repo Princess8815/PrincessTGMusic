@@ -1,7 +1,7 @@
 // Staff-authored mines. All geometry and resources are reconstructed from the shared edit log.
 import {quarterTurn,rotateOffset} from "./asset-rotation.js";
 import {initializeRocks} from "./rock-system.js";
-import {editedWaterTile,installTerrainWater} from "./terrain-brush.js";
+import {editedGrassTile,editedWaterTile,installTerrainWater} from "./terrain-brush.js";
 export const MINE_SIZE=75,MODULE=5,START=35,MAX_FLOORS=20;
 export const SURFACE_IDS=["custom-excavation","custom-hillside"];
 export const isSurfaceMine=a=>a?.kind==="mine"&&SURFACE_IDS.includes(a.id);
@@ -92,7 +92,7 @@ export function minePortalAllowed(scene,p,portal){
 function floorScene(root,m,n,uid){
  const id=floorId(m.uid,uid),floor={id,name:m.name+" · Floor "+n,mine:true,customMineFloor:true,mineUid:m.uid,floorNumber:n,paidRequired:m.paidRequired,elevation:-n,width:MINE_SIZE,height:MINE_SIZE,tileSize:root.tileSize,tiles:Array.from({length:MINE_SIZE},()=>"#".repeat(MINE_SIZE)),items:root.items,spawn:{x:START+2,y:START+2},objects:[],portals:[],regions:[{id:"mines",name:m.name,startX:0,endX:MINE_SIZE,startY:0,endY:MINE_SIZE}],trees:new Map(),treeTypes:root.treeTypes??{},treeByTile:root.treeByTile??Object.fromEntries(Object.entries(root.treeTypes??{}).map(([id,t])=>[t.tile,{...t,id}])),monsters:root.monsters??{},originalMineTrees:new Map(),assetPaths:new Map(),sharedLandscape:new Map(),assetResources:new Map(),buildings:[],furniture:[],enemySpawns:[],enemies:[],pieces:new Map(),assetRevision:0};
  floor.pieces.set(mineKey(START,START),{id:"room",x:START,y:START,rotation:0,source:"start",locked:true});
- installTerrainWater(floor);floor.visualTile=(x,y)=>{const t=floor.tiles[y]?.[x];return t===undefined?t:editedWaterTile(floor,x,y,t);};
+ installTerrainWater(floor);floor.visualTile=(x,y)=>{const t=floor.tiles[y]?.[x];return t===undefined?t:editedGrassTile(floor,x,y,editedWaterTile(floor,x,y,t));};
  rebuildFloor(floor,root.rockTypes);root.interiors[id]=floor;return floor;
 }
 export function moduleOpen(piece,i,j){
