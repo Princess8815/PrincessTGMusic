@@ -1,7 +1,7 @@
 // Local ambient activity. NPC home positions are authoritative world-layout data;
 // roaming is temporary and never changes their service identity or published location.
 export function resetNpcHomes(scene){
- for(const n of scene.objects??[])if(n.type==="npc"){n.homeX??=n.x;n.homeY??=n.y;n.x=n.homeX;n.y=n.homeY;n.npcMoving=false;n.npcActivity="idle";delete n.npcTarget;delete n.npcWait;}
+ for(const n of scene.objects??[])if(n.type==="npc"){n.homeX??=n.x;n.homeY??=n.y;n.x=n.homeX;n.y=n.homeY;n.npcMoving=false;n.npcActivity="idle";delete n.npcTarget;delete n.npcRoute;delete n.npcWait;}
 }
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
 function chooseTarget(scene,n,player,clear){
