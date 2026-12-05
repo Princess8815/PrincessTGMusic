@@ -163,6 +163,7 @@ export function placementCheck(w,asset,x,y,origin=null){
  if(asset.kind==="landscape"&&!landscapeAllowed(w,asset.id,x,y,src))return opening(asset.id)?(asset.id.endsWith("-gate")?"Place on an existing fence":"Place on an existing wall"):"Asset already here";
  if(asset.kind==="path"){
   const a=w.areaAt(x,y),t=w.streamGroundTile?.(x,y);
+  if(surfaceMineAt(w,x,y)?.id==="custom-excavation")return "Excavation floor is not a surface path";
   if(estateArea(a.x,a.y)||w.farmTerrain?.has(key(x,y))||w.combatTerrain?.has(key(x,y))||["W","B","|","!","?","#"].includes(t)||w.waterModel?.sample(x+.5,y+.5)?.edge>=0)return "Protected or wet ground";
   // Do not inspect foreground occupancy: buildings, NPCs, resources,
   // walls, fences and their entrances can all sit above a path.
@@ -174,7 +175,7 @@ export function placementCheck(w,asset,x,y,origin=null){
  const blocked=(i,j,entrance=false)=>{
   const a=w.areaAt?.(i,j),t=w.streamGroundTile?.(i,j);
   if(!a||estateArea(a.x,a.y)||a.memberOnly!==area.memberOnly||["W","B","|","!","?","#"].includes(t)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Protected or wet ground";
-  if(!barrier&&!excavation&&slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance ? .62 : asset.kind==="building" ? .28 : .62))return "Ground too steep";
+  if(!barrier&&(!excavation||entrance)&&slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance ? .62 : asset.kind==="building" ? .28 : .62))return "Ground too steep";
   if(w.portals.some(p=>(!src||p.customMine!==src)&&!ownedDoors.has(p)&&(portalTile(p,i,j)||portalMouthTile(p,i,j))))return "Existing entrance";
   if(w.objects.some(o=>!o.collected&&protectedObject(o)&&Math.floor(o.x)===i&&Math.floor(o.y)===j&&!o.id?.startsWith("tree-drop-")&&!o.id?.startsWith("rock-drop-")&&!o.monsterLoot))return "Protected object";
   const other=assetAt(w,i,j);if(other&&other.kind!=="path"&&other.source!==src&&!(asset.kind==="landscape"&&opening(asset.id)&&other.kind==="landscape"&&landscapeAllowed(w,asset.id,i,j,src)))return "Asset already here";
@@ -227,7 +228,7 @@ export function applyAssetEdit(w,e){
   if(e.action!=="remove"&&(!finite(e.x)||!finite(e.y)||!w.areaAt?.(e.x,e.y)))return false;
   const old=w.customMines?.get(e.source),a={...e,shaft:e.id==="custom-excavation",w:e.w??5,h:e.h??5};if(e.id==="custom-hillside"){a.w=1;a.h=1;}
   if(e.action!=="remove"&&placementCheck(w,a,e.x,e.y))return false;
-  let bottom=null,wall=null;if(e.action!=="remove"){if(a.shaft){let low=Infinity;for(let j=0;j<=a.h;j++)for(let i=0;i<=a.w;i++){const x=e.x+i,y=e.y+j;const h=old&&x>old.x&&y>old.y&&x<old.x+old.w&&y<old.y+old.h?old.bottom+3:groundHeight(w,x,y);low=Math.min(low,h);}bottom=low-3;}else wall=e.wall??mineWall(w,e.x,e.y,e.rotation);}
+  let bottom=null,wall=null;if(e.action!=="remove"){if(a.shaft){let low=Infinity;for(let j=0;j<=a.h;j++)for(let i=0;i<=a.w;i++){const x=e.x+i,y=e.y+j;const h=groundHeight(w,x,y,true);low=Math.min(low,h);}bottom=low-3;}else wall=e.wall??mineWall(w,e.x,e.y,e.rotation);}
   const ok=applySurfaceMine(w,e,wall,bottom);if(ok)w.assetRevision=(w.assetRevision??0)+1;return ok;
  }
  // Legacy generated mine edits no longer recreate removed mines.
