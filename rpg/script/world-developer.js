@@ -6,7 +6,7 @@ import {groundHeight,walkHeight} from "./landscape-3d.js";
 import {resetJump} from "./player-motion.js";
 import {canOccupy} from "./world.js";
 import {rotateAsset,quarterTurn} from "./asset-rotation.js";
-import {assetAt,pathAssetAt,pathAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,publishWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js";
+import {assetAt,pathAssetAt,pathAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,mountainRecess,publishWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js";
 const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const MAX_FLIGHT_CLEARANCE=12;
@@ -196,8 +196,8 @@ export class WorldDeveloper{
   p.moving=!!(dx||dy);p.facing=Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";p.combatTarget=null;if(now>=(this.nextStream??0)){this.nextStream=now+100;g.expedition.update(g);}
   if(now<(this.nextPreview??0))return;this.nextPreview=now+85;
   const q=this.aim();if(this.stroke?.input==="controller"&&!g.gamepad.active)this.endStroke();if(this.stroke)this.paintStroke(q);const a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,w.id===this.original.mapId?{x:this.original.x/t,y:this.original.y/t}:null):"";
-  const wall=!a2.shaft&&(a2.kind==="mine"||a2.kind==="portal"&&a2.id!=="slime-dungeon")&&this.held&&x!==null&&y!==null?mineWall(w,x,y,a2.rotation):null;
-  p.devPreview=x===null||y===null?null:{x,y,w:a2.w,h:a2.h,valid:!reason,minePiece:a2.kind==="mine-piece"&&a2.w===5?{id:a2.id,rotation:a2.rotation}:null,entries:a2.id==="custom-excavation"?[pitPoints({...a2,x,y}).door,pitPoints({...a2,x,y}).ladder]:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
+  const wall=!a2.shaft&&(a2.kind==="mine"||a2.kind==="portal"&&a2.id!=="slime-dungeon")&&this.held&&x!==null&&y!==null?(a2.id==="custom-hillside"?mountainRecess(w,x,y,a2.rotation):mineWall(w,x,y,a2.rotation)):null;
+  p.devPreview=x===null||y===null?null:{x:wall?.cut?.x??x,y:wall?.cut?.y??y,w:wall?.cut?.w??a2.w,h:wall?.cut?.h??a2.h,valid:!reason,minePiece:a2.kind==="mine-piece"&&a2.w===5?{id:a2.id,rotation:a2.rotation}:null,entries:a2.id==="custom-excavation"?[pitPoints({...a2,x,y}).door,pitPoints({...a2,x,y}).ladder]:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
   if(this.menuLocked)this.updateCompact(now>(this.noticeUntil??0)?reason:this.notice);if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+(w.customMineFloor?w.name+" · ":"")+a2.name+(this.pathLayer()?" [Ground layer]":"")+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / F7 or D-pad → mine travel / double A fly / LB + Menu exit / View + Menu publish";
  }
  travelMine(){
