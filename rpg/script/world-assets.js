@@ -1,4 +1,5 @@
 import {LANDSCAPE_CATALOGUE,landscapeDef,landscapeAt,landscapeAllowed,applyLandscape,family,opening,signText} from "./landscape-assets.js";
+import {WILLOWFIN_SHAFT_ID,WILLOWFIN_MINE_TARGET,isMineShaft,shaftLanding} from "./mine-shaft.js";
 import {estateArea} from "./farm-land.js";
 import {quarterTurn,rotatedSize,rotateTile,rotateFacing,rotateAsset} from "./asset-rotation.js";
 import {exteriorDoor} from "./building-access-3d.js";
@@ -46,6 +47,7 @@ export const pathAt=(w,x,y)=>w.assetPaths?.get(key(x,y))??null;
 export function pathAssetAt(w,x,y){const p=pathAt(w,x,y);return p?{kind:"path",source:key(x,y),id:p.id,name:PATH_PRESETS.find(d=>d.id===p.id)?.name??p.id,x,y,w:1,h:1,rotation:p.rotation??0,entries:[]}:null;}
 export const resourceRotation=(w,x,y)=>w.assetResources?.get(key(x,y))?.rotation??0;
 const MINE_PRESETS=[
+ {id:WILLOWFIN_SHAFT_ID,name:"Willowfin Mine Shaft",shaft:true},
  {id:"copper",name:"Tin & copper mine",ores:["tin","copper"]},
  {id:"silver",name:"Silver & gold mine",ores:["silver","gold"]},
  {id:"rare",name:"Titanium & axolotlite mine",ores:["titanium","axolotlite"]}
@@ -104,7 +106,7 @@ export function assetAt(w,x,y){
  const b=assetBuildingAt(w,x,y);
  if(b&&b.id!=="player-house")return {kind:"building",source:buildingId(b),name:b.label??b.type,...footprint(b),rotation:quarterTurn(b.rotation),entries:buildingEntries(w,b)};
  const portal=w.portals.find(p=>movablePortal(p)&&(portalTile(p,x,y)||portalMouthTile(p,x,y)));
- if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),id:portal.target,name:portal.label,x:a,y:b,w:1,h:1,rotation:portal.devRotation??null,entries:[{x:a,y:b}]};}
+ if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),id:portal.target,name:portal.label,x:a,y:b,w:1,h:1,rotation:portal.devRotation??null,shaft:isMineShaft(portal),entries:[isMineShaft(portal)?shaftLanding(a,b,portal.devRotation):{x:a,y:b}]};}
  const o=w.objects.find(o=>!protectedObject(o)&&Math.floor(o.x)===x&&Math.floor(o.y)===y&&!["mine-entrance"].includes(o.type));
  if(o)return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,id:o.type,text:o.type==="sign"?o.text:undefined,x,y,w:1,h:1,rotation:quarterTurn(o.rotation),entries:[]};
  const enemy=w.enemySpawns?.find(o=>Math.floor(o.x)===x&&Math.floor(o.y)===y);
@@ -129,7 +131,7 @@ export function assetCatalogue(w){
   {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
   {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",w:1,h:1,entries:[]}]},
   {name:"Enemies",items:entries(w.monsters,"enemy")},
-  {name:"Mines",items:MINE_PRESETS.map(m=>({kind:"mine",id:m.id,name:m.name,w:1,h:1,x:0,y:0,entries:[{x:0,y:0}]}))}
+  {name:"Mines",items:MINE_PRESETS.map(m=>({kind:"mine",id:m.id,name:m.name,w:1,h:1,x:0,y:0,shaft:m.shaft===true,rotation:m.shaft?0:null,entries:[m.shaft?shaftLanding(0,0,0):{x:0,y:0}]}))}
  ];
 }
 // Find a hillside behind an open approach without editing the terrain.
@@ -186,7 +188,14 @@ export function placementCheck(w,asset,x,y,origin=null){
   const size=rotatedSize(f.w,f.h,asset.rotation),front=rotateTile(Math.floor(size.w/2),size.h,size.w,size.h,asset.rotation),fx=x+front.x,fy=y+front.y;
   const reason=blocked(fx,fy,true);if(reason)return "Front landing blocked: "+reason;
  }
- if(asset.kind==="mine"||asset.kind==="portal"&&ownPortal?.target!=="slime-dungeon"){
+ if(asset.shaft||asset.id===WILLOWFIN_SHAFT_ID||isMineShaft(ownPortal)){
+  if(asset.kind==="mine"&&w.portals.some(p=>p.target===WILLOWFIN_MINE_TARGET))return "Willowfin shaft already placed; pick it up to move it";
+  const landing=shaftLanding(x,y,asset.rotation),reason=blocked(landing.x,landing.y,true);
+  if(reason)return "Ladder landing blocked: "+reason;
+  if(origin&&Math.hypot(origin.x-landing.x-.5,origin.y-landing.y-.5)<.7)return "Keep your return position clear";
+  if(slopeAt((a,b)=>groundHeight(w,a,b),x+.5,y+.5).grade>.45)return "Shaft needs reasonably level ground";
+  for(const dx of [.12,.5,.88])for(const dz of [.12,.5,.88])if(w.waterModel?.sample(x+dx,y+dz)?.edge>=0)return "Shaft must be on dry ground";
+ }else if(asset.kind==="mine"||asset.kind==="portal"&&ownPortal?.target!=="slime-dungeon"){
   const wall=mineWall(w,x,y,asset.rotation);if(!wall)return "Place against the foot of a hillside";
   const rx=x-wall.dx,ry=y-wall.dz,reason=blocked(rx,ry,true);
   if(reason)return "Mine approach blocked: "+reason;
@@ -229,13 +238,13 @@ export function applyAssetEdit(w,e){
   }else if(kind==="portal"){
    const oldX=o.x,oldY=o.y,dx=x-oldX,dy=y-oldY;
    const burrow=o.target==="slime-dungeon",entrance=w.objects.find(a=>(burrow?a.id==="slime-burrow-dirt":a.type==="mine-entrance")&&a.x===oldX&&a.y===oldY);
-   const layout=mineLayout(w,o),targets=layout?.ids??[o.target];
-   if(remove){w.portals=w.portals.filter(p=>p!==o);if(entrance)w.objects=w.objects.filter(a=>a!==entrance);if(layout)w.mineSites=w.mineSites.filter(m=>m!==layout);}
+   const layout=mineLayout(w,o),targets=layout?.ids??[o.target],shaft=isMineShaft(o);
+   if(remove){w.portals=w.portals.filter(p=>p!==o);if(entrance)w.objects=w.objects.filter(a=>a!==entrance);if(layout)w.mineSites=w.mineSites.filter(m=>m!==layout);if(shaft)for(const target of targets)delete w.returnPoints[target];}
    else {
-    const wall=burrow?null:e.wall??mineWall(w,x,y,e.rotation);if(!burrow&&!wall)return false;
+    const wall=burrow||shaft?null:e.wall??mineWall(w,x,y,e.rotation);if(!burrow&&!shaft&&!wall)return false;
     o.assetId=source;o.x=x;o.y=y;o.devWall=wall;o.devRotation=e.rotation??null;if(entrance){entrance.x=x;entrance.y=y;}
     if(layout){layout.x=x;layout.y=y;}
-    if(burrow){shiftReturns(w,targets,dx,dy);}else for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
+    if(shaft){for(const target of targets)w.returnPoints[target]=shaftLanding(x,y,rotation);}else if(burrow){shiftReturns(w,targets,dx,dy);}else for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
    }
   }else if(kind==="object"){
    if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,(e.rotation==null?o.rotation??0:rotation)-(o.rotation??0));o.rotation=e.rotation==null?o.rotation??0:rotation;if(o.type==="sign"&&typeof e.text==="string")o.text=signText(e.text);delete o.wander;}
@@ -247,12 +256,19 @@ export function applyAssetEdit(w,e){
   const size=rotatedSize(b.width,b.height,rotation);w.buildings.push({assetId:"building:"+e.uid,id:"asset-"+e.uid,type:b.type,label:b.name,x,y,width:size.w,height:size.h,rotation});
  }else if(kind==="mine"){
   const m=MINE_PRESETS.find(m=>m.id===id);if(!m)return false;
+  if(m.shaft){
+   const layout=w.willowfinMine;if(!layout||!w.interiors?.[WILLOWFIN_MINE_TARGET]||w.portals.some(p=>p.target===WILLOWFIN_MINE_TARGET))return false;
+   const p={...w.willowfinMinePortal,target:WILLOWFIN_MINE_TARGET,label:"Enter Willowfin Mines",assetId:"portal:"+e.uid,x,y,devShaft:true,devWall:null,devRotation:rotation};
+   w.portals.push(p);layout.x=x;layout.y=y;w.mineSites.push(layout);
+   for(const target of layout.ids)w.returnPoints[target]=shaftLanding(x,y,rotation);
+  }else{
   const wall=e.wall??mineWall(w,x,y,e.rotation);if(!wall)return false;
   const layout=undergroundMine(w,{...m,id:e.uid,paidRequired:w.areaAt(x,y)?.memberOnly===true},x,y);
   const p=w.portals.find(p=>p.target===layout.ids[0]);if(p){p.devWall=wall;p.devRotation=e.rotation??null;}
   for(const target of layout.ids)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
   for(const mid of layout.ids)initializeRocks(w.interiors[mid],w.rockTypes);
   w.mineSites.push(layout);
+  }
  }else if(kind==="object"){
   if(id!=="npc"&&id!=="sign")return false;
   w.objects.push({id:"asset-"+e.uid,assetId:"object:"+e.uid,type:id,x,y,name:id==="npc"?"Villager":"Sign",text:id==="sign"?signText(e.text):"Welcome",skin:"#d8b98c",gills:"#b97554",facing:rotateFacing("down",rotation),rotation,collected:false});
