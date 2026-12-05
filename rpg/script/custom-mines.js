@@ -15,7 +15,7 @@ const ports={straight:[0,2],corner:[0,1],tee:[0,1,2],cross:[0,1,2,3],room:[0,1,2
 const sidePorts=(id,r)=>ports[id]?.map(d=>quarterTurn(d+r))??[];
 export function mineCatalogue(w){
  if(w.customMineFloor)return [
-  {name:"Tunnels & rooms",items:Object.keys(ports).map(id=>({kind:"mine-piece",id,name:names[id],w:MODULE,h:MODULE,rotation:0,entries:[]}))},
+  {name:"Tunnels & rooms",items:[...Object.keys(ports).map(id=>({kind:"mine-piece",id:"free-"+id,name:names[id],w:MODULE,h:MODULE,rotation:0,entries:[]})),{kind:"mine-piece",id:"fill",name:"Fill cave (1 tile)",w:1,h:1,rotation:0,entries:[]}]},
   {name:"Ladders & entrances",items:["ladder","boss"].map(id=>({kind:"mine-piece",id,name:names[id],w:1,h:1,rotation:0,entries:[]}))},
   {name:"Rocks & ores",items:Object.entries(w.rockTypes??{}).map(([id,r])=>({kind:"rock",id,name:r.name??id,w:1,h:1,rotation:0,entries:[]}))}
  ];
@@ -107,9 +107,10 @@ function connected(pieces){
  while(queue.length){const p=queue.shift();for(const d of sidePorts(p.id,p.rotation)){const [dx,dy]=dirs[d],k=mineKey(p.x+dx*MODULE,p.y+dy*MODULE),n=pieces.get(k);if(n&&!visited.has(k)&&sidePorts(n.id,n.rotation).includes((d+2)%4)){visited.add(k);queue.push(n);}}}
  return visited.size===pieces.size;
 }
-function gridFor(pieces){
+function gridFor(pieces,overrides){
  const rows=Array.from({length:MINE_SIZE},()=>Array(MINE_SIZE).fill("#"));
  for(const p of pieces.values())for(let j=0;j<MODULE;j++)for(let i=0;i<MODULE;i++)if(moduleOpen(p,i,j))rows[p.y+j][p.x+i]=":";
+ for(const [k,t] of overrides??[]){const [x,y]=k.split(",").map(Number);rows[y][x]=t;}
  return rows;
 }
 export function alignCaveExit(f){
@@ -124,7 +125,7 @@ export function alignCaveExit(f){
  else delete p.caveExit;
 }
 function rebuildFloor(floor,types){
- const rows=gridFor(floor.pieces),previous=floor.originalMineRocks??new Map(),old=floor.rocks??new Map();
+ const rows=gridFor(floor.pieces,floor.caveOverrides),previous=floor.originalMineRocks??new Map(),old=floor.rocks??new Map();
  for(const r of previous.values())if(rows[r.y]?.[r.x]===":")rows[r.y][r.x]=types[r.type].tile;
  floor.tiles=rows.map(r=>r.join(""));initializeRocks(floor,types);
  for(const [k,r] of floor.originalMineTrees??[]){if(floor.originalMineTiles[r.y]?.[r.x]!==":")continue;const t=floor.treeTypes[r.type]?.tile;if(t){setOriginal(floor,r.x,r.y,t);if(floor.trees.has(k))setTile(floor,r.x,r.y,t);}}
@@ -152,17 +153,36 @@ function piecePlan(f,a,x,y,remove=false){
   if(pieces.has(mineKey(x,y)))return {reason:"Tunnel section already exists"};
   pieces.set(mineKey(x,y),{id:a.id,x,y,rotation:quarterTurn(a.rotation),source:a.source||a.uid});
  }
- if(!connected(pieces))return {reason:"Connect matching tunnel openings to the entrance room"};
- const rows=gridFor(pieces);
- for(const p of f.portals)if(rows[p.y]?.[p.x]!==":")return {reason:"Move ladders and entrances first"};
- if(f.portals.some(p=>p.target==="outside"&&!p.customPiece)&&!Array.from({length:MODULE*MODULE},(_,i)=>[START+i%MODULE,START+Math.floor(i/MODULE)]).some(([x,y])=>rows[y]?.[x]===":"&&!f.originalMineRocks.has(mineKey(x,y))&&!f.portals.some(p=>p.customPiece&&p.x===x&&p.y===y)&&dirs.some(([dx,dz])=>rows[y+dz]?.[x+dx]==="#")))return {reason:"Keep a rock wall for the mine exit"};
- for(const r of [...f.originalMineRocks.values(),...(f.originalMineTrees?.values()??[])])if(rows[r.y]?.[r.x]!==":")return {reason:"Move resources first"};
- for(const o of [...f.buildings,...f.objects.filter(o=>o.assetId),...f.enemySpawns,...(f.sharedLandscape?.values()??[])])for(let j=o.y;j<o.y+(o.height??1);j++)for(let i=o.x;i<o.x+(o.width??1);i++)if(rows[j]?.[i]!==":")return {reason:"Move placed assets first"};
- for(const k of f.assetPaths?.keys()??[]){const [x,y]=k.split(",").map(Number);if(rows[y]?.[x]!==":")return {reason:"Remove paths first"};}
+ const rows=gridFor(pieces,f.caveOverrides);
+ const reason=validateCaveRows(f,rows);if(reason)return {reason};
  return {pieces};
+}
+function validateCaveRows(f,rows){
+ const start=f.spawn;if(rows[start.y]?.[start.x]!==":")return "Keep the arrival clear";
+ const visited=new Set([mineKey(start.x,start.y)]),queue=[start];for(let i=0;i<queue.length;i++){const p=queue[i];for(const [dx,dy] of dirs){const x=p.x+dx,y=p.y+dy,k=mineKey(x,y);if(rows[y]?.[x]===":"&&!visited.has(k)){visited.add(k);queue.push({x,y});}}}
+ if(rows.reduce((n,row)=>n+row.filter(t=>t===":").length,0)!==visited.size)return "Keep all cave sections connected to the entrance";
+ for(const p of f.portals)if(rows[p.y]?.[p.x]!==":")return "Move ladders and entrances first";
+ if(f.portals.some(p=>p.target==="outside"&&!p.customPiece)&&!Array.from({length:MODULE*MODULE},(_,i)=>[START+i%MODULE,START+Math.floor(i/MODULE)]).some(([x,y])=>rows[y]?.[x]===":"&&!f.originalMineRocks.has(mineKey(x,y))&&!f.portals.some(p=>p.customPiece&&p.x===x&&p.y===y)&&dirs.some(([dx,dz])=>rows[y+dz]?.[x+dx]==="#")))return "Keep a rock wall for the mine exit";
+ for(const r of [...f.originalMineRocks.values(),...(f.originalMineTrees?.values()??[])])if(rows[r.y]?.[r.x]!==":")return "Move resources first";
+ for(const o of [...f.buildings,...f.objects.filter(o=>o.assetId),...f.enemySpawns,...(f.sharedLandscape?.values()??[])])for(let j=o.y;j<o.y+(o.height??1);j++)for(let i=o.x;i<o.x+(o.width??1);i++)if(rows[j]?.[i]!==":")return "Move placed assets first";
+ for(const k of f.assetPaths?.keys()??[]){const [x,y]=k.split(",").map(Number);if(rows[y]?.[x]!==":")return "Remove paths first";}
+ return "";
+}
+export const freeCavePiece=id=>typeof id==="string"&&id.startsWith("free-")&&!!ports[id.slice(5)];
+export function caveSculptPlan(f,a,x,y){
+ const old=f.caveOverrides??new Map(),overrides=new Map(old),rows=gridFor(f.pieces,old);
+ if(a.id==="undo"){if(!f.caveHistory?.length)return {reason:"No cave sculpting to undo"};const prev=f.caveHistory.at(-1),reason=validateCaveRows(f,gridFor(f.pieces,prev));return reason?{reason}:{overrides:new Map(prev)};}
+ if(a.id==="fill"){if(rows[y]?.[x]!==":")return {reason:"Aim at cave floor to fill it"};overrides.set(mineKey(x,y),"#");}
+ else if(freeCavePiece(a.id)){
+  if(x<1||y<1||x+MODULE>=f.width||y+MODULE>=f.height)return {reason:"Outside the cave editing area"};
+  for(let j=0;j<MODULE;j++)for(let i=0;i<MODULE;i++)if(moduleOpen({id:a.id.slice(5),rotation:a.rotation},i,j))overrides.set(mineKey(x+i,y+j),":");
+ }else return {reason:"Invalid cave tool"};
+ const next=gridFor(f.pieces,overrides);if(next.every((row,j)=>row.every((t,i)=>t===rows[j][i])))return {reason:"No terrain change"};
+ const reason=validateCaveRows(f,next);return reason?{reason}:{overrides};
 }
 export function undergroundCheck(f,a,x,y){
  if(!a||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)return "Outside the mine";
+ if(a.kind==="mine-piece"&&(freeCavePiece(a.id)||a.id==="fill"||a.id==="undo"))return caveSculptPlan(f,a,x,y).reason??"";
  if(a.kind==="mine-piece"&&ports[a.id])return piecePlan(f,a,x,y).reason??"";
  if(a.kind==="mine-piece"&&["ladder","boss"].includes(a.id)||a.kind==="rock"){
   if(a.kind==="mine-piece"&&a.id==="ladder"&&f.floorNumber>=MAX_FLOORS&&!a.source)return "Maximum 20 floors";
@@ -213,6 +233,7 @@ export function applyUndergroundEdit(root,e){
  const f=root.interiors[e.mapId];if(!f?.customMineFloor||typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
  const {x,y,id,action,source}=e,remove=action==="remove",move=action==="move";
  if(!remove&&undergroundCheck(f,e,x,y))return false;
+ if(e.kind==="mine-piece"&&(freeCavePiece(id)||id==="fill"||id==="undo")){if(action!=="place")return false;const plan=caveSculptPlan(f,e,x,y);if(!plan.overrides)return false;f.caveHistory??=[];if(id==="undo")f.caveHistory.pop();else f.caveHistory.push(new Map(f.caveOverrides??[]));f.caveOverrides=plan.overrides;rebuildFloor(f,root.rockTypes);return true;}
  if(e.kind==="mine-piece"&&ports[id]){
   const plan=piecePlan(f,e,x,y,remove);if(!plan.pieces)return false;f.pieces=plan.pieces;rebuildFloor(f,root.rockTypes);return true;
  }
@@ -226,7 +247,7 @@ export function applyUndergroundEdit(root,e){
  const old=f.portals.find(p=>p.assetId===source&&p.customPiece===id);
  if((remove||move)&&!old)return false;
  if(id==="ladder"){
-  if(remove){const child=root.interiors[old.target];if(!child||child.pieces.size>1||child.originalMineRocks.size||child.originalMineTrees?.size||child.assetPaths?.size||child.sharedLandscape?.size||child.buildings.length||child.enemySpawns.length||child.objects.some(o=>o.assetId)||child.terrainRevision||child.portals.some(p=>p.customPiece))return false;delete root.interiors[child.id];f.portals=f.portals.filter(p=>p!==old);}
+  if(remove){const child=root.interiors[old.target];if(!child||child.pieces.size>1||child.caveOverrides?.size||child.originalMineRocks.size||child.originalMineTrees?.size||child.assetPaths?.size||child.sharedLandscape?.size||child.buildings.length||child.enemySpawns.length||child.objects.some(o=>o.assetId)||child.terrainRevision||child.portals.some(p=>p.customPiece))return false;delete root.interiors[child.id];f.portals=f.portals.filter(p=>p!==old);}
   else if(move){old.x=x;old.y=y;root.interiors[old.target].portals[0].arrival={x,y};}
   else{if(Object.values(root.interiors).filter(d=>d.customMineFloor).length>=180)return false;const m=root.customMines.get(f.mineUid),child=floorScene(root,m,f.floorNumber+1,e.uid);child.portals.push({x:START+2,y:START+3,target:f.id,label:"Climb ladder up",arrival:{x,y},devShaftExit:true});f.portals.push({x,y,target:child.id,label:"Climb ladder down",assetId:e.uid,customPiece:id,devShaftExit:true});}
  }else{
