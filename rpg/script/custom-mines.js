@@ -171,7 +171,7 @@ function validateCaveRows(f,rows){
 export const freeCavePiece=id=>typeof id==="string"&&id.startsWith("free-")&&!!ports[id.slice(5)];
 export function caveSculptPlan(f,a,x,y){
  const old=f.caveOverrides??new Map(),overrides=new Map(old),rows=gridFor(f.pieces,old);
- if(a.id==="undo"){if(!f.caveHistory?.length)return {reason:"No cave sculpting to undo"};const prev=f.caveHistory.at(-1),reason=validateCaveRows(f,gridFor(f.pieces,prev));return reason?{reason}:{overrides:new Map(prev)};}
+ if(a.id==="undo"){if(!f.caveHistory?.length)return {reason:"No cave sculpting to undo"};const prev=new Map(old);for(const [k,value] of f.caveHistory.at(-1)){if(value===undefined)prev.delete(k);else prev.set(k,value);}const reason=validateCaveRows(f,gridFor(f.pieces,prev));return reason?{reason}:{overrides:prev};}
  if(a.id==="fill"){if(rows[y]?.[x]!==":")return {reason:"Aim at cave floor to fill it"};overrides.set(mineKey(x,y),"#");}
  else if(freeCavePiece(a.id)){
   if(x<1||y<1||x+MODULE>=f.width||y+MODULE>=f.height)return {reason:"Outside the cave editing area"};
@@ -233,7 +233,7 @@ export function applyUndergroundEdit(root,e){
  const f=root.interiors[e.mapId];if(!f?.customMineFloor||typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
  const {x,y,id,action,source}=e,remove=action==="remove",move=action==="move";
  if(!remove&&undergroundCheck(f,e,x,y))return false;
- if(e.kind==="mine-piece"&&(freeCavePiece(id)||id==="fill"||id==="undo")){if(action!=="place")return false;const plan=caveSculptPlan(f,e,x,y);if(!plan.overrides)return false;f.caveHistory??=[];if(id==="undo")f.caveHistory.pop();else f.caveHistory.push(new Map(f.caveOverrides??[]));f.caveOverrides=plan.overrides;rebuildFloor(f,root.rockTypes);return true;}
+ if(e.kind==="mine-piece"&&(freeCavePiece(id)||id==="fill"||id==="undo")){if(action!=="place")return false;const plan=caveSculptPlan(f,e,x,y);if(!plan.overrides)return false;f.caveHistory??=[];if(id==="undo")f.caveHistory.pop();else {const old=f.caveOverrides??new Map(),delta=[];for(const [k,value] of plan.overrides)if(old.get(k)!==value)delta.push([k,old.get(k)]);f.caveHistory.push(delta);}f.caveOverrides=plan.overrides;rebuildFloor(f,root.rockTypes);return true;}
  if(e.kind==="mine-piece"&&ports[id]){
   const plan=piecePlan(f,e,x,y,remove);if(!plan.pieces)return false;f.pieces=plan.pieces;rebuildFloor(f,root.rockTypes);return true;
  }
