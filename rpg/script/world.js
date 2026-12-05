@@ -1,3 +1,4 @@
+import {pitCollision} from "./custom-mines.js";
 import {shaftBlocked,WILLOWFIN_MINE_TARGET} from "./mine-shaft.js";
 import {objectBlocked} from "./world-object-collision.js";
 import {barrierBlocked} from "./landscape-assets.js";
@@ -168,21 +169,10 @@ export async function loadWorld({placements=true}={}) {
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   addMayorWorld(world,west,farm.height);
   addMiningDungeon(world,farm.height);
-  const bossPortal=world.portals.find(p=>p.target==="mining-dungeon");
-  world.mineSites=[undergroundMine(world,{name:"Willowfin Mines",ores:["stone","tin","copper","iron","coal"]},9,farm.height+10,mines.tiles)];
-  const mine=world.interiors[world.mineSites[0].ids[0]];
-  mine.objects.push(...mines.objects.map(o=>({...o,collected:false})));world.objects=world.objects.filter(o=>!mines.objects.some(m=>m.id===o.id));
-  if(bossPortal){world.interiors["mining-dungeon"].elevation=-2;world.portals=world.portals.filter(p=>p!==bossPortal);mine.portals.push({...bossPortal,x:11,y:2});world.interiors["mining-dungeon"].portals.forEach(p=>{if(p.target==="outside"){p.target=mine.id;p.arrival={x:11,y:3};}});}
-  // Keep the original mine and boss dungeon IDs; the outdoor entrance is now staff-placed.
-  world.willowfinMine=world.mineSites.shift();
-  const oldEntrance=world.portals.find(p=>p.target===WILLOWFIN_MINE_TARGET);
-  world.willowfinMinePortal={...oldEntrance};
-  world.portals=world.portals.filter(p=>p!==oldEntrance);
-  world.objects=world.objects.filter(o=>o.id!=="ore-mine-willowfin-mines-entrance");
-  for(const id of world.willowfinMine.ids)delete world.returnPoints[id];
-  const exit=mine.portals.find(p=>p.target==="outside");if(exit){exit.label="Climb ladder out";exit.devShaftExit=true;}
-  world.mineSites.push(installGroveMine(world));
-  for(const d of Object.values(world.interiors))if(d.mine)initializeRocks(d,rockTypes);
+  world.mineSites=[];world.customMines=new Map();
+  world.portals=world.portals.filter(p=>p.target!=="mining-dungeon"&&!String(p.target).startsWith("ore-mine-"));
+  world.objects=world.objects.filter(o=>o.id!=="abyssal-mine-entrance"&&!mines.objects.some(m=>m.id===o.id)&&o.type!=="mine-entrance");
+  delete world.returnPoints["mining-dungeon"];
   addNorthernCity(world);
   relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
   addCombatGrounds(world);
@@ -211,7 +201,7 @@ export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrain
     if ((terrain.solid&&natural===null&&!(terrainSlopes&&usesSlopeCollision(world,tileAt(world,x+dx,y+dy)))&&!(allowWater&&tileAt(world,x+dx,y+dy)==="W"))||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
   }
   const t=world.tileSize;for(let ty=Math.floor((y-radius-t*.3)/t);ty<=Math.floor((y+radius+t*.3)/t);ty++)for(let tx=Math.floor((x-radius-t*.3)/t);tx<=Math.floor((x+radius+t*.3)/t);tx++){const cx=(tx+.5)*t,cy=(ty+.5)*t,obstacle=naturalRadius(terrainAt(world,cx,cy),t);if(obstacle>0&&overlapsNatural(x,y,radius,cx,cy,obstacle)&&!(overlapsNatural(fromX,fromY,radius,cx,cy,obstacle)&&naturalExit(x,y,fromX,fromY,cx,cy)))return false;}
-  if(shaftBlocked(world,x/t,y/t,radius/t)||objectBlocked(world,x/t,y/t,radius/t,fromX/t,fromY/t))return false;
+  if(pitCollision(world,x/t,y/t,radius/t,fromX/t,fromY/t)||shaftBlocked(world,x/t,y/t,radius/t)||objectBlocked(world,x/t,y/t,radius/t,fromX/t,fromY/t))return false;
   return true;
 }
 export function nearestObject(world,player,range=64) {
