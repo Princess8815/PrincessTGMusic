@@ -2,7 +2,7 @@
 export const ANNOUNCER_INDEX=Object.freeze({
  "strike":1,"double":2,"turkey":3,"hambone":4,"five-bagger":5,"six-pack":6,
  "seven-bagger":7,"eight-bagger":8,"nine-bagger":9,"ten-bagger":10,"eleven-bagger":11,
- "perfect game":12,"spare":13,"split":14,"open frame":15
+ "perfect game":12,"spare":13,"open frame":14,"split":15
 });
 const CLIP_MS=[0,1123,980,1077,1079,1243,1146,1329,1108,1258,1185,1343,1561,1146,2197,3152];
 const clipURL=n=>new URL("../assets/bowling/announcer/"+String(n).padStart(2,"0")+".mp3",import.meta.url).href;
