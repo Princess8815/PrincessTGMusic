@@ -217,6 +217,16 @@ async function load(){
         $("album-cover").hidden=true;$("album-cover-fallback").hidden=false;
       },{once:true});
     }
+    if(metadata?.backCoverUrl && /^https:\/\//i.test(metadata.backCoverUrl)){
+      const details=document.createElement("details");
+      const summary=document.createElement("summary");
+      summary.textContent="View back cover";
+      const img=document.createElement("img");
+      img.src=metadata.backCoverUrl;img.alt=albumName+" back cover";
+      img.loading="lazy";img.style.cssText="display:block;max-width:100%;max-height:650px;object-fit:contain";
+      details.append(summary,img);
+      $("album-description").after(details);
+    }
     const owned=songs.filter(song=>{
       const list=songAlbums(song);
       return list.some(name=>normalize(name)===normalize(albumName));

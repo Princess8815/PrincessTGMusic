@@ -7,6 +7,17 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin','owner']
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('status','active') == 'active';
     }
+    match /album-artwork/{albumId}/{filename} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if activeStaff()
+        && albumId.matches('[a-z0-9-]+')
+        && filename.matches('(front|back)-[a-zA-Z0-9-]+[.](png|jpg|webp)')
+        && request.resource.size > 0
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType in ['image/png','image/jpeg','image/webp'];
+      allow delete: if activeStaff();
+    }
     match /audio/{filename} {
       allow get: if activeStaff();
       allow list: if false;

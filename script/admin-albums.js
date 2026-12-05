@@ -1,6 +1,7 @@
 import {publicError,withErrorCode} from "./site-errors.js";
 import {songAlbums, albumKey, originalRelease, releaseForAlbums, membershipFields, renamedMembership, albumRecordMap} from "./song-albums.js";
-import { auth, db } from "./firebase.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-storage.js";
+import { app, usingLocalFirebaseEmulators, auth, db } from "./firebase.js";
 import { verifyStaff } from "./staff-auth.js";
 import { loadAllSongs } from "./song-data.js";
 import {wireDragReorder} from "./drag-reorder.js";
@@ -257,6 +258,7 @@ async function applyAlbumChanges(originalName, updated, remove = false) {
     if (nextId !== oldId) batch.delete(doc(db, "albums", oldId));
     batch.set(doc(db, "albums", nextId), {
       ...(originalRecord?.store ? {store:originalRecord.store} : {}),
+      ...(originalRecord?.backCoverUrl ? {backCoverUrl:originalRecord.backCoverUrl} : {}),
       ...updated, updatedAt: serverTimestamp()
     }, { merge: true });
   }
@@ -312,6 +314,96 @@ async function applyAlbumChanges(originalName, updated, remove = false) {
   return matches.length;
 }
 document.addEventListener("DOMContentLoaded", async () => {
+  const artwork = document.createElement("fieldset");
+  artwork.innerHTML = '<legend>Upload album artwork</legend><p>Choose front or back artwork (PNG, JPEG or WebP, up to 15 MB each).</p><label>Front cover <input type="file" accept="image/png,image/jpeg,image/webp" data-side="front"></label><img data-preview="front" alt="Front preview" hidden style="max-width:180px"><label>Back cover <input type="file" accept="image/png,image/jpeg,image/webp" data-side="back"></label><img data-preview="back" alt="Back preview" hidden style="max-width:180px"><button type="button">Upload and link artwork</button><p role="status"></p>';
+  $("edit-album-form").prepend(artwork);
+  const inputs = [...artwork.querySelectorAll("input")];
+  const combinedLabel=document.createElement("label");
+  combinedLabel.textContent="Combined front + back image (left = front, right = back)";
+  const combined=document.createElement("input");
+  combined.type="file";combined.accept="image/png,image/jpeg,image/webp";
+  combinedLabel.append(combined);
+  artwork.insertBefore(combinedLabel,artwork.querySelector("button"));
+  let splitting=false;
+  combined.addEventListener("change",async()=>{
+    const file=combined.files[0];
+    if(!file)return;
+    splitting=true;upload.disabled=true;combined.disabled=true;
+    const select=$("edit-album-select");select.disabled=true;
+    for(const input of inputs)input.disabled=true;
+    let bitmap;
+    try{
+      if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>30*1024*1024)throw Error("Choose a PNG, JPEG or WebP under 30 MB.");
+      bitmap=await createImageBitmap(file);
+      if(bitmap.width<2||bitmap.width<=bitmap.height)throw Error("Choose a side-by-side landscape image.");
+      const midpoint=Math.floor(bitmap.width/2);
+      const halves=await Promise.all(inputs.map(async input=>{
+        const front=input.dataset.side==="front";
+        const width=front?midpoint:bitmap.width-midpoint;
+        const canvas=document.createElement("canvas");
+        canvas.width=width;canvas.height=bitmap.height;
+        canvas.getContext("2d").drawImage(bitmap,front?0:midpoint,0,width,bitmap.height,0,0,width,bitmap.height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+        if(!blob||blob.size>15*1024*1024)throw Error("Split cover exceeds 15 MB.");
+        return new File([blob],input.dataset.side+".png",{type:"image/png"});
+      }));
+      inputs.forEach((input,index)=>{
+        const transfer=new DataTransfer();transfer.items.add(halves[index]);input.files=transfer.files;
+        preview(input,URL.createObjectURL(halves[index]));
+      });
+      status.textContent="Both covers split successfully. Check the previews, then upload and link.";
+    }catch(e){status.textContent=e.message||"Unable to split artwork.";}
+    finally{bitmap?.close();combined.value="";splitting=false;upload.disabled=false;combined.disabled=false;select.disabled=false;for(const input of inputs)input.disabled=false;}
+  });
+  const upload = artwork.querySelector("button");
+  const status = artwork.querySelector("p[role=status]");
+  function preview(input,url) {
+    const img=artwork.querySelector('[data-preview="'+input.dataset.side+'"]');
+    if(img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+    img.hidden=!url;
+    if(url) img.src=url; else img.removeAttribute("src");
+  }
+  function resetArtwork() {
+    const record=records.get(key($("edit-album-select").value))||{};
+    for(const input of inputs){input.value="";preview(input,input.dataset.side==="front"?record.coverUrl:record.backCoverUrl);}
+    status.textContent="";
+  }
+  for(const input of inputs) input.addEventListener("change",()=>{if(input.files[0])preview(input,URL.createObjectURL(input.files[0]));});
+  $("edit-album-select").addEventListener("change",resetArtwork);
+  upload.addEventListener("click",async()=>{
+    if(splitting)return;
+    upload.disabled=true;combined.disabled=true;
+    const select=$("edit-album-select");
+    select.disabled=true;
+    for(const input of inputs)input.disabled=true;
+    try {
+      await userIsStaff();
+      if(usingLocalFirebaseEmulators)throw Error("Artwork upload requires live Firebase mode.");
+      const name=select.value;
+      if(!existingAlbum(name))throw Error("Select an existing album.");
+      const id=records.get(key(name))?.id||slug(name);
+      const files=inputs.filter(i=>i.files.length).map(i=>({side:i.dataset.side,file:i.files[0]}));
+      if(!files.length)throw Error("Choose at least one image.");
+      const types={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};
+      for(const {file} of files)if(!types[file.type]||!file.size||file.size>15*1024*1024)throw Error("Invalid image type or size.");
+      const changes={name,updatedAt:serverTimestamp()};
+      for(const {side,file} of files){
+        status.textContent="Uploading "+side+" cover...";
+        const target=ref(getStorage(app),"album-artwork/"+id+"/"+side+"-"+crypto.randomUUID()+"."+types[file.type]);
+        await uploadBytes(target,file,{contentType:file.type});
+        changes[side==="front"?"coverUrl":"backCoverUrl"]=await getDownloadURL(target);
+      }
+      const batch=writeBatch(db);
+      batch.set(doc(db,"albums",id),changes,{merge:true});
+      await batch.commit();
+      records.set(key(name),{...records.get(key(name)),...changes,id});
+      if(changes.coverUrl)loadCoverInput("edit",changes.coverUrl);
+      resetArtwork();
+      notifyAlbumsChanged();
+      status.textContent="Artwork saved and linked to "+name+".";
+    }catch(e){status.textContent=e.message||"Artwork upload failed.";}
+    finally{upload.disabled=false;combined.disabled=false;select.disabled=false;for(const input of inputs)input.disabled=false;}
+  });
   connectCoverControls("new");
   connectCoverControls("edit");
   loadCoverInput("new");
