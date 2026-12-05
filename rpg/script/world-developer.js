@@ -9,9 +9,9 @@ import {rotateAsset,quarterTurn} from "./asset-rotation.js";
 import {assetAt,pathAssetAt,pathAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,mountainRecess,publishWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js";
 const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-export const MAX_FLIGHT_CLEARANCE=12;
+export const MAX_FLIGHT_CLEARANCE=64;
 export const flightHeight=(height,ground)=>clamp(Number.isFinite(height)?height:ground+.8,ground+.12,ground+MAX_FLIGHT_CLEARANCE);
-export const flightPitch=(pitch,clearance)=>clamp(Number.isFinite(pitch)?pitch:-Math.PI*.40,-Math.PI/2+.001,-Math.atan2(Math.max(0,Number.isFinite(clearance)?clearance:0)+1.05,12));
+export const flightPitch=pitch=>clamp(Number.isFinite(pitch)?pitch:-Math.PI*.40,-Math.PI/2+.001,Math.PI/2-.001);
 export const flightInput=(keys,active,pad)=>Number(keys.has(" ")||!!(active&&pad?.up))-Number(keys.has("shift")||!!(active&&pad?.down));
 export class WorldDeveloper{
  constructor(g){
@@ -121,17 +121,17 @@ export class WorldDeveloper{
   if(edge(9)){this.pad=null;if(this.menuLocked)this.toggleMenu();else this.message("LB + Menu: exit developer mode · View + Menu: publish");return true;}
   this.repairCamera();if(cx||cy)g.renderer.look(cx,cy,dt);if(edge(0))this.tapA(now);
   if(edge(13)){this.toggleMenu();}if(down[13])y=0;if(!this.menuLocked&&(edge(10)||(edge(8)&&!down[9]))){this.back();this.pad={x,y,up:false,down:false};return true;}
-  if(edge(15)){this.travelMine();this.pad=null;return true;}if(edge(12)){this.configure();this.pad=null;return true;}if(down[12])y=0;if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
+  if(edge(15)){this.travelMine();this.pad=null;return true;}if(down[15])x=0;if(edge(12)){this.configure();this.pad=null;return true;}if(down[12])y=0;if(edge(4)||edge(5))this.cycle(edge(5)?1:-1);
   if(edge(11))this.rotate();if(edge(3))this.select();if(edge(2))this.remove();if(edge(7))this.pick();if(edge(6))this.beginStroke("controller");if(!down[6])this.endStroke("controller");
   this.pad={x,y,up:!!down[0]&&this.fly&&now-this.lastA>340,down:!!down[1]&&this.fly};if(edge(1)&&!this.fly)this.back();
   return true;
  }
  pathLayer(){return this.held?.kind==="path"||(!this.held&&!this.browseCategories&&this.categories()[this.category]?.name==="Paths");}
- aim(groundOnly=this.pathLayer()){
+ aim(groundOnly=this.pathLayer()||this.held?.kind==="terrain"){
   const g=this.g,w=g.scene,p=g.player,t=w.tileSize,x=p.x/t,z=p.y/t,base=walkHeight(w,x,z)+(p.jumpHeight??0)+1.05,yaw=g.renderer.yaw,pitch=g.renderer.pitch;
   const dx=Math.sin(yaw)*Math.cos(pitch),dz=-Math.cos(yaw)*Math.cos(pitch),dy=Math.sin(pitch);
   let hit=null,lastTile=null,lastAsset=null,last=null;
-  for(let d=.45;d<=24;d+=.2){const a=x+dx*d,b=z+dz*d,c=base+dy*d,tx=Math.floor(a),ty=Math.floor(b);if(w.customMineFloor?(tx<0||ty<0||tx>=w.width||ty>=w.height):!w.areaAt(tx,ty))break;const h=groundHeight(w,a,b),tileKey=tx+","+ty;if(tileKey!==lastTile){lastTile=tileKey;lastAsset=this.held||groundOnly?null:assetAt(w,tx,ty);}const asset=lastAsset;
+  for(let d=.45;d<=(this.fly?Math.min(112,Math.max(24,(p.jumpHeight??0)*1.7+12)):24);d+=(this.fly?.3:.2)){const a=x+dx*d,b=z+dz*d,c=base+dy*d,tx=Math.floor(a),ty=Math.floor(b);if(w.customMineFloor?(tx<0||ty<0||tx>=w.width||ty>=w.height):!w.areaAt(tx,ty))break;const h=groundHeight(w,a,b),tileKey=tx+","+ty;if(tileKey!==lastTile){lastTile=tileKey;lastAsset=this.held||groundOnly?null:assetAt(w,tx,ty);}const asset=lastAsset;
    if(asset&&!this.held&&c>=h-.15&&c<=h+(asset.kind==="building"?3.8:asset.kind==="tree"?4:asset.kind==="path"?.10:1.75)){hit=asset;last={x:tx,y:ty};break;}
    if(c<=h+.08){last={x:tx,y:ty};break;}
   }
@@ -142,7 +142,7 @@ export class WorldDeveloper{
   const a=this.aim().hit;if(!a){this.message("Aim at an existing asset to pick it up.");return;}// Picking is a world action, not a catalogue navigation action. Only explicit selection opens a category.
   this.held=a;this.nextPreview=0;this.message("Holding "+a.name+"; aim at new ground and place.");
  }
- edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(this.g.scene.customMineFloor)e.mapId=this.g.scene.id;if(isSurfaceMine(a)){e.w=a.w;e.h=a.h;e.name=a.mineName??a.name?.replace(/ \(\d+ × \d+\)$/,"")??"Mine";}if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;
+ edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(this.g.scene.customMineFloor)e.mapId=this.g.scene.id;if(a.kind==="terrain"){e.radius=a.radius;e.strength=a.strength;if(a.id==="water")e.level=this.stroke?.level??groundHeight(this.g.world,x+.5,y+.5,true)-.22;}if(isSurfaceMine(a)){e.w=a.w;e.h=a.h;e.name=a.mineName??a.name?.replace(/ \(\d+ × \d+\)$/,"")??"Mine";}if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;
   if(action!=="remove"&&!isSurfaceMine(a)&&!a.shaft&&(a.kind==="mine"||a.kind==="portal"&&a.id!=="slime-dungeon"))e.wall=mineWall(this.g.world,x,y,a.rotation);
   if(!applyAssetEdit(this.g.world,e)){this.message("Asset change was rejected");return false;}
   this.edits.push(e);this.dirty=true;this.changedWorld=true;if(!["path","landscape","object"].includes(a.kind))this.g.expedition.resourceCache.clear();this.message(action==="remove"?"Removed "+a.name:"Placed "+a.name);return true;
@@ -150,6 +150,7 @@ export class WorldDeveloper{
  configure(){
   if(!this.active||this.busy)return;this.endStroke();const a=this.held??this.aim().hit;
   if(!a){this.message("Select or aim at an asset with settings.");return;}
+  if(a.kind==="terrain"){const value=window.prompt("Brush radius (1–8 tiles), strength (0.1–4). Example: 4, 1.5",a.radius+", "+a.strength);if(value===null)return;const [radius,strength]=value.split(/[,x×]/).map(Number);if(!Number.isInteger(radius)||radius<1||radius>8||!Number.isFinite(strength)||strength<.1||strength>4){this.message("Invalid brush radius or strength");return;}this.held={...a,radius,strength};this.nextPreview=0;this.message(a.name+" · radius "+radius+" · strength "+strength);return;}
   if(isSurfaceMine(a)){
    if(a.id==="custom-excavation"){const v=window.prompt("Excavation width × length (3–12 tiles each)",a.w+" x "+a.h);if(v===null)return;const match=v.match(/^\s*(\d+)\s*[x×,]\s*(\d+)\s*$/i);if(!match||!dimensions(+match[1],+match[2])){this.message("Use dimensions such as 6 x 8, between 3 and 12.");return;}a.w=+match[1];a.h=+match[2];}
    if(!a.source){const name=window.prompt("Mine name",a.mineName??"Mine");if(name===null)return;a.mineName=name.trim().slice(0,60)||"Mine";}
@@ -170,7 +171,7 @@ export class WorldDeveloper{
  endStroke(input){if(!this.stroke||input&&this.stroke.input!==input)return;const count=this.stroke.count;this.stroke=null;if(count>1)this.message("Placed "+count+" assets");}
  paintStroke(q=this.aim()){
   const s=this.stroke;if(!s||!this.held||this.busy||!this.g.renderer.view)return;if(q.x===null||q.y===null){s.last=null;return;}
-  const point={x:q.x,y:q.y};for(const tile of strokeTiles(s.last,point,s.asset.kind==="landscape"&&!!family(s.asset.id)&&!opening(s.asset.id))){const k=tile.x+","+tile.y;if(s.seen.has(k))continue;s.seen.add(k);if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}
+  const point={x:q.x,y:q.y};if(s.asset.kind==="terrain"){if(s.asset.id==="water"&&!Number.isFinite(s.level))s.level=groundHeight(this.g.world,q.x+.5,q.y+.5,true)-.22;const step=Math.max(1,s.asset.radius*.6);if(s.last&&Math.hypot(s.last.x-q.x,s.last.y-q.y)<step)return;if(s.last){const tiles=strokeTiles(s.last,point);for(let i=1;i<tiles.length;i++){const tile=tiles[i];if(i!==tiles.length-1&&i%Math.ceil(step)!==0)continue;if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}}else if(this.placeAt(s.asset,q.x,q.y))s.count++;s.last=point;return;}for(const tile of strokeTiles(s.last,point,s.asset.kind==="landscape"&&!!family(s.asset.id)&&!opening(s.asset.id))){const k=tile.x+","+tile.y;if(s.seen.has(k))continue;s.seen.add(k);if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}
   s.last=point;
  }
  placeAt(a,x,y){
@@ -188,16 +189,16 @@ export class WorldDeveloper{
   if(document.hidden||!document.hasFocus()){this.keys.clear();this.pad=null;this.endStroke();p.moving=false;return;}
   if(g.renderer.mode!=="first")g.renderer.setMode("first");
   if(!g.renderer.view){p.moving=false;this.status.textContent="Developer mode requires 3D rendering. Exit and retry your 3D camera if it fails to load.";return;}
-  this.repairCamera();const k=this.keys,dx=Number(k.has("d")||k.has("arrowright"))-Number(k.has("a")||k.has("arrowleft"))+(g.gamepad.active?this.pad?.x??0:0),dy=Number(k.has("s")||k.has("arrowdown"))-Number(k.has("w")||k.has("arrowup"))+(g.gamepad.active?this.pad?.y??0:0),n=Math.max(1,Math.hypot(dx,dy)),yaw=g.renderer.yaw,speed=this.fly?8:5;
+  this.repairCamera();const k=this.keys,dx=Number(k.has("d")||k.has("arrowright"))-Number(k.has("a")||k.has("arrowleft"))+(g.gamepad.active?this.pad?.x??0:0),dy=Number(k.has("s")||k.has("arrowdown"))-Number(k.has("w")||k.has("arrowup"))+(g.gamepad.active?this.pad?.y??0:0),n=Math.max(1,Math.hypot(dx,dy)),yaw=g.renderer.yaw,speed=this.fly?8+Math.min(12,(p.jumpHeight??0)*.18):5;
   const a=p.x/t+(dx*Math.cos(yaw)-dy*Math.sin(yaw))*speed*dt/n,b=p.y/t+(dx*Math.sin(yaw)+dy*Math.cos(yaw))*speed*dt/n;
   if((w.customMineFloor?a>=1&&b>=1&&a<w.width-1&&b<w.height-1:w.areaAt(Math.floor(a),Math.floor(b)))&&(this.fly||canOccupy(w,a*t,b*t,p.radius,{fromX:p.x,fromY:p.y,terrainSlopes:true}))){p.x=a*t;p.y=b*t;}
   const h=walkHeight(w,p.x/t,p.y/t);
-  if(this.fly){this.height=flightHeight(this.height+flightInput(k,g.gamepad.active,this.pad)*5*dt,h);p.jumpHeight=Math.max(0,this.height-h);g.renderer.pitch=flightPitch(g.renderer.pitch,p.jumpHeight);}else{this.height=h;p.jumpHeight=0;}
+  if(this.fly){this.height=flightHeight(this.height+flightInput(k,g.gamepad.active,this.pad)*9*dt,h);p.jumpHeight=Math.max(0,this.height-h);g.renderer.pitch=flightPitch(g.renderer.pitch,p.jumpHeight);}else{this.height=h;p.jumpHeight=0;}
   p.moving=!!(dx||dy);p.facing=Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";p.combatTarget=null;if(now>=(this.nextStream??0)){this.nextStream=now+100;g.expedition.update(g);}
   if(now<(this.nextPreview??0))return;this.nextPreview=now+85;
   const q=this.aim();if(this.stroke?.input==="controller"&&!g.gamepad.active)this.endStroke();if(this.stroke)this.paintStroke(q);const a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,w.id===this.original.mapId?{x:this.original.x/t,y:this.original.y/t}:null):"";
   const wall=!a2.shaft&&(a2.kind==="mine"||a2.kind==="portal"&&a2.id!=="slime-dungeon")&&this.held&&x!==null&&y!==null?(a2.id==="custom-hillside"?mountainRecess(w,x,y,a2.rotation):mineWall(w,x,y,a2.rotation)):null;
-  p.devPreview=x===null||y===null?null:{x:wall?.cut?.x??x,y:wall?.cut?.y??y,w:wall?.cut?.w??a2.w,h:wall?.cut?.h??a2.h,valid:!reason,minePiece:a2.kind==="mine-piece"&&a2.w===5?{id:a2.id,rotation:a2.rotation}:null,entries:a2.id==="custom-excavation"?[pitPoints({...a2,x,y}).door,pitPoints({...a2,x,y}).ladder]:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
+  p.devPreview=x===null||y===null?null:{x:wall?.cut?.x??x,y:wall?.cut?.y??y,w:wall?.cut?.w??a2.w,h:wall?.cut?.h??a2.h,valid:!reason,brush:a2.kind==="terrain"?a2.radius:null,minePiece:a2.kind==="mine-piece"&&a2.w===5?{id:a2.id,rotation:a2.rotation}:null,entries:a2.id==="custom-excavation"?[pitPoints({...a2,x,y}).door,pitPoints({...a2,x,y}).ladder]:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
   if(this.menuLocked)this.updateCompact(now>(this.noticeUntil??0)?reason:this.notice);if(now>(this.noticeUntil??0))this.status.textContent=(this.fly?"FLYING":"DEV MODE")+" · "+(w.customMineFloor?w.name+" · ":"")+a2.name+(this.pathLayer()?" [Ground layer]":"")+(a2.kind==="landscape"&&opening(a2.id)?a2.memberOnly?" [Members only]":" [Public]":"")+(x===null?" · No ground in sight":" · "+x+", "+y)+(this.fly?" · "+p.jumpHeight.toFixed(1)+" tiles above ground":"")+(reason?" · "+reason:"")+" · "+(!g.worldLayout.available?"Preview only · layout unavailable":this.dirty?"Unpublished edits":"Saved layout")+" · RT pick / LT place / X remove / Y select / R3 rotate / D-pad ↑ settings / L3 or View categories / LB RB browse / F7 or D-pad → mine travel / double A fly / LB + Menu exit / View + Menu publish";
  }
  travelMine(){
