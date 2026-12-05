@@ -1,3 +1,4 @@
+import {minePortalAllowed} from "./custom-mines.js";
 import {doorBuilding,buildingDoorApproach} from "./building-access-3d.js";
 import {interactionScore} from "./interaction-reach.js";
 // Separate interior map; doors transfer the same player, never create a new one.
@@ -11,13 +12,14 @@ export function validMapId(world,id){return sceneFor(world,id)===world?"outside"
 export function portalNear(scene,player){
   let nearest=null,distance=Infinity;
   for(const portal of scene.portals??[]){
+    if(!minePortalAllowed(scene,player,portal))continue;
     const b=doorBuilding(scene,portal),t=scene.tileSize;
     const wall=portal.devWall;
     const approach=b?buildingDoorApproach(b,player.x/t,player.y/t):null;
     const x=approach?approach.point[0]*t:(portal.x+.5+(wall?wall.dx*Math.max(0,wall.d-.65):0))*t,y=approach?approach.point[1]*t:(portal.y+.5+(wall?wall.dz*Math.max(0,wall.d-.65):0))*t;
     // Doors are reached from their front, not through a side or rear wall.
     if(approach&&!approach.allowed)continue;
-    const d=interactionScore(player,x,y,b?t*1.05:wall||portal.devShaft?t*1.35:t*.95,t*.15);
+    const d=interactionScore(player,x,y,b?t*1.05:wall||portal.devShaft||portal.customPitSide||portal.devShaftExit?t*1.35:t*.95,t*.15);
     if(d<distance){nearest=portal;distance=d;}
   }
   return nearest;
@@ -34,7 +36,7 @@ export function moveThroughPortal(world,player,portal){
   player.x=(spawn.x+.5)*destination.tileSize;
   player.y=(spawn.y+.5)*destination.tileSize;
   player.facing=entering?"up":"down";
-  player.moving=false;
+  player.moving=false;player.recoveryRoute=null;player.recoveryAnchor=null;player.needsRecovery=false;player.jumpHeight=0;
   return destination;
 }
 
