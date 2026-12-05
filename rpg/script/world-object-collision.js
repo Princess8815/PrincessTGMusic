@@ -8,6 +8,9 @@ export function objectFootprint(o){
  else if(type==="wardrobe"){w=.96;d=.96;}
  else if(type==="knight-academy"){w=3.5;d=2.6;}
  else if(type==="npc"){w=.625;d=.625;}
+ else if(type==="mine-cart"||type==="mine-ore-cart"){w=.66;d=.84;}
+ else if(type==="mine-lantern"){w=d=.14;}
+ else if(type==="mine-support"){return null;}
  else if(type==="sign"){w=.20;d=.20;}
  else if(/chest/.test(type)){w=.65;d=.62;}
  else if(/barrel/.test(type)){w=d=.55;}
