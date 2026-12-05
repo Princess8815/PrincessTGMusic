@@ -48,10 +48,16 @@ export function pitCollision(w,x,z,r,fx,fz){
  const m=pitAt(w,x,z);
  for(const dx of [-r,r])for(const dz of [-r,r])if(pitAt(w,x+dx,z+dz)!==m)return true;
  if(Number.isFinite(fx)&&Number.isFinite(fz)&&pitAt(w,fx,fz)!==m)return true;
+ // A mountainside recess has only one open end. Block its other three faces.
+ for(const mine of w.customMines.values()){if(mine.id!=="custom-hillside"||!mine.wall?.cut)continue;const c=mine.wall.cut;
+  const walls=[[c.x,c.y,c.x+c.w,c.y],[c.x+c.w,c.y,c.x+c.w,c.y+c.h],[c.x,c.y+c.h,c.x+c.w,c.y+c.h],[c.x,c.y,c.x,c.y+c.h]];
+  for(let i=0;i<4;i++){if(i===c.openSide)continue;const [a,b,d,e]=walls[i];if(x+r>a&&x-r<d&&z+r>b&&z-r<e)return true;}
+ }
  return false;
 }
 export function floorHeight(w,x,z){return mineCutAt(w,x,z)?.bottom??null;}
 export function minePortalAllowed(scene,p,portal){
+ if(portal.devMountainMine)return mineCutAt(scene,p.x/scene.tileSize,p.y/scene.tileSize)?.uid===portal.customMine;
  if(!portal.customPitSide)return true;
  const pit=pitAt(scene,p.x/scene.tileSize,p.y/scene.tileSize);
  return portal.customPitSide==="surface"?!pit:pit?.uid===portal.customMine;
@@ -134,7 +140,7 @@ function linkSurface(root,m){
   first.portals[0]={...first.portals[0],target:"outside",arrival:q.door,label:"Exit mine",paidRequired:false};
  }else{
   push({x:m.x,y:m.y,target:first.id,label:"Enter "+m.name,devWall:m.wall,devRotation:m.rotation,devMountainMine:true});
-  first.portals[0]={...first.portals[0],target:"outside",arrival:{x:m.x-m.wall.dx,y:m.y-m.wall.dz},label:"Exit mine"};
+  first.portals[0]={...first.portals[0],target:"outside",arrival:{x:Math.floor(m.x+.5+m.wall.dx*(m.wall.d-.6)),y:Math.floor(m.y+.5+m.wall.dz*(m.wall.d-.6))},label:"Exit mine"};
  }
  root.returnPoints[first.id]=first.portals[0].arrival;
 }
