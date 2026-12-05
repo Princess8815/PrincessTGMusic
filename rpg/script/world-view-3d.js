@@ -323,7 +323,7 @@ export class ThreeWorld{
    const materialKey="dev:"+color;
    if(!this.previewMaterials.has(materialKey))this.previewMaterials.set(materialKey,new T.MeshBasicMaterial({color,transparent:true,opacity:.53,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
    const points=[],indices=[],n=4;
-   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const a=x+.045+i*.91/n,b=z+.045+j*.91/n;points.push(a,this.height(w,a,b)+(w.customMineFloor&&q.overhead?3.25:w.customMineFloor&&w.tiles[z]?.[x]==="#"?1.48:.07),b);}
+   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const a=x+.045+i*.91/n,b=z+.045+j*.91/n;points.push(a,this.height(w,a,b)+(w.customMineFloor&&q.overhead?4.95:w.customMineFloor&&w.tiles[z]?.[x]==="#"?1.48:.07),b);}
    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;indices.push(a,c,b,b,c,d);}
    const geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(points,3));geom.setIndex(indices);const m=new T.Mesh(geom,this.previewMaterials.get(materialKey));m.userData.devGeometry=true;m.renderOrder=20;this.previewRoot.add(m);
   };
