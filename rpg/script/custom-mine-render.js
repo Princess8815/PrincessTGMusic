@@ -1,6 +1,6 @@
 import {pitAt,pitPoints} from "./custom-mines.js";
 export function cutExcavations(data,mines){
- const pits=[...mines].filter(m=>m.id==="custom-excavation");if(!pits.length)return data;
+ const pits=[...mines];if(!pits.length)return data;
  const {positions,indices}=data,out=[];
  for(let i=0;i<indices.length;i+=3){const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3,x=(positions[a]+positions[b]+positions[c])/3,z=(positions[a+2]+positions[b+2]+positions[c+2])/3;if(!pits.some(m=>x>m.x&&x<m.x+m.w&&z>m.y&&z<m.y+m.h))out.push(indices[i],indices[i+1],indices[i+2]);}
  return {...data,indices:out};
@@ -12,7 +12,7 @@ export function excavationMesh(m,height,x0,z0,x1,z1){
  const y=m.bottom;
  for(let z=Math.max(m.y,z0);z<Math.min(m.y+m.h,z1+1);z++)for(let x=Math.max(m.x,x0);x<Math.min(m.x+m.w,x1+1);x++){
   const variation=.92+.10*(((x*37+z*23)%7+7)%7)/7;quad([x,y,z],[x,y,z+1],[x+1,y,z],[x+1,y,z+1],floor.map(v=>v*variation));
-  for(const [side,edge] of [[0,z===m.y],[1,x===m.x+m.w-1],[2,z===m.y+m.h-1],[3,x===m.x]])if(edge){
+  for(const [side,edge] of [[0,z===m.y],[1,x===m.x+m.w-1],[2,z===m.y+m.h-1],[3,x===m.x]])if(edge&&side!==m.openSide){
    for(let k=0;k<4;k++){
     const t=k/4,u=(k+1)/4;
     const [a,b]=side===0?[[x+t,z],[x+u,z]]:side===1?[[x+1,z+t],[x+1,z+u]]:side===2?[[x+u,z+1],[x+t,z+1]]:[[x,z+u],[x,z+t]];
@@ -37,7 +37,7 @@ export function drawExcavation(add,m,height){
  box(0x858076,x-dx*.12,base+.045,z-dz*.12,.94,.09,.25);
 }
 export function drawMountainMine(add,p,height){
- const {dx,dz,d}=p.devWall,x=p.x+.5+dx*d,z=p.y+.5+dz*d,sx=-dz,sz=dx,y=height(x-dx*.22,z-dz*.22),wood=0x674b35;
+ const {dx,dz,d}=p.devWall,x=p.x+.5+dx*d,z=p.y+.5+dz*d,sx=-dz,sz=dx,y=p.devWall.cut?.bottom??height(x-dx*.22,z-dz*.22),wood=0x674b35;
  const box=(color,a,b,h,w,tall,depth)=>add("box",color,x+dx*a+sx*b,y+h,z+dz*a+sz*b,dx?depth:w,tall,dx?w:depth);
  // Thin upright face at the natural rock wall, rather than a freestanding cave mound.
  box(0x151916,-.07,0,.76,.93,1.52,.10);
