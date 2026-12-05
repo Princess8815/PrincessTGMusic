@@ -1,7 +1,7 @@
 // Staff-authored mines. All geometry and resources are reconstructed from the shared edit log.
 import {quarterTurn,rotateOffset} from "./asset-rotation.js";
 import {initializeRocks} from "./rock-system.js";
-import {editedWaterTile} from "./terrain-brush.js";
+import {editedWaterTile,installTerrainWater} from "./terrain-brush.js";
 export const MINE_SIZE=75,MODULE=5,START=35,MAX_FLOORS=20;
 export const SURFACE_IDS=["custom-excavation","custom-hillside"];
 export const isSurfaceMine=a=>a?.kind==="mine"&&SURFACE_IDS.includes(a.id);
@@ -92,7 +92,7 @@ export function minePortalAllowed(scene,p,portal){
 function floorScene(root,m,n,uid){
  const id=floorId(m.uid,uid),floor={id,name:m.name+" · Floor "+n,mine:true,customMineFloor:true,mineUid:m.uid,floorNumber:n,paidRequired:m.paidRequired,elevation:-n,width:MINE_SIZE,height:MINE_SIZE,tileSize:root.tileSize,tiles:Array.from({length:MINE_SIZE},()=>"#".repeat(MINE_SIZE)),items:root.items,spawn:{x:START+2,y:START+2},objects:[],portals:[],regions:[{id:"mines",name:m.name,startX:0,endX:MINE_SIZE,startY:0,endY:MINE_SIZE}],trees:new Map(),treeTypes:root.treeTypes??{},treeByTile:root.treeByTile??Object.fromEntries(Object.entries(root.treeTypes??{}).map(([id,t])=>[t.tile,{...t,id}])),monsters:root.monsters??{},originalMineTrees:new Map(),assetPaths:new Map(),sharedLandscape:new Map(),assetResources:new Map(),buildings:[],furniture:[],enemySpawns:[],enemies:[],pieces:new Map(),assetRevision:0};
  floor.pieces.set(mineKey(START,START),{id:"room",x:START,y:START,rotation:0,source:"start",locked:true});
- floor.visualTile=(x,y)=>{const t=floor.tiles[y]?.[x];return t===undefined?t:editedWaterTile(floor,x,y,t);};
+ installTerrainWater(floor);floor.visualTile=(x,y)=>{const t=floor.tiles[y]?.[x];return t===undefined?t:editedWaterTile(floor,x,y,t);};
  rebuildFloor(floor,root.rockTypes);root.interiors[id]=floor;return floor;
 }
 export function moduleOpen(piece,i,j){
@@ -206,7 +206,7 @@ export function applySurfaceMine(root,e,wall=null,bottom=null){
  const uid=old?.uid??e.uid;if(!old&&root.customMines.has(uid))return false;
  const m={...old,uid,id:e.id,x:e.x,y:e.y,w,h,rotation:pit?quarterTurn(e.rotation):dirs.findIndex(([dx,dz])=>dx===wall.dx&&dz===wall.dz),bottom,wall,name:old?.name??(typeof e.name==="string"&&e.name.trim()?e.name.trim().slice(0,60):"Mine"),paidRequired:root.areaAt(e.x,e.y)?.memberOnly===true};
  if(!old){if(Object.values(root.interiors).filter(d=>d.customMineFloor).length>=180)return false;const f=floorScene(root,m,1,"1");m.first=f.id;f.portals.push({x:START+2,y:START+3,target:"outside",label:"Exit mine"});}
- for(const f of Object.values(root.interiors))if(f.customMineFloor&&f.mineUid===uid){f.paidRequired=m.paidRequired;for(const r of f.rocks.values())r.paidRequired=m.paidRequired||root.rockTypes[r.type]?.paidRequired;for(const r of f.originalMineRocks.values())r.paidRequired=m.paidRequired||root.rockTypes[r.type]?.paidRequired;}
+ for(const f of Object.values(root.interiors))if(f.customMineFloor&&f.mineUid===uid){f.paidRequired=m.paidRequired;for(const r of f.rocks.values())r.paidRequired=m.paidRequired||root.rockTypes[r.type]?.paidRequired;for(const r of f.originalMineRocks.values())r.paidRequired=m.paidRequired||root.rockTypes[r.type]?.paidRequired;for(const r of [...f.trees.values(),...f.originalMineTrees.values()])r.paidRequired=m.paidRequired||f.treeTypes[r.type]?.paidRequired;}
  root.customMines.set(uid,m);linkSurface(root,m);return true;
 }
 export function applyUndergroundEdit(root,e){
