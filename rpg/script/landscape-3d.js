@@ -1,3 +1,4 @@
+import {terrainDelta} from "./terrain-brush.js";
 import {floorHeight} from "./custom-mines.js";
 import {isSlimeBurrow,slimeHoleOffset} from "./dungeon-approach.js";
 import {fishingDockSurface} from "./fishing-dock.js";
@@ -39,7 +40,7 @@ export function surfaceMaterials(T){
 export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=i*2.4,x=Math.cos(a)*.12,z=Math.sin(a)*.12,h=.15+hash(i,7)*.19,k=p.length/3;const dx=Math.cos(a)*.035,dz=Math.sin(a)*.035;p.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dx*.5,h*.54,z+dz*.5,x+Math.sin(a)*.10,h,z+Math.cos(a)*.10);idx.push(k,k+1,k+2,k,k+2,k+3);}const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;}
 
 // Shared continuous ground surface for camera, terrain, and movement.
-export function baseGroundHeight(world,x,z){return visualElevation(smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z),world.id==="outside");}
+export function baseGroundHeight(world,x,z){return visualElevation(smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z),world.id==="outside")+terrainDelta(world,x,z);}
 // Shoreline samples are cached per water field. All banks, including sea,
 // river and reservoir shores, use the same continuous grade. Only actual
 // wetted points influence the surface, never the edge of a biome/chunk.
@@ -47,7 +48,7 @@ const shorelineCache=new WeakMap();
 function shoreline(w,x,z){
  const field=w.waterModel;if(!field)return null;
  let cache=shorelineCache.get(w);
- if(!cache||cache.field!==field){cache={field,edges:new Map(),near:new Map()};shorelineCache.set(w,cache);}
+ if(!cache||cache.field!==field||cache.revision!==w.terrainRevision){cache={field,revision:w.terrainRevision,edges:new Map(),near:new Map()};shorelineCache.set(w,cache);}
  const sample=(a,b)=>field.sample(a,b),wet=s=>s?.edge>=0;
  const edgePoints=(i,j)=>{
   const key=i+","+j;if(cache.edges.has(key))return cache.edges.get(key);
@@ -74,7 +75,7 @@ function shoreline(w,x,z){
 }
 function naturalGroundHeight(world,x,z){
  const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);
- const base=visualElevation(raw,world.id==="outside");
+ const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);
  if(world.id!=="outside"||!world.waterModel)return base;
  const s=world.waterModel.sample(x,z);
  const building=(world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1));
@@ -207,8 +208,8 @@ const groundCache=new WeakMap();
 export function groundHeight(world,x,z,ignoreExcavation=false){
  const excavation=ignoreExcavation?null:floorHeight(world,x,z);if(excavation!==null)return excavation;
  let q=groundCache.get(world);
- if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles){
-  q={elevation:world.elevationAt,water:world.waterModel,tiles:world.tiles,points:new Map()};groundCache.set(world,q);
+ if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles||q.revision!==world.terrainRevision){
+  q={elevation:world.elevationAt,water:world.waterModel,tiles:world.tiles,revision:world.terrainRevision,points:new Map()};groundCache.set(world,q);
  }
  const n=GROUND_SUBDIVISIONS,i=Math.floor(x*n),j=Math.floor(z*n),u=x*n-i,v=z*n-j;
  const at=(a,b)=>{const key=a+","+b;if(q.points.has(key))return q.points.get(key);const y=naturalGroundHeight(world,a/n,b/n);if(q.points.size>=160000)q.points.clear();q.points.set(key,y);return y;};
