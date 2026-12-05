@@ -59,10 +59,10 @@ function floorScene(root,m,n,uid){
  floor.pieces.set(mineKey(START,START),{id:"room",x:START,y:START,rotation:0,source:"start",locked:true});
  rebuildFloor(floor,root.rockTypes);root.interiors[id]=floor;return floor;
 }
-function moduleOpen(piece,i,j){
+export function moduleOpen(piece,i,j){
  const p=sidePorts(piece.id,piece.rotation),core=i>=1&&i<=3&&j>=1&&j<=3;
  if(core)return true;
- if(piece.id==="room"&&((i>=1&&i<=3)||(j>=1&&j<=3)))return true;
+ if(piece.id==="room")return true;
  return j===0&&i>=1&&i<=3&&p.includes(0)||i===4&&j>=1&&j<=3&&p.includes(1)||j===4&&i>=1&&i<=3&&p.includes(2)||i===0&&j>=1&&j<=3&&p.includes(3);
 }
 function connected(pieces){
@@ -101,7 +101,7 @@ function piecePlan(f,a,x,y,remove=false){
  if(!remove){
   if(x<5||y<5||x+MODULE>MINE_SIZE-5||y+MODULE>MINE_SIZE-5||x%MODULE||y%MODULE)return {reason:"Outside the mine grid"};
   if(pieces.has(mineKey(x,y)))return {reason:"Tunnel section already exists"};
-  pieces.set(mineKey(x,y),{id:a.id,x,y,rotation:quarterTurn(a.rotation),source:a.source??a.uid});
+  pieces.set(mineKey(x,y),{id:a.id,x,y,rotation:quarterTurn(a.rotation),source:a.source||a.uid});
  }
  if(!connected(pieces))return {reason:"Connect matching tunnel openings to the entrance room"};
  const rows=gridFor(pieces);
@@ -113,7 +113,7 @@ export function undergroundCheck(f,a,x,y){
  if(!a||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)return "Outside the mine";
  if(a.kind==="mine-piece"&&ports[a.id])return piecePlan(f,a,x,y).reason??"";
  if(a.kind==="mine-piece"&&["ladder","boss"].includes(a.id)||a.kind==="rock"){
-  if(a.kind==="mine-piece"&&a.id==="ladder"&&f.floorNumber>=MAX_FLOORS)return "Maximum 20 floors";
+  if(a.kind==="mine-piece"&&a.id==="ladder"&&f.floorNumber>=MAX_FLOORS&&!a.source)return "Maximum 20 floors";
   if(!openTile(f,x,y)&&!(a.kind==="rock"&&a.source===mineKey(x,y)))return "Place on open mine floor";
   if(occupied(f,x,y)&&!(a.source&&f.portals.some(p=>p.assetId===a.source&&p.x===x&&p.y===y))&&!(a.kind==="rock"&&a.source===mineKey(x,y)))return "Tile occupied";
   if(Math.hypot(x-f.spawn.x,y-f.spawn.y)<1)return "Keep the arrival clear";
@@ -124,12 +124,12 @@ export function undergroundCheck(f,a,x,y){
 function linkSurface(root,m){
  const first=root.interiors[m.first],paidRequired=m.paidRequired;
  root.portals=root.portals.filter(p=>p.customMine!==m.uid);
- const push=p=>root.portals.push({...p,customMine:m.uid,paidRequired});
+ const push=p=>root.portals.push({...p,customMine:m.uid,paidRequired:p.label==="Climb ladder out"?false:paidRequired});
  if(m.id==="custom-excavation"){
   const q=pitPoints(m);push({...q.rim,target:"outside",label:"Climb down ladder",arrival:q.ladder,customPitSide:"surface",devPitLadder:true});
   push({...q.ladder,target:"outside",label:"Climb ladder out",arrival:q.rim,customPitSide:"bottom",devPitLadder:true});
   push({...q.door,target:first.id,label:"Enter "+m.name,customPitSide:"bottom",devPitDoor:true});
-  first.portals[0]={...first.portals[0],target:"outside",arrival:q.door,label:"Exit mine"};
+  first.portals[0]={...first.portals[0],target:"outside",arrival:q.door,label:"Exit mine",paidRequired:false};
  }else{
   push({x:m.x,y:m.y,target:first.id,label:"Enter "+m.name,devWall:m.wall,devRotation:m.rotation,devMountainMine:true});
   first.portals[0]={...first.portals[0],target:"outside",arrival:{x:m.x-m.wall.dx,y:m.y-m.wall.dz},label:"Exit mine"};
@@ -153,7 +153,7 @@ export function applySurfaceMine(root,e,wall=null,bottom=null){
  const uid=old?.uid??e.uid;if(!old&&root.customMines.has(uid))return false;
  const m={...old,uid,id:e.id,x:e.x,y:e.y,w,h,rotation:quarterTurn(e.rotation),bottom,wall,name:old?.name??(typeof e.name==="string"&&e.name.trim()?e.name.trim().slice(0,60):"Mine"),paidRequired:root.areaAt(e.x,e.y)?.memberOnly===true};
  if(!old){const f=floorScene(root,m,1,"1");m.first=f.id;f.portals.push({x:START+2,y:START+3,target:"outside",label:"Exit mine"});}
- for(const f of Object.values(root.interiors))if(f.customMineFloor&&f.mineUid===uid)f.paidRequired=m.paidRequired;
+ for(const f of Object.values(root.interiors))if(f.customMineFloor&&f.mineUid===uid){f.paidRequired=m.paidRequired;for(const r of f.rocks.values())r.paidRequired=m.paidRequired||root.rockTypes[r.type]?.paidRequired;for(const r of f.originalMineRocks.values())r.paidRequired=m.paidRequired||root.rockTypes[r.type]?.paidRequired;}
  root.customMines.set(uid,m);linkSurface(root,m);return true;
 }
 export function applyUndergroundEdit(root,e){
@@ -175,7 +175,7 @@ export function applyUndergroundEdit(root,e){
  if(id==="ladder"){
   if(remove){const child=root.interiors[old.target];if(!child||child.pieces.size>1||child.originalMineRocks.size||child.portals.some(p=>p.customPiece))return false;delete root.interiors[child.id];f.portals=f.portals.filter(p=>p!==old);}
   else if(move){old.x=x;old.y=y;root.interiors[old.target].portals[0].arrival={x,y};}
-  else{const m=root.customMines.get(f.mineUid),child=floorScene(root,m,f.floorNumber+1,e.uid);child.portals.push({x:START+2,y:START+3,target:f.id,label:"Climb ladder up",arrival:{x,y},devShaftExit:true});f.portals.push({x,y,target:child.id,label:"Climb ladder down",assetId:e.uid,customPiece:id,devShaftExit:true});}
+  else{if(Object.values(root.interiors).filter(d=>d.customMineFloor).length>=180)return false;const m=root.customMines.get(f.mineUid),child=floorScene(root,m,f.floorNumber+1,e.uid);child.portals.push({x:START+2,y:START+3,target:f.id,label:"Climb ladder up",arrival:{x,y},devShaftExit:true});f.portals.push({x,y,target:child.id,label:"Climb ladder down",assetId:e.uid,customPiece:id,devShaftExit:true});}
  }else{
   const boss=root.interiors["mining-dungeon"];if(!boss)return false;
   if(!old&&Object.values(root.interiors).some(d=>d.customMineFloor&&d.portals.some(p=>p.customPiece==="boss")))return false;
