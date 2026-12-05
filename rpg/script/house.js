@@ -17,7 +17,7 @@ export function portalNear(scene,player){
     const x=approach?approach.point[0]*t:(portal.x+.5+(wall?wall.dx*Math.max(0,wall.d-.65):0))*t,y=approach?approach.point[1]*t:(portal.y+.5+(wall?wall.dz*Math.max(0,wall.d-.65):0))*t;
     // Doors are reached from their front, not through a side or rear wall.
     if(approach&&!approach.allowed)continue;
-    const d=interactionScore(player,x,y,b?t*1.05:wall?t*1.35:t*.95,t*.15);
+    const d=interactionScore(player,x,y,b?t*1.05:wall||portal.devShaft?t*1.35:t*.95,t*.15);
     if(d<distance){nearest=portal;distance=d;}
   }
   return nearest;
