@@ -116,8 +116,8 @@ function gridFor(pieces,overrides){
 export function alignCaveExit(f){
  const p=f.portals.find(p=>p.target==="outside"&&!p.customPiece);if(!p)return;
  const options=[];
- for(let y=START;y<START+MODULE;y++)for(let x=START;x<START+MODULE;x++){
-  if(f.originalMineTiles?.[y]?.[x]!==":"||f.portals.some(q=>q!==p&&q.x===x&&q.y===y))continue;
+ for(let y=1;y<f.height-1;y++)for(let x=1;x<f.width-1;x++){
+  if(f.originalMineTiles?.[y]?.[x]!==":"||f.portals.some(q=>q!==p&&q.x===x&&q.y===y)||f.buildings.some(b=>x>=b.x&&x<b.x+b.width&&y>=b.y&&y<b.y+b.height)||f.objects.some(o=>o.assetId&&Math.floor(o.x)===x&&Math.floor(o.y)===y)||f.sharedLandscape?.has(mineKey(x,y)))continue;
   for(const [dx,dz] of dirs)if(f.tiles[y+dz]?.[x+dx]==="#")options.push({x,y,dx,dz,d:Math.hypot(x-p.x,y-p.y)+(dz===1?0:.05)});
  }
  options.sort((a,b)=>a.d-b.d);
@@ -162,7 +162,7 @@ function validateCaveRows(f,rows){
  const visited=new Set([mineKey(start.x,start.y)]),queue=[start];for(let i=0;i<queue.length;i++){const p=queue[i];for(const [dx,dy] of dirs){const x=p.x+dx,y=p.y+dy,k=mineKey(x,y);if(rows[y]?.[x]===":"&&!visited.has(k)){visited.add(k);queue.push({x,y});}}}
  if(rows.reduce((n,row)=>n+row.filter(t=>t===":").length,0)!==visited.size)return "Keep all cave sections connected to the entrance";
  for(const p of f.portals)if(rows[p.y]?.[p.x]!==":")return "Move ladders and entrances first";
- if(f.portals.some(p=>p.target==="outside"&&!p.customPiece)&&!Array.from({length:MODULE*MODULE},(_,i)=>[START+i%MODULE,START+Math.floor(i/MODULE)]).some(([x,y])=>rows[y]?.[x]===":"&&!f.originalMineRocks.has(mineKey(x,y))&&!f.portals.some(p=>p.customPiece&&p.x===x&&p.y===y)&&dirs.some(([dx,dz])=>rows[y+dz]?.[x+dx]==="#")))return "Keep a rock wall for the mine exit";
+ if(f.portals.some(p=>p.target==="outside"&&!p.customPiece)&&!rows.some((row,y)=>row.some((t,x)=>rows[y]?.[x]===":"&&!f.originalMineRocks.has(mineKey(x,y))&&!f.portals.some(p=>p.customPiece&&p.x===x&&p.y===y)&&dirs.some(([dx,dz])=>rows[y+dz]?.[x+dx]==="#"))))return "Keep a rock wall for the mine exit";
  for(const r of [...f.originalMineRocks.values(),...(f.originalMineTrees?.values()??[])])if(rows[r.y]?.[r.x]!==":")return "Move resources first";
  for(const o of [...f.buildings,...f.objects.filter(o=>o.assetId),...f.enemySpawns,...(f.sharedLandscape?.values()??[])])for(let j=o.y;j<o.y+(o.height??1);j++)for(let i=o.x;i<o.x+(o.width??1);i++)if(rows[j]?.[i]!==":")return "Move placed assets first";
  for(const k of f.assetPaths?.keys()??[]){const [x,y]=k.split(",").map(Number);if(rows[y]?.[x]!==":")return "Remove paths first";}
