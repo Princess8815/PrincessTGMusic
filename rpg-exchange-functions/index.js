@@ -93,3 +93,5 @@ exports.submitBowlingScore=onCall({region:"us-central1",maxInstances:5},async re
 });
 
 exports.bowlingCareer=require("./bowling-career.cjs")({db,onCall,FieldValue,fail});
+
+exports.bowlingRoom=require("./bowling-room.cjs")({db,onCall,FieldValue,fail});
