@@ -25,5 +25,5 @@ export function rotatedAdder(add,frame){
 }
 export function rotateAsset(asset,turn=1){
  const r=quarterTurn(turn),w=asset.w??1,h=asset.h??1,size=rotatedSize(w,h,r),x=asset.x??0,y=asset.y??0;
- return {...asset,x,y,...size,rotation:quarterTurn((asset.rotation??0)+r),entries:(asset.entries??[]).map(e=>{const q=rotateTile(e.x-x,e.y-y,w,h,r);return {x:x+q.x,y:y+q.y};})};
+ return {...asset,x,y,...size,...(asset.centeredObject&&r%2?{modelW:asset.modelH,modelH:asset.modelW}:{}),rotation:quarterTurn((asset.rotation??0)+r),entries:(asset.entries??[]).map(e=>{const q=rotateTile(e.x-x,e.y-y,w,h,r);return {x:x+q.x,y:y+q.y};})};
 }
