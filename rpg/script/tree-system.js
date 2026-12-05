@@ -34,7 +34,7 @@ export function chopTree(world,player,tree){
   tree.remaining=Math.max(0,tree.remaining-tool.strength);
   if(tree.streamed)world.streamTreeDamage.set(tree.x+","+tree.y,tree.remaining);
   if(tree.remaining>0)return {ok:true,felled:false,remaining:tree.remaining,max:tree.maxHardness};
-  if(!tree.streamed){const row=world.tiles[tree.y];world.tiles[tree.y]=row.slice(0,tree.x)+"G"+row.slice(tree.x+1);world.trees.delete(tree.x+","+tree.y);}
+  if(!tree.streamed){const row=world.tiles[tree.y];world.tiles[tree.y]=row.slice(0,tree.x)+(world.customMineFloor?":":"G")+row.slice(tree.x+1);world.trees.delete(tree.x+","+tree.y);}
   world.objects.push({id:"tree-drop-"+tree.x+"-"+tree.y,type:"pickup",item:tree.dropItem,quantity:1,x:tree.x,y:tree.y,collected:false});
   return {ok:true,felled:true,item:tree.dropItem,xp:tree.xp};
 }
