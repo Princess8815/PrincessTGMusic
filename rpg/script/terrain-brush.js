@@ -21,7 +21,7 @@ export function brushWater(w,x,z,native=null,layer="all"){
  return s;
 }
 export function editedWaterTile(w,x,z,nativeTile){
- if(!waterStrokes(w,x+.5,z+.5).length)return nativeTile;
+ if(!waterStrokes(w,x+.5,z+.5).some(e=>Math.hypot(x-e.x,z-e.y)<=e.radius+.65))return nativeTile;
  if(["B","|","!","?","#","F","H"].includes(nativeTile))return nativeTile;
  const a=brushWater(w,x+.5,z+.5,w.nativeTerrainWater?.sample(x+.5,z+.5));
  return a?.edge>=0?"W":nativeTile==="W"?"G":nativeTile;
@@ -29,11 +29,11 @@ export function editedWaterTile(w,x,z,nativeTile){
 export function installTerrainWater(w){
  if(!w.waterModel||w.nativeTerrainWater)return;
  const base=w.nativeTerrainWater=w.waterModel;
- w.waterModel={sample:(x,z)=>brushWater(w,x,z,base.sample(x,z)),ordinary:(x,z)=>brushWater(w,x,z,base.ordinary(x,z),"ordinary"),channel:(x,z)=>brushWater(w,x,z,base.channel(x,z),"channel"),bed:(x,z,g)=>{const s=brushWater(w,x,z,base.sample(x,z));return s?.edge>=0?Math.min(g,s.height-s.depth):g;}};
+ w.waterModel={sample:(x,z)=>brushWater(w,x,z,base.sample(x,z)),ordinary:(x,z)=>brushWater(w,x,z,base.ordinary(x,z),"ordinary"),channel:(x,z)=>brushWater(w,x,z,base.channel(x,z),"channel"),bed:(x,z,g)=>{if(!waterStrokes(w,x,z).some(e=>Math.hypot(x-e.x-.5,z-e.y-.5)<=e.radius+.7))return base.bed?.(x,z,g)??g;const s=brushWater(w,x,z,base.sample(x,z));return s?.edge>=0?Math.min(g,s.height-s.depth):g;}};
 }
 export function applyTerrainBrush(w,e){
  if(w.id!=="outside"||!validBrush(e)||!Number.isSafeInteger(e.x)||!Number.isSafeInteger(e.y)||!w.areaAt?.(e.x,e.y)||e.action!=="place")return false;
- const {x,z=e.y,radius:r,id,strength}=e;
+ const {x,y:z,radius:r,id,strength}=e;
  if(id==="water"||id==="dry"){
   if(id==="water"&&(!Number.isFinite(e.level)||Math.abs(e.level)>150))return false;
   installTerrainWater(w);w.terrainWaterBuckets??=new Map();
