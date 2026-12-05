@@ -1,3 +1,4 @@
+import {MINE_PROPS,MINE_RAILS,isMineProp} from "./mine-props.js";
 import {terrainCatalogue,validBrush,applyTerrainBrush,caveBrushCell} from "./terrain-brush.js";
 import {mineCatalogue,isSurfaceMine,surfaceMineAt,pitPoints,dimensions,applySurfaceMine,undergroundAssetAt,undergroundCheck,applyUndergroundEdit} from "./custom-mines.js";
 import {LANDSCAPE_CATALOGUE,landscapeDef,landscapeAt,landscapeAllowed,applyLandscape,family,opening,signText} from "./landscape-assets.js";
@@ -43,7 +44,7 @@ export const BUILDING_PRESETS=[
  {id:"inn",name:"Silverfin Inn",width:5,height:4,type:"inn"},
  {id:"guild-hall",name:"Guild Hall",width:5,height:4,type:"guild"}
 ];
-export const PATH_PRESETS=[{id:"dirt",name:"Dirt trail",color:0xa28054},{id:"gravel",name:"Gravel path",color:0xaaa69b},{id:"cobble",name:"Cobblestone",color:0x777e80},{id:"brick",name:"Brick walkway",color:0xa66b50},{id:"sand",name:"Sandstone path",color:0xd5b78a},{id:"wood",name:"Wooden plank path",color:0x98734d}];
+export const PATH_PRESETS=[{id:"dirt",name:"Dirt trail",color:0xa28054},{id:"gravel",name:"Gravel path",color:0xaaa69b},{id:"cobble",name:"Cobblestone",color:0x777e80},{id:"brick",name:"Brick walkway",color:0xa66b50},{id:"sand",name:"Sandstone path",color:0xd5b78a},{id:"wood",name:"Wooden plank path",color:0x98734d},...MINE_RAILS];
 export const pathAt=(w,x,y)=>w.assetPaths?.get(key(x,y))??null;
 // Ground paths are independent of the foreground asset at the same coordinate.
 export function pathAssetAt(w,x,y){const p=pathAt(w,x,y);return p?{kind:"path",source:key(x,y),id:p.id,name:PATH_PRESETS.find(d=>d.id===p.id)?.name??p.id,x,y,w:1,h:1,rotation:p.rotation??0,entries:[]}:null;}
@@ -111,7 +112,7 @@ export function assetAt(w,x,y){
  const portal=w.portals.find(p=>movablePortal(p)&&(portalTile(p,x,y)||portalMouthTile(p,x,y)));
  if(portal){const a=Math.floor(portal.x),b=Math.floor(portal.y);return {kind:"portal",source:portalId(portal),id:portal.target,name:portal.label,x:a,y:b,w:1,h:1,rotation:portal.devRotation??null,shaft:isMineShaft(portal),entries:[isMineShaft(portal)?shaftLanding(a,b,portal.devRotation):{x:a,y:b}]};}
  const o=w.objects.find(o=>!protectedObject(o)&&Math.floor(o.x)===x&&Math.floor(o.y)===y&&!["mine-entrance"].includes(o.type));
- if(o)return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,id:o.type,text:o.type==="sign"?o.text:undefined,x,y,w:1,h:1,rotation:quarterTurn(o.rotation),entries:[]};
+ if(o)return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,npcName:o.type==="npc"?o.name:undefined,id:o.type,text:o.type==="sign"?o.text:undefined,x,y,w:1,h:1,rotation:quarterTurn(o.rotation),entries:[]};
  const enemy=w.enemySpawns?.find(o=>Math.floor(o.x)===x&&Math.floor(o.y)===y);
  if(enemy)return {kind:"enemy",source:"enemy:"+(enemy.id??[enemy.monster,x,y].join(":")),name:w.monsters?.[enemy.monster]?.name??enemy.monster,x,y,w:1,h:1,rotation:quarterTurn(enemy.rotation),entries:[]};
  const k=key(x,y),override=w.assetResources?.get(k);
@@ -132,7 +133,7 @@ export function assetCatalogue(w){
   {name:"Paths",items:PATH_PRESETS.map(p=>({kind:"path",id:p.id,name:p.name,w:1,h:1,rotation:0,entries:[]}))},
   ...LANDSCAPE_CATALOGUE,
   {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
-  {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",w:1,h:1,entries:[]}]},
+  {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",npcName:"Villager",w:1,h:1,entries:[]},...MINE_PROPS.map(([id,name])=>({kind:"object",id,name,w:1,h:1,rotation:0,entries:[]}))]},
   {name:"Enemies",items:entries(w.monsters,"enemy")},
   terrainCatalogue()
  ];
@@ -340,7 +341,7 @@ function applyLocalAsset(w,e){
     if(shaft){for(const target of targets)w.returnPoints[target]=shaftLanding(x,y,rotation);}else if(burrow){shiftReturns(w,targets,dx,dy);}else for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
    }
   }else if(kind==="object"){
-   if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,(e.rotation==null?o.rotation??0:rotation)-(o.rotation??0));o.rotation=e.rotation==null?o.rotation??0:rotation;if(o.type==="sign"&&typeof e.text==="string")o.text=signText(e.text);delete o.wander;}
+   if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,(e.rotation==null?o.rotation??0:rotation)-(o.rotation??0));o.rotation=e.rotation==null?o.rotation??0:rotation;if(o.type==="sign"&&typeof e.text==="string")o.text=signText(e.text);if(o.type==="npc"){if(typeof e.name==="string")o.name=signText(e.name).trim().slice(0,40)||"Villager";o.homeX=x;o.homeY=y;delete o.npcTarget;delete o.npcWait;delete o.wander;}}
   }else if(kind==="enemy"){
    if(remove)w.enemySpawns=w.enemySpawns.filter(a=>a!==o);else {o.id??=source.slice(6);o.x=x;o.y=y;o.rotation=e.rotation==null?o.rotation??0:rotation;}
   }
@@ -363,8 +364,8 @@ function applyLocalAsset(w,e){
   w.mineSites.push(layout);
   }
  }else if(kind==="object"){
-  if(id!=="npc"&&id!=="sign")return false;
-  w.objects.push({id:"asset-"+e.uid,assetId:"object:"+e.uid,type:id,x,y,name:id==="npc"?"Villager":"Sign",text:id==="sign"?signText(e.text):"Welcome",skin:"#d8b98c",gills:"#b97554",facing:rotateFacing("down",rotation),rotation,collected:false});
+  if(id!=="npc"&&id!=="sign"&&!isMineProp(id))return false;
+  w.objects.push({id:"asset-"+e.uid,assetId:"object:"+e.uid,type:id,x,y,name:id==="npc"?(typeof e.name==="string"?signText(e.name).trim().slice(0,40)||"Villager":"Villager"):id==="sign"?"Sign":MINE_PROPS.find(([p])=>p===id)?.[1],...(id==="npc"?{homeX:x,homeY:y}:{}),text:id==="sign"?signText(e.text):"Welcome",skin:"#d8b98c",gills:"#b97554",facing:rotateFacing("down",rotation),rotation,collected:false});
  }else if(kind==="enemy"){
   if(!w.monsters?.[id])return false;w.enemySpawns.push({id:e.uid,monster:id,x,y,rotation});
  }else return false;
