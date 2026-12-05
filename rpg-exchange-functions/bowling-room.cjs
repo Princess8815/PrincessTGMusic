@@ -7,7 +7,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
  const validCode=s=>typeof s==="string"&&/^[A-F0-9]{8}$/.test(s);
  return onCall({region:"us-central1",maxInstances:10},async req=>{
  const uid=req.auth?.uid;if(!uid)fail("unauthenticated","Sign in to play online.");
- const {action,code,pins,seq,shot}=req.data??{};
+ const {action,code,pins,seq,shot,environment}=req.data??{};
  const c=action==="create"?randomBytes(4).toString("hex").toUpperCase():code;
  if(!validCode(c))fail("invalid-argument","Invalid room code.");
  const ref=db.doc("bowlingRooms/"+c),user=db.doc("users/"+uid),M=await core;
@@ -15,7 +15,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
  const [u,snap,career]=await Promise.all([tx.get(user),tx.get(ref),tx.get(user.collection("bowlingCareer").doc("progress"))]);
  const a=u.data();if(!a||(a.status??"active")!=="active"||a.role==="banned")fail("permission-denied","Active account required.");
  const player=()=>({uid,gameId:randomUUID(),name:String(a.auth?.displayName||req.auth.token.name||"Bowler").slice(0,60),frames:blank(),frame:0,standing:10,mask:1023,gear:career.data()?.equipped??"classic",accessories:career.data()?.accessories??{shoes:"shoes-house",glove:"glove-none"},done:false});
- if(action==="create"){if(snap.exists)fail("aborted","Room collision; retry.");const room={code:c,host:uid,phase:"lobby",players:[player()],active:0,seq:0,events:[],expires:Date.now()+6*3600000};tx.create(ref,room);return room;}
+ if(action==="create"){if(snap.exists)fail("aborted","Room collision; retry.");const G=await modes;const env={city:environment?.city??0,lane:environment?.lane??"classic",oil:environment?.oil??"house"};if(!Number.isInteger(env.city)||env.city<0||env.city>=G.CITIES.length||!G.LANE_STYLES.some(x=>x[0]===env.lane)||!G.OIL_PATTERNS.some(x=>x[0]===env.oil))fail("invalid-argument","Invalid bowling environment.");const room={code:c,host:uid,environment:env,phase:"lobby",players:[player()],active:0,seq:0,events:[],expires:Date.now()+6*3600000};tx.create(ref,room);return room;}
  if(!snap.exists||snap.data().expires<Date.now())fail("not-found","Room missing or expired.");
  const room=snap.data(),idx=room.players.findIndex(p=>p.uid===uid);
  if(action==="join"){if(idx>=0)return room;if(room.phase!=="lobby"||room.players.length>=4)fail("failed-precondition","Room is full or has started.");room.players.push(player());}
