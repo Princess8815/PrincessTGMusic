@@ -365,6 +365,7 @@ export class VillageGame {
     const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
     const scene=this.scene,opening=nearbyOpening(scene,this.player);if(opening){this.notify(toggleOpening(scene,opening,this.player));return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
     if(portal){
+      if((portal.devPitLadder||portal.devShaftExit)&&this.player.jumpActive){this.notify("Land before using the ladder.");return;}
       if(!portalMembershipAllowed(this.world,this.player,portal)){this.notify("Paid membership required to enter this mine.");return;}
       if(portal.target===MINE){openMiningEntrance(this);return;}
       if(portal.target===CELLAR){openCellarEntrance(this);return;}
