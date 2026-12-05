@@ -1,5 +1,5 @@
 import {cutExcavations,excavationMesh,drawExcavation,drawMountainMine} from "./custom-mine-render.js";
-import {pitAt} from "./custom-mines.js";
+import {pitAt,moduleOpen} from "./custom-mines.js";
 import {drawLandscape,landscapeAt} from "./landscape-assets.js";
 import {isMineShaft,shaftAt,cutShaftTriangles,drawMineShaft,drawMineShaftExit} from "./mine-shaft.js";
 import {drawPlacedMine} from "./world-assets.js";
@@ -212,7 +212,7 @@ export class ThreeWorld{
    if(room&&roomTile((...args)=>this.add(...args),room,t,xx,y,zz,hash))continue;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
    else if(rock||t==="R"){const f=buildingFrame({x,y:z,width:1,height:1,rotation:resourceRotation(w,x,z)}),add=rotatedAdder((...args)=>this.add(...args),f);add("rock",0x969b9c,xx,y+.31,zz,.82,.68,.79,hash*.33);const ore={tin:0xc4c9ce,copper:0xc17b4d,iron:0x6c7482,coal:0x35383d,silver:0xdce3ea,gold:0xe8bb52};if(ore[rock?.id])for(let i=0;i<3;i++)add("rock",ore[rock.id],xx+(i-1)*.19,y+.37+i*.045,zz+.24,.19,.19,.16,hash); }
-   else if(t==="#"){if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
+   else if(t==="#"){if(w.customMineFloor&&![[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dz])=>{const tile=w.tiles[z+dz]?.[x+dx];return tile&&tile!=="#";}))continue;if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
    else if(t==="^"){if(w.id!=="outside")this.add("rock",0x89908c,xx,y+.83,zz,1.6,1.8,1.6,hash*.3);else if(hash%7===0&&slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade<.55)this.add("rock",0x757b77,xx,y+.06,zz,.46,.25,.47,hash*.3);}
    else if(t==="|"||t==="!"){if(w.reservoir?.isDam(x,z))reservoirDamTile((...args)=>this.add(...args),xx,zz,y);else this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
    else if(t==="B"&&!onFishingDock(w,xx,zz)){bridgeTileModel((...args)=>this.add(...args),w,x,z,(a,b)=>baseGroundHeight(w,a,b),(a,b)=>this.height(w,a,b));}
@@ -314,17 +314,17 @@ export class ThreeWorld{
   for(const [key,e] of this.entities){if(e.used)continue;this.removeEntity(e);e.marker?.material.dispose();this.entities.delete(key);}
  }
  updateDeveloperPreview(w,q){
-  const key="dev:"+JSON.stringify(q);if(key===this.previewKey)return;this.previewKey=key;
+  const key="dev:"+w.id+":"+JSON.stringify(q);if(key===this.previewKey)return;this.previewKey=key;
   for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();
   const T=this.T,draw=(x,z,color)=>{
    const materialKey="dev:"+color;
    if(!this.previewMaterials.has(materialKey))this.previewMaterials.set(materialKey,new T.MeshBasicMaterial({color,transparent:true,opacity:.53,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
    const points=[],indices=[],n=4;
-   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const a=x+.045+i*.91/n,b=z+.045+j*.91/n;points.push(a,this.height(w,a,b)+.07,b);}
+   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const a=x+.045+i*.91/n,b=z+.045+j*.91/n;points.push(a,this.height(w,a,b)+(w.customMineFloor&&w.tiles[z]?.[x]==="#"?1.48:.07),b);}
    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;indices.push(a,c,b,b,c,d);}
    const geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(points,3));geom.setIndex(indices);const m=new T.Mesh(geom,this.previewMaterials.get(materialKey));m.userData.devGeometry=true;m.renderOrder=20;this.previewRoot.add(m);
   };
-  for(let z=q.y;z<q.y+q.h;z++)for(let x=q.x;x<q.x+q.w;x++)draw(x,z,q.valid?0x38ef69:0xf34b46);
+  for(let z=q.y;z<q.y+q.h;z++)for(let x=q.x;x<q.x+q.w;x++){if(q.minePiece&&!moduleOpen(q.minePiece,x-q.x,z-q.y))continue;draw(x,z,q.valid?0x38ef69:0xf34b46);}
   for(let i=0;i<(q.entries??[]).length;i++){const e=q.entries[i];if(Number.isFinite(e.x)&&Number.isFinite(e.y))draw(e.x,e.y,i===0?0xffe340:0x319fff);}
  }
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
