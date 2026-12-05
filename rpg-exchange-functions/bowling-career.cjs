@@ -4,7 +4,7 @@ const {scoreGame}=require("./bowling-score.cjs");
 module.exports=function({db,onCall,FieldValue,fail}){
  const opts={region:"us-central1",maxInstances:10};
  const modes=import("./bowling-modes.mjs");
- const fresh=()=>({unlocked:0,wins:[],scores:[],gear:["classic"],equipped:"classic",achievement:false,league:null,game:null});
+ const fresh=()=>({unlocked:0,wins:[],scores:[],gear:["classic"],equipped:"classic",accessories:{shoes:"shoes-house",glove:"glove-none"},achievement:false,league:null,game:null});
  const plan=f=>f.map(rolls=>({rolls}));
  const validAccount=u=>u&&(u.status??"active")==="active"&&u.role!=="banned";
  function publicState(s){return {...s,game:s.game?{...s.game,plan:s.game.plan.map(x=>x.rolls)}:null};}
@@ -39,6 +39,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
   const item=M.GEAR.find(g=>g[0]===gear);if(!item||item[3]>s.unlocked)fail("failed-precondition","Gear locked.");
   if(action==="buy"&&!s.gear.includes(gear)){if(!Number.isSafeInteger(balance)||balance<item[2])fail("failed-precondition","Not enough Star Coins.");reward=-item[2];s.gear.push(gear);tx.set(wallet,{balance:balance+reward,updatedAt:FieldValue.serverTimestamp()},{merge:true});}
   if(!s.gear.includes(gear))fail("failed-precondition","Purchase gear first.");s.equipped=gear;
+ }else if(action==="buyAccessory"||action==="equipAccessory"){const item=M.ACCESSORIES.find(x=>x[0]===gear);if(!item||item[3]>s.unlocked)fail("failed-precondition","Accessory locked.");if(action==="buyAccessory"&&!s.gear.includes(gear)&&item[2]>0){if(!Number.isSafeInteger(balance)||balance<item[2])fail("failed-precondition","Not enough Star Coins.");reward=-item[2];s.gear.push(gear);tx.set(wallet,{balance:balance+reward,updatedAt:FieldValue.serverTimestamp()},{merge:true});}if(item[2]>0&&!s.gear.includes(gear))fail("failed-precondition","Purchase gear first.");s.accessories={...M.DEFAULT_ACCESSORIES,...s.accessories,[item[6]]:gear};
  }else if(action==="encounter"){
   const existing=await tx.get(ax);if(!existing.exists)tx.create(ax,{foundAt:FieldValue.serverTimestamp()});s.achievement=true;
  }else fail("invalid-argument","Unknown bowling action.");
