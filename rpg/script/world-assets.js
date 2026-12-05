@@ -163,6 +163,7 @@ export function mountainRecess(w,x,y,rotation=null){
    const d=len-.5,fx=cx+dx*d,fz=cz+dz*d,sx=-dz,sz=dx;
    if([-.38,0,.38].some(v=>h(fx+sx*v,fz+sz*v)<base+1.8))continue;
    const cut={x:x+Math.min(0,dx*(len-1)),y:y+Math.min(0,dz*(len-1)),w:dx?len:1,h:dz?len:1,bottom:base,openSide:dx===1?3:dx===-1?1:dz===1?0:2};
+   cut.front=Array.from({length:5},(_,i)=>h(dx===1?cut.x:dx===-1?cut.x+cut.w:cut.x+i/4,dz===1?cut.y:dz===-1?cut.y+cut.h:cut.y+i/4));
    return {dx,dz,d,cut};
   }
  }
@@ -243,7 +244,7 @@ export function applyAssetEdit(w,e){
  if(e?.kind==="mine"&&isSurfaceMine(e)){
   if(typeof e.uid!=="string"||e.uid.length>100||!["place","move","remove"].includes(e.action))return false;
   if(e.action!=="remove"&&(!finite(e.x)||!finite(e.y)||!w.areaAt?.(e.x,e.y)))return false;
-  const old=w.customMines?.get(e.source),a={...e,shaft:e.id==="custom-excavation",w:e.w??5,h:e.h??5};if(e.id==="custom-hillside"){a.w=1;a.h=1;}
+  const a={...e,shaft:e.id==="custom-excavation",w:e.w??5,h:e.h??5};if(e.id==="custom-hillside"){a.w=1;a.h=1;}
   if(e.action!=="remove"&&placementCheck(w,a,e.x,e.y))return false;
   let bottom=null,wall=null;if(e.action!=="remove"){if(a.shaft){let low=Infinity;for(let j=0;j<=a.h;j++)for(let i=0;i<=a.w;i++){const x=e.x+i,y=e.y+j;const h=groundHeight(w,x,y,true);low=Math.min(low,h);}bottom=low-3;}else wall=mountainRecess(w,e.x,e.y,e.rotation);}
   const ok=applySurfaceMine(w,e,wall,bottom);if(ok)w.assetRevision=(w.assetRevision??0)+1;return ok;
