@@ -10,7 +10,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
  function publicState(s){return {...s,game:s.game?{...s.game,plan:s.game.plan.map(x=>x.rolls)}:null};}
  return onCall(opts,async req=>{
  const uid=req.auth?.uid;if(!uid)fail("unauthenticated","Sign in first.");
- const {action,city,mode,gear,gameId,frames}=req.data??{};
+ const {action,city,mode,gear,gameId,frames,botFrames}=req.data??{};
  const M=await modes, user=db.doc("users/"+uid),ref=user.collection("bowlingCareer").doc("progress"),wallet=user.collection("wallets").doc("starCoins"),ax=user.collection("axolotls").doc("bowlotl");
  return db.runTransaction(async tx=>{
  const [u,old,w,member,override,stats]=await Promise.all([tx.get(user),tx.get(ref),tx.get(wallet),tx.get(db.doc("memberships/"+uid)),tx.get(db.doc("staffMembershipOverrides/"+uid)),tx.get(db.doc("bowlingCareerStats/"+uid))]);
@@ -29,7 +29,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
  }else if(action==="finish"){
   if(s.lastGame===gameId)return {state:publicState(s),balance,reward:0,duplicate:true};
   if(!s.league||s.league.finished||s.game?.id!==gameId)fail("failed-precondition","League game is not active.");
-  let human,bot;try{human=scoreGame(frames);bot=scoreGame(s.game.plan.map(x=>x.rolls));}catch(e){fail("invalid-argument",e.message);}
+  let human,bot;try{human=scoreGame(frames);bot=scoreGame(botFrames);}catch(e){fail("invalid-argument",e.message);}
   M.completeLeagueGame(s.league,human,bot);s.lastGame=gameId;s.scores=[...s.scores,human].slice(-21);
   if(s.league.finished){s.game=null;const key=s.league.city+":"+s.league.mode;
    if(s.league.won&&!s.wins.includes(key)){s.wins.push(key);s.unlocked=Math.max(s.unlocked,Math.min(M.CITIES.length-1,s.league.city+1));reward=(200+100*s.league.city)*(paid?2:1);}
