@@ -142,7 +142,7 @@ export class WorldDeveloper{
   const a=this.aim().hit;if(!a){this.message("Aim at an existing asset to pick it up.");return;}// Picking is a world action, not a catalogue navigation action. Only explicit selection opens a category.
   this.held=a;this.nextPreview=0;this.message("Holding "+a.name+"; aim at new ground and place.");
  }
- edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(this.g.scene.customMineFloor)e.mapId=this.g.scene.id;if(a.kind==="terrain"){e.radius=a.radius;e.strength=a.strength;if(a.id==="water")e.level=this.stroke?.level??groundHeight(this.g.world,x+.5,y+.5,true)-.22;}if(isSurfaceMine(a)){e.w=a.w;e.h=a.h;e.name=a.mineName??a.name?.replace(/ \(\d+ × \d+\)$/,"")??"Mine";}if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;
+ edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(this.g.scene.customMineFloor)e.mapId=this.g.scene.id;if(a.kind==="terrain"){e.radius=a.radius;e.strength=a.strength;if(a.id==="water")e.level=this.stroke?.level??this.waterLevel(x,y);}if(isSurfaceMine(a)){e.w=a.w;e.h=a.h;e.name=a.mineName??a.name?.replace(/ \(\d+ × \d+\)$/,"")??"Mine";}if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;
   if(action!=="remove"&&!isSurfaceMine(a)&&!a.shaft&&(a.kind==="mine"||a.kind==="portal"&&a.id!=="slime-dungeon"))e.wall=mineWall(this.g.world,x,y,a.rotation);
   if(!applyAssetEdit(this.g.world,e)){this.message("Asset change was rejected");return false;}
   this.edits.push(e);this.dirty=true;this.changedWorld=true;if(!["path","landscape","object"].includes(a.kind))this.g.expedition.resourceCache.clear();this.message(action==="remove"?"Removed "+a.name:"Placed "+a.name);return true;
@@ -163,6 +163,7 @@ export class WorldDeveloper{
   if(this.held)this.held={...a};this.nextPreview=0;
   this.message(a.id==="sign"?"Sign text saved":a.memberOnly?"Members-only lock enabled":"Open to all players");
  }
+ waterLevel(x,y){const w=this.g.world,s=w.waterModel?.sample(x+.5,y+.5);return s?.edge>=0?s.height:groundHeight(w,x+.5,y+.5,true)-.22;}
  beginStroke(input){
   if(!this.active||this.busy||!this.held){this.place();return;}
   if(this.held.source||isSurfaceMine(this.held)||this.held.kind==="mine-piece"){this.place();return;}
@@ -171,7 +172,7 @@ export class WorldDeveloper{
  endStroke(input){if(!this.stroke||input&&this.stroke.input!==input)return;const count=this.stroke.count;this.stroke=null;if(count>1)this.message("Placed "+count+" assets");}
  paintStroke(q=this.aim()){
   const s=this.stroke;if(!s||!this.held||this.busy||!this.g.renderer.view)return;if(q.x===null||q.y===null){s.last=null;return;}
-  const point={x:q.x,y:q.y};if(s.asset.kind==="terrain"){if(s.asset.id==="water"&&!Number.isFinite(s.level))s.level=groundHeight(this.g.world,q.x+.5,q.y+.5,true)-.22;const step=Math.max(1,s.asset.radius*.6);if(s.last&&Math.hypot(s.last.x-q.x,s.last.y-q.y)<step)return;if(s.last){const tiles=strokeTiles(s.last,point);for(let i=1;i<tiles.length;i++){const tile=tiles[i];if(i!==tiles.length-1&&i%Math.ceil(step)!==0)continue;if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}}else if(this.placeAt(s.asset,q.x,q.y))s.count++;s.last=point;return;}for(const tile of strokeTiles(s.last,point,s.asset.kind==="landscape"&&!!family(s.asset.id)&&!opening(s.asset.id))){const k=tile.x+","+tile.y;if(s.seen.has(k))continue;s.seen.add(k);if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}
+  const point={x:q.x,y:q.y};if(s.asset.kind==="terrain"){if(s.asset.id==="water"&&!Number.isFinite(s.level))s.level=this.waterLevel(q.x,q.y);const step=Math.max(1,s.asset.radius*.6);if(s.last&&Math.hypot(s.last.x-q.x,s.last.y-q.y)<step)return;if(s.last){const tiles=strokeTiles(s.last,point);for(let i=1;i<tiles.length;i++){const tile=tiles[i];if(i!==tiles.length-1&&i%Math.ceil(step)!==0)continue;if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}}else if(this.placeAt(s.asset,q.x,q.y))s.count++;s.last=point;return;}for(const tile of strokeTiles(s.last,point,s.asset.kind==="landscape"&&!!family(s.asset.id)&&!opening(s.asset.id))){const k=tile.x+","+tile.y;if(s.seen.has(k))continue;s.seen.add(k);if(this.placeAt(s.asset,tile.x,tile.y))s.count++;}
   s.last=point;
  }
  placeAt(a,x,y){
@@ -195,7 +196,7 @@ export class WorldDeveloper{
   const h=walkHeight(w,p.x/t,p.y/t);
   if(this.fly){this.height=flightHeight(this.height+flightInput(k,g.gamepad.active,this.pad)*9*dt,h);p.jumpHeight=Math.max(0,this.height-h);g.renderer.pitch=flightPitch(g.renderer.pitch,p.jumpHeight);}else{this.height=h;p.jumpHeight=0;}
   p.moving=!!(dx||dy);p.facing=Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";p.combatTarget=null;if(now>=(this.nextStream??0)){this.nextStream=now+100;g.expedition.update(g);}
-  if(now<(this.nextPreview??0))return;this.nextPreview=now+85;
+  if(now<(this.nextPreview??0))return;this.nextPreview=now+(this.held?.kind==="terrain"?140:85);
   const q=this.aim();if(this.stroke?.input==="controller"&&!g.gamepad.active)this.endStroke();if(this.stroke)this.paintStroke(q);const a2=this.held??q.hit??{name:"Ground",kind:"ground",w:1,h:1},x=this.held?q.x:q.hit?.x??q.x,y=this.held?q.y:q.hit?.y??q.y,reason=this.held&&x!==null&&y!==null?placementCheck(w,a2,x,y,w.id===this.original.mapId?{x:this.original.x/t,y:this.original.y/t}:null):"";
   const wall=!a2.shaft&&(a2.kind==="mine"||a2.kind==="portal"&&a2.id!=="slime-dungeon")&&this.held&&x!==null&&y!==null?(a2.id==="custom-hillside"?mountainRecess(w,x,y,a2.rotation):mineWall(w,x,y,a2.rotation)):null;
   p.devPreview=x===null||y===null?null:{x:wall?.cut?.x??x,y:wall?.cut?.y??y,w:wall?.cut?.w??a2.w,h:wall?.cut?.h??a2.h,valid:!reason,overhead:w.customMineFloor&&this.fly&&p.jumpHeight>1.65,brush:a2.kind==="terrain"?a2.radius:null,minePiece:a2.kind==="mine-piece"&&a2.w===5?{id:a2.id,rotation:a2.rotation}:null,entries:a2.id==="custom-excavation"?[pitPoints({...a2,x,y}).door,pitPoints({...a2,x,y}).ladder]:wall?[{x:Math.floor(x+.5+wall.dx*wall.d),y:Math.floor(y+.5+wall.dz*wall.d)}]:(a2.entries??[]).map(e=>({x:x+e.x-(a2.x??0),y:y+e.y-(a2.y??0)}))};
