@@ -1,6 +1,7 @@
 // Staff-authored mines. All geometry and resources are reconstructed from the shared edit log.
 import {quarterTurn,rotateOffset} from "./asset-rotation.js";
 import {initializeRocks} from "./rock-system.js";
+import {editedWaterTile} from "./terrain-brush.js";
 export const MINE_SIZE=75,MODULE=5,START=35,MAX_FLOORS=20;
 export const SURFACE_IDS=["custom-excavation","custom-hillside"];
 export const isSurfaceMine=a=>a?.kind==="mine"&&SURFACE_IDS.includes(a.id);
@@ -89,8 +90,9 @@ export function minePortalAllowed(scene,p,portal){
  return portal.customPitSide==="surface"?!pit:pit?.uid===portal.customMine;
 }
 function floorScene(root,m,n,uid){
- const id=floorId(m.uid,uid),floor={id,name:m.name+" · Floor "+n,mine:true,customMineFloor:true,mineUid:m.uid,floorNumber:n,paidRequired:m.paidRequired,elevation:-n,width:MINE_SIZE,height:MINE_SIZE,tileSize:root.tileSize,tiles:Array.from({length:MINE_SIZE},()=>"#".repeat(MINE_SIZE)),items:root.items,spawn:{x:START+2,y:START+2},objects:[],portals:[],regions:[{id:"mines",name:m.name,startX:0,endX:MINE_SIZE,startY:0,endY:MINE_SIZE}],trees:new Map(),treeByTile:{},buildings:[],furniture:[],enemySpawns:[],enemies:[],pieces:new Map(),assetRevision:0};
+ const id=floorId(m.uid,uid),floor={id,name:m.name+" · Floor "+n,mine:true,customMineFloor:true,mineUid:m.uid,floorNumber:n,paidRequired:m.paidRequired,elevation:-n,width:MINE_SIZE,height:MINE_SIZE,tileSize:root.tileSize,tiles:Array.from({length:MINE_SIZE},()=>"#".repeat(MINE_SIZE)),items:root.items,spawn:{x:START+2,y:START+2},objects:[],portals:[],regions:[{id:"mines",name:m.name,startX:0,endX:MINE_SIZE,startY:0,endY:MINE_SIZE}],trees:new Map(),treeTypes:root.treeTypes??{},treeByTile:root.treeByTile??Object.fromEntries(Object.entries(root.treeTypes??{}).map(([id,t])=>[t.tile,{...t,id}])),monsters:root.monsters??{},originalMineTrees:new Map(),assetPaths:new Map(),sharedLandscape:new Map(),assetResources:new Map(),buildings:[],furniture:[],enemySpawns:[],enemies:[],pieces:new Map(),assetRevision:0};
  floor.pieces.set(mineKey(START,START),{id:"room",x:START,y:START,rotation:0,source:"start",locked:true});
+ floor.visualTile=(x,y)=>{const t=floor.tiles[y]?.[x];return t===undefined?t:editedWaterTile(floor,x,y,t);};
  rebuildFloor(floor,root.rockTypes);root.interiors[id]=floor;return floor;
 }
 export function moduleOpen(piece,i,j){
@@ -125,6 +127,7 @@ function rebuildFloor(floor,types){
  const rows=gridFor(floor.pieces),previous=floor.originalMineRocks??new Map(),old=floor.rocks??new Map();
  for(const r of previous.values())if(rows[r.y]?.[r.x]===":")rows[r.y][r.x]=types[r.type].tile;
  floor.tiles=rows.map(r=>r.join(""));initializeRocks(floor,types);
+ for(const [k,r] of floor.originalMineTrees??[]){if(floor.originalMineTiles[r.y]?.[r.x]!==":")continue;const t=floor.treeTypes[r.type]?.tile;if(t){setOriginal(floor,r.x,r.y,t);if(floor.trees.has(k))setTile(floor,r.x,r.y,t);}}
  // Preserve character-local depletion and partial damage during live staff edits.
  for(const [k,r] of previous){if(!floor.originalMineRocks.has(k))continue;const live=old.get(k);if(live)floor.rocks.get(k).remaining=live.remaining;else{floor.rocks.delete(k);setTile(floor,r.x,r.y,":");}}
  alignCaveExit(floor);floor.assetRevision++;
@@ -133,10 +136,11 @@ function setTile(f,x,y,t){const row=f.tiles[y];f.tiles[y]=row.slice(0,x)+t+row.s
 function setOriginal(f,x,y,t){const row=f.originalMineTiles[y];f.originalMineTiles[y]=row.slice(0,x)+t+row.slice(x+1);}
 function openTile(f,x,y){return f.originalMineTiles?.[y]?.[x]===":";}
 function occupied(f,x,y){return f.portals.some(p=>p.x===x&&p.y===y)||f.originalMineRocks?.has(mineKey(x,y));}
-export function undergroundAssetAt(f,x,y){
+export function undergroundAssetAt(f,x,y,includeModule=true){
  const portal=f.portals.find(p=>p.x===x&&p.y===y&&p.customPiece);
  if(portal)return {kind:"mine-piece",id:portal.customPiece,name:names[portal.customPiece],source:portal.assetId,x,y,w:1,h:1,rotation:0,entries:[]};
  const rock=f.originalMineRocks?.get(mineKey(x,y));if(rock)return {kind:"rock",id:rock.type,name:rock.name,source:mineKey(x,y),x,y,w:1,h:1,rotation:0,entries:[]};
+ if(!includeModule)return null;
  const a=moduleAnchor(x,y),piece=f.pieces.get(mineKey(a.x,a.y));return piece&&!piece.locked?{kind:"mine-piece",id:piece.id,name:names[piece.id],source:piece.source,x:piece.x,y:piece.y,w:MODULE,h:MODULE,rotation:piece.rotation,entries:[]}:null;
 }
 function piecePlan(f,a,x,y,remove=false){
@@ -152,7 +156,9 @@ function piecePlan(f,a,x,y,remove=false){
  const rows=gridFor(pieces);
  for(const p of f.portals)if(rows[p.y]?.[p.x]!==":")return {reason:"Move ladders and entrances first"};
  if(f.portals.some(p=>p.target==="outside"&&!p.customPiece)&&!Array.from({length:MODULE*MODULE},(_,i)=>[START+i%MODULE,START+Math.floor(i/MODULE)]).some(([x,y])=>rows[y]?.[x]===":"&&!f.originalMineRocks.has(mineKey(x,y))&&!f.portals.some(p=>p.customPiece&&p.x===x&&p.y===y)&&dirs.some(([dx,dz])=>rows[y+dz]?.[x+dx]==="#")))return {reason:"Keep a rock wall for the mine exit"};
- for(const r of f.originalMineRocks.values())if(rows[r.y]?.[r.x]!==":")return {reason:"Move resources first"};
+ for(const r of [...f.originalMineRocks.values(),...(f.originalMineTrees?.values()??[])])if(rows[r.y]?.[r.x]!==":")return {reason:"Move resources first"};
+ for(const o of [...f.buildings,...f.objects.filter(o=>o.assetId),...f.enemySpawns,...(f.sharedLandscape?.values()??[])])for(let j=o.y;j<o.y+(o.height??1);j++)for(let i=o.x;i<o.x+(o.width??1);i++)if(rows[j]?.[i]!==":")return {reason:"Move placed assets first"};
+ for(const k of f.assetPaths?.keys()??[]){const [x,y]=k.split(",").map(Number);if(rows[y]?.[x]!==":")return {reason:"Remove paths first"};}
  return {pieces};
 }
 export function undergroundCheck(f,a,x,y){
@@ -161,6 +167,7 @@ export function undergroundCheck(f,a,x,y){
  if(a.kind==="mine-piece"&&["ladder","boss"].includes(a.id)||a.kind==="rock"){
   if(a.kind==="mine-piece"&&a.id==="ladder"&&f.floorNumber>=MAX_FLOORS&&!a.source)return "Maximum 20 floors";
   if(!openTile(f,x,y)&&!(a.kind==="rock"&&a.source===mineKey(x,y)))return "Place on open mine floor";
+  if((f.originalMineTrees?.has(mineKey(x,y))||f.buildings.some(b=>x>=b.x&&x<b.x+b.width&&y>=b.y&&y<b.y+b.height)||f.objects.some(o=>o.assetId&&o.x===x&&o.y===y)||f.enemySpawns.some(o=>o.x===x&&o.y===y)||f.sharedLandscape?.has(mineKey(x,y))||f.waterModel?.sample(x+.5,y+.5)?.edge>=0))return "Tile occupied or wet";
   if(occupied(f,x,y)&&!(a.source&&f.portals.some(p=>p.assetId===a.source&&p.x===x&&p.y===y))&&!(a.kind==="rock"&&a.source===mineKey(x,y)))return "Tile occupied";
   if(Math.hypot(x-f.spawn.x,y-f.spawn.y)<1)return "Keep the arrival clear";
   return "";
@@ -219,7 +226,7 @@ export function applyUndergroundEdit(root,e){
  const old=f.portals.find(p=>p.assetId===source&&p.customPiece===id);
  if((remove||move)&&!old)return false;
  if(id==="ladder"){
-  if(remove){const child=root.interiors[old.target];if(!child||child.pieces.size>1||child.originalMineRocks.size||child.portals.some(p=>p.customPiece))return false;delete root.interiors[child.id];f.portals=f.portals.filter(p=>p!==old);}
+  if(remove){const child=root.interiors[old.target];if(!child||child.pieces.size>1||child.originalMineRocks.size||child.originalMineTrees?.size||child.assetPaths?.size||child.sharedLandscape?.size||child.buildings.length||child.enemySpawns.length||child.objects.some(o=>o.assetId)||child.terrainRevision||child.portals.some(p=>p.customPiece))return false;delete root.interiors[child.id];f.portals=f.portals.filter(p=>p!==old);}
   else if(move){old.x=x;old.y=y;root.interiors[old.target].portals[0].arrival={x,y};}
   else{if(Object.values(root.interiors).filter(d=>d.customMineFloor).length>=180)return false;const m=root.customMines.get(f.mineUid),child=floorScene(root,m,f.floorNumber+1,e.uid);child.portals.push({x:START+2,y:START+3,target:f.id,label:"Climb ladder up",arrival:{x,y},devShaftExit:true});f.portals.push({x,y,target:child.id,label:"Climb ladder down",assetId:e.uid,customPiece:id,devShaftExit:true});}
  }else{
