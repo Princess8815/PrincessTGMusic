@@ -1,9 +1,11 @@
-import {pitAt,pitPoints,cutFloor} from "./custom-mines.js";
+import {pitAt,pitPoints,cutFloor,pitRimPoint} from "./custom-mines.js";
 export function cutExcavations(data,mines){
  const pits=[...mines];if(!pits.length)return data;
  const {positions,indices}=data,out=[];
  for(let i=0;i<indices.length;i+=3){const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3,x=(positions[a]+positions[b]+positions[c])/3,z=(positions[a+2]+positions[b+2]+positions[c+2])/3;if(!pits.some(m=>x>m.x&&x<m.x+m.w&&z>m.y&&z<m.y+m.h))out.push(indices[i],indices[i+1],indices[i+2]);}
- return {...data,indices:out};
+ const warped=positions.slice();
+ for(let i=0;i<warped.length;i+=3){const x=warped[i],z=warped[i+2];for(const m of pits){if(m.id!=="custom-excavation"||x<m.x||z<m.y||x>m.x+m.w||z>m.y+m.h)continue;if(x!==m.x&&x!==m.x+m.w&&z!==m.y&&z!==m.y+m.h)continue;const [a,b]=pitRimPoint(m,x,z);warped[i]=a;warped[i+2]=b;break;}}
+ return {...data,positions:warped,indices:out};
 }
 // Exact vertical rock faces: no terrain triangles cross the edge of the excavation.
 export function excavationMesh(m,height,x0,z0,x1,z1){
@@ -11,12 +13,17 @@ export function excavationMesh(m,height,x0,z0,x1,z1){
  const quad=(a,b,c,d,color,flip=false)=>{const n=data.positions.length/3;for(const p of [a,b,c,d]){data.positions.push(...p);data.colors.push(...color);data.uv.push(p[0]*.7,p[2]*.7+p[1]*.7);}data.indices.push(...(flip?[n,n+2,n+1,n+1,n+2,n+3]:[n,n+1,n+2,n+1,n+3,n+2]));};
  const y=m.bottom;
  for(let z=Math.max(m.y,z0);z<Math.min(m.y+m.h,z1+1);z++)for(let x=Math.max(m.x,x0);x<Math.min(m.x+m.w,x1+1);x++){
-  const variation=.92+.10*(((x*37+z*23)%7+7)%7)/7,n=m.front?4:1;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=x+i/n,b=z+j/n,d=a+1/n,e=b+1/n,point=(u,v)=>[u,cutFloor(m,u,v),v];quad(point(a,b),point(a,e),point(d,b),point(d,e),floor.map(v=>v*variation));}
+  const variation=.92+.10*(((x*37+z*23)%7+7)%7)/7,n=4;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=x+i/n,b=z+j/n,d=a+1/n,e=b+1/n,point=(u,v)=>{const [a,b]=pitRimPoint(m,u,v);return [a,cutFloor(m,u,v),b];};quad(point(a,b),point(a,e),point(d,b),point(d,e),floor.map(v=>v*variation));}
   for(const [side,edge] of [[0,z===m.y],[1,x===m.x+m.w-1],[2,z===m.y+m.h-1],[3,x===m.x]])if(edge&&side!==m.openSide){
    for(let k=0;k<4;k++){
     const t=k/4,u=(k+1)/4;
     const [a,b]=side===0?[[x+t,z],[x+u,z]]:side===1?[[x+1,z+t],[x+1,z+u]]:side===2?[[x+u,z+1],[x+t,z+1]]:[[x,z+u],[x,z+t]];
-    const ha=height(...a),hb=height(...b);quad([a[0],cutFloor(m,...a),a[1]],[b[0],cutFloor(m,...b),b[1]],[a[0],ha,a[1]],[b[0],hb,b[1]],wall);
+    const ha=height(...a),hb=height(...b),aa=pitRimPoint(m,...a),bb=pitRimPoint(m,...b),lowerA=cutFloor(m,...a),lowerB=cutFloor(m,...b);
+    // Rock strata bulge inward slightly beneath the irregular rim; keep the door and ladder clear.
+    const q=m.id==="custom-excavation"?pitPoints(m):null,cx=(aa[0]+bb[0])/2,cz=(aa[1]+bb[1])/2,near=q&&[q.door,q.ladder].some(p=>Math.hypot(cx-p.x-.5,cz-p.y-.5)<.95);
+    const normal=[[0,1],[-1,0],[0,-1],[1,0]][side],bulge=(x,z)=>near?0:.045+.035*Math.sin(x*9+z*5);
+    let prevA=[aa[0],lowerA,aa[1]],prevB=[bb[0],lowerB,bb[1]];
+    for(let l=1;l<=4;l++){const t=l/4,f=Math.sin(Math.PI*t),pa=[aa[0]+normal[0]*bulge(...aa)*f,lowerA+(ha-lowerA)*t,aa[1]+normal[1]*bulge(...aa)*f],pb=[bb[0]+normal[0]*bulge(...bb)*f,lowerB+(hb-lowerB)*t,bb[1]+normal[1]*bulge(...bb)*f],shade=.80+.18*t+.10*Math.sin(cx*5+cz*7+l*1.5);quad(prevA,prevB,pa,pb,wall.map(v=>v*shade));prevA=pa;prevB=pb;}
    }
   }
  }
@@ -44,4 +51,32 @@ export function drawMountainMine(add,p,height){
  for(const s of [-1,1])box(wood,-.10,s*.53,.80,.17,1.60,.21);
  box(wood,-.10,0,1.62,1.25,.20,.23);
  box(0x8d867a,-.16,0,.035,1.02,.07,.36);
+}
+
+// Continuous cave roof and rock faces share boundary vertices across chunks.
+const caveNoise=(x,z)=>.55*Math.sin(x*1.83+z*.73)+.28*Math.sin(x*3.71-z*2.41)+.17*Math.sin(x*7.3+z*5.1);
+export const caveRoofHeight=(x,z)=>2.85+.28*caveNoise(x,z);
+export function caveShellMesh(w,height,x0,z0,x1,z1){
+ const mesh=()=>({positions:[],colors:[],uv:[],indices:[]}),walls=mesh(),ceiling=mesh();
+ const quad=(data,a,b,c,d,col,flip=false)=>{const n=data.positions.length/3;for(const p of [a,b,c,d]){data.positions.push(...p);data.colors.push(...col);data.uv.push(p[0]*.65+p[1]*.47,p[2]*.65+p[1]*.41);}data.indices.push(...(flip?[n,n+2,n+1,n+1,n+2,n+3]:[n,n+1,n+2,n+1,n+3,n+2]));};
+ const open=(x,z)=>!!w.tiles[z]?.[x]&&w.tiles[z][x]!=="#";
+ for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){if(!open(x,z))continue;
+  const roof=(a,b)=>[a,height(a,b)+caveRoofHeight(a,b),b];
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){const a=x+i/4,b=z+j/4,d=a+.25,e=b+.25,v=.72+.18*caveNoise(a,b);quad(ceiling,roof(a,b),roof(a,e),roof(d,b),roof(d,e),[.25*v,.235*v,.21*v],true);}
+  for(const [side,dx,dz] of [[0,0,-1],[1,1,0],[2,0,1],[3,-1,0]]){
+   if(open(x+dx,z+dz))continue;
+   const point=(t,h)=>{const a=side===0?x+t:side===1?x+1:side===2?x+1-t:x,b=side===0?z:side===1?z+t:side===2?z+1:z+1-t,offset=Math.sin(h*Math.PI)*(.07+.06*caveNoise(a+h*2,b-h*2));return [a+dx*offset,height(a,b)+caveRoofHeight(a,b)*h,b+dz*offset];};
+   for(let i=0;i<4;i++)for(let j=0;j<5;j++){const t=i/4,u=(i+1)/4,h=j/5,k=(j+1)/5,v=.73+.15*caveNoise(x+i*.25,z+j*.31)+.06*Math.sin(j*2.3+x*.7);quad(walls,point(t,h),point(u,h),point(t,k),point(u,k),[.32*v,.30*v,.265*v]);}
+  }
+ }
+ return {walls,ceiling};
+}
+export function drawCaveExit(add,p,height){
+ const {dx,dz}=p.caveExit??{dx:0,dz:1},x=p.x+.5+dx*.49,z=p.y+.5+dz*.49,y=height(p.x+.5,p.y+.5),sx=-dz,sz=dx;
+ const box=(col,a,h,width,tall,depth)=>add("box",col,x+sx*a-dx*.015,y+h,z+sz*a-dz*.015,dx?depth:width,tall,dx?width:depth);
+ box(0x101311,0,.86,.78,1.72,.14);
+ for(const s of [-1,1])box(0x68503b,s*.45,.89,.16,1.78,.23);
+ box(0x6d5640,0,1.80,1.05,.19,.25);
+ // Irregular stones frame the recess without standing out into the corridor.
+ for(const s of [-1,1])for(let i=0;i<3;i++)add("rock",i%2?0x777064:0x57524a,x+sx*s*(.53+.025*i),y+.25+i*.55,z+sz*s*(.53+.025*i),dx?.23:.22,.48,dx?.22:.23,i*.7);
 }
