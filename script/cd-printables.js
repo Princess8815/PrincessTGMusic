@@ -83,7 +83,11 @@ async function image(url){
  const resolved=new URL(url,location.href);
  if(resolved.origin!==location.origin&&!["blob:","data:"].includes(resolved.protocol))i.crossOrigin="anonymous";
  i.src=resolved.href;
- await i.decode();
+ try{await i.decode();}catch(error){
+  if(resolved.hostname!=="firebasestorage.googleapis.com")throw error;
+  // Storage may not have canvas CORS configured. Preserve printable artwork.
+  const original=new Image();original.src=resolved.href;await original.decode();return original;
+ }
  const dpi=Number($("print-resolution").value)||200;
  const max=Math.round(120/25.4*dpi);
  const scale=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight));
@@ -142,7 +146,7 @@ async function render(){
  $("print").disabled=true;$("sheets").hidden=true;$("sheets").replaceChildren();$("warning").textContent="";
  const a=albums[Number($("album").value)];
  if(!allowed||!a)return;
- let front=frontOverride||a.front||a.coverUrl,back=backOverride||a.back||a.backCoverUrl||a.backImageUrl;
+ let front=frontOverride||a.coverUrl||a.front,back=backOverride||a.backCoverUrl||a.back||a.backImageUrl;
  if(frontOverride&&!backOverride)back="";
  try{
   if(!front)throw Error("No front artwork available. Choose a local image.");
@@ -178,7 +182,7 @@ watchOwnerRole(async ok=>{
   for(const a of illustratedAlbums){const k=key(a.name),existing=map.get(k);map.set(k,{...a,...existing,illustration:a.illustration,front:existing?.coverUrl||a.front});}
   for(const a of special){const k=key(a.name);map.set(k,{...map.get(k),...a});}
   const approved=new Set([...illustratedAlbums,...special].map(a=>key(a.name)));
-  albums=[...map.values()].filter(a=>approved.has(key(a.name))&&(key(a.name)==="7songsin7days"||orderedTracks(a).length>=12)).sort((a,b)=>a.name.localeCompare(b.name));
+  albums=[...map.values()].filter(a=>(a.coverUrl&&a.backCoverUrl)||(approved.has(key(a.name))&&(key(a.name)==="7songsin7days"||orderedTracks(a).length>=12))).sort((a,b)=>a.name.localeCompare(b.name));
   $("album").replaceChildren(new Option("Choose album","-1"),...albums.map((a,i)=>new Option(a.name,String(i))));
   allowed=true;$("options").hidden=false;$("status").textContent="Choose an album.";
  }catch(e){$("status").textContent=e.message;}
