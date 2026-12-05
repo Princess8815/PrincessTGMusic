@@ -46,3 +46,20 @@ html.bw-fullscreen-active,html.bw-fullscreen-active body{overflow:hidden!importa
 .bw-main:fullscreen:has(#bw-match:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
 .bw-main:fullscreen #bw-match{max-height:26vh;overflow:auto}
 .bw-main:fullscreen .bw-controls{overflow:auto}
+
+/* All game overlays and menus remain descendants of the fullscreen element. */
+.bw-main:fullscreen.bw-menu-open{display:block;overflow:auto!important}
+.bw-main:fullscreen.bw-menu-open #bw-menu{margin:12px auto;max-height:none}
+.bw-main:fullscreen .bw-canvas-wrap{height:100%;min-height:0;width:100%;display:grid;place-items:center}
+.bw-canvas-wrap{position:relative;min-width:0;max-width:100%;display:grid;place-items:center}
+#bw-announcement{position:absolute;z-index:3;top:14%;left:50%;transform:translateX(-50%);padding:.55em .9em;background:#25194ce8;border:2px solid #f3cb75;border-radius:14px;font-size:clamp(18px,4vw,36px);font-weight:900;letter-spacing:.02em;color:#fff6ce;text-align:center;pointer-events:none;text-shadow:0 2px 4px #20152b}
+#bw-announcement[data-kind="open"],#bw-announcement[data-kind="split"]{background:#34394ce8;border-color:#aab5d0;color:#e1e7f6}
+.bw-dialog{max-width:min(90vw,850px);max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid var(--ptg-border,#85819a88);border-radius:15px;padding:20px;background:var(--ptg-secondary,#232638);color:var(--ptg-text,#fff)}
+.bw-dialog::backdrop{background:#080817b5}
+.bw-dialog table{border-collapse:collapse;width:100%;text-align:left;margin:12px 0}
+.bw-dialog th,.bw-dialog td{padding:6px 9px;border-bottom:1px solid var(--ptg-border,#85819a55);white-space:nowrap}
+.bw-dialog button,#bw-menu-fullscreen{padding:8px 12px;border-radius:8px;border:1px solid var(--ptg-border,#85819a88);background:var(--ptg-highlight,#c1a8f1);color:#201829;font-weight:600;cursor:pointer;margin:4px}
+.bw-main:fullscreen .bw-dialog .bw-leaderboard{display:block}
+.bw-main:fullscreen .bw-dialog .bw-scroll{overflow:auto}
+#bw-equipment{border-top:1px solid var(--ptg-border,#85819a55);padding-top:8px}
+#bw-active-gear{font-size:.8rem}
