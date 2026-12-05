@@ -196,6 +196,7 @@ export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrain
   // Check all four corners of the small player collision box, not the decorative gills.
   for (const dx of [-radius,radius]) for (const dy of [-radius,radius]) {
     if(world.accessTile&&!world.accessTile(Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize)))return false;
+    if(world.customMineFloor&&world.buildings.some(b=>(x+dx)/world.tileSize>=b.x&&(x+dx)/world.tileSize<b.x+b.width&&(y+dy)/world.tileSize>=b.y&&(y+dy)/world.tileSize<b.y+b.height))return false;
     const terrain=terrainAt(world,x+dx,y+dy),natural=naturalRadius(terrain,world.tileSize);
     if ((terrain.solid&&natural===null&&!(terrainSlopes&&usesSlopeCollision(world,tileAt(world,x+dx,y+dy)))&&!(allowWater&&tileAt(world,x+dx,y+dy)==="W"))||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
   }
