@@ -11,6 +11,7 @@ import {heightField,boundaryTerrain,outdoorElevation} from "./elevation.js";
 import {estateArea,farmKey} from "./farm-land.js";
 import {cityTile} from "./northern-city.js";
 import {initializeRocks} from "./rock-system.js";
+import {surfaceMineAt} from "./custom-mines.js";
 import {MINE_SITES,undergroundMine,groveMineClearance} from "./mine-sites.js";
 import {woodlandSpecies,treeNoise} from "./woodland.js";
 import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
@@ -153,10 +154,8 @@ export class ExpeditionWindow{
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a)return false;if(p.devEditing)return true;if(a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
   // Original objects remain saved in their existing coordinate space. Generated
   // lodestones are maintained only for the active neighboring areas.
-  this.mineLayouts=MINE_SITES.map((site,index)=>{const l=LODESTONES.find(l=>l.x===site.x&&l.y===site.y);if(!l)return null;const p=globalLodestone(l);let point=null;for(let d=2;d<=9&&!point;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=Math.floor(p.x)+dx,y=Math.floor(p.y)+dy;if(["G","L","@","~","%","P"].includes(this.baseTile(x,y))){point={x,y};break;}}if(!point)return null;const floors=index<2?[site.ores]:[site.ores.slice(0,2),site.ores.slice(2)];if(index===4)floors.splice(0,floors.length,...site.ores.map(o=>[o]));return undergroundMine(w,{...site,floors},point.x,point.y);}).filter(Boolean);
-  w.mineSites=[...(w.mineSites??[]),...this.mineLayouts];
-  w.assetGeneration={objects:w.objects.map(o=>({...o})),portals:w.portals.map(p=>({...p})),mines:w.mineSites.map(m=>({x:m.x,y:m.y}))};
-  for(const m of this.mineLayouts)for(const id of m.ids)initializeRocks(w.interiors[id],w.rockTypes);
+  this.mineLayouts=[];
+  w.assetGeneration={objects:w.objects.map(o=>({...o})),portals:w.portals.map(p=>({...p})),mines:[]};
   this.updateWindow(player);
  }
  fenceAt(x,y){const key=x+","+y;let v=this.fenceCache.get(key);if(v===undefined){v=membershipFence(x,y,{paidMembership:true},this.world)??false;if(this.fenceCache.size>=60000)this.fenceCache.clear();this.fenceCache.set(key,v);}return v==="?"&&!this.player.paidMembership?"!":v||null;}
@@ -171,7 +170,7 @@ export class ExpeditionWindow{
   // Stable global tile center, identical whether the atlas chunk is loaded or not.
   return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),this.player);
  }
- mineAt(x,y){const w=this.world;return groveMineClearance(x,y)||(w.assetGeneration?.mines??w.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1)||(w.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
+ mineAt(x,y){const w=this.world;return !!surfaceMineAt(w,x,y)||(w.assetGeneration?.mines??w.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1)||(w.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
  treeTile(x,y){const override=assetResourceTile(this.world,x,y,"tree");if(override!==undefined)return override;if(assetBuildingAt(this.world,x,y))return null;if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
   const w=this.world;if(w.tiles[y]?.[x]!==undefined)return null;
   const a=areaAtGlobal(x+.5,y+.5);if(!a)return null;
