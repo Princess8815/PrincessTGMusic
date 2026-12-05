@@ -1,0 +1,10 @@
+// Account-wide earned rewards; ignore initial inventory and paid ownership.
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
+import {collection,onSnapshot} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import {showToast} from "./toast-sound.js";
+const title=id=>String(id).split(/[-_]/).map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(" ");
+const categories={axolotls:"Collectible unlocked",trophies:"Trophy unlocked",medals:"Medal earned",diplomas:"Diploma earned",starlightCollectibles:"Collectible unlocked"};
+function earned(type,id,data){if(type==="axolotls"&&id==="tide")return false;if(type!=="starlightCollectibles")return true;const source=String(data.source??"").toLowerCase();return !data.pricePaid&&!/purchase|store|checkout|order|payment|stripe|booster/.test(source)&&(source!==""||id==="break-the-loop-phoenix");}
+let stops=[],epoch=0;
+onAuthStateChanged(auth,user=>{const current=++epoch;stops.forEach(stop=>stop());stops=[];if(!user)return;for(const [type,label] of Object.entries(categories)){const key="ptg-earned-toast-v1:"+user.uid+":"+type;let seen=null;try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(Array.isArray(saved))seen=new Set(saved);}catch{}const path=collection(db,"users",user.uid,type);stops.push(onSnapshot(path,{includeMetadataChanges:true},snap=>{if(current!==epoch||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;const docs=snap.docs;const initial=seen===null;seen??=new Set();for(const d of docs){const data=d.data(),id=d.id;if(seen.has(id))continue;seen.add(id);if(initial||!earned(type,id,data))continue;showToast(label+": "+(data.name??data.title??(id==="bowlotl"?"Bowlotl":title(id))));if(type==="axolotls"&&id==="bowlotl")showToast("Achievement unlocked: Why did you have to hurt me just to show you love me");}try{localStorage.setItem(key,JSON.stringify([...seen]));}catch{}},e=>console.warn("Reward notifications unavailable for "+type,e.code)));}});

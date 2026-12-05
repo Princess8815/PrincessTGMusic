@@ -24,3 +24,140 @@ html.bw-fullscreen-active,html.bw-fullscreen-active body{overflow:hidden!importa
 @media(max-width:560px) and (orientation:portrait){.bw-main:fullscreen .bw-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.bw-main:fullscreen .bw-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.bw-main:fullscreen .bw-controls h2,.bw-main:fullscreen #bw-help{display:none}.bw-main:fullscreen .bw-controls label{align-items:center}}
 
 .bw-leaderboard summary{cursor:pointer;font-weight:700}.bw-leaderboard table{width:100%;border-collapse:collapse;margin-top:10px;text-align:left}.bw-leaderboard th,.bw-leaderboard td{padding:8px;border-bottom:1px solid var(--ptg-border,#7777)}.bw-main:fullscreen .bw-leaderboard{display:none}.bw-controls [hidden]{display:none!important}#bw-save-status:empty{display:none}
+
+/* Match setup and league career. Keep the lane in view when a standings card is present. */
+.bw-main [hidden]{display:none!important}
+#bw-menu{display:grid;gap:12px;max-width:780px;width:100%;box-sizing:border-box;justify-self:center}
+#bw-menu h2,#bw-match h2{margin:0}
+#bw-menu label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0}
+#bw-menu select,#bw-menu input,#bw-menu button,#bw-match button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--ptg-border,#85819a88)}
+#bw-menu button,#bw-match button{background:var(--ptg-highlight,#c1a8f1);color:#201829;font-weight:600;cursor:pointer}
+#bw-menu button:disabled,#bw-match button:disabled{opacity:.55;cursor:default}
+#bw-seat-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px}
+#bw-online,#bw-career{border-top:1px solid var(--ptg-border,#85819a55);padding-top:8px}
+#bw-match{padding:7px 12px}
+#bw-match h2{font-size:1rem}
+#bw-match-table{width:100%;border-collapse:collapse;text-align:left}
+#bw-match-table td,#bw-match-table th{padding:3px 8px;border-bottom:1px solid var(--ptg-border,#85819a55)}
+#bw-match-table tr.active{background:#7464a744}
+#bw-league-status{margin:4px 0;font-size:.88rem}
+#bw-match button{padding:4px 9px;margin-right:6px;font-size:.85rem}
+.bw-main.bw-menu-open .bw-score,.bw-main.bw-menu-open .bw-layout{display:none}
+.bw-main:fullscreen:has(#bw-match:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+.bw-main:fullscreen #bw-match{max-height:26vh;overflow:auto}
+.bw-main:fullscreen .bw-controls{overflow:auto}
+
+/* All game overlays and menus remain descendants of the fullscreen element. */
+.bw-main:fullscreen.bw-menu-open{display:block;overflow:auto!important}
+.bw-main:fullscreen.bw-menu-open #bw-menu{margin:12px auto;max-height:none}
+.bw-main:fullscreen .bw-canvas-wrap{height:100%;min-height:0;width:100%;display:grid;place-items:center}
+.bw-canvas-wrap{position:relative;min-width:0;max-width:100%;display:grid;place-items:center}
+#bw-announcement{position:absolute;z-index:3;top:14%;left:50%;transform:translateX(-50%);padding:.55em .9em;background:#25194ce8;border:2px solid #f3cb75;border-radius:14px;font-size:clamp(18px,4vw,36px);font-weight:900;letter-spacing:.02em;color:#fff6ce;text-align:center;pointer-events:none;text-shadow:0 2px 4px #20152b}
+#bw-announcement[data-kind="open"],#bw-announcement[data-kind="split"]{background:#34394ce8;border-color:#aab5d0;color:#e1e7f6}
+.bw-dialog{max-width:min(90vw,850px);max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid var(--ptg-border,#85819a88);border-radius:15px;padding:20px;background:var(--ptg-secondary,#232638);color:var(--ptg-text,#fff)}
+.bw-dialog::backdrop{background:#080817b5}
+.bw-dialog table{border-collapse:collapse;width:100%;text-align:left;margin:12px 0}
+.bw-dialog th,.bw-dialog td{padding:6px 9px;border-bottom:1px solid var(--ptg-border,#85819a55);white-space:nowrap}
+.bw-dialog button,#bw-menu-fullscreen{padding:8px 12px;border-radius:8px;border:1px solid var(--ptg-border,#85819a88);background:var(--ptg-highlight,#c1a8f1);color:#201829;font-weight:600;cursor:pointer;margin:4px}
+.bw-main:fullscreen .bw-dialog .bw-leaderboard{display:block}
+.bw-main:fullscreen .bw-dialog .bw-scroll{overflow:auto}
+#bw-equipment{border-top:1px solid var(--ptg-border,#85819a55);padding-top:8px}
+#bw-active-gear{font-size:.8rem}
+
+.bw-progress{border-radius:14px;padding:12px 16px;background:linear-gradient(130deg,#382a58,#253044);border:1px solid #a78bfa66;color:white}.bw-progress-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.bw-progress progress{width:100%;height:14px;accent-color:#d2a1ff}
+#bw-environment{border-top:1px solid var(--ptg-border,#85819a55);padding:10px 0}#bw-environment label{display:inline-flex;margin-right:14px}
+/* Equipment locker: only the actual card is a grid; its host is not. */
+#bw-equipment{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+#bw-equipment>h3{margin:0}
+#bw-current-ball{display:block;width:100%;min-width:0;padding:0;margin:0;border:0;background:transparent}
+.bw-main .bw-ball-card{display:grid;grid-template-columns:minmax(0,112px) minmax(0,1fr);gap:12px 18px;align-items:center;box-sizing:border-box;width:100%;min-width:0;max-width:none;margin:0;padding:14px;border:1px solid var(--ptg-border,#85819a55);border-radius:14px;background:var(--ptg-tertiary,#141d2b);color:var(--ptg-text,#fff)}
+.bw-main .bw-ball-equipped{grid-template-columns:clamp(100px,24%,170px) minmax(0,1fr);gap:16px 22px;padding:18px}
+.bw-main .bw-ball-art{display:grid;place-items:center;align-self:center;min-width:0;width:100%;height:auto;aspect-ratio:1;padding:0;margin:0;overflow:visible;border:0;background:transparent;filter:drop-shadow(0 5px 7px #0006)}
+.bw-main .bw-ball-preview{display:block;width:100%;height:auto;max-width:100%;max-height:none;aspect-ratio:1;border:0;border-radius:0;padding:0;margin:0;background:transparent;object-fit:contain}
+.bw-main .bw-ball-info{display:flex;flex-direction:column;align-self:stretch;justify-content:center;width:100%;min-width:0;max-width:none;gap:5px;padding:0;margin:0;border:0;background:transparent;overflow-wrap:break-word;word-break:normal}
+.bw-main .bw-ball-name{font-size:1.05rem;line-height:1.25;margin:0;padding:0;overflow-wrap:anywhere}
+.bw-main .bw-ball-equipped .bw-ball-name{font-size:clamp(1.1rem,2.2vw,1.45rem)}
+.bw-main .bw-ball-info p{font-size:.85rem;line-height:1.4;margin:0;padding:0;max-width:none}
+.bw-main .bw-ball-detail{opacity:.82}
+.bw-main .bw-ball-ability{margin-top:4px;font-size:.82rem}
+.bw-main .bw-ball-special{color:#f4ce80}
+.bw-main .bw-stat-row{display:grid;grid-template-columns:clamp(60px,21%,85px) minmax(0,1fr) 49px;align-items:center;gap:8px;min-width:0;width:100%;margin:0;padding:0;font-size:.8rem;line-height:1.4;white-space:nowrap}
+.bw-main .bw-stat-track{display:block;height:8px;width:100%;min-width:0;background:#8791ac30;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 1px #8791ac22}
+.bw-main .bw-stat-fill{display:block;height:100%;background:#bc96ff;border-radius:inherit}
+.bw-main [data-stat="power"] .bw-stat-fill{background:#ef9a73}
+.bw-main [data-stat="accuracy"] .bw-stat-fill{background:#75c5ac}
+.bw-main [data-stat="spin"] .bw-stat-fill{background:#ab96ed}
+.bw-main .bw-stat-number{text-align:right;font-variant-numeric:tabular-nums}
+.bw-main .bw-ball-card>button{grid-column:1/-1;width:100%;margin:0}
+#bw-change-ball{width:100%;min-height:42px}
+.bw-main .bw-accessory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.bw-main .bw-accessory-card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;box-sizing:border-box;border:1px solid var(--ptg-border,#85819a55);border-radius:12px;padding:12px;background:var(--ptg-tertiary,#141d2b)}
+#bw-menu .bw-accessory-card label{margin:0;font-weight:600}
+#bw-menu .bw-accessory-card select,#bw-menu .bw-accessory-card button{width:100%;min-width:0;box-sizing:border-box}
+#bw-gear-status{margin:0;font-size:.9rem}
+.bw-main .bw-ball-locked{opacity:.72}
+.bw-ball-dialog{width:min(1000px,94vw);max-width:94vw}
+.bw-ball-dialog #bw-ball-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,355px),1fr));gap:12px;min-width:0}
+.bw-ball-dialog .bw-ball-card{grid-template-columns:minmax(0,90px) minmax(0,1fr);gap:10px;padding:12px}
+.bw-ball-dialog input,.bw-ball-dialog select{font:inherit;border-radius:8px;padding:8px;margin:5px;max-width:100%;box-sizing:border-box}
+.bw-ball-dialog #bw-ball-message{position:sticky;bottom:0;background:var(--ptg-secondary,#232638);padding:8px;margin:0}
+@media(max-width:520px){.bw-main .bw-ball-equipped{grid-template-columns:minmax(0,80px) minmax(0,1fr);gap:10px;padding:12px}.bw-main .bw-ball-shop{grid-template-columns:minmax(0,66px) minmax(0,1fr);gap:8px;padding:10px}.bw-main .bw-stat-row{grid-template-columns:56px minmax(0,1fr) 44px;gap:5px;font-size:.74rem}.bw-main .bw-accessory-grid{grid-template-columns:minmax(0,1fr)}.bw-ball-dialog{padding:12px}}
+@media(max-width:350px){.bw-main .bw-ball-card{grid-template-columns:minmax(0,1fr)}.bw-main .bw-ball-art{max-width:100px;justify-self:center}}
+
+/* Celebration decoration is deliberately scoped to strikes and spares.
+   Open-frame and split text, colors, borders and motion are unchanged. */
+#bw-announcement[data-kind="strike"],#bw-announcement[data-kind="spare"]{
+ isolation:isolate;overflow:visible;min-width:min(150px,45%);max-width:78%;
+ padding:.55em 1.2em;border-radius:18px;
+ box-shadow:0 0 0 4px #f3cb752b,0 0 28px #f5c45766,0 10px 35px #120a258c;
+ background:linear-gradient(135deg,#42316b,#25194c 54%,#50326d);
+}
+#bw-announcement[data-kind="spare"]{
+ background:linear-gradient(135deg,#214b51,#183440 54%,#285d5e);
+ border-color:#9ce6cf;color:#edfff8;
+ box-shadow:0 0 0 4px #9ce6cf2b,0 0 26px #79eac866,0 10px 35px #120a258c;
+}
+#bw-announcement[data-kind="strike"]::before,#bw-announcement[data-kind="strike"]::after,
+#bw-announcement[data-kind="spare"]::before,#bw-announcement[data-kind="spare"]::after{
+ content:"";position:absolute;inset:-.8em -.9em;z-index:-1;pointer-events:none;
+ background:
+ radial-gradient(circle at 4% 20%,#fff6d2 0 2px,transparent 3px),
+ radial-gradient(circle at 94% 15%,#fff6d2 0 3px,transparent 4px),
+ radial-gradient(circle at 8% 83%,#ffda7c 0 3px,transparent 4px),
+ radial-gradient(circle at 92% 83%,#ffeac0 0 2px,transparent 3px),
+ radial-gradient(circle at 19% 1%,#ffda7c 0 2px,transparent 3px),
+ radial-gradient(circle at 81% 97%,#ffda7c 0 2px,transparent 3px);
+ animation:bw-celebration 900ms ease-out both;
+}
+#bw-announcement[data-kind="strike"]::after,#bw-announcement[data-kind="spare"]::after{
+ inset:-.48em -.4em;
+ background:transparent;border:1px solid currentColor;border-radius:24px;
+ opacity:.32;animation:bw-celebration-ring 850ms ease-out both;
+}
+#bw-announcement[data-kind="spare"]::before{
+ background:
+ radial-gradient(circle at 4% 18%,#b3ffe7 0 2px,transparent 3px),
+ radial-gradient(circle at 96% 12%,#b3ffe7 0 3px,transparent 4px),
+ radial-gradient(circle at 9% 86%,#8cddff 0 3px,transparent 4px),
+ radial-gradient(circle at 94% 84%,#c1ffef 0 2px,transparent 3px);
+}
+@keyframes bw-celebration{from{transform:scale(.6);opacity:0}35%{opacity:1}to{transform:scale(1.16);opacity:.7}}
+@keyframes bw-celebration-ring{from{transform:scale(.9);opacity:.8}to{transform:scale(1.05);opacity:.32}}
+@media(prefers-reduced-motion:reduce){
+ #bw-announcement[data-kind="strike"]::before,#bw-announcement[data-kind="strike"]::after,
+ #bw-announcement[data-kind="spare"]::before,#bw-announcement[data-kind="spare"]::after{animation:none}
+}
+
+/* League standings are accessible in fullscreen without obscuring the lane. */
+.bw-league-dialog{width:min(1040px,94vw);max-width:94vw}
+.bw-main .bw-league-table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+.bw-main .bw-league-table th,.bw-main .bw-league-table td{padding:7px 9px;border-bottom:1px solid var(--ptg-border,#85819a55);white-space:nowrap;text-align:right}
+.bw-main .bw-league-table th:nth-child(2),.bw-main .bw-league-table td:nth-child(2),.bw-main .bw-league-table th:last-child,.bw-main .bw-league-table td:last-child{text-align:left}
+.bw-main .bw-league-table tr.bw-league-you{background:#9474ed33;font-weight:700}
+.bw-main .bw-league-table tr.bw-league-cutoff td{border-bottom:2px solid #b6a1ec}
+#bw-result-league{border-top:1px solid var(--ptg-border,#85819a55);padding-top:10px;margin:10px 0}
+#bw-result-league h3{margin:0 0 6px}
+#bw-reset-average-wrap{border:1px solid var(--ptg-border,#85819a55);border-radius:10px;padding:10px;margin:10px 0}
+#bw-reset-average-info,#bw-series-info{font-size:.86rem;opacity:.9;margin:5px 0}
+.bw-main .bw-ball-price{font-weight:700;color:var(--ptg-text,#fff);padding:4px 7px!important;border-radius:6px;background:#9c81e625;white-space:nowrap;align-self:flex-start;font-variant-numeric:tabular-nums}
+#bw-ball-wallet{font-weight:700}

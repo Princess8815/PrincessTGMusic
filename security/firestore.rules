@@ -230,6 +230,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
     // Private RPG saves only; no authority over site wallets, memberships or collectibles.
+    // Bowling progress is written exclusively by authenticated callable functions.
+    match /users/{uid}/bowlingCareer/{id} {
+      allow get: if isOwner(uid) && id == "progress";
+      allow list, create, update, delete: if false;
+      match /xpReceipts/{gameId} { allow read, write: if false; }
+    }
+    match /bowlingCareerStats/{uid} {
+      allow get: if isOwner(uid);
+      allow list, create, update, delete: if false;
+    }
+    match /bowlingRooms/{code} { allow read, write: if false; }
+
     match /bowlingLeaderboard/{uid} {
       allow get: if true;
       allow list: if request.query.limit != null && request.query.limit <= 50;

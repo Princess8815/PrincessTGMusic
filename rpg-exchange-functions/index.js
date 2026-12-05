@@ -76,18 +76,24 @@ exports.rpgExchange=onCall({region:"us-central1",maxInstances:10},async req=>{
 const {scoreGame}=require("./bowling-score.cjs");
 exports.submitBowlingScore=onCall({region:"us-central1",maxInstances:5},async req=>{
  const uid=req.auth?.uid;if(!uid)fail("unauthenticated","Sign in to save scores.");
- const {gameId,frames}=req.data??{};
+ const {gameId,frames,averageEpoch=null}=req.data??{};
  if(typeof gameId!=="string"||!/^[a-f0-9-]{36}$/.test(gameId))fail("invalid-argument","Invalid game ID.");
  let score;try{score=scoreGame(frames);}catch(e){fail("invalid-argument",e.message);}
- const ref=db.doc("bowlingLeaderboard/"+uid),receipt=ref.collection("games").doc(gameId);
+ const ref=db.doc("bowlingLeaderboard/"+uid),receipt=ref.collection("games").doc(gameId),stats=db.doc("bowlingCareerStats/"+uid);
  return db.runTransaction(async tx=>{
-  const [user,previous,existing]=await Promise.all([tx.get(db.doc("users/"+uid)),tx.get(ref),tx.get(receipt)]);
+  const [user,previous,existing,history]=await Promise.all([tx.get(db.doc("users/"+uid)),tx.get(ref),tx.get(receipt),tx.get(stats)]);
   const u=user.data();if(!u||(u.status??"active")!=="active"||u.role==="banned")fail("permission-denied","Active account required.");
   const old=previous.data()??{};if(existing.exists)return {score:existing.data().score,bestScore:old.bestScore,perfectGames:old.perfectGames,duplicate:true};
   const name=String(u.auth?.displayName||req.auth.token.name||"Bowler").trim().slice(0,80)||"Bowler";
   const bestScore=Math.max(old.bestScore??0,score),perfectGames=(old.perfectGames??0)+(score===300?1:0),gamesPlayed=(old.gamesPlayed??0)+1;
   tx.set(ref,{name,bestScore,perfectGames,gamesPlayed,updatedAt:FieldValue.serverTimestamp()});
   tx.create(receipt,{score,frames:frames.map(rolls=>({rolls})),createdAt:FieldValue.serverTimestamp()});
+  const h=history.data()??{},ids=Array.isArray(h.recordedGameIds)?h.recordedGameIds:[];
+  if((h.averageEpoch??null)===averageEpoch&&!ids.includes(gameId))tx.set(stats,{scores:[...(h.scores??[]),score].slice(-21),recordedGameIds:[...ids,gameId].slice(-64)},{merge:true});
   return {score,bestScore,perfectGames};
  });
 });
+
+exports.bowlingCareer=require("./bowling-career.cjs")({db,onCall,FieldValue,fail});
+
+exports.bowlingRoom=require("./bowling-room.cjs")({db,onCall,FieldValue,fail});
