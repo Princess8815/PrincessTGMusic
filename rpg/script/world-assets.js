@@ -1,6 +1,6 @@
 import {objectFootprint} from "./world-object-collision.js";
 import {MINE_PROPS,MINE_RAILS,isMineProp} from "./mine-props.js";
-import {terrainCatalogue,validBrush,applyTerrainBrush,caveBrushCell} from "./terrain-brush.js";
+import {terrainCatalogue,validBrush,applyTerrainBrush,caveBrushCell,grassPaintAvailable} from "./terrain-brush.js";
 import {mineCatalogue,isSurfaceMine,surfaceMineAt,pitPoints,dimensions,applySurfaceMine,undergroundAssetAt,undergroundCheck,applyUndergroundEdit} from "./custom-mines.js";
 import {LANDSCAPE_CATALOGUE,landscapeDef,landscapeAt,landscapeAllowed,applyLandscape,family,opening,signText} from "./landscape-assets.js";
 import {WILLOWFIN_SHAFT_ID,WILLOWFIN_MINE_TARGET,isMineShaft,shaftLanding} from "./mine-shaft.js";
@@ -183,7 +183,7 @@ export function mountainRecess(w,x,y,rotation=null){
 const caveOpen=(w,x,y)=>w.originalMineTiles?.[y]?.[x]!==undefined&&w.originalMineTiles[y][x]!=="#";
 function cavePlacement(w,a,x,y,origin){
  if(!a||!finite(x)||!finite(y))return "Outside the mine";
- if(a.kind==="terrain")return validBrush(a)&&caveBrushCell(w,x,y)?"":"Aim at open floor away from arrivals and buildings";
+ if(a.kind==="terrain")return validBrush(a)&&(a.id==="grass"?grassPaintAvailable(w,x,y,a.radius):caveBrushCell(w,x,y))?"":"Aim at open floor away from arrivals and buildings";
  if(a.kind==="mine-piece"||a.kind==="rock")return undergroundCheck(w,a,x,y);
  if(!["building","object","enemy","tree","path","landscape"].includes(a.kind))return "Invalid mine asset";
  if(a.kind==="landscape"&&!landscapeAllowed(w,a.id,x,y,a.source))return opening(a.id)?"Place on its matching fence or wall":"Asset already here";
@@ -207,6 +207,7 @@ export function placementCheck(w,asset,x,y,origin=null){
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
  if(asset.kind==="terrain"){
   if(!validBrush(asset))return "Invalid brush settings";
+  if(asset.id==="grass")return grassPaintAvailable(w,x,y,asset.radius)?"":"No editable dry ground in brush area";
   const r=asset.radius;
   for(let j=y-r;j<=y+r;j++)for(let i=x-r;i<=x+r;i++){if(Math.hypot(i-x,j-y)>r+.5)continue;const a=w.areaAt(i,j),t=w.streamGroundTile?.(i,j);if(!a||estateArea(a.x,a.y)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||["B","|","!","?"].includes(t)||surfaceMineAt(w,i,j)||w.buildings.some(b=>inside(i,j,footprint(b)))||w.portals.some(p=>Math.hypot(p.x-i,p.y-j)<1.5))return "Brush overlaps protected terrain, bridge, building or entrance";}
   return "";
