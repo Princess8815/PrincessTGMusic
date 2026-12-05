@@ -37,3 +37,6 @@ $("leaderboard").addEventListener("toggle",()=>{if($("leaderboard").open)void re
 $("refresh-leaderboard").onclick=()=>{void refreshBowlingLeaderboard(true);};
 $("retry-score").onclick=()=>{void retryBowlingScore();};
 void retryBowlingScore();
+
+export const bowlingCareerCall=async data=>(await httpsCallable(functions,"bowlingCareer")(data)).data;
+export const bowlingRoomCall=async data=>(await httpsCallable(functions,"bowlingRoom")(data)).data;
