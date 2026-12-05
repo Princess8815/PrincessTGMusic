@@ -341,7 +341,7 @@ function applyLocalAsset(w,e){
     if(shaft){for(const target of targets)w.returnPoints[target]=shaftLanding(x,y,rotation);}else if(burrow){shiftReturns(w,targets,dx,dy);}else for(const target of targets)w.returnPoints[target]={x:x-wall.dx,y:y-wall.dz};
    }
   }else if(kind==="object"){
-   if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,(e.rotation==null?o.rotation??0:rotation)-(o.rotation??0));o.rotation=e.rotation==null?o.rotation??0:rotation;if(o.type==="sign"&&typeof e.text==="string")o.text=signText(e.text);if(o.type==="npc"){if(typeof e.name==="string")o.name=signText(e.name).trim().slice(0,40)||"Villager";o.homeX=x;o.homeY=y;delete o.npcTarget;delete o.npcWait;delete o.wander;}}
+   if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,(e.rotation==null?o.rotation??0:rotation)-(o.rotation??0));o.rotation=e.rotation==null?o.rotation??0:rotation;if(o.type==="sign"&&typeof e.text==="string")o.text=signText(e.text);if(o.type==="npc"){if(typeof e.name==="string")o.name=signText(e.name).trim().slice(0,40)||"Villager";o.homeX=x;o.homeY=y;delete o.npcTarget;delete o.npcRoute;delete o.npcWait;delete o.wander;}}
   }else if(kind==="enemy"){
    if(remove)w.enemySpawns=w.enemySpawns.filter(a=>a!==o);else {o.id??=source.slice(6);o.x=x;o.y=y;o.rotation=e.rotation==null?o.rotation??0:rotation;}
   }
