@@ -1,4 +1,4 @@
-import {mineCatalogue,isSurfaceMine,surfaceMineAt,pitPoints,applySurfaceMine,undergroundAssetAt,undergroundCheck,applyUndergroundEdit} from "./custom-mines.js";
+import {mineCatalogue,isSurfaceMine,surfaceMineAt,pitPoints,dimensions,applySurfaceMine,undergroundAssetAt,undergroundCheck,applyUndergroundEdit} from "./custom-mines.js";
 import {LANDSCAPE_CATALOGUE,landscapeDef,landscapeAt,landscapeAllowed,applyLandscape,family,opening,signText} from "./landscape-assets.js";
 import {WILLOWFIN_SHAFT_ID,WILLOWFIN_MINE_TARGET,isMineShaft,shaftLanding} from "./mine-shaft.js";
 import {estateArea} from "./farm-land.js";
@@ -159,6 +159,7 @@ export function placementCheck(w,asset,x,y,origin=null){
  if(w.customMineFloor)return undergroundCheck(w,asset,x,y);
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
  const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source,excavation=asset.id==="custom-excavation",barrier=asset.kind==="landscape"&&!!family(asset.id);
+ if(excavation&&!dimensions(f.w,f.h))return "Choose dimensions from 3 to 12 tiles";
  if(asset.kind==="landscape"&&!landscapeAllowed(w,asset.id,x,y,src))return opening(asset.id)?(asset.id.endsWith("-gate")?"Place on an existing fence":"Place on an existing wall"):"Asset already here";
  if(asset.kind==="path"){
   const a=w.areaAt(x,y),t=w.streamGroundTile?.(x,y);
@@ -174,7 +175,7 @@ export function placementCheck(w,asset,x,y,origin=null){
   const a=w.areaAt?.(i,j),t=w.streamGroundTile?.(i,j);
   if(!a||estateArea(a.x,a.y)||a.memberOnly!==area.memberOnly||["W","B","|","!","?","#"].includes(t)||w.farmTerrain?.has(key(i,j))||w.combatTerrain?.has(key(i,j))||w.waterModel?.sample(i+.5,j+.5)?.edge>=0)return "Protected or wet ground";
   if(!barrier&&!excavation&&slopeAt((a,b)=>groundHeight(w,a,b),i+.5,j+.5).grade>(entrance ? .62 : asset.kind==="building" ? .28 : .62))return "Ground too steep";
-  if(w.portals.some(p=>p.customMine!==src&&!ownedDoors.has(p)&&(portalTile(p,i,j)||portalMouthTile(p,i,j))))return "Existing entrance";
+  if(w.portals.some(p=>(!src||p.customMine!==src)&&!ownedDoors.has(p)&&(portalTile(p,i,j)||portalMouthTile(p,i,j))))return "Existing entrance";
   if(w.objects.some(o=>!o.collected&&protectedObject(o)&&Math.floor(o.x)===i&&Math.floor(o.y)===j&&!o.id?.startsWith("tree-drop-")&&!o.id?.startsWith("rock-drop-")&&!o.monsterLoot))return "Protected object";
   const other=assetAt(w,i,j);if(other&&other.kind!=="path"&&other.source!==src&&!(asset.kind==="landscape"&&opening(asset.id)&&other.kind==="landscape"&&landscapeAllowed(w,asset.id,i,j,src)))return "Asset already here";
   return "";
@@ -193,6 +194,7 @@ export function placementCheck(w,asset,x,y,origin=null){
   const reason=blocked(fx,fy,true);if(reason)return "Front landing blocked: "+reason;
  }
  if(excavation){
+  if(!dimensions(f.w,f.h))return "Choose dimensions from 3 to 12 tiles";
   const q=pitPoints({...asset,x,y});const reason=blocked(q.rim.x,q.rim.y,true);if(reason)return "Ladder landing: "+reason;
   for(let j=y;j<y+f.h;j++)for(let i=x;i<x+f.w;i++)for(const dx of [.1,.9])for(const dz of [.1,.9])if(w.waterModel?.sample(i+dx,j+dz)?.edge>=0)return "Excavation must be on dry ground";
  }else if(asset.shaft||asset.id===WILLOWFIN_SHAFT_ID||isMineShaft(ownPortal)){
