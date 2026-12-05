@@ -38,7 +38,7 @@ function hazard(d,h){d.mineHazards??=[];d.mineHazards.push(h);}
 function shield(g,e,time){const d=g.scene,t=d.tileSize;e.shield=true;g.notify("Rocks are falling from the ceiling! Mine them to break the shield.");g.audio.playEffect("mine-roar");for(let i=0;i<3;i++){const a=i*Math.PI*2/3;let x=e.x+Math.cos(a)*t*1.6,y=e.y+Math.sin(a)*t*1.6;if(!g.canOccupy(d,x,y,10)){for(let k=1;k<=12;k++){const a2=a+k*Math.PI/6,xx=e.x+Math.cos(a2)*t*1.5,yy=e.y+Math.sin(a2)*t*1.5;if(g.canOccupy(d,xx,yy,10)){x=xx;y=yy;break;}}if(!g.canOccupy(d,x,y,10)){x=e.x;y=e.y;}}hazard(d,{kind:"fall",owner:e.id,x,y,start:time,until:time+1600});}}
 export function miningTick(g,time,dt){
  const d=g.scene;if(d.id!==MINE)return false;
- if(!g.player.paidMembership){g.notify("Paid membership required.");g.player.mapId="outside";const p=g.world.returnPoints[MINE];g.player.x=(p.x+.5)*d.tileSize;g.player.y=(p.y+.5)*d.tileSize;resetMiningDungeon(g);return true;}
+ if(!g.player.paidMembership){g.notify("Paid membership required.");g.player.mapId="outside";const p=g.world.spawn??g.world.houseReturn;g.player.x=(p.x+.5)*d.tileSize;g.player.y=(p.y+.5)*d.tileSize;resetMiningDungeon(g);return true;}
  for(const h of [...d.mineHazards??[]]){
   if(h.kind==="fall"&&time>=h.until){d.mineHazards=d.mineHazards.filter(a=>a!==h);hazard(d,{...h,kind:"shield-rock",hp:3});if(dist(g.player,h)<25&&mineDamage(g,5))return true;}
   if(h.kind==="pool"&&time>=h.until)d.mineHazards=d.mineHazards.filter(a=>a!==h);
