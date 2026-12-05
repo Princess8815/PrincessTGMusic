@@ -5,7 +5,7 @@ const tile=(w,x,z)=>w.streamGroundTile?.(x,z)??w.visualTile?.(x,z)??w.tiles?.[z]
 const nativeTile=(w,x,z)=>w.bridgeNativeTile?.(x,z)??w.tiles?.[z]?.[x]??tile(w,x,z);
 const dry=t=>["P","G","L","@","~","%","^"].includes(t);
 const MAX_APPROACH=7;
-function stateFor(w){let s=cache.get(w);if(!s||s.tiles!==w.tiles||s.elevation!==w.elevationAt||s.water!==w.waterModel){s={tiles:w.tiles,elevation:w.elevationAt,water:w.waterModel,plans:new Map(),approaches:new Map(),near:new Map()};cache.set(w,s);}return s;}
+function stateFor(w){let s=cache.get(w);if(!s||s.tiles!==w.tiles||s.elevation!==w.elevationAt||s.water!==w.waterModel||s.terrainRevision!==w.terrainRevision){s={tiles:w.tiles,elevation:w.elevationAt,water:w.waterModel,terrainRevision:w.terrainRevision,plans:new Map(),approaches:new Map(),near:new Map()};cache.set(w,s);}return s;}
 function plan(w,x,z,raw){
  const state=stateFor(w);
  const key=x+","+z;if(state.plans.has(key))return state.plans.get(key);
