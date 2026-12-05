@@ -13,17 +13,17 @@ module.exports=function({db,onCall,FieldValue,fail}){
  const {action,city,mode,gear,gameId,frames}=req.data??{};
  const M=await modes, user=db.doc("users/"+uid),ref=user.collection("bowlingCareer").doc("progress"),wallet=user.collection("wallets").doc("starCoins"),ax=user.collection("axolotls").doc("bowlotl");
  return db.runTransaction(async tx=>{
- const [u,old,w,member,override]=await Promise.all([tx.get(user),tx.get(ref),tx.get(wallet),tx.get(db.doc("memberships/"+uid)),tx.get(db.doc("staffMembershipOverrides/"+uid))]);
+ const [u,old,w,member,override,stats]=await Promise.all([tx.get(user),tx.get(ref),tx.get(wallet),tx.get(db.doc("memberships/"+uid)),tx.get(db.doc("staffMembershipOverrides/"+uid)),tx.get(db.doc("bowlingCareerStats/"+uid))]);
  if(!validAccount(u.data()))fail("permission-denied","Active account required.");
  const s={...fresh(),...old.data()},balance=w.data()?.balance??0;
  const paid=["admin","owner"].includes(u.data().role)?override.data()?.mode!=="free":(member.data()?.expiresAt?.toMillis?.()??0)>Date.now();
  let reward=0;
  const nextGame=()=>{const p=M.leagueOpponent(s.league);s.game={id:randomUUID(),plan:plan(M.botGame(p.average))};};
- if(action==="get")return {state:publicState(s),balance};
+ if(action==="get")return {state:publicState({...s,scores:stats.data()?.scores??s.scores}),balance};
  if(action==="start"){
   if(s.league&&!s.league.finished)return {state:publicState(s),balance};
   if(!Number.isInteger(city)||city<0||city>s.unlocked||city>=M.CITIES.length||!["scratch","handicap"].includes(mode))fail("invalid-argument","Locked city or invalid format.");
-  const avg=s.scores.length?Math.round(s.scores.reduce((a,b)=>a+b,0)/s.scores.length):150;
+  const history=stats.data()?.scores??s.scores;const avg=history.length?Math.round(history.reduce((a,b)=>a+b,0)/history.length):150;
   s.league=M.newLeague(city,mode,avg);nextGame();
  }else if(action==="abandon"){s.league=null;s.game=null;
  }else if(action==="finish"){
@@ -40,7 +40,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
   if(action==="buy"&&!s.gear.includes(gear)){if(!Number.isSafeInteger(balance)||balance<item[2])fail("failed-precondition","Not enough Star Coins.");reward=-item[2];s.gear.push(gear);tx.set(wallet,{balance:balance+reward,updatedAt:FieldValue.serverTimestamp()},{merge:true});}
   if(!s.gear.includes(gear))fail("failed-precondition","Purchase gear first.");s.equipped=gear;
  }else if(action==="encounter"){
-  if(!s.achievement){const existing=await tx.get(ax);if(!existing.exists)tx.create(ax,{foundAt:FieldValue.serverTimestamp()});s.achievement=true;}
+  const existing=await tx.get(ax);if(!existing.exists)tx.create(ax,{foundAt:FieldValue.serverTimestamp()});s.achievement=true;
  }else fail("invalid-argument","Unknown bowling action.");
  tx.set(ref,s);return {state:publicState(s),balance:balance+reward,reward};
  });
