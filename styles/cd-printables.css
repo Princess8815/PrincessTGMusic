@@ -36,3 +36,26 @@
 .sheet > img,.sheet > .generated-back{width:var(--insert-size);height:var(--insert-size);left:var(--insert-left);top:var(--insert-top)}
 .sheet.back > img,.sheet.back > .generated-back{left:calc(215.9mm - var(--insert-left) - var(--insert-size))}
 .sheet > :nth-child(2),.sheet > .generated-back:nth-child(2){top:var(--insert-bottom)}
+
+/* Volume controls and front overlay retain the same duplex trim. */
+#volume-settings{border:1px solid #64748b;border-radius:8px;margin:16px 0;padding:12px}
+#volume-rows .volume-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid #475569}
+#volume-rows input[type=number]{width:85px}
+#volume-rows label{margin:4px 0}
+.sheet > .volume-front{position:absolute;left:var(--insert-left);top:var(--insert-top);width:var(--insert-size);height:var(--insert-size);overflow:hidden;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.sheet > .volume-front:nth-child(2){top:var(--insert-bottom)}
+.volume-front img{width:100%;height:100%;object-fit:contain;display:block}
+.volume-front .volume-tag{position:absolute;right:3mm;top:13mm;max-width:75%;padding:2mm 3mm;border:.3mm solid #fff;border-radius:1mm;background:#141126eb;color:#fff;text-align:right;font-size:3.8mm;font-weight:800;overflow-wrap:anywhere;box-shadow:0 1mm 3mm #0008}
+.back-content .volume-subtitle{font-size:3.3mm;line-height:1.15;font-weight:700;margin:0 0 1mm;overflow-wrap:anywhere}
+.generated-back.themed{background:var(--base);color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.themed .back-art,.themed .back-shade{display:none}
+.themed .theme-decoration{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:var(--accent);background:radial-gradient(ellipse at 90% 8%,var(--secondary),transparent 42%),radial-gradient(ellipse at 4% 96%,var(--accent),transparent 38%),var(--base)}
+.themed .back-content{inset:4mm;padding:4mm;border:.4mm solid var(--accent);box-shadow:inset 0 0 2mm var(--secondary);background:linear-gradient(150deg,transparent 0%,#0002 40%,#0004 100%)}
+.themed .back-content header{background:var(--base);border-bottom:.3mm solid var(--accent);padding:1.5mm 2mm}
+.themed .back-content header small{color:var(--gold)}
+.themed .back-content h2{color:var(--gold);font-family:Georgia,serif}
+.themed .back-content header p{color:var(--accent)}
+.themed .back-content .volume-subtitle{color:#fff}
+.themed .back-tracks{background:var(--base);border:.25mm solid var(--secondary);border-radius:1mm;padding:2mm 3mm}
+.themed .track-number{color:var(--gold)}
+.themed .back-content footer{background:var(--base);color:var(--gold);border-top:.25mm solid var(--accent);padding:1.3mm}
