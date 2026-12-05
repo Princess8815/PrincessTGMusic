@@ -103,3 +103,47 @@ html.bw-fullscreen-active,html.bw-fullscreen-active body{overflow:hidden!importa
 .bw-ball-dialog #bw-ball-message{position:sticky;bottom:0;background:var(--ptg-secondary,#232638);padding:8px;margin:0}
 @media(max-width:520px){.bw-main .bw-ball-equipped{grid-template-columns:minmax(0,80px) minmax(0,1fr);gap:10px;padding:12px}.bw-main .bw-ball-shop{grid-template-columns:minmax(0,66px) minmax(0,1fr);gap:8px;padding:10px}.bw-main .bw-stat-row{grid-template-columns:56px minmax(0,1fr) 44px;gap:5px;font-size:.74rem}.bw-main .bw-accessory-grid{grid-template-columns:minmax(0,1fr)}.bw-ball-dialog{padding:12px}}
 @media(max-width:350px){.bw-main .bw-ball-card{grid-template-columns:minmax(0,1fr)}.bw-main .bw-ball-art{max-width:100px;justify-self:center}}
+
+/* Celebration decoration is deliberately scoped to strikes and spares.
+   Open-frame and split text, colors, borders and motion are unchanged. */
+#bw-announcement[data-kind="strike"],#bw-announcement[data-kind="spare"]{
+ isolation:isolate;overflow:visible;min-width:min(150px,45%);max-width:78%;
+ padding:.55em 1.2em;border-radius:18px;
+ box-shadow:0 0 0 4px #f3cb752b,0 0 28px #f5c45766,0 10px 35px #120a258c;
+ background:linear-gradient(135deg,#42316b,#25194c 54%,#50326d);
+}
+#bw-announcement[data-kind="spare"]{
+ background:linear-gradient(135deg,#214b51,#183440 54%,#285d5e);
+ border-color:#9ce6cf;color:#edfff8;
+ box-shadow:0 0 0 4px #9ce6cf2b,0 0 26px #79eac866,0 10px 35px #120a258c;
+}
+#bw-announcement[data-kind="strike"]::before,#bw-announcement[data-kind="strike"]::after,
+#bw-announcement[data-kind="spare"]::before,#bw-announcement[data-kind="spare"]::after{
+ content:"";position:absolute;inset:-.8em -.9em;z-index:-1;pointer-events:none;
+ background:
+ radial-gradient(circle at 4% 20%,#fff6d2 0 2px,transparent 3px),
+ radial-gradient(circle at 94% 15%,#fff6d2 0 3px,transparent 4px),
+ radial-gradient(circle at 8% 83%,#ffda7c 0 3px,transparent 4px),
+ radial-gradient(circle at 92% 83%,#ffeac0 0 2px,transparent 3px),
+ radial-gradient(circle at 19% 1%,#ffda7c 0 2px,transparent 3px),
+ radial-gradient(circle at 81% 97%,#ffda7c 0 2px,transparent 3px);
+ animation:bw-celebration 900ms ease-out both;
+}
+#bw-announcement[data-kind="strike"]::after,#bw-announcement[data-kind="spare"]::after{
+ inset:-.48em -.4em;
+ background:transparent;border:1px solid currentColor;border-radius:24px;
+ opacity:.32;animation:bw-celebration-ring 850ms ease-out both;
+}
+#bw-announcement[data-kind="spare"]::before{
+ background:
+ radial-gradient(circle at 4% 18%,#b3ffe7 0 2px,transparent 3px),
+ radial-gradient(circle at 96% 12%,#b3ffe7 0 3px,transparent 4px),
+ radial-gradient(circle at 9% 86%,#8cddff 0 3px,transparent 4px),
+ radial-gradient(circle at 94% 84%,#c1ffef 0 2px,transparent 3px);
+}
+@keyframes bw-celebration{from{transform:scale(.6);opacity:0}35%{opacity:1}to{transform:scale(1.16);opacity:.7}}
+@keyframes bw-celebration-ring{from{transform:scale(.9);opacity:.8}to{transform:scale(1.05);opacity:.32}}
+@media(prefers-reduced-motion:reduce){
+ #bw-announcement[data-kind="strike"]::before,#bw-announcement[data-kind="strike"]::after,
+ #bw-announcement[data-kind="spare"]::before,#bw-announcement[data-kind="spare"]::after{animation:none}
+}
