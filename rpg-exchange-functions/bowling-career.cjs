@@ -36,7 +36,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
   if(s.lastGame===gameId)return {state:publicState(s),balance,reward:0,xpEarned:s.lastXP??0,duplicate:true};
   if(!s.league||s.league.finished||s.game?.id!==gameId)fail("failed-precondition","League game is not active.");
   let human,bot;try{human=scoreGame(frames);bot=scoreGame(botFrames);}catch(e){fail("invalid-argument",e.message);}
-  const opponent=M.leagueOpponent(s.league);xpEarned=M.matchXP(human,[{difficulty:opponent.average,score:bot}]);s.xp=Math.min(1000000000,(s.xp??0)+xpEarned);s.lastXP=xpEarned;M.completeLeagueGame(s.league,human,bot);s.lastGame=gameId;s.scores=[...s.scores,human].slice(-21);
+  const opponent=M.leagueOpponent(s.league);xpEarned=M.matchXP(human,[{difficulty:opponent.average,score:M.adjusted(bot,opponent.average,s.league.mode)}],M.adjusted(human,s.league.players[0].average,s.league.mode));s.xp=Math.min(1000000000,(s.xp??0)+xpEarned);s.lastXP=xpEarned;M.completeLeagueGame(s.league,human,bot);s.lastGame=gameId;s.scores=[...s.scores,human].slice(-21);
   if(s.league.finished){s.game=null;const key=s.league.city+":"+s.league.mode;
    if(s.league.won&&!s.wins.includes(key)){s.wins.push(key);s.unlocked=Math.max(s.unlocked,Math.min(M.CITIES.length-1,s.league.city+1));reward=(200+100*s.league.city)*(paid?2:1);}
    if(reward){if(!Number.isSafeInteger(balance)||balance<0||balance+reward>1000000000)fail("failed-precondition","Wallet unavailable.");tx.set(wallet,{balance:balance+reward,updatedAt:FieldValue.serverTimestamp()},{merge:true});}
