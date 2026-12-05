@@ -33,9 +33,11 @@ export function pitAt(w,x,z){
  for(const m of w.customMines?.values()??[])if(m.id==="custom-excavation"&&x>m.x&&z>m.y&&x<m.x+m.w&&z<m.y+m.h)return m;
  return null;
 }
+export function mineCut(m){return m.id==="custom-excavation"?m:m.wall?.cut?{...m.wall.cut,uid:m.uid,id:m.id}:null;}
+export function mineCutAt(w,x,z){if(w.id!=="outside")return null;for(const m of w.customMines?.values()??[]){const c=mineCut(m);if(c&&x>c.x&&z>c.y&&x<c.x+c.w&&z<c.y+c.h)return c;}return null;}
 export function surfaceMineAt(w,x,y){
  for(const m of w.customMines?.values()??[]){
-  if(m.id==="custom-excavation"&&x>=m.x&&y>=m.y&&x<m.x+m.w&&y<m.y+m.h||m.id==="custom-hillside"&&(x===m.x&&y===m.y||x===Math.floor(m.x+.5+m.wall.dx*m.wall.d)&&y===Math.floor(m.y+.5+m.wall.dz*m.wall.d))){
+  if(m.id==="custom-excavation"&&x>=m.x&&y>=m.y&&x<m.x+m.w&&y<m.y+m.h||m.id==="custom-hillside"&&(m.wall?.cut?x>=m.wall.cut.x&&y>=m.wall.cut.y&&x<m.wall.cut.x+m.wall.cut.w&&y<m.wall.cut.y+m.wall.cut.h:x===m.x&&y===m.y)){
    return {...m,kind:"mine",source:m.uid,shaft:m.id==="custom-excavation",name:m.name,entries:m.id==="custom-excavation"?[pitPoints(m).door,pitPoints(m).ladder]:[{x:m.x,y:m.y}]};
   }
  }
@@ -48,7 +50,7 @@ export function pitCollision(w,x,z,r,fx,fz){
  if(Number.isFinite(fx)&&Number.isFinite(fz)&&pitAt(w,fx,fz)!==m)return true;
  return false;
 }
-export function floorHeight(w,x,z){return pitAt(w,x,z)?.bottom??null;}
+export function floorHeight(w,x,z){return mineCutAt(w,x,z)?.bottom??null;}
 export function minePortalAllowed(scene,p,portal){
  if(!portal.customPitSide)return true;
  const pit=pitAt(scene,p.x/scene.tileSize,p.y/scene.tileSize);
@@ -151,8 +153,8 @@ export function applySurfaceMine(root,e,wall=null,bottom=null){
  if(pit&&!dimensions(w,h)||!pit&&!wall||pit&&!Number.isFinite(bottom))return false;
  if(e.action==="move"&&!old)return false;
  const uid=old?.uid??e.uid;if(!old&&root.customMines.has(uid))return false;
- const m={...old,uid,id:e.id,x:e.x,y:e.y,w,h,rotation:quarterTurn(e.rotation),bottom,wall,name:old?.name??(typeof e.name==="string"&&e.name.trim()?e.name.trim().slice(0,60):"Mine"),paidRequired:root.areaAt(e.x,e.y)?.memberOnly===true};
- if(!old){const f=floorScene(root,m,1,"1");m.first=f.id;f.portals.push({x:START+2,y:START+3,target:"outside",label:"Exit mine"});}
+ const m={...old,uid,id:e.id,x:e.x,y:e.y,w,h,rotation:pit?quarterTurn(e.rotation):dirs.findIndex(([dx,dz])=>dx===wall.dx&&dz===wall.dz),bottom,wall,name:old?.name??(typeof e.name==="string"&&e.name.trim()?e.name.trim().slice(0,60):"Mine"),paidRequired:root.areaAt(e.x,e.y)?.memberOnly===true};
+ if(!old){if(Object.values(root.interiors).filter(d=>d.customMineFloor).length>=180)return false;const f=floorScene(root,m,1,"1");m.first=f.id;f.portals.push({x:START+2,y:START+3,target:"outside",label:"Exit mine"});}
  for(const f of Object.values(root.interiors))if(f.customMineFloor&&f.mineUid===uid){f.paidRequired=m.paidRequired;for(const r of f.rocks.values())r.paidRequired=m.paidRequired||root.rockTypes[r.type]?.paidRequired;for(const r of f.originalMineRocks.values())r.paidRequired=m.paidRequired||root.rockTypes[r.type]?.paidRequired;}
  root.customMines.set(uid,m);linkSurface(root,m);return true;
 }
