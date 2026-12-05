@@ -20,10 +20,10 @@ export function excavationMesh(m,height,x0,z0,x1,z1){
     const [a,b]=side===0?[[x+t,z],[x+u,z]]:side===1?[[x+1,z+t],[x+1,z+u]]:side===2?[[x+u,z+1],[x+t,z+1]]:[[x,z+u],[x,z+t]];
     const ha=height(...a),hb=height(...b),aa=pitRimPoint(m,...a),bb=pitRimPoint(m,...b),lowerA=cutFloor(m,...a),lowerB=cutFloor(m,...b);
     // Rock strata bulge inward slightly beneath the irregular rim; keep the door and ladder clear.
-    const q=m.id==="custom-excavation"?pitPoints(m):null,cx=(aa[0]+bb[0])/2,cz=(aa[1]+bb[1])/2,near=q&&[q.door,q.ladder].some(p=>Math.hypot(cx-p.x-.5,cz-p.y-.5)<.95);
-    const normal=[[0,1],[-1,0],[0,-1],[1,0]][side],bulge=(x,z)=>near?0:.045+.035*Math.sin(x*9+z*5);
+    const q=m.id==="custom-excavation"?pitPoints(m):null,cx=(aa[0]+bb[0])/2,cz=(aa[1]+bb[1])/2;
+    const normal=[[0,1],[-1,0],[0,-1],[1,0]][side],bulge=(raw,p)=>{const [x,z]=raw,edge=side%2?z-m.y:x-m.x,length=side%2?m.h:m.w,corner=Math.min(1,Math.max(0,Math.min(edge,length-edge)*4)),clear=q?Math.min(1,Math.max(0,(Math.min(...[q.door,q.ladder].map(d=>Math.hypot(x-d.x-.5,z-d.y-.5)))-.85)*4)):1;return corner*clear*(.045+.035*Math.sin(p[0]*9+p[1]*5));};
     let prevA=[aa[0],lowerA,aa[1]],prevB=[bb[0],lowerB,bb[1]];
-    for(let l=1;l<=4;l++){const t=l/4,f=Math.sin(Math.PI*t),pa=[aa[0]+normal[0]*bulge(...aa)*f,lowerA+(ha-lowerA)*t,aa[1]+normal[1]*bulge(...aa)*f],pb=[bb[0]+normal[0]*bulge(...bb)*f,lowerB+(hb-lowerB)*t,bb[1]+normal[1]*bulge(...bb)*f],shade=.80+.18*t+.10*Math.sin(cx*5+cz*7+l*1.5);quad(prevA,prevB,pa,pb,wall.map(v=>v*shade));prevA=pa;prevB=pb;}
+    for(let l=1;l<=4;l++){const t=l/4,f=Math.sin(Math.PI*t),pa=[aa[0]+normal[0]*bulge(a,aa)*f,lowerA+(ha-lowerA)*t,aa[1]+normal[1]*bulge(a,aa)*f],pb=[bb[0]+normal[0]*bulge(b,bb)*f,lowerB+(hb-lowerB)*t,bb[1]+normal[1]*bulge(b,bb)*f],shade=.80+.18*t+.10*Math.sin(cx*5+cz*7+l*1.5);quad(prevA,prevB,pa,pb,wall.map(v=>v*shade));prevA=pa;prevB=pb;}
    }
   }
  }
@@ -55,7 +55,7 @@ export function drawMountainMine(add,p,height){
 
 // Continuous cave roof and rock faces share boundary vertices across chunks.
 const caveNoise=(x,z)=>.55*Math.sin(x*1.83+z*.73)+.28*Math.sin(x*3.71-z*2.41)+.17*Math.sin(x*7.3+z*5.1);
-export const caveRoofHeight=(x,z)=>2.85+.28*caveNoise(x,z);
+export const caveRoofHeight=(x,z)=>4.6+.28*caveNoise(x,z);
 export function caveShellMesh(w,height,x0,z0,x1,z1){
  const mesh=()=>({positions:[],colors:[],uv:[],indices:[]}),walls=mesh(),ceiling=mesh();
  const quad=(data,a,b,c,d,col,flip=false)=>{const n=data.positions.length/3;for(const p of [a,b,c,d]){data.positions.push(...p);data.colors.push(...col);data.uv.push(p[0]*.65+p[1]*.47,p[2]*.65+p[1]*.41);}data.indices.push(...(flip?[n,n+2,n+1,n+1,n+2,n+3]:[n,n+1,n+2,n+1,n+3,n+2]));};
@@ -65,7 +65,7 @@ export function caveShellMesh(w,height,x0,z0,x1,z1){
   for(let j=0;j<4;j++)for(let i=0;i<4;i++){const a=x+i/4,b=z+j/4,d=a+.25,e=b+.25,v=.72+.18*caveNoise(a,b);quad(ceiling,roof(a,b),roof(a,e),roof(d,b),roof(d,e),[.25*v,.235*v,.21*v],true);}
   for(const [side,dx,dz] of [[0,0,-1],[1,1,0],[2,0,1],[3,-1,0]]){
    if(open(x+dx,z+dz))continue;
-   const point=(t,h)=>{const a=side===0?x+t:side===1?x+1:side===2?x+1-t:x,b=side===0?z:side===1?z+t:side===2?z+1:z+1-t,offset=Math.sin(h*Math.PI)*(.07+.06*caveNoise(a+h*2,b-h*2));return [a+dx*offset,height(a,b)+caveRoofHeight(a,b)*h,b+dz*offset];};
+   const point=(t,h)=>{const a=side===0?x+t:side===1?x+1:side===2?x+1-t:x,b=side===0?z:side===1?z+t:side===2?z+1:z+1-t,offset=Math.sin(h*Math.PI)*Math.sin(Math.PI*t)*(.07+.06*caveNoise(a+h*2,b-h*2));return [a+dx*offset,height(a,b)+caveRoofHeight(a,b)*h,b+dz*offset];};
    for(let i=0;i<4;i++)for(let j=0;j<5;j++){const t=i/4,u=(i+1)/4,h=j/5,k=(j+1)/5,v=.73+.15*caveNoise(x+i*.25,z+j*.31)+.06*Math.sin(j*2.3+x*.7);quad(walls,point(t,h),point(u,h),point(t,k),point(u,k),[.32*v,.30*v,.265*v]);}
   }
  }
