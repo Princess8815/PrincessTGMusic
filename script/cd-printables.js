@@ -6,7 +6,29 @@ import {songAlbums,albumKey} from "./song-albums.js";
 import {collection,getDocsFromServer,doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 const $=id=>document.getElementById(id);
 const key=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-const root="../assets/cd-printables/";
+const root=new URL("../assets/cd-printables/",import.meta.url).href;
+const imageRoot=new URL("../images/",import.meta.url).href;
+// Resolve static art relative to the module, not the page or clean URL.
+function artworkCandidates(...values){
+ const urls=[];
+ for(const value of values){
+  if(typeof value!=="string"||!value.trim())continue;
+  const url=new URL(value,import.meta.url);
+  urls.push(url.href);
+  if(url.href.startsWith(root)||url.href.startsWith(imageRoot)){
+   const base=url.href.startsWith(root)?root:imageRoot;
+   const name=url.href.slice(base.length);
+   if(name&&!name.includes("/")){
+    urls.push(new URL(name,root).href,new URL(name,imageRoot).href,new URL("cd-printables/"+name,imageRoot).href);
+   }
+  }
+ }
+ return [...new Set(urls)];
+}
+async function firstArtwork(...values){
+ for(const url of artworkCandidates(...values)){try{return await image(url);}catch{/* Try the next saved location. */}}
+ return null;
+}
 const special=[
  {name:"God's Love",front:root+"gods-love-front.png"},
  {name:"Braking The Roolz",front:root+"braking-the-roolz-front.jpg",back:root+"braking-the-roolz-back.jpg"},
@@ -146,18 +168,21 @@ async function render(){
  $("print").disabled=true;$("sheets").hidden=true;$("sheets").replaceChildren();$("warning").textContent="";
  const a=albums[Number($("album").value)];
  if(!allowed||!a)return;
- let front=frontOverride||a.coverUrl||a.front,back=backOverride||a.backCoverUrl||a.back||a.backImageUrl;
- if(frontOverride&&!backOverride)back="";
  try{
-  if(!front)throw Error("No front artwork available. Choose a local image.");
-  let first;
-  try{first=await image(front);}catch(e){if(!frontOverride&&a.coverUrl&&a.coverUrl!==front){first=await image(a.coverUrl);$("warning").textContent="Custom print artwork unavailable; using catalog cover.";}else throw e;}
+  const first=frontOverride?await firstArtwork(frontOverride):await firstArtwork(a.coverUrl,a.front);
+  if(!first)throw Error("No front artwork could load. Choose a local image.");
   const pages=[{img:first,back:false}];
   let reverse=null;
-  if(back){try{reverse=await image(back);}catch{if(backOverride)throw Error("Custom back artwork could not load.");$("warning").textContent="Saved back unavailable; generating a matching tracklist back.";}}
+  if(backOverride){
+   reverse=await firstArtwork(backOverride);
+   if(!reverse)throw Error("Custom back artwork could not load.");
+  }else if(!frontOverride){
+   reverse=await firstArtwork(a.backCoverUrl,a.back,a.backImageUrl);
+  }
   if(!reverse){
    if(!a.illustration)throw Error("Custom reverse artwork is missing for this album.");
-   const art=await image(root+a.illustration).catch(()=>{throw Error("The individual reverse illustration is missing from assets/cd-printables/. Install the artwork pack.");});
+   const art=await firstArtwork(root+a.illustration);
+   if(!art)throw Error("The reverse illustration could not load from assets/cd-printables/ or images/. Choose a custom back image.");
    const tracks=orderedTracks(a);
    if(a.name==="7 Songs in 7 Days"&&tracks.length!==7)throw Error("The seven-song album needs its actual seven tracks assigned in the catalog before printing.");
    reverse=generatedBack(a,art,tracks);reverse.classList.add("illustrated");
@@ -179,7 +204,7 @@ watchOwnerRole(async ok=>{
  try{
   await owner();const [snap,loadedSongs]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true})]);if(g!==generation)return;songs=loadedSongs;
   const map=new Map(snap.docs.map(d=>d.data()).filter(a=>a.name).map(a=>[key(a.name),a]));
-  for(const a of illustratedAlbums){const k=key(a.name),existing=map.get(k);map.set(k,{...a,...existing,illustration:a.illustration,front:existing?.coverUrl||a.front});}
+  for(const a of illustratedAlbums){const k=key(a.name),existing=map.get(k);map.set(k,{...a,...existing,illustration:a.illustration,front:a.front});}
   for(const a of special){const k=key(a.name);map.set(k,{...map.get(k),...a});}
   const approved=new Set([...illustratedAlbums,...special].map(a=>key(a.name)));
   albums=[...map.values()].filter(a=>(a.coverUrl&&a.backCoverUrl)||(approved.has(key(a.name))&&(key(a.name)==="7songsin7days"||orderedTracks(a).length>=12))).sort((a,b)=>a.name.localeCompare(b.name));
