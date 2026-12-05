@@ -1,5 +1,5 @@
 import {pitCollision} from "./custom-mines.js";
-import {shaftBlocked,WILLOWFIN_MINE_TARGET} from "./mine-shaft.js";
+import {shaftBlocked} from "./mine-shaft.js";
 import {objectBlocked} from "./world-object-collision.js";
 import {barrierBlocked} from "./landscape-assets.js";
 import {clearGroveShopSite,groveShopBlocked} from "./grove-shop-site.js";
@@ -14,7 +14,6 @@ import {addNorthernCity} from "./northern-city.js";
 import {addFurnitureStore,constructionBlocked,registerFurnitureItems} from "./construction.js";
 import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
-import {undergroundMine,installGroveMine} from "./mine-sites.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
