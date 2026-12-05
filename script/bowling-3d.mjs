@@ -43,7 +43,14 @@ export async function createBowling3D(canvas,audio){
  const vertices=[];for(const [r,y] of profile)for(let i=0;i<16;i++){const a=i*Math.PI/8;vertices.push(r*Math.cos(a),y-.17,r*Math.sin(a));}
  const hull=new Float32Array(vertices),white=material(0xfdf9eb,.29),red=material(0xb71c35,.35),ballMat=new THREE.MeshStandardMaterial({color:0xad6df2,roughness:.24,metalness:.08,emissive:0x36145c,emissiveIntensity:.35});
  const ballGeo=new THREE.SphereGeometry(radius,32,24);
- let pins=[],ball=null,preview=null;
+ let pins=[],ball=null,preview=null,critter=null,crossTime=0,critterHit=false;
+ const pink=material(0xffa1c3),gills=material(0xd75190),eyes=material(0x282136);function animal(){const g=new THREE.Group();const blob=(x,y,z,sx,sy,sz,mat)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);g.add(m);return m;};blob(0,.075,0,.12,.065,.075,pink);blob(.10,.10,0,.085,.075,.09,pink);blob(-.14,.045,0,.13,.035,.035,pink);for(const s of [-1,1]){blob(.14,.12,s*.065,.014,.016,.012,eyes);for(let j=0;j<3;j++)blob(.04-j*.018,.12+j*.024,s*(.08+j*.018),.015,.045,.014,gills);for(const x of [-.06,.06])blob(x,.022,s*.065,.04,.022,.035,pink);}return g;}
+ function crossing(){if(critter)scene.remove(critter);critter=null;critterHit=false;if(Math.random()<.035){critter=animal();crossTime=0;critter.position.set(-.85,0,2.8+Math.random()*2);scene.add(critter);}}
+ function takeHit(){const hit=critterHit;critterHit=false;return hit;}
+ function clearCrossing(){if(critter)scene.remove(critter);critter=null;critterHit=false;}
+ function setBallColor(color){ballMat.color.setHex(color);}
+ function setStanding(n){rack();while(pins.length>n)remove(pins.pop());}
+ function replayPins(n){const keep=Math.max(0,Math.min(pins.length,n));for(let i=0;i<pins.length-keep;i++){const p=pins[i];p.body.setRotation({x:.707,y:0,z:0,w:.707},true);p.body.setTranslation({x:p.x,y:.075,z:p.z},true);p.body.setLinvel({x:0,y:0,z:0},true);p.body.setAngvel({x:0,y:0,z:0},true);}}
  function pinMesh(){const group=new THREE.Group(),m=new THREE.Mesh(geometry,white);m.castShadow=true;group.add(m);for(const y of [.095,.123]){const band=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.014,24),red);band.position.y=y;group.add(band);}return group;}
  function ballMesh(){const group=new THREE.Group(),m=new THREE.Mesh(ballGeo,ballMat);m.castShadow=true;group.add(m);for(const [x,z] of [[-.03,-.025],[.03,-.025],[0,.035]]){const hole=new THREE.Mesh(new THREE.SphereGeometry(.012,10,8),material(0x21172f));hole.position.set(x,Math.sqrt(radius*radius-x*x-z*z),z);group.add(hole);}return group;}
  function remove(o){if(!o)return;pinHandles.delete(o.collider?.handle);scene.remove(o.mesh);world.removeRigidBody(o.body);}
@@ -58,7 +65,7 @@ export async function createBowling3D(canvas,audio){
   const mesh=ballMesh();scene.add(mesh);ball={body,mesh,collider:c,gutter:false};
  }
  function sync(o){const p=o.body.translation(),q=o.body.rotation();o.mesh.position.set(p.x,p.y,p.z);o.mesh.quaternion.set(q.x,q.y,q.z,q.w);}
- function step(){world.step(events);events.drainContactForceEvents(e=>{const a=e.collider1(),b=e.collider2();const isPin=h=>pinHandles.has(h);const isBall=h=>ball?.collider.handle===h;if((isPin(a)&&isPin(b))||(isPin(a)&&isBall(b))||(isPin(b)&&isBall(a))){const force=e.totalForceMagnitude();if(force>45)audio?.impact(Math.min(18,force/100));}});if(ball){const p=ball.body.translation(),v=ball.body.linvel();audio?.speed(Math.hypot(v.x,v.z));if(!ball.gutter&&Math.abs(p.x)>width/2+.025&&p.y<radius-.035){ball.gutter=true;audio?.gutter();}if(ball.gutter&&p.z>length-.7){clearBall();}}}
+ function step(){if(critter){crossTime+=1/240;critter.position.x=-.85+crossTime*.25;critter.position.y=Math.abs(Math.sin(crossTime*16))*.012;if(ball){const p=ball.body.translation();if(Math.hypot(p.x-critter.position.x,p.z-critter.position.z)<.19){critterHit=true;scene.remove(critter);critter=null;}}if(critter&&critter.position.x>.85){scene.remove(critter);critter=null;}}world.step(events);events.drainContactForceEvents(e=>{const a=e.collider1(),b=e.collider2();const isPin=h=>pinHandles.has(h);const isBall=h=>ball?.collider.handle===h;if((isPin(a)&&isPin(b))||(isPin(a)&&isBall(b))||(isPin(b)&&isBall(a))){const force=e.totalForceMagnitude();if(force>45)audio?.impact(Math.min(18,force/100));}});if(ball){const p=ball.body.translation(),v=ball.body.linvel();audio?.speed(Math.hypot(v.x,v.z));if(!ball.gutter&&Math.abs(p.x)>width/2+.025&&p.y<radius-.035){ball.gutter=true;audio?.gutter();}if(ball.gutter&&p.z>length-.7){clearBall();}}}
  function ballFinished(){if(!ball)return true;const p=ball.body.translation(),v=ball.body.linvel();return p.z>20.8||p.y<-.8||Math.hypot(v.x,v.y,v.z)<.12;}
  function count(){return pins.filter(upright).length;}
  function sweep(){const keep=[];for(const p of pins){if(upright(p)){p.body.setTranslation({x:p.x,y:.171,z:p.z},true);p.body.setRotation({x:0,y:0,z:0,w:1},true);p.body.setLinvel({x:0,y:0,z:0},true);p.body.setAngvel({x:0,y:0,z:0},true);keep.push(p);}else remove(p);}pins=keep;}
@@ -78,5 +85,5 @@ export async function createBowling3D(canvas,audio){
  const left=new THREE.Vector3(-.405,radius+.002,launchZ).project(camera).x,right=new THREE.Vector3(.405,radius+.002,launchZ).project(camera).x;
  return Math.max(-100,Math.min(100,((target-left)/(right-left)*200-100)));
  }
- return {rack,aim,launch,clearBall,step,ballFinished,count,sweep,render,positionAtPointer};
+ return {rack,aim,launch,clearBall,step,ballFinished,count,sweep,render,positionAtPointer,crossing,takeHit,clearCrossing,setStanding,replayPins,setBallColor};
 }
