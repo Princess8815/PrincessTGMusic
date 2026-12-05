@@ -7,7 +7,7 @@ module.exports=function({db,onCall,FieldValue,fail}){
  const fresh=()=>({xp:0,unlocked:0,wins:[],scores:[],gear:["classic"],equipped:"classic",accessories:{shoes:"shoes-house",glove:"glove-none"},achievement:false,league:null,game:null});
  const plan=f=>f.map(rolls=>({rolls}));
  const validAccount=u=>u&&(u.status??"active")==="active"&&u.role!=="banned";
- function publicState(s){return {...s,game:s.game?{...s.game,plan:s.game.plan.map(x=>x.rolls)}:null};}
+ function publicState(s){return {...s,handicapVersion:2,game:s.game?{...s.game,plan:s.game.plan.map(x=>x.rolls)}:null};}
  return onCall(opts,async req=>{
  const uid=req.auth?.uid;if(!uid)fail("unauthenticated","Sign in first.");
  const {action,city,mode,gear,gameId,frames,botFrames,bots}=req.data??{};
@@ -18,12 +18,13 @@ module.exports=function({db,onCall,FieldValue,fail}){
  const s={...fresh(),...old.data()},balance=w.data()?.balance??0;
  const paid=["admin","owner"].includes(u.data().role)?override.data()?.mode!=="free":(member.data()?.expiresAt?.toMillis?.()??0)>Date.now();
  let reward=0,xpEarned=0;
+ const migrated=M.recoverLeagueHistory(s.league,s.scores,stats.data()?.scores);
  const nextGame=()=>{const p=M.leagueOpponent(s.league);s.game={id:randomUUID(),plan:plan(M.botGame(p.average))};};
- if(action==="get")return {state:publicState({...s,scores:stats.data()?.scores??s.scores}),balance};
+ if(action==="get"){if(migrated)tx.set(ref,s);return {state:publicState({...s,scores:stats.data()?.scores??s.scores}),balance};}
  if(action==="start"){
-  if(s.league&&!s.league.finished)return {state:publicState(s),balance};
+  if(s.league&&!s.league.finished){if(migrated)tx.set(ref,s);return {state:publicState(s),balance};}
   if(!Number.isInteger(city)||city<0||city>s.unlocked||city>=M.CITIES.length||!["scratch","handicap"].includes(mode))fail("invalid-argument","Locked city or invalid format.");
-  const history=stats.data()?.scores??s.scores;const avg=M.bowlingAverage(history);
+  const accountHistory=stats.data()?.scores??[];const history=accountHistory.length>=s.scores.length?accountHistory:s.scores;const avg=M.bowlingAverage(history);
   s.league=M.newLeague(city,mode,avg,history);nextGame();
  }else if(action==="abandon"){s.league=null;s.game=null;
  }else if(action==="recordXP"){
