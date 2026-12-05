@@ -108,7 +108,7 @@ function naturalGroundHeight(world,x,z){
 // Local village tile (12,0) is global (36,22); the ditch is at global z=24.
 export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
  if(world.id!=="outside"||x<=35.75||x>=43||z<=23.5||z>=25.5)return ground;
- const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
+ const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamPhysicalGroundTile?.(tx,tz)??world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","F","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
  if((world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
@@ -127,7 +127,7 @@ export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight
 // Fill only the dry two-row trench west of the new river bend.
 export function fillNorthFieldsCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
  if(world.id!=="outside"||x<=36.5||x>=49.5||z<=14.5||z>=17.5)return ground;
- const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
+ const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamPhysicalGroundTile?.(tx,tz)??world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","H","F","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
  if((world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
@@ -145,7 +145,7 @@ export function fillNorthFieldsCrevice(world,x,z,ground,base=(a,b)=>baseGroundHe
 // feather over the length of the corridor instead of making a new cliff.
 export function fillWestVillageValley(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
  if(world.id!=="outside"||x<=13.5||x>=30.5||z<=2.5||z>=31.5)return ground;
- const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
+ const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamPhysicalGroundTile?.(tx,tz)??world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","H","F","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
  if((world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
@@ -173,7 +173,7 @@ export function fillWestVillageValley(world,x,z,ground,base=(a,b)=>baseGroundHei
 // soil under cottages: their supports and entrances follow the shared ground.
 export function fillWestCottagePocket(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
  if(world.id!=="outside"||x<=23.5||x>=32.5||z<=23.5||z>=31.5)return ground;
- const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
+ const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamPhysicalGroundTile?.(tx,tz)??world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
  const water=world.waterModel?.sample(x,z);
@@ -191,7 +191,7 @@ export function fillWestCottagePocket(world,x,z,ground,base=(a,b)=>baseGroundHei
 // dry seam in the elevation field. Join the shoulders across the gap.
 export function fillEastFieldsValley(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
  if(world.id!=="outside"||x<=54.5||x>=69.5||z<=.5||z>=34.5)return ground;
- const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
+ const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamPhysicalGroundTile?.(tx,tz)??world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","H","F","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
  if((world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1)))return ground;
