@@ -76,7 +76,7 @@ exports.rpgExchange=onCall({region:"us-central1",maxInstances:10},async req=>{
 const {scoreGame}=require("./bowling-score.cjs");
 exports.submitBowlingScore=onCall({region:"us-central1",maxInstances:5},async req=>{
  const uid=req.auth?.uid;if(!uid)fail("unauthenticated","Sign in to save scores.");
- const {gameId,frames}=req.data??{};
+ const {gameId,frames,averageEpoch=null}=req.data??{};
  if(typeof gameId!=="string"||!/^[a-f0-9-]{36}$/.test(gameId))fail("invalid-argument","Invalid game ID.");
  let score;try{score=scoreGame(frames);}catch(e){fail("invalid-argument",e.message);}
  const ref=db.doc("bowlingLeaderboard/"+uid),receipt=ref.collection("games").doc(gameId),stats=db.doc("bowlingCareerStats/"+uid);
@@ -88,7 +88,8 @@ exports.submitBowlingScore=onCall({region:"us-central1",maxInstances:5},async re
   const bestScore=Math.max(old.bestScore??0,score),perfectGames=(old.perfectGames??0)+(score===300?1:0),gamesPlayed=(old.gamesPlayed??0)+1;
   tx.set(ref,{name,bestScore,perfectGames,gamesPlayed,updatedAt:FieldValue.serverTimestamp()});
   tx.create(receipt,{score,frames:frames.map(rolls=>({rolls})),createdAt:FieldValue.serverTimestamp()});
-  tx.set(stats,{scores:[...(history.data()?.scores??[]),score].slice(-21)});
+  const h=history.data()??{},ids=Array.isArray(h.recordedGameIds)?h.recordedGameIds:[];
+  if((h.averageEpoch??null)===averageEpoch&&!ids.includes(gameId))tx.set(stats,{scores:[...(h.scores??[]),score].slice(-21),recordedGameIds:[...ids,gameId].slice(-64)},{merge:true});
   return {score,bestScore,perfectGames};
  });
 });
