@@ -99,6 +99,19 @@ service cloud.firestore {
         && validMonster(request.resource.data.stats);
       allow delete: if false;
     }
+    // Shared world layout, never a character save. Only verified staff can publish.
+    match /rpgWorldLayouts/{layoutId} {
+      allow get: if layoutId == 'outside';
+      allow list, delete: if false;
+      allow create, update: if isStaff() && layoutId == 'outside'
+        && request.resource.data.keys().hasAll(['revision','edits','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasOnly(['revision','edits','updatedAt','updatedBy'])
+        && request.resource.data.revision is int
+        && request.resource.data.revision == (resource == null ? 1 : resource.data.revision + 1)
+        && request.resource.data.edits is list && request.resource.data.edits.size() <= 4000
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+    }
     match /rpgAreaPlacements/{areaId} {
       allow get, list: if true;
       allow create, update: if isStaff()
@@ -300,7 +313,7 @@ service cloud.firestore {
         return p is map
           && validStaminaShards(shards)
           && p.get('abyssalHighestClear',0) in [0,1,2,3]
-          && boundedMap(p.get('mineResources',{}),20)
+          && boundedMap(p.get('mineResources',{}),200)
           && boundedMap(p.get('dungeonRewards',{}),1000)
           && boundedMap(p.get('farmPlots',{}),1000)
           && boundedList(p.get('farmTiles',[]),5000)
@@ -370,7 +383,7 @@ service cloud.firestore {
         let changed = p.diff(old).affectedKeys();
         return (!changed.hasAny(['staminaShards']) || validStaminaShards(p.get('staminaShards',{'upgrades':0,'progress':0})))
           && (!changed.hasAny(['abyssalHighestClear']) || p.get('abyssalHighestClear',0) in [0,1,2,3])
-          && (!changed.hasAny(['mineResources']) || boundedMap(p.get('mineResources',{}),20))
+          && (!changed.hasAny(['mineResources']) || boundedMap(p.get('mineResources',{}),200))
           && (!changed.hasAny(['dungeonRewards']) || boundedMap(p.get('dungeonRewards',{}),1000))
           && (!changed.hasAny(['farmPlots']) || boundedMap(p.get('farmPlots',{}),1000))
           && (!changed.hasAny(['farmTiles']) || boundedList(p.get('farmTiles',[]),5000))
