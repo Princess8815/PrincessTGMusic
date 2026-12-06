@@ -117,6 +117,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const audioInput = $("edit-song-audio");
   const lyricsInput = $("edit-song-lyrics");
   const lyricsCollapsedInput = $("edit-lyrics-collapsed");
+  const newsletterQueue = $("edit-newsletter-queue");
+  let originalNewsletterQueue = false;
 const translationCollapsedInput = $("edit-translation-collapsed");
 
   // ========================================
@@ -676,6 +678,8 @@ let originalTitlesById = new Map();
       // ====================================
 
       songIdInput.value = id;
+      originalNewsletterQueue = snapshot.exists() && snapshot.data().newsletterQueued === true;
+      newsletterQueue.checked = originalNewsletterQueue;
 
       titleInput.value = song.title || "";
 
@@ -914,8 +918,11 @@ translationCollapsedInput.checked =
       // ====================================
 
 const audioFields=await songAudio.prepare(title,id);
+const desiredNewsletterQueue = newsletterQueue.checked;
+const queueChanged = desiredNewsletterQueue !== originalNewsletterQueue;
 const changes = {
   ...audioFields,
+  ...(queueChanged ? {newsletterQueued:desiredNewsletterQueue} : {}),
   title,
   description,
   ...membershipFields(names),
@@ -992,10 +999,12 @@ const changes = {
       // ====================================
 
       invalidateSongCatalog();
+      document.dispatchEvent(new Event("newsletter-queue-changed"));
       const wasImported =
         !selectedExistsInDatabase;
 
       selectedExistsInDatabase = true;
+      if(queueChanged)originalNewsletterQueue = desiredNewsletterQueue;
       invalidLegacyDate = null;
 
       if (wasImported) {
@@ -1017,8 +1026,8 @@ const changes = {
 
       showSaveStatus(
         wasImported
-          ? `Song imported into Firestore as songs/${id}!`
-          : `Song "${title}" updated successfully!`
+          ? `Song imported into Firestore as songs/${id}!${originalNewsletterQueue ? " Queued for next Sunday." : ""}`
+          : `Song "${title}" updated successfully!${originalNewsletterQueue ? " Queued for next Sunday." : queueChanged ? " Removed from newsletter queue." : ""}`
       );
 
       // Refresh filters so an imported song

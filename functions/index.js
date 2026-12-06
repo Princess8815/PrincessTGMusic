@@ -16,7 +16,7 @@ const API_KEY = defineSecret("RESEND_API_KEY");
 const UNSUB_SECRET = defineSecret("NEWSLETTER_UNSUBSCRIBE_SECRET");
 const REGION = "us-central1";
 const SITE = (process.env.PUBLIC_SITE_URL ||
-  "https://princess8815.github.io/PrincessTGMusic").replace(/\/$/, "");
+  "https://PrincessTG-Creations.com").replace(/\/$/, "");
 const FROM = process.env.NEWSLETTER_FROM || "";
 const ADDRESS = process.env.NEWSLETTER_POSTAL_ADDRESS || "";
 const UNSUB_URL = process.env.UNSUBSCRIBE_ENDPOINT ||
@@ -151,6 +151,9 @@ async function sendProviderEmail({to, subject, intro, planned = [], songs = [], 
   }
   return JSON.parse(body).id;
 }
+function queuedSongLink(d) {
+  return {id:d.id,title:clean(d.data().title || d.id,160),url:`${SITE}/audioPlayer/pages/song.html?id=${encodeURIComponent(d.id)}`};
+}
 async function selectContent(dueThrough) {
   const [messagesSnap, songsSnap] = await Promise.all([
     db.collection(MESSAGES).where("active", "==", true).get(),
@@ -161,10 +164,7 @@ async function selectContent(dueThrough) {
   const planned = messages.filter(m => m.kind === "planned" &&
     asDate(m.scheduledFor) && asDate(m.scheduledFor).getTime() <= dueThrough.getTime())
     .sort((a,b) => asDate(a.scheduledFor) - asDate(b.scheduledFor));
-  const songs = songsSnap.docs.map(d => ({
-    id: d.id, title: clean(d.data().title || d.id, 160),
-    url: `${SITE}/audioPlayer/pages/song.html?id=${encodeURIComponent(d.id)}`
-  })).sort((a,b) => a.title.localeCompare(b.title));
+  const songs = songsSnap.docs.map(queuedSongLink).sort((a,b) => a.title.localeCompare(b.title));
   return {rotating, planned, songs};
 }
 function weeklyContent(selection) {
@@ -230,6 +230,7 @@ async function startWeeklyCampaign(now = new Date()) {
     return {empty:true};
   }
   const content = weeklyContent(selected);
+  logger.info("Weekly newsletter content selected", {id,songIds:content.songs.map(s=>s.id),songCount:content.songs.length});
   const created = await createCampaign(id, "weekly", content, "scheduler", {
     selectedRotatingId: selected.rotating?.id || null,
     selectedPlannedIds: selected.planned.map(m => m.id),
@@ -372,11 +373,11 @@ exports.newsletterAdmin = onCall({region:REGION, secrets:secretOptions,
     ]);
     return {
       messages:messageDocs.docs.map(d => ({id:d.id,...serializeMessage(d.data())})),
-      queuedSongs:queuedDocs.docs.map(d => ({id:d.id,title:d.data().title || d.id})),
+      queuedSongs:queuedDocs.docs.map(queuedSongLink).sort((a,b)=>a.title.localeCompare(b.title)),
       campaigns:recentDocs.docs.map(d => ({id:d.id,type:d.data().type,
         status:d.data().status,subject:d.data().subject,
         sentCount:d.data().sentCount,recipientCount:d.data().recipientCount,
-        failedCount:d.data().failedCount})),
+        failedCount:d.data().failedCount,songs:d.data().songs || []})),
       newsletterSubscribers:subscribers.data().count,
       promotionalSubscribers:promoSubscribers.data().count,
       sundayEnabled:config.data()?.sundayEnabled === true,

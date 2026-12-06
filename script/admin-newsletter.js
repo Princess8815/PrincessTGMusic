@@ -81,7 +81,9 @@ function renderSongs(songs) {
   if (!songs.length) { list.textContent = "No songs are queued for Sunday yet."; return; }
   for (const s of songs) {
     const row = document.createElement("div"); row.className = "newsletter-item";
-    const label = document.createElement("span"); label.textContent = s.title;
+    const label = document.createElement("a"); label.textContent = s.title;
+    label.href = s.url || new URL("../audioPlayer/pages/song.html?id="+encodeURIComponent(s.id),location.href).href;
+    label.target = "_blank"; label.rel = "noopener noreferrer";
     const remove = button("Remove from next newsletter", async () => {
       if (!confirm(`Remove “${s.title}” from the queued newsletter? This does NOT delete the song.`)) return;
       try { await call("queueSong", {id:s.id,queued:false}); await refresh(); }
@@ -124,7 +126,14 @@ function renderCampaigns(items) {
     const strong = document.createElement("strong");strong.textContent=c.subject || c.id;
     const small = document.createElement("small");
     small.textContent=`${c.type} | ${c.status} | ${c.sentCount ?? 0}/${c.recipientCount ?? 0} sent | ${c.failedCount ?? 0} failed`;
-    div.append(strong,small);row.append(div);list.append(row);
+    div.append(strong,small);
+    if (c.type === "weekly" && Array.isArray(c.songs)) {
+      const details=document.createElement("div");
+      const label=document.createElement("small");label.textContent=`${c.songs.length} featured song link(s)`;details.append(label);
+      for (const song of c.songs) { const link=document.createElement("a");link.href=song.url;link.textContent=song.title;link.target="_blank";link.rel="noopener noreferrer";const line=document.createElement("div");line.append(link);details.append(line); }
+      div.append(details);
+    }
+    row.append(div);list.append(row);
   }
 }
 function setBusy(v) {
@@ -199,5 +208,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }));
   updateFields();
   await auth.authStateReady();
+  document.addEventListener("newsletter-queue-changed",()=>void refresh());
   await refresh();
 });
