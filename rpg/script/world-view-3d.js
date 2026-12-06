@@ -61,18 +61,18 @@ export function cameraPose(mode,yaw,pitch,x,y,z,aspect=1){
 }
 export class WorldView extends WorldRenderer{
  constructor(canvas){
-  super(canvas);this.yaw=0;this.pitch=0;this.mode=DEFAULT_CAMERA_MODE;this.generation=0;
+  super(canvas);this.yaw=0;this.pitch=0;this.mode=DEFAULT_CAMERA_MODE;this.generation=0;this.mobileDevice=matchMedia("(pointer: coarse)").matches||((navigator.maxTouchPoints??0)>0&&!matchMedia("(any-pointer: fine)").matches);
   try{const saved=localStorage.getItem(MODE_KEY);this.mode=normalizeCameraMode(saved);if(saved!==this.mode)localStorage.setItem(MODE_KEY,this.mode);}catch{}
   this.setting=document.getElementById("rpg-camera-mode");this.status=document.getElementById("rpg-camera-status");
   this.cameraButtons=[...document.querySelectorAll("[data-rpg-camera]")];this.hudStatus=document.getElementById("rpg-camera-hud-status");this.crosshair=document.getElementById("rpg-camera-crosshair");
   this.qualitySetting=document.getElementById("rpg-graphics-quality");this.perfLabel=document.getElementById("rpg-performance");this.quality="auto";try{const q=localStorage.getItem("rpg-graphics-quality");if(["auto","low","balanced","high"].includes(q))this.quality=q;}catch{}this.qualitySetting.value=this.quality;this.qualitySetting.onchange=()=>{this.quality=this.qualitySetting.value;try{localStorage.setItem("rpg-graphics-quality",this.quality);}catch{}};this.setting.value=this.mode;this.setting.onchange=()=>this.setMode(this.setting.value);for(const b of this.cameraButtons)b.onclick=()=>this.setMode(b.dataset.rpgCamera);document.getElementById("rpg-camera-retry").onclick=()=>this.setMode(normalizeCameraMode(this.mode));this.syncCameraUI();
   document.getElementById("rpg-camera-reset").onclick=()=>{this.yaw=this.pitch=0;};
-  canvas.addEventListener("pointerdown",e=>{if(this.mode==="classic"||e.pointerType!=="mouse"||e.button!==2)return;e.preventDefault();this.drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{canvas.setPointerCapture(e.pointerId);}catch{}});
-  canvas.addEventListener("pointermove",e=>{if(this.drag?.id!==e.pointerId)return;this.yaw+=(e.clientX-this.drag.x)*.006;this.pitch=cameraPitch(this.mode,this.pitch-(e.clientY-this.drag.y)*.005);this.drag.x=e.clientX;this.drag.y=e.clientY;});
+  canvas.addEventListener("pointerdown",e=>{if(!this.editorMouse?.()||this.mode==="classic"||e.pointerType!=="mouse"||e.button!==2)return;e.preventDefault();this.drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{canvas.setPointerCapture(e.pointerId);}catch{}});
+  canvas.addEventListener("pointermove",e=>{if(!this.editorMouse?.()||this.drag?.id!==e.pointerId)return;this.yaw+=(e.clientX-this.drag.x)*.006;this.pitch=cameraPitch(this.mode,this.pitch-(e.clientY-this.drag.y)*.005);this.drag.x=e.clientX;this.drag.y=e.clientY;});
   for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{this.drag=null;});
   const releaseDrag=()=>{const id=this.drag?.id;this.drag=null;if(id!==undefined&&canvas.hasPointerCapture?.(id))try{canvas.releasePointerCapture(id);}catch{}};window.addEventListener("blur",releaseDrag);document.addEventListener("visibilitychange",releaseDrag);
   canvas.addEventListener("contextmenu",e=>{if(this.mode!=="classic")e.preventDefault();});
-  if(this.mode!=="classic")void this.load();
+  if(this.mode!=="classic"&&!this.mobileDevice)void this.load();
  }
  get movementYaw(){return this.mode!=="classic"&&this.view?.shown?this.yaw:0;}
  get firstPersonActive(){return this.mode==="first"&&!!this.view?.shown;}
@@ -81,23 +81,26 @@ export class WorldView extends WorldRenderer{
 
  setMode(mode){if(!CAMERA_MODES.includes(mode))return;if(mode!==this.mode){if(["third","first"].includes(mode)&&!["third","first"].includes(this.mode)&&this.lastPlayerFacing)this.yaw=({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2})[this.lastPlayerFacing]??this.yaw;this.mode=mode;this.pitch=0;}try{localStorage.setItem(MODE_KEY,mode);}catch{}if(mode==="classic"){this.view?.hide();this.setStatus("Original 2D graphics");}else if(this.view){this.setStatus(CAMERA_NAMES[mode]+" · 3D ready");}else void this.load();this.syncCameraUI();}
  cycleMode(){this.setMode(nextPerspective(this.mode));}
+ cameraFacing(){return cameraFacing(this.yaw);}
+ mouseLook(yaw,pitch){this.yaw=(this.yaw+yaw)%(Math.PI*2);this.pitch=cameraPitch(this.mode,this.pitch+pitch);}
+ get cameraAvailable(){return !!this.view?.shown;}
  look(x,y,dt){if(this.mode==="classic")return;this.yaw=(this.yaw+x*2.4*dt)%(Math.PI*2);this.pitch=cameraPitch(this.mode,this.pitch-y*1.6*dt);}
- async load(){if(this.view||this.loading3D)return;this.loading3D=true;this.setStatus("Loading local 3D engine…","loading");
-  try{const T=await import(THREE_URL);if(this.mode==="classic")return;this.view=new ThreeWorld(T,this.canvas,()=>this.fail("WebGL context lost"));this.setStatus(CAMERA_NAMES[this.mode]+" · 3D ready");}
+ async load(){if(this.view||this.loading3D)return;this.loading3D=true;this.loadAttempted=true;this.setStatus("Loading local 3D engine…","loading");
+  try{const T=await import(THREE_URL);if(this.mode==="classic")return;this.view=new ThreeWorld(T,this.canvas,()=>this.fail("WebGL context lost"),this.mobileDevice);this.setStatus(CAMERA_NAMES[this.mode]+" · 3D ready");}
   catch(e){console.warn("3D graphics unavailable",e);if(this.mode!=="classic")this.fail(e?.message??"WebGL initialization failed");}
   finally{this.loading3D=false;}
  }
  fail(message){const old=this.view;this.view=null;try{old?.dispose();}catch(e){console.warn("3D cleanup",e);this.canvas.classList.remove("rpg-world-overlay");}this.syncCameraUI();this.setStatus("3D unavailable: "+String(message).slice(0,180)+". Showing 2D temporarily. Select a camera to retry.","error");}
  draw(world,player,time,weather=null,combatTime=0){
-  this.lastPlayerFacing=player.facing;if(this.mode==="classic"||!this.view){this.view?.hide();this.crosshair.hidden=true;return super.draw(world,player,time,weather,combatTime);}
-  try{this.resize();this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.quality);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=this.mode!=="first";
+  this.lastPlayerFacing=player.facing;if(this.mobileDevice&&!this.loadAttempted){this.loadAttempted=true;setTimeout(()=>void this.load(),0);}if(this.mode==="classic"||!this.view){this.view?.hide();this.crosshair.hidden=true;return super.draw(world,player,time,weather,combatTime);}
+  try{this.resize();this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.mobileDevice&&this.quality==="auto"?"low":this.quality);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=this.mode!=="first";
    const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.width,this.height);if(!player.devEditing)this.drawCriticalVitals(c,this.width,this.height,player.stats,time,world.dungeon);
   }catch(e){console.warn("3D render failed",e);this.fail(e?.message??"3D rendering failed");super.draw(world,player,time,weather,combatTime);}
  }
 }
 export class ThreeWorld{
- constructor(T,canvas,onLost){
-  this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();
+ constructor(T,canvas,onLost,mobile=false){
+  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
@@ -134,7 +137,7 @@ export class ThreeWorld{
  pending.sort((a,b)=>Math.hypot(a.x+4-px,a.z+4-pz)-Math.hypot(b.x+4-px,b.z+4-pz));
  // Keep the previous terrain visible while streaming new edge chunks.
  // Build no more than one expensive chunk per flying frame after initial load.
- const count=this.terrainChunks.size&&(flying||w.terrainRevision)?Math.min(flying?2:3,pending.length):pending.length;
+ const count=this.mobile&&!flying?Math.min(this.terrainChunks.size?2:4,pending.length):this.terrainChunks.size&&(flying||w.terrainRevision)?Math.min(flying?2:3,pending.length):pending.length;
  for(let i=0;i<count&&pending.length;i++){const c=pending.shift();const previous=this.terrainChunks.get(c.key),rev=w.terrainDirtyChunks?.get(c.key)??0;if(previous&&(previous.userData.brushRevision??0)===rev)continue;const root=new this.T.Group();root.userData.brushRevision=rev;this.buildTerrainChunk(w,c.x,c.z,c.x+CHUNK_SIZE-1,c.z+CHUNK_SIZE-1,root);this.terrainRoot.add(root);if(previous)this.disposeTerrainGroup(previous);this.terrainChunks.set(c.key,root);this.updatePathChunk(w,c.x,c.z,root);}
  if(changed||count&& !pending.length){for(const [key,group] of this.terrainChunks){if(wanted.has(key))continue;const [a,b]=key.split(",").map(Number);if(!pending.length||Math.abs(a*CHUNK_SIZE+4-px)>r+16||Math.abs(b*CHUNK_SIZE+4-pz)>r+16){this.disposeTerrainGroup(group);this.terrainChunks.delete(key);}}}
  if(this.lastPathRevision!==(w.pathRevision??0)){for(const c of win.chunks)this.updatePathChunk(w,c.x,c.z,this.terrainChunks.get(c.key));this.lastPathRevision=w.pathRevision??0;}
@@ -142,7 +145,7 @@ export class ThreeWorld{
   if(this.horizonGroup)this.disposeTerrainGroup(this.horizonGroup);this.horizonGroup=null;
   // Distant water is obscured by the flight view; avoid rebuilding its large
   // horizon mesh on every chunk crossing. Local water remains unchanged.
-  if(!flying&&w.id==="outside"&&w.waterModel){const {x0,z0,x1,z1}=win,far=waterMeshData(x0-12,z0-12,x1+12,z1+12,w.waterModel,()=>-1,1,{layer:"ordinary",horizon:{x0,z0,x1,z1}});if(far.indices.length){const root=new this.T.Group(),mesh=new this.T.Mesh(createSurfaceGeometry(this.T,far),this.surface.water);mesh.userData.ownedGeometry=true;root.add(mesh);this.terrainRoot.add(root);this.horizonGroup=root;}}
+  if(!this.mobile&&!flying&&w.id==="outside"&&w.waterModel){const {x0,z0,x1,z1}=win,far=waterMeshData(x0-12,z0-12,x1+12,z1+12,w.waterModel,()=>-1,1,{layer:"ordinary",horizon:{x0,z0,x1,z1}});if(far.indices.length){const root=new this.T.Group(),mesh=new this.T.Mesh(createSurfaceGeometry(this.T,far),this.surface.water);mesh.userData.ownedGeometry=true;root.add(mesh);this.terrainRoot.add(root);this.horizonGroup=root;}}
   this.renderer.shadowMap.needsUpdate=true;
  }
  }
@@ -212,7 +215,7 @@ export class ThreeWorld{
  shopSign(label,x,y,z,width,height,freestanding=false,frame=null,worldSign=false){const T=this.T;const cacheKey=(worldSign?"world:":"shop:")+label;let material=this.signMaterials.get(cacheKey);if(!material){const canvas=worldSign?paintWorldSign(document.createElement("canvas"),label):paintSign(document.createElement("canvas"),label),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(cacheKey,material);}const add=frame?rotatedAdder((...args)=>this.add(...args),frame):(...args)=>this.add(...args);add("box",0x765337,x,y,z,width+.08,height+.08,.10);const face=new T.Mesh(this.signGeometry,material);const q=frame?frame.toWorld(x,z+.052):[x,z+.052];face.position.set(q[0],y,q[1]);if(frame)face.rotation.y=-frame.r*Math.PI/2;face.scale.set(width,height,1);this.signRoot.add(face);if(worldSign){const back=new T.Mesh(this.signGeometry,material),q=frame?frame.toWorld(x,z-.052):[x,z-.052];back.position.set(q[0],y,q[1]);back.rotation.y=Math.PI-(frame?.r??0)*Math.PI/2;back.scale.set(width,height,1);this.signRoot.add(back);}if(freestanding){for(const s of [-1,1])this.add("box",0x765337,x+s*width*.40,y-.38,z,.075,.76,.075);const back=new T.Mesh(this.signGeometry,material);back.position.set(x,y,z-.052);back.rotation.y=Math.PI;back.scale.set(width,height,1);this.signRoot.add(back);}}
  buildTiles(w,p,now,mode){
   this.signRoot.clear();
-  const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:mode==="top"?21:23,room=interiorStyle(w);
+  const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:this.mobile?12:mode==="top"?21:23,room=interiorStyle(w);
   // A bounded local visual window, never an atlas-sized scene.
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
@@ -343,7 +346,7 @@ export class ThreeWorld{
   this.show();if(width<=0||height<=0)return;
   const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0);
   if(observeFrame(this.frameStats,time,quality)||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";}const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
-  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
+  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
   this.terrain(w,Math.floor(px),Math.floor(pz),r,this.cachedTerrainStamp,flying);
  if(w.customMineFloor)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=mode!=="top"&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
@@ -354,7 +357,7 @@ export class ThreeWorld{
   else camera.aspect=aspect;
   camera.updateProjectionMatrix();camera.position.set(...pose.position);
   if(mode==="third"){const a=new T.Vector3(px,py+.85,pz),b=camera.position.clone();for(let i=1;i<=15;i++){const q=i/15,v=a.clone().lerp(b,q),tile=this.tile(w,Math.floor(v.x),Math.floor(v.z));if(v.y<this.height(w,v.x,v.z)+.45||TERRAIN[tile]?.solid&&tile!=="W"&&v.y<this.height(w,v.x,v.z)+1.5){camera.position.copy(a.clone().lerp(b,Math.max(.16,(i-1)/15)));break;}}}
-  camera.lookAt(...pose.target);this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):mode==="top"?42:25;
+  camera.lookAt(...pose.target);this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.customMineFloor?.70:1.05;this.sun.color.set(outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}

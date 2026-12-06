@@ -114,6 +114,7 @@ document.getElementById("options-dialog").addEventListener("close", () => {
 });
 document.getElementById("exit-game").addEventListener("click", () => game.leave());
 document.getElementById("retry-game").addEventListener("click", () => game.enter());
+document.getElementById("rpg-loading-exit").addEventListener("click",()=>{if(!game.entering)void game.leave();});
 document.getElementById("changelog-button").addEventListener("click", () => openDialog("changelog-dialog"));
 document.getElementById("options-button").addEventListener("click", () => openDialog("options-dialog"));
 document.querySelectorAll("[data-close]").forEach(button => {
@@ -143,4 +144,4 @@ for(const b of document.querySelectorAll("[data-rpg-feedback]"))b.addEventListen
 applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();
-if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}
+try{if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}}catch{}

@@ -27,7 +27,7 @@ export class MobileControls{
   document.getElementById("mobile-camera").onclick=()=>this.act(()=>{this.release("look");game.renderer.cycleMode();});
   const sprint=document.getElementById("mobile-sprint");sprint.onclick=()=>this.act(()=>{this.sprint=!this.sprint;sprint.setAttribute("aria-pressed",String(this.sprint));});
   document.getElementById("mobile-food").onclick=()=>this.act(()=>game.quickEat());
-  this.rotate.addEventListener("cancel",e=>e.preventDefault());
+  this.rotate?.addEventListener("cancel",e=>e.preventDefault());
   document.getElementById("rpg-rotate-exit").onclick=()=>{this.rotate.close();void game.leave().finally(()=>this.sync());};
   for(const [kind,el] of Object.entries(this.sticks)){
    el.addEventListener("pointerdown",e=>this.down(e,kind,el));
@@ -36,7 +36,7 @@ export class MobileControls{
   }
   // Canvas gestures also work: left side moves, right side looks. Controls
   // never take over mouse or developer-editor pointers.
-  game.canvas.addEventListener("pointerdown",e=>{if(!this.isTouch(e))return;const r=game.canvas.getBoundingClientRect();this.down(e,touchControlAt(e.clientX,r.left,r.width,game.renderer.mode==="classic"),game.canvas);});
+  game.canvas.addEventListener("pointerdown",e=>{if(!this.isTouch(e))return;const r=game.canvas.getBoundingClientRect();this.down(e,touchControlAt(e.clientX,r.left,r.width,!game.renderer.cameraAvailable),game.canvas);});
   game.canvas.addEventListener("pointermove",e=>this.move(e));
   for(const event of ["pointerup","pointercancel","lostpointercapture"])game.canvas.addEventListener(event,e=>this.end(e));
   game.canvas.addEventListener("contextmenu",e=>{if(this.touch&&!game.developer?.active)e.preventDefault();});
@@ -44,7 +44,7 @@ export class MobileControls{
   window.addEventListener("resize",()=>this.sync());document.addEventListener("fullscreenchange",()=>this.sync());
   window.addEventListener("blur",()=>this.stop());document.addEventListener("visibilitychange",()=>{this.stop();game.lastTime=performance.now();});this.sync();
  }
- get touch(){return this.media.matches||this.hasTouched;}
+ get touch(){return this.media.matches||this.hasTouched||((navigator.maxTouchPoints??0)>0&&!matchMedia("(any-pointer: fine)").matches);}
  // Portrait and landscape both support gameplay; unsupported fullscreen
  // and orientation APIs are not reasons to block access.
  get blocked(){return false;}
@@ -54,14 +54,14 @@ export class MobileControls{
  sync(){
   document.body.classList.toggle("touch-rpg",this.touch);
   if(!this.touch)this.setMenu(false);
-  if(this.rotate.open)this.rotate.close();
+  if(this.rotate?.open)this.rotate.close();
   this.syncGameplay();
  }
  syncGameplay(){
   const g=this.game,visible=!!(this.touch&&g.active&&!g.developer?.active&&!g.developer?.busy);
   g.screen.classList.toggle("touch-gameplay",visible);
-  g.screen.classList.toggle("touch-classic",g.renderer.mode==="classic");
-  if(!visible||g.paused())this.stop();
+  g.screen.classList.toggle("touch-classic",!g.renderer.cameraAvailable);
+  if(!visible||g.paused()){if(this.pointers.move||this.pointers.look||this.sprint||this.keys.size)this.stop();}else if(!g.renderer.cameraAvailable&&this.pointers.look)this.release("look");
  }
  async requestLandscape(){
   if(!this.touch)return;
@@ -75,7 +75,7 @@ export class MobileControls{
  down(e,kind,target){
   if(!this.isTouch(e)||this.game.developer?.active||this.game.developer?.busy)return;
   if(!this.hasTouched){this.hasTouched=true;this.sync();}
-  if(!this.enabled()||this.pointers[kind]!==null||kind==="look"&&this.game.renderer.mode==="classic")return;
+  if(!this.enabled()||this.pointers[kind]!==null||kind==="look"&&!this.game.renderer.cameraAvailable)return;
   e.preventDefault();const r=target.getBoundingClientRect(),dedicated=target===this.sticks[kind];
   this.pointers[kind]={id:e.pointerId,target,x:dedicated?r.left+r.width/2:e.clientX,y:dedicated?r.top+r.height/2:e.clientY,radius:dedicated?Math.max(24,r.width*.40):42};
   try{target.setPointerCapture(e.pointerId);}catch{}
@@ -97,7 +97,7 @@ export class MobileControls{
  release(kind){
   const p=this.pointers[kind];this.pointers[kind]=null;this.axes[kind]={x:0,y:0};
   if(kind==="move")this.keys.clear();
-  this.sticks[kind].querySelector("span").style.transform="translate(-50%,-50%)";
+  const knob=this.sticks[kind]?.querySelector("span");if(knob)knob.style.transform="translate(-50%,-50%)";
   if(p){try{if(p.target.hasPointerCapture(p.id))p.target.releasePointerCapture(p.id);}catch{}}
  }
  stop(){this.sprint=false;document.getElementById("mobile-sprint")?.setAttribute("aria-pressed","false");this.release("move");this.release("look");}

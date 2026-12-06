@@ -167,3 +167,7 @@ body.touch-rpg .game-screen.touch-gameplay .game-bottom .inventory-slot{touch-ac
  body.touch-rpg .game-screen.touch-gameplay .mobile-action-controls button{min-height:36px}
  body.touch-rpg .game-screen.touch-gameplay .game-bottom{width:min(78vw,650px)}
 }
+
+/* Mobile viewport fallback for browsers without dynamic viewport units. */
+body.touch-rpg .game-screen{height:100vh;height:100dvh}
+body.touch-rpg .game-loading{max-width:calc(100vw - 24px);overflow-wrap:anywhere;z-index:30}

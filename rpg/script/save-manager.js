@@ -45,7 +45,7 @@ export class SaveManager{
     await auth.authStateReady();
     this.auth=auth;this.db=db;this.sdk=sdk;this.uid=auth.currentUser?.uid??null;this.emulator=usingLocalFirebaseEmulators;this.deathDebitAllowed=deathDebitEnabled(this.uid,location.origin,isLocalPreview()?getLocalFirebaseMode():null,this.emulator);
     let record;
-    const requested=sessionStorage.getItem(TEST_MODE_KEY);
+    let requested=null;try{requested=sessionStorage.getItem(TEST_MODE_KEY);}catch{}
     this.testMode=Boolean(requested);
     if(this.testMode){
       if(!this.uid||requested!==this.uid||!await verifyStaff()){sessionStorage.removeItem(TEST_MODE_KEY);throw Error("Admin test access expired; select Play again.");}

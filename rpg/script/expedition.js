@@ -148,9 +148,8 @@ export class ExpeditionWindow{
   installTerrainWater(w);
   clearGroveBorderTrees(w);
   pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
-  // Assess the four reported regions once, not every animation frame.
-  this.refreshEscapeLadders(true);
-  pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
+  // Plan escape routes once after the published terrain edits have loaded.
+  // The game startup refreshes them before the first gameplay frame.
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a)return false;if(p.devEditing)return true;if(a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
   // Original objects remain saved in their existing coordinate space. Generated

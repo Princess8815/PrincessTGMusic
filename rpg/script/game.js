@@ -21,6 +21,7 @@ import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js";
 import {QuestLog} from "./quest-log.js";
 import {MobileControls} from "./mobile-controls.js";
+import {DesktopMouse} from "./desktop-mouse.js";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
 import {wateringCanSource} from "./watering-can-art.js";
 import {Guides} from "./guides.js";
@@ -129,14 +130,14 @@ export class VillageGame {
     document.getElementById("quick-food").addEventListener("click",()=>{if(this.active&&this.world&&!this.paused())this.quickEat();});
     window.addEventListener("blur",()=>this.clearKeys());
     document.addEventListener("visibilitychange",()=>this.clearKeys());
-    this.mobile=new MobileControls(this);this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);
+    this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);
   }
   clearKeys() { this.keys.clear();this.heldKeys.clear();this.mobile?.stop(); }
   renderBindings(){
     const k=this.controls.keys,label=id=>keyLabel(k[id]);
     for(const [id,name,action] of [["open-inventory","Inventory","inventory"],["open-skills","Skills","skills"],["open-map","Map","map"],["open-production","Craft","craft"],["close-inventory","Close","inventory"],["close-skills","Close","skills"],["close-map","Close","map"],["close-messages","Close","messages"]])document.getElementById(id).textContent=name+" ("+label(action)+")";
     const messages=document.getElementById("open-messages");if(messages.firstChild)messages.firstChild.textContent="Messages ("+label("messages")+") ";
-    document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move",label("interact")+" interact/fight",label("tool")+" tool",label("eat")+" quick eat",label("use")+" use selected item",label("jump")+" jump",label("sprint")+" sprint",label("recover")+" recover"].join(" · ");
+    document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move","Left click ("+label("interact")+") interact/fight",label("tool")+" tool",label("eat")+" quick eat","Right click ("+label("use")+") use selected item",label("jump")+" jump",label("sprint")+" sprint",label("recover")+" recover"].join(" · ");
     document.getElementById("rpg-jump").textContent="Jump ("+label("jump")+")";document.getElementById("rpg-recover").textContent="Recover ("+label("recover")+")";document.querySelector("#tool-slot .slot-number").textContent=label("tool");this.inventory?.render();this.renderFood();
   }
   renderFood(){const button=document.getElementById("quick-food");if(!button)return;const id=this.player?.quickFood,item=id&&this.world?.items[id],count=item?this.inventory.count(id):0,text=(item?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";if(button.textContent!==text)button.textContent=text;button.title=item?item.name+" · heal "+item.heal+" HP":"Right-click or hold food in inventory to assign";const mobile=document.getElementById("mobile-food");if(mobile){const label=item?"Food · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}}
@@ -150,17 +151,21 @@ export class VillageGame {
     if(this.entering||(this.active&&this.world)) return;
     this.entering=true;
     this.saveOptions.hidden=true;
-    this.active=true;this.mobile.sync();void this.mobile.requestLandscape();
+    this.active=true;
     document.querySelector(".home").hidden=true;
     document.querySelector(".village").hidden=true;
     this.screen.hidden=false;document.body.classList.add("in-game");
     this.clearKeys();this.loading.hidden=false;this.retry.hidden=true;this.loadingMessage.textContent="Loading village…";
     try {
+      this.mobile.sync();
+      // Allow the loading screen to paint before world construction.
+      await new Promise(resolve=>setTimeout(resolve,0));
       if(!this.world) {
         this.loadPromise??=loadWorld();
         const [world,dialogues]=await Promise.all([this.loadPromise,this.dialogueDefinitions]);
         this.dialogues=dialogues;
         if(!this.world) {
+          this.loadingMessage.textContent="Loading character save…";
           this.saves=new SaveManager(this);
           const saved=await this.saves.load();
           if(!this.active){this.saves.dispose();return;}
@@ -180,7 +185,8 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
-          prepareWorldAssets(world);this.expedition.attach(this.player);this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
+          prepareWorldAssets(world);this.expedition.attach(this.player);this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -188,13 +194,13 @@ export class VillageGame {
       this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
       this.saveOptions.hidden=false;this.saves.start();this.adminTest.refresh();
       this.loading.hidden=true;this.canvas.focus();if(!this.player.character.name)this.wardrobe.open(true);
-      this.notify(this.player.mapId==="outside"?"North: your farm. South: shops. West: mines.":"Press E at the doorway to leave "+this.scene.name+".");
+      this.notify(this.player.mapId==="outside"?"North: your farm. South: shops. West: mines.":"Interact at the doorway to leave "+this.scene.name+".");
       this.lastTime=performance.now();
       if(this.frame===null) this.frame=requestAnimationFrame(time=>this.tick(time));
     } catch(error) {
       this.loadPromise=null;this.saves?.dispose();this.world=null;
       console.error("Could not load RPG map or save",error);
-      if(this.active) {this.loadingMessage.textContent="Could not load village or saved progress. Try again.";this.retry.hidden=false;}
+      if(this.active) {this.loadingMessage.textContent="Could not load RPG: "+String(error?.message??error).slice(0,220)+". Retry when connected.";this.retry.hidden=false;}
     }finally{this.entering=false;}
   }
   async leave() {
@@ -213,7 +219,7 @@ export class VillageGame {
       finally{this.leaving=false;exit.disabled=false;}
     }
     this.saveOptions.hidden=true;
-    this.active=false;this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
+    this.active=false;this.desktopMouse.release();this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
@@ -295,7 +301,7 @@ export class VillageGame {
     if(action){event.preventDefault();if(event.repeat)return;
       if(action==="recover")this.recoverTerrain(false);else if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.interact();else if(action==="target")this.combat.cycleTarget();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
     }
-    if(key==="escape"){event.preventDefault();this.leave();}
+    if(key==="escape"){event.preventDefault();if(this.desktopMouse?.escape())return;this.leave();}
   }
   notify(text,warning=false) {
     if(typeof text!=="string"||!text)return;
@@ -457,7 +463,7 @@ export class VillageGame {
     if(!this.active||!this.world) return;
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);
-    this.mobile.update(dt);
+    this.desktopMouse.update();this.mobile.update(dt);
     if(this.developer?.active||this.developer?.busy){if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
@@ -525,11 +531,13 @@ export class VillageGame {
     updateConstructionPanel(document.getElementById("rpg-construction-remaining"),nearbyConstructionReadout(this));
     const preview=this.player.furniturePreview,notice=document.getElementById("rpg-furniture-hint");if(notice){notice.hidden=!preview;const l=this.gamepad.active?this.gamepad.labels():null,msg=preview?(preview.valid?"Place ":"Blocked: ")+preview.name+" · "+(l?l.lt+"/"+l.x:keyLabel(this.controls.keys.use)+"/"+keyLabel(this.controls.keys.tool))+" place / rotate":"";if(notice.textContent!==msg)notice.textContent=msg;}
     const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent="E · "+(ladderDescending(scene,this.player,escapeLadder)?"Climb down mine ladder":escapeLadder.label??"Climb escape ladder");}
+    const interactKey=this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":"Left click";
+    if(this.prompt.textContent.startsWith("E · "))this.prompt.textContent=interactKey+this.prompt.textContent.slice(1);
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal)&&!escapeLadder);
-    updateActionIndicator(document.getElementById("mobile-interact"),action,this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact));
+    updateActionIndicator(document.getElementById("mobile-interact"),action,interactKey);
     if(escapeLadder&&!this.paused()){
       this.prompt.hidden=false;
-      this.prompt.textContent=(this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":keyLabel(this.controls.keys.interact))+" · "+(ladderDescending(scene,this.player,escapeLadder)?"Climb down mine ladder":escapeLadder.label??"Climb escape ladder");
+      this.prompt.textContent=(interactKey)+" · "+(ladderDescending(scene,this.player,escapeLadder)?"Climb down mine ladder":escapeLadder.label??"Climb escape ladder");
     }else this.prompt.hidden=true;
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;
