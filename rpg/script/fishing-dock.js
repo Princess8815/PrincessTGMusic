@@ -7,14 +7,14 @@ const rawTile=(w,x,z)=>w.streamGroundTile?.(x,z)??w.visualTile?.(x,z)??w.tiles?.
 export function onFishingDock(w,x,z){return w.id==="outside"&&boxes.some(b=>inside(b,x,z));}
 const cache=new WeakMap();
 export function fishingDockPlan(w,ground){
- let q=cache.get(w);if(q&&q.elevation===w.elevationAt&&q.water===w.waterModel)return q;
+ let q=cache.get(w);if(q&&q.elevation===w.elevationAt&&q.water===w.waterModel&&q.revision===w.terrainRevision)return q;
  let deck=-Infinity;
  for(let z=63.1;z<=69.01;z+=.4)for(let x=9.1;x<15;x+=.4)if(onFishingDock(w,x,z)){
   const water=w.waterModel?.sample(x,z);
   deck=Math.max(deck,ground(x,z)+.065,water?.edge>=0?water.height+.38:-Infinity);
  }
  deck=Math.max(deck,ground(11.5,70)+.04,ground(12.5,70)+.04);
- q={deck,elevation:w.elevationAt,water:w.waterModel};cache.set(w,q);return q;
+ q={deck,elevation:w.elevationAt,water:w.waterModel,revision:w.terrainRevision};cache.set(w,q);return q;
 }
 export function fishingDockSurface(w,x,z,ground){
  if(!onFishingDock(w,x,z))return null;

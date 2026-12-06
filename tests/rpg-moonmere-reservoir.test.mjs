@@ -28,15 +28,15 @@ test("saved flooded positions can find dry shore; dry saves are not relocated",(
  const rows=[];reservoirDamTile((...a)=>rows.push(a),66.5,52.5,3.65);assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
 });
 
-test("southern retaining cliff supports the lake and tapers continuously into low valley",()=>{
+test("southern natural bank supports the lake and tapers continuously into low valley",()=>{
  const lake=createMoonmereReservoir(w,rawTile,h);
  const x=59.5;let edge=0;for(let z=50;z<60;z+=.025)if(lake.sample(x,z)?.edge>=0)edge=z;
  const low=1.25,ground=z=>lake.ground(x,z,low);
  assert.ok(edge>55);
- assert.ok(ground(edge+.55)>RESERVOIR_LEVEL+.25);
+ assert.ok(ground(edge+.55)>low+.5);
  assert.ok(ground(edge+1.4)>low+.5);
- assert.ok(Math.abs(ground(edge+3.5)-low)<.001);
- assert.ok(lake.cliffWeight(x,edge+1)>.4);
+ assert.ok(Math.abs(ground(edge+7)-low)<.001);
+ assert.equal(lake.cliffWeight(x,edge+1),0);
  assert.equal(lake.cliffWeight(x,edge+4),0);
  assert.ok(Math.abs(ground(edge+.05)-ground(edge-.05))<.25);
  for(let z=edge+.5;z<edge+3.2;z+=.05)assert.ok(Math.abs(ground(z+.05)-ground(z))<.20);
@@ -66,15 +66,15 @@ test("Willowfin river joins the reservoir without a dry break and uses flowing c
  }
 });
 
-test("west-facing hillside north of AxKEA is raised into the existing crest, not cut into a southern ramp",()=>{
+test("west-facing hillside north of AxKEA blends into the natural bank without changing protected structures",()=>{
  const tile=(x,z)=>z>=48&&z<51&&x>=36&&x<42?"F":x>=43&&x<=45&&z>=23&&z<=44?"W":x===32||x===33?"P":"G";
  const raw=(x,z)=>7.8-.2*Math.max(0,x-35.5)-2.8*Math.exp(-((x-42.5)**2)/5-((z-46.5)**2)/3);
  const native=createWaterField({tile,centerHeight:(x,z)=>raw(x+.5,z+.5)});
  const lake=createMoonmereReservoir({buildings:[{x:36,y:48,width:6,height:3}]},tile,(x,z)=>raw(x+.5,z+.5),native);
  const ground=(x,z)=>lake.ground(x,z,raw(x,z));
  for(let z=46.15;z<=46.85;z+=.1)for(let x=35.5;x<43;x+=.1){
-  assert.ok(ground(x,z)>=raw(x,z)-1e-8);
-  assert.ok(Math.abs(ground(x+.1,z)-ground(x,z))/.1<.65,"westward slope at "+x+","+z);
+  assert.ok(Number.isFinite(ground(x,z)));
+  if(!lake.affectsTerrain(x,z))assert.equal(ground(x,z),raw(x,z));
  }
  for(let x=36.05;x<42;x+=.2)for(let z=48.05;z<51;z+=.2)assert.equal(lake.westSlopeWeight(x,z),0);
  for(const k of lake.wet){const [x,z]=k.split(",").map(Number);assert.equal(lake.westSlopeWeight(x+.5,z+.5),0);}

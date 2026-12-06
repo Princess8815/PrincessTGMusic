@@ -60,7 +60,7 @@ test("both northern bridges overlap the intact road and keep the original river 
   const xs=Array.from({length:12},(_,i)=>42+i).filter(x=>w.visualTile(x,z)==="B");
   const first=xs[0],last=xs.at(-1)+1,v=z+.5,rows=[];
   for(const x of xs)bridgeTileModel((...a)=>rows.push(a),w,x,z,raw,ground);
-  const planks=rows.filter(a=>a[0]==="box"&&a[7]===1.005);
+  const planks=rows.filter(a=>a[0]==="box"&&[0xb78b52,0xc59b64].includes(a[1]));
   for(let x=first-1.49;x<last+1.49;x+=.025){
    assert.ok(planks.some(a=>Math.abs(a[2]-x)<=a[5]/2),"missing decking at "+x+","+z);
    assert.ok(slopeAt(walk,x,v).grade<.55);

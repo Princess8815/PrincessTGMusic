@@ -34,7 +34,7 @@ test("membership is enforced on portal transfer and both floors including an exp
  const stairs=w.interiors[m.ids[0]].portals.find(q=>q.target===m.ids[1]);assert.equal(moveThroughPortal(w,p,stairs).id,m.ids[1]);
  p.paidMembership=false;assert.equal(portalMembershipAllowed(w,p,w.interiors[m.ids[1]].portals[0]),false);
  assert.equal(ejectFromPaidArea(w,p),true);assert.equal(p.mapId,"outside");assert.equal(p.x,35.5*48);
- p.paidMembership=true;moveThroughPortal(w,p,entry);assert.equal(moveThroughPortal(w,p,w.interiors[m.ids[0]].portals[0]),w);assert.equal(p.x,83.5*48);assert.equal(p.y,1.5*48);
+ p.paidMembership=true;moveThroughPortal(w,p,entry);assert.equal(moveThroughPortal(w,p,w.interiors[m.ids[0]].portals[0]),w);assert.equal(p.x,(GROVE_MINE_MOUTH.returnX+.5)*48);assert.equal(p.y,(GROVE_MINE_MOUTH.returnY+.5)*48);
 });
 test("mine clearance removes only resources from the approach without altering road or water tiles",()=>{
  const {w}=fixture();w.tiles[1]=w.tiles[1].slice(0,72)+"TGPW"+w.tiles[1].slice(76);
@@ -72,14 +72,14 @@ test("mine ladder terminates at ground height without an oversized staircase or 
 test("mine entrance conforms to the existing cliff without any terrain deformation",()=>{
  const {w,m}=fixture(),p=w.portals[0],mouth=GROVE_MINE_MOUTH;
  assert.equal(p.x,86);assert.equal(p.y,1);assert.equal(isGroveMineEntrance(p),true);
- assert.deepEqual(w.returnPoints[m.ids[0]],{x:83,y:1});
+ assert.deepEqual(w.returnPoints[m.ids[0]],{x:mouth.returnX,y:mouth.returnY});
  const h=(x,z)=>1.8+Math.max(0,x-86)*1.4+.15*Math.abs(z-mouth.z);
  for(let x=80;x<92;x+=.125)for(let z=-1;z<4;z+=.25)
   assert.equal(groveMineRecess(w,x,z,h(x,z),h),h(x,z));
  const rows=[];drawGroveMineEntrance((...a)=>rows.push(a),h);
  assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
- const panels=rows.filter(r=>r[1]===0x191d1a);
- assert.ok(panels.length>20&&panels.every(r=>r[6]<.06&&r[3]-h(r[2],r[4])<.07));
- assert.ok(rows.filter(r=>r[0]==="box").every(r=>r[6]<.14));
+ const panels=rows.filter(r=>r[1]===0x17201d);
+ assert.equal(panels.length,1);assert.ok(panels[0][5]<.1&&panels[0][6]>1.2);
+ const posts=rows.filter(r=>r[1]===0x60442f&&r[6]>1.2);assert.equal(posts.length,2);assert.ok(posts.every(r=>Math.abs(r[2]-mouth.faceX)<.001));
  assert.ok(rows.every(r=>r[2]<=mouth.backX));
 });

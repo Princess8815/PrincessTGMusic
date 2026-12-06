@@ -1,4 +1,5 @@
 import {villageBridgeTile} from "./willowfin-crossing.js";
+import {onFishingDock} from "./fishing-dock.js";
 // Bridge deck is a separate walking surface, never a raised riverbed.
 const cache=new WeakMap(),mix=(a,b,t)=>a+(b-a)*t,clamp=t=>Math.max(0,Math.min(1,t));
 const tile=(w,x,z)=>w.streamGroundTile?.(x,z)??w.visualTile?.(x,z)??w.tiles?.[z]?.[x];
@@ -10,7 +11,7 @@ function plan(w,x,z,raw){
  const state=stateFor(w);
  const key=x+","+z;if(state.plans.has(key))return state.plans.get(key);
  if(state.plans.size>40000)state.plans.clear();
- if(tile(w,x,z)!=="B"){state.plans.set(key,null);return null;}
+ if(tile(w,x,z)!=="B"||onFishingDock(w,x+.5,z+.5)){state.plans.set(key,null);return null;}
  const span=(axis)=>{let a=axis?z:x,b=a;const t=n=>axis?tile(w,x,n):tile(w,n,z);
   for(let i=0;i<128&&t(a-1)==="B";i++)a--;
   for(let i=0;i<128&&t(b+1)==="B";i++)b++;
@@ -56,7 +57,7 @@ function headwaterApproach(w,q,raw,side,ground=raw){
   const dryEnd=[.08,.5,.92].every(f=>{const s=w.waterModel?.sample(...point(end,q.across+f));return !(s?.edge>=0);});
   if(!dryEnd)continue;
   result={edge,end,length,outer,inner,side};
-  if(length>=.75&&[.08,.5,.92].every(f=>Math.abs(ground(...point(end,q.across+f))-inner)/length<=.45))break;
+  if(length>=1.5&&[.08,.5,.92].every(f=>Math.abs(ground(...point(end,q.across+f))-inner)/length<=.45))break;
  }
  if(state.approaches.size>40000)state.approaches.clear();
  state.approaches.set(key,result);return result;
@@ -65,7 +66,7 @@ const approachHeight=(a,u,outer=a.outer)=>mix(a.inner,outer,clamp(Math.abs(u-a.e
 const rampHeight=(a,q,u,v,ground)=>approachHeight(a,u,ground(q.axis?v:a.end,q.axis?a.end:v));
 function approachAt(w,x,z,ground,raw){
  const tx=Math.floor(x),tz=Math.floor(z),state=stateFor(w),key=tx+","+tz;
- if(!dry(tile(w,tx,tz)))return null;
+ if(!dry(tile(w,tx,tz))||onFishingDock(w,x,z))return null;
  let candidates=state.near.get(key);
  if(!candidates){
   candidates=[];

@@ -39,12 +39,12 @@ test("water mesh extends through both bridge ends below its walkable deck",()=>{
  assert.ok(mesh.indices.length>0);
  for(const z of [32.5,33.5,34.5,35.5])assert.ok(mesh.positions.some((x,i)=>i%3===0&&Math.abs(x-44.5)<.001&&Math.abs(mesh.positions[i+2]-z)<.001));
 });
-test("full-width bridge planks have separate timber beams and stone abutments outside the channel",()=>{
+test("bridge deck planks have separate timber beams and piers with full lane coverage",()=>{
  const rows=[];for(let z=33;z<35;z++)for(let x=43;x<46;x++)bridgeTileModel((...a)=>rows.push(a),w,x,z,raw,ground);
- const planks=rows.filter(r=>r[0]==="box"&&r[7]===2.04);
- assert.equal(planks.length,18);assert.ok(planks.every(r=>r[4]===34));
- const abutments=rows.filter(r=>r[1]===0x7f8178);assert.equal(abutments.length,2);
- assert.ok(abutments.every(r=>r[2]+r[5]/2<=43.00001||r[2]-r[5]/2>=45.99999));
+ const planks=rows.filter(r=>r[0]==="box"&&r[7]===1.005);
+ assert.equal(planks.length,24);
+ for(let z=33.5;z<35;z++)for(let x=43.025;x<46;x+=.05)assert.ok(planks.some(r=>Math.abs(r[2]-x)<=r[5]/2&&Math.abs(r[4]-z)<=r[7]/2));
+ assert.ok(rows.some(r=>r[1]===0x755337));assert.ok(rows.some(r=>r[1]===0x65503e));
  assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
 });
 test("local riverbank profile joins the wet shelf without an abrupt step",()=>{

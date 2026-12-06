@@ -74,9 +74,24 @@ function shoreline(w,x,z){
  return total?{distance:d,height:level/total}:null;
 }
 function naturalGroundHeight(world,x,z){
+ const h=naturalBankHeight(world,x,z);
+ if(world.id!=="outside"||world.customMineFloor)return h;
+ const water=world.waterModel?.sample(x,z);
+ if(water?.edge>=0||water?.forcedChannel)return h;
+ // Local repairs for documented dry terrain traps. The shoreline is still
+ // authoritative at water edges; explicit height edits remain authoritative.
+ const delta=terrainDelta(world,x,z),base=(a,b)=>baseGroundHeight(world,a,b)-terrainDelta(world,a,b);
+ let y=h-delta;
+ for(const fill of [fillVillageCrevice,fillNorthFieldsCrevice,fillWestVillageValley,fillWestCottagePocket,fillEastFieldsValley])y=fill(world,x,z,y,base);
+ return y+delta;
+}
+function naturalBankHeight(world,x,z){
  const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);
  const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);
- if(!world.waterModel)return base;
+ if(!world.waterModel){
+  if(world.id==="outside"&&world.riverBedRaw){const bed=world.riverBedRaw(x-.5,z-.5,raw);if(Number.isFinite(bed))return visualElevation(Math.min(raw,bed),true)+terrainDelta(world,x,z);}
+  return base;
+ }
  if(world.customMineFloor)return world.waterModel.bed?.(x,z,base)??base;
  if(world.id!=="outside")return base;
  const s=world.waterModel.sample(x,z);
@@ -85,6 +100,7 @@ function naturalGroundHeight(world,x,z){
  // Use the exact water contour and keep the entire wet area submerged.
  if(s?.edge>=0){
   const rim=s.height-.045,bottom=s.height-Math.max(.12,s.depth);
+  if(s.forcedChannel&&s.bridgeCrossing)return Math.min(base,bottom);
   return Math.min(base,mix(rim,bottom,smooth(clamp(s.edge/(s.headwater?.55:.40),0,1))));
  }
  const q=shoreline(world,x,z);
@@ -210,8 +226,8 @@ const groundCache=new WeakMap();
 export function groundHeight(world,x,z,ignoreExcavation=false){
  const excavation=ignoreExcavation?null:floorHeight(world,x,z);if(excavation!==null)return excavation;
  let q=groundCache.get(world);
- if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles||q.revision!==world.terrainRevision){
-  q={elevation:world.elevationAt,water:world.waterModel,tiles:world.tiles,revision:world.terrainRevision,points:new Map()};groundCache.set(world,q);
+ if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles||q.revision!==world.terrainRevision||q.assetRevision!==world.assetRevision){
+  q={elevation:world.elevationAt,water:world.waterModel,tiles:world.tiles,revision:world.terrainRevision,assetRevision:world.assetRevision,points:new Map()};groundCache.set(world,q);
  }
  const n=GROUND_SUBDIVISIONS,i=Math.floor(x*n),j=Math.floor(z*n),u=x*n-i,v=z*n-j;
  const at=(a,b)=>{const key=a+","+b;if(q.points.has(key))return q.points.get(key);const y=naturalGroundHeight(world,a/n,b/n);if(q.points.size>=160000)q.points.clear();q.points.set(key,y);return y;};
