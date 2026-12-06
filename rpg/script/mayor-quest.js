@@ -1,4 +1,5 @@
 import {payDungeonEntry} from "./dungeon-tutorial.js";
+import {townHallTiles} from "./town-hall-3d.js";
 import {moveThroughPortal} from "./house.js";
 import {beginDungeonRun} from "./dungeon-timing.js";
 import {openPipeLock} from "./pipe-lock.js";
@@ -28,7 +29,7 @@ export function addMayorWorld(w,west,farmHeight){
  for(let j=y;j<y+2;j++){let row=w.tiles[j].split("");for(let i=x;i<x+3;i++)row[i]="F";w.tiles[j]=row.join("");}
  w.portals.push({x:x+1,y:y+2,target:HALL,label:"Enter Town Hall"});
  w.objects.push({id:"townhall-marker",type:"quest-marker",x:x+1,y:y+2});
- const hall=Array.from({length:10},(_,j)=>j===0||j===9?"##########":"#........#");hall[9]="#####D####";
+ const hall=townHallTiles();
  w.interiors[HALL]=scene(HALL,"Willowfin Town Hall",w,hall,[{...MAYOR},{id:"cellar-stairs",type:"cellar-stairs",x:8,y:2}],[{x:5,y:9,target:"outside",label:"Leave Town Hall"},{x:8,y:2,target:CELLAR,label:"Enter cellar"}],{x:5,y:8});
  w.returnPoints[HALL]={x:x+1,y:y+2};
  w.returnPoints[CELLAR]={x:x+1,y:y+2};

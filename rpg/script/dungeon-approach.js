@@ -7,9 +7,19 @@ export function restoreBurrowDiscovery(position,quest){return position?.slimeBur
 export function slimeHoleDistance(portal,x,z){return portal?Math.hypot(x-portal.x-.5,z-portal.y-.5):Infinity;}
 export function slimeHoleOffset(portal,x,z){const r=slimeHoleDistance(portal,x,z);if(r>=.58)return 0;const t=1-r/.58;return -.16*t*t*(3-2*t);}
 export function slimeHoleColor(portal,x,z){const r=slimeHoleDistance(portal,x,z);if(r<.24)return {color:0x211a14,weight:1};if(r<.43)return {color:0x523a27,weight:1};if(r<.68)return {color:0x936b45,weight:Math.min(1,(.68-r)/.18)};return null;}
-export function entranceKind(portal){if(portal?.devPitLadder||portal?.devPitDoor)return null;if(portal?.devShaft||portal?.devShaftExit)return "shaft";const t=String(portal?.target??""),l=String(portal?.label??"");if(t==="slime-dungeon")return "slime";if(t==="hedge-maze")return "mole";if(t==="knight-arena")return "academy";if(/abyssal|dungeon|cellar|burrow|mine|stairs/i.test(t+" "+l))return /stairs|leave|exit|up|down/i.test(l)?"stairs":"cave";return null;}
+export function entranceKind(portal){if(portal?.devPitLadder||portal?.devPitDoor)return null;if(portal?.devShaft||portal?.devShaftExit)return "shaft";const t=String(portal?.target??""),l=String(portal?.label??"");if(t==="rat-cellar")return "trapdoor";if(t==="slime-dungeon")return "slime";if(t==="hedge-maze")return "mole";if(t==="knight-arena")return "academy";if(/abyssal|dungeon|cellar|burrow|mine|stairs/i.test(t+" "+l))return /stairs|leave|exit|up|down/i.test(l)?"stairs":"cave";return null;}
 export function caveModel(add,x,y,z,kind){
  const stone=kind==="slime"?0x6f7760:kind==="mole"?0x7b8175:0x82827b,shade=0x53594e,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
+ if(kind==="trapdoor"){
+  // Closed, walkable wooden hatch with iron hinges and a low ring pull.
+  at("box",0x533922,0,.035,0,.98,.07,.98);
+  for(let i=0;i<6;i++)at("box",i%2?0xa36d40:0xb57e4d,(i-2.5)*.14,.077,0,.132,.028,.84);
+  for(const s of [-1,1]){at("box",0x43484a,s*.29,.103,0,.065,.025,.83);for(const dz of [-.31,0,.31])at("ball",0x9b9c94,s*.29,.119,dz,.038,.024,.038);}
+  for(const dx of [-.28,.28])at("box",0x363d40,dx,.102,-.43,.16,.04,.12);
+  at("box",0x4c5050,0,.103,.28,.17,.022,.18);
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;at("ball",0x9e9c8d,Math.cos(a)*.088,.137,.28+Math.sin(a)*.088,.044,.045,.044);}
+  return;
+ }
  if(kind==="slime")return; // The hole is carved and shaded in the terrain itself.
  if(kind==="stairs"){for(let i=0;i<4;i++)at("box",i%2?stone:shade,0,.035+i*.018,-.32+i*.17,.78,.07,.17);for(const s of [-1,1])at("box",stone,s*.46,.18,0,.12,.36,.83);return;}
  for(const s of [-1,1]){at("rock",stone,s*.55,.38,-.35,.69,.80,.86,s*.4);at("rock",shade,s*.52,.86,-.43,.54,.63,.80,s*.7);at("rock",stone,s*.82,.26,-.60,.55,.55,.75,s);}
