@@ -3,8 +3,9 @@ import {printArtwork,balancedVolumes,splitVolumes} from "../script/cd-print-layo
 for(const name of ["Accidental Songwriter Challenge","Accidental Songwriters Challenge","Around the World","Challenges","Dedication","Fragile","Holidays","Sorrow and Lost","Unrestrained","Untold"])assert.ok(printArtwork(name),name);
 assert.equal(printArtwork("Hope"),null);
 assert.equal(printArtwork("Accidental Songwriters Challenge").file,"accidental-songwriter-challenge.png");
+assert.equal(printArtwork("Accidental Songwriters Challenge").back,"accidental-songwriter-challenge-back.avif");
 assert.equal(printArtwork("Sorrow and Lost").side,"right");
-for(const name of ["Accidental Songwriter Challenge","Around the World","Challenges","Dedication","Fragile","Holidays","Sorrow and Lost","Unrestrained","Untold"]){const art=printArtwork(name);assert.notEqual(art.file,art.back);assert.match(art.back,/-back\.svg$/);}
+for(const name of ["Accidental Songwriter Challenge","Around the World","Challenges","Dedication","Fragile","Holidays","Sorrow and Lost","Unrestrained","Untold"]){const art=printArtwork(name);assert.notEqual(art.file,art.back);assert.match(art.back,/-back\.(?:svg|avif)$/);}
 
 assert.deepEqual(balancedVolumes(25,2),[13,12]);
 assert.deepEqual(balancedVolumes(7,3),[3,2,2]);
