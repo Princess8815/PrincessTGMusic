@@ -5,11 +5,12 @@ export async function createBowling3D(canvas,audio){
  await R.init();
  const width=1.054,length=18.288,radius=.108;
  // Use a regulation-size stable pin base and reduce energy carried by repeated impacts.
- const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ const mobile=globalThis.matchMedia?.("(pointer:coarse)").matches||((globalThis.navigator?.maxTouchPoints||0)>0&&globalThis.innerWidth<=1024);
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:mobile?"low-power":"high-performance"});renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,mobile?1.25:2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x20283a);
  const camera=new THREE.PerspectiveCamera(48,1.5,.05,80);camera.position.set(0,1.55,-3.8);camera.lookAt(0,.48,4.8);
  scene.add(new THREE.HemisphereLight(0xffffff,0x655344,2.1));
- const light=new THREE.DirectionalLight(0xffecd0,2.3);light.position.set(3,7,10);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-4,right:4,top:13,bottom:-13,near:.1,far:40});scene.add(light,light.target);light.target.position.set(0,0,10);
+ const light=new THREE.DirectionalLight(0xffecd0,2.3);light.position.set(3,7,10);light.castShadow=true;light.shadow.mapSize.set(mobile?1024:2048,mobile?1024:2048);Object.assign(light.shadow.camera,{left:-4,right:4,top:13,bottom:-13,near:.1,far:40});scene.add(light,light.target);light.target.position.set(0,0,10);
  const world=new R.World({x:0,y:-9.81,z:0});world.timestep=1/240;world.numSolverIterations=12;
  const events=new R.EventQueue(true),pinHandles=new Set();
  const material=(color,roughness=.45)=>new THREE.MeshStandardMaterial({color,roughness});
