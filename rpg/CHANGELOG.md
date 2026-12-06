@@ -1,5 +1,42 @@
 # Axolotl RPG changelog
 
+## Alpha 2.0.0 · The 3D World Update
+
+### 3D world and exploration
+
+- Rebuilt the overworld, interiors and dungeons with a locally bundled Three.js renderer, terrain-following paths, natural slopes, rock formations, trees, water and waterfalls.
+- Added detailed buildings, signs, lighting, character animation, equipped armor and held items, including first-person hands and tools.
+- First-person is the default perspective; third-person is available. Removed selectable top-down views and retained automatic 2D recovery if WebGL fails.
+- Improved bridges, coastal terrain, mine entrances, terrain recovery and escape ladders. Jumping and sprinting use stamina; swimming is not yet unlocked.
+
+### Controls and mobile gameplay
+
+- Added Xbox and PlayStation controller navigation, camera-relative movement, independent camera aiming, item use and interaction controls.
+- Added independent touchscreen movement and look joysticks, camera switching, jump, sprint, food and item controls. Portrait and landscape layouts are supported.
+- Improved the HUD, minimap, quest markers, interaction indicators, skill guides and inventory navigation.
+- Added adaptive graphics quality, streamed terrain and scenery, and a 30 FPS mobile rendering cap.
+
+### Developer world editor
+
+- Verified staff can edit the shared world in-game with flight, asset previews, rotation, placement, removal and drag painting.
+- Added terrain brushes, fences, walls, gates, doors, signs, flowers, plants, buildings, resources and enemies.
+- Added custom surface mines, excavations, underground rooms and tunnels, ladders, rails, mine carts and lanterns.
+- Added revision-checked world layout publishing and retryable layout connections. Unsaved editor changes are not yet protected across browser refreshes.
+
+### Farming and reliability
+
+- Removed generated paths from the starter farm; the grass brush can repaint eligible dry farmland while protecting buildings, ponds and crops.
+- Improved terrain and object collision, movement recovery, NPC movement, construction previews and furniture visuals.
+- Retained existing character saves and progression. Added staff-only world layout publishing rules and raised the bounded mine-resource save limit to 200.
+- Expanded automated coverage for cameras, controls, terrain, water, assets, caves, farming and save validation.
+
+### Alpha testing notice
+
+- This release remains an alpha. Report gameplay issues using Feedback. WebGL behavior, mobile devices, physical controllers and live save/publish workflows require in-game acceptance testing.
+
+<details>
+<summary>Alpha 1.0.0 · Previous release</summary>
+
 ## Alpha 1.0.0 · Farm Estates, Construction & Combat
 
 Compared with Alpha 0.2.1 on main: 72 commits and 58 changed files before this release-notes update. This changelog focuses on RPG changes.
@@ -47,6 +84,8 @@ Compared with Alpha 0.2.1 on main: 72 commits and 58 changed files before this r
 
 - Axolotl RPG is still in alpha. Some features may be unstable or unfinished, and gameplay balance may change.
 - You may encounter bugs or unexpected behavior. Please use the Feedback button to report any issues you find. Thank you for helping improve the game.
+
+</details>
 
 <details>
 <summary>Alpha 0.2.1 · Previous release</summary>

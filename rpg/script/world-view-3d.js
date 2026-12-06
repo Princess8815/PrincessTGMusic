@@ -38,9 +38,11 @@ import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
 import {TERRAIN} from "./world.js";
 
-export const CAMERA_MODES=["classic","top","third","first"];
+export const DEFAULT_CAMERA_MODE="first";
+export const CAMERA_MODES=["first","third"];
 const MODE_KEY="rpg-camera-mode-v2",THREE_URL=new URL("../vendor/three/three.module.min.js",import.meta.url).href;
-export const PERSPECTIVES=["top","third","first"];
+export const PERSPECTIVES=[...CAMERA_MODES];
+export function normalizeCameraMode(mode){return CAMERA_MODES.includes(mode)?mode:DEFAULT_CAMERA_MODE;}
 export const CAMERA_NAMES={top:"Top-down",third:"Third person",first:"First person",classic:"Classic 2D"};
 export function nextPerspective(mode){return PERSPECTIVES[(PERSPECTIVES.indexOf(mode)+1)%PERSPECTIVES.length];}
 export function cameraFacing(yaw){return Math.abs(Math.sin(yaw))>Math.abs(Math.cos(yaw))?Math.sin(yaw)>0?"right":"left":Math.cos(yaw)>0?"up":"down";}
@@ -58,11 +60,11 @@ export function cameraPose(mode,yaw,pitch,x,y,z,aspect=1){
 }
 export class WorldView extends WorldRenderer{
  constructor(canvas){
-  super(canvas);this.yaw=0;this.pitch=0;this.mode="top";this.generation=0;
-  try{const saved=localStorage.getItem(MODE_KEY);if(CAMERA_MODES.includes(saved))this.mode=saved;}catch{}
+  super(canvas);this.yaw=0;this.pitch=0;this.mode=DEFAULT_CAMERA_MODE;this.generation=0;
+  try{const saved=localStorage.getItem(MODE_KEY);this.mode=normalizeCameraMode(saved);if(saved!==this.mode)localStorage.setItem(MODE_KEY,this.mode);}catch{}
   this.setting=document.getElementById("rpg-camera-mode");this.status=document.getElementById("rpg-camera-status");
   this.cameraButtons=[...document.querySelectorAll("[data-rpg-camera]")];this.hudStatus=document.getElementById("rpg-camera-hud-status");this.crosshair=document.getElementById("rpg-camera-crosshair");
-  this.qualitySetting=document.getElementById("rpg-graphics-quality");this.perfLabel=document.getElementById("rpg-performance");this.quality="auto";try{const q=localStorage.getItem("rpg-graphics-quality");if(["auto","low","balanced","high"].includes(q))this.quality=q;}catch{}this.qualitySetting.value=this.quality;this.qualitySetting.onchange=()=>{this.quality=this.qualitySetting.value;try{localStorage.setItem("rpg-graphics-quality",this.quality);}catch{}};this.setting.value=this.mode;this.setting.onchange=()=>this.setMode(this.setting.value);for(const b of this.cameraButtons)b.onclick=()=>this.setMode(b.dataset.rpgCamera);document.getElementById("rpg-camera-retry").onclick=()=>this.setMode(this.mode==="classic"?"top":this.mode);this.syncCameraUI();
+  this.qualitySetting=document.getElementById("rpg-graphics-quality");this.perfLabel=document.getElementById("rpg-performance");this.quality="auto";try{const q=localStorage.getItem("rpg-graphics-quality");if(["auto","low","balanced","high"].includes(q))this.quality=q;}catch{}this.qualitySetting.value=this.quality;this.qualitySetting.onchange=()=>{this.quality=this.qualitySetting.value;try{localStorage.setItem("rpg-graphics-quality",this.quality);}catch{}};this.setting.value=this.mode;this.setting.onchange=()=>this.setMode(this.setting.value);for(const b of this.cameraButtons)b.onclick=()=>this.setMode(b.dataset.rpgCamera);document.getElementById("rpg-camera-retry").onclick=()=>this.setMode(normalizeCameraMode(this.mode));this.syncCameraUI();
   document.getElementById("rpg-camera-reset").onclick=()=>{this.yaw=this.pitch=0;};
   canvas.addEventListener("pointerdown",e=>{if(this.mode==="classic"||e.pointerType!=="mouse"||e.button!==2)return;e.preventDefault();this.drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{canvas.setPointerCapture(e.pointerId);}catch{}});
   canvas.addEventListener("pointermove",e=>{if(this.drag?.id!==e.pointerId)return;this.yaw+=(e.clientX-this.drag.x)*.006;this.pitch=cameraPitch(this.mode,this.pitch-(e.clientY-this.drag.y)*.005);this.drag.x=e.clientX;this.drag.y=e.clientY;});
