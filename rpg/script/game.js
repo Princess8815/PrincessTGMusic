@@ -180,7 +180,7 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
-          prepareWorldAssets(world);this.expedition.attach(this.player);this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          prepareWorldAssets(world);this.expedition.attach(this.player);this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }

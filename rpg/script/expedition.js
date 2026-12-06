@@ -149,7 +149,7 @@ export class ExpeditionWindow{
   clearGroveBorderTrees(w);
   pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
   // Assess the four reported regions once, not every animation frame.
-  w.escapeLadders=planEscapeLadders(w,(x,z)=>groundHeight(w,x,z),[[42.5,40.5],[43.5,50.5],[66.5,50.5],[86.5,1.5],[-7.5,51.5]]);
+  this.refreshEscapeLadders(true);
   pruneUnsafeTrees(w,(x,z)=>groundHeight(w,x,z));
   w.fenceGround=(x,y)=>boundaryGround(w,x,y);
   w.accessTile=(x,y,p=player)=>{const a=areaAtGlobal(x+.5,y+.5);if(!a)return false;if(p.devEditing)return true;if(a.memberOnly&&!p.paidMembership)return false;const reason=access(a,p);return !reason||reason==="Impassable terrain"||reason==="Future expansion";};
@@ -159,6 +159,7 @@ export class ExpeditionWindow{
   w.assetGeneration={objects:w.objects.map(o=>({...o})),portals:w.portals.map(p=>({...p})),mines:[]};
   this.updateWindow(player);
  }
+ refreshEscapeLadders(force=false){const w=this.world,revision=w.terrainRevision??0;if(!force&&this.ladderRevision===revision)return false;this.ladderRevision=revision;w.escapeLadders=planEscapeLadders(w,(x,z)=>groundHeight(w,x,z),[[42.5,40.5],[26.5,47.5],[43.5,50.5],[66.5,50.5],[86.5,1.5],[-7.5,51.5]]);w.assetRevision=(w.assetRevision??0)+1;return true;}
  fenceAt(x,y){const key=x+","+y;let v=this.fenceCache.get(key);if(v===undefined){v=membershipFence(x,y,{paidMembership:true},this.world)??false;if(this.fenceCache.size>=60000)this.fenceCache.clear();this.fenceCache.set(key,v);}return v==="?"&&!this.player.paidMembership?"!":v||null;}
  baseTile(x,y,ignoreReservoir=false){const tile=this.nativeBaseTile(x,y,ignoreReservoir);if(tile!=="P"||this.world.farmTerrain?.has(farmKey(x,y)))return tile;return this.world.tiles[y]?.[x]!==undefined||cityTile(x,y)||this.world.combatTerrain?.has(farmKey(x,y))?"G":field(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y));}
  nativeBaseTile(x,y,ignoreReservoir=false){

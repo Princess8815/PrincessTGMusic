@@ -388,8 +388,9 @@ export async function readWorldLayout(s){
  try{const snap=await s.sdk.getDocFromServer(s.sdk.doc(s.db,"rpgWorldLayouts","outside"));const d=snap.data();return {revision:d?.revision??0,edits:Array.isArray(d?.edits)?d.edits.slice(0,MAX_WORLD_EDITS):[],available:true};}
  catch(e){console.warn("World layout unavailable; using original assets",e);return {revision:0,edits:[],available:false};}
 }
+export function canReconnectWorldLayout(local,remote){return remote?.available===true&&JSON.stringify(local?.edits??[])===JSON.stringify(remote.edits??[]);}
 export async function publishWorldLayout(s,layout,edits){
- if(!layout.available)throw Error("World layout unavailable. Deploy Firestore rules and reload before publishing.");
+ if(!layout.available)throw Error("World layout unavailable. Deploy Firestore rules and retry the layout connection before publishing.");
  if(edits.length>MAX_WORLD_EDITS)throw Error("World layout edit limit reached.");
  const ref=s.sdk.doc(s.db,"rpgWorldLayouts","outside");
  return s.sdk.runTransaction(s.db,async tx=>{

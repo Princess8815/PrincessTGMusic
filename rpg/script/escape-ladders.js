@@ -55,17 +55,27 @@ export function ladderDestination(w,p,l,occupy,access,height,grade){
 export function escapeLadderProfile(l,height){
  const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=-uz,nz=ux;
  const surface=(t)=>Math.max(...[-.34,0,.34].map(s=>height(l.x+dx*t+nx*s,l.z+dz*t+nz*s)));
- const crest=surface(1)+.16,knots=[];
- // Use a compact upper envelope of the actual slope for every ladder.
- // Both endpoints stay at ground height, never extrapolate into a tower.
- for(let i=0;i<=120;i++){
-  const t=i/120,y=surface(t)+.16;
-  while(knots.length>=2){
-   const a=knots.at(-2),b=knots.at(-1);
-   if((b.y-a.y)/(b.t-a.t)>(y-b.y)/(t-b.t)+1e-8)break;
-   knots.pop();
+ const crest=surface(1)+.16;
+ // Follow the cliff locally instead of spanning an entire concave slope
+ // with a single upper envelope. Short straight rails retain clearance
+ // without creating a long elevated staircase over the grass.
+ const samples=Array.from({length:121},(_,i)=>({t:i/120,y:surface(i/120)+.16}));
+ const knots=[samples[0]];
+ let start=0;
+ while(start<120){
+  let last=start+1;
+  for(let end=start+2;end<=120;end++){
+   if((end-start)*len/120>.60)break;
+   const a=samples[start],b=samples[end];
+   let valid=true;
+   for(let i=start+1;i<end;i++){
+    const y=a.y+(b.y-a.y)*(i-start)/(end-start);
+    if(y<samples[i].y-.035||y>samples[i].y+.075){valid=false;break;}
+   }
+   if(!valid)break;
+   last=end;
   }
-  knots.push({t,y});
+  knots.push(samples[last]);start=last;
  }
  const point=t=>{
   t=Math.max(0,Math.min(1,t));
@@ -76,20 +86,20 @@ export function escapeLadderProfile(l,height){
 }
 export function drawEscapeLadder(add,l,height){
  const {dx,dz,len,nx,nz,foot,top,rise,point,knots}=escapeLadderProfile(l,height);
- const yaw=Math.atan2(dx,dz),ry=Math.atan2(dx,Math.hypot(dz,rise)),rx=Math.atan2(-rise,dz);
+ const yaw=Math.atan2(dx,dz);
  const wood=0x755337,step=0xa98655,metal=0x535752;
- const a=point(0),b=point(1),length=Math.hypot(len,rise),count=Math.max(4,Math.ceil(length/.25));
+ const b=point(1);
  {
   // A ladder fixed to the cliff, not a staircase above the rim.
   for(let i=1;i<knots.length;i++){
    const a=point(knots[i-1].t),b=point(knots[i].t),vx=b.x-a.x,vy=b.y-a.y,vz=b.z-a.z,L=Math.hypot(vx,vy,vz);
    for(const s of [-1,1])add("box",wood,(a.x+b.x)/2+nx*s*.31,(a.y+b.y)/2,(a.z+b.z)/2+nz*s*.31,.11,.13,L+.025,Math.asin(vx/L),0,Math.atan2(-vy,vz));
-   const count=Math.max(1,Math.ceil(L/.25));
-   for(let j=0;j<count;j++){const t=knots[i-1].t+(knots[i].t-knots[i-1].t)*j/count,q=point(t);add("box",step,q.x,q.y+.025,q.z,.72,.085,.13,yaw);}
+   const count=Math.max(1,Math.ceil(L/.25)),pitch=-Math.atan2(vy,Math.hypot(vx,vz));
+   for(let j=0;j<count;j++){const t=knots[i-1].t+(knots[i].t-knots[i-1].t)*j/count,q=point(t);add("box",step,q.x,q.y+.025,q.z,.72,.085,.13,0,0,pitch,yaw);}
   }
   add("box",step,b.x,b.y+.025,b.z,.72,.085,.13,yaw);
   for(const s of [-1,1]){
-   for(const t of [.04,.22,.40,.60,.80,.98]){
+   for(const t of [...new Set([0,...knots.map(k=>k.t),1])]){
     const q=point(t),x=q.x+nx*s*.31,z=q.z+nz*s*.31,g=height(x,z)-.03,h=q.y-g;
     if(h>.04)add("box",metal,x,g+h/2,z,.085,h,.085);
    }

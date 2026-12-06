@@ -65,3 +65,5 @@ test("South Willowfin coastal ladder climbs east from the dry beach slope to saf
  assert.ok(q.rise>3);
  for(let i=0;i<=40;i++){const a=q.point(i/40);assert.ok(a.y>=h(a.x,a.z)+.10-1e-8);}
 });
+
+test("rails follow concave terrain instead of bridging over it",()=>{const l={x:0,z:0,topX:4,topZ:0},h=(x,z)=>x<2?0:(x-2)*2;const q=escapeLadderProfile(l,h);for(let i=0;i<=120;i++){const p=q.point(i/120);assert.ok(p.y>=h(p.x,p.z)+.10);assert.ok(p.y<=h(p.x,p.z)+.26);}const rows=[];drawEscapeLadder((...args)=>rows.push(args),l,h);assert.ok(rows.some(a=>a[1]===0xa98655&&Math.abs(a[10]??0)>.3));});

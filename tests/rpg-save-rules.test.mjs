@@ -59,3 +59,17 @@ test("combined mining harvest construction and inventory autosave stays within e
  await env.clearFirestore();const prior=structuredClone(state);Object.assign(prior.position,{farmEstateVersion:1,farmLand:[],farmTiles:Array.from({length:32},(_,i)=>({x:25+i%16,y:68+Math.floor(i/16),crop:"barley",growth:5,watered:38,dead:false})),staminaShards:{upgrades:2,progress:0},lodestones:["willowfin","northwind"],mineResources:Object.fromEntries(Array.from({length:10},(_,i)=>["mine"+i,{rocks:[],mined:[]}]))});prior.features={construction:{xp:0,buildings:[],furniture:[],stock:{}},livestock:{animals:[],mounted:null,lastDay:39},seedMakers:{}};prior.inventory.unlockedSlots=30;prior.inventory.coins=185;prior.shopPurchases={day:34,barley_seed:30};
  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(prior));});const next=structuredClone(prior);Object.assign(next.position,{x:612.66,y:220.39,mapId:"ore-mine-willowfin-mines-1",elevation:-1,gameMinutes:56760,staminaShards:{upgrades:2,progress:1}});next.position.farmTiles.forEach(p=>Object.assign(p,{crop:null,growth:0,watered:-1}));next.position.mineResources.mine0.mined=Array.from({length:9},(_,i)=>({x:i,y:4,collected:true}));next.features.construction.buildings.push({id:"room",kind:"room",x:9,y:4,used:{plank:0,iron_nails:0,stone:0}});next.features.construction.stock.f16=1;next.inventory.coins=523;next.inventory.slots[0]={id:"barley_seed",quantity:30};next.skills.mining=500;next.stats.stamina=15;next.activeTool="pickaxe";next.shopPurchases.day=39;next.messages[0].text="Mined copper";const ref=doc(env.authenticatedContext(uid).firestore(),path);await assertSucceeds(setDoc(ref,envelope(next)));
 });
+
+test("world layout is publicly readable but only active staff can publish sequential revisions",async()=>{
+ await env.clearFirestore();const path="rpgWorldLayouts/outside";
+ await env.withSecurityRulesDisabled(async ctx=>{for(const [id,role,status] of [["layout-owner","owner","active"],["layout-admin","admin","active"],["layout-user","user","active"],["layout-banned","admin","banned"]])await setDoc(doc(ctx.firestore(),"users/"+id),{role,status});});
+ const db=id=>env.authenticatedContext(id).firestore(),layout=(id,revision)=>({revision,edits:[],updatedAt:serverTimestamp(),updatedBy:id});
+ await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(),path)));
+ await assertFails(setDoc(doc(db("layout-user"),path),layout("layout-user",1)));
+ await assertFails(setDoc(doc(db("layout-banned"),path),layout("layout-banned",1)));
+ await assertSucceeds(setDoc(doc(db("layout-owner"),path),layout("layout-owner",1)));
+ await assertFails(setDoc(doc(db("layout-admin"),path),layout("layout-admin",3)));
+ await assertFails(setDoc(doc(db("layout-admin"),path),layout("layout-owner",2)));
+ await assertSucceeds(setDoc(doc(db("layout-admin"),path),layout("layout-admin",2)));
+ await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(),path)));
+});
