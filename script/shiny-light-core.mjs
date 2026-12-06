@@ -382,7 +382,7 @@ export function progressivePlan(level,milestones=defaultMilestones()){
  if(level>=2&&level<=5)return earlyTutorial(level,milestones);
  for(let variant=0;variant<40;variant++){
   const plan=progressiveCandidate(level,milestones,variant);
-  if(level>=6&&level<=24&&(plan.moves.length<4||plan.moves.filter(a=>a.kind==="move").length<2))continue;
+  if(level>=6&&level<=24&&(plan.moves.length<4||plan.moves.filter(a=>a.kind==="move").length<2||!plan.initial.tiles.some(t=>t.type==="movingMirror")))continue;
   const first=settleLight(plan.initial,initialBoard(plan.initial));
   if(first.won||first.black||first.unstable)continue;
   let result=first,applied=0;
