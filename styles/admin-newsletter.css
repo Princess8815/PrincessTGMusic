@@ -11,7 +11,19 @@
 .newsletter-item-actions {display:flex;gap:8px;flex-wrap:wrap}
 #newsletter-admin .newsletter-item button {padding:8px 12px}
 .newsletter-check {display:flex;align-items:center;gap:10px;cursor:pointer;line-height:1.5}
-#newsletter-admin .newsletter-check input, #add-song-form .newsletter-check input {width:auto;min-width:18px;height:18px}
+/* Override generic admin text-input sizing for every newsletter checkbox. */
+.admin-card .newsletter-check input[type="checkbox"] {
+  box-sizing:border-box;
+  flex:0 0 18px;
+  width:18px;
+  min-width:18px;
+  max-width:18px;
+  height:18px;
+  padding:0;
+  margin:0;
+  accent-color:#c084fc;
+}
+.admin-card .newsletter-check {justify-content:flex-start;align-items:center;gap:10px;width:fit-content;max-width:100%;}
 #newsletter-status {min-height:22px;margin-top:14px;overflow-wrap:anywhere}
 @media(max-width:650px){.newsletter-stats{grid-template-columns:1fr}.newsletter-item{align-items:flex-start;flex-direction:column}}
 

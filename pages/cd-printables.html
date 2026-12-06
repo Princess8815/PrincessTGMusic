@@ -11,6 +11,14 @@
 <p><strong>Duplex · two complete front/back inserts per sheet.</strong> Matching tracklist backs are generated automatically when no custom back exists.</p>
 <label>Optional custom front artwork <input id="front-file" type="file" accept="image/*"></label>
 <label>Optional custom back artwork <input id="back-file" type="file" accept="image/*"></label>
+<fieldset id="volume-settings" hidden>
+<legend>Album volumes</legend>
+<label>Number of volumes <input id="volume-count" type="number" min="1" max="1" value="1" step="1"></label>
+<p id="volume-summary" aria-live="polite"></p>
+<div id="volume-rows"></div>
+<label>Print <select id="volume-print"><option value="all">All volumes</option></select></label>
+<p>Each volume receives its own front and matching tracklist back. Two identical inserts per duplex sheet. Track numbers restart at 01 on each disc.</p>
+</fieldset>
 <label>Printer image resolution <select id="print-resolution"><option value="150">150 DPI · low memory</option><option value="200" selected>200 DPI · balanced</option><option value="300">300 DPI · high detail</option></select></label>
 <p>For printers reporting insufficient memory, choose 150 DPI. Cover dimensions do not change.</p>
 <button id="print" disabled>Print cover sheets</button>

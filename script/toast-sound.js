@@ -21,9 +21,11 @@ function inspect(node){
 export function showToast(message,{silent=false}={}){
  let stack=document.getElementById("ptg-toast-stack");
  if(!stack){stack=document.createElement("div");stack.id="ptg-toast-stack";stack.className="ptg-toast-stack";stack.setAttribute("aria-live","polite");(document.fullscreenElement||document.querySelector(".ac-expanded,.ce-expanded,.pp-expanded,.gt-expanded,.ok-expanded")||document.body).append(stack);}
+ const parent=document.fullscreenElement||document.querySelector(".ac-expanded,.ce-expanded,.pp-expanded,.gt-expanded,.ok-expanded")||document.body;if(stack.parentElement!==parent)parent.append(stack);
  const node=document.createElement("div");node.className="ptg-toast";if(silent)node.dataset.ptgSilent="true";node.textContent=message;stack.append(node);setTimeout(()=>node.remove(),6500);
 }
 if(typeof document!=="undefined"){
+ document.addEventListener("fullscreenchange",()=>{const stack=document.getElementById("ptg-toast-stack");if(stack)(document.fullscreenElement||document.body).append(stack);});
  document.addEventListener("pointerdown",unlock,{passive:true});document.addEventListener("keydown",unlock);
  const start=()=>{
   const observer=new MutationObserver(records=>{for(const r of records){const el=r.target.nodeType===1?r.target:r.target.parentElement;if(el){const toast=el.closest(selector);if(toast)inspect(toast);else if(r.type==="attributes")inspect(el);}for(const node of r.addedNodes)inspect(node);}});

@@ -359,6 +359,7 @@ function init(){
   // Firebase may be slow or blocked. The public menu should still work.
   // Keep account-only links hidden until authentication is verified.
   void attachAccountVisibility(special);
+  void import("./earned-reward-toasts.js").catch(e=>console.warn("Earned reward notifications unavailable",e));
   void import("./site-feedback.js").then(m=>m.attachNotifications(special.profile,special.admin,toggle)).catch(e=>console.warn("Notifications unavailable",e));
 }
 async function attachAccountVisibility(special){

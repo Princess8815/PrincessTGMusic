@@ -34,11 +34,12 @@ const reef=[
  ["pebble","Pebble","#9ce6c8","#ff8b82","scarf"],
  ["nori","Nori","#6860a7","#ffd28b","lantern"],
  ["shelly","Shelly","#f4b77f","#d86e79","shell"],
+ ["bowlotl","Bowlotl","#ffa1c3","#d75190","heart"],
  ["tide","Tide","#f9a8d4","#c4b5fd","star"]
 ];
 const ids=new Set(reef.map(f=>f[0]));
 // Trusted-only rewards cannot be requested by the public discovery function.
-const purchaseOnly=new Set(["tide",...GAME_AXOLOTLS.map(x=>x[0]),...CHESS_AXOLOTLS.map(x=>x[0]),...REEF_REWARDS.map(x=>x[0]),...CHERRY_AXOLOTLS.map(x=>x[0]),...PEACH_AXOLOTLS.map(x=>x[0]),...PEAR_AXOLOTLS.map(x=>x[0]),...ORANGE_AXOLOTLS.map(x=>x[0]),...SHINY_AXOLOTLS.map(x=>x[0])]);
+const purchaseOnly=new Set(["bowlotl","tide",...GAME_AXOLOTLS.map(x=>x[0]),...CHESS_AXOLOTLS.map(x=>x[0]),...REEF_REWARDS.map(x=>x[0]),...CHERRY_AXOLOTLS.map(x=>x[0]),...PEACH_AXOLOTLS.map(x=>x[0]),...PEAR_AXOLOTLS.map(x=>x[0]),...ORANGE_AXOLOTLS.map(x=>x[0]),...SHINY_AXOLOTLS.map(x=>x[0])]);
 const encounterIds=[...ids].filter(id=>!purchaseOnly.has(id));
 const prefix="ptg-reef-pending-v1:";
 const pathFor=uid=>collection(db,"users",uid,"axolotls");

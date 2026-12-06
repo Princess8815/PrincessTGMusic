@@ -39,6 +39,7 @@
   <!-- Dedicated health analytics styles override the older compact summary. -->
   <link rel="stylesheet" href="../styles/profile-health.css">
   <script type="module" src="../script/profile-tabs.js"></script>
+  <script type="module" src="../script/profile-achievements.js"></script>
 
   <link rel="stylesheet" href="./profile.attributes.css">
 </head>
@@ -60,6 +61,7 @@
         <button type="button" id="profile-tab-account" role="tab" aria-controls="profile-panel-account" aria-selected="true" tabindex="0" data-profile-tab="account">Overview</button>
         <button type="button" id="profile-tab-email" role="tab" aria-controls="profile-panel-email" aria-selected="false" tabindex="-1" data-profile-tab="email">Email & Security</button>
         <button type="button" id="profile-tab-playlists" role="tab" aria-controls="profile-panel-playlists" aria-selected="false" tabindex="-1" data-profile-tab="playlists">Playlists</button>
+        <button type="button" id="profile-tab-achievements" role="tab" aria-controls="profile-panel-achievements" aria-selected="false" tabindex="-1" data-profile-tab="achievements">Achievements</button>
         <button type="button" id="profile-tab-collections" role="tab" aria-controls="profile-panel-collections" aria-selected="false" tabindex="-1" data-profile-tab="collections">Collections</button>
         <button type="button" id="profile-tab-health" role="tab" aria-controls="profile-panel-health" aria-selected="false" tabindex="-1" data-profile-tab="health">Health</button>
         <button type="button" id="profile-tab-mail" role="tab" aria-controls="profile-panel-mail" aria-selected="false" tabindex="-1" data-profile-tab="mail">Mail <span id="profile-mail-unread" class="mail-tab-count" hidden></span></button>
@@ -214,6 +216,7 @@
 
       <!-- EMAIL MANAGEMENT -->
 
+      <section class="profile-card profile-panel" id="profile-panel-achievements" role="tabpanel" aria-labelledby="profile-tab-achievements" data-profile-panel="achievements" hidden><h2>Achievements</h2><p id="profile-achievements-status" role="status">Loading achievements…</p><div id="profile-achievements-list"></div></section>
       <section class="profile-card profile-panel" id="profile-panel-collections" role="tabpanel" aria-labelledby="profile-tab-collections" data-profile-panel="collections" hidden>
 
         <h2>Collections</h2>

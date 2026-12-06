@@ -44,3 +44,18 @@ export const membershipFields=names=>({album:names[0],albums:names});
 export function renamedMembership(song,oldName,newName){
   return [...new Map(songAlbums(song).map(name=>albumKey(name)===albumKey(oldName)?newName:name).map(name=>[albumKey(name),name])).values()];
 }
+
+/** Album directory from the same two Firestore sources used by Album Management. */
+export function firestoreAlbumDirectory(names,records){
+  const map=new Map();
+  for(const name of Array.isArray(names)?names:[]){
+    if(typeof name!=="string"||!name.trim())continue;
+    const clean=name.trim();map.set(albumKey(clean),{name:clean});
+  }
+  for(const record of records){
+    if(typeof record?.name!=="string"||!record.name.trim())continue;
+    const name=record.name.trim(),key=albumKey(name);
+    map.set(key,{...map.get(key),...record,name});
+  }
+  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}

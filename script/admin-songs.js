@@ -430,6 +430,7 @@ if (translation.length > 100000) {
       // CREATE NEW SONG OBJECT
       // ====================================
 
+      const queuedForNewsletter = document.getElementById("add-newsletter-queue").checked;
       const audioFields=await songAudio.prepare(title,pageId);
       const newSong = {
         ...audioFields,
@@ -443,7 +444,7 @@ if (translation.length > 100000) {
         lyrics,
         lyricsCollapsed: lyricsCollapsedInput.checked,
 translationCollapsed: translationCollapsedInput.checked,
-        newsletterQueued: document.getElementById("add-newsletter-queue").checked,
+        newsletterQueued: queuedForNewsletter,
         ...(translation ? { translation } : {}),
 
         submittedBy: {
@@ -494,6 +495,7 @@ translationCollapsed: translationCollapsedInput.checked,
       );
 
       invalidateSongCatalog();
+      document.dispatchEvent(new Event("newsletter-queue-changed"));
       form.reset();
 
       submittedByInput.value = getUsername(
@@ -503,7 +505,7 @@ translationCollapsed: translationCollapsedInput.checked,
       previewContainer.hidden = true;
 
       showStatus(
-        "Song saved."
+        queuedForNewsletter ? "Song saved and queued for the next Sunday newsletter. Check Email Campaigns to verify its link." : "Song saved."
       );
 
     } catch (error) {
