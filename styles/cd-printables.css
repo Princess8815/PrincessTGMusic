@@ -59,6 +59,10 @@
 .illustrated .back-tracks{width:65%;flex:1 1 0;min-height:0;background:rgba(255,255,255,.84);padding:2.5mm;border-radius:2mm}
 .illustrated .back-tracks li{margin-bottom:.85mm}
 .illustrated .back-content footer{font-size:2.05mm;max-width:100%;overflow-wrap:anywhere}
-.front-derived .back-art{object-fit:cover;object-position:var(--art-position,50% 35%);transform:scale(1.25);transform-origin:var(--art-position,50% 35%);opacity:1}
-.front-derived.tracks-right .back-tracks{align-self:flex-end}
 .illustrated.wide-tracks .back-tracks{width:100%;align-self:stretch;background:rgba(255,255,255,.88)}
+
+/* Independent reverse art: maintain full image, leave the character visible. */
+.companion-art .back-art{object-fit:cover;opacity:1;transform:none}
+.companion-art .back-tracks{width:58%}
+.companion-art.tracks-right .back-tracks{align-self:flex-end}
+.companion-art.wide-tracks .back-tracks{width:100%;align-self:stretch}

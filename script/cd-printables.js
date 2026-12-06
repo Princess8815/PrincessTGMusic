@@ -142,7 +142,7 @@ function generatedBack(a,front,tracks,volume,artworkLayout=null){
  // Keep the actual artwork as a printable image layer, rather than reading
  // its pixels or exporting a canvas; this works with remote Firebase covers.
  const panel=document.createElement("div");panel.className="generated-back illustrated";
- if(artworkLayout){panel.classList.add("front-derived");panel.style.setProperty("--art-position",artworkLayout.position);panel.classList.toggle("tracks-right",artworkLayout.side==="right");}
+ if(artworkLayout){panel.classList.add("companion-art");panel.classList.toggle("tracks-right",artworkLayout.side==="right");}
  const art=front.cloneNode();art.className="back-art";art.alt="";panel.append(art);
  const content=document.createElement("div");content.className="back-content";
  const heading=document.createElement("header");const label=document.createElement("small");label.textContent="STARLIGHT REBELLION";
@@ -224,21 +224,24 @@ async function render(){
    reverse=await firstArtwork(a.backCoverUrl,a.backImageUrl,a.back);
    if(!reverse&&!a.illustration)reverse=await firstArtwork(...extensions.map(ext=>root+slug+"-back."+ext));
   }
+  const dedicated=layout?await firstArtwork(root+layout.back):null;
   const illustration=a.illustration?await firstArtwork(root+a.illustration):null;
+  if(layout&&!dedicated&&!backOverride&&!reverse)throw Error("Dedicated reverse artwork unavailable. Choose a custom back image.");
   if(v!==renderVersion||!allowed)return;
   const selected=$("volume-print").value;
   const pages=[];
   for(const volume of volumes){
    if(selected!=="all"&&Number(selected)!==volume.number-1)continue;
    const split=volumes.length>1||Boolean(volume.name);
-   const useFinishedBack=reverse&&!split;
+   const useFinishedBack=reverse&&!split&&(!layout||Boolean(backOverride)||Boolean(a.backCoverUrl||a.backImageUrl));
    let back=reverse;
    if(!useFinishedBack){
     if(a.name==="7 Songs in 7 Days"&&tracks.length!==7)throw Error("The seven-song album needs its actual seven tracks assigned in the catalog before printing.");
     // A finished full-album back cannot safely be reused for split discs.
     // Use the dedicated illustration or the front as a fresh background.
-    const art=(backOverride&&reverse)||illustration||first;
-    back=generatedBack(a,art,volume.tracks,volume,art===first?(layout||{position:"50% 35%",side:"left"}):null);
+    const art=(backOverride&&reverse)||dedicated||illustration||reverse||first;
+    if(layout&&art===first)throw Error("Dedicated reverse artwork unavailable. Choose a custom back image.");
+    back=generatedBack(a,art,volume.tracks,volume,art===dedicated?layout:null);
    }
    pages.push({img:volumeFront(first,volume),back:false},{img:back,back:true});
   }

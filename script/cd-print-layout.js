@@ -1,16 +1,15 @@
-// Front artwork used as a photographic background for these printable backs.
-// The layout is specific to each composition; tracklists always come from the catalog.
+// Separate original reverse illustrations; never use the corresponding front as the reverse.
 const key=name=>String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const artwork={
- accidentalsongwriterchallenge:{file:"accidental-songwriter-challenge.png",position:"38% 28%",side:"right"},
- aroundtheworld:{file:"around-the-world.png",position:"50% 25%",side:"left"},
- challenges:{file:"challenges.png",position:"30% 26%",side:"right"},
- dedication:{file:"dedication.png",position:"35% 27%",side:"right"},
- fragile:{file:"fragile.png",position:"50% 23%",side:"left"},
- holidays:{file:"holidays.png",position:"50% 25%",side:"left"},
- sorrowandlost:{file:"sorrow-and-lost.png",position:"29% 24%",side:"right"},
- unrestrained:{file:"unrestrained.png",position:"50% 25%",side:"left"},
- untold:{file:"untold.png",position:"40% 26%",side:"right"}
+ accidentalsongwriterchallenge:{file:"accidental-songwriter-challenge.png",back:"accidental-songwriter-challenge-back.svg",side:"left"},
+ aroundtheworld:{file:"around-the-world.png",back:"around-the-world-back.svg",side:"left"},
+ challenges:{file:"challenges.png",back:"challenges-back.svg",side:"right"},
+ dedication:{file:"dedication.png",back:"dedication-back.svg",side:"left"},
+ fragile:{file:"fragile.png",back:"fragile-back.svg",side:"left"},
+ holidays:{file:"holidays.png",back:"holidays-back.svg",side:"left"},
+ sorrowandlost:{file:"sorrow-and-lost.png",back:"sorrow-and-lost-back.svg",side:"right"},
+ unrestrained:{file:"unrestrained.png",back:"unrestrained-back.svg",side:"left"},
+ untold:{file:"untold.png",back:"untold-back.svg",side:"left"}
 };
 export function printArtwork(name){
  const k=key(name);

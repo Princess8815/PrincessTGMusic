@@ -4,6 +4,8 @@ for(const name of ["Accidental Songwriter Challenge","Accidental Songwriters Cha
 assert.equal(printArtwork("Hope"),null);
 assert.equal(printArtwork("Accidental Songwriters Challenge").file,"accidental-songwriter-challenge.png");
 assert.equal(printArtwork("Sorrow and Lost").side,"right");
+for(const name of ["Accidental Songwriter Challenge","Around the World","Challenges","Dedication","Fragile","Holidays","Sorrow and Lost","Unrestrained","Untold"]){const art=printArtwork(name);assert.notEqual(art.file,art.back);assert.match(art.back,/-back\.svg$/);}
+
 assert.deepEqual(balancedVolumes(25,2),[13,12]);
 assert.deepEqual(balancedVolumes(7,3),[3,2,2]);
 assert.throws(()=>balancedVolumes(2,3));
