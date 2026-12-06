@@ -12,7 +12,7 @@ export const FEATURES=[
  ["combiner","Beam combiner",40],["linked","Linked mirrors",44],["invertedDoor","Inverted door",48],
  ["continuous","Continuous switch",52],["rotatingPortal","Rotating portal",56],["multiDoor","Multi-condition door",60],
  ["movingMirror","Movable mirror",8],["movingTee","Movable T-beam",10],["movingCross","Movable crossbeam",13],
- ["movingOneWay","Movable one-way mirror",32],["movingBarrier","Movable barrier",5],
+ ["movingOneWay","Movable one-way mirror",32],["movingBarrier","Movable barrier",2],
  ["movingChanger","Movable color changer",28],["movingFilter","Movable color filter",38],
  ["movingDampener","Movable dampener",16],["movingAmplifier","Movable amplifier",19]
 ].map(([id,name,level])=>({id,name,level}));
@@ -32,6 +32,8 @@ export function validateMilestones(raw){
  const out=defaultMilestones();
  for(const k of Object.keys(raw)){assert(TYPES.includes(k)&&int(raw[k],1,MAX_LEVEL),"Invalid unlock level.");out[k]=raw[k];}
  for(const k of ["source","fruit","mirror"])assert(out[k]===1,"Source, fruit and mirrors must be available at level 1.");
+ // The movement tutorial is a required campaign milestone, including legacy saved schedules.
+ out.movingBarrier=Math.min(2,out.movingBarrier);
  return out;
 }
 const identifier=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,20}$/.test(x);
@@ -167,7 +169,137 @@ export function applyMove(map,board,action){
 // then only mirror orientations are scrambled. Procedural levels are fallbacks,
 // so staff-authored maps can override any number.
 function rng(seed){let x=seed>>>0;return ()=>{x=(x+0x6d2b79f5)>>>0;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
+// First 250 levels: designed from a verified solution, then scrambled.
+// Keep the existing endless generator beyond the introductory campaign.
+export const PROGRESSION_LEVELS=250;
+export function campaignBand(level){
+ return level<=2?"Tutorial":level<=20?"Basics":level<=50?"Beam routing":level<=90?"Switches and power":level<=140?"Color and branching":level<=190?"Advanced circuits":"Mastery";
+}
+function progressiveCandidate(level,milestones,variant=0){
+ const random=rng(Math.imul(level,0x9e3779b1)^Math.imul(variant,0x85ebca6b));
+ const allowed=t=>milestones[t]<=level;
+ const size=level<=2?5:Math.min(15,Math.max(5,2*(2+Math.floor((level-3)/48))+1,5+Math.floor((level-3)/25)));
+ const w=size,h=size;
+ const flip=random()<.5,flipY=random()<.5,transpose=random()<.5;
+ const at=(x,y)=>{if(flip)x=w-1-x;if(flipY)y=h-1-y;return transpose?x*w+y:y*w+x;};
+ const direction=(a,b)=>[0,1,2,3].find(d=>neighbor(a,d,w,h)===b);
+ const route=[];
+ if(level===1){for(const [x,y] of [[0,2],[1,2],[2,2],[2,1],[2,0]])route.push(at(x,y));}
+ else if(level===2){for(let x=0;x<5;x++)route.push(at(x,2));}
+ else{
+  const rows=2+Math.floor((level-3)/48),startY=Math.floor(random()*(h-(rows-1)*2-1));
+  let x=0,y=startY;route.push(at(x,y));
+  for(let row=0;row<rows;row++){
+   const target=row%2===0?w-1-(w>=7&&random()<.5?1:0):(w>=7&&random()<.5?1:0);
+   while(x!==target){x+=Math.sign(target-x);route.push(at(x,y));}
+   if(row<rows-1){route.push(at(x,++y));route.push(at(x,++y));}
+  }
+ }
+ const routeSet=new Set(route),tiles=[],turns=[],straight=[],moves=[],reserved=new Set(route);
+ const add=(i,type,props={})=>{const t={i,type,...props};tiles.push(t);return t;};
+ add(route[0],"source",{dir:direction(route[0],route[1]),power:3});
+ add(route.at(-1),"fruit");
+ for(let k=1;k<route.length-1;k++){
+  const i=route[k],incoming=direction(route[k-1],i),out=direction(i,route[k+1]);
+  if(incoming!==out){
+   const dir=reflect(incoming,0)===out?0:1;
+   turns.push({tile:add(i,"mirror",{dir}),incoming,out});
+  }else straight.push({i,k,d:incoming});
+ }
+ const used=new Set(tiles.map(t=>t.i)),free=()=>straight.filter(q=>!used.has(q.i));
+ const put=(q,type,props)=>{used.add(q.i);return add(q.i,type,props);};
+ // Every blocking piece occupies the beam in the starting board. Its legal
+ // escape square is outside the intended route, so sliding is not cosmetic.
+ const wanted=level===1?0:level===2?1:level<5?0:Math.min(11,1+Math.floor((level-5)/23));
+ const blockers=[];
+ const pool=[...straight].sort((a,b)=>a.k-b.k);
+ // Seeded shuffle without relying on an inconsistent sort comparator.
+ for(let k=pool.length-1;k>0;k--){const j=Math.floor(random()*(k+1));[pool[k],pool[j]]=[pool[j],pool[k]];}
+ if(allowed("movingBarrier"))for(const q of pool){
+  if(blockers.length>=wanted)break;
+  const sides=[mod(q.d+1),mod(q.d-1)];if(random()<.5)sides.reverse();
+  const side=sides.find(d=>{const j=neighbor(q.i,d,w,h);return j>=0&&!reserved.has(j);});
+  if(side===undefined)continue;
+  const to=neighbor(q.i,side,w,h),axis=side%2?"h":"v";
+  reserved.add(to);used.add(q.i);
+  const tile=add(to,"movingBarrier",{axis});blockers.push({tile,from:q.i,to});
+ }
+ // A late campaign movable mirror must be slid into its corner AND turned.
+ // Reserve its starting square so no other movable or obstacle can occupy it.
+ if(level>=65&&allowed("movingMirror"))for(const turn of turns.filter((_,i)=>i%3===level%3).slice(0,Math.floor(level/80)+1)){
+  const i=turn.tile.i,side=[0,1,2,3].find(d=>{const j=neighbor(i,d,w,h);return j>=0&&!reserved.has(j);});
+  if(side===undefined)continue;
+  turn.start=neighbor(i,side,w,h);reserved.add(turn.start);turn.tile.type="movingMirror";turn.tile.axis=side%2?"h":"v";
+ }
+ // Insert meaningful feature chains in route order. A switch must precede
+ // its door, and power/color values are chosen to make every gate passable.
+ const chain=(specs)=>{
+  if(specs.some(([t])=>!allowed(t)))return false;
+  const q=free();if(q.length<specs.length)return false;
+  for(let i=0;i<specs.length;i++)put(q[i],specs[i][0],specs[i][1]||{});
+  return true;
+ };
+ if(level>=8&&level%3===0)chain([["button",{id:"A"}],["buttonDoor",{id:"A"}]]);
+ if(level>=20&&level%3!==0)chain([["dampener",{power:2}],["amplifier",{power:3}],["lightDoor",{power:4}]]);
+ let color=0;
+ if(level>=30&&level%2===0&&chain([["changer",{color:1}],["changer",{color:2}],["colorDoor",{color:3}]]))color=3;
+ if(level>=55&&level%4===0&&color===3&&chain([["filter",{color:1}],["colorDoor",{color:2}]]))color=2;
+ if(level>=85&&level%5===0)chain([["continuous",{id:"B"}],["multiDoor",{buttons:["B"],color:0,power:1}]]);
+ if(level>=15&&level%4===1&&free().length&&allowed("glassWall"))put(free()[0],"glassWall",{});
+ if(level>=35&&level%5===1&&allowed("portal")){
+  const q=free();for(let k=0;k<q.length-1;k++)if(q[k+1].k===q[k].k+1&&q[k].d===q[k+1].d){
+   const type=level>=100&&level%2===0&&allowed("rotatingPortal")?"rotatingPortal":"portal";
+   put(q[k],type,{id:"P",dir:0});put(q[k+1],type,{id:"P",dir:0});break;
+  }
+ }
+ if(color&&allowed("coloredFruit")){const fruit=tiles.find(t=>t.i===route.at(-1));fruit.type="coloredFruit";fruit.color=color;}
+ // Branch from a straight segment with a clear perpendicular side cell.
+ // Stop both side rays before they can shortcut into a different route row.
+ let branch=null;
+ if(level>=12&&level%3!==1&&allowed("cross")&&allowed("barrier")){
+  for(const q of [...free()].reverse()){
+   const a=neighbor(q.i,mod(q.d+1),w,h),b=neighbor(q.i,mod(q.d-1),w,h);
+   if(a<0||b<0||reserved.has(a)||reserved.has(b))continue;
+   const end=neighbor(a,mod(q.d+1),w,h);
+   if(end>=0&&reserved.has(end))continue;
+   put(q,"cross",{});add(a,"fruit");reserved.add(a);add(b,"barrier");reserved.add(b);
+   if(end>=0){add(end,"barrier");reserved.add(end);}branch=a;break;
+  }
+ }
+ if(level>=10&&free().length>=2)put(free().at(-1),"fruit",{});
+ if(level>=100&&free().length>=3)put(free()[Math.floor(free().length/2)],"fruit",{});
+ // Extra fixed mirrors and barriers introduce false leads in later levels.
+ // Keep all reserved solution and slide squares clear.
+ if(level>=40&&allowed("barrier"))for(let i=0;i<w*h;i++)if(!reserved.has(i)&&random()<Math.min(.30,.06+level/1200)){add(i,"barrier");reserved.add(i);}
+ const positions=route.slice(1),stars=level<=2?[positions[0],positions[1],positions.at(-1)]:[positions[Math.floor(positions.length*.18)],positions[Math.floor(positions.length*.55)],branch??positions.at(-1)];
+ const title=level===1?"Tutorial: Rotate the mirror":level===2?"Tutorial: Slide the barrier":campaignBand(level)+" · "+level;
+ const coin=level%5===0?positions[Math.floor(positions.length*.78)]:null;
+ const solved=validateDesign({title,width:w,height:h,tiles,stars,coin},level,milestones);
+ for(const b of blockers)moves.push({kind:"move",i:b.from,to:b.to});
+ for(const t of turns)if(t.start!==undefined)moves.push({kind:"move",i:t.start,to:t.tile.i});
+ for(const t of turns)moves.push({kind:"rotate",i:t.tile.i});
+ const initial=validateDesign({...solved,tiles:tiles.map(t=>{
+  const b=blockers.find(b=>b.tile===t);if(b)return {...t,i:b.from};
+  const turn=turns.find(x=>x.tile===t);return turn?{...t,i:turn.start??t.i,dir:t.dir^1}:t;
+ })},level,milestones);
+ return {initial,solved,moves,blockers:blockers.length,turns:turns.length};
+}
+export function progressivePlan(level,milestones=defaultMilestones()){
+ assert(int(level,1,PROGRESSION_LEVELS),"Invalid campaign level.");
+ milestones=validateMilestones(milestones);
+ for(let variant=0;variant<20;variant++){
+  const plan=progressiveCandidate(level,milestones,variant);
+  const first=settleLight(plan.initial,initialBoard(plan.initial));
+  if(first.won||first.black||first.unstable)continue;
+  let result=first;
+  try{for(const action of plan.moves){if(result.won)break;result=applyMove(plan.initial,result.board,action);}}catch{continue;}
+  if(result.won&&result.stars.length===3&&!result.black&&!result.unstable&&settleLight(plan.solved,initialBoard(plan.solved)).stars.length===3&&settleLight(plan.solved,initialBoard(plan.solved)).won)return plan;
+ }
+ throw Error("Could not construct campaign level "+level);
+}
+
 export function proceduralDesign(level,milestones=defaultMilestones(),solution=false,allowBranch=true){
+ if(level>=1&&level<=PROGRESSION_LEVELS){const plan=progressivePlan(level,milestones);return solution?plan.solved:plan.initial;}
  assert(int(level,1,MAX_LEVEL),"Invalid level.");
  const random=rng(Math.imul(level,0x9e3779b1)),diff=difficulty(level);
  const size=Math.min(15,Math.max(3,3+Math.floor(Math.log2(level))+(diff==="hard"?2:diff==="super-hard"?4:0)));
