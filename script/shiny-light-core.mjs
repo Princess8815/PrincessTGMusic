@@ -284,9 +284,28 @@ function progressiveCandidate(level,milestones,variant=0){
  })},level,milestones);
  return {initial,solved,moves,blockers:blockers.length,turns:turns.length};
 }
+// Fixed teaching board with a single unmistakable vertical slider.
+export function movementTutorial(milestones=defaultMilestones()){
+ const m=validateMilestones(milestones),raw={title:"Tutorial: Slide the barrier",width:5,height:5,tiles:[{i:10,type:"source",dir:1,power:3},{i:12,type:"movingBarrier",axis:"v"},{i:14,type:"fruit"}],stars:[11,13,14],coin:null};
+ const initial=validateDesign(raw,2,m),solved=validateDesign({...raw,tiles:raw.tiles.map(t=>t.type==="movingBarrier"?{...t,i:7}:t)},2,m);
+ return {initial,solved,moves:[{kind:"move",i:12,to:7}],blockers:1,turns:0};
+}
+export function isMovementTutorial(map){
+ try{
+  const board=initialBoard(map),movable=board.tiles.filter(t=>MOVABLE.has(t.type));
+  if(movable.length!==1||board.tiles.some(t=>ROTATABLE.has(t.type)))return false;
+  const first=settleLight(map,board);if(first.won||first.black||first.unstable)return false;
+  const t=movable[0];
+  for(let to=0;to<map.width*map.height;to++){
+   try{const r=applyMove(map,first.board,{kind:"move",i:t.i,to});if(r.won&&r.stars.length===3&&!r.black&&!r.unstable)return true;}catch{}
+  }
+  return false;
+ }catch{return false;}
+}
 export function progressivePlan(level,milestones=defaultMilestones()){
  assert(int(level,1,PROGRESSION_LEVELS),"Invalid campaign level.");
  milestones=validateMilestones(milestones);
+ if(level===2)return movementTutorial(milestones);
  for(let variant=0;variant<20;variant++){
   const plan=progressiveCandidate(level,milestones,variant);
   const first=settleLight(plan.initial,initialBoard(plan.initial));

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {defaultMilestones,validateMilestones,validateDesign,proceduralDesign,progressivePlan,campaignBand,initialBoard,settleLight,applyMove,slideDestination,difficulty,shinyChance,fruiterChance,BANANA_TROPHY} from "../../../script/shiny-light-core.mjs";
+import {defaultMilestones,validateMilestones,validateDesign,proceduralDesign,progressivePlan,campaignBand,movementTutorial,isMovementTutorial,initialBoard,settleLight,applyMove,slideDestination,difficulty,shinyChance,fruiterChance,BANANA_TROPHY} from "../../../script/shiny-light-core.mjs";
 import {shinyGameAction,shinyEditorAction} from "../shiny-light.mjs";
 const tile=(i,type,more={})=>({i,type,...more});
 const map=(tiles,stars=[1,2,3],coin=null,w=5,h=5)=>validateDesign({title:"test",width:w,height:h,tiles,stars,coin},1000,defaultMilestones(),false);
@@ -132,4 +132,22 @@ test("tutorials isolate rotation and movement, even with legacy unlock config",(
  assert.equal(b.moves.length,1);assert.equal(b.moves[0].kind,"move");assert.equal(b.initial.tiles.filter(t=>t.type==="movingBarrier").length,1);
  assert.equal(b.initial.tiles.some(t=>t.type==="mirror"),false);
  assert.equal(campaignBand(251),"Endless campaign");
+});
+
+test("fixed level 2 teaches movement with a centered barrier",()=>{
+ const p=movementTutorial();assert.equal(p.initial.width,5);assert.equal(p.initial.tiles.find(t=>t.type==="movingBarrier").i,12);
+ assert.equal(p.initial.tiles.find(t=>t.type==="movingBarrier").axis,"v");
+ assert.equal(isMovementTutorial(p.initial),true);assert.equal(isMovementTutorial(proceduralDesign(1)),false);
+ for(const to of [7,17]){const r=applyMove(p.initial,initialBoard(p.initial),{kind:"move",i:12,to});assert.equal(r.won,true);assert.equal(r.stars.length,3);}
+});
+test("old saved level 2 and incompatible official map cannot suppress movement lesson",async()=>{
+ const uid="tutorial-player",root="docs",user="users/"+uid,path=user+"/privateGames/shinyLight",wallet=user+"/wallets/starCoins";
+ const old=proceduralDesign(1),json=x=>({fields:{payload:{stringValue:JSON.stringify(x)}},updateTime:"0"});
+ const docs=new Map([[user,{updateTime:"0",fields:{status:{stringValue:"active"},role:{stringValue:"user"}}}],[wallet,{updateTime:"0",fields:{balance:{integerValue:"55"}}}],["shinyLightLevels/2",json(old)],[path,json({state:{level:2,cleared:1,revision:7,generation:0,totalStars:3,map:old,board:initialBoard(old),won:false,stars:[]}})]]);
+ let n=0;const read=async k=>docs.get(k)||null,commit=async batch=>{n++;for(const w of batch)if(w.update)docs.set(w.update.name.slice(root.length+1),{fields:w.update.fields,updateTime:String(n)});return true;};
+ const call=(kind,i,revision,extra={})=>shinyGameAction({root,uid,read,commit,rng:()=>.99,input:{kind,revision,requestId:"00000000-0000-4000-8000-"+String(i).padStart(12,"0"),...extra}});
+ let r=await call("state",0,0);assert.equal(r.state.revision,8);assert.equal(r.state.cleared,1);assert.equal(r.state.totalStars,3);assert.equal(r.wallet,55);assert.equal(r.state.board.tiles.find(t=>t.type==="movingBarrier").i,12);
+ r=await call("retry",1,8);assert.equal(r.state.board.tiles.find(t=>t.type==="movingBarrier").i,12);
+ r=await call("move",2,9,{i:12,to:7});assert.equal(r.state.won,true);assert.equal(r.state.cleared,2);assert.equal(r.state.totalStars,6);
+ assert.deepEqual(JSON.parse(docs.get("shinyLightLevels/2").fields.payload.stringValue),old);
 });

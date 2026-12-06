@@ -1,6 +1,6 @@
 import {gameCoinAward} from "./game-coin-rewards.mjs";
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
-import {MAX_LEVEL,defaultMilestones,validateMilestones,validateDesign,proceduralDesign,initialBoard,settleLight,applyMove,shinyChance,fruiterChance,BANANA_TROPHY} from "../../script/shiny-light-core.mjs";
+import {MAX_LEVEL,defaultMilestones,validateMilestones,validateDesign,proceduralDesign,isMovementTutorial,initialBoard,settleLight,applyMove,shinyChance,fruiterChance,BANANA_TROPHY} from "../../script/shiny-light-core.mjs";
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const str=stringValue=>({stringValue}),num=n=>({integerValue:String(n)});
 const get=(d,k)=>d?.fields?.[k]?.stringValue;
@@ -16,6 +16,10 @@ async function getMap(read,level){
  const [milestones,official]=await Promise.all([schedule(read),read("shinyLightLevels/"+level)]);
  // A staff schedule change does not silently replace an existing official map.
  // Return an actionable error until staff updates the incompatible design.
+ if(level===2&&official){
+  try{const map=validateDesign(unpack(official),level,milestones);if(isMovementTutorial(map))return map;}catch{}
+  return proceduralDesign(level,milestones);
+ }
  return official?validateDesign(unpack(official),level,milestones):proceduralDesign(level,milestones);
 }
 async function startLevel(read,state,level){
@@ -54,6 +58,13 @@ export async function shinyGameAction({read,commit,root,uid,input,rng=random,clo
    return {levels,unlocked,totalStars:record.state.totalStars};
   }
   if(record&&kind==="state"){
+   // Repair incompatible unfinished level-2 attempts without changing progress or rewards.
+   if(record.state.level===2&&!record.state.won&&(!isMovementTutorial(record.state.map)||!record.state.board?.tiles?.some(t=>t.type.startsWith("moving")))){
+    const state=await startLevel(read,structuredClone(record.state),2);state.revision++;
+    const next={...record,state,lastRequest:null,lastResult:{coins:0,rewards:[],message:"Movement tutorial updated. Slide the marked piece to clear the beam."}};
+    if(!await commit([{verify:root+"/"+user,currentDocument:pre(account)},write(root,path,next,recordDoc)]))continue;
+    return response(state,wallet,next.lastResult);
+   }
    if(Math.max(record.state.cleared||0,record.state.highestEverCleared||0)>=1000&&!record.state.bananaTrophyAwarded){
     const trophy=user+"/trophies/"+BANANA_TROPHY[0],owned=await read(trophy);
     const next={...record,state:{...record.state,bananaTrophyAwarded:true}};
