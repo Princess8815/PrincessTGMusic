@@ -12,9 +12,12 @@ export function grassBrushCell(w,x,z){
  const k=key(x,z);
  if(w.customMineFloor){if(!caveBrushCell(w,x,z))return false;}
  else{
-  const area=w.areaAt?.(x,z);if(w.id!=="outside"||!area||estateArea(area.x,area.y)||w.farmTerrain?.has(k)||w.farmPlots?.[k]||w.combatTerrain?.has(k))return false;
+  const area=w.areaAt?.(x,z),estate=area&&estateArea(area.x,area.y),farmTile=w.farmTerrain?.get(k);
+  // Staff can change shared ground colour on the estate, never the personal
+  // crop state, parcel ownership, farmhouse or pond.
+  if(w.id!=="outside"||!area||w.farmPlots?.[k]||w.combatTerrain?.has(k)||farmTile!==undefined&&(!estate||!["G","P","D","L","@"].includes(farmTile)))return false;
   if((w.buildings??[]).some(b=>x>=b.x&&x<b.x+(b.width??1)&&z>=b.y&&z<b.y+(b.height??1)))return false;
-  if((w.portals??[]).some(p=>p.x===x&&p.y===z))return false;
+  if((w.portals??[]).some(p=>Math.floor(p.x)===x&&Math.floor(p.y)===z))return false;
   if([...w.customMines?.values()??[]].some(m=>{const c=m.wall?.cut??m;return x>=c.x&&x<c.x+c.w&&z>=c.y&&z<c.y+c.h;}))return false;
  }
  const tile=w.streamGroundTile?.(x,z)??w.originalMineTiles?.[z]?.[x]??w.tiles?.[z]?.[x];

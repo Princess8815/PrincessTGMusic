@@ -457,6 +457,7 @@ export class VillageGame {
     if(!this.active||!this.world) return;
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);
+    this.mobile.update(dt);
     if(this.developer?.active||this.developer?.busy){if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}

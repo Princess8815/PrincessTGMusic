@@ -1,2 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {dragDirections} from "../rpg/script/mobile-controls.js";
+import test from "node:test";import assert from "node:assert/strict";import {dragDirections,stickVector,touchControlAt} from "../rpg/script/mobile-controls.js";
 test("drag dead zone and eight directions",()=>{for(const [x,y,expected] of [[0,0,[]],[3,4,[]],[20,0,["d"]],[-20,0,["a"]],[0,-20,["w"]],[0,20,["s"]],[20,20,["d","s"]],[-20,-20,["a","w"]],[20,-20,["d","w"]],[-20,20,["a","s"]]])assert.deepEqual(dragDirections(x,y),expected);});
+
+test("separate touch regions and proportional look axes",()=>{assert.equal(touchControlAt(10,0,400),"move");assert.equal(touchControlAt(390,0,400),"look");assert.equal(touchControlAt(390,0,400,true),"move");assert.deepEqual(stickVector(0,0),{x:0,y:0});assert.deepEqual(stickVector(8,0),{x:0,y:0});assert.deepEqual(stickVector(42,0),{x:1,y:0});assert.deepEqual(stickVector(0,-84),{x:0,y:-1});assert.ok(Math.abs(Math.hypot(...Object.values(stickVector(42,42)))-1)<1e-10);});

@@ -26,10 +26,8 @@ export function relocateFarm(w,x,y){
  for(let b=0;b<24;b++)for(let a=0;a<24;a++)put(a,b,"G");
  for(let b=3;b<6;b++)for(let a=8;a<14;a++)put(a,b,"F");
  for(let b=2;b<6;b++)for(let a=18;a<22;a++)put(a,b,"W");
- for(let b=6;b<24;b++)put(11,b,"P");
- for(let b=0;b<3;b++)put(11,b,"P");
- // A western road around the house keeps north/south travel connected.
- for(let b=2;b<7;b++)put(7,b,"P");for(let a=7;a<=11;a++){put(a,2,"P");put(a,6,"P");}
+ // The starter estate is open grass, including both former approach roads.
+ // Farmhouse and pond remain reserved; the house entrance opens onto grass.
  w.buildings.push({id:"player-house",type:"farmhouse",label:"Your House",x:x+8,y:y+3,width:6,height:3});
  w.houseReturn={x:x+10.5,y:y+6};w.returnPoints.house=w.houseReturn;
  w.portals.push({id:"house-entry",target:"house",...w.houseReturn,label:"Enter house"});

@@ -128,3 +128,42 @@ body.touch-rpg .rpg-map-rail #game-message{width:100%;max-width:none}
 body.touch-rpg .rpg-map-rail #dungeon-loot-panel{width:100%;max-height:25dvh}
 
 .rpg-map-rail .rpg-toast.level-up{color:#ffe6a0;border:1px solid #e9c56a;background:#4d502b;padding:.4rem;border-radius:6px;font-weight:700}
+
+/* Normal mobile gameplay only; desktop and developer editor stay unchanged. */
+.rpg-touch-stick{display:none}
+body.touch-rpg .game-screen.touch-gameplay .rpg-touch-stick{display:block;position:absolute;transform:none;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:clamp(72px,19vh,110px);height:auto;aspect-ratio:1;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 74px);left:max(12px,env(safe-area-inset-left));top:auto;z-index:12;box-sizing:border-box}
+body.touch-rpg .game-screen.touch-gameplay #rpg-look-stick{left:auto;right:max(12px,env(safe-area-inset-right))}
+body.touch-rpg .game-screen.touch-gameplay.touch-classic #rpg-look-stick{display:none}
+.rpg-touch-stick small{position:absolute;bottom:4px;left:0;right:0;text-align:center;font:700 9px system-ui;color:#fff1cf;text-shadow:0 1px 3px #102c30;pointer-events:none}
+body.touch-rpg .game-screen:not(.touch-gameplay) .mobile-action-controls{display:none!important}
+body.touch-rpg .game-screen.touch-gameplay .mobile-action-controls{right:max(8px,env(safe-area-inset-right));bottom:calc(max(6px,env(safe-area-inset-bottom)) + 80px + clamp(72px,19vh,110px));display:flex!important;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:min(46vw,300px);gap:4px}
+body.touch-rpg .game-screen.touch-gameplay .mobile-action-controls button{min-width:52px;min-height:40px;padding:4px 7px;font-size:11px}
+body.touch-rpg .game-screen.touch-gameplay .game-bottom{left:50%;width:min(96vw,690px);bottom:max(4px,env(safe-area-inset-bottom))}
+body.touch-rpg .game-screen.touch-gameplay .rpg-camera-bar{display:none}
+body.touch-rpg .game-screen.touch-gameplay .game-hud-left{max-height:45dvh;overflow:hidden}
+body.touch-rpg .game-screen.touch-gameplay .mobile-menu-toggle{min-height:40px}
+body.touch-rpg .game-screen.touch-gameplay .game-bottom #mobile-interact{min-height:44px;width:auto;align-self:start}
+body.touch-rpg .game-screen.touch-gameplay .game-bottom .inventory-slot{touch-action:manipulation}
+@media(orientation:portrait){
+ body.touch-rpg .game-screen.touch-gameplay .game-hud-left{width:min(42vw,170px);max-height:40dvh}
+ body.touch-rpg .game-screen.touch-gameplay .rpg-map-rail{width:clamp(85px,27vw,140px)}
+ body.touch-rpg .game-screen.touch-gameplay .game-hud{right:calc(clamp(85px,27vw,140px) + 10px)}
+ body.touch-rpg .game-screen.touch-gameplay .game-bottom{width:calc(100% - 12px)}
+ body.touch-rpg .game-screen.touch-gameplay .inventory-bar{grid-template-columns:repeat(5,minmax(0,1fr))}
+ body.touch-rpg .game-screen.touch-gameplay .inventory-bar .inventory-slot{min-height:40px;max-height:48px}
+ body.touch-rpg .game-screen.touch-gameplay .rpg-touch-stick{width:clamp(88px,26vw,126px);bottom:calc(max(5px,env(safe-area-inset-bottom)) + 145px)}
+ body.touch-rpg .game-screen.touch-gameplay .mobile-action-controls{right:8px;left:8px;max-width:none;bottom:calc(max(5px,env(safe-area-inset-bottom)) + 150px + clamp(88px,26vw,126px));justify-content:center}
+ body.touch-rpg .game-screen.touch-gameplay .interaction-prompt{bottom:120px}
+ body.touch-rpg .game-dialog .inventory-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ body.touch-rpg .game-dialog .equipment-layout{grid-template-columns:1fr 1fr}
+ body.touch-rpg .game-dialog .equipment-portrait{display:none}
+ body.touch-rpg .game-dialog .bank-inventory-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ body.touch-rpg .game-dialog .bank-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ body.touch-rpg .game-actions{max-width:calc(100vw - 24px);width:min(72vw,320px)}
+}
+@media(orientation:landscape) and (max-height:400px){
+ body.touch-rpg .game-screen.touch-gameplay .rpg-touch-stick{bottom:60px;width:72px}
+ body.touch-rpg .game-screen.touch-gameplay .mobile-action-controls{bottom:136px;max-width:min(43vw,260px)}
+ body.touch-rpg .game-screen.touch-gameplay .mobile-action-controls button{min-height:36px}
+ body.touch-rpg .game-screen.touch-gameplay .game-bottom{width:min(78vw,650px)}
+}
