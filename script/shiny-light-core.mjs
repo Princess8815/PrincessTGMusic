@@ -211,7 +211,7 @@ function progressiveCandidate(level,milestones,variant=0){
  // Every blocking piece occupies the beam in the starting board. Its legal
  // escape square is outside the intended route, so sliding is not cosmetic.
  const wanted=level===1?0:level===2?1:level<5?0:Math.min(11,1+Math.floor((level-5)/23));
- const blockers=[];
+ const blockers=[],inbound=[],interlocks=[];
  const pool=[...straight].sort((a,b)=>a.k-b.k);
  // Seeded shuffle without relying on an inconsistent sort comparator.
  for(let k=pool.length-1;k>0;k--){const j=Math.floor(random()*(k+1));[pool[k],pool[j]]=[pool[j],pool[k]];}
@@ -222,14 +222,15 @@ function progressiveCandidate(level,milestones,variant=0){
   if(side===undefined)continue;
   const to=neighbor(q.i,side,w,h),axis=side%2?"h":"v";
   reserved.add(to);used.add(q.i);
-  const tile=add(to,"movingBarrier",{axis});blockers.push({tile,from:q.i,to});
+  const type=level>=45&&allowed("movingDampener")&&blockers.length%3===1?"movingDampener":"movingBarrier";
+  const tile=add(to,type,{axis,...(type==="movingDampener"?{power:9}:{})});blockers.push({tile,from:q.i,to});
  }
  // A late campaign movable mirror must be slid into its corner AND turned.
  // Reserve its starting square so no other movable or obstacle can occupy it.
  if(level>=65&&allowed("movingMirror"))for(const turn of turns.filter((_,i)=>i%3===level%3).slice(0,Math.floor(level/80)+1)){
   const i=turn.tile.i,side=[0,1,2,3].find(d=>{const j=neighbor(i,d,w,h);return j>=0&&!reserved.has(j);});
   if(side===undefined)continue;
-  turn.start=neighbor(i,side,w,h);reserved.add(turn.start);turn.tile.type="movingMirror";turn.tile.axis=side%2?"h":"v";
+  turn.start=neighbor(i,side,w,h);reserved.add(turn.start);turn.tile.type=level>=110&&allowed("movingOneWay")&&turn.out===mod(turn.incoming+1)&&random()<.6?"movingOneWay":"movingMirror";if(turn.tile.type==="movingOneWay")turn.tile.dir=turn.incoming;turn.tile.axis=side%2?"h":"v";
  }
  // Insert meaningful feature chains in route order. A switch must precede
  // its door, and power/color values are chosen to make every gate passable.
@@ -268,6 +269,49 @@ function progressiveCandidate(level,milestones,variant=0){
  }
  if(level>=10&&free().length>=2)put(free().at(-1),"fruit",{});
  if(level>=100&&free().length>=3)put(free()[Math.floor(free().length/2)],"fruit",{});
+ // At higher levels essential optical components start outside the beam.
+ // Slide them into their designed positions to activate the power gate,
+ // exact color gate, or banana branch; leaving them off-route cannot win.
+ const movingTypes={amplifier:"movingAmplifier",changer:"movingChanger",filter:"movingFilter",cross:"movingCross"};
+ const thresholds={amplifier:35,changer:55,filter:75,cross:45};
+ for(const t of tiles.slice()){
+  const type=movingTypes[t.type];
+  if(!type||level<thresholds[t.type]||!allowed(type))continue;
+  if(level<100&&inbound.length>=1)continue;
+  const q=straight.find(q=>q.i===t.i);if(!q)continue;
+  const dirs=[mod(q.d+1),mod(q.d-1)];if(random()<.5)dirs.reverse();
+  let side=dirs.find(d=>{const j=neighbor(t.i,d,w,h);return j>=0&&!reserved.has(j);});
+  if(side===undefined)continue;
+  let from=neighbor(t.i,side,w,h);
+  // A movable glass wall can obstruct the slide without blocking light.
+  // Clear it first, then slide the optical component through its old square.
+  if(level>=125&&allowed("movingGlassWall")&&interlocks.length<Math.floor(level/100)){
+   for(const d of dirs){
+    const mid=neighbor(t.i,d,w,h),far=mid<0?-1:neighbor(mid,d,w,h);
+    if(mid<0||far<0||reserved.has(mid)||reserved.has(far))continue;
+    const escape=[mod(d+1),mod(d-1)].map(k=>neighbor(mid,k,w,h)).find(j=>j>=0&&!reserved.has(j));
+    if(escape===undefined||escape===far)continue;
+    const glass=add(escape,"movingGlassWall",{axis:d%2?"v":"h"});
+    reserved.add(mid);reserved.add(far);reserved.add(escape);
+    interlocks.push({tile:glass,from:mid,to:escape});side=d;from=far;break;
+   }
+  }
+  reserved.add(from);t.type=type;t.axis=side%2?"h":"v";inbound.push({tile:t,from,to:t.i});
+ }
+ // A movable T splitter replaces an elbow and lights a separate banana on
+ // the opposite branch. Its initial position is outside that elbow.
+ if(level>=90&&allowed("movingTee")&&allowed("barrier")&&level%3===0){
+  for(const turn of turns){
+   if(turn.start!==undefined)continue;
+   const t=turn.tile,branchDir=mod(turn.out+2),a=neighbor(t.i,branchDir,w,h),end=a<0?-1:neighbor(a,branchDir,w,h);
+   if(a<0||reserved.has(a)||end>=0&&reserved.has(end))continue;
+   const startDir=turn.incoming,from=neighbor(t.i,startDir,w,h);
+   if(from<0||reserved.has(from)||from===a||from===end)continue;
+   t.type="movingTee";t.axis=startDir%2?"h":"v";turn.splitter=true;reserved.add(from);reserved.add(a);add(a,"fruit");
+   if(end>=0){reserved.add(end);add(end,"barrier");}
+   inbound.push({tile:t,from,to:t.i});break;
+  }
+ }
  // Extra fixed barriers constrain movement and false routes in later levels.
  // Keep all reserved solution and slide squares clear.
  if(level>=40&&allowed("barrier"))for(let i=0;i<w*h;i++)if(!reserved.has(i)&&random()<Math.min(.30,.06+level/1200)){add(i,"barrier");reserved.add(i);}
@@ -275,12 +319,12 @@ function progressiveCandidate(level,milestones,variant=0){
  const title=level===1?"Tutorial: Rotate the mirror":level===2?"Tutorial: Slide the barrier":campaignBand(level)+" · "+level;
  const coin=level%5===0?positions[Math.floor(positions.length*.78)]:null;
  const solved=validateDesign({title,width:w,height:h,tiles,stars,coin},level,milestones);
- for(const b of blockers)moves.push({kind:"move",i:b.from,to:b.to});
+ for(const b of [...blockers,...interlocks,...inbound])moves.push({kind:"move",i:b.from,to:b.to});
  for(const t of turns)if(t.start!==undefined)moves.push({kind:"move",i:t.start,to:t.tile.i});
- for(const t of turns)moves.push({kind:"rotate",i:t.tile.i});
+ for(const t of turns)if(!t.splitter)moves.push({kind:"rotate",i:t.tile.i});
  const initial=validateDesign({...solved,tiles:tiles.map(t=>{
-  const b=blockers.find(b=>b.tile===t);if(b)return {...t,i:b.from};
-  const turn=turns.find(x=>x.tile===t);return turn?{...t,i:turn.start??t.i,dir:t.dir^1}:t;
+  const b=[...blockers,...interlocks,...inbound].find(b=>b.tile===t);if(b)return {...t,i:b.from};
+  const turn=turns.find(x=>x.tile===t);return turn?{...t,i:turn.start??t.i,dir:t.type==="movingOneWay"?mod(t.dir-1):t.dir^1}:t;
  })},level,milestones);
  return {initial,solved,moves,blockers:blockers.length,turns:turns.length};
 }
