@@ -7,7 +7,7 @@ export function heldType(item){
  if(/bow/.test(k))return "bow";
  if(item?.toolType)return item.toolType;
  if(cat==="Armor"||/_(helmet|chestplate|leggings|boots|gloves|shield)$/.test(k))return "armor";
- if(k==="stick")return "stick";if(k==="wood")return "wood";
+ if(k==="ash")return "ash";if(k==="stick")return "stick";if(k==="wood")return "wood";
  if(/_log$/.test(k))return "log";if(/plank/.test(k))return "plank";
  if(/nails$/.test(k))return "nails";if(/arrow$|arrow_shaft/.test(k))return "arrow";
  if(k==="wooden_handle")return "handle";if(/fishing_rod/.test(k))return "fishing_rod";
@@ -52,6 +52,7 @@ export function heldModel(add,item){
  if(type==="stick"){p("branch",wood,0,.065,0,.037,.31,.04,0,-.32);p("branch",wood,.065,.14,0,.022,.13,.023,0,-.96);p("branch",0x9d7850,-.035,.02,.006,.016,.085,.02,0,.65);return type;}
  if(type==="wood"){for(let i=0;i<3;i++){p("box",tint(wood,i*9),0,.06+i*.04,(i-1)*.055,.29,.042,.065,0,.04*(i-1));p("box",0xb98d60,.14,.06+i*.04,(i-1)*.055,.025,.043,.066);}return type;}
  if(type==="log"){p("cylinder",wood,0,.1,0,.16,.38,.16,0,Math.PI/2);for(const s of [-1,1]){p("cylinder",0xc69b65,s*.19,.1,0,.14,.01,.14,0,Math.PI/2);p("cylinder",0xa87949,s*.197,.1,0,.08,.006,.08,0,Math.PI/2);}return type;}
+ if(type==="ash"){for(let i=0;i<7;i++){const a=i*2.4;p("rock",i%2?0x777775:0x9c9b95,Math.cos(a)*.064,.035+(i%3)*.014,Math.sin(a)*.055,.075,.045,.066,0,i*.15);}return type;}
  if(type==="rock"){p("rock",id==="coal"?0x303337:0x939b96,0,.12,0,.24,.20,.22);if(/ore/.test(id))for(let i=0;i<3;i++)p("rock",metal,(i-1)*.055,.13+i*.025,.085,.065,.065,.045,0,0,"metal");return type;}
  if(type==="plank"){p("box",wood,0,.08,0,.30,.045,.12);for(let i=0;i<3;i++)p("box",tint(wood,18),0,.104,(i-1)*.035,.28,.006,.008);return type;}
  if(type==="slime"){p("ball",0x6cba78,0,.09,0,.23,.16,.19,0,0,"gloss");return type;}

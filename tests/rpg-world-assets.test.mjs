@@ -78,7 +78,7 @@ test("rotating a rectangular service building preserves its front, side and retu
 test("all path materials can cover steep dry ground and replay independently of terrain",()=>{
  const w=fixture();w.elevationAt=(x,z)=>x*3;
  const paths=assetCatalogue(w).find(c=>c.name==="Paths").items,original=w.tiles.slice();
- assert.equal(paths.length,6);
+ assert.equal(paths.length,9);assert.deepEqual(paths.filter(p=>p.id.startsWith("rail-")).map(p=>p.id).sort(),["rail-cross","rail-curve","rail-straight"]);
  for(let i=0;i<paths.length;i++){const p=paths[i];assert.equal(placementCheck(w,p,15+i,15),"");assert.ok(applyAssetEdit(w,{uid:"p"+i,kind:"path",action:"place",id:p.id,x:15+i,y:15,rotation:i%4}));}
  const a=assetAt(w,15,15),e={uid:"pm",kind:"path",action:"move",source:a.source,id:a.id,x:15,y:16,rotation:1};
  assert.ok(applyAssetEdit(w,e));assert.equal(pathAt(w,15,15),null);assert.deepEqual(pathAt(w,15,16),{id:a.id,rotation:1});

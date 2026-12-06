@@ -12,13 +12,13 @@ test("inhabited grade repairs reported dry valleys without altering the mine hil
 });
 test("additional ladders are planned only for genuinely enclosed dry terrain with usable landings",()=>{
  const w={id:"outside",streamGroundTile:()=> "G",areaAt:()=>({memberOnly:false})};
- assert.equal(planEscapeLadders(w,()=>4,[[110,110]]).length,ESCAPE_LADDERS.length);
+ assert.equal(planEscapeLadders(w,()=>4,[[110,110]]).length,0);
  const bowl=(x,z)=>Math.min(5,Math.max(0,Math.hypot(x-110,z-110)-2)*2);
  const planned=planEscapeLadders(w,bowl,[[110,110]]);
- assert.equal(planned.length,ESCAPE_LADDERS.length+1);
+ assert.equal(planned.length,1);
  const l=planned.at(-1);
  assert.ok(bowl(l.landingX,l.landingZ)-bowl(l.x,l.z)>1.6);
- assert.equal(planEscapeLadders({...w,waterModel:{sample:()=>({edge:1})}},bowl,[[110,110]]).length,ESCAPE_LADDERS.length);
+ assert.equal(planEscapeLadders({...w,waterModel:{sample:()=>({edge:1})}},bowl,[[110,110]]).length,0);
 });
 test("rounded shoreline preserves wet tile centers and dry tile centers",()=>{
  const w=createWaterField({tile:(x,z)=>x===0&&z===0?"W":"G",centerHeight:()=>4});
