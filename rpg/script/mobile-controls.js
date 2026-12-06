@@ -49,7 +49,7 @@ export class MobileControls{
  // and orientation APIs are not reasons to block access.
  get blocked(){return false;}
  isTouch(e){return e.pointerType==="touch"||e.pointerType==="pen";}
- enabled(){const g=this.game;return g.active&&g.world&&!g.paused()&&!g.developer?.active&&!g.developer?.busy;}
+ enabled(){const g=this.game;return g.active&&g.world&&g.loading.hidden&&!g.paused()&&!g.developer?.active&&!g.developer?.busy;}
  setMenu(open){this.menu.setAttribute("aria-expanded",String(open));this.actions.classList.toggle("mobile-open",open);if(open)this.stop();}
  sync(){
   document.body.classList.toggle("touch-rpg",this.touch);

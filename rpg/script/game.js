@@ -186,7 +186,7 @@ export class VillageGame {
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
           this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
-          prepareWorldAssets(world);this.expedition.attach(this.player);this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -532,8 +532,8 @@ export class VillageGame {
     const preview=this.player.furniturePreview,notice=document.getElementById("rpg-furniture-hint");if(notice){notice.hidden=!preview;const l=this.gamepad.active?this.gamepad.labels():null,msg=preview?(preview.valid?"Place ":"Blocked: ")+preview.name+" · "+(l?l.lt+"/"+l.x:keyLabel(this.controls.keys.use)+"/"+keyLabel(this.controls.keys.tool))+" place / rotate":"";if(notice.textContent!==msg)notice.textContent=msg;}
     const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent="E · "+(ladderDescending(scene,this.player,escapeLadder)?"Climb down mine ladder":escapeLadder.label??"Climb escape ladder");}
     const interactKey=this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":"Left click";
-    if(this.prompt.textContent.startsWith("E · "))this.prompt.textContent=interactKey+this.prompt.textContent.slice(1);
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal)&&!escapeLadder);
+    if(this.prompt.textContent.startsWith("E · "))this.prompt.textContent=interactKey+this.prompt.textContent.slice(1);
     updateActionIndicator(document.getElementById("mobile-interact"),action,interactKey);
     if(escapeLadder&&!this.paused()){
       this.prompt.hidden=false;
