@@ -151,3 +151,13 @@ test("old saved level 2 and incompatible official map cannot suppress movement l
  r=await call("move",2,9,{i:12,to:7});assert.equal(r.state.won,true);assert.equal(r.state.cleared,2);assert.equal(r.state.totalStars,6);
  assert.deepEqual(JSON.parse(docs.get("shinyLightLevels/2").fields.payload.stringValue),old);
 });
+
+test("advanced campaign solutions use diverse movable optics and glass interlocks",()=>{
+ const moved=new Set();
+ for(let level=35;level<=250;level++){
+  const p=progressivePlan(level);let r=settleLight(p.initial,initialBoard(p.initial));
+  for(const a of p.moves){if(a.kind==="move")moved.add(r.board.tiles.find(t=>t.i===a.i).type);r=applyMove(p.initial,r.board,a);}
+  assert.ok(r.won&&r.stars.length===3);
+ }
+ for(const type of ["movingBarrier","movingMirror","movingOneWay","movingTee","movingCross","movingChanger","movingFilter","movingDampener","movingAmplifier","movingGlassWall"])assert.ok(moved.has(type),type);
+});

@@ -263,7 +263,11 @@ function progressiveCandidate(level,milestones,variant=0){
    if(a<0||b<0||reserved.has(a)||reserved.has(b))continue;
    const end=neighbor(a,mod(q.d+1),w,h);
    if(end>=0&&reserved.has(end))continue;
-   put(q,"cross",{});add(a,"fruit");reserved.add(a);add(b,"barrier");reserved.add(b);
+   const back=neighbor(b,mod(q.d-1),w,h),canMove=level>=45&&allowed("movingCross")&&(back<0||!reserved.has(back));
+   const cross=put(q,canMove?"movingCross":"cross",canMove?{axis:q.d%2?"v":"h"}:{});
+   add(a,"fruit");reserved.add(a);reserved.add(b);
+   if(canMove){inbound.push({tile:cross,from:b,to:q.i});if(back>=0){add(back,"barrier");reserved.add(back);}}
+   else add(b,"barrier");
    if(end>=0){add(end,"barrier");reserved.add(end);}branch=a;break;
   }
  }
