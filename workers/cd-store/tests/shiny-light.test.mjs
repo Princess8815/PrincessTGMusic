@@ -161,3 +161,10 @@ test("advanced campaign solutions use diverse movable optics and glass interlock
  }
  for(const type of ["movingBarrier","movingMirror","movingOneWay","movingTee","movingCross","movingChanger","movingFilter","movingDampener","movingAmplifier","movingGlassWall"])assert.ok(moved.has(type),type);
 });
+
+test("five gentle tutorials introduce moving mirrors and glass before more involved puzzles",()=>{
+ const expected=[["rotate"],["move"],["move"],["move","rotate"],["move","move"]];
+ const old=validateMilestones({...defaultMilestones(),movingMirror:8,movingGlassWall:7});
+ for(let l=1;l<=5;l++){const p=progressivePlan(l,old);assert.deepEqual(p.moves.map(a=>a.kind),expected[l-1]);assert.equal(campaignBand(l),"Tutorial");}
+ for(let l=6;l<=24;l++){const p=progressivePlan(l);assert.ok(p.moves.length>=4,"level "+l);assert.ok(p.moves.filter(a=>a.kind==="move").length>=2,"slides "+l);assert.ok(p.initial.tiles.some(t=>t.type==="movingMirror"),"mirror "+l);}
+});

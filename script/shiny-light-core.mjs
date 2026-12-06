@@ -3,7 +3,7 @@ export const MAX_LEVEL=1000000, MAX_POWER=9;
 export const BANANA_TROPHY=["banana-beams-mastery","Banana Beams Mastery","Complete level 1,000 in Shiny’s Banana Beams."];
 export const SHINY_AXOLOTLS=[["shiny","Shiny","#fff2a0","#f9b64c","star"]];
 export const FEATURES=[
- ["source","Light source",1],["fruit","Banana",1],["mirror","Mirror",1],["barrier","Barrier",2],["glassWall","Clear glass wall",3],["movingGlassWall","Movable glass wall",7],
+ ["source","Light source",1],["fruit","Banana",1],["mirror","Mirror",1],["barrier","Barrier",2],["glassWall","Clear glass wall",3],["movingGlassWall","Movable glass wall",5],
  ["ice","Light-pushed ice",4],["button","Button",6],["buttonDoor","Button door",6],
  ["tee","T-beam splitter",9],["cross","Crossbeam splitter",12],["dampener","Dampener",15],
  ["amplifier","Amplifier",17],["lightDoor","Light door",18],["portal","Portal",21],
@@ -11,7 +11,7 @@ export const FEATURES=[
  ["oneWay","One-way mirror",30],["blackHole","Black hole",33],["filter","Color filter",36],
  ["combiner","Beam combiner",40],["linked","Linked mirrors",44],["invertedDoor","Inverted door",48],
  ["continuous","Continuous switch",52],["rotatingPortal","Rotating portal",56],["multiDoor","Multi-condition door",60],
- ["movingMirror","Movable mirror",8],["movingTee","Movable T-beam",10],["movingCross","Movable crossbeam",13],
+ ["movingMirror","Movable mirror",3],["movingTee","Movable T-beam",10],["movingCross","Movable crossbeam",13],
  ["movingOneWay","Movable one-way mirror",32],["movingBarrier","Movable barrier",2],
  ["movingChanger","Movable color changer",28],["movingFilter","Movable color filter",38],
  ["movingDampener","Movable dampener",16],["movingAmplifier","Movable amplifier",19]
@@ -34,6 +34,8 @@ export function validateMilestones(raw){
  for(const k of ["source","fruit","mirror"])assert(out[k]===1,"Source, fruit and mirrors must be available at level 1.");
  // The movement tutorial is a required campaign milestone, including legacy saved schedules.
  out.movingBarrier=Math.min(2,out.movingBarrier);
+ out.movingMirror=Math.min(3,out.movingMirror);
+ out.movingGlassWall=Math.min(5,out.movingGlassWall);
  return out;
 }
 const identifier=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,20}$/.test(x);
@@ -173,12 +175,12 @@ function rng(seed){let x=seed>>>0;return ()=>{x=(x+0x6d2b79f5)>>>0;let t=x;t=Mat
 // Keep the existing endless generator beyond the introductory campaign.
 export const PROGRESSION_LEVELS=250;
 export function campaignBand(level){
- return level>PROGRESSION_LEVELS?"Endless campaign":level<=2?"Tutorial":level<=20?"Basics":level<=50?"Beam routing":level<=90?"Switches and power":level<=140?"Color and branching":level<=190?"Advanced circuits":"Mastery";
+ return level>PROGRESSION_LEVELS?"Endless campaign":level<=5?"Tutorial":level<=20?"Basics":level<=50?"Beam routing":level<=90?"Switches and power":level<=140?"Color and branching":level<=190?"Advanced circuits":"Mastery";
 }
 function progressiveCandidate(level,milestones,variant=0){
  const random=rng(Math.imul(level,0x9e3779b1)^Math.imul(variant,0x85ebca6b));
  const allowed=t=>milestones[t]<=level;
- const size=level<=2?5:Math.min(15,Math.max(5,2*(2+Math.floor((level-3)/48))+1,5+Math.floor((level-3)/25)));
+ const size=level<=5?5:Math.min(15,Math.max(level<=24?6:5,2*(2+Math.floor((level-3)/48))+1,5+Math.floor((level-3)/25)));
  const w=size,h=size;
  const flip=random()<.5,flipY=random()<.5,transpose=random()<.5;
  const at=(x,y)=>{if(flip)x=w-1-x;if(flipY)y=h-1-y;return transpose?x*w+y:y*w+x;};
@@ -210,7 +212,7 @@ function progressiveCandidate(level,milestones,variant=0){
  const put=(q,type,props)=>{used.add(q.i);return add(q.i,type,props);};
  // Every blocking piece occupies the beam in the starting board. Its legal
  // escape square is outside the intended route, so sliding is not cosmetic.
- const wanted=level===1?0:level===2?1:level<5?0:Math.min(11,1+Math.floor((level-5)/23));
+ const wanted=level<=5?0:Math.min(11,2+Math.floor((level-6)/23));
  const blockers=[],inbound=[],interlocks=[];
  const pool=[...straight].sort((a,b)=>a.k-b.k);
  // Seeded shuffle without relying on an inconsistent sort comparator.
@@ -227,7 +229,7 @@ function progressiveCandidate(level,milestones,variant=0){
  }
  // A late campaign movable mirror must be slid into its corner AND turned.
  // Reserve its starting square so no other movable or obstacle can occupy it.
- if(level>=65&&allowed("movingMirror"))for(const turn of turns.filter((_,i)=>i%3===level%3).slice(0,Math.floor(level/80)+1)){
+ if(level>=6&&allowed("movingMirror"))for(const turn of (level<=40?turns:turns.filter((_,i)=>i%3===level%3)).slice(0,level<=40?1+(level>=16?1:0):Math.floor(level/80)+1)){
   const i=turn.tile.i,side=[0,1,2,3].find(d=>{const j=neighbor(i,d,w,h);return j>=0&&!reserved.has(j);});
   if(side===undefined)continue;
   turn.start=neighbor(i,side,w,h);reserved.add(turn.start);turn.tile.type=level>=110&&allowed("movingOneWay")&&turn.out===mod(turn.incoming+1)&&random()<.6?"movingOneWay":"movingMirror";if(turn.tile.type==="movingOneWay")turn.tile.dir=turn.incoming;turn.tile.axis=side%2?"h":"v";
@@ -263,7 +265,7 @@ function progressiveCandidate(level,milestones,variant=0){
    if(a<0||b<0||reserved.has(a)||reserved.has(b))continue;
    const end=neighbor(a,mod(q.d+1),w,h);
    if(end>=0&&reserved.has(end))continue;
-   const back=neighbor(b,mod(q.d-1),w,h),canMove=level>=45&&allowed("movingCross")&&(back<0||!reserved.has(back));
+   const back=neighbor(b,mod(q.d-1),w,h),canMove=level>=13&&allowed("movingCross")&&(back<0||!reserved.has(back));
    const cross=put(q,canMove?"movingCross":"cross",canMove?{axis:q.d%2?"v":"h"}:{});
    add(a,"fruit");reserved.add(a);reserved.add(b);
    if(canMove){inbound.push({tile:cross,from:b,to:q.i});if(back>=0){add(back,"barrier");reserved.add(back);}}
@@ -277,7 +279,7 @@ function progressiveCandidate(level,milestones,variant=0){
  // Slide them into their designed positions to activate the power gate,
  // exact color gate, or banana branch; leaving them off-route cannot win.
  const movingTypes={amplifier:"movingAmplifier",changer:"movingChanger",filter:"movingFilter",cross:"movingCross"};
- const thresholds={amplifier:35,changer:55,filter:75,cross:45};
+ const thresholds={amplifier:19,changer:30,filter:55,cross:13};
  for(const t of tiles.slice()){
   const type=movingTypes[t.type];
   if(!type||level<thresholds[t.type]||!allowed(type))continue;
@@ -304,7 +306,7 @@ function progressiveCandidate(level,milestones,variant=0){
  }
  // A movable T splitter replaces an elbow and lights a separate banana on
  // the opposite branch. Its initial position is outside that elbow.
- if(level>=90&&allowed("movingTee")&&allowed("barrier")&&level%3===0){
+ if(level>=10&&allowed("movingTee")&&allowed("barrier")&&level%3===0){
   for(const turn of turns){
    if(turn.start!==undefined)continue;
    const t=turn.tile,branchDir=mod(turn.out+2),a=neighbor(t.i,branchDir,w,h),end=a<0?-1:neighbor(a,branchDir,w,h);
@@ -338,6 +340,30 @@ export function movementTutorial(milestones=defaultMilestones()){
  const initial=validateDesign(raw,2,m),solved=validateDesign({...raw,tiles:raw.tiles.map(t=>t.type==="movingBarrier"?{...t,i:7}:t)},2,m);
  return {initial,solved,moves:[{kind:"move",i:12,to:7}],blockers:1,turns:0};
 }
+// Five short, fixed lessons. The third introduces a sliding mirror, the
+// fourth combines sliding and rotation, and the fifth teaches slide order.
+export function earlyTutorial(level,milestones=defaultMilestones()){
+ if(level===2)return movementTutorial(milestones);
+ const m=validateMilestones(milestones);
+ const source=(i,dir)=>({i,type:"source",dir,power:3});
+ const fruit=i=>({i,type:"fruit"});
+ const mirror=(i,axis,dir)=>({i,type:"movingMirror",axis,dir});
+ const move=(i,to)=>({kind:"move",i,to});
+ const lessons={
+  3:{title:"Tutorial: Slide the mirror",tiles:[source(10,1),mirror(17,"v",0),fruit(2)],stars:[11,7,2],moves:[move(17,12)]},
+  4:{title:"Tutorial: Slide and rotate",tiles:[source(2,2),mirror(11,"h",0),fruit(14)],stars:[7,12,14],moves:[move(11,12),{kind:"rotate",i:12}]},
+  5:{title:"Tutorial: Clear the glass first",tiles:[source(14,3),mirror(22,"v",1),{i:17,type:"movingGlassWall",axis:"h"},fruit(2)],stars:[13,7,2],moves:[move(17,18),move(22,12)]}
+ };
+ const lesson=lessons[level];assert(lesson,"Invalid tutorial level.");
+ const {moves,...raw}=lesson;
+ const initial=validateDesign({...raw,width:5,height:5,coin:null},level,m);
+ let result=settleLight(initial,initialBoard(initial));
+ assert(!result.won,"Tutorial starts solved.");
+ for(const action of moves){assert(!result.won,"Tutorial ends early.");result=applyMove(initial,result.board,action);}
+ assert(result.won&&result.stars.length===3,"Tutorial solution failed.");
+ const solved=validateDesign({...initial,tiles:result.board.tiles},level,m);
+ return {initial,solved,moves,blockers:0,turns:0};
+}
 export function isMovementTutorial(map){
  try{
   const board=initialBoard(map),movable=board.tiles.filter(t=>MOVABLE.has(t.type));
@@ -353,9 +379,10 @@ export function isMovementTutorial(map){
 export function progressivePlan(level,milestones=defaultMilestones()){
  assert(int(level,1,PROGRESSION_LEVELS),"Invalid campaign level.");
  milestones=validateMilestones(milestones);
- if(level===2)return movementTutorial(milestones);
- for(let variant=0;variant<20;variant++){
+ if(level>=2&&level<=5)return earlyTutorial(level,milestones);
+ for(let variant=0;variant<40;variant++){
   const plan=progressiveCandidate(level,milestones,variant);
+  if(level>=6&&level<=24&&(plan.moves.length<4||plan.moves.filter(a=>a.kind==="move").length<2))continue;
   const first=settleLight(plan.initial,initialBoard(plan.initial));
   if(first.won||first.black||first.unstable)continue;
   let result=first,applied=0;
