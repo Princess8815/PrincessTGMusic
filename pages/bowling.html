@@ -16,7 +16,7 @@
 <section class="bw-card bw-lane-card">
 <div class="bw-toolbar"><strong id="bw-turn">Frame 1 · Ball 1</strong><span id="bw-mode">Adjust position</span><span id="bw-active-gear"></span><button id="bw-fullscreen" type="button">Fullscreen</button></div>
 <div class="bw-canvas-wrap"><div id="bw-announcement" role="status" aria-live="polite" hidden></div><canvas id="bw-lane" class="ptg-theme-exempt" width="960" height="640" tabindex="0" aria-label="Bowling lane. Arrow keys position the ball, Space locks or unlocks position. Throw by flicking or swiping."></canvas></div>
-<p id="bw-status" role="status" aria-live="polite">Aim your ball, then throw!</p>
+<div class="bw-touch-bar" id="bw-touch-bar" hidden><label for="bw-touch-position">Aim <output id="bw-touch-position-value">0</output></label><input id="bw-touch-position" type="range" min="-100" max="100" value="0"><button id="bw-touch-lock" type="button">Lock position</button><button id="bw-touch-sound" type="button" aria-pressed="true">Sound on</button><p>Tap or drag sideways to aim. Swipe up anywhere on the lane to roll.</p></div><p id="bw-status" role="status" aria-live="polite">Aim your ball, then throw!</p>
 </section>
 <aside class="bw-card bw-controls">
 <h2>Controls</h2>
@@ -24,7 +24,7 @@
 <p id="bw-help"></p><div id="bw-trackpad-options" hidden><label for="bw-trackpad-sensitivity">Trackpad steering <output id="bw-trackpad-sensitivity-value">45%</output></label><input id="bw-trackpad-sensitivity" type="range" min="0" max="100" step="5" value="45" aria-label="Trackpad steering sensitivity"><p>0% = straight throws; 100% = strongest steering.</p></div>
 <button id="bw-switch" type="button">Lock position (Space)</button>
 <label><span>Start each ball locked</span><input id="bw-start-locked" type="checkbox"></label>
-<label><span>Sound effects</span><input id="bw-sound" type="checkbox" checked></label>
+<label><span>Sound effects &amp; voice</span><input id="bw-sound" type="checkbox" checked></label><button id="bw-test-voice" type="button">Test announcer voice</button>
 <label for="bw-position">Ball position <output id="bw-position-value">0</output></label><input id="bw-position" type="range" min="-100" max="100" value="0">
 <button id="bw-reset" type="button">Bowling menu</button><p id="bw-save-status" role="status"></p><button id="bw-retry-encounter" type="button" hidden>Retry achievement save</button><button id="bw-retry-score" type="button" hidden>Retry score save</button><button id="bw-show-rankings" type="button">High scores</button>
 <h3>How to bowl</h3><p>Use the pointer or left/right arrows to position the ball. Space locks or unlocks it. Flick forward to throw; the direction and speed of your gesture determine the release. Trackpad mode: move slowly to position the ball, then flick one finger upward quickly over the lane or swipe with two fingers. No ready button or click required.</p>
