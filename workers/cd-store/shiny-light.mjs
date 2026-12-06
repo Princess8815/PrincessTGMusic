@@ -70,7 +70,8 @@ export async function shinyGameAction({read,commit,root,uid,input,rng=random,clo
   const state=record?structuredClone(record.state):await startLevel(read,{revision:0,cleared:0,totalStars:0,generation:0},1);
   let coins=0,rewards=[],message="Ready.",historyWrite=null,rendered=null;
   if(kind==="retry"){
-   const first=settleLight(state.map,initialBoard(state.map));state.board=first.board;state.won=false;state.stars=[];state.lastBlack=!!first.black;message="Level reset.";
+   // Explicit replay adopts the current level design; in-progress attempts remain intact until replay.
+   await startLevel(read,state,state.level);message="Level reset.";
   }else if(kind==="resetCampaign"){
    state.highestEverCleared=Math.max(state.highestEverCleared||0,state.cleared||0);state.cleared=0;state.totalStars=0;state.generation++;await startLevel(read,state,1);message="Campaign and stars reset. Wallet and previously earned collectibles kept.";
   }else if(kind==="next"||kind==="selectLevel"){

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {defaultMilestones,validateDesign,proceduralDesign,initialBoard,settleLight,applyMove,slideDestination,difficulty,shinyChance,fruiterChance,BANANA_TROPHY} from "../../../script/shiny-light-core.mjs";
+import {defaultMilestones,validateMilestones,validateDesign,proceduralDesign,progressivePlan,campaignBand,initialBoard,settleLight,applyMove,slideDestination,difficulty,shinyChance,fruiterChance,BANANA_TROPHY} from "../../../script/shiny-light-core.mjs";
 import {shinyGameAction,shinyEditorAction} from "../shiny-light.mjs";
 const tile=(i,type,more={})=>({i,type,...more});
 const map=(tiles,stars=[1,2,3],coin=null,w=5,h=5)=>validateDesign({title:"test",width:w,height:h,tiles,stars,coin},1000,defaultMilestones(),false);
@@ -109,4 +109,27 @@ test("Banana trophy unlocks only after campaign level 1000 is cleared and surviv
  await call("state",0,0);assert.equal(docs.has(tp),false);
  let r=await call("check",1,0);assert.ok(r.rewards.includes(BANANA_TROPHY[0]));assert.ok(docs.has(tp));assert.equal(docs.has(user+"/axolotls/"+BANANA_TROPHY[0]),false);
  r=await call("resetCampaign",2,1);assert.equal(r.state.cleared,0);assert.equal(r.state.totalStars,0);assert.ok(docs.has(tp));assert.equal(r.rewards.length,0);
+});
+
+test("all 250 campaign levels start unsolved and have a legal three-star action sequence",()=>{
+ const counts=[];
+ for(let level=1;level<=250;level++){
+  const p=progressivePlan(level),start=initialBoard(p.initial);
+  let r=settleLight(p.initial,start);assert.equal(r.won,false,"initial "+level);
+  assert.deepEqual(proceduralDesign(level),p.initial);
+  for(const action of p.moves){assert.equal(r.won,false,"premature finish "+level);r=applyMove(p.initial,r.board,action);assert.ok(!r.black&&!r.unstable,"stable "+level);}
+  assert.equal(r.won,true,"finish "+level);assert.equal(r.stars.length,3,"stars "+level);counts.push(p.moves.length);
+ }
+ assert.equal(counts[0],1);assert.equal(counts[1],1);
+ for(let start=0;start<200;start+=50){const mean=a=>a.reduce((s,n)=>s+n,0)/a.length;assert.ok(mean(counts.slice(start+50,start+100))>mean(counts.slice(start,start+50)));}
+ assert.ok(counts[249]>=20);
+});
+test("tutorials isolate rotation and movement, even with legacy unlock config",()=>{
+ const old=validateMilestones({...defaultMilestones(),movingBarrier:5});
+ assert.equal(old.movingBarrier,2);
+ const a=progressivePlan(1,old),b=progressivePlan(2,old);
+ assert.equal(a.moves.length,1);assert.equal(a.moves[0].kind,"rotate");assert.equal(a.initial.tiles.filter(t=>t.type==="mirror").length,1);
+ assert.equal(b.moves.length,1);assert.equal(b.moves[0].kind,"move");assert.equal(b.initial.tiles.filter(t=>t.type==="movingBarrier").length,1);
+ assert.equal(b.initial.tiles.some(t=>t.type==="mirror"),false);
+ assert.equal(campaignBand(251),"Endless campaign");
 });

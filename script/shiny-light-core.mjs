@@ -173,7 +173,7 @@ function rng(seed){let x=seed>>>0;return ()=>{x=(x+0x6d2b79f5)>>>0;let t=x;t=Mat
 // Keep the existing endless generator beyond the introductory campaign.
 export const PROGRESSION_LEVELS=250;
 export function campaignBand(level){
- return level<=2?"Tutorial":level<=20?"Basics":level<=50?"Beam routing":level<=90?"Switches and power":level<=140?"Color and branching":level<=190?"Advanced circuits":"Mastery";
+ return level>PROGRESSION_LEVELS?"Endless campaign":level<=2?"Tutorial":level<=20?"Basics":level<=50?"Beam routing":level<=90?"Switches and power":level<=140?"Color and branching":level<=190?"Advanced circuits":"Mastery";
 }
 function progressiveCandidate(level,milestones,variant=0){
  const random=rng(Math.imul(level,0x9e3779b1)^Math.imul(variant,0x85ebca6b));
@@ -268,7 +268,7 @@ function progressiveCandidate(level,milestones,variant=0){
  }
  if(level>=10&&free().length>=2)put(free().at(-1),"fruit",{});
  if(level>=100&&free().length>=3)put(free()[Math.floor(free().length/2)],"fruit",{});
- // Extra fixed mirrors and barriers introduce false leads in later levels.
+ // Extra fixed barriers constrain movement and false routes in later levels.
  // Keep all reserved solution and slide squares clear.
  if(level>=40&&allowed("barrier"))for(let i=0;i<w*h;i++)if(!reserved.has(i)&&random()<Math.min(.30,.06+level/1200)){add(i,"barrier");reserved.add(i);}
  const positions=route.slice(1),stars=level<=2?[positions[0],positions[1],positions.at(-1)]:[positions[Math.floor(positions.length*.18)],positions[Math.floor(positions.length*.55)],branch??positions.at(-1)];
@@ -291,9 +291,10 @@ export function progressivePlan(level,milestones=defaultMilestones()){
   const plan=progressiveCandidate(level,milestones,variant);
   const first=settleLight(plan.initial,initialBoard(plan.initial));
   if(first.won||first.black||first.unstable)continue;
-  let result=first;
-  try{for(const action of plan.moves){if(result.won)break;result=applyMove(plan.initial,result.board,action);}}catch{continue;}
-  if(result.won&&result.stars.length===3&&!result.black&&!result.unstable&&settleLight(plan.solved,initialBoard(plan.solved)).stars.length===3&&settleLight(plan.solved,initialBoard(plan.solved)).won)return plan;
+  let result=first,applied=0;
+  try{for(const action of plan.moves){if(result.won)break;result=applyMove(plan.initial,result.board,action);applied++;if(result.black||result.unstable)break;}}catch{continue;}
+  const solved=settleLight(plan.solved,initialBoard(plan.solved));
+  if(applied===plan.moves.length&&result.won&&result.stars.length===3&&!result.black&&!result.unstable&&solved.won&&solved.stars.length===3)return plan;
  }
  throw Error("Could not construct campaign level "+level);
 }

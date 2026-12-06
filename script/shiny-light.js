@@ -1,6 +1,6 @@
 import {auth,usingLocalFirebaseEmulators} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
-import {MAX_LEVEL,MOVABLE,ROTATABLE,difficulty} from "./shiny-light-core.mjs";
+import {MAX_LEVEL,MOVABLE,ROTATABLE,difficulty,campaignBand,PROGRESSION_LEVELS} from "./shiny-light-core.mjs";
 import {$,callShiny,renderGrid,renderGuide,tileLabel} from "./shiny-light-ui.js";
 let state=null,wallet=0,view=null,selected=-1,busy=false,failed=null,epoch=0,page=0,pickerBusy=false;
 const key=uid=>"ptg-shiny-pending-v1:"+uid;
@@ -14,8 +14,11 @@ function draw(){
  $("sl-refresh").disabled=!eligible()||busy||!!failed;
  $("sl-check").disabled=!play;$("sl-next").hidden=!state?.won||state.level===MAX_LEVEL;$("sl-next").disabled=!ready();
  $("sl-selection").textContent=tile?tileLabel(tile):"Tap a mirror to turn it. Drag arrow-marked pieces to slide them.";
- if(!state){$("sl-grid").replaceChildren();for(const id of ["sl-level","sl-fruit","sl-stars","sl-total","sl-wallet","sl-difficulty"])$(id).textContent="–";return;}
+ if(!state){$("sl-lesson").hidden=true;$("sl-grid").replaceChildren();for(const id of ["sl-level","sl-fruit","sl-stars","sl-total","sl-wallet","sl-difficulty"])$(id).textContent="–";return;}
  $("sl-level").textContent=state.level;
+ const lesson=$("sl-lesson");lesson.hidden=false;
+ const title=state.map.title||"Banana puzzle";$("sl-lesson-title").textContent=title;
+ $("sl-lesson-text").textContent=title==="Tutorial: Rotate the mirror"?"Tap or click the mirror to redirect Shiny’s beam into the banana.":title==="Tutorial: Slide the barrier"?"Drag the arrow-marked barrier along its allowed axis to clear the beam.":state.level<=PROGRESSION_LEVELS?campaignBand(state.level)+" · Light every banana simultaneously; aim for all three stars.":"Endless campaign · Light every banana simultaneously.";
  $("sl-fruit").textContent=(view?.fruit?.length||0)+"/"+state.board.tiles.filter(t=>["fruit","coloredFruit"].includes(t.type)).length;
  $("sl-stars").textContent="★".repeat(view?.stars?.length||0)+"☆".repeat(3-(view?.stars?.length||0));
  $("sl-total").textContent=state.totalStars.toLocaleString();$("sl-wallet").textContent=wallet.toLocaleString();
