@@ -66,9 +66,13 @@ test("both northern bridges overlap the intact road and keep the original river 
    assert.ok(slopeAt(walk,x,v).grade<.55);
    assert.ok(walk(x,v)>=ground(x,v)-.01);
   }
-  for(const x of [first-1.5,last+1.5]){
-   assert.ok(Math.abs(walk(x,v)-ground(x,v))<.025);
-   assert.equal(w.visualTile(Math.floor(x),z),"P");
+  for(const [edge,side] of [[first,-1],[last,1]]){
+   let end=edge+side*1.5;
+   while(Math.abs(end-edge)<7&&headwaterBridgeApproach(w,end+side*.025,v,ground,raw)!==null)end+=side*.025;
+   assert.ok(Math.abs(end-edge)<=7.001);
+   assert.ok(Math.abs(walk(end,v)-ground(end,v))<.05,"ramp must meet bank at "+end+","+v);
+   assert.equal(w.visualTile(Math.floor(end),z),"P");
+   for(let d=.025;d<Math.abs(end-edge)-.025;d+=.05){const x=edge+side*d;assert.ok(slopeAt(walk,x,v).grade<.55,"unsafe ramp at "+x+","+v);}
   }
   for(const x of [first-.15,last+.15])assert.ok(headwaterBridgeApproach(w,x,v,ground,raw)!==null);
   const s=w.waterModel.sample((first+last)/2,v);

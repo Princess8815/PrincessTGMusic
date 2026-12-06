@@ -142,7 +142,7 @@ export function fillVillageCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight
 // North Willowfin Fields (23,15) = global (47,15).
 // Fill only the dry two-row trench west of the new river bend.
 export function fillNorthFieldsCrevice(world,x,z,ground,base=(a,b)=>baseGroundHeight(world,a,b)){
- if(world.id!=="outside"||x<=36.5||x>=49.5||z<=14.5||z>=17.5)return ground;
+ if(world.id!=="outside"||x<=36.5||x>=49.5||z<=12.5||z>=19.5)return ground;
  const tx=Math.floor(x),tz=Math.floor(z),tile=world.streamPhysicalGroundTile?.(tx,tz)??world.streamGroundTile?.(tx,tz)??world.visualTile?.(tx,tz)??world.tiles?.[tz]?.[tx];
  if(!tile||["W","B","P","H","F","|","!","?","#","J","b"].includes(tile))return ground;
  if(world.farmTerrain?.has(tx+","+tz)||world.combatTerrain?.has(tx+","+tz))return ground;
@@ -153,8 +153,9 @@ export function fillNorthFieldsCrevice(world,x,z,ground,base=(a,b)=>baseGroundHe
  const shore=water?smooth(clamp(-water.edge/.65,0,1)):1;
  // Interpolate the undisturbed shoulders. Never lower the terrain or
  // raise the river bed. Preserve the exact heights at both ends.
- const target=mix(base(x,14.5),base(x,17.5),(z-14.5)/3);
- return mix(ground,Math.max(ground,target),side*shore);
+ const target=mix(base(x,14.5),base(x,17.5),clamp((z-14.5)/3,0,1));
+ const ends=smooth(clamp((z-12.5)/2,0,1))*smooth(clamp((19.5-z)/2,0,1));
+ return mix(ground,Math.max(ground,target),side*shore*ends);
 }
 // Remove the dry seam valley between the mines/Fernwood and Willowfin.
 // Village local (0,2) = global (24,24). The depression extends north;

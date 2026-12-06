@@ -134,6 +134,9 @@ export function createMoonmereReservoir(w,rawTile,centerHeight,nativeWater=null)
   let bank=mix(rim,h,smooth(d/width));
   if(h<rim)bank=Math.max(bank,mix(rim+.12,h,smooth(d/4.5)));
   if(isDam(tx,tz))return Math.max(bank,RESERVOIR_LEVEL+.16);
+  // Match the submerged rim exactly at the sampled contour; blend into the
+  // wider dry bank over the next fraction of a tile, not at an integer edge.
+  if(s&&s.edge<0&&s.edge>-.20)bank=mix(s.height-.045,bank,smooth(-s.edge/.20));
   return mix(h,bank,protection(x,z));
  };
  return {tile,sample,ground,cliffWeight,affectsTerrain,westSlopeWeight,wet,dam,isWet,isDam,protectedTiles};
