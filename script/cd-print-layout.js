@@ -2,14 +2,14 @@
 const key=name=>String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const artwork={
  accidentalsongwriterchallenge:{file:"accidental-songwriter-challenge.png",back:"accidental-songwriter-challenge-back.avif",side:"left"},
- aroundtheworld:{file:"around-the-world.png",back:"around-the-world-back.svg",side:"left"},
- challenges:{file:"challenges.png",back:"challenges-back.svg",side:"right"},
- dedication:{file:"dedication.png",back:"dedication-back.svg",side:"left"},
- fragile:{file:"fragile.png",back:"fragile-back.svg",side:"left"},
- holidays:{file:"holidays.png",back:"holidays-back.svg",side:"left"},
- sorrowandlost:{file:"sorrow-and-lost.png",back:"sorrow-and-lost-back.svg",side:"right"},
- unrestrained:{file:"unrestrained.png",back:"unrestrained-back.svg",side:"left"},
- untold:{file:"untold.png",back:"untold-back.svg",side:"left"}
+ aroundtheworld:{file:"around-the-world.png",back:"around-the-world-back.avif",side:"left"},
+ challenges:{file:"challenges.png",back:"challenges-back.avif",side:"left"},
+ dedication:{file:"dedication.png",back:"dedication-back.avif",side:"left"},
+ fragile:{file:"fragile.png",back:"fragile-back.avif",side:"left"},
+ holidays:{file:"holidays.png",back:"holidays-back.avif",side:"left"},
+ sorrowandlost:{file:"sorrow-and-lost.png",back:"sorrow-and-lost-back.avif",side:"left"},
+ unrestrained:{file:"unrestrained.png",back:"unrestrained-back.avif",side:"left"},
+ untold:{file:"untold.png",back:"untold-back.avif",side:"left"}
 };
 export function printArtwork(name){
  const k=key(name);
