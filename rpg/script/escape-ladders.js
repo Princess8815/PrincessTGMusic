@@ -107,6 +107,48 @@ export function drawEscapeLadder(add,l,height){
   }
  }
 }
+// Fit the climbing portion to the actual cliff rather than trusting historical
+// endpoints. Search along the original uphill direction and stop on the first
+// usable crest. Flat approach and landing ground are NOT part of the ladder.
+export function fitCliffLadder(l,height,clear,grade){
+ const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz);
+ if(len<.01)return null;
+ const ux=dx/len,uz=dz/len,nx=-uz,nz=ux,memberClear=(x,z)=>clear(x,z)&&clear(x+nx*.34,z+nz*.34)&&clear(x-nx*.34,z-nz*.34);
+ const point=t=>({x:l.x+ux*t,z:l.z+uz*t});
+ const samples=[];
+ // The terrain may have moved its lip beyond the old top coordinate.
+ for(let t=-.5;t<=len+3.5;t+=.125){
+  const p=point(t);samples.push({...p,t,y:height(p.x,p.z),safe:memberClear(p.x,p.z),grade:grade(p.x,p.z)});
+ }
+ let best=null;
+ for(let i=1;i<samples.length-2;i++){
+  const a=samples[i];
+  if(!a.safe||a.grade>.75||a.t<-.5||a.t>len+.75)continue;
+  // Only consider a foot immediately before the steep portion.
+  if(!samples.slice(i+1,i+7).some(p=>p.safe&&p.grade>.9))continue;
+  for(let j=i+2;j<samples.length-6;j++){
+   const b=samples[j],run=b.t-a.t,rise=b.y-a.y;
+   if(!b.safe||run>6)break;
+   if(rise<1.2||rise/run<.85||b.grade>.65)continue;
+   const landing=point(b.t+.75);
+   if(!memberClear(landing.x,landing.z)||grade(landing.x,landing.z)>.65||Math.abs(height(landing.x,landing.z)-b.y)>.35)continue;
+   const route=samples.slice(i,j+7);
+   if(route.some(p=>!p.safe)||!route.slice(0,j-i+1).some(p=>p.grade>.9))continue;
+   // Never end on an intermediate shelf immediately before another cliff.
+   if(route.slice(j-i).some(p=>p.grade>.8||Math.abs(p.y-b.y)>.40))continue;
+   // Prefer the steepest compact flight with a genuine upper landing.
+   const score=run+Math.abs(b.t-len)*.12-rise*.18;
+   if(!best||score<best.score)best={a,b,landing,score};
+  }
+ }
+ if(!best)return null;
+ const {a,b,landing}=best;
+ const fitted={...l,x:a.x,z:a.z,topX:b.x,topZ:b.z,landingX:landing.x,landingZ:landing.z};
+ // The climb interaction is anchored to the visible foot, not the stale
+ // authored coordinate. Keep the original limited activation radius.
+ if(l.bidirectional){const bottom=point(a.t-.375);if(!memberClear(bottom.x,bottom.z)||grade(bottom.x,bottom.z)>.65)return null;fitted.bottomX=bottom.x;fitted.bottomZ=bottom.z;}
+ return fitted;
+}
 // Assess the known problem pockets on final terrain. Only generate a new
 // escape ladder if a dry walking flood search cannot reach higher ground.
 export function planEscapeLadders(w,height,seeds){
@@ -120,17 +162,11 @@ export function planEscapeLadders(w,height,seeds){
   if(w.farmTerrain?.has(Math.floor(x)+","+Math.floor(z))||w.combatTerrain?.has(Math.floor(x)+","+Math.floor(z)))return false;
   return true;
  };
- // Retain a fixed ladder only when the new terrain still needs it.
+ // Fit every authored ladder to the final ground, including edited terrain.
  for(const l of ESCAPE_LADDERS){
   const member=Boolean(w.areaAt?.(Math.floor(l.x),Math.floor(l.z))?.memberOnly);
-  if(height(l.topX,l.topZ)-height(l.x,l.z)<1.2||grade(l.landingX,l.landingZ)>.6||!clear(l.landingX,l.landingZ,member)||!clear(l.x,l.z,member))continue;
-  const dx=l.topX-l.x,dz=l.topZ-l.z;let ok=true,steep=false;
-  for(let i=0;i<=24;i++){
-   const x=l.x+dx*i/24,z=l.z+dz*i/24;
-   if(!clear(x,z,member)){ok=false;break;}
-   if(grade(x,z)>.8)steep=true;
-  }
-  if(ok&&steep)result.push(l);
+  const fitted=fitCliffLadder(l,height,(x,z)=>clear(x,z,member),grade);
+  if(fitted)result.push(fitted);
  }
  for(const [sx,sz] of seeds){
   if(result.some(l=>Math.hypot(l.x-sx,l.z-sz)<7))continue;
@@ -173,7 +209,8 @@ export function planEscapeLadders(w,height,seeds){
     if(!best||d<best.d)best={d,p,x,z,landingX,landingZ};
    }
   }
-  if(best)result.push({id:"terrain-escape-"+sx+"-"+sz,x:best.p.x,z:best.p.z,topX:best.x,topZ:best.z,landingX:best.landingX,landingZ:best.landingZ,range:1.1,label:"Climb escape ladder"});
+  if(best){const candidate={id:"terrain-escape-"+sx+"-"+sz,x:best.p.x,z:best.p.z,topX:best.x,topZ:best.z,landingX:best.landingX,landingZ:best.landingZ,range:1.1,label:"Climb escape ladder"};const fitted=fitCliffLadder(candidate,height,(x,z)=>clear(x,z,member),grade);if(fitted)result.push(fitted);}
+
  }
  return result;
 }

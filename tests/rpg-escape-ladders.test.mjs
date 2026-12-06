@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {ESCAPE_LADDERS,ladderNear,ladderDestination,drawEscapeLadder,escapeLadderProfile} from "../rpg/script/escape-ladders.js";
+import {ESCAPE_LADDERS,ladderNear,ladderDestination,drawEscapeLadder,escapeLadderProfile,fitCliffLadder} from "../rpg/script/escape-ladders.js";
 const map=JSON.parse(readFileSync(new URL("../rpg/json/maps/willowfin.json",import.meta.url),"utf8"));
 const tile=(x,z)=>map.tiles[z-22]?.[x-24]??"G";
 const w={id:"outside",tileSize:48,visualTile:tile};
@@ -67,3 +67,16 @@ test("South Willowfin coastal ladder climbs east from the dry beach slope to saf
 });
 
 test("rails follow concave terrain instead of bridging over it",()=>{const l={x:0,z:0,topX:4,topZ:0},h=(x,z)=>x<2?0:(x-2)*2;const q=escapeLadderProfile(l,h);for(let i=0;i<=120;i++){const p=q.point(i/120);assert.ok(p.y>=h(p.x,p.z)+.10);assert.ok(p.y<=h(p.x,p.z)+.26);}const rows=[];drawEscapeLadder((...args)=>rows.push(args),l,h);assert.ok(rows.some(a=>a[1]===0xa98655&&Math.abs(a[10]??0)>.3));});
+
+test("South Willowfin ladder follows a cliff beyond the obsolete endpoint, not the flat grass",()=>{
+ const l=ESCAPE_LADDERS.find(x=>x.id==="south-willowfin-coast");
+ const h=(x,z)=>x<=29?2:x>=30.5?7:2+(x-29)*5/1.5,grade=(x,z)=>Math.abs(h(x+.15,z)-h(x-.15,z))/.3;
+ const f=fitCliffLadder(l,h,()=>true,grade);
+ assert.ok(f);assert.ok(f.x>=28.7);assert.ok(f.topX>=30.5);assert.ok(f.landingX>=31);assert.ok(f.topX-f.x<=2);
+ assert.equal(fitCliffLadder(l,()=>2,()=>true,()=>0),null);
+ assert.equal(fitCliffLadder(l,h,x=>x<30.8,grade),null);
+ const world={id:"outside",tileSize:48,visualTile:()=>"G",escapeLadders:[f]};
+ const p={x:f.x*48,y:f.z*48};
+ assert.equal(ladderNear(world,p),f);
+ assert.deepEqual(ladderDestination(world,p,f,()=>true,()=>true,h,grade),{x:f.landingX*48,y:f.landingZ*48});
+});
