@@ -1,5 +1,5 @@
 import {splitMask,OIL_PATTERNS,LANE_STYLES,CITIES,VENUES} from "./bowling-modes.mjs";
-import {PINSETTER_DURATION,pinsetterPose,ballVerticalCorrection} from "./bowling-pinsetter.mjs";
+import {PINSETTER_DURATION,pinsetterPose,ballVerticalCorrection,preserveStandingPins} from "./bowling-pinsetter.mjs";
 // Three.js renders the lane; Rapier owns all dynamic positions and rotations.
 export async function createBowling3D(canvas,audio){
  const [THREE,{default:R}]=await Promise.all([import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"),import("https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js")]);
@@ -71,7 +71,7 @@ export async function createBowling3D(canvas,audio){
  box(0,.83,18.015,1.64,.045,.15,safety);
  let cycle=null,spottedMask=null;
  function machinePose(t,active=true){
-  const pose=pinsetterPose(t);
+  const pose=pinsetterPose(t,cycle?.keep??true);
   sweepBar.position.set(0,pose.gateY,pose.z);
   if(active)sweepBody.setNextKinematicTranslation({x:0,y:pose.gateY,z:pose.z});
   else sweepBody.setTranslation({x:0,y:pose.gateY,z:pose.z},true);
@@ -82,10 +82,13 @@ export async function createBowling3D(canvas,audio){
  machinePose(PINSETTER_DURATION,false);
  function pinsetterReady(){return !cycle;}
  function cancelCycle(){cycle=null;machinePose(PINSETTER_DURATION,false);}
- function triggerSweep(targetMask=mask()){
+ function triggerSweep(targetMask=mask(),clearRack=false){
   if(cycle)return;
   const standing=pins.filter(upright),standingMask=standing.reduce((m,p)=>m|(1<<p.index),0);
-  cycle={t:0,target:targetMask&1023,standing,keep:standingMask===(targetMask&1023),lifted:false,loaded:false,released:false};
+  const keep=preserveStandingPins(clearRack,standingMask,targetMask);
+  // On a full reset the spotting table still descends to sense the pins,
+  // but leaves its jaws open. The sweep physically clears ALL old pins.
+  cycle={t:0,target:targetMask&1023,standing:keep?standing:[],keep,lifted:false,loaded:false,released:false};
   spottedMask=null;
  }
  function freezePin(p){p.body.setLinvel({x:0,y:0,z:0},true);p.body.setAngvel({x:0,y:0,z:0},true);p.body.setBodyType(R.RigidBodyType.KinematicPositionBased,true);}
@@ -162,7 +165,7 @@ export async function createBowling3D(canvas,audio){
   const c=world.createCollider(collider.setMass(1.60).setFriction(.40).setRestitution(.16).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(18),body);
   pinHandles.add(c.handle);const mesh=pinMesh();scene.add(mesh);body.sleep();const p={body,mesh,x,z,index,collider:c};pins.push(p);return p;
  }
- function rack(animate=false){if(animate){triggerSweep(1023);return;}cancelCycle();pins.forEach(remove);pins=[];for(let i=0;i<10;i++)makePin(i);spottedMask=1023;}
+ function rack(animate=false){if(animate){triggerSweep(1023,true);return;}cancelCycle();pins.forEach(remove);pins=[];for(let i=0;i<10;i++)makePin(i);spottedMask=1023;}
  function clearBall(){audio?.stop();remove(ball);ball=null;if(preview){scene.remove(preview);preview=null;}}
  function aim(position){if(!preview){preview=ballMesh();scene.add(preview);}preview.position.set(position*.00405,radius+.002,launchZ);preview.visible=true;}
  function createBall(w,position,dx,dy,ms,g,roll=1){const precision=1+(g.accuracy-5)*.005+(g.ability==="precision"&&roll<.15?.25:0);const angle=Math.max(-.09,Math.min(.09,dx/Math.max(12,dy)*.085/precision)),speed=Math.max(3.5,Math.min(11,(3.2+Math.hypot(dx,dy)/Math.max(50,ms)*3.0)*(1+(g.power-5)*.004)*(g.ability==="surge"&&roll<.10?1.2:1)));const vx=Math.sin(angle)*speed,vz=Math.cos(angle)*speed;
