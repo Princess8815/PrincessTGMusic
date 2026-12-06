@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {bowlingAudio,ANNOUNCER_INDEX} from "./bowling-audio.mjs";
+import {bowlingAudio,ANNOUNCER_INDEX} from "../script/bowling-audio.mjs";
 const originalFetch=globalThis.fetch,originalContext=globalThis.AudioContext,originalAudio=globalThis.Audio;
 let resumes=0,starts=0,stopped=0,fetched=[],fallback=0;
 const node=()=>({connect(next){return next;},disconnect(){}});

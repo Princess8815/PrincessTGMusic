@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {touchShot,touchDefault} from "./bowling-touch.mjs";
+import {touchShot,touchDefault} from "../script/bowling-touch.mjs";
 assert.equal(touchDefault({coarse:true,anyFine:true,touchPoints:5}),true);
 assert.equal(touchDefault({anyFine:true,touchPoints:10}),false);
 assert.equal(touchDefault({touchPoints:5}),true);
