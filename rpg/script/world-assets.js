@@ -1,3 +1,4 @@
+import {spawnSettings} from "./enemy-placement.js";
 import {objectFootprint} from "./world-object-collision.js";
 import {MINE_PROPS,MINE_RAILS,isMineProp} from "./mine-props.js";
 import {terrainCatalogue,validBrush,applyTerrainBrush,caveBrushCell,grassPaintAvailable} from "./terrain-brush.js";
@@ -123,7 +124,7 @@ export function assetAt(w,x,y){
  const o=w.objects.find(o=>!protectedObject(o)&&!["mine-entrance"].includes(o.type)&&inside(x,y,objectEditorAsset(o)));
  if(o)return objectEditorAsset(o);
  const enemy=w.enemySpawns?.find(o=>Math.floor(o.x)===x&&Math.floor(o.y)===y);
- if(enemy)return {kind:"enemy",source:"enemy:"+(enemy.id??[enemy.monster,x,y].join(":")),name:w.monsters?.[enemy.monster]?.name??enemy.monster,x,y,w:1,h:1,rotation:quarterTurn(enemy.rotation),entries:[]};
+ if(enemy)return {kind:"enemy",source:"enemy:"+(enemy.id??[enemy.monster,x,y].join(":")),id:enemy.monster,settings:enemy.settings??{},boss:enemy.boss===true,name:enemy.settings?.name??w.monsters?.[enemy.monster]?.name??enemy.monster,x,y,w:1,h:1,rotation:quarterTurn(enemy.rotation),entries:[]};
  const k=key(x,y),override=w.assetResources?.get(k);
  // Character-specific depletion must not make shared world assets disappear from the editor.
  const raw=w.resourceOriginal?.tiles?.[y]?.[x]??w.tiles?.[y]?.[x],visual=w.visualTile?.(x,y);
@@ -356,7 +357,7 @@ function applyLocalAsset(w,e){
   }else if(kind==="object"){
    if(remove)w.objects=w.objects.filter(a=>a!==o);else {o.assetId=source;o.x=x;o.y=y;o.facing=rotateFacing(o.facing,(e.rotation==null?o.rotation??0:rotation)-(o.rotation??0));o.rotation=e.rotation==null?o.rotation??0:rotation;if(o.type==="sign"&&typeof e.text==="string")o.text=signText(e.text);if(o.type==="npc"){if(typeof e.name==="string")o.name=signText(e.name).trim().slice(0,40)||"Villager";o.homeX=x;o.homeY=y;delete o.npcTarget;delete o.npcRoute;delete o.npcWait;delete o.wander;}}
   }else if(kind==="enemy"){
-   if(remove)w.enemySpawns=w.enemySpawns.filter(a=>a!==o);else {o.id??=source.slice(6);o.x=x;o.y=y;o.rotation=e.rotation==null?o.rotation??0:rotation;}
+   if(remove)w.enemySpawns=w.enemySpawns.filter(a=>a!==o);else {if(e.settings&&!spawnSettings(w.monsters?.[o.monster],e.settings))return false;o.id??=source.slice(6);o.x=x;o.y=y;o.rotation=e.rotation==null?o.rotation??0:rotation;if(e.settings)o.settings=e.settings;if(typeof e.boss==="boolean")o.boss=e.boss;}
   }
  }else if(kind==="building"){
   const b=BUILDING_PRESETS.find(b=>b.id===id);if(!b)return false;
@@ -380,7 +381,7 @@ function applyLocalAsset(w,e){
   if(id!=="npc"&&id!=="sign"&&!isMineProp(id))return false;
   w.objects.push({id:"asset-"+e.uid,assetId:"object:"+e.uid,type:id,x,y,name:id==="npc"?(typeof e.name==="string"?signText(e.name).trim().slice(0,40)||"Villager":"Villager"):id==="sign"?"Sign":MINE_PROPS.find(([p])=>p===id)?.[1],...(id==="npc"?{homeX:x,homeY:y}:{}),text:id==="sign"?signText(e.text):"Welcome",skin:"#d8b98c",gills:"#b97554",facing:rotateFacing("down",rotation),rotation,collected:false});
  }else if(kind==="enemy"){
-  if(!w.monsters?.[id])return false;w.enemySpawns.push({id:e.uid,monster:id,x,y,rotation});
+  if(!spawnSettings(w.monsters?.[id],e.settings))return false;w.enemySpawns.push({id:e.uid,monster:id,x,y,rotation,settings:e.settings??{},boss:e.boss===true});
  }else return false;
  w.assetRevision=(w.assetRevision??0)+1;return true;
 }

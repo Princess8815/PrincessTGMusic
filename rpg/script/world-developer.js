@@ -1,3 +1,4 @@
+import {configureEnemy} from "./enemy-placement.js";
 import {resetNpcHomes} from "./npcs.js";
 import {isSurfaceMine,dimensions,moduleAnchor,pitPoints,minePortalAllowed,freeCavePiece} from "./custom-mines.js";
 import {portalNear,moveThroughPortal} from "./house.js";
@@ -147,7 +148,7 @@ export class WorldDeveloper{
   const a=this.aim().hit;if(!a){this.message("Aim at an existing asset to pick it up.");return;}// Picking is a world action, not a catalogue navigation action. Only explicit selection opens a category.
   this.held=a;this.nextPreview=0;this.message("Holding "+a.name+"; aim at new ground and place.");
  }
- edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(this.g.scene.customMineFloor)e.mapId=this.g.scene.id;if(a.kind==="terrain"){e.radius=a.radius;e.strength=a.strength;if(a.id==="water")e.level=this.stroke?.level??this.waterLevel(x,y);if(a.id==="flatten")e.level=this.stroke?.level??groundHeight(this.g.scene,x+.5,y+.5,true);}if(isSurfaceMine(a)){e.w=a.w;e.h=a.h;e.name=a.mineName??a.name?.replace(/ \(\d+ × \d+\)$/,"")??"Mine";}if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="object"&&a.id==="npc")e.name=a.npcName??a.name;if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;
+ edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(this.g.scene.customMineFloor)e.mapId=this.g.scene.id;if(a.kind==="terrain"){e.radius=a.radius;e.strength=a.strength;if(a.id==="water")e.level=this.stroke?.level??this.waterLevel(x,y);if(a.id==="flatten")e.level=this.stroke?.level??groundHeight(this.g.scene,x+.5,y+.5,true);}if(isSurfaceMine(a)){e.w=a.w;e.h=a.h;e.name=a.mineName??a.name?.replace(/ \(\d+ × \d+\)$/,"")??"Mine";}if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="object"&&a.id==="npc")e.name=a.npcName??a.name;if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;if(a.kind==="enemy"){e.settings=a.settings??{};e.boss=a.boss===true;}
   if(action!=="remove"&&!isSurfaceMine(a)&&!a.shaft&&(a.kind==="mine"||a.kind==="portal"&&a.id!=="slime-dungeon"))e.wall=mineWall(this.g.world,x,y,a.rotation);
   if(a.id==="fill"&&this.g.scene.customMineFloor){const p=this.g.player,t=this.g.scene.tileSize;if(Math.hypot(x+.5-p.x/t,y+.5-p.y/t)<1||this.original.mapId===this.g.scene.id&&Math.hypot(x+.5-this.original.x/t,y+.5-this.original.y/t)<1){this.message("Move clear before filling cave floor");return false;}}
   if(a.centeredObject){e.x=x+(a.w-1)/2;e.y=y+(a.h-1)/2;}
@@ -158,6 +159,7 @@ export class WorldDeveloper{
  configure(){
   if(!this.active||this.busy)return;this.endStroke();const a=this.held??this.aim().hit;
   if(!a){this.message("Select or aim at an asset with settings.");return;}
+  if(a.kind==="enemy"){this.keys.clear();this.pad=null;configureEnemy(this.g.world.monsters[a.id],{...a.settings,boss:a.boss},settings=>{if(!this.active||!this.allowed)return;const {boss,...stats}=settings,next={...a,settings:stats,boss,name:stats.name};if(a.source&&!this.edit("move",next,a.x,a.y))return;this.held=next;this.nextPreview=0;this.message("Enemy settings ready");});return;}
   if(a.kind==="terrain"){const value=window.prompt("Brush radius (1–8 tiles), strength (0.1–4). Example: 4, 1.5",a.radius+", "+a.strength);if(value===null)return;const [radius,strength]=value.split(/[,x×]/).map(Number);if(!Number.isInteger(radius)||radius<1||radius>8||!Number.isFinite(strength)||strength<.1||strength>4){this.message("Invalid brush radius or strength");return;}this.held={...a,radius,strength};this.nextPreview=0;this.message(a.name+" · radius "+radius+" · strength "+strength);return;}
   if(isSurfaceMine(a)){
    if(a.id==="custom-excavation"){const v=window.prompt("Excavation width × length (3–12 tiles each)",a.w+" x "+a.h);if(v===null)return;const match=v.match(/^\s*(\d+)\s*[x×,]\s*(\d+)\s*$/i);if(!match||!dimensions(+match[1],+match[2])){this.message("Use dimensions such as 6 x 8, between 3 and 12.");return;}a.w=+match[1];a.h=+match[2];}
@@ -196,7 +198,7 @@ export class WorldDeveloper{
  update(now,dt){
   const g=this.g,p=g.player,w=g.scene,t=w.tileSize;
   if(!this.allowed||g.saves.auth.currentUser?.uid!==g.saves.uid){this.keys.clear();this.pad=null;if(g.saves.auth.currentUser?.uid!==g.saves.uid){g.confirmedReload=true;location.reload();}return;}
-  if(document.hidden||!document.hasFocus()){this.keys.clear();this.pad=null;this.endStroke();p.moving=false;return;}
+  if(document.hidden||!document.hasFocus()||document.querySelector("dialog[open]")){this.keys.clear();this.pad=null;this.endStroke();p.moving=false;return;}
   if(g.renderer.mode!=="first")g.renderer.setMode("first");
   if(!g.renderer.view){p.moving=false;this.status.textContent="Developer mode requires 3D rendering. Exit and retry your 3D camera if it fails to load.";return;}
   if(!g.worldLayout.available&&!this.busy&&!this.layoutConflict&&now>=(this.nextLayoutRetry??0)){this.nextLayoutRetry=now+15000;void this.retryLayout(true);}

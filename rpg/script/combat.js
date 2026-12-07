@@ -1,3 +1,5 @@
+import {enemySpecial,specialTick,specialAttackGuard,specialAttackMultiplier,specialAttackCooldown,clearSpecials} from "./enemy-specials.js";
+import {spawnSettings} from "./enemy-placement.js";
 import {moleBurrow} from "./combat-grounds.js";
 import {horseDamage} from "./livestock.js";
 import {rollShards} from "./stamina-shards.js";
@@ -24,14 +26,14 @@ export function hitChance(accuracy,defense){return clamp((accuracy+2)/(accuracy+
 export function rollHit(accuracy,defense,maxHit,random=Math.random){return random()<hitChance(accuracy,defense)?1+Math.floor(random()*maxHit):0;}
 export function damageTaken(profile,style,random=Math.random,monster=SLIME){if(monster.lootTable==="cellar_rat"&&random()>(monster.attack===1?.08:monster.attack===2?.35:.65))return 0;const raw=rollHit(monster.attack+equipmentBonus(monster,"equipmentAttack"),profile.defense,monster.maxHit+Math.floor(((monster.strength??1)-1)/4)+equipmentBonus(monster,"equipmentStrength"),random);return Math.max(0,raw-(style==="defense"?1:0)-Math.floor(profile.defense/20));}
 export const DUMMY={name:"Training Dummy",attack:1,strength:1,defense:1,maxHealth:10,maxHit:1,cooldown:2400,respawn:1000,speed:0,appearance:"dummy",color:"#ad8759",aggressive:false,aggroRange:48};
-export function createEnemies(scene,monsters=scene.monsters){return (scene.enemySpawns??[]).flatMap(s=>{const base=s.dummy?DUMMY:monsters?.[s.monster??"slime"];const def=base&&scene.dungeon?{...base,aggressive:true}:base;if(!def)return [];const x=(s.x+.5)*scene.tileSize,y=(s.y+.5)*scene.tileSize;return [{id:s.id,monsterId:s.monster??"slime",def,boss:s.boss===true,dummy:s.dummy===true,x,y,homeX:x,homeY:y,hp:def.maxHealth,maxHp:def.maxHealth,level:combatLevel(def),respawn:0,attackAt:0}];});}
+export function createEnemies(scene,monsters=scene.monsters){return (scene.enemySpawns??[]).flatMap(s=>{const base=s.dummy?DUMMY:spawnSettings(monsters?.[s.monster??"slime"],s.settings);const def=base&&scene.dungeon?{...base,aggressive:true}:base;if(!def)return [];const x=(s.x+.5)*scene.tileSize,y=(s.y+.5)*scene.tileSize;return [{id:s.id,monsterId:s.monster??"slime",def,boss:s.boss===true,dummy:s.dummy===true,x,y,homeX:x,homeY:y,hp:def.maxHealth,maxHp:def.maxHealth,level:combatLevel(def),respawn:0,attackAt:0}];});}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const homeDistance=(e,p)=>Math.hypot(p.x-e.homeX,p.y-e.homeY);
 export const pursuitRange=e=>Math.max(192,e.def.aggroRange*2);
 // Full recovery takes at most three active seconds after disengaging.
 export function regenerateMonster(e,dt){if(e.dummy||e.alert||e.hp<=0||e.hp>=e.maxHp)return;e.regenCarry=(e.regenCarry??0)+dt*e.maxHp/3;const heal=Math.floor(e.regenCarry+1e-9);if(heal>0){e.hp=Math.min(e.maxHp,e.hp+heal);e.regenCarry=Math.max(0,e.regenCarry-heal);}if(e.hp===e.maxHp)e.regenCarry=0;}
 export function attackPathClear(scene,a,b,canOccupy){const d=distance(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++){const q=i/steps;if(!canOccupy(scene,a.x+(b.x-a.x)*q,a.y+(b.y-a.y)*q,1))return false;}return true;}
-function stepToward(e,x,y,step,scene,canOccupy){const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);if(d<=0)return;if(e.def.appearance==="rat")e.facingAngle=Math.atan2(dy,dx);const n=Math.min(d,step),nx=e.x+dx/d*n,ny=e.y+dy/d*n;if(canOccupy(scene,nx,ny,10)){e.x=nx;e.y=ny;}else{if(canOccupy(scene,nx,e.y,10))e.x=nx;if(canOccupy(scene,e.x,ny,10))e.y=ny;}}
+function stepToward(e,x,y,step,scene,canOccupy){const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);if(d<=0)return;e.facingAngle=Math.atan2(dy,dx);const n=Math.min(d,step),nx=e.x+dx/d*n,ny=e.y+dy/d*n;if(canOccupy(scene,nx,ny,10)){e.x=nx;e.y=ny;}else{if(canOccupy(scene,nx,e.y,10))e.x=nx;if(canOccupy(scene,e.x,ny,10))e.y=ny;}}
 export class Combat{
  constructor(game){
   this.game=game;this.target=null;this.time=0;this.nextAttack=0;this.lastCooldown=2400;this.attackMode="auto";this.style=document.getElementById("combat-style");this.mode=document.getElementById("combat-mode");this.hud=document.getElementById("combat-status");this.label=document.getElementById("combat-label");this.bar=document.getElementById("combat-cooldown");this.hint=document.getElementById("combat-hint");this.dummyHud=document.getElementById("dummy-damage");this.dummyUntil=0;
@@ -45,7 +47,7 @@ export class Combat{
  init(){this.stop();this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
  stop(){this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
- clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
+ clearEncounter(){for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
  targetable(e){const g=this.game;return e?.hp>0&&!e.burrow&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
  nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
  cycleTarget(){
@@ -76,17 +78,17 @@ export class Combat{
   if(this.time<this.nextAttack)return "Weapon is cooling down.";
   if(profile.ranged){const ammo=p.equipment.get("ammo");if(!ammo)return "Equip arrows first.";if(--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();}
   this.lastCooldown=profile.cooldown;this.nextAttack=this.time+profile.cooldown;
-  const rolled=rollHit(profile.accuracy,e.def.defense+equipmentBonus(e.def,"equipmentDefense"),profile.maxHit),hit=e.dummy?rolled:Math.min(e.hp,rolled);
+  const rolled=rollHit(profile.accuracy,e.def.defense+equipmentBonus(e.def,"equipmentDefense"),profile.maxHit);const special=specialAttackGuard(g,e,rolled,this.time);if(special.blocked){g.notify(special.message);return special.message;}const hit=e.dummy?rolled:Math.min(e.hp,special.hit);
   const guard=mineAttackGuard(g,e,rolled,this.time);if(guard){if(!e.shield)g.notify(guard);return guard;}
   g.audio.playEffect(hit?"hit":"miss");if(hit&&e.def.appearance==="rat"&&e.hp>hit)g.audio.playEffect("rat-squeak");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={tool:{...p.equipment.item("sword"),id:p.equipment.get("sword")?.id},start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
-  if(e.hp<=0){e.deathAnim={start:now};g.audio.playEffect(e.def.appearance==="rat"?"rat-death":"monster-death");e.respawn=g.scene.dungeon?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&g.scene.enemies.every(other=>!other.boss||other.hp<=0)){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
+  if(e.hp<=0){clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect(e.def.appearance==="rat"?"rat-death":"monster-death");e.respawn=g.scene.dungeon||e.summonedBy?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&g.scene.enemies.every(other=>!other.boss||other.hp<=0)){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
  }
  tick(dt,canOccupy){
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
-  if(miningTick(g,this.time,dt))return;
+  if(miningTick(g,this.time,dt)||specialTick(g,this.time,dt))return;
   const enemies=scene.enemies??[];
   for(const s of [g.world,...Object.values(g.world.interiors??{})])if(s!==scene)for(const e of s.enemies??[])regenerateMonster(e,dt);
   if(this.time>=(this.nextLootPrune??0)){this.nextLootPrune=this.time+1000;for(const s of [g.world,...Object.values(g.world.interiors??{})])pruneLoot(s,this.time);}
@@ -97,17 +99,18 @@ export class Combat{
    if(e.hp<=0){if(this.time>=e.respawn){e.deathAnim=null;e.hp=e.maxHp;e.regenCarry=0;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;}continue;}
    if(e.monsterId==="maze_mole"&&moleBurrow(g,e,this.time,canOccupy)){if(this.target===e)this.stop();continue;}
    const leash=pursuitRange(e);
-   if(e.alert&&!e.jump&&homeDistance(e,p)>leash){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
+   if(e.alert&&!e.jump&&homeDistance(e,p)>leash){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;clearSpecials(scene,e);if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
    if(e.monsterId!=="maze_mole")regenerateMonster(e,dt);
    if(e.returning){stepToward(e,e.homeX,e.homeY,dt*e.def.speed,scene,canOccupy);if(Math.hypot(e.x-e.homeX,e.y-e.homeY)<=3||e.def.speed===0)e.returning=false;continue;}
    if(e.def.aggressive&&!e.alert&&distance(e,p)<=e.def.aggroRange&&homeDistance(e,p)<=leash&&attackPathClear(scene,e,p,canOccupy)){e.alert=true;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.alert){
+    if(enemySpecial(g,e,this.time)){if(g.dying||g.scene!==scene)return;continue;}
     if(scene.id===MINE&&miningSpecial(g,e,this.time)){if(g.dying)return;continue;}
     if(scene.id!==MINE&&e.monsterId!=="rat_king"&&e.monsterId!=="maze_mole"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
     if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
     if(!this.target&&this.autoInitiate&&this.targetable(e)&&distance(e,p)<=profile.range&&attackPathClear(scene,p,e,canOccupy)&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
     const d=distance(e,p);if(d>38)stepToward(e,p.x,p.y,Math.min(d-38,dt*e.def.speed),scene,canOccupy);
-    if(distance(e,p)<=48&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){e.attackAt=this.time+e.def.cooldown;e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=damageTaken(profile,style,Math.random,e.def);g.audio.playEffect(hit?"hurt":"miss");if(e.def.appearance==="rat")g.audio.playEffect("rat-squeak");p.stats.health=Math.max(0,p.stats.health-Math.max(0,hit-horseDamage(g,hit)));const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
+    if(distance(e,p)<=48&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){e.attackAt=this.time+e.def.cooldown*specialAttackCooldown(e,this.time);e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=Math.round(damageTaken(profile,style,Math.random,e.def)*specialAttackMultiplier(e,this.time));g.audio.playEffect(hit?"hurt":"miss");if(e.def.appearance==="rat")g.audio.playEffect("rat-squeak");p.stats.health=Math.max(0,p.stats.health-Math.max(0,hit-horseDamage(g,hit)));const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
    }else{const phase=this.time/1000+e.homeX/48;stepToward(e,e.homeX+Math.sin(phase*.55)*25,e.homeY+Math.cos(phase*.43)*25,dt*Math.min(26,e.def.speed),scene,canOccupy);}
   }
   if(this.target&&!this.targetable(this.target))this.stop();
