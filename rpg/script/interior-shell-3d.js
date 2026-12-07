@@ -20,7 +20,7 @@ const palettes={
 export const CEILING_HEIGHT=2.75;
 export function enclosedBuilding(w){
  if(!w?.tiles?.length||w.id==="outside"||w.id==="expedition"||w.dungeon||w.mine||w.hedgeMaze||w.balconyView||w.estateRoom==="balcony")return false;
- if(w.id==="house"||w.id?.startsWith("estate-"))return true;
+ if(w.devRoom||w.id==="house"||w.id?.startsWith("estate-"))return true;
  return (w.portals??[]).some(p=>p.target==="outside"&&boundaryDoor(w,p));
 }
 function boundaryDoor(w,p){

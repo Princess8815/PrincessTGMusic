@@ -26,9 +26,10 @@ export function roomAssetAt(scene,x,y){
  if(!p)return null;const b=p.roomBuilding;return {kind:"room-entry",id:p.templateId,name:p.label,source:p.assetId,x:b?.x??p.x,y:b?.y??p.y,w:b?3:1,h:b?3:1,dungeon:p.roomDungeon,rotation:0,entries:b?[{x:b.x+1,y:b.y+3}]:[]};
 }
 export function applyRoomTemplate(root,e){
- if(e.room?.id!==e.id||validateRoom(e.room,root.monsters))return false;
+ if(e.room?.id!==e.id||validateRoom(e.room,root.monsters))return false;if(Object.values(root.interiors??{}).some(scene=>scene.devRoom&&scene.dungeon&&scene.roomTemplate===e.id)&&!e.room.enemies.some(a=>a.boss===true))return false;
  root.roomTemplates??=new Map();if(!root.roomTemplates.has(e.id)&&root.roomTemplates.size>=40)return false;
- root.roomTemplates.set(e.id,structuredClone(e.room));return true;
+ root.roomTemplates.set(e.id,structuredClone(e.room));
+ for(const scene of Object.values(root.interiors??{}))if(scene.devRoom&&scene.roomTemplate===e.id){const door=scene.portals.find(p=>p.devRoomExit);if(!door)continue;const next=roomScene(root,e.room,scene.id,door.target,door.arrival,scene.dungeon);next.paidRequired=scene.paidRequired;root.interiors[scene.id]=next;}return true;
 }
 export function applyRoomEntrance(root,scene,e,check){
  const template=root.roomTemplates?.get(e.id),old=scene.portals.find(p=>p.devRoomEntry&&p.assetId===e.source);

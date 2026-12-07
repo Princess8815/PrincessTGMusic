@@ -67,7 +67,7 @@ export function specialDamage(g,amount,status,time){
 export function clearSpecials(scene,e){
  e.specialCast=null;e.specialNext=0;e.specialBuff=null;e.specialHaste=null;e.specialShield=null;e.specialMotion=null;e.specialEvade=0;e.specialReflect=0;
  if(scene.specialHazards)scene.specialHazards=scene.specialHazards.filter(h=>h.owner!==e.id);
- if(scene.mineHazards)scene.mineHazards=scene.mineHazards.filter(h=>h.owner!==e.id);
+ if(scene.mineHazards)scene.mineHazards=scene.mineHazards.filter(h=>h.owner!==e.id);if(scene.enemies)for(const minion of scene.enemies)if(minion.summonedBy===e.id){minion.hp=0;minion.respawn=Infinity;minion.alert=false;}
  e.shield=false;
 }
 function hazard(scene,h){(scene.specialHazards??=[]).push(h);}
@@ -88,6 +88,7 @@ export function specialAttackCooldown(e,time){return e.specialHaste?.until>time?
 export function specialTick(g,time,dt){
  const scene=g.scene,p=g.player;
  for(const [key,s] of Object.entries(p.specialStatus??{})){if(time>=s.until){delete p.specialStatus[key];continue;}if(key==="slow")continue;if(time>=s.next){s.next=time+1000;if(specialDamage(g,s.damage,null,time))return true;}}
+ for(const h of [...scene.mineHazards??[]])if(h.customSpecial&&h.kind==="fall"&&time>=h.until){scene.mineHazards=scene.mineHazards.filter(x=>x!==h);scene.mineHazards.push({...h,kind:"shield-rock",hp:3});if(d(p,h)<25&&specialDamage(g,h.damage,null,time))return true;}
  for(const h of [...scene.specialHazards??[]]){
   const remove=()=>{scene.specialHazards=scene.specialHazards.filter(x=>x!==h);};
   if(time>=h.until){remove();continue;}
@@ -124,7 +125,7 @@ export function enemySpecial(g,e,time,random=Math.random){
    case "pull":case "push":if(specialHit(s,c,e,p)){pushPlayer(g,e,s.kind==="pull"?-48:48);hit();}break;
    case "chain":if(specialHit(s,c,e,p)){hit();if(!g.dying)hazard(scene,{kind:"follow",owner:e.id,x:p.x,y:p.y,range:45,damage:damage*.6,next:time+700,until:time+1150});}break;
    case "execute":if(specialHit(s,c,e,p))specialDamage(g,damage*(p.stats.health<p.stats.maxHealth*.25?1.5:1),null,time);break;
-   case "rockShield":{e.shield=true;const hazards=scene.mineHazards??=[];for(let i=0;i<3;i++){let a=i*Math.PI*2/3,x=e.x+Math.cos(a)*60,y=e.y+Math.sin(a)*60;if(!g.canOccupy(scene,x,y,10)){x=e.x;y=e.y;}hazards.push({kind:"shield-rock",owner:e.id,x,y,hp:3});}break;}
+   case "rockShield":{e.shield=true;const hazards=scene.mineHazards??=[];for(let i=0;i<3;i++){let a=i*Math.PI*2/3,x=e.x+Math.cos(a)*60,y=e.y+Math.sin(a)*60;if(!g.canOccupy(scene,x,y,10)){x=e.x;y=e.y;}hazards.push({kind:"fall",customSpecial:true,owner:e.id,x,y,start:time,until:time+1100,damage:Math.max(1,Math.ceil(e.def.maxHit*.7)),hp:3});}break;}
    default:if(specialHit(s,c,e,p))hit();
   }
   e.specialMotion={kind:s.kind,start:time,until:time+550};return true;
