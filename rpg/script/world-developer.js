@@ -57,7 +57,7 @@ export class WorldDeveloper{
   g.canvas.addEventListener("wheel",e=>{if(!this.active)return;e.preventDefault();this.cycle(e.deltaY>0?1:-1);},{passive:false});
  }
  async switch(){if(this.active)return this.exit();const g=this.g,s=g.saves;
-  if(this.busy||!this.allowed||!g.active||!s?.uid||s.blocked||!g.worldLayout||(g.scene!==g.world&&!g.scene.customMineFloor)||g.paused()||g.combat.hostile()||g.player.mount||g.player.jumpActive||g.workQueue.job){g.notify("Developer mode requires safe outdoor ground or a custom mine, without active work or combat.");return;}
+  if(this.busy||!this.allowed||!g.active||!s?.uid||s.blocked||!g.worldLayout||(g.scene!==g.world&&!g.scene.customMineFloor&&!g.scene.devRoom)||g.paused()||g.combat.hostile()||g.player.mount||g.player.jumpActive||g.workQueue.job){g.notify("Developer mode requires safe outdoor ground or a custom mine, without active work or combat.");return;}
   this.busy=true;g.clearKeys();this.pad=null;try{
    if(!await verifyStaff()||!this.allowed||!g.active||s.auth.currentUser?.uid!==s.uid)throw Error("Staff access required");
    if(!await s.flush())throw Error("Save your character before editing");
@@ -108,7 +108,7 @@ export class WorldDeveloper{
  }
  nudge(d){if(this.fly){const w=this.g.scene,p=this.g.player;this.height=flightHeight(this.height+d,walkHeight(w,p.x/w.tileSize,p.y/w.tileSize));this.nextPreview=0;}}
  tapA(now){if(now-this.lastA<340){this.lastA=-Infinity;this.toggleFlight();}else this.lastA=now;}
- keyboard(e){if(!this.active)return false;const k=e.key.toLowerCase();e.preventDefault();if(e.repeat)return true;
+ keyboard(e){if(!this.active||document.querySelector("dialog[open]"))return false;const k=e.key.toLowerCase();e.preventDefault();if(e.repeat)return true;
   if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift"].includes(k)){this.keys.add(k);return true;}
   if(k==="m"){this.toggleMenu();return true;}if(this.menuLocked&&["escape","tab","r","enter","[","]"].includes(k))return true;if(this.menuLocked&&/^[0-9]$/.test(k))return true;
   if(k==="f7"){this.travelMine();return true;}if(k==="f8"){void this.exit();return true;}if(k==="escape"||k==="tab"){this.back();return true;}if(k==="h"){this.lookDown();return true;}
@@ -118,7 +118,7 @@ export class WorldDeveloper{
  }
  controller(now,dt,edge,down,x,y,cx,cy){
   if(!this.active)return false;const g=this.g;
-  if(this.busy){this.pad=null;return true;}
+  if(document.querySelector("dialog[open]")){this.pad=null;return false;}if(this.busy){this.pad=null;return true;}
   // Consume the developer shortcut before the ordinary Menu button or asset browsing.
   if(edge(9)&&down[4]){this.pad=null;this.endStroke();void this.exit();return true;}
   if(edge(9)&&down[8]){this.pad=null;void this.publish();return true;}
@@ -150,7 +150,7 @@ export class WorldDeveloper{
   const a=this.aim().hit;if(!a){this.message("Aim at an existing asset to pick it up.");return;}// Picking is a world action, not a catalogue navigation action. Only explicit selection opens a category.
   this.held=a;this.nextPreview=0;this.message("Holding "+a.name+"; aim at new ground and place.");
  }
- edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(this.g.scene.customMineFloor)e.mapId=this.g.scene.id;if(a.kind==="terrain"){e.radius=a.radius;e.strength=a.strength;if(a.id==="water")e.level=this.stroke?.level??this.waterLevel(x,y);if(a.id==="flatten")e.level=this.stroke?.level??groundHeight(this.g.scene,x+.5,y+.5,true);}if(isSurfaceMine(a)){e.w=a.w;e.h=a.h;e.name=a.mineName??a.name?.replace(/ \(\d+ × \d+\)$/,"")??"Mine";}if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="object"&&a.id==="npc")e.name=a.npcName??a.name;if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;if(a.kind==="enemy"){e.settings=a.settings??{};e.boss=a.boss===true;}if(a.kind==="room-entry")e.dungeon=a.dungeon===true;
+ edit(action,a,x,y){if(this.edits.length>=MAX_WORLD_EDITS){this.message("World edit limit reached");return false;}const e={uid:crypto.randomUUID(),kind:a.kind,action,id:a.id??"",source:a.source??"",x,y,rotation:a.rotation??null};if(this.g.scene.customMineFloor||this.g.scene.devRoom)e.mapId=this.g.scene.id;if(a.kind==="terrain"){e.radius=a.radius;e.strength=a.strength;if(a.id==="water")e.level=this.stroke?.level??this.waterLevel(x,y);if(a.id==="flatten")e.level=this.stroke?.level??groundHeight(this.g.scene,x+.5,y+.5,true);}if(isSurfaceMine(a)){e.w=a.w;e.h=a.h;e.name=a.mineName??a.name?.replace(/ \(\d+ × \d+\)$/,"")??"Mine";}if(a.kind==="object"&&a.id==="sign")e.text=signText(a.text);if(a.kind==="object"&&a.id==="npc")e.name=a.npcName??a.name;if(a.kind==="landscape"&&opening(a.id))e.memberOnly=a.memberOnly===true;if(a.kind==="enemy"){e.settings=a.settings??{};e.boss=a.boss===true;}if(a.kind==="room-entry")e.dungeon=a.dungeon===true;
   if(action!=="remove"&&!isSurfaceMine(a)&&!a.shaft&&(a.kind==="mine"||a.kind==="portal"&&a.id!=="slime-dungeon"))e.wall=mineWall(this.g.world,x,y,a.rotation);
   if(a.id==="fill"&&this.g.scene.customMineFloor){const p=this.g.player,t=this.g.scene.tileSize;if(Math.hypot(x+.5-p.x/t,y+.5-p.y/t)<1||this.original.mapId===this.g.scene.id&&Math.hypot(x+.5-this.original.x/t,y+.5-this.original.y/t)<1){this.message("Move clear before filling cave floor");return false;}}
   if(a.centeredObject){e.x=x+(a.w-1)/2;e.y=y+(a.h-1)/2;}

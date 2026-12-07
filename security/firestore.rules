@@ -69,9 +69,10 @@ service cloud.firestore {
       function validMonster(s) {
         return s is map
           && s.keys().hasAll(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange'])
-          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense','lootTable','jumpDamage','jumpWarning','jumpCooldown'])
+          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense','lootTable','jumpDamage','jumpWarning','jumpCooldown','specials'])
           && s.name is string && s.name.size() >= 1 && s.name.size() <= 40
-          && s.appearance in ['slime','beetle','spirit']
+          && s.appearance in ['slime','beetle','spirit','rat','chicken','cow','golem','abyssal','knight','mole']
+          && (!s.keys().hasAny(['specials']) || (s.specials is list && s.specials.size() <= 50 && s.specials.hasOnly(['rockfall','quake','stomp','meteor','frost_burst','fire_blast','poison_pool','lava_pool','ice_patch','static_field','wide_slash','piercing_thrust','hammer_swing','venom_spit','fireball','ice_shard','arrow_volley','radial_burst','cross_beam','shockwave','charge','leaping_strike','backstep','flank','double_strike','triple_strike','life_drain','stamina_siphon','cripple','deep_wound','regenerate','greater_heal','rally','stone_skin','iron_wall','reflect','evade','berserk','haste','summon','pull','knockback','safe_center','safe_outer','delayed_mine','seeking_orb','chain_lightning','smoke_screen','execution','rock_shield'])))
           && s.color is string && s.color.matches('^#[0-9a-fA-F]{6}$')
           && s.aggressive is bool
           && (!s.keys().hasAny(['lootTable']) || (s.lootTable is string && (s.lootTable == '' || s.lootTable.matches('^[a-z0-9_]{1,40}$'))))

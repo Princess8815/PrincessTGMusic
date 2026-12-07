@@ -209,7 +209,7 @@ function cavePlacement(w,a,x,y,origin){
 }
 export function placementCheck(w,asset,x,y,origin=null){
  if(asset?.kind==="room-stamp")return w.customMineFloor?roomStampPlan(w,asset,x,y).reason??"":"Stamp rooms inside a custom mine";
- if(asset?.kind==="room-entry"){if(asset.source){const old=w.portals.find(p=>p.assetId===asset.source&&p.devRoomEntry);if(old&&old.x===x+(asset.dungeon?0:1)&&old.y===y+(asset.dungeon?0:3))return "";}return placementCheck(w,{...asset,kind:asset.dungeon?"object":"building",x:asset.x??0,y:asset.y??0,w:asset.dungeon?1:3,h:asset.dungeon?1:3,entries:[],rotation:0},x,y,origin);}
+ if(asset?.kind==="room-entry"){if(w.devRoom)return "Design room interiors in the grid editor";if(asset.source){const old=w.portals.find(p=>p.assetId===asset.source&&p.devRoomEntry);if(old&&old.x===x+(asset.dungeon?0:1)&&old.y===y+(asset.dungeon?0:3))return "";}return placementCheck(w,{...asset,kind:asset.dungeon?"object":"building",x:asset.x??0,y:asset.y??0,w:asset.dungeon?1:3,h:asset.dungeon?1:3,entries:[],rotation:0},x,y,origin);}
  if(w.customMineFloor)return cavePlacement(w,asset,x,y,origin);
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
  if(asset.kind==="terrain"){

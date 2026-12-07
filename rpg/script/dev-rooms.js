@@ -34,15 +34,15 @@ export function applyRoomEntrance(root,scene,e,check){
  const template=root.roomTemplates?.get(e.id),old=scene.portals.find(p=>p.devRoomEntry&&p.assetId===e.source);
  if(e.action==="remove"){if(!old)return false;scene.portals=scene.portals.filter(p=>p!==old);if(old.roomBuilding)scene.buildings=scene.buildings.filter(b=>b.id!==old.roomBuilding.id);delete root.interiors[old.target];delete root.returnPoints[old.target];scene.assetRevision=(scene.assetRevision??0)+1;return true;}
  if(!template||!["place","move"].includes(e.action)||e.action==="move"&&!old)return false;
- const dungeon=e.dungeon===true||scene.customMineFloor===true,w=dungeon?1:3;
+ const dungeon=e.dungeon===true||scene.customMineFloor===true,w=dungeon?1:3;if(dungeon&&!template.enemies.some(a=>a.boss===true))return false;
  if(check(scene,{...e,kind:"room-entry",w,h:w,dungeon},e.x,e.y))return false;
- const id=old?.target??"dev-room-"+e.uid,b=dungeon?null:{id:"room-building-"+e.uid,type:"hall",label:template.name,x:e.x,y:e.y,width:3,height:3,rotation:0},at={x:e.x+(b?1:0),y:e.y+(b?3:0)};
+ const id=old?.target??"dev-room-"+e.uid,b=dungeon?null:{id:"room-building-"+e.uid,type:"townhall",label:template.name,x:e.x,y:e.y,width:3,height:3,rotation:0},at={x:e.x+(b?1:0),y:e.y+(b?3:0)};
  if(old){scene.portals=scene.portals.filter(p=>p!==old);if(old.roomBuilding)scene.buildings=scene.buildings.filter(a=>a.id!==old.roomBuilding.id);}
- const p={...at,target:id,assetId:old?.assetId??"room-entry:"+e.uid,label:"Enter "+template.name,templateId:e.id,devRoomEntry:true,roomDungeon:dungeon,paidRequired:scene.paidRequired===true||scene.areaAt?.(at.x,at.y)?.memberOnly===true,...(b?{roomBuilding:{id:b.id,x:b.x,y:b.y}}:{})};
+ const p={...at,target:id,assetId:old?.assetId??"room-entry:"+e.uid,label:"Enter "+template.name,templateId:e.id,devRoomEntry:true,roomDungeon:dungeon,paidRequired:scene.paidRequired===true||scene.areaAt?.(at.x,at.y)?.memberOnly===true,...(b?{roomBuilding:{id:b.id,x:b.x,y:b.y},devBuilding:"building:"+b.id}:{})};
  if(b)scene.buildings.push(b);scene.portals.push(p);root.interiors[id]=roomScene(root,template,id,scene.id,at,dungeon);root.interiors[id].paidRequired=p.paidRequired;root.returnPoints[id]=at;scene.assetRevision=(scene.assetRevision??0)+1;return true;
 }
 export function linkRoomEntrance(root,scene,e){
- const p=scene.portals.find(p=>p.devRoomEntry&&p.assetId===e.source),r=root.roomTemplates?.get(e.id);if(!p||!p.roomDungeon||!r)return false;
+ const p=scene.portals.find(p=>p.devRoomEntry&&p.assetId===e.source),r=root.roomTemplates?.get(e.id);if(!p||!p.roomDungeon||!r||!r.enemies.some(a=>a.boss===true))return false;
  p.templateId=e.id;p.label="Enter "+r.name;root.interiors[p.target]=roomScene(root,r,p.target,scene.id,{x:p.x,y:p.y},true);root.interiors[p.target].paidRequired=p.paidRequired;scene.assetRevision=(scene.assetRevision??0)+1;return true;
 }
 export function openRoomDesigner(root,save){

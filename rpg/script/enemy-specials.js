@@ -65,7 +65,7 @@ export function specialDamage(g,amount,status,time){
  if(!p.stats.health){g.combat.clearEncounter();g.defeated();return true;}return false;
 }
 export function clearSpecials(scene,e){
- e.specialCast=null;e.specialNext=0;e.specialBuff=null;e.specialShield=null;e.specialEvade=0;e.specialReflect=0;
+ e.specialCast=null;e.specialNext=0;e.specialBuff=null;e.specialHaste=null;e.specialShield=null;e.specialMotion=null;e.specialEvade=0;e.specialReflect=0;
  if(scene.specialHazards)scene.specialHazards=scene.specialHazards.filter(h=>h.owner!==e.id);
  if(scene.mineHazards)scene.mineHazards=scene.mineHazards.filter(h=>h.owner!==e.id);
  e.shield=false;
@@ -87,7 +87,7 @@ export function specialAttackMultiplier(e,time){return e.specialBuff?.until>time
 export function specialAttackCooldown(e,time){return e.specialHaste?.until>time?e.specialHaste.power:1;}
 export function specialTick(g,time,dt){
  const scene=g.scene,p=g.player;
- for(const [key,s] of Object.entries(p.specialStatus??{})){if(time>=s.until){delete p.specialStatus[key];continue;}if(key==="slow"){p.specialSlowUntil=time+200;continue;}if(time>=s.next){s.next=time+1000;if(specialDamage(g,s.damage,null,time))return true;}}
+ for(const [key,s] of Object.entries(p.specialStatus??{})){if(time>=s.until){delete p.specialStatus[key];continue;}if(key==="slow")continue;if(time>=s.next){s.next=time+1000;if(specialDamage(g,s.damage,null,time))return true;}}
  for(const h of [...scene.specialHazards??[]]){
   const remove=()=>{scene.specialHazards=scene.specialHazards.filter(x=>x!==h);};
   if(time>=h.until){remove();continue;}

@@ -381,7 +381,7 @@ export class VillageGame {
       if(scene.dungeon){exitDungeon(this);return;}
       
       if(portal.target===HEDGE_MAZE){if(!payDungeonEntry(this))return;resetMoleRun(this,createGroundEnemies);}
-      const custom=this.world.interiors[portal.target];if(custom?.devRoom&&custom.dungeon){if(!payDungeonEntry(this))return;custom.enemies=createEnemies(custom,this.world.monsters);custom.specialHazards=[];custom.mineHazards=[];this.dungeonLoot=[];this.dungeonRunRewards=[];this.dungeonCleared=false;}
+      const custom=this.world.interiors[portal.target];if(custom?.devRoom&&custom.dungeon){if(!payDungeonEntry(this))return;custom.enemies=createGroundEnemies(custom,this.world.monsters);custom.specialHazards=[];custom.mineHazards=[];this.dungeonLoot=[];this.dungeonRunRewards=[];this.dungeonCleared=false;}
       const arrival=portal.estatePortal?estatePortalArrival(this.world,scene,portal,canOccupy):null;if(portal.estatePortal&&!arrival){this.notify("The next room doorway is blocked.");return;}const facing=this.player.facing;this.combat.stop();const destination=moveThroughPortal(this.world,this.player,arrival?{...portal,arrival}:portal);if(portal.estatePortal)this.player.facing=facing;
       this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
       if(destination.dungeon)enterDungeonRun(this,destination);
