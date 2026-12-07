@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {defaultRoom,setRoomTile,fillRoomWalls,validateRoom,availableArrival,defaultLinkArrival,roomGraph,applyRoomTemplate,applyRoomEntrance,roomDungeonScenes} from "../rpg/script/dev-rooms.js";
+import {defaultRoom,setRoomTile,fillRoomWalls,validateRoom,availableArrival,defaultLinkArrival,reservedLinkArrivals,roomGraph,applyRoomTemplate,applyRoomEntrance,roomDungeonScenes} from "../rpg/script/dev-rooms.js";
 import {moveThroughPortal} from "../rpg/script/house.js";
 const root=()=>({id:"outside",tileSize:48,items:{},monsters:{},interiors:{},returnPoints:{},portals:[],buildings:[],areaAt:()=>({memberOnly:false})});
 function link(r,x,y,kind,target,arrival){setRoomTile(r,x,y,{down:"v",up:"^",door:"+"}[kind]);r.stairs.push({x,y,kind,target,arrival});}
@@ -40,4 +40,37 @@ test("invalid arrival and colliding return portals are rejected without changing
  link(a,2,2,"down","b",{x:0,y:0});assert.equal(add(w,a),false);assert.equal(w.roomTemplates.get("a").stairs.length,0);
  a.stairs[0].arrival={x:3,y:3};link(a,2,3,"door","b",{x:3,y:3});assert.equal(add(w,a),false);
  a.stairs[1].arrival={x:4,y:4};assert.ok(add(w,a));const blocked=structuredClone(b);setRoomTile(blocked,3,3,"#");assert.equal(add(w,blocked),false);assert.equal(w.roomTemplates.get("b").tiles[3][3],".");
+});
+
+test("unlinked stair can be saved before another grid exists and remains inactive",()=>{
+ const w=root(),a=defaultRoom(10,10,"draft-a");
+ link(a,2,2,"down",null,undefined);
+ assert.equal(validateRoom(a,{}),"");
+ assert.ok(add(w,a));
+ assert.equal(roomGraph(w.roomTemplates,a.id).edges.length,0);
+ assert.ok(applyRoomEntrance(w,w,{uid:"draft",id:a.id,action:"place",x:1,y:1,dungeon:false},()=>""));
+ assert.equal(w.interiors["dev-room-draft"].portals.length,1);
+ assert.equal(w.interiors["dev-room-draft"].roomTerrain.get("2,2"),".");
+ const b=defaultRoom(10,10,"draft-b");assert.ok(add(w,b));
+ a.stairs[0].target=b.id;a.stairs[0].arrival={x:2,y:2};
+ assert.ok(add(w,a));assert.equal(w.interiors["dev-room-draft"].portals.filter(p=>p.roomStair).length,1);
+});
+test("two stairs into one grid reserve separate arrivals and return to their own source tiles",()=>{
+ const w=root(),a=defaultRoom(10,10,"multi-a"),b=defaultRoom(10,10,"multi-b"),c=defaultRoom(10,10,"multi-c");
+ assert.ok(add(w,b));assert.ok(add(w,c));
+ link(a,2,2,"down",b.id,{x:3,y:3});
+ const draft=new Map(w.roomTemplates);draft.set(a.id,a);
+ const reserved=reservedLinkArrivals(draft,b.id,a.id,{x:3,y:3});
+ assert.deepEqual(reserved,[{x:3,y:3}]);assert.equal(availableArrival(b,{x:3,y:3},reserved),false);
+ const arrival=defaultLinkArrival(b,{x:3,y:3},reserved);assert.notDeepEqual(arrival,{x:3,y:3});
+ link(a,3,3,"down",b.id,arrival);assert.ok(add(w,a));
+ assert.deepEqual(reservedLinkArrivals(w.roomTemplates,b.id,a.id,{x:2,y:2}),[arrival]);
+ assert.equal(reservedLinkArrivals(w.roomTemplates,b.id,c.id,{x:2,y:2}).length,2);
+ assert.ok(applyRoomEntrance(w,w,{uid:"multi",id:a.id,action:"place",x:1,y:1,dungeon:false},()=>""));
+ const A=w.interiors["dev-room-multi"],B=w.interiors["dev-room-multi-grid-multi-b"];
+ assert.equal(Object.keys(w.interiors).length,2);
+ for(const p of A.portals.filter(p=>p.roomStair==="down")){
+  const back=B.portals.find(q=>q.x===p.arrival.x&&q.y===p.arrival.y);
+  assert.equal(back.target,A.id);assert.deepEqual(back.arrival,{x:p.x,y:p.y});
+ }
 });
