@@ -54,6 +54,7 @@ export function roomBed(w,x,z,base){
  let cut=0;for(const [a,b,q] of [[i,j,(1-u)*(1-v)],[i+1,j,u*(1-v)],[i,j+1,(1-u)*v],[i+1,j+1,u*v]]){const t=roomCode(w,a,b);if(roomWet(t))cut+=q*(ROOM_WATER[t].height-ROOM_WATER[t].depth);}
  const t=roomCode(w,Math.floor(x),Math.floor(z));
  // Keep dry walking tiles flat; the smooth excavation stays in the pool.
+ if(t==="v"){const a=x-Math.floor(x),b=z-Math.floor(z),rim=smooth(Math.min(a,1-a,b,1-b)/.15);return base-.46*rim*smooth(b/.9);}
  if(!roomWet(t))return base;
  const wet=ROOM_WATER[t],localX=x-Math.floor(x),localZ=z-Math.floor(z);let shore=1;
  for(const [dx,dz] of dirs){if(roomWet(roomCode(w,Math.floor(x)+dx,Math.floor(z)+dz)))continue;const d=dx===1?1-localX:dx===-1?localX:dz===1?1-localZ:localZ;shore=Math.min(shore,smooth(d/.36));}
@@ -61,7 +62,7 @@ export function roomBed(w,x,z,base){
 }
 export function installRoomTerrain(w){
  if(!w.roomTerrain?.size)return;
- const get=(x,z)=>roomCode(w,x,z)??(w.tiles[z]?.[x]===":"?".":undefined);
+ const blocked=new Set((w.objects??[]).filter(o=>!o.collected&&!o.monsterLoot).map(o=>key(o.x,o.y)));const get=(x,z)=>blocked.has(key(x,z))?"#":roomCode(w,x,z)??(w.tiles[z]?.[x]===":"?".":undefined);
  w.poolLadders=waterEscapes(get,w.width,w.height).ladders;
  w.roomWaterBase=(w.elevation??0)*.16;
 }
@@ -94,7 +95,7 @@ const tint=(c,f)=>((Math.min(255,Math.round((c>>16&255)*f))<<16)|(Math.min(255,M
 export function drawRoomWall(add,t,x,z,y){
  const p=ROOM_WALLS[t];if(!p)return false;const cx=x+.5,cz=z+.5;
  // Solid core never protrudes into walkable cells; visible faces vary by material.
- add("box",tint(p.color,.82),cx,y+1.48,cz,.98,2.96,.98);
+ add("box",tint(p.color,.82),cx,y+1.48,cz,p.shape==="brick"||p.shape==="wood"?.97:.78,2.96,p.shape==="brick"||p.shape==="wood"?.97:.78);
  if(p.shape==="brick"||p.shape==="wood"){const rows=p.shape==="wood"?1:6,cols=p.shape==="wood"?5:2;for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){const a=(k+.5)/cols-.5,h=2.94/rows;add("box",tint(p.color,.86+hash(x,z,r*cols+k)*.24),cx+a,y+(r+.5)*h,cz,.96/cols,h-.025,.998);add("box",tint(p.color,.85+hash(x,z,r*cols+k+9)*.22),cx,y+(r+.5)*h,cz+a,.998,h-.025,.96/cols);}}
  else if(p.shape==="column"){for(let k=0;k<4;k++)add("cylinder",tint(p.color,.88+hash(x,z,k)*.24),cx+(k%2-.5)*.43,y+1.46,cz+(Math.floor(k/2)-.5)*.43,.53,2.9,.53);}
  else if(p.shape==="strata"){for(let k=0;k<7;k++)add("rock",tint(p.color,.85+hash(x,z,k)*.26),cx,y+.25+k*.42,cz,.995,.48,.995,hash(x,z,k+8)*.18);}
@@ -107,7 +108,7 @@ export function drawPoolLadder(add,l,ground){
  for(let y=low+.12;y<=top+.12;y+=.23)add("box",0xb78b57,x,y,z,.61,.065,.11,yaw);
 }
 export function drawRoomStairs(add,p,ground){
- const x=p.x+.5,z=p.y+.5,y=ground(x,z),down=p.roomStair==="down";
- for(let i=0;i<5;i++){const h=down?.06+(4-i)*.095:.06+i*.095;add("box",0x8d8373,x,y+h/2,z-.4+i*.2,.82,h,.2);}
- for(const s of [-1,1])add("box",0x564e42,x+s*.44,y+.35,z,.08,.65,.94);
+ const x=p.x+.5,z=p.y+.5,down=p.roomStair==="down",base=ground(x,z-.49);
+ for(let i=0;i<5;i++){const a=z-.4+i*.2,y=ground(x,a),top=down?Math.max(y+.025,base-.085*i):base+.08*i;add("box",0x8d8373,x,(y+top)/2,a,.80,Math.max(.04,top-y),.2);}
+ for(const s of [-1,1])add("box",0x564e42,x+s*.44,base+.26,z,.08,.52,.94);
 }

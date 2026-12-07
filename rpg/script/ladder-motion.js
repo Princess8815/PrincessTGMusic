@@ -14,7 +14,7 @@ const safe=(w,p,x,z,wet=false)=>access(w,p,x,z)&&canOccupy(w,x*w.tileSize,z*w.ti
 const facing=(dx,dz)=>Math.abs(dx)>Math.abs(dz)?dx>0?"right":"left":dz>0?"down":"up";
 export const isClimbPortal=p=>!!(p?.devShaft||p?.devShaftExit||p?.devPitLadder);
 export function inputVector(keys){return {x:Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),z:Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"))};}
-export function climbAxis(keys){if(keys.has("climb-up")||keys.has("climb-down"))return Number(keys.has("climb-up"))-Number(keys.has("climb-down"));return -inputVector(keys).z;}
+export function climbAxis(keys){if(keys.has("climb-input")||keys.has("climb-up")||keys.has("climb-down"))return Number(keys.has("climb-up"))-Number(keys.has("climb-down"));return -inputVector(keys).z;}
 export function pathLength(points){let length=0;const lengths=[0];for(let i=1;i<points.length;i++){length+=distance(points[i-1],points[i]);lengths.push(length);}return {points,lengths,length};}
 export function climbPoint(path,value){
  const d=clamp(value,0,path.length);let i=1;while(i<path.lengths.length-1&&path.lengths[i]<d)i++;
@@ -42,6 +42,7 @@ function ladderCandidate(g,v,forced){
   const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz);if(len<.01)continue;
   const topDist=Math.hypot(a.x-l.landingX,a.z-l.landingZ),lowDist=Math.hypot(a.x-l.x,a.z-l.z);
   const down=topDist<lowDist&&topDist<1.05;
+  if(l.water&&!swimmingUnlocked(p))continue;
   if(!forced&&!approach(a,down?l.topX:l.x,down?l.topZ:l.z,v,down?1.15:Math.min(1.0,l.range??1)))continue;
   if(!forced&&!down&&v.x*dx+v.z*dz<-.01)continue;
   if(l.water&&!down&&roomWaterHeight(w,a.x,a.z)===null)continue;
@@ -93,7 +94,7 @@ export function tickClimb(g,keys,dt){
  if(p.moving&&(c.progress===0||c.progress===c.path.length)){
   const traversed=c.down?c.progress===0:c.progress===c.path.length;
   if(c.portal&&traversed){const valid=portalMembershipAllowed(g.world,p,c.portal)&&safe(c.dest,p,c.finish.x,c.finish.z);if(valid){const dest=moveThroughPortal(g.world,p,{...c.portal,arrival:{x:c.finish.x-.5,y:c.finish.z-.5}});if(g.location)g.location.textContent=dest.name;}else{const a=c.path.points[c.down?c.path.points.length-1:0];p.x=a.x*t;p.y=a.z*t;g.notify?.("Ladder landing blocked.");}}
-  cancelClimb(p);p.climbCooldown=.65;p.moving=false;p.needsRecovery=false;p.motionX=p.x;p.motionY=p.y;
+  cancelClimb(p);const actual=g.scene,wet=roomWaterHeight(actual,p.x/actual.tileSize,p.y/actual.tileSize);if(wet!==null&&swimmingUnlocked(p))p.swimY=wet-.42;p.climbCooldown=.65;p.moving=false;p.needsRecovery=false;p.motionX=p.x;p.motionY=p.y;
  }
  return true;
 }

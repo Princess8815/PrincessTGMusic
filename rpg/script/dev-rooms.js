@@ -7,10 +7,10 @@ const open=(r,p)=>pos(p,r.width,r.height)&&roomDry(r.tiles[p.y][p.x]);
 export function validateRoom(r,monsters){
  if(!r||!/^[-a-z0-9]{1,80}$/.test(r.id)||typeof r.name!=="string"||!r.name.trim()||r.name.length>60||![r.width,r.height].every(n=>Number.isInteger(n)&&n>=5&&n<=ROOM_LIMIT)||!Array.isArray(r.tiles)||r.tiles.length!==r.height||r.tiles.some(t=>typeof t!=="string"||t.length!==r.width||[...t].some(c=>!roomCodeValid(c))))return "Invalid room dimensions or tiles";
  if(!open(r,r.spawn)||!open(r,r.exit)||key(r.spawn.x,r.spawn.y)===key(r.exit.x,r.exit.y))return "Mark distinct spawn and exit floor tiles";
- const seen=new Set([key(r.spawn.x,r.spawn.y)]),q=[r.spawn];
- for(let i=0;i<q.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const p={x:q[i].x+dx,y:q[i].y+dy},k=key(p.x,p.y);if(open(r,p)&&!seen.has(k)){seen.add(k);q.push(p);}}
- if(seen.size!==r.tiles.reduce((n,t)=>n+[...t].filter(roomDry).length,0))return "Connect all floor tiles to spawn";
- if(waterEscapes((x,z)=>r.tiles[z]?.[x],r.width,r.height).missing)return "Every water level needs a reachable dry bank for an escape ladder";
+ const blocked=new Set((Array.isArray(r.props)?r.props:[]).map(p=>key(p.x,p.y)));const seen=new Set([key(r.spawn.x,r.spawn.y)]),q=[r.spawn];
+ for(let i=0;i<q.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const p={x:q[i].x+dx,y:q[i].y+dy},k=key(p.x,p.y);if(open(r,p)&&!blocked.has(k)&&!seen.has(k)){seen.add(k);q.push(p);}}
+ if(seen.size!==r.tiles.reduce((n,t)=>n+[...t].filter(roomDry).length,0)-blocked.size)return "Connect all floor tiles to spawn";
+ if(waterEscapes((x,z)=>blocked.has(key(x,z))?"#":r.tiles[z]?.[x],r.width,r.height).missing)return "Every water level needs a reachable dry bank for an escape ladder";
  for(let x=0;x<r.width;x++)if(!roomWall(r.tiles[0][x])||!roomWall(r.tiles[r.height-1][x]))return "Keep the perimeter enclosed";
  for(let z=0;z<r.height;z++)if(!roomWall(r.tiles[z][0])||!roomWall(r.tiles[z][r.width-1]))return "Keep the perimeter enclosed";
  if(r.stairs!==undefined&&(!Array.isArray(r.stairs)||r.stairs.length>8||r.stairs.some(p=>!open(r,p)||r.tiles[p.y][p.x]!=="v"||typeof p.target!=="string"||p.target===r.id)||new Set(r.stairs.map(p=>key(p.x,p.y))).size!==r.stairs.length))return "Invalid stair destination";
@@ -32,19 +32,22 @@ export function roomAssetAt(scene,x,y){
  if(!p)return null;const b=p.roomBuilding;return {kind:"room-entry",id:p.templateId,name:p.label,source:p.assetId,x:b?.x??p.x,y:b?.y??p.y,w:b?3:1,h:b?3:1,dungeon:p.roomDungeon,rotation:0,entries:b?[{x:b.x+1,y:b.y+3}]:[]};
 }
 function validStairs(root,r){return (r.stairs??[]).every(p=>{const target=root.roomTemplates?.get(p.target);return target&&!(target.stairs?.length);});}
-function installRoomStairs(root,scene,r){for(const [i,p] of (r.stairs??[]).entries()){const template=root.roomTemplates.get(p.target),id=scene.id+"-lower-"+i,child=roomScene(root,template,id,scene.id,{x:p.x,y:p.y},false);child.name=template.name+" · Lower floor";child.paidRequired=scene.paidRequired;child.roomLower=true;child.portals[0].roomStair="up";scene.portals.push({x:p.x,y:p.y,target:id,label:"Descend stairs",roomStair:"down",arrival:child.spawn,paidRequired:scene.paidRequired});root.interiors[id]=child;root.returnPoints[id]={x:p.x,y:p.y};}}
+export function roomDungeonRoot(root,scene){return root.interiors?.[scene?.roomDungeonRoot]??scene;}
+export function roomDungeonScenes(root,scene){const base=roomDungeonRoot(root,scene);return [base,...Object.values(root.interiors??{}).filter(s=>s.roomDungeonRoot===base.id)];}
+function hasRoomBoss(root,r){return r.enemies.some(a=>a.boss===true)||(r.stairs??[]).some(p=>root.roomTemplates?.get(p.target)?.enemies.some(a=>a.boss===true));}
+function installRoomStairs(root,scene,r){for(const [i,p] of (r.stairs??[]).entries()){const template=root.roomTemplates.get(p.target),id=scene.id+"-lower-"+i,child=roomScene(root,template,id,scene.id,{x:p.x,y:p.y},scene.dungeon);child.roomDungeonRoot=scene.dungeon?scene.id:null;child.name=template.name+" · Lower floor";child.paidRequired=scene.paidRequired;child.roomLower=true;child.portals[0].roomStair="up";scene.portals.push({x:p.x,y:p.y,target:id,label:"Descend stairs",roomStair:"down",arrival:child.spawn,paidRequired:scene.paidRequired});root.interiors[id]=child;root.returnPoints[id]={x:p.x,y:p.y};}}
 function removeRoomStairs(root,scene){for(const p of scene?.portals??[])if(p.roomStair==="down"){delete root.interiors[p.target];delete root.returnPoints[p.target];}}
 export function applyRoomTemplate(root,e){
- if(e.room?.id!==e.id||validateRoom(e.room,root.monsters)||!validStairs(root,e.room)||e.room.stairs?.length&&[...(root.roomTemplates?.values()??[])].some(r=>r.stairs?.some(p=>p.target===e.id)))return false;if(Object.values(root.interiors??{}).some(scene=>scene.devRoom&&scene.dungeon&&scene.roomTemplate===e.id)&&!e.room.enemies.some(a=>a.boss===true))return false;
+ if(e.room?.id!==e.id||validateRoom(e.room,root.monsters)||!validStairs(root,e.room)||e.room.stairs?.length&&[...(root.roomTemplates?.values()??[])].some(r=>r.stairs?.some(p=>p.target===e.id)))return false;if(Object.values(root.interiors??{}).some(scene=>scene.devRoom&&scene.dungeon&&scene.roomTemplate===e.id&&!scene.roomLower)&&!hasRoomBoss(root,e.room))return false;
  root.roomTemplates??=new Map();if(!root.roomTemplates.has(e.id)&&root.roomTemplates.size>=40)return false;
- root.roomTemplates.set(e.id,structuredClone(e.room));
- for(const scene of Object.values(root.interiors??{}))if(scene.devRoom&&scene.roomTemplate===e.id){const door=scene.portals.find(p=>p.devRoomExit);if(!door)continue;removeRoomStairs(root,scene);const next=roomScene(root,e.room,scene.id,door.target,door.arrival,scene.dungeon);next.paidRequired=scene.paidRequired;next.roomLower=scene.roomLower;if(scene.roomLower)next.portals[0].roomStair="up";root.interiors[scene.id]=next;installRoomStairs(root,next,e.room);}return true;
+ const previous=root.roomTemplates.get(e.id);root.roomTemplates.set(e.id,structuredClone(e.room));if(Object.values(root.interiors??{}).some(scene=>scene.devRoom&&scene.dungeon&&!scene.roomLower&&!hasRoomBoss(root,root.roomTemplates.get(scene.roomTemplate)))){if(previous)root.roomTemplates.set(e.id,previous);else root.roomTemplates.delete(e.id);return false;}
+ for(const scene of Object.values(root.interiors??{}))if(scene.devRoom&&scene.roomTemplate===e.id){const door=scene.portals.find(p=>p.devRoomExit);if(!door)continue;removeRoomStairs(root,scene);const next=roomScene(root,e.room,scene.id,door.target,door.arrival,scene.dungeon);next.paidRequired=scene.paidRequired;next.roomLower=scene.roomLower;next.roomDungeonRoot=scene.roomDungeonRoot;if(scene.roomLower)next.portals[0].roomStair="up";root.interiors[scene.id]=next;installRoomStairs(root,next,e.room);}return true;
 }
 export function applyRoomEntrance(root,scene,e,check){
  const template=root.roomTemplates?.get(e.id),old=scene.portals.find(p=>p.devRoomEntry&&p.assetId===e.source);
  if(e.action==="remove"){if(!old)return false;scene.portals=scene.portals.filter(p=>p!==old);if(old.roomBuilding)scene.buildings=scene.buildings.filter(b=>b.id!==old.roomBuilding.id);removeRoomStairs(root,root.interiors[old.target]);delete root.interiors[old.target];delete root.returnPoints[old.target];scene.assetRevision=(scene.assetRevision??0)+1;return true;}
  if(!template||!["place","move"].includes(e.action)||e.action==="move"&&!old)return false;
- const dungeon=e.dungeon===true||scene.customMineFloor===true,w=dungeon?1:3;if(dungeon&&!template.enemies.some(a=>a.boss===true))return false;
+ const dungeon=e.dungeon===true||scene.customMineFloor===true,w=dungeon?1:3;if(dungeon&&!hasRoomBoss(root,template))return false;
  if(check(scene,{...e,kind:"room-entry",w,h:w,dungeon},e.x,e.y))return false;
  const id=old?.target??"dev-room-"+e.uid,b=dungeon?null:{id:"room-building-"+e.uid,type:"townhall",label:template.name,x:e.x,y:e.y,width:3,height:3,rotation:0},at={x:e.x+(b?1:0),y:e.y+(b?3:0)};
  if(old){scene.portals=scene.portals.filter(p=>p!==old);if(old.roomBuilding)scene.buildings=scene.buildings.filter(a=>a.id!==old.roomBuilding.id);}
@@ -52,7 +55,7 @@ export function applyRoomEntrance(root,scene,e,check){
  if(b)scene.buildings.push(b);scene.portals.push(p);root.interiors[id]=roomScene(root,template,id,scene.id,at,dungeon);root.interiors[id].paidRequired=p.paidRequired;removeRoomStairs(root,{portals:[...Object.keys(root.interiors).filter(k=>k.startsWith(id+"-lower-")).map(target=>({roomStair:"down",target}))]});installRoomStairs(root,root.interiors[id],template);root.returnPoints[id]=at;scene.assetRevision=(scene.assetRevision??0)+1;return true;
 }
 export function linkRoomEntrance(root,scene,e){
- const p=scene.portals.find(p=>p.devRoomEntry&&p.assetId===e.source),r=root.roomTemplates?.get(e.id);if(!p||!p.roomDungeon||!r||!r.enemies.some(a=>a.boss===true))return false;
+ const p=scene.portals.find(p=>p.devRoomEntry&&p.assetId===e.source),r=root.roomTemplates?.get(e.id);if(!p||!p.roomDungeon||!r||!hasRoomBoss(root,r))return false;
  p.templateId=e.id;p.label="Enter "+r.name;removeRoomStairs(root,root.interiors[p.target]);root.interiors[p.target]=roomScene(root,r,p.target,scene.id,{x:p.x,y:p.y},true);root.interiors[p.target].paidRequired=p.paidRequired;installRoomStairs(root,root.interiors[p.target],r);scene.assetRevision=(scene.assetRevision??0)+1;return true;
 }
 export function openRoomDesigner(root,save){
