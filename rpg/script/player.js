@@ -26,7 +26,7 @@ export function movePlayer(player,world,keys,dt) {
   const stairGradient=stair!==null&&stair>.58?{dx:0,dz:-.58,grade:.58}:gradient;
   const motion=outdoor&&!player.jumpActive?slopeMotion(stairGradient,dx,dy):{dx,dy,sliding:false};player.sliding=motion.sliding;
   const sprint=!route&&keys.has("sprint")&&length>0&&!motion.sliding&&!player.mount&&!player.jumpActive&&player.stats.stamina>0;
-  const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
+  const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(player.specialStatus?.slow?.until?.valueOf()>0?.55:1)*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
   const inputX=dx,inputY=dy,stairSpeed=stair!==null?Math.min(distance,.14*t/Math.max(.58,stair)):motion.sliding?Math.min(distance,.12*t):distance,travel=route?Math.min(stairSpeed,length/Math.max(1,Math.hypot(motion.dx,motion.dy))):stairSpeed;dx=motion.dx*travel;dy=motion.dy*travel;
   const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius,{terrainSlopes:outdoor});
   const waterAt=(x,y)=>[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));

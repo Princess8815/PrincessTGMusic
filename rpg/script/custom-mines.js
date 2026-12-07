@@ -169,6 +169,20 @@ function validateCaveRows(f,rows){
  return "";
 }
 export const freeCavePiece=id=>typeof id==="string"&&id.startsWith("free-")&&!!ports[id.slice(5)];
+export function roomStampPlan(f,a,x,y){
+ const r=a.room;if(!r||!Number.isInteger(x)||!Number.isInteger(y)||x<1||y<1||x+r.width>=f.width||y+r.height>=f.height)return {reason:"Room must fit inside mine boundaries"};
+ const overrides=new Map(f.caveOverrides??[]);
+ for(let j=0;j<r.height;j++)for(let i=0;i<r.width;i++)if(r.tiles[j][i]===".")overrides.set(mineKey(x+i,y+j),":");
+ for(const p of [...r.enemies,...r.props])if(occupied(f,x+p.x,y+p.y)||f.enemySpawns.some(o=>o.x===x+p.x&&o.y===y+p.y)||f.objects.some(o=>o.x===x+p.x&&o.y===y+p.y)||f.buildings.some(b=>x+p.x>=b.x&&x+p.x<b.x+b.width&&y+p.y>=b.y&&y+p.y<b.y+b.height)||Math.hypot(x+p.x-f.spawn.x,y+p.y-f.spawn.y)<1.1)return {reason:"Room content overlaps existing asset"};
+ const reason=validateCaveRows(f,gridFor(f.pieces,overrides));return reason?{reason}:{overrides};
+}
+export function applyRoomStamp(root,f,e,r){
+ const plan=roomStampPlan(f,{room:r},e.x,e.y);if(!plan.overrides)return false;
+ f.caveOverrides=plan.overrides;rebuildFloor(f,root.rockTypes);
+ for(const [i,p] of r.enemies.entries())f.enemySpawns.push({...structuredClone(p),id:e.uid+"-enemy-"+i,x:e.x+p.x,y:e.y+p.y});
+ for(const [i,p] of r.props.entries())f.objects.push({...p,id:e.uid+"-prop-"+i,assetId:"object:"+e.uid+"-prop-"+i,x:e.x+p.x,y:e.y+p.y,collected:false,text:p.text??r.name,name:p.type,skin:"#d8b98c",gills:"#b97554"});
+ f.assetRevision++;return true;
+}
 export function caveSculptPlan(f,a,x,y){
  const old=f.caveOverrides??new Map(),overrides=new Map(old),rows=gridFor(f.pieces,old);
  if(a.id==="undo"){if(!f.caveHistory?.length)return {reason:"No cave sculpting to undo"};const prev=new Map(old);for(const [k,value] of f.caveHistory.at(-1)){if(value===undefined)prev.delete(k);else prev.set(k,value);}const reason=validateCaveRows(f,gridFor(f.pieces,prev));return reason?{reason}:{overrides:prev};}

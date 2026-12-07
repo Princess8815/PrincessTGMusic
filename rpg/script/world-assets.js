@@ -1,3 +1,5 @@
+import {roomCatalogue,roomAssetAt,applyRoomTemplate,applyRoomEntrance,linkRoomEntrance,validateRoom} from "./dev-rooms.js";
+import {roomStampPlan,applyRoomStamp} from "./custom-mines.js";
 import {spawnSettings} from "./enemy-placement.js";
 import {objectFootprint} from "./world-object-collision.js";
 import {MINE_PROPS,MINE_RAILS,isMineProp} from "./mine-props.js";
@@ -115,6 +117,7 @@ export function objectEditorAsset(o){
  return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,npcName:o.type==="npc"?o.name:undefined,id:o.type,text:o.type==="sign"?o.text:undefined,x,y,w,h,rotation:quarterTurn(o.rotation),centeredObject:wide,outline:wide,modelW:wide?b.w:undefined,modelH:wide?b.d:undefined,outlineHeight:academy?2.9:1.45,entries:academy?[{x:Math.floor(o.x)+[0,-Math.ceil(b.w/2),0,Math.ceil(b.w/2)][quarterTurn(o.rotation)],y:Math.floor(o.y)+[Math.ceil(b.d/2),0,-Math.ceil(b.d/2),0][quarterTurn(o.rotation)]}]:[]};
 }
 export function assetAt(w,x,y){
+ const customRoom=roomAssetAt(w,x,y);if(customRoom)return customRoom;
  if(w.customMineFloor){const special=undergroundAssetAt(w,x,y,false);if(special)return special;const tree=w.originalMineTrees?.get(key(x,y));if(tree)return {kind:"tree",id:tree.type,name:tree.name,source:key(x,y),x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};}const mine=surfaceMineAt(w,x,y);if(mine)return mine;
  const decor=landscapeAt(w,x,y);if(decor)return {...landscapeDef(decor.id),x,y,source:decor.key,rotation:decor.rotation,memberOnly:decor.memberOnly};
  const b=assetBuildingAt(w,x,y);
@@ -134,7 +137,7 @@ export function assetAt(w,x,y){
  if(tree||rock)return {kind:tree?"tree":"rock",source:key(x,y),id:(tree??rock).id,name:(tree??rock).name,x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};
  return pathAssetAt(w,x,y)??(w.customMineFloor?undergroundAssetAt(w,x,y):null);
 }
-export function assetCatalogue(w){
+export function assetCatalogue(w,root=w){
  const entries=(o,kind)=>Object.entries(o??{}).map(([id,d])=>({kind,id,name:d.name??id,w:1,h:1,rotation:0,entries:[]}));
  const shared=[
   {name:"Buildings",items:BUILDING_PRESETS.map(b=>({kind:"building",id:b.id,name:b.name,w:b.width,h:b.height,x:0,y:0,entries:[{x:Math.floor(b.width/2),y:b.height}]}))},
@@ -144,7 +147,8 @@ export function assetCatalogue(w){
   ...LANDSCAPE_CATALOGUE,
   {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
   {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",npcName:"Villager",w:1,h:1,entries:[]},...MINE_PROPS.map(([id,name])=>({kind:"object",id,name,w:1,h:1,rotation:0,entries:[]}))]},
-  {name:"Enemies",items:entries(w.monsters,"enemy")},
+  {name:"Enemies",items:entries(w.monsters??root.monsters,"enemy")},
+  roomCatalogue(root,w),
   terrainCatalogue()
  ];
  return w.customMineFloor?[...mineCatalogue(w).filter(c=>c.name!=="Rocks & ores"),...shared]:[...shared,{name:"Mines",items:mineCatalogue(w)}];
@@ -204,6 +208,8 @@ function cavePlacement(w,a,x,y,origin){
  return "";
 }
 export function placementCheck(w,asset,x,y,origin=null){
+ if(asset?.kind==="room-stamp")return w.customMineFloor?roomStampPlan(w,asset,x,y).reason??"":"Stamp rooms inside a custom mine";
+ if(asset?.kind==="room-entry"){if(asset.source){const old=w.portals.find(p=>p.assetId===asset.source&&p.devRoomEntry);if(old&&old.x===x+(asset.dungeon?0:1)&&old.y===y+(asset.dungeon?0:3))return "";}return placementCheck(w,{...asset,kind:asset.dungeon?"object":"building",x:asset.x??0,y:asset.y??0,w:asset.dungeon?1:3,h:asset.dungeon?1:3,entries:[],rotation:0},x,y,origin);}
  if(w.customMineFloor)return cavePlacement(w,asset,x,y,origin);
  if(!asset||!finite(x)||!finite(y)||!w.areaAt?.(x,y))return "Outside the world";
  if(asset.kind==="terrain"){
@@ -305,6 +311,9 @@ function applyCaveAsset(root,e){
  return applyLocalAsset(f,e);
 }
 export function applyAssetEdit(w,e){
+ if(e?.kind==="room-template"&&e.action==="place")return applyRoomTemplate(w,e);
+ if(e?.kind==="room-entry"||e?.kind==="room-link"||e?.kind==="room-stamp"){if(typeof e.uid!=="string"||e.uid.length>100)return false;const scene=e.mapId&&e.mapId!=="outside"?w.interiors[e.mapId]:w;if(!scene)return false;if(e.kind==="room-entry")return applyRoomEntrance(w,scene,e,placementCheck);if(e.kind==="room-link")return linkRoomEntrance(w,scene,e);const room=w.roomTemplates?.get(e.id);return !!room&&!validateRoom(room,w.monsters)&&e.action==="place"&&scene.customMineFloor&&applyRoomStamp(w,scene,e,room);}
+
  if(e?.mapId&&e.mapId!=="outside")return applyCaveAsset(w,e);
  if(e?.kind==="terrain"){if(typeof e.uid!=="string"||e.uid.length>100||placementCheck(w,e,e.x,e.y))return false;return applyTerrainBrush(w,e,(x,z)=>groundHeight(w,x,z,true));}
  if(e?.kind==="mine"&&isSurfaceMine(e)){
