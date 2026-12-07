@@ -172,7 +172,7 @@ function validateCaveRows(f,rows){
 export const freeCavePiece=id=>typeof id==="string"&&id.startsWith("free-")&&!!ports[id.slice(5)];
 export function roomStampPlan(f,a,x,y){
  const r=a.room;if(!r||!Number.isInteger(x)||!Number.isInteger(y)||x<1||y<1||x+r.width>=f.width||y+r.height>=f.height)return {reason:"Room must fit inside mine boundaries"};
- if(r.stairs?.length)return {reason:"Place this stair-linked template as an entrance instead"};
+ if(r.stairs?.length)return {reason:"Place this linked-grid template as an entrance instead"};
  const overrides=new Map(f.caveOverrides??[]),terrain=new Map(f.roomTerrain??[]),old=gridFor(f.pieces,overrides);
  for(let j=0;j<r.height;j++)for(let i=0;i<r.width;i++){const t=r.tiles[j][i],a=x+i,b=y+j,k=mineKey(a,b);if(roomWet(t)&&old[b][a]!==":"&&old[b][a]!=="#")return {reason:"Water overlaps a resource"};if(roomWet(t)&&old[b][a]===":")return {reason:"Water cannot flood an existing dry mine route"};if(roomWall(t)&&old[b][a]===":")continue;terrain.set(k,t);if(!roomWall(t))overrides.set(k,":");}
  for(const p of [...r.enemies,...r.props])if(occupied(f,x+p.x,y+p.y)||f.enemySpawns.some(o=>o.x===x+p.x&&o.y===y+p.y)||f.objects.some(o=>o.x===x+p.x&&o.y===y+p.y)||f.buildings.some(b=>x+p.x>=b.x&&x+p.x<b.x+b.width&&y+p.y>=b.y&&y+p.y<b.y+b.height)||Math.hypot(x+p.x-f.spawn.x,y+p.y-f.spawn.y)<1.1)return {reason:"Room content overlaps existing asset"};

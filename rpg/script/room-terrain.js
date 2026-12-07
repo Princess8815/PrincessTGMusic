@@ -25,7 +25,7 @@ export const ROOM_WATER=Object.freeze({
 });
 export const roomWall=t=>Object.hasOwn(ROOM_WALLS,t);
 export const roomWet=t=>Object.hasOwn(ROOM_WATER,t);
-export const roomDry=t=>t==="."||t==="v";
+export const roomDry=t=>[".","p","v","^","+"].includes(t);
 export const roomCodeValid=t=>roomWall(t)||roomWet(t)||roomDry(t);
 export const runtimeRoomTile=t=>roomWall(t)?"#":roomWet(t)?"W":".";
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]],key=(x,z)=>x+","+z,clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);};
@@ -112,3 +112,5 @@ export function drawRoomStairs(add,p,ground){
  for(let i=0;i<5;i++){const a=z-.4+i*.2,y=ground(x,a),top=down?Math.max(y+.025,base-.085*i):base+.08*i;add("box",0x8d8373,x,(y+top)/2,a,.80,Math.max(.04,top-y),.2);}
  for(const s of [-1,1])add("box",0x564e42,x+s*.44,base+.26,z,.08,.52,.94);
 }
+
+export function drawRoomDoor(add,p,ground){const x=p.x+.5,z=p.y+.5,y=ground(x,z);for(const side of [-1,1])add("box",0x77573d,x+side*.40,y+.91,z,.12,1.82,.16);add("box",0x77573d,x,y+1.79,z,.94,.14,.16);add("box",0xb19063,x,y+.035,z,.79,.07,.22);}

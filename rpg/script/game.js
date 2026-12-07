@@ -355,8 +355,8 @@ export class VillageGame {
     const facing=p.facing;this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,p,{...portal,arrival});p.facing=facing;this.audio.playEffect("interact");this.location.textContent=destination.name;this.notify("Entered "+destination.name+".");return true;
   }
   escapeLadderNear(){const w=this.scene,p=this.player;return ladderNear(w,p,(x,y)=>areaAccess(w,p,x,y,p.radius)&&(!w.accessTile||w.accessTile(Math.floor(x/w.tileSize),Math.floor(y/w.tileSize),p)));}
-  travelRoomStair(portal){if(this.combat.hostile()||this.dungeonVictoryPending||this.player.climb||!portalMembershipAllowed(this.world,this.player,portal)){this.notify("The stairs are unavailable while fighting.");return false;}this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);this.clearKeys();this.location.textContent=destination.name;this.audio.playEffect("interact");return true;}
-  walkRoomStair(scene,oldX,oldY){if(this.player.climb||this.player.jumpActive||this.player.swimY!=null||!this.player.moving)return false;const t=scene.tileSize,p=this.player,portal=scene.portals?.find(q=>q.roomStair&&Math.hypot(p.x-(q.x+.5)*t,p.y-(q.y+.5)*t)<t*.30&&Math.hypot(oldX-(q.x+.5)*t,oldY-(q.y+.5)*t)>=t*.30);return portal?this.travelRoomStair(portal):false;}
+  travelRoomStair(portal){if(this.combat.hostile()||this.dungeonVictoryPending||this.player.climb||!portalMembershipAllowed(this.world,this.player,portal)){this.notify("This passage is unavailable while fighting.");return false;}this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);this.clearKeys();this.location.textContent=destination.name;this.audio.playEffect("interact");return true;}
+  walkRoomStair(scene,oldX,oldY){if(this.player.climb||this.player.jumpActive||this.player.swimY!=null||!this.player.moving)return false;const t=scene.tileSize,p=this.player,portal=scene.portals?.find(q=>(q.roomStair||q.roomDoor)&&Math.hypot(p.x-(q.x+.5)*t,p.y-(q.y+.5)*t)<t*.30&&Math.hypot(oldX-(q.x+.5)*t,oldY-(q.y+.5)*t)>=t*.30);return portal?this.travelRoomStair(portal):false;}
   climbEscapeLadder(ladder){if(!beginClimb(this,new Set(),ladder))this.notify("Approach the ladder and move toward it to climb.");}
 
   interact() {
@@ -374,7 +374,7 @@ export class VillageGame {
       if(portal.target===DUNGEON_ID){openSlimeEntrance(this);return;}
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
-      if(portal.roomStair){this.travelRoomStair(portal);return;}
+      if(portal.roomStair||portal.roomDoor){this.travelRoomStair(portal);return;}
       if(scene.dungeon){exitDungeon(this);return;}
       
       if(portal.target===HEDGE_MAZE){if(!payDungeonEntry(this))return;resetMoleRun(this,createGroundEnemies);}
