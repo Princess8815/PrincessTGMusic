@@ -53,6 +53,20 @@ export class LifeSkills{
   this.frame=requestAnimationFrame(t=>this.animate(t));
  }
  light(index){const g=this.game,p=g.player,s=g.inventory.slots[index],d=Object.values(g.world.life.fire).find(d=>d.wood===s?.id);if(!d)return false;if(g.scene.id!=="outside"||g.combat.hostile()){g.notify("Light fires safely outdoors, away from combat.");return true;}if(!g.inventory.count("tinderbox")){g.notify("You need a tinderbox.");return true;}if(p.skills.firemaking.level<d.level){g.notify("Firemaking level "+d.level+" required.");return true;}const t=g.scene.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t);if(!["G","L"].includes(g.scene.visualTile?.(x,y)??g.scene.tiles[y]?.[x])||g.scene.waterModel?.sample(x+.5,y+.5)?.edge>=0||nearbyFire(g.scene,p,performance.now())){g.notify("Choose a clear grass tile away from another fire.");return true;}if(!g.inventory.exchange([{id:s.id,quantity:1}],[]))return true;g.scene.objects.push(createCampfire("fire-"+crypto.randomUUID(),x,y,d,performance.now()));g.gainXp("firemaking",d.xp);g.skillsHUD.render();g.notify("Fire lit for "+d.seconds+" seconds. Interact to cook.");return true;}
- cook(fire){const g=this.game;if(g.combat.hostile())return;g.servicesHUD.open({name:"Campfire",heading:"Cooking",empty:"No fish to cook."},"cooking");const content=g.servicesHUD.content;content.replaceChildren();content.classList.add("production-content");const draw=()=>{content.replaceChildren();for(const d of Object.values(g.world.life.fish)){const n=g.inventory.count(d.raw);if(!n)continue;const b=document.createElement("button");b.type="button";b.textContent=g.world.items[d.cooked].name+" · Lv "+d.cookLevel+" · "+n+" raw · "+Math.max(0,d.burn-(g.player.skills.cooking.level-d.cookLevel)*2)+"% burn";b.disabled=g.player.skills.cooking.level<d.cookLevel;b.onclick=()=>{if(fire.expiresAt<=performance.now()){g.notify("The fire has burned out.");g.servicesHUD.close();return;}if(!g.inventory.count(d.raw))return;const burnt=Math.random()*100<Math.max(0,d.burn-(g.player.skills.cooking.level-d.cookLevel)*2);if(!g.inventory.exchange([{id:d.raw,quantity:1}],burnt?[]:[{id:d.cooked,quantity:1}])){g.notify("Inventory full.");return;}if(!burnt){g.gainXp("cooking",d.cookXp);g.skillsHUD.render();}g.notify(burnt?"Fish burnt.":"Cooked "+g.world.items[d.cooked].name);draw();};content.append(b);}if(!content.children.length)content.textContent="No raw fish in your inventory.";};draw();}
+ cook(fire){
+  const g=this.game;if(g.combat.hostile())return;
+  g.servicesHUD.open({name:"Campfire",heading:"Cooking",empty:"No fish to cook."},"cooking");
+  const content=g.servicesHUD.content;content.replaceChildren();content.classList.add("production-content");
+  for(const d of Object.values(g.world.life.fish)){
+   const n=Math.min(999,g.inventory.count(d.raw));if(!n)continue;
+   const section=document.createElement("section"),title=document.createElement("h4"),label=document.createElement("label"),slider=document.createElement("input"),amount=document.createElement("output"),make=document.createElement("button");
+   title.textContent=g.world.items[d.cooked].name+" · Lv "+d.cookLevel+" · "+Math.max(0,d.burn-(g.player.skills.cooking.level-d.cookLevel)*2)+"% burn";
+   slider.type="range";slider.min="1";slider.max=String(n);slider.step="1";slider.value="1";slider.setAttribute("aria-label","Quantity of "+g.world.items[d.cooked].name);label.append("Quantity ",slider,amount);
+   const draw=()=>{amount.textContent=slider.value+" / "+n+" · "+Number(slider.value)*2+" seconds";};slider.addEventListener("input",draw);draw();
+   make.type="button";make.textContent="Start cooking";make.disabled=g.player.skills.cooking.level<d.cookLevel;make.onclick=()=>{const error=g.workQueue.startCooking(d,fire,slider.valueAsNumber);if(error){g.notify(error);return;}g.servicesHUD.close();g.clearKeys();g.canvas.focus();};
+   section.append(title,label,make);content.append(section);
+  }
+  if(!content.children.length)content.textContent="No raw fish in your inventory.";
+ }
  tick(now=performance.now()){const g=this.game;if(now<(this.nextFireTick??0))return;this.nextFireTick=now+150;for(const s of [g.world,...Object.values(g.world.interiors)])burnOutCampfires(s,now);}
 }

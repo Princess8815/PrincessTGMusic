@@ -142,7 +142,7 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && request.resource.data.stats is map
         && request.resource.data.stats.size() > 0
-        && request.resource.data.stats.keys().hasOnly(['strength','capacity','radius','zoneWidth','fishingLevel','stabAttack','slashAttack','crushAttack','magicAttack','rangedAttack','stabDefense','slashDefense','crushDefense','magicDefense','rangedDefense','strengthBonus','rangedStrength','magicDamage','prayer','attackSpeed','attackLevel','defenseLevel'])
+        && request.resource.data.stats.keys().hasOnly(['strength','capacity','radius','zoneWidth','fishingLevel','stabAttack','slashAttack','crushAttack','magicAttack','rangedAttack','stabDefense','slashDefense','crushDefense','magicDefense','rangedDefense','strengthBonus','rangedStrength','magicDamage','prayer','attackSpeed','attackLevel','defenseLevel','strengthLevel'])
         && validStat(request.resource.data.stats,'strength',1,100000)
         && validStat(request.resource.data.stats,'capacity',1,100000)
         && validStat(request.resource.data.stats,'radius',0,30)
@@ -164,7 +164,8 @@ service cloud.firestore {
         && validStat(request.resource.data.stats,'prayer',-10000,10000)
         && validStat(request.resource.data.stats,'attackSpeed',1,100)
         && validStat(request.resource.data.stats,'attackLevel',1,1000)
-        && validStat(request.resource.data.stats,'defenseLevel',1,1000);
+        && validStat(request.resource.data.stats,'defenseLevel',1,1000)
+        && validStat(request.resource.data.stats,'strengthLevel',1,1000);
       allow delete: if false;
     }
 

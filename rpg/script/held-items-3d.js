@@ -5,6 +5,7 @@ export function heldType(item){
  const k=String(item?.id??item?.name??"").toLowerCase(),cat=item?.category;
  if(item?.furnitureKind)return "furniture";
  if(/bow/.test(k))return "bow";
+ if(item?.weaponClass)return item.weaponClass;
  if(item?.toolType)return item.toolType;
  if(cat==="Armor"||/_(helmet|chestplate|leggings|boots|gloves|shield)$/.test(k))return "armor";
  if(k==="ash")return "ash";if(k==="stick")return "stick";if(k==="wood")return "wood";
@@ -43,7 +44,8 @@ export function heldModel(add,item){
  const id=String(item?.id??item?.name??"").toLowerCase().replaceAll(" ","_"),type=heldType(item),[metal,edge,dark]=heldPalette(id),wood=woods[Object.keys(woods).sort((a,b)=>b.length-a.length).find(k=>id===k||id.startsWith(k+"_"))]??woods.wood,hash=itemHash(id),variation=(hash%997)/997;
  const p=(k,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin")=>add(k,c,x,y,z,w,h,d,ry,rz,finish);
  const shaft=(h=.52)=>{p("cylinder",wood,0,h*.23,0,.052,h,.052);p("cylinder",0x513b2d,0,-.03,0,.065,.16,.065,0,0,"leather");for(let i=0;i<4;i++)p("cylinder",0x8d7155,0,-.09+i*.038,0,.068,.009,.068);};
- if(type==="sword"||type==="dagger"){const h=type==="dagger"?.35:.72;shaft(.23);p("ball",metal,0,-.14,0,.085,.08,.075,0,0,"metal");p("box",dark,0,.12,0,.245,.045,.085,0,0,"metal");for(const s of [-1,1])p("ball",edge,s*.115,.12,0,.065,.06,.08,0,0,"metal");p("blade",metal,0,.15+h/2,0,.115,h,.055,0,0,"metal");p("box",edge,0,.19+h*.25,.024,.016,h*.43,.008,0,0,"metal");return type;}
+ if(type==="maul"){shaft(.55);p("box",metal,0,.49,0,.36,.24,.28,0,0,"metal");p("box",edge,0,.49,0,.39,.12,.30,0,0,"metal");return type;}
+ if(["sword","dagger","short_sword","long_sword","two_handed_sword","scimitar"].includes(type)){const h=({dagger:.35,short_sword:.54,long_sword:.85,two_handed_sword:1.12,scimitar:.66})[type]??.72;shaft(.23);p("ball",metal,0,-.14,0,.085,.08,.075,0,0,"metal");p("box",dark,0,.12,0,.245,.045,.085,0,0,"metal");for(const s of [-1,1])p("ball",edge,s*.115,.12,0,.065,.06,.08,0,0,"metal");p("blade",metal,0,.15+h/2,0,.115,h,.055,0,0,"metal");p("box",edge,0,.19+h*.25,.024,.016,h*.43,.008,0,0,"metal");return type;}
  if(type==="hatchet"||type==="pickaxe"||type==="hoe"){shaft(.60);const k=type==="hatchet"?"axeHead":type==="pickaxe"?"pickHead":"hoeHead";p("cylinder",dark,0,.43,0,.083,.12,.08,0,0,"metal");p(k,metal,type==="hatchet"?.10:0,.47,0,type==="pickaxe"?.49:.27,type==="hoe"?.19:.22,.085,0,type==="hoe"?-.32:0,"metal");if(type==="hatchet")p("axeHead",edge,.194,.47,0,.10,.207,.035,0,0,"metal");return type;}
  if(type==="hammer"){shaft(.48);p("box",metal,0,.36,0,.27,.14,.14,0,0,"metal");p("cylinder",edge,.14,.36,0,.14,.045,.14,0,Math.PI/2,"metal");p("box",dark,-.13,.36,0,.08,.09,.12,0,.15,"metal");return type;}
  if(type==="watering_can"){p("ball",metal,.04,.10,0,.29,.25,.23,0,0,"metal");p("cylinder",dark,.04,.24,0,.14,.04,.14,0,0,"metal");p("cylinder",edge,.04,.26,0,.11,.012,.11,0,0,"metal");p("cylinder",metal,.24,.14,0,.065,.28,.065,0,-1.12,"metal");p("cylinder",edge,.37,.21,0,.12,.045,.12,0,-1.12,"metal");p("handleRing",dark,-.085,.13,0,.36,.41,.30,0,0,"metal");return type;}
