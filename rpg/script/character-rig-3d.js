@@ -9,6 +9,8 @@ export function gaitPose(phase,amount,time,working=false,attack=1,holding=false,
  leftArm:-s*.42*stride,rightArm:(holding?-.20-s*.14*stride:-s*-.42*stride)-hit*.82-work,leftElbow:.08+Math.max(0,s)*.14*stride,rightElbow:(holding?.25:.08)+hit*.32+work*.3,
  handX:c*.020*a,handY:Math.abs(s)*.024*a+Math.sin(time*2.2)*.004*(1-a),handRoll:s*.045*a};
 }
+export function climbPose(phase,active=true){const s=Math.sin(phase),c=Math.cos(phase),p=gaitPose(0,0,0);return {...p,bob:0,lean:-.12,sway:s*.035,tail:.09*c,gill:.03*c,leftArm:-1.72+s*.48,rightArm:-1.72-s*.48,leftElbow:.8+c*.25,rightElbow:.8-c*.25,leftLeg:-.5-s*.48,rightLeg:-.5+s*.48,leftKnee:.8+s*.30,rightKnee:.8-s*.30,handY:s*.13,handX:0,handRoll:c*.09};}
+export function swimPose(time,moving){const s=Math.sin(time*5)*(moving?1:.35),p=gaitPose(0,0,time);return {...p,bob:Math.sin(time*2)*.025,lean:-.25,leftArm:-.7+s*.6,rightArm:-.7-s*.6,leftElbow:.45,rightElbow:.45,leftLeg:s*.28,rightLeg:-s*.28,tail:s*.5,handY:s*.055};}
 export function updateGait(state,time,x,z,moving,walkTime=null){
  const dt=clamp(time-(state.time??time),0,.1),dx=x-(state.x??x),dz=z-(state.z??z),distance=Math.hypot(dx,dz);
  const walking=moving??(distance>.0002&&distance<1);

@@ -84,9 +84,9 @@ export class GamepadControls{
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
   if(edge(2)&&!rotateFurnitureHotbar(g))g.tools.cycle();if(edge(3))g.quickEat();if(edge(10)&&down[11])g.combat.cycleTarget();
   if(edge(7))g.interact();if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
-  const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set([...dirs,...(down[10]?["sprint"]:[])]);
+  const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set([...dirs,...(y<-.25?["climb-up"]:y>.25?["climb-down"]:[]),...(down[10]?["sprint"]:[])]);
  }
- movement(keys){const yaw=this.game.renderer.movementYaw??0;const x=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),y=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));return new Set([...movementDirections(x,y,yaw),...(keys.has("sprint")?["sprint"]:[]),...this.keys]);}
+ movement(keys){const yaw=this.game.renderer.movementYaw??0;const x=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),y=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));return new Set([...movementDirections(x,y,yaw),...(y<0?["climb-up"]:y>0?["climb-down"]:[]),...(keys.has("sprint")?["sprint"]:[]),...this.keys]);}
  openPanel(id){const d=activeDialog();if(!this.game.active||d?.id===id)return;const target=panels.find(p=>p[0]===id);if(!target)return;if(id==="service-dialog"&&this.game.player?.mount){this.game.notify("Dismount to craft.");return;}if(d?.id==="skills-dialog")this.game.skillsHUD?.guide?.close(false);if(d&&!closeDialog(d))return;this.clearFocus();this.scope=null;press(target[1]);}
  contextRoot(root){return Array.from(root.querySelectorAll(menus)).find(e=>!e.hidden&&e.getClientRects().length&&e.querySelector("button"))??null;}
  candidates(root){const context=this.contextRoot(root);return Array.from((context??root).querySelectorAll(focusable)).filter(visible);}
