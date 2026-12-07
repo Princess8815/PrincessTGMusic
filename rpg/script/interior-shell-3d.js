@@ -32,14 +32,14 @@ function boundaryDoor(w,p){
 export function interiorShell(add,w,kind,mode,ground=()=>0){
  if(!enclosedBuilding(w))return false;
  const [wall,trim,ceiling,door,beam]=palettes[kind]??palettes[w.id==="townhall"?"townhall":w.id==="house"||w.id?.startsWith("estate-")?"home":"generic"];
- const width=w.width??w.tiles[0].length,height=w.height??w.tiles.length,base=ground(width/2,height/2);
+ const width=w.width??w.tiles[0].length,height=w.height??w.tiles.length,base=w.roomTerrain?(w.elevation??0)*.16:ground(width/2,height/2);
  const box=(c,x,y,z,s,h,d,ry=0)=>add("box",c,x,base+y,z,s,h,d,ry);
  const roof=(c,x,y,z,s,h,d)=>add("ceiling-box",c,x,base+y,z,s,h,d);
  // First-person has a complete room. The overhead cameras deliberately retain
  // their cutaway walls and open roof so the player and furniture stay visible.
  if(mode==="first"){
   for(let z=0;z<height;z++)for(let x=0;x<width;x++){
-   if(w.tiles[z]?.[x]!=="#")continue;
+   if(w.tiles[z]?.[x]!=="#"||w.roomTerrain?.has(x+","+z))continue;
    box(wall,x+.5,(1.4+CEILING_HEIGHT)/2,z+.5,1,CEILING_HEIGHT-1.4,1);
    box(trim,x+.5,CEILING_HEIGHT-.10,z+.5,1.012,.13,1.012);
   }

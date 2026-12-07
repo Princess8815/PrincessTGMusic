@@ -1,3 +1,4 @@
+import {roomBed} from "./room-terrain.js";
 import {terrainDelta} from "./terrain-brush.js";
 import {floorHeight} from "./custom-mines.js";
 import {isSlimeBurrow,slimeHoleOffset} from "./dungeon-approach.js";
@@ -87,7 +88,7 @@ function naturalGroundHeight(world,x,z){
 }
 function naturalBankHeight(world,x,z){
  const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);
- const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);
+ const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);if(world.roomTerrain)return roomBed(world,x,z,base);
  if(!world.waterModel){
   if(world.id==="outside"&&world.riverBedRaw){const bed=world.riverBedRaw(x-.5,z-.5,raw);if(Number.isFinite(bed))return visualElevation(Math.min(raw,bed),true)+terrainDelta(world,x,z);}
   return base;

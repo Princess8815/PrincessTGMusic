@@ -1,3 +1,4 @@
+import {roomWall,roomWet,roomDry,installRoomTerrain,waterEscapes} from "./room-terrain.js";
 // Staff-authored mines. All geometry and resources are reconstructed from the shared edit log.
 import {quarterTurn,rotateOffset} from "./asset-rotation.js";
 import {initializeRocks} from "./rock-system.js";
@@ -92,7 +93,7 @@ export function minePortalAllowed(scene,p,portal){
 function floorScene(root,m,n,uid){
  const id=floorId(m.uid,uid),floor={id,name:m.name+" · Floor "+n,mine:true,customMineFloor:true,mineUid:m.uid,floorNumber:n,paidRequired:m.paidRequired,elevation:-n,width:MINE_SIZE,height:MINE_SIZE,tileSize:root.tileSize,tiles:Array.from({length:MINE_SIZE},()=>"#".repeat(MINE_SIZE)),items:root.items,spawn:{x:START+2,y:START+2},objects:[],portals:[],regions:[{id:"mines",name:m.name,startX:0,endX:MINE_SIZE,startY:0,endY:MINE_SIZE}],trees:new Map(),treeTypes:root.treeTypes??{},treeByTile:root.treeByTile??Object.fromEntries(Object.entries(root.treeTypes??{}).map(([id,t])=>[t.tile,{...t,id}])),monsters:root.monsters??{},originalMineTrees:new Map(),assetPaths:new Map(),sharedLandscape:new Map(),assetResources:new Map(),buildings:[],furniture:[],enemySpawns:[],enemies:[],pieces:new Map(),assetRevision:0};
  floor.pieces.set(mineKey(START,START),{id:"room",x:START,y:START,rotation:0,source:"start",locked:true});
- installTerrainWater(floor);floor.visualTile=(x,y)=>{const t=floor.tiles[y]?.[x];return t===undefined?t:editedGrassTile(floor,x,y,editedWaterTile(floor,x,y,t));};
+ installTerrainWater(floor);floor.visualTile=(x,y)=>{const t=floor.tiles[y]?.[x];return t===undefined?t:roomWet(floor.roomTerrain?.get(mineKey(x,y)))?"W":editedGrassTile(floor,x,y,editedWaterTile(floor,x,y,t));};
  rebuildFloor(floor,root.rockTypes);root.interiors[id]=floor;return floor;
 }
 export function moduleOpen(piece,i,j){
@@ -171,14 +172,15 @@ function validateCaveRows(f,rows){
 export const freeCavePiece=id=>typeof id==="string"&&id.startsWith("free-")&&!!ports[id.slice(5)];
 export function roomStampPlan(f,a,x,y){
  const r=a.room;if(!r||!Number.isInteger(x)||!Number.isInteger(y)||x<1||y<1||x+r.width>=f.width||y+r.height>=f.height)return {reason:"Room must fit inside mine boundaries"};
- const overrides=new Map(f.caveOverrides??[]);
- for(let j=0;j<r.height;j++)for(let i=0;i<r.width;i++)if(r.tiles[j][i]===".")overrides.set(mineKey(x+i,y+j),":");
+ if(r.stairs?.length)return {reason:"Place this stair-linked template as an entrance instead"};
+ const overrides=new Map(f.caveOverrides??[]),terrain=new Map(f.roomTerrain??[]),old=gridFor(f.pieces,overrides);
+ for(let j=0;j<r.height;j++)for(let i=0;i<r.width;i++){const t=r.tiles[j][i],a=x+i,b=y+j,k=mineKey(a,b);if(roomWet(t)&&old[b][a]!==":"&&old[b][a]!=="#")return {reason:"Water overlaps a resource"};if(roomWet(t)&&old[b][a]===":")return {reason:"Water cannot flood an existing dry mine route"};if(roomWall(t)&&old[b][a]===":")continue;terrain.set(k,t);if(!roomWall(t))overrides.set(k,":");}
  for(const p of [...r.enemies,...r.props])if(occupied(f,x+p.x,y+p.y)||f.enemySpawns.some(o=>o.x===x+p.x&&o.y===y+p.y)||f.objects.some(o=>o.x===x+p.x&&o.y===y+p.y)||f.buildings.some(b=>x+p.x>=b.x&&x+p.x<b.x+b.width&&y+p.y>=b.y&&y+p.y<b.y+b.height)||Math.hypot(x+p.x-f.spawn.x,y+p.y-f.spawn.y)<1.1)return {reason:"Room content overlaps existing asset"};
- const reason=validateCaveRows(f,gridFor(f.pieces,overrides));return reason?{reason}:{overrides};
+ const rows=gridFor(f.pieces,overrides),reason=validateCaveRows(f,rows);if(reason)return {reason};const get=(a,b)=>terrain.get(mineKey(a,b))??(rows[b]?.[a]===":"?".":undefined);if(waterEscapes(get,f.width,f.height).missing)return {reason:"Keep a dry bank for each water level"};const seen=new Set([mineKey(f.spawn.x,f.spawn.y)]),q=[f.spawn];for(let j=0;j<q.length;j++)for(const [dx,dy] of dirs){const a=q[j].x+dx,b=q[j].y+dy,k=mineKey(a,b);if(roomDry(get(a,b))&&!seen.has(k)){seen.add(k);q.push({x:a,y:b});}}if(seen.size!==rows.reduce((n,row,b)=>n+row.filter((_,a)=>roomDry(get(a,b))).length,0))return {reason:"Water would isolate dry mine floor"};return {overrides,terrain};
 }
 export function applyRoomStamp(root,f,e,r){
  const plan=roomStampPlan(f,{room:r},e.x,e.y);if(!plan.overrides)return false;
- f.caveOverrides=plan.overrides;rebuildFloor(f,root.rockTypes);
+ f.caveOverrides=plan.overrides;f.roomTerrain=plan.terrain;rebuildFloor(f,root.rockTypes);installRoomTerrain(f);
  for(const [i,p] of r.enemies.entries())f.enemySpawns.push({...structuredClone(p),id:e.uid+"-enemy-"+i,x:e.x+p.x,y:e.y+p.y});
  for(const [i,p] of r.props.entries())f.objects.push({...p,id:e.uid+"-prop-"+i,assetId:"object:"+e.uid+"-prop-"+i,x:e.x+p.x,y:e.y+p.y,collected:false,text:p.text??r.name,name:p.type,skin:"#d8b98c",gills:"#b97554"});
  f.assetRevision++;return true;
