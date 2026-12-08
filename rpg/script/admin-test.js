@@ -8,8 +8,15 @@ import {TEST_MODE_KEY,TEST_REENTER_KEY} from "./save-manager.js";
 const $=id=>document.getElementById(id);
 export class AdminTestMode{
   constructor(game){
-    this.game=game;this.allowed=false;this.busy=false;
+    this.game=game;this.allowed=false;this.busy=false;this.roleRevision=0;this.checkingAccess=false;
     this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");
+    // Keep the staff entry point visible above the skill list, even in a skill guide.
+    const overview=$("skills-overview");
+    this.accessRow=document.createElement("div");this.accessRow.className="inventory-help";this.accessRow.hidden=true;
+    this.accessRetry=document.createElement("button");this.accessRetry.type="button";this.accessRetry.className="inventory-close";this.accessRetry.textContent="Check admin test access";
+    this.accessStatus=document.createElement("span");this.accessStatus.setAttribute("role","status");this.accessRow.append(this.accessRetry,this.accessStatus);
+    overview.before(this.accessRow,this.controls);
+    this.accessRetry.onclick=()=>void this.checkAccess(true);
     this.skill=$("rpg-test-skill");this.level=$("rpg-test-level");this.apply=$("rpg-test-apply");
     this.itemForm=$("rpg-test-items");this.itemSearch=$("rpg-test-item-search");this.item=$("rpg-test-item");this.quantity=$("rpg-test-quantity");this.give=$("rpg-test-give");
     this.itemSearch.addEventListener("input",()=>this.listItems());this.itemForm.addEventListener("submit",e=>{e.preventDefault();void this.giveItem();});
@@ -22,7 +29,9 @@ export class AdminTestMode{
     this.heal.addEventListener("click",()=>void this.restoreHealth());
     this.form.addEventListener("submit",event=>{event.preventDefault();void this.setLevel();});
     watchStaffRole(role=>{
+      if(role!==null)this.roleRevision++;
       this.allowed=role===true;
+      if(role===true)this.accessStatus.textContent="";
       if(role===false&&game.saves?.testMode){
         game.saves.blocked=true;game.saves.stop();
         sessionStorage.removeItem(TEST_MODE_KEY);sessionStorage.removeItem(TEST_REENTER_KEY);
@@ -31,8 +40,22 @@ export class AdminTestMode{
       this.refresh();
     });
   }
+  async checkAccess(manual=false){
+    const g=this.game,s=g.saves,uid=s?.auth?.currentUser?.uid;
+    if(this.checkingAccess||!g.active||!uid||s.uid!==uid)return;
+    this.checkingAccess=true;const revision=this.roleRevision;this.accessStatus.textContent=" Checking administrator access…";this.refresh();
+    try{
+      const allowed=await verifyStaff();
+      if(g.saves===s&&s.auth.currentUser?.uid===uid&&s.uid===uid&&revision===this.roleRevision)this.allowed=allowed===true;
+      this.accessStatus.textContent=this.allowed?"":manual?" Administrator access could not be verified. Check your sign-in and retry.":"";
+    }catch(error){this.accessStatus.textContent=" Administrator verification unavailable. Retry.";}
+    finally{this.checkingAccess=false;this.refresh();}
+  }
   refresh(){
     const g=this.game,test=g.saves?.testMode===true;
+    const signedIn=!!(g.saves?.uid&&g.saves.auth?.currentUser?.uid===g.saves.uid);
+    this.accessRow.hidden=this.allowed||!g.player||!signedIn;
+    this.accessRetry.disabled=this.checkingAccess||this.busy;
     this.banner.hidden=!test;
     this.controls.hidden=!this.allowed||!g.player;
     this.form.hidden=!this.allowed||!test;
