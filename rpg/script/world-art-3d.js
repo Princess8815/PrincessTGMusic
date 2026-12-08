@@ -1,3 +1,4 @@
+import {plantModel,wildPlantId} from "./plant-visuals.js";
 // Render-only world art. Geometry is seeded by tile position; it never changes resources or collisions.
 export function visualNoise(x,z,s=0){let n=Math.imul(Math.floor(x),374761393)^Math.imul(Math.floor(z),668265263)^Math.imul(s+1,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
 export function treeModel(add,kind,x,y,z){
@@ -18,9 +19,7 @@ export function treeModel(add,kind,x,y,z){
 export function sceneryModel(add,kind,x,y,z,seed=0){
  const a=visualNoise(x,z,seed)*6.283,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
  switch(kind){
- case "bush":for(let i=0;i<3;i++)at("bush",i===1?0x6d9c4b:0x477c43,(i-1)*.16,.16,.04,.33,.31,.31,a);break;
- case "flowers":for(let i=0;i<3;i++){const dx=(i-1)*.13,dz=(i%2)*.14;at("cylinder",0x54804a,dx,.11,dz,.025,.22,.025);at("ball",[0xf6d36b,0xe994b6,0xe9eee0][(i+seed)%3],dx,.23,dz,.12,.095,.12);}break;
- case "mushrooms":for(let i=0;i<2;i++){at("cylinder",0xe2d4b9,i*.13,.065,0,.065,.13,.065);at("ball",0xb66d55,i*.13,.15,0,.19,.10,.19);}break;
+ case "bush":case "flowers":case "mushrooms":plantModel(add,wildPlantId(kind,x,z,seed),1,x,y,z);break;
  case "pebbles":for(let i=0;i<3;i++)at("rock",0x8e9893,(i-1)*.13,.045,.05*i,.15,.11,.14,a+i);break;
  case "barrel":at("cylinder",0x9e7043,0,.33,0,.52,.66,.52);for(const h of [.13,.53])at("cylinder",0x666e70,0,h,0,.55,.065,.55);at("cylinder",0xc19966,0,.665,0,.46,.025,.46);break;
  case "crate":at("box",0x9a744b,0,.25,0,.55,.50,.55);for(const s of [-1,1]){at("box",0xc5a06a,s*.22,.25,.285,.065,.49,.035);at("box",0xc5a06a,0,.25+s*.20,.285,.51,.065,.035);}at("box",0xc5a06a,0,.25,.29,.065,.55,.03,0,.75);break;

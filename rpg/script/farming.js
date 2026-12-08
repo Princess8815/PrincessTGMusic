@@ -1,3 +1,4 @@
+import {drawPlant2D} from "./plant-visuals.js";
 import {EXTRA_CROPS} from "./crop-catalog.js";
 import {constructionBlocked} from "./construction.js";
 import {calendarAt} from "./calendar.js";
@@ -144,6 +145,6 @@ export function drawFarmTile(c,world,x,y,t){
  c.strokeStyle="#593b2a";c.lineWidth=1;for(let i=1;i<=3;i++){c.beginPath();c.moveTo(x*t+5,y*t+i*t/4);c.lineTo((x+1)*t-5,y*t+i*t/4);c.stroke();}
  if(!p.crop)return;const d=cropDefs(world)[p.crop],cx=(x+.5)*t,cy=(y+.5)*t;
  const ready=cropReady(world,p);
- c.font=(p.dead?"22":ready?"27":String(11+Math.floor(12*p.growth/d.days)))+"px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText(p.dead?"🥀":ready?d.icon:"🌱",cx,cy);
+ drawPlant2D(c,p.crop,Math.min(1,p.growth/(d?.days??3)),cx,cy,t,p.dead);
  if(ready){c.save();c.fillStyle="#ffe49b";c.strokeStyle="#503d27";c.lineWidth=1.5;c.beginPath();c.moveTo(cx,cy-20);c.lineTo(cx+5,cy-15);c.lineTo(cx,cy-10);c.lineTo(cx-5,cy-15);c.closePath();c.fill();c.stroke();c.restore();}
 }

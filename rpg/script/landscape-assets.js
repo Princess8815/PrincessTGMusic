@@ -1,3 +1,4 @@
+import {plantModel} from "./plant-visuals.js";
 // Shared landscaping assets. An opening replaces a segment, retaining its host.
 export const LANDSCAPE_CATALOGUE=[
  {name:"Fences",items:[["wood-fence","Wooden fence"],["white-fence","White picket fence"],["iron-fence","Iron fence"],["hedge-fence","Hedge fence"]]},
@@ -128,8 +129,5 @@ export function drawLandscape(add,w,o,height,p){
   }
   return;
  }
- if(plantColors[o.id]){for(let k=0;k<5;k++){const a=k*2.4,xx=x+Math.cos(a)*.24,zz=z+Math.sin(a)*.24,b=height(xx,zz),h=o.id==="sunflower"?.65:o.id==="lavender"?.46:.28+(k%3)*.08;add("cylinder",0x467a3d,xx,b+h/2,zz,.035,h,.035);add("leaf",0x60994a,xx+.06,b+h*.4,zz,.14,.08,.07);for(let n=0;n<5;n++)add("ball",plantColors[o.id],xx+Math.cos(n*1.257)*.075,b+h,zz+Math.sin(n*1.257)*.075,.11,.075,.11);add("ball",o.id==="sunflower"?0x6c492d:0xf6cb53,xx,b+h+.035,zz,.09,.05,.09);}}
- else if(o.id==="mushrooms"){for(let k=0;k<4;k++){const a=k*2.4,xx=x+Math.cos(a)*.23,zz=z+Math.sin(a)*.23,b=height(xx,zz);add("cylinder",0xe9d7b2,xx,b+.11,zz,.08,.22,.08);add("ball",0xb86450,xx,b+.24,zz,.24,.13,.24);}}
- else if(o.id==="shrub"||o.id==="berry-shrub"){for(let k=0;k<7;k++){const a=k*2.4,xx=x+Math.cos(a)*.20,zz=z+Math.sin(a)*.20;add("leaf",k%2?0x548c40:0x396d3a,xx,y+.26+k%3*.09,zz,.35,.35,.35);if(o.id==="berry-shrub")add("ball",0xc44358,xx,y+.45,zz,.09,.09,.09);}}
- else {for(let k=0;k<8;k++){const a=k*Math.PI/4+(o.rotation??0)*Math.PI/2,h=o.id==="reed"?.65:o.id==="succulent"?.22:.43;add("leaf",o.id==="succulent"?0x71a991:0x689b49,x+Math.cos(a)*.14,y+h*.5,z+Math.sin(a)*.14,.12,h,.09,a,Math.sin(a)*.45,Math.cos(a)*.45);}}
+ plantModel(add,o.id,1,x,y,z);
 }

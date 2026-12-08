@@ -1,3 +1,4 @@
+import {drawPlant2D} from "./plant-visuals.js";
 import {family,opening,closedBarrier,barrierSegments} from "./landscape-assets.js";
 import {fireStrength} from "./campfire.js";
 import {drawEstateObject,FURNITURE} from "./construction.js";
@@ -549,7 +550,7 @@ export class WorldRenderer {
     if(!opening(o.id)||closedBarrier(o,p)){for(const [a,b,d,e] of barrierSegments(w,o))c.fillRect(a*t,b*t,(d-a)*t,(e-b)*t);}
     else {for(const s of [-1,1])c.fillRect(x+(o.rotation%2?0:s*t*.44)-2,y+(o.rotation%2?s*t*.44:0)-2,4,4);}
     if(o.memberOnly){c.fillStyle="#f4d477";c.fillRect(x-3,y-3,6,6);}
-   }else{const colors={rose:"#d84959",tulip:"#e9a74c",daisy:"#ffffff",lavender:"#9671c5",sunflower:"#f6ce42",bluebell:"#6b91e4","pink-flower":"#e68fba","white-flower":"#f3e9d6",mushrooms:"#b86450"};for(let i=0;i<5;i++){const a=i*2.4,xx=x+Math.cos(a)*t*.24,yy=y+Math.sin(a)*t*.24;ellipse(c,xx,yy,4,4,colors[o.id]??"#548c40");}}
+   }else drawPlant2D(c,o.id,1,x,y,t);
   }
   drawObject(c,world,o,p,time) {
     if(o.type==="exchange-counter"||o.type==="city-bank"){const {x,y}=p;const color=o.type==="exchange-counter"?"#d7b761":"#8dc3b0";round(c,x-85,y-35,170,65,8,"#8b8579");round(c,x-79,y-30,158,48,6,"#d2c6ae");for(const dx of [-58,0,58]){round(c,x+dx-21,y-32,42,23,4,"#36565c");ellipse(c,x+dx,y-20,9,8,color);}round(c,x-85,y+8,170,18,4,"#76664d");round(c,x-78,y-57,156,21,5,"#273f42");c.font="bold 12px system-ui";c.textAlign="center";c.fillStyle=color;c.fillText(o.name,x,y-42);return;}
