@@ -1,0 +1,43 @@
+// Seeded render-only cave dressing; nothing here adds a walkable obstacle.
+const hash=(x,z,s=0)=>{let n=Math.imul(x+17,374761393)^Math.imul(z+31,668265263)^Math.imul(s+1,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
+const blend=(a,b,t)=>[16,8,0].reduce((v,k)=>v|(Math.round(((a>>k)&255)*(1-t)+((b>>k)&255)*t)<<k),0);
+export function deepCaveColor(f,x,z){const d=(f-1)/99,n=hash(x,z,5),vein=Math.sin(x*.83+Math.sin(z*.73)*2)*Math.cos(z*.31),base=blend(0x63564a,0x302940,d);return blend(base,blend(0x8c7660,0x51436b,d),Math.max(0,Math.min(1,.14+n*.28+vein*.16)));}
+export function drawDeepCaveTile(add,w,x,z,y,t,mode){
+ const d=(w.deepMineFloor-1)/99,r=(i)=>hash(x,z,i+(w.deepSeed??0)),xx=x+.5,zz=z+.5,base=blend(0x62584c,0x383047,d),light=blend(0x94806a,0x62527e,d),dark=blend(0x40382e,0x201a2c,d),crystal=blend(0x7fabc0,0xaf7cf4,d);
+ const rock=(c,X,Y,Z,a,b,c2,i)=>add("rock-"+(1+Math.floor(r(i)*7)),c,X,Y,Z,a,b,c2,r(i+13)*6.28);
+ if(t==="#"){
+  const outside=x===0||z===0||x===w.width-1||z===w.height-1;
+  // Irregular clustered stone rather than a smooth cube; cave shell closes the spaces behind it.
+  for(let i=0;i<3;i++){const h=outside?1.1+r(i+7)*.7:.8+r(i+7)*1.1;rock(i%2?light:base,xx+(r(i+1)-.5)*.29,y+h*.48+i*.30,zz+(r(i+3)-.5)*.28,.88+r(i+5)*.18,h,.88+r(i+6)*.18,i+15);}
+  if(mode==="first"&&r(28)<.32){const h=.65+r(29)*1.1;add("cone",dark,xx,y+4.6-h/2,zz,.42,h,.45,0,Math.PI);}
+  if(r(30)<.20){for(let i=0;i<3;i++)add("rock-"+(1+i),crystal,xx+(i-1)*.16,y+.85+i*.24,zz+.44,.17,.40+i*.09,.13,0,(i-1)*.24);}
+  return;
+ }
+ if(t!==":"||w.deepVoid?.has(x+","+z))return;
+ // Surface cracks and small scree are flush to the floor and never block walking.
+ if(r(1)<.34){const a=r(2)*6.28;add("box",dark,xx,y+.012,zz,.40+r(3)*.48,.018,.025,a);add("box",dark,xx+.14*Math.cos(a),y+.013,zz-.14*Math.sin(a),.26,.018,.020,a+.7);}
+ if(r(4)<.22)for(let i=0;i<2;i++)rock(i?base:light,xx+(r(i+5)-.5)*.72,y+.045,zz+(r(i+8)-.5)*.72,.12+r(i+11)*.17,.09,.16,i+24);
+ if(mode==="first"&&r(14)<.065){const h=.4+r(15)*.9;add("cone",dark,xx,y+4.55-h/2,zz,.35+r(16)*.30,h,.36,0,Math.PI);}
+ // Old timber supports along the side walls, with no intrusion into walkable floor.
+ if(z>1&&z<w.height-2&&z%7===3&&(x===1||x===w.width-2)){const edge=x===1?x+.10:x+.90;add("box",0x59432e,edge,y+1.55,zz,.18,3.1,.21);add("box",0x73563c,edge,y+3.03,zz,.29,.22,.34);}
+}
+export function drawDeepGate(add,w,ground){
+ const x=12.5,z=w.deepGateY+.99,y=ground(x,z),d=(w.deepMineFloor-1)/99,stone=blend(0x6d6256,0x443858,d),metal=blend(0xb08a59,0x8570c5,d),glow=blend(0xf9c87a,0xca9bff,d);
+ for(const s of [-1,1]){
+  for(let i=0;i<4;i++)add("rock-"+(1+i),stone,x+s*1.56,y+.35+i*.59,z,.60,.70,.66,i*.4);
+  add("box",metal,x+s*1.31,y+1.30,z+.10,.13,2.55,.17);add("rock",glow,x+s*1.55,y+2.60,z+.14,.24,.38,.24);
+ }
+ for(let i=0;i<9;i++){const a=i*Math.PI/8;add("rock-"+(1+i%7),stone,x+Math.cos(a)*1.54,y+2.30+Math.sin(a)*.90,z,.62,.52,.70,0,a-Math.PI/2);}
+ if(!w.deepGateOpen){
+  add("box",0x232027,x,y+1.19,z+.04,2.66,2.40,.17);
+  for(let i=0;i<7;i++)add("box",metal,x-1.15+i*.38,y+1.20,z+.15,.085,2.25,.085);
+  for(const yy of [.32,2.05])add("box",stone,x,y+yy,z+.18,2.63,.18,.14);
+  add("box",metal,x,y+1.23,z+.21,.60,.60,.11,0,Math.PI/4);add("glow-ball",glow,x,y+1.23,z+.30,.21,.21,.09);
+ }
+}
+export function drawDeepDescent(add,x,y,z,f){
+ const dark=0x161421,stone=0x62556b;add("box",dark,x,y+.035,z,.88,.07,.88);
+ for(const s of [-1,1])add("box",stone,x+s*.43,y+.12,z,.14,.24,1);
+ for(let i=0;i<5;i++)add("box",stone,x,y+.10+i*.035,z-.34+i*.16,.73,.075,.14);
+ for(const s of [-1,1]){add("box",0x70563e,x+s*.48,y+.49,z-.35,.085,.98,.085);add("glow-ball",f>=75?0xc397ff:0xffc06a,x+s*.48,y+1.03,z-.35,.17,.22,.17);}
+}
