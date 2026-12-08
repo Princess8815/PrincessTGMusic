@@ -562,7 +562,7 @@ export class WorldRenderer {
     if(o.type==="mine-entrance"){this.drawMineShaft(c,p.x,p.y,world.tileSize,time);return;}
     if(o.type==="deep-supply-barrel"){round(c,p.x-12,p.y-13,24,28,5,"#825c40");line(c,p.x-12,p.y-6,p.x+12,p.y-6,"#c0aa78",3);line(c,p.x-12,p.y+8,p.x+12,p.y+8,"#c0aa78",3);return;}
     if(o.type==="deep-treasure"){round(c,p.x-15,p.y-10,30,23,4,"#805133");line(c,p.x-15,p.y-3,p.x+15,p.y-3,"#d5b875",3);round(c,p.x-3,p.y-5,6,9,1,"#f2d183");return;}
-    if(o.type==="deep-mushroom"){drawFungus((type,color,x,y,z,w,h,d)=>{ellipse(c,p.x+x*t,p.y+z*t-y*t*.60,Math.max(1,w*t/2),Math.max(1,(h*.6+d*.4)*t/2),"#"+color.toString(16).padStart(6,"0"));},o.fungus,0,0,0);return;}
+    if(o.type==="deep-mushroom"){const t=world.tileSize;drawFungus((type,color,x,y,z,w,h,d)=>{ellipse(c,p.x+x*t,p.y+z*t-y*t*.60,Math.max(1,w*t/2),Math.max(1,(h*.6+d*.4)*t/2),"#"+color.toString(16).padStart(6,"0"));},o.fungus,0,0,0);return;}
     if(o.type==="deep-wood"){line(c,p.x,p.y+12,p.x,p.y-21,"#65526c",9);line(c,p.x,p.y-9,p.x-11,p.y-20,"#85718e",5);line(c,p.x,p.y-9,p.x+11,p.y-20,"#85718e",5);ellipse(c,p.x,p.y-21,10,8,"#90bdb8");return;}
     if(o.type==="deep-fishing"){ellipse(c,p.x,p.y,22,19,"#86778f");ellipse(c,p.x,p.y,17,14,o.remaining?"#357f98":"#505d65");if(o.remaining)line(c,p.x-6,p.y,p.x+6,p.y-3,"#9be5e1",3);return;}
     if(o.type==="deep-clue-note"){round(c,p.x-9,p.y-6,18,12,2,"#e4d1a1");for(let i=0;i<3;i++)line(c,p.x-6,p.y-3+i*3,p.x+6,p.y-3+i*3,"#716044",1);return;}
