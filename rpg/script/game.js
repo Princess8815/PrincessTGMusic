@@ -282,7 +282,7 @@ export class VillageGame {
     if(!this.active||!this.skillsHUD||document.querySelector("dialog[open]:not(#skills-dialog)"))return;
     this.clearKeys();
     if(this.skillsDialog.open)this.skillsDialog.close();
-    else {this.skillsHUD.render();this.adminTest.refresh();this.skillsDialog.showModal();}
+    else {this.skillsHUD.render();this.adminTest.refresh();this.skillsDialog.showModal();void this.adminTest.checkAccess();}
     this.audio.playEffect("select");
   }
   recoverTerrain(auto=false){if(this.developer?.active)return false;if(!this.active||this.paused()||this.scene!==this.world||this.combat.hostile()||this.player.mount||this.player.jumpActive){if(!auto)this.notify("Recovery is unavailable while fighting, jumping, riding or indoors.");return false;}const result=recoverTerrainPlayer(this.player,this.scene,performance.now());if(result.status==="recovered"){this.clearKeys();this.workQueue.cancel("");this.expedition.update(this);this.notify("You were trapped in the terrain and have been returned to safe ground.");return true;}if(!auto)this.notify(result.status==="walkable"?"A safe walking route was found. Following it on foot.":result.status==="unavailable"?"Recovery is cooling down.":"No safe local recovery point was found.");return false;}
