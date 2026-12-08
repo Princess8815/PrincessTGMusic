@@ -7563,5 +7563,157 @@
     "weaponClass": "maul",
     "strengthLevel": 99,
     "twoHanded": true
+  },
+  "bat_wing": {
+    "name": "Bat Wing",
+    "icon": "🦇",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "rat_tail": {
+    "name": "Rat Tail",
+    "icon": "🐀",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "cave_chitin": {
+    "name": "Cave Chitin",
+    "icon": "🪲",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "bronze_scrap": {
+    "name": "Bronze Scrap",
+    "icon": "⚙️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "spider_silk": {
+    "name": "Spider Silk",
+    "icon": "🕸️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "iron_scrap": {
+    "name": "Iron Scrap",
+    "icon": "⚙️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "wisp_dust": {
+    "name": "Wisp Dust",
+    "icon": "✨",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "mole_claw": {
+    "name": "Mole Claw",
+    "icon": "🐾",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "sentinel_shard": {
+    "name": "Sentinel Shard",
+    "icon": "💎",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "frost_essence": {
+    "name": "Frost Essence",
+    "icon": "❄️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "abyssal_essence": {
+    "name": "Abyssal Essence",
+    "icon": "🔮",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "hydra_scale": {
+    "name": "Hydra Scale",
+    "icon": "🐉",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "dungeon_wood": {
+    "name": "Cavewood",
+    "icon": "🪵",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "dungeon_fish": {
+    "name": "Dungeon Fish",
+    "icon": "🐟",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "deep_sword_tip": {
+    "name": "Dungeon Sword · Blade Tip",
+    "icon": "🗡️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Rare Deep Mine treasure",
+    "status": "Available"
+  },
+  "deep_sword_edge": {
+    "name": "Dungeon Sword · Blade Edge",
+    "icon": "🗡️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Rare Deep Mine treasure",
+    "status": "Available"
+  },
+  "deep_sword_spine": {
+    "name": "Dungeon Sword · Blade Spine",
+    "icon": "🗡️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Rare Deep Mine treasure",
+    "status": "Available"
+  },
+  "deep_sword_core": {
+    "name": "Dungeon Sword · Core",
+    "icon": "💎",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Rare Deep Mine treasure",
+    "status": "Available"
+  },
+  "deep_sword_hilt": {
+    "name": "Dungeon Sword · Hilt",
+    "icon": "⚔️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Reserved final boss reward",
+    "status": "Reserved"
   }
 }
