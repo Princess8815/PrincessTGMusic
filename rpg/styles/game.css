@@ -333,3 +333,11 @@ body.in-game { overflow:hidden; }
 #service-dialog #store-item-tooltip{background:#0e272c;z-index:1000;max-height:calc(100dvh - 16px);box-shadow:0 6px 18px #0008;overflow-wrap:anywhere}
 #store-item-tooltip .rpg-stat-section dl{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);row-gap:.3rem}
 #store-item-tooltip .rpg-stat-section dd{max-width:none;white-space:normal}
+
+/* General Store: one scroll owner, no independently clipped inventory grids. */
+#service-dialog:has(.trade-layout){overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-padding-block:12px;max-height:min(90dvh,calc(100dvh - 24px))}
+#service-content:has(.trade-layout){display:block;place-items:initial;width:100%;min-width:0;min-height:0;max-height:none;height:auto;overflow:visible;box-sizing:border-box}
+#service-content .trade-layout{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;width:100%;min-width:0}
+#service-content .trade-grid{max-height:none;height:auto;min-height:0;overflow:visible;align-content:start;grid-auto-rows:minmax(min-content,auto);padding:3px 3px 8px;box-sizing:border-box}
+#service-content .trade-tile{min-width:0;scroll-margin-block:6px}
+@media(max-width:380px){#service-content .trade-layout{gap:.35rem}#service-content:has(.trade-layout){padding:.45rem}#service-content .trade-grid{grid-template-columns:repeat(auto-fill,minmax(57px,1fr));gap:.25rem}}

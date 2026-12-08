@@ -13,7 +13,7 @@ function tabPanel(d){return !!d&&panels.some(p=>p[0]===d.id)&&(d.id!=="service-d
 const focusable='button,select,input:not([type="hidden"]),textarea,a[href],[tabindex]:not([tabindex="-1"])';
 const slots='.inventory-slot,.bank-slot,.trade-tile,[data-controller-slot]';
 const menus='#rpg-item-context,#bank-item-context,[role="menu"]';
-const visible=e=>e instanceof HTMLElement&&!e.disabled&&e.getAttribute("aria-disabled")!=="true"&&!e.closest("[hidden],[inert]")&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden";
+const visible=e=>e instanceof HTMLElement&&!e.disabled&&(e.getAttribute("aria-disabled")!=="true"||e.matches(".trade-tile"))&&!e.closest("[hidden],[inert]")&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden";
 const center=e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
 const activeDialog=()=>Array.from(document.querySelectorAll("dialog[open]")).at(-1)??null;
 const press=id=>document.getElementById(id)?.click();
