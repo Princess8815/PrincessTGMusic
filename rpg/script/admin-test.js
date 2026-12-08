@@ -1,3 +1,5 @@
+import {setTestStamina,startTestFlight,stopTestFlight} from "./admin-test-flight.js";
+import {canOccupy} from "./world.js";
 import {openDeepMineAdmin} from "./deep-mine.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {SKILLS,xpForLevel,levelForXp} from "./skills.js";
@@ -12,6 +14,7 @@ export class AdminTestMode{
     this.itemForm=$("rpg-test-items");this.itemSearch=$("rpg-test-item-search");this.item=$("rpg-test-item");this.quantity=$("rpg-test-quantity");this.give=$("rpg-test-give");
     this.itemSearch.addEventListener("input",()=>this.listItems());this.itemForm.addEventListener("submit",e=>{e.preventDefault();void this.giveItem();});
     this.deepMineButton=document.createElement("button");this.deepMineButton.type="button";this.deepMineButton.textContent="Deep Mine · test floors / puzzles";this.deepMineButton.hidden=true;this.controls.append(this.deepMineButton);this.deepMineButton.onclick=async()=>{if(!this.allowed||!this.game.saves?.testMode||!await verifyStaff())return;const current=document.querySelector("dialog[open]");if(current)current.close();openDeepMineAdmin(this.game);};
+    this.staminaPanel=$("rpg-test-stamina-controls");this.staminaMax=$("rpg-test-stamina-max");this.refill=$("rpg-test-stamina-refill");this.setStamina=$("rpg-test-stamina-set");this.flightButton=$("rpg-test-flight");this.refill.onclick=()=>void this.changeStamina(false);this.setStamina.onclick=()=>void this.changeStamina(true);this.flightButton.onclick=()=>void this.toggleFlight();
     this.heal=$("rpg-test-heal");this.status=$("rpg-test-status");this.banner=$("rpg-test-banner");
     for(const def of SKILLS){const option=document.createElement("option");option.value=def.id;option.textContent=def.name;this.skill.append(option);}
     this.skill.addEventListener("change",()=>this.readLevel());
@@ -36,7 +39,7 @@ export class AdminTestMode{
     this.itemForm.hidden=!this.allowed||!test;for(const el of [this.itemSearch,this.item,this.quantity,this.give])el.disabled=this.busy||!test||!this.allowed;
     if(test&&this.catalog!==g.world?.items){this.catalog=g.world?.items;this.listItems();}
     this.deepMineButton.hidden=!this.allowed||!test;this.deepMineButton.disabled=this.busy||g.scene?.dungeon===true&&!g.deepRun?.testing;
-    this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;
+    this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;this.staminaPanel.hidden=!this.allowed||!test;for(const el of [this.staminaMax,this.refill,this.setStamina,this.flightButton])el.disabled=this.busy||!test||!this.allowed;this.staminaMax.value=String(g.player?.stats?.maxStamina??50);this.flightButton.textContent=g.player?.testFlight?"Disable flight / land":"Enable test flight";
     this.toggle.textContent=test?"Disable test mode / return to live character":"Enable admin test mode";
     this.toggle.disabled=this.busy;this.apply.disabled=this.busy;this.skill.disabled=this.busy;this.level.disabled=this.busy;
     if(test&&!this.busy)this.readLevel();
@@ -84,6 +87,25 @@ export class AdminTestMode{
       s.blocked=true;s.stop();g.confirmedReload=true;location.reload();
     }catch(e){this.status.textContent=e.message||"Could not switch characters.";}
     finally{this.busy=false;this.refresh();}
+  }
+  async changeStamina(setMax){
+    const g=this.game,s=g.saves,max=this.staminaMax.valueAsNumber;
+    if(this.busy||!s?.testMode||!this.canUse(s))return;
+    if(setMax&&(!Number.isSafeInteger(max)||max<50||max>1000050)){this.status.textContent="Enter maximum stamina between 50 and 1,000,050.";return;}
+    this.busy=true;this.refresh();
+    try{if(!await verifyStaff()||!this.canUse(s)||!s.testMode)throw Error("Administrator test access required.");await s.pending;if(!this.canUse(s)||!s.testMode)throw Error("Test save unavailable.");
+      if(setMax)setTestStamina(g.player,max);else g.player.stats.stamina=g.player.stats.maxStamina;
+      g.vitals.render(g.player.stats);g.notify("Test stamina: "+g.player.stats.stamina+" / "+g.player.stats.maxStamina);
+      const saved=await s.save();this.status.textContent=saved?"Test stamina updated and saved.":"Stamina updated locally; test save failed.";
+    }catch(e){this.status.textContent=e.message||"Could not update stamina.";}finally{this.busy=false;this.refresh();}
+  }
+  async toggleFlight(){
+    const g=this.game,s=g.saves;if(this.busy||!s?.testMode||!this.canUse(s))return;
+    this.busy=true;this.refresh();try{if(!await verifyStaff()||!this.canUse(s)||!s.testMode)throw Error("Administrator test access required.");
+      if(g.player.testFlight){stopTestFlight(g,canOccupy);this.status.textContent="Flight disabled. Landed on safe ground.";}
+      else if(startTestFlight(g,canOccupy)){this.status.textContent="Flight enabled. Move normally to fly; reopen Skills to land.";g.notify("Test flight enabled. Use normal movement; Skills → Disable flight to land.");document.querySelector("dialog[open]")?.close();}
+      else this.status.textContent="Start flight on safe ground, dismounted and not jumping.";
+    }catch(e){this.status.textContent=e.message||"Flight could not be changed.";}finally{this.busy=false;this.refresh();}
   }
   async restoreHealth(){
     const g=this.game,s=g.saves;
