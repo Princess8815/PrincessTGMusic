@@ -1,6 +1,21 @@
 // Bounded patrol and pursuit navigation in pixel coordinates. No persistent fields.
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const dungeonDetection=(scene,boss,base)=>scene.dungeon?Math.max(base,boss?360:260):base;
+// Explicit arena boundaries for authored boss rooms. Custom dungeon grids use
+// their own scene bounds and reachable tiles, not an arbitrary detection radius.
+export function bossArena(scene,e){
+ if(!scene.dungeon||!e.boss||e.dummy)return null;
+ const t=scene.tileSize,width=scene.width??scene.tiles?.[0]?.length??0,height=scene.height??scene.tiles?.length??0;
+ if(!width||!height)return null;
+ let x0=1,y0=1,x1=width-1,y1=height-1;
+ if(scene.deepMineFloor)y1=scene.deepGateY;
+ else if(scene.id==="mining-dungeon")y1=12;
+ else if(scene.id==="slime-dungeon")y1=10;
+ else if(scene.id==="rat-cellar"){x0=8;x1=17;y1=7;}
+ return {x0:x0*t,y0:y0*t,x1:x1*t,y1:y1*t,authored:!!scene.deepMineFloor||["mining-dungeon","slime-dungeon","rat-cellar"].includes(scene.id),radius:Math.hypot(width,height)*t};
+}
+export function inBossArena(scene,e,p){const a=bossArena(scene,e);return !!a&&p.x>=a.x0&&p.x<a.x1&&p.y>=a.y0&&p.y<a.y1;}
+export function enemyLeash(scene,e,base){return bossArena(scene,e)?.radius??base;}
 export const patrolRadius=(scene,e)=>scene.tileSize*(e.boss?3:scene.dungeon?5:4);
 export const withinHome=(e,x,y,r)=>Math.hypot(x-e.homeX,y-e.homeY)<=r;
 const key=(x,y)=>x+","+y;
@@ -51,6 +66,15 @@ export function patrolEnemy(scene,e,dt,canOccupy,now,random=Math.random){
  if(e.patrolTarget){if(!navigateEnemy(scene,e,e.patrolTarget,dt*speed,canOccupy,now,radius)){e.patrolTarget=null;e.patrolAt=now+400;}}
 }
 export function detectEnemy(scene,e,p,canOccupy,now,leash){
+ const arena=bossArena(scene,e);
+ if(arena){
+  if(!inBossArena(scene,e,p)||scene.deepMineFloor&&!scene.deepGateOpen)return false;
+  // Authored arenas are single rooms. Detection is immediate even behind pillars.
+  if(arena.authored)return true;
+  if(clearEnemyPath(scene,e,p,canOccupy,1))return true;
+  if(now<(e.detectAt??0))return false;e.detectAt=now+750;
+  return enemyRoute(scene,e,p,canOccupy,arena.radius,Math.min(16384,(scene.width??128)*(scene.height??128)))!==null;
+ }
  const range=e.def.aggroRange;if(dist(e,p)>range||!withinHome(e,p.x,p.y,leash))return false;
  if(clearEnemyPath(scene,e,p,canOccupy,1))return true;
  if(!scene.dungeon||now<(e.detectAt??0))return false;e.detectAt=now+750;
