@@ -46,16 +46,15 @@ export function drawDeepGate(add,w,ground){
 // The last two tiles slope into a recessed landing. Walking and the camera
 // follow the same step heights as the stone stair mesh.
 export function deepStairSurface(w,x,z){
- const s=w.deepStair;if(!s||x<=s.x||x>=s.x+1||z<s.landingY||z>=s.topY)return null;
+ const s=w.deepStair,half=(s?.width??1)/2;if(!s||x<s.x+.5-half||x>=s.x+.5+half||z<s.landingY||z>=s.topY)return null;
  const steps=10,run=s.topY-(s.landingY+1),index=Math.min(steps,Math.max(0,Math.ceil((s.topY-z)/run*steps)));
  return -s.depth*index/steps;
 }
-export function deepStairCut(w,x,z){const s=w.deepStair;return !!s&&x===s.x&&z>=s.landingY&&z<s.topY;}
+export function deepStairCut(w,x,z){const s=w.deepStair;return !!s&&Math.abs(x-s.x)<=((s.width??1)-1)/2&&z>=s.landingY&&z<s.topY;}
 export function drawDeepDescent(add,x,y,z,f){
- const dark=0x28222c,stone=0x62556b,depth=1.2,top=z+2.5,bottom=z-.5;
- // Fill the recessed landing and the ten risers, leaving the upper entrance clear.
- add("box",stone,x,y-depth-.08,z,.99,.16,.99);
- for(let i=0;i<10;i++){const h=depth*(i+1)/10;add("box",i%2?stone:0x71657a,x,y-(depth+h)/2-.04,top-(i+.5)*.2,.99,depth-h+.08,.202);}
- for(const s of [-1,1]){add("box",dark,x+s*.49,y-depth/2,z+1,.09,depth,3);add("box",stone,x+s*.48,y+.10,z+1,.12,.20,3);add("box",0x70563e,x+s*.43,y+.42,top-.22,.085,.84,.085);add("glow-ball",f>=75?0xc397ff:0xffc06a,x+s*.43,y+.88,top-.22,.17,.22,.17);}
- add("box",dark,x,y-depth/2,bottom+.04,.99,depth,.08);
+ const dark=0x514858,stone=0x81758a,depth=.72,top=z+2.5,bottom=z-.5,width=3;
+ add("box",stone,x,y-depth-.08,z,width,.16,.99);
+ for(let i=0;i<10;i++){const h=depth*(i+1)/10;add("box",i%2?stone:0x92839b,x,y-(depth+h)/2-.04,top-(i+.5)*.2,width,depth-h+.08,.202);}
+ for(const s of [-1,1]){add("box",dark,x+s*1.49,y-depth/2,z+1,.09,depth,3);add("box",stone,x+s*1.48,y+.06,z+1,.12,.12,3);add("box",0x70563e,x+s*1.43,y+.42,top-.22,.085,.84,.085);add("glow-ball",f>=75?0xc397ff:0xffc06a,x+s*1.43,y+.88,top-.22,.17,.22,.17);}
+ add("box",dark,x,y-depth/2,bottom+.04,width,depth,.08);
 }
