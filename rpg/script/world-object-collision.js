@@ -2,7 +2,7 @@
 export function objectFootprint(o){
  if(!o||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
  const type=o.type??"";
- if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop","deep-plate","deep-void","deep-clue-note","deep-clue-wall"].includes(type)||/cave/.test(type))return null;
+ if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop","deep-plate","deep-void","deep-clue-note","deep-clue-wall","deep-fishing"].includes(type)||/cave/.test(type))return null;
  let w,d;
  if(/counter|city-bank/.test(type)){w=2.12;d=.98;}
  else if(type==="wardrobe"){w=.96;d=.96;}
@@ -21,7 +21,7 @@ export function objectFootprint(o){
  else if(/pillar/.test(type)){w=d=.45;}
  else if(/log-pile/.test(type)){w=d=.68;}
  else if(type==="lodestone"){w=d=.80;}
- else if(type==="mine-decor"||type==="cellar-debris"){w=d=.60;}
+ else if(type==="mine-decor"||type==="cellar-debris"||type==="deep-supply-barrel"||type==="deep-treasure"||type==="deep-wood"){w=d=.60;}
  else if(type==="burrow-decor"){if(o.style!==2)return null;w=d=.45;}
  else {w=d=.46;}
  if(Math.abs(o.rotation??0)%2===1)[w,d]=[d,w];
