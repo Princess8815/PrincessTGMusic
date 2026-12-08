@@ -3,7 +3,7 @@ export const clueLabel=value=>typeof value==="number"?"Lever "+(value+1):String(
 export function discoverDeepClue(g,index,source){
  const s=g.scene;if(!s?.deepMineFloor||!Number.isInteger(index)||index<0||index>=s.deepPuzzle?.order?.length)return false;
  const clues=s.deepClues??=[];if(clues.some(c=>c.index===index))return false;
- const label=clueLabel(s.deepPuzzle.order[index]);clues.push({index,label});g.notify("Clue "+(index+1)+"/5: "+label+" · "+source+" ("+clues.length+"/5 found)");g.audio?.playEffect("pickup");return true;
+ const label=clueLabel(s.deepPuzzle.order[index]);clues.push({index,label});renderDeepClueHUD(g);g.notify("Clue "+(index+1)+"/5: "+label+" · "+source+" ("+clues.length+"/5 found)");g.audio?.playEffect("pickup");return true;
 }
 export function deepRockClue(g,rock){const s=g.scene;if(!s?.deepMineFloor||s.deepClueRock!==rock.x+","+rock.y)return false;return discoverDeepClue(g,s.deepClueSources.rock,"Discovered inside the rock");}
 export function dropDeepEnemyClue(g,e){
@@ -22,4 +22,20 @@ export function readDeepClueObject(g,o){
  if(o.deepClueKind==="wall"){if(!discoverDeepClue(g,o.deepClue,"Etched into the cave wall"))g.notify("Wall engraving · Clue "+(o.deepClue+1)+": "+clueLabel(g.scene.deepPuzzle.order[o.deepClue]));return true;}
  if(o.type==="deep-clue-note"){discoverDeepClue(g,o.deepClue,o.deepClueKind==="enemy"?"Dropped by a monster":"Found on the floor");o.collected=true;g.scene.assetRevision++;return true;}
  return false;
+}
+
+export function renderDeepClueHUD(g,doc=typeof document==="undefined"?null:document){
+ const hud=doc?.getElementById("deep-clue-hud"),list=doc?.getElementById("deep-clue-hud-list");if(!hud||!list)return;
+ const clues=g.scene?.deepMineFloor?[...(g.scene.deepClues??[])].sort((a,b)=>a.index-b.index):[];
+ hud.hidden=clues.length===0;
+ const text=clues.map(c=>"Clue "+(c.index+1)+": "+c.label).join("\n");
+ if(list.textContent!==text)list.textContent=text;
+}
+// Repair only genuinely missing sources, never award an undiscovered intact clue.
+export function ensureDeepClues(g){
+ const s=g.scene,a=s?.deepClueSources;if(!a||s.deepPuzzle.solved)return;
+ const found=index=>s.deepClues.some(c=>c.index===index);
+ if(!found(a.rock)&&s.deepClueRock&&!s.rocks?.has(s.deepClueRock))discoverDeepClue(g,a.rock,"Recovered from mined rock");
+ const e=s.enemies.find(e=>e.id===s.deepClueEnemy);
+ if(!found(a.enemy)&&e?.hp<=0&&!s.objects.some(o=>o.deepClueKind==="enemy"&&!o.collected)){s.deepClueDropped=false;dropDeepEnemyClue(g,e);}
 }

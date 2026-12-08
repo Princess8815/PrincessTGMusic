@@ -16,7 +16,7 @@ import {tileCoordinates} from "./tile-coordinates.js";
 import {openExchange} from "./grand-exchange.js";
 import {rollShards,renderShardHUD} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
-import {deepRockClue} from "./deep-mine-clues.js";
+import {deepRockClue,renderDeepClueHUD} from "./deep-mine-clues.js";
 import {isDeepFloor,interactDeepPortal,interactDeepObject,tickDeepMine,resetDeepMine,leaveDeepMine,walkDeepExit,nearbyDeepObject,deepObjectPrompt} from "./deep-mine.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
@@ -486,7 +486,7 @@ export class VillageGame {
     const bag=document.getElementById("dungeon-loot"),discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;
     if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";if(bag.textContent!==s)bag.textContent=s;
       const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(dungeonRecord(this,scene.id));if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
-    this.vitals.render(this.player.stats);renderShardHUD(this,now);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
+    this.vitals.render(this.player.stats);renderShardHUD(this,now);renderDeepClueHUD(this);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=scene.deepMineFloor?scene.name:regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
     const terrain=terrainAt(scene,this.player.x,this.player.y).name;

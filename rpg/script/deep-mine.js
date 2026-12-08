@@ -1,4 +1,4 @@
-import {collectDeepNotes,readDeepClueObject} from "./deep-mine-clues.js";
+import {collectDeepNotes,readDeepClueObject,ensureDeepClues,renderDeepClueHUD} from "./deep-mine-clues.js";
 import {floorPlan,MONSTERS,chooseWeighted} from "./deep-mine-data.js";
 import {PUZZLES,seededRandom,choosePuzzle,makePuzzle,openDeepPuzzle,plateTotal} from "./deep-mine-puzzles.js";
 import {initializeRocks} from "./rock-system.js";
@@ -52,11 +52,16 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
   const order=shuffle([0,1,2,3,4],random);deepClueSources=Object.fromEntries(["rock","enemy","barrel","floor","wall"].map((source,i)=>[source,order[i]]));
   // Prefer a normal stone node, otherwise add one low-tier clue rock.
   const stone=w.rockTypes.stone.tile,stones=[];for(let y=gateY+1;y<height-1;y++)for(let x=1;x<width-1;x++)if(grid[y][x]===stone)stones.push({x,y});
-  const rock=stones.length?shuffle(stones,random)[0]:takeBlock(stone);if(!rock)throw Error("No reachable clue rock");deepClueRock=k(rock.x,rock.y);
+  // Reserve a reachable stone beside the central corridor. Preserve the ore
+  // counts by moving one of the ordinary stone nodes if available.
+  const rock={x:9,y:11+Math.floor(random()*3)};
+  if(stones.length){const prior=shuffle(stones,random)[0];grid[prior.y][prior.x]=":";}
+  grid[rock.y][rock.x]=stone;deepClueRock=k(rock.x,rock.y);
+  if(!connected())throw Error("Clue rock must be reachable");
   // A boss cannot carry the clue that unlocks its own room.
   if(!enemySpawns.length){const p=take(),id=chooseWeighted(plan.monsters,random);enemySpawns.push({id:"deep-clue-guard",monster:defFor(w,floor,id),modelId:id,...p});}
   deepClueEnemy=shuffle(enemySpawns,random)[0].id;
-  const barrelSlots=shuffle([13,16,20,24,27].flatMap(y=>[10,14].map(x=>({x,y}))),random).slice(0,4),hidden=Math.floor(random()*barrelSlots.length);
+  const barrelSlots=shuffle([16,20,24,27].flatMap(y=>[10,14].map(x=>({x,y}))),random).slice(0,4),hidden=Math.floor(random()*barrelSlots.length);
   barrelSlots.forEach((p,i)=>object("mine-decor",p,{style:2,deepClueKind:"barrel",...(i===hidden?{deepClue:deepClueSources.barrel}:{})}));
   object("deep-clue-note",{x:cx,y:[15,19,23,27][Math.floor(random()*4)]},{deepClue:deepClueSources.floor,deepClueKind:"floor"});
   const wallX=shuffle([3,4,5,6,7,8,16,17,18,19,20,21],random)[0];object("deep-clue-wall",{x:wallX,y:gateY+.55},{deepClue:deepClueSources.wall,deepClueKind:"wall"});
@@ -102,7 +107,7 @@ export function enterFloor(g,floor){
  if(scene.deepPuzzle)run.puzzles.push(scene.deepPuzzle.id);run.floor=floor;run.safe={...scene.spawn};run.nextWhisper=0;
  g.combat.stop();g.workQueue.cancel("");g.clearKeys();
  g.player.jumpActive=false;g.player.jumpHeight=0;g.player.jumpVelocity=0;g.player.climb=null;g.player.moving=false;
- if(old&&old!==scene.id)removeDeepScene(g,old);g.player.specialStatus={};g.location.textContent=scene.name;g.audio.playEffect("interact");g.notify("Floor "+floor+" · "+(scene.deepPlan.boss?"Find the puzzle door and defeat "+scene.deepPlan.boss.name:scene.enemies.length+" enemies · Mine resources and solve the exit puzzle")+". Loot remains unsecured.");if(floor===51)g.notify("Something ancient stirs far below. A warning names floor 101.");return true;
+ if(old&&old!==scene.id)removeDeepScene(g,old);g.player.specialStatus={};renderDeepClueHUD(g);g.location.textContent=scene.name;g.audio.playEffect("interact");g.notify("Floor "+floor+" · "+(scene.deepPlan.boss?"Find the puzzle door and defeat "+scene.deepPlan.boss.name:scene.enemies.length+" enemies · Mine resources and solve the exit puzzle")+". Loot remains unsecured.");if(floor===51)g.notify("Something ancient stirs far below. A warning names floor 101.");return true;
 }
 export function deepFloorCleared(s){return isDeepFloor(s)&&s.deepGateOpen&&s.enemies.every(e=>e.hp<=0||e.dummy);}
 export function unlockGate(g,s){if(s!==g.scene||s.deepGateOpen||!s.deepPuzzle.solved)return;const x=12,y=s.deepGateY;s.tiles=[...s.tiles];s.tiles[y]=s.tiles[y].slice(0,x-1)+":::"+s.tiles[y].slice(x+2);s.deepGateOpen=true;s.assetRevision++;s.terrainRevision=(s.terrainRevision??0)+1;s.portals=s.portals.filter(p=>!p.deepGate);if(s.deepPlan.boss){s.enemySpawns.push({id:"deep-boss-"+s.deepMineFloor,monster:defFor(g.world,s.deepMineFloor,s.deepPlan.boss.id,true),modelId:s.deepPlan.boss.id,boss:true,x:12,y:5});s.enemies.push(...createEnemies({...s,enemySpawns:s.enemySpawns.slice(-1)},g.world.monsters));}g.audio.playEffect("unlock");g.notify(s.deepPlan.boss?"The seal opens. "+s.deepPlan.boss.name+" awaits.":"Exit chamber unlocked. Defeat remaining enemies, then walk down the exit stairs.");}
@@ -114,7 +119,7 @@ function openPressureDoor(g,s){const values=pressureValues(s),puzzle=s.deepPuzzl
  const ui=makeDialog(g,"Pressure plate seal","Current total: "+total.toFixed(2)+" · Required: "+puzzle.target.toFixed(2)+". Start at 12. Investigate barrels and plates with RT / interact. Push a barrel by standing beside it and interacting again from the desired direction.");if(!ui)return;
  const summary=document.createElement("p");summary.textContent=values.map((v,i)=>"Plate "+(i+1)+": "+(v===null?"empty":v)+(puzzle.revealed.includes(i)?" ("+puzzle.plates[i]+")":" (?)")).join(" · ");ui.body.append(summary);
  addButton(ui.body,"Reset barrel positions",()=>{for(const o of s.objects.filter(o=>o.deepPush)){Object.assign(o,o.deepStart);o.deepInspected=false;}s.assetRevision++;ui.d.close();g.notify("Barrels reset.");});addButton(ui.body,"Return to floor",()=>ui.d.close());ui.d.showModal();}
-export function nearbyDeepObject(g){const s=g.scene;if(!isDeepFloor(s))return null;const t=s.tileSize,p=g.player;return s.objects.filter(o=>!o.collected&&(o.deepSupply!==undefined||o.deepClueKind!==undefined||o.deepClue!==undefined||o.deepPlate!==undefined)).map(o=>({o,d:Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t)})).filter(a=>a.d<t*.85).sort((a,b)=>a.d-b.d)[0]?.o??null;}
+export function nearbyDeepObject(g){const s=g.scene;if(!isDeepFloor(s))return null;const t=s.tileSize,p=g.player;return s.objects.filter(o=>!o.collected&&!(o.deepClueKind==="barrel"&&o.deepSearched)&&(o.deepSupply!==undefined||o.deepClueKind!==undefined||o.deepClue!==undefined||o.deepPlate!==undefined)).map(o=>({o,d:Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t)})).filter(a=>a.d<t*.85).sort((a,b)=>a.d-b.d)[0]?.o??null;}
 export function deepObjectPrompt(o){if(o?.deepClueKind==="barrel")return o.deepSearched?"Search barrel again":"Search barrel";if(o?.deepClueKind==="wall")return "Inspect wall engraving";if(o?.type==="deep-clue-note")return "Pick up scrap of parchment";if(o?.deepPush)return "Inspect / push barrel";if(o?.deepSupply!==undefined)return "Search barrel";if(o?.deepPlate!==undefined)return "Inspect pressure plate";return "";}
 export function interactDeepObject(g){const s=g.scene,o=nearbyDeepObject(g);if(!o)return false;const t=s.tileSize,p=g.player;
  if(readDeepClueObject(g,o))return true;
@@ -148,10 +153,10 @@ export function openFloorDecision(g){const s=g.scene,f=s.deepMineFloor;if(!deepE
  if(f<100){const test=g.deepRun?.testing,member=canEnterDeepFloor(f+1,g.player.paidMembership,test),enough=test||g.player.stats.stamina>=DUNGEON_ENTRY_STAMINA;addButton(ui.body,!member?"Floor 51 · paid membership required":!enough?"Need 10 stamina to descend":"Descend to floor "+(f+1)+(test?" · test mode":" · 10 stamina"),()=>{if(!canEnterDeepFloor(f+1,g.player.paidMembership,test)||!test&&g.player.stats.stamina<DUNGEON_ENTRY_STAMINA)return;if(enterFloor(g,f+1))ui.d.close();},!member||!enough);}else{const p=document.createElement("p");p.textContent="Floor 101: Darkness. The final seal cannot yet be opened.";ui.body.append(p);}
  addButton(ui.body,"Leave and secure loot",()=>{if(leaveDeepMine(g,true))ui.d.close();});addButton(ui.body,"Keep exploring this floor",()=>ui.d.close());ui.d.showModal();s.deepDecisionShown=true;return true;}
 export function leaveDeepMine(g,secure=false){if(!isDeepFloor(g.scene))return false;if(secure&&!deepExitReady(g))return false;const test=g.deepRun?.testing;if(secure&&!test){const bag=g.dungeonLoot??[];while(bag.length){const d=bag[0];if(!deliverDungeonReward(g,d.id,d.quantity)){g.notify("Cannot secure remaining loot. Please retry before leaving.");return false;}bag.shift();}if(g.deepRun?.shards){const n=g.deepRun.shards;g.deepRun.shards=0;grantShards(g,n);}}
- g.combat.clearEncounter();g.workQueue.cancel("");g.clearKeys();const dest=moveThroughPortal(g.world,g.player,{target:"outside",arrival:g.world.deepMineReturn});g.location.textContent=dest.name;resetDeepMine(g);g.notify(secure?(test?"Test run finished. Test loot discarded.":"Expedition complete. Loot secured in your bank or reward chest."):"Expedition abandoned. Unsecured loot lost.");return true;}
+ g.combat.clearEncounter();g.workQueue.cancel("");g.clearKeys();const dest=moveThroughPortal(g.world,g.player,{target:"outside",arrival:g.world.deepMineReturn});g.location.textContent=dest.name;resetDeepMine(g);renderDeepClueHUD(g);g.notify(secure?(test?"Test run finished. Test loot discarded.":"Expedition complete. Loot secured in your bank or reward chest."):"Expedition abandoned. Unsecured loot lost.");return true;}
 const taunts=["You carry the weight of every floor above you.","I know the sound of your footsteps.","The light is not yours to keep.","One hundred seals. One remains.","Come closer. I am Darkness."];
 export function tickDeepMine(g,now){const s=g.scene,run=g.deepRun;if(!isDeepFloor(s)||!run)return;
- collectDeepNotes(g);
+ collectDeepNotes(g);ensureDeepClues(g);
  if(!canEnterDeepFloor(s.deepMineFloor,g.player.paidMembership,run.testing)){leaveDeepMine(g,false);return;}
  const p=g.player,t=s.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t),hole=s.deepVoid.has(k(x,y));
  if(hole&&!p.jumpActive){const hit=Math.min(Math.max(0,p.stats.health-1),Math.max(1,Math.floor(p.stats.health*.1)));p.stats.health-=hit;p.x=(run.safe.x+.5)*t;p.y=(run.safe.y+.5)*t;p.jumpHeight=0;p.moving=false;g.clearKeys();g.audio.playEffect("deep-whisper");g.notify("The void catches you. Lost "+hit+" HP; returned to safe ground.");g.vitals.render(p.stats);}
