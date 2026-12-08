@@ -1,3 +1,4 @@
+import {floorFungi} from "./deep-mine-fungi.js";
 import {arenaFor,carveArena} from "./deep-mine-arenas.js";
 import {barrelReward,chestLoot,deepContentPrompt,useDeepContent} from "./deep-mine-content.js";
 import {collectDeepNotes,readDeepClueObject,ensureDeepClues,renderDeepClueHUD} from "./deep-mine-clues.js";
@@ -80,6 +81,7 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  for(let i=0;i<2+Math.floor(random()*3);i++){const hardness=2+Math.floor(floor/20);object("deep-wood",takeSolid(),{hardness,remaining:hardness,quantity:1+Math.floor(floor/25),xp:8+floor,deepContent:true});}
  for(let i=0;i<1+Math.floor(random()*2);i++)object("deep-fishing",take(),{remaining:2+Math.floor(random()*4),deepContent:true});
  object("deep-treasure",take(),{loot:chestLoot(floor,random),deepContent:true});
+ for(const fungus of floorFungi(floor,random))object("deep-mushroom",take(),{fungus,deepContent:true});
  if(puzzle?.id==="pressure")for(let i=0;i<4;i++)object("deep-plate",{x:5+i*4,y:gateY+3},{deepPlate:i,deepLabel:"Pressure plate "+(i+1)});
  // Void pockets are optional hazards away from the critical central route.
  if(floor>=51)for(let i=0;i<Math.min(12,2+Math.floor((floor-51)/5));i++){const p=takeBlock(":",true);if(p)object("deep-void",p);}
