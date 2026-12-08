@@ -54,7 +54,7 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  if(floor>=51&&floor%5===1)object("sign",{x:cx-2,y:28},{text:floor<75?"A scratched warning: Something waits beneath the hundredth seal. Floor 101. Do not answer the voice.":"The writing changes as you read: Darkness remembers every step. Floor 101 is waiting."});
  if(floor===100)object("sign",{x:cx-2,y:3},{text:"The hundredth seal is not the end. Below lies Darkness. The passage to floor 101 is sealed... for now."});
  const portals=[{...end,target:"outside",label:"Exit stairs · walk down to choose",deepDecision:true,deepStairs:true}];
- portals.push({x:cx,y:gateY+1,target:deepFloorId(floor),label:"Puzzle gate: "+PUZZLES.find(p=>p.id===puzzle.id).name,deepGate:true});
+ portals.push({x:cx,y:gateY+1,target:deepFloorId(floor),label:"",deepGate:true});
  const scene={id:deepFloorId(floor),name:"The Deep Mine · Floor "+floor,dungeon:true,deepMineFloor:floor,deepSeed:seed,deepPlan:plan,deepPuzzle:puzzle,deepGateY:gateY,deepStair:{x:cx,landingY:2,topY:5,depth:1.2},deepGateOpen:false,deepCleared:false,deepStairsReached:false,deepTesting:testing,deepClues:clues,deepSupplies:supplies,deepVoid:voidHoles,paidRequired:floor>50&&!testing,elevation:0,width,height,tileSize:w.tileSize,tiles:grid.map(row=>row.join("")),items:w.items,monsters:w.monsters,spawn,portals,objects,enemySpawns,regions:[{id:"mines",name:"The Deep Mine",startX:0,endX:width,startY:0,endY:height}],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},buildings:[],furniture:[],assetRevision:0};
  initializeRocks(scene,w.rockTypes);scene.enemies=createEnemies(scene,w.monsters);return scene;
 }
