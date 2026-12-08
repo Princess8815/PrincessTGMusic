@@ -150,7 +150,7 @@ function addButton(parent,label,fn,disabled=false){const b=document.createElemen
 function openEntrance(g){const ui=makeDialog(g,"The Deep Mine","100 floors. Every floor costs 10 stamina, including floor 1. Mine, fight, solve the puzzle on every floor, then walk down the exit stairs to choose whether to descend or leave with your loot. Death or abandoning the run forfeits all unsecured loot. Floors 51–100 require paid membership.");if(!ui)return;addButton(ui.body,"Enter floor 1 · 10 stamina",()=>{ui.d.close();startDeepMine(g);});addButton(ui.body,"Cancel",()=>ui.d.close());ui.d.showModal();}
 // The choice is accessible only from the lower stair landing after an actual descent.
 export function atDeepExit(s,p){const q=s?.portals?.find(o=>o.deepStairs);if(!q||!p)return false;const t=s.tileSize;return Math.abs(Math.floor(p.x/t)-q.x)<=1&&Math.floor(p.y/t)===q.y;}
-export function deepExitReady(g){return !!g.deepRun&&deepFloorCleared(g.scene)&&g.scene.deepStairsReached===true&&atDeepExit(g.scene,g.player)&&!g.player.jumpActive&&!g.player.climb;}
+export function deepExitReady(g){return !!g.deepRun&&deepFloorCleared(g.scene)&&g.scene.deepStairsReached===true&&atDeepExit(g.scene,g.player)&&!g.player.testFlight&&!g.player.jumpActive&&!g.player.climb;}
 export function walkDeepExit(g,oldX,oldY){
  const s=g.scene,p=g.player;if(!isDeepFloor(s)||!g.deepRun)return false;
  if(!atDeepExit(s,p)){s.deepStairsReached=false;s.deepDecisionShown=false;return false;}
