@@ -35,7 +35,7 @@ export class AdminTestMode{
     this.form.hidden=!this.allowed||!test;
     this.itemForm.hidden=!this.allowed||!test;for(const el of [this.itemSearch,this.item,this.quantity,this.give])el.disabled=this.busy||!test||!this.allowed;
     if(test&&this.catalog!==g.world?.items){this.catalog=g.world?.items;this.listItems();}
-    this.deepMineButton.hidden=!this.allowed||!test;this.deepMineButton.disabled=this.busy||g.scene?.dungeon===true;
+    this.deepMineButton.hidden=!this.allowed||!test;this.deepMineButton.disabled=this.busy||g.scene?.dungeon===true&&!g.deepRun?.testing;
     this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;
     this.toggle.textContent=test?"Disable test mode / return to live character":"Enable admin test mode";
     this.toggle.disabled=this.busy;this.apply.disabled=this.busy;this.skill.disabled=this.busy;this.level.disabled=this.busy;

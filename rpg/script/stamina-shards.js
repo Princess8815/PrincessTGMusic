@@ -22,7 +22,7 @@ export function rollShards(g,source,enemy=null,random=Math.random){
  const chance=source==="monster"?(boss?.65:Math.min(.35,.12+hp/1000)):.12;
  if(random()>=chance)return 0;
  const n=source==="monster"?Math.min(12,Math.max(1,Math.ceil(hp/25))):1;
- grantShards(g,n);return n;
+ if(g.scene?.deepMineFloor&&g.deepRun){g.deepRun.shards=(g.deepRun.shards??0)+n;g.notify("Found "+n+" unsecured stamina shard"+(n===1?"":"s")+".");}else grantShards(g,n);return n;
 }
 // Individual dungeon reward tables, independent of other dungeons.
 export const DUNGEON_SHARD_REWARDS={

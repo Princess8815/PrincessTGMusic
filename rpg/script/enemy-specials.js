@@ -134,5 +134,5 @@ export function enemySpecial(g,e,time,random=Math.random){
  if(!e.specialNext){e.specialNext=time+2500+random()*5000;return false;}
  if(d(e,g.player)>Math.max(72,e.def.aggroRange))return false;
  const id=randomSpecial(ids,e.lastSpecial,random),s=SPECIALS[id];if(!s)return false;
- e.lastSpecial=id;e.specialNext=time+s.warning+s.cooldown*(.8+random()*.4);e.specialCast={id,kind:s.kind,x:g.player.x,y:g.player.y,angle:ang(e,g.player),start:time,until:time+s.warning,range:s.range};e.facingAngle=e.specialCast.angle;g.notify(e.def.name+" prepares "+s.name+"!");return true;
+ const warning=g.scene.deepMineFloor&&e.boss?g.scene.deepPlan.boss.warning:s.warning;e.lastSpecial=id;e.specialNext=time+warning+s.cooldown*(.8+random()*.4);e.specialCast={id,kind:s.kind,x:g.player.x,y:g.player.y,angle:ang(e,g.player),start:time,until:time+warning,range:s.range};e.facingAngle=e.specialCast.angle;g.notify(e.def.name+" prepares "+s.name+"!");return true;
 }
