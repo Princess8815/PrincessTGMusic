@@ -1,0 +1,93 @@
+import {makePipes,poweredPipes,rotatePipe} from "./pipe-lock.js";
+export const PUZZLES=[
+ ["pipes","Pipe puzzle",1],["slider","Axolotl slider",1],["runes","Rune Rotation",1],["lights","Lights Out",1],["switches","Switch Sequence",1],
+ ["gears","Gear Mechanism",2],["pressure","Pressure Plates",2],["balance","Balance Scales",2],["water","Water Displacement",2],["crate","Crate Pusher",2],["circuit","Circuit Repair",2],
+ ["ice","Ice Labyrinth",3],["flood","Flooded Chamber",3],["portal","Portal Network",3],["living","Living Maze",3],["magnet","Magnetic Manipulation",3],["elemental","Elemental Reactions",3],
+ ["gravity","Gravity Chamber",4],["rewind","Time Rewind",4],["crumble","The Floor Is Crumbling",4],["rescue","Axolotl Rescue",4]
+].map(([id,name,tier])=>({id,name,tier}));
+export function seededRandom(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^(a>>>15),1|a);t^=t+Math.imul(t^(t>>>7),61|t);return ((t^(t>>>14))>>>0)/4294967296;};}
+const pick=(a,r)=>a[Math.floor(r()*a.length)],shuffle=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+export function choosePuzzle(floor,r=Math.random,previous=[]){const tier=floor<=20?1:floor<=50?2:floor<=75?3:4;const eligible=PUZZLES.filter(p=>p.tier===tier&&!previous.includes(p.id));return pick(eligible.length?eligible:PUZZLES.filter(p=>p.tier===tier),r).id;}
+const DIRS=[[0,-1],[-1,0],[1,0],[0,1]],DIRECTION=["↑","←","→","↓"];
+const index=(x,y,n)=>y*n+x,xy=(i,n)=>[i%n,Math.floor(i/n)],step=(i,dir,n)=>{const [x,y]=xy(i,n),[dx,dy]=DIRS[dir],a=x+dx,b=y+dy;return a<0||b<0||a>=n||b>=n?-1:index(a,b,n);};
+const neighbors=(i,n)=>DIRS.map((_,d)=>step(i,d,n)).filter(j=>j>=0);
+const range=n=>Array.from({length:n},(_,i)=>i);
+export function makePuzzle(id,floor,random=Math.random){
+ const difficulty=Math.min(4,1+Math.floor((floor-1)/25)),s={id,difficulty,solved:false,moves:0};
+ if(id==="pipes")s.board=makePipes(random);
+ if(id==="slider"){s.n=floor>25?4:3;s.board=range(s.n*s.n);let blank=s.board.length-1,last=-1;for(let i=0;i<15+difficulty*14;i++){const j=pick(neighbors(blank,s.n).filter(v=>v!==last),random);[s.board[j],s.board[blank]]=[s.board[blank],s.board[j]];last=blank;blank=j;}if(s.board.every((v,i)=>v===i)){const j=neighbors(blank,s.n)[0];[s.board[j],s.board[blank]]=[s.board[blank],s.board[j]];}}
+ if(id==="runes"){s.n=3+Number(floor>50);s.board=range(s.n).map(()=>1+Math.floor(random()*7));}
+ if(id==="lights"){s.n=floor>25?5:3;s.board=range(s.n*s.n).map(()=>0);for(let i=0;i<difficulty+4;i++)toggleLights(s,Math.floor(random()*s.board.length));if(!s.board.some(Boolean))toggleLights(s,0);}
+ if(id==="switches"){s.n=4+difficulty;s.order=shuffle(range(s.n),random);s.progress=0;}
+ if(id==="gears"){s.items=shuffle([2,3,4,5,6],random);s.target=[pick([2,3],random),pick([4,5,6],random)];while(s.target[0]+s.target[1]===7)s.target[1]=pick([4,5,6],random);s.slots=[null,null];}
+ if(id==="pressure"){s.items=shuffle([2,3,4,6],random);s.plates=shuffle(["+","−","×","÷"],random);s.slots=range(4).map(()=>null);s.revealed=[];s.target=plateTotal(shuffle(s.items,random),s.plates);s.base=12;}
+ if(id==="balance"){s.items=shuffle([1,2,3,4,5,7],random);s.slots=range(s.items.length).map(()=>0);}
+ if(id==="water"){[s.caps,s.target]=pick([[[3,5],4],[[4,7],5],[[5,8],6],[[7,11],2]],random);s.amounts=[0,0];}
+ if(id==="circuit"){s.items=[1,2,3,4,5,6];s.slots=[null,null,null];s.target=pick([3,4,5,6],random);s.switch=false;}
+ if(id==="elemental"){s.order=shuffle(["Fire","Water","Ice","Electricity","Earth"],random);s.progress=0;}
+ if(id==="crate"){s.n=6;s.player=4*6+1;s.crate=3*6+2;s.goal=1*6+3;s.walls=[0,1,2,3,4,5,6,11,12,17,18,23,24,29,30,31,32,33,34,35];}
+ if(id==="ice"){s.n=6;s.player=0;s.goal=35;s.walls=[8,14,20,26];}
+ if(id==="gravity"){s.n=6;s.ball=0;s.goal=35;s.walls=[8,14,20,26];}
+ if(id==="magnet"){s.n=6;s.ball=14;s.goal=35;s.pole=35;s.walls=[8,20,26];}
+ if(id==="portal"){s.n=6;s.player=0;s.goal=35;s.walls=range(6).map(y=>y*6+3);s.portalA=2;s.portalB=23;s.pairs=[7,14,26,5,17,29];}
+ if(id==="living"){s.n=6;s.player=0;s.goal=35;s.phase=0;s.walls=[3,9,15,21,27];}
+ if(id==="flood"){s.n=6;s.player=0;s.goal=35;s.water=0;s.platforms=[2,3,8,9,14,15,20,21,26,27,32,33];}
+ if(id==="crumble"){s.n=4;s.player=0;s.goal=12;s.visited=[0];}
+ if(id==="rewind"){s.n=5;s.player=0;s.ghost=0;s.record=[];s.playing=false;s.turn=0;s.plate=4;s.goal=20;}
+ if(id==="rescue"){s.n=5;s.pets=[0,2,4];s.goals=[20,22,24];s.walls=[6,8,16,18];}
+ if(["crate","ice","gravity","magnet","portal","living","flood","crumble","rewind","rescue"].includes(id)&&random()<.5){s.mirror=true;}
+ return s;
+}
+function toggleLights(s,i){for(const j of [i,...neighbors(i,s.n)])s.board[j]^=1;}
+export function plateTotal(values,ops){return values.reduce((v,n,i)=>ops[i]==="+"?v+n:ops[i]==="−"?v-n:ops[i]==="×"?v*n:v/n,12);}
+function slide(i,d,n,walls){for(let j=step(i,d,n);j>=0&&!walls.includes(j);j=step(i,d,n))i=j;return i;}
+function walk(i,d,n,walls=[]){const j=step(i,d,n);return j>=0&&!walls.includes(j)?j:i;}
+export function actPuzzle(s,action,a,b){
+ if(s.solved)return true;s.moves++;
+ switch(s.id){
+ case "pipes":s.board[a]=rotatePipe(s.board[a]);s.solved=poweredPipes(s.board).solved;break;
+ case "slider":{const blank=s.board.indexOf(s.board.length-1);if(neighbors(blank,s.n).includes(a))[s.board[a],s.board[blank]]=[s.board[blank],s.board[a]];s.solved=s.board.every((v,i)=>v===i);break;}
+ case "runes":s.board[a]=(s.board[a]+1)%8;s.solved=s.board.every(v=>!v);break;
+ case "lights":toggleLights(s,a);s.solved=!s.board.some(Boolean);break;
+ case "switches":case "elemental":s.progress=s.order[s.progress]===a?s.progress+1:0;s.solved=s.progress===s.order.length;break;
+ case "gears":if(action==="slot"){s.slots[a]=b;s.solved=s.slots[0]===s.target[0]&&s.slots[1]===s.target[1];}break;
+ case "pressure":if(action==="reveal"){if(!s.revealed.includes(a))s.revealed.push(a);}else if(action==="slot"){s.slots=s.slots.map(v=>v===b?null:v);s.slots[a]=b;s.solved=s.slots.every(v=>v!==null)&&Math.abs(plateTotal(s.slots,s.plates)-s.target)<1e-9;}break;
+ case "balance":s.slots[a]=(s.slots[a]+1)%3;{let l=0,r=0;s.slots.forEach((v,i)=>{if(v===1)l+=s.items[i];if(v===2)r+=s.items[i];});s.solved=l>0&&l===r&&s.slots.every(Boolean);}break;
+ case "water":if(action==="fill")s.amounts[a]=s.caps[a];if(action==="empty")s.amounts[a]=0;if(action==="pour"){const n=Math.min(s.amounts[a],s.caps[1-a]-s.amounts[1-a]);s.amounts[a]-=n;s.amounts[1-a]+=n;}s.solved=s.amounts.includes(s.target);break;
+ case "circuit":if(action==="slot"){s.slots[a]=b;}if(action==="switch")s.switch=!s.switch;s.solved=s.switch&&s.slots.every(v=>v!==null)&&s.slots[0]+s.slots[1]-s.slots[2]===s.target;break;
+ case "crate":{const j=walk(s.player,a,s.n,s.walls);if(j===s.crate){const k=walk(j,a,s.n,s.walls);if(k!==j){s.crate=k;s.player=j;}}else s.player=j;s.solved=s.crate===s.goal;break;}
+ case "ice":s.player=slide(s.player,a,s.n,s.walls);s.solved=s.player===s.goal;break;
+ case "gravity":s.ball=slide(s.ball,a,s.n,s.walls);s.solved=s.ball===s.goal;break;
+ case "magnet":if(action==="pole")s.polarity=s.polarity==="repel"?"attract":"repel";else{s.pole=walk(s.pole,a,s.n,s.walls);const [x,y]=xy(s.ball,s.n),[u,v]=xy(s.pole,s.n),d=Math.abs(u-x)>Math.abs(v-y)?(u>x?2:1):(v>y?3:0);s.ball=walk(s.ball,s.polarity==="repel"?[3,2,1,0][d]:d,s.n,s.walls);}s.solved=s.ball===s.goal;break;
+ case "portal":if(action==="portal"){if(a%6<3)s.portalA=a;else s.portalB=a;}else{let j=walk(s.player,a,s.n,s.walls);if(j!==s.player)j=j===s.portalA?s.portalB:j===s.portalB?s.portalA:j;s.player=j;}s.solved=s.player===s.goal;break;
+ case "living":if(action==="switch"){s.phase=(s.phase+1)%2;s.walls=s.phase?[8,14,20,26,32]:[3,9,15,21,27];}else s.player=walk(s.player,a,s.n,s.walls);s.solved=s.player===s.goal;break;
+ case "flood":if(action==="level")s.water=(s.water+1)%3;else s.player=walk(s.player,a,s.n,s.water===1?[]:s.platforms);s.solved=s.player===s.goal;break;
+ case "crumble":{const j=walk(s.player,a,s.n,s.visited);if(j!==s.player){s.player=j;s.visited.push(j);}s.solved=s.player===s.goal&&s.visited.length===s.n*s.n;break;}
+ case "rewind":if(action==="rewind"){s.ghost=0;s.player=0;s.playing=true;s.turn=0;}else if(action==="move"){s.player=walk(s.player,a,s.n);if(!s.playing)s.record.push(a);else if(s.turn<s.record.length)s.ghost=walk(s.ghost,s.record[s.turn++],s.n);}s.solved=s.playing&&s.ghost===s.plate&&s.player===s.goal;break;
+ case "rescue":s.pets=s.pets.map(p=>walk(p,a,s.n,s.walls));s.solved=s.pets.every((p,i)=>p===s.goals[i]);break;
+ }return s.solved;
+}
+const hints={pipes:"Rotate pipes until power travels from the left inlet to the right outlet.",slider:"Slide neighboring pieces into the empty space to reconstruct the axolotl.",runes:"Rotate each rune ring until its marked symbol points north.",lights:"Turn every light off. Pressing a light toggles it and its orthogonal neighbors.",switches:"Use the lever clues from this floor in order. A mistake resets the sequence.",gears:"Search the floor barrels for gears. Fit the two gears to match the motor and lock sockets.",pressure:"Investigate numbered barrels and hidden plate operations. Start at 12 and apply each plate in order. Match the door total.",balance:"Move all objects onto the left or right scale. Their weights are hidden; balance the scales.",water:"Fill, empty and pour between the two jugs to measure the required amount.",circuit:"Choose two battery values and one resistor. Switch on when net power matches the target.",elemental:"Apply the elements in the order described by the clues.",crate:"Move the dot and push the crate onto the target. Reset if trapped.",ice:"Slide until you hit a wall or edge. Reach the exit.",gravity:"Rotate gravity to roll the stone to the target.",magnet:"Move the magnet; switch attraction and repulsion to guide the metal ball.",portal:"Set portal endpoints on opposite sides of the wall. Walk through one to reach the exit.",living:"Change the maze walls with the switch. Navigate to the exit.",flood:"Raise the water to float across channels; lower it to reach dry ground.",crumble:"Visit every tile exactly once and finish at the exit. Tiles collapse behind you.",rewind:"Record a route to the ghost plate. Rewind and move to your own plate while your ghost repeats your route.",rescue:"All three axolotls move together. Guide them to their matching exits."};
+const glyph=["","╵","╴","└","╷","│","┌","├","╶","┘","─","┴","┐","┤","┬","┼"];
+// An original vector axolotl image, divided into actual image tiles.
+const art='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#286c88"/><path d="M75 83Q110 95 105 55Q95 75 77 68" fill="#f2a3c7"/><ellipse cx="59" cy="82" rx="24" ry="26" fill="#f8b7d4"/><g fill="#f06d9f"><path d="M33 44L9 18L14 52L2 55L31 64Z"/><path d="M86 44L111 18L106 52L118 55L89 64Z"/></g><ellipse cx="60" cy="54" rx="36" ry="27" fill="#ffc9df"/><circle cx="46" cy="51" r="4" fill="#38283d"/><circle cx="75" cy="51" r="4" fill="#38283d"/><path d="M53 61Q60 68 67 61" fill="none" stroke="#9c4167" stroke-width="2"/><circle cx="36" cy="61" r="4" fill="#f184ae"/><circle cx="84" cy="61" r="4" fill="#f184ae"/></svg>';
+export function openDeepPuzzle(g,state,onSolved,{reset,inventory,clues}={}){
+ if(document.querySelector("dialog[open]"))return false;g.clearKeys();
+ const d=document.createElement("dialog"),title=document.createElement("h2"),desc=document.createElement("p"),status=document.createElement("p"),board=document.createElement("div"),controls=document.createElement("div");
+ d.style.cssText="width:min(94vw,680px);max-height:88vh;overflow:auto;background:#18212d;color:#f5eddc;padding:18px";title.textContent=PUZZLES.find(p=>p.id===state.id).name;desc.textContent=hints[state.id];d.append(title,desc,status,board,controls);document.body.append(d);
+ let s=state;const button=(label,fn,parent=controls)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="min-height:40px;min-width:44px;margin:3px";b.onclick=()=>{fn();render();};parent.append(b);return b;};
+ const act=(...args)=>actPuzzle(s,...args);
+ function render(){board.replaceChildren();controls.replaceChildren();board.style.cssText="display:flex;flex-wrap:wrap;gap:3px";status.textContent="Moves: "+s.moves;
+ if(s.solved){status.textContent="Lock released!";onSolved(s);button("Continue",()=>d.close());return;}
+ const grid=n=>{board.style.cssText="display:grid;grid-template-columns:repeat("+n+",minmax(35px,1fr));gap:2px;max-width:420px";};
+ const directions=()=>DIRECTION.forEach((label,i)=>button(label,()=>act("move",s.mirror?[0,2,1,3][i]:i)));
+ if(["pipes","slider","lights","runes"].includes(s.id)){grid(s.id==="pipes"?5:s.id==="runes"?1:s.n);s.board.forEach((v,i)=>{const b=button(s.id==="pipes"?glyph[v]:s.id==="lights"?(v?"●":"○"):s.id==="runes"?"Ring "+(i+1)+" · "+["↑","↗","→","↘","↓","↙","←","↖"][v]:"",()=>act("cell",i),board);b.setAttribute("aria-label","Tile "+(i+1));if(s.id==="slider"){b.style.aspectRatio="1";if(v!==s.board.length-1){b.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(art)+'")';b.style.backgroundSize=(s.n*100)+"%";b.style.backgroundPosition=(v%s.n)*100/(s.n-1)+"% "+Math.floor(v/s.n)*100/(s.n-1)+"%";}}});}
+ else if(s.id==="switches"||s.id==="elemental"){status.textContent+=" · "+s.progress+"/"+s.order.length+" correct";if(clues)status.textContent+=" · Clues discovered: "+clues().join(" / ");else status.textContent+=" · Clue: "+s.order.map(v=>typeof v==="number"?"Lever "+(v+1):v).join(" → ");for(const v of s.id==="switches"?range(s.n):["Fire","Water","Ice","Electricity","Earth"])button(typeof v==="number"?"Lever "+(v+1):v,()=>act("switch",v),board);}
+ else if(["gears","pressure","circuit"].includes(s.id)){const items=s.id==="circuit"?s.items:(inventory?inventory():s.items);status.textContent+=s.id==="gears"?" · Motor socket: "+s.target[0]+" teeth; lock socket: "+s.target[1]+" teeth":s.id==="pressure"?" · Current: "+plateTotal(s.slots.map(v=>v??1),s.plates).toFixed(2)+" / "+s.target.toFixed(2):" · Power target: "+s.target+" · Switch "+(s.switch?"on":"off");s.slots.forEach((v,i)=>{const row=document.createElement("div");row.style.flexBasis="100%";row.textContent=(s.id==="pressure"?"Plate "+(i+1)+" "+(s.revealed.includes(i)?s.plates[i]:"?"):s.id==="circuit"?["Battery A","Battery B","Resistor"][i]:"Gear socket "+(i+1))+": "+(v??"empty")+" ";board.append(row);if(s.id==="pressure")button("Inspect plate",()=>act("reveal",i),row);for(const value of items)button(String(value),()=>act("slot",i,value),row);});if(s.id==="circuit")button("Toggle switch",()=>act("switch"));}
+ else if(s.id==="balance"){const l=s.slots.reduce((a,v,i)=>a+(v===1?s.items[i]:0),0),r=s.slots.reduce((a,v,i)=>a+(v===2?s.items[i]:0),0);status.textContent+=" · "+(l===r?"Balanced":l>r?"Left side heavier":"Right side heavier");s.slots.forEach((v,i)=>button("Object "+(i+1)+" · "+["Unplaced","Left","Right"][v],()=>act("item",i),board));}
+ else if(s.id==="water"){status.textContent+=" · Target "+s.target;for(let i=0;i<2;i++){const row=document.createElement("div");row.textContent="Jug "+(i+1)+": "+s.amounts[i]+"/"+s.caps[i];row.style.flexBasis="100%";board.append(row);for(const a of ["fill","empty","pour"])button(a,()=>act(a,i),row);}}
+ else{grid(s.n);for(let i=0;i<s.n*s.n;i++){let k=s.mirror?Math.floor(i/s.n)*s.n+s.n-1-i%s.n:i;const b=document.createElement("div");b.style.cssText="aspect-ratio:1;display:grid;place-items:center;border:1px solid #617185;background:#334155;font-size:20px";b.textContent=s.pets?.includes(k)?"🦎":s.player===k?"●":s.ghost===k?"◌":s.ball===k?"◆":s.crate===k?"■":s.pole===k?"🧲":s.portalA===k?"A":s.portalB===k?"B":s.goal===k||s.goals?.includes(k)||s.plate===k?"◎":s.walls?.includes(k)?"▩":s.visited?.includes(k)?"░":s.platforms?.includes(k)?"≈":"";board.append(b);}directions();if(s.id==="portal")for(const p of s.pairs)button("Portal "+p,()=>act("portal",p));if(s.id==="living")button("Shift walls",()=>act("switch"));if(s.id==="flood")button("Water level "+s.water,()=>act("level"));if(s.id==="magnet")button(s.polarity??"Attract",()=>act("pole"));if(s.id==="rewind"){status.textContent+=" · "+(s.playing?"Replaying "+s.turn+"/"+s.record.length:"Recording "+s.record.length+" moves");button("Rewind",()=>act("rewind"));}}
+ button("Reset puzzle",()=>{const next=reset?.()??makePuzzle(s.id,1);for(const key of Object.keys(s))delete s[key];Object.assign(s,next);});button("Back to floor",()=>d.close());
+ }
+ d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus();},{once:true});d.showModal();render();return true;
+}
