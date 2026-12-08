@@ -268,6 +268,8 @@ export class ThreeWorld{
    const merchant=merchantSign(o);if(merchant)this.shopSign(merchant,x,y+1.35,z-.36,Math.min(2.4,Math.max(1.3,merchant.length*.12)),.40,true);
    if(/barrel|crate|bench|lamp|well|pillar|log-pile|mushroom|flower|bush/.test(o.type)){const key=/log/.test(o.type)?"logs":/mushroom/.test(o.type)?"mushrooms":/flower/.test(o.type)?"flowers":o.type.split("-").at(-1);const f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation});sceneryModel(rotatedAdder((...args)=>this.add(...args),f),key,x,y,z,0);}
    else if(o.type==="deep-void"){this.add("box",0x05030a,x,y-1.8,z,.99,.04,.99);for(const side of [-1,1]){this.add("box",0x241c35,x+side*.49,y-.9,z,.06,1.8,1);this.add("box",0x241c35,x,y-.9,z+side*.49,1,1.8,.06);}for(let i=0;i<6;i++){const a=i*Math.PI/3;this.add("rock",0x322c40,x+Math.cos(a)*.43,y+.045,z+Math.sin(a)*.43,.24,.13,.24);}}
+   else if(o.type==="deep-clue-note"){this.add("box",0xe4d1a1,x,y+.035,z,.30,.035,.23,.25);for(let i=0;i<3;i++)this.add("box",0x716044,x,y+.058,z-.06+i*.055,.18,.009,.014,.25);}
+   else if(o.type==="deep-clue-wall"){for(let i=0;i<5;i++){const xx=x+(i-2)*.095;this.add("box",0xb5a58b,xx,y+1.32,z+.10,.018,.20,.025,0,(i%2?1:-1)*.38);this.add("box",0xb5a58b,xx,y+1.35,z+.10,.08,.018,.025,0,(i%2?-1:1)*.36);}}
    else if(o.type==="deep-plate"){this.add("box",0x706078,x,y+.05,z,.86,.10,.86);this.add("box",0xb6a4cc,x,y+.105,z,.65,.025,.65);}
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);}
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}

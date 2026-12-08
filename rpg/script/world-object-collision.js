@@ -2,7 +2,7 @@
 export function objectFootprint(o){
  if(!o||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
  const type=o.type??"";
- if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop","deep-plate","deep-void"].includes(type)||/cave/.test(type))return null;
+ if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop","deep-plate","deep-void","deep-clue-note","deep-clue-wall"].includes(type)||/cave/.test(type))return null;
  let w,d;
  if(/counter|city-bank/.test(type)){w=2.12;d=.98;}
  else if(type==="wardrobe"){w=.96;d=.96;}

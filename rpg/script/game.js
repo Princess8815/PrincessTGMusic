@@ -16,6 +16,7 @@ import {tileCoordinates} from "./tile-coordinates.js";
 import {openExchange} from "./grand-exchange.js";
 import {rollShards,renderShardHUD} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
+import {deepRockClue} from "./deep-mine-clues.js";
 import {isDeepFloor,interactDeepPortal,interactDeepObject,tickDeepMine,resetDeepMine,leaveDeepMine,walkDeepExit} from "./deep-mine.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
@@ -406,6 +407,7 @@ export class VillageGame {
       if(!result.ok){this.notify(result.reason);return;}
       this.player.gatherAnim={start:performance.now()/1000,tool:{...this.player.equipment.item("pickaxe"),id:this.player.equipment.get("pickaxe")?.id,toolType:"pickaxe"}};this.audio.playEffect(result.mined?"rock-break":"mine");
       if(result.mined){
+        deepRockClue(this,rock);
         rollShards(this,"rock");
         const gain=this.gainXp("mining",result.xp);this.skillsHUD.render();
         this.notify(rock.name+" mined! "+this.world.items[result.item].name+(result.collected?" added to dungeon loot.":" dropped.")+(gain?" +"+gain.amount+" Mining XP":"")+(gain?.leveledUp?" · Level "+gain.level+"!":""));
