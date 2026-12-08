@@ -6,7 +6,7 @@ import {drawArenaTile} from "./deep-mine-arenas.js";
 import {drawDeepCaveTile,drawDeepGate,drawDeepDescent,deepCaveColor,deepStairCut} from "./deep-mine-scenery.js";
 import {buildDeepCreature,animateDeepCreature,deepModel} from "./deep-mine-models.js";
 import {buildKnight,animateKnight} from "./knight-rig.js";
-import {cutExcavations,excavationMesh,drawExcavation,drawMountainMine,caveShellMesh,drawCaveExit} from "./custom-mine-render.js";
+import {cutExcavations,excavationMesh,drawExcavation,drawMountainMine,caveShellMesh,caveRoofHeight,drawCaveExit} from "./custom-mine-render.js";
 import {pitAt,mineCut,mineCutAt,moduleOpen} from "./custom-mines.js";
 import {drawLandscape,landscapeAt} from "./landscape-assets.js";
 import {isMineShaft,shaftAt,cutShaftTriangles,drawMineShaft,drawMineShaftExit} from "./mine-shaft.js";
@@ -32,7 +32,7 @@ import {constructionMaterials,constructionSitePose,constructionReadout,construct
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
 import {buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
-import {interiorShell} from "./interior-shell-3d.js";
+import {interiorShell,interiorWall,enclosedBuilding,interiorBase,CEILING_HEIGHT,linkedRoomTransform,safeCameraPosition,viewClearFraction} from "./interior-shell-3d.js";
 import {townHallDetails} from "./town-hall-3d.js";
 import {bridgeTileModel} from "./bridge-3d.js";
 import {reservoirDamTile} from "./moonmere-reservoir.js";
@@ -101,7 +101,7 @@ export class WorldView extends WorldRenderer{
  fail(message){const old=this.view;this.view=null;try{old?.dispose();}catch(e){console.warn("3D cleanup",e);this.canvas.classList.remove("rpg-world-overlay");}this.syncCameraUI();this.setStatus("3D unavailable: "+String(message).slice(0,180)+". Showing 2D temporarily. Select a camera to retry.","error");}
  draw(world,player,time,weather=null,combatTime=0){
   this.lastPlayerFacing=player.facing;if(this.mobileDevice&&!this.loadAttempted){this.loadAttempted=true;setTimeout(()=>void this.load(),0);}if(this.mode==="classic"||!this.view){this.view?.hide();this.crosshair.hidden=true;return super.draw(world,player,time,weather,combatTime);}
-  try{this.resize();this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.mobileDevice&&this.quality==="auto"?"low":this.quality);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=this.mode!=="first";
+  try{this.resize();this.view.worldSource=this.worldSource;this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.mobileDevice&&this.quality==="auto"?"low":this.quality);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=this.mode!=="first";
    const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.width,this.height);if(!player.devEditing)this.drawCriticalVitals(c,this.width,this.height,player.stats,time,world.dungeon);
   }catch(e){console.warn("3D render failed",e);this.fail(e?.message??"3D rendering failed");super.draw(world,player,time,weather,combatTime);}
  }
@@ -112,7 +112,7 @@ export class ThreeWorld{
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
-  this.perspective=new T.PerspectiveCamera(65,1,.05,160);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
+  this.perspective=new T.PerspectiveCamera(65,1,.025,160);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
   this.ambient=new T.HemisphereLight(0xe9f7ff,0x72745e,2.1);this.sun=new T.DirectionalLight(0xffefce,2);this.sun.position.set(-8,13,5);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);Object.assign(this.sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.5,far:48});this.sun.shadow.camera.updateProjectionMatrix();this.sun.shadow.bias=-.0004;this.sun.shadow.normalBias=.012;this.sun.shadow.radius=2;this.scene.add(this.ambient,this.sun,this.sun.target);this.furnaceLight=new T.PointLight(0xff7629,0,5,2);this.scene.add(this.furnaceLight);this.furnaceLight.visible=false;this.mineLights=Array.from({length:4},()=>{const light=new T.PointLight(0xffb957,0,5.5,2);this.scene.add(light);return light;});this.campfires=new CampfireView(T,this.scene);
   this.staticRoot=new T.Group();this.farmMarkerRoot=new T.Group();this.scene.add(this.farmMarkerRoot);this.terrainRoot=new T.Group();this.dynamicRoot=new T.Group();this.shadowRoot=new T.Group();this.scene.add(this.staticRoot,this.terrainRoot,this.shadowRoot,this.dynamicRoot);this.contactShadowTexture=shadowTexture(T);this.previewRoot=new T.Group();this.scene.add(this.previewRoot);this.previewMaterials=new Map();this.signRoot=new T.Group();this.scene.add(this.signRoot);this.signGeometry=new T.PlaneGeometry(1,1);this.signMaterials=new Map();
   this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),...rockGeometries(T),leaf:new T.IcosahedronGeometry(.5,1),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),shade:new T.CylinderGeometry(.30,.5,1,20),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
@@ -231,7 +231,8 @@ export class ThreeWorld{
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(w.deepMineFloor){drawDeepCaveTile((...args)=>this.add(...args),w,x,z,y,t,mode);drawArenaTile((...args)=>this.add(...args),w,x,z,y,t);}
-   if(room&&roomTile((...args)=>this.add(...args),room,t,xx,y,zz,hash))continue;
+   if(t==="#"&&enclosedBuilding(w)&&!roomWall(roomCode(w,x,z))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
+   if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),room,t,xx,y,zz,hash))continue;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
     else if(rock||t==="R"){const f=buildingFrame({x,y:z,width:1,height:1,rotation:resourceRotation(w,x,z)}),add=rotatedAdder((...args)=>this.add(...args),f);drawNaturalRock(add,w.id,xx,y,zz,rock?.id??"stone",rock?.color); }
    else if(t==="#"){const authored=roomCode(w,x,z);if(roomWall(authored)&&!w.customMineFloor){drawRoomWall((...args)=>this.add(...args),authored,x,z,y);continue;}if(w.customMineFloor||w.deepMineFloor)continue;if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
@@ -249,6 +250,22 @@ export class ThreeWorld{
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z));
+  // Estate rooms live in separate runtime grids. Draw a one-hop, correctly
+  // aligned view of the actual neighboring room behind each open doorway.
+  const world=this.worldSource?.();
+  if(world&&enclosedBuilding(w))for(const portal of w.portals??[]){
+   if(!portal.estatePortal)continue;const dest=world.interiors?.[portal.target],link=linkedRoomTransform(w,portal,dest);if(!link||!near(portal.x,portal.y,10))continue;
+   const roomKind=interiorStyle(dest),dy=this.height(w,portal.x+.5,portal.y+.5)-this.height(dest,link.to.x,link.to.z);
+   const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>this.add(type,c,link.x+x*link.cs+z*link.sn,y+dy,link.z-x*link.sn+z*link.cs,sx,sy,sz,ry,rz,rx,link.angle);
+   for(let z=0;z<dest.height;z++)for(let x=0;x<dest.width;x++){
+    const t=dest.tiles?.[z]?.[x],y=this.height(dest,x+.5,z+.5);
+    if(t==="#"){const authored=roomCode(dest,x,z);if(roomWall(authored))drawRoomWall(add,authored,x,z,y);else interiorWall(add,dest,roomKind,x,z,y,mode);}
+    else if(t!=null&&!roomTile(add,roomKind,t,x+.5,y,z+.5,(x+z)%3)){if(t==="W")add("box",0x477b86,x+.5,y+.025,z+.5,1,.05,1);else for(let i=0;i<4;i++)add("box",[0xb68b5e,0xc39a6d,0xd0a579][(x+z+i)%3],x+.5,y+.012,z+(i+.5)/4,.998,.024,.247);}
+   }
+   interiorShell(add,dest,roomKind,mode,(x,z)=>this.height(dest,x,z));
+   if(roomKind)roomDetails(add,roomKind,dest);
+   for(const f of dest.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2;furnitureModel(add,f.type,x,this.height(dest,x,z),z,a,b,f.rotation??0);}
+  }
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
   for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f);if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
   for(const o of [...(w.estateObjects??[]),...(w.modularConstructionSites??[]),...(w.expansionSites??[])]){const a=o.w??1,b=o.h??1,x=o.x+a/2,z=o.y+b/2,y=this.height(w,x,z);if(!near(x,z,8))continue;
@@ -372,15 +389,45 @@ export class ThreeWorld{
   const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
   this.terrain(w,Math.floor(px),Math.floor(pz),r,this.cachedTerrainStamp,flying);
- if(w.customMineFloor||w.deepMineFloor)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=(w.deepMineFloor?mode==="first":mode!=="top")&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
+ if(w.customMineFloor||w.deepMineFloor)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=(mode!=="top")&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
   this.updateFarmMarkers(w,p);
   this.updateEntities(w,p,time,combatTime,mode);if(this.previewRoot)this.updateFurniturePreview(w,p);
   const camera=mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
   if(mode==="top"){const span=Math.min(9.4,17/Math.max(1,aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
   else camera.aspect=aspect;
-  camera.updateProjectionMatrix();if(mode==="first"&&w.deepMineFloor&&deepStairCut(w,Math.floor(px),Math.floor(pz))){const lift=Math.max(0,.52-pose.position[1]);pose.position[1]+=lift;pose.target[1]+=lift;}camera.position.set(...pose.position);
-  if(mode==="third"){const a=new T.Vector3(px,py+.85,pz),b=camera.position.clone();for(let i=1;i<=15;i++){const q=i/15,v=a.clone().lerp(b,q),tile=this.tile(w,Math.floor(v.x),Math.floor(v.z));if(v.y<this.height(w,v.x,v.z)+.45||TERRAIN[tile]?.solid&&tile!=="W"&&v.y<this.height(w,v.x,v.z)+1.5){camera.position.copy(a.clone().lerp(b,Math.max(.16,(i-1)/15)));break;}}}
-  camera.lookAt(...pose.target);this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;
+  const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor||w.deepMineFloor),roof=enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;
+  const blocked=(x,y,z)=>{
+   const tile=this.tile(w,Math.floor(x),Math.floor(z)),floor=this.height(w,x,z);
+   if(tile==null||y<floor+.045)return true;
+   if(enclosed&&y>roof-.16)return true;
+   if(cave&&y>(w.deepMineFloor?0:floor)+caveRoofHeight(x,z)-.12)return true;
+   return !!(TERRAIN[tile]?.solid&&tile!=="W"&&y<floor+(enclosed?CEILING_HEIGHT:cave?caveRoofHeight(x,z):1.55));
+  };
+  if(mode==="first"&&w.deepMineFloor&&deepStairCut(w,Math.floor(px),Math.floor(pz))){const lift=Math.max(0,.52-pose.position[1]);pose.position[1]+=lift;pose.target[1]+=lift;}
+  if(enclosed&&mode!=="top"){
+   const floor=this.height(w,px,pz),limit=roof-.33;
+   if(mode==="first"){const old=pose.position[1];pose.position[1]=clamp(old,floor+.24,limit);pose.target[1]+=pose.position[1]-old;}
+   else{pose.target[1]=clamp(pose.target[1],floor+.48,limit);pose.position[1]=clamp(pose.position[1],floor+.40,limit);const d=Math.hypot(pose.position[0]-px,pose.position[2]-pz),scale=Math.min(1,2.5/Math.max(.001,d));pose.position[0]=px+(pose.position[0]-px)*scale;pose.position[2]=pz+(pose.position[2]-pz)*scale;}
+  }
+  camera.updateProjectionMatrix();
+  if(mode==="third"&&!flying){const start=[px,Math.max(this.height(w,px,pz)+.35,Math.min(py+.85,roof==null?Infinity:roof-.34)),pz];pose.position=safeCameraPosition(start,pose.position,blocked,.17);}
+  camera.position.set(...pose.position);
+  // At very tight corners, hide the local body instead of putting the camera
+  // inside its head. First person already uses separate hand models.
+  const local=this.entities.get("player")?.g;if(local&&mode==="third")local.visible=Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
+  camera.lookAt(...pose.target);
+  if(mode==="first"){
+   // Retract the actual hand geometry toward the eye when it would enter a
+   // wall, floor or ceiling. Test each mesh's local bounding-box corners.
+   this.hand.scale.setScalar(1);camera.updateMatrixWorld(true);this.hand.updateMatrixWorld(true);
+   let fraction=1;const eye=pose.position,point=new T.Vector3();
+   this.hand.traverse(mesh=>{if(!mesh.isMesh||!mesh.visible||!mesh.geometry)return;let parent=mesh.parent;while(parent&&parent!==this.hand){if(!parent.visible)return;parent=parent.parent;}
+    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();const box=mesh.geometry.boundingBox;if(!box)return;
+    for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){point.set(x,y,z).applyMatrix4(mesh.matrixWorld);fraction=Math.min(fraction,viewClearFraction(eye,[point.x,point.y,point.z],blocked,.035));}
+   });
+   this.hand.scale.setScalar(Math.max(.075,Math.min(1,fraction*.97)));this.hand.updateMatrixWorld(true);
+  }else this.hand.scale.setScalar(1);
+  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=.98-.52*depth;this.sun.intensity=.38-.23*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}

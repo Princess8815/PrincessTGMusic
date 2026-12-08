@@ -23,30 +23,33 @@ export function enclosedBuilding(w){
  if(w.devRoom||w.id==="house"||w.id?.startsWith("estate-"))return true;
  return (w.portals??[]).some(p=>p.target==="outside"&&boundaryDoor(w,p));
 }
-function boundaryDoor(w,p){
+export function boundaryDoor(w,p){
  const x=Math.floor(p.x),z=Math.floor(p.y),width=w.width??w.tiles[0].length,height=w.height??w.tiles.length;
  if(w.tiles[z]?.[x]!=="D")return null;
  const side=z===0?0:x===width-1?1:z===height-1?2:x===0?3:-1;
  return side<0?null:{x:x+.5,z:z+.5,side};
 }
+export function roomPalette(w,kind){return palettes[kind]??palettes[w.id==="townhall"?"townhall":w.id==="house"||w.id?.startsWith("estate-")?"home":"generic"];}
+export function interiorBase(w,ground){return w.roomTerrain?(w.elevation??0)*.16:ground((w.width??w.tiles[0].length)/2,(w.height??w.tiles.length)/2);}
+export function interiorWall(add,w,kind,x,z,y,mode){
+ const [wall,trim]=roomPalette(w,kind),h=mode==="top"?1.4:CEILING_HEIGHT;
+ // Stack mutually exclusive vertical bands instead of putting overlapping
+ // trim boxes on top of every neighboring wall. No coincident top faces.
+ const box=(c,low,high)=>add("box",c,x+.5,y+(low+high)/2,z+.5,1,high-low,1);
+ box(trim,-.04,.15);box(wall,.15,h-.14);box(trim,h-.14,h);
+}
 export function interiorShell(add,w,kind,mode,ground=()=>0){
  if(!enclosedBuilding(w))return false;
- const [wall,trim,ceiling,door,beam]=palettes[kind]??palettes[w.id==="townhall"?"townhall":w.id==="house"||w.id?.startsWith("estate-")?"home":"generic"];
- const width=w.width??w.tiles[0].length,height=w.height??w.tiles.length,base=w.roomTerrain?(w.elevation??0)*.16:ground(width/2,height/2);
+ const [wall,trim,ceiling,door,beam]=roomPalette(w,kind);
+ const width=w.width??w.tiles[0].length,height=w.height??w.tiles.length,base=interiorBase(w,ground);
  const box=(c,x,y,z,s,h,d,ry=0)=>add("box",c,x,base+y,z,s,h,d,ry);
  const roof=(c,x,y,z,s,h,d)=>add("ceiling-box",c,x,base+y,z,s,h,d);
- // First-person has a complete room. The overhead cameras deliberately retain
- // their cutaway walls and open roof so the player and furniture stay visible.
- if(mode==="first"){
-  for(let z=0;z<height;z++)for(let x=0;x<width;x++){
-   if(w.tiles[z]?.[x]!=="#"||w.roomTerrain?.has(x+","+z))continue;
-   box(wall,x+.5,(1.4+CEILING_HEIGHT)/2,z+.5,1,CEILING_HEIGHT-1.4,1);
-   box(trim,x+.5,CEILING_HEIGHT-.10,z+.5,1.012,.13,1.012);
-  }
-  roof(ceiling,width/2,CEILING_HEIGHT+.09,height/2,width+.04,.18,height+.04);
-  // Decorative structural beams under the solid ceiling, not a second floor.
-  for(let z=1.5;z<height;z+=2)roof(beam,width/2,CEILING_HEIGHT-.08,z,width,.16,.17);
-  for(const x of [.65,width-.65])roof(beam,x,CEILING_HEIGHT-.06,height/2,.15,.12,height);
+ // A solid floor underside and closed ceiling in BOTH ordinary camera modes.
+ // Only the explicit quest/editor overhead mode retains a cutaway.
+ if(!w.roomTerrain)box(kind==="forge"||kind==="blacksmith"?0x766b59:0xa98a62,width/2,-.105,height/2,width,.20,height);
+ if(mode!=="top"){
+  roof(ceiling,width/2,CEILING_HEIGHT+.09,height/2,width,.18,height);
+  for(let z=1.5;z<height;z+=2)roof(beam,width/2,CEILING_HEIGHT-.065,z,width,.13,.17);
   // Connect every furnace's existing flue to the ceiling. Keep the
   // extension in the enclosed view only, so overhead cutaways stay clear.
   for(const f of w.furniture??[]){
@@ -79,7 +82,7 @@ export function interiorShell(add,w,kind,mode,ground=()=>0){
    at(0xb49a62,.23,.84,-.25,.075,.13,.045);
    add("ball",0xe2c27b,q.x+.23*cs-.20*sn,base+.84,q.z-.23*sn-.20*cs,.085,.085,.085);
   }
-  if(mode==="first"){
+  if(mode!=="top"){
    // Close the gap above every doorway to meet the ceiling. For an estate
    // portal the opening below stays unobstructed for automatic transfers.
    at(wall,0,(1.78+CEILING_HEIGHT)/2,0,1,CEILING_HEIGHT-1.78,1);
@@ -87,3 +90,25 @@ export function interiorShell(add,w,kind,mode,ground=()=>0){
  }
  return true;
 }
+
+// Transform the linked room so its reciprocal doorway shares the source
+// doorway's outside edge. Rendering only: no changes to travel coordinates.
+export function linkedRoomTransform(w,portal,destination){
+ const from=boundaryDoor(w,portal);if(!from||!destination||!enclosedBuilding(destination))return null;
+ const back=(destination.portals??[]).find(p=>p.target===w.id&&boundaryDoor(destination,p));if(!back)return null;
+ const to=boundaryDoor(destination,back),angle=(to.side-from.side+2)*Math.PI/2,cs=Math.round(Math.cos(angle)),sn=Math.round(Math.sin(angle)),out=[[0,-1],[1,0],[0,1],[-1,0]][from.side];
+ const x=from.x+out[0]-to.x*cs-to.z*sn,z=from.z+out[1]+to.x*sn-to.z*cs;
+ return {x,z,angle,cs,sn,from,to};
+}
+// A conservative swept volume for cameras and held models. All dimensions
+// are in world tiles; sampling is finer than a typical camera near plane.
+export function clearViewPoint(point,blocked,r=.12){
+ const [x,y,z]=point;
+ return [[0,0,0],[-r,0,0],[r,0,0],[0,-r,0],[0,r,0],[0,0,-r],[0,0,r],[-r,0,-r],[-r,0,r],[r,0,-r],[r,0,r]].every(([a,b,c])=>!blocked(x+a,y+b,z+c));
+}
+export function viewClearFraction(from,to,blocked,r=.12){
+ const length=Math.hypot(...to.map((v,i)=>v-from[i])),n=Math.max(1,Math.ceil(length/.045));let last=0;
+ for(let i=1;i<=n;i++){const q=i/n,point=from.map((v,j)=>v+(to[j]-v)*q);if(!clearViewPoint(point,blocked,r))break;last=q;}
+ return last;
+}
+export function safeCameraPosition(from,to,blocked,r=.14){const q=viewClearFraction(from,to,blocked,r);return from.map((v,i)=>v+(to[i]-v)*q);}

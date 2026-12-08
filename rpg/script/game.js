@@ -85,7 +85,7 @@ export class VillageGame {
     this.screen=document.getElementById("game-screen");
     this.canvas=document.getElementById("world-canvas");
     this.mountButton=document.createElement("button");this.mountButton.type="button";this.mountButton.hidden=true;this.mountButton.style.cssText="position:absolute;right:12px;bottom:195px;z-index:16;padding:10px";this.mountButton.onclick=()=>dismount(this);this.screen.append(this.mountButton);
-    this.renderer=new WorldView(this.canvas);
+    this.renderer=new WorldView(this.canvas);this.renderer.worldSource=()=>this.world;
     this.keys=new Set();this.heldKeys=new Map();this.controls=new Controls(()=>{this.clearKeys();this.renderBindings();});this.active=false;this.world=null;this.frame=null;this.loadPromise=null;
     this.prompt=document.getElementById("interaction-prompt");
     this.message=document.getElementById("game-message");

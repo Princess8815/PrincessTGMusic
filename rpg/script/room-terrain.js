@@ -95,8 +95,8 @@ const tint=(c,f)=>((Math.min(255,Math.round((c>>16&255)*f))<<16)|(Math.min(255,M
 export function drawRoomWall(add,t,x,z,y){
  const p=ROOM_WALLS[t];if(!p)return false;const cx=x+.5,cz=z+.5;
  // Solid core never protrudes into walkable cells; visible faces vary by material.
- add("box",tint(p.color,.82),cx,y+1.48,cz,p.shape==="brick"||p.shape==="wood"?.97:.78,2.96,p.shape==="brick"||p.shape==="wood"?.97:.78);
- if(p.shape==="brick"||p.shape==="wood"){const rows=p.shape==="wood"?1:6,cols=p.shape==="wood"?5:2;for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){const a=(k+.5)/cols-.5,h=2.94/rows;add("box",tint(p.color,.86+hash(x,z,r*cols+k)*.24),cx+a,y+(r+.5)*h,cz,.96/cols,h-.025,.998);add("box",tint(p.color,.85+hash(x,z,r*cols+k+9)*.22),cx,y+(r+.5)*h,cz+a,.998,h-.025,.96/cols);}}
+ add("box",tint(p.color,.82),cx,y+1.48,cz, .96,2.96,.96);
+ if(p.shape==="brick"||p.shape==="wood"){const rows=p.shape==="wood"?1:6,cols=p.shape==="wood"?5:2;for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){const a=(k+.5)/cols-.5,h=2.94/rows;for(const side of [-1,1]){add("box",tint(p.color,.86+hash(x,z,r*cols+k)*.24),cx+a,y+(r+.5)*h,cz+side*.49,.96/cols-.004,h-.025,.018);add("box",tint(p.color,.85+hash(x,z,r*cols+k+9)*.22),cx+side*.49,y+(r+.5)*h,cz+a,.018,h-.025,.96/cols-.004);}}}
  else if(p.shape==="column"){for(let k=0;k<4;k++)add("cylinder",tint(p.color,.88+hash(x,z,k)*.24),cx+(k%2-.5)*.43,y+1.46,cz+(Math.floor(k/2)-.5)*.43,.53,2.9,.53);}
  else if(p.shape==="strata"){for(let k=0;k<7;k++)add("rock",tint(p.color,.85+hash(x,z,k)*.26),cx,y+.25+k*.42,cz,.995,.48,.995,hash(x,z,k+8)*.18);}
  else{for(let k=0;k<6;k++){const a=hash(x,z,k),b=hash(x,z,k+7);add("rock",tint(p.color,.83+a*.30),cx+(a-.5)*.12,y+.28+k*.47,cz+(b-.5)*.12,.91,.65,.91,b*.25);if(p.shape==="crystal"&&k%2===0)add("cone",tint(p.color,1.28),cx+(a-.5)*.56,y+.35+k*.47,cz+(b-.5)*.56,.20,.42,.22,b*2);}}
