@@ -12,8 +12,8 @@ function tile(item,qty,price,action,enabled,click,tooltip,id){
  const name=document.createElement("strong");name.textContent=item.name;
  const count=document.createElement("small");count.textContent="×"+qty+" · "+(price?price+" coin"+(price===1?"":"s"):"Not for sale");
  b.title=action+" "+item.name;b.append(icon,name,count);
- const info=seedDescription(item);if(info){const growth=document.createElement("small");growth.className="seed-growth-summary";growth.textContent=seedGrowthText(item);b.append(growth);const level=document.createElement("small"),seasons=document.createElement("small");level.className="seed-growth-summary";level.textContent="Farming level "+item.growingInfo.level;seasons.className="seed-season-summary";seasons.textContent=item.growingInfo.seasons.join(", ");b.append(level,seasons);b.setAttribute("aria-label",action+" "+item.name+" · "+count.textContent+" · "+info);}
- if(tooltip&&!info){b.removeAttribute("title");tooltip.bind(b,item,qty);}else if(info)b.removeAttribute("title");
+ const info=seedDescription(item);if(info){const growth=document.createElement("small");growth.className="seed-growth-summary";growth.textContent=seedGrowthText(item);b.append(growth);b.setAttribute("aria-label",action+" "+item.name+" · "+count.textContent+" · "+info);}
+ if(tooltip){b.removeAttribute("title");tooltip.bind(b,item,qty);}
  b.onclick=()=>{if(enabled)click();};return b;
 }
 export function renderGeneralStore(g,content,stockLeft,buyItem,shopDay){
