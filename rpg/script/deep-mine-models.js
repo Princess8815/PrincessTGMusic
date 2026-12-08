@@ -87,3 +87,39 @@ export function animateDeepCreature(rig,e,x,z,time,combatTime){
  for(const o of rig.orbs){o.g.position.set(o.x+Math.sin(time*2+o.phase)*.055,o.y+Math.sin(time*3+o.phase)*.08+.25*a.wind,o.z+Math.cos(time*2+o.phase)*.055);o.g.rotation.y=time*1.5+o.phase;}
  for(const o of rig.plates)o.g.rotation.z=o.side*(.15*a.wind+.08*Math.sin(a.phase)*a.moving);
 }
+
+// Classic/mobile fallback mirrors the 3D bestiary silhouettes rather than reverting to slime icons.
+const css=n=>"#"+n.toString(16).padStart(6,"0");
+export function drawDeepCreature2D(c,e,x,y,time,combatTime){
+ const p=deepModel(e.modelId);if(!p)return false;const {family:f,base,trim,glow,variant:v}=p,C=css(base),T=css(trim),L=css(glow),a=creaturePose(e,time,combatTime,e.alert?.9:.45);
+ const oval=(x,y,rx,ry,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();};
+ const poly=(points,col)=>{c.fillStyle=col;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
+ const line=(x,y,X,Y,col,w=3)=>{c.strokeStyle=col;c.lineWidth=w;c.lineCap="round";c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();};
+ const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+ const eyes=(x,y)=>{for(const s of [-1,1]){oval(x+s*5,y,3,3,"#171620");oval(x+s*5,y,1.6,1.8,L);}};
+ const crown=(x,y)=>poly([[x-10,y],[x-12,y-10],[x-5,y-5],[x,y-13],[x+5,y-5],[x+12,y-10],[x+10,y]],L);
+ c.save();c.translate(x,y);const scale=e.boss?p.size/1.8:p.size;c.scale(scale,scale);c.translate(0,-a.attack*3);if(a.hit)c.shadowColor=L,c.shadowBlur=6*a.hit;if(a.cast)c.shadowColor=L,c.shadowBlur=10*a.wind;
+ const gait=Math.sin(time*12)*a.moving*3,bob=Math.sin(time*5)*2;
+ if(f==="bat"){
+  c.translate(0,-9+bob);for(const s of [-1,1]){const tip=25+8*a.flap;poly([[s*4,0],[s*15,-11],[s*tip,-9+a.flap*6],[s*(tip-3),12],[s*19,3],[s*13,12],[s*8,4]],T);line(s*5,-1,s*tip,-9+a.flap*6,C,2);line(s*13,-7,s*19,3,C,1.7);}oval(0,1,8,13,C);oval(0,-10,9,8,C);for(const s of [-1,1]){poly([[s*3,-15],[s*8,-28],[s*11,-14]],C);poly([[s*4,-16],[s*8,-23],[s*9,-15]],T);poly([[s*3,-4],[s*5,1],[s*6,-4]],"#fff2d9");}eyes(0,-11);if(v)crown(0,-20);
+ }else if(["rat","mole","stalker"].includes(f)){
+  for(const s of [-1,1])for(const i of [-1,1]){line(s*9,i*9,s*(16+gait*i),i*11,T,5);if(f==="mole"||f==="stalker")for(let j=0;j<3;j++)line(s*15+i,j*3+i*10,s*20,j*3+i*10,L,1.4);}
+  if(f!=="mole"){c.strokeStyle=T;c.lineWidth=3;c.beginPath();c.moveTo(0,12);c.quadraticCurveTo(15+gait,24,2+gait,31);c.stroke();}oval(0,0,13,19,C);oval(0,-13,10,11,T);oval(0,-23,5,4,C);eyes(0,-15);if(f!=="mole")for(const s of [-1,1])oval(s*9,-20,5,6,T);if(v)crown(0,-25);
+ }else if(f==="spider"||f==="beetle"){
+  for(const s of [-1,1])for(let i=0;i<(f==="beetle"?3:4);i++){const yy=-12+i*8;line(s*8,yy,s*(20+gait*(i%2?1:-1)),yy-7,C,3);line(s*(20+gait*(i%2?1:-1)),yy-7,s*27,yy+6,T,2);}oval(0,5,13,18,C);oval(0,-11,9,11,T);eyes(0,-15);if(f==="beetle")line(0,-6,0,22,C,2);else for(const s of [-1,1])line(s*4,-17,s*9,-24-a.attack*7,L,2);if(v)for(let j=0;j<3;j++)poly([[-4,3+j*5],[0,-3+j*5],[4,3+j*5]],L);
+ }else if(f==="slime"){oval(0,-3+bob,18+gait,13-gait*.6,C);oval(-6,-8+bob,7,4,T);eyes(0,-4+bob);}
+ else if(["wisp","wraith","choir"].includes(f)){
+  c.translate(0,-8+bob);poly([[-16,4],[-13,-14],[0,-23],[13,-14],[16,4],[10,19],[2,12],[-5,22],[-12,12]],C);oval(0,-13,11,9,T);eyes(0,-14);for(let i=0;i<3+v;i++){const q=time*1.8+i*Math.PI*2/(3+v);oval(Math.cos(q)*24,Math.sin(q)*9-6,3,5,L);}if(f==="choir")for(const s of [-1,1]){oval(s*15,-20,7,8,T);eyes(s*15,-20);}
+ }else if(["dragon","hydra","leviathan"].includes(f)){
+  if(f!=="hydra")for(const s of [-1,1])poly([[0,1],[s*12,-9],[s*(32+4*a.flap),-13],[s*24,12],[s*15,3],[s*9,15]],T);
+  line(0,12,gait*2,32,T,7);oval(0,1,14,21,C);for(const s of [-1,1])for(const yy of [-7,10])line(s*8,yy,s*17,yy+gait,T,5);
+  for(let i=0;i<(f==="hydra"?3:1);i++){const xx=f==="hydra"?(i-1)*13:0;line(xx*.5,-6,xx,-19,T,8);oval(xx,-23,8,10,C);eyes(xx,-24);poly([[xx-8,-28],[xx-6,-37],[xx-3,-29]],L);poly([[xx+8,-28],[xx+6,-37],[xx+3,-29]],L);}for(let i=0;i<4;i++)poly([[-4,2+i*5],[0,-4+i*5],[4,2+i*5]],L);
+ }else{
+  const heavy=f==="construct"||f==="golem",w=heavy?15:11;for(const s of [-1,1]){rect(s*8-4,5+gait*s,8,15,C);line(s*w,-8,s*(w+9),3-15*a.attack-11*a.wind,T,heavy?10:6);}
+  poly([[-w,-19],[w,-19],[w+3,4],[0,12],[-w-3,4]],C);rect(-w,-8,w*2,5,T);oval(0,-13,4,5,L);oval(0,-25,10,11,T);eyes(0,-24);
+  if(f==="knight"||f==="revenant"){line(17,5-12*a.attack,25,-21-12*a.attack,L,4);line(11,-2,24,2,T,4);}
+  if(f==="mage"){line(18,12,18,-34,T,3);oval(18,-36,5,6,L);poly([[-12,-30],[2,-48],[15,-30]],C);}
+  if(f==="revenant"||v>=3)crown(0,-34);if(heavy)for(const s of [-1,1])poly([[s*w,-12],[s*(w+6),-27],[s*(w+9),-10]],T);
+ }
+ c.restore();return true;
+}
