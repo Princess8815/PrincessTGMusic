@@ -323,3 +323,10 @@ body.in-game { overflow:hidden; }
 
 /* Compact crop illustrations share the normal inventory icon dimensions. */
 .slot-icon .crop-item-icon,.bank-slot-icon .crop-item-icon{display:block;width:1.6em;height:1.45em;max-width:100%;overflow:visible;pointer-events:none}.hide-farm-items .farm-only-slot .crop-item-icon{visibility:hidden}
+
+/* Full crop growing details are part of each store tile, rather than a floating tooltip. */
+.trade-icon .crop-item-icon{display:block;width:32px;height:32px;pointer-events:none}
+.trade-tile .seed-season-summary{color:#ffe098;font-size:.67rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.trade-tile:has(.seed-season-summary){align-content:start;min-height:116px;padding:.4rem .3rem}
+.trade-layout>section{min-width:0}
+.trade-grid{grid-auto-rows:minmax(min-content,auto)}

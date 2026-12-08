@@ -62,7 +62,7 @@ import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
-import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,inFarmableArea,farmOnlyItem} from "./farming.js";
+import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem} from "./farming.js";
 import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing.js";
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
@@ -399,7 +399,7 @@ export class VillageGame {
     if(this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this)){milkCow(this);return;}
     if(this.combat.engage())return;
     if(interactFarmService(this))return;
-    if(priorityFarmPlot(this)&&interactFarm(this))return;
+    if((priorityFarmPlot(this)||priorityWateringCan(this))&&interactFarm(this))return;
     const fire=nearbyFire(scene,this.player,performance.now());if(fire){this.life.cook(fire);return;}
     if(this.life.startFishing())return;
     if(interactFarm(this))return;
@@ -503,7 +503,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player),opening=nearbyOpening(scene,this.player),deepObject=nearbyDeepObject(this);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
+    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(deepObject)this.prompt.textContent="E · "+deepObjectPrompt(deepObject);
     else if(opening)this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):"E · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
@@ -518,7 +518,7 @@ export class VillageGame {
     else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(milk)this.prompt.textContent="E · Milk cow";
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
-    else if(priorityFarmPlot(this))this.prompt.textContent=farm;
+    else if(priorityFarmPlot(this)||priorityWateringCan(this))this.prompt.textContent=farm;
     else if(fire)this.prompt.textContent="E · Cook at fire";
     else if(fishing)this.prompt.textContent="E · Fish ("+nearbyWater(scene,this.player).type+")";
     else if(farm)this.prompt.textContent=farm;

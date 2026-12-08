@@ -36,7 +36,7 @@ export class LifeSkills{
  }
  startFishing(){
   const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");
-  if(g.combat.hostile()||!riverNear(g.scene,p)||!p.completedQuests?.includes("fishermens_lost_rod"))return false;
+  if(p.tool?.toolType==="watering_can"||g.combat.hostile()||!riverNear(g.scene,p)||!p.completedQuests?.includes("fishermens_lost_rod"))return false;
   if(!rod){g.notify("Equip a fishing rod first.");return true;}
   if(p.skills.fishing.level<(rod.fishingLevel??1)){g.notify("Fishing level "+rod.fishingLevel+" required.");return true;}
   const water=nearbyWater(g.world,p),weather=regionalWeather(water.region,g.clock.minutes).condition,eligible=eligibleFish(g.world,p,g.clock.minutes),fish=eligible.filter(d=>g.inventory.capacityFor(d.raw)>0);if(!eligible.length){g.notify("No fish biting here in these conditions.");return true;}if(!fish.length){g.notify("Inventory full.");return true;}

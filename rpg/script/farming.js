@@ -125,6 +125,7 @@ export function farmPrompt(g){
  if(type==="hoe"&&farmTargets(g.scene,p).some(t=>!g.world.farmPlots?.[key(t.x,t.y)]))return "E · Till soil";
  return null;
 }
+export function priorityWateringCan(g){if(g.player?.tool?.toolType!=="watering_can")return false;const prompt=farmPrompt(g);return !!prompt&&(prompt.startsWith("E · Refill watering can")||prompt.startsWith("E · Water plots"));}
 export function interactFarm(g){
  const prompt=farmPrompt(g);if(!prompt)return false;
  const p=g.player,type=p.tool?.toolType,plots=g.world.farmPlots??={},near=nearbyPlot(g);

@@ -79,3 +79,9 @@ body.touch-rpg .game-bottom .equipment-bar #selected-item{font-size:10px;margin:
  #lodestone-dialog #lodestone-list{width:min(100%,calc(100dvh - 48px),520px)}
  #lodestone-dialog .lodestone-footer-row{flex-wrap:wrap}
 }
+
+/* Store controls occupy their own layout row, never float over seed details. */
+#store-controller-help:empty,#store-controller-help:not(:has(.rpg-controller-menu-help:not([hidden]))){display:none}
+#service-dialog:has(.trade-layout) #store-controller-help{margin:.15rem 0 .45rem}
+#store-controller-help .rpg-controller-menu-help{position:static;transform:none;width:auto;max-width:none;padding:.35rem .45rem;font-size:.72rem;line-height:1.3;box-shadow:none;border-color:#72968b;background:#142c34;color:#fff1cf}
+#service-dialog:not(:has(.trade-layout)) #store-controller-help{display:none}
