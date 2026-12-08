@@ -1,4 +1,4 @@
-import {dungeonDetection,patrolEnemy,navigateEnemy,detectEnemy} from "./enemy-navigation.js";
+import {dungeonDetection,patrolEnemy,navigateEnemy,detectEnemy,bossArena,inBossArena,enemyLeash} from "./enemy-navigation.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
 import {enemySpecial,specialTick,specialAttackGuard,specialAttackMultiplier,specialAttackCooldown,clearSpecials} from "./enemy-specials.js";
 import {spawnSettings} from "./enemy-placement.js";
@@ -100,9 +100,10 @@ export class Combat{
    if(e.dummy)continue;
    if(e.hp<=0){if(!scene.dungeon&&this.time>=e.respawn){e.deathAnim=null;e.hp=e.maxHp;e.regenCarry=0;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;e.nav=null;e.patrolTarget=null;e.patrolAt=0;}continue;}
    if(e.monsterId==="maze_mole"&&moleBurrow(g,e,this.time,canOccupy)){if(this.target===e)this.stop();continue;}
-   const leash=pursuitRange(e);if(scene.id==="outside"&&!e.alert&&!e.returning&&distance(e,p)>scene.tileSize*24)continue;
-   if(e.alert&&!e.jump&&homeDistance(e,p)>leash){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;clearSpecials(scene,e);if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
+   const arena=bossArena(scene,e),leash=enemyLeash(scene,e,pursuitRange(e));if(scene.id==="outside"&&!e.alert&&!e.returning&&distance(e,p)>scene.tileSize*24)continue;
+   if(e.alert&&!e.jump&&(arena?.authored?!inBossArena(scene,e,p):homeDistance(e,p)>leash)){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;clearSpecials(scene,e);if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
    if(e.monsterId!=="maze_mole")regenerateMonster(e,dt);
+   if(e.returning&&arena&&detectEnemy(scene,e,p,canOccupy,this.time,leash)){e.returning=false;e.alert=true;e.nav=null;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.returning){navigateEnemy(scene,e,{x:e.homeX,y:e.homeY},dt*Math.max(20,e.def.speed),canOccupy,this.time,Math.max(leash,homeDistance(e,e)),2);if(Math.hypot(e.x-e.homeX,e.y-e.homeY)<=3||e.def.speed===0)e.returning=false;continue;}
    if(e.def.aggressive&&!e.alert&&detectEnemy(scene,e,p,canOccupy,this.time,leash)){e.alert=true;e.patrolTarget=null;e.nav=null;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.alert){
