@@ -142,7 +142,7 @@ export function interactDeepObject(g){const s=g.scene,o=nearbyDeepObject(g);if(!
  if(o.deepSupply!==undefined){if(!s.deepSupplies.some(x=>x.id===o.deepSupplyId))s.deepSupplies.push({id:o.deepSupplyId,value:o.deepSupply});o.collected=true;s.assetRevision++;g.notify(o.deepLabel+": "+o.deepSupply+" · Collected for this puzzle.");}
  else if(o.deepClue!==undefined)return false;
  else{const i=o.deepPlate;if(!s.deepPuzzle.revealed.includes(i))s.deepPuzzle.revealed.push(i);g.notify("Plate "+(i+1)+" · operation "+s.deepPuzzle.plates[i]);}return true;}
-export function interactDeepPortal(g,portal){if(portal.target===DEEP_MINE){if(g.scene.dungeon||g.combat.hostile())return true;openEntrance(g);return true;}if(!isDeepFloor(g.scene))return false;if(portal.deepGate){puzzleDoor(g,g.scene);return true;}if(portal.deepDecision){if(deepFloorCleared(g.scene)&&atDeepExit(g.scene,g.player)&&!g.player.jumpActive&&!g.player.climb){g.scene.deepStairsReached=true;openFloorDecision(g);}else g.notify(deepExitMessage(g.scene));return true;}return false;}
+export function interactDeepPortal(g,portal){if(portal.target===DEEP_MINE){if(g.scene.dungeon||g.combat.hostile())return true;openEntrance(g);return true;}if(!isDeepFloor(g.scene))return false;if(portal.deepGate){puzzleDoor(g,g.scene);return true;}if(portal.deepDecision){if(deepFloorCleared(g.scene)&&atDeepExit(g.scene,g.player)&&!g.player.testFlight&&!g.player.jumpActive&&!g.player.climb){g.scene.deepStairsReached=true;openFloorDecision(g);}else g.notify(deepExitMessage(g.scene));return true;}return false;}
 function makeDialog(g,title,description){if(document.querySelector("dialog[open]"))return null;g.clearKeys();const d=document.createElement("dialog"),h=document.createElement("h2"),p=document.createElement("p"),body=document.createElement("div");d.style.cssText="max-width:min(94vw,600px);background:#17212e;color:#fff1d8;padding:20px";h.textContent=title;p.textContent=description;d.append(h,p,body);document.body.append(d);d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus();},{once:true});return {d,body};}
 function addButton(parent,label,fn,disabled=false){const b=document.createElement("button");b.type="button";b.textContent=label;b.disabled=disabled;b.style.cssText="display:block;margin:8px 0;min-height:44px;width:100%";b.onclick=fn;parent.append(b);return b;}
 function openEntrance(g){const ui=makeDialog(g,"The Deep Mine","100 floors. Every floor costs 10 stamina, including floor 1. Mine, fight, solve the puzzle on every floor, then walk down the exit stairs to choose whether to descend or leave with your loot. Death or abandoning the run forfeits all unsecured loot. Floors 51–100 require paid membership.");if(!ui)return;addButton(ui.body,"Enter floor 1 · 10 stamina",()=>{ui.d.close();startDeepMine(g);});addButton(ui.body,"Cancel",()=>ui.d.close());ui.d.showModal();}
@@ -152,7 +152,7 @@ export function deepExitReady(g){return !!g.deepRun&&deepFloorCleared(g.scene)&&
 export function walkDeepExit(g,oldX,oldY){
  const s=g.scene,p=g.player;if(!isDeepFloor(s)||!g.deepRun)return false;
  if(!atDeepExit(s,p)){s.deepStairsReached=false;s.deepDecisionShown=false;return false;}
- if(p.jumpActive||p.climb)return false;
+ if(p.testFlight||p.jumpActive||p.climb)return false;
  if(!deepFloorCleared(s)){if(p.moving&&!atDeepExit(s,{x:oldX,y:oldY}))g.notify(deepExitMessage(s));return false;}
  // Do not depend on a single frame of movement crossing a tiny trigger.
  // A player already on the bottom landing can finish combat and then proceed.
@@ -174,8 +174,8 @@ export function tickDeepMine(g,now){const s=g.scene,run=g.deepRun;if(!isDeepFloo
  collectDeepNotes(g);ensureDeepClues(g);
  if(!canEnterDeepFloor(s.deepMineFloor,g.player.paidMembership,run.testing)){leaveDeepMine(g,false);return;}
  const p=g.player,t=s.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t),hole=s.deepVoid.has(k(x,y));
- if(hole&&!p.jumpActive){const hit=Math.min(Math.max(0,p.stats.health-1),Math.max(1,Math.floor(p.stats.health*.1)));p.stats.health-=hit;p.x=(run.safe.x+.5)*t;p.y=(run.safe.y+.5)*t;p.jumpHeight=0;p.moving=false;g.clearKeys();g.audio.playEffect("deep-whisper");g.notify("The void catches you. Lost "+hit+" HP; returned to safe ground.");g.vitals.render(p.stats);}
- else if(!hole&&!p.jumpActive&&s.tiles[y]?.[x]===":")run.safe={x,y};
+ if(hole&&!p.testFlight&&!p.jumpActive){const hit=Math.min(Math.max(0,p.stats.health-1),Math.max(1,Math.floor(p.stats.health*.1)));p.stats.health-=hit;p.x=(run.safe.x+.5)*t;p.y=(run.safe.y+.5)*t;p.jumpHeight=0;p.moving=false;g.clearKeys();g.audio.playEffect("deep-whisper");g.notify("The void catches you. Lost "+hit+" HP; returned to safe ground.");g.vitals.render(p.stats);}
+ else if(!hole&&!p.testFlight&&!p.jumpActive&&s.tiles[y]?.[x]===":")run.safe={x,y};
  if(s.deepMineFloor>=75&&now>=run.nextWhisper){run.nextWhisper=now+25000+Math.random()*22000;g.audio.playEffect("deep-whisper");g.notify("Darkness whispers: "+taunts[Math.floor(Math.random()*taunts.length)]);}
  if(!s.deepCleared&&deepFloorCleared(s)){s.deepCleared=true;g.notify("Floor cleared! Walk through the unlocked exit chamber and down the stairs to leave or descend.");g.audio.playEffect("unlock");}
 }
