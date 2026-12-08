@@ -54,7 +54,7 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
   const stone=w.rockTypes.stone.tile,stones=[];for(let y=gateY+1;y<height-1;y++)for(let x=1;x<width-1;x++)if(grid[y][x]===stone)stones.push({x,y});
   // Reserve a reachable stone beside the central corridor. Preserve the ore
   // counts by moving one of the ordinary stone nodes if available.
-  const rock={x:9,y:11+Math.floor(random()*3)};
+  const rock={x:9,y:11+Math.floor(random()*2)};
   if(stones.length){const prior=shuffle(stones,random)[0];grid[prior.y][prior.x]=":";}
   grid[rock.y][rock.x]=stone;deepClueRock=k(rock.x,rock.y);
   if(!connected())throw Error("Clue rock must be reachable");

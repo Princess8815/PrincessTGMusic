@@ -6,6 +6,14 @@ export function drawDeepCaveTile(add,w,x,z,y,t,mode){
  const d=(w.deepMineFloor-1)/99,r=(i)=>hash(x,z,i+(w.deepSeed??0)),xx=x+.5,zz=z+.5,base=blend(0x62584c,0x383047,d),light=blend(0x94806a,0x62527e,d),dark=blend(0x40382e,0x201a2c,d),crystal=blend(0x7fabc0,0xaf7cf4,d);
  const rock=(c,X,Y,Z,a,b,c2,i)=>add("rock-"+(1+Math.floor(r(i)*7)),c,X,Y,Z,a,b,c2,r(i+13)*6.28);
  if(t==="#"){
+  // A natural slab with an exposed engraving face at the clue's wall.
+  // Keep the inscription free of the randomized overlapping rock meshes.
+  if(z===w.deepGateY&&w.objects?.some(o=>o.type==="deep-clue-wall"&&o.x===x)){
+   rock(base,xx,y+.84,zz,.98,1.68,.94,31);
+   add("box",light,xx,y+1.32,z+.99,.83,.64,.16,0,0);
+   add("box",dark,xx,y+.33,z+.97,.92,.50,.20,0,0);
+   rock(base,xx,y+2.0,zz,.95,.85,.9,32);return;
+  }
   const outside=x===0||z===0||x===w.width-1||z===w.height-1;
   // Irregular clustered stone rather than a smooth cube; cave shell closes the spaces behind it.
   for(let i=0;i<3;i++){const h=outside?1.1+r(i+7)*.7:.8+r(i+7)*1.1;rock(i%2?light:base,xx+(r(i+1)-.5)*.29,y+h*.48+i*.30,zz+(r(i+3)-.5)*.28,.88+r(i+5)*.18,h,.88+r(i+6)*.18,i+15);}
