@@ -1,3 +1,4 @@
+import {drawFungus} from "./deep-mine-fungi.js";
 import {plantModel} from "./plant-visuals.js";
 import {climbPose,swimPose} from "./character-rig-3d.js";
 import {roomCode,roomWall,roomWet,drawRoomWall,roomWaterGeometry,drawPoolLadder,drawRoomStairs,drawRoomDoor} from "./room-terrain.js";
@@ -271,6 +272,7 @@ export class ThreeWorld{
    if(/barrel|crate|bench|lamp|well|pillar|log-pile|mushroom|flower|bush/.test(o.type)){const key=/log/.test(o.type)?"logs":/mushroom/.test(o.type)?"mushrooms":/flower/.test(o.type)?"flowers":o.type.split("-").at(-1);const f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation});sceneryModel(rotatedAdder((...args)=>this.add(...args),f),key,x,y,z,0);}
    else if(o.type==="deep-void"){this.add("box",0x05030a,x,y-1.8,z,.99,.04,.99);for(const side of [-1,1]){this.add("box",0x241c35,x+side*.49,y-.9,z,.06,1.8,1);this.add("box",0x241c35,x,y-.9,z+side*.49,1,1.8,.06);}for(let i=0;i<6;i++){const a=i*Math.PI/3;this.add("rock",0x322c40,x+Math.cos(a)*.43,y+.045,z+Math.sin(a)*.43,.24,.13,.24);}}
    else if(o.type==="deep-treasure"){this.add("box",0x65422d,x,y+.22,z,.64,.44,.47);this.add("box",0xa27542,x,y+.46,z,.69,.16,.51);for(const dx of [-.23,.23]){this.add("box",0xc4a366,x+dx,y+.29,z,.065,.55,.52);}this.add("box",0xf0cd79,x,y+.34,z+.26,.13,.14,.05);}
+   else if(o.type==="deep-mushroom"){drawFungus((...args)=>this.add(...args),o.fungus,x,y,z);}
    else if(o.type==="deep-wood"){const h=.75+.10*o.remaining;this.add("cylinder",0x534354,x,y+h*.5,z,.27,h,.27,0,.10);for(const dx of [-1,1]){this.add("branch",0x81718c,x+dx*.16,y+h*.82,z,.15,.50,.16,0,-dx*.65);this.add("rock",0x7ca4aa,x+dx*.24,y+h+.06,z,.23,.29,.22);}this.add("rock",0x99b9b8,x,y+h,z,.30,.24,.30);}
    else if(o.type==="deep-fishing"){this.add("cylinder",0x574d64,x,y+.034,z,.94,.08,.94);this.add("cylinder",o.remaining?0x287a95:0x46545b,x,y+.085,z,.79,.035,.79);for(let i=0;i<6;i++){const a=i*Math.PI/3;this.add("rock",0x85758c,x+Math.cos(a)*.42,y+.09,z+Math.sin(a)*.42,.23,.20,.23);}if(o.remaining){this.add("glow-ball",0x70d5d8,x+.12,y+.11,z-.12,.12,.018,.05);this.add("glow-ball",0x70d5d8,x-.15,y+.11,z+.08,.13,.018,.05);}}
    else if(o.type==="deep-clue-note"){this.add("box",0xe4d1a1,x,y+.035,z,.30,.035,.23,.25);for(let i=0;i<3;i++)this.add("box",0x716044,x,y+.058,z-.06+i*.055,.18,.009,.014,.25);}
