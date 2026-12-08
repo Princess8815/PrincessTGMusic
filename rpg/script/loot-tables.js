@@ -1,4 +1,5 @@
 import {SKILLS} from "./skills.js";
+import {speciesLoot} from "./deep-mine-content.js";
 import {collectDungeonLoot} from "./fisher-quest.js";
 import {isQuestItem} from "./item-stacking.js";
 import {needsBrokenRod} from "./dungeon-results.js";
@@ -29,7 +30,7 @@ export function dropMonsterLoot(game,enemy,now,random=Math.random){
  const table=base&&{...base,entries:base.entries.filter(e=>e.item!=="broken_fishing_rod"&&e.item!=="repaired_fishing_rod"&&world.items[e.item]?.status!=="Legacy equipment")};
  const deep=Number.isInteger(scene.deepMineFloor);
  const drops=!deep&&needsBrokenRod(game,enemy)?[{id:"broken_fishing_rod",quantity:1}]:rollLoot(table,game.player,world.items,random);
- if(deep){for(let i=drops.length-1;i>=0;i--)if(isQuestItem(drops[i].id,world.items[drops[i].id]))drops.splice(i,1);drops.push({id:"coin",quantity:enemy.boss?scene.deepMineFloor*3:Math.max(1,Math.ceil(scene.deepMineFloor/5))});}
+ if(deep){drops.length=0;drops.push(...speciesLoot(enemy,scene.deepMineFloor).filter(d=>Object.hasOwn(world.items,d.id)));drops.push({id:"coin",quantity:enemy.boss?scene.deepMineFloor*3:Math.max(1,Math.ceil(scene.deepMineFloor/5))});}
  if(scene.dungeon){const placed=[];for(const d of drops){if(isQuestItem(d.id,world.items[d.id])&&((d.id==="broken_fishing_rod"&&game.fisherQuest?.stage!==3)||game.inventory.count(d.id)||(game.dungeonRewards?.[d.id]??0)>0))continue;if(collectDungeonLoot(game,d.id,d.quantity))placed.push(d);}return placed;}
  if(!drops.length)return [];
  pruneLoot(scene,now);const x=enemy.x/scene.tileSize-.5,y=enemy.y/scene.tileSize-.5;

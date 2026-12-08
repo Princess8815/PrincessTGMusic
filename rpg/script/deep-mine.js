@@ -1,3 +1,5 @@
+import {arenaFor,carveArena} from "./deep-mine-arenas.js";
+import {barrelReward,chestLoot,deepContentPrompt,useDeepContent} from "./deep-mine-content.js";
 import {collectDeepNotes,readDeepClueObject,ensureDeepClues,renderDeepClueHUD} from "./deep-mine-clues.js";
 import {floorPlan,MONSTERS,chooseWeighted} from "./deep-mine-data.js";
 import {PUZZLES,seededRandom,choosePuzzle,makePuzzle,openDeepPuzzle,plateTotal} from "./deep-mine-puzzles.js";
@@ -25,22 +27,27 @@ function defFor(w,f,id,boss=false){const plan=floorPlan(f),i=boss?f/5-1:MONSTERS
 }
 export function oreAllocation(weights,count){const total=weights.reduce((a,r)=>a+r.weight,0),rows=weights.map((r,i)=>({id:r.id,n:Math.floor(r.weight/total*count),rest:r.weight/total*count%1,i}));let remaining=count-rows.reduce((a,r)=>a+r.n,0);for(const r of [...rows].sort((a,b)=>b.rest-a.rest||a.i-b.i))if(remaining>0){r.n++;remaining--;}return rows.flatMap(r=>Array(r.n).fill(r.id));}
 export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
- const plan=floorPlan(floor);if(!plan)throw Error("Invalid floor");const random=seededRandom(seed),width=25,height=33,cx=12,gateY=9,spawn={x:cx,y:30},end={x:cx,y:2},boss=plan.boss,puzzle=makePuzzle(puzzleId??choosePuzzle(floor,random),floor,random);
+ const plan=floorPlan(floor);if(!plan)throw Error("Invalid floor");const random=seededRandom(seed),width=29+2*Math.floor(random()*3),height=35+2*Math.floor(random()*4),cx=12,gateY=9,spawn={x:cx,y:height-3},end={x:cx,y:2},boss=plan.boss,puzzle=makePuzzle(puzzleId??choosePuzzle(floor,random),floor,random);
  const grid=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||y===0||x===width-1||y===height-1?"#":":"));
  // Alternate carved side alcoves, with a permanent 3-tile-wide central route.
+ const arena=arenaFor(floor),parkour=floor%3===0?{x:width-4,y:height-6}:null,parkourIsland=parkour?k(parkour.x,parkour.y):null;
+ const reserved=(x,y)=>parkour&&Math.abs(x-parkour.x)<=2&&Math.abs(y-parkour.y)<=2;
  const occupied=new Set([k(spawn.x,spawn.y),k(end.x,end.y),k(cx,gateY+1)]),cells=[],voidHoles=new Set(),rockTiles=new Set(Object.values(w.rockTypes).map(r=>r.tile));
- for(let y=gateY+3;y<29;y++)for(let x=2;x<23;x++)if(Math.abs(x-cx)>2&&!(puzzle?.id==="pressure"&&y<=18))cells.push({x,y});
+ for(let y=gateY+3;y<height-4;y++)for(let x=2;x<width-2;x++)if(Math.abs(x-cx)>2&&!reserved(x,y)&&!(x===9&&y<=12)&&!(puzzle?.id==="pressure"&&y<=18))cells.push({x,y});
  const candidates=shuffle(cells,random);function take(){const p=candidates.pop();if(!p)throw Error("No placement cells");occupied.add(k(p.x,p.y));return p;}
  const directions=[[1,0],[-1,0],[0,1],[0,-1]];
  // Validate each solid placement against the entire explorable portion of this floor.
  function connected(){const seen=new Set([k(spawn.x,spawn.y)]),q=[spawn];for(let i=0;i<q.length;i++)for(const [dx,dy] of directions){const x=q[i].x+dx,y=q[i].y+dy,a=k(x,y);if(!seen.has(a)&&grid[y]?.[x]===":"&&!voidHoles.has(a)){seen.add(a);q.push({x,y});}}
- for(let y=gateY+1;y<height-1;y++)for(let x=1;x<width-1;x++){const t=grid[y][x],a=k(x,y);if(t===":"&&!voidHoles.has(a)&&!seen.has(a))return false;if(rockTiles.has(t)&&!directions.some(([dx,dy])=>seen.has(k(x+dx,y+dy))))return false;}return true;}
+ for(let y=gateY+1;y<height-1;y++)for(let x=1;x<width-1;x++){const t=grid[y][x],a=k(x,y);if(t===":"&&!voidHoles.has(a)&&a!==parkourIsland&&!seen.has(a))return false;if(rockTiles.has(t)&&!directions.some(([dx,dy])=>seen.has(k(x+dx,y+dy))))return false;}return true;}
  function takeBlock(tile,hole=false){const rejected=[];while(candidates.length){const p=candidates.pop(),a=k(p.x,p.y);if(hole)voidHoles.add(a);else grid[p.y][p.x]=tile;if(connected()){occupied.add(a);candidates.unshift(...rejected);return p;}if(hole)voidHoles.delete(a);else grid[p.y][p.x]=":";rejected.push(p);}candidates.unshift(...rejected);return null;}
- for(let x=1;x<width-1;x++)grid[gateY][x]="#";
+ for(let x=1;x<width-1;x++)grid[gateY][x]="#";carveArena(grid,arena,cx,gateY);
+ if(parkour)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)voidHoles.add(k(parkour.x+dx,parkour.y+dy));
  // A three-tile enclosed staircase, entered from its south end only.
  for(let y=2;y<=4;y++){grid[y][cx-2]="#";grid[y][cx+2]="#";}
  // Isolated rock pillars cannot split the main route. Vary the terrain on every seed.
  for(let i=0;i<12+Math.floor(floor/8);i++)if(!takeBlock("#"))break;
+ // Irregular rock clusters make each exploration chamber less rectangular.
+ const edge=2+Math.floor(random()*3);for(let y=19;y<height-5;y+=3)for(const x of [edge,width-1-edge]){const j=candidates.findIndex(p=>p.x===x&&p.y===y);if(j<0)continue;const p=candidates.splice(j,1)[0];grid[y][x]="#";if(!connected()){grid[y][x]=":";candidates.push(p);}}
  const ores=shuffle(oreAllocation(plan.ores,44+Math.floor(floor/10)),random);
  for(const id of ores){const type=w.rockTypes[id];if(!type)throw Error("Missing rock type "+id);if(!takeBlock(type.tile))throw Error("Unable to place reachable mining node "+id);}
  const objects=[],enemySpawns=[],clues=[],supplies=[];
@@ -66,6 +73,12 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
   object("deep-clue-note",{x:cx,y:[15,19,23,27][Math.floor(random()*4)]},{deepClue:deepClueSources.floor,deepClueKind:"floor"});
   const wallX=shuffle([3,4,5,6,7,8,16,17,18,19,20,21],random)[0];object("deep-clue-wall",{x:wallX,y:gateY+.55},{deepClue:deepClueSources.wall,deepClueKind:"wall"});
  }
+ if(parkour){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)object("deep-void",{x:parkour.x+dx,y:parkour.y+dy});object("deep-treasure",parkour,{loot:chestLoot(floor,random),deepContent:true,parkour:true});}
+ // Contents are seeded and placed in unused cells, not in pressure puzzles or clue slots.
+ for(let i=0;i<4+Math.floor(random()*3);i++)object("deep-supply-barrel",take(),{reward:barrelReward(floor,random),deepContent:true});
+ for(let i=0;i<2+Math.floor(random()*3);i++){const hardness=2+Math.floor(floor/20);object("deep-wood",take(),{hardness,remaining:hardness,quantity:1+Math.floor(floor/25),xp:8+floor,deepContent:true});}
+ for(let i=0;i<1+Math.floor(random()*2);i++)object("deep-fishing",take(),{remaining:2+Math.floor(random()*4),deepContent:true});
+ object("deep-treasure",take(),{loot:chestLoot(floor,random),deepContent:true});
  if(puzzle?.id==="pressure")for(let i=0;i<4;i++)object("deep-plate",{x:5+i*4,y:gateY+3},{deepPlate:i,deepLabel:"Pressure plate "+(i+1)});
  // Void pockets are optional hazards away from the critical central route.
  if(floor>=51)for(let i=0;i<Math.min(12,2+Math.floor((floor-51)/5));i++){const p=takeBlock(":",true);if(p)object("deep-void",p);}
@@ -74,7 +87,7 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  if(floor===100)object("sign",{x:cx-2,y:3},{text:"The hundredth seal is not the end. Below lies Darkness. The passage to floor 101 is sealed... for now."});
  const portals=[{...end,target:"outside",label:"Exit stairs · walk down to choose",deepDecision:true,deepStairs:true}];
  portals.push({x:cx,y:gateY+1,target:deepFloorId(floor),label:"",deepGate:true});
- const scene={id:deepFloorId(floor),name:"The Deep Mine · Floor "+floor,dungeon:true,deepMineFloor:floor,deepSeed:seed,deepPlan:plan,deepPuzzle:puzzle,deepGateY:gateY,deepStair:{x:cx,landingY:2,topY:5,depth:.72,width:3},deepGateOpen:false,deepCleared:false,deepStairsReached:false,deepDecisionShown:false,deepTesting:testing,deepClues:clues,deepClueSources,deepClueRock,deepClueEnemy,deepSupplies:supplies,deepVoid:voidHoles,paidRequired:floor>50&&!testing,elevation:0,width,height,tileSize:w.tileSize,tiles:grid.map(row=>row.join("")),items:w.items,monsters:w.monsters,spawn,portals,objects,enemySpawns,regions:[{id:"mines",name:"The Deep Mine",startX:0,endX:width,startY:0,endY:height}],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},buildings:[],furniture:[],assetRevision:0};
+ const scene={id:deepFloorId(floor),name:"The Deep Mine · Floor "+floor,dungeon:true,deepMineFloor:floor,deepSeed:seed,deepPlan:plan,deepArena:arena,deepParkour:parkour,deepPuzzle:puzzle,deepGateY:gateY,deepStair:{x:cx,landingY:2,topY:5,depth:.72,width:3},deepGateOpen:false,deepCleared:false,deepStairsReached:false,deepDecisionShown:false,deepTesting:testing,deepClues:clues,deepClueSources,deepClueRock,deepClueEnemy,deepSupplies:supplies,deepVoid:voidHoles,paidRequired:floor>50&&!testing,elevation:0,width,height,tileSize:w.tileSize,tiles:grid.map(row=>row.join("")),items:w.items,monsters:w.monsters,spawn,portals,objects,enemySpawns,regions:[{id:"mines",name:"The Deep Mine",startX:0,endX:width,startY:0,endY:height}],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},buildings:[],furniture:[],assetRevision:0};
  initializeRocks(scene,w.rockTypes);scene.enemies=createEnemies(scene,w.monsters);return scene;
 }
 export function installDeepMine(w){const origin=w.farmOrigin,at=origin?{x:origin.x+5,y:origin.y+8}:{x:w.spawn.x+2,y:w.spawn.y};w.deepMineReturn={x:at.x,y:at.y+1};w.portals.push({...at,target:DEEP_MINE,label:"Enter the Deep Mine"});w.objects.push({id:"deep-mine-sign",type:"sign",x:at.x-1,y:at.y,text:"The Deep Mine · 100 floors. Floors 1–50 free; 51–100 members. Leave after a clear to secure loot."});}
@@ -120,10 +133,10 @@ function openPressureDoor(g,s){const values=pressureValues(s),puzzle=s.deepPuzzl
  const ui=makeDialog(g,"Pressure plate seal","Current total: "+total.toFixed(2)+" · Required: "+puzzle.target.toFixed(2)+". Start at 12. Investigate barrels and plates with RT / interact. Push a barrel by standing beside it and interacting again from the desired direction.");if(!ui)return;
  const summary=document.createElement("p");summary.textContent=values.map((v,i)=>"Plate "+(i+1)+": "+(v===null?"empty":v)+(puzzle.revealed.includes(i)?" ("+puzzle.plates[i]+")":" (?)")).join(" · ");ui.body.append(summary);
  addButton(ui.body,"Reset barrel positions",()=>{for(const o of s.objects.filter(o=>o.deepPush)){Object.assign(o,o.deepStart);o.deepInspected=false;}s.assetRevision++;ui.d.close();g.notify("Barrels reset.");});addButton(ui.body,"Return to floor",()=>ui.d.close());ui.d.showModal();}
-export function nearbyDeepObject(g){const s=g.scene;if(!isDeepFloor(s))return null;const t=s.tileSize,p=g.player;return s.objects.filter(o=>!o.collected&&!(o.deepClueKind==="barrel"&&o.deepSearched)&&(o.deepSupply!==undefined||o.deepClueKind!==undefined||o.deepClue!==undefined||o.deepPlate!==undefined)).map(o=>({o,d:Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t)})).filter(a=>a.d<t*.85).sort((a,b)=>a.d-b.d)[0]?.o??null;}
-export function deepObjectPrompt(o){if(o?.deepClueKind==="barrel")return o.deepSearched?"Search barrel again":"Search barrel";if(o?.deepClueKind==="wall")return "Inspect wall engraving";if(o?.type==="deep-clue-note")return "Pick up scrap of parchment";if(o?.deepPush)return "Inspect / push barrel";if(o?.deepSupply!==undefined)return "Search barrel";if(o?.deepPlate!==undefined)return "Inspect pressure plate";return "";}
+export function nearbyDeepObject(g){const s=g.scene;if(!isDeepFloor(s))return null;const t=s.tileSize,p=g.player;return s.objects.filter(o=>!o.collected&&!(o.deepClueKind==="barrel"&&o.deepSearched)&&(o.deepContent||o.deepSupply!==undefined||o.deepClueKind!==undefined||o.deepClue!==undefined||o.deepPlate!==undefined)).map(o=>({o,d:Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t)})).filter(a=>a.d<t*.85).sort((a,b)=>a.d-b.d)[0]?.o??null;}
+export function deepObjectPrompt(o){if(o?.deepContent)return deepContentPrompt(null,o);if(o?.deepClueKind==="barrel")return o.deepSearched?"Search barrel again":"Search barrel";if(o?.deepClueKind==="wall")return "Inspect wall engraving";if(o?.type==="deep-clue-note")return "Pick up scrap of parchment";if(o?.deepPush)return "Inspect / push barrel";if(o?.deepSupply!==undefined)return "Search barrel";if(o?.deepPlate!==undefined)return "Inspect pressure plate";return "";}
 export function interactDeepObject(g){const s=g.scene,o=nearbyDeepObject(g);if(!o)return false;const t=s.tileSize,p=g.player;
- if(readDeepClueObject(g,o))return true;
+ if(o.deepContent)return useDeepContent(g,o);if(readDeepClueObject(g,o))return true;
  if(o.deepPush){if(!o.deepInspected){o.deepInspected=true;g.notify("Barrel weight: "+o.deepSupply+". Interact again from a side to push.");return true;}const dx=o.x+.5-p.x/t,dy=o.y+.5-p.y/t,step=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];if(pushPressureBarrel(s,o,...step)){g.audio.playEffect("interact");g.notify("Pushed barrel "+o.deepSupply+".");}else g.notify("That barrel cannot move in this direction.");return true;}
  if(o.deepSupply!==undefined){if(!s.deepSupplies.some(x=>x.id===o.deepSupplyId))s.deepSupplies.push({id:o.deepSupplyId,value:o.deepSupply});o.collected=true;s.assetRevision++;g.notify(o.deepLabel+": "+o.deepSupply+" · Collected for this puzzle.");}
  else if(o.deepClue!==undefined)return false;
