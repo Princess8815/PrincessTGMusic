@@ -121,7 +121,7 @@ export function enemySpecial(g,e,time,random=Math.random){
    case "evade":e.specialEvade=time+2500;break;
    case "buff":e.specialBuff={until:time+6000,power:s.power};break;
    case "haste":e.specialHaste={until:time+6000,power:s.power};break;
-   case "summon":{const minions=(scene.enemies??[]).filter(a=>a.summonedBy===e.id&&a.hp>0);if(!minions.length){const x=e.x+48,y=e.y;if(g.canOccupy(scene,x,y,10)){const hp=Math.max(1,Math.ceil(e.maxHp*.20));scene.enemies.push({id:e.id+"-reinforcement-"+time,monsterId:e.monsterId,def:{...e.def,name:e.def.name+" Minion",specials:[],maxHealth:hp},x,y,homeX:x,homeY:y,hp,maxHp:hp,level:e.level,alert:true,attackAt:time+1500,respawn:Infinity,summonedBy:e.id});}}break;}
+   case "summon":{const minions=(scene.enemies??[]).filter(a=>a.summonedBy===e.id&&a.hp>0);if(!minions.length){const x=e.x+48,y=e.y;if(g.canOccupy(scene,x,y,10)){const hp=Math.max(1,Math.ceil(e.maxHp*.20));scene.enemies.push({id:e.id+"-reinforcement-"+time,monsterId:e.monsterId,modelId:e.modelId,def:{...e.def,name:e.def.name+" Minion",specials:[],maxHealth:hp},x,y,homeX:x,homeY:y,hp,maxHp:hp,level:e.level,alert:true,attackAt:time+1500,respawn:Infinity,summonedBy:e.id});}}break;}
    case "pull":case "push":if(specialHit(s,c,e,p)){pushPlayer(g,e,s.kind==="pull"?-48:48);hit();}break;
    case "chain":if(specialHit(s,c,e,p)){hit();if(!g.dying)hazard(scene,{kind:"follow",owner:e.id,x:p.x,y:p.y,range:45,damage:damage*.6,next:time+700,until:time+1150});}break;
    case "execute":if(specialHit(s,c,e,p))specialDamage(g,damage*(p.stats.health<p.stats.maxHealth*.25?1.5:1),null,time);break;
