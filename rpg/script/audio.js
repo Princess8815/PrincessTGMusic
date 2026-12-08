@@ -147,6 +147,7 @@ export class RpgAudio {
       return;
     }
     if(name==="mine"||name==="rock-break"){this.mineSound(name==="rock-break");return;}
+    if(name==="deep-whisper"){const at=this.context.currentTime+.005;this.woodNoise(at,2.2,420,.7,.24,"bandpass");for(const [i,n] of [38,37,31].entries())this.note(this.effectsBus,n,at+i*.23,1.6,.055,"sine",.15);return;}
     if(name==="mine-roar"){const at=this.context.currentTime+.005;this.woodNoise(at,.65,480,.8,.48,"lowpass");this.woodThump(at,65,.65,.48);this.woodNoise(at+.08,.45,1300,1,.25,"bandpass");return;}
     if(name==="level-up"){const at=this.context.currentTime+.01;for(const [i,pitch] of [72,76,79,84,88].entries())this.note(this.effectsBus,pitch,at+i*.095,.26,.13,"triangle",.008);return;}
     if(name==="quest-complete"){this.questFanfare();return;}

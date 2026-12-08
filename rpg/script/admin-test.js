@@ -1,3 +1,4 @@
+import {openDeepMineAdmin} from "./deep-mine.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {SKILLS,xpForLevel,levelForXp} from "./skills.js";
 import {TEST_MODE_KEY,TEST_REENTER_KEY} from "./save-manager.js";
@@ -10,6 +11,7 @@ export class AdminTestMode{
     this.skill=$("rpg-test-skill");this.level=$("rpg-test-level");this.apply=$("rpg-test-apply");
     this.itemForm=$("rpg-test-items");this.itemSearch=$("rpg-test-item-search");this.item=$("rpg-test-item");this.quantity=$("rpg-test-quantity");this.give=$("rpg-test-give");
     this.itemSearch.addEventListener("input",()=>this.listItems());this.itemForm.addEventListener("submit",e=>{e.preventDefault();void this.giveItem();});
+    this.deepMineButton=document.createElement("button");this.deepMineButton.type="button";this.deepMineButton.textContent="Deep Mine · test floors / puzzles";this.deepMineButton.hidden=true;this.controls.append(this.deepMineButton);this.deepMineButton.onclick=async()=>{if(!this.allowed||!this.game.saves?.testMode||!await verifyStaff())return;const current=document.querySelector("dialog[open]");if(current)current.close();openDeepMineAdmin(this.game);};
     this.heal=$("rpg-test-heal");this.status=$("rpg-test-status");this.banner=$("rpg-test-banner");
     for(const def of SKILLS){const option=document.createElement("option");option.value=def.id;option.textContent=def.name;this.skill.append(option);}
     this.skill.addEventListener("change",()=>this.readLevel());
@@ -33,6 +35,7 @@ export class AdminTestMode{
     this.form.hidden=!this.allowed||!test;
     this.itemForm.hidden=!this.allowed||!test;for(const el of [this.itemSearch,this.item,this.quantity,this.give])el.disabled=this.busy||!test||!this.allowed;
     if(test&&this.catalog!==g.world?.items){this.catalog=g.world?.items;this.listItems();}
+    this.deepMineButton.hidden=!this.allowed||!test;this.deepMineButton.disabled=this.busy||g.scene?.dungeon===true;
     this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;
     this.toggle.textContent=test?"Disable test mode / return to live character":"Enable admin test mode";
     this.toggle.disabled=this.busy;this.apply.disabled=this.busy;this.skill.disabled=this.busy;this.level.disabled=this.busy;

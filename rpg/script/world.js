@@ -15,6 +15,7 @@ import {addFurnitureStore,constructionBlocked,registerFurnitureItems} from "./co
 import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
+import {installDeepMine} from "./deep-mine.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js";
@@ -177,6 +178,7 @@ export async function loadWorld({placements=true}={}) {
   addCombatGrounds(world);
   installWillowfinHeadwaters(world);
   clearGroveShopSite(world);
+  installDeepMine(world);
   world.resourceOriginal.tiles=[...world.tiles];
   return world;
 }
