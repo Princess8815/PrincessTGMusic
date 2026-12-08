@@ -27,22 +27,27 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  const plan=floorPlan(floor);if(!plan)throw Error("Invalid floor");const random=seededRandom(seed),width=25,height=33,cx=12,gateY=9,spawn={x:cx,y:30},end={x:cx,y:3},boss=plan.boss,puzzle=boss?makePuzzle(puzzleId??choosePuzzle(floor,random),floor,random):null;
  const grid=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||y===0||x===width-1||y===height-1?"#":":"));
  // Alternate carved side alcoves, with a permanent 3-tile-wide central route.
- const occupied=new Set([k(spawn.x,spawn.y),k(end.x,end.y),k(cx,gateY+1)]),cells=[];
+ const occupied=new Set([k(spawn.x,spawn.y),k(end.x,end.y),k(cx,gateY+1)]),cells=[],voidHoles=new Set(),rockTiles=new Set(Object.values(w.rockTypes).map(r=>r.tile));
  for(let y=boss?gateY+3:5;y<29;y++)for(let x=2;x<23;x++)if(Math.abs(x-cx)>2&&!(puzzle?.id==="pressure"&&y<=18))cells.push({x,y});
  const candidates=shuffle(cells,random);function take(){const p=candidates.pop();if(!p)throw Error("No placement cells");occupied.add(k(p.x,p.y));return p;}
+ const directions=[[1,0],[-1,0],[0,1],[0,-1]];
+ // Validate each solid placement against the entire explorable portion of this floor.
+ function connected(){const seen=new Set([k(spawn.x,spawn.y)]),q=[spawn];for(let i=0;i<q.length;i++)for(const [dx,dy] of directions){const x=q[i].x+dx,y=q[i].y+dy,a=k(x,y);if(!seen.has(a)&&grid[y]?.[x]===":"&&!voidHoles.has(a)){seen.add(a);q.push({x,y});}}
+ for(let y=boss?gateY+1:1;y<height-1;y++)for(let x=1;x<width-1;x++){const t=grid[y][x],a=k(x,y);if(t===":"&&!voidHoles.has(a)&&!seen.has(a))return false;if(rockTiles.has(t)&&!directions.some(([dx,dy])=>seen.has(k(x+dx,y+dy))))return false;}return true;}
+ function takeBlock(tile,hole=false){const rejected=[];while(candidates.length){const p=candidates.pop(),a=k(p.x,p.y);if(hole)voidHoles.add(a);else grid[p.y][p.x]=tile;if(connected()){occupied.add(a);candidates.unshift(...rejected);return p;}if(hole)voidHoles.delete(a);else grid[p.y][p.x]=":";rejected.push(p);}candidates.unshift(...rejected);return null;}
  if(boss)for(let x=1;x<width-1;x++)grid[gateY][x]="#";
  // Isolated rock pillars cannot split the main route. Vary the terrain on every seed.
- for(let i=0;i<12+Math.floor(floor/8);i++){const p=take();grid[p.y][p.x]="#";}
+ for(let i=0;i<12+Math.floor(floor/8);i++)if(!takeBlock("#"))break;
  const ores=shuffle(oreAllocation(plan.ores,44+Math.floor(floor/10)),random);
- for(const id of ores){const p=take();const type=w.rockTypes[id];if(!type)throw Error("Missing rock type "+id);grid[p.y][p.x]=type.tile;}
- const objects=[],enemySpawns=[],voidHoles=new Set(),clues=[],supplies=[];
+ for(const id of ores){const type=w.rockTypes[id];if(!type)throw Error("Missing rock type "+id);if(!takeBlock(type.tile))throw Error("Unable to place reachable mining node "+id);}
+ const objects=[],enemySpawns=[],clues=[],supplies=[];
  function object(type,p,extra={}){const o={id:deepFloorId(floor)+"-"+type+"-"+objects.length,type,...p,...extra};objects.push(o);return o;}
  for(let i=0;i<plan.normalCount;i++){const p=take(),id=chooseWeighted(plan.monsters,random);enemySpawns.push({id:"deep-enemy-"+i,monster:defFor(w,floor,id),...p});}
  if(puzzle?.id==="gears"||puzzle?.id==="pressure")for(const [i,value] of puzzle.items.entries()){const p=puzzle.id==="pressure"?{x:6+i*4,y:16}:take();object("mine-decor",p,{style:2,deepSupply:value,deepSupplyId:i,deepLabel:puzzle.id==="gears"?"Gear barrel":"Weighted barrel",deepPush:puzzle.id==="pressure",deepStart:{...p}});}
  if(puzzle?.id==="switches"||puzzle?.id==="elemental")for(const [i,value] of puzzle.order.entries())object("sign",take(),{deepClue:i,text:"Clue "+(i+1)+": "+(typeof value==="number"?"Lever "+(value+1):value)});
  if(puzzle?.id==="pressure")for(let i=0;i<4;i++)object("deep-plate",{x:5+i*4,y:gateY+3},{deepPlate:i,deepLabel:"Pressure plate "+(i+1)});
  // Void pockets are optional hazards away from the critical central route.
- if(floor>=51)for(let i=0;i<Math.min(12,2+Math.floor((floor-51)/5));i++){const p=take();voidHoles.add(k(p.x,p.y));object("deep-void",p);}
+ if(floor>=51)for(let i=0;i<Math.min(12,2+Math.floor((floor-51)/5));i++){const p=takeBlock(":",true);if(p)object("deep-void",p);}
  for(const y of [6,19,25])object("mine-lantern",{x:cx+2,y});
  if(floor>=51&&floor%5===1)object("sign",{x:cx-2,y:28},{text:floor<75?"A scratched warning: Something waits beneath the hundredth seal. Floor 101. Do not answer the voice.":"The writing changes as you read: Darkness remembers every step. Floor 101 is waiting."});
  if(floor===100)object("sign",{x:cx-2,y:3},{text:"The hundredth seal is not the end. Below lies Darkness. The passage to floor 101 is sealed... for now."});
@@ -76,7 +81,7 @@ function puzzleDoor(g,s){if(s.deepGateOpen)return;const puzzle=s.deepPuzzle;if(p
  for(const field of ["items","target","plates","order","caps"])if(puzzle[field]!==undefined)p[field]=structuredClone(puzzle[field]);return p;},inventory:()=>s.deepSupplies.map(x=>x.value),clues:()=>s.deepClues.sort((a,b)=>a.index-b.index).map(c=>(c.index+1)+": "+c.label)});}
 export function pressureValues(s){return [0,1,2,3].map(i=>{const plate=s.objects.find(o=>o.deepPlate===i);return s.objects.find(o=>o.deepPush&&o.x===plate.x&&o.y===plate.y)?.deepSupply??null;});}
 export function pushPressureBarrel(s,o,dx,dy){const x=o.x+dx,y=o.y+dy;if(Math.abs(dx)+Math.abs(dy)!==1||x<3||x>21||y<11||y>18||s.tiles[y]?.[x]!==":"||s.deepVoid.has(k(x,y))||s.objects.some(p=>p!==o&&!p.collected&&p.deepPlate===undefined&&p.x===x&&p.y===y))return false;o.x=x;o.y=y;s.assetRevision++;return true;}
-function openPressureDoor(g,s){const values=pressureValues(s),puzzle=s.deepPuzzle;const total=plateTotal(values.map(v=>v??1),puzzle.plates);if(values.every(v=>v!==null)&&Math.abs(total-puzzle.target)<1e-9){puzzle.solved=true;unlockGate(g,s);return;}
+function openPressureDoor(g,s){const values=pressureValues(s),puzzle=s.deepPuzzle;const total=plateTotal(values,puzzle.plates);if(values.every(v=>v!==null)&&Math.abs(total-puzzle.target)<1e-9){puzzle.solved=true;unlockGate(g,s);return;}
  const ui=makeDialog(g,"Pressure plate seal","Current total: "+total.toFixed(2)+" · Required: "+puzzle.target.toFixed(2)+". Start at 12. Investigate barrels and plates with RT / interact. Push a barrel by standing beside it and interacting again from the desired direction.");if(!ui)return;
  const summary=document.createElement("p");summary.textContent=values.map((v,i)=>"Plate "+(i+1)+": "+(v===null?"empty":v)+(puzzle.revealed.includes(i)?" ("+puzzle.plates[i]+")":" (?)")).join(" · ");ui.body.append(summary);
  addButton(ui.body,"Reset barrel positions",()=>{for(const o of s.objects.filter(o=>o.deepPush)){Object.assign(o,o.deepStart);o.deepInspected=false;}s.assetRevision++;ui.d.close();g.notify("Barrels reset.");});addButton(ui.body,"Return to floor",()=>ui.d.close());ui.d.showModal();}
