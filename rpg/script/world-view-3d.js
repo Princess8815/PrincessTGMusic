@@ -118,12 +118,12 @@ export class ThreeWorld{
   this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),...rockGeometries(T),leaf:new T.IcosahedronGeometry(.5,1),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),shade:new T.CylinderGeometry(.30,.5,1,20),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
   const shield=new T.Shape();shield.moveTo(-.5,.43);shield.quadraticCurveTo(0,.55,.5,.43);shield.lineTo(.45,-.02);shield.quadraticCurveTo(.32,-.31,0,-.5);shield.quadraticCurveTo(-.32,-.31,-.45,-.02);shield.closePath();this.geo.shield=new T.ExtrudeGeometry(shield,{depth:1,bevelEnabled:false,curveSegments:8});this.geo.shield.translate(0,0,-.5);
   const wing=new T.Shape();wing.moveTo(-.5,.04);wing.quadraticCurveTo(-.20,.48,.5,.26);wing.lineTo(.42,-.40);wing.quadraticCurveTo(.22,-.14,.10,-.42);wing.quadraticCurveTo(-.02,-.12,-.18,-.38);wing.quadraticCurveTo(-.30,-.09,-.5,.04);wing.closePath();this.geo["deep-wing"]=new T.ExtrudeGeometry(wing,{depth:.035,bevelEnabled:false,curveSegments:6});this.geo["deep-wing"].rotateX(-Math.PI/2);
-  this.geo.bush=new T.SphereGeometry(.5,16,12);Object.assign(this.geo,heldGeometry(T));this.materials=new Map();this.supplyLabelMaterials=new Map();this.labels=new Map();this.entities=new Map();this.tmp=new T.Object3D();this.tint=new T.Color();this.surface=surfaceMaterials(T);this.batchMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:.84,map:this.surface.detail});this.floorMarkMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});this.fireMaterial=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});this.batches=new Map();
+  this.geo.bush=new T.SphereGeometry(.5,16,12);Object.assign(this.geo,heldGeometry(T));this.materials=new Map();this.handMaterials=new Map();this.supplyLabelMaterials=new Map();this.labels=new Map();this.entities=new Map();this.tmp=new T.Object3D();this.tint=new T.Color();this.surface=surfaceMaterials(T);this.batchMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:.84,map:this.surface.detail});this.floorMarkMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});this.fireMaterial=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});this.batches=new Map();
   this.hand=new T.Group();this.perspective.add(this.hand);this.scene.add(this.perspective);this.hand.visible=false;this.weatherPositions=new Float32Array(300*3);const bg=new T.BufferGeometry();bg.setAttribute("position",new T.BufferAttribute(this.weatherPositions,3));this.rain=new T.Points(bg,new T.PointsMaterial({color:0xcdeeff,size:.035,transparent:true,opacity:.8}));this.rain.frustumCulled=false;this.rain.visible=false;this.scene.add(this.rain);
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","cascade","foliage","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","cascade","foliage","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw]);}
@@ -249,7 +249,7 @@ export class ThreeWorld{
   if(w.deepMineFloor)drawDeepGate((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
-  interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z));
+  interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]));
   // Estate rooms live in separate runtime grids. Draw a one-hop, correctly
   // aligned view of the actual neighboring room behind each open doorway.
   const world=this.worldSource?.();
@@ -262,7 +262,7 @@ export class ThreeWorld{
     if(t==="#"){const authored=roomCode(dest,x,z);if(roomWall(authored))drawRoomWall(add,authored,x,z,y);else interiorWall(add,dest,roomKind,x,z,y,mode);}
     else if(t!=null&&!roomTile(add,roomKind,t,x+.5,y,z+.5,(x+z)%3)){if(t==="W")add("box",0x477b86,x+.5,y+.025,z+.5,1,.05,1);else for(let i=0;i<4;i++)add("box",[0xb68b5e,0xc39a6d,0xd0a579][(x+z+i)%3],x+.5,y+.012,z+(i+.5)/4,.998,.024,.247);}
    }
-   interiorShell(add,dest,roomKind,mode,(x,z)=>this.height(dest,x,z));
+   interiorShell(add,dest,roomKind,mode,(x,z)=>this.height(dest,x,z),p=>p.estatePortal&&p.target===w.id);
    if(roomKind)roomDetails(add,roomKind,dest);
    for(const f of dest.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2;furnitureModel(add,f.type,x,this.height(dest,x,z),z,a,b,f.rotation??0);}
   }
@@ -333,7 +333,7 @@ export class ThreeWorld{
   return e.g;
  }
  updateTool(player,tool,q,time,working,mode,appearance,pose){const id=tool?.id??tool?.toolType??tool?.name??"",first=mode==="first";const key=id+":"+first+":"+(appearance?.skin??"")+":"+ (appearance?.gear?.gloves?.id??"");if(this.toolStamp!==key||this.toolParent!==player){if(this.toolModel)this.toolModel.removeFromParent();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player.userData.rig?.grip??player).add(group);const skin=color(appearance?.skin,0xe991b4);if(first){this.piece(group,"ball",skin,0,-.12,.06,.20,.28,.18);this.armor(group,appearance?.gear,true);}if(id)heldModel((...args)=>this.piece(group,...args),tool);}
-  this.hand.visible=first;const model=this.toolModel;model.position.set(first?.42+(pose?.handX??0):0,first?-.48+(pose?.handY??0):0,first?-.95:.045);model.rotation.set(first?((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0)):0,0,-.45+(first?(pose?.handRoll??0):0));model.visible=first||!!id;}
+  this.hand.visible=first;const model=this.toolModel;model.scale.setScalar(1);model.position.set(first?.42+(pose?.handX??0):0,first?-.48+(pose?.handY??0):0,first?-.95:.045);model.rotation.set(first?((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0)):0,0,-.45+(first?(pose?.handRoll??0):0));model.visible=first||!!id;}
  supplyArt(group,item){heldModel((...args)=>this.piece(group,...args),item);if(!supplyLabelNeeded(item))return;const T=this.T,key=item.id??item.name;let mat=this.supplyLabelMaterials.get(key);if(!mat){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=128;const c=canvas.getContext("2d");c.fillStyle="#f6e8be";c.fillRect(0,0,256,128);c.strokeStyle="#8e704a";c.lineWidth=6;c.strokeRect(4,4,248,120);c.textAlign="center";c.textBaseline="middle";c.font="40px system-ui";c.fillText(item.icon??"◆",128,38);c.fillStyle="#463923";c.font="bold 24px system-ui";c.fillText(item.name??String(key).replaceAll("_"," "),128,91,240);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false});this.supplyLabelMaterials.set(key,mat);}const mesh=new T.Mesh(this.geo.box,mat);mesh.position.set(0,.12,.095);mesh.scale.set(.17,.085,.005);group.add(mesh);}
  updateSelectedSupply(player,item,mode,gear,pose,appearance){
   const first=mode==="first",kind=heldType(item),eligible=!!(item?.id&&!gear.offhand&&item.id!=="construction_hammer");
@@ -397,7 +397,7 @@ export class ThreeWorld{
   else camera.aspect=aspect;
   const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor||w.deepMineFloor),roof=enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;
   const blocked=(x,y,z)=>{
-   const tile=this.tile(w,Math.floor(x),Math.floor(z)),floor=this.height(w,x,z);
+   const tile=this.tile(w,Math.floor(x),Math.floor(z)),floor=enclosed&&!w.roomTerrain?roof-CEILING_HEIGHT:this.height(w,x,z);
    if(tile==null||y<floor+.045)return true;
    if(enclosed&&y>roof-.16)return true;
    if(cave&&y>(w.deepMineFloor?0:floor)+caveRoofHeight(x,z)-.12)return true;
@@ -420,13 +420,28 @@ export class ThreeWorld{
    // Retract the actual hand geometry toward the eye when it would enter a
    // wall, floor or ceiling. Test each mesh's local bounding-box corners.
    this.hand.scale.setScalar(1);camera.updateMatrixWorld(true);this.hand.updateMatrixWorld(true);
-   let fraction=1;const eye=pose.position,point=new T.Vector3();
-   this.hand.traverse(mesh=>{if(!mesh.isMesh||!mesh.visible||!mesh.geometry)return;let parent=mesh.parent;while(parent&&parent!==this.hand){if(!parent.visible)return;parent=parent.parent;}
-    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();const box=mesh.geometry.boundingBox;if(!box)return;
-    for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){point.set(x,y,z).applyMatrix4(mesh.matrixWorld);fraction=Math.min(fraction,viewClearFraction(eye,[point.x,point.y,point.z],blocked,.035));}
-   });
-   this.hand.scale.setScalar(Math.max(.075,Math.min(1,fraction*.97)));this.hand.updateMatrixWorld(true);
-  }else this.hand.scale.setScalar(1);
+   let fraction=1;const eye=pose.position;
+   for(const group of [this.toolModel,this.leftHand]){
+    if(!group?.visible)continue;
+    group.traverse(mesh=>{if(!mesh.isMesh)return;mesh.castShadow=false;mesh.receiveShadow=false;
+     const original=mesh.userData.originalHandMaterial??mesh.material;if(!original?.isMeshStandardMaterial)return;mesh.userData.originalHandMaterial=original;
+     if(!this.handMaterials.has(original)){const mat=original.clone();mat.metalness=Math.min(.25,mat.metalness);mat.emissive.copy(mat.color);mat.emissiveIntensity=.14;this.handMaterials.set(original,mat);}mesh.material=this.handMaterials.get(original);
+    });
+    const box=new T.Box3().setFromObject(group);if(box.isEmpty())continue;
+    for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])fraction=Math.min(fraction,viewClearFraction(eye,[x,y,z],blocked,.035));
+   }
+   // Scale toward the eye with a little lowering at obstacles. Suppress
+   // the held model entirely when even its retracted pose cannot fit.
+   this.hand.scale.setScalar(Math.max(.055,Math.min(1,fraction*.97)));
+   this.hand.visible=fraction>.055;this.hand.updateMatrixWorld(true);
+  }else{
+   this.hand.scale.setScalar(1);
+   const tool=this.toolModel;if(mode==="third"&&tool?.visible&&local?.visible){
+    tool.scale.setScalar(1);tool.updateWorldMatrix(true,true);const origin=new T.Vector3();tool.getWorldPosition(origin);const box=new T.Box3().setFromObject(tool);
+    let fit=1;if(!box.isEmpty())for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])fit=Math.min(fit,viewClearFraction([origin.x,origin.y,origin.z],[x,y,z],blocked,.018));
+    tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));
+   }
+  }
   this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=.98-.52*depth;this.sun.intensity=.38-.23*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;

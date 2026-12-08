@@ -21,7 +21,7 @@ export const CEILING_HEIGHT=2.75;
 export function enclosedBuilding(w){
  if(!w?.tiles?.length||w.id==="outside"||w.id==="expedition"||w.dungeon||w.mine||w.hedgeMaze||w.balconyView||w.estateRoom==="balcony")return false;
  if(w.devRoom||w.id==="house"||w.id?.startsWith("estate-"))return true;
- return (w.portals??[]).some(p=>p.target==="outside"&&boundaryDoor(w,p));
+ return (w.portals??[]).some(p=>p.target==="outside"&&boundaryDoor(w,p))||w.tiles.some(row=>row.includes("#"))&&w.tiles.some(row=>row.includes("D"));
 }
 export function boundaryDoor(w,p){
  const x=Math.floor(p.x),z=Math.floor(p.y),width=w.width??w.tiles[0].length,height=w.height??w.tiles.length;
@@ -38,7 +38,7 @@ export function interiorWall(add,w,kind,x,z,y,mode){
  const box=(c,low,high)=>add("box",c,x+.5,y+(low+high)/2,z+.5,1,high-low,1);
  box(trim,-.04,.15);box(wall,.15,h-.14);box(trim,h-.14,h);
 }
-export function interiorShell(add,w,kind,mode,ground=()=>0){
+export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.estatePortal){
  if(!enclosedBuilding(w))return false;
  const [wall,trim,ceiling,door,beam]=roomPalette(w,kind);
  const width=w.width??w.tiles[0].length,height=w.height??w.tiles.length,base=interiorBase(w,ground);
@@ -69,7 +69,7 @@ export function interiorShell(add,w,kind,mode,ground=()=>0){
   // Local +Z points into the room, so -Z is the outside edge of the
   // doorway tile. Leave its walkable interior and interaction point clear.
   const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y,q.z-x*sn+z*cs,s,h,d,angle);
-  const open=!!p.estatePortal;
+  const open=openPortal(p);
   for(const s of [-1,1])at(trim,s*.43,.84,-.36,.14,1.68,.25);
   at(trim,0,1.70,-.36,1,.16,.25);
   at(trim,0,.025,-.35,.93,.05,.27);
