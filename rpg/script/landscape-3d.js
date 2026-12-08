@@ -1,3 +1,4 @@
+import {deepStairSurface} from "./deep-mine-scenery.js";
 import {roomBed} from "./room-terrain.js";
 import {terrainDelta} from "./terrain-brush.js";
 import {floorHeight} from "./custom-mines.js";
@@ -226,6 +227,7 @@ export function fillEastFieldsValley(world,x,z,ground,base=(a,b)=>baseGroundHeig
 export const GROUND_SUBDIVISIONS=4;
 const groundCache=new WeakMap();
 export function groundHeight(world,x,z,ignoreExcavation=false){
+ const deep=deepStairSurface(world,x,z);if(deep!==null)return deep;
  const excavation=ignoreExcavation?null:floorHeight(world,x,z);if(excavation!==null)return excavation;
  let q=groundCache.get(world);
  if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles||q.revision!==world.terrainRevision||q.assetRevision!==world.assetRevision){

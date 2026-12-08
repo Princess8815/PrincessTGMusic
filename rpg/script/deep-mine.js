@@ -36,6 +36,8 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  for(let y=gateY+1;y<height-1;y++)for(let x=1;x<width-1;x++){const t=grid[y][x],a=k(x,y);if(t===":"&&!voidHoles.has(a)&&!seen.has(a))return false;if(rockTiles.has(t)&&!directions.some(([dx,dy])=>seen.has(k(x+dx,y+dy))))return false;}return true;}
  function takeBlock(tile,hole=false){const rejected=[];while(candidates.length){const p=candidates.pop(),a=k(p.x,p.y);if(hole)voidHoles.add(a);else grid[p.y][p.x]=tile;if(connected()){occupied.add(a);candidates.unshift(...rejected);return p;}if(hole)voidHoles.delete(a);else grid[p.y][p.x]=":";rejected.push(p);}candidates.unshift(...rejected);return null;}
  for(let x=1;x<width-1;x++)grid[gateY][x]="#";
+ // A three-tile enclosed staircase, entered from its south end only.
+ grid[1][cx]="#";for(let y=2;y<=4;y++){grid[y][cx-1]="#";grid[y][cx+1]="#";}
  // Isolated rock pillars cannot split the main route. Vary the terrain on every seed.
  for(let i=0;i<12+Math.floor(floor/8);i++)if(!takeBlock("#"))break;
  const ores=shuffle(oreAllocation(plan.ores,44+Math.floor(floor/10)),random);
@@ -48,12 +50,12 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  if(puzzle?.id==="pressure")for(let i=0;i<4;i++)object("deep-plate",{x:5+i*4,y:gateY+3},{deepPlate:i,deepLabel:"Pressure plate "+(i+1)});
  // Void pockets are optional hazards away from the critical central route.
  if(floor>=51)for(let i=0;i<Math.min(12,2+Math.floor((floor-51)/5));i++){const p=takeBlock(":",true);if(p)object("deep-void",p);}
- for(const [x,y] of [[10,6],[14,6],[10,13],[14,19],[10,25],[14,28]])if(grid[y]?.[x]===":"&&!voidHoles.has(k(x,y))&&!objects.some(o=>o.x===x&&o.y===y))object("mine-lantern",{x,y});
+ for(const [x,y] of [[10,6],[14,6],[10,13],[14,19],[10,25],[14,28]])if(grid[y]?.[x]===":"&&!(puzzle.id==="pressure"&&y>=11&&y<=18)&&!voidHoles.has(k(x,y))&&!objects.some(o=>o.x===x&&o.y===y))object("mine-lantern",{x,y});
  if(floor>=51&&floor%5===1)object("sign",{x:cx-2,y:28},{text:floor<75?"A scratched warning: Something waits beneath the hundredth seal. Floor 101. Do not answer the voice.":"The writing changes as you read: Darkness remembers every step. Floor 101 is waiting."});
  if(floor===100)object("sign",{x:cx-2,y:3},{text:"The hundredth seal is not the end. Below lies Darkness. The passage to floor 101 is sealed... for now."});
  const portals=[{...end,target:"outside",label:"Exit stairs · walk down to choose",deepDecision:true,deepStairs:true}];
  portals.push({x:cx,y:gateY+1,target:deepFloorId(floor),label:"Puzzle gate: "+PUZZLES.find(p=>p.id===puzzle.id).name,deepGate:true});
- const scene={id:deepFloorId(floor),name:"The Deep Mine · Floor "+floor,dungeon:true,deepMineFloor:floor,deepSeed:seed,deepPlan:plan,deepPuzzle:puzzle,deepGateY:gateY,deepGateOpen:false,deepCleared:false,deepStairsReached:false,deepTesting:testing,deepClues:clues,deepSupplies:supplies,deepVoid:voidHoles,paidRequired:floor>50&&!testing,elevation:0,width,height,tileSize:w.tileSize,tiles:grid.map(row=>row.join("")),items:w.items,monsters:w.monsters,spawn,portals,objects,enemySpawns,regions:[{id:"mines",name:"The Deep Mine",startX:0,endX:width,startY:0,endY:height}],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},buildings:[],furniture:[],assetRevision:0};
+ const scene={id:deepFloorId(floor),name:"The Deep Mine · Floor "+floor,dungeon:true,deepMineFloor:floor,deepSeed:seed,deepPlan:plan,deepPuzzle:puzzle,deepGateY:gateY,deepStair:{x:cx,landingY:2,topY:5,depth:1.2},deepGateOpen:false,deepCleared:false,deepStairsReached:false,deepTesting:testing,deepClues:clues,deepSupplies:supplies,deepVoid:voidHoles,paidRequired:floor>50&&!testing,elevation:0,width,height,tileSize:w.tileSize,tiles:grid.map(row=>row.join("")),items:w.items,monsters:w.monsters,spawn,portals,objects,enemySpawns,regions:[{id:"mines",name:"The Deep Mine",startX:0,endX:width,startY:0,endY:height}],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},buildings:[],furniture:[],assetRevision:0};
  initializeRocks(scene,w.rockTypes);scene.enemies=createEnemies(scene,w.monsters);return scene;
 }
 export function installDeepMine(w){const origin=w.farmOrigin,at=origin?{x:origin.x+5,y:origin.y+8}:{x:w.spawn.x+2,y:w.spawn.y};w.deepMineReturn={x:at.x,y:at.y+1};w.portals.push({...at,target:DEEP_MINE,label:"Enter the Deep Mine"});w.objects.push({id:"deep-mine-sign",type:"sign",x:at.x-1,y:at.y,text:"The Deep Mine · 100 floors. Floors 1–50 free; 51–100 members. Leave after a clear to secure loot."});}

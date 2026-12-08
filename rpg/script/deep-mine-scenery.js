@@ -35,9 +35,19 @@ export function drawDeepGate(add,w,ground){
   add("box",metal,x,y+1.23,z+.21,.60,.60,.11,0,Math.PI/4);add("glow-ball",glow,x,y+1.23,z+.30,.21,.21,.09);
  }
 }
+// The last two tiles slope into a recessed landing. Walking and the camera
+// follow the same step heights as the stone stair mesh.
+export function deepStairSurface(w,x,z){
+ const s=w.deepStair;if(!s||x<=s.x||x>=s.x+1||z<s.landingY||z>=s.topY)return null;
+ const steps=10,run=s.topY-(s.landingY+1),index=Math.min(steps,Math.max(0,Math.ceil((s.topY-z)/run*steps)));
+ return -s.depth*index/steps;
+}
+export function deepStairCut(w,x,z){const s=w.deepStair;return !!s&&x===s.x&&z>=s.landingY&&z<s.topY;}
 export function drawDeepDescent(add,x,y,z,f){
- const dark=0x161421,stone=0x62556b;add("box",dark,x,y+.035,z,.88,.07,.88);
- for(const s of [-1,1])add("box",stone,x+s*.43,y+.12,z,.14,.24,1);
- for(let i=0;i<5;i++)add("box",stone,x,y+.10+i*.035,z-.34+i*.16,.73,.075,.14);
- for(const s of [-1,1]){add("box",0x70563e,x+s*.48,y+.49,z-.35,.085,.98,.085);add("glow-ball",f>=75?0xc397ff:0xffc06a,x+s*.48,y+1.03,z-.35,.17,.22,.17);}
+ const dark=0x28222c,stone=0x62556b,depth=1.2,top=z+2.5,bottom=z-.5;
+ // Fill the recessed landing and the ten risers, leaving the upper entrance clear.
+ add("box",stone,x,y-depth-.08,z,.99,.16,.99);
+ for(let i=0;i<10;i++){const h=depth*(i+1)/10;add("box",i%2?stone:0x71657a,x,y-(depth+h)/2-.04,top-(i+.5)*.2,.99,depth-h+.08,.202);}
+ for(const s of [-1,1]){add("box",dark,x+s*.49,y-depth/2,z+1,.09,depth,3);add("box",stone,x+s*.48,y+.10,z+1,.12,.20,3);add("box",0x70563e,x+s*.43,y+.42,top-.22,.085,.84,.085);add("glow-ball",f>=75?0xc397ff:0xffc06a,x+s*.43,y+.88,top-.22,.17,.22,.17);}
+ add("box",dark,x,y-depth/2,bottom+.04,.99,depth,.08);
 }
