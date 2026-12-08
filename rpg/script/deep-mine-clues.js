@@ -8,8 +8,8 @@ export function discoverDeepClue(g,index,source){
 export function deepRockClue(g,rock){const s=g.scene;if(!s?.deepMineFloor||s.deepClueRock!==rock.x+","+rock.y)return false;return discoverDeepClue(g,s.deepClueSources.rock,"Discovered inside the rock");}
 export function dropDeepEnemyClue(g,e){
  const s=g.scene;if(!s?.deepMineFloor||s.deepClueEnemy!==e.id||e.summonedBy||s.deepClueDropped)return false;
- s.deepClueDropped=true;const t=s.tileSize;
- s.objects.push({id:s.id+"-enemy-clue",type:"deep-clue-note",x:e.x/t-.5,y:e.y/t-.5,deepClue:s.deepClueSources.enemy,deepClueKind:"enemy"});s.assetRevision++;return true;
+ s.deepClueDropped=true;const t=s.tileSize;let x=e.x/t-.5,y=e.y/t-.5;const tx=Math.floor(e.x/t),ty=Math.floor(e.y/t);if(s.tiles?.[ty]?.[tx]!==":"||s.deepVoid?.has(tx+","+ty)){x=e.homeX/t-.5;y=e.homeY/t-.5;}
+ s.objects.push({id:s.id+"-enemy-clue",type:"deep-clue-note",x,y,deepClue:s.deepClueSources.enemy,deepClueKind:"enemy"});s.assetRevision++;return true;
 }
 export function collectDeepNotes(g){
  const s=g.scene;if(!s?.deepMineFloor)return false;const p=g.player,t=s.tileSize;let found=false;
