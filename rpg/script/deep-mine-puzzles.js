@@ -7,7 +7,7 @@ export const PUZZLES=[
 ].map(([id,name,tier])=>({id,name,tier}));
 export function seededRandom(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^(a>>>15),1|a);t^=t+Math.imul(t^(t>>>7),61|t);return ((t^(t>>>14))>>>0)/4294967296;};}
 const pick=(a,r)=>a[Math.floor(r()*a.length)],shuffle=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
-export function choosePuzzle(floor,r=Math.random,previous=[]){const tier=floor<=20?1:floor<=50?2:floor<=75?3:4;const eligible=PUZZLES.filter(p=>p.tier===tier&&!previous.includes(p.id));return pick(eligible.length?eligible:PUZZLES.filter(p=>p.tier===tier),r).id;}
+export function choosePuzzle(floor,r=Math.random,previous=[]){const tier=floor<=20?1:floor<=50?2:floor<=75?3:4;const pool=PUZZLES.filter(p=>p.tier===tier),recent=previous.slice(-(pool.length-1));const eligible=pool.filter(p=>!recent.includes(p.id));return pick(eligible.length?eligible:pool,r).id;}
 const DIRS=[[0,-1],[-1,0],[1,0],[0,1]],DIRECTION=["↑","←","→","↓"];
 const index=(x,y,n)=>y*n+x,xy=(i,n)=>[i%n,Math.floor(i/n)],step=(i,dir,n)=>{const [x,y]=xy(i,n),[dx,dy]=DIRS[dir],a=x+dx,b=y+dy;return a<0||b<0||a>=n||b>=n?-1:index(a,b,n);};
 const neighbors=(i,n)=>DIRS.map((_,d)=>step(i,d,n)).filter(j=>j>=0);

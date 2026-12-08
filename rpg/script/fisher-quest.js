@@ -66,7 +66,7 @@ export function collectDungeonLoot(g,id,quantity){
   else recordDungeonReward(g,id,quantity,"Inventory · Quest item");
   return true;
  }
- if(g.dungeonCleared)return deliverDungeonReward(g,id,quantity);
+ if(g.dungeonCleared&&!g.scene?.deepMineFloor)return deliverDungeonReward(g,id,quantity);
  const bag=g.dungeonLoot??=[];const old=bag.find(s=>s.id===id);
  if(old){if(!Number.isSafeInteger(old.quantity+quantity))return false;old.quantity+=quantity;}else bag.push({id,quantity});
  return true;

@@ -242,7 +242,7 @@ export class ThreeWorld{
    if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1),h=.12+growth*.40;this.add("cylinder",0x4e813a,xx,y+h/2,zz,.055,h,.055);this.add("ball",plot.dead?0x806044:growth>=1?0xe6ac4f:0x76ad52,xx,y+h,zz,.20+growth*.22,.18+growth*.20,.20+growth*.22);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
-  if(w.deepMineFloor&&w.deepPlan?.boss)drawDeepGate((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));
+  if(w.deepMineFloor)drawDeepGate((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z));
