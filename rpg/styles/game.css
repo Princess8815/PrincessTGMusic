@@ -320,3 +320,6 @@ body.in-game { overflow:hidden; }
 
 /* Hide farming-only hotbar contents away from owned farmland; retain inventory and slot numbers. */
 .hide-farm-items .farm-only-slot .slot-icon,.hide-farm-items .farm-only-slot .slot-count{visibility:hidden}.hide-farm-items .farm-only-slot{opacity:.45}
+
+/* Compact crop illustrations share the normal inventory icon dimensions. */
+.slot-icon .crop-item-icon,.bank-slot-icon .crop-item-icon{display:block;width:1.6em;height:1.45em;max-width:100%;overflow:visible;pointer-events:none}.hide-farm-items .farm-only-slot .crop-item-icon{visibility:hidden}

@@ -1,3 +1,4 @@
+import {cropItemIcon} from "./crop-item-icons.js";
 import {itemCategory} from "./item-categories.js";
 import {isQuestItem} from "./item-stacking.js";
 import {claimDungeonRewards} from "./fisher-quest.js";
@@ -40,7 +41,7 @@ const uiCache=new WeakMap();
 const element=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const button=(text,action,cls)=>{const b=element("button",text,cls);b.type="button";b.onclick=action;return b;};
 function select(rows,value,label,change){const el=element("select");el.setAttribute("aria-label",label);for(const [v,name] of rows){const o=element("option",name);o.value=v;el.append(o);}el.value=value;el.onchange=()=>change(el.value);return el;}
-function slotIcon(item){const icon=element("span",item.icon??"?", "bank-slot-icon");icon.setAttribute("aria-hidden","true");if(item.iconAsset){const img=element("img");img.alt="";img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.onerror=()=>{icon.textContent=item.icon??"?";};icon.replaceChildren(img);}return icon;}
+function slotIcon(item,id){const icon=element("span",item.icon??"?", "bank-slot-icon");icon.setAttribute("aria-hidden","true");const cropIcon=cropItemIcon(id);if(cropIcon)icon.replaceChildren(cropIcon);else if(item.iconAsset){const img=element("img");img.alt="";img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.onerror=()=>{icon.textContent=item.icon??"?";};icon.replaceChildren(img);}return icon;}
 function compactCount(n){return n>=1000000?(Math.floor(n/100000)/10)+"M":n>=10000?(Math.floor(n/100)/10)+"K":String(n);}
 export function renderBank(game,content){
  const dialog=content.closest("dialog"),b=game.bank,items=game.world.items;
@@ -61,7 +62,7 @@ export function renderBank(game,content){
  function makeSlot(id,n,deposit,locked=false){
   const slot=element("button",undefined,"bank-slot"+(locked?" bank-slot-locked":""));slot.type="button";
   if(!id){slot.disabled=true;slot.setAttribute("aria-label",locked?"Locked inventory slot":"Empty slot");if(locked)slot.textContent="🔒";return slot;}
-  const item=items[id],verb=deposit?"Deposit":"Withdraw";slot.append(slotIcon(item),element("span",compactCount(n),"bank-slot-count"));slot.setAttribute("aria-label",item.name+", "+n.toLocaleString()+". "+verb);slot.onclick=()=>transfer(id,chosen(),deposit);slot.addEventListener("rpg-transfer-all",()=>transfer(id,Infinity,deposit));
+  const item=items[id],verb=deposit?"Deposit":"Withdraw";slot.append(slotIcon(item,id),element("span",compactCount(n),"bank-slot-count"));slot.setAttribute("aria-label",item.name+", "+n.toLocaleString()+". "+verb);slot.onclick=()=>transfer(id,chosen(),deposit);slot.addEventListener("rpg-transfer-all",()=>transfer(id,Infinity,deposit));
   ui.tooltip.bind(slot,item,n);const actions=[1,5,10,"X","All"].map(q=>({label:verb+" "+q+(q==="X"?" ("+prefs.custom+")":""),action:()=>transfer(id,q==="All"?Infinity:q==="X"?prefs.custom:q,deposit)}));ui.menu.bind(slot,actions);
   return slot;
  }
