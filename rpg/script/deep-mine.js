@@ -32,13 +32,13 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  // Alternate carved side alcoves, with a permanent 3-tile-wide central route.
  const arena=arenaFor(floor),parkour=floor%3===0?{x:width-4,y:height-6}:null,parkourIsland=parkour?k(parkour.x,parkour.y):null;
  const reserved=(x,y)=>parkour&&Math.abs(x-parkour.x)<=2&&Math.abs(y-parkour.y)<=2;
- const occupied=new Set([k(spawn.x,spawn.y),k(end.x,end.y),k(cx,gateY+1)]),cells=[],voidHoles=new Set(),rockTiles=new Set(Object.values(w.rockTypes).map(r=>r.tile));
+ const occupied=new Set([k(spawn.x,spawn.y),k(end.x,end.y),k(cx,gateY+1)]),cells=[],voidHoles=new Set(),solidContent=new Set(),rockTiles=new Set(Object.values(w.rockTypes).map(r=>r.tile));
  for(let y=gateY+3;y<height-4;y++)for(let x=2;x<width-2;x++)if(Math.abs(x-cx)>2&&!reserved(x,y)&&!(x===9&&y<=12)&&!(puzzle?.id==="pressure"&&y<=18))cells.push({x,y});
  const candidates=shuffle(cells,random);function take(){const p=candidates.pop();if(!p)throw Error("No placement cells");occupied.add(k(p.x,p.y));return p;}
  const directions=[[1,0],[-1,0],[0,1],[0,-1]];
  // Validate each solid placement against the entire explorable portion of this floor.
- function connected(){const seen=new Set([k(spawn.x,spawn.y)]),q=[spawn];for(let i=0;i<q.length;i++)for(const [dx,dy] of directions){const x=q[i].x+dx,y=q[i].y+dy,a=k(x,y);if(!seen.has(a)&&grid[y]?.[x]===":"&&!voidHoles.has(a)){seen.add(a);q.push({x,y});}}
- for(let y=gateY+1;y<height-1;y++)for(let x=1;x<width-1;x++){const t=grid[y][x],a=k(x,y);if(t===":"&&!voidHoles.has(a)&&a!==parkourIsland&&!seen.has(a))return false;if(rockTiles.has(t)&&!directions.some(([dx,dy])=>seen.has(k(x+dx,y+dy))))return false;}return true;}
+ function connected(){const seen=new Set([k(spawn.x,spawn.y)]),q=[spawn];for(let i=0;i<q.length;i++)for(const [dx,dy] of directions){const x=q[i].x+dx,y=q[i].y+dy,a=k(x,y);if(!seen.has(a)&&grid[y]?.[x]===":"&&!voidHoles.has(a)&&!solidContent.has(a)){seen.add(a);q.push({x,y});}}
+ for(let y=gateY+1;y<height-1;y++)for(let x=1;x<width-1;x++){const t=grid[y][x],a=k(x,y);if(t===":"&&!voidHoles.has(a)&&!solidContent.has(a)&&a!==parkourIsland&&!seen.has(a))return false;if((rockTiles.has(t)||solidContent.has(a))&&!directions.some(([dx,dy])=>seen.has(k(x+dx,y+dy))))return false;}return true;}
  function takeBlock(tile,hole=false){const rejected=[];while(candidates.length){const p=candidates.pop(),a=k(p.x,p.y);if(hole)voidHoles.add(a);else grid[p.y][p.x]=tile;if(connected()){occupied.add(a);candidates.unshift(...rejected);return p;}if(hole)voidHoles.delete(a);else grid[p.y][p.x]=":";rejected.push(p);}candidates.unshift(...rejected);return null;}
  for(let x=1;x<width-1;x++)grid[gateY][x]="#";carveArena(grid,arena,cx,gateY);
  if(parkour)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)voidHoles.add(k(parkour.x+dx,parkour.y+dy));
@@ -51,6 +51,7 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  const ores=shuffle(oreAllocation(plan.ores,44+Math.floor(floor/10)),random);
  for(const id of ores){const type=w.rockTypes[id];if(!type)throw Error("Missing rock type "+id);if(!takeBlock(type.tile))throw Error("Unable to place reachable mining node "+id);}
  const objects=[],enemySpawns=[],clues=[],supplies=[];
+ function takeSolid(){const p=takeBlock("#");if(!p)throw Error("No reachable supply placement");grid[p.y][p.x]=":";solidContent.add(k(p.x,p.y));return p;}
  function object(type,p,extra={}){const o={id:deepFloorId(floor)+"-"+type+"-"+objects.length,type,...p,...extra};objects.push(o);return o;}
  for(let i=0;i<plan.normalCount;i++){const p=take(),id=chooseWeighted(plan.monsters,random);enemySpawns.push({id:"deep-enemy-"+i,monster:defFor(w,floor,id),modelId:id,...p});}
  if(puzzle?.id==="gears"||puzzle?.id==="pressure")for(const [i,value] of puzzle.items.entries()){const p=puzzle.id==="pressure"?{x:6+i*4,y:16}:take();object("mine-decor",p,{style:2,deepSupply:value,deepSupplyId:i,deepLabel:puzzle.id==="gears"?"Gear barrel":"Weighted barrel",deepPush:puzzle.id==="pressure",deepStart:{...p}});}
@@ -75,8 +76,8 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  }
  if(parkour){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)object("deep-void",{x:parkour.x+dx,y:parkour.y+dy});object("deep-treasure",parkour,{loot:chestLoot(floor,random),deepContent:true,parkour:true});}
  // Contents are seeded and placed in unused cells, not in pressure puzzles or clue slots.
- for(let i=0;i<4+Math.floor(random()*3);i++)object("deep-supply-barrel",take(),{reward:barrelReward(floor,random),deepContent:true});
- for(let i=0;i<2+Math.floor(random()*3);i++){const hardness=2+Math.floor(floor/20);object("deep-wood",take(),{hardness,remaining:hardness,quantity:1+Math.floor(floor/25),xp:8+floor,deepContent:true});}
+ for(let i=0;i<4+Math.floor(random()*3);i++)object("deep-supply-barrel",takeSolid(),{reward:barrelReward(floor,random),deepContent:true});
+ for(let i=0;i<2+Math.floor(random()*3);i++){const hardness=2+Math.floor(floor/20);object("deep-wood",takeSolid(),{hardness,remaining:hardness,quantity:1+Math.floor(floor/25),xp:8+floor,deepContent:true});}
  for(let i=0;i<1+Math.floor(random()*2);i++)object("deep-fishing",take(),{remaining:2+Math.floor(random()*4),deepContent:true});
  object("deep-treasure",take(),{loot:chestLoot(floor,random),deepContent:true});
  if(puzzle?.id==="pressure")for(let i=0;i<4;i++)object("deep-plate",{x:5+i*4,y:gateY+3},{deepPlate:i,deepLabel:"Pressure plate "+(i+1)});

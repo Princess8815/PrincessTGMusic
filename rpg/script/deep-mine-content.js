@@ -23,7 +23,7 @@ export function useDeepContent(g,o){
   o.collected=true;s.assetRevision++;g.vitals.render(stats);g.audio.playEffect("pickup");return true;
  }
  if(o.type==="deep-treasure"){for(const d of o.loot){if(d.quantity>0&&collectDungeonLoot(g,d.id,d.quantity)){g.notify("Chest: "+g.world.items[d.id].name+" ×"+d.quantity+" (unsecured)");d.quantity=0;}}if(o.loot.every(d=>!d.quantity)){o.collected=true;s.assetRevision++;g.audio.playEffect("pickup");}return true;}
- if(o.type==="deep-wood"){const axe=p.equipment.item("axe");if(!axe){g.notify("Equip an axe to chop cavewood.");return true;}o.remaining=Math.max(0,o.remaining-Math.max(1,axe.strength??1));p.gatherAnim={start:performance.now()/1000,tool:{...axe,id:p.equipment.get("axe")?.id,toolType:"axe"}};g.audio.playEffect("mine");if(!o.remaining){if(!collectDungeonLoot(g,"dungeon_wood",o.quantity))return true;o.collected=true;s.assetRevision++;g.gainXp("woodcutting",o.xp);g.skillsHUD.render();g.notify("Cavewood ×"+o.quantity+" added to unsecured loot.");}return true;}
+ if(o.type==="deep-wood"){const axe=p.equipment.item("hatchet");if(!axe){g.notify("Equip a hatchet to chop cavewood.");return true;}o.remaining=Math.max(0,o.remaining-Math.max(1,axe.strength??1));p.gatherAnim={start:performance.now()/1000,tool:{...axe,id:p.equipment.get("hatchet")?.id,toolType:"hatchet"}};g.audio.playEffect("mine");if(!o.remaining){if(!collectDungeonLoot(g,"dungeon_wood",o.quantity))return true;o.collected=true;s.assetRevision++;g.gainXp("woodcutting",o.xp);g.skillsHUD.render();g.notify("Cavewood ×"+o.quantity+" added to unsecured loot.");}return true;}
  if(o.type==="deep-fishing"){if(!o.remaining){g.notify("There are no fish left in this pool.");return true;}g.life.startDungeonFishing(o);return true;}
  return false;
 }
