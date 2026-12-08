@@ -5,7 +5,7 @@ import {createEnemies} from "./combat.js";
 import {moveThroughPortal} from "./house.js";
 import {payDungeonEntry,DUNGEON_ENTRY_STAMINA} from "./dungeon-tutorial.js";
 import {deliverDungeonReward} from "./fisher-quest.js";
-import {grantShards} from "./stamina-shards.js";
+import {grantShards,shardView,SHARD_CAP} from "./stamina-shards.js";
 import {cancelDungeonRun} from "./dungeon-timing.js";
 export const DEEP_MINE="deep-mine",MAX_DEEP_FLOOR=100;
 export const deepFloorId=f=>DEEP_MINE+"-floor-"+f;
@@ -98,6 +98,10 @@ function addButton(parent,label,fn,disabled=false){const b=document.createElemen
 function openEntrance(g){const ui=makeDialog(g,"The Deep Mine","100 floors. Every floor costs 10 stamina, including floor 1. Mine, fight, solve boss gates, then choose to descend or leave with your loot. Death or abandoning the run forfeits all unsecured loot. Floors 51–100 require paid membership.");if(!ui)return;addButton(ui.body,"Enter floor 1 · 10 stamina",()=>{ui.d.close();startDeepMine(g);});addButton(ui.body,"Cancel",()=>ui.d.close());ui.d.showModal();}
 export function openFloorDecision(g){const s=g.scene,f=s.deepMineFloor;if(!deepFloorCleared(s)){g.notify(s.deepGateOpen?"Defeat the remaining enemies before leaving with loot.":"Solve the door puzzle and defeat the boss first.");return;}
  const n=(g.dungeonLoot??[]).reduce((a,b)=>a+b.quantity,0),ui=makeDialog(g,"Floor "+f+" cleared",n+" unsecured items · "+(g.deepRun?.shards??0)+" unsecured stamina shards · Stamina: "+g.player.stats.stamina+"/"+g.player.stats.maxStamina+". Leaving secures all loot. Descending costs 10 stamina and risks everything collected so far.");if(!ui)return;
+ const view=shardView(g),summary=document.createElement("section"),heading=document.createElement("strong"),progress=document.createElement("progress"),caption=document.createElement("small");
+ summary.className="dungeon-shards";heading.textContent="Stamina shard progress on safe exit";progress.className="shard-progress-bar pending";progress.max=view.projected.upgrades>=SHARD_CAP?1:view.projectedNeed;progress.value=view.projected.upgrades>=SHARD_CAP?1:view.projected.progress;progress.setAttribute("aria-label","Projected permanent stamina progress");
+ caption.textContent=g.deepRun?.testing?"Test mode: no permanent rewards.":view.projected.upgrades>=SHARD_CAP?"Maximum stamina shard upgrades reached.":view.projected.progress+" / "+view.projectedNeed+" toward next +1 SP · +"+view.projected.gained+" max SP if you leave safely.";
+ summary.append(heading,progress,caption);ui.body.append(summary);
  if(f<100){const test=g.deepRun?.testing,member=canEnterDeepFloor(f+1,g.player.paidMembership,test),enough=test||g.player.stats.stamina>=DUNGEON_ENTRY_STAMINA;addButton(ui.body,!member?"Floor 51 · paid membership required":!enough?"Need 10 stamina to descend":"Descend to floor "+(f+1)+(test?" · test mode":" · 10 stamina"),()=>{if(!canEnterDeepFloor(f+1,g.player.paidMembership,test)||!test&&g.player.stats.stamina<DUNGEON_ENTRY_STAMINA)return;ui.d.close();enterFloor(g,f+1);},!member||!enough);}else{const p=document.createElement("p");p.textContent="Floor 101: Darkness. The final seal cannot yet be opened.";ui.body.append(p);}
  addButton(ui.body,"Leave and secure loot",()=>{ui.d.close();leaveDeepMine(g,true);});addButton(ui.body,"Keep exploring this floor",()=>ui.d.close());ui.d.showModal();}
 export function leaveDeepMine(g,secure=false){if(!isDeepFloor(g.scene))return false;if(secure&&!deepFloorCleared(g.scene))return false;const test=g.deepRun?.testing;if(secure&&!test){const bag=g.dungeonLoot??[];while(bag.length){const d=bag[0];if(!deliverDungeonReward(g,d.id,d.quantity)){g.notify("Cannot secure remaining loot. Please retry before leaving.");return false;}bag.shift();}if(g.deepRun?.shards){const n=g.deepRun.shards;g.deepRun.shards=0;grantShards(g,n);}}
