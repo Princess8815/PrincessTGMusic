@@ -14,6 +14,8 @@ export function rectangleForRadius(radius){
  let width=Math.floor(Math.sqrt(n));while(n%width!==0)width--;
  return {width,length:n/width};
 }
+export function inFarmableArea(world,p){if(world?.id!=="outside"||!p)return false;const t=world.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t),area=world.areaAt?.(x,y);return !!area&&ownedLand(world,area.x,area.y);}
+export function farmOnlyItem(item,id){return !!item&&(["hoe","watering_can"].includes(item.toolType)||String(id??item.id??"").endsWith("_seed"));}
 export function farmTile(world,x,y){
  const area=world.areaAt?.(x,y);
  return !!area&&ownedLand(world,area.x,area.y)&&!constructionBlocked(world,x,y)&&["G","L"].includes(world.visualTile?.(x,y)??world.tiles[y]?.[x])&&!world.objects.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===y);

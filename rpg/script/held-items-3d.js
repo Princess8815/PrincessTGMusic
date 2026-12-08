@@ -1,6 +1,6 @@
 import {gearPalette,armorModel} from "./world-art-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
-export const ROTATING_TOOLS=["sword","hoe","watering_can","fishing_rod"];
+export const ROTATING_TOOLS=["sword","hoe","watering_can"];
 export function heldType(item){
  const k=String(item?.id??item?.name??"").toLowerCase(),cat=item?.category;
  if(item?.furnitureKind)return "furniture";

@@ -61,7 +61,7 @@ import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
-import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot} from "./farming.js";
+import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,inFarmableArea,farmOnlyItem} from "./farming.js";
 import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing.js";
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
@@ -314,6 +314,7 @@ export class VillageGame {
     const row=document.createElement("p");row.className=warn?"rpg-toast warning":"rpg-toast";row.textContent=text;row.expiresAt=performance.now()+(warn?6500:3500);this.message.append(row);
     while(this.message.children.length>3)this.message.firstElementChild.remove();this.messages.add(text);
   }
+  syncContextTools(scene=this.scene){if(!this.tools||!this.player)return;const farm=inFarmableArea(scene,this.player);this.tools.setFarmContext(farm);this.inventory.setFarmContext(farm);}
   renderWater(){
     const meter=document.getElementById("rpg-water-meter"),tool=this.player?.tool,active=tool?.toolType==="watering_can";meter.hidden=!active;if(!active)return;
     const value=Math.max(0,Math.min(tool.capacity,this.waterSupply?.[this.tools.currentId]??0)),bar=document.getElementById("rpg-water-level"),label=document.getElementById("rpg-water-count");
@@ -367,7 +368,7 @@ export class VillageGame {
     if(!this.player.character.name||this.player.climb)return;const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
     this.workQueue.cancel("Production stopped.");
     const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
-    const scene=this.scene;if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){this.notify(toggleOpening(scene,opening,this.player));return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
+    const scene=this.scene;this.syncContextTools(scene);if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){this.notify(toggleOpening(scene,opening,this.player));return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
     if(portal){
       if(interactDeepPortal(this,portal))return;
       if(isClimbPortal(portal)){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}
@@ -470,14 +471,14 @@ export class VillageGame {
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
-    let scene=this.scene;const healthBefore=this.player.stats.health;let damage=0;
+    let scene=this.scene;this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
     if(!this.paused()){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.gamepad.movement(this.mobile.movement(this.keys));if(!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);scene=this.scene;const rescued=this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);if(!this.dying){tickDeepMine(this,now);if(!this.paused()&&scene===this.scene)walkDeepExit(this,oldX,oldY);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
     else {this.clearKeys();this.player.moving=false;}
     
     this.life.tick(now);
     this.showDamageFeedback(now,damage);
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
-    this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
+    this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,scene.id==="outside"||scene.balconyView?weather:null,this.combat.time);this.mapHUD.drawMinimap(now);
     // HUD and interaction hints need not run at the GPU frame rate. Simulation stays above this gate.
@@ -501,7 +502,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player),opening=nearbyOpening(scene,this.player),deepObject=nearbyDeepObject(this);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=this.tools.currentType==="fishing_rod"&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
+    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(deepObject)this.prompt.textContent="E · "+deepObjectPrompt(deepObject);
     else if(opening)this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):"E · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";

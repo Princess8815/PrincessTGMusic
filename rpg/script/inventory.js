@@ -85,11 +85,12 @@ export class Inventory {
     this.render();
     if(!this.dialog.open)this.dialog.showModal();
   }
+  setFarmContext(active){active=!!active;if(this.farmContext===active)return;this.farmContext=active;this.element.classList.toggle("hide-farm-items",!active);this.render();}
   makeSlot(index,expanded=false) {
     const slot=this.slots[index],locked=!this.isUnlocked(index);
     const button=document.createElement("button");
     button.type="button";button.className="inventory-slot";button.dataset.slotIndex=String(index);button.classList.toggle("hotbar-slot",expanded&&index<HOTBAR_SLOTS);
-    button.classList.toggle("locked",locked);
+    button.classList.toggle("locked",locked);if(!expanded&&slot&&(["hoe","watering_can"].includes(this.items[slot.id]?.toolType)||slot.id.endsWith("_seed")))button.classList.add("farm-only-slot");
     const active=!locked&&index===(expanded?this.inspected:this.selected);
     button.classList.toggle("selected",active);
     button.setAttribute("aria-pressed",String(active));

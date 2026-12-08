@@ -25,17 +25,18 @@ export class LifeSkills{
   for(const [id,key] of [["fishing-left","ArrowLeft"],["fishing-right","ArrowRight"]]){
    const b=document.getElementById(id);b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);this.keys.add(key);});for(const event of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(event,()=>this.keys.delete(key));
   }
-  document.getElementById("fishing-close").onclick=()=>this.dialog.close();this.dialog.addEventListener("close",()=>{cancelAnimationFrame(this.frame);this.catch=null;this.keys.clear();game.clearKeys();game.canvas.focus();});
+  document.getElementById("fishing-close").onclick=()=>this.dialog.close();this.dialog.addEventListener("close",()=>{cancelAnimationFrame(this.frame);this.catch=null;game.player.fishingTool=null;this.keys.clear();game.clearKeys();game.canvas.focus();});
  }
  startFishing(){
-  const g=this.game,p=g.player,rod=g.tools.current;
-  if(g.combat.hostile()||!riverNear(g.scene,p)||g.tools.currentType!=="fishing_rod"||!p.completedQuests?.includes("fishermens_lost_rod"))return false;
+  const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");
+  if(g.combat.hostile()||!riverNear(g.scene,p)||!p.completedQuests?.includes("fishermens_lost_rod"))return false;
+  if(!rod){g.notify("Equip a fishing rod first.");return true;}
   if(p.skills.fishing.level<(rod.fishingLevel??1)){g.notify("Fishing level "+rod.fishingLevel+" required.");return true;}
   const water=nearbyWater(g.world,p),weather=regionalWeather(water.region,g.clock.minutes).condition,eligible=eligibleFish(g.world,p,g.clock.minutes),fish=eligible.filter(d=>g.inventory.capacityFor(d.raw)>0);if(!eligible.length){g.notify("No fish biting here in these conditions.");return true;}if(!fish.length){g.notify("Inventory full.");return true;}
   let r=Math.random()*fish.reduce((n,d)=>n+d.weight,0);const selected=fishBalance(fish.find(d=>(r-=d.weight)<0)??fish.at(-1)),difficulty=Math.max(1,Math.min(10,selected.difficulty+(FISH_WEATHER_DIFFICULTY[weather]??0)));
   this.catch={...selected,difficulty};this.center=.5;this.width=Math.max(.05,Math.min(.9,(rod.zoneWidth??24)/100));this.position=.5;this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=.3;this.last=performance.now();this.keys.clear();
   this.status.textContent=water.type+" · "+weather+" · Use arrow keys to keep the fish inside the green zone. Fill the catch meter.";
-  this.marker.textContent="🐟";this.progress.value=this.progressValue;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
+  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.marker.textContent="🐟";this.progress.value=this.progressValue;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
  }
  animate(now){
   if(!this.dialog.open||!this.catch)return;
