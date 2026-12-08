@@ -1,3 +1,4 @@
+import {fungusById,eatFungus} from "./deep-mine-fungi.js";
 // Deep Mine supplies and gathering. All per-floor objects are transient.
 import {collectDungeonLoot} from "./fisher-quest.js";
 import {grantShards} from "./stamina-shards.js";
@@ -11,9 +12,9 @@ export function speciesLoot(e,floor){return (DEEP_DROPS[e.modelId]??["bones"]).m
 export function chestLoot(floor,random){const loot=[{id:"coin",quantity:8+floor*2},{id:"dungeon_wood",quantity:1+Math.floor(floor/20)}];if(random()<.01)loot.push({id:SWORD_PARTS[Math.floor(random()*SWORD_PARTS.length)],quantity:1});return loot;}
 export function barrelReward(floor,random){const r=random();return r<.40?{kind:"food",amount:3+Math.floor(floor/12)}:r<.70?{kind:"stamina",amount:5+Math.floor(floor/8)}:r<.85?{kind:"shard",amount:1+Math.floor(floor/35)}:{kind:"empty",amount:0};}
 export function fishEffects(level){level=Math.max(1,Math.floor(level||1));return {health:2+Math.floor(level/5),stamina:2+Math.floor(level/4)};}
-export function deepContentPrompt(g,o){if(o.type==="deep-supply-barrel")return "Open supply barrel";if(o.type==="deep-treasure")return "Open treasure chest";if(o.type==="deep-wood")return "Chop cavewood ("+o.remaining+"/"+o.hardness+")";if(o.type==="deep-fishing")return o.remaining?"Fish in cave pool ("+o.remaining+" left)":"Pool depleted";return "";}
+export function deepContentPrompt(g,o){if(o.type==="deep-mushroom")return "Eat "+(fungusById(o.fungus)?.name??"fungus");if(o.type==="deep-supply-barrel")return "Open supply barrel";if(o.type==="deep-treasure")return "Open treasure chest";if(o.type==="deep-wood")return "Chop cavewood ("+o.remaining+"/"+o.hardness+")";if(o.type==="deep-fishing")return o.remaining?"Fish in cave pool ("+o.remaining+" left)":"Pool depleted";return "";}
 export function useDeepContent(g,o){
- const s=g.scene,p=g.player,stats=p.stats;if(o.collected)return false;
+ const s=g.scene,p=g.player,stats=p.stats;if(o.collected)return false;if(o.type==="deep-mushroom")return eatFungus(g,o);
  if(o.type==="deep-supply-barrel"){
   const r=o.reward;if(r.kind==="food"&&stats.health>=stats.maxHealth){g.notify("This barrel contains food. Return when you need healing.");return true;}if(r.kind==="stamina"&&stats.stamina>=stats.maxStamina){g.notify("This barrel contains a stamina potion. Return when you need stamina.");return true;}
   if(r.kind==="food"){const n=Math.min(r.amount,stats.maxHealth-stats.health);stats.health+=n;g.notify("Ate barrel provisions: +"+n+" HP.");}
