@@ -69,7 +69,7 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  if(puzzle?.id==="pressure")for(let i=0;i<4;i++)object("deep-plate",{x:5+i*4,y:gateY+3},{deepPlate:i,deepLabel:"Pressure plate "+(i+1)});
  // Void pockets are optional hazards away from the critical central route.
  if(floor>=51)for(let i=0;i<Math.min(12,2+Math.floor((floor-51)/5));i++){const p=takeBlock(":",true);if(p)object("deep-void",p);}
- for(const [x,y] of [[10,2],[14,2],[10,6],[14,6],[10,13],[14,19],[10,25],[14,28]])if(grid[y]?.[x]===":"&&!(puzzle.id==="pressure"&&y>=11&&y<=18)&&!voidHoles.has(k(x,y))&&!objects.some(o=>o.x===x&&o.y===y))object("mine-lantern",{x,y});
+ for(const [x,y] of [[9,2],[15,2],[10,6],[14,6],[10,13],[14,19],[10,25],[14,28]])if(grid[y]?.[x]===":"&&!(puzzle.id==="pressure"&&y>=11&&y<=18)&&!voidHoles.has(k(x,y))&&!objects.some(o=>o.x===x&&o.y===y))object("mine-lantern",{x,y});
  if(floor>=51&&floor%5===1)object("sign",{x:cx-2,y:28},{text:floor<75?"A scratched warning: Something waits beneath the hundredth seal. Floor 101. Do not answer the voice.":"The writing changes as you read: Darkness remembers every step. Floor 101 is waiting."});
  if(floor===100)object("sign",{x:cx-2,y:3},{text:"The hundredth seal is not the end. Below lies Darkness. The passage to floor 101 is sealed... for now."});
  const portals=[{...end,target:"outside",label:"Exit stairs · walk down to choose",deepDecision:true,deepStairs:true}];
