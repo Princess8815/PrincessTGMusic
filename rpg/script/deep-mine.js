@@ -122,7 +122,7 @@ export function startDeepMine(g,{floor=1,puzzleId,seed=Math.floor(Math.random()*
 }
 function removeDeepScene(g,id){if(!id)return;delete g.world.interiors[id];delete g.world.returnPoints[id];}
 export function removeDeepRun(g){if(!g.deepRun)return;for(const id of Object.keys(g.world.interiors))if(id.startsWith(DEEP_MINE+"-floor-"))removeDeepScene(g,id);for(const id of Object.keys(g.world.monsters))if(/^deep_.*_\d+$/.test(id))delete g.world.monsters[id];g.deepRun=null;}
-export function resetDeepMine(g){g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);removeDeepRun(g);}
+export function resetDeepMine(g){if(g.player)delete g.player.bossCinematic;g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);removeDeepRun(g);}
 export function enterFloor(g,floor){
  const run=g.deepRun;if(!run){g.notify("No active Deep Mine expedition.");return false;}
  if(!canEnterDeepFloor(floor,g.player.paidMembership,run.testing)){g.notify("This floor is unavailable. Floors 51–100 require membership.");return false;}
@@ -147,7 +147,7 @@ export function enterFloor(g,floor){
 export function deepFloorCleared(s){if(!isDeepFloor(s)||!s.deepGateOpen)return false;if(!s.deepPlan.boss)return true;const boss=s.enemies.find(e=>e.id==="deep-boss-"+s.deepMineFloor&&e.boss);if(boss&&boss.hp<=0){sealHealingWell(s);return true;}return false;}
 function deepExitMessage(s){return !s.deepGateOpen?"Unlock the exit chamber first.":s.deepPlan.boss?"Defeat the boss before descending the stairs.":"Walk down to the bottom of the exit staircase.";}
 export function unlockGate(g,s){if(s!==g.scene||s.deepGateOpen||!s.deepPuzzle.solved||Number.isFinite(s.deepGateOpeningAt))return;s.deepGateOpeningAt=performance.now();g.clearKeys();g.audio.playEffect("deep-gate-open");g.notify("The seal releases. The gate is opening…");}
-export function finishGateOpening(g,s,now){if(s!==g.scene||s.deepGateOpen||!Number.isFinite(s.deepGateOpeningAt)||now-s.deepGateOpeningAt<DEEP_GATE_OPEN_MS)return;const x=12,y=s.deepGateY;s.tiles=[...s.tiles];s.tiles[y]=s.tiles[y].slice(0,x-1)+":::"+s.tiles[y].slice(x+2);s.deepGateOpen=true;s.assetRevision++;s.terrainRevision=(s.terrainRevision??0)+1;s.portals=s.portals.filter(p=>!p.deepGate);if(s.deepPlan.boss){s.enemySpawns.push({id:"deep-boss-"+s.deepMineFloor,monster:defFor(g.world,s.deepMineFloor,s.deepPlan.boss.id,true),modelId:s.deepPlan.boss.id,boss:true,x:12,y:6});s.enemies.push(...createEnemies({...s,enemySpawns:s.enemySpawns.slice(-1)},g.world.monsters));}g.notify(s.deepPlan.boss?"The seal opens. "+s.deepPlan.boss.name+" awaits.":"Exit chamber unlocked. Walk down the exit stairs to descend or leave.");}
+export function finishGateOpening(g,s,now){if(s!==g.scene||s.deepGateOpen||!Number.isFinite(s.deepGateOpeningAt)||now-s.deepGateOpeningAt<DEEP_GATE_OPEN_MS)return;const x=12,y=s.deepGateY;s.tiles=[...s.tiles];s.tiles[y]=s.tiles[y].slice(0,x-1)+":::"+s.tiles[y].slice(x+2);s.deepGateOpen=true;s.assetRevision++;s.terrainRevision=(s.terrainRevision??0)+1;s.portals=s.portals.filter(p=>!p.deepGate);g.notify(s.deepPlan.boss?"The seal opens. "+s.deepPlan.boss.name+" awaits.":"Exit chamber unlocked. Walk down the exit stairs to descend or leave.");}
 function puzzleDoor(g,s){if(s.deepGateOpen||Number.isFinite(s.deepGateOpeningAt))return;const puzzle=s.deepPuzzle;if(puzzle.id==="pressure"){openPressureDoor(g,s);return;}openDeepPuzzle(g,puzzle,()=>unlockGate(g,s),{reset:()=>{const p=makePuzzle(puzzle.id,s.deepMineFloor,seededRandom(s.deepSeed)); // keep authored items and clue order stable on reset
  for(const field of ["items","target","plates","order","caps"])if(puzzle[field]!==undefined)p[field]=structuredClone(puzzle[field]);return p;},inventory:()=>s.deepSupplies.map(x=>x.value),clues:()=>s.deepClues.sort((a,b)=>a.index-b.index).map(c=>(c.index+1)+": "+c.label)});}
 export function pressureValues(s){return [0,1,2,3].map(i=>{const plate=s.objects.find(o=>o.deepPlate===i);return s.objects.find(o=>o.deepPush&&o.x===plate.x&&o.y===plate.y)?.deepSupply??null;});}
@@ -192,6 +192,24 @@ export function openFloorDecision(g){const s=g.scene,f=s.deepMineFloor;if(!deepE
 export function leaveDeepMine(g,secure=false){if(!isDeepFloor(g.scene))return false;if(secure&&!deepExitReady(g))return false;const test=g.deepRun?.testing;if(secure&&!test){const bag=g.dungeonLoot??[];while(bag.length){const d=bag[0];if(!deliverDungeonReward(g,d.id,d.quantity)){g.notify("Cannot secure remaining loot. Please retry before leaving.");return false;}bag.shift();}if(g.deepRun?.shards){const n=g.deepRun.shards;g.deepRun.shards=0;grantShards(g,n);}}
  g.combat.clearEncounter();g.workQueue.cancel("");g.clearKeys();const dest=moveThroughPortal(g.world,g.player,{target:"outside",arrival:g.world.deepMineReturn});g.location.textContent=dest.name;resetDeepMine(g);renderDeepClueHUD(g);g.notify(secure?(test?"Test run finished. Test loot discarded.":"Expedition complete. Loot secured in your bank or reward chest."):"Expedition abandoned. Unsecured loot lost.");return true;}
 const taunts=["You carry the weight of every floor above you.","I know the sound of your footsteps.","The light is not yours to keep.","One hundred seals. One remains.","Come closer. I am Darkness."];
+export const BOSS_INTRO_MS=5400;
+function setArenaGate(s,closed){const y=s.deepGateY;s.tiles=[...s.tiles];s.tiles[y]=s.tiles[y].slice(0,11)+(closed?"###":":::")+s.tiles[y].slice(14);s.assetRevision++;s.terrainRevision=(s.terrainRevision??0)+1;}
+export function tickDeepBoss(g,now){
+ const s=g.scene,p=g.player;if(!isDeepFloor(s)||!s.deepPlan.boss||!s.deepGateOpen)return false;
+ const t=s.tileSize,id="deep-boss-"+s.deepMineFloor;
+ if(!s.deepBossStarted&&!p.testFlight&&!p.jumpActive&&!p.climb&&p.y/t<s.deepGateY-Math.max(.5,p.radius/t+.08)&&p.y/t>=1&&p.x/t>1&&p.x/t<s.width-1){
+  s.deepBossStarted=true;s.deepBossSealAt=now;s.deepBossSealed=true;setArenaGate(s,true);g.clearKeys();g.combat.stop();g.workQueue.cancel("");p.moving=false;p.facing="up";p.bossCinematic={sceneId:s.id,start:now,duration:BOSS_INTRO_MS,gateY:s.deepGateY,bossX:12.5,bossZ:6.5};g.audio.playEffect("boss-gate-slam");g.notify("The arena is sealed.");
+ }
+ const c=p.bossCinematic;
+ if(c?.sceneId===s.id){
+  const elapsed=now-c.start;
+  if(elapsed>=2400&&!s.enemies.some(e=>e.id===id)){s.enemySpawns.push({id:"deep-boss-"+s.deepMineFloor,monster:defFor(g.world,s.deepMineFloor,s.deepPlan.boss.id,true),modelId:s.deepPlan.boss.id,boss:true,x:12,y:6});s.enemies.push(...createEnemies({...s,enemySpawns:s.enemySpawns.slice(-1)},g.world.monsters));const boss=s.enemies.find(e=>e.id===id);if(boss){boss.emergingAt=now;boss.facingAngle=Math.atan2(p.y-boss.y,p.x-boss.x);}g.audio.playEffect("boss-emerge");}
+  if(elapsed>=BOSS_INTRO_MS){delete p.bossCinematic;g.clearKeys();const boss=s.enemies.find(e=>e.id===id);if(boss){delete boss.emergingAt;boss.alert=true;boss.attackAt=g.combat.time+Math.max(1200,boss.def.cooldown??0);boss.returning=false;}g.notify("Defeat "+s.deepPlan.boss.name+"!");}
+  else return true;
+ }
+ const boss=s.enemies.find(e=>e.id===id);if(s.deepBossSealed&&boss&&boss.hp<=0){s.deepBossSealed=false;s.deepBossUnsealAt=now;setArenaGate(s,false);g.audio.playEffect("deep-gate-open");}
+ return false;
+}
 export function tickDeepMine(g,now){const s=g.scene,run=g.deepRun;if(!isDeepFloor(s)||!run)return;
  finishGateOpening(g,s,now);collectDeepNotes(g);ensureDeepClues(g);
  if(!canEnterDeepFloor(s.deepMineFloor,g.player.paidMembership,run.testing)){leaveDeepMine(g,false);return;}
