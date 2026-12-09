@@ -21,7 +21,7 @@ export function waterAt(world,x,y){const a=areaAt(world,x,y);if(!a||(world.visua
 export function nearbyWater(world,p){
  if(world.id!=="outside")return null;
  const t=world.tileSize,x=p.x/t,y=p.y/t,[dx,dy]=Number.isFinite(p.fishingFacingYaw)?[Math.sin(p.fishingFacingYaw),-Math.cos(p.fishingFacingYaw)]:({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing]??[0,-1]);
- for(let d=.15;d<=1.65;d+=.08){const i=Math.floor(x+dx*d),j=Math.floor(y+dy*d),water=waterAt(world,i,j);if(water)return water;const tile=world.visualTile?.(i,j)??world.tiles?.[j]?.[i];if(tile==null||tile==="#")break;}
+ for(let d=.15;d<=1.65;d+=.08){const i=Math.floor(x+dx*d),j=Math.floor(y+dy*d),water=waterAt(world,i,j);if(water)return onFishingDock(world,x,y)?{...water,type:"Ocean"}:water;const tile=world.visualTile?.(i,j)??world.tiles?.[j]?.[i];if(tile==null||tile==="#")break;}
  if(onFishingDock(world,x,y)){const q=fishingDockWater(world,p);if(q){const vx=q.x+.5-x,vy=q.y+.5-y;if(vx*dx+vy*dy>Math.hypot(vx,vy)*.6)return {...q,type:"Ocean",region:regionAtTile(world,q.x,q.y)};}}
  return null;
 }
