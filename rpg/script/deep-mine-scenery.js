@@ -5,7 +5,8 @@ export function deepCaveColor(f,x,z,seed=0,arena=null,gateY=9){if(arena&&z>0&&z<
 export function drawDeepCaveTile(add,w,x,z,y,t,mode){
  const d=(w.deepMineFloor-1)/99,r=(i)=>hash(x,z,i+(w.deepSeed??0)),xx=x+.5,zz=z+.5,base=blend(0x62584c,0x383047,d),light=blend(0x94806a,0x62527e,d),dark=blend(0x40382e,0x201a2c,d),crystal=blend(0x7fabc0,0xaf7cf4,d);
  const rock=(c,X,Y,Z,a,b,c2,i)=>add("rock-"+(1+Math.floor(r(i)*7)),c,X,Y,Z,a,b,c2,r(i+13)*6.28);
- if(t==="#"&&w.deepBossSealed&&z===w.deepGateY&&Math.abs(x-12)<=1)return;
+ // The moving panel is the only visible obstruction across these tiles.
+ if(z===w.deepGateY&&Math.abs(x-12)<=1)return;
  if(t==="#"){
   // A natural slab with an exposed engraving face at the clue's wall.
   // Keep the inscription free of the randomized overlapping rock meshes.
