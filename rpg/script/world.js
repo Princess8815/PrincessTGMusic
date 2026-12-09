@@ -138,7 +138,7 @@ export async function loadWorld({placements=true}={}) {
   },types);
   world.objects.push({id:"fernwood-sign",type:"sign",x:12,y:farm.height-3,text:"Fernwood · Woodland paths and quiet pools."},{id:"moonmere-sign",type:"sign",x:eastX+12,y:southY+2,text:"Moonmere Lake · A peaceful lakeside retreat."},{id:"gilded-grove-gate",type:"sign",x:eastX+12,y:farm.height+1,text:"Gilded Grove · Paid members only."},{id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+12,y:12,name:"Gilded Grove Collectibles",paidRequired:true});
   world.farmPlots={};world.objects.push({id:"bramble-jobs",type:"npc",name:"Bramble",role:"Village job broker",x:west+12,y:farm.height+13,skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
-  registerDeepConsumables(items);registerCropItems(items);registerFoodItems(items);registerFurnitureItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
+  registerDeepConsumables(items);registerCropItems(items);registerFoodItems(items);registerFurnitureItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
   const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
 
