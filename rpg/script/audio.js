@@ -26,7 +26,7 @@ export class RpgAudio {
     this.ambienceKind = "none";
     this.nextAmbient = 0;
     this.nextCreature = 0;
-    this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();
+    this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();this.animalBuffers=new Map();this.animalLoads=new Map();
     this.musicVolume = .55;
     this.effectsVolume = .70;
     this.step = 0;
@@ -118,6 +118,7 @@ export class RpgAudio {
     if (this.hidden || this.context?.state !== "running") return;
     const now = this.context.currentTime;
     this.scheduleAmbience(now);
+    this.scheduleAnimalIdle(now);
     // Recover gracefully after throttling rather than playing a burst of missed notes.
     if (this.nextStepTime < now) {
       const missed = Math.floor((now - this.nextStepTime) / STEP_SECONDS) + 1;
@@ -162,40 +163,48 @@ export class RpgAudio {
     if(this.soundscape!==music){this.soundscape=music;this.step=0;}
     this.ambienceKind=!active?"none":scene?.dungeon||scene?.customMineFloor?"cave":outside?(/rain|storm/i.test(weather?.condition??"")?"rain":night?"night":"day"):"interior";
     this.setListener(scene,player,active);
-    if(!this.listener||this.context?.state!=="running"||this.hidden||!this.ambienceVolume)return;
-    const now=this.context.currentTime;if(now<this.nextCreature||this.animalVoice)return;
-    this.nextCreature=now+2.5+Math.random()*3.5;
+  }
+  scheduleAnimalIdle(now){
+    const l=this.listener;if(!l||this.context?.state!=="running"||this.hidden||!this.ambienceVolume||now<this.nextCreature||this.animalVoice)return;
+    const scene=l.scene;this.nextCreature=now+.65;
     const near=(scene.enemies??[]).filter(e=>!e.dummy&&e.hp>0&&this.animalKind(e)&&this.proximity(e)>0);
     for(const o of scene.objects??[]){if(!o.collected&&this.animalKind(o)){const source={...o,x:(o.x+.5)*scene.tileSize,y:(o.y+.5)*scene.tileSize};if(this.proximity(source)>0)near.push(source);}}
     const eligible=near.filter(e=>(this.animalCooldown.get(this.animalKind(e))??0)<=now);
-    if(eligible.length){const e=eligible[Math.floor(Math.random()*eligible.length)];this.creatureSound(e,"idle");}
+    if(eligible.length){eligible.sort((a,b)=>this.proximity(b)-this.proximity(a));this.creatureSound(eligible[Math.floor(Math.random()*Math.min(3,eligible.length))],"idle");}
   }
   animalKind(e){const id=[e?.monsterId,e?.def?.appearance,e?.type,e?.kind].join(" ").toLowerCase();return /\bchicken\b/.test(id)?"chicken":/\bcow\b/.test(id)?"cow":/\bhorse\b/.test(id)?"horse":null;}
   proximity(e){
     const l=this.listener;if(!l||!Number.isFinite(e?.x)||!Number.isFinite(e?.y)||!l.scene.tileSize)return 0;
     const d=Math.hypot(e.x-l.player.x,e.y-l.player.y)/l.scene.tileSize;
-    const fade=Math.max(0,1-d/6);return fade*fade;
+    const fade=Math.max(0,1-d/9);return fade;
   }
   setListener(scene,player,active=true){
     if(!active||!scene||!player){this.listener=null;this.stopAnimalVoice();return;}
-    if(this.listener?.scene!==scene){this.stopAnimalVoice();this.nextCreature=(this.context?.currentTime??0)+2;this.animalCooldown.clear();}
+    if(this.listener?.scene!==scene){this.stopAnimalVoice();this.nextCreature=(this.context?.currentTime??0)+.25;this.animalCooldown.clear();}
     this.listener={scene,player};
-    const voice=this.animalVoice;if(voice){const gain=this.proximity(voice.source);if(!gain||voice.source.hp<=0||this.hidden)this.stopAnimalVoice();else voice.audio.volume=Math.min(1,gain*(voice.event==="idle"?this.ambienceVolume:this.effectsVolume)*.55);}
+    const voice=this.animalVoice;if(voice){const gain=this.proximity(voice.source);if(!gain||voice.source.hp<=0||this.hidden)this.stopAnimalVoice();else voice.gain.gain.setTargetAtTime(gain*.72,this.context.currentTime,.06);}
   }
-  stopAnimalVoice(){const v=this.animalVoice;this.animalVoice=null;if(v){v.audio.pause();v.audio.removeAttribute("src");v.audio.load();}}
-  playAnimalRecording(e,kind,event){
-    const gain=this.proximity(e),now=this.context?.currentTime??0;if(!gain||this.hidden||!(event==="idle"?this.ambienceVolume:this.effectsVolume))return;
-    if(event==="idle"&&((this.animalCooldown.get(kind)??0)>now||this.animalVoice))return;
-    if(event!=="idle"&&this.animalVoice)return;
-    // Original field recordings; no synthetic fallback. Credits in Options.
+  stopAnimalVoice(){const v=this.animalVoice;this.animalVoice=null;if(v){try{v.node.stop();}catch{}v.node.disconnect();v.gain.disconnect();}}
+  loadAnimalBuffer(kind){
+    if(this.animalBuffers.has(kind))return Promise.resolve(this.animalBuffers.get(kind));
+    if(this.animalLoads.has(kind))return this.animalLoads.get(kind);
     const urls={chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg"};
-    const audio=new Audio();audio.preload="none";audio.volume=Math.min(1,gain*(event==="idle"?this.ambienceVolume:this.effectsVolume)*.55);
-    const voice={audio,source:e,event};this.animalVoice=voice;
-    this.animalCooldown.set(kind,now+(kind==="chicken"?10:15)+Math.random()*12);
-    const done=()=>{if(this.animalVoice===voice)this.stopAnimalVoice();};
-    audio.addEventListener("ended",done,{once:true});audio.addEventListener("error",done,{once:true});
-    audio.src=urls[kind];audio.play().catch(done);
-    if(kind==="chicken")setTimeout(done,3200);
+    const task=fetch(urls[kind]).then(r=>{if(!r.ok)throw Error("Animal recording "+r.status);return r.arrayBuffer();}).then(data=>this.context.decodeAudioData(data)).then(buffer=>{this.animalBuffers.set(kind,buffer);return buffer;}).catch(error=>{console.warn("Animal recording unavailable",kind,error);return null;}).finally(()=>this.animalLoads.delete(kind));
+    this.animalLoads.set(kind,task);return task;
+  }
+  playAnimalRecording(e,kind,event){
+    const gain=this.proximity(e),now=this.context?.currentTime??0;if(!gain||this.hidden||!(event==="idle"?this.ambienceVolume:this.effectsVolume)||this.animalVoice)return;
+    if(event==="idle"&&(this.animalCooldown.get(kind)??0)>now)return;
+    const buffer=this.animalBuffers.get(kind);
+    if(!buffer){this.animalCooldown.set(kind,now+4);this.loadAnimalBuffer(kind).then(b=>{if(b)this.animalCooldown.delete(kind);});return;}
+    const node=this.context.createBufferSource(),level=this.context.createGain();node.buffer=buffer;level.gain.value=gain*.72;node.connect(level);level.connect(event==="idle"?this.ambienceBus:this.effectsBus);
+    const duration=kind==="chicken"?Math.min(5,buffer.duration):buffer.duration;
+    const offset=kind==="chicken"?Math.random()*Math.max(0,buffer.duration-duration):0;
+    const voice={node,gain:level,source:e,event};this.animalVoice=voice;
+    const gap=kind==="chicken"?.8+Math.random()*1.8:kind==="cow"?3+Math.random()*4:4+Math.random()*5;
+    this.animalCooldown.set(kind,now+duration+gap);
+    node.onended=()=>{if(this.animalVoice===voice)this.animalVoice=null;node.disconnect();level.disconnect();};
+    node.start(now,offset,duration);
   }
 
   adaptiveMusic(step,at){
