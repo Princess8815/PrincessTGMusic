@@ -1,3 +1,4 @@
+import {cookingQuantity,cookingIngredients,cookingOutputs} from "./food-catalog.js";
 import {produce,recipeRestriction} from "./recipes.js";
 import {repairRod} from "./fisher-quest.js";
 import {buildingOpen} from "./building-hours.js";
@@ -28,7 +29,7 @@ export class WorkQueue{
  }
  startCooking(fish,fire,count,now=performance.now()){
   const g=this.game,p=g.player;if(this.job)return "Already working.";
-  if(!Number.isInteger(count)||count<1||count>Math.min(999,g.inventory.count(fish.raw)))return "Choose a valid quantity.";
+  if(!Number.isInteger(count)||count<1||count>cookingQuantity(g.inventory,fish))return "Choose a valid quantity.";
   if(p.skills.cooking.level<fish.cookLevel||!g.scene.objects.includes(fire)||fire.expiresAt<=now||g.combat.hostile())return "Cooking unavailable.";
   this.job={cooking:true,fish,fire,count,done:0,start:now,duration:2000,x:p.x,y:p.y,station:p.mapId};p.working="cooking";this.panel.hidden=false;this.paint(now);return "";
  }
@@ -43,12 +44,12 @@ export class WorkQueue{
   if(g.player.x!==j.x||g.player.y!==j.y||g.player.mapId!==j.station){this.cancel("Production stopped: you moved.");return;}
   if(g.paused()){this.cancel("Production stopped.");return;}
   if(j.cooking){
-   const d=j.fish,p=g.player;if(!g.scene.objects.includes(j.fire)||j.fire.expiresAt<=now||g.combat.hostile()||p.skills.cooking.level<d.cookLevel||!g.inventory.count(d.raw)){this.cancel("Cooking stopped: fire, combat or ingredients unavailable.");return;}
+   const d=j.fish,p=g.player;if(!g.scene.objects.includes(j.fire)||j.fire.expiresAt<=now||g.combat.hostile()||p.skills.cooking.level<d.cookLevel||!cookingQuantity(g.inventory,d)){this.cancel("Cooking stopped: fire, combat or ingredients unavailable.");return;}
    if(now-j.start<j.duration){this.paint(now);return;}
    const burnt=Math.random()*100<Math.max(0,d.burn-(p.skills.cooking.level-d.cookLevel)*2);
-   if(!g.inventory.exchange([{id:d.raw,quantity:1}],burnt?[]:[{id:d.cooked,quantity:1}])){this.cancel("Inventory full.");return;}
+   const outputs=cookingOutputs(d);if(!g.inventory.exchange(cookingIngredients(d),burnt?outputs.filter(o=>o.id==="bucket"):outputs)){this.cancel("Inventory full.");return;}
    if(!burnt){g.gainXp("cooking",d.cookXp);g.skillsHUD.render();}
-   g.notify(burnt?"Fish burnt.":"Cooked "+g.world.items[d.cooked].name);j.done++;if(j.done>=j.count){this.cancel("");return;}j.start=now;this.paint(now);return;
+   g.notify(burnt?"Food burnt.":"Cooked "+g.world.items[d.cooked].name);j.done++;if(j.done>=j.count){this.cancel("");return;}j.start=now;this.paint(now);return;
   }
   if(j.questRepair){const reason=rodRestriction(g);if(reason){this.cancel(reason);return;}if(now-j.start<j.duration){if(now>=j.nextSound){g.audio.playEffect("anvil-strike");j.nextSound=now+650;}this.paint(now);return;}this.cancel("");if(repairRod(g)){g.audio.playEffect("pickup");}else g.notify("Unable to repair the rod.");return;}
   const reason=workRestriction(g,j.id,j.station);if(reason){this.cancel(reason);return;}
