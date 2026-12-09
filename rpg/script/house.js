@@ -1,3 +1,4 @@
+import {buildingFrame} from "./asset-rotation.js";
 import {minePortalAllowed} from "./custom-mines.js";
 import {doorBuilding,buildingDoorApproach} from "./building-access-3d.js";
 import {interactionScore} from "./interaction-reach.js";
@@ -68,24 +69,58 @@ export function isTravelDoor(scene,p,world){
  if(scene.dungeon||scene.mine||world.interiors?.[p.target]?.dungeon||world.interiors?.[p.target]?.mine)return false;
  return p.target==="outside"||!!doorBuilding(scene,p)||scene.tiles?.[Math.floor(p.y)]?.[Math.floor(p.x)]==="D"||(scene.id==="outside"&&!!world.interiors?.[p.target]?.portals?.some(q=>q.target==="outside"&&!q.roomStair&&!q.devShaftExit));
 }
+// One coordinate frame for the door panel, travel and the neighboring view.
+export function travelDoorFrame(scene,p){
+ const b=doorBuilding(scene,p);
+ if(b){const f=buildingFrame(b),[x,z]=f.toWorld(f.cx,f.local.y+f.local.height+.061),[nx,nz]=f.toWorld(f.cx,f.local.y+f.local.height+1.061);return {x,z,ix:nx-x,iz:nz-z};}
+ const x=Math.floor(p.x),z=Math.floor(p.y);
+ const side=z===0?0:x===scene.width-1?1:z===scene.height-1?2:x===0?3:-1;
+ if(scene.id!=="outside"&&side>=0){const [ix,iz]=[[0,1],[-1,0],[0,-1],[1,0]][side];return {x:x+.5-ix*.35,z:z+.5-iz*.35,ix,iz};}
+ if(scene.id==="outside")return {x:p.x+.5,z:p.y+.5-.35,ix:0,iz:1};
+ const rotation=((p.rotation??0)%4+4)%4,[ix,iz]=[[0,1],[-1,0],[0,-1],[1,0]][rotation];return {x:p.x+.5,z:p.y+.5,ix,iz};
+}
+export function reciprocalDoor(world,scene,portal,dest=sceneFor(world,portal.target)){
+ const expected=portal.arrival??(dest===world?world.returnPoints?.[scene.id]??world.houseReturn:dest.spawn);
+ const choices=(dest.portals??[]).filter(q=>q.target===scene.id&&isTravelDoor(dest,q,world));
+ return choices.sort((a,b)=>expected?Math.hypot(a.x-expected.x,a.y-expected.y)-Math.hypot(b.x-expected.x,b.y-expected.y):0)[0]??null;
+}
+export function doorLink(source,destination){
+ // Rotate destination coordinates into the source frame, with opposing inward normals.
+ const angle=Math.atan2(-source.ix,-source.iz)-Math.atan2(destination.ix,destination.iz),cs=Math.cos(angle),sn=Math.sin(angle);
+ return {angle,cs,sn,x:source.x-destination.x*cs-destination.z*sn,z:source.z+destination.x*sn-destination.z*cs};
+}
+export function doorLocal(f,x,z){return {side:(x-f.x)*f.iz-(z-f.z)*f.ix,depth:(x-f.x)*f.ix+(z-f.z)*f.iz};}
+export function doorPoint(f,side,depth){return {x:f.x+f.iz*side+f.ix*depth,z:f.z-f.ix*side+f.iz*depth};}
+export function planDoorPassage(world,scene,portal,player,canOccupy){
+ const dest=sceneFor(world,portal.target),back=reciprocalDoor(world,scene,portal,dest);
+ if(dest===scene||!back)return null;
+ let from=travelDoorFrame(scene,portal),to=travelDoorFrame(dest,back);
+ const here=doorLocal(from,player.x/scene.tileSize,player.y/scene.tileSize);
+ // Freestanding grid doors may be approached from either face.
+ if(portal.roomDoor&&here.depth<0){from={...from,ix:-from.ix,iz:-from.iz};}
+ const source=doorLocal(from,player.x/scene.tileSize,player.y/scene.tileSize),side=Math.max(-.16,Math.min(.16,source.side));
+ const t=dest.tileSize,r=player.radius??11;
+ let arrival=null;
+ for(const depth of [Math.max(.46,r/t+.11),.65,.85,1.05,1.25,1.5]){
+  for(const lateral of [-side,0]){const q=doorPoint(to,lateral,depth);if(canOccupy(dest,q.x*t,q.z*t,r)){arrival=q;break;}}if(arrival)break;
+ }
+ if(!arrival)return {blocked:true};
+ return {from,to,dest,back,side,arrival,source:doorPoint(from,side,0),landing:doorPoint(to,-side,0),yawDelta:-doorLink(from,to).angle};
+}
 export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
  if(player.mount)return null;
- const t=scene.tileSize,x=player.x/t,y=player.y/t,v=moves?.touchVector;
+ const t=scene.tileSize,x=player.x/t,z=player.y/t,v=moves?.touchVector;
  const dx=v?.x??(moves?Number(moves.has("d")||moves.has("arrowright"))-Number(moves.has("a")||moves.has("arrowleft")):(player.x-oldX)/t);
- const dy=v?.y??(moves?Number(moves.has("s")||moves.has("arrowdown"))-Number(moves.has("w")||moves.has("arrowup")):(player.y-oldY)/t);
- const speed=Math.hypot(dx,dy);if(speed<.05)return null;
+ const dz=v?.y??(moves?Number(moves.has("s")||moves.has("arrowdown"))-Number(moves.has("w")||moves.has("arrowup")):(player.y-oldY)/t);
+ const speed=Math.hypot(dx,dz);if(speed<.05)return null;
  let best=null,nearest=Infinity;
  for(const p of scene.portals??[]){
   if(!p.open||!isTravelDoor(scene,p,world))continue;
-  const b=doorBuilding(scene,p),approach=b?buildingDoorApproach(b,x,y):null;
-  if(approach&&!approach.allowed)continue;
-  const [a,c]=approach?approach.point:[p.x+.5,p.y+.5],ox=a-x,oy=c-y,d=Math.hypot(ox,oy);
-  const limit=b?1.12:.95;
-  // Use intended movement even when the wall has already stopped the player.
-  if(d>limit||d>=nearest||(d>.12&&(ox*dx+oy*dy)/speed<d*.45))continue;
-  const side=p.y===0?0:p.x===scene.width-1?1:p.y===scene.height-1?2:p.x===0?3:-1;
-  if(!b&&!p.roomDoor&&side>=0&&[[0,-1],[1,0],[0,1],[-1,0]][side][0]*dx+[[0,-1],[1,0],[0,1],[-1,0]][side][1]*dy<=0)continue;
-  best=p;nearest=d;
+  if(Number.isFinite(p.doorTransitionAt)&&globalThis.performance?.now&&performance.now()-p.doorTransitionAt<320)continue;
+  const f=travelDoorFrame(scene,p),q=doorLocal(f,x,z),approach=-(dx*f.ix+dz*f.iz)/speed;
+  const depth=p.roomDoor?Math.abs(q.depth):q.depth,forward=p.roomDoor&&q.depth<0?-approach:approach;
+  if(depth<-.15||depth>.72||Math.abs(q.side)>.40||forward<.35||depth>=nearest)continue;
+  best=p;nearest=depth;
  }
  return best;
 }
