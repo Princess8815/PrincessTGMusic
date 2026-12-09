@@ -29,7 +29,9 @@ export function drawDeepCaveTile(add,w,x,z,y,t,mode){
  // Old timber supports along the side walls, with no intrusion into walkable floor.
  if(z>1&&z<w.height-2&&z%7===3&&(x===1||x===w.width-2)){const edge=x===1?x+.10:x+.90;add("box",0x59432e,edge,y+1.55,zz,.18,3.1,.21);add("box",0x73563c,edge,y+3.03,zz,.29,.22,.34);}
 }
-export function drawDeepGate(add,w,ground){
+export const DEEP_GATE_OPEN_MS=1200;
+export function deepGateProgress(w,now){if(w.deepGateOpen)return 1;if(!Number.isFinite(w.deepGateOpeningAt))return 0;const t=Math.max(0,Math.min(1,(now-w.deepGateOpeningAt)/DEEP_GATE_OPEN_MS));return t*t*(3-2*t);}
+export function drawDeepGate(add,w,ground,panel=null){
  const x=12.5,z=w.deepGateY+.99,y=ground(x,z),d=(w.deepMineFloor-1)/99,stone=blend(0x6d6256,0x443858,d),metal=blend(0xb08a59,0x8570c5,d),glow=blend(0xf9c87a,0xca9bff,d);
  for(const s of [-1,1]){
   for(let i=0;i<4;i++)add("rock-"+(1+i),stone,x+s*1.56,y+.35+i*.59,z,.60,.70,.66,i*.4);
@@ -37,11 +39,14 @@ export function drawDeepGate(add,w,ground){
  }
  for(let i=0;i<9;i++){const a=i*Math.PI/8;add("rock-"+(1+i%7),stone,x+Math.cos(a)*1.54,y+2.30+Math.sin(a)*.90,z,.62,.52,.70,0,a-Math.PI/2);}
  if(!w.deepGateOpen){
+  if(panel){panel((emit)=>drawDeepGatePanel(emit,x,y,z,stone,metal,glow));}else drawDeepGatePanel(add,x,y,z,stone,metal,glow);
+ }
+}
+function drawDeepGatePanel(add,x,y,z,stone,metal,glow){
   add("box",0x232027,x,y+1.19,z+.04,2.66,2.40,.17);
   for(let i=0;i<7;i++)add("box",metal,x-1.15+i*.38,y+1.20,z+.15,.085,2.25,.085);
   for(const yy of [.32,2.05])add("box",stone,x,y+yy,z+.18,2.63,.18,.14);
   add("box",metal,x,y+1.23,z+.21,.60,.60,.11,0,Math.PI/4);add("glow-ball",glow,x,y+1.23,z+.30,.21,.21,.09);
- }
 }
 // The last two tiles slope into a recessed landing. Walking and the camera
 // follow the same step heights as the stone stair mesh.
