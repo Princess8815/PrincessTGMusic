@@ -103,3 +103,11 @@ body.touch-rpg .game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]
 body.touch-rpg .game-screen .game-hud #rpg-game-actions button{min-height:44px}
 .game-screen:has(#rpg-game-actions.mobile-open) .rpg-touch-stick{pointer-events:none!important;opacity:.45}
 .game-screen:has(#rpg-game-actions.mobile-open) .mobile-action-controls button{pointer-events:none!important}
+
+/* Mouse-look is visually active only while real browser pointer lock is held. */
+.game-screen.rpg-mouselook,.game-screen.rpg-mouselook #world-canvas{cursor:none}
+.game-screen.rpg-mouselook #rpg-camera-crosshair{visibility:visible}
+.game-screen.rpg-free-cursor #rpg-camera-crosshair{visibility:hidden}
+#rpg-resume-camera{position:absolute;top:clamp(54px,8vh,78px);left:50%;transform:translateX(-50%);z-index:23;pointer-events:auto;white-space:nowrap;font:700 .76rem system-ui;color:#fff1cf;background:#173a3ef5!important;border:1px solid #d7ba80;border-radius:7px;padding:7px 12px;cursor:pointer}
+#rpg-resume-camera[hidden]{display:none!important}
+.game-screen:fullscreen{width:100vw;height:100dvh}
