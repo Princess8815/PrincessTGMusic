@@ -8,7 +8,7 @@ export function bossArena(scene,e){
  const t=scene.tileSize,width=scene.width??scene.tiles?.[0]?.length??0,height=scene.height??scene.tiles?.length??0;
  if(!width||!height)return null;
  let x0=1,y0=1,x1=width-1,y1=height-1;
- if(scene.deepMineFloor)y1=scene.deepGateY;
+ if(scene.deepMineFloor){const a=scene.deepArena;x0=a?.x0??1;x1=a?.x1??width-1;y0=a?.y0??1;y1=a?.y1??scene.deepGateY;}
  else if(scene.id==="mining-dungeon")y1=12;
  else if(scene.id==="slime-dungeon")y1=10;
  else if(scene.id==="rat-cellar"){x0=8;x1=17;y1=7;}
