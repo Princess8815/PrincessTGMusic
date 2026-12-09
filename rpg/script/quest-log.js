@@ -13,7 +13,7 @@ export function fisherJournal(q,hasBrokenRod=false){
  if(completed)notes.push("Old Fin decided he was getting too old to fish and let me keep the rod. I can now fish! I earned 1 Quest Point.");
  return {id:"fishermens_lost_rod",name:"Fishermen's Lost Rod",status,startNpc:"old-fin",start:"Old Fin, on the west bank of the river in Willowfin Village, just north of the bridge.",notes};
 }
-export function questEntries(game){return [fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game)];}
+export function questEntries(game){const entries=[fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game)];if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});return entries;}
 // Markers follow live NPC positions and current objectives. Never mark a completed quest.
 export function questLocations(game,scene){
  const out=[],w=game.world??scene,outside=scene===w||scene.id==="outside",entries=questEntries(game),completed=new Set(game.player?.completedQuests??[]);
