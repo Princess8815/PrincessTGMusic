@@ -32,7 +32,7 @@ import {constructionMaterials,constructionSitePose,constructionReadout,construct
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
 import {buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
-import {interiorShell,interiorWall,enclosedBuilding,interiorBase,CEILING_HEIGHT,linkedRoomTransform,safeCameraPosition,viewClearFraction} from "./interior-shell-3d.js";
+import {interiorShell,interiorWall,enclosedBuilding,interiorBase,CEILING_HEIGHT,boundaryDoor,linkedRoomTransform,safeCameraPosition,viewClearFraction} from "./interior-shell-3d.js";
 import {townHallDetails} from "./town-hall-3d.js";
 import {bridgeTileModel} from "./bridge-3d.js";
 import {reservoirDamTile} from "./moonmere-reservoir.js";
@@ -258,7 +258,7 @@ export class ThreeWorld{
   // aligned view of the actual neighboring room behind each open doorway.
   const world=this.worldSource?.();
   if(world&&enclosedBuilding(w))for(const portal of w.portals??[]){
-   if(!portal.estatePortal)continue;const dest=world.interiors?.[portal.target],link=linkedRoomTransform(w,portal,dest);if(!link||!near(portal.x,portal.y,10))continue;
+   if(portal.target==="outside"){this.outsideDoorView(w,portal,world);continue;}const dest=world.interiors?.[portal.target],link=linkedRoomTransform(w,portal,dest);if(!link||!near(portal.x,portal.y,10))continue;
    const roomKind=interiorStyle(dest),dy=this.height(w,portal.x+.5,portal.y+.5)-this.height(dest,link.to.x,link.to.z);
    const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>this.add(type,c,link.x+x*link.cs+z*link.sn,y+dy,link.z-x*link.sn+z*link.cs,sx,sy,sz,ry,rz,rx,link.angle);
    for(let z=0;z<dest.height;z++)for(let x=0;x<dest.width;x++){
@@ -329,12 +329,39 @@ export class ThreeWorld{
    else if(o.type!=="quest-marker"&&o.type!=="dirt"){this.add("box",0x9a8166,x,y+.20,z,.46,.40,.46);}
   }
   for(const m of w.customMines?.values()??[]){if(m.id==="custom-excavation"&&near(m.x+m.w/2,m.y+m.h/2,12))drawExcavation((...args)=>this.add(...args),m,(a,b)=>this.height(w,a,b));}
-   for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.roomDoor){drawRoomDoor((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));this.addHingedDoor(o,{x:x-.35,y:this.height(w,x,z)+.07,z,yaw:0,h:1.65,width:.70,metal:!!o.metal});continue;}if(o.roomStair){drawRoomStairs((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}if(o.estatePortal||o.devPitLadder||o.devPitDoor)continue;if(w.customMineFloor&&o.caveExit){drawCaveExit((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}const y=this.height(w,x,z),kind=entranceKind(o);if(o.deepGate)continue;if(o.deepDecision){drawDeepDescent((...args)=>this.add(...args),x,0,z,w.deepMineFloor);continue;}if(kind==="slime")continue;if(o.devShaft){drawMineShaft((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}if(o.devShaftExit){drawMineShaftExit((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}if(o.devMountainMine)drawMountainMine((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));else if(o.devWall)drawPlacedMine((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));else if(isGroveMineEntrance(o))drawGroveMineEntrance((...args)=>this.add(...args),(a,b)=>this.height(w,a,b));else if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
+   for(const o of w.portals??[]){const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.roomDoor&&boundaryDoor(w,o))continue;if(o.roomDoor){drawRoomDoor((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));this.addHingedDoor(o,{x:x-.35,y:this.height(w,x,z)+.07,z,yaw:0,h:1.65,width:.70,metal:!!o.metal});continue;}if(o.roomStair){drawRoomStairs((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}if(o.estatePortal||o.devPitLadder||o.devPitDoor)continue;if(w.customMineFloor&&o.caveExit){drawCaveExit((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}const y=this.height(w,x,z),kind=entranceKind(o);if(o.deepGate)continue;if(o.deepDecision){drawDeepDescent((...args)=>this.add(...args),x,0,z,w.deepMineFloor);continue;}if(kind==="slime")continue;if(o.devShaft){drawMineShaft((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}if(o.devShaftExit){drawMineShaftExit((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));continue;}if(o.devMountainMine)drawMountainMine((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));else if(o.devWall)drawPlacedMine((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));else if(isGroveMineEntrance(o))drawGroveMineEntrance((...args)=>this.add(...args),(a,b)=>this.height(w,a,b));else if(kind&&kind!=="academy")caveModel((...args)=>this.add(...args),x,y,z,kind);}
   if(w.id==="outside"&&near(FISHING_DOCK.x,FISHING_DOCK.z,8))drawFishingDock((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   for(const ladder of w.poolLadders??[])if(near(ladder.x,ladder.z,5))drawPoolLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of w.escapeLadders??ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
   const usedSigns=new Set(this.signRoot.children.map(m=>m.material));for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
+ }
+ outsideDoorView(room,portal,world){
+  const q=boundaryDoor(room,portal);if(!q)return;
+  const back=(world.portals??[]).find(p=>p.target===room.id),arrival=world.returnPoints?.[room.id]??world.houseReturn;
+  if(!back&&!arrival)return;
+  const building=(world.buildings??[]).find(b=>exteriorDoor(world,b)===back),f=building?buildingFrame(building):null;
+  const [ax,az]=f?f.toWorld(f.cx,f.local.y+f.local.height+.15):[Number(arrival?.x??back.x)+.5,Number(arrival?.y??back.y)+.5];
+  const out=[[0,-1],[1,0],[0,1],[-1,0]][q.side],angle=Math.atan2(out[0],out[1])+(f?.r??0)*Math.PI/2,cs=Math.round(Math.cos(angle)),sn=Math.round(Math.sin(angle));
+  const ox=q.x+out[0]*.7,oz=q.z+out[1]*.7,base=this.height(room,q.x,q.z),dy=base-this.height(world,ax,az);
+  const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>this.add(type,c,ox+(x-ax)*cs+(z-az)*sn,y+dy,oz-(x-ax)*sn+(z-az)*cs,sx,sy,sz,ry,rz,rx,angle);
+  const local=(x,z)=>{const dx=x-ax,dz=z-az;return [dx*cs+dz*sn,-dx*sn+dz*cs];};
+  const visible=(x,z)=>{const [a,b]=local(x,z);return a*out[0]+b*out[1]>=-.5;};
+  // Read the real exterior map around this door, not a generic sky or black plane.
+  const radius=this.mobile?8:12;
+  for(let z=Math.floor(az)-radius;z<=Math.floor(az)+radius;z++)for(let x=Math.floor(ax)-radius;x<=Math.floor(ax)+radius;x++){
+   const xx=x+.5,zz=z+.5;if(!visible(xx,zz))continue;
+   const t=this.tile(world,x,z);if(t==null)continue;
+   const y=this.height(world,xx,zz),tree=world.treeByTile?.[t],rock=world.rockByTile?.[t],path=pathAt(world,x,z);
+   const shade=path?PATH_PRESETS[path.id]?.color:colors[t];
+   add("box",shade??(t==="W"?0x347d8c:0x688852),xx,y-.16,zz,1.025,.32,1.025);
+   if(t==="W")add("box",0x357e8c,xx,y+.015,zz,1.01,.035,1.01);
+   if(tree||["T","O","S"].includes(t))treeModel(add,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],xx,y,zz);
+   else if(rock||t==="R")drawNaturalRock(add,world.id,xx,y,zz,rock?.id??"stone",rock?.color);
+   else if(t==="L")add("grass",0x668d43,xx,y,zz,1,1.1,1,(x+z)%7);
+   const decor=landscapeAt(world,x,z);if(decor)drawLandscape(add,world,decor,(a,b)=>this.height(world,a,b),{paidMembership:true});
+  }
+  for(const b of world.buildings??[]){if(b===building)continue;const frame=buildingFrame(b),x=frame.cx,z=frame.cz;if(Math.hypot(x-ax,z-az)>radius||!visible(x,z))continue;const style=buildingStyle(b),rot=rotatedAdder(add,frame);this.building(x,this.height(world,x,z),z,frame.local.width,frame.local.height,style[0],style[1],true,Math.max(1,b.estateExterior?.floors??1),style,rot);}
  }
  addHingedDoor(o,d){const g=new this.T.Group(),w=d.width??.82;g.position.set(d.x,d.y,d.z);this.doorRoot.add(g);this.piece(g,"box",d.metal?0x555f64:d.color??0x90623a,w/2,d.h/2,0,w,d.h,.09,0,0,d.metal?"metal":"skin");for(let k=1;k<6;k++)this.piece(g,"box",d.metal?0x353f46:0x654529,k*w/6,d.h/2,.048,.017,d.h*.95,.014);for(const yy of [d.h*.22,d.h*.78])this.piece(g,"box",d.metal?0x899398:0x4c3d2d,w/2,yy,.065,w*.95,.065,.025);for(const side of [-1,1])this.piece(g,"ball",0xd6b574,w*.85,d.h*.51,side*.075,.075,.075,.075,0,0,"metal");this.doorPanels.push({o,d,g});}
  updateHingedDoors(p,time){for(const {o,d,g} of this.doorPanels){const locked=o.memberOnly&&!p.paidMembership,target=o.open&&!locked?1:0,elapsed=time*1000-(o.doorTransitionAt??-10000),f=locked?1:Math.max(0,Math.min(1,elapsed/380)),smooth=f*f*(3-2*f),angle=target?smooth:1-smooth;g.rotation.y=d.yaw+Math.PI/2*angle;}}
