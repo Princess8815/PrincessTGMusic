@@ -18,7 +18,7 @@ export function collectDeepNotes(g){
  return found;
 }
 export function readDeepClueObject(g,o){
- if(o.deepClueKind==="barrel"){if(o.deepSearched){g.notify("You've already searched this barrel.");return true;}o.deepSearched=true;if(o.deepClue===undefined)g.notify("The barrel is empty.");else discoverDeepClue(g,o.deepClue,"Hidden in a barrel");return true;}
+ if(o.deepClueKind==="barrel"){if(o.deepSearched){g.notify("You've already searched this barrel.");return true;}o.deepSearched=true;o.opened=true;g.scene.assetRevision++;g.audio?.playEffect("barrel-open");if(o.deepClue===undefined)g.notify("The barrel is empty.");else discoverDeepClue(g,o.deepClue,"Hidden in a barrel");return true;}
  if(o.deepClueKind==="wall"){if(!discoverDeepClue(g,o.deepClue,"Etched into the cave wall"))g.notify("Wall engraving · Clue "+(o.deepClue+1)+": "+clueLabel(g.scene.deepPuzzle.order[o.deepClue]));return true;}
  if(o.type==="deep-clue-note"){discoverDeepClue(g,o.deepClue,o.deepClueKind==="enemy"?"Dropped by a monster":"Found on the floor");o.collected=true;g.scene.assetRevision++;return true;}
  return false;
