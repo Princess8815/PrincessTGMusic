@@ -68,15 +68,24 @@ export function isTravelDoor(scene,p,world){
  if(scene.dungeon||scene.mine||world.interiors?.[p.target]?.dungeon||world.interiors?.[p.target]?.mine)return false;
  return p.target==="outside"||!!doorBuilding(scene,p)||scene.tiles?.[p.y]?.[p.x]==="D";
 }
-export function walkedTravelDoor(scene,player,oldX,oldY,world){
- if(!player.moving||player.mount)return null;
- const t=scene.tileSize,dx=player.x-oldX,dy=player.y-oldY;if(Math.hypot(dx,dy)<.01)return null;
+export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
+ if(player.mount)return null;
+ const t=scene.tileSize,x=player.x/t,y=player.y/t,v=moves?.touchVector;
+ const dx=v?.x??(moves?Number(moves.has("d")||moves.has("arrowright"))-Number(moves.has("a")||moves.has("arrowleft")):(player.x-oldX)/t);
+ const dy=v?.y??(moves?Number(moves.has("s")||moves.has("arrowdown"))-Number(moves.has("w")||moves.has("arrowup")):(player.y-oldY)/t);
+ const speed=Math.hypot(dx,dy);if(speed<.05)return null;
+ let best=null,nearest=Infinity;
  for(const p of scene.portals??[]){
   if(!isTravelDoor(scene,p,world))continue;
-  const b=doorBuilding(scene,p),approach=b?buildingDoorApproach(b,player.x/t,player.y/t):null;
+  const b=doorBuilding(scene,p),approach=b?buildingDoorApproach(b,x,y):null;
   if(approach&&!approach.allowed)continue;
-  const [x,y]=approach?approach.point:[p.x+.5,p.y+.5],d=Math.hypot(player.x/t-x,player.y/t-y),previous=Math.hypot(oldX/t-x,oldY/t-y);
-  if(d<.65&&previous>=.65&&d<previous)return p;
+  const [a,c]=approach?approach.point:[p.x+.5,p.y+.5],ox=a-x,oy=c-y,d=Math.hypot(ox,oy);
+  const limit=b?1.12:.95;
+  // Use intended movement even when the wall has already stopped the player.
+  if(d>limit||d>=nearest||(d>.12&&(ox*dx+oy*dy)/speed<d*.45))continue;
+  const side=p.y===0?0:p.x===scene.width-1?1:p.y===scene.height-1?2:p.x===0?3:-1;
+  if(!b&&!p.roomDoor&&side>=0&&[[0,-1],[1,0],[0,1],[-1,0]][side][0]*dx+[[0,-1],[1,0],[0,1],[-1,0]][side][1]*dy<=0)continue;
+  best=p;nearest=d;
  }
- return null;
+ return best;
 }
