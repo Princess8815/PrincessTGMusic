@@ -1,3 +1,4 @@
+import {StarlightRecorder} from "../../scripts/starlight-recorder.js";
 import {syncTestFlight,moveTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
 import {beginClimb,tickClimb,climbNearby,cancelClimb,isClimbPortal} from "./ladder-motion.js";
@@ -86,6 +87,7 @@ export class VillageGame {
     this.canvas=document.getElementById("world-canvas");
     this.mountButton=document.createElement("button");this.mountButton.type="button";this.mountButton.hidden=true;this.mountButton.style.cssText="position:absolute;right:12px;bottom:195px;z-index:16;padding:10px";this.mountButton.onclick=()=>dismount(this);this.screen.append(this.mountButton);
     this.renderer=new WorldView(this.canvas);this.renderer.worldSource=()=>this.world;
+    this.recorder=new StarlightRecorder({canvas:()=>this.renderer.view?.shown?this.renderer.view.dom:this.canvas,audio:this.audio,screen:this.screen,active:()=>this.active&&!this.loading?.hidden?false:!!this.active,name:"axolotl-rpg",notify:m=>this.notify(m),beforeOpen:()=>{this.clearKeys();this.mobile?.setMenu(false);this.desktopMouse?.release();},onClose:()=>{this.clearKeys();this.canvas.focus({preventScroll:true});}});this.recorder.menuButton=document.getElementById("rpg-game-recorder");this.recorder.menuButton.onclick=()=>this.recorder.open();
     this.keys=new Set();this.heldKeys=new Map();this.controls=new Controls(()=>{this.clearKeys();this.renderBindings();});this.active=false;this.world=null;this.frame=null;this.loadPromise=null;
     this.prompt=document.getElementById("interaction-prompt");
     this.message=document.getElementById("game-message");
@@ -156,6 +158,7 @@ export class VillageGame {
   async enter() {
     if(this.entering||(this.active&&this.world)) return;
     this.entering=true;
+    this.recorder.cancelStart();this.recorder.stop();if(this.recorder.dialog.open)this.recorder.dialog.close();
     this.saveOptions.hidden=true;
     this.active=true;
     document.querySelector(".home").hidden=true;
@@ -292,6 +295,8 @@ export class VillageGame {
     if(this.player?.bossCinematic||this.player?.deepGateSequence){event.preventDefault();return;}
     if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
+    if(event.key==="F9"&&!document.querySelector("dialog[open]:not(#starlight-recorder-dialog)")){event.preventDefault();if(!event.repeat){if(this.recorder.busy)this.recorder.stop();else this.recorder.open();}return;}
+    if(event.key==="F7"&&!this.paused()){event.preventDefault();if(!event.repeat)this.recorder.screenshot();return;}
     if(event.key==="F10"){event.preventDefault();if(!event.repeat)void this.mobile.toggleFullscreen();return;}
     if(this.developer?.busy&&!this.developer.active)return;
     if(this.developer?.keyboard(event))return;
@@ -549,7 +554,7 @@ export class VillageGame {
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
     this.desktopMouse.update();this.mobile.update(dt);this.audio.setListener(this.scene,this.player,true);
-    if(this.developer?.active||this.developer?.busy){if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    if(this.developer?.active||this.developer?.busy){if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);this.recorder.frame();if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
@@ -562,7 +567,7 @@ export class VillageGame {
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
     this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.audio.updateSoundscape(scene,this.player,{...weather,minutes:this.clock.minutes},this.combat.hostile()||!!this.player.bossCinematic,true);this.renderBossEncounter(scene,now);
-    if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:this.clock.minutes},this.combat.time);this.mapHUD.drawMinimap(now);
+    if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:this.clock.minutes},this.combat.time);this.recorder.frame();this.mapHUD.drawMinimap(now);
     // HUD and interaction hints need not run at the GPU frame rate. Simulation stays above this gate.
     if(this.lastHUDScene===scene&&now-(this.lastHUDFrame??-Infinity)<85){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.lastHUDScene=scene;this.lastHUDFrame=now;this.weatherHUD.update(weather,scene.id!=="outside");
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));this.screen.classList.toggle("in-deep-mine",Boolean(scene.deepMineFloor));this.screen.classList.toggle("dungeon-dev-editing",Boolean(this.developer?.active));
