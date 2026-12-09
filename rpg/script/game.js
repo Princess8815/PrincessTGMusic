@@ -446,7 +446,7 @@ export class VillageGame {
     if(this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.doorTravel)return;
     if(!this.player.character.name||this.player.climb)return;if(!forcedPortal){const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}}
     this.workQueue.cancel("Production stopped.");
-    const scene=this.scene;this.syncContextTools(scene);if(!forcedPortal){const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open)){this.doorSound(opening,opening.open);const doors=this.autoLandscapeDoors??=new Map();if(opening.open)doors.set(opening,{scene,opened:performance.now()});else doors.delete(opening);}return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}}const portal=forcedPortal??portalNear(scene,this.player);
+    const scene=this.scene;this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;this.syncContextTools(scene);if(!forcedPortal){const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open)){this.doorSound(opening,opening.open);const doors=this.autoLandscapeDoors??=new Map();if(opening.open)doors.set(opening,{scene,opened:performance.now()});else doors.delete(opening);}return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}}const portal=forcedPortal??portalNear(scene,this.player);
     if(portal){
       if(interactDeepPortal(this,portal))return;
       if(isClimbPortal(portal)){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}
@@ -586,6 +586,7 @@ export class VillageGame {
     const tileText=tile?"Tile X: "+tile.tileX+" · Tile Z: "+tile.tileZ:"Tile X: -- · Tile Z: --";
     if(this.coordinates.textContent!==coords)this.coordinates.textContent=coords;
     if(this.tileCoordinateHud&&this.tileCoordinateHud.textContent!==tileText)this.tileCoordinateHud.textContent=tileText;
+    this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;
     const object=nearestObject(this.scene,this.player),opening=nearbyOpening(scene,this.player),deepObject=nearbyDeepObject(this);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
