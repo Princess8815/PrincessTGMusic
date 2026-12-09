@@ -52,9 +52,15 @@ export function deepStairSurface(w,x,z){
 }
 export function deepStairCut(w,x,z){const s=w.deepStair;return !!s&&Math.abs(x-s.x)<=((s.width??1)-1)/2&&z>=s.landingY&&z<s.topY;}
 export function drawDeepDescent(add,x,y,z,f){
- const dark=0x514858,stone=0x81758a,depth=.72,top=z+2.5,bottom=z-.5,width=3;
+ const dark=0x423d36,stone=0x77716a,depth=2.1,top=z+2.5,bottom=z-.5,width=3;
  add("box",stone,x,y-depth-.08,z,width,.16,.99);
- for(let i=0;i<10;i++){const h=depth*(i+1)/10;add("box",i%2?stone:0x92839b,x,y-(depth+h)/2-.04,top-(i+.5)*.2,width,depth-h+.08,.202);}
+ for(let i=0;i<10;i++){const h=depth*(i+1)/10;add("box",i%2?stone:0x827c72,x,y-(depth+h)/2-.04,top-(i+.5)*.2,width,depth-h+.08,.202);}
  for(const s of [-1,1]){add("box",dark,x+s*1.49,y-depth/2,z+1,.09,depth,3);add("box",stone,x+s*1.48,y+.06,z+1,.12,.12,3);add("box",0x70563e,x+s*1.43,y+.42,top-.22,.085,.84,.085);add("glow-ball",f>=75?0xc397ff:0xffc06a,x+s*1.43,y+.88,top-.22,.17,.22,.17);}
- add("box",dark,x,y-depth/2,bottom+.04,width,depth,.08);
+ add("box",dark,x,y-depth/2,bottom+.04,width,depth,.12);
+ for(const side of [-1,1]){
+  for(let i=0;i<3;i++){const zz=top-.22-i*.92,yy=y-depth*(i+.2)/3;add("box",0x60452e,x+side*1.45,yy+.72,zz,.13,1.44,.13);add("box",0x443123,x+side*1.45,yy+1.43,zz,.27,.16,.27);}
+  for(let i=0;i<10;i++){const zz=top-(i+.5)*.2,yy=y-depth*(i+1)/10;add("box",0x40332a,x+side*1.36,yy+.58,zz,.12,.12,.30);add("box",0x51483c,x+side*1.46,yy+.05,zz,.14,.20,.22);}
+ }
+ for(let i=0;i<3;i++){const zz=top-.28-i*.9,yy=y-depth*i/3;add("box",0x634a35,x,yy+2.55,zz,3.12,.20,.22);add("box",0x322a25,x,yy+2.68,zz,3.16,.13,.45);}
+ for(const side of [-1,1])for(let i=0;i<5;i++)add("rock-"+(1+i%7),0x544c45,x+side*1.56,y-depth*.45+i*.32,bottom,.62,.68,.50,i*.2);
 }
