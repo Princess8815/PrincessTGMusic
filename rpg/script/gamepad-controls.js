@@ -22,7 +22,7 @@ function context(e){const p=center(e);e.dispatchEvent(new MouseEvent("contextmen
 export class GamepadControls{
  constructor(game){
   this.game=game;this.keys=new Set();this.previous=[];this.index=null;this.active=false;this.last=0;this.nextNav=0;this.navKey="";this.focus=null;this.scope=null;this.cursor=null;this.fishingKey=null;this.ps=false;
-  this.status=document.createElement("div");this.status.className="rpg-controller-status";this.status.hidden=true;this.status.setAttribute("role","status");game.screen.append(this.status);
+  this.status=document.createElement("div");this.status.className="rpg-controller-status";this.status.hidden=true;this.status.setAttribute("role","status");(game.screen.querySelector(".game-bottom")??game.screen).append(this.status);
   this.help=document.createElement("div");this.help.className="rpg-controller-menu-help";this.help.hidden=true;document.body.append(this.help);
   this.cursorEl=document.createElement("div");this.cursorEl.className="rpg-controller-cursor";this.cursorEl.hidden=true;document.body.append(this.cursorEl);
   window.addEventListener("gamepadconnected",()=>this.detect());window.addEventListener("gamepaddisconnected",e=>{if(e.gamepad.index===this.index)this.disconnect();});
