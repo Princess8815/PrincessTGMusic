@@ -8,7 +8,7 @@ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"_");
 export const EXTRA_FISH=Object.freeze(Object.fromEntries(variants.flatMap((prefix,tier)=>families.map(([family,...waterTypes],i)=>{
  const n=tier*families.length+i,level=1+Math.floor(n*119/249),name=prefix+" "+family,id=slug(name);
  // Moderate is included so every species has a possible habitat on the current world map.
- const d={name,raw:"raw_"+id,cooked:"cooked_"+id,level,xp:12+level*5,weight:Math.max(5,65-Math.floor(level/2)),difficulty:Math.min(10,1+Math.floor(level/12)),climates:[...climates],waterTypes,periods:[...periods],weather:[...weather],seasons:[...seasons],cookLevel:level,cookXp:10+level*4,burn:Math.min(75,18+Math.floor(level*.47)),heal:3+Math.floor(level*.38),sellPrice:4+level*2};
+ const d={name,raw:"raw_"+id,cooked:"cooked_"+id,level,xp:12+level*5,weight:Math.max(5,65-Math.floor(level/2)),difficulty:Math.min(10,1+Math.floor(level/12)),climates:[...climates],waterTypes:waterTypes.includes("Swamp")&&!waterTypes.includes("Pond")?[...waterTypes,"Pond"]:waterTypes,periods:[...periods],weather:[...weather],seasons:[...seasons],cookLevel:level,cookXp:10+level*4,burn:Math.min(75,18+Math.floor(level*.47)),heal:3+Math.floor(level*.38),sellPrice:4+level*2};
  return [id,d];
 }))));
 const recipe=(id,name,level,heal,stamina,ingredients,burn=20)=>({id,name,cooked:id,cookLevel:level,cookXp:20+level*5,burn,heal,restoreStamina:stamina,ingredients:Object.entries(ingredients).map(([id,quantity])=>({id,quantity}))});
