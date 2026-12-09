@@ -66,7 +66,7 @@ export function isTravelDoor(scene,p,world){
  if(!p||p.roomStair||p.deepGate||p.deepDecision||p.devShaft||p.devShaftExit||p.devPitLadder||p.devMountainMine||p.devWall||p.caveExit)return false;
  if(p.roomDoor||p.estatePortal)return true;
  if(scene.dungeon||scene.mine||world.interiors?.[p.target]?.dungeon||world.interiors?.[p.target]?.mine)return false;
- return p.target==="outside"||!!doorBuilding(scene,p)||scene.tiles?.[p.y]?.[p.x]==="D";
+ return p.target==="outside"||!!doorBuilding(scene,p)||scene.tiles?.[Math.floor(p.y)]?.[Math.floor(p.x)]==="D"||(scene.id==="outside"&&!!world.interiors?.[p.target]?.portals?.some(q=>q.target==="outside"&&!q.roomStair&&!q.devShaftExit));
 }
 export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
  if(player.mount)return null;
