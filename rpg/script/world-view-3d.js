@@ -24,7 +24,7 @@ import {isMineRail,isMineProp,drawMineRail,drawMineProp} from "./mine-props.js";
 import {rockGeometries,drawNaturalRock} from "./rock-model-3d.js";
 import {pathAt,resourceRotation,PATH_PRESETS} from "./world-assets.js";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from "./building-access-3d.js";
-import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js";
+import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
 import {leftHandModel,syncLeftHand} from "./first-person-hands-3d.js";
@@ -140,7 +140,7 @@ export class ThreeWorld{
  height(w,x,z){return groundHeight(w,x,z);}
  terrain(w,px,pz,r,stamp,flying=false){
  const win=terrainWindow(px,pz,r);
- if(this.terrainWorld!==w||this.terrainStamp!==stamp||this.terrainTiles!==w.tiles){this.clearTerrain();this.terrainWorld=w;this.terrainStamp=stamp;this.terrainTiles=w.tiles;}
+ const visualTiles=renderTiles(w);if(this.terrainWorld!==w||this.terrainStamp!==stamp||this.terrainTiles!==visualTiles){this.clearTerrain();this.terrainWorld=w;this.terrainStamp=stamp;this.terrainTiles=visualTiles;}
  const windowKey=win.key+":"+flying,changed=this.terrainWindowKey!==windowKey;
  if(changed){this.terrainWindowKey=windowKey;this.terrainPending=win.chunks.filter(c=>!this.terrainChunks.has(c.key)).sort((a,b)=>Math.hypot(a.x+4-px,a.z+4-pz)-Math.hypot(b.x+4-px,b.z+4-pz));}
  const wanted=new Set(win.chunks.map(c=>c.key)),pending=this.terrainPending??[];
@@ -236,7 +236,7 @@ export class ThreeWorld{
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
-   if(w.deepMineFloor){if(w.deepBossSealed&&z===w.deepGateY&&Math.abs(x-12)<=1)continue;drawDeepCaveTile((...args)=>this.add(...args),w,x,z,y,t,mode);drawArenaTile((...args)=>this.add(...args),w,x,z,y,t);}
+   if(w.deepMineFloor){if(z===w.deepGateY&&Math.abs(x-12)<=1)continue;drawDeepCaveTile((...args)=>this.add(...args),w,x,z,y,t,mode);drawArenaTile((...args)=>this.add(...args),w,x,z,y,t);}
    if(t==="#"&&enclosedBuilding(w)&&!roomWall(roomCode(w,x,z))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
    if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),room,t,xx,y,zz,hash))continue;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
