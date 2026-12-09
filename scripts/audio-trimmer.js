@@ -28,7 +28,7 @@ function save(blob,name){const url=URL.createObjectURL(blob),a=document.createEl
 const safe=name=>name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9_-]+/g,"_").slice(0,80)||"audio";
 const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 export function mountAudioTrimmer(parent,{recordings=()=>[]}={}){
- const root=make("section");root.className="audio-trimmer";const h=make("h3","Audio trimmer & ZIP export");root.append(h,make("p","Trim quiet beginnings and endings, split long audio into numbered clips, and download one ZIP. Everything is processed on this device."));
+ const root=make("section");root.className="audio-trimmer";const h=make("h3","Audio-only trimmer (WAV files)");root.append(h,make("p","Extract sound only, without video. For gameplay footage use Video trimmer & ZIP export above. Everything is processed on this device."));
  const files=make("input");files.type="file";files.accept="audio/*,video/webm,video/mp4,.wav,.mp3,.ogg,.m4a,.flac,.webm,.mp4";files.multiple=true;const upload=make("label","Audio or recording files ");upload.append(files);root.append(upload);
  const list=make("div");list.className="audio-trimmer-recordings";root.append(list);
  function refresh(){list.replaceChildren();const entries=recordings().filter(e=>!e.blob.type.startsWith("image/"));if(!entries.length)return;list.append(make("strong","Use local recorder clips"));for(const e of entries){const l=make("label"),b=make("input");b.type="checkbox";b.checked=true;b._clip=e;l.append(b,document.createTextNode(e.name));list.append(l);}}
@@ -36,7 +36,7 @@ export function mountAudioTrimmer(parent,{recordings=()=>[]}={}){
  const rate=field("Audio quality",[[16000,"16 kHz mono (small)"],[24000,"24 kHz mono (recommended)"],[48000,"48 kHz stereo (higher quality)"]],24000);
  const length=field("Maximum clip length",[[15,"15 seconds"],[30,"30 seconds"],[60,"60 seconds"],[120,"2 minutes"]],30);
  const threshold=field("Quiet-edge trim",[[0,"Disabled"],[-55,"Gentle (-55 dB)"],[-45,"Normal (-45 dB)"],[-35,"Strong (-35 dB)"]],-45);
- const status=make("p");status.setAttribute("role","status");const run=make("button","Auto trim & download ZIP");run.type="button";root.append(run,status);parent.append(root);refresh();
+ const status=make("p");status.setAttribute("role","status");const run=make("button","Extract AUDIO ONLY & download WAV ZIP");run.type="button";root.append(run,status);parent.append(root);refresh();
  run.onclick=async()=>{if(run.disabled)return;const inputs=[...files.files].map(f=>({blob:f,name:f.name})).concat([...list.querySelectorAll("input:checked")].map(b=>({blob:b._clip.audioBlob??b._clip.blob,name:b._clip.name})));
   if(!inputs.length){status.textContent="Select at least one file or local recording.";return;}
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC){status.textContent="This browser cannot decode audio.";return;}
