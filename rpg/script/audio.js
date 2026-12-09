@@ -1,5 +1,6 @@
-// Reusable Web Audio engine. No third-party files or dependencies.
+// Web Audio engine with independent music, effects and location ambience.
 import { VILLAGE_TEMPO, VILLAGE_BARS } from "./village-music.js";
+import {roomWaterHeight} from "./room-terrain.js";
 
 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
 const STEP_SECONDS = 60 / VILLAGE_TEMPO / 2;
@@ -25,6 +26,7 @@ export class RpgAudio {
     this.soundscape = "village";
     this.ambienceKind = "none";
     this.nextAmbient = 0;
+    this.ambientLayers=new Map();this.locationTargets={};this.nextLocationScan=0;this.ambientNoise=null;
     this.nextCreature = 0;
     this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();this.animalBuffers=new Map();this.animalLoads=new Map();
     this.musicVolume = .55;
@@ -91,7 +93,7 @@ export class RpgAudio {
   }
 
   setHidden(hidden) {
-    if(hidden)this.stopAnimalVoice();
+    if(hidden){this.stopAnimalVoice();this.clearAmbientLayers();}
     this.hidden = hidden;
     if (hidden) {
       this.stopScheduler();
@@ -163,6 +165,7 @@ export class RpgAudio {
     if(this.soundscape!==music){this.soundscape=music;this.step=0;}
     this.ambienceKind=!active?"none":scene?.dungeon||scene?.customMineFloor?"cave":outside?(/rain|storm/i.test(weather?.condition??"")?"rain":night?"night":"day"):"interior";
     this.setListener(scene,player,active);
+    this.environmentWeather=weather;
   }
   scheduleAnimalIdle(now){
     const l=this.listener;if(!l||this.context?.state!=="running"||this.hidden||!this.ambienceVolume||now<this.nextCreature||this.animalVoice)return;
@@ -179,8 +182,8 @@ export class RpgAudio {
     const fade=Math.max(0,1-d/9);return fade;
   }
   setListener(scene,player,active=true){
-    if(!active||!scene||!player){this.listener=null;this.stopAnimalVoice();return;}
-    if(this.listener?.scene!==scene){this.stopAnimalVoice();this.nextCreature=(this.context?.currentTime??0)+.25;this.animalCooldown.clear();}
+    if(!active||!scene||!player){this.listener=null;this.stopAnimalVoice();this.clearAmbientLayers();return;}
+    if(this.listener?.scene!==scene){this.stopAnimalVoice();this.nextCreature=(this.context?.currentTime??0)+.25;this.animalCooldown.clear();this.nextLocationScan=0;this.clearAmbientLayers();}
     this.listener={scene,player};
     const voice=this.animalVoice;if(voice){const gain=this.proximity(voice.source);if(!gain||voice.source.hp<=0||this.hidden)this.stopAnimalVoice();else voice.gain.gain.setTargetAtTime(gain*.72,this.context.currentTime,.06);}
   }
@@ -188,7 +191,7 @@ export class RpgAudio {
   loadAnimalBuffer(kind){
     if(this.animalBuffers.has(kind))return Promise.resolve(this.animalBuffers.get(kind));
     if(this.animalLoads.has(kind))return this.animalLoads.get(kind);
-    const urls={chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg"};
+    const urls={chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg",waterfall:"https://upload.wikimedia.org/wikipedia/commons/5/5d/Water_fall.ogg",cavern:"https://upload.wikimedia.org/wikipedia/commons/d/d8/Water_drips_in_Treak_Cliff_Cavern%2C_Derbyshire.flac"};
     const task=fetch(urls[kind]).then(r=>{if(!r.ok)throw Error("Animal recording "+r.status);return r.arrayBuffer();}).then(data=>this.context.decodeAudioData(data)).then(buffer=>{this.animalBuffers.set(kind,buffer);return buffer;}).catch(error=>{console.warn("Animal recording unavailable",kind,error);return null;}).finally(()=>this.animalLoads.delete(kind));
     this.animalLoads.set(kind,task);return task;
   }
@@ -215,14 +218,56 @@ export class RpgAudio {
     if(urgent||slot%2===0)this.note(bus,chord[1+slot%3]+(urgent?12:0),at,STEP_SECONDS*.85,urgent?.075:.043,"triangle",.025);
     if(urgent&&slot%2===0)this.woodNoise(at,.09,mode==="boss"?105:190,.9,.07,"lowpass",bus);
   }
+  clearAmbientLayers(){
+    for(const layer of this.ambientLayers.values()){try{layer.node.stop();}catch{}layer.node.disconnect();layer.filter?.disconnect();layer.gain.disconnect();}
+    this.ambientLayers.clear();this.locationTargets={};this.nextLocationScan=0;
+  }
+  scanLocation(){
+    const l=this.listener;if(!l)return {};const w=l.scene,p=l.player,t=w.tileSize||32,x=p.x/t,z=p.y/t;
+    const outside=w.id==="outside"||w.id==="expedition"||w.balconyView, cave=!!(w.dungeon||w.mine||w.customMineFloor||w.deepMineFloor),weather=this.environmentWeather??{},night=weather.minutes!=null&&(weather.minutes%1440<360||weather.minutes%1440>=1200),rain=/rain|storm|shower/i.test(weather.condition??"");
+    const id=String(w.id??"")+" "+String(w.name??"")+" "+String(w.areaAt?.(Math.floor(x),Math.floor(z))?.name??"");
+    const out=cave?{caveAir:.12,cavern:.18}:outside?{wind:.13,[night?"night":"day"]:.09}: {room:.035};
+    if(outside&&/forest|wood|grove|willow|fern/i.test(id))out.forest=.075;
+    if(outside&&/mountain|peak|highland/i.test(id))out.wind=.24;
+    if(/forge|blacksmith|sawmill/i.test(id)&&!outside)out.workshop=.055;
+    if(outside&&rain)out.rain=.32;
+    let water=0,fall=0,sea=0;
+    const heightAt=(a,b)=>w.roomTerrain?roomWaterHeight(w,a,b):null;
+    for(let dz=-8;dz<=8;dz+=2)for(let dx=-8;dx<=8;dx+=2){
+      const a=Math.floor(x)+dx+.5,b=Math.floor(z)+dz+.5,dist=Math.hypot(a-x,b-z),gain=Math.max(0,1-dist/9);if(!gain)continue;
+      const sample=w.waterModel?.sample(a,b),h=heightAt(a,b),wet=h!==null||sample?.edge>=0||w.tiles?.[Math.floor(b)]?.[Math.floor(a)]==="W";
+      if(!wet)continue;
+      water=Math.max(water,gain);
+      if(sample?.ocean)sea=Math.max(sea,gain);
+      if((sample?.speed??0)>1.1)fall=Math.max(fall,gain);
+      if(h!==null)for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){const h2=heightAt(a+i,b+j);if(h2!==null&&Math.abs(h-h2)>.12)fall=Math.max(fall,gain);}
+    }
+    if(water)out.stream=water*.18*(1-fall*.65);
+    if(sea)out.shore=sea*.16;
+    if(fall){out.waterfall=fall*.55;out.fallsNoise=fall*.12;}
+    return out;
+  }
+  ambientNoiseBuffer(){
+    if(this.ambientNoise)return this.ambientNoise;
+    const rate=this.context.sampleRate,n=rate*4,buffer=this.context.createBuffer(1,n,rate),data=buffer.getChannelData(0);let brown=0;
+    for(let i=0;i<n;i++){const white=Math.random()*2-1;brown=(brown+.035*white)/1.035;data[i]=white*.25+brown*.85;}
+    this.ambientNoise=buffer;return buffer;
+  }
+  ensureAmbientLayer(kind){
+    if(this.ambientLayers.has(kind))return this.ambientLayers.get(kind);
+    const recording=kind==="waterfall"||kind==="cavern",buffer=recording?this.animalBuffers.get(kind):this.ambientNoiseBuffer();
+    if(!buffer){if((this.ambientRetry?.get(kind)??0)<=this.context.currentTime){this.ambientRetry??=new Map();this.ambientRetry.set(kind,this.context.currentTime+30);this.loadAnimalBuffer(kind);}return null;}
+    const node=this.context.createBufferSource(),gain=this.context.createGain();node.buffer=buffer;node.loop=true;gain.gain.value=0;let filter=null;
+    if(recording)node.connect(gain);else{const bands={wind:[230,.65],day:[1050,.55],night:[1800,1.1],forest:[650,.85],rain:[1900,.8],caveAir:[145,.8],room:[240,.7],workshop:[340,.8],stream:[850,.85],shore:[360,.7],fallsNoise:[1200,.65]};const [f,q]=bands[kind]??[500,.8];filter=this.context.createBiquadFilter();filter.type="bandpass";filter.frequency.value=f;filter.Q.value=q;node.connect(filter);filter.connect(gain);}
+    gain.connect(this.ambienceBus);node.start(this.context.currentTime,Math.random()*Math.max(0,buffer.duration-.1));
+    const layer={node,gain,filter};this.ambientLayers.set(kind,layer);return layer;
+  }
   scheduleAmbience(now){
-    if(this.ambienceKind==="none"||!this.ambienceVolume||now<this.nextAmbient)return;
-    const at=now+.025,k=this.ambienceKind,bus=this.ambienceBus;
-    this.nextAmbient=now+(k==="rain"?.75:2+Math.random()*2.8);
-    if(k==="cave"){this.woodNoise(at,1.8,170,.8,.055,"lowpass",bus);if(Math.random()<.3)this.woodNoise(at+.35,.12,1400,2.1,.028,"bandpass",bus);}
-    else if(k==="rain")this.woodNoise(at,1.5,1200,.65,.075,"lowpass",bus);
-    else if(k==="interior")return;
-    else{this.woodNoise(at,2.2,k==="night"?850:570,.7,.025,"bandpass",bus);}
+    if(!this.listener||!this.ambienceVolume){if(this.ambientLayers.size)this.clearAmbientLayers();return;}
+    if(now<this.nextLocationScan)return;this.nextLocationScan=now+.6;
+    const targets=this.scanLocation();this.locationTargets=targets;
+    for(const [kind,target] of Object.entries(targets)){const layer=this.ensureAmbientLayer(kind);if(layer){layer.gain.gain.setTargetAtTime(target,now,.24);layer.silentSince=null;if(layer.filter){const base={wind:230,day:1050,night:1800,forest:650,rain:1900,caveAir:145,room:240,workshop:340,stream:850,shore:360,fallsNoise:1200}[kind]??500;layer.filter.frequency.setTargetAtTime(base*(.85+Math.random()*.3),now,.8);}}}
+    for(const [kind,layer] of this.ambientLayers){if(targets[kind]>0)continue;layer.gain.gain.setTargetAtTime(0,now,.24);layer.silentSince??=now;if(now-layer.silentSince>1.5){try{layer.node.stop();}catch{}layer.node.disconnect();layer.filter?.disconnect();layer.gain.disconnect();this.ambientLayers.delete(kind);}}
   }
   creatureSound(e,event="idle",volume=1){
     if(this.hidden||this.context?.state!=="running")return;
