@@ -12,9 +12,16 @@ export const EXTRA_FISH=Object.freeze(Object.fromEntries(variants.flatMap((prefi
  return [id,d];
 }))));
 const recipe=(id,name,level,heal,stamina,ingredients,burn=20)=>({id,name,cooked:id,cookLevel:level,cookXp:20+level*5,burn,heal,restoreStamina:stamina,ingredients:Object.entries(ingredients).map(([id,quantity])=>({id,quantity}))});
+// Plain meat remains cookable for existing saves, but is not a prepared meal.
+export const BASIC_COOKING=Object.freeze([
+ recipe("cooked_chicken","Cooked Chicken",1,5,0,{raw_chicken:1}),
+ recipe("cooked_beef","Cooked Beef",4,8,0,{raw_beef:1},24)
+]);
+export const SEASONING_RECIPES=Object.freeze([
+ {...recipe("salt","Sea Salt",1,0,0,{bucket_of_seawater:1},0),quantity:3,returns:[{id:"bucket",quantity:1}],preparation:"Evaporate seawater"},
+ {...recipe("ground_pepper","Ground Pepper",5,0,0,{peppercorn:1},0),quantity:2,preparation:"Crush dried peppercorns"}
+]);
 export const MEAL_RECIPES=Object.freeze([
- recipe("cooked_chicken","Roast Chicken",1,5,0,{raw_chicken:1}),
- recipe("cooked_beef","Cooked Beef",4,8,0,{raw_beef:1},24),
  recipe("fried_egg","Fried Egg",1,4,1,{farm_egg:1}),
  recipe("roasted_turnip","Roasted Turnip",1,3,1,{turnip:1}),
  recipe("carrot_soup","Carrot Soup",3,6,2,{carrot:2}),
@@ -32,10 +39,21 @@ export const MEAL_RECIPES=Object.freeze([
  recipe("harvest_platter","Harvest Platter",35,32,12,{pumpkin:1,carrot:2,tomato:2,turnip:2}),
  recipe("hearty_chicken_feast","Hearty Chicken Feast",40,42,10,{raw_chicken:3,wheat:2,pumpkin:1}),
  recipe("royal_beef_feast","Royal Beef Feast",50,52,14,{raw_beef:3,carrot:2,pumpkin:1}),
+ recipe("salted_chicken","Salt-Roasted Chicken",8,14,2,{raw_chicken:1,salt:1}),
+ recipe("pepper_steak","Pepper Steak",15,24,4,{raw_beef:1,ground_pepper:1,salt:1}),
+ recipe("seasoned_salmon","Seasoned Salmon",22,30,7,{raw_salmon:1,salt:1,ground_pepper:1,tomato:1}),
+ recipe("peppered_omelette","Peppered Garden Omelette",14,16,7,{farm_egg:2,tomato:1,ground_pepper:1,salt:1}),
+ recipe("spiced_pumpkin_soup","Spiced Pumpkin Soup",18,22,10,{pumpkin:1,bucket_of_milk:1,salt:1,ground_pepper:1}),
+ recipe("salted_shrimp_bowl","Salted Shrimp Bowl",12,16,5,{raw_shrimp:2,wheat:1,salt:1}),
+ recipe("pepper_chicken_pie","Pepper Chicken Pie",32,39,10,{raw_chicken:2,wheat:2,carrot:1,ground_pepper:1,salt:1}),
+ recipe("pepper_beef_stew","Peppercorn Beef Stew",42,48,12,{raw_beef:2,carrot:2,turnip:1,salt:1,ground_pepper:2}),
+ recipe("royal_spiced_roast","Royal Spiced Roast",65,66,18,{raw_beef:3,pumpkin:1,wheat:2,salt:2,ground_pepper:2},38),
+ recipe("adventurer_rations","Adventurer's Seasoned Rations",55,45,25,{raw_chicken:2,oat:2,salt:2,ground_pepper:1},32),
+ ...Object.values(EXTRA_FISH).filter((_,i)=>i%25===0||i===249).map(d=>recipe("seasoned_"+d.cooked.slice(7),d.name+" Pepper Feast",Math.min(120,d.level+8),d.heal+16+Math.floor(d.level*.2),8+Math.floor(d.level/5),{[d.raw]:1,tomato:1,salt:1,ground_pepper:1},Math.min(85,d.burn+8))),
  ...Object.values(EXTRA_FISH).filter((_,i)=>i%12===0||i===249).map(d=>recipe("meal_"+d.cooked.slice(7),d.name+" Harvest Bowl",Math.min(120,d.level+3),d.heal+8+Math.floor(d.level*.15),3+Math.floor(d.level/7),{[d.raw]:1,carrot:1,wheat:1},Math.min(80,d.burn+5)))
 ]);
 export const cookingIngredients=d=>d.ingredients??[{id:d.raw,quantity:1}];
-export const cookingOutputs=d=>[{id:d.cooked,quantity:1},...(cookingIngredients(d).some(i=>i.id==="bucket_of_milk")?[{id:"bucket",quantity:cookingIngredients(d).find(i=>i.id==="bucket_of_milk").quantity}]:[])];
+export const cookingOutputs=d=>[{id:d.cooked,quantity:d.quantity??1},...(d.returns??[]),...(cookingIngredients(d).some(i=>i.id==="bucket_of_milk")?[{id:"bucket",quantity:cookingIngredients(d).find(i=>i.id==="bucket_of_milk").quantity}]:[])];
 export function cookingQuantity(inventory,d){return Math.min(999,...cookingIngredients(d).map(i=>Math.floor(inventory.count(i.id)/i.quantity)));}
 export function registerFoodItems(items){
  items.farm_egg??={name:"Farm Egg",category:"Material",icon:"🥚",maxStack:1,source:"Owned chickens"};
@@ -43,5 +61,8 @@ export function registerFoodItems(items){
   items[d.raw]={name:"Raw "+d.name,category:"Food",icon:"🐟",maxStack:1,source:"Fishing",sellPrice:d.sellPrice,description:"Fishing level "+d.level+" required."};
   items[d.cooked]={name:"Cooked "+d.name,category:"Food",icon:"🍽️",heal:d.heal,maxStack:1,source:"Cooking",sellPrice:d.sellPrice+3,description:"Cooking level "+d.cookLevel+" required."};
  }
- for(const d of MEAL_RECIPES)items[d.cooked]={name:d.name,category:"Food",icon:d.name.includes("Soup")?"🥣":"🍲",heal:d.heal,restoreStamina:d.restoreStamina,maxStack:1,source:"Cooking",description:"Cooking level "+d.cookLevel+" required."};
+ items.bucket_of_seawater={name:"Bucket of Seawater",category:"Supply",icon:"🪣",maxStack:1,source:"Ocean shore / fishing dock",description:"Evaporate at a campfire to obtain sea salt and recover the bucket."};
+ items.salt={name:"Sea Salt",category:"Material",icon:"🧂",maxStack:99,stackLimit:99,source:"Evaporate seawater at a campfire or buy from general store",sellPrice:2};
+ items.ground_pepper={name:"Ground Pepper",category:"Material",icon:"🌶️",maxStack:99,stackLimit:99,source:"Crush peppercorns in the cooking menu",sellPrice:4};
+ for(const d of [...BASIC_COOKING,...MEAL_RECIPES])items[d.cooked]={name:d.name,category:"Food",icon:d.name.includes("Soup")?"🥣":"🍲",heal:d.heal,restoreStamina:d.restoreStamina,maxStack:1,source:"Cooking",description:"Cooking level "+d.cookLevel+" required."};
 }
