@@ -149,7 +149,16 @@ export class VillageGame {
     document.getElementById("rpg-jump").textContent="Jump ("+label("jump")+")";document.getElementById("rpg-recover").textContent="Recover ("+label("recover")+")";document.querySelector("#tool-slot .slot-number").textContent=label("tool");this.inventory?.render();this.renderFood();
   }
   renderFood(){const button=document.getElementById("quick-food");if(!button)return;const id=this.inventory?.slots[this.inventory.selected]?.id,item=this.world?.items[id],food=item&&(item.heal>0||item.restoreStamina>0||item.deepConsumable),count=food?this.inventory.count(id):0,text=(food?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";if(button.textContent!==text)button.textContent=text;button.title=food?item.name+" · "+count+" available":"Select food in the hotbar";const mobile=document.getElementById("mobile-food");if(mobile){const label=food?item.name+" · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}}
-  eat(index){if(this.developer?.active||this.saves?.deathPending||this.player.mount)return;const id=this.inventory.slots[index]?.id;if(this.world.items[id]?.deepConsumable){consumeDeepItem(this,id,index);this.renderFood();return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP · +"+result.restored+" SP":result.reason);}
+  eat(index){if(this.developer?.active||this.saves?.deathPending||this.player.mount)return;const id=this.inventory.slots[index]?.id;if(this.world.items[id]?.consumableCollectible){this.redeemRpgCollectible(index,id);return;}if(this.world.items[id]?.deepConsumable){consumeDeepItem(this,id,index);this.renderFood();return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP · +"+result.restored+" SP":result.reason);}
+  redeemRpgCollectible(index,id){
+    if(id!=="abyssal_axolotl_token"||this.saves?.blocked||this.inventory.isBusy?.()||this.combat.hostile())return;
+    const key="abyssal_king_collectible",p=this.player;p.completedQuests??=[];
+    if(p.completedQuests.includes(key)){this.notify("The Abyssal King trophy is already in your RPG collection.");return;}
+    if(!this.inventory.isUnlocked(index)||this.inventory.slots[index]?.id!==id)return;
+    if(!confirm("Redeem this token for your RPG character's Abyssal King trophy? This does not claim a website-wide collectible."))return;
+    if(!this.inventory.consumeSlot(index,id,false))return;
+    p.completedQuests.push(key);this.audio.playEffect("quest-complete");this.notify("Abyssal King trophy unlocked in your RPG collection!");this.renderQuest();this.renderFood();void this.saves?.save();
+  }
   quickEat(){if(this.developer?.active)return;if(this.player.mount){this.notify("Dismount to eat.");return;}this.eat(this.inventory.selected);}
   renderCharacter(){const p=this.player,c=p.character;document.getElementById("rpg-character-name").textContent=c.name?c.name+" · "+c.pronouns:"Unnamed adventurer";const canvas=document.getElementById("equipment-character-portrait"),ctx=canvas.getContext("2d");ctx.clearRect(0,0,160,160);ctx.save();ctx.translate(80,88);ctx.scale(2.2,2.2);this.renderer.drawAxolotl(ctx,0,0,"down",0,false,null,c);ctx.restore();}
   renderQuest(){this.questLog.render();}
