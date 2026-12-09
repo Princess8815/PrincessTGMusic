@@ -6,9 +6,9 @@ import {mountAudioTrimmer} from "./audio-trimmer.js";
 const LIMIT=512*1024*1024;
 const ROTATE_AT=LIMIT-4*1024*1024; // leave room for the encoder’s final chunk
 export const recordingBitrate=(height,fps)=>({720:4000000,1080:8000000,1440:16000000,2160:35000000}[height]??8000000)*(fps===60?1.5:1);
-export function recordingMime(preference="auto",supported=type=>MediaRecorder.isTypeSupported(type)){
- const webm=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"],mp4=["video/mp4;codecs=avc1.42001E,mp4a.40.2","video/mp4"];
- return (preference==="mp4"?mp4:preference==="webm"?webm:[...webm,...mp4]).find(supported)??"";
+export function recordingMime(preference="mp4",supported=type=>MediaRecorder.isTypeSupported(type)){
+ const webm=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"],mp4=["video/mp4;codecs=avc1.42001E,mp4a.40.2","video/mp4;codecs=avc1.4D4028,mp4a.40.2","video/mp4"];
+ return (preference==="mp4"?mp4:preference==="webm"?webm:[...mp4,...webm]).find(supported)??"";
 }
 const timeText=seconds=>{const n=Math.floor(Math.max(0,seconds));return [Math.floor(n/60),n%60].map(x=>String(x).padStart(2,"0")).join(":");};
 const sizeText=bytes=>(bytes/1024/1024).toFixed(1)+" MB";
@@ -30,7 +30,7 @@ export class StarlightRecorder{
   this.mode=select("Capture mode",[["clean","Clean gameplay (no HUD)"],["tab","Full game tab (HUD and menus)"]],"clean");
   this.height=select("Output quality",[[720,"720p"],[1080,"1080p"],[1440,"1440p"],[2160,"4K"]],"1080");
   this.fps=select("Frame rate",[[30,"30 FPS"],[60,"60 FPS"]],"30");
-  this.format=select("File format",[["auto","Automatic"],["webm","WebM"],["mp4","MP4 (if supported)"]],"auto");
+  this.format=select("File format",[["mp4","MP4 (recommended)"],["webm","WebM"],["auto","Automatic (MP4 preferred)"]],"mp4");
   const check=(label,checked)=>{const l=el("label","recorder-check"),b=el("input");b.type="checkbox";b.checked=checked;l.append(b,document.createTextNode(label));this.settings.append(l);return {l,b};};
   this.music=check("Game music",true);this.effects=check("Sound effects",true);this.ambience=check("Environmental ambience",true);this.tabAudio=check("Include shared-tab audio",true);this.mic=check("Microphone commentary (optional)",false);
   this.help=el("p","recorder-note");this.settings.append(this.help);d.append(this.settings);
@@ -63,7 +63,7 @@ export class StarlightRecorder{
   const addStream=stream=>{for(const track of stream.getTracks())resources.tracks.add(track);return stream;};
   const ensure=()=>{if(id!==this.sequence||!this.active())throw Error("Recording setup cancelled.");};
   try{
-   const mime=recordingMime(config.format);if(!mime&&config.format!=="auto")throw Error("That format is not supported by this browser. Try Automatic.");
+   const mime=recordingMime(config.format);if(!mime&&config.format!=="auto")throw Error(config.format==="mp4"?"MP4 recording is unavailable in this browser. Try a browser with MP4 encoding support, or explicitly select WebM.":"That format is not supported by this browser.");
    let video,audioTracks=[];
    if(config.mode==="tab"){
     if(!navigator.mediaDevices?.getDisplayMedia)throw Error("Tab capture is unavailable. Try clean gameplay mode.");
