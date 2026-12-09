@@ -26,6 +26,7 @@ export class RpgAudio {
     this.ambienceKind = "none";
     this.nextAmbient = 0;
     this.nextCreature = 0;
+    this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();
     this.musicVolume = .55;
     this.effectsVolume = .70;
     this.step = 0;
@@ -90,6 +91,7 @@ export class RpgAudio {
   }
 
   setHidden(hidden) {
+    if(hidden)this.stopAnimalVoice();
     this.hidden = hidden;
     if (hidden) {
       this.stopScheduler();
@@ -159,13 +161,43 @@ export class RpgAudio {
     const music=!active?"village":boss?"boss":hostile?"combat":scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior";
     if(this.soundscape!==music){this.soundscape=music;this.step=0;}
     this.ambienceKind=!active?"none":scene?.dungeon||scene?.customMineFloor?"cave":outside?(/rain|storm/i.test(weather?.condition??"")?"rain":night?"night":"day"):"interior";
-    if(!active||!player||!scene||this.context?.state!=="running")return;
-    const now=this.context.currentTime;if(now<this.nextCreature)return;
-    this.nextCreature=now+1.2+Math.random()*1.8;
-    const near=(scene.enemies??[]).filter(e=>!e.dummy&&e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<scene.tileSize*8);
-    if(near.length){const e=near[Math.floor(Math.random()*near.length)];this.creatureSound(e,"idle",Math.max(.12,1-Math.hypot(e.x-player.x,e.y-player.y)/(scene.tileSize*9)));}
-    else if(outside){const animals=(scene.objects??[]).filter(o=>/cow|chicken|horse/i.test(o.type??"")&&Math.hypot((o.x+.5)*scene.tileSize-player.x,(o.y+.5)*scene.tileSize-player.y)<scene.tileSize*6);if(animals.length)this.creatureSound(animals[0],"idle",.45);}
+    this.setListener(scene,player,active);
+    if(!this.listener||this.context?.state!=="running"||this.hidden||!this.ambienceVolume)return;
+    const now=this.context.currentTime;if(now<this.nextCreature||this.animalVoice)return;
+    this.nextCreature=now+2.5+Math.random()*3.5;
+    const near=(scene.enemies??[]).filter(e=>!e.dummy&&e.hp>0&&this.animalKind(e)&&this.proximity(e)>0);
+    for(const o of scene.objects??[]){if(!o.collected&&this.animalKind(o)){const source={...o,x:(o.x+.5)*scene.tileSize,y:(o.y+.5)*scene.tileSize};if(this.proximity(source)>0)near.push(source);}}
+    const eligible=near.filter(e=>(this.animalCooldown.get(this.animalKind(e))??0)<=now);
+    if(eligible.length){const e=eligible[Math.floor(Math.random()*eligible.length)];this.creatureSound(e,"idle");}
   }
+  animalKind(e){const id=[e?.monsterId,e?.def?.appearance,e?.type,e?.kind].join(" ").toLowerCase();return /\bchicken\b/.test(id)?"chicken":/\bcow\b/.test(id)?"cow":/\bhorse\b/.test(id)?"horse":null;}
+  proximity(e){
+    const l=this.listener;if(!l||!Number.isFinite(e?.x)||!Number.isFinite(e?.y)||!l.scene.tileSize)return 0;
+    const d=Math.hypot(e.x-l.player.x,e.y-l.player.y)/l.scene.tileSize;
+    const fade=Math.max(0,1-d/6);return fade*fade;
+  }
+  setListener(scene,player,active=true){
+    if(!active||!scene||!player){this.listener=null;this.stopAnimalVoice();return;}
+    if(this.listener?.scene!==scene){this.stopAnimalVoice();this.nextCreature=(this.context?.currentTime??0)+2;this.animalCooldown.clear();}
+    this.listener={scene,player};
+    const voice=this.animalVoice;if(voice){const gain=this.proximity(voice.source);if(!gain||voice.source.hp<=0||this.hidden)this.stopAnimalVoice();else voice.audio.volume=Math.min(1,gain*(voice.event==="idle"?this.ambienceVolume:this.effectsVolume)*.55);}
+  }
+  stopAnimalVoice(){const v=this.animalVoice;this.animalVoice=null;if(v){v.audio.pause();v.audio.removeAttribute("src");v.audio.load();}}
+  playAnimalRecording(e,kind,event){
+    const gain=this.proximity(e),now=this.context?.currentTime??0;if(!gain||this.hidden||!(event==="idle"?this.ambienceVolume:this.effectsVolume))return;
+    if(event==="idle"&&((this.animalCooldown.get(kind)??0)>now||this.animalVoice))return;
+    if(event!=="idle"&&this.animalVoice)return;
+    // Original field recordings; no synthetic fallback. Credits in Options.
+    const urls={chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg"};
+    const audio=new Audio();audio.preload="none";audio.volume=Math.min(1,gain*(event==="idle"?this.ambienceVolume:this.effectsVolume)*.55);
+    const voice={audio,source:e,event};this.animalVoice=voice;
+    this.animalCooldown.set(kind,now+(kind==="chicken"?10:15)+Math.random()*12);
+    const done=()=>{if(this.animalVoice===voice)this.stopAnimalVoice();};
+    audio.addEventListener("ended",done,{once:true});audio.addEventListener("error",done,{once:true});
+    audio.src=urls[kind];audio.play().catch(done);
+    if(kind==="chicken")setTimeout(done,3200);
+  }
+
   adaptiveMusic(step,at){
     const mode=this.soundscape,urgent=mode==="combat"||mode==="boss",dark=mode==="cave"||mode==="boss";
     const chords=dark?[[38,45,50,53],[34,41,46,50],[36,43,48,51],[33,40,45,48]]:urgent?[[45,52,57,60],[41,48,53,57],[43,50,55,58],[40,47,52,55]]:[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]];
@@ -178,26 +210,29 @@ export class RpgAudio {
     if(this.ambienceKind==="none"||!this.ambienceVolume||now<this.nextAmbient)return;
     const at=now+.025,k=this.ambienceKind,bus=this.ambienceBus;
     this.nextAmbient=now+(k==="rain"?.75:2+Math.random()*2.8);
-    if(k==="cave"){this.woodNoise(at,1.8,170,.8,.11,"lowpass",bus);const n=75+Math.floor(Math.random()*9);this.note(bus,n,at+.25,.36,.035,"sine",.005);}
+    if(k==="cave"){this.woodNoise(at,1.8,170,.8,.055,"lowpass",bus);if(Math.random()<.3)this.woodNoise(at+.35,.12,1400,2.1,.028,"bandpass",bus);}
     else if(k==="rain")this.woodNoise(at,1.5,1200,.65,.075,"lowpass",bus);
-    else if(k==="interior")this.woodNoise(at,.65,310,.7,.025,"lowpass",bus);
-    else{this.woodNoise(at,2.2,k==="night"?850:570,.7,.065,"bandpass",bus);for(let i=0;i<3;i++)this.note(bus,(k==="night"?87:79)+Math.floor(Math.random()*8),at+.22+i*.14,.10,.025,"sine",.008);}
+    else if(k==="interior")return;
+    else{this.woodNoise(at,2.2,k==="night"?850:570,.7,.025,"bandpass",bus);}
   }
   creatureSound(e,event="idle",volume=1){
-    if(this.hidden||this.context?.state!=="running"||!this.effectsVolume)return;
+    if(this.hidden||this.context?.state!=="running")return;
+    const kind=this.animalKind(e);if(kind){if(event!=="death")this.playAnimalRecording(e,kind,event);return;}
+    // Do not emit generic idle grunts or beeps for monsters without recordings.
+    const gain=this.proximity(e);if(event==="idle"||!gain||!this.effectsVolume)return;
+    const now=this.context.currentTime;if((this.creatureCooldown.get(e)??0)>now)return;this.creatureCooldown.set(e,now+.65);
+    volume*=gain;
     const id=[e.modelId,e.monsterId,e.def?.appearance,e.def?.name,e.type].join(" ").toLowerCase(),at=this.context.currentTime+.005,v=Math.max(.05,Math.min(1,volume))*(event==="idle"?.4:1),boss=e.boss?0.73:1;
     const noise=(offset,d,f,q,a,type="bandpass")=>this.woodNoise(at+offset,d,f*boss,q,a*v,type);
     const tone=(n,offset,d,a,w="sine")=>this.note(this.effectsBus,n+(e.boss?-5:0),at+offset,d,a*v,w,.008);
-    if(/bat/.test(id)){for(let i=0;i<3;i++)tone(100-i*3,i*.055,.075,.075);noise(0,.16,3800,1.5,.10);}
+    if(/bat/.test(id)){noise(0,.16,3800,1.5,.10);noise(.08,.12,2600,2,.055);}
     else if(/rat|mouse|mole/.test(id)){tone(92,0,.12,.12,"triangle");tone(96,.08,.10,.065);noise(0,.11,2300,2,.09);}
     else if(/spider|beetle|insect/.test(id)){for(let i=0;i<4;i++)noise(i*.045,.04,3100+i*450,2,.14);}
     else if(/slime/.test(id)){noise(0,.19,460,2.4,.20);tone(46,.02,.24,.12);}
     else if(/knight|golem|construct|sentinel|guardian|warden/.test(id)){noise(0,.22,2100,3,.17);noise(.06,.13,420,1.2,.20);tone(43,0,.28,.11,"triangle");}
     else if(/wraith|wisp|spirit|mage|shade|choir/.test(id)){noise(0,.58,950,.9,.13);tone(55,0,.52,.085);tone(61,.14,.42,.05);}
     else if(/dragon|hydra|leviathan|revenant|brute/.test(id)){noise(0,.7,240,.9,.3,"lowpass");tone(31,0,.64,.13,"triangle");noise(.15,.28,900,1.4,.13);}
-    else if(/cow/.test(id)){tone(45,0,.48,.14,"triangle");tone(43,.22,.40,.08);}
-    else if(/chicken/.test(id)){for(let i=0;i<3;i++)tone(80-i*2,i*.08,.085,.1,"triangle");}
-    else if(/horse/.test(id)){noise(0,.37,680,1,.16);tone(60,0,.25,.10,"triangle");tone(55,.19,.28,.08);}
+
     else {noise(0,.28,620,1.3,.19);tone(45,0,.26,.10,"triangle");}
   }
 
