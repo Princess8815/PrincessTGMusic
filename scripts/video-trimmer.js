@@ -9,7 +9,7 @@ const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)
 const clean=name=>name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9_-]+/g,"_").slice(0,100)||"video";
 const stamp=()=>new Date().toISOString().replace(/[:.]/g,"-");
 const waitEvent=(el,event,timeout=20000)=>new Promise((resolve,reject)=>{let timer;const done=(e)=>{clearTimeout(timer);el.removeEventListener(event,done);el.removeEventListener("error",fail);resolve(e);};const fail=()=>{clearTimeout(timer);el.removeEventListener(event,done);el.removeEventListener("error",fail);reject(Error("Could not load or seek video."));};el.addEventListener(event,done,{once:true});el.addEventListener("error",fail,{once:true});timer=setTimeout(fail,timeout);});
-async function seek(video,seconds){if(Math.abs(video.currentTime-seconds)<.015&&video.readyState>=2)return;const ready=waitEvent(video,"seeked");video.currentTime=seconds;await ready;}
+async function seek(video,seconds){if(Math.abs(video.currentTime-seconds)<.015){if(video.readyState<2)await waitEvent(video,"loadeddata");return;}const ready=waitEvent(video,"seeked");video.currentTime=seconds;await ready;}
 async function videoDuration(video,hint){
  if(Number.isFinite(video.duration)&&video.duration>0)return video.duration;
  if(Number.isFinite(hint)&&hint>0)return hint;
@@ -50,7 +50,7 @@ export function mountVideoTrimmer(parent,{recordings=()=>[]}={}){
  const length=field("Maximum clip length",[[15,"15 seconds"],[30,"30 seconds"],[60,"1 minute"],[120,"2 minutes"],[300,"5 minutes"]],120);
  const height=field("Output quality",[[720,"Up to 720p"],[1080,"Up to 1080p"],[2160,"Original size up to 4K"]],720);
  const threshold=field("Trim quiet edges (optional)",[[0,"Keep entire video"],[-55,"Gentle (-55 dB)"],[-45,"Normal (-45 dB)"],[-35,"Strong (-35 dB)"]],0);
- const status=make("p");status.setAttribute("role","status");const run=make("button","Split/trim VIDEOS & download ZIP");run.type="button";const preview=make("video");preview.playsInline=true;preview.hidden=true;preview.style.cssText="width:100%;max-height:220px;background:#10191c;object-fit:contain;";root.append(run,status,preview);parent.append(root);refresh();
+ const status=make("p");status.setAttribute("role","status");const run=make("button","Split/trim VIDEOS & download ZIP");run.type="button";let preview=make("video");preview.playsInline=true;preview.hidden=true;preview.style.cssText="width:100%;max-height:220px;background:#10191c;object-fit:contain;";root.append(run,status,preview);parent.append(root);refresh();
  run.onclick=async()=>{
   if(run.disabled)return;const inputs=[...files.files].map(f=>({blob:f,name:f.name})).concat([...list.querySelectorAll("input:checked")].map(b=>b._clip)).sort((a,b)=>a.name.localeCompare(b.name));
   if(!inputs.length){status.textContent="Select at least one original gameplay video.";return;}
@@ -59,10 +59,10 @@ export function mountVideoTrimmer(parent,{recordings=()=>[]}={}){
   try{
    // Resume in the click gesture, before the file picker or other awaits.
    audioCtx=new AC();const resumed=audioCtx.resume();if(window.showSaveFilePicker)handle=await window.showSaveFilePicker({suggestedName:zipName,types:[{description:"ZIP of video clips",accept:{"application/zip":[".zip"]}}]});await resumed;
-   source=audioCtx.createMediaElementSource(preview);const dest=audioCtx.createMediaStreamDestination();source.connect(dest);preview.hidden=false;
+   const replacement=make("video");replacement.playsInline=true;replacement.style.cssText=preview.style.cssText;preview.replaceWith(replacement);preview=replacement;source=audioCtx.createMediaElementSource(preview);const dest=audioCtx.createMediaStreamDestination();source.connect(dest);preview.hidden=false;
    const mime=chooseMime(),seconds=+length.value,db=+threshold.value,quality=+height.value;
    for(let i=0;i<inputs.length;i++){const item=inputs[i];let url,stream;
-    try{url=URL.createObjectURL(item.blob);preview.src=url;await waitEvent(preview,"loadedmetadata");if(!preview.videoWidth)throw Error("Selected file contains no video.");
+    try{url=URL.createObjectURL(item.blob);const metadata=waitEvent(preview,"loadedmetadata");preview.src=url;await metadata;if(!preview.videoWidth)throw Error("Selected file contains no video.");
      const duration=await videoDuration(preview,item.duration),bounds=await sourceBounds(item,duration,db,AC),ranges=videoRanges(bounds.start,bounds.end,seconds);if(!ranges.length)throw Error("No video range to export.");
      const canvas=document.createElement("canvas"),scale=Math.min(1,quality/preview.videoHeight);canvas.height=Math.max(2,Math.round(preview.videoHeight*scale/2)*2);canvas.width=Math.max(2,Math.round(preview.videoWidth*scale/2)*2);const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Video canvas unavailable.");const capture=canvas.captureStream(30);stream=new MediaStream([...capture.getVideoTracks(),...dest.stream.getAudioTracks()]);
      for(let j=0;j<ranges.length;j++){const [a,b]=ranges[j],prefix=String(i+1).padStart(3,"0")+"_"+clean(item.name)+"_"+String(j+1).padStart(3,"0");const blob=await encodeClip(preview,stream,canvas,ctx,a,b,mime,t=>{status.textContent="Video "+(i+1)+"/"+inputs.length+" · clip "+(j+1)+"/"+ranges.length+" · "+Math.min(100,Math.round((t-a)/(b-a)*100))+"%";});
