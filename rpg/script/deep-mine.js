@@ -4,10 +4,11 @@ import {arenaFor,carveArena} from "./deep-mine-arenas.js";
 import {barrelReward,chestLoot,deepContentPrompt,useDeepContent,sealHealingWell} from "./deep-mine-content.js";
 import {collectDeepNotes,readDeepClueObject,ensureDeepClues,renderDeepClueHUD} from "./deep-mine-clues.js";
 import {floorPlan,MONSTERS,chooseWeighted} from "./deep-mine-data.js";
-import {PUZZLES,seededRandom,choosePuzzle,makePuzzle,openDeepPuzzle,plateTotal} from "./deep-mine-puzzles.js";
+import {PUZZLES,seededRandom,choosePuzzle,makePuzzle,openDeepPuzzle,showPuzzleSuccess,plateTotal} from "./deep-mine-puzzles.js";
 import {initializeRocks} from "./rock-system.js";
 import {createEnemies} from "./combat.js";
 import {moveThroughPortal} from "./house.js";
+import {canOccupy} from "./world.js";
 import {payDungeonEntry,DUNGEON_ENTRY_STAMINA} from "./dungeon-tutorial.js";
 import {deliverDungeonReward} from "./fisher-quest.js";
 import {grantShards,shardView,SHARD_CAP} from "./stamina-shards.js";
@@ -122,7 +123,7 @@ export function startDeepMine(g,{floor=1,puzzleId,seed=Math.floor(Math.random()*
 }
 function removeDeepScene(g,id){if(!id)return;delete g.world.interiors[id];delete g.world.returnPoints[id];}
 export function removeDeepRun(g){if(!g.deepRun)return;for(const id of Object.keys(g.world.interiors))if(id.startsWith(DEEP_MINE+"-floor-"))removeDeepScene(g,id);for(const id of Object.keys(g.world.monsters))if(/^deep_.*_\d+$/.test(id))delete g.world.monsters[id];g.deepRun=null;}
-export function resetDeepMine(g){if(g.player)delete g.player.bossCinematic;g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);removeDeepRun(g);}
+export function resetDeepMine(g){if(g.player){delete g.player.bossCinematic;delete g.player.deepGateSequence;}g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);removeDeepRun(g);}
 export function enterFloor(g,floor){
  const run=g.deepRun;if(!run){g.notify("No active Deep Mine expedition.");return false;}
  if(!canEnterDeepFloor(floor,g.player.paidMembership,run.testing)){g.notify("This floor is unavailable. Floors 51–100 require membership.");return false;}
@@ -146,13 +147,49 @@ export function enterFloor(g,floor){
 }
 export function deepFloorCleared(s){if(!isDeepFloor(s)||!s.deepGateOpen)return false;if(!s.deepPlan.boss)return true;const boss=s.enemies.find(e=>e.id==="deep-boss-"+s.deepMineFloor&&e.boss);if(boss&&boss.hp<=0){sealHealingWell(s);return true;}return false;}
 function deepExitMessage(s){return !s.deepGateOpen?"Unlock the exit chamber first.":s.deepPlan.boss?"Defeat the boss before descending the stairs.":"Walk down to the bottom of the exit staircase.";}
-export function unlockGate(g,s){if(s!==g.scene||s.deepGateOpen||!s.deepPuzzle.solved||Number.isFinite(s.deepGateOpeningAt))return;s.deepGateOpeningAt=performance.now();g.clearKeys();g.audio.playEffect("deep-gate-open");g.notify("The seal releases. The gate is opening…");}
+export const GATE_RETREAT_MS=850;
+const gateAngle=(x,y,s)=>Math.atan2(12.5-x/s.tileSize,y/s.tileSize-(s.deepGateY+.99));
+export function gateRetreatTarget(s,p,occupy=canOccupy){
+ const t=s.tileSize,dx=p.x/t-12.5,dz=p.y/t-(s.deepGateY+.99),length=Math.hypot(dx,Math.max(.35,dz)),vx=dx/length,vz=Math.max(.35,dz)/length;
+ // The generated central corridor is reserved; stop short of any obstruction.
+ const distance=Math.max(.65,Math.min(1.7,3.15-Math.hypot(dx,dz)))*t;let x=p.x,y=p.y;
+ for(let step=2;step<=distance;step+=2){const a=p.x+vx*step,b=p.y+vz*step;if(s.deepVoid?.has(Math.floor(a/t)+","+Math.floor(b/t))||!occupy(s,a,b,p.radius,{fromX:x,fromY:y}))break;x=a;y=b;}
+ return {x,y};
+}
+export function unlockGate(g,s){
+ if(s!==g.scene||s.deepGateOpen||!s.deepPuzzle.solved||Number.isFinite(s.deepGateOpeningAt)||g.player.deepGateSequence)return;
+ const p=g.player,now=performance.now(),target=gateRetreatTarget(s,p);
+ p.deepGateSequence={sceneId:s.id,phase:"retreat",start:now,elapsed:0,x:p.x,y:p.y,targetX:target.x,targetY:target.y,yaw:g.renderer.yaw??0,pitch:g.renderer.pitch??0,stepAt:0};
+ g.clearKeys();g.combat.stop();g.workQueue.cancel("");p.recoveryRoute=null;p.moving=false;p.sprinting=false;
+}
+export function tickDeepGateSequence(g,now,dt){
+ const p=g.player,s=g.scene,q=p?.deepGateSequence;
+ if(!q)return false;
+ if(!g.active||g.dying||s.id!==q.sceneId){delete p.deepGateSequence;p.moving=false;return false;}
+ // Drive the sequence using simulation time, independent of modal/paused input.
+ q.elapsed+=Math.max(0,Math.min(.05,dt))*1000;
+ if(q.phase==="retreat"){
+  const t=Math.min(1,q.elapsed/GATE_RETREAT_MS),ease=t*t*(3-2*t),x=q.x+(q.targetX-q.x)*ease,y=q.y+(q.targetY-q.y)*ease,oldX=p.x,oldY=p.y;
+  if(canOccupy(s,x,y,p.radius,{fromX:oldX,fromY:oldY})&&!s.deepVoid?.has(Math.floor(x/s.tileSize)+","+Math.floor(y/s.tileSize))){p.x=x;p.y=y;}
+  else{q.targetX=p.x;q.targetY=p.y;q.x=p.x;q.y=p.y;}
+  p.motionX=p.x;p.motionY=p.y;p.moving=Math.hypot(p.x-oldX,p.y-oldY)>.001;p.walkTime=(p.walkTime??0)+(p.moving?dt:0);p.facing="up";
+  const yaw=gateAngle(p.x,p.y,s),delta=Math.atan2(Math.sin(yaw-q.yaw),Math.cos(yaw-q.yaw));g.renderer.yaw=q.yaw+delta*ease;g.renderer.pitch=q.pitch*(1-ease);
+  if(p.moving&&q.elapsed>=q.stepAt){g.audio.playEffect("step");q.stepAt=q.elapsed+300;}
+  if(t>=1){p.moving=false;q.phase="opening";q.elapsed=0;s.deepGateOpeningAt=now;g.audio.playEffect("deep-gate-open");}
+ }else{
+  p.moving=false;g.renderer.yaw=gateAngle(p.x,p.y,s);g.renderer.pitch=0;
+  // The original animated gate and collision release share this clock.
+  finishGateOpening(g,s,now);
+  if(s.deepGateOpen){delete p.deepGateSequence;g.clearKeys();return false;}
+ }
+ return true;
+}
 export function finishGateOpening(g,s,now){if(s!==g.scene||s.deepGateOpen||!Number.isFinite(s.deepGateOpeningAt)||now-s.deepGateOpeningAt<DEEP_GATE_OPEN_MS)return;const x=12,y=s.deepGateY;s.tiles=[...s.tiles];s.tiles[y]=s.tiles[y].slice(0,x-1)+":::"+s.tiles[y].slice(x+2);s.deepGateOpen=true;s.assetRevision++;s.terrainRevision=(s.terrainRevision??0)+1;s.portals=s.portals.filter(p=>!p.deepGate);g.notify(s.deepPlan.boss?"The seal opens. "+s.deepPlan.boss.name+" awaits.":"Exit chamber unlocked. Walk down the exit stairs to descend or leave.");}
-function puzzleDoor(g,s){if(s.deepGateOpen||Number.isFinite(s.deepGateOpeningAt))return;const puzzle=s.deepPuzzle;if(puzzle.id==="pressure"){openPressureDoor(g,s);return;}openDeepPuzzle(g,puzzle,()=>unlockGate(g,s),{reset:()=>{const p=makePuzzle(puzzle.id,s.deepMineFloor,seededRandom(s.deepSeed)); // keep authored items and clue order stable on reset
+function puzzleDoor(g,s){if(s.deepGateOpen||Number.isFinite(s.deepGateOpeningAt)||g.player.deepGateSequence)return;const puzzle=s.deepPuzzle;if(puzzle.id==="pressure"){openPressureDoor(g,s);return;}openDeepPuzzle(g,puzzle,()=>unlockGate(g,s),{reset:()=>{const p=makePuzzle(puzzle.id,s.deepMineFloor,seededRandom(s.deepSeed)); // keep authored items and clue order stable on reset
  for(const field of ["items","target","plates","order","caps"])if(puzzle[field]!==undefined)p[field]=structuredClone(puzzle[field]);return p;},inventory:()=>s.deepSupplies.map(x=>x.value),clues:()=>s.deepClues.sort((a,b)=>a.index-b.index).map(c=>(c.index+1)+": "+c.label)});}
 export function pressureValues(s){return [0,1,2,3].map(i=>{const plate=s.objects.find(o=>o.deepPlate===i);return s.objects.find(o=>o.deepPush&&o.x===plate.x&&o.y===plate.y)?.deepSupply??null;});}
 export function pushPressureBarrel(s,o,dx,dy){const x=o.x+dx,y=o.y+dy;if(Math.abs(dx)+Math.abs(dy)!==1||x<3||x>21||y<11||y>18||s.tiles[y]?.[x]!==":"||s.deepVoid.has(k(x,y))||s.objects.some(p=>p!==o&&!p.collected&&p.deepPlate===undefined&&p.x===x&&p.y===y))return false;o.x=x;o.y=y;s.assetRevision++;return true;}
-function openPressureDoor(g,s){const values=pressureValues(s),puzzle=s.deepPuzzle;const total=plateTotal(values,puzzle.plates);if(values.every(v=>v!==null)&&Math.abs(total-puzzle.target)<1e-9){puzzle.solved=true;unlockGate(g,s);return;}
+function openPressureDoor(g,s){const values=pressureValues(s),puzzle=s.deepPuzzle;const total=plateTotal(values,puzzle.plates);if(values.every(v=>v!==null)&&Math.abs(total-puzzle.target)<1e-9){puzzle.solved=true;const d=document.createElement("dialog");d.className="deep-puzzle-dialog";document.body.append(d);d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus();},{once:true});showPuzzleSuccess(g,d,()=>unlockGate(g,s));return;}
  const ui=makeDialog(g,"Pressure plate seal","Current total: "+total.toFixed(2)+" · Required: "+puzzle.target.toFixed(2)+". Start at 12. Investigate barrels and plates with RT / interact. Push a barrel by standing beside it and interacting again from the desired direction.");if(!ui)return;
  const summary=document.createElement("p");summary.textContent=values.map((v,i)=>"Plate "+(i+1)+": "+(v===null?"empty":v)+(puzzle.revealed.includes(i)?" ("+puzzle.plates[i]+")":" (?)")).join(" · ");ui.body.append(summary);
  addButton(ui.body,"Reset barrel positions",()=>{for(const o of s.objects.filter(o=>o.deepPush)){Object.assign(o,o.deepStart);o.deepInspected=false;}s.assetRevision++;ui.d.close();g.notify("Barrels reset.");});addButton(ui.body,"Return to floor",()=>ui.d.close());ui.d.showModal();}
