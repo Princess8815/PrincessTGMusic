@@ -89,3 +89,17 @@ body.touch-rpg .game-bottom .equipment-bar #selected-item{font-size:10px;margin:
 /* Controller hints live in the hotbar flex layout, never over item slots. */
 .game-screen .game-bottom .rpg-controller-status{position:static;transform:none;order:99;align-self:center;max-width:100%;width:fit-content;box-sizing:border-box;white-space:normal;line-height:1.2;padding:3px 7px;margin:0;font-size:clamp(.62rem,1vw,.76rem);background:#152c34ed}
 .game-screen:has(.rpg-controller-status:not([hidden])) .interaction-prompt{bottom:calc(clamp(120px,20vw,178px) + 34px)}
+
+/* One compact game menu for every input device. Keep the minimap separate. */
+.game-screen .game-hud #mobile-menu-toggle{display:inline-flex;align-items:center;justify-content:center;position:absolute;right:0;top:0;min-height:36px;padding:7px 14px;min-width:100px;color:#fff1cf;background:#173a3ef5!important;border:1px solid #d7ba80;border-radius:8px;font:700 .82rem system-ui;pointer-events:auto;z-index:22;white-space:nowrap}
+.game-screen .game-hud #rpg-game-actions{display:none}
+.game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]){display:grid;position:absolute;right:0;top:44px;grid-template-columns:repeat(2,minmax(0,1fr));width:min(320px,70vw);max-width:calc(100vw - 20px);max-height:calc(100dvh - 110px);overflow:auto;gap:5px;padding:8px;box-sizing:border-box;background:#142c34f5;border:1px solid #d7ba80;border-radius:10px;z-index:21;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain}
+.game-screen .game-hud #rpg-game-actions button{min-height:36px;white-space:normal;text-align:left;padding:7px 9px;font-size:.78rem;pointer-events:auto}
+.game-screen.rpg-mouselook #world-canvas{cursor:none}
+.game-screen.rpg-free-cursor #world-canvas{cursor:default}
+.game-screen.rpg-free-cursor #rpg-camera-crosshair,.game-screen:has(#rpg-game-actions.mobile-open) #rpg-camera-crosshair{visibility:hidden}
+body.touch-rpg .game-screen .game-hud #mobile-menu-toggle{min-width:72px;min-height:40px;padding:5px 9px}
+body.touch-rpg .game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]){top:46px;max-width:min(72vw,320px)}
+body.touch-rpg .game-screen .game-hud #rpg-game-actions button{min-height:44px}
+.game-screen:has(#rpg-game-actions.mobile-open) .rpg-touch-stick{pointer-events:none!important;opacity:.45}
+.game-screen:has(#rpg-game-actions.mobile-open) .mobile-action-controls button{pointer-events:none!important}
