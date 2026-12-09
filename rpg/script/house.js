@@ -86,7 +86,7 @@ export function reciprocalDoor(world,scene,portal,dest=sceneFor(world,portal.tar
 }
 export function doorLink(source,destination){
  // Rotate destination coordinates into the source frame, with opposing inward normals.
- const angle=Math.atan2(-source.ix,-source.iz)-Math.atan2(destination.ix,destination.iz),cs=Math.cos(angle),sn=Math.sin(angle);
+ const raw=Math.atan2(-source.ix,-source.iz)-Math.atan2(destination.ix,destination.iz),angle=Math.atan2(Math.sin(raw),Math.cos(raw)),cs=Math.cos(angle),sn=Math.sin(angle);
  return {angle,cs,sn,x:source.x-destination.x*cs-destination.z*sn,z:source.z+destination.x*sn-destination.z*cs};
 }
 export function doorLocal(f,x,z){return {side:(x-f.x)*f.iz-(z-f.z)*f.ix,depth:(x-f.x)*f.ix+(z-f.z)*f.iz};}
@@ -105,7 +105,7 @@ export function planDoorPassage(world,scene,portal,player,canOccupy){
   for(const lateral of [-side,0]){const q=doorPoint(to,lateral,depth);if(canOccupy(dest,q.x*t,q.z*t,r)){arrival=q;break;}}if(arrival)break;
  }
  if(!arrival)return {blocked:true};
- return {from,to,dest,back,side,arrival,source:doorPoint(from,side,0),landing:doorPoint(to,-side,0),yawDelta:-doorLink(from,to).angle};
+ return {from,to,dest,back,side,arrival,source:doorPoint(from,side,0),landing:doorPoint(to,-side,0),yawDelta:doorLink(from,to).angle};
 }
 export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
  if(player.mount)return null;
