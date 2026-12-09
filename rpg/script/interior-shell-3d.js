@@ -38,7 +38,7 @@ export function interiorWall(add,w,kind,x,z,y,mode){
  const box=(c,low,high)=>add("box",c,x+.5,y+(low+high)/2,z+.5,1,high-low,1);
  box(trim,-.04,.15);box(wall,.15,h-.14);box(trim,h-.14,h);
 }
-export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.estatePortal){
+export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.estatePortal,hingedDoor=null){
  if(!enclosedBuilding(w))return false;
  const [wall,trim,ceiling,door,beam]=roomPalette(w,kind);
  const width=w.width??w.tiles[0].length,height=w.height??w.tiles.length,base=interiorBase(w,ground);
@@ -73,7 +73,8 @@ export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.est
   for(const s of [-1,1])at(trim,s*.43,.84,-.36,.14,1.68,.25);
   at(trim,0,1.70,-.36,1,.16,.25);
   at(trim,0,.025,-.35,.93,.05,.27);
-  if(!open){
+  if(hingedDoor){hingedDoor(p,{x:q.x-.35*cs-.35*sn,y:base+.085,z:q.z+.35*sn-.35*cs,yaw:angle,h:1.49,width:.70,color:door,metal:!!p.metal});}
+  else if(!open){
    at(0x40362d,0,.83,-.43,.75,1.56,.12);
    at(door,0,.83,-.35,.70,1.49,.08);
    for(let i=1;i<5;i++)at(beam,(i-2.5)*.14,.83,-.302,.015,1.42,.016);
