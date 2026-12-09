@@ -502,7 +502,7 @@ export class ThreeWorld{
    const bx=cinematic.bossX,bz=cinematic.bossZ;
    if(elapsed<1200){const k=smooth(elapsed/1200);pose.position=[px+lerp(1.05,1.65,k),py+1.22,pz-1.65];pose.target=[px,py+.66,pz+.22];}
    else if(elapsed<2400){const k=smooth((elapsed-1200)/1200);pose.position=[lerp(bx-2.8,bx+2.8,k),1.95,bz+1.45];pose.target=[bx,1.0,bz-.7];}
-   else{const k=smooth((elapsed-2400)/3000);pose.position=[bx+lerp(2.2,.6,k),lerp(.95,1.45,k),bz+lerp(2.0,2.7,k)];pose.target=[bx,lerp(.3,1.0,k),bz];}
+   else{const k=smooth((elapsed-2400)/3000);pose.position=[bx+lerp(2.2,.6,k),lerp(.95,1.45,k),Math.min(cinematic.gateY-.55,bz+lerp(1.45,1.9,k))];pose.target=[bx,lerp(.3,1.0,k),bz];}
    this.hand.visible=false;
   }
   camera.position.set(...pose.position);
