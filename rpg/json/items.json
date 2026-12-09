@@ -4672,7 +4672,7 @@
     "name": "Cooked Trout",
     "category": "Food",
     "icon": "🐟",
-    "heal": 5,
+    "heal": 4,
     "iconAsset": "images/items/cooked_trout.svg"
   },
   "raw_salmon": {
@@ -4685,7 +4685,7 @@
     "name": "Cooked Salmon",
     "category": "Food",
     "icon": "🐟",
-    "heal": 8,
+    "heal": 5,
     "iconAsset": "images/items/cooked_salmon.svg"
   },
   "repaired_fishing_rod": {
