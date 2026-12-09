@@ -60,10 +60,10 @@ export class MobileControls{
  // and orientation APIs are not reasons to block access.
  get blocked(){return false;}
  get menuOpen(){return this.menu.getAttribute("aria-expanded")==="true";}
- setInput(kind){if(this.inputKind===kind&&this.menu.dataset.input===kind)return;this.inputKind=kind;this.menu.dataset.input=kind;this.menu.textContent=kind==="touch"?"Menu":kind==="xbox"?"Menu (☰)":kind==="playstation"?"Menu (Options)":"Menu (Tab)";this.syncGameplay();}
+ setInput(kind){if(this.inputKind===kind&&this.menu.dataset.input===kind)return;this.inputKind=kind;if(kind==="keyboard"||kind==="touch"){const pad=this.game.gamepad;if(pad?.active){pad.active=false;pad.keys.clear();pad.clearFocus();pad.help.hidden=true;pad.status.hidden=true;document.body.classList.remove("rpg-controller-active");}}this.menu.dataset.input=kind;this.menu.textContent=kind==="touch"?"Menu":kind==="xbox"?"Menu (☰)":kind==="playstation"?"Menu (Options)":"Menu (Tab)";this.syncGameplay();}
  isTouch(e){return e.pointerType==="touch"||e.pointerType==="pen";}
  enabled(){const g=this.game;return g.active&&g.world&&g.loading.hidden&&!g.paused()&&!this.menuOpen&&!g.developer?.active&&!g.developer?.busy;}
- setMenu(open){if(open&&!this.game.active)return;this.menu.setAttribute("aria-expanded",String(open));this.actions.hidden=!open;this.actions.classList.toggle("mobile-open",open);if(open){this.game.clearKeys();this.game.desktopMouse?.release();}else this.game.canvas.focus({preventScroll:true});}
+ setMenu(open){if(open&&!this.game.active)return;this.menu.setAttribute("aria-expanded",String(open));this.actions.hidden=!open;this.actions.classList.toggle("mobile-open",open);if(open){this.game.clearKeys();this.game.desktopMouse?.release();if(this.inputKind==="keyboard")this.actions.querySelector("button:not([hidden]):not(:disabled)")?.focus({preventScroll:true});}else this.game.canvas.focus({preventScroll:true});}
  sync(){
   document.body.classList.toggle("touch-rpg",this.touch);
   if(!this.game.active&&this.menuOpen)this.setMenu(false);
@@ -97,7 +97,7 @@ export class MobileControls{
  move(e){
   const kind=Object.keys(this.pointers).find(k=>this.pointers[k]?.id===e.pointerId);if(!kind)return;
   if(!this.enabled()){this.stop();return;}e.preventDefault();
-  const p=this.pointers[kind],dx=e.clientX-p.x,dy=e.clientY-p.y,d=Math.hypot(dx,dy),scale=d>p.radius?p.radius/d:1;
+  const p=this.pointers[kind],dx=e.clientX-p.x,dy=e.clientY-p.y,d=Math.hypot(dx,dy),knobRadius=p.radius*.62,scale=d>knobRadius?knobRadius/d:1;
   const raw=stickVector(dx,dy,p.radius,Math.max(12,p.radius*.25));const mag=Math.hypot(raw.x,raw.y),curve=mag?Math.pow(mag,1.65)/mag:0;this.axes[kind]={x:raw.x*curve,y:raw.y*curve};
   this.sticks[kind].querySelector("span").style.transform="translate(calc(-50% + "+dx*scale+"px),calc(-50% + "+dy*scale+"px))";
   if(kind==="move"){
