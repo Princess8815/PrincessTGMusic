@@ -327,6 +327,8 @@ export class RpgAudio {
     }
     if(name==="mine"||name==="rock-break"){this.mineSound(name==="rock-break");return;}
     if(name==="deep-whisper"){const at=this.context.currentTime+.005;this.woodNoise(at,2.2,420,.7,.24,"bandpass");for(const [i,n] of [38,37,31].entries())this.note(this.effectsBus,n,at+i*.23,1.6,.055,"sine",.15);return;}
+    if(name==="boss-gate-slam"){const at=this.context.currentTime+.005;this.woodNoise(at,.35,550,.9,.30,"lowpass");this.woodThump(at+.43,65,.48,.55);this.woodNoise(at+.43,.14,1800,1.5,.30,"bandpass");this.woodThump(at+.49,110,.23,.22);return;}
+    if(name==="boss-emerge"){const at=this.context.currentTime+.005;this.woodNoise(at,1.5,220,.7,.38,"lowpass");this.woodNoise(at+.25,.95,800,1.2,.16,"bandpass");this.woodThump(at+1.2,72,.48,.35);return;}
     if(name==="deep-gate-open"){const at=this.context.currentTime+.005;this.woodThump(at,130,.18,.30);this.woodNoise(at,.10,2800,2,.20,"bandpass");this.woodNoise(at+.10,1.02,350,.85,.35,"lowpass");this.woodNoise(at+.13,.94,1050,1.4,.16,"bandpass");for(let i=0;i<5;i++)this.woodThump(at+.15+i*.16,70+i*8,.18,.12);this.woodThump(at+1.09,90,.25,.32);this.woodNoise(at+1.10,.08,2100,1.6,.14,"bandpass");return;}
     if(name==="mine-roar"){const at=this.context.currentTime+.005;this.woodNoise(at,.65,480,.8,.48,"lowpass");this.woodThump(at,65,.65,.48);this.woodNoise(at+.08,.45,1300,1,.25,"bandpass");return;}
     if(name==="level-up"){const at=this.context.currentTime+.01;for(const [i,pitch] of [72,76,79,84,88].entries())this.note(this.effectsBus,pitch,at+i*.095,.26,.13,"triangle",.008);return;}
