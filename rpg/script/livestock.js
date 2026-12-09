@@ -24,7 +24,7 @@ export function normalizeLivestock(raw,buildings){
  for(const a of Array.isArray(raw?.animals)?raw.animals.slice(0,600):[]){
   const d=ANIMALS[a?.kind],b=buildings.find(b=>b.id===a?.home);
   if(!d||!b||b.kind!==d.building||percent(b)!==100||typeof a.id!=="string"||ids.has(a.id)||!Number.isInteger(a.hp)||a.hp<1||a.hp>(a.kind==="horse"?Math.round(validHorseStats(a.stats).health):d.hp)||out.animals.filter(x=>x.home===b.id).length>=capacity(b))continue;
-  ids.add(a.id);out.animals.push({id:a.id,kind:a.kind,home:a.home,hp:a.hp,age:Number.isSafeInteger(a.age)?Math.max(0,Math.min(MATURITY_DAYS[a.kind],a.age)):MATURITY_DAYS[a.kind],...(a.kind==="horse"?{stats:validHorseStats(a.stats)}:{}),fedDay:Number.isSafeInteger(a.fedDay)?a.fedDay:-1,productDay:Number.isSafeInteger(a.productDay)?a.productDay:-1,breedDay:Number.isSafeInteger(a.breedDay)?a.breedDay:-1});
+  ids.add(a.id);out.animals.push({id:a.id,kind:a.kind,home:a.home,hp:a.hp,age:Number.isSafeInteger(a.age)?Math.max(0,Math.min(MATURITY_DAYS[a.kind],a.age)):MATURITY_DAYS[a.kind],...(a.kind==="horse"?{stats:validHorseStats(a.stats)}:{}),fedDay:Number.isSafeInteger(a.fedDay)?a.fedDay:-1,productDay:Number.isSafeInteger(a.productDay)?a.productDay:-1,eggs:Number.isSafeInteger(a.eggs)?Math.max(0,Math.min(999,a.eggs)):0,breedDay:Number.isSafeInteger(a.breedDay)?a.breedDay:-1});
  }
  if(out.animals.some(a=>a.id===raw?.mounted&&a.kind==="horse"&&mature(a)))out.mounted=raw.mounted;return out;
 }
@@ -41,7 +41,7 @@ export function advanceLivestock(g,random=Math.random){
  const st=state(g);if(!st)return;const today=day(g),last=st.lastDay??today;if(today<=last){st.lastDay=today;return;}
  // No food is consumed automatically: only days actually fed count.
  for(let n=Math.max(last,today-366);n<today;n++){
-  for(const a of st.animals)if(a.fedDay===n&&!mature(a))a.age=Math.min(MATURITY_DAYS[a.kind],a.age+1);
+  for(const a of st.animals)if(a.fedDay===n){if(a.kind==="chicken"&&mature(a)&&a.productDay<n){a.eggs=Math.min(999,(a.eggs??0)+1);a.productDay=n;}if(!mature(a))a.age=Math.min(MATURITY_DAYS[a.kind],a.age+1);}
   for(const b of farms(g)){
    if(animalsIn(g,b.id).length>=capacity(b)||st.animals.length>=600)continue;
    const pair=animalsIn(g,b.id).filter(a=>mature(a)&&a.fedDay===n&&a.breedDay<=n-3&&a.id!==st.mounted).slice(0,2);
@@ -62,7 +62,8 @@ export function openLivestock(g,only=null){
  const cost=upgradeCost(b);if((b.tier??1)<3)section.append(ui("p","Upgrade · Construction Lv "+cost.level+" · "+cost.materials.map(m=>g.world.items[m.id].name+" ×"+m.quantity).join(", ")),btn("Upgrade capacity",()=>{if(effectiveLevel(g)<cost.level||!g.inventory.exchange(cost.materials,[]))return;b.tier=(b.tier??1)+1;g.featureState.construction.xp+=cost.xp;draw();},effectiveLevel(g)<cost.level||cost.materials.some(m=>g.inventory.count(m.id)<m.quantity)));
  for(const a of list){const row=document.createElement("div");row.append(ui("p",d.icon+" "+(mature(a)?"Adult ":"Baby ")+d.name+" · HP "+a.hp+"/"+maxHp(a)+" · "+(fed(g,a)?"Fed":"Hungry")+(mature(a)?"":" · Growth "+a.age+"/"+MATURITY_DAYS[a.kind]+" fed days")),btn("Feed",()=>{feed(g,a);draw();},fed(g,a)||!foodId(g,a)));
  if(kind==="horse")row.append(ui("p","Speed "+a.stats.speed+"% · Attack boost "+a.stats.attack+"% · Health "+a.stats.health+" · Defense boost "+a.stats.defense+"%"));
- if(kind==="chicken"||kind==="cow"){const milk=kind==="cow";row.append(btn(milk?"Collect milk":"Collect egg",()=>{if(!mature(a)||!fed(g,a)||a.productDay===day(g)||!g.inventory.exchange(milk?[{id:"bucket",quantity:1}]:[],[{id:milk?"bucket_of_milk":"farm_egg",quantity:1}]))return;a.productDay=day(g);g.gainXp("farming",8);draw();},!mature(a)||!fed(g,a)||a.productDay===day(g)||(milk&&!g.inventory.count("bucket"))));}
+ if(kind==="cow")row.append(btn("Collect milk",()=>{if(!mature(a)||!fed(g,a)||a.productDay===day(g)||!g.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_milk",quantity:1}]))return;a.productDay=day(g);g.gainXp("farming",8);draw();},!mature(a)||!fed(g,a)||a.productDay===day(g)||!g.inventory.count("bucket")));
+ if(kind==="chicken"){const eggs=a.eggs??0;row.append(btn("Collect eggs ("+eggs+")",()=>{const n=Math.min(a.eggs??0,g.inventory.capacityFor("farm_egg"));if(n>0&&g.inventory.add("farm_egg",n)){a.eggs-=n;g.gainXp("farming",n*8);draw();}},!eggs||!g.inventory.capacityFor("farm_egg")));}
  if(kind==="horse"&&only)row.append(btn("Ride horse",()=>{if(g.player.mapId!=="outside"||!mature(a)||!fed(g,a)||g.combat.hostile()||g.inventory.isBusy?.())return;state(g).mounted=a.id;syncMount(g);g.servicesHUD.close();},!mature(a)||!fed(g,a)||!!g.player.mount));
  section.append(row);}
  section.append(ui("p","Breeding: 25% daily chance for two fed adults, with a three-day cooldown and an open slot."));root.append(section);}
