@@ -21,7 +21,7 @@ export function terrainData(x0,z0,x1,z1,tile,height,shade,sub=3,water=false,wate
 export function createSurfaceGeometry(T,data){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(data.positions,3));g.setAttribute("color",new T.Float32BufferAttribute(data.colors,3));g.setAttribute("uv",new T.Float32BufferAttribute(data.uv,2));g.setIndex(data.indices);if(data.flow)g.setAttribute("waterFlow",new T.Float32BufferAttribute(data.flow,4));g.computeVertexNormals();g.computeBoundingSphere();return g;}
 export function surfaceMaterials(T){
  const clock={value:0},wind={value:.35},player={value:new T.Vector3(1e6,1e6,1e6)},size=128,bytes=new Uint8Array(size*size*4);
- for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=(z*size+x)*4,v=Math.round(215+hash(x,z)*32+hash(x*13,z*11)*8);bytes[i]=bytes[i+1]=bytes[i+2]=v;bytes[i+3]=255;}
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=(z*size+x)*4,v=Math.round(180+landscapeNoise(x/5,z/5)*30+hash(x,z)*29+hash(x*13,z*11)*10);bytes[i]=bytes[i+1]=bytes[i+2]=v;bytes[i+3]=255;}
  const detail=new T.DataTexture(bytes,size,size,T.RGBAFormat);detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.magFilter=T.LinearFilter;detail.minFilter=T.LinearMipmapLinearFilter;detail.generateMipmaps=true;detail.needsUpdate=true;
  const ground=new T.MeshStandardMaterial({vertexColors:true,map:detail,roughness:1});
  const makeWater=cascade=>{
