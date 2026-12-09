@@ -143,7 +143,7 @@ export class VillageGame {
     const k=this.controls.keys,label=id=>keyLabel(k[id]);
     for(const [id,name,action] of [["open-inventory","Inventory","inventory"],["open-skills","Skills","skills"],["open-map","Map","map"],["open-production","Craft","craft"],["close-inventory","Close","inventory"],["close-skills","Close","skills"],["close-map","Close","map"],["close-messages","Close","messages"]])document.getElementById(id).textContent=name+" ("+label(action)+")";
     const messages=document.getElementById("open-messages");if(messages.firstChild)messages.firstChild.textContent="Messages ("+label("messages")+") ";
-    document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move","Tab menu","Enter cursor / camera","Left click ("+label("interact")+") interact/fight",label("tool")+" tool",label("eat")+" quick eat","Right click ("+label("use")+") use selected item",label("jump")+" jump",label("sprint")+" sprint",label("recover")+" recover"].join(" · ");
+    document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move","Tab menu","Enter cursor / camera","F10 fullscreen","Left click ("+label("interact")+") interact/fight",label("tool")+" tool",label("eat")+" quick eat","Right click ("+label("use")+") use selected item",label("jump")+" jump",label("sprint")+" sprint",label("recover")+" recover"].join(" · ");
     document.getElementById("rpg-jump").textContent="Jump ("+label("jump")+")";document.getElementById("rpg-recover").textContent="Recover ("+label("recover")+")";document.querySelector("#tool-slot .slot-number").textContent=label("tool");this.inventory?.render();this.renderFood();
   }
   renderFood(){const button=document.getElementById("quick-food");if(!button)return;const fish=this.player&&this.scene?.deepMineFloor?this.inventory.count("dungeon_fish"):0,id=this.player?.quickFood,item=id&&this.world?.items[id],count=item?this.inventory.count(id):0,text=(fish?"🐟 "+fish:item?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";if(button.textContent!==text)button.textContent=text;button.title=fish?"Dungeon fish · restores health and stamina based on fishing level":item?item.name+" · heal "+item.heal+" HP":"Right-click or hold food in inventory to assign";const mobile=document.getElementById("mobile-food");if(mobile){const label=fish?"Fish · "+fish:item?"Food · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}}
@@ -291,6 +291,7 @@ export class VillageGame {
   keyDown(event) {
     if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
+    if(event.key==="F10"){event.preventDefault();if(!event.repeat)void this.mobile.toggleFullscreen();return;}
     if(this.developer?.busy&&!this.developer.active)return;
     if(this.developer?.keyboard(event))return;
     if(event.key==="F8"&&!event.repeat&&this.developer?.allowed){event.preventDefault();void this.developer.switch();return;}
@@ -310,7 +311,7 @@ export class VillageGame {
     if(action){event.preventDefault();if(event.repeat)return;
       if(action==="recover")this.recoverTerrain(false);else if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.interact();else if(action==="target")this.combat.cycleTarget();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
     }
-    if(key==="escape"){event.preventDefault();if(this.desktopMouse?.escape())return;this.leave();}
+    if(key==="escape"){event.preventDefault();if(this.desktopMouse?.escape())return;this.mobile.setMenu(true);}
   }
   notify(text,warning=false) {
     if(typeof text!=="string"||!text)return;
