@@ -51,7 +51,7 @@ export function consumeDeepItem(g,id,index=null){
  if((g.eatCooldown??0)>0){g.notify("Wait before consuming another item.");return false;}
  const hp=Math.max(0,Math.min(e.health??0,s.maxHealth-s.health)),sp=Math.max(0,Math.min(e.stamina??0,s.maxStamina-s.stamina));
  if(!hp&&!sp&&!e.poison){g.notify("The relevant stat is already full.");return false;}
- if(index===null){if(--bag[i].quantity===0)bag.splice(i,1);}else if(!g.inventory.exchange([{id,quantity:1}],[]))return false;
+ if(index===null){if(--bag[i].quantity===0)bag.splice(i,1);}else if(!g.inventory.consumeSlot(index,id))return false;
  s.health+=hp;s.stamina+=sp;g.eatCooldown=2;g.regenElapsed=0;
  if(e.poison){const time=g.combat.time;p.specialStatus??={};const old=p.specialStatus.fungusPoison;p.specialStatus.fungusPoison={until:time+4100,next:Math.min(old?.next??Infinity,time+1000),damage:Math.max(old?.damage??0,e.poison)};}
  g.vitals.render(s);g.audio.playEffect(e.poison?"hurt":"pickup");g.notify("Consumed "+item.name+(e.poison?" · "+e.poison+" poison damage/sec for 4 seconds":" · +"+hp+" HP · +"+sp+" SP"));return true;
