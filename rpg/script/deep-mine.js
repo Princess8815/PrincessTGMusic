@@ -79,7 +79,24 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  // Contents are seeded and placed in unused cells, not in pressure puzzles or clue slots.
  for(let i=0;i<4+Math.floor(random()*3);i++)object("deep-supply-barrel",takeSolid(),{reward:barrelReward(floor,random),deepContent:true,fallen:i%5===3});
  for(let i=0;i<2+Math.floor(random()*3);i++){const hardness=2+Math.floor(floor/20);object("deep-wood",takeSolid(),{hardness,remaining:hardness,quantity:1+Math.floor(floor/25),xp:8+floor,deepContent:true});}
- for(let i=0;i<1+Math.floor(random()*2);i++)object("deep-fishing",take(),{remaining:2+Math.floor(random()*4),deepContent:true});
+ // Real water tiles use the existing animated water renderer and collision rules.
+ const lakeCount=1+Math.floor(random()*2);
+ for(let i=0;i<lakeCount;i++){
+  let placed=false;
+  for(const c of [...candidates]){
+   const offsets=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1]],cells=offsets.map(([dx,dy])=>({x:c.x+dx,y:c.y+dy})),shore={x:c.x,y:c.y+2};
+   const free=p=>grid[p.y]?.[p.x]===":"&&candidates.some(q=>q.x===p.x&&q.y===p.y)&&!objects.some(q=>q.x===p.x&&q.y===p.y);
+   if(!cells.every(free)||!free(shore))continue;
+   for(const p of cells)grid[p.y][p.x]="W";
+   if(!connected()){for(const p of cells)grid[p.y][p.x]=":";continue;}
+   const keys=new Set([...cells,shore].map(p=>k(p.x,p.y)));
+   for(let j=candidates.length-1;j>=0;j--)if(keys.has(k(candidates[j].x,candidates[j].y)))candidates.splice(j,1);
+   for(const a of keys)occupied.add(a);
+   object("deep-fishing",shore,{remaining:2+Math.floor(random()*4),deepContent:true,lake:true,lakeCenter:{x:c.x,y:c.y}});
+   placed=true;break;
+  }
+  if(!placed)object("deep-fishing",take(),{remaining:2+Math.floor(random()*4),deepContent:true});
+ }
  object("deep-treasure",take(),{loot:chestLoot(floor,random),deepContent:true});
  if(boss)object("deep-healing-well",{x:cx+2,y:gateY+2},{deepContent:true,used:false,sealed:false});
  for(const fungus of floorFungi(floor,random))object("deep-mushroom",take(),{fungus,deepContent:true});
@@ -142,7 +159,7 @@ export function deepObjectPrompt(o){if(o?.deepContent)return deepContentPrompt(n
 export function interactDeepObject(g){const s=g.scene,o=nearbyDeepObject(g);if(!o)return false;const t=s.tileSize,p=g.player;
  if(o.deepContent)return useDeepContent(g,o);if(readDeepClueObject(g,o))return true;
  if(o.deepPush){if(!o.deepInspected){o.deepInspected=true;g.notify("Barrel weight: "+o.deepSupply+". Interact again from a side to push.");return true;}const dx=o.x+.5-p.x/t,dy=o.y+.5-p.y/t,step=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];if(pushPressureBarrel(s,o,...step)){g.audio.playEffect("interact");g.notify("Pushed barrel "+o.deepSupply+".");}else g.notify("That barrel cannot move in this direction.");return true;}
- if(o.deepSupply!==undefined){if(!s.deepSupplies.some(x=>x.id===o.deepSupplyId))s.deepSupplies.push({id:o.deepSupplyId,value:o.deepSupply});o.collected=true;s.assetRevision++;g.notify(o.deepLabel+": "+o.deepSupply+" · Collected for this puzzle.");}
+ if(o.deepSupply!==undefined){if(s.deepSupplies.some(x=>x.id===o.deepSupplyId)){g.notify("This barrel has already been searched.");return true;}s.deepSupplies.push({id:o.deepSupplyId,value:o.deepSupply});o.opened=true;s.assetRevision++;g.audio.playEffect("barrel-open");g.notify(o.deepLabel+": "+o.deepSupply+" · Collected for this puzzle.");}
  else if(o.deepClue!==undefined)return false;
  else{const i=o.deepPlate;if(!s.deepPuzzle.revealed.includes(i))s.deepPuzzle.revealed.push(i);g.notify("Plate "+(i+1)+" · operation "+s.deepPuzzle.plates[i]);}return true;}
 export function interactDeepPortal(g,portal){if(portal.target===DEEP_MINE){if(g.scene.dungeon||g.combat.hostile())return true;openEntrance(g);return true;}if(!isDeepFloor(g.scene))return false;if(portal.deepGate){puzzleDoor(g,g.scene);return true;}if(portal.deepDecision){if(deepFloorCleared(g.scene)&&atDeepExit(g.scene,g.player)&&!g.player.testFlight&&!g.player.jumpActive&&!g.player.climb){g.scene.deepStairsReached=true;openFloorDecision(g);}else g.notify(deepExitMessage(g.scene));return true;}return false;}
