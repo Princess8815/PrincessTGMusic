@@ -74,7 +74,7 @@ export class RpgAudio {
       }
       if (this.context.state === "running") {
         this.unlocked = true;
-        this.startScheduler();
+        this.startScheduler();this.preloadDoorSounds();
         return Promise.resolve(true);
       }
       return this.context.resume().then(() => {
@@ -83,7 +83,7 @@ export class RpgAudio {
           return false;
         }
         this.unlocked = this.context.state === "running";
-        if (this.unlocked) this.startScheduler();
+        if (this.unlocked){this.startScheduler();this.preloadDoorSounds();}
         return this.unlocked;
       }).catch(() => false);
     } catch (error) {
@@ -190,7 +190,7 @@ export class RpgAudio {
   loadAnimalBuffer(kind){
     if(this.animalBuffers.has(kind))return Promise.resolve(this.animalBuffers.get(kind));
     if(this.animalLoads.has(kind))return this.animalLoads.get(kind);
-    const urls={chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg",waterfall:"https://upload.wikimedia.org/wikipedia/commons/5/5d/Water_fall.ogg",cavern:"https://upload.wikimedia.org/wikipedia/commons/d/d8/Water_drips_in_Treak_Cliff_Cavern%2C_Derbyshire.flac"};
+    const urls={"wood-door-open":"https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg","wood-door-close":"https://upload.wikimedia.org/wikipedia/commons/6/62/Closing_an_old_door.ogg","iron-door-open":"https://upload.wikimedia.org/wikipedia/commons/0/04/Open_metallic_door.ogg",chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg",waterfall:"https://upload.wikimedia.org/wikipedia/commons/5/5d/Water_fall.ogg",cavern:"https://upload.wikimedia.org/wikipedia/commons/d/d8/Water_drips_in_Treak_Cliff_Cavern%2C_Derbyshire.flac"};
     const task=fetch(urls[kind]).then(r=>{if(!r.ok)throw Error("Animal recording "+r.status);return r.arrayBuffer();}).then(data=>this.context.decodeAudioData(data)).then(buffer=>{this.animalBuffers.set(kind,buffer);return buffer;}).catch(error=>{console.warn("Animal recording unavailable",kind,error);return null;}).finally(()=>this.animalLoads.delete(kind));
     this.animalLoads.set(kind,task);return task;
   }
@@ -301,6 +301,23 @@ export class RpgAudio {
     else {noise(0,.28,620,1.3,.19);tone(45,0,.26,.10,"triangle");}
   }
 
+  preloadDoorSounds(){
+    if(this.doorPreloaded)return;this.doorPreloaded=true;
+    for(const k of ["wood-door-open","wood-door-close","iron-door-open"])void this.loadAnimalBuffer(k);
+  }
+  recordedDoor(name,at){
+    const metal=name.startsWith("iron"),close=name.endsWith("close"),key=metal?"iron-door-open":close?"wood-door-close":"wood-door-open",buffer=this.animalBuffers.get(key);
+    if(!buffer)return false;
+    // Choose a short energetic excerpt, avoiding long silence in field recordings.
+    const cache=this.doorClips??=new Map();let clip=cache.get(name);
+    if(!clip){const data=buffer.getChannelData(0),rate=buffer.sampleRate,window=Math.min(data.length,Math.round(rate*.85)),stride=Math.max(1,Math.floor(rate*.025));let best=-1,offset=0;
+      for(let start=0;start+window<=data.length;start+=stride){let energy=0;for(let j=start;j<start+window;j+=32)energy+=data[j]*data[j];if(energy>best){best=energy;offset=start;}}
+      clip=this.context.createBuffer(buffer.numberOfChannels,window,rate);
+      for(let ch=0;ch<buffer.numberOfChannels;ch++){const source=buffer.getChannelData(ch),out=clip.getChannelData(ch);for(let i=0;i<window;i++){const edge=Math.min(1,i/(rate*.012),(window-1-i)/(rate*.06));out[i]=source[offset+i]*Math.max(0,edge);}}cache.set(name,clip);
+    }
+    const node=this.context.createBufferSource(),gain=this.context.createGain();node.buffer=clip;node.playbackRate.value=close&&metal?1.18:.94+Math.random()*.12;gain.gain.value=.85;node.connect(gain);gain.connect(this.effectsBus);node.onended=()=>{node.disconnect();gain.disconnect();};node.start(at);
+    if(close&&metal){this.woodThump(at+.27,170,.14,.20);this.woodNoise(at+.28,.065,2500,2,.10,"bandpass");}return true;
+  }
   // Available to future game screens as well as the home menu.
   playEffect(name) {
     if (this.hidden || this.context?.state !== "running" || this.effectsVolume === 0) return;
@@ -316,6 +333,7 @@ export class RpgAudio {
     if(name==="anvil-strike"){const at=this.context.currentTime+.005;this.woodNoise(at,.055,4300,3,.28,"bandpass");for(const [pitch,length] of [[84,.32],[95,.20],[101,.13]])this.note(this.effectsBus,pitch,at,length,.09,"triangle",.004);return;}
     const atFx=this.context.currentTime+.005;
     if(name==="door-open"||name==="door-close"||name==="barrel-open"||name==="iron-door-open"||name==="iron-door-close"){
+      if(name!=="barrel-open"&&this.recordedDoor(name,atFx))return;
       const metal=name.startsWith("iron"),close=name.endsWith("close"),f=metal?1750:530;
       this.woodNoise(atFx,.32,f,2,.23,"bandpass");this.woodNoise(atFx+.07,.26,f*1.7,2.4,.15,"bandpass");
       this.woodThump(atFx+(close?.25:.035),metal?250:125,.13,close?.32:.16);
