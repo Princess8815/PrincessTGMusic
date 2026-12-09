@@ -1,3 +1,4 @@
+import {mountAudioTrimmer} from "./audio-trimmer.js";
 // Reusable, client-side game recorder. No media leaves the browser.
 // A game supplies its visible canvas, optional Web Audio buses and frame hook.
 const LIMIT=512*1024*1024;
@@ -32,7 +33,7 @@ export class StarlightRecorder{
   this.help=el("p","recorder-note");this.settings.append(this.help);d.append(this.settings);
   const actions=el("div","recorder-actions");const button=(name,fn)=>{const b=el("button","",name);b.type="button";b.onclick=fn;actions.append(b);return b;};
   this.startButton=button("Start recording",()=>void this.start());this.pauseButton=button("Pause",()=>this.togglePause());this.stopButton=button("Stop and save",()=>this.stop());this.shotButton=button("Take screenshot",()=>{this.screenshot();d.close();});d.append(actions);
-  d.append(el("h3","","Local clips"));this.library=el("div","recorder-library");d.append(this.library,el("p","recorder-note","Clips stay in this session. Download anything you want to keep before refreshing or leaving the page. Recording stops at 512 MB per clip."));document.body.append(d);
+  d.append(el("h3","","Local clips"));this.library=el("div","recorder-library");d.append(this.library,el("p","recorder-note","Clips stay in this session. Download anything you want to keep before refreshing or leaving the page. Recording stops at 512 MB per clip."));this.audioTrimmer=mountAudioTrimmer(d,{recordings:()=>this.entries});document.body.append(d);
   d.addEventListener("close",()=>{this.onClose();});d.addEventListener("cancel",()=>this.onClose());
   this.indicator=el("div","starlight-recorder-indicator");this.indicator.hidden=true;this.indicator.setAttribute("aria-live","off");this.screen.append(this.indicator);
  }
@@ -89,7 +90,7 @@ export class StarlightRecorder{
    }
    if(config.mode==="clean"&&(config.music||config.effects||config.ambience)&&!buses.length)this.notify("Game audio is unavailable; recording video.");
    ensure();const stream=new MediaStream([video,...audioTracks]),options={videoBitsPerSecond:recordingBitrate(config.height,config.fps),audioBitsPerSecond:192000};if(mime)options.mimeType=mime;
-   const recorder=new MediaRecorder(stream,options);this.resources=resources;this.config=config;this.recorder=recorder;this.chunks=[];this.size=0;this.accumulated=0;
+   const recorder=new MediaRecorder(stream,options);if(audioTracks.length){try{const type=["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(m=>MediaRecorder.isTypeSupported(m)),ar=new MediaRecorder(new MediaStream(audioTracks),{...(type?{mimeType:type}:{}),audioBitsPerSecond:128000});resources.audioRecorder=ar;resources.audioChunks=[];resources.audioDone=new Promise(resolve=>{ar.ondataavailable=e=>{if(e.data.size)resources.audioChunks.push(e.data);};ar.onstop=()=>resolve(new Blob(resources.audioChunks,{type:ar.mimeType||"audio/webm"}));ar.onerror=()=>resolve(null);});ar.start(1000);}catch(error){console.warn("Separate audio capture unavailable",error);resources.audioRecorder=null;resources.audioDone=null;}}this.resources=resources;this.config=config;this.recorder=recorder;this.chunks=[];this.size=0;this.accumulated=0;
    recorder.ondataavailable=e=>{if(e.data.size){this.chunks.push(e.data);this.size+=e.data.size;if(this.size>=LIMIT&&["recording","paused"].includes(this.state)){this.notify("Recording reached the 512 MB limit; saving clip.");this.stop();}}};
    recorder.onstop=()=>this.finish(recorder);recorder.onerror=e=>{this.notify("Recording error: "+(e.error?.message??"capture interrupted"));this.stop();};
    video.addEventListener("ended",()=>this.stop(),{once:true});this.dialog.close();recorder.start(1000);this.startedAt=performance.now();this.state="recording";this.timer=setInterval(()=>this.render(),500);this.render();
@@ -102,23 +103,23 @@ export class StarlightRecorder{
   if(this.pendingScreenshot){this.pendingScreenshot=false;const c=document.createElement("canvas");c.width=source.width;c.height=source.height;try{c.getContext("2d").drawImage(source,0,0);c.toBlob(blob=>{if(blob){this.addClip(blob,this.name+"-"+timestamp()+".png",0);this.notify("Screenshot saved in local clips.");}else this.notify("Screenshot failed.");},"image/png");}catch(e){this.notify("Screenshot failed: "+e.message);}}
  }
  screenshot(){if(this.active()){this.pendingScreenshot=true;this.notify("Capturing screenshot…");}}
- togglePause(){if(this.state==="recording"&&this.recorder?.state==="recording"){this.recorder.pause();this.accumulated+=performance.now()-this.startedAt;this.state="paused";}else if(this.state==="paused"&&this.recorder?.state==="paused"){this.recorder.resume();this.startedAt=performance.now();this.state="recording";}this.render();}
+ togglePause(){if(this.state==="recording"&&this.recorder?.state==="recording"){this.recorder.pause();if(this.resources?.audioRecorder?.state==="recording")this.resources.audioRecorder.pause();this.accumulated+=performance.now()-this.startedAt;this.state="paused";}else if(this.state==="paused"&&this.recorder?.state==="paused"){this.recorder.resume();if(this.resources?.audioRecorder?.state==="paused")this.resources.audioRecorder.resume();this.startedAt=performance.now();this.state="recording";}this.render();}
  stop(){
   if(this.state==="starting"){this.cancelStart();return;}
   if(!["recording","paused"].includes(this.state))return;
   if(this.state==="recording")this.accumulated+=performance.now()-this.startedAt;this.state="stopping";this.render();
   if(this.recorder?.state!=="inactive"){try{this.recorder.stop();}catch{this.finish(this.recorder);}}else if(this.recorder)this.finish(this.recorder);
  }
- finish(recorder){
-  if(this.recorder!==recorder)return;clearInterval(this.timer);const type=recorder.mimeType||this.chunks[0]?.type||"video/webm",duration=this.duration();
-  const blob=new Blob(this.chunks,{type}),name=this.name+"-"+timestamp()+(type.includes("mp4")?".mp4":".webm");this.release(this.resources);this.resources=null;this.recorder=null;this.chunks=[];this.size=0;this.state="idle";
-  if(blob.size){this.addClip(blob,name,duration);this.notify("Recording ready. Open Game Recorder to download your clip.");this.render("Recording saved to local clips.");}
+ async finish(recorder){
+  if(this.recorder!==recorder||this.finalizing===recorder)return;this.finalizing=recorder;clearInterval(this.timer);const type=recorder.mimeType||this.chunks[0]?.type||"video/webm",duration=this.duration();
+  const blob=new Blob(this.chunks,{type}),name=this.name+"-"+timestamp()+(type.includes("mp4")?".mp4":".webm");const resources=this.resources;let audioBlob=null;if(resources?.audioRecorder&&resources.audioDone){try{if(resources.audioRecorder.state!=="inactive")resources.audioRecorder.stop();audioBlob=await Promise.race([resources.audioDone,new Promise(resolve=>setTimeout(()=>resolve(null),3000))]);}catch{}}this.finalizing=null;this.release(resources);this.resources=null;this.recorder=null;this.chunks=[];this.size=0;this.state="idle";
+  if(blob.size){this.addClip(blob,name,duration,audioBlob);this.notify("Recording ready. Open Game Recorder to download your clip.");this.render("Recording saved to local clips.");}
   else this.render("Recording ended without video data.");
  }
- release(r){if(!r)return;for(const [source,target] of r.connections)try{source.disconnect(target);}catch{}for(const t of r.tracks)try{t.stop();}catch{}r.context?.close().catch(()=>{});}
- addClip(blob,name,duration){const url=URL.createObjectURL(blob);this.entries.unshift({blob,url,name,duration});this.renderLibrary();}
+ release(r){if(!r)return;if(r.audioRecorder?.state&&r.audioRecorder.state!=="inactive")try{r.audioRecorder.stop();}catch{}for(const [source,target] of r.connections)try{source.disconnect(target);}catch{}for(const t of r.tracks)try{t.stop();}catch{}r.context?.close().catch(()=>{});}
+ addClip(blob,name,duration,audioBlob=null){const url=URL.createObjectURL(blob);this.entries.unshift({blob,url,name,duration,audioBlob});this.renderLibrary();}
  renderLibrary(){
-  this.library.replaceChildren();if(!this.entries.length){this.library.append(el("p","recorder-note","No clips yet."));return;}
+  this.audioTrimmer?.refresh();this.library.replaceChildren();if(!this.entries.length){this.library.append(el("p","recorder-note","No clips yet."));return;}
   for(const entry of this.entries){const card=el("div","recorder-clip"),title=el("strong","",entry.name);card.append(title,el("small","",sizeText(entry.blob.size)+(entry.duration?" · "+timeText(entry.duration):"")));const preview=el(entry.blob.type.startsWith("image/")?"img":"video");if(preview.tagName==="VIDEO"){preview.controls=true;preview.preload="metadata";}else preview.alt="Gameplay screenshot";preview.src=entry.url;card.append(preview);const buttons=el("div","recorder-actions"),download=el("button","","Download");download.type="button";download.onclick=()=>{const a=el("a");a.href=entry.url;a.download=entry.name;document.body.append(a);a.click();a.remove();};const remove=el("button","","Delete");remove.type="button";remove.onclick=()=>{if(!confirm("Delete this local clip? Download it first if you want to keep it."))return;this.entries=this.entries.filter(e=>e!==entry);URL.revokeObjectURL(entry.url);this.renderLibrary();};buttons.append(download,remove);card.append(buttons);this.library.append(card);}
  }
 }
