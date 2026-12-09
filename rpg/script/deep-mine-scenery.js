@@ -6,7 +6,7 @@ export function drawDeepCaveTile(add,w,x,z,y,t,mode){
  const d=(w.deepMineFloor-1)/99,r=(i)=>hash(x,z,i+(w.deepSeed??0)),xx=x+.5,zz=z+.5,base=blend(0x62584c,0x383047,d),light=blend(0x94806a,0x62527e,d),dark=blend(0x40382e,0x201a2c,d),crystal=blend(0x7fabc0,0xaf7cf4,d);
  const rock=(c,X,Y,Z,a,b,c2,i)=>add("rock-"+(1+Math.floor(r(i)*7)),c,X,Y,Z,a,b,c2,r(i+13)*6.28);
  // The moving panel is the only visible obstruction across these tiles.
- if(z===w.deepGateY&&Math.abs(x-12)<=1)return;
+ if((z===w.deepGateY||z===w.deepArena?.exitGateY)&&Math.abs(x-12)<=1)return;
  if(t==="#"){
   // A natural slab with an exposed engraving face at the clue's wall.
   // Keep the inscription free of the randomized overlapping rock meshes.
@@ -33,14 +33,14 @@ export function drawDeepCaveTile(add,w,x,z,y,t,mode){
 }
 export const DEEP_GATE_OPEN_MS=1200;
 export function deepGateProgress(w,now){if(w.deepBossSealed){const t=Math.max(0,Math.min(1,(now-w.deepBossSealAt)/480));return 1-t*t;}if(Number.isFinite(w.deepBossUnsealAt)){const t=Math.max(0,Math.min(1,(now-w.deepBossUnsealAt)/DEEP_GATE_OPEN_MS));return t*t*(3-2*t);}if(w.deepGateOpen)return 1;if(!Number.isFinite(w.deepGateOpeningAt))return 0;const t=Math.max(0,Math.min(1,(now-w.deepGateOpeningAt)/DEEP_GATE_OPEN_MS));return t*t*(3-2*t);}
-export function drawDeepGate(add,w,ground,panel=null){
- const x=12.5,z=w.deepGateY+.99,y=ground(x,z),d=(w.deepMineFloor-1)/99,stone=blend(0x6d6256,0x443858,d),metal=blend(0xb08a59,0x8570c5,d),glow=blend(0xf9c87a,0xca9bff,d);
+export function drawDeepGate(add,w,ground,panel=null,exit=false){
+ const x=12.5,z=(exit?w.deepArena.exitGateY:w.deepGateY)+.99,y=ground(x,z),d=(w.deepMineFloor-1)/99,stone=blend(0x6d6256,0x443858,d),metal=blend(0xb08a59,0x8570c5,d),glow=blend(0xf9c87a,0xca9bff,d);
  for(const s of [-1,1]){
   for(let i=0;i<4;i++)add("rock-"+(1+i),stone,x+s*1.56,y+.35+i*.59,z,.60,.70,.66,i*.4);
   add("box",metal,x+s*1.31,y+1.30,z+.10,.13,2.55,.17);add("rock",glow,x+s*1.55,y+2.60,z+.14,.24,.38,.24);
  }
  for(let i=0;i<9;i++){const a=i*Math.PI/8;add("rock-"+(1+i%7),stone,x+Math.cos(a)*1.54,y+2.30+Math.sin(a)*.90,z,.62,.52,.70,0,a-Math.PI/2);}
- if(!w.deepGateOpen||w.deepPlan?.boss){
+ if(exit||!w.deepGateOpen||w.deepPlan?.boss){
   if(panel){panel((emit)=>drawDeepGatePanel(emit,x,y,z,stone,metal,glow));}else drawDeepGatePanel(add,x,y,z,stone,metal,glow);
  }
 }
