@@ -555,7 +555,7 @@ export class VillageGame {
     const dt=Math.min(.05,elapsed);this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
     this.desktopMouse.update();this.mobile.update(dt);this.audio.setListener(this.scene,this.player,true);
     if(this.developer?.active||this.developer?.busy){if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);this.recorder.frame();if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
-    if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
+    if(!this.scene?.dungeon&&!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     let scene=this.scene;const gateSequence=tickDeepGateSequence(this,now,dt);this.screen.classList.toggle("deep-gate-sequence",gateSequence);if(this.player.bossCinematic?.sceneId!==scene.id)delete this.player.bossCinematic;tickDeepBoss(this,now);this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
