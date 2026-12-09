@@ -17,15 +17,8 @@ export function floorFungi(floor,random){
  const count=5+Math.floor(random()*4);while(result.length<count)result.push(pick(available).id);
  for(let i=result.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;
 }
-export function eatFungus(g,o){
- const f=fungusById(o.fungus),s=g.scene,p=g.player,stats=p.stats;if(!f||o.collected||!s.deepMineFloor||g.dying)return false;
- const amount=f.amount+(f.kind==="poison"?0:Math.floor(s.deepMineFloor/25));
- if(f.kind==="health"&&stats.health>=stats.maxHealth){g.notify(f.name+": health already full.");return true;}
- if(f.kind==="stamina"&&stats.stamina>=stats.maxStamina){g.notify(f.name+": stamina already full.");return true;}
- if(f.kind==="poison"){const time=g.combat.time;p.specialStatus??={};const old=p.specialStatus.fungusPoison;p.specialStatus.fungusPoison={until:time+4100,next:Math.min(old?.next??Infinity,time+1000),damage:Math.max(old?.damage??0,f.amount)};g.notify(f.name+" poisoned you! "+f.amount+" HP per second for 4 seconds.");g.audio.playEffect("hurt");}
- else{const k=f.kind,max=k==="health"?"maxHealth":"maxStamina",n=Math.min(amount,stats[max]-stats[k]);stats[k]+=n;g.notify("Ate "+f.name+": +"+n+(k==="health"?" HP.":" SP."));g.audio.playEffect("pickup");}
- o.collected=true;s.assetRevision++;g.vitals.render(stats);return true;
-}
+export const fungusItemId=id=>"deep_fungus_"+id;
+export function fungusItemDefinitions(){return Object.fromEntries(FUNGI.map(f=>[fungusItemId(f.id),{name:f.name,category:"Food",icon:"🍄",maxStack:99,source:"The Deep Mine",status:"Available",deepConsumable:true,...(f.kind==="health"?{heal:f.amount}:f.kind==="stamina"?{restoreStamina:f.amount}:{poison:f.amount})}]));}
 export function drawFungus(add,id,x,y,z){
  const f=fungusById(id);if(!f)return;const a=(type,c,dx,dy,dz,w,h,d,ry=0,rz=0)=>add(type,c,x+dx,y+dy,z+dz,w,h,d,ry,rz);
  if(f.shape==="shelf"){for(let i=0;i<4;i++){a("ball",f.stem,(i%2-.5)*.18,.10+i*.10,0,.25,.10,.18);a("ball",f.cap,(i%2-.5)*.22,.15+i*.10,.06,.44-i*.045,.09,.34);}return;}
