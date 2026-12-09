@@ -93,7 +93,7 @@ export function toggleOpening(w,o,p){
  if(!opening(o?.id))return "Not a door or gate";
  if(o.memberOnly&&!p.paidMembership)return "Members only";
  if(o.open&&Math.hypot(p.x/w.tileSize-o.x-.5,p.y/w.tileSize-o.y-.5)<.9)return "Move clear before closing";
- o.open=!o.open;w.assetRevision=(w.assetRevision??0)+1;return o.open?"Opened":"Closed";
+ o.open=!o.open;o.doorTransitionAt=globalThis.performance?.now?.()??0;w.assetRevision=(w.assetRevision??0)+1;return o.open?"Opened":"Closed";
 }
 export function strokeTiles(a,b,connected=false){
  if(!a)return [b];let x=a.x,y=a.y,dx=Math.abs(b.x-x),dy=Math.abs(b.y-y),sx=x<b.x?1:-1,sy=y<b.y?1:-1,err=dx-dy,out=[];
@@ -102,7 +102,7 @@ export function strokeTiles(a,b,connected=false){
  return out;
 }
 const plantColors={rose:0xd84959,tulip:0xe9a74c,daisy:0xffffff,lavender:0x9671c5,sunflower:0xf6ce42,bluebell:0x6b91e4,"pink-flower":0xe68fba,"white-flower":0xf3e9d6};
-export function drawLandscape(add,w,o,height,p){
+export function drawLandscape(add,w,o,height,p,hingedDoor=null){
  const x=o.x+.5,z=o.y+.5,y=height(x,z),f=family(o.id);
  if(f){
   const host=o.host?.id??o.id,stone=host.includes("stone")||host.includes("castle"),wood=host.includes("wood"),color=stone?0x8c9292:host.includes("brick")?0xad6754:host.includes("iron")?0x424b50:host.includes("white")?0xe4e1d6:host.includes("hedge")?0x467b40:0x956c43;
@@ -122,8 +122,12 @@ export function drawLandscape(add,w,o,height,p){
    };
    if(opening(o.id)){for(const s of [-1,1])box(color,s*.45,h/2,.10,h,Math.max(.15,thick));if(f==="wall")box(color,0,h-.12,len,.24,thick);
     const doorH=f==="wall"?h-.27:h-.20;
-    if(closedBarrier(o,p)){box(o.id.includes("iron")?0x50595c:0x855c3a,0,doorH/2,.82,doorH,.09);for(let k=0;k<5;k++)box(0x534e43,(k-2)*.145,doorH/2,.022,doorH,.105);if(o.memberOnly)box(0xe9bf58,.20,doorH*.55,.10,.12,.15);}
-    else for(const s of [-1,1])add("box",0x855c3a,cx+(wide?s*.42:.20),base+doorH/2,cz+(wide?.20:s*.42),wide?.08:.40,doorH,wide?.40:.08);
+    const metal=o.id.includes("iron"),closed=closedBarrier(o,p),hingeX=cx-(wide?.42:0),hingeZ=cz-(wide?0:.42);
+    if(hingedDoor)hingedDoor(o,{x:hingeX,y:base,z:hingeZ,yaw:wide?0:-Math.PI/2,h:doorH,metal,closed});
+    else{
+     const yaw=(wide?0:-Math.PI/2)+(closed?0:Math.PI/2),dx=Math.cos(yaw),dz=-Math.sin(yaw);
+     add("box",metal?0x50595c:0x855c3a,hingeX+.41*dx,base+doorH/2,hingeZ+.41*dz,.82,doorH,.09,yaw);
+    }
    }else if(f==="wall"||host.includes("hedge")){filled(color,h,thick);rail(stone?0xb1b4ad:color,h+.035,.07,thick+.035);if(f==="wall")for(let k=1;k<4;k++)rail(0x696961,h*k/4,.025,thick+.006);}
    else{for(const s of [-1,1])box(color,s*(len/2-.04),h/2,.09,h,.15);for(const v of [.35,.76])rail(color,v,.085,.095);if(!wood||host.includes("white"))for(let i=0;i<5;i++)box(color,(i-2)*len/5,h*.48,.055,h*.90,.075);}
   }
