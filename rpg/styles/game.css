@@ -343,3 +343,5 @@ body.in-game { overflow:hidden; }
 @media(max-width:380px){#service-content .trade-layout{gap:.35rem}#service-content:has(.trade-layout){padding:.45rem}#service-content .trade-grid{grid-template-columns:repeat(auto-fill,minmax(57px,1fr));gap:.25rem}}
 
 #rpg-test-stamina-controls:not([hidden]){display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.5rem 0}#rpg-test-stamina-controls label{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}#rpg-test-stamina-max{width:8rem;max-width:100%;color:inherit;background:#183b3e;border:1px solid #72968b;border-radius:5px;padding:.4rem}#rpg-test-stamina-controls small{flex-basis:100%;color:#c9d7c5}
+
+#deep-supply-inventory:not([hidden]){padding:.5rem;border:1px solid #759a8a;border-radius:8px;margin:.5rem 0}#deep-supply-list{display:flex;flex-wrap:wrap;gap:.35rem}#deep-supply-list button{white-space:normal;text-align:left}
