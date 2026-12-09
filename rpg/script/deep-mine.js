@@ -244,7 +244,7 @@ export function leaveDeepMine(g,secure=false){if(!isDeepFloor(g.scene))return fa
  g.combat.clearEncounter();g.workQueue.cancel("");g.clearKeys();const dest=moveThroughPortal(g.world,g.player,{target:"outside",arrival:g.world.deepMineReturn});g.location.textContent=dest.name;resetDeepMine(g);renderDeepClueHUD(g);g.notify(secure?(test?"Test run finished. Test loot discarded.":"Expedition complete. Loot secured in your bank or reward chest."):"Expedition abandoned. Unsecured loot lost.");return true;}
 const taunts=["You carry the weight of every floor above you.","I know the sound of your footsteps.","The light is not yours to keep.","One hundred seals. One remains.","Come closer. I am Darkness."];
 export const BOSS_INTRO_MS=5400;
-function setArenaGate(s,closed){const y=s.deepGateY;s.tiles=[...s.tiles];s.tiles[y]=s.tiles[y].slice(0,11)+(closed?"###":":::")+s.tiles[y].slice(14);s.assetRevision++;s.terrainRevision=(s.terrainRevision??0)+1;}
+function setArenaGate(s,closed){const y=s.deepGateY;s.tiles=[...s.tiles];s.tiles[y]=s.tiles[y].slice(0,11)+(closed?"###":":::")+s.tiles[y].slice(14);}
 export function tickDeepBoss(g,now){
  const s=g.scene,p=g.player;if(!isDeepFloor(s)||!s.deepPlan.boss||!s.deepGateOpen)return false;
  const t=s.tileSize,id="deep-boss-"+s.deepMineFloor;
