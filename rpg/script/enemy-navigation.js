@@ -43,7 +43,7 @@ export function enemyRoute(scene,e,target,canOccupy,radius,limit=650){
 }
 export function navigateEnemy(scene,e,target,step,canOccupy,now,radius,stop=0){
  if(step<=0)return false;const d=dist(e,target);if(d<=stop)return true;
- const move=p=>{const dx=p.x-e.x,dy=p.y-e.y,len=Math.hypot(dx,dy);if(len<.01)return true;const n=Math.min(step,len),x=e.x+dx/len*n,y=e.y+dy/len*n;if(!withinHome(e,x,y,radius+scene.tileSize*.5)&&dist(e,{x:e.homeX,y:e.homeY})<=radius+scene.tileSize*.5)return false;if(!enemyWalkable(scene,x,y,canOccupy))return false;e.facingAngle=Math.atan2(dy,dx);e.x=x;e.y=y;return true;};
+ const move=p=>{const dx=p.x-e.x,dy=p.y-e.y,len=Math.hypot(dx,dy);if(len<.01)return true;let n=Math.min(step,len);if(stop>0){const q=dist(e,target),a=(target.x-e.x)*dx/len+(target.y-e.y)*dy/len,disc=a*a-(q*q-stop*stop);if(a>0&&disc>=0)n=Math.min(n,Math.max(0,a-Math.sqrt(disc)));}const x=e.x+dx/len*n,y=e.y+dy/len*n;if(!withinHome(e,x,y,radius+scene.tileSize*.5)&&dist(e,{x:e.homeX,y:e.homeY})<=radius+scene.tileSize*.5)return false;if(!enemyWalkable(scene,x,y,canOccupy))return false;e.facingAngle=Math.atan2(dy,dx);e.x=x;e.y=y;return true;};
  const direct={x:e.x+(target.x-e.x)*Math.max(0,d-stop)/d,y:e.y+(target.y-e.y)*Math.max(0,d-stop)/d};
  if(clearEnemyPath(scene,e,direct,canOccupy)){e.nav=null;return move(direct);}
  const nav=e.nav,stale=!nav||dist(nav.target,target)>scene.tileSize*.6||!nav.route.length;
