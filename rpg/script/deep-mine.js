@@ -207,7 +207,23 @@ function openPressureDoor(g,s){const values=pressureValues(s),puzzle=s.deepPuzzl
  const ui=makeDialog(g,"Pressure plate seal","Current total: "+total.toFixed(2)+" · Required: "+puzzle.target.toFixed(2)+". Start at 12. Investigate barrels and plates with RT / interact. Push a barrel by standing beside it and interacting again from the desired direction.");if(!ui)return;
  const summary=document.createElement("p");summary.textContent=values.map((v,i)=>"Plate "+(i+1)+": "+(v===null?"empty":v)+(puzzle.revealed.includes(i)?" ("+puzzle.plates[i]+")":" (?)")).join(" · ");ui.body.append(summary);
  addButton(ui.body,"Reset barrel positions",()=>{for(const o of s.objects.filter(o=>o.deepPush)){Object.assign(o,o.deepStart);o.deepInspected=false;}s.assetRevision++;ui.d.close();g.notify("Barrels reset.");});addButton(ui.body,"Return to floor",()=>ui.d.close());ui.d.showModal();}
-export function nearbyDeepObject(g){const s=g.scene;if(!isDeepFloor(s))return null;const t=s.tileSize,p=g.player;return s.objects.filter(o=>!o.collected&&!(o.deepClueKind==="barrel"&&o.deepSearched)&&(o.deepContent||o.deepSupply!==undefined||o.deepClueKind!==undefined||o.deepClue!==undefined||o.deepPlate!==undefined)&&(o.type!=="deep-fishing"||o.lake&&s.tiles[o.lakeCenter?.y]?.[o.lakeCenter?.x]==="W")).map(o=>({o,d:Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t)})).filter(a=>a.d<t*(a.o.type==="deep-fishing"?.65:.85)).sort((a,b)=>(a.o.type==="deep-fishing"?1:0)-(b.o.type==="deep-fishing"?1:0)||a.d-b.d)[0]?.o??null;}
+// One shared stock per connected lake, regardless of which bank is used.
+export function facingDeepLake(s,p,yaw=null){
+ if(!isDeepFloor(s))return null;
+ const t=s.tileSize,x=p.x/t,y=p.y/t,cardinal={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing]??[0,-1];
+ const [dx,dy]=Number.isFinite(yaw)?[Math.sin(yaw),-Math.cos(yaw)]:cardinal;
+ if(s.tiles[Math.floor(y)]?.[Math.floor(x)]==="W")return null;
+ let wet=null;
+ for(let d=.12;d<=1.65;d+=.08){const i=Math.floor(x+dx*d),j=Math.floor(y+dy*d),tile=s.tiles[j]?.[i];if(tile==null||tile==="#")break;if(tile==="W"){wet=[i,j];break;}}
+ if(!wet)return null;
+ const queue=[wet],seen=new Set([k(...wet)]);
+ for(let i=0;i<queue.length;i++){const [x,y]=queue[i];for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const j=x+a,l=y+b,key=k(j,l);if(!seen.has(key)&&s.tiles[l]?.[j]==="W"){seen.add(key);queue.push([j,l]);}}}
+ return s.objects.find(o=>!o.collected&&o.type==="deep-fishing"&&o.lake&&seen.has(k(o.lakeCenter?.x,o.lakeCenter?.y)))??null;
+}
+export function nearbyDeepObject(g){const s=g.scene;if(!isDeepFloor(s))return null;const t=s.tileSize,p=g.player;
+ const object=s.objects.filter(o=>!o.collected&&o.type!=="deep-fishing"&&!(o.deepClueKind==="barrel"&&o.deepSearched)&&(o.deepContent||o.deepSupply!==undefined||o.deepClueKind!==undefined||o.deepClue!==undefined||o.deepPlate!==undefined)).map(o=>({o,d:Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t)})).filter(a=>a.d<t*.85).sort((a,b)=>a.d-b.d)[0]?.o;
+ return object??facingDeepLake(s,p,g.renderer?.firstPersonActive?g.renderer.yaw:null);
+}
 export function deepObjectPrompt(o){if(o?.deepContent)return deepContentPrompt(null,o);if(o?.deepClueKind==="barrel")return o.deepSearched?"Search barrel again":"Search barrel";if(o?.deepClueKind==="wall")return "Inspect wall engraving";if(o?.type==="deep-clue-note")return "Pick up scrap of parchment";if(o?.deepPush)return "Inspect / push barrel";if(o?.deepSupply!==undefined)return "Search barrel";if(o?.deepPlate!==undefined)return "Inspect pressure plate";return "";}
 export function interactDeepObject(g){const s=g.scene,o=nearbyDeepObject(g);if(!o)return false;const t=s.tileSize,p=g.player;
  if(o.deepContent)return useDeepContent(g,o);if(readDeepClueObject(g,o))return true;
