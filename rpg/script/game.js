@@ -15,7 +15,7 @@ import {PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLe
 import {milkCow,nearbyMilkCow} from "./clover-farm.js";
 import {tileCoordinates} from "./tile-coordinates.js";
 import {openExchange} from "./grand-exchange.js";
-import {eatDungeonFish,renderDeepSupplies} from "./deep-mine-content.js";
+import {eatDungeonFish,renderDeepSupplies,consumeDeepItem} from "./deep-mine-content.js";
 import {rollShards,renderShardHUD} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
 import {deepRockClue,renderDeepClueHUD} from "./deep-mine-clues.js";
@@ -148,11 +148,11 @@ export class VillageGame {
   }
   renderFood(){const button=document.getElementById("quick-food");if(!button)return;const fish=this.player&&this.scene?.deepMineFloor?this.dungeonLoot?.find(d=>d.id==="dungeon_fish")?.quantity??0:0,id=this.player?.quickFood,item=id&&this.world?.items[id],count=item?this.inventory.count(id):0,text=(fish?"🐟 "+fish:item?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";if(button.textContent!==text)button.textContent=text;button.title=fish?"Dungeon fish · restores health and stamina based on fishing level":item?item.name+" · heal "+item.heal+" HP":"Right-click or hold food in inventory to assign";const mobile=document.getElementById("mobile-food");if(mobile){const label=fish?"Fish · "+fish:item?"Food · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}}
   setQuickFood(id){if(!this.world.items[id]?.heal||!this.inventory.count(id))return;this.player.quickFood=id;this.renderFood();this.equipmentFeedback(this.world.items[id].name+" assigned to quick eat.");}
-  eat(index){if(this.developer?.active)return;if(this.saves?.deathPending)return;const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP":result.reason);}
+  eat(index){if(this.developer?.active)return;if(this.saves?.deathPending)return;const id=this.inventory.slots[index]?.id;if(this.world.items[id]?.deepConsumable){consumeDeepItem(this,id,index);this.renderFood();return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP":result.reason);}
   quickEat(){if(this.developer?.active)return;if(this.player.mount){this.notify("Dismount to eat.");return;}if(this.scene?.deepMineFloor&&this.dungeonLoot?.some(d=>d.id==="dungeon_fish"&&d.quantity>0)){eatDungeonFish(this);return;}const id=this.player.quickFood;if(!id){this.notify("Right-click food in inventory to assign quick eat.");return;}const index=this.inventory.slots.findIndex(s=>s?.id===id);if(index<0){this.notify("No assigned food left.");return;}this.eat(index);}
   renderCharacter(){const p=this.player,c=p.character;document.getElementById("rpg-character-name").textContent=c.name?c.name+" · "+c.pronouns:"Unnamed adventurer";const canvas=document.getElementById("equipment-character-portrait"),ctx=canvas.getContext("2d");ctx.clearRect(0,0,160,160);ctx.save();ctx.translate(80,88);ctx.scale(2.2,2.2);this.renderer.drawAxolotl(ctx,0,0,"down",0,false,null,c);ctx.restore();}
   renderQuest(){this.questLog.render();}
-  useHotbar(){if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.heal)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
+  useHotbar(){if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.heal||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
     if(this.entering||(this.active&&this.world)) return;
     this.entering=true;
@@ -275,7 +275,7 @@ export class VillageGame {
     if(!this.active||!this.inventory||this.saves?.deathPending||document.querySelector("dialog[open]:not(#inventory-dialog)"))return;
     this.clearKeys();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
-    else {this.equipmentHUD.render();this.inventory.open();}
+    else {this.equipmentHUD.render();renderDeepSupplies(this);this.inventory.open();}
     this.audio.playEffect("select");
   }
   toggleSkills(){if(this.developer?.active)return;
