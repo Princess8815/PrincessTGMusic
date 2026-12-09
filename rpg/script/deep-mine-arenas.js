@@ -8,8 +8,8 @@ export function carveArena(grid,a,cx,gateY){if(!a)return;const w=grid[0].length;
  // Side alcove columns, never in the central combat lane or blocking the stairs.
  for(const x of [5,w-6])for(const y of [3+(a.inset%2),6])if(Math.abs(x-cx)>3&&grid[y]?.[x]===":")grid[y][x]="#";
 }
-export function drawArenaTile(add,w,x,z,y,t){const a=w.deepArena;if(!a||z<=0||z>=w.deepGateY||t!==":")return;const xx=x+.5,zz=z+.5,edge=x<4||x>w.width-5;
- const cx=12.5,cz=6.6,dist=Math.hypot(xx-cx,(zz-cz)*1.25);
+export function drawArenaTile(add,w,x,z,y,t){const a=w.deepArena;if(!a||z<(a.y0??1)||z>=(a.y1??w.deepGateY)||x<(a.x0??1)||x>=(a.x1??w.width-1)||t!==":")return;const xx=x+.5,zz=z+.5,edge=x<=(a.x0??3)+1||x>=(a.x1??w.width-4)-2;
+ const cx=(a.centerX??12)+.5,cz=(a.centerY??6)+.5,dist=Math.hypot(xx-cx,zz-cz);
  if(dist<3.5)add("box",dist>2.8?a.accent:a.base,xx,y+.013,zz,.995,.018,.995);
  if(dist>=3.5&&dist<4.6){add("box",a.base,xx,y+.013,zz,.995,.020,.995);if((x+z)%3===0)add("box",a.accent,xx,y+.026,zz,.22,.012,.22,Math.PI/4);}
  else if((x+z)%4===0)add("box",a.base,xx,y+.009,zz,.82,.012,.82,Math.PI/4);
