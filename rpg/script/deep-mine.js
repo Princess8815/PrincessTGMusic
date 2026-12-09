@@ -9,7 +9,7 @@ import {initializeRocks} from "./rock-system.js";
 import {createEnemies} from "./combat.js";
 import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
-import {payDungeonEntry,DUNGEON_ENTRY_STAMINA} from "./dungeon-tutorial.js";
+import {payDungeonEntry,DUNGEON_ENTRY_STAMINA,dungeonEntryAllowed} from "./dungeon-tutorial.js";
 import {deliverDungeonReward} from "./fisher-quest.js";
 import {grantShards,shardView,SHARD_CAP} from "./stamina-shards.js";
 import {cancelDungeonRun} from "./dungeon-timing.js";
@@ -132,6 +132,7 @@ export function startDeepMine(g,{floor=1,puzzleId,seed=Math.floor(Math.random()*
  const test=testing&&g.adminTest?.allowed&&g.saves?.testMode===true;if(testing&&!test)return false;
  if(!canEnterDeepFloor(floor,g.player.paidMembership,test)||(!test&&floor!==1)||!test&&g.combat.hostile())return false;
  if(!test&&g.player.stats.stamina<DUNGEON_ENTRY_STAMINA){g.notify("You need 10 stamina to enter floor 1.");return false;}
+ if(!test&&!dungeonEntryAllowed(g,true))return false;
  if(g.deepRun)removeDeepRun(g);
  g.deepRun={seed:seed>>>0,floor:0,startFloor:floor,puzzles:[],shards:0,testing:test,forcedPuzzle:test?puzzleId:null};g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);const entered=enterFloor(g,floor);if(!entered)resetDeepMine(g);return entered;
 }
@@ -146,14 +147,14 @@ export function enterFloor(g,floor){
  const old=g.scene?.deepMineFloor?g.scene.id:null,seed=(run.seed+Math.imul(floor,2654435761))>>>0,r=seededRandom(seed),puzzle=run.forcedPuzzle??choosePuzzle(floor,r,run.puzzles);
  // Prepare the next floor before charging stamina or discarding the current one.
  let scene;try{scene=buildDeepFloor(g.world,floor,seed,puzzle,run.testing);}catch(error){console.error("Deep Mine generation failed",floor,error);g.notify("Could not generate floor "+floor+". Your stamina and loot are safe. Retry or leave.");return false;}
- const previous=g.scene,previousStamina=g.player.stats.stamina,previousPose={mapId:g.player.mapId,x:g.player.x,y:g.player.y,facing:g.player.facing};
+ const previous=g.scene,previousStamina=g.player.stats.stamina,previousClock={...g.clock},previousPose={mapId:g.player.mapId,x:g.player.x,y:g.player.y,facing:g.player.facing};
  if(run.testing)scene.paidRequired=false;
  g.world.interiors[scene.id]=scene;g.world.returnPoints[scene.id]=g.world.deepMineReturn;
  try{
-  if(!run.testing&&!payDungeonEntry(g)){removeDeepScene(g,scene.id);return false;}
+  if(!run.testing&&!payDungeonEntry(g,{deep:true,first:!run.floor})){removeDeepScene(g,scene.id);return false;}
   const dest=moveThroughPortal(g.world,g.player,{target:scene.id,arrival:scene.spawn});
   if(dest!==scene||g.player.mapId!==scene.id)throw Error("Floor portal did not transfer player");
- }catch(error){Object.assign(g.player,previousPose);g.player.stats.stamina=previousStamina;removeDeepScene(g,scene.id);g.vitals.render(g.player.stats);console.error("Deep Mine transition failed",floor,error);g.notify("Could not enter floor "+floor+". Your stamina and loot are safe. Retry or leave.");return false;}
+ }catch(error){Object.assign(g.player,previousPose);g.player.stats.stamina=previousStamina;Object.assign(g.clock,previousClock);removeDeepScene(g,scene.id);g.vitals.render(g.player.stats);console.error("Deep Mine transition failed",floor,error);g.notify("Could not enter floor "+floor+". Your stamina and loot are safe. Retry or leave.");return false;}
  if(scene.deepPuzzle)run.puzzles.push(scene.deepPuzzle.id);run.floor=floor;run.safe={...scene.spawn};run.nextWhisper=0;
  g.combat.stop();g.workQueue.cancel("");g.clearKeys();
  g.player.jumpActive=false;g.player.jumpHeight=0;g.player.jumpVelocity=0;g.player.climb=null;g.player.moving=false;
@@ -234,7 +235,7 @@ export function interactDeepObject(g){const s=g.scene,o=nearbyDeepObject(g);if(!
 export function interactDeepPortal(g,portal){if(portal.target===DEEP_MINE){if(g.scene.dungeon||g.combat.hostile())return true;openEntrance(g);return true;}if(!isDeepFloor(g.scene))return false;if(portal.deepGate){puzzleDoor(g,g.scene);return true;}if(portal.deepDecision){if(deepFloorCleared(g.scene)&&atDeepExit(g.scene,g.player)&&!g.player.testFlight&&!g.player.jumpActive&&!g.player.climb){g.scene.deepStairsReached=true;openFloorDecision(g);}else g.notify(deepExitMessage(g.scene));return true;}return false;}
 function makeDialog(g,title,description){if(document.querySelector("dialog[open]"))return null;g.clearKeys();const d=document.createElement("dialog"),h=document.createElement("h2"),p=document.createElement("p"),body=document.createElement("div");d.style.cssText="max-width:min(94vw,600px);background:#17212e;color:#fff1d8;padding:20px";h.textContent=title;p.textContent=description;d.append(h,p,body);document.body.append(d);d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus();},{once:true});return {d,body};}
 function addButton(parent,label,fn,disabled=false){const b=document.createElement("button");b.type="button";b.textContent=label;b.disabled=disabled;b.style.cssText="display:block;margin:8px 0;min-height:44px;width:100%";b.onclick=fn;parent.append(b);return b;}
-function openEntrance(g){const ui=makeDialog(g,"The Deep Mine","100 floors. Every floor costs 10 stamina, including floor 1. Mine, fight, solve the puzzle on every floor, then walk down the exit stairs to choose whether to descend or leave with your loot. Barrel supplies, picked fungi, caught fish and harvested cavewood go to your inventory. Death or abandoning the run forfeits unsecured treasure, combat drops and mined ore. Floors 51–100 require paid membership.");if(!ui)return;addButton(ui.body,"Enter floor 1 · 10 stamina",()=>{ui.d.close();startDeepMine(g);});addButton(ui.body,"Cancel",()=>ui.d.close());ui.d.showModal();}
+function openEntrance(g){const ui=makeDialog(g,"The Deep Mine","100 floors. Entry costs three in-game hours, once per expedition. Enter between 6 AM and 10 PM. World time freezes inside. Every floor costs 10 stamina, including floor 1. Mine, fight, solve the puzzle on every floor, then walk down the exit stairs to choose whether to descend or leave with your loot. Barrel supplies, picked fungi, caught fish and harvested cavewood go to your inventory. Death or abandoning the run forfeits unsecured treasure, combat drops and mined ore. Floors 51–100 require paid membership.");if(!ui)return;addButton(ui.body,"Enter floor 1 · 10 stamina",()=>{ui.d.close();startDeepMine(g);});addButton(ui.body,"Cancel",()=>ui.d.close());ui.d.showModal();}
 // The choice is accessible only from the lower stair landing after an actual descent.
 export function atDeepExit(s,p){const q=s?.portals?.find(o=>o.deepStairs);if(!q||!p)return false;const t=s.tileSize;return Math.abs(Math.floor(p.x/t)-q.x)<=1&&Math.floor(p.y/t)===q.y;}
 export function deepExitReady(g){return !!g.deepRun&&deepFloorCleared(g.scene)&&g.scene.deepStairsReached===true&&atDeepExit(g.scene,g.player)&&!g.player.testFlight&&!g.player.jumpActive&&!g.player.climb;}
