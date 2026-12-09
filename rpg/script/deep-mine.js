@@ -222,7 +222,7 @@ export function facingDeepLake(s,p,yaw=null){
 }
 export function nearbyDeepObject(g){const s=g.scene;if(!isDeepFloor(s))return null;const t=s.tileSize,p=g.player;
  const object=s.objects.filter(o=>!o.collected&&o.type!=="deep-fishing"&&!(o.deepClueKind==="barrel"&&o.deepSearched)&&(o.deepContent||o.deepSupply!==undefined||o.deepClueKind!==undefined||o.deepClue!==undefined||o.deepPlate!==undefined)).map(o=>({o,d:Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t)})).filter(a=>a.d<t*.85).sort((a,b)=>a.d-b.d)[0]?.o;
- return object??facingDeepLake(s,p,g.renderer?.firstPersonActive?g.renderer.yaw:null);
+ const yaw=g.renderer?.firstPersonActive?g.renderer.yaw:null,lake=facingDeepLake(s,p,yaw);if(!lake||!object)return object??lake;const [dx,dy]=Number.isFinite(yaw)?[Math.sin(yaw),-Math.cos(yaw)]:({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing]??[0,-1]);const ox=(object.x+.5)*t-p.x,oy=(object.y+.5)*t-p.y;return ox*dx+oy*dy>=Math.hypot(ox,oy)*.6?object:lake;
 }
 export function deepObjectPrompt(o){if(o?.deepContent)return deepContentPrompt(null,o);if(o?.deepClueKind==="barrel")return o.deepSearched?"Search barrel again":"Search barrel";if(o?.deepClueKind==="wall")return "Inspect wall engraving";if(o?.type==="deep-clue-note")return "Pick up scrap of parchment";if(o?.deepPush)return "Inspect / push barrel";if(o?.deepSupply!==undefined)return "Search barrel";if(o?.deepPlate!==undefined)return "Inspect pressure plate";return "";}
 export function interactDeepObject(g){const s=g.scene,o=nearbyDeepObject(g);if(!o)return false;const t=s.tileSize,p=g.player;
