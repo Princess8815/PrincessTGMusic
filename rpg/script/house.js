@@ -60,3 +60,23 @@ export function estatePortalArrival(world,scene,portal,canOccupy){
   for(let n=1;n<=3;n++)for(let dy=-n;dy<=n;dy++)for(let dx=-n;dx<=n;dx++)if(Math.abs(dx)+Math.abs(dy)===n&&clear(a.x+dx,a.y+dy))return {x:a.x+dx,y:a.y+dy};
   return null;
 }
+
+ // Ordinary building and room doors, not ladders, stairs or dungeon mechanisms.
+export function isTravelDoor(scene,p,world){
+ if(!p||p.roomStair||p.deepGate||p.deepDecision||p.devShaft||p.devShaftExit||p.devPitLadder||p.devMountainMine||p.devWall||p.caveExit)return false;
+ if(p.roomDoor||p.estatePortal)return true;
+ if(scene.dungeon||scene.mine||world.interiors?.[p.target]?.dungeon||world.interiors?.[p.target]?.mine)return false;
+ return p.target==="outside"||!!doorBuilding(scene,p)||scene.tiles?.[p.y]?.[p.x]==="D";
+}
+export function walkedTravelDoor(scene,player,oldX,oldY,world){
+ if(!player.moving||player.mount)return null;
+ const t=scene.tileSize,dx=player.x-oldX,dy=player.y-oldY;if(Math.hypot(dx,dy)<.01)return null;
+ for(const p of scene.portals??[]){
+  if(!isTravelDoor(scene,p,world))continue;
+  const b=doorBuilding(scene,p),approach=b?buildingDoorApproach(b,player.x/t,player.y/t):null;
+  if(approach&&!approach.allowed)continue;
+  const [x,y]=approach?approach.point:[p.x+.5,p.y+.5],d=Math.hypot(player.x/t-x,player.y/t-y),previous=Math.hypot(oldX/t-x,oldY/t-y);
+  if(d<.65&&previous>=.65&&d<previous)return p;
+ }
+ return null;
+}
