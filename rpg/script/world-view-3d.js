@@ -332,7 +332,7 @@ export class ThreeWorld{
    vertexShader:"varying vec4 clipPos; void main(){clipPos=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position=clipPos;}",
    fragmentShader:"uniform sampler2D portalImage; varying vec4 clipPos; void main(){vec2 uv=clipPos.xy/clipPos.w*0.5+0.5;gl_FragColor=texture2D(portalImage,uv);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}"});
   this.portalSurface=new T.Mesh(new T.PlaneGeometry(1,1),this.portalMaterial);this.portalSurface.visible=false;this.portalSurface.frustumCulled=false;this.scene.add(this.portalSurface);
-  this.portalActors=new Map();
+  this.portalActors=new Map();this.portalWarmed=new WeakMap();
  }
  readCache(){return Object.fromEntries(this.cacheFields.map(k=>[k,this[k]]));}
  writeCache(state){for(const k of this.cacheFields)this[k]=state[k];}
@@ -353,7 +353,7 @@ export class ThreeWorld{
   const next=this.sceneCaches.get(w)??this.freshCache();this.sceneCaches.delete(w);
   if(!this.cacheWorld){for(const root of this.cacheRoots(this.readCache()))root.removeFromParent();}
   this.writeCache(next);this.cacheWorld=w;this.scene.add(...this.cacheRoots(next));this.renderer.shadowMap.needsUpdate=true;
-  while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.portalActors.delete(key);}
+  while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.discardPortalActors(key);}
  }
  prepareNeighbor(dest,back,p,now,mode,r){
   if(dest===this.cacheWorld)return null;
@@ -362,24 +362,30 @@ export class ThreeWorld{
   this.writeCache(state);this.prewarming=true;
   try{
    const [ax,az]=nearSceneryAnchor(x,z,4);
-   const stamp=sceneState(dest,proxy,ax,az,r+2),terrainStamp=terrainState(dest,proxy);
-   if(this.lastWorld!==dest||this.lastMode!==mode||this.lastTile?.[0]!==ax||this.lastTile?.[1]!==az||this.sceneryStamp!==stamp){this.buildTiles(dest,proxy,now,mode);this.sceneryStamp=stamp;}
-   this.cachedTerrainStamp=terrainStamp;
+   const changed=this.lastWorld!==dest||this.lastMode!==mode||this.lastTile?.[0]!==ax||this.lastTile?.[1]!==az;
+   if(changed||now-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=now;const stamp=sceneState(dest,proxy,ax,az,r+2);if(changed||this.sceneryStamp!==stamp){this.buildTiles(dest,proxy,now,mode);this.sceneryStamp=stamp;}this.cachedTerrainStamp=terrainState(dest,proxy);}
+   const terrainStamp=this.cachedTerrainStamp;this.lastFlying=false;
    this.terrain(dest,Math.floor(x),Math.floor(z),r,terrainStamp,false);this.updateHingedDoors(proxy,now);
    const prepared=this.readCache();this.sceneCaches.set(dest,prepared);return prepared;
-  }finally{this.prewarming=false;this.writeCache(active);while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.portalActors.delete(key);}}
+  }finally{this.prewarming=false;this.writeCache(active);while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.discardPortalActors(key);}}
  }
  portalEntities(w,time){
-  const T=this.T;let state=this.portalActors.get(w);if(!state){state={root:new T.Group(),actors:new Map()};this.portalActors.set(w,state);}
-  const keep=new Set(),actor=(id,kind,def,x,z,face)=>{
-   keep.add(id);let g=state.actors.get(id);
-   if(!g){g=new T.Group();state.root.add(g);state.actors.set(id,g);if(kind==="npc")this.axolotl(g,def);else if(/^(chicken|cow|horse)$/.test(kind))this.buildFarmAnimal(g,kind,color(def.color,0xe7e2d5),id);else if(deepModel(def.modelId))g.userData.deepRig=buildDeepCreature(T,g,(...args)=>this.piece(...args),def.modelId);else if(kind==="knight")g.userData.knightRig=buildKnight(T,g,(...args)=>this.piece(...args),armorModel,def);else{this.piece(g,"ball",color(def.color,0x6ea66a),0,.32,0,.85,.63,.77,0,0,"gloss");}}
-   g.position.set(x,walkHeight(w,x,z),z);g.rotation.y=face;this.animateFarmAnimal(g,x,z,time);
-  };
-  for(const o of w.objects??[])if(o.type==="npc"&&!o.collected)actor("npc:"+o.id,"npc",o,o.x+.5,o.y+.5,facingYaw(o.facing));
-  for(const e of w.enemies??[])if(e.hp>0)actor("enemy:"+e.id,e.def.appearance??"",{...e.def,modelId:e.modelId},e.x/w.tileSize,e.y/w.tileSize,Number.isFinite(e.facingAngle)?Math.PI/2-e.facingAngle:0);
-  for(const [id,g] of state.actors)if(!keep.has(id)){g.removeFromParent();state.actors.delete(id);}
-  return state.root;
+  const T=this.T;let state=this.portalActors.get(w);if(!state){const root=new T.Group(),shadows=new T.Group();root.add(shadows);state={root,shadows,entities:new Map()};this.portalActors.set(w,state);}
+  const previous=[this.entities,this.dynamicRoot,this.shadowRoot];[this.entities,this.dynamicRoot,this.shadowRoot]=[state.entities,state.root,state.shadows];
+  try{
+   for(const e of this.entities.values())e.used=false;
+   const place=(g,x,z)=>{g.position.set(x,walkHeight(w,x,z),z);const shadow=g.userData.contactShadow;if(shadow)positionContactShadow(shadow,x,z,(a,b)=>walkHeight(w,a,b),0,g.userData.shadowBoss,g.userData.shadowMounted);};
+   for(const o of w.objects??[]){if(o.collected||o.type!=="npc")continue;const x=o.x+.5,z=o.y+.5,g=this.entity("npc:"+o.id,"axolotl",o,"");place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??false,null,o.npcActivity==="working",1,false,false,o.facing);}
+   for(const e of w.enemies??[]){if(e.hp<=0)continue;const x=e.x/w.tileSize,z=e.y/w.tileSize,g=this.entity("enemy:"+e.id,"enemy",{...e.def,boss:e.boss,modelId:e.modelId},"",e.hp/e.maxHp);place(g,x,z);g.rotation.y=Number.isFinite(e.facingAngle)?Math.PI/2-e.facingAngle:0;this.animateFarmAnimal(g,x,z,time);if(g.userData.deepRig)animateDeepCreature(g.userData.deepRig,e,x,z,time,0);if(g.userData.knightRig)animateKnight(g,e,x,z,time,0);const record=this.entities.get("enemy:"+e.id);if(record?.bar)record.bar.visible=false;}
+   for(const [id,e] of this.entities)if(!e.used){this.removeEntity(e);this.entities.delete(id);}
+   return state.root;
+  }finally{[this.entities,this.dynamicRoot,this.shadowRoot]=previous;}
+ }
+ discardPortalActors(w){
+  const state=this.portalActors.get(w);if(!state)return;
+  const previous=[this.entities,this.dynamicRoot,this.shadowRoot];[this.entities,this.dynamicRoot,this.shadowRoot]=[state.entities,state.root,state.shadows];
+  try{for(const e of this.entities.values())this.removeEntity(e);state.root.removeFromParent();state.root.clear();this.portalActors.delete(w);}
+  finally{[this.entities,this.dynamicRoot,this.shadowRoot]=previous;}
  }
  renderDoorPortal(w,p,time,mode,r,camera,weather){
   this.portalSurface.visible=false;if(mode==="top"||p.devFlying||p.bossCinematic)return;
@@ -391,7 +397,7 @@ export class ThreeWorld{
    candidates.push({o,f,d,dest,back});
   }
   candidates.sort((a,b)=>(a.o.open?0:1)-(b.o.open?0:1)||a.d-b.d);const next=candidates[0];if(!next)return;
-  const {o,f,dest,back,d}=next,state=this.prepareNeighbor(dest,back,p,time,mode,r);if(!state||!o.open||d>6.5)return;
+  const {o,f,dest,back,d}=next,state=this.prepareNeighbor(dest,back,p,time,mode,r);if(!state||d>6.5)return;if(!o.open&&(state.terrainPending?.length||this.portalWarmed?.get(dest)===state.sceneryStamp))return;
   const panel=this.doorPanels.find(a=>a.o===o);if(!panel)return;
   const to=travelDoorFrame(dest,back),link=doorLink(f,to),T=this.T,srcY=panel.d.y,destPanel=state.doorPanels.find(a=>a.o===back),dstY=destPanel?.d.y??this.height(dest,to.x,to.z),dy=srcY-dstY;
   const {cs,sn}=link,pc=this.portalCamera,position=camera.position;
@@ -408,10 +414,10 @@ export class ThreeWorld{
    if(destPanel)destPanel.g.visible=false;
    // Exclude geometry on the viewer's side of the destination threshold.
    const normal=new T.Vector3(to.ix,0,to.iz);this.renderer.clippingPlanes=[new T.Plane().setFromNormalAndCoplanarPoint(normal,new T.Vector3(to.x+to.ix*.015,0,to.z+to.iz*.015))];
-   this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=true;
+   this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=!!o.open;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
   }finally{this.renderer.setRenderTarget(previousTarget);this.renderer.clippingPlanes=previousClips;this.renderer.shadowMap.enabled=previousShadow;if(destPanel)destPanel.g.visible=previousDoorVisible;for(const root of roots)root.removeFromParent();actors.removeFromParent();}
  }
- disposePortalView(){for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();this.portalActors.clear();this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
+ disposePortalView(){for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
  addHingedDoor(o,d){const g=new this.T.Group(),w=d.width??.82;g.position.set(d.x,d.y,d.z);this.doorRoot.add(g);this.piece(g,"box",d.metal?0x555f64:d.color??0x90623a,w/2,d.h/2,0,w,d.h,.09,0,0,d.metal?"metal":"skin");for(let k=1;k<6;k++)this.piece(g,"box",d.metal?0x353f46:0x654529,k*w/6,d.h/2,.048,.017,d.h*.95,.014);for(const yy of [d.h*.22,d.h*.78])this.piece(g,"box",d.metal?0x899398:0x4c3d2d,w/2,yy,.065,w*.95,.065,.025);for(const side of [-1,1])this.piece(g,"ball",0xd6b574,w*.85,d.h*.51,side*.075,.075,.075,.075,0,0,"metal");this.doorPanels.push({o,d,g});}
  updateHingedDoors(p,time){for(const {o,d,g} of this.doorPanels){const locked=o.memberOnly&&!p.paidMembership,target=o.open&&!locked?1:0,elapsed=time*1000-(o.doorTransitionAt??-10000),f=locked?1:Math.max(0,Math.min(1,elapsed/380)),smooth=f*f*(3-2*f),angle=target?smooth:1-smooth;g.rotation.y=d.yaw+Math.PI/2*angle;}}
  axolotl(group,a={}){return buildRig(this.T,group,(...args)=>this.piece(...args),{...a,skin:color(a.skin,0xe991b4),belly:color(a.belly,0xffe0e4),gill:color(a.gills,0xc8588a),eye:color(a.eyeColor,0x233244),accessory:color(a.accessoryColor,0xe6b859)},armorModel);}
