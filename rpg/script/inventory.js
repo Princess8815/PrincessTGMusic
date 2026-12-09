@@ -115,7 +115,7 @@ export class Inventory {
       if(item.equipmentSlot){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
       if(slot.id==="bucket")actions.push({label:"Use bucket on cow",action:()=>this.onUse?.(index)});
       if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
-      if(item.heal)actions.push({label:"Eat "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}},{label:"Assign to quick eat",action:()=>this.onQuickFood?.(slot.id)});
+      if(item.heal||item.deepConsumable)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});if(item.heal)actions.push({label:"Assign to quick eat",action:()=>this.onQuickFood?.(slot.id)});
       actions.push({label:index<HOTBAR_SLOTS?"Move out of hotbar":"Move to hotbar",action:()=>this.moveHotbar(index)});
       this.contextMenu.bind(button,actions);
     }
