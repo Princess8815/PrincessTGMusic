@@ -53,7 +53,7 @@ import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./buil
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
-import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed } from "./house.js";
+import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
@@ -358,23 +358,44 @@ export class VillageGame {
     this.audio.playEffect("interact");if(reason==="death")void this.saves?.saveDeath(penalty);
   }
   get scene(){const scene=sceneFor(this.world,this.player?.mapId);if(scene?.customMineFloor)scene.assetPlayer=this.player;return scene;}
+  doorSound(portal,open){const metal=portal.metal||/iron|steel|metal/i.test(String(portal.material??"")+" "+String(portal.id??""));this.audio.playEffect((metal?"iron-":"")+"door-"+(open?"open":"close"));}
+  animateTravelDoor(scene,portal,travel){
+    if(this.doorTravel)return false;
+    const now=performance.now();portal.open=true;portal.doorTransitionAt=now;this.doorSound(portal,true);this.player.moving=false;
+    this.doorTravel={scene,portal,travel,at:now+400};return true;
+  }
+  tickTravelDoors(now){
+    const task=this.doorTravel;
+    if(task&&now>=task.at){
+      this.doorTravel=null;const {scene,portal,travel}=task;
+      if(this.active&&this.scene===scene&&!this.dying&&!this.paused()&&portalMembershipAllowed(this.world,this.player,portal)&&!this.combat.hostile()){
+        travel();
+        const dest=this.scene,back=dest!==scene?(dest.portals??[]).filter(q=>q.target===scene.id&&isTravelDoor(dest,q,this.world)).sort((a,b)=>Math.hypot(this.player.x/dest.tileSize-a.x-.5,this.player.y/dest.tileSize-a.y-.5)-Math.hypot(this.player.x/dest.tileSize-b.x-.5,this.player.y/dest.tileSize-b.y-.5))[0]:null;
+        if(back){back.open=true;back.doorTransitionAt=now-400;this.doorClosing={portal:back,scene:dest,at:now+450};}
+        else this.doorSound(portal,false);
+        this.doorReentryAt=now+900;
+      }else this.doorSound(portal,false);
+      portal.open=false;portal.doorTransitionAt=now;
+    }
+    if(this.doorClosing&&now>=this.doorClosing.at){const {portal,scene}=this.doorClosing;this.doorClosing=null;portal.open=false;portal.doorTransitionAt=now;if(this.scene===scene)this.doorSound(portal,false);}
+  }
   walkEstateDoor(scene,oldX,oldY){
     const p=this.player,portal=walkedEstatePortal(scene,p,oldX,oldY);if(!portal||this.dying||this.dungeonVictoryPending||this.combat.hostile())return false;
     const arrival=estatePortalArrival(this.world,scene,portal,canOccupy);if(!arrival){this.notify("The next room doorway is blocked.");return false;}
-    const facing=p.facing;this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,p,{...portal,arrival});p.facing=facing;this.audio.playEffect("interact");this.location.textContent=destination.name;this.notify("Entered "+destination.name+".");return true;
+    return this.animateTravelDoor(scene,portal,()=>{const facing=p.facing;this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,p,{...portal,arrival});p.facing=facing;this.location.textContent=destination.name;this.notify("Entered "+destination.name+".");});
   }
   escapeLadderNear(){const w=this.scene,p=this.player;return ladderNear(w,p,(x,y)=>areaAccess(w,p,x,y,p.radius)&&(!w.accessTile||w.accessTile(Math.floor(x/w.tileSize),Math.floor(y/w.tileSize),p)));}
   travelRoomStair(portal){if(this.combat.hostile()||this.dungeonVictoryPending||this.player.climb||!portalMembershipAllowed(this.world,this.player,portal)){this.notify("This passage is unavailable while fighting.");return false;}this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,this.player,portal);this.clearKeys();this.location.textContent=destination.name;this.audio.playEffect("interact");return true;}
-  walkRoomStair(scene,oldX,oldY){if(this.player.climb||this.player.jumpActive||this.player.swimY!=null||!this.player.moving)return false;const t=scene.tileSize,p=this.player,portal=scene.portals?.find(q=>(q.roomStair||q.roomDoor)&&Math.hypot(p.x-(q.x+.5)*t,p.y-(q.y+.5)*t)<t*.30&&Math.hypot(oldX-(q.x+.5)*t,oldY-(q.y+.5)*t)>=t*.30);return portal?this.travelRoomStair(portal):false;}
+  walkRoomStair(scene,oldX,oldY){if(this.player.climb||this.player.jumpActive||this.player.swimY!=null||!this.player.moving)return false;const t=scene.tileSize,p=this.player,portal=scene.portals?.find(q=>q.roomStair&&Math.hypot(p.x-(q.x+.5)*t,p.y-(q.y+.5)*t)<t*.30&&Math.hypot(oldX-(q.x+.5)*t,oldY-(q.y+.5)*t)>=t*.30);return portal?this.travelRoomStair(portal):false;}
   climbEscapeLadder(ladder){if(!beginClimb(this,new Set(),ladder))this.notify("Approach the ladder and move toward it to climb.");}
 
-  interact() {
+  interact(forcedPortal=null,doorReady=false) {
     if(this.developer?.active){this.developer.pick();return;}if(this.developer?.busy)return;
-    if(this.dying||this.dungeonVictoryPending)return;
+    if(this.dying||this.dungeonVictoryPending||this.doorTravel)return;
     if(!this.player.character.name||this.player.climb)return;const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}
     this.workQueue.cancel("Production stopped.");
     const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}
-    const scene=this.scene;this.syncContextTools(scene);if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open))this.audio.playEffect((opening.id.includes("iron")?"iron-":"")+"door-"+(opening.open?"open":"close"));return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=portalNear(scene,this.player);
+    const scene=this.scene;this.syncContextTools(scene);if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open))this.audio.playEffect((opening.id.includes("iron")?"iron-":"")+"door-"+(opening.open?"open":"close"));return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}const portal=forcedPortal??portalNear(scene,this.player);
     if(portal){
       if(interactDeepPortal(this,portal))return;
       if(isClimbPortal(portal)){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}
@@ -384,13 +405,14 @@ export class VillageGame {
       if(portal.target===DUNGEON_ID){openSlimeEntrance(this);return;}
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
+      if(!doorReady&&isTravelDoor(scene,portal,this.world)){this.animateTravelDoor(scene,portal,()=>this.interact(portal,true));return;}
       if(portal.roomStair||portal.roomDoor){this.travelRoomStair(portal);return;}
       if(scene.dungeon){exitDungeon(this);return;}
       
       if(portal.target===HEDGE_MAZE){if(!payDungeonEntry(this))return;resetMoleRun(this,createGroundEnemies);}
       const custom=this.world.interiors[portal.target];if(custom?.devRoom&&custom.dungeon){if(!payDungeonEntry(this))return;for(const floor of roomDungeonScenes(this.world,custom)){floor.enemies=createGroundEnemies(floor,this.world.monsters);floor.specialHazards=[];floor.mineHazards=[];floor.objects=floor.objects.filter(o=>!o.monsterLoot);}this.dungeonLoot=[];this.dungeonRunRewards=[];this.dungeonCleared=false;}
       const arrival=portal.estatePortal?estatePortalArrival(this.world,scene,portal,canOccupy):null;if(portal.estatePortal&&!arrival){this.notify("The next room doorway is blocked.");return;}const facing=this.player.facing;this.combat.stop();const destination=moveThroughPortal(this.world,this.player,arrival?{...portal,arrival}:portal);if(portal.estatePortal)this.player.facing=facing;
-      this.clearKeys();this.audio.playEffect("interact");this.location.textContent=destination.name;
+      this.clearKeys();if(!isTravelDoor(scene,portal,this.world))this.audio.playEffect("interact");this.location.textContent=destination.name;
       if(destination.dungeon)enterDungeonRun(this,destination);
       if(scene.id==="house"&&destination.id==="outside"&&!this.guidesSeen.includes("rain")&&watersCrops(weatherForPlayer(this.world,this.player,this.clock.minutes).condition))this.pendingRainGuide=true;
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
@@ -471,14 +493,14 @@ export class VillageGame {
     this.frame=null;
     if(!this.active||!this.world) return;
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
-    const dt=Math.min(.05,elapsed);syncTestFlight(this,canOccupy);
+    const dt=Math.min(.05,elapsed);this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
     this.desktopMouse.update();this.mobile.update(dt);this.audio.setListener(this.scene,this.player,true);
     if(this.developer?.active||this.developer?.busy){if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     if(!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     let scene=this.scene;this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
-    if(!this.paused()&&!this.mobile.menuOpen){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.gamepad.movement(this.mobile.movement(this.keys));if(!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);scene=this.scene;const rescued=this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);if(!this.dying){tickDeepMine(this,now);if(!this.paused()&&scene===this.scene)walkDeepExit(this,oldX,oldY);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
+    if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.gamepad.movement(this.mobile.movement(this.keys));if(!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);scene=this.scene;const rescued=this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(now>=(this.doorReentryAt??0)){const door=walkedTravelDoor(scene,this.player,oldX,oldY,this.world);if(door)this.interact(door);else if(!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);if(!this.dying){tickDeepMine(this,now);if(!this.paused()&&scene===this.scene)walkDeepExit(this,oldX,oldY);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
     else {this.clearKeys();this.player.moving=false;}
     
     this.life.tick(now);
