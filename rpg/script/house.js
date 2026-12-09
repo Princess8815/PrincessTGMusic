@@ -76,7 +76,7 @@ export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
  const speed=Math.hypot(dx,dy);if(speed<.05)return null;
  let best=null,nearest=Infinity;
  for(const p of scene.portals??[]){
-  if(!isTravelDoor(scene,p,world))continue;
+  if(!p.open||!isTravelDoor(scene,p,world))continue;
   const b=doorBuilding(scene,p),approach=b?buildingDoorApproach(b,x,y):null;
   if(approach&&!approach.allowed)continue;
   const [a,c]=approach?approach.point:[p.x+.5,p.y+.5],ox=a-x,oy=c-y,d=Math.hypot(ox,oy);
