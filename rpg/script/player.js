@@ -18,6 +18,7 @@ export function movePlayer(player,world,keys,dt) {
   const has=(a,b)=>keys.has(a)||keys.has(b);
   let dx=Number(has("d","arrowright"))-Number(has("a","arrowleft"));
   let dy=Number(has("s","arrowdown"))-Number(has("w","arrowup"));
+  const touch=keys.touchVector;if(touch){dx=touch.x;dy=touch.y;}
   const t=world.tileSize,outdoor=world.id==="outside"&&!!world.elevationAt,ground=(x,y)=>walkHeight(world,x,y),height=(x,y)=>world.elevationAt?.(Math.floor(x/t),Math.floor(y/t))??world.elevation??0;
   player.elevation=height(player.x,player.y);player.moving=false;player.sliding=false;player.sprinting=false;syncMotionScene(player,world);
   let route=player.recoveryRoute; if(route?.scene!==world||player.jumpActive){player.recoveryRoute=null;route=null;}if(route){while(route.points.length&&Math.hypot(route.points[0].x-player.x,route.points[0].y-player.y)<2)route.points.shift();if(!route.points.length){player.recoveryRoute=null;route=null;}else{dx=route.points[0].x-player.x;dy=route.points[0].y-player.y;}}
@@ -29,7 +30,7 @@ export function movePlayer(player,world,keys,dt) {
   const stairGradient=stair!==null&&stair>.58?{dx:0,dz:-.58,grade:.58}:gradient;
   const motion=outdoor&&!player.jumpActive?slopeMotion(stairGradient,dx,dy):{dx,dy,sliding:false};player.sliding=motion.sliding;
   const sprint=!inPool&&!route&&keys.has("sprint")&&length>0&&!motion.sliding&&!player.mount&&!player.jumpActive&&player.stats.stamina>0;
-  const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(player.specialStatus?.slow ? .55 : 1)*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,inPool?.55:movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
+  const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(touch&&!route?Math.min(1,Math.hypot(touch.x,touch.y))*touch.speed:1)*(player.specialStatus?.slow ? .55 : 1)*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,inPool?.55:movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
   const inputX=dx,inputY=dy,stairSpeed=stair!==null?Math.min(distance,.14*t/Math.max(.58,stair)):motion.sliding?Math.min(distance,.12*t):distance,travel=route?Math.min(stairSpeed,length/Math.max(1,Math.hypot(motion.dx,motion.dy))):stairSpeed;dx=motion.dx*travel;dy=motion.dy*travel;
   const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius,{terrainSlopes:outdoor});
   const waterAt=(x,y)=>[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));
