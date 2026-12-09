@@ -1,6 +1,6 @@
 import {floorFungi} from "./deep-mine-fungi.js";
 import {arenaFor,carveArena} from "./deep-mine-arenas.js";
-import {barrelReward,chestLoot,deepContentPrompt,useDeepContent} from "./deep-mine-content.js";
+import {barrelReward,chestLoot,deepContentPrompt,useDeepContent,sealHealingWell} from "./deep-mine-content.js";
 import {collectDeepNotes,readDeepClueObject,ensureDeepClues,renderDeepClueHUD} from "./deep-mine-clues.js";
 import {floorPlan,MONSTERS,chooseWeighted} from "./deep-mine-data.js";
 import {PUZZLES,seededRandom,choosePuzzle,makePuzzle,openDeepPuzzle,plateTotal} from "./deep-mine-puzzles.js";
@@ -81,6 +81,7 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  for(let i=0;i<2+Math.floor(random()*3);i++){const hardness=2+Math.floor(floor/20);object("deep-wood",takeSolid(),{hardness,remaining:hardness,quantity:1+Math.floor(floor/25),xp:8+floor,deepContent:true});}
  for(let i=0;i<1+Math.floor(random()*2);i++)object("deep-fishing",take(),{remaining:2+Math.floor(random()*4),deepContent:true});
  object("deep-treasure",take(),{loot:chestLoot(floor,random),deepContent:true});
+ if(boss)object("deep-healing-well",{x:cx,y:gateY+2},{deepContent:true,used:false,sealed:false});
  for(const fungus of floorFungi(floor,random))object("deep-mushroom",take(),{fungus,deepContent:true});
  if(puzzle?.id==="pressure")for(let i=0;i<4;i++)object("deep-plate",{x:5+i*4,y:gateY+3},{deepPlate:i,deepLabel:"Pressure plate "+(i+1)});
  // Void pockets are optional hazards away from the critical central route.
@@ -125,7 +126,7 @@ export function enterFloor(g,floor){
  g.player.jumpActive=false;g.player.jumpHeight=0;g.player.jumpVelocity=0;g.player.climb=null;g.player.moving=false;
  if(old&&old!==scene.id)removeDeepScene(g,old);g.player.specialStatus={};renderDeepClueHUD(g);g.location.textContent=scene.name;g.audio.playEffect("interact");g.notify("Floor "+floor+" · "+(scene.deepPlan.boss?"Find the puzzle door and defeat "+scene.deepPlan.boss.name:scene.enemies.length+" enemies · Mine resources and solve the exit puzzle")+". Loot remains unsecured.");if(floor===51)g.notify("Something ancient stirs far below. A warning names floor 101.");return true;
 }
-export function deepFloorCleared(s){if(!isDeepFloor(s)||!s.deepGateOpen)return false;if(!s.deepPlan.boss)return true;const boss=s.enemies.find(e=>e.id==="deep-boss-"+s.deepMineFloor&&e.boss);return !!boss&&boss.hp<=0;}
+export function deepFloorCleared(s){if(!isDeepFloor(s)||!s.deepGateOpen)return false;if(!s.deepPlan.boss)return true;const boss=s.enemies.find(e=>e.id==="deep-boss-"+s.deepMineFloor&&e.boss);if(boss&&boss.hp<=0){sealHealingWell(s);return true;}return false;}
 function deepExitMessage(s){return !s.deepGateOpen?"Unlock the exit chamber first.":s.deepPlan.boss?"Defeat the boss before descending the stairs.":"Walk down to the bottom of the exit staircase.";}
 export function unlockGate(g,s){if(s!==g.scene||s.deepGateOpen||!s.deepPuzzle.solved)return;const x=12,y=s.deepGateY;s.tiles=[...s.tiles];s.tiles[y]=s.tiles[y].slice(0,x-1)+":::"+s.tiles[y].slice(x+2);s.deepGateOpen=true;s.assetRevision++;s.terrainRevision=(s.terrainRevision??0)+1;s.portals=s.portals.filter(p=>!p.deepGate);if(s.deepPlan.boss){s.enemySpawns.push({id:"deep-boss-"+s.deepMineFloor,monster:defFor(g.world,s.deepMineFloor,s.deepPlan.boss.id,true),modelId:s.deepPlan.boss.id,boss:true,x:12,y:5});s.enemies.push(...createEnemies({...s,enemySpawns:s.enemySpawns.slice(-1)},g.world.monsters));}g.audio.playEffect("unlock");g.notify(s.deepPlan.boss?"The seal opens. "+s.deepPlan.boss.name+" awaits.":"Exit chamber unlocked. Walk down the exit stairs to descend or leave.");}
 function puzzleDoor(g,s){if(s.deepGateOpen)return;const puzzle=s.deepPuzzle;if(puzzle.id==="pressure"){openPressureDoor(g,s);return;}openDeepPuzzle(g,puzzle,()=>unlockGate(g,s),{reset:()=>{const p=makePuzzle(puzzle.id,s.deepMineFloor,seededRandom(s.deepSeed)); // keep authored items and clue order stable on reset
