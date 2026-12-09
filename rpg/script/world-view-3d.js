@@ -1,4 +1,4 @@
-import {travelDoorFrame,reciprocalDoor,doorLink} from "./house.js";
+import {travelDoorFrame,reciprocalDoor,doorLink,doorLocal} from "./house.js";
 import {drawFungus} from "./deep-mine-fungi.js";
 import {plantModel} from "./plant-visuals.js";
 import {climbPose,swimPose} from "./character-rig-3d.js";
@@ -218,7 +218,7 @@ export class ThreeWorld{
   add("box",roof,x,y+h+rise+.08,z,w*1.12,.16,.18);add("roof",wall,x,y+h+rise*.38,z,w*.93,rise*.76,d*.94);}
   if(w>2&&!["bank","showroom","academy","industrial","smith","barn","coop","stable","mill","seed"].includes(kind)){const cx=x+w*.30;add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
   const doorW=Math.min(.82,w*.48),doorH=Math.min(1.58,h*.88);
-  if(portal){for(const sign of [-1,1])add("box",wood,x+sign*(doorW/2+.035),y+doorH/2,front,.07,doorH+.10,.12);add("box",wood,x,y+doorH+.035,front,doorW+.13,.09,.12);const local=[x-doorW/2,front+.061],q=frame?frame.toWorld(...local):local;this.addHingedDoor(portal,{x:q[0],y,z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:doorH,width:doorW,color:0x946741,metal:!!portal.metal});this.insideDoorView(portal,frame,x,y,z,w,d,wall);}
+  if(portal){for(const sign of [-1,1])add("box",wood,x+sign*(doorW/2+.035),y+doorH/2,front,.07,doorH+.10,.12);add("box",wood,x,y+doorH+.035,front,doorW+.13,.09,.12);const local=[x-doorW/2,z+d/2+.061],q=frame?frame.toWorld(...local):local;this.addHingedDoor(portal,{x:q[0],y,z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:doorH,width:doorW,color:0x946741,metal:!!portal.metal});this.insideDoorView(portal,frame,x,y,z,w,d,wall);}
   else{add("box",wood,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);add("box",0x946741,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);}
   add("box",stone,x,y+.04,front+.13,doorW+.27,.08,.28);
   const window=(xx,yy,zz,side)=>{add("box",wood,xx,yy,zz,.53,.56,.10,side);add("box",0x91b9c6,xx+Math.sin(side)*.064,yy,zz+Math.cos(side)*.064,.42,.44,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.045,.46,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.44,.045,.035,side);add("box",wood,xx+Math.sin(side)*.11,yy-.29,zz+Math.cos(side)*.11,.61,.07,.17,side);};
@@ -260,7 +260,7 @@ export class ThreeWorld{
   const world=this.worldSource?.();
   if(world&&enclosedBuilding(w))for(const portal of w.portals??[]){
    if(portal.target==="outside"){this.outsideDoorView(w,portal,world);continue;}const dest=world.interiors?.[portal.target],back=dest&&reciprocalDoor(world,w,portal,dest);if(!back||!enclosedBuilding(dest)||!near(portal.x,portal.y,10))continue;const link=doorLink(travelDoorFrame(w,portal),travelDoorFrame(dest,back));
-   const roomKind=interiorStyle(dest),dy=this.height(w,portal.x+.5,portal.y+.5)-this.height(dest,back.x+.5,back.y+.5);
+   const roomKind=interiorStyle(dest),from=travelDoorFrame(w,portal),to=travelDoorFrame(dest,back),dy=this.height(w,from.x,from.z)-this.height(dest,to.x,to.z);
    const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>this.add(type,c,link.x+x*link.cs+z*link.sn,y+dy,link.z-x*link.sn+z*link.cs,sx,sy,sz,ry,rz,rx,link.angle);
    for(let z=0;z<dest.height;z++)for(let x=0;x<dest.width;x++){
     const t=dest.tiles?.[z]?.[x],y=this.height(dest,x+.5,z+.5);
@@ -497,6 +497,8 @@ export class ThreeWorld{
   const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor||w.deepMineFloor),roof=enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;
   const blocked=(x,y,z)=>{
    const tile=this.tile(w,Math.floor(x),Math.floor(z)),floor=enclosed&&!w.roomTerrain?roof-CEILING_HEIGHT:this.height(w,x,z);
+   const doorway=p.doorPassage?.sceneId===w.id?doorLocal(p.doorPassage.frame,x,z):null;
+   if(doorway&&doorway.depth>=-1.8&&doorway.depth<.15&&Math.abs(doorway.side)<.34&&y>py+.10&&y<py+1.48)return false;
    if(tile==null||y<floor+.045)return true;
    if(enclosed&&y>roof-.16)return true;
    if(cave&&y>(w.deepMineFloor?0:floor)+caveRoofHeight(x,z)-.12)return true;
