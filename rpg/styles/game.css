@@ -246,7 +246,7 @@ body.in-game { overflow:hidden; }
 .active-tool-menu{display:flex;justify-content:center;align-items:center;gap:.75rem;flex-wrap:wrap}.active-tool-menu label{font-size:.75rem;color:#e8cb91}.active-tool-menu select{max-width:160px;background:#102c30;color:#fff1cf;border:1px solid #72968b;border-radius:5px;padding:.25rem;font-size:.75rem}
 
 /* Seed info stays legible in the tooltip and on touch store tiles. */
-.rpg-stat-section dd{white-space:normal;overflow-wrap:anywhere;max-width:160px}.trade-tile[aria-disabled=true]{opacity:.65;cursor:not-allowed}.trade-tile .seed-growth-summary{color:#d3edb5;font-size:.67rem;line-height:1.25}.rpg-item-tooltip{background:#0e272cef}
+.rpg-stat-section dd{white-space:normal;overflow-wrap:anywhere;max-width:160px}.trade-tile[aria-disabled=true]{opacity:.65;cursor:not-allowed}.trade-tile .seed-growth-summary{color:#d3edb5;font-size:.67rem;line-height:1.25}.rpg-item-tooltip{background:#0e272c;opacity:1;box-shadow:0 6px 20px #000b}
 
 #rpg-minimap-button{position:absolute;top:12px;right:12px;z-index:5;padding:3px;border:2px solid #d8c898;border-radius:9px;background:#223d46;cursor:pointer}#rpg-minimap{display:block;width:clamp(72px,12vw,144px);height:auto;image-rendering:pixelated}#rpg-atlas-travel[hidden],#rpg-atlas-return[hidden]{display:none}@media(max-width:650px){#rpg-minimap-button{top:8px;right:8px}}
 
