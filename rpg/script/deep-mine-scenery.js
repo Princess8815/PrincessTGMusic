@@ -1,7 +1,7 @@
 // Seeded render-only cave dressing; nothing here adds a walkable obstacle.
 const hash=(x,z,s=0)=>{let n=Math.imul(x+17,374761393)^Math.imul(z+31,668265263)^Math.imul(s+1,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
 const blend=(a,b,t)=>[16,8,0].reduce((v,k)=>v|(Math.round(((a>>k)&255)*(1-t)+((b>>k)&255)*t)<<k),0);
-export function deepCaveColor(f,x,z,seed=0,arena=null,gateY=9){if(arena&&z>0&&z<gateY)return blend(arena.base,arena.accent,.08+hash(x,z,seed)*.24);const d=(f-1)/99,n=hash(x,z,5),vein=Math.sin(x*.83+Math.sin(z*.73)*2)*Math.cos(z*.31),base=blend([0x63564a,0x48564e,0x685448,0x454e63,0x61545b][Math.abs(seed%5)],0x302940,d);return blend(base,blend(0x8c7660,0x51436b,d),Math.max(0,Math.min(1,.14+n*.28+vein*.16)));}
+export function deepCaveColor(f,x,z,seed=0,arena=null,gateY=9){if(arena&&z>=(arena.y0??1)&&z<(arena.y1??gateY)&&x>=(arena.x0??1)&&x<(arena.x1??Infinity))return blend(arena.base,arena.accent,.08+hash(x,z,seed)*.24);const d=(f-1)/99,n=hash(x,z,5),vein=Math.sin(x*.83+Math.sin(z*.73)*2)*Math.cos(z*.31),base=blend([0x63564a,0x48564e,0x685448,0x454e63,0x61545b][Math.abs(seed%5)],0x302940,d);return blend(base,blend(0x8c7660,0x51436b,d),Math.max(0,Math.min(1,.14+n*.28+vein*.16)));}
 export function drawDeepCaveTile(add,w,x,z,y,t,mode){
  const d=(w.deepMineFloor-1)/99,r=(i)=>hash(x,z,i+(w.deepSeed??0)),xx=x+.5,zz=z+.5,base=blend(0x62584c,0x383047,d),light=blend(0x94806a,0x62527e,d),dark=blend(0x40382e,0x201a2c,d),crystal=blend(0x7fabc0,0xaf7cf4,d);
  const rock=(c,X,Y,Z,a,b,c2,i)=>add("rock-"+(1+Math.floor(r(i)*7)),c,X,Y,Z,a,b,c2,r(i+13)*6.28);
