@@ -4821,7 +4821,7 @@
     "name": "Letter from the King",
     "category": "Material",
     "icon": "✉",
-    "questItem": true,
+    "questItem": false,
     "maxStack": 1,
     "description": "A sealed letter from the Abyssal King. Keep it for a future quest."
   },
@@ -4829,9 +4829,10 @@
     "name": "Abyssal King Collectible",
     "category": "Material",
     "icon": "👑",
-    "questItem": true,
+    "questItem": false,
     "maxStack": 1,
-    "description": "Proof of victory over the Abyssal King."
+    "description": "Bankable proof of victory. Redeem to unlock the Abyssal King trophy in this RPG character's collection.",
+    "consumableCollectible": true
   },
   "feather": {
     "name": "Feather",
