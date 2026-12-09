@@ -18,7 +18,7 @@ export function registerDeepConsumables(items){
 }
 export function barrelReward(floor,random){const r=random(),tier=Math.min(2,Math.floor((floor-1)/33));return r<.40?{kind:"food",id:["cooked_shrimp","cooked_trout","cooked_salmon"][tier],amount:1+Math.floor(floor/35)}:r<.70?{kind:"stamina",id:POTIONS[tier],amount:1}:r<.85?{kind:"shard",amount:1+Math.floor(floor/35)}:{kind:"empty",amount:0};}
 export function fishEffects(level){level=Math.max(1,Math.floor(level||1));return {health:2+Math.floor(level/5),stamina:2+Math.floor(level/4)};}
-export function deepContentPrompt(g,o){if(o.type==="deep-mushroom")return "Pick "+(fungusById(o.fungus)?.name??"fungus");if(o.type==="deep-healing-well")return o.used||o.sealed?"Healing well (depleted)":"Drink from healing well";if(o.type==="deep-supply-barrel")return "Open supply barrel";if(o.type==="deep-treasure")return "Open treasure chest";if(o.type==="deep-wood")return "Chop cavewood ("+o.remaining+"/"+o.hardness+")";if(o.type==="deep-fishing")return o.remaining?"Fish in cave pool ("+o.remaining+" left)":"Pool depleted";return "";}
+export function deepContentPrompt(g,o){if(o.type==="deep-mushroom")return "Pick "+(fungusById(o.fungus)?.name??"fungus");if(o.type==="deep-healing-well")return o.used||o.sealed?"Healing well (depleted)":"Drink from healing well";if(o.type==="deep-supply-barrel")return o.opened?"Empty supply barrel":"Open supply barrel";if(o.type==="deep-treasure")return "Open treasure chest";if(o.type==="deep-wood")return "Chop cavewood ("+o.remaining+"/"+o.hardness+")";if(o.type==="deep-fishing")return o.remaining?"Fish in cave pool ("+o.remaining+" left)":"Pool depleted";return "";}
 export function addDeepInventory(g,id,n){if(!g.inventory.add(id,n)){g.notify("Inventory full. Free enough slots and try again.");return false;}return true;}
 export function useDeepContent(g,o){
  const s=g.scene,p=g.player,stats=p.stats;if(o.collected)return false;
@@ -30,11 +30,12 @@ export function useDeepContent(g,o){
   o.used=true;s.assetRevision++;stats.health=stats.maxHealth;g.regenElapsed=0;g.vitals.render(stats);g.audio.playEffect("pickup");g.notify("The healing well restored full health. It can only be used once.");return true;
  }
  if(o.type==="deep-supply-barrel"){
+  if(o.opened){g.notify("This barrel has already been searched.");return true;}
   const r=o.reward;
   if(r.kind==="food"||r.kind==="stamina"){if(!addDeepInventory(g,r.id,r.amount))return true;g.notify("Barrel: "+g.world.items[r.id].name+" ×"+r.amount+" added to inventory.");}
   else if(r.kind==="shard"){if(g.deepRun?.testing)g.notify("Test barrel: "+r.amount+" instant stamina shards (not awarded).");else grantShards(g,r.amount);}
   else g.notify("The barrel is empty.");
-  o.collected=true;s.assetRevision++;g.vitals.render(stats);g.audio.playEffect("pickup");return true;
+  o.opened=true;s.assetRevision++;g.vitals.render(stats);g.audio.playEffect("barrel-open");return true;
  }
  if(o.type==="deep-treasure"){for(const d of o.loot){if(d.quantity>0&&collectDungeonLoot(g,d.id,d.quantity)){g.notify("Chest: "+g.world.items[d.id].name+" ×"+d.quantity+" (unsecured)");d.quantity=0;}}if(o.loot.every(d=>!d.quantity)){o.collected=true;s.assetRevision++;g.audio.playEffect("pickup");}return true;}
  if(o.type==="deep-wood"){const axe=p.equipment.item("hatchet");if(!axe){g.notify("Equip a hatchet to chop cavewood.");return true;}o.remaining=Math.max(0,o.remaining-Math.max(1,axe.strength??1));p.gatherAnim={start:performance.now()/1000,tool:{...axe,id:p.equipment.get("hatchet")?.id,toolType:"hatchet"}};g.audio.playEffect("mine");if(!o.remaining){if(!addDeepInventory(g,"dungeon_wood",o.quantity))return true;o.collected=true;s.assetRevision++;g.gainXp("woodcutting",o.xp);g.skillsHUD.render();g.notify("Cavewood ×"+o.quantity+" added to inventory.");}return true;}
