@@ -24,7 +24,7 @@ export class DesktopMouse{
  }
  get locked(){return this.doc.pointerLockElement===this.canvas;}
  keyboard(){return this.g.mobile?.inputKind==="keyboard";}
- enabled(){const g=this.g;return !!(g.active&&g.world&&g.player&&g.loading.hidden&&!g.paused()&&!g.mobile?.menuOpen&&!g.developer?.active&&!g.developer?.busy);}
+ enabled(){const g=this.g;return !!(g.active&&g.world&&g.player&&g.loading.hidden&&(!g.paused()||g.player.bossCinematic)&&!g.mobile?.menuOpen&&!g.developer?.active&&!g.developer?.busy);}
  release(){
   if(this.pending){this.pending=false;this.lockSerial++;this.cursorMode=true;}
   if(this.locked){this.cursorMode=true;try{this.doc.exitPointerLock();}catch{}}
@@ -62,7 +62,7 @@ export class DesktopMouse{
   return performance.now()-this.escapeAt<500;
  }
  down(e){
-  if(e.pointerType!=="mouse"||!this.enabled()||!mouseAction(e.button)||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(this.g.player?.bossCinematic||e.pointerType!=="mouse"||!this.enabled()||!mouseAction(e.button)||e.ctrlKey||e.metaKey||e.altKey)return;
   const g=this.g;
   if(g.renderer.cameraAvailable&&!this.locked){
    // An initial world click captures the mouse; free-cursor clicks never attack.
@@ -76,7 +76,7 @@ export class DesktopMouse{
  }
  move(e){
   // Never use absolute cursor coordinates or an unlocked mouse for camera movement.
-  if(!this.locked||this.cursorMode||!this.enabled()||!this.keyboard()||!this.g.renderer.cameraAvailable)return;
+  if(this.g.player?.bossCinematic||!this.locked||this.cursorMode||!this.enabled()||!this.keyboard()||!this.g.renderer.cameraAvailable)return;
   const delta=mouseLookDelta(e.movementX,e.movementY),scale=this.g.mobile?.mouseSensitivity??.5;
   this.g.renderer.mouseLook(delta.yaw*scale,delta.pitch*scale);
  }
