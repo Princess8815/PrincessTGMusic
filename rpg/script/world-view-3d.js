@@ -282,22 +282,13 @@ export class ThreeWorld{
     if(fallen){this.add("cylinder",0x8b613a,x,y+.29,z,.52,.68,.52,0,Math.PI/2);for(const dx of [-.23,.23])this.add("cylinder",0x454c50,x+dx,y+.29,z,.56,.07,.56,0,Math.PI/2);this.add("cylinder",open?0x251b14:0xb78a56,x+.35,y+.29,z,.43,.035,.43,0,Math.PI/2);}
     else{this.add("cylinder",0x88603c,x,y+.31,z,.56,.62,.56);for(const h of [.10,.48])this.add("cylinder",0x42494c,x,y+h,z,.59,.075,.59);this.add("cylinder",open?0x241b14:0xb88a56,x,y+.625,z,.46,.03,.46);for(let i=0;i<12;i++){const a=i*Math.PI/6;this.add("box",0x634327,x+Math.cos(a)*.275,y+.31,z+Math.sin(a)*.275,.016,.54,.016);}if(open){for(let i=0;i<12;i++){const a=i*Math.PI/6;this.add("box",0xb28555,x+Math.cos(a)*.255,y+.66,z+Math.sin(a)*.255,.08,.07,.08);}}}
    }
-   else if(o.type==="deep-lava"){this.add("glow-box",0xff5410,x,y-.19,z,1.015,.065,1.015);for(let i=0;i<5;i++){const a=i*2.4+o.x*.8+o.y;this.add("glow-box",i%2?0xffd24b:0xd92709,x+Math.cos(a)*.27,y-.145,z+Math.sin(a)*.27,.34,.015,.055,a);}for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])if(!w.deepVoid?.has((o.x+dx)+","+(o.y+dz))){this.add("rock",0x5d342b,x+dx*.47,y-.03,z+dz*.47,dx?.12:.95,.13,dz?.12:.95);}}
+   else if(o.type==="deep-lava"){this.add("glow-box",0xff5410,x,y-.19,z,1.015,.065,1.015);for(let i=0;i<5;i++){const a=i*2.4+o.x*.8+o.y;this.add("glow-box",i%2?0xffd24b:0xd92709,x+Math.cos(a)*.27,y-.145,z+Math.sin(a)*.27,.34,.015,.055,a);}}
    else if(o.type==="deep-void"){this.add("box",0x05030a,x,y-1.8,z,.99,.04,.99);for(const side of [-1,1]){this.add("box",0x241c35,x+side*.49,y-.9,z,.06,1.8,1);this.add("box",0x241c35,x,y-.9,z+side*.49,1,1.8,.06);}for(let i=0;i<6;i++){const a=i*Math.PI/3;this.add("rock",0x322c40,x+Math.cos(a)*.43,y+.045,z+Math.sin(a)*.43,.24,.13,.24);}}
    else if(o.type==="deep-treasure"){this.add("box",0x65422d,x,y+.22,z,.64,.44,.47);this.add("box",0xa27542,x,y+.46,z,.69,.16,.51);for(const dx of [-.23,.23]){this.add("box",0xc4a366,x+dx,y+.29,z,.065,.55,.52);}this.add("box",0xf0cd79,x,y+.34,z+.26,.13,.14,.05);}
    else if(o.type==="deep-healing-well"){const active=!o.used&&!o.sealed;this.add("cylinder",0x626c72,x,y+.15,z,.89,.30,.89);this.add("cylinder",0x9ba9ab,x,y+.31,z,.94,.10,.94);this.add("cylinder",active?0x398cab:0x48565b,x,y+.369,z,.72,.028,.72);for(let i=0;i<8;i++){const a=i*Math.PI/4;this.add("rock",0x9caaae,x+Math.cos(a)*.42,y+.30,z+Math.sin(a)*.42,.22,.25,.22);}if(active){this.add("glow-ball",0xa5f2e7,x,y+.43,z,.28,.045,.28);this.add("glow-ball",0xc8fff0,x,y+.62,z,.09,.20,.09);}}
    else if(o.type==="deep-mushroom"){drawFungus((...args)=>this.add(...args),o.fungus,x,y,z);}
    else if(o.type==="deep-wood"){const h=.75+.10*o.remaining;this.add("cylinder",0x534354,x,y+h*.5,z,.27,h,.27,0,.10);for(const dx of [-1,1]){this.add("branch",0x81718c,x+dx*.16,y+h*.82,z,.15,.50,.16,0,-dx*.65);this.add("rock",0x7ca4aa,x+dx*.24,y+h+.06,z,.23,.29,.22);}this.add("rock",0x99b9b8,x,y+h,z,.30,.24,.30);}
-   else if(o.type==="deep-fishing"){
-    if(o.lake){for(let i=0;i<3;i++)this.add("rock-"+(i+1),0x68695e,x-.38+i*.30,y+.045,z-.40,.22,.11,.16,i);continue;}
-    // Layered blue-green water, with an irregular natural stone shore.
-    this.add("cylinder",0x383b37,x,y+.018,z,1.00,.045,.92);
-    this.add("cylinder",0x1d4b50,x,y+.045,z,.94,.026,.85);
-    this.add("cylinder",0x286876,x-.05,y+.057,z+.02,.76,.018,.70);
-    this.add("cylinder",0x255766,x+.12,y+.069,z-.06,.55,.014,.53);
-    for(let i=0;i<15;i++){const a=i*Math.PI*2/15,r=.46+Math.sin(i*2.7)*.065;this.add("rock-"+(1+i%7),i%3===0?0x77716a:0x4e514d,x+Math.cos(a)*r,y+.045,z+Math.sin(a)*r*.91,.19+Math.sin(i*1.2)*.045,.13,.17,a);}
-    for(let i=0;i<5;i++){const a=i*2.4;this.add("box",0x6396a0,x+Math.cos(a)*.25,y+.081,z+Math.sin(a)*.22,.12+i*.025,.003,.012,a);}
-   }
+   else if(o.type==="deep-fishing"){continue;} // Water is rendered by terrain, not a solid prop.
    else if(o.type==="deep-clue-note"){this.add("box",0xe4d1a1,x,y+.035,z,.30,.035,.23,.25);for(let i=0;i<3;i++)this.add("box",0x716044,x,y+.058,z-.06+i*.055,.18,.009,.014,.25);}
    else if(o.type==="deep-clue-wall"){for(let i=0;i<5;i++){const xx=x+(i-2)*.13;this.add("box",0x30251b,xx,y+1.32,z+.035,.025,.29,.018,0,(i%2?1:-1)*.38);this.add("box",0x30251b,xx,y+1.36,z+.035,.105,.026,.018,0,(i%2?-1:1)*.36);}}
    else if(o.type==="deep-plate"){this.add("box",0x706078,x,y+.05,z,.86,.10,.86);this.add("box",0xb6a4cc,x,y+.105,z,.65,.025,.65);}
