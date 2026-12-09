@@ -1,4 +1,3 @@
-import {collectDungeonLoot} from "./fisher-quest.js";
 import {createCampfire,burnOutCampfires} from "./campfire.js";
 import {calendarAt} from "./calendar.js";
 import {CLIMATES,WATER_TYPES,PERIODS,nearbyWater,periodAt} from "./geography.js";
@@ -29,7 +28,7 @@ export class LifeSkills{
   document.getElementById("fishing-close").onclick=()=>this.dialog.close();this.dialog.addEventListener("close",()=>{cancelAnimationFrame(this.frame);this.catch=null;game.player.fishingTool=null;this.keys.clear();game.clearKeys();game.canvas.focus();});
  }
  startDungeonFishing(spot){
-  const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");if(!g.scene.deepMineFloor||!spot.remaining||this.dialog.open)return false;
+  const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");if(!g.scene.deepMineFloor||!spot.remaining||this.dialog.open)return false;if(g.inventory.capacityFor("dungeon_fish")<1){g.notify("Inventory full.");return true;}
   if(g.combat.hostile()){g.notify("Escape combat before fishing.");return false;}if(!rod||!p.completedQuests?.includes("fishermens_lost_rod")){g.notify("Unlock fishing and equip a fishing rod first.");return false;}if(p.skills.fishing.level<(rod.fishingLevel??1)){g.notify("Fishing level "+rod.fishingLevel+" required.");return false;}
   const level=p.skills.fishing.level,floor=g.scene.deepMineFloor,difficulty=Math.max(1,Math.min(10,1+Math.floor(floor/15)-Math.floor(level/20)));
   this.catch={raw:"dungeon_fish",dungeonSpot:spot,dungeonScene:g.scene,xp:8+Math.floor(floor/4),difficulty,speed:20+difficulty*7,catchSeconds:3+Math.floor(difficulty/3),escapeSeconds:5};this.center=.5;this.width=Math.max(.05,Math.min(.9,(rod.zoneWidth??24)/100));this.position=.5;this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=.3;this.last=performance.now();this.keys.clear();p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.status.textContent="Cave pool · "+spot.remaining+" fish remaining. Keep the fish inside the green zone.";this.marker.textContent="🐟";this.progress.value=this.progressValue;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
@@ -56,7 +55,7 @@ export class LifeSkills{
   this.position=clamp(this.position+Math.sign(delta)*Math.min(Math.abs(delta),speed*dt),.025,.975);
   this.zone.style.width=this.width*100+"%";this.zone.style.left=(this.center-this.width/2)*100+"%";this.marker.style.left=this.position*100+"%";
   const inside=Math.abs(this.position-this.center)<=this.width/2;this.progressValue=clamp(this.progressValue+dt*(inside?1/d.catchSeconds:-1/d.escapeSeconds),0,1);this.progress.value=this.progressValue;
-  if(this.progressValue>=1){const g=this.game,ok=d.dungeonSpot?g.scene===d.dungeonScene&&d.dungeonSpot.remaining>0&&collectDungeonLoot(g,d.raw,1):g.inventory.add(d.raw,1);if(ok){if(d.dungeonSpot){d.dungeonSpot.remaining--;g.scene.assetRevision++;}g.gainXp("fishing",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");}g.notify(ok?"Caught "+g.world.items[d.raw].name+(d.dungeonSpot?" · "+d.dungeonSpot.remaining+" fish left. Use it from dungeon loot.":"!"):"Fish released.");this.dialog.close();return;}
+  if(this.progressValue>=1){const g=this.game,ok=d.dungeonSpot?g.scene===d.dungeonScene&&d.dungeonSpot.remaining>0&&g.inventory.add(d.raw,1):g.inventory.add(d.raw,1);if(ok){if(d.dungeonSpot){d.dungeonSpot.remaining--;g.scene.assetRevision++;}g.gainXp("fishing",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");}g.notify(ok?"Caught "+g.world.items[d.raw].name+(d.dungeonSpot?" · "+d.dungeonSpot.remaining+" fish left. Added to inventory.":"!"):"Fish released.");this.dialog.close();return;}
   if(this.progressValue<=0){this.game.notify("The fish escaped.");this.dialog.close();return;}
   this.frame=requestAnimationFrame(t=>this.animate(t));
  }

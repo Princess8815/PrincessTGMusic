@@ -13,15 +13,16 @@ export function chestLoot(floor,random){const loot=[{id:"coin",quantity:8+floor*
 export const POTIONS=["deep_stamina_potion","deep_greater_stamina_potion","deep_superior_stamina_potion"];
 export function registerDeepConsumables(items){
  Object.assign(items,fungusItemDefinitions());
- POTIONS.forEach((id,i)=>items[id]={name:["Stamina Potion","Greater Stamina Potion","Superior Stamina Potion"][i],category:"Food",icon:"🧪",maxStack:99,source:"The Deep Mine",status:"Available",deepConsumable:true,restoreStamina:[8,16,24][i]});
- if(items.dungeon_fish)Object.assign(items.dungeon_fish,{category:"Food",deepConsumable:true});
+ POTIONS.forEach((id,i)=>items[id]={name:["Stamina Potion","Greater Stamina Potion","Superior Stamina Potion"][i],category:"Food",icon:"🧪",maxStack:1,source:"The Deep Mine",status:"Available",deepConsumable:true,restoreStamina:[8,16,24][i]});
+ if(items.dungeon_fish)Object.assign(items.dungeon_fish,{category:"Food",deepConsumable:true,maxStack:1});
 }
 export function barrelReward(floor,random){const r=random(),tier=Math.min(2,Math.floor((floor-1)/33));return r<.40?{kind:"food",id:["cooked_shrimp","cooked_trout","cooked_salmon"][tier],amount:1+Math.floor(floor/35)}:r<.70?{kind:"stamina",id:POTIONS[tier],amount:1}:r<.85?{kind:"shard",amount:1+Math.floor(floor/35)}:{kind:"empty",amount:0};}
 export function fishEffects(level){level=Math.max(1,Math.floor(level||1));return {health:2+Math.floor(level/5),stamina:2+Math.floor(level/4)};}
 export function deepContentPrompt(g,o){if(o.type==="deep-mushroom")return "Pick "+(fungusById(o.fungus)?.name??"fungus");if(o.type==="deep-healing-well")return o.used||o.sealed?"Healing well (depleted)":"Drink from healing well";if(o.type==="deep-supply-barrel")return "Open supply barrel";if(o.type==="deep-treasure")return "Open treasure chest";if(o.type==="deep-wood")return "Chop cavewood ("+o.remaining+"/"+o.hardness+")";if(o.type==="deep-fishing")return o.remaining?"Fish in cave pool ("+o.remaining+" left)":"Pool depleted";return "";}
+export function addDeepInventory(g,id,n){if(!g.inventory.add(id,n)){g.notify("Inventory full. Free enough slots and try again.");return false;}return true;}
 export function useDeepContent(g,o){
  const s=g.scene,p=g.player,stats=p.stats;if(o.collected)return false;
- if(o.type==="deep-mushroom"){const id=fungusItemId(o.fungus);if(!collectDungeonLoot(g,id,1))return true;o.collected=true;s.assetRevision++;g.audio.playEffect("pickup");g.notify("Picked "+g.world.items[id].name+" (unsecured).");return true;}
+ if(o.type==="deep-mushroom"){const id=fungusItemId(o.fungus);if(!addDeepInventory(g,id,1))return true;o.collected=true;s.assetRevision++;g.audio.playEffect("pickup");g.notify("Picked "+g.world.items[id].name+" added to inventory.");return true;}
  if(o.type==="deep-healing-well"){
   if(o.used||o.sealed||s.deepCleared||s.enemies.some(e=>e.boss&&e.hp<=0)){g.notify("The healing well is depleted.");return true;}
   if(!s.deepPlan?.boss||s.enemies.some(e=>e.boss&&e.hp>0&&e.alert)){g.notify("Use the healing well before engaging the boss.");return true;}
@@ -30,13 +31,13 @@ export function useDeepContent(g,o){
  }
  if(o.type==="deep-supply-barrel"){
   const r=o.reward;
-  if(r.kind==="food"||r.kind==="stamina"){if(!collectDungeonLoot(g,r.id,r.amount))return true;g.notify("Barrel: "+g.world.items[r.id].name+" ×"+r.amount+" (unsecured).");}
+  if(r.kind==="food"||r.kind==="stamina"){if(!addDeepInventory(g,r.id,r.amount))return true;g.notify("Barrel: "+g.world.items[r.id].name+" ×"+r.amount+" added to inventory.");}
   else if(r.kind==="shard"){if(g.deepRun?.testing)g.notify("Test barrel: "+r.amount+" instant stamina shards (not awarded).");else grantShards(g,r.amount);}
   else g.notify("The barrel is empty.");
   o.collected=true;s.assetRevision++;g.vitals.render(stats);g.audio.playEffect("pickup");return true;
  }
  if(o.type==="deep-treasure"){for(const d of o.loot){if(d.quantity>0&&collectDungeonLoot(g,d.id,d.quantity)){g.notify("Chest: "+g.world.items[d.id].name+" ×"+d.quantity+" (unsecured)");d.quantity=0;}}if(o.loot.every(d=>!d.quantity)){o.collected=true;s.assetRevision++;g.audio.playEffect("pickup");}return true;}
- if(o.type==="deep-wood"){const axe=p.equipment.item("hatchet");if(!axe){g.notify("Equip a hatchet to chop cavewood.");return true;}o.remaining=Math.max(0,o.remaining-Math.max(1,axe.strength??1));p.gatherAnim={start:performance.now()/1000,tool:{...axe,id:p.equipment.get("hatchet")?.id,toolType:"hatchet"}};g.audio.playEffect("mine");if(!o.remaining){if(!collectDungeonLoot(g,"dungeon_wood",o.quantity))return true;o.collected=true;s.assetRevision++;g.gainXp("woodcutting",o.xp);g.skillsHUD.render();g.notify("Cavewood ×"+o.quantity+" added to unsecured loot.");}return true;}
+ if(o.type==="deep-wood"){const axe=p.equipment.item("hatchet");if(!axe){g.notify("Equip a hatchet to chop cavewood.");return true;}o.remaining=Math.max(0,o.remaining-Math.max(1,axe.strength??1));p.gatherAnim={start:performance.now()/1000,tool:{...axe,id:p.equipment.get("hatchet")?.id,toolType:"hatchet"}};g.audio.playEffect("mine");if(!o.remaining){if(!addDeepInventory(g,"dungeon_wood",o.quantity))return true;o.collected=true;s.assetRevision++;g.gainXp("woodcutting",o.xp);g.skillsHUD.render();g.notify("Cavewood ×"+o.quantity+" added to inventory.");}return true;}
  if(o.type==="deep-fishing"){if(!o.remaining){g.notify("There are no fish left in this pool.");return true;}g.life.startDungeonFishing(o);return true;}
  return false;
 }
@@ -54,11 +55,11 @@ export function consumeDeepItem(g,id,index=null){
  if(e.poison){const time=g.combat.time;p.specialStatus??={};const old=p.specialStatus.fungusPoison;p.specialStatus.fungusPoison={until:time+4100,next:Math.min(old?.next??Infinity,time+1000),damage:Math.max(old?.damage??0,e.poison)};}
  g.vitals.render(s);g.audio.playEffect(e.poison?"hurt":"pickup");g.notify("Consumed "+item.name+(e.poison?" · "+e.poison+" poison damage/sec for 4 seconds":" · +"+hp+" HP · +"+sp+" SP"));return true;
 }
-export function eatDungeonFish(g){return consumeDeepItem(g,"dungeon_fish");}
+export function eatDungeonFish(g){const index=g.inventory.slots.findIndex((s,i)=>s?.id==="dungeon_fish"&&g.inventory.isUnlocked(i));return index>=0&&consumeDeepItem(g,"dungeon_fish",index); }
 export function renderDeepSupplies(g){
  const panel=document.getElementById("deep-supply-inventory"),list=document.getElementById("deep-supply-list"),fish=document.getElementById("deep-eat-fish");
- const entries=g.scene?.deepMineFloor?(g.dungeonLoot??[]).filter(d=>d.quantity>0&&consumableEffects(g,d.id)):[];
- if(panel)panel.hidden=!entries.length;if(fish){const n=entries.find(d=>d.id==="dungeon_fish")?.quantity??0;fish.hidden=!n;if(n)fish.textContent="Eat dungeon fish ("+n+")";}
+ const entries=[]; // Supplies now use the ordinary inventory, not a second loot UI.
+ if(panel)panel.hidden=!entries.length;if(fish){const n=g.scene?.deepMineFloor?g.inventory.count("dungeon_fish"):0;fish.hidden=!n;if(n)fish.textContent="Eat dungeon fish ("+n+")";}
  if(!list)return;const key=JSON.stringify(entries.map(d=>[d.id,d.quantity]));if(list.dataset.stamp===key)return;list.dataset.stamp=key;
  const active=document.activeElement?.dataset?.deepConsume;list.replaceChildren();
  for(const d of entries){const item=g.world.items[d.id],e=consumableEffects(g,d.id),b=document.createElement("button");b.type="button";b.className="inventory-close";b.dataset.deepConsume=d.id;b.textContent=(item.icon??"")+" "+item.name+" ×"+d.quantity+" · "+(e.poison?"Poison "+e.poison+"/sec":[e.health?"+"+e.health+" HP":"",e.stamina?"+"+e.stamina+" SP":""].filter(Boolean).join(" / "));b.onclick=()=>{consumeDeepItem(g,d.id);renderDeepSupplies(g);};list.append(b);if(active===d.id)b.focus();}
