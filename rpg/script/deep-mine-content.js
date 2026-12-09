@@ -1,3 +1,4 @@
+import {fishHealing} from "./food-catalog.js";
 import {fungusById,fungusItemId,fungusItemDefinitions} from "./deep-mine-fungi.js";
 // Deep Mine supplies and gathering. All per-floor objects are transient.
 import {collectDungeonLoot} from "./fisher-quest.js";
@@ -17,7 +18,7 @@ export function registerDeepConsumables(items){
  if(items.dungeon_fish)Object.assign(items.dungeon_fish,{category:"Food",deepConsumable:true,maxStack:1});
 }
 export function barrelReward(floor,random){const r=random(),tier=Math.min(2,Math.floor((floor-1)/33));return r<.40?{kind:"food",id:["cooked_shrimp","cooked_trout","cooked_salmon"][tier],amount:1+Math.floor(floor/35)}:r<.70?{kind:"stamina",id:POTIONS[tier],amount:1}:r<.85?{kind:"shard",amount:1+Math.floor(floor/35)}:{kind:"empty",amount:0};}
-export function fishEffects(level){level=Math.max(1,Math.floor(level||1));return {health:2+Math.floor(level/5),stamina:2+Math.floor(level/4)};}
+export function fishEffects(level){level=Math.max(1,Math.floor(level||1));return {health:fishHealing(level),stamina:2+Math.floor(level/4)};}
 export function deepContentPrompt(g,o){if(o.type==="deep-mushroom")return "Pick "+(fungusById(o.fungus)?.name??"fungus");if(o.type==="deep-healing-well")return o.used||o.sealed?"Healing well (depleted)":"Drink from healing well";if(o.type==="deep-supply-barrel")return o.opened?"Empty supply barrel":"Open supply barrel";if(o.type==="deep-treasure")return "Open treasure chest";if(o.type==="deep-wood")return "Chop cavewood ("+o.remaining+"/"+o.hardness+")";if(o.type==="deep-fishing")return o.remaining?"Fish in cave pool ("+o.remaining+" left)":"Pool depleted";return "";}
 export function addDeepInventory(g,id,n){if(!g.inventory.add(id,n)){g.notify("Inventory full. Free enough slots and try again.");return false;}return true;}
 export function useDeepContent(g,o){
