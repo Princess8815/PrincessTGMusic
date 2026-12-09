@@ -1,7 +1,7 @@
 import {syncTestFlight,moveTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
 import {beginClimb,tickClimb,climbNearby,cancelClimb,isClimbPortal} from "./ladder-motion.js";
-import {nearbyOpening,toggleOpening,closedBarrier,opening as isLandscapeOpening,landscapeAt} from "./landscape-assets.js";
+import {nearbyOpening,toggleOpening,closedBarrier} from "./landscape-assets.js";
 import {WorldDeveloper} from "./world-developer.js";
 import {prepareWorldAssets,applyAssetEdit,readWorldLayout} from "./world-assets.js";
 import {requestJump,JUMP_COST,WATER_MESSAGE,resetJump} from "./player-motion.js";
@@ -225,7 +225,7 @@ export class VillageGame {
       finally{this.leaving=false;exit.disabled=false;}
     }
     this.saveOptions.hidden=true;
-    if(this.doorTravel){this.doorTravel.portal.open=false;this.doorTravel=null;}if(this.doorClosing){this.doorClosing.portal.open=false;this.doorClosing=null;}for(const o of this.autoLandscapeDoors?.keys()??[])o.open=false;this.autoLandscapeDoors?.clear();this.active=false;this.audio.updateSoundscape(null,null,null,false,false);this.desktopMouse.cursorMode=false;this.desktopMouse.release();this.desktopMouse.syncCursor();this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
+    for(const o of this.manualTravelDoors?.keys()??[])o.open=false;this.manualTravelDoors?.clear();if(this.doorTravel){this.doorTravel.portal.open=false;this.doorTravel=null;}if(this.doorClosing){this.doorClosing.portal.open=false;this.doorClosing=null;}for(const o of this.autoLandscapeDoors?.keys()??[])o.open=false;this.autoLandscapeDoors?.clear();this.active=false;this.audio.updateSoundscape(null,null,null,false,false);this.desktopMouse.cursorMode=false;this.desktopMouse.release();this.desktopMouse.syncCursor();this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
@@ -359,24 +359,28 @@ export class VillageGame {
   }
   get scene(){const scene=sceneFor(this.world,this.player?.mapId);if(scene?.customMineFloor)scene.assetPlayer=this.player;return scene;}
   doorSound(portal,open){const metal=portal.metal||/iron|steel|metal/i.test(String(portal.material??"")+" "+String(portal.id??""));this.audio.playEffect((metal?"iron-":"")+"door-"+(open?"open":"close"));}
+  openTravelDoor(scene,portal){
+    const now=performance.now(),doors=this.manualTravelDoors??=new Map();
+    if(portal.open){portal.open=false;portal.doorTransitionAt=now;doors.delete(portal);this.doorSound(portal,false);return;}
+    portal.open=true;portal.doorTransitionAt=now;doors.set(portal,{scene,opened:now});
+    this.doorSound(portal,true);
+  }
   animateTravelDoor(scene,portal,travel){
-    if(this.doorTravel)return false;
-    const now=performance.now();portal.open=true;portal.doorTransitionAt=now;this.doorSound(portal,true);this.player.moving=false;
-    this.doorTravel={scene,portal,travel,at:now+400};return true;
+    // A travel request is valid only after the player explicitly opened the door.
+    if(this.doorTravel||!portal.open)return false;
+    const now=performance.now();this.player.moving=false;this.manualTravelDoors?.delete(portal);
+    this.doorTravel={scene,portal,travel,at:Math.max(now, (portal.doorTransitionAt??0)+400)};return true;
   }
   tickLandscapeDoors(scene,moves,now){
     const p=this.player,t=scene.tileSize,x=p.x/t,z=p.y/t,doors=this.autoLandscapeDoors??=new Map();
+    // Walking never opens doors or gates. Only close previously interacted-with ones.
     for(const [o,state] of doors){
       if(state.scene!==scene||!o.open){if(state.scene!==scene&&o.open){o.open=false;o.doorTransitionAt=now;}doors.delete(o);continue;}
       const d=Math.hypot(x-o.x-.5,z-o.y-.5);if(d>1.35&&now-state.opened>450){o.open=false;o.doorTransitionAt=now;this.doorSound(o,false);doors.delete(o);}
     }
-    if(!scene.sharedLandscape?.size||p.testFlight||p.climb||p.mount||p.jumpActive)return;
-    const dx=moves.touchVector?.x??(Number(moves.has("d")||moves.has("arrowright"))-Number(moves.has("a")||moves.has("arrowleft"))),dz=moves.touchVector?.y??(Number(moves.has("s")||moves.has("arrowdown"))-Number(moves.has("w")||moves.has("arrowup")));if(!dx&&!dz)return;
-    for(let j=Math.floor(z)-2;j<=Math.floor(z)+2;j++)for(let i=Math.floor(x)-2;i<=Math.floor(x)+2;i++){
-      const o=landscapeAt(scene,i,j);if(!isLandscapeOpening(o?.id)||o.open||o.memberOnly&&!p.paidMembership)continue;
-      const a=i+.5-x,b=j+.5-z;if(Math.hypot(a,b)>1.35||a*dx+b*dz<=.1)continue;
-      if((o.rotation??0)%2===0?Math.abs(a)>.43||Math.abs(dz)<.1:Math.abs(b)>.43||Math.abs(dx)<.1)continue;
-      o.open=true;o.doorTransitionAt=now;doors.set(o,{scene,opened:now});this.doorSound(o,true);
+    for(const [o,state] of this.manualTravelDoors??[]){
+      if(state.scene!==scene||!o.open){if(o.open){o.open=false;o.doorTransitionAt=now;}this.manualTravelDoors.delete(o);continue;}
+      if(Math.hypot(x-o.x-.5,z-o.y-.5)>2.8&&now-state.opened>500){o.open=false;o.doorTransitionAt=now;this.manualTravelDoors.delete(o);this.doorSound(o,false);}
     }
   }
   tickTravelDoors(now){
@@ -395,7 +399,7 @@ export class VillageGame {
     if(this.doorClosing&&now>=this.doorClosing.at){const {portal,scene}=this.doorClosing;this.doorClosing=null;portal.open=false;portal.doorTransitionAt=now;if(this.scene===scene)this.doorSound(portal,false);}
   }
   walkEstateDoor(scene,oldX,oldY){
-    const p=this.player,portal=walkedEstatePortal(scene,p,oldX,oldY);if(!portal||this.dying||this.dungeonVictoryPending||this.combat.hostile()||!portalMembershipAllowed(this.world,p,portal))return false;
+    const p=this.player,portal=walkedEstatePortal(scene,p,oldX,oldY);if(!portal||!portal.open||this.dying||this.dungeonVictoryPending||this.combat.hostile()||!portalMembershipAllowed(this.world,p,portal))return false;
     const arrival=estatePortalArrival(this.world,scene,portal,canOccupy);if(!arrival){this.notify("The next room doorway is blocked.");return false;}
     return this.animateTravelDoor(scene,portal,()=>{const facing=p.facing;this.workQueue.cancel("");this.combat.stop();const destination=moveThroughPortal(this.world,p,{...portal,arrival});p.facing=facing;this.location.textContent=destination.name;this.notify("Entered "+destination.name+".");});
   }
@@ -419,7 +423,7 @@ export class VillageGame {
       if(portal.target===DUNGEON_ID){openSlimeEntrance(this);return;}
       if(!scene.dungeon&&this.combat.hostile()){this.notify("Escape the monster before entering a building.");return;}
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
-      if(!doorReady&&isTravelDoor(scene,portal,this.world)){this.animateTravelDoor(scene,portal,()=>this.interact(portal,true));return;}
+      if(!doorReady&&isTravelDoor(scene,portal,this.world)){if(forcedPortal){if(portal.open)this.animateTravelDoor(scene,portal,()=>this.interact(portal,true));}else this.openTravelDoor(scene,portal);return;}
       if(portal.roomStair||portal.roomDoor){this.travelRoomStair(portal);return;}
       if(scene.dungeon){exitDungeon(this);return;}
       
@@ -552,7 +556,7 @@ export class VillageGame {
     else if(portal?.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.combat.hostile())this.prompt.hidden=true;else this.prompt.textContent="E · "+slimeBurrowPrompt(this.player);}
     else if(portal&&!portalMembershipAllowed(this.world,this.player,portal))this.prompt.textContent="Members only · Mine";
     else if(portal?.deepGate){this.prompt.textContent="E · Interact";this.prompt.hidden=false;}
-    else if(portal?.estatePortal){this.prompt.textContent="Walk through · "+portal.label;this.prompt.hidden=false;}
+    else if(portal&&isTravelDoor(scene,portal,this.world)){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?(portal.open?"Walk through · "+portal.label:key+" · Open door"):closedMessage(this.buildingHours,portal.target,this.clock.minutes);this.prompt.hidden=false;}
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
