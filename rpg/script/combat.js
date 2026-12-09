@@ -83,7 +83,7 @@ export class Combat{
   if(!attackPathClear(g.scene,p,e,g.canOccupy))return "Attack path is blocked.";
   if(this.time<this.nextAttack)return "Weapon is cooling down.";
   if(profile.ranged){const ammo=p.equipment.get("ammo");if(!ammo)return "Equip arrows first.";if(--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();}
-  this.lastCooldown=profile.cooldown;this.nextAttack=this.time+profile.cooldown;
+  this.lastCooldown=profile.cooldown+(this.attackMode==="auto"?500:0);this.nextAttack=this.time+this.lastCooldown;
   const rolled=rollHit(profile.accuracy,e.def.defense+equipmentBonus(e.def,"equipmentDefense"),profile.maxHit);const special=specialAttackGuard(g,e,rolled,this.time);if(special.blocked){g.notify(special.message);return special.message;}const hit=e.dummy?rolled:Math.min(e.hp,special.hit);
   const guard=mineAttackGuard(g,e,rolled,this.time);if(guard){if(!e.shield)g.notify(guard);return guard;}
   g.audio.playEffect(hit?"hit":"miss");if(hit&&e.hp>hit&&!e.dummy)g.audio.creatureSound(e,"hurt");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={tool:{...p.equipment.item("sword"),id:p.equipment.get("sword")?.id},start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
