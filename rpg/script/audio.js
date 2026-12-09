@@ -20,6 +20,12 @@ export class RpgAudio {
     this.context = null;
     this.musicBus = null;
     this.effectsBus = null;
+    this.ambienceBus = null;
+    this.ambienceVolume = .45;
+    this.soundscape = "village";
+    this.ambienceKind = "none";
+    this.nextAmbient = 0;
+    this.nextCreature = 0;
     this.musicVolume = .55;
     this.effectsVolume = .70;
     this.step = 0;
@@ -30,12 +36,13 @@ export class RpgAudio {
     this.supported = Boolean(AudioContextClass);
   }
 
-  setVolumes(music, effects) {
+  setVolumes(music, effects, ambience = this.ambienceVolume) {
+    this.ambienceVolume = Math.max(0,Math.min(1,ambience));
     this.musicVolume = Math.max(0, Math.min(1, music));
     this.effectsVolume = Math.max(0, Math.min(1, effects));
     if (this.context) {
       const now = this.context.currentTime;
-      for (const [bus, value] of [[this.musicBus,this.musicVolume],[this.effectsBus,this.effectsVolume]]) {
+      for (const [bus, value] of [[this.musicBus,this.musicVolume],[this.effectsBus,this.effectsVolume],[this.ambienceBus,this.ambienceVolume]]) {
         bus.gain.cancelScheduledValues(now);
         bus.gain.setTargetAtTime(value, now, .015);
       }
@@ -51,12 +58,15 @@ export class RpgAudio {
         this.context = new AudioContextClass();
         this.musicBus = this.context.createGain();
         this.effectsBus = this.context.createGain();
+        this.ambienceBus = this.context.createGain();
+        this.ambienceBus.gain.value = this.ambienceVolume;
         this.musicBus.gain.value = this.musicVolume;
         this.effectsBus.gain.value = this.effectsVolume;
         const master = this.context.createGain();
         master.gain.value = .65;
         this.musicBus.connect(master);
         this.effectsBus.connect(master);
+        this.ambienceBus.connect(master);
         master.connect(this.context.destination);
       }
       if (this.context.state === "running") {
@@ -105,6 +115,7 @@ export class RpgAudio {
   schedule() {
     if (this.hidden || this.context?.state !== "running") return;
     const now = this.context.currentTime;
+    this.scheduleAmbience(now);
     // Recover gracefully after throttling rather than playing a burst of missed notes.
     if (this.nextStepTime < now) {
       const missed = Math.floor((now - this.nextStepTime) / STEP_SECONDS) + 1;
@@ -119,6 +130,7 @@ export class RpgAudio {
   }
 
   playMusicStep(step, at) {
+    if(this.soundscape!=="village"){this.adaptiveMusic(step,at);return;}
     const bar = VILLAGE_BARS[Math.floor(step / 8)];
     const slot = step % 8;
     const melody = bar.melody[slot];
@@ -139,6 +151,56 @@ export class RpgAudio {
     }
   }
 
+  // Scene state drives the score and ambience independently of the volume controls.
+  updateSoundscape(scene,player,weather,hostile=false,active=true){
+    const outside=scene?.id==="outside"||scene?.id==="expedition"||scene?.balconyView;
+    const boss=hostile&&scene?.enemies?.some(e=>e.boss&&e.alert&&e.hp>0);
+    const night=weather?.minutes!=null&&(weather.minutes%1440<360||weather.minutes%1440>=1200);
+    const music=!active?"village":boss?"boss":hostile?"combat":scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior";
+    if(this.soundscape!==music){this.soundscape=music;this.step=0;}
+    this.ambienceKind=!active?"none":scene?.dungeon||scene?.customMineFloor?"cave":outside?(/rain|storm/i.test(weather?.condition??"")?"rain":night?"night":"day"):"interior";
+    if(!active||!player||!scene||this.context?.state!=="running")return;
+    const now=this.context.currentTime;if(now<this.nextCreature)return;
+    this.nextCreature=now+1.2+Math.random()*1.8;
+    const near=(scene.enemies??[]).filter(e=>!e.dummy&&e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<scene.tileSize*8);
+    if(near.length){const e=near[Math.floor(Math.random()*near.length)];this.creatureSound(e,"idle",Math.max(.12,1-Math.hypot(e.x-player.x,e.y-player.y)/(scene.tileSize*9)));}
+    else if(outside){const animals=(scene.objects??[]).filter(o=>/cow|chicken|horse/i.test(o.type??"")&&Math.hypot((o.x+.5)*scene.tileSize-player.x,(o.y+.5)*scene.tileSize-player.y)<scene.tileSize*6);if(animals.length)this.creatureSound(animals[0],"idle",.45);}
+  }
+  adaptiveMusic(step,at){
+    const mode=this.soundscape,urgent=mode==="combat"||mode==="boss",dark=mode==="cave"||mode==="boss";
+    const chords=dark?[[38,45,50,53],[34,41,46,50],[36,43,48,51],[33,40,45,48]]:urgent?[[45,52,57,60],[41,48,53,57],[43,50,55,58],[40,47,52,55]]:[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]];
+    const chord=chords[Math.floor(step/8)%4],slot=step%8,bus=this.musicBus;
+    if(slot===0||urgent&&slot===4){this.note(bus,chord[0],at,STEP_SECONDS*3.7,urgent?.14:.065,"sine",.04);for(const n of chord.slice(1))this.note(bus,n,at,STEP_SECONDS*3.8,.035,"sine",.10);}
+    if(urgent||slot%2===0)this.note(bus,chord[1+slot%3]+(urgent?12:0),at,STEP_SECONDS*.85,urgent?.075:.043,"triangle",.025);
+    if(urgent&&slot%2===0)this.woodNoise(at,.09,mode==="boss"?105:190,.9,.07,"lowpass",bus);
+  }
+  scheduleAmbience(now){
+    if(this.ambienceKind==="none"||!this.ambienceVolume||now<this.nextAmbient)return;
+    const at=now+.025,k=this.ambienceKind,bus=this.ambienceBus;
+    this.nextAmbient=now+(k==="rain"?.75:2+Math.random()*2.8);
+    if(k==="cave"){this.woodNoise(at,1.8,170,.8,.11,"lowpass",bus);const n=75+Math.floor(Math.random()*9);this.note(bus,n,at+.25,.36,.035,"sine",.005);}
+    else if(k==="rain")this.woodNoise(at,1.5,1200,.65,.075,"lowpass",bus);
+    else if(k==="interior")this.woodNoise(at,.65,310,.7,.025,"lowpass",bus);
+    else{this.woodNoise(at,2.2,k==="night"?850:570,.7,.065,"bandpass",bus);for(let i=0;i<3;i++)this.note(bus,(k==="night"?87:79)+Math.floor(Math.random()*8),at+.22+i*.14,.10,.025,"sine",.008);}
+  }
+  creatureSound(e,event="idle",volume=1){
+    if(this.hidden||this.context?.state!=="running"||!this.effectsVolume)return;
+    const id=[e.modelId,e.monsterId,e.def?.appearance,e.def?.name,e.type].join(" ").toLowerCase(),at=this.context.currentTime+.005,v=Math.max(.05,Math.min(1,volume))*(event==="idle"?.4:1),boss=e.boss?0.73:1;
+    const noise=(offset,d,f,q,a,type="bandpass")=>this.woodNoise(at+offset,d,f*boss,q,a*v,type);
+    const tone=(n,offset,d,a,w="sine")=>this.note(this.effectsBus,n+(e.boss?-5:0),at+offset,d,a*v,w,.008);
+    if(/bat/.test(id)){for(let i=0;i<3;i++)tone(100-i*3,i*.055,.075,.075);noise(0,.16,3800,1.5,.10);}
+    else if(/rat|mouse|mole/.test(id)){tone(92,0,.12,.12,"triangle");tone(96,.08,.10,.065);noise(0,.11,2300,2,.09);}
+    else if(/spider|beetle|insect/.test(id)){for(let i=0;i<4;i++)noise(i*.045,.04,3100+i*450,2,.14);}
+    else if(/slime/.test(id)){noise(0,.19,460,2.4,.20);tone(46,.02,.24,.12);}
+    else if(/knight|golem|construct|sentinel|guardian|warden/.test(id)){noise(0,.22,2100,3,.17);noise(.06,.13,420,1.2,.20);tone(43,0,.28,.11,"triangle");}
+    else if(/wraith|wisp|spirit|mage|shade|choir/.test(id)){noise(0,.58,950,.9,.13);tone(55,0,.52,.085);tone(61,.14,.42,.05);}
+    else if(/dragon|hydra|leviathan|revenant|brute/.test(id)){noise(0,.7,240,.9,.3,"lowpass");tone(31,0,.64,.13,"triangle");noise(.15,.28,900,1.4,.13);}
+    else if(/cow/.test(id)){tone(45,0,.48,.14,"triangle");tone(43,.22,.40,.08);}
+    else if(/chicken/.test(id)){for(let i=0;i<3;i++)tone(80-i*2,i*.08,.085,.1,"triangle");}
+    else if(/horse/.test(id)){noise(0,.37,680,1,.16);tone(60,0,.25,.10,"triangle");tone(55,.19,.28,.08);}
+    else {noise(0,.28,620,1.3,.19);tone(45,0,.26,.10,"triangle");}
+  }
+
   // Available to future game screens as well as the home menu.
   playEffect(name) {
     if (this.hidden || this.context?.state !== "running" || this.effectsVolume === 0) return;
@@ -153,6 +215,12 @@ export class RpgAudio {
     if(name==="quest-complete"){this.questFanfare();return;}
     if(name==="anvil-strike"){const at=this.context.currentTime+.005;this.woodNoise(at,.055,4300,3,.28,"bandpass");for(const [pitch,length] of [[84,.32],[95,.20],[101,.13]])this.note(this.effectsBus,pitch,at,length,.09,"triangle",.004);return;}
     const atFx=this.context.currentTime+.005;
+    if(name==="door-open"||name==="door-close"||name==="barrel-open"||name==="iron-door-open"||name==="iron-door-close"){
+      const metal=name.startsWith("iron"),close=name.endsWith("close"),f=metal?1750:530;
+      this.woodNoise(atFx,.32,f,2,.23,"bandpass");this.woodNoise(atFx+.07,.26,f*1.7,2.4,.15,"bandpass");
+      this.woodThump(atFx+(close?.25:.035),metal?250:125,.13,close?.32:.16);
+      this.woodNoise(atFx+(close?.28:.31),.05,metal?3800:1900,1.2,.22,"bandpass");return;
+    }
     if(name==="construction-hammer"){const v=.9+Math.random()*.2;this.woodThump(atFx,190*v,.13,.32);this.woodNoise(atFx,.045,2600*v,1.5,.30,"bandpass");this.woodNoise(atFx,.025,5200*v,2,.13,"highpass");return;}
     if(name==="construction-stage"){this.woodThump(atFx,105,.18,.22);[67,72,76].forEach((n,i)=>this.note(this.effectsBus,n,atFx+.05+i*.09,.19,.09,"triangle",.008));return;}
     if(name==="construction-complete"){this.questFanfare();return;}
@@ -207,7 +275,7 @@ export class RpgAudio {
     }
   }
 
-  woodNoise(at, duration, frequency, q, volume, type) {
+  woodNoise(at, duration, frequency, q, volume, type, bus = this.effectsBus) {
     const ctx = this.context;
     const length = Math.ceil(ctx.sampleRate * duration);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
@@ -225,7 +293,7 @@ export class RpgAudio {
     gain.gain.exponentialRampToValueAtTime(.0001, at + duration);
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(this.effectsBus);
+    gain.connect(bus);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
     source.start(at);
   }
