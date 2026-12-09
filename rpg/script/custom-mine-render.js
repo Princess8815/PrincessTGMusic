@@ -60,7 +60,7 @@ export const caveRoofHeight=(x,z)=>4.6+.28*caveNoise(x,z);
 export function caveShellMesh(w,height,x0,z0,x1,z1){
  const mesh=()=>({positions:[],colors:[],uv:[],indices:[]}),walls=mesh(),ceiling=mesh();
  const quad=(data,a,b,c,d,col,flip=false)=>{const n=data.positions.length/3;for(const p of [a,b,c,d]){data.positions.push(...p);data.colors.push(...col);data.uv.push(p[0]*.65+p[1]*.47,p[2]*.65+p[1]*.41);}data.indices.push(...(flip?[n,n+2,n+1,n+1,n+2,n+3]:[n,n+1,n+2,n+1,n+3,n+2]));};
- const open=(x,z)=>!!w.tiles[z]?.[x]&&w.tiles[z][x]!=="#";
+ const open=(x,z)=>!!w.tiles[z]?.[x]&&(w.tiles[z][x]!=="#"||!!w.deepMineFloor&&z===w.deepGateY&&Math.abs(x-12)<=1);
  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){if(!open(x,z))continue;
   const roof=(a,b)=>[a,height(a,b)+caveRoofHeight(a,b),b];
   for(let j=0;j<4;j++)for(let i=0;i<4;i++){const a=x+i/4,b=z+j/4,d=a+.25,e=b+.25,v=.72+.18*caveNoise(a,b);quad(ceiling,roof(a,b),roof(a,e),roof(d,b),roof(d,e),[.25*v,.235*v,.21*v],true);}
