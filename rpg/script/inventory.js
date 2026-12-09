@@ -60,6 +60,12 @@ export class Inventory {
     }
     if(render)this.render();return true;
   }
+  // Consume exactly the chosen slot, then replenish it with the same item from the backpack.
+  consumeSlot(index,id,refill=true){
+    if(!this.isUnlocked(index)||this.slots[index]?.id!==id||this.slots[index].quantity<1)return false;
+    if(--this.slots[index].quantity===0){this.slots[index]=null;if(refill&&index<HOTBAR_SLOTS){const source=this.slots.findIndex((s,i)=>i>=HOTBAR_SLOTS&&i<this.unlockedSlots&&s?.id===id);if(source>=0){this.slots[index]=this.slots[source];this.slots[source]=null;}}}
+    this.render();return true;
+  }
   select(index) {
     if(!this.isUnlocked(index)||index>=HOTBAR_SLOTS)return false;
     this.selected=index;this.inspected=index;this.updateSelection();this.onSelect?.();return true;
@@ -115,7 +121,7 @@ export class Inventory {
       if(item.equipmentSlot){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
       if(slot.id==="bucket")actions.push({label:"Use bucket on cow",action:()=>this.onUse?.(index)});
       if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
-      if(item.heal||item.deepConsumable)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});if(item.heal)actions.push({label:"Assign to quick eat",action:()=>this.onQuickFood?.(slot.id)});
+      if(item.heal||item.restoreStamina||item.deepConsumable||item.consumableCollectible)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});
       actions.push({label:index<HOTBAR_SLOTS?"Move out of hotbar":"Move to hotbar",action:()=>this.moveHotbar(index)});
       this.contextMenu.bind(button,actions);
     }
