@@ -1,3 +1,4 @@
+import {isSonicBat,tickSonicBat,tickSonicEffects,clearSonic} from "./bat-sonic.js";
 import {dungeonDetection,patrolEnemy,navigateEnemy,detectEnemy,bossArena,inBossArena,enemyLeash} from "./enemy-navigation.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
 import {enemySpecial,specialTick,specialAttackGuard,specialAttackMultiplier,specialAttackCooldown,clearSpecials} from "./enemy-specials.js";
@@ -18,12 +19,14 @@ export const STYLES=["attack","strength","defense"];
 export const SLIME={name:"Slime",level:1,maxHealth:5,attack:1,defense:1,maxHit:2,cooldown:2400,respawn:10000};
 export function weaponCooldown(weapon){return Math.max(1,weapon?.attackSpeed??4)*600;}
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-export function combatProfile(player,style){
+export const MELEE_REACH_TILES=3.5;
+export function enemyMeleeSpacing(scene,e){return scene.tileSize*(e.boss?3.05:2.5);}
+export function combatProfile(player,style,tileSize=32){
  const t=combatTotals(player.equipment),weapon=player.equipment.item("sword"),ranged=weapon?.category==="Weapon",level=id=>player.skills[id]?.level??1;
  const accuracy=level("attack")+Math.max(0,ranged?t.rangedAttack:Math.max(t.stabAttack,t.slashAttack,t.crushAttack))/4+(style==="attack"?3:0);
  const maxHit=Math.max(1,Math.floor(1+(level("strength")+(ranged?t.rangedStrength:t.strengthBonus)+(style==="strength"?4:0))/4));
  const defense=level("defense")+Math.max(0,t.crushDefense)/4+(style==="defense"?3:0);
- return {accuracy:accuracy*(1+(player.mount?.attack??0)/100),maxHit:Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))),defense:defense*(1+(player.mount?.defense??0)/100),ranged,range:ranged?192:64,cooldown:weaponCooldown(weapon)};
+ return {accuracy:accuracy*(1+(player.mount?.attack??0)/100),maxHit:Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))),defense:defense*(1+(player.mount?.defense??0)/100),ranged,range:ranged?tileSize*6:tileSize*MELEE_REACH_TILES,cooldown:weaponCooldown(weapon)};
 }
 export function hitChance(accuracy,defense){return clamp((accuracy+2)/(accuracy+defense+4),.1,.95);}
 export function rollHit(accuracy,defense,maxHit,random=Math.random){return random()<hitChance(accuracy,defense)?1+Math.floor(random()*maxHit):0;}
@@ -50,28 +53,28 @@ export class Combat{
  init(){this.stop();this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
  stop(){this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
- clearEncounter(){if(this.game.player)this.game.player.specialStatus={};for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
+ clearEncounter(){if(this.game.player)this.game.player.specialStatus={};for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;clearSonic(scene,e);clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
  targetable(e){const g=this.game;return e?.hp>0&&!e.burrow&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
- nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
+ nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle,g.scene.tileSize);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
  cycleTarget(){
   const g=this.game,p=g.player;if(!p||!p.equipment.item("sword"))return false;
-  const range=combatProfile(p,p.combatStyle).range;
+  const range=combatProfile(p,p.combatStyle,g.scene.tileSize).range;
   const candidates=(g.scene.enemies??[]).filter(e=>this.targetable(e)&&distance(p,e)<=range&&attackPathClear(g.scene,p,e,g.canOccupy)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   if(!candidates.length){g.notify("No reachable targets.");return false;}
   const next=candidates[(candidates.indexOf(this.target)+1)%candidates.length];this.target=next;this.hud.hidden=false;g.workQueue.cancel("");
   if(!next.dummy){if(!next.alert)next.attackAt=this.time+next.def.cooldown;next.alert=true;next.returning=false;next.regenCarry=0;}
   g.notify("Target: "+next.def.name);return true;
  }
- preferredTarget(){const e=this.target,g=this.game,p=g.player;return this.targetable(e)&&distance(e,p)<=combatProfile(p,p.combatStyle).range&&attackPathClear(g.scene,p,e,g.canOccupy)?e:this.nearest();}
+ preferredTarget(){const e=this.target,g=this.game,p=g.player;return this.targetable(e)&&distance(e,p)<=combatProfile(p,p.combatStyle,g.scene.tileSize).range&&attackPathClear(g.scene,p,e,g.canOccupy)?e:this.nearest();}
  engage(enemy=this.preferredTarget()){
   const g=this.game,p=g.player;if(!this.targetable(enemy)){if(this.target&&!this.targetable(this.target))this.stop();return false;}
   if(!p.equipment.item("sword")){g.notify("Equip a weapon first.");return true;}
-  if(this.target!==enemy){if(distance(p,enemy)>combatProfile(p,p.combatStyle).range)return false;g.workQueue.cancel("");this.target=enemy;if(!enemy.dummy){if(!enemy.alert)enemy.attackAt=this.time+enemy.def.cooldown;enemy.alert=true;enemy.regenCarry=0;enemy.returning=false;}this.hud.hidden=false;}
+  if(this.target!==enemy){if(distance(p,enemy)>combatProfile(p,p.combatStyle,g.scene.tileSize).range)return false;g.workQueue.cancel("");this.target=enemy;if(!enemy.dummy){if(!enemy.alert)enemy.attackAt=this.time+enemy.def.cooldown;enemy.alert=true;enemy.regenCarry=0;enemy.returning=false;}this.hud.hidden=false;}
   if(this.manual){const reason=this.tryAttack(enemy);if(reason)g.notify(reason);}
   return true;
  }
  tryAttack(e){
-  const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle);
+  const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle,g.scene.tileSize);
   if(!e||e.hp<=0||!(g.scene.enemies??[]).includes(e))return "No target.";
   if(e.burrow)return "The mole is underground.";
   if(e.jump)return "Enemy is in the air. Dodge the slam.";
@@ -86,12 +89,13 @@ export class Combat{
   g.audio.playEffect(hit?"hit":"miss");if(hit&&e.hp>hit&&!e.dummy)g.audio.creatureSound(e,"hurt");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;p.attackAnim={tool:{...p.equipment.item("sword"),id:p.equipment.get("sword")?.id},start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
-  if(e.hp<=0){clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect("monster-death");g.audio.creatureSound(e,"death");e.respawn=g.scene.dungeon||e.summonedBy?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);dropDeepEnemyClue(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&!g.scene.deepMineFloor&&(g.scene.devRoom?roomDungeonScenes(g.world,g.scene).every(f=>(f.enemies??[]).every(other=>!other.boss||other.hp<=0)):g.scene.enemies.every(other=>!other.boss||other.hp<=0))){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
+  if(e.hp<=0){clearSonic(g.scene,e);clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect("monster-death");g.audio.creatureSound(e,"death");e.respawn=g.scene.dungeon||e.summonedBy?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);dropDeepEnemyClue(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&!g.scene.deepMineFloor&&(g.scene.devRoom?roomDungeonScenes(g.world,g.scene).every(f=>(f.enemies??[]).every(other=>!other.boss||other.hp<=0)):g.scene.enemies.every(other=>!other.boss||other.hp<=0))){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
  }
  tick(dt,canOccupy){
-  const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);
+  const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style,scene.tileSize);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
-  if(miningTick(g,this.time,dt)||specialTick(g,this.time,dt))return;
+  const sonicDamage=(hit,type)=>{const totals=combatTotals(p.equipment),defense=type==="magic"?totals.magicDefense:totals.rangedDefense;const n=Math.max(0,hit-Math.floor(Math.max(0,defense??0)/20));p.stats.health=Math.max(0,p.stats.health-n);const now=performance.now()/1000;p.hitDisplay={hit:n,start:now,damageType:type};p.damageFlash=now+.4;g.audio.playEffect(n?"hurt":"miss");g.notify((type==="magic"?"Sonic Blast":"Sonic Wave")+" · "+n+" "+type+" damage");if(!p.stats.health){this.clearEncounter();g.defeated();return true;}return false;};
+  if(miningTick(g,this.time,dt)||specialTick(g,this.time,dt)||tickSonicEffects(g,this.time,dt,canOccupy,sonicDamage))return;
   const enemies=scene.enemies??[];
   for(const s of [g.world,...Object.values(g.world.interiors??{})])if(s!==scene)for(const e of s.enemies??[])regenerateMonster(e,dt);
   if(this.time>=(this.nextLootPrune??0)){this.nextLootPrune=this.time+1000;for(const s of [g.world,...Object.values(g.world.interiors??{})])pruneLoot(s,this.time);}
@@ -102,19 +106,20 @@ export class Combat{
    if(e.hp<=0){if(!scene.dungeon&&this.time>=e.respawn){e.deathAnim=null;e.hp=e.maxHp;e.regenCarry=0;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;e.nav=null;e.patrolTarget=null;e.patrolAt=0;}continue;}
    if(e.monsterId==="maze_mole"&&moleBurrow(g,e,this.time,canOccupy)){if(this.target===e)this.stop();continue;}
    const arena=bossArena(scene,e),leash=enemyLeash(scene,e,pursuitRange(e));if(scene.id==="outside"&&!e.alert&&!e.returning&&distance(e,p)>scene.tileSize*24)continue;
-   if(e.alert&&!e.jump&&(arena?.authored?!inBossArena(scene,e,p):homeDistance(e,p)>leash)){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;clearSpecials(scene,e);if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
+   if(e.alert&&!e.jump&&(arena?.authored?!inBossArena(scene,e,p):homeDistance(e,p)>leash)){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;clearSonic(scene,e);clearSpecials(scene,e);if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
    if(e.monsterId!=="maze_mole")regenerateMonster(e,dt);
    if(e.returning&&arena&&detectEnemy(scene,e,p,canOccupy,this.time,leash)){e.returning=false;e.alert=true;e.nav=null;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.returning){navigateEnemy(scene,e,{x:e.homeX,y:e.homeY},dt*Math.max(20,e.def.speed),canOccupy,this.time,Math.max(leash,homeDistance(e,e)),2);if(Math.hypot(e.x-e.homeX,e.y-e.homeY)<=3||e.def.speed===0)e.returning=false;continue;}
    if(e.def.aggressive&&!e.alert&&detectEnemy(scene,e,p,canOccupy,this.time,leash)){e.alert=true;e.patrolTarget=null;e.nav=null;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.alert){
-    if(enemySpecial(g,e,this.time)){if(g.dying||g.scene!==scene)return;continue;}
+    const sonic=isSonicBat(e);if(sonic&&tickSonicBat(g,e,this.time,dt,canOccupy,profile,sonicDamage)){if(g.dying||g.scene!==scene)return;continue;}
+    if(!sonic&&enemySpecial(g,e,this.time)){if(g.dying||g.scene!==scene)return;continue;}
     if(scene.id===MINE&&miningSpecial(g,e,this.time)){if(g.dying)return;continue;}
-    if(scene.id!==MINE&&!e.def.specials?.length&&e.monsterId!=="rat_king"&&e.monsterId!=="maze_mole"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
+    if(!sonic&&scene.id!==MINE&&!e.def.specials?.length&&e.monsterId!=="rat_king"&&e.monsterId!=="maze_mole"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
     if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
     if(!this.target&&this.autoInitiate&&this.targetable(e)&&distance(e,p)<=profile.range&&attackPathClear(scene,p,e,canOccupy)&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
-    const d=distance(e,p);if(d>38)navigateEnemy(scene,e,p,dt*Math.max(20,e.def.speed),canOccupy,this.time,leash,38);else if(!attackPathClear(scene,e,p,canOccupy))navigateEnemy(scene,e,p,dt*Math.max(20,e.def.speed),canOccupy,this.time,leash,10);
-    if(distance(e,p)<=48&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){e.attackAt=this.time+e.def.cooldown*specialAttackCooldown(e,this.time);e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=Math.round(damageTaken(profile,style,Math.random,e.def)*specialAttackMultiplier(e,this.time));g.audio.playEffect(hit?"hurt":"miss");g.audio.creatureSound(e,"attack");p.stats.health=Math.max(0,p.stats.health-Math.max(0,hit-horseDamage(g,hit)));const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
+    const d=distance(e,p),stop=enemyMeleeSpacing(scene,e),clear=attackPathClear(scene,e,p,canOccupy);if(d>stop+.5)navigateEnemy(scene,e,p,dt*Math.max(20,e.def.speed),canOccupy,this.time,leash,stop);else if(e.boss&&d<stop-.5&&d>0){const step=Math.min(stop-d,dt*Math.max(20,e.def.speed)),x=e.x+(e.x-p.x)/d*step,y=e.y+(e.y-p.y)/d*step;if((!arena||!arena.authored||inBossArena(scene,e,{x,y}))&&canOccupy(scene,x,y,10)){e.x=x;e.y=y;}}if(d<=stop+.5&&clear)e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);
+    if(!sonic&&distance(e,p)<=stop+scene.tileSize*.35&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){e.attackAt=this.time+e.def.cooldown*specialAttackCooldown(e,this.time);e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=Math.round(damageTaken(profile,style,Math.random,e.def)*specialAttackMultiplier(e,this.time));g.audio.playEffect(hit?"hurt":"miss");g.audio.creatureSound(e,"attack");p.stats.health=Math.max(0,p.stats.health-Math.max(0,hit-horseDamage(g,hit)));const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
    }else patrolEnemy(scene,e,dt,canOccupy,this.time);
   }
   if(this.target&&!this.targetable(this.target))this.stop();
