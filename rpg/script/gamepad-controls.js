@@ -105,8 +105,22 @@ export class GamepadControls{
  }
  confirm(root){const e=this.focus;if(!e||!visible(e))return;const id=e.id,slot=e.dataset.slotIndex,aria=e.getAttribute("aria-label"),index=this.candidates(root).indexOf(e);
   if(e.tagName==="CANVAS"){if(!this.cursor){this.cursor={x:.5,y:.5};this.moveCursor(0,0);}else this.canvasAction("click");return;}
-  if(e.tagName==="SELECT"||e.tagName==="TEXTAREA"||e.tagName==="INPUT"&&!["checkbox","radio","button","submit"].includes(e.type)){e.focus();return;}
+  if(e.tagName==="SELECT"){this.openSelectPicker(e);return;}
+  if(e.tagName==="TEXTAREA"||e.tagName==="INPUT"&&!["checkbox","radio","button","submit"].includes(e.type)){e.focus();return;}
+  if(root.id==="inventory-dialog"&&e.matches(".inventory-slot")&&this.game.inventory.slots[Number(slot)]){e.click();context(e);this.focusFirst(root,true);return;}
   e.click();this.restore(root,id,slot,aria,index);
+ }
+ openSelectPicker(select){
+  if(this.selectPicker?.open)return;
+  const dialog=document.createElement("dialog");dialog.className="game-dialog";dialog.setAttribute("aria-label","Choose "+(select.labels?.[0]?.textContent??"item"));dialog.style.cssText="width:min(580px,92vw);max-height:85dvh;overflow:auto;";
+  const title=document.createElement("h3");title.textContent="Select an item";const list=document.createElement("div"),nav=document.createElement("div");nav.className="recorder-actions";list.style.cssText="display:grid;gap:5px;";
+  const options=Array.from(select.options),pageSize=20;let page=Math.max(0,Math.floor(select.selectedIndex/pageSize));
+  const btn=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
+  const draw=()=>{list.replaceChildren();nav.replaceChildren();const total=Math.max(1,Math.ceil(options.length/pageSize));page=clamp(page,0,total-1);title.textContent="Select an item · "+(page+1)+"/"+total;
+   for(let i=page*pageSize;i<Math.min(options.length,(page+1)*pageSize);i++){const o=options[i],b=btn(o.textContent,()=>{select.selectedIndex=i;select.dispatchEvent(new Event("input",{bubbles:true}));select.dispatchEvent(new Event("change",{bubbles:true}));dialog.close();});b.disabled=o.disabled;b.setAttribute("aria-pressed",String(i===select.selectedIndex));list.append(b);}
+   const previous=btn("Previous page",()=>{page--;draw();this.focusFirst(dialog,true);}),next=btn("Next page",()=>{page++;draw();this.focusFirst(dialog,true);});previous.disabled=page===0;next.disabled=page>=total-1;nav.append(previous,next,btn("Cancel",()=>dialog.close()));
+  };
+  dialog.append(title,list,nav);document.body.append(dialog);this.selectPicker=dialog;dialog.addEventListener("close",()=>{dialog.remove();this.selectPicker=null;this.clearFocus();if(select.isConnected){this.scope=select.closest("dialog");this.setFocus(select);}},{once:true});draw();dialog.showModal();this.scope=null;this.clearFocus();this.focusFirst(dialog,true);
  }
  restore(root,id,slot,aria,index){if(!root.isConnected||root.tagName==="DIALOG"&&!root.open)return;if(this.focus?.isConnected&&visible(this.focus))return;const c=this.candidates(root);this.setFocus(c.find(e=>id&&e.id===id||slot!==undefined&&e.dataset.slotIndex===slot||aria&&e.getAttribute("aria-label")===aria)??c[clamp(index,0,c.length-1)]??c[0]);}
  all(root){const e=this.focus;if(!e||!visible(e))return;const index=this.candidates(root).indexOf(e);
