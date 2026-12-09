@@ -51,6 +51,7 @@ export class GamepadControls{
   this.previous=down;
  }
  update(now,dt,edge,down,x,y,cx,cy){const g=this.game,d=activeDialog();this.status.hidden=!g.active||!!d;const l=this.labels();
+  if(d?.dataset.puzzleComplete||g.player?.deepGateSequence){this.clearFocus();this.help.hidden=true;return;}
   if(d||!g.active){
    const root=d??document.querySelector(".home");if(!root)return;
    if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){const slot=d.querySelector(d.querySelector(".trade-layout")?"#store-controller-help":"#lodestone-controller-help");(slot??d).append(this.help);d.append(this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
