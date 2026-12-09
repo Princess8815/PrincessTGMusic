@@ -114,6 +114,17 @@ export function sliderGraphic(value,n){
  return svg;
 }
 
+export const PUZZLE_SUCCESS_MS=1000;
+export function showPuzzleSuccess(g,d,onDone){
+ if(d.dataset.puzzleComplete)return;
+ d.dataset.puzzleComplete="true";d.classList.add("deep-puzzle-complete");d.replaceChildren();
+ const panel=document.createElement("div");panel.className="deep-puzzle-success";panel.setAttribute("role","status");panel.setAttribute("aria-live","polite");
+ const check=document.createElement("span");check.className="deep-puzzle-check";check.setAttribute("aria-hidden","true");check.textContent="✓";const title=document.createElement("strong");title.textContent="Puzzle complete";panel.append(check,title);d.append(panel);
+ d.addEventListener("cancel",e=>e.preventDefault());g.clearKeys();g.audio?.playEffect("unlock");
+ if(!d.open)d.showModal();
+ // Start the one-second hold after the success indicator is painted.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{if(!d.isConnected||!d.open)return;d.close();onDone();},PUZZLE_SUCCESS_MS)));
+}
 export function openDeepPuzzle(g,state,onSolved,{reset,inventory,clues}={}){
  if(document.querySelector("dialog[open]"))return false;g.clearKeys();
  const d=document.createElement("dialog"),title=document.createElement("h2"),desc=document.createElement("p"),status=document.createElement("p"),board=document.createElement("div"),controls=document.createElement("div");
@@ -121,7 +132,7 @@ export function openDeepPuzzle(g,state,onSolved,{reset,inventory,clues}={}){
  let s=state,focusIndex=0;const button=(label,fn,parent=controls)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.puzzleFocus=String(focusIndex++);b.onclick=()=>{const focus=b.dataset.puzzleFocus;fn();if(d.open){render();d.querySelector('button[data-puzzle-focus="'+focus+'"]')?.focus();}};parent.append(b);return b;};
  const act=(...args)=>actPuzzle(s,...args);
  function render(){focusIndex=0;board.replaceChildren();controls.replaceChildren();board.style.cssText="display:flex;flex-wrap:wrap;gap:8px";status.textContent="Moves: "+s.moves;
- if(s.solved){onSolved(s);d.close();return;}
+ if(s.solved){showPuzzleSuccess(g,d,()=>onSolved(s));return;}
  const grid=n=>{board.style.cssText="display:grid;grid-template-columns:repeat("+n+",minmax(0,1fr));gap:4px;max-width:440px;width:100%;margin-inline:auto";};
  const directions=()=>{const pad=document.createElement("div");pad.className="deep-direction-pad";controls.append(pad);DIRECTION.forEach((label,i)=>{const b=button(label,()=>act("move",s.mirror?[0,2,1,3][i]:i),pad);b.setAttribute("aria-label",["Up","Left","Right","Down"][i]);});};
  if(s.id==="pipes"){
