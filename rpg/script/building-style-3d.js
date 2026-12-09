@@ -130,7 +130,7 @@ export function roomTile(add,kind,t,x,y,z,hash=0){
 // with a thin facing surface, never into a service or exit corridor.
 export function roomDetails(add,kind,w){
  // Homes use actual placed furniture; do not spawn blank wall frames.
- if(!rooms[kind]||!w.tiles||kind==="townhall"||kind==="farmhouse"||w.id==="house")return;
+ if(!rooms[kind]||!w.tiles||kind==="townhall"||kind==="farmhouse"||kind==="coop"||kind==="barn"||kind==="stable"||w.id==="house")return;
  const [wall,trim]=rooms[kind],width=w.width??w.tiles[0].length;
  for(let x=1;x<width-1;x++){
   if(w.tiles[0]?.[x]!=="#"||x%2===0)continue;
