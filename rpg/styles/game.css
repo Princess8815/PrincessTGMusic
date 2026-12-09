@@ -359,3 +359,10 @@ body.in-game { overflow:hidden; }
 .boss-cinematic :is(.game-hud,.rpg-map-rail,.game-bottom,#rpg-camera-crosshair,#rpg-resume-camera,.mobile-action-controls,.rpg-touch-stick){visibility:hidden!important;pointer-events:none!important}
 .boss-cinematic #rpg-boss-hud{top:clamp(32px,8vh,80px)}
 @media(max-width:800px){#rpg-boss-hud{width:min(48vw,400px);top:7px;padding:5px 7px}.boss-hud-title{flex-wrap:wrap;margin-bottom:3px}.boss-hud-track{height:9px}.boss-cinematic #rpg-boss-hud{width:76vw}}
+
+/* A deliberate, readable success beat before the gate sequence begins. */
+dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;padding:24px;overflow:hidden;text-align:center}
+.deep-puzzle-success{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:155px;color:#a6f4bc}
+.deep-puzzle-check{display:grid;place-items:center;width:88px;height:88px;border:3px solid #64de8b;border-radius:50%;background:#1d5135;color:#9cf5b4;font:700 64px/1 system-ui;box-shadow:0 0 26px #58d58b30}
+.deep-puzzle-success strong{font:700 1.15rem system-ui;color:#daf9e2}
+.deep-gate-sequence #rpg-resume-camera{visibility:hidden!important;pointer-events:none!important}
