@@ -7,7 +7,7 @@ const gateRenderCache=new WeakMap();
 export function renderTiles(w){
  if(!w.deepMineFloor||!w.tiles)return w.tiles;
  const old=gateRenderCache.get(w);
- const row=w.deepGateY,tiles=[...w.tiles];if(tiles[row])tiles[row]=tiles[row].slice(0,11)+":::"+tiles[row].slice(14);
+ const tiles=[...w.tiles];for(const row of [w.deepGateY,w.deepArena?.exitGateY])if(Number.isInteger(row)&&tiles[row])tiles[row]=tiles[row].slice(0,11)+":::"+tiles[row].slice(14);
  const stable=old?.tiles?.length===tiles.length&&old.tiles.every((v,i)=>v===tiles[i])?old.tiles:tiles;
  gateRenderCache.set(w,{source:w.tiles,tiles:stable});return stable;
 }
