@@ -21,6 +21,7 @@ export class MobileControls{
   this.actions=document.querySelector(".game-actions");this.menu=document.getElementById("mobile-menu-toggle");
   this.inputKind=this.touch?"touch":"keyboard";
   this.menu.onclick=()=>this.setMenu(!this.menuOpen);
+  for(const id of ["rpg-fullscreen","rpg-fullscreen-options"])document.getElementById(id)?.addEventListener("click",()=>void this.toggleFullscreen());
   this.actions.addEventListener("click",e=>{if(e.target.closest("button"))this.setMenu(false);},true);
   document.addEventListener("pointerdown",e=>{if(!e.isTrusted)return;this.setInput(this.isTouch(e)?"touch":"keyboard");if(this.menuOpen&&!this.actions.contains(e.target)&&!this.menu.contains(e.target))this.setMenu(false);},true);
   document.addEventListener("pointermove",e=>{if(e.isTrusted&&e.pointerType==="mouse"&&(Math.abs(e.movementX??0)+Math.abs(e.movementY??0)>2))this.setInput("keyboard");},true);
@@ -52,7 +53,7 @@ export class MobileControls{
   for(const event of ["pointerup","pointercancel","lostpointercapture"])game.canvas.addEventListener(event,e=>this.end(e));
   game.canvas.addEventListener("contextmenu",e=>{if(this.touch&&!game.developer?.active)e.preventDefault();});
   this.media.addEventListener?.("change",()=>this.sync());this.orientation.addEventListener?.("change",()=>{this.stop();this.sync();});
-  window.addEventListener("resize",()=>this.sync());document.addEventListener("fullscreenchange",()=>this.sync());
+  window.addEventListener("resize",()=>this.sync());document.addEventListener("fullscreenchange",()=>{this.game.clearKeys();this.syncFullscreen();this.sync();});
   window.addEventListener("blur",()=>this.stop());document.addEventListener("visibilitychange",()=>{this.stop();game.lastTime=performance.now();});this.sync();
  }
  get touch(){return this.media.matches||this.hasTouched||((navigator.maxTouchPoints??0)>0&&!matchMedia("(any-pointer: fine)").matches);}
@@ -60,7 +61,7 @@ export class MobileControls{
  // and orientation APIs are not reasons to block access.
  get blocked(){return false;}
  get menuOpen(){return this.menu.getAttribute("aria-expanded")==="true";}
- setInput(kind){if(this.inputKind===kind&&this.menu.dataset.input===kind)return;this.inputKind=kind;if(kind==="keyboard"||kind==="touch"){const pad=this.game.gamepad;if(pad?.active){pad.active=false;pad.keys.clear();pad.clearFocus();pad.help.hidden=true;pad.status.hidden=true;document.body.classList.remove("rpg-controller-active");}}this.menu.dataset.input=kind;this.menu.textContent=kind==="touch"?"Menu":kind==="xbox"?"Menu (☰)":kind==="playstation"?"Menu (Options)":"Menu (Tab)";this.syncGameplay();}
+ setInput(kind){if(this.inputKind===kind&&this.menu.dataset.input===kind)return;this.inputKind=kind;if(kind==="keyboard"||kind==="touch"){const pad=this.game.gamepad;if(pad?.active){pad.active=false;pad.keys.clear();pad.clearFocus();pad.help.hidden=true;pad.status.hidden=true;document.body.classList.remove("rpg-controller-active");}}this.menu.dataset.input=kind;this.menu.textContent=kind==="touch"?"Menu":kind==="xbox"?"Menu (☰)":kind==="playstation"?"Menu (Options)":"Menu (Tab)";this.syncFullscreen();this.syncGameplay();}
  isTouch(e){return e.pointerType==="touch"||e.pointerType==="pen";}
  enabled(){const g=this.game;return g.active&&g.world&&g.loading.hidden&&!g.paused()&&!this.menuOpen&&!g.developer?.active&&!g.developer?.busy;}
  setMenu(open){if(open&&!this.game.active||open===this.menuOpen)return;this.menu.setAttribute("aria-expanded",String(open));this.actions.hidden=!open;this.actions.classList.toggle("mobile-open",open);if(open){this.game.clearKeys();this.game.desktopMouse?.release();if(this.inputKind==="keyboard")this.actions.querySelector("button:not([hidden]):not(:disabled)")?.focus({preventScroll:true});}else this.game.canvas.focus({preventScroll:true});}
@@ -75,6 +76,13 @@ export class MobileControls{
   g.screen.classList.toggle("touch-gameplay",visible);
   g.screen.classList.toggle("touch-classic",!g.renderer.cameraAvailable);
   if(!visible||g.paused()||this.menuOpen){if(this.pointers.move||this.pointers.look||this.sprint||this.keys.size)this.stop();}else if(!g.renderer.cameraAvailable&&this.pointers.look)this.release("look");
+ }
+ syncFullscreen(){const full=!!document.fullscreenElement;for(const id of ["rpg-fullscreen","rpg-fullscreen-options"]){const b=document.getElementById(id);if(!b)continue;b.textContent=(full?"Exit fullscreen":"Fullscreen")+(this.inputKind==="keyboard"?" (F10)":"");b.setAttribute("aria-pressed",String(full));}}
+ async toggleFullscreen(){
+  const g=this.game,wasCaptured=!!g.desktopMouse?.locked;g.clearKeys();
+  try{if(document.fullscreenElement){await document.exitFullscreen();this.ownsFullscreen=false;}else if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();this.ownsFullscreen=true;}else throw Error("Fullscreen is not supported by this browser.");}
+  catch(error){if(g.active)g.notify("Fullscreen unavailable: "+String(error.message??error),true);else document.getElementById("rpg-camera-status").textContent="Fullscreen is unavailable in this browser.";}
+  finally{this.syncFullscreen();this.sync();if(g.active&&!g.paused()){g.canvas.focus({preventScroll:true});if(wasCaptured&&!g.desktopMouse.locked)g.desktopMouse.capture();}}
  }
  async requestLandscape(){
   if(!this.touch)return;
