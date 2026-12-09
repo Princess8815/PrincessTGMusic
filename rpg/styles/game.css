@@ -345,3 +345,17 @@ body.in-game { overflow:hidden; }
 #rpg-test-stamina-controls:not([hidden]){display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.5rem 0}#rpg-test-stamina-controls label{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}#rpg-test-stamina-max{width:8rem;max-width:100%;color:inherit;background:#183b3e;border:1px solid #72968b;border-radius:5px;padding:.4rem}#rpg-test-stamina-controls small{flex-basis:100%;color:#c9d7c5}
 
 #deep-supply-inventory:not([hidden]){padding:.5rem;border:1px solid #759a8a;border-radius:8px;margin:.5rem 0}#deep-supply-list{display:flex;flex-wrap:wrap;gap:.35rem}#deep-supply-list button{white-space:normal;text-align:left}
+
+/* Dedicated encounter bar remains visible whether or not the boss is targeted. */
+#rpg-boss-hud{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(44vw,650px);z-index:31;pointer-events:none;padding:8px 12px 10px;border:1px solid #c5a46f;border-radius:8px;background:linear-gradient(#20171eea,#100e15ed);color:#fff1d8;box-shadow:0 5px 20px #0008;font-family:system-ui}
+#rpg-boss-hud[hidden],#rpg-boss-cinematic[hidden]{display:none!important}
+.boss-hud-title{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+#rpg-boss-name{font-size:clamp(.75rem,1.4vw,1.05rem);line-height:1.12}
+#rpg-boss-hp{font-size:clamp(.59rem,1.1vw,.8rem);white-space:nowrap;font-variant-numeric:tabular-nums}
+.boss-hud-track{height:13px;background:#30151d;border:1px solid #a77e58;border-radius:3px;overflow:hidden}
+#rpg-boss-fill{height:100%;width:100%;background:linear-gradient(#f57a65,#b52a39 55%,#781e2c);transition:width .18s linear}
+#rpg-boss-cinematic{position:absolute;inset:0;z-index:29;pointer-events:none;border-top:clamp(24px,6vh,66px) solid #09070b;border-bottom:clamp(24px,6vh,66px) solid #09070b;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box}
+#rpg-boss-cinematic span{padding:12px 20px;color:#fff0cb;font:600 clamp(.9rem,2.5vw,1.5rem) Georgia,serif;text-shadow:0 2px 5px #000;text-transform:capitalize}
+.boss-cinematic :is(.game-hud,.rpg-map-rail,.game-bottom,#rpg-camera-crosshair,#rpg-resume-camera,.mobile-action-controls,.rpg-touch-stick){visibility:hidden!important;pointer-events:none!important}
+.boss-cinematic #rpg-boss-hud{top:clamp(32px,8vh,80px)}
+@media(max-width:800px){#rpg-boss-hud{width:min(48vw,400px);top:7px;padding:5px 7px}.boss-hud-title{flex-wrap:wrap;margin-bottom:3px}.boss-hud-track{height:9px}.boss-cinematic #rpg-boss-hud{width:76vw}}
