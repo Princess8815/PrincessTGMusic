@@ -298,6 +298,7 @@ export class ThreeWorld{
    else if(o.type==="deep-mushroom"){drawFungus((...args)=>this.add(...args),o.fungus,x,y,z);}
    else if(o.type==="deep-wood"){const h=.75+.10*o.remaining;this.add("cylinder",0x534354,x,y+h*.5,z,.27,h,.27,0,.10);for(const dx of [-1,1]){this.add("branch",0x81718c,x+dx*.16,y+h*.82,z,.15,.50,.16,0,-dx*.65);this.add("rock",0x7ca4aa,x+dx*.24,y+h+.06,z,.23,.29,.22);}this.add("rock",0x99b9b8,x,y+h,z,.30,.24,.30);}
    else if(o.type==="deep-fishing"){
+    if(o.lake){for(let i=0;i<3;i++)this.add("rock-"+(i+1),0x68695e,x-.38+i*.30,y+.045,z-.40,.22,.11,.16,i);continue;}
     // Layered blue-green water, with an irregular natural stone shore.
     this.add("cylinder",0x383b37,x,y+.018,z,1.00,.045,.92);
     this.add("cylinder",0x1d4b50,x,y+.045,z,.94,.026,.85);
