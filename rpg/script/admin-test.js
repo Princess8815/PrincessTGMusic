@@ -81,10 +81,10 @@ export class AdminTestMode{
       if(!await verifyStaff()||!this.canUse(s)||!s.testMode)throw Error("Administrator test access required.");
       await s.pending;
       if(!this.canUse(s)||!s.testMode)throw Error("Test save unavailable.");
-      if(!g.inventory.add(id,n))throw Error("Not enough inventory or currency pouch space.");
-      g.notify("Test item granted: "+g.world.items[id].name+" ×"+n);
+      const amount=Math.min(n,g.inventory.capacityFor(id));if(amount<=0||!g.inventory.add(id,amount))throw Error("Inventory or currency pouch full.");
+      const note=amount<n?" · "+(n-amount)+" excess discarded":"";g.notify("Test item granted: "+g.world.items[id].name+" ×"+amount+note);
       const saved=await s.save();
-      this.status.textContent=saved?"Item granted. Test progress saved.":"Item granted locally; test save failed. Use Save now to retry.";
+      this.status.textContent=saved?"Granted "+amount+note+". Test progress saved.":"Item granted locally; test save failed. Use Save now to retry.";
     }catch(e){this.status.textContent=e.message||"Could not grant item.";}
     finally{this.busy=false;this.refresh();}
   }
