@@ -10,7 +10,7 @@ export const SKILL_DESCRIPTIONS={
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
  fletching:"Make bows, arrows and other ranged supplies through the Craft menu. Higher levels unlock more advanced recipes.",
  fishing:"Equip a fishing rod, approach water and fish by keeping the fish inside the green zone. Fish availability depends on water type, climate, weather, season and time.",
- cooking:"Interact with a lit campfire to cook raw fish. Higher Cooking levels unlock more fish and lower the chance of burning food.",
+ cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
  firemaking:"Use wood or logs with a tinderbox in your inventory on clear outdoor grass. Higher levels unlock additional fuels.",
  farming:"Till soil, plant seeds in season, water crops and harvest when ready. Feed and breed livestock to gain additional Farming XP.",
  construction:"Build farm structures at the sawmill construction bench or expand your house with the Construction Hammer. Materials are consumed during building. Members earn XP; free players can use level 1 construction."
