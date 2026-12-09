@@ -353,7 +353,7 @@ export class ThreeWorld{
   const next=this.sceneCaches.get(w)??this.freshCache();this.sceneCaches.delete(w);
   if(!this.cacheWorld){for(const root of this.cacheRoots(this.readCache()))root.removeFromParent();}
   this.writeCache(next);this.cacheWorld=w;this.scene.add(...this.cacheRoots(next));this.renderer.shadowMap.needsUpdate=true;
-  while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.discardPortalActors(key);}
+  while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.discardPortalActors(key);this.portalWarmed.delete(key);}
  }
  prepareNeighbor(dest,back,p,now,mode,r){
   if(dest===this.cacheWorld)return null;
@@ -367,16 +367,17 @@ export class ThreeWorld{
    const terrainStamp=this.cachedTerrainStamp;this.lastFlying=false;
    this.terrain(dest,Math.floor(x),Math.floor(z),r,terrainStamp,false);this.updateHingedDoors(proxy,now);
    const prepared=this.readCache();this.sceneCaches.set(dest,prepared);return prepared;
-  }finally{this.prewarming=false;this.writeCache(active);while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.discardPortalActors(key);}}
+  }finally{this.prewarming=false;this.writeCache(active);while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.discardPortalActors(key);this.portalWarmed.delete(key);}}
  }
- portalEntities(w,time){
+ portalEntities(w,time,frame,r){
   const T=this.T;let state=this.portalActors.get(w);if(!state){const root=new T.Group(),shadows=new T.Group();root.add(shadows);state={root,shadows,entities:new Map()};this.portalActors.set(w,state);}
   const previous=[this.entities,this.dynamicRoot,this.shadowRoot];[this.entities,this.dynamicRoot,this.shadowRoot]=[state.entities,state.root,state.shadows];
   try{
    for(const e of this.entities.values())e.used=false;
    const place=(g,x,z)=>{g.position.set(x,walkHeight(w,x,z),z);const shadow=g.userData.contactShadow;if(shadow)positionContactShadow(shadow,x,z,(a,b)=>walkHeight(w,a,b),0,g.userData.shadowBoss,g.userData.shadowMounted);};
-   for(const o of w.objects??[]){if(o.collected||o.type!=="npc")continue;const x=o.x+.5,z=o.y+.5,g=this.entity("npc:"+o.id,"axolotl",o,"");place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??false,null,o.npcActivity==="working",1,false,false,o.facing);}
-   for(const e of w.enemies??[]){if(e.hp<=0)continue;const x=e.x/w.tileSize,z=e.y/w.tileSize,g=this.entity("enemy:"+e.id,"enemy",{...e.def,boss:e.boss,modelId:e.modelId},"",e.hp/e.maxHp);place(g,x,z);g.rotation.y=Number.isFinite(e.facingAngle)?Math.PI/2-e.facingAngle:0;this.animateFarmAnimal(g,x,z,time);if(g.userData.deepRig)animateDeepCreature(g.userData.deepRig,e,x,z,time,0);if(g.userData.knightRig)animateKnight(g,e,x,z,time,0);const record=this.entities.get("enemy:"+e.id);if(record?.bar)record.bar.visible=false;}
+   const near=(x,z)=>Math.abs(x-frame.x)<=r+3&&Math.abs(z-frame.z)<=r+3;
+   for(const o of w.objects??[]){if(o.collected||o.type!=="npc"||!near(o.x+.5,o.y+.5))continue;const x=o.x+.5,z=o.y+.5,g=this.entity("npc:"+o.id,"axolotl",o,"");place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??false,null,o.npcActivity==="working",1,false,false,o.facing);}
+   for(const e of w.enemies??[]){if(e.hp<=0||!near(e.x/w.tileSize,e.y/w.tileSize))continue;const x=e.x/w.tileSize,z=e.y/w.tileSize,g=this.entity("enemy:"+e.id,"enemy",{...e.def,boss:e.boss,modelId:e.modelId},"",e.hp/e.maxHp);place(g,x,z);g.rotation.y=Number.isFinite(e.facingAngle)?Math.PI/2-e.facingAngle:0;this.animateFarmAnimal(g,x,z,time);if(g.userData.deepRig)animateDeepCreature(g.userData.deepRig,e,x,z,time,0);if(g.userData.knightRig)animateKnight(g,e,x,z,time,0);const record=this.entities.get("enemy:"+e.id);if(record?.bar)record.bar.visible=false;}
    for(const [id,e] of this.entities)if(!e.used){this.removeEntity(e);this.entities.delete(id);}
    return state.root;
   }finally{[this.entities,this.dynamicRoot,this.shadowRoot]=previous;}
@@ -399,7 +400,7 @@ export class ThreeWorld{
   candidates.sort((a,b)=>(a.o.open?0:1)-(b.o.open?0:1)||a.d-b.d);const next=candidates[0];if(!next)return;
   const {o,f,dest,back,d}=next,state=this.prepareNeighbor(dest,back,p,time,mode,r);if(!state||d>6.5)return;if(!o.open&&(state.terrainPending?.length||this.portalWarmed?.get(dest)===state.sceneryStamp))return;
   const panel=this.doorPanels.find(a=>a.o===o);if(!panel)return;
-  const to=travelDoorFrame(dest,back),link=doorLink(f,to),T=this.T,srcY=panel.d.y,destPanel=state.doorPanels.find(a=>a.o===back),dstY=destPanel?.d.y??this.height(dest,to.x,to.z),dy=srcY-dstY;
+  const to=travelDoorFrame(dest,back),link=doorLink(f,to),T=this.T,srcY=panel.d.y,destPanel=state.doorPanels.find(a=>a.o===back),dstY=destPanel?.d.y??this.height(dest,to.x,to.z),dy=walkHeight(w,f.x,f.z)-walkHeight(dest,to.x,to.z);
   const {cs,sn}=link,pc=this.portalCamera,position=camera.position;
   pc.position.set((position.x-link.x)*cs-(position.z-link.z)*sn,position.y-dy,(position.x-link.x)*sn+(position.z-link.z)*cs);
   pc.quaternion.copy(camera.quaternion).premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-link.angle));pc.projectionMatrix.copy(camera.projectionMatrix);pc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);pc.updateMatrixWorld(true);
@@ -408,14 +409,14 @@ export class ThreeWorld{
   const size=this.renderer.getDrawingBufferSize(new T.Vector2()),scale=this.mobile?.55:.8,tw=Math.max(1,Math.round(size.x*scale)),th=Math.max(1,Math.round(size.y*scale));if(this.portalTarget.width!==tw||this.portalTarget.height!==th)this.portalTarget.setSize(tw,th);
   const outdoor=dest.id==="outside"||dest.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(0x827b6e);this.portalScene.background.copy(sky);this.portalScene.fog.color.copy(sky);this.portalAmbient.intensity=outdoor?.65+day*1.15:1.65;this.portalSun.intensity=outdoor?.18+day*2.1:1.05;
-  const roots=this.cacheRoots(state),actors=this.portalEntities(dest,time);this.portalScene.add(...roots,actors);
-  const previousTarget=this.renderer.getRenderTarget(),previousClips=this.renderer.clippingPlanes,previousShadow=this.renderer.shadowMap.enabled,previousDoorVisible=destPanel?.g.visible;
+  const roots=this.cacheRoots(state),actors=this.portalEntities(dest,time,to,r);this.portalScene.add(...roots,actors);
+  const previousTarget=this.renderer.getRenderTarget(),previousClips=this.renderer.clippingPlanes,previousShadow=this.renderer.shadowMap.enabled,previousDoorVisible=destPanel?.g.visible,previousPlayer=this.surface.player.value.clone(),previousWind=this.surface.wind.value;
   try{
    if(destPanel)destPanel.g.visible=false;
    // Exclude geometry on the viewer's side of the destination threshold.
    const normal=new T.Vector3(to.ix,0,to.iz);this.renderer.clippingPlanes=[new T.Plane().setFromNormalAndCoplanarPoint(normal,new T.Vector3(to.x+to.ix*.015,0,to.z+to.iz*.015))];
-   this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=!!o.open;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
-  }finally{this.renderer.setRenderTarget(previousTarget);this.renderer.clippingPlanes=previousClips;this.renderer.shadowMap.enabled=previousShadow;if(destPanel)destPanel.g.visible=previousDoorVisible;for(const root of roots)root.removeFromParent();actors.removeFromParent();}
+   this.surface.player.value.set(to.x,walkHeight(dest,to.x,to.z)+.65,to.z);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=!!o.open;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
+  }finally{this.surface.player.value.copy(previousPlayer);this.surface.wind.value=previousWind;this.renderer.setRenderTarget(previousTarget);this.renderer.clippingPlanes=previousClips;this.renderer.shadowMap.enabled=previousShadow;if(destPanel)destPanel.g.visible=previousDoorVisible;for(const root of roots)root.removeFromParent();actors.removeFromParent();}
  }
  disposePortalView(){for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
  addHingedDoor(o,d){const g=new this.T.Group(),w=d.width??.82;g.position.set(d.x,d.y,d.z);this.doorRoot.add(g);this.piece(g,"box",d.metal?0x555f64:d.color??0x90623a,w/2,d.h/2,0,w,d.h,.09,0,0,d.metal?"metal":"skin");for(let k=1;k<6;k++)this.piece(g,"box",d.metal?0x353f46:0x654529,k*w/6,d.h/2,.048,.017,d.h*.95,.014);for(const yy of [d.h*.22,d.h*.78])this.piece(g,"box",d.metal?0x899398:0x4c3d2d,w/2,yy,.065,w*.95,.065,.025);for(const side of [-1,1])this.piece(g,"ball",0xd6b574,w*.85,d.h*.51,side*.075,.075,.075,.075,0,0,"metal");this.doorPanels.push({o,d,g});}
