@@ -9,7 +9,10 @@ export function carveArena(grid,a,cx,gateY){if(!a)return;const w=grid[0].length;
  for(const x of [5,w-6])for(const y of [3+(a.inset%2),6])if(Math.abs(x-cx)>3&&grid[y]?.[x]===":")grid[y][x]="#";
 }
 export function drawArenaTile(add,w,x,z,y,t){const a=w.deepArena;if(!a||z<=0||z>=w.deepGateY||t!==":")return;const xx=x+.5,zz=z+.5,edge=x<4||x>w.width-5;
- if((x+z)%4===0)add("box",a.base,xx,y+.009,zz,.82,.012,.82,Math.PI/4);
+ const cx=12.5,cz=6.6,dist=Math.hypot(xx-cx,(zz-cz)*1.25);
+ if(dist<3.5)add("box",dist>2.8?a.accent:a.base,xx,y+.013,zz,.995,.018,.995);
+ if(dist>=3.5&&dist<4.6){add("box",a.base,xx,y+.013,zz,.995,.020,.995);if((x+z)%3===0)add("box",a.accent,xx,y+.026,zz,.22,.012,.22,Math.PI/4);}
+ else if((x+z)%4===0)add("box",a.base,xx,y+.009,zz,.82,.012,.82,Math.PI/4);
  if(!edge||z%2!==0)return;
  const c=a.accent,b=a.base;
  if(a.style==="stalactite"){add("cone",b,xx,y+2.5,zz,.45,1.4,.48,0,Math.PI);add("rock",c,xx,y+.22,zz,.42,.44,.38);}
