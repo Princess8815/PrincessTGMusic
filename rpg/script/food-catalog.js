@@ -1,4 +1,4 @@
-// Stable IDs and deterministic balance for 250 new aquatic species.
+// Stable legacy IDs plus 250 method-specific fish and a new starter species.
 const families=[
  ["Minnow","River","Stream","Pond","Lake"],["Perch","Lake","Pond","River"],["Carp","Pond","Lake","River"],["Dace","River","Stream"],["Goby","Ocean","Stream"],["Smelt","Lake","Ocean"],["Bream","Lake","River"],["Sunfish","Pond","Lake"],["Chub","River","Stream"],["Mullet","Ocean"],["Catfish","Swamp","River","Lake"],["Pike","Lake","River"],["Bass","Lake","Pond","River"],["Herring","Ocean"],["Eel","Swamp","River","Ocean"],["Sardine","Ocean"],["Crappie","Lake","Pond"],["Loach","Stream","Swamp"],["Tench","Pond","Swamp"],["Mackerel","Ocean"],["Char","Lake","Stream"],["Whitefish","Lake","River"],["Flounder","Ocean"],["Gar","Swamp","River"],["Tilapia","Pond","Lake"],["Cod","Ocean"],["Sturgeon","River","Lake"],["Snapper","Ocean"],["Gourami","Swamp","Pond"],["Walleye","Lake","River"],["Barbel","River","Stream"],["Anchovy","Ocean"],["Killifish","Swamp","Pond"],["Swordfish","Ocean"],["Mudskipper","Swamp"],["Koi","Pond","Lake"],["Dorado","River"],["Tuna","Ocean"],["Lamprey","River","Stream"],["Halibut","Ocean"],["Bichir","Swamp","Lake"],["Archerfish","Swamp","River"],["Marlin","Ocean"],["Paddlefish","River","Lake"],["Dragonfish","Ocean","Swamp"],["Moonfin","Lake","Pond"],["Crystalfin","Stream","River"],["Starfin","Ocean","Lake"],["Ghostfin","Swamp","Pond"],["Celestial Koi","Lake","River","Stream","Pond","Ocean","Swamp"]
 ];
@@ -117,7 +117,7 @@ export function cookingQuantity(inventory,d){return Math.min(999,...cookingIngre
 export function registerFoodItems(items){
  items.farm_egg??={name:"Farm Egg",category:"Material",icon:"🥚",maxStack:1,source:"Owned chickens"};
  for(const d of Object.values(EXTRA_FISH)){
-  items[d.raw]={name:"Raw "+d.name,category:"Food",icon:"🐟",maxStack:1,source:"Fishing",sellPrice:d.sellPrice,description:"Fishing level "+d.level+" required."};
+  items[d.raw]={name:"Raw "+d.name,category:"Food",icon:"🐟",maxStack:1,source:"Fishing",sellPrice:d.sellPrice,description:"Fishing Lv "+d.level+" · "+d.method+(d.setup?" · "+d.setup.map(id=>FISH_ADDONS[id]?.name??id).join(" + "):d.method==="fly"?" · Feather":"")};
   items[d.cooked]={name:"Cooked "+d.name,category:"Food",icon:"🍽️",heal:d.heal,maxStack:1,source:"Cooking",sellPrice:d.sellPrice+3,description:"Cooking level "+d.cookLevel+" required."};
  }
  items.bucket_of_seawater={name:"Bucket of Seawater",category:"Supply",icon:"🪣",maxStack:1,source:"Ocean shore / fishing dock",description:"Evaporate at a campfire to obtain sea salt and recover the bucket."};
