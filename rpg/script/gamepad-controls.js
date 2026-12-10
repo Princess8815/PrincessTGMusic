@@ -44,7 +44,7 @@ export class GamepadControls{
  activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Cross jump · Circle inventory / dismount · L3 sprint · D-pad ↑ hotbar / ↓ XP / → food":"Xbox controller · RT interact · LT use · A jump · B inventory / dismount · L3 sprint · D-pad ↑ hotbar / ↓ XP / → food";this.status.hidden=!this.game.active;this.game.mobile?.setInput(this.ps?"playstation":"xbox");}
  labels(){return this.ps?{a:"Cross",b:"Circle",x:"Square",y:"Triangle",lb:"L1",rb:"R1",lt:"L2",rt:"R2"}:{a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"};}
  clearFocus(){this.focus?.classList.remove("rpg-pad-focus");this.focus=null;this.focusKey=null;this.contextKey=null;this.cursor=null;this.cursorEl.hidden=true;}
- releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}}
+ releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}if(this.game.life)this.game.life.netPad={x:0,y:0};}
  poll(now){requestAnimationFrame(t=>this.poll(t));const dt=Math.min(.05,Math.max(0,(now-this.last)/1000));this.last=now;const pad=this.detect();
   if(!pad){if(this.index!==null)this.disconnect();return;}
   if(this.index!==pad.index){this.index=pad.index;this.previous=[];this.neutral=false;}
@@ -62,7 +62,7 @@ export class GamepadControls{
   if(d||!g.active){
    const root=d??document.querySelector(".home");if(!root)return;
    if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){const slot=d.querySelector(d.querySelector(".trade-layout")?"#store-controller-help":"#lodestone-controller-help");(slot??d).append(this.help);d.append(this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
-   if(d?.id==="fishing-dialog"){if(x){this.fishingKey=x<0?"ArrowLeft":"ArrowRight";g.life.keys.add(this.fishingKey);}if(edge(0)||edge(7))g.life.strike?.();if(edge(1))closeDialog(d);return;}
+   if(d?.id==="fishing-dialog"){if(g.life.method==="net"){g.life.netPad={x,y};if(edge(1))closeDialog(d);return;}if(x){this.fishingKey=x<0?"ArrowLeft":"ArrowRight";g.life.keys.add(this.fishingKey);}if(edge(0)||edge(7))g.life.strike?.();if(edge(1))closeDialog(d);return;}
    if(edge(1)){const contextMenu=this.contextRoot(root);if(contextMenu){const key=this.contextKey??this.focusKey;const owner=this.game.inventory?.contextMenu;if(owner?.menu===contextMenu)owner.close(true);else {contextMenu.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));}this.focusKey=key;this.contextKey=null;this.focusFirst(root);return;}if(this.focus?.tagName==="CANVAS"&&this.cursor){this.cursor=null;this.cursorEl.hidden=true;this.focus.classList.remove("rpg-pad-focus");this.focus=null;this.focusFirst(root,true);return;}if(d){closeDialog(d);this.clearFocus();}return;}
    if(d&&edge(9)){if(closeDialog(d)&&g.active)g.mobile.setMenu(true);return;}
    if(d&&edge(8)&&tabPanel(d)){if(d.id==="map-dialog")closeDialog(d);else this.openPanel("map-dialog");return;}
