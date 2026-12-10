@@ -1,12 +1,12 @@
 export const REGEN_SECONDS=15, EAT_SECONDS=2;
 export function eatFood(game,index){
  const slot=game.inventory.slots[index],item=slot&&game.world.items[slot.id],p=game.player;
- if(!game.inventory.isUnlocked(index)||!Number.isInteger(item?.heal)||item.heal<=0)return {ok:false,reason:"Select a food item."};
- if(p.stats.health>=p.stats.maxHealth)return {ok:false,reason:"Health is already full."};
+ if(!game.inventory.isUnlocked(index)||!item||!(item.heal>0||item.restoreStamina>0))return {ok:false,reason:"Select a food item."};
+ const healed=Math.max(0,Math.min(item.heal??0,p.stats.maxHealth-p.stats.health)),restored=Math.max(0,Math.min(item.restoreStamina??0,p.stats.maxStamina-p.stats.stamina));if(!healed&&!restored)return {ok:false,reason:"The relevant stats are already full."};
  if((game.eatCooldown??0)>0)return {ok:false,reason:"Wait before eating again."};
- if(!game.inventory.exchange([{id:slot.id,quantity:1}],[]))return {ok:false,reason:"Food unavailable."};
- const healed=Math.min(item.heal,p.stats.maxHealth-p.stats.health);p.stats.health+=healed;game.eatCooldown=EAT_SECONDS;game.regenElapsed=0;
- return {ok:true,healed,name:item.name};
+ if(!game.inventory.consumeSlot(index,slot.id))return {ok:false,reason:"Food unavailable."};
+ p.stats.health+=healed;p.stats.stamina+=restored;game.eatCooldown=EAT_SECONDS;game.regenElapsed=0;
+ return {ok:true,healed,restored,name:item.name};
 }
 export function regenHealth(game,dt){
  game.eatCooldown=Math.max(0,(game.eatCooldown??0)-dt);

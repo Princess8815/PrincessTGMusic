@@ -8,6 +8,7 @@ const motionInput = document.getElementById("motion-setting");
 const lightingInput = document.getElementById("lighting-setting");
 const musicInput = document.getElementById("music-volume");
 const soundInput = document.getElementById("sound-volume");
+const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
@@ -20,7 +21,7 @@ function volume(value, fallback) {
 function loadSettings() {
   const defaults = {
     motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    lighting: "day", musicVolume: 55, soundVolume: 70
+    lighting: "day", musicVolume: 55, soundVolume: 70, ambienceVolume: 45
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -28,7 +29,7 @@ function loadSettings() {
       motion: typeof saved.motion === "boolean" ? saved.motion : defaults.motion,
       lighting: saved.lighting === "evening" ? "evening" : "day",
       musicVolume: volume(saved.musicVolume, defaults.musicVolume),
-      soundVolume: volume(saved.soundVolume, defaults.soundVolume)
+      soundVolume: volume(saved.soundVolume, defaults.soundVolume), ambienceVolume: volume(saved.ambienceVolume, defaults.ambienceVolume)
     };
   } catch { return defaults; }
 }
@@ -43,13 +44,15 @@ function applySettings(settings) {
   soundInput.value = settings.soundVolume;
   document.getElementById("music-volume-value").textContent = settings.musicVolume + "%";
   document.getElementById("sound-volume-value").textContent = settings.soundVolume + "%";
-  audio.setVolumes(settings.musicVolume / 100, settings.soundVolume / 100);
+  ambienceInput.value=settings.ambienceVolume;
+  document.getElementById("ambience-volume-value").textContent=settings.ambienceVolume+"%";
+  audio.setVolumes(settings.musicVolume / 100, settings.soundVolume / 100,settings.ambienceVolume/100);
 }
 
 function saveSettings() {
   const settings = {
     motion: motionInput.checked, lighting: lightingInput.value,
-    musicVolume: Number(musicInput.value), soundVolume: Number(soundInput.value)
+    musicVolume: Number(musicInput.value), soundVolume: Number(soundInput.value), ambienceVolume: Number(ambienceInput.value)
   };
   applySettings(settings);
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
@@ -112,7 +115,7 @@ document.getElementById("game-options").addEventListener("click", () => {
 document.getElementById("options-dialog").addEventListener("close", () => {
   if (game.active) game.canvas.focus();
 });
-document.getElementById("exit-game").addEventListener("click", () => game.leave());
+document.getElementById("exit-game").addEventListener("click", () => {audio.updateSoundscape(null,null,null,false,false);game.leave();});
 document.getElementById("retry-game").addEventListener("click", () => game.enter());
 document.getElementById("rpg-loading-exit").addEventListener("click",()=>{if(!game.entering)void game.leave();});
 document.getElementById("changelog-button").addEventListener("click", () => openDialog("changelog-dialog"));
@@ -127,6 +130,7 @@ motionInput.addEventListener("change", () => { saveSettings(); audio.playEffect(
 lightingInput.addEventListener("change", () => { saveSettings(); audio.playEffect("select"); });
 musicInput.addEventListener("input", saveSettings);
 soundInput.addEventListener("input", saveSettings);
+ambienceInput.addEventListener("input",saveSettings);
 soundInput.addEventListener("change", () => audio.playEffect("select"));
 document.addEventListener("visibilitychange", () => {
   audio.setHidden(document.hidden);

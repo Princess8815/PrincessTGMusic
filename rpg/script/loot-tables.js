@@ -22,12 +22,13 @@ export function rollLoot(table,player,items,random=Math.random){
 }
 export function pruneLoot(scene,now){scene.objects=scene.objects.filter(o=>!o.monsterLoot||(!o.collected&&o.expiresAt>now));}
 export function dropMonsterLoot(game,enemy,now,random=Math.random){
- if(enemy.dummy)return [];
+ if(enemy.dummy||enemy.summonedBy)return [];
  const scene=game.scene,world=game.world;
  const base=Object.hasOwn(world.lootTables??{},enemy.def.lootTable)?world.lootTables[enemy.def.lootTable]:null;
  // Filter quest rods before rolling so stale admin tables cannot award duplicates or waste a normal roll.
- const table=base&&{...base,entries:base.entries.filter(e=>e.item!=="broken_fishing_rod"&&e.item!=="repaired_fishing_rod")};
+ const table=base&&{...base,entries:base.entries.filter(e=>e.item!=="broken_fishing_rod"&&e.item!=="repaired_fishing_rod"&&world.items[e.item]?.status!=="Legacy equipment")};
  const drops=needsBrokenRod(game,enemy)?[{id:"broken_fishing_rod",quantity:1}]:rollLoot(table,game.player,world.items,random);
+ {const meat=enemy.monsterId==="chicken"?"raw_chicken":enemy.monsterId==="cow"?"raw_beef":null;if(meat&&Object.hasOwn(world.items,meat)&&!drops.some(d=>d.id===meat))drops.push({id:meat,quantity:1});}
  if(scene.dungeon){const placed=[];for(const d of drops){if(isQuestItem(d.id,world.items[d.id])&&((d.id==="broken_fishing_rod"&&game.fisherQuest?.stage!==3)||game.inventory.count(d.id)||(game.dungeonRewards?.[d.id]??0)>0))continue;if(collectDungeonLoot(game,d.id,d.quantity))placed.push(d);}return placed;}
  if(!drops.length)return [];
  pruneLoot(scene,now);const x=enemy.x/scene.tileSize-.5,y=enemy.y/scene.tileSize-.5;

@@ -1,5 +1,6 @@
 // Expanded crop catalogue: 246 additions plus four original crops.
 export const EXTRA_CROPS={
+  "peppercorn":{id:"peppercorn",name:"Peppercorn",icon:"🌿",days:5,level:5,seasons:["Spring","Summer","Autumn"],seedPrice:5,sell:10,xp:32,store:true},
   "oat": {
     "id": "oat",
     "name": "Oat",

@@ -175,7 +175,12 @@
     "color": "#b48258",
     "aggressive": false,
     "aggroRange": 120,
-    "lootTable": "bronze_knight"
+    "lootTable": "bronze_knight",
+    "specials": [
+      "rock_shield",
+      "wide_slash",
+      "piercing_thrust"
+    ]
   },
   "iron_knight": {
     "name": "Iron Knight",
@@ -191,7 +196,12 @@
     "color": "#a2a8a9",
     "aggressive": false,
     "aggroRange": 120,
-    "lootTable": "iron_knight"
+    "lootTable": "iron_knight",
+    "specials": [
+      "rock_shield",
+      "wide_slash",
+      "piercing_thrust"
+    ]
   },
   "steel_knight": {
     "name": "Steel Knight",
@@ -207,7 +217,12 @@
     "color": "#7899ad",
     "aggressive": false,
     "aggroRange": 120,
-    "lootTable": "steel_knight"
+    "lootTable": "steel_knight",
+    "specials": [
+      "rock_shield",
+      "wide_slash",
+      "piercing_thrust"
+    ]
   },
   "maze_mole": {
     "name": "Giant Mole",
@@ -224,5 +239,3965 @@
     "aggressive": true,
     "aggroRange": 180,
     "lootTable": "maze_mole"
+  },
+  "wild_meadow_slime": {
+    "name": "Meadow Slime",
+    "attack": 1,
+    "strength": 1,
+    "defense": 1,
+    "maxHealth": 15,
+    "maxHit": 1,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "rockfall"
+    ]
+  },
+  "wild_moss_slime": {
+    "name": "Moss Slime",
+    "attack": 9,
+    "strength": 9,
+    "defense": 9,
+    "maxHealth": 55,
+    "maxHit": 4,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "quake"
+    ]
+  },
+  "wild_ember_slime": {
+    "name": "Ember Slime",
+    "attack": 17,
+    "strength": 17,
+    "defense": 17,
+    "maxHealth": 95,
+    "maxHit": 6,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "stomp",
+      "stamina_siphon"
+    ]
+  },
+  "wild_frost_slime": {
+    "name": "Frost Slime",
+    "attack": 25,
+    "strength": 25,
+    "defense": 25,
+    "maxHealth": 135,
+    "maxHit": 9,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "meteor",
+      "rally"
+    ]
+  },
+  "wild_storm_slime": {
+    "name": "Storm Slime",
+    "attack": 33,
+    "strength": 33,
+    "defense": 33,
+    "maxHealth": 175,
+    "maxHit": 12,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "frost_burst",
+      "berserk"
+    ]
+  },
+  "wild_crystal_slime": {
+    "name": "Crystal Slime",
+    "attack": 41,
+    "strength": 41,
+    "defense": 41,
+    "maxHealth": 215,
+    "maxHit": 14,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "fire_blast",
+      "safe_center"
+    ]
+  },
+  "wild_shadow_slime": {
+    "name": "Shadow Slime",
+    "attack": 49,
+    "strength": 49,
+    "defense": 49,
+    "maxHealth": 255,
+    "maxHit": 17,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "poison_pool",
+      "smoke_screen"
+    ]
+  },
+  "wild_dusk_slime": {
+    "name": "Dusk Slime",
+    "attack": 57,
+    "strength": 57,
+    "defense": 57,
+    "maxHealth": 295,
+    "maxHit": 20,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "lava_pool",
+      "stomp"
+    ]
+  },
+  "wild_abyss_slime": {
+    "name": "Abyss Slime",
+    "attack": 65,
+    "strength": 65,
+    "defense": 65,
+    "maxHealth": 335,
+    "maxHit": 22,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "ice_patch",
+      "lava_pool"
+    ]
+  },
+  "wild_ancient_slime": {
+    "name": "Ancient Slime",
+    "attack": 73,
+    "strength": 73,
+    "defense": 73,
+    "maxHealth": 375,
+    "maxHit": 25,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 34,
+    "appearance": "slime",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "static_field",
+      "hammer_swing"
+    ]
+  },
+  "wild_meadow_beetle": {
+    "name": "Meadow Beetle",
+    "attack": 1,
+    "strength": 1,
+    "defense": 1,
+    "maxHealth": 16,
+    "maxHit": 1,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "quake"
+    ]
+  },
+  "wild_moss_beetle": {
+    "name": "Moss Beetle",
+    "attack": 9,
+    "strength": 9,
+    "defense": 9,
+    "maxHealth": 56,
+    "maxHit": 4,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "stomp"
+    ]
+  },
+  "wild_ember_beetle": {
+    "name": "Ember Beetle",
+    "attack": 17,
+    "strength": 17,
+    "defense": 17,
+    "maxHealth": 96,
+    "maxHit": 6,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "fire_blast",
+      "cripple"
+    ]
+  },
+  "wild_frost_beetle": {
+    "name": "Frost Beetle",
+    "attack": 25,
+    "strength": 25,
+    "defense": 25,
+    "maxHealth": 136,
+    "maxHit": 9,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "poison_pool",
+      "stone_skin"
+    ]
+  },
+  "wild_storm_beetle": {
+    "name": "Storm Beetle",
+    "attack": 33,
+    "strength": 33,
+    "defense": 33,
+    "maxHealth": 176,
+    "maxHit": 12,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "lava_pool",
+      "haste"
+    ]
+  },
+  "wild_crystal_beetle": {
+    "name": "Crystal Beetle",
+    "attack": 41,
+    "strength": 41,
+    "defense": 41,
+    "maxHealth": 216,
+    "maxHit": 14,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "ice_patch",
+      "safe_outer"
+    ]
+  },
+  "wild_shadow_beetle": {
+    "name": "Shadow Beetle",
+    "attack": 49,
+    "strength": 49,
+    "defense": 49,
+    "maxHealth": 256,
+    "maxHit": 17,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "static_field",
+      "execution"
+    ]
+  },
+  "wild_dusk_beetle": {
+    "name": "Dusk Beetle",
+    "attack": 57,
+    "strength": 57,
+    "defense": 57,
+    "maxHealth": 296,
+    "maxHit": 20,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "wide_slash",
+      "meteor"
+    ]
+  },
+  "wild_abyss_beetle": {
+    "name": "Abyss Beetle",
+    "attack": 65,
+    "strength": 65,
+    "defense": 65,
+    "maxHealth": 336,
+    "maxHit": 22,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "piercing_thrust",
+      "ice_patch"
+    ]
+  },
+  "wild_ancient_beetle": {
+    "name": "Ancient Beetle",
+    "attack": 73,
+    "strength": 73,
+    "defense": 73,
+    "maxHealth": 376,
+    "maxHit": 25,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "hammer_swing",
+      "venom_spit"
+    ]
+  },
+  "wild_meadow_wisp": {
+    "name": "Meadow Wisp",
+    "attack": 1,
+    "strength": 1,
+    "defense": 1,
+    "maxHealth": 17,
+    "maxHit": 1,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "stomp"
+    ]
+  },
+  "wild_moss_wisp": {
+    "name": "Moss Wisp",
+    "attack": 9,
+    "strength": 9,
+    "defense": 9,
+    "maxHealth": 57,
+    "maxHit": 4,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "meteor"
+    ]
+  },
+  "wild_ember_wisp": {
+    "name": "Ember Wisp",
+    "attack": 17,
+    "strength": 17,
+    "defense": 17,
+    "maxHealth": 97,
+    "maxHit": 6,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "ice_patch",
+      "deep_wound"
+    ]
+  },
+  "wild_frost_wisp": {
+    "name": "Frost Wisp",
+    "attack": 25,
+    "strength": 25,
+    "defense": 25,
+    "maxHealth": 137,
+    "maxHit": 9,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "static_field",
+      "iron_wall"
+    ]
+  },
+  "wild_storm_wisp": {
+    "name": "Storm Wisp",
+    "attack": 33,
+    "strength": 33,
+    "defense": 33,
+    "maxHealth": 177,
+    "maxHit": 12,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "wide_slash",
+      "summon"
+    ]
+  },
+  "wild_crystal_wisp": {
+    "name": "Crystal Wisp",
+    "attack": 41,
+    "strength": 41,
+    "defense": 41,
+    "maxHealth": 217,
+    "maxHit": 14,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "piercing_thrust",
+      "delayed_mine"
+    ]
+  },
+  "wild_shadow_wisp": {
+    "name": "Shadow Wisp",
+    "attack": 49,
+    "strength": 49,
+    "defense": 49,
+    "maxHealth": 257,
+    "maxHit": 17,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "hammer_swing",
+      "rock_shield"
+    ]
+  },
+  "wild_dusk_wisp": {
+    "name": "Dusk Wisp",
+    "attack": 57,
+    "strength": 57,
+    "defense": 57,
+    "maxHealth": 297,
+    "maxHit": 20,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "venom_spit",
+      "frost_burst"
+    ]
+  },
+  "wild_abyss_wisp": {
+    "name": "Abyss Wisp",
+    "attack": 65,
+    "strength": 65,
+    "defense": 65,
+    "maxHealth": 337,
+    "maxHit": 22,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "fireball",
+      "static_field"
+    ]
+  },
+  "wild_ancient_wisp": {
+    "name": "Ancient Wisp",
+    "attack": 73,
+    "strength": 73,
+    "defense": 73,
+    "maxHealth": 377,
+    "maxHit": 25,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "ice_shard",
+      "fireball"
+    ]
+  },
+  "wild_meadow_rat": {
+    "name": "Meadow Rat",
+    "attack": 1,
+    "strength": 1,
+    "defense": 1,
+    "maxHealth": 18,
+    "maxHit": 1,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "meteor"
+    ]
+  },
+  "wild_moss_rat": {
+    "name": "Moss Rat",
+    "attack": 9,
+    "strength": 9,
+    "defense": 9,
+    "maxHealth": 58,
+    "maxHit": 4,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "frost_burst"
+    ]
+  },
+  "wild_ember_rat": {
+    "name": "Ember Rat",
+    "attack": 17,
+    "strength": 17,
+    "defense": 17,
+    "maxHealth": 98,
+    "maxHit": 6,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "piercing_thrust",
+      "regenerate"
+    ]
+  },
+  "wild_frost_rat": {
+    "name": "Frost Rat",
+    "attack": 25,
+    "strength": 25,
+    "defense": 25,
+    "maxHealth": 138,
+    "maxHit": 9,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "hammer_swing",
+      "reflect"
+    ]
+  },
+  "wild_storm_rat": {
+    "name": "Storm Rat",
+    "attack": 33,
+    "strength": 33,
+    "defense": 33,
+    "maxHealth": 178,
+    "maxHit": 12,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "venom_spit",
+      "pull"
+    ]
+  },
+  "wild_crystal_rat": {
+    "name": "Crystal Rat",
+    "attack": 41,
+    "strength": 41,
+    "defense": 41,
+    "maxHealth": 218,
+    "maxHit": 14,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "fireball",
+      "seeking_orb"
+    ]
+  },
+  "wild_shadow_rat": {
+    "name": "Shadow Rat",
+    "attack": 49,
+    "strength": 49,
+    "defense": 49,
+    "maxHealth": 258,
+    "maxHit": 17,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "ice_shard",
+      "rockfall"
+    ]
+  },
+  "wild_dusk_rat": {
+    "name": "Dusk Rat",
+    "attack": 57,
+    "strength": 57,
+    "defense": 57,
+    "maxHealth": 298,
+    "maxHit": 20,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "arrow_volley",
+      "fire_blast"
+    ]
+  },
+  "wild_abyss_rat": {
+    "name": "Abyss Rat",
+    "attack": 65,
+    "strength": 65,
+    "defense": 65,
+    "maxHealth": 338,
+    "maxHit": 22,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "radial_burst",
+      "wide_slash"
+    ]
+  },
+  "wild_ancient_rat": {
+    "name": "Ancient Rat",
+    "attack": 73,
+    "strength": 73,
+    "defense": 73,
+    "maxHealth": 378,
+    "maxHit": 25,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 58,
+    "appearance": "rat",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "cross_beam",
+      "ice_shard"
+    ]
+  },
+  "wild_meadow_golem": {
+    "name": "Meadow Golem",
+    "attack": 3,
+    "strength": 3,
+    "defense": 3,
+    "maxHealth": 29,
+    "maxHit": 2,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "frost_burst"
+    ]
+  },
+  "wild_moss_golem": {
+    "name": "Moss Golem",
+    "attack": 11,
+    "strength": 11,
+    "defense": 11,
+    "maxHealth": 69,
+    "maxHit": 4,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "fire_blast"
+    ]
+  },
+  "wild_ember_golem": {
+    "name": "Ember Golem",
+    "attack": 19,
+    "strength": 19,
+    "defense": 19,
+    "maxHealth": 109,
+    "maxHit": 7,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "fireball",
+      "greater_heal"
+    ]
+  },
+  "wild_frost_golem": {
+    "name": "Frost Golem",
+    "attack": 27,
+    "strength": 27,
+    "defense": 27,
+    "maxHealth": 149,
+    "maxHit": 10,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "ice_shard",
+      "evade"
+    ]
+  },
+  "wild_storm_golem": {
+    "name": "Storm Golem",
+    "attack": 35,
+    "strength": 35,
+    "defense": 35,
+    "maxHealth": 189,
+    "maxHit": 12,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "arrow_volley",
+      "knockback"
+    ]
+  },
+  "wild_crystal_golem": {
+    "name": "Crystal Golem",
+    "attack": 43,
+    "strength": 43,
+    "defense": 43,
+    "maxHealth": 229,
+    "maxHit": 15,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "radial_burst",
+      "chain_lightning"
+    ]
+  },
+  "wild_shadow_golem": {
+    "name": "Shadow Golem",
+    "attack": 51,
+    "strength": 51,
+    "defense": 51,
+    "maxHealth": 269,
+    "maxHit": 18,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "cross_beam",
+      "quake"
+    ]
+  },
+  "wild_dusk_golem": {
+    "name": "Dusk Golem",
+    "attack": 59,
+    "strength": 59,
+    "defense": 59,
+    "maxHealth": 309,
+    "maxHit": 20,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "shockwave",
+      "poison_pool"
+    ]
+  },
+  "wild_abyss_golem": {
+    "name": "Abyss Golem",
+    "attack": 67,
+    "strength": 67,
+    "defense": 67,
+    "maxHealth": 349,
+    "maxHit": 23,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "charge",
+      "piercing_thrust"
+    ]
+  },
+  "wild_ancient_golem": {
+    "name": "Ancient Golem",
+    "attack": 75,
+    "strength": 75,
+    "defense": 75,
+    "maxHealth": 389,
+    "maxHit": 26,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 66,
+    "appearance": "golem",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "leaping_strike",
+      "arrow_volley"
+    ]
+  },
+  "wild_meadow_knight": {
+    "name": "Meadow Knight",
+    "attack": 3,
+    "strength": 4,
+    "defense": 3,
+    "maxHealth": 30,
+    "maxHit": 2,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "fire_blast"
+    ]
+  },
+  "wild_moss_knight": {
+    "name": "Moss Knight",
+    "attack": 11,
+    "strength": 12,
+    "defense": 11,
+    "maxHealth": 70,
+    "maxHit": 4,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "poison_pool"
+    ]
+  },
+  "wild_ember_knight": {
+    "name": "Ember Knight",
+    "attack": 19,
+    "strength": 20,
+    "defense": 19,
+    "maxHealth": 110,
+    "maxHit": 7,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "radial_burst",
+      "rally"
+    ]
+  },
+  "wild_frost_knight": {
+    "name": "Frost Knight",
+    "attack": 27,
+    "strength": 28,
+    "defense": 27,
+    "maxHealth": 150,
+    "maxHit": 10,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "cross_beam",
+      "berserk"
+    ]
+  },
+  "wild_storm_knight": {
+    "name": "Storm Knight",
+    "attack": 35,
+    "strength": 36,
+    "defense": 35,
+    "maxHealth": 190,
+    "maxHit": 12,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "shockwave",
+      "safe_center"
+    ]
+  },
+  "wild_crystal_knight": {
+    "name": "Crystal Knight",
+    "attack": 43,
+    "strength": 44,
+    "defense": 43,
+    "maxHealth": 230,
+    "maxHit": 15,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "charge",
+      "smoke_screen"
+    ]
+  },
+  "wild_shadow_knight": {
+    "name": "Shadow Knight",
+    "attack": 51,
+    "strength": 52,
+    "defense": 51,
+    "maxHealth": 270,
+    "maxHit": 18,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "leaping_strike",
+      "stomp"
+    ]
+  },
+  "wild_dusk_knight": {
+    "name": "Dusk Knight",
+    "attack": 59,
+    "strength": 60,
+    "defense": 59,
+    "maxHealth": 310,
+    "maxHit": 20,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "backstep",
+      "lava_pool"
+    ]
+  },
+  "wild_abyss_knight": {
+    "name": "Abyss Knight",
+    "attack": 67,
+    "strength": 68,
+    "defense": 67,
+    "maxHealth": 350,
+    "maxHit": 23,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "flank",
+      "hammer_swing"
+    ]
+  },
+  "wild_ancient_knight": {
+    "name": "Ancient Knight",
+    "attack": 75,
+    "strength": 76,
+    "defense": 75,
+    "maxHealth": 390,
+    "maxHit": 26,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 34,
+    "appearance": "knight",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "double_strike",
+      "radial_burst"
+    ]
+  },
+  "wild_meadow_mole": {
+    "name": "Meadow Mole",
+    "attack": 3,
+    "strength": 4,
+    "defense": 2,
+    "maxHealth": 31,
+    "maxHit": 2,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "poison_pool"
+    ]
+  },
+  "wild_moss_mole": {
+    "name": "Moss Mole",
+    "attack": 11,
+    "strength": 12,
+    "defense": 10,
+    "maxHealth": 71,
+    "maxHit": 4,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "lava_pool"
+    ]
+  },
+  "wild_ember_mole": {
+    "name": "Ember Mole",
+    "attack": 19,
+    "strength": 20,
+    "defense": 18,
+    "maxHealth": 111,
+    "maxHit": 7,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "charge",
+      "stone_skin"
+    ]
+  },
+  "wild_frost_mole": {
+    "name": "Frost Mole",
+    "attack": 27,
+    "strength": 28,
+    "defense": 26,
+    "maxHealth": 151,
+    "maxHit": 10,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "leaping_strike",
+      "haste"
+    ]
+  },
+  "wild_storm_mole": {
+    "name": "Storm Mole",
+    "attack": 35,
+    "strength": 36,
+    "defense": 34,
+    "maxHealth": 191,
+    "maxHit": 12,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "backstep",
+      "safe_outer"
+    ]
+  },
+  "wild_crystal_mole": {
+    "name": "Crystal Mole",
+    "attack": 43,
+    "strength": 44,
+    "defense": 42,
+    "maxHealth": 231,
+    "maxHit": 15,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "flank",
+      "execution"
+    ]
+  },
+  "wild_shadow_mole": {
+    "name": "Shadow Mole",
+    "attack": 51,
+    "strength": 52,
+    "defense": 50,
+    "maxHealth": 271,
+    "maxHit": 18,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "double_strike",
+      "meteor"
+    ]
+  },
+  "wild_dusk_mole": {
+    "name": "Dusk Mole",
+    "attack": 59,
+    "strength": 60,
+    "defense": 58,
+    "maxHealth": 311,
+    "maxHit": 20,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "triple_strike",
+      "ice_patch"
+    ]
+  },
+  "wild_abyss_mole": {
+    "name": "Abyss Mole",
+    "attack": 67,
+    "strength": 68,
+    "defense": 66,
+    "maxHealth": 351,
+    "maxHit": 23,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "life_drain",
+      "venom_spit"
+    ]
+  },
+  "wild_ancient_mole": {
+    "name": "Ancient Mole",
+    "attack": 75,
+    "strength": 76,
+    "defense": 74,
+    "maxHealth": 391,
+    "maxHit": 26,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 42,
+    "appearance": "mole",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "stamina_siphon",
+      "cross_beam"
+    ]
+  },
+  "wild_meadow_abyssal": {
+    "name": "Meadow Abyssal",
+    "attack": 3,
+    "strength": 4,
+    "defense": 2,
+    "maxHealth": 32,
+    "maxHit": 2,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "lava_pool"
+    ]
+  },
+  "wild_moss_abyssal": {
+    "name": "Moss Abyssal",
+    "attack": 11,
+    "strength": 12,
+    "defense": 10,
+    "maxHealth": 72,
+    "maxHit": 4,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "ice_patch"
+    ]
+  },
+  "wild_ember_abyssal": {
+    "name": "Ember Abyssal",
+    "attack": 19,
+    "strength": 20,
+    "defense": 18,
+    "maxHealth": 112,
+    "maxHit": 7,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "flank",
+      "iron_wall"
+    ]
+  },
+  "wild_frost_abyssal": {
+    "name": "Frost Abyssal",
+    "attack": 27,
+    "strength": 28,
+    "defense": 26,
+    "maxHealth": 152,
+    "maxHit": 10,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "double_strike",
+      "summon"
+    ]
+  },
+  "wild_storm_abyssal": {
+    "name": "Storm Abyssal",
+    "attack": 35,
+    "strength": 36,
+    "defense": 34,
+    "maxHealth": 192,
+    "maxHit": 12,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "triple_strike",
+      "delayed_mine"
+    ]
+  },
+  "wild_crystal_abyssal": {
+    "name": "Crystal Abyssal",
+    "attack": 43,
+    "strength": 44,
+    "defense": 42,
+    "maxHealth": 232,
+    "maxHit": 15,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "life_drain",
+      "rock_shield"
+    ]
+  },
+  "wild_shadow_abyssal": {
+    "name": "Shadow Abyssal",
+    "attack": 51,
+    "strength": 52,
+    "defense": 50,
+    "maxHealth": 272,
+    "maxHit": 18,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "stamina_siphon",
+      "frost_burst"
+    ]
+  },
+  "wild_dusk_abyssal": {
+    "name": "Dusk Abyssal",
+    "attack": 59,
+    "strength": 60,
+    "defense": 58,
+    "maxHealth": 312,
+    "maxHit": 20,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "cripple",
+      "static_field"
+    ]
+  },
+  "wild_abyss_abyssal": {
+    "name": "Abyss Abyssal",
+    "attack": 67,
+    "strength": 68,
+    "defense": 66,
+    "maxHealth": 352,
+    "maxHit": 23,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "deep_wound",
+      "fireball"
+    ]
+  },
+  "wild_ancient_abyssal": {
+    "name": "Ancient Abyssal",
+    "attack": 75,
+    "strength": 76,
+    "defense": 74,
+    "maxHealth": 392,
+    "maxHit": 26,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 50,
+    "appearance": "abyssal",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "regenerate",
+      "shockwave"
+    ]
+  },
+  "wild_meadow_scarab": {
+    "name": "Meadow Scarab",
+    "attack": 5,
+    "strength": 6,
+    "defense": 4,
+    "maxHealth": 43,
+    "maxHit": 2,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "ice_patch"
+    ]
+  },
+  "wild_moss_scarab": {
+    "name": "Moss Scarab",
+    "attack": 13,
+    "strength": 14,
+    "defense": 12,
+    "maxHealth": 83,
+    "maxHit": 5,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "static_field"
+    ]
+  },
+  "wild_ember_scarab": {
+    "name": "Ember Scarab",
+    "attack": 21,
+    "strength": 22,
+    "defense": 20,
+    "maxHealth": 123,
+    "maxHit": 8,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "life_drain",
+      "reflect"
+    ]
+  },
+  "wild_frost_scarab": {
+    "name": "Frost Scarab",
+    "attack": 29,
+    "strength": 30,
+    "defense": 28,
+    "maxHealth": 163,
+    "maxHit": 10,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "stamina_siphon",
+      "pull"
+    ]
+  },
+  "wild_storm_scarab": {
+    "name": "Storm Scarab",
+    "attack": 37,
+    "strength": 38,
+    "defense": 36,
+    "maxHealth": 203,
+    "maxHit": 13,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "cripple",
+      "seeking_orb"
+    ]
+  },
+  "wild_crystal_scarab": {
+    "name": "Crystal Scarab",
+    "attack": 45,
+    "strength": 46,
+    "defense": 44,
+    "maxHealth": 243,
+    "maxHit": 16,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "deep_wound",
+      "rockfall"
+    ]
+  },
+  "wild_shadow_scarab": {
+    "name": "Shadow Scarab",
+    "attack": 53,
+    "strength": 54,
+    "defense": 52,
+    "maxHealth": 283,
+    "maxHit": 18,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "regenerate",
+      "fire_blast"
+    ]
+  },
+  "wild_dusk_scarab": {
+    "name": "Dusk Scarab",
+    "attack": 61,
+    "strength": 62,
+    "defense": 60,
+    "maxHealth": 323,
+    "maxHit": 21,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "greater_heal",
+      "wide_slash"
+    ]
+  },
+  "wild_abyss_scarab": {
+    "name": "Abyss Scarab",
+    "attack": 69,
+    "strength": 70,
+    "defense": 68,
+    "maxHealth": 363,
+    "maxHit": 24,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "rally",
+      "ice_shard"
+    ]
+  },
+  "wild_ancient_scarab": {
+    "name": "Ancient Scarab",
+    "attack": 77,
+    "strength": 78,
+    "defense": 76,
+    "maxHealth": 403,
+    "maxHit": 26,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 58,
+    "appearance": "beetle",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "stone_skin",
+      "charge"
+    ]
+  },
+  "wild_meadow_wraith": {
+    "name": "Meadow Wraith",
+    "attack": 5,
+    "strength": 6,
+    "defense": 4,
+    "maxHealth": 44,
+    "maxHit": 2,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "static_field"
+    ]
+  },
+  "wild_moss_wraith": {
+    "name": "Moss Wraith",
+    "attack": 13,
+    "strength": 14,
+    "defense": 12,
+    "maxHealth": 84,
+    "maxHit": 5,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "wide_slash"
+    ]
+  },
+  "wild_ember_wraith": {
+    "name": "Ember Wraith",
+    "attack": 21,
+    "strength": 22,
+    "defense": 20,
+    "maxHealth": 124,
+    "maxHit": 8,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "deep_wound",
+      "evade"
+    ]
+  },
+  "wild_frost_wraith": {
+    "name": "Frost Wraith",
+    "attack": 29,
+    "strength": 30,
+    "defense": 28,
+    "maxHealth": 164,
+    "maxHit": 10,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "regenerate",
+      "knockback"
+    ]
+  },
+  "wild_storm_wraith": {
+    "name": "Storm Wraith",
+    "attack": 37,
+    "strength": 38,
+    "defense": 36,
+    "maxHealth": 204,
+    "maxHit": 13,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "greater_heal",
+      "chain_lightning"
+    ]
+  },
+  "wild_crystal_wraith": {
+    "name": "Crystal Wraith",
+    "attack": 45,
+    "strength": 46,
+    "defense": 44,
+    "maxHealth": 244,
+    "maxHit": 16,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "rally",
+      "quake"
+    ]
+  },
+  "wild_shadow_wraith": {
+    "name": "Shadow Wraith",
+    "attack": 53,
+    "strength": 54,
+    "defense": 52,
+    "maxHealth": 284,
+    "maxHit": 18,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "stone_skin",
+      "poison_pool"
+    ]
+  },
+  "wild_dusk_wraith": {
+    "name": "Dusk Wraith",
+    "attack": 61,
+    "strength": 62,
+    "defense": 60,
+    "maxHealth": 324,
+    "maxHit": 21,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "iron_wall",
+      "piercing_thrust"
+    ]
+  },
+  "wild_abyss_wraith": {
+    "name": "Abyss Wraith",
+    "attack": 69,
+    "strength": 70,
+    "defense": 68,
+    "maxHealth": 364,
+    "maxHit": 24,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "reflect",
+      "arrow_volley"
+    ]
+  },
+  "wild_ancient_wraith": {
+    "name": "Ancient Wraith",
+    "attack": 77,
+    "strength": 78,
+    "defense": 76,
+    "maxHealth": 404,
+    "maxHit": 26,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 66,
+    "appearance": "spirit",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "evade",
+      "leaping_strike"
+    ]
+  },
+  "wild_meadow_sentinel": {
+    "name": "Meadow Sentinel",
+    "attack": 5,
+    "strength": 7,
+    "defense": 4,
+    "maxHealth": 45,
+    "maxHit": 2,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "wide_slash"
+    ]
+  },
+  "wild_moss_sentinel": {
+    "name": "Moss Sentinel",
+    "attack": 13,
+    "strength": 15,
+    "defense": 12,
+    "maxHealth": 85,
+    "maxHit": 5,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "piercing_thrust"
+    ]
+  },
+  "wild_ember_sentinel": {
+    "name": "Ember Sentinel",
+    "attack": 21,
+    "strength": 23,
+    "defense": 20,
+    "maxHealth": 125,
+    "maxHit": 8,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "rally",
+      "berserk"
+    ]
+  },
+  "wild_frost_sentinel": {
+    "name": "Frost Sentinel",
+    "attack": 29,
+    "strength": 31,
+    "defense": 28,
+    "maxHealth": 165,
+    "maxHit": 10,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "stone_skin",
+      "safe_center"
+    ]
+  },
+  "wild_storm_sentinel": {
+    "name": "Storm Sentinel",
+    "attack": 37,
+    "strength": 39,
+    "defense": 36,
+    "maxHealth": 205,
+    "maxHit": 13,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "iron_wall",
+      "smoke_screen"
+    ]
+  },
+  "wild_crystal_sentinel": {
+    "name": "Crystal Sentinel",
+    "attack": 45,
+    "strength": 47,
+    "defense": 44,
+    "maxHealth": 245,
+    "maxHit": 16,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "reflect",
+      "stomp"
+    ]
+  },
+  "wild_shadow_sentinel": {
+    "name": "Shadow Sentinel",
+    "attack": 53,
+    "strength": 55,
+    "defense": 52,
+    "maxHealth": 285,
+    "maxHit": 18,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "evade",
+      "lava_pool"
+    ]
+  },
+  "wild_dusk_sentinel": {
+    "name": "Dusk Sentinel",
+    "attack": 61,
+    "strength": 63,
+    "defense": 60,
+    "maxHealth": 325,
+    "maxHit": 21,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "berserk",
+      "hammer_swing"
+    ]
+  },
+  "wild_abyss_sentinel": {
+    "name": "Abyss Sentinel",
+    "attack": 69,
+    "strength": 71,
+    "defense": 68,
+    "maxHealth": 365,
+    "maxHit": 24,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "haste",
+      "radial_burst"
+    ]
+  },
+  "wild_ancient_sentinel": {
+    "name": "Ancient Sentinel",
+    "attack": 77,
+    "strength": 79,
+    "defense": 76,
+    "maxHealth": 405,
+    "maxHit": 26,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 34,
+    "appearance": "golem",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "summon",
+      "backstep"
+    ]
+  },
+  "wild_meadow_guardian": {
+    "name": "Meadow Guardian",
+    "attack": 5,
+    "strength": 7,
+    "defense": 4,
+    "maxHealth": 46,
+    "maxHit": 2,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "piercing_thrust"
+    ]
+  },
+  "wild_moss_guardian": {
+    "name": "Moss Guardian",
+    "attack": 13,
+    "strength": 15,
+    "defense": 12,
+    "maxHealth": 86,
+    "maxHit": 5,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "hammer_swing"
+    ]
+  },
+  "wild_ember_guardian": {
+    "name": "Ember Guardian",
+    "attack": 21,
+    "strength": 23,
+    "defense": 20,
+    "maxHealth": 126,
+    "maxHit": 8,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "reflect",
+      "haste"
+    ]
+  },
+  "wild_frost_guardian": {
+    "name": "Frost Guardian",
+    "attack": 29,
+    "strength": 31,
+    "defense": 28,
+    "maxHealth": 166,
+    "maxHit": 10,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "evade",
+      "safe_outer"
+    ]
+  },
+  "wild_storm_guardian": {
+    "name": "Storm Guardian",
+    "attack": 37,
+    "strength": 39,
+    "defense": 36,
+    "maxHealth": 206,
+    "maxHit": 13,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "berserk",
+      "execution"
+    ]
+  },
+  "wild_crystal_guardian": {
+    "name": "Crystal Guardian",
+    "attack": 45,
+    "strength": 47,
+    "defense": 44,
+    "maxHealth": 246,
+    "maxHit": 16,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "haste",
+      "meteor"
+    ]
+  },
+  "wild_shadow_guardian": {
+    "name": "Shadow Guardian",
+    "attack": 53,
+    "strength": 55,
+    "defense": 52,
+    "maxHealth": 286,
+    "maxHit": 18,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "summon",
+      "ice_patch"
+    ]
+  },
+  "wild_dusk_guardian": {
+    "name": "Dusk Guardian",
+    "attack": 61,
+    "strength": 63,
+    "defense": 60,
+    "maxHealth": 326,
+    "maxHit": 21,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "pull",
+      "venom_spit"
+    ]
+  },
+  "wild_abyss_guardian": {
+    "name": "Abyss Guardian",
+    "attack": 69,
+    "strength": 71,
+    "defense": 68,
+    "maxHealth": 366,
+    "maxHit": 24,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "knockback",
+      "cross_beam"
+    ]
+  },
+  "wild_ancient_guardian": {
+    "name": "Ancient Guardian",
+    "attack": 77,
+    "strength": 79,
+    "defense": 76,
+    "maxHealth": 406,
+    "maxHit": 26,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 42,
+    "appearance": "knight",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "safe_center",
+      "flank"
+    ]
+  },
+  "wild_meadow_stalker": {
+    "name": "Meadow Stalker",
+    "attack": 7,
+    "strength": 9,
+    "defense": 5,
+    "maxHealth": 57,
+    "maxHit": 3,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "hammer_swing"
+    ]
+  },
+  "wild_moss_stalker": {
+    "name": "Moss Stalker",
+    "attack": 15,
+    "strength": 17,
+    "defense": 13,
+    "maxHealth": 97,
+    "maxHit": 6,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "venom_spit"
+    ]
+  },
+  "wild_ember_stalker": {
+    "name": "Ember Stalker",
+    "attack": 23,
+    "strength": 25,
+    "defense": 21,
+    "maxHealth": 137,
+    "maxHit": 8,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "haste",
+      "summon"
+    ]
+  },
+  "wild_frost_stalker": {
+    "name": "Frost Stalker",
+    "attack": 31,
+    "strength": 33,
+    "defense": 29,
+    "maxHealth": 177,
+    "maxHit": 11,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "summon",
+      "delayed_mine"
+    ]
+  },
+  "wild_storm_stalker": {
+    "name": "Storm Stalker",
+    "attack": 39,
+    "strength": 41,
+    "defense": 37,
+    "maxHealth": 217,
+    "maxHit": 14,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "pull",
+      "rock_shield"
+    ]
+  },
+  "wild_crystal_stalker": {
+    "name": "Crystal Stalker",
+    "attack": 47,
+    "strength": 49,
+    "defense": 45,
+    "maxHealth": 257,
+    "maxHit": 16,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "knockback",
+      "frost_burst"
+    ]
+  },
+  "wild_shadow_stalker": {
+    "name": "Shadow Stalker",
+    "attack": 55,
+    "strength": 57,
+    "defense": 53,
+    "maxHealth": 297,
+    "maxHit": 19,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "safe_center",
+      "static_field"
+    ]
+  },
+  "wild_dusk_stalker": {
+    "name": "Dusk Stalker",
+    "attack": 63,
+    "strength": 65,
+    "defense": 61,
+    "maxHealth": 337,
+    "maxHit": 22,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "safe_outer",
+      "fireball"
+    ]
+  },
+  "wild_abyss_stalker": {
+    "name": "Abyss Stalker",
+    "attack": 71,
+    "strength": 73,
+    "defense": 69,
+    "maxHealth": 377,
+    "maxHit": 24,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "delayed_mine",
+      "shockwave"
+    ]
+  },
+  "wild_ancient_stalker": {
+    "name": "Ancient Stalker",
+    "attack": 79,
+    "strength": 81,
+    "defense": 77,
+    "maxHealth": 417,
+    "maxHit": 27,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 50,
+    "appearance": "rat",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "seeking_orb",
+      "double_strike"
+    ]
+  },
+  "wild_meadow_ooze": {
+    "name": "Meadow Ooze",
+    "attack": 7,
+    "strength": 9,
+    "defense": 5,
+    "maxHealth": 58,
+    "maxHit": 3,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "venom_spit"
+    ]
+  },
+  "wild_moss_ooze": {
+    "name": "Moss Ooze",
+    "attack": 15,
+    "strength": 17,
+    "defense": 13,
+    "maxHealth": 98,
+    "maxHit": 6,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "fireball"
+    ]
+  },
+  "wild_ember_ooze": {
+    "name": "Ember Ooze",
+    "attack": 23,
+    "strength": 25,
+    "defense": 21,
+    "maxHealth": 138,
+    "maxHit": 8,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "knockback",
+      "pull"
+    ]
+  },
+  "wild_frost_ooze": {
+    "name": "Frost Ooze",
+    "attack": 31,
+    "strength": 33,
+    "defense": 29,
+    "maxHealth": 178,
+    "maxHit": 11,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "safe_center",
+      "seeking_orb"
+    ]
+  },
+  "wild_storm_ooze": {
+    "name": "Storm Ooze",
+    "attack": 39,
+    "strength": 41,
+    "defense": 37,
+    "maxHealth": 218,
+    "maxHit": 14,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "safe_outer",
+      "rockfall"
+    ]
+  },
+  "wild_crystal_ooze": {
+    "name": "Crystal Ooze",
+    "attack": 47,
+    "strength": 49,
+    "defense": 45,
+    "maxHealth": 258,
+    "maxHit": 16,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "delayed_mine",
+      "fire_blast"
+    ]
+  },
+  "wild_shadow_ooze": {
+    "name": "Shadow Ooze",
+    "attack": 55,
+    "strength": 57,
+    "defense": 53,
+    "maxHealth": 298,
+    "maxHit": 19,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "seeking_orb",
+      "wide_slash"
+    ]
+  },
+  "wild_dusk_ooze": {
+    "name": "Dusk Ooze",
+    "attack": 63,
+    "strength": 65,
+    "defense": 61,
+    "maxHealth": 338,
+    "maxHit": 22,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "chain_lightning",
+      "ice_shard"
+    ]
+  },
+  "wild_abyss_ooze": {
+    "name": "Abyss Ooze",
+    "attack": 71,
+    "strength": 73,
+    "defense": 69,
+    "maxHealth": 378,
+    "maxHit": 24,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "smoke_screen",
+      "charge"
+    ]
+  },
+  "wild_ancient_ooze": {
+    "name": "Ancient Ooze",
+    "attack": 79,
+    "strength": 81,
+    "defense": 77,
+    "maxHealth": 418,
+    "maxHit": 27,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 58,
+    "appearance": "slime",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "execution",
+      "triple_strike"
+    ]
+  },
+  "wild_meadow_burrower": {
+    "name": "Meadow Burrower",
+    "attack": 7,
+    "strength": 9,
+    "defense": 5,
+    "maxHealth": 59,
+    "maxHit": 3,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "fireball"
+    ]
+  },
+  "wild_moss_burrower": {
+    "name": "Moss Burrower",
+    "attack": 15,
+    "strength": 17,
+    "defense": 13,
+    "maxHealth": 99,
+    "maxHit": 6,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "ice_shard"
+    ]
+  },
+  "wild_ember_burrower": {
+    "name": "Ember Burrower",
+    "attack": 23,
+    "strength": 25,
+    "defense": 21,
+    "maxHealth": 139,
+    "maxHit": 8,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "delayed_mine",
+      "knockback"
+    ]
+  },
+  "wild_frost_burrower": {
+    "name": "Frost Burrower",
+    "attack": 31,
+    "strength": 33,
+    "defense": 29,
+    "maxHealth": 179,
+    "maxHit": 11,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "seeking_orb",
+      "chain_lightning"
+    ]
+  },
+  "wild_storm_burrower": {
+    "name": "Storm Burrower",
+    "attack": 39,
+    "strength": 41,
+    "defense": 37,
+    "maxHealth": 219,
+    "maxHit": 14,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "chain_lightning",
+      "quake"
+    ]
+  },
+  "wild_crystal_burrower": {
+    "name": "Crystal Burrower",
+    "attack": 47,
+    "strength": 49,
+    "defense": 45,
+    "maxHealth": 259,
+    "maxHit": 16,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "smoke_screen",
+      "poison_pool"
+    ]
+  },
+  "wild_shadow_burrower": {
+    "name": "Shadow Burrower",
+    "attack": 55,
+    "strength": 57,
+    "defense": 53,
+    "maxHealth": 299,
+    "maxHit": 19,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "execution",
+      "piercing_thrust"
+    ]
+  },
+  "wild_dusk_burrower": {
+    "name": "Dusk Burrower",
+    "attack": 63,
+    "strength": 65,
+    "defense": 61,
+    "maxHealth": 339,
+    "maxHit": 22,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "rock_shield",
+      "arrow_volley"
+    ]
+  },
+  "wild_abyss_burrower": {
+    "name": "Abyss Burrower",
+    "attack": 71,
+    "strength": 73,
+    "defense": 69,
+    "maxHealth": 379,
+    "maxHit": 24,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "rockfall",
+      "leaping_strike"
+    ]
+  },
+  "wild_ancient_burrower": {
+    "name": "Ancient Burrower",
+    "attack": 79,
+    "strength": 81,
+    "defense": 77,
+    "maxHealth": 419,
+    "maxHit": 27,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 66,
+    "appearance": "mole",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "quake",
+      "life_drain"
+    ]
+  },
+  "wild_meadow_revenant": {
+    "name": "Meadow Revenant",
+    "attack": 7,
+    "strength": 10,
+    "defense": 5,
+    "maxHealth": 60,
+    "maxHit": 3,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "ice_shard"
+    ]
+  },
+  "wild_moss_revenant": {
+    "name": "Moss Revenant",
+    "attack": 15,
+    "strength": 18,
+    "defense": 13,
+    "maxHealth": 100,
+    "maxHit": 6,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "arrow_volley"
+    ]
+  },
+  "wild_ember_revenant": {
+    "name": "Ember Revenant",
+    "attack": 23,
+    "strength": 26,
+    "defense": 21,
+    "maxHealth": 140,
+    "maxHit": 8,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "smoke_screen",
+      "safe_center"
+    ]
+  },
+  "wild_frost_revenant": {
+    "name": "Frost Revenant",
+    "attack": 31,
+    "strength": 34,
+    "defense": 29,
+    "maxHealth": 180,
+    "maxHit": 11,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "execution",
+      "smoke_screen"
+    ]
+  },
+  "wild_storm_revenant": {
+    "name": "Storm Revenant",
+    "attack": 39,
+    "strength": 42,
+    "defense": 37,
+    "maxHealth": 220,
+    "maxHit": 14,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "rock_shield",
+      "stomp"
+    ]
+  },
+  "wild_crystal_revenant": {
+    "name": "Crystal Revenant",
+    "attack": 47,
+    "strength": 50,
+    "defense": 45,
+    "maxHealth": 260,
+    "maxHit": 16,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "rockfall",
+      "lava_pool"
+    ]
+  },
+  "wild_shadow_revenant": {
+    "name": "Shadow Revenant",
+    "attack": 55,
+    "strength": 58,
+    "defense": 53,
+    "maxHealth": 300,
+    "maxHit": 19,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "quake",
+      "hammer_swing"
+    ]
+  },
+  "wild_dusk_revenant": {
+    "name": "Dusk Revenant",
+    "attack": 63,
+    "strength": 66,
+    "defense": 61,
+    "maxHealth": 340,
+    "maxHit": 22,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "stomp",
+      "radial_burst"
+    ]
+  },
+  "wild_abyss_revenant": {
+    "name": "Abyss Revenant",
+    "attack": 71,
+    "strength": 74,
+    "defense": 69,
+    "maxHealth": 380,
+    "maxHit": 24,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "meteor",
+      "backstep"
+    ]
+  },
+  "wild_ancient_revenant": {
+    "name": "Ancient Revenant",
+    "attack": 79,
+    "strength": 82,
+    "defense": 77,
+    "maxHealth": 420,
+    "maxHit": 27,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 34,
+    "appearance": "abyssal",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "frost_burst",
+      "stamina_siphon"
+    ]
+  },
+  "wild_meadow_carapace": {
+    "name": "Meadow Carapace",
+    "attack": 9,
+    "strength": 12,
+    "defense": 7,
+    "maxHealth": 71,
+    "maxHit": 4,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "arrow_volley"
+    ]
+  },
+  "wild_moss_carapace": {
+    "name": "Moss Carapace",
+    "attack": 17,
+    "strength": 20,
+    "defense": 15,
+    "maxHealth": 111,
+    "maxHit": 6,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "radial_burst"
+    ]
+  },
+  "wild_ember_carapace": {
+    "name": "Ember Carapace",
+    "attack": 25,
+    "strength": 28,
+    "defense": 23,
+    "maxHealth": 151,
+    "maxHit": 9,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "rockfall",
+      "safe_outer"
+    ]
+  },
+  "wild_frost_carapace": {
+    "name": "Frost Carapace",
+    "attack": 33,
+    "strength": 36,
+    "defense": 31,
+    "maxHealth": 191,
+    "maxHit": 12,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "quake",
+      "execution"
+    ]
+  },
+  "wild_storm_carapace": {
+    "name": "Storm Carapace",
+    "attack": 41,
+    "strength": 44,
+    "defense": 39,
+    "maxHealth": 231,
+    "maxHit": 14,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "stomp",
+      "meteor"
+    ]
+  },
+  "wild_crystal_carapace": {
+    "name": "Crystal Carapace",
+    "attack": 49,
+    "strength": 52,
+    "defense": 47,
+    "maxHealth": 271,
+    "maxHit": 17,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "meteor",
+      "ice_patch"
+    ]
+  },
+  "wild_shadow_carapace": {
+    "name": "Shadow Carapace",
+    "attack": 57,
+    "strength": 60,
+    "defense": 55,
+    "maxHealth": 311,
+    "maxHit": 20,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "frost_burst",
+      "venom_spit"
+    ]
+  },
+  "wild_dusk_carapace": {
+    "name": "Dusk Carapace",
+    "attack": 65,
+    "strength": 68,
+    "defense": 63,
+    "maxHealth": 351,
+    "maxHit": 22,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "fire_blast",
+      "cross_beam"
+    ]
+  },
+  "wild_abyss_carapace": {
+    "name": "Abyss Carapace",
+    "attack": 73,
+    "strength": 76,
+    "defense": 71,
+    "maxHealth": 391,
+    "maxHit": 25,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "poison_pool",
+      "flank"
+    ]
+  },
+  "wild_ancient_carapace": {
+    "name": "Ancient Carapace",
+    "attack": 81,
+    "strength": 84,
+    "defense": 79,
+    "maxHealth": 431,
+    "maxHit": 28,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 42,
+    "appearance": "beetle",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "lava_pool",
+      "cripple"
+    ]
+  },
+  "wild_meadow_phantom": {
+    "name": "Meadow Phantom",
+    "attack": 9,
+    "strength": 12,
+    "defense": 7,
+    "maxHealth": 72,
+    "maxHit": 4,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "radial_burst"
+    ]
+  },
+  "wild_moss_phantom": {
+    "name": "Moss Phantom",
+    "attack": 17,
+    "strength": 20,
+    "defense": 15,
+    "maxHealth": 112,
+    "maxHit": 6,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "cross_beam"
+    ]
+  },
+  "wild_ember_phantom": {
+    "name": "Ember Phantom",
+    "attack": 25,
+    "strength": 28,
+    "defense": 23,
+    "maxHealth": 152,
+    "maxHit": 9,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "meteor",
+      "delayed_mine"
+    ]
+  },
+  "wild_frost_phantom": {
+    "name": "Frost Phantom",
+    "attack": 33,
+    "strength": 36,
+    "defense": 31,
+    "maxHealth": 192,
+    "maxHit": 12,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "frost_burst",
+      "rock_shield"
+    ]
+  },
+  "wild_storm_phantom": {
+    "name": "Storm Phantom",
+    "attack": 41,
+    "strength": 44,
+    "defense": 39,
+    "maxHealth": 232,
+    "maxHit": 14,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "fire_blast",
+      "frost_burst"
+    ]
+  },
+  "wild_crystal_phantom": {
+    "name": "Crystal Phantom",
+    "attack": 49,
+    "strength": 52,
+    "defense": 47,
+    "maxHealth": 272,
+    "maxHit": 17,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "poison_pool",
+      "static_field"
+    ]
+  },
+  "wild_shadow_phantom": {
+    "name": "Shadow Phantom",
+    "attack": 57,
+    "strength": 60,
+    "defense": 55,
+    "maxHealth": 312,
+    "maxHit": 20,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "lava_pool",
+      "fireball"
+    ]
+  },
+  "wild_dusk_phantom": {
+    "name": "Dusk Phantom",
+    "attack": 65,
+    "strength": 68,
+    "defense": 63,
+    "maxHealth": 352,
+    "maxHit": 22,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "ice_patch",
+      "shockwave"
+    ]
+  },
+  "wild_abyss_phantom": {
+    "name": "Abyss Phantom",
+    "attack": 73,
+    "strength": 76,
+    "defense": 71,
+    "maxHealth": 392,
+    "maxHit": 25,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "static_field",
+      "double_strike"
+    ]
+  },
+  "wild_ancient_phantom": {
+    "name": "Ancient Phantom",
+    "attack": 81,
+    "strength": 84,
+    "defense": 79,
+    "maxHealth": 432,
+    "maxHit": 28,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 50,
+    "appearance": "spirit",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "wide_slash",
+      "deep_wound"
+    ]
+  },
+  "wild_meadow_colossus": {
+    "name": "Meadow Colossus",
+    "attack": 9,
+    "strength": 12,
+    "defense": 6,
+    "maxHealth": 73,
+    "maxHit": 4,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "cross_beam"
+    ]
+  },
+  "wild_moss_colossus": {
+    "name": "Moss Colossus",
+    "attack": 17,
+    "strength": 20,
+    "defense": 14,
+    "maxHealth": 113,
+    "maxHit": 6,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "shockwave"
+    ]
+  },
+  "wild_ember_colossus": {
+    "name": "Ember Colossus",
+    "attack": 25,
+    "strength": 28,
+    "defense": 22,
+    "maxHealth": 153,
+    "maxHit": 9,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "poison_pool",
+      "seeking_orb"
+    ]
+  },
+  "wild_frost_colossus": {
+    "name": "Frost Colossus",
+    "attack": 33,
+    "strength": 36,
+    "defense": 30,
+    "maxHealth": 193,
+    "maxHit": 12,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "lava_pool",
+      "rockfall"
+    ]
+  },
+  "wild_storm_colossus": {
+    "name": "Storm Colossus",
+    "attack": 41,
+    "strength": 44,
+    "defense": 38,
+    "maxHealth": 233,
+    "maxHit": 14,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "ice_patch",
+      "fire_blast"
+    ]
+  },
+  "wild_crystal_colossus": {
+    "name": "Crystal Colossus",
+    "attack": 49,
+    "strength": 52,
+    "defense": 46,
+    "maxHealth": 273,
+    "maxHit": 17,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "static_field",
+      "wide_slash"
+    ]
+  },
+  "wild_shadow_colossus": {
+    "name": "Shadow Colossus",
+    "attack": 57,
+    "strength": 60,
+    "defense": 54,
+    "maxHealth": 313,
+    "maxHit": 20,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "wide_slash",
+      "ice_shard"
+    ]
+  },
+  "wild_dusk_colossus": {
+    "name": "Dusk Colossus",
+    "attack": 65,
+    "strength": 68,
+    "defense": 62,
+    "maxHealth": 353,
+    "maxHit": 22,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "piercing_thrust",
+      "charge"
+    ]
+  },
+  "wild_abyss_colossus": {
+    "name": "Abyss Colossus",
+    "attack": 73,
+    "strength": 76,
+    "defense": 70,
+    "maxHealth": 393,
+    "maxHit": 25,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "hammer_swing",
+      "triple_strike"
+    ]
+  },
+  "wild_ancient_colossus": {
+    "name": "Ancient Colossus",
+    "attack": 81,
+    "strength": 84,
+    "defense": 78,
+    "maxHealth": 433,
+    "maxHit": 28,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 58,
+    "appearance": "golem",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "venom_spit",
+      "regenerate"
+    ]
+  },
+  "wild_meadow_champion": {
+    "name": "Meadow Champion",
+    "attack": 9,
+    "strength": 12,
+    "defense": 6,
+    "maxHealth": 74,
+    "maxHit": 4,
+    "cooldown": 3000,
+    "respawn": 18000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#6cba75",
+    "aggressive": false,
+    "aggroRange": 120,
+    "lootTable": "",
+    "specials": [
+      "shockwave"
+    ]
+  },
+  "wild_moss_champion": {
+    "name": "Moss Champion",
+    "attack": 17,
+    "strength": 20,
+    "defense": 14,
+    "maxHealth": 114,
+    "maxHit": 6,
+    "cooldown": 2900,
+    "respawn": 21000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#758e49",
+    "aggressive": true,
+    "aggroRange": 132,
+    "lootTable": "",
+    "specials": [
+      "charge"
+    ]
+  },
+  "wild_ember_champion": {
+    "name": "Ember Champion",
+    "attack": 25,
+    "strength": 28,
+    "defense": 22,
+    "maxHealth": 154,
+    "maxHit": 9,
+    "cooldown": 2800,
+    "respawn": 24000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#c85d43",
+    "aggressive": true,
+    "aggroRange": 144,
+    "lootTable": "",
+    "specials": [
+      "static_field",
+      "chain_lightning"
+    ]
+  },
+  "wild_frost_champion": {
+    "name": "Frost Champion",
+    "attack": 33,
+    "strength": 36,
+    "defense": 30,
+    "maxHealth": 194,
+    "maxHit": 12,
+    "cooldown": 2700,
+    "respawn": 27000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#87c7e5",
+    "aggressive": true,
+    "aggroRange": 156,
+    "lootTable": "",
+    "specials": [
+      "wide_slash",
+      "quake"
+    ]
+  },
+  "wild_storm_champion": {
+    "name": "Storm Champion",
+    "attack": 41,
+    "strength": 44,
+    "defense": 38,
+    "maxHealth": 234,
+    "maxHit": 14,
+    "cooldown": 2600,
+    "respawn": 30000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#8d8cdd",
+    "aggressive": true,
+    "aggroRange": 168,
+    "lootTable": "",
+    "specials": [
+      "piercing_thrust",
+      "poison_pool"
+    ]
+  },
+  "wild_crystal_champion": {
+    "name": "Crystal Champion",
+    "attack": 49,
+    "strength": 52,
+    "defense": 46,
+    "maxHealth": 274,
+    "maxHit": 17,
+    "cooldown": 2500,
+    "respawn": 33000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#78cabf",
+    "aggressive": true,
+    "aggroRange": 180,
+    "lootTable": "",
+    "specials": [
+      "hammer_swing",
+      "piercing_thrust"
+    ]
+  },
+  "wild_shadow_champion": {
+    "name": "Shadow Champion",
+    "attack": 57,
+    "strength": 60,
+    "defense": 54,
+    "maxHealth": 314,
+    "maxHit": 20,
+    "cooldown": 2400,
+    "respawn": 36000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#584a75",
+    "aggressive": true,
+    "aggroRange": 192,
+    "lootTable": "",
+    "specials": [
+      "venom_spit",
+      "arrow_volley"
+    ]
+  },
+  "wild_dusk_champion": {
+    "name": "Dusk Champion",
+    "attack": 65,
+    "strength": 68,
+    "defense": 62,
+    "maxHealth": 354,
+    "maxHit": 22,
+    "cooldown": 2300,
+    "respawn": 39000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#a36f91",
+    "aggressive": true,
+    "aggroRange": 204,
+    "lootTable": "",
+    "specials": [
+      "fireball",
+      "leaping_strike"
+    ]
+  },
+  "wild_abyss_champion": {
+    "name": "Abyss Champion",
+    "attack": 73,
+    "strength": 76,
+    "defense": 70,
+    "maxHealth": 394,
+    "maxHit": 25,
+    "cooldown": 2200,
+    "respawn": 42000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#434a70",
+    "aggressive": true,
+    "aggroRange": 216,
+    "lootTable": "",
+    "specials": [
+      "ice_shard",
+      "life_drain"
+    ]
+  },
+  "wild_ancient_champion": {
+    "name": "Ancient Champion",
+    "attack": 81,
+    "strength": 84,
+    "defense": 78,
+    "maxHealth": 434,
+    "maxHit": 28,
+    "cooldown": 2100,
+    "respawn": 45000,
+    "speed": 66,
+    "appearance": "knight",
+    "color": "#c1a36d",
+    "aggressive": true,
+    "aggroRange": 228,
+    "lootTable": "",
+    "specials": [
+      "arrow_volley",
+      "greater_heal"
+    ]
   }
 }

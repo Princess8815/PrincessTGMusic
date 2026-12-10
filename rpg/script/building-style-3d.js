@@ -78,11 +78,10 @@ export function architectureDetails(add,b,x,y,z,w,d,floors=1){
   else for(const s of [-1,1])for(let j=0;j<4;j++)box(trim,s*w*.44,h+.18,(j-1.5)*d*.23,.30,.42,.28);
  }else if(style==="mill"||style==="barn"||style==="stable"||style==="coop"){
   for(const s of [-1,1]){
-   for(let i=0;i<5;i++)box(trim,s*w*.28+(i-2)*w*.055,.74,f+.055,.045,1.1,.045);
-   box(accent,s*w*.28,.72,f+.08,w*.27,.07,.07,0,s*.60);
+   if(style!=="coop"){for(let i=0;i<5;i++)box(trim,s*w*.28+(i-2)*w*.055,.74,f+.055,.045,1.1,.045);box(accent,s*w*.28,.72,f+.08,Math.min(.70,w*.17),.07,.07,0,s*.60);}
    if(style==="mill")for(let j=0;j<3;j++)add("cylinder",accent,x+s*w*.36,y+.20+j*.14,z-d*.29,.13,.65,.13,0,0,Math.PI/2);
    if(style==="stable"){box(0x493c30,s*w*.28,.67,f+.10,w*.25,.87,.07);for(let j=0;j<3;j++)box(accent,s*w*.28,.38+j*.22,f+.15,w*.26,.07,.05);}
-   if(style==="coop"){box(0x38382e,s*w*.28,.80,f+.10,w*.25,.45,.07);for(let j=0;j<4;j++)box(accent,s*w*.28+(j-1.5)*w*.052,.80,f+.15,.025,.45,.025);}
+   if(style==="coop"){const a=s*w*.29,vent=Math.min(.42,w*.12);box(trim,a,1.45,f+.025,vent+.10,.22,.08);box(0x827b64,a,1.45,f+.068,vent,.14,.018);for(let j=0;j<3;j++)box(accent,a,1.40+j*.05,f+.084,vent,.018,.026);}
   }
  }else if(style==="seed"){
   for(const s of [-1,1]){box(trim,s*w*.28,.80,f+.06,w*.37,.71,.11);box(0x91c7aa,s*w*.28,.80,f+.12,w*.32,.62,.04);for(let i=0;i<3;i++)box(accent,s*w*.28+(i-1)*w*.09,.80,f+.15,.045,.62,.04);box(accent,s*w*.28,.80,f+.15,w*.32,.045,.04);}
@@ -129,7 +128,8 @@ export function roomTile(add,kind,t,x,y,z,hash=0){
 // Wall-mounted decoration: meshes project only into the wall's blocked tile,
 // with a thin facing surface, never into a service or exit corridor.
 export function roomDetails(add,kind,w){
- if(!rooms[kind]||!w.tiles||kind==="townhall")return;
+ // Homes use actual placed furniture; do not spawn blank wall frames.
+ if(!rooms[kind]||!w.tiles||kind==="townhall"||kind==="farmhouse"||kind==="coop"||kind==="barn"||kind==="stable"||w.id==="house")return;
  const [wall,trim]=rooms[kind],width=w.width??w.tiles[0].length;
  for(let x=1;x<width-1;x++){
   if(w.tiles[0]?.[x]!=="#"||x%2===0)continue;

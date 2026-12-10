@@ -30,6 +30,7 @@ export class Equipment {
 export function equipRestriction(item,skills){
  if((item.fishingLevel??1)>(skills.fishing?.level??1))return "Fishing level "+item.fishingLevel+" required.";
  if((item.attackLevel??1)>(skills.attack?.level??1))return "Attack level "+item.attackLevel+" required.";
+ if((item.strengthLevel??1)>(skills.strength?.level??1))return "Strength level "+item.strengthLevel+" required.";
  if((item.defenseLevel??1)>(skills.defense?.level??1))return "Defense level "+item.defenseLevel+" required.";
  return "";
 }
@@ -38,11 +39,14 @@ export function equipFromInventory(equipment,inventory,index,skills){
  const entry=inventory.slots[index],item=entry&&equipment.items[entry.id],slot=item?.equipmentSlot;
  if(!inventory.isUnlocked(index)||!slot||!equipment.accepts(slot,entry.id,1))return {ok:false,reason:"Select an equippable item."};
  const denied=equipRestriction(item,skills);if(denied)return {ok:false,reason:denied};
+ if(slot==="offhand"&&equipment.item("sword")?.twoHanded)return {ok:false,reason:"Unequip the two-handed weapon first."};
+ const offhand=slot==="sword"&&item.twoHanded?equipment.get("offhand"):null;
  const previous=equipment.get(slot);
  const sameAmmo=slot==="ammo"&&previous?.id===entry.id;
  const amount=slot==="ammo"?Math.min(entry.quantity,(item.maxStack??99)-(sameAmmo?previous.quantity:0)):1;
  if(amount<1)return {ok:false,reason:"Ammo slot is full."};
- if(!inventory.exchange([{id:entry.id,quantity:amount}],previous&&!sameAmmo?[previous]:[]))return {ok:false,reason:"Not enough inventory space to swap equipment."};
+ if(!inventory.exchange([{id:entry.id,quantity:amount}],[...(previous&&!sameAmmo?[previous]:[]),...(offhand?[offhand]:[])]))return {ok:false,reason:"Not enough inventory space to swap equipment."};
+ if(offhand)equipment.slots.offhand=null;
  equipment.slots[slot]={id:entry.id,quantity:amount+(sameAmmo?previous.quantity:0)};
  return {ok:true,slot,name:item.name};
 }

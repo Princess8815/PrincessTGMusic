@@ -1,3 +1,4 @@
+import {cropItemIcon} from "./crop-item-icons.js";
 import {ItemTooltip,statSections,appendStatSection} from "./equipment-stats.js";
 import {seedDescription} from "./seed-info.js";
 import {ItemContextMenu,bindTouchContext} from "./item-context-menu.js";
@@ -59,6 +60,12 @@ export class Inventory {
     }
     if(render)this.render();return true;
   }
+  // Consume exactly the chosen slot, then replenish it with the same item from the backpack.
+  consumeSlot(index,id,refill=true){
+    if(!this.isUnlocked(index)||this.slots[index]?.id!==id||this.slots[index].quantity<1)return false;
+    if(--this.slots[index].quantity===0){this.slots[index]=null;if(refill&&index<HOTBAR_SLOTS){const source=this.slots.findIndex((s,i)=>i>=HOTBAR_SLOTS&&i<this.unlockedSlots&&s?.id===id);if(source>=0){this.slots[index]=this.slots[source];this.slots[source]=null;}}}
+    this.render();return true;
+  }
   select(index) {
     if(!this.isUnlocked(index)||index>=HOTBAR_SLOTS)return false;
     this.selected=index;this.inspected=index;this.updateSelection();this.onSelect?.();return true;
@@ -85,11 +92,12 @@ export class Inventory {
     this.render();
     if(!this.dialog.open)this.dialog.showModal();
   }
+  setFarmContext(active){active=!!active;if(this.farmContext===active)return;this.farmContext=active;this.element.classList.toggle("hide-farm-items",!active);this.render();}
   makeSlot(index,expanded=false) {
     const slot=this.slots[index],locked=!this.isUnlocked(index);
     const button=document.createElement("button");
     button.type="button";button.className="inventory-slot";button.dataset.slotIndex=String(index);button.classList.toggle("hotbar-slot",expanded&&index<HOTBAR_SLOTS);
-    button.classList.toggle("locked",locked);
+    button.classList.toggle("locked",locked);if(!expanded&&slot&&(["hoe","watering_can"].includes(this.items[slot.id]?.toolType)||slot.id.endsWith("_seed")))button.classList.add("farm-only-slot");
     const active=!locked&&index===(expanded?this.inspected:this.selected);
     button.classList.toggle("selected",active);
     button.setAttribute("aria-pressed",String(active));
@@ -101,7 +109,7 @@ export class Inventory {
       button.append(lock);button.disabled=true;
     }else if(slot){
       const icon=document.createElement("span");icon.className="slot-icon";const item=this.items[slot.id];icon.textContent=item.icon;icon.setAttribute("aria-hidden","true");
-      if(item.iconAsset){const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";img.addEventListener("error",()=>{icon.textContent=item.icon;},{once:true});icon.replaceChildren(img);}
+      const cropIcon=cropItemIcon(slot.id);if(cropIcon)icon.replaceChildren(cropIcon);else if(item.iconAsset){const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";img.addEventListener("error",()=>{icon.textContent=item.icon;},{once:true});icon.replaceChildren(img);}
       const count=document.createElement("span");count.className="slot-count";count.textContent=slot.quantity;
       button.append(icon,count);
     }
@@ -111,9 +119,9 @@ export class Inventory {
     if(expanded&&slot){
       const item=this.items[slot.id],actions=[];
       if(item.equipmentSlot){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
-      if(slot.id==="bucket")actions.push({label:"Use bucket on cow",action:()=>this.onUse?.(index)});
+      if(slot.id==="bucket")actions.push({label:"Use bucket (seawater / owned cow)",action:()=>this.onUse?.(index)});
       if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
-      if(item.heal)actions.push({label:"Eat "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}},{label:"Assign to quick eat",action:()=>this.onQuickFood?.(slot.id)});
+      if(item.heal||item.restoreStamina||item.deepConsumable||item.consumableCollectible)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});
       actions.push({label:index<HOTBAR_SLOTS?"Move out of hotbar":"Move to hotbar",action:()=>this.moveHotbar(index)});
       this.contextMenu.bind(button,actions);
     }

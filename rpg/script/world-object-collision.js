@@ -21,7 +21,7 @@ export function objectFootprint(o){
  else if(/pillar/.test(type)){w=d=.45;}
  else if(/log-pile/.test(type)){w=d=.68;}
  else if(type==="lodestone"){w=d=.80;}
- else if(type==="mine-decor"||type==="cellar-debris"){w=d=.60;}
+ else if(type==="mine-decor"||type==="cellar-debris"||type==="deep-supply-barrel"||type==="deep-wood"){w=d=.60;}
  else if(type==="burrow-decor"){if(o.style!==2)return null;w=d=.45;}
  else {w=d=.46;}
  if(Math.abs(o.rotation??0)%2===1)[w,d]=[d,w];

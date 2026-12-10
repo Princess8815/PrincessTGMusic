@@ -15,7 +15,7 @@ export class ItemContextMenu{
   dialog.addEventListener("keydown",e=>{if(e.key==="Escape"&&this.target){e.preventDefault();e.stopImmediatePropagation();this.close(true);}},true);
   dialog.addEventListener("cancel",e=>{if(this.target){e.preventDefault();this.close(true);}});
   dialog.addEventListener("close",()=>this.close());
-  dialog.addEventListener("scroll",()=>this.close(),true);
+  dialog.addEventListener("scroll",e=>{if(!this.menu.contains(e.target)&&!this.menu.contains(document.activeElement))this.close();},true);
   window.addEventListener("resize",()=>this.close());
  }
  bind(button,label,action){

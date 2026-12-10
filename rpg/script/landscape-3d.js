@@ -1,3 +1,4 @@
+import {roomBed} from "./room-terrain.js";
 import {terrainDelta} from "./terrain-brush.js";
 import {floorHeight} from "./custom-mines.js";
 import {isSlimeBurrow,slimeHoleOffset} from "./dungeon-approach.js";
@@ -19,25 +20,25 @@ export function terrainData(x0,z0,x1,z1,tile,height,shade,sub=3,water=false,wate
 export function createSurfaceGeometry(T,data){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(data.positions,3));g.setAttribute("color",new T.Float32BufferAttribute(data.colors,3));g.setAttribute("uv",new T.Float32BufferAttribute(data.uv,2));g.setIndex(data.indices);if(data.flow)g.setAttribute("waterFlow",new T.Float32BufferAttribute(data.flow,4));g.computeVertexNormals();g.computeBoundingSphere();return g;}
 export function surfaceMaterials(T){
  const clock={value:0},wind={value:.35},player={value:new T.Vector3(1e6,1e6,1e6)},size=128,bytes=new Uint8Array(size*size*4);
- for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=(z*size+x)*4,v=Math.round(215+hash(x,z)*32+hash(x*13,z*11)*8);bytes[i]=bytes[i+1]=bytes[i+2]=v;bytes[i+3]=255;}
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=(z*size+x)*4,v=Math.round(180+landscapeNoise(x/5,z/5)*30+hash(x,z)*29+hash(x*13,z*11)*10);bytes[i]=bytes[i+1]=bytes[i+2]=v;bytes[i+3]=255;}
  const detail=new T.DataTexture(bytes,size,size,T.RGBAFormat);detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.magFilter=T.LinearFilter;detail.minFilter=T.LinearMipmapLinearFilter;detail.generateMipmaps=true;detail.needsUpdate=true;
  const ground=new T.MeshStandardMaterial({vertexColors:true,map:detail,roughness:1});
- const makeWater=cascade=>{
-  const mat=new T.MeshPhongMaterial({vertexColors:true,color:0xffffff,shininess:cascade?20:32,specular:0x557783,side:T.DoubleSide,transparent:false});
+ const makeWater=(cascade,cave=false)=>{
+  const mat=new T.MeshPhongMaterial({vertexColors:true,color:0xffffff,shininess:cascade?20:32,specular:0x557783,emissive:cave?0x123b48:0x000000,emissiveIntensity:cave?.65:0,side:T.DoubleSide,transparent:false});
   mat.onBeforeCompile=s=>{s.uniforms.rpgTime=clock;s.uniforms.rpgWind=wind;
    s.vertexShader="uniform float rpgTime; uniform float rpgWind; attribute vec4 waterFlow; varying vec3 rpgWaterPos; varying vec4 rpgFlow;\n"+s.vertexShader;
    s.vertexShader=s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nrpgWaterPos=position; rpgFlow=waterFlow; float wave=sin(position.x*3.1+position.z*2.3+rpgTime*1.5)+0.45*sin(position.x*7.2-position.z*4.6-rpgTime*1.1); transformed.y+=wave*0.012*clamp(rpgFlow.w,0.0,1.0);");
    s.fragmentShader="uniform float rpgTime; varying vec3 rpgWaterPos; varying vec4 rpgFlow;\n"+s.fragmentShader;
    s.fragmentShader=s.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\nvec2 dir=normalize(rpgFlow.xy+vec2(0.0001)); vec2 side=vec2(-dir.y,dir.x); float along=dot(rpgWaterPos.xz,dir)-rpgTime*rpgFlow.z*1.65; float across=dot(rpgWaterPos.xz,side); float rip=0.6*sin(along*3.7+sin(across*1.3+rpgTime*0.4))+0.25*sin(across*5.3+along*1.7-rpgTime*0.5); diffuseColor.rgb*=0.98+0.055*rip; float foam=pow(max(0.0,sin(across*15.0+sin(along*2.7)+sin(rpgWaterPos.x*2.1+rpgWaterPos.z*3.3))*sin(along*8.0+rpgWaterPos.y*2.5+sin(across*4.1))),6.0); float fast=smoothstep(0.8,1.8,rpgFlow.z); float bank=(1.0-smoothstep(0.0,0.30,rpgFlow.w))*0.24; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.66,0.87,0.88),bank+foam*fast*0.53);"+(cascade?" float fallTravel=dot(rpgWaterPos.xz,dir)-rpgWaterPos.y*1.15-rpgTime*3.7; float ribbons=0.5+0.5*sin(across*25.0+sin(fallTravel*1.7)*0.8); float rush=0.5+0.5*sin(fallTravel*9.0+across*3.4); float streak=pow(ribbons,3.0)*(0.35+0.65*rush); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.78,0.94,0.98),0.16+streak*0.48+foam*0.14);":""));
    s.fragmentShader=s.fragmentShader.replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\nnormal=normalize(normal+vec3(sin(rpgWaterPos.x*4.8+rpgWaterPos.z*2.7+rpgTime*1.3)*0.075,cos(rpgWaterPos.z*5.1-rpgTime*1.6)*0.065,0.0));");
-  };mat.customProgramCacheKey=()=>cascade?"rpg-cascade-v3":"rpg-water-v2";return mat;
+  };mat.customProgramCacheKey=()=>cascade?"rpg-cascade-v3":cave?"rpg-cave-water-v1":"rpg-water-v2";return mat;
  };
- const water=makeWater(false),cascade=makeWater(true);
+ const water=makeWater(false),caveWater=makeWater(false,true),cascade=makeWater(true);
  const foliage=new T.MeshStandardMaterial({color:0xffffff,roughness:.94,side:T.DoubleSide});
  foliage.onBeforeCompile=s=>{s.uniforms.rpgTime=clock;s.uniforms.rpgWind=wind;s.uniforms.rpgPlayer=player;s.vertexShader="uniform float rpgTime; uniform float rpgWind; uniform vec3 rpgPlayer;\n"+s.vertexShader;s.vertexShader=s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat phase=instanceMatrix[3].x*0.8+instanceMatrix[3].z*0.65; float bend=sin(rpgTime*1.6+phase)*0.09*rpgWind; transformed.x+=bend*(position.y+0.5); transformed.z+=bend*0.5*(position.y+0.5); vec3 center=instanceMatrix[3].xyz; vec2 away=center.xz-rpgPlayer.xz; float distance=length(away); float push=(1.0-smoothstep(0.12,1.1,distance))*(1.0-smoothstep(0.25,1.6,abs(center.y-rpgPlayer.y))); vec3 delta=vec3(away.x,0.0,away.y)/max(distance,0.08)*push*0.52; vec3 bx=instanceMatrix[0].xyz,by=instanceMatrix[1].xyz,bz=instanceMatrix[2].xyz; transformed+=vec3(dot(delta,bx)/max(dot(bx,bx),0.001),dot(delta,by)/max(dot(by,by),0.001),dot(delta,bz)/max(dot(bz,bz),0.001)); transformed.y-=push*(position.y+0.5)*0.25;\n#endif");};foliage.customProgramCacheKey=()=>"rpg-foliage-v1";
- return {ground,water,cascade,foliage,detail,clock,wind,player};
+ return {ground,water,caveWater,cascade,foliage,detail,clock,wind,player};
 }
-export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=i*2.4,x=Math.cos(a)*.12,z=Math.sin(a)*.12,h=.15+hash(i,7)*.19,k=p.length/3;const dx=Math.cos(a)*.035,dz=Math.sin(a)*.035;p.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dx*.5,h*.54,z+dz*.5,x+Math.sin(a)*.10,h,z+Math.cos(a)*.10);idx.push(k,k+1,k+2,k,k+2,k+3);}const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<11;i++){const a=i*2.4,r=.04+hash(i,11)*.13,x=Math.cos(a)*r,z=Math.sin(a)*r,h=.09+hash(i,7)*.17,k=p.length/3;const dx=Math.cos(a)*.014,dz=Math.sin(a)*.014;p.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dx*.5,h*.54,z+dz*.5,x+Math.sin(a)*.10,h,z+Math.cos(a)*.10);idx.push(k,k+1,k+2,k,k+2,k+3);}const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;}
 
 // Shared continuous ground surface for camera, terrain, and movement.
 export function baseGroundHeight(world,x,z){return visualElevation(smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z),world.id==="outside")+terrainDelta(world,x,z);}
@@ -87,7 +88,7 @@ function naturalGroundHeight(world,x,z){
 }
 function naturalBankHeight(world,x,z){
  const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);
- const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);
+ const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);if(world.roomTerrain)return roomBed(world,x,z,base);
  if(!world.waterModel){
   if(world.id==="outside"&&world.riverBedRaw){const bed=world.riverBedRaw(x-.5,z-.5,raw);if(Number.isFinite(bed))return visualElevation(Math.min(raw,bed),true)+terrainDelta(world,x,z);}
   return base;

@@ -1,3 +1,4 @@
+import {drawPlant2D} from "./plant-visuals.js";
 import {EXTRA_CROPS} from "./crop-catalog.js";
 import {constructionBlocked} from "./construction.js";
 import {calendarAt} from "./calendar.js";
@@ -14,6 +15,8 @@ export function rectangleForRadius(radius){
  let width=Math.floor(Math.sqrt(n));while(n%width!==0)width--;
  return {width,length:n/width};
 }
+export function inFarmableArea(world,p){if(world?.id!=="outside"||!p)return false;const t=world.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t),area=world.areaAt?.(x,y);return !!area&&ownedLand(world,area.x,area.y);}
+export function farmOnlyItem(item,id){return !!item&&(["hoe","watering_can"].includes(item.toolType)||String(id??item.id??"").endsWith("_seed"));}
 export function farmTile(world,x,y){
  const area=world.areaAt?.(x,y);
  return !!area&&ownedLand(world,area.x,area.y)&&!constructionBlocked(world,x,y)&&["G","L"].includes(world.visualTile?.(x,y)??world.tiles[y]?.[x])&&!world.objects.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===y);
@@ -122,6 +125,7 @@ export function farmPrompt(g){
  if(type==="hoe"&&farmTargets(g.scene,p).some(t=>!g.world.farmPlots?.[key(t.x,t.y)]))return "E · Till soil";
  return null;
 }
+export function priorityWateringCan(g){if(g.player?.tool?.toolType!=="watering_can")return false;const prompt=farmPrompt(g);return !!prompt&&(prompt.startsWith("E · Refill watering can")||prompt.startsWith("E · Water plots"));}
 export function interactFarm(g){
  const prompt=farmPrompt(g);if(!prompt)return false;
  const p=g.player,type=p.tool?.toolType,plots=g.world.farmPlots??={},near=nearbyPlot(g);
@@ -142,6 +146,6 @@ export function drawFarmTile(c,world,x,y,t){
  c.strokeStyle="#593b2a";c.lineWidth=1;for(let i=1;i<=3;i++){c.beginPath();c.moveTo(x*t+5,y*t+i*t/4);c.lineTo((x+1)*t-5,y*t+i*t/4);c.stroke();}
  if(!p.crop)return;const d=cropDefs(world)[p.crop],cx=(x+.5)*t,cy=(y+.5)*t;
  const ready=cropReady(world,p);
- c.font=(p.dead?"22":ready?"27":String(11+Math.floor(12*p.growth/d.days)))+"px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText(p.dead?"🥀":ready?d.icon:"🌱",cx,cy);
+ drawPlant2D(c,p.crop,Math.min(1,p.growth/(d?.days??3)),cx,cy,t,p.dead);
  if(ready){c.save();c.fillStyle="#ffe49b";c.strokeStyle="#503d27";c.lineWidth=1.5;c.beginPath();c.moveTo(cx,cy-20);c.lineTo(cx+5,cy-15);c.lineTo(cx,cy-10);c.lineTo(cx-5,cy-15);c.closePath();c.fill();c.stroke();c.restore();}
 }

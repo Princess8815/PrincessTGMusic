@@ -1,10 +1,13 @@
 import {beginDungeonRun} from "./dungeon-timing.js";
 
 export const DUNGEON_ENTRY_STAMINA=10;
-export function payDungeonEntry(g){
+export const dungeonHours=()=>({cost:60,close:1440,open:360});
+export function dungeonEntryAllowed(g){const {open,close}=dungeonHours(),minute=g.clock.minutes%1440;if(minute>=open&&minute<close)return true;g.notify("This dungeon is closed. Entry hours: 6 AM to midnight.");return false;}
+export function payDungeonEntry(g,{first=true}={}){
+ if(first&&!dungeonEntryAllowed(g))return false;
  const stats=g.player.stats;
  if(stats.stamina<DUNGEON_ENTRY_STAMINA){g.notify("You need at least 10 stamina to enter this dungeon.");return false;}
- stats.stamina-=DUNGEON_ENTRY_STAMINA;g.vitals.render(stats);return true;
+ stats.stamina-=DUNGEON_ENTRY_STAMINA;if(first){g.clock.minutes+=dungeonHours().cost;g.clock.fraction=0;}g.vitals.render(stats);return true;
 }
 
 // A single tutorial per character, shared by future dungeons.
@@ -20,7 +23,7 @@ export function enterDungeonRun(game,destination){
  };
  if(!hud.open({name:"Discovering Dungeons",heading:"Your first dungeon",empty:""},"dungeon-tutorial",start)){beginDungeonRun(game,id);return;}
  const content=hud.content,wrap=document.createElement("section");wrap.className="dungeon-tutorial";
- const intro=document.createElement("p");intro.textContent="You found a hidden dungeon! Entering costs 10 stamina. Mining inside dungeons costs no stamina. Explore carefully, prepare for combat, and make it to the final boss.";
+ const intro=document.createElement("p");intro.textContent="You found a hidden dungeon! Entering costs 10 stamina and advances the world clock by one hour. Dungeons admit adventurers from 6 AM until midnight. World time is frozen throughout the run. Mining inside dungeons costs no stamina. Explore carefully, prepare for combat, and make it to the final boss.";
  wrap.append(intro);
  const lessons=[
   ["⚔","Explore and defeat enemies","Fight monsters and search chests. Watch enemy attacks and move out of dangerous areas."],
