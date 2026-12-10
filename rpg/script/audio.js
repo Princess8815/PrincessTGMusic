@@ -74,7 +74,7 @@ export class RpgAudio {
       }
       if (this.context.state === "running") {
         this.unlocked = true;
-        this.startScheduler();this.preloadDoorSounds();
+        this.startScheduler();
         return Promise.resolve(true);
       }
       return this.context.resume().then(() => {
@@ -83,7 +83,7 @@ export class RpgAudio {
           return false;
         }
         this.unlocked = this.context.state === "running";
-        if (this.unlocked){this.startScheduler();this.preloadDoorSounds();}
+        if (this.unlocked){this.startScheduler();}
         return this.unlocked;
       }).catch(() => false);
     } catch (error) {
@@ -171,10 +171,10 @@ export class RpgAudio {
     const scene=l.scene;this.nextCreature=now+.65;
     const near=(scene.enemies??[]).filter(e=>!e.dummy&&e.hp>0&&this.animalKind(e)&&this.proximity(e)>0);
     for(const o of scene.objects??[]){if(!o.collected&&this.animalKind(o)){const source={...o,x:(o.x+.5)*scene.tileSize,y:(o.y+.5)*scene.tileSize};if(this.proximity(source)>0)near.push(source);}}
-    const eligible=near.filter(e=>this.animalKind(e)!=="chicken"&&(this.animalCooldown.get(this.animalKind(e))??0)<=now);
+    const eligible=near.filter(e=>(this.animalCooldown.get(this.animalKind(e))??0)<=now);
     if(eligible.length){eligible.sort((a,b)=>this.proximity(b)-this.proximity(a));this.creatureSound(eligible[Math.floor(Math.random()*Math.min(3,eligible.length))],"idle");}
   }
-  animalKind(e){const id=[e?.monsterId,e?.def?.appearance,e?.type,e?.kind].join(" ").toLowerCase();return /\bchicken\b/.test(id)?"chicken":/\bcow\b/.test(id)?"cow":/\bhorse\b/.test(id)?"horse":null;}
+  animalKind(e){const ids=[e?.monsterId,e?.def?.appearance,e?.type,e?.kind].map(v=>String(v??"").toLowerCase());return ["chicken","cow","horse"].find(kind=>ids.includes(kind))??null;}
   proximity(e){
     const l=this.listener;if(!l||!Number.isFinite(e?.x)||!Number.isFinite(e?.y)||!l.scene.tileSize)return 0;
     const d=Math.hypot(e.x-l.player.x,e.y-l.player.y)/l.scene.tileSize;
@@ -182,7 +182,7 @@ export class RpgAudio {
   }
   setListener(scene,player,active=true){
     if(!active||!scene||!player){this.listener=null;this.stopAnimalVoice();this.clearAmbientLayers();return;}
-    if(!this.listener||this.listener.scene.id!==scene.id){this.stopAnimalVoice();this.nextCreature=(this.context?.currentTime??0)+.25;this.animalCooldown.clear();this.nextLocationScan=0;}
+    if(!this.listener||this.listener.scene.id!==scene.id){this.stopAnimalVoice();this.clearAmbientLayers();this.nextCreature=(this.context?.currentTime??0)+.25;this.animalCooldown.clear();this.nextLocationScan=0;}
     this.listener={scene,player};
     const voice=this.animalVoice;if(voice){const gain=this.proximity(voice.source);if(!gain||voice.source.hp<=0||this.hidden)this.stopAnimalVoice();else voice.gain.gain.setTargetAtTime(gain*.72,this.context.currentTime,.06);}
   }
@@ -230,21 +230,31 @@ export class RpgAudio {
     if(outside&&/mountain|peak|highland/i.test(id))out.wind=.24;
     if(/forge|blacksmith|sawmill/i.test(id)&&!outside)out.workshop=.055;
     if(outside&&rain)out.rain=.32;
-    let water=0,fall=0,sea=0;
+    let still=0,stream=0,fall=0,sea=0;
     const heightAt=(a,b)=>w.roomTerrain?roomWaterHeight(w,a,b):null;
     for(let dz=-9;dz<=9;dz++)for(let dx=-9;dx<=9;dx++){
       const a=Math.floor(x)+dx+.5,b=Math.floor(z)+dz+.5,dist=Math.hypot(a-x,b-z),gain=Math.max(0,1-dist/9);if(!gain)continue;
       const sample=w.waterModel?.sample(a,b),h=heightAt(a,b),wet=h!==null||sample?.edge>=0||w.tiles?.[Math.floor(b)]?.[Math.floor(a)]==="W";
       if(!wet)continue;
-      water=Math.max(water,gain);
-      if(sample?.ocean)sea=Math.max(sea,gain);
-      if((sample?.speed??0)>1.1)fall=Math.max(fall,gain);
-      if(h!==null)for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){const h2=heightAt(a+i,b+j);if(h2!==null&&Math.abs(h-h2)>.12)fall=Math.max(fall,gain);}
+      const surface=h??(sample?.edge>=0?sample.height:null);
+      if(sample?.ocean&&h===null){sea=Math.max(sea,gain);continue;}
+      let cascade=false;
+      if(Number.isFinite(surface)&&(h!==null||(sample?.speed??0)>1.1)){
+        for(const [i,j] of [[.5,0],[-.5,0],[0,.5],[0,-.5]]){
+          const other=w.waterModel?.sample(a+i,b+j),room=heightAt(a+i,b+j);
+          const next=room??(other?.edge>=0&&!other.ocean?other.height:null);
+          if(Number.isFinite(next)&&Math.abs(surface-next)>.12){cascade=true;break;}
+        }
+      }
+      if(cascade){fall=Math.max(fall,gain);continue;}
+      if(h===null&&(sample?.stream||(sample?.speed??0)>.25))stream=Math.max(stream,gain);
+      else still=Math.max(still,gain);
     }
-    if(water)out.stream=water*.30*(1-fall*.55);
-    if(sea)out.shore=sea*.16;
-    if(fall){out.waterfall=fall*.55;out.fallsNoise=fall*.30;}
-    let chicken=0;for(const e of w.enemies??[]){if(e.hp>0&&this.animalKind(e)==="chicken")chicken=Math.max(chicken,this.proximity(e));}for(const o of w.objects??[]){if(!o.collected&&this.animalKind(o)==="chicken")chicken=Math.max(chicken,this.proximity({x:(o.x+.5)*t,y:(o.y+.5)*t}));}if(chicken)out.chicken=chicken*.52;
+    if(still)out.pond=still*.035;
+    if(stream)out.stream=stream*.11;
+    if(sea)out.shore=sea*.13;
+    if(fall){out.waterfall=fall*.42;out.fallsNoise=fall*.15;}
+    // Only actual animals emit animal voices; no continuous chicken loop.
     return out;
   }
   ambientNoiseBuffer(){
@@ -268,7 +278,7 @@ export class RpgAudio {
     else buffer=this.ambientNoiseBuffer();
     if(!buffer){if((this.ambientRetry.get(kind)??0)<=this.context.currentTime){this.ambientRetry.set(kind,this.context.currentTime+20);this.loadAnimalBuffer(kind);}return null;}
     const node=this.context.createBufferSource(),gain=this.context.createGain();node.buffer=buffer;node.loop=true;gain.gain.value=0;let filter=null;
-    if(recording)node.connect(gain);else{const bands={wind:[230,.65],day:[1050,.55],night:[1800,1.1],forest:[650,.85],rain:[1900,.8],caveAir:[145,.8],room:[240,.7],workshop:[340,.8],stream:[850,.85],shore:[360,.7],fallsNoise:[1200,.65]};const [f,q]=bands[kind]??[500,.8];filter=this.context.createBiquadFilter();filter.type="bandpass";filter.frequency.value=f;filter.Q.value=q;node.connect(filter);filter.connect(gain);}
+    if(recording)node.connect(gain);else{const bands={wind:[230,.65],day:[1050,.55],night:[1800,1.1],forest:[650,.85],rain:[1900,.8],caveAir:[145,.8],room:[240,.7],workshop:[340,.8],pond:[190,.8],stream:[560,.9],shore:[360,.7],fallsNoise:[1200,.65]};const [f,q]=bands[kind]??[500,.8];filter=this.context.createBiquadFilter();filter.type="bandpass";filter.frequency.value=f;filter.Q.value=q;node.connect(filter);filter.connect(gain);}
     gain.connect(this.ambienceBus);node.start(this.context.currentTime,Math.random()*Math.max(0,buffer.duration-.1));
     const layer={node,gain,filter,target:0};this.ambientLayers.set(kind,layer);return layer;
   }
@@ -336,11 +346,14 @@ export class RpgAudio {
     if(name==="anvil-strike"){const at=this.context.currentTime+.005;this.woodNoise(at,.055,4300,3,.28,"bandpass");for(const [pitch,length] of [[84,.32],[95,.20],[101,.13]])this.note(this.effectsBus,pitch,at,length,.09,"triangle",.004);return;}
     const atFx=this.context.currentTime+.005;
     if(name==="door-open"||name==="door-close"||name==="barrel-open"||name==="iron-door-open"||name==="iron-door-close"){
-      if(name!=="barrel-open"&&this.recordedDoor(name,atFx))return;
-      const metal=name.startsWith("iron"),close=name.endsWith("close"),f=metal?1750:530;
-      this.woodNoise(atFx,.32,f,2,.23,"bandpass");this.woodNoise(atFx+.07,.26,f*1.7,2.4,.15,"bandpass");
-      this.woodThump(atFx+(close?.25:.035),metal?250:125,.13,close?.32:.16);
-      this.woodNoise(atFx+(close?.28:.31),.05,metal?3800:1900,1.2,.22,"bandpass");return;
+      // Dedicated latch and hinge effects, independent of animal recordings.
+      const metal=name.startsWith("iron"),close=name.endsWith("close"),barrel=name==="barrel-open";
+      if(!close){this.woodNoise(atFx,.035,metal?2600:1100,1.1,.10,"bandpass");this.woodThump(atFx+.025,metal?180:95,.10,.095);}
+      this.woodNoise(atFx+.045,barrel?.13:.26,metal?1050:300,.75,.09,"bandpass");
+      this.woodNoise(atFx+.10,.19,metal?1800:470,.7,.045,"bandpass");
+      if(close){this.woodThump(atFx+.24,metal?145:85,.16,.26);this.woodNoise(atFx+.25,.045,metal?2800:950,1,.12,"bandpass");}
+      else this.woodNoise(atFx+.29,.035,metal?2200:700,.9,.045,"bandpass");
+      return;
     }
     if(name==="construction-hammer"){const v=.9+Math.random()*.2;this.woodThump(atFx,190*v,.13,.32);this.woodNoise(atFx,.045,2600*v,1.5,.30,"bandpass");this.woodNoise(atFx,.025,5200*v,2,.13,"highpass");return;}
     if(name==="construction-stage"){this.woodThump(atFx,105,.18,.22);[67,72,76].forEach((n,i)=>this.note(this.effectsBus,n,atFx+.05+i*.09,.19,.09,"triangle",.008));return;}
