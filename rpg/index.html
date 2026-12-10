@@ -190,6 +190,7 @@
   <dialog id="fishing-dialog" class="game-dialog">
 <div class="inventory-header">
 <h2>Fishing</h2><button id="fishing-close" type="button">Release fish</button></div><p id="fishing-status"></p>
+<section id="net-fishing-hud" aria-label="Net fishing status"><div class="net-fishing-stats"><div><label for="net-fishing-health">Net health <strong id="net-fishing-health-text"></strong></label><progress id="net-fishing-health" max="3" value="3"></progress></div><div>Fish scooped <strong id="net-fishing-count">0 / 1</strong></div><div>Time <strong id="net-fishing-time">30s</strong></div></div><canvas id="net-fishing-canvas" width="640" height="360" aria-label="Underwater fishing arena"></canvas><p class="net-fishing-hint">Gold fish: main catch · Teal fish: bonus catches · Rocks and debris damage your net.</p></section>
 <div id="fishing-meter">
 <div id="fishing-zone"></div>
 <div id="fishing-marker" aria-hidden="true">🐟</div></div><label for="fishing-progress">Catch progress</label><progress id="fishing-progress" max="1" value="0.3"></progress>
