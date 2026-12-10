@@ -202,7 +202,16 @@ export class ThreeWorld{
  building(x,y,z,w,d,wall=0xe1c5a3,roof=0xa66561,completed=true,floors=1,style=null,add=(...args)=>this.add(...args),portal=null,frame=null){
   const h=completed?1.9+(floors-1)*1.12:.65;
   const openingW=Math.min(.82,w*.48),openingH=Math.min(1.58,h*.88);
-  if(portal&&completed){const side=(w*.96-openingW)/2;for(const sign of [-1,1])add("box",wall,x+sign*(openingW/2+side/2),y+h/2,z,side,h,d*.96);add("box",wall,x,y+(openingH+h)/2,z,openingW,h-openingH,d*.96);}else add("box",wall,x,y+h/2,z,w*.96,h,d*.96);
+  if(portal&&completed){
+   const side=(w*.96-openingW)/2;
+   for(const sign of [-1,1])add("box",wall,x+sign*(openingW/2+side/2),y+h/2,z,side,h,d*.96);
+   add("box",wall,x,y+(openingH+h)/2,z,openingW,h-openingH,d*.96);
+   // The travel door is on local +Z only. Seal the rear of the cutout so
+   // the opposite facade cannot expose a tunnel or the back of the door.
+   // Use the same rotated adder as the shell; keep the front portal clear.
+   const rearDepth=Math.min(.22,d*.48);
+   add("box",wall,x,y+openingH/2,z-d*.48+rearDepth/2,openingW,openingH,rearDepth);
+  }else add("box",wall,x,y+h/2,z,w*.96,h,d*.96);
   if(!completed){for(const a of [-1,1])for(const b of [-1,1])add("box",0x96744e,x+a*w*.44,y+.6,z+b*d*.44,.10,1.2,.10);return;}
   const wood=style?.[2]??0x79563f,trim=style?.[3]??0xc5a27b,stone=0x929087,front=z+d*.49,back=z-d*.49,kind=style?.[4];
   add("box",stone,x,y+.12,z,w*.99,.24,d*.99);
