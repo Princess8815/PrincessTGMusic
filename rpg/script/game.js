@@ -38,6 +38,7 @@ import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js";
 import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
+import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
 import {eatFood,regenHealth,deathPenalty} from "./food.js";
 import {Combat,STYLES} from "./combat.js";
 import {WorkQueue} from "./work-queue.js";
@@ -146,7 +147,7 @@ export class VillageGame {
     document.getElementById("rpg-jump").textContent="Jump ("+label("jump")+")";document.getElementById("rpg-recover").textContent="Recover ("+label("recover")+")";document.querySelector("#tool-slot .slot-number").textContent=label("tool");this.inventory?.render();this.renderFood();
   }
   renderFood(){const button=document.getElementById("quick-food");if(!button)return;const id=this.inventory?.slots[this.inventory.selected]?.id,item=this.world?.items[id],food=item&&(item.heal>0||item.restoreStamina>0),count=food?this.inventory.count(id):0,text=(food?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";if(button.textContent!==text)button.textContent=text;button.title=food?item.name+" · "+count+" available":"Select food in the hotbar";const mobile=document.getElementById("mobile-food");if(mobile){const label=food?item.name+" · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}}
-  eat(index){if(this.developer?.active||this.saves?.deathPending||this.player.mount)return;const id=this.inventory.slots[index]?.id;if(this.world.items[id]?.consumableCollectible){this.redeemRpgCollectible(index,id);return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP · +"+result.restored+" SP":result.reason);}
+  eat(index){if(this.developer?.active||this.saves?.deathPending||this.player.mount)return;const id=this.inventory.slots[index]?.id;if(this.world.items[id]?.consumableCollectible){this.redeemRpgCollectible(index,id);return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · "+(result.healOverTime?"+"+result.rate+" HP/sec for "+result.healOverTime+"s":"+"+result.healed+" HP")+" · +"+result.restored+" SP":result.reason);}
   redeemRpgCollectible(index,id){
     if(id!=="abyssal_axolotl_token"||this.saves?.blocked||this.inventory.isBusy?.()||this.combat.hostile())return;
     const key="abyssal_king_collectible",p=this.player;p.completedQuests??=[];
@@ -266,7 +267,7 @@ export class VillageGame {
     }
     return gain;
   }
-  paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(this.developer?.active)return;if(this.player?.mount){this.notify("Dismount to craft.");return;}if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text){
     document.getElementById("equipment-feedback").textContent=text;this.notify(text);
@@ -483,6 +484,7 @@ export class VillageGame {
     }
     if(wardrobeNear(this)){this.wardrobe.open();return;}
     if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}void this.sleep();return;}
+    if(interactTextileWorkshop(this))return;
     if(interactConstruction(this))return;
     const nearbyLoot=nearestObject({...scene,objects:scene.objects.filter(o=>o.monsterLoot&&!o.collected&&o.expiresAt>this.combat.time)},this.player,48);
     if(nearbyLoot&&!this.combat.target){this.collectObject(nearbyLoot);return;}
@@ -626,6 +628,7 @@ export class VillageGame {
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(object)this.prompt.textContent="E · "+(["exchange-counter","city-bank","service"].includes(object.type)?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?(this.player.paidMembership?"Browse collectibles":"Members only · Collectibles"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="Equip a hatchet";
+    const textile=nearbyTextileWorkshop(this);if(textile&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · Use "+(textile.kind==="spinning_wheel"?"Spinning Wheel":"Tannery");}
     if(farmService&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+(farmService.kind==="seedmaker"?"Use Seed Maker":"Manage livestock");}
     if(buildPrompt&&!shieldRock&&!lodestone&&!portal&&!bed&&!wardrobeNear(this)){this.prompt.hidden=false;this.prompt.textContent=buildPrompt;}
     const hammerHint=hammerPrompt(this);if(hammerHint&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+hammerHint;}
