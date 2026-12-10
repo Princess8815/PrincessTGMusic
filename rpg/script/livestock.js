@@ -1,7 +1,7 @@
 import {PLANS,percent,effectiveLevel} from "./construction.js";
 import {farmDay,cropDefs} from "./farming.js";
-export const ANIMALS={cow:{name:"Cow",building:"barn",capacity:4,price:150,hp:30,food:"wheat",icon:"🐄"},chicken:{name:"Chicken",building:"coop",capacity:6,price:40,hp:10,food:"seeds",icon:"🐔"},horse:{name:"Horse",building:"stable",capacity:2,price:350,hp:50,food:"oat",icon:"🐎"}};
-export const MATURITY_DAYS={chicken:3,cow:7,horse:10};
+export const ANIMALS={cow:{name:"Cow",building:"barn",capacity:4,price:150,hp:30,food:"wheat",icon:"🐄"},sheep:{name:"Sheep",building:"barn",capacity:4,price:100,hp:20,food:"wheat",icon:"🐑"},chicken:{name:"Chicken",building:"coop",capacity:6,price:40,hp:10,food:"seeds",icon:"🐔"},horse:{name:"Horse",building:"stable",capacity:2,price:350,hp:50,food:"oat",icon:"🐎"}};
+export const MATURITY_DAYS={chicken:3,cow:7,sheep:5,horse:10};
 export const BASE_HORSE_STATS={speed:165,attack:10,health:50,defense:10};
 const statKeys=Object.keys(BASE_HORSE_STATS);
 const roundStat=n=>Math.round(n*100)/100;
@@ -44,7 +44,7 @@ export function advanceLivestock(g,random=Math.random){
   for(const a of st.animals)if(a.fedDay===n){if(a.kind==="chicken"&&mature(a)&&a.productDay<n){a.eggs=Math.min(999,(a.eggs??0)+1);a.productDay=n;}if(!mature(a))a.age=Math.min(MATURITY_DAYS[a.kind],a.age+1);}
   for(const b of farms(g)){
    if(animalsIn(g,b.id).length>=capacity(b)||st.animals.length>=600)continue;
-   const pair=animalsIn(g,b.id).filter(a=>mature(a)&&a.fedDay===n&&a.breedDay<=n-3&&a.id!==st.mounted).slice(0,2);
+   const eligible=animalsIn(g,b.id).filter(a=>mature(a)&&a.fedDay===n&&a.breedDay<=n-3&&a.id!==st.mounted);const pair=Object.keys(ANIMALS).map(kind=>eligible.filter(a=>a.kind===kind).slice(0,2)).find(pair=>pair.length===2)??[];
    if(pair.length<2||random()>=.25)continue;
    for(const a of pair)a.breedDay=n+1;
    const kind=pair[0].kind,stats=kind==="horse"?inheritHorseStats(pair[0].stats,pair[1].stats,random):null;
@@ -57,12 +57,13 @@ export function openLivestock(g,only=null){
  if(!g.servicesHUD.open({name:"Farm livestock",heading:only?"Manage this building":"Farmer Finn · buy animals for your completed farm buildings",empty:""},"livestock"))return;
  const root=g.servicesHUD.content;
  function draw(){root.replaceChildren();root.append(ui("p","Feed animals daily to grow babies. Fed adults may breed automatically if their pen has room. Village coins: "+g.inventory.count("coin")));
- for(const b of farms(g).filter(b=>!only||b.id===only)){const [kind,d]=Object.entries(ANIMALS).find(([,d])=>d.building===b.kind),list=animalsIn(g,b.id),section=document.createElement("section");section.className="production-row";section.append(ui("h3",PLANS[b.kind].name+" · Tier "+(b.tier??1)+" · "+list.length+"/"+capacity(b)),ui("p","Farm tile "+b.x+", "+b.y+" · Food: "+(d.food==="seeds"?"Any crop seeds":d.food==="oat"?"Oats":"Wheat")));
- if(!only)section.append(btn( "Buy baby "+d.name+" · "+d.price+" coins",()=>{if(buy(g,b,kind))draw();},list.length>=capacity(b)||g.inventory.count("coin")<d.price));
+ for(const b of farms(g).filter(b=>!only||b.id===only)){const types=Object.entries(ANIMALS).filter(([,d])=>d.building===b.kind),d=types[0][1],list=animalsIn(g,b.id),section=document.createElement("section");section.className="production-row";section.append(ui("h3",PLANS[b.kind].name+" · Tier "+(b.tier??1)+" · "+list.length+"/"+capacity(b)),ui("p","Farm tile "+b.x+", "+b.y+" · Food: "+(d.food==="seeds"?"Any crop seeds":d.food==="oat"?"Oats":"Wheat")));
+ if(!only)for(const [kind,d] of types)section.append(btn("Buy baby "+d.name+" · "+d.price+" coins",()=>{if(buy(g,b,kind))draw();},list.length>=capacity(b)||g.inventory.count("coin")<d.price));
  const cost=upgradeCost(b);if((b.tier??1)<3)section.append(ui("p","Upgrade · Construction Lv "+cost.level+" · "+cost.materials.map(m=>g.world.items[m.id].name+" ×"+m.quantity).join(", ")),btn("Upgrade capacity",()=>{if(effectiveLevel(g)<cost.level||!g.inventory.exchange(cost.materials,[]))return;b.tier=(b.tier??1)+1;g.featureState.construction.xp+=cost.xp;draw();},effectiveLevel(g)<cost.level||cost.materials.some(m=>g.inventory.count(m.id)<m.quantity)));
- for(const a of list){const row=document.createElement("div");row.append(ui("p",d.icon+" "+(mature(a)?"Adult ":"Baby ")+d.name+" · HP "+a.hp+"/"+maxHp(a)+" · "+(fed(g,a)?"Fed":"Hungry")+(mature(a)?"":" · Growth "+a.age+"/"+MATURITY_DAYS[a.kind]+" fed days")),btn("Feed",()=>{feed(g,a);draw();},fed(g,a)||!foodId(g,a)));
+ for(const a of list){const kind=a.kind,d=ANIMALS[kind];const row=document.createElement("div");row.append(ui("p",d.icon+" "+(mature(a)?"Adult ":"Baby ")+d.name+" · HP "+a.hp+"/"+maxHp(a)+" · "+(fed(g,a)?"Fed":"Hungry")+(mature(a)?"":" · Growth "+a.age+"/"+MATURITY_DAYS[a.kind]+" fed days")),btn("Feed",()=>{feed(g,a);draw();},fed(g,a)||!foodId(g,a)));
  if(kind==="horse")row.append(ui("p","Speed "+a.stats.speed+"% · Attack boost "+a.stats.attack+"% · Health "+a.stats.health+" · Defense boost "+a.stats.defense+"%"));
  if(kind==="cow")row.append(btn("Collect milk",()=>{if(!mature(a)||!fed(g,a)||a.productDay===day(g)||!g.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_milk",quantity:1}]))return;a.productDay=day(g);g.gainXp("farming",8);draw();},!mature(a)||!fed(g,a)||a.productDay===day(g)||!g.inventory.count("bucket")));
+ if(kind==="sheep")row.append(btn("Shear sheep · 1 wool",()=>{if(!mature(a)||a.productDay===day(g)||!g.inventory.count("shears")||g.inventory.isBusy?.()||!g.inventory.add("wool",1))return;a.productDay=day(g);g.gainXp("farming",8);draw();},!mature(a)||a.productDay===day(g)||!g.inventory.count("shears")||!g.inventory.capacityFor("wool")));
  if(kind==="chicken"){const eggs=a.eggs??0;row.append(btn("Collect eggs ("+eggs+")",()=>{const n=Math.min(a.eggs??0,g.inventory.capacityFor("farm_egg"));if(n>0&&g.inventory.add("farm_egg",n)){a.eggs-=n;g.gainXp("farming",n*8);draw();}},!eggs||!g.inventory.capacityFor("farm_egg")));}
  if(kind==="horse"&&only)row.append(btn("Ride horse",()=>{if(g.player.mapId!=="outside"||!mature(a)||!fed(g,a)||g.combat.hostile()||g.inventory.isBusy?.())return;state(g).mounted=a.id;syncMount(g);g.servicesHUD.close();},!mature(a)||!fed(g,a)||!!g.player.mount));
  section.append(row);}
