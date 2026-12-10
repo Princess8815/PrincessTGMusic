@@ -21,6 +21,7 @@ export const SKILLS=[
     "icon": "🛡",
     "startLevel": 1
   },
+  {"id":"ranged","name":"Ranged","icon":"🏹","startLevel":1},
   {
     "id": "health",
     "name": "Health",
