@@ -4,6 +4,9 @@ export const ROTATING_TOOLS=["sword","hoe","watering_can"];
 export function heldType(item){
  const k=String(item?.id??item?.name??"").toLowerCase(),cat=item?.category;
  if(item?.furnitureKind)return "furniture";
+ if(item?.fishingMethod==="net"||/fishing_net/.test(k))return "fishing_net";
+ if(item?.fishingMethod==="harpoon"||/harpoon/.test(k))return "harpoon";
+ if(k==="bow_string")return "material";
  if(/bow/.test(k))return "bow";
  if(item?.weaponClass)return item.weaponClass;
  if(item?.toolType)return item.toolType;
