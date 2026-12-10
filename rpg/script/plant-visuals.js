@@ -46,7 +46,7 @@ export function plantProfile(id){
 // The same primitive stream is consumed by both 3D and canvas renderers.
 export function plantModel(add,id,growth,x,y,z,dead=false){
  const p=plantProfile(id),g=clamp(Number(growth)||0),h0=hash(id+":"+Math.floor(x)+":"+Math.floor(z)),phase=p.angle+(h0%101)/100*.7,H=p.height*(.91+(h0%17)/100),S=p.spread*(.94+(h0%11)/100),f=p.family;
- const a=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,dead?mix(c,0x80664a,.78):c,x+dx*S,y+dy*H,z+dz*S,w*S,h*H,d*S,ry,dead?rz+.12:rz,rx);
+ const a=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,dead?mix(c,0x80664a,.78):c,x+dx*S,y+dy*H,z+dz*S,w*S,h*H,d*S,ry,dead?rz+.12:rz,rx,0,[x,y,z]);
  const stem=(dx,dz,h,w=.038)=>a("cylinder",p.stem,dx,h/2,dz,w,h,w);
  const leaf=(dx,dy,dz,w,h,d,angle=0,tilt=0)=>a("leaf",p.leaf,dx,dy,dz,w,h,d,angle,tilt);
  const ball=(c,dx,dy,dz,w,h=w,d=w)=>a("ball",c,dx,dy,dz,w,h,d);
