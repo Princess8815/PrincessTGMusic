@@ -1,3 +1,4 @@
+import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
 import { VILLAGE_TEMPO, VILLAGE_BARS } from "./village-music.js";
 import {roomWaterHeight} from "./room-terrain.js";
@@ -71,6 +72,7 @@ export class RpgAudio {
         this.effectsBus.connect(master);
         this.ambienceBus.connect(master);
         master.connect(this.context.destination);
+        void this.preloadDoorSounds();
       }
       if (this.context.state === "running") {
         this.unlocked = true;
@@ -311,31 +313,23 @@ export class RpgAudio {
     else {noise(0,.28,620,1.3,.19);tone(45,0,.26,.10,"triangle");}
   }
 
-  // Local mechanical door effects, with no dependency on animal recordings.
-  doorClip(name){
-    const cache=this.doorClips??=new Map();if(cache.has(name))return cache.get(name);
-    const metal=name.startsWith("iron"),close=name.endsWith("close"),rate=this.context.sampleRate,duration=close?.58:.64;
-    const buffer=this.context.createBuffer(1,Math.ceil(rate*duration),rate),data=buffer.getChannelData(0);
-    let seed=metal?125879:784129,slow=0,previous=0;
-    for(let i=0;i<data.length;i++){
-      const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      const noise=seed/2147483648-1;slow+=.12*(noise-slow);const grit=noise-previous;previous=noise;
-      const impact=(start,amp,decay,frequencies)=>{const d=t-start;if(d<0)return 0;const env=Math.min(1,d*rate/12)*Math.exp(-d/decay);return amp*env*(.40*noise+frequencies.reduce((sum,hz,j)=>sum+Math.sin(2*Math.PI*hz*d)/(j+1),0)*.52);};
-      const hingeStart=close?.01:.065,hingeEnd=close?.29:.51,q=(t-hingeStart)/(hingeEnd-hingeStart);
-      const hinge=q>0&&q<1?Math.sin(Math.PI*q)**.65*(.20*slow+.035*grit+.10*Math.sin(2*Math.PI*((metal?460:145)*t+5*Math.sin(2*Math.PI*3*t)))*(.6+.4*Math.sin(2*Math.PI*17*t))):0;
-      const latch=close?impact(.31,.34,.030,metal?[740,1530]:[360,830])+impact(.365,.23,.025,[560,1100]):impact(.012,.38,.027,metal?[760,1640]:[310,680])+impact(.055,.22,.024,[480,1050]);
-      const frame=close?impact(.29,.75,.067,metal?[125,320,710]:[82,172,290]):impact(.43,.24,.05,metal?[210,420]:[105,220]);
-      data[i]=(hinge+latch+frame)*Math.max(0,Math.min(1,t/.006,(duration-t)/.035));
-    }
-    let peak=0;for(const v of data)peak=Math.max(peak,Math.abs(v));
-    if(peak>0)for(let i=0;i<data.length;i++)data[i]*=.86/peak;
-    cache.set(name,buffer);return buffer;
+  preloadDoorSounds(){
+    if(this.doorLoad)return this.doorLoad;
+    const ctx=this.context;this.doorClips??=new Map();
+    this.doorLoad=Promise.all(Object.entries(DOOR_RECORDINGS).map(async([name,encoded])=>{
+      try{const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));const buffer=await ctx.decodeAudioData(bytes.buffer);this.doorClips.set(name,buffer);}
+      catch(error){console.warn("Door recording could not be decoded",name,error);}
+    }));return this.doorLoad;
   }
   playDoor(name,at){
-    const node=this.context.createBufferSource(),gain=this.context.createGain();
-    node.buffer=this.doorClip(name);gain.gain.value=1.35;
-    node.connect(gain);gain.connect(this.effectsBus);
-    node.onended=()=>{node.disconnect();gain.disconnect();};node.start(at);
+    const play=()=>{
+      if(this.hidden||this.context?.state!=="running"||!this.effectsVolume)return;
+      const clip=this.doorClips?.get(name);if(!clip)return;
+      const node=this.context.createBufferSource(),gain=this.context.createGain();
+      node.buffer=clip;gain.gain.value=.9;node.connect(gain);gain.connect(this.effectsBus);
+      node.onended=()=>{node.disconnect();gain.disconnect();};node.start(Math.max(at,this.context.currentTime));
+    };
+    if(this.doorClips?.has(name))play();else this.preloadDoorSounds().then(()=>{if(this.context.currentTime-at<.35)play();});
   }
   // Available to future game screens as well as the home menu.
   playEffect(name) {
