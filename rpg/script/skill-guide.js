@@ -1,3 +1,4 @@
+import {isBow} from "./archery.js";
 import {fishItemIcon} from "./fish-visuals.js";
 // Build guides from the same loaded catalogs used by gameplay, including admin overrides.
 export const SKILL_DESCRIPTIONS={
@@ -9,7 +10,8 @@ export const SKILL_DESCRIPTIONS={
  mining:"Mine rocks and ores with an equipped pickaxe. Higher levels unlock more rock types. Stronger pickaxes break rocks faster.",
  smithing:"Smelt ores into bars at the Smeltery and use the Blacksmith's anvil to make equipment and other metal items. Both activities train Smithing.",
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
- fletching:"Make bows, arrows and other ranged supplies through the Craft menu. Higher levels unlock more advanced recipes.",
+ fletching:"Carve unstrung bows, add bow strings, and assemble ten arrows from shafts, feathers and smith-made tips.",
+ ranged:"Equip a bow and arrows. Hold interact to draw, then release. Full draw reaches the bow’s maximum range. Damage earns Ranged and Health XP.",
  fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, weather, season and time.",
  cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
  firemaking:"Use wood or logs with a tinderbox in your inventory on clear outdoor grass. Higher levels unlock additional fuels.",
@@ -36,7 +38,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  };
  const fisher=["fishermens_lost_rod"];
  for(const [id,item] of Object.entries(items)){
-  const gear=skill==="attack"&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&item.toolType==="fishing_rod"?"fishingLevel":null;
+  const gear=skill==="ranged"&&isBow(item)?"rangedLevel":skill==="attack"&&!isBow(item)&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&item.toolType==="fishing_rod"?"fishingLevel":null;
   if(gear)add("equip:"+id,item.name,item[gear]??1,"Equipment",item,"Equip this item."+ (skill==="fishing"?" Fishing itself also requires the fishing quest.":""));
  }
  if(skill==="woodcutting"||skill==="mining"){
