@@ -1,4 +1,4 @@
-import {travelDoorFrame,reciprocalDoor,doorLink,doorLocal,isTravelDoor} from "./house.js";
+import {travelDoorFrame,reciprocalDoor,doorLink,doorLocal,isTravelDoor,doorOpenFraction} from "./house.js";
 import {plantModel} from "./plant-visuals.js";
 import {climbPose,swimPose} from "./character-rig-3d.js";
 import {roomCode,roomWall,roomWet,drawRoomWall,roomWaterGeometry,drawPoolLadder,drawRoomStairs,drawRoomDoor} from "./room-terrain.js";
@@ -388,8 +388,8 @@ export class ThreeWorld{
    const dest=o.target==="outside"?world:world.interiors?.[o.target],back=dest&&reciprocalDoor(world,w,o,dest);if(!back||dest===w)continue;
    candidates.push({o,f,d,dest,back});
   }
-  candidates.sort((a,b)=>(a.o.open?0:1)-(b.o.open?0:1)||a.d-b.d);const next=candidates[0];if(!next)return;
-  const {o,f,dest,back,d}=next,state=this.prepareNeighbor(dest,back,p,time,mode,r);if(!state||d>6.5)return;if(!o.open&&(state.terrainPending?.length||this.portalWarmed?.get(dest)===state.sceneryStamp))return;
+  candidates.sort((a,b)=>Number(doorOpenFraction(b.o,time*1000,p)>0)-Number(doorOpenFraction(a.o,time*1000,p)>0)||a.d-b.d);const next=candidates[0];if(!next)return;
+  const {o,f,dest,back,d}=next,state=this.prepareNeighbor(dest,back,p,time,mode,r);if(!state||d>6.5)return;const opening=doorOpenFraction(o,time*1000,p);if(opening<=0&&(state.terrainPending?.length||this.portalWarmed?.get(dest)===state.sceneryStamp))return;
   const panel=this.doorPanels.find(a=>a.o===o);if(!panel)return;
   const to=travelDoorFrame(dest,back),link=doorLink(f,to),T=this.T,srcY=panel.d.y,destPanel=state.doorPanels.find(a=>a.o===back),dstY=destPanel?.d.y??this.height(dest,to.x,to.z),dy=walkHeight(w,f.x,f.z)-walkHeight(dest,to.x,to.z);
   const {cs,sn}=link,pc=this.portalCamera,position=camera.position;
@@ -406,12 +406,16 @@ export class ThreeWorld{
    if(destPanel)destPanel.g.visible=false;
    // Exclude geometry on the viewer's side of the destination threshold.
    const normal=new T.Vector3(to.ix,0,to.iz);this.renderer.clippingPlanes=[new T.Plane().setFromNormalAndCoplanarPoint(normal,new T.Vector3(to.x+to.ix*.015,0,to.z+to.iz*.015))];
-   this.surface.player.value.set(to.x,walkHeight(dest,to.x,to.z)+.65,to.z);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=!!o.open;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
+   this.surface.player.value.set(to.x,walkHeight(dest,to.x,to.z)+.65,to.z);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=opening>0;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
   }finally{this.surface.player.value.copy(previousPlayer);this.surface.wind.value=previousWind;this.renderer.setRenderTarget(previousTarget);this.renderer.clippingPlanes=previousClips;this.renderer.shadowMap.enabled=previousShadow;if(destPanel)destPanel.g.visible=previousDoorVisible;for(const root of roots)root.removeFromParent();actors.removeFromParent();}
  }
  disposePortalView(){for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
  addHingedDoor(o,d){const g=new this.T.Group(),w=d.width??.82;g.position.set(d.x,d.y,d.z);this.doorRoot.add(g);this.piece(g,"box",d.metal?0x555f64:d.color??0x90623a,w/2,d.h/2,0,w,d.h,.09,0,0,d.metal?"metal":"skin");for(let k=1;k<6;k++)this.piece(g,"box",d.metal?0x353f46:0x654529,k*w/6,d.h/2,.048,.017,d.h*.95,.014);for(const yy of [d.h*.22,d.h*.78])this.piece(g,"box",d.metal?0x899398:0x4c3d2d,w/2,yy,.065,w*.95,.065,.025);for(const side of [-1,1])this.piece(g,"ball",0xd6b574,w*.85,d.h*.51,side*.075,.075,.075,.075,0,0,"metal");this.doorPanels.push({o,d,g});}
- updateHingedDoors(p,time){for(const {o,d,g} of this.doorPanels){const locked=o.memberOnly&&!p.paidMembership,target=o.open&&!locked?1:0,elapsed=time*1000-(o.doorTransitionAt??-10000),f=locked?1:Math.max(0,Math.min(1,elapsed/380)),smooth=f*f*(3-2*f),angle=target?smooth:1-smooth;g.rotation.y=d.yaw+Math.PI/2*angle;}}
+ updateHingedDoors(p,time){for(const {o,d,g} of this.doorPanels){const fraction=doorOpenFraction(o,time*1000,p);g.visible=true;
+  // Both exterior and interior facades expose local +Z to the player.
+  // Swing into that clear half-space rather than into solid wall geometry.
+  g.rotation.y=d.yaw-Math.PI*0.55*fraction;
+ }}
  axolotl(group,a={}){return buildRig(this.T,group,(...args)=>this.piece(...args),{...a,skin:color(a.skin,0xe991b4),belly:color(a.belly,0xffe0e4),gill:color(a.gills,0xc8588a),eye:color(a.eyeColor,0x233244),accessory:color(a.accessoryColor,0xe6b859)},armorModel);}
  animateCharacter(g,x,z,time,moving,walkTime,working=false,attack=1,holding=false,mounted=false,facing="down"){const state=g.userData.gait??={};const dt=Math.min(.1,Math.max(0,time-(state.time??time)));updateGait(state,time,x,z,moving,walkTime);const pose=gaitPose(state.phase,state.amount,time,working,attack,holding,mounted);const rig=g.userData.rig;if(rig)applyGait(rig,pose);g.rotation.y=smoothFacing(state.heading,facingYaw(facing),dt);state.heading=g.rotation.y;return pose;}
 
