@@ -52,7 +52,7 @@ import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./buil
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
-import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame } from "./house.js";
+import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
@@ -392,7 +392,7 @@ export class VillageGame {
     const now=performance.now(),p=this.player,plan=planDoorPassage(this.world,scene,portal,p,canOccupy);
     if(plan?.blocked){this.notify("The other side of this doorway is blocked.");return false;}
     this.manualTravelDoors?.delete(portal);
-    if(!plan){this.doorTravel={scene,portal,travel,at:Math.max(now,(portal.doorTransitionAt??0)+400)};return true;}
+    if(!plan){this.doorTravel={scene,portal,travel,at:Math.max(now,(portal.doorTransitionAt??0)+DOOR_SWING_MS)};return true;}
     const t=scene.tileSize,start={x:p.x,y:p.y},end={x:plan.source.x*t,y:plan.source.z*t};
     p.doorPassage={sceneId:scene.id,frame:plan.from};this.doorTravel={scene,portal,travel,plan,stage:"approach",start,end,started:now,at:now+Math.max(70,Math.hypot(end.x-start.x,end.y-start.y)/Math.max(100,p.speed)*1000)};return true;
   }
@@ -401,11 +401,11 @@ export class VillageGame {
     // Walking never opens doors or gates. Only close previously interacted-with ones.
     for(const [o,state] of doors){
       if(state.scene!==scene||!o.open){if(state.scene!==scene&&o.open){o.open=false;o.doorTransitionAt=now;}doors.delete(o);continue;}
-      const d=Math.hypot(x-o.x-.5,z-o.y-.5);if(d>1.35&&now-state.opened>450){o.open=false;o.doorTransitionAt=now;this.doorSound(o,false);doors.delete(o);}
+      const d=Math.hypot(x-o.x-.5,z-o.y-.5);if(d>1.35&&now-state.opened>DOOR_SWING_MS){o.open=false;o.doorTransitionAt=now;this.doorSound(o,false);doors.delete(o);}
     }
     for(const [o,state] of this.manualTravelDoors??[]){
       if(state.scene!==scene||!o.open){if(o.open){o.open=false;o.doorTransitionAt=now;}this.manualTravelDoors.delete(o);continue;}
-      if(Math.hypot(x-o.x-.5,z-o.y-.5)>2.8&&now-state.opened>500){o.open=false;o.doorTransitionAt=now;this.manualTravelDoors.delete(o);this.doorSound(o,false);}
+      if(Math.hypot(x-o.x-.5,z-o.y-.5)>2.8&&now-state.opened>DOOR_SWING_MS){o.open=false;o.doorTransitionAt=now;this.manualTravelDoors.delete(o);this.doorSound(o,false);}
     }
   }
   tickTravelDoors(now){
@@ -427,7 +427,7 @@ export class VillageGame {
             const t=plan.dest.tileSize,start={x:plan.landing.x*t,y:plan.landing.z*t},end={x:plan.arrival.x*t,y:plan.arrival.z*t};
             p.x=start.x;p.y=start.y;p.motionX=p.x;p.motionY=p.y;p.moving=true;p.doorPassage={sceneId:plan.dest.id,frame:plan.to};
             if(this.renderer.cameraAvailable){this.renderer.yaw+=plan.yawDelta;p.facing=cameraFacing(this.renderer.yaw);}else{const {ix,iz}=plan.to;p.facing=Math.abs(ix)>Math.abs(iz)?ix>0?"right":"left":iz>0?"down":"up";}
-            plan.back.open=true;plan.back.doorTransitionAt=now-400;
+            plan.back.open=true;plan.back.doorTransitionAt=now-DOOR_SWING_MS;
             this.doorTravel={...task,stage:"arrival",start,end,started:now,at:now+Math.max(80,Math.hypot(end.x-start.x,end.y-start.y)/Math.max(100,p.speed)*1000)};
             portal.open=false;portal.doorTransitionAt=now;
           }else{delete p.doorPassage;p.x=task.start.x;p.y=task.start.y;p.moving=false;portal.open=false;portal.doorTransitionAt=now;this.doorSound(portal,false);}
@@ -436,7 +436,7 @@ export class VillageGame {
         }
       }else if(now>=task.at){
         this.doorTravel=null;travel();const dest=this.scene,back=dest!==scene?(dest.portals??[]).find(q=>q.target===scene.id&&isTravelDoor(dest,q,this.world)):null;
-        if(back){back.open=true;back.doorTransitionAt=now-400;this.doorClosing={portal:back,scene:dest,at:now+350,frame:travelDoorFrame(dest,back)};}else this.doorSound(portal,false);
+        if(back){back.open=true;back.doorTransitionAt=now-DOOR_SWING_MS;this.doorClosing={portal:back,scene:dest,at:now+350,frame:travelDoorFrame(dest,back)};}else this.doorSound(portal,false);
         portal.open=false;portal.doorTransitionAt=now;this.doorReentryAt=now+500;
       }
     }
