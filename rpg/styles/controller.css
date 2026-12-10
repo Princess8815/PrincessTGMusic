@@ -156,3 +156,16 @@ body.touch-rpg .game-screen .game-hud #rpg-game-actions button{min-height:44px}
  .game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]),body.touch-rpg .game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]){padding:12px;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(36px,auto);align-content:start}
  .game-screen .game-hud #rpg-game-actions button{min-height:38px;font-size:.76rem}
 }
+
+/* Stable geometry for transfer screens, even after the last item is moved. */
+#service-dialog[open]:is(:has(.bank-shell),:has(.trade-layout)),body.touch-rpg #service-dialog[open]:is(:has(.bank-shell),:has(.trade-layout)){
+ position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;
+ border:0;border-radius:0;box-sizing:border-box;padding:clamp(10px,2vw,24px) clamp(12px,3vw,42px) 80px;
+ overflow:auto;scrollbar-gutter:stable;background:#173a3e;
+}
+#service-content .trade-grid{grid-auto-rows:110px;align-content:start}
+#service-content .trade-grid .trade-tile{height:110px;box-sizing:border-box;overflow:hidden;min-height:0}
+#service-content .trade-grid .trade-tile strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#service-content .trade-grid .seed-growth-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#service-content .bank-grid,#service-content .bank-inventory-grid{scrollbar-gutter:stable}
+.bank-deposit-all[aria-disabled=true]{opacity:.55}
