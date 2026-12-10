@@ -3,6 +3,16 @@ import {isQuestItem} from "./item-stacking.js";
 import {ItemTooltip} from "./equipment-stats.js";
 import {seedGrowthText,seedDescription} from "./seed-info.js";
 const storeTooltips=new WeakMap();
+export const SHOP_CATEGORIES=["All","Archery","Fishing","Tools","Seeds","Food","Materials","Other"];
+export function shopCategory(id,item){
+ if(/bow|arrow|feather/.test(id))return "Archery";
+ if(item.fishingMethod||/fishing_rod|_bait|_hook|line_float|line_sinker|line_spinner|harpoon/.test(id))return "Fishing";
+ if(item.category==="Seed"||id.endsWith("_seed"))return "Seeds";
+ if(item.category==="Food")return "Food";
+ if(item.category==="Tool"||item.category==="Weapon"||item.category==="Armor")return "Tools";
+ if(["Material","Supply","Bar","Ore"].includes(item.category))return "Materials";
+ return "Other";
+}
 const BASE_SELL=new Set(["wood","stone","stick","slime","oak_log","pine_log","tin_ore","copper_ore","iron_ore","coal","berry","raw_shrimp","raw_trout","raw_salmon"]);
 export function sellPrice(id,item){return isQuestItem(id,item)||id==="coin"?0:Number.isInteger(item.sellPrice)?item.sellPrice:BASE_SELL.has(id)?1:0;}
 function tile(item,qty,price,action,enabled,click,tooltip,id){
@@ -23,6 +33,7 @@ export function renderGeneralStore(g,content,stockLeft,buyItem,shopDay){
  const controls=document.createElement("label");controls.textContent="Trade amount ";controls.append(qty);status.setAttribute("role","status");
  const side=(name)=>{const box=document.createElement("section"),h=document.createElement("h3"),grid=document.createElement("div");grid.className="trade-grid";h.textContent=name;box.append(h,grid);layout.append(box);return grid;};
  const left=side("Your inventory · Sell"),right=side("Store inventory · Buy");
+ const filters=document.createElement("div");filters.className="store-filters";const category=document.createElement("select"),search=document.createElement("input");category.setAttribute("aria-label","Store category");search.type="search";search.placeholder="Search store";search.setAttribute("aria-label","Search store");for(const name of SHOP_CATEGORIES){const o=document.createElement("option");o.value=name;o.textContent=name;category.append(o);}category.value=g.shopCategory??"All";search.value=g.shopSearch??"";filters.append(category,search);right.before(filters);category.onchange=()=>{g.shopCategory=category.value;draw();};search.oninput=()=>{g.shopSearch=search.value;draw();};
  function draw(){const scrollTop=dialog?.scrollTop??0,leftScroll=left.scrollTop,rightScroll=right.scrollTop;tooltip?.hide();wallet.textContent="Village coins: "+g.inventory.count("coin").toLocaleString()+" · Stock resets at 6 AM";left.replaceChildren();right.replaceChildren();
   const amount=(max)=>Math.min(max,qty.value==="all"?max:Number(qty.value));
   const enableAll=b=>{b.addEventListener("rpg-transfer-all",()=>{const previous=qty.value;try{qty.value="all";b.click();}finally{qty.value=previous;}});return b;};
@@ -32,7 +43,7 @@ export function renderGeneralStore(g,content,stockLeft,buyItem,shopDay){
    const item=g.world.items[s.id],price=sellPrice(s.id,item);
    const sell=enableAll(tile(item,s.quantity,price,"Sell",price>0,()=>{const n=amount(g.inventory.slots[index]?.id===s.id?g.inventory.slots[index].quantity:0);if(!n||!g.inventory.exchange([{id:s.id,quantity:n}],[{id:"coin",quantity:n*price}])){status.textContent="Not enough room for your coins.";return;}finish("Sold "+n+" "+item.name+".");},tooltip,s.id));sell.dataset.controllerKey="shop-sell:"+index;left.append(sell);
   }
-  for(const [id,s] of Object.entries(g.world.shopStock)){const stock=stockLeft(g,id),item=g.world.items[id],bundle=s.bundle??1,price=s.price*bundle;const buy=enableAll(tile(bundle>1?{...item,name:item.name+" (×"+bundle+" pack)"}:item,Math.floor(stock/bundle),price,"Buy",stock>=bundle&&g.inventory.count("coin")>=price,()=>{const n=bundle*amount(Math.floor(Math.min(stockLeft(g,id),Math.floor(g.inventory.count("coin")/s.price),g.inventory.capacityFor(id))/bundle));if(!n||!g.inventory.exchange([{id:"coin",quantity:n*s.price}],[{id,quantity:n}])){status.textContent="Not enough coins or inventory space.";return;}const day=shopDay(g.clock.minutes);if(g.shopPurchases?.day!==day)g.shopPurchases={day};g.shopPurchases[id]=(g.shopPurchases[id]??0)+n;finish("Bought "+n+" "+item.name+".");},tooltip,id));buy.dataset.controllerKey="shop-buy:"+id;right.append(buy);}
+  for(const [id,s] of Object.entries(g.world.shopStock).filter(([id])=>g.world.items[id]).filter(([id])=>{const item=g.world.items[id];return (category.value==="All"||shopCategory(id,item)===category.value)&&(!search.value.trim()||item.name.toLowerCase().includes(search.value.trim().toLowerCase()));}).sort(([a],[b])=>SHOP_CATEGORIES.indexOf(shopCategory(a,g.world.items[a]))-SHOP_CATEGORIES.indexOf(shopCategory(b,g.world.items[b]))||g.world.items[a].name.localeCompare(g.world.items[b].name))){const stock=stockLeft(g,id),item=g.world.items[id],bundle=s.bundle??1,price=s.price*bundle;const buy=enableAll(tile(bundle>1?{...item,name:item.name+" (×"+bundle+" pack)"}:item,Math.floor(stock/bundle),price,"Buy",stock>=bundle&&g.inventory.count("coin")>=price,()=>{const n=bundle*amount(Math.floor(Math.min(stockLeft(g,id),Math.floor(g.inventory.count("coin")/s.price),g.inventory.capacityFor(id))/bundle));if(!n||!g.inventory.exchange([{id:"coin",quantity:n*s.price}],[{id,quantity:n}])){status.textContent="Not enough coins or inventory space.";return;}const day=shopDay(g.clock.minutes);if(g.shopPurchases?.day!==day)g.shopPurchases={day};g.shopPurchases[id]=(g.shopPurchases[id]??0)+n;finish("Bought "+n+" "+item.name+".");},tooltip,id));buy.dataset.controllerKey="shop-buy:"+id;right.append(buy);}
   left.scrollTop=leftScroll;right.scrollTop=rightScroll;if(dialog)dialog.scrollTop=scrollTop;
  }
  qty.onchange=draw;content.append(wallet,controls,layout,status);draw();
