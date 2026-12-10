@@ -19,8 +19,8 @@ export function regenHealth(game,dt){
   game.foodHealElapsed=(game.foodHealElapsed??0)+dt;
   const ticks=Math.min(hot.seconds,Math.floor(game.foodHealElapsed));
   if(ticks){p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+ticks*hot.rate);hot.seconds-=ticks;game.foodHealElapsed-=ticks;}
-  if(!hot.seconds)delete game.featureState.foodHealing;
- }else if(hot)delete game.featureState.foodHealing;
+  if(!hot.seconds)game.featureState.foodHealing={seconds:0,rate:0};
+ }else if(hot&&(hot.seconds!==0||hot.rate!==0))game.featureState.foodHealing={seconds:0,rate:0};
  if((game.combat.target&&!game.combat.target.dummy)||(game.scene?.enemies??[]).some(e=>e.hp>0&&e.alert&&!e.dummy)||p.stats.health>=p.stats.maxHealth){game.regenElapsed=0;return;}
  game.regenElapsed=(game.regenElapsed??0)+dt;
  if(game.regenElapsed>=REGEN_SECONDS){const n=Math.floor(game.regenElapsed/REGEN_SECONDS);p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+n);game.regenElapsed-=n*REGEN_SECONDS;}
