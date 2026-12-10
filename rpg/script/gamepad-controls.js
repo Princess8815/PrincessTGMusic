@@ -39,7 +39,7 @@ export class GamepadControls{
  }
  installMenuTabs(){for(const [id] of panels){const d=document.getElementById(id);if(!d)continue;const nav=document.createElement("nav");nav.className="rpg-menu-tabs";nav.setAttribute("aria-label","Game menu tabs");nav.hidden=true;const left=document.createElement("span"),right=document.createElement("span");left.className=right.className="rpg-menu-bumper";left.textContent="LB / L1";right.textContent="RB / R1";nav.append(left);for(const [target,,label] of panels){const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.menuTab=target;if(id===target)b.setAttribute("aria-current","page");b.onclick=()=>this.openPanel(target);nav.append(b);}nav.append(right);d.prepend(nav);const sync=()=>{nav.hidden=!this.game.active||!d.open||!tabPanel(d);d.classList.toggle("rpg-tabbed-menu",!nav.hidden);};new MutationObserver(sync).observe(d,{attributes:true,attributeFilter:["open","data-station"]});sync();}}
  detect(){let pads=[];try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}return pads.find(p=>p.index===this.index)??pads[0]??null;}
- suspend(){this.keys.clear();if(this.game.developer)this.game.developer.pad=null;this.releaseFishing();this.previous=[];this.neutral=true;this.navKey="";this.clearFocus();}
+ suspend(){this.game.combat?.cancelBowDraw();this.keys.clear();if(this.game.developer)this.game.developer.pad=null;this.releaseFishing();this.previous=[];this.neutral=true;this.navKey="";this.clearFocus();}
  disconnect(){this.suspend();this.index=null;this.active=false;this.status.hidden=true;this.help.hidden=true;document.body.classList.remove("rpg-controller-active");}
  activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Cross jump · Circle inventory / dismount · L3 sprint · D-pad ↑ hotbar / ↓ XP / → food":"Xbox controller · RT interact · LT use · A jump · B inventory / dismount · L3 sprint · D-pad ↑ hotbar / ↓ XP / → food";this.status.hidden=!this.game.active;this.game.mobile?.setInput(this.ps?"playstation":"xbox");}
  labels(){return this.ps?{a:"Cross",b:"Circle",x:"Square",y:"Triangle",lb:"L1",rb:"R1",lt:"L2",rt:"R2"}:{a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"};}
@@ -93,7 +93,7 @@ export class GamepadControls{
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
   if(edge(2)&&!rotateFurnitureHotbar(g))g.tools.cycle();
   if(edge(BUTTON.up))g.cycleHotbar();if(edge(BUTTON.down))g.cycleCombatXP();if(edge(BUTTON.right))g.quickEat();if(edge(10)&&down[11])g.combat.cycleTarget();
-  if(edge(7))g.interact();if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
+  if(edge(7))g.beginInteraction("controller");if(!down[7]&&this.previous[7])g.combat.releaseBow("controller");if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
   // Reserved D-pad directions never leak into character movement.
   x=stickX;y=stickY;
   const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set([...dirs,...(dirs.length?["climb-input"]:[]),...(y<-.25?["climb-up"]:y>.25?["climb-down"]:[]),...(down[10]?["sprint"]:[])]);
