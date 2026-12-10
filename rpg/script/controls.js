@@ -1,11 +1,21 @@
-export const DEFAULT_KEYS=Object.freeze({up:"w",down:"s",left:"a",right:"d",interact:"e",target:"r",tool:"t",inventory:"i",skills:"k",map:"m",messages:"j",craft:"c",eat:" ",use:"f",jump:"g",sprint:"shift",recover:"u",slot1:"1",slot2:"2",slot3:"3",slot4:"4",slot5:"5",slot6:"6",slot7:"7",slot8:"8",slot9:"9",slot10:"0"});
+export const DEFAULT_KEYS=Object.freeze({up:"w",down:"s",left:"a",right:"d",interact:"e",target:"r",tool:"t",inventory:"i",skills:"k",map:"m",messages:"j",craft:"c",eat:"g",use:"f",jump:" ",sprint:"shift",recover:"u",slot1:"1",slot2:"2",slot3:"3",slot4:"4",slot5:"5",slot6:"6",slot7:"7",slot8:"8",slot9:"9",slot10:"0"});
 const labels={up:"Move up",down:"Move down",left:"Move left",right:"Move right",interact:"Interact / fight",target:"Switch combat target",tool:"Switch tool",inventory:"Inventory",skills:"Skills",map:"Map",messages:"Messages",craft:"Crafting",eat:"Quick eat",use:"Use selected hotbar item",jump:"Jump",sprint:"Hold to sprint",recover:"Recover from terrain"};
-const storage="axolotl-rpg:controls-v1";
+const storage="axolotl-rpg:controls-v2",legacyStorage="axolotl-rpg:controls-v1";
 export const keyLabel=k=>k===" "?"Space":k?.startsWith("arrow")?k.slice(5).toUpperCase():(k??"").toUpperCase();
 export function validKey(k){return typeof k==="string"&&(/^[a-z0-9 ]$/.test(k)||["shift","arrowup","arrowdown","arrowleft","arrowright"].includes(k));}
 export function normalizeBindings(raw){const out={...DEFAULT_KEYS};if(raw){const used=new Set();for(const k of Object.keys(out).filter(k=>!["target","jump","sprint","recover"].includes(k))){const v=validKey(raw[k])?raw[k]:out[k];if(used.has(v))return {...DEFAULT_KEYS};out[k]=v;used.add(v);}for(const id of ["target","jump","sprint","recover"]){out[id]=[raw[id],DEFAULT_KEYS[id],..."abcdefghijklmnopqrstuvwxyz","shift"].find(k=>validKey(k)&&!used.has(k));used.add(out[id]);}}return out;}
+// Upgrade the old keyboard configuration once, without resetting unrelated
+// custom keys. Space becomes jump and its former action receives the old jump key.
+export function migrateSpaceJump(raw){
+ if(!raw)return {...DEFAULT_KEYS};
+ const previous=normalizeBindings({...raw,jump:raw.jump??"g",eat:raw.eat??" "});
+ const owner=Object.keys(previous).find(id=>previous[id]===" ");
+ if(owner&&owner!=="jump")previous[owner]=previous.jump;
+ previous.jump=" ";
+ return normalizeBindings(previous);
+}
 export class Controls{
- constructor(onChange){this.onChange=onChange;let saved;try{saved=JSON.parse(localStorage.getItem(storage));}catch{}this.keys=normalizeBindings(saved);this.capture=null;this.fields=document.getElementById("rpg-key-bindings");this.status=document.getElementById("rpg-key-status");
+ constructor(onChange){this.onChange=onChange;let saved;try{const current=localStorage.getItem(storage);if(current!==null)saved=JSON.parse(current);else{saved=migrateSpaceJump(JSON.parse(localStorage.getItem(legacyStorage)));localStorage.setItem(storage,JSON.stringify(saved));}}catch{}this.keys=normalizeBindings(saved);this.capture=null;this.fields=document.getElementById("rpg-key-bindings");this.status=document.getElementById("rpg-key-status");
  document.getElementById("rpg-keys-reset").addEventListener("click",()=>{this.keys={...DEFAULT_KEYS};this.capture=null;this.persist();this.status.textContent="Default controls restored.";});
  document.getElementById("options-dialog").addEventListener("close",()=>{this.capture=null;this.render();});
  this.render();}
