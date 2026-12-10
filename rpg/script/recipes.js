@@ -5,7 +5,8 @@ export function validRecipe(r,items,output){
 }
 export function retiredGear(id,items){return items[id]?.status==="Legacy equipment";}
 export function mergeRecipes(base,overrides,items){const out={...base};for(const [id,r] of Object.entries(overrides)){if(!Object.hasOwn(items,id)||retiredGear(id,items)||!validRecipe(r,items,id))continue;if(r===null)delete out[id];else out[id]=r;}return out;}
-export async function loadRecipeDefaults(){const r=await fetch(new URL("../json/recipes.json",import.meta.url));if(!r.ok)throw Error("Recipes unavailable");return r.json();}
+import {textileRecipes} from "./textile-workshops.js";
+export async function loadRecipeDefaults(){const r=await fetch(new URL("../json/recipes.json",import.meta.url));if(!r.ok)throw Error("Recipes unavailable");return textileRecipes(await r.json());}
 export async function readRecipeOverrides(){const [{db},{collection,getDocsFromServer}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js")]);const snap=await getDocsFromServer(collection(db,"rpgRecipes"));return Object.fromEntries(snap.docs.map(d=>[d.id,d.data().recipe]));}
 export async function loadRecipes(items){const base=await loadRecipeDefaults();let timer;try{return mergeRecipes(base,await Promise.race([readRecipeOverrides(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Recipe settings timeout")),2500);})]),items);}catch(e){console.warn("Default recipes in use",e);return base;}finally{clearTimeout(timer);}}
 export function productionSkill(skill){return skill==="smelting"?"smithing":skill;}
