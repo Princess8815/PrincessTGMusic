@@ -3,6 +3,7 @@ const actions=[
  [/^(Collect|Pick up)\b/i,"pickup","✋"],
  [/^(Chop|Break)\b/i,"chop","🪓"],
  [/^Mine\b/i,"mine","⛏"],
+ [/^Hold to draw bow\b/i,"attack","🏹"],
  [/^(Attack|Fight|Test attack)\b/i,"attack","⚔"],
  [/^Talk\b/i,"talk","💬"],
  [/^Harvest\b/i,"harvest","🌾"],
