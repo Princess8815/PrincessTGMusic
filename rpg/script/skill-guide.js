@@ -9,7 +9,7 @@ export const SKILL_DESCRIPTIONS={
  smithing:"Smelt ores into bars at the Smeltery and use the Blacksmith's anvil to make equipment and other metal items. Both activities train Smithing.",
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
  fletching:"Make bows, arrows and other ranged supplies through the Craft menu. Higher levels unlock more advanced recipes.",
- fishing:"Equip a fishing rod, approach water and fish by keeping the fish inside the green zone. Fish availability depends on water type, climate, weather, season and time.",
+ fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, weather, season and time.",
  cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
  firemaking:"Use wood or logs with a tinderbox in your inventory on clear outdoor grass. Higher levels unlock additional fuels.",
  farming:"Till soil, plant seeds in season, water crops and harvest when ready. Feed and breed livestock to gain additional Farming XP.",
@@ -50,7 +50,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  if(skill==="fishing")add("activity:fishing","Unlock fishing",1,"Activities",{},"Speak to Old Fin in Willowfin Village.",fisher,{icon:"🎣"});
  if(skill==="fishing"||skill==="cooking")for(const [id,d] of Object.entries(w.life?.fish??{})){
   const fishing=skill==="fishing",item=items[fishing?d.raw:d.cooked]??{};
-  const detail=fishing?list(d.waterTypes).join(", ")+" · "+list(d.climates).join(", ")+" · "+list(d.seasons).join(", ")+" · "+list(d.periods).join(", ")+" · "+list(d.weather).join(", ")+" · "+d.xp+" base XP":"Cook "+name(d.raw)+" at a campfire · "+d.cookXp+" base XP · "+d.burn+"% burn chance at required level";
+  const detail=fishing?((d.method??"rod")+" · "+(d.setup?.map(name).join(" + ")??(d.method==="fly"?"Feather":"No required attachments"))+" · ")+list(d.waterTypes).join(", ")+" · "+list(d.climates).join(", ")+" · "+list(d.seasons).join(", ")+" · "+list(d.periods).join(", ")+" · "+list(d.weather).join(", ")+" · "+d.xp+" base XP":"Cook "+name(d.raw)+" at a campfire · "+d.cookXp+" base XP · "+d.burn+"% burn chance at required level";
   add("fish:"+id,name(fishing?d.raw:d.cooked),fishing?d.level:d.cookLevel,fishing?"Fish":"Cooking recipes",d,detail,fishing?fisher:[],{icon:item.icon,iconAsset:item.iconAsset});
  }
  if(skill==="cooking")for(const d of [...(w.life?.meals??[]),...(w.life?.basicCooking??[]),...(w.life?.seasonings??[])])add("meal:"+d.cooked,name(d.cooked),d.cookLevel,"Cooking recipes",d,d.ingredients.map(i=>name(i.id)+" ×"+i.quantity).join(" · ")+" · "+d.heal+" HP · "+d.restoreStamina+" SP · "+d.burn+"% base burn",[],{icon:items[d.cooked]?.icon});
