@@ -40,7 +40,11 @@ export class MobileControls{
    input.addEventListener("input",apply);apply();
   }
   this.setInput(this.inputKind);
-  document.getElementById("mobile-interact").onclick=()=>this.act(()=>game.interact());
+  const interact=document.getElementById("mobile-interact");
+  interact.addEventListener("pointerdown",e=>{if(!this.enabled())return;e.preventDefault();interact.setPointerCapture(e.pointerId);this.act(()=>game.beginInteraction("touch"));});
+  interact.addEventListener("pointerup",()=>game.combat.releaseBow("touch"));
+  for(const event of ["pointercancel","lostpointercapture"])interact.addEventListener(event,()=>{if(game.combat.draw?.source==="touch")game.combat.cancelBowDraw();});
+  interact.onclick=e=>{if(e.detail===0)this.act(()=>game.interact());};
   document.getElementById("mobile-use").onclick=()=>this.act(()=>game.useHotbar());
   document.getElementById("mobile-jump").onclick=()=>this.act(()=>game.jump());
   document.getElementById("mobile-camera").onclick=()=>this.act(()=>{this.release("look");game.renderer.cycleMode();});
