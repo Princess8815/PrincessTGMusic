@@ -15,6 +15,7 @@ export function textileRecipes(base){
  for(const [id,level] of Object.entries({leather_boots:1,leather_gloves:3,leather_helmet:5,leather_leggings:7,leather_chestplate:10})){
   if(base[id])base[id]={...base[id],level,xp:8+level*3};
  }
+ for(const [id,r] of Object.entries(base))if(id.endsWith("_bow")&&r.skill==="fletching")base[id]={...r,ingredients:r.ingredients.map(i=>i.id==="thread"?{...i,id:"bow_string"}:i)};
  base.furniture_spinning_wheel=recipe(3,30,{plank:6,iron_nails:10});
  base.furniture_tannery=recipe(5,40,{plank:8,stone:6,iron_nails:15});
  return base;
