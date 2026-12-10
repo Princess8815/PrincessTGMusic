@@ -7,7 +7,7 @@ export function netProfile(level,gear,difficulty){
  const fine=(gear?.fishingLevel??5)>=25;
  return {health:gear?.netHealth??(fine?6:3),radius:fine?35:28,
  speed:155+skill*1.55,response:4.5+skill*.16,fishSpeed:48+d*13,
- obstacles:2+Math.floor(d*.85),limit:1+Math.min(8,Math.floor(skill/10)),duration:30+d*.5};
+ obstacles:1+Math.floor(d),limit:1+Math.min(8,Math.floor(skill/10)),duration:30+d*.5};
 }
 export function createNetRound(target,pool,level,gear,rng=Math.random){
  const profile=netProfile(level,gear,target.difficulty),net={x:58,y:NET_HEIGHT/2,vx:0,vy:0},obstacles=[],fish=[];
