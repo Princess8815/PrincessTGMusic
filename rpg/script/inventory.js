@@ -3,11 +3,21 @@ import {ItemTooltip,statSections,appendStatSection} from "./equipment-stats.js";
 import {seedDescription} from "./seed-info.js";
 import {ItemContextMenu,bindTouchContext} from "./item-context-menu.js";
 import {stackLimit} from "./item-stacking.js";
+import {isEdibleFood} from "./food.js";
 import {HOTBAR_SLOTS,INVENTORY_MAX,INVENTORY_PAGE,inventoryPrice} from "./inventory-capacity.js";
 export {HOTBAR_SLOTS};
 export const EXTRA_ROWS=9;
 export const SLOT_COUNT=INVENTORY_MAX;
 export const STARTING_SLOTS=HOTBAR_SLOTS;
+// Rotate complete unlocked rows, including empty positions. The actual first
+// ten slots remain the hotbar, so existing saves and all item users agree.
+export function rotateHotbarRows(slots,unlockedSlots){
+ if(!Number.isInteger(unlockedSlots)||unlockedSlots<2*HOTBAR_SLOTS||unlockedSlots>slots.length||unlockedSlots%HOTBAR_SLOTS!==0)return false;
+ const first=slots.slice(0,HOTBAR_SLOTS);
+ for(let i=0;i<unlockedSlots-HOTBAR_SLOTS;i++)slots[i]=slots[i+HOTBAR_SLOTS];
+ for(let i=0;i<HOTBAR_SLOTS;i++)slots[unlockedSlots-HOTBAR_SLOTS+i]=first[i];
+ return true;
+}
 export class Inventory {
   constructor(element,label,items,onSelect) {
     this.element=element;this.label=label;this.items=items;this.onSelect=onSelect;
@@ -127,7 +137,7 @@ export class Inventory {
     button.addEventListener("click",()=>expanded?this.inspect(index):this.select(index));
     if(expanded&&slot){
       const item=this.items[slot.id],actions=[];
-      if(item.equipmentSlot){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
+      if(item.equipmentSlot&&!isEdibleFood(item)){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
       if(slot.id==="bucket")actions.push({label:"Use bucket (seawater / owned cow)",action:()=>this.onUse?.(index)});
       if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
       if(item.heal||item.restoreStamina||item.deepConsumable||item.consumableCollectible)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});
@@ -137,6 +147,10 @@ export class Inventory {
     if(!expanded&&slot)bindTouchContext(button);
     if(!expanded&&slot)button.addEventListener("contextmenu",event=>{event.preventDefault();if(this.isBusy?.())return;this.open();this.inspect(index);const target=this.grid.querySelector('[data-slot-index="'+index+'"]');if(target)this.contextMenu.open(target,[{label:"Move out of hotbar",action:()=>this.moveHotbar(index)}],null,event.clientX,event.clientY);});
     return button;
+  }
+  cycleHotbar(){
+    if(this.isBusy?.()||!rotateHotbarRows(this.slots,this.unlockedSlots))return false;
+    this.render();this.onSelect?.();return true;
   }
   moveHotbar(index){
     if(!this.isUnlocked(index)||!this.slots[index]||this.isBusy?.())return false;
@@ -162,7 +176,7 @@ export class Inventory {
   renderInspection(){
     const inspected=this.slots[this.inspected],item=inspected?this.items[inspected.id]:null;
     this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected)+(item?" · "+(this.stackLimit(inspected.id)>1?"Stackable (max "+this.stackLimit(inspected.id)+")":"Not stackable"):"");
-    this.equipButton.disabled=!item?.equipmentSlot;this.equipButton.textContent=item?.equipmentSlot?"Equip "+item.name:"Equip selected item";
+    this.equipButton.disabled=!item?.equipmentSlot||isEdibleFood(item);this.equipButton.textContent=item?.equipmentSlot&&!isEdibleFood(item)?"Equip "+item.name:"Equip selected item";
     this.stats.replaceChildren();if(item)for(const section of statSections(item))appendStatSection(this.stats,section.name,section.fields);
   }
 }
