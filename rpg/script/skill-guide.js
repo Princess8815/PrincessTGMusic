@@ -1,3 +1,4 @@
+import {fishItemIcon} from "./fish-visuals.js";
 // Build guides from the same loaded catalogs used by gameplay, including admin overrides.
 export const SKILL_DESCRIPTIONS={
  attack:"Attack improves your accuracy in combat and unlocks weapons. Train by selecting Attack as your combat style and dealing damage.",
@@ -31,7 +32,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
   if(effective<needed)reasons.push("Requires level "+needed);
   if(members&&!member)reasons.push("Paid membership required");
   for(const q of missingQuests)reasons.push("Complete "+q.name);
-  rows.push({id,name:label,level:needed,group,icon:opts.icon??def.icon??"◆",iconAsset:opts.iconAsset??def.iconAsset,detail,quests,members,unlocked:reasons.length===0,reasons});
+  rows.push({id,name:label,level:needed,group,icon:opts.icon??def.icon??"◆",iconAsset:opts.iconAsset??def.iconAsset,fishIconId:opts.fishIconId,detail,quests,members,unlocked:reasons.length===0,reasons});
  };
  const fisher=["fishermens_lost_rod"];
  for(const [id,item] of Object.entries(items)){
@@ -51,7 +52,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  if(skill==="fishing"||skill==="cooking")for(const [id,d] of Object.entries(w.life?.fish??{})){
   const fishing=skill==="fishing",item=items[fishing?d.raw:d.cooked]??{};
   const detail=fishing?((d.method??"rod")+" · "+(d.setup?.map(name).join(" + ")??(d.method==="fly"?"Feather":"No required attachments"))+" · ")+list(d.waterTypes).join(", ")+" · "+list(d.climates).join(", ")+" · "+list(d.seasons).join(", ")+" · "+list(d.periods).join(", ")+" · "+list(d.weather).join(", ")+" · "+d.xp+" base XP":"Cook "+name(d.raw)+" at a campfire · "+d.cookXp+" base XP · "+d.burn+"% burn chance at required level";
-  add("fish:"+id,name(fishing?d.raw:d.cooked),fishing?d.level:d.cookLevel,fishing?"Fish":"Cooking recipes",d,detail,fishing?fisher:[],{icon:item.icon,iconAsset:item.iconAsset});
+  add("fish:"+id,name(fishing?d.raw:d.cooked),fishing?d.level:d.cookLevel,fishing?"Fish":"Cooking recipes",d,detail,fishing?fisher:[],{icon:item.icon,iconAsset:item.iconAsset,fishIconId:fishing?d.raw:d.cooked});
  }
  if(skill==="cooking")for(const d of [...(w.life?.meals??[]),...(w.life?.basicCooking??[]),...(w.life?.seasonings??[])])add("meal:"+d.cooked,name(d.cooked),d.cookLevel,"Cooking recipes",d,d.ingredients.map(i=>name(i.id)+" ×"+i.quantity).join(" · ")+" · "+d.heal+(d.healOverTime?" HP/sec for "+d.healOverTime+"s":d.bites?" HP per bite · "+d.bites+" bites":" HP")+" · "+d.restoreStamina+" SP · "+d.burn+"% base burn",[],{icon:items[d.cooked]?.icon});
  if(skill==="firemaking")for(const [id,d] of Object.entries(w.life?.fire??{}))add("fuel:"+id,name(d.wood),d.level,"Fire fuels",d,"Burns for "+d.seconds+" seconds · "+d.xp+" base XP · Requires a tinderbox",[],{icon:items[d.wood]?.icon,iconAsset:items[d.wood]?.iconAsset});
@@ -99,7 +100,7 @@ export class SkillGuidePanel{
   if(!pg.rows.length)rows.append(node("p",data.rows.length?"No unlocks match this filter.":"No discrete unlocks. See the level benefits above.","inventory-help"));
   for(const r of pg.rows){
    const li=node("li",undefined,"skill-unlock "+(r.unlocked?"skill-unlocked":"skill-locked"));li.tabIndex=0;
-   const img=r.iconAsset?node("img"):node("span",r.icon,"skill-unlock-icon");if(r.iconAsset){img.className="skill-unlock-icon";img.src=r.iconAsset;img.alt="";img.loading="lazy";img.onerror=()=>img.replaceWith(node("span",r.icon,"skill-unlock-icon"));}else img.setAttribute("aria-hidden","true");
+   const fishArt=r.fishIconId?fishItemIcon(r.fishIconId):null;const img=fishArt??(r.iconAsset?node("img"):node("span",r.icon,"skill-unlock-icon"));if(fishArt)img.classList.add("skill-unlock-icon");if(r.iconAsset&&!fishArt){img.className="skill-unlock-icon";img.src=r.iconAsset;img.alt="";img.loading="lazy";img.onerror=()=>img.replaceWith(node("span",r.icon,"skill-unlock-icon"));}else img.setAttribute("aria-hidden","true");
    const body=node("div"),head=node("strong","Lv "+r.level+" · "+r.name),status=node("span",r.unlocked?"Unlocked":"Locked","skill-unlock-status");
    body.append(head,node("small",r.group+" · "+r.detail),node("small","Quest required: "+(r.quests.length?r.quests.map(q=>q.name).join(", "):"None")));
    if(r.members)body.append(node("small","Paid membership required"));
