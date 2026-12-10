@@ -30,7 +30,7 @@ export function defaultStats(item){
 }
 export function validStats(item,stats){const keys=statKeys(item);return !!stats&&typeof stats==="object"&&!Array.isArray(stats)&&keys.length>0&&Object.keys(stats).length===keys.length&&keys.every(k=>{const [min,max]=statRange(k);return Number.isInteger(stats[k])&&stats[k]>=min&&stats[k]<=max;});}
 export function mergeItemStats(items,overrides={}){
- return Object.fromEntries(Object.entries(items).map(([id,item])=>{const merged={...item,...defaultStats(item),...(validStats(item,overrides[id])?overrides[id]:{})};if(["hoe","watering_can"].includes(item.toolType))delete merged.strength;return [id,merged];}));
+ return Object.fromEntries(Object.entries(items).map(([id,item])=>{let override=overrides[id];if(item.weaponClass==="bow"&&override&&typeof override==="object"&&!Array.isArray(override)){const keys=statKeys(item);override={...defaultStats(item),...Object.fromEntries(Object.entries(override).filter(([key])=>keys.includes(key)))};}const merged={...item,...defaultStats(item),...(validStats(item,override)?override:{})};if(["hoe","watering_can"].includes(item.toolType))delete merged.strength;return [id,merged];}));
 }
 export function statSummary(item){return statKeys(item).filter(k=>item[k]!==0||["radius","attackLevel","defenseLevel"].includes(k)).map(k=>STAT_LABELS[k]+": "+item[k]).join(" · ");}
 export async function readItemStatOverrides(){const [{db},{collection,getDocsFromServer}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js")]);const snap=await getDocsFromServer(collection(db,"rpgItemStats"));return Object.fromEntries(snap.docs.map(d=>[d.id,d.data().stats]));}
