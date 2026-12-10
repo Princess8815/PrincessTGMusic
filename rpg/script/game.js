@@ -130,7 +130,7 @@ export class VillageGame {
     this.inventoryDialog.addEventListener("close",()=>{this.clearKeys();if(this.active)this.canvas.focus();});
     document.addEventListener("keydown",event=>this.controls.handleCapture(event),true);
     window.addEventListener("keydown",event=>this.keyDown(event));
-    window.addEventListener("keyup",event=>{this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
+    window.addEventListener("keyup",event=>{if(this.controls.action(event.key.toLowerCase())==="interact")this.combat.releaseBow("keyboard");this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
     this.renderBindings();
     document.getElementById("rpg-jump").addEventListener("click",()=>this.jump());document.getElementById("rpg-recover").addEventListener("click",()=>this.recoverTerrain(false));
     document.getElementById("quick-food").addEventListener("click",()=>{if(this.active&&this.world&&!this.paused())this.quickEat();});
@@ -138,7 +138,7 @@ export class VillageGame {
     document.addEventListener("visibilitychange",()=>this.clearKeys());
     this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);
   }
-  clearKeys() { this.keys.clear();this.heldKeys.clear();this.mobile?.stop(); }
+  clearKeys() { this.combat?.cancelBowDraw();this.keys.clear();this.heldKeys.clear();this.mobile?.stop(); }
   renderBindings(){
     const k=this.controls.keys,label=id=>keyLabel(k[id]);
     for(const [id,name,action] of [["open-inventory","Inventory","inventory"],["open-skills","Skills","skills"],["open-map","Map","map"],["open-production","Craft","craft"],["close-inventory","Close","inventory"],["close-skills","Close","skills"],["close-map","Close","map"],["close-messages","Close","messages"]])document.getElementById(id).textContent=name+" ("+label(action)+")";
@@ -352,7 +352,7 @@ export class VillageGame {
     if(move){event.preventDefault();this.workQueue.cancel("Production stopped: you moved.");this.heldKeys.set(key,move);this.keys=new Set(this.heldKeys.values());return;}
     if(action==="sprint"){event.preventDefault();this.heldKeys.set(key,"sprint");this.keys=new Set(this.heldKeys.values());return;}
     if(action){event.preventDefault();if(event.repeat)return;
-      if(action==="recover")this.recoverTerrain(false);else if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.interact();else if(action==="target")this.combat.cycleTarget();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
+      if(action==="recover")this.recoverTerrain(false);else if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.beginInteraction("keyboard");else if(action==="target")this.combat.cycleTarget();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
     }
     if(key==="escape"){event.preventDefault();if(this.desktopMouse?.escape())return;this.mobile.setMenu(true);}
   }
@@ -478,6 +478,7 @@ export class VillageGame {
   walkRoomStair(scene,oldX,oldY){if(this.player.climb||this.player.jumpActive||this.player.swimY!=null||!this.player.moving)return false;const t=scene.tileSize,p=this.player,portal=scene.portals?.find(q=>q.roomStair&&Math.hypot(p.x-(q.x+.5)*t,p.y-(q.y+.5)*t)<t*.30&&Math.hypot(oldX-(q.x+.5)*t,oldY-(q.y+.5)*t)>=t*.30);return portal?this.travelRoomStair(portal):false;}
   climbEscapeLadder(ladder){if(!beginClimb(this,new Set(),ladder))this.notify("Approach the ladder and move toward it to climb.");}
 
+  beginInteraction(source){this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
   interact(forcedPortal=null,doorReady=false) {
     if(this.developer?.active){this.developer.pick();return;}if(this.developer?.busy)return;
     if(this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.doorTravel)return;
@@ -551,7 +552,7 @@ export class VillageGame {
       return;
     }
     const object=nearestObject(this.scene,this.player);
-    if(!object){this.notify(tree?"Equip a hatchet to cut this tree.":"Move closer to an object to interact.");return;}
+    if(!object){if(!tree&&this.interactionSource&&this.combat.beginBowDraw(this.interactionSource))return;this.notify(tree?"Equip a hatchet to cut this tree.":"Move closer to an object to interact.");return;}
     if(!areaAccess(scene,this.player,(object.x+.5)*scene.tileSize,(object.y+.5)*scene.tileSize))return;
     if(object.type==="collectible-shop"){this.clearKeys();openGroveShop(this);return;}
     if(object.type==="reward-chest"){this.clearKeys();openRewardChest(this);return;}
@@ -637,6 +638,7 @@ export class VillageGame {
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
     else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(milk)this.prompt.textContent="E · Milk cow";
+    else if(enemy&&this.player.equipment.item("sword")?.weaponClass==="bow")this.prompt.textContent=(this.gamepad.active?this.gamepad.labels().rt:keyLabel(this.controls.keys.interact))+" · Hold to draw bow · Release to shoot";
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
     else if(priorityFarmPlot(this)||priorityWateringCan(this))this.prompt.textContent=farm;
     else if(fire)this.prompt.textContent="E · Cook at fire";
