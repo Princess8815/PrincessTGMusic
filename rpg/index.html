@@ -96,6 +96,7 @@
     <div id="interaction-prompt" hidden aria-hidden="true"></div>
     <div class="game-bottom">
       <p class="game-controls" hidden></p>
+      <div id="bow-draw-hud" role="status" hidden><span id="bow-draw-label">Draw 0%</span><progress id="bow-draw-progress" max="1" value="0"></progress></div>
       <div id="rpg-hotbar-flash" role="status" aria-live="polite" hidden></div>
       <div class="equipment-bar">
         <button type="button" id="tool-slot" class="tool-slot" aria-label="Switch equipped tool" title="Switch tool (T)">
@@ -321,7 +322,7 @@
   </dialog>
   <dialog id="combat-settings-dialog" class="game-dialog rpg-settings-screen" aria-labelledby="combat-settings-title">
     <h2 id="combat-settings-title">Combat Settings</h2>
-        <fieldset class="audio-settings"><legend>Combat mode and XP training</legend><label>Attack mode <select id="combat-mode"><option value="auto">Automatic</option><option value="hybrid">Manual start · automatic attacks</option><option value="manual">Manual (press interact per attack)</option></select></label><p id="player-combat-level">Combat level: 1</p><label class="setting">Show monster names and combat levels <input type="checkbox" id="monster-nameplates" checked></label><label>XP allocation <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Damage grants XP to the selected skill, plus Health XP.</p></fieldset>
+        <fieldset class="audio-settings"><legend>Combat mode and XP training</legend><label>Attack mode <select id="combat-mode"><option value="auto">Automatic</option><option value="hybrid">Manual start · automatic attacks</option><option value="manual">Manual (press interact per attack)</option></select></label><p id="player-combat-level">Combat level: 1</p><label class="setting">Show monster names and combat levels <input type="checkbox" id="monster-nameplates" checked></label><label>XP allocation <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Melee damage grants XP to the selected skill, plus Health XP. Bow attacks always train Ranged and Health; hold interact to draw and release to shoot.</p></fieldset>
     <button class="menu-button primary rpg-settings-done" type="button" data-close="combat-settings-dialog">Done</button>
   </dialog>
 <dialog id="changelog-dialog" class="game-dialog service-dialog" aria-labelledby="changelog-title">
