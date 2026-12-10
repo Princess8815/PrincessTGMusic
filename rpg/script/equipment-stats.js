@@ -7,7 +7,7 @@ export const COMBAT_GROUPS=[
 ];
 export const COMBAT_KEYS=COMBAT_GROUPS.flatMap(([,keys])=>keys);
 export const STAT_SHORT={stabAttack:"Stab",slashAttack:"Slash",crushAttack:"Crush",magicAttack:"Magic",rangedAttack:"Ranged",stabDefense:"Stab",slashDefense:"Slash",crushDefense:"Crush",magicDefense:"Magic",rangedDefense:"Ranged",strengthBonus:"Melee strength",rangedStrength:"Ranged strength",magicDamage:"Magic damage",prayer:"Prayer"};
-export function formatStat(key,value){if(COMBAT_KEYS.includes(key))return (value>=0?"+":"")+value+(key==="magicDamage"?"%":"");return String(value)+(key==="attackSpeed"?" ticks ("+(Math.round(value*600)/1000)+" s)":key==="radius"?" tiles":"");}
+export function formatStat(key,value){if(COMBAT_KEYS.includes(key))return (value>=0?"+":"")+value+(key==="magicDamage"?"%":"");return String(value)+(key==="attackSpeed"?" ticks ("+(Math.round(value*600)/1000)+" s)":["radius","bowRange"].includes(key)?" tiles":"");}
 export function combatTotals(equipment){
  const totals=Object.fromEntries(COMBAT_KEYS.map(k=>[k,0]));
  for(const slot of ["sword","head","chest","legs","boots","gloves","offhand","ammo"]){
