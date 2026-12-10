@@ -169,3 +169,9 @@ body.touch-rpg .game-screen .game-hud #rpg-game-actions button{min-height:44px}
 #service-content .trade-grid .seed-growth-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #service-content .bank-grid,#service-content .bank-inventory-grid{scrollbar-gutter:stable}
 .bank-deposit-all[aria-disabled=true]{opacity:.55}
+
+/* Highlight the complete checkbox row, not just its small native control. */
+.rpg-controller-active .rpg-settings-screen label:has(input[type=checkbox].rpg-pad-focus){
+ outline:3px solid #ffdb6c;outline-offset:4px;border-radius:6px;background:#ffffff0d;
+}
+.rpg-settings-screen input[type=checkbox]{flex:none;cursor:pointer}
