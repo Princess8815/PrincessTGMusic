@@ -60,6 +60,15 @@ export class Inventory {
     }
     if(render)this.render();return true;
   }
+  // A partially eaten meal stays in the selected slot whenever possible.
+  consumeBite(index,id,next){
+    if(!this.isUnlocked(index)||this.slots[index]?.id!==id||!this.items[next])return false;
+    const slot=this.slots[index];
+    if(slot.quantity===1){this.slots[index]={id:next,quantity:1};this.render();return true;}
+    const before=structuredClone(this.slots);
+    if(!this.consumeSlot(index,id,false)||!this.add(next,1,false)){this.slots=before;this.render();return false;}
+    this.render();return true;
+  }
   // Consume exactly the chosen slot, then replenish it with the same item from the backpack.
   consumeSlot(index,id,refill=true){
     if(!this.isUnlocked(index)||this.slots[index]?.id!==id||this.slots[index].quantity<1)return false;
