@@ -62,7 +62,7 @@ export const FISH_ADDONS=Object.freeze({
 });
 export function registerFishingGear(items,stock){
  for(const [id,d] of Object.entries(FISH_GEAR)){items[id]={name:d.name,category:"Tool",icon:d.method==="net"?"🥅":d.method==="harpoon"?"🔱":"🎣",toolType:"fishing_rod",equipmentSlot:"fishing_rod",fishingMethod:d.method,fishingLevel:d.level,zoneWidth:d.zoneWidth,maxStack:1,source:"General Store"};stock[id]={price:d.price,stock:5};}
- for(const [id,d] of Object.entries(FISH_ADDONS)){items[id]={name:d.name,category:"Supply",icon:d.kind==="bait"?"🪱":d.kind==="hook"?"🪝":"🎣",maxStack:d.kind==="bait"?99:1,fishingLevel:d.level,description:"Fishing level "+d.level+" · "+d.kind,source:"General Store"};stock[id]={price:d.price,stock:d.kind==="bait"?100:10};}
+ for(const [id,d] of Object.entries(FISH_ADDONS)){items[id]={name:d.name,category:"Supply",icon:d.kind==="bait"?"🪱":d.kind==="hook"?"🪝":"🎣",maxStack:d.kind==="bait"?99:1,stackLimit:d.kind==="bait"?99:1,fishingLevel:d.level,description:"Fishing level "+d.level+" · "+d.kind,source:"General Store"};stock[id]={price:d.price,stock:d.kind==="bait"?100:10};}
 }
 const recipe=(id,name,level,stamina,ingredients,burn=20)=>{
  const base=mealHealing(level,ingredients),hot=/soup|stew|porridge/i.test(name),bites=/pie|platter|feast|rations/i.test(name)&&!hot?(level>=25?3:2):1;
