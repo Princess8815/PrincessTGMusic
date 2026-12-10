@@ -42,8 +42,8 @@ const newFish=prefixes.flatMap((prefix,tier)=>Array.from({length:50},(_,i)=>{
 }));
 export const EXTRA_FISH=Object.freeze(Object.fromEntries([...old,...newFish,["pond_minnow",starter]]));
 export const FISH_GEAR=Object.freeze({
- fishing_net:{name:"Fishing Net",method:"net",level:5,price:55,zoneWidth:33},
- fine_fishing_net:{name:"Fine Fishing Net",method:"net",level:25,price:180,zoneWidth:46},
+ fishing_net:{name:"Fishing Net",method:"net",level:5,price:55,zoneWidth:33,netHealth:3},
+ fine_fishing_net:{name:"Fine Fishing Net",method:"net",level:25,price:180,zoneWidth:46,netHealth:6},
  fly_fishing_rod:{name:"Fly Fishing Rod",method:"fly",level:15,price:125,zoneWidth:24},
  master_fly_rod:{name:"Master Fly Rod",method:"fly",level:45,price:420,zoneWidth:38},
  fishing_harpoon:{name:"Fishing Harpoon",method:"harpoon",level:25,price:180,zoneWidth:19},
@@ -61,7 +61,7 @@ export const FISH_ADDONS=Object.freeze({
  line_spinner:{name:"Line Spinner",kind:"addon",level:15,price:45,width:12}
 });
 export function registerFishingGear(items,stock){
- for(const [id,d] of Object.entries(FISH_GEAR)){items[id]={name:d.name,category:"Tool",icon:d.method==="net"?"🥅":d.method==="harpoon"?"🔱":"🎣",toolType:"fishing_rod",equipmentSlot:"fishing_rod",fishingMethod:d.method,fishingLevel:d.level,zoneWidth:d.zoneWidth,maxStack:1,source:"General Store"};stock[id]={price:d.price,stock:5};}
+ for(const [id,d] of Object.entries(FISH_GEAR)){items[id]={name:d.name,category:"Tool",icon:d.method==="net"?"🥅":d.method==="harpoon"?"🔱":"🎣",toolType:"fishing_rod",equipmentSlot:"fishing_rod",fishingMethod:d.method,fishingLevel:d.level,zoneWidth:d.zoneWidth,...(d.netHealth?{netHealth:d.netHealth,description:"Net durability: "+d.netHealth+" HP per cast."}:{}),maxStack:1,source:"General Store"};stock[id]={price:d.price,stock:5};}
  for(const [id,d] of Object.entries(FISH_ADDONS)){items[id]={name:d.name,category:"Supply",icon:d.kind==="bait"?"🪱":d.kind==="hook"?"🪝":"🎣",maxStack:d.kind==="bait"?99:1,stackLimit:d.kind==="bait"?99:1,fishingLevel:d.level,description:"Fishing level "+d.level+" · "+d.kind,source:"General Store"};stock[id]={price:d.price,stock:d.kind==="bait"?100:10};}
 }
 const recipe=(id,name,level,stamina,ingredients,burn=20)=>{
