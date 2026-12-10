@@ -1,8 +1,10 @@
 import {optionalRpgCollection} from "./monster-config.js";
 export const QUEST_ITEMS=new Set(["broken_fishing_rod","repaired_fishing_rod","combat_xp_lamp"]);
 export const isQuestItem=(id,item)=>QUEST_ITEMS.has(id)||item?.questItem===true;
+const FISH_CONSUMABLES=new Set(["feather","worm_bait","minnow_bait","insect_bait"]);
 export function stackLimit(id,item){
  if(!item||isQuestItem(id,item))return 1;
+ if(FISH_CONSUMABLES.has(id))return Math.max(99,Math.min(9999,Number.isInteger(item.stackLimit)?item.stackLimit:99));
  if(id==="coin")return 9999; // Wallet currency, not an inventory slot.
  if(Number.isInteger(item.stackLimit)&&item.stackLimit>=1&&item.stackLimit<=9999)return item.stackLimit;
  if(id.endsWith("_nails"))return 9999;
@@ -12,6 +14,6 @@ export function stackLimit(id,item){
  return 1;
 }
 export function mergeStackSettings(items,docs={}){
- return Object.fromEntries(Object.entries(items).map(([id,item])=>{const n=docs[id]?.limit;return [id,{...item,...(Number.isInteger(n)&&n>=1&&n<=9999?{stackLimit:n}:{})}];}));
+ return Object.fromEntries(Object.entries(items).map(([id,item])=>{const n=docs[id]?.limit;return [id,{...item,...(Number.isInteger(n)&&n>=1&&n<=9999?{stackLimit:FISH_CONSUMABLES.has(id)?Math.max(99,n):n}:{})}];}));
 }
 export async function loadStackSettings(items){return mergeStackSettings(items,await optionalRpgCollection("rpgItemStacking"));}
