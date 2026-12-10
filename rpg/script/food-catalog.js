@@ -17,13 +17,55 @@ export function mealHealing(level,ingredients){
  const complexity=Math.min(3,Math.max(0,n-1)),seasoned=ids.includes("salt")&&ids.includes("ground_pepper")?1:0;
  return Math.min(36,4+Math.round((foodLevel(level)-1)*28/119)+complexity+seasoned);
 }
-export const EXTRA_FISH=Object.freeze(Object.fromEntries(variants.flatMap((prefix,tier)=>families.map(([family,...waterTypes],i)=>{
+const LEGACY_FISH=Object.fromEntries(variants.flatMap((prefix,tier)=>families.map(([family,...waterTypes],i)=>{
  const n=tier*families.length+i,level=1+Math.floor(n*119/249),name=prefix+" "+family,id=slug(name);
  // Moderate is included so every species has a possible habitat on the current world map.
  const d={name,raw:"raw_"+id,cooked:"cooked_"+id,level,xp:12+level*5,weight:Math.max(5,65-Math.floor(level/2)),difficulty:Math.min(10,1+Math.floor(level/12)),climates:[...climates],waterTypes:waterTypes.includes("Swamp")&&!waterTypes.includes("Pond")?[...waterTypes,"Pond"]:waterTypes,periods:[...periods],weather:[...weather],seasons:[...seasons],cookLevel:level,cookXp:10+level*4,burn:Math.min(75,18+Math.floor(level*.47)),heal:fishHealing(level),sellPrice:4+level*2};
  return [id,d];
-}))));
-const recipe=(id,name,level,stamina,ingredients,burn=20)=>({id,name,cooked:id,cookLevel:level,cookXp:20+level*5,burn,heal:mealHealing(level,ingredients),restoreStamina:stamina,ingredients:Object.entries(ingredients).map(([id,quantity])=>({id,quantity}))});
+})));
+const methods=["net","rod","rod","fly","harpoon"];
+const setups=[["worm_bait","small_hook","line_float"],["minnow_bait","barbed_hook","line_sinker"],["insect_bait","fine_hook","line_spinner"]];
+const minLevels={net:5,rod:1,fly:15,harpoon:25};
+const fishMethod=(d,method,level,extra={})=>({...d,method,level,cookLevel:level,xp:12+level*5,cookXp:10+level*4,heal:fishHealing(level),...extra});
+const starter={name:"Pond Minnow",raw:"raw_pond_minnow",cooked:"cooked_pond_minnow",level:1,xp:12,weight:80,difficulty:1,climates:[...climates],waterTypes:["River","Stream","Pond","Lake"],periods:[...periods],weather:[...weather],seasons:[...seasons],cookLevel:1,cookXp:10,burn:18,heal:3,sellPrice:3,method:"rod",small:true};
+const old=Object.entries(LEGACY_FISH).map(([id,d],i)=>{
+ const method=/Minnow|Smelt|Herring|Sardine|Anchovy|Goby|Dace/.test(d.name)?"net":/Trout|Char|Whitefish|Crystalfin|Chub/.test(d.name)?"fly":/Swordfish|Marlin|Tuna|Sturgeon|Gar|Halibut/.test(d.name)?"harpoon":"rod";
+ return [id,fishMethod(d,method,Math.max(minLevels[method],d.level),{small:method==="net",...(method==="rod"&&d.level>=12?{setup:setups[i%setups.length]}:{})})];
+});
+const prefixes=["Reed","Copper","Jade","Velvet","Obsidian"];
+const newFish=prefixes.flatMap((prefix,tier)=>families.map(([family,...waters],i)=>{
+ const method=methods[tier],n=tier*50+i,level=Math.min(120,minLevels[method]+Math.floor(i* (120-minLevels[method])/49)),name=prefix+" "+family,id=slug(name),base={...LEGACY_FISH[slug(variants[tier]+" "+family)],name,raw:"raw_"+id,cooked:"cooked_"+id,weight:Math.max(5,65-Math.floor(level/2)),difficulty:Math.min(10,1+Math.floor(level/12)),sellPrice:4+level*2,burn:Math.min(75,18+Math.floor(level*.47))};
+ return [id,fishMethod(base,method,Math.max(method==="rod"?5:1,level),{small:method==="net"&&i<30,...(method==="rod"?{setup:setups[(i+tier)%3]}:{})})];
+}));
+export const EXTRA_FISH=Object.freeze(Object.fromEntries([...old,...newFish,["pond_minnow",starter]]));
+export const FISH_GEAR=Object.freeze({
+ fishing_net:{name:"Fishing Net",method:"net",level:5,price:55,zoneWidth:33},
+ fine_fishing_net:{name:"Fine Fishing Net",method:"net",level:25,price:180,zoneWidth:46},
+ fly_fishing_rod:{name:"Fly Fishing Rod",method:"fly",level:15,price:125,zoneWidth:24},
+ master_fly_rod:{name:"Master Fly Rod",method:"fly",level:45,price:420,zoneWidth:38},
+ fishing_harpoon:{name:"Fishing Harpoon",method:"harpoon",level:25,price:180,zoneWidth:19},
+ reinforced_harpoon:{name:"Reinforced Harpoon",method:"harpoon",level:50,price:450,zoneWidth:30}
+});
+export const FISH_ADDONS=Object.freeze({
+ worm_bait:{name:"Worm Bait",kind:"bait",level:5,price:2,slow:.12},
+ minnow_bait:{name:"Minnow Bait",kind:"bait",level:10,price:4,slow:.22},
+ insect_bait:{name:"Insect Bait",kind:"bait",level:15,price:3,slow:.18},
+ small_hook:{name:"Small Hook",kind:"hook",level:5,price:10,catchBoost:.12},
+ barbed_hook:{name:"Barbed Hook",kind:"hook",level:10,price:25,catchBoost:.30},
+ fine_hook:{name:"Fine Hook",kind:"hook",level:15,price:35,catchBoost:.20},
+ line_float:{name:"Fishing Float",kind:"addon",level:5,price:15,width:5},
+ line_sinker:{name:"Line Sinker",kind:"addon",level:10,price:30,width:8},
+ line_spinner:{name:"Line Spinner",kind:"addon",level:15,price:45,width:12}
+});
+export function registerFishingGear(items,stock){
+ for(const [id,d] of Object.entries(FISH_GEAR)){items[id]={name:d.name,category:"Tool",icon:d.method==="net"?"🥅":d.method==="harpoon"?"🔱":"🎣",toolType:"fishing_rod",equipmentSlot:"fishing_rod",fishingMethod:d.method,fishingLevel:d.level,zoneWidth:d.zoneWidth,maxStack:1,source:"General Store"};stock[id]={price:d.price,stock:5};}
+ for(const [id,d] of Object.entries(FISH_ADDONS)){items[id]={name:d.name,category:"Supply",icon:d.kind==="bait"?"🪱":d.kind==="hook"?"🪝":"🎣",maxStack:d.kind==="bait"?99:1,fishingLevel:d.level,description:"Fishing level "+d.level+" · "+d.kind,source:"General Store"};stock[id]={price:d.price,stock:d.kind==="bait"?100:10};}
+}
+const recipe=(id,name,level,stamina,ingredients,burn=20)=>{
+ const base=mealHealing(level,ingredients),hot=/soup|stew|porridge/i.test(name),bites=/pie|platter|feast|rations/i.test(name)&&!hot?(level>=25?3:2):1;
+ const heal=hot?Math.max(1,Math.ceil(base/3)):bites>1?Math.max(1,Math.ceil(base*.72)):base;
+ return {id,name,cooked:id,cookLevel:level,cookXp:20+level*5,burn,heal,restoreStamina:stamina,ingredients:Object.entries(ingredients).map(([id,quantity])=>({id,quantity})),...(hot?{healOverTime:Math.max(1,Math.ceil(base*1.5/heal))}:bites>1?{bites}: {})};
+};
 // Plain meat remains cookable for existing saves, but is not a prepared meal.
 export const BASIC_COOKING=Object.freeze([
  recipe("cooked_chicken","Cooked Chicken",1,0,{raw_chicken:1}),
@@ -61,6 +103,8 @@ export const MEAL_RECIPES=Object.freeze([
  recipe("pepper_beef_stew","Peppercorn Beef Stew",42,12,{raw_beef:2,carrot:2,turnip:1,salt:1,ground_pepper:2}),
  recipe("royal_spiced_roast","Royal Spiced Roast",65,18,{raw_beef:3,pumpkin:1,wheat:2,salt:2,ground_pepper:2},38),
  recipe("adventurer_rations","Adventurer's Seasoned Rations",55,25,{raw_chicken:2,oat:2,salt:2,ground_pepper:1},32),
+ recipe("minnow_broth","Minnow Broth Soup",2,2,{raw_pond_minnow:2,carrot:1}),
+ recipe("garden_hand_pie","Garden Hand Pie",7,3,{wheat:2,turnip:1,carrot:1}),
  ...Object.values(EXTRA_FISH).filter((_,i)=>i%25===0||i===249).map(d=>recipe("seasoned_"+d.cooked.slice(7),d.name+" Pepper Feast",Math.min(120,d.level+8),8+Math.floor(d.level/5),{[d.raw]:1,tomato:1,salt:1,ground_pepper:1},Math.min(85,d.burn+8))),
  ...Object.values(EXTRA_FISH).filter((_,i)=>i%12===0||i===249).map(d=>recipe("meal_"+d.cooked.slice(7),d.name+" Harvest Bowl",Math.min(120,d.level+3),3+Math.floor(d.level/7),{[d.raw]:1,carrot:1,wheat:1},Math.min(80,d.burn+5)))
 ]);
@@ -76,5 +120,9 @@ export function registerFoodItems(items){
  items.bucket_of_seawater={name:"Bucket of Seawater",category:"Supply",icon:"🪣",maxStack:1,source:"Ocean shore / fishing dock",description:"Evaporate at a campfire to obtain sea salt and recover the bucket."};
  items.salt={name:"Sea Salt",category:"Material",icon:"🧂",maxStack:99,stackLimit:99,source:"Evaporate seawater at a campfire or buy from general store",sellPrice:2};
  items.ground_pepper={name:"Ground Pepper",category:"Material",icon:"🌶️",maxStack:99,stackLimit:99,source:"Crush peppercorns in the cooking menu",sellPrice:4};
- for(const d of [...BASIC_COOKING,...MEAL_RECIPES])items[d.cooked]={name:d.name,category:"Food",icon:d.name.includes("Soup")?"🥣":"🍲",heal:d.heal,restoreStamina:d.restoreStamina,maxStack:1,source:"Cooking",description:"Cooking level "+d.cookLevel+" required."};
+ for(const d of [...BASIC_COOKING,...MEAL_RECIPES]){
+  const item={name:d.name,category:"Food",icon:d.name.includes("Soup")?"🥣":"🍲",heal:d.heal,restoreStamina:d.bites?Math.ceil(d.restoreStamina/d.bites):d.restoreStamina,maxStack:1,source:"Cooking",description:"Cooking level "+d.cookLevel+" required.",...(d.healOverTime?{healOverTime:d.healOverTime}:{}),...(d.bites?{bites:d.bites}: {})};
+  items[d.cooked]=item;
+  if(d.bites)for(let n=d.bites;n>1;n--){const id=n===d.bites?d.cooked:d.cooked+"_bites_"+n,next=d.cooked+"_bites_"+(n-1);items[id].nextBite=next;items[next]={...item,name:d.name+" ("+(n-1)+" bite"+(n===2?"":"s")+" left)",bites:n-1,nextBite:null,sellPrice:0};}
+ }
 }
