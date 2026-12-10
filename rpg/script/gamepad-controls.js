@@ -6,6 +6,13 @@ export function stickVector(x=0,y=0,dead=.22){const len=Math.hypot(x,y);if(!Numb
 export function movementDirections(x,y,yaw=0){if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x,y)<.001)return [];const c=Math.cos(yaw),s=Math.sin(yaw),angle=Math.atan2(x*s+y*c,x*c-y*s);const i=(Math.round(angle/(Math.PI/4))+8)%8;return [["d"],["d","s"],["s"],["a","s"],["a"],["a","w"],["w"],["d","w"]][i];}
 export function navDirection(x,y){if(Math.hypot(x,y)<.38)return null;return Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];}
 export function nextSpatial(rects,index,dx,dy){const a=rects[index];if(!a)return 0;let best=-1,score=Infinity;for(let i=0;i<rects.length;i++){if(i===index)continue;const b=rects[i],x=b.x-a.x,y=b.y-a.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);if(forward<3)continue;const n=forward+side*3+side*side/Math.max(forward,1);if(n<score){score=n;best=i;}}return best;}
+// Settings are forms, not spatial grids. Up/down follows the visible
+// form controls in document order even when a checkbox sits far to one side.
+export function settingsStep(controls,current,dy){
+ const index=controls.indexOf(current);
+ if(!dy||index<0)return null;
+ return controls[index+Math.sign(dy)]??null;
+}
 export const MENU_TABS=[["map-dialog","open-map","Map"],["inventory-dialog","open-inventory","Inventory"],["skills-dialog","open-skills","Skills"],["quest-dialog","quest-open","Quests"],["messages-dialog","open-messages","Messages"],["weather-dialog","weather-open","Forecast"],["service-dialog","open-production","Crafting"],["combat-settings-dialog","open-combat-settings","Combat"],["options-dialog","game-options","Options"]];
 export function nextMenuTab(id,direction){const i=MENU_TABS.findIndex(p=>p[0]===id);return MENU_TABS[((i<0?0:i+direction)+MENU_TABS.length)%MENU_TABS.length][0];}
 const panels=MENU_TABS;
@@ -104,11 +111,20 @@ export class GamepadControls{
   if(e.tagName==="CANVAS"&&this.cursor){this.moveCursor(dx*.035,dy*.035);return;}
   if(e.tagName==="SELECT"&&dx){e.selectedIndex=clamp(e.selectedIndex+dx,0,e.options.length-1);e.dispatchEvent(new Event("change",{bubbles:true}));return;}
   if(e.tagName==="INPUT"&&["range","number"].includes(e.type)&&dx){const step=Number(e.step)||1,min=e.min===""?-Infinity:Number(e.min),max=e.max===""?Infinity:Number(e.max);e.value=String(clamp((Number(e.value)||0)+dx*step,min,max));e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return;}
-  const items=this.candidates(root),grid=e.closest('.bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid');const local=grid?items.filter(b=>grid.contains(b)):items;const localIndex=nextSpatial(local.map(center),local.indexOf(e),dx,dy);if(localIndex>=0){this.setFocus(local[localIndex]);return;}const j=nextSpatial(items.map(center),items.indexOf(e),dx,dy);if(j>=0)this.setFocus(items[j]);
+  const items=this.candidates(root);
+  if(dy&&root.matches(".rpg-settings-screen")){
+   const controls=items.filter(b=>!b.closest(".rpg-menu-tabs,.rpg-option-tabs"));
+   const next=settingsStep(controls,e,dy);
+   if(next){this.setFocus(next);return;}
+   if(controls.includes(e))return;
+   if(dy>0&&controls.length){this.setFocus(controls[0]);return;}
+  }
+  const grid=e.closest('.bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid');const local=grid?items.filter(b=>grid.contains(b)):items;const localIndex=nextSpatial(local.map(center),local.indexOf(e),dx,dy);if(localIndex>=0){this.setFocus(local[localIndex]);return;}const j=nextSpatial(items.map(center),items.indexOf(e),dx,dy);if(j>=0)this.setFocus(items[j]);
  }
  confirm(root){const e=this.focus;if(!e||!visible(e))return;const id=e.id,slot=e.dataset.slotIndex,aria=e.getAttribute("aria-label"),index=this.candidates(root).indexOf(e);
   if(e.tagName==="CANVAS"){if(!this.cursor){this.cursor={x:.5,y:.5};this.moveCursor(0,0);}else this.canvasAction("click");return;}
   if(e.tagName==="SELECT"){this.openSelectPicker(e);return;}
+  if(e.matches('input[type="checkbox"],input[type="radio"]')){e.click();this.restore(root,id,slot,aria,index);return;}
   if(e.tagName==="TEXTAREA"||e.tagName==="INPUT"&&!["checkbox","radio","button","submit"].includes(e.type)){e.focus();return;}
   if(root.id==="inventory-dialog"&&e.matches(".inventory-slot")&&this.game.inventory.slots[Number(slot)]){this.contextKey=this.focusKey;e.click();const target=this.findIdentity(this.candidates(root),this.contextKey)??e;context(target);this.focusFirst(root,true);return;}
   e.click();this.restore(root,id,slot,aria,index);
@@ -131,7 +147,7 @@ export class GamepadControls{
   if(e.matches(".bank-slot,.trade-tile,[data-controller-slot]")){e.dispatchEvent(new Event("rpg-transfer-all",{bubbles:false}));this.restore(root,e.id,e.dataset.slotIndex,e.getAttribute("aria-label"),index);return;}
   if(e.matches(".inventory-slot"))context(e);
  }
- menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;const store=root.querySelector(".trade-layout");if(store){const slot=root.querySelector("#store-controller-help");if(slot&&this.help.parentElement!==slot)slot.append(this.help);const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Switch lists · "+l.y+" Trade all";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="lodestone-dialog"){const text=l.a+" Travel · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}const e=this.focus,description=e?.getAttribute("aria-label")||e?.title||e?.textContent?.trim()||"";const note=e?.matches(slots)?" · "+l.y+" all / move · "+l.x+" actions":e?.tagName==="CANVAS"?" · "+l.a+" cursor/select · "+l.x+" rotate":"";const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Tabs"+note+(description?" | "+description.slice(0,145):"");if(this.help.textContent!==text)this.help.textContent=text;}
+ menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;const store=root.querySelector(".trade-layout");if(store){const slot=root.querySelector("#store-controller-help");if(slot&&this.help.parentElement!==slot)slot.append(this.help);const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Switch lists · "+l.y+" Trade all";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="lodestone-dialog"){const text=l.a+" Travel · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}const e=this.focus,description=e?.getAttribute("aria-label")||e?.title||e?.textContent?.trim()||"";const note=e?.matches('input[type="checkbox"]')?" · "+l.a+" toggle":e?.matches(slots)?" · "+l.y+" all / move · "+l.x+" actions":e?.tagName==="CANVAS"?" · "+l.a+" cursor/select · "+l.x+" rotate":"";const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Tabs"+note+(description?" | "+description.slice(0,145):"");if(this.help.textContent!==text)this.help.textContent=text;}
  moveCursor(dx,dy){if(!this.cursor||!this.focus)return;this.cursor.x=clamp(this.cursor.x+dx,.005,.995);this.cursor.y=clamp(this.cursor.y+dy,.005,.995);const r=this.focus.getBoundingClientRect();this.cursorEl.hidden=false;this.cursorEl.style.left=r.left+r.width*this.cursor.x+"px";this.cursorEl.style.top=r.top+r.height*this.cursor.y+"px";this.canvasAction("pointermove");}
  canvasAction(type){const e=this.focus;if(!e||!this.cursor)return;const r=e.getBoundingClientRect(),opts={bubbles:true,cancelable:true,clientX:r.left+r.width*this.cursor.x,clientY:r.top+r.height*this.cursor.y};if(type==="click"&&e.id==="rpg-map-canvas"&&this.game.mapHUD.mode==="world"){this.game.mapHUD.detail.select(this.game.mapHUD.detail.point(opts));return;}e.dispatchEvent(type==="pointermove"?new PointerEvent(type,opts):new MouseEvent(type,{...opts,button:type==="contextmenu"?2:0}));if(!e.isConnected){this.cursor=null;this.cursorEl.hidden=true;this.focus=null;}}
 }
