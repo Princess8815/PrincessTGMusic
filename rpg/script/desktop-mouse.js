@@ -9,6 +9,7 @@ export class DesktopMouse{
   this.resume?.addEventListener("click",()=>this.capture());
   const c=this.canvas,d=this.doc;
   c.addEventListener("pointerdown",e=>this.down(e));
+  d.addEventListener("pointerup",e=>{if(e.pointerType==="mouse"&&e.button===0)this.g.combat.releaseBow("mouse");});
   c.addEventListener("contextmenu",e=>{if(this.enabled()&&this.locked)e.preventDefault();});
   d.addEventListener("mousemove",e=>this.move(e));
   d.addEventListener("pointerlockchange",()=>{
@@ -72,7 +73,7 @@ export class DesktopMouse{
   if(this.cursorMode&&g.renderer.cameraAvailable)return;
   e.preventDefault();
   if(g.renderer.firstPersonActive)g.player.facing=g.renderer.cameraFacing?.()??g.player.facing;
-  if(mouseAction(e.button)==="interact")g.interact();else g.useHotbar();
+  if(mouseAction(e.button)==="interact")g.beginInteraction("mouse");else g.useHotbar();
  }
  move(e){
   // Never use absolute cursor coordinates or an unlocked mouse for camera movement.
