@@ -13,7 +13,7 @@ function tabPanel(d){return !!d&&panels.some(p=>p[0]===d.id)&&(d.id!=="service-d
 const focusable='button,select,input:not([type="hidden"]),textarea,a[href],[tabindex]:not([tabindex="-1"])';
 const slots='.inventory-slot,.bank-slot,.trade-tile,[data-controller-slot]';
 const menus='#rpg-item-context,#bank-item-context,[role="menu"]';
-const visible=e=>e instanceof HTMLElement&&!e.disabled&&(e.getAttribute("aria-disabled")!=="true"||e.matches(".trade-tile"))&&!e.closest("[hidden],[inert]")&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden";
+const visible=e=>e instanceof HTMLElement&&!e.disabled&&(e.getAttribute("aria-disabled")!=="true"||e.matches(".trade-tile,.bank-deposit-all"))&&!e.closest("[hidden],[inert]")&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden";
 const center=e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
 const activeDialog=()=>Array.from(document.querySelectorAll("dialog[open]")).at(-1)??null;
 const press=id=>document.getElementById(id)?.click();
@@ -67,7 +67,7 @@ export class GamepadControls{
    this.navKey=key;
    if(this.focus?.tagName==="CANVAS"&&this.cursor){if(cx||cy)this.moveCursor(cx*dt*1.7,cy*dt*1.7);if(edge(2))this.canvasAction("contextmenu");}
    if(edge(0))this.confirm(root);
-   if(edge(2)&&this.focus?.tagName!=="CANVAS"&&this.focus?.matches(slots)){this.contextKey=this.focusKey;context(this.focus);this.focusFirst(root);}
+   if(edge(2)&&this.focus?.tagName!=="CANVAS"&&this.focus?.matches(slots)){this.contextKey=this.focusKey;context(this.focus);if(this.contextRoot(root))this.focusFirst(root);else this.contextKey=null;}
    if(edge(3))this.all(root);
    this.menuHelp(root,l);return;
   }
@@ -95,7 +95,7 @@ export class GamepadControls{
  focusIdentity(e){if(!e)return null;if(e.dataset.controllerKey)return "key:"+e.dataset.controllerKey;if(e.id)return "id:"+e.id;if(e.dataset.slotIndex!==undefined)return "inventory:"+e.dataset.slotIndex;if(e.dataset.menuTab)return "tab:"+e.dataset.menuTab;return null;}
  findIdentity(candidates,key){return key?candidates.find(e=>this.focusIdentity(e)===key):null;}
  focusFirst(root,force=false){const candidates=this.candidates(root);if(!candidates.length){this.clearFocus();return;}
-  if(!force&&candidates.includes(this.focus)){if(document.activeElement!==this.focus)this.focus.focus({preventScroll:true});return;}
+  if(!force&&candidates.includes(this.focus)&&!(this.contextKey&&!this.contextRoot(root))){if(document.activeElement!==this.focus)this.focus.focus({preventScroll:true});return;}
   const hasContext=this.contextRoot(root);if(!hasContext&&this.contextKey){this.focusKey=this.contextKey;this.contextKey=null;}const remembered=!force&&!hasContext&&this.findIdentity(candidates,this.focusKey);if(remembered){this.setFocus(remembered,false);return;}if(hasContext&&!this.contextKey)this.contextKey=this.focusKey;
   const focused=document.activeElement,content=candidates.filter(e=>!e.closest(".rpg-menu-tabs")),preferred=content.find(e=>e.matches("[data-rpg-camera][aria-pressed=true],.rpg-map-tabs [aria-pressed=true]"));const first=hasContext?candidates[0]:force?content.find(e=>!e.matches(slots))??candidates[0]:content.find(e=>e.matches(".inventory-slot.selected"))??content.find(e=>e.matches(slots))??preferred??content.find(e=>!e.id.startsWith("close-")&&!e.id.endsWith("-close")&&!e.matches("[data-close]"))??(candidates.includes(focused)?focused:candidates[0]);this.setFocus(first);
  }
