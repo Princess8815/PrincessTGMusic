@@ -95,7 +95,7 @@ export class GamepadControls{
   if(edge(BUTTON.up))g.cycleHotbar();if(edge(BUTTON.down))g.cycleCombatXP();if(edge(BUTTON.right))g.quickEat();if(edge(10)&&down[11])g.combat.cycleTarget();
   if(edge(7))g.interact();if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
   // Reserved D-pad directions never leak into character movement.
-  x=down[BUTTON.left]?-1:stickX;y=stickY;
+  x=stickX;y=stickY;
   const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set([...dirs,...(dirs.length?["climb-input"]:[]),...(y<-.25?["climb-up"]:y>.25?["climb-down"]:[]),...(down[10]?["sprint"]:[])]);
  }
  movement(keys){const yaw=this.game.renderer.movementYaw??0;const x=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),y=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));const result=new Set([...movementDirections(x,y,yaw),...(x||y?["climb-input"]:[]),...(y<0?["climb-up"]:y>0?["climb-down"]:[]),...(keys.has("sprint")?["sprint"]:[]),...this.keys]);if(keys.touchVector&&!this.active){const v=keys.touchVector,c=Math.cos(yaw),s=Math.sin(yaw);result.touchVector={x:v.x*c-v.y*s,y:v.x*s+v.y*c,speed:v.speed};}return result;}
