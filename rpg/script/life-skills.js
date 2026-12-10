@@ -44,7 +44,7 @@ export class LifeSkills{
  startFishing(){
   const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");
   if(p.tool?.toolType==="watering_can"||g.combat.hostile()||!riverNear(g.scene,p)||!p.completedQuests?.includes("fishermens_lost_rod"))return false;
-  if(!rod){g.notify("Equip a fishing rod first.");return true;}
+  if(!rod){g.notify("Equip fishing gear first.");return true;}
   if(p.skills.fishing.level<(rod.fishingLevel??1)){g.notify("Fishing level "+rod.fishingLevel+" required.");return true;}
   return this.chooseSetup(rod);
  }
@@ -58,10 +58,10 @@ export class LifeSkills{
   const bait=setup.ids.find(id=>FISH_ADDONS[id]?.kind==="bait"),cost=method==="fly"?"feather":bait;
   if(cost&&!g.inventory.exchange([{id:cost,quantity:1}],[]))return true;
   const mods=setup.ids.map(id=>FISH_ADDONS[id]);
-  this.method=method;this.pool=fish;this.netCaught=[];this.attempts=0;this.strikes=0;this.nextNet=0;this.netDeadline=0;
-  this.catch={...selected,difficulty,speed:Math.max(5,selected.speed*(1-mods.reduce((n,d)=>n+(d.slow??0),0))),catchSeconds:Math.max(1,selected.catchSeconds*(1-mods.reduce((n,d)=>n+(d.catchBoost??0),0)))};this.center=.5;this.width=Math.max(.05,Math.min(.9,((rod.zoneWidth??24)+mods.reduce((n,d)=>n+(d.width??0),0))/100));this.position=.5;this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=method==="rod"?.3:0;this.last=performance.now();this.keys.clear();
-  this.castButton.hidden=method==="rod"||method==="net";this.castButton.textContent=method==="fly"?"Set the hook":"Throw harpoon";this.status.textContent=water.type+" · "+weather+" · "+({rod:"Keep the fish inside the green zone.",net:"Sweep the net across shoals. Collect three passes; higher levels catch more small fish.",fly:"Move your fly into the fish path, then set the hook when it passes through the zone.",harpoon:"Aim ahead of the moving fish and throw the harpoon. Three attempts."}[method]);
-  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.marker.textContent=method==="net"?"🐟🐟":method==="fly"?"🪰":"🐟";this.progress.value=this.progressValue;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
+  this.method=method;this.pool=fish;this.netCaught=[];this.attempts=0;this.strikes=0;this.nextNet=0;this.netDeadline=0;this.nextStrike=0;this.shot=null;
+  this.catch={...selected,difficulty,speed:Math.max(5,selected.speed*(1-mods.reduce((n,d)=>n+(d.slow??0),0))),catchSeconds:Math.max(1,selected.catchSeconds*(1-mods.reduce((n,d)=>n+(d.catchBoost??0),0)))};this.center=.5;this.width=Math.max(.05,Math.min(.9,((rod.zoneWidth??24)+mods.reduce((n,d)=>n+(d.width??0),0))/100));this.position=method==="rod"?.5:(Math.random()<.5?.12:.88);this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=method==="rod"?.3:0;this.last=performance.now();this.keys.clear();
+  this.dialog.dataset.fishingMethod=method;this.dialog.querySelector("h2").textContent=({rod:"Rod Fishing",net:"Net Fishing",fly:"Fly Fishing",harpoon:"Harpoon Fishing"})[method];this.castButton.hidden=method==="rod"||method==="net";this.castButton.textContent=method==="fly"?"Set the hook":"Throw harpoon";this.castButton.disabled=false;this.status.textContent=water.type+" · "+weather+" · "+({rod:"Keep the fish inside the green zone.",net:"Sweep the net across shoals. Collect three passes; higher levels catch more small fish.",fly:"Move your fly into the fish path, then set the hook when it passes through the zone.",harpoon:"Aim ahead of the moving fish and throw the harpoon. Three attempts."}[method]);
+  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.marker.textContent=method==="net"?"🐟🐟":"🐟";this.zone.style.backgroundColor=method==="net"?"#287d9e88":method==="fly"?"#e5bf5688":method==="harpoon"?"#d96d5c88":"";this.progress.value=this.progressValue;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
  }
  rewardFish(catches){
   const g=this.game,counts={};for(const d of catches){if(g.inventory.add(d.raw,1)){counts[d.raw]=(counts[d.raw]??0)+1;g.gainXp("fishing",d.xp);}}
@@ -70,11 +70,14 @@ export class LifeSkills{
  }
  strike(){
   if(!this.catch||!this.dialog.open||!["fly","harpoon"].includes(this.method))return;
-  const d=this.catch;this.attempts++;
-  const predicted=this.method==="harpoon"?Math.max(.025,Math.min(.975,this.position+Math.sign(this.target-this.position)*(d.speed/100)*.18)):this.position;
-  if(Math.abs(predicted-this.center)<=this.width/2){this.strikes++;this.progressValue=Math.min(1,this.progressValue+.5);if(this.strikes>=(this.method==="harpoon"?1:2)){this.rewardFish([d]);return;}}
+  const now=performance.now(),d=this.catch;
+  if(now<this.nextStrike||this.shot)return;
+  this.nextStrike=now+500;this.attempts++;
+  if(this.method==="harpoon"){this.shot={x:this.center,at:now+220};this.castButton.disabled=true;return;}
+  if(Math.abs(this.position-this.center)<=this.width/2){this.strikes++;this.progressValue=this.strikes/2;if(this.strikes>=2){this.rewardFish([d]);return;}this.target=this.position<.5?.9:.1;this.turnAt=now+700;}
   else this.progressValue=Math.max(0,this.progressValue-.22);
-  if(this.attempts>=3){this.game.notify("The fish escaped.");this.dialog.close();}
+  if(this.attempts>=3){this.game.notify("The fish escaped.");this.dialog.close();return;}
+  this.status.textContent="Fly fishing · "+this.strikes+"/2 successful hook sets · "+(3-this.attempts)+" attempts left. Move the fly, then set the hook (A / RT / Space).";
  }
  animate(now){
   if(!this.dialog.open||!this.catch)return;
@@ -85,12 +88,19 @@ export class LifeSkills{
   if(now>=this.turnAt||Math.abs(this.position-this.target)<.03){this.target=.04+Math.random()*.92;this.turnAt=now+550+Math.random()*950;}
   const speed=(d.speed/100)*(1+(d.difficulty-1)*.055),delta=this.target-this.position;
   this.position=clamp(this.position+Math.sign(delta)*Math.min(Math.abs(delta),speed*dt),.025,.975);
-  this.zone.style.width=this.width*100+"%";this.zone.style.left=(this.center-this.width/2)*100+"%";this.marker.style.left=this.position*100+"%";
+  this.zone.style.width=this.width*100+"%";this.zone.style.left=((this.shot?.x??this.center)-this.width/2)*100+"%";this.marker.style.left=this.position*100+"%";
   const inside=Math.abs(this.position-this.center)<=this.width/2;
   if(this.method==="net"){
-   if(now>=this.nextNet&&inside){this.nextNet=now+650;this.strikes++;this.progressValue=this.strikes/3;const d=this.catch;if(this.strikes>=3){this.netCaught.push(d);const small=this.pool.filter(f=>f.small);const extra=Math.min(8,Math.floor(this.game.player.skills.fishing.level/10));for(let i=0;i<extra&&small.length;i++)this.netCaught.push(small[Math.floor(Math.random()*small.length)]);this.rewardFish(this.netCaught);return;}}
+   if(now>=this.nextNet&&inside){this.nextNet=now+650;this.strikes++;this.progressValue=this.strikes/3;this.position=this.position<.5?.92:.08;this.target=this.position<.5?.9:.1;this.turnAt=now+700;const d=this.catch;if(this.strikes>=3){this.netCaught.push(d);const small=this.pool.filter(f=>f.small);const extra=Math.min(8,Math.floor(this.game.player.skills.fishing.level/10));for(let i=0;i<extra&&small.length;i++)this.netCaught.push(small[Math.floor(Math.random()*small.length)]);this.rewardFish(this.netCaught);return;}}
    if(!this.netDeadline)this.netDeadline=now+14000;if(now>=this.netDeadline){this.game.notify("The shoal escaped.");this.dialog.close();return;}
    this.progress.value=this.progressValue;this.frame=requestAnimationFrame(t=>this.animate(t));return;
+  }
+  if(this.method==="harpoon"&&this.shot&&now>=this.shot.at){
+   const hit=Math.abs(this.position-this.shot.x)<=this.width/2;this.shot=null;this.castButton.disabled=false;
+   if(hit){this.rewardFish([d]);return;}
+   this.progressValue=this.attempts/3;
+   if(this.attempts>=3){this.game.notify("The fish escaped.");this.dialog.close();return;}
+   this.status.textContent="Missed! Lead the moving fish · "+(3-this.attempts)+" throws left (A / RT / Space).";
   }
   if(this.method==="fly"||this.method==="harpoon"){if(!this.netDeadline)this.netDeadline=now+14000;if(now>=this.netDeadline){this.game.notify("The fish escaped.");this.dialog.close();return;}this.progress.value=this.progressValue;this.frame=requestAnimationFrame(t=>this.animate(t));return;}
   this.progressValue=clamp(this.progressValue+dt*(inside?1/d.catchSeconds:-1/d.escapeSeconds),0,1);this.progress.value=this.progressValue;
