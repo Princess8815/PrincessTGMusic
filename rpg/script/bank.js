@@ -37,6 +37,14 @@ export function bankEntries(bank,items,filter="All",search="",sort="default"){
  const q=search.trim().toLowerCase(),entries=Object.entries(bank.stacks).filter(([id,n])=>Object.hasOwn(items,id)&&n>0).filter(([id])=>{const [group,sub]=bankGroup(id,items[id]);return (filter==="All"||filter==="Gear"&&group==="Equipment"||filter===group||filter===sub)&&(!q||items[id].name.toLowerCase().includes(q)||id.includes(q));});
  const name=(a,z)=>items[a[0]].name.localeCompare(items[z[0]].name)||a[0].localeCompare(z[0]);if(sort==="name")entries.sort(name);else if(sort==="name-desc")entries.sort((a,z)=>name(z,a));else if(sort==="quantity")entries.sort((a,z)=>z[1]-a[1]||name(a,z));else if(sort==="category")entries.sort((a,z)=>bankGroup(a[0],items[a[0]]).join("/").localeCompare(bankGroup(z[0],items[z[0]]).join("/"))||name(a,z));return entries;
 }
+// Rebuild only on explicit filter/sort changes. Transactions never compact
+// the physical slots or move the selected slot to a different position.
+export function stableBankSlots(previous,entries,capacity=0,reset=false){
+ const byId=new Map(entries),slots=reset?entries.map(([id])=>id):previous.map(id=>byId.has(id)?id:null);
+ const present=new Set(slots);
+ for(const [id] of entries)if(!present.has(id)){const hole=slots.indexOf(null);if(hole<0)slots.push(id);else slots[hole]=id;present.add(id);}
+ while(slots.length<capacity)slots.push(null);return slots;
+}
 const uiCache=new WeakMap();
 const element=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const button=(text,action,cls)=>{const b=element("button",text,cls);b.type="button";b.onclick=action;return b;};
@@ -70,10 +78,10 @@ export function renderBank(game,content){
   claimDungeonRewards(game);
   ui.menu.close();ui.tooltip.hide();const count=Object.keys(b.stacks).length;heading.textContent=count+" / "+b.capacity+" bank slots";capacity.max=b.capacity;capacity.value=count;upgrade.textContent=b.capacity>=BANK_MAX?"Maximum capacity":" +25 slots · "+bankPrice(b.capacity).toLocaleString()+" ★";upgrade.disabled=b.capacity>=BANK_MAX||!game.saves?.uid||transferBlocked(game);
   const results=bankEntries(b,items,prefs.filter,prefs.search,prefs.sort),filtered=prefs.filter!=="All"||Boolean(prefs.search.trim()),scroll=vaultGrid.scrollTop;
-  vaultTitle.textContent=filtered?"Bank storage · "+results.length+" matches":"Bank storage";empty.hidden=!filtered||results.length>0;empty.textContent="No matching items.";
-  const viewKey=JSON.stringify([prefs.filter,prefs.search,prefs.sort]);const byId=new Map(results);if(viewKey!==lastView){vaultPositions=results.map(([id])=>id);lastView=viewKey;}else{vaultPositions=vaultPositions.map(id=>byId.has(id)?id:null);const present=new Set(vaultPositions);for(const [id] of results)if(!present.has(id)){const hole=vaultPositions.indexOf(null);if(hole<0)vaultPositions.push(id);else vaultPositions[hole]=id;present.add(id);}}if(!filtered)while(vaultPositions.length<b.capacity)vaultPositions.push(null);const slots=vaultPositions.map((id,i)=>makeSlot(id,id?byId.get(id):0,false,false,i));vaultGrid.replaceChildren(...slots);vaultGrid.scrollTop=scroll;
+  vaultTitle.textContent=filtered?"Bank storage · "+results.length+" matches":"Bank storage";empty.hidden=true;
+  const viewKey=JSON.stringify([prefs.filter,prefs.search,prefs.sort]),byId=new Map(results);vaultPositions=stableBankSlots(vaultPositions,results,filtered?0:b.capacity,viewKey!==lastView);lastView=viewKey;const slots=vaultPositions.map((id,i)=>makeSlot(id,id?byId.get(id):0,false,false,i));vaultGrid.replaceChildren(...slots);vaultGrid.scrollTop=scroll;
   const inv=game.inventory;bagTitle.textContent="Inventory · "+inv.slots.slice(0,inv.unlockedSlots).filter(Boolean).length+" / "+inv.unlockedSlots;
-  const bagScroll=bagGrid.scrollTop;bagGrid.replaceChildren(...inv.slots.slice(0,inv.unlockedSlots).map((s,i)=>makeSlot(s?.id,s?.quantity??0,true,false,i)));bagGrid.scrollTop=bagScroll;depositButton.disabled=transferBlocked(game)||!inv.slots.slice(0,inv.unlockedSlots).some(Boolean);
+  const bagScroll=bagGrid.scrollTop;bagGrid.replaceChildren(...inv.slots.slice(0,inv.unlockedSlots).map((s,i)=>makeSlot(s?.id,s?.quantity??0,true,false,i)));bagGrid.scrollTop=bagScroll;depositButton.dataset.controllerKey="bank-deposit-all";depositButton.setAttribute("aria-disabled",String(transferBlocked(game)||!inv.slots.slice(0,inv.unlockedSlots).some(Boolean)));
  }
  draw();
 }
