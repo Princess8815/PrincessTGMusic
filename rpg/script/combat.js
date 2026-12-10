@@ -88,7 +88,7 @@ export class Combat{
  }
  updateBowDraw(){
   const d=this.draw,g=this.game,p=g.player;if(!d)return;
-  if(g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||g.paused()||p.climb||p.swimY!=null||g.developer?.active){this.cancelBowDraw();return;}
+  if(g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||g.paused()||g.mobile?.menuOpen||p.climb||p.swimY!=null||g.developer?.active){this.cancelBowDraw();return;}
   const q=bowCharge(this.time-d.start,d.profile.cooldown);
   p.bowDraw={charge:q,weaponId:d.weaponId,target:d.target};
   const hud=document.getElementById("bow-draw-hud");if(hud){hud.hidden=false;document.getElementById("bow-draw-progress").value=q;document.getElementById("bow-draw-label").textContent="Draw "+Math.round(q*100)+"% · "+(q*d.profile.range/g.scene.tileSize).toFixed(1)+" / "+(d.profile.range/g.scene.tileSize)+" tiles";}
@@ -101,7 +101,7 @@ export class Combat{
   if(q<.06)return true;
   const ammo=p.equipment.get("ammo");if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const profile=combatProfile(p,p.combatStyle,g.scene.tileSize),weapon={...p.equipment.item("sword"),id:d.weaponId};
-  const target=this.targetable(d.target)&&g.scene.enemies.includes(d.target)?d.target:null;
+  const target=this.targetable(d.target)&&(g.scene.enemies??[]).includes(d.target)?d.target:null;
   const angle=target?Math.atan2(target.y-p.y,target.x-p.x):g.renderer.firstPersonActive?Math.atan2(-Math.cos(g.renderer.yaw),Math.sin(g.renderer.yaw)):({up:-Math.PI/2,down:Math.PI/2,left:Math.PI,right:0}[p.facing]??0);
   const range=arrowDistance(profile.range,q);
   const shot={id:++this.shotSerial,scene:g.scene,x:p.x,y:p.y,dx:Math.cos(angle),dy:Math.sin(angle),angle,remaining:range,speed:g.scene.tileSize*(9+q*9),hitRadius:g.scene.tileSize*.48,profile,weapon,ammoId:ammo.id};
