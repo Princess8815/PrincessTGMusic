@@ -1,3 +1,4 @@
+import {createNetRound,stepNetRound,drawNetRound,NET_WIDTH,NET_HEIGHT} from "./net-fishing.js";
 import {FISH_ADDONS,EXTRA_FISH,MEAL_RECIPES,BASIC_COOKING,SEASONING_RECIPES,cookingQuantity,cookingIngredients,cookingOutputs} from "./food-catalog.js";
 import {createCampfire,burnOutCampfires} from "./campfire.js";
 import {calendarAt} from "./calendar.js";
@@ -19,16 +20,18 @@ export function riverNear(scene,p){return Boolean(nearbyWater(scene,p));}
 export function nearbyFire(scene,p,time){return scene.objects.find(o=>o.type==="fire"&&o.expiresAt>time&&Math.hypot((o.x+.5)*scene.tileSize-p.x,(o.y+.5)*scene.tileSize-p.y)<65);}
 export class LifeSkills{
  constructor(game){
-  this.game=game;this.dialog=document.getElementById("fishing-dialog");this.status=document.getElementById("fishing-status");this.meter=document.getElementById("fishing-meter");this.zone=document.getElementById("fishing-zone");this.marker=document.getElementById("fishing-marker");this.progress=document.getElementById("fishing-progress");this.keys=new Set();
+  this.game=game;this.dialog=document.getElementById("fishing-dialog");this.status=document.getElementById("fishing-status");this.meter=document.getElementById("fishing-meter");this.zone=document.getElementById("fishing-zone");this.marker=document.getElementById("fishing-marker");this.progress=document.getElementById("fishing-progress");this.keys=new Set();this.netCanvas=document.getElementById("net-fishing-canvas");this.netHud=document.getElementById("net-fishing-hud");this.netPad={x:0,y:0};this.netTouch=null;this.netRound=null;
+  const aim=e=>{const r=this.netCanvas.getBoundingClientRect();this.netTouch={x:(e.clientX-r.left)/r.width*NET_WIDTH,y:(e.clientY-r.top)/r.height*NET_HEIGHT};};
+  this.netCanvas.addEventListener("pointerdown",e=>{e.preventDefault();this.netCanvas.setPointerCapture(e.pointerId);aim(e);});this.netCanvas.addEventListener("pointermove",e=>{if(this.netCanvas.hasPointerCapture(e.pointerId))aim(e);});for(const event of ["pointerup","pointercancel","lostpointercapture"])this.netCanvas.addEventListener(event,()=>{this.netTouch=null;});
   this.castButton=document.createElement("button");this.castButton.type="button";this.castButton.textContent="Cast / Strike";this.castButton.hidden=true;this.dialog.querySelector(".fishing-controls").append(this.castButton);this.castButton.onclick=()=>this.strike();
   this.dialog.addEventListener("keydown",e=>{if((e.code==="Space"||e.code==="Enter")&&!e.repeat&&this.castButton&&!this.castButton.hidden){e.preventDefault();e.stopPropagation();this.strike();}});
   const direction=k=>k==="ArrowLeft"||k==="ArrowDown"?-1:k==="ArrowRight"||k==="ArrowUp"?1:0;
-  this.dialog.addEventListener("keydown",e=>{const d=direction(e.key);if(d){e.preventDefault();e.stopPropagation();this.keys.add(e.key);}});
-  window.addEventListener("keyup",e=>this.keys.delete(e.key));window.addEventListener("blur",()=>this.keys.clear());
+  this.dialog.addEventListener("keydown",e=>{const key=e.key.length===1?e.key.toLowerCase():e.key,d=direction(key);if(d||this.method==="net"&&["w","a","s","d"].includes(key)){e.preventDefault();e.stopPropagation();this.keys.add(key); }});
+  window.addEventListener("keyup",e=>this.keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener("blur",()=>{this.keys.clear();this.netTouch=null;this.netPad={x:0,y:0};});
   for(const [id,key] of [["fishing-left","ArrowLeft"],["fishing-right","ArrowRight"]]){
    const b=document.getElementById(id);b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);this.keys.add(key);});for(const event of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(event,()=>this.keys.delete(key));
   }
-  document.getElementById("fishing-close").onclick=()=>this.dialog.close();this.dialog.addEventListener("close",()=>{cancelAnimationFrame(this.frame);this.catch=null;game.player.fishingTool=null;this.keys.clear();game.clearKeys();game.canvas.focus();});
+  document.getElementById("fishing-close").onclick=()=>this.dialog.close();this.dialog.addEventListener("close",()=>{cancelAnimationFrame(this.frame);this.catch=null;this.netRound=null;this.netTouch=null;this.netPad={x:0,y:0};game.player.fishingTool=null;this.keys.clear();game.clearKeys();game.canvas.focus();});
  }
  chooseSetup(rod){
   const g=this.game,p=g.player,method=rod.fishingMethod??"rod",level=p.skills.fishing.level;
@@ -58,10 +61,10 @@ export class LifeSkills{
   const bait=setup.ids.find(id=>FISH_ADDONS[id]?.kind==="bait"),cost=method==="fly"?"feather":bait;
   if(cost&&!g.inventory.exchange([{id:cost,quantity:1}],[]))return true;
   const mods=setup.ids.map(id=>FISH_ADDONS[id]);
-  this.method=method;this.pool=fish;this.netCaught=[];this.attempts=0;this.strikes=0;this.nextNet=0;this.netDeadline=0;this.nextStrike=0;this.shot=null;
+  this.method=method;this.pool=fish;this.attempts=0;this.strikes=0;this.netDeadline=0;this.nextStrike=0;this.shot=null;
   this.catch={...selected,difficulty,speed:Math.max(5,selected.speed*(1-mods.reduce((n,d)=>n+(d.slow??0),0))),catchSeconds:Math.max(1,selected.catchSeconds*(1-mods.reduce((n,d)=>n+(d.catchBoost??0),0)))};this.center=.5;this.width=Math.max(.05,Math.min(.9,((rod.zoneWidth??24)+mods.reduce((n,d)=>n+(d.width??0),0))/100));this.position=method==="rod"?.5:(Math.random()<.5?.12:.88);this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=method==="rod"?.3:0;this.last=performance.now();this.keys.clear();
-  this.dialog.dataset.fishingMethod=method;this.dialog.querySelector("h2").textContent=({rod:"Rod Fishing",net:"Net Fishing",fly:"Fly Fishing",harpoon:"Harpoon Fishing"})[method];this.castButton.hidden=method==="rod"||method==="net";this.castButton.textContent=method==="fly"?"Set the hook":"Throw harpoon";this.castButton.disabled=false;this.status.textContent=water.type+" · "+weather+" · "+({rod:"Keep the fish inside the green zone.",net:"Sweep the net across shoals. Collect three passes; higher levels catch more small fish.",fly:"Move your fly into the fish path, then set the hook when it passes through the zone.",harpoon:"Aim ahead of the moving fish and throw the harpoon. Three attempts."}[method]);
-  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.marker.textContent=method==="net"?"🐟🐟":"🐟";this.zone.style.backgroundColor=method==="net"?"#287d9e88":method==="fly"?"#e5bf5688":method==="harpoon"?"#d96d5c88":"";this.progress.value=this.progressValue;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
+  this.dialog.dataset.fishingMethod=method;this.dialog.querySelector("h2").textContent=({rod:"Rod Fishing",net:"Net Fishing",fly:"Fly Fishing",harpoon:"Harpoon Fishing"})[method];this.castButton.hidden=method==="rod"||method==="net";this.castButton.textContent=method==="fly"?"Set the hook":"Throw harpoon";this.castButton.disabled=false;this.status.textContent=water.type+" · "+weather+" · "+({rod:"Keep the fish inside the green zone.",net:"Guide your net over fish and avoid obstacles. Gold is your main catch. Left stick / D-pad / WASD / arrows, or drag the net.",fly:"Move your fly into the fish path, then set the hook when it passes through the zone.",harpoon:"Aim ahead of the moving fish and throw the harpoon. Three attempts."}[method]);
+  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.marker.textContent=method==="net"?"🐟🐟":"🐟";this.zone.style.backgroundColor=method==="net"?"#287d9e88":method==="fly"?"#e5bf5688":method==="harpoon"?"#d96d5c88":"";this.progress.value=this.progressValue;this.netRound=method==="net"?createNetRound(this.catch,fish,level,rod):null;this.netPad={x:0,y:0};this.netTouch=null;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
  }
  rewardFish(catches){
   const g=this.game,counts={};for(const d of catches){if(g.inventory.add(d.raw,1)){counts[d.raw]=(counts[d.raw]??0)+1;g.gainXp("fishing",d.xp);}}
@@ -79,9 +82,25 @@ export class LifeSkills{
   if(this.attempts>=3){this.game.notify("The fish escaped.");this.dialog.close();return;}
   this.status.textContent="Fly fishing · "+this.strikes+"/2 successful hook sets · "+(3-this.attempts)+" attempts left. Move the fly, then set the hook (A / RT / Space).";
  }
+ animateNet(dt){
+  const s=this.netRound;if(!s)return;
+  const x=Number(this.keys.has("ArrowRight")||this.keys.has("d"))-Number(this.keys.has("ArrowLeft")||this.keys.has("a")),y=Number(this.keys.has("ArrowDown")||this.keys.has("s"))-Number(this.keys.has("ArrowUp")||this.keys.has("w"));
+  const before=s.hp,count=s.caught.length,result=stepNetRound(s,dt,{x:x||this.netPad.x,y:y||this.netPad.y,target:this.netTouch});
+  drawNetRound(this.netCanvas.getContext("2d"),s);
+  const hp=document.getElementById("net-fishing-health"),healthText=document.getElementById("net-fishing-health-text"),timer=document.getElementById("net-fishing-time"),caught=document.getElementById("net-fishing-count");
+  hp.max=s.profile.health;hp.value=s.hp;healthText.textContent=s.hp+" / "+s.profile.health;timer.textContent=Math.ceil(s.time)+"s";caught.textContent=s.caught.length+" / "+s.fish.length;
+  if(s.hp<before)this.game.audio.playEffect("hit");if(s.caught.length>count)this.game.audio.playEffect("pickup");
+  if(result){
+   const message=result==="broken"?"Your net tore!":result==="timeout"?"The shoal moved on.":"All fish scooped!";
+   if(s.caught.length){this.game.notify(message);this.rewardFish(s.caught);return;}
+   this.game.notify(message+" No fish caught.");this.dialog.close();return;
+  }
+  this.frame=requestAnimationFrame(t=>this.animate(t));
+ }
  animate(now){
   if(!this.dialog.open||!this.catch)return;
   const dt=Math.min(.05,Math.max(0,(now-this.last)/1000));this.last=now;const d=this.catch;
+  if(this.method==="net"){this.animateNet(dt);return;}
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   const input=Number(this.keys.has("ArrowRight")||this.keys.has("ArrowUp"))-Number(this.keys.has("ArrowLeft")||this.keys.has("ArrowDown"));
   this.center=clamp(this.center+input*.72*dt,this.width/2,1-this.width/2);
@@ -90,11 +109,6 @@ export class LifeSkills{
   this.position=clamp(this.position+Math.sign(delta)*Math.min(Math.abs(delta),speed*dt),.025,.975);
   this.zone.style.width=this.width*100+"%";this.zone.style.left=((this.shot?.x??this.center)-this.width/2)*100+"%";this.marker.style.left=this.position*100+"%";
   const inside=Math.abs(this.position-this.center)<=this.width/2;
-  if(this.method==="net"){
-   if(now>=this.nextNet&&inside){this.nextNet=now+650;this.strikes++;this.progressValue=this.strikes/3;this.position=this.position<.5?.92:.08;this.target=this.position<.5?.9:.1;this.turnAt=now+700;const d=this.catch;if(this.strikes>=3){this.netCaught.push(d);const small=this.pool.filter(f=>f.small);const extra=Math.min(8,Math.floor(this.game.player.skills.fishing.level/10));for(let i=0;i<extra&&small.length;i++)this.netCaught.push(small[Math.floor(Math.random()*small.length)]);this.rewardFish(this.netCaught);return;}}
-   if(!this.netDeadline)this.netDeadline=now+14000;if(now>=this.netDeadline){this.game.notify("The shoal escaped.");this.dialog.close();return;}
-   this.progress.value=this.progressValue;this.frame=requestAnimationFrame(t=>this.animate(t));return;
-  }
   if(this.method==="harpoon"&&this.shot&&now>=this.shot.at){
    const hit=Math.abs(this.position-this.shot.x)<=this.width/2;this.shot=null;this.castButton.disabled=false;
    if(hit){this.rewardFish([d]);return;}
