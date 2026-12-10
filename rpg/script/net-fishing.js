@@ -1,3 +1,4 @@
+import {fishTexture} from "./fish-visuals.js";
 // Net fishing: deterministic, frame-rate independent 2D simulation and renderer.
 export const NET_WIDTH=640,NET_HEIGHT=360;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -83,9 +84,16 @@ export function drawNetRound(ctx,s){
   for(let j=0;j<8;j++){const a=j*Math.PI/4,r=o.r*(j%2?.76:1);j?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r):ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();ctx.stroke();
   ctx.strokeStyle="#fff2c655";ctx.beginPath();ctx.moveTo(-o.r*.5,-o.r*.2);ctx.lineTo(o.r*.25,-o.r*.55);ctx.stroke();ctx.restore();
  }
- for(const f of s.fish){if(f.caught)continue;ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);const r=f.r;ctx.fillStyle=f.primary?"#ffd67c":"#9ce4d9";ctx.strokeStyle="#163945";ctx.lineWidth=1.6;
-  ctx.beginPath();ctx.moveTo(-r*.7,0);ctx.lineTo(-r*1.55,-r*.7);ctx.lineTo(-r*1.55,r*.7);ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,r,r*.55,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-  ctx.fillStyle="#193b44";ctx.beginPath();ctx.arc(r*.48,-r*.16,2.2,0,Math.PI*2);ctx.fill();ctx.restore();}
+ for(const f of s.fish){
+  if(f.caught)continue;
+  const texture=fishTexture(f.species.raw),r=f.r;
+  // An external gold ring identifies the main catch without repainting its skin.
+  if(f.primary){ctx.beginPath();ctx.arc(f.x,f.y,r+5,0,Math.PI*2);ctx.strokeStyle="#ffd67c";ctx.lineWidth=1.5;ctx.stroke();}
+  ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);
+  if(texture)ctx.drawImage(texture,-r*1.65,-r,r*3.3,r*2);
+  else{ctx.fillStyle="#a5c8c9";ctx.beginPath();ctx.ellipse(0,0,r,r*.55,0,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+ }
  ctx.save();ctx.translate(n.x,n.y);
  ctx.strokeStyle="#d3aa73";ctx.lineWidth=8;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(0,p.radius-2);ctx.lineTo(0,p.radius+35);ctx.stroke();
  ctx.beginPath();ctx.arc(0,0,p.radius,0,Math.PI*2);ctx.fillStyle="#b3f7f522";ctx.fill();ctx.save();ctx.clip();ctx.strokeStyle="#c3efe97a";ctx.lineWidth=1;
