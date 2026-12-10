@@ -145,7 +145,7 @@ export class Inventory {
     if(dest<0)for(let n=start;n<end;n++)if(!this.slots[n]){dest=n;break;}
     if(dest<0){this.onFeedback?.("No room in the destination. Free a slot first.");return false;}
     if(this.slots[dest])this.slots[dest].quantity+=from.quantity;else this.slots[dest]=from;
-    this.slots[index]=null;this.inspected=dest;this.page=Math.floor(dest/INVENTORY_PAGE);if(dest<HOTBAR_SLOTS)this.selected=dest;this.render();return true;
+    this.slots[index]=null;this.inspected=index;this.render();return true;
   }
   render(){
     const pouch=document.getElementById("village-coin-pouch"),hud=document.getElementById("village-coin-hud");if(pouch)pouch.textContent=this.coins.toLocaleString()+" Village Coins";if(hud)hud.textContent="◈ "+this.coins.toLocaleString()+" Village Coins";
@@ -154,7 +154,7 @@ export class Inventory {
     this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);
     const pageCount=Math.ceil(Math.min(SLOT_COUNT,this.unlockedSlots+10)/INVENTORY_PAGE);this.page=Math.min(this.page,pageCount-1);
     this.grid.replaceChildren(...Array.from({length:INVENTORY_PAGE},(_,n)=>this.makeSlot(this.page*INVENTORY_PAGE+n,true)));
-    this.pages.replaceChildren(...Array.from({length:pageCount},(_,n)=>{const button=document.createElement("button");button.type="button";button.className="inventory-close";button.textContent="Page "+(n+1)+(n===0?" (Hotbar)":"");button.setAttribute("aria-pressed",String(n===this.page));button.onclick=()=>{this.page=n;this.render();};return button;}));
+    this.pages.replaceChildren(...Array.from({length:pageCount},(_,n)=>{const button=document.createElement("button");button.type="button";button.className="inventory-close";button.dataset.controllerKey="inventory-page:"+n;button.textContent="Page "+(n+1)+(n===0?" (Hotbar)":"");button.setAttribute("aria-pressed",String(n===this.page));button.onclick=()=>{this.page=n;this.render();};return button;}));
     this.capacityLabel.textContent=this.slots.slice(0,this.unlockedSlots).filter(Boolean).length+" / "+this.unlockedSlots+" used · "+SLOT_COUNT+" maximum";
     const price=inventoryPrice(this.unlockedSlots);this.upgrade.textContent=price===null?"Inventory fully unlocked":"Buy 10 slots · "+price.toLocaleString()+" Star Coins";this.upgrade.disabled=price===null||!this.onUpgrade||!this.canUpgrade?.()||this.isBusy?.();
     this.renderInspection();
