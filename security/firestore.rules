@@ -3,6 +3,9 @@ rules_version = '2';
 service cloud.firestore {
 
   match /databases/{database}/documents {
+    // Audio metadata is public; only trusted Admin SDK jobs may write.
+    match /audioIndex/{id} { allow read: if true; allow write: if false; }
+    match /audioCatalogConfig/{id} { allow read: if id == 'migration'; allow write: if false; }
 
     match /rpgGeography/{id} {
       allow get, list: if true;
@@ -66,9 +69,10 @@ service cloud.firestore {
       function validMonster(s) {
         return s is map
           && s.keys().hasAll(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange'])
-          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense','lootTable','jumpDamage','jumpWarning','jumpCooldown'])
+          && s.keys().hasOnly(['name','appearance','color','aggressive','attack','strength','defense','maxHealth','maxHit','cooldown','respawn','speed','aggroRange','equipmentAttack','equipmentStrength','equipmentDefense','lootTable','jumpDamage','jumpWarning','jumpCooldown','specials'])
           && s.name is string && s.name.size() >= 1 && s.name.size() <= 40
-          && s.appearance in ['slime','beetle','spirit']
+          && s.appearance in ['slime','beetle','spirit','rat','chicken','cow','golem','abyssal','knight','mole']
+          && (!s.keys().hasAny(['specials']) || (s.specials is list && s.specials.size() <= 50 && s.specials.hasOnly(['rockfall','quake','stomp','meteor','frost_burst','fire_blast','poison_pool','lava_pool','ice_patch','static_field','wide_slash','piercing_thrust','hammer_swing','venom_spit','fireball','ice_shard','arrow_volley','radial_burst','cross_beam','shockwave','charge','leaping_strike','backstep','flank','double_strike','triple_strike','life_drain','stamina_siphon','cripple','deep_wound','regenerate','greater_heal','rally','stone_skin','iron_wall','reflect','evade','berserk','haste','summon','pull','knockback','safe_center','safe_outer','delayed_mine','seeking_orb','chain_lightning','smoke_screen','execution','rock_shield'])))
           && s.color is string && s.color.matches('^#[0-9a-fA-F]{6}$')
           && s.aggressive is bool
           && (!s.keys().hasAny(['lootTable']) || (s.lootTable is string && (s.lootTable == '' || s.lootTable.matches('^[a-z0-9_]{1,40}$'))))
@@ -95,6 +99,19 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && validMonster(request.resource.data.stats);
       allow delete: if false;
+    }
+    // Shared world layout, never a character save. Only verified staff can publish.
+    match /rpgWorldLayouts/{layoutId} {
+      allow get: if layoutId == 'outside';
+      allow list, delete: if false;
+      allow create, update: if isStaff() && layoutId == 'outside'
+        && request.resource.data.keys().hasAll(['revision','edits','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasOnly(['revision','edits','updatedAt','updatedBy'])
+        && request.resource.data.revision is int
+        && request.resource.data.revision == (resource == null ? 1 : resource.data.revision + 1)
+        && request.resource.data.edits is list && request.resource.data.edits.size() <= 4000
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
     }
     match /rpgAreaPlacements/{areaId} {
       allow get, list: if true;
@@ -126,7 +143,7 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && request.resource.data.stats is map
         && request.resource.data.stats.size() > 0
-        && request.resource.data.stats.keys().hasOnly(['strength','capacity','radius','zoneWidth','fishingLevel','stabAttack','slashAttack','crushAttack','magicAttack','rangedAttack','stabDefense','slashDefense','crushDefense','magicDefense','rangedDefense','strengthBonus','rangedStrength','magicDamage','prayer','attackSpeed','attackLevel','defenseLevel'])
+        && request.resource.data.stats.keys().hasOnly(['strength','capacity','radius','zoneWidth','fishingLevel','stabAttack','slashAttack','crushAttack','magicAttack','rangedAttack','stabDefense','slashDefense','crushDefense','magicDefense','rangedDefense','strengthBonus','rangedStrength','magicDamage','prayer','attackSpeed','attackLevel','defenseLevel','strengthLevel'])
         && validStat(request.resource.data.stats,'strength',1,100000)
         && validStat(request.resource.data.stats,'capacity',1,100000)
         && validStat(request.resource.data.stats,'radius',0,30)
@@ -148,7 +165,8 @@ service cloud.firestore {
         && validStat(request.resource.data.stats,'prayer',-10000,10000)
         && validStat(request.resource.data.stats,'attackSpeed',1,100)
         && validStat(request.resource.data.stats,'attackLevel',1,1000)
-        && validStat(request.resource.data.stats,'defenseLevel',1,1000);
+        && validStat(request.resource.data.stats,'defenseLevel',1,1000)
+        && validStat(request.resource.data.stats,'strengthLevel',1,1000);
       allow delete: if false;
     }
 
@@ -219,7 +237,36 @@ service cloud.firestore {
         && request.resource.data.startedAt == request.time;
     }
 
+    // Exchange escrow and order book are writable only by the trusted backend.
+    match /rpgExchangeOrders/{id} {
+      allow read, write: if false;
+    }
+    match /rpgExchangeBooks/{id} {
+      allow read, write: if false;
+    }
     // Private RPG saves only; no authority over site wallets, memberships or collectibles.
+    // Bowling progress is written exclusively by authenticated callable functions.
+    match /users/{uid}/bowlingCareer/{id} {
+      allow get: if isOwner(uid) && id == "progress";
+      allow list, create, update, delete: if false;
+      match /xpReceipts/{gameId} { allow read, write: if false; }
+    }
+    match /bowlingCareerStats/{uid} {
+      allow get: if isOwner(uid);
+      allow list, create, update, delete: if false;
+    }
+    match /bowlingRooms/{code} { allow read, write: if false; }
+
+    match /bowlingLeaderboard/{uid} {
+      allow get: if true;
+      allow list: if request.query.limit != null && request.query.limit <= 50;
+      allow write: if false;
+      match /games/{gameId} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+
     match /users/{uid}/rpgSaves/{saveId} {
       function validCharacter(c) {
         return c is map && c.keys().hasAll(['name','pronouns','skin','belly','gills','eyeColor','accessoryColor','eyes','gillStyle','tail','pattern','head','face','neck','blush'])
@@ -241,7 +288,7 @@ service cloud.firestore {
         let s = request.resource.data.state;
         let old = resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['character']) ? resource.data.state.character : null;
         return s == null || (old == null || old.get('name','') == ''
-          ? (!s.keys().hasAny(['character']) || s.character.name == '' || s.position.mapId == 'house')
+          ? (!s.keys().hasAny(['character']) || s.character.name == '' || validCharacter(s.character))
           : (s.keys().hasAny(['character']) && s.character.name == old.name
              && (s.character == old || s.position.mapId == 'house')));
       }
@@ -257,15 +304,28 @@ service cloud.firestore {
       function boundedMap(v,limit) {
         return v is map && v.size() <= limit;
       }
+      function validStaminaShards(v) {
+        return v is map && v.keys().hasAll(['upgrades','progress'])
+          && v.keys().hasOnly(['upgrades','progress'])
+          && v.upgrades is int && v.upgrades >= 0 && v.upgrades <= 1000000
+          && v.progress is int && v.progress >= 0 && v.progress <= v.upgrades;
+      }
       function validPrivatePosition(p) {
+        let shards = p.get('staminaShards',{'upgrades':0,'progress':0});
         return p is map
+          && validStaminaShards(shards)
+          && p.get('abyssalHighestClear',0) in [0,1,2,3]
+          && boundedMap(p.get('mineResources',{}),200)
           && boundedMap(p.get('dungeonRewards',{}),1000)
           && boundedMap(p.get('farmPlots',{}),1000)
-          && boundedList(p.get('farmTiles',[]),1000)
-          && boundedMap(p.get('waterSupply',{}),100);
+          && boundedList(p.get('farmTiles',[]),5000)
+          && boundedList(p.get('farmLand',[]),39)
+          && boundedMap(p.get('waterSupply',{}),100)
+          && boundedList(p.get('lodestones',[]),20)
+          && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch','northstar','ivory-crown','emerald-haven','sunshore','southern-woods','western-cape','pinecrest','amber-coast','silverfin','gilded-grove','westbridge','northcross','southcross','greenreach']);
       }
       function validPrivateInventory(i) {
-        return i is map && i.slots is list
+        return i is map && i.get("coins",0) is int && i.get("coins",0) >= 0 && i.get("coins",0) <= 1000000000 && i.slots is list
           && i.slots.size() >= 30 && i.slots.size() <= 100
           && i.unlockedSlots in [10,20,30,40,50,60,70,80,90,100]
           && i.slots.size() >= i.unlockedSlots;
@@ -277,16 +337,19 @@ service cloud.firestore {
           && boundedMap(b.stacks,b.capacity);
       }
       function validPrivateQuest(q) {
-        return q is map && q.keys().hasOnly(['stage','kills'])
+        return q is map && q.keys().hasOnly(['stage','kills','highestClear'])
+          && q.get('highestClear',0) in [0,1,2,3]
           && q.stage is int && q.stage >= 0 && q.stage <= 7
           && q.kills is int && q.kills >= 0 && q.kills <= 5;
       }
       function validGameplayState(s) {
+        let keys = s.keys();
         return s is map
-          && s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-          && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character'])
+          && keys.hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
+          && keys.hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
           && validPrivatePosition(s.position)
-          && s.stats is map && boundedMap(s.skills,13)
+          && boundedMap(s.get('features',{}),128)
+          && s.stats is map && s.skills is map
           && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])
           && validPrivateInventory(s.inventory)
           && boundedMap(s.equipment,13)
@@ -301,6 +364,59 @@ service cloud.firestore {
           && boundedList(s.trees,2000) && boundedList(s.felled,2000)
           && boundedList(s.collected,2000);
       }
+      // Existing saves were validated on write. Only revalidate changed groups,
+      // avoiding the 1000-expression limit on normal autosaves.
+      // Never permit an older client to erase a feature namespace or farm estate.
+      // Farm parcels, tilled plots and construction plots are permanent in the current game.
+      // Explicit character reset (state == null) remains supported.
+      function preservesFarmPosition(p, old) {
+        return p.get('farmEstateVersion',0) >= old.get('farmEstateVersion',0)
+          && p.get('farmLand',[]).hasAll(old.get('farmLand',[]))
+          && p.get('farmTiles',[]).size() >= old.get('farmTiles',[]).size();
+      }
+      function preservesFeatures(next, previous) {
+        let c = next.get('construction',{});
+        let old = previous.get('construction',{});
+        return next.keys().hasAll(previous.keys())
+          && c.get('buildings',[]).size() >= old.get('buildings',[]).size()
+          && c.get('xp',0) >= old.get('xp',0);
+      }
+      function validPositionUpdate(p, old) {
+        let changed = p.diff(old).affectedKeys();
+        return (!changed.hasAny(['staminaShards']) || validStaminaShards(p.get('staminaShards',{'upgrades':0,'progress':0})))
+          && (!changed.hasAny(['abyssalHighestClear']) || p.get('abyssalHighestClear',0) in [0,1,2,3])
+          && (!changed.hasAny(['mineResources']) || boundedMap(p.get('mineResources',{}),200))
+          && (!changed.hasAny(['dungeonRewards']) || boundedMap(p.get('dungeonRewards',{}),1000))
+          && (!changed.hasAny(['farmPlots']) || boundedMap(p.get('farmPlots',{}),1000))
+          && (!changed.hasAny(['farmTiles']) || boundedList(p.get('farmTiles',[]),5000))
+          && (!changed.hasAny(['farmLand']) || boundedList(p.get('farmLand',[]),39))
+          && (!changed.hasAny(['waterSupply']) || boundedMap(p.get('waterSupply',{}),100))
+          && (!changed.hasAny(['lodestones']) || (boundedList(p.get('lodestones',[]),20)
+            && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch','northstar','ivory-crown','emerald-haven','sunshore','southern-woods','western-cape','pinecrest','amber-coast','silverfin','gilded-grove','westbridge','northcross','southcross','greenreach'])))
+          && (!changed.hasAny(['farmEstateVersion','farmLand','farmTiles']) || preservesFarmPosition(p,old));
+      }
+      function validGameplayUpdate(s, old) {
+        let changed = s.diff(old).affectedKeys();
+        return s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
+          && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
+          && (!changed.hasAny(['position']) || validPositionUpdate(s.position,old.position))
+          && (!changed.hasAny(['features']) || (boundedMap(s.get('features',{}),128) && preservesFeatures(s.get('features',{}),old.get('features',{}))))
+          && (!changed.hasAny(['stats']) || s.stats is map)
+          && (!changed.hasAny(['skills']) || (s.skills is map && s.skills.keys().hasOnly(['attack','strength','defense','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])))
+          && (!changed.hasAny(['inventory']) || validPrivateInventory(s.inventory))
+          && (!changed.hasAny(['equipment']) || boundedMap(s.equipment,13))
+          && (!changed.hasAny(['activeTool']) || s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod'])
+          && (!changed.hasAny(['bank']) || validPrivateBank(s.get('bank',{'capacity':100,'stacks':{}})))
+          && (!changed.hasAny(['fisherQuest']) || validPrivateQuest(s.get('fisherQuest',{'stage':0,'kills':0})))
+          && (!changed.hasAny(['pickupRemaining']) || boundedMap(s.get('pickupRemaining',{}),2000))
+          && (!changed.hasAny(['shopPurchases']) || boundedMap(s.get('shopPurchases',{}),32))
+          && (!changed.hasAny(['messages']) || boundedList(s.get('messages',[]),100))
+          && (!changed.hasAny(['rocks']) || boundedList(s.get('rocks',[]),2000))
+          && (!changed.hasAny(['mined']) || boundedList(s.get('mined',[]),2000))
+          && (!changed.hasAny(['trees']) || boundedList(s.trees,2000))
+          && (!changed.hasAny(['felled']) || boundedList(s.felled,2000))
+          && (!changed.hasAny(['collected']) || boundedList(s.collected,2000));
+      }
       // Existing, unchanged cosmetics have already passed character validation.
       // Validate new or modified cosmetics separately, not on every farming autosave.
       function validSaveCharacter(s) {
@@ -312,7 +428,7 @@ service cloud.firestore {
       function validRpgSave() {
         let d = request.resource.data;
         return validSaveEnvelope(d) && (d.state == null
-          || (validGameplayState(d.state) && validSaveCharacter(d.state)));
+          || ((resource != null && resource.data.state is map ? validGameplayUpdate(d.state, resource.data.state) : validGameplayState(d.state)) && validSaveCharacter(d.state)));
       }
       allow get: if isOwner(uid) && saveId == 'character';
       function oldBankCapacity() {
@@ -341,7 +457,7 @@ service cloud.firestore {
     match /rpgBuildingHours/{buildingId} {
       allow get, list: if true;
       allow create, update: if isStaff()
-        && buildingId in ['house','shop','blacksmith','forge','bank']
+        && buildingId in ['house','shop','blacksmith','forge','bank','sawmill']
         && request.resource.data.keys().hasAll(['mode','opens','closes','updatedAt'])
         && request.resource.data.keys().hasOnly(['mode','opens','closes','closedDays','closedHolidays','observed','customDates','updatedAt'])
         && request.resource.data.mode in ['always','scheduled','locked']
@@ -442,7 +558,18 @@ service cloud.firestore {
         let amount = resource.data.balance - request.resource.data.balance;
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance']) && resource.data.balance is int && request.resource.data.balance is int && request.resource.data.balance >= 0 && inventoryUpgradePrice(old) > 0 && amount == inventoryUpgradePrice(old) && after.updatedAt == request.time && after.state.inventory.unlockedSlots == old + 10 && after.state.inventory.unlockedSlots <= 100 && (!exists(path) || get(path).data.revision != after.revision);
       }
-      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgDefeatDebit() || rpgBankDebit() || rpgInventoryDebit());
+      function rpgHomeTeleportDebit() {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+        let after = getAfter(path).data;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+          && resource.data.balance is int && request.resource.data.balance is int
+          && request.resource.data.balance >= 0 && resource.data.balance - request.resource.data.balance == 500
+          && after.updatedAt == request.time && after.state.position.mapId == 'house'
+          && after.state.position.x == 264 && after.state.position.y == 408
+          && after.state.position.get('homeTeleportDebit',0) == 500
+          && (!exists(path) || get(path).data.revision != after.revision);
+      }
+      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgHomeTeleportDebit() || rpgDefeatDebit() || rpgBankDebit() || rpgInventoryDebit());
       allow list, create, delete: if false;
     }
     // END Research & Surveys.
@@ -515,6 +642,34 @@ service cloud.firestore {
 
 
     // Hanggirl: the authoritative answer and counters are Worker-only.
+    // Immutable one-time Realm of Axolotls starter selection.
+    match /users/{uid}/realmPackReceipts/{receiptId} {
+      allow get, list: if isOwner(uid);
+      allow create, update, delete: if false;
+    }
+    // Casual lobby only: no battle state or rewards can be written by clients.
+    match /realmMatches/{code} { allow read, write: if false; }
+    match /realmLobbies/{uid} {
+      allow get, list: if request.auth != null;
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['state','width','updatedAt'])
+        && request.resource.data.state == 'waiting'
+        && request.resource.data.width is int
+        && request.resource.data.width >= 3 && request.resource.data.width <= 15
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
+    }
+    match /users/{uid}/realmSettings/{id} {
+      allow get: if isOwner(uid) && id == 'starter';
+      allow create: if isOwner(uid) && id == 'starter'
+        && request.resource.data.keys().hasOnly(['style','createdAt'])
+        && request.resource.data.keys().hasAll(['style','createdAt'])
+        && request.resource.data.style is int
+        && request.resource.data.style in [0,1,2]
+        && request.resource.data.createdAt == request.time;
+      allow list, update, delete: if false;
+    }
+
     match /users/{uid}/privateGames/{gameId} {
       allow read, write: if false;
     }
@@ -989,6 +1144,37 @@ service cloud.firestore {
 
     // Prevent users bypassing the send-per-day limit or the cooldown.
     // This document must be updated with exactly one message in each batch.
+    // Authenticated feedback, staff-only inbox and one submission per minute.
+    match /siteFeedback/{id} {
+      allow read: if isStaff();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid','source','message','createdAt','readAt'])
+        && request.resource.data.uid == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('status','active') == 'active'
+        && request.resource.data.source is string && request.resource.data.source.size() <= 500
+        && request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 3000
+        && request.resource.data.createdAt == request.time && request.resource.data.readAt == null
+        && getAfter(/databases/$(database)/documents/siteFeedbackRate/$(request.auth.uid)).data.feedbackId == id
+        && getAfter(/databases/$(database)/documents/siteFeedbackRate/$(request.auth.uid)).data.lastAt == request.time;
+      allow update: if isStaff() && resource.data.readAt == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+        && request.resource.data.readAt == request.time;
+      allow delete: if false;
+    }
+    match /siteFeedbackRate/{uid} {
+      function validFeedbackRate() {
+        return isOwner(uid) && request.resource.data.keys().hasOnly(['lastAt','feedbackId'])
+          && request.resource.data.lastAt == request.time
+          && request.resource.data.feedbackId is string
+          && getAfter(/databases/$(database)/documents/siteFeedback/$(request.resource.data.feedbackId)).data.uid == uid
+          && getAfter(/databases/$(database)/documents/siteFeedback/$(request.resource.data.feedbackId)).data.createdAt == request.time;
+      }
+      allow get: if isOwner(uid);
+      allow create: if validFeedbackRate();
+      allow update: if validFeedbackRate() && resource.data.lastAt + duration.value(60,'s') <= request.time;
+      allow list, delete: if false;
+    }
     match /siteMailThrottle/{uid} {
       function validRateFields() {
         return request.resource.data.keys().hasOnly([
@@ -1797,6 +1983,10 @@ service cloud.firestore {
           && (!data.keys().hasAny(["originalReleaseDate"]) || validReleaseDate(data.originalReleaseDate));
       }
 
+      function validAudioFile(data) {
+        return !data.keys().hasAny(["file"]) || (data.file is string && data.file.size() <= 350 && data.file.matches("audio/[^/]+[.]mp3") && !data.file.matches(".*[.][.].*"));
+      }
+
       function validNewSong() {
 
         let data = request.resource.data;
@@ -1815,6 +2005,7 @@ service cloud.firestore {
           "lyricsCollapsed",
           "translationCollapsed",
           "newsletterQueued",
+          "file",
           "submittedBy",
           "createdAt",
           "updatedAt"
@@ -1854,6 +2045,7 @@ service cloud.firestore {
         && data.genre.size() <= 150
 
         && validSongDates(data)
+        && validAudioFile(data)
 
         && data.lyrics is string
 
@@ -1928,6 +2120,7 @@ service cloud.firestore {
       // Existing unrelated edits are unchanged. Validate membership and dates
       // when those particular fields are touched, without rejecting older records.
       allow update: if isStaff()
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["file"]) || validAudioFile(request.resource.data))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["album", "albums"])
           || validAlbumMembership(request.resource.data))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["releaseDate", "originalReleaseDate"])
