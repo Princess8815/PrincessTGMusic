@@ -7,7 +7,7 @@ export function eatFood(game,index){
  if(hot&&state.foodHealing?.seconds>0)return {ok:false,reason:"A healing meal is already active."};
  const healed=hot?0:Math.max(0,Math.min(item.heal??0,p.stats.maxHealth-p.stats.health)),restored=Math.max(0,Math.min(item.restoreStamina??0,p.stats.maxStamina-p.stats.stamina));if(!healed&&!restored&&!(hot&&p.stats.health<p.stats.maxHealth))return {ok:false,reason:"The relevant stats are already full."};
  if((game.eatCooldown??0)>0)return {ok:false,reason:"Wait before eating again."};
- if(item.nextBite?!game.inventory.exchange([{id:slot.id,quantity:1}],[{id:item.nextBite,quantity:1}]):!game.inventory.consumeSlot(index,slot.id))return {ok:false,reason:"Food unavailable."};
+ if(item.nextBite?!game.inventory.consumeBite(index,slot.id,item.nextBite):!game.inventory.consumeSlot(index,slot.id))return {ok:false,reason:"Food unavailable."};
  if(hot){state.foodHealing={seconds:item.healOverTime,rate:item.heal};game.foodHealElapsed=0;}
  p.stats.health+=healed;p.stats.stamina+=restored;game.eatCooldown=EAT_SECONDS;game.regenElapsed=0;
  return {ok:true,healed,restored,name:item.name,healOverTime:hot?item.healOverTime:0,rate:hot?item.heal:0,bites:item.bites??1};
