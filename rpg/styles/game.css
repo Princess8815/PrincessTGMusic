@@ -406,6 +406,6 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 .net-fishing-stats>div{background:#102f36;border:1px solid #72968b;border-radius:7px;padding:7px 9px;display:grid;gap:4px}
 .net-fishing-stats strong{color:#ffe098;font-size:1.05rem}.net-fishing-stats label{display:flex;justify-content:space-between;gap:5px}
 #net-fishing-health{width:100%;height:12px;accent-color:#86d7a0}
-#net-fishing-canvas{display:block;width:100%;height:auto;max-height:calc(100dvh - 190px);object-fit:contain;background:#103b50;border:1px solid #8fc8cb;border-radius:9px;touch-action:none;box-sizing:border-box}
+#net-fishing-canvas{display:block;width:min(100%,max(160px,calc(177.7778dvh - 337.778px)));height:auto;max-height:none;margin:0 auto;background:#103b50;border:1px solid #8fc8cb;border-radius:9px;touch-action:none;box-sizing:border-box}
 .net-fishing-hint{font-size:.78rem;margin:6px 0;color:#cfede5}
 @media(max-height:480px){#fishing-dialog[data-fishing-method=net]{max-height:98dvh;padding:8px}#fishing-dialog[data-fishing-method=net] #fishing-status{font-size:.75rem;margin:4px 0}.net-fishing-stats{margin:4px 0}.net-fishing-stats>div{padding:3px 5px}.net-fishing-hint{font-size:.65rem}}
