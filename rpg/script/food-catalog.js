@@ -33,9 +33,12 @@ const old=Object.entries(LEGACY_FISH).map(([id,d],i)=>{
  return [id,fishMethod(d,method,Math.max(minLevels[method],d.level),{small:method==="net",...(method==="rod"&&d.level>=12?{setup:setups[i%setups.length]}:{})})];
 });
 const prefixes=["Reed","Copper","Jade","Velvet","Obsidian"];
-const newFish=prefixes.flatMap((prefix,tier)=>families.map(([family,...waters],i)=>{
- const method=methods[tier],n=tier*50+i,level=Math.min(120,minLevels[method]+Math.floor(i* (120-minLevels[method])/49)),name=prefix+" "+family,id=slug(name),base={...LEGACY_FISH[slug(variants[tier]+" "+family)],name,raw:"raw_"+id,cooked:"cooked_"+id,weight:Math.max(5,65-Math.floor(level/2)),difficulty:Math.min(10,1+Math.floor(level/12)),sellPrice:4+level*2,burn:Math.min(75,18+Math.floor(level*.47))};
- return [id,fishMethod(base,method,Math.max(method==="rod"?5:1,level),{small:method==="net"&&i<30,...(method==="rod"?{setup:setups[(i+tier)%3]}:{})})];
+const suitable={net:["Minnow","Dace","Goby","Smelt","Herring","Sardine","Anchovy","Mullet","Loach","Killifish"],rod:families.map(f=>f[0]).filter(n=>!/Swordfish|Marlin|Tuna|Sturgeon|Gar|Halibut|Minnow|Sardine|Anchovy/.test(n)),fly:["Dace","Chub","Char","Whitefish","Bass","Perch","Sunfish","Dorado","Crystalfin","Moonfin"],harpoon:["Swordfish","Marlin","Tuna","Sturgeon","Gar","Halibut","Paddlefish","Cod","Snapper","Dragonfish"]};
+const forms=["Spotted","Striped","Longfin","Golden","Crested"];
+const newFish=prefixes.flatMap((prefix,tier)=>Array.from({length:50},(_,i)=>{
+ const pool=suitable[methods[tier]],family=pool[i%pool.length],form=forms[Math.floor(i/pool.length)];
+ const method=methods[tier],n=tier*50+i,level=Math.min(120,minLevels[method]+Math.floor(i* (120-minLevels[method])/49)),name=prefix+" "+form+" "+family,id=slug(name),base={...LEGACY_FISH[slug(variants[tier]+" "+family)],name,raw:"raw_"+id,cooked:"cooked_"+id,weight:Math.max(5,65-Math.floor(level/2)),difficulty:Math.min(10,1+Math.floor(level/12)),sellPrice:4+level*2,burn:Math.min(75,18+Math.floor(level*.47))};
+ return [id,fishMethod(base,method,Math.max(method==="rod"?[5,10,15][(i+tier)%3]:1,level),{small:method==="net",...(method==="rod"?{setup:setups[(i+tier)%3]}:{})})];
 }));
 export const EXTRA_FISH=Object.freeze(Object.fromEntries([...old,...newFish,["pond_minnow",starter]]));
 export const FISH_GEAR=Object.freeze({
