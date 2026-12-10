@@ -1,3 +1,4 @@
+import {fishItemIcon} from "./fish-visuals.js";
 import {createNetRound,stepNetRound,drawNetRound,NET_WIDTH,NET_HEIGHT} from "./net-fishing.js";
 import {FISH_ADDONS,EXTRA_FISH,MEAL_RECIPES,BASIC_COOKING,SEASONING_RECIPES,cookingQuantity,cookingIngredients,cookingOutputs} from "./food-catalog.js";
 import {createCampfire,burnOutCampfires} from "./campfire.js";
@@ -64,7 +65,7 @@ export class LifeSkills{
   this.method=method;this.pool=fish;this.attempts=0;this.strikes=0;this.netDeadline=0;this.nextStrike=0;this.shot=null;
   this.catch={...selected,difficulty,speed:Math.max(5,selected.speed*(1-mods.reduce((n,d)=>n+(d.slow??0),0))),catchSeconds:Math.max(1,selected.catchSeconds*(1-mods.reduce((n,d)=>n+(d.catchBoost??0),0)))};this.center=.5;this.width=Math.max(.05,Math.min(.9,((rod.zoneWidth??24)+mods.reduce((n,d)=>n+(d.width??0),0))/100));this.position=method==="rod"?.5:(Math.random()<.5?.12:.88);this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=method==="rod"?.3:0;this.last=performance.now();this.keys.clear();
   this.dialog.dataset.fishingMethod=method;this.dialog.querySelector("h2").textContent=({rod:"Rod Fishing",net:"Net Fishing",fly:"Fly Fishing",harpoon:"Harpoon Fishing"})[method];this.castButton.hidden=method==="rod"||method==="net";this.castButton.textContent=method==="fly"?"Set the hook":"Throw harpoon";this.castButton.disabled=false;this.status.textContent=water.type+" · "+weather+" · "+({rod:"Keep the fish inside the green zone.",net:"Main catch: "+g.world.items[selected.raw].name+". Scoop fish and avoid obstacles. Left stick / D-pad / WASD / arrows, or drag the net.",fly:"Move your fly into the fish path, then set the hook when it passes through the zone.",harpoon:"Aim ahead of the moving fish and throw the harpoon. Three attempts."}[method]);
-  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.marker.textContent=method==="net"?"🐟🐟":"🐟";this.zone.style.backgroundColor=method==="net"?"#287d9e88":method==="fly"?"#e5bf5688":method==="harpoon"?"#d96d5c88":"";this.progress.value=this.progressValue;this.netRound=method==="net"?createNetRound(this.catch,fish,level,rod):null;this.netPad={x:0,y:0};this.netTouch=null;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
+  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();const fishIcon=fishItemIcon(selected.raw);if(fishIcon)this.marker.replaceChildren(fishIcon);else this.marker.textContent="🐟";this.zone.style.backgroundColor=method==="net"?"#287d9e88":method==="fly"?"#e5bf5688":method==="harpoon"?"#d96d5c88":"";this.progress.value=this.progressValue;this.netRound=method==="net"?createNetRound(this.catch,fish,level,rod):null;this.netPad={x:0,y:0};this.netTouch=null;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
  }
  rewardFish(catches){
   const g=this.game,counts={};for(const d of catches){if(g.inventory.add(d.raw,1)){counts[d.raw]=(counts[d.raw]??0)+1;g.gainXp("fishing",d.xp);}}
@@ -145,7 +146,7 @@ export class LifeSkills{
    if(!visible.length)rows.append(element("p","No matches. Choose All recipes to see the full catalogue."));
    for(const d of visible.slice(page*pageSize,(page+1)*pageSize)){
     const item=g.world.items[d.cooked],n=cookingQuantity(g.inventory,d),locked=level<d.cookLevel,section=element("section"),title=element("h4",item.name+" · Lv "+d.cookLevel),stats=element("p"),ingredients=element("div");
-    section.className="production-row";ingredients.className="cooking-ingredients";
+    section.className="production-row";ingredients.className="cooking-ingredients";const preview=fishItemIcon(d.cooked);if(preview)title.prepend(preview);
     stats.textContent=d.preparation?d.preparation+" · Makes "+(d.quantity??1):"+"+(item.heal??0)+(item.healOverTime?" HP/sec for "+item.healOverTime+"s":item.bites?" HP per bite · "+item.bites+" bites":" HP")+" · +"+(item.restoreStamina??0)+" SP · "+Math.min(100,Math.max(0,d.burn-Math.max(0,level-d.cookLevel)*2))+"% burn";
     for(const i of cookingIngredients(d)){const have=g.inventory.count(i.id),line=element("p",(have>=i.quantity?"✓ ":"Missing: ")+g.world.items[i.id].name+" · "+have+" / "+i.quantity);line.className=have>=i.quantity?"cooking-ingredient-ready":"cooking-ingredient-missing";ingredients.append(line);}
     if(d.returns?.length)ingredients.append(element("p","Returns: "+d.returns.map(o=>g.world.items[o.id].name+" ×"+o.quantity).join(", ")));
