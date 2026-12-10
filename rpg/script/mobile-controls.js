@@ -24,7 +24,14 @@ export class MobileControls{
   for(const id of ["rpg-fullscreen","rpg-fullscreen-options"])document.getElementById(id)?.addEventListener("click",()=>void this.toggleFullscreen());
   this.actions.addEventListener("click",e=>{if(e.target.closest("button"))this.setMenu(false);},true);
   document.addEventListener("pointerdown",e=>{if(!e.isTrusted)return;this.setInput(this.isTouch(e)?"touch":"keyboard");if(this.menuOpen&&!this.actions.contains(e.target)&&!this.menu.contains(e.target))this.setMenu(false);},true);
-  document.addEventListener("pointermove",e=>{if(e.isTrusted&&e.pointerType==="mouse"&&(Math.abs(e.movementX??0)+Math.abs(e.movementY??0)>2))this.setInput("keyboard");},true);
+  document.addEventListener("pointermove",e=>{
+   // Controller-generated map events are synthetic: never reveal the mouse
+   // pointer for them. Even a tiny real mouse movement restores mouse input.
+   if(!e.isTrusted||e.pointerType!=="mouse")return;
+   const previous=this.lastMousePoint;this.lastMousePoint={x:e.clientX,y:e.clientY};
+   if(Math.abs(e.movementX??0)+Math.abs(e.movementY??0)>0||
+      previous&&(previous.x!==e.clientX||previous.y!==e.clientY))this.setInput("keyboard");
+  },true);
   document.addEventListener("keydown",e=>{if(e.isTrusted)this.setInput("keyboard");},true);
   for(const [id,out,prop,fallback] of [["rpg-touch-look-sensitivity","rpg-touch-look-value","lookSensitivity",35],["rpg-touch-move-sensitivity","rpg-touch-move-value","moveSensitivity",75],["rpg-mouse-sensitivity","rpg-mouse-value","mouseSensitivity",50]]){
    const input=document.getElementById(id),label=document.getElementById(out);let value=fallback;try{const saved=localStorage.getItem("axolotl-rpg:"+prop);if(saved!==null&&Number.isFinite(Number(saved)))value=Number(saved);}catch{}
