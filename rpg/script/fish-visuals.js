@@ -26,7 +26,7 @@ export function paintFish(ctx,p,cooked=false){
  const edge="#19323c",body=hsl(hue,sat,light),belly=hsl(hue+12,sat*.48,light+28),dark=hsl(hue,sat,light-23),mark=hsl(accent,Math.max(35,sat),light-18),bright=hsl(accent,sat,light+22),finColor=hsl(fin,sat,light-8);
  function path(points,fill,stroke=edge,width=1.7){ctx.beginPath();points(ctx);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
  if(shape==="shrimp"){
-  for(let i=0;i<7;i++){const a=-.85+i*.40,x=88+Math.cos(a)*28,y=48+Math.sin(a)*24;ctx.beginPath();ctx.ellipse(x,y,12-i*.65,10-i*.55,a,0,Math.PI*2);ctx.fillStyle=i%2?body:belly;ctx.fill();ctx.strokeStyle=dark;ctx.lineWidth=1.5;ctx.stroke();}
+  for(let i=0;i<7;i++){const a=-.85+i*.40,x=88+Math.cos(a)*28,y=48+Math.sin(a)*24;ctx.beginPath();ctx.ellipse(x,y,12-i*.65,10-i*.55,a,0,Math.PI*2);ctx.fillStyle=cooked?(i%2?"#de805a":"#f9bf9a"):(i%2?body:belly);ctx.fill();ctx.strokeStyle=cooked?"#99543f":dark;ctx.lineWidth=1.5;ctx.stroke();}
   path(c=>{c.moveTo(72,67);c.lineTo(49,79);c.lineTo(48,64);c.lineTo(65,57);},finColor);
   ctx.strokeStyle=bright;ctx.lineWidth=1.8;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(101,37+i*3);ctx.quadraticCurveTo(132,15+i*8,145,24+i*8);ctx.stroke();}
   ctx.fillStyle=edge;ctx.beginPath();ctx.arc(112,29,3.2,0,Math.PI*2);ctx.fill();
