@@ -28,7 +28,7 @@ export function nearbyTextileWorkshop(g){
 export function tanningState(g){
  const now=g.clock.minutes,raw=g.featureState.tanning;
  if(!raw||typeof raw!=="object"||!Array.isArray(raw.jobs))g.featureState.tanning={jobs:[]};
- const st=g.featureState.tanning;st.jobs=st.jobs.filter(j=>Number.isSafeInteger(j?.ready)&&j.ready>=0&&j.ready<=now+TANNING_MINUTES&&Number.isInteger(j.quantity)&&j.quantity>0&&j.quantity<=100).slice(0,100);return st;
+ const st=g.featureState.tanning;st.jobs=st.jobs.filter(j=>Number.isSafeInteger(j?.ready)&&j.ready>=0&&j.ready<=Math.ceil(now)+TANNING_MINUTES&&Number.isInteger(j.quantity)&&j.quantity>0&&j.quantity<=100).slice(0,100);return st;
 }
 export function interactTextileWorkshop(g){
  const f=nearbyTextileWorkshop(g);if(!f)return false;
