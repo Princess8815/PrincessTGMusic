@@ -638,7 +638,7 @@ export class VillageGame {
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
     else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(milk)this.prompt.textContent="E · Milk cow";
-    else if(enemy&&this.player.equipment.item("sword")?.weaponClass==="bow")this.prompt.textContent=(this.gamepad.active?this.gamepad.labels().rt:keyLabel(this.controls.keys.interact))+" · Hold to draw bow · Release to shoot";
+    else if(enemy&&this.player.equipment.item("sword")?.weaponClass==="bow")this.prompt.textContent="E · Hold to draw bow · Release to shoot";
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
     else if(priorityFarmPlot(this)||priorityWateringCan(this))this.prompt.textContent=farm;
     else if(fire)this.prompt.textContent="E · Cook at fire";
@@ -661,7 +661,8 @@ export class VillageGame {
     updateConstructionPanel(document.getElementById("rpg-construction-remaining"),nearbyConstructionReadout(this));
     const preview=this.player.furniturePreview,notice=document.getElementById("rpg-furniture-hint");if(notice){notice.hidden=!preview;const l=this.gamepad.active?this.gamepad.labels():null,msg=preview?(preview.valid?"Place ":"Blocked: ")+preview.name+" · "+(l?l.lt+"/"+l.x:keyLabel(this.controls.keys.use)+"/"+keyLabel(this.controls.keys.tool))+" place / rotate":"";if(notice.textContent!==msg)notice.textContent=msg;}
     const escapeLadder=this.player.climb||climbNearby(this);if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent=this.player.climb?"Climbing · Move up / down":"Walk toward ladder to climb";}
-    const interactKey=this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":"Left click";
+    if(!escapeLadder&&this.player.equipment.item("sword")?.weaponClass==="bow"&&(this.combat.draw||this.prompt.hidden)){this.prompt.hidden=false;this.prompt.textContent="E · Hold to draw bow · Release to shoot";}
+    const interactKey=this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Hold":"Left click";
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal)&&!escapeLadder);
     if(this.prompt.textContent.startsWith("E · "))this.prompt.textContent=interactKey+this.prompt.textContent.slice(1);
     updateActionIndicator(document.getElementById("mobile-interact"),action,interactKey);
