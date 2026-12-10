@@ -190,7 +190,7 @@ export class RpgAudio {
   loadAnimalBuffer(kind){
     if(this.animalBuffers.has(kind))return Promise.resolve(this.animalBuffers.get(kind));
     if(this.animalLoads.has(kind))return this.animalLoads.get(kind);
-    const urls={"wood-door-open":"https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg","wood-door-close":"https://upload.wikimedia.org/wikipedia/commons/6/62/Closing_an_old_door.ogg","iron-door-open":"https://upload.wikimedia.org/wikipedia/commons/0/04/Open_metallic_door.ogg",chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg",waterfall:"https://upload.wikimedia.org/wikipedia/commons/5/5d/Water_fall.ogg",cavern:"https://upload.wikimedia.org/wikipedia/commons/d/d8/Water_drips_in_Treak_Cliff_Cavern%2C_Derbyshire.flac"};
+    const urls={chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg",waterfall:"https://upload.wikimedia.org/wikipedia/commons/5/5d/Water_fall.ogg",cavern:"https://upload.wikimedia.org/wikipedia/commons/d/d8/Water_drips_in_Treak_Cliff_Cavern%2C_Derbyshire.flac"};
     const task=fetch(urls[kind]).then(r=>{if(!r.ok)throw Error("Animal recording "+r.status);return r.arrayBuffer();}).then(data=>this.context.decodeAudioData(data)).then(buffer=>{this.animalBuffers.set(kind,buffer);return buffer;}).catch(error=>{console.warn("Animal recording unavailable",kind,error);return null;}).finally(()=>this.animalLoads.delete(kind));
     this.animalLoads.set(kind,task);return task;
   }
@@ -311,22 +311,31 @@ export class RpgAudio {
     else {noise(0,.28,620,1.3,.19);tone(45,0,.26,.10,"triangle");}
   }
 
-  preloadDoorSounds(){
-    if(this.doorPreloaded)return;this.doorPreloaded=true;
-    for(const k of ["wood-door-open","wood-door-close","iron-door-open"])void this.loadAnimalBuffer(k);
-  }
-  recordedDoor(name,at){
-    const metal=name.startsWith("iron"),close=name.endsWith("close"),key=metal?"iron-door-open":close?"wood-door-close":"wood-door-open",buffer=this.animalBuffers.get(key);
-    if(!buffer)return false;
-    // Choose a short energetic excerpt, avoiding long silence in field recordings.
-    const cache=this.doorClips??=new Map();let clip=cache.get(name);
-    if(!clip){const data=buffer.getChannelData(0),rate=buffer.sampleRate,window=Math.min(data.length,Math.round(rate*.85)),stride=Math.max(1,Math.floor(rate*.025));let best=-1,offset=0;
-      for(let start=0;start+window<=data.length;start+=stride){let energy=0;for(let j=start;j<start+window;j+=32)energy+=data[j]*data[j];if(energy>best){best=energy;offset=start;}}
-      clip=this.context.createBuffer(buffer.numberOfChannels,window,rate);
-      for(let ch=0;ch<buffer.numberOfChannels;ch++){const source=buffer.getChannelData(ch),out=clip.getChannelData(ch);for(let i=0;i<window;i++){const edge=Math.min(1,i/(rate*.012),(window-1-i)/(rate*.06));out[i]=source[offset+i]*Math.max(0,edge);}}cache.set(name,clip);
+  // Local mechanical door effects, with no dependency on animal recordings.
+  doorClip(name){
+    const cache=this.doorClips??=new Map();if(cache.has(name))return cache.get(name);
+    const metal=name.startsWith("iron"),close=name.endsWith("close"),rate=this.context.sampleRate,duration=close?.58:.64;
+    const buffer=this.context.createBuffer(1,Math.ceil(rate*duration),rate),data=buffer.getChannelData(0);
+    let seed=metal?125879:784129,slow=0,previous=0;
+    for(let i=0;i<data.length;i++){
+      const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const noise=seed/2147483648-1;slow+=.12*(noise-slow);const grit=noise-previous;previous=noise;
+      const impact=(start,amp,decay,frequencies)=>{const d=t-start;if(d<0)return 0;const env=Math.min(1,d*rate/12)*Math.exp(-d/decay);return amp*env*(.40*noise+frequencies.reduce((sum,hz,j)=>sum+Math.sin(2*Math.PI*hz*d)/(j+1),0)*.52);};
+      const hingeStart=close?.01:.065,hingeEnd=close?.29:.51,q=(t-hingeStart)/(hingeEnd-hingeStart);
+      const hinge=q>0&&q<1?Math.sin(Math.PI*q)**.65*(.20*slow+.035*grit+.10*Math.sin(2*Math.PI*((metal?460:145)*t+5*Math.sin(2*Math.PI*3*t)))*(.6+.4*Math.sin(2*Math.PI*17*t))):0;
+      const latch=close?impact(.31,.34,.030,metal?[740,1530]:[360,830])+impact(.365,.23,.025,[560,1100]):impact(.012,.38,.027,metal?[760,1640]:[310,680])+impact(.055,.22,.024,[480,1050]);
+      const frame=close?impact(.29,.75,.067,metal?[125,320,710]:[82,172,290]):impact(.43,.24,.05,metal?[210,420]:[105,220]);
+      data[i]=(hinge+latch+frame)*Math.max(0,Math.min(1,t/.006,(duration-t)/.035));
     }
-    const node=this.context.createBufferSource(),gain=this.context.createGain();node.buffer=clip;node.playbackRate.value=close&&metal?1.18:.94+Math.random()*.12;gain.gain.value=.85;node.connect(gain);gain.connect(this.effectsBus);node.onended=()=>{node.disconnect();gain.disconnect();};node.start(at);
-    if(close&&metal){this.woodThump(at+.27,170,.14,.20);this.woodNoise(at+.28,.065,2500,2,.10,"bandpass");}return true;
+    let peak=0;for(const v of data)peak=Math.max(peak,Math.abs(v));
+    if(peak>0)for(let i=0;i<data.length;i++)data[i]*=.86/peak;
+    cache.set(name,buffer);return buffer;
+  }
+  playDoor(name,at){
+    const node=this.context.createBufferSource(),gain=this.context.createGain();
+    node.buffer=this.doorClip(name);gain.gain.value=1.35;
+    node.connect(gain);gain.connect(this.effectsBus);
+    node.onended=()=>{node.disconnect();gain.disconnect();};node.start(at);
   }
   // Available to future game screens as well as the home menu.
   playEffect(name) {
@@ -345,16 +354,8 @@ export class RpgAudio {
     if(name==="quest-complete"){this.questFanfare();return;}
     if(name==="anvil-strike"){const at=this.context.currentTime+.005;this.woodNoise(at,.055,4300,3,.28,"bandpass");for(const [pitch,length] of [[84,.32],[95,.20],[101,.13]])this.note(this.effectsBus,pitch,at,length,.09,"triangle",.004);return;}
     const atFx=this.context.currentTime+.005;
-    if(name==="door-open"||name==="door-close"||name==="barrel-open"||name==="iron-door-open"||name==="iron-door-close"){
-      // Dedicated latch and hinge effects, independent of animal recordings.
-      const metal=name.startsWith("iron"),close=name.endsWith("close"),barrel=name==="barrel-open";
-      if(!close){this.woodNoise(atFx,.035,metal?2600:1100,1.1,.10,"bandpass");this.woodThump(atFx+.025,metal?180:95,.10,.095);}
-      this.woodNoise(atFx+.045,barrel?.13:.26,metal?1050:300,.75,.09,"bandpass");
-      this.woodNoise(atFx+.10,.19,metal?1800:470,.7,.045,"bandpass");
-      if(close){this.woodThump(atFx+.24,metal?145:85,.16,.26);this.woodNoise(atFx+.25,.045,metal?2800:950,1,.12,"bandpass");}
-      else this.woodNoise(atFx+.29,.035,metal?2200:700,.9,.045,"bandpass");
-      return;
-    }
+    if(name==="door-open"||name==="door-close"||name==="iron-door-open"||name==="iron-door-close"){this.playDoor(name,atFx);return;}
+    if(name==="barrel-open"){this.woodNoise(atFx,.16,360,.8,.22,"bandpass");this.woodThump(atFx+.035,100,.14,.22);return;}
     if(name==="construction-hammer"){const v=.9+Math.random()*.2;this.woodThump(atFx,190*v,.13,.32);this.woodNoise(atFx,.045,2600*v,1.5,.30,"bandpass");this.woodNoise(atFx,.025,5200*v,2,.13,"highpass");return;}
     if(name==="construction-stage"){this.woodThump(atFx,105,.18,.22);[67,72,76].forEach((n,i)=>this.note(this.effectsBus,n,atFx+.05+i*.09,.19,.09,"triangle",.008));return;}
     if(name==="construction-complete"){this.questFanfare();return;}
