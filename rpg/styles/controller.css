@@ -175,3 +175,11 @@ body.touch-rpg .game-screen .game-hud #rpg-game-actions button{min-height:44px}
  outline:3px solid #ffdb6c;outline-offset:4px;border-radius:6px;background:#ffffff0d;
 }
 .rpg-settings-screen input[type=checkbox]{flex:none;cursor:pointer}
+
+
+/* Controller input hides the native mouse pointer everywhere in the RPG,
+   including modal dialogs. Controller focus rings and map reticles remain. */
+body.rpg-controller-active,
+body.rpg-controller-active *{
+ cursor:none!important;
+}
