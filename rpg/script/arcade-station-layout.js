@@ -7,6 +7,6 @@ export function arcadeStationLayout(id){
  if(["pool","foos"].includes(id))return {table:true,w:2.50,d:1.65,h:.56,screenW:2.30,screenH:1.45};
  if(id==="darts")return {table:false,w:1.6,d:.95,h:1.35,screenW:1.6,screenH:.978};
  if(id==="bowling")return {table:true,w:3.15,d:10.8,h:.06,screenW:3.15,screenH:10.8,offsetZ:-5.65};
- if(id==="skee"||id==="hoops")return {table:true,w:1.68,d:3.46,h:.43,screenW:1.46,screenH:3.25};
+ if(id==="skee"||id==="hoops")return {table:true,w:id==="skee"?1.38:1.68,d:3.46,h:.43,screenW:1.46,screenH:3.25};
  return {table:false,w:1.45,d:.95,h:1.35,screenW:1.05,screenH:.64};
 }
