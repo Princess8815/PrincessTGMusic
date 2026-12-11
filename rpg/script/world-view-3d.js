@@ -817,14 +817,14 @@ export class ThreeWorld{
   for(const side of [-1,1]){const rail=woodBox(side*.655,.54,.61,.055,.08,1.74);}
   for(let j=0;j<3;j++){const zz=.60+j*.22;part("box",0xdcc7ad,0,skeeHeight(zz)+.008,zz,.012,.009,.12);}
   // All target geometry is in the same tilted plane, so the board has real cut-outs, not painted circles.
-  const target=new T.Group(),zc=-1.09,cos=Math.cos(SKEE_TILT),toV=zz=>(zc-zz)/cos;target.position.set(0,skeeHeight(zc),zc);target.rotation.x=-Math.PI/2+SKEE_TILT;root.add(target);
+  const target=new T.Group(),zc=-1.09,cos=Math.cos(SKEE_TILT),toV=zz=>(zc-zz)/(cos*SKEE_SCALE);target.position.set(0,skeeHeight(zc),zc);target.rotation.x=-Math.PI/2+SKEE_TILT;target.scale.y=SKEE_SCALE;root.add(target);
   const ivory=new T.MeshStandardMaterial({color:0xf2eee2,roughness:.42,side:T.DoubleSide}),red=new T.MeshStandardMaterial({color:0x7b2733,roughness:.83,side:T.DoubleSide}),black=new T.MeshStandardMaterial({color:0x241a1d,roughness:.9,side:T.DoubleSide});
   const shape=new T.Shape();shape.moveTo(-.665,toV(-.55));shape.lineTo(.665,toV(-.55));shape.lineTo(.665,toV(-1.70));shape.lineTo(-.665,toV(-1.70));shape.closePath();
   for(const p of SKEE_CUPS){const cut=new T.Path();cut.absarc(p.x,toV(p.z),p.r,0,Math.PI*2,true);shape.holes.push(cut);}
   const plate=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.034,bevelEnabled:false,curveSegments:32}),red);target.add(plate);
   // Molded scoring walls have broad white faces, not thin floating torus tubing.
   const mold=(xx,v,r,h=.075,width=.029)=>{const s=new T.Shape();s.absarc(0,0,r+width/2,0,Math.PI*2,false);const hole=new T.Path();hole.absarc(0,0,r-width/2,0,Math.PI*2,true);s.holes.push(hole);const m=new T.Mesh(new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSegments:2,steps:1,bevelThickness:.009,bevelSize:.007,curveSegments:40}),ivory);m.position.set(xx,v,.034);target.add(m);};
-  mold(0,toV(-1.02),.59,.052,.022);
+  mold(0,toV(-1.15),.61,.052,.022);
   for(const p of [...SKEE_RINGS].reverse())mold(p.x,toV(p.z),p.r,p.score===100?.045:.060,.024);
   for(const p of SKEE_CUPS){const cup=new T.Mesh(new T.CylinderGeometry(p.r,p.r*.74,.10,32,1,true),black);cup.rotation.x=Math.PI/2;cup.position.set(p.x,toV(p.z),-.016);target.add(cup);const bottom=new T.Mesh(new T.CircleGeometry(p.r*.75,32),black);bottom.position.set(p.x,toV(p.z),-.065);target.add(bottom);}
   for(const p of SKEE_CUPS){const key="classic-skee-number:"+p.score;let mat=this.signMaterials.get(key);if(!mat){const canvas=document.createElement("canvas");canvas.width=128;canvas.height=80;const ctx=canvas.getContext("2d");ctx.fillStyle="#f3efe4";ctx.beginPath();ctx.ellipse(64,40,43,29,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#252122";ctx.font="bold 44px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(p.score),64,42);mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false});this.signMaterials.set(key,mat);}const m=new T.Mesh(this.signGeometry,mat);m.position.set(p.x,toV(p.z)-p.r-.032,.055);m.scale.set(.115,.072,1);target.add(m);}
