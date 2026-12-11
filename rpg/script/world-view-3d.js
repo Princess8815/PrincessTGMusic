@@ -1,4 +1,4 @@
-import {paintWheel} from "./ticket-wheel.js";
+import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WHEEL_IDLE_ANGLE} from "./ticket-wheel.js";
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
@@ -320,19 +320,34 @@ export class ThreeWorld{
     const layout=arcadeStationLayout(g);
     if(g==="bowling"){this.buildArcadeLanes(o,y,p.arcadePlay?.id==="bowling");continue;}
     if(g==="wheel"){
-     // Upright floor-standing mechanical prize wheel with a fixed top flapper.
-     box(0x243548,0,.10,0,1.65,.20,1.02);box(0x3b4e62,0,.32,-.13,.94,.35,.61);
-     for(const side of [-1,1]){box(0x344659,side*.64,1.03,-.12,.13,1.72,.34);box(0xcba05b,side*.64,.49,.09,.14,.07,.15);}
-     const diameter=layout.screenW,cy=y+layout.h;
-     this.add("cylinder",0x233447,x,cy,z+.13,diameter+.055,.20,diameter+.055,0,0,Math.PI/2);
-     this.add("cylinder",0xc49b55,x,cy,z+.235,diameter+.025,.035,diameter+.025,0,0,Math.PI/2);
-     const T=this.T,key="arcade-ticket-wheel-face";let material=this.signMaterials.get(key);
-     if(!material){const texture=new T.CanvasTexture(paintWheel(document.createElement("canvas")));texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
-     const face=new T.Mesh(this.geo.circle,material);face.scale.set(diameter,diameter,1);face.position.set(x,cy,z+layout.faceZ-.012);this.signRoot.add(face);
-     // Pointer protrudes in front of the face and does not rotate.
-     box(0x344659,0,layout.h+diameter/2+.12,.02,.24,.19,.45);
-     this.add("cone",0xf6cc72,x,cy+diameter/2+.025,z+layout.faceZ+.06,.15,.22,.10,0,Math.PI,0);
-     box(0x8b673e,0,.30,.38,.70,.18,.23);this.shopSign("TICKET WHEEL",x,y+.30,z+.51,1.15,.16,false);
+     // Deep blue redemption cabinet with curved green hood, black rails and a rotating drum.
+     const T=this.T,cy=y+layout.h,cz=z+WHEEL_CENTER_Z;
+     box(0x143657,0,.09,0,1.48,.18,1.82);box(0x218ac0,0,.37,.12,1.40,.56,1.48);
+     box(0x15547e,0,.66,.56,1.44,.10,.58);box(0x111d2a,0,.73,.66,1.47,.09,.42);
+     for(const side of [-1,1]){
+      box(0x216da1,side*.66,.52,.10,.14,.92,1.57);
+      box(0x358e42,side*.62,1.38,-.40,.18,1.40,.83);
+      box(0x8acb43,side*.62,1.79,-.26,.19,.74,1.08);
+      // Arc-shaped rails follow the exposed curved drum instead of surrounding a flat monitor.
+      for(let j=0;j<18;j++){const t=-WHEEL_ARC+(j+.5)*2*WHEEL_ARC/18,rad=WHEEL_RADIUS+.045;
+       this.add("box",0x14222b,x+side*.57,cy+rad*Math.sin(t),cz+rad*Math.cos(t),.085,rad*2*WHEEL_ARC/18+.015,.095,0,0,-t);}
+      box(0x1e2c38,side*.53,.73,.53,.13,.12,.44);
+      this.add("cylinder",0x1a2c3d,x+side*.56,cy,cz,.34,.10,.34,0,Math.PI/2);
+     }
+     // Green upper canopy and back; top marquee is separate from the rotating drum.
+     for(let j=0;j<14;j++){const t=1.16+(j+.5)*1.63/14,rad=WHEEL_RADIUS+.10;
+      this.add("box",j%2?0x82c43e:0x75b939,x,cy+rad*Math.sin(t),cz+rad*Math.cos(t),1.40,rad*1.63/14+.023,.14,0,0,-t);}
+     box(0x4b9e45,0,1.28,-.73,1.30,1.33,.20);
+     box(0x182b45,0,2.05,-.02,.90,.29,.15);this.shopSign("TICKET SPIN",x,y+2.05,z+.065,.82,.20,false);
+     box(0x102a42,-.39,.39,.876,.22,.28,.025);box(0x788a92,-.39,.47,.894,.13,.035,.025);
+     box(0x13283a,.38,.31,.876,.25,.13,.025);this.shopSign("1 COIN",x,y+.50,z+.897,.32,.12,false);
+     // Fixed red pointers at the reading line, leaving the number itself unobstructed.
+     for(const side of [-1,1]){box(0xc62e30,side*.61,layout.h,.60,.10,.09,.20);
+      box(0xe94b36,side*.49,layout.h,.65,.24,.045,.065);}
+     const key="arcade-ticket-drum-face";let material=this.signMaterials.get(key);
+     if(!material){const texture=new T.CanvasTexture(paintWheel(document.createElement("canvas")));texture.colorSpace=T.SRGBColorSpace;texture.wrapT=T.RepeatWrapping;texture.offset.y=-WHEEL_IDLE_ANGLE/(2*Math.PI);texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide});this.signMaterials.set(key,material);}
+     this.geo.ticketDrum??=wheelSurfaceGeometry(T);
+     const face=new T.Mesh(this.geo.ticketDrum,material);face.position.set(x,cy,cz);this.signRoot.add(face);
      continue;
     }
     if(layout.table){const {w:a,d:b,h}=layout,base=h-.12,wide=["pool","hockey","foos"].includes(g);
@@ -716,8 +731,8 @@ export class ThreeWorld{
   if(!play){this.clearArcadeSurface();return;}
   if(play.id==="bowling"){this.updateBowlingWorld(play,w,camera);return;}
   const T=this.T,q=arcadeStationLayout(play.id),o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
-  if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh((play.id==="wheel"?new T.CircleGeometry(q.screenW/2,64):new T.PlaneGeometry(q.screenW,q.screenH)),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+(q.faceZ??(play.id==="darts"?.60:.55)));this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);const diameter=q.screenW*54/440;this.piece(g,"cylinder",color,0,.025,0,diameter,.05,diameter);this.piece(g,"cylinder",color,0,.073,0,diameter*.45,.06,diameter*.45);return g;};const puck=new T.Group();pieces.add(puck);const diameter=q.screenW*24/440;this.piece(puck,"cylinder",0x202b3a,0,.014,0,diameter,.028,diameter);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
-  this.arcadeSurface.camera=camera;if(play.id==="wheel"){this.arcadeSurface.mesh.rotation.z=-(play.state?.angle??0);}else this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/play.canvas.width-.5)*q.screenW,y+q.h+.03,z+(a.y/play.canvas.height-.5)*q.screenH);});}
+  if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;if(play.id==="wheel")texture.wrapT=T.RepeatWrapping;const mesh=new T.Mesh((play.id==="wheel"?wheelSurfaceGeometry(T):new T.PlaneGeometry(q.screenW,q.screenH)),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(play.id==="wheel"){mesh.position.set(x,y+q.h,z+WHEEL_CENTER_Z+.006);}else if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+(q.faceZ??(play.id==="darts"?.60:.55)));this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);const diameter=q.screenW*54/440;this.piece(g,"cylinder",color,0,.025,0,diameter,.05,diameter);this.piece(g,"cylinder",color,0,.073,0,diameter*.45,.06,diameter*.45);return g;};const puck=new T.Group();pieces.add(puck);const diameter=q.screenW*24/440;this.piece(puck,"cylinder",0x202b3a,0,.014,0,diameter,.028,diameter);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
+  this.arcadeSurface.camera=camera;if(play.id==="wheel"){this.arcadeSurface.texture.offset.y=-(play.state?.angle??WHEEL_IDLE_ANGLE)/(2*Math.PI);}else this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/play.canvas.width-.5)*q.screenW,y+q.h+.03,z+(a.y/play.canvas.height-.5)*q.screenH);});}
  }
  arcadePointer(clientX,clientY){const s=this.arcadeSurface;if(!s?.mesh)return null;const rect=this.dom.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new this.T.Raycaster();ray.setFromCamera(new this.T.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),s.camera);const hit=ray.intersectObject(s.mesh,false)[0];return hit?.uv?{x:hit.uv.x,y:1-hit.uv.y}:null;}
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
@@ -761,7 +776,7 @@ export class ThreeWorld{
    this.hand.visible=false;
   }
   if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
-  else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+(arcade.id==="hockey"?1.15:.60))/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+(q.faceZ??.53)];this.hand.visible=false;}
+  else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+(arcade.id==="hockey"?1.15:arcade.id==="wheel"?1.02:.60))/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+(q.faceZ??.53)];this.hand.visible=false;}
   camera.position.set(...pose.position);
   // At very tight corners, hide the local body instead of putting the camera
   // inside its head. First person already uses separate hand models.
