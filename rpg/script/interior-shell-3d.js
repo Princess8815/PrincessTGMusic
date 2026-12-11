@@ -71,12 +71,13 @@ export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.est
   const angle=-q.side*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle);
   // Local +Z points into the room, so -Z is the outside edge of the
   // doorway tile. Leave its walkable interior and interaction point clear.
-  const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y,q.z-x*sn+z*cs,s,h,d,angle);
+  const doorOffset=w.arcade?ground(q.x,q.z)-base:0;
+  const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y+doorOffset,q.z-x*sn+z*cs,s,h,d,angle);
   const open=openPortal(p);
   for(const s of [-1,1])at(trim,s*.43,.84,-.36,.14,1.68,.25);
   at(trim,0,1.70,-.36,1,.16,.25);
   at(trim,0,.025,-.35,.93,.05,.27);
-  if(hingedDoor){hingedDoor(p,{x:q.x-.35*cs-.35*sn,y:base+.085,z:q.z+.35*sn-.35*cs,yaw:angle,h:1.49,width:.70,color:door,metal:!!p.metal});}
+  if(hingedDoor){hingedDoor(p,{x:q.x-.35*cs-.35*sn,y:base+doorOffset+.085,z:q.z+.35*sn-.35*cs,yaw:angle,h:1.49,width:.70,color:door,metal:!!p.metal});}
   else if(!open){
    at(0x40362d,0,.83,-.43,.75,1.56,.12);
    at(door,0,.83,-.35,.70,1.49,.08);
@@ -84,12 +85,12 @@ export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.est
    for(const y of [.29,1.37])at(beam,0,y,-.29,.69,.085,.035);
    for(const y of [.38,1.22])at(0x43464a,-.29,y,-.26,.17,.07,.035);
    at(0xb49a62,.23,.84,-.25,.075,.13,.045);
-   add("ball",0xe2c27b,q.x+.23*cs-.20*sn,base+.84,q.z-.23*sn-.20*cs,.085,.085,.085);
+   add("ball",0xe2c27b,q.x+.23*cs-.20*sn,base+doorOffset+.84,q.z-.23*sn-.20*cs,.085,.085,.085);
   }
   if(mode!=="top"){
    // Close the gap above every doorway to meet the ceiling. For an estate
    // portal the opening below stays unobstructed for automatic transfers.
-   at(wall,0,(1.78+CEILING_HEIGHT)/2,0,1,CEILING_HEIGHT-1.78,1);
+   at(wall,0,(1.78+CEILING_HEIGHT-doorOffset)/2,0,1,CEILING_HEIGHT-1.78-doorOffset,1);
   }
  }
  return true;
