@@ -124,7 +124,7 @@ export class LifeSkills{
   const element=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
   const button=(text,fn)=>{const b=element("button",text);b.type="button";b.onclick=fn;return b;};
   const controls=element("section"),tabs=element("div"),filter=element("label","Show "),select=element("select"),rows=element("div"),nav=element("div"),info=element("p");
-  tabs.className=nav.className="recorder-actions";rows.className="cooking-recipe-list";
+  tabs.className=nav.className="recorder-actions";tabs.dataset.rpgSubmenus="cooking";rows.className="cooking-recipe-list";
   const categories=[["meals","Recipes",g.world.life.meals??[]],["fish","Fish",Object.values(g.world.life.fish)],["basic","Plain meat",g.world.life.basicCooking??[]],["seasonings","Seasonings",g.world.life.seasonings??[]]];
   let category="meals",page=0;const pageSize=12;
   for(const [value,name] of [["all","All recipes"],["available","Can make now"],["unlocked","Level unlocked"]]){const o=element("option",name);o.value=value;select.append(o);}
