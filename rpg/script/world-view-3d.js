@@ -1,5 +1,5 @@
 import {HALL,laneX,hallX,hallZ} from "./bowling-hall.js";
-import {BOWL_SCALE,BOWL_LANE_SPACING} from "./arcade-bowling.js";
+import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -599,7 +599,7 @@ export class ThreeWorld{
   add(0x475469,x,1.62,z-18.05,1.82,.57,.19);add(0xe2b75f,x,1.35,z-17.95,1.76,.045,.045);
   add(0x1c2e43,x,2.18,z-18.25,1.6,.38,.15);sign("LANE "+(i+1),x,y+2.18,z-18.15,1.30,.28);
   // Lane-specific overhead score monitors at the approach, above head height.
-  add(0x293543,x,2.26,z-2.0,1.45,.48,.13);add(0x365e7a,x,2.26,z-1.925,1.32,.37,.035);
+  add(0x202936,x,2.13,z-2.0,2.06,.94,.15);add(0x354659,x,2.62,z-2.0,.15,.22,.18);
   
   const rx=x+.65,rz=45.6;add(0x30394a,rx,.23,rz,.45,.46,.84);add(0x68768a,rx,.46,rz,.48,.09,.88);
   for(let j=0;j<3;j++)shape("ball",[0x6357bb,0x3b9ba7,0xd16c92][(j+i)%3],rx,y+.57,rz-.27+j*.27,.216,.216,.216);
@@ -611,8 +611,8 @@ export class ThreeWorld{
  // Independent round tables and four chairs in the raised lobby.
  for(const o of w.objects.filter(o=>o.type==="bowling-seat"))this.loungeTable(o.x+.5,this.height(w,o.x+.5,o.y+.5),o.y+.5);
  const cashier=w.objects.find(o=>o.type==="bowling-cashier");if(cashier){const cx=cashier.x+.5,cz=cashier.y+.5,cy=this.height(w,cx,cz);
- this.add("box",0x6c5246,cx,cy+.39,cz,2.9,.78,.75);this.add("box",0xc9aa84,cx,cy+.82,cz,3.02,.11,.85);this.add("box",0x344352,cx+.5,cy+1.0,cz,.40,.30,.28);this.add("box",0x8cb2c6,cx+.5,cy+1.04,cz-.15,.33,.20,.025);
- this.shopSign("BOWLING CHECK IN",cx,cy+1.48,cz-.42,2.4,.29,false,{r:2,toWorld:(a,b)=>[2*cx-a,2*(cz-.42)-b]});}
+ this.add("box",0x6c5246,cx,cy+.39,cz,1.48,.78,.65);this.add("box",0xc9aa84,cx,cy+.82,cz,1.60,.11,.73);this.add("box",0x344352,cx+.5,cy+1.0,cz,.40,.30,.28);this.add("box",0x8cb2c6,cx+.5,cy+1.04,cz-.15,.33,.20,.025);
+ this.shopSign("BOWLING CHECK IN",cx,cy+1.35,cz+.39,1.40,.22,false);}
  // Tread nosings mark each actual change of walking height; no fake floating stair meshes.
  for(const [zz,h] of [[21,.12],[22,.24],[26,.24],[27,.12],[28,0]]){const high=zz<=22?h:h+.12;this.add("box",0x9b7958,17,high-.06,zz,32,.12,.065);this.add("box",0xe8d8b7,17,high+.025,zz,32,.015,.09);}
  }
@@ -639,9 +639,14 @@ export class ThreeWorld{
  updateHallVisuals(w,time){
  if(!w.arcade||!w.objects.some(o=>o.type==="bowling-hall")){this.clearHallVisuals();return;}
  const T=this.T;if(this.hallVisuals?.world!==w){this.clearHallVisuals();const root=new T.Group();this.scene.add(root);const lanes=[];
- for(let i=0;i<HALL.count;i++){const pins=[];for(let j=0;j<10;j++){const g=new T.Group();root.add(g);this.piece(g,"ball",0xf9f3e7,0,.105,0,.122,.21,.122);this.piece(g,"cylinder",0xf9f3e7,0,.23,0,.075,.16,.075);this.piece(g,"ball",0xf9f3e7,0,.335,0,.095,.10,.095);for(const k of [0,.025])this.piece(g,"cylinder",0xb8434e,0,.26+k,0,.078,.015,.078);pins.push(g);}const ball=new T.Group();root.add(ball);this.piece(ball,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");const sweep=new T.Group();root.add(sweep);this.piece(sweep,"box",0x657282,0,0,0,1.78,.24,.11);this.piece(sweep,"box",0xe3b65a,0,.055,.065,1.74,.045,.025);const cv=document.createElement("canvas");cv.width=512;cv.height=160;const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh(new T.PlaneGeometry(1.31,.36),new T.MeshBasicMaterial({map:texture,toneMapped:false}));mesh.position.set(laneX(i),this.height(w,laneX(i),HALL.foul)+2.26,HALL.foul+1.88);mesh.rotation.y=Math.PI;root.add(mesh);lanes.push({pins,ball,sweep,monitor:{cv,texture,mesh,stamp:""}});}this.hallVisuals={world:w,root,lanes};}
- for(let i=0;i<HALL.count;i++){const v=this.hallVisuals.lanes[i],x=laneX(i),z=HALL.foul,y=this.height(w,x,z),s=w.hallSession?.lane===i?w.hallSession.s:w.hallNpcGames?.[i]?.s;const idle=[];for(let r=0;r<4;r++)for(let j=0;j<=r;j++)idle.push({x:(j-r/2)*.3048,z:18.288+r*.3048*Math.sqrt(3)/2,tilt:0,angle:0});const pins=s?.pins??idle;
- const stamp=s?JSON.stringify([s.frame,s.score,s.frames]):"idle";if(v.monitor.stamp!==stamp){v.monitor.stamp=stamp;const ctx=v.monitor.cv.getContext("2d");ctx.fillStyle="#102435";ctx.fillRect(0,0,512,160);ctx.fillStyle="#d9eaf2";ctx.font="bold 28px system-ui";ctx.fillText("LANE "+(i+1),14,36);ctx.fillStyle="#f7cf7e";ctx.fillText(s?"SCORE "+s.score:"AVAILABLE",270,36);for(let j=0;j<10;j++){const a=10+j*49;ctx.strokeStyle="#66829b";ctx.strokeRect(a,51,47,94);ctx.fillStyle="#c2d9e5";ctx.font="20px system-ui";ctx.fillText(String(j+1),a+8,75);ctx.fillStyle="#fff";ctx.font="bold 19px system-ui";ctx.fillText((s?.frames[j]??[]).map(n=>n===10?"X":n||"–").join(" "),a+3,115,44);}v.monitor.texture.needsUpdate=true;}
+ for(let i=0;i<HALL.count;i++){const pins=[];for(let j=0;j<10;j++){const g=new T.Group();root.add(g);this.piece(g,"ball",0xf9f3e7,0,.105,0,.122,.21,.122);this.piece(g,"cylinder",0xf9f3e7,0,.23,0,.075,.16,.075);this.piece(g,"ball",0xf9f3e7,0,.335,0,.095,.10,.095);for(const k of [0,.025])this.piece(g,"cylinder",0xb8434e,0,.26+k,0,.078,.015,.078);pins.push(g);}const ball=new T.Group();root.add(ball);this.piece(ball,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");const sweep=new T.Group();root.add(sweep);this.piece(sweep,"box",0x657282,0,0,0,1.78,.24,.11);this.piece(sweep,"box",0xe3b65a,0,.055,.065,1.74,.045,.025);const cv=document.createElement("canvas");cv.width=1024;cv.height=448;const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh(new T.PlaneGeometry(1.95,.85),new T.MeshBasicMaterial({map:texture,toneMapped:false}));mesh.position.set(laneX(i),this.height(w,laneX(i),HALL.foul)+2.13,HALL.foul+1.88);mesh.rotation.y=Math.PI;root.add(mesh);lanes.push({pins,ball,sweep,monitor:{cv,texture,mesh,stamp:""}});}this.hallVisuals={world:w,root,lanes};}
+ for(let i=0;i<HALL.count;i++){const v=this.hallVisuals.lanes[i],x=laneX(i),z=HALL.foul,y=this.height(w,x,z),s=w.hallSession?.lane===i?w.hallSession.s:w.hallNpcGames?.[i]?.s??w.hallLastScores?.[i];const idle=[];for(let r=0;r<4;r++)for(let j=0;j<=r;j++)idle.push({x:(j-r/2)*.3048,z:18.288+r*.3048*Math.sqrt(3)/2,tilt:0,angle:0});const pins=s?.pins??idle;
+ const active=w.hallSession?.lane===i,stamp=JSON.stringify([active,s?.frame,s?.score,s?.frames,s?.phase,s?.done,active&&w.hallSession.holding]);if(v.monitor.stamp!==stamp){
+ v.monitor.stamp=stamp;const ctx=v.monitor.cv.getContext("2d");const fill=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};const txt=(t,x,y,size,color,align="left")=>{ctx.fillStyle=color;ctx.font="bold "+size+"px system-ui";ctx.textAlign=align;ctx.fillText(String(t),x,y);};
+ fill(0,0,1024,448,"#101e2d");fill(0,0,1024,108,active?"#18516b":"#284053");txt("LANE "+(i+1),28,70,50,"#ffffff");txt(s?"SCORE":"AVAILABLE",995,35,27,"#b9ddeb","right");if(s)txt(s.score,995,92,60,"#ffe199","right");
+ if(s){const frames=bowlingScoreboard(s);for(let j=0;j<10;j++){const x=12+j*100,w=97,f=frames[j],current=j===s.frame&&!s.done;fill(x,120,w,45,current?"#2785a0":"#304b61");fill(x,168,w,81,"#20394d");fill(x,252,w,95,current?"#325e73":"#182c3e");txt(j+1,x+w/2,153,30,"#e5f3f7","center");txt(f.rolls||"·",x+w/2,222,34,"#ffffff","center");txt(f.total??"·",x+w/2,318,40,"#ffe199","center");}const message=s.done?"GAME COMPLETE":s.phase==="aim"?(active&&w.hallSession.holding?"READY TO BOWL":"PICK UP NEXT BALL"):s.phase==="roll"?"BALL ROLLING":s.phase==="settle"?"PINS SETTLING":"PINSETTER";txt(message,512,410,37,"#d4eff5","center");}
+ else{txt("STARLIGHT LANES",512,225,54,"#d4eff5","center");txt("Check in at reception to play",512,314,34,"#ffe199","center");}v.monitor.texture.needsUpdate=true;}
+
  v.pins.forEach((g,j)=>{const p=pins[j];g.visible=!!p;if(p){g.position.set(x-p.x,y+.08,z+p.z);g.rotation.set(-Math.cos(p.angle||0)*(p.tilt||0)*1.45,0,Math.sin(p.angle||0)*(p.tilt||0)*1.45);}});
  const b=s?.ball;v.ball.visible=!!b;if(b){v.ball.position.set(x-b.x,y+.185,z+b.z);v.ball.rotation.x=-(b.rotation??0);}
  v.sweep.visible=s?.phase==="sweep";v.sweep.position.set(x,y+.22,z+17.8+Math.min(1,s?.elapsed??0)*1.5);v.sweep.rotation.y=Math.PI;
