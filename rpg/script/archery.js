@@ -1,9 +1,9 @@
 // Archery materials and two-stage bow production. Existing finished bow and
 // arrow IDs stay intact so current inventories and equipment remain valid.
 export const LEGACY_BOW_TIERS={
- wooden_bow:{wood:"wood",level:1,range:6,attack:2,strength:1,draw:4},
- oak_bow:{wood:"oak_log",level:5,range:7,attack:5,strength:3,draw:4},
- pine_bow:{wood:"pine_log",level:5,range:7,attack:6,strength:3,draw:3}
+ wooden_bow:{wood:"wood",level:1,range:10,attack:2,strength:1,draw:4},
+ oak_bow:{wood:"oak_log",level:5,range:12,attack:5,strength:3,draw:4},
+ pine_bow:{wood:"pine_log",level:5,range:13,attack:6,strength:3,draw:3}
 };
 // All wood item IDs in the shipped tree catalogue, including future map unlocks.
 export const BOW_WOODS=[
@@ -11,7 +11,7 @@ export const BOW_WOODS=[
 ];
 export const BOW_TIERS=Object.fromEntries(BOW_WOODS.flatMap(([wood,name,level],tier)=>["short","long"].map(kind=>{
  const long=kind==="long",prefix=wood==="wood"?"wooden":wood.replace(/_log$/,"");
- return [prefix+"_"+kind+"_bow",{wood,name:name+" "+(long?"Longbow":"Shortbow"),kind,level:level+(long?3:0),range:Math.min(30,5+tier+(long?3:0)),attack:2+tier*3+(long?2:0),strength:1+tier*2+(long?2:0),draw:long?5:3,logs:long?2:1,cutXp:6+tier*4+(long?5:0),stringXp:4+tier*3+(long?4:0)}];
+ return [prefix+"_"+kind+"_bow",{wood,name:name+" "+(long?"Longbow":"Shortbow"),kind,level:level+(long?3:0),range:10+tier+(long?5:0),attack:2+tier*3+(long?2:0),strength:1+tier*2+(long?2:0),draw:long?5:3,logs:long?2:1,cutXp:6+tier*4+(long?5:0),stringXp:4+tier*3+(long?4:0)}];
 })));
 export const ARROW_TIERS=["bronze","iron","zinc","steel","brass","nickel","stainless_steel","platinum","titanium","mithril","adamantite","runite","axolotlite"];
 export const isBow=item=>Boolean(item&&(item.weaponClass==="bow"||item.category==="Weapon"&&(/\bbow\b/i.test(item.name??"")||/_bow$/.test(item.id??""))));
