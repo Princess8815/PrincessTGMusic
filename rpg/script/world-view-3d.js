@@ -1,4 +1,4 @@
-import {isBallCabinet,SKEE_RINGS,SKEE_CUPS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE} from "./arcade-ball-cabinets.js";
+import {isBallCabinet,SKEE_RINGS,SKEE_CUPS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE,SKEE_R,SKEE_ROOF} from "./arcade-ball-cabinets.js";
 import {LIGHT_COUNT,lightIndex,currentLight,lightDisplay} from "./light-chase.js";
 import {isScreenGame,drawAttractScreen} from "./arcade-attract.js";
 import {PUSHER_COLORS,pusherFront} from "./coin-pusher.js";
@@ -810,9 +810,11 @@ export class ThreeWorld{
   part("cylinder",0x262321,-.72,.724,1.57,.14,.023,.14);part("box",0x45433d,.72,.724,1.57,.14,.024,.14);
   for(const xx of [.685,.755])for(const zz of [1.54,1.60])part("cylinder",0xe8dfce,xx,.74,zz,.025,.014,.025);
   // Uninterrupted red carpet lane and a curved transition to the scoring plate.
-  board(0x661e2c,-.48,1.48,skeeHeight(-.48),skeeHeight(1.48),1.34,.055);
+  board(0x661e2c,-.28,1.48,skeeHeight(-.28),skeeHeight(1.48),1.34,.055);
+  // Segmented curved ramp follows exactly the height function used by rolling physics.
+  for(let i=0;i<20;i++){const za=-.28-i*.01,zb=za-.01;board(0x661e2c,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.036); }
   for(let j=0;j<2;j++){const za=-.48-j*.035,zb=za-.035;board(0x722431,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.045);}
-  for(const side of [-1,1]){const rail=woodBox(side*.655,.60,.50,.055,.08,1.96);rail.rotation.x=.077;}
+  for(const side of [-1,1]){const rail=woodBox(side*.655,.54,.61,.055,.08,1.74);}
   for(let j=0;j<3;j++){const zz=.60+j*.22;part("box",0xdcc7ad,0,skeeHeight(zz)+.008,zz,.012,.009,.12);}
   // All target geometry is in the same tilted plane, so the board has real cut-outs, not painted circles.
   const target=new T.Group(),zc=-1.09,cos=Math.cos(SKEE_TILT),toV=zz=>(zc-zz)/cos;target.position.set(0,skeeHeight(zc),zc);target.rotation.x=-Math.PI/2+SKEE_TILT;root.add(target);
@@ -822,12 +824,12 @@ export class ThreeWorld{
   const plate=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.034,bevelEnabled:false,curveSegments:32}),red);target.add(plate);
   // Molded scoring walls have broad white faces, not thin floating torus tubing.
   const mold=(xx,v,r,h=.075,width=.029)=>{const s=new T.Shape();s.absarc(0,0,r+width/2,0,Math.PI*2,false);const hole=new T.Path();hole.absarc(0,0,r-width/2,0,Math.PI*2,true);s.holes.push(hole);const m=new T.Mesh(new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSegments:2,steps:1,bevelThickness:.009,bevelSize:.007,curveSegments:40}),ivory);m.position.set(xx,v,.034);target.add(m);};
-  mold(0,toV(-1.02),.59,.065,.025);
-  for(const p of [...SKEE_RINGS].reverse())mold(p.x,toV(p.z),p.r,p.score===100?.055:.085,.026);
+  mold(0,toV(-1.02),.59,.052,.022);
+  for(const p of [...SKEE_RINGS].reverse())mold(p.x,toV(p.z),p.r,p.score===100?.045:.060,.024);
   for(const p of SKEE_CUPS){const cup=new T.Mesh(new T.CylinderGeometry(p.r,p.r*.74,.10,32,1,true),black);cup.rotation.x=Math.PI/2;cup.position.set(p.x,toV(p.z),-.016);target.add(cup);const bottom=new T.Mesh(new T.CircleGeometry(p.r*.75,32),black);bottom.position.set(p.x,toV(p.z),-.065);target.add(bottom);}
   for(const p of SKEE_CUPS){const key="classic-skee-number:"+p.score;let mat=this.signMaterials.get(key);if(!mat){const canvas=document.createElement("canvas");canvas.width=128;canvas.height=80;const ctx=canvas.getContext("2d");ctx.fillStyle="#f3efe4";ctx.beginPath();ctx.ellipse(64,40,43,29,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#252122";ctx.font="bold 44px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(p.score),64,42);mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false});this.signMaterials.set(key,mat);}const m=new T.Mesh(this.signGeometry,mat);m.position.set(p.x,toV(p.z)-p.r-.032,.055);m.scale.set(.115,.072,1);target.add(m);}
   // Upright black/red rear marquee, intentionally ahead of the back wall.
-  woodBox(0,1.71,-1.70,1.34,.57,.095);part("box",0x221e23,0,1.97,-1.61,1.37,.39,.13);part("box",0x691e2a,0,1.74,-1.53,1.28,.12,.035);
+  woodBox(0,1.71,-1.70,1.34,.57,.095);part("box",0x3b272c,0,1.61,-1.67,1.34,.75,.045);part("box",0x221e23,0,1.97,-1.61,1.37,.39,.13);part("box",0x691e2a,0,1.74,-1.53,1.28,.12,.035);
   const panel=new T.Mesh(this.signGeometry,material);panel.position.set(0,1.98,-1.53);panel.scale.set(1.22,.31,1);root.add(panel);
   for(const side of [-1,1]){part("cylinder",0xd9a273,side*.58,2.09,-1.527,.10,.019,.10).rotation.x=Math.PI/2;}
   // A thin dark target surround connects the scoreboard to the ramp.
@@ -857,13 +859,13 @@ export class ThreeWorld{
   for(let i=0;i<3;i++){const p=part("ball",0xc16d37,-.36+i*.24,.61,1.29,.17,.17,.17,0,0,"gloss");}
   for(const xx of [-.63,.63])for(const zz of [-1.46,1.46])part("cylinder",0x31353b,xx,.065,zz,.12,.13,.12);
  }
- const ball=part("ball",skee?0xb78e58:0xc67535,0,skee?skeeHeight(1.18)+.066:.76,1.18,skee?.132:.15,skee?.132:.15,skee?.132:.15,0,0,"gloss");
+ const ball=part("ball",skee?0xb78e58:0xc67535,0,skee?skeeHeight(1.18)+SKEE_R:.76,1.18,skee?2*SKEE_R/SKEE_SCALE:.15,skee?2*SKEE_R:.15,skee?2*SKEE_R:.15,0,0,"gloss");
  if(!skee){this.geo.basketSeam??=new T.TorusGeometry(.075,.004,6,24);for(let i=0;i<3;i++){const seam=new T.Mesh(this.geo.basketSeam,this.material(0x572b24));seam.rotation.set(i===2?Math.PI/2:0,i*Math.PI/2,0);seam.scale.setScalar(1/.15);ball.add(seam);}}
  const cursor=new T.Group();root.add(cursor);const shaft=this.piece(cursor,"box",0xf7d477,0,0,-.23,.025,.025,.46,0,0,"emissive");const tip=this.piece(cursor,"cone",0xf7d477,0,0,-.49,.095,.13,.095,0,0,"emissive");tip.rotation.x=-Math.PI/2;cursor.visible=false;
  (this.ballMachines??=[]).push({station:o,id,ball,cursor,cage,material,stamp:""});
  }
  updateBallMachines(play){
- for(const m of this.ballMachines??[]){const active=play?.id===m.id&&play.station?.id===m.station.id,s=active?play.state:null,b=s?.arcadeBall;m.ball.position.set(b?.x??0,b?.y??(m.id==="skee"?skeeHeight(1.18)+.066:.76),b?.z??1.18);m.ball.rotation.x=s?.flight?s.flight.t*12:0;if(m.cage)m.cage.material.opacity=active?.12:.85;m.cursor.visible=!!(s&&!s.flight&&!play.finished&&s.shotStage>=1);if(m.cursor.visible){m.cursor.position.set(s.shotPosition,m.id==="skee"?skeeHeight(1.18)+.10:.84,1.18);m.cursor.rotation.y=-s.shotAngle*Math.PI/180;}
+ for(const m of this.ballMachines??[]){const active=play?.id===m.id&&play.station?.id===m.station.id,s=active?play.state:null,b=s?.arcadeBall;m.ball.position.set(b?.x??0,b?.y??(m.id==="skee"?skeeHeight(1.18)+SKEE_R:.76),b?.z??1.18);if(m.id==="skee"){const last=m.lastBall??b;if(s?.flight&&b&&last)m.ball.rotation.x+=(last.z-b.z)/SKEE_R;else m.ball.rotation.x=0;m.lastBall=b?{...b}:null;}else m.ball.rotation.x=s?.flight?s.flight.t*12:0;if(m.cage)m.cage.material.opacity=active?.12:.85;m.cursor.visible=!!(s&&!s.flight&&!play.finished&&s.shotStage>=1);if(m.cursor.visible){m.cursor.position.set(s.shotPosition,m.id==="skee"?skeeHeight(1.18)+.10:.84,1.18);m.cursor.rotation.y=-s.shotAngle*Math.PI/180;}
  const stamp=s?JSON.stringify([s.score,s.shots,s.lastShot,play.finished]):"idle";if(stamp!==m.stamp){const canvas=m.material.map.image,ctx=canvas.getContext("2d");ctx.fillStyle="#152437";ctx.fillRect(0,0,512,128);ctx.textAlign="center";ctx.fillStyle="#ffe9ad";ctx.font="bold 30px system-ui";ctx.fillText(m.id==="skee"?"SKEE BALL":"BASKETBALL",256,35);ctx.fillStyle=m.id==="hoops"?"#ff5754":"#f5d58e";ctx.font="bold 35px monospace";if(m.id==="skee"){ctx.fillStyle="#181418";ctx.fillRect(0,0,512,128);ctx.fillStyle="#d54e4f";ctx.font="bold 27px system-ui";ctx.fillText("STARLIGHT SKEE BALL",256,29);ctx.fillStyle="#f6df83";ctx.font="bold 40px monospace";ctx.fillText(String(s?.score??0).padStart(3,"0"),256,73);ctx.font="bold 19px system-ui";ctx.fillText(s?"BALL "+s.shots+" / 9":"INSERT COIN TO PLAY",256,110);}else ctx.fillText(s?"SCORE "+s.score+"  BALLS "+s.shots:"INSERT COIN TO PLAY",256,89);m.material.map.needsUpdate=true;m.stamp=stamp;}
  }
  }
@@ -1007,7 +1009,7 @@ export class ThreeWorld{
    this.hand.visible=false;
   }
   if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
-  else if(isBallCabinet(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(1.70,1.05/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+2.95,z+2.35];pose.target=[x,y+1.05,z-.08];this.hand.visible=false;}
+  else if(isBallCabinet(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(2.32,1.25/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+3.25,z+3.15];pose.target=[x,y+.96,z-.05];this.hand.visible=false;}
   else if(arcade?.id==="lights"){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(1.42,1.32/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+5.5,z+1.35];pose.target=[x,y+.74,z+.02];this.hand.visible=false;}
   else if(arcade?.id==="pusher"){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(1.50,1.04/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+3.5,z+4.1];pose.target=[x,y+1.1,z];this.hand.visible=false;}
   else if(isScreenGame(arcade?.id)){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+.60)/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();
