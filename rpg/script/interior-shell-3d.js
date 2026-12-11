@@ -1,6 +1,7 @@
 // Render-only enclosed rooms. Door placement is derived from the existing
 // boundary portal tiles; no movement, portal or save data is modified.
 const palettes={
+ arcade:[0x353d65,0x5a98b5,0x242b48,0xc38a63,0x3b4565],
  forge:[0x4d4946,0x6d5f51,0x393735,0x594c41,0x4e4a43],
  blacksmith:[0x65594f,0x8e7258,0x52483f,0x725139,0x50423a],
  shop:[0xbfa479,0x785234,0xc7ad84,0x885a37,0x775234],
