@@ -1,3 +1,4 @@
+import {BOWL_SCALE,BOWL_LANE_SPACING} from "./arcade-bowling.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -312,6 +313,7 @@ export class ThreeWorld{
    else if(o.type==="arcade-prizes"){this.add("box",0x754a72,x,y+.52,z,2.2,1,1.0);this.add("box",0xf0ca70,x,y+1.03,z,2.32,.10,1.1);for(let i=0;i<4;i++){this.add("ball",[0xffa1c7,0x7acadd,0xf1d46e,0xa99be5][i],x+(i-1.5)*.45,y+1.26,z,.30,.38,.31);}this.shopSign("Prize Counter",x,y+1.85,z,2.1,.36,true);}
    else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
     const layout=arcadeStationLayout(g);
+    if(g==="bowling"){this.buildArcadeLanes(o,y);continue;}
     if(layout.table){const {w:a,d:b,h}=layout,base=h-.12,wide=["pool","hockey","foos"].includes(g);
      if(h>.2)for(const i of [-1,1])for(const j of [-1,1])box(0x34334c,i*a*.39,base/2,j*b*.38,.15,base,.15);
      box(0x574b73,0,h-.10,0,a,.20,b);box(g==="pool"||g==="foos"?0x36886f:g==="hockey"?0xc6e8ec:0xbc9566,0,h+.005,0,layout.screenW,.025,layout.screenH);
@@ -572,14 +574,41 @@ export class ThreeWorld{
   for(let i=0;i<(q.entries??[]).length;i++){const e=q.entries[i];if(Number.isFinite(e.x)&&Number.isFinite(e.y))draw(e.x,e.y,i===0?0xffe340:0x319fff);}
  }
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
- clearArcadeSurface(){if(!this.arcadeSurface)return;const {mesh,texture,pieces}=this.arcadeSurface;pieces?.removeFromParent();mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();texture.dispose();this.arcadeSurface=null;}
+ buildArcadeLanes(o,y){
+ const x=o.x+.5,z=o.y+.5-.4,sc=BOWL_SCALE,add=(col,xx,yy,zz,w,h,d)=>this.add("box",col,x+xx,y+yy,z+zz,w,h,d);
+ // Three adjacent hardwood lanes, common approach, gutters, ball returns, and pinsetter masking units.
+ add(0xb89a72,0,.02,.95,3.65,.045,2.25);
+ for(let lane=-1;lane<=1;lane++){const a=lane*BOWL_LANE_SPACING;
+  for(let i=0;i<39;i++){const xx=a+(i-19)*1.054*sc/39;add([0xd6ad73,0xcda16a,0xe1bc83][i%3],xx,.035,-4.77,1.054*sc/39-.0003,.07,9.7);}
+  for(const side of [-1,1]){add(0x303b49,a+side*.34,.012,-4.78,.135,.025,9.75);add(0x647084,a+side*.43,.055,-4.78,.035,.09,9.75);}
+  add(0x433b36,a,.078,.05,.53,.014,.025);
+  for(let j=-3;j<=3;j++){add(0x74563e,a+j*.065,.077,-2.0-Math.abs(j)*.075,.023,.012,.065);}
+  add(0x202634,a,.14,-10.2,.88,.28,.67);add(0x222b3e,a,.97,-10.45,.90,1.55,.26);
+  add(0x425372,a,1.0,-9.18,.89,.48,.17);add(0xdaa95a,a,.79,-9.08,.85,.045,.04);
+  add(0x1b2d43,a,1.40,-9.96,.89,.40,.13);
+  this.shopSign("LANE "+(lane+2),x+a,y+1.40,z-9.87,.66,.22,false);
+  if(lane!==0){for(let r=0;r<4;r++)for(let j=0;j<=r;j++){const xx=a+(j-r/2)*.3048*sc,zz=-18.288*sc-r*.3048*Math.sqrt(3)/2*sc;this.add("cylinder",0xf6f1df,x+xx,y+.15,z+zz,.070,.16,.070);this.add("ball",0xf6f1df,x+xx,y+.235,z+zz,.050,.064,.050);add(0xbc3b45,xx,.197,zz,.045,.018,.045);}}
+ }
+ for(const side of [-1,1]){const a=side*1.40;add(0x39445d,a,.26,.58,.25,.50,1.18);add(0x67748a,a,.52,.58,.27,.07,1.16);for(let j=0;j<3;j++)this.add("ball",[0x6f5dcc,0x4b92b8,0xc45678][j],x+a,y+.60,z+.21+j*.30,.20,.20,.20);}
+ this.shopSign("STARLIGHT LANES",x,y+1.95,z-10.2,2.8,.34,false);
+ }
+ updateBowlingWorld(play,w,camera){
+ const T=this.T,s=play.state,o=play.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z),sc=BOWL_SCALE;
+ if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const pieces=new T.Group();this.scene.add(pieces);const pins=[];for(let i=0;i<10;i++){const g=new T.Group();pieces.add(g);this.piece(g,"ball",0xf5f1e4,0,.065,0,.073,.13,.073);this.piece(g,"cylinder",0xf5f1e4,0,.125,0,.046,.075,.046);this.piece(g,"ball",0xf5f1e4,0,.177,0,.052,.065,.052);this.piece(g,"cylinder",0xc4454e,0,.145,0,.048,.016,.048);pins.push(g);}const ball=new T.Group();pieces.add(ball);this.piece(ball,"ball",0x6050bb,0,0,0,.108,.108,.108,0,0,"gloss");const sweep=new T.Group();pieces.add(sweep);this.piece(sweep,"box",0x566377,0,0,0,.85,.15,.085);this.piece(sweep,"box",0xe6b95a,0,.035,.047,.82,.035,.025);const guide=new T.Group();pieces.add(guide);for(let i=0;i<9;i++)this.piece(guide,"ball",0xf4d16e,0,0,0,.024,.014,.024);this.arcadeSurface={play,pieces,pins,ball,sweep,guide};}
+ const v=this.arcadeSurface;v.camera=camera;v.pins.forEach((g,i)=>{const p=s.pins[i];g.visible=!!p;if(!p)return;g.position.set(x+p.x*sc,y+.07,z-p.z*sc);g.rotation.set(Math.cos(p.angle||0)*(p.tilt||0)*1.45,0,-Math.sin(p.angle||0)*(p.tilt||0)*1.45);});
+ const b=s.ball;v.ball.visible=s.phase==="aim"||!!b;v.ball.position.set(x+(b?b.x:s.position*.00405)*sc,y+.124,z-(b?b.z:0)*sc);v.ball.rotation.x=b?.rotation??0;
+ v.sweep.visible=s.phase==="sweep";v.sweep.position.set(x,y+.15,z-9.03-Math.min(1,s.elapsed)*.65);
+ v.guide.visible=s.phase==="aim";v.guide.children.forEach((m,i)=>{const d=(i+1)*.29;m.position.set(x+s.position*.00405*sc+Math.tan(s.angle*.13)*d,y+.085,z-d);});
+ }
+ clearArcadeSurface(){if(!this.arcadeSurface)return;const {mesh,texture,pieces}=this.arcadeSurface;pieces?.removeFromParent();mesh?.removeFromParent();mesh?.geometry.dispose();mesh?.material.dispose();texture?.dispose();this.arcadeSurface=null;}
  updateArcadeSurface(play,w,camera){
   if(!play){this.clearArcadeSurface();return;}
+  if(play.id==="bowling"){this.updateBowlingWorld(play,w,camera);return;}
   const T=this.T,q=arcadeStationLayout(play.id),o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
   if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh(new T.PlaneGeometry(q.screenW,q.screenH),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+.55);this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);this.piece(g,"cylinder",color,0,.028,0,.155,.056,.155);this.piece(g,"cylinder",color,0,.084,0,.074,.07,.074);return g;};const puck=new T.Group();pieces.add(puck);this.piece(puck,"cylinder",0x202b3a,0,.018,0,.075,.035,.075);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
   this.arcadeSurface.camera=camera;this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/720-.5)*q.screenW,y+q.h+.03,z+(a.y/440-.5)*q.screenH);});}
  }
- arcadePointer(clientX,clientY){const s=this.arcadeSurface;if(!s)return null;const rect=this.dom.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new this.T.Raycaster();ray.setFromCamera(new this.T.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),s.camera);const hit=ray.intersectObject(s.mesh,false)[0];return hit?.uv?{x:hit.uv.x,y:1-hit.uv.y}:null;}
+ arcadePointer(clientX,clientY){const s=this.arcadeSurface;if(!s?.mesh)return null;const rect=this.dom.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new this.T.Raycaster();ray.setFromCamera(new this.T.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),s.camera);const hit=ray.intersectObject(s.mesh,false)[0];return hit?.uv?{x:hit.uv.x,y:1-hit.uv.y}:null;}
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
   this.show();if(width<=0||height<=0)return;this.activateCache(w);
   const arcade=p.arcadePlay?.scene===w?p.arcadePlay:null;const cinematic=p.bossCinematic;if(cinematic)mode="third";if(arcade)mode="top";const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=p.climbY??p.swimY??(walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0));
@@ -591,9 +620,9 @@ export class ThreeWorld{
  if(w.customMineFloor)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=(mode!=="top")&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
   this.updateFarmMarkers(w,p);
   this.updateEntities(w,p,time,combatTime,mode);if(this.previewRoot)this.updateFurniturePreview(w,p);
-  const camera=mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
+  const camera=arcade?.id==="bowling"?this.perspective:mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
   if(mode==="top"){const span=Math.min(9.4,17/Math.max(1,aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
-  else camera.aspect=aspect;
+  else{camera.aspect=aspect;camera.fov=65;}
   const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor),roof=enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;
   const blocked=(x,y,z)=>{
    const tile=this.tile(w,Math.floor(x),Math.floor(z)),floor=enclosed&&!w.roomTerrain?roof-CEILING_HEIGHT:this.height(w,x,z);
@@ -619,11 +648,12 @@ export class ThreeWorld{
    else{const k=smooth((elapsed-2400)/3000);pose.position=[bx+lerp(2.2,.6,k),lerp(.95,1.45,k),Math.min(cinematic.gateY-.55,bz+lerp(1.45,1.9,k))];pose.target=[bx,lerp(.3,1.0,k),bz];}
    this.hand.visible=false;
   }
-  if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+.60)/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+.53];this.hand.visible=false;}
+  if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
+  else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+.60)/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+.53];this.hand.visible=false;}
   camera.position.set(...pose.position);
   // At very tight corners, hide the local body instead of putting the camera
   // inside its head. First person already uses separate hand models.
-  const local=this.entities.get("player")?.g;if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
+  const local=this.entities.get("player")?.g;if(local&&arcade?.id==="bowling")local.visible=false;else if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
   camera.lookAt(...pose.target);
   if(mode==="first"){
    // Retract the actual hand geometry toward the eye when it would enter a
