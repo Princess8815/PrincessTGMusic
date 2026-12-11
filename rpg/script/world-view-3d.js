@@ -760,19 +760,20 @@ export class ThreeWorld{
   if(this.pusherVisuals?.world!==w){this.clearPusherVisuals();const root=new T.Group();root.position.set(x,y,z);this.scene.add(root);
    this.geo.pusherCoin??=new T.CylinderGeometry(.5,.5,1,24);
    const makeCoins=(color,capacity)=>{const a=new T.InstancedMesh(this.geo.pusherCoin,this.material(color,"metal"),capacity);a.instanceMatrix.setUsage(T.DynamicDrawUsage);a.frustumCulled=false;root.add(a);return a;};
-   const coins=makeCoins(0xd4ae58,360),insets=makeCoins(0xe7ca83,360),upper=makeCoins(0xd4ae58,24);
+   const coins=makeCoins(0xd4ae58,360),insets=makeCoins(0xe7ca83,360),upper=makeCoins(0xd4ae58,24),falling=makeCoins(0xd4ae58,80);
    const shelf=new T.Group();root.add(shelf);this.piece(shelf,"box",0x99a9b5,0,0,-.28,1.10,.085,.56,0,0,"metal");this.piece(shelf,"box",0x687a88,0,-.05,0,1.10,.17,.045);this.piece(shelf,"box",0xd5dce1,0,.045,-.01,1.10,.022,.045);
    const plush=PUSHER_COLORS.map(color=>{const p=new T.Group();root.add(p);
     this.piece(p,"ball",color,0,.045,.024,.125,.09,.16,0,0,"cloth");this.piece(p,"ball",color,0,.085,-.035,.16,.12,.13,0,0,"cloth");
     for(const sign of [-1,1]){for(let j=0;j<3;j++)this.piece(p,"ball",color,sign*(.078+j*.006),.084+j*.018,-.04+j*.008,.061,.027,.036,0,sign*.45,"cloth");this.piece(p,"ball",0x202538,sign*.034,.099,-.089,.016,.019,.011);this.piece(p,"ball",color,sign*.069,.024,.028,.07,.035,.047,0,0,"cloth");}
     this.piece(p,"ball",color,0,.038,.118,.065,.05,.105,0,0,"cloth");return p;});
    const aim=new T.Group();root.add(aim);this.piece(aim,"box",0xffd66f,0,0,0,.045,.035,.07,0,0,"emissive");this.piece(aim,"cone",0xffd66f,0,-.035,0,.09,.065,.09,0,Math.PI,"emissive");
-   this.pusherVisuals={world:w,root,coins,insets,upper,shelf,plush,aim,dummy:new T.Object3D()};
+   this.pusherVisuals={world:w,root,coins,insets,upper,falling,shelf,plush,aim,dummy:new T.Object3D()};
   }
   const v=this.pusherVisuals,put=(mesh,index,a,height,scale,depth)=>{v.dummy.position.set(px(a.x),height,pz(a.y));v.dummy.rotation.set(0,0,0);v.dummy.scale.set(scale,depth,scale);v.dummy.updateMatrix();mesh.setMatrixAt(index,v.dummy.matrix);};
   v.coins.count=v.insets.count=Math.min(360,m.coins.length);for(let i=0;i<v.coins.count;i++){const a=m.coins[i];put(v.coins,i,a,.998,.0737,.012);put(v.insets,i,a,1.005,.055,.004);}v.coins.instanceMatrix.needsUpdate=v.insets.instanceMatrix.needsUpdate=true;
   v.upper.count=Math.min(24,m.incoming.length);for(let i=0;i<v.upper.count;i++){const a=m.incoming[i],f=Math.min(1,a.age/.72),pos={x:a.x,y:Math.max(3,pusherFront(m)*f)};put(v.upper,i,pos,1.17-.16*Math.max(0,(f-.7)/.3)+Math.sin(f*Math.PI)*.18,.0737,.014);}v.upper.instanceMatrix.needsUpdate=true;
-  v.shelf.position.set(0,1.10,pz(pusherFront(m)));v.plush.forEach((p,i)=>{const a=m.plush.find(q=>q.kind===i);p.visible=!!a;if(a)p.position.set(px(a.x),1.01,pz(a.y));});
+  const falling=(m.falling??[]).filter(a=>a.kind==null);v.falling.count=Math.min(80,falling.length);for(let i=0;i<v.falling.count;i++){const a=falling[i];put(v.falling,i,{x:a.x,y:112+a.age*7},1.0-a.age*a.age*2.1,.0737,.012);}v.falling.instanceMatrix.needsUpdate=true;
+  v.shelf.position.set(0,1.10,pz(pusherFront(m)));v.plush.forEach((p,i)=>{const a=m.plush.find(q=>q.kind===i)??m.falling?.find(q=>q.kind===i);p.visible=!!a;if(a){p.position.set(px(a.x),1.01-(a.age??0)**2*2.1,pz(a.y));p.rotation.x=(a.age??0)*2.5;}});
   v.aim.visible=play?.id==="pusher";v.aim.position.set(px((play?.aimX??.5)*100),1.42,pz(4));
  }
  clearArcadeSurface(){if(!this.arcadeSurface)return;const {mesh,texture,pieces}=this.arcadeSurface;pieces?.removeFromParent();mesh?.removeFromParent();mesh?.geometry.dispose();mesh?.material.dispose();texture?.dispose();this.arcadeSurface=null;}
