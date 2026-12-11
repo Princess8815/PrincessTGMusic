@@ -25,7 +25,7 @@ export function enemyMeleeSpacing(scene,e){return scene.tileSize*(e.boss?3.05:2.
 export function combatProfile(player,style,tileSize=32){
  const t=combatTotals(player.equipment),weapon=player.equipment.item("sword"),ranged=isBow(weapon),level=id=>player.skills[id]?.level??1;
  const accuracy=ranged?rangedAccuracy(level("ranged"),weapon):level("attack")+Math.max(0,Math.max(t.stabAttack,t.slashAttack,t.crushAttack))/4+(style==="attack"?3:0);
- const maxHit=ranged?rangedMaxHit(weapon,player.equipment.item("ammo")):Math.max(1,Math.floor(1+(level("strength")+t.strengthBonus+(style==="strength"?4:0))/4));
+ const maxHit=ranged?rangedMaxHit(weapon,player.equipment.item("ammo"),1,level("ranged")):Math.max(1,Math.floor(1+(level("strength")+t.strengthBonus+(style==="strength"?4:0))/4));
  const defense=level("defense")+Math.max(0,t.crushDefense)/4+(style==="defense"?3:0);
  return {accuracy:accuracy*(1+(player.mount?.attack??0)/100),maxHit:Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))),defense:defense*(1+(player.mount?.defense??0)/100),ranged,range:ranged?tileSize*(weapon.bowRange??10):tileSize*MELEE_REACH_TILES,cooldown:weaponCooldown(weapon)};
 }
@@ -103,7 +103,7 @@ export class Combat{
   if(q<.06)return true;
   const ammo=p.equipment.get("ammo");if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const profile=combatProfile(p,p.combatStyle,g.scene.tileSize),weapon={...p.equipment.item("sword"),id:d.weaponId};
-  const aim=bowAim(g.renderer,p.facing),angle=aim.angle;profile.maxHit=Math.max(1,Math.round(rangedMaxHit(weapon,p.equipment.item("ammo"),q)*(1+(p.mount?.attack??0)/100)));
+  const aim=bowAim(g.renderer,p.facing),angle=aim.angle;profile.maxHit=Math.max(1,Math.round(rangedMaxHit(weapon,p.equipment.item("ammo"),q,p.skills.ranged?.level??1)*(1+(p.mount?.attack??0)/100)));
   const range=arrowDistance(profile.range,q);
   const height=walkHeight(g.scene,p.x/g.scene.tileSize,p.y/g.scene.tileSize)+(p.jumpHeight??0)+1.05;
   // Third person and top-down use a modest upward launch, first person follows pitch.
