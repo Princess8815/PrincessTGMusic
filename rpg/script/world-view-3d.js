@@ -1,3 +1,4 @@
+import {PUSHER_COLORS,pusherFront} from "./coin-pusher.js";
 import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WHEEL_IDLE_ANGLE} from "./ticket-wheel.js";
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
@@ -127,7 +128,7 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -319,6 +320,32 @@ export class ThreeWorld{
    else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
     const layout=arcadeStationLayout(g);
     if(g==="bowling"){this.buildArcadeLanes(o,y,p.arcadePlay?.id==="bowling");continue;}
+    if(g==="pusher"){
+     // Blue redemption cabinet, angled safety glass, chrome tray, payout door and marquee.
+     box(0x153b78,0,.12,0,1.48,.24,1.85);box(0x245bab,0,.48,0,1.40,.72,1.78);
+     box(0x172d51,0,.45,.905,1.27,.57,.035);box(0x375fa5,0,.46,.93,1.16,.47,.025);
+     box(0xd4b367,0,.43,.947,.54,.29,.045);box(0x142338,0,.43,.975,.44,.21,.045);
+     box(0x25394b,.46,.68,.94,.19,.24,.045);box(0xc8ccd3,.46,.74,.972,.12,.025,.028);
+     box(0x94a2ac,0,.87,.04,1.32,.09,1.60);box(0x677789,0,.96,.02,1.10,.055,1.46);
+     box(0x2a3846,0,.90,.82,1.10,.12,.14);box(0xd4b36e,0,.97,.77,1.10,.035,.075);
+     for(const side of [-1,1]){
+      box(0x345793,side*.68,1.57,-.75,.13,1.39,.20);box(0x345793,side*.68,1.10,.76,.12,.31,.18);
+      box(0x83e2e5,side*.65,1.59,-.63,.035,1.11,.035);
+      box(0xc6d1d6,side*.58,1.025,.02,.055,.13,1.52);
+      const T=this.T,glassKey="coin-pusher-glass";if(!this.materials.has(glassKey))this.materials.set(glassKey,new T.MeshStandardMaterial({color:0x9ddce7,transparent:true,opacity:.14,roughness:.12,metalness:.05,depthWrite:false,side:T.DoubleSide}));
+      // Slanted side profile: front is low, back is tall.
+      const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute([0,.98,.79,0,1.31,.79,0,2.08,-.77,0,.98,-.77],3));geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+      const pane=new T.Mesh(geo,this.materials.get(glassKey));pane.position.set(x+side*.63,y,z);pane.userData.plantGeometry=true;this.staticRoot.add(pane);
+      // Silver diagonal glass frame.
+      for(let j=0;j<16;j++){const f=(j+.5)/16;box(0x9aaab6,side*.65,1.31+.77*f,.79-1.56*f,.075,.08,.115);}
+     }
+     box(0x263e65,0,1.56,-.80,1.35,1.08,.13);box(0x9aaab1,0,1.42,-.70,1.18,.60,.045);
+     box(0x254c88,0,2.15,-.73,1.45,.37,.27);box(0x62d2e2,0,1.965,-.61,1.31,.05,.08);
+     this.shopSign("STARLIGHT COIN PUSHER",x,y+2.15,z-.58,1.31,.25,false);
+     box(0x345793,0,1.31,.79,1.38,.08,.09);box(0x80b6c9,0,1.27,.82,1.19,.025,.04);
+     this.shopSign("COIN & PLUSH PRIZES",x,y+.60,z+.98,1.08,.10,false);
+     continue;
+    }
     if(g==="wheel"){
      // Deep blue redemption cabinet with curved green hood, black rails and a rotating drum.
      const T=this.T,cy=y+layout.h,cz=z+WHEEL_CENTER_Z;
@@ -726,10 +753,33 @@ export class ThreeWorld{
  v.sweep.visible=s.phase==="sweep";v.sweep.position.set(x,y+.15,z-9.03-Math.min(1,s.elapsed)*.65);
  v.guide.visible=s.phase==="aim";v.guide.children.forEach((m,i)=>{const d=(i+1)*.29;m.position.set(x+s.position*.00405*sc+Math.tan(s.angle*.13)*d,y+.085,z-d);});
  }
+ clearPusherVisuals(){if(!this.pusherVisuals)return;this.pusherVisuals.root.removeFromParent();this.pusherVisuals=null;}
+ updatePusherVisuals(w,play){
+  const o=w.objects?.find(o=>o.game==="pusher"),m=w.coinPusher;if(!o||!m){this.clearPusherVisuals();return;}
+  const T=this.T,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),px=v=>(v-50)*.011,pz=v=>-.65+v*.0125;
+  if(this.pusherVisuals?.world!==w){this.clearPusherVisuals();const root=new T.Group();root.position.set(x,y,z);this.scene.add(root);
+   this.geo.pusherCoin??=new T.CylinderGeometry(.5,.5,1,24);
+   const makeCoins=(color,capacity)=>{const a=new T.InstancedMesh(this.geo.pusherCoin,this.material(color,"metal"),capacity);a.instanceMatrix.setUsage(T.DynamicDrawUsage);a.frustumCulled=false;root.add(a);return a;};
+   const coins=makeCoins(0xd4ae58,360),insets=makeCoins(0xe7ca83,360),upper=makeCoins(0xd4ae58,24);
+   const shelf=new T.Group();root.add(shelf);this.piece(shelf,"box",0x99a9b5,0,0,-.28,1.10,.085,.56,0,0,"metal");this.piece(shelf,"box",0x687a88,0,-.05,0,1.10,.17,.045);this.piece(shelf,"box",0xd5dce1,0,.045,-.01,1.10,.022,.045);
+   const plush=PUSHER_COLORS.map(color=>{const p=new T.Group();root.add(p);
+    this.piece(p,"ball",color,0,.045,.024,.125,.09,.16,0,0,"cloth");this.piece(p,"ball",color,0,.085,-.035,.16,.12,.13,0,0,"cloth");
+    for(const sign of [-1,1]){for(let j=0;j<3;j++)this.piece(p,"ball",color,sign*(.078+j*.006),.084+j*.018,-.04+j*.008,.061,.027,.036,0,sign*.45,"cloth");this.piece(p,"ball",0x202538,sign*.034,.099,-.089,.016,.019,.011);this.piece(p,"ball",color,sign*.069,.024,.028,.07,.035,.047,0,0,"cloth");}
+    this.piece(p,"ball",color,0,.038,.118,.065,.05,.105,0,0,"cloth");return p;});
+   const aim=new T.Group();root.add(aim);this.piece(aim,"box",0xffd66f,0,0,0,.045,.035,.07,0,0,"emissive");this.piece(aim,"cone",0xffd66f,0,-.035,0,.09,.065,.09,0,Math.PI,"emissive");
+   this.pusherVisuals={world:w,root,coins,insets,upper,shelf,plush,aim,dummy:new T.Object3D()};
+  }
+  const v=this.pusherVisuals,put=(mesh,index,a,height,scale,depth)=>{v.dummy.position.set(px(a.x),height,pz(a.y));v.dummy.rotation.set(0,0,0);v.dummy.scale.set(scale,depth,scale);v.dummy.updateMatrix();mesh.setMatrixAt(index,v.dummy.matrix);};
+  v.coins.count=v.insets.count=Math.min(360,m.coins.length);for(let i=0;i<v.coins.count;i++){const a=m.coins[i];put(v.coins,i,a,.998,.0737,.012);put(v.insets,i,a,1.005,.055,.004);}v.coins.instanceMatrix.needsUpdate=v.insets.instanceMatrix.needsUpdate=true;
+  v.upper.count=Math.min(24,m.incoming.length);for(let i=0;i<v.upper.count;i++){const a=m.incoming[i],f=Math.min(1,a.age/.72),pos={x:a.x,y:Math.max(3,pusherFront(m)*f)};put(v.upper,i,pos,1.17-.16*Math.max(0,(f-.7)/.3)+Math.sin(f*Math.PI)*.18,.0737,.014);}v.upper.instanceMatrix.needsUpdate=true;
+  v.shelf.position.set(0,1.10,pz(pusherFront(m)));v.plush.forEach((p,i)=>{const a=m.plush.find(q=>q.kind===i);p.visible=!!a;if(a)p.position.set(px(a.x),1.01,pz(a.y));});
+  v.aim.visible=play?.id==="pusher";v.aim.position.set(px((play?.aimX??.5)*100),1.42,pz(4));
+ }
  clearArcadeSurface(){if(!this.arcadeSurface)return;const {mesh,texture,pieces}=this.arcadeSurface;pieces?.removeFromParent();mesh?.removeFromParent();mesh?.geometry.dispose();mesh?.material.dispose();texture?.dispose();this.arcadeSurface=null;}
  updateArcadeSurface(play,w,camera){
   if(!play){this.clearArcadeSurface();return;}
   if(play.id==="bowling"){this.updateBowlingWorld(play,w,camera);return;}
+  if(play.id==="pusher"){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),mesh=new T.Mesh(new T.PlaneGeometry(1.10,1.46),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+1.01,z+.05);this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
   const T=this.T,q=arcadeStationLayout(play.id),o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
   if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;if(play.id==="wheel")texture.wrapT=T.RepeatWrapping;const mesh=new T.Mesh((play.id==="wheel"?wheelSurfaceGeometry(T):new T.PlaneGeometry(q.screenW,q.screenH)),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(play.id==="wheel"){mesh.position.set(x,y+q.h,z+WHEEL_CENTER_Z+.006);}else if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+(q.faceZ??(play.id==="darts"?.60:.55)));this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);const diameter=q.screenW*54/440;this.piece(g,"cylinder",color,0,.025,0,diameter,.05,diameter);this.piece(g,"cylinder",color,0,.073,0,diameter*.45,.06,diameter*.45);return g;};const puck=new T.Group();pieces.add(puck);const diameter=q.screenW*24/440;this.piece(puck,"cylinder",0x202b3a,0,.014,0,diameter,.028,diameter);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
   this.arcadeSurface.camera=camera;if(play.id==="wheel"){this.arcadeSurface.texture.offset.y=-(play.state?.angle??WHEEL_IDLE_ANGLE)/(2*Math.PI);}else this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/play.canvas.width-.5)*q.screenW,y+q.h+.03,z+(a.y/play.canvas.height-.5)*q.screenH);});}
@@ -776,11 +826,12 @@ export class ThreeWorld{
    this.hand.visible=false;
   }
   if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
+  else if(arcade?.id==="pusher"){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(1.50,1.04/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+3.5,z+4.1];pose.target=[x,y+1.1,z];this.hand.visible=false;}
   else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+(arcade.id==="hockey"?1.15:arcade.id==="wheel"?1.02:.60))/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+(q.faceZ??.53)];this.hand.visible=false;}
   camera.position.set(...pose.position);
   // At very tight corners, hide the local body instead of putting the camera
   // inside its head. First person already uses separate hand models.
-  const local=this.entities.get("player")?.g;if(local&&["bowling","wheel"].includes(arcade?.id))local.visible=false;else if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
+  const local=this.entities.get("player")?.g;if(local&&["bowling","wheel","pusher"].includes(arcade?.id))local.visible=false;else if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
   camera.lookAt(...pose.target);
   if(mode==="first"){
    // Retract the actual hand geometry toward the eye when it would enter a
@@ -815,7 +866,7 @@ export class ThreeWorld{
   const wet=outdoor&&/rain|storm|snow/i.test(weather?.condition??"");this.rain.visible=wet;if(wet){for(let i=0;i<300;i++){const j=i*3;this.weatherPositions[j]=px+((i*17.31)%18)-9;this.weatherPositions[j+1]=py+((i*.73-time*5)%8+8)%8;this.weatherPositions[j+2]=pz+((i*31.43)%18)-9;}this.rain.geometry.attributes.position.needsUpdate=true;}
   this.campfires.update(w,px,pz,time,(x,z)=>this.height(w,x,z),quality);
   const lanterns=(w.objects??[]).filter(o=>o.type==="mine-lantern"&&!o.collected).map(o=>({o,d:Math.hypot(px-o.x-.5,pz-o.y-.5)})).filter(a=>a.d<15).sort((a,b)=>a.d-b.d);for(let i=0;i<this.mineLights.length;i++){const light=this.mineLights[i],o=lanterns[i]?.o;light.intensity=o?(w.deepMineFloor?9:6.0)+.25*Math.sin(time*5+i*3):0;light.color.set(w.deepMineFloor>=75?0xb998ff:0xffb957);light.distance=w.deepMineFloor?8:5.5;if(o){const x=o.x+.5,z=o.y+.5;light.position.set(x,this.height(w,x,z)+1.25,z);}}
-  this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);
+  this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);this.updatePusherVisuals(w,arcade);
   if(!arcade)this.renderDoorPortal(w,p,time,mode,r,camera,weather);
   this.renderer.render(this.scene,camera);
  }
