@@ -289,6 +289,13 @@ export class RpgAudio {
     // Muting only changes the bus, never tears down its loops.
     if(now<this.nextLocationScan)return;this.nextLocationScan=now+.4;
     const targets=this.scanLocation();this.locationTargets=targets;
+    const scene=this.listener?.scene;
+    if((scene?.arcade||scene?.lounge||/arcade|lounge|bowling|range/i.test(scene?.id??""))&&this.ambienceVolume&&now>(this.nextArcadeAmbient??0)){
+      this.nextArcadeAmbient=now+1.1+Math.random()*2.8;
+      const phrase=[60,64,67,72,76,79,84],n=phrase[Math.floor(Math.random()*phrase.length)];
+      this.note(this.ambienceBus,n,now+.01,.13,.022,"triangle",.01);
+      this.note(this.ambienceBus,n+7,now+.13,.17,.014,"sine",.012);
+    }
     for(const [kind,target] of Object.entries(targets)){const layer=this.ensureAmbientLayer(kind);if(layer){if(Math.abs(target-layer.target)>.005||layer.target===0){layer.gain.gain.setTargetAtTime(target,now,.32);layer.target=target;}layer.silentSince=null;}}
     for(const [kind,layer] of this.ambientLayers){if(targets[kind]>0)continue;if(layer.target!==0){layer.gain.gain.setTargetAtTime(0,now,.38);layer.target=0;}layer.silentSince??=now;if(now-layer.silentSince>12){try{layer.node.stop();}catch{}layer.node.disconnect();layer.filter?.disconnect();layer.gain.disconnect();this.ambientLayers.delete(kind);}}
   }
@@ -334,6 +341,17 @@ export class RpgAudio {
   // Available to future game screens as well as the home menu.
   playEffect(name) {
     if (this.hidden || this.context?.state !== "running" || this.effectsVolume === 0) return;
+    if(name.startsWith("arcade-")){
+      const at=this.context.currentTime+.005,kind=name.slice(7),tone=(n,i=0,d=.12,a=.09)=>this.note(this.effectsBus,n,at+i*.075,d,a,"triangle",.004);
+      if(kind==="clack"||kind==="cue"||kind==="rail"||kind==="dart"){this.woodNoise(at,.04,kind==="dart"?1800:3200,2,.22);this.woodThump(at,kind==="rail"?110:220,.07,.16);}
+      else if(kind==="roll"||kind==="pocket"){this.woodNoise(at,.24,kind==="roll"?360:750,1.1,.17);this.woodThump(at+.08,90,.15,.18);}
+      else if(kind==="coin"){tone(92);tone(96,1,.11,.05);}
+      else if(kind==="throw"){this.woodNoise(at,.10,2300,1.4,.12);}
+      else if(kind==="spin"){for(let i=0;i<8;i++)tone(64+i%3,i,.06,.045);}
+      else if(kind==="lose"){[67,61,55].forEach((n,i)=>tone(n,i));}
+      else if(kind==="start"||kind==="end"||kind==="score"){(kind==="score"?[79,84]:kind==="start"?[60,67,72]:[72,76,79,84]).forEach((n,i)=>tone(n,i,.18));}
+      else tone(76,0,.08,.06);return;
+    }
     if (name === "chop" || name === "tree-fall") {
       this.woodcut(name === "tree-fall");
       return;
