@@ -270,7 +270,7 @@ export class ThreeWorld{
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(t==="#"&&enclosedBuilding(w)&&!roomWall(roomCode(w,x,z))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
-   if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),room,t,xx,y,zz,hash))continue;
+   if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),w.arcade&&z>=20&&z<28&&t!=="#"?"bowlingLobby":room,t,xx,y,zz,hash))continue;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
     else if(rock||t==="R"){const f=buildingFrame({x,y:z,width:1,height:1,rotation:resourceRotation(w,x,z)}),add=rotatedAdder((...args)=>this.add(...args),f);drawNaturalRock(add,w.id,xx,y,zz,rock?.id??"stone",rock?.color); }
    else if(t==="#"){const authored=roomCode(w,x,z);if(roomWall(authored)&&!w.customMineFloor){drawRoomWall((...args)=>this.add(...args),authored,x,z,y);continue;}if(w.customMineFloor)continue;if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
@@ -286,6 +286,7 @@ export class ThreeWorld{
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w);
+  if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
@@ -606,15 +607,33 @@ export class ThreeWorld{
  // The continuous back-of-house corridor connects both side aisles.
  add(0x87705b,16.1,.016,21.7,29.2,.028,1.35);
  sign("STARLIGHT LANES",16.1,y+2.25,48.8,4.3,.35);
- for(let i=0;i<6;i++){const x=4+i*4.6;add(0x535060,x,.23,47.5,2.3,.45,.64);add(0xa45c63,x,.48,47.5,2.4,.12,.65);add(0xa45c63,x,.74,47.23,2.4,.42,.13);add(0x4a3d32,x+1.45,.28,47.5,.10,.56,.10);add(0xc2a17b,x+1.45,.58,47.5,.62,.10,.62);}
- // One connected check-in / snack counter, display cabinetry, taps and stools.
- add(0x614a3f,8,.45,49.5,9.1,.9,.87);add(0xc39b72,8,.94,49.5,9.22,.13,1.04);
- for(let i=0;i<17;i++)add(0x997455,3.8+i*.52,.43,49.96,.045,.76,.035);
- add(0x263441,5.3,1.15,49.5,.42,.30,.28);add(0x84a6b9,5.3,1.19,49.66,.35,.18,.025);add(0x53606d,6.1,1.02,49.5,.40,.10,.22);
- add(0x403c45,10.7,.92,48.0,3.7,1.7,.45);for(let j=0;j<3;j++){add(0xc09a72,10.7,.5+j*.49,48.27,3.65,.08,.35);for(let i=0;i<8;i++)shape("cylinder",[0xd98b65,0x76b9ab,0xe5c66d,0x9e88c7][(i+j)%4],9.2+i*.43,y+.69+j*.49,48.33,.13,.28,.13);}
- for(let j=0;j<3;j++){shape("cylinder",0xb3b6bd,10.3+j*.28,y+1.13,49.47,.06,.34,.06);add(0x394757,10.3+j*.28,1.30,49.57,.13,.06,.23);}
- for(let j=0;j<4;j++){const x=8.5+j*.92;shape("cylinder",0x75737d,x,y+.30,50.85,.10,.60,.10);shape("cylinder",0xb96a78,x,y+.63,50.85,.52,.12,.52);shape("cylinder",0x4a505b,x,y+.045,50.85,.45,.09,.45);}
- sign("CHECK IN · 1 COIN",5.5,y+1.72,49.47,2.7,.31);sign("SNACK BAR",10.5,y+1.72,49.47,2.7,.31);
+ // Independent round tables and four chairs in the raised lobby.
+ for(const o of w.objects.filter(o=>o.type==="bowling-seat"))this.loungeTable(o.x+.5,this.height(w,o.x+.5,o.y+.5),o.y+.5);
+ const cashier=w.objects.find(o=>o.type==="bowling-cashier");if(cashier){const cx=cashier.x+.5,cz=cashier.y+.5,cy=this.height(w,cx,cz);
+ this.add("box",0x6c5246,cx,cy+.39,cz,2.9,.78,.75);this.add("box",0xc9aa84,cx,cy+.82,cz,3.02,.11,.85);this.add("box",0x344352,cx+.5,cy+1.0,cz,.40,.30,.28);this.add("box",0x8cb2c6,cx+.5,cy+1.04,cz-.15,.33,.20,.025);
+ this.shopSign("BOWLING CHECK IN",cx,cy+1.48,cz-.42,2.4,.29,false,{r:2,toWorld:(a,b)=>[2*cx-a,2*(cz-.42)-b]});}
+ // Tread nosings mark each actual change of walking height; no fake floating stair meshes.
+ for(const [zz,h] of [[21,.12],[22,.24],[26,.24],[27,.12],[28,0]]){this.add("box",0x9b7958,17,h+.027,zz,32,.05,.065);this.add("box",0xe8d8b7,17,h+.053,zz,.15,.015,.09);}
+ const doorX=32.65,doorZ=24.5;this.shopSign("STARLIGHT LOUNGE",30.9,this.height(w,30.9,doorZ)+1.62,23.6,2.6,.29,false,{r:2,toWorld:(a,b)=>[61.8-a,47.2-b]});
+ }
+ loungeTable(x,y,z){
+ const add=(k,c,a,b,d,w,h,l,ry=0)=>this.add(k,c,x+a,y+b,z+d,w,h,l,ry);
+ add("cylinder",0x6c4b39,0,.31,0,.15,.62,.15);add("cylinder",0xc6a379,0,.65,0,1.0,.12,1.0);add("cylinder",0x543d36,0,.045,0,.55,.09,.55);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2,dx=Math.sin(a)*.87,dz=Math.cos(a)*.87;add("box",0x7b4547,dx,.39,dz,.42,.105,.42,a);add("box",0x7b4547,dx+Math.sin(a)*.19,.65,dz+Math.cos(a)*.19,.42,.47,.08,a);for(const sx of [-1,1])for(const sz of [-1,1]){const lx=sx*.145,lz=sz*.145;add("box",0x523b31,dx+lx*Math.cos(a)+lz*Math.sin(a),.17,dz-lx*Math.sin(a)+lz*Math.cos(a),.06,.34,.06);}}
+ add("cylinder",0xf3d5a0,.18,.74,.08,.12,.055,.12);add("cylinder",0x84aeb0,-.15,.79,-.08,.10,.17,.10);
+ }
+ buildLounge(w){
+ const y=this.height(w,9,3),add=(k,c,x,h,z,a,b,d,ry=0)=>this.add(k,c,x,y+h,z,a,b,d,ry);
+ const o=w.objects.find(o=>o.type==="bowling-bar"),x=o.x+.5,z=o.y+.5;
+ add("box",0x624137,x,.44,z,6.4,.88,.94);add("box",0xcda479,x,.91,z,6.55,.13,1.06);for(let i=0;i<12;i++)add("box",0x8b644b,x-3+i*.54,.44,z+.48,.06,.77,.035);
+ add("box",0x4e3a36,x,.91,1.22,6.4,1.74,.38);for(let j=0;j<3;j++){add("box",0xb38a60,x,.40+j*.52,1.47,6.45,.08,.42);for(let i=0;i<12;i++){add("cylinder",[0x76a8aa,0xc6a75f,0x9c7195,0xce7965][(i+j)%4],x-2.85+i*.51,.60+j*.52,1.55,.14,.29,.14);add("cylinder",0xf1d8b1,x-2.85+i*.51,.78+j*.52,1.55,.07,.08,.07);}}
+ for(let i=0;i<6;i++){const a=x-2.65+i*1.06;add("cylinder",0x61616a,a,.28,z+1.20,.12,.56,.12);add("cylinder",0x9a5358,a,.58,z+1.20,.49,.13,.49);add("cylinder",0x48494e,a,.05,z+1.20,.41,.10,.41);}
+ for(let i=0;i<3;i++){add("cylinder",0xbcc4c7,x+1.0+i*.31,1.12,z,.08,.32,.08);add("box",0x34434b,x+1.0+i*.31,1.29,z+.09,.13,.065,.22);}
+ this.shopSign("STARLIGHT LOUNGE",x,y+1.93,1.72,4.5,.34,false);
+ for(const t of w.objects.filter(o=>o.type==="bowling-seat"))this.loungeTable(t.x+.5,this.height(w,t.x+.5,t.y+.5),t.y+.5);
+ for(const [a,b] of [[4,4],[4,10],[9,11],[13,9],[17,3]]){add("box",0x7a6251,a,2.60,b,1.1,.13,.66);add("box",0xffd69b,a,2.51,b,.96,.06,.53);}
+ // Cue rack by the pool table.
+ add("box",0x4f372e,18.5,.9,9.5,.12,1.55,1.35);for(let j=0;j<6;j++)add("cylinder",0xc29b6c,18.36,.92,8.95+j*.22,.045,1.35,.045);
  }
  clearHallVisuals(){if(this.hallVisuals){for(const v of this.hallVisuals.lanes){v.monitor.texture.dispose();v.monitor.mesh.material.dispose();v.monitor.mesh.geometry.dispose();}this.hallVisuals.root.removeFromParent();this.hallVisuals=null;}}
  updateHallVisuals(w,time){
