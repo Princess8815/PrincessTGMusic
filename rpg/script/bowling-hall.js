@@ -51,7 +51,7 @@ export function bowlingDrop(g){const r=g.hallBowling;if(!r?.holding)return false
 export function bowlingThrow(g){
  const r=g.hallBowling;if(!r?.holding)return false;const p=g.player,t=g.scene.tileSize,x=p.x/t,z=p.y/t,c=laneX(r.lane);
  if(Math.abs(x-c)>.52||z>HALL.foul-.04||z<HALL.foul-1.65){g.notify("Walk up to your lane's foul line before releasing.");return true;}
- const s=r.s;s.position=clamp((c-x)/.00405,-100,100);s.power=clamp(r.vz/3.3,.28,1);s.angle=clamp(r.vx*.36,-.85,.85);s.hook=clamp(r.vx*.55,-1,1);launchBowling(s);s.ball.mass=(r.weight??12)*.45359237;s.ball.vz=clamp((3.7+r.vz*1.10)*Math.sqrt(12/(r.weight??12)),3.0,12);s.ball.vx=clamp(r.vx*.48,-.9,.9);s.ball.spin=s.hook*12;r.holding=false;r.returnAge=null;delete p.bowlingBall;p.weaponSheathed=r.oldSheath;g.audio.playEffect("interact");return true;
+ const s=r.s;s.position=clamp((c-x)/.00405,-100,100);s.power=clamp(r.vz/3.3,.28,1);s.angle=clamp(r.vx*.36,-.85,.85);s.hook=clamp(r.vx*.55,-1,1);launchBowling(s);s.ball.mass=(r.weight??12)*.45359237;s.ball.vz=clamp((3.7+r.vz*1.10)*Math.sqrt(12/(r.weight??12)),3.0,12);s.ball.vx=clamp(r.vx*.48,-.9,.9);s.ball.spin=s.hook*12;r.holding=false;r.returnAge=null;delete p.bowlingBall;p.weaponSheathed=r.oldSheath;g.audio.playEffect("arcade-roll");return true;
 }
 export function endHallBowling(g){const r=g.hallBowling;if(!r)return;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;r.scene.hallSession=null;g.hallBowling=null;}
 export function tickHallBowling(g,dt){
@@ -59,8 +59,8 @@ export function tickHallBowling(g,dt){
  const r=g.hallBowling;if(!r)return;if(g.scene!==r.scene||g.dying||g.sleeping||g.developer?.active){endHallBowling(g);return;}
  const p=g.player,t=g.scene.tileSize,dx=(p.x-r.lastX)/t/Math.max(.001,dt),dz=(p.y-r.lastY)/t/Math.max(.001,dt);r.lastX=p.x;r.lastY=p.y;
  if(r.holding&&dt>0){const a=Math.min(1,dt*9);r.vx+=(-dx-r.vx)*a;r.vz+=(Math.max(0,dz)-r.vz)*a;}
- const previous=r.s.phase;tickBowling(r.s,dt);if(previous!=="aim"&&r.s.phase==="aim")r.returnAge=0;advanceBallReturn(r,dt);g.scene.hallSession=r;
- if(r.s.phase==="done"){const score=r.s.score,tickets=Math.max(1,Math.floor(score/20));arcadeScore(g,"bowling",score,tickets);g.notify("Penny: "+score+" points! "+tickets+" tickets earned.");(g.scene.hallLastScores??={})[r.lane]=r.s;g.scene.hallSession=null;endHallBowling(g);return;}
+ const previous=r.s.phase;tickBowling(r.s,dt);if(previous==="settle"&&r.s.phase==="sweep")g.audio?.playEffect(r.s.lastPins>0?"arcade-pins":"arcade-lose");if(previous!=="aim"&&r.s.phase==="aim")r.returnAge=0;advanceBallReturn(r,dt);g.scene.hallSession=r;
+ if(r.s.phase==="done"){g.audio?.playEffect("arcade-end");const score=r.s.score,tickets=Math.max(1,Math.floor(score/20));arcadeScore(g,"bowling",score,tickets);g.notify("Penny: "+score+" points! "+tickets+" tickets earned.");(g.scene.hallLastScores??={})[r.lane]=r.s;g.scene.hallSession=null;endHallBowling(g);return;}
 
 }
 export function bowlingBar(g){
