@@ -304,7 +304,7 @@ export class VillageGame {
     const result=equipFromInventory(this.player.equipment,this.inventory,index,this.player.skills);
     if(!result.ok){this.equipmentFeedback(result.reason,true);return;}
     const previous=this.tools.currentType;this.equipmentHUD.selectedSlot=result.slot;
-    this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+"."+(result.removedOffhand?" Unequipped "+result.removedOffhand+".":""));
+    if(result.removedWeapon)this.combat.cancelBowDraw();this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+"."+([result.removedOffhand,result.removedWeapon].filter(Boolean).map(name=>" Unequipped "+name+".").join("")));
   }
   unequipGear(slot){
     if(!this.inventoryDialog.open||this.inventory.isBusy?.())return;
