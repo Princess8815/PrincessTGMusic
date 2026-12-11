@@ -9,7 +9,7 @@ import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
 import {liveTrains} from "./railway-service.js";
-import {drawRail,drawTrainInterior} from "./railway-models.js";
+import {drawRail,drawTrainInterior,drawStationInterior} from "./railway-models.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -299,6 +299,7 @@ export class ThreeWorld{
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w);
   if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
+  if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
   if(w.railCar)drawTrainInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
   else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
