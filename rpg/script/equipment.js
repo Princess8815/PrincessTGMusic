@@ -32,7 +32,7 @@ export class Equipment {
 }
 export function equipRestriction(item,skills){
  if((item.fishingLevel??1)>(skills.fishing?.level??1))return "Fishing level "+item.fishingLevel+" required.";
- if(isBow(item)&&(item.rangedLevel??1)>(skills.ranged?.level??1))return "Ranged level "+item.rangedLevel+" required.";
+ if((item.rangedLevel??1)>(skills.ranged?.level??1))return "Ranged level "+item.rangedLevel+" required.";
  if(!isBow(item)&&(item.attackLevel??1)>(skills.attack?.level??1))return "Attack level "+item.attackLevel+" required.";
  if((item.strengthLevel??1)>(skills.strength?.level??1))return "Strength level "+item.strengthLevel+" required.";
  if((item.defenseLevel??1)>(skills.defense?.level??1))return "Defense level "+item.defenseLevel+" required.";
