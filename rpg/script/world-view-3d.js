@@ -1,3 +1,4 @@
+import {paintWheel} from "./ticket-wheel.js";
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
@@ -318,6 +319,22 @@ export class ThreeWorld{
    else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
     const layout=arcadeStationLayout(g);
     if(g==="bowling"){this.buildArcadeLanes(o,y,p.arcadePlay?.id==="bowling");continue;}
+    if(g==="wheel"){
+     // Upright floor-standing mechanical prize wheel with a fixed top flapper.
+     box(0x243548,0,.10,0,1.65,.20,1.02);box(0x3b4e62,0,.32,-.13,.94,.35,.61);
+     for(const side of [-1,1]){box(0x344659,side*.64,1.03,-.12,.13,1.72,.34);box(0xcba05b,side*.64,.49,.09,.14,.07,.15);}
+     const diameter=layout.screenW,cy=y+layout.h;
+     this.add("cylinder",0x233447,x,cy,z+.13,diameter+.055,.20,diameter+.055,0,0,Math.PI/2);
+     this.add("cylinder",0xc49b55,x,cy,z+.235,diameter+.025,.035,diameter+.025,0,0,Math.PI/2);
+     const T=this.T,key="arcade-ticket-wheel-face";let material=this.signMaterials.get(key);
+     if(!material){const texture=new T.CanvasTexture(paintWheel(document.createElement("canvas")));texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
+     const face=new T.Mesh(this.geo.circle,material);face.scale.set(diameter,diameter,1);face.position.set(x,cy,z+layout.faceZ-.012);this.signRoot.add(face);
+     // Pointer protrudes in front of the face and does not rotate.
+     box(0x344659,0,layout.h+diameter/2+.12,.02,.24,.19,.45);
+     this.add("cone",0xf6cc72,x,cy+diameter/2+.025,z+layout.faceZ+.06,.15,.22,.10,0,Math.PI,0);
+     box(0x8b673e,0,.30,.38,.70,.18,.23);this.shopSign("TICKET WHEEL",x,y+.30,z+.51,1.15,.16,false);
+     continue;
+    }
     if(layout.table){const {w:a,d:b,h}=layout,base=h-.12,wide=["pool","hockey","foos"].includes(g);
      if(h>.2)for(const i of [-1,1])for(const j of [-1,1])box(0x34334c,i*a*.39,base/2,j*b*.38,.15,base,.15);
      box(0x574b73,0,h-.10,0,a,.20,b);box(g==="pool"||g==="foos"?0x36886f:g==="hockey"?0xc6e8ec:0xbc9566,0,h+.005,0,layout.screenW,.025,layout.screenH);
@@ -328,7 +345,7 @@ export class ThreeWorld{
      if(g==="skee"||g==="hoops"){box(0x35405c,0,h+.43,-b*.43,a,.75,.13);box(accent,0,h+.43,-b*.43+.08,a*.72,.46,.03);}
     }
     else if(g==="darts"){box(0x65493c,0,.83,0,.20,1.65,.22);box(0x503830,0,.08,0,1.05,.16,.65);box(0x583f35,0,1.35,.39,1.65,1.05,.22);for(const [size,col,depth] of [[.91,0x25262a,.52],[.82,0xe0cca3,.53],[.75,0x30302b,.54],[.52,0xceb98e,.55],[.16,0x328d70,.56],[.07,0xbc3947,.57]])this.add("ball",col,x,y+1.35,z+depth,size,size,.022);box(0xe1c8a0,0,.025,1.65,1.2,.03,.075);}
-    else {box(0x272940,0,.82,0,1.45,1.65,.95);box(accent,0,1.82,0,1.48,.30,1.0);box(0x0c1728,0,1.35,.49,1.16,.72,.06);box(0x526d9d,0,1.35,.53,1.05,.61,.025);box(accent,0,.84,.56,1.43,.12,.38);for(let j=-1;j<=1;j++)this.add("ball",accent,x+j*.25,y+.93,z+.67,.13,.13,.13);if(g==="wheel"||g==="lights")for(let i=0;i<12;i++){const a=i*Math.PI/6;this.add("ball",i%3?0x76d4de:0xfad46c,x+Math.cos(a)*.39,y+1.35+Math.sin(a)*.27,z+.56,.095,.095,.05);}}
+    else {box(0x272940,0,.82,0,1.45,1.65,.95);box(accent,0,1.82,0,1.48,.30,1.0);box(0x0c1728,0,1.35,.49,1.16,.72,.06);box(0x526d9d,0,1.35,.53,1.05,.61,.025);box(accent,0,.84,.56,1.43,.12,.38);for(let j=-1;j<=1;j++)this.add("ball",accent,x+j*.25,y+.93,z+.67,.13,.13,.13);if(g==="lights")for(let i=0;i<12;i++){const a=i*Math.PI/6;this.add("ball",i%3?0x76d4de:0xfad46c,x+Math.cos(a)*.39,y+1.35+Math.sin(a)*.27,z+.56,.095,.095,.05);}}
     if(layout.table){box(0x38425c,0,layout.h-.065,layout.d/2+.016,layout.w*.65,.13,.035);this.shopSign(o.label,x,y+layout.h-.065,z+layout.d/2+.048,Math.min(1.15,layout.w*.65),.105,false);}else this.shopSign(o.label,x,y+2.04,z+.56,1.40,.22,false);
    }
    else if(o.type==="lodestone"){this.add("cylinder",0x8395ae,x,y+.09,z,.8,.18,.8);this.add("rock",0x9589e1,x,y+.65,z,.48,1.03,.48);}
@@ -699,8 +716,8 @@ export class ThreeWorld{
   if(!play){this.clearArcadeSurface();return;}
   if(play.id==="bowling"){this.updateBowlingWorld(play,w,camera);return;}
   const T=this.T,q=arcadeStationLayout(play.id),o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
-  if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh(new T.PlaneGeometry(q.screenW,q.screenH),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+(play.id==="darts"?.60:.55));this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);const diameter=q.screenW*54/440;this.piece(g,"cylinder",color,0,.025,0,diameter,.05,diameter);this.piece(g,"cylinder",color,0,.073,0,diameter*.45,.06,diameter*.45);return g;};const puck=new T.Group();pieces.add(puck);const diameter=q.screenW*24/440;this.piece(puck,"cylinder",0x202b3a,0,.014,0,diameter,.028,diameter);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
-  this.arcadeSurface.camera=camera;this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/play.canvas.width-.5)*q.screenW,y+q.h+.03,z+(a.y/play.canvas.height-.5)*q.screenH);});}
+  if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh((play.id==="wheel"?new T.CircleGeometry(q.screenW/2,64):new T.PlaneGeometry(q.screenW,q.screenH)),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+(q.faceZ??(play.id==="darts"?.60:.55)));this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);const diameter=q.screenW*54/440;this.piece(g,"cylinder",color,0,.025,0,diameter,.05,diameter);this.piece(g,"cylinder",color,0,.073,0,diameter*.45,.06,diameter*.45);return g;};const puck=new T.Group();pieces.add(puck);const diameter=q.screenW*24/440;this.piece(puck,"cylinder",0x202b3a,0,.014,0,diameter,.028,diameter);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
+  this.arcadeSurface.camera=camera;if(play.id==="wheel"){this.arcadeSurface.mesh.rotation.z=-(play.state?.angle??0);}else this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/play.canvas.width-.5)*q.screenW,y+q.h+.03,z+(a.y/play.canvas.height-.5)*q.screenH);});}
  }
  arcadePointer(clientX,clientY){const s=this.arcadeSurface;if(!s?.mesh)return null;const rect=this.dom.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new this.T.Raycaster();ray.setFromCamera(new this.T.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),s.camera);const hit=ray.intersectObject(s.mesh,false)[0];return hit?.uv?{x:hit.uv.x,y:1-hit.uv.y}:null;}
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
@@ -744,11 +761,11 @@ export class ThreeWorld{
    this.hand.visible=false;
   }
   if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
-  else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+(arcade.id==="hockey"?1.15:.60))/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+.53];this.hand.visible=false;}
+  else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+(arcade.id==="hockey"?1.15:.60))/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+(q.faceZ??.53)];this.hand.visible=false;}
   camera.position.set(...pose.position);
   // At very tight corners, hide the local body instead of putting the camera
   // inside its head. First person already uses separate hand models.
-  const local=this.entities.get("player")?.g;if(local&&arcade?.id==="bowling")local.visible=false;else if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
+  const local=this.entities.get("player")?.g;if(local&&["bowling","wheel"].includes(arcade?.id))local.visible=false;else if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
   camera.lookAt(...pose.target);
   if(mode==="first"){
    // Retract the actual hand geometry toward the eye when it would enter a
