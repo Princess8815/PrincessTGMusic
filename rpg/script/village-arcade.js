@@ -1,3 +1,4 @@
+import {ARCADE_PACKS,EXTRA_PRIZES,registerRangePrizes,packContents} from "./arcade-range-prizes.js";
 import {machineFor,buyPusherDrop,registerPusherPrizes,claimPusherPrizes} from "./coin-pusher.js";
 import {paintWheel,startWheel,tickWheel,WHEEL_IDLE_ANGLE,wheelSpeed} from "./ticket-wheel.js";
 import {HOCKEY_WIDTH,HOCKEY_HEIGHT,HOCKEY_GOAL,HOCKEY_RAIL,resetHockey,tickHockey} from "./air-hockey.js";
@@ -38,17 +39,18 @@ export function arcadePrizes(g){
  const root=g.featureState??={},all=root.arcade??={};
  if(claimPusherPrizes(g))void g.saves?.save();
  if(all.pending&&g.inventory.add(ARCADE_TICKET,all.pending)){all.pending=0;void g.saves?.save();}
- const d=document.createElement("dialog");d.style.cssText="padding:20px;max-width:520px;width:90%;background:#17243d;color:#fff;border:2px solid #eac66c;border-radius:15px";
+ const d=document.createElement("dialog");d.style.cssText="padding:20px;max-width:520px;width:90%;max-height:85vh;overflow-y:auto;background:#17243d;color:#fff;border:2px solid #eac66c;border-radius:15px";
  const title=document.createElement("h2");title.textContent="Starlight Prize Counter";d.append(title);
  const info=document.createElement("p");d.append(info);
  const list=document.createElement("div");d.append(list);
  const refresh=()=>{info.textContent=g.inventory.count(ARCADE_TICKET)+" tickets"+(all.pending?" · "+all.pending+" waiting for space":"");list.replaceChildren();const pendingPlush=Object.values(all.plushPending??{}).reduce((a,b)=>a+b,0);if(pendingPlush){const p=document.createElement("p");p.textContent=pendingPlush+" plush prizes waiting for inventory space.";list.append(p);}
- for(const [id,cost] of [["arcade_plush",25],["arcade_trophy",100],["arcade_crown",250],["arcade_pearl",500]]){const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:8px 0";b.textContent=g.world.items[id].name+" · "+cost+" tickets";b.onclick=()=>{if(g.inventory.exchange([{id:ARCADE_TICKET,quantity:cost}],[{id,quantity:1}])){g.notify("Prize redeemed!");void g.saves?.save();refresh();}else g.notify("Not enough tickets or inventory space.");};list.append(b);}
+ for(const [id,cost] of [["arcade_plush",25],["arcade_trophy",100],["arcade_crown",250],["arcade_pearl",500],...EXTRA_PRIZES]){const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:8px 0";b.textContent=g.world.items[id].name+" · "+cost+" tickets";b.onclick=()=>{if(g.inventory.exchange([{id:ARCADE_TICKET,quantity:cost}],[{id,quantity:1}])){g.notify("Prize redeemed!");void g.saves?.save();refresh();}else g.notify("Not enough tickets or inventory space.");};list.append(b);}
+ for(const pack of ARCADE_PACKS){const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:8px 0";b.textContent=pack.name+" ("+pack.min+"–"+pack.max+") · "+pack.cost+" tickets";b.onclick=()=>{const outputs=packContents(pack,g.world.items);if(!outputs.length){g.notify("Pack unavailable.");return;}if(g.inventory.exchange([{id:ARCADE_TICKET,quantity:pack.cost}],outputs)){g.notify("Received "+outputs.map(q=>q.quantity+" "+g.world.items[q.id].name).join(", "));void g.saves?.save();refresh();}else g.notify("Not enough tickets or inventory space.");};list.append(b);}
  for(const [id,[name]] of Object.entries(ARCADE_GAMES)){const p=document.createElement("p");p.textContent=name+" best: "+(all[id]?.best??0);list.append(p);}
  const a=document.createElement("p");a.textContent="Archery best: "+(g.featureState?.archeryRange?.best??0);list.append(a);};
  const close=document.createElement("button");close.textContent="Close";close.onclick=()=>d.close();d.append(close);d.addEventListener("close",()=>d.remove());g.clearKeys();document.body.append(d);refresh();d.showModal();
 }
-export function registerArcadePrizes(items){registerPusherPrizes(items);for(const [id,name,icon] of [["arcade_plush","Axolotl Arcade Plush","🧸"],["arcade_trophy","Starlight Arcade Trophy","🏆"],["arcade_crown","Arcade Champion Crown","👑"],["arcade_pearl","Legendary Arcade Pearl","🔮"]])items[id]={name,icon,category:"Misc",maxStack:1,stackLimit:1,description:"A prize from the village arcade.",...(id==="arcade_plush"?{iconAsset:"assets/arcade/arcade_plush.svg"}:{})};}
+export function registerArcadePrizes(items){registerPusherPrizes(items);registerRangePrizes(items);for(const [id,name,icon] of [["arcade_plush","Axolotl Arcade Plush","🧸"],["arcade_trophy","Starlight Arcade Trophy","🏆"],["arcade_crown","Arcade Champion Crown","👑"],["arcade_pearl","Legendary Arcade Pearl","🔮"]])items[id]={name,icon,category:"Misc",maxStack:1,stackLimit:1,description:"A prize from the village arcade.",...(id==="arcade_plush"?{iconAsset:"assets/arcade/arcade_plush.svg"}:{})};}
 export function openArcade(g,id,station){
  if(g.arcadeRun||g.rangeRun||!ARCADE_GAMES[id]||!station)return;
  if(id==="bowling"){openBowling(g,station,arcadeScore);return;}
