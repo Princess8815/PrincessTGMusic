@@ -1,3 +1,4 @@
+import {openBowling} from "./arcade-bowling.js";
 // Village arcade: isolated cabinet controls, finite paid rounds and shared tickets.
 export const ARCADE_GAMES={
  skee:["Skee Ball","Aim and roll nine balls into the scoring rings.",100],
@@ -40,6 +41,7 @@ export function arcadePrizes(g){
 export function registerArcadePrizes(items){for(const [id,name,icon] of [["arcade_plush","Axolotl Arcade Plush","🧸"],["arcade_trophy","Starlight Arcade Trophy","🏆"],["arcade_crown","Arcade Champion Crown","👑"],["arcade_pearl","Legendary Arcade Pearl","🔮"]])items[id]={name,icon,category:"Misc",maxStack:1,stackLimit:1,description:"A prize from the village arcade."};}
 export function openArcade(g,id,station){
  if(g.arcadeRun||g.rangeRun||!ARCADE_GAMES[id]||!station)return;
+ if(id==="bowling"){openBowling(g,station,arcadeScore);return;}
  if(!g.renderer.view?.shown){g.notify("Switch to a 3D camera to play this arcade station.");return;}
  if(g.inventory.capacityFor(ARCADE_TICKET)<1){g.notify("Free space at the bank deposit chest first.");return;}
  if(g.inventory.count("coin")<1){g.notify("You need one Village Coin.");return;}
