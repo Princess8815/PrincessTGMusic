@@ -27,6 +27,7 @@ const buildingId=b=>b.assetId??"building:"+ (b.id??[b.type,b.x,b.y].join(":"));
 const objectId=o=>o.assetId??"object:"+ (o.id??[o.type,o.x,o.y].join(":"));
 const portalId=p=>p.assetId??"portal:"+p.target+":"+p.x+":"+p.y;
 export const BUILDING_PRESETS=[
+ {id:"archery-range",name:"Archery Range",width:8,height:6,type:"archery-range"},
  {id:"cottage",name:"Cottage",width:3,height:3,type:"cottage"},
  {id:"small-house",name:"Small house",width:3,height:2,type:"farmhouse"},
  {id:"barn",name:"Barn",width:5,height:4,type:"barn"},
@@ -366,6 +367,11 @@ function applyLocalAsset(w,e){
  }else if(kind==="building"){
   const b=BUILDING_PRESETS.find(b=>b.id===id);if(!b)return false;
   const size=rotatedSize(b.width,b.height,rotation);w.buildings.push({assetId:"building:"+e.uid,id:"asset-"+e.uid,type:b.type,label:b.name,x,y,width:size.w,height:size.h,rotation});
+  if(id==="archery-range"){
+   const target="archery-range-"+e.uid,door=rotateTile(Math.floor(b.width/2),b.height,b.width,b.height,rotation),px=x+door.x,py=y+door.y;
+   w.interiors[target]={id:target,name:"Archery Range",width:10,height:10,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:10},(_,j)=>j===0?"##########":j===9?"#####D####":"#........#"),spawn:{x:5,y:8},portals:[{x:5,y:9,target:"outside",label:"Leave Archery Range"}],objects:[{id:"range-master",type:"npc",name:"Range Master",x:3,y:7,homeX:3,homeY:7,skin:"#8fc8bf",gills:"#e4a870",facing:"down"},{id:"range-deposit",type:"range-deposit",label:"Bank Deposit Chest",x:7,y:7}],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},regions:[{name:"Archery Range",startY:0,endY:10}]};
+   w.portals.push({x:px,y:py,target,label:"Enter Archery Range",devBuilding:"building:"+e.uid});w.returnPoints[target]={x:px,y:py};
+  }
  }else if(kind==="mine"){
   const m=MINE_PRESETS.find(m=>m.id===id);if(!m)return false;
   if(m.shaft){
