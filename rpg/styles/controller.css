@@ -121,7 +121,7 @@ body.touch-rpg .game-screen .game-hud #rpg-game-actions button{min-height:44px}
  overflow:auto;scrollbar-gutter:stable;scroll-padding-top:80px;background:#173a3e;
 }
 .rpg-tabbed-menu .rpg-menu-tabs{
- display:grid;grid-template-columns:34px repeat(9,minmax(0,1fr)) 34px;
+ display:grid;grid-template-columns:34px repeat(10,minmax(0,1fr)) 34px;
  position:sticky;top:0;margin:0 -4px 14px;padding:10px 4px;gap:4px;
  border-radius:0;border:0;border-bottom:1px solid #72968b;align-items:stretch;
 }
@@ -150,7 +150,7 @@ body.touch-rpg .game-screen .game-hud #rpg-game-actions button{min-height:44px}
 .bank-slot[data-empty-slot=true],.trade-tile[data-empty-slot=true]{cursor:default;opacity:.55}
 .rpg-controller-active :is(.bank-slot,.trade-tile)[data-empty-slot=true].rpg-pad-focus{opacity:1}
 @media(max-width:750px){
- .rpg-tabbed-menu .rpg-menu-tabs{grid-template-columns:repeat(9,minmax(0,1fr));gap:2px}
+ .rpg-tabbed-menu .rpg-menu-tabs{grid-template-columns:repeat(10,minmax(0,1fr));gap:2px}
  .rpg-tabbed-menu .rpg-menu-tabs button{font-size:clamp(.53rem,1.35vw,.72rem);min-height:36px;padding:4px 1px}
  .rpg-settings-screen .rpg-option-tabs{gap:3px}.rpg-option-tabs button{font-size:.7rem;padding:4px}
  .game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]),body.touch-rpg .game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]){padding:12px;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(36px,auto);align-content:start}
