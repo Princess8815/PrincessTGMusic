@@ -60,7 +60,7 @@ export class GamepadControls{
  releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}if(this.game.life)this.game.life.netPad={x:0,y:0};}
  poll(now){requestAnimationFrame(t=>this.poll(t));const dt=Math.min(.05,Math.max(0,(now-this.last)/1000));this.last=now;const pad=this.detect();
   if(!pad){if(this.index!==null)this.disconnect();return;}
-  if(this.index!==pad.index){this.index=pad.index;this.previous=[];this.neutral=false;}
+  if(this.index!==pad.index){this.index=pad.index;this.previous=[];this.neutral=true;if(!this.game.active&&!activeDialog()){this.activate(pad);this.scope=document.querySelector(".home");this.setFocus(document.getElementById("play-button"));}}
   const down=pad.buttons.map((b,i)=>i===BUTTON.lt||i===BUTTON.rt?(this.previous[i]?b.value>.30:b.value>.70):!!b.pressed||b.value>.55),edge=i=>down[i]&&!this.previous[i],lx=pad.axes[0]??0,ly=pad.axes[1]??0,rx=pad.axes[2]??0,ry=pad.axes[3]??0;
   const [x,y]=stickVector(lx,ly),[cx,cy]=stickVector(rx,ry,.18);const dpadX=Number(!!down[15])-Number(!!down[14]),dpadY=Number(!!down[13])-Number(!!down[12]);
   if(document.hidden||!document.hasFocus()){this.suspend();this.previous=down;return;}
@@ -130,7 +130,7 @@ export class GamepadControls{
  focusFirst(root,force=false){const candidates=this.candidates(root);if(!candidates.length){this.clearFocus();return;}
   if(!force&&candidates.includes(this.focus)&&!(this.contextKey&&!this.contextRoot(root))){if(document.activeElement!==this.focus)this.focus.focus({preventScroll:true});return;}
   const hasContext=this.contextRoot(root);if(!hasContext&&this.contextKey){this.focusKey=this.contextKey;this.contextKey=null;}const remembered=!force&&!hasContext&&this.findIdentity(candidates,this.focusKey);if(remembered){this.setFocus(remembered,false);return;}if(hasContext&&!this.contextKey)this.contextKey=this.focusKey;
-  const focused=document.activeElement,content=candidates.filter(e=>!e.closest(".rpg-menu-tabs")),preferred=content.find(e=>e.matches("[data-rpg-camera][aria-pressed=true],.rpg-map-tabs [aria-pressed=true]"));const first=hasContext?candidates[0]:force?content.find(e=>!e.matches(slots))??candidates[0]:content.find(e=>e.matches(".inventory-slot.selected"))??content.find(e=>e.matches(slots))??preferred??content.find(e=>!e.id.startsWith("close-")&&!e.id.endsWith("-close")&&!e.matches("[data-close]"))??(candidates.includes(focused)?focused:candidates[0]);this.setFocus(first);
+  const focused=document.activeElement,content=candidates.filter(e=>!e.closest(".rpg-menu-tabs")),preferred=content.find(e=>e.matches("[data-rpg-camera][aria-pressed=true],.rpg-map-tabs [aria-pressed=true]"));const first=hasContext?candidates[0]:root.matches(".home")&&candidates.some(e=>e.id==="play-button")?candidates.find(e=>e.id==="play-button"):force?content.find(e=>!e.matches(slots))??candidates[0]:content.find(e=>e.matches(".inventory-slot.selected"))??content.find(e=>e.matches(slots))??preferred??content.find(e=>!e.id.startsWith("close-")&&!e.id.endsWith("-close")&&!e.matches("[data-close]"))??(candidates.includes(focused)?focused:candidates[0]);this.setFocus(first);
  }
  setFocus(e,scroll=true){if(!e||!visible(e))return;this.focus?.classList.remove("rpg-pad-focus");this.cursor=null;this.cursorEl.hidden=true;this.focus=e;this.focusKey=this.focusIdentity(e);e.classList.add("rpg-pad-focus");if(scroll)e.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});e.focus({preventScroll:true});}
  navigate(root,dx,dy){const e=this.focus;if(!e)return this.focusFirst(root);
