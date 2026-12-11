@@ -354,7 +354,7 @@ service cloud.firestore {
           && s.stats is map && s.skills is map
           && s.skills.keys().hasOnly(['attack','strength','defense','ranged','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])
           && validPrivateInventory(s.inventory)
-          && boundedMap(s.equipment,13)
+          && boundedMap(s.equipment,16)
           && s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod']
           && validPrivateBank(s.get('bank',{'capacity':100,'stacks':{}}))
           && validPrivateQuest(s.get('fisherQuest',{'stage':0,'kills':0}))
@@ -406,7 +406,7 @@ service cloud.firestore {
           && (!changed.hasAny(['stats']) || s.stats is map)
           && (!changed.hasAny(['skills']) || (s.skills is map && s.skills.keys().hasOnly(['attack','strength','defense','ranged','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])))
           && (!changed.hasAny(['inventory']) || validPrivateInventory(s.inventory))
-          && (!changed.hasAny(['equipment']) || boundedMap(s.equipment,13))
+          && (!changed.hasAny(['equipment']) || boundedMap(s.equipment,16))
           && (!changed.hasAny(['activeTool']) || s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod'])
           && (!changed.hasAny(['bank']) || validPrivateBank(s.get('bank',{'capacity':100,'stacks':{}})))
           && (!changed.hasAny(['fisherQuest']) || validPrivateQuest(s.get('fisherQuest',{'stage':0,'kills':0})))
