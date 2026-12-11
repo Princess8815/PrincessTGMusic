@@ -1,4 +1,4 @@
-import {createBowling,tickBowling,launchBowling,bowlingScoreboard} from "./arcade-bowling.js";
+import {createBowling,tickBowling,launchBowling} from "./arcade-bowling.js";
 import {arcadeScore} from "./village-arcade.js";
 // Rotate the original hall 180 degrees around its center. All world and physics coordinates use this frame.
 export const HALL={count:12,first:3.1,spacing:2.35,foul:30.5,scale:1,playerLane:5};
@@ -6,19 +6,25 @@ export const hallX=x=>34-x,hallZ=z=>74-z;
 export const laneX=i=>hallX(HALL.first+i*HALL.spacing);
 export function hallObjects(){
  const objects=[{id:"bowling-hall",type:"bowling-hall",x:15,y:36,label:"Starlight Lanes"},
- {id:"bowling-cashier",type:"bowling-cashier",x:5,y:49,label:"Bowling Cashier"},
- {id:"bowling-cashier-npc",type:"npc",name:"Penny",x:5,y:47.8,homeX:5,homeY:47.8,skin:"#eac4a9",gills:"#cc8f78",facing:"down"}];
+ {id:"bowling-cashier",type:"bowling-cashier",x:6.5,y:50.8,label:"Bowling Cashier"},
+ {id:"bowling-cashier-npc",type:"npc",name:"Penny",x:6.5,y:51.9,homeX:6.5,homeY:51.9,skin:"#eac4a9",gills:"#cc8f78",facing:"up"}];
  for(let i=0;i<HALL.count;i++){const x=HALL.first+i*HALL.spacing;objects.push({id:"bowling-rack-"+i,type:"bowling-rack",lane:i,label:"Lane "+(i+1)+" Ball Return",x:x+.65-.5,y:45.1});if([1,3,7,9,11].includes(i))objects.push({id:"bowler-"+i,type:"npc",name:["","Bubbles","","Coral","","","","Finley","","Pebble","","Splash"][i],x:x-.5,y:44.2,homeX:x-.5,homeY:44.2,skin:["#f2b0ce","#a6d7f3","#c8dfa7"][i%3],gills:"#d088ae",facing:"up"});}
  for(let i=0;i<5;i++)objects.push({id:"bowling-seat-"+i,type:"bowling-seat",x:12.5+i*4.0,y:49,label:"Bowling Table"});
  return objects.map(o=>({...o,x:hallX(o.x+.5)-.5,y:hallZ(o.y+.5)-.5,...(o.homeX!=null?{homeX:hallX(o.homeX+.5)-.5,homeY:hallZ(o.homeY+.5)-.5}:{}),...(o.facing?{facing:o.facing==="up"?"down":"up"}:{})}));
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function bowlingCheckIn(g){
- if(g.hallBowling){g.notify("Your game is on lane "+(g.hallBowling.lane+1)+". Return to the ball rack.");return;}
- if(g.inventory.capacityFor("range_ticket")<1){g.notify("Make room for tickets at the deposit chest.");return;}
- if(!g.inventory.exchange([{id:"coin",quantity:1}],[])){g.notify("Penny: Bowling costs 1 Village Coin.");return;}
- const lane=HALL.playerLane,s=createBowling(),p=g.player,hud=document.createElement("div");hud.style.cssText="position:fixed;top:4%;left:50%;transform:translateX(-50%);z-index:4990;background:#13273deb;color:white;border:1px solid #70a7bd;border-radius:8px;padding:8px 12px;text-align:center;pointer-events:none;font:13px system-ui";
- document.body.append(hud);g.hallBowling={scene:g.scene,lane,s,hud,holding:false,vx:0,vz:0,oldSheath:p.weaponSheathed,lastX:p.x,lastY:p.y};g.notify("Penny: Lane "+(lane+1)+" is yours! Pick up a ball at the return.");void g.saves?.save();
+ if(document.querySelector("dialog[open]"))return;
+ const scene=g.scene,d=document.createElement("dialog");d.id="bowling-reception-dialog";d.style.cssText="width:min(360px,90vw);padding:22px;background:#182b3a;color:#f5f1e7;border:1px solid #bfa36f;border-radius:12px";
+ const title=document.createElement("h2"),desc=document.createElement("p"),actions=document.createElement("div");actions.style.cssText="display:grid;gap:8px";d.append(title,desc,actions);
+ const button=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.style.cssText="padding:12px;width:100%";b.onclick=fn;actions.append(b);return b;};
+ const close=()=>d.close();
+ const screen=(heading,message)=>{title.textContent=heading;desc.textContent=message;actions.replaceChildren();};
+ const assign=()=>{const lane=HALL.playerLane;screen("Lane "+(lane+1),"Penny: You're assigned lane "+(lane+1)+". One game costs 1 Village Coin. Pick up a ball at your lane's return.");
+ const ok=button("OK",()=>{if(g.scene!==scene||g.hallBowling){close();return;}if(g.inventory.capacityFor("range_ticket")<1){desc.textContent="Make room for arcade tickets at the deposit chest.";return;}if(!g.inventory.exchange([{id:"coin",quantity:1}],[])){desc.textContent="You need 1 Village Coin to bowl.";return;}
+ const s=createBowling(),p=g.player;g.hallBowling={scene,lane,s,holding:false,vx:0,vz:0,oldSheath:true,lastX:p.x,lastY:p.y};scene.hallSession=g.hallBowling;delete (scene.hallLastScores??={})[lane];close();g.notify("Penny: Lane "+(lane+1)+" is ready. Pick up a ball at the return.");void g.saves?.save();});button("Back",home);ok.focus();};
+ const home=()=>{screen("Starlight Lanes Reception",g.hallBowling?"Your lane is "+(g.hallBowling.lane+1)+".":"Penny: Welcome! What would you like to do?");if(g.hallBowling){button("Return to lane "+(g.hallBowling.lane+1),close).focus();}else button("Bowling · 1 Village Coin",assign).focus();button("Close",close);};
+ d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus({preventScroll:true});});g.clearKeys();g.desktopMouse?.release();document.body.append(d);home();d.showModal();actions.querySelector("button")?.focus();
 }
 export function bowlingRack(g,o){
  const r=g.hallBowling;if(!r){g.notify("Check in at the bowling cashier first.");return;}
@@ -33,17 +39,15 @@ export function bowlingThrow(g){
  if(Math.abs(x-c)>.52||z>HALL.foul-.04||z<HALL.foul-1.65){g.notify("Walk up to your lane's foul line before releasing.");return true;}
  const s=r.s;s.position=clamp((c-x)/.00405,-100,100);s.power=clamp(r.vz/3.3,.28,1);s.angle=clamp(r.vx*.36,-.85,.85);s.hook=clamp(r.vx*.55,-1,1);launchBowling(s);s.ball.vz=clamp(3.7+r.vz*1.10,3.7,11);s.ball.vx=clamp(r.vx*.48,-.9,.9);s.ball.spin=s.hook*12;r.holding=false;delete p.bowlingBall;p.weaponSheathed=r.oldSheath;g.audio.playEffect("interact");return true;
 }
-export function endHallBowling(g){const r=g.hallBowling;if(!r)return;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;r.hud.remove();r.scene.hallSession=null;g.hallBowling=null;}
+export function endHallBowling(g){const r=g.hallBowling;if(!r)return;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;r.scene.hallSession=null;g.hallBowling=null;}
 export function tickHallBowling(g,dt){
  tickNpcBowlers(g.scene,dt,g);
  const r=g.hallBowling;if(!r)return;if(g.scene!==r.scene||g.dying||g.sleeping||g.developer?.active){endHallBowling(g);return;}
  const p=g.player,t=g.scene.tileSize,dx=(p.x-r.lastX)/t/Math.max(.001,dt),dz=(p.y-r.lastY)/t/Math.max(.001,dt);r.lastX=p.x;r.lastY=p.y;
  if(r.holding&&dt>0){const a=Math.min(1,dt*9);r.vx+=(-dx-r.vx)*a;r.vz+=(Math.max(0,dz)-r.vz)*a;}
  tickBowling(r.s,dt);g.scene.hallSession=r;
- if(r.s.phase==="done"){const score=r.s.score,tickets=Math.max(1,Math.floor(score/20));arcadeScore(g,"bowling",score,tickets);g.notify("Penny: "+score+" points! "+tickets+" tickets earned.");g.scene.hallSession=null;endHallBowling(g);return;}
- const f=bowlingScoreboard(r.s).map(q=>q.label+": "+(q.rolls||"·")+(q.total==null?"":" ("+q.total+")")).join("  |  ");
- const msg="LANE "+(r.lane+1)+" · Frame "+(Math.min(9,r.s.frame)+1)+" · Score "+r.s.score+"\n"+f+"\n"+(r.holding?"Walk forward to build speed · Sideways movement adds hook · RT / E bowl · B return":r.s.phase==="aim"?"Pick up your next ball at the lane return":"Ball rolling / pinsetter");
- if(r.hud.textContent!==msg){r.hud.style.whiteSpace="pre-line";r.hud.textContent=msg;}
+ if(r.s.phase==="done"){const score=r.s.score,tickets=Math.max(1,Math.floor(score/20));arcadeScore(g,"bowling",score,tickets);g.notify("Penny: "+score+" points! "+tickets+" tickets earned.");(g.scene.hallLastScores??={})[r.lane]=r.s;g.scene.hallSession=null;endHallBowling(g);return;}
+
 }
 export function bowlingBar(g){
  const menu=[["bowling_soda",2],["bowling_pretzel",3],["bowling_nachos",4]];
