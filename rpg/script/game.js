@@ -292,8 +292,8 @@ export class VillageGame {
   }
   paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(this.developer?.active)return;if(this.player?.mount){this.notify("Dismount to craft.");return;}if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
-  equipmentFeedback(text){
-    document.getElementById("equipment-feedback").textContent=text;this.notify(text);
+  equipmentFeedback(text,warning=false){
+    const el=document.getElementById("equipment-feedback");el.textContent=text;el.classList.toggle("equipment-warning",warning);this.notify(text,warning);
   }
   equipInspected(){
     if(!this.inventoryDialog.open||this.saves?.deathPending)return;
@@ -302,9 +302,9 @@ export class VillageGame {
   equipIndex(index){
     if(this.inventory.isBusy?.())return;
     const result=equipFromInventory(this.player.equipment,this.inventory,index,this.player.skills);
-    if(!result.ok){this.equipmentFeedback(result.reason);return;}
+    if(!result.ok){this.equipmentFeedback(result.reason,true);return;}
     const previous=this.tools.currentType;this.equipmentHUD.selectedSlot=result.slot;
-    this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+".");
+    this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+"."+(result.removedOffhand?" Unequipped "+result.removedOffhand+".":""));
   }
   unequipGear(slot){
     if(!this.inventoryDialog.open||this.inventory.isBusy?.())return;
