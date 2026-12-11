@@ -605,16 +605,16 @@ export class ThreeWorld{
   // Low pedestal, covered lift at the lane end, open mouth, twin receiving rails.
   add(0x222c37,rx,.12,rz,.40,.24,1.24);
   for(const side of [-1,1]){
-   add(0x444e5d,rx+side*.23,.25,rz-.35,.085,.50,.54);
+   add(0x444e5d,rx+side*.23,.36,rz-.35,.085,.72,.54);
    add(0x72808c,rx+side*.17,.43,rz+.25,.075,.075,.78);
    add(0x252f39,rx+side*.17,.27,rz+.25,.065,.25,.62);
   }
-  add(0x344453,rx,.50,rz-.36,.55,.16,.54);
-  add(0x526374,rx,.59,rz-.42,.50,.07,.38);
+  add(0x344453,rx,.73,rz-.36,.55,.12,.54);
+  add(0x526374,rx,.80,rz-.42,.50,.04,.38);
   add(0x171e26,rx,.27,rz-.63,.40,.48,.06);
   add(0x202a33,rx,.33,rz+.24,.33,.065,.73);
   add(0x394b59,rx,.43,rz+.64,.46,.10,.10);
-  add(0x76c9bd,rx,.555,rz-.12,.11,.04,.025);
+  add(0x76c9bd,rx,.73,rz-.08,.11,.04,.025);
   for(let j=0;j<5;j++)add(0x8596ad,x,2.61,z-2-j*3.6,1.58,.08,.17);
  }
  // The continuous back-of-house corridor connects both side aisles.
@@ -653,10 +653,10 @@ export class ThreeWorld{
  const T=this.T;if(this.hallVisuals?.world!==w){this.clearHallVisuals();const root=new T.Group();this.scene.add(root);const lanes=[];
  for(let i=0;i<HALL.count;i++){const pins=[];for(let j=0;j<10;j++){const g=new T.Group();root.add(g);this.piece(g,"ball",0xf9f3e7,0,.105,0,.122,.21,.122);this.piece(g,"cylinder",0xf9f3e7,0,.23,0,.075,.16,.075);this.piece(g,"ball",0xf9f3e7,0,.335,0,.095,.10,.095);for(const k of [0,.025])this.piece(g,"cylinder",0xb8434e,0,.26+k,0,.078,.015,.078);pins.push(g);}const ball=new T.Group();root.add(ball);const ballMesh=this.piece(ball,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");const returned=new T.Group();root.add(returned);const returnMesh=this.piece(returned,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");for(const [dx,dz] of [[-.024,.022],[.024,.022],[0,-.025]])this.piece(returned,"ball",0x151c25,dx,.103,dz,.020,.009,.020);const sweep=new T.Group();root.add(sweep);this.piece(sweep,"box",0x657282,0,0,0,1.78,.24,.11);this.piece(sweep,"box",0xe3b65a,0,.055,.065,1.74,.045,.025);const cv=document.createElement("canvas");cv.width=1024;cv.height=448;const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh(new T.PlaneGeometry(1.95,.85),new T.MeshBasicMaterial({map:texture,toneMapped:false}));mesh.position.set(laneX(i),this.height(w,laneX(i),HALL.foul)+2.13,HALL.foul+1.88);mesh.rotation.y=Math.PI;root.add(mesh);lanes.push({pins,ball,ballMesh,returned,returnMesh,sweep,monitor:{cv,texture,mesh,stamp:""}});}this.hallVisuals={world:w,root,lanes};}
  for(let i=0;i<HALL.count;i++){const v=this.hallVisuals.lanes[i],x=laneX(i),z=HALL.foul,y=this.height(w,x,z),s=w.hallSession?.lane===i?w.hallSession.s:w.hallNpcGames?.[i]?.s??w.hallLastScores?.[i];const idle=[];for(let r=0;r<4;r++)for(let j=0;j<=r;j++)idle.push({x:(j-r/2)*.3048,z:18.288+r*.3048*Math.sqrt(3)/2,tilt:0,angle:0});const pins=s?.pins??idle;
- const active=w.hallSession?.lane===i,stamp=JSON.stringify([active,s?.frame,s?.score,s?.frames,s?.phase,s?.done,active&&w.hallSession.holding]);if(v.monitor.stamp!==stamp){
+ const active=w.hallSession?.lane===i,stamp=JSON.stringify([active,s?.frame,s?.score,s?.frames,s?.phase,s?.done,active&&w.hallSession.holding,active&&w.hallSession.weight,active&&(w.hallSession.returnAge??0)>=RETURN_SECONDS]);if(v.monitor.stamp!==stamp){
  v.monitor.stamp=stamp;const ctx=v.monitor.cv.getContext("2d");const fill=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};const txt=(t,x,y,size,color,align="left")=>{ctx.fillStyle=color;ctx.font="bold "+size+"px system-ui";ctx.textAlign=align;ctx.fillText(String(t),x,y);};
  fill(0,0,1024,448,"#101e2d");fill(0,0,1024,108,active?"#18516b":"#284053");txt("LANE "+(i+1),28,70,50,"#ffffff");txt(s?"SCORE":"AVAILABLE",995,35,27,"#b9ddeb","right");if(s)txt(s.score,995,92,60,"#ffe199","right");
- if(s){const frames=bowlingScoreboard(s);for(let j=0;j<10;j++){const x=12+j*100,w=97,f=frames[j],current=j===s.frame&&!s.done;fill(x,120,w,45,current?"#2785a0":"#304b61");fill(x,168,w,81,"#20394d");fill(x,252,w,95,current?"#325e73":"#182c3e");txt(j+1,x+w/2,153,30,"#e5f3f7","center");txt(f.rolls||"·",x+w/2,222,34,"#ffffff","center");txt(f.total??"·",x+w/2,318,40,"#ffe199","center");}const message=s.done?"GAME COMPLETE":s.phase==="aim"?(active&&w.hallSession.holding?"READY TO BOWL":"PICK UP NEXT BALL"):s.phase==="roll"?"BALL ROLLING":s.phase==="settle"?"PINS SETTLING":"PINSETTER";txt(message,512,410,37,"#d4eff5","center");}
+ if(s){const frames=bowlingScoreboard(s);for(let j=0;j<10;j++){const x=12+j*100,w=97,f=frames[j],current=j===s.frame&&!s.done;fill(x,120,w,45,current?"#2785a0":"#304b61");fill(x,168,w,81,"#20394d");fill(x,252,w,95,current?"#325e73":"#182c3e");txt(j+1,x+w/2,153,30,"#e5f3f7","center");txt(f.rolls||"·",x+w/2,222,34,"#ffffff","center");txt(f.total??"·",x+w/2,318,40,"#ffe199","center");}const message=s.done?"GAME COMPLETE":s.phase==="aim"?(active?(w.hallSession.holding?"READY TO BOWL":!w.hallSession.weight?"SELECT BALL WEIGHT":(w.hallSession.returnAge??0)<RETURN_SECONDS?"BALL RETURNING":"PICK UP "+w.hallSession.weight+" LB BALL"):"PICK UP NEXT BALL"):s.phase==="roll"?"BALL ROLLING":s.phase==="settle"?"PINS SETTLING":"PINSETTER";txt(message,512,410,37,"#d4eff5","center");}
  else{txt("STARLIGHT LANES",512,225,54,"#d4eff5","center");txt("Check in at reception to play",512,314,34,"#ffe199","center");}v.monitor.texture.needsUpdate=true;}
 
  v.pins.forEach((g,j)=>{const p=pins[j];g.visible=!!p;if(p){g.position.set(x-p.x,y+.08,z+p.z);g.rotation.set(-Math.cos(p.angle||0)*(p.tilt||0)*1.45,0,Math.sin(p.angle||0)*(p.tilt||0)*1.45);}});
