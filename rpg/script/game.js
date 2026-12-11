@@ -687,7 +687,8 @@ export class VillageGame {
     else if(object?.type==="dirt"){if(object.id==="slime-burrow-dirt"&&this.fisherQuest.stage<3)this.prompt.hidden=true;else this.prompt.textContent="Loose dirt";}
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(this.railRide&&scene.railCar){this.prompt.textContent=this.railRide.arrived?"E · Leave train":this.railRide.seated?"E · Stand":"E · Sit near a seat";}
-    else if(nearbyStation(this)){this.prompt.textContent="E · Train departures";}
+    else if(scene.railStation){this.prompt.hidden=false;this.prompt.textContent=this.player.y/scene.tileSize<2.2?"E · Leave station":"E · Train departures";}
+    else if(nearbyStation(this)){this.prompt.hidden=false;this.prompt.textContent="E · Enter train station";}
     else if(object?.type==="arcade-station"){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=key+" · Play "+object.label;}
     else if(object)this.prompt.textContent="E · "+(["exchange-counter","city-bank","service","range-deposit","arcade-station","arcade-prizes","bowling-cashier","bowling-rack","bowling-bar"].includes(object.type)?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?(this.player.paidMembership?"Browse collectibles":"Members only · Collectibles"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="Equip a hatchet";
