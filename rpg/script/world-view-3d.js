@@ -614,7 +614,7 @@ export class ThreeWorld{
  this.add("box",0x6c5246,cx,cy+.39,cz,2.9,.78,.75);this.add("box",0xc9aa84,cx,cy+.82,cz,3.02,.11,.85);this.add("box",0x344352,cx+.5,cy+1.0,cz,.40,.30,.28);this.add("box",0x8cb2c6,cx+.5,cy+1.04,cz-.15,.33,.20,.025);
  this.shopSign("BOWLING CHECK IN",cx,cy+1.48,cz-.42,2.4,.29,false,{r:2,toWorld:(a,b)=>[2*cx-a,2*(cz-.42)-b]});}
  // Tread nosings mark each actual change of walking height; no fake floating stair meshes.
- for(const [zz,h] of [[21,.12],[22,.24],[26,.24],[27,.12],[28,0]]){this.add("box",0x9b7958,17,h+.027,zz,32,.05,.065);this.add("box",0xe8d8b7,17,h+.053,zz,.15,.015,.09);}
+ for(const [zz,h] of [[21,.12],[22,.24],[26,.24],[27,.12],[28,0]]){const high=zz<=22?h:h+.12;this.add("box",0x9b7958,17,high-.06,zz,32,.12,.065);this.add("box",0xe8d8b7,17,high+.025,zz,32,.015,.09);}
  const doorX=32.65,doorZ=24.5;this.shopSign("STARLIGHT LOUNGE",30.9,this.height(w,30.9,doorZ)+1.62,23.6,2.6,.29,false,{r:2,toWorld:(a,b)=>[61.8-a,47.2-b]});
  }
  loungeTable(x,y,z){
