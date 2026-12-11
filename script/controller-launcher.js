@@ -11,9 +11,9 @@ export function menuDirection(x,y,previous=""){
  return Math.abs(x)>Math.abs(y)?(x>0?"right":"left"):(y>0?"down":"up");
 }
 export function installControllerLauncher({canOpen=()=>!document.querySelector("#game-screen:not([hidden]),dialog[open]"),playCurrent=null}={}){
- if(window.__ptgControllerLauncher)return;
+ if(window.__ptgControllerLauncher){if(playCurrent)window.__ptgControllerLauncher({canOpen,playCurrent});return;}
  if(!navigator.getGamepads)return;
- window.__ptgControllerLauncher=true;
+ window.__ptgControllerLauncher=options=>{canOpen=options.canOpen;playCurrent=options.playCurrent;};
  let dialog=null,rows=[],selected=0,prior=[],stick="",repeatAt=0,armed=true,lastPad=null,previousFocus=null,frame=0;
  const pressed=(pad,i)=>Boolean(pad.buttons[i]?.pressed);
  function highlight(){
@@ -65,3 +65,6 @@ export function installControllerLauncher({canOpen=()=>!document.querySelector("
  }
  frame=requestAnimationFrame(poll);
 }
+
+// Direct module loading also covers standalone published pages.
+installControllerLauncher();
