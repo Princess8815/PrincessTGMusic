@@ -1,4 +1,4 @@
-import {HALL,laneX} from "./bowling-hall.js";
+import {HALL,laneX,hallX,hallZ} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING} from "./arcade-bowling.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
@@ -578,12 +578,14 @@ export class ThreeWorld{
  }
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
  buildBowlingCenter(w){
- const z=HALL.foul,y=this.height(w,16,z),add=(col,x,h,d,a,b,e)=>this.add("box",col,x,y+h,d,a,b,e);
+ const z=hallZ(HALL.foul),y=this.height(w,16,HALL.foul),frame={r:2,toWorld:(x,z)=>[hallX(x),hallZ(z)]};
+ const shape=(kind,col,x,y,z,a,b,d)=>this.add(kind,col,hallX(x),y,hallZ(z),a,b,d),add=(col,x,h,d,a,b,e)=>shape("box",col,x,y+h,d,a,b,e),sign=(label,x,y,z,a,b)=>this.shopSign(label,x,y,z,a,b,false,frame);
+ this.shopSign("STARLIGHT LANES · BOWLING",17,y+2.16,20.9,4.6,.38,false,{r:2,toWorld:(x,z)=>[x,z]});
  // Continuous maple approach, recessed gutters, spectator promenade and service aisle.
  add(0xc4a274,16.1,.028,45.0,28.8,.055,3.0);
  add(0x493f45,16.1,.022,47.0,29.0,.043,1.0);
  for(let i=0;i<HALL.count;i++){
-  const x=laneX(i),end=z-20.15,colors=[0xcda16a,0xd6ad73,0xe1bc83,0xd9b47c];
+  const x=HALL.first+i*HALL.spacing,end=z-20.15,colors=[0xcda16a,0xd6ad73,0xe1bc83,0xd9b47c];
   add(0x343a45,x,.018,z-10,1.65,.035,20.1);
   for(let j=0;j<39;j++)add(colors[j%4],x+(j-19)*1.054/39,.046,z-9.83,1.054/39-.0003,.062,19.9);
   for(const side of [-1,1]){add(0x37434d,x+side*.65,.023,z-9.9,.25,.045,20);add(0x8b969d,x+side*.82,.078,z-9.9,.07,.12,20);add(0x383a40,x+side*1.15,.032,z-9.9,.38,.055,20);}
@@ -592,37 +594,37 @@ export class ThreeWorld{
   add(0x282d37,x,.12,end,1.70,.24,.75);add(0x1c2231,x,1.17,end-.35,1.95,2.30,.19);
   for(const side of [-1,1])add(0x647181,x+side*.92,.89,z-18.65,.08,1.78,.09);
   add(0x475469,x,1.62,z-18.05,1.82,.57,.19);add(0xe2b75f,x,1.35,z-17.95,1.76,.045,.045);
-  add(0x1c2e43,x,2.18,z-18.25,1.6,.38,.15);this.shopSign("LANE "+(i+1),x,y+2.18,z-18.15,1.30,.28,false);
+  add(0x1c2e43,x,2.18,z-18.25,1.6,.38,.15);sign("LANE "+(i+1),x,y+2.18,z-18.15,1.30,.28);
   // Lane-specific overhead score monitors at the approach, above head height.
   add(0x293543,x,2.26,z-2.0,1.45,.48,.13);add(0x365e7a,x,2.26,z-1.925,1.32,.37,.035);
   
   const rx=x+.65,rz=45.6;add(0x30394a,rx,.23,rz,.45,.46,.84);add(0x68768a,rx,.46,rz,.48,.09,.88);
-  for(let j=0;j<3;j++)this.add("ball",[0x6357bb,0x3b9ba7,0xd16c92][(j+i)%3],rx,y+.57,rz-.27+j*.27,.216,.216,.216);
+  for(let j=0;j<3;j++)shape("ball",[0x6357bb,0x3b9ba7,0xd16c92][(j+i)%3],rx,y+.57,rz-.27+j*.27,.216,.216,.216);
   for(let j=0;j<5;j++)add(0x8596ad,x,2.61,z-2-j*3.6,1.58,.08,.17);
  }
  // The continuous back-of-house corridor connects both side aisles.
  add(0x87705b,16.1,.016,21.7,29.2,.028,1.35);
- this.shopSign("STARLIGHT LANES",16.1,y+2.25,48.8,4.3,.35,false);
+ sign("STARLIGHT LANES",16.1,y+2.25,48.8,4.3,.35);
  for(let i=0;i<6;i++){const x=4+i*4.6;add(0x535060,x,.23,47.5,2.3,.45,.64);add(0xa45c63,x,.48,47.5,2.4,.12,.65);add(0xa45c63,x,.74,47.23,2.4,.42,.13);add(0x4a3d32,x+1.45,.28,47.5,.10,.56,.10);add(0xc2a17b,x+1.45,.58,47.5,.62,.10,.62);}
  // One connected check-in / snack counter, display cabinetry, taps and stools.
  add(0x614a3f,8,.45,49.5,9.1,.9,.87);add(0xc39b72,8,.94,49.5,9.22,.13,1.04);
  for(let i=0;i<17;i++)add(0x997455,3.8+i*.52,.43,49.96,.045,.76,.035);
  add(0x263441,5.3,1.15,49.5,.42,.30,.28);add(0x84a6b9,5.3,1.19,49.66,.35,.18,.025);add(0x53606d,6.1,1.02,49.5,.40,.10,.22);
- add(0x403c45,10.7,.92,48.0,3.7,1.7,.45);for(let j=0;j<3;j++){add(0xc09a72,10.7,.5+j*.49,48.27,3.65,.08,.35);for(let i=0;i<8;i++)this.add("cylinder",[0xd98b65,0x76b9ab,0xe5c66d,0x9e88c7][(i+j)%4],9.2+i*.43,y+.69+j*.49,48.33,.13,.28,.13);}
- for(let j=0;j<3;j++){this.add("cylinder",0xb3b6bd,10.3+j*.28,y+1.13,49.47,.06,.34,.06);add(0x394757,10.3+j*.28,1.30,49.57,.13,.06,.23);}
- for(let j=0;j<4;j++){const x=8.5+j*.92;this.add("cylinder",0x75737d,x,y+.30,50.85,.10,.60,.10);this.add("cylinder",0xb96a78,x,y+.63,50.85,.52,.12,.52);this.add("cylinder",0x4a505b,x,y+.045,50.85,.45,.09,.45);}
- this.shopSign("CHECK IN · 1 COIN",5.5,y+1.72,49.47,2.7,.31,false);this.shopSign("SNACK BAR",10.5,y+1.72,49.47,2.7,.31,false);
+ add(0x403c45,10.7,.92,48.0,3.7,1.7,.45);for(let j=0;j<3;j++){add(0xc09a72,10.7,.5+j*.49,48.27,3.65,.08,.35);for(let i=0;i<8;i++)shape("cylinder",[0xd98b65,0x76b9ab,0xe5c66d,0x9e88c7][(i+j)%4],9.2+i*.43,y+.69+j*.49,48.33,.13,.28,.13);}
+ for(let j=0;j<3;j++){shape("cylinder",0xb3b6bd,10.3+j*.28,y+1.13,49.47,.06,.34,.06);add(0x394757,10.3+j*.28,1.30,49.57,.13,.06,.23);}
+ for(let j=0;j<4;j++){const x=8.5+j*.92;shape("cylinder",0x75737d,x,y+.30,50.85,.10,.60,.10);shape("cylinder",0xb96a78,x,y+.63,50.85,.52,.12,.52);shape("cylinder",0x4a505b,x,y+.045,50.85,.45,.09,.45);}
+ sign("CHECK IN · 1 COIN",5.5,y+1.72,49.47,2.7,.31);sign("SNACK BAR",10.5,y+1.72,49.47,2.7,.31);
  }
  clearHallVisuals(){if(this.hallVisuals){for(const v of this.hallVisuals.lanes){v.monitor.texture.dispose();v.monitor.mesh.material.dispose();v.monitor.mesh.geometry.dispose();}this.hallVisuals.root.removeFromParent();this.hallVisuals=null;}}
  updateHallVisuals(w,time){
  if(!w.arcade||!w.objects.some(o=>o.type==="bowling-hall")){this.clearHallVisuals();return;}
  const T=this.T;if(this.hallVisuals?.world!==w){this.clearHallVisuals();const root=new T.Group();this.scene.add(root);const lanes=[];
- for(let i=0;i<HALL.count;i++){const pins=[];for(let j=0;j<10;j++){const g=new T.Group();root.add(g);this.piece(g,"ball",0xf9f3e7,0,.105,0,.122,.21,.122);this.piece(g,"cylinder",0xf9f3e7,0,.23,0,.075,.16,.075);this.piece(g,"ball",0xf9f3e7,0,.335,0,.095,.10,.095);for(const k of [0,.025])this.piece(g,"cylinder",0xb8434e,0,.26+k,0,.078,.015,.078);pins.push(g);}const ball=new T.Group();root.add(ball);this.piece(ball,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");const sweep=new T.Group();root.add(sweep);this.piece(sweep,"box",0x657282,0,0,0,1.78,.24,.11);this.piece(sweep,"box",0xe3b65a,0,.055,.065,1.74,.045,.025);const cv=document.createElement("canvas");cv.width=512;cv.height=160;const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh(new T.PlaneGeometry(1.31,.36),new T.MeshBasicMaterial({map:texture,toneMapped:false}));mesh.position.set(laneX(i),this.height(w,laneX(i),HALL.foul)+2.26,HALL.foul-1.88);root.add(mesh);lanes.push({pins,ball,sweep,monitor:{cv,texture,mesh,stamp:""}});}this.hallVisuals={world:w,root,lanes};}
+ for(let i=0;i<HALL.count;i++){const pins=[];for(let j=0;j<10;j++){const g=new T.Group();root.add(g);this.piece(g,"ball",0xf9f3e7,0,.105,0,.122,.21,.122);this.piece(g,"cylinder",0xf9f3e7,0,.23,0,.075,.16,.075);this.piece(g,"ball",0xf9f3e7,0,.335,0,.095,.10,.095);for(const k of [0,.025])this.piece(g,"cylinder",0xb8434e,0,.26+k,0,.078,.015,.078);pins.push(g);}const ball=new T.Group();root.add(ball);this.piece(ball,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");const sweep=new T.Group();root.add(sweep);this.piece(sweep,"box",0x657282,0,0,0,1.78,.24,.11);this.piece(sweep,"box",0xe3b65a,0,.055,.065,1.74,.045,.025);const cv=document.createElement("canvas");cv.width=512;cv.height=160;const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh(new T.PlaneGeometry(1.31,.36),new T.MeshBasicMaterial({map:texture,toneMapped:false}));mesh.position.set(laneX(i),this.height(w,laneX(i),HALL.foul)+2.26,HALL.foul+1.88);mesh.rotation.y=Math.PI;root.add(mesh);lanes.push({pins,ball,sweep,monitor:{cv,texture,mesh,stamp:""}});}this.hallVisuals={world:w,root,lanes};}
  for(let i=0;i<HALL.count;i++){const v=this.hallVisuals.lanes[i],x=laneX(i),z=HALL.foul,y=this.height(w,x,z),s=w.hallSession?.lane===i?w.hallSession.s:w.hallNpcGames?.[i]?.s;const idle=[];for(let r=0;r<4;r++)for(let j=0;j<=r;j++)idle.push({x:(j-r/2)*.3048,z:18.288+r*.3048*Math.sqrt(3)/2,tilt:0,angle:0});const pins=s?.pins??idle;
  const stamp=s?JSON.stringify([s.frame,s.score,s.frames]):"idle";if(v.monitor.stamp!==stamp){v.monitor.stamp=stamp;const ctx=v.monitor.cv.getContext("2d");ctx.fillStyle="#102435";ctx.fillRect(0,0,512,160);ctx.fillStyle="#d9eaf2";ctx.font="bold 28px system-ui";ctx.fillText("LANE "+(i+1),14,36);ctx.fillStyle="#f7cf7e";ctx.fillText(s?"SCORE "+s.score:"AVAILABLE",270,36);for(let j=0;j<10;j++){const a=10+j*49;ctx.strokeStyle="#66829b";ctx.strokeRect(a,51,47,94);ctx.fillStyle="#c2d9e5";ctx.font="20px system-ui";ctx.fillText(String(j+1),a+8,75);ctx.fillStyle="#fff";ctx.font="bold 19px system-ui";ctx.fillText((s?.frames[j]??[]).map(n=>n===10?"X":n||"–").join(" "),a+3,115,44);}v.monitor.texture.needsUpdate=true;}
- v.pins.forEach((g,j)=>{const p=pins[j];g.visible=!!p;if(p){g.position.set(x+p.x,y+.08,z-p.z);g.rotation.set(Math.cos(p.angle||0)*(p.tilt||0)*1.45,0,-Math.sin(p.angle||0)*(p.tilt||0)*1.45);}});
- const b=s?.ball;v.ball.visible=!!b;if(b){v.ball.position.set(x+b.x,y+.185,z-b.z);v.ball.rotation.x=b.rotation??0;}
- v.sweep.visible=s?.phase==="sweep";v.sweep.position.set(x,y+.22,z-17.8-Math.min(1,s?.elapsed??0)*1.5);
+ v.pins.forEach((g,j)=>{const p=pins[j];g.visible=!!p;if(p){g.position.set(x-p.x,y+.08,z+p.z);g.rotation.set(-Math.cos(p.angle||0)*(p.tilt||0)*1.45,0,Math.sin(p.angle||0)*(p.tilt||0)*1.45);}});
+ const b=s?.ball;v.ball.visible=!!b;if(b){v.ball.position.set(x-b.x,y+.185,z+b.z);v.ball.rotation.x=-(b.rotation??0);}
+ v.sweep.visible=s?.phase==="sweep";v.sweep.position.set(x,y+.22,z+17.8+Math.min(1,s?.elapsed??0)*1.5);v.sweep.rotation.y=Math.PI;
  }
  }
  buildArcadeLanes(o,y,active=false){
@@ -733,7 +735,7 @@ export class ThreeWorld{
     tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));
    }
   }
-  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if(w.id==="outside"&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}
+  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if(w.id==="outside"&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.arcade){this.scene.fog.near=38;this.scene.fog.far=65;}
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=1.30-.63*depth;this.sun.intensity=.65-.36*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}
