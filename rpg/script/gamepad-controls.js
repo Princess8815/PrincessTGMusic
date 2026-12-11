@@ -13,7 +13,7 @@ export function settingsStep(controls,current,dy){
  if(!dy||index<0)return null;
  return controls[index+Math.sign(dy)]??null;
 }
-export const MENU_TABS=[["map-dialog","open-map","Map"],["inventory-dialog","open-inventory","Inventory"],["skills-dialog","open-skills","Skills"],["quest-dialog","quest-open","Quests"],["messages-dialog","open-messages","Messages"],["weather-dialog","weather-open","Forecast"],["service-dialog","open-production","Crafting"],["combat-settings-dialog","open-combat-settings","Combat"],["options-dialog","game-options","Options"]];
+export const MENU_TABS=[["map-dialog","open-map","Map"],["inventory-dialog","open-inventory","Inventory"],["skills-dialog","open-skills","Skills"],["quest-dialog","quest-open","Quests"],["achievements-dialog","open-achievements","Achievements"],["messages-dialog","open-messages","Messages"],["weather-dialog","weather-open","Forecast"],["service-dialog","open-production","Crafting"],["combat-settings-dialog","open-combat-settings","Combat"],["options-dialog","game-options","Options"]];
 export function nextMenuTab(id,direction){const i=MENU_TABS.findIndex(p=>p[0]===id);return MENU_TABS[((i<0?0:i+direction)+MENU_TABS.length)%MENU_TABS.length][0];}
 const panels=MENU_TABS;
 function tabPanel(d){return !!d&&panels.some(p=>p[0]===d.id)&&(d.id!=="service-dialog"||d.dataset.station==="portable");}
