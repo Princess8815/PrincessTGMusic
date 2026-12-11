@@ -959,7 +959,7 @@ export class ThreeWorld{
  const screens=this.attractScreens??[],stamp=Math.floor(time*8),animate=stamp!==this.attractStamp;this.attractStamp=stamp;
  const updated=new Set();for(const s of screens){s.mesh.visible=!play;if(animate&&s.mesh.visible&&!updated.has(s.material)){drawAttractScreen(s.material.map.image,s.station.game,time);s.material.map.needsUpdate=true;updated.add(s.material);}}
  }
- clearArcadeSurface(){if(!this.arcadeSurface)return;const {mesh,texture,pieces}=this.arcadeSurface;pieces?.removeFromParent();mesh?.removeFromParent();mesh?.geometry.dispose();mesh?.material.dispose();texture?.dispose();this.arcadeSurface=null;}
+ clearArcadeSurface(){if(!this.arcadeSurface)return;const {mesh,texture,pieces,reticle}=this.arcadeSurface;reticle?.geometry.dispose();reticle?.material.map?.dispose();reticle?.material.dispose();pieces?.removeFromParent();mesh?.removeFromParent();mesh?.geometry.dispose();mesh?.material.dispose();texture?.dispose();this.arcadeSurface=null;}
  updateArcadeSurface(play,w,camera){
   if(!play){this.clearArcadeSurface();return;}
   if(isLoungeGame(play.id)){updateLoungeSurface(this,play,w,camera);return;}
