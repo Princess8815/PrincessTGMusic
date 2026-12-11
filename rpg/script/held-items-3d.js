@@ -34,6 +34,17 @@ const woods={wood:0x815b3a,oak:0x875b38,birch:0xd9c9a5,willow:0xa38b52,maple:0xb
 export function itemHash(id){let n=2166136261;for(const c of String(id))n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;}
 function tint(c,n){return [16,8,0].reduce((s,b)=>s+(Math.max(0,Math.min(255,((c>>b)&255)+n))<<b),0);}
 export function supplyLabelNeeded(item){return ["seed","crop","item"].includes(heldType(item));}
+export const BOW_TIP_X=-.22,BOW_TIP_Y=.44;
+export function bowDimensions(item){const id=String(item?.id??item?.name??"").toLowerCase().replaceAll(" ","_");return {size:item?.bowKind==="long"||/long_?bow/.test(id)?1.35:1,strung:!id.endsWith("_u")&&!id.endsWith("_(u)")};}
+export function bowLimbMesh(){
+ const positions=[],indices=[],rings=49,sides=12;
+ for(let i=0;i<rings;i++){const t=2*i/(rings-1)-1,y=BOW_TIP_Y*t,x=BOW_TIP_X*t*t,slope=2*BOW_TIP_X*t/BOW_TIP_Y,norm=Math.hypot(1,slope),width=.029*(1-.68*Math.abs(t)),depth=.023*(1-.55*Math.abs(t));for(let j=0;j<sides;j++){const a=j*Math.PI*2/sides,offset=Math.cos(a)*width;positions.push(x+offset/norm,y-offset*slope/norm,Math.sin(a)*depth);}}
+ for(let i=0;i<rings-1;i++)for(let j=0;j<sides;j++){const a=i*sides+j,b=i*sides+(j+1)%sides,c=a+sides,d=b+sides;indices.push(a,c,b,b,c,d);}
+ const bottom=positions.length/3;positions.push(BOW_TIP_X,-BOW_TIP_Y,0);const top=positions.length/3;positions.push(BOW_TIP_X,BOW_TIP_Y,0);
+ for(let j=0;j<sides;j++){const k=(j+1)%sides;indices.push(bottom,j,k,top,(rings-1)*sides+k,(rings-1)*sides+j);}
+ return {positions,indices};
+}
+export function bowStringSegments(size=1,charge=0){const nock=BOW_TIP_X-.28*Math.max(0,Math.min(1,charge));return [-1,1].map(sign=>{const tip=[BOW_TIP_X,sign*BOW_TIP_Y*size,0],center=[nock,0,0],dx=center[0]-tip[0],dy=-tip[1];return {tip,center,x:(tip[0]+center[0])/2,y:tip[1]/2,length:Math.hypot(dx,dy),angle:Math.atan2(-dx,dy)};});}
 export function heldGeometry(T){
  // Diamond-section blade: sharp silhouette, central ridge, tapered point, two beveled faces.
  const positions=[],indices=[],rings=[[0,.36,.24],[.12,.5,.5],[.79,.43,.44],[1,0,0]];
@@ -41,7 +52,8 @@ export function heldGeometry(T){
  for(let j=0;j<3;j++)for(let i=0;i<4;i++){const a=j*4+i,b=j*4+(i+1)%4;indices.push(a,b,a+4,b,b+4,a+4);}
  indices.push(0,2,1,0,3,2);const blade=new T.BufferGeometry();blade.setAttribute("position",new T.Float32BufferAttribute(positions,3));blade.setIndex(indices);const flat=blade.toNonIndexed();blade.dispose();flat.computeVertexNormals();
  const shape=(points)=>{const s=new T.Shape();s.moveTo(...points[0]);for(const p of points.slice(1))s.lineTo(...p);s.closePath();const geo=new T.ExtrudeGeometry(s,{depth:.8,bevelEnabled:true,bevelSize:.035,bevelThickness:.1,bevelSegments:1,steps:1});geo.translate(0,0,-.4);return geo;};
- return {blade:flat,axeHead:shape([[-.5,-.20],[-.12,-.22],[.26,-.49],[.45,-.32],[.5,0],[.45,.32],[.26,.49],[-.12,.23],[-.5,.20]]),pickHead:shape([[-.5,-.35],[-.42,.08],[-.22,.36],[0,.46],[.22,.36],[.42,.08],[.5,-.35],[.28,-.08],[0,.05],[-.28,-.08]]),hoeHead:shape([[-.47,.36],[.47,.36],[.38,-.46],[-.38,-.46]]),handleRing:new T.TorusGeometry(.35,.045,8,24)};
+ const limb=bowLimbMesh(),bowBody=new T.BufferGeometry();bowBody.setAttribute("position",new T.Float32BufferAttribute(limb.positions,3));bowBody.setIndex(limb.indices);bowBody.computeVertexNormals();
+ return {bowBody,blade:flat,axeHead:shape([[-.5,-.20],[-.12,-.22],[.26,-.49],[.45,-.32],[.5,0],[.45,.32],[.26,.49],[-.12,.23],[-.5,.20]]),pickHead:shape([[-.5,-.35],[-.42,.08],[-.22,.36],[0,.46],[.22,.36],[.42,.08],[.5,-.35],[.28,-.08],[0,.05],[-.28,-.08]]),hoeHead:shape([[-.47,.36],[.47,.36],[.38,-.46],[-.38,-.46]]),handleRing:new T.TorusGeometry(.35,.045,8,24)};
 }
 export function heldModel(add,item,dynamicBow=false){
  const id=String(item?.id??item?.name??"").toLowerCase().replaceAll(" ","_"),type=heldType(item),[metal,edge,dark]=heldPalette(id),wood=woods[Object.keys(woods).sort((a,b)=>b.length-a.length).find(k=>id===k||id.startsWith(k+"_"))]??woods.wood,hash=itemHash(id),variation=(hash%997)/997;
@@ -52,7 +64,7 @@ export function heldModel(add,item,dynamicBow=false){
  if(type==="hatchet"||type==="pickaxe"||type==="hoe"){shaft(.60);const k=type==="hatchet"?"axeHead":type==="pickaxe"?"pickHead":"hoeHead";p("cylinder",dark,0,.43,0,.083,.12,.08,0,0,"metal");p(k,metal,type==="hatchet"?.10:0,.47,0,type==="pickaxe"?.49:.27,type==="hoe"?.19:.22,.085,0,type==="hoe"?-.32:0,"metal");if(type==="hatchet")p("axeHead",edge,.194,.47,0,.10,.207,.035,0,0,"metal");return type;}
  if(type==="hammer"){shaft(.48);p("box",metal,0,.36,0,.27,.14,.14,0,0,"metal");p("cylinder",edge,.14,.36,0,.14,.045,.14,0,Math.PI/2,"metal");p("box",dark,-.13,.36,0,.08,.09,.12,0,.15,"metal");return type;}
  if(type==="watering_can"){p("ball",metal,.04,.10,0,.29,.25,.23,0,0,"metal");p("cylinder",dark,.04,.24,0,.14,.04,.14,0,0,"metal");p("cylinder",edge,.04,.26,0,.11,.012,.11,0,0,"metal");p("cylinder",metal,.24,.14,0,.065,.28,.065,0,-1.12,"metal");p("cylinder",edge,.37,.21,0,.12,.045,.12,0,-1.12,"metal");p("handleRing",dark,-.085,.13,0,.36,.41,.30,0,0,"metal");return type;}
- if(type==="bow"){const size=item?.bowKind==="long"||id.includes("_long_bow")?1.35:1;for(let i=0;i<10;i++){const a=-1.15+i*.23;p("cylinder",wood,.27*(Math.cos(a)-1),.38*Math.sin(a)*size,0,.034,.11*size,.034,0,-a);}if(!dynamicBow&&!id.endsWith("_u"))p("cylinder",0xd3cbb6,-.155,0,0,.009,.70*size,.009);p("cylinder",0x554637,0,0,0,.065,.16,.065);return type;}
+ if(type==="bow"){const {size,strung}=bowDimensions(item);p("bowBody",wood,0,0,0,1,size,1);p("cylinder",0x4a382b,0,0,0,.076,.15,.066,0,0,"leather");for(let i=0;i<6;i++)p("cylinder",0x72543b,0,-.062+i*.025,0,.078,.009,.069,0,0,"leather");for(const sign of [-1,1])p("ball",tint(wood,-20),BOW_TIP_X,sign*BOW_TIP_Y*size,0,.032,.026,.032);if(!dynamicBow&&strung)p("cylinder",0xe3d8bf,BOW_TIP_X,0,0,.007,2*BOW_TIP_Y*size,.007,0,0,"cloth");return type;}
  if(type==="fishing_net"){shaft(.62);for(let i=0;i<12;i++){const a=i*Math.PI/6;p("cylinder",wood,.19*Math.cos(a),.71+.19*Math.sin(a),0,.025,.105,.025,0,a+Math.PI/2);}for(let i=-2;i<=2;i++){p("cylinder",0xb9c6c0,i*.07,.71,0,.009,.28,.009);p("cylinder",0xb9c6c0,0,.71+i*.07,0,.009,.28,.009,0,Math.PI/2);}return type;}
  if(type==="harpoon"){shaft(.84);p("cone",metal,0,.94,0,.10,.30,.10);for(const i of [-1,1])p("cone",metal,i*.07,.84,0,.07,.17,.07,0,i*.48);return type;}
  if(type==="fishing_rod"){shaft(.32);const broken=id.includes("broken"),repaired=id.includes("repaired"),reinforced=id.includes("reinforced"),rodColor=reinforced?0x596b70:wood;for(let i=0;i<(broken?2:4);i++){p("cylinder",rodColor,.018*i,.28+i*.18,0,.045-i*.009,.20,.045-i*.009,0,-.12);p("handleRing",dark,.03+i*.018,.30+i*.18,.018,.08-i*.012,.08-i*.012,.08,0,0,"metal");}p("cylinder",metal,.065,.12,0,.12,.075,.12,0,Math.PI/2,"metal");if(!broken)p("cylinder",0xd8dfd8,.09,.68,.005,.006,.38,.006);else p("branch",0xc5a679,.039,.55,0,.022,.10,.022,0,-.75);if(repaired)for(let i=0;i<4;i++)p("cylinder",0xcab18a,.019,.42+i*.017,0,.06,.012,.06);if(reinforced)for(let i=0;i<3;i++)p("cylinder",edge,.018*i,.28+i*.18,0,.055,.045,.055,0,-.12,"metal");return type;}
