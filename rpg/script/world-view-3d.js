@@ -122,7 +122,7 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -164,7 +164,19 @@ export class ThreeWorld{
   if(this.horizonGroup)this.disposeTerrainGroup(this.horizonGroup);this.horizonGroup=null;
   // Distant water is obscured by the flight view; avoid rebuilding its large
   // horizon mesh on every chunk crossing. Local water remains unchanged.
-  if(!this.prewarming&&!this.mobile&&!flying&&w.id==="outside"&&w.waterModel){const {x0,z0,x1,z1}=win,far=waterMeshData(x0-12,z0-12,x1+12,z1+12,w.waterModel,()=>-1,1,{layer:"ordinary",horizon:{x0,z0,x1,z1}});if(far.indices.length){const root=new this.T.Group(),mesh=new this.T.Mesh(createSurfaceGeometry(this.T,far),this.surface.water);mesh.userData.ownedGeometry=true;root.add(mesh);this.terrainRoot.add(root);this.horizonGroup=root;}}
+  if(!this.prewarming&&!flying&&w.id==="outside"){
+   // Low-resolution distant ground keeps distant monsters grounded without
+   // allocating full-detail terrain chunks over the entire pursuit radius.
+   const root=new this.T.Group(),T=this.T,positions=[],indices=[],colorsOut=[],step=4;
+   const left=win.x0,right=win.x1+1,top=win.z0,bottom=win.z1+1;
+   const minX=left-80,maxX=right+80,minZ=top-80,maxZ=bottom+80;
+   const vertices=new Map(),vertex=(x,z)=>{const key=x+","+z;if(vertices.has(key))return vertices.get(key);const index=positions.length/3,tile=w.streamGroundTile?.(Math.floor(x),Math.floor(z))??this.tile(w,Math.floor(x),Math.floor(z)),h=this.height(w,x,z),c=new T.Color(colors[tile]??0x7fa76d);positions.push(x,h-.035,z);colorsOut.push(c.r,c.g,c.b);vertices.set(key,index);return index;};
+   for(let z=minZ;z<maxZ;z+=step)for(let x=minX;x<maxX;x+=step){if(x>=left&&x<right&&z>=top&&z<bottom)continue;const a=vertex(x,z),b=vertex(x+step,z),c=vertex(x,z+step),d=vertex(x+step,z+step);indices.push(a,c,b,b,c,d);}
+   const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));geo.setAttribute("color",new T.Float32BufferAttribute(colorsOut,3));geo.setIndex(indices);geo.computeVertexNormals();
+   const mat=this.distantGroundMaterial??=new T.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new T.Mesh(geo,mat);mesh.userData.ownedGeometry=true;root.add(mesh);
+   if(!this.mobile&&w.waterModel){const far=waterMeshData(left-12,top-12,right+11,bottom+11,w.waterModel,()=>-1,1,{layer:"ordinary",horizon:{x0:left,z0:top,x1:right-1,z1:bottom-1}});if(far.indices.length){const water=new T.Mesh(createSurfaceGeometry(T,far),this.surface.water);water.userData.ownedGeometry=true;root.add(water);}}
+   this.terrainRoot.add(root);this.horizonGroup=root;
+  }
   this.renderer.shadowMap.needsUpdate=true;
  }
  }
@@ -547,7 +559,7 @@ export class ThreeWorld{
   const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
   this.updateHingedDoors(p,time);
-  this.terrain(w,Math.floor(px),Math.floor(pz),r,this.cachedTerrainStamp,flying);
+  this.terrain(w,Math.floor(px),Math.floor(pz),w.id==="outside"&&!flying?Math.max(r,this.mobile?24:28):r,this.cachedTerrainStamp,flying);
  if(w.customMineFloor)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=(mode!=="top")&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
   this.updateFarmMarkers(w,p);
   this.updateEntities(w,p,time,combatTime,mode);if(this.previewRoot)this.updateFurniturePreview(w,p);
