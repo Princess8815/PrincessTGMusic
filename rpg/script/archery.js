@@ -58,14 +58,28 @@ export function archeryRecipes(base){
 }
 export function bowCharge(elapsed,drawTime){return Math.max(0,Math.min(1,elapsed/Math.max(1,drawTime)));}
 export function arrowDistance(maxRange,charge){return maxRange*Math.max(0,Math.min(1,charge));}
-export function arrowStep(shot,dt,scene,canOccupy,enemies,targetable){
+// Camera yaw follows the same convention as the actual 3D renderer.
+export const OUTDOOR_PURSUIT_TILES=64,OUTDOOR_MONSTER_RENDER_TILES=80;
+export function bowAim(renderer,facing){
+ const camera=renderer?.firstPersonActive||renderer?.view?.shown&&renderer.mode==="third";
+ const yaw=Number.isFinite(renderer?.yaw)?renderer.yaw:0,angle=camera?Math.atan2(-Math.cos(yaw),Math.sin(yaw)):({up:-Math.PI/2,down:Math.PI/2,left:Math.PI,right:0}[facing]??0);
+ const pitch=renderer?.firstPersonActive?Math.max(-Math.PI/2+.001,Math.min(Math.PI/2-.001,Number(renderer.pitch)||0)):0;
+ return {angle,pitch,dx:Math.cos(angle)*Math.cos(pitch),dy:Math.sin(angle)*Math.cos(pitch),dz:Math.sin(pitch)};
+}
+export function arrowStep(shot,dt,scene,canOccupy,enemies,targetable,heightAt=null){
  let remaining=Math.min(shot.remaining,Math.max(0,dt)*shot.speed);
  // Substeps prevent tunnelling through walls and monsters at high draw.
  while(remaining>0.0001){
   const step=Math.min(remaining,3),x=shot.x+shot.dx*step,y=shot.y+shot.dy*step;
-  if(!canOccupy(scene,x,y,1))return {done:true,reason:"blocked"};
-  shot.x=x;shot.y=y;shot.remaining-=step;remaining-=step;
-  const hit=enemies.find(e=>targetable(e)&&!e.jump&&Math.hypot(e.x-x,e.y-y)<=shot.hitRadius);
+  const spatial=heightAt&&Number.isFinite(shot.height),h=spatial?shot.height+(shot.dz??0)*step/scene.tileSize:0;
+  if(!canOccupy(scene,x,y,1)||spatial&&h<heightAt(x,y)+.035)return {done:true,reason:"blocked"};
+  shot.x=x;shot.y=y;if(spatial)shot.height=h;shot.remaining-=step;remaining-=step;
+  const hit=enemies.find(e=>{
+   if(!targetable(e)||e.jump||Math.hypot(e.x-x,e.y-y)>shot.hitRadius)return false;
+   if(!spatial)return true;
+   const ground=heightAt(e.x,e.y),body=e.boss?2.05:/chicken|rat|slime|mole/i.test(e.def?.appearance??e.def?.name??"")?.85:1.25;
+   return h>=ground-.05&&h<=ground+body;
+  });
   if(hit)return {done:true,enemy:hit};
  }
  return {done:shot.remaining<=.0001,reason:shot.remaining<=.0001?"range":""};
