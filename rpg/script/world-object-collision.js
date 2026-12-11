@@ -8,7 +8,7 @@ export function objectFootprint(o){
  if(type==="bowling-hall")return null;
  if(type==="bowling-cashier"){w=1.55;d=.70;}
  else if(type==="bowling-bar"){w=6.4;d=.95;}
- else if(type==="bowling-rack"){w=.45;d=.85;}
+ else if(type==="bowling-rack"){w=.56;d=1.30;}
  else if(type==="bowling-seat"){w=2.25;d=2.25;}
  else if(type==="arcade-station"){const q=arcadeStationLayout(o.game);w=q.w;d=q.d;}
  else if(type==="range-deposit"){w=.94;d=.68;}
