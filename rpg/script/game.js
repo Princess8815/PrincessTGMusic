@@ -338,7 +338,7 @@ export class VillageGame {
   }
   recoverTerrain(auto=false){if(this.developer?.active)return false;if(!this.active||this.paused()||this.scene!==this.world||this.combat.hostile()||this.player.mount||this.player.jumpActive){if(!auto)this.notify("Recovery is unavailable while fighting, jumping, riding or indoors.");return false;}const result=recoverTerrainPlayer(this.player,this.scene,performance.now());if(result.status==="recovered"){this.clearKeys();this.workQueue.cancel("");this.expedition.update(this);this.notify("You were trapped in the terrain and have been returned to safe ground.");return true;}if(!auto)this.notify(result.status==="walkable"?"A safe walking route was found. Following it on foot.":result.status==="unavailable"?"Recovery is cooling down.":"No safe local recovery point was found.");return false;}
   showDamageFeedback(now,damage){const overlay=document.getElementById("rpg-damage-feedback");if(damage>0){this.damageFeedbackAt=now;this.damageFeedbackAmount=damage;overlay.querySelector("span").textContent="-"+damage+" HP";}const elapsed=now-(this.damageFeedbackAt??-10000);if(elapsed>=900){if(!overlay.hidden)overlay.hidden=true;return;}overlay.hidden=false;overlay.style.opacity=String(Math.max(0,1-elapsed/900));overlay.style.setProperty("--damage-rise",Math.min(38,elapsed*.04)+"px");}
-  jump(){if(this.developer?.active){this.developer.tapA(performance.now());return false;}if(!this.active||this.paused()||!this.player)return false;const p=this.player,s=this.scene;if(p.testFlight||p.mount||p.jumpActive||p.sliding||p.climb||p.swimY!=null)return false;if(!s.dungeon&&p.stats.stamina<JUMP_COST){this.notify("Not enough stamina to jump.");return false;}this.workQueue.cancel("Production stopped: you jumped.");return requestJump(p,s,walkHeight(s,p.x/s.tileSize,p.y/s.tileSize));}
+  jump(){if(this.hallBowling?.holding)return false;if(this.developer?.active){this.developer.tapA(performance.now());return false;}if(!this.active||this.paused()||!this.player)return false;const p=this.player,s=this.scene;if(p.testFlight||p.mount||p.jumpActive||p.sliding||p.climb||p.swimY!=null)return false;if(!s.dungeon&&p.stats.stamina<JUMP_COST){this.notify("Not enough stamina to jump.");return false;}this.workQueue.cancel("Production stopped: you jumped.");return requestJump(p,s,walkHeight(s,p.x/s.tileSize,p.y/s.tileSize));}
   keyDown(event) {
     if(this.player?.bossCinematic||this.player?.deepGateSequence){event.preventDefault();return;}
     if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
@@ -350,6 +350,7 @@ export class VillageGame {
     if(this.developer?.keyboard(event))return;
     if(event.key==="F8"&&!event.repeat&&this.developer?.allowed){event.preventDefault();void this.developer.switch();return;}
     const key=event.key.toLowerCase(),action=this.controls.action(key);
+    if(this.hallBowling?.holding&&(key==="b"||key==="backspace")){event.preventDefault();if(!event.repeat)bowlingDrop(this);return;}
     if(!document.querySelector("dialog[open]")&&key==="tab"){event.preventDefault();if(!event.repeat)this.mobile.setMenu(!this.mobile.menuOpen);return;}
     if(this.mobile.menuOpen){if(key==="escape"){event.preventDefault();this.mobile.setMenu(false);return;}if(["arrowup","arrowdown","arrowleft","arrowright"].includes(key)){event.preventDefault();const buttons=[...this.mobile.actions.querySelectorAll("button:not([hidden]):not(:disabled)")].filter(b=>b.getClientRects().length),index=buttons.indexOf(document.activeElement),delta=key==="arrowup"?-2:key==="arrowdown"?2:key==="arrowleft"?-1:1;if(buttons.length)buttons[(Math.max(0,index)+delta+buttons.length)%buttons.length]?.focus({preventScroll:true});}return;}
     if(key==="enter"&&!this.paused()){event.preventDefault();if(!event.repeat)this.desktopMouse.toggleCursor();return;}
@@ -391,6 +392,7 @@ export class VillageGame {
     finally{this.sleeping=false;this.lastTime=performance.now();if(this.active)this.canvas.focus();}
   }
   defeated(){
+    if(this.hallBowling)endHallBowling(this);
     if(this.rangeRun)endRange(this);
     if(this.dying)return;
     const penalty=deathPenalty(this.world,this.player);
@@ -490,7 +492,7 @@ export class VillageGame {
   walkRoomStair(scene,oldX,oldY){if(this.player.climb||this.player.jumpActive||this.player.swimY!=null||!this.player.moving)return false;const t=scene.tileSize,p=this.player,portal=scene.portals?.find(q=>q.roomStair&&Math.hypot(p.x-(q.x+.5)*t,p.y-(q.y+.5)*t)<t*.30&&Math.hypot(oldX-(q.x+.5)*t,oldY-(q.y+.5)*t)>=t*.30);return portal?this.travelRoomStair(portal):false;}
   climbEscapeLadder(ladder){if(!beginClimb(this,new Set(),ladder))this.notify("Approach the ladder and move toward it to climb.");}
 
-  toggleWeaponSheath(){const p=this.player;if(!this.active||!p||this.paused()||this.developer?.active||!p.equipment.item("sword"))return false;if(p.weaponSheathed)return this.unsheatheWeapon();p.weaponSheathed=true;p.attackAnim=null;this.combat.stop();this.flashHotbar("Weapon sheathed");return true;}
+  toggleWeaponSheath(){if(this.hallBowling?.holding)return false;const p=this.player;if(!this.active||!p||this.paused()||this.developer?.active||!p.equipment.item("sword"))return false;if(p.weaponSheathed)return this.unsheatheWeapon();p.weaponSheathed=true;p.attackAnim=null;this.combat.stop();this.flashHotbar("Weapon sheathed");return true;}
   unsheatheWeapon(automatic=false){const p=this.player;if(!p?.weaponSheathed)return false;p.weaponSheathed=false;this.flashHotbar(automatic?"Weapon unsheathed · Attacked":"Weapon unsheathed");return true;}
   beginInteraction(source){this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
   interact(forcedPortal=null,doorReady=false) {
