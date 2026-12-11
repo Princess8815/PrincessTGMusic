@@ -25,7 +25,7 @@ export function bowlingRack(g,o){
  if(o.lane!==r.lane){g.notify("Your assigned lane is "+(r.lane+1)+".");return;}
  if(r.s.phase!=="aim"){g.notify("Wait for the pinsetter to finish.");return;}
  if(r.holding){bowlingDrop(g);return;}
- r.holding=true;g.player.bowlingBall=true;g.player.weaponSheathed=true;g.combat.stop();r.vx=r.vz=0;g.notify("Walk toward the foul line and press RT to bowl. B returns the ball.");
+ r.holding=true;r.lastX=g.player.x;r.lastY=g.player.y;g.player.bowlingBall=true;g.player.weaponSheathed=true;g.combat.stop();r.vx=r.vz=0;g.notify("Walk toward the foul line and press RT to bowl. B returns the ball.");
 }
 export function bowlingDrop(g){const r=g.hallBowling;if(!r?.holding)return false;r.holding=false;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;g.notify("Ball returned to the rack.");return true;}
 export function bowlingThrow(g){
@@ -33,11 +33,12 @@ export function bowlingThrow(g){
  if(Math.abs(x-c)>.52||z<HALL.foul+.04||z>HALL.foul+1.65){g.notify("Walk up to your lane's foul line before releasing.");return true;}
  const s=r.s;s.position=clamp((x-c)/.00405,-100,100);s.power=clamp(r.vz/3.3,.28,1);s.angle=clamp(r.vx*.36,-.85,.85);s.hook=clamp(r.vx*.55,-1,1);launchBowling(s);s.ball.vz=clamp(3.7+r.vz*2.4,3.7,11);s.ball.vx=clamp(r.vx*.48,-.9,.9);s.ball.spin=s.hook*12;r.holding=false;delete p.bowlingBall;p.weaponSheathed=r.oldSheath;g.audio.playEffect("interact");return true;
 }
-export function endHallBowling(g){const r=g.hallBowling;if(!r)return;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;r.hud.remove();g.hallBowling=null;}
+export function endHallBowling(g){const r=g.hallBowling;if(!r)return;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;r.hud.remove();r.scene.hallSession=null;g.hallBowling=null;}
 export function tickHallBowling(g,dt){
+ tickNpcBowlers(g.scene,dt,g);
  const r=g.hallBowling;if(!r)return;if(g.scene!==r.scene||g.dying||g.sleeping||g.developer?.active){endHallBowling(g);return;}
  const p=g.player,t=g.scene.tileSize,dx=(p.x-r.lastX)/t/Math.max(.001,dt),dz=(r.lastY-p.y)/t/Math.max(.001,dt);r.lastX=p.x;r.lastY=p.y;
- if(r.holding){const a=Math.min(1,dt*12);r.vx+=(dx-r.vx)*a;r.vz+=(Math.max(0,dz)-r.vz)*a;}
+ if(r.holding&&dt>0){const a=Math.min(1,dt*12);r.vx+=(dx-r.vx)*a;r.vz+=(Math.max(0,dz)-r.vz)*a;}
  tickBowling(r.s,dt);g.scene.hallSession=r;
  if(r.s.phase==="done"){const score=r.s.score,tickets=Math.max(1,Math.floor(score/20));arcadeScore(g,"bowling",score,tickets);g.notify("Penny: "+score+" points! "+tickets+" tickets earned.");g.scene.hallSession=null;endHallBowling(g);return;}
  const f=bowlingScoreboard(r.s).map(q=>q.label+": "+(q.rolls||"·")+(q.total==null?"":" ("+q.total+")")).join("  |  ");
@@ -49,3 +50,15 @@ export function bowlingBar(g){
  const d=document.createElement("dialog");d.style.cssText="background:#202940;color:white;padding:20px;border:1px solid #d5b077;border-radius:12px";const h=document.createElement("h2");h.textContent="Starlight Snack Bar";d.append(h);for(const [id,cost] of menu){const b=document.createElement("button");b.style.cssText="display:block;margin:8px 0";b.textContent=g.world.items[id].name+" · "+cost+" Village Coins";b.onclick=()=>{if(g.inventory.exchange([{id:"coin",quantity:cost}],[{id,quantity:1}])){g.notify("Enjoy your snack!");void g.saves?.save();}else g.notify("Not enough coins or inventory space.");};d.append(b);}const close=document.createElement("button");close.textContent="Close";close.onclick=()=>d.close();d.append(close);d.addEventListener("close",()=>d.remove());g.clearKeys();document.body.append(d);d.showModal();
 }
 export function registerBowlingFood(items){for(const [id,name,icon] of [["bowling_soda","Fizzy Berry Soda","🥤"],["bowling_pretzel","Warm Pretzel","🥨"],["bowling_nachos","Cheesy Nachos","🧀"]])items[id]={name,icon,category:"Food",maxStack:20,stackLimit:20,heal:3,healing:3,description:"A snack from Starlight Lanes."};}
+
+export function tickNpcBowlers(scene,dt,g){
+ if(!scene?.arcade||!scene.objects.some(o=>o.type==="bowling-hall")||g.paused()||g.developer?.active)return;
+ const games=scene.hallNpcGames??={};
+ for(const i of [1,3,7,9,11]){const npc=scene.objects.find(o=>o.id==="bowler-"+i);if(!npc)continue;
+ const q=games[i]??={s:createBowling(),wait:1+i*.29,walk:0};const s=q.s;
+ if(s.phase==="done"){q.s=createBowling();q.wait=3;continue;}
+ if(s.phase==="aim"){q.wait-=dt;if(q.wait<=0){q.walk+=dt;npc.x=laneX(i)-.5+Math.sin(i+q.walk)*.08;npc.y=45.0-.5-Math.min(1.35,q.walk*1.5);npc.facing="up";npc.npcMoving=true;
+ if(q.walk>=.9){s.position=(Math.random()-.5)*130;s.angle=(Math.random()-.5)*.16;s.power=.6+Math.random()*.35;s.hook=(Math.random()-.5)*.3;launchBowling(s);q.walk=0;q.wait=2+Math.random()*3;npc.npcMoving=false;}}}
+ else{tickBowling(s,dt);if(s.phase==="roll"||s.phase==="settle"){const target=44.5;npc.y=Math.min(target,npc.y+dt*1.1);npc.facing="down";npc.npcMoving=npc.y<target;}else npc.npcMoving=false;}
+ }
+}
