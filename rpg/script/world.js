@@ -6,14 +6,14 @@ import {registerTextileItems} from "./textile-workshops.js";
 import {registerFishingGear,registerFoodItems} from "./food-catalog.js";
 import {pitCollision} from "./custom-mines.js";
 import {shaftBlocked} from "./mine-shaft.js";
-import {objectBlocked} from "./world-object-collision.js";
+import {objectBlocked,objectFootprint} from "./world-object-collision.js";
 import {barrierBlocked} from "./landscape-assets.js";
 import {clearGroveShopSite,groveShopBlocked} from "./grove-shop-site.js";
 import {onFishingDock} from "./fishing-dock.js";
 import {installWillowfinHeadwaters} from "./willowfin-headwaters.js";
 import {preserveCrossingWater} from "./willowfin-crossing.js";
 import {naturalRadius,overlapsNatural,naturalExit} from "./natural-collision.js";
-import {interactionScore} from "./interaction-reach.js";
+import {interactionScore,cabinetInteractionScore} from "./interaction-reach.js";
 import {addCombatGrounds} from "./combat-grounds.js";
 import {registerCropItems,EXTRA_CROPS} from "./crop-catalog.js";
 import {addNorthernCity} from "./northern-city.js";
@@ -212,11 +212,10 @@ export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrain
   return true;
 }
 export function nearestObject(world,player,range=64) {
-  // Arcade cabinets face south: prioritize a reachable machine in front of the player, not a nearby machine behind them.
-  if(world.arcade&&range===64){const dir={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[player.facing];if(dir){let best=null,score=Infinity;for(const o of world.objects){if(o.type!=="arcade-station"||o.collected)continue;const p=centerOf(world,o),dx=p.x-player.x,dy=p.y-player.y,along=dx*dir[0]+dy*dir[1],side=Math.abs(dx*dir[1]-dy*dir[0]);if(along<=0||along>range+10||side>world.tileSize*.65)continue;const q=along+side*3;if(q<score){score=q;best=o;}}if(best)return best;}}
+  if(range===64){let best=null,score=Infinity;for(const o of world.objects){if(o.type!=="arcade-station"||o.collected)continue;const footprint=objectFootprint(o);if(!footprint)continue;const q=cabinetInteractionScore(player,footprint,world.tileSize,range);if(q<score){score=q;best=o;}}if(best)return best;}
   let nearest=null, distance=Infinity;
   for (const object of world.objects) {
-    if (object.collected||object.type==="bowling-hall"||object.type==="bowling-seat"||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void") continue;
+    if (object.collected||(range===64&&object.type==="arcade-station")||object.type==="bowling-hall"||object.type==="bowling-seat"||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void") continue;
     const p=centerOf(world,object);
     const d=interactionScore(player,p.x,p.y,range,range===64?10:0);
     if (d<distance) { nearest=object; distance=d; }
