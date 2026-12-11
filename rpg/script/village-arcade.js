@@ -1,0 +1,117 @@
+// Village arcade: isolated cabinet controls, finite paid rounds and shared tickets.
+export const ARCADE_GAMES={
+ skee:["Skee Ball","Aim and roll nine balls into the scoring rings.",100],
+ hoops:["Basketball","Aim and shoot ten baskets.",10],
+ pacolotl:["Pacolotl","Eat coins, avoid big fish; power coins let you eat fish!",100],
+ lights:["Light Chase","Stop the moving light on the jackpot.",10],
+ wheel:["Ticket Wheel","Spin the wheel to win tickets.",1],
+ pusher:["Coin Pusher","Drop ten virtual coins; push coins over the edge.",10],
+ bowling:["Bowling","Aim and bowl ten frames, with spares and strikes.",20],
+ hockey:["Air Hockey","Move your mallet and score against the computer.",1],
+ pool:["Pool","Aim the cue and pocket balls in twelve shots.",10],
+ foos:["Foosball","Move your rods and strike the ball past the computer.",1],
+ breakout:["Coral Breaker","Bounce the pearl to break coral blocks.",50],
+ whack:["Clam Pop","Hit the glowing clams before they close.",10]
+};
+export const ARCADE_TICKET="range_ticket";
+const W=720,H=440,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+export function arcadeScore(g,id,score,tickets){
+ const root=g.featureState??={},all=root.arcade??={},s=all[id]??={best:0,scores:[]};
+ score=Math.max(0,Math.floor(score));tickets=Math.max(0,Math.floor(tickets));
+ s.best=Math.max(s.best,score);s.scores=[...s.scores,score].sort((a,b)=>b-a).slice(0,20);
+ all.pending=(all.pending||0)+tickets;
+ if(all.pending&&g.inventory.add(ARCADE_TICKET,all.pending))all.pending=0;
+ void g.saves?.save();return {best:s.best,pending:all.pending};
+}
+export function arcadePrizes(g){
+ const root=g.featureState??={},all=root.arcade??={};
+ if(all.pending&&g.inventory.add(ARCADE_TICKET,all.pending)){all.pending=0;void g.saves?.save();}
+ const d=document.createElement("dialog");d.style.cssText="padding:20px;max-width:520px;width:90%;background:#17243d;color:#fff;border:2px solid #eac66c;border-radius:15px";
+ const title=document.createElement("h2");title.textContent="Starlight Prize Counter";d.append(title);
+ const info=document.createElement("p");d.append(info);
+ const list=document.createElement("div");d.append(list);
+ const refresh=()=>{info.textContent=g.inventory.count(ARCADE_TICKET)+" tickets"+(all.pending?" · "+all.pending+" waiting for space":"");list.replaceChildren();
+ for(const [id,cost] of [["arcade_plush",25],["arcade_trophy",100],["arcade_crown",250],["arcade_pearl",500]]){const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:8px 0";b.textContent=g.world.items[id].name+" · "+cost+" tickets";b.onclick=()=>{if(g.inventory.exchange([{id:ARCADE_TICKET,quantity:cost}],[{id,quantity:1}])){g.notify("Prize redeemed!");void g.saves?.save();refresh();}else g.notify("Not enough tickets or inventory space.");};list.append(b);}
+ for(const [id,[name]] of Object.entries(ARCADE_GAMES)){const p=document.createElement("p");p.textContent=name+" best: "+(all[id]?.best??0);list.append(p);}
+ const a=document.createElement("p");a.textContent="Archery best: "+(g.featureState?.archeryRange?.best??0);list.append(a);};
+ const close=document.createElement("button");close.textContent="Close";close.onclick=()=>d.close();d.append(close);d.addEventListener("close",()=>d.remove());g.clearKeys();document.body.append(d);refresh();d.showModal();
+}
+export function registerArcadePrizes(items){for(const [id,name,icon] of [["arcade_plush","Axolotl Arcade Plush","🧸"],["arcade_trophy","Starlight Arcade Trophy","🏆"],["arcade_crown","Arcade Champion Crown","👑"],["arcade_pearl","Legendary Arcade Pearl","🔮"]])items[id]={name,icon,category:"Misc",maxStack:1,stackLimit:1,description:"A prize from the village arcade."};}
+export function openArcade(g,id){
+ if(g.arcadeRun||g.rangeRun||!ARCADE_GAMES[id])return;
+ const [name,help,divisor]=ARCADE_GAMES[id],d=document.createElement("dialog");d.style.cssText="max-width:850px;width:94vw;max-height:92vh;overflow:auto;background:#111b30;color:#fff;border:3px solid #58c8df;border-radius:16px;padding:14px;text-align:center";
+ const h=document.createElement("h2");h.textContent=name;const info=document.createElement("p");info.textContent=help+" Entry: 1 Village Coin. Best: "+(g.featureState?.arcade?.[id]?.best??0);
+ const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;canvas.style.cssText="width:100%;max-height:54vh;object-fit:contain;background:#16263d;touch-action:none;border-radius:8px";const c=canvas.getContext("2d");
+ const controls=document.createElement("div"),start=document.createElement("button"),quit=document.createElement("button");start.textContent="Play (1 coin)";quit.textContent="Close";controls.append(start,quit);d.append(h,info,canvas,controls);
+ const keys=new Set(),aim={x:W/2,y:H/2};let s=null,frame=0,last=0,prior=false,finished=false;
+ const circle=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
+ const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+ const label=(v,x,y,size=18,col="#fff")=>{c.fillStyle=col;c.font="bold "+size+"px system-ui";c.textAlign="center";c.fillText(v,x,y);};
+ const line=(a,b,col="#fff",width=2)=>{c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();};
+ const ball=(x,y,r=12)=>({x,y,r,vx:0,vy:0});
+ const move=(b,dt)=>{b.x+=b.vx*dt;b.y+=b.vy*dt;};
+ const bounce=(b,x0,y0,x1,y1)=>{if(b.x-b.r<x0){b.x=x0+b.r;b.vx=Math.abs(b.vx);}if(b.x+b.r>x1){b.x=x1-b.r;b.vx=-Math.abs(b.vx);}if(b.y-b.r<y0){b.y=y0+b.r;b.vy=Math.abs(b.vy);}if(b.y+b.r>y1){b.y=y1-b.r;b.vy=-Math.abs(b.vy);}};
+ const strike=(b,x,y,power)=>{const a=Math.atan2(y-b.y,x-b.x);b.vx=Math.cos(a)*power;b.vy=Math.sin(a)*power;};
+ const collide=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy),rr=a.r+b.r;if(l>=rr||l<.001)return;const nx=dx/l,ny=dy/l,q=rr-l;a.x-=nx*q/2;a.y-=ny*q/2;b.x+=nx*q/2;b.y+=ny*q/2;const v=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(v>0){a.vx-=v*nx;a.vy-=v*ny;b.vx+=v*nx;b.vy+=v*ny;}};
+ const finish=()=>{if(!s||finished)return;finished=true;const tickets=id==="wheel"?s.score:Math.max(1,Math.floor(s.score/divisor));const r=arcadeScore(g,id,s.score,tickets);info.textContent="Score: "+s.score+" · Best: "+r.best+" · Tickets: "+tickets+(r.pending?" · Collect waiting tickets at the prize counter.":"");start.disabled=false;start.textContent="Play again (1 coin)";quit.textContent="Close";};
+ const init=()=>{if(s&&!finished)return;if(g.inventory.capacityFor(ARCADE_TICKET)<1){info.textContent="Free inventory space at the bank deposit chest first.";return;}if(!g.inventory.exchange([{id:"coin",quantity:1}],[])){info.textContent="You need one Village Coin.";return;}void g.saves?.save();
+ finished=false;start.disabled=true;s={score:0,time:0,shots:0,ball:ball(W/2,H-45),balls:[],cool:0,lives:3,frame:0,rolls:[],pins:[],player:{x:W/2,y:H-55,r:24},opponent:{x:W/2,y:65,r:24},blocks:[],dots:[],fish:[],power:0,dir:[1,0],cell:[1,1],step:0,coins:[],spin:0,stage:0};
+ if(id==="bowling"){for(let row=0;row<4;row++)for(let j=0;j<=row;j++)s.pins.push(ball(W/2+(j-row/2)*29,75-row*19,10));}
+ if(id==="pool"){s.ball=ball(220,220,11);for(let row=0;row<5;row++)for(let j=0;j<=row;j++)s.balls.push(ball(450+row*20,220+(j-row/2)*23,10));}
+ if(id==="hockey"||id==="foos"){s.ball=ball(W/2,H/2,11);s.ball.vy=120;}
+ if(id==="breakout"){s.ball=ball(W/2,H-90,8);s.ball.vx=160;s.ball.vy=-235;for(let y=0;y<5;y++)for(let x=0;x<10;x++)s.blocks.push({x:65+x*60,y:45+y*23,w:54,h:17});}
+ if(id==="pacolotl"){for(let y=1;y<12;y++)for(let x=1;x<20;x++)if(!wall(x,y))s.dots.push({x,y,big:(x===1||x===19)&&(y===1||y===11)});s.fish=[[19,11],[19,1],[1,11]].map(([x,y])=>({x,y}));}
+ if(id==="pusher")for(let i=0;i<36;i++)s.coins.push(ball(rnd(170,550),rnd(120,320),12));
+ if(id==="whack")for(let i=0;i<12;i++)s.blocks.push({x:120+(i%4)*160,y:120+Math.floor(i/4)*110,on:0});
+ };
+ function wall(x,y){return x<1||x>19||y<1||y>11||((x%4===0&&y%4!==2&&y!==1&&y!==11)||(y%4===0&&x%4!==2&&x!==1&&x!==19));}
+ function shoot(){if(!s||finished||s.cool>0)return;
+ if(id==="lights"){const k=Math.floor(s.time*13)%24,d=Math.min(k,24-k);s.score=d===0?100:d===1?30:10;s.shots++;s.cool=.45;if(s.shots>=5)finish();return;}
+ if(id==="wheel"){if(s.spin)return;s.spin=3;s.angle=rnd(0,Math.PI*2);return;}
+ if(id==="whack"){const b=s.blocks.find(b=>b.on>s.time&&dist(b,aim)<42);if(b){b.on=0;s.score+=10;}return;}
+ if(id==="pusher"){if(s.shots>=10)return;s.shots++;s.coins.push(ball(clamp(aim.x,160,560),65,12));s.cool=.4;return;}
+ if(id==="hockey"||id==="foos"){if(dist(s.player,s.ball)<85)strike(s.ball,aim.x,H/2-150,500);s.cool=.2;return;}
+ if(id==="pacolotl"||id==="breakout")return;
+ if(Math.hypot(s.ball.vx,s.ball.vy)>8)return;
+ if(id==="skee"||id==="hoops"){s.shots++;s.ball.x=W/2;s.ball.y=H-45;strike(s.ball,aim.x,Math.min(aim.y,H-100),id==="skee"?620:540);s.cool=.3;}
+ if(id==="bowling"){s.shots++;s.ball.x=clamp(aim.x,220,500);s.ball.y=H-45;strike(s.ball,W/2+(aim.x-W/2)*.30,40,530);s.cool=.3;}
+ if(id==="pool"){s.shots++;strike(s.ball,aim.x,aim.y,560);s.cool=.2;}
+ }
+ function tick(dt){if(!s||finished)return;s.time+=dt;s.cool=Math.max(0,s.cool-dt);
+ if(id==="wheel"){if(s.spin){s.spin-=dt;s.angle+=dt*(Math.max(0,s.spin)*8+.2);if(s.spin<=0){s.spin=0;s.score=[2,5,10,1,25,3,50,4][Math.floor(((Math.PI*2-s.angle%(Math.PI*2))/(Math.PI*2))*8)%8];finish();}}return;}
+ if(id==="lights")return;
+ if(id==="pacolotl"){s.power=Math.max(0,s.power-dt);s.step+=dt;if(s.step>.13){s.step=0;const [x,y]=s.cell,[dx,dy]=s.dir;if(!wall(x+dx,y+dy))s.cell=[x+dx,y+dy];const coin=s.dots.find(v=>v.x===s.cell[0]&&v.y===s.cell[1]);if(coin){s.dots.splice(s.dots.indexOf(coin),1);s.score+=coin.big?50:10;if(coin.big)s.power=7;}if(Math.floor(s.time*8)%2===0)for(const f of s.fish){const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:f.x+a,y:f.y+b})).filter(v=>!wall(v.x,v.y));opts.sort((a,b)=>(dist(a,{x:s.cell[0],y:s.cell[1]})-dist(b,{x:s.cell[0],y:s.cell[1]}))*(s.power?-1:1));if(opts.length)Object.assign(f,Math.random()<.2?opts[Math.floor(Math.random()*opts.length)]:opts[0]);}
+ for(const f of s.fish)if(f.x===s.cell[0]&&f.y===s.cell[1]){if(s.power){s.score+=200;f.x=19;f.y=11;}else{s.lives--;s.cell=[1,1];if(!s.lives)finish();}}if(!s.dots.length)finish();}return;}
+ if(id==="whack"){if(Math.random()<dt*2.8)s.blocks[Math.floor(Math.random()*12)].on=s.time+.9;if(s.time>30)finish();return;}
+ if(id==="pusher"){const front=120+Math.sin(s.time*3)*42;for(const b of s.coins){if(b.y<front+12)b.y=front+12;else b.y+=dt*(b.y<260?5:1);b.x=clamp(b.x,150,570);}for(let i=0;i<s.coins.length;i++)for(let j=i+1;j<s.coins.length;j++)collide(s.coins[i],s.coins[j]);s.coins=s.coins.filter(b=>{if(b.y>350){s.score+=10;return false;}return true;});if(s.shots===10&&s.time>(s.endAt??=s.time+6))finish();return;}
+ const b=s.ball;
+ if(id==="hockey"||id==="foos"){const p=s.player,o=s.opponent,px=clamp(aim.x,55,W-55),py=id==="foos"?H-75:clamp(aim.y,H/2+15,H-25);p.vx=(px-p.x)*10;p.vy=(py-p.y)*10;p.x+=p.vx*dt;p.y+=p.vy*dt;o.vx=clamp((b.x-o.x)*5,-220,220);o.vy=0;o.x+=o.vx*dt;
+ for(const m of [p,o])if(dist(m,b)<m.r+b.r){const a=Math.atan2(b.y-m.y,b.x-m.x);b.x=m.x+Math.cos(a)*(m.r+b.r+1);b.y=m.y+Math.sin(a)*(m.r+b.r+1);b.vx=Math.cos(a)*250+m.vx*.65;b.vy=Math.sin(a)*250+m.vy*.65;}move(b,dt);if(b.y<20||b.y>H-20){if(Math.abs(b.x-W/2)<95){if(b.y<20)s.score++;else s.lives--;s.ball=ball(W/2,H/2,11);s.ball.vy=b.y<20?180:-180;}else{b.y=clamp(b.y,20,H-20);b.vy*=-1;}}if(b.x<20||b.x>W-20){b.x=clamp(b.x,20,W-20);b.vx*=-1;}if(s.score>=7||s.lives<=0||s.time>90)finish();return;}
+ if(id==="breakout"){s.player.x=clamp(aim.x,65,W-65);move(b,dt);if(b.x<8||b.x>W-8)b.vx*=-1;if(b.y<8)b.vy=Math.abs(b.vy);if(b.vy>0&&b.y>H-35&&b.y<H-18&&Math.abs(b.x-s.player.x)<65){b.vy=-Math.abs(b.vy);b.vx=(b.x-s.player.x)*5;}for(const q of s.blocks)if(b.x>q.x-8&&b.x<q.x+q.w+8&&b.y>q.y-8&&b.y<q.y+q.h+8){s.blocks.splice(s.blocks.indexOf(q),1);s.score+=50;b.vy*=-1;break;}if(b.y>H){s.lives--;s.ball=ball(W/2,H-80,8);s.ball.vx=160;s.ball.vy=-235;}if(!s.lives||!s.blocks.length||s.time>120)finish();return;}
+ if(id==="pool"){const all=[b,...s.balls];for(const q of all){move(q,dt);q.vx*=Math.pow(.24,dt);q.vy*=Math.pow(.24,dt);bounce(q,35,35,W-35,H-35);}for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)collide(all[i],all[j]);const pockets=[[45,45],[W/2,45],[W-45,45],[45,H-45],[W/2,H-45],[W-45,H-45]];s.balls=s.balls.filter(q=>{if(pockets.some(([x,y])=>dist(q,{x,y})<24)){s.score+=10;return false;}return true;});if(pockets.some(([x,y])=>dist(b,{x,y})<20))s.ball=ball(220,220,11);if(!s.balls.length||s.shots>=12&&all.every(q=>Math.hypot(q.vx,q.vy)<8))finish();return;}
+ if(b.vx||b.vy){move(b,dt);
+ if(id==="bowling"){for(const p of s.pins)if(!p.hit&&dist(p,b)<p.r+b.r+13){p.hit=true;for(const q of s.pins)if(!q.hit&&dist(q,p)<34&&Math.random()<.65)q.hit=true;}if(b.y<15||b.x<190||b.x>530){const knocked=s.pins.filter(p=>p.hit).length,previous=s.rolls.at(-1)??0,n=knocked-(s.stage?previous:0);s.rolls.push(Math.max(0,n));s.score+=Math.max(0,n);s.ball=ball(W/2,H-45);if(knocked===10||s.stage===1){s.frame++;s.stage=0;for(const p of s.pins)p.hit=false;}else s.stage=1;if(s.frame>=10)finish();}return;}
+ const target={x:W/2,y:id==="skee"?100:125};if(b.y<target.y){const dx=Math.abs(b.x-target.x),points=id==="skee"?(dx<20?100:dx<43?50:dx<75?30:dx<110?10:0):(dx<35?20:0);s.score+=points;s.ball=ball(W/2,H-45);if(s.shots>=(id==="skee"?9:10))finish();}else if(b.x<0||b.x>W){s.ball=ball(W/2,H-45);if(s.shots>=(id==="skee"?9:10))finish();}
+ }
+ }
+ function draw(){rect(0,0,W,H,"#14263e");if(!s){label(name,W/2,H/2,36,"#7ce3ee");return;}
+ if(id==="pacolotl"){const a=32;for(let y=0;y<13;y++)for(let x=0;x<21;x++)if(wall(x,y))rect(24+x*a,12+y*a,a-2,a-2,"#245f8a");for(const q of s.dots)circle(40+q.x*a,28+q.y*a,q.big?9:3,"#ffdc72");for(const f of s.fish){circle(40+f.x*a,28+f.y*a,13,s.power?"#7fdbff":"#ff785e");label("><",40+f.x*a,33+f.y*a,13);}const [x,y]=s.cell;circle(40+x*a,28+y*a,12,"#f9a9c7");for(const z of [-1,1])for(let i=-1;i<=1;i++)line({x:40+x*a+z*8,y:28+y*a+i*4},{x:40+x*a+z*17,y:28+y*a+i*7},"#ef79a9",3);}
+ else if(id==="wheel"||id==="lights"){const n=id==="wheel"?8:24;for(let i=0;i<n;i++){const a=i/n*Math.PI*2+(id==="wheel"?(s.angle||0):0),x=W/2+Math.cos(a)*155,y=H/2+Math.sin(a)*155;circle(x,y,id==="wheel"?45:17,id==="lights"&&i===Math.floor(s.time*13)%24?"#fff":i===0?"#ffcf55":["#4fa6da","#d46bc4","#6cd3a4"][i%3]);if(id==="wheel")label([2,5,10,1,25,3,50,4][i],x,y+6,20);}label(id==="wheel"?"◀":"JACKPOT",id==="wheel"?550:W/2,H/2,24);}
+ else if(id==="whack"){for(const b of s.blocks){circle(b.x,b.y,42,"#2f5675");circle(b.x,b.y,30,b.on>s.time?"#ffcf66":"#102035");}}
+ else if(id==="pusher"){rect(135,40,450,320,"#35465a");rect(150,45,420,75+Math.sin(s.time*3)*42,"#7fb4c5");rect(135,350,450,12,"#ffcc67");for(const b of s.coins){circle(b.x,b.y,b.r,"#edb949");circle(b.x,b.y,8,"#ffdd85");}}
+ else if(id==="skee"||id==="hoops"){rect(170,40,380,380,"#8b644d");if(id==="skee")for(const [r,col] of [[115,"#6fafe0"],[78,"#5f79a3"],[44,"#e6a568"],[20,"#efcf62"]])circle(W/2,100,r,col);else{rect(W/2-100,65,200,65,"#eee");rect(W/2-45,105,90,9,"#f58b50");}circle(s.ball.x,s.ball.y,12,"#f6b45d");line(s.ball,aim,"#f5e8a3");}
+ else if(id==="bowling"){rect(195,25,330,390,"#bc9368");for(let i=0;i<8;i++)rect(200+i*40,25,2,390,"#a8835f");for(const p of s.pins)if(!p.hit)circle(p.x,p.y,10,"#fff");circle(s.ball.x,s.ball.y,13,"#6054ba");label("Frame "+(s.frame+1),610,75,18);}
+ else if(id==="pool"){rect(20,20,W-40,H-40,"#976742");rect(35,35,W-70,H-70,"#247c69");for(const x of [45,W/2,W-45])for(const y of [45,H-45])circle(x,y,18,"#101b22");for(const [i,b] of s.balls.entries())circle(b.x,b.y,b.r,["#edbd46","#e85c68","#6fa6f0","#c47ce1"][i%4]);circle(s.ball.x,s.ball.y,11,"#fff");line(s.ball,aim,"#cceacb");}
+ else if(id==="hockey"||id==="foos"){rect(20,20,W-40,H-40,id==="foos"?"#247b60":"#c9e9ee");line({x:20,y:H/2},{x:W-20,y:H/2},"#b37ec5",4);rect(W/2-95,12,190,10,"#e65c70");rect(W/2-95,H-22,190,10,"#57a9e8");if(id==="foos")for(let j=0;j<4;j++){const y=75+j*97;line({x:20,y},{x:W-20,y},"#8db3b0",3);for(let i=-2;i<=2;i++)circle(clamp((j%2?s.player.x:s.opponent.x)+i*95,30,W-30),y,10,j%2?"#57a9e8":"#e65c70");}circle(s.player.x,s.player.y,24,"#388bd5");circle(s.opponent.x,s.opponent.y,24,"#eb526d");circle(s.ball.x,s.ball.y,11,"#263241");}
+ else if(id==="breakout"){for(const q of s.blocks)rect(q.x,q.y,q.w,q.h,["#ea7092","#f2bb6b","#77cbd1"][Math.floor(q.y/23)%3]);rect(s.player.x-65,H-28,130,12,"#e6cb8c");circle(s.ball.x,s.ball.y,8,"#fff");}
+ label("Score "+s.score+"   ·   "+(id==="bowling"?"Frame "+Math.min(10,s.frame+1):"Time "+Math.floor(s.time)+"s")+"   ·   Shots "+s.shots,W/2,22,16,"#fff");}
+ function direction(dx,dy){if(id==="pacolotl"&&s){s.dir=[dx,dy];}else{aim.x=clamp(aim.x+dx*10,0,W);aim.y=clamp(aim.y+dy*10,0,H);}}
+ const keydown=e=>{if(!d.open)return;if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","w","a","s","d"," ","Enter"].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();keys.add(e.key);if(!e.repeat&&(e.key===" "||e.key==="Enter")){if(!s||finished)init();else shoot();}}};
+ const keyup=e=>keys.delete(e.key);
+ const loop=now=>{const dt=Math.min(.04,(now-(last||now))/1000);last=now;if(keys.has("ArrowLeft")||keys.has("a"))direction(-1,0);if(keys.has("ArrowRight")||keys.has("d"))direction(1,0);if(keys.has("ArrowUp")||keys.has("w"))direction(0,-1);if(keys.has("ArrowDown")||keys.has("s"))direction(0,1);const pad=Array.from(navigator.getGamepads?.()??[]).find(Boolean);if(pad){const x=pad.axes[0]||0,y=pad.axes[1]||0;if(Math.abs(x)>.3||Math.abs(y)>.3){if(id==="pacolotl")direction(Math.abs(x)>Math.abs(y)?Math.sign(x):0,Math.abs(y)>=Math.abs(x)?Math.sign(y):0);else{aim.x=clamp(aim.x+x*dt*380,0,W);aim.y=clamp(aim.y+y*dt*380,0,H);}}const pressed=!!(pad.buttons[0]?.pressed||pad.buttons[7]?.pressed);if(pressed&&!prior){if(!s||finished)init();else shoot();}prior=pressed;}tick(dt);draw();if(d.open)frame=requestAnimationFrame(loop);};
+ canvas.onpointermove=e=>{const r=canvas.getBoundingClientRect();aim.x=(e.clientX-r.left)*W/r.width;aim.y=(e.clientY-r.top)*H/r.height;};
+ canvas.onpointerdown=e=>{canvas.onpointermove(e);if(id==="pacolotl"&&s){const dx=aim.x-(40+s.cell[0]*32),dy=aim.y-(28+s.cell[1]*32);direction(Math.abs(dx)>Math.abs(dy)?Math.sign(dx):0,Math.abs(dy)>=Math.abs(dx)?Math.sign(dy):0);}else shoot();};
+ for(const [label,dx,dy] of [["←",-1,0],["↑",0,-1],["↓",0,1],["→",1,0]]){const b=document.createElement("button");b.textContent=label;b.onclick=()=>direction(dx,dy);controls.append(b);}const action=document.createElement("button");action.textContent="Action / Shoot";action.onclick=shoot;controls.append(action);
+ start.onclick=init;quit.onclick=()=>d.close();d.addEventListener("close",()=>{cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);g.arcadeRun=null;g.clearKeys();d.remove();});g.clearKeys();g.arcadeRun=d;document.body.append(d);d.showModal();window.addEventListener("keydown",keydown,true);window.addEventListener("keyup",keyup,true);frame=requestAnimationFrame(loop);
+}
