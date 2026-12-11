@@ -1,3 +1,5 @@
+import {registerFoodItems} from "./food-catalog.js";
+import {registerDeepConsumables} from "./deep-mine-content.js";
 import {pitCollision} from "./custom-mines.js";
 import {shaftBlocked} from "./mine-shaft.js";
 import {objectBlocked} from "./world-object-collision.js";
@@ -15,6 +17,7 @@ import {addFurnitureStore,constructionBlocked,registerFurnitureItems} from "./co
 import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
+import {installDeepMine} from "./deep-mine.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js";
@@ -135,7 +138,7 @@ export async function loadWorld({placements=true}={}) {
   },types);
   world.objects.push({id:"fernwood-sign",type:"sign",x:12,y:farm.height-3,text:"Fernwood · Woodland paths and quiet pools."},{id:"moonmere-sign",type:"sign",x:eastX+12,y:southY+2,text:"Moonmere Lake · A peaceful lakeside retreat."},{id:"gilded-grove-gate",type:"sign",x:eastX+12,y:farm.height+1,text:"Gilded Grove · Paid members only."},{id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+12,y:12,name:"Gilded Grove Collectibles",paidRequired:true});
   world.farmPlots={};world.objects.push({id:"bramble-jobs",type:"npc",name:"Bramble",role:"Village job broker",x:west+12,y:farm.height+13,skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
-  registerCropItems(items);registerFurnitureItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
+  registerDeepConsumables(items);registerCropItems(items);registerFoodItems(items);registerFurnitureItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
   const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
 
@@ -177,6 +180,7 @@ export async function loadWorld({placements=true}={}) {
   addCombatGrounds(world);
   installWillowfinHeadwaters(world);
   clearGroveShopSite(world);
+  installDeepMine(world);
   world.resourceOriginal.tiles=[...world.tiles];
   return world;
 }
@@ -207,7 +211,7 @@ export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrain
 export function nearestObject(world,player,range=64) {
   let nearest=null, distance=Infinity;
   for (const object of world.objects) {
-    if (object.collected) continue;
+    if (object.collected||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void") continue;
     const p=centerOf(world,object);
     const d=interactionScore(player,p.x,p.y,range,range===64?10:0);
     if (d<distance) { nearest=object; distance=d; }

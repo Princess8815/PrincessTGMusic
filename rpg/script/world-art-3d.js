@@ -1,3 +1,4 @@
+import {plantModel,wildPlantId} from "./plant-visuals.js";
 // Render-only world art. Geometry is seeded by tile position; it never changes resources or collisions.
 export function visualNoise(x,z,s=0){let n=Math.imul(Math.floor(x),374761393)^Math.imul(Math.floor(z),668265263)^Math.imul(s+1,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
 export function treeModel(add,kind,x,y,z){
@@ -18,9 +19,7 @@ export function treeModel(add,kind,x,y,z){
 export function sceneryModel(add,kind,x,y,z,seed=0){
  const a=visualNoise(x,z,seed)*6.283,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
  switch(kind){
- case "bush":for(let i=0;i<3;i++)at("bush",i===1?0x6d9c4b:0x477c43,(i-1)*.16,.16,.04,.33,.31,.31,a);break;
- case "flowers":for(let i=0;i<3;i++){const dx=(i-1)*.13,dz=(i%2)*.14;at("cylinder",0x54804a,dx,.11,dz,.025,.22,.025);at("ball",[0xf6d36b,0xe994b6,0xe9eee0][(i+seed)%3],dx,.23,dz,.12,.095,.12);}break;
- case "mushrooms":for(let i=0;i<2;i++){at("cylinder",0xe2d4b9,i*.13,.065,0,.065,.13,.065);at("ball",0xb66d55,i*.13,.15,0,.19,.10,.19);}break;
+ case "bush":case "flowers":case "mushrooms":plantModel(add,wildPlantId(kind,x,z,seed),1,x,y,z);break;
  case "pebbles":for(let i=0;i<3;i++)at("rock",0x8e9893,(i-1)*.13,.045,.05*i,.15,.11,.14,a+i);break;
  case "barrel":at("cylinder",0x9e7043,0,.33,0,.52,.66,.52);for(const h of [.13,.53])at("cylinder",0x666e70,0,h,0,.55,.065,.55);at("cylinder",0xc19966,0,.665,0,.46,.025,.46);break;
  case "crate":at("box",0x9a744b,0,.25,0,.55,.50,.55);for(const s of [-1,1]){at("box",0xc5a06a,s*.22,.25,.285,.065,.49,.035);at("box",0xc5a06a,0,.25+s*.20,.285,.51,.065,.035);}at("box",0xc5a06a,0,.25,.29,.065,.55,.03,0,.75);break;
@@ -55,6 +54,12 @@ export function armorModel(piece,gear,firstPerson=false){
  emit("legs",(p,c,e,d)=>{for(const [s,side] of [[-1,"left"],[1,"right"]]){p(side+"Leg","ball",c,s*.18,.25,.01,.22,.24,.26);p(side+"Leg","box",e,s*.18,.265,.148,.13,.075,.035);p(side+"Knee","ball",d,s*.18,.15,.075,.19,.21,.23);p(side+"Knee","ball",c,s*.18,.18,.155,.15,.12,.09);p(side+"Knee","ball",e,s*.18,.195,.20,.065,.045,.025);}});
  emit("boots",(p,c,e,d)=>{for(const [s,side] of [[-1,"left"],[1,"right"]]){const x=s*.18,k=side+"Knee";p(k,"ball",d,x,.027,.13,.207,.038,.294);p(k,"ball",c,x,.091,.13,.216,.16,.30);p(k,"ball",c,x,.147,.071,.195,.19,.22);p(k,"ball",e,x,.082,.231,.18,.10,.13);p(k,"ball",d,x,.188,.071,.207,.06,.216);p(k,"ball",e,x,.201,.071,.197,.032,.207);p(k,"ball",e,x,.144,.187,.125,.052,.036);}});
  emit("gloves",(p,c,e,d)=>{for(const [s,side] of [[-1,"left"],[1,"right"]]){p(side+"Elbow","ball",c,s*.30,.26,.10,.17,.17,.19);p(side+"Elbow","cylinder",d,s*.30,.35,.075,.18,.095,.18);p(side+"Elbow","box",e,s*.30,.27,.20,.13,.055,.035);}});
- emit("offhand",(p,c,e,d)=>{p("leftElbow","shield",d,-.42,.35,.24,.40,.51,.09,0,-.12);p("leftElbow","shield",e,-.42,.35,.30,.36,.47,.045,0,-.12);p("leftElbow","shield",c,-.42,.35,.334,.30,.40,.035,0,-.12);p("leftElbow","ball",e,-.42,.37,.37,.14,.14,.085);for(const s of [-1,1])p("leftElbow","ball",d,-.42+s*.11,.46,.35,.045,.045,.035);});
+ emit("offhand",(p,c,e,d)=>{p("leftElbow","shield",d,-.42,.35,.24,.40,.51,.09,0,-.12);
+  // The back is a finished shield, not an unlit dark silhouette. The solid rim,
+  // inset rear plate, leather arm loop and raised hand grip face the wielder.
+  p("leftElbow","shield",e,-.42,.35,.185,.365,.475,.025,0,-.12);
+  p("leftElbow","shield",c,-.42,.35,.164,.321,.416,.026,0,-.12);
+  for(const dx of [-.105,.105]){p("leftElbow","box",0x73523a,-.42+dx,.35,.135,.045,.225,.045,0,-.12);for(const dy of [-.087,.087])p("leftElbow","ball",e,-.42+dx,.35+dy,.110,.036,.036,.022);}
+  p("leftElbow","box",0x503c2d,-.42,.35,.098,.20,.055,.06,0,-.12);p("leftElbow","shield",e,-.42,.35,.30,.36,.47,.045,0,-.12);p("leftElbow","shield",c,-.42,.35,.334,.30,.40,.035,0,-.12);p("leftElbow","ball",e,-.42,.37,.37,.14,.14,.085);for(const s of [-1,1])p("leftElbow","ball",d,-.42+s*.11,.46,.35,.045,.045,.035);});
  emit("ammo",(p,c,e,d)=>{p("body","cylinder",0x77563d,.21,.52,-.25,.13,.43,.13,0,-.35);for(let i=0;i<3;i++){p("body","cylinder",0x94744d,.16+i*.05,.79,-.25,.022,.28,.022,0,-.35);p("body","cone",e,.16+i*.05,.94,-.25,.065,.10,.065);}});
 }

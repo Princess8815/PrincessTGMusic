@@ -9,6 +9,8 @@ export function gaitPose(phase,amount,time,working=false,attack=1,holding=false,
  leftArm:-s*.42*stride,rightArm:(holding?-.20-s*.14*stride:-s*-.42*stride)-hit*.82-work,leftElbow:.08+Math.max(0,s)*.14*stride,rightElbow:(holding?.25:.08)+hit*.32+work*.3,
  handX:c*.020*a,handY:Math.abs(s)*.024*a+Math.sin(time*2.2)*.004*(1-a),handRoll:s*.045*a};
 }
+export function climbPose(phase,active=true){const s=Math.sin(phase),c=Math.cos(phase),p=gaitPose(0,0,0);return {...p,bob:0,lean:-.12,sway:s*.035,tail:.09*c,gill:.03*c,leftArm:-1.72+s*.48,rightArm:-1.72-s*.48,leftElbow:.8+c*.25,rightElbow:.8-c*.25,leftLeg:-.5-s*.48,rightLeg:-.5+s*.48,leftKnee:.8+s*.30,rightKnee:.8-s*.30,handY:s*.13,handX:0,handRoll:c*.09};}
+export function swimPose(time,moving){const s=Math.sin(time*5)*(moving?1:.35),p=gaitPose(0,0,time);return {...p,bob:Math.sin(time*2)*.025,lean:-.25,leftArm:-.7+s*.6,rightArm:-.7-s*.6,leftElbow:.45,rightElbow:.45,leftLeg:s*.28,rightLeg:-s*.28,tail:s*.5,handY:s*.055};}
 export function updateGait(state,time,x,z,moving,walkTime=null){
  const dt=clamp(time-(state.time??time),0,.1),dx=x-(state.x??x),dz=z-(state.z??z),distance=Math.hypot(dx,dz);
  const walking=moving??(distance>.0002&&distance<1);
@@ -30,15 +32,34 @@ export function buildRig(T,group,piece,appearance,armor){
  at("body","ball",skin,0,.42,0,.46,.57,.39);at("body","ball",belly,0,.39,.145,.30,.40,.15);
  at("head","ball",skin,0,.77,.03,.68,.45,.51);
  at("head","ball",skin,0,.70,.245,.21,.12,.10);
- at("tail","ball",skin,0,.26,-.30,.22,.24,.44);at("tail","ball",gill,0,.28,-.52,.13,.23,.32);
+ const tail=appearance.tail??"Curved";
+ at("tail","ball",skin,0,.26,-.30,.22,.24,.44);at("tail","ball",gill,tail==="Curved"?.065:0,tail==="Curved"?.34:.28,-.52,tail==="Fan"?.31:.13,tail==="Fan"?.34:.23,tail==="Straight"?.42:.32);
+ if(appearance.pattern&&appearance.pattern!=="Plain"){for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*.21,y=.44+Math.sin(a)*.17;at("body","ball",gill,x,y,.14,appearance.pattern==="Stripes"?.14:appearance.pattern==="Freckles"?.035:.07,.035,.025,0,appearance.pattern==="Stripes"?.3:0);}}
+
  for(const [s,side] of [[-1,"left"],[1,"right"]]){
-  at("head","ball",eye,s*.18,.81,.25,.073,.089,.05,0,0,"gloss");at("head","ball",0xffffff,s*.18-.014,.834,.274,.019,.022,.012);
+  const sleepy=appearance.eyes==="Sleepy",sparkle=appearance.eyes==="Sparkle";
+  at("head","ball",eye,s*.18,.81,.25,sparkle?.092:.073,sleepy?.036:sparkle?.112:.089,.05,0,0,"gloss");
+  if(!sleepy)at("head","ball",0xffffff,s*.18-.014,.834,.274,sparkle?.032:.019,.022,.012);
+  if(appearance.blush)at("head","ball",gill,s*.235,.715,.237,.09,.046,.025);
+  if(appearance.face&&appearance.face!=="None"){const x=s*.18;for(let k=0;k<12;k++){const a=k*Math.PI/6,dx=Math.cos(a),dy=Math.sin(a);at("head","ball",accessory,x+dx*.065,.81+dy*.066,.287,.019,.019,.018);}if(appearance.face==="Square glasses")for(const y of [.745,.875])at("head","box",accessory,x,y,.293,.133,.015,.014);}
+
   at(side+"Arm","ball",skin,s*.28,.47,.035,.15,.24,.15,0,s*.12);
   at(side+"Elbow","ball",skin,s*.30,.33,.075,.14,.20,.14);at(side+"Elbow","ball",skin,s*.30,.25,.10,.15,.13,.17);
   at(side+"Leg","ball",skin,s*.18,.245,0,.20,.22,.22);at(side+"Knee","ball",skin,s*.18,.115,.045,.17,.19,.21);at(side+"Knee","ball",skin,s*.18,.075,.12,.19,.12,.27);
-  for(let i=0;i<3;i++){at(side+"Gill","ball",gill,s*(.35+i*.022),.81-i*.08,-.015,.30,.105,.10,0,s*(.50-i*.32));for(let j=0;j<3;j++)at(side+"Gill","ball",gill,s*(.42+j*.035),.83-i*.08+(j-1)*.023,-.008,.09,.038,.055,0,s*.5);}
+  for(let i=0;i<3;i++){const shape=appearance.gillStyle??"Feathery",length=shape==="Long"?.40:shape==="Rounded"?.22:.30;at(side+"Gill","ball",gill,s*(.35+i*.022),.81-i*.08,-.015,length,shape==="Rounded"?.14:.105,.10,0,s*(.50-i*.32));if(shape==="Feathery")for(let j=0;j<3;j++)at(side+"Gill","ball",gill,s*(.42+j*.035),.83-i*.08+(j-1)*.023,-.008,.09,.038,.055,0,s*.5);}
+
  }
- if(appearance.head&&!appearance.gear?.head&&appearance.head!=="None")at("head","cone",accessory,0,1.08,.02,.29,.24,.25);
+ if(appearance.face&&appearance.face!=="None")at("head","box",accessory,0,.81,.29,.11,.018,.018);
+ if(!appearance.gear?.head){
+  if(appearance.head==="Bow"){for(const s of [-1,1])at("head","ball",accessory,s*.14,1.005,.04,.22,.14,.10,0,s*.35);at("head","ball",accessory,0,1.005,.10,.09,.09,.08);}
+  if(appearance.head==="Flower"){for(let i=0;i<6;i++){const a=i*Math.PI/3;at("head","ball",accessory,.23+Math.cos(a)*.07,.99+Math.sin(a)*.07,.09,.09,.09,.04);}at("head","ball",0xffdb7b,.23,.99,.125,.07,.07,.04);}
+  if(appearance.head==="Beanie"){at("head","ball",accessory,0,1.00,.015,.54,.24,.40);at("head","ball",accessory,0,1.14,.015,.12,.12,.12);}
+  if(appearance.head==="Crown"){at("head","cylinder",accessory,0,1.00,.02,.35,.095,.31);for(let i=0;i<5;i++){const a=i*Math.PI*2/5;at("head","cone",accessory,Math.cos(a)*.14,1.10,.02+Math.sin(a)*.12,.10,.20,.10);}}
+ }
+ if(appearance.neck==="Scarf"){at("body","ball",accessory,0,.60,.035,.45,.10,.40);at("body","box",accessory,.11,.46,.225,.11,.25,.035);}
+ if(appearance.neck==="Necklace"){for(let i=0;i<9;i++){const a=i*Math.PI/8;at("body","ball",accessory,Math.cos(a)*.17,.60-Math.sin(a)*.11,.205,.035,.035,.035);}at("body","ball",accessory,0,.46,.215,.065,.075,.035);}
+ if(appearance.neck==="Bow tie"){for(const s of [-1,1])at("body","ball",accessory,s*.075,.58,.218,.13,.075,.045,0,s*.3);at("body","ball",accessory,0,.58,.245,.06,.06,.045);}
+
  armor((type,c,x,y,z,w,h,d,ry=0,rz=0,part="body",finish="metal")=>at(part,type,c,x,y,z,w,h,d,ry,rz,finish),appearance.gear);
  const grip=new T.Group();grip.position.set(0,-.12,.065);parts.rightElbow.add(grip);parts.grip=grip;
  return parts;

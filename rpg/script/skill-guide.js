@@ -10,7 +10,7 @@ export const SKILL_DESCRIPTIONS={
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
  fletching:"Make bows, arrows and other ranged supplies through the Craft menu. Higher levels unlock more advanced recipes.",
  fishing:"Equip a fishing rod, approach water and fish by keeping the fish inside the green zone. Fish availability depends on water type, climate, weather, season and time.",
- cooking:"Interact with a lit campfire to cook raw fish. Higher Cooking levels unlock more fish and lower the chance of burning food.",
+ cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
  firemaking:"Use wood or logs with a tinderbox in your inventory on clear outdoor grass. Higher levels unlock additional fuels.",
  farming:"Till soil, plant seeds in season, water crops and harvest when ready. Feed and breed livestock to gain additional Farming XP.",
  construction:"Build farm structures at the sawmill construction bench or expand your house with the Construction Hammer. Materials are consumed during building. Members earn XP; free players can use level 1 construction."
@@ -53,6 +53,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
   const detail=fishing?list(d.waterTypes).join(", ")+" · "+list(d.climates).join(", ")+" · "+list(d.seasons).join(", ")+" · "+list(d.periods).join(", ")+" · "+list(d.weather).join(", ")+" · "+d.xp+" base XP":"Cook "+name(d.raw)+" at a campfire · "+d.cookXp+" base XP · "+d.burn+"% burn chance at required level";
   add("fish:"+id,name(fishing?d.raw:d.cooked),fishing?d.level:d.cookLevel,fishing?"Fish":"Cooking recipes",d,detail,fishing?fisher:[],{icon:item.icon,iconAsset:item.iconAsset});
  }
+ if(skill==="cooking")for(const d of [...(w.life?.meals??[]),...(w.life?.basicCooking??[]),...(w.life?.seasonings??[])])add("meal:"+d.cooked,name(d.cooked),d.cookLevel,"Cooking recipes",d,d.ingredients.map(i=>name(i.id)+" ×"+i.quantity).join(" · ")+" · "+d.heal+" HP · "+d.restoreStamina+" SP · "+d.burn+"% base burn",[],{icon:items[d.cooked]?.icon});
  if(skill==="firemaking")for(const [id,d] of Object.entries(w.life?.fire??{}))add("fuel:"+id,name(d.wood),d.level,"Fire fuels",d,"Burns for "+d.seconds+" seconds · "+d.xp+" base XP · Requires a tinderbox",[],{icon:items[d.wood]?.icon,iconAsset:items[d.wood]?.iconAsset});
  if(skill==="farming"){
   for(const [id,d] of Object.entries(w.life?.crop??{}))add("crop:"+id,d.name??name(id),d.level,"Crops",d,d.days+" watered days · "+list(d.seasons).join(", ")+" · "+d.xp+" base XP"+(d.store===false?" · Seeds may be found outside the general store":""),[],{icon:d.icon??items[id]?.icon,iconAsset:items[id]?.iconAsset});
