@@ -66,6 +66,41 @@ export function bowAim(renderer,facing){
  const pitch=renderer?.firstPersonActive?Math.max(-Math.PI/2+.001,Math.min(Math.PI/2-.001,Number(renderer.pitch)||0)):0;
  return {angle,pitch,dx:Math.cos(angle)*Math.cos(pitch),dy:Math.sin(angle)*Math.cos(pitch),dz:Math.sin(pitch)};
 }
+// Gravity in tile units. Full draw is calibrated to the rated maximum
+// horizontal distance on level ground at the optimal launch angle.
+export const ARROW_GRAVITY=9.8;
+export function aimPrecision(level,bowAccuracy,charge){
+ const skill=Math.max(1,Math.min(99,Number(level)||1)),bonus=Math.max(0,Number(bowAccuracy)||0),q=Math.max(0,Math.min(1,charge));
+ return {perfect:Math.min(.96,.18+skill*.0055+bonus*.003+q*.10),spread:Math.max(.004,.11/(1+skill*.035+bonus*.025)*(1+(1-q)*.5))};
+}
+export function spreadAim(aim,level,bowAccuracy,charge,rng=Math.random){
+ const p=aimPrecision(level,bowAccuracy,charge),perfect=rng()<p.perfect;
+ const angle=aim.angle+(perfect?0:(rng()*2-1)*p.spread),pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,aim.pitch+(perfect?0:(rng()*2-1)*p.spread)));
+ return {angle,pitch,perfect,dx:Math.cos(angle)*Math.cos(pitch),dy:Math.sin(angle)*Math.cos(pitch),dz:Math.sin(pitch)};
+}
+export function launchVelocity(rangeTiles,charge,aim,height=1.05){
+ const r=Math.max(.01,rangeTiles*Math.max(0,Math.min(1,charge))),v=Math.sqrt(ARROW_GRAVITY*(Math.hypot(r,height)-height));
+ return {vx:aim.dx*v,vy:aim.dy*v,vz:aim.dz*v};
+}
+export function arrowSurvives(reason,rng=Math.random){return rng()<({ground:.75,enemy:.55,self:.55,blocked:.30}[reason]??0);}
+export function ballisticArrowStep(shot,dt,scene,canOccupy,enemies,targetable,heightAt,player=null){
+ const t=scene.tileSize,ground=(x,y)=>heightAt(x,y),count=Math.max(1,Math.ceil(dt*Math.max(120,Math.hypot(shot.vx,shot.vy,shot.vz)*t)/3)),step=dt/count;
+ for(let i=0;i<count;i++){
+  const x=shot.x+shot.vx*t*step,y=shot.y+shot.vy*t*step,h=shot.height+shot.vz*step-ARROW_GRAVITY*step*step/2;
+  shot.age+=step;shot.vz-=ARROW_GRAVITY*step;
+  if(!canOccupy(scene,x,y,1))return {done:true,reason:"blocked"};
+  shot.x=x;shot.y=y;shot.height=h;shot.pitch=Math.atan2(shot.vz,Math.hypot(shot.vx,shot.vy));
+  if(shot.age>.3&&shot.vz<0&&player&&Math.hypot(player.x-x,player.y-y)<=t*.32){
+   const base=ground(player.x,player.y)+(player.jumpHeight??0);if(h>=base&&h<=base+1.16)return {done:true,reason:"self"};
+  }
+  if(h<=ground(x,y)+.035){shot.height=ground(x,y)+.035;return {done:true,reason:"ground"};}
+  if(scene.id!=="outside"&&h>ground(x,y)+3.2)return {done:true,reason:"blocked"};
+  const hit=enemies.find(e=>{if(!targetable(e)||e.jump||Math.hypot(e.x-x,e.y-y)>shot.hitRadius)return false;const base=ground(e.x,e.y),body=e.boss?2.05:/chicken|rat|slime|mole/i.test(e.def?.appearance??e.def?.name??"")?.85:1.25;return h>=base&&h<=base+body;});
+  if(hit)return {done:true,reason:"enemy",enemy:hit};
+  if(shot.age>20)return {done:true,reason:"expired"};
+ }
+ return {done:false};
+}
 export function arrowStep(shot,dt,scene,canOccupy,enemies,targetable,heightAt=null){
  let remaining=Math.min(shot.remaining,Math.max(0,dt)*shot.speed);
  // Substeps prevent tunnelling through walls and monsters at high draw.
