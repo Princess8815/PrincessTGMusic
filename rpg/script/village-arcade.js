@@ -1,4 +1,4 @@
-import {stopLight,LIGHT_ATTEMPTS,LIGHT_LIMIT} from "./light-chase.js";
+import {stopLight,LIGHT_ATTEMPTS,LIGHT_LIMIT,lightPot,settleLightPot} from "./light-chase.js";
 import {isScreenGame,drawScreenGame,initClam,hitClam,tickClam} from "./arcade-attract.js";
 import {ARCADE_PACKS,EXTRA_PRIZES,registerRangePrizes,packContents} from "./arcade-range-prizes.js";
 import {machineFor,buyPusherDrop,registerPusherPrizes,claimPusherPrizes} from "./coin-pusher.js";
@@ -54,6 +54,7 @@ export function arcadePrizes(g){
 }
 export function registerArcadePrizes(items){registerPusherPrizes(items);registerRangePrizes(items);for(const [id,name,icon] of [["arcade_plush","Axolotl Arcade Plush","🧸"],["arcade_trophy","Starlight Arcade Trophy","🏆"],["arcade_crown","Arcade Champion Crown","👑"],["arcade_pearl","Legendary Arcade Pearl","🔮"]])items[id]={name,icon,category:"Misc",maxStack:1,stackLimit:1,description:"A prize from the village arcade.",...(id==="arcade_plush"?{iconAsset:"assets/arcade/arcade_plush.svg"}:{})};}
 export function openArcade(g,id,station){
+ if(station?.type==="arcade-station")id=station.game;
  if(g.arcadeRun||g.rangeRun||!ARCADE_GAMES[id]||!station)return;
  if(id==="bowling"){openBowling(g,station,arcadeScore);return;}
  if(!g.renderer.view?.shown){g.notify("Switch to a 3D camera to play this arcade station.");return;}
@@ -80,7 +81,7 @@ export function openArcade(g,id,station){
  const finish=()=>{if(!s||finished)return;finished=true;const tickets=id==="pusher"?s.tickets:id==="wheel"||id==="lights"?s.score:Math.max(1,Math.floor(s.score/divisor));if(id==="pusher"){s.done=true;claimPusherPrizes(g);}play.finished=true;const r=arcadeScore(g,id,s.score,id==="pusher"?0:tickets);info.textContent=(["hockey","foos"].includes(id)?"You "+s.score+" : "+s.opponentScore+" CPU · "+(s.score>s.opponentScore?"You win!":s.score===s.opponentScore?"Draw":"CPU wins"):"Score: "+s.score)+" · Best: "+r.best+" · Tickets: "+tickets+(id==="pusher"?" · Plushies: "+s.plushWon:"")+(r.pending?" · Collect waiting tickets at the prize counter.":"");start.disabled=false;hint.textContent="A / Space: play again (1 coin) · B / Backspace: exit";};
  const init=()=>{if(s&&!finished)return;if(g.inventory.capacityFor(ARCADE_TICKET)<1){info.textContent="Free inventory space at the bank deposit chest first.";return;}if(id!=="pusher"&&!g.inventory.exchange([{id:"coin",quantity:1}],[])){info.textContent="You need one Village Coin.";return;}void g.saves?.save();
  finished=false;play.finished=false;start.disabled=true;hint.textContent=id==="wheel"?"A / RT / Space: spin · B / Backspace: exit":id==="hockey"?"Left stick / mouse: move mallet · B / Backspace: exit":"Stick / mouse to aim · A / Space to act · B / Backspace to exit";s={score:0,opponentScore:0,time:0,shots:0,ball:ball(W/2,H-45),balls:[],cool:0,lives:3,frame:0,rolls:[],pins:[],player:{x:W/2,y:H-55,r:24},opponent:{x:W/2,y:65,r:24},blocks:[],dots:[],fish:[],power:0,dir:[1,0],cell:[1,1],step:0,coins:[],spin:0,stage:0};
- if(id==="lights"){hint.textContent="A / RT / Space / click: stop the light · B / Backspace: exit";}
+ if(id==="lights"){s.jackpot=lightPot(g).amount;g.scene.lightJackpot=s.jackpot;hint.textContent="A / RT / Space / click: stop the light · B / Backspace: exit";}
  if(id==="wheel")s.angle=WHEEL_IDLE_ANGLE;
  if(id==="bowling"){for(let row=0;row<4;row++)for(let j=0;j<=row;j++)s.pins.push(ball(W/2+(j-row/2)*29,75-row*19,10));}
  if(id==="pool"){s.ball=ball(220,220,11);for(let row=0;row<5;row++)for(let j=0;j<=row;j++)s.balls.push(ball(450+row*20,220+(j-row/2)*23,10));}
@@ -94,7 +95,7 @@ export function openArcade(g,id,station){
  function wall(x,y){return x<1||x>19||y<1||y>11||((x%4===0&&y%4!==2&&y!==1&&y!==11)||(y%4===0&&x%4!==2&&x!==1&&x!==19));}
  function shoot(){if(!s||finished||s.cool>0)return;
  if(id==="darts"){const q=dartAim(aim,s);s.score+=dartValue(q.x,q.y);s.shots++;s.dots.push(q);s.cool=.35;if(s.shots===9)finish();return;}
- if(id==="lights"){if(stopLight(s)&&s.shots>=LIGHT_ATTEMPTS)finish();return;}
+ if(id==="lights"){if(stopLight(s)&&s.shots>=LIGHT_ATTEMPTS){const pot=lightPot(g);settleLightPot(pot,s.lightStop);g.scene.lightJackpot=pot.amount;finish();}return;}
  if(id==="wheel"){startWheel(s,g.player.skills?.strength?.level??1);return;}
  if(id==="whack"){hitClam(s,aim);return;}
  if(id==="pusher"){if(buyPusherDrop(g,s.machine,aim.x/W*100)){s.shots++;s.cool=.10;void g.saves?.save();}else{s.cool=.35;if(g.inventory.count("coin")<1)g.notify("You need a Village Coin for each drop.");}return;}
