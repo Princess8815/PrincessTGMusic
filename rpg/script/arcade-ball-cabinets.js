@@ -7,8 +7,8 @@ export const HOOP={x:0,y:1.50,z:-1.18,r:.18};
 export const SKEE_TILT=Math.atan2(1.04,1.22),SKEE_SCALE=.67;
 // Flat carpet lane feeds into a smooth quadratic launch ramp. Target plate is a separate incline.
 export const SKEE_LIP=-.48,SKEE_R=.051,SKEE_BACK=-1.69,SKEE_ROOF=2.09;
-export const skeeHeight=z=>z>=SKEE_LIP?.43+.15*clamp((.02-z)/.5,0,1)**2:.58+1.04*clamp((SKEE_LIP-z)/1.22,0,1);
-const laneSlope=z=>-.6*clamp((.02-z)/.5,0,1);
+export const skeeHeight=z=>z>=SKEE_LIP?.43+.15*clamp((-.28-z)/.20,0,1)**2:.58+1.04*clamp((SKEE_LIP-z)/1.22,0,1);
+const laneSlope=z=>-1.5*clamp((-.28-z)/.20,0,1);
 export const SKEE_RAIL=.665-SKEE_R/SKEE_SCALE;
 export function skeePoints(x,z){for(const cup of SKEE_CUPS)if(Math.hypot(x-cup.x,(z-cup.z)/Math.cos(SKEE_TILT))<=cup.r)return cup.score;for(const ring of [...SKEE_RINGS.slice(4),...SKEE_RINGS.slice(0,4)])if(Math.hypot(x-ring.x,(z-ring.z)/Math.cos(SKEE_TILT))<=ring.r)return ring.score;return Math.abs(x)<.69&&z<-.48&&z>-1.71?10:0;}
 const origin=(id,x=0)=>({x,y:id==="skee"?skeeHeight(1.18)+SKEE_R:.80,z:1.18});
@@ -23,7 +23,7 @@ export function cabinetShotStatus(s){if(s.flight)return "Ball in play";return ["
 export function launchCabinetBall(s,id){
  if(s.flight||s.cool>0||s.shots>=(id==="skee"?9:10))return false;
  if(s.shotStage<2){s.shotStage++;s.cool=.20;return false;}
- const a=s.shotAngle*Math.PI/180,p=s.shotPower,speed=id==="skee"?.85+4.45*p:3.4+5.3*p,angle=id==="skee"?0:55*Math.PI/180,v=speed*Math.cos(angle);
+ const a=s.shotAngle*Math.PI/180,p=s.shotPower,speed=id==="skee"?.85+5.2*p:3.4+5.3*p,angle=id==="skee"?0:55*Math.PI/180,v=speed*Math.cos(angle);
  s.arcadeBall=origin(id,s.shotPosition);s.shots++;s.flight={t:0,mode:id==="skee"?"roll":"air",vx:Math.sin(a)*v,vz:-Math.cos(a)*v,vy:speed*Math.sin(angle),scored:false,settle:0};return true;
 }
 function scoreShot(s,f,points){if(f.scored)return;f.scored=true;f.mode="return";f.settle=0;s.score+=points;s.lastShot=points;}
@@ -43,8 +43,8 @@ function advanceSkee(s,dt){
  if(f.mode==="roll"){
   const slope=laneSlope(b.z),along=-G*slope/(1+slope*slope);f.vz+=along*dt;const drag=Math.exp(-.40*dt);f.vz*=drag;f.vx*=drag;
   b.x+=f.vx*dt/SKEE_SCALE;b.z+=f.vz*dt;b.y=skeeHeight(b.z)+SKEE_R;skeeWall(b,f);
-  if(b.z<=SKEE_LIP&&f.vz<0){b.z=SKEE_LIP;b.y=skeeHeight(b.z)+SKEE_R;f.vy=f.vz*laneSlope(b.z);f.mode="air";}
-  else if(b.z>1.45||f.t>6||Math.hypot(f.vx,f.vz)<.08)scoreShot(s,f,0);return;
+  if(b.z<=SKEE_LIP&&f.vz<0){b.z=SKEE_LIP;b.y=skeeHeight(b.z)+SKEE_R;const tangent=laneSlope(b.z);f.vz/=Math.hypot(1,tangent);f.vy=f.vz*tangent;f.mode="air";}
+  else if(b.z>1.45||f.t>6||Math.hypot(f.vx,f.vz)<.08){b.z=Math.min(b.z,1.45);scoreShot(s,f,0);}return;
  }
  const old={...b};f.vy-=G*dt;b.x+=f.vx*dt/SKEE_SCALE;b.y+=f.vy*dt;b.z+=f.vz*dt;skeeWall(b,f);
  // Backstop and protective cover keep even a full-power shot in the machine.
@@ -59,7 +59,7 @@ function advanceSkee(s,dt){
    else{skeeDrain(s,f,skeePoints(b.x,b.z));}
   }else{f.mode="roll";f.vy=0;f.vz=Math.abs(f.vz)*.65;f.vx*=.65;}
  }
- if(b.z>1.45||f.t>8)scoreShot(s,f,0);
+ if(b.z>1.45||f.t>8){b.z=Math.min(b.z,1.45);scoreShot(s,f,0);}
 }
 function advance(s,id,dt){if(id==="skee"){advanceSkee(s,dt);return;}const f=s.flight,b=s.arcadeBall;f.t+=dt;
  if(f.mode==="return"){f.settle+=dt;b.y-=dt*1.5;b.z+=dt*.4;return;}
