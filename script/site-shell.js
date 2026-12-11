@@ -1,3 +1,4 @@
+import {installControllerLauncher} from "./controller-launcher.js";
 // Public navigation renders independently of Firebase; account links attach later.
 import {publicError,errorCode} from "./site-errors.js";
 import "./toast-sound.js";
@@ -392,3 +393,5 @@ else init();
 
 // Start mock placements independently of navigation initialization.
 void import("./banner-ads.js").then(m=>m.startTestBanner()).catch(error=>console.warn("[PTG test banner] load failed",error));
+
+installControllerLauncher();
