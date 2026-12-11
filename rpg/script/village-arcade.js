@@ -10,6 +10,7 @@ export const ARCADE_GAMES={
  bowling:["Bowling","Aim and bowl ten frames, with spares and strikes.",20],
  hockey:["Air Hockey","Move your mallet and score against the computer.",1],
  pool:["Pool","Aim the cue and pocket balls in twelve shots.",10],
+ darts:["Darts","Aim nine darts at the numbered board. Doubles, triples and bullseyes award extra points.",50],
  foos:["Foosball","Move your rods and strike the ball past the computer.",1],
  breakout:["Coral Breaker","Bounce the pearl to break coral blocks.",50],
  whack:["Clam Pop","Hit the glowing clams before they close.",10]
@@ -17,6 +18,9 @@ export const ARCADE_GAMES={
 export const ARCADE_TICKET="range_ticket";
 const W=720,H=440,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const rnd=(a,b)=>a+Math.random()*(b-a);
+const DART_NUMBERS=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+export function dartValue(x,y){const dx=x-W/2,dy=y-H/2,r=Math.hypot(dx,dy);if(r>175)return 0;if(r<=7)return 50;if(r<=17)return 25;const a=(Math.atan2(dx,-dy)+Math.PI*2+Math.PI/20)%(Math.PI*2),n=DART_NUMBERS[Math.floor(a/(Math.PI/10))];return n*(r>=165?2:r>=97&&r<=107?3:1);}
+const dartAim=(aim,s)=>({x:aim.x+Math.sin(s.time*3.9)*11,y:aim.y+Math.cos(s.time*5.1)*9});
 export function arcadeScore(g,id,score,tickets){
  const root=g.featureState??={},all=root.arcade??={},s=all[id]??={best:0,scores:[]};
  score=Math.max(0,Math.floor(score));tickets=Math.max(0,Math.floor(tickets));
@@ -73,6 +77,7 @@ export function openArcade(g,id,station){
  };
  function wall(x,y){return x<1||x>19||y<1||y>11||((x%4===0&&y%4!==2&&y!==1&&y!==11)||(y%4===0&&x%4!==2&&x!==1&&x!==19));}
  function shoot(){if(!s||finished||s.cool>0)return;
+ if(id==="darts"){const q=dartAim(aim,s);s.score+=dartValue(q.x,q.y);s.shots++;s.dots.push(q);s.cool=.35;if(s.shots===9)finish();return;}
  if(id==="lights"){const k=Math.floor(s.time*13)%24,d=Math.min(k,24-k);s.score+=d===0?100:d===1?30:10;s.shots++;s.cool=.45;if(s.shots>=5)finish();return;}
  if(id==="wheel"){if(s.spin)return;s.spin=3;s.angle=rnd(0,Math.PI*2);return;}
  if(id==="whack"){const b=s.blocks.find(b=>b.on>s.time&&dist(b,aim)<42);if(b){b.on=0;s.score+=10;}return;}
@@ -85,6 +90,7 @@ export function openArcade(g,id,station){
  if(id==="pool"){if(s.shots>=12||s.balls.some(q=>Math.hypot(q.vx,q.vy)>8))return;s.shots++;strike(s.ball,aim.x,aim.y,560);s.cool=.2;}
  }
  function tick(dt){if(!s||finished)return;s.time+=dt;s.cool=Math.max(0,s.cool-dt);
+ if(id==="darts")return;
  if(id==="wheel"){if(s.spin){s.spin-=dt;s.angle+=dt*(Math.max(0,s.spin)*8+.2);if(s.spin<=0){s.spin=0;s.score=[2,5,10,1,25,3,50,4][Math.floor(((Math.PI*2-s.angle%(Math.PI*2))/(Math.PI*2))*8)%8];finish();}}return;}
  if(id==="lights"){if(s.time>45)finish();return;}
  if(id==="pacolotl"){if(s.time>180){finish();return;}s.power=Math.max(0,s.power-dt);s.step+=dt;if(s.step>.13){s.step=0;const [x,y]=s.cell,[dx,dy]=s.dir;if(!wall(x+dx,y+dy))s.cell=[x+dx,y+dy];const coin=s.dots.find(v=>v.x===s.cell[0]&&v.y===s.cell[1]);if(coin){s.dots.splice(s.dots.indexOf(coin),1);s.score+=coin.big?50:10;if(coin.big)s.power=7;}if(Math.floor(s.time*8)%2===0)for(const f of s.fish){const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:f.x+a,y:f.y+b})).filter(v=>!wall(v.x,v.y));opts.sort((a,b)=>(dist(a,{x:s.cell[0],y:s.cell[1]})-dist(b,{x:s.cell[0],y:s.cell[1]}))*(s.power?-1:1));if(opts.length)Object.assign(f,Math.random()<.2?opts[Math.floor(Math.random()*opts.length)]:opts[0]);}
@@ -102,7 +108,8 @@ export function openArcade(g,id,station){
  }
  }
  function draw(){rect(0,0,W,H,"#14263e");if(!s){label(name,W/2,H/2,36,"#7ce3ee");return;}
- if(id==="pacolotl"){const a=32;for(let y=0;y<13;y++)for(let x=0;x<21;x++)if(wall(x,y))rect(24+x*a,12+y*a,a-2,a-2,"#245f8a");for(const q of s.dots)circle(40+q.x*a,28+q.y*a,q.big?9:3,"#ffdc72");for(const f of s.fish){circle(40+f.x*a,28+f.y*a,13,s.power?"#7fdbff":"#ff785e");label("><",40+f.x*a,33+f.y*a,13);}const [x,y]=s.cell;circle(40+x*a,28+y*a,12,"#f9a9c7");for(const z of [-1,1])for(let i=-1;i<=1;i++)line({x:40+x*a+z*8,y:28+y*a+i*4},{x:40+x*a+z*17,y:28+y*a+i*7},"#ef79a9",3);}
+ if(id==="darts"){const cx=W/2,cy=H/2;circle(cx,cy,203,"#262425");const wedge=(r1,r2,a,b,col)=>{c.fillStyle=col;c.beginPath();c.arc(cx,cy,r2,a,b);c.arc(cx,cy,r1,b,a,true);c.closePath();c.fill();};for(let i=0;i<20;i++){const a=-Math.PI/2+(i-.5)*Math.PI/10,b=a+Math.PI/10;for(const [r1,r2,col] of [[17,175,i%2?"#e9d8ad":"#26282b"],[97,107,i%2?"#b63843":"#31856a"],[165,175,i%2?"#b63843":"#31856a"]])wedge(r1,r2,a,b,col);const angle=(a+b)/2;label(DART_NUMBERS[i],cx+190*Math.cos(angle),cy+190*Math.sin(angle)+5,16,"#f4e8d6");}circle(cx,cy,17,"#328d70");circle(cx,cy,7,"#bf3c48");for(const q of s.dots){line({x:q.x,y:q.y},{x:q.x+13,y:q.y-13},"#e5b358",3);circle(q.x,q.y,2,"#fff");}if(!finished){const q=dartAim(aim,s);c.strokeStyle="#f6d37e";c.lineWidth=2;c.beginPath();c.arc(q.x,q.y,9,0,Math.PI*2);c.stroke();line({x:q.x-13,y:q.y},{x:q.x+13,y:q.y},"#f6d37e");line({x:q.x,y:q.y-13},{x:q.x,y:q.y+13},"#f6d37e");}}
+ else if(id==="pacolotl"){const a=32;for(let y=0;y<13;y++)for(let x=0;x<21;x++)if(wall(x,y))rect(24+x*a,12+y*a,a-2,a-2,"#245f8a");for(const q of s.dots)circle(40+q.x*a,28+q.y*a,q.big?9:3,"#ffdc72");for(const f of s.fish){circle(40+f.x*a,28+f.y*a,13,s.power?"#7fdbff":"#ff785e");label("><",40+f.x*a,33+f.y*a,13);}const [x,y]=s.cell;circle(40+x*a,28+y*a,12,"#f9a9c7");for(const z of [-1,1])for(let i=-1;i<=1;i++)line({x:40+x*a+z*8,y:28+y*a+i*4},{x:40+x*a+z*17,y:28+y*a+i*7},"#ef79a9",3);}
  else if(id==="wheel"||id==="lights"){const n=id==="wheel"?8:24;for(let i=0;i<n;i++){const a=i/n*Math.PI*2+(id==="wheel"?(s.angle||0):0),x=W/2+Math.cos(a)*155,y=H/2+Math.sin(a)*155;circle(x,y,id==="wheel"?45:17,id==="lights"&&i===Math.floor(s.time*13)%24?"#fff":i===0?"#ffcf55":["#4fa6da","#d46bc4","#6cd3a4"][i%3]);if(id==="wheel")label([2,5,10,1,25,3,50,4][i],x,y+6,20);}label(id==="wheel"?"◀":"JACKPOT",id==="wheel"?550:W/2,H/2,24);}
  else if(id==="whack"){for(const b of s.blocks){circle(b.x,b.y,42,"#2f5675");circle(b.x,b.y,30,b.on>s.time?"#ffcf66":"#102035");}}
  else if(id==="pusher"){rect(135,40,450,320,"#35465a");rect(150,45,420,75+Math.sin(s.time*3)*42,"#7fb4c5");rect(135,350,450,12,"#ffcc67");for(const b of s.coins){circle(b.x,b.y,b.r,"#edb949");circle(b.x,b.y,8,"#ffdd85");}}
@@ -111,7 +118,7 @@ export function openArcade(g,id,station){
  else if(id==="pool"){rect(20,20,W-40,H-40,"#976742");rect(35,35,W-70,H-70,"#247c69");for(const x of [45,W/2,W-45])for(const y of [45,H-45])circle(x,y,18,"#101b22");for(const [i,b] of s.balls.entries())circle(b.x,b.y,b.r,["#edbd46","#e85c68","#6fa6f0","#c47ce1"][i%4]);circle(s.ball.x,s.ball.y,11,"#fff");line(s.ball,aim,"#cceacb");}
  else if(id==="hockey"||id==="foos"){rect(20,20,W-40,H-40,id==="foos"?"#247b60":"#c9e9ee");line({x:20,y:H/2},{x:W-20,y:H/2},"#b37ec5",4);rect(W/2-95,12,190,10,"#e65c70");rect(W/2-95,H-22,190,10,"#57a9e8");if(id==="foos")for(let j=0;j<4;j++){const y=75+j*97;line({x:20,y},{x:W-20,y},"#8db3b0",3);for(let i=-2;i<=2;i++)circle(clamp((j%2?s.player.x:s.opponent.x)+i*95,30,W-30),y,10,j%2?"#57a9e8":"#e65c70");}if(id==="foos"){circle(s.player.x,s.player.y,24,"#388bd5");circle(s.opponent.x,s.opponent.y,24,"#eb526d");circle(s.ball.x,s.ball.y,11,"#263241");}else{c.strokeStyle="#4083aa";c.lineWidth=3;c.beginPath();c.arc(W/2,H/2,52,0,Math.PI*2);c.stroke();for(const y of [20,H-20]){c.beginPath();c.arc(W/2,y,78,0,Math.PI*2);c.stroke();}}}
  else if(id==="breakout"){for(const q of s.blocks)rect(q.x,q.y,q.w,q.h,["#ea7092","#f2bb6b","#77cbd1"][Math.floor(q.y/23)%3]);rect(s.player.x-65,H-28,130,12,"#e6cb8c");circle(s.ball.x,s.ball.y,8,"#fff");}
- if(!finished)info.textContent=["hockey","foos"].includes(id)?"You "+s.score+"  :  "+s.opponentScore+" CPU · First to 7 · "+Math.max(0,90-Math.floor(s.time))+"s":"Score "+s.score+" · "+(id==="bowling"?"Frame "+Math.min(10,s.frame+1):Math.floor(s.time)+"s");}
+ if(!finished)info.textContent=["hockey","foos"].includes(id)?"You "+s.score+"  :  "+s.opponentScore+" CPU · First to 7 · "+Math.max(0,90-Math.floor(s.time))+"s":"Score "+s.score+" · "+(id==="darts"?"Darts "+s.shots+"/9":id==="bowling"?"Frame "+Math.min(10,s.frame+1):Math.floor(s.time)+"s");}
  function direction(dx,dy){if(id==="pacolotl"&&s){s.dir=[dx,dy];}else{aim.x=clamp(aim.x+dx*10,0,W);aim.y=clamp(aim.y+dy*10,0,H);}}
  const play={station,canvas,scene:g.scene,state:null,id};let closed=false;
  const close=()=>{if(closed)return;closed=true;cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);window.removeEventListener("pointermove",pointer,true);window.removeEventListener("pointerdown",click,true);if(g.arcadeRun===run)g.arcadeRun=null;delete g.player.arcadePlay;g.clearKeys();d.remove();};
