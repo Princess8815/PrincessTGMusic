@@ -11,12 +11,12 @@ export function buildServices(w){
   const key=stops.map(s=>s.stationId).join("|"),reverse=[...stops].reverse().map(s=>s.stationId).join("|");if(seen.has(key)||seen.has(reverse))continue;
   const cycle=[...stops,...stops.slice(1,-1).reverse()],legs=[];let time=0,valid=true;
   for(let i=0;i<cycle.length;i++){const a=cycle[i],b=cycle[(i+1)%cycle.length],path=railPath(w,a,b);if(!path||path.length<2){valid=false;break;}const dwellStart=time;time+=TRAIN_DWELL;const depart=time;time+=(path.length-1)/TRAIN_SPEED;legs.push({from:a,to:b,path,dwellStart,depart,end:time});}
-  if(valid&&time>0){seen.add(key);out.push({id:key,name:from.stationName+" Express",legs,period:time});}
+  if(valid&&time>0){seen.add(key);const count=from.trainCount??1;for(let i=0;i<count;i++)out.push({id:i?key+"#"+(i+1):key,name:from.stationName+" Express"+(count>1?" "+(i+1):""),legs,period:time,offset:i*time/count});}
  }
  return out;
 }
 const mod=(n,m)=>((n%m)+m)%m;
-export function serviceState(service,now){const phase=mod(now,service.period),leg=service.legs.find(l=>phase<l.end)??service.legs[0],waiting=phase<leg.depart,n=waiting?0:Math.min(leg.path.length-1,(phase-leg.depart)*TRAIN_SPEED),i=Math.min(leg.path.length-2,Math.floor(n)),a=leg.path[i],b=leg.path[i+1],f=n-i;
+export function serviceState(service,now){const phase=mod(now+(service.offset??0),service.period),leg=service.legs.find(l=>phase<l.end)??service.legs[0],waiting=phase<leg.depart,n=waiting?0:Math.min(leg.path.length-1,(phase-leg.depart)*TRAIN_SPEED),i=Math.min(leg.path.length-2,Math.floor(n)),a=leg.path[i],b=leg.path[i+1],f=n-i;
  return {id:service.id,name:service.name,service,leg,phase,waiting,station:waiting?leg.from:null,remaining:waiting?leg.depart-phase:leg.end-phase,x:a.x+.5+(b.x-a.x)*f,z:a.y+.5+(b.y-a.y)*f,y:a.height+(b.height-a.height)*f,dx:b.x-a.x,dz:b.y-a.y};
 }
 export function liveTrains(w,now=Date.now()/1000){if(!w.railway?.size)return [];if(w.railServicesRevision!==w.assetRevision||!w.railServices){w.railServices=buildServices(w);w.railServicesRevision=w.assetRevision;}return w.railServices.map(s=>serviceState(s,now));}
