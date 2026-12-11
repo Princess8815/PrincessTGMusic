@@ -1,8 +1,8 @@
 // Physical shots: position, launch angle and power. No destination selection.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),G=9.8;
 export const isBallCabinet=id=>id==="skee"||id==="hoops";
-export const SKEE_RINGS=[{x:0,z:-1.39,r:.105,score:50},{x:0,z:-1.30,r:.23,score:40},{x:0,z:-1.21,r:.36,score:30},{x:0,z:-1.12,r:.49,score:20},{x:-.55,z:-1.54,r:.10,score:100},{x:.55,z:-1.54,r:.10,score:100}];
-export const SKEE_CUPS=[{x:0,z:-1.39,r:.082,score:50},{x:0,z:-1.235,r:.078,score:40},{x:0,z:-1.075,r:.078,score:30},{x:0,z:-.915,r:.078,score:20},{x:0,z:-.755,r:.078,score:10},{x:-.55,z:-1.54,r:.085,score:100},{x:.55,z:-1.54,r:.085,score:100}];
+export const SKEE_RINGS=[{x:0,z:-1.40,r:.105,score:50},{x:0,z:-1.337,r:.23,score:40},{x:0,z:-1.272,r:.36,score:30},{x:0,z:-1.207,r:.49,score:20},{x:-.55,z:-1.54,r:.10,score:100},{x:.55,z:-1.54,r:.10,score:100}];
+export const SKEE_CUPS=[{x:0,z:-1.40,r:.082,score:50},{x:0,z:-1.257,r:.078,score:40},{x:0,z:-1.125,r:.078,score:30},{x:0,z:-.993,r:.078,score:20},{x:0,z:-.861,r:.078,score:10},{x:-.55,z:-1.54,r:.085,score:100},{x:.55,z:-1.54,r:.085,score:100}];
 export const HOOP={x:0,y:1.50,z:-1.18,r:.18};
 export const SKEE_TILT=Math.atan2(1.04,1.22),SKEE_SCALE=.67;
 // Flat carpet lane feeds into a smooth quadratic launch ramp. Target plate is a separate incline.
@@ -10,7 +10,7 @@ export const SKEE_LIP=-.48,SKEE_R=.051,SKEE_BACK=-1.69,SKEE_ROOF=2.09;
 export const skeeHeight=z=>z>=SKEE_LIP?.43+.15*clamp((-.28-z)/.20,0,1)**2:.58+1.04*clamp((SKEE_LIP-z)/1.22,0,1);
 const laneSlope=z=>-1.5*clamp((-.28-z)/.20,0,1);
 export const SKEE_RAIL=.665-SKEE_R/SKEE_SCALE;
-export function skeePoints(x,z){for(const cup of SKEE_CUPS)if(Math.hypot(x-cup.x,(z-cup.z)/Math.cos(SKEE_TILT))<=cup.r)return cup.score;for(const ring of [...SKEE_RINGS.slice(4),...SKEE_RINGS.slice(0,4)])if(Math.hypot(x-ring.x,(z-ring.z)/Math.cos(SKEE_TILT))<=ring.r)return ring.score;return Math.abs(x)<.69&&z<-.48&&z>-1.71?10:0;}
+export function skeePoints(x,z){for(const cup of SKEE_CUPS)if(Math.hypot(x-cup.x,(z-cup.z)/(Math.cos(SKEE_TILT)*SKEE_SCALE))<=cup.r)return cup.score;for(const ring of [...SKEE_RINGS.slice(4),...SKEE_RINGS.slice(0,4)])if(Math.hypot(x-ring.x,(z-ring.z)/(Math.cos(SKEE_TILT)*SKEE_SCALE))<=ring.r)return ring.score;return Math.abs(x)<.69&&z<-.48&&z>-1.71?10:0;}
 const origin=(id,x=0)=>({x,y:id==="skee"?skeeHeight(1.18)+SKEE_R:.80,z:1.18});
 export function initBallCabinet(s,id,aim,W,H){s.arcadeBall=origin(id);s.flight=null;s.lastShot=null;s.cool=0;s.shotStage=0;s.shotPosition=0;s.shotAngle=0;s.shotPower=.55;aim.x=W/2;aim.y=H/2;}
 export function adjustCabinetShot(s,id,value,dt,absolute=false){
