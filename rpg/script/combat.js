@@ -1,5 +1,6 @@
+import {achievementEvent} from "./achievements.js";
 import {walkHeight} from "./landscape-3d.js";
-import {isBow,isArrow,bowCharge,arrowDistance,arrowStep,bowAim,OUTDOOR_PURSUIT_TILES} from "./archery.js";
+import {isBow,isArrow,bowCharge,arrowDistance,ballisticArrowStep,bowAim,spreadAim,launchVelocity,arrowSurvives,aimPrecision,OUTDOOR_PURSUIT_TILES} from "./archery.js";
 import {dungeonDetection,patrolEnemy,navigateEnemy,detectEnemy,bossArena,inBossArena,enemyLeash} from "./enemy-navigation.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
 import {enemySpecial,specialTick,specialAttackGuard,specialAttackMultiplier,specialAttackCooldown,clearSpecials} from "./enemy-specials.js";
@@ -92,7 +93,7 @@ export class Combat{
   if(g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||g.paused()||g.mobile?.menuOpen||p.climb||p.swimY!=null||g.developer?.active){this.cancelBowDraw();return;}
   const q=bowCharge(this.time-d.start,d.profile.cooldown);
   p.bowDraw={charge:q,weaponId:d.weaponId,target:d.target};
-  const hud=document.getElementById("bow-draw-hud");if(hud){hud.hidden=false;document.getElementById("bow-draw-progress").value=q;document.getElementById("bow-draw-label").textContent="Draw "+Math.round(q*100)+"% · "+(q*d.profile.range/g.scene.tileSize).toFixed(1)+" / "+(d.profile.range/g.scene.tileSize)+" tiles";}
+  const hud=document.getElementById("bow-draw-hud");if(hud){hud.hidden=false;document.getElementById("bow-draw-progress").value=q;document.getElementById("bow-draw-label").textContent="Draw "+Math.round(q*100)+"% · "+(q*d.profile.range/g.scene.tileSize).toFixed(1)+" / "+(d.profile.range/g.scene.tileSize)+" tiles · "+Math.round(aimPrecision(p.skills.ranged?.level??1,p.equipment.item("sword")?.rangedAttack??0,q).perfect*100)+"% precise";}
  }
  releaseBow(source){
   const d=this.draw,g=this.game,p=g.player;if(!d||d.source!==source)return false;
@@ -102,11 +103,14 @@ export class Combat{
   if(q<.06)return true;
   const ammo=p.equipment.get("ammo");if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const profile=combatProfile(p,p.combatStyle,g.scene.tileSize),weapon={...p.equipment.item("sword"),id:d.weaponId};
-  const aim=bowAim(g.renderer,p.facing),angle=aim.angle;
+  const aim=spreadAim(bowAim(g.renderer,p.facing),p.skills.ranged?.level??1,weapon.rangedAttack??0,q),angle=aim.angle;
   const range=arrowDistance(profile.range,q);
-  const shot={id:++this.shotSerial,scene:g.scene,x:p.x,y:p.y,dx:aim.dx,dy:aim.dy,dz:aim.dz,angle,pitch:aim.pitch,...(g.renderer.firstPersonActive?{height:walkHeight(g.scene,p.x/g.scene.tileSize,p.y/g.scene.tileSize)+(p.jumpHeight??0)+1.05}:{}),remaining:range,speed:g.scene.tileSize*(9+q*9),hitRadius:g.scene.tileSize*.48,profile,weapon,ammoId:ammo.id};
+  const height=walkHeight(g.scene,p.x/g.scene.tileSize,p.y/g.scene.tileSize)+(p.jumpHeight??0)+1.05;
+  // Third person and top-down use a modest upward launch, first person follows pitch.
+  const launch=g.renderer.firstPersonActive?aim:{...aim,pitch:.32,dx:Math.cos(angle)*Math.cos(.32),dy:Math.sin(angle)*Math.cos(.32),dz:Math.sin(.32)};
+  const shot={id:++this.shotSerial,scene:g.scene,x:p.x,y:p.y,originX:p.x,originY:p.y,height,age:0,...launchVelocity(profile.range/g.scene.tileSize,q,launch),dx:launch.dx,dy:launch.dy,angle,pitch:launch.pitch,hitRadius:g.scene.tileSize*.48,profile,weapon,ammoId:ammo.id};
   if(--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();
-  this.projectiles.push(shot);p.arrowProjectiles=this.projectiles;
+  this.projectiles.push(shot);p.arrowProjectiles=this.projectiles;achievementEvent(g,"shots");
   p.attackAnim={tool:weapon,start:performance.now()/1000,angle,ranged:true,projectile:true,x:p.x+shot.dx*range,y:p.y+shot.dy*range};
   g.audio.playEffect("miss");return true;
  }
@@ -114,12 +118,25 @@ export class Combat{
   const g=this.game,p=g.player;const next=[];
   for(const shot of this.projectiles){
    if(shot.scene!==g.scene||g.dying)continue;
-   const result=arrowStep(shot,dt,g.scene,canOccupy,g.scene.enemies??[],e=>this.targetable(e),(x,y)=>walkHeight(shot.scene,x/shot.scene.tileSize,y/shot.scene.tileSize));
+   const result=ballisticArrowStep(shot,dt,g.scene,canOccupy,g.scene.enemies??[],e=>this.targetable(e),(x,y)=>walkHeight(shot.scene,x/shot.scene.tileSize,y/shot.scene.tileSize),p);
+   if(!result.done){next.push(shot);continue;}
+   if(result.reason==="self"){
+    const hit=Math.min(p.stats.health,Math.max(1,Math.ceil(Math.abs(shot.vz)/3)));
+    p.stats.health-=hit;p.damageFlash=performance.now()/1000+.35;p.hitDisplay={hit,start:performance.now()/1000};achievementEvent(g,"selfHit");g.audio.playEffect("hurt");g.notify("Your falling arrow hit you for "+hit+" damage!",true);
+    if(p.stats.health<=0){g.defeated();break;}
+   }
    if(result.enemy){
-    const e=result.enemy;
+    const e=result.enemy,before=e.hp;
     if(!e.dummy){if(!e.alert)e.attackAt=this.time+e.def.cooldown;e.alert=true;e.returning=false;e.regenCarry=0;this.target=e;this.hud.hidden=false;}
     this.applyHit(e,shot.profile,shot.weapon,true);
-   }else if(!result.done)next.push(shot);
+    if(!e.dummy&&e.hp<before){achievementEvent(g,"arrowHits");achievementEvent(g,"longestHit",Math.hypot(e.x-shot.originX,e.y-shot.originY)/shot.scene.tileSize);if(e.hp<=0)achievementEvent(g,"arrowKills");}
+   }
+   if(result.reason!=="expired"){
+    if(arrowSurvives(result.reason)&&g.scene===shot.scene){
+     const drops=g.scene.objects,active=drops.filter(o=>o.arrowRecovery&&!o.collected&&o.expiresAt>this.time);
+     if(active.length<200){const x=shot.x/g.scene.tileSize-.5,y=shot.y/g.scene.tileSize-.5;drops.push({id:"recovered-arrow-"+crypto.randomUUID(),type:"pickup",monsterLoot:true,arrowRecovery:true,item:shot.ammoId,quantity:1,x,y,collected:false,expiresAt:this.time+120000});}
+    }else achievementEvent(g,"broken");
+   }
    if(g.dying||g.dungeonVictoryPending)break;
   }
   this.projectiles=next;p.arrowProjectiles=next;
@@ -144,7 +161,7 @@ export class Combat{
   g.audio.playEffect(hit?"hit":"miss");if(hit&&e.hp>hit&&!e.dummy)g.audio.creatureSound(e,"hurt");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;if(!projectile)p.attackAnim={tool:weapon,start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};if(!projectile)p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(profile.ranged?"ranged":p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
-  if(e.hp<=0){clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect("monster-death");g.audio.creatureSound(e,"death");e.respawn=g.scene.dungeon||e.summonedBy?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&(g.scene.devRoom?roomDungeonScenes(g.world,g.scene).every(f=>(f.enemies??[]).every(other=>!other.boss||other.hp<=0)):g.scene.enemies.every(other=>!other.boss||other.hp<=0))){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
+  if(e.hp<=0){achievementEvent(g,"kills");if(e.boss)achievementEvent(g,"bossKills");clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect("monster-death");g.audio.creatureSound(e,"death");e.respawn=g.scene.dungeon||e.summonedBy?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&(g.scene.devRoom?roomDungeonScenes(g.world,g.scene).every(f=>(f.enemies??[]).every(other=>!other.boss||other.hp<=0)):g.scene.enemies.every(other=>!other.boss||other.hp<=0))){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
  }
  tick(dt,canOccupy){
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style,scene.tileSize);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);this.updateBowDraw();this.tickArrows(dt,canOccupy);if(g.dying||g.dungeonVictoryPending)return;
