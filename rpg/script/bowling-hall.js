@@ -57,8 +57,8 @@ export function tickNpcBowlers(scene,dt,g){
  for(const i of [1,3,7,9,11]){const npc=scene.objects.find(o=>o.id==="bowler-"+i);if(!npc)continue;
  const q=games[i]??={s:createBowling(),wait:1+i*.29,walk:0};const s=q.s;
  if(s.phase==="done"){q.s=createBowling();q.wait=3;continue;}
- if(s.phase==="aim"){q.wait-=dt;if(q.wait<=0){q.walk+=dt;npc.x=laneX(i)-.5+Math.sin(i+q.walk)*.08;npc.y=45.0-.5-Math.min(1.35,q.walk*1.5);npc.facing="up";npc.npcMoving=true;
- if(q.walk>=.9){s.position=(Math.random()-.5)*130;s.angle=(Math.random()-.5)*.16;s.power=.6+Math.random()*.35;s.hook=(Math.random()-.5)*.3;launchBowling(s);q.walk=0;q.wait=2+Math.random()*3;npc.npcMoving=false;}}}
+ if(s.phase==="aim"){q.wait-=dt;if(q.wait<=0){q.walk+=dt;npc.x=laneX(i)-.5+Math.sin(i+q.walk)*.08;npc.y=45.0-.5-Math.min(1.35,q.walk*1.5);npc.facing="up";npc.npcMoving=true;npc.bowlingBall=true;
+ if(q.walk>=.9){s.position=(Math.random()-.5)*130;s.angle=(Math.random()-.5)*.16;s.power=.6+Math.random()*.35;s.hook=(Math.random()-.5)*.3;launchBowling(s);q.walk=0;q.wait=2+Math.random()*3;npc.npcMoving=false;npc.bowlingBall=false;}}}
  else{tickBowling(s,dt);if(s.phase==="roll"||s.phase==="settle"){const target=44.5;npc.y=Math.min(target,npc.y+dt*1.1);npc.facing="down";npc.npcMoving=npc.y<target;}else npc.npcMoving=false;}
  }
 }
