@@ -313,7 +313,7 @@ export class ThreeWorld{
    else if(o.type==="arcade-prizes"){this.add("box",0x754a72,x,y+.52,z,2.2,1,1.0);this.add("box",0xf0ca70,x,y+1.03,z,2.32,.10,1.1);for(let i=0;i<4;i++){this.add("ball",[0xffa1c7,0x7acadd,0xf1d46e,0xa99be5][i],x+(i-1.5)*.45,y+1.26,z,.30,.38,.31);}this.shopSign("Prize Counter",x,y+1.85,z,2.1,.36,true);}
    else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
     const layout=arcadeStationLayout(g);
-    if(g==="bowling"){this.buildArcadeLanes(o,y);continue;}
+    if(g==="bowling"){this.buildArcadeLanes(o,y,p.arcadePlay?.id==="bowling");continue;}
     if(layout.table){const {w:a,d:b,h}=layout,base=h-.12,wide=["pool","hockey","foos"].includes(g);
      if(h>.2)for(const i of [-1,1])for(const j of [-1,1])box(0x34334c,i*a*.39,base/2,j*b*.38,.15,base,.15);
      box(0x574b73,0,h-.10,0,a,.20,b);box(g==="pool"||g==="foos"?0x36886f:g==="hockey"?0xc6e8ec:0xbc9566,0,h+.005,0,layout.screenW,.025,layout.screenH);
@@ -574,7 +574,7 @@ export class ThreeWorld{
   for(let i=0;i<(q.entries??[]).length;i++){const e=q.entries[i];if(Number.isFinite(e.x)&&Number.isFinite(e.y))draw(e.x,e.y,i===0?0xffe340:0x319fff);}
  }
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
- buildArcadeLanes(o,y){
+ buildArcadeLanes(o,y,active=false){
  const x=o.x+.5,z=o.y+.5-.4,sc=BOWL_SCALE,add=(col,xx,yy,zz,w,h,d)=>this.add("box",col,x+xx,y+yy,z+zz,w,h,d);
  // Three adjacent hardwood lanes, common approach, gutters, ball returns, and pinsetter masking units.
  add(0xb89a72,0,.02,.95,3.65,.045,2.25);
@@ -587,7 +587,7 @@ export class ThreeWorld{
   add(0x425372,a,1.0,-9.18,.89,.48,.17);add(0xdaa95a,a,.79,-9.08,.85,.045,.04);
   add(0x1b2d43,a,1.40,-9.96,.89,.40,.13);
   this.shopSign("LANE "+(lane+2),x+a,y+1.40,z-9.87,.66,.22,false);
-  if(lane!==0){for(let r=0;r<4;r++)for(let j=0;j<=r;j++){const xx=a+(j-r/2)*.3048*sc,zz=-18.288*sc-r*.3048*Math.sqrt(3)/2*sc;this.add("cylinder",0xf6f1df,x+xx,y+.15,z+zz,.070,.16,.070);this.add("ball",0xf6f1df,x+xx,y+.235,z+zz,.050,.064,.050);add(0xbc3b45,xx,.197,zz,.045,.018,.045);}}
+  if(lane!==0||!active){for(let r=0;r<4;r++)for(let j=0;j<=r;j++){const xx=a+(j-r/2)*.3048*sc,zz=-18.288*sc-r*.3048*Math.sqrt(3)/2*sc;this.add("cylinder",0xf6f1df,x+xx,y+.15,z+zz,.070,.16,.070);this.add("ball",0xf6f1df,x+xx,y+.235,z+zz,.050,.064,.050);add(0xbc3b45,xx,.197,zz,.045,.018,.045);}}
  }
  for(const side of [-1,1]){const a=side*1.40;add(0x39445d,a,.26,.58,.25,.50,1.18);add(0x67748a,a,.52,.58,.27,.07,1.16);for(let j=0;j<3;j++)this.add("ball",[0x6f5dcc,0x4b92b8,0xc45678][j],x+a,y+.60,z+.21+j*.30,.20,.20,.20);}
  this.shopSign("STARLIGHT LANES",x,y+1.95,z-10.2,2.8,.34,false);
@@ -613,6 +613,7 @@ export class ThreeWorld{
   this.show();if(width<=0||height<=0)return;this.activateCache(w);
   const arcade=p.arcadePlay?.scene===w?p.arcadePlay:null;const cinematic=p.bossCinematic;if(cinematic)mode="third";if(arcade)mode="top";const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=p.climbY??p.swimY??(walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0));
   if(observeFrame(this.frameStats,time,quality)||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";}const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
+  const bowlingActive=arcade?.id==="bowling";if(this.lastBowlingActive!==bowlingActive){this.lastBowlingActive=bowlingActive;this.lastWorld=null;}
   const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
   this.updateHingedDoors(p,time);
