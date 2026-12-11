@@ -1,3 +1,4 @@
+import {achievementEvent} from "./achievements.js";
 import {fishItemIcon} from "./fish-visuals.js";
 import {createNetRound,stepNetRound,drawNetRound,NET_WIDTH,NET_HEIGHT} from "./net-fishing.js";
 import {FISH_ADDONS,EXTRA_FISH,MEAL_RECIPES,BASIC_COOKING,SEASONING_RECIPES,cookingQuantity,cookingIngredients,cookingOutputs} from "./food-catalog.js";
@@ -61,7 +62,7 @@ export class LifeSkills{
   p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();const fishIcon=fishItemIcon(selected.raw);if(fishIcon)this.marker.replaceChildren(fishIcon);else this.marker.textContent="🐟";this.zone.style.backgroundColor=method==="net"?"#287d9e88":method==="fly"?"#e5bf5688":method==="harpoon"?"#d96d5c88":"";this.progress.value=this.progressValue;this.netRound=method==="net"?createNetRound(this.catch,fish,level,rod):null;this.netPad={x:0,y:0};this.netTouch=null;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
  }
  rewardFish(catches){
-  const g=this.game,counts={};for(const d of catches){if(g.inventory.add(d.raw,1)){counts[d.raw]=(counts[d.raw]??0)+1;g.gainXp("fishing",d.xp);}}
+  const g=this.game,counts={};for(const d of catches){if(g.inventory.add(d.raw,1)){counts[d.raw]=(counts[d.raw]??0)+1;g.gainXp("fishing",d.xp);achievementEvent(g,"fish");achievementEvent(g,"fishSpecies",d.raw);}}
   const result=Object.entries(counts).map(([id,n])=>n+" × "+g.world.items[id].name).join(", ");if(result){g.skillsHUD.render();g.audio.playEffect("pickup");}
   g.notify(result?"Caught "+result+"!":"No room for your catch.");this.dialog.close();
  }
@@ -112,7 +113,7 @@ export class LifeSkills{
   }
   if(this.method==="fly"||this.method==="harpoon"){if(!this.netDeadline)this.netDeadline=now+14000;if(now>=this.netDeadline){this.game.notify("The fish escaped.");this.dialog.close();return;}this.progress.value=this.progressValue;this.frame=requestAnimationFrame(t=>this.animate(t));return;}
   this.progressValue=clamp(this.progressValue+dt*(inside?1/d.catchSeconds:-1/d.escapeSeconds),0,1);this.progress.value=this.progressValue;
-  if(this.progressValue>=1){const g=this.game,ok=g.inventory.add(d.raw,1);if(ok){g.gainXp("fishing",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");}g.notify(ok?"Caught "+g.world.items[d.raw].name+"!":"Fish released.");this.dialog.close();return;}
+  if(this.progressValue>=1){const g=this.game,ok=g.inventory.add(d.raw,1);if(ok){g.gainXp("fishing",d.xp);achievementEvent(g,"fish");achievementEvent(g,"fishSpecies",d.raw);g.skillsHUD.render();g.audio.playEffect("pickup");}g.notify(ok?"Caught "+g.world.items[d.raw].name+"!":"Fish released.");this.dialog.close();return;}
   if(this.progressValue<=0){this.game.notify("The fish escaped.");this.dialog.close();return;}
   this.frame=requestAnimationFrame(t=>this.animate(t));
  }
