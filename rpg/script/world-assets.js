@@ -222,14 +222,9 @@ export function placementCheck(w,asset,x,y,origin=null){
  const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source,excavation=asset.id==="custom-excavation",barrier=asset.kind==="landscape"&&!!family(asset.id);
  if(excavation&&!dimensions(f.w,f.h))return "Choose dimensions from 3 to 12 tiles";
  if(asset.kind==="landscape"&&!landscapeAllowed(w,asset.id,x,y,src))return opening(asset.id)?(asset.id.endsWith("-gate")?"Place on an existing fence":"Place on an existing wall"):"Asset already here";
- if(asset.kind==="path"){
-  const a=w.areaAt(x,y),t=w.streamGroundTile?.(x,y);
-  if(surfaceMineAt(w,x,y))return "Mine opening is not a surface path";
-  if(estateArea(a.x,a.y)||w.farmTerrain?.has(key(x,y))||w.combatTerrain?.has(key(x,y))||["W","B","|","!","?","#"].includes(t)||w.waterModel?.sample(x+.5,y+.5)?.edge>=0)return "Protected or wet ground";
-  // Do not inspect foreground occupancy: buildings, NPCs, resources,
-  // walls, fences and their entrances can all sit above a path.
-  return "";
- }
+ // Developer paths are an independent decorative layer on any valid world tile.
+ if(asset.kind==="path")return "";
+
  const ownBuilding=asset.kind==="building"&&src?w.buildings.find(b=>buildingId(b)===src):null;
  const ownPortal=asset.kind==="portal"&&src?w.portals.find(p=>portalId(p)===src):null;
  const ownedDoors=new Set(ownBuilding?links(w,ownBuilding):ownPortal?[ownPortal]:[]);
