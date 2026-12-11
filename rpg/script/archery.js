@@ -30,7 +30,7 @@ export function registerArcheryItems(items,stock){
  }
  for(const [i,metal] of ARROW_TIERS.entries()){
   const id=metal+"_arrow",a=items[id];if(!a)continue;
-  Object.assign(a,{maxStack:9999,stackLimit:9999,rangedStrength:i+1,rangedAttack:Math.floor(i/2)});
+  Object.assign(a,{maxStack:9999,stackLimit:9999,rangedStrength:3+i*2,rangedAttack:0});
   items[id+"_tip"]={name:a.name+" Tip",category:"Material",icon:"➶",maxStack:9999,stackLimit:9999,source:"Smithing",description:"Smith 15 from one "+items[metal+"_bar"]?.name+"."};
  }
  for(const id of ["arrow_shaft","feather"])if(items[id])Object.assign(items[id],{maxStack:9999,stackLimit:9999});
@@ -69,14 +69,21 @@ export function bowAim(renderer,facing){
 // Gravity in tile units. Full draw is calibrated to the rated maximum
 // horizontal distance on level ground at the optimal launch angle.
 export const ARROW_GRAVITY=9.8;
+// Aim is exact at release. Only a small, constant sideways acceleration
+// accumulates over the flight, and never alters the vertical gravity arc.
 export function aimPrecision(level,bowAccuracy,charge){
- const skill=Math.max(1,Math.min(99,Number(level)||1)),bonus=Math.max(0,Number(bowAccuracy)||0),q=Math.max(0,Math.min(1,charge));
- return {perfect:Math.min(.96,.18+skill*.0055+bonus*.003+q*.10),spread:Math.max(.004,.11/(1+skill*.035+bonus*.025)*(1+(1-q)*.5))};
+ const skill=Math.max(1,Number(level)||1),bonus=Math.max(0,Number(bowAccuracy)||0),q=Math.max(0,Math.min(1,charge));
+ return {straightChance:Math.min(.98,.58+skill*.0025+bonus*.003+q*.05),drift: .095/(1+skill*.018+bonus*.025)};
 }
-export function spreadAim(aim,level,bowAccuracy,charge,rng=Math.random){
- const p=aimPrecision(level,bowAccuracy,charge),perfect=rng()<p.perfect;
- const angle=aim.angle+(perfect?0:(rng()*2-1)*p.spread),pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,aim.pitch+(perfect?0:(rng()*2-1)*p.spread)));
- return {angle,pitch,perfect,dx:Math.cos(angle)*Math.cos(pitch),dy:Math.sin(angle)*Math.cos(pitch),dz:Math.sin(pitch)};
+export function arrowDrift(aim,level,bowAccuracy,charge,rng=Math.random){
+ const p=aimPrecision(level,bowAccuracy,charge),amount=rng()<p.straightChance?0:(rng()*2-1)*p.drift*Math.abs(Math.cos(aim.pitch));
+ return {driftX:-Math.sin(aim.angle)*amount,driftY:Math.cos(aim.angle)*amount};
+}
+export function rangedAccuracy(level,bow){return 12+Math.max(1,Number(level)||1)*1.2+Math.max(0,Number(bow?.rangedAttack)||0)*.8;}
+export function rangedMaxHit(bow,arrow,charge=1){
+ if(!arrow)return 0;
+ const damage=Math.max(1,Number(arrow.rangedStrength)||1),power=Math.max(0,Number(bow?.rangedStrength)||0),q=Math.max(0,Math.min(1,charge));
+ return Math.max(1,Math.floor(damage*(1+power/25)*(.25+.75*q)));
 }
 export function launchVelocity(rangeTiles,charge,aim,height=1.05){
  const r=Math.max(.01,rangeTiles*Math.max(0,Math.min(1,charge))),v=Math.sqrt(ARROW_GRAVITY*(Math.hypot(r,height)-height));
@@ -86,10 +93,10 @@ export function arrowSurvives(reason,rng=Math.random){return rng()<({ground:.75,
 export function ballisticArrowStep(shot,dt,scene,canOccupy,enemies,targetable,heightAt,player=null){
  const t=scene.tileSize,ground=(x,y)=>heightAt(x,y),count=Math.max(1,Math.ceil(dt*Math.max(120,Math.hypot(shot.vx,shot.vy,shot.vz)*t)/3)),step=dt/count;
  for(let i=0;i<count;i++){
-  const x=shot.x+shot.vx*t*step,y=shot.y+shot.vy*t*step,h=shot.height+shot.vz*step-ARROW_GRAVITY*step*step/2;
-  const previousHeight=shot.height;shot.age+=step;shot.vz-=ARROW_GRAVITY*step;shot.peakHeight=Math.max(shot.peakHeight??previousHeight,previousHeight,h);
+  const ax=shot.driftX??0,ay=shot.driftY??0,x=shot.x+(shot.vx*step+ax*step*step/2)*t,y=shot.y+(shot.vy*step+ay*step*step/2)*t,h=shot.height+shot.vz*step-ARROW_GRAVITY*step*step/2;
+  const previousHeight=shot.height;shot.age+=step;shot.vx+=ax*step;shot.vy+=ay*step;shot.vz-=ARROW_GRAVITY*step;shot.peakHeight=Math.max(shot.peakHeight??previousHeight,previousHeight,h);
   if(!canOccupy(scene,x,y,1))return {done:true,reason:"blocked"};
-  shot.x=x;shot.y=y;shot.height=h;shot.pitch=Math.atan2(shot.vz,Math.hypot(shot.vx,shot.vy));
+  shot.x=x;shot.y=y;shot.height=h;shot.pitch=Math.atan2(shot.vz,Math.hypot(shot.vx,shot.vy));if(Math.hypot(shot.vx,shot.vy)>1e-8)shot.angle=Math.atan2(shot.vy,shot.vx);
   if(h<=ground(x,y)+.035){shot.height=ground(x,y)+.035;return {done:true,reason:"ground"};}
   // A self-hit requires a genuinely returning arrow crossing the top of the
   // player's body from above, never a shot directed at the ground or feet.
