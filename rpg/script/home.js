@@ -1,4 +1,3 @@
-import {installControllerLauncher} from "../../script/controller-launcher.js";
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js";
 import { VillageGame } from "./game.js";
@@ -13,7 +12,6 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
-installControllerLauncher({canOpen:()=>!game.active&&!document.querySelector("dialog[open]"),playCurrent:()=>document.getElementById("play-button").click()});
 
 function volume(value, fallback) {
   return typeof value === "number" && Number.isFinite(value)
