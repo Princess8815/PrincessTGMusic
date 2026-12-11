@@ -6,7 +6,7 @@ export const RAIL_TYPES=[
 export const railKey=(x,y)=>x+","+y;
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
 const def=id=>RAIL_TYPES.find(t=>t[0]===id);
-export const railCatalogue=()=>({name:"Railway",items:RAIL_TYPES.map(([id,name])=>({kind:"railway",id,name,w:1,h:1,rotation:0,entries:[],height:null,grade:id==="rail-up"?.25:id==="rail-down"?-.25:0,fare:5,stationName:"Train Station",route:""}))});
+export const railCatalogue=()=>({name:"Railway",items:RAIL_TYPES.map(([id,name])=>({kind:"railway",id,name,w:1,h:1,rotation:0,entries:[],height:null,grade:id==="rail-up"?.25:id==="rail-down"?-.25:0,fare:5,stationName:"Train Station",route:"",stationSize:2,trainCount:1}))});
 export function railAt(w,x,y){const a=w.railway?.get(railKey(x,y));return a?{...a,source:railKey(x,y),kind:"railway",w:1,h:1,entries:[],name:a.id==="rail-station"?a.stationName:def(a.id)?.[1]}:null;}
 export function railPorts(a){return (def(a.id)?.[2]??[]).map(d=>(d+quarterTurn(a.rotation))%4);}
 export function railEdge(a,d){const local=(d-quarterTurn(a.rotation)+4)%4;return a.height+(local===0?a.grade/2:local===2?-a.grade/2:0);}
@@ -15,7 +15,7 @@ export function applyRailEdit(w,e){if(w.id!=="outside"||!def(e.id)||!["place","m
  w.railway??=new Map();const k=railKey(e.x,e.y),old=w.railway.get(e.source);
  if(e.action==="remove"){if(!old)return false;w.railway.delete(e.source);}
  else{if(!w.areaAt?.(e.x,e.y)||e.action==="move"&&!old)return false;
- const a={id:e.id,x:e.x,y:e.y,rotation:quarterTurn(e.rotation),grade:e.id==="rail-up"?.25:e.id==="rail-down"?-.25:0,stationName:String(e.stationName??"Train Station").trim().slice(0,50)||"Train Station",fare:Math.max(0,Math.min(100000,Math.trunc(Number(e.fare)||0))),route:String(e.route??"").slice(0,500),stationId:old?.stationId??e.uid};
+ const a={id:e.id,x:e.x,y:e.y,rotation:quarterTurn(e.rotation),grade:e.id==="rail-up"?.25:e.id==="rail-down"?-.25:0,stationName:String(e.stationName??"Train Station").trim().slice(0,50)||"Train Station",fare:Math.max(0,Math.min(100000,Math.trunc(Number(e.fare)||0))),route:String(e.route??"").slice(0,500),stationSize:Math.max(1,Math.min(8,Math.trunc(Number(e.stationSize??old?.stationSize??2)||2))),trainCount:Math.max(1,Math.min(12,Math.trunc(Number(e.trainCount??old?.trainCount??1)||1))),stationId:old?.stationId??e.uid};
  a.height=railHeight(w,e.x,e.y,{...a,height:typeof e.height==="number"&&Math.abs(e.height)<=100?e.height:null});
  if(e.action==="move")w.railway.delete(e.source);w.railway.set(k,a);}
  w.assetRevision=(w.assetRevision??0)+1;w.railTerrainRevision=(w.railTerrainRevision??0)+1;return true;
