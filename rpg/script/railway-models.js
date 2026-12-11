@@ -11,11 +11,18 @@ export function drawRail(add,a,ground,sign){
  const base=ground(x,z);if(h-base>.35){for(const side of [-1,1])add("box",0x626b71,x+side*.24,(h+base)/2,z,.13,h-base,.13);}
  if(a.id==="rail-tunnel"||base>h+.55){for(const side of [-1,1])add("box",0x6d7076,x+side*.43,h+.65,z,.12,1.3,1);add("box",0x6d7076,x,h+1.31,z,.98,.15,1);}
  if(a.id==="rail-station"){
-  const r=a.rotation*Math.PI/2,dx=Math.cos(r)*.66,dz=Math.sin(r)*.66;
-  add("box",0xa3a099,x+dx,h-.02,z+dz,.62,.12,1.05,r);
-  for(const t of [-.4,.4])add("box",0x46505a,x+dx-Math.sin(r)*t,h+.62,z+dz+Math.cos(r)*t,.07,1.2,.07);
-  add("box",0x356071,x+dx,h+1.25,z+dz,.78,.12,1.12,r);
-  sign(a.stationName,x+dx,h+1.46,z+dz,1.1,.2,true);
+  const r=a.rotation*Math.PI/2,n=a.stationSize??2,L=4+n*3,W=3+n,side=1;
+  const b=(col,u,v,y,ww,hh,dd)=>add("box",col,x+Math.cos(r)*u-Math.sin(r)*v,h+y,z+Math.sin(r)*u+Math.cos(r)*v,ww,hh,dd,-r);
+  b(0xb4b1a5,1.45,0,-.03,2.1,.18,L);
+  b(0xf1d369,.48,0,.08,.07,.025,L);
+  b(0xddd0b8,2.5+W/2,0,-.03,W,.18,L);
+  b(0xb9a586,2.5+W/2,0,2.9,W+.25,.22,L+.25);
+  b(0x426577,2.5+W/2,0,3.09,W+.5,.18,L+.5);
+  b(0xb9a586,2.5+W-.12,0,1.45,.24,2.9,L);
+  for(let v=-L/2+.5;v<L/2;v+=1.5){b(0x6c8290,2.5,v,1.45,.14,2.9,.14);b(0x8bb8cc,2.5,v+.5,1.85,.07,1.2,.8);}
+  for(const v of [-L/2+.1,L/2-.1]){b(0xb9a586,2.5+W/2,v,1.5,W,3,.18);}
+  b(0x365e70,1.45,0,1.95,2.2,.14,L);for(let v=-L/2+.5;v<L/2;v+=2){b(0x46505a,1.98,v,.96,.11,1.92,.11);b(0x8a6547,1.7,v,.36,.4,.17,1);}
+  sign(a.stationName,x+Math.cos(r)*1.4,h+2.22,z+Math.sin(r)*1.4,Math.min(3,L*.6),.28,true);
  }
 }
 export function drawTrainInterior(add,w,sign){
@@ -34,4 +41,16 @@ export function drawTrainInterior(add,w,sign){
  for(const z of [1,w.height-1])add("box",0x465360,w.width/2,1.25,z,w.width-2,2.5,.12);
  add("box",0xd4c3a0,w.width/2,2.65,zc,w.width-2,.10,w.height-2);
  sign("PASSENGER EXPRESS",w.width/2,1.8,1.09,2,.23,false);
+}
+
+export function drawStationInterior(add,w,sign){
+ const W=w.width,H=w.height,n=w.stationSize;
+ const b=(c,x,y,z,ww,hh,dd)=>add("box",c,x,y,z,ww,hh,dd);
+ b(0xc7bca5,W/2,.015,H/2,W-2,.045,H-2);
+ b(0x335567,W/2,2.7,H/2,W-2,.12,H-2);
+ for(let z=2;z<H-2;z+=3){for(const x of [1.55,W-1.55]){b(0x866747,x,.36,z,.65,.16,1.8);b(0x426577,x,.7,z,.13,.65,1.8);}b(0xf7df9e,W/2,2.56,z,1.5,.09,.3);}
+ for(let i=0;i<n;i++){const z=3+i*3;b(0x365567,3,.48,z,1.4,.96,1.4);b(0xe5cda2,3,.99,z,1.6,.1,1.6);b(0x26384b,3,1.13,z,.45,.25,.35);sign("TICKETS "+(i+1),3,1.85,z+.75,1.35,.2,false);}
+ sign("DEPARTURES",W/2,2.1,1.12,Math.min(4,W-3),.4,false);
+ sign("PLATFORMS",W/2,2.1,H-1.12,Math.min(4,W-3),.32,false);
+ for(let x=5;x<W-2;x+=3)for(let z=4;z<H-3;z+=4){b(0x426577,x,.36,z,1.7,.16,.65);b(0x426577,x,.70,z-.27,1.7,.6,.13);}
 }
