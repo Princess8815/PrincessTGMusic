@@ -1,3 +1,4 @@
+import {HALL,laneX} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING} from "./arcade-bowling.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
@@ -125,7 +126,7 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -284,6 +285,7 @@ export class ThreeWorld{
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(room)roomDetails((...args)=>this.add(...args),room,w);
+  if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
@@ -294,6 +296,7 @@ export class ThreeWorld{
   }
   for(const f of w.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2,y=this.height(w,x,z);if(!near(x,z))continue;this.furniture(f.type,x,y,z,a,b,f.rotation??0);}
   for(const o of w.objects??[]){if(o.collected||o.type==="npc"||o.type==="service"||o.type==="cellar-stairs"&&w.id==="townhall"||!near(o.x,o.y)||o.monsterLoot)continue;const x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
+   if(["bowling-hall","bowling-cashier","bowling-bar","bowling-rack","bowling-seat"].includes(o.type))continue;
    if(o.type==="collectible-shop"){
     const s=groveShopFoundation(o,(a,b)=>this.height(w,a,b)),front=s.z+s.depth*.49;
     this.building(s.x,s.base,s.z,s.width,s.depth,0xf0d7a2,0x395b40,true,1,[0xf0d7a2,0x395b40,0x61492d,0xc8a34f]);
@@ -507,7 +510,7 @@ export class ThreeWorld{
   const skin=color(appearance?.skin,0xe991b4);
   if(first){this.piece(group,"ball",skin,0,bow?-.035:-.12,.035,.17,.20,.18);this.armor(group,appearance?.gear,true);}
   const art=bow?new this.T.Group():group;if(bow){group.add(art);group.userData.bowArt=art;}
-  if(id)heldModel((...args)=>this.piece(art,...args),tool,true);
+  if(id==="lane_ball")this.piece(art,"ball",0x6054ba,0,.15,.04,.27,.27,.27,0,0,"gloss");else if(id)heldModel((...args)=>this.piece(art,...args),tool,true);
   if(bow&&bowDimensions(tool).strung){
    group.userData.bowStrings=Array.from({length:2},()=>this.piece(art,"cylinder",0xe3d8bf,0,0,0,.007,.44,.007,0,0,"cloth"));
    if(first){const arrow=new this.T.Group();art.add(arrow);group.userData.nockedArrow=arrow;this.piece(arrow,"cylinder",0xbda078,.34,0,0,.014,.68,.014,0,-Math.PI/2);this.piece(arrow,"cone",0xbfc8ca,.70,0,0,.047,.085,.047,0,-Math.PI/2,"metal");for(const side of [-1,1])this.piece(arrow,"box",0xe4d7ad,.055,0,side*.012,.10,.038,.012);group.userData.drawHand=this.piece(art,"ball",skin,0,0,0,.16,.15,.16);arrow.visible=false;group.userData.drawHand.visible=false;}
@@ -535,7 +538,7 @@ export class ThreeWorld{
   for(const e of this.entities.values())e.used=false;const t=w.tileSize,px=p.x/t,pz=p.y/t,near=(x,z)=>Math.abs(x-px)<20&&Math.abs(z-pz)<20;
   const place=(g,x,z,bob=0)=>{g.position.set(x,walkHeight(w,x,z)+bob,z);const s=g.userData.contactShadow;if(s)positionContactShadow(s,x,z,(a,b)=>walkHeight(w,a,b),bob,g.userData.shadowBoss,g.userData.shadowMounted);};
   const gear=equippedVisuals(p.equipment),player=this.entity("player","axolotl",{...p.character,mount:!!p.mount,gear}),attack=p.attackAnim,q=attack?clamp((time-attack.start)/.38,0,1):1,lunge=attack&&!attack.ranged&&q<1?Math.sin(q*Math.PI)*.18:0;place(player,px+(attack?Math.cos(attack.angle)*lunge:0),pz+(attack?Math.sin(attack.angle)*lunge:0),p.climbY!=null?p.climbY-walkHeight(w,px,pz):p.swimY!=null?p.swimY-walkHeight(w,px,pz):p.jumpHeight??0);player.visible=mode!=="first"||!!p.bossCinematic;
-  const gather=p.gatherAnim&&time-p.gatherAnim.start<.45?p.gatherAnim:null,gatherQ=gather?clamp((time-gather.start)/.45,0,1):1,tool=visibleHeldItem(p,p.climb||p.swimY!=null?null:p.bowDraw?{...p.equipment.item("sword"),id:p.bowDraw.weaponId}:q<1?attack.tool:gather?gather.tool:p.estateHammer?{id:"construction_hammer",toolType:"hammer"}:p.devEditing?null:p.fishingTool??p.tool),actionQ=Math.min(q,gatherQ),pose=this.animateCharacter(player,px,pz,time,p.moving&&!p.jumpActive,p.walkTime,p.working,actionQ,!!tool,!!p.mount,p.facing);if(p.climb||p.swimY!=null){Object.assign(pose,p.climb?climbPose(p.climb.phase,p.moving):swimPose(time,p.moving));if(player.userData.rig)applyGait(player.userData.rig,pose);}this.updateTool(player,tool,actionQ,time,p.working,mode,{...p.character,gear},pose,p.bowDraw?.charge??0,!!p.bowDraw);this.updateSelectedSupply(player,p.climb||p.swimY!=null?null:visibleHeldItem(p,p.selectedSupply),mode,p.climb?{}:gear,pose,{...p.character,gear});if(mode==="first"&&heldType(tool)==="bow"&&this.leftHand)this.leftHand.visible=false;if(p.climb&&mode==="first"){this.hand.position.y=.16;if(this.leftHand){this.leftHand.visible=true;this.leftHand.position.y=-.30-Math.sin(p.climb.phase)*.13;}}else this.hand.position.y=0;
+  const gather=p.gatherAnim&&time-p.gatherAnim.start<.45?p.gatherAnim:null,gatherQ=gather?clamp((time-gather.start)/.45,0,1):1,tool=p.bowlingBall?{id:"lane_ball",name:"Bowling Ball",toolType:"lane_ball"}:visibleHeldItem(p,p.climb||p.swimY!=null?null:p.bowDraw?{...p.equipment.item("sword"),id:p.bowDraw.weaponId}:q<1?attack.tool:gather?gather.tool:p.estateHammer?{id:"construction_hammer",toolType:"hammer"}:p.devEditing?null:p.fishingTool??p.tool),actionQ=Math.min(q,gatherQ),pose=this.animateCharacter(player,px,pz,time,p.moving&&!p.jumpActive,p.walkTime,p.working,actionQ,!!tool,!!p.mount,p.facing);if(p.climb||p.swimY!=null){Object.assign(pose,p.climb?climbPose(p.climb.phase,p.moving):swimPose(time,p.moving));if(player.userData.rig)applyGait(player.userData.rig,pose);}this.updateTool(player,tool,actionQ,time,p.working,mode,{...p.character,gear},pose,p.bowDraw?.charge??0,!!p.bowDraw);this.updateSelectedSupply(player,p.bowlingBall||p.climb||p.swimY!=null?null:visibleHeldItem(p,p.selectedSupply),mode,p.climb?{}:gear,pose,{...p.character,gear});if(mode==="first"&&heldType(tool)==="bow"&&this.leftHand)this.leftHand.visible=false;if(p.climb&&mode==="first"){this.hand.position.y=.16;if(this.leftHand){this.leftHand.visible=true;this.leftHand.position.y=-.30-Math.sin(p.climb.phase)*.13;}}else this.hand.position.y=0;
   for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){const g=this.entity("npc:"+o.id,"axolotl",o,o.name??"");place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??undefined,null,o.npcActivity==="working",1,false,false,o.facing);}else if(o.monsterLoot){const g=this.entity("loot:"+o.id,"loot",{},o.arrowRecovery?"":(w.items[o.item]?.name??"Loot")+" ×"+o.quantity);if(o.arrowRecovery){if(!g.userData.recoveredArrow){g.clear();this.supplyArt(g,{...w.items[o.item],id:o.item});g.userData.recoveredArrow=true;}place(g,x,z,.045);g.rotation.set(Math.PI/2,0,.35);}else{place(g,x,z,.12+Math.sin(time*3)*.07);g.rotation.y=time;}}}
   for(const site of unfinishedSites(w,PLANS)){const q=constructionSitePose(site,w);if(Math.hypot(q.x-px,q.z-pz)>7)continue;const data=constructionReadout(site.building,PLANS[site.building.kind],w.items),label=constructionReadoutLines(data).join("\n"),g=this.entity("construction-readout:"+site.building.id,"construction-readout",{},label);place(g,q.x,q.z);}
   // Portal and ladder interaction instructions are HUD-only; static entrance geometry is unchanged.
@@ -574,6 +577,53 @@ export class ThreeWorld{
   for(let i=0;i<(q.entries??[]).length;i++){const e=q.entries[i];if(Number.isFinite(e.x)&&Number.isFinite(e.y))draw(e.x,e.y,i===0?0xffe340:0x319fff);}
  }
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
+ buildBowlingCenter(w){
+ const z=HALL.foul,y=this.height(w,16,z),add=(col,x,h,d,a,b,e)=>this.add("box",col,x,y+h,d,a,b,e);
+ // Continuous maple approach, recessed gutters, spectator promenade and service aisle.
+ add(0xc4a274,16.1,.028,45.0,28.8,.055,3.0);
+ add(0x493f45,16.1,.022,47.0,29.0,.043,1.0);
+ for(let i=0;i<HALL.count;i++){
+  const x=laneX(i),end=z-20.15,colors=[0xcda16a,0xd6ad73,0xe1bc83,0xd9b47c];
+  add(0x343a45,x,.018,z-10,1.65,.035,20.1);
+  for(let j=0;j<39;j++)add(colors[j%4],x+(j-19)*1.054/39,.046,z-9.83,1.054/39-.0003,.062,19.9);
+  for(const side of [-1,1]){add(0x37434d,x+side*.65,.023,z-9.9,.25,.045,20);add(0x8b969d,x+side*.82,.078,z-9.9,.07,.12,20);add(0x383a40,x+side*1.15,.032,z-9.9,.38,.055,20);}
+  add(0x372c2a,x,.086,z,1.054,.02,.035);
+  for(let j=-3;j<=3;j++){add(0x75543b,x+j*.132,.082,z-4.1-Math.abs(j)*.16,.038,.014,.13);add(0x75543b,x+j*.132,.08,z+.92,.028,.012,.028);}
+  add(0x282d37,x,.12,end,1.70,.24,.75);add(0x1c2231,x,1.17,end-.35,1.95,2.30,.19);
+  for(const side of [-1,1])add(0x647181,x+side*.92,.89,z-18.65,.08,1.78,.09);
+  add(0x475469,x,1.62,z-18.05,1.82,.57,.19);add(0xe2b75f,x,1.35,z-17.95,1.76,.045,.045);
+  add(0x1c2e43,x,2.18,z-18.25,1.6,.38,.15);this.shopSign("LANE "+(i+1),x,y+2.18,z-18.15,1.30,.28,false);
+  // Lane-specific overhead score monitors at the approach, above head height.
+  add(0x293543,x,2.26,z-2.0,1.45,.48,.13);add(0x365e7a,x,2.26,z-1.925,1.32,.37,.035);
+  this.shopSign("LANE "+(i+1),x,y+2.26,z-1.90,1.20,.27,false);
+  const rx=x+.65,rz=45.6;add(0x30394a,rx,.23,rz,.45,.46,.84);add(0x68768a,rx,.46,rz,.48,.09,.88);
+  for(let j=0;j<3;j++)this.add("ball",[0x6357bb,0x3b9ba7,0xd16c92][(j+i)%3],rx,y+.57,rz-.27+j*.27,.216,.216,.216);
+  for(let j=0;j<5;j++)add(0x8596ad,x,2.61,z-2-j*3.6,1.58,.08,.17);
+ }
+ // The continuous back-of-house corridor connects both side aisles.
+ add(0x87705b,16.1,.016,21.7,29.2,.028,1.35);
+ this.shopSign("STARLIGHT LANES",16.1,y+2.25,48.8,4.3,.35,false);
+ for(let i=0;i<6;i++){const x=4+i*4.6;add(0x535060,x,.23,47.5,2.3,.45,.64);add(0xa45c63,x,.48,47.5,2.4,.12,.65);add(0xa45c63,x,.74,47.23,2.4,.42,.13);add(0x4a3d32,x+1.45,.28,47.5,.10,.56,.10);add(0xc2a17b,x+1.45,.58,47.5,.62,.10,.62);}
+ // One connected check-in / snack counter, display cabinetry, taps and stools.
+ add(0x614a3f,8,.45,49.5,9.1,.9,.87);add(0xc39b72,8,.94,49.5,9.22,.13,1.04);
+ for(let i=0;i<17;i++)add(0x997455,3.8+i*.52,.43,49.96,.045,.76,.035);
+ add(0x263441,5.3,1.15,49.5,.42,.30,.28);add(0x84a6b9,5.3,1.19,49.66,.35,.18,.025);add(0x53606d,6.1,1.02,49.5,.40,.10,.22);
+ add(0x403c45,10.7,.92,48.0,3.7,1.7,.45);for(let j=0;j<3;j++){add(0xc09a72,10.7,.5+j*.49,48.27,3.65,.08,.35);for(let i=0;i<8;i++)this.add("cylinder",[0xd98b65,0x76b9ab,0xe5c66d,0x9e88c7][(i+j)%4],9.2+i*.43,y+.69+j*.49,48.33,.13,.28,.13);}
+ for(let j=0;j<3;j++){this.add("cylinder",0xb3b6bd,10.3+j*.28,y+1.13,49.47,.06,.34,.06);add(0x394757,10.3+j*.28,1.30,49.57,.13,.06,.23);}
+ for(let j=0;j<4;j++){const x=8.5+j*.92;this.add("cylinder",0x75737d,x,y+.30,50.85,.10,.60,.10);this.add("cylinder",0xb96a78,x,y+.63,50.85,.52,.12,.52);this.add("cylinder",0x4a505b,x,y+.045,50.85,.45,.09,.45);}
+ this.shopSign("CHECK IN · 1 COIN",5.5,y+1.72,49.47,2.7,.31,false);this.shopSign("SNACK BAR",10.5,y+1.72,49.47,2.7,.31,false);
+ }
+ clearHallVisuals(){if(this.hallVisuals){this.hallVisuals.root.removeFromParent();this.hallVisuals=null;}}
+ updateHallVisuals(w,time){
+ if(!w.arcade||!w.objects.some(o=>o.type==="bowling-hall")){this.clearHallVisuals();return;}
+ const T=this.T;if(this.hallVisuals?.world!==w){this.clearHallVisuals();const root=new T.Group();this.scene.add(root);const lanes=[];
+ for(let i=0;i<HALL.count;i++){const pins=[];for(let j=0;j<10;j++){const g=new T.Group();root.add(g);this.piece(g,"ball",0xf9f3e7,0,.105,0,.122,.21,.122);this.piece(g,"cylinder",0xf9f3e7,0,.23,0,.075,.16,.075);this.piece(g,"ball",0xf9f3e7,0,.335,0,.095,.10,.095);for(const k of [0,.025])this.piece(g,"cylinder",0xb8434e,0,.26+k,0,.078,.015,.078);pins.push(g);}const ball=new T.Group();root.add(ball);this.piece(ball,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");const sweep=new T.Group();root.add(sweep);this.piece(sweep,"box",0x657282,0,0,0,1.78,.24,.11);this.piece(sweep,"box",0xe3b65a,0,.055,.065,1.74,.045,.025);lanes.push({pins,ball,sweep});}this.hallVisuals={world:w,root,lanes};}
+ for(let i=0;i<HALL.count;i++){const v=this.hallVisuals.lanes[i],x=laneX(i),z=HALL.foul,y=this.height(w,x,z),s=w.hallSession?.lane===i?w.hallSession.s:w.hallNpcGames?.[i]?.s;const idle=[];for(let r=0;r<4;r++)for(let j=0;j<=r;j++)idle.push({x:(j-r/2)*.3048,z:18.288+r*.3048*Math.sqrt(3)/2,tilt:0,angle:0});const pins=s?.pins??idle;
+ v.pins.forEach((g,j)=>{const p=pins[j];g.visible=!!p;if(p){g.position.set(x+p.x,y+.08,z-p.z);g.rotation.set(Math.cos(p.angle||0)*(p.tilt||0)*1.45,0,-Math.sin(p.angle||0)*(p.tilt||0)*1.45);}});
+ const b=s?.ball;v.ball.visible=!!b;if(b){v.ball.position.set(x+b.x,y+.185,z-b.z);v.ball.rotation.x=b.rotation??0;}
+ v.sweep.visible=s?.phase==="sweep";v.sweep.position.set(x,y+.22,z-17.8-Math.min(1,s?.elapsed??0)*1.5);
+ }
+ }
  buildArcadeLanes(o,y,active=false){
  const x=o.x+.5,z=o.y+.5-.4,sc=BOWL_SCALE,add=(col,xx,yy,zz,w,h,d)=>this.add("box",col,x+xx,y+yy,z+zz,w,h,d);
  // Three adjacent hardwood lanes, common approach, gutters, ball returns, and pinsetter masking units.
@@ -689,7 +739,7 @@ export class ThreeWorld{
   const wet=outdoor&&/rain|storm|snow/i.test(weather?.condition??"");this.rain.visible=wet;if(wet){for(let i=0;i<300;i++){const j=i*3;this.weatherPositions[j]=px+((i*17.31)%18)-9;this.weatherPositions[j+1]=py+((i*.73-time*5)%8+8)%8;this.weatherPositions[j+2]=pz+((i*31.43)%18)-9;}this.rain.geometry.attributes.position.needsUpdate=true;}
   this.campfires.update(w,px,pz,time,(x,z)=>this.height(w,x,z),quality);
   const lanterns=(w.objects??[]).filter(o=>o.type==="mine-lantern"&&!o.collected).map(o=>({o,d:Math.hypot(px-o.x-.5,pz-o.y-.5)})).filter(a=>a.d<15).sort((a,b)=>a.d-b.d);for(let i=0;i<this.mineLights.length;i++){const light=this.mineLights[i],o=lanterns[i]?.o;light.intensity=o?(w.deepMineFloor?9:6.0)+.25*Math.sin(time*5+i*3):0;light.color.set(w.deepMineFloor>=75?0xb998ff:0xffb957);light.distance=w.deepMineFloor?8:5.5;if(o){const x=o.x+.5,z=o.y+.5;light.position.set(x,this.height(w,x,z)+1.25,z);}}
-  this.updateArcadeSurface(arcade,w,camera);
+  this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);
   if(!arcade)this.renderDoorPortal(w,p,time,mode,r,camera,weather);
   this.renderer.render(this.scene,camera);
  }
