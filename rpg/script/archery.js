@@ -14,6 +14,7 @@ export const BOW_TIERS=Object.fromEntries(BOW_WOODS.flatMap(([wood,name,level],t
  return [prefix+"_"+kind+"_bow",{wood,name:name+" "+(long?"Longbow":"Shortbow"),kind,level:level+(long?3:0),range:10+tier+(long?5:0),attack:2+tier*3+(long?2:0),strength:1+tier*2+(long?2:0),draw:long?5:3,logs:long?2:1,cutXp:6+tier*4+(long?5:0),stringXp:4+tier*3+(long?4:0)}];
 })));
 export const ARROW_TIERS=["bronze","iron","zinc","steel","brass","nickel","stainless_steel","platinum","titanium","mithril","adamantite","runite","axolotlite"];
+export const ARROW_RANGE_LEVELS=[1,5,10,15,20,25,30,40,50,60,70,80,90];
 export const isBow=item=>Boolean(item&&(item.weaponClass==="bow"||item.category==="Weapon"&&(/\bbow\b/i.test(item.name??"")||/_bow$/.test(item.id??""))));
 export const isArrow=id=>typeof id==="string"&&/_arrow$/.test(id);
 export const archeryRecipe=id=>id==="arrow_shaft"||/_bow(?:_u)?$|_arrow(?:_tip)?$/.test(id);
@@ -30,7 +31,7 @@ export function registerArcheryItems(items,stock){
  }
  for(const [i,metal] of ARROW_TIERS.entries()){
   const id=metal+"_arrow",a=items[id];if(!a)continue;
-  Object.assign(a,{maxStack:9999,stackLimit:9999,rangedStrength:3+i*2,rangedAttack:0});
+  Object.assign(a,{maxStack:9999,stackLimit:9999,rangedStrength:3+i*2,rangedAttack:0,rangedLevel:ARROW_RANGE_LEVELS[i]});
   items[id+"_tip"]={name:a.name+" Tip",category:"Material",icon:"➶",maxStack:9999,stackLimit:9999,source:"Smithing",description:"Smith 15 from one "+items[metal+"_bar"]?.name+"."};
  }
  for(const id of ["arrow_shaft","feather"])if(items[id])Object.assign(items[id],{maxStack:9999,stackLimit:9999});
