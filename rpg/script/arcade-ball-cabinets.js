@@ -6,7 +6,7 @@ export const SKEE_CUPS=[{x:0,z:-1.39,r:.082,score:50},{x:0,z:-1.235,r:.078,score
 export const HOOP={x:0,y:1.50,z:-1.18,r:.18};
 export const SKEE_TILT=Math.atan2(1.04,1.22),SKEE_SCALE=.86;
 export const skeeHeight=z=>z>-.48?.43+.15*clamp((1.48-z)/1.96,0,1):.58+1.04*clamp((-.48-z)/1.22,0,1);
-export function skeePoints(x,z){for(const ring of [...SKEE_RINGS.slice(4),...SKEE_RINGS.slice(0,4)])if(Math.hypot(x-ring.x,(z-ring.z)/Math.cos(SKEE_TILT))<=ring.r)return ring.score;return Math.abs(x)<.69&&z<-.48&&z>-1.71?10:0;}
+export function skeePoints(x,z){for(const cup of SKEE_CUPS)if(Math.hypot(x-cup.x,(z-cup.z)/Math.cos(SKEE_TILT))<=cup.r)return cup.score;for(const ring of [...SKEE_RINGS.slice(4),...SKEE_RINGS.slice(0,4)])if(Math.hypot(x-ring.x,(z-ring.z)/Math.cos(SKEE_TILT))<=ring.r)return ring.score;return Math.abs(x)<.69&&z<-.48&&z>-1.71?10:0;}
 const origin=(id,x=0)=>({x,y:id==="skee"?skeeHeight(1.18)+.066:.80,z:1.18});
 export function initBallCabinet(s,id,aim,W,H){s.arcadeBall=origin(id);s.flight=null;s.lastShot=null;s.cool=0;s.shotStage=0;s.shotPosition=0;s.shotAngle=0;s.shotPower=.55;aim.x=W/2;aim.y=H/2;}
 export function adjustCabinetShot(s,id,value,dt,absolute=false){
