@@ -51,7 +51,7 @@ export class Combat{
  get manual(){return this.attackMode==="manual";}
  get autoInitiate(){return this.attackMode==="auto";}
  init(){this.stop();this.projectiles=[];this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
- stop(){this.cancelBowDraw();this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
+ stop(preserveDraw=false){if(!preserveDraw)this.cancelBowDraw();this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
  clearEncounter(){this.projectiles=[];if(this.game.player)this.game.player.arrowProjectiles=[];if(this.game.player)this.game.player.specialStatus={};for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
  targetable(e){const g=this.game;return e?.hp>0&&!e.burrow&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
@@ -62,7 +62,7 @@ export class Combat{
   const candidates=(g.scene.enemies??[]).filter(e=>this.targetable(e)&&distance(p,e)<=range&&attackPathClear(g.scene,p,e,g.canOccupy)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   if(!candidates.length){g.notify("No reachable targets.");return false;}
   const next=candidates[(candidates.indexOf(this.target)+1)%candidates.length];this.target=next;this.hud.hidden=false;g.workQueue.cancel("");
-  if(!next.dummy){if(!next.alert)next.attackAt=this.time+next.def.cooldown;next.alert=true;next.returning=false;next.regenCarry=0;}
+  if(!next.dummy&&!isBow(p.equipment.item("sword"))){if(!next.alert)next.attackAt=this.time+next.def.cooldown;next.alert=true;next.returning=false;next.regenCarry=0;}
   g.notify("Target: "+next.def.name);return true;
  }
  preferredTarget(){const e=this.target,g=this.game,p=g.player;return this.targetable(e)&&distance(e,p)<=combatProfile(p,p.combatStyle,g.scene.tileSize).range&&attackPathClear(g.scene,p,e,g.canOccupy)?e:this.nearest();}
@@ -154,13 +154,13 @@ export class Combat{
   for(const s of [g.world,...Object.values(g.world.interiors??{})])if(s!==scene)for(const e of s.enemies??[])regenerateMonster(e,dt);
   if(this.time>=(this.nextLootPrune??0)){this.nextLootPrune=this.time+1000;for(const s of [g.world,...Object.values(g.world.interiors??{})])pruneLoot(s,this.time);}
 
-  if(this.target&&(!enemies.includes(this.target)||!this.targetable(this.target)||(this.target.dummy&&(distance(p,this.target)>profile.range+48||enemies.some(e=>!e.dummy&&e.alert)))))this.stop();
+  if(this.target&&(!enemies.includes(this.target)||!this.targetable(this.target)||(this.target.dummy&&(distance(p,this.target)>profile.range+48||enemies.some(e=>!e.dummy&&e.alert)))))this.stop(true);
   for(const e of enemies){
    if(e.dummy)continue;
    if(e.hp<=0){if(!scene.dungeon&&this.time>=e.respawn){e.deathAnim=null;e.hp=e.maxHp;e.regenCarry=0;e.x=e.homeX;e.y=e.homeY;e.alert=false;e.returning=false;e.attackAt=this.time+e.def.cooldown;e.nav=null;e.patrolTarget=null;e.patrolAt=0;}continue;}
    if(e.monsterId==="maze_mole"&&moleBurrow(g,e,this.time,canOccupy)){if(this.target===e)this.stop();continue;}
    const arena=bossArena(scene,e),leash=enemyLeash(scene,e,pursuitRange(e,scene));if(scene.id==="outside"&&!e.alert&&!e.returning&&distance(e,p)>scene.tileSize*24)continue;
-   if(e.alert&&!e.jump&&(arena?.authored?!inBossArena(scene,e,p):homeDistance(e,p)>leash)){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;clearSpecials(scene,e);if(this.target===e){this.stop();g.notify(e.def.name+" lost interest.");}}
+   if(e.alert&&!e.jump&&(arena?.authored?!inBossArena(scene,e,p):homeDistance(e,p)>leash)){e.alert=false;e.returning=true;e.jump=null;e.nextJump=0;clearSpecials(scene,e);if(this.target===e){this.stop(true);g.notify(e.def.name+" lost interest.");}}
    if(e.monsterId!=="maze_mole")regenerateMonster(e,dt);
    if(e.returning&&arena&&detectEnemy(scene,e,p,canOccupy,this.time,leash)){e.returning=false;e.alert=true;e.nav=null;e.regenCarry=0;e.attackAt=this.time+e.def.cooldown;}
    if(e.returning){navigateEnemy(scene,e,{x:e.homeX,y:e.homeY},dt*Math.max(20,e.def.speed),canOccupy,this.time,Math.max(leash,homeDistance(e,e)),2);if(Math.hypot(e.x-e.homeX,e.y-e.homeY)<=3||e.def.speed===0)e.returning=false;continue;}
@@ -175,7 +175,7 @@ export class Combat{
     if(distance(e,p)<=stop+scene.tileSize*.35&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){e.attackAt=this.time+e.def.cooldown*specialAttackCooldown(e,this.time);e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=Math.round(damageTaken(profile,style,Math.random,e.def)*specialAttackMultiplier(e,this.time));g.audio.playEffect(hit?"hurt":"miss");g.audio.creatureSound(e,"attack");p.stats.health=Math.max(0,p.stats.health-Math.max(0,hit-horseDamage(g,hit)));const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
    }else patrolEnemy(scene,e,dt,canOccupy,this.time);
   }
-  if(this.target&&!this.targetable(this.target))this.stop();
+  if(this.target&&!this.targetable(this.target))this.stop(true);
   if(!profile.ranged&&this.autoInitiate&&(!this.target||distance(p,this.target)>profile.range)){const next=this.nearest();if(next&&next!==this.target&&!next.dummy&&p.equipment.item("sword"))this.engage(next);}
   const e=this.target;if(!e)return;
   if(g.dying||g.dungeonVictoryPending)return;
