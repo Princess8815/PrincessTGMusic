@@ -1,0 +1,14 @@
+name = "princesstg-voice-studio"
+main = "worker.mjs"
+compatibility_date = "2026-11-24"
+[vars]
+FIREBASE_PROJECT = "music-and-poetry"
+ALLOWED_ORIGINS = "https://princesstg-creations.com,https://princesstgcreations.pages.dev"
+DAILY_CHARACTER_LIMIT = "10000"
+[[d1_databases]]
+binding = "DB"
+database_name = "starlight-voice-studio"
+database_id = "REPLACE_WITH_D1_ID"
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "starlight-voice-audio"
