@@ -12,6 +12,10 @@ export function hallObjects(){
  for(let i=0;i<5;i++)objects.push({id:"bowling-seat-"+i,type:"bowling-seat",x:12.5+i*4.0,y:49,label:"Bowling Table"});
  return objects.map(o=>({...o,x:hallX(o.x+.5)-.5,y:hallZ(o.y+.5)-.5,...(o.homeX!=null?{homeX:hallX(o.homeX+.5)-.5,homeY:hallZ(o.homeY+.5)-.5}:{}),...(o.facing?{facing:o.facing==="up"?"down":"up"}:{})}));
 }
+export const BALL_WEIGHTS=[6,8,10,12,14,16];
+export const ballColor=weight=>[0xe67e97,0x39a6b0,0x5b8bd8,0x7956c0,0xe1a34d,0x384e79][Math.max(0,BALL_WEIGHTS.indexOf(weight))];
+export const RETURN_SECONDS=1.4;
+export function advanceBallReturn(r,dt){if(r.weight&&r.returnAge!=null&&!r.holding&&r.s.phase==="aim")r.returnAge=Math.min(RETURN_SECONDS,r.returnAge+dt);}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function bowlingCheckIn(g){
  if(document.querySelector("dialog[open]"))return;
@@ -22,22 +26,32 @@ export function bowlingCheckIn(g){
  const screen=(heading,message)=>{title.textContent=heading;desc.textContent=message;actions.replaceChildren();};
  const assign=()=>{const lane=HALL.playerLane;screen("Lane "+(lane+1),"Penny: You're assigned lane "+(lane+1)+". One game costs 1 Village Coin. Pick up a ball at your lane's return.");
  const ok=button("OK",()=>{if(g.scene!==scene||g.hallBowling){close();return;}if(g.inventory.capacityFor("range_ticket")<1){desc.textContent="Make room for arcade tickets at the deposit chest.";return;}if(!g.inventory.exchange([{id:"coin",quantity:1}],[])){desc.textContent="You need 1 Village Coin to bowl.";return;}
- const s=createBowling(),p=g.player;g.hallBowling={scene,lane,s,holding:false,vx:0,vz:0,oldSheath:true,lastX:p.x,lastY:p.y};scene.hallSession=g.hallBowling;delete (scene.hallLastScores??={})[lane];close();g.notify("Penny: Lane "+(lane+1)+" is ready. Pick up a ball at the return.");void g.saves?.save();});button("Back",home);ok.focus();};
- const home=()=>{screen("Starlight Lanes Reception",g.hallBowling?"Your lane is "+(g.hallBowling.lane+1)+".":"Penny: Welcome! What would you like to do?");if(g.hallBowling){button("Return to lane "+(g.hallBowling.lane+1),close).focus();}else button("Bowling · 1 Village Coin",assign).focus();button("Close",close);};
+ const s=createBowling(),p=g.player;g.hallBowling={scene,lane,s,holding:false,vx:0,vz:0,oldSheath:true,weight:null,returnAge:null,lastX:p.x,lastY:p.y};scene.hallSession=g.hallBowling;delete (scene.hallLastScores??={})[lane];close();g.notify("Penny: Lane "+(lane+1)+" is ready. Pick up a ball at the return.");void g.saves?.save();});button("Back",home);ok.focus();};
+ const home=()=>{screen("Starlight Lanes Reception",g.hallBowling?"Your lane is "+(g.hallBowling.lane+1)+".":"Penny: Welcome! What would you like to do?");if(g.hallBowling){button("Return to lane "+(g.hallBowling.lane+1),close).focus();if(g.hallBowling.s.phase==="aim"&&!g.hallBowling.holding)button("Change ball weight",()=>{close();openBallWeights(g);});}else button("Bowling · 1 Village Coin",assign).focus();button("Close",close);};
  d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus({preventScroll:true});});g.clearKeys();g.desktopMouse?.release();document.body.append(d);home();d.showModal();actions.querySelector("button")?.focus();
+}
+export function openBallWeights(g){
+ const r=g.hallBowling;if(!r||r.holding||r.s.phase!=="aim"||document.querySelector("dialog[open]"))return;
+ const d=document.createElement("dialog");d.id="bowling-weight-dialog";d.style.cssText="width:min(370px,90vw);padding:20px;background:#182b3a;color:white;border:1px solid #bfa36f;border-radius:12px";
+ const h=document.createElement("h2");h.textContent="Choose a bowling ball";const info=document.createElement("p");info.textContent="Select a house ball to load onto your lane's return. Heavier balls carry more momentum, lighter balls are easier to release quickly.";d.append(h,info);
+ const buttons=document.createElement("div");buttons.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:8px";d.append(buttons);
+ for(const weight of BALL_WEIGHTS){const b=document.createElement("button");b.style.cssText="padding:12px";b.textContent=weight+" lb"+(weight===r.weight?" (current)":"");const dot=document.createElement("span");dot.style.cssText="display:inline-block;width:15px;height:15px;border-radius:50%;margin-right:8px;background:#"+ballColor(weight).toString(16).padStart(6,"0");b.prepend(dot);b.onclick=()=>{if(g.hallBowling!==r||r.s.phase!=="aim"||r.holding){d.close();return;}r.weight=weight;r.returnAge=0;d.close();g.notify(weight+" lb ball is coming up the return.");};buttons.append(b);}
+ const cancel=document.createElement("button");cancel.textContent="Back";cancel.style.cssText="width:100%;margin-top:10px";cancel.onclick=()=>d.close();d.append(cancel);d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus({preventScroll:true});});g.clearKeys();g.desktopMouse?.release();document.body.append(d);d.showModal();buttons.querySelector("button")?.focus();
 }
 export function bowlingRack(g,o){
  const r=g.hallBowling;if(!r){g.notify("Check in at the bowling cashier first.");return;}
  if(o.lane!==r.lane){g.notify("Your assigned lane is "+(r.lane+1)+".");return;}
  if(r.s.phase!=="aim"){g.notify("Wait for the pinsetter to finish.");return;}
  if(r.holding){bowlingDrop(g);return;}
- r.holding=true;r.lastX=g.player.x;r.lastY=g.player.y;g.player.bowlingBall=true;g.player.weaponSheathed=true;g.combat.stop();r.vx=r.vz=0;g.notify("Walk toward the foul line and press RT to bowl. B returns the ball.");
+ if(!r.weight){openBallWeights(g);return;}
+ if((r.returnAge??0)<RETURN_SECONDS){g.notify("Your ball is still returning.");return;}
+ r.holding=true;r.lastX=g.player.x;r.lastY=g.player.y;g.player.bowlingBall=r.weight;g.player.weaponSheathed=true;g.combat.stop();r.vx=r.vz=0;g.notify("Walk toward the foul line and press RT to bowl. B returns the ball.");
 }
-export function bowlingDrop(g){const r=g.hallBowling;if(!r?.holding)return false;r.holding=false;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;g.notify("Ball returned to the rack.");return true;}
+export function bowlingDrop(g){const r=g.hallBowling;if(!r?.holding)return false;r.holding=false;r.returnAge=RETURN_SECONDS;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;g.notify("Ball returned to the rack.");return true;}
 export function bowlingThrow(g){
  const r=g.hallBowling;if(!r?.holding)return false;const p=g.player,t=g.scene.tileSize,x=p.x/t,z=p.y/t,c=laneX(r.lane);
  if(Math.abs(x-c)>.52||z>HALL.foul-.04||z<HALL.foul-1.65){g.notify("Walk up to your lane's foul line before releasing.");return true;}
- const s=r.s;s.position=clamp((c-x)/.00405,-100,100);s.power=clamp(r.vz/3.3,.28,1);s.angle=clamp(r.vx*.36,-.85,.85);s.hook=clamp(r.vx*.55,-1,1);launchBowling(s);s.ball.vz=clamp(3.7+r.vz*1.10,3.7,11);s.ball.vx=clamp(r.vx*.48,-.9,.9);s.ball.spin=s.hook*12;r.holding=false;delete p.bowlingBall;p.weaponSheathed=r.oldSheath;g.audio.playEffect("interact");return true;
+ const s=r.s;s.position=clamp((c-x)/.00405,-100,100);s.power=clamp(r.vz/3.3,.28,1);s.angle=clamp(r.vx*.36,-.85,.85);s.hook=clamp(r.vx*.55,-1,1);launchBowling(s);s.ball.mass=(r.weight??12)*.45359237;s.ball.vz=clamp((3.7+r.vz*1.10)*Math.sqrt(12/(r.weight??12)),3.0,12);s.ball.vx=clamp(r.vx*.48,-.9,.9);s.ball.spin=s.hook*12;r.holding=false;r.returnAge=null;delete p.bowlingBall;p.weaponSheathed=r.oldSheath;g.audio.playEffect("interact");return true;
 }
 export function endHallBowling(g){const r=g.hallBowling;if(!r)return;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;r.scene.hallSession=null;g.hallBowling=null;}
 export function tickHallBowling(g,dt){
@@ -45,7 +59,7 @@ export function tickHallBowling(g,dt){
  const r=g.hallBowling;if(!r)return;if(g.scene!==r.scene||g.dying||g.sleeping||g.developer?.active){endHallBowling(g);return;}
  const p=g.player,t=g.scene.tileSize,dx=(p.x-r.lastX)/t/Math.max(.001,dt),dz=(p.y-r.lastY)/t/Math.max(.001,dt);r.lastX=p.x;r.lastY=p.y;
  if(r.holding&&dt>0){const a=Math.min(1,dt*9);r.vx+=(-dx-r.vx)*a;r.vz+=(Math.max(0,dz)-r.vz)*a;}
- tickBowling(r.s,dt);g.scene.hallSession=r;
+ const previous=r.s.phase;tickBowling(r.s,dt);if(previous!=="aim"&&r.s.phase==="aim")r.returnAge=0;advanceBallReturn(r,dt);g.scene.hallSession=r;
  if(r.s.phase==="done"){const score=r.s.score,tickets=Math.max(1,Math.floor(score/20));arcadeScore(g,"bowling",score,tickets);g.notify("Penny: "+score+" points! "+tickets+" tickets earned.");(g.scene.hallLastScores??={})[r.lane]=r.s;g.scene.hallSession=null;endHallBowling(g);return;}
 
 }
@@ -59,10 +73,10 @@ export function tickNpcBowlers(scene,dt,g){
  if(!scene?.arcade||!scene.objects.some(o=>o.type==="bowling-hall")||g.paused()||g.developer?.active)return;
  const games=scene.hallNpcGames??={};
  for(const i of [1,3,7,9,11]){const npc=scene.objects.find(o=>o.id==="bowler-"+i);if(!npc)continue;
- const q=games[i]??={s:createBowling(),wait:1+i*.29,walk:0};const s=q.s;
- if(s.phase==="done"){q.s=createBowling();q.wait=3;continue;}
- if(s.phase==="aim"){q.wait-=dt;if(q.wait<=0){q.walk+=dt;npc.x=laneX(i)-.5+Math.sin(i+q.walk)*.08;npc.y=hallZ(45.0)+Math.min(1.35,q.walk*1.5)-.5;npc.facing="down";npc.npcMoving=true;npc.bowlingBall=true;
- if(q.walk>=.9){s.position=(Math.random()-.5)*130;s.angle=(Math.random()-.5)*.16;s.power=.6+Math.random()*.35;s.hook=(Math.random()-.5)*.3;launchBowling(s);q.walk=0;q.wait=2+Math.random()*3;npc.npcMoving=false;npc.bowlingBall=false;}}}
- else{tickBowling(s,dt);if(s.phase==="roll"||s.phase==="settle"){const target=hallZ(45)-.5;npc.y=Math.max(target,npc.y-dt*1.1);npc.facing="up";npc.npcMoving=npc.y>target;}else npc.npcMoving=false;}
+ const q=games[i]??={s:createBowling(),wait:1+i*.29,walk:0,weight:BALL_WEIGHTS[i%BALL_WEIGHTS.length],returnAge:RETURN_SECONDS};const s=q.s;
+ if(s.phase==="done"){q.s=createBowling();q.wait=3;q.returnAge=0;continue;}
+ if(s.phase==="aim"){advanceBallReturn(q,dt);q.wait-=dt;if(q.returnAge<RETURN_SECONDS)continue;if(q.wait<=0){q.walk+=dt;npc.x=laneX(i)-.5+Math.sin(i+q.walk)*.08;npc.y=hallZ(45.0)+Math.min(1.35,q.walk*1.5)-.5;npc.facing="down";npc.npcMoving=true;npc.bowlingBall=q.weight;
+ if(q.walk>=.9){s.position=(Math.random()-.5)*130;s.angle=(Math.random()-.5)*.16;s.power=.6+Math.random()*.35;s.hook=(Math.random()-.5)*.3;launchBowling(s);s.ball.mass=q.weight*.45359237;q.returnAge=null;q.walk=0;q.wait=2+Math.random()*3;npc.npcMoving=false;npc.bowlingBall=false;}}}
+ else{const previous=s.phase;tickBowling(s,dt);if(previous!=="aim"&&s.phase==="aim")q.returnAge=0;if(s.phase==="roll"||s.phase==="settle"){const target=hallZ(45)-.5;npc.y=Math.max(target,npc.y-dt*1.1);npc.facing="up";npc.npcMoving=npc.y>target;}else npc.npcMoving=false;}
  }
 }
