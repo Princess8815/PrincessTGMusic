@@ -290,7 +290,7 @@ export class RpgAudio {
     if(now<this.nextLocationScan)return;this.nextLocationScan=now+.4;
     const targets=this.scanLocation();this.locationTargets=targets;
     const scene=this.listener?.scene;
-    if((scene?.arcade||scene?.lounge||/arcade|lounge|bowling|range/i.test(scene?.id??""))&&this.ambienceVolume&&now>(this.nextArcadeAmbient??0)){
+    if((scene?.arcade||scene?.arcadeBar||scene?.lounge||/arcade|lounge|bowling|range/i.test(scene?.id??""))&&this.ambienceVolume&&now>(this.nextArcadeAmbient??0)){
       this.nextArcadeAmbient=now+1.1+Math.random()*2.8;
       const phrase=[60,64,67,72,76,79,84],n=phrase[Math.floor(Math.random()*phrase.length)];
       this.note(this.ambienceBus,n,now+.01,.13,.022,"triangle",.01);
@@ -343,7 +343,8 @@ export class RpgAudio {
     if (this.hidden || this.context?.state !== "running" || this.effectsVolume === 0) return;
     if(name.startsWith("arcade-")){
       const at=this.context.currentTime+.005,kind=name.slice(7),tone=(n,i=0,d=.12,a=.09)=>this.note(this.effectsBus,n,at+i*.075,d,a,"triangle",.004);
-      if(kind==="clack"||kind==="cue"||kind==="rail"||kind==="dart"){this.woodNoise(at,.04,kind==="dart"?1800:3200,2,.22);this.woodThump(at,kind==="rail"?110:220,.07,.16);}
+      if(kind==="pins"){for(let i=0;i<5;i++){this.woodThump(at+i*.043,130+i*31,.13,.19);this.woodNoise(at+i*.038,.08,1100+i*130,1.4,.14);}}
+      else if(kind==="clack"||kind==="cue"||kind==="rail"||kind==="dart"){this.woodNoise(at,.04,kind==="dart"?1800:3200,2,.22);this.woodThump(at,kind==="rail"?110:220,.07,.16);}
       else if(kind==="roll"||kind==="pocket"){this.woodNoise(at,.24,kind==="roll"?360:750,1.1,.17);this.woodThump(at+.08,90,.15,.18);}
       else if(kind==="coin"){tone(92);tone(96,1,.11,.05);}
       else if(kind==="throw"){this.woodNoise(at,.10,2300,1.4,.12);}
