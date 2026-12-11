@@ -1,3 +1,5 @@
+import {liveTrains} from "./railway-service.js";
+import {stations,railPorts} from "./railway.js";
 import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-arrow.js";
 import {homeVector} from "./combat-grounds.js";
 import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
@@ -5,7 +7,7 @@ import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaInfo,areaCoordinateLabel,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
 import {toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y,globalLodestone} from "./expedition.js";
 import {questLocations,QUEST_COLORS} from "./quest-log.js";
-const categories=[["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
+const categories=[["train","Trains","T","#ff7358"],["station","Train stations","S","#ffd36b"],["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
 const palette={"♠":"#c2b08a","♣":"#d68a48","♥":"#c55d49","♦":"#d9a041",":":"#797164","=":"#a18a6c",G:"#8bb678",L:"#68985c",W:"#528ba8",P:"#dbbe88",B:"#ae8c59","@":"#e8c993","~":"#dceaf0","%":"#718953","^":"#777f87","|":"#987f6b","!":"#d6a644","?":"#d6a644",F:"#c68f83",H:"#ad7977"};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ax=x=>toAtlasAxis(x,HOME_X)/CHUNK,ay=y=>toAtlasAxis(y,HOME_Y)/CHUNK;
@@ -25,7 +27,9 @@ export function worldPins(g){
  for(const o of w.objects??[])if(o.type==="collectible-shop")add("shop",o.name??"Collectible shop",o.x,o.y,"Members only");
  for(const q of questLocations(g,w))add("quest",q.name,q.x-.5,q.y-.5,q.status+" · "+q.label,QUEST_COLORS[q.status]);
  for(const l of LODESTONES){const p=globalLodestone(l);add("lodestone",l.name,p.x,p.y,(g.player.lodestones?.includes(l.id)?"Activated":"Not activated")+(access(areaInfo(l.x,l.y),g.player)?" · "+access(areaInfo(l.x,l.y),g.player):""));}
- const p=g.player,at=p.mapId==="outside"?{x:p.x/w.tileSize-.5,y:p.y/w.tileSize-.5}:w.returnPoints[p.mapId];if(at)add("player","Your location",at.x,at.y,p.mapId==="outside"?"Outside":"Current entrance");
+ for(const a of stations(w))add("station",a.stationName,a.x,a.y,a.fare+" Village Coins");
+ for(const a of liveTrains(w))add("train",a.name,a.x-.5,a.z-.5,a.waiting?"At "+a.station.stationName+" · departs in "+Math.ceil(a.remaining)+"s":"En route to "+a.leg.to.stationName);
+ const p=g.player,at=g.railRide&&g.scene.railPosition?{x:g.scene.railPosition.x-.5,y:g.scene.railPosition.z-.5}:p.mapId==="outside"?{x:p.x/w.tileSize-.5,y:p.y/w.tileSize-.5}:w.returnPoints[p.mapId];if(at)add("player","Your location",at.x,at.y,p.mapId==="outside"?"Outside":"Current entrance");
  return pins;
 }
 export class DetailedWorldMap{
@@ -51,6 +55,7 @@ export class DetailedWorldMap{
  if(s>=45){const x0=Math.floor(fromAtlasAxis(Math.max(0,left)*CHUNK,HOME_X)),x1=Math.ceil(fromAtlasAxis(Math.min(96,left+W/s)*CHUNK,HOME_X));const y0=Math.floor(fromAtlasAxis(Math.max(0,top)*CHUNK,HOME_Y)),y1=Math.ceil(fromAtlasAxis(Math.min(96,top+H/s)*CHUNK,HOME_Y));for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const tile=w.visualTile?.(x,y)??w.tiles[y]?.[x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#3e7351":palette[tile]??"#8bb678");ctx.fillRect(X(ax(x)),Y(ay(y)),(ax(x+1)-ax(x))*s+.5,(ay(y+1)-ay(y))*s+.5);}}
  for(let z=51;z<=58;z++)for(let x=47;x<=51;x++){if(X(x+1)<0||X(x)>W||Y(z+1)<0||Y(z)>H)continue;const state=landState(w,x,z);ctx.fillStyle=landColor(state);ctx.globalAlpha=s>=45?.28:.8;ctx.fillRect(X(x),Y(z),s,s);ctx.globalAlpha=1;ctx.strokeStyle=landColor(state);ctx.lineWidth=2;ctx.strokeRect(X(x)+1,Y(z)+1,s-2,s-2);if(s>=28){ctx.fillStyle="#17332b";ctx.font="bold "+Math.min(13,s*.3)+"px system-ui";ctx.textAlign="center";ctx.fillText(state==="owned"?"Owned":state==="available"?"For sale":"Locked",X(x+.5),Y(z+.5),s-4);}}
  for(const b of w.buildings??[]){if(s<45)break;ctx.fillStyle="#a87969";ctx.fillRect(X(ax(b.x)),Y(ay(b.y)),(ax(b.x+b.width)-ax(b.x))*s,(ay(b.y+b.height)-ay(b.y))*s);}
+ if(this.enabled.has("train")||this.enabled.has("station")){ctx.strokeStyle="#647586";ctx.lineWidth=Math.max(1,Math.min(3,s/25));for(const a of w.railway?.values()??[]){const x=X(ax(a.x+.5)),y=Y(ay(a.y+.5));if(x<-10||y<-10||x>W+10||y>H+10)continue;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(ax(a.x+.5+dx*.5)),Y(ay(a.y+.5+dy*.5)));ctx.stroke();}}}
  this.hits=[];const occupied=[];for(const p of worldPins(g).filter(p=>this.enabled.has(p.type))){let px=X(p.x),py=Y(p.y);if(px<0||py<0||px>W||py>H)continue;const info=categories.find(c=>c[0]===p.type);if(!info)continue;
  // Separate clustered symbols in screen space while keeping their actual coordinates.
  let n=0;while(occupied.some(o=>Math.hypot(o.x-px,o.y-py)<19)&&n<12){n++;const a=n*2.4;px=X(p.x)+Math.cos(a)*Math.ceil(n/3)*17;py=Y(p.y)+Math.sin(a)*Math.ceil(n/3)*17;}if(n){ctx.strokeStyle="#f4e6bb88";ctx.beginPath();ctx.moveTo(X(p.x),Y(p.y));ctx.lineTo(px,py);ctx.stroke();}occupied.push({x:px,y:py});this.hits.push({...p,px,py});
