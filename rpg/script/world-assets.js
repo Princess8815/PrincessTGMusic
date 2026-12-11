@@ -68,6 +68,17 @@ export function prepareWorldAssets(w){
   if(w.tiles[y][x]!=="H")continue;
   if(!w.buildings.some(b=>inside(x,y,footprint(b))))w.buildings.push({id:"legacy-cottage-"+x+"-"+y,type:"legacy-cottage",x,y,width:1,height:1});
  }
+ // Seed a permanent range near the village spawn, before replaying developer edits.
+ if(!w.buildings.some(b=>b.type==="archery-range")){
+  const base=w.spawn??{x:35,y:35};let placed=false;
+  for(let d=3;d<=30&&!placed;d++)for(let dy=-d;dy<=d&&!placed;dy++)for(let dx=-d;dx<=d&&!placed;dx++){
+   if(Math.max(Math.abs(dx),Math.abs(dy))!==d)continue;
+   const x=Math.floor(base.x)+dx,y=Math.floor(base.y)+dy;
+   const preset={kind:"building",id:"archery-range",w:8,h:6,rotation:0};
+   if(placementCheck(w,preset,x,y))continue;
+   placed=applyLocalAsset(w,{kind:"building",id:"archery-range",action:"place",uid:"village-range",x,y,rotation:0});
+  }
+ }
  w.assetTerrainBuildings=w.buildings.map(b=>({x:b.x,y:b.y,width:b.width??1,height:b.height??1}));
  for(const b of w.buildings){
   b.assetId=buildingId(b);const f=footprint(b);
