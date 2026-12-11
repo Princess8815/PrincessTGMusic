@@ -38,7 +38,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  };
  const fisher=["fishermens_lost_rod"];
  for(const [id,item] of Object.entries(items)){
-  const gear=skill==="ranged"&&isBow(item)?"rangedLevel":skill==="attack"&&!isBow(item)&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&item.toolType==="fishing_rod"?"fishingLevel":null;
+  const gear=skill==="ranged"&&isBow(item)?"rangedLevel":skill==="attack"&&!isBow(item)&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&(item.toolType==="fishing_rod"||item.equipmentSlot?.startsWith("fishing_"))?"fishingLevel":null;
   if(gear)add("equip:"+id,item.name,item[gear]??1,"Equipment",item,"Equip this item."+ (skill==="fishing"?" Fishing itself also requires the fishing quest.":""));
  }
  if(skill==="woodcutting"||skill==="mining"){
