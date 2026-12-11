@@ -1,3 +1,4 @@
+import {rangeHit} from "./archery-range.js";
 import {achievementEvent} from "./achievements.js";
 import {walkHeight} from "./landscape-3d.js";
 import {isBow,isArrow,bowCharge,arrowDistance,ballisticArrowStep,bowAim,arrowDrift,rangedAccuracy,rangedMaxHit,launchVelocity,arrowSurvives,OUTDOOR_PURSUIT_TILES} from "./archery.js";
@@ -82,6 +83,7 @@ export class Combat{
  beginBowDraw(source,target=null){
   const g=this.game,p=g.player,weapon=p?.equipment.item("sword"),ammo=p?.equipment.get("ammo");
   if(!g.active||g.paused()||p?.weaponSheathed||!isBow(weapon)||p.climb||p.swimY!=null||g.developer?.active||g.dying||g.doorTravel)return false;
+  if(g.rangeRun&&performance.now()<g.rangeRun.start)return true;
   if(this.draw)return true;
   if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const profile=combatProfile(p,p.combatStyle,g.scene.tileSize);
@@ -109,8 +111,9 @@ export class Combat{
   // Third person and top-down use a modest upward launch, first person follows pitch.
   const launch=g.renderer.firstPersonActive?aim:{...aim,pitch:.32,dx:Math.cos(angle)*Math.cos(.32),dy:Math.sin(angle)*Math.cos(.32),dz:Math.sin(.32)};
   const shot={id:++this.shotSerial,scene:g.scene,x:p.x,y:p.y,originX:p.x,originY:p.y,height,age:0,...launchVelocity(profile.range/g.scene.tileSize,q,launch),...arrowDrift(launch,p.skills.ranged?.level??1,weapon.rangedAttack??0,q),dx:launch.dx,dy:launch.dy,angle,pitch:launch.pitch,hitRadius:g.scene.tileSize*.48,profile,weapon,ammoId:ammo.id};
-  if(--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();
-  this.projectiles.push(shot);p.arrowProjectiles=this.projectiles;achievementEvent(g,"shots");
+  shot.rangeShot=!!g.rangeRun;
+  if(!shot.rangeShot&&--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();
+  this.projectiles.push(shot);p.arrowProjectiles=this.projectiles;if(!shot.rangeShot)achievementEvent(g,"shots");
   p.attackAnim={tool:weapon,start:performance.now()/1000,angle,ranged:true,projectile:true,x:p.x+shot.dx*range,y:p.y+shot.dy*range};
   g.audio.playEffect("miss");return true;
  }
@@ -120,6 +123,7 @@ export class Combat{
    if(shot.scene!==g.scene||g.dying)continue;
    const result=ballisticArrowStep(shot,dt,g.scene,canOccupy,g.scene.enemies??[],e=>e.hp>0&&!e.burrow,(x,y)=>walkHeight(shot.scene,x/shot.scene.tileSize,y/shot.scene.tileSize),p);
    if(!result.done){next.push(shot);continue;}
+   if(shot.rangeShot){if(result.enemy)rangeHit(g,result.enemy);continue;}
    if(result.reason==="self"){
     const hit=Math.min(p.stats.health,Math.max(1,Math.ceil(Math.abs(shot.vz)/3)));
     p.stats.health-=hit;p.damageFlash=performance.now()/1000+.35;p.hitDisplay={hit,start:performance.now()/1000};achievementEvent(g,"selfHit");g.audio.playEffect("hurt");g.notify("Your falling arrow hit you for "+hit+" damage!",true);
