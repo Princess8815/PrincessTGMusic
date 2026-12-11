@@ -2,6 +2,7 @@
 // boundary portal tiles; no movement, portal or save data is modified.
 const palettes={
  arcade:[0x353d65,0x5a98b5,0x242b48,0xc38a63,0x3b4565],
+ lounge:[0x66534e,0xc59e69,0x493c3c,0x9a683e,0x72564b],
  forge:[0x4d4946,0x6d5f51,0x393735,0x594c41,0x4e4a43],
  blacksmith:[0x65594f,0x8e7258,0x52483f,0x725139,0x50423a],
  shop:[0xbfa479,0x785234,0xc7ad84,0x885a37,0x775234],
@@ -20,6 +21,7 @@ const palettes={
 };
 export const CEILING_HEIGHT=2.75;
 export function enclosedBuilding(w){
+ if(w?.arcadeBar)return true;
  if(!w?.tiles?.length||w.id==="outside"||w.id==="expedition"||w.dungeon||w.mine||w.hedgeMaze||w.balconyView||w.estateRoom==="balcony")return false;
  if(w.devRoom||w.id==="house"||w.id?.startsWith("estate-"))return true;
  return (w.portals??[]).some(p=>p.target==="outside"&&boundaryDoor(w,p))||w.tiles.some(row=>row.includes("#"))&&w.tiles.some(row=>row.includes("D"));
@@ -31,7 +33,7 @@ export function boundaryDoor(w,p){
  return side<0?null:{x:x+.5,z:z+.5,side};
 }
 export function roomPalette(w,kind){return palettes[kind]??palettes[w.id==="townhall"?"townhall":w.id==="house"||w.id?.startsWith("estate-")?"home":"generic"];}
-export function interiorBase(w,ground){return w.roomTerrain?(w.elevation??0)*.16:ground((w.width??w.tiles[0].length)/2,(w.height??w.tiles.length)/2);}
+export function interiorBase(w,ground){if(w.arcade)return 0;return w.roomTerrain?(w.elevation??0)*.16:ground((w.width??w.tiles[0].length)/2,(w.height??w.tiles.length)/2);}
 export function interiorWall(add,w,kind,x,z,y,mode){
  const [wall,trim]=roomPalette(w,kind),h=mode==="top"?1.4:CEILING_HEIGHT;
  // Stack mutually exclusive vertical bands instead of putting overlapping
