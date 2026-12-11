@@ -577,9 +577,9 @@ export class VillageGame {
     if(object.type==="collectible-shop"){this.clearKeys();openGroveShop(this);return;}
     if(object.type==="reward-chest"){this.clearKeys();openRewardChest(this);return;}
     if(object.type==="exchange-counter"){this.clearKeys();openExchange(this);return;}
-    if(object.type==="bowling-cashier"){bowlingCheckIn(this);return;}
+    if(object.type==="bowling-cashier"||object.id==="bowling-cashier-npc"){bowlingCheckIn(this);return;}
     if(object.type==="bowling-rack"){bowlingRack(this,object);return;}
-    if(object.type==="bowling-bar"){bowlingBar(this);return;}
+    if(object.type==="bowling-bar"||object.id==="lounge-bartender"){bowlingBar(this);return;}
     if(object.type==="arcade-station"){openArcade(this,object.game,object);return;}
     if(object.type==="arcade-prizes"){arcadePrizes(this);return;}
     if(object.type==="range-deposit"){depositChest(this);return;}
