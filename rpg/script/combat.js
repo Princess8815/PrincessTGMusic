@@ -1,6 +1,6 @@
 import {achievementEvent} from "./achievements.js";
 import {walkHeight} from "./landscape-3d.js";
-import {isBow,isArrow,bowCharge,arrowDistance,ballisticArrowStep,bowAim,spreadAim,launchVelocity,arrowSurvives,aimPrecision,OUTDOOR_PURSUIT_TILES} from "./archery.js";
+import {isBow,isArrow,bowCharge,arrowDistance,ballisticArrowStep,bowAim,arrowDrift,rangedAccuracy,rangedMaxHit,launchVelocity,arrowSurvives,OUTDOOR_PURSUIT_TILES} from "./archery.js";
 import {dungeonDetection,patrolEnemy,navigateEnemy,detectEnemy,bossArena,inBossArena,enemyLeash} from "./enemy-navigation.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
 import {enemySpecial,specialTick,specialAttackGuard,specialAttackMultiplier,specialAttackCooldown,clearSpecials} from "./enemy-specials.js";
@@ -24,8 +24,8 @@ export const MELEE_REACH_TILES=3.5;
 export function enemyMeleeSpacing(scene,e){return scene.tileSize*(e.boss?3.05:2.5);}
 export function combatProfile(player,style,tileSize=32){
  const t=combatTotals(player.equipment),weapon=player.equipment.item("sword"),ranged=isBow(weapon),level=id=>player.skills[id]?.level??1;
- const accuracy=level(ranged?"ranged":"attack")+Math.max(0,ranged?t.rangedAttack:Math.max(t.stabAttack,t.slashAttack,t.crushAttack))/4+(!ranged&&style==="attack"?3:0);
- const maxHit=Math.max(1,Math.floor(1+(level(ranged?"ranged":"strength")+(ranged?t.rangedStrength:t.strengthBonus)+(!ranged&&style==="strength"?4:0))/4));
+ const accuracy=ranged?rangedAccuracy(level("ranged"),weapon):level("attack")+Math.max(0,Math.max(t.stabAttack,t.slashAttack,t.crushAttack))/4+(style==="attack"?3:0);
+ const maxHit=ranged?rangedMaxHit(weapon,player.equipment.item("ammo")):Math.max(1,Math.floor(1+(level("strength")+t.strengthBonus+(style==="strength"?4:0))/4));
  const defense=level("defense")+Math.max(0,t.crushDefense)/4+(style==="defense"?3:0);
  return {accuracy:accuracy*(1+(player.mount?.attack??0)/100),maxHit:Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))),defense:defense*(1+(player.mount?.defense??0)/100),ranged,range:ranged?tileSize*(weapon.bowRange??10):tileSize*MELEE_REACH_TILES,cooldown:weaponCooldown(weapon)};
 }
@@ -93,7 +93,7 @@ export class Combat{
   if(p.weaponSheathed||g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||g.paused()||g.mobile?.menuOpen||p.climb||p.swimY!=null||g.developer?.active){this.cancelBowDraw();return;}
   const q=bowCharge(this.time-d.start,d.profile.cooldown);
   p.bowDraw={charge:q,weaponId:d.weaponId,target:d.target};
-  const hud=document.getElementById("bow-draw-hud");if(hud){hud.hidden=false;document.getElementById("bow-draw-progress").value=q;document.getElementById("bow-draw-label").textContent="Draw "+Math.round(q*100)+"% · "+(q*d.profile.range/g.scene.tileSize).toFixed(1)+" / "+(d.profile.range/g.scene.tileSize)+" tiles · "+Math.round(aimPrecision(p.skills.ranged?.level??1,p.equipment.item("sword")?.rangedAttack??0,q).perfect*100)+"% precise";}
+  const hud=document.getElementById("bow-draw-hud");if(hud){hud.hidden=false;document.getElementById("bow-draw-progress").value=q;document.getElementById("bow-draw-label").textContent="Draw "+Math.round(q*100)+"% · "+(q*d.profile.range/g.scene.tileSize).toFixed(1)+" / "+(d.profile.range/g.scene.tileSize)+" tiles";}
  }
  releaseBow(source){
   const d=this.draw,g=this.game,p=g.player;if(!d||d.source!==source)return false;
@@ -103,12 +103,12 @@ export class Combat{
   if(q<.06)return true;
   const ammo=p.equipment.get("ammo");if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const profile=combatProfile(p,p.combatStyle,g.scene.tileSize),weapon={...p.equipment.item("sword"),id:d.weaponId};
-  const aim=spreadAim(bowAim(g.renderer,p.facing),p.skills.ranged?.level??1,weapon.rangedAttack??0,q),angle=aim.angle;
+  const aim=bowAim(g.renderer,p.facing),angle=aim.angle;profile.maxHit=Math.max(1,Math.round(rangedMaxHit(weapon,p.equipment.item("ammo"),q)*(1+(p.mount?.attack??0)/100)));
   const range=arrowDistance(profile.range,q);
   const height=walkHeight(g.scene,p.x/g.scene.tileSize,p.y/g.scene.tileSize)+(p.jumpHeight??0)+1.05;
   // Third person and top-down use a modest upward launch, first person follows pitch.
   const launch=g.renderer.firstPersonActive?aim:{...aim,pitch:.32,dx:Math.cos(angle)*Math.cos(.32),dy:Math.sin(angle)*Math.cos(.32),dz:Math.sin(.32)};
-  const shot={id:++this.shotSerial,scene:g.scene,x:p.x,y:p.y,originX:p.x,originY:p.y,height,age:0,...launchVelocity(profile.range/g.scene.tileSize,q,launch),dx:launch.dx,dy:launch.dy,angle,pitch:launch.pitch,hitRadius:g.scene.tileSize*.48,profile,weapon,ammoId:ammo.id};
+  const shot={id:++this.shotSerial,scene:g.scene,x:p.x,y:p.y,originX:p.x,originY:p.y,height,age:0,...launchVelocity(profile.range/g.scene.tileSize,q,launch),...arrowDrift(launch,p.skills.ranged?.level??1,weapon.rangedAttack??0,q),dx:launch.dx,dy:launch.dy,angle,pitch:launch.pitch,hitRadius:g.scene.tileSize*.48,profile,weapon,ammoId:ammo.id};
   if(--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();
   this.projectiles.push(shot);p.arrowProjectiles=this.projectiles;achievementEvent(g,"shots");
   p.attackAnim={tool:weapon,start:performance.now()/1000,angle,ranged:true,projectile:true,x:p.x+shot.dx*range,y:p.y+shot.dy*range};
