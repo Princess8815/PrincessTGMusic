@@ -50,12 +50,22 @@ export function poolStatus(p){return p.message+" · "+p.names.map((n,i)=>n+": "+
 export const DART_NUMBERS=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5],DART_R=.46,DART_Y=1.35,DART_Z=.56;
 export function dartHit(x,y){const r=Math.hypot(x,y);if(r>.89)return {n:0,m:0,value:0};if(r<.037)return {n:25,m:2,value:50};if(r<.094)return {n:25,m:1,value:25};const a=(Math.atan2(x,y)+TAU)%TAU,n=DART_NUMBERS[Math.floor((a+Math.PI/20)/(Math.PI/10))%20],m=r>.84?2:r>.49&&r<.545?3:1;return {n,m,value:n*m};}
 const cricket=[15,16,17,18,19,20,25];
-export function initDarts(mode,level=5){const solo=mode==="practice";return {mode,level,names:seatNames(solo?1:2),turn:0,round:1,throws:0,points:Array(solo?1:2).fill(/^\d+$/.test(mode)?Number(mode):0),marks:Array.from({length:solo?1:2},()=>Object.fromEntries(cricket.map(n=>[n,0]))),targets:Array(solo?1:2).fill(1),startScore:Number(mode)||0,flight:null,landed:[],aim:{x:0,y:0},wait:0,winner:null,message:"Your turn",playerScore:0,shanghai:[],visits:0};}
-export function aimDarts(p,x,y,dt){if(!p||p.turn!==0||p.flight||p.winner!==null)return;p.aim.x=clamp(p.aim.x+x*dt*.85,-1,1);p.aim.y=clamp(p.aim.y-y*dt*.85,-1,1);}
+export function initDarts(mode,level=5,ranged=1){const solo=mode==="practice";return {mode,level,names:seatNames(solo?1:2),turn:0,round:1,throws:0,points:Array(solo?1:2).fill(/^\d+$/.test(mode)?Number(mode):0),marks:Array.from({length:solo?1:2},()=>Object.fromEntries(cricket.map(n=>[n,0]))),targets:Array(solo?1:2).fill(1),startScore:Number(mode)||0,flight:null,landed:[],aim:{x:0,y:0},ranged,sway:{x:0,y:0,tx:0,ty:0,time:0,next:0},wait:0,winner:null,message:"Your turn",playerScore:0,shanghai:[],visits:0};}
+// Ranged improves steadiness and release accuracy, with a nonzero skill floor.
+export function dartAccuracy(level=1){const t=Math.min(1,Math.max(0,(Number(level)||1)-1)/98);return {sway:.115-.083*Math.sqrt(t),release:.115-.078*Math.sqrt(t)};}
+export function dartAimPoint(p){const s=p.sway??{x:0,y:0};return {x:clamp(p.aim.x+s.x,-1.08,1.08),y:clamp(p.aim.y+s.y,-1.08,1.08)};}
+function tickDartSway(p,dt,random){
+ const s=p.sway??=( {x:0,y:0,tx:0,ty:0,time:0,next:0} ),a=dartAccuracy(p.ranged).sway;
+ s.time+=dt;s.next-=dt;
+ if(s.next<=0){const angle=random()*TAU,r=a*(.35+.65*random());s.tx=Math.cos(angle)*r;s.ty=Math.sin(angle)*r;s.next=.13+random()*.20;}
+ // Continuous, slightly irregular motion; no instantaneous jumps or accumulated aim drift.
+ const smooth=1-Math.exp(-dt*10);s.x+=(s.tx-s.x)*smooth;s.y+=(s.ty-s.y)*smooth;
+}
+export function aimDarts(p,x,y,dt){if(!p||p.turn!==0||p.flight||p.winner!==null)return;const dead=v=>Math.abs(v)<.16?0:Math.sign(v)*(Math.abs(v)-.16)/.84;p.aim.x=clamp(p.aim.x+dead(x)*dt*.85,-1,1);p.aim.y=clamp(p.aim.y-dead(y)*dt*.85,-1,1);}
 export function throwDart(p,random=Math.random){if(!p||p.flight||p.winner!==null)return false;let x=p.aim.x,y=p.aim.y;if(p.turn){const mode=p.mode,remaining=p.points[p.turn];let n=20,r=.515;
  if(mode==="clock"||mode==="double"){n=p.targets[p.turn];r=mode==="double"?.865:.68;}else if(mode==="shanghai"){n=p.round;r=[.68,.865,.515][p.throws%3];}else if(mode==="cricket"){n=cricket.find(n=>p.marks[p.turn][n]<3)??cricket.find(n=>p.marks[1-p.turn][n]<3)??20;}else if(/^\d+$/.test(mode)){if(remaining===50){n=25;r=0;}else if(remaining<=40&&remaining%2===0){n=remaining/2;r=.865;}else if(remaining<61){n=remaining>40?remaining-40:remaining%2===1?1:remaining-2;if(n<1||n>20)n=1;r=.68;}}
  const a=DART_NUMBERS.indexOf(n)*Math.PI/10;x=n===25?0:Math.sin(a)*r;y=n===25?0:Math.cos(a)*r;if(n===25&&r!==0)y=.065;const err=.26-.022*p.level;x+=(random()-.5)*err*2;y+=(random()-.5)*err*2;
- }else{x+=(random()-.5)*.028;y+=(random()-.5)*.028;}p.flight={x,y,t:0};return true;}
+ }else{const aim=dartAimPoint(p),a=random()*TAU,r=Math.sqrt(random())*dartAccuracy(p.ranged).release;x=aim.x+Math.cos(a)*r;y=aim.y+Math.sin(a)*r;}p.flight={x,y,t:0};return true;}
 function dartWin(p,i){p.winner=i;p.message=i===-1?"Draw":p.names[i]+" wins";}
 function nextDartTurn(p){p.throws=0;p.turn=(p.turn+1)%p.names.length;if(!p.turn)p.round++;p.startScore=p.points[p.turn];p.landed=[];p.shanghai=[];p.wait=.75;const limit=p.mode==="high"?3:p.mode==="count"?8:p.mode==="shanghai"?20:Infinity;if(p.round>limit){dartWin(p,p.points[0]===p.points[1]?-1:p.points[0]>p.points[1]?0:1);return;}p.message=p.names[p.turn]+" to throw";}
 function applyDart(p,hit){const i=p.turn,mode=p.mode;p.throws++;p.visits++;p.message=hit.n?(hit.m===3?"Triple ":hit.m===2?"Double ":"")+hit.n:"Miss";
@@ -66,6 +76,6 @@ function applyDart(p,hit){const i=p.turn,mode=p.mode;p.throws++;p.visits++;p.mes
  else p.points[i]+=hit.value;
  if(p.winner!==null)return;if(p.throws>=3)nextDartTurn(p);else p.wait=.45;
 }
-export function tickDarts(p,dt,random=Math.random){if(p.winner!==null)return true;if(p.flight){p.flight.t+=dt;if(p.flight.t>=.32){const f=p.flight;p.flight=null;p.landed.push(f);applyDart(p,dartHit(f.x,f.y));}return p.winner!==null;}if(p.turn){p.wait-=dt;if(p.wait<=0)throwDart(p,random);}return false;}
+export function tickDarts(p,dt,random=Math.random){if(p.winner!==null)return true;if(p.turn===0&&!p.flight)tickDartSway(p,dt,random);if(p.flight){p.flight.t+=dt;if(p.flight.t>=.32){const f=p.flight;p.flight=null;p.landed.push(f);applyDart(p,dartHit(f.x,f.y));}return p.winner!==null;}if(p.turn){p.wait-=dt;if(p.wait<=0)throwDart(p,random);}return false;}
 export function dartsStatus(p){const mode=p.mode;return p.message+" · "+p.names.map((n,i)=>n+": "+(mode==="clock"||mode==="double"?p.targets[i]:p.points[i])+(mode==="cricket"?" ("+cricket.map(k=>k+":"+p.marks[i][k]).join(" ")+")":"")).join(" | ")+" · Round "+p.round+" · Dart "+Math.min(3,p.throws+1);}
 export function loungeScore(id,p){return id==="pool"?Math.max(0,p.points[0]*10+(p.winner===0?100:0)):Math.max(0,(/^\d+$/.test(p.mode)?p.playerScore:p.points[0])+(p.winner===0?100:0));}
