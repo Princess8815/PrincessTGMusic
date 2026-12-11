@@ -540,8 +540,7 @@ export class WorldRenderer {
   drawPortalMarker(c,world,portal,p,time){
     const label=portal.label??"Exit",down=/down|enter/i.test(label),up=/up/i.test(label),color=up?"#ffd47c":down?"#86ceff":"#a1f0a6";
     c.save();c.translate(p.x,p.y);c.strokeStyle=color;c.lineWidth=2.5;c.globalAlpha=.8+.2*Math.sin(time*3);c.beginPath();c.ellipse(0,8,19,10,0,0,Math.PI*2);c.stroke();c.globalAlpha=1;
-    c.font="bold 11px system-ui";c.textAlign="center";c.textBaseline="middle";const name=label.replace(/ \(Members\)$/,""),w=c.measureText(name).width+14;
-    round(c,-w/2,-36,w,19,5,"#182c35e8");c.fillStyle=color;c.fillText(name,0,-26);c.font="bold 17px system-ui";c.fillText(up?"↑":down?"↓":"↗",0,-7);c.restore();
+    c.textAlign="center";c.textBaseline="middle";c.fillStyle=color;c.font="bold 17px system-ui";c.fillText(up?"↑":down?"↓":"↗",0,-7);c.restore();
   }
   drawSharedLandscape(c,w,o,t,p){
    const x=(o.x+.5)*t,y=(o.y+.5)*t;
