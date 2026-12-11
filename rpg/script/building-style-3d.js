@@ -1,5 +1,6 @@
 // Render-only architectural identities. All coordinates stay within the authored footprint.
 const profiles={
+ arcade:[0x394b78,0x23253f,0x58b7c8,0xf2c777,"arcade"],
  forge:[0x655a52,0x42454b,0x453c36,0xb87148,"industrial"],
  blacksmith:[0x82766a,0x454e58,0x3f4145,0xadb9c0,"smith"],
  shop:[0xe4c99a,0x708e53,0x765139,0xe7c889,"market"],
@@ -23,6 +24,7 @@ const profiles={
 };
 export function buildingKind(b){
  const s=[b.id,b.type,b.label,b.kind].filter(Boolean).join(" ").toLowerCase();
+ if(/arcade|archery-range/.test(s))return "arcade";
  if(/merchant hall/.test(s))return "merchant";
  if(/archives/.test(s))return "archives";
  if(/guild hall/.test(s))return "guild";
@@ -94,12 +96,14 @@ export function architectureDetails(add,b,x,y,z,w,d,floors=1){
  }
 }
 export function interiorStyle(w){
+ if(w.arcade)return "arcade";
  if(w.id==="outside"||w.dungeon||w.mine||w.id?.startsWith("estate-"))return null;
  const k=buildingKind({id:w.id});
  if(!["forge","blacksmith","shop","bank","ikea","sawmill","farmhouse","barn","coop","stable","exchange","academy","townhall"].includes(k))return null;
  return k;
 }
 const rooms={
+ arcade:[0x353d65,0x63b5d2,0x283654,"tile"],
  forge:[0x4d4946,0x6d5f51,0x827260,"stone"],blacksmith:[0x65594f,0x8e7258,0x776b5c,"stone"],
  shop:[0xbfa479,0x785234,0xc7a06a,"wood"],bank:[0xb7b9a8,0x47665c,0xb5b3a4,"tile"],
  ikea:[0xd6d8cf,0x38659b,0xd9c5a2,"wood"],sawmill:[0x9a7851,0x674a31,0xb58b59,"wood"],
@@ -129,6 +133,7 @@ export function roomTile(add,kind,t,x,y,z,hash=0){
 // with a thin facing surface, never into a service or exit corridor.
 export function roomDetails(add,kind,w){
  // Homes use actual placed furniture; do not spawn blank wall frames.
+ if(kind==="arcade"){for(let x=2;x<w.width-1;x+=3){for(const z of [1.1,11.2,18.8]){add("box",0x30334f,x,2.60,z,1.7,.13,.46);add("box",[0x6ce4ee,0xf09dc8,0xf4cb78][x%3],x,2.51,z,1.55,.06,.34);}}for(let x=1.5;x<10;x+=1){add("box",0x78573d,x,.62,9,.98,.13,.13);add("box",0x78573d,x,.31,9,.10,.62,.16);add("box",0xe8b15a,x,.025,9.4,.98,.025,.13);}for(let x=2;x<9;x+=2){add("box",0x987451,x,.48,1.2,.12,.96,.12);add("box",0xddc19a,x,1.0,1.2,1.18,.95,.13);add("box",0xa94f55,x,1.0,1.29,.64,.64,.07);add("box",0xe8c66c,x,1.0,1.34,.25,.25,.06);}return;}
  if(!rooms[kind]||!w.tiles||kind==="townhall"||kind==="farmhouse"||kind==="coop"||kind==="barn"||kind==="stable"||w.id==="house")return;
  const [wall,trim]=rooms[kind],width=w.width??w.tiles[0].length;
  for(let x=1;x<width-1;x++){
