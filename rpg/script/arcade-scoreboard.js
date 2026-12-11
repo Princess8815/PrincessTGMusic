@@ -4,7 +4,7 @@ export function cricketMark(n){return ["","╱","✕","⊗"][Math.min(3,Math.max
 export function arcadeBoardRows(id,s){const p=s.lounge;
  if(id==="darts"&&p){if(p.mode==="cricket")return [["",...p.names],...[20,19,18,17,16,15,25].map(n=>[n===25?"BULL":String(n),...p.marks.map(m=>cricketMark(m[n]))]),["Score",...p.points],["Round",p.round,""],["Dart",Math.min(3,p.throws+1),""]];
  return [["",...p.names],[["301","501","701"].includes(p.mode)?"Remaining":"Score",...p.points],...(["clock","double"].includes(p.mode)?[["Next target",...p.targets]]:[]),["Round",p.round,""],["Dart",Math.min(3,p.throws+1),""]];}
- if(id==="pool"&&p)return [["",...p.names],["Potted",...p.points],...(p.mode==="eight"?[["Group",...p.groups.map(v=>v==null?"Open":v?"Stripes":"Solids")]]:p.mode==="cut"?[["Remaining",...p.names.map((_,i)=>p.balls.filter(b=>b.n&&Math.floor((b.n-1)/5)===i).length)]]:[]),["Turn",p.names[p.turn]],["Shots",p.shots]];
+ if(id==="pool"&&p)return [["",...p.names],[["rotation","straight","bank","one","trick"].includes(p.mode)?"Score":"Potted",...p.points],...(p.mode==="eight"?[["Group",...p.groups.map(v=>v==null?"Open":v?"Stripes":"Solids")],["Remaining",...p.groups.map(v=>v==null?"—":p.balls.filter(b=>b.n&&b.n!==8&&(b.n<8?0:1)===v).length)]]:p.mode==="cut"?[["Remaining",...p.names.map((_,i)=>p.balls.filter(b=>b.n&&Math.floor((b.n-1)/5)===i).length)]]:[]),["Turn",p.names[p.turn]],["Shots",p.shots]];
  if(id==="hockey"||id==="foos")return [["","You","CPU"],["Goals",s.score,s.opponentScore],["Time",Math.max(0,90-Math.floor(s.time))+"s"]];
  if(id==="skee")return [["Score",s.score],["Ball",s.shots+"/9"],["Last roll",s.lastShot??"—"]];
  if(id==="hoops")return [["Score",s.score],["Time",Math.ceil(s.hoopRemaining??60)+"s"],["Shots",s.shots]];
@@ -12,7 +12,7 @@ export function arcadeBoardRows(id,s){const p=s.lounge;
  if(id==="pusher")return [["Coins",s.shots],["Tickets",s.tickets??0],["Plushies",s.plushWon??0]];
  if(id==="wheel")return [["Tickets",s.score],["Wheel",s.wheelSpin?"Spinning":"Ready"]];
  if(id==="lights")return [["Tickets",s.score],["Jackpot",s.jackpot??100]];
- return [["Score",s.score],["Time",Math.floor(s.time)+"s"],...(id==="breakout"?[["Lives",s.lives],["Coral left",s.blocks.length]]:[])];
+ return [["Score",s.score],["Time",id==="whack"?Math.max(0,Math.ceil(30-s.time))+"s":Math.floor(s.time)+"s"],...(id==="breakout"?[["Lives",s.lives],["Coral left",s.blocks.length]]:[])];
 }
 export function createArcadeBoard(id,host){
  const table=node("table");table.style.cssText="border-collapse:collapse;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums;margin:8px 0;color:#f3f2e9";host.append(table);
