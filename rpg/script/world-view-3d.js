@@ -1013,7 +1013,20 @@ export class ThreeWorld{
    this.hand.visible=false;
   }
   if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
-  else if(isLoungeGame(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),pool=arcade.id==="pool",span=pool?Math.max(.94,1.52/aspect):Math.max(.69,.69/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=pool?[x,y+2.35,z+.001]:[x,y+DART_Y,z+1.85];pose.target=pool?[x,y+POOL.y,z]:[x,y+DART_Y,z+DART_Z];this.hand.visible=false;}
+  else if(isLoungeGame(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),pool=arcade.id==="pool",span=pool?Math.max(.94,1.52/aspect):Math.max(.69,.69/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;if(pool&&arcade.hud){
+    // Fit the full table in the unobstructed part of the actual canvas.
+    const view=this.dom.getBoundingClientRect(),hud=arcade.hud.getBoundingClientRect(),pad=12;
+    if(view.width>0&&view.height>0&&hud.width>0&&hud.height>0){
+     const narrow=hud.width>view.width*.4;
+     const left=narrow?pad:Math.max(pad,hud.right-view.left+pad),right=view.width-pad;
+     const top=narrow?Math.max(pad,hud.bottom-view.top+pad):pad,bottom=view.height-pad;
+     const freeW=Math.max(1,right-left),freeH=Math.max(1,bottom-top);
+     const units=Math.max(2.82/freeW,1.70/freeH);
+     const cx=(left+right)/2,cy=(top+bottom)/2;
+     camera.left=-cx*units;camera.right=(view.width-cx)*units;
+     camera.top=cy*units;camera.bottom=-(view.height-cy)*units;
+    }
+   }camera.updateProjectionMatrix();pose.position=pool?[x,y+2.35,z+.001]:[x,y+DART_Y,z+1.85];pose.target=pool?[x,y+POOL.y,z]:[x,y+DART_Y,z+DART_Z];this.hand.visible=false;}
   else if(isBallCabinet(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),skee=arcade.id==="skee";
    // Player-end perspective, not a nearly vertical overhead map. Fit both the near ball and far marquee.
    camera.aspect=aspect;pose.position=[x,y+(skee?2.12:2.35),z+3.45];pose.target=[x,y+(skee?.83:1.05),z-.08];
