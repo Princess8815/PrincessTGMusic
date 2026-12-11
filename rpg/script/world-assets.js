@@ -27,7 +27,7 @@ const buildingId=b=>b.assetId??"building:"+ (b.id??[b.type,b.x,b.y].join(":"));
 const objectId=o=>o.assetId??"object:"+ (o.id??[o.type,o.x,o.y].join(":"));
 const portalId=p=>p.assetId??"portal:"+p.target+":"+p.x+":"+p.y;
 export const BUILDING_PRESETS=[
- {id:"archery-range",name:"Archery Range",width:8,height:6,type:"archery-range"},
+ {id:"archery-range",name:"Starlight Village Arcade",width:8,height:6,type:"archery-range"},
  {id:"cottage",name:"Cottage",width:3,height:3,type:"cottage"},
  {id:"small-house",name:"Small house",width:3,height:2,type:"farmhouse"},
  {id:"barn",name:"Barn",width:5,height:4,type:"barn"},
@@ -380,8 +380,10 @@ function applyLocalAsset(w,e){
   const size=rotatedSize(b.width,b.height,rotation);w.buildings.push({assetId:"building:"+e.uid,id:"asset-"+e.uid,type:b.type,label:b.name,x,y,width:size.w,height:size.h,rotation});
   if(id==="archery-range"){
    const target="archery-range-"+e.uid,door=rotateTile(Math.floor(b.width/2),b.height,b.width,b.height,rotation),px=x+door.x,py=y+door.y;
-   w.interiors[target]={id:target,name:"Archery Range",width:10,height:10,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:10},(_,j)=>j===0?"##########":j===9?"#####D####":"#........#"),spawn:{x:5,y:8},portals:[{x:5,y:9,target:"outside",label:"Leave Archery Range"}],objects:[{id:"range-master",type:"npc",name:"Range Master",x:3,y:7,homeX:3,homeY:7,skin:"#8fc8bf",gills:"#e4a870",facing:"down"},{id:"range-deposit",type:"range-deposit",label:"Bank Deposit Chest",x:7,y:7}],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},regions:[{name:"Archery Range",startY:0,endY:10}]};
-   w.portals.push({x:px,y:py,target,label:"Enter Archery Range",devBuilding:"building:"+e.uid});w.returnPoints[target]={x:px,y:py};
+   const width=24,height=20,tiles=Array.from({length:height},(_,j)=>Array.from({length:width},(_,i)=>j===height-1&&i===12?"D":i===0||i===width-1||j===0||j===height-1||i===10&&j<10?"#":".").join(""));
+   const stations=[["skee","Skee Ball",13,2],["hoops","Basketball",16,2],["pacolotl","Pacolotl",19,2],["lights","Light Chase",22,2],["wheel","Ticket Wheel",13,6],["pusher","Coin Pusher",16,6],["breakout","Coral Breaker",19,6],["whack","Clam Pop",22,6],["bowling","Bowling Alley",3,13],["hockey","Air Hockey",8,13],["pool","Pool",15,13],["foos","Foosball",20,13]];
+   w.interiors[target]={id:target,name:"Starlight Village Arcade",arcade:true,width,height,tileSize:w.tileSize,items:w.items,tiles,spawn:{x:12,y:18},portals:[{x:12,y:19,target:"outside",label:"Leave Arcade"}],objects:[{id:"range-master",type:"npc",name:"Range Master",x:5,y:10,homeX:5,homeY:10,skin:"#8fc8bf",gills:"#e4a870",facing:"down"},{id:"range-deposit",type:"range-deposit",label:"Bank Deposit Chest",x:1,y:18},{id:"arcade-prizes",type:"arcade-prizes",label:"Prize Counter",x:21,y:18},...stations.map(([game,label,x,y])=>({id:"arcade-"+game,type:"arcade-station",game,label,x,y}))],buildings:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},regions:[{name:"Starlight Village Arcade",startY:0,endY:height}]};
+   w.portals.push({x:px,y:py,target,label:"Enter Starlight Village Arcade",devBuilding:"building:"+e.uid});w.returnPoints[target]={x:px,y:py};
   }
  }else if(kind==="mine"){
   const m=MINE_PRESETS.find(m=>m.id===id);if(!m)return false;
