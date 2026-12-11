@@ -1,3 +1,4 @@
+import {LIGHT_COUNT,lightIndex,currentLight,lightDisplay} from "./light-chase.js";
 import {isScreenGame,drawAttractScreen} from "./arcade-attract.js";
 import {PUSHER_COLORS,pusherFront} from "./coin-pusher.js";
 import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WHEEL_IDLE_ANGLE} from "./ticket-wheel.js";
@@ -266,7 +267,7 @@ export class ThreeWorld{
  shopSign(label,x,y,z,width,height,freestanding=false,frame=null,worldSign=false){const T=this.T;const cacheKey=(worldSign?"world:":"shop:")+label;let material=this.signMaterials.get(cacheKey);if(!material){const canvas=worldSign?paintWorldSign(document.createElement("canvas"),label):paintSign(document.createElement("canvas"),label),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(cacheKey,material);}const add=frame?rotatedAdder((...args)=>this.add(...args),frame):(...args)=>this.add(...args);add("box",0x765337,x,y,z,width+.08,height+.08,.10);const face=new T.Mesh(this.signGeometry,material);const q=frame?frame.toWorld(x,z+.052):[x,z+.052];face.position.set(q[0],y,q[1]);if(frame)face.rotation.y=-frame.r*Math.PI/2;face.scale.set(width,height,1);this.signRoot.add(face);if(worldSign){const back=new T.Mesh(this.signGeometry,material),q=frame?frame.toWorld(x,z-.052):[x,z-.052];back.position.set(q[0],y,q[1]);back.rotation.y=Math.PI-(frame?.r??0)*Math.PI/2;back.scale.set(width,height,1);this.signRoot.add(back);}if(freestanding){for(const s of [-1,1])this.add("box",0x765337,x+s*width*.40,y-.38,z,.075,.76,.075);const back=new T.Mesh(this.signGeometry,material);back.position.set(x,y,z-.052);back.rotation.y=Math.PI;back.scale.set(width,height,1);this.signRoot.add(back);}}
  buildTiles(w,p,now,mode){
   this.doorRoot.clear();this.doorPanels=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
-  this.signRoot.clear();this.attractScreens=[];
+  this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];
   const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:this.mobile?12:mode==="top"?21:23,room=interiorStyle(w);
   // A bounded local visual window, never an atlas-sized scene.
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
@@ -321,6 +322,7 @@ export class ThreeWorld{
    else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
     const layout=arcadeStationLayout(g);
     if(g==="bowling"){this.buildArcadeLanes(o,y,p.arcadePlay?.id==="bowling");continue;}
+    if(g==="lights"){this.buildLightMachine(o,x,y,z);continue;}
     if(g==="pusher"){
      // Blue redemption cabinet, angled safety glass, chrome tray, payout door and marquee.
      box(0x153b78,0,.12,0,1.48,.24,1.85);box(0x245bab,0,.48,0,1.40,.72,1.78);
@@ -779,6 +781,61 @@ export class ThreeWorld{
   v.shelf.position.set(0,1.10,pz(pusherFront(m)));v.plush.forEach((p,i)=>{const a=m.plush.find(q=>q.kind===i)??m.falling?.find(q=>q.kind===i);p.visible=!!a;if(a){p.position.set(px(a.x),1.01-(a.age??0)**2*2.1,pz(a.y));p.rotation.x=(a.age??0)*2.5;}});
   v.aim.visible=play?.id==="pusher";v.aim.position.set(px((play?.aimX??.5)*100),1.42,pz(4));
  }
+ buildLightMachine(o,x,y,z){
+ const T=this.T,root=new T.Group();root.position.set(x,y,z);this.signRoot.add(root);
+ const part=(kind,col,a,b,d,w,h,l,ry=0,rz=0,finish="skin")=>this.piece(root,kind,col,a,b,d,w,h,l,ry,rz,finish);
+ // Compact octagonal cabinet, pink service door, chrome trim and front control shelf.
+ part("cylinder",0x212e40,0,.07,0,1.68,.14,1.68);
+ part("cylinder",0x34384f,0,.45,0,1.57,.76,1.57);
+ part("box",0xbc397d,0,.47,.65,.83,.71,.21);
+ part("box",0xed82b4,0,.47,.766,.72,.63,.028);
+ for(const side of [-1,1])part("box",0xc4b6bb,side*.40,.47,.785,.035,.70,.028);
+ part("box",0x192638,0,.30,.787,.28,.12,.025);
+ part("box",0x99e9ef,0,.54,.787,.31,.16,.025,0,0,"emissive");
+ part("box",0x233351,0,.54,.806,.24,.10,.025);
+ part("box",0xa96eaf,0,.85,.735,.88,.18,.34);
+ part("cylinder",0xd1a75e,0,.96,0,1.76,.15,1.76,0,0,"metal");
+ part("cylinder",0x283a46,0,1.03,0,1.64,.048,1.64);
+ part("cylinder",0xffbe54,0,.963,.77,.21,.055,.21,0,0,"gloss");
+ part("cylinder",0x52626d,0,.933,.77,.26,.032,.26,0,0,"metal");
+ // Twenty-four recessed lenses on a circular track, with permanent gold jackpot and teal neighbours.
+ const lamps=[],off=[],on=[];
+ for(let i=0;i<LIGHT_COUNT;i++){
+  const a=i*Math.PI*2/LIGHT_COUNT,dx=.652*Math.sin(a),dz=-.652*Math.cos(a),near=i===1||i===LIGHT_COUNT-1,color=i===0?0xf6bc48:near?0x46d5c1:[0x6c80cf,0xd765ad,0x54a7c6][i%3];
+  part("box",0x121c2a,dx,1.062,dz,.153,.048,.20,-a);
+  const lamp=part("box",color,dx,1.096,dz,.137,.035,.177,-a,0,"gloss");
+  off.push(lamp.material);on.push(this.material(i===0?0xffdb64:0xf3ffff,"emissive"));lamps.push(lamp);
+ }
+ // Central display is physically inside the dome, with a readable top-facing LED panel.
+ part("box",0x25273a,0,1.14,.015,.83,.16,.43);
+ const key="light-chase-display:"+o.id;let material=this.signMaterials.get(key);
+ if(!material){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;lightDisplay(canvas,null);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
+ const panel=new T.Mesh(this.signGeometry,material);panel.rotation.x=-Math.PI/2;panel.position.set(0,1.222,.015);panel.scale.set(.78,.38,1);root.add(panel);
+ // Decorative curved neon rails within the dome, kept clear of the scoring track.
+ for(const [j,col] of [0x5affbb,0xff78c8,0x6cd9ff].entries()){
+  const a=(j+.5)*Math.PI*2/3,cx=.36*Math.sin(a),cz=-.36*Math.cos(a);
+  for(let k=0;k<10;k++){const v=Math.PI*k/9;part("ball",col,cx+.085*Math.cos(v)*Math.cos(a),1.12+.10*Math.sin(v),cz+.085*Math.cos(v)*Math.sin(a),.038,.038,.038,0,0,"emissive");}
+ }
+ this.geo.lightDome??=new T.SphereGeometry(1,40,24,0,Math.PI*2,0,Math.PI/2);
+ const glassKey="light-chase-glass";if(!this.materials.has(glassKey))this.materials.set(glassKey,new T.MeshStandardMaterial({color:0xb6d9ea,transparent:true,opacity:.14,roughness:.12,metalness:.02,depthWrite:false,side:T.FrontSide}));
+ const dome=new T.Mesh(this.geo.lightDome,this.materials.get(glassKey));dome.position.y=1.045;dome.scale.set(.84,.79,.84);dome.renderOrder=5;root.add(dome);
+ // Thin transparent access dome with bright retaining rim.
+ this.shopSign("LIGHT CHASE",x,y+.66,z+.807,.66,.11,false);
+ this.shopSign("STOP",x,y+.84,z+.908,.24,.10,false);
+ (this.lightMachines??=[]).push({station:o,lamps,off,on,material,dome,last:-1,stamp:""});
+ }
+ updateLightMachines(play,time){
+ for(const m of this.lightMachines??[]){
+  const active=play?.id==="lights"&&play.station===m.station,s=active?play.state:null,finished=!!(active&&play.finished);
+  const index=s?currentLight(s):lightIndex(time);
+  if(m.last!==index){if(m.last>=0)m.lamps[m.last].material=m.off[m.last];m.lamps[index].material=m.on[index];m.last=index;}
+  if(s)s.lightShown=index;
+  // Keep the cover present in play but almost invisible from the overhead camera.
+  m.dome.material.opacity=active?.055:.14;
+  const stamp=s?JSON.stringify([s.score,s.shots,s.lightPoints,finished,s.time<(s.lightHoldUntil??0)]):"idle";
+  if(m.stamp!==stamp){lightDisplay(m.material.map.image,s,finished);m.material.map.needsUpdate=true;m.stamp=stamp;}
+ }
+ }
  addAttractScreen(o,x,y,z,q){
  const T=this.T,key="arcade-attract:"+o.game;let material=this.signMaterials.get(key);
  if(!material){const canvas=document.createElement("canvas");canvas.width=720;canvas.height=440;drawAttractScreen(canvas,o.game,0);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
@@ -793,6 +850,7 @@ export class ThreeWorld{
  updateArcadeSurface(play,w,camera){
   if(!play){this.clearArcadeSurface();return;}
   if(play.id==="bowling"){this.updateBowlingWorld(play,w,camera);return;}
+  if(play.id==="lights"){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),mesh=new T.Mesh(new T.PlaneGeometry(1.76,1.88),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+1.24,z);this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
   if(play.id==="pusher"){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),mesh=new T.Mesh(new T.PlaneGeometry(1.10,1.46),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+1.01,z+.05);this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
   const T=this.T,q=arcadeStationLayout(play.id),o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
   if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;if(play.id==="wheel")texture.wrapT=T.RepeatWrapping;const mesh=new T.Mesh((play.id==="wheel"?wheelSurfaceGeometry(T):new T.PlaneGeometry(q.screenW,q.screenH)),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(play.id==="wheel"){mesh.position.set(x,y+q.h,z+WHEEL_CENTER_Z+.006);}else if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+(q.faceZ??(play.id==="darts"?.60:.55)));this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);const diameter=q.screenW*54/440;this.piece(g,"cylinder",color,0,.025,0,diameter,.05,diameter);this.piece(g,"cylinder",color,0,.073,0,diameter*.45,.06,diameter*.45);return g;};const puck=new T.Group();pieces.add(puck);const diameter=q.screenW*24/440;this.piece(puck,"cylinder",0x202b3a,0,.014,0,diameter,.028,diameter);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
@@ -840,6 +898,7 @@ export class ThreeWorld{
    this.hand.visible=false;
   }
   if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
+  else if(arcade?.id==="lights"){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(1.12,1.02/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+5.5,z+.95];pose.target=[x,y+1.07,z+.02];this.hand.visible=false;}
   else if(arcade?.id==="pusher"){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(1.50,1.04/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+3.5,z+4.1];pose.target=[x,y+1.1,z];this.hand.visible=false;}
   else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+(arcade.id==="hockey"?1.15:arcade.id==="wheel"?1.02:.60))/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+(q.faceZ??.53)];this.hand.visible=false;}
   camera.position.set(...pose.position);
@@ -880,7 +939,7 @@ export class ThreeWorld{
   const wet=outdoor&&/rain|storm|snow/i.test(weather?.condition??"");this.rain.visible=wet;if(wet){for(let i=0;i<300;i++){const j=i*3;this.weatherPositions[j]=px+((i*17.31)%18)-9;this.weatherPositions[j+1]=py+((i*.73-time*5)%8+8)%8;this.weatherPositions[j+2]=pz+((i*31.43)%18)-9;}this.rain.geometry.attributes.position.needsUpdate=true;}
   this.campfires.update(w,px,pz,time,(x,z)=>this.height(w,x,z),quality);
   const lanterns=(w.objects??[]).filter(o=>o.type==="mine-lantern"&&!o.collected).map(o=>({o,d:Math.hypot(px-o.x-.5,pz-o.y-.5)})).filter(a=>a.d<15).sort((a,b)=>a.d-b.d);for(let i=0;i<this.mineLights.length;i++){const light=this.mineLights[i],o=lanterns[i]?.o;light.intensity=o?(w.deepMineFloor?9:6.0)+.25*Math.sin(time*5+i*3):0;light.color.set(w.deepMineFloor>=75?0xb998ff:0xffb957);light.distance=w.deepMineFloor?8:5.5;if(o){const x=o.x+.5,z=o.y+.5;light.position.set(x,this.height(w,x,z)+1.25,z);}}
-  this.updateAttractScreens(arcade,time);this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);this.updatePusherVisuals(w,arcade);
+  this.updateAttractScreens(arcade,time);this.updateLightMachines(arcade,time);this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);this.updatePusherVisuals(w,arcade);
   if(!arcade)this.renderDoorPortal(w,p,time,mode,r,camera,weather);
   this.renderer.render(this.scene,camera);
  }
