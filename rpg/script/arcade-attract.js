@@ -1,3 +1,4 @@
+import {drawPac,makePacMap,pacWall} from "./pacolotl.js";
 // Shared cabinet artwork: idle demos and paid rounds use the same game renderer.
 export const SCREEN_GAMES=["pacolotl","whack","breakout"];
 export const isScreenGame=id=>SCREEN_GAMES.includes(id);
@@ -32,7 +33,7 @@ export function drawScreenGame(c,id,s,aim=null,finished=false){
  const label=(v,x,y,size=18,col="#fff")=>{c.fillStyle=col;c.font="bold "+size+"px system-ui";c.textAlign="center";c.textBaseline="alphabetic";c.fillText(v,x,y);};
  const line=(a,b,col="#fff",width=2)=>{c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();};
  rect(0,0,W,H,"#14263e");
- if(id==="pacolotl"){const a=32;for(let y=0;y<13;y++)for(let x=0;x<21;x++)if(wall(x,y))rect(24+x*a,12+y*a,a-2,a-2,"#245f8a");for(const q of s.dots)circle(40+q.x*a,28+q.y*a,q.big?9:3,"#ffdc72");for(const f of s.fish){circle(40+f.x*a,28+f.y*a,13,s.power?"#7fdbff":"#ff785e");label("><",40+f.x*a,33+f.y*a,13);}const [x,y]=s.cell;circle(40+x*a,28+y*a,12,"#f9a9c7");for(const z of [-1,1])for(let i=-1;i<=1;i++)line({x:40+x*a+z*8,y:28+y*a+i*4},{x:40+x*a+z*17,y:28+y*a+i*7},"#ef79a9",3);}
+ if(id==="pacolotl"){drawPac(c,s,finished);return;}
  if(id==="whack"){
   for(const b of s.blocks){
    const open=b.on>s.time,x=b.x,y=b.y;
@@ -51,7 +52,7 @@ export function drawScreenGame(c,id,s,aim=null,finished=false){
 }
 export function drawAttractScreen(canvas,id,time=0){
  const c=canvas.getContext("2d"),t=Math.max(0,time),s={time:t,blocks:[],dots:[],fish:[],power:0,cell:[1,1],player:{x:360},ball:{x:360,y:290}};
- if(id==="pacolotl"){const step=Math.floor(t*5)%36;s.cell=[step<=18?1+step:37-step,1];for(let y=1;y<12;y++)for(let x=1;x<20;x++)if(!wall(x,y)&&!(y===1&&x<=s.cell[0]))s.dots.push({x,y,big:(x===1||x===19)&&(y===1||y===11)});s.fish=[{x:19,y:1+Math.floor(t*3)%11},{x:1,y:11},{x:19,y:11}];}
+ if(id==="pacolotl"){s.pacLevel=Math.floor(t/16)%6;s.maze=makePacMap(s.pacLevel);s.cell=[1,1];const cells=[];for(let y=1;y<12;y++)for(let x=1;x<20;x++)if(!pacWall(s,x,y)){cells.push([x,y]);s.dots.push({x,y,big:(x===19||x===1)&&(y===1||y===11)});}s.cell=cells[Math.floor(t*4)%cells.length];s.fish=[{x:19,y:1,dx:-1,dy:0,kind:0},{x:1,y:11,dx:1,dy:0,kind:1},{x:19,y:11,dx:0,dy:-1,kind:2}];}
  if(id==="whack"){for(let i=0;i<12;i++)s.blocks.push({x:120+(i%4)*160,y:120+Math.floor(i/4)*110,on:i===Math.floor(t*3)%12?t+1:0});}
  if(id==="breakout"){for(let y=0;y<5;y++)for(let x=0;x<10;x++)if((x+y*10+Math.floor(t))%13!==0)s.blocks.push({x:65+x*60,y:45+y*23,w:54,h:17});s.ball={x:360+Math.sin(t*2.2)*260,y:240+Math.sin(t*3.1)*155};s.player.x=Math.max(65,Math.min(655,s.ball.x+Math.sin(t)*45));}
  drawScreenGame(c,id,s);
