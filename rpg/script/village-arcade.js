@@ -1,3 +1,4 @@
+import {isBallCabinet,initBallCabinet,launchCabinetBall,tickCabinetBall} from "./arcade-ball-cabinets.js";
 import {stopLight,LIGHT_ATTEMPTS,LIGHT_LIMIT,lightPot,settleLightPot} from "./light-chase.js";
 import {isScreenGame,drawScreenGame,initClam,hitClam,tickClam} from "./arcade-attract.js";
 import {ARCADE_PACKS,EXTRA_PRIZES,registerRangePrizes,packContents} from "./arcade-range-prizes.js";
@@ -82,6 +83,7 @@ export function openArcade(g,id,station){
  const init=()=>{if(s&&!finished)return;if(g.inventory.capacityFor(ARCADE_TICKET)<1){info.textContent="Free inventory space at the bank deposit chest first.";return;}if(id!=="pusher"&&!g.inventory.exchange([{id:"coin",quantity:1}],[])){info.textContent="You need one Village Coin.";return;}void g.saves?.save();
  finished=false;play.finished=false;start.disabled=true;hint.textContent=id==="wheel"?"A / RT / Space: spin · B / Backspace: exit":id==="hockey"?"Left stick / mouse: move mallet · B / Backspace: exit":"Stick / mouse to aim · A / Space to act · B / Backspace to exit";s={score:0,opponentScore:0,time:0,shots:0,ball:ball(W/2,H-45),balls:[],cool:0,lives:3,frame:0,rolls:[],pins:[],player:{x:W/2,y:H-55,r:24},opponent:{x:W/2,y:65,r:24},blocks:[],dots:[],fish:[],power:0,dir:[1,0],cell:[1,1],step:0,coins:[],spin:0,stage:0};
  if(id==="lights"){s.jackpot=lightPot(g).amount;g.scene.lightJackpot=s.jackpot;hint.textContent="A / RT / Space / click: stop the light · B / Backspace: exit";}
+ if(isBallCabinet(id)){initBallCabinet(s,id,aim,W,H);hint.textContent="Left stick / mouse: aim · A / RT / Space: shoot · B: exit";}
  if(id==="wheel")s.angle=WHEEL_IDLE_ANGLE;
  if(id==="bowling"){for(let row=0;row<4;row++)for(let j=0;j<=row;j++)s.pins.push(ball(W/2+(j-row/2)*29,75-row*19,10));}
  if(id==="pool"){s.ball=ball(220,220,11);for(let row=0;row<5;row++)for(let j=0;j<=row;j++)s.balls.push(ball(450+row*20,220+(j-row/2)*23,10));}
@@ -103,12 +105,13 @@ export function openArcade(g,id,station){
  if(id==="foos"){if(dist(s.player,s.ball)<85)strike(s.ball,aim.x,H/2-150,500);s.cool=.2;return;}
  if(id==="pacolotl"||id==="breakout")return;
  if(Math.hypot(s.ball.vx,s.ball.vy)>8)return;
- if(id==="skee"||id==="hoops"){if(s.shots>=(id==="skee"?9:10))return;s.shots++;s.ball.x=W/2;s.ball.y=H-45;strike(s.ball,aim.x,Math.min(aim.y,H-100),id==="skee"?620:540);s.cool=.3;}
+ if(isBallCabinet(id)){launchCabinetBall(s,id,aim,W,H);return;}
  if(id==="bowling"){s.shots++;s.ball.x=clamp(aim.x,220,500);s.ball.y=H-45;strike(s.ball,W/2+(aim.x-W/2)*.30,40,530);s.cool=.3;}
  if(id==="pool"){if(s.shots>=12||s.balls.some(q=>Math.hypot(q.vx,q.vy)>8))return;s.shots++;strike(s.ball,aim.x,aim.y,560);s.cool=.2;}
  }
  function tick(dt){if(!s||finished)return;s.time+=dt;s.cool=Math.max(0,s.cool-dt);
  if(id==="darts")return;
+ if(isBallCabinet(id)){if(tickCabinetBall(s,id,dt))finish();return;}
  if(id==="wheel"){if(tickWheel(s,dt))finish();return;}
  if(id==="lights"){if(s.time>=LIGHT_LIMIT)finish();return;}
  if(id==="pacolotl"){if(s.time>180){finish();return;}s.power=Math.max(0,s.power-dt);s.step+=dt;if(s.step>.13){s.step=0;const [x,y]=s.cell,[dx,dy]=s.dir;if(!wall(x+dx,y+dy))s.cell=[x+dx,y+dy];const coin=s.dots.find(v=>v.x===s.cell[0]&&v.y===s.cell[1]);if(coin){s.dots.splice(s.dots.indexOf(coin),1);s.score+=coin.big?50:10;if(coin.big)s.power=7;}if(Math.floor(s.time*8)%2===0)for(const f of s.fish){const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:f.x+a,y:f.y+b})).filter(v=>!wall(v.x,v.y));opts.sort((a,b)=>(dist(a,{x:s.cell[0],y:s.cell[1]})-dist(b,{x:s.cell[0],y:s.cell[1]}))*(s.power?-1:1));if(opts.length)Object.assign(f,Math.random()<.2?opts[Math.floor(Math.random()*opts.length)]:opts[0]);}
@@ -126,7 +129,7 @@ export function openArcade(g,id,station){
  const target={x:W/2,y:id==="skee"?100:125};if(b.y<target.y){const dx=Math.abs(b.x-target.x),points=id==="skee"?(dx<20?100:dx<43?50:dx<75?30:dx<110?10:0):(dx<35?20:0);s.score+=points;s.ball=ball(W/2,H-45);if(s.shots>=(id==="skee"?9:10))finish();}else if(b.x<0||b.x>W){s.ball=ball(W/2,H-45);if(s.shots>=(id==="skee"?9:10))finish();}
  }
  }
- function draw(){if(id==="lights"){if(!finished&&s)info.textContent="One stop · Hit the gold jackpot · "+Math.max(0,Math.ceil(LIGHT_LIMIT-s.time))+"s remaining";return;}if(id==="pusher"){if(s&&!finished)info.textContent="Coins dropped "+s.shots+" · Village Coins "+g.inventory.count("coin")+" · Tickets "+s.tickets+" · Plushies "+s.plushWon+" · NPC bonus "+s.machine.bonus;return;}if(id==="wheel"){if(!finished)info.textContent=s?.wheelSpin?"Wheel spinning…":"1 Village Coin · Spin power "+Math.round(wheelSpeed(g.player.skills?.strength?.level??1)/22*100)+"% · A / Space to spin";return;}rect(0,0,W,H,"#14263e");if(!s){label(name,W/2,H/2,36,"#7ce3ee");return;}
+ function draw(){if(isBallCabinet(id)){if(s&&!finished)info.textContent="Score "+s.score+" · Balls "+s.shots+"/"+(id==="skee"?9:10)+(s.lastShot!=null?" · Last: "+s.lastShot:"");return;}if(id==="lights"){if(!finished&&s)info.textContent="One stop · Hit the gold jackpot · "+Math.max(0,Math.ceil(LIGHT_LIMIT-s.time))+"s remaining";return;}if(id==="pusher"){if(s&&!finished)info.textContent="Coins dropped "+s.shots+" · Village Coins "+g.inventory.count("coin")+" · Tickets "+s.tickets+" · Plushies "+s.plushWon+" · NPC bonus "+s.machine.bonus;return;}if(id==="wheel"){if(!finished)info.textContent=s?.wheelSpin?"Wheel spinning…":"1 Village Coin · Spin power "+Math.round(wheelSpeed(g.player.skills?.strength?.level??1)/22*100)+"% · A / Space to spin";return;}rect(0,0,W,H,"#14263e");if(!s){label(name,W/2,H/2,36,"#7ce3ee");return;}
  if(id==="darts"){const cx=W/2,cy=H/2;circle(cx,cy,203,"#262425");const wedge=(r1,r2,a,b,col)=>{c.fillStyle=col;c.beginPath();c.arc(cx,cy,r2,a,b);c.arc(cx,cy,r1,b,a,true);c.closePath();c.fill();};for(let i=0;i<20;i++){const a=-Math.PI/2+(i-.5)*Math.PI/10,b=a+Math.PI/10;for(const [r1,r2,col] of [[17,175,i%2?"#e9d8ad":"#26282b"],[97,107,i%2?"#b63843":"#31856a"],[165,175,i%2?"#b63843":"#31856a"]])wedge(r1,r2,a,b,col);const angle=(a+b)/2;label(DART_NUMBERS[i],cx+190*Math.cos(angle),cy+190*Math.sin(angle)+5,16,"#f4e8d6");}circle(cx,cy,17,"#328d70");circle(cx,cy,7,"#bf3c48");for(const q of s.dots){line({x:q.x,y:q.y},{x:q.x+13,y:q.y-13},"#e5b358",3);circle(q.x,q.y,2,"#fff");}if(!finished){const q=dartAim(aim,s);c.strokeStyle="#f6d37e";c.lineWidth=2;c.beginPath();c.arc(q.x,q.y,9,0,Math.PI*2);c.stroke();line({x:q.x-13,y:q.y},{x:q.x+13,y:q.y},"#f6d37e");line({x:q.x,y:q.y-13},{x:q.x,y:q.y+13},"#f6d37e");}}
  else if(isScreenGame(id))drawScreenGame(c,id,s,id==="whack"?aim:null,finished);
  else if(id==="pusher"){rect(135,40,450,320,"#35465a");rect(150,45,420,75+Math.sin(s.time*3)*42,"#7fb4c5");rect(135,350,450,12,"#ffcc67");for(const b of s.coins){circle(b.x,b.y,b.r,"#edb949");circle(b.x,b.y,8,"#ffdd85");}}
@@ -148,7 +151,7 @@ export function openArcade(g,id,station){
  if(keys.has("ArrowLeft")||keys.has("a"))direction(-1,0);if(keys.has("ArrowRight")||keys.has("d"))direction(1,0);if(keys.has("ArrowUp")||keys.has("w"))direction(0,-1);if(keys.has("ArrowDown")||keys.has("s"))direction(0,1);
  const pad=Array.from(navigator.getGamepads?.()??[]).find(Boolean);if(pad){const back=!!pad.buttons[1]?.pressed;if(back&&!priorBack){close();return;}priorBack=back;const x=pad.axes[0]||0,y=pad.axes[1]||0;if(Math.abs(x)>.2||Math.abs(y)>.2){if(id==="pacolotl")direction(Math.abs(x)>Math.abs(y)?Math.sign(x):0,Math.abs(y)>=Math.abs(x)?Math.sign(y):0);else{aim.x=clamp(aim.x+x*dt*(id==="hockey"?650:480),0,W);aim.y=clamp(aim.y+y*dt*(id==="hockey"?650:480),id==="hockey"?H/2:0,H);}}const pressed=!!(pad.buttons[0]?.pressed||pad.buttons[7]?.pressed);if(pressed&&(!prior||id==="pusher")){if(finished){init();if(id==="wheel"&&!finished)shoot();}else shoot();}prior=pressed;}
  if(id==="pusher"&&(keys.has(" ")||keys.has("Enter")))shoot();
- tick(dt);draw();play.state=s;play.aimX=aim.x/W;frame=requestAnimationFrame(loop);};
+ tick(dt);draw();play.state=s;play.aimX=aim.x/W;play.aimY=aim.y/H;frame=requestAnimationFrame(loop);};
  g.clearKeys();g.desktopMouse?.release();g.workQueue?.cancel("");g.combat?.stop();g.player.moving=false;g.arcadeRun=run;g.player.arcadePlay=play;if(id==="hockey"||id==="wheel"||id==="pusher"){g.player.x=endX;g.player.y=endY;g.player.facing="up";g.renderer.yaw=0;}screen?.classList.add("hockey-active");document.head.append(style);d.style.top="1%";document.body.append(d);
  if(matchMedia("(pointer: coarse)").matches){const back=document.createElement("button");back.textContent="Exit";back.style.pointerEvents="auto";back.onclick=close;d.append(back);const action=document.createElement("button");action.textContent="Action";action.style.pointerEvents="auto";action.onclick=()=>finished?init():shoot();d.append(action);}
  init();if(id==="hockey")hint.textContent="Left stick / mouse: move mallet · B / Backspace: exit";draw();play.state=s;window.addEventListener("keydown",keydown,true);window.addEventListener("keyup",keyup,true);window.addEventListener("pointermove",pointer,true);window.addEventListener("pointerdown",click,true);frame=requestAnimationFrame(loop);
