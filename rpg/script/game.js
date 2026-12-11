@@ -190,7 +190,7 @@ export class VillageGame {
     if(!this.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_seawater",quantity:1}])){this.notify("Make room for the bucket of seawater.");return true;}
     this.audio.playEffect("pickup");this.notify("Collected seawater. Evaporate it at a campfire to make salt.");return true;
   }
-  useHotbar(){if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item))this.flashHotbar("Quick eat: "+(this.gamepad?.active?"D-pad Right":keyLabel(this.controls.keys.eat)));else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
+  useHotbar(){if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
     if(this.sessionTakenOver||this.saves?.blocked){this.confirmedReload=true;location.reload();return;}
     if(this.entering||(this.active&&this.world)) return;
@@ -230,7 +230,7 @@ export class VillageGame {
           },()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
-          this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
+          this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu,this.inventory,index=>this.equipIndex(index));this.inventory.onTab=tab=>{if(tab==="equipment")this.equipmentHUD.render();};
           this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
           prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
@@ -300,13 +300,14 @@ export class VillageGame {
     this.equipIndex(this.inventory.inspected);
   }
   equipIndex(index){
+    if(this.inventory.isBusy?.())return;
     const result=equipFromInventory(this.player.equipment,this.inventory,index,this.player.skills);
     if(!result.ok){this.equipmentFeedback(result.reason);return;}
     const previous=this.tools.currentType;this.equipmentHUD.selectedSlot=result.slot;
     this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+".");
   }
   unequipGear(slot){
-    if(!this.inventoryDialog.open||this.saves?.deathPending)return;
+    if(!this.inventoryDialog.open||this.inventory.isBusy?.())return;
     const result=unequipToInventory(this.player.equipment,this.inventory,slot);
     if(!result.ok){this.equipmentFeedback(result.reason);return;}
     this.tools.refresh();this.equipmentHUD.render();this.equipmentFeedback("Unequipped "+result.name+".");
