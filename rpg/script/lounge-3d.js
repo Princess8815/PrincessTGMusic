@@ -27,13 +27,27 @@ export function buildLoungeMachine(v,o,x,y,z){const T=v.T,root=new T.Group();roo
 }
 function poolBall(v,root,n){const T=v.T,group=new T.Group();root.add(group);const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;const c=canvas.getContext("2d"),col="#"+BALL_COLORS[n].toString(16).padStart(6,"0");c.fillStyle=n>8?"#f5f2e4":col;c.fillRect(0,0,512,256);if(n>8){c.fillStyle=col;c.fillRect(0,76,512,104);}if(n)for(const x of [128,384]){c.fillStyle="#f5f2e4";c.beginPath();c.arc(x,128,27,0,Math.PI*2);c.fill();c.fillStyle="#222";c.font="bold 32px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(n,x,128);}const mesh=new T.Mesh(new T.SphereGeometry(POOL.r,24,16),new T.MeshStandardMaterial({map:texture(T,canvas),roughness:.20}));group.add(mesh);mesh.castShadow=true;return group;}
 function dartModel(v,root,color){const T=v.T,g=new T.Group();root.add(g);const p=(type,c,x,y,z,w,h,d)=>v.piece(g,type,c,x,y,z,w,h,d);p("cylinder",0xb2b5b9,0,0,.055,.012,.11,.012).rotation.x=Math.PI/2;p("cylinder",0xd3ac68,0,0,.115,.024,.075,.024).rotation.x=Math.PI/2;p("cylinder",0x41444a,0,0,.171,.012,.08,.012).rotation.x=Math.PI/2;for(let i=0;i<2;i++){const f=p("box",color,0,0,.21,.072,.006,.07);f.rotation.z=i*Math.PI/2;}return g;}
+// High-contrast, unlit aiming reticle drawn in front of the board and landed darts.
+export function makeDartReticle(T){
+ const canvas=document.createElement("canvas");canvas.width=canvas.height=128;
+ const c=canvas.getContext("2d");
+ const trace=()=>{c.beginPath();c.moveTo(64,9);c.lineTo(64,43);c.moveTo(64,85);c.lineTo(64,119);c.moveTo(9,64);c.lineTo(43,64);c.moveTo(85,64);c.lineTo(119,64);c.moveTo(77,64);c.arc(64,64,13,0,Math.PI*2);};
+ c.lineCap="round";c.lineJoin="round";
+ trace();c.strokeStyle="#080b12";c.lineWidth=13;c.stroke();
+ trace();c.strokeStyle="#ffffff";c.lineWidth=5;c.stroke();
+ c.beginPath();c.arc(64,64,4,0,Math.PI*2);c.fillStyle="#090d13";c.fill();
+ c.beginPath();c.arc(64,64,2.2,0,Math.PI*2);c.fillStyle="#7bffff";c.fill();
+ const map=texture(T,canvas);
+ const mat=new T.MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+ const mark=new T.Mesh(new T.PlaneGeometry(.088,.088),mat);mark.renderOrder=10000;return mark;
+}
 export function updateLoungeSurface(v,play,w,camera){const T=v.T,o=play.station,x=o.x+.5,z=o.y+.5,y=v.height(w,x,z),p=play.state?.lounge,pool=play.id==="pool";
  if(v.arcadeSurface?.play!==play){v.clearArcadeSurface();const pieces=new T.Group();pieces.position.set(x,y,z);v.scene.add(pieces);const mesh=new T.Mesh(new T.PlaneGeometry(pool?2.2:DART_R*2,pool?1.1:DART_R*2),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));if(pool){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+POOL.y+.002,z);}else mesh.position.set(x,y+DART_Y,z+DART_Z+.003);v.scene.add(mesh);
  const a={play,pieces,mesh,camera,balls:new Map(),darts:[]};
  if(pool){const cue=new T.Group();pieces.add(cue);v.piece(cue,"cylinder",0xc3a16b,0,0,.44,.026,.83,.026).rotation.x=Math.PI/2;v.piece(cue,"cylinder",0x342922,0,0,.73,.036,.27,.036).rotation.x=Math.PI/2;v.piece(cue,"cylinder",0xede6d7,0,0,.035,.023,.052,.023).rotation.x=Math.PI/2;v.piece(cue,"cylinder",0x4279ac,0,0,.006,.024,.014,.024).rotation.x=Math.PI/2;a.cue=cue;const mark=new T.Mesh(new T.TorusGeometry(.012,.003,6,20),new T.MeshBasicMaterial({color:0xedae44}));mark.rotation.x=-Math.PI/2;pieces.add(mark);a.mark=mark;}
- else{for(let i=0;i<4;i++)a.darts.push(dartModel(v,pieces,i===3?0x5ed2db:0xe5a94f));const mark=new T.Mesh(new T.TorusGeometry(.012,.002,6,20),new T.MeshBasicMaterial({color:0xffd37c,depthTest:false}));pieces.add(mark);a.mark=mark;}
+ else{for(let i=0;i<4;i++)a.darts.push(dartModel(v,pieces,i===3?0x5ed2db:0xe5a94f));const mark=makeDartReticle(T);pieces.add(mark);a.mark=mark;a.reticle=mark;}
  v.arcadeSurface=a;}
  const a=v.arcadeSurface;a.camera=camera;if(!p)return;
  if(pool){const active=new Set();for(const b of p.balls){active.add(b.n);if(!a.balls.has(b.n))a.balls.set(b.n,poolBall(v,a.pieces,b.n));const g=a.balls.get(b.n);g.visible=true;g.position.set(b.x,POOL.y+POOL.r,b.z);g.rotation.set(b.roll*.75,0,b.roll*.66);}for(const [n,g] of a.balls)g.visible=active.has(n);const b=cueBall(p);a.cue.visible=!!b&&(p.phase==="aim"||p.phase==="stroke")&&!play.finished;a.mark.visible=a.cue.visible&&p.turn===0&&p.phase==="aim";if(b&&a.cue.visible){const dx=Math.cos(p.angle),dz=Math.sin(p.angle),pull=p.phase==="stroke"?.055+(p.stroke?.power??0)*.29*(1-Math.min(1,p.stroke.t/.13)):.055+p.charge*.29;a.cue.position.set(b.x-dx*pull,POOL.y+POOL.r,b.z-dz*pull);a.cue.rotation.y=Math.atan2(-dx,-dz);a.mark.position.set(b.x+p.englishX*.018,POOL.y+POOL.r*2+.003,b.z-p.englishY*.018);}}
- else{for(let i=0;i<3;i++){const q=p.landed[i],g=a.darts[i];g.visible=!!q;if(q){g.position.set(q.x*DART_R,DART_Y+q.y*DART_R,DART_Z);g.rotation.set(0,0,i*.17);}}const f=p.flight,g=a.darts[3];g.visible=!!f;if(f){const t=Math.min(1,f.t/.32);g.position.set(f.x*DART_R*t,DART_Y+f.y*DART_R*t-.10*Math.sin(Math.PI*t),DART_Z+(1-t)*1.65);g.rotation.x=-.18*(1-t);}a.mark.visible=p.turn===0&&!f&&!play.finished;a.mark.position.set(p.aim.x*DART_R,DART_Y+p.aim.y*DART_R,DART_Z+.018);}
+ else{for(let i=0;i<3;i++){const q=p.landed[i],g=a.darts[i];g.visible=!!q;if(q){g.position.set(q.x*DART_R,DART_Y+q.y*DART_R,DART_Z);g.rotation.set(0,0,i*.17);}}const f=p.flight,g=a.darts[3];g.visible=!!f;if(f){const t=Math.min(1,f.t/.32);g.position.set(f.x*DART_R*t,DART_Y+f.y*DART_R*t-.10*Math.sin(Math.PI*t),DART_Z+(1-t)*1.65);g.rotation.x=-.18*(1-t);}a.mark.visible=p.turn===0&&!play.finished;a.mark.position.set(p.aim.x*DART_R,DART_Y+p.aim.y*DART_R,DART_Z+.018);}
 }
