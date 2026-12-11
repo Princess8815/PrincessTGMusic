@@ -35,15 +35,8 @@ export class LifeSkills{
   document.getElementById("fishing-close").onclick=()=>this.dialog.close();this.dialog.addEventListener("close",()=>{cancelAnimationFrame(this.frame);this.catch=null;this.netRound=null;this.netTouch=null;this.netPad={x:0,y:0};game.player.fishingTool=null;this.keys.clear();game.clearKeys();game.canvas.focus();});
  }
  chooseSetup(rod){
-  const g=this.game,p=g.player,method=rod.fishingMethod??"rod",level=p.skills.fishing.level;
-  if(method!=="rod")return this.cast(rod,{method,ids:[]});
-  if(!g.servicesHUD.open({name:"Fishing setup",heading:"Choose bait, hook and rod attachment. Basic fishing needs none.",empty:""},"fishing-setup"))return true;
-  const root=g.servicesHUD.content;root.replaceChildren();const selects=[];
-  for(const kind of ["bait","hook","addon"]){const label=document.createElement("label"),sel=document.createElement("select");label.textContent=kind+" ";const none=document.createElement("option");none.value="";none.textContent="None";sel.append(none);
-   for(const [id,d] of Object.entries(FISH_ADDONS))if(d.kind===kind){const o=document.createElement("option");o.value=id;o.textContent=d.name+" · Lv "+d.level+" ("+g.inventory.count(id)+")";o.disabled=level<d.level||!g.inventory.count(id);sel.append(o);}
-   label.append(sel);root.append(label);selects.push(sel);
-  }
-  const b=document.createElement("button");b.type="button";b.textContent="Start fishing";b.onclick=()=>{const ids=selects.map(s=>s.value).filter(Boolean);g.servicesHUD.close();this.cast(rod,{method,ids});};root.append(b);return true;
+  const p=this.game.player,method=rod.fishingMethod??"rod",ids=method==="rod"?["fishing_bait","fishing_hook","fishing_addon"].map(slot=>p.equipment.get(slot)?.id).filter(id=>FISH_ADDONS[id]):[];
+  return this.cast(rod,{method,ids});
  }
  startFishing(){
   const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");
@@ -55,12 +48,12 @@ export class LifeSkills{
  cast(rod,setup){
   const g=this.game,p=g.player,method=setup.method,level=p.skills.fishing.level;
   if(g.combat.hostile()||!riverNear(g.scene,p)||p.equipment.item("fishing_rod")!==rod)return true;
-  if(setup.ids.some(id=>!FISH_ADDONS[id]||level<FISH_ADDONS[id].level||!g.inventory.count(id))){g.notify("Your fishing setup is unavailable.");return true;}
-  if(method==="fly"&&!g.inventory.count("feather")){g.notify("Fly fishing requires a feather per cast.");return true;}
+  if(setup.ids.some(id=>!FISH_ADDONS[id]||level<FISH_ADDONS[id].level||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.id!==id||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.quantity<1)){g.notify("Your fishing setup is unavailable.");return true;}
+  if(method==="fly"&&(p.equipment.get("fishing_bait")?.id!=="feather"||p.equipment.get("fishing_bait").quantity<1)){g.notify("Equip feathers in the Bait slot for fly fishing.");return true;}
   const water=nearbyWater(g.scene,p),weather=regionalWeather(water.region,g.clock.minutes).condition,eligible=eligibleFish({...g.scene,life:g.world.life},p,g.clock.minutes,setup),fish=eligible.filter(d=>g.inventory.capacityFor(d.raw)>0);if(!eligible.length){g.notify("No fish biting here in these conditions.");return true;}if(!fish.length){g.notify("Inventory full.");return true;}
   let r=Math.random()*fish.reduce((n,d)=>n+d.weight,0);const selected=fishBalance(fish.find(d=>(r-=d.weight)<0)??fish.at(-1)),difficulty=Math.max(1,Math.min(10,selected.difficulty+(FISH_WEATHER_DIFFICULTY[weather]??0)));
   const bait=setup.ids.find(id=>FISH_ADDONS[id]?.kind==="bait"),cost=method==="fly"?"feather":bait;
-  if(cost&&!g.inventory.exchange([{id:cost,quantity:1}],[]))return true;
+  if(cost){const entry=p.equipment.get("fishing_bait");if(entry?.id!==cost||entry.quantity<1)return true;if(--entry.quantity===0)p.equipment.slots.fishing_bait=null;g.equipmentHUD.render();}
   const mods=setup.ids.map(id=>FISH_ADDONS[id]);
   this.method=method;this.pool=fish;this.attempts=0;this.strikes=0;this.netDeadline=0;this.nextStrike=0;this.shot=null;
   this.catch={...selected,difficulty,speed:Math.max(5,selected.speed*(1-mods.reduce((n,d)=>n+(d.slow??0),0))),catchSeconds:Math.max(1,selected.catchSeconds*(1-mods.reduce((n,d)=>n+(d.catchBoost??0),0)))};this.center=.5;this.width=Math.max(.05,Math.min(.9,((rod.zoneWidth??24)+mods.reduce((n,d)=>n+(d.width??0),0))/100));this.position=method==="rod"?.5:(Math.random()<.5?.12:.88);this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=method==="rod"?.3:0;this.last=performance.now();this.keys.clear();
