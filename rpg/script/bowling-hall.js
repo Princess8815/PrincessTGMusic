@@ -83,7 +83,7 @@ export function tickNpcBowlers(scene,dt,g){
  const games=scene.hallNpcGames??={};
  for(const [key,profile] of Object.entries(NPC_BOWLERS)){const i=Number(key),npc=scene.objects.find(o=>o.id==="bowler-"+i);if(!npc)continue;
  const q=games[i]??={s:createBowling(),name:npc.name,wait:1+i*.29,walk:0,weight:BALL_WEIGHTS[i%BALL_WEIGHTS.length],returnAge:RETURN_SECONDS,completedGames:0};const s=q.s;q.name=npc.name;
- const rackX=laneX(i)-.65,rackZ=hallZ(45.6),lineZ=HALL.foul-.18;
+ const rackX=laneX(i)-.10,rackZ=hallZ(45.6)-.22,lineZ=HALL.foul-.18;
  const pose=(x,z,facing,moving,holding=false)=>{npc.x=x-.5;npc.y=z-.5;npc.facing=facing;npc.npcMoving=moving;npc.bowlingBall=holding?q.weight:false;};
  if(s.phase==="done"){
   if(q.finalHold==null){q.finalHold=12;q.completedGames++;q.lastScore=s.score;q.best=Math.max(q.best??0,s.score);}
