@@ -29,7 +29,7 @@ export function objectFootprint(o){
  else if(type==="burrow-decor"){if(o.style!==2)return null;w=d=.45;}
  else {w=d=.46;}
  if(Math.abs(o.rotation??0)%2===1)[w,d]=[d,w];
- return {x:o.x+.5,y:o.y+.5,w,d};
+ return {x:o.x+.5,y:o.y+.5+(o.type==="arcade-station"?(arcadeStationLayout(o.game).offsetZ??0):0),w,d};
 }
 function overlap(b,x,y,r){return Math.abs(x-b.x)<b.w/2+r&&Math.abs(y-b.y)<b.d/2+r;}
 function escapes(b,x,y,r,fx,fy){
@@ -40,7 +40,7 @@ function escapes(b,x,y,r,fx,fy){
 }
 export function objectBlocked(world,x,y,r,fromX,fromY){
  for(const o of world.objects??[]){
-  if(Math.abs(o.x+.5-x)>2.5+r||Math.abs(o.y+.5-y)>2.5+r)continue;
+  if(o.type!=="arcade-station"&&(Math.abs(o.x+.5-x)>2.5+r||Math.abs(o.y+.5-y)>2.5+r))continue;
   const b=objectFootprint(o);
   if(b&&overlap(b,x,y,r)&&!escapes(b,x,y,r,fromX,fromY))return true;
  }
