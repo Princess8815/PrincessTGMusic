@@ -106,7 +106,7 @@ export function ballisticArrowStep(shot,dt,scene,canOccupy,enemies,targetable,he
    if(shot.peakHeight>=head+.15&&previousHeight>head&&h<=head)return {done:true,reason:"self"};
   }
   if(scene.id!=="outside"&&h>ground(x,y)+3.2)return {done:true,reason:"blocked"};
-  const hit=enemies.find(e=>{if(!targetable(e)||e.jump||Math.hypot(e.x-x,e.y-y)>shot.hitRadius)return false;const base=ground(e.x,e.y),body=e.boss?2.05:/chicken|rat|slime|mole/i.test(e.def?.appearance??e.def?.name??"")?.85:1.25;return h>=base&&h<=base+body;});
+  const hit=enemies.find(e=>{if(!targetable(e)||e.jump||Math.hypot(e.x-x,e.y-y)>(e.hitRadius??shot.hitRadius))return false;const base=ground(e.x,e.y),body=e.boss?2.05:/chicken|rat|slime|mole/i.test(e.def?.appearance??e.def?.name??"")?.85:1.25;return e.rangeTarget?Math.abs(h-(base+.9))<=e.hitRadius/t:h>=base&&h<=base+body;});
   if(hit)return {done:true,reason:"enemy",enemy:hit};
   if(shot.age>20)return {done:true,reason:"expired"};
  }
