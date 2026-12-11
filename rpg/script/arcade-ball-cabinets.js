@@ -27,13 +27,14 @@ function advance(s,id,dt){const f=s.flight,b=s.arcadeBall;f.t+=dt;
  const old={...b};
  if(f.mode==="roll"){f.vz*=Math.exp(-.20*dt);f.vx*=Math.exp(-.20*dt);b.x+=f.vx*dt;b.z+=f.vz*dt;b.y=skeeHeight(b.z)+.066;
  if(Math.abs(b.x)>.64){b.x=Math.sign(b.x)*.64;f.vx*=-.55;}
- if(b.z<=-.48){b.z=-.48;b.y=skeeHeight(b.z)+.068;f.mode="air";f.vy=-f.vz*1.55;}else if(f.t>5||Math.abs(f.vz)<.25)scoreShot(s,f,0);return;}
+ if(b.z<=-.48){if(Math.abs(f.vz)<1.65){scoreShot(s,f,0);return;}b.z=-.48;b.y=skeeHeight(b.z)+.068;f.mode="air";f.vy=-f.vz*1.55;}else if(f.t>5||Math.abs(f.vz)<.25)scoreShot(s,f,0);return;}
  f.vy-=G*dt;b.x+=f.vx*dt;b.y+=f.vy*dt;b.z+=f.vz*dt;
  if(Math.abs(b.x)>.66){b.x=Math.sign(b.x)*.66;f.vx*=-.45;}
  if(id==="skee"){const floor=skeeHeight(b.z)+.066;if(b.z< -1.70){scoreShot(s,f,10);return;}if(b.y<=floor&&b.z<-.48){scoreShot(s,f,skeePoints(b.x,b.z));return;}if(b.y<.32||f.t>6)scoreShot(s,f,0);}
  else{
   // A basket scores only when the falling ball crosses the hoop plane inside the rim.
   if(old.y>=HOOP.y&&b.y<HOOP.y&&f.vy<0){const t=(old.y-HOOP.y)/(old.y-b.y),x=old.x+(b.x-old.x)*t,z=old.z+(b.z-old.z)*t;if(Math.hypot(x-HOOP.x,z-HOOP.z)<=HOOP.r-.075){scoreShot(s,f,20);return;}}
+  if(b.z<-.30&&b.y>2.15+(-.30-b.z)/1.32*.12+.13*(1-(b.x/.775)**2)-.075&&f.vy>0){b.y=2.15+(-.30-b.z)/1.32*.12+.13*(1-(b.x/.775)**2)-.075;f.vy=-f.vy*.35;}
   if(b.z< -1.43&&b.y>1.05){b.z=-1.43;f.vz=Math.abs(f.vz)*.48;f.vx*=.82;}
   if(b.y<=.58||b.z>1.65||f.t>5)scoreShot(s,f,0);
  }
