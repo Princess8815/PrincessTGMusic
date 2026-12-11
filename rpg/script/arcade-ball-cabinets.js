@@ -1,9 +1,10 @@
 // Physical shots: position, launch angle and power. No destination selection.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),G=9.8;
 export const isBallCabinet=id=>id==="skee"||id==="hoops";
-export const SKEE_RINGS=[{x:0,z:-1.33,r:.105,score:50},{x:0,z:-1.28,r:.23,score:40},{x:0,z:-1.23,r:.36,score:30},{x:0,z:-1.18,r:.49,score:20},{x:-.55,z:-1.54,r:.10,score:100},{x:.55,z:-1.54,r:.10,score:100}];
+export const SKEE_RINGS=[{x:0,z:-1.39,r:.105,score:50},{x:0,z:-1.30,r:.23,score:40},{x:0,z:-1.21,r:.36,score:30},{x:0,z:-1.12,r:.49,score:20},{x:-.55,z:-1.54,r:.10,score:100},{x:.55,z:-1.54,r:.10,score:100}];
+export const SKEE_CUPS=[{x:0,z:-1.39,r:.082,score:50},{x:0,z:-1.235,r:.078,score:40},{x:0,z:-1.075,r:.078,score:30},{x:0,z:-.915,r:.078,score:20},{x:0,z:-.755,r:.078,score:10},{x:-.55,z:-1.54,r:.085,score:100},{x:.55,z:-1.54,r:.085,score:100}];
 export const HOOP={x:0,y:1.50,z:-1.18,r:.18};
-export const SKEE_TILT=Math.atan2(1.04,1.22),SKEE_SCALE=.78;
+export const SKEE_TILT=Math.atan2(1.04,1.22),SKEE_SCALE=.86;
 export const skeeHeight=z=>z>-.48?.43+.15*clamp((1.48-z)/1.96,0,1):.58+1.04*clamp((-.48-z)/1.22,0,1);
 export function skeePoints(x,z){for(const ring of [...SKEE_RINGS.slice(4),...SKEE_RINGS.slice(0,4)])if(Math.hypot(x-ring.x,(z-ring.z)/Math.cos(SKEE_TILT))<=ring.r)return ring.score;return Math.abs(x)<.69&&z<-.48&&z>-1.71?10:0;}
 const origin=(id,x=0)=>({x,y:id==="skee"?skeeHeight(1.18)+.066:.80,z:1.18});
