@@ -11,9 +11,10 @@ export function drawRail(add,a,ground,sign){
  const base=ground(x,z);if(h-base>.35){for(const side of [-1,1])add("box",0x626b71,x+side*.24,(h+base)/2,z,.13,h-base,.13);}
  if(a.id==="rail-tunnel"||base>h+.55){for(const side of [-1,1])add("box",0x6d7076,x+side*.43,h+.65,z,.12,1.3,1);add("box",0x6d7076,x,h+1.31,z,.98,.15,1);}
  if(a.id==="rail-station"){
-  const r=a.rotation*Math.PI/2,n=a.stationSize??2,L=4+n*3,W=3+n,side=1;
+  const r=a.rotation*Math.PI/2,n=a.stationSize??2,L=4+n*3,W=3+n;
   const b=(col,u,v,y,ww,hh,dd)=>add("box",col,x+Math.cos(r)*u-Math.sin(r)*v,h+y,z+Math.sin(r)*u+Math.cos(r)*v,ww,hh,dd,-r);
   b(0xb4b1a5,1.45,0,-.03,2.1,.18,L);
+  for(const d of ports){const [dx,dz]=dirs[d];for(let k=0;k<3;k++){const t=.8+k*.55;add("box",0x50f1b0,x+dx*t,h+.16,z+dz*t,.07,.025,.42,d*Math.PI/2+Math.PI/4);add("box",0x50f1b0,x+dx*t,h+.16,z+dz*t,.07,.025,.42,d*Math.PI/2-Math.PI/4);}sign(d===ports[0]?"EXIT A":"EXIT B",x+dx*2,h+1.5,z+dz*2,.8,.18,true);}
   b(0xf1d369,.48,0,.08,.07,.025,L);
   b(0xddd0b8,2.5+W/2,0,-.03,W,.18,L);
   b(0xb9a586,2.5+W/2,0,2.9,W+.25,.22,L+.25);
