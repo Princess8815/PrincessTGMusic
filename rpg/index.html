@@ -245,7 +245,8 @@
     <div class="inventory-header">
 <div>
 <h2 id="inventory-title">Inventory</h2><p id="inventory-capacity">10 / 30 slots unlocked</p><p id="village-coin-pouch">0 Village Coins</p></div><button type="button" id="close-inventory" class="inventory-close">Close (I)</button></div>
-    <section class="equipment-inventory" aria-labelledby="equipment-title">
+    <nav class="inventory-subtabs" aria-label="Inventory and equipment"><button type="button" id="inventory-tab-items" data-inventory-tab="items" aria-pressed="true">Inventory</button><button type="button" id="inventory-tab-equipment" data-inventory-tab="equipment" aria-pressed="false">Equipment</button></nav>
+    <section class="equipment-inventory" data-inventory-panel="equipment" aria-labelledby="equipment-title" hidden>
       <div class="equipment-heading">
 <h3 id="equipment-title">Equipment</h3><span>Tools: T to switch</span></div>
       <div class="equipment-and-stats">
@@ -261,18 +262,21 @@
       <aside class="combat-stat-panel" aria-labelledby="combat-stat-title">
 <h3 id="combat-stat-title">Combat stats</h3><p>Equipped weapon, armor and ammo</p>
 <div id="combat-stats"></div></aside></div>
+      <section class="fishing-equipment"><h4>Fishing attachments</h4><div id="fishing-gear-grid" class="gear-grid" role="group" aria-label="Fishing attachments"></div><p class="inventory-help">Bait and fly feathers are consumed per cast. Hooks and rod attachments are reusable.</p></section>
+      <div id="equipment-picker" class="equipment-picker" hidden><label for="equipment-picker-select" id="equipment-picker-label">Equip to slot</label><select id="equipment-picker-select"></select><button type="button" id="equipment-picker-equip" class="inventory-close">Equip</button></div>
       <p id="equipment-detail" class="inventory-detail" aria-live="polite">Active tool: Rusty Sword</p>
       <button type="button" id="unequip-gear" class="inventory-close" disabled>Unequip selected gear</button>
-      <p id="equipment-feedback" class="inventory-detail" role="status"></p>
     </section>
+    <section data-inventory-panel="items" class="inventory-storage"><div class="inventory-toolbar"><button type="button" id="inventory-sort" class="inventory-close">Sort by type</button><label><input type="checkbox" id="inventory-keep-hotbar" checked> Keep hotbar</label><button type="button" id="inventory-upgrade" class="inventory-close">Buy inventory slots</button></div>
     <h3 class="storage-title">Item storage</h3>
     <p class="inventory-help">The highlighted first row is your hotbar. D-pad Up rotates unlocked inventory rows into the hotbar. Quick eat uses the first edible food in your inventory, without selecting it. Buy extra rows and use the page buttons to browse your backpack.</p>
-    <div id="inventory-pages" class="inventory-pages" aria-label="Inventory pages"></div><button type="button" id="inventory-upgrade" class="inventory-close">Buy inventory slots</button>
+    <div id="inventory-pages" class="inventory-pages" aria-label="Inventory pages"></div><div class="inventory-body">
     <div id="inventory-grid" class="inventory-grid" role="group" aria-label="Inventory page"></div>
-    <p id="inventory-detail" class="inventory-detail" aria-live="polite">Slot 1: Empty</p>
+    <aside class="inventory-inspector"><p id="inventory-detail" class="inventory-detail" aria-live="polite">Slot 1: Empty</p>
     <button type="button" id="equip-inventory-item" class="inventory-close" disabled>Equip selected item</button>
-    <p class="inventory-help">Right-click inventory items to equip, eat food, or assign quick eat. Right-click equipped gear to unequip.</p>
-<div id="inventory-item-stats" class="inventory-item-stats"></div>
+    <p class="inventory-help">Right-click / X for item actions. Use consumes selected food; D-pad Right quick-eats the first food.</p>
+<div id="inventory-item-stats" class="inventory-item-stats"></div></aside></div></section>
+    <p id="equipment-feedback" class="inventory-detail" role="status"></p>
     <div id="rpg-item-tooltip" class="rpg-item-tooltip" role="tooltip" hidden></div>
     <div id="rpg-item-context" class="rpg-item-context" role="menu" aria-label="Item actions" hidden></div>
   </dialog>
