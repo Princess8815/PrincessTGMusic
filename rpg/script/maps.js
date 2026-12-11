@@ -1,6 +1,8 @@
 import {family,opening} from "./landscape-assets.js";
 import {PATH_PRESETS} from "./world-assets.js";
 import {onFishingDock} from "./fishing-dock.js";
+import {liveTrains} from "./railway-service.js";
+import {railPorts} from "./railway.js";
 import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-arrow.js";
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
@@ -88,6 +90,7 @@ export class MapHUD{
   const questStamp=JSON.stringify([g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
   if(this.miniScene===w&&!questChanged&&now-(this.lastMini??-1000)<83)return;
   if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
+  if(this.mode==="world"&&this.canvas.offsetParent&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
   this.lastMini=now;this.miniX=px;this.miniY=py;this.miniYaw=yaw;this.miniScene=w;
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
@@ -96,6 +99,8 @@ export class MapHUD{
   }
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}
   for(const portal of w.portals??[]){if(portal.target==="slime-dungeon"&&!p.slimeBurrowDiscovered&&!p.devEditing)continue;const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=entranceKind(portal)?"#e3aa68":/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
+  for(const a of w.railway?.values()??[]){if(Math.abs(a.x-px)>radius||Math.abs(a.y-py)>radius)continue;c.strokeStyle="#455363";c.lineWidth=2;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];c.beginPath();c.moveTo((a.x+.5)*size,(a.y+.5)*size);c.lineTo((a.x+.5+dx*.5)*size,(a.y+.5+dy*.5)*size);c.stroke();}if(a.id==="rail-station"){c.fillStyle="#ffd36b";c.fillRect(a.x*size,a.y*size,size,size);}}
+  for(const a of liveTrains(w)){c.fillStyle="#ff7358";c.strokeStyle="#fff";c.lineWidth=1;c.beginPath();c.arc(a.x*size,a.z*size,4,0,Math.PI*2);c.fill();c.stroke();}
   c.restore();
   for(const portal of w.portals??[]){if(portal.target!=="hedge-maze")continue;const dx=(portal.x+.5-px)*size,dy=(portal.y+.5-py)*size,co=Math.cos(yaw),si=Math.sin(yaw),xx=center+dx*co+dy*si,yy=center-dx*si+dy*co;if(xx>7&&xx<137&&yy>7&&yy<137)drawMoleMarker(c,xx,yy,6);}
   // Draw quest icons in screen space so their exclamation marks remain upright.
