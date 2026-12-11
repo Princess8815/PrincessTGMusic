@@ -96,6 +96,7 @@ export function architectureDetails(add,b,x,y,z,w,d,floors=1){
  }
 }
 export function interiorStyle(w){
+ if(w.arcadeBar)return "lounge";
  if(w.arcade)return "arcade";
  if(w.id==="outside"||w.dungeon||w.mine||w.id?.startsWith("estate-"))return null;
  const k=buildingKind({id:w.id});
@@ -104,6 +105,8 @@ export function interiorStyle(w){
 }
 const rooms={
  arcade:[0x353d65,0x63b5d2,0x283654,"tile"],
+ lounge:[0x66534e,0xc59e69,0x9d7753,"wood"],
+ bowlingLobby:[0x353d65,0x63b5d2,0xd4c1a6,"tile"],
  forge:[0x4d4946,0x6d5f51,0x827260,"stone"],blacksmith:[0x65594f,0x8e7258,0x776b5c,"stone"],
  shop:[0xbfa479,0x785234,0xc7a06a,"wood"],bank:[0xb7b9a8,0x47665c,0xb5b3a4,"tile"],
  ikea:[0xd6d8cf,0x38659b,0xd9c5a2,"wood"],sawmill:[0x9a7851,0x674a31,0xb58b59,"wood"],
