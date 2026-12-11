@@ -11,7 +11,7 @@ import {restoreDungeonTimes} from "./dungeon-timing.js";
 import {restoreBank} from "./bank.js";
 import {removeRock} from "./rock-system.js";
 import { validGameTime } from "./calendar.js";
-import { levelForXp } from "./skills.js";
+import { levelForXp,parseXp,encodeXp } from "./skills.js";
 import { sceneFor,validMapId } from "./house.js";
 import { canOccupy } from "./world.js";
 import {ejectFromPaidArea,areaAccess} from "./expansion-areas.js";
@@ -33,7 +33,7 @@ export function captureSave(game){
     messages:game.messages.snapshot(),
     shopPurchases:{...game.shopPurchases},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
-    skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,s.xp])),
+    skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,encodeXp(s.xp)])),
     inventory:{coins:i.coins,slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
     equipment:structuredClone(p.equipment.slots),activeTool:tools.currentType??"sword",
     trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})).concat([...w.streamTreeDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
@@ -59,7 +59,7 @@ export function restoreSave(game,state){
   const pos=state.position;restoreLand(w,pos?.farmLand);initConstruction(game);
   p.elevation=0; // Ground level until vertical traversal is implemented.
   for(const [id,skill] of Object.entries(p.skills)){
-    const xp=state.skills?.[id];if(Number.isSafeInteger(xp)&&xp>=0){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
+    const xp=parseXp(state.skills?.[id]);if(xp!==null){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
   }
   if(["attack","strength","defense"].includes(pos?.combatStyle))p.combatStyle=pos.combatStyle;
   p.quickFood=null; // Legacy assigned food removed; selected hotbar food is used instead.

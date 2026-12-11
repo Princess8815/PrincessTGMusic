@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {xpCost,xpForLevel,levelForXp,parseXp,encodeXp,awardXp,skillProgress,progressFraction} from "../rpg/script/skills.js";
+import {constructionXp,normalizeConstruction,awardConstructionXp} from "../rpg/script/construction.js";
+test("legacy thresholds and unlimited XP",()=>{assert.equal(xpForLevel(99),9110400n);assert.equal(xpForLevel(316),8745523514534471n);for(const level of [317,500,1000,2500,10000]){const xp=xpForLevel(level);assert.equal(levelForXp(xp),level);assert.equal(levelForXp(xp-1n),level-1);assert.equal(parseXp(JSON.parse(JSON.stringify(encodeXp(xp)))),xp);assert.ok(Math.abs(progressFraction(skillProgress({xp:xp+xpCost(level)/2n}))-.5)<.01);}});
+test("XP awards cross the old integer ceiling and continue",()=>{const skills={ranged:{xp:xpForLevel(1000)-1n,level:999}};assert.equal(awardXp(skills,"ranged",1).level,1000);assert.equal(awardXp(skills,"ranged",1).level,1000);assert.equal(skills.ranged.xp,xpForLevel(1000)+1n);});
+test("construction exact XP survives JSON and membership gating",()=>{const g={player:{paidMembership:true},featureState:{construction:normalizeConstruction({xp:Number.MAX_SAFE_INTEGER})}};assert.ok(awardConstructionXp(g,10));const saved=JSON.parse(JSON.stringify(g.featureState.construction));assert.equal(saved.xp,Number.MAX_SAFE_INTEGER);assert.equal(constructionXp(normalizeConstruction(saved)),BigInt(Number.MAX_SAFE_INTEGER)+10n);g.player.paidMembership=false;assert.equal(awardConstructionXp(g,1),false);});

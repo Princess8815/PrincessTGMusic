@@ -2,7 +2,7 @@ import {constructionReadout} from "./construction-materials-3d.js";
 import {eligibleExteriorWall,exteriorWallSide,sharedRoomWall} from "./estate-walls.js";
 import {drawFurniture} from "./furniture-art.js";
 import {ownedLand} from "./farm-land.js";
-import {levelForXp,xpForLevel} from "./skills.js";
+import {levelForXp,parseXp,encodeXp,formatXp} from "./skills.js";
 export const PLANS={
  room:{name:"Room",level:1,w:1,h:1,xp:180,materials:{plank:20,iron_nails:20,stone:8},room:true},
  kitchen:{name:"Kitchen",level:1,w:1,h:1,xp:300,materials:{plank:30,iron_nails:30,stone:12,iron_bar:4},room:true},
@@ -50,8 +50,13 @@ export function dailyFurniture(now=Date.now()){
  for(let i=ids.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[ids[i],ids[j]]=[ids[j],ids[i]];}return ids.slice(0,10);
 }
 const isInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+// Keep a numeric compatibility mirror for existing Firestore monotonic XP
+// checks. The exact decimal field takes precedence once the mirror saturates.
+export function constructionXp(c){const exact=parseXp(c?.xpExact),legacy=parseXp(c?.xp)??0n;return exact!==null&&exact>legacy?exact:legacy;}
+function setConstructionXp(c,xp){const encoded=encodeXp(xp);if(typeof encoded==="string"){c.xp=Number.MAX_SAFE_INTEGER;c.xpExact=encoded;}else{c.xp=encoded;delete c.xpExact;}return c;}
+export function awardConstructionXp(g,amount){const gain=parseXp(amount),c=g.featureState.construction;if(gain===null||gain<=0n||!g.player.paidMembership)return false;setConstructionXp(c,constructionXp(c)+gain);return true;}
 export function normalizeConstruction(raw){
- const c={xp:isInt(raw?.xp,0,Number.MAX_SAFE_INTEGER)?raw.xp:0,buildings:[],furniture:[],stock:{}};
+ const c=setConstructionXp({buildings:[],furniture:[],stock:{}},constructionXp(raw));
  const ids=new Set();
  for(const b of Array.isArray(raw?.buildings)?raw.buildings.slice(0,150):[]){
   if(!b||!Object.hasOwn(PLANS,b.kind)||typeof b.id!=="string"||ids.has(b.id)||!isInt(b.x,0,3000)||!isInt(b.y,0,3000))continue;
@@ -66,7 +71,7 @@ export function normalizeConstruction(raw){
 export function nearbyConstruction(g){const sites=g.featureState?.construction?.buildings??[];return sites.find(b=>b.id===g.constructionTask?.id&&percent(b)<100&&nearby(g,b))??sites.find(b=>percent(b)<100&&nearby(g,b));}
 export function nearbyConstructionReadout(g){const b=nearbyConstruction(g);return b?{...constructionReadout(b,PLANS[b.kind],g.world.items),active:g.constructionTask?.id===b.id}:null;}
 export const constructionPrompt=g=>{const b=nearbyConstruction(g);return b?"E · "+(g.constructionTask?.id===b.id?"Pause ":"Build ")+PLANS[b.kind].name+" ("+percent(b)+"%)":null;};
-export const effectiveLevel=g=>g.player.paidMembership?levelForXp(g.featureState.construction.xp):1;
+export const effectiveLevel=g=>g.player.paidMembership?levelForXp(constructionXp(g.featureState.construction)):1;
 const canBuild=(g,d)=>effectiveLevel(g)>=d.level;
 const isExpansion=b=>["room","kitchen"].includes(b.kind)||PLANS[b.kind]?.room||PLANS[b.kind]?.fixture;
 const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
@@ -138,7 +143,7 @@ export function tickConstruction(g,now){
  const quantity=Math.min(id==="iron_nails"?5:1,d.materials[id]-b.used[id],g.inventory.count(id));
  if(!g.inventory.exchange([{id,quantity}],[])){stop(g,"Construction paused.");return;}
  const previousStage=stage(b),previousXp=materialXp(b);b.used[id]+=quantity;
- const xp=g.player.paidMembership?materialXp(b)-previousXp:0,before=levelForXp(c.xp);if(xp)c.xp=Math.min(Number.MAX_SAFE_INTEGER,c.xp+xp);const after=levelForXp(c.xp),reward=xp?" · +"+xp+" Construction XP":"";if(after>before)g.notify("Level up! Construction reached level "+after+".");if(xp)g.skillsHUD?.render();
+ const xp=g.player.paidMembership?materialXp(b)-previousXp:0,before=levelForXp(constructionXp(c));if(xp)awardConstructionXp(g,xp);const after=levelForXp(constructionXp(c)),reward=xp?" · +"+xp+" Construction XP":"";if(after>before)g.notify("Level up! Construction reached level "+after+".");if(xp)g.skillsHUD?.render();
  if(percent(b)===100){syncConstruction(g);g.audio?.playEffect("construction-complete");stop(g,d.name+" completed!"+reward);}else{if(stage(b)!==previousStage)g.audio?.playEffect("construction-stage");g.notify(d.name+" · "+percent(b)+"% · "+stageName(b)+reward);}
 }
 function detail(g,d,b){return Object.entries(d.materials).map(([id,n])=>(g.world.items[id]?.name??id)+" "+(b?b.used[id]+"/":"")+n).join(" · ")+" · "+d.xp+" total XP";}
@@ -151,7 +156,7 @@ function grid(g,root,scene,origin,width,height,selected,onTile){
 }
 export function renderBuildBench(g,content){
  const c=g.featureState.construction;let chosen="coop",parcel=0,selected=null;
- function draw(){content.replaceChildren();content.append(text("p","Construction Lv "+effectiveLevel(g)+" · "+c.xp+" stored XP"+(g.player.paidMembership?"":" · Members only XP; level 1 construction available")));
+ function draw(){content.replaceChildren();content.append(text("p","Construction Lv "+effectiveLevel(g)+" · "+formatXp(constructionXp(c))+" stored XP"+(g.player.paidMembership?"":" · Members only XP; level 1 construction available")));
  content.append(text("p","Farm buildings only. Start house upgrades from Edit mode inside your house."));
  const wrap=document.createElement("div");wrap.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px";const left=document.createElement("div"),right=document.createElement("div");wrap.append(left,right);content.append(wrap);
  for(const [id,d] of Object.entries(PLANS)){if(isExpansion({kind:id}))continue;const locked=!canBuild(g,d),b=button(d.name+" · Lv "+d.level,()=>{chosen=id;selected=null;draw();},locked);if(locked)b.style.color="#ff8d8d";if(chosen===id)b.style.outline="2px solid gold";left.append(b,text("p",detail(g,d)));}

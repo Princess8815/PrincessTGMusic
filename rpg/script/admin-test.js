@@ -99,7 +99,7 @@ export class AdminTestMode{
   }
   readLevel(){
     const skill=this.game.player?.skills[this.skill.value];if(!skill)return;
-    this.level.max=String(levelForXp(Number.MAX_SAFE_INTEGER,skill.curve));this.level.value=String(skill.level);
+    this.level.removeAttribute("max");this.level.value=String(skill.level);
   }
   canUse(s){return this.allowed&&this.game.active&&s?.uid&&!s.blocked&&!s.resetting&&!s.deathPending&&!s.bankPending&&s.auth.currentUser?.uid===s.uid;}
   async switchMode(){
@@ -157,8 +157,9 @@ export class AdminTestMode{
   async setLevel(){
     const g=this.game,s=g.saves,id=this.skill.value,level=this.level.valueAsNumber;
     if(this.busy||!s?.testMode||!this.canUse(s)||!SKILLS.some(def=>def.id===id))return;
+    if(!Number.isSafeInteger(level)||level<1||level>10000){this.status.textContent="Enter a test level from 1 to 10,000 (test tool limit only).";return;}
     const skill=g.player.skills[id],xp=xpForLevel(level,skill.curve);
-    if(!Number.isSafeInteger(level)||level<1||!Number.isSafeInteger(xp)||levelForXp(xp,skill.curve)!==level){this.status.textContent="Enter a valid level for the current XP curve.";return;}
+    if(typeof xp!=="bigint"||levelForXp(xp,skill.curve)!==level){this.status.textContent="Enter a valid level for the current XP curve.";return;}
     if(level===skill.level){this.status.textContent="Skill is already at that level.";return;}
     this.busy=true;this.refresh();
     try{
