@@ -7,6 +7,7 @@ import {PUSHER_COLORS,pusherFront} from "./coin-pusher.js";
 import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WHEEL_IDLE_ANGLE} from "./ticket-wheel.js";
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
+import {liveTrains} from "./railway-service.js";
 import {drawRail,drawTrainInterior} from "./railway-models.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
@@ -514,6 +515,14 @@ export class ThreeWorld{
   const previous=[this.entities,this.dynamicRoot,this.shadowRoot];[this.entities,this.dynamicRoot,this.shadowRoot]=[state.entities,state.root,state.shadows];
   try{for(const e of this.entities.values())this.removeEntity(e);state.root.removeFromParent();state.root.clear();this.portalActors.delete(w);}
   finally{[this.entities,this.dynamicRoot,this.shadowRoot]=previous;}
+ }
+ updateLiveTrains(w,p){
+  const T=this.T;this.trainRoot??=new T.Group();if(!this.trainRoot.parent)this.scene.add(this.trainRoot);this.trainModels??=new Map();const active=new Set(),px=p.x/w.tileSize,pz=p.y/w.tileSize;
+  for(const a of liveTrains(w)){if(Math.hypot(a.x-px,a.z-pz)>45)continue;active.add(a.id);let g=this.trainModels.get(a.id);if(!g){g=new T.Group();this.trainRoot.add(g);this.trainModels.set(a.id,g);
+   const part=(col,x,y,z,ww,hh,dd)=>this.piece(g,"box",col,x,y,z,ww,hh,dd);
+   for(let car=0;car<3;car++){const z=car*1.7;part(0x25394e,0,.27,z,.69,.30,1.6);part(car?0x397f92:0x9b3d46,0,.70,z,.72,.66,1.57);part(0xd8c49a,0,1.08,z,.76,.15,1.62);for(const side of [-1,1]){for(let j=-1;j<=1;j++)part(0x9ed8ec,side*.37,.82,z+j*.43,.025,.30,.30);for(const end of [-1,1])this.piece(g,"cylinder",0x20252c,side*.31,.19,z+end*.50,.26,.12,.26,0,Math.PI/2);}if(!car)part(0xffefad,0,.72,z-.80,.35,.15,.035);if(car<2)part(0x252a30,0,.27,z+.85,.25,.12,.20);}
+  }g.visible=true;g.position.set(a.x,a.y+.06,a.z);g.rotation.y=Math.atan2(-a.dx,-a.dz);}
+  for(const [id,g] of this.trainModels)if(!active.has(id))g.visible=false;
  }
  renderRailWindows(w,p,time,weather){
   const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(512,256));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));this.railWindowGeometry=new T.PlaneGeometry(.88,1.22);}
@@ -1121,6 +1130,7 @@ export class ThreeWorld{
   this.campfires.update(w,px,pz,time,(x,z)=>this.height(w,x,z),quality);
   const lanterns=(w.objects??[]).filter(o=>o.type==="mine-lantern"&&!o.collected).map(o=>({o,d:Math.hypot(px-o.x-.5,pz-o.y-.5)})).filter(a=>a.d<15).sort((a,b)=>a.d-b.d);for(let i=0;i<this.mineLights.length;i++){const light=this.mineLights[i],o=lanterns[i]?.o;light.intensity=o?(w.deepMineFloor?9:6.0)+.25*Math.sin(time*5+i*3):0;light.color.set(w.deepMineFloor>=75?0xb998ff:0xffb957);light.distance=w.deepMineFloor?8:5.5;if(o){const x=o.x+.5,z=o.y+.5;light.position.set(x,this.height(w,x,z)+1.25,z);}}
   this.updateAttractScreens(arcade,time);this.updateBallMachines(arcade);this.updateLightMachines(arcade,time);this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);this.updatePusherVisuals(w,arcade);
+  this.updateLiveTrains(w,p);
   if(w.railCar||this.railWindows)this.renderRailWindows(w,p,time,weather);
   if(!arcade)this.renderDoorPortal(w,p,time,mode,r,camera,weather);
   this.renderer.render(this.scene,camera);
