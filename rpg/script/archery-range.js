@@ -2,7 +2,7 @@ import {depositAll,bankDeposit} from "./bank.js";
 export const RANGE_BOW="range_loan_bow",RANGE_ARROW="range_loan_arrow",TICKET="range_ticket";
 export const ROUND_MS=60000;
 export function registerRangeItems(items){
- items[TICKET]={name:"Archery Ticket",category:"Currency",icon:"🎟️",maxStack:9999,stackLimit:9999,description:"Earned at the Archery Range."};
+ items[TICKET]={name:"Arcade Ticket",category:"Currency",icon:"🎟️",maxStack:9999,stackLimit:9999,description:"Earned at Starlight Village Arcade."};
  items[RANGE_BOW]={name:"Range Master’s Bow",category:"Weapon",equipmentSlot:"sword",weaponClass:"bow",twoHanded:true,bowRange:20,rangedAttack:100,rangedStrength:1,attackSpeed:1,maxStack:1,temporary:true};
  items[RANGE_ARROW]={name:"Range Arrow",category:"Ammo",equipmentSlot:"ammo",rangedStrength:1,maxStack:9999,temporary:true};
 }
@@ -25,10 +25,12 @@ export function startRange(g){
  if(!fits){g.notify("Range Master: You need more space to equip my bow. Use the bank deposit chest.");return;}
  const before=structuredClone(i.slots);i.exchange([],displaced);const empty=i.slots.slice(0,i.unlockedSlots).some(s=>!s);i.slots=before;i.coins=coins;i.render();
  if(!empty||i.capacityFor(TICKET)<1){g.notify("Range Master: Free one more inventory slot using the deposit chest. I’ll take my bow back.");return;}
+ if(!i.exchange([{id:"coin",quantity:50}],[])){g.notify("Range Master: You need 50 Village Coins.");return;}
  g.combat.stop();g.workQueue.cancel("");g.clearKeys();
+ if(g.scene.arcade){p.x=5.5*g.scene.tileSize;p.y=9.5*g.scene.tileSize;p.facing="up";p.moving=false;g.renderer.yaw=0;}
  g.rangeRun={scene:g.scene,slots,tool:g.tools.currentType,sheathed:p.weaponSheathed,start:performance.now()+3000,score:0,next:0,serial:0};
  e.slots.sword={id:RANGE_BOW,quantity:1};e.slots.ammo={id:RANGE_ARROW,quantity:9999};e.slots.offhand=null;p.weaponSheathed=false;
- g.tools.refresh("sword");g.equipmentHUD.render();
+ g.tools.refresh("sword");g.equipmentHUD.render();void g.saves?.save();
  const hud=document.createElement("div");hud.style.cssText="position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:5000;background:#15282ded;color:white;border:2px solid #e6c76c;border-radius:12px;padding:12px 20px;text-align:center;pointer-events:none;font:bold 18px system-ui";document.body.append(hud);g.rangeRun.hud=hud;
 }
 export function endRange(g,complete=false){
@@ -52,5 +54,5 @@ export function tickRange(g,now){
 }
 export function rangeMaster(g){
  const state=g.featureState?.archeryRange;if(state?.pending){if(g.inventory.add(TICKET,state.pending)){state.pending=0;void g.saves?.save();}else{g.notify("Range Master: Use the deposit chest to make room for your tickets.");return;}}
- g.clearKeys();const d=document.createElement("dialog");const h=document.createElement("h2");h.textContent="Range Master";const p=document.createElement("p");p.textContent="Shoot targets for 60 seconds. Avoid axolotls! One ticket per 100 points. Personal best: "+(state?.best??0)+". Top scores: "+(state?.scores?.slice(0,5).join(", ")||"None");const b=document.createElement("button");b.textContent="Start round";b.onclick=()=>{d.close();startRange(g);};const c=document.createElement("button");c.textContent="Cancel";c.onclick=()=>d.close();d.append(h,p,b,c);d.addEventListener("close",()=>d.remove());document.body.append(d);d.showModal();
+ g.clearKeys();const d=document.createElement("dialog");const h=document.createElement("h2");h.textContent="Range Master";const p=document.createElement("p");p.textContent="Entry: 50 Village Coins. Shoot targets for 60 seconds. Avoid axolotls! One ticket per 100 points. Personal best: "+(state?.best??0)+". Top scores: "+(state?.scores?.slice(0,5).join(", ")||"None");const b=document.createElement("button");b.textContent="Start round (50 coins)";b.onclick=()=>{d.close();startRange(g);};const c=document.createElement("button");c.textContent="Cancel";c.onclick=()=>d.close();d.append(h,p,b,c);d.addEventListener("close",()=>d.remove());document.body.append(d);d.showModal();
 }
