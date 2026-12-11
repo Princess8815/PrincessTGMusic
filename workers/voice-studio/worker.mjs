@@ -1,0 +1,62 @@
+import {verifyFirebaseIdentity,accessToken} from "../cd-store/rewards.js";
+const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
+const json=(v,status=200)=>Response.json(v,{status});
+const validId=v=>typeof v==="string"&&/^[a-zA-Z0-9._-]{1,100}$/.test(v);
+export async function staff(req,env){
+ const token=req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
+ if(!token)fail("Sign in required",401);
+ const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,token);
+ const access=await accessToken(env,env.FIREBASE_PROJECT);
+ const r=await fetch("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents/users/"+encodeURIComponent(uid),{headers:{Authorization:"Bearer "+access}});
+ if(!r.ok)fail("Staff verification failed",403);
+ const f=(await r.json()).fields;
+ if(!["admin","owner"].includes(f?.role?.stringValue)||(f?.status?.stringValue||"active")!=="active")fail("Coming soon",403);
+ return uid;
+}
+async function eleven(env,path,options={}){
+ if(!env.ELEVENLABS_API_KEY)fail("ElevenLabs secret not configured",503);
+ const r=await fetch("https://api.elevenlabs.io/v1/"+path,{...options,headers:{"xi-api-key":env.ELEVENLABS_API_KEY,"Content-Type":"application/json"}});
+ if(!r.ok)fail("ElevenLabs request failed ("+r.status+")",502);
+ return r;
+}
+export default {async fetch(req,env){
+ const origin=req.headers.get("Origin"),allowed=(env.ALLOWED_ORIGINS||"").split(",").includes(origin);
+ const cors={"Access-Control-Allow-Origin":allowed?origin:"null","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Vary":"Origin","Cache-Control":"no-store"};
+ let response;
+ try{
+ if(origin&&!allowed)fail("Origin denied",403);
+ if(req.method==="OPTIONS")response=new Response(null,{status:204});
+ else{
+ const uid=await staff(req,env),url=new URL(req.url),p=url.pathname;
+ if(req.method==="GET"&&p==="/voices")response=json(await (await eleven(env,"voices")).json());
+ else if(req.method==="GET"&&p==="/models")response=json(await (await eleven(env,"models")).json());
+ else if(req.method==="GET"&&p==="/credits")response=json(await (await eleven(env,"user/subscription")).json());
+ else if(req.method==="GET"&&p==="/recordings")response=json(await env.DB.prepare("SELECT id,voice_id,model_id,script,created FROM recordings WHERE state='ready' ORDER BY created DESC LIMIT 200").all());
+ else if(req.method==="GET"&&p.startsWith("/audio/")){
+ const id=p.slice(7);if(!validId(id))fail("Invalid ID");
+ const row=await env.DB.prepare("SELECT id FROM recordings WHERE id=? AND state='ready'").bind(id).first();
+ const obj=row&&await env.AUDIO.get(id+".mp3");if(!obj)fail("Recording not found",404);
+ response=new Response(obj.body,{headers:{"Content-Type":"audio/mpeg"}});
+ }else if(req.method==="POST"&&p==="/generate"){
+ const raw=await req.text();if(raw.length>24000)fail("Request too large",413);
+ const {id,voiceId,modelId,script}=JSON.parse(raw);
+ if(!validId(id)||!validId(voiceId)||!validId(modelId)||typeof script!=="string"||!script.trim()||script.length>5000)fail("Invalid recording details");
+ const existing=await env.DB.prepare("SELECT * FROM recordings WHERE id=?").bind(id).first();
+ if(existing){if(existing.state==="ready"&&existing.script===script&&existing.voice_id===voiceId&&existing.model_id===modelId)response=json({id,cached:true});else fail("ID already reserved; choose a new ID",409);}
+ else{
+ const cap=Number(env.DAILY_CHARACTER_LIMIT||10000);
+ const reserve=await env.DB.prepare("INSERT OR IGNORE INTO recordings(id,voice_id,model_id,script,created,actor,state) SELECT ?,?,?,?,?,?,'pending' WHERE (SELECT COALESCE(SUM(length(script)),0) FROM recordings WHERE created>=?) + ? <= ?").bind(id,voiceId,modelId,script,Date.now(),uid,Date.now()-86400000,script.length,cap).run();
+ if(reserve.meta.changes!==1)fail("Daily limit reached or ID already reserved",429);
+ try{
+ const audio=await eleven(env,"text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=mp3_44100_128",{method:"POST",body:JSON.stringify({text:script,model_id:modelId})});
+ await env.AUDIO.put(id+".mp3",await audio.arrayBuffer(),{httpMetadata:{contentType:"audio/mpeg"}});
+ await env.DB.prepare("UPDATE recordings SET state='ready' WHERE id=?").bind(id).run();
+ response=json({id,cached:false},201);
+ }catch(e){await env.DB.prepare("UPDATE recordings SET state='failed' WHERE id=?").bind(id).run();throw e;}
+ }
+ }else fail("Not found",404);
+ }
+ }catch(e){response=json({error:e.status?e.message:"Studio request failed"},e.status||500);}
+ const headers=new Headers(response.headers);for(const [k,v] of Object.entries(cors))headers.set(k,v);
+ return new Response(response.body,{status:response.status,headers});
+}};
