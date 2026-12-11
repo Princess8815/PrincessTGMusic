@@ -1,16 +1,18 @@
 import {createBowling,tickBowling,launchBowling,bowlingScoreboard} from "./arcade-bowling.js";
 import {arcadeScore} from "./village-arcade.js";
-export const HALL={count:12,first:3.1,spacing:2.35,foul:43.5,scale:1,playerLane:5};
-export const laneX=i=>HALL.first+i*HALL.spacing;
+// Rotate the original hall 180 degrees around its center. All world and physics coordinates use this frame.
+export const HALL={count:12,first:3.1,spacing:2.35,foul:30.5,scale:1,playerLane:5};
+export const hallX=x=>34-x,hallZ=z=>74-z;
+export const laneX=i=>hallX(HALL.first+i*HALL.spacing);
 export function hallObjects(){
  const objects=[{id:"bowling-hall",type:"bowling-hall",x:15,y:36,label:"Starlight Lanes"},
  {id:"bowling-cashier",type:"bowling-cashier",x:5,y:49,label:"Bowling Cashier"},
  {id:"bowling-bar",type:"bowling-bar",x:10,y:49,label:"Snack Bar"},
  {id:"bowling-cashier-npc",type:"npc",name:"Penny",x:5,y:48,skin:"#eac4a9",gills:"#cc8f78",facing:"down"},
  {id:"bowling-bar-npc",type:"npc",name:"Fizz",x:10,y:48,skin:"#a2d8c9",gills:"#6499ba",facing:"down"}];
- for(let i=0;i<HALL.count;i++){const x=laneX(i);objects.push({id:"bowling-rack-"+i,type:"bowling-rack",lane:i,label:"Lane "+(i+1)+" Ball Return",x:x+.65-.5,y:45.1});if([1,3,7,9,11].includes(i))objects.push({id:"bowler-"+i,type:"npc",name:["","Bubbles","","Coral","","","","Finley","","Pebble","","Splash"][i],x:x-.5,y:44.2,homeX:x-.5,homeY:44.2,skin:["#f2b0ce","#a6d7f3","#c8dfa7"][i%3],gills:"#d088ae",facing:"up"});}
+ for(let i=0;i<HALL.count;i++){const x=HALL.first+i*HALL.spacing;objects.push({id:"bowling-rack-"+i,type:"bowling-rack",lane:i,label:"Lane "+(i+1)+" Ball Return",x:x+.65-.5,y:45.1});if([1,3,7,9,11].includes(i))objects.push({id:"bowler-"+i,type:"npc",name:["","Bubbles","","Coral","","","","Finley","","Pebble","","Splash"][i],x:x-.5,y:44.2,homeX:x-.5,homeY:44.2,skin:["#f2b0ce","#a6d7f3","#c8dfa7"][i%3],gills:"#d088ae",facing:"up"});}
  for(let i=0;i<6;i++)objects.push({id:"bowling-seat-"+i,type:"bowling-seat",x:3.5+i*4.6,y:47,label:"Bowling Seating"});
- return objects;
+ return objects.map(o=>({...o,x:hallX(o.x+.5)-.5,y:hallZ(o.y+.5)-.5,...(o.homeX!=null?{homeX:hallX(o.homeX+.5)-.5,homeY:hallZ(o.homeY+.5)-.5}:{}),...(o.facing?{facing:o.facing==="up"?"down":"up"}:{})}));
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function bowlingCheckIn(g){
@@ -30,15 +32,15 @@ export function bowlingRack(g,o){
 export function bowlingDrop(g){const r=g.hallBowling;if(!r?.holding)return false;r.holding=false;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;g.notify("Ball returned to the rack.");return true;}
 export function bowlingThrow(g){
  const r=g.hallBowling;if(!r?.holding)return false;const p=g.player,t=g.scene.tileSize,x=p.x/t,z=p.y/t,c=laneX(r.lane);
- if(Math.abs(x-c)>.52||z<HALL.foul+.04||z>HALL.foul+1.65){g.notify("Walk up to your lane's foul line before releasing.");return true;}
- const s=r.s;s.position=clamp((x-c)/.00405,-100,100);s.power=clamp(r.vz/3.3,.28,1);s.angle=clamp(r.vx*.36,-.85,.85);s.hook=clamp(r.vx*.55,-1,1);launchBowling(s);s.ball.vz=clamp(3.7+r.vz*1.10,3.7,11);s.ball.vx=clamp(r.vx*.48,-.9,.9);s.ball.spin=s.hook*12;r.holding=false;delete p.bowlingBall;p.weaponSheathed=r.oldSheath;g.audio.playEffect("interact");return true;
+ if(Math.abs(x-c)>.52||z>HALL.foul-.04||z<HALL.foul-1.65){g.notify("Walk up to your lane's foul line before releasing.");return true;}
+ const s=r.s;s.position=clamp((c-x)/.00405,-100,100);s.power=clamp(r.vz/3.3,.28,1);s.angle=clamp(r.vx*.36,-.85,.85);s.hook=clamp(r.vx*.55,-1,1);launchBowling(s);s.ball.vz=clamp(3.7+r.vz*1.10,3.7,11);s.ball.vx=clamp(r.vx*.48,-.9,.9);s.ball.spin=s.hook*12;r.holding=false;delete p.bowlingBall;p.weaponSheathed=r.oldSheath;g.audio.playEffect("interact");return true;
 }
 export function endHallBowling(g){const r=g.hallBowling;if(!r)return;delete g.player.bowlingBall;g.player.weaponSheathed=r.oldSheath;r.hud.remove();r.scene.hallSession=null;g.hallBowling=null;}
 export function tickHallBowling(g,dt){
  tickNpcBowlers(g.scene,dt,g);
  const r=g.hallBowling;if(!r)return;if(g.scene!==r.scene||g.dying||g.sleeping||g.developer?.active){endHallBowling(g);return;}
- const p=g.player,t=g.scene.tileSize,dx=(p.x-r.lastX)/t/Math.max(.001,dt),dz=(r.lastY-p.y)/t/Math.max(.001,dt);r.lastX=p.x;r.lastY=p.y;
- if(r.holding&&dt>0){const a=Math.min(1,dt*9);r.vx+=(dx-r.vx)*a;r.vz+=(Math.max(0,dz)-r.vz)*a;}
+ const p=g.player,t=g.scene.tileSize,dx=(p.x-r.lastX)/t/Math.max(.001,dt),dz=(p.y-r.lastY)/t/Math.max(.001,dt);r.lastX=p.x;r.lastY=p.y;
+ if(r.holding&&dt>0){const a=Math.min(1,dt*9);r.vx+=(-dx-r.vx)*a;r.vz+=(Math.max(0,dz)-r.vz)*a;}
  tickBowling(r.s,dt);g.scene.hallSession=r;
  if(r.s.phase==="done"){const score=r.s.score,tickets=Math.max(1,Math.floor(score/20));arcadeScore(g,"bowling",score,tickets);g.notify("Penny: "+score+" points! "+tickets+" tickets earned.");g.scene.hallSession=null;endHallBowling(g);return;}
  const f=bowlingScoreboard(r.s).map(q=>q.label+": "+(q.rolls||"·")+(q.total==null?"":" ("+q.total+")")).join("  |  ");
@@ -57,8 +59,8 @@ export function tickNpcBowlers(scene,dt,g){
  for(const i of [1,3,7,9,11]){const npc=scene.objects.find(o=>o.id==="bowler-"+i);if(!npc)continue;
  const q=games[i]??={s:createBowling(),wait:1+i*.29,walk:0};const s=q.s;
  if(s.phase==="done"){q.s=createBowling();q.wait=3;continue;}
- if(s.phase==="aim"){q.wait-=dt;if(q.wait<=0){q.walk+=dt;npc.x=laneX(i)-.5+Math.sin(i+q.walk)*.08;npc.y=45.0-.5-Math.min(1.35,q.walk*1.5);npc.facing="up";npc.npcMoving=true;npc.bowlingBall=true;
+ if(s.phase==="aim"){q.wait-=dt;if(q.wait<=0){q.walk+=dt;npc.x=laneX(i)-.5+Math.sin(i+q.walk)*.08;npc.y=hallZ(45.0)+Math.min(1.35,q.walk*1.5)-.5;npc.facing="down";npc.npcMoving=true;npc.bowlingBall=true;
  if(q.walk>=.9){s.position=(Math.random()-.5)*130;s.angle=(Math.random()-.5)*.16;s.power=.6+Math.random()*.35;s.hook=(Math.random()-.5)*.3;launchBowling(s);q.walk=0;q.wait=2+Math.random()*3;npc.npcMoving=false;npc.bowlingBall=false;}}}
- else{tickBowling(s,dt);if(s.phase==="roll"||s.phase==="settle"){const target=44.5;npc.y=Math.min(target,npc.y+dt*1.1);npc.facing="down";npc.npcMoving=npc.y<target;}else npc.npcMoving=false;}
+ else{tickBowling(s,dt);if(s.phase==="roll"||s.phase==="settle"){const target=hallZ(45)-.5;npc.y=Math.max(target,npc.y-dt*1.1);npc.facing="up";npc.npcMoving=npc.y>target;}else npc.npcMoving=false;}
  }
 }
