@@ -7,6 +7,7 @@ import {PUSHER_COLORS,pusherFront} from "./coin-pusher.js";
 import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WHEEL_IDLE_ANGLE} from "./ticket-wheel.js";
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
+import {drawRail,drawTrainInterior} from "./railway-models.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -274,6 +275,7 @@ export class ThreeWorld{
   const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:this.mobile?12:mode==="top"?21:23,room=interiorStyle(w);
   // A bounded local visual window, never an atlas-sized scene.
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
+   const rail=w.railway?.get(x+","+z);if(rail)drawRail((...args)=>this.add(...args),rail,(a,b)=>this.height(w,a,b),(...args)=>this.shopSign(...args));
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(t==="#"&&enclosedBuilding(w)&&!roomWall(roomCode(w,x,z))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
@@ -295,7 +297,8 @@ export class ThreeWorld{
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w);
   if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
-  interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
+  if(w.railCar)drawTrainInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
+  else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
   for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f);if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add,exteriorDoor(w,b),f);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add,exteriorDoor(w,b),f);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
   for(const o of [...(w.estateObjects??[]),...(w.modularConstructionSites??[]),...(w.expansionSites??[])]){const a=o.w??1,b=o.h??1,x=o.x+a/2,z=o.y+b/2,y=this.height(w,x,z);if(!near(x,z,8))continue;
