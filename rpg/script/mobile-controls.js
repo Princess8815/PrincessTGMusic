@@ -48,6 +48,7 @@ export class MobileControls{
   document.getElementById("mobile-use").onclick=()=>this.act(()=>game.useHotbar());
   document.getElementById("mobile-jump").onclick=()=>this.act(()=>game.jump());
   document.getElementById("mobile-camera").onclick=()=>this.act(()=>{this.release("look");game.renderer.cycleMode();});
+  document.getElementById("mobile-sheath").onclick=()=>this.act(()=>game.toggleWeaponSheath());
   const sprint=document.getElementById("mobile-sprint");sprint.onclick=()=>this.act(()=>{this.sprint=!this.sprint;sprint.setAttribute("aria-pressed",String(this.sprint));});
   document.getElementById("mobile-food").onclick=()=>this.act(()=>game.quickEat());
   this.rotate?.addEventListener("cancel",e=>e.preventDefault());
