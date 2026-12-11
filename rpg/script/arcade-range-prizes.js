@@ -2,7 +2,7 @@ import {ARROW_TIERS} from "./archery.js";
 export const ARCADE_PACKS=[
  {id:"small_arrows",name:"Small Arrow Pack",cost:300,min:50,max:100,tiers:[0,4]},
  {id:"medium_arrows",name:"Medium Arrow Pack",cost:900,min:200,max:250,tiers:[4,9]},
- {id:"high_arrows",name:"High Arrow Pack",cost:2500,min:500,max:1000,tiers:[9,13]},
+ {id:"high_arrows",name:"Huge Arrow Pack",cost:2500,min:500,max:1000,tiers:[9,13]},
  {id:"food_pack",name:"Food Pack",cost:500,min:12,max:24}
 ];
 export const BAT_GEAR=[["hood","head",450,2,3],["body","chest",1200,5,8],["chaps","legs",900,4,6],["vambraces","gloves",350,2,2],["boots","boots",350,1,2]];
