@@ -87,13 +87,16 @@ export function ballisticArrowStep(shot,dt,scene,canOccupy,enemies,targetable,he
  const t=scene.tileSize,ground=(x,y)=>heightAt(x,y),count=Math.max(1,Math.ceil(dt*Math.max(120,Math.hypot(shot.vx,shot.vy,shot.vz)*t)/3)),step=dt/count;
  for(let i=0;i<count;i++){
   const x=shot.x+shot.vx*t*step,y=shot.y+shot.vy*t*step,h=shot.height+shot.vz*step-ARROW_GRAVITY*step*step/2;
-  shot.age+=step;shot.vz-=ARROW_GRAVITY*step;
+  const previousHeight=shot.height;shot.age+=step;shot.vz-=ARROW_GRAVITY*step;shot.peakHeight=Math.max(shot.peakHeight??previousHeight,previousHeight,h);
   if(!canOccupy(scene,x,y,1))return {done:true,reason:"blocked"};
   shot.x=x;shot.y=y;shot.height=h;shot.pitch=Math.atan2(shot.vz,Math.hypot(shot.vx,shot.vy));
-  if(shot.age>.3&&shot.vz<0&&player&&Math.hypot(player.x-x,player.y-y)<=t*.32){
-   const base=ground(player.x,player.y)+(player.jumpHeight??0);if(h>=base&&h<=base+1.16)return {done:true,reason:"self"};
-  }
   if(h<=ground(x,y)+.035){shot.height=ground(x,y)+.035;return {done:true,reason:"ground"};}
+  // A self-hit requires a genuinely returning arrow crossing the top of the
+  // player's body from above, never a shot directed at the ground or feet.
+  if(shot.age>.3&&shot.vz<0&&player&&Math.hypot(player.x-x,player.y-y)<=t*.32){
+   const head=ground(player.x,player.y)+(player.jumpHeight??0)+1.16;
+   if(shot.peakHeight>=head+.15&&previousHeight>head&&h<=head)return {done:true,reason:"self"};
+  }
   if(scene.id!=="outside"&&h>ground(x,y)+3.2)return {done:true,reason:"blocked"};
   const hit=enemies.find(e=>{if(!targetable(e)||e.jump||Math.hypot(e.x-x,e.y-y)>shot.hitRadius)return false;const base=ground(e.x,e.y),body=e.boss?2.05:/chicken|rat|slime|mole/i.test(e.def?.appearance??e.def?.name??"")?.85:1.25;return h>=base&&h<=base+body;});
   if(hit)return {done:true,reason:"enemy",enemy:hit};
@@ -119,3 +122,6 @@ export function arrowStep(shot,dt,scene,canOccupy,enemies,targetable,heightAt=nu
  }
  return {done:shot.remaining<=.0001,reason:shot.remaining<=.0001?"range":""};
 }
+ 
+export const isCombatWeapon=item=>Boolean(item&&(isBow(item)||item.weaponClass||item.equipmentSlot==="sword"||item.toolType==="sword"||item.category==="Weapon"));
+export const visibleHeldItem=(player,item)=>player?.weaponSheathed&&isCombatWeapon(item)?null:item;
