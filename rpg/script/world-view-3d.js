@@ -1,4 +1,4 @@
-import {isBallCabinet,SKEE_RINGS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE} from "./arcade-ball-cabinets.js";
+import {isBallCabinet,SKEE_RINGS,SKEE_CUPS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE} from "./arcade-ball-cabinets.js";
 import {LIGHT_COUNT,lightIndex,currentLight,lightDisplay} from "./light-chase.js";
 import {isScreenGame,drawAttractScreen} from "./arcade-attract.js";
 import {PUSHER_COLORS,pusherFront} from "./coin-pusher.js";
@@ -792,29 +792,46 @@ export class ThreeWorld{
  let cage=null;
  const displayKey="ball-cabinet-score:"+o.id;let material=this.signMaterials.get(displayKey);if(!material){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:tex,toneMapped:false});this.signMaterials.set(displayKey,material);}
  if(skee){
-  // Reference: blonde wood full-length rails, burgundy carpet and a steep white-ring target board.
+  // Classic narrow wooden alley: continuous low cheeks, burgundy carpet, molded scoring assembly and tall black marquee.
   const woodKey="arcade-skee-oak";let wood=this.signMaterials.get(woodKey);
-  if(!wood){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=512;const ctx=canvas.getContext("2d");ctx.fillStyle="#c7a477";ctx.fillRect(0,0,256,512);for(let i=0;i<95;i++){const x=(i*37.31)%256;ctx.strokeStyle=i%3===0?"#88633e25":"#f7deab66";ctx.lineWidth=.5+(i%4)*.45;ctx.beginPath();ctx.moveTo(x,0);for(let j=1;j<=16;j++)ctx.lineTo(x+Math.sin(j*.44+i)*3,j*32);ctx.stroke();}const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;wood=new T.MeshStandardMaterial({map:tex,roughness:.76});this.signMaterials.set(woodKey,wood);}
+  if(!wood){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=512;const ctx=canvas.getContext("2d");ctx.fillStyle="#c4a277";ctx.fillRect(0,0,256,512);for(let i=0;i<110;i++){const xx=(i*37.31)%256;ctx.strokeStyle=i%3===0?"#88633e25":"#f7deab66";ctx.lineWidth=.4+(i%4)*.35;ctx.beginPath();ctx.moveTo(xx,0);for(let j=1;j<=16;j++)ctx.lineTo(xx+Math.sin(j*.44+i)*2,j*32);ctx.stroke();}const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;wood=new T.MeshStandardMaterial({map:tex,roughness:.68});this.signMaterials.set(woodKey,wood);}
   const woodBox=(xx,yy,zz,ww,hh,dd)=>{const m=part("box",0xc7a477,xx,yy,zz,ww,hh,dd);m.material=wood;return m;};
-  const profile=new T.Shape();const pts=[[1.72,.04],[1.72,.70],[1.56,.72],[.90,.68],[.20,.69],[-.40,.77],[-.78,1.02],[-1.27,1.78],[-1.49,2.08],[-1.72,1.94],[-1.75,.12],[-1.43,.12],[-1.43,.025],[-.75,.025],[-.75,.13],[1.05,.13],[1.05,.025]];pts.forEach(([zz,yy],i)=>i?profile.lineTo(-zz,yy):profile.moveTo(-zz,yy));profile.closePath();
-  this.geo.skeeSide??=new T.ExtrudeGeometry(profile,{depth:.17,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.012,bevelThickness:.012});
-  for(const side of [-1,1]){const m=new T.Mesh(this.geo.skeeSide,wood);m.rotation.y=Math.PI/2;m.position.x=side<0?-.87:.70;root.add(m);}
-  woodBox(0,.34,1.61,1.44,.47,.20);woodBox(0,.59,1.57,1.45,.10,.27);woodBox(0,.25,-.1,1.44,.24,2.9);woodBox(-.70,.40,1.64,.23,.70,.25);woodBox(.70,.40,1.64,.23,.70,.25);
-  part("box",0x29211e,0,.36,1.718,.57,.21,.018);part("box",0x16151b,0,.36,1.734,.47,.16,.016);part("box",0x19191b,0,.12,1.719,.64,.17,.02);part("cylinder",0x302a24,-.71,.718,1.58,.15,.025,.15);part("box",0x4d4d47,.71,.717,1.58,.15,.024,.15);for(const xx of [-.735,-.685])for(const zz of [1.55,1.61])part("cylinder",0xece0c4,xx+.14,.732,zz,.028,.012,.028);
-  for(const side of [-1,1]){woodBox(side*.57,.105,1.51,.22,.21,.30);woodBox(side*.57,.105,-1.50,.22,.21,.30);}
-  board(0x711f32,-.48,1.48,skeeHeight(-.48),skeeHeight(1.48),1.43,.065);
-  board(0x822c39,-1.70,-.48,skeeHeight(-1.70),skeeHeight(-.48),1.43,.07);
-  for(const side of [-1,1]){const rail=woodBox(side*.70,.59,.50,.065,.115,1.97);rail.rotation.x=.077;const trim=woodBox(side*.70,1.19,-1.09,.065,.10,1.60);trim.rotation.x=SKEE_TILT;}
-  for(let j=0;j<3;j++){const z=.55+j*.24;part("box",0xe3d0b0,0,skeeHeight(z)+.005,z,.012,.008,.13);}
-  // Angled target plate is separate from the upright black marquee.
-  woodBox(0,1.69,-1.71,1.45,.57,.11);part("box",0x231c20,0,1.99,-1.63,1.39,.37,.10);part("box",0x3d1b24,0,1.73,-1.58,1.34,.18,.03);
-  const panel=new T.Mesh(this.signGeometry,material);panel.position.set(0,2.0,-1.57);panel.scale.set(1.29,.32,1);root.add(panel);
-  ring(0,skeeHeight(-1.14)+.037,-1.14,.61,.029,0xece6db,SKEE_TILT);for(const p of [...SKEE_RINGS.slice(0,4)].reverse().concat(SKEE_RINGS.slice(4))){const h=skeeHeight(p.z)+.045;ring(p.x,h,p.z,p.r,.027,p.score===100?0xdedbd4:0xf0ece4,SKEE_TILT);
-   if(p.score===100||p.score===50){const hole=part("cylinder",0x211a25,p.x,h-.016,p.z,p.r*1.75,.012,p.r*1.75);hole.rotation.x=SKEE_TILT;}
-   const labelKey="skee-ring-label:"+p.score;let labelMat=this.signMaterials.get(labelKey);if(!labelMat){const labelCanvas=document.createElement("canvas");labelCanvas.width=128;labelCanvas.height=64;const ctx=labelCanvas.getContext("2d");ctx.font="bold 48px system-ui";ctx.textAlign="center";ctx.fillStyle="#f4f2e9";ctx.strokeStyle="#322730";ctx.lineWidth=5;ctx.strokeText(String(p.score),64,48);ctx.fillText(String(p.score),64,48);const tex=new T.CanvasTexture(labelCanvas);labelMat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});this.signMaterials.set(labelKey,labelMat);}
-   const m=new T.Mesh(this.signGeometry,labelMat);const lz=p.z+(p.score<50?(p.r-.042)*Math.cos(SKEE_TILT):0);m.rotation.x=-Math.PI/2+SKEE_TILT;m.position.set(p.x,skeeHeight(lz)+.064,lz);m.scale.set(.15,.075,1);root.add(m);}
-  // Number ten at the bottom of the outer scoring cup, and a single wooden ball in the lane.
-  const tenCanvas=document.createElement("canvas");tenCanvas.width=128;tenCanvas.height=64;const tc=tenCanvas.getContext("2d");tc.fillStyle="#fff5df";tc.font="bold 48px system-ui";tc.textAlign="center";tc.fillText("10",64,49);const ten=new T.Mesh(this.signGeometry,new T.MeshBasicMaterial({map:new T.CanvasTexture(tenCanvas),transparent:true,depthWrite:false}));ten.rotation.x=-Math.PI/2+SKEE_TILT;ten.position.set(0,skeeHeight(-.68)+.065,-.68);ten.scale.set(.17,.085,1);root.add(ten);
+  // The side profile is a solid sculpted cabinet, not a tall open rail surrounding the target.
+  const profile=new T.Shape();const pts=[[1.72,.06],[1.72,.65],[1.60,.72],[.75,.70],[-.28,.72],[-.52,.79],[-.86,1.09],[-1.24,1.65],[-1.52,1.98],[-1.70,1.98],[-1.75,1.85],[-1.75,.16],[-1.44,.16],[-1.44,.045],[-.80,.045],[-.80,.16],[.92,.16],[.92,.06]];
+  pts.forEach(([zz,yy],i)=>i?profile.lineTo(-zz,yy):profile.moveTo(-zz,yy));profile.closePath();
+  this.geo.skeeClassicSide??=new T.ExtrudeGeometry(profile,{depth:.15,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.014,bevelThickness:.014});
+  for(const side of [-1,1]){const m=new T.Mesh(this.geo.skeeClassicSide,wood);m.rotation.y=Math.PI/2;m.position.x=side<0?-.83:.68;m.castShadow=true;m.receiveShadow=true;root.add(m);}
+  woodBox(0,.25,-.05,1.34,.30,3.05);
+  // Front fascia has an actual opening, with a separate recessed black ball-return tunnel.
+  woodBox(0,.60,1.61,1.36,.10,.22);
+  for(const side of [-1,1]){woodBox(side*.49,.38,1.62,.38,.34,.16);woodBox(side*.56,.14,1.62,.24,.20,.22);woodBox(side*.56,.10,-1.52,.24,.19,.25);}
+  woodBox(0,.49,1.62,.62,.12,.16);woodBox(0,.27,1.62,.62,.075,.16);
+  part("box",0x1b1516,0,.375,1.51,.65,.19,.03);part("box",0x332c27,0,.28,1.57,.62,.04,.18);
+  part("cylinder",0x262321,-.72,.724,1.57,.14,.023,.14);part("box",0x45433d,.72,.724,1.57,.14,.024,.14);
+  for(const xx of [.685,.755])for(const zz of [1.54,1.60])part("cylinder",0xe8dfce,xx,.74,zz,.025,.014,.025);
+  // Uninterrupted red carpet lane and a curved transition to the scoring plate.
+  board(0x661e2c,-.48,1.48,skeeHeight(-.48),skeeHeight(1.48),1.34,.055);
+  for(let j=0;j<7;j++){const za=-.48-j*.035,zb=za-.035;board(0x722431,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.045);}
+  for(const side of [-1,1]){const rail=woodBox(side*.655,.60,.50,.055,.08,1.96);rail.rotation.x=.077;}
+  for(let j=0;j<3;j++){const zz=.60+j*.22;part("box",0xdcc7ad,0,skeeHeight(zz)+.008,zz,.012,.009,.12);}
+  // All target geometry is in the same tilted plane, so the board has real cut-outs, not painted circles.
+  const target=new T.Group(),zc=-1.09,cos=Math.cos(SKEE_TILT),toV=zz=>(zc-zz)/cos;target.position.set(0,skeeHeight(zc),zc);target.rotation.x=-Math.PI/2+SKEE_TILT;root.add(target);
+  const ivory=new T.MeshStandardMaterial({color:0xf2eee2,roughness:.42,side:T.DoubleSide}),red=new T.MeshStandardMaterial({color:0x7b2733,roughness:.83,side:T.DoubleSide}),black=new T.MeshStandardMaterial({color:0x241a1d,roughness:.9,side:T.DoubleSide});
+  const shape=new T.Shape();shape.moveTo(-.665,toV(-.725));shape.lineTo(.665,toV(-.725));shape.lineTo(.665,toV(-1.70));shape.lineTo(-.665,toV(-1.70));shape.closePath();
+  for(const p of SKEE_CUPS){const cut=new T.Path();cut.absarc(p.x,toV(p.z),p.r,0,Math.PI*2,true);shape.holes.push(cut);}
+  const plate=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.034,bevelEnabled:false,curveSegments:32}),red);target.add(plate);
+  // Molded scoring walls have broad white faces, not thin floating torus tubing.
+  const mold=(xx,v,r,h=.075,width=.029)=>{const s=new T.Shape();s.absarc(0,0,r+width/2,0,Math.PI*2,false);const hole=new T.Path();hole.absarc(0,0,r-width/2,0,Math.PI*2,true);s.holes.push(hole);const m=new T.Mesh(new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSegments:2,steps:1,bevelThickness:.009,bevelSize:.007,curveSegments:40}),ivory);m.position.set(xx,v,.034);target.add(m);};
+  mold(0,toV(-1.02),.59,.065,.025);
+  for(const p of [...SKEE_RINGS].reverse())mold(p.x,toV(p.z),p.r,p.score===100?.055:.085,.026);
+  for(const p of SKEE_CUPS){const cup=new T.Mesh(new T.CylinderGeometry(p.r,p.r*.74,.10,32,1,true),black);cup.rotation.x=Math.PI/2;cup.position.set(p.x,toV(p.z),-.016);target.add(cup);const bottom=new T.Mesh(new T.CircleGeometry(p.r*.75,32),black);bottom.position.set(p.x,toV(p.z),-.065);target.add(bottom);}
+  for(const p of SKEE_CUPS){const key="classic-skee-number:"+p.score;let mat=this.signMaterials.get(key);if(!mat){const canvas=document.createElement("canvas");canvas.width=128;canvas.height=80;const ctx=canvas.getContext("2d");ctx.fillStyle="#f3efe4";ctx.beginPath();ctx.ellipse(64,40,43,29,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#252122";ctx.font="bold 44px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(p.score),64,42);mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false});this.signMaterials.set(key,mat);}const m=new T.Mesh(this.signGeometry,mat);m.position.set(p.x,toV(p.z)-p.r-.032,.055);m.scale.set(.115,.072,1);target.add(m);}
+  // Upright black/red rear marquee, intentionally ahead of the back wall.
+  woodBox(0,1.71,-1.70,1.34,.57,.095);part("box",0x221e23,0,1.97,-1.61,1.37,.39,.13);part("box",0x691e2a,0,1.74,-1.53,1.28,.12,.035);
+  const panel=new T.Mesh(this.signGeometry,material);panel.position.set(0,1.98,-1.53);panel.scale.set(1.22,.31,1);root.add(panel);
+  for(const side of [-1,1]){part("cylinder",0xd9a273,side*.58,2.09,-1.527,.10,.019,.10).rotation.x=Math.PI/2;}
+  // A thin dark target surround connects the scoreboard to the ramp.
+  for(const side of [-1,1]){const trim=part("box",0x33252a,side*.668,1.11,-1.19,.027,.027,1.31);trim.rotation.x=SKEE_TILT;}
  }else{
   // Reference: black arcade basketball base, red sloped ball return, tall steel wire enclosure.
   part("box",0x17191e,0,.215,.92,1.60,.43,1.53);part("box",0x17191e,0,.16,-.85,1.55,.28,1.42);
