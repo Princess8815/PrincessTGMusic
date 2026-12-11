@@ -30,6 +30,12 @@ function updateMetadata(html) {
       (_,attr,separator)=>attr+separator+DEST);
   });
 }
+function addControllerLauncher(html,relative){
+ if(relative==="rpg/index.html"||/\b(?:site-shell|auth|controller-launcher)\.js\b/.test(html))return html;
+ const src=path.posix.relative(path.posix.dirname(relative),"script/controller-launcher.js");
+ const tag='<script type="module" src="'+escaped(src)+'"></script>';
+ return /<\/head>/i.test(html)?html.replace(/<\/head>/i,tag+"\n</head>"):html+tag;
+}
 function legacyPage(html,relative) {
   const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || "";
   const metadata = (head.match(/<title\b[^>]*>[\s\S]*?<\/title>|<meta\b[^>]*>|<link\b[^>]*>/gi) || [])
@@ -77,11 +83,11 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       if(!item.isFile()||!/\.html$/i.test(item.name))continue;
       const relative=path.relative(output,file).split(path.sep).join("/");
       const html=fs.readFileSync(file,"utf8");
-      fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):updateMetadata(html));
+      fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):addControllerLauncher(updateMetadata(html),relative));
       count++;
     }
   }
   walk(output);return count;
 }
-module.exports={legacyTarget,updateMetadata,legacyPage,build,DEST,OLD};
+module.exports={legacyTarget,updateMetadata,addControllerLauncher,legacyPage,build,DEST,OLD};
 if(require.main===module) console.log("Published "+build(process.argv[2])+" HTML pages in "+process.argv[2]+" mode.");
