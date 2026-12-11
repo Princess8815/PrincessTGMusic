@@ -811,13 +811,13 @@ export class ThreeWorld{
   for(const xx of [.685,.755])for(const zz of [1.54,1.60])part("cylinder",0xe8dfce,xx,.74,zz,.025,.014,.025);
   // Uninterrupted red carpet lane and a curved transition to the scoring plate.
   board(0x661e2c,-.48,1.48,skeeHeight(-.48),skeeHeight(1.48),1.34,.055);
-  for(let j=0;j<7;j++){const za=-.48-j*.035,zb=za-.035;board(0x722431,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.045);}
+  for(let j=0;j<2;j++){const za=-.48-j*.035,zb=za-.035;board(0x722431,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.045);}
   for(const side of [-1,1]){const rail=woodBox(side*.655,.60,.50,.055,.08,1.96);rail.rotation.x=.077;}
   for(let j=0;j<3;j++){const zz=.60+j*.22;part("box",0xdcc7ad,0,skeeHeight(zz)+.008,zz,.012,.009,.12);}
   // All target geometry is in the same tilted plane, so the board has real cut-outs, not painted circles.
   const target=new T.Group(),zc=-1.09,cos=Math.cos(SKEE_TILT),toV=zz=>(zc-zz)/cos;target.position.set(0,skeeHeight(zc),zc);target.rotation.x=-Math.PI/2+SKEE_TILT;root.add(target);
   const ivory=new T.MeshStandardMaterial({color:0xf2eee2,roughness:.42,side:T.DoubleSide}),red=new T.MeshStandardMaterial({color:0x7b2733,roughness:.83,side:T.DoubleSide}),black=new T.MeshStandardMaterial({color:0x241a1d,roughness:.9,side:T.DoubleSide});
-  const shape=new T.Shape();shape.moveTo(-.665,toV(-.725));shape.lineTo(.665,toV(-.725));shape.lineTo(.665,toV(-1.70));shape.lineTo(-.665,toV(-1.70));shape.closePath();
+  const shape=new T.Shape();shape.moveTo(-.665,toV(-.55));shape.lineTo(.665,toV(-.55));shape.lineTo(.665,toV(-1.70));shape.lineTo(-.665,toV(-1.70));shape.closePath();
   for(const p of SKEE_CUPS){const cut=new T.Path();cut.absarc(p.x,toV(p.z),p.r,0,Math.PI*2,true);shape.holes.push(cut);}
   const plate=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.034,bevelEnabled:false,curveSegments:32}),red);target.add(plate);
   // Molded scoring walls have broad white faces, not thin floating torus tubing.
@@ -864,7 +864,7 @@ export class ThreeWorld{
  }
  updateBallMachines(play){
  for(const m of this.ballMachines??[]){const active=play?.id===m.id&&play.station?.id===m.station.id,s=active?play.state:null,b=s?.arcadeBall;m.ball.position.set(b?.x??0,b?.y??(m.id==="skee"?skeeHeight(1.18)+.066:.76),b?.z??1.18);m.ball.rotation.x=s?.flight?s.flight.t*12:0;if(m.cage)m.cage.material.opacity=active?.12:.85;m.cursor.visible=!!(s&&!s.flight&&!play.finished&&s.shotStage>=1);if(m.cursor.visible){m.cursor.position.set(s.shotPosition,m.id==="skee"?skeeHeight(1.18)+.10:.84,1.18);m.cursor.rotation.y=-s.shotAngle*Math.PI/180;}
- const stamp=s?JSON.stringify([s.score,s.shots,s.lastShot,play.finished]):"idle";if(stamp!==m.stamp){const canvas=m.material.map.image,ctx=canvas.getContext("2d");ctx.fillStyle="#152437";ctx.fillRect(0,0,512,128);ctx.textAlign="center";ctx.fillStyle="#ffe9ad";ctx.font="bold 30px system-ui";ctx.fillText(m.id==="skee"?"SKEE BALL":"BASKETBALL",256,35);ctx.fillStyle=m.id==="hoops"?"#ff5754":"#f5d58e";ctx.font="bold 35px monospace";ctx.fillText(s?"SCORE "+s.score+"  BALLS "+s.shots:"INSERT COIN TO PLAY",256,89);m.material.map.needsUpdate=true;m.stamp=stamp;}
+ const stamp=s?JSON.stringify([s.score,s.shots,s.lastShot,play.finished]):"idle";if(stamp!==m.stamp){const canvas=m.material.map.image,ctx=canvas.getContext("2d");ctx.fillStyle="#152437";ctx.fillRect(0,0,512,128);ctx.textAlign="center";ctx.fillStyle="#ffe9ad";ctx.font="bold 30px system-ui";ctx.fillText(m.id==="skee"?"SKEE BALL":"BASKETBALL",256,35);ctx.fillStyle=m.id==="hoops"?"#ff5754":"#f5d58e";ctx.font="bold 35px monospace";if(m.id==="skee"){ctx.fillStyle="#181418";ctx.fillRect(0,0,512,128);ctx.fillStyle="#d54e4f";ctx.font="bold 27px system-ui";ctx.fillText("STARLIGHT SKEE BALL",256,29);ctx.fillStyle="#f6df83";ctx.font="bold 40px monospace";ctx.fillText(String(s?.score??0).padStart(3,"0"),256,73);ctx.font="bold 19px system-ui";ctx.fillText(s?"BALL "+s.shots+" / 9":"INSERT COIN TO PLAY",256,110);}else ctx.fillText(s?"SCORE "+s.score+"  BALLS "+s.shots:"INSERT COIN TO PLAY",256,89);m.material.map.needsUpdate=true;m.stamp=stamp;}
  }
  }
  buildLightMachine(o,x,y,z){
