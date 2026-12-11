@@ -1,3 +1,4 @@
+import {machineFor,dropPusher,registerPusherPrizes,claimPusherPrizes} from "./coin-pusher.js";
 import {paintWheel,startWheel,tickWheel,WHEEL_IDLE_ANGLE,wheelSpeed} from "./ticket-wheel.js";
 import {HOCKEY_WIDTH,HOCKEY_HEIGHT,HOCKEY_GOAL,HOCKEY_RAIL,resetHockey,tickHockey} from "./air-hockey.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
@@ -10,7 +11,7 @@ export const ARCADE_GAMES={
  pacolotl:["Pacolotl","Eat coins, avoid big fish; power coins let you eat fish!",100],
  lights:["Light Chase","Stop the moving light on the jackpot.",10],
  wheel:["Ticket Wheel","Spin the wheel to win tickets.",1],
- pusher:["Coin Pusher","Drop ten virtual coins; push coins over the edge.",10],
+ pusher:["Coin Pusher","Drop ten coins into a shared machine and push tickets and plushies over the edge.",1],
  bowling:["Bowling","Aim and bowl ten frames, with spares and strikes.",20],
  hockey:["Air Hockey","Move your mallet and score against the computer.",1],
  pool:["Pool","Aim the cue and pocket balls in twelve shots.",10],
@@ -35,18 +36,19 @@ export function arcadeScore(g,id,score,tickets){
 }
 export function arcadePrizes(g){
  const root=g.featureState??={},all=root.arcade??={};
+ if(claimPusherPrizes(g))void g.saves?.save();
  if(all.pending&&g.inventory.add(ARCADE_TICKET,all.pending)){all.pending=0;void g.saves?.save();}
  const d=document.createElement("dialog");d.style.cssText="padding:20px;max-width:520px;width:90%;background:#17243d;color:#fff;border:2px solid #eac66c;border-radius:15px";
  const title=document.createElement("h2");title.textContent="Starlight Prize Counter";d.append(title);
  const info=document.createElement("p");d.append(info);
  const list=document.createElement("div");d.append(list);
- const refresh=()=>{info.textContent=g.inventory.count(ARCADE_TICKET)+" tickets"+(all.pending?" · "+all.pending+" waiting for space":"");list.replaceChildren();
+ const refresh=()=>{info.textContent=g.inventory.count(ARCADE_TICKET)+" tickets"+(all.pending?" · "+all.pending+" waiting for space":"");list.replaceChildren();const pendingPlush=Object.values(all.plushPending??{}).reduce((a,b)=>a+b,0);if(pendingPlush){const p=document.createElement("p");p.textContent=pendingPlush+" plush prizes waiting for inventory space.";list.append(p);}
  for(const [id,cost] of [["arcade_plush",25],["arcade_trophy",100],["arcade_crown",250],["arcade_pearl",500]]){const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:8px 0";b.textContent=g.world.items[id].name+" · "+cost+" tickets";b.onclick=()=>{if(g.inventory.exchange([{id:ARCADE_TICKET,quantity:cost}],[{id,quantity:1}])){g.notify("Prize redeemed!");void g.saves?.save();refresh();}else g.notify("Not enough tickets or inventory space.");};list.append(b);}
  for(const [id,[name]] of Object.entries(ARCADE_GAMES)){const p=document.createElement("p");p.textContent=name+" best: "+(all[id]?.best??0);list.append(p);}
  const a=document.createElement("p");a.textContent="Archery best: "+(g.featureState?.archeryRange?.best??0);list.append(a);};
  const close=document.createElement("button");close.textContent="Close";close.onclick=()=>d.close();d.append(close);d.addEventListener("close",()=>d.remove());g.clearKeys();document.body.append(d);refresh();d.showModal();
 }
-export function registerArcadePrizes(items){for(const [id,name,icon] of [["arcade_plush","Axolotl Arcade Plush","🧸"],["arcade_trophy","Starlight Arcade Trophy","🏆"],["arcade_crown","Arcade Champion Crown","👑"],["arcade_pearl","Legendary Arcade Pearl","🔮"]])items[id]={name,icon,category:"Misc",maxStack:1,stackLimit:1,description:"A prize from the village arcade."};}
+export function registerArcadePrizes(items){registerPusherPrizes(items);for(const [id,name,icon] of [["arcade_plush","Axolotl Arcade Plush","🧸"],["arcade_trophy","Starlight Arcade Trophy","🏆"],["arcade_crown","Arcade Champion Crown","👑"],["arcade_pearl","Legendary Arcade Pearl","🔮"]])items[id]={name,icon,category:"Misc",maxStack:1,stackLimit:1,description:"A prize from the village arcade."};}
 export function openArcade(g,id,station){
  if(g.arcadeRun||g.rangeRun||!ARCADE_GAMES[id]||!station)return;
  if(id==="bowling"){openBowling(g,station,arcadeScore);return;}
@@ -55,7 +57,7 @@ export function openArcade(g,id,station){
  if(g.inventory.count("coin")<1){g.notify("You need one Village Coin.");return;}
  const W=id==="hockey"?HOCKEY_WIDTH:720,H=id==="hockey"?HOCKEY_HEIGHT:440;
  const t=g.scene.tileSize,q=arcadeStationLayout(id),endX=(station.x+.5)*t,endY=(station.y+.5+q.d/2+.55)*t;
- if((id==="hockey"||id==="wheel")&&!canOccupy(g.scene,endX,endY,11)){g.notify("The player end of this table is blocked.");return;}
+ if((id==="hockey"||id==="wheel"||id==="pusher")&&!canOccupy(g.scene,endX,endY,11)){g.notify("The player end of this table is blocked.");return;}
  const [name,help,divisor]=ARCADE_GAMES[id],d=document.createElement("div");d.style.cssText="position:fixed;top:8%;left:50%;transform:translateX(-50%);z-index:5000;background:#102033e8;color:white;border:1px solid #65c9dd;border-radius:8px;padding:8px 18px;text-align:center;pointer-events:none;max-width:90vw;font:14px system-ui";
  const h=document.createElement("strong");h.textContent=name;const info=document.createElement("div");const hint=document.createElement("small");hint.textContent="Stick / mouse to aim · A / Space to act · B / Backspace to exit";hint.style.opacity=".75";
  const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;canvas.style.cssText="width:100%;max-height:54vh;object-fit:contain;background:#16263d;touch-action:none;border-radius:8px";const c=canvas.getContext("2d");if(id==="wheel")paintWheel(canvas);
@@ -71,7 +73,7 @@ export function openArcade(g,id,station){
  const strike=(b,x,y,power)=>{const a=Math.atan2(y-b.y,x-b.x);b.vx=Math.cos(a)*power;b.vy=Math.sin(a)*power;};
  const collide=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy),rr=a.r+b.r;if(l>=rr||l<.001)return;const nx=dx/l,ny=dy/l,q=rr-l;a.x-=nx*q/2;a.y-=ny*q/2;b.x+=nx*q/2;b.y+=ny*q/2;const v=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(v>0){a.vx-=v*nx;a.vy-=v*ny;b.vx+=v*nx;b.vy+=v*ny;}};
  const bowlingScore=rolls=>{let total=0,i=0;for(let f=0;f<10&&i<rolls.length;f++){const a=rolls[i],b=rolls[i+1]??0;if(a===10){total+=10+b+(rolls[i+2]??0);i++;}else{total+=a+b+(a+b===10?(rolls[i+2]??0):0);i+=2;}}return total;};
- const finish=()=>{if(!s||finished)return;finished=true;const tickets=id==="wheel"?s.score:Math.max(1,Math.floor(s.score/divisor));const r=arcadeScore(g,id,s.score,tickets);info.textContent=(["hockey","foos"].includes(id)?"You "+s.score+" : "+s.opponentScore+" CPU · "+(s.score>s.opponentScore?"You win!":s.score===s.opponentScore?"Draw":"CPU wins"):"Score: "+s.score)+" · Best: "+r.best+" · Tickets: "+tickets+(r.pending?" · Collect waiting tickets at the prize counter.":"");start.disabled=false;hint.textContent="A / Space: play again (1 coin) · B / Backspace: exit";};
+ const finish=()=>{if(!s||finished)return;finished=true;const tickets=id==="pusher"?s.tickets:id==="wheel"?s.score:Math.max(1,Math.floor(s.score/divisor));if(id==="pusher"){s.done=true;claimPusherPrizes(g);}const r=arcadeScore(g,id,s.score,id==="pusher"?0:tickets);info.textContent=(["hockey","foos"].includes(id)?"You "+s.score+" : "+s.opponentScore+" CPU · "+(s.score>s.opponentScore?"You win!":s.score===s.opponentScore?"Draw":"CPU wins"):"Score: "+s.score)+" · Best: "+r.best+" · Tickets: "+tickets+(id==="pusher"?" · Plushies: "+s.plushWon:"")+(r.pending?" · Collect waiting tickets at the prize counter.":"");start.disabled=false;hint.textContent="A / Space: play again (1 coin) · B / Backspace: exit";};
  const init=()=>{if(s&&!finished)return;if(g.inventory.capacityFor(ARCADE_TICKET)<1){info.textContent="Free inventory space at the bank deposit chest first.";return;}if(!g.inventory.exchange([{id:"coin",quantity:1}],[])){info.textContent="You need one Village Coin.";return;}void g.saves?.save();
  finished=false;start.disabled=true;hint.textContent=id==="wheel"?"A / RT / Space: spin · B / Backspace: exit":id==="hockey"?"Left stick / mouse: move mallet · B / Backspace: exit":"Stick / mouse to aim · A / Space to act · B / Backspace to exit";s={score:0,opponentScore:0,time:0,shots:0,ball:ball(W/2,H-45),balls:[],cool:0,lives:3,frame:0,rolls:[],pins:[],player:{x:W/2,y:H-55,r:24},opponent:{x:W/2,y:65,r:24},blocks:[],dots:[],fish:[],power:0,dir:[1,0],cell:[1,1],step:0,coins:[],spin:0,stage:0};
  if(id==="wheel")s.angle=WHEEL_IDLE_ANGLE;
@@ -81,7 +83,7 @@ export function openArcade(g,id,station){
  if(id==="foos"){s.ball=ball(W/2,H/2,11);s.ball.vy=120;aim.x=W/2;aim.y=H-55;}
  if(id==="breakout"){s.ball=ball(W/2,H-90,8);s.ball.vx=160;s.ball.vy=-235;for(let y=0;y<5;y++)for(let x=0;x<10;x++)s.blocks.push({x:65+x*60,y:45+y*23,w:54,h:17});}
  if(id==="pacolotl"){for(let y=1;y<12;y++)for(let x=1;x<20;x++)if(!wall(x,y))s.dots.push({x,y,big:(x===1||x===19)&&(y===1||y===11)});s.fish=[[19,11],[19,1],[1,11]].map(([x,y])=>({x,y}));}
- if(id==="pusher")for(let i=0;i<36;i++)s.coins.push(ball(rnd(170,550),rnd(120,320),12));
+ if(id==="pusher"){s.machine=machineFor(g);g.scene.coinPusher=s.machine;s.tickets=0;s.plushWon=0;s.done=false;g.pusherRound=s;aim.x=W/2;hint.textContent="Left stick / mouse: aim · A / RT / Space: drop · B: exit";}
  if(id==="whack")for(let i=0;i<12;i++)s.blocks.push({x:120+(i%4)*160,y:120+Math.floor(i/4)*110,on:0});
  };
  function wall(x,y){return x<1||x>19||y<1||y>11||((x%4===0&&y%4!==2&&y!==1&&y!==11)||(y%4===0&&x%4!==2&&x!==1&&x!==19));}
@@ -90,7 +92,7 @@ export function openArcade(g,id,station){
  if(id==="lights"){const k=Math.floor(s.time*13)%24,d=Math.min(k,24-k);s.score+=d===0?100:d===1?30:10;s.shots++;s.cool=.45;if(s.shots>=5)finish();return;}
  if(id==="wheel"){startWheel(s,g.player.skills?.strength?.level??1);return;}
  if(id==="whack"){const b=s.blocks.find(b=>b.on>s.time&&dist(b,aim)<42);if(b){b.on=0;s.score+=10;}return;}
- if(id==="pusher"){if(s.shots>=10)return;s.shots++;s.coins.push(ball(clamp(aim.x,160,560),65,12));s.cool=.4;return;}
+ if(id==="pusher"){if(s.shots>=10)return;if(dropPusher(s.machine,aim.x/W*100)){s.shots++;s.cool=.55;}return;}
  if(id==="hockey")return;
  if(id==="foos"){if(dist(s.player,s.ball)<85)strike(s.ball,aim.x,H/2-150,500);s.cool=.2;return;}
  if(id==="pacolotl"||id==="breakout")return;
@@ -106,7 +108,7 @@ export function openArcade(g,id,station){
  if(id==="pacolotl"){if(s.time>180){finish();return;}s.power=Math.max(0,s.power-dt);s.step+=dt;if(s.step>.13){s.step=0;const [x,y]=s.cell,[dx,dy]=s.dir;if(!wall(x+dx,y+dy))s.cell=[x+dx,y+dy];const coin=s.dots.find(v=>v.x===s.cell[0]&&v.y===s.cell[1]);if(coin){s.dots.splice(s.dots.indexOf(coin),1);s.score+=coin.big?50:10;if(coin.big)s.power=7;}if(Math.floor(s.time*8)%2===0)for(const f of s.fish){const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:f.x+a,y:f.y+b})).filter(v=>!wall(v.x,v.y));opts.sort((a,b)=>(dist(a,{x:s.cell[0],y:s.cell[1]})-dist(b,{x:s.cell[0],y:s.cell[1]}))*(s.power?-1:1));if(opts.length)Object.assign(f,Math.random()<.2?opts[Math.floor(Math.random()*opts.length)]:opts[0]);}
  for(const f of s.fish)if(f.x===s.cell[0]&&f.y===s.cell[1]){if(s.power){s.score+=200;f.x=19;f.y=11;}else{s.lives--;s.cell=[1,1];if(!s.lives)finish();}}if(!s.dots.length)finish();}return;}
  if(id==="whack"){if(Math.random()<dt*2.8)s.blocks[Math.floor(Math.random()*12)].on=s.time+.9;if(s.time>30)finish();return;}
- if(id==="pusher"){const front=120+Math.sin(s.time*3)*42;for(const b of s.coins){if(b.y<front+12)b.y=front+12;b.x=clamp(b.x,150,570);}for(let i=0;i<s.coins.length;i++)for(let j=i+1;j<s.coins.length;j++)collide(s.coins[i],s.coins[j]);s.coins=s.coins.filter(b=>{if(b.y>350){s.score+=10;return false;}return true;});if(s.shots===10&&s.time>(s.endAt??=s.time+6))finish();return;}
+ if(id==="pusher"){if(s.shots===10&&s.time>(s.endAt??=s.time+7))finish();return;}
  if(id==="hockey"){tickHockey(s,aim,dt);if(s.score>=7||s.opponentScore>=7||s.time>=90)finish();return;}
  const b=s.ball;
  if(id==="foos"){const p=s.player,o=s.opponent,px=clamp(aim.x,55,W-55),py=id==="foos"?H-75:clamp(aim.y,H/2+15,H-25);p.vx=clamp((px-p.x)*12,-650,650);p.vy=clamp((py-p.y)*12,-650,650);p.x+=p.vx*dt;p.y+=p.vy*dt;o.vx=clamp((b.x-o.x)*5,-300,300);o.vy=id==="hockey"?clamp((clamp(b.y-30,45,H/2-30)-o.y)*3,-165,165):0;o.x=clamp(o.x+o.vx*dt,45,W-45);o.y+=o.vy*dt;
@@ -118,7 +120,7 @@ export function openArcade(g,id,station){
  const target={x:W/2,y:id==="skee"?100:125};if(b.y<target.y){const dx=Math.abs(b.x-target.x),points=id==="skee"?(dx<20?100:dx<43?50:dx<75?30:dx<110?10:0):(dx<35?20:0);s.score+=points;s.ball=ball(W/2,H-45);if(s.shots>=(id==="skee"?9:10))finish();}else if(b.x<0||b.x>W){s.ball=ball(W/2,H-45);if(s.shots>=(id==="skee"?9:10))finish();}
  }
  }
- function draw(){if(id==="wheel"){if(!finished)info.textContent=s?.wheelSpin?"Wheel spinning…":"1 Village Coin · Spin power "+Math.round(wheelSpeed(g.player.skills?.strength?.level??1)/22*100)+"% · A / Space to spin";return;}rect(0,0,W,H,"#14263e");if(!s){label(name,W/2,H/2,36,"#7ce3ee");return;}
+ function draw(){if(id==="pusher"){if(s&&!finished)info.textContent="Drops "+(10-s.shots)+" · Tickets "+s.tickets+" · Plushies "+s.plushWon+" · NPC bonus "+s.machine.bonus+(s.shots===10?" · Settling…":"");return;}if(id==="wheel"){if(!finished)info.textContent=s?.wheelSpin?"Wheel spinning…":"1 Village Coin · Spin power "+Math.round(wheelSpeed(g.player.skills?.strength?.level??1)/22*100)+"% · A / Space to spin";return;}rect(0,0,W,H,"#14263e");if(!s){label(name,W/2,H/2,36,"#7ce3ee");return;}
  if(id==="darts"){const cx=W/2,cy=H/2;circle(cx,cy,203,"#262425");const wedge=(r1,r2,a,b,col)=>{c.fillStyle=col;c.beginPath();c.arc(cx,cy,r2,a,b);c.arc(cx,cy,r1,b,a,true);c.closePath();c.fill();};for(let i=0;i<20;i++){const a=-Math.PI/2+(i-.5)*Math.PI/10,b=a+Math.PI/10;for(const [r1,r2,col] of [[17,175,i%2?"#e9d8ad":"#26282b"],[97,107,i%2?"#b63843":"#31856a"],[165,175,i%2?"#b63843":"#31856a"]])wedge(r1,r2,a,b,col);const angle=(a+b)/2;label(DART_NUMBERS[i],cx+190*Math.cos(angle),cy+190*Math.sin(angle)+5,16,"#f4e8d6");}circle(cx,cy,17,"#328d70");circle(cx,cy,7,"#bf3c48");for(const q of s.dots){line({x:q.x,y:q.y},{x:q.x+13,y:q.y-13},"#e5b358",3);circle(q.x,q.y,2,"#fff");}if(!finished){const q=dartAim(aim,s);c.strokeStyle="#f6d37e";c.lineWidth=2;c.beginPath();c.arc(q.x,q.y,9,0,Math.PI*2);c.stroke();line({x:q.x-13,y:q.y},{x:q.x+13,y:q.y},"#f6d37e");line({x:q.x,y:q.y-13},{x:q.x,y:q.y+13},"#f6d37e");}}
  else if(id==="pacolotl"){const a=32;for(let y=0;y<13;y++)for(let x=0;x<21;x++)if(wall(x,y))rect(24+x*a,12+y*a,a-2,a-2,"#245f8a");for(const q of s.dots)circle(40+q.x*a,28+q.y*a,q.big?9:3,"#ffdc72");for(const f of s.fish){circle(40+f.x*a,28+f.y*a,13,s.power?"#7fdbff":"#ff785e");label("><",40+f.x*a,33+f.y*a,13);}const [x,y]=s.cell;circle(40+x*a,28+y*a,12,"#f9a9c7");for(const z of [-1,1])for(let i=-1;i<=1;i++)line({x:40+x*a+z*8,y:28+y*a+i*4},{x:40+x*a+z*17,y:28+y*a+i*7},"#ef79a9",3);}
  else if(id==="lights"){const n=24;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,x=W/2+Math.cos(a)*155,y=H/2+Math.sin(a)*155;circle(x,y,17,i===Math.floor(s.time*13)%24?"#fff":i===0?"#ffcf55":["#4fa6da","#d46bc4","#6cd3a4"][i%3]);}label("JACKPOT",W/2,H/2,24);}
@@ -133,7 +135,7 @@ export function openArcade(g,id,station){
  if(!finished)info.textContent=["hockey","foos"].includes(id)?"You "+s.score+"  :  "+s.opponentScore+" CPU · First to 7 · "+Math.max(0,90-Math.floor(s.time))+"s":"Score "+s.score+" · "+(id==="darts"?"Darts "+s.shots+"/9":id==="bowling"?"Frame "+Math.min(10,s.frame+1):Math.floor(s.time)+"s");}
  function direction(dx,dy){if(id==="pacolotl"&&s){s.dir=[dx,dy];}else{aim.x=clamp(aim.x+dx*10,0,W);aim.y=clamp(aim.y+dy*10,0,H);}}
  const play={station,canvas,scene:g.scene,state:null,id};const screen=g.screen??document.getElementById("game-screen");const style=document.createElement("style");style.textContent="#game-screen.hockey-active .game-hud,#game-screen.hockey-active .game-bottom,#game-screen.hockey-active .rpg-map-rail,#game-screen.hockey-active #interaction-prompt,#game-screen.hockey-active #rpg-resume-camera,#game-screen.hockey-active .mobile-action-controls,#game-screen.hockey-active .rpg-touch-stick{display:none!important}";let closed=false;
- const close=()=>{if(closed)return;closed=true;cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);window.removeEventListener("pointermove",pointer,true);window.removeEventListener("pointerdown",click,true);if(g.arcadeRun===run)g.arcadeRun=null;delete g.player.arcadePlay;screen?.classList.remove("hockey-active");style.remove();g.clearKeys();d.remove();};
+ const close=()=>{if(closed)return;if(id==="pusher"&&s&&!finished)finish();if(id==="pusher")g.pusherRound=null;closed=true;cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);window.removeEventListener("pointermove",pointer,true);window.removeEventListener("pointerdown",click,true);if(g.arcadeRun===run)g.arcadeRun=null;delete g.player.arcadePlay;screen?.classList.remove("hockey-active");style.remove();g.clearKeys();d.remove();};
  const run={open:true,close,scene:g.scene};
  const keydown=e=>{if(closed)return;const k=e.key.length===1?e.key.toLowerCase():e.key;e.preventDefault();e.stopImmediatePropagation();if(["Backspace","Escape","BrowserBack","b"].includes(k)){if(!e.repeat)close();return;}keys.add(k);if(!e.repeat&&(k===" "||k==="Enter")){if(!s||finished){init();if(id==="wheel"&&!finished)shoot();}else shoot();}};
  const keyup=e=>{keys.delete(e.key.length===1?e.key.toLowerCase():e.key);e.stopImmediatePropagation();};
@@ -142,8 +144,8 @@ export function openArcade(g,id,station){
  const loop=now=>{if(closed)return;if(g.scene!==run.scene||!g.active||g.dying||g.sleeping||!g.renderer.view){close();return;}const dt=Math.min(.04,(now-(last||now))/1000);last=now;
  if(keys.has("ArrowLeft")||keys.has("a"))direction(-1,0);if(keys.has("ArrowRight")||keys.has("d"))direction(1,0);if(keys.has("ArrowUp")||keys.has("w"))direction(0,-1);if(keys.has("ArrowDown")||keys.has("s"))direction(0,1);
  const pad=Array.from(navigator.getGamepads?.()??[]).find(Boolean);if(pad){const back=!!pad.buttons[1]?.pressed;if(back&&!priorBack){close();return;}priorBack=back;const x=pad.axes[0]||0,y=pad.axes[1]||0;if(Math.abs(x)>.2||Math.abs(y)>.2){if(id==="pacolotl")direction(Math.abs(x)>Math.abs(y)?Math.sign(x):0,Math.abs(y)>=Math.abs(x)?Math.sign(y):0);else{aim.x=clamp(aim.x+x*dt*(id==="hockey"?650:480),0,W);aim.y=clamp(aim.y+y*dt*(id==="hockey"?650:480),id==="hockey"?H/2:0,H);}}const pressed=!!(pad.buttons[0]?.pressed||pad.buttons[7]?.pressed);if(pressed&&!prior){if(finished){init();if(id==="wheel"&&!finished)shoot();}else shoot();}prior=pressed;}
- tick(dt);draw();play.state=s;frame=requestAnimationFrame(loop);};
- g.clearKeys();g.desktopMouse?.release();g.workQueue?.cancel("");g.combat?.stop();g.player.moving=false;g.arcadeRun=run;g.player.arcadePlay=play;if(id==="hockey"||id==="wheel"){g.player.x=endX;g.player.y=endY;g.player.facing="up";g.renderer.yaw=0;screen?.classList.add("hockey-active");document.head.append(style);d.style.top="1%";}document.body.append(d);
+ tick(dt);draw();play.state=s;play.aimX=aim.x/W;frame=requestAnimationFrame(loop);};
+ g.clearKeys();g.desktopMouse?.release();g.workQueue?.cancel("");g.combat?.stop();g.player.moving=false;g.arcadeRun=run;g.player.arcadePlay=play;if(id==="hockey"||id==="wheel"||id==="pusher"){g.player.x=endX;g.player.y=endY;g.player.facing="up";g.renderer.yaw=0;screen?.classList.add("hockey-active");document.head.append(style);d.style.top="1%";}document.body.append(d);
  if(matchMedia("(pointer: coarse)").matches){const back=document.createElement("button");back.textContent="Exit";back.style.pointerEvents="auto";back.onclick=close;d.append(back);const action=document.createElement("button");action.textContent="Action";action.style.pointerEvents="auto";action.onclick=()=>finished?init():shoot();d.append(action);}
  init();if(id==="hockey")hint.textContent="Left stick / mouse: move mallet · B / Backspace: exit";draw();play.state=s;window.addEventListener("keydown",keydown,true);window.addEventListener("keyup",keyup,true);window.addEventListener("pointermove",pointer,true);window.addEventListener("pointerdown",click,true);frame=requestAnimationFrame(loop);
 }
