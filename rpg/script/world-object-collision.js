@@ -1,10 +1,14 @@
+import {arcadeStationLayout} from "./arcade-station-layout.js";
 // Match solid world props to the rendered footprint, in tile coordinates.
 export function objectFootprint(o){
  if(!o||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
  const type=o.type??"";
  if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop"].includes(type)||/cave/.test(type))return null;
  let w,d;
- if(/counter|city-bank/.test(type)){w=2.12;d=.98;}
+ if(type==="arcade-station"){const q=arcadeStationLayout(o.game);w=q.w;d=q.d;}
+ else if(type==="range-deposit"){w=.94;d=.68;}
+ else if(type==="arcade-prizes"){w=2.32;d=1.1;}
+ else if(/counter|city-bank/.test(type)){w=2.12;d=.98;}
  else if(type==="wardrobe"){w=.96;d=.96;}
  else if(type==="knight-academy"){w=3.5;d=2.6;}
  else if(type==="npc"){w=.625;d=.625;}
