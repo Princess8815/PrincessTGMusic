@@ -4,9 +4,9 @@ const W=HOCKEY_WIDTH,H=HOCKEY_HEIGHT,R=HOCKEY_RAIL,clamp=(v,a,b)=>Math.max(a,Mat
 const puck=()=>({x:W/2,y:H/2,r:12,vx:0,vy:0});
 export function resetHockey(s,aim){
  s.player={x:W/2,y:H-82,r:27,vx:0,vy:0};s.opponent={x:W/2,y:82,r:27,vx:0,vy:0};
- aim.x=s.player.x;aim.y=s.player.y;s.ball=puck();s.serve=.65;s.serveDirection=1;s.stall=0;s.hockeyCarry=0;
+ aim.x=s.player.x;aim.y=s.player.y;s.ball=puck();s.serve=.65;s.serveDirection=1;s.stall=0;s.cornerTime=0;s.hockeyCarry=0;
 }
-function serve(s,direction){s.ball=puck();s.serve=.65;s.serveDirection=direction;s.stall=0;}
+function serve(s,direction){s.ball=puck();s.serve=.65;s.serveDirection=direction;s.stall=0;s.cornerTime=0;}
 function moveMallet(m,x,y,speed,dt,lower){
  const minY=lower?H/2+m.r:R+m.r,maxY=lower?H-R-m.r:H/2-m.r;
  x=clamp(x,R+m.r,W-R-m.r);y=clamp(y,minY,maxY);
@@ -44,6 +44,8 @@ function step(s,aim,dt){
  const damp=Math.exp(-.055*dt);b.vx*=damp;b.vy*=damp;
  const moved=Math.hypot(b.x-ox,b.y-oy);s.stall=moved<28*dt||speed<35?s.stall+dt:Math.max(0,s.stall-dt*2);
  // Release a pinned or motionless puck without giving either side a point.
- if(s.stall>1.15){serve(s,b.y<H/2?1:-1);}
+ const nearSide=Math.min(b.x,W-b.x)<R+b.r+20,nearEnd=Math.min(b.y,H-b.y)<R+b.r+20;
+ s.cornerTime=nearSide&&nearEnd?(s.cornerTime??0)+dt:0;
+ if(s.stall>1.15||s.cornerTime>.8){serve(s,b.y<H/2?1:-1);}
 }
 export function tickHockey(s,aim,dt){s.hockeyCarry+=Math.min(.10,Math.max(0,dt));while(s.hockeyCarry>=1/240&&s.score<7&&s.opponentScore<7){step(s,aim,1/240);s.hockeyCarry-=1/240;}}
