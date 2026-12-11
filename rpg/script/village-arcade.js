@@ -1,4 +1,4 @@
-import {isScreenGame,drawScreenGame} from "./arcade-attract.js";
+import {isScreenGame,drawScreenGame,initClam,hitClam,tickClam} from "./arcade-attract.js";
 import {ARCADE_PACKS,EXTRA_PRIZES,registerRangePrizes,packContents} from "./arcade-range-prizes.js";
 import {machineFor,buyPusherDrop,registerPusherPrizes,claimPusherPrizes} from "./coin-pusher.js";
 import {paintWheel,startWheel,tickWheel,WHEEL_IDLE_ANGLE,wheelSpeed} from "./ticket-wheel.js";
@@ -87,14 +87,14 @@ export function openArcade(g,id,station){
  if(id==="breakout"){s.ball=ball(W/2,H-90,8);s.ball.vx=160;s.ball.vy=-235;for(let y=0;y<5;y++)for(let x=0;x<10;x++)s.blocks.push({x:65+x*60,y:45+y*23,w:54,h:17});}
  if(id==="pacolotl"){for(let y=1;y<12;y++)for(let x=1;x<20;x++)if(!wall(x,y))s.dots.push({x,y,big:(x===1||x===19)&&(y===1||y===11)});s.fish=[[19,11],[19,1],[1,11]].map(([x,y])=>({x,y}));}
  if(id==="pusher"){s.machine=machineFor(g);g.scene.coinPusher=s.machine;s.tickets=0;s.plushWon=0;s.done=false;g.pusherRound=s;aim.x=W/2;hint.textContent="Left stick / mouse: aim · Hold A / RT / Space: drop (1 coin each) · B: exit";}
- if(id==="whack")for(let i=0;i<12;i++)s.blocks.push({x:120+(i%4)*160,y:120+Math.floor(i/4)*110,on:0});
+ if(id==="whack"){initClam(s);aim.x=W/2;aim.y=H/2;hint.textContent="Move crosshair: left stick / mouse · A / RT / Space: pop · B: exit";}
  };
  function wall(x,y){return x<1||x>19||y<1||y>11||((x%4===0&&y%4!==2&&y!==1&&y!==11)||(y%4===0&&x%4!==2&&x!==1&&x!==19));}
  function shoot(){if(!s||finished||s.cool>0)return;
  if(id==="darts"){const q=dartAim(aim,s);s.score+=dartValue(q.x,q.y);s.shots++;s.dots.push(q);s.cool=.35;if(s.shots===9)finish();return;}
  if(id==="lights"){const k=Math.floor(s.time*13)%24,d=Math.min(k,24-k);s.score+=d===0?100:d===1?30:10;s.shots++;s.cool=.45;if(s.shots>=5)finish();return;}
  if(id==="wheel"){startWheel(s,g.player.skills?.strength?.level??1);return;}
- if(id==="whack"){const b=s.blocks.find(b=>b.on>s.time&&dist(b,aim)<42);if(b){b.on=0;s.score+=10;}return;}
+ if(id==="whack"){hitClam(s,aim);return;}
  if(id==="pusher"){if(buyPusherDrop(g,s.machine,aim.x/W*100)){s.shots++;s.cool=.10;void g.saves?.save();}else{s.cool=.35;if(g.inventory.count("coin")<1)g.notify("You need a Village Coin for each drop.");}return;}
  if(id==="hockey")return;
  if(id==="foos"){if(dist(s.player,s.ball)<85)strike(s.ball,aim.x,H/2-150,500);s.cool=.2;return;}
@@ -110,7 +110,7 @@ export function openArcade(g,id,station){
  if(id==="lights"){if(s.time>45)finish();return;}
  if(id==="pacolotl"){if(s.time>180){finish();return;}s.power=Math.max(0,s.power-dt);s.step+=dt;if(s.step>.13){s.step=0;const [x,y]=s.cell,[dx,dy]=s.dir;if(!wall(x+dx,y+dy))s.cell=[x+dx,y+dy];const coin=s.dots.find(v=>v.x===s.cell[0]&&v.y===s.cell[1]);if(coin){s.dots.splice(s.dots.indexOf(coin),1);s.score+=coin.big?50:10;if(coin.big)s.power=7;}if(Math.floor(s.time*8)%2===0)for(const f of s.fish){const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:f.x+a,y:f.y+b})).filter(v=>!wall(v.x,v.y));opts.sort((a,b)=>(dist(a,{x:s.cell[0],y:s.cell[1]})-dist(b,{x:s.cell[0],y:s.cell[1]}))*(s.power?-1:1));if(opts.length)Object.assign(f,Math.random()<.2?opts[Math.floor(Math.random()*opts.length)]:opts[0]);}
  for(const f of s.fish)if(f.x===s.cell[0]&&f.y===s.cell[1]){if(s.power){s.score+=200;f.x=19;f.y=11;}else{s.lives--;s.cell=[1,1];if(!s.lives)finish();}}if(!s.dots.length)finish();}return;}
- if(id==="whack"){if(Math.random()<dt*2.8)s.blocks[Math.floor(Math.random()*12)].on=s.time+.9;if(s.time>30)finish();return;}
+ if(id==="whack"){if(tickClam(s))finish();return;}
  if(id==="pusher")return;
  if(id==="hockey"){tickHockey(s,aim,dt);if(s.score>=7||s.opponentScore>=7||s.time>=90)finish();return;}
  const b=s.ball;
@@ -125,14 +125,14 @@ export function openArcade(g,id,station){
  }
  function draw(){if(id==="pusher"){if(s&&!finished)info.textContent="Coins dropped "+s.shots+" · Village Coins "+g.inventory.count("coin")+" · Tickets "+s.tickets+" · Plushies "+s.plushWon+" · NPC bonus "+s.machine.bonus;return;}if(id==="wheel"){if(!finished)info.textContent=s?.wheelSpin?"Wheel spinning…":"1 Village Coin · Spin power "+Math.round(wheelSpeed(g.player.skills?.strength?.level??1)/22*100)+"% · A / Space to spin";return;}rect(0,0,W,H,"#14263e");if(!s){label(name,W/2,H/2,36,"#7ce3ee");return;}
  if(id==="darts"){const cx=W/2,cy=H/2;circle(cx,cy,203,"#262425");const wedge=(r1,r2,a,b,col)=>{c.fillStyle=col;c.beginPath();c.arc(cx,cy,r2,a,b);c.arc(cx,cy,r1,b,a,true);c.closePath();c.fill();};for(let i=0;i<20;i++){const a=-Math.PI/2+(i-.5)*Math.PI/10,b=a+Math.PI/10;for(const [r1,r2,col] of [[17,175,i%2?"#e9d8ad":"#26282b"],[97,107,i%2?"#b63843":"#31856a"],[165,175,i%2?"#b63843":"#31856a"]])wedge(r1,r2,a,b,col);const angle=(a+b)/2;label(DART_NUMBERS[i],cx+190*Math.cos(angle),cy+190*Math.sin(angle)+5,16,"#f4e8d6");}circle(cx,cy,17,"#328d70");circle(cx,cy,7,"#bf3c48");for(const q of s.dots){line({x:q.x,y:q.y},{x:q.x+13,y:q.y-13},"#e5b358",3);circle(q.x,q.y,2,"#fff");}if(!finished){const q=dartAim(aim,s);c.strokeStyle="#f6d37e";c.lineWidth=2;c.beginPath();c.arc(q.x,q.y,9,0,Math.PI*2);c.stroke();line({x:q.x-13,y:q.y},{x:q.x+13,y:q.y},"#f6d37e");line({x:q.x,y:q.y-13},{x:q.x,y:q.y+13},"#f6d37e");}}
- else if(isScreenGame(id))drawScreenGame(c,id,s);
+ else if(isScreenGame(id))drawScreenGame(c,id,s,id==="whack"?aim:null,finished);
  else if(id==="pusher"){rect(135,40,450,320,"#35465a");rect(150,45,420,75+Math.sin(s.time*3)*42,"#7fb4c5");rect(135,350,450,12,"#ffcc67");for(const b of s.coins){circle(b.x,b.y,b.r,"#edb949");circle(b.x,b.y,8,"#ffdd85");}}
  else if(id==="skee"||id==="hoops"){rect(170,40,380,380,"#8b644d");if(id==="skee")for(const [r,col] of [[115,"#6fafe0"],[78,"#5f79a3"],[44,"#e6a568"],[20,"#efcf62"]])circle(W/2,100,r,col);else{rect(W/2-100,65,200,65,"#eee");rect(W/2-45,105,90,9,"#f58b50");}circle(s.ball.x,s.ball.y,12,"#f6b45d");line(s.ball,aim,"#f5e8a3");}
  else if(id==="bowling"){rect(195,25,330,390,"#bc9368");for(let i=0;i<8;i++)rect(200+i*40,25,2,390,"#a8835f");for(const p of s.pins)if(!p.hit)circle(p.x,p.y,10,"#fff");circle(s.ball.x,s.ball.y,13,"#6054ba");label("Frame "+(s.frame+1),610,75,18);}
  else if(id==="pool"){rect(20,20,W-40,H-40,"#976742");rect(35,35,W-70,H-70,"#247c69");for(const x of [45,W/2,W-45])for(const y of [45,H-45])circle(x,y,18,"#101b22");for(const [i,b] of s.balls.entries())circle(b.x,b.y,b.r,["#edbd46","#e85c68","#6fa6f0","#c47ce1"][i%4]);circle(s.ball.x,s.ball.y,11,"#fff");line(s.ball,aim,"#cceacb");}
  else if(id==="hockey"){const r=HOCKEY_RAIL;rect(0,0,W,H,"#314254");rect(r,r,W-2*r,H-2*r,"#d8eff4");for(let x=r+9;x<W-r;x+=15)for(let y=r+9;y<H-r;y+=15)circle(x,y,1,"#a7c6d0");line({x:r,y:H/2},{x:W-r,y:H/2},"#427ba2",3);c.strokeStyle="#427ba2";c.lineWidth=3;for(const [y,rad] of [[H/2,52],[r,82],[H-r,82]]){c.beginPath();c.arc(W/2,y,rad,0,Math.PI*2);c.stroke();}rect((W-HOCKEY_GOAL)/2,0,HOCKEY_GOAL,r,"#b14f60");rect((W-HOCKEY_GOAL)/2,H-r,HOCKEY_GOAL,r,"#2879b4");label("CPU",W/2,44,16,"#52738a");label("YOU",W/2,H-30,16,"#52738a");}
  else if(id==="foos"){rect(20,20,W-40,H-40,id==="foos"?"#247b60":"#c9e9ee");line({x:20,y:H/2},{x:W-20,y:H/2},"#b37ec5",4);rect(W/2-95,12,190,10,"#e65c70");rect(W/2-95,H-22,190,10,"#57a9e8");if(id==="foos")for(let j=0;j<4;j++){const y=75+j*97;line({x:20,y},{x:W-20,y},"#8db3b0",3);for(let i=-2;i<=2;i++)circle(clamp((j%2?s.player.x:s.opponent.x)+i*95,30,W-30),y,10,j%2?"#57a9e8":"#e65c70");}if(id==="foos"){circle(s.player.x,s.player.y,24,"#388bd5");circle(s.opponent.x,s.opponent.y,24,"#eb526d");circle(s.ball.x,s.ball.y,11,"#263241");}else{c.strokeStyle="#4083aa";c.lineWidth=3;c.beginPath();c.arc(W/2,H/2,52,0,Math.PI*2);c.stroke();for(const y of [20,H-20]){c.beginPath();c.arc(W/2,y,78,0,Math.PI*2);c.stroke();}}}
- if(!finished)info.textContent=["hockey","foos"].includes(id)?"You "+s.score+"  :  "+s.opponentScore+" CPU · First to 7 · "+Math.max(0,90-Math.floor(s.time))+"s":"Score "+s.score+" · "+(id==="darts"?"Darts "+s.shots+"/9":id==="bowling"?"Frame "+Math.min(10,s.frame+1):Math.floor(s.time)+"s");}
+ if(!finished)info.textContent=["hockey","foos"].includes(id)?"You "+s.score+"  :  "+s.opponentScore+" CPU · First to 7 · "+Math.max(0,90-Math.floor(s.time))+"s":"Score "+s.score+" · "+(id==="whack"?Math.max(0,Math.ceil(30-s.time))+"s remaining":id==="darts"?"Darts "+s.shots+"/9":id==="bowling"?"Frame "+Math.min(10,s.frame+1):Math.floor(s.time)+"s");}
  function direction(dx,dy){if(id==="pacolotl"&&s){s.dir=[dx,dy];}else{aim.x=clamp(aim.x+dx*10,0,W);aim.y=clamp(aim.y+dy*10,0,H);}}
  const play={station,canvas,scene:g.scene,state:null,id};const screen=g.screen??document.getElementById("game-screen");const style=document.createElement("style");style.textContent="#game-screen.hockey-active .game-hud,#game-screen.hockey-active .game-bottom,#game-screen.hockey-active .rpg-map-rail,#game-screen.hockey-active #interaction-prompt,#game-screen.hockey-active #rpg-resume-camera,#game-screen.hockey-active .mobile-action-controls,#game-screen.hockey-active .rpg-touch-stick{display:none!important}";let closed=false;
  const close=()=>{if(closed)return;if(id==="pusher"&&s&&!finished)finish();if(id==="pusher")g.pusherRound=null;closed=true;cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);window.removeEventListener("pointermove",pointer,true);window.removeEventListener("pointerdown",click,true);if(g.arcadeRun===run)g.arcadeRun=null;delete g.player.arcadePlay;screen?.classList.remove("hockey-active");style.remove();g.clearKeys();d.remove();};
