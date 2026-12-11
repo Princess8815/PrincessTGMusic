@@ -45,16 +45,17 @@ export function equipFromInventory(equipment,inventory,index,skills){
  const entry=inventory.slots[index],item=entry&&equipment.items[entry.id],slot=item?.equipmentSlot;
  if(!inventory.isUnlocked(index)||!slot||!equipment.accepts(slot,entry.id,1))return {ok:false,reason:"Select an equippable item."};
  const denied=equipRestriction(item,skills);if(denied)return {ok:false,reason:denied};
- if(slot==="offhand"&&isTwoHanded(equipment.item("sword")))return {ok:false,reason:"Unequip the two-handed weapon first."};
+ const displacedWeapon=slot==="offhand"&&isTwoHanded(equipment.item("sword"))?equipment.get("sword"):null;
  const offhand=slot==="sword"&&isTwoHanded(item)?equipment.get("offhand"):null;
  const previous=equipment.get(slot);
  const sameAmmo=isStackedEquipment(slot)&&previous?.id===entry.id;
  const amount=isStackedEquipment(slot)?Math.min(entry.quantity,(item.maxStack??99)-(sameAmmo?previous.quantity:0)):1;
  if(amount<1)return {ok:false,reason:"Equipment stack is full."};
- if(!inventory.exchangeSlot(index,amount,[...(previous&&!sameAmmo?[previous]:[]),...(offhand?[offhand]:[])]))return {ok:false,reason:"Inventory full",code:"inventory-full"};
+ if(!inventory.exchangeSlot(index,amount,[...(previous&&!sameAmmo?[previous]:[]),...(offhand?[offhand]:[]),...(displacedWeapon?[displacedWeapon]:[])]))return {ok:false,reason:"Inventory full",code:"inventory-full"};
  if(offhand)equipment.slots.offhand=null;
+ if(displacedWeapon)equipment.slots.sword=null;
  equipment.slots[slot]={id:entry.id,quantity:amount+(sameAmmo?previous.quantity:0)};
- return {ok:true,slot,name:item.name,removedOffhand:offhand?equipment.items[offhand.id]?.name:null};
+ return {ok:true,slot,name:item.name,removedOffhand:offhand?equipment.items[offhand.id]?.name:null,removedWeapon:displacedWeapon?equipment.items[displacedWeapon.id]?.name:null};
 }
 export function unequipToInventory(equipment,inventory,slot){
  const entry=equipment.get(slot);if(!entry)return {ok:false,reason:"Select equipped gear first."};
