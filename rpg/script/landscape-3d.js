@@ -233,7 +233,10 @@ export function fillEastFieldsValley(world,x,z,ground,base=(a,b)=>baseGroundHeig
 // camera/player can no longer occupy a different height than the mesh.
 export const GROUND_SUBDIVISIONS=4;
 const groundCache=new WeakMap();
+// Raised tiled lobby, two shallow steps down to the bowling approach. Arcade floor stays at zero.
+export function arcadeLobbyHeight(world,x,z){if(!world.arcade||z<21||z>=28)return 0;return z<26?.36:z<27?.24:.12;}
 export function groundHeight(world,x,z,ignoreExcavation=false){
+ if(world.arcade)return arcadeLobbyHeight(world,x,z);
  const excavation=ignoreExcavation?null:floorHeight(world,x,z);if(excavation!==null)return excavation;
  let q=groundCache.get(world);
  if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles||q.revision!==world.terrainRevision||q.assetRevision!==world.assetRevision){
