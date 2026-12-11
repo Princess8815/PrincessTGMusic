@@ -7,11 +7,9 @@ export const laneX=i=>hallX(HALL.first+i*HALL.spacing);
 export function hallObjects(){
  const objects=[{id:"bowling-hall",type:"bowling-hall",x:15,y:36,label:"Starlight Lanes"},
  {id:"bowling-cashier",type:"bowling-cashier",x:5,y:49,label:"Bowling Cashier"},
- {id:"bowling-bar",type:"bowling-bar",x:10,y:49,label:"Snack Bar"},
- {id:"bowling-cashier-npc",type:"npc",name:"Penny",x:5,y:48,skin:"#eac4a9",gills:"#cc8f78",facing:"down"},
- {id:"bowling-bar-npc",type:"npc",name:"Fizz",x:10,y:48,skin:"#a2d8c9",gills:"#6499ba",facing:"down"}];
+ {id:"bowling-cashier-npc",type:"npc",name:"Penny",x:5,y:47.8,homeX:5,homeY:47.8,skin:"#eac4a9",gills:"#cc8f78",facing:"down"}];
  for(let i=0;i<HALL.count;i++){const x=HALL.first+i*HALL.spacing;objects.push({id:"bowling-rack-"+i,type:"bowling-rack",lane:i,label:"Lane "+(i+1)+" Ball Return",x:x+.65-.5,y:45.1});if([1,3,7,9,11].includes(i))objects.push({id:"bowler-"+i,type:"npc",name:["","Bubbles","","Coral","","","","Finley","","Pebble","","Splash"][i],x:x-.5,y:44.2,homeX:x-.5,homeY:44.2,skin:["#f2b0ce","#a6d7f3","#c8dfa7"][i%3],gills:"#d088ae",facing:"up"});}
- for(let i=0;i<6;i++)objects.push({id:"bowling-seat-"+i,type:"bowling-seat",x:3.5+i*4.6,y:47,label:"Bowling Seating"});
+ for(let i=0;i<5;i++)objects.push({id:"bowling-seat-"+i,type:"bowling-seat",x:12.5+i*4.0,y:49,label:"Bowling Table"});
  return objects.map(o=>({...o,x:hallX(o.x+.5)-.5,y:hallZ(o.y+.5)-.5,...(o.homeX!=null?{homeX:hallX(o.homeX+.5)-.5,homeY:hallZ(o.homeY+.5)-.5}:{}),...(o.facing?{facing:o.facing==="up"?"down":"up"}:{})}));
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
