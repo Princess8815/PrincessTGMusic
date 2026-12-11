@@ -811,6 +811,7 @@ export class ThreeWorld{
  const key="light-chase-display:"+o.id;let material=this.signMaterials.get(key);
  if(!material){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;lightDisplay(canvas,null);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
  const panel=new T.Mesh(this.signGeometry,material);panel.rotation.x=-Math.PI/2;panel.position.set(0,1.222,.015);panel.scale.set(.78,.38,1);root.add(panel);
+ const frontPanel=new T.Mesh(this.signGeometry,material);frontPanel.position.set(0,1.14,.232);frontPanel.scale.set(.77,.13,1);root.add(frontPanel);
  // Decorative curved neon rails within the dome, kept clear of the scoring track.
  for(const [j,col] of [0x5affbb,0xff78c8,0x6cd9ff].entries()){
   const a=(j+.5)*Math.PI*2/3,cx=.36*Math.sin(a),cz=-.36*Math.cos(a);
@@ -826,7 +827,7 @@ export class ThreeWorld{
  }
  updateLightMachines(play,time){
  for(const m of this.lightMachines??[]){
-  const active=play?.id==="lights"&&play.station===m.station,s=active?play.state:null,finished=!!(active&&play.finished);
+  const active=play?.id==="lights"&&(play.station===m.station||(play.station?.id!=null&&play.station.id===m.station.id)),s=active?play.state:null,finished=!!(active&&play.finished);
   const index=s?currentLight(s):lightIndex(time);
   if(m.last!==index){if(m.last>=0)m.lamps[m.last].material=m.off[m.last];m.lamps[index].material=m.on[index];m.last=index;}
   if(s)s.lightShown=index;
