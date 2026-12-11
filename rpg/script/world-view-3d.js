@@ -580,7 +580,8 @@ export class ThreeWorld{
  buildBowlingCenter(w){
  const z=hallZ(HALL.foul),y=this.height(w,16,HALL.foul),frame={r:2,toWorld:(x,z)=>[hallX(x),hallZ(z)]};
  const shape=(kind,col,x,y,z,a,b,d)=>this.add(kind,col,hallX(x),y,hallZ(z),a,b,d),add=(col,x,h,d,a,b,e)=>shape("box",col,x,y+h,d,a,b,e),sign=(label,x,y,z,a,b)=>this.shopSign(label,x,y,z,a,b,false,frame);
- this.shopSign("STARLIGHT LANES · BOWLING",17,y+2.16,20.9,4.6,.38,false,{r:2,toWorld:(x,z)=>[x,z]});
+ this.shopSign("STARLIGHT LANES · BOWLING",17,y+2.16,20.9,4.6,.38,false,{r:2,toWorld:(x,z)=>[34-x,41.8-z]});
+ for(const [x,wd] of [[17,9.8],[3.5,2.8],[30.5,2.8]]){this.add("box",0x74566a,x,y+.019,20.5,wd,.026,2.8);for(const side of [-1,1])this.add("box",0xd6b375,x+side*(wd/2-.12),y+.036,20.5,.06,.009,2.8);}
  // Continuous maple approach, recessed gutters, spectator promenade and service aisle.
  add(0xc4a274,16.1,.028,45.0,28.8,.055,3.0);
  add(0x493f45,16.1,.022,47.0,29.0,.043,1.0);
@@ -667,7 +668,7 @@ export class ThreeWorld{
   const arcade=p.arcadePlay?.scene===w?p.arcadePlay:null;const cinematic=p.bossCinematic;if(cinematic)mode="third";if(arcade)mode="top";const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=p.climbY??p.swimY??(walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0));
   if(observeFrame(this.frameStats,time,quality)||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";}const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
   const bowlingActive=arcade?.id==="bowling";if(this.lastBowlingActive!==bowlingActive){this.lastBowlingActive=bowlingActive;this.lastWorld=null;}
-  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
+  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=w.arcade?Math.max(24,this.mobile?24:32):flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
   this.updateHingedDoors(p,time);
   this.terrain(w,Math.floor(px),Math.floor(pz),w.id==="outside"&&!flying?Math.max(r,this.mobile?24:28):r,this.cachedTerrainStamp,flying);
