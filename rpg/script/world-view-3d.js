@@ -1,3 +1,5 @@
+import {isLoungeGame,POOL,DART_Y,DART_Z} from "./lounge-games.js";
+import {buildLoungeMachine,updateLoungeSurface} from "./lounge-3d.js";
 import {isBallCabinet,SKEE_RINGS,SKEE_CUPS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE,SKEE_R,SKEE_ROOF,hoopSeconds} from "./arcade-ball-cabinets.js";
 import {LIGHT_COUNT,lightIndex,currentLight,lightDisplay} from "./light-chase.js";
 import {isScreenGame,drawAttractScreen} from "./arcade-attract.js";
@@ -323,6 +325,7 @@ export class ThreeWorld{
    else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
     const layout=arcadeStationLayout(g);
     if(g==="bowling"){this.buildArcadeLanes(o,y,p.arcadePlay?.id==="bowling");continue;}
+    if(isLoungeGame(g)){buildLoungeMachine(this,o,x,y,z);continue;}
     if(isBallCabinet(g)){this.buildBallMachine(o,x,y,z);continue;}
     if(g==="lights"){this.buildLightMachine(o,x,y,z);continue;}
     if(g==="pusher"){
@@ -712,7 +715,7 @@ export class ThreeWorld{
  for(let i=0;i<3;i++){add("cylinder",0xbcc4c7,x+1.0+i*.31,1.12,z,.08,.32,.08);add("box",0x34434b,x+1.0+i*.31,1.29,z+.09,.13,.065,.22);}
  this.shopSign("STARLIGHT LOUNGE",x,y+1.93,1.72,4.5,.34,false);
  for(const t of w.objects.filter(o=>o.type==="bowling-seat"))this.loungeTable(t.x+.5,this.height(w,t.x+.5,t.y+.5),t.y+.5);
- for(const [a,b] of [[4,4],[4,10],[9,11],[13,9],[17,3]]){add("box",0x7a6251,a,2.60,b,1.1,.13,.66);add("box",0xffd69b,a,2.51,b,.96,.06,.53);}
+ for(const [a,b] of [[4,4],[4,10],[9,11]]){add("box",0x7a6251,a,2.60,b,1.1,.13,.66);add("box",0xffd69b,a,2.51,b,.96,.06,.53);}
  // Cue rack by the pool table.
  add("box",0x4f372e,18.5,.9,9.5,.12,1.55,1.35);for(let j=0;j<6;j++)add("cylinder",0xc29b6c,18.36,.92,8.95+j*.22,.045,1.35,.045);
  }
@@ -959,6 +962,7 @@ export class ThreeWorld{
  clearArcadeSurface(){if(!this.arcadeSurface)return;const {mesh,texture,pieces}=this.arcadeSurface;pieces?.removeFromParent();mesh?.removeFromParent();mesh?.geometry.dispose();mesh?.material.dispose();texture?.dispose();this.arcadeSurface=null;}
  updateArcadeSurface(play,w,camera){
   if(!play){this.clearArcadeSurface();return;}
+  if(isLoungeGame(play.id)){updateLoungeSurface(this,play,w,camera);return;}
   if(play.id==="bowling"){this.updateBowlingWorld(play,w,camera);return;}
   if(isBallCabinet(play.id)){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),skee=play.id==="skee",mesh=new T.Mesh(new T.PlaneGeometry(skee?1.45:1.28,skee?1.04/Math.cos(SKEE_TILT):.90),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+(skee?skeeHeight(-1.13)+.04:HOOP.y),z+(skee?-1.13:HOOP.z));if(skee)mesh.rotation.x+=SKEE_TILT;this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
   if(play.id==="lights"){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),mesh=new T.Mesh(new T.PlaneGeometry(2.42,2.42),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+.80,z);this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
@@ -1009,6 +1013,7 @@ export class ThreeWorld{
    this.hand.visible=false;
   }
   if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
+  else if(isLoungeGame(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),pool=arcade.id==="pool",span=pool?Math.max(.94,1.52/aspect):Math.max(.69,.69/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=pool?[x,y+2.35,z+.001]:[x,y+DART_Y,z+1.85];pose.target=pool?[x,y+POOL.y,z]:[x,y+DART_Y,z+DART_Z];this.hand.visible=false;}
   else if(isBallCabinet(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),skee=arcade.id==="skee";
    // Player-end perspective, not a nearly vertical overhead map. Fit both the near ball and far marquee.
    camera.aspect=aspect;pose.position=[x,y+(skee?2.12:2.35),z+3.45];pose.target=[x,y+(skee?.83:1.05),z-.08];
