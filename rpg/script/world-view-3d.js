@@ -321,7 +321,24 @@ export class ThreeWorld{
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);if(o.opened&&o.style===2)this.add("cylinder",0x241b14,x,y+.683,z,.44,.024,.44);}
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}
    else if(o.type==="range-deposit"){this.add("box",0x603d29,x,y+.30,z,.94,.55,.68);for(let i=0;i<5;i++)this.add("box",0x986038,x,y+.14+i*.105,z+.35,.91,.087,.035);for(let i=-2;i<=2;i++){const a=i/2*Math.PI/3;this.add("box",0x9b6639,x,y+.57+Math.cos(a)*.18,z+Math.sin(a)*.33,.96,.12,.25,0,0,-a);}for(const dx of [-.34,.34]){this.add("box",0xcfa251,x+dx,y+.32,z+.36,.095,.55,.04);this.add("box",0xcfa251,x+dx,y+.78,z,.095,.065,.65);}this.add("box",0xefd178,x,y+.48,z+.39,.18,.18,.06);this.add("box",0x382a26,x,y+.48,z+.425,.05,.08,.025);this.shopSign("Bank Deposit",x,y+1.18,z,.98,.25,true);}
-   else if(o.type==="arcade-prizes"){this.add("box",0x754a72,x,y+.52,z,2.2,1,1.0);this.add("box",0xf0ca70,x,y+1.03,z,2.32,.10,1.1);for(let i=0;i<4;i++){this.add("ball",[0xffa1c7,0x7acadd,0xf1d46e,0xa99be5][i],x+(i-1.5)*.45,y+1.26,z,.30,.38,.31);}this.shopSign("Prize Counter",x,y+1.85,z,2.1,.36,true);}
+   else if(o.type==="arcade-prizes"){
+    const b=(col,dx,dy,dz,w,h,d)=>this.add("box",col,x+dx,y+dy,z+dz,w,h,d);
+    b(0x26324c,0,.45,.22,2.2,.9,.66);b(0xf3c76b,0,.93,.22,2.28,.09,.76);
+    b(0x52c9e5,0,.57,.56,2.04,.07,.025);b(0xf28eb7,0,.23,.56,2.04,.06,.025);
+    b(0x34304e,0,1.24,-.39,2.18,2.48,.16);
+    for(const side of [-1,1])b(0x775d9c,side*1.05,1.25,-.24,.10,2.5,.42);
+    for(let row=0;row<3;row++){
+     const sy=1.07+row*.43;b(0xf1c975,0,sy,-.20,2.05,.055,.39);
+     for(let i=0;i<5;i++){const dx=(i-2)*.39,col=[0xffa1c7,0x7acadd,0xf1d46e,0xa99be5,0x9cdb9e][(i+row)%5];
+      if(row===2){this.add("ball",col,x+dx,y+sy+.15,z-.19,.22,.25,.20);for(const side of [-1,1])for(let j=0;j<3;j++)this.add("ball",col,x+dx+side*(.12+j*.025),y+sy+.17+j*.035,z-.19,.07,.07,.055);this.add("ball",0x24263c,x+dx-.045,y+sy+.18,z-.09,.025,.025,.025);this.add("ball",0x24263c,x+dx+.045,y+sy+.18,z-.09,.025,.025,.025);}
+      else{b(col,dx,sy+.12,-.19,.25,.23,.20);b(0xffefce,dx,sy+.12,-.085,.065,.23,.012);b(0xffefce,dx,sy+.14,-.085,.25,.045,.012);}
+      b(0xfff2cb,dx,sy+.035,.005,.16,.05,.018);
+     }
+    }
+    b(0x273653,0,2.38,-.19,2.28,.34,.44);this.shopSign("PRIZE REDEMPTION",x,y+2.38,z+.04,2.12,.23,false);
+    this.shopSign("TICKETS  •  PRIZES",x,y+.40,z+.57,1.84,.20,false);
+    b(0x202a3a,.74,1.01,.22,.29,.13,.24);b(0x8ddbbd,.74,1.085,.22,.23,.018,.17);
+   }
    else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
     const layout=arcadeStationLayout(g);
     if(g==="bowling"){this.buildArcadeLanes(o,y,p.arcadePlay?.id==="bowling");continue;}
@@ -389,7 +406,18 @@ export class ThreeWorld{
      if(h>.2)for(const i of [-1,1])for(const j of [-1,1])box(0x34334c,i*a*.39,base/2,j*b*.38,.15,base,.15);
      box(0x574b73,0,h-.10,0,a,.20,b);box(g==="pool"||g==="foos"?0x36886f:g==="hockey"?0xc6e8ec:0xbc9566,0,h+.005,0,layout.screenW,.025,layout.screenH);
      for(const i of [-1,1]){box(accent,i*(a-.10)/2,h+.045,0,.09,.12,b);if(g!=="hockey")box(0x34334c,0,h+.035,i*(b-.10)/2,a,.09,.09);}
-     if(g==="hockey"){const goal=layout.screenW*140/440,segment=(a-goal)/2;for(const end of [-1,1]){for(const side of [-1,1])box(0x34334c,side*(goal/2+segment/2),h+.045,end*(b-.10)/2,segment,.12,.09);box(0x182334,0,h-.012,end*(b-.06)/2,goal,.035,.14);box(end===1?0x2879b4:0xb14f60,0,h-.08,end*(b/2+.02),goal,.11,.06);}}
+     if(g==="hockey"){
+      // Commercial air hockey cabinet: enclosed blower, chrome trim, puck returns and digital scoring.
+      box(0x172940,0,h-.26,0,a*.88,.30,b*.82);box(0x233a5c,0,.10,0,a*.76,.20,b*.69);
+      for(const side of [-1,1]){
+       box(0xe5ecf2,side*(a/2+.005),h-.065,0,.035,.12,b*.95);
+       box(0x39c4ed,side*(a/2+.024),h-.065,0,.018,.035,b*.82);
+       for(let j=-5;j<=5;j++)box(0x0e1b2a,side*(a*.445),h-.25,j*.075,.015,.08,.035);
+       box(0x111b2c,0,h-.27,side*(b*.412),.40,.16,.035);
+       box(0xb9cbd6,0,h-.36,side*(b*.435),.43,.035,.14);
+      }
+      this.shopSign("AIR HOCKEY",x,y+h-.24,z+b*.42,.78,.12,false);
+      const goal=layout.screenW*140/440,segment=(a-goal)/2;for(const end of [-1,1]){for(const side of [-1,1])box(0x34334c,side*(goal/2+segment/2),h+.045,end*(b-.10)/2,segment,.12,.09);box(0x182334,0,h-.012,end*(b-.06)/2,goal,.035,.14);box(end===1?0x2879b4:0xb14f60,0,h-.08,end*(b/2+.02),goal,.11,.06);}}
      if(g==="foos")for(let i=-1;i<=1;i++){box(0xc5c8d1,0,h+.07,i*.33,a+.12,.035,.035);for(let j=-2;j<=2;j++)box(i%2?0xf28eb7:0x58c9de,j*.36,h+.08,i*.33,.08,.12,.08);}
      if(g==="bowling")for(let i=-1;i<=1;i++)box(0xf9f1e1,i*.22,h+.14,-1.45,.095,.25,.095);
      if(g==="skee"||g==="hoops"){box(0x35405c,0,h+.43,-b*.43,a,.75,.13);box(accent,0,h+.43,-b*.43+.08,a*.72,.46,.03);}
