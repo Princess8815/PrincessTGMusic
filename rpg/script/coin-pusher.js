@@ -54,7 +54,10 @@ export function tickPusherWorld(g,dt){
  const m=machineFor(g),round=g.pusherRound,visitors=scene.objects.filter(o=>o.id.startsWith("pusher-visitor")),active=round?.machine===m&&!round.done;
  scene.coinPusher=m;
  // One visitor occasionally approaches and makes several drops on the very same field.
- if(visitors.length){
+ if(visitors.length&&g.arcadeRun){
+  // Pause NPC input while a player is using any arcade station; paid coins already in flight still settle.
+  for(const npc of visitors){npc.npcMoving=false;npc.npcActivity=null;}
+ }else if(visitors.length){
   if(active){m.npcDrops=0;m.npcWait=Math.max(m.npcWait,6);}else{m.npcWait-=dt;if(m.npcWait<=0&&m.npcDrops===0){m.npcVisitor=((m.npcVisitor??-1)+1)%visitors.length;m.npcDrops=3+Math.floor(Math.random()*4);m.npcDelay=1.6;m.npcWait=rnd(22,42);}}
   for(const [i,npc] of visitors.entries()){
    const playing=!active&&m.npcDrops>0&&i===(m.npcVisitor??0),tx=playing?station.x:npc.homeX??station.x+1.6,ty=playing?station.y+1.6:npc.homeY??station.y+2.6;
