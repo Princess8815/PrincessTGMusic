@@ -60,7 +60,7 @@ export function registerArcadePrizes(items){registerPusherPrizes(items);register
 function chooseLounge(g,id,station){
  const modes=loungeModes(id);let mode=0,level=5,row=0,prior=[],frame=0,closed=false;const panel=document.createElement("div");
  panel.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#102333f5;color:white;border:1px solid #c5a45a;border-radius:12px;padding:20px;z-index:6000;width:min(430px,90vw);text-align:center;font:16px system-ui";
- const title=document.createElement("h2");title.textContent=id==="pool"?"Pool match":"Darts match";const fields=[document.createElement("button"),document.createElement("button"),document.createElement("button")],help=document.createElement("small");help.textContent="D-pad / arrows: select or change · A / Enter: confirm · B / Esc: back";
+ const title=document.createElement("h2");title.textContent=id==="pool"?"Pool match":"Darts match";const fields=[document.createElement("button"),document.createElement("button"),document.createElement("button")],help=document.createElement("small");help.textContent="Left stick / D-pad / arrows: select or change · A / Enter: confirm · B / Esc: back";
  for(const b of fields)b.style.cssText="display:block;width:100%;margin:12px 0;padding:12px;font:inherit";panel.append(title,...fields,help);document.body.append(panel);
  const render=()=>{fields[0].textContent="Mode: ‹ "+modes[mode][1]+" ›";fields[1].textContent="Bot level: ‹ "+level+" / 10 ›";fields[2].textContent="Start · 1 Village Coin";fields.forEach((b,i)=>b.style.outline=i===row?"3px solid #e5bf66":"none");};
  const change=d=>{if(row===0)mode=(mode+d+modes.length)%modes.length;else if(row===1)level=Math.max(1,Math.min(10,level+d));render();};
@@ -70,7 +70,18 @@ function chooseLounge(g,id,station){
  const key=e=>{e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(e.key==="Escape"||e.key==="Backspace"){close();return;}if(e.key==="ArrowUp"||e.key==="ArrowDown"){row=(row+(e.key==="ArrowUp"?2:1))%3;render();}else if(e.key==="ArrowLeft"||e.key==="ArrowRight")change(e.key==="ArrowLeft"?-1:1);else if(e.key==="Enter"||e.key===" ")confirm();};
  fields[0].onclick=()=>{row=0;change(1);};fields[1].onclick=()=>{row=1;level=level%10+1;render();};fields[2].onclick=start;
  const run={scene:g.scene,open:true,close};g.arcadeRun=run;g.clearKeys();g.desktopMouse?.release();window.addEventListener("keydown",key,true);render();
- let armed=false;const loop=()=>{if(closed)return;if(g.scene!==run.scene||!g.active){close();return;}const pad=Array.from(navigator.getGamepads?.()??[]).find(Boolean);if(pad){const a=[0,1,12,13,14,15,7].map(i=>!!pad.buttons[i]?.pressed);if(!a.some(Boolean))armed=true;if(armed){const hit=i=>a[i]&&!prior[i];if(hit(1)){close();return;}if(hit(2)||hit(3)){row=(row+(hit(2)?2:1))%3;render();}if(hit(4)||hit(5))change(hit(4)?-1:1);if(hit(0)||hit(6))confirm();}prior=a;}if(!closed)frame=requestAnimationFrame(loop);};frame=requestAnimationFrame(loop);
+ let armed=false,stick="",repeatAt=0;
+ const loop=(now=0)=>{if(closed)return;if(g.scene!==run.scene||!g.active){close();return;}
+ const pad=Array.from(navigator.getGamepads?.()??[]).find(Boolean);
+ if(pad){const a=[0,1,12,13,14,15,7].map(i=>!!pad.buttons[i]?.pressed),x=pad.axes[0]||0,y=pad.axes[1]||0,mag=Math.max(Math.abs(x),Math.abs(y));
+ if(!a.some(Boolean)&&mag<.25)armed=true;
+ if(armed){const hit=i=>a[i]&&!prior[i];if(hit(1)){close();return;}
+ if(hit(2)||hit(3)){row=(row+(hit(2)?2:1))%3;render();}
+ if(hit(4)||hit(5))change(hit(4)?-1:1);
+ if(mag<.30){stick="";repeatAt=0;}else if(mag>.58&&!a.slice(2,6).some(Boolean)){const dir=Math.abs(x)>Math.abs(y)?(x>0?"right":"left"):(y>0?"down":"up");if(dir!==stick||now>=repeatAt){const initial=dir!==stick;stick=dir;repeatAt=now+(initial?340:155);if(dir==="up"||dir==="down"){row=(row+(dir==="up"?2:1))%3;render();}else change(dir==="left"?-1:1);}}
+ if(hit(0)||hit(6))confirm();}prior=a;}
+ else{armed=false;stick="";prior=[];}
+ if(!closed)frame=requestAnimationFrame(loop);};frame=requestAnimationFrame(loop);
 }
 export function openArcade(g,id,station,options=null){
  if(station?.type==="arcade-station")id=station.game;
