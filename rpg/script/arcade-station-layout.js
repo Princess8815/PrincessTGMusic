@@ -1,7 +1,7 @@
 // Dimensions in world tiles. The same surface is used for cabinet art, live play and camera.
 export function arcadeStationLayout(id){
  if(["hockey","pool","foos"].includes(id))return {table:true,w:2.50,d:1.65,h:.56,screenW:2.30,screenH:1.45};
- if(id==="bowling")return {table:true,w:2.15,d:3.80,h:.12,screenW:1.95,screenH:3.60};
+ if(id==="bowling")return {table:true,w:3.15,d:10.8,h:.06,screenW:3.15,screenH:10.8,offsetZ:-5.65};
  if(id==="skee"||id==="hoops")return {table:true,w:1.70,d:2.55,h:.54,screenW:1.48,screenH:2.32};
  return {table:false,w:1.45,d:.95,h:1.35,screenW:1.05,screenH:.64};
 }
