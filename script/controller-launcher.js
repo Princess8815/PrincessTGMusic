@@ -11,6 +11,9 @@ export function menuDirection(x,y,previous=""){
  return Math.abs(x)>Math.abs(y)?(x>0?"right":"left"):(y>0?"down":"up");
 }
 export function installControllerLauncher({canOpen=()=>!document.querySelector("#game-screen:not([hidden]),dialog[open]"),playCurrent=null}={}){
+ // The RPG has its own controller navigation. Never compete with its title menu or loading screen.
+ const rpgPath=new URL("rpg/index.html",root).pathname;
+ if([rpgPath,rpgPath.replace(/index\.html$/,""),rpgPath.replace(/\/index\.html$/,"")].includes(location.pathname))return;
  if(window.__ptgControllerLauncher){if(playCurrent)window.__ptgControllerLauncher({canOpen,playCurrent});return;}
  if(!navigator.getGamepads)return;
  window.__ptgControllerLauncher=options=>{canOpen=options.canOpen;playCurrent=options.playCurrent;};
