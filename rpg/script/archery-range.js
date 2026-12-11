@@ -31,16 +31,16 @@ export function startRange(g){
  g.rangeRun={scene:g.scene,slots,tool:g.tools.currentType,sheathed:p.weaponSheathed,start:performance.now()+3000,score:0,next:0,serial:0};
  e.slots.sword={id:RANGE_BOW,quantity:1};e.slots.ammo={id:RANGE_ARROW,quantity:9999};e.slots.offhand=null;p.weaponSheathed=false;
  g.tools.refresh("sword");g.equipmentHUD.render();void g.saves?.save();
- const hud=document.createElement("div");hud.style.cssText="position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:5000;background:#15282ded;color:white;border:2px solid #e6c76c;border-radius:12px;padding:12px 20px;text-align:center;pointer-events:none;font:bold 18px system-ui";document.body.append(hud);g.rangeRun.hud=hud;
+ const hud=document.createElement("div");hud.style.cssText="position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:5000;background:#15282ded;color:white;border:2px solid #e6c76c;border-radius:12px;padding:12px 20px;text-align:center;pointer-events:none;font:bold 18px system-ui";document.body.append(hud);g.rangeRun.hud=hud;g.audio?.playEffect("arcade-start");hud.style.minWidth="240px";hud.style.fontVariantNumeric="tabular-nums";
 }
 export function endRange(g,complete=false){
  const r=g.rangeRun;if(!r)return;g.rangeRun=null;r.hud.remove();r.scene.enemies=(r.scene.enemies??[]).filter(e=>!e.rangeTarget);g.combat.stop();g.combat.projectiles=[];g.player.arrowProjectiles=[];g.player.equipment.slots=r.slots;g.player.weaponSheathed=r.sheathed;g.tools.refresh(r.tool);g.equipmentHUD.render();
  if(!complete){g.notify("Range Master: Round cancelled. Your equipment has been returned.");return;}
- const points=Math.max(0,r.score),tickets=Math.floor(points/100);const state=g.featureState??={};const range=state.archeryRange??={best:0,scores:[],pending:0};range.best=Math.max(range.best||0,points);range.scores=[...(range.scores??[]),points].sort((a,b)=>b-a).slice(0,20);range.pending=(range.pending||0)+tickets;
+ g.audio?.playEffect("arcade-end");const points=Math.max(0,r.score),tickets=Math.floor(points/100);const state=g.featureState??={};const range=state.archeryRange??={best:0,scores:[],pending:0};range.best=Math.max(range.best||0,points);range.scores=[...(range.scores??[]),points].sort((a,b)=>b-a).slice(0,20);range.pending=(range.pending||0)+tickets;
  if(range.pending&&g.inventory.add(TICKET,range.pending))range.pending=0;
  g.notify("Range Master: Score "+points+" · Personal best "+range.best+" · "+tickets+" tickets"+(range.pending?" waiting. Use the deposit chest to make space.":""));void g.saves?.save();
 }
-export function rangeHit(g,e){const r=g.rangeRun;if(!r||!e.rangeTarget||e.hp<=0)return;e.hp=0;r.score+=e.points;g.audio.playEffect(e.points<0?"miss":"hit");g.notify((e.points>0?"+":"")+e.points+" points");}
+export function rangeHit(g,e){const r=g.rangeRun;if(!r||!e.rangeTarget||e.hp<=0)return;e.hp=0;r.score+=e.points;g.audio.playEffect(e.points<0?"arcade-lose":"arcade-score");g.notify((e.points>0?"+":"")+e.points+" points");}
 export function tickRange(g,now){
  const r=g.rangeRun;if(!r)return;if(g.scene!==r.scene||g.dying||g.sleeping||g.developer?.active){endRange(g);return;}
  const remaining=r.start+ROUND_MS-now;if(remaining<=0){endRange(g,true);return;}
