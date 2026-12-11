@@ -1,3 +1,4 @@
+import {achievementEvent,checkAchievements,renderAchievements} from "./achievements.js";
 import {StarlightRecorder} from "../../scripts/starlight-recorder.js";
 import {syncTestFlight,moveTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
@@ -103,6 +104,7 @@ export class VillageGame {
     this.mapHUD=new MapHUD(this);this.weatherHUD=new WeatherHUD(this);
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
+    const achievements=document.getElementById("achievements-dialog");document.getElementById("open-achievements").onclick=()=>{if(!this.active||document.querySelector("dialog[open]"))return;this.clearKeys();this.mobile?.setMenu(false);this.desktopMouse?.release();checkAchievements(this);renderAchievements(document.getElementById("achievement-content"),this);achievements.showModal();};document.getElementById("close-achievements").onclick=()=>achievements.close();achievements.addEventListener("close",()=>{this.clearKeys();this.canvas.focus({preventScroll:true});});
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
     this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);this.wardrobe=new Wardrobe(this);this.lodestones=new LodestoneHUD(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all collected dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
@@ -232,7 +234,7 @@ export class VillageGame {
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu,this.inventory,index=>this.equipIndex(index));this.inventory.onTab=tab=>{if(tab==="equipment")this.equipmentHUD.render();};
           this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
-          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -286,7 +288,7 @@ export class VillageGame {
       const name=SKILLS.find(s=>s.id===id)?.name??id;
       this.notify("Level up! "+name+" reached level "+gain.level+".");
       const toast=this.message.lastElementChild;if(toast){toast.classList.add("level-up");toast.expiresAt=performance.now()+8000;}
-      this.audio.playEffect("level-up");
+      this.audio.playEffect("level-up");checkAchievements(this);
     }
     return gain;
   }
@@ -512,7 +514,7 @@ export class VillageGame {
     if(interactTextileWorkshop(this))return;
     if(interactConstruction(this))return;
     const nearbyLoot=nearestObject({...scene,objects:scene.objects.filter(o=>o.monsterLoot&&!o.collected&&o.expiresAt>this.combat.time)},this.player,48);
-    if(nearbyLoot&&!this.combat.target){this.collectObject(nearbyLoot);return;}
+    if(nearbyLoot&&(!this.combat.target||nearbyLoot.arrowRecovery)){this.collectObject(nearbyLoot);return;}
     if(this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this)){milkCow(this);return;}
     if(this.combat.engage())return;
     if(interactFarmService(this))return;
@@ -575,7 +577,7 @@ export class VillageGame {
     const item=this.world.items[object.item];if(!item||!Number.isInteger(object.quantity)||object.quantity<=0)return;
     const qty=this.scene.dungeon?object.quantity:Math.min(object.quantity,this.inventory.capacityFor(object.item));
     if(!qty||!(this.scene.dungeon?collectDungeonLoot(this,object.item,qty):this.inventory.add(object.item,qty))){this.notify("No inventory space for "+item.name+".");return;}
-    object.quantity-=qty;object.collected=object.quantity===0;
+    object.quantity-=qty;object.collected=object.quantity===0;if(object.arrowRecovery)achievementEvent(this,"recovered",qty);
     this.notify("Collected "+item.name+" ×"+qty+(object.quantity?" · "+object.quantity+" left":""));this.audio.playEffect("pickup");
   }
   renderBossEncounter(scene,now){
@@ -637,7 +639,7 @@ export class VillageGame {
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
-    else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
+    else if(object?.monsterLoot&&(!this.combat.target||object.arrowRecovery)&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(milk)this.prompt.textContent="E · Milk cow";
     else if(enemy&&this.player.equipment.item("sword")?.weaponClass==="bow")this.prompt.textContent="E · Hold to draw bow · Release to shoot";
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
