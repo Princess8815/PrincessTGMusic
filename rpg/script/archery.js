@@ -67,7 +67,7 @@ export function bowAim(renderer,facing){
  return {angle,pitch,dx:Math.cos(angle)*Math.cos(pitch),dy:Math.sin(angle)*Math.cos(pitch),dz:Math.sin(pitch)};
 }
 // Gravity in tile units. Full draw is calibrated to the rated maximum
-// horizontal distance on level ground at the optimal launch angle.
+// horizontal distance on level ground with a horizontal launch from bow height.
 export const ARROW_GRAVITY=9.8;
 // Aim is exact at release. Only a small, constant sideways acceleration
 // accumulates over the flight, and never alters the vertical gravity arc.
@@ -87,7 +87,7 @@ export function rangedMaxHit(bow,arrow,charge=1,level=1){
  return Math.max(1,Math.floor(damage*(1+power/25)*(.25+.75*q)*(1+(skill-1)/100)));
 }
 export function launchVelocity(rangeTiles,charge,aim,height=1.05){
- const r=Math.max(.01,rangeTiles*Math.max(0,Math.min(1,charge))),v=Math.sqrt(ARROW_GRAVITY*(Math.hypot(r,height)-height));
+ const r=Math.max(.01,rangeTiles*Math.max(0,Math.min(1,charge))),v=Math.sqrt(ARROW_GRAVITY*r*r/(2*height));
  return {vx:aim.dx*v,vy:aim.dy*v,vz:aim.dz*v};
 }
 export function arrowSurvives(reason,rng=Math.random){return rng()<({ground:.75,enemy:.55,self:.55,blocked:.30}[reason]??0);}
