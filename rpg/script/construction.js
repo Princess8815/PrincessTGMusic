@@ -44,7 +44,7 @@ export const materialXp=b=>Math.floor(Object.values(b.used).reduce((a,n)=>a+n,0)
 export const percent=b=>Math.floor(Object.values(b.used).reduce((a,n)=>a+n,0)*100/total(PLANS[b.kind]));
 export const stage=b=>percent(b)===100?3:percent(b)>=67?2:percent(b)>=34?1:0;
 export const stageName=b=>["Plot","Partly built","Almost built","Built"][stage(b)];
-Object.assign(FURNITURE,{spinning_wheel:{name:"Spinning Wheel",icon:"🧶",price:0,w:1,h:1,walkable:false},tannery:{name:"Tannery",icon:"🪵",price:0,w:2,h:1,walkable:false}});
+Object.assign(FURNITURE,{dragon_statue:{name:"Dragon Statue",icon:"🐉",price:0,w:1,h:1,walkable:false},spinning_wheel:{name:"Spinning Wheel",icon:"🧶",price:0,w:1,h:1,walkable:false},tannery:{name:"Tannery",icon:"🪵",price:0,w:2,h:1,walkable:false}});
 export function dailyFurniture(now=Date.now()){
  const day=Math.floor(now/86400000),ids=Object.keys(FURNITURE).filter(id=>FURNITURE[id].price>0);let seed=(day^0x9e3779b9)>>>0;
  for(let i=ids.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[ids[i],ids[j]]=[ids[j],ids[i]];}return ids.slice(0,10);
