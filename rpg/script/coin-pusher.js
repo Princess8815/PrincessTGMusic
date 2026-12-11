@@ -19,7 +19,7 @@ function separate(a,b){
  a.x-=nx*overlap*ma/(ma+mb);a.y-=ny*overlap*ma/(ma+mb);b.x+=nx*overlap*mb/(ma+mb);b.y+=ny*overlap*mb/(ma+mb);
 }
 export function advancePusher(m,dt,onFall){
- const before=pusherFront(m);m.phase=(m.phase+dt*2.4)%(Math.PI*2);const front=pusherFront(m);
+ m.falling=(m.falling??[]).filter(a=>(a.age+=dt)<.65);m.phase=(m.phase+dt*2.4)%(Math.PI*2);const front=pusherFront(m);
  for(const d of m.incoming){d.age+=dt;if(d.age>=.72)m.coins.push(coin(d.x,front+PUSHER_R+.1));}
  m.incoming=m.incoming.filter(d=>d.age<.72);
  // Dense position-based contact solver. Only the advancing shelf and new coins supply force.
@@ -33,8 +33,8 @@ export function advancePusher(m,dt,onFall){
   }
  }
  for(const a of pieces){a.x=clamp(a.x,a.r,100-a.r);a.y=Math.max(a.y,front+a.r);}
- m.coins=m.coins.filter(a=>{if(a.y>PUSHER_EDGE){onFall(a);return false;}return true;});
- m.plush=m.plush.filter(a=>{if(a.y>PUSHER_EDGE+a.r*.3){onFall(a);return false;}return true;});
+ m.coins=m.coins.filter(a=>{if(a.y>PUSHER_EDGE){m.falling.push({...a,age:0});onFall(a);return false;}return true;});
+ m.plush=m.plush.filter(a=>{if(a.y>PUSHER_EDGE+a.r*.3){m.falling.push({...a,age:0});onFall(a);return false;}return true;});
  // Attendant replenishes prizes and coins only when the field has been depleted.
  m.restock+=dt;if(m.restock>9){m.restock=0;if(m.coins.length<95){for(let i=0;i<8;i++)dropPusher(m,7+i*12);}
  if(m.plush.length<2){const kind=[0,1,2].find(k=>!m.plush.some(p=>p.kind===k))??0;m.plush.push({kind,r:8.8,x:rnd(12,88),y:front+12});}}
@@ -50,13 +50,13 @@ export function claimPusherPrizes(g){
 export function tickPusherWorld(g,dt){
  const scene=g.scene;if(!scene?.arcade||g.developer?.active||dt<=0)return;
  const station=scene.objects.find(o=>o.game==="pusher");if(!station)return;
- const m=machineFor(g),round=g.pusherRound,npc=scene.objects.find(o=>o.id==="pusher-visitor"),active=round?.machine===m&&!round.done;
+ const m=machineFor(g),round=g.pusherRound,visitors=scene.objects.filter(o=>o.id.startsWith("pusher-visitor")),active=round?.machine===m&&!round.done;
  scene.coinPusher=m;
  // One visitor occasionally approaches and makes several drops on the very same field.
- if(npc){
-  if(active){m.npcDrops=0;m.npcWait=Math.max(m.npcWait,6);npc.x=station.x+1.6;npc.y=station.y+2.6;npc.facing="left";npc.npcMoving=false;npc.npcActivity=null;}
-  else{m.npcWait-=dt;if(m.npcWait<=0&&m.npcDrops===0){m.npcDrops=3+Math.floor(Math.random()*4);m.npcDelay=1.6;m.npcWait=rnd(22,42);}
-   const playing=m.npcDrops>0,tx=playing?station.x:station.x+1.6,ty=playing?station.y+1.6:station.y+2.6;
+ if(visitors.length){
+  if(active){m.npcDrops=0;m.npcWait=Math.max(m.npcWait,6);}else{m.npcWait-=dt;if(m.npcWait<=0&&m.npcDrops===0){m.npcVisitor=((m.npcVisitor??-1)+1)%visitors.length;m.npcDrops=3+Math.floor(Math.random()*4);m.npcDelay=1.6;m.npcWait=rnd(22,42);}}
+  for(const [i,npc] of visitors.entries()){
+   const playing=!active&&m.npcDrops>0&&i===(m.npcVisitor??0),tx=playing?station.x:npc.homeX??station.x+1.6,ty=playing?station.y+1.6:npc.homeY??station.y+2.6;
    const dx=tx-npc.x,dy=ty-npc.y,len=Math.hypot(dx,dy),step=Math.min(len,dt*1.4);if(len>.001){npc.x+=dx/len*step;npc.y+=dy/len*step;}
    npc.npcMoving=len>.06;npc.facing=playing?"up":"left";npc.npcActivity=playing&&len<.15?"working":null;
    if(playing&&len<.15){m.npcDelay-=dt;if(m.npcDelay<=0){dropPusher(m,rnd(7,93));m.npcDrops--;m.npcDelay=rnd(.8,1.8);}}
