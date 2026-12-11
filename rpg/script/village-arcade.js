@@ -120,7 +120,7 @@ export function openArcade(g,id,station,options=null){
  if(id==="wheel")s.angle=WHEEL_IDLE_ANGLE;
  if(id==="bowling"){for(let row=0;row<4;row++)for(let j=0;j<=row;j++)s.pins.push(ball(W/2+(j-row/2)*29,75-row*19,10));}
  if(id==="pool"){s.lounge=initPool(options.mode,options.level);hint.textContent="Right stick: cue angle · Left stick: English · Hold A / RT then release to shoot · B: exit";}
- if(id==="darts"){s.lounge=initDarts(options.mode,options.level);hint.textContent="Left stick / mouse: aim · A / RT: throw · B: exit";}if(isLoungeGame(id))h.textContent=name+" · "+loungeModes(id).find(m=>m[0]===options.mode)[1];
+ if(id==="darts"){s.lounge=initDarts(options.mode,options.level,g.player.skills?.ranged?.level??1);hint.textContent="Left stick / mouse: aim · A / RT: throw · Ranged improves steadiness · B: exit";}if(isLoungeGame(id))h.textContent=name+" · "+loungeModes(id).find(m=>m[0]===options.mode)[1];
  if(id==="hockey"){resetHockey(s,aim);}
  if(id==="foos"){s.ball=ball(W/2,H/2,11);s.ball.vy=120;aim.x=W/2;aim.y=H-55;}
  if(id==="breakout"){s.ball=ball(W/2,H-90,8);s.ball.vx=160;s.ball.vy=-235;for(let y=0;y<5;y++)for(let x=0;x<10;x++)s.blocks.push({x:65+x*60,y:45+y*23,w:54,h:17});}
