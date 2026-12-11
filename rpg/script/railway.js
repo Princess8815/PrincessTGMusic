@@ -18,7 +18,7 @@ export function applyRailEdit(w,e){if(w.id!=="outside"||!def(e.id)||!["place","m
  const a={id:e.id,x:e.x,y:e.y,rotation:quarterTurn(e.rotation),grade:e.id==="rail-up"?.25:e.id==="rail-down"?-.25:0,stationName:String(e.stationName??"Train Station").trim().slice(0,50)||"Train Station",fare:Math.max(0,Math.min(100000,Math.trunc(Number(e.fare)||0))),route:String(e.route??"").slice(0,500),stationId:old?.stationId??e.uid};
  a.height=railHeight(w,e.x,e.y,{...a,height:typeof e.height==="number"&&Math.abs(e.height)<=100?e.height:null});
  if(e.action==="move")w.railway.delete(e.source);w.railway.set(k,a);}
- w.assetRevision=(w.assetRevision??0)+1;return true;
+ w.assetRevision=(w.assetRevision??0)+1;w.railTerrainRevision=(w.railTerrainRevision??0)+1;return true;
 }
 export const stations=w=>[...(w.railway?.values()??[])].filter(a=>a.id==="rail-station");
 export function railPath(w,start,end,allowed=()=>true){
@@ -30,4 +30,8 @@ export function railPath(w,start,end,allowed=()=>true){
 export function routeOptions(w,from,allowed=()=>true){
  const all=stations(w),ids=from.route.split(",").map(s=>s.trim()).filter(Boolean),ordered=ids.length?ids.map(id=>all.find(s=>s.stationId===id)).filter(Boolean):all.filter(s=>s!==from);
  let last=from,path=[];const result=[];for(const to of ordered){if(to===from||!allowed(to))continue;const leg=railPath(w,ids.length?last:from,to,allowed);if(!leg){if(ids.length)break;continue;}path=ids.length?[...path,...leg.slice(path.length?1:0)]:leg;result.push({to,path:[...path],fare:from.fare});last=to;}return result;
+}
+
+export function railTunnelCuts(w,x0,z0,x1,z1,height){
+ const cuts=[];for(const a of w.railway?.values()??[]){if(a.x<x0||a.x>x1||a.y<z0||a.y>z1)continue;const x=a.x+.5,z=a.y+.5;if(a.id!=="rail-tunnel"&&height(x,z)<a.height+.45)continue;cuts.push({id:"rail-cut",x:a.x,y:a.y,w:1,h:1,bottom:a.height-.10,rail:a});}return cuts;
 }
