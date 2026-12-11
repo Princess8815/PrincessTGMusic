@@ -6,9 +6,10 @@ export function objectFootprint(o){
  if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop"].includes(type)||/cave/.test(type))return null;
  let w,d;
  if(type==="bowling-hall")return null;
- if(type==="bowling-cashier"||type==="bowling-bar"){w=3.8;d=.8;}
+ if(type==="bowling-cashier"){w=3.0;d=.8;}
+ else if(type==="bowling-bar"){w=6.4;d=.95;}
  else if(type==="bowling-rack"){w=.45;d=.85;}
- else if(type==="bowling-seat"){w=2.4;d=.65;}
+ else if(type==="bowling-seat"){w=2.25;d=2.25;}
  else if(type==="arcade-station"){const q=arcadeStationLayout(o.game);w=q.w;d=q.d;}
  else if(type==="range-deposit"){w=.94;d=.68;}
  else if(type==="arcade-prizes"){w=2.32;d=1.1;}
