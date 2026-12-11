@@ -12,7 +12,7 @@ export function createPusher(){
  return m;
 }
 export function machineFor(g){const root=g.featureState??={};if(root.coinPusher?.version!==1)root.coinPusher=createPusher();return root.coinPusher;}
-export function dropPusher(m,x){if(m.incoming.length>=10)return false;m.incoming.push({x:clamp(x,5,95),age:0});return true;}
+export function dropPusher(m,x){if(m.incoming.length>=60)return false;m.incoming.push({x:clamp(x,5,95),age:0});return true;}
 function separate(a,b){
  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),r=a.r+b.r;if(d>=r)return;
  const nx=d>.0001?dx/d:1,ny=d>.0001?dy/d:0,overlap=r-d,ma=a.kind==null?1:.24,mb=b.kind==null?1:.24;
@@ -39,8 +39,9 @@ export function advancePusher(m,dt,onFall){
  m.restock+=dt;if(m.restock>9){m.restock=0;if(m.coins.length<95){for(let i=0;i<8;i++)dropPusher(m,7+i*12);}
  if(m.plush.length<2){const kind=[0,1,2].find(k=>!m.plush.some(p=>p.kind===k))??0;m.plush.push({kind,r:8.8,x:rnd(12,88),y:front+12});}}
 }
+export function buyPusherDrop(g,m,x){if(m.incoming.length>=60||!g.inventory.exchange([{id:"coin",quantity:1}],[]))return false;return dropPusher(m,x);}
 export function registerPusherPrizes(items){
- for(let i=0;i<3;i++){const id=PUSHER_PLUSH[i],name=["Pink","Blue","Golden"][i]+" Axolotl Plush";items[id]={name,category:"Misc",icon:"🧸",maxStack:1,stackLimit:1,description:"A plush won from the Starlight coin pusher."};}
+ for(let i=0;i<3;i++){const id=PUSHER_PLUSH[i],name=["Pink","Blue","Golden"][i]+" Axolotl Plush";items[id]={name,category:"Misc",icon:"🧸",iconAsset:"assets/arcade/"+id+".svg",maxStack:1,stackLimit:1,description:"A plush won from the Starlight coin pusher."};}
 }
 export function claimPusherPrizes(g){
  const all=(g.featureState??={}).arcade??={};let moved=0;
