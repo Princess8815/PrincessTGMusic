@@ -817,7 +817,7 @@ export class ThreeWorld{
   const tenCanvas=document.createElement("canvas");tenCanvas.width=128;tenCanvas.height=64;const tc=tenCanvas.getContext("2d");tc.fillStyle="#fff5df";tc.font="bold 48px system-ui";tc.textAlign="center";tc.fillText("10",64,49);const ten=new T.Mesh(this.signGeometry,new T.MeshBasicMaterial({map:new T.CanvasTexture(tenCanvas),transparent:true,depthWrite:false}));ten.rotation.x=-Math.PI/2+SKEE_TILT;ten.position.set(0,skeeHeight(-.68)+.065,-.68);ten.scale.set(.17,.085,1);root.add(ten);
  }else{
   // Reference: black arcade basketball base, red sloped ball return, tall steel wire enclosure.
-  part("box",0x17191e,0,.40,.92,1.60,.80,1.53);part("box",0x17191e,0,.16,-.85,1.55,.28,1.42);
+  part("box",0x17191e,0,.215,.92,1.60,.43,1.53);part("box",0x17191e,0,.16,-.85,1.55,.28,1.42);
   part("box",0x202226,0,.43,1.64,1.60,.82,.14);part("box",0x28292c,0,.48,1.722,1.47,.65,.022);
   for(const side of [-1,1]){part("box",0x1a1b20,side*.75,.42,.70,.12,.66,1.96);part("box",0x777b83,side*.67,.54,1.74,.10,.15,.025);part("box",0xb7b8bd,side*.17,.45,1.74,.10,.13,.025);}
   part("box",0x080c13,0,.30,1.741,.39,.15,.024);part("box",0xbd9d54,0,.30,1.756,.30,.09,.015);
@@ -837,7 +837,7 @@ export class ThreeWorld{
   ring(0,HOOP.y,HOOP.z,HOOP.r,.019,0xf17e32);
   for(let i=0;i<16;i++){const a=i*Math.PI/8,b=a+.18;rod([HOOP.r*Math.cos(a),HOOP.y-.015,HOOP.z+HOOP.r*Math.sin(a)],[.11*Math.cos(b),HOOP.y-.29,HOOP.z+.11*Math.sin(b)],.006,0xe9e4d8);rod([HOOP.r*Math.cos(a),HOOP.y-.015,HOOP.z+HOOP.r*Math.sin(a)],[.11*Math.cos(a-.18),HOOP.y-.29,HOOP.z+.11*Math.sin(a-.18)],.005,0xe9e4d8);}
   ring(0,HOOP.y-.28,HOOP.z,.11,.009,0xd9d7cb);
-  for(let i=0;i<3;i++){const p=part("ball",0xc16d37,-.36+i*.24,.56,1.29,.17,.17,.17,0,0,"gloss");}
+  for(let i=0;i<3;i++){const p=part("ball",0xc16d37,-.36+i*.24,.61,1.29,.17,.17,.17,0,0,"gloss");}
   for(const xx of [-.63,.63])for(const zz of [-1.46,1.46])part("cylinder",0x31353b,xx,.065,zz,.12,.13,.12);
  }
  const ball=part("ball",skee?0xb78e58:0xc67535,0,skee?skeeHeight(1.18)+.066:.76,1.18,skee?.132:.15,skee?.132:.15,skee?.132:.15,0,0,"gloss");
