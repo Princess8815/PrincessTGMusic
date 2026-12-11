@@ -6,11 +6,11 @@ export const hallX=x=>34-x,hallZ=z=>74-z;
 export const laneX=i=>hallX(HALL.first+i*HALL.spacing);
 export function hallObjects(){
  const objects=[{id:"bowling-hall",type:"bowling-hall",x:15,y:36,label:"Starlight Lanes"},
- {id:"bowling-cashier",type:"bowling-cashier",x:3.5,y:50.8,label:"Bowling Cashier"},
- {id:"bowling-cashier-npc",type:"npc",name:"Penny",x:3.5,y:51.9,homeX:3.5,homeY:51.9,skin:"#eac4a9",gills:"#cc8f78",facing:"up"}];
+ {id:"bowling-cashier",type:"bowling-cashier",x:1.85,y:50.7,label:"Bowling Cashier"},
+ {id:"bowling-cashier-npc",type:"npc",name:"Penny",x:1,y:50.7,homeX:1,homeY:50.7,skin:"#eac4a9",gills:"#cc8f78",facing:"right"}];
  for(let i=0;i<HALL.count;i++){const x=HALL.first+i*HALL.spacing;objects.push({id:"bowling-rack-"+i,type:"bowling-rack",lane:i,label:"Lane "+(i+1)+" Ball Return",x:x+.65-.5,y:45.1});if([1,3,7,9,11].includes(i))objects.push({id:"bowler-"+i,type:"npc",name:["","Bubbles","","Coral","","","","Finley","","Pebble","","Splash"][i],x:x-.5,y:44.2,homeX:x-.5,homeY:44.2,skin:["#f2b0ce","#a6d7f3","#c8dfa7"][i%3],gills:"#d088ae",facing:"up"});}
  for(let i=0;i<5;i++)objects.push({id:"bowling-seat-"+i,type:"bowling-seat",x:12.5+i*4.0,y:49,label:"Bowling Table"});
- return objects.map(o=>({...o,x:hallX(o.x+.5)-.5,y:hallZ(o.y+.5)-.5,...(o.homeX!=null?{homeX:hallX(o.homeX+.5)-.5,homeY:hallZ(o.homeY+.5)-.5}:{}),...(o.facing?{facing:o.facing==="up"?"down":"up"}:{})}));
+ return objects.map(o=>({...o,x:hallX(o.x+.5)-.5,y:hallZ(o.y+.5)-.5,...(o.homeX!=null?{homeX:hallX(o.homeX+.5)-.5,homeY:hallZ(o.homeY+.5)-.5}:{}),...(o.facing?{facing:({up:"down",down:"up",left:"right",right:"left"}[o.facing]??o.facing)}:{})}));
 }
 export const BALL_WEIGHTS=[6,8,10,12,14,16];
 export const ballColor=weight=>[0xe67e97,0x39a6b0,0x5b8bd8,0x7956c0,0xe1a34d,0x384e79][Math.max(0,BALL_WEIGHTS.indexOf(weight))];
@@ -69,14 +69,37 @@ export function bowlingBar(g){
 }
 export function registerBowlingFood(items){for(const [id,name,icon] of [["bowling_soda","Fizzy Berry Soda","🥤"],["bowling_pretzel","Warm Pretzel","🥨"],["bowling_nachos","Cheesy Nachos","🧀"]])items[id]={name,icon,category:"Food",maxStack:20,stackLimit:20,heal:3,restoreStamina:id==="bowling_soda"?8:4,healing:3,description:"A snack from Starlight Lanes."};}
 
+// Each NPC plays regulation ten-frame games with the same pin physics and scoring as the player.
+export const NPC_BOWLERS={1:{accuracy:.12,speed:7.0},3:{accuracy:.08,speed:8.1},7:{accuracy:.045,speed:8.8},9:{accuracy:.16,speed:6.6},11:{accuracy:.095,speed:7.6}};
+function npcShot(q,profile){
+ const s=q.s,standing=s.pins.filter(p=>p.standing),first=s.frames[s.frame]?.length===0;
+ const target=standing.length===10&&first?{x:.13,z:18.288}:standing.slice().sort((a,b)=>a.z-b.z||Math.abs(a.x)-Math.abs(b.x))[0]??{x:0,z:18.288};
+ const start=clamp(target.x*.55,-.35,.35),aim=target.x+(Math.random()*2-1)*profile.accuracy,velocity=profile.speed+(Math.random()-.5)*1.2;
+ s.position=start/.00405;s.power=.75;s.angle=0;s.hook=0;launchBowling(s);
+ s.ball.mass=q.weight*.45359237;s.ball.vz=velocity;s.ball.vx=(aim-start)/Math.max(1,target.z)*velocity;s.ball.spin=(Math.random()-.5)*.6;
+}
 export function tickNpcBowlers(scene,dt,g){
- if(!scene?.arcade||!scene.objects.some(o=>o.type==="bowling-hall")||g.paused()||g.developer?.active)return;
+ if(!scene?.arcade||!scene.objects.some(o=>o.type==="bowling-hall")||g.paused()||g.developer?.active||dt<=0)return;
  const games=scene.hallNpcGames??={};
- for(const i of [1,3,7,9,11]){const npc=scene.objects.find(o=>o.id==="bowler-"+i);if(!npc)continue;
- const q=games[i]??={s:createBowling(),wait:1+i*.29,walk:0,weight:BALL_WEIGHTS[i%BALL_WEIGHTS.length],returnAge:RETURN_SECONDS};const s=q.s;
- if(s.phase==="done"){q.s=createBowling();q.wait=3;q.returnAge=0;continue;}
- if(s.phase==="aim"){advanceBallReturn(q,dt);q.wait-=dt;if(q.returnAge<RETURN_SECONDS)continue;if(q.wait<=0){q.walk+=dt;npc.x=laneX(i)-.5+Math.sin(i+q.walk)*.08;npc.y=hallZ(45.0)+Math.min(1.35,q.walk*1.5)-.5;npc.facing="down";npc.npcMoving=true;npc.bowlingBall=q.weight;
- if(q.walk>=.9){s.position=(Math.random()-.5)*130;s.angle=(Math.random()-.5)*.16;s.power=.6+Math.random()*.35;s.hook=(Math.random()-.5)*.3;launchBowling(s);s.ball.mass=q.weight*.45359237;q.returnAge=null;q.walk=0;q.wait=2+Math.random()*3;npc.npcMoving=false;npc.bowlingBall=false;}}}
- else{const previous=s.phase;tickBowling(s,dt);if(previous!=="aim"&&s.phase==="aim")q.returnAge=0;if(s.phase==="roll"||s.phase==="settle"){const target=hallZ(45)-.5;npc.y=Math.max(target,npc.y-dt*1.1);npc.facing="up";npc.npcMoving=npc.y>target;}else npc.npcMoving=false;}
+ for(const [key,profile] of Object.entries(NPC_BOWLERS)){const i=Number(key),npc=scene.objects.find(o=>o.id==="bowler-"+i);if(!npc)continue;
+ const q=games[i]??={s:createBowling(),name:npc.name,wait:1+i*.29,walk:0,weight:BALL_WEIGHTS[i%BALL_WEIGHTS.length],returnAge:RETURN_SECONDS,completedGames:0};const s=q.s;q.name=npc.name;
+ const rackX=laneX(i)-.65,rackZ=hallZ(45.6),lineZ=HALL.foul-.18;
+ const pose=(x,z,facing,moving,holding=false)=>{npc.x=x-.5;npc.y=z-.5;npc.facing=facing;npc.npcMoving=moving;npc.bowlingBall=holding?q.weight:false;};
+ if(s.phase==="done"){
+  if(q.finalHold==null){q.finalHold=12;q.completedGames++;q.lastScore=s.score;q.best=Math.max(q.best??0,s.score);}
+  q.finalHold-=dt;pose(rackX,rackZ,"down",false);
+  if(q.finalHold<=0){q.s=createBowling();q.wait=2+i*.1;q.returnAge=0;q.walk=0;q.finalHold=null;}continue;
+ }
+ if(s.phase==="aim"){
+  advanceBallReturn(q,dt);q.wait=Math.max(0,q.wait-dt);
+  if(q.returnAge<RETURN_SECONDS||q.wait>0){pose(rackX,rackZ,"down",false);continue;}
+  q.walk=Math.min(1,q.walk+dt/1.15);const f=q.walk;
+  pose(rackX+(laneX(i)-rackX)*Math.min(1,f*2),rackZ+(lineZ-rackZ)*f,"down",true,true);
+  if(f>=1){npcShot(q,profile);q.returnAge=null;q.walk=0;q.retreat=0;q.wait=1.5+Math.random()*2.0;pose(laneX(i),lineZ,"down",false);}continue;
+ }
+ const previous=s.phase;tickBowling(s,dt);
+ q.retreat=Math.min(1,(q.retreat??0)+dt/1.3);const f=q.retreat;
+ pose(laneX(i)+(rackX-laneX(i))*f,lineZ+(rackZ-lineZ)*f,"up",f<1);
+ if(previous!=="aim"&&s.phase==="aim")q.returnAge=0;
  }
 }
