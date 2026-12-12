@@ -18,7 +18,7 @@ await env.DB.prepare("CREATE TABLE IF NOT EXISTS ai_image_usage (id TEXT PRIMARY
 const units={low:1,medium:4,high:16}[quality],cap=Number(env.DAILY_IMAGE_UNITS||16);
 const reservation=await env.DB.prepare("INSERT INTO ai_image_usage SELECT ?,?,?,? WHERE (SELECT COALESCE(SUM(units),0) FROM ai_image_usage WHERE created>=?)+?<=?").bind(crypto.randomUUID(),uid,Date.now(),units,Date.now()-86400000,units,cap).run();
 if(reservation.meta.changes!==1)fail("Daily AI image allowance reached",429);
-const body=new FormData();body.set("model",env.IMAGE_MODEL||"gpt-image-1.5");body.set("image",image,image.name);body.set("prompt",prompt);body.set("quality",quality);body.set("size","1536x1024");body.set("n","1");
+const body=new FormData();body.set("model",env.IMAGE_MODEL||"gpt-image-2.6-flare");body.set("image",image,image.name);body.set("prompt",prompt);body.set("quality",quality);body.set("size","1536x1024");body.set("n","1");
 const r=await fetch("https://api.openai.com/v1/images/edits",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY},body});
 if(!r.ok){const e=await r.json().catch(()=>({}));fail("OpenAI ("+r.status+"): "+String(e.error?.message||"Image request failed").slice(0,500),502)}
 const data=await r.json(),b64=data.data?.[0]?.b64_json;if(!b64)fail("No image returned",502);
