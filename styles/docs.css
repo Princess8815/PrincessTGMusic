@@ -169,3 +169,14 @@ body.docs-body #doc-download-menu button{display:block;width:100%;text-align:lef
 @media(max-width:850px){body.docs-body .docs-app{height:calc(100dvh - 60px)!important;max-height:calc(100dvh - 60px)!important}body.docs-body .docs-workspace{grid-template-columns:minmax(0,1fr)}}
 }
 @media print{#doc-download-menu{display:none!important}}
+
+@media screen{
+body.docs-body .docs-top-actions{position:relative}
+body.docs-body #doc-main-menu{position:absolute;right:0;top:100%;z-index:1000;width:240px;max-height:75vh;overflow:auto;padding:7px;background:#30283f;border:1px solid #b47aa7;border-radius:8px;box-shadow:0 8px 24px #0007}
+body.docs-body #doc-main-menu>button,body.docs-body #doc-main-menu>a{display:block;width:100%;text-align:left;margin:3px 0;padding:6px!important}
+body.docs-body #doc-account-slot #auth-container{position:static!important;max-width:none!important;width:100%!important;z-index:auto!important}
+body.docs-body #doc-account-slot .auth-bar{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between}
+body.docs-body #doc-account-slot{border-top:1px solid #795b80;margin-top:6px;padding-top:6px}
+body.docs-body .docs-title-label{flex:1}
+}
+@media print{#doc-main-menu{display:none!important}}
