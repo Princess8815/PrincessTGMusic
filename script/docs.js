@@ -742,3 +742,5 @@ new MutationObserver(()=>{const open=document.body.classList.contains("ptg-menu-
 requestAnimationFrame(fitWholePage);
 
 on("doc-fit-width",()=>{fitMode="width";autoFitPage=true;fitWholePage()});
+
+on("doc-primary-export",()=>$("doc-export").click());
