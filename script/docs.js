@@ -701,7 +701,7 @@ window.addEventListener("resize",()=>{if(mascot.style.left){const r=mascot.getBo
 
 on("doc-collapse-ribbon",()=>{const collapsed=app.dataset.ribbonCollapsed!=="true";app.dataset.ribbonCollapsed=String(collapsed);$("doc-collapse-ribbon").textContent=collapsed?"Show tools ▾":"Hide tools ▴";$("doc-collapse-ribbon").setAttribute("aria-expanded",String(!collapsed));});
 document.querySelectorAll("[data-ribbon]").forEach(b=>b.addEventListener("click",()=>{app.dataset.ribbonCollapsed="false";$("doc-collapse-ribbon").textContent="Hide tools ▴";$("doc-collapse-ribbon").setAttribute("aria-expanded","true")}));
-let autoFitPage=true;
+let autoFitPage=false;
 function fitWholePage(){if(!ready||!autoFitPage)return;const area=$("doc-paper-scroll");const width=area.clientWidth-32,height=area.clientHeight-32;if(width<=0||height<=0)return;const next=Math.max(10,Math.floor(100*Math.min(width/(model.layout.width*96),height/(model.layout.height*96),1.3)));if(Math.abs(zoom*100-next)>.1)setZoom(next);}
 on("doc-fit-page",()=>{autoFitPage=true;fitWholePage();go(active);});
 $("doc-zoom").addEventListener("input",()=>{autoFitPage=false;});
@@ -732,3 +732,6 @@ mainMenu.querySelectorAll("button").forEach(b=>b.addEventListener("click",closeM
 const siteMenuButton=$("doc-site-menu");
 on("doc-site-menu",()=>{$("ptg-mobile-toggle")?.click();siteMenuButton.focus()});
 new MutationObserver(()=>{const open=document.body.classList.contains("ptg-menu-open");siteMenuButton.setAttribute("aria-expanded",String(open));siteMenuButton.textContent=open?"× Close site":"☰ Site";}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+
+// Default to readable editing size; whole-sheet preview remains opt-in.
+setZoom(100);
