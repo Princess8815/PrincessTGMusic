@@ -29,7 +29,7 @@ function safeLayout(value={}){
  if(l.top+l.bottom>=l.height-.25){l.top=.25;l.bottom=.25;}
  l.paper=Object.hasOwn(presets,l.paper)?l.paper:"custom";
  l.orientation=l.width>l.height?"landscape":"portrait";
- l.header=String(l.header||"").slice(0,240);l.footer=String(l.footer||"").slice(0,240);l.numbers=!!l.numbers;return l;
+ l.header=String(l.header||"").slice(0,240);l.footer=String(l.footer||"").slice(0,240);l.numbers=!!l.numbers;l.numberStart=Math.round(finite(l.numberStart,0,99999,1));l.numberPosition=l.numberPosition==="header"?"header":"footer";return l;
 }
 // Do not retain scripts, event handlers, embedded frames, network images or unsafe URLs.
 const tags=new Set("P DIV SPAN BR B STRONG I EM U S STRIKE DEL SUB SUP H1 H2 H3 H4 H5 H6 BLOCKQUOTE PRE CODE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH HR A IMG FONT".split(" "));
@@ -90,6 +90,7 @@ function makePage(data,index){
  const paper=document.createElement("article");paper.className="doc-paper";
  const head=document.createElement("div");head.className="doc-header";
  const foot=document.createElement("div");foot.className="doc-footer";
+ for(const [element,key] of [[head,"header"],[foot,"footer"]]){element.tabIndex=0;element.setAttribute("role","button");element.setAttribute("aria-label","Edit "+key);element.title="Click to edit "+key;element.onclick=()=>editDecoration(key);element.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();editDecoration(key)}}}
  const ed=document.createElement("div");ed.className="doc-content";ed.contentEditable="true";ed.setAttribute("role","textbox");ed.setAttribute("aria-multiline","true");ed.spellcheck=true;ed.innerHTML=sanitize(data.html)||"<p><br></p>";
  const ink=document.createElementNS(ns,"svg");ink.classList.add("doc-ink");ink.setAttribute("viewBox","0 0 "+model.layout.width*96+" "+model.layout.height*96);
  for(const p of validInk(data.ink))ink.append(inkPath(p));
@@ -112,8 +113,8 @@ function render(){
 function updateDecorations(){
  pages().forEach((p,i)=>{
   p.querySelector(".doc-content").setAttribute("aria-label","Document page "+(i+1));
-  p.querySelector(".doc-header").textContent=model.layout.header;
-  p.querySelector(".doc-footer").textContent=[model.layout.footer,model.layout.numbers?String(i+1):""].filter(Boolean).join("   ·   ");
+  p.querySelector(".doc-header").textContent=decorationText("header",i);
+  p.querySelector(".doc-footer").textContent=decorationText("footer",i);
  });
 }
 function setActive(i){active=Math.max(0,Math.min(pages().length-1,i));pages().forEach((p,n)=>p.dataset.active=String(n===active));updateInfo();}
@@ -514,7 +515,7 @@ function htmlExport(){
  '@media print { html, body { background: white; margin: 0; padding: 0; } section.paper { margin: 0; box-shadow: none; } .content { overflow: hidden; } }'
  ].join("\n");
  return ['<!doctype html>','<html lang="en">','<head>','  <meta charset="utf-8">','  <meta name="viewport" content="width=device-width, initial-scale=1">','  <meta name="referrer" content="no-referrer">','  <meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">','  <title>'+esc(model.title)+'</title>','  <style>',css,'  </style>','</head>','<body>',
- ...model.pages.map((p,i)=>['<section class="paper" aria-label="Page '+(i+1)+'">','  <header>'+esc(l.header)+'</header>','  <div class="content">',content(p.html),'  </div>','  <svg class="ink" xmlns="'+ns+'" viewBox="0 0 '+l.width*96+' '+l.height*96+'">',p.ink.map(v=>inkPath(v).outerHTML).join("\n"),'  </svg>','  <footer>'+esc([l.footer,l.numbers?i+1:""].filter(Boolean).join(" · "))+'</footer>','</section>'].join("\n")),
+ ...model.pages.map((p,i)=>['<section class="paper" aria-label="Page '+(i+1)+'">','  <header>'+esc(decorationText("header",i))+'</header>','  <div class="content">',content(p.html),'  </div>','  <svg class="ink" xmlns="'+ns+'" viewBox="0 0 '+l.width*96+' '+l.height*96+'">',p.ink.map(v=>inkPath(v).outerHTML).join("\n"),'  </svg>','  <footer>'+esc(decorationText("footer",i))+'</footer>','</section>'].join("\n")),
  '</body>','</html>',''].join("\n");
 }
 function printDoc(){updateInfo();if(pages().some(p=>p.dataset.overflow==="true")){say("Some text extends beyond the paper. Use Insert → Flow overflowing text or Page break here before printing.");alert("One or more pages overflow. Use Insert → Flow overflowing text or move text to another page before printing, so nothing is clipped.");return;}window.print();}
@@ -536,12 +537,16 @@ on("doc-table-row",()=>{const cell=currentCell();if(!cell){say("Click inside a t
 on("doc-table-column",()=>{const cell=currentCell();if(!cell){say("Click inside a table first.");return;}for(const row of cell.closest("table").rows)row.insertCell(Math.min(cell.cellIndex+1,row.cells.length)).innerHTML="<br>";mark();});
 on("doc-link",()=>{const v=prompt("Enter an http(s) URL or mailto link");const href=v&&safeHref(v);if(href)cmd("createLink",href);else if(v)say("Enter a valid website or mailto link.");});on("doc-rule",()=>cmd("insertHorizontalRule"));on("doc-symbol",()=>{const v=prompt("Enter a symbol","♥");if(v)cmd("insertText",v);});
 on("doc-header-footer",()=>{const h=prompt("Header text",model.layout.header);if(h===null)return;const f=prompt("Footer text",model.layout.footer);if(f===null)return;model.layout=safeLayout({...model.layout,header:h,footer:f});updateDecorations();mark();});
-on("doc-page-numbers",()=>{model.layout.numbers=!model.layout.numbers;updateDecorations();mark();});
+function decorationText(key,i){const l=model.layout;return [l[key],l.numbers&&l.numberPosition===key?String(i+l.numberStart):""].filter(Boolean).join("   ·   ")}
+function editDecoration(key){const d=$("doc-decoration-dialog");$("doc-decoration-title").textContent="Edit "+key;$("doc-decoration-text").value=model.layout[key];$("doc-number-enabled").checked=model.layout.numbers;$("doc-number-start").value=model.layout.numberStart;$("doc-number-position").value=model.layout.numberPosition;d.dataset.key=key;d.showModal();}
+on("doc-page-numbers",()=>editDecoration("footer"));
+on("doc-decoration-save",()=>{const d=$("doc-decoration-dialog");model.layout=safeLayout({...model.layout,[d.dataset.key]:$("doc-decoration-text").value,numbers:$("doc-number-enabled").checked,numberStart:$("doc-number-start").value,numberPosition:$("doc-number-position").value});updateDecorations();mark();d.close()});
+on("doc-decoration-cancel",()=>$("doc-decoration-dialog").close());
 on("doc-draw-toggle",()=>toggleDraw(!drawing));on("doc-erase",()=>{if(!drawing)toggleDraw(true);eraser=!eraser;$("doc-erase").setAttribute("aria-pressed",String(eraser));say(eraser?"Eraser: tap an ink stroke to remove it.":"Pen active.");});
 on("doc-draw-clear",()=>{if(confirm("Clear all ink on this page?")){pages()[active].querySelector(".doc-ink").replaceChildren();mark();}});
 function presetDimensions(){const p=presets[$("doc-paper").value];if(p){const [w,h]=$("doc-orientation").value==="landscape"?[p[1],p[0]]:p;$("doc-width").value=w;$("doc-height").value=h;}}
 $("doc-paper").onchange=presetDimensions;$("doc-orientation").onchange=()=>{if($("doc-paper").value==="custom"){const w=$("doc-width").value;$("doc-width").value=$("doc-height").value;$("doc-height").value=w;}else presetDimensions();};
-on("doc-layout-apply",()=>{model.layout=safeLayout({...model.layout,paper:$("doc-paper").value,width:$("doc-width").value,height:$("doc-height").value,top:$("doc-margin-top").value,bottom:$("doc-margin-bottom").value,left:$("doc-margin-left").value,right:$("doc-margin-right").value});applyLayout();mark();});
+on("doc-layout-apply",()=>{model.layout=safeLayout({...model.layout,paper:$("doc-paper").value,width:$("doc-width").value,height:$("doc-height").value,top:$("doc-margin-top").value,bottom:$("doc-margin-bottom").value,left:$("doc-margin-left").value,right:$("doc-margin-right").value});applyLayout();flowOverflow();mark();});
 $("doc-zoom").oninput=e=>setZoom(Number(e.target.value));on("doc-fit",()=>{fitMode="width";autoFitPage=true;fitWholePage()});
 on("doc-toc",()=>toc());on("doc-toc-refresh",()=>toc(true));on("doc-find",()=>{const v=prompt("Find text");if(!v)return;const q=v.toLowerCase();const i=editors().findIndex(e=>e.innerText.toLowerCase().includes(q));if(i<0){say("Text not found.");return;}go(i,true);say("Text found on page "+(i+1)+".");});
 on("doc-replace",()=>{const a=prompt("Find exact text");if(!a)return;const b=prompt("Replace with","");if(b===null)return;let count=0;for(const ed of editors()){const walker=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT);let n;while(n=walker.nextNode()){const parts=n.data.split(a);if(parts.length>1){count+=parts.length-1;n.data=parts.join(b);}}}mark();say("Replaced "+count+" occurrence(s) within text runs.");});
