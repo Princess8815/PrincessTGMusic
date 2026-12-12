@@ -1,4 +1,4 @@
-const CACHE="ptg-public-v3";
+const CACHE="ptg-public-v4";
 const SHELL=["/app.html","/script/mobile-player.js","/script/mobile-core.mjs","/script/firebase.js","/script/firebase-mode.js","/site.webmanifest","/ptg-app-icon.svg","/ptg-app-icon-192.png","/ptg-app-icon-512.png"];
 const SDK=["app","auth","firestore","functions","messaging"].map(n=>"https://www.gstatic.com/firebasejs/13.2.0/firebase-"+n+".js");
 self.addEventListener("install",e=>e.waitUntil((async()=>{

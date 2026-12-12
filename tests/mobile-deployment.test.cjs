@@ -54,3 +54,19 @@ test("push callables enforce authentication, owner-only deregistration and staff
   const result=await exports.sendPush(as("admin",{category:"songs",title:"Hi",body:"Test"}));assert.equal(result.sent,0);assert.equal(sends,0);
   await exports.unregisterPush(as("member",{token}));assert.equal(data.size,0);
 });
+
+test("mobile player starts collapsed and toggling never changes the audio or queue",()=>{
+  const source=read("script/mobile-player.js").toString();
+  const markup=JSON.parse(source.match(/^root\.innerHTML=(.*);$/m)[1]);
+  assert.match(markup,/<div id="player-panel" hidden>/);
+  assert.match(markup,/aria-expanded="false" aria-controls="player-panel"/);
+  assert.equal((markup.match(/<audio\b/g)||[]).length,1);
+  assert.match(markup,/id="mini-play"/);assert.match(markup,/id="mini-next"/);
+  const els=Object.fromEntries(["player-panel","player-toggle","player-chevron","player-close"].map(id=>[id,{hidden:true,attrs:{},setAttribute(k,v){this.attrs[k]=v},focus(){this.focused=true}}]));
+  const audio={paused:false,src:"song.mp3"},queue=["song.mp3"];
+  const segment=source.slice(source.indexOf("function setPlayerExpanded("),source.indexOf("function togglePlayback("));
+  vm.runInNewContext(segment,{$:id=>els[id],audio,queue});
+  els["player-toggle"].onclick();assert.equal(els["player-panel"].hidden,false);assert.equal(els["player-toggle"].attrs["aria-expanded"],"true");
+  els["player-close"].onclick();assert.equal(els["player-panel"].hidden,true);assert.equal(els["player-toggle"].attrs["aria-expanded"],"false");assert.equal(els["player-toggle"].focused,true);
+  assert.equal(audio.paused,false);assert.equal(audio.src,"song.mp3");assert.deepEqual(queue,["song.mp3"]);
+});
