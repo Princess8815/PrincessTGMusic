@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "PrincessTG Creations",
+  "short_name": "PrincessTG",
+  "start_url": "/app.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#30283f",
+  "theme_color": "#30283f",
+  "icons": [
+    {
+      "src": "/ptg-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
