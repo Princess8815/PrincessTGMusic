@@ -45,7 +45,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),"ptg-migration-"));
 try {
  for(const dir of ["albums","arts","assets","audioPlayer","data","images","pages","rpg","script","styles"])fs.mkdirSync(path.join(root,dir));
  for(const file of ["index.html","404.html","pages/store.html","rpg/index.html","app.html","push-admin.html"])fs.writeFileSync(path.join(root,file),original);
- for(const file of ["site-sw.js","site.webmanifest","ptg-app-icon.svg"])fs.writeFileSync(path.join(root,file),"app asset");
+ for(const file of ["site-sw.js","site.webmanifest","ptg-app-icon.svg","ptg-app-icon-192.png","ptg-app-icon-512.png"])fs.writeFileSync(path.join(root,file),"app asset");
  const phoenix='<!doctype html><html><body><script src="break-the-loop.js"></script></body></html>';
  const program="requestAnimationFrame(()=>{});";
  for(const file of ["phoenix.html","break-the-loop.html"])fs.writeFileSync(path.join(root,file),phoenix);
@@ -72,7 +72,7 @@ try {
  assert.ok(!fs.existsSync(path.join(root,"dist/workers")));
  assert.ok(!fs.existsSync(path.join(root,"dist/site-sw.js")));
  assert.equal(build("cloudflare",root),8);
- for(const file of ["site-sw.js","site.webmanifest","ptg-app-icon.svg"])assert.equal(fs.readFileSync(path.join(root,"dist",file),"utf8"),"app asset");
+ for(const file of ["site-sw.js","site.webmanifest","ptg-app-icon.svg","ptg-app-icon-192.png","ptg-app-icon-512.png"])assert.equal(fs.readFileSync(path.join(root,"dist",file),"utf8"),"app asset");
  assert.ok(fs.existsSync(path.join(root,"dist/app.html")));
  assert.ok(fs.existsSync(path.join(root,"dist/push-admin.html")));
  assert.equal(fs.readFileSync(path.join(root,"dist/assets/cd-printables/7-songs-in-7-days-back.png"),"utf8"),"back-art");

@@ -13,6 +13,7 @@ import {
 
 const $=id=>document.getElementById(id);
 const audio=$("profile-playlist-audio");
+let appPlaying=false,appTrack=null;
 let selectedId="",catalog=new Map(),audioPaths=[],currentKey="",shuffling=false,shuffleRemaining=[];
 let searchTerm="",sortMode="recent",colorFilter="all";
 const status=message=>{$("profile-playlist-status").textContent=message;};
@@ -37,24 +38,32 @@ function showLyrics(key){
 function showCurrent(){
   $("profile-playlist-now-playing").textContent=currentKey?songEntry(currentKey).title:"Choose a song";
   showLyrics(currentKey);
-  $("profile-playlist-play").textContent=audio.paused?"▶ Play":"⏸ Pause";
+  $("profile-playlist-play").textContent=(isAppParent(window)?!appPlaying:audio.paused)?"▶ Play":"⏸ Pause";
 }
 function stopAudio(){
   audio.pause();audio.removeAttribute("src");audio.load();
-  currentKey="";shuffleRemaining=[];showCurrent();
+  currentKey="";appPlaying=false;appTrack=null;shuffleRemaining=[];showCurrent();
 }
 async function playKey(key){
   if(!audioPaths.includes(key)){status("No on-site audio for this song. Open its details instead.");return;}
   const url=audioLink(key);registerPhoenixTrack(url,songEntry(key).title);
   if(!url)return;
   currentKey=key;
-  if(isAppParent(window)){const keys=playable();window.parent.postMessage({type:"ptg-play-queue",owner:auth.currentUser?.uid,name:selected()?.name,tracks:keys.map(k=>({title:songEntry(k).title,url:audioLink(k)})),index:keys.indexOf(key)},location.origin);status("Playing in app player");showCurrent();renderTracks();return;}
+  if(isAppParent(window)){const keys=playable();window.parent.postMessage({type:"ptg-play-queue",owner:auth.currentUser?.uid,name:selected()?.name,shuffle:shuffling,tracks:keys.map(k=>({title:songEntry(k).title,url:audioLink(k)})),index:keys.indexOf(key)},location.origin);appPlaying=true;appTrack=url;status("Playing in app player");showCurrent();renderTracks();return;}
   if(audio.src!==url){audio.src=url;audio.load();}
   try{await audio.play();status("Playing "+songEntry(key).title);}
   catch{status(publicError(null,"PTG-502"));}
   showCurrent();renderTracks();
 }
+function appControl(action,value){window.parent.postMessage({type:"ptg-player-control",action,value,owner:auth.currentUser?.uid},location.origin)}
+window.addEventListener("message",e=>{
+  if(!isAppParent(window)||e.source!==window.parent||e.origin!==location.origin||e.data?.type!=="ptg-player-state"||e.data.owner!==auth.currentUser?.uid)return;
+  const key=playable().find(k=>audioLink(k)===e.data.track);
+  if(key){currentKey=key;appTrack=e.data.track;appPlaying=!!e.data.playing;shuffling=!!e.data.shuffling;$("profile-playlist-shuffle").setAttribute("aria-pressed",String(shuffling))}else{appPlaying=false;appTrack=null}
+  showCurrent();renderTracks();
+});
 function next(){
+  if(isAppParent(window)&&appTrack){appControl("next");return}
   const keys=playable();
   if(!keys.length){status("This playlist has no playable audio.");return;}
   let key;
@@ -68,6 +77,7 @@ function next(){
   void playKey(key||keys[0]);
 }
 function previous(){
+  if(isAppParent(window)&&appTrack){appControl("previous");return}
   const keys=playable();
   if(!keys.length)return;
   const i=keys.indexOf(currentKey);
@@ -244,12 +254,13 @@ $("profile-playlist-color-filter").addEventListener("change",event=>{
 $("profile-playlist-prev").addEventListener("click",previous);
 $("profile-playlist-next").addEventListener("click",next);
 $("profile-playlist-play").addEventListener("click",()=>{
+  if(isAppParent(window)&&appTrack){appControl("toggle");return}
   if(!audio.paused)audio.pause();
   else if(audio.src)void audio.play();
   else if(playable().length)void playKey(playable()[0]);
 });
 $("profile-playlist-shuffle").addEventListener("click",()=>{
-  shuffling=!shuffling;shuffleRemaining=[];
+  shuffling=!shuffling;shuffleRemaining=[];if(isAppParent(window)&&appTrack)appControl("shuffle",shuffling);
   $("profile-playlist-shuffle").setAttribute("aria-pressed",String(shuffling));
   status(shuffling?"Shuffle enabled.":"Shuffle disabled.");
 });
