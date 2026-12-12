@@ -5,10 +5,10 @@
 <title>PrincessTG Docs | PrincessTG Creations</title>
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/auth.css">
-<link rel="stylesheet" href="../styles/docs.css?v=compact2">
+<link rel="stylesheet" href="../styles/docs.css?v=wordlayout1">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/docs.js?v=compact2"></script>
+<script type="module" src="../script/docs.js?v=wordlayout1"></script>
 <link rel="manifest" href="../docs.webmanifest"><meta name="theme-color" content="#30283f"></head>
 <body class="docs-body">
 <div id="auth-container"></div>
@@ -18,11 +18,11 @@
 <div>
 <h1>PrincessTG Docs</h1><p>A little more personality on paper.</p></div></div>
 <label class="docs-title-label"><span>Document title</span><input id="doc-title" maxlength="120" value="Untitled document"></label>
-<div class="docs-top-actions"><button id="doc-library">My documents</button><button id="doc-new">New</button><button id="doc-save">Save</button><button id="doc-share">Share</button><button id="doc-publish">Publish</button><a class="docs-board-link" href="docs-board.html">Public Doc Board</a><button id="doc-print">Print / PDF</button><button id="doc-booklet">Print booklet</button></div>
-</header>
+<div class="docs-top-actions"><button id="doc-quick-open">Open</button><button id="doc-quick-download" aria-expanded="false">Download ▾</button><button id="doc-library">My documents</button><button id="doc-new">New</button><button id="doc-save">Save</button><button id="doc-share">Share</button><button id="doc-publish">Publish</button><a class="docs-board-link" href="docs-board.html">Public Doc Board</a><button id="doc-print">Print / PDF</button><button id="doc-booklet">Print booklet</button></div>
+</header><div id="doc-download-menu" hidden><button data-download="doc-export">Editable PTG document</button><button data-download="doc-export-word">Word (.docx)</button><button data-download="doc-export-smart">Smart HTML document</button><button data-download="doc-export-html">Plain HTML</button><button data-download="doc-export-text">Plain text</button></div>
 <p id="doc-status" role="status" aria-live="polite">Checking account and opening your document workspace…</p>
 <nav class="docs-tabs" role="tablist" aria-label="Document tools">
-<button data-ribbon="home" role="tab" aria-selected="true">Home</button><button data-ribbon="insert" role="tab" aria-selected="false">Insert</button><button data-ribbon="draw" role="tab" aria-selected="false">Draw</button><button data-ribbon="layout" role="tab" aria-selected="false">Layout</button><button data-ribbon="references" role="tab" aria-selected="false">References</button><button data-ribbon="file" role="tab" aria-selected="false">File</button><button id="doc-collapse-ribbon" aria-expanded="true">Hide tools ▴</button><button id="doc-fit-page">Fit page</button>
+<button data-ribbon="home" role="tab" aria-selected="true">Home</button><button data-ribbon="insert" role="tab" aria-selected="false">Insert</button><button data-ribbon="draw" role="tab" aria-selected="false">Draw</button><button data-ribbon="layout" role="tab" aria-selected="false">Layout</button><button data-ribbon="references" role="tab" aria-selected="false">References</button><button data-ribbon="file" role="tab" aria-selected="false">File</button><button id="doc-collapse-ribbon" aria-expanded="true">Hide tools ▴</button><button id="doc-fit-page">Fit page</button><button id="doc-reading-zoom">100%</button>
 </nav>
 <div class="docs-ribbon" data-ribbon-panel="home">
 <div class="docs-tool-group"><span>History &amp; clipboard</span>
