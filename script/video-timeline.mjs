@@ -1,0 +1,5 @@
+export const end=c=>c.start+c.duration;
+export function splitClip(clips,id,t,newId){const c=clips.find(x=>x.id===id);if(!c||t<=c.start||t>=end(c))throw Error("Place playhead inside selected clip");return clips.flatMap(x=>x.id!==id?[x]:[{...x,duration:t-x.start},{...x,id:newId,start:t,offset:(x.offset||0)+t-x.start,duration:end(x)-t}]);}
+export function distribute(ids,start,finish,make){if(!ids.length||!Number.isFinite(start)||!Number.isFinite(finish)||start<0||finish<=start)throw Error("Select images and a valid interval");const d=(finish-start)/ids.length;return ids.map((id,i)=>make(id,start+i*d,d));}
+export function replaceInterval(clips,track,start,finish,id){return clips.flatMap(c=>{if(c.track!==track||end(c)<=start||c.start>=finish)return[c];const a=[];if(c.start<start)a.push({...c,duration:start-c.start});if(end(c)>finish)a.push({...c,id:id(),start:finish,offset:(c.offset||0)+finish-c.start,duration:end(c)-finish});return a;});}
+export const active=(clips,t,track)=>clips.filter(c=>c.track===track&&c.start<=t&&end(c)>t).sort((a,b)=>a.start-b.start);
