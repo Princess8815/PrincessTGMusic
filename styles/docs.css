@@ -141,3 +141,5 @@ body.docs-body .docs-heading-tools button{font-size:12px!important}
 body.docs-body .docs-app[data-ribbon-collapsed=true] .docs-ribbon{display:none!important}
 @media(max-width:850px){body.docs-body .docs-workspace{grid-template-columns:minmax(0,1fr)}body.docs-body .docs-app{height:calc(100dvh - 64px)}}
 }
+
+@media screen{body.docs-body{overflow:hidden!important}body.docs-body .docs-app{height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important}body.docs-body .docs-tool-group{align-content:start}body.docs-body .docs-pages{min-height:0}body.docs-body .docs-paper-scroll{overscroll-behavior:contain}body.docs-body .ptg-global-footer,body.docs-body .ptg-site-footer{display:none!important}@media(max-width:850px){body.docs-body .docs-app{height:calc(100dvh - 76px)!important;max-height:calc(100dvh - 76px)!important}}}
