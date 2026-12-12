@@ -52,7 +52,9 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
   // Only the designated output directory can be replaced.
   if (path.resolve(output)!==path.resolve(root,"dist")) throw Error("Unexpected output directory");
   fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
-  for(const entry of PUBLIC){
+  const appPages=["app.html","push-admin.html"];
+  const appAssets=["site-sw.js","site.webmanifest","ptg-app-icon.svg"];
+  for(const entry of [...PUBLIC,...appPages,...(mode==="cloudflare"?appAssets:[])]){
     fs.cpSync(path.join(root,entry),path.join(output,entry),{
       recursive:true,filter: source=>{
         const name=path.basename(source);
