@@ -51,6 +51,18 @@ export default {async fetch(req,env){
  response=new Response(upstream.body,{headers:{"Content-Type":"audio/mpeg"}});
  }
  else if(req.method==="GET"&&p==="/recordings")response=json(await env.DB.prepare("SELECT id,voice_id,model_id,script,created FROM recordings WHERE state='ready' ORDER BY created DESC LIMIT 200").all());
+ else if(req.method==="POST"&&p==="/recordings/delete"){
+ const raw=await req.text();if(raw.length>4096)fail("Request too large",413);
+ const {id}=JSON.parse(raw);if(!validId(id))fail("Invalid ID");
+ const row=await env.DB.prepare("SELECT id,state,created FROM recordings WHERE id=?").bind(id).first();
+ if(!row)fail("Recording not found",404);if(row.state==="pending")fail("Recording is being generated",409);
+ // Keep the rolling billing reservation until it expires, even if audio is deleted.
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS recording_deletion_usage (id TEXT PRIMARY KEY,created INTEGER NOT NULL,characters INTEGER NOT NULL)").run();
+ await env.DB.batch([env.DB.prepare("INSERT INTO recording_deletion_usage(id,created,characters) SELECT id,created,length(script) FROM recordings WHERE id=? AND state!='pending' ON CONFLICT(id) DO UPDATE SET created=excluded.created,characters=recording_deletion_usage.characters+excluded.characters").bind(id),env.DB.prepare("UPDATE recordings SET state='failed' WHERE id=? AND state!='pending'").bind(id)]);
+ await env.AUDIO.delete(id+".mp3");
+ await env.DB.prepare("DELETE FROM recordings WHERE id=? AND state='failed'").bind(id).run();
+ response=json({ok:true});
+ }
  else if(req.method==="GET"&&p.startsWith("/audio/")){
  const id=p.slice(7);if(!validId(id))fail("Invalid ID");
  const row=await env.DB.prepare("SELECT id FROM recordings WHERE id=? AND state='ready'").bind(id).first();
@@ -64,7 +76,9 @@ export default {async fetch(req,env){
  if(existing){if(existing.state==="ready"&&existing.script===script&&existing.voice_id===voiceId&&existing.model_id===modelId)response=json({id,cached:true});else fail("ID already reserved; choose a new ID",409);}
  else{
  const cap=Number(env.DAILY_CHARACTER_LIMIT||10000);
- const reserve=await env.DB.prepare("INSERT OR IGNORE INTO recordings(id,voice_id,model_id,script,created,actor,state) SELECT ?,?,?,?,?,?,'pending' WHERE (SELECT COALESCE(SUM(length(script)),0) FROM recordings WHERE created>=?) + ? <= ?").bind(id,voiceId,modelId,script,Date.now(),uid,Date.now()-86400000,script.length,cap).run();
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS recording_deletion_usage (id TEXT PRIMARY KEY,created INTEGER NOT NULL,characters INTEGER NOT NULL)").run();
+ await env.DB.prepare("DELETE FROM recording_deletion_usage WHERE created<?").bind(Date.now()-86400000).run();
+ const reserve=await env.DB.prepare("INSERT OR IGNORE INTO recordings(id,voice_id,model_id,script,created,actor,state) SELECT ?,?,?,?,?,?,'pending' WHERE (SELECT COALESCE(SUM(length(script)),0) FROM recordings WHERE created>=?) + (SELECT COALESCE(SUM(characters),0) FROM recording_deletion_usage WHERE created>=?) + ? <= ?").bind(id,voiceId,modelId,script,Date.now(),uid,Date.now()-86400000,Date.now()-86400000,script.length,cap).run();
  if(reserve.meta.changes!==1)fail("Daily limit reached or ID already reserved",429);
  try{
  const audio=await eleven(env,"text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=mp3_44100_128",{method:"POST",body:JSON.stringify({text:script,model_id:modelId})});
