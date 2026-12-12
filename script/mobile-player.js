@@ -1,6 +1,6 @@
 import {acceptQueue,wrapIndex,cleanLibrary,categories} from "./mobile-core.mjs";
 const root=document.getElementById("ptg-mobile-player"),frame=document.getElementById("site");
-root.innerHTML='<strong id="track">Music · ready</strong><audio controls controlslist="nodownload noremoteplayback" id="audio"></audio><div class="controls"><button id="prev">Previous</button><button id="next">Next</button><button id="stop">Stop</button><button id="shuffle" aria-pressed="false">Shuffle</button></div><details><summary>Offline music</summary><div class="controls"><button id="save">Download playlist</button><button id="clear">Remove offline music</button><select id="library" aria-label="Offline playlists"><option value="">Offline playlists</option></select></div><p>Downloads stay on this device and are available to the signed-in account.</p></details><details><summary>Notifications</summary><fieldset id="pushPrefs"><legend>Notification preferences</legend></fieldset><div class="controls"><button id="pushSave">Save preferences</button><button id="pushDisable">Disable notifications</button></div></details><small id="status" role="status" aria-live="polite"></small>';
+root.innerHTML="<div id=\"player-bar\"><button id=\"player-toggle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"player-panel\" aria-label=\"Expand music player\"><span class=\"music-symbol\" aria-hidden=\"true\">♫</span><strong id=\"track\">Music · ready</strong><span id=\"player-chevron\" aria-hidden=\"true\">▲</span></button><button id=\"mini-play\" type=\"button\" aria-label=\"Play\" disabled>▶</button><button id=\"mini-next\" type=\"button\" aria-label=\"Next track\" disabled>⏭</button></div><div id=\"player-panel\" hidden><div class=\"panel-heading\"><strong>Music player</strong><button id=\"player-close\" type=\"button\" aria-label=\"Collapse music player\">Close ▾</button></div><audio controls controlslist=\"nodownload noremoteplayback\" id=\"audio\"></audio><div class=\"controls\"><button id=\"prev\">Previous</button><button id=\"next\">Next</button><button id=\"stop\">Stop</button><button id=\"shuffle\" aria-pressed=\"false\">Shuffle</button></div><details><summary>Offline music</summary><div class=\"controls\"><button id=\"save\">Download playlist</button><button id=\"clear\">Remove offline music</button><select id=\"library\" aria-label=\"Offline playlists\"><option value=\"\">Offline playlists</option></select></div><p>Downloads stay on this device and are available to the signed-in account.</p></details><details><summary>Notifications</summary><fieldset id=\"pushPrefs\"><legend>Notification preferences</legend></fieldset><div class=\"controls\"><button id=\"pushSave\">Save preferences</button><button id=\"pushDisable\">Disable notifications</button></div></details></div><small id=\"status\" role=\"status\" aria-live=\"polite\"></small>";
 const $=id=>document.getElementById(id),audio=$("audio"),status=t=>$("status").textContent=t;
 let queue=[],index=0,shuffling=false,shuffleRemaining=[],owner="guest",accountReady=false,library={},generation=0,downloadGeneration=0,objectURL=null,installPrompt=null,currentName="Music queue",keyPromise,auth,app,functions,messaging,unsubscribeMessage,pushGeneration=0;
 const CACHE="ptg-offline-music-v2",LIBRARY="ptg-offline-library",TOKEN="ptg-push-device-v1";
@@ -27,7 +27,32 @@ function deviceKey(){
 }
 async function seal(r){const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:"AES-GCM",iv},await deviceKey(),await r.arrayBuffer());return new Response(new Blob([iv,data]))}
 async function unseal(r){const b=await r.arrayBuffer();return new Blob([await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},await deviceKey(),b.slice(12))],{type:"audio/mpeg"})}
+// Collapsing the panel only changes its visibility; the same audio element and queue remain mounted.
+function setPlayerExpanded(expanded){
+  $("player-panel").hidden=!expanded;
+  $("player-toggle").setAttribute("aria-expanded",String(expanded));
+  $("player-toggle").setAttribute("aria-label",expanded?"Collapse music player":"Expand music player");
+  $("player-chevron").textContent=expanded?"▼":"▲";
+}
+$("player-toggle").onclick=()=>setPlayerExpanded($("player-panel").hidden);
+$("player-close").onclick=()=>{setPlayerExpanded(false);$("player-toggle").focus()};
+function togglePlayback(){
+  if(audio.paused){
+    if(audio.getAttribute("src"))audio.play().catch(()=>status("Tap Play to start music."));
+    else if(queue.length)void play(index);
+  }else audio.pause();
+}
+$("mini-play").onclick=togglePlayback;
+$("mini-next").onclick=()=>void nextTrack();
+function syncMiniPlayer(){
+  const playing=!audio.paused;
+  $("mini-play").textContent=playing?"❚❚":"▶";
+  $("mini-play").setAttribute("aria-label",playing?"Pause":"Play");
+  $("mini-play").disabled=!queue.length&&!audio.getAttribute("src");
+  $("mini-next").disabled=!queue.length;
+}
 function broadcastState(){
+  syncMiniPlayer();
   frame.contentWindow?.postMessage({type:"ptg-player-state",owner,playing:!audio.paused,track:audio.getAttribute("src")?queue[index]?.url:null,shuffling},location.origin);
 }
 function setShuffle(value){shuffling=!!value;shuffleRemaining=[];$("shuffle").setAttribute("aria-pressed",String(shuffling));broadcastState()}
@@ -55,7 +80,7 @@ window.addEventListener("message",e=>{
   if(e.data?.type==="ptg-player-control"){
     if(e.data.owner!==undefined&&(!accountReady||e.data.owner!==owner))return;
     if(e.data.action==="pause")audio.pause();
-    if(e.data.action==="toggle"){if(audio.paused){if(audio.getAttribute("src"))audio.play().catch(()=>status("Tap Play to start music."));else void play(index)}else audio.pause()}
+    if(e.data.action==="toggle")togglePlayback();
     if(e.data.action==="stop")resetPlayer();
     if(e.data.action==="shuffle")setShuffle(e.data.value);
     if(e.data.action==="next")void nextTrack();
@@ -63,7 +88,7 @@ window.addEventListener("message",e=>{
     return;
   }
   const next=acceptQueue(e.data,location.origin,owner,accountReady);if(!next)return;
-  queue=next.tracks;currentName=next.name;shuffleRemaining=[];if(typeof e.data.shuffle==="boolean")setShuffle(e.data.shuffle);void play(next.index);
+  queue=next.tracks;syncMiniPlayer();currentName=next.name;shuffleRemaining=[];if(typeof e.data.shuffle==="boolean")setShuffle(e.data.shuffle);void play(next.index);
 });
 $("prev").onclick=()=>void play(index-1);$("next").onclick=()=>void nextTrack();$("stop").onclick=resetPlayer;$("shuffle").onclick=()=>setShuffle(!shuffling);audio.onended=()=>void nextTrack();
 for(const event of ["play","pause","emptied"])audio.addEventListener(event,broadcastState);frame.addEventListener("load",broadcastState);
