@@ -186,6 +186,7 @@ const GROUPS=[
   {title:"Productivity",links:[
     ["PrincessTG Docs","pages/docs.html","docs"],
     ["Starlight Voice Studio","pages/voice-studio.html","docs"],
+    ["Starlight Video Studio","pages/video-studio.html","docs"],
     ["PTG Map Editor","pages/map-editor.html","docs"],
     ["Public Doc Board","pages/docs-board.html","docs"]]},
   {title:"Wellness",links:[
