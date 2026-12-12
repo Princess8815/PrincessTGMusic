@@ -340,6 +340,14 @@
               <input id="profile-playlist-create-color" type="color" value="#8b5cf6">
               <button type="submit" id="profile-playlist-create">Create playlist</button>
             </form>
+            <details class="profile-playlist-transfer"><summary>Import playlist</summary>
+              <label for="profile-playlist-import-file">Choose a JSON or text playlist</label><input type="file" id="profile-playlist-import-file" accept=".json,.txt,application/json,text/plain">
+              <label for="profile-playlist-import-name">New playlist name (optional)</label><input id="profile-playlist-import-name" maxlength="90" placeholder="Use imported name">
+              <label for="profile-playlist-import-text">Or paste song titles, one per line</label><textarea id="profile-playlist-import-text" rows="5" placeholder="Song title"></textarea>
+              <button type="button" id="profile-playlist-import-preview">Preview import</button>
+              <div id="profile-playlist-import-result" role="status" aria-live="polite"></div>
+              <button type="button" id="profile-playlist-import-confirm" disabled>Create imported playlist</button>
+            </details>
           </aside>
           <div class="profile-playlist-detail">
             <div id="profile-playlist-empty-state" class="playlist-detail-empty">
@@ -355,6 +363,7 @@
                 <div class="playlist-detail-actions">
                   <label for="profile-playlist-color">Color</label>
                   <input type="color" id="profile-playlist-color" value="#8b5cf6" aria-label="Change playlist color">
+                  <button type="button" id="profile-playlist-export">Export playlist</button>
                   <button type="button" id="profile-playlist-send">✉ Send playlist</button>
                   <button type="button" id="profile-playlist-delete" class="danger-button">Delete playlist</button>
                 </div>

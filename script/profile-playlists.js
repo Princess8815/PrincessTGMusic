@@ -1,3 +1,4 @@
+import {parsePlaylist,matchPlaylist,exportPlaylist} from "./playlist-transfer.mjs";
 import {isAppParent} from "./mobile-core.mjs";
 import {registerPhoenixTrack} from "./phoenix-listener.js";
 import {publicError} from "./site-errors.js";
@@ -14,6 +15,7 @@ import {
 const $=id=>document.getElementById(id);
 const audio=$("profile-playlist-audio");
 let appPlaying=false,appTrack=null;
+let importPreview=null,catalogReady=false;
 let selectedId="",catalog=new Map(),audioPaths=[],currentKey="",shuffling=false,shuffleRemaining=[];
 let searchTerm="",sortMode="recent",colorFilter="all";
 const status=message=>{$("profile-playlist-status").textContent=message;};
@@ -209,6 +211,7 @@ async function buildCatalog(uid){
     const id=String(song.pageId||"");
     if(id)catalog.set("song:"+id,{...song,key:"song:"+id,playable:false});
   });
+  catalogReady=songResult.status==="fulfilled"&&indexResult.status==="fulfilled";
   refreshList();
   if(songResult.status!=="fulfilled"||indexResult.status!=="fulfilled"){
     status(publicError(null,"PTG-501"));
@@ -268,10 +271,64 @@ audio.addEventListener("ended",next);
 audio.addEventListener("play",showCurrent);
 audio.addEventListener("pause",showCurrent);
 window.addEventListener("princesstg:playlists-change",refreshList);
+
+
+const importText=$("profile-playlist-import-text"),importName=$("profile-playlist-import-name"),importFile=$("profile-playlist-import-file"),importResult=$("profile-playlist-import-result"),importConfirm=$("profile-playlist-import-confirm");
+function resetImport(clear=false){
+  importPreview=null;importConfirm.disabled=true;importResult.replaceChildren();
+  if(clear){importText.value="";importName.value="";importFile.value=""}
+}
+importText.addEventListener("input",()=>resetImport());
+importName.addEventListener("input",()=>resetImport());
+importFile.addEventListener("change",async()=>{
+  resetImport();const file=importFile.files?.[0],uid=auth.currentUser?.uid;if(!file)return;
+  if(file.size>1000000){importResult.textContent="File exceeds 1 MB.";return}
+  try{const value=await file.text();if(auth.currentUser?.uid===uid&&importFile.files?.[0]===file)importText.value=value}
+  catch{importResult.textContent="Unable to read playlist file."}
+});
+$("profile-playlist-import-preview").addEventListener("click",()=>{
+  resetImport();
+  try{
+    const uid=auth.currentUser?.uid;if(!uid)throw Error("Sign in to import playlists.");
+    if(!catalogReady)throw Error("The music catalog is still loading or unavailable. Reconnect and reload before importing.");
+    const parsed=parsePlaylist(importText.value);
+    if(importName.value.trim())parsed.name=importName.value.trim();
+    const result=matchPlaylist(parsed.tracks,catalog.values());
+    importPreview={uid,parsed,result};
+    const summary=document.createElement("p");summary.textContent=result.matched.length+" matched, "+result.unmatched.length+" not found, "+result.ambiguous.length+" ambiguous, "+result.duplicates.length+" duplicates. "+result.matched.filter(x=>!x.playable).length+" matched songs have no playable audio.";
+    importResult.append(summary);
+    for(const [label,items] of [["Matched songs (in order)",result.matched],["Not found",result.unmatched],["Ambiguous titles",result.ambiguous],["Duplicate entries (skipped)",result.duplicates]]){
+      if(!items.length)continue;
+      const d=document.createElement("details"),s=document.createElement("summary"),ol=document.createElement("ol");s.textContent=label+" ("+items.length+")";
+      for(const item of items){const li=document.createElement("li");li.textContent=item.position+". "+item.title+(item.options?.length?" — "+item.options.map(x=>x.key).join(", "):"");ol.append(li)}
+      d.append(s,ol);importResult.append(d);
+    }
+    importConfirm.disabled=!result.matched.length;
+  }catch(e){importResult.textContent=e.message||"Could not preview import."}
+});
+importConfirm.addEventListener("click",async()=>{
+  const p=importPreview;if(!p||auth.currentUser?.uid!==p.uid)return;
+  const {parsed,result}=p;
+  const skipped=result.unmatched.length+result.ambiguous.length+result.duplicates.length;
+  if(skipped&&!confirm("Create playlist with "+result.matched.length+" matched songs and skip "+skipped+" unresolved or duplicate entries?"))return;
+  importConfirm.disabled=true;
+  try{
+    const playlist=await createPlaylist(parsed.name,result.matched.map(x=>x.key),parsed.color);
+    if(auth.currentUser?.uid!==p.uid)return;
+    resetImport(true);selectPlaylist(playlist.id);refreshList();status("Imported "+playlist.name+" with "+playlist.tracks.length+" songs.");
+  }catch(e){if(auth.currentUser?.uid===p.uid&&importPreview===p){const msg=document.createElement("p");msg.textContent=e.message||"Import failed.";importResult.append(msg);importConfirm.disabled=false}}
+});
+$("profile-playlist-export").addEventListener("click",()=>{
+  const playlist=selected();if(!playlist||!auth.currentUser)return;
+  const blob=new Blob([exportPlaylist(playlist,songEntry)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=(playlist.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"playlist")+".json";
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+});
+
 onAuthStateChanged(auth,user=>{
   stopAudio();
   selectedId=user?(localStorage.getItem(storageKey())||""):"";
-  catalog=new Map();audioPaths=[];
+  catalog=new Map();audioPaths=[];catalogReady=false;resetImport(true);
   refreshList();
   if(user){
     void buildCatalog(user.uid);
