@@ -720,3 +720,11 @@ downloadMenu.querySelectorAll("[data-download]").forEach(b=>b.onclick=()=>{close
 document.addEventListener("click",e=>{if(!downloadMenu.contains(e.target)&&!downloadButton.contains(e.target))closeDownload()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDownload()});
 on("doc-reading-zoom",()=>{autoFitPage=false;setZoom(100);go(active)});
+
+const mainMenu=$("doc-main-menu"),hamburger=$("doc-hamburger");
+$("doc-account-slot").append($("auth-container"));
+function closeMainMenu(){mainMenu.hidden=true;hamburger.setAttribute("aria-expanded","false")}
+on("doc-hamburger",()=>{mainMenu.hidden=!mainMenu.hidden;hamburger.setAttribute("aria-expanded",String(!mainMenu.hidden));});
+document.addEventListener("click",e=>{if(!mainMenu.contains(e.target)&&!hamburger.contains(e.target))closeMainMenu()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMainMenu()});
+mainMenu.querySelectorAll("button").forEach(b=>b.addEventListener("click",closeMainMenu));
