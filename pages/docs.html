@@ -5,10 +5,10 @@
 <title>PrincessTG Docs | PrincessTG Creations</title>
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/auth.css">
-<link rel="stylesheet" href="../styles/docs.css?v=wide1">
+<link rel="stylesheet" href="../styles/docs.css?v=pageedit1">
 <script type="module" src="../script/site-shell.js?v=docsnav2"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/docs.js?v=wide1"></script>
+<script type="module" src="../script/docs.js?v=pageedit1"></script>
 <link rel="manifest" href="../docs.webmanifest"><meta name="theme-color" content="#30283f"></head>
 <body class="docs-body">
 <div id="auth-container"></div>
@@ -43,7 +43,7 @@
 <div class="docs-tool-group"><span>Objects</span>
 <div><button id="doc-image">Picture</button><input id="doc-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden><button id="doc-image-size">Resize selected picture</button><button id="doc-table">Table</button><button id="doc-table-row">Add table row</button><button id="doc-table-column">Add column</button><button id="doc-link">Link</button><button id="doc-rule">Horizontal line</button><button id="doc-symbol">Symbol</button></div></div>
 <div class="docs-tool-group"><span>Page decorations</span>
-<div><button id="doc-header-footer">Header / footer</button><button id="doc-page-numbers">Toggle page numbers</button></div></div>
+<div><button id="doc-header-footer">Header / footer</button><button id="doc-page-numbers">Page numbers…</button></div></div>
 </div>
 <div class="docs-ribbon" data-ribbon-panel="draw" hidden>
 <div class="docs-tool-group"><span>Draw on the selected paper</span>
@@ -105,4 +105,4 @@
 <div class="docs-share-actions"><button id="doc-share-link">Create / update unlisted link</button><button id="doc-share-public">Publish / update public copy</button><button id="doc-share-revoke">Revoke link / unpublish</button></div><label>Read-only link <input id="doc-share-url" readonly></label>
 <div class="docs-share-actions"><button id="doc-share-copy">Copy link</button><button id="doc-share-mail">Attach to Site Mail</button><button id="doc-share-email">Email link</button><a href="docs-board.html">Public Doc Board</a></div><small>Revoking stops future access through this link; recipients may have retained copies.</small></dialog>
 <style id="doc-print-size"></style>
-</body></html>
+<dialog id="doc-decoration-dialog"><h2 id="doc-decoration-title">Edit header / footer</h2><label>Text <input id="doc-decoration-text" maxlength="240"></label><label><input type="checkbox" id="doc-number-enabled"> Show page numbers</label><label>Start at <input type="number" id="doc-number-start" min="0" max="99999" value="1"></label><label>Number location <select id="doc-number-position"><option value="header">Header</option><option value="footer">Footer</option></select></label><div><button id="doc-decoration-save">Apply</button><button id="doc-decoration-cancel">Cancel</button></div></dialog></body></html>
