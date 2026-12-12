@@ -4,7 +4,7 @@ compatibility_date = "2026-11-24"
 [vars]
 FIREBASE_PROJECT = "music-and-poetry"
 ALLOWED_ORIGINS = "https://princesstg-creations.com,https://princesstgcreations.pages.dev,http://127.0.0.1:5502,http://localhost:5502"
-DAILY_CHARACTER_LIMIT = "10000"
+DAILY_CHARACTER_LIMIT = "100000"
 [[d1_databases]]
 binding = "DB"
 database_name = "starlight-voice-studio"
