@@ -10,7 +10,7 @@ test("manifest includes real correctly sized PNG install icons and the app shell
   const m=JSON.parse(read("site.webmanifest"));assert.equal(m.start_url,"/app.html");assert.equal(m.scope,"/");assert.equal(m.display,"standalone");
   for(const size of [192,512]){
     const icon=m.icons.find(i=>i.sizes===size+"x"+size);assert.equal(icon.type,"image/png");
-    const bytes=read(icon.src.slice(1));assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");assert.equal(bytes.readUInt32BE(16),size);assert.equal(bytes.readUInt32BE(20),size);
+    const bytes=read(icon.src.slice(1).split("?")[0]);assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");assert.equal(bytes.readUInt32BE(16),size);assert.equal(bytes.readUInt32BE(20),size);
   }
   assert.ok(read("app.html").toString().includes('src="/script/mobile-player.js"'));
 });
@@ -70,3 +70,5 @@ test("mobile player starts collapsed and toggling never changes the audio or que
   els["player-close"].onclick();assert.equal(els["player-panel"].hidden,true);assert.equal(els["player-toggle"].attrs["aria-expanded"],"false");assert.equal(els["player-toggle"].focused,true);
   assert.equal(audio.paused,false);assert.equal(audio.src,"song.mp3");assert.deepEqual(queue,["song.mp3"]);
 });
+
+test("download failures expose reasons and the progress UI is outside the collapsed player",()=>{const s=read("script/mobile-player.js").toString();const m=JSON.parse(s.match(/^root\.innerHTML=(.*);$/m)[1]);for(const id of ["download-meter","download-resume","download-cancel","download-view","download-result"])assert.ok(m.includes('id="'+id+'"'));assert.match(s,/j\.failed\.push\(\{\.\.\.t,error:/);assert.match(s,/check Firebase Storage CORS/);assert.match(s,/Offline encryption failed/);assert.match(s,/Offline storage write failed/);assert.match(s,/if\(offlineUrls\.has\(t\.url\)\)continue/);});

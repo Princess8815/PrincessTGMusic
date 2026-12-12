@@ -1,6 +1,6 @@
 import {acceptQueue,wrapIndex,cleanLibrary,categories} from "./mobile-core.mjs";
 const root=document.getElementById("ptg-mobile-player"),frame=document.getElementById("site");
-root.innerHTML="<div id=\"player-bar\"><button id=\"player-toggle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"player-panel\" aria-label=\"Expand music player\"><span class=\"music-symbol\" aria-hidden=\"true\">♫</span><strong id=\"track\">Music · ready</strong><span id=\"player-chevron\" aria-hidden=\"true\">▲</span></button><button id=\"mini-play\" type=\"button\" aria-label=\"Play\" disabled>▶</button><button id=\"mini-next\" type=\"button\" aria-label=\"Next track\" disabled>⏭</button></div><div id=\"player-panel\" hidden><div class=\"panel-heading\"><strong>Music player</strong><button id=\"player-close\" type=\"button\" aria-label=\"Collapse music player\">Close ▾</button></div><audio controls controlslist=\"nodownload noremoteplayback\" id=\"audio\"></audio><div class=\"controls\"><button id=\"prev\">Previous</button><button id=\"next\">Next</button><button id=\"stop\">Stop</button><button id=\"shuffle\" aria-pressed=\"false\">Shuffle</button></div><details><summary>Offline music</summary><div class=\"controls\"><button id=\"save\">Download playlist</button><button id=\"clear\">Remove offline music</button><select id=\"library\" aria-label=\"Offline playlists\"><option value=\"\">Offline playlists</option></select></div><p>Downloads stay on this device and are available to the signed-in account.</p></details><details><summary>Notifications</summary><fieldset id=\"pushPrefs\"><legend>Notification preferences</legend></fieldset><div class=\"controls\"><button id=\"pushSave\">Save preferences</button><button id=\"pushDisable\">Disable notifications</button></div></details></div><div id=\"download-progress\" hidden><button id=\"download-summary\" type=\"button\" aria-controls=\"download-details\" aria-expanded=\"false\"><span id=\"download-label\">Downloads</span><span id=\"download-percent\">0%</span></button><progress id=\"download-meter\" value=\"0\" max=\"1\" aria-label=\"Songs downloaded\"></progress><div id=\"download-details\" hidden><p id=\"download-current\"></p><p id=\"download-stats\"></p><p id=\"download-storage\"></p><details id=\"download-errors\" hidden><summary>Failed songs</summary><ul id=\"download-failed\"></ul></details><div class=\"controls\"><button id=\"download-cancel\">Pause</button><button id=\"download-resume\">Resume / retry</button><button id=\"download-dismiss\">Hide</button></div></div><small id=\"download-result\" role=\"status\" aria-live=\"polite\"></small></div><small id=\"status\" role=\"status\" aria-live=\"polite\"></small>";
+root.innerHTML="<div id=\"player-bar\"><button id=\"player-toggle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"player-panel\" aria-label=\"Expand music player\"><span class=\"music-symbol\" aria-hidden=\"true\">♫</span><strong id=\"track\">Music · ready</strong><span id=\"player-chevron\" aria-hidden=\"true\">▲</span></button><button id=\"mini-play\" type=\"button\" aria-label=\"Play\" disabled>▶</button><button id=\"mini-next\" type=\"button\" aria-label=\"Next track\" disabled>⏭</button></div><div id=\"player-panel\" hidden><div class=\"panel-heading\"><strong>Music player</strong><button id=\"player-close\" type=\"button\" aria-label=\"Collapse music player\">Close ▾</button></div><audio controls controlslist=\"nodownload noremoteplayback\" id=\"audio\"></audio><div class=\"controls\"><button id=\"prev\">Previous</button><button id=\"next\">Next</button><button id=\"stop\">Stop</button><button id=\"shuffle\" aria-pressed=\"false\">Shuffle</button></div><details><summary>Offline music</summary><div class=\"controls\"><button id=\"save\">Download playlist</button><button id=\"download-view\">Download status</button><button id=\"clear\">Remove offline music</button><select id=\"library\" aria-label=\"Offline playlists\"><option value=\"\">Offline playlists</option></select></div><p>Downloads stay on this device and are available to the signed-in account.</p></details><details><summary>Notifications</summary><fieldset id=\"pushPrefs\"><legend>Notification preferences</legend></fieldset><div class=\"controls\"><button id=\"pushSave\">Save preferences</button><button id=\"pushDisable\">Disable notifications</button></div></details></div><div id=\"download-progress\" hidden><button id=\"download-summary\" type=\"button\" aria-controls=\"download-details\" aria-expanded=\"false\"><span id=\"download-label\">Downloads</span><span id=\"download-percent\">0%</span></button><progress id=\"download-meter\" value=\"0\" max=\"1\" aria-label=\"Songs downloaded\"></progress><div id=\"download-details\" hidden><p id=\"download-current\"></p><p id=\"download-stats\"></p><p id=\"download-storage\"></p><details id=\"download-errors\" hidden><summary>Failed songs</summary><ul id=\"download-failed\"></ul></details><div class=\"controls\"><button id=\"download-cancel\">Pause</button><button id=\"download-resume\">Resume / retry</button><button id=\"download-dismiss\">Hide</button></div></div><small id=\"download-result\" role=\"status\" aria-live=\"polite\"></small></div><small id=\"status\" role=\"status\" aria-live=\"polite\"></small>";
 const $=id=>document.getElementById(id),audio=$("audio"),status=t=>$("status").textContent=t;
 let queue=[],index=0,shuffling=false,shuffleRemaining=[],owner="guest",accountReady=false,library={},generation=0,downloadGeneration=0,objectURL=null,installPrompt=null,currentName="Music queue",keyPromise,auth,app,functions,messaging,unsubscribeMessage,pushGeneration=0;
 const CACHE="ptg-offline-music-v2",LIBRARY="ptg-offline-library",TOKEN="ptg-push-device-v1";
@@ -94,24 +94,25 @@ $("prev").onclick=()=>void play(index-1);$("next").onclick=()=>void nextTrack();
 for(const event of ["play","pause","emptied"])audio.addEventListener(event,broadcastState);frame.addEventListener("load",broadcastState);
 audio.onerror=()=>{if(audio.getAttribute("src"))status("This track could not be played. Check your connection or download it again.")};
 const JOBS="ptg-offline-download-jobs-v1";
-let jobs=read(JOBS,{}),downloadJob=null,downloadController=null,downloadBusy=false,downloadRun=null,offlineUrls=new Set(),offlineScan=0;
+let jobs=read(JOBS,{}),downloadJob=null,downloadController=null,downloadBusy=false,downloadRun=null,downloadHidden=false,offlineUrls=new Set(),offlineScan=0;
 if(!jobs||typeof jobs!=="object"||Array.isArray(jobs))jobs={};
 function saveJob(){if(!downloadJob)return true;jobs[downloadJob.uid]={name:downloadJob.name,tracks:downloadJob.tracks};return write(JOBS,jobs)}
 function deleteJob(uid){delete jobs[uid];write(JOBS,jobs)}
 function formatBytes(n){return n>=1073741824?(n/1073741824).toFixed(2)+" GB":n>=1048576?(n/1048576).toFixed(1)+" MB":Math.round(n/1024)+" KB"}
 function setDownloadDetails(open){$("download-details").hidden=!open;$("download-summary").setAttribute("aria-expanded",String(open))}
+$("download-view").onclick=()=>{if(!downloadJob)return status("No active download. Select a playlist to download.");downloadHidden=false;$("download-progress").hidden=false;setPlayerExpanded(false);setDownloadDetails(true)};
 $("download-summary").onclick=()=>setDownloadDetails($("download-details").hidden);
-$("download-dismiss").onclick=()=>{$("download-progress").hidden=true};
+$("download-dismiss").onclick=()=>{downloadHidden=true;$("download-progress").hidden=true};
 function showDownload(message,current=""){
   const j=downloadJob;if(!j||j.uid!==owner)return;
   const n=j.tracks.filter(t=>offlineUrls.has(t.url)).length,total=j.tracks.length;
-  $("download-progress").hidden=false;$("download-label").textContent=j.name+" · "+n+"/"+total+" songs";
+  $("download-progress").hidden=downloadHidden;$("download-label").textContent=j.name+" · "+n+"/"+total+" songs";
   $("download-percent").textContent=Math.floor(n/total*100)+"%";
   $("download-meter").max=total;$("download-meter").value=n;
   $("download-current").textContent=current;
   $("download-stats").textContent=(j.bytes?formatBytes(j.bytes)+" downloaded this session · ":"")+(j.speed?formatBytes(j.speed)+"/s · ":"")+j.failed.length+" failed";
   $("download-result").textContent=message;
-  $("download-errors").hidden=!j.failed.length;$("download-failed").replaceChildren(...j.failed.map(t=>{const li=document.createElement("li");li.textContent=t.title;return li}));
+  $("download-errors").hidden=!j.failed.length;$("download-failed").replaceChildren(...j.failed.map(t=>{const li=document.createElement("li");li.textContent=t.title+(t.error?" — "+t.error:"");return li}));
   $("download-cancel").disabled=!downloadBusy;$("download-resume").disabled=downloadBusy||j.complete;
 }
 async function scanOffline(){
@@ -133,13 +134,13 @@ async function storageStats(uid){
   }catch{}
 }
 function restoreDownload(){
-  downloadJob=null;$("download-progress").hidden=true;offlineUrls=new Set();offlineScan++;
+  downloadJob=null;downloadHidden=false;$("download-storage").textContent="";$("download-progress").hidden=true;offlineUrls=new Set();offlineScan++;
   if(!accountReady||owner==="guest")return;
   const raw=jobs[owner];if(raw){
     const data=acceptQueue({type:"ptg-play-queue",owner,name:raw.name,tracks:raw.tracks},location.origin,owner,true);
     if(data)downloadJob={uid:owner,name:data.name,tracks:data.tracks,failed:[],bytes:0,speed:0,complete:false};
   }
-  const uid=owner;void scanOffline().then(()=>{if(owner===uid&&downloadJob){showDownload("Saved download queue. Tap Resume / retry to continue.");void storageStats(uid)}});
+  const uid=owner;void scanOffline().then(()=>{if(owner===uid&&downloadJob&&!downloadBusy){showDownload("Saved download queue. Tap Resume / retry to continue.");void storageStats(uid)}});
 }
 function renderLibrary(){
   const s=$("library");s.replaceChildren(new Option("Offline playlists",""));
@@ -154,7 +155,7 @@ async function runDownload(){
   if(downloadBusy||!downloadJob||!accountReady||downloadJob.uid!==owner)return;
   const j=downloadJob,uid=owner,run=++downloadGeneration;
   const valid=()=>run===downloadGeneration&&uid===owner&&downloadJob===j;
-  downloadBusy=true;downloadController=new AbortController();const signal=downloadController.signal;
+  downloadHidden=false;downloadBusy=true;downloadController=new AbortController();const signal=downloadController.signal;
   j.failed=[];j.bytes=0;j.speed=0;j.complete=false;renderLibrary();setDownloadDetails(true);showDownload("Checking existing downloads…");
   const started=Date.now();
   try{
@@ -166,16 +167,19 @@ async function runDownload(){
       if(offlineUrls.has(t.url))continue;
       showDownload("Downloading…",t.title);
       try{
-        const r=await fetch(t.url,{mode:"cors",credentials:"omit",signal});
+        let r;
+        try{r=await fetch(t.url,{mode:"cors",credentials:"omit",signal})}catch(e){if(signal.aborted)throw e;throw Error("Network request blocked or unavailable"+(new URL(t.url).origin!==location.origin?" (check Firebase Storage CORS and connection)":""))}
         if(!r.ok)throw Error("HTTP "+r.status);
         const type=r.headers.get("content-type")||"";
         if(type.includes("text/html")||type.includes("application/json"))throw Error("Not an audio file");
-        const sealed=await seal(r);if(!valid())return;
+        let sealed;try{sealed=await seal(r)}catch(e){throw Error("Offline encryption failed: "+(e?.message||"device key unavailable"))}if(!valid())return;
         const size=(await sealed.clone().blob()).size;if(!valid())return;
-        await c.put(t.url,sealed);if(!valid())return;
+        try{await c.put(t.url,sealed)}catch(e){throw Error("Offline storage write failed: "+(e?.message||"storage unavailable"))}if(!valid())return;
         offlineUrls.add(t.url);j.bytes+=size;j.speed=j.bytes/Math.max(1,(Date.now()-started)/1000);
         sendOfflineState();
-      }catch(e){if(!valid()||signal.aborted)return;j.failed.push(t)}
+      }catch(e){if(!valid()||signal.aborted)return;j.failed.push({...t,error:e?.message||"Unknown download error"});
+        if(j.failed.length>=3&&j.tracks.every(x=>!offlineUrls.has(x.url))&&new Set(j.failed.map(x=>x.error)).size===1){showDownload("Download stopped after 3 identical failures: "+j.failed[0].error+". Fix the issue and tap Resume / retry.");return}
+      }
       showDownload("Downloading…",t.title);
     }
     if(!valid())return;
@@ -199,7 +203,7 @@ async function runDownload(){
 }
 function startDownload(name,tracks){
   if(!accountReady||owner==="guest")return status("Sign in to save offline playlists.");
-  if(downloadBusy){$("download-progress").hidden=false;setDownloadDetails(true);return status("A download is already running. Pause it before starting another.")}
+  if(downloadBusy){downloadHidden=false;$("download-progress").hidden=false;setDownloadDetails(true);return status("A download is already running. Pause it before starting another.")}
   if(!tracks.length)return status("Choose music first.");
   const unique=[...new Map(tracks.map(t=>[t.url,t])).values()];
   downloadJob={uid:owner,name,tracks:unique,failed:[],bytes:0,speed:0,complete:false};
