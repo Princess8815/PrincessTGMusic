@@ -46,7 +46,7 @@ export default {async fetch(req,env){
  else if(req.method==="GET"&&p==="/song"){
  const source=new URL(url.searchParams.get("url")||"https://invalid.invalid");
  if(source.origin!=="https://firebasestorage.googleapis.com"||!source.pathname.startsWith("/v0/b/music-and-poetry.firebasestorage.app/o/")||!decodeURIComponent(source.pathname).toLowerCase().endsWith(".mp3")||source.searchParams.get("alt")!=="media")fail("Invalid song source");
- const upstream=await fetch(source.href,{redirect:"error"});
+ let upstream;try{upstream=await fetch(source.href,{redirect:"manual"});if([301,302,303,307,308].includes(upstream.status)){const target=new URL(upstream.headers.get("Location"),source);if(target.protocol!=="https:"||!["storage.googleapis.com","firebasestorage.googleapis.com","music-and-poetry.firebasestorage.app.storage.googleapis.com"].includes(target.hostname))fail("Unexpected storage redirect",502);upstream=await fetch(target.href,{redirect:"manual"});}}catch(e){if(e.status)throw e;fail("Firebase audio connection failed",502);}
  if(!upstream.ok)fail("Song storage returned "+upstream.status,502);
  response=new Response(upstream.body,{headers:{"Content-Type":"audio/mpeg"}});
  }
