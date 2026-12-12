@@ -47,6 +47,7 @@ async function playKey(key){
   const url=audioLink(key);registerPhoenixTrack(url,songEntry(key).title);
   if(!url)return;
   currentKey=key;
+  if(window.parent!==window){const keys=playable();window.parent.postMessage({type:"ptg-play-queue",owner:auth.currentUser?.uid,name:selected()?.name,tracks:keys.map(k=>({title:songEntry(k).title,url:audioLink(k)})),index:keys.indexOf(key)},location.origin);status("Playing in app player");showCurrent();renderTracks();return;}
   if(audio.src!==url){audio.src=url;audio.load();}
   try{await audio.play();status("Playing "+songEntry(key).title);}
   catch{status(publicError(null,"PTG-502"));}
