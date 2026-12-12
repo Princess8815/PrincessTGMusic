@@ -1,0 +1,29 @@
+{
+  "id": "/pages/docs.html",
+  "name": "PrincessTG Docs",
+  "short_name": "PTG Docs",
+  "start_url": "/pages/docs.html",
+  "scope": "/pages/",
+  "display": "standalone",
+  "background_color": "#30283f",
+  "theme_color": "#30283f",
+  "icons": [
+    {
+      "src": "/ptg-docs-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/pages/docs.html",
+      "accept": {
+        "application/x-ptgdoc": [
+          ".ptgdoc",
+          ".ptg"
+        ]
+      }
+    }
+  ]
+}
