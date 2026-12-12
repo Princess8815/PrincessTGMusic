@@ -43,7 +43,7 @@ assert.ok(moved.includes('href="'+DEST+'/audioPlayer/pages/my-song.html"'));
 assert.ok(legacyPage(original,"404.html").includes('href="'+DEST+'/"'));
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"ptg-migration-"));
 try {
- for(const dir of ["albums","arts","assets","audioPlayer","data","images","pages","rpg","script","styles"])fs.mkdirSync(path.join(root,dir));
+ for(const dir of ["albums","arts","assets","audioPlayer","data","images","pages","rpg","script","scripts","styles"])fs.mkdirSync(path.join(root,dir));
  for(const file of ["index.html","404.html","pages/store.html","rpg/index.html"])fs.writeFileSync(path.join(root,file),original);
  const phoenix='<!doctype html><html><body><script src="break-the-loop.js"></script></body></html>';
  const program="requestAnimationFrame(()=>{});";
