@@ -43,6 +43,13 @@ export default {async fetch(req,env){
  response=json({ok:true});
  }else fail("Method not allowed",405);
  }
+ else if(req.method==="GET"&&p==="/song"){
+ const source=new URL(url.searchParams.get("url")||"https://invalid.invalid");
+ if(source.origin!=="https://firebasestorage.googleapis.com"||!source.pathname.startsWith("/v0/b/music-and-poetry.firebasestorage.app/o/")||!decodeURIComponent(source.pathname).toLowerCase().endsWith(".mp3")||source.searchParams.get("alt")!=="media")fail("Invalid song source");
+ const upstream=await fetch(source.href,{redirect:"error"});
+ if(!upstream.ok)fail("Song storage returned "+upstream.status,502);
+ response=new Response(upstream.body,{headers:{"Content-Type":"audio/mpeg"}});
+ }
  else if(req.method==="GET"&&p==="/recordings")response=json(await env.DB.prepare("SELECT id,voice_id,model_id,script,created FROM recordings WHERE state='ready' ORDER BY created DESC LIMIT 200").all());
  else if(req.method==="GET"&&p.startsWith("/audio/")){
  const id=p.slice(7);if(!validId(id))fail("Invalid ID");
