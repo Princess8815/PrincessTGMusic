@@ -5,10 +5,10 @@
 <title>PrincessTG Docs | PrincessTG Creations</title>
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/auth.css">
-<link rel="stylesheet" href="../styles/docs.css?v=pageedit1">
+<link rel="stylesheet" href="../styles/docs.css?v=cleanfile1">
 <script type="module" src="../script/site-shell.js?v=docsnav2"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/docs.js?v=pageedit1"></script>
+<script type="module" src="../script/docs.js?v=cleanfile1"></script>
 <link rel="manifest" href="../docs.webmanifest"><meta name="theme-color" content="#30283f"></head>
 <body class="docs-body">
 <div id="auth-container"></div>
@@ -18,7 +18,7 @@
 <div>
 <h1>PrincessTG Docs</h1><p>A little more personality on paper.</p></div></div>
 <label class="docs-title-label"><span>Document title</span><input id="doc-title" maxlength="120" value="Untitled document"></label>
-<div class="docs-top-actions"><button id="doc-site-menu" aria-controls="ptg-site-sidebar" aria-expanded="false">☰ Site</button><button id="doc-hamburger" aria-expanded="false" aria-controls="doc-main-menu">☰ Menu</button><button id="doc-quick-open">Open</button><button id="doc-quick-download" aria-expanded="false">Download ▾</button><div id="doc-main-menu" hidden><button id="doc-library">My documents</button><button id="doc-new">New</button><button id="doc-save">Save</button><button id="doc-share">Share</button><button id="doc-publish">Publish</button><a class="docs-board-link" href="docs-board.html">Public Doc Board</a><button id="doc-print">Print / PDF</button><button id="doc-booklet">Print booklet</button><div id="doc-account-slot"></div><a href="../index.html">Return to website</a></div></div>
+<div class="docs-top-actions"><button id="doc-site-menu" aria-controls="ptg-site-sidebar" aria-expanded="false">☰ Site</button><button id="doc-hamburger" aria-expanded="false" aria-controls="doc-main-menu">☰ Menu</button><button id="doc-quick-open">Open</button><button id="doc-primary-export" title="Download editable PTG document">↓ Download PTG Docs</button><button id="doc-quick-download" aria-expanded="false">Other formats ▾</button><div id="doc-main-menu" hidden><button id="doc-library">My documents</button><button id="doc-new">New</button><button id="doc-save">Save</button><button id="doc-share">Share</button><button id="doc-publish">Publish</button><a class="docs-board-link" href="docs-board.html">Public Doc Board</a><button id="doc-print">Print / PDF</button><button id="doc-booklet">Print booklet</button><div id="doc-account-slot"></div><a href="../index.html">Return to website</a></div></div>
 </header><div id="doc-download-menu" hidden><button data-download="doc-export">Editable PTG document</button><button data-download="doc-export-word">Word (.docx)</button><button data-download="doc-export-smart">Smart HTML document</button><button data-download="doc-export-html">Plain HTML</button><button data-download="doc-export-text">Plain text</button></div>
 <p id="doc-status" role="status" aria-live="polite">Checking account and opening your document workspace…</p>
 <nav class="docs-tabs" role="tablist" aria-label="Document tools">
@@ -64,7 +64,7 @@
 </div>
 <div class="docs-ribbon" data-ribbon-panel="file" hidden>
 <div class="docs-tool-group"><span>Open &amp; export</span>
-<div><button id="doc-import">Open project / Word / text / HTML</button><input type="file" id="doc-import-file" accept=".ptgdoc,.ptg,.docx,.json,.txt,.html,.htm" hidden><button id="doc-export">Save editable project (.ptgdoc)</button><button id="doc-export-smart">Download smart document (.html)</button><button id="doc-install">Install PrincessTG Docs</button><button id="doc-export-html">Download HTML</button><button id="doc-export-text">Download text</button><button id="doc-export-word">Download Word (.docx)</button></div><small><strong>Editable project (.ptgdoc)</strong> is a PrincessTG Docs backup. Open it here to keep editing all pages, formatting, images and drawings. <strong>Word (.docx)</strong> is a native editable Word file with paper size, margins and page breaks; Word may repaginate. Freehand ink is not included in Word yet. <strong>HTML</strong> is a standalone, offline-readable web page. Use Print / PDF for the closest match to your printed sheets.</small></div>
+<div><button id="doc-import">Open file</button><input type="file" id="doc-import-file" accept=".ptgdoc,.ptg,.docx,.json,.txt,.html,.htm" hidden><button id="doc-export">↓ Download PTG Docs (.ptgdoc)</button><button id="doc-export-smart">Smart HTML</button><button id="doc-install">Install PrincessTG Docs</button><button id="doc-export-html">HTML</button><button id="doc-export-text">Text (.txt)</button><button id="doc-export-word">Word (.docx)</button></div><small><strong>Editable project (.ptgdoc)</strong> is a PrincessTG Docs backup. Open it here to keep editing all pages, formatting, images and drawings. <strong>Word (.docx)</strong> is a native editable Word file with paper size, margins and page breaks; Word may repaginate. Freehand ink is not included in Word yet. <strong>HTML</strong> is a standalone, offline-readable web page. Use Print / PDF for the closest match to your printed sheets.</small></div>
 </div>
 <div class="docs-workspace">
 <aside class="docs-pages-nav">
