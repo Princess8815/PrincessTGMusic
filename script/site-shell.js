@@ -314,7 +314,7 @@ function init(){
   buildFooter();
   document.body.classList.add("ptg-shell-ready");
 
-  const media=window.matchMedia("(max-width:850px)");
+  const media=window.matchMedia(document.body.classList.contains("docs-body")?"(min-width:0px)":"(max-width:850px)");
   let isOpen=false;
   function syncMenu(){
     if(!media.matches)isOpen=false;
