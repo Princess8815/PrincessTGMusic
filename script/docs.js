@@ -746,3 +746,5 @@ on("doc-fit-width",()=>{fitMode="width";autoFitPage=true;fitWholePage()});
 on("doc-primary-export",()=>$("doc-export").click());
 
 on("doc-primary-share",()=>void openSharing());
+
+on("doc-primary-install",()=>$("doc-install").click());
