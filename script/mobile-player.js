@@ -1,6 +1,6 @@
 import {acceptQueue,wrapIndex,cleanLibrary,categories} from "./mobile-core.mjs";
 const root=document.getElementById("ptg-mobile-player"),frame=document.getElementById("site");
-root.innerHTML="<div id=\"player-bar\"><button id=\"player-toggle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"player-panel\" aria-label=\"Expand music player\"><span class=\"music-symbol\" aria-hidden=\"true\">♫</span><strong id=\"track\">Music · ready</strong><span id=\"player-chevron\" aria-hidden=\"true\">▲</span></button><button id=\"mini-play\" type=\"button\" aria-label=\"Play\" disabled>▶</button><button id=\"mini-next\" type=\"button\" aria-label=\"Next track\" disabled>⏭</button></div><div id=\"player-panel\" hidden><div class=\"panel-heading\"><strong>Music player</strong><button id=\"player-close\" type=\"button\" aria-label=\"Collapse music player\">Close ▾</button></div><audio controls controlslist=\"nodownload noremoteplayback\" id=\"audio\"></audio><div class=\"controls\"><button id=\"prev\">Previous</button><button id=\"next\">Next</button><button id=\"stop\">Stop</button><button id=\"shuffle\" aria-pressed=\"false\">Shuffle</button></div><details><summary>Offline music</summary><div class=\"controls\"><button id=\"save\">Download playlist</button><button id=\"clear\">Remove offline music</button><select id=\"library\" aria-label=\"Offline playlists\"><option value=\"\">Offline playlists</option></select></div><p>Downloads stay on this device and are available to the signed-in account.</p></details><details><summary>Notifications</summary><fieldset id=\"pushPrefs\"><legend>Notification preferences</legend></fieldset><div class=\"controls\"><button id=\"pushSave\">Save preferences</button><button id=\"pushDisable\">Disable notifications</button></div></details></div><small id=\"status\" role=\"status\" aria-live=\"polite\"></small>";
+root.innerHTML="<div id=\"player-bar\"><button id=\"player-toggle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"player-panel\" aria-label=\"Expand music player\"><span class=\"music-symbol\" aria-hidden=\"true\">♫</span><strong id=\"track\">Music · ready</strong><span id=\"player-chevron\" aria-hidden=\"true\">▲</span></button><button id=\"mini-play\" type=\"button\" aria-label=\"Play\" disabled>▶</button><button id=\"mini-next\" type=\"button\" aria-label=\"Next track\" disabled>⏭</button></div><div id=\"player-panel\" hidden><div class=\"panel-heading\"><strong>Music player</strong><button id=\"player-close\" type=\"button\" aria-label=\"Collapse music player\">Close ▾</button></div><audio controls controlslist=\"nodownload noremoteplayback\" id=\"audio\"></audio><div class=\"controls\"><button id=\"prev\">Previous</button><button id=\"next\">Next</button><button id=\"stop\">Stop</button><button id=\"shuffle\" aria-pressed=\"false\">Shuffle</button></div><details><summary>Offline music</summary><div class=\"controls\"><button id=\"save\">Download playlist</button><button id=\"clear\">Remove offline music</button><select id=\"library\" aria-label=\"Offline playlists\"><option value=\"\">Offline playlists</option></select></div><p>Downloads stay on this device and are available to the signed-in account.</p></details><details><summary>Notifications</summary><fieldset id=\"pushPrefs\"><legend>Notification preferences</legend></fieldset><div class=\"controls\"><button id=\"pushSave\">Save preferences</button><button id=\"pushDisable\">Disable notifications</button></div></details></div><div id=\"download-progress\" hidden><button id=\"download-summary\" type=\"button\" aria-controls=\"download-details\" aria-expanded=\"false\"><span id=\"download-label\">Downloads</span><span id=\"download-percent\">0%</span></button><progress id=\"download-meter\" value=\"0\" max=\"1\" aria-label=\"Songs downloaded\"></progress><div id=\"download-details\" hidden><p id=\"download-current\"></p><p id=\"download-stats\"></p><p id=\"download-storage\"></p><details id=\"download-errors\" hidden><summary>Failed songs</summary><ul id=\"download-failed\"></ul></details><div class=\"controls\"><button id=\"download-cancel\">Pause</button><button id=\"download-resume\">Resume / retry</button><button id=\"download-dismiss\">Hide</button></div></div><small id=\"download-result\" role=\"status\" aria-live=\"polite\"></small></div><small id=\"status\" role=\"status\" aria-live=\"polite\"></small>";
 const $=id=>document.getElementById(id),audio=$("audio"),status=t=>$("status").textContent=t;
 let queue=[],index=0,shuffling=false,shuffleRemaining=[],owner="guest",accountReady=false,library={},generation=0,downloadGeneration=0,objectURL=null,installPrompt=null,currentName="Music queue",keyPromise,auth,app,functions,messaging,unsubscribeMessage,pushGeneration=0;
 const CACHE="ptg-offline-music-v2",LIBRARY="ptg-offline-library",TOKEN="ptg-push-device-v1";
@@ -93,45 +93,132 @@ window.addEventListener("message",e=>{
 $("prev").onclick=()=>void play(index-1);$("next").onclick=()=>void nextTrack();$("stop").onclick=resetPlayer;$("shuffle").onclick=()=>setShuffle(!shuffling);audio.onended=()=>void nextTrack();
 for(const event of ["play","pause","emptied"])audio.addEventListener(event,broadcastState);frame.addEventListener("load",broadcastState);
 audio.onerror=()=>{if(audio.getAttribute("src"))status("This track could not be played. Check your connection or download it again.")};
+const JOBS="ptg-offline-download-jobs-v1";
+let jobs=read(JOBS,{}),downloadJob=null,downloadController=null,downloadBusy=false,downloadRun=null,offlineUrls=new Set(),offlineScan=0;
+if(!jobs||typeof jobs!=="object"||Array.isArray(jobs))jobs={};
+function saveJob(){if(!downloadJob)return true;jobs[downloadJob.uid]={name:downloadJob.name,tracks:downloadJob.tracks};return write(JOBS,jobs)}
+function deleteJob(uid){delete jobs[uid];write(JOBS,jobs)}
+function formatBytes(n){return n>=1073741824?(n/1073741824).toFixed(2)+" GB":n>=1048576?(n/1048576).toFixed(1)+" MB":Math.round(n/1024)+" KB"}
+function setDownloadDetails(open){$("download-details").hidden=!open;$("download-summary").setAttribute("aria-expanded",String(open))}
+$("download-summary").onclick=()=>setDownloadDetails($("download-details").hidden);
+$("download-dismiss").onclick=()=>{$("download-progress").hidden=true};
+function showDownload(message,current=""){
+  const j=downloadJob;if(!j||j.uid!==owner)return;
+  const n=j.tracks.filter(t=>offlineUrls.has(t.url)).length,total=j.tracks.length;
+  $("download-progress").hidden=false;$("download-label").textContent=j.name+" · "+n+"/"+total+" songs";
+  $("download-percent").textContent=Math.floor(n/total*100)+"%";
+  $("download-meter").max=total;$("download-meter").value=n;
+  $("download-current").textContent=current;
+  $("download-stats").textContent=(j.bytes?formatBytes(j.bytes)+" downloaded this session · ":"")+(j.speed?formatBytes(j.speed)+"/s · ":"")+j.failed.length+" failed";
+  $("download-result").textContent=message;
+  $("download-errors").hidden=!j.failed.length;$("download-failed").replaceChildren(...j.failed.map(t=>{const li=document.createElement("li");li.textContent=t.title;return li}));
+  $("download-cancel").disabled=!downloadBusy;$("download-resume").disabled=downloadBusy||j.complete;
+}
+async function scanOffline(){
+  const uid=owner,run=++offlineScan;if(!accountReady||uid==="guest"){offlineUrls=new Set();return}
+  try{
+    const c=await caches.open(CACHE+"-"+uid),keys=await c.keys();
+    if(run!==offlineScan||owner!==uid)return;
+    offlineUrls=new Set(keys.map(r=>r.url));sendOfflineState();
+  }catch{}
+}
+function sendOfflineState(){if(accountReady&&owner!=="guest")frame.contentWindow?.postMessage({type:"ptg-offline-state",owner,urls:[...offlineUrls]},location.origin)}
+frame.addEventListener("load",sendOfflineState);
+async function storageStats(uid){
+  try{
+    const c=await caches.open(CACHE+"-"+uid),keys=await c.keys();let bytes=0;
+    for(const k of keys){const r=await c.match(k);if(r)bytes+=(await r.blob()).size}
+    const estimate=await navigator.storage?.estimate?.();
+    if(owner===uid)$("download-storage").textContent="Offline music: "+formatBytes(bytes)+(estimate?.quota?" · Estimated free browser storage: "+formatBytes(Math.max(0,estimate.quota-(estimate.usage||0))):"");
+  }catch{}
+}
+function restoreDownload(){
+  downloadJob=null;$("download-progress").hidden=true;offlineUrls=new Set();offlineScan++;
+  if(!accountReady||owner==="guest")return;
+  const raw=jobs[owner];if(raw){
+    const data=acceptQueue({type:"ptg-play-queue",owner,name:raw.name,tracks:raw.tracks},location.origin,owner,true);
+    if(data)downloadJob={uid:owner,name:data.name,tracks:data.tracks,failed:[],bytes:0,speed:0,complete:false};
+  }
+  const uid=owner;void scanOffline().then(()=>{if(owner===uid&&downloadJob){showDownload("Saved download queue. Tap Resume / retry to continue.");void storageStats(uid)}});
+}
 function renderLibrary(){
   const s=$("library");s.replaceChildren(new Option("Offline playlists",""));
   for(const [id,p] of Object.entries(library))if(accountReady&&p.owner===owner)s.add(new Option(p.name,id));
-  $("save").disabled=$("clear").disabled=!accountReady||owner==="guest";
+  $("save").disabled=!accountReady||owner==="guest"||downloadBusy;$("clear").disabled=!accountReady||owner==="guest"||downloadBusy;
 }
 renderLibrary();
 $("library").onchange=()=>{const p=library[$("library").value];if(p&&accountReady&&p.owner===owner){queue=[...p.tracks];currentName=p.name;shuffleRemaining=[];void play(0)}};
-$("save").onclick=async()=>{
-  if(!accountReady||owner==="guest")return status("Sign in to save offline playlists.");
-  if(!queue.length)return status("Choose music first.");
-  const uid=owner,name=currentName,tracks=[...queue],run=++downloadGeneration;
-  $("save").disabled=true;
+function pauseDownload(){downloadGeneration++;downloadController?.abort()}
+$("download-cancel").onclick=()=>{pauseDownload();if(downloadJob)showDownload("Pausing…")};
+async function runDownload(){
+  if(downloadBusy||!downloadJob||!accountReady||downloadJob.uid!==owner)return;
+  const j=downloadJob,uid=owner,run=++downloadGeneration;
+  const valid=()=>run===downloadGeneration&&uid===owner&&downloadJob===j;
+  downloadBusy=true;downloadController=new AbortController();const signal=downloadController.signal;
+  j.failed=[];j.bytes=0;j.speed=0;j.complete=false;renderLibrary();setDownloadDetails(true);showDownload("Checking existing downloads…");
+  const started=Date.now();
   try{
-    const c=await caches.open(CACHE+"-"+uid);let n=0;
-    for(const t of tracks){
-      if(run!==downloadGeneration||uid!==owner)return;
+    const c=await caches.open(CACHE+"-"+uid),keys=await c.keys();
+    if(!valid())return;
+    offlineUrls=new Set(keys.map(r=>r.url));offlineScan++;sendOfflineState();
+    for(const t of j.tracks){
+      if(!valid())return;
+      if(offlineUrls.has(t.url))continue;
+      showDownload("Downloading…",t.title);
       try{
-        if(!await c.match(t.url)){
-          const r=await fetch(t.url,{mode:"cors",credentials:"omit"});if(!r.ok)throw Error("Download failed");
-          const sealed=await seal(r);if(run!==downloadGeneration||uid!==owner)return;
-          await c.put(t.url,sealed);
-        }
-        n++;
-      }catch{}
-      status(n+" / "+tracks.length+" tracks saved offline.");
+        const r=await fetch(t.url,{mode:"cors",credentials:"omit",signal});
+        if(!r.ok)throw Error("HTTP "+r.status);
+        const type=r.headers.get("content-type")||"";
+        if(type.includes("text/html")||type.includes("application/json"))throw Error("Not an audio file");
+        const sealed=await seal(r);if(!valid())return;
+        const size=(await sealed.clone().blob()).size;if(!valid())return;
+        await c.put(t.url,sealed);if(!valid())return;
+        offlineUrls.add(t.url);j.bytes+=size;j.speed=j.bytes/Math.max(1,(Date.now()-started)/1000);
+        sendOfflineState();
+      }catch(e){if(!valid()||signal.aborted)return;j.failed.push(t)}
+      showDownload("Downloading…",t.title);
     }
-    if(run!==downloadGeneration||uid!==owner)return;
-    if(n===tracks.length){
-      library[uid+":"+name]={name,owner:uid,tracks};
-      if(!write(LIBRARY,library))return status("Audio cached, but playlist metadata could not be saved. Check device storage.");
-      renderLibrary();status("Playlist available offline.");
-    }else status(n+" / "+tracks.length+" tracks cached. Reconnect and retry to finish the playlist.");
-  }catch(e){status("Offline storage unavailable: "+e.message)}
-  finally{if(run===downloadGeneration)renderLibrary()}
-};
+    if(!valid())return;
+    const complete=j.tracks.every(t=>offlineUrls.has(t.url));
+    if(complete){
+      library[uid+":"+j.name]={name:j.name,owner:uid,tracks:j.tracks};
+      if(!write(LIBRARY,library)){delete library[uid+":"+j.name];showDownload("Songs saved, but playlist metadata could not be saved. Retry.");return}
+      j.complete=true;deleteJob(uid);showDownload("Download complete! "+j.tracks.length+" songs available offline.");
+      if(navigator.vibrate)try{navigator.vibrate(120)}catch{}
+    }else showDownload("Download incomplete. Tap Resume / retry to download missing songs.");
+  }catch(e){if(valid())showDownload("Download stopped: "+(e.message||"Offline storage unavailable"))}
+  finally{
+    downloadBusy=false;downloadController=null;
+    if(owner===uid&&downloadJob===j){
+      if(!valid()){await scanOffline();showDownload("Download paused. Saved songs are kept. Tap Resume / retry to continue.")}
+      else showDownload($("download-result").textContent,$("download-current").textContent);
+      void storageStats(uid);
+    }
+    renderLibrary();
+  }
+}
+function startDownload(name,tracks){
+  if(!accountReady||owner==="guest")return status("Sign in to save offline playlists.");
+  if(downloadBusy){$("download-progress").hidden=false;setDownloadDetails(true);return status("A download is already running. Pause it before starting another.")}
+  if(!tracks.length)return status("Choose music first.");
+  const unique=[...new Map(tracks.map(t=>[t.url,t])).values()];
+  downloadJob={uid:owner,name,tracks:unique,failed:[],bytes:0,speed:0,complete:false};
+  if(!saveJob())status("Could not save the resume queue. Keep the app open.");
+  downloadRun=runDownload();
+}
+$("save").onclick=()=>startDownload(currentName,[...queue]);
+$("download-resume").onclick=()=>{downloadRun=runDownload()};
+window.addEventListener("message",e=>{
+  if(e.origin!==location.origin||e.source!==frame.contentWindow||!accountReady||owner==="guest"||e.data?.owner!==owner)return;
+  if(e.data.type==="ptg-offline-request"){sendOfflineState();return}
+  if(e.data.type!=="ptg-download-queue")return;
+  const data=acceptQueue({...e.data,type:"ptg-play-queue"},location.origin,owner,true);
+  if(data)startDownload(data.name,data.tracks);
+});
 $("clear").onclick=async()=>{
   if(!accountReady||owner==="guest")return;
-  const uid=owner;downloadGeneration++;
-  try{await caches.delete(CACHE+"-"+uid);for(const id of Object.keys(library))if(library[id].owner===uid)delete library[id];write(LIBRARY,library);if(owner===uid){if(objectURL)resetPlayer();renderLibrary();status("Offline music removed.")}}catch{status("Could not remove offline music.")}
+  const uid=owner;if(downloadBusy)return;pauseDownload();
+  try{await caches.delete(CACHE+"-"+uid);for(const id of Object.keys(library))if(library[id].owner===uid)delete library[id];write(LIBRARY,library);deleteJob(uid);if(owner===uid){downloadJob=null;offlineUrls=new Set();offlineScan++;sendOfflineState();$("download-progress").hidden=true;if(objectURL)resetPlayer();renderLibrary();status("Offline music removed.")}}catch{status("Could not remove offline music.")}
 };
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>frame.src=b.dataset.page);
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e});
@@ -212,8 +299,8 @@ $("pushDisable").onclick=async()=>{
     const {onAuthStateChanged}=await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js");
     onAuthStateChanged(auth,user=>{
       const next=user?.uid||"guest",previous=owner;
-      if(previous!==next){resetPlayer();downloadGeneration++;queue=[];index=0;currentName="Music queue"}
-      owner=next;accountReady=true;broadcastState();const run=++pushGeneration;setPrefs();renderLibrary();pushReady();
+      if(previous!==next){resetPlayer();pauseDownload();queue=[];index=0;currentName="Music queue"}
+      owner=next;accountReady=true;if(previous!==next||!downloadJob)restoreDownload();broadcastState();const run=++pushGeneration;setPrefs();renderLibrary();pushReady();
       const saved=read(TOKEN,null);
       if(!fb.usingLocalFirebaseEmulators&&((saved&&saved.uid!==next)||(previous!==next&&pushBusy))){
         // Serialize account changes with registration to avoid revoking a new user's token.

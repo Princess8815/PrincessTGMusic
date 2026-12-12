@@ -14,7 +14,7 @@ import {
 
 const $=id=>document.getElementById(id);
 const audio=$("profile-playlist-audio");
-let appPlaying=false,appTrack=null;
+let appPlaying=false,appTrack=null,offlineUrls=new Set();
 let importPreview=null,catalogReady=false;
 let selectedId="",catalog=new Map(),audioPaths=[],currentKey="",shuffling=false,shuffleRemaining=[];
 let searchTerm="",sortMode="recent",colorFilter="all";
@@ -102,6 +102,7 @@ function sortedPlaylists(items){
   else result.sort((a,b)=>b.updatedAt-a.updatedAt||a.name.localeCompare(b.name));
   return result;
 }
+function offlineCount(p){return p.tracks.filter(k=>audioPaths.includes(k)&&offlineUrls.has(audioLink(k))).length}
 function refreshList(){
   const playlists=getPlaylists();
   if(!playlists.some(p=>p.id===selectedId)){
@@ -130,7 +131,7 @@ function refreshList(){
     swatch.setAttribute("aria-hidden","true");
     const body=document.createElement("span");body.className="playlist-library-name";
     const name=document.createElement("strong");name.textContent=playlist.name;
-    const count=document.createElement("small");count.textContent=playlist.tracks.length+" song"+(playlist.tracks.length===1?"":"s");
+    const count=document.createElement("small");count.textContent=playlist.tracks.length+" song"+(playlist.tracks.length===1?"":"s")+(offlineCount(playlist)?" · "+offlineCount(playlist)+" offline":"");
     body.append(name,count);button.append(swatch,body);
     button.addEventListener("click",()=>selectPlaylist(playlist.id));
     li.append(button);list.append(li);
@@ -150,6 +151,7 @@ function refreshList(){
     $("profile-playlist-color").value=playlist.color;
     $("profile-playlist-selected-swatch").style.setProperty("--playlist-color",playlist.color);
     $("profile-playlist-delete").disabled=false;
+    $("profile-playlist-download").hidden=!isAppParent(window);$("profile-playlist-download").disabled=!playable().length;
   }
   renderTracks();
 }
@@ -163,7 +165,7 @@ function renderTracks(){
     const grip=document.createElement("span");grip.textContent="☰";
     grip.title="Drag to reorder playlist songs";
     const title=document.createElement("div");
-    title.className="playlist-track-name";title.textContent=(index+1)+". "+entry.title;
+    title.className="playlist-track-name";title.textContent=(index+1)+". "+entry.title+(offlineUrls.has(audioLink(key))?" · ✓ Offline":"");
     if(key===currentKey)title.style.color="#d7b4ff";
     function button(label,handler,disabled=false){
       const b=document.createElement("button");b.type="button";
@@ -330,13 +332,24 @@ $("profile-playlist-export").addEventListener("click",()=>{
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 });
 
+$("profile-playlist-download").onclick=()=>{
+  const p=selected(),uid=auth.currentUser?.uid;if(!p||!uid||!isAppParent(window))return;
+  const keys=playable();if(!keys.length)return;
+  window.parent.postMessage({type:"ptg-download-queue",owner:uid,name:p.name,tracks:keys.map(k=>({title:songEntry(k).title,url:audioLink(k)}))},location.origin);
+  status("Download requested. Check the app download panel.");
+};
+window.addEventListener("message",e=>{
+  if(!isAppParent(window)||e.source!==window.parent||e.origin!==location.origin||e.data?.type!=="ptg-offline-state"||e.data.owner!==auth.currentUser?.uid||!Array.isArray(e.data.urls))return;
+  offlineUrls=new Set(e.data.urls.filter(x=>typeof x==="string"));refreshList();
+});
 onAuthStateChanged(auth,user=>{
-  stopAudio();
+  stopAudio();offlineUrls=new Set();
   selectedId=user?(localStorage.getItem(storageKey())||""):"";
   catalog=new Map();audioPaths=[];catalogReady=false;resetImport(true);
   refreshList();
   if(user){
     void buildCatalog(user.uid);
+    if(isAppParent(window))window.parent.postMessage({type:"ptg-offline-request",owner:user.uid},location.origin);
     void ensurePlaylists(user.uid).then(()=>{if(auth.currentUser?.uid===user.uid){refreshList();status(playlistState()||"Playlists synchronized with your account.");}}).catch(e=>{if(auth.currentUser?.uid===user.uid)status(publicError(e,"PTG-503"));});
   }else status("Sign in to use playlists.");
 });
