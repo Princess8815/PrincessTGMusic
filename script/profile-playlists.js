@@ -276,14 +276,19 @@ window.addEventListener("princesstg:playlists-change",refreshList);
 const importText=$("profile-playlist-import-text"),importName=$("profile-playlist-import-name"),importFile=$("profile-playlist-import-file"),importResult=$("profile-playlist-import-result"),importConfirm=$("profile-playlist-import-confirm");
 function resetImport(clear=false){
   importPreview=null;importConfirm.disabled=true;importResult.replaceChildren();
-  if(clear){importText.value="";importName.value="";importFile.value=""}
+  if(clear){importText.value="";importName.value="";importFile.value="";importFilename=""}
 }
-importText.addEventListener("input",()=>resetImport());
+let importFilename="";
+importText.addEventListener("input",()=>{importFilename="";importFile.value="";resetImport()});
 importName.addEventListener("input",()=>resetImport());
 importFile.addEventListener("change",async()=>{
-  resetImport();const file=importFile.files?.[0],uid=auth.currentUser?.uid;if(!file)return;
+  resetImport();importFilename="";importText.value="";const file=importFile.files?.[0],uid=auth.currentUser?.uid;if(!file)return;
   if(file.size>1000000){importResult.textContent="File exceeds 1 MB.";return}
-  try{const value=await file.text();if(auth.currentUser?.uid===uid&&importFile.files?.[0]===file)importText.value=value}
+  try{
+    const bytes=await file.arrayBuffer();let value;
+    try{value=new TextDecoder("utf-8",{fatal:true}).decode(bytes)}catch(e){if(!/\.m3u$/i.test(file.name))throw e;value=new TextDecoder("windows-1252").decode(bytes)}
+    if(auth.currentUser?.uid===uid&&importFile.files?.[0]===file){importText.value=value;importFilename=file.name;resetImport()}
+  }
   catch{importResult.textContent="Unable to read playlist file."}
 });
 $("profile-playlist-import-preview").addEventListener("click",()=>{
@@ -291,7 +296,7 @@ $("profile-playlist-import-preview").addEventListener("click",()=>{
   try{
     const uid=auth.currentUser?.uid;if(!uid)throw Error("Sign in to import playlists.");
     if(!catalogReady)throw Error("The music catalog is still loading or unavailable. Reconnect and reload before importing.");
-    const parsed=parsePlaylist(importText.value);
+    const parsed=parsePlaylist(importText.value,importFilename);
     if(importName.value.trim())parsed.name=importName.value.trim();
     const result=matchPlaylist(parsed.tracks,catalog.values());
     importPreview={uid,parsed,result};
