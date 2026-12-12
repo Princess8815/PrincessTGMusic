@@ -518,7 +518,7 @@ function htmlExport(){
  '</body>','</html>',''].join("\n");
 }
 function printDoc(){updateInfo();if(pages().some(p=>p.dataset.overflow==="true")){say("Some text extends beyond the paper. Use Insert → Flow overflowing text or Page break here before printing.");alert("One or more pages overflow. Use Insert → Flow overflowing text or move text to another page before printing, so nothing is clipped.");return;}window.print();}
-function setZoom(n){zoom=finite(n,40,130,90)/100;app.style.setProperty("--zoom",zoom);$("doc-zoom").value=zoom*100;$("doc-zoom-label").value=Math.round(zoom*100)+"%";}
+function setZoom(n){zoom=finite(n,15,130,90)/100;app.style.setProperty("--zoom",zoom);$("doc-zoom").value=zoom*100;$("doc-zoom-label").value=Math.round(zoom*100)+"%";}
 const on=(i,f)=>$(i).addEventListener("click",f);
 document.querySelectorAll("[data-ribbon]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-ribbon]").forEach(t=>t.setAttribute("aria-selected",String(t===b)));document.querySelectorAll("[data-ribbon-panel]").forEach(p=>p.hidden=p.dataset.ribbonPanel!==b.dataset.ribbon);});
 document.querySelectorAll("[data-cmd]").forEach(b=>{if(toggleCommands.has(b.dataset.cmd))b.setAttribute("aria-pressed","false");b.addEventListener("mousedown",e=>e.preventDefault());b.onclick=()=>cmd(b.dataset.cmd);});
@@ -698,3 +698,7 @@ setInterval(()=>{if(!document.hidden&&!mascot.hidden&&!drag&&$("bubbles-speech")
 window.addEventListener("resize",placeSpeech);
 
 window.addEventListener("resize",()=>{if(mascot.style.left){const r=mascot.getBoundingClientRect();position(r.left,r.top);}});
+
+on("doc-collapse-ribbon",()=>{const collapsed=app.dataset.ribbonCollapsed!=="true";app.dataset.ribbonCollapsed=String(collapsed);$("doc-collapse-ribbon").textContent=collapsed?"Show tools ▾":"Hide tools ▴";$("doc-collapse-ribbon").setAttribute("aria-expanded",String(!collapsed));});
+document.querySelectorAll("[data-ribbon]").forEach(b=>b.addEventListener("click",()=>{app.dataset.ribbonCollapsed="false";$("doc-collapse-ribbon").textContent="Hide tools ▴";$("doc-collapse-ribbon").setAttribute("aria-expanded","true")}));
+on("doc-fit-page",()=>{const area=$("doc-paper-scroll");setZoom(Math.floor(100*Math.min((area.clientWidth-24)/(model.layout.width*96),(area.clientHeight-24)/(model.layout.height*96),1.3)));go(active);});
