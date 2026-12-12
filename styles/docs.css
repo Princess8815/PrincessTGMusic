@@ -180,3 +180,13 @@ body.docs-body #doc-account-slot{border-top:1px solid #795b80;margin-top:6px;pad
 body.docs-body .docs-title-label{flex:1}
 }
 @media print{#doc-main-menu{display:none!important}}
+
+@media screen{
+body.docs-body.ptg-shell-ready{padding:0!important;margin:0!important;--ptg-sidebar-width:0px}
+body.docs-body .ptg-mobile-topbar{display:none!important}
+body.docs-body #ptg-site-sidebar{width:min(300px,90vw)!important;top:0;bottom:0;left:0;right:auto;z-index:2000;padding:16px;transform:translateX(-105%);visibility:hidden;pointer-events:none}
+body.docs-body.ptg-menu-open #ptg-site-sidebar{transform:translateX(0);visibility:visible;pointer-events:auto}
+body.docs-body .docs-app{width:100%!important;max-width:none!important;margin:0!important;height:100dvh!important;max-height:100dvh!important}
+body.docs-body #doc-site-menu{position:relative;z-index:2001}
+body.docs-body.ptg-menu-open #doc-site-menu{position:fixed;left:min(305px,91vw);top:5px;background:#50324f}
+}
