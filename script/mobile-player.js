@@ -123,7 +123,8 @@ for(const [i,value] of categories.entries()){
 }
 const checks=()=>[...$("pushPrefs").querySelectorAll("input")];
 function setPrefs(prefs=[]){for(const c of checks())c.checked=prefs.includes(c.value)}
-function pushReady(){const disabled=!accountReady||owner==="guest"||!functions;$("pushSave").disabled=$("pushDisable").disabled=disabled}
+let pushBusy=false,revokeNeeded=false;
+function pushReady(){const disabled=!accountReady||owner==="guest"||!functions||pushBusy||revokeNeeded;$("pushSave").disabled=$("pushDisable").disabled=disabled}
 pushReady();
 async function call(name,payload){const {httpsCallable}=await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-functions.js");return (await httpsCallable(functions,name)(payload)).data}
 async function getMessagingApi(){
@@ -131,6 +132,16 @@ async function getMessagingApi(){
   if(!await api.isSupported())throw Error("Push is unavailable in this browser.");
   messaging??=api.getMessaging(app);return api;
 }
+async function revokePrevious(){
+  if(pushBusy||!revokeNeeded)return;
+  pushBusy=true;pushReady();
+  try{
+    const api=await getMessagingApi();await api.deleteToken(messaging);
+    write(TOKEN,null);setPrefs();unsubscribeMessage?.();unsubscribeMessage=null;
+  }catch{status("Previous notifications could not be revoked. Reconnect before saving notifications for this account.")}
+  finally{revokeNeeded=false;pushBusy=false;pushReady()}
+}
+function finishPush(){pushBusy=false;if(revokeNeeded)void revokePrevious();else pushReady()}
 async function restorePrefs(uid,run){
   const saved=read(TOKEN,null);if(!saved||saved.uid!==uid||typeof saved.token!=="string")return;
   setPrefs(Array.isArray(saved.preferences)?saved.preferences:[]);
@@ -139,26 +150,27 @@ async function restorePrefs(uid,run){
 $("pushSave").onclick=async()=>{
   const uid=owner,run=++pushGeneration,prefs=checks().filter(c=>c.checked).map(c=>c.value);
   if(!prefs.length){status("Select at least one category, or use Disable notifications.");return}
-  if(!accountReady||uid==="guest"||!functions)return status("Sign in to enable notifications.");
-  $("pushSave").disabled=$("pushSave").disabled=$("pushDisable").disabled=true;
+  if(!accountReady||uid==="guest"||!functions||pushBusy||revokeNeeded)return status("Sign in and wait for device setup before enabling notifications.");
+  pushBusy=true;pushReady();
   try{
     if(!("Notification"in window)||!("serviceWorker"in navigator))throw Error("Notifications are not supported on this device.");
     if(await Notification.requestPermission()!=="granted")throw Error("Notification permission not granted.");
     const api=await getMessagingApi(),installed=await worker;if(!installed)throw Error("Service worker registration failed.");const registration=await navigator.serviceWorker.ready;
     const token=await api.getToken(messaging,{vapidKey:"BA21ePOAKC0_B5yYIxXIMAjODu5eJxRx8BklIrJfQvZ8mH_Cpmuo7kGnoe8X2BShDk8Olv6WRB-Z3h5TWYmgixg",serviceWorkerRegistration:registration});
-    if(run!==pushGeneration||uid!==owner)return;
+    if(run!==pushGeneration||uid!==owner){revokeNeeded=true;return}
     if(!token)throw Error("No notification token received.");
     await call("registerPush",{token,preferences:prefs});
-    if(run!==pushGeneration||uid!==owner)return;
+    if(run!==pushGeneration||uid!==owner){revokeNeeded=true;return}
     const old=read(TOKEN,null);if(old?.uid===uid&&old.token!==token)await call("unregisterPush",{token:old.token}).catch(()=>{});
     write(TOKEN,{uid,token,preferences:prefs});
     if(!unsubscribeMessage)unsubscribeMessage=api.onMessage(m=>status(m.data?.title||m.notification?.title||"New PrincessTG notification"));
     status("Notification preferences saved.");
   }catch(e){status(e.message||"Notification setup failed.")}
-  finally{if(run===pushGeneration)pushReady()}
+  finally{finishPush()}
 };
 $("pushDisable").onclick=async()=>{
-  const uid=owner,run=++pushGeneration;$("pushDisable").disabled=true;
+  if(pushBusy||revokeNeeded||!accountReady||owner==="guest"||!functions)return;
+  const uid=owner,run=++pushGeneration;pushBusy=true;pushReady();
   try{
     const saved=read(TOKEN,null);
     if(saved?.uid===uid)await call("unregisterPush",{token:saved.token});
@@ -166,7 +178,7 @@ $("pushDisable").onclick=async()=>{
     if(run!==pushGeneration||uid!==owner)return;
     write(TOKEN,null);setPrefs();unsubscribeMessage?.();unsubscribeMessage=null;status("Notifications disabled on this device.");
   }catch(e){status("Could not fully disable notifications: "+e.message)}
-  finally{if(run===pushGeneration)pushReady()}
+  finally{finishPush()}
 };
 (async()=>{
   try{
@@ -178,10 +190,10 @@ $("pushDisable").onclick=async()=>{
       if(previous!==next){resetPlayer();downloadGeneration++;queue=[];index=0;currentName="Music queue"}
       owner=next;accountReady=true;broadcastState();const run=++pushGeneration;setPrefs();renderLibrary();pushReady();
       const saved=read(TOKEN,null);
-      if(!fb.usingLocalFirebaseEmulators&&saved&&saved.uid!==next){
-        // The browser token belongs to the previous account: revoke it locally.
-        (async()=>{try{const api=await getMessagingApi();await api.deleteToken(messaging);if(run===pushGeneration){write(TOKEN,null);pushReady()}}catch{if(run===pushGeneration)status("Previous notifications could not be revoked. Reconnect and disable them.")}})();
-      }else if(functions&&next!=="guest")void restorePrefs(next,run);
+      if(!fb.usingLocalFirebaseEmulators&&((saved&&saved.uid!==next)||(previous!==next&&pushBusy))){
+        // Serialize account changes with registration to avoid revoking a new user's token.
+        revokeNeeded=true;pushReady();void revokePrevious();
+      }else if(functions&&next!=="guest"&&!revokeNeeded)void restorePrefs(next,run);
     });
   }catch{status("Account verification unavailable; offline library locked.")}
 })();
