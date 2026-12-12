@@ -728,3 +728,7 @@ on("doc-hamburger",()=>{mainMenu.hidden=!mainMenu.hidden;hamburger.setAttribute(
 document.addEventListener("click",e=>{if(!mainMenu.contains(e.target)&&!hamburger.contains(e.target))closeMainMenu()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMainMenu()});
 mainMenu.querySelectorAll("button").forEach(b=>b.addEventListener("click",closeMainMenu));
+
+const siteMenuButton=$("doc-site-menu");
+on("doc-site-menu",()=>{$("ptg-mobile-toggle")?.click();siteMenuButton.focus()});
+new MutationObserver(()=>{const open=document.body.classList.contains("ptg-menu-open");siteMenuButton.setAttribute("aria-expanded",String(open));siteMenuButton.textContent=open?"× Close site":"☰ Site";}).observe(document.body,{attributes:true,attributeFilter:["class"]});
