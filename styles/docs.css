@@ -111,3 +111,33 @@ body.docs-body .bubbles[data-view="right"] .bubbles-side{transform:scaleX(-1)}
 #board-leave-dialog .board-leave-actions #board-leave-continue{background:#324559!important;color:#fff!important}
 @media(max-width:450px){.board-leave-intro{align-items:start}.pebble-mascot{width:84px;flex-basis:84px}#board-leave-dialog{padding:17px}}
 @media print{#board-leave-dialog{display:none!important}}
+
+/* Compact desktop editor: reserve the viewport for the actual paper. */
+@media screen {
+body.docs-body .docs-app{padding:4px;display:flex;flex-direction:column;height:calc(100dvh - 12px);min-height:0;overflow:hidden}
+body.docs-body .docs-top{padding:6px 9px;gap:6px 10px;border-radius:9px 9px 0 0}
+body.docs-body .docs-brand h1{font-size:1rem}body.docs-body .docs-brand>span{font-size:22px}body.docs-body .docs-brand p{display:none}
+body.docs-body .docs-title-label{min-width:120px;flex:1 1 150px;display:flex;align-items:center;gap:5px}
+body.docs-body .docs-title-label>span{display:none}
+body.docs-body .docs-top-actions{gap:4px;align-items:center}
+body.docs-body .docs-app button,body.docs-body .docs-app select,body.docs-body .docs-app input{font-size:12px!important;padding:3px 6px!important;min-height:25px!important;line-height:1.2!important}
+body.docs-body .docs-tabs{padding:2px 4px;gap:2px;flex-shrink:0}
+body.docs-body .docs-tabs button{min-width:50px}
+body.docs-body #doc-status{margin:2px 0;font-size:11px;flex-shrink:0}
+body.docs-body .docs-ribbon{min-height:0;padding:4px;gap:4px;flex-wrap:nowrap;overflow-x:auto;flex-shrink:0;align-items:stretch}
+body.docs-body .docs-tool-group{flex:0 0 auto;padding:2px 5px;gap:3px}
+body.docs-body .docs-tool-group>div{gap:2px;flex-wrap:nowrap}
+body.docs-body .docs-tool-group>span{font-size:10px}
+body.docs-body .docs-tool-group small{display:none}
+body.docs-body .docs-tool-group label{font-size:11px;gap:3px}
+body.docs-body .docs-tool-group input[type=color]{width:25px;height:25px}
+body.docs-body .docs-tool-group input[type=number]{width:48px}
+body.docs-body .docs-workspace{flex:1;min-height:0;grid-template-columns:125px minmax(0,1fr);overflow:hidden}
+body.docs-body .docs-pages-nav{padding:6px;max-height:none;min-height:0}
+body.docs-body .docs-paper-scroll{padding:8px;max-height:none;min-height:0}
+body.docs-body .docs-pages{gap:12px;padding-bottom:8px}
+body.docs-body .docs-footer{padding:3px 6px;gap:8px;flex-shrink:0}
+body.docs-body .docs-heading-tools button{font-size:12px!important}
+body.docs-body .docs-app[data-ribbon-collapsed=true] .docs-ribbon{display:none!important}
+@media(max-width:850px){body.docs-body .docs-workspace{grid-template-columns:minmax(0,1fr)}body.docs-body .docs-app{height:calc(100dvh - 64px)}}
+}
