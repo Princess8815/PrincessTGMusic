@@ -190,3 +190,6 @@ body.docs-body .docs-app{width:100%!important;max-width:none!important;margin:0!
 body.docs-body #doc-site-menu{position:relative;z-index:2001}
 body.docs-body.ptg-menu-open #doc-site-menu{position:fixed;left:min(305px,91vw);top:5px;background:#50324f}
 }
+
+@media screen{.doc-header,.doc-footer{pointer-events:auto;cursor:text;min-height:16px;z-index:2}.doc-header:hover,.doc-footer:hover,.doc-header:focus-visible,.doc-footer:focus-visible{outline:1px dashed #d94e9a;background:#fff1f8}.doc-header:empty:hover:after{content:"Click to edit header";color:#a65c8c}.doc-footer:empty:hover:after{content:"Click to edit footer";color:#a65c8c}#doc-decoration-dialog{background:#30283f;color:#ffe0ee;border:1px solid #b47aa7;border-radius:12px;padding:20px;width:min(440px,90vw)}#doc-decoration-dialog::backdrop{background:#0008}#doc-decoration-dialog label{display:flex;align-items:center;gap:8px;margin:12px 0}#doc-decoration-dialog input:not([type=checkbox]),#doc-decoration-dialog select{flex:1;min-width:0}#doc-decoration-dialog button{margin:4px;padding:6px 12px}}
+@media print{#doc-decoration-dialog{display:none!important}}
