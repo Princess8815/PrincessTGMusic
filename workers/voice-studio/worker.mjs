@@ -75,7 +75,7 @@ export default {async fetch(req,env){
  const existing=await env.DB.prepare("SELECT * FROM recordings WHERE id=?").bind(id).first();
  if(existing){if(existing.state==="ready"&&existing.script===script&&existing.voice_id===voiceId&&existing.model_id===modelId)response=json({id,cached:true});else fail("ID already reserved; choose a new ID",409);}
  else{
- const cap=Number(env.DAILY_CHARACTER_LIMIT||10000);
+ const cap=Number(env.DAILY_CHARACTER_LIMIT||100000);
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS recording_deletion_usage (id TEXT PRIMARY KEY,created INTEGER NOT NULL,characters INTEGER NOT NULL)").run();
  await env.DB.prepare("DELETE FROM recording_deletion_usage WHERE created<?").bind(Date.now()-86400000).run();
  const reserve=await env.DB.prepare("INSERT OR IGNORE INTO recordings(id,voice_id,model_id,script,created,actor,state) SELECT ?,?,?,?,?,?,'pending' WHERE (SELECT COALESCE(SUM(length(script)),0) FROM recordings WHERE created>=?) + (SELECT COALESCE(SUM(characters),0) FROM recording_deletion_usage WHERE created>=?) + ? <= ?").bind(id,voiceId,modelId,script,Date.now(),uid,Date.now()-86400000,Date.now()-86400000,script.length,cap).run();
