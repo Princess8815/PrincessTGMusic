@@ -711,3 +711,12 @@ new MutationObserver(()=>requestAnimationFrame(fitWholePage)).observe(host,{chil
 on("doc-layout-apply",()=>requestAnimationFrame(fitWholePage));
 window.addEventListener("resize",fitWholePage);
 requestAnimationFrame(fitWholePage);
+
+on("doc-quick-open",()=>$("doc-import-file").click());
+const downloadMenu=$("doc-download-menu"),downloadButton=$("doc-quick-download");
+function closeDownload(){downloadMenu.hidden=true;downloadButton.setAttribute("aria-expanded","false")}
+on("doc-quick-download",()=>{downloadMenu.hidden=!downloadMenu.hidden;downloadButton.setAttribute("aria-expanded",String(!downloadMenu.hidden));if(!downloadMenu.hidden){const r=downloadButton.getBoundingClientRect();downloadMenu.style.left=Math.min(r.left,window.innerWidth-240)+"px";downloadMenu.style.top=r.bottom+4+"px"}});
+downloadMenu.querySelectorAll("[data-download]").forEach(b=>b.onclick=()=>{closeDownload();$(b.dataset.download).click()});
+document.addEventListener("click",e=>{if(!downloadMenu.contains(e.target)&&!downloadButton.contains(e.target))closeDownload()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDownload()});
+on("doc-reading-zoom",()=>{autoFitPage=false;setZoom(100);go(active)});
