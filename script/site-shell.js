@@ -254,7 +254,7 @@ function buildSidebar(){
     }
     nav.append(section);
   }
-  const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);
+  const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);const app=document.createElement("a");app.className="ptg-nav-link";app.href=siteUrl("app.html");app.target="_top";app.textContent="Install PrincessTG app";nav.append(app);
   aside.append(nav);
   const bottom=document.createElement("p");
   bottom.className="ptg-sidebar-bottom";bottom.textContent="Original music, stories & more";
