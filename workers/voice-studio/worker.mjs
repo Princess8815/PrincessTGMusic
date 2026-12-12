@@ -31,6 +31,18 @@ export default {async fetch(req,env){
  if(req.method==="GET"&&p==="/voices")response=json(await (await eleven(env,"voices")).json());
  else if(req.method==="GET"&&p==="/models")response=json(await (await eleven(env,"models")).json());
  else if(req.method==="GET"&&p==="/credits")response=json(await (await eleven(env,"user/subscription")).json());
+ else if(p==="/voice-aliases"){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS voice_aliases (name TEXT PRIMARY KEY COLLATE NOCASE, voice_id TEXT NOT NULL);").run();
+ if(req.method==="GET")response=json(await env.DB.prepare("SELECT name,voice_id FROM voice_aliases ORDER BY name").all());
+ else if(req.method==="POST"){
+ const raw=await req.text();if(raw.length>4096)fail("Request too large",413);
+ const {name,voiceId,remove}=JSON.parse(raw);
+ if(typeof name!=="string"||!name.trim()||name!==name.trim()||name.length>80||/[\[\]\r\n]/.test(name)||/^song:/i.test(name))fail("Invalid character name");
+ if(remove===true)await env.DB.prepare("DELETE FROM voice_aliases WHERE name=?").bind(name).run();
+ else {if(!validId(voiceId))fail("Invalid voice ID");await env.DB.prepare("INSERT INTO voice_aliases(name,voice_id) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET voice_id=excluded.voice_id").bind(name,voiceId).run();}
+ response=json({ok:true});
+ }else fail("Method not allowed",405);
+ }
  else if(req.method==="GET"&&p==="/recordings")response=json(await env.DB.prepare("SELECT id,voice_id,model_id,script,created FROM recordings WHERE state='ready' ORDER BY created DESC LIMIT 200").all());
  else if(req.method==="GET"&&p.startsWith("/audio/")){
  const id=p.slice(7);if(!validId(id))fail("Invalid ID");
