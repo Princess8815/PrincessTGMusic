@@ -54,6 +54,7 @@ function loadTrack(path,autoplay=true){
   const track=tracks.find(item=>item.path===path);
   if(!track||disabledTracks.has(track.path))return;
   currentPath=track.path;isStopped=false;
+  if(window.parent!==window){const q=playable();window.parent.postMessage({type:"ptg-play-queue",tracks:q.map(t=>({title:t.title,url:audioLink(t.path)})),index:q.findIndex(t=>t.path===path)},location.origin);nowPlaying.textContent=track.title+" · playing in app";updateActiveTrack();return;}
   player.src=audioLink(track.path);registerPhoenixTrack(player.src,track.title);
   nowPlaying.textContent=track.title+" — "+formatAlbums(track.albums);
   updateActiveTrack();
