@@ -556,7 +556,7 @@ function shareState(state){
  if(!shareContext)return;
  shareContext.state=state;
  $("doc-share-url").value=state?shareUrl(state.token):"";
- shareMessage(state?(state.visibility==="public"?"Published on the public board.":"Unlisted · anyone with this link can read."):"Private · no shared copy.");
+ shareMessage(state?(state.visibility==="public"?"Published on the public board.":"Anyone with this link can read in their browser without downloading or signing in."):"Private · no shared copy.");
  for(const id of ["doc-share-copy","doc-share-mail","doc-share-email","doc-share-revoke"])$(id).disabled=!state||shareBusy;
 }
 function shareCurrent(c){return c===shareContext&&c.generation===generation&&c.uid===uid&&c.id===model.id&&$("doc-share-dialog").open;}
@@ -744,3 +744,5 @@ requestAnimationFrame(fitWholePage);
 on("doc-fit-width",()=>{fitMode="width";autoFitPage=true;fitWholePage()});
 
 on("doc-primary-export",()=>$("doc-export-smart").click());
+
+on("doc-primary-share",()=>void openSharing());
