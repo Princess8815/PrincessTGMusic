@@ -1,3 +1,4 @@
+import {ARCADE_DIVIDER_ROW,ARCADE_DIVIDER_DOORS,BOWLING_LOBBY_START,PRIZE_COUNTER_BACK} from "./arcade-divider-layout.js";
 import {isLoungeGame,POOL,DART_Y,DART_Z} from "./lounge-games.js";
 import {buildLoungeMachine,updateLoungeSurface} from "./lounge-3d.js";
 import {isBallCabinet,SKEE_RINGS,SKEE_CUPS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE,SKEE_R,SKEE_ROOF,hoopSeconds} from "./arcade-ball-cabinets.js";
@@ -282,7 +283,7 @@ export class ThreeWorld{
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(t==="#"&&enclosedBuilding(w)&&!roomWall(roomCode(w,x,z))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
-   if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),w.arcade&&z>=20&&z<28&&t!=="#"?"bowlingLobby":room,t,xx,y,zz,hash))continue;
+   if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),w.arcade&&z>=BOWLING_LOBBY_START&&z<28&&t!=="#"?"bowlingLobby":room,t,xx,y,zz,hash))continue;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
     else if(rock||t==="R"){const f=buildingFrame({x,y:z,width:1,height:1,rotation:resourceRotation(w,x,z)}),add=rotatedAdder((...args)=>this.add(...args),f);drawNaturalRock(add,w.id,xx,y,zz,rock?.id??"stone",rock?.color); }
    else if(t==="#"){const authored=roomCode(w,x,z);if(roomWall(authored)&&!w.customMineFloor){drawRoomWall((...args)=>this.add(...args),authored,x,z,y);continue;}if(w.customMineFloor)continue;if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
@@ -307,7 +308,7 @@ export class ThreeWorld{
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(room)roomDetails((...args)=>this.add(...args),room,w);
-  if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w);
+  if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);
   if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
@@ -339,21 +340,22 @@ export class ThreeWorld{
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}
    else if(o.type==="range-deposit"){this.add("box",0x603d29,x,y+.30,z,.94,.55,.68);for(let i=0;i<5;i++)this.add("box",0x986038,x,y+.14+i*.105,z+.35,.91,.087,.035);for(let i=-2;i<=2;i++){const a=i/2*Math.PI/3;this.add("box",0x9b6639,x,y+.57+Math.cos(a)*.18,z+Math.sin(a)*.33,.96,.12,.25,0,0,-a);}for(const dx of [-.34,.34]){this.add("box",0xcfa251,x+dx,y+.32,z+.36,.095,.55,.04);this.add("box",0xcfa251,x+dx,y+.78,z,.095,.065,.65);}this.add("box",0xefd178,x,y+.48,z+.39,.18,.18,.06);this.add("box",0x382a26,x,y+.48,z+.425,.05,.08,.025);this.shopSign("Bank Deposit",x,y+1.18,z,.98,.25,true);}
    else if(o.type==="arcade-prizes"){
-    const b=(col,dx,dy,dz,w,h,d)=>this.add("box",col,x+dx,y+dy,z+dz,w,h,d);
+    const frame=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),piece=rotatedAdder((...args)=>this.add(...args),frame);
+    const b=(col,dx,dy,dz,w,h,d)=>piece("box",col,x+dx,y+dy,z+dz,w,h,d);
     b(0x26324c,0,.45,.22,2.2,.9,.66);b(0xf3c76b,0,.93,.22,2.28,.09,.76);
     b(0x52c9e5,0,.57,.56,2.04,.07,.025);b(0xf28eb7,0,.23,.56,2.04,.06,.025);
-    b(0x34304e,0,1.24,-.39,2.18,2.48,.16);
+    b(0x34304e,0,1.24,.08-PRIZE_COUNTER_BACK,2.18,2.48,.16);
     for(const side of [-1,1])b(0x775d9c,side*1.05,1.25,-.24,.10,2.5,.42);
     for(let row=0;row<3;row++){
      const sy=1.07+row*.43;b(0xf1c975,0,sy,-.20,2.05,.055,.39);
      for(let i=0;i<5;i++){const dx=(i-2)*.39,col=[0xffa1c7,0x7acadd,0xf1d46e,0xa99be5,0x9cdb9e][(i+row)%5];
-      if(row===2){this.add("ball",col,x+dx,y+sy+.15,z-.19,.22,.25,.20);for(const side of [-1,1])for(let j=0;j<3;j++)this.add("ball",col,x+dx+side*(.12+j*.025),y+sy+.17+j*.035,z-.19,.07,.07,.055);this.add("ball",0x24263c,x+dx-.045,y+sy+.18,z-.09,.025,.025,.025);this.add("ball",0x24263c,x+dx+.045,y+sy+.18,z-.09,.025,.025,.025);}
+      if(row===2){piece("ball",col,x+dx,y+sy+.15,z-.19,.22,.25,.20);for(const side of [-1,1])for(let j=0;j<3;j++)piece("ball",col,x+dx+side*(.12+j*.025),y+sy+.17+j*.035,z-.19,.07,.07,.055);piece("ball",0x24263c,x+dx-.045,y+sy+.18,z-.09,.025,.025,.025);piece("ball",0x24263c,x+dx+.045,y+sy+.18,z-.09,.025,.025,.025);}
       else{b(col,dx,sy+.12,-.19,.25,.23,.20);b(0xffefce,dx,sy+.12,-.085,.065,.23,.012);b(0xffefce,dx,sy+.14,-.085,.25,.045,.012);}
       b(0xfff2cb,dx,sy+.035,.005,.16,.05,.018);
      }
     }
-    b(0x273653,0,2.38,-.19,2.28,.34,.44);this.shopSign("PRIZE REDEMPTION",x,y+2.38,z+.04,2.12,.23,false);
-    this.shopSign("TICKETS  •  PRIZES",x,y+.40,z+.57,1.84,.20,false);
+    b(0x273653,0,2.38,-.19,2.28,.34,.44);this.shopSign("PRIZE REDEMPTION",x,y+2.38,z+.04,2.12,.23,false,frame);
+    this.shopSign("TICKETS  •  PRIZES",x,y+.40,z+.57,1.84,.20,false,frame);
     b(0x202a3a,.74,1.01,.22,.29,.13,.24);b(0x8ddbbd,.74,1.085,.22,.23,.018,.17);
    }
    else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
@@ -714,11 +716,20 @@ export class ThreeWorld{
   for(let i=0;i<(q.entries??[]).length;i++){const e=q.entries[i];if(Number.isFinite(e.x)&&Number.isFinite(e.y))draw(e.x,e.y,i===0?0xffe340:0x319fff);}
  }
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
- buildBowlingCenter(w){
+ buildBowlingCenter(w,mode){
  const z=hallZ(HALL.foul),y=this.height(w,16,HALL.foul),frame={r:2,toWorld:(x,z)=>[hallX(x),hallZ(z)]};
  const shape=(kind,col,x,y,z,a,b,d)=>this.add(kind,col,hallX(x),y,hallZ(z),a,b,d),add=(col,x,h,d,a,b,e)=>shape("box",col,x,y+h,d,a,b,e),sign=(label,x,y,z,a,b)=>this.shopSign(label,x,y,z,a,b,false,frame);
- this.shopSign("STARLIGHT LANES · BOWLING",17,y+2.16,20.9,4.6,.38,false,{r:2,toWorld:(x,z)=>[34-x,41.8-z]});
- for(const [x,wd] of [[17,9.8],[3.5,2.8],[30.5,2.8]]){this.add("box",0x74566a,x,y+.019,20.5,wd,.026,2.8);for(const side of [-1,1])this.add("box",0xd6b375,x+side*(wd/2-.12),y+.036,20.5,.06,.009,2.8);}
+ // Close the area over the walk-through openings up to the ceiling in
+ // first/third person. The actual tile openings remain clear to walk through.
+ for(const [left,right] of ARCADE_DIVIDER_DOORS){
+  const x=(left+right+1)/2,width=right-left+1;
+  if(mode!=="top")this.add("box",0x353d65,x,(2.15+CEILING_HEIGHT)/2,ARCADE_DIVIDER_ROW+.5,width,CEILING_HEIGHT-2.15,1);
+  if(mode!=="top")this.shopSign("STARLIGHT LANES",x,2.43,ARCADE_DIVIDER_ROW-.12,width-.23,.26,false,{r:2,toWorld:(a,b)=>[2*x-a,2*(ARCADE_DIVIDER_ROW-.12)-b]});
+  // Keep the lobby mat entirely behind the partition line, even in the entrances.
+  const z=BOWLING_LOBBY_START+.5,depth=.96;
+  this.add("box",0x74566a,x,y+.019,z,width-.20,.026,depth);
+  for(const side of [-1,1])this.add("box",0xd6b375,x+side*(width/2-.24),y+.036,z,.06,.009,depth);
+ }
  // Continuous maple approach, recessed gutters, spectator promenade and service aisle.
  add(0xc4a274,16.1,.028,45.0,28.8,.055,3.0);
  add(0x493f45,16.1,.022,47.0,29.0,.043,1.0);
