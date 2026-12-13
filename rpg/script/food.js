@@ -1,12 +1,14 @@
+import {itemRequirement} from "./item-requirements.js";
 export const REGEN_SECONDS=15, EAT_SECONDS=2;
 export const isEdibleFood=item=>Boolean(item&&(item.heal>0||item.restoreStamina>0)&&!item.consumableCollectible);
-export function firstFoodSlot(inventory,items){
+export function firstFoodSlot(inventory,items,skills){
  if(!inventory||!items)return -1;
- return inventory.slots.findIndex((slot,i)=>i<inventory.unlockedSlots&&slot?.quantity>0&&isEdibleFood(items[slot.id]));
+ return inventory.slots.findIndex((slot,i)=>i<inventory.unlockedSlots&&slot?.quantity>0&&isEdibleFood(items[slot.id])&&(!skills||!itemRequirement(items[slot.id],skills)));
 }
 export function eatFood(game,index){
  const slot=game.inventory.slots[index],item=slot&&game.world.items[slot.id],p=game.player;
  if(!game.inventory.isUnlocked(index)||!item||!(item.heal>0||item.restoreStamina>0))return {ok:false,reason:"No edible food available in that slot."};
+ const blocked=itemRequirement(item,p.skills);if(blocked)return {ok:false,reason:blocked};
  const hot=Number.isInteger(item.healOverTime)&&item.healOverTime>0;
  const state=game.featureState??(game.featureState={});
  if(hot&&state.foodHealing?.seconds>0)return {ok:false,reason:"A healing meal is already active."};

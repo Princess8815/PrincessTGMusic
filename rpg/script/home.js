@@ -2,6 +2,7 @@
 import { RpgAudio } from "./audio.js";
 import { VillageGame } from "./game.js";
 import {installRpgWiki} from "./rpg-wiki.js";
+import {installQuickWheel} from "./quick-wheel.js";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
@@ -13,7 +14,8 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
-installRpgWiki(game);
+const wiki=installRpgWiki(game);
+game.quickWheel=installQuickWheel(game,{openWiki:view=>wiki.show(null,view)});
 
 function volume(value, fallback) {
   return typeof value === "number" && Number.isFinite(value)

@@ -77,6 +77,7 @@ import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
 import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js";
+import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js";
@@ -158,12 +159,12 @@ export class VillageGame {
   }
   renderFood(){
     const button=document.getElementById("quick-food");if(!button)return;
-    const index=firstFoodSlot(this.inventory,this.world?.items),id=this.inventory?.slots[index]?.id,item=this.world?.items[id],count=item?this.inventory.count(id):0;
+    const index=firstFoodSlot(this.inventory,this.world?.items,this.player?.skills),id=this.inventory?.slots[index]?.id,item=this.world?.items[id],count=item?this.inventory.count(id):0;
     const key=this.gamepad?.active?"D-pad →":keyLabel(this.controls.keys.eat),text=(item?item.icon+" "+count:"Food")+" ("+key+")";
     if(button.textContent!==text)button.textContent=text;button.title=item?item.name+" · "+count+" available":"No edible food in inventory";
     const mobile=document.getElementById("mobile-food");if(mobile){const label=item?item.name+" · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}
   }
-  eat(index){if(this.developer?.active||this.saves?.deathPending||this.saves?.blocked||this.player.mount)return;const id=this.inventory.slots[index]?.id;if(this.world.items[id]?.consumableCollectible){this.redeemRpgCollectible(index,id);return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · "+(result.healOverTime?"+"+result.rate+" HP/sec for "+result.healOverTime+"s":"+"+result.healed+" HP")+" · +"+result.restored+" SP":result.reason);}
+  eat(index){if(this.developer?.active||this.saves?.deathPending||this.saves?.blocked||this.player.mount)return;const id=this.inventory.slots[index]?.id;const blocked=itemRequirement(this.world.items[id],this.player.skills);if(blocked){this.notify(blocked,true);return;}if(this.world.items[id]?.consumableCollectible){this.redeemRpgCollectible(index,id);return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · "+(result.healOverTime?"+"+result.rate+" HP/sec for "+result.healOverTime+"s":"+"+result.healed+" HP")+" · +"+result.restored+" SP":result.reason);}
   redeemRpgCollectible(index,id){
     if(id!=="abyssal_axolotl_token"||this.saves?.blocked||this.inventory.isBusy?.()||this.combat.hostile())return;
     const key="abyssal_king_collectible",p=this.player;p.completedQuests??=[];
@@ -173,7 +174,7 @@ export class VillageGame {
     if(!this.inventory.consumeSlot(index,id,false))return;
     p.completedQuests.push(key);this.audio.playEffect("quest-complete");this.notify("Abyssal King trophy unlocked in your RPG collection!");this.renderQuest();this.renderFood();void this.saves?.save();
   }
-  quickEat(){if(this.developer?.active)return;if(this.player.mount){this.notify("Dismount to eat.");return;}const index=firstFoodSlot(this.inventory,this.world?.items);if(index<0){this.flashHotbar("No edible food in inventory");return;}this.eat(index);}
+  quickEat(){if(this.developer?.active)return;if(this.player.mount){this.notify("Dismount to eat.");return;}const index=firstFoodSlot(this.inventory,this.world?.items,this.player?.skills);if(index<0){this.flashHotbar("No edible food in inventory");return;}this.eat(index);}
   flashHotbar(text){
     const el=document.getElementById("rpg-hotbar-flash");if(!el)return;
     clearTimeout(this.hotbarFlashTimer);el.textContent=text;el.hidden=false;
@@ -200,7 +201,7 @@ export class VillageGame {
     if(!this.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_seawater",quantity:1}])){this.notify("Make room for the bucket of seawater.");return true;}
     this.audio.playEffect("pickup");this.notify("Collected seawater. Evaporate it at a campfire to make salt.");return true;
   }
-  useHotbar(){if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
+  useHotbar(){if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];const blocked=itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
     if(this.sessionTakenOver||this.saves?.blocked){this.confirmedReload=true;location.reload();return;}
     if(this.entering||(this.active&&this.world)) return;
@@ -232,8 +233,8 @@ export class VillageGame {
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
           this.inventory.isBusy=()=>Boolean(this.developer?.active||this.saves?.bankPending||this.saves?.deathPending||this.saves?.blocked||this.saves?.resetting);this.inventory.canUpgrade=()=>Boolean(this.saves?.uid&&(this.saves?.testMode||this.saves?.deathDebitAllowed));this.inventory.onFeedback=text=>this.equipmentFeedback(text);this.inventory.onUpgrade=async()=>{const cost=inventoryPrice(this.inventory.unlockedSlots);if(cost===null||!confirm("Spend "+cost.toLocaleString()+" Star Coins for 10 inventory slots?"))return;this.inventory.upgrade.disabled=true;const result=await this.saves.buyInventorySlots();this.inventory.render();this.equipmentFeedback(result);};
-          this.inventory.onUse=index=>{if(!this.collectSeawater(index)&&!milkCow(this,index))openCombatLamp(this,index);};this.inventory.onEat=index=>this.eat(index);this.inventory.hotbarLabel=index=>keyLabel(this.controls.keys["slot"+(index+1)]);
-          this.player.equipment=new Equipment(world.items);
+          this.inventory.onUse=index=>{const entry=this.inventory.slots[index],blocked=itemRequirement(entry&&world.items[entry.id],this.player.skills);if(blocked){this.notify(blocked,true);return;}if(!this.collectSeawater(index)&&!milkCow(this,index))openCombatLamp(this,index);};this.inventory.onEat=index=>this.eat(index);this.inventory.hotbarLabel=index=>keyLabel(this.controls.keys["slot"+(index+1)]);
+          this.player.equipment=new Equipment(world.items,()=>this.player.skills);
           this.tools=new ToolSlot(this.player.equipment,tool=>{
             this.player.tool=tool?{...tool,id:this.player.equipment.get(tool.toolType??tool.equipmentSlot)?.id??tool.id}:null;
             this.equipmentHUD?.render();
