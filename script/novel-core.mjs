@@ -58,6 +58,7 @@ export function remainingSections(task){
  const left=task.target-wordCount(currentDraft(task));
  return Math.max(1,Math.ceil(left/SECTION_WORDS));
 }
+export function isFinalSection(task){return task.target-wordCount(currentDraft(task))<=SECTION_WORDS;}
 export function buildChapterRequest(project,task){
  const index=project.chapters.findIndex(c=>c.id===task.chapterId),chapter=project.chapters[index];
  if(!chapter)throw Error("Chapter was removed.");
@@ -65,7 +66,7 @@ export function buildChapterRequest(project,task){
  const target=Math.min(SECTION_WORDS,left),maximum=Math.min(task.max-count,Math.ceil(target*1.13)+8);
  if(maximum<1)throw Error("The chapter has reached its maximum word count.");
  const minimum=Math.min(maximum,left<=SECTION_WORDS?Math.max(1,task.min-count,Math.floor(target*.85)):Math.floor(target*.9));
- const final=left<=SECTION_WORDS;
+ const final=isFinalSection(task);
  const prior=project.chapters.slice(0,index),previous=prior.at(-1);
  const recent=prior.map((c,i)=>c.continuity.trim()?chapterTitle(c,i)+": "+c.continuity.trim():"").filter(Boolean).join("\n").slice(-3400);
  // One bounded section per call, even when a 100-chapter book is queued.

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
- applyChapterSettings,artTier,buildChapterRequest,currentDraft,manuscriptModel,measuredLayout,newChapter,
+ applyChapterSettings,artTier,buildChapterRequest,currentDraft,isFinalSection,manuscriptModel,measuredLayout,newChapter,
  newProject,planBook,planChapter,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wordCount
 } from "../script/novel-core.mjs";
 import {isLocalNovelWord,LOCAL_NOVEL_MARKER,zipStore} from "../script/docs-word-export.js";
@@ -127,4 +127,15 @@ test("shared instructions past the old cutoff apply in every section",()=>{
   assert.match(prompt,/Chapter 19: Use the agreed ending\./);
   assert.match(prompt,/matching chapter number/);
  }
+});
+
+test("a revision with a 2,000–4,000 word range still plans an ending after crossing the minimum",()=>{
+ const p=newProject(), c=p.chapters[0];
+ Object.assign(c,{min:2000,max:4000,mode:"rewrite"});
+ const task=planChapter(p,c);
+ assert.equal(isFinalSection(task),false);
+ task.parts.push("new ".repeat(1300), "next ".repeat(1300));
+ assert.equal(validDraft(task),true);
+ assert.equal(isFinalSection(task),true);
+ assert.match(buildChapterRequest(p,task).prompt,/Bring this chapter to its intended ending/);
 });

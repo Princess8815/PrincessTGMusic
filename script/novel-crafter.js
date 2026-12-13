@@ -6,7 +6,7 @@ import {createNovelStore} from "./novel-store.mjs";
 import {makeDocx} from "./docs-word-export.js";
 import {readNovelDocx,splitWordChapters} from "./novel-docx-import.mjs";
 import {
- MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,manuscriptModel,
+ MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,isFinalSection,manuscriptModel,
  measuredLayout,newChapter,newProject,planBook,planChapter,projectScope,readGeneration,
  remainingSections,validDraft,validWords,wordCount
 } from "./novel-core.mjs";
@@ -537,7 +537,7 @@ async function runJob(){
   while(here(ctx,p)&&p.job===job&&!stop&&job.cursor<job.tasks.length){
    const task=job.tasks[job.cursor],c=p.chapters.find(x=>x.id===task.chapterId);
    if(!c)throw Error("The chapter no longer exists.");
-   const req=buildChapterRequest(p,task);
+   const finishing=isFinalSection(task),req=buildChapterRequest(p,task);
    const quote=checkedCredits(await api(ctx,"text/quote",{body:req}));
    if(!here(ctx,p)||stop)return;
    if(job.spent+quote>job.limit){
@@ -562,7 +562,7 @@ async function runJob(){
    saveDraft(p,task);p.updated=Date.now();
    const count=wordCount(currentDraft(task));
    // No repeat of the same input or unchecked retries on short/truncated output.
-   if(result.truncated||count>=task.min||task.parts.length>=Math.ceil(task.target/900)+3||count>=task.max)await advance(ctx,p,task,result.truncated===true);
+   if(result.truncated||(finishing&&count>=task.min)||task.parts.length>=Math.ceil(task.target/900)+3||count>=task.max)await advance(ctx,p,task,result.truncated===true);
    else{
     job.detail=fmt(count)+" words saved in the review draft.";
     await persist(ctx,p);if(here(ctx,p)){renderDraft();refreshJob();}
