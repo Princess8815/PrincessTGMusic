@@ -16,7 +16,7 @@ async function pregameCatalogue(){
 }
 
 export function installRpgWiki(game){
- const dialog=byId("rpg-wiki-dialog"),catalogue=byId("rpg-wiki-catalogue"),calculator=byId("rpg-wiki-calculator"),editor=byId("rpg-wiki-editor"),editHost=byId("rpg-wiki-edit-host"),nav=byId("rpg-wiki-nav");
+ const dialog=byId("rpg-wiki-dialog"),scroll=byId("rpg-wiki-scroll"),catalogue=byId("rpg-wiki-catalogue"),calculator=byId("rpg-wiki-calculator"),editor=byId("rpg-wiki-editor"),editHost=byId("rpg-wiki-edit-host"),nav=byId("rpg-wiki-nav");
  const bestiaryTab=byId("rpg-wiki-bestiary-tab"),calcTab=byId("rpg-wiki-calculator-tab");
  let staff=false,view="catalogue",book=null,math=null,world=null,pregame=null,lastOpen=null,visit=0,editEpoch=0;
  const changes=new Map();
@@ -24,7 +24,7 @@ export function installRpgWiki(game){
  function renderView(name){
   view=name;catalogue.hidden=name!=="catalogue";calculator.hidden=name!=="calculator";editor.hidden=name!=="editor";nav.hidden=name==="editor";
   bestiaryTab.setAttribute("aria-pressed",String(name==="catalogue"));calcTab.setAttribute("aria-pressed",String(name==="calculator"));
-  dialog.scrollTop=0;
+  scroll.scrollTop=0;
  }
  function returnToBook(){
   editEpoch++;editHost.replaceChildren();renderView("catalogue");book?.refresh?.();bestiaryTab.focus();

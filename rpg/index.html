@@ -354,12 +354,14 @@
     <button type="button" id="rpg-wiki-bestiary-tab" aria-controls="rpg-wiki-catalogue" aria-pressed="true">Monsters &amp; Loot</button>
     <button type="button" id="rpg-wiki-calculator-tab" aria-controls="rpg-wiki-calculator" aria-pressed="false">Combat Calculator</button>
   </nav>
-  <section id="rpg-wiki-catalogue" aria-label="Monsters and loot"></section>
-  <section id="rpg-wiki-calculator" aria-label="Combat calculator" hidden></section>
-  <section id="rpg-wiki-editor" aria-label="Administrator editor" hidden>
-    <button type="button" id="rpg-wiki-edit-back">Back to monster page</button>
-    <div id="rpg-wiki-edit-host"></div>
-  </section>
+  <div id="rpg-wiki-scroll" class="rpg-wiki-scroll">
+    <section id="rpg-wiki-catalogue" aria-label="Monsters and loot"></section>
+    <section id="rpg-wiki-calculator" aria-label="Combat calculator" hidden></section>
+    <section id="rpg-wiki-editor" aria-label="Administrator editor" hidden>
+      <button type="button" id="rpg-wiki-edit-back">Back to monster page</button>
+      <div id="rpg-wiki-edit-host"></div>
+    </section>
+  </div>
 </dialog>
 <dialog id="planned-updates-dialog" class="game-dialog planned-updates-dialog" aria-labelledby="planned-updates-title">
   <header class="planned-updates-header">
