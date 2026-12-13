@@ -2,7 +2,7 @@
 .combat-calc :is(h3,p,figure){margin:0}
 .combat-calc-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.6rem}
 .combat-calc :is(.combat-calc-field,.combat-calc-field label,.combat-calc-style){display:flex;flex-direction:column;gap:.25rem;font-size:.92em}
-.combat-calc .combat-calc-field[hidden]{display:none}
+.combat-calc :is(.combat-calc-field,.combat-calc-style)[hidden]{display:none}
 .combat-calc-style{grid-column:1/-1}
 .combat-calc :is(input,select){width:100%;min-width:0;box-sizing:border-box}
 .combat-calc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}

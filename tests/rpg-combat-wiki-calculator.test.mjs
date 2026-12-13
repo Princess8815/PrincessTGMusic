@@ -50,3 +50,48 @@ test("graph samples transposed levels without dropping the selected level above 
   assert.ok(data.points.every(p=>Number.isFinite(p.averageHit)&&p.averageHit<=p.maxHit));
  }
 });
+
+test("attack and strength bonuses are independent, including penalties",()=>{
+ const melee={attack:30,strength:30,defense:30};
+ const base=estimateCombat(melee);
+ const accurate=estimateCombat({...melee,meleeAccuracy:20});
+ assert.ok(accurate.hitChance>base.hitChance);
+ assert.equal(accurate.maxHit,base.maxHit);
+ const strong=estimateCombat({...melee,strengthBonus:24});
+ assert.ok(strong.maxHit>base.maxHit);
+ assert.equal(strong.hitChance,base.hitChance);
+ assert.ok(estimateCombat({...melee,meleeAccuracy:-20}).hitChance<base.hitChance);
+});
+
+test("ranged uses independent accuracy and strength, including armor at partial draw",()=>{
+ const ranged={style:"ranged",ranged:20,arrowDamage:10,bowPower:8,draw:40,defense:20};
+ const base=estimateCombat(ranged);
+ assert.deepEqual(estimateCombat({...ranged,attack:1000,strength:1000,meleeAccuracy:1000,strengthBonus:1000,magic:99,magicDamage:400}),base);
+ const accurate=estimateCombat({...ranged,rangedAttack:20});
+ const strong=estimateCombat({...ranged,rangedStrength:12});
+ assert.ok(accurate.hitChance>base.hitChance);
+ assert.equal(accurate.maxHit,base.maxHit);
+ assert.ok(strong.maxHit>base.maxHit);
+ assert.equal(strong.hitChance,base.hitChance);
+});
+
+test("magic preview uses independent accuracy and percentage damage",()=>{
+ const magic={style:"magic",magic:25,spellBase:10,defense:30};
+ const base=estimateCombat(magic),accurate=estimateCombat({...magic,magicAttack:32}),damage=estimateCombat({...magic,magicDamage:50});
+ assert.deepEqual(estimateCombat({...magic,attack:99,strength:99,strengthBonus:80,ranged:99,rangedStrength:90}),base);
+ assert.ok(accurate.hitChance>base.hitChance);
+ assert.equal(accurate.maxHit,base.maxHit);
+ assert.equal(damage.maxHit,24);
+ assert.equal(damage.hitChance,base.hitChance);
+ assert.equal(combatLevelSeries(magic).levelKey,"magic");
+});
+
+test("matching armor penalizes and protects against the right type; max damage stays the same",()=>{
+ for (const [style,weak,strong] of [["attack","ranged","magic"],["ranged","magic","melee"],["magic","melee","ranged"]]){
+  const input={style,defense:20,armorRating:40,attack:20,magic:20,ranged:20};
+  const base=estimateCombat(input),exposed=estimateCombat({...input,armorType:weak}),protectedTarget=estimateCombat({...input,armorType:strong});
+  assert.ok(exposed.hitChance>base.hitChance);
+  assert.ok(protectedTarget.hitChance<base.hitChance);
+  assert.equal(protectedTarget.maxHit,exposed.maxHit);
+ }
+});

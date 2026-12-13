@@ -80,10 +80,10 @@ export function arrowDrift(aim,level,bowAccuracy,charge,rng=Math.random){
  const p=aimPrecision(level,bowAccuracy,charge),amount=rng()<p.straightChance?0:(rng()*2-1)*p.drift*Math.abs(Math.cos(aim.pitch));
  return {driftX:-Math.sin(aim.angle)*amount,driftY:Math.cos(aim.angle)*amount};
 }
-export function rangedAccuracy(level,bow){return 12+Math.max(1,Number(level)||1)*1.2+Math.max(0,Number(bow?.rangedAttack)||0)*.8;}
-export function rangedMaxHit(bow,arrow,charge=1,level=1){
+export function rangedAccuracy(level,bow){return 12+Math.max(1,Number(level)||1)*1.2+(Number(bow?.rangedAttack)||0)*.8;}
+export function rangedMaxHit(bow,arrow,charge=1,level=1,gearStrength=0){
  if(!arrow)return 0;
- const damage=Math.max(1,Number(arrow.rangedStrength)||1),power=Math.max(0,Number(bow?.rangedStrength)||0),q=Math.max(0,Math.min(1,charge));
+ const damage=Math.max(1,Number(arrow.rangedStrength)||1),power=Math.max(-24,(Number(bow?.rangedStrength)||0)+(Number(gearStrength)||0)),q=Math.max(0,Math.min(1,charge));
  const skill=Math.max(1,Number(level)||1);
  return Math.max(1,Math.floor(damage*(1+power/25)*(.25+.75*q)*(1+(skill-1)/100)));
 }
