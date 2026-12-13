@@ -1,3 +1,4 @@
+import {membershipPack,meetsTier} from "./membership-tiers.mjs";
 export const DAY_MS=86400000;
 export const MAX_PACKS=80;
 export const PACK_ID=/^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -13,7 +14,8 @@ export function validatePack(raw){
  ok(typeof raw.taxCode==="string"&&/^txcd_\d{8}$/.test(raw.taxCode),"Select a valid Stripe tax code.");
  const units=raw.kind==="membership"?raw.days:raw.coins;
  ok(int(units,1,raw.kind==="membership"?3650:100000000),"Invalid pack quantity.");
- return {id:raw.id,kind:raw.kind,name:raw.name.trim(),description:raw.description.trim(),priceCents:raw.priceCents,active:raw.active,taxCode:raw.taxCode,...(raw.kind==="membership"?{days:units}:{coins:units})};
+ const tier=raw.tier;if(tier!==undefined){ok(raw.kind==="membership"&&meetsTier(tier,"flowey"),"Invalid membership tier");const expected=membershipPack(tier,raw.days===365);ok(raw.id===expected.id&&raw.days===expected.days&&raw.priceCents===expected.priceCents,"Tier price or duration mismatch");}
+ return { ...(tier?{tier,creditPeriods:raw.days===365?12:1}:{}),id:raw.id,kind:raw.kind,name:raw.name.trim(),description:raw.description.trim(),priceCents:raw.priceCents,active:raw.active,taxCode:raw.taxCode,...(raw.kind==="membership"?{days:units}:{coins:units})};
 }
 export function validateCatalog(raw){
  ok(Array.isArray(raw)&&raw.length<=MAX_PACKS,"Too many packs.");

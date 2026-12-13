@@ -10,7 +10,8 @@ export async function creativeIdentity(req,env){
  const [a,m,o]=await Promise.all([read("users/"+encodeURIComponent(uid)),read("memberships/"+encodeURIComponent(uid)),read("staffMembershipOverrides/"+encodeURIComponent(uid))]);
  if(!a||(a.status?.stringValue||"active")!=="active"||a.role?.stringValue==="banned")fail("Active account required",403);
  const staff=["admin","owner"].includes(a.role?.stringValue),tier=activeTier({staff,override:o?.mode?.stringValue,expiresAt:m?.expiresAt?.timestampValue,tier:m?.tier?.stringValue});
- return {uid,staff,tier,grantStart:Date.parse(m?.creditStart?.timestampValue||""),grantId:m?.creditGrantId?.stringValue||"",periods:Number(m?.creditPeriods?.integerValue||0)};
+ let grants=[];try{grants=JSON.parse(m?.creditGrants?.stringValue||"[]")}catch{};
+ return {uid,staff,tier,grants,grantStart:Date.parse(m?.creditStart?.timestampValue||""),grantId:m?.creditGrantId?.stringValue||"",periods:Number(m?.creditPeriods?.integerValue||0)};
 }
 export function requireTier(account,tier){if(!meetsTier(account.tier,tier))fail("Requires "+TIERS[tier].name+" membership",403);}
 export async function initLedger(db){
@@ -19,6 +20,8 @@ export async function initLedger(db){
 }
 export function creditPeriod(a,now=Date.now()){
  if(a.staff){return {key:"staff:"+new Date(now).toISOString().slice(0,7),budget:TIERS[a.tier].credits}}
+ const grant=Array.isArray(a.grants)&&a.grants.find(g=>g.start<=now&&now<g.end&&Number.isSafeInteger(g.periods)&&g.periods>0&&g.periods<=12&&TIERS[g.tier]);
+ if(grant){const index=Math.min(grant.periods-1,Math.floor((now-grant.start)/(30*86400000)));return {key:grant.id+":"+index,budget:TIERS[grant.tier].credits};}
  if(!a.grantId||!Number.isFinite(a.grantStart)||!Number.isSafeInteger(a.periods)||a.periods<1||a.periods>12)return {key:"legacy",budget:0};
  const elapsed=now-a.grantStart,index=Math.floor(elapsed/(30*86400000));
  if(elapsed<0||index>=a.periods)return {key:"expired",budget:0};

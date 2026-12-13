@@ -1,3 +1,4 @@
+import {tierRank} from "../../script/membership-tiers.mjs";
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
 import {validatePack,validateCatalog,memberStatus,extendMembership,receiptMatches} from "../../script/digital-packs-core.mjs";
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
@@ -52,6 +53,7 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
  if(!order){
   const configPath=catalogPath("live"),config=await read(configPath);let pack=validateCatalog(unpack(config)||[]).find(p=>p.id===input.packId);const guards=[{verify:root+"/"+configPath,currentDocument:pre(config)}];if(pack&&!pack.active)pack=null;
   if(!pack)fail("Pack no longer available.",404);
+  if(pack.tier){const m=await read((mode==="test"?"digitalTestMemberships/":"memberships/")+uid);if(Date.parse(m?.fields?.expiresAt?.timestampValue||"")>clock()&&tierRank(pack.tier)<tierRank(m?.fields?.tier?.stringValue||"flowey"))fail("Choose your current tier or higher until your membership expires.",409);}
   order={id:input.id,uid,pack,created:clock(),status:"pending",sessionId:null,mode};
   if(!await commit([{verify:root+"/"+user,currentDocument:pre(account)},...guards,jsonWrite(root,path,order,null)]))fail("Checkout changed. Retry the same reference.",409);
   doc=await read(path);order=unpack(doc);
@@ -104,8 +106,23 @@ export async function fulfillDigital({read,commit,root,id,session,intent,refunde
   const now=clock(),pack=validatePack(order.pack),writes=[{verify:root+"/"+user,currentDocument:pre(account)}];
   if(pack.kind==="membership"){
    const expiry=Date.parse(memberDoc?.fields?.expiresAt?.timestampValue||"");
+   const oldFields=memberDoc?.fields||{},oldTier=oldFields.tier?.stringValue||"flowey";
+   if(pack.tier&&expiry>now&&tierRank(pack.tier)<tierRank(oldTier)){
+    if(await commit([jsonWrite(root,path,{...order,refundReview:true,status:"refund_review"},doc)]))return {status:"refund_review"};continue;
+   }
    const end=extendMembership(expiry,pack.days,now);
-   writes.push({update:{name:root+"/"+member,fields:{expiresAt:ts(end),updatedAt:ts(now)}},currentDocument:pre(memberDoc)});
+   const fields={...oldFields,expiresAt:ts(end),updatedAt:ts(now)};
+   if(pack.tier){
+    // Preserve unconsumed prepaid periods; new purchases are queued behind the existing grant.
+    const prior=JSON.parse(oldFields.creditGrants?.stringValue||"[]").filter(g=>g.end>now);
+    const start=Math.max(now,...prior.map(g=>g.end));
+    const grant={id:order.id,tier:pack.tier,start,end:start+pack.days*86400000,periods:pack.creditPeriods};
+    if(prior.length>=60)fail("Too many prepaid membership grants",409);
+    fields.creditGrants=text(JSON.stringify([...prior,grant]));
+    fields.tier=text(pack.tier);
+    fields.expiresAt=ts(Math.max(end,grant.end));
+   }
+   writes.push({update:{name:root+"/"+member,fields},currentDocument:pre(memberDoc)});
   }else{
    const balance=Number(walletDoc?.fields?.balance?.integerValue||0);
    if(!Number.isSafeInteger(balance)||balance<0||!Number.isSafeInteger(balance+pack.coins))fail("Wallet unavailable.",503);

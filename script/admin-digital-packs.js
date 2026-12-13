@@ -1,3 +1,4 @@
+import {membershipPack} from "./membership-tiers.mjs";
 import {watchOwnerRole} from "./staff-auth.js";
 import {digitalAdminRequest,digitalAvailable,money,packBenefit} from "./digital-packs-api.js";
 const $=id=>document.getElementById(id);let packs=[],owner=false,busy=false,editing=null,loaded=false;
@@ -13,6 +14,7 @@ $("dp-form").onsubmit=event=>{event.preventDefault();void run(async()=>{
  const [whole,fraction=""]=raw.split("."),priceCents=Number(whole)*100+Number(fraction.padEnd(2,"0"));
  const kind=$("dp-kind").value,units=Number($("dp-units").value),pack={id:$("dp-id").value.trim(),kind,name:$("dp-name").value,description:$("dp-description").value,priceCents,taxCode:$("dp-tax").value.trim(),active:$("dp-active").checked,...(kind==="membership"?{days:units}:{coins:units})};
  if(!confirm("Save this pack"+(pack.active?" and make it available for real purchases":" as hidden")+"?"))return;
+ const match=pack.id.match(/^(flowey|aqualily|marina)-(monthly|annual)$/);if(match&&kind==="membership"){const fixed=membershipPack(match[1],match[2]==="annual");Object.assign(pack,{tier:fixed.tier,priceCents:fixed.priceCents,days:fixed.days});}
  const data=await digitalAdminRequest("save",{pack});packs=data.packs;render();fill(packs.find(p=>p.id===pack.id));msg("Live pack saved. Future real checkouts use the new details.");
  });};
 $("dp-order-check").onclick=()=>run(async()=>{const data=await digitalAdminRequest("order",{id:$("dp-order-id").value.trim()});const o=data.order;$("dp-order-result").textContent="Order "+o.id+"\nAccount: "+o.uid+"\nPack: "+o.pack.name+" · "+packBenefit(o.pack)+" · "+money(o.pack.priceCents)+"\nStatus: "+o.status+(o.refundReview?" (manual review needed)":"")+"\nStripe session: "+(o.sessionId||"not started");});
