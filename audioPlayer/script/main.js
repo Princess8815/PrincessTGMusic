@@ -1,3 +1,4 @@
+import {isAppParent} from "../../script/mobile-core.mjs";
 import {registerPhoenixTrack} from "../../script/phoenix-listener.js";
 import {publicError} from "../../script/site-errors.js";
 import {songAlbums} from "../../script/song-albums.js";
@@ -54,12 +55,14 @@ function loadTrack(path,autoplay=true){
   const track=tracks.find(item=>item.path===path);
   if(!track||disabledTracks.has(track.path))return;
   currentPath=track.path;isStopped=false;
+  if(isAppParent(window)){const q=playable();window.parent.postMessage({type:"ptg-play-queue",tracks:q.map(t=>({title:t.title,url:audioLink(t.path)})),index:q.findIndex(t=>t.path===path)},location.origin);nowPlaying.textContent=track.title+" · playing in app";updateActiveTrack();return;}
   player.src=audioLink(track.path);registerPhoenixTrack(player.src,track.title);
   nowPlaying.textContent=track.title+" — "+formatAlbums(track.albums);
   updateActiveTrack();
   if(autoplay)void player.play().catch(()=>setStatus(publicError(null,"PTG-502")));
 }
 function stopPlayback(){
+  if(isAppParent(window))window.parent.postMessage({type:"ptg-player-control",action:"stop"},location.origin);
   isStopped=true;player.pause();player.currentTime=0;
   nowPlaying.textContent="Stopped";updateActiveTrack();
 }

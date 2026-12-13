@@ -6,3 +6,10 @@
       background:#a78bfa;color:#171027;text-decoration:none;font-weight:800;margin-top:8px}
     .profile-health-cta:focus-visible{outline:3px solid #5eead4;outline-offset:3px}
     @media(max-width:520px){.profile-health-summary{grid-template-columns:1fr}}
+
+/* Compact playlist rows and opt-in track lists. */
+.playlist-library-list li:has(.playlist-row-download){display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.playlist-library-list li:has(.playlist-row-download)>button:first-child{flex:1 1 135px;min-width:0;width:auto}
+.playlist-library-list li .playlist-row-download{width:auto;flex:0 0 auto;font-size:.78rem;padding:6px 9px;min-height:40px;white-space:nowrap}
+.playlist-track-section>summary{cursor:pointer;padding:12px 4px;min-height:44px;font-weight:700}
+.playlist-track-section:not([open])>.playlist-tracklist{display:none}

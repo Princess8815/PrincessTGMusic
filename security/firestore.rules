@@ -4,6 +4,9 @@ service cloud.firestore {
 
   match /databases/{database}/documents {
     // Audio metadata is public; only trusted Admin SDK jobs may write.
+    // Push tokens are private; only authenticated server callables may access them.
+    match /pushDevices/{id} { allow read, write: if false; }
+
     match /audioIndex/{id} { allow read: if true; allow write: if false; }
     match /audioCatalogConfig/{id} { allow read: if id == 'migration'; allow write: if false; }
 
