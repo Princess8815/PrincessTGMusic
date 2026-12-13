@@ -12,6 +12,7 @@
  <script type="module" src="../script/site-shell.js"></script>
  <script type="module" src="../script/auth.js"></script>
  <script type="module" src="../script/digital-packs-store.js"></script>
+ <script type="module" src="../script/creative-sandbox-test.js"></script>
 </head>
 <body>
  <div id="auth-container"></div>
@@ -52,6 +53,12 @@
      <button id="member-payment-submit" type="submit" disabled>Pay</button>
     </form>
     <button id="member-payment-close" type="button" class="secondary dp-secondary">Close payment form</button>
+   </section>
+   <section id="creative-sandbox-test" class="store-panel" aria-labelledby="creative-sandbox-title" hidden>
+    <h2 id="creative-sandbox-title">Sandbox AI spend test</h2>
+    <p>This staff-only test spends purchased sandbox credits and sends one small request to OpenAI. Your API project may be billed a fraction of a cent. No Stripe charge is made.</p>
+    <button type="button" id="creative-sandbox-run" disabled>Run one AI test</button>
+    <p id="creative-sandbox-test-status" role="status" aria-live="polite"></p>
    </section>
    <button id="digital-refresh" class="dp-secondary" type="button">Refresh offer</button>
    <p><a href="profile.html#profile-creative-credits">Back to Creative Credits balance</a> · <a href="refund-policy.html">Refund policy</a></p>

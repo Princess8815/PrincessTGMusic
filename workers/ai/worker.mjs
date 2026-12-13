@@ -11,6 +11,7 @@ if(origin&&!allowed)fail("Origin denied",403);
 if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
 const path=new URL(req.url).pathname;
 if(path.startsWith("/creative/"))return await publicImages(req,env,path,headers);
+if(env.CREATIVE_MODE==="test")fail("Not found",404);
 const account=await creativeIdentity(req,env);
 if(!account.staff)fail("Staff access required",403);
 const canEdit=env.STAFF_CREATIVE_EDITS_ENABLED==="yes"&&!!env.OPENAI_API_KEY&&!!env.DB;

@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {balance,history,reserve,settle,spendingCaps,creditPeriod,initLedger,recordPurchasedCredits,topupRate} from "../workers/ai/creative-access.mjs";
+import {balance,history,reserve,settle,spendingCaps,creditPeriod,initLedger,recordPurchasedCredits,topupRate,creativeIdentity} from "../workers/ai/creative-access.mjs";
 import {publicImages} from "../workers/ai/public-images.mjs";
+import {SANDBOX_TEXT} from "../script/creative-sandbox-core.mjs";
 
 const now=Date.UTC(2026,11,10),day=86400000,caps={daily:3000,monthly:6000};
 const a={uid:"author",tier:"flowey",expiresAt:now+365*day}, b={...a,uid:"other"};
@@ -177,4 +178,60 @@ test("included allowances reset while the purchased remainder carries into the n
  assert.equal(after.allowanceRemaining,2000);
  assert.equal(after.purchasedRemaining,400);
  assert.equal(after.remaining,2400);
+});
+
+test("sandbox verifies only the signed-in staff account and its preview override",async()=>{
+ const paths=[],token="only-a-test-token";
+ const req=new Request("https://worker.invalid/creative/balance",{headers:{Authorization:"Bearer "+token}});
+ const identity=(role,status="active")=>creativeIdentity(req,{FIREBASE_PROJECT:"test-fixture",CREATIVE_MODE:"test"},{
+  verify:async(project,identityToken,verifiedEmail)=>{
+   assert.equal(project,"test-fixture");assert.equal(identityToken,token);assert.equal(verifiedEmail,true);return "staff-fixture";
+  },
+  serviceToken:async()=>{throw Error("Sandbox must not request service credentials");},
+  fetchDocument:async(url,{headers})=>{
+   const u=new URL(url),record=u.pathname.split("/documents/")[1];paths.push(record);
+   assert.equal(headers.Authorization,"Bearer "+token);
+   if(record==="users/staff-fixture"){
+    assert.deepEqual(u.searchParams.getAll("mask.fieldPaths"),["role","status"]);
+    return Response.json({fields:{role:{stringValue:role},status:{stringValue:status}}});
+   }
+   assert.equal(record,"staffTestMembershipOverrides/staff-fixture");
+   assert.deepEqual(u.searchParams.getAll("mask.fieldPaths"),["mode"]);
+   return Response.json({fields:{mode:{stringValue:"aqualily"}}});
+  }
+ });
+ assert.deepEqual(await identity("owner"),{uid:"staff-fixture",staff:true,tier:"aqualily"});
+ await assert.rejects(()=>identity("user"),{status:403});
+ await assert.rejects(()=>identity("admin","banned"),{status:403});
+ assert.deepEqual(paths,["users/staff-fixture","staffTestMembershipOverrides/staff-fixture","users/staff-fixture","users/staff-fixture"]);
+});
+
+test("sandbox runs only one fixed metered staff request against the checked test wallet",async t=>{
+ const {DB,sql}=fixture(t),env={DB,CREATIVE_MODE:"test",PUBLIC_CREATIVE_ENABLED:"yes",OPENAI_API_KEY:"test-key-stub",CREATIVE_GLOBAL_DAILY_CREDITS:"10",CREATIVE_GLOBAL_MONTHLY_CREDITS:"50"};
+ let account={uid:"supporter",tier:"marina",staff:false},calls=0;
+ const route=(path,input)=>publicImages(new Request("https://worker.invalid"+path,input?{method:"POST",body:JSON.stringify(input)}:{}),env,path,{},{
+  identity:async()=>account,fetchProvider:async(url,opts)=>{
+   calls++;assert.match(url,/\/v1\/responses$/);assert.equal(JSON.parse(opts.body).input,SANDBOX_TEXT.prompt);
+   return Response.json({output:[{type:"message",content:[{type:"output_text",text:"Bubbly sandbox OK."}]}],usage:{input_tokens:20,output_tokens:8}});
+  }
+ });
+ assert.deepEqual(await (await route("/creative/status")).json(),{enabled:false,mode:"test"});
+ await assert.rejects(()=>route("/creative/balance"),{status:503});
+ sql.exec("UPDATE creative_environment SET mode='test'");
+ assert.deepEqual(await (await route("/creative/status")).json(),{enabled:true,mode:"test"});
+ await assert.rejects(()=>route("/creative/text",SANDBOX_TEXT),{status:403});
+ account={...account,staff:true};
+ const input={...SANDBOX_TEXT,requestId:reqID(61),maxCredits:1};
+ await assert.rejects(()=>route("/creative/images",{}),{status:404});
+ await assert.rejects(()=>route("/creative/text",{...input,prompt:"A different prompt"}),{status:400});
+ await assert.rejects(()=>route("/creative/text",input),{status:402});
+ assert.equal(calls,0);
+ await recordPurchasedCredits(DB,{uid:account.uid,receipt:"sandbox-stripe-fixture",units:2000});
+ const before=await (await route("/creative/balance")).json();
+ const answer=await (await route("/creative/text",input)).json();
+ const after=await (await route("/creative/balance")).json();
+ assert.equal(before.purchasedRemaining,2000);assert.equal(after.purchasedRemaining,1999);
+ assert.equal(after.allowanceRemaining,0);assert.equal(answer.credits,1);
+ await assert.rejects(()=>route("/creative/text",input),{status:409});
+ assert.equal(calls,1);
 });

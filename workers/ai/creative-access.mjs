@@ -5,20 +5,31 @@ import {scheduledMembership,scheduledCreditPeriod,DAY} from "../../script/member
 export const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export async function creativeIdentity(req,env){
+export async function creativeIdentity(req,env,{verify=verifyFirebaseIdentity,serviceToken=accessToken,fetchDocument=fetch}={}){
  const token=req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
  if(!token)fail("Sign in required",401);
- const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,token,true);
- const access=await accessToken(env,env.FIREBASE_PROJECT);
+ const uid=await verify(env.FIREBASE_PROJECT,token,true);
+ const sandbox=env.CREATIVE_MODE==="test";
+ // The sandbox only exercises staff spend. Firestore's self-read rules let
+ // us verify that account without copying a Firebase service-account secret.
+ const access=sandbox?token:await serviceToken(env,env.FIREBASE_PROJECT);
  const root="https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents/";
- const read=async path=>{
-  const r=await fetch(root+path,{headers:{Authorization:"Bearer "+access}});
+ const read=async(path,fields=[])=>{
+  const mask=new URLSearchParams(fields.map(f=>["mask.fieldPaths",f]));
+  const r=await fetchDocument(root+path+(fields.length?"?"+mask.toString():""),{headers:{Authorization:"Bearer "+access}});
   if(r.status===404)return null;
   if(!r.ok)fail("Membership verification unavailable",503);
   return (await r.json()).fields;
  };
- const sandbox=env.CREATIVE_MODE==="test",id=encodeURIComponent(uid);
- const [a,m,o]=await Promise.all([read("users/"+id),read((sandbox?"digitalTestMemberships/":"memberships/")+id),read((sandbox?"staffTestMembershipOverrides/":"staffMembershipOverrides/")+id)]);
+ const id=encodeURIComponent(uid);
+ if(sandbox){
+  const a=await read("users/"+id,["role","status"]);
+  if(!a||!["admin","owner"].includes(a.role?.stringValue)||(a.status?.stringValue||"active")!=="active")
+   fail("Active staff access required for the AI sandbox.",403);
+  const tierOverride=await read("staffTestMembershipOverrides/"+id,["mode"]);
+  return {uid,staff:true,tier:activeTier({staff:true,override:tierOverride?.mode?.stringValue})};
+ }
+ const [a,m,o]=await Promise.all([read("users/"+id),read("memberships/"+id),read("staffMembershipOverrides/"+id)]);
  if(!a||(a.status?.stringValue||"active")!=="active"||a.role?.stringValue==="banned")fail("Active account required",403);
  const staff=["admin","owner"].includes(a.role?.stringValue);
  const account={

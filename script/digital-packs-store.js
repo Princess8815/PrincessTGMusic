@@ -90,6 +90,7 @@ async function loadCreditWallet(){
   el.hidden=false;
  }catch{}
 }
+document.addEventListener("ptg:creative-credit-changed",()=>{if(creative)void loadCreditWallet();});
 function broadcastCatalog(){
  const host=$("tier-comparison");if(!host)return;host.catalog=packs;host.membershipPayment=membershipPayment;host.membershipAutoRenew=membershipAutoRenew;host.catalogState=catalogError?"error":catalogLoaded?"ready":"loading";host.checkoutBlocked=busy||!!pending;document.dispatchEvent(new Event("ptg:membership-catalog"));
 }

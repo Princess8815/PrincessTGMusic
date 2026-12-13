@@ -1,5 +1,6 @@
 import {creativeIdentity,requireTier,balance,history,reserve,settle,spendingCaps,requireCreativeLedgerMode,fail} from "./creative-access.mjs";
 import {imageTier,IMAGE_QUALITIES} from "../../script/creative-image-core.mjs";
+import {sandboxTextMatches} from "../../script/creative-sandbox-core.mjs";
 import {TEXT_MODEL,CREATIVE_IMAGE_MODEL,IMAGE_SIZE,textInput,textQuote,textBilled,imageInput,imageLimits,imagePrice,imageBilled,promptBytes} from "./creative-pricing.mjs";
 
 async function smallJson(req){
@@ -63,15 +64,18 @@ async function reconcile(env,r,billed,valid){
 }
 
 export async function publicImages(req,env,path,headers,{identity=creativeIdentity,fetchProvider=fetch}={}){
+ const mode=env.CREATIVE_MODE??"live",sandbox=mode==="test";
  if(req.method==="GET"&&path==="/creative/status"){
   let enabled=false;
-  try{if(env.PUBLIC_CREATIVE_ENABLED==="yes"&&env.DB&&env.OPENAI_API_KEY){spendingCaps(env);imageLimits(env);await requireCreativeLedgerMode(env.DB,env.CREATIVE_MODE??"live");enabled=true;}}catch{}
-  return Response.json({enabled},{headers});
+  try{if(env.PUBLIC_CREATIVE_ENABLED==="yes"&&env.DB&&env.OPENAI_API_KEY){spendingCaps(env);if(!sandbox)imageLimits(env);await requireCreativeLedgerMode(env.DB,mode);enabled=true;}}catch{}
+  return Response.json({enabled,mode},{headers});
  }
  if(env.PUBLIC_CREATIVE_ENABLED!=="yes")fail("Public AI is not enabled yet",503);
- await requireCreativeLedgerMode(env.DB,env.CREATIVE_MODE??"live");
+ if(sandbox&&!["/creative/balance","/creative/text","/creative/text/quote"].includes(path))fail("Not found",404);
+ await requireCreativeLedgerMode(env.DB,mode);
  const a=await identity(req,env),json=(v,status=200)=>Response.json(v,{status,headers});
- if(req.method==="GET"&&path==="/creative/balance")return json(await balance(env.DB,a));
+ if(sandbox&&a.staff!==true)fail("Active staff access required for the AI sandbox.",403);
+ if(req.method==="GET"&&path==="/creative/balance")return json({...await balance(env.DB,a),mode});
  if(req.method==="GET"&&path==="/creative/history"){
   const params=new URL(req.url).searchParams,raw=params.get("before"),before=raw===null?Number.MAX_SAFE_INTEGER:Number(raw),beforeId=params.get("beforeId")??"";
   if(!Number.isSafeInteger(before)||before<0||beforeId.length>120)fail("Invalid history cursor");
@@ -86,6 +90,7 @@ export async function publicImages(req,env,path,headers,{identity=creativeIdenti
  if(req.method!=="POST"||!["/creative/images","/creative/images/quote","/creative/text","/creative/text/quote"].includes(path))fail("Not found",404);
  requireTier(a,"flowey");
  const input=await smallJson(req),isImage=path.startsWith("/creative/images");
+ if(sandbox&&!sandboxTextMatches(input))fail("Use the fixed Creative Credits sandbox test prompt.");
  const parsed=isImage?imageInput(input):textInput(input);
  if(isImage)requireTier(a,imageTier(parsed.quality));
  const credits=isImage?imagePrice(parsed.quality,imageLimits(env),promptBytes(parsed.prompt)):textQuote(parsed);

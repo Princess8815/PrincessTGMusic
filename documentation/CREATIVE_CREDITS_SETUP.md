@@ -73,6 +73,25 @@ with live. No ElevenLabs access or charge splitting is required.
   Store Worker. Before launch, review taxes, refund handling, and processing
   fees for the $2 purchase size.
 
+## Test AI spending in the sandbox
+
+1. After confirming a test credit purchase, deploy only the sandbox AI
+   Worker: `npx wrangler deploy --config workers/ai/wrangler.sandbox.toml`.
+   It binds the same test wallet but keeps production database, Worker, and
+   secrets untouched.
+2. Set a separate OpenAI project key directly in the sandbox Worker:
+   `npx wrangler secret put OPENAI_API_KEY --config workers/ai/wrangler.sandbox.toml`.
+   Never paste a key into chat, source code, or app JavaScript. The sandbox
+   verifies active staff using their own Firebase sign-in, so no new
+   Firebase service-account secret is needed.
+3. While signed into the membership preview with an active staff account on
+   a paid test tier, go to **Buy Creative Credits → Sandbox AI spend test**.
+   Run one fixed text test. It uses up to the displayed estimate from your
+   sandbox balance. It makes no Stripe charge but can incur a small real
+   OpenAI API charge. The app must show the same debit as the decrease in
+   purchased balance. Other prompt inputs, image endpoints, and nonstaff
+   accounts are blocked from this test Worker.
+
 ## Operator release checklist
 
 1. Review the branch and run `node run-tests.mjs unit`. No provider key is
