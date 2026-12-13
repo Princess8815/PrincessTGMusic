@@ -44,11 +44,14 @@ test("an empty drop grants no plush and the collection restores separately from 
  assert.deepEqual(moonlightCollection({featureState:JSON.parse(JSON.stringify(g.featureState))}),{p35:2});
  assert.equal(g.inventory,undefined);
 });
-test("the cabinet is reachable from the arcade and does not fill either divider entrance",()=>{
+test("the cabinet is flush with the back wall and stays reachable without blocking the doors",()=>{
  const w={id:"outside",tileSize:48,tiles:Array.from({length:30},()=>"G".repeat(35)),buildings:[],portals:[],objects:[],enemySpawns:[],items:{},interiors:{},mineSites:[],returnPoints:{},trees:new Map(),rocks:new Map(),areaAt:()=>({x:40,y:40,memberOnly:false}),streamGroundTile:()=>"G",elevationAt:()=>0};
  prepareWorldAssets(w);assert.ok(applyAssetEdit(w,{uid:"test",kind:"building",action:"place",id:"archery-range",x:12,y:10,rotation:0}));
  const s=w.interiors["archery-range-test"],o=s.objects.find(x=>x.game==="moonlight-claw"),t=s.tileSize;
  assert.equal(o.label,"Moonlight Claw Machine");
+ assert.equal(s.tiles[0][Math.floor(o.x+.5)],"#");
+ assert.ok(Math.abs(o.y+.5-1.10/2-1)<1e-8,"the back of the cabinet roof meets the north wall");
+ assert.ok(canOccupy(s,(s.spawn.x+.5)*t,(s.spawn.y+.5)*t,11),"leave the main entry clear");
  const x=(o.x+.5)*t,y=(o.y+.5+arcadeStationLayout(o.game).d/2+.61)*t;
  assert.ok(canOccupy(s,x,y,11));assert.equal(nearestObject(s,{x,y,facing:"up"}),o);
  for(const cx of [3.5,30.5])assert.ok(canOccupy(s,cx*t,19.5*t,11));
