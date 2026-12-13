@@ -27,7 +27,7 @@ test("3D camera poses maintain first-person and third-person perspectives",()=>{
 
 test("camera cycling excludes legacy fallback and keeps movement orientation",()=>{assert.equal(nextPerspective("top"),"first");assert.equal(nextPerspective("third"),"first");assert.equal(nextPerspective("first"),"third");assert.equal(nextPerspective("classic"),"first");assert.equal(cameraFacing(0),"up");assert.equal(cameraFacing(Math.PI/2),"right");assert.equal(cameraFacing(Math.PI),"down");assert.equal(cameraFacing(-Math.PI/2),"left");});
 test("visible menu tabs and bumper rotation share an ordered registry",()=>{
- const expected=["map-dialog","inventory-dialog","skills-dialog","quest-dialog","achievements-dialog","messages-dialog","weather-dialog","service-dialog","combat-settings-dialog","options-dialog"];
+ const expected=["map-dialog","inventory-dialog","skills-dialog","quest-dialog","achievements-dialog","messages-dialog","weather-dialog","service-dialog","combat-settings-dialog","rpg-wiki-dialog","options-dialog"];
  assert.deepEqual(MENU_TABS.map(([id])=>id),expected);
  const html=readFileSync(new URL("../rpg/index.html",import.meta.url),"utf8");
  for(const [i,[id,opener]] of MENU_TABS.entries()){
