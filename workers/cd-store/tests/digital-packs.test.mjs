@@ -219,3 +219,78 @@ test("unsupported integrated checkout never falls back to hosted payment",async(
  await assert.rejects(()=>digitalStart({root,read:f.read,commit:f.commit,uid,input:{id,packId:membership.id,checkoutSurface:"elements"},clock:()=>NOW,origin:"https://princesstg-creations.com",publishableKey:null,stripe:async()=>{throw Error("unexpected");}}),/unavailable/);
  assert.equal(f.docs.has("digitalOrders/"+id),false);
 });
+
+async function topupFixture(t,mode="test"){
+ const {DatabaseSync}=await import("node:sqlite"),sqlite=new DatabaseSync(":memory:");
+ sqlite.exec("CREATE TABLE creative_environment(id INTEGER PRIMARY KEY, mode TEXT NOT NULL)");
+ sqlite.prepare("INSERT INTO creative_environment VALUES(1,?)").run(mode);
+ t.after(()=>sqlite.close());
+ const db={prepare(sql){return {run:async()=>sqlite.prepare(sql).run(),bind(...args){return{
+  run:async()=>({meta:{changes:sqlite.prepare(sql).run(...args).changes}}),
+  first:async()=>sqlite.prepare(sql).get(...args),all:async()=>({results:sqlite.prepare(sql).all(...args)})
+ };}};}};
+ return {db,sqlite};
+}
+test("$2 Stripe top-up price and grant size use the verified sandbox tier, never user input",async t=>{
+ const {TOPUP_ID,topupEnabled}=await import("../creative-topups.mjs"),{db}=await topupFixture(t),f=fixture(),calls=[];
+ const tx={...f,root,uid,origin:"https://preview.princesstgcreations.pages.dev",clock:()=>NOW,mode:"test",creativeDb:db,creditTaxCode:"txcd_10000000",renewalsEnabled:true,
+  email:"test@example.com",publishableKey:"pk_test_demo",stripe:async(path,body,key)=>{
+   calls.push({path,body,key});
+   assert.equal(body.mode,"payment");assert.equal(body.ui_mode,"elements");assert.equal(body.billing_address_collection,"auto");
+   assert.equal(body["line_items[0][price_data][unit_amount]"],"200");
+   assert.equal(body["allowed_payment_method_types[0]"],"card");assert.ok(!Object.keys(body).some(k=>/^(subscription_data|payment_method_types)/.test(k)));
+   assert.match(body.return_url,/\/pages\/creative-credits\.html\?digitalReturn=/);
+   const oid=body.client_reference_id,sid="cs_test_pack"+calls.length;
+   return {id:sid,mode:"payment",ui_mode:"elements",livemode:false,status:"open",client_reference_id:oid,client_secret:sid+"_secret_demo",metadata:{digital_order_id:oid}};
+ }};
+ const start=(who,credits,orderId=id,overrides={})=>digitalStart({...tx,uid:who,...overrides,input:{id:orderId,packId:TOPUP_ID,expectedPriceCents:200,expectedCredits:credits,checkoutSurface:"elements",staff:true,tier:"marina"}});
+ const state=tier=>({updateTime:tier,fields:{tier:{stringValue:tier},expiresAt:{timestampValue:new Date(NOW+30*DAY_MS).toISOString()}}});
+ const testMember="digitalTestMemberships/"+uid;
+ f.docs.set("memberships/"+uid,state("marina")); // A live plan doesn't change sandbox eligibility.
+ await assert.rejects(()=>start(uid,2000),{status:403});
+ f.docs.set(testMember,state("flowey"));
+ await assert.rejects(()=>start(uid,1000),{status:403});
+ f.docs.set(testMember,state("aqualily"));
+ await assert.rejects(()=>start(uid,2000),{status:409});
+ assert.equal(await topupEnabled({CREATIVE_TOPUP_CHECKOUT:"yes",STORE_MODE:"live",CREATIVE_TOPUP_TAX_CODE:"txcd_10000000",CREATIVE_DB:db}),false);
+ assert.equal(calls.length,0);
+ const wrongLedger=await topupFixture(t,"live");
+ await assert.rejects(()=>start(uid,1000,id,{creativeDb:wrongLedger.db}),{status:503});
+ const one=await start(uid,1000),two=await start("admin",2000,id2);
+ assert.equal(one.autoRenew,false);assert.equal(two.autoRenew,false);
+ assert.equal(calls[0].key,"digital-"+id);assert.equal(calls.length,2);
+ for(const [oid,qty] of [[id,1000],[id2,2000]]){
+  const draft=JSON.parse(f.docs.get("digitalTestOrders/"+oid).fields.payload.stringValue);
+  assert.equal(draft.pack.credits,qty);assert.equal(draft.pack.kind,"creative");
+ }
+ assert.equal(f.docs.get(testMember).fields.tier.stringValue,"aqualily");
+ assert.equal(f.docs.has("digitalTestWallets/"+uid),false);
+ assert.throws(()=>validatePack({id:TOPUP_ID,kind:"creative",priceCents:200,credits:2000}));
+});
+
+test("paid top-up fulfillment is exactly once, survives a month, and refund replay cannot restore it",async t=>{
+ const {creativePack}=await import("../creative-topups.mjs"),{balance}=await import("../../ai/creative-access.mjs"),{db}=await topupFixture(t),f=fixture();
+ const pack=creativePack(2,"txcd_10000000"),sid="cs_test_topup1";
+ const doc=(id,sid)=>({updateTime:id,fields:{payload:{stringValue:JSON.stringify({id,uid,pack,mode:"test",status:"pending",checkoutSurface:"elements",sessionId:sid})}}});
+ const checkout=(oid,sid)=>{const p=payment(oid,pack,sid);p.session.livemode=p.intent.livemode=false;return p;};
+ const process=(oid,p,refunded=false)=>fulfillDigital({...f,...p,root,id:oid,mode:"test",creativeDb:db,clock:()=>NOW,refunded});
+ f.docs.set("digitalTestOrders/"+id,doc(id,sid));
+ const p=checkout(id,sid);
+ await assert.rejects(()=>process(id,{...p,session:{...p.session,payment_status:"unpaid"}}),{status:409});
+ await assert.rejects(()=>process(id,{...p,intent:{...p.intent,amount_received:1}}),{status:409});
+ await assert.rejects(()=>process(id,{...p,session:{...p.session,livemode:true}}),{status:409});
+ await Promise.all([process(id,p),process(id,p)]);
+ const account={uid,staff:true,tier:"marina"};
+ assert.equal((await balance(db,account,NOW+32*DAY_MS)).purchasedRemaining,1000);
+ assert.equal((await balance(db,{...account,uid:"other"},NOW)).purchasedRemaining,0);
+ assert.equal((await process(id,p,true)).status,"refund_review");
+ assert.equal((await process(id,p)).status,"refund_review");
+ assert.equal((await balance(db,account,NOW)).purchasedRemaining,0);
+ f.docs.set("digitalTestOrders/"+id2,doc(id2,"cs_test_topup2"));
+ const second=checkout(id2,"cs_test_topup2");
+ assert.equal((await process(id2,second,true)).status,"refund_review");
+ assert.equal((await process(id2,second)).status,"refund_review");
+ assert.equal((await balance(db,account,NOW)).purchasedRemaining,0);
+ assert.equal(f.docs.has("digitalTestMemberships/"+uid),false);
+ assert.equal(f.docs.has("digitalTestWallets/"+uid),false);
+});

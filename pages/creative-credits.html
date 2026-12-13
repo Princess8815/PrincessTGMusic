@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Buy Creative Credits | PrincessTG Creations</title>
+ <link rel="stylesheet" href="../styles/site-shell.css">
+ <link rel="stylesheet" href="../styles/auth.css">
+ <link rel="stylesheet" href="../styles/store.css">
+ <link rel="stylesheet" href="../styles/digital-packs.css">
+ <script id="membership-stripe-script" src="https://js.stripe.com/endive/stripe.js" async></script>
+ <script type="module" src="../script/site-shell.js"></script>
+ <script type="module" src="../script/auth.js"></script>
+ <script type="module" src="../script/digital-packs-store.js"></script>
+</head>
+<body>
+ <div id="auth-container"></div>
+ <main class="store-main" data-digital-kind="creative">
+  <header class="store-hero">
+   <p class="store-eyebrow">PrincessTG Creations</p>
+   <h1>Buy Creative Credits</h1>
+   <p>Purchased credits carry over. Credits included in your membership reset each month. Buying credits does not change your membership or start a subscription.</p>
+  </header>
+  <section class="dp-section" aria-label="Creative Credit offers">
+   <p id="digital-status" role="status" aria-live="polite">Checking availability…</p>
+   <p id="digital-test-balance" hidden></p>
+   <p id="creative-purchased-balance" hidden></p>
+   <div id="digital-recovery" hidden>
+    <p>Unfinished credit checkout</p>
+    <div class="dp-actions">
+     <button id="digital-resume" type="button">Resume payment</button>
+     <button id="digital-check" type="button">Check payment</button>
+     <button id="digital-dismiss" type="button" class="dp-secondary">Clear tracking</button>
+    </div>
+   </div>
+   <div id="digital-creative" class="dp-grid"></div>
+   <div id="digital-pages" class="dp-actions" hidden><button type="button" data-page-prev>Previous</button><span data-page-label></span><button type="button" data-page-next>Next</button></div>
+   <section id="member-payment-panel" class="store-panel checkout-panel" aria-labelledby="member-payment-title" hidden>
+    <h2 id="member-payment-title">Review &amp; pay</h2>
+    <p id="member-pay-mode"></p>
+    <p id="member-order-line"></p>
+    <p id="member-renewal-terms"></p>
+    <p id="member-payment-status" role="status" aria-live="polite"></p>
+    <dl class="checkout-totals">
+     <dt>Creative Credits</dt><dd id="member-pay-subtotal"></dd>
+     <dt>Tax</dt><dd id="member-pay-tax"></dd>
+     <dt>Total (USD)</dt><dd id="member-pay-total"></dd>
+    </dl>
+    <form id="member-payment-form">
+     <p class="store-policy-links">No shipping address required. Stripe may ask for your billing country and postal code to calculate tax. <a href="refund-policy.html">Refund policy</a> · <a href="privacy-policy.html">Privacy</a></p>
+     <div id="member-payment-element"></div>
+     <button id="member-payment-submit" type="submit" disabled>Pay</button>
+    </form>
+    <button id="member-payment-close" type="button" class="secondary dp-secondary">Close payment form</button>
+   </section>
+   <button id="digital-refresh" class="dp-secondary" type="button">Refresh offer</button>
+   <p><a href="profile.html#profile-creative-credits">Back to Creative Credits balance</a> · <a href="refund-policy.html">Refund policy</a></p>
+  </section>
+ </main>
+ <dialog id="digital-info" class="dp-dialog" aria-labelledby="digital-info-title">
+  <h2 id="digital-info-title"></h2><p id="digital-info-description"></p><p id="digital-info-benefit"></p>
+  <form method="dialog"><button type="submit">Close</button></form>
+ </dialog>
+</body>
+</html>

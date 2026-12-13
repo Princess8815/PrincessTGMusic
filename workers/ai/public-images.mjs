@@ -1,4 +1,4 @@
-import {creativeIdentity,requireTier,balance,history,reserve,settle,spendingCaps,fail} from "./creative-access.mjs";
+import {creativeIdentity,requireTier,balance,history,reserve,settle,spendingCaps,requireCreativeLedgerMode,fail} from "./creative-access.mjs";
 import {imageTier,IMAGE_QUALITIES} from "../../script/creative-image-core.mjs";
 import {TEXT_MODEL,CREATIVE_IMAGE_MODEL,IMAGE_SIZE,textInput,textQuote,textBilled,imageInput,imageLimits,imagePrice,imageBilled,promptBytes} from "./creative-pricing.mjs";
 
@@ -65,11 +65,11 @@ async function reconcile(env,r,billed,valid){
 export async function publicImages(req,env,path,headers,{identity=creativeIdentity,fetchProvider=fetch}={}){
  if(req.method==="GET"&&path==="/creative/status"){
   let enabled=false;
-  try{if(env.PUBLIC_CREATIVE_ENABLED==="yes"&&env.DB&&env.OPENAI_API_KEY){spendingCaps(env);imageLimits(env);enabled=true;}}catch{}
+  try{if(env.PUBLIC_CREATIVE_ENABLED==="yes"&&env.DB&&env.OPENAI_API_KEY){spendingCaps(env);imageLimits(env);await requireCreativeLedgerMode(env.DB,env.CREATIVE_MODE??"live");enabled=true;}}catch{}
   return Response.json({enabled},{headers});
  }
  if(env.PUBLIC_CREATIVE_ENABLED!=="yes")fail("Public AI is not enabled yet",503);
- if(!env.DB)fail("Creative ledger unavailable",503);
+ await requireCreativeLedgerMode(env.DB,env.CREATIVE_MODE??"live");
  const a=await identity(req,env),json=(v,status=200)=>Response.json(v,{status,headers});
  if(req.method==="GET"&&path==="/creative/balance")return json(await balance(env.DB,a));
  if(req.method==="GET"&&path==="/creative/history"){

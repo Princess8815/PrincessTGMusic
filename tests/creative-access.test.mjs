@@ -9,6 +9,7 @@ const a={uid:"author",tier:"flowey",expiresAt:now+365*day}, b={...a,uid:"other"}
 const reqID=i=>"00000000-0000-4000-8000-"+String(i).padStart(12,"0");
 function fixture(t){
  const sql=new DatabaseSync(":memory:");
+ sql.exec("CREATE TABLE creative_environment (id INTEGER PRIMARY KEY, mode TEXT NOT NULL); INSERT INTO creative_environment VALUES (1,'live');");
  t.after(()=>sql.close());
  const DB={prepare(q){
   return {bind(...args){
@@ -166,4 +167,14 @@ test("included credits are used first and releasing a mixed hold restores purcha
  const end=await balance(DB,a,now);
  assert.equal(end.allowanceRemaining,20);
  assert.equal(end.purchasedRemaining,200);
+});
+test("included allowances reset while the purchased remainder carries into the next period",async t=>{
+ const {DB}=fixture(t),first=Date.UTC(2026,11,10),second=Date.UTC(2027,0,10);
+ await recordPurchasedCredits(DB,{uid:a.uid,receipt:"persistent-topup",units:500,now:first});
+ const reservation=await reserve(DB,a,data(55,2100),first);
+ await settle(DB,reservation,2100);
+ const after=await balance(DB,a,second);
+ assert.equal(after.allowanceRemaining,2000);
+ assert.equal(after.purchasedRemaining,400);
+ assert.equal(after.remaining,2400);
 });

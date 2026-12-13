@@ -25,7 +25,9 @@ with live. No ElevenLabs access or charge splitting is required.
   access through its paid-through date. A refund or dispute removes only
   the grant attached to that payment; it does not move future Stripe billing
   dates or silently cancel a subscription.
-- Credits do not roll over or carry a cash value. Legacy users receive 2,000
+- Included monthly Creative Credits reset; unused included credits do not
+  roll over. Separately purchased credits carry over and are spent only after
+  the current included allowance. Legacy users receive 2,000 included
   Creative Credits each UTC calendar month while active. New schedules receive
   an allowance at the start of each paid credit window. Recurring annual terms
   refill monthly on the original billing day (clamped to month end where
@@ -34,6 +36,42 @@ with live. No ElevenLabs access or charge splitting is required.
   2,000, 10,000 and 50,000 credits per window.
 - 1,000 is approximately $1 of PrincessTG allowance **before** the 15%
   operating margin. Do not describe credits as exactly $1 of OpenAI spend.
+
+## Separate Stripe Creative Credit purchases
+
+- One-time $2.00 USD before applicable tax: Aqualily gets 1,000 Creative
+  Credits; Marina and active admins/owners get 2,000. Regular Bubbles and
+  Flowey cannot buy extras. Switching a staff plan never grants an included
+  allowance, affects a subscription, or spends any credits. Staff use their
+  purchased balance and the AI feature eligibility of their selected plan.
+- The purchase page is `/pages/creative-credits.html`, linked from Profile and
+  Upgrade Membership. The same in-page Stripe card form is used, with no
+  shipping address, no automatic renewal, and applicable tax shown before pay.
+  Grants require a matching, paid Stripe Checkout Session and charge. Separate
+  test and live D1 bindings are checked by a database marker. Refunds or
+  disputes freeze the full pack for review and cannot be undone by replaying
+  checkout. If a refunded pack was already used, that usage stays recorded and
+  counts against the remaining purchased balance.
+- **Sandbox setup only:** provision a dedicated D1 database (for example,
+  `princesstg-creative-sandbox`). In the repo, run
+  `npx wrangler d1 execute princesstg-creative-sandbox --remote --file workers/ai/creative-wallet-test.sql`.
+  Confirm the returned row is `test`. In the sandbox CD Store Worker
+  configuration, add this database as `CREATIVE_DB`. If using Wrangler, add
+  the `[[d1_databases]]` binding to the sandbox config so a later deploy
+  preserves it; do not replace the existing `ORDERS` binding. A separate
+  sandbox AI Worker, when needed, uses the same database as its `DB` binding,
+  `CREATIVE_MODE=test`, and the allowed branch-preview origin. Never bind
+  the production AI wallet or its key to a preview.
+- On the sandbox CD Store Worker only, set `CREATIVE_TOPUP_CHECKOUT=yes` and
+  a verified test `CREATIVE_TOPUP_TAX_CODE`. Keep the existing matching Stripe
+  keys and webhooks. Verify a test payment, refund, repeated notification,
+  and balance in Profile. This checkout test does not need to enable AI or
+  spend provider credits.
+- Live sales are off. They require separate approval, a live-marked D1 wallet,
+  verified live tax treatment and working metered AI, plus both
+  `CREATIVE_TOPUP_CHECKOUT=yes` and `CREATIVE_TOPUP_LIVE=yes` on the live CD
+  Store Worker. Before launch, review taxes, refund handling, and processing
+  fees for the $2 purchase size.
 
 ## Operator release checklist
 

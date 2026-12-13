@@ -31,11 +31,7 @@ export async function creativeIdentity(req,env){
 
 export function requireTier(account,tier){if(!meetsTier(account.tier,tier))fail("Requires "+TIERS[tier].name+" membership",403);}
 export const creditPeriod=scheduledCreditPeriod;
-// Units of the purchase currency charged per credit, independent of staff's
-// self-selected tier. The shop must still validate the currency and settle it.
-export function topupRate(account){
- return account?.staff===true||account?.tier==="marina"?1:account?.tier==="aqualily"?2:null;
-}
+export {topupRate} from "../cd-store/creative-topups.mjs";
 
 const ledgerReady=new WeakMap();
 export async function initLedger(db){
@@ -87,6 +83,18 @@ export async function recordPurchasedCredits(db,{receipt,uid,units,now=Date.now(
  const original=await db.prepare("SELECT uid,units,revoked FROM creative_topups WHERE receipt=?").bind(receipt).first();
  if(original?.uid!==uid||original.units!==units)fail("Creative Credit receipt does not match",409);
  return {revoked:original.revoked===1};
+}
+export async function revokePurchasedCredits(db,{receipt,uid,units,now=Date.now()}){
+ await initLedger(db);
+ // A refund that arrives before checkout fulfillment saves a tombstone.
+ await db.prepare(`INSERT INTO creative_topups(receipt,uid,units,revoked,created) VALUES(?,?,?,1,?)
+  ON CONFLICT(receipt) DO UPDATE SET revoked=1 WHERE uid=excluded.uid AND units=excluded.units`).bind(receipt,uid,units,now).run();
+ const original=await db.prepare("SELECT uid,units,revoked FROM creative_topups WHERE receipt=?").bind(receipt).first();
+ if(original?.uid!==uid||original.units!==units||original.revoked!==1)fail("Creative Credit refund does not match receipt",409);
+}
+export async function requireCreativeLedgerMode(db,mode){
+ let row;try{row=await db?.prepare("SELECT mode FROM creative_environment WHERE id=1").bind().first();}catch{}
+ if(!["test","live"].includes(mode)||row?.mode!==mode)fail("Creative Credit wallet environment has not been configured.",503);
 }
 export async function balance(db,a,now=Date.now()){
  await initLedger(db);

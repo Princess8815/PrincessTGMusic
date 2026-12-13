@@ -1,5 +1,5 @@
 import {publicImages} from "./public-images.mjs";
-import {balance,creativeIdentity,requireTier,reserve,settle,spendingCaps,fail} from "./creative-access.mjs";
+import {balance,creativeIdentity,requireTier,reserve,settle,spendingCaps,requireCreativeLedgerMode,fail} from "./creative-access.mjs";
 import {imageTier} from "../../script/creative-image-core.mjs";
 import {CREATIVE_IMAGE_MODEL,IMAGE_SIZE,imageBilled,imageEditQuote,imageInput,imageLimits,promptBytes} from "./creative-pricing.mjs";
 export default {async fetch(req,env){
@@ -14,10 +14,14 @@ if(path.startsWith("/creative/"))return await publicImages(req,env,path,headers)
 const account=await creativeIdentity(req,env);
 if(!account.staff)fail("Staff access required",403);
 const canEdit=env.STAFF_CREATIVE_EDITS_ENABLED==="yes"&&!!env.OPENAI_API_KEY&&!!env.DB;
-if(req.method==="GET"&&path==="/health")return json({ready:canEdit,model:CREATIVE_IMAGE_MODEL,
- purchasedCredits:env.DB?(await balance(env.DB,account)).purchasedRemaining:0});
+if(req.method==="GET"&&path==="/health"){
+ let ready=false,purchasedCredits=0;
+ try{await requireCreativeLedgerMode(env.DB,env.CREATIVE_MODE??"live");purchasedCredits=(await balance(env.DB,account)).purchasedRemaining;ready=canEdit;}catch{}
+ return json({ready,model:CREATIVE_IMAGE_MODEL,purchasedCredits});
+}
 if(req.method!=="POST"||path!=="/images")fail("Not found",404);
 if(!canEdit)fail("Metered staff image editing is not enabled yet",503);
+await requireCreativeLedgerMode(env.DB,env.CREATIVE_MODE??"live");
 const caps=spendingCaps(env);
 if(Number(req.headers.get("Content-Length"))>12000000)fail("Request too large",413);
 const form=await req.formData(),image=form.get("image"),{prompt,quality}=imageInput({prompt:form.get("prompt"),quality:form.get("quality")});
