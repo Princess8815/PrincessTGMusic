@@ -1,4 +1,5 @@
 import {BOW_TIERS,LEGACY_BOW_TIERS,ARROW_TIERS} from "./archery.js";
+import {armorDefaults} from "./combat-style-stats.js";
 // Equipment balance is independent of production recipes. Strength is the
 // actual harvesting power; combat strengthBonus is a separate bonus.
 export const STAT_LABELS={strength:"Tool strength",zoneWidth:"Fishing green zone (%)",fishingLevel:"Fishing level required",capacity:"Capacity",radius:"Radius (tiles)",stabAttack:"Stab attack",slashAttack:"Slash attack",crushAttack:"Crush attack",magicAttack:"Magic attack",rangedAttack:"Ranged attack",stabDefense:"Stab defense",slashDefense:"Slash defense",crushDefense:"Crush defense",magicDefense:"Magic defense",rangedDefense:"Ranged defense",strengthBonus:"Melee strength bonus",rangedStrength:"Ranged strength bonus",magicDamage:"Magic damage bonus (%)",prayer:"Prayer bonus",attackSpeed:"Weapon cooldown (0.6 sec per tick)",attackLevel:"Attack level required",defenseLevel:"Defense level required",strengthLevel:"Strength level required",rangedLevel:"Ranged level required",bowRange:"Maximum bow range (tiles)"};
@@ -26,8 +27,8 @@ export function statRange(key){
  return [-10000,10000];
 }
 export function defaultStats(item){
- const t=item.tier??item.defense??1;
- return Object.fromEntries(statKeys(item).map(k=>[k,Number.isInteger(item[k])?item[k]:k==="zoneWidth"?Math.min(90,20+t*4):k==="fishingLevel"?1:k==="capacity"?Math.max(1,t*5):k==="radius"?Math.max(1,Math.floor(t/2)):k==="strength"?Math.max(1,t):k==="attackSpeed"?4:k==="attackLevel"||k==="defenseLevel"||k==="strengthLevel"||k==="rangedLevel"?1:k==="bowRange"?10:k==="slashAttack"&&item.toolType==="sword"?t*2:k==="stabAttack"&&item.toolType==="sword"?t:k==="strengthBonus"&&item.toolType==="sword"?t:k==="rangedAttack"&&item.category==="Weapon"?t*2:k.endsWith("Defense")&&item.category==="Armor"&&k!=="magicDefense"?t:0]));
+ const t=item.tier??item.defense??1,armor=armorDefaults(item);
+ return Object.fromEntries(statKeys(item).map(k=>[k,armor[k]??(Number.isInteger(item[k])?item[k]:k==="zoneWidth"?Math.min(90,20+t*4):k==="fishingLevel"?1:k==="capacity"?Math.max(1,t*5):k==="radius"?Math.max(1,Math.floor(t/2)):k==="strength"?Math.max(1,t):k==="attackSpeed"?4:k==="attackLevel"||k==="defenseLevel"||k==="strengthLevel"||k==="rangedLevel"?1:k==="bowRange"?10:k==="slashAttack"&&item.toolType==="sword"?t*2:k==="stabAttack"&&item.toolType==="sword"?t:k==="strengthBonus"&&item.toolType==="sword"?t:k==="rangedAttack"&&item.category==="Weapon"?t*2:k.endsWith("Defense")&&item.category==="Armor"&&k!=="magicDefense"?t:0)]));
 }
 export function validStats(item,stats){const keys=statKeys(item);return !!stats&&typeof stats==="object"&&!Array.isArray(stats)&&keys.length>0&&Object.keys(stats).length===keys.length&&keys.every(k=>{const [min,max]=statRange(k);return Number.isInteger(stats[k])&&stats[k]>=min&&stats[k]<=max;});}
 export function mergeItemStats(items,overrides={}){

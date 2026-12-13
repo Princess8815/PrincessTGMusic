@@ -1,4 +1,4 @@
-import {isSonicBat,tickSonicBat,tickSonicEffects,clearSonic} from "./bat-sonic.js";
+import {BLAST_MAX_HIT,isSonicBat,tickSonicBat,tickSonicEffects,clearSonic} from "./bat-sonic.js";
 import {rangeHit} from "./archery-range.js";
 import {achievementEvent} from "./achievements.js";
 import {walkHeight} from "./landscape-3d.js";
@@ -17,6 +17,7 @@ import {questKill,bossJump,clearDungeon} from "./fisher-quest.js";
 import {dropMonsterLoot,pruneLoot} from "./loot-tables.js";
 import {combatLevel,playerCombatLevel,equipmentBonus} from "./monster-config.js";
 import {combatTotals} from "./equipment-stats.js";
+import {bestMeleeType, DAMAGE_TYPES, defenseAgainst} from "./combat-style-stats.js";
 export const ATTACK_MODES=["auto","manual","hybrid"];
 export const normalizeAttackMode=mode=>ATTACK_MODES.includes(mode)?mode:"auto";
 export const STYLES=["attack","strength","defense"];
@@ -25,16 +26,27 @@ export function weaponCooldown(weapon){return Math.max(1,weapon?.attackSpeed??4)
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export const MELEE_REACH_TILES=3.5;
 export function enemyMeleeSpacing(scene,e){return scene.tileSize*(e.boss?3.05:2.5);}
-export function combatProfile(player,style,tileSize=32){
- const t=combatTotals(player.equipment),weapon=player.equipment.item("sword"),ranged=isBow(weapon),level=id=>player.skills[id]?.level??1;
- const accuracy=ranged?rangedAccuracy(level("ranged"),{...weapon,rangedAttack:t.rangedAttack}):level("attack")+Math.max(0,Math.max(t.stabAttack,t.slashAttack,t.crushAttack))/4+(style==="attack"?3:0);
- const maxHit=ranged?rangedMaxHit(weapon,player.equipment.item("ammo"),1,level("ranged")):Math.max(1,Math.floor(1+(level("strength")+t.strengthBonus+(style==="strength"?4:0))/4));
- const defense=level("defense")+Math.max(0,t.crushDefense)/4+(style==="defense"?3:0);
- return {accuracy:accuracy*(1+(player.mount?.attack??0)/100),maxHit:Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))),defense:defense*(1+(player.mount?.defense??0)/100),ranged,range:ranged?tileSize*(weapon.bowRange??10):tileSize*MELEE_REACH_TILES,cooldown:weaponCooldown(weapon)};
+export function combatProfile(player,style,tileSize=32,charge=1){
+ const t=combatTotals(player.equipment),weapon=player.equipment.item("sword"),ammo=player.equipment.item("ammo"),ranged=isBow(weapon),level=id=>player.skills?.[id]?.level??1;
+ const damageType=ranged?"ranged":bestMeleeType(t,weapon?.damageType);
+ const accuracy=ranged?rangedAccuracy(level("ranged"),{...weapon,rangedAttack:t.rangedAttack}):level("attack")+t[damageType+"Attack"]/4+(style==="attack"?3:0);
+ const gearStrength=t.rangedStrength-(weapon?.rangedStrength??0)-(ammo?.rangedStrength??0);
+ const maxHit=ranged?rangedMaxHit(weapon,ammo,charge,level("ranged"),gearStrength):Math.max(1,Math.floor(1+(level("strength")+t.strengthBonus+(style==="strength"?4:0))/4));
+ const defenseByType=Object.fromEntries(DAMAGE_TYPES.map(type=>[type,defenseAgainst(level("defense")+(style==="defense"?3:0),t[type+"Defense"])*(1+(player.mount?.defense??0)/100)]));
+ return {accuracy:Math.max(0,accuracy*(1+(player.mount?.attack??0)/100)),maxHit:maxHit?Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))):0,
+  defense:defenseByType.crush,defenseByType,damageType,ranged,range:ranged?tileSize*(weapon.bowRange??10):tileSize*MELEE_REACH_TILES,cooldown:weaponCooldown(weapon)};
 }
-export function hitChance(accuracy,defense){return clamp((accuracy+2)/(accuracy+defense+4),.1,.95);}
-export function rollHit(accuracy,defense,maxHit,random=Math.random){return random()<hitChance(accuracy,defense)?1+Math.floor(random()*maxHit):0;}
-export function damageTaken(profile,style,random=Math.random,monster=SLIME){if(monster.lootTable==="cellar_rat"&&random()>(monster.attack===1?.08:monster.attack===2?.35:.65))return 0;const raw=rollHit(monster.attack+equipmentBonus(monster,"equipmentAttack"),profile.defense,monster.maxHit+Math.floor(((monster.strength??1)-1)/4)+equipmentBonus(monster,"equipmentStrength"),random);return Math.max(0,raw-(style==="defense"?1:0)-Math.floor(profile.defense/20));}
+export function hitChance(accuracy,defense){
+ // Negative defense boosts effective accuracy rather than making the denominator unstable.
+ const attack=Math.max(0,accuracy)+Math.max(0,-defense);
+ return clamp((attack+2)/(attack+Math.max(0,defense)+4),.1,.95);
+}
+export function rollHit(accuracy,defense,maxHit,random=Math.random){return maxHit>0&&random()<hitChance(accuracy,defense)?1+Math.floor(random()*maxHit):0;}
+export function damageTaken(profile,style,random=Math.random,monster=SLIME){
+ if(monster.lootTable==="cellar_rat"&&random()>(monster.attack===1?.08:monster.attack===2?.35:.65))return 0;
+ const defense=profile.defenseByType?.[monster.damageType??"crush"]??profile.defense,raw=rollHit(monster.attack+equipmentBonus(monster,"equipmentAttack"),defense,monster.maxHit+Math.floor(((monster.strength??1)-1)/4)+equipmentBonus(monster,"equipmentStrength"),random);
+ return Math.max(0,raw-(style==="defense"?1:0)-Math.floor(Math.max(0,defense)/20));
+}
 export const DUMMY={name:"Training Dummy",attack:1,strength:1,defense:1,maxHealth:10,maxHit:1,cooldown:2400,respawn:1000,speed:0,appearance:"dummy",color:"#ad8759",aggressive:false,aggroRange:48};
 export function createEnemies(scene,monsters=scene.monsters){return (scene.enemySpawns??[]).flatMap(s=>{const base=s.dummy?DUMMY:spawnSettings(monsters?.[s.monster??"slime"],s.settings);const def=base&&scene.dungeon&&!s.dummy?{...base,aggressive:true,aggroRange:dungeonDetection(scene,s.boss===true,base.aggroRange)}:base;if(!def)return [];const x=(s.x+.5)*scene.tileSize,y=(s.y+.5)*scene.tileSize;return [{id:s.id,monsterId:s.monster??"slime",modelId:s.modelId??null,def,boss:s.boss===true,dummy:s.dummy===true,x,y,homeX:x,homeY:y,hp:def.maxHealth,maxHp:def.maxHealth,level:combatLevel(def),respawn:0,attackAt:0}];});}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -109,7 +121,7 @@ export class Combat{
   const ammo=p.equipment.get("ammo");if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const required=p.equipment.item("ammo")?.rangedLevel??1;if(!g.rangeRun&&(p.skills.ranged?.level??1)<required){g.notify("Ranged level "+required+" required to use these arrows.");return true;}
   const profile=combatProfile(p,p.combatStyle,g.scene.tileSize),weapon={...p.equipment.item("sword"),id:d.weaponId};
-  const aim=bowAim(g.renderer,p.facing),angle=aim.angle;profile.maxHit=Math.max(1,Math.round(rangedMaxHit(weapon,p.equipment.item("ammo"),q,p.skills.ranged?.level??1)*(1+(p.mount?.attack??0)/100)));
+  const aim=bowAim(g.renderer,p.facing),angle=aim.angle;profile.maxHit=combatProfile(p,p.combatStyle,g.scene.tileSize,q).maxHit;
   const range=arrowDistance(profile.range,q);
   const height=walkHeight(g.scene,p.x/g.scene.tileSize,p.y/g.scene.tileSize)+(p.jumpHeight??0)+1.05;
   // Third person and top-down use a modest upward launch, first person follows pitch.
@@ -175,7 +187,10 @@ export class Combat{
  tick(dt,canOccupy){
   const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style,scene.tileSize);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);this.updateBowDraw();this.tickArrows(dt,canOccupy);if(g.dying||g.dungeonVictoryPending)return;
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
-  const sonicDamage=(hit,type)=>{const totals=combatTotals(p.equipment),defense=type==="magic"?totals.magicDefense:totals.rangedDefense;const n=Math.max(0,hit-Math.floor(Math.max(0,defense??0)/20));p.stats.health=Math.max(0,p.stats.health-n);const now=performance.now()/1000;p.hitDisplay={hit:n,start:now,damageType:type};p.damageFlash=now+.4;g.audio.playEffect(n?"hurt":"miss");g.notify((type==="magic"?"Sonic Blast":"Sonic Wave")+" · "+n+" "+type+" damage");if(!p.stats.health){this.clearEncounter();g.defeated();return true;}return false;};
+  const sonicDamage=(hit,type)=>{const totals=combatTotals(p.equipment),defense=totals[type+"Defense"]??0;
+  // Signed gear matters for these guaranteed special hits, without raising their existing ceiling.
+  const armorShift=defense<0?-Math.ceil(-defense/20):Math.floor(defense/20);
+  const n=clamp(hit-armorShift,0,type==="magic"?BLAST_MAX_HIT:12);p.stats.health=Math.max(0,p.stats.health-n);const now=performance.now()/1000;p.hitDisplay={hit:n,start:now,damageType:type};p.damageFlash=now+.4;g.audio.playEffect(n?"hurt":"miss");g.notify((type==="magic"?"Sonic Blast":"Sonic Wave")+" · "+n+" "+type+" damage");if(!p.stats.health){this.clearEncounter();g.defeated();return true;}return false;};
   if(miningTick(g,this.time,dt)||specialTick(g,this.time,dt)||tickSonicEffects(g,this.time,dt,canOccupy,sonicDamage))return;
   const enemies=scene.enemies??[];
   for(const s of [g.world,...Object.values(g.world.interiors??{})])if(s!==scene)for(const e of s.enemies??[])regenerateMonster(e,dt);

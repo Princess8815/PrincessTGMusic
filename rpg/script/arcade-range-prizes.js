@@ -1,3 +1,4 @@
+import {armorDefaults} from "./combat-style-stats.js";
 import {ARROW_TIERS} from "./archery.js";
 export const ARCADE_PACKS=[
  {id:"small_arrows",name:"Small Arrow Pack",cost:300,min:50,max:100,tiers:[0,4]},
@@ -8,7 +9,7 @@ export const ARCADE_PACKS=[
 export const BAT_GEAR=[["hood","head",450,2,3],["body","chest",1200,5,8],["chaps","legs",900,4,6],["vambraces","gloves",350,2,2],["boots","boots",350,1,2]];
 export const EXTRA_PRIZES=[...BAT_GEAR.map(([name,slot,cost])=>["bat_leather_"+name,cost]),["furniture_dragon_statue",5000]];
 export function registerRangePrizes(items){
- for(const [name,slot,cost,attack,defense] of BAT_GEAR){const id="bat_leather_"+name;items[id]={name:"Bat Leather "+name[0].toUpperCase()+name.slice(1),icon:"🦇",iconAsset:"assets/arcade/"+id+".svg",category:"Armor",equipmentSlot:slot,armorType:"ranged",rangedLevel:10,defenseLevel:1,attackLevel:1,strengthLevel:1,rangedAttack:attack,rangedDefense:defense,magicDefense:Math.max(1,Math.floor(defense/2)),stabDefense:Math.max(1,Math.floor(defense/2)),slashDefense:Math.max(1,Math.floor(defense/2)),crushDefense:Math.max(1,Math.floor(defense/2)),maxStack:1,stackLimit:1,description:"Ranged level 10. Light bat-leather armor from the arcade."};}
+ for(const [name,slot,cost,attack,defense] of BAT_GEAR){const id="bat_leather_"+name;items[id]={name:"Bat Leather "+name[0].toUpperCase()+name.slice(1),icon:"🦇",iconAsset:"assets/arcade/"+id+".svg",category:"Armor",equipmentSlot:slot,armorType:"ranged",rangedLevel:10,defenseLevel:1,attackLevel:1,strengthLevel:1,rangedAttack:attack,rangedDefense:defense,...armorDefaults({category:"Armor",armorType:"ranged",rangedDefense:defense}),maxStack:1,stackLimit:1,description:"Ranged level 10. Light bat-leather armor from the arcade."};}
 }
 export function packContents(pack,items,random=Math.random){
  const pool=pack.tiers?ARROW_TIERS.slice(...pack.tiers).map(m=>m+"_arrow").filter(id=>items[id]?.category==="Ammo"):["cooked_shrimp","cooked_pond_minnow","cooked_chicken","cooked_beef","bread"].filter(id=>items[id]?.category==="Food"&&items[id].heal>0);
