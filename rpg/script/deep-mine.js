@@ -71,7 +71,7 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  const objects=[],enemySpawns=[],clues=[],supplies=[];
  function takeSolid(){const p=takeBlock("#");if(!p)throw Error("No reachable supply placement");grid[p.y][p.x]=":";solidContent.add(k(p.x,p.y));return p;}
  function object(type,p,extra={}){const o={id:deepFloorId(floor)+"-"+type+"-"+objects.length,type,...p,...extra};objects.push(o);return o;}
- object("deep-floor-key",take(),{deepFloorKey:true});
+ const floorKey=object("deep-floor-key",take(),{deepFloorKey:true});
  for(let i=0;i<plan.normalCount;i++){const p=take(),id=chooseWeighted(plan.monsters,random);enemySpawns.push({id:"deep-enemy-"+i,monster:defFor(w,floor,id),modelId:id,...p});}
  if(puzzle?.id==="gears"||puzzle?.id==="pressure")for(const [i,value] of puzzle.items.entries()){const p=puzzle.id==="pressure"?{x:6+i*4,y:16}:take();object("mine-decor",p,{style:2,deepSupply:value,deepSupplyId:i,deepLabel:puzzle.id==="gears"?"Gear barrel":"Weighted barrel",deepPush:puzzle.id==="pressure",deepStart:{...p}});}
  let deepClueSources=null,deepClueRock=null,deepClueEnemy=null;
@@ -147,7 +147,27 @@ export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
  const portals=[{...end,target:"outside",label:"Exit stairs · walk down to choose",deepDecision:true,deepStairs:true}];
  portals.push({x:cx,y:gateY+1,target:deepFloorId(floor),label:"",deepGate:true});
  const scene={id:deepFloorId(floor),name:"The Deep Mine · Floor "+floor,dungeon:true,deepMineFloor:floor,deepSeed:seed,deepPlan:plan,deepArena:arena,deepArenaOffset:arenaOffset,deepLayout:layout,deepParkour:parkour,deepPuzzle:puzzle,deepGateY:gateY,deepStair:{x:cx,landingY:2,topY:5,depth:2.1,width:3},deepGateOpen:false,deepKeyFound:false,deepCleared:false,deepStairsReached:false,deepDecisionShown:false,deepTesting:testing,deepClues:clues,deepClueSources,deepClueRock,deepClueEnemy,deepSupplies:supplies,deepVoid:voidHoles,paidRequired:floor>50&&!testing,elevation:0,width,height,tileSize:w.tileSize,tiles:grid.map(row=>row.join("")),items:w.items,monsters:w.monsters,spawn,portals,objects,enemySpawns,regions:[{id:"mines",name:"The Deep Mine",startX:0,endX:width,startY:0,endY:height}],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},buildings:[],furniture:[],assetRevision:0};
- initializeRocks(scene,w.rockTypes);scene.enemies=createEnemies(scene,w.monsters);return scene;
+ initializeRocks(scene,w.rockTypes);
+ // Props and natural rock radii can close a grid-valid route. Check with the
+ // actual player hitbox; if needed choose the closest reachable empty tile.
+ const reachable=keyFloorReach(scene);
+ if(!reachable.has(k(floorKey.x,floorKey.y))){
+  const spare=[...reachable.values()].filter(p=>p.y>gateY+2&&Math.abs(p.x-cx)>2&&!objects.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<.9))
+   .sort((a,b)=>Math.hypot(a.x-floorKey.x,a.y-floorKey.y)-Math.hypot(b.x-floorKey.x,b.y-floorKey.y))[0];
+  Object.assign(floorKey,spare??{x:cx,y:scene.spawn.y-1});
+ }
+ scene.enemies=createEnemies(scene,w.monsters);return scene;
+}
+function keyFloorReach(scene){
+ const t=scene.tileSize,r=11,seen=new Map(),queue=[scene.spawn];
+ seen.set(k(scene.spawn.x,scene.spawn.y),scene.spawn);
+ const clear=(x,y)=>canOccupy(scene,(x+.5)*t,(y+.5)*t,r);
+ for(let i=0;i<queue.length;i++)for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
+  const p=queue[i],x=p.x+dx,y=p.y+dy,id=k(x,y);
+  if(seen.has(id)||y<=scene.deepGateY||scene.tiles[y]?.[x]!==":"||scene.deepVoid.has(id)||!clear(x,y)||!clear(p.x+dx*.5,p.y+dy*.5))continue;
+  const next={x,y};seen.set(id,next);queue.push(next);
+ }
+ return seen;
 }
 export function installDeepMine(w){const origin=w.farmOrigin,at=origin?{x:origin.x+5,y:origin.y+8}:{x:w.spawn.x+2,y:w.spawn.y};w.deepMineReturn={x:at.x,y:at.y+1};w.portals.push({...at,target:DEEP_MINE,label:"Enter the Deep Mine"});w.objects.push({id:"deep-mine-sign",type:"sign",x:at.x-1,y:at.y,text:"The Deep Mine · 100 floors. Floors 1–50 free; 51–100 members. Leave after a clear to secure loot."});}
 export function startDeepMine(g,{floor=1,puzzleId,seed=Math.floor(Math.random()*4294967296),testing=false}={}){

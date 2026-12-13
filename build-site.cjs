@@ -54,7 +54,8 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
   fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
   const appPages=["app.html","push-admin.html"];
   const appAssets=["site-sw.js","site.webmanifest","ptg-app-icon.svg","ptg-app-icon-192.png","ptg-app-icon-512.png"];
-  for(const entry of [...PUBLIC,...appPages,...(mode==="cloudflare"?appAssets:[])]){
+  // The RPG imports its browser recorder from scripts/ (plural).
+  for(const entry of [...PUBLIC,...appPages,...(mode==="cloudflare"?["scripts",...appAssets]:[])]){
     fs.cpSync(path.join(root,entry),path.join(output,entry),{
       recursive:true,filter: source=>{
         const name=path.basename(source);
