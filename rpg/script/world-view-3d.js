@@ -47,7 +47,7 @@ import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStrin
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
-import {buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
+import {ARCADE_FACADE,buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
 import {interiorShell,interiorWall,enclosedBuilding,interiorBase,CEILING_HEIGHT,boundaryDoor,linkedRoomTransform,safeCameraPosition,viewClearFraction} from "./interior-shell-3d.js";
 import {townHallDetails} from "./town-hall-3d.js";
 import {bridgeTileModel} from "./bridge-3d.js";
@@ -242,8 +242,9 @@ export class ThreeWorld{
  armor(group,gear,first=false){armorModel((type,c,x,y,z,w,h,d,ry=0,rz=0,part,finish)=>this.piece(group,type,c,x,y,z,w,h,d,ry,rz,finish),gear,first);}
  furniture(name,x,y,z,w,d,rotation=0){return furnitureModel((type,c,...args)=>this.add(name==="furnace"&&[0xff6a21,0xffa13a,0xffe69a,0xc54821].includes(c)?"glow-"+type:type,c,...args),name,x,y,z,w,d,rotation);}
  building(x,y,z,w,d,wall=0xe1c5a3,roof=0xa66561,completed=true,floors=1,style=null,add=(...args)=>this.add(...args),portal=null,frame=null){
-  const h=completed?1.9+(floors-1)*1.12:.65;
-  const openingW=Math.min(.82,w*.48),openingH=Math.min(1.58,h*.88);
+  const kind=style?.[4],arcade=kind==="arcade";
+  const h=completed?(arcade?ARCADE_FACADE.wallHeight:1.9)+(floors-1)*1.12:.65;
+  const openingW=Math.min(.82,w*.48),openingH=Math.min(arcade?ARCADE_FACADE.doorHeight:1.58,h*.88);
   if(portal&&completed){
    const side=(w*.96-openingW)/2;
    for(const sign of [-1,1])add("box",wall,x+sign*(openingW/2+side/2),y+h/2,z,side,h,d*.96);
@@ -255,18 +256,29 @@ export class ThreeWorld{
    add("box",wall,x,y+openingH/2,z-d*.48+rearDepth/2,openingW,openingH,rearDepth);
   }else add("box",wall,x,y+h/2,z,w*.96,h,d*.96);
   if(!completed){for(const a of [-1,1])for(const b of [-1,1])add("box",0x96744e,x+a*w*.44,y+.6,z+b*d*.44,.10,1.2,.10);return;}
-  const wood=style?.[2]??0x79563f,trim=style?.[3]??0xc5a27b,stone=0x929087,front=z+d*.49,back=z-d*.49,kind=style?.[4];
+  const wood=style?.[2]??0x79563f,trim=style?.[3]??0xc5a27b,stone=0x929087,front=z+d*.49,back=z-d*.49;
   add("box",stone,x,y+.12,z,w*.99,.24,d*.99);
   for(const s of [-1,1])for(const q of [-1,1])add("box",wood,x+s*w*.47,y+h*.52,z+q*d*.47,.14,h*.98,.14);
   for(let level=0;level<floors;level++){const yy=y+.25+level*1.12;for(const q of [-1,1])add("box",wood,x,yy,z+q*d*.485,w*.97,.085,.09);for(const q of [-1,1])add("box",wood,x+q*w*.485,yy,z,.09,.085,d*.97);}
   add("box",wood,x,y+h-.03,z,w*1.03,.12,d*1.03);
   const rise=Math.min(1.5,Math.max(.35,d*(kind==="barn"?.43:kind==="industrial"?.15:kind==="mill"?.22:.32))),run=d*.55,slope=Math.atan2(rise,run),len=Math.hypot(rise,run);
-  if(kind==="bank"||kind==="showroom"||kind==="academy"){add("box",roof,x,y+h+.08,z,w*1.08,.20,d*1.10);for(const s of [-1,1]){add("box",wood,x,y+h+.22,z+s*d*.49,w*1.06,.23,.13);add("box",wood,x+s*w*.49,y+h+.22,z,.13,.23,d*1.06);}}else{
+  if(arcade){
+   add("box",roof,x,y+h+.035,z,w*1.045,.17,d*1.036);
+   for(const s of [-1,1]){add("box",wood,x,y+h-.042,z+s*d*.513,w*1.045,.061,.09);add("box",wood,x+s*w*.515,y+h-.042,z,.09,.061,d*1.038);}
+  }else if(kind==="bank"||kind==="showroom"||kind==="academy"){add("box",roof,x,y+h+.08,z,w*1.08,.20,d*1.10);for(const s of [-1,1]){add("box",wood,x,y+h+.22,z+s*d*.49,w*1.06,.23,.13);add("box",wood,x+s*w*.49,y+h+.22,z,.13,.23,d*1.06);}}else{
   for(const s of [-1,1]){add("box",roof,x,y+h+rise/2,z+s*run/2,w*1.08,.12,len,0,0,s*slope);for(let i=0;i<Math.min(12,Math.ceil(w/.5));i++){const xx=x-w*.51+(i+.5)*w*1.02/Math.min(12,Math.ceil(w/.5));add("box",0x8f5249,xx,y+h+rise/2+.075,z+s*run/2,.025,.025,len*.95,0,0,s*slope);}for(let i=1;i<5;i++){const f=i/5;add("box",roof,x,y+h+rise*(1-f)+.055,z+s*run*f,w*1.08,.045,.10,0,0,s*slope);}}
   add("box",roof,x,y+h+rise+.08,z,w*1.12,.16,.18);add("roof",wall,x,y+h+rise*.38,z,w*.93,rise*.76,d*.94);}
-  if(w>2&&!["bank","showroom","academy","industrial","smith","barn","coop","stable","mill","seed"].includes(kind)){const cx=x+w*.30;add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
-  const doorW=Math.min(.82,w*.48),doorH=Math.min(1.58,h*.88);
-  if(portal){for(const sign of [-1,1])add("box",wood,x+sign*(doorW/2+.035),y+doorH/2,front,.07,doorH+.10,.12);add("box",wood,x,y+doorH+.035,front,doorW+.13,.09,.12);const local=[x-doorW/2,z+d/2+.061],q=frame?frame.toWorld(...local):local;this.addHingedDoor(portal,{x:q[0],y,z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:doorH,width:doorW,color:0x946741,metal:!!portal.metal});}
+  if(w>2&&!["arcade","bank","showroom","academy","industrial","smith","barn","coop","stable","mill","seed"].includes(kind)){const cx=x+w*.30;add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
+  const doorW=openingW,doorH=openingH;
+  if(portal){
+   // Bridge the arcade frame from the facade to the real hinged panel, so
+   // the working entrance never looks like a door planted on the porch.
+   const jambZ=arcade?(front+z+d/2+.061)/2:front,jambD=arcade?z+d/2+.126-front:.12;
+   for(const sign of [-1,1])add("box",wood,x+sign*(doorW/2+.035),y+doorH/2,jambZ,.07,doorH+.10,jambD);
+   add("box",wood,x,y+doorH+.035,jambZ,doorW+.13,.09,jambD);
+   const local=[x-doorW/2,z+d/2+.061],q=frame?frame.toWorld(...local):local;
+   this.addHingedDoor(portal,{x:q[0],y,z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:doorH,width:doorW,color:arcade?0x37546b:0x946741,metal:!!portal.metal});
+  }
   else{add("box",wood,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);add("box",0x946741,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);}
   add("box",stone,x,y+.04,front+.13,doorW+.27,.08,.28);
   const window=(xx,yy,zz,side)=>{add("box",wood,xx,yy,zz,.53,.56,.10,side);add("box",0x91b9c6,xx+Math.sin(side)*.064,yy,zz+Math.cos(side)*.064,.42,.44,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.045,.46,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.44,.045,.035,side);add("box",wood,xx+Math.sin(side)*.11,yy-.29,zz+Math.cos(side)*.11,.61,.07,.17,side);};

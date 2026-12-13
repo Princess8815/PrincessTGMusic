@@ -47,12 +47,28 @@ export function buildingKind(b){
  return "city";
 }
 export function buildingStyle(b){return profiles[buildingKind(b)];}
+// Keep the marquee, taller storefront and doorway header on one scale.
+export const ARCADE_FACADE=Object.freeze({
+ wallHeight:2.48,doorHeight:1.58,doorHeader:1.66,signY:2.075,signHeight:.43,
+ signDepth:.19,fasciaY:2.075,fasciaHeight:.54
+});
 export function architectureDetails(add,b,x,y,z,w,d,floors=1){
  const [wall,roof,trim,accent,style]=buildingStyle(b),h=1.9+(floors-1)*1.12,front=z+d*.493,back=z-d*.39;
  const box=(c,a,v,q,s,t,u,ry=0,rz=0,rx=0)=>add("box",c,x+a,y+v,z+q,s,t,u,ry,rz,rx);
  const f=front-z;
  // Facades stay behind the porch and leave the center entrance open.
- if(style==="industrial"||style==="smith"){
+ if(style==="arcade"){
+  const face=d*.5;
+  const width=Math.min(4.35,w*.77)+.24;
+  box(0x172238,0,ARCADE_FACADE.fasciaY,face+.025,width,ARCADE_FACADE.fasciaHeight,.23);
+  for(const offset of [-.255,.255])box(trim,0,ARCADE_FACADE.fasciaY+offset,face+.15,width,.04,.060);
+  for(const side of [-1,1]){
+   const a=side*Math.min(w*.138,.95);
+   box(0x172238,a,1.44,face+.065,.22,.35,.16);
+   box(accent,a,1.44,face+.156,.105,.22,.027);
+   box(trim,side*w*.295,.51,face+.04,w*.28,.072,.09);
+  }
+ }else if(style==="industrial"||style==="smith"){
   for(const s of [-1,1]){
    for(let i=0;i<4;i++)box(i%2?0x75685e:0x8b7b6c,s*w*.29,.35+i*.28,f,w*.36,.25,.07);
    box(trim,s*w*.29,1.12,f+.045,w*.38,.18,.12);
