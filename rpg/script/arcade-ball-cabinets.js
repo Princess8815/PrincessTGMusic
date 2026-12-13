@@ -29,8 +29,9 @@ export function launchCabinetBall(s,id,random=Math.random){
  if(id==="hoops")return shootHoop(s,random);
  if(s.flight||s.cool>0||s.shots>=(id==="skee"?9:10))return false;
  if(s.shotStage<2){s.shotStage++;s.cool=.20;return false;}
- const a=(s.shotAngle+(random()-.5)*1.8)*Math.PI/180,p=clamp(s.shotPower+(random()-.5)*.035,.08,1),v=.85+5.2*p,angle=0,speed=v;
- s.arcadeBall=origin(id,s.shotPosition);s.shots++;s.flight={t:0,mode:id==="skee"?"roll":"air",vx:Math.sin(a)*v,vz:-Math.cos(a)*v,vy:speed*Math.sin(angle),scored:false,settle:0};return true;
+ // Skee-ball is a skill game: the chosen release is the actual release.
+ const a=s.shotAngle*Math.PI/180,p=clamp(s.shotPower,.08,1),v=.85+5.2*p,angle=0,speed=v;
+ s.arcadeBall=origin(id,s.shotPosition);s.shots++;s.flight={t:0,stepCarry:0,mode:id==="skee"?"roll":"air",vx:Math.sin(a)*v,vz:-Math.cos(a)*v,vy:speed*Math.sin(angle),scored:false,settle:0};return true;
 }
 function scoreShot(s,f,points){if(f.scored)return;f.scored=true;f.mode="return";f.settle=0;s.score+=points;s.lastShot=points;}
 function skeeWall(b,f){if(Math.abs(b.x)>SKEE_RAIL){b.x=Math.sign(b.x)*SKEE_RAIL;f.vx=-Math.sign(b.x)*Math.abs(f.vx)*.48;}}
@@ -107,7 +108,11 @@ function collideHoopBalls(balls){
  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j],x=b.x-a.x,y=b.y-a.y,z=b.z-a.z,d=Math.hypot(x,y,z);if(d>=min||d<1e-7)continue;const nx=x/d,ny=y/d,nz=z/d,q=(min-d)/2;a.x-=nx*q;a.y-=ny*q;a.z-=nz*q;b.x+=nx*q;b.y+=ny*q;b.z+=nz*q;const v=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny+(a.vz-b.vz)*nz;if(v>0){const impulse=v*.78;a.vx-=impulse*nx;a.vy-=impulse*ny;a.vz-=impulse*nz;b.vx+=impulse*nx;b.vy+=impulse*ny;b.vz+=impulse*nz;}}
 }
 function tickHoops(s,dt,elapsed){s.hoopRemaining=Math.max(0,s.hoopRemaining-elapsed);let remain=Math.min(.25,Math.max(0,dt));while(remain>1e-7){const h=Math.min(1/180,remain);s.hoopBalls=s.hoopBalls.filter(b=>advanceHoop(s,b,h));collideHoopBalls(s.hoopBalls);remain-=h;}return s.hoopRemaining<=0&&!s.hoopBalls.length;}
-export function tickCabinetBall(s,id,dt,elapsed=dt){if(id==="hoops")return tickHoops(s,dt,elapsed);if(!s.flight)return false;let remaining=Math.min(.12,Math.max(0,dt));while(remaining>1e-7){const h=Math.min(1/120,remaining);advanceSkee(s,h);remaining-=h;}
+export function tickCabinetBall(s,id,dt,elapsed=dt){if(id==="hoops")return tickHoops(s,dt,elapsed);if(!s.flight)return false;
+ // Carry the sub-frame remainder so a low or uneven refresh rate cannot
+ // change the collision steps for an otherwise identical roll.
+ const h=1/120,f=s.flight;f.stepCarry=(f.stepCarry??0)+Math.min(.12,Math.max(0,dt));
+ while(f.stepCarry+1e-9>=h){advanceSkee(s,h);f.stepCarry=Math.max(0,f.stepCarry-h);}
  if(s.flight.mode!=="return"||s.flight.settle<.65)return false;
  s.flight=null;s.shotPosition=0;s.shotAngle=0;s.shotPower=.55;s.arcadeBall=origin(id);s.shotStage=0;s.cool=.12;return s.shots>=9;
 }
