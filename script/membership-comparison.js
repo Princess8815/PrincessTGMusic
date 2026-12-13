@@ -1,11 +1,12 @@
 import {TIERS,TIER_ORDER} from "./membership-tiers.mjs";
+import {membershipArt} from "./membership-nav.js";
 import {currentTier,defaultTierCopy,tierOffers,TIER_PERKS} from "./membership-presentation.mjs";
 const dollars=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}),money=c=>dollars.format(c/100);
 
 const host=document.getElementById("tier-comparison"),refs=new Map();
 for(const tier of TIER_ORDER){
  const p=TIERS[tier],card=document.createElement("article");card.className="dp-card dp-tier";card.id="tier-"+tier;
- if(["bubbles","marina"].includes(tier)){const img=document.createElement("img");img.src=new URL("../images/membership/"+tier+".svg",import.meta.url);img.alt="";img.width=120;img.height=100;card.append(img);}
+ const img=document.createElement("img");img.src=membershipArt(tier);img.alt="";img.width=120;img.height=100;card.append(img);
  const h=document.createElement("h3");h.textContent=p.name;
  const badge=document.createElement("span");badge.className="dp-tier-current";badge.textContent="Your tier";badge.hidden=true;
  const d=document.createElement("p");d.className="dp-tier-copy";d.textContent=defaultTierCopy()[tier];

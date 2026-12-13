@@ -29,7 +29,7 @@ export function upgradeDialog(required="flowey",{feature="",promotion=false}={})
  }
  if(!started){started=true;watchMembershipCopy(s=>{copy=s.descriptions;updateCopy();});}
  visibleOffer={required,feature,promotion};d.dataset.promotion=String(promotion);
- d.querySelector("img").src=art(required==="marina"||promotion?"marina":"bubbles");
+ d.querySelector("img").src=art(required);
  d.querySelector("a").href=url(required);
  updateCopy();
  if(!d.open)d.showModal();
