@@ -31,7 +31,7 @@
   <main class="home">
     <header class="game-heading">
       <p class="eyebrow">A little world. A big adventure.</p>
-      <h1>Axolotl <span>RPG</span> <span class="game-beta">Alpha 2.0.0</span></h1>
+      <h1>Axolotl <span>RPG</span> <span class="game-beta">Alpha 2.1.0</span></h1>
       <p class="subtitle">Welcome to Willowfin Village</p>
     </header>
     <section class="menu-area" aria-label="Main menu">
@@ -46,7 +46,7 @@
       </div>
       <img class="portrait portrait-right" src="images/mint.svg" alt="Mint green adventurer axolotl">
     </section>
-    <footer><span id="version-label">Alpha 2.0.0</span><span>PrincessTGCreations</span></footer>
+    <footer><span id="version-label">Alpha 2.1.0</span><span>PrincessTGCreations</span></footer>
   </main>
   <section id="game-screen" class="game-screen" aria-label="Axolotl RPG gameplay" hidden><div id="rpg-damage-feedback" hidden aria-hidden="true"><span></span></div>
     
@@ -332,14 +332,51 @@
     <button class="menu-button primary rpg-settings-done" type="button" data-close="combat-settings-dialog">Done</button>
   </dialog>
 <dialog id="changelog-dialog" class="game-dialog service-dialog" aria-labelledby="changelog-title">
-<div class="inventory-header"><h2 id="changelog-title">Alpha 2.0.0 Changelog</h2><button type="button" class="inventory-close" data-close="changelog-dialog">Close</button></div>
+<div class="inventory-header"><h2 id="changelog-title">Alpha 2.1.0 Changelog</h2><button type="button" class="inventory-close" data-close="changelog-dialog">Close</button></div>
+<h3>Alpha 2.1.0 · Arcade, Archery &amp; Angling</h3>
+<section class="release-notes-section">
+<h3>Starlight Village Arcade</h3>
+<ul>
+<li>Roll ten frames at the bowling alley, or play Skee Ball, Basketball, Pacolotl, Light Chase, Ticket Wheel, Coin Pusher, Air Hockey, Foosball, Coral Breaker and Clam Pop. The Starlight Lounge has pool and darts.</li>
+<li>Take the Range Master's timed archery challenge. A loaner bow is provided. Hit targets for points and avoid the axolotls!</li>
+<li>Beat your personal bests and trade tickets at the Prize Counter for plushies, trophies, bat leather gear, arrow packs, food packs and a Dragon Statue.</li>
+</ul>
+</section>
+<section class="release-notes-section">
+<h3>Ranged combat and achievements</h3>
+<ul>
+<li>Level up the new Ranged skill. Hold Interact to draw your bow, then release to shoot. A full draw reaches farther, and some arrows can be picked up after firing.</li>
+<li>Craft and string shortbows and longbows through Fletching. Smith arrow tips and turn shafts, feathers and tips into arrows in batches. Buy a Wooden Shortbow and Bronze Arrows at the General Store to get started.</li>
+<li>Try new melee weapon styles, including daggers, scimitars, short swords and mauls. Watch for telegraphed attacks from knights and shield-rock attacks from golems.</li>
+<li>Track 25 achievements for milestones such as catching different fish, landing long-range hits and defeating bosses.</li>
+</ul>
+</section>
+<section class="release-notes-section">
+<h3>Fishing, cooking and crafting</h3>
+<ul>
+<li>Discover hundreds of fish across rod, net, fly and harpoon fishing. Each method plays differently. Nets unlock at Fishing level 5, fly rods at 15 and harpoons at 25.</li>
+<li>Equip bait, hooks and rod attachments from the Equipment tab. Check the Fishing guide for the gear and conditions needed to catch each fish.</li>
+<li>Cook meals like carrot soup, pepper steak and chicken pie. Soups and stews heal over time, while pies and feasts can take multiple bites. Make sea salt from seawater and grind peppercorns for seasoning.</li>
+<li>Raise sheep and shear them for wool. Use a Spinning Wheel to make bow string and thread, and a Tannery to turn cow hides into leather for gear.</li>
+</ul>
+</section>
+<section class="release-notes-section">
+<h3>Controls and quality of life</h3>
+<ul>
+<li>Switch between Inventory and Equipment, sort your backpack without moving the hotbar, and use the General Store's category filters and search.</li>
+<li>Use the controller D-pad to switch hotbar rows, change which melee skill earns XP or quick-eat. Press the left stick to sheathe or unsheathe your weapon.</li>
+<li>Quick-eat on touchscreens, customize keyboard bindings, and adjust touch and mouse camera sensitivity in Options.</li>
+<li>See stamina-shard progress at a glance. Existing dungeons open from 6 AM to midnight; entering advances the clock one hour, and world time then pauses during the run.</li>
+</ul>
+</section>
+<details class="release-notes-section"><summary>Alpha 2.0.0 · Previous release</summary>
 <h3>Alpha 2.0.0 · The 3D World Update</h3>
 <section class="release-notes-section"><h3>3D world and exploration</h3><ul><li>Rebuilt the overworld, interiors and dungeons with a locally bundled Three.js renderer, terrain-following paths, natural slopes, rock formations, trees, water and waterfalls.</li><li>Added detailed buildings, signs, lighting, character animation, equipped armor and held items, including first-person hands and tools.</li><li>First-person is the default perspective; third-person is available. Removed selectable top-down views and retained automatic 2D recovery if WebGL fails.</li><li>Improved bridges, coastal terrain, mine entrances, terrain recovery and escape ladders. Jumping and sprinting use stamina; swimming is not yet unlocked.</li></ul></section>
 <section class="release-notes-section"><h3>Controls and mobile gameplay</h3><ul><li>Added Xbox and PlayStation controller navigation, camera-relative movement, independent camera aiming, item use and interaction controls.</li><li>Added independent touchscreen movement and look joysticks, camera switching, jump, sprint, food and item controls. Portrait and landscape layouts are supported.</li><li>Improved the HUD, minimap, quest markers, interaction indicators, skill guides and inventory navigation.</li><li>Added adaptive graphics quality, streamed terrain and scenery, and a 30 FPS mobile rendering cap.</li></ul></section>
-<section class="release-notes-section"><h3>Fishing, food and farm crafting</h3><ul><li>New fishing methods: nets, baited rods, fly fishing and harpoons, with 250 additional fish and method-specific minigames.</li><li>Soups and stews heal over time; pies and feasts have multiple bites.</li><li>Buy sheep from Farmer Finn, shear daily, spin wool into bow string and thread, and tan cow hides for leather.</li><li>Character handoff saves and locks the outgoing RPG tab before another tab can load or switch accounts.</li></ul></section>
 <section class="release-notes-section"><h3>Developer world editor</h3><ul><li>Verified staff can edit the shared world in-game with flight, asset previews, rotation, placement, removal and drag painting.</li><li>Added terrain brushes, fences, walls, gates, doors, signs, flowers, plants, buildings, resources and enemies.</li><li>Added custom surface mines, excavations, underground rooms and tunnels, ladders, rails, mine carts and lanterns.</li><li>Added revision-checked world layout publishing and retryable layout connections. Unsaved editor changes are not yet protected across browser refreshes.</li></ul></section>
 <section class="release-notes-section"><h3>Farming and reliability</h3><ul><li>Removed generated paths from the starter farm; the grass brush can repaint eligible dry farmland while protecting buildings, ponds and crops.</li><li>Improved terrain and object collision, movement recovery, NPC movement, construction previews and furniture visuals.</li><li>Retained existing character saves and progression. Added staff-only world layout publishing rules and raised the bounded mine-resource save limit to 200.</li><li>Expanded automated coverage for cameras, controls, terrain, water, assets, caves, farming and save validation.</li></ul></section>
 <section class="release-notes-section"><h3>Alpha testing notice</h3><ul><li>This release remains an alpha. Report gameplay issues using Feedback. WebGL behavior, mobile devices, physical controllers and live save/publish workflows require in-game acceptance testing.</li></ul></section>
+</details>
 <details class="release-notes-section"><summary>Alpha 1.0.0 · Previous release</summary>
 <h3>Alpha 1.0.0 · Farm Estates, Construction &amp; Combat</h3>
 <section class="release-notes-section"><h3>Farm estate and agriculture</h3><ul><li>Moved the player farm south to area 49,51. Purchase adjoining parcels with Village Coins and expand your estate.</li><li>Expanded the crop catalogue to 250 crops, with seasonal growing requirements and new seed options.</li><li>Added the Seed Maker for timed seed production and limited wild-seed starter access.</li><li>Build chicken coops, barns and stables; purchase, feed, breed and raise livestock, upgrade housing capacity and ride mature horses. Horses inherit stats from their parents.</li><li>Craft iron sprinklers at Smithing level 15 to irrigate surrounding 3 × 3 plots automatically.</li></ul></section>
