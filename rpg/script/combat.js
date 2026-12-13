@@ -1,7 +1,7 @@
 import {rangeHit} from "./archery-range.js";
 import {achievementEvent} from "./achievements.js";
 import {walkHeight} from "./landscape-3d.js";
-import {isWeaponSheathed,isBow,isArrow,bowCharge,arrowDistance,ballisticArrowStep,bowAim,arrowDrift,rangedAccuracy,rangedMaxHit,launchVelocity,arrowSurvives,OUTDOOR_PURSUIT_TILES} from "./archery.js";
+import {isWeaponSheathed,isBow,isArrow,bowCharge,arrowDistance,ballisticArrowStep,bowAim,arrowDrift,rangedAccuracy,rangedMaxHit,BOW_MIN_COMBAT_DRAW,bowReleaseRecovery,launchVelocity,arrowSurvives,OUTDOOR_PURSUIT_TILES} from "./archery.js";
 import {dungeonDetection,patrolEnemy,navigateEnemy,detectEnemy,bossArena,inBossArena,enemyLeash} from "./enemy-navigation.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
 import {enemySpecial,specialTick,specialAttackGuard,specialAttackMultiplier,specialAttackCooldown,clearSpecials} from "./enemy-specials.js";
@@ -54,7 +54,7 @@ export function attackPathClear(scene,a,b,canOccupy){const d=distance(a,b),steps
 function stepToward(e,x,y,step,scene,canOccupy){const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);if(d<=0)return;e.facingAngle=Math.atan2(dy,dx);const n=Math.min(d,step),nx=e.x+dx/d*n,ny=e.y+dy/d*n;if(canOccupy(scene,nx,ny,10)){e.x=nx;e.y=ny;}else{if(canOccupy(scene,nx,e.y,10))e.x=nx;if(canOccupy(scene,e.x,ny,10))e.y=ny;}}
 export class Combat{
  constructor(game){
-  this.game=game;this.target=null;this.draw=null;this.projectiles=[];this.shotSerial=0;this.time=0;this.nextAttack=0;this.lastCooldown=2400;this.attackMode="auto";this.style=document.getElementById("combat-style");this.mode=document.getElementById("combat-mode");this.hud=document.getElementById("combat-status");this.label=document.getElementById("combat-label");this.bar=document.getElementById("combat-cooldown");this.hint=document.getElementById("combat-hint");this.dummyHud=document.getElementById("dummy-damage");this.dummyUntil=0;
+  this.game=game;this.target=null;this.draw=null;this.projectiles=[];this.shotSerial=0;this.time=0;this.nextAttack=0;this.nextBowDrawAt=0;this.lastCooldown=2400;this.attackMode="auto";this.style=document.getElementById("combat-style");this.mode=document.getElementById("combat-mode");this.hud=document.getElementById("combat-status");this.label=document.getElementById("combat-label");this.bar=document.getElementById("combat-cooldown");this.hint=document.getElementById("combat-hint");this.dummyHud=document.getElementById("dummy-damage");this.dummyUntil=0;
   document.getElementById("combat-switch-target").addEventListener("click",()=>{if(game.active&&!game.paused())this.cycleTarget();});
   try{this.attackMode=normalizeAttackMode(localStorage.getItem("rpg-combat-mode"));}catch{}this.mode.value=this.attackMode;
   this.mode.addEventListener("change",()=>{this.attackMode=normalizeAttackMode(this.mode.value);this.stop();try{localStorage.setItem("rpg-combat-mode",this.mode.value);}catch{}});
@@ -62,7 +62,7 @@ export class Combat{
  }
  get manual(){return this.attackMode==="manual";}
  get autoInitiate(){return this.attackMode==="auto";}
- init(){this.stop();this.projectiles=[];this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
+ init(){this.stop();this.projectiles=[];this.time=0;this.nextAttack=0;this.nextBowDrawAt=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
  stop(preserveDraw=false){if(!preserveDraw)this.cancelBowDraw();this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
  clearEncounter(){this.projectiles=[];if(this.game.player)this.game.player.arrowProjectiles=[];if(this.game.player)this.game.player.specialStatus={};for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
@@ -98,7 +98,10 @@ export class Combat{
   if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const required=p.equipment.item("ammo")?.rangedLevel??1;if(!g.rangeRun&&(p.skills.ranged?.level??1)<required){g.notify("Ranged level "+required+" required to use these arrows.");return true;}
   const profile=combatProfile(p,p.combatStyle,g.scene.tileSize);
-  this.draw={source,start:this.time,scene:g.scene,weaponId:p.equipment.get("sword").id,target,profile};
+  // Input can be held through a short-draw recovery. A full draw has no
+  // added recovery, and the arcade round keeps its existing timing.
+  const start=g.rangeRun?this.time:Math.max(this.time,this.nextBowDrawAt??0);
+  this.draw={source,start,scene:g.scene,weaponId:p.equipment.get("sword").id,target,profile};
   g.workQueue.cancel("");this.updateBowDraw();return true;
  }
  updateBowDraw(){
@@ -106,14 +109,14 @@ export class Combat{
   if(isWeaponSheathed(p)||g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||g.paused()||g.mobile?.menuOpen||p.climb||p.swimY!=null||g.developer?.active){this.cancelBowDraw();return;}
   const q=bowCharge(this.time-d.start,d.profile.cooldown);
   p.bowDraw={charge:q,weaponId:d.weaponId,target:d.target};
-  const hud=document.getElementById("bow-draw-hud");if(hud){hud.hidden=false;document.getElementById("bow-draw-progress").value=q;document.getElementById("bow-draw-label").textContent="Draw "+Math.round(q*100)+"% · "+(q*d.profile.range/g.scene.tileSize).toFixed(1)+" / "+(d.profile.range/g.scene.tileSize)+" tiles";}
+  const hud=document.getElementById("bow-draw-hud");if(hud){hud.hidden=false;document.getElementById("bow-draw-progress").value=q;document.getElementById("bow-draw-label").textContent=this.time<d.start?"Ready for next shot…":"Draw "+Math.round(q*100)+"% · "+(q*d.profile.range/g.scene.tileSize).toFixed(1)+" / "+(d.profile.range/g.scene.tileSize)+" tiles";}
  }
  releaseBow(source){
   const d=this.draw,g=this.game,p=g.player;if(!d||d.source!==source)return false;
   const q=bowCharge(this.time-d.start,d.profile.cooldown);
   this.cancelBowDraw();
   if(isWeaponSheathed(p)||g.paused()||g.mobile?.menuOpen||g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||p.climb||p.swimY!=null||g.dying||g.doorTravel)return false;
-  if(q<.06)return true;
+  if(q<(g.rangeRun ? .06 : BOW_MIN_COMBAT_DRAW)){if(!g.rangeRun)g.notify("Draw at least 25% to fire.");return true;}
   const ammo=p.equipment.get("ammo");if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const required=p.equipment.item("ammo")?.rangedLevel??1;if(!g.rangeRun&&(p.skills.ranged?.level??1)<required){g.notify("Ranged level "+required+" required to use these arrows.");return true;}
   const profile=combatProfile(p,p.combatStyle,g.scene.tileSize),weapon={...p.equipment.item("sword"),id:d.weaponId};
@@ -124,6 +127,7 @@ export class Combat{
   const launch=g.renderer.firstPersonActive?aim:{...aim,pitch:.32,dx:Math.cos(angle)*Math.cos(.32),dy:Math.sin(angle)*Math.cos(.32),dz:Math.sin(.32)};
   const shot={id:++this.shotSerial,scene:g.scene,x:p.x,y:p.y,originX:p.x,originY:p.y,height,age:0,...launchVelocity(profile.range/g.scene.tileSize,q,launch),...arrowDrift(launch,p.skills.ranged?.level??1,weapon.rangedAttack??0,q),dx:launch.dx,dy:launch.dy,angle,pitch:launch.pitch,hitRadius:g.scene.tileSize*.48,profile,weapon,ammoId:ammo.id};
   shot.rangeShot=!!g.rangeRun;
+  if(!shot.rangeShot)this.nextBowDrawAt=this.time+bowReleaseRecovery(d.profile.cooldown,this.time-d.start);
   if(!shot.rangeShot&&--ammo.quantity<=0)p.equipment.slots.ammo=null;g.equipmentHUD.render();
   this.projectiles.push(shot);p.arrowProjectiles=this.projectiles;if(!shot.rangeShot)achievementEvent(g,"shots");
   p.attackAnim={tool:weapon,start:performance.now()/1000,angle,ranged:true,projectile:true,x:p.x+shot.dx*range,y:p.y+shot.dy*range};

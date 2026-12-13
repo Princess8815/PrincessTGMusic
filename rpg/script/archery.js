@@ -81,11 +81,24 @@ export function arrowDrift(aim,level,bowAccuracy,charge,rng=Math.random){
  return {driftX:-Math.sin(aim.angle)*amount,driftY:Math.cos(aim.angle)*amount};
 }
 export function rangedAccuracy(level,bow){return 12+Math.max(1,Number(level)||1)*1.2+(Number(bow?.rangedAttack)||0)*.8;}
-export function rangedMaxHit(bow,arrow,charge=1,level=1,gearStrength=0){
+// Preserve bow accuracy and reach, but do not let inventory and skill bonuses
+// multiply one another. Draw scales the summed damage instead of adding free damage to taps.
+export const BOW_MIN_COMBAT_DRAW=.25;
+const BOW_MIN_CYCLE=.60;
+export function bowReleaseRecovery(drawDuration,drawnMs){
+ return Math.max(0,Math.ceil(drawDuration*BOW_MIN_CYCLE)-Math.max(0,drawnMs));
+}
+export function rangedFullDrawDamage(bow,arrow,level=1,gearStrength=0){
  if(!arrow)return 0;
- const damage=Math.max(1,Number(arrow.rangedStrength)||1),power=Math.max(-24,(Number(bow?.rangedStrength)||0)+(Number(gearStrength)||0)),q=Math.max(0,Math.min(1,charge));
- const skill=Math.max(1,Number(level)||1);
- return Math.max(1,Math.floor(damage*(1+power/25)*(.25+.75*q)*(1+(skill-1)/100)));
+ const arrowDamage=Math.max(1,Number(arrow.rangedStrength)||1),
+  bowAndGear=(Number(bow?.rangedStrength)||0)+(Number(gearStrength)||0),
+  skill=Math.max(1,Number(level)||1);
+ return Math.max(1,1+.5*arrowDamage+.25*bowAndGear+.085*(skill-1));
+}
+export function rangedMaxHit(bow,arrow,charge=1,level=1,gearStrength=0){
+ const q=Math.max(0,Math.min(1,Number(charge)||0));
+ if(!arrow||q<BOW_MIN_COMBAT_DRAW)return 0;
+ return Math.max(1,Math.round(rangedFullDrawDamage(bow,arrow,level,gearStrength)*q));
 }
 export function launchVelocity(rangeTiles,charge,aim,height=1.05){
  const r=Math.max(.01,rangeTiles*Math.max(0,Math.min(1,charge))),v=Math.sqrt(ARROW_GRAVITY*r*r/(2*height));

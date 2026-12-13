@@ -32,10 +32,12 @@ test("melee calculator results use the live profile and discrete hit range for e
 test("ranged progression and bow draw update damage without changing hit chance",()=>{
  const same={style:"ranged",ranged:81,rangedAttack:16,bowPower:15,arrowDamage:17};
  const full=estimateCombat(same),quarter=estimateCombat({...same,draw:25});
- assert.equal(full.maxHit,Math.floor(17*(1+15/25)*1.8));
- assert.equal(quarter.maxHit,Math.floor(17*(1+15/25)*(.25+.75*.25)*1.8));
+ assert.equal(full.maxHit,20);
+ assert.equal(quarter.maxHit,5);
  assert.equal(quarter.hitChance,full.hitChance);
  assert.ok(quarter.averageHit<full.averageHit);
+ const tap=estimateCombat({...same,draw:24});
+ assert.equal(tap.maxHit,0);assert.equal(tap.hitChance,0);assert.equal(tap.averageHit,0);
 });
 
 test("graph samples transposed levels without dropping the selected level above 120",()=>{

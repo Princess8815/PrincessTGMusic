@@ -1,5 +1,5 @@
 import {combatProfile, hitChance, STYLES} from "./combat.js";
-import {isBow} from "./archery.js";
+import {isBow,BOW_MIN_COMBAT_DRAW} from "./archery.js";
 import {armorMatchup, bestMeleeType, defenseAgainst, magicAttackProfile, MELEE_DAMAGE_TYPES} from "./combat-style-stats.js";
 import {combatTotals} from "./equipment-stats.js";
 import {equipmentBonus} from "./monster-config.js";
@@ -59,8 +59,8 @@ export function estimateCombat(input={}){
  const armorBonus=input.targetGear?combatTotals({item:slot=>input.targetGear[slot]})[actualDamageType+"Defense"]:input.armorType==="none"?0:["melee","ranged","magic"].includes(input.armorType)?armorMatchup(input.armorType,stats.armorRating)[actualDamageType+"Defense"]:stats.armorBonus;
  const targetDefense=defenseAgainst(stats.defense,armorBonus)+equipmentBonus(stats,"equipmentDefense");
 
- const chance=hitChance(profile.accuracy,targetDefense);
- const averageOnHit=(1+maxHit)/2;
+ const chance=maxHit>0?hitChance(profile.accuracy,targetDefense):0;
+ const averageOnHit=maxHit>0?(1+maxHit)/2:0;
  return {maxHit,averageOnHit,averageHit:chance*averageOnHit,hitChance:chance,accuracy:profile.accuracy,targetDefense,armorBonus,damageType:actualDamageType};
 }
 
@@ -242,7 +242,7 @@ export function mountCombatWikiCalculator(container,game,world){
   inputs.mountAttack.label.hidden=magic;
   inputs.armorRating.label.hidden=!["melee","ranged","magic"].includes(input.armorType);
   inputs.armorBonus.label.hidden=input.armorType!=="custom";
-  drawText.textContent=ranged?`Draw: ${input.draw}%`:magic?"Theorycrafting only. Spells and magic gear aren’t playable yet.":"";
+  drawText.textContent=ranged?`Draw: ${input.draw}%${Number(input.draw)<100*BOW_MIN_COMBAT_DRAW?" (too low to fire)":""}`:magic?"Theorycrafting only. Spells and magic gear aren’t playable yet.":"";
   for(const [key,{slider}] of Object.entries(inputs))if(slider)slider.value=String(Math.min(quickSliders[key],Number(input[key])));
   const result=estimateCombat(input);
   matchupNote.textContent=`${targetSet?targetSet.name+" · ":""}Armor vs ${result.damageType}: ${result.armorBonus>0?"+":""}${fmt(result.armorBonus)}. Melee armor is weak to magic; ranged armor to melee; magic armor to ranged.`;
@@ -251,7 +251,7 @@ export function mountCombatWikiCalculator(container,game,world){
   formula.textContent=(magic
    ?"Magic accuracy = Magic level + magic attack bonus ÷ 4. Max hit = (spell base + 1 per 4 levels after level 1) × (1 + magic damage bonus ÷ 100), rounded down."
    :ranged
-   ?"Bow accuracy = 12 + 1.2 × Ranged level + 0.8 × ranged attack bonus. Base max hit = arrow damage × bow power factor (including ranged strength from gear) × draw factor × Ranged skill factor, rounded down."
+   ?"Bow accuracy = 12 + 1.2 × Ranged level + 0.8 × ranged attack bonus. Full-draw damage adds 1 base, half the arrow damage, a quarter of bow power and ranged gear strength, plus 0.085 per Ranged level after level 1. The draw percentage scales the total before rounding. Combat shots need at least 25% draw; quick releases may have brief recovery."
    :"Melee accuracy = Attack level + selected melee attack bonus ÷ 4. Base max hit = 1 + (Strength level + melee strength bonus) ÷ 4, rounded down. Attack style adds 3 accuracy; Strength style adds 4 inside the damage brackets.")
    +` Effective accuracy: ${fmt(result.accuracy)}; target defense: ${fmt(result.targetDefense)}. Target defense is Defense level + monster defense bonus + the relevant armor bonus ÷ 4. Negative total defense adds to accuracy instead. Hit chance is (accuracy + 2) ÷ (accuracy + defense + 4), clamped to 10–95%. Average on a hit is (max hit + 1) ÷ 2. Multiply that by hit chance for average per attack.`;
 
