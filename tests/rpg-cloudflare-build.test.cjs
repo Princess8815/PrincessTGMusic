@@ -14,6 +14,10 @@ test("Cloudflare publishes the RPG's recorder and its browser modules", () => {
     for (const file of ["index.html", "404.html", "ads.txt", "phoenix.html", "break-the-loop.html", "break-the-loop.js"]) {
       fs.writeFileSync(path.join(root, file), "");
     }
+    // The combined site build also publishes the mobile app.
+    for (const file of ["app.html", "push-admin.html", "site-sw.js", "site.webmanifest", "ptg-app-icon.svg", "ptg-app-icon-192.png", "ptg-app-icon-512.png"]) {
+      fs.writeFileSync(path.join(root, file), "");
+    }
     const source = path.resolve(__dirname, "..");
     fs.copyFileSync(path.join(source, "rpg/script/game.js"), path.join(root, "rpg/script/game.js"));
     fs.cpSync(path.join(source, "scripts"), path.join(root, "scripts"), {recursive: true});

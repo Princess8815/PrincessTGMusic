@@ -31,7 +31,8 @@ function updateMetadata(html) {
   });
 }
 function addControllerLauncher(html,relative){
- if(relative==="rpg/index.html"||/\b(?:site-shell|auth|controller-launcher)\.js\b/.test(html))return html;
+ // These standalone game pages own their input; keep the site-wide launcher out.
+ if(["rpg/index.html","phoenix.html","break-the-loop.html"].includes(relative)||/\b(?:site-shell|auth|controller-launcher)\.js\b/.test(html))return html;
  const src=path.posix.relative(path.posix.dirname(relative),"script/controller-launcher.js");
  const tag='<script type="module" src="'+escaped(src)+'"></script>';
  return /<\/head>/i.test(html)?html.replace(/<\/head>/i,tag+"\n</head>"):html+tag;

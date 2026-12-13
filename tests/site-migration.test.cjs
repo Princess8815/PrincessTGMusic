@@ -82,7 +82,9 @@ try {
  assert.equal(fs.readFileSync(path.join(root,"dist/rpg/script/game.js"),"utf8"),"export const game = true;");
  assert.equal(JSON.parse(fs.readFileSync(path.join(root,"dist/rpg/json/menu.json"),"utf8")).version,"Alpha 0.01");
  assert.equal(fs.readFileSync(path.join(root,"dist/ads.txt"),"utf8"),ads);
- assert.ok(fs.readFileSync(path.join(root,"dist/pages/store.html"),"utf8").includes("checkout.js"));
+ const builtStore=fs.readFileSync(path.join(root,"dist/pages/store.html"),"utf8");
+ assert.ok(builtStore.includes("checkout.js"));
+ assert.ok(builtStore.includes('src="../script/controller-launcher.js"'),"ordinary pages still get the controller launcher");
  assert.equal(fs.readFileSync(path.join(root,"pages/store.html"),"utf8"),original);
 }finally{fs.rmSync(root,{recursive:true,force:true});}
 console.log("Site migration assertions passed");
