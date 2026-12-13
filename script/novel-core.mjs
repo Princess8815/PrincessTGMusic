@@ -24,6 +24,25 @@ export function measuredLayout(layout={}){
  return {paper,width,height,top,right,bottom,left,orientation:width>height?"landscape":"portrait",font:FONTS.includes(layout.font)?layout.font:FONTS[0],size:clamp(layout.size,8,30,11),numbers:layout.numbers!==false,titlePage:layout.titlePage!==false,toc:layout.toc===true,chapterBreaks:layout.chapterBreaks!==false,header:"",footer:"",numberStart:1,numberPosition:"footer"};
 }
 export function chapterTitle(chapter,index){return chapter.title.trim()||"Chapter "+(1+index);}
+export function applyChapterSettings(chapters,{min=null,max=null,mode=""}={}){
+ const range=min!==null||max!==null;
+ if(range&&!validWords(min,max))throw Error("Enter both word limits, from 25 to 12,000, with the minimum no greater than the maximum.");
+ if(mode&&!["preserve","expand","rewrite"].includes(mode))throw Error("Choose a valid prose mode.");
+ if(!range&&!mode)throw Error("Enter a word range or choose a prose mode to apply.");
+ for(const c of chapters){
+  if(range){c.min=min;c.max=max;}
+  if(mode)c.mode=mode;
+ }
+ return chapters.length;
+}
+export function planBook(project,scope="unfinished"){
+ return project.chapters.flatMap((c,i)=>{
+  const revising=scope==="revise"&&(c.mode==="expand"||c.mode==="rewrite");
+  if(!revising&&wordCount(c.body)>=c.min)return [];
+  try{const task=planChapter(project,c,{regenerate:revising});return task?[task]:[];}
+  catch(e){throw Error(chapterTitle(c,i)+": "+e.message);}
+ });
+}
 export function planChapter(project,chapter,{regenerate=false}={}){
  const {min,max}=chapter;
  if(!validWords(min,max))throw Error("Word limits must be whole numbers from 25 to 12,000, with minimum no greater than maximum.");
@@ -54,14 +73,14 @@ export function buildChapterRequest(project,task){
   ["Book",clean(project.title,120)],["Genre",clean(project.genre,180)],["Style",clean(project.style,900)],
   ["Story outline",clean(project.outline,1800)],["World / scenery",clean(project.world,1300)],
   ["Characters, personalities and relationships",clean(project.characters,2000)],["Character arcs",clean(project.arc,1400)],
-  ["Standing author instructions",clean(project.instructions,1100)],["Chapter outline",clean(chapter.outline,2000)],
+  ["Standing author instructions (any chapter-specific directions apply only to the matching chapter number)",clean(project.instructions,5000)],["Chapter outline",clean(chapter.outline,2000)],
   ["Chapter instructions",clean(chapter.instructions,1100)],["Author notes (context only, not manuscript prose)",clean(chapter.notes,1600)],["Continuity from earlier chapters",recent],
   ["Previous chapter ending",clean(previous?.body?.slice(-950),950)],
   ["Continuity from sections already written",task.notes.join("\n").slice(-600)],
   ["Current chapter ending; continue without repeating",draft.slice(-2100)],
   [task.mode==="expand"?"Author's draft to expand and retain key scenes from":"Prior draft for reference (rewrite instead of quoting)",!task.parts.length&&task.mode!=="preserve"?clean(task.source,3200):""]
  ].filter(([,v])=>v).map(([k,v])=>k+":\n"+v).join("\n\n");
- const prompt="Write new prose for "+chapterTitle(chapter,index)+". The existing accepted prose is immutable. Return only new prose; do not repeat the heading, instructions or earlier paragraphs. "+(final?"Bring this chapter to its intended ending.":"This is an interior section of the chapter; continue naturally and do not conclude the chapter yet.")+" Write "+minimum+" to "+maximum+" words; aim for "+target+". Retain established facts, voice, timeline and character arcs. Finish with a separate line ===CONTINUITY=== and a concise factual continuity ledger (key events, changed relationships, timeline, unresolved threads; up to 120 words). No other metadata.\n\n"+context;
+ const prompt="Write new prose for chapter "+(index+1)+" of "+project.chapters.length+" ("+chapterTitle(chapter,index)+"). "+(task.mode==="preserve"?"Preserve the existing author draft exactly and only append to it.":task.mode==="expand"?"Expand the source draft, preserving its important scenes, voice and continuity.":"Rewrite the chapter from its outline, using the source draft for reference.")+" Return only new prose; do not repeat the heading, instructions or earlier paragraphs. "+(final?"Bring this chapter to its intended ending.":"This is an interior section of the chapter; continue naturally and do not conclude the chapter yet.")+" Write "+minimum+" to "+maximum+" words; aim for "+target+". Retain established facts, voice, timeline and character arcs. Finish with a separate line ===CONTINUITY=== and a concise factual continuity ledger (key events, changed relationships, timeline, unresolved threads; up to 120 words). No other metadata.\n\n"+context;
  const encoded=new TextEncoder().encode(prompt);
  const bounded=encoded.length>32000?new TextDecoder().decode(encoded.subarray(0,31995)).replace(/�$/,""):prompt;
  return {prompt:bounded,maxOutputTokens:Math.min(MAX_OUTPUT_TOKENS,Math.max(350,Math.ceil(target*2.5)+400))};

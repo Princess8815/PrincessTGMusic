@@ -36,12 +36,23 @@
     <label>Worldbuilding and scenery<textarea data-project="world" rows="4" maxlength="2800"></textarea></label>
     <label>Character profiles, personalities and relationships<textarea data-project="characters" rows="5" maxlength="3800"></textarea></label>
     <label>Character development and plot arcs<textarea data-project="arc" rows="4" maxlength="2800"></textarea></label>
-    <label>Instructions for all chapters<textarea data-project="instructions" rows="3" maxlength="1800" placeholder="For example: keep the mystery in Tessa’s point of view"></textarea></label>
+    <label>Instructions for all chapters<textarea data-project="instructions" rows="5" maxlength="5000" placeholder="For example: keep the mystery in Tessa’s point of view"></textarea></label>
    </section>
    <section class="card section-write" aria-labelledby="write-title">
     <div class="section-heading"><h2 id="write-title">Manuscript</h2><output id="book-words"></output></div>
     <div class="chapter-nav"><label>Current chapter <select id="chapters"></select></label>
      <button type="button" id="add-chapter">Add chapter</button><button type="button" class="quiet" id="move-up" aria-label="Move chapter earlier">↑</button><button type="button" class="quiet" id="move-down" aria-label="Move chapter later">↓</button><button type="button" class="quiet" id="delete-chapter">Remove</button></div>
+    <details class="bulk-settings">
+     <summary>Bulk chapter settings</summary>
+     <p class="privacy">Apply to every existing chapter in this novel. Leave the range blank or the prose mode unchanged to keep those settings. You can still edit individual chapters afterward.</p>
+     <div class="fields duo">
+      <label>Minimum words for all <input id="bulk-min" type="number" min="25" max="12000" step="1" inputmode="numeric"></label>
+      <label>Maximum words for all <input id="bulk-max" type="number" min="25" max="12000" step="1" inputmode="numeric"></label>
+     </div>
+     <label>Prose mode for all <select id="bulk-mode"><option value="">Keep each chapter’s setting</option><option value="preserve">Preserve it exactly; only continue</option><option value="expand">Expand it; preserve important scenes and voice</option><option value="rewrite">Rewrite it from the outline</option></select></label>
+     <button type="button" class="quiet" id="bulk-apply">Apply settings to all chapters</button>
+     <p id="bulk-status" role="status"></p>
+    </details>
     <label>Chapter title <input data-chapter="title" maxlength="120"></label>
     <label>Chapter outline <textarea data-chapter="outline" rows="3" maxlength="3800"></textarea></label>
     <div class="fields duo"><label>Minimum words <input data-chapter="min" type="number" min="25" max="12000" step="1"></label><label>Maximum words <input data-chapter="max" type="number" min="25" max="12000" step="1"></label></div>
@@ -74,7 +85,8 @@
      <button type="button" id="owner-credits-save">Save my credits</button>
      <p id="owner-credits-status" role="status" aria-live="polite"></p>
     </details>
-    <p>Preview an estimate before spending. Long chapters are generated in sections. Whole-book mode fills chapters below their minimum in order, using earlier continuity notes.</p>
+    <p>Long chapters are generated in sections, in order. To revise drafts that already meet their minimum, select <strong>Include existing drafts</strong> and set those chapters to Expand or Rewrite. Preserve chapters already at length are left alone.</p>
+    <label>Whole-book scope <select id="whole-book-scope"><option value="unfinished">Only chapters below their minimum</option><option value="revise">Include existing drafts (Expand or Rewrite)</option></select></label>
     <button type="button" id="generate-chapter">Estimate current chapter</button>
     <button type="button" id="generate-book">Estimate whole book</button>
     <p id="plan-summary" aria-live="polite"></p>
@@ -159,6 +171,6 @@
   </ol>
  </details>
 </main>
-<script type="module" src="../script/novel-crafter.js?v=owner-credits-1"></script>
+<script type="module" src="../script/novel-crafter.js?v=bulk-chapters-1"></script>
 </body>
 </html>

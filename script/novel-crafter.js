@@ -6,8 +6,8 @@ import {createNovelStore} from "./novel-store.mjs";
 import {makeDocx} from "./docs-word-export.js";
 import {readNovelDocx,splitWordChapters} from "./novel-docx-import.mjs";
 import {
- MAX_CHAPTERS,artTier,buildChapterRequest,chapterTitle,currentDraft,manuscriptModel,
- measuredLayout,newChapter,newProject,planChapter,projectScope,readGeneration,
+ MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,manuscriptModel,
+ measuredLayout,newChapter,newProject,planBook,planChapter,projectScope,readGeneration,
  remainingSections,validDraft,validWords,wordCount
 } from "./novel-core.mjs";
 
@@ -62,6 +62,11 @@ function readDraftStatus(){
  $("book-words").textContent=fmt(project.chapters.reduce((sum,x)=>sum+wordCount(x.body),0))+" book words";
  if(c.draft)$("draft-count").textContent=fmt(wordCount(c.draft))+" draft words. Using it replaces the current chapter.";
 }
+function resetBulkSettings(){
+ for(const id of ["bulk-min","bulk-max","bulk-mode"])$(id).value="";
+ $("bulk-status").textContent="";
+ $("whole-book-scope").value="unfinished";
+}
 function refreshBooks(){
  if(project){
   const i=books.findIndex(p=>p.id===project.id),name=project.title.trim()||"Untitled novel";
@@ -92,7 +97,7 @@ function syncControls(){
  if(!project)return;
  const locked=running||!!project.job||quoting||opening||artBusy||exporting;
  document.querySelectorAll("[data-project],[data-chapter],[data-layout]").forEach(e=>{e.disabled=locked;});
- for(const id of ["new-project","import-word","import-word-generation","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","accept-draft","discard-draft","restore-draft","candidate"])
+ for(const id of ["new-project","import-word","import-word-generation","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","whole-book-scope","bulk-min","bulk-max","bulk-mode","bulk-apply","accept-draft","discard-draft","restore-draft","candidate"])
   $(id).disabled=locked;
  for(const id of ["art-role","art-quality","art-prompt","image-quote","art-file","image-send"])$(id).disabled=locked||artBusy;
  $("move-up").disabled=locked||selected===0;
@@ -220,7 +225,7 @@ $("owner-credits-save").onclick=async()=>{
 };
 
 function clearWorkspace(){
- closeWordPreview();
+ closeWordPreview();resetBulkSettings();
  $("owner-credits").hidden=true;$("owner-credits").open=false;$("owner-credits-save").disabled=false;
  $("owner-credits-amount").value="";delete $("owner-credits-amount").dataset.editing;$("owner-credits-status").textContent="";
  $("novel-auth").hidden=false;app.hidden=true;
@@ -283,14 +288,14 @@ $("projects").onchange=guard(async()=>{
  try{
   await persist(ctx,current);const next=await local.get(ctx.scope,id);if(!here(ctx,current))return;
   if(!next)throw Error("This project is no longer in this browser.");
-  project=next;selected=0;draftReview=false;estimate=imageQuote=null;
+  project=next;selected=0;draftReview=false;estimate=imageQuote=null;resetBulkSettings();
  }finally{if(here(ctx)){opening=false;render();invalidate();}}
 });
 $("new-project").onclick=guard(async()=>{
  const [ctx,current]=requireWorkspace();opening=true;syncControls();clearTimeout(saveTimer);
  try{
   const next=newProject();await persist(ctx,current);await persist(ctx,next);
-  if(!here(ctx,current))return;project=next;selected=0;draftReview=false;
+  if(!here(ctx,current))return;project=next;selected=0;draftReview=false;resetBulkSettings();
   setStatus("New novel created.");
  }finally{if(here(ctx)){opening=false;render();invalidate();}}
 });
@@ -378,7 +383,7 @@ $("word-import-confirm").onclick=guard(async()=>{
   if(!wordCurrent(ctx,current,token))return;
   await persist(ctx,imported);
   if(!here(ctx,current))return;
-  project=imported;selected=0;draftReview=false;closeWordPreview();
+  project=imported;selected=0;draftReview=false;closeWordPreview();resetBulkSettings();
   setStatus("Imported "+imported.chapters.length+" "+(imported.chapters.length===1?"section":"sections")+" from Word. Chapter notes are separate and the original file is unchanged.");
  }catch(e){if(wordCurrent(ctx,current,token))wordStatus(e.message||"Local storage could not save the novel.");}
  finally{if(here(ctx)){
@@ -396,7 +401,7 @@ $("delete-project").onclick=guard(async()=>{
  try{
   await storageQueue;await local.remove(ctx.scope,current.id);
   const list=await local.list(ctx.scope);if(!here(ctx,current))return;
-  books=list.map(x=>({id:x.id,title:x.title.trim()||"Untitled novel"}));project=list[0]||newProject();selected=0;draftReview=false;
+  books=list.map(x=>({id:x.id,title:x.title.trim()||"Untitled novel"}));project=list[0]||newProject();selected=0;draftReview=false;resetBulkSettings();
   if(!list.length)await persist(ctx,project);
   if(here(ctx))setStatus("Novel deleted.");
  }finally{if(here(ctx)){opening=false;render();invalidate();}}
@@ -456,14 +461,10 @@ async function estimateTasks(ctx,p,tasks){
 async function prepareEstimate(whole){
  const [ctx,p]=requireWorkspace();
  if(p.job||quoting||artBusy||!eligible("flowey"))return;
- const targets=whole?p.chapters:[chapter()];
- const tasks=targets.flatMap(c=>{
-  if(whole&&wordCount(c.body)>=c.min)return [];
-  const i=p.chapters.indexOf(c);
-  try{const t=planChapter(p,c,{regenerate:!whole});return t?[t]:[];}
-  catch(e){throw Error(chapterTitle(c,i)+": "+e.message);}
- });
- if(!tasks.length)throw Error("Every chapter already meets its minimum. Estimate a current chapter to regenerate it.");
+ const scope=$("whole-book-scope").value;
+ invalidate();
+ const tasks=whole?planBook(p,scope):[planChapter(p,chapter(),{regenerate:true})];
+ if(!tasks.length)throw Error(scope==="revise"?"No chapters to generate. Set at least one existing chapter to Expand or Rewrite.":"Every chapter already meets its minimum. Choose Include existing drafts to revise chapters set to Expand or Rewrite.");
  estimate=null;quoting=true;syncControls();$("plan-summary").textContent="Checking Creative Credit prices…";setStatus("Checking Creative Credit prices…");
  try{
   const credits=await estimateTasks(ctx,p,tasks);
@@ -477,6 +478,20 @@ const estimateFrom=(whole)=>guard(async()=>{
  const ctx=owner,p=project;
  try{await prepareEstimate(whole);}
  catch(e){if(here(ctx,p)){$("plan-summary").textContent=e.message;setStatus(e.message);}}
+});
+$("whole-book-scope").onchange=invalidate;
+$("bulk-apply").onclick=guard(()=>{
+ const [,p]=requireWorkspace();
+ if(p.job||quoting||running||artBusy||exporting)return;
+ const status=$("bulk-status");
+ const limit=id=>{
+  const el=$(id);return el.value===""&&!el.validity.badInput?null:el.valueAsNumber;
+ };
+ try{
+  const n=applyChapterSettings(p.chapters,{min:limit("bulk-min"),max:limit("bulk-max"),mode:$("bulk-mode").value});
+  fieldControls();readDraftStatus();changed();
+  status.textContent="Applied to "+n+" chapter"+(n===1?"":"s")+". No manuscript text was changed.";
+ }catch(e){status.textContent=e.message;}
 });
 $("generate-chapter").onclick=estimateFrom(false);
 $("generate-book").onclick=estimateFrom(true);

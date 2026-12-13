@@ -28,6 +28,9 @@ body.novel-body{margin:0;background:radial-gradient(ellipse at top,#592e55 0%,#2
 .workspace{display:grid;grid-template-columns:minmax(15rem,1fr) minmax(20rem,1.58fr);gap:1rem;align-items:start}
 .section-write{grid-row:span 2}
 .fields.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .65rem}
+.bulk-settings{margin:.8rem 0;padding:.65rem .8rem;border:1px solid var(--edge);border-radius:.55rem}
+.bulk-settings p{margin:.45rem 0}
+#bulk-status:empty{display:none}
 .checks{display:flex;gap:0 .7rem;flex-wrap:wrap}
 .checks label{display:flex;align-items:center;gap:.35rem}
 .gallery{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}

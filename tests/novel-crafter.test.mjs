@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
- artTier,buildChapterRequest,currentDraft,manuscriptModel,measuredLayout,newChapter,
- newProject,planChapter,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wordCount
+ applyChapterSettings,artTier,buildChapterRequest,currentDraft,manuscriptModel,measuredLayout,newChapter,
+ newProject,planBook,planChapter,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wordCount
 } from "../script/novel-core.mjs";
 import {isLocalNovelWord,LOCAL_NOVEL_MARKER,zipStore} from "../script/docs-word-export.js";
 
@@ -84,4 +84,47 @@ test("a local novel DOCX marker is verified in the ZIP directory, not manuscript
  assert.equal(isLocalNovelWord(await marked.arrayBuffer()),true);
  assert.equal(isLocalNovelWord(await unmarked.arrayBuffer()),false);
  assert.equal(isLocalNovelWord(new ArrayBuffer(3)),false);
+});
+
+test("bulk settings preserve manuscript and notes, and invalid settings change nothing",()=>{
+ const p=newProject(), c=p.chapters[0], second=newChapter();
+ p.chapters.push(second);
+ Object.assign(c,{body:"Keep this draft.",notes:"Keep these notes.",beforeGeneration:{body:"An older draft."},mode:"preserve",min:40,max:70});
+ second.mode="rewrite";
+ assert.equal(applyChapterSettings(p.chapters,{min:2000,max:4000}),2);
+ assert.deepEqual(p.chapters.map(c=>[c.min,c.max,c.mode]),[[2000,4000,"preserve"],[2000,4000,"rewrite"]]);
+ applyChapterSettings(p.chapters,{mode:"expand"});
+ const snapshot=structuredClone(p);
+ for(const update of [{min:5000,max:4000,mode:"rewrite"},{max:4000},{min:25.5,max:60},{mode:"other"},{}]){
+  assert.throws(()=>applyChapterSettings(p.chapters,update));
+  assert.deepEqual(p,snapshot);
+ }
+ assert.deepEqual([c.body,c.notes,c.beforeGeneration.body,c.mode],["Keep this draft.","Keep these notes.","An older draft.","expand"]);
+});
+
+test("whole-book revision includes finished Expand and Rewrite chapters, but skips finished Preserve",()=>{
+ const p=newProject();
+ p.chapters=["preserve","expand","rewrite","preserve"].map((mode,i)=>Object.assign(newChapter(),{min:2000,max:4000,title:"Custom title "+i,mode,body:"word ".repeat(i===3?50:2230)}));
+ assert.deepEqual(planBook(p).map(t=>t.chapterId),[p.chapters[3].id]);
+ const revised=planBook(p,"revise");
+ assert.deepEqual(revised.map(t=>t.chapterId),p.chapters.slice(1).map(c=>c.id));
+ assert.equal(revised[0].prefix,"");
+ assert.equal(revised[2].prefix,p.chapters[3].body);
+ assert.match(buildChapterRequest(p,revised[0]).prompt,/chapter 2 of 4 \(Custom title 1\)/);
+ assert.match(buildChapterRequest(p,revised[0]).prompt,/Expand the source draft/);
+ p.chapters[1].min=5000;
+ assert.throws(()=>planBook(p,"revise"),/Custom title 1: Word limits/);
+});
+
+test("shared instructions past the old cutoff apply in every section",()=>{
+ const p=newProject(), c=p.chapters[0];
+ p.instructions="Keep the established facts. ".repeat(125)+"Chapter 19: Use the agreed ending.";
+ Object.assign(c,{min:2000,max:4000,title:"Without the camera"});
+ const task=planChapter(p,c);
+ for(const part of ["","word ".repeat(1300)]){
+  if(part)task.parts.push(part);
+  const {prompt}=buildChapterRequest(p,task);
+  assert.match(prompt,/Chapter 19: Use the agreed ending\./);
+  assert.match(prompt,/matching chapter number/);
+ }
 });
