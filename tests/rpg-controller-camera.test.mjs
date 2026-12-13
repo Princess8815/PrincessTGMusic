@@ -47,7 +47,7 @@ test("viewport sizing never overwrites the terrain elevation method",()=>{
   ambient:new THREE.HemisphereLight(),sun:new THREE.DirectionalLight(),
   staticRoot:new THREE.Group(),terrainRoot:new THREE.Group(),doorRoot:new THREE.Group(),signRoot:new THREE.Group(),
   hand:new THREE.Group(),rain:{},frameStats:{scale:1},furnaceLight:{},mineLights:[],
-  campfires:{update(){}},surface:{clock:{value:0},wind:{value:0},player:{value:new THREE.Vector3()}}
+  campfires:{update(){}},surface:{clock:{value:0},wind:{value:0},player:{value:new THREE.Vector3()},skyTint:{value:new THREE.Color()}}
  });
  v.scene.background=new THREE.Color();v.scene.fog=new THREE.Fog(0,1,2);
  // Keep the real viewport, camera, terrain height and scene-cache paths; skip mesh work.
@@ -56,6 +56,7 @@ test("viewport sizing never overwrites the terrain elevation method",()=>{
  for(const [time,width,height] of [[1,800,600],[2,1200,800]]){
   v.draw(w,p,time,weather,0,"top",0,0,width,height,1);
   assert.equal(v.height,terrainHeight);
+  assert.ok(v.surface.skyTint.value.equals(v.scene.fog.color));
   assert.equal(v.height(w,0,0),.88);
   assert.equal(v.viewportWidth,width);
   assert.equal(v.viewportHeight,height);

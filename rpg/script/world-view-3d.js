@@ -1,6 +1,7 @@
 import {isLoungeGame,POOL,DART_Y,DART_Z} from "./lounge-games.js";
 import {buildLoungeMachine,updateLoungeSurface} from "./lounge-3d.js";
 import {isBallCabinet,SKEE_RINGS,SKEE_CUPS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE,SKEE_R,SKEE_ROOF,hoopSeconds} from "./arcade-ball-cabinets.js";
+import {paintCabinetDisplay,paintCabinetSurface} from "./arcade-ball-details.js";
 import {LIGHT_COUNT,lightIndex,currentLight,lightDisplay} from "./light-chase.js";
 import {isScreenGame,drawAttractScreen} from "./arcade-attract.js";
 import {PUSHER_COLORS,pusherFront} from "./coin-pusher.js";
@@ -52,7 +53,7 @@ import {shadowTexture,createContactShadow,positionContactShadow} from "./contact
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
-import {treeModel,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
+import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js";
 import {farmTargets,cropDefs} from "./farming.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
@@ -127,7 +128,7 @@ export class ThreeWorld{
   this.perspective=new T.PerspectiveCamera(65,1,.025,160);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
   this.ambient=new T.HemisphereLight(0xe9f7ff,0x72745e,2.1);this.sun=new T.DirectionalLight(0xffefce,2);this.sun.position.set(-8,13,5);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);Object.assign(this.sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.5,far:48});this.sun.shadow.camera.updateProjectionMatrix();this.sun.shadow.bias=-.0004;this.sun.shadow.normalBias=.012;this.sun.shadow.radius=2;this.scene.add(this.ambient,this.sun,this.sun.target);this.furnaceLight=new T.PointLight(0xff7629,0,5,2);this.scene.add(this.furnaceLight);this.furnaceLight.visible=false;this.mineLights=Array.from({length:4},()=>{const light=new T.PointLight(0xffb957,0,5.5,2);this.scene.add(light);return light;});this.campfires=new CampfireView(T,this.scene);
   this.doorRoot=new T.Group();this.scene.add(this.doorRoot);this.doorPanels=[];this.staticRoot=new T.Group();this.farmMarkerRoot=new T.Group();this.scene.add(this.farmMarkerRoot);this.terrainRoot=new T.Group();this.dynamicRoot=new T.Group();this.shadowRoot=new T.Group();this.scene.add(this.staticRoot,this.terrainRoot,this.shadowRoot,this.dynamicRoot);this.contactShadowTexture=shadowTexture(T);this.previewRoot=new T.Group();this.scene.add(this.previewRoot);this.previewMaterials=new Map();this.signRoot=new T.Group();this.scene.add(this.signRoot);this.signGeometry=new T.PlaneGeometry(1,1);this.signMaterials=new Map();
-  this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),...rockGeometries(T),leaf:new T.IcosahedronGeometry(.5,1),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),shade:new T.CylinderGeometry(.30,.5,1,20),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
+  this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),...rockGeometries(T),leaf:new T.IcosahedronGeometry(.5,1),"tree-crown":treeCanopyGeometry(T),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),shade:new T.CylinderGeometry(.30,.5,1,20),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
   const shield=new T.Shape();shield.moveTo(-.5,.43);shield.quadraticCurveTo(0,.55,.5,.43);shield.lineTo(.45,-.02);shield.quadraticCurveTo(.32,-.31,0,-.5);shield.quadraticCurveTo(-.32,-.31,-.45,-.02);shield.closePath();this.geo.shield=new T.ExtrudeGeometry(shield,{depth:1,bevelEnabled:false,curveSegments:8});this.geo.shield.translate(0,0,-.5);
   const wing=new T.Shape();wing.moveTo(-.5,.04);wing.quadraticCurveTo(-.20,.48,.5,.26);wing.lineTo(.42,-.40);wing.quadraticCurveTo(.22,-.14,.10,-.42);wing.quadraticCurveTo(-.02,-.12,-.18,-.38);wing.quadraticCurveTo(-.30,-.09,-.5,.04);wing.closePath();this.geo["deep-wing"]=new T.ExtrudeGeometry(wing,{depth:.035,bevelEnabled:false,curveSegments:6});this.geo["deep-wing"].rotateX(-Math.PI/2);
   this.geo.bush=new T.SphereGeometry(.5,16,12);Object.assign(this.geo,heldGeometry(T));this.materials=new Map();this.handMaterials=new Map();this.supplyLabelMaterials=new Map();this.labels=new Map();this.entities=new Map();this.tmp=new T.Object3D();this.tint=new T.Color();this.surface=surfaceMaterials(T);this.batchMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:.84,map:this.surface.detail});this.floorMarkMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});this.fireMaterial=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});this.batches=new Map();
@@ -136,7 +137,7 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -148,10 +149,10 @@ export class ThreeWorld{
  flush(){
   this.clearStatic();
   for(const [type,rows] of this.batches){
-   const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",baseType=plant?type.slice(6):glow?type.slice(5):ceiling?"box":type,foliage=type==="leaf"||type==="grass"||type==="bush",mark=["ring","circle"].includes(type);
+   const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",baseType=plant?type.slice(6):glow?type.slice(5):ceiling?"box":type,foliage=type==="leaf"||type==="tree-crown"||type==="bush",mark=["ring","circle"].includes(type);
    const geometry=plant?this.geo[baseType].clone():this.geo[baseType];
    if(plant)geometry.setAttribute("plantRoot",new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(row=>row[11])),3));
-   const m=new T.InstancedMesh(geometry,plant?this.surface.plant:glow?this.fireMaterial:mark?this.floorMarkMaterial:foliage?this.surface.foliage:this.batchMaterial,rows.length);
+   const m=new T.InstancedMesh(geometry,plant?this.surface.plant:glow?this.fireMaterial:mark?this.floorMarkMaterial:type==="grass"?this.surface.grass:foliage?this.surface.foliage:this.batchMaterial,rows.length);
    m.userData.plantGeometry=plant;m.castShadow=!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!glow&&!mark;
    for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx,assetYaw]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);if(assetYaw)this.tmp.rotateOnWorldAxis(this.assetAxis??=new T.Vector3(0,1,0),assetYaw);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}
    m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();if(plant&&m.boundingSphere)m.boundingSphere.radius+=.5;this.staticRoot.add(m);
@@ -288,10 +289,20 @@ export class ThreeWorld{
    else if(t==="^"){if(w.id!=="outside")this.add("rock",0x89908c,xx,y+.83,zz,1.6,1.8,1.6,hash*.3);else if(hash%7===0&&slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade<.55)this.add("rock",0x757b77,xx,y+.06,zz,.46,.25,.47,hash*.3);}
    else if(t==="|"||t==="!"){if(w.reservoir?.isDam(x,z))reservoirDamTile((...args)=>this.add(...args),xx,zz,y);else this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
    else if(t==="B"&&!onFishingDock(w,xx,zz)){bridgeTileModel((...args)=>this.add(...args),w,x,z,(a,b)=>baseGroundHeight(w,a,b),(a,b)=>this.height(w,a,b));}
-   else if(t==="L"&&!flying&&!pathAt(w,x,z)){for(let i=0;i<4;i++)this.add("grass",0x668d43,xx+(i%2-.5)*.36,y,zz+(Math.floor(i/2)-.5)*.35,1.2,1.4,1.2,hash+i); }
    else if(t==="H"){this.building(xx,y,zz,.98,.98);}
    if(t==="."&&(w.id==="house"||w.id.startsWith("estate-"))){for(let k=0;k<4;k++){const zz2=z+(k+.5)/4;this.add("box",[0xb68b5e,0xc39a6d,0xd0a579][(hash+k)%3],xx,y+.012,zz2,.998,.024,.247);}}const plot=w.farmPlots?.[x+","+z],path=pathAt(w,x,z),decor=landscapeAt(w,x,z);if(path&&isMineRail(path.id))drawMineRail((...args)=>this.add(...args),path,x,z,(a,b)=>this.height(w,a,b));if(decor)drawLandscape((...args)=>this.add(...args),w,decor,(a,b)=>this.height(w,a,b),p,(o,d)=>this.addHingedDoor(o,d));if(!decor&&!flying&&!path&&!plot&&!tree&&!rock&&w.id==="outside"&&["G","L","%"].includes(t)&&!w.areaAt?.(x,z)?.farm&&!(w.farmOrigin&&Math.abs(x-w.farmOrigin.x)<50&&Math.abs(z-w.farmOrigin.y)<50)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)&&!w.estateObjects?.some(b=>x>=b.x&&x<b.x+b.w&&z>=b.y&&z<b.y+b.h)&&!w.objects?.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===z)&&!w.portals?.some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)){const n=visualNoise(x,z,25);if(slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade>.55)continue;if(n<.024)this.scenery("flowers",xx,y,zz,hash);else if(n<.042)this.scenery("bush",xx,y,zz,hash);else if(n<.055)this.scenery("mushrooms",xx,y,zz,hash);else if(n<.068)this.scenery("pebbles",xx,y,zz,hash);}
-   if(!decor&&!flying&&!path&&!plot&&!tree&&!rock&&t==="G"&&w.id==="outside"&&visualNoise(x,z,29)<.25&&!w.farmTerrain?.has(x+","+z)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)){for(let i=0;i<2;i++){const a=visualNoise(x,z,30+i),b=visualNoise(x,z,32+i);this.add("grass",i?0x7b9256:0x4c693d,x+.15+a*.7,this.height(w,x+.15+a*.7,z+.15+b*.7),z+.15+b*.7,.65,.65,.65,hash+i);}}
+   if(!decor&&!flying&&!path&&!plot&&!tree&&!rock&&(t==="G"||t==="L")&&w.id==="outside"&&!w.farmTerrain?.has(x+","+z)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)){
+    const long=t==="L",patch=landscapeNoise(xx*.27,zz*.27),seed=visualNoise(x,z,29);
+    if(long||seed<.08+patch*.28){
+     const count=this.mobile?1:long?3:patch>.58&&seed<.13?2:1;
+     for(let i=0;i<count;i++){
+      const gx=x+.14+visualNoise(x,z,32+i*3)*.72,gz=z+.14+visualNoise(x,z,33+i*3)*.72;
+      if(w.waterModel?.sample(gx,gz)?.edge>=0)continue;
+      const v=visualNoise(x,z,34+i*3),width=long?.92+v*.30:.51+v*.37,height=long?.92+v*.38:.45+v*.45;
+      this.add("grass",[0x4d7241,0x5e8145,0x7c9550,0x5a7949][Math.min(3,Math.floor((patch+v)*2))],gx,this.height(w,gx,gz),gz,width,height,width,hash+v*Math.PI);
+     }
+    }
+   }
    if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1);plantModel((...args)=>this.add(...args),plot.crop,growth,xx,y+.055,zz,plot.dead);if(growth>=1&&!plot.dead)this.add("glow-ball",0xffdf88,xx+.36,y+.12,zz+.36,.045,.045,.045);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
@@ -844,9 +855,28 @@ export class ThreeWorld{
  buildBallMachine(o,x,y,z){
  const T=this.T,id=o.game,skee=id==="skee",root=new T.Group();root.position.set(x,y,z);if(skee)root.scale.x=SKEE_SCALE;this.signRoot.add(root);
  const part=(kind,col,a,b,d,w,h,l,ry=0,rz=0,finish="skin")=>this.piece(root,kind,col,a,b,d,w,h,l,ry,rz,finish);
+ const styleBasketball=(ball,angle=0)=>{
+  ball.material=surface("leather");
+  this.geo.basketSeam??=new T.TorusGeometry(.075,.003,6,32);
+  for(const [pitch,yaw] of [[Math.PI/2,0],[0,0],[0,Math.PI/2]]){
+   const seam=new T.Mesh(this.geo.basketSeam,this.material(0x53251c));
+   seam.rotation.set(pitch,yaw+angle,0);seam.scale.setScalar(1/.15);ball.add(seam);
+  }
+ };
  const board=(col,za,zb,ya,yb,w,thick)=>{const m=part("box",col,0,(ya+yb)/2-thick/2,(za+zb)/2,w,thick,Math.hypot(zb-za,yb-ya));m.rotation.x=-Math.atan2(yb-ya,zb-za);return m;};
  const ring=(cx,cy,cz,r,tube,color,tilt=0)=>{const key="ballring:"+r+":"+tube;this.geo[key]??=new T.TorusGeometry(r,tube,8,48);const m=new T.Mesh(this.geo[key],this.material(color,"gloss"));m.rotation.x=-Math.PI/2+tilt;m.position.set(cx,cy,cz);root.add(m);return m;};
  const rod=(a,b,r=.024,col=0x20242a)=>{const start=new T.Vector3(...a),end=new T.Vector3(...b),delta=end.clone().sub(start),m=part("cylinder",col,0,0,0,2*r,delta.length(),2*r);m.position.copy(start.clone().add(end).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());return m;};
+ const surface=kind=>{
+  const key="ball-cabinet-surface:"+kind;
+  let mat=this.signMaterials.get(key);
+  if(!mat){
+   const canvas=document.createElement("canvas");canvas.width=256;canvas.height=kind==="carpet"?512:128;
+   paintCabinetSurface(canvas.getContext("2d"),kind);
+   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+   mat=new T.MeshStandardMaterial({map,roughness:kind==="carpet"?.96:.80});this.signMaterials.set(key,mat);
+  }
+  return mat;
+ };
  let cage=null;
  const displayKey="ball-cabinet-score:"+o.id;let material=this.signMaterials.get(displayKey);if(!material){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:tex,toneMapped:false});this.signMaterials.set(displayKey,material);}
  if(skee){
@@ -867,8 +897,16 @@ export class ThreeWorld{
   part("box",0x1b1516,0,.375,1.51,.65,.19,.03);part("box",0x332c27,0,.28,1.57,.62,.04,.18);
   part("cylinder",0x262321,-.72,.724,1.57,.14,.023,.14);part("box",0x45433d,.72,.724,1.57,.14,.024,.14);
   for(const xx of [.685,.755])for(const zz of [1.54,1.60])part("cylinder",0xe8dfce,xx,.74,zz,.025,.014,.025);
-  // Uninterrupted red carpet lane and a curved transition to the scoring plate.
-  board(0x661e2c,-.28,1.48,skeeHeight(-.28),skeeHeight(1.48),1.34,.055);
+  // Felt lane, oak trim and a recessed, metal-edged ball return.
+  const felt=surface("carpet"),lane=board(0x661e2c,-.28,1.48,skeeHeight(-.28),skeeHeight(1.48),1.34,.055);lane.material=felt;
+  for(const side of [-1,1]){
+   part("box",0x492a28,side*.832,.185,.60,.017,.045,1.90);
+   part("box",0xab753e,side*.838,.205,.60,.016,.016,1.84,0,0,"metal");
+   part("cylinder",0x363039,side*.57,.11,1.730,.20,.03,.20,0,0,"metal").rotation.x=Math.PI/2;
+   part("box",0xccab6c,side*.314,.376,1.71,.038,.172,.024,0,0,"metal");
+  }
+  part("box",0xdec08c,0,.484,1.707,.63,.022,.018,0,0,"metal");
+  part("box",0x7e7364,0,.289,1.60,.58,.022,.12,0,0,"metal");
   // Segmented curved ramp follows exactly the height function used by rolling physics.
   for(let i=0;i<20;i++){const za=-.28-i*.01,zb=za-.01;board(0x661e2c,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.036); }
   for(let j=0;j<2;j++){const za=-.48-j*.035,zb=za-.035;board(0x722431,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.045);}
@@ -903,6 +941,21 @@ export class ThreeWorld{
   for(const zz of [-1.62,-.30])rod([-.78,zz===-.30?2.15:2.27,zz],[.78,zz===-.30?2.15:2.27,zz],.026);
   rod([-.78,.84,1.45],[.78,.84,1.45],.026);rod([-.78,1.42,.67],[.78,1.42,.67],.032);rod([-.78,1.77,.18],[.78,1.77,.18],.025);for(const side of [-1,1]){rod([side*.78,.82,1.45],[side*.78,.82,-1.55],.029);rod([side*.78,.10,1.46],[side*.78,.10,-1.62],.026);}
   for(let i=0;i<3;i++){const zz=.35+i*.32;const hole=part("cylinder",0x231b20,(i-1)*.31,.635-.022*i,zz,.26,.015,.26);hole.rotation.x=.08;}
+  // Face graphics and hardware sit outside the facing, clear of the return path.
+  for(const side of [-1,1]){
+   part("box",0x304456,side*.817,.41,.88,.014,.38,1.13);
+   part("box",0xbf4032,side*.824,.43,.88,.012,.10,1.08,0,-side*.08);
+   part("box",0xe19052,side*.825,.49,.88,.012,.024,1.08);
+   for(const zz of [.39,1.38]){
+    const screw=part("cylinder",0x9ca6ae,side*.831,.52,zz,.032,.012,.032,0,0,"metal");screw.rotation.z=Math.PI/2;
+   }
+   part("box",0xb5b9b9,side*.52,.661,1.743,.23,.022,.011,0,0,"metal");
+  }
+  part("box",0x35393d,0,.33,1.754,.43,.20,.025,0,0,"metal");
+  part("box",0x131318,0,.36,1.770,.13,.024,.012);
+  part("box",0xcb5745,0,.291,1.771,.081,.042,.014);
+  part("box",0x65414b,0,.455,1.36,1.25,.026,.14);
+  for(let i=0;i<4;i++)part("box",0x934e59,0,.47,1.329+i*.026,1.17,.009,.008);
   // Dense mesh on sides and roof instead of a few sparse bars; fade the wire during play.
   const verts=[],line=(a,b)=>verts.push(...a,...b),top=z=>z>=-.30?.84+(1.45-z)/1.75*1.31:2.15+(-.30-z)/1.32*.12,bottom=z=>.56+(1.45-z)/3.07*.24;
   for(const side of [-1,1]){const x=side*.775;for(let j=0;j<=38;j++){const z=-1.62+j*3.07/38;line([x,bottom(z),z],[x,top(z),z]);}for(let j=0;j<=19;j++){const f=j/19;for(let k=0;k<38;k++){const za=-1.62+k*3.07/38,zb=za+3.07/38;line([x,bottom(za)+(top(za)-bottom(za))*f,za],[x,bottom(zb)+(top(zb)-bottom(zb))*f,zb]);}}}
@@ -914,17 +967,23 @@ export class ThreeWorld{
   ring(0,HOOP.y,HOOP.z,HOOP.r,.019,0xf17e32);
   for(let i=0;i<16;i++){const a=i*Math.PI/8,b=a+.18;rod([HOOP.r*Math.cos(a),HOOP.y-.015,HOOP.z+HOOP.r*Math.sin(a)],[.11*Math.cos(b),HOOP.y-.29,HOOP.z+.11*Math.sin(b)],.006,0xe9e4d8);rod([HOOP.r*Math.cos(a),HOOP.y-.015,HOOP.z+HOOP.r*Math.sin(a)],[.11*Math.cos(a-.18),HOOP.y-.29,HOOP.z+.11*Math.sin(a-.18)],.005,0xe9e4d8);}
   ring(0,HOOP.y-.28,HOOP.z,.11,.009,0xd9d7cb);
-  for(let i=0;i<3;i++){const p=part("ball",0xc16d37,-.36+i*.24,.61,1.29,.17,.17,.17,0,0,"gloss");}
+  // Reserve balls are display pieces at the front edge of the return, not active physics objects.
+  for(let i=0;i<3;i++){
+   const p=part("ball",0xc16d37,-.36+i*.24,.58,1.38,.15,.15,.15);
+   styleBasketball(p,i*.62);
+  }
   for(const xx of [-.63,.63])for(const zz of [-1.46,1.46])part("cylinder",0x31353b,xx,.065,zz,.12,.13,.12);
  }
  const ball=part("ball",skee?0xb78e58:0xc67535,0,skee?skeeHeight(1.18)+SKEE_R:.76,1.18,skee?2*SKEE_R/SKEE_SCALE:.15,skee?2*SKEE_R:.15,skee?2*SKEE_R:.15,0,0,"gloss");
- if(!skee){this.geo.basketSeam??=new T.TorusGeometry(.075,.004,6,24);for(let i=0;i<3;i++){const seam=new T.Mesh(this.geo.basketSeam,this.material(0x572b24));seam.rotation.set(i===2?Math.PI/2:0,i*Math.PI/2,0);seam.scale.setScalar(1/.15);ball.add(seam);}}
+ if(!skee)styleBasketball(ball);
  const cursor=new T.Group();root.add(cursor);const shaft=this.piece(cursor,"box",0xf7d477,0,0,-.23,.025,.025,.46,0,0,"emissive");const tip=this.piece(cursor,"cone",0xf7d477,0,0,-.49,.095,.13,.095,0,0,"emissive");tip.rotation.x=-Math.PI/2;cursor.visible=false;
  (this.ballMachines??=[]).push({station:o,id,ball,cursor,cage,material,root,flyingBalls:[],stamp:""});
  }
  updateBallMachines(play){
  for(const m of this.ballMachines??[]){const active=play?.id===m.id&&play.station?.id===m.station.id,s=active?play.state:null,b=s?.arcadeBall;m.ball.position.set(b?.x??0,b?.y??(m.id==="skee"?skeeHeight(1.18)+SKEE_R:.76),b?.z??1.18);if(m.id==="skee"){const last=m.lastBall??b;if(s?.flight&&b&&last)m.ball.rotation.x+=(last.z-b.z)/SKEE_R;else m.ball.rotation.x=0;m.lastBall=b?{...b}:null;}else{m.ball.rotation.x=0;m.ball.visible=!s||(!play.finished&&s.hoopRemaining>0);const shots=s?.hoopBalls??[];while(m.flyingBalls.length<shots.length){const mesh=m.ball.clone(true);mesh.visible=false;m.root.add(mesh);m.flyingBalls.push(mesh);}for(let i=0;i<m.flyingBalls.length;i++){const mesh=m.flyingBalls[i],q=shots[i];mesh.visible=!!q;if(q){mesh.position.set(q.x,q.y,q.z);mesh.rotation.set(q.spin??0,q.age*2,0);}}}if(m.cage)m.cage.material.opacity=active?.12:.85;m.cursor.visible=!!(m.id==="skee"&&s&&!s.flight&&!play.finished&&s.shotStage>=1);if(m.cursor.visible){m.cursor.position.set(s.shotPosition,m.id==="skee"?skeeHeight(1.18)+.10:.84,1.18);m.cursor.rotation.y=-s.shotAngle*Math.PI/180;}
- const stamp=s?JSON.stringify([s.score,s.shots,s.lastShot,play.finished,m.id==="hoops"?hoopSeconds(s):0]):"idle";if(stamp!==m.stamp){const canvas=m.material.map.image,ctx=canvas.getContext("2d");ctx.fillStyle="#152437";ctx.fillRect(0,0,512,128);ctx.textAlign="center";ctx.fillStyle="#ffe9ad";ctx.font="bold 30px system-ui";ctx.fillText(m.id==="skee"?"SKEE BALL":"BASKETBALL",256,35);ctx.fillStyle=m.id==="hoops"?"#ff5754":"#f5d58e";ctx.font="bold 35px monospace";if(m.id==="skee"){ctx.fillStyle="#181418";ctx.fillRect(0,0,512,128);ctx.fillStyle="#d54e4f";ctx.font="bold 27px system-ui";ctx.fillText("STARLIGHT SKEE BALL",256,29);ctx.fillStyle="#f6df83";ctx.font="bold 40px monospace";ctx.fillText(String(s?.score??0).padStart(3,"0"),256,73);ctx.font="bold 19px system-ui";ctx.fillText(s?"BALL "+s.shots+" / 9":"INSERT COIN TO PLAY",256,110);}else{ctx.fillText(s?"SCORE "+s.score+"   TIME "+hoopSeconds(s):"INSERT COIN TO PLAY",256,89);}m.material.map.needsUpdate=true;m.stamp=stamp;}
+ const seconds=m.id==="hoops"&&s?hoopSeconds(s):0,finished=!!(s&&play.finished);
+ const stamp=s?JSON.stringify([s.score,s.shots,s.lastShot,finished,seconds]):"idle";
+ if(stamp!==m.stamp){paintCabinetDisplay(m.material.map.image.getContext("2d"),m.id,s,seconds,finished);m.material.map.needsUpdate=true;m.stamp=stamp;}
  }
  }
  buildLightMachine(o,x,y,z){
@@ -1127,7 +1186,7 @@ export class ThreeWorld{
   }
   this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if(w.id==="outside"&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
-  const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=1.30-.63*depth;this.sun.intensity=.65-.36*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
+  const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.surface.skyTint.value.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=1.30-.63*depth;this.sun.intensity=.65-.36*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}
   const wet=outdoor&&/rain|storm|snow/i.test(weather?.condition??"");this.rain.visible=wet;if(wet){for(let i=0;i<300;i++){const j=i*3;this.weatherPositions[j]=px+((i*17.31)%18)-9;this.weatherPositions[j+1]=py+((i*.73-time*5)%8+8)%8;this.weatherPositions[j+2]=pz+((i*31.43)%18)-9;}this.rain.geometry.attributes.position.needsUpdate=true;}
   this.campfires.update(w,px,pz,time,(x,z)=>this.height(w,x,z),quality);

@@ -1,20 +1,105 @@
 import {plantModel,wildPlantId} from "./plant-visuals.js";
 // Render-only world art. Geometry is seeded by tile position; it never changes resources or collisions.
 export function visualNoise(x,z,s=0){let n=Math.imul(Math.floor(x),374761393)^Math.imul(Math.floor(z),668265263)^Math.imul(s+1,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
+// [shadow leaf, lit leaf, bark, height, crown radius, crown depth, cluster count]
+// The silhouettes are distinct even with color disabled: pines taper,
+// birches reach up, and oaks fork low into a wide, weighty crown.
+const TREE_ART={
+ regular:[0x34623b,0x79a84f,0x7b5238,2.04,.70,.85,8],
+ oak:[0x2c5432,0x689547,0x725039,1.68,1.01,.72,10],
+ dark_oak:[0x253f2f,0x486e3a,0x52392d,1.84,.95,.84,10],
+ birch:[0x577b39,0x9eae61,0xdcd1b6,2.70,.53,1.22,8],
+ maple:[0x873e2e,0xdc9150,0x774b37,1.97,.92,.71,9],
+ pine:[0x254a3b,0x548565,0x715037,2.57,.79,.85,8],
+ willow:[0x416b37,0x91ac56,0x756148,1.93,.80,.81,8],
+ blood:[0x672b42,0xbd5364,0x583637,1.78,.83,.78,8],
+ magic:[0x57448c,0xa086d0,0x59487b,2.22,.66,1.1,8],
+ axolotl:[0xa55287,0xe7a1c4,0x825a74,1.93,.87,.74,9],
+ crystal:[0x4c9eb4,0xb2e9f1,0x637e96,1.20,.60,.82,8],
+ golden:[0x927533,0xe9c65d,0x946237,2.20,.80,.87,9]
+};
+const blendColor=(a,b,t)=>[16,8,0].reduce((c,k)=>c+(Math.round(((a>>k)&255)*(1-t)+((b>>k)&255)*t)<<k),0);
+export function treeCanopyGeometry(T){
+ const g=new T.IcosahedronGeometry(.5,1),p=g.getAttribute("position");
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const radius=1+.115*Math.sin(x*15+y*9-z*6)+.068*Math.cos(z*18-y*8+x*4);
+  p.setXYZ(i,x*radius,y*radius,z*radius);
+ }
+ g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
 export function treeModel(add,kind,x,y,z){
- const n=s=>visualNoise(x,z,s),h=.85+n(1)*.35,b=.84+n(2)*.34,a=n(3)*6.283,at=(t,c,dx,dy,dz,w,hh,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx*b,y+dy*h,z+dz*b,w*b,hh*h,d*b,ry,rz,rx);
- if(kind==="stick"||kind==="stump"){at("cylinder",0x795437,0,.12,0,.27,.24,.27);at("cylinder",0xd6ae78,0,.245,0,.22,.02,.22);if(kind==="stick")for(let i=0;i<3;i++)at("box",0x846242,(i-1)*.15,.07,.12,.08,.09,.55,a+i*.6);return;}
- const palette={regular:[0x487d43,0x78a952,0x80583b],oak:[0x355e36,0x598c43,0x765039],willow:[0x638e48,0x98ba60,0x817052],pine:[0x315e4b,0x52836a,0x77583e],birch:[0x8baa4f,0xb5c975,0xe0d8c1],maple:[0xb65d37,0xe09a46,0x78523d],dark_oak:[0x294e39,0x46764a,0x503d30],blood:[0x8d354c,0xc24d62,0x543744],magic:[0x6c56a7,0x9e85db,0x59487b],axolotl:[0xc56f9f,0xefafd1,0x825a74],crystal:[0x60b6cb,0xb2e9f1,0x637e96],golden:[0xc8a23b,0xf3d878,0x946a3c]};
- const [leaf,light,bark]=palette[kind]??palette.regular;
- if(kind==="pine"){at("cylinder",bark,0,.75,0,.23,1.5,.23);for(let i=0;i<3;i++)at("cone",i===2?light:leaf,0,.95+i*.55,0,1.5-i*.35,1.15-i*.1,1.5-i*.35,a);return;}
- if(kind==="willow"){at("cylinder",bark,0,.95,0,.26,1.9,.26);at("leaf",light,0,1.85,0,1.45,.58,1.45);for(let i=0;i<7;i++){const q=a+i*Math.PI*2/7,dx=Math.cos(q)*.57,dz=Math.sin(q)*.57,len=.8+n(i+8)*.45;at("leaf",i%2?leaf:light,dx,1.68-len*.4,dz,.33,len,.34,q);at("leaf",leaf,dx*1.08,1.35-len*.45,dz*1.08,.19,.55,.20,q);}return;}
- if(kind==="crystal"){at("cylinder",bark,0,.6,0,.26,1.2,.26);for(let i=0;i<5;i++){const q=a+i*1.26;at("rock",i%2?leaf:light,Math.cos(q)*.27,1.4+n(i+9)*.5,Math.sin(q)*.27,.38,1.05,.38,q,.18);}return;}
- if(kind==="dead"){at("cylinder",bark,0,.9,0,.23,1.8,.23);for(let i=0;i<3;i++){const q=a+i*2.1;at("cylinder",bark,Math.cos(q)*.23,1.25+i*.12,Math.sin(q)*.23,.12,.65,.12,q,.65);}return;}
- const oak=kind==="oak"||kind==="dark_oak",birch=kind==="birch",trunk=oak?1.35:birch?2.1:1.75;
- at("branch",bark,0,trunk/2,0,oak?.38:.25,trunk,oak?.36:.24,0,(n(4)-.5)*.08);for(let i=0;i<4;i++){const q=a+i*1.57;at("branch",bark,Math.cos(q)*.15,.12,Math.sin(q)*.15,.11,.40,.13,q,1.13);}
- for(let i=0;i<(oak?5:4);i++){const q=a+i*2.399,reach=oak?.61:.40,dy=.55+n(i+12)*.25;at("branch",bark,Math.cos(q)*reach*.55,trunk*.73+dy*.20,Math.sin(q)*reach*.55,.14,Math.hypot(reach,dy),.14,-q,Math.atan2(reach,dy));}
- if(birch)for(let i=0;i<4;i++)at("box",0x55544c,.08,.35+i*.33,.04,.12,.055,.17,a+i);
- const crown=oak?1.65:trunk+.12,spread=oak?.70:.46;at("leaf",leaf,0,crown,0,oak?1.45:.95,.87,oak?1.38:.96,a);for(let i=0;i<(oak?11:8);i++){const q=a+i*2.399,rad=spread*(.45+n(i+20)*.65),dy=(n(i+40)-.5)*.75,scale=.44+n(i+60)*.32;at("leaf",i%3===0?light:leaf,Math.cos(q)*rad,crown+dy,Math.sin(q)*rad,scale,scale*(.75+n(i+80)*.35),scale*.92,q,n(i+90)*.6);}
+ const n=s=>visualNoise(x,z,s),h=.88+n(1)*.29,b=.85+n(2)*.30,a=n(3)*Math.PI*2;
+ const at=(t,c,dx,dy,dz,w,hh,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx*b,y+dy*h,z+dz*b,w*b,hh*h,d*b,ry,rz,rx);
+ if(kind==="stick"||kind==="stump"){
+  at("branch",0x765137,0,.11,0,.30,.23,.29,a);
+  at("cylinder",0xc99f66,0,.226,0,.162,.02,.162);
+  if(kind==="stick")for(let i=0;i<3;i++)at("branch",i%2?0x8a6240:0x684b37,(i-1)*.15,.075,.08,.075,.51,.085,a+i*.65,0,Math.PI/2);
+  return;
+ }
+ const [shade,light,bark,trunk,spread,depth,count]=TREE_ART[kind]??TREE_ART.regular;
+ const wide=kind==="oak"||kind==="dark_oak",birch=kind==="birch",willow=kind==="willow",pine=kind==="pine",dead=kind==="dead";
+ const trunkWidth=wide?.40:willow?.31:birch?.235:.275;
+ const segment=(base,tip,width,color=bark)=>{
+  const dx=(tip[0]-base[0])*b,dy=(tip[1]-base[1])*h,dz=(tip[2]-base[2])*b;
+  at("branch",color,(base[0]+tip[0])*.5,(base[1]+tip[1])*.5,(base[2]+tip[2])*.5,width,Math.hypot(dx,dy,dz)/h,width,0,-Math.atan2(dx,Math.hypot(dy,dz)),Math.atan2(dz,dy));
+ };
+ const lob=(cx,cy,cz,w,d,seed)=>at("tree-crown",blendColor(shade,light,.20+n(seed)*.69),cx,cy,cz,w,d,w*(.8+n(seed+5)*.4),a+n(seed+2)*Math.PI,(n(seed+4)-.5)*.45);
+ const bend=(n(4)-.5)*(willow?.32:.20),sway=[Math.cos(a)*bend,Math.sin(a)*bend];
+ const getTrunk=t=>[sway[0]*t*t,trunk*t,sway[1]*t*t];
+ segment([0,-.035,0],getTrunk(.63),trunkWidth,blendColor(bark,0x483326,.17));
+ segment(getTrunk(.62),getTrunk(1),trunkWidth*.66);
+ for(let i=0;i<3;i++){
+  const q=a+i*Math.PI*2/3,len=trunkWidth*(.63+n(i+7)*.48);
+  segment([Math.cos(q)*len,.025,Math.sin(q)*len],[0,len*.83,0],trunkWidth*.40);
+ }
+ if(birch)for(let i=0;i<5;i++){
+  const q=a+i*2.399,t=.14+i*.14,pt=getTrunk(t);
+  at("box",i%2?0x6e594d:0x554e43,pt[0]+Math.sin(q)*.078,pt[1],pt[2]+Math.cos(q)*.078,.116,.025+n(82+i)*.018,.026,q,.06*(i-2));
+ }
+ if(pine){
+  for(let i=0;i<5;i++){
+   const q=a+i*2.399,cy=1.17+i*.37,width=(1.60-i*.25)*(.84+n(13+i)*.25),off=.074*(1-i/5);
+   at("cone",blendColor(shade,light,.2+i*.115),Math.cos(q)*off,cy,Math.sin(q)*off,width,1.00-i*.075,width*.96,q,(n(i+30)-.5)*.12);
+   if(i<3)lob(Math.cos(q)*width*.27,cy-.23,Math.sin(q)*width*.27,width*.54,.26,60+i);
+  }
+  return;
+ }
+ if(kind==="crystal"){
+  for(let i=0;i<6;i++){
+   const q=a+i*2.399,reach=.31+n(14+i)*.19,tip=[Math.cos(q)*reach,1.26+n(38+i)*.45,Math.sin(q)*reach];
+   segment(getTrunk(.76),tip,.082);
+   at("rock",blendColor(shade,light,n(50+i)),tip[0],tip[1]+.20,tip[2],.26+n(62+i)*.16,.64+n(72+i)*.30,.28,q,.27*(i%2?1:-1));
+  }
+  return;
+ }
+ const crowns=[];
+ for(let i=0;i<(wide?5:4);i++){
+  const q=a+i*2.399,reach=spread*(.58+n(i+20)*.34),t=(wide?.47:.55)+i*.062;
+  const start=getTrunk(t),elbow=[Math.cos(q)*reach*.61,trunk*(.79+i*.035),Math.sin(q)*reach*.61];
+  const end=[Math.cos(q)*reach,trunk*(willow?.99:.96)+n(32+i)*depth*.36,Math.sin(q)*reach];
+  segment(start,elbow,trunkWidth*.43);
+  segment(elbow,end,trunkWidth*.25);
+  crowns.push(end);
+ }
+ if(dead)return;
+ if(willow){
+  lob(sway[0],trunk+.22,sway[1],1.51,.66,66);
+  for(let i=0;i<7;i++){
+   const q=a+i*Math.PI*2/7,r=.56+n(44+i)*.19,len=.77+n(51+i)*.48;
+   lob(Math.cos(q)*r,trunk-.16-len*.18,Math.sin(q)*r,.35,len,67+i);
+   if(i%2===0)lob(Math.cos(q)*r*1.12,trunk-.50-len*.29,Math.sin(q)*r*1.12,.21,len*.64,79+i);
+  }
+  return;
+ }
+ lob(sway[0],trunk+.23,sway[1],spread*1.43,depth,57);
+ for(let i=0;i<count;i++){
+  const q=a+i*2.399,anchor=crowns[i%crowns.length],r=spread*(.40+n(i+35)*.55),outer=i<crowns.length;
+  const cx=outer?anchor[0]:Math.cos(q)*r,cz=outer?anchor[2]:Math.sin(q)*r;
+  const cy=outer?anchor[1]+.13:trunk+.17+(n(i+49)-.37)*depth;
+  const width=spread*(outer?.77:.60)*(1+n(i+61)*.28);
+  lob(cx,cy,cz,width,depth*(.52+n(i+17)*.30),79+i);
+ }
 }
 export function sceneryModel(add,kind,x,y,z,seed=0){
  const a=visualNoise(x,z,seed)*6.283,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
