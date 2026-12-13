@@ -98,7 +98,7 @@ function activateAudio() {
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   const effect = button?.id === "play-button" ? "play"
-    : ["options-button", "game-options", "open-combat-settings"].includes(button?.id) ? "open"
+    : ["options-button", "game-options", "open-combat-settings", "planned-updates-button"].includes(button?.id) ? "open"
     : (button?.hasAttribute("data-close") || button?.id === "exit-game") ? "close" : null;
   activateAudio().then(ready => { if (ready && effect) audio.playEffect(effect); });
 }, true);
@@ -125,6 +125,7 @@ document.getElementById("exit-game").addEventListener("click", () => {audio.upda
 document.getElementById("retry-game").addEventListener("click", () => game.enter());
 document.getElementById("rpg-loading-exit").addEventListener("click",()=>{if(!game.entering)void game.leave();});
 document.getElementById("changelog-button").addEventListener("click", () => openDialog("changelog-dialog"));
+document.getElementById("planned-updates-button").addEventListener("click", () => openDialog("planned-updates-dialog"));
 document.getElementById("options-button").addEventListener("click", () => openDialog("options-dialog"));
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close());

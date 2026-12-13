@@ -29,6 +29,9 @@
     <div class="shade"></div>
   </div>
   <main class="home">
+    <button type="button" id="planned-updates-button" class="planned-updates-launch" aria-haspopup="dialog" aria-controls="planned-updates-dialog">
+      <span aria-hidden="true">✦</span> Planned updates
+    </button>
     <header class="game-heading">
       <p class="eyebrow">A little world. A big adventure.</p>
       <h1>Axolotl <span>RPG</span> <span class="game-beta">Alpha 2.1.0</span></h1>
@@ -331,6 +334,32 @@
         <fieldset class="audio-settings"><legend>Combat mode and XP training</legend><label>Attack mode <select id="combat-mode"><option value="auto">Automatic</option><option value="hybrid">Manual start · automatic attacks</option><option value="manual">Manual (press interact per attack)</option></select></label><p id="player-combat-level">Combat level: 1</p><label class="setting">Show monster names and combat levels <input type="checkbox" id="monster-nameplates" checked></label><label>XP allocation <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Melee damage grants XP to the selected skill, plus Health XP. Bow attacks always train Ranged and Health; hold interact to draw and release to shoot.</p></fieldset>
     <button class="menu-button primary rpg-settings-done" type="button" data-close="combat-settings-dialog">Done</button>
   </dialog>
+<dialog id="planned-updates-dialog" class="game-dialog planned-updates-dialog" aria-labelledby="planned-updates-title">
+  <header class="planned-updates-header">
+    <h2 id="planned-updates-title">Planned updates</h2>
+    <button type="button" class="inventory-close" data-close="planned-updates-dialog" autofocus>Close</button>
+  </header>
+  <p class="planned-updates-status">In development · Not in this build</p>
+  <section aria-labelledby="roadmap-2-2-0">
+    <h3 id="roadmap-2-2-0">Alpha 2.2.0 · Game Wiki &amp; Magic</h3>
+    <ul>
+      <li>Look up every monster and its drops in the Game Wiki. Admins will be able to adjust monster stats and loot tables in-game.</li>
+      <li>Compare accuracy, max hit, and average damage with the Combat Calculator. See how melee, ranged, magic, and different armor matchups affect the odds.</li>
+      <li>Learn Arcane Crafting and use magic in combat.</li>
+      <li>Get started with a new tutorial, then explore a new quest.</li>
+    </ul>
+  </section>
+  <section aria-labelledby="roadmap-3-0-0">
+    <h3 id="roadmap-3-0-0">Alpha 3.0.0 · The Deep Mine</h3>
+    <p>A 100-floor expedition beneath Willowfin. Floors 1–50 are planned for free players; floors 51–100 are planned for paid members.</p>
+    <ul>
+      <li>Explore caves with changing shapes and themes, occasional underground rivers and waterfalls, and optional parkour routes.</li>
+      <li>Find a key and solve a puzzle on each floor. Puzzles get harder as you descend.</li>
+      <li>Face a boss every five floors and decide when to leave to keep your loot.</li>
+    </ul>
+  </section>
+  <p class="audio-hint">There’s no release date yet. Plans may change before launch.</p>
+</dialog>
 <dialog id="changelog-dialog" class="game-dialog service-dialog" aria-labelledby="changelog-title">
 <div class="inventory-header"><h2 id="changelog-title">Alpha 2.1.0 Changelog</h2><button type="button" class="inventory-close" data-close="changelog-dialog">Close</button></div>
 <h3>Alpha 2.1.0 · Arcade, Archery &amp; Angling</h3>
