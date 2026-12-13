@@ -18,6 +18,16 @@ export const MENU_TABS=[["map-dialog","open-map","Map"],["inventory-dialog","ope
 export function nextMenuTab(id,direction){const i=MENU_TABS.findIndex(p=>p[0]===id);return MENU_TABS[((i<0?0:i+direction)+MENU_TABS.length)%MENU_TABS.length][0];}
 const panels=MENU_TABS;
 function tabPanel(d){return !!d&&panels.some(p=>p[0]===d.id)&&(d.id!=="service-dialog"||d.dataset.station==="portable");}
+export function calcControllerScope(root){
+ return root?.matches("[data-calc-pad-picker]")===true||
+  root?.id==="rpg-wiki-dialog"&&!!root.querySelector("#rpg-wiki-calculator:not([hidden]) .combat-calc");
+}
+function calcNumber(control){
+ return control?.matches(".combat-calc input[type=number],.combat-calc input[type=range]")===true;
+}
+export function clampControlNumber(value,min,max){
+ return clamp(Number.isFinite(value)?value:0,min,max);
+}
 const focusable='button,select,input:not([type="hidden"]),textarea,a[href],[tabindex]:not([tabindex="-1"])';
 const slots='.inventory-slot,.bank-slot,.trade-tile,[data-controller-slot]';
 const menus='#rpg-item-context,#bank-item-context,[role="menu"]';
@@ -82,6 +92,7 @@ export class GamepadControls{
    if(d&&edge(9)){if(closeDialog(d)&&g.active)g.mobile.setMenu(true);return;}
    if(d&&edge(8)&&tabPanel(d)){if(d.id==="map-dialog")closeDialog(d);else this.openPanel("map-dialog");return;}
    if(d&&tabPanel(d)&&(edge(4)||edge(5))){this.openPanel(nextMenuTab(d.id,edge(5)?1:-1));return;}
+   if(d?.dataset.calcPadPicker==="select"&&(edge(4)||edge(5))){d.querySelector('[data-calc-picker-page="'+(edge(5)?"next":"previous")+'"]')?.click();return;}
    if(d&&(edge(4)||edge(5))&&!tabPanel(d)){const candidates=this.candidates(root),groups=[...new Set(candidates.map(e=>e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null))];if(groups.length>1){const current=this.focus?.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null;const next=groups[(groups.indexOf(current)+(edge(5)?1:-1)+groups.length)%groups.length];this.setFocus(candidates.find(e=>(e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null)===next));}else this.focusFirst(root,true);return;}
    if(d&&!this.contextRoot(root)&&(edge(BUTTON.lt)||edge(BUTTON.rt))&&this.cycleSubmenu(root,edge(BUTTON.rt)?1:-1)){this.menuHelp(root,l);return;}
    this.focusFirst(root);
@@ -146,6 +157,13 @@ export class GamepadControls{
   if(e.tagName==="SELECT"&&dx){e.selectedIndex=clamp(e.selectedIndex+dx,0,e.options.length-1);e.dispatchEvent(new Event("change",{bubbles:true}));return;}
   if(e.tagName==="INPUT"&&["range","number"].includes(e.type)&&dx){const step=Number(e.step)||1,min=e.min===""?-Infinity:Number(e.min),max=e.max===""?Infinity:Number(e.max);e.value=String(clamp((Number(e.value)||0)+dx*step,min,max));e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return;}
   const items=this.candidates(root);
+  if(dy&&calcControllerScope(root)){
+   const ordered=items.filter(item=>!item.closest(".rpg-menu-tabs"));
+   const next=settingsStep(ordered,e,dy);
+   if(next)this.setFocus(next);
+   else if(!ordered.includes(e))this.setFocus(dy>0?ordered[0]:ordered.at(-1));
+   return;
+  }
   if(dy&&root.matches(".rpg-settings-screen")){
    const controls=items.filter(b=>!b.closest(".rpg-menu-tabs,.rpg-option-tabs"));
    const next=settingsStep(controls,e,dy);
@@ -158,22 +176,59 @@ export class GamepadControls{
  confirm(root){const e=this.focus;if(!e||!visible(e))return;const id=e.id,slot=e.dataset.slotIndex,aria=e.getAttribute("aria-label"),index=this.candidates(root).indexOf(e);
   if(e.tagName==="CANVAS"){if(!this.cursor){this.cursor={x:.5,y:.5};this.moveCursor(0,0);}else this.canvasAction("click");return;}
   if(e.tagName==="SELECT"){this.openSelectPicker(e);return;}
+  if(calcNumber(e)){this.openCalcNumberPicker(e);return;}
   if(e.matches('input[type="checkbox"],input[type="radio"]')){e.click();this.restore(root,id,slot,aria,index);return;}
   if(e.tagName==="TEXTAREA"||e.tagName==="INPUT"&&!["checkbox","radio","button","submit"].includes(e.type)){e.focus();return;}
   if(root.id==="inventory-dialog"&&e.matches(".inventory-slot")&&this.game.inventory.slots[Number(slot)]){this.contextKey=this.focusKey;e.click();const target=this.findIdentity(this.candidates(root),this.contextKey)??e;context(target);this.focusFirst(root,true);return;}
   e.click();this.restore(root,id,slot,aria,index);
  }
+ restorePickerFocus(field){
+  this.clearFocus();
+  const owner=field.closest("dialog");
+  if(field.isConnected&&owner?.open){
+   this.scope=owner;owner.append(this.help,this.cursorEl);this.setFocus(field);
+  }else this.scope=null;
+ }
+ openCalcNumberPicker(input){
+  if(this.selectPicker?.open)return;
+  const dialog=document.createElement("dialog"),title=document.createElement("h3"),value=document.createElement("output");
+  const choices=document.createElement("div"),actions=document.createElement("div");
+  const label=input.getAttribute("aria-label")??input.labels?.[0]?.textContent?.trim()??"Value";
+  const min=input.min===""?-Infinity:Number(input.min),max=input.max===""?Infinity:Number(input.max),step=Number(input.step)||1;
+  let draft=clampControlNumber(input.valueAsNumber,min,max);
+  dialog.className="game-dialog rpg-calc-pad-number";dialog.dataset.calcPadPicker="number";
+  dialog.setAttribute("aria-label","Adjust "+label);title.textContent=label;
+  value.setAttribute("aria-live","polite");choices.className="rpg-calc-pad-steps";actions.className="calc-pad-actions";
+  const button=(text,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.onclick=fn;return b;};
+  const draw=()=>{value.textContent=String(draft);};
+  for(const n of [-100,-10,-1,1,10,100]){
+   const amount=n*step;choices.append(button((amount>0?"+":"")+amount,()=>{
+    draft=clampControlNumber(draft+amount,min,max);draw();
+   }));
+  }
+  actions.append(button("Apply",()=>{
+   input.value=String(draft);
+   for(const type of ["input","change"])input.dispatchEvent(new Event(type,{bubbles:true}));
+   dialog.close();
+  }),button("Cancel",()=>dialog.close()));
+  dialog.append(title,value,choices,actions);document.body.append(dialog);this.selectPicker=dialog;
+  dialog.addEventListener("close",()=>{dialog.remove();this.selectPicker=null;this.restorePickerFocus(input);},{once:true});
+  draw();dialog.showModal();this.clearFocus();this.scope=dialog;dialog.append(this.help,this.cursorEl);
+  this.setFocus(choices.children[3]);
+ }
  openSelectPicker(select){
   if(this.selectPicker?.open)return;
-  const dialog=document.createElement("dialog");dialog.className="game-dialog";dialog.setAttribute("aria-label","Choose "+(select.labels?.[0]?.textContent??"item"));dialog.style.cssText="width:min(580px,92vw);max-height:85dvh;overflow:auto;";
+  const dialog=document.createElement("dialog");dialog.className="game-dialog";dialog.setAttribute("aria-label","Choose "+(select.getAttribute("aria-label")??select.labels?.[0]?.textContent??"item"));if(select.closest(".combat-calc"))dialog.dataset.calcPadPicker="select";dialog.style.cssText="width:min(580px,92vw);max-height:85dvh;overflow:auto;";
   const title=document.createElement("h3");title.textContent="Select an item";const list=document.createElement("div"),nav=document.createElement("div");nav.className="recorder-actions";list.style.cssText="display:grid;gap:5px;";
   const options=Array.from(select.options),pageSize=20;let page=Math.max(0,Math.floor(select.selectedIndex/pageSize));
   const btn=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
   const draw=()=>{list.replaceChildren();nav.replaceChildren();const total=Math.max(1,Math.ceil(options.length/pageSize));page=clamp(page,0,total-1);title.textContent="Select an item · "+(page+1)+"/"+total;
    for(let i=page*pageSize;i<Math.min(options.length,(page+1)*pageSize);i++){const o=options[i],b=btn(o.textContent,()=>{select.selectedIndex=i;select.dispatchEvent(new Event("input",{bubbles:true}));select.dispatchEvent(new Event("change",{bubbles:true}));dialog.close();});b.disabled=o.disabled;b.setAttribute("aria-pressed",String(i===select.selectedIndex));list.append(b);}
-   const previous=btn("Previous page",()=>{page--;draw();this.focusFirst(dialog,true);}),next=btn("Next page",()=>{page++;draw();this.focusFirst(dialog,true);});previous.disabled=page===0;next.disabled=page>=total-1;nav.append(previous,next,btn("Cancel",()=>dialog.close()));
+   const previous=btn("Previous page",()=>{page--;draw();this.focusFirst(dialog,true);}),next=btn("Next page",()=>{page++;draw();this.focusFirst(dialog,true);});previous.dataset.calcPickerPage="previous";next.dataset.calcPickerPage="next";previous.disabled=page===0;next.disabled=page>=total-1;nav.append(previous,next,btn("Cancel",()=>dialog.close()));
   };
-  dialog.append(title,list,nav);document.body.append(dialog);this.selectPicker=dialog;dialog.addEventListener("close",()=>{dialog.remove();this.selectPicker=null;this.clearFocus();if(select.isConnected){this.scope=select.closest("dialog");this.setFocus(select);}},{once:true});draw();dialog.showModal();this.scope=null;this.clearFocus();this.focusFirst(dialog,true);
+  dialog.append(title,list,nav);document.body.append(dialog);this.selectPicker=dialog;dialog.addEventListener("close",()=>{dialog.remove();this.selectPicker=null;this.restorePickerFocus(select);},{once:true});draw();dialog.showModal();this.clearFocus();
+  if(dialog.dataset.calcPadPicker){this.scope=dialog;dialog.append(this.help,this.cursorEl);this.setFocus(list.querySelector("button[aria-pressed=true]:not(:disabled)")??list.querySelector("button:not(:disabled)")??nav.lastElementChild);}
+  else{this.scope=null;this.focusFirst(dialog,true);}
  }
  restore(root,id,slot,aria,index){if(!root.isConnected||root.tagName==="DIALOG"&&!root.open)return;const c=this.candidates(root);if(this.contextKey&&!this.contextRoot(root)){this.focusKey=this.contextKey;this.contextKey=null;}if(c.includes(this.focus))return;const match=this.findIdentity(c,this.focusKey)??c.find(e=>id&&e.id===id||slot!==undefined&&e.dataset.slotIndex===slot||aria&&e.getAttribute("aria-label")===aria);if(match){this.setFocus(match,false);return;}if(this.focusKey)return;this.setFocus(c[clamp(index,0,c.length-1)]??c[0],false);}
  all(root){const e=this.focus;if(!e||!visible(e))return;const index=this.candidates(root).indexOf(e);
@@ -181,7 +236,14 @@ export class GamepadControls{
   if(e.matches(".bank-slot,.trade-tile,[data-controller-slot]")){e.dispatchEvent(new Event("rpg-transfer-all",{bubbles:false}));this.restore(root,e.id,e.dataset.slotIndex,e.getAttribute("aria-label"),index);return;}
   if(e.matches(".inventory-slot"))context(e);
  }
- menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;const store=root.querySelector(".trade-layout");if(store){const slot=root.querySelector("#store-controller-help");if(slot&&this.help.parentElement!==slot)slot.append(this.help);const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Switch lists · "+l.y+" Trade all";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="lodestone-dialog"){const text=l.a+" Travel · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}const e=this.focus,description=e?.getAttribute("aria-label")||e?.title||e?.textContent?.trim()||"";const note=e?.matches('input[type="checkbox"]')?" · "+l.a+" toggle":e?.matches(slots)?" · "+l.y+" all / move · "+l.x+" actions":e?.tagName==="CANVAS"?" · "+l.a+" cursor/select · "+l.x+" rotate":"";const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Tabs"+(submenuButtons(root).length>1?" · "+l.lt+"/"+l.rt+" Sub-tabs":"")+note+(description?" | "+description.slice(0,145):"");if(this.help.textContent!==text)this.help.textContent=text;}
+ menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;if(calcControllerScope(root)){
+  const picker=root.dataset.calcPadPicker,focused=this.focus,num=calcNumber(focused),select=focused?.tagName==="SELECT";
+  const label=focused?.getAttribute("aria-label")??focused?.labels?.[0]?.textContent?.trim()??"";
+  const text=picker==="number"?"↑↓ Move · "+l.a+" Select · "+l.b+" Cancel"
+   :picker==="select"?"↑↓ Move · "+l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Pages"
+   :"↑↓ Move · "+l.a+(num?" Edit value":select?" Choose":" Select")+" · "+l.b+" Back"+(num||select?" · ←→ Adjust":"")+(label?" | "+label.slice(0,100):"");
+  if(this.help.textContent!==text)this.help.textContent=text;return;
+ }const store=root.querySelector(".trade-layout");if(store){const slot=root.querySelector("#store-controller-help");if(slot&&this.help.parentElement!==slot)slot.append(this.help);const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Switch lists · "+l.y+" Trade all";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="lodestone-dialog"){const text=l.a+" Travel · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}const e=this.focus,description=e?.getAttribute("aria-label")||e?.title||e?.textContent?.trim()||"";const note=e?.matches('input[type="checkbox"]')?" · "+l.a+" toggle":e?.matches(slots)?" · "+l.y+" all / move · "+l.x+" actions":e?.tagName==="CANVAS"?" · "+l.a+" cursor/select · "+l.x+" rotate":"";const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Tabs"+(submenuButtons(root).length>1?" · "+l.lt+"/"+l.rt+" Sub-tabs":"")+note+(description?" | "+description.slice(0,145):"");if(this.help.textContent!==text)this.help.textContent=text;}
  moveCursor(dx,dy){if(!this.cursor||!this.focus)return;this.cursor.x=clamp(this.cursor.x+dx,.005,.995);this.cursor.y=clamp(this.cursor.y+dy,.005,.995);const r=this.focus.getBoundingClientRect();this.cursorEl.hidden=false;this.cursorEl.style.left=r.left+r.width*this.cursor.x+"px";this.cursorEl.style.top=r.top+r.height*this.cursor.y+"px";this.canvasAction("pointermove");}
  canvasAction(type){const e=this.focus;if(!e||!this.cursor)return;const r=e.getBoundingClientRect(),opts={bubbles:true,cancelable:true,clientX:r.left+r.width*this.cursor.x,clientY:r.top+r.height*this.cursor.y};if(type==="click"&&e.id==="rpg-map-canvas"&&this.game.mapHUD.mode==="world"){this.game.mapHUD.detail.select(this.game.mapHUD.detail.point(opts));return;}e.dispatchEvent(type==="pointermove"?new PointerEvent(type,opts):new MouseEvent(type,{...opts,button:type==="contextmenu"?2:0}));if(!e.isConnected){this.cursor=null;this.cursorEl.hidden=true;this.focus=null;}}
 }
