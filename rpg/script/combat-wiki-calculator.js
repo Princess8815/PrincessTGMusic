@@ -3,6 +3,7 @@ import {isBow} from "./archery.js";
 import {armorMatchup, bestMeleeType, defenseAgainst, magicAttackProfile, MELEE_DAMAGE_TYPES} from "./combat-style-stats.js";
 import {combatTotals} from "./equipment-stats.js";
 import {equipmentBonus} from "./monster-config.js";
+import {calculatorGearSlots,getCalculatorGear,listCalculatorGear} from "./combat-wiki-gear.js";
 
 const MAX_LEVEL=1_000_000;
 const specs={
@@ -37,20 +38,29 @@ export function estimateCombat(input={}){
   ?{weaponClass:"bow",rangedAttack:stats.rangedAttack,rangedStrength:stats.bowPower}
   :{category:"Weapon",damageType:meleeType,[meleeType+"Attack"]:stats.meleeAccuracy,strengthBonus:stats.strengthBonus};
  const ammo={category:"Ammo",rangedStrength:stats.arrowDamage};
+ const gear=input.attackerGear;
+ const equipped=slot=>{
+  if(gear){
+   if(slot==="sword")return gear.sword??(ranged?{weaponClass:"bow"}:{category:"Weapon",damageType:meleeType});
+   if(slot==="ammo")return ranged?(gear.ammo??{category:"Ammo",rangedStrength:1}):null;
+   return gear[slot]??null;
+  }
+  return slot==="sword"?weapon:slot==="ammo"&&ranged?ammo:slot==="chest"&&ranged?{category:"Armor",rangedStrength:stats.rangedStrength}:null;
+ };
  const player={
   skills:Object.fromEntries(["attack","strength","ranged"].map(id=>[id,{level:stats[id]}])),
-  equipment:{item:slot=>slot==="sword"?weapon:slot==="ammo"&&ranged?ammo:slot==="chest"&&ranged?{category:"Armor",rangedStrength:stats.rangedStrength}:null},
+  equipment:{item:equipped},
   mount:{attack:stats.mountAttack}
  };
  const profile=magic?magicAttackProfile({level:stats.magic,magicAttack:stats.magicAttack,magicDamage:stats.magicDamage,spellBase:stats.spellBase})
   :combatProfile(player,style,32,stats.draw/100);
- const {maxHit}=profile;
- const armorBonus=input.armorType==="none"?0:["melee","ranged","magic"].includes(input.armorType)?armorMatchup(input.armorType,stats.armorRating)[damageType+"Defense"]:stats.armorBonus;
+ const {maxHit}=profile,actualDamageType=magic?damageType:profile.damageType;
+ const armorBonus=input.targetGear?combatTotals({item:slot=>input.targetGear[slot]})[actualDamageType+"Defense"]:input.armorType==="none"?0:["melee","ranged","magic"].includes(input.armorType)?armorMatchup(input.armorType,stats.armorRating)[actualDamageType+"Defense"]:stats.armorBonus;
  const targetDefense=defenseAgainst(stats.defense,armorBonus)+equipmentBonus(stats,"equipmentDefense");
 
  const chance=hitChance(profile.accuracy,targetDefense);
  const averageOnHit=(1+maxHit)/2;
- return {maxHit,averageOnHit,averageHit:chance*averageOnHit,hitChance:chance,accuracy:profile.accuracy,targetDefense,armorBonus,damageType};
+ return {maxHit,averageOnHit,averageHit:chance*averageOnHit,hitChance:chance,accuracy:profile.accuracy,targetDefense,armorBonus,damageType:actualDamageType};
 }
 
 export function combatLevelSeries(input={}){
@@ -105,13 +115,46 @@ export function mountCombatWikiCalculator(container,game){
   const o=node("option",label);o.value=id;style.append(o);
  }
  styleLabel.append(style);controls.append(styleLabel);
- const makeSelect=(caption,options)=>{
+ const makeSelect=(caption,options,host=controls)=>{
   const label=node("label",caption,"combat-calc-style"),field=node("select");
   for(const [id,title] of options){const option=node("option",title);option.value=id;field.append(option);}
-  label.append(field);controls.append(label);return {label,field};
+  field.setAttribute("aria-label",caption);label.append(field);host.append(label);return {label,field};
  };
  const melee=makeSelect("Melee damage type",[["stab","Stab"],["slash","Slash"],["crush","Crush"]]);
- const targetArmor=makeSelect("Target armor",[["custom","Custom bonus (starts at 0)"],["none","No armor"],["melee","Melee armor"],["ranged","Ranged armor"],["magic","Magic armor (preview)"]]);
+ const targetOptions=[["custom","Custom bonus (starts at 0)"],["none","No armor"],["melee","Melee armor"],["ranged","Ranged armor"],["magic","Magic armor (preview)"]];
+ const targetArmor=makeSelect("Target armor",targetOptions);
+ const gearBlock=node("section",null,"combat-calc-gear"),gearOpen=node("button","Gear loadout (optional)"),gearPanel=node("div",null,"combat-calc-gear-panel");
+ const gearMessage=node("p","Use game items to test a loadout. It won’t change what you have equipped.","combat-calc-gear-message");
+ gearOpen.type="button";gearOpen.dataset.controllerKey="calc-gear-toggle";gearOpen.setAttribute("aria-expanded","false");
+ gearPanel.hidden=true;gearPanel.id="rpg-calc-gear-panel";gearOpen.setAttribute("aria-controls",gearPanel.id);
+ const attackerArmor=makeSelect("Attacker armor set",[["","No set"]],gearPanel);
+ const gearWeapon=makeSelect("Attacker weapon",[["","No weapon selected"]],gearPanel);
+ const gearAmmo=makeSelect("Attacker arrows",[["","Practice damage (1)"]],gearPanel);
+ gearPanel.append(gearMessage);gearBlock.append(gearOpen,gearPanel);
+ let catalogue=null,gearStyle=null;
+ const options=(select,choices)=>{
+  const previous=select.value;
+  select.replaceChildren(...choices.map(([id,title])=>{const o=node("option",title);o.value=id;return o;}));
+  if(choices.some(([id])=>id===previous))select.value=previous;
+ };
+ function renderGearChoices(ranged){
+  if(!catalogue||gearStyle===ranged)return;
+  gearStyle=ranged;
+  options(gearWeapon.field,[["",ranged?"Practice bow (0 power)":"No weapon selected"],...catalogue.weapons.filter(w=>w.style===(ranged?"ranged":"melee")).map(w=>[w.id,w.name])]);
+ }
+ function applyCatalogue(choices){
+  if(!gearBlock.isConnected)return;
+  catalogue=choices;gearStyle=null;
+  const armor=choices.armorSets.map(set=>["set:"+set.id,`${set.name} · ${Object.keys(set.slots).length} pieces`]);
+  options(attackerArmor.field,[["","No set"],...armor]);
+  options(targetArmor.field,[...targetOptions,...armor]);
+  options(gearAmmo.field,[["","Practice damage (1)"],...choices.arrows.map(a=>[a.id,a.name])]);
+  for(const {field} of [attackerArmor,gearWeapon,gearAmmo])field.disabled=false;
+  render();
+ }
+ for(const {field} of [attackerArmor,gearWeapon,gearAmmo])field.disabled=true;
+ gearOpen.onclick=()=>{gearPanel.hidden=!gearPanel.hidden;gearOpen.setAttribute("aria-expanded",String(!gearPanel.hidden));};
+
 
  const inputs={},quickSliders={attack:120,strength:120,ranged:120,magic:120,defense:120,equipmentDefense:120,armorRating:120},defaults={...COMBAT_WIKI_DEFAULTS};
  for(const [key, [caption,min,max,initial]] of Object.entries(specs)){
@@ -146,13 +189,29 @@ export function mountCombatWikiCalculator(container,game){
  const notes=node("details",null,"combat-calc-notes");
  const formula=node("p"), scope=node("p","The graph shows an ordinary hit attempt. A miss counts as zero for the per-attack average. Shields, phase rules, projectile travel, and remaining target HP aren’t modeled.");
  notes.append(node("summary","How this calculation works"),formula,scope);
- calculator.append(heading,intro,targetNote,summary,chartFrame,controls,actions,matchupNote,notes);container.replaceChildren(calculator);
+ calculator.append(heading,intro,targetNote,summary,chartFrame,gearBlock,controls,actions,matchupNote,notes);container.replaceChildren(calculator);
  const read=()=>({...Object.fromEntries(Object.entries(inputs).map(([key,{input}])=>[key,input.value])),style:style.value,meleeType:melee.field.value,armorType:targetArmor.field.value});
  function render(){
   const input=read(),ranged=input.style==="ranged",magic=input.style==="magic";
-  melee.label.hidden=ranged||magic;
-  for(const key of ["attack","strength","meleeAccuracy","strengthBonus"])inputs[key].label.hidden=ranged||magic;
-  for(const key of ["ranged","rangedAttack","rangedStrength","bowPower","arrowDamage","draw"])inputs[key].label.hidden=!ranged;
+  renderGearChoices(ranged);
+  gearWeapon.label.hidden=magic;gearAmmo.label.hidden=!ranged;attackerArmor.label.hidden=magic;
+  gearBlock.hidden=magic;
+  const attackSet=catalogue?.armorSets.find(set=>"set:"+set.id===attackerArmor.field.value);
+  const setWeapon=catalogue?.weapons.find(w=>w.id===gearWeapon.field.value)?.item;
+  const setAmmo=ranged?catalogue?.arrows.find(a=>a.id===gearAmmo.field.value)?.item:null;
+  const targetSet=catalogue?.armorSets.find(set=>"set:"+set.id===input.armorType);
+  if(!magic&&(attackSet||setWeapon||setAmmo))
+   input.attackerGear=calculatorGearSlots(attackSet,setWeapon??(ranged?{weaponClass:"bow"}:null),setAmmo??(ranged?{category:"Ammo",rangedStrength:1}:null));
+  if(targetSet)input.targetGear=calculatorGearSlots(targetSet);
+  const usingGear=!!input.attackerGear;
+  gearOpen.textContent=usingGear?`Gear loadout · ${attackSet?.name??setWeapon?.name??setAmmo?.name}`:"Gear loadout (optional)";
+  gearMessage.textContent=usingGear?"Game item bonuses replace the custom bonus fields. Your equipment is unchanged.":"Use game items to test a loadout. It won’t change what you have equipped.";
+
+  melee.label.hidden=ranged||magic||!!setWeapon;
+  for(const key of ["attack","strength"])inputs[key].label.hidden=ranged||magic;
+  for(const key of ["meleeAccuracy","strengthBonus"])inputs[key].label.hidden=ranged||magic||usingGear;
+  for(const key of ["ranged","draw"])inputs[key].label.hidden=!ranged;
+  for(const key of ["rangedAttack","rangedStrength","bowPower","arrowDamage"])inputs[key].label.hidden=!ranged||usingGear;
   for(const key of ["magic","magicAttack","magicDamage","spellBase"])inputs[key].label.hidden=!magic;
   inputs.mountAttack.label.hidden=magic;
   inputs.armorRating.label.hidden=!["melee","ranged","magic"].includes(input.armorType);
@@ -160,7 +219,7 @@ export function mountCombatWikiCalculator(container,game){
   drawText.textContent=ranged?`Draw: ${input.draw}%`:magic?"Theorycrafting only. Spells and magic gear aren’t playable yet.":"";
   for(const [key,{slider}] of Object.entries(inputs))if(slider)slider.value=String(Math.min(quickSliders[key],Number(input[key])));
   const result=estimateCombat(input),series=combatLevelSeries(input);
-  matchupNote.textContent=`Armor vs ${result.damageType}: ${result.armorBonus>0?"+":""}${fmt(result.armorBonus)}. Melee armor is weak to magic; ranged armor to melee; magic armor to ranged.`;
+  matchupNote.textContent=`${targetSet?targetSet.name+" · ":""}Armor vs ${result.damageType}: ${result.armorBonus>0?"+":""}${fmt(result.armorBonus)}. Melee armor is weak to magic; ranged armor to melee; magic armor to ranged.`;
   for(const [id] of labels)values[id].textContent=id==="hitChance"?fmt(result[id]*100)+"%":fmt(result[id]);
   plot(chart,series,result);
   formula.textContent=(magic
@@ -178,15 +237,18 @@ export function mountCombatWikiCalculator(container,game){
  style.addEventListener("change",render);
  melee.field.addEventListener("change",render);
  targetArmor.field.addEventListener("change",()=>{targetNote.hidden=true;render();});
+ for(const {field} of [attackerArmor,gearWeapon,gearAmmo])field.addEventListener("change",render);
+ function clearGear(){for(const {field} of [attackerArmor,gearWeapon,gearAmmo])field.value="";}
  const apply=(settings)=>{
   style.value=settings.style;melee.field.value=settings.meleeType;targetArmor.field.value=settings.armorType;
   for(const [key,{input}] of Object.entries(inputs))input.value=String(settings[key]);
   render();
  };
- reset.addEventListener("click",()=>{targetNote.hidden=true;apply(defaults);});
+ reset.addEventListener("click",()=>{targetNote.hidden=true;clearGear();apply(defaults);});
  load.addEventListener("click",()=>{
   const player=game?.player,equipment=player?.equipment;if(!equipment)return;
   const totals=combatTotals(equipment),weapon=equipment.item("sword"),ammo=equipment.item("ammo"),meleeType=bestMeleeType(totals,weapon?.damageType);
+  clearGear();
   apply({...read(),
    style:isBow(weapon)?"ranged":STYLES.includes(player.combatStyle)?player.combatStyle:"attack",
    attack:player.skills?.attack?.level??1,strength:player.skills?.strength?.level??1,ranged:player.skills?.ranged?.level??1,
@@ -198,6 +260,8 @@ export function mountCombatWikiCalculator(container,game){
   });
  });
  apply(defaults);
+ if(game?.world?.items)applyCatalogue(listCalculatorGear(game.world.items));
+ else getCalculatorGear(game).then(applyCatalogue).catch(()=>{if(gearBlock.isConnected)gearMessage.textContent="Gear sets couldn’t load. The manual calculator still works.";});
  return {element:calculator,setTarget(monster,label=monster?.name){
   const [, min,max]=specs.defense;
   inputs.defense.input.value=String(bounded(monster?.defense,min,max,0));

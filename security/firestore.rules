@@ -175,6 +175,42 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Public item balance, shaped independently of the existing gear stats.
+    match /rpgItemRequirements/{itemId} {
+      function validRequirement(mapValue, key) {
+        return !(key in mapValue) || (mapValue[key] is int && mapValue[key] >= 1 && mapValue[key] <= 1000);
+      }
+      function validRequirements(rows) {
+        return rows is map && rows.size() <= 6
+          && rows.keys().hasOnly(['attack','strength','defense','ranged','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])
+          && validRequirement(rows, 'attack')
+          && validRequirement(rows, 'strength')
+          && validRequirement(rows, 'defense')
+          && validRequirement(rows, 'ranged')
+          && validRequirement(rows, 'health')
+          && validRequirement(rows, 'woodcutting')
+          && validRequirement(rows, 'mining')
+          && validRequirement(rows, 'smithing')
+          && validRequirement(rows, 'crafting')
+          && validRequirement(rows, 'fletching')
+          && validRequirement(rows, 'fishing')
+          && validRequirement(rows, 'cooking')
+          && validRequirement(rows, 'firemaking')
+          && validRequirement(rows, 'farming');
+      }
+      function validItemRequirements(data) {
+        return data.keys().hasAll(['equip','use','updatedAt'])
+          && data.keys().hasOnly(['equip','use','updatedAt'])
+          && data.updatedAt == request.time
+          && validRequirements(data.equip) && validRequirements(data.use);
+      }
+      allow get, list: if true;
+      allow create, update: if isStaff()
+        && itemId.matches('^[a-z0-9_]{1,80}$')
+        && validItemRequirements(request.resource.data);
+      allow delete: if false;
+    }
+
     // Staff-editable recipes, validated again against the item catalogue by the game.
     match /rpgRecipes/{itemId} {
       allow get, list: if true;

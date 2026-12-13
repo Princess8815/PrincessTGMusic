@@ -3,7 +3,7 @@ import { ROTATING_TOOLS } from "./held-items-3d.js";
 export class ToolSlot {
   constructor(equipment,onEquip,onCycle){
     this.equipment=equipment;this.farmContext=true;this.order=this.availableTypes();
-    if(!this.order.length)throw Error("No starter tools configured");
+    // Every starter can be locked by a configured level requirement.
     this.index=0;
     this.button=document.getElementById("tool-slot");
     this.icon=document.getElementById("tool-icon");

@@ -1,0 +1,38 @@
+.rpg-quick-wheel {
+ color:#fff1d5;width:min(92vw,28rem);box-sizing:border-box;
+ padding:clamp(.7rem,3vw,1.2rem);text-align:center;
+}
+.rpg-quick-wheel h2 {margin:0 0 .4rem;font-size:clamp(1.2rem,5vw,1.7rem)}
+.quick-wheel-ring {
+ isolation:isolate;display:grid;position:relative;align-items:center;justify-items:center;
+ grid-template:repeat(3,minmax(3.3rem,1fr)) / repeat(3,minmax(0,1fr));
+ gap:.22rem;max-width:23rem;min-height:clamp(10.4rem,43vw,17rem);margin:auto;
+}
+.quick-wheel-ring::before {
+ content:"";position:absolute;inset:3% 5%;border:1px solid #d6b7796e;border-radius:50%;z-index:-1;
+ background:radial-gradient(ellipse,#243f49 24%,#122b37 65%,#1b394982 68%,transparent 69%);
+}
+.quick-wheel-option {
+ display:grid;gap:.1rem;place-content:center;width:100%;min-height:clamp(3rem,14vw,5rem);
+ padding:.22rem;border-radius:.9rem;border:1px solid #72979c;color:inherit;background:#193c46;
+ font:inherit;cursor:pointer;line-height:1.15;box-shadow:0 .12rem .32rem #101f2899;
+}
+.quick-wheel-option[hidden] {display:none}
+.quick-wheel-option span {font-size:clamp(1rem,4.5vw,1.54rem)}
+.quick-wheel-option strong {font-size:clamp(.7rem,3.1vw,1rem)}
+.quick-wheel-option small {font-size:.65rem;color:#e5ce9e}
+.quick-wheel-option:is(.wheel-selected,:focus-visible,:hover) {
+ border-color:#f1c97c;outline:2px solid #f1c97c;outline-offset:1px;background:#31545d;
+}
+#quick-wheel-wiki {grid-area:1/2}
+#quick-wheel-chat {grid-area:2/1}
+#quick-wheel-close {grid-area:2/2;width:72%;min-height:2.8rem;border-radius:2rem}
+#quick-wheel-calculator {grid-area:2/3}
+#quick-wheel-admin {grid-area:3/2}
+.rpg-quick-wheel .quick-wheel-caption {min-height:1.5em;margin:.4rem .15rem .12rem}
+.rpg-quick-wheel .quick-wheel-hint {margin:0;font-size:.8rem;color:#dbcea9}
+@media(max-height:420px) {
+ .quick-wheel-ring {min-height:0;grid-template-rows:repeat(3,2.5rem)}
+ .quick-wheel-option {min-height:2.15rem}
+ .quick-wheel-option span {display:none}
+}

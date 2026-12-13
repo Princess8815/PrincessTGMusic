@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="styles/mobile.css">
   <link rel="stylesheet" href="styles/controller.css">
   <link rel="stylesheet" href="styles/rpg-wiki.css">
+  <link rel="stylesheet" href="styles/quick-wheel.css">
   <link rel="stylesheet" href="styles/monster-wiki-catalog.css">
   <link rel="stylesheet" href="styles/combat-wiki-calculator.css">
   <script type="module" src="script/home.js"></script>
@@ -85,7 +86,7 @@
       <section id="rpg-construction-remaining" aria-label="Remaining construction materials" hidden><strong></strong><progress max="100" value="0" aria-label="Construction progress"></progress><span>Materials still required</span><ul></ul><small></small></section>
       </div>
       <button type="button" id="mobile-menu-toggle" class="mobile-menu-toggle" aria-controls="rpg-game-actions" aria-expanded="false">Menu (Tab)</button>
-      <div id="rpg-game-actions" class="game-actions" hidden><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="open-achievements">Achievements</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="open-combat-settings">Combat Settings</button><button type="button" id="open-rpg-wiki">Game Wiki</button><button type="button" id="game-options">Options</button><button type="button" id="rpg-game-recorder">Game Recorder</button><button type="button" id="rpg-dev-stats-open" hidden>Game Dev Stats</button><button type="button" data-rpg-feedback>Feedback</button><button type="button" id="rpg-recover">Recover (U)</button><button type="button" id="rpg-teleport-home">Teleport Home</button><button type="button" id="rpg-fullscreen">Fullscreen (F10)</button><button type="button" id="exit-game">Main Menu</button><button type="button" id="rpg-resume-game">Resume Game</button></div>
+      <div id="rpg-game-actions" class="game-actions" hidden><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="open-achievements">Achievements</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="open-combat-settings">Combat Settings</button><button type="button" id="open-rpg-quick-wheel" aria-haspopup="dialog">Quick Wheel</button><button type="button" id="open-rpg-wiki" hidden>Game Wiki</button><button type="button" id="game-options">Options</button><button type="button" id="rpg-game-recorder">Game Recorder</button><button type="button" id="rpg-dev-stats-open" hidden>Game Dev Stats</button><button type="button" data-rpg-feedback>Feedback</button><button type="button" id="rpg-recover">Recover (U)</button><button type="button" id="rpg-teleport-home">Teleport Home</button><button type="button" id="rpg-fullscreen">Fullscreen (F10)</button><button type="button" id="exit-game">Main Menu</button><button type="button" id="rpg-resume-game">Resume Game</button></div>
     </header>
     <aside class="rpg-map-rail"><button id="rpg-minimap-button" type="button" aria-label="Open map"><canvas id="rpg-minimap" width="144" height="144" aria-label="Camera-relative minimap; yellow arrow points home"></canvas><span id="rpg-home-distance" hidden></span></button><div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div><section id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
 <h3>Dungeon loot</h3>
@@ -339,6 +340,12 @@
         <fieldset class="audio-settings"><legend>Combat mode and XP training</legend><label>Attack mode <select id="combat-mode"><option value="auto">Automatic</option><option value="hybrid">Manual start · automatic attacks</option><option value="manual">Manual (press interact per attack)</option></select></label><p id="player-combat-level">Combat level: 1</p><label class="setting">Show monster names and combat levels <input type="checkbox" id="monster-nameplates" checked></label><label>XP allocation <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Melee damage grants XP to the selected skill, plus Health XP. Bow attacks always train Ranged and Health; hold interact to draw and release to shoot.</p></fieldset>
     <button class="menu-button primary rpg-settings-done" type="button" data-close="combat-settings-dialog">Done</button>
   </dialog>
+<dialog id="rpg-quick-wheel" class="game-dialog rpg-quick-wheel" aria-labelledby="rpg-quick-wheel-title">
+  <h2 id="rpg-quick-wheel-title">Quick Wheel</h2>
+  <div class="quick-wheel-ring" role="group" aria-label="Shortcuts"></div>
+  <p class="quick-wheel-caption" aria-live="polite"></p>
+  <p class="quick-wheel-hint"></p>
+</dialog>
 <dialog id="rpg-wiki-dialog" class="game-dialog rpg-wiki-dialog" aria-labelledby="rpg-wiki-heading">
   <header class="inventory-header">
     <h2 id="rpg-wiki-heading">Game Wiki</h2>

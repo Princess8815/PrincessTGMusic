@@ -1,0 +1,74 @@
+import {watchStaffRole} from "../../script/staff-auth.js";
+
+import {wheelChoice} from "./quick-wheel-input.js";
+
+const sections=[
+ ["wiki","📖","Wiki","Monsters and what they drop."],
+ ["calculator","🧮","Combat Calc","Compare accuracy, damage and gear."],
+ ["chat","💬","Chat","Coming soon"],
+ ["admin","⚙","Admin","Manage item balance and requirements."],
+ ["close","×","Close","Return to the game."]
+];
+
+export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAdmin=async (g,options)=>(await import("./game-admin.js")).openGameAdmin(g,options)}={}){
+ const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
+ const ring=element.querySelector(".quick-wheel-ring"),caption=element.querySelector(".quick-wheel-caption"),hint=element.querySelector(".quick-wheel-hint");
+ const buttons=new Map();
+ let staff=false,lockedUp=false,choice="wiki",replacing=false;
+ function select(id,{focus=true}={}){
+  const button=buttons.get(id);if(!button||button.hidden)return;
+  choice=id;
+  for(const [key,option] of buttons)option.classList.toggle("wheel-selected",id===key);
+  caption.textContent=sections.find(([key])=>key===id)[3];
+  if(focus)button.focus({preventScroll:true});
+ }
+ function choose(id){
+  if(!element.open||id==="admin"&&!staff)return;
+  if(id==="chat"){select(id);caption.textContent="Chat is coming soon.";return;}
+  if(id==="close"){element.close();return;}
+  replacing=true;element.close();
+  if(id==="admin"){
+   void openAdmin(game,{openBestiary:()=>openWiki("wiki")}).catch(err=>{
+    console.warn("RPG management could not open:",err);
+    if(game.active&&!document.querySelector("dialog[open]"))game.notify("Could not open this menu. Try again.",true);
+   });
+  }else void openWiki(id);
+ }
+ for(const [id,icon,label,description] of sections){
+  const button=document.createElement("button");button.type="button";button.id="quick-wheel-"+id;
+  button.className="quick-wheel-option";button.dataset.wheelChoice=id;button.hidden=id==="admin";
+  if(id==="chat")button.setAttribute("aria-label","Chat, coming soon");
+  const picture=document.createElement("span");picture.setAttribute("aria-hidden","true");picture.textContent=icon;
+  const title=document.createElement("strong");title.textContent=label;button.append(picture,title);
+  if(id==="chat"){const status=document.createElement("small");status.textContent=description;button.append(status);}
+  button.onclick=()=>choose(id);button.onfocus=()=>select(id,{focus:false});ring.append(button);buttons.set(id,button);
+ }
+ watchRole(allowed=>{
+  staff=allowed===true;buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
+  if(!staff&&choice==="admin"&&element.open)select("wiki");
+ });
+ function open({held=false}={}){
+  if(!game.active||game.developer?.active||game.developer?.busy||game.paused()||element.open)return false;
+  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();lockedUp=held;
+  const labels=game.gamepad?.active&&game.gamepad.labels();
+  hint.textContent=labels?`D-pad or stick · ${labels.a} open · ${labels.b} back`:"Arrow keys or touch · Enter open · Esc back";
+  element.showModal();select("wiki");return true;
+ }
+ launcher.onclick=()=>open();
+ element.addEventListener("keydown",event=>{
+  const vectors={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+  if(!vectors[event.key])return;
+  event.preventDefault();select(wheelChoice(...vectors[event.key],staff));
+ });
+ element.addEventListener("close",()=>{
+  lockedUp=false;game.clearKeys();
+  if(!replacing&&game.active&&!document.querySelector("dialog[open]"))game.canvas.focus({preventScroll:true});
+  replacing=false;
+ });
+ return {element,open,controller({x,y,edge,upHeld}){
+  if(edge(1)||edge(9)){element.close();return;}
+  if(lockedUp){if(upHeld)return;lockedUp=false;}
+  const id=wheelChoice(x,y,staff);if(id&&choice!==id)select(id);
+  if(edge(0))choose(choice);
+ }};
+}

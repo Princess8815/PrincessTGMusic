@@ -51,11 +51,11 @@ export function installRpgWiki(game){
    if(live())editHost.textContent="Could not load this entry for editing. Return to the wiki and try again.";
   }
  }
- async function show(source){
+ async function show(source,initial="catalogue"){
   if(dialog.open||document.querySelector("dialog[open]"))return;
   const run=++visit;lastOpen=source;book?.destroy?.();book=null;math=null;world=null;
   game.clearKeys();if(game.active){game.mobile?.setMenu(false);game.desktopMouse?.release();}
-  renderView("catalogue");catalogue.textContent="Loading monster catalogue…";calculator.textContent="Loading combat formulas…";dialog.showModal();
+  renderView(initial==="calculator"?"calculator":"catalogue");catalogue.textContent="Loading monster catalogue…";calculator.textContent="Loading combat formulas…";dialog.showModal();
   try{
    const [sourceWorld,{mountMonsterWikiCatalog},{mountCombatWikiCalculator}]=await Promise.all([game.world??(pregame??=pregameCatalogue().catch(error=>{pregame=null;throw error;})),import("./monster-wiki-catalog.js"),import("./combat-wiki-calculator.js")]);
    if(run!==visit||!dialog.open)return;
@@ -79,6 +79,7 @@ export function installRpgWiki(game){
  for(const id of ["rpg-wiki-main-menu","open-rpg-wiki"])byId(id).onclick=e=>void show(e.currentTarget);
  dialog.addEventListener("close",()=>{
   visit++;editEpoch++;editHost.replaceChildren();game.clearKeys();
-  if(game.active)game.canvas.focus({preventScroll:true});else lastOpen?.focus({preventScroll:true});
+  if(game.active&&!document.querySelector("dialog[open]"))game.canvas.focus({preventScroll:true});else lastOpen?.focus({preventScroll:true});
  });
+ return {show};
 }
