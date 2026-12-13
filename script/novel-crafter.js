@@ -4,6 +4,7 @@ import {currentTier,upgradeDialog} from "./membership-ui.js";
 import {meetsTier} from "./membership-tiers.mjs";
 import {createNovelStore} from "./novel-store.mjs";
 import {makeDocx} from "./docs-word-export.js";
+import {readNovelDocx,splitWordChapters} from "./novel-docx-import.mjs";
 import {
  MAX_CHAPTERS,artTier,buildChapterRequest,chapterTitle,currentDraft,manuscriptModel,
  measuredLayout,newChapter,newProject,planChapter,projectScope,readGeneration,
@@ -18,12 +19,14 @@ const form={
  chapter:[...document.querySelectorAll("[data-chapter]")],
  layout:[...document.querySelectorAll("[data-layout]")]
 };
+const wordDialog=$("word-import-dialog");
 const app=$("novel-app"), option=(text,value)=>new Option(text,value);
 const fmt=n=>new Intl.NumberFormat().format(n);
 const setStatus=text=>{$("novel-status").textContent=text;};
 let owner=null,membership=null,project=null,books=[],selected=0,generation=0;
 let accountControllers=new Set(),thumbs=[],saveTimer=null,storageQueue=Promise.resolve(),opening=false;
 let estimate=null,imageQuote=null,quoting=false,artBusy=false,exporting=false,running=false,stop=null,draftReview=false;
+let wordPreview=null,wordBlocks=null,wordEpoch=0,wordBusy=false,wordSaving=false;
 
 const here=(ctx,p)=>!!ctx&&owner===ctx&&auth.currentUser?.uid===ctx.uid&&(!p||project===p);
 const chapter=()=>project?.chapters[selected];
@@ -89,7 +92,7 @@ function syncControls(){
  if(!project)return;
  const locked=running||!!project.job||quoting||opening||artBusy||exporting;
  document.querySelectorAll("[data-project],[data-chapter],[data-layout]").forEach(e=>{e.disabled=locked;});
- for(const id of ["new-project","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","accept-draft","discard-draft","restore-draft","candidate"])
+ for(const id of ["new-project","import-word","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","accept-draft","discard-draft","restore-draft","candidate"])
   $(id).disabled=locked;
  for(const id of ["art-role","art-quality","art-prompt","image-quote","art-file","image-send"])$(id).disabled=locked||artBusy;
  $("move-up").disabled=locked||selected===0;
@@ -196,6 +199,7 @@ async function balance(ctx){
 }
 
 function clearWorkspace(){
+ closeWordPreview();
  $("novel-auth").hidden=false;app.hidden=true;
  for(const group of Object.values(form))group.forEach(el=>fill(el,""));
  $("candidate").value="";$("chapters").replaceChildren();$("projects").replaceChildren();$("art-prompt").value="";$("art-file").value="";
@@ -266,6 +270,102 @@ $("new-project").onclick=guard(async()=>{
   if(!here(ctx,current))return;project=next;selected=0;draftReview=false;
   setStatus("New novel created.");
  }finally{if(here(ctx)){opening=false;render();invalidate();}}
+});
+function wordStatus(message){$("word-import-status").textContent=message;}
+function resetWordPreview(){
+ wordEpoch++;wordPreview=wordBlocks=null;wordBusy=wordSaving=false;
+ for(const id of ["word-import-file","word-import-marker","word-import-book-title","word-import-chapter-title","word-import-story","word-import-chapter-notes"])$(id).value="";
+ $("word-import-chapter").replaceChildren();$("word-import-review").hidden=true;
+ for(const id of ["word-import-headings","word-import-notes","word-import-split"]){$(id).checked=true;$(id).disabled=false;}
+ $("word-import-file").disabled=$("word-import-marker").disabled=false;
+ $("word-import-parse").disabled=$("word-import-close").disabled=false;$("word-import-confirm").disabled=true;wordStatus("");
+}
+function closeWordPreview(){
+ if(wordDialog.open)wordDialog.close();
+ resetWordPreview();
+}
+$("import-word").onclick=guard(()=>{
+ requireWorkspace();resetWordPreview();wordDialog.showModal();$("word-import-file").focus();
+});
+$("word-import-close").onclick=()=>{if(!wordSaving)closeWordPreview();};
+wordDialog.addEventListener("cancel",e=>{if(wordSaving)e.preventDefault();else resetWordPreview();});
+function wordChapter(){
+ return wordPreview?.chapters[Number($("word-import-chapter").value)];
+}
+function wordCounts(){
+ const c=wordChapter();if(!c)return;
+ $("word-import-counts").textContent=fmt(wordCount(c.body))+" story words · "+fmt(wordCount(c.notes))+" note words";
+}
+function showWordChapter(){
+ const c=wordChapter();if(!c)return;
+ $("word-import-chapter-title").value=c.title;$("word-import-story").value=c.body;$("word-import-chapter-notes").value=c.notes;
+ wordCounts();
+}
+$("word-import-chapter").onchange=showWordChapter;
+for(const [id,key] of [["word-import-chapter-title","title"],["word-import-story","body"],["word-import-chapter-notes","notes"]]){
+ $(id).oninput=()=>{
+  const c=wordChapter();if(!c)return;c[key]=$(id).value;
+  if(key==="title")$("word-import-chapter").selectedOptions[0].textContent=c.title||"Untitled chapter";
+  wordCounts();
+ };
+}
+$("word-import-file").onchange=()=>{
+ wordEpoch++;wordBlocks=wordPreview=null;wordBusy=false;
+ $("word-import-review").hidden=true;$("word-import-confirm").disabled=true;$("word-import-parse").disabled=false;wordStatus("");
+};
+for(const id of ["word-import-marker","word-import-headings","word-import-notes","word-import-split"])$(id).oninput=()=>{
+ if(wordPreview){$("word-import-confirm").disabled=true;wordStatus("Settings changed. Preview again to apply the new split.");}
+ const split=$("word-import-split").checked;$("word-import-marker").disabled=$("word-import-headings").disabled=!split;
+};
+function wordCurrent(ctx,p,token){return here(ctx,p)&&wordDialog.open&&wordEpoch===token;}
+$("word-import-parse").onclick=guard(async()=>{
+ const [ctx,p]=requireWorkspace(),f=$("word-import-file").files[0];
+ if(!f){wordStatus("Choose a Word .docx file first.");return;}
+ if(wordBusy)return;
+ const token=++wordEpoch;wordBusy=true;
+ $("word-import-parse").disabled=$("word-import-confirm").disabled=true;$("word-import-review").hidden=true;
+ wordStatus("Reading the Word file locally…");
+ try{
+  const blocks=wordBlocks??await readNovelDocx(f);
+  if(!wordCurrent(ctx,p,token))return;
+  wordBlocks=blocks;
+  const chapters=splitWordChapters(blocks,{custom:$("word-import-marker").value,wordHeadings:$("word-import-headings").checked,separateNotes:$("word-import-notes").checked,split:$("word-import-split").checked});
+  if(!chapters.length)throw Error("No chapter text or notes were found in this Word file.");
+  if(chapters.length>MAX_CHAPTERS)throw Error("Found "+chapters.length+" sections. Turn off Word headings or chapter splitting to stay within the "+MAX_CHAPTERS+"-chapter limit.");
+  wordPreview={chapters};
+  $("word-import-book-title").value=f.name.replace(/\.docx$/i,"").slice(0,120);
+  $("word-import-chapter").replaceChildren(...chapters.map((c,i)=>option(c.title,i)));
+  $("word-import-review").hidden=false;$("word-import-confirm").disabled=false;showWordChapter();
+  const withNotes=chapters.filter(x=>x.notes).length;
+  wordStatus(chapters.length+" "+(chapters.length===1?"section":"sections")+" found"+(withNotes?" · "+withNotes+" with notes":"")+". Review them before importing.");
+ }catch(e){if(wordCurrent(ctx,p,token))wordStatus(e.message||"The Word document could not be read.");}
+ finally{if(wordCurrent(ctx,p,token)){wordBusy=false;$("word-import-parse").disabled=false;}}
+});
+$("word-import-confirm").onclick=guard(async()=>{
+ const [ctx,current]=requireWorkspace();
+ if(!wordPreview||wordBusy||$("word-import-confirm").disabled)return;
+ const imported=newProject(),title=$("word-import-book-title").value.trim();
+ imported.title=title||"Imported Word manuscript";
+ imported.chapters=wordPreview.chapters.map(c=>({...newChapter(),title:c.title.trim(),body:c.body,notes:c.notes}));
+ const token=wordEpoch;wordBusy=wordSaving=true;opening=true;clearTimeout(saveTimer);syncControls();
+ for(const id of ["word-import-parse","word-import-confirm","word-import-close","word-import-file","word-import-marker","word-import-headings","word-import-notes","word-import-split"])$(id).disabled=true;
+ wordStatus("Saving the new novel in this browser…");
+ try{
+  await persist(ctx,current);
+  if(!wordCurrent(ctx,current,token))return;
+  await persist(ctx,imported);
+  if(!here(ctx,current))return;
+  project=imported;selected=0;draftReview=false;closeWordPreview();
+  setStatus("Imported "+imported.chapters.length+" "+(imported.chapters.length===1?"section":"sections")+" from Word. Chapter notes are separate and the original file is unchanged.");
+ }catch(e){if(wordCurrent(ctx,current,token))wordStatus(e.message||"Local storage could not save the novel.");}
+ finally{if(here(ctx)){
+  opening=false;render();invalidate();
+  if(wordCurrent(ctx,current,token)){
+   wordBusy=wordSaving=false;$("word-import-close").disabled=$("word-import-parse").disabled=$("word-import-confirm").disabled=false;$("word-import-file").disabled=false;
+   $("word-import-split").disabled=$("word-import-notes").disabled=false;
+   $("word-import-marker").disabled=$("word-import-headings").disabled=!$("word-import-split").checked;
+  }
+ }}
 });
 $("delete-project").onclick=guard(async()=>{
  const [ctx,current]=requireWorkspace();if(!confirm("Permanently delete this novel from this browser? Download a backup first if you need it."))return;

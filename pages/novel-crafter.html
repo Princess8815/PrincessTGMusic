@@ -19,7 +19,7 @@
  <div id="novel-app" hidden>
   <div class="project-strip card">
    <label>Local projects <select id="projects"></select></label>
-   <button type="button" id="new-project">New novel</button><button type="button" id="save-project">Save now</button><button type="button" class="quiet" id="delete-project">Delete novel</button>
+   <button type="button" id="new-project">New novel</button><button type="button" id="import-word">Import Word (.docx)</button><button type="button" id="save-project">Save now</button><button type="button" class="quiet" id="delete-project">Delete novel</button>
    <p class="privacy">Projects and generated results are stored in this browser, under your signed-in account. Generation sends the prompt and selected manuscript context to OpenAI for processing. Downloads are the only copy outside this browser that Novel Crafter creates.</p>
   </div>
   <p class="notice" id="novel-status" role="status" aria-live="polite">Ready.</p>
@@ -51,6 +51,10 @@
     <label>Chapter-specific instructions <textarea data-chapter="instructions" rows="2" maxlength="1800"></textarea></label>
     <label>Draft (editable) <textarea class="manuscript" data-chapter="body" rows="14" spellcheck="true" maxlength="300000"></textarea></label>
     <p id="chapter-words" aria-live="polite"></p>
+    <label>Chapter notes (not part of the manuscript)
+     <textarea data-chapter="notes" rows="4" placeholder="Planning, comments, or reminders"></textarea>
+    </label>
+    <p class="privacy">Notes do not count as story words or appear in exports. Generation can use the beginning of your notes as context.</p>
     <button type="button" class="quiet" id="restore-draft" hidden>Restore previous chapter version</button>
     <label>Continuity notes for later chapters <textarea data-chapter="continuity" rows="3" maxlength="1400" placeholder="Key events, what characters know, unresolved threads, and changes in relationships"></textarea></label>
     <details id="draft-review" hidden>
@@ -104,9 +108,40 @@
    </section>
   </div>
  </div>
+ <dialog id="word-import-dialog" class="card" aria-labelledby="word-import-title">
+  <h2 id="word-import-title">Import a Word manuscript</h2>
+  <p>Choose a .docx file to create a separate local novel. This imports paragraph text and Word comments, not images or Word styling. The file stays in your browser.</p>
+  <label>Word manuscript <input type="file" id="word-import-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+  <div class="checks">
+   <label><input type="checkbox" id="word-import-split" checked> Split into chapters</label>
+   <label><input type="checkbox" id="word-import-headings" checked> Use Word Heading 1 and Chapter Title styles</label>
+   <label><input type="checkbox" id="word-import-notes" checked> Separate clearly labeled notes</label>
+  </div>
+  <label>Additional chapter marker (optional)
+   <input id="word-import-marker" maxlength="60" placeholder="Example: Scene or ***">
+  </label>
+  <p class="privacy">Recognizes headings such as “Chapter 2”, “Chapter Three: The lake”, and “Prologue”. For a custom marker, put it on its own line or write “Scene 3” or “Scene: Arrival”. “Notes:” starts notes; “Story:” switches back to manuscript text.</p>
+  <button type="button" id="word-import-parse">Preview chapters</button>
+  <p id="word-import-status" role="status" aria-live="polite"></p>
+  <section id="word-import-review" hidden aria-label="Review imported manuscript">
+   <div class="fields duo">
+    <label>New novel title <input id="word-import-book-title" maxlength="120"></label>
+    <label>Review chapter <select id="word-import-chapter"></select></label>
+   </div>
+   <label>Chapter title <input id="word-import-chapter-title" maxlength="120"></label>
+   <label>Story text (included in the manuscript) <textarea id="word-import-story" class="manuscript" rows="8"></textarea></label>
+   <label>Notes and comments (not included in the manuscript) <textarea id="word-import-chapter-notes" rows="4"></textarea></label>
+   <p id="word-import-counts" class="privacy"></p>
+  </section>
+  <div class="chapter-nav">
+   <button type="button" id="word-import-confirm" disabled>Import as new novel</button>
+   <button type="button" id="word-import-close" class="quiet">Cancel</button>
+  </div>
+ </dialog>
  <details class="card guide" id="guide"><summary>Novel Crafter user guide</summary>
   <ol>
    <li><strong>Start with a plan.</strong> Sign in and choose <em>New novel</em>. Fill in the story, characters and world. Add chapters and set your word range for each one.</li>
+   <li><strong>Bring in a Word draft.</strong> Use <em>Import Word</em> and review the chapter split, story text, and notes before creating a new novel. Word comments and explicitly labeled notes are kept separate from the manuscript. If the document uses different labels, review and move text between the two boxes in the preview.</li>
    <li><strong>Keep or rework your words.</strong> Paste partial prose and select Preserve, Expand or Rewrite. Preserve keeps the exact draft and adds only new prose. To regenerate a full chapter, choose Expand or Rewrite first.</li>
    <li><strong>Approve a credit estimate.</strong> Use the current chapter or whole-book estimate. A changing outline or later continuity details may affect the bill. The queue pauses rather than spending beyond the approved limit. Whole-book mode leaves chapters that already meet their minimum alone.</li>
    <li><strong>Steer the draft.</strong> Review chapter word counts and accuracy. Editable continuity notes carry events and character changes into later chapters. Drafts outside the requested length stay unaccepted for review. Pause finishes the current section; Cancel keeps returned text for review but stops future requests. A started provider call can use credits.</li>

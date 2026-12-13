@@ -9,7 +9,7 @@ export const wordCount=(value)=>(String(value??"").match(/[\p{L}\p{N}]+(?:[’'\
 const clean=(v,n)=>typeof v==="string"?v.slice(0,n):"";
 export const validWords=(a,b)=>Number.isInteger(a)&&Number.isInteger(b)&&a>=25&&a<=b&&b<=MAX_WORDS;
 export function newChapter(id=crypto.randomUUID()){
- return {id,title:"",outline:"",instructions:"",min:900,max:1400,mode:"preserve",body:"",continuity:"",draft:"",draftNotes:"",imageId:""};
+ return {id,title:"",outline:"",instructions:"",min:900,max:1400,mode:"preserve",body:"",notes:"",continuity:"",draft:"",draftNotes:"",imageId:""};
 }
 export function newProject(id=crypto.randomUUID()){
  return {id,title:"",author:"",genre:"",style:"",outline:"",world:"",characters:"",arc:"",instructions:"",dedication:"",bio:"",chapters:[newChapter()],layout:{paper:"trade",width:6,height:9,top:.7,right:.65,bottom:.7,left:.75,font:"Georgia",size:11,numbers:true,titlePage:true,toc:false,chapterBreaks:true},assets:[],coverId:"",job:null,updated:Date.now()};
@@ -55,7 +55,7 @@ export function buildChapterRequest(project,task){
   ["Story outline",clean(project.outline,1800)],["World / scenery",clean(project.world,1300)],
   ["Characters, personalities and relationships",clean(project.characters,2000)],["Character arcs",clean(project.arc,1400)],
   ["Standing author instructions",clean(project.instructions,1100)],["Chapter outline",clean(chapter.outline,2000)],
-  ["Chapter instructions",clean(chapter.instructions,1100)],["Continuity from earlier chapters",recent],
+  ["Chapter instructions",clean(chapter.instructions,1100)],["Author notes (context only, not manuscript prose)",clean(chapter.notes,1600)],["Continuity from earlier chapters",recent],
   ["Previous chapter ending",clean(previous?.body?.slice(-950),950)],
   ["Continuity from sections already written",task.notes.join("\n").slice(-600)],
   ["Current chapter ending; continue without repeating",draft.slice(-2100)],
