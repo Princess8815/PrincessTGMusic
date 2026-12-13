@@ -1,3 +1,4 @@
+import {MOONLIGHT_PLUSH_CONTOURS} from "./moonlight-plush-contours.js";
 import {gearPalette,armorModel} from "./world-art-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
 export const ROTATING_TOOLS=["sword","hoe","watering_can"];
@@ -96,6 +97,15 @@ export function heldModel(add,item,dynamicBow=false){
  if(type==="token"){p("rock",0x8c6eae,0,.12,0,.18,.24,.10);p("ball",0xf2ca67,0,.14,.058,.09,.09,.03,0,0,"metal");return type;}
  if(type==="sprinkler"){p("cylinder",metal,0,.04,0,.17,.08,.17,0,0,"metal");p("cylinder",metal,0,.14,0,.035,.18,.035,0,0,"metal");p("box",edge,0,.23,0,.20,.03,.04,0,0,"metal");return type;}
  if(type==="armor"){const slot=item.equipmentSlot??(/helmet/.test(id)?"head":/chest/.test(id)?"chest":/leggings/.test(id)?"legs":/boots/.test(id)?"boots":/gloves/.test(id)?"gloves":"offhand");const base={head:.92,chest:.43,legs:.21,boots:.11,gloves:.29,offhand:.35}[slot]??.35;armorModel((k,c,x,y,z,w,h,d,ry,rz,part,finish)=>p(k,c,(x+(slot==="offhand"?.42:0))*.4,.10+(y-base)*.4,z*.4,w*.4,h*.4,d*.4,ry,rz,finish),{[slot]:item});return type;}
+ if(item?.moonlightPlush){
+  // Lightweight fallback for mesh-only consumers. The live view uses the
+  // textured plush mesh from the same atlas as the inventory and cabinet.
+  const {row,col}=item.moonlightPlush,[bottom,color,contours]=MOONLIGHT_PLUSH_CONTOURS[row*10+col];
+  const points=contours.flat(),width=(Math.max(...points.map(p=>p[0]))-Math.min(...points.map(p=>p[0])))/96*.27;
+  const height=(bottom-Math.min(...points.map(p=>p[1])))/96*.27;
+  p("ball",color,0,height*.49,0,width,height,.072+variation*.015,0,0,"cloth");
+  return type;
+ }
  if(type==="furniture"){const rows=[];const bench=/garden bench/i.test(item.name??"");furnitureModel((...a)=>rows.push(a),item.name??id,0,0,0,bench?1.65:1,1);const top=Math.max(...rows.map(r=>r[3]+r[6]/2),1),factor=.22/Math.max(top,1);for(const [k,c,x,y,z,w,h,d,ry,rz,rx] of rows){const mesh=p(k,c,x*factor,y*factor,z*factor,w*factor,h*factor,d*factor,ry,rz);if(mesh?.rotation)mesh.rotation.x=rx??0;}return type;}
  if(type==="crop"){
   const green=0x568b43,leaf=tint(green,Math.round(variation*34)-17),s=.92+variation*.16,fruit=/purple|black|concord/.test(id)?0x86538c:/white|snow/.test(id)?0xe8e4cb:/yellow|golden|lemon/.test(id)?0xe4bc55:/green|honeydew/.test(id)?0x90b858:0xd47a4b;

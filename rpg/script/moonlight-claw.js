@@ -1,4 +1,4 @@
-import {MOONLIGHT_ATLAS,MOONLIGHT_PRIZES,MOONLIGHT_SETS} from "./moonlight-claw-catalog.js";
+import {MOONLIGHT_PRIZES,MOONLIGHT_SETS,moonlightArtIcon,moonlightItemId} from "./moonlight-claw-catalog.js";
 export const MOONLIGHT_CLAW="moonlight-claw";
 export const MOONLIGHT_LABEL="Moonlight Claw Machine";
 const limit=(n,a,b)=>Math.min(b,Math.max(a,n));
@@ -53,10 +53,38 @@ export function moonlightCollection(g){
  if(!record.prizes||typeof record.prizes!=="object"||Array.isArray(record.prizes))record.prizes={};
  return record.prizes;
 }
+const prizeCount=value=>Number.isSafeInteger(value)&&value>0?Math.min(9999,value):0;
+function moonlightDelivery(g){
+ const prizes=moonlightCollection(g),save=g.featureState.moonlightClaw;
+ if(!save.delivered||typeof save.delivered!=="object"||Array.isArray(save.delivered))save.delivered={};
+ return {prizes,delivered:save.delivered};
+}
+export function pendingMoonlightPrizes(g){
+ const {prizes,delivered}=moonlightDelivery(g);
+ return MOONLIGHT_PRIZES.reduce((n,p)=>n+Math.max(0,prizeCount(prizes[p.id])-prizeCount(delivered[p.id])),0);
+}
+// Count delivery separately from lifetime catches. Banking, placement and
+// picking a plush back up must never make its original catch claimable again.
+export function claimMoonlightPrizes(g,onlyId=null){
+ const inv=g.inventory;
+ if(!inv||inv.isBusy?.())return 0;
+ const {prizes,delivered}=moonlightDelivery(g);
+ let moved=0;
+ const wanted=onlyId?[INDEX.get(onlyId)].filter(Boolean):MOONLIGHT_PRIZES;
+ for(const p of wanted){
+  const prior=prizeCount(delivered[p.id]),pending=prizeCount(prizes[p.id])-prior;
+  if(pending<=0)continue;
+  const id=moonlightItemId(p.id),take=Math.min(pending,inv.capacityFor(id));
+  if(take>0&&inv.add(id,take,false)){delivered[p.id]=prior+take;moved+=take;}
+ }
+ if(moved)inv.render?.();
+ return moved;
+}
 export function recordMoonlightPrize(g,prize){
  if(!prize||!INDEX.has(prize.id))return false;
  const collection=moonlightCollection(g),old=collection[prize.id];
- collection[prize.id]=limit((Number.isSafeInteger(old)&&old>0?old:0)+1,1,9999);
+ collection[prize.id]=Math.min(9999,prizeCount(old)+1);
+ claimMoonlightPrizes(g,prize.id);
  return true;
 }
 const node=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
@@ -64,6 +92,12 @@ export function openMoonlightAlbum(g,returnTo){
  const box=node("dialog");box.style.cssText="width:min(660px,90vw);max-height:80vh;overflow:auto;color:#fff4f9;background:#261d3c;border:2px solid #ba86cf;border-radius:15px;padding:18px";
  const owned=moonlightCollection(g),isOwned=id=>Object.hasOwn(owned,id)&&Number.isSafeInteger(owned[id])&&owned[id]>0,known=MOONLIGHT_PRIZES.filter(p=>isOwned(p.id)).length;
  box.append(node("h2","Moonlight Plush Collection"),node("p",known+" / "+MOONLIGHT_PRIZES.length+" discovered · Original plush art and collections by Moonlight Media"));
+ const delivery=node("p");delivery.setAttribute("aria-live","polite");
+ const claim=node("button","Claim waiting plushies");
+ claim.type="button";claim.style.marginBottom=".75rem";
+ const refresh=()=>{const pending=pendingMoonlightPrizes(g);claim.hidden=!pending;delivery.textContent=pending?pending+" plushies waiting for inventory space.":"Won plushies go to inventory. Place them like furniture in your house or on owned farm ground.";};
+ claim.onclick=()=>{const n=claimMoonlightPrizes(g);if(n)void g.saves?.save();refresh();if(!n)delivery.textContent+=" Free an inventory slot, then try again.";};
+ box.append(delivery,claim);refresh();
  for(const group of MOONLIGHT_SETS){
   const prizes=MOONLIGHT_PRIZES.filter(p=>p.collection===group.name),wrap=node("details");wrap.open=true;
   wrap.append(node("summary",group.icon+" "+group.name+" · "+prizes.filter(p=>isOwned(p.id)).length+"/10"));
@@ -71,7 +105,7 @@ export function openMoonlightAlbum(g,returnTo){
   for(const p of prizes){
    const tile=node("div");tile.style.cssText="background:#39274d;padding:5px;text-align:center;border-radius:8px;font-size:.79rem";
    if(isOwned(p.id)){
-    const art=node("div");art.setAttribute("aria-hidden","true");art.style.cssText="width:56px;height:56px;margin:auto;background-image:url("+MOONLIGHT_ATLAS+");background-size:1000% 600%;background-position:"+p.col/9*100+"% "+p.row/5*100+"%";
+    const art=moonlightArtIcon(p,"56px");art.style.margin="auto";
     tile.append(art,node("div",p.name+" ×"+owned[p.id]),node("small",p.rarity));
    }else{tile.append(node("div","✧"),node("small","Not yet caught"));}
    grid.append(tile);
@@ -149,7 +183,7 @@ export function openMoonlightClaw(g,station){
    move(limit(dx,-1,1),limit(dz,-1,1),dt);
    const outcome=tickClawDrop(play.state,dt);
    if(outcome){
-    if(recordMoonlightPrize(g,outcome.prize)){info.textContent="Caught: "+outcome.prize.name+" · "+outcome.prize.collection;g.audio?.playEffect("arcade-score");void g.saves?.save();}
+    if(recordMoonlightPrize(g,outcome.prize)){const p=outcome.prize,{prizes,delivered}=moonlightDelivery(g),waiting=prizeCount(delivered[p.id])<prizeCount(prizes[p.id]);info.textContent="Caught: "+p.name+" · "+p.collection+(waiting?" · Inventory full? Claim it in Collection.":" · Added to inventory.");g.audio?.playEffect("arcade-score");void g.saves?.save();}
     else {info.textContent=outcome.slipped?"The plush slipped out. Aim closer to the center for a better grip.":"Empty claw. Try lining it up directly over a plush.";g.audio?.playEffect("arcade-end");}
     album.disabled=false;remix.hidden=false;
    }

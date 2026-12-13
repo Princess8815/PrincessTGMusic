@@ -1,3 +1,4 @@
+import {MOONLIGHT_PLUSH_CONTOURS} from "./moonlight-plush-contours.js";
 import {MOONLIGHT_ATLAS,MOONLIGHT_PRIZES} from "./moonlight-claw-catalog.js";
 import {MOONLIGHT_CLAW,MOONLIGHT_LABEL,CLAW_CHUTE,clawPose,createClawRound} from "./moonlight-claw.js";
 
@@ -14,6 +15,49 @@ function sharedArt(w,index){
   w.geo[k]=g;
  }
  return [w.geo[k],w.materials.get(key)];
+}
+const PLUSH_SIZE=.54,PLUSH_DEPTH=.125;
+export function plushSideMeshData(index){
+ const [bottom,color,contours]=MOONLIGHT_PLUSH_CONTOURS[index];
+ const coords=[],point=([x,y],depth)=>[(x/96-.5)*PLUSH_SIZE,(bottom-y)/96*PLUSH_SIZE,depth];
+ for(const ring of contours)for(let i=0;i<ring.length;i++){
+  const j=(i+1)%ring.length,a=point(ring[i],PLUSH_DEPTH/2),b=point(ring[j],PLUSH_DEPTH/2);
+  const aa=point(ring[i],-PLUSH_DEPTH/2),bb=point(ring[j],-PLUSH_DEPTH/2);
+  coords.push(...a,...b,...aa,...aa,...b,...bb);
+ }
+ return {coords,color,centerY:(bottom/96-.5)*PLUSH_SIZE};
+}
+export function addMoonlightFurniture(view,root,prize,x,y,z,rotation=0,preview=null){
+ const T=view.T,index=prize.row*10+prize.col,key="moonlight-plush-side:"+index;
+ const [sprite,art]=sharedArt(view,index),[bottom,color]=MOONLIGHT_PLUSH_CONTOURS[index];
+ if(!view.geo[key]){
+  const {coords}=plushSideMeshData(index),body=new T.BufferGeometry();
+  body.setAttribute("position",new T.Float32BufferAttribute(coords,3));body.computeVertexNormals();
+  view.geo[key]=body;
+ }
+ if(!view.materials.has(key))view.materials.set(key,new T.MeshStandardMaterial({color,roughness:.96,side:T.DoubleSide}));
+ const group=new T.Group();group.name="Moonlight Plush: "+prize.name;
+ group.position.set(x,y+.012,z);group.rotation.y=-rotation*Math.PI/2;root.add(group);
+ const material=(base,k)=>{
+  if(preview===null)return base;
+  const cache="moonlight-plush-preview:"+k+":"+preview;
+  if(!view.previewMaterials.has(cache)){
+   const mat=base.clone();mat.transparent=true;mat.opacity=.56;mat.depthWrite=false;
+   mat.color.lerp(new T.Color(preview?0x8bffb0:0xff7575),.22);
+   view.previewMaterials.set(cache,mat);
+  }
+  return view.previewMaterials.get(cache);
+ };
+ const sides=new T.Mesh(view.geo[key],material(view.materials.get(key),key));sides.castShadow=preview===null;sides.receiveShadow=preview===null;group.add(sides);
+ const atlasMat=material(art,"atlas");
+ for(const side of [1,-1]){
+  const face=new T.Mesh(sprite,atlasMat);
+  face.scale.setScalar(PLUSH_SIZE/.253);
+  face.position.set(0,(bottom/96-.5)*PLUSH_SIZE,side*(PLUSH_DEPTH/2+.001));
+  if(side<0)face.rotation.y=Math.PI;
+  group.add(face);
+ }
+ return group;
 }
 export function buildMoonlightCabinet(view,w,station,x,y,z){
  const T=view.T,root=new T.Group();root.position.set(x,y,z);view.doorRoot.add(root);

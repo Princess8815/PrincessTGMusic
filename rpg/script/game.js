@@ -1,3 +1,4 @@
+import {claimMoonlightPrizes} from "./moonlight-claw.js";
 import {isWeaponSheathed} from "./archery.js";
 import {tickLightNpc} from "./light-chase.js";
 import {tickPusherWorld} from "./coin-pusher.js";
@@ -247,7 +248,7 @@ export class VillageGame {
       }
       if(!this.active) return;
       this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
-      this.saveOptions.hidden=false;this.saves.start();this.adminTest.refresh();void this.adminTest.checkAccess();
+      this.saveOptions.hidden=false;this.saves.start();if(claimMoonlightPrizes(this))void this.saves.save();this.adminTest.refresh();void this.adminTest.checkAccess();
       this.loading.hidden=true;this.canvas.focus();if(!this.player.character.name)this.wardrobe.open(true);
       this.notify(this.player.mapId==="outside"?"North: your farm. South: shops. West: mines.":"Interact at the doorway to leave "+this.scene.name+".");
       this.lastTime=performance.now();

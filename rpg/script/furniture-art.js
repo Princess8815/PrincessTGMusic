@@ -1,7 +1,9 @@
+import {drawMoonlightArt} from "./moonlight-claw-catalog.js";
 // Hand-drawn canvas furniture, shared by the shop, editor and actual game.
 export function drawFurniture(c,d,x,y,t,rotation=0){
  const w=d.w*t,h=d.h*t,odd=rotation%2===1;
  c.save();c.translate(x+(odd?h:w)/2,y+(odd?w:h)/2);c.rotate(rotation*Math.PI/2);c.translate(-w/2,-h/2);c.scale(w/100,h/100);
+ if(d.moonlightPlush&&drawMoonlightArt(c,d.moonlightPlush,7,3,86)){c.restore();return;}
  const n=d.name.toLowerCase(),wood=n.includes("pine")?"#d4ae77":"#a66e42",dark="#62432f",light="#e4b985";
  const box=(x,y,w,h,r,fill,stroke=null)=>{c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=1.8;c.stroke();}};
  const oval=(x,y,rx,ry,fill)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();};
