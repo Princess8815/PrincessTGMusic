@@ -62,3 +62,19 @@ const realtimeExport=guard(async()=>{if(recording||!length())throw Error("No tim
 $("export").onclick=guard(async()=>{if(recording||!length())throw Error("No timeline or export already running");if(!globalThis.VideoEncoder||!globalThis.AudioEncoder){if(confirm("Offline encoding unavailable. Use real-time export?"))await realtimeExport();return}pause();const saved=t,q=$("quality").value;ctx.canvas.width=q==="Low"?1280:1920;ctx.canvas.height=q==="Low"?720:1080;stopRequested=false;recording={offline:true};try{const {exportOffline}=await import("./video-export.mjs");const blob=await exportOffline({canvas:ctx.canvas,clips,assets,duration:length(),bitrate:q==="Low"?2500000:q==="Medium"?6000000:12000000,drawAt:async time=>{t=time;for(const c of active(clips,t,"Video")){const a=assets.find(x=>x.id===c.asset);if(a?.kind==="video"){const target=Math.min(a.duration-.001,Math.max(0,t-c.start+c.offset));if(Math.abs(a.el.currentTime-target)>.001){await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{a.el.removeEventListener("seeked",done);reject(Error("Video seek timed out"))},10000);function done(){clearTimeout(timer);resolve()}a.el.addEventListener("seeked",done,{once:true});a.el.currentTime=target})}}}draw()},cancelled:()=>stopRequested,progress:status});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=exportFilename("mp4");link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);status("Offline MP4 export complete")}finally{recording=null;t=saved;draw()}});
 $("stop").onclick=()=>{stopRequested=true;pause()};
 watchStaffRole(async ok=>{allowed=ok===true;$("studio").hidden=!allowed;status(allowed?"Ready":"Coming Soon");if(!allowed){pause();return}try{brand=await read("brand")||{};showBrand();songs=await loadAllSongs("../audioPlayer/audio/song-details.json");listSongs();renderGallery();queueRender();render()}catch(e){status(e.message)}});
+
+$("creative-image-generate").onclick=guard(async()=>{
+ const user=auth.currentUser;if(!user)throw Error("Sign in required");
+ const prompt=$("creative-image-prompt").value.trim(),quality=$("creative-image-quality").value;
+ if(!prompt)throw Error("Enter an image prompt");
+ const button=$("creative-image-generate");if(button.disabled)return;button.disabled=true;
+ try{
+ const endpoint="https://princesstg-ai.transgirl1991.workers.dev/creative/",headers={Authorization:"Bearer "+await user.getIdToken(),"Content-Type":"application/json"};
+ const q=await fetch(endpoint+"image-prices",{headers});const quote=await q.json();if(!q.ok)throw Error(quote.error||"Pricing unavailable");
+ if(!confirm("Generate one image for "+quote.prices[quality]+" Creative Credits?"))return;
+ const r=await fetch(endpoint+"images",{method:"POST",headers,body:JSON.stringify({prompt,quality})});
+ if(!r.ok)throw Error((await r.json()).error||"Image failed");
+ if(auth.currentUser?.uid!==user.uid)return;
+ const blob=await r.blob();await add(blob,"Generated image "+new Date().toLocaleTimeString(),"image/png");renderAssets();render();status("Image added locally. Save project to keep it.");
+ }finally{button.disabled=false}
+});

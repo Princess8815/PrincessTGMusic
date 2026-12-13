@@ -1,13 +1,16 @@
+import {publicImages} from "./public-images.mjs";
 import {staff} from "../voice-studio/worker.mjs";
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
 export default {async fetch(req,env){
 const origin=req.headers.get("Origin"),allowed=(env.ALLOWED_ORIGINS||"").split(",").includes(origin);
-const headers={"Access-Control-Allow-Origin":allowed?origin:"null","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Vary":"Origin","Cache-Control":"no-store"};
+const headers={"Access-Control-Allow-Origin":allowed?origin:"null","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Expose-Headers":"X-Creative-Credits","Vary":"Origin","Cache-Control":"no-store"};
 const json=(v,status=200)=>Response.json(v,{status,headers});
 try{
 if(origin&&!allowed)fail("Origin denied",403);
 if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
-const uid=await staff(req,env),path=new URL(req.url).pathname;
+const path=new URL(req.url).pathname;
+if(path.startsWith("/creative/"))return await publicImages(req,env,path,headers);
+const uid=await staff(req,env);
 if(req.method==="GET"&&path==="/health")return json({ready:!!env.OPENAI_API_KEY&&!!env.DB,model:env.IMAGE_MODEL});
 if(req.method!=="POST"||path!=="/images")fail("Not found",404);
 if(!env.OPENAI_API_KEY||!env.DB)fail("AI service not configured",503);

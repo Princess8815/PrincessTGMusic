@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {imageQuote,canGenerateImage} from "../script/creative-image-core.mjs";
+test("quality gates",()=>{assert.equal(canGenerateImage("bubbles","low"),false);assert.equal(canGenerateImage("flowey","low"),true);assert.equal(canGenerateImage("flowey","medium"),false);assert.equal(canGenerateImage("aqualily","high"),true);assert.equal(canGenerateImage("marina","high"),true)});
+test("prices round up and fail closed",()=>{assert.equal(imageQuote("low",{low:.01}),12);assert.throws(()=>imageQuote("low",{}));assert.throws(()=>imageQuote("other",{other:1}));});
