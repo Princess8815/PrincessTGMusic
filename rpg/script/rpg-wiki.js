@@ -64,9 +64,9 @@ export function installRpgWiki(game){
    for(const result of changes.values()){
     if(result.id){world.monsters[result.id]={...world.monsters[result.id],...result.stats};if(world.wikiMonsters?.[result.id])world.wikiMonsters[result.id]=world.monsters[result.id];}if(result.tableId)world.lootTables[result.tableId]=result.table;
    }
-   math=mountCombatWikiCalculator(calculator,game);
+   math=mountCombatWikiCalculator(calculator,game,world);
    book=mountMonsterWikiCatalog(catalogue,{world,player:game.player},{
-    canEdit:editAllowed,onEdit:edit,onSimulate(monster){renderView("calculator");math?.setTarget(monster,monster.name);calcTab.focus();}
+    canEdit:editAllowed,onEdit:edit,onSimulate(monster,id){renderView("calculator");math?.setTarget(monster,monster.name,id);calcTab.focus();}
    });
   }catch(error){
    console.warn("RPG wiki could not load:",error);

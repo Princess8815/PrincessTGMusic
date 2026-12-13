@@ -48,3 +48,17 @@
 .rpg-calc-pad-steps,.rpg-calc-pad-number .calc-pad-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
 .rpg-calc-pad-number .calc-pad-actions{margin-top:.75rem}
 .rpg-calc-pad-number button{min-height:44px}
+
+.calc-mode-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.calc-mode-tabs button{min-height:44px;border-width:1px}
+.calc-mode-tabs button[aria-pressed="true"]{background:#345764;border-color:#f1ce85;color:#fff5d9;font-weight:700}
+.calc-dealt,.calc-taken{display:grid;gap:.65rem;min-width:0}
+.calc-card,.combat-calc-fold{border:1px solid #547484;border-radius:.5rem;background:#172e39;padding:.6rem;min-width:0}
+.calc-card h4{margin:0 0 .4rem;font-size:1rem}
+.calc-card .combat-calc-fold{margin-top:.55rem}
+.calc-field-wide{grid-column:1/-1}
+.calc-result-note,.calc-taken #rpg-incoming-preset-info{font-size:.86rem;color:#c5dbe2}
+.combat-calc-fold summary{cursor:pointer;min-height:40px;box-sizing:border-box;padding:.4rem .12rem}
+.combat-calc-fold[open]>summary{margin-bottom:.25rem}
+.combat-calc .calc-taken .combat-calc-field{margin:0}
+.combat-calc input[type=checkbox]{width:auto}

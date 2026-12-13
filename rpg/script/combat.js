@@ -17,7 +17,9 @@ import {questKill,bossJump,clearDungeon} from "./fisher-quest.js";
 import {dropMonsterLoot,pruneLoot} from "./loot-tables.js";
 import {combatLevel,playerCombatLevel,equipmentBonus} from "./monster-config.js";
 import {combatTotals} from "./equipment-stats.js";
-import {bestMeleeType, DAMAGE_TYPES, defenseAgainst} from "./combat-style-stats.js";
+import {bestMeleeType, DAMAGE_TYPES} from "./combat-style-stats.js";
+import {applyIncomingReduction,effectivePlayerDefense,incomingAttackProfile,incomingReduction,rollHit} from "./combat-incoming.js";
+export {hitChance,rollHit} from "./combat-incoming.js";
 export const ATTACK_MODES=["auto","manual","hybrid"];
 export const normalizeAttackMode=mode=>ATTACK_MODES.includes(mode)?mode:"auto";
 export const STYLES=["attack","strength","defense"];
@@ -32,20 +34,16 @@ export function combatProfile(player,style,tileSize=32,charge=1){
  const accuracy=ranged?rangedAccuracy(level("ranged"),{...weapon,rangedAttack:t.rangedAttack}):level("attack")+t[damageType+"Attack"]/4+(style==="attack"?3:0);
  const gearStrength=t.rangedStrength-(weapon?.rangedStrength??0)-(ammo?.rangedStrength??0);
  const maxHit=ranged?rangedMaxHit(weapon,ammo,charge,level("ranged"),gearStrength):Math.max(1,Math.floor(1+(level("strength")+t.strengthBonus+(style==="strength"?4:0))/4));
- const defenseByType=Object.fromEntries(DAMAGE_TYPES.map(type=>[type,defenseAgainst(level("defense")+(style==="defense"?3:0),t[type+"Defense"])*(1+(player.mount?.defense??0)/100)]));
+ const defenseByType=Object.fromEntries(DAMAGE_TYPES.map(type=>[type,effectivePlayerDefense(level("defense"),t[type+"Defense"],style,player.mount?.defense)]));
  return {accuracy:Math.max(0,accuracy*(1+(player.mount?.attack??0)/100)),maxHit:maxHit?Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))):0,
   defense:defenseByType.crush,defenseByType,damageType,ranged,range:ranged?tileSize*(weapon.bowRange??10):tileSize*MELEE_REACH_TILES,cooldown:weaponCooldown(weapon)};
 }
-export function hitChance(accuracy,defense){
- // Negative defense boosts effective accuracy rather than making the denominator unstable.
- const attack=Math.max(0,accuracy)+Math.max(0,-defense);
- return clamp((attack+2)/(attack+Math.max(0,defense)+4),.1,.95);
-}
-export function rollHit(accuracy,defense,maxHit,random=Math.random){return maxHit>0&&random()<hitChance(accuracy,defense)?1+Math.floor(random()*maxHit):0;}
 export function damageTaken(profile,style,random=Math.random,monster=SLIME){
- if(monster.lootTable==="cellar_rat"&&random()>(monster.attack===1?.08:monster.attack===2?.35:.65))return 0;
- const defense=profile.defenseByType?.[monster.damageType??"crush"]??profile.defense,raw=rollHit(monster.attack+equipmentBonus(monster,"equipmentAttack"),defense,monster.maxHit+Math.floor(((monster.strength??1)-1)/4)+equipmentBonus(monster,"equipmentStrength"),random);
- return Math.max(0,raw-(style==="defense"?1:0)-Math.floor(Math.max(0,defense)/20));
+ const attacker=incomingAttackProfile(monster);
+ if(attacker.attemptChance<1&&random()>attacker.attemptChance)return 0;
+ const defense=profile.defenseByType?.[attacker.damageType]??profile.defense;
+ const raw=rollHit(attacker.accuracy,defense,attacker.rawMaxHit,random);
+ return applyIncomingReduction(raw,incomingReduction(defense,style));
 }
 export const DUMMY={name:"Training Dummy",attack:1,strength:1,defense:1,maxHealth:10,maxHit:1,cooldown:2400,respawn:1000,speed:0,appearance:"dummy",color:"#ad8759",aggressive:false,aggroRange:48};
 export function createEnemies(scene,monsters=scene.monsters){return (scene.enemySpawns??[]).flatMap(s=>{const base=s.dummy?DUMMY:spawnSettings(monsters?.[s.monster??"slime"],s.settings);const def=base&&scene.dungeon&&!s.dummy?{...base,aggressive:true,aggroRange:dungeonDetection(scene,s.boss===true,base.aggroRange)}:base;if(!def)return [];const x=(s.x+.5)*scene.tileSize,y=(s.y+.5)*scene.tileSize;return [{id:s.id,monsterId:s.monster??"slime",modelId:s.modelId??null,def,boss:s.boss===true,dummy:s.dummy===true,x,y,homeX:x,homeY:y,hp:def.maxHealth,maxHp:def.maxHealth,level:combatLevel(def),respawn:0,attackAt:0}];});}
