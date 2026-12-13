@@ -39,6 +39,10 @@ export function imageLimits(env){
  return limits;
 }
 export const imagePrice=(quality,limits,promptLength=6000)=>charge((promptLength+128)*5000+limits[quality]*30000);
+export function imageEditQuote(quality,limits,promptLength,inputImageLimit){
+ if(!Number.isSafeInteger(inputImageLimit)||inputImageLimit<1||inputImageLimit>100_000)fail("Verified image edit pricing is not configured",503);
+ return charge((promptLength+128)*5000+inputImageLimit*8000+limits[quality]*30000);
+}
 export function imageBilled(usage){
  const text=usage?.input_tokens_details?.text_tokens??usage?.input_tokens;
  const image=usage?.input_tokens_details?.image_tokens??0,output=usage?.output_tokens;

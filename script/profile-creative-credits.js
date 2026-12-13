@@ -33,7 +33,8 @@ async function update(append=false){
  try{
   const [wallet,history]=await Promise.all([read(user,"balance"),read(user,"history"+query)]);
   if(!stillCurrent())return;
-  balance.textContent=format(wallet.remaining)+" of "+format(wallet.budget)+" Creative Credits available"
+  const allowance=wallet.allowanceRemaining??wallet.remaining,purchased=wallet.purchasedRemaining??0;
+  balance.textContent=format(allowance)+" of "+format(wallet.budget)+" included credits · "+format(purchased)+" purchased credits"
    +(wallet.refreshAt?" · Next period "+new Date(wallet.refreshAt).toLocaleDateString():"");
   if(!append)entries.replaceChildren();
   for(const row of history.transactions??[]){

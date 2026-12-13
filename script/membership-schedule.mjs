@@ -44,7 +44,7 @@ export function scheduledMembership({expiresAt,tier,creditGrants,legacyUntil}={}
 }
 
 export function scheduledCreditPeriod(account,now=Date.now()){
- if(account.staff)return {key:"staff:"+monthKey(now),budget:TIERS[account.tier]?.credits??0};
+ if(account.staff)return {key:"staff:"+monthKey(now),budget:0}; // Staff tier toggles never mint AI credits.
  const current=scheduledMembership(account,now);
  if(!meetsTier(current.tier,"flowey"))return {key:"inactive",budget:0};
  const g=current.grant;

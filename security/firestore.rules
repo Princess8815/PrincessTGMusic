@@ -782,7 +782,7 @@ service cloud.firestore {
       return isOwner(uid) && isStaff()
         && request.resource.data.keys().hasOnly(["mode", "updatedAt"])
         && request.resource.data.keys().hasAll(["mode", "updatedAt"])
-        && request.resource.data.mode in ["actual", "paid", "free"]
+        && request.resource.data.mode in ["actual", "paid", "free", "flowey", "aqualily", "marina"]
         && request.resource.data.updatedAt == request.time;
     }
     match /staffMembershipOverrides/{uid} {

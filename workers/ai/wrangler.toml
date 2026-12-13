@@ -3,6 +3,8 @@ main = "worker.mjs"
 compatibility_date = "2026-11-24"
 [vars]
 PUBLIC_CREATIVE_ENABLED = "no"
+STAFF_CREATIVE_EDITS_ENABLED = "no"
+CREATIVE_MODE = "live"
 # Public generation stays off until the operator validates the models/key, output ceilings
 # and budgets against a test deployment. See documentation/CREATIVE_CREDITS_SETUP.md.
 # Published 1536×1024 calculator: 664/1132/1372. Reserve a margin above the estimate.

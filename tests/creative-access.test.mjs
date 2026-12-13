@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {balance,history,reserve,settle,spendingCaps,creditPeriod,initLedger} from "../workers/ai/creative-access.mjs";
+import {balance,history,reserve,settle,spendingCaps,creditPeriod,initLedger,recordPurchasedCredits,topupRate} from "../workers/ai/creative-access.mjs";
 import {publicImages} from "../workers/ai/public-images.mjs";
 
 const now=Date.UTC(2026,11,10),day=86400000,caps={daily:3000,monthly:6000};
@@ -130,4 +130,40 @@ test("history pagination does not drop simultaneous reservations",async t=>{
  assert.deepEqual(first.transactions.map(r=>r.id),[reqID(15),reqID(14)]);
  const second=await history(DB,a,{before:first.next.before,beforeId:first.next.id,limit:2});
  assert.deepEqual(second.transactions.map(r=>r.id),[reqID(13),reqID(12)]);
+});
+
+test("staff have no included AI credits at any plan and receive the Marina top-up rate",async t=>{
+ const {DB}=fixture(t), staff={...a,uid:"staff",staff:true,tier:"marina"};
+ for(const tier of ["bubbles","flowey","aqualily","marina"]){
+  assert.equal(creditPeriod({...staff,tier},now).budget,0);
+  assert.equal(topupRate({...staff,tier}),1);
+ }
+ assert.equal(topupRate({tier:"bubbles"}),null);
+ assert.equal(topupRate({tier:"flowey"}),null);
+ assert.equal(topupRate({tier:"aqualily"}),2);
+ assert.equal(topupRate({tier:"marina"}),1);
+ await assert.rejects(()=>reserve(DB,staff,data(50,1),now),{status:402});
+ const receipt={receipt:"test-paid-staff",uid:staff.uid,units:200,now};
+ await Promise.all([recordPurchasedCredits(DB,receipt),recordPurchasedCredits(DB,receipt)]);
+ await assert.rejects(()=>recordPurchasedCredits(DB,{...receipt,uid:b.uid}),{status:409});
+ const purchases=await Promise.allSettled([reserve(DB,staff,data(51,150),now),reserve(DB,staff,data(52,150),now)]);
+ const reserved=purchases.find(p=>p.status==="fulfilled").value;
+ assert.equal(purchases.filter(p=>p.status==="fulfilled").length,1);
+ await settle(DB,reserved,100);
+ const remaining=await balance(DB,{...staff,tier:"flowey"},now+35*day);
+ assert.equal(remaining.allowanceRemaining,0);
+ assert.equal(remaining.purchasedRemaining,100);
+ assert.equal((await balance(DB,b,now)).purchasedRemaining,0);
+});
+test("included credits are used first and releasing a mixed hold restores purchased credits",async t=>{
+ const {DB}=fixture(t),hold=data(53,2050);
+ await recordPurchasedCredits(DB,{uid:a.uid,receipt:"ordinary-topup",units:200,now});
+ const r=await reserve(DB,a,hold,now);
+ const held=await balance(DB,a,now);
+ assert.equal(held.allowanceRemaining,0);
+ assert.equal(held.purchasedRemaining,150);
+ await settle(DB,r,1980);
+ const end=await balance(DB,a,now);
+ assert.equal(end.allowanceRemaining,20);
+ assert.equal(end.purchasedRemaining,200);
 });

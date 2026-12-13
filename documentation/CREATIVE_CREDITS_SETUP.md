@@ -1,9 +1,13 @@
 # PrincessTG memberships and Creative Credits
 
 This branch is not a production deployment. Public OpenAI generation is **off**
-and the two public spending caps default to zero. The existing staff image
-editor remains independent. No ElevenLabs access or charge splitting is
-required for this release.
+and the two spending caps default to zero. Staff can choose any membership
+tier without changing paid time or granting AI credits. Staff AI uses only
+separately purchased Creative Credits. Staff image editing is off until
+`STAFF_CREATIVE_EDITS_ENABLED=yes`, a verified `CREATIVE_EDIT_INPUT_IMAGE_TOKENS`
+ceiling, and the shared spending caps are configured. Keep AI sandbox data
+in a separate D1 database with `CREATIVE_MODE=test`; do not share its ledger
+with live. No ElevenLabs access or charge splitting is required.
 
 ## Paid terms and credits
 

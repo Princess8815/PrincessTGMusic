@@ -39,3 +39,20 @@ test("exclusive collectible settings are optional and require an active staff wr
  await assertFails(setDoc(itemRef(as("copy-admin"),"membership-exclusive-test"),{...item(),aqualilyExclusive:"false"}));
  await assertFails(setDoc(itemRef(as("copy-user"),"membership-exclusive-test"),{...item(),aqualilyExclusive:false}));
 });
+
+test("active staff can select all four own tiers without modifying purchases or another account",async()=>{
+ const role=as("copy-admin"), data=mode=>({mode,updatedAt:serverTimestamp()});
+ for(const collectionName of ["staffMembershipOverrides","staffTestMembershipOverrides"]){
+  const own=doc(role,collectionName,"copy-admin");
+  for(const mode of ["free","flowey","aqualily","marina"]){
+   await assertSucceeds(setDoc(own,data(mode)));
+   assert.equal((await assertSucceeds(getDoc(own))).data().mode,mode);
+  }
+  await assertFails(setDoc(own,data("vip")));
+  await assertFails(setDoc(own,{...data("marina"),credits:100000}));
+  await assertFails(setDoc(doc(role,collectionName,"copy-user"),data("marina")));
+  await assertFails(setDoc(doc(as("copy-user"),collectionName,"copy-user"),data("marina")));
+  await assertFails(setDoc(doc(as("copy-banned-owner"),collectionName,"copy-banned-owner"),data("marina")));
+ }
+ await assertFails(setDoc(doc(role,"memberships","copy-admin"),{tier:"marina",expiresAt:serverTimestamp()}));
+});

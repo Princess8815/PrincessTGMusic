@@ -44,3 +44,16 @@ test("annual price is ten months without changing paid days or credit periods",a
   assert.equal(tierOffers(tier,[{...annual,priceCents:month.priceCents*12}])[1].available,false);
  }
 });
+test("staff can select every displayed plan without changing paid membership",async()=>{
+ const {STAFF_TIER_OPTIONS,effectiveMembership}=await import("../script/staff-membership-core.mjs");
+ const {rewardMultiplier}=await import("../workers/cd-store/game-coin-rewards.mjs");
+ const record={...member,staff:true,expiresAt:now+d,tier:"flowey"};
+ const role={fields:{role:{stringValue:"admin"},status:{stringValue:"active"}}};
+ for(const [plan,multiplier] of Object.entries({bubbles:1,flowey:2,aqualily:2.5,marina:5})){
+  const mode=STAFF_TIER_OPTIONS[plan];
+  assert.equal(currentTier({...record,override:mode},now),plan);
+  assert.equal(currentTier({...record,staff:false,override:mode},now),"flowey");
+  assert.equal(effectiveMembership(record.expiresAt,mode,true,now).expiresAt,record.expiresAt);
+  assert.equal(rewardMultiplier(role,null,{fields:{mode:{stringValue:mode}}},now),multiplier);
+ }
+});

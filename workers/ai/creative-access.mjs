@@ -17,7 +17,8 @@ export async function creativeIdentity(req,env){
   if(!r.ok)fail("Membership verification unavailable",503);
   return (await r.json()).fields;
  };
- const id=encodeURIComponent(uid),[a,m,o]=await Promise.all([read("users/"+id),read("memberships/"+id),read("staffMembershipOverrides/"+id)]);
+ const sandbox=env.CREATIVE_MODE==="test",id=encodeURIComponent(uid);
+ const [a,m,o]=await Promise.all([read("users/"+id),read((sandbox?"digitalTestMemberships/":"memberships/")+id),read((sandbox?"staffTestMembershipOverrides/":"staffMembershipOverrides/")+id)]);
  if(!a||(a.status?.stringValue||"active")!=="active"||a.role?.stringValue==="banned")fail("Active account required",403);
  const staff=["admin","owner"].includes(a.role?.stringValue);
  const account={
@@ -30,6 +31,11 @@ export async function creativeIdentity(req,env){
 
 export function requireTier(account,tier){if(!meetsTier(account.tier,tier))fail("Requires "+TIERS[tier].name+" membership",403);}
 export const creditPeriod=scheduledCreditPeriod;
+// Units of the purchase currency charged per credit, independent of staff's
+// self-selected tier. The shop must still validate the currency and settle it.
+export function topupRate(account){
+ return account?.staff===true||account?.tier==="marina"?1:account?.tier==="aqualily"?2:null;
+}
 
 const ledgerReady=new WeakMap();
 export async function initLedger(db){
@@ -43,26 +49,50 @@ export async function initLedger(db){
     uid TEXT NOT NULL, request_id TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL,
     reserved INTEGER NOT NULL CHECK(reserved>0), units INTEGER NOT NULL CHECK(units>=0 AND units<=reserved),
     provider_units INTEGER NOT NULL DEFAULT 0 CHECK(provider_units>=0),
+    purchased_units INTEGER NOT NULL DEFAULT 0 CHECK(purchased_units>=0 AND purchased_units<=units),
     state TEXT NOT NULL CHECK(state IN ('reserved','settled','released','needs_review')),
     created INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(uid,request_id))`).run();
    await db.prepare("CREATE INDEX IF NOT EXISTS creative_requests_period ON creative_requests(uid,period)").run();
    await db.prepare("CREATE INDEX IF NOT EXISTS creative_requests_date ON creative_requests(created)").run();
+   const purchasedColumn=async()=>!!(await db.prepare("PRAGMA table_info(creative_requests)").bind().all()).results?.some(c=>c.name==="purchased_units");
+   if(!await purchasedColumn()){
+    try{await db.prepare("ALTER TABLE creative_requests ADD COLUMN purchased_units INTEGER NOT NULL DEFAULT 0 CHECK(purchased_units>=0 AND purchased_units<=units)").run();}
+    catch(e){if(!await purchasedColumn())throw e;}
+   }
    await db.prepare("CREATE INDEX IF NOT EXISTS creative_requests_history ON creative_requests(uid,created)").run();
+   await db.prepare(`CREATE TABLE IF NOT EXISTS creative_topups (
+    receipt TEXT PRIMARY KEY, uid TEXT NOT NULL, units INTEGER NOT NULL CHECK(units>0),
+    revoked INTEGER NOT NULL DEFAULT 0 CHECK(revoked IN (0,1)), created INTEGER NOT NULL)`).run();
+   await db.prepare("CREATE INDEX IF NOT EXISTS creative_topups_uid ON creative_topups(uid)").run();
   })().catch(err=>{ledgerReady.delete(db);throw err;});
   ledgerReady.set(db,tables);
  }
  await ledgerReady.get(db);
 }
 
-const byPeriod=`(SELECT COALESCE(SUM(units),0) FROM creative_requests WHERE uid=? AND period=?)
+const byPeriod=`(SELECT COALESCE(SUM(units-purchased_units),0) FROM creative_requests WHERE uid=? AND period=?)
  +(SELECT COALESCE(SUM(units),0) FROM creative_usage WHERE uid=? AND period=?)`;
 const since=`(SELECT COALESCE(SUM(MAX(units,provider_units)),0) FROM creative_requests WHERE created>=?)
  +(SELECT COALESCE(SUM(units),0) FROM creative_usage WHERE created>=?)`;
 
+const paidBalance=`(SELECT COALESCE(SUM(units),0) FROM creative_topups WHERE uid=? AND revoked=0)
+ -(SELECT COALESCE(SUM(purchased_units),0) FROM creative_requests WHERE uid=?)`;
+
+// Call only from a trusted, verified payment/coin settlement, never directly
+// from a browser request. A repeated receipt cannot mint more credits.
+export async function recordPurchasedCredits(db,{receipt,uid,units,now=Date.now()}){
+ if(typeof receipt!=="string"||!receipt||receipt.length>160||typeof uid!=="string"||!uid||!Number.isSafeInteger(units)||units<1||units>1_000_000)fail("Invalid Creative Credit receipt");
+ await initLedger(db);
+ await db.prepare("INSERT INTO creative_topups(receipt,uid,units,created) VALUES(?,?,?,?) ON CONFLICT(receipt) DO NOTHING").bind(receipt,uid,units,now).run();
+ const original=await db.prepare("SELECT uid,units,revoked FROM creative_topups WHERE receipt=?").bind(receipt).first();
+ if(original?.uid!==uid||original.units!==units)fail("Creative Credit receipt does not match",409);
+ return {revoked:original.revoked===1};
+}
 export async function balance(db,a,now=Date.now()){
  await initLedger(db);
- const p=creditPeriod(a,now),r=await db.prepare("SELECT "+byPeriod+" AS used").bind(a.uid,p.key,a.uid,p.key).first();
- return {tier:a.tier,budget:p.budget,remaining:Math.max(0,p.budget-Number(r?.used||0)),refreshAt:p.refreshAt??null};
+ const p=creditPeriod(a,now),r=await db.prepare("SELECT "+byPeriod+" AS used,"+paidBalance+" AS purchased").bind(a.uid,p.key,a.uid,p.key,a.uid,a.uid).first();
+ const allowanceRemaining=Math.max(0,p.budget-Number(r?.used||0)),purchasedRemaining=Math.max(0,Number(r?.purchased||0));
+ return {tier:a.tier,budget:p.budget,remaining:allowanceRemaining+purchasedRemaining,allowanceRemaining,purchasedRemaining,refreshAt:p.refreshAt??null};
 }
 
 export function spendingCaps(env){
@@ -78,11 +108,13 @@ export async function reserve(db,a,{units,requestId,kind,caps},now=Date.now()){
  const p=creditPeriod(a,now),day=now-DAY,d=new Date(now),month=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);
  // A single SQLite write checks and debits all three budgets. There is no
  // read/check/write gap between concurrent requests or different users.
- const sql=`INSERT INTO creative_requests (uid,request_id,period,kind,reserved,units,state,created,updated)
-   SELECT ?,?,?,?,?,?,'reserved',?,? WHERE (${byPeriod})+?<=? AND (${since})+?<=? AND (${since})+?<=?
+ const sql=`WITH wallet AS (SELECT MAX(0,?-(${byPeriod})) AS allowance,MAX(0,${paidBalance}) AS purchased)
+   INSERT INTO creative_requests (uid,request_id,period,kind,reserved,units,purchased_units,state,created,updated)
+   SELECT ?,?,?,?,?,?,MAX(0,?-allowance),'reserved',?,? FROM wallet
+   WHERE allowance+purchased>=? AND (${since})+?<=? AND (${since})+?<=?
    ON CONFLICT(uid,request_id) DO NOTHING`;
- const result=await db.prepare(sql).bind(a.uid,requestId,p.key,kind,units,units,now,now,
-  a.uid,p.key,a.uid,p.key,units,p.budget,day,day,units,caps.daily,month,month,units,caps.monthly).run();
+ const result=await db.prepare(sql).bind(p.budget,a.uid,p.key,a.uid,p.key,a.uid,a.uid,
+  a.uid,requestId,p.key,kind,units,units,units,now,now,units,day,day,units,caps.daily,month,month,units,caps.monthly).run();
  if(result.meta.changes===1)return {uid:a.uid,id:requestId,units};
  const prior=await db.prepare("SELECT state FROM creative_requests WHERE uid=? AND request_id=?").bind(a.uid,requestId).first();
  if(prior)fail("This request was already submitted. Check your Creative Credit history.",409);
@@ -93,8 +125,8 @@ export async function reserve(db,a,{units,requestId,kind,caps},now=Date.now()){
 
 export async function settle(db,r,units,state="settled",providerUnits=units){
  if(!Number.isSafeInteger(units)||units<0||units>r.units||!Number.isSafeInteger(providerUnits)||providerUnits<0||!["settled","released","needs_review"].includes(state))fail("Usage could not be verified",502);
- await db.prepare("UPDATE creative_requests SET units=?,provider_units=?,state=?,updated=? WHERE uid=? AND request_id=? AND state='reserved'")
-  .bind(units,providerUnits,state,Date.now(),r.uid,r.id).run();
+ await db.prepare("UPDATE creative_requests SET units=?,purchased_units=MAX(0,?-(reserved-purchased_units)),provider_units=?,state=?,updated=? WHERE uid=? AND request_id=? AND state='reserved'")
+  .bind(units,units,providerUnits,state,Date.now(),r.uid,r.id).run();
 }
 export async function history(db,a,{before=Number.MAX_SAFE_INTEGER,beforeId="",limit=40}={}){
  await initLedger(db);
