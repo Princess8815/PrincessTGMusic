@@ -6,10 +6,10 @@ import {createNovelStore} from "./novel-store.mjs";
 import {makeDocx} from "./docs-word-export.js";
 import {readNovelDocx,splitWordChapters} from "./novel-docx-import.mjs";
 import {
- MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,isFinalSection,isFrontMatter,manuscriptModel,
+ MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,estimateNovelCredits,isFinalSection,isFrontMatter,manuscriptModel,
  measuredLayout,newChapter,newProject,numberedChapters,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,
- remainingSections,validDraft,validWords,wordCount
-} from "./novel-core.mjs?v=front-matter-1";
+ validDraft,validWords,wordCount
+} from "./novel-core.mjs?v=cost-estimate-1";
 
 const $=id=>document.getElementById(id);
 const API="https://princesstg-ai.transgirl1991.workers.dev/creative/";
@@ -463,18 +463,33 @@ $("restore-draft").onclick=guard(()=>{
 window.addEventListener("pagehide",()=>{if(here(owner,project)){clearTimeout(saveTimer);void persist(owner,project).catch(()=>{});}});
 
 async function estimateTasks(ctx,p,tasks){
- let total=0;
+ const total={ceiling:0,likely:[0,0]};
  // Avoid flooding the service. Quotes are read-only and 4 at a time.
  for(let i=0;i<tasks.length;i+=4){
   if(!here(ctx,p))throw Error("Project changed.");
   const thisGroup=tasks.slice(i,i+4);
   const cost=await Promise.all(thisGroup.map(async task=>{
-   const q=checkedCredits(await api(ctx,"text/quote",{body:buildChapterRequest(p,task)}));
-   return q*remainingSections(task);
+   const body=buildChapterRequest(p,task),quote=await api(ctx,"text/quote",{body});
+   return estimateNovelCredits(task,body,{...quote,credits:checkedCredits(quote)});
   }));
-  total+=cost.reduce((sum,n)=>sum+n,0);
+  for(const item of cost){
+   total.ceiling+=item.ceiling;
+   if(total.likely&&item.likely){total.likely[0]+=item.likely[0];total.likely[1]+=item.likely[1];}
+   else total.likely=null;
+  }
  }
  return total;
+}
+function likelyCreditsLabel(likely){
+ return likely?(likely[0]===likely[1]?fmt(likely[0]):fmt(likely[0])+"–"+fmt(likely[1]))+" Creative Credits":null;
+}
+function showNovelEstimate(cost,chapterCount){
+ const summary=$("plan-summary"),likely=likelyCreditsLabel(cost.likely);
+ const main=document.createElement("strong");
+ main.textContent=likely?"Likely cost: about "+likely:"Likely cost: unavailable for this model";
+ summary.replaceChildren(main," for "+chapterCount+" chapter"+(chapterCount===1?"":"s")+".",document.createElement("br"),
+  "Maximum you authorize: "+fmt(cost.ceiling)+" Creative Credits.",document.createElement("br"),
+  "Nothing is charged upfront. Actual usage is charged per section, including the 15% markup and rounding. The queue pauses if a later quote would exceed the maximum.");
 }
 async function prepareEstimate(whole){
  const [ctx,p]=requireWorkspace();
@@ -485,10 +500,10 @@ async function prepareEstimate(whole){
  if(!tasks.length)throw Error(scope==="revise"?"No chapters to generate. Set at least one existing chapter to Expand or Rewrite.":"Every chapter already meets its minimum. Choose Include existing drafts to revise chapters set to Expand or Rewrite.");
  estimate=null;quoting=true;syncControls();$("plan-summary").textContent="Checking Creative Credit prices…";setStatus("Checking Creative Credit prices…");
  try{
-  const credits=await estimateTasks(ctx,p,tasks);
+  const cost=await estimateTasks(ctx,p,tasks);
   if(!here(ctx,p))return;
-  estimate={tasks,credits,whole};
-  $("plan-summary").textContent="Estimated "+fmt(credits)+" Creative Credits for "+tasks.length+" chapter"+(tasks.length===1?"":"s")+". This also sets the spending limit for the queue. Each section is re-quoted before spending.";
+  estimate={tasks,credits:cost.ceiling,whole};
+  showNovelEstimate(cost,tasks.length);
   setStatus("Review the estimate before generating.");
  }finally{if(here(ctx,p)){quoting=false;syncControls();}}
 }
@@ -577,9 +592,10 @@ async function runJob(){
   job.detail="Re-estimating unfinished chapters…";
   running=true;syncControls();
   try{
-   const extra=await estimateTasks(ctx,p,job.tasks.slice(job.cursor));
+   const cost=await estimateTasks(ctx,p,job.tasks.slice(job.cursor)),extra=cost.ceiling;
    if(!here(ctx,p))return;
-   if(!confirm("Allow up to "+fmt(extra)+" more Creative Credits for the unfinished chapters?")){job.detail="Waiting for a higher credit limit.";return;}
+   const likely=likelyCreditsLabel(cost.likely);
+   if(!confirm((likely?"Likely cost to finish: about "+likely+".\n\n":"")+"Allow up to "+fmt(extra)+" more Creative Credits for the unfinished chapters?")){job.detail="Waiting for a higher credit limit.";return;}
    job.limit=job.spent+extra;job.needsBudget=false;
    await persist(ctx,p);
   }finally{if(here(ctx,p)){running=false;syncControls();}}

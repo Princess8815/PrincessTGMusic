@@ -96,6 +96,25 @@ export function remainingSections(task){
  const left=task.target-wordCount(currentDraft(task));
  return Math.max(1,Math.ceil(left/SECTION_WORDS));
 }
+// Display-only range for English prose. The server quote is always the budget.
+export function estimateNovelCredits(task,{prompt,maxOutputTokens},quote){
+ const sections=remainingSections(task),ceiling=quote.credits*sections;
+ if(quote.model!=="gpt-5.4-mini")return {ceiling,likely:null};
+ const bytes=new TextEncoder().encode(prompt).byteLength;
+ let words=Math.max(1,task.target-wordCount(currentDraft(task))),low=0,high=0;
+ // Match the worker's base credit conversion and 15% markup; round per request.
+ const credits=(input,output)=>Math.min(quote.credits,Math.ceil((input*750+output*4500)*1150/1e9));
+ for(let i=0;i<sections;i++){
+  const sectionWords=Math.min(SECTION_WORDS,words);
+  const outputLimit=i===0?maxOutputTokens:Math.min(MAX_OUTPUT_TOKENS,Math.max(350,Math.ceil(sectionWords*2.5)+400));
+  // Allow for continuity text and some growth in the context on later sections.
+  const highBytes=Math.min(32000,bytes+(i>0?2700:0));
+  low+=credits(Math.ceil(bytes/4.5),Math.min(outputLimit,Math.ceil(sectionWords*1.25)+55));
+  high+=credits(Math.ceil(highBytes/3),Math.min(outputLimit,Math.ceil(sectionWords*1.65)+170));
+  words-=sectionWords;
+ }
+ return {ceiling,likely:[Math.min(low,high),high]};
+}
 export function isFinalSection(task){return task.target-wordCount(currentDraft(task))<=SECTION_WORDS;}
 export function buildChapterRequest(project,task){
  const numbered=numberedChapters(project.chapters),index=numbered.findIndex(c=>c.id===task.chapterId),chapter=numbered[index];

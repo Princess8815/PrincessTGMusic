@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
- applyChapterSettings,artTier,buildChapterRequest,currentDraft,isFinalSection,manuscriptModel,measuredLayout,newChapter,
+ applyChapterSettings,artTier,buildChapterRequest,currentDraft,estimateNovelCredits,isFinalSection,manuscriptModel,measuredLayout,newChapter,
  newProject,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wordCount
 } from "../script/novel-core.mjs";
 import {isLocalNovelWord,LOCAL_NOVEL_MARKER,zipStore} from "../script/docs-word-export.js";
@@ -213,4 +213,34 @@ test("front matter stays in exports without a chapter anchor or table of content
  assert.match(pages[2].html,/#doc-heading-chapter-1/);
  assert.doesNotMatch(pages[2].html,/Renamed introduction|#doc-heading-chapter-2/);
  assert.match(pages[3].html,/id="doc-heading-chapter-1"/);
+});
+
+test("likely text cost uses real billing rates without modifying the hard quote",async()=>{
+ const {TEXT_MODEL,textQuote,textBilled}=await import("../workers/ai/creative-pricing.mjs");
+ const p=newProject(), c=p.chapters[0];
+ Object.assign(c,{min:25,max:75,body:"",mode:"expand",outline:"Describe our campus."});
+ const task=planChapter(p,c,{regenerate:true}),req=buildChapterRequest(p,task);
+ const quote={model:TEXT_MODEL,credits:textQuote(req)};
+ const result=estimateNovelCredits(task,req,quote);
+ const bytes=new TextEncoder().encode(req.prompt).length;
+ assert.equal(result.ceiling,quote.credits);
+ assert.deepEqual(result.likely,[
+  textBilled({input_tokens:Math.ceil(bytes/4.5),output_tokens:118}),
+  textBilled({input_tokens:Math.ceil(bytes/3),output_tokens:253})
+ ]);
+ assert.deepEqual(estimateNovelCredits(task,req,{...quote,model:"other"}),{ceiling:quote.credits,likely:null});
+});
+test("book cost estimates make the shorter final section count less but keep its safety allowance",async()=>{
+ const {TEXT_MODEL,textQuote}=await import("../workers/ai/creative-pricing.mjs");
+ const p=newProject(), c=p.chapters[0];
+ p.instructions="Preserve the timeline and character voice. ".repeat(90);
+ Object.assign(c,{min:2000,max:4000,body:"Draft words here. ".repeat(950),mode:"expand"});
+ const task=planChapter(p,c,{regenerate:true}),req=buildChapterRequest(p,task);
+ const quote={model:TEXT_MODEL,credits:textQuote(req)};
+ const full=estimateNovelCredits(task,req,quote);
+ const longer=estimateNovelCredits({...task,target:3900},req,quote);
+ assert.equal(full.ceiling,quote.credits*3);
+ assert.equal(full.ceiling,longer.ceiling);
+ assert.ok(full.likely[0]<full.likely[1]&&full.likely[1]<full.ceiling);
+ assert.ok(full.likely[1]<longer.likely[1]);
 });
