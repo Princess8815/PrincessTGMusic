@@ -258,7 +258,7 @@ $("clear").onclick=async()=>{
   const uid=owner;if(downloadBusy)return;pauseDownload();
   try{await caches.delete(CACHE+"-"+uid);for(const id of Object.keys(library))if(library[id].owner===uid)delete library[id];write(LIBRARY,library);deleteJob(uid);if(owner===uid){downloadJob=null;offlineUrls=new Set();offlineScan++;sendOfflineState();$("download-progress").hidden=true;if(objectURL)resetPlayer();renderLibrary();status("Offline music removed.")}}catch{status("Could not remove offline music.")}
 };
-$("offline-upgrade").onclick=()=>{frame.src="/pages/membership-store.html#tier-flowey";setPlayerExpanded(false);};
+$("offline-upgrade").onclick=()=>{frame.src="/pages/upgrade-membership.html#tier-flowey";setPlayerExpanded(false);};
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>frame.src=b.dataset.page);
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e});
 window.addEventListener("appinstalled",()=>{installPrompt=null;$("install").hidden=true});

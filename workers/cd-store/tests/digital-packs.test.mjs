@@ -148,6 +148,33 @@ test("configured tier catalog supplies real monthly/annual prices without enabli
   price=body["line_items[0][price_data][unit_amount]"];
   return {id:"cs_test_gold",status:"open",livemode:false,client_reference_id:id,url:"https://checkout.stripe.com/c/pay/test"};
  }});
- assert.equal(started.status,"pending");assert.equal(price,String(9900*12));
+ assert.equal(started.status,"pending");assert.equal(price,String(9900*10));
  assert.equal(f.docs.has("digitalOrders/"+id),false);
+});
+
+test("old annual catalog documents sell at the discount, rejecting a stale preview before Stripe",async()=>{
+ const {membershipPack}=await import("../../../script/membership-tiers.mjs");
+ const f=fixture(),p={...membershipPack("flowey",true),priceCents:12000,taxCode:"txcd_10000000"};
+ assert.throws(()=>validatePack(p),/price/);
+ assert.equal(validateCatalog([p])[0].priceCents,12000);
+ f.docs.set("digitalPackConfig/catalog",{updateTime:"1",fields:{payload:{stringValue:JSON.stringify([p])}}});
+ const args={root,read:f.read,commit:f.commit,uid,origin:"https://princesstgcreations.pages.dev",clock:()=>NOW};
+ await assert.rejects(()=>digitalStart({...args,input:{id,packId:p.id,expectedPriceCents:12000}}),/Refresh/);
+ assert.equal(f.docs.has("digitalOrders/"+id),false);
+ const {url}=await digitalStart({...args,input:{id,packId:p.id,expectedPriceCents:10000},stripe:async (path,body)=>{
+  assert.equal(body["line_items[0][price_data][unit_amount]"],"10000");
+  assert.match(body.success_url,/upgrade-membership\.html\?digitalReturn=/);
+  return {id:"cs_live_discount",status:"open",livemode:true,client_reference_id:id,url:"https://checkout.stripe.com/c/pay/example"};
+ }});
+ assert.match(url,/stripe/);
+});
+test("a pending full-price annual checkout remains fulfillable without repricing its receipt",async()=>{
+ const {membershipPack}=await import("../../../script/membership-tiers.mjs");
+ const pack={...membershipPack("aqualily",true),taxCode:"txcd_10000000",priceCents:36000};
+ const f=fixture(),p=payment(id,pack),path="digitalOrders/"+id;
+ f.docs.set(path,{updateTime:"0",fields:{payload:{stringValue:JSON.stringify({id,uid,pack,created:NOW,status:"pending",sessionId:p.session.id,mode:"live"})}}});
+ assert.equal((await fulfill(f,id,p)).status,"fulfilled");
+ const memberFields=f.docs.get(member).fields;
+ assert.equal(Date.parse(memberFields.expiresAt.timestampValue),NOW+365*DAY_MS);
+ assert.equal(JSON.parse(memberFields.creditGrants.stringValue)[0].periods,12);
 });

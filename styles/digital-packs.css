@@ -36,3 +36,11 @@
 #tier-comparison .dp-tier{height:auto;min-height:0;overflow:visible}
 #tier-comparison .dp-tier h3,#tier-comparison .dp-tier p{height:auto}
 #tier-comparison .dp-tier>img{align-self:center}
+.ptg-membership-upgrade .dp-billing-tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:5px;border:1px solid #7183aa;border-radius:12px;margin:8px 0}
+.dp-billing-tabs button{min-height:42px;background:#263b57!important}
+.dp-billing-tabs button[aria-selected=true]{color:#1b2540!important;background:#e9d7ff!important}
+.dp-billing-tabs button span{display:inline-block;margin-inline-start:4px;padding:2px 5px;border-radius:12px;background:#ffe8a6;color:#392e14;font-size:.78em}
+#tier-comparison .dp-tier-offers{margin-top:auto;min-width:0;width:100%}
+.dp-tier-price-note{display:block;color:#c8d9f0;font-size:.88rem}
+#tier-comparison .dp-tier-offers button{min-height:42px}
+@media(max-width:540px){.ptg-membership-upgrade #tier-comparison.dp-grid{grid-template-columns:minmax(0,1fr)!important}}

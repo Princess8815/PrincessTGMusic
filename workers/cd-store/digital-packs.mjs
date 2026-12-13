@@ -1,3 +1,4 @@
+import {membershipPack} from "../../script/membership-tiers.mjs";
 import {scheduledMembership} from "../../script/membership-schedule.mjs";
 import {tierProducts,grantPurchase,revokePurchase,fieldsToState} from "./membership-fulfillment.mjs";
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
@@ -50,10 +51,11 @@ export async function digitalAdminAction({read,commit,root,uid,input,mode="live"
 }
 function purchasable(packs,taxCode){
  const defaults=tierProducts(taxCode);
- if(!defaults.length)return packs;
+ const current=packs.map(pack=>pack.tier?{...pack,priceCents:membershipPack(pack.tier,pack.days===365).priceCents}:pack);
+ if(!defaults.length)return current;
  // The configured public tier products replace legacy membership SKUs for new
  // orders. The existing admin catalog can override copy/activation of a SKU.
- return [...new Map([...defaults,...packs.filter(p=>p.kind!=="membership"||p.tier)].map(p=>[p.id,p])).values()];
+ return [...new Map([...defaults,...current.filter(p=>p.kind!=="membership"||p.tier)].map(p=>[p.id,p])).values()];
 }
 export async function digitalStart({read,commit,root,uid,input,stripe,origin,clock=Date.now,mode="live",taxCode=null}){
  if(!UUID.test(input.id||""))fail("Invalid checkout reference.");
@@ -65,6 +67,7 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
   const pack=purchasable(available,taxCode).find(p=>p.id===input.packId&&p.active);
   const guards=[{verify:root+"/"+livePath,currentDocument:pre(live)},...(mode==="test"?[{verify:root+"/"+testPath,currentDocument:pre(sandbox)}]:[])];
   if(!pack)fail("Pack no longer available.",404);
+  if(input.expectedPriceCents!==undefined&&input.expectedPriceCents!==pack.priceCents)fail("Price changed. Refresh to see the current price before buying.",409);
   order={id:input.id,uid,pack,created:clock(),status:"pending",sessionId:null,mode};
   if(!await commit([{verify:root+"/"+user,currentDocument:pre(account)},...guards,jsonWrite(root,path,order,null)]))fail("Checkout changed. Retry the same reference.",409);
   doc=await read(path);order=unpack(doc);
@@ -76,7 +79,7 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
  else{
   if(clock()-order.created>15*60*1000)fail("Checkout reference expired. Start a new purchase.",409);
   // Prices and quantities come only from the persisted pack snapshot.
-  const returnPage=order.pack.kind==="membership"?"membership-store.html":"star-coin-store.html",prefix=origin==="https://princess8815.github.io"?"/PrincessTGMusic":"";
+  const returnPage=order.pack.kind==="membership"?"upgrade-membership.html":"star-coin-store.html",prefix=origin==="https://princess8815.github.io"?"/PrincessTGMusic":"";
   const base="line_items[0][price_data]",params={mode:"payment","payment_method_types[0]":"card","automatic_tax[enabled]":"true",billing_address_collection:"required",client_reference_id:order.id,
    success_url:origin+prefix+"/pages/"+returnPage+"?digitalReturn="+order.id+"&session_id={CHECKOUT_SESSION_ID}",cancel_url:origin+prefix+"/pages/"+returnPage+"?digitalCancel="+order.id,
    "metadata[digital_order_id]":order.id,"payment_intent_data[metadata][digital_order_id]":order.id,
@@ -120,7 +123,7 @@ export async function fulfillDigital({read,commit,root,id,session,intent,refunde
   if(!account||val(account,"status")==="archived"){
    if(await commit([jsonWrite(root,path,{...order,refundReview:true,status:"refund_review"},doc)]))return {status:"refund_review"};continue;
   }
-  const now=clock(),pack=validatePack(order.pack),writes=[{verify:root+"/"+user,currentDocument:pre(account)}];
+  const now=clock(),pack=validatePack(order.pack,{allowPreviousAnnualPrice:true}),writes=[{verify:root+"/"+user,currentDocument:pre(account)}];
   if(pack.kind==="membership"){
    const fields=grantPurchase(memberDoc?.fields,pack,order.id,now);
    writes.push({update:{name:root+"/"+member,fields},currentDocument:pre(memberDoc)});

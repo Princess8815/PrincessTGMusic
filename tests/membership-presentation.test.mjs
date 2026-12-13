@@ -34,3 +34,13 @@ test("editable copy never replaces price, entitlements or future status",()=>{
  assert.throws(()=>validateTierCopy({...defaultTierCopy(),marina:"x".repeat(361)}),/Marina/);
  assert.equal(TIER_PERKS.marina.find(([s])=>s.includes("quest"))[1],true);
 });
+
+test("annual price is ten months without changing paid days or credit periods",async()=>{
+ const {membershipPack}=await import("../script/membership-tiers.mjs");
+ for(const [tier,total] of [["flowey",10000],["aqualily",30000],["marina",99000]]){
+  const annual=membershipPack(tier,true),month=membershipPack(tier);
+  assert.equal(annual.priceCents,total);assert.equal(annual.priceCents,month.priceCents*10);
+  assert.equal(annual.days,365);assert.equal(annual.creditPeriods,12);
+  assert.equal(tierOffers(tier,[{...annual,priceCents:month.priceCents*12}])[1].available,false);
+ }
+});

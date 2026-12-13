@@ -1,5 +1,5 @@
 // Keep the Upgrade navigation available even if Firebase or the promo fails.
-export const membershipUrl=tier=>new URL("../pages/membership-store.html"+(tier?"#tier-"+tier:""),import.meta.url);
+export const membershipUrl=tier=>new URL("../pages/upgrade-membership.html"+(tier?"#tier-"+tier:""),import.meta.url);
 export const membershipArt=tier=>new URL("../images/membership/"+tier+".svg",import.meta.url);
 export function attachUpgradeLink(nav){
  if(nav.querySelector(".ptg-upgrade-link"))return;

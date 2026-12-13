@@ -19,7 +19,8 @@ export function textCredits(input,output,{inputPerMillion=.75,outputPerMillion=4
  if(!Number.isSafeInteger(input)||!Number.isSafeInteger(output)||input<0||output<0)throw Error("Invalid token counts");
  return creditsForUsd((input*inputPerMillion+output*outputPerMillion)/1e6);
 }
+export const ANNUAL_BILLED_MONTHS=10;
 export function membershipPack(tier,annual=false){
  if(!meetsTier(tier,"flowey"))throw Error("Invalid paid tier");
- return {id:tier+(annual?"-annual":"-monthly"),name:TIERS[tier].name+(annual?" Annual":" Monthly"),tier,kind:"membership",priceCents:TIERS[tier].priceCents*(annual?12:1),days:annual?365:30,creditPeriods:annual?12:1,description:TIERS[tier].description,active:true};
+ return {id:tier+(annual?"-annual":"-monthly"),name:TIERS[tier].name+(annual?" Annual":" Monthly"),tier,kind:"membership",priceCents:TIERS[tier].priceCents*(annual?ANNUAL_BILLED_MONTHS:1),days:annual?365:30,creditPeriods:annual?12:1,description:TIERS[tier].description,active:true};
 }

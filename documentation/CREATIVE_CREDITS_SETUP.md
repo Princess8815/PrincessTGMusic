@@ -8,7 +8,7 @@ required for this release.
 ## Paid terms and credits
 
 - Bubbles is free, and Flowey, Aqualily and Marina are prepaid at $10, $30 and
-  $99 per 30 days. Their 365-day options are 12 times the price. These are
+  $99 per 30 days. Their 365-day options cost ten monthly payments ($100, $300 and $990 respectively), a two-month saving. Annual credits still arrive in twelve windows. These are
   one-time Stripe payments, not auto-renewing subscriptions.
 - Users with existing paid time receive Flowey during that time. New terms
   queue behind already-purchased time, including changes to a higher or lower

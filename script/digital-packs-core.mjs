@@ -1,10 +1,10 @@
-import {membershipPack,meetsTier} from "./membership-tiers.mjs";
+import {membershipPack,meetsTier,TIERS} from "./membership-tiers.mjs";
 export const DAY_MS=86400000;
 export const MAX_PACKS=80;
 export const PACK_ID=/^[a-z0-9][a-z0-9-]{0,59}$/;
 const ok=(v,m)=>{if(!v)throw Object.assign(Error(m),{status:400});};
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
-export function validatePack(raw){
+export function validatePack(raw,{allowPreviousAnnualPrice=false}={}){
  ok(raw&&PACK_ID.test(raw.id||""),"Use a lowercase pack ID (letters, digits, hyphens).");
  ok(["membership","coins"].includes(raw.kind),"Choose a pack type.");
  ok(typeof raw.name==="string"&&raw.name.trim().length>=1&&raw.name.trim().length<=80,"Enter a pack name (1–80 characters).");
@@ -14,12 +14,12 @@ export function validatePack(raw){
  ok(typeof raw.taxCode==="string"&&/^txcd_\d{8}$/.test(raw.taxCode),"Select a valid Stripe tax code.");
  const units=raw.kind==="membership"?raw.days:raw.coins;
  ok(int(units,1,raw.kind==="membership"?3650:100000000),"Invalid pack quantity.");
- const tier=raw.tier;if(tier!==undefined){ok(raw.kind==="membership"&&meetsTier(tier,"flowey"),"Invalid membership tier");const expected=membershipPack(tier,raw.days===365);ok(raw.id===expected.id&&raw.days===expected.days&&raw.priceCents===expected.priceCents,"Tier price or duration mismatch");}
+ const tier=raw.tier;if(tier!==undefined){ok(raw.kind==="membership"&&meetsTier(tier,"flowey"),"Invalid membership tier");const expected=membershipPack(tier,raw.days===365);const previous=allowPreviousAnnualPrice&&raw.days===365&&raw.priceCents===TIERS[tier].priceCents*12;ok(raw.id===expected.id&&raw.days===expected.days&&(raw.priceCents===expected.priceCents||previous),"Tier price or duration mismatch");}
  return { ...(tier?{tier,creditPeriods:raw.days===365?12:1}:{}),id:raw.id,kind:raw.kind,name:raw.name.trim(),description:raw.description.trim(),priceCents:raw.priceCents,active:raw.active,taxCode:raw.taxCode,...(raw.kind==="membership"?{days:units}:{coins:units})};
 }
 export function validateCatalog(raw){
  ok(Array.isArray(raw)&&raw.length<=MAX_PACKS,"Too many packs.");
- const packs=raw.map(validatePack);ok(new Set(packs.map(p=>p.id)).size===packs.length,"Duplicate pack ID.");return packs;
+ const packs=raw.map(p=>validatePack(p,{allowPreviousAnnualPrice:true}));ok(new Set(packs.map(p=>p.id)).size===packs.length,"Duplicate pack ID.");return packs;
 }
 export function memberStatus(expiresAt,now=Date.now()){
  const end=typeof expiresAt==="number"?expiresAt:Date.parse(expiresAt||"");

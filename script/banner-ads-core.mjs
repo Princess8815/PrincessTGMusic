@@ -9,7 +9,7 @@ const groups={
  "browse":["/audioPlayer","/albums","/arts/artsLanding","/pages/poems-home","/pages/releases","/pages/about-the-author","/pages/fruity-paradice","/pages/roadmap"],
  "content":["/audioPlayer/pages/song","/albums/album","/albums/braking-the-roolz","/albums/empowerment","/albums/fight-for-love","/albums/fire-and-peace","/albums/god-s-love","/albums/hope","/albums/moving-on","/albums/music-from-the-year","/albums/pride","/arts/herobrine/chapter1","/arts/herobrine/chapter2","/arts/herobrine/chapter3"],
  "game":["/pages/apple-catcher","/pages/cherry-empire","/pages/giving-tree","/pages/hanggirl","/pages/orange-knock-down","/pages/peach-panic","/pages/shiny-light"],
- "shop":["/pages/store","/pages/membership-store","/pages/star-coin-store","/pages/starlight-store"],
+ "shop":["/pages/store","/pages/membership-store","/pages/upgrade-membership","/pages/star-coin-store","/pages/starlight-store"],
  "challenge":["/pages/challenges","/pages/accidental-songwriters-challenge"]
 };
 export const BANNER_PATHS=Object.freeze(Object.values(groups).flat());

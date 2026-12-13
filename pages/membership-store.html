@@ -11,6 +11,11 @@
     <link rel="stylesheet" href="../styles/digital-packs.css">
     <script type="module" src="../script/site-shell.js"></script>
     <script type="module" src="../script/auth.js"></script>
+    <script>
+     if(/^#pack-(flowey|aqualily|marina)-(monthly|annual)$/.test(location.hash)&&!location.search){
+       location.replace("upgrade-membership.html"+location.hash);
+     }
+    </script>
     <script type="module" src="../script/digital-packs-store.js"></script>
   </head>
   <body>
@@ -30,7 +35,7 @@
       <section id="digital-packs" class="dp-section">
         <h2>Memberships</h2>
         <p>Choose your axolotl membership. Memberships are prepaid, with no automatic renewal. Creative Credits are allocated monthly when public AI is available.</p>
-        <div id="tier-comparison" class="dp-grid"></div><script type="module" src="../script/membership-comparison.js"></script>
+        <p><a href="upgrade-membership.html">Compare membership tiers and upgrade</a></p>
         <h2 id="available-membership-packs">Available prepaid packs</h2>
         <p id="digital-test-balance" hidden>
         </p>
