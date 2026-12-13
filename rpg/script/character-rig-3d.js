@@ -13,8 +13,14 @@ export function climbPose(phase,active=true){const s=Math.sin(phase),c=Math.cos(
 export function swimPose(time,moving){const s=Math.sin(time*5)*(moving?1:.35),p=gaitPose(0,0,time);return {...p,bob:Math.sin(time*2)*.025,lean:-.25,leftArm:-.7+s*.6,rightArm:-.7-s*.6,leftElbow:.45,rightElbow:.45,leftLeg:s*.28,rightLeg:-s*.28,tail:s*.5,handY:s*.055};}
 export function updateGait(state,time,x,z,moving,walkTime=null){
  const dt=clamp(time-(state.time??time),0,.1),dx=x-(state.x??x),dz=z-(state.z??z),distance=Math.hypot(dx,dz);
- const walking=moving??(distance>.0002&&distance<1);
- const target=walking?1:0;state.amount=(state.amount??0)+(target-(state.amount??0))*(1-Math.exp(-dt*14));
+ const teleported=distance>=1;
+ const walking=!teleported&&(moving??distance>.0002);
+ // Slow walkers take shorter strides rather than holding a full running pose
+ // while their movement barely advances the animation.
+ const speed=dt>0?distance/dt:0;
+ if(walking&&speed>.001)state.speed=state.speed==null?speed:state.speed+(speed-state.speed)*(1-Math.exp(-dt*18));
+ if(!walking)state.speed=null;
+ const target=walking?clamp((state.speed??0)/2.3,.32,1):0;state.amount=(state.amount??0)+(target-(state.amount??0))*(1-Math.exp(-dt*14));
  state.phase=(state.phase??0)+(walking?Math.min(distance,.5)*10.5:0);
  if(walking&&distance<.00001&&Number.isFinite(walkTime)&&Number.isFinite(state.walkTime))state.phase+=Math.max(0,walkTime-state.walkTime)*10;
  if(!walking&&state.amount<.01)state.amount=0;

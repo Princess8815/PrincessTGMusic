@@ -1,4 +1,5 @@
 import {createBowling,tickBowling,launchBowling} from "./arcade-bowling.js";
+import {faceNpcMotion} from "./npcs.js";
 import {arcadeScore} from "./village-arcade.js";
 // Rotate the original hall 180 degrees around its center. All world and physics coordinates use this frame.
 export const HALL={count:12,first:3.1,spacing:2.35,foul:30.5,scale:1,playerLane:5};
@@ -8,7 +9,7 @@ export function hallObjects(){
  const objects=[{id:"bowling-hall",type:"bowling-hall",x:15,y:36,label:"Starlight Lanes"},
  {id:"bowling-cashier",type:"bowling-cashier",x:1.85,y:50.7,label:"Bowling Cashier"},
  {id:"bowling-cashier-npc",type:"npc",name:"Penny",x:1,y:50.7,homeX:1,homeY:50.7,skin:"#eac4a9",gills:"#cc8f78",facing:"right"}];
- for(let i=0;i<HALL.count;i++){const x=HALL.first+i*HALL.spacing;objects.push({id:"bowling-rack-"+i,type:"bowling-rack",lane:i,label:"Lane "+(i+1)+" Ball Return",x:x+.65-.5,y:45.1});if([1,3,7,9,11].includes(i))objects.push({id:"bowler-"+i,type:"npc",name:["","Bubbles","","Coral","","","","Finley","","Pebble","","Splash"][i],x:x-.5,y:44.2,homeX:x-.5,homeY:44.2,skin:["#f2b0ce","#a6d7f3","#c8dfa7"][i%3],gills:"#d088ae",facing:"up"});}
+ for(let i=0;i<HALL.count;i++){const x=HALL.first+i*HALL.spacing;objects.push({id:"bowling-rack-"+i,type:"bowling-rack",lane:i,label:"Lane "+(i+1)+" Ball Return",x:x+.65-.5,y:45.1});if([1,3,7,9,11].includes(i))objects.push({id:"bowler-"+i,type:"npc",npcMotion:"scripted",name:["","Bubbles","","Coral","","","","Finley","","Pebble","","Splash"][i],x:x-.5,y:44.2,homeX:x-.5,homeY:44.2,skin:["#f2b0ce","#a6d7f3","#c8dfa7"][i%3],gills:"#d088ae",facing:"up"});}
  for(let i=0;i<5;i++)objects.push({id:"bowling-seat-"+i,type:"bowling-seat",x:12.5+i*4.0,y:49,label:"Bowling Table"});
  return objects.map(o=>({...o,x:hallX(o.x+.5)-.5,y:hallZ(o.y+.5)-.5,...(o.homeX!=null?{homeX:hallX(o.homeX+.5)-.5,homeY:hallZ(o.homeY+.5)-.5}:{}),...(o.facing?{facing:({up:"down",down:"up",left:"right",right:"left"}[o.facing]??o.facing)}:{})}));
 }
@@ -84,7 +85,7 @@ export function tickNpcBowlers(scene,dt,g){
  for(const [key,profile] of Object.entries(NPC_BOWLERS)){const i=Number(key),npc=scene.objects.find(o=>o.id==="bowler-"+i);if(!npc)continue;
  const q=games[i]??={s:createBowling(),name:npc.name,wait:1+i*.29,walk:0,weight:BALL_WEIGHTS[i%BALL_WEIGHTS.length],returnAge:RETURN_SECONDS,completedGames:0};const s=q.s;q.name=npc.name;
  const rackX=laneX(i)-.10,rackZ=hallZ(45.6)-.22,lineZ=HALL.foul-.18;
- const pose=(x,z,facing,moving,holding=false)=>{npc.x=x-.5;npc.y=z-.5;npc.facing=facing;npc.npcMoving=moving;npc.bowlingBall=holding?q.weight:false;};
+ const pose=(x,z,facing,moving,holding=false)=>{const dx=x-.5-npc.x,dz=z-.5-npc.y;npc.x=x-.5;npc.y=z-.5;faceNpcMotion(npc,dx,dz,moving&&Math.hypot(dx,dz)>1e-6,facing);npc.bowlingBall=holding?q.weight:false;};
  if(s.phase==="done"){
   if(q.finalHold==null){q.finalHold=12;q.completedGames++;q.lastScore=s.score;q.best=Math.max(q.best??0,s.score);}
   q.finalHold-=dt;pose(rackX,rackZ,"down",false);
@@ -99,7 +100,7 @@ export function tickNpcBowlers(scene,dt,g){
  }
  const previous=s.phase;tickBowling(s,dt);
  q.retreat=Math.min(1,(q.retreat??0)+dt/1.3);const f=q.retreat;
- pose(laneX(i)+(rackX-laneX(i))*f,lineZ+(rackZ-lineZ)*f,"up",f<1);
+ pose(laneX(i)+(rackX-laneX(i))*f,lineZ+(rackZ-lineZ)*f,f<1?"up":"down",f<1);
  if(previous!=="aim"&&s.phase==="aim")q.returnAge=0;
  }
 }

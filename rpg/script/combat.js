@@ -1,7 +1,7 @@
 import {rangeHit} from "./archery-range.js";
 import {achievementEvent} from "./achievements.js";
 import {walkHeight} from "./landscape-3d.js";
-import {isBow,isArrow,bowCharge,arrowDistance,ballisticArrowStep,bowAim,arrowDrift,rangedAccuracy,rangedMaxHit,launchVelocity,arrowSurvives,OUTDOOR_PURSUIT_TILES} from "./archery.js";
+import {isWeaponSheathed,isBow,isArrow,bowCharge,arrowDistance,ballisticArrowStep,bowAim,arrowDrift,rangedAccuracy,rangedMaxHit,launchVelocity,arrowSurvives,OUTDOOR_PURSUIT_TILES} from "./archery.js";
 import {dungeonDetection,patrolEnemy,navigateEnemy,detectEnemy,bossArena,inBossArena,enemyLeash} from "./enemy-navigation.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
 import {enemySpecial,specialTick,specialAttackGuard,specialAttackMultiplier,specialAttackCooldown,clearSpecials} from "./enemy-specials.js";
@@ -59,7 +59,7 @@ export class Combat{
  targetable(e){const g=this.game;return e?.hp>0&&!e.burrow&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
  nearest(){const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle,g.scene.tileSize);let best=null,d=profile.range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
  cycleTarget(){
-  const g=this.game,p=g.player;if(!p||p.weaponSheathed||!p.equipment.item("sword"))return false;
+  const g=this.game,p=g.player;if(!p||isWeaponSheathed(p)||!p.equipment.item("sword"))return false;
   const range=combatProfile(p,p.combatStyle,g.scene.tileSize).range;
   const candidates=(g.scene.enemies??[]).filter(e=>this.targetable(e)&&distance(p,e)<=range&&attackPathClear(g.scene,p,e,g.canOccupy)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   if(!candidates.length){g.notify("No reachable targets.");return false;}
@@ -69,7 +69,7 @@ export class Combat{
  }
  preferredTarget(){const e=this.target,g=this.game,p=g.player;return this.targetable(e)&&distance(e,p)<=combatProfile(p,p.combatStyle,g.scene.tileSize).range&&attackPathClear(g.scene,p,e,g.canOccupy)?e:this.nearest();}
  engage(enemy=this.preferredTarget()){
-  const g=this.game,p=g.player;if(p.weaponSheathed)return false;if(!this.targetable(enemy)){if(this.target&&!this.targetable(this.target))this.stop();return false;}
+  const g=this.game,p=g.player;if(isWeaponSheathed(p))return false;if(!this.targetable(enemy)){if(this.target&&!this.targetable(this.target))this.stop();return false;}
   if(!p.equipment.item("sword")){g.notify("Equip a weapon first.");return true;}
   if(isBow(p.equipment.item("sword"))){if(g.interactionSource)return this.beginBowDraw(g.interactionSource);return false;}
   if(this.target!==enemy){if(distance(p,enemy)>combatProfile(p,p.combatStyle,g.scene.tileSize).range)return false;g.workQueue.cancel("");this.target=enemy;if(!enemy.dummy){if(!enemy.alert)enemy.attackAt=this.time+enemy.def.cooldown;enemy.alert=true;enemy.regenCarry=0;enemy.returning=false;}this.hud.hidden=false;}
@@ -82,7 +82,7 @@ export class Combat{
  }
  beginBowDraw(source,target=null){
   const g=this.game,p=g.player,weapon=p?.equipment.item("sword"),ammo=p?.equipment.get("ammo");
-  if(!g.active||g.paused()||p?.weaponSheathed||!isBow(weapon)||p.climb||p.swimY!=null||g.developer?.active||g.dying||g.doorTravel)return false;
+  if(!g.active||g.paused()||isWeaponSheathed(p)||!isBow(weapon)||p.climb||p.swimY!=null||g.developer?.active||g.dying||g.doorTravel)return false;
   if(g.rangeRun&&performance.now()<g.rangeRun.start)return true;
   if(this.draw)return true;
   if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
@@ -93,7 +93,7 @@ export class Combat{
  }
  updateBowDraw(){
   const d=this.draw,g=this.game,p=g.player;if(!d)return;
-  if(p.weaponSheathed||g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||g.paused()||g.mobile?.menuOpen||p.climb||p.swimY!=null||g.developer?.active){this.cancelBowDraw();return;}
+  if(isWeaponSheathed(p)||g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||g.paused()||g.mobile?.menuOpen||p.climb||p.swimY!=null||g.developer?.active){this.cancelBowDraw();return;}
   const q=bowCharge(this.time-d.start,d.profile.cooldown);
   p.bowDraw={charge:q,weaponId:d.weaponId,target:d.target};
   const hud=document.getElementById("bow-draw-hud");if(hud){hud.hidden=false;document.getElementById("bow-draw-progress").value=q;document.getElementById("bow-draw-label").textContent="Draw "+Math.round(q*100)+"% · "+(q*d.profile.range/g.scene.tileSize).toFixed(1)+" / "+(d.profile.range/g.scene.tileSize)+" tiles";}
@@ -102,7 +102,7 @@ export class Combat{
   const d=this.draw,g=this.game,p=g.player;if(!d||d.source!==source)return false;
   const q=bowCharge(this.time-d.start,d.profile.cooldown);
   this.cancelBowDraw();
-  if(p.weaponSheathed||g.paused()||g.mobile?.menuOpen||g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||p.climb||p.swimY!=null||g.dying||g.doorTravel)return false;
+  if(isWeaponSheathed(p)||g.paused()||g.mobile?.menuOpen||g.scene!==d.scene||p.equipment.get("sword")?.id!==d.weaponId||p.climb||p.swimY!=null||g.dying||g.doorTravel)return false;
   if(q<.06)return true;
   const ammo=p.equipment.get("ammo");if(!ammo||!isArrow(ammo.id)||ammo.quantity<1){g.notify("Equip arrows first.");return true;}
   const required=p.equipment.item("ammo")?.rangedLevel??1;if(!g.rangeRun&&(p.skills.ranged?.level??1)<required){g.notify("Ranged level "+required+" required to use these arrows.");return true;}
@@ -149,7 +149,7 @@ export class Combat{
  }
  tryAttack(e){
   const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle,g.scene.tileSize);
-  if(p.weaponSheathed)return "Unsheathe your weapon first.";
+  if(isWeaponSheathed(p))return "Unsheathe your weapon first.";
   if(!e||e.hp<=0||!(g.scene.enemies??[]).includes(e))return "No target.";
   if(e.burrow)return "The mole is underground.";
   if(e.jump)return "Enemy is in the air. Dodge the slam.";
@@ -194,17 +194,17 @@ export class Combat{
     if(scene.id===MINE&&miningSpecial(g,e,this.time)){if(g.dying)return;continue;}
     if(scene.id!==MINE&&!e.def.specials?.length&&e.monsterId!=="rat_king"&&e.monsterId!=="maze_mole"&&bossJump(g,e,dt,canOccupy,this.time)){if(g.scene!==scene)return;continue;}
     if(g.workQueue.job)g.workQueue.cancel("Production interrupted by a monster.");
-    if(!p.weaponSheathed&&!profile.ranged&&!this.target&&this.autoInitiate&&this.targetable(e)&&distance(e,p)<=profile.range&&attackPathClear(scene,p,e,canOccupy)&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
+    if(!isWeaponSheathed(p)&&!profile.ranged&&!this.target&&this.autoInitiate&&this.targetable(e)&&distance(e,p)<=profile.range&&attackPathClear(scene,p,e,canOccupy)&&p.equipment.item("sword")){this.target=e;this.hud.hidden=false;}
     const d=distance(e,p),stop=enemyMeleeSpacing(scene,e),clear=attackPathClear(scene,e,p,canOccupy);if(d>stop+.5)navigateEnemy(scene,e,p,dt*Math.max(20,e.def.speed),canOccupy,this.time,leash,stop);else if(e.boss&&d<stop-.5&&d>0){const step=Math.min(stop-d,dt*Math.max(20,e.def.speed)),x=e.x+(e.x-p.x)/d*step,y=e.y+(e.y-p.y)/d*step;if((!arena||!arena.authored||inBossArena(scene,e,{x,y}))&&canOccupy(scene,x,y,10)){e.x=x;e.y=y;}}if(d<=stop+.5&&clear)e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);
     if(distance(e,p)<=stop+scene.tileSize*.35&&this.time>=e.attackAt&&attackPathClear(scene,e,p,canOccupy)){g.unsheatheWeapon?.(true);e.attackAt=this.time+e.def.cooldown*specialAttackCooldown(e,this.time);e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=Math.round(damageTaken(profile,style,Math.random,e.def)*specialAttackMultiplier(e,this.time));g.audio.playEffect(hit?"hurt":"miss");g.audio.creatureSound(e,"attack");p.stats.health=Math.max(0,p.stats.health-Math.max(0,hit-horseDamage(g,hit)));const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
    }else patrolEnemy(scene,e,dt,canOccupy,this.time);
   }
   if(this.target&&!this.targetable(this.target))this.stop(true);
-  if(!p.weaponSheathed&&!profile.ranged&&this.autoInitiate&&(!this.target||distance(p,this.target)>profile.range)){const next=this.nearest();if(next&&next!==this.target&&!next.dummy&&p.equipment.item("sword"))this.engage(next);}
+  if(!isWeaponSheathed(p)&&!profile.ranged&&this.autoInitiate&&(!this.target||distance(p,this.target)>profile.range)){const next=this.nearest();if(next&&next!==this.target&&!next.dummy&&p.equipment.item("sword"))this.engage(next);}
   const e=this.target;if(!e)return;
   if(g.dying||g.dungeonVictoryPending)return;
   if(!profile.ranged&&this.attackMode==="hybrid"&&distance(p,e)>profile.range+48){this.stop();return;}
-  const reason=p.weaponSheathed?"Weapon sheathed":profile.ranged?"Hold interact to draw, release to shoot.":this.manual?"Manual attacks: press your interact key":this.tryAttack(e);
+  const reason=isWeaponSheathed(p)?"Weapon sheathed":profile.ranged?"Hold interact to draw, release to shoot.":this.manual?"Manual attacks: press your interact key":this.tryAttack(e);
   if(this.target!==e)return;
   this.label.textContent=e.def.name+(e.dummy?" · Practice": " · Lv "+e.level+" · "+e.hp+"/"+e.maxHp+" HP")+" · "+(profile.ranged?"Ranged":style);
   this.hint.textContent=reason||"Automatic combat";this.bar.value=profile.ranged?(this.draw?bowCharge(this.time-this.draw.start,profile.cooldown):0):clamp(1-(this.nextAttack-this.time)/this.lastCooldown,0,1);

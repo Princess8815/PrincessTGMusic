@@ -1,3 +1,4 @@
+import {walkScriptedNpc} from "./npcs.js";
 // A shared, persistent redemption machine. Coordinates are centimeters on the lower tray.
 export const PUSHER_W=100,PUSHER_EDGE=112,PUSHER_R=3.35;
 export const PUSHER_PLUSH=["arcade_pink_plush","arcade_blue_plush","arcade_gold_plush"];
@@ -61,8 +62,7 @@ export function tickPusherWorld(g,dt){
   if(active){m.npcDrops=0;m.npcWait=Math.max(m.npcWait,6);}else{m.npcWait-=dt;if(m.npcWait<=0&&m.npcDrops===0){m.npcVisitor=((m.npcVisitor??-1)+1)%visitors.length;m.npcDrops=3+Math.floor(Math.random()*4);m.npcDelay=1.6;m.npcWait=rnd(22,42);}}
   for(const [i,npc] of visitors.entries()){
    const playing=!active&&m.npcDrops>0&&i===(m.npcVisitor??0),tx=playing?station.x:npc.homeX??station.x+1.6,ty=playing?station.y+1.6:npc.homeY??station.y+2.6;
-   const dx=tx-npc.x,dy=ty-npc.y,len=Math.hypot(dx,dy),step=Math.min(len,dt*1.4);if(len>.001){npc.x+=dx/len*step;npc.y+=dy/len*step;}
-   npc.npcMoving=len>.06;npc.facing=playing?"up":"left";npc.npcActivity=playing&&len<.15?"working":null;
+   const len=walkScriptedNpc(npc,tx,ty,dt,1.4,playing?"up":"left");npc.npcActivity=playing&&!npc.npcMoving?"working":null;
    if(playing&&len<.15){m.npcDelay-=dt;if(m.npcDelay<=0){dropPusher(m,rnd(7,93));m.npcDrops--;m.npcDelay=rnd(.8,1.8);}}
   }
  }

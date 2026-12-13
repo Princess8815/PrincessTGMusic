@@ -133,4 +133,5 @@ export function arrowStep(shot,dt,scene,canOccupy,enemies,targetable,heightAt=nu
 }
  
 export const isCombatWeapon=item=>Boolean(item&&(isBow(item)||item.weaponClass||item.equipmentSlot==="sword"||item.toolType==="sword"||item.category==="Weapon"));
-export const visibleHeldItem=(player,item)=>player?.weaponSheathed&&isCombatWeapon(item)?null:item;
+export const isWeaponSheathed=player=>!!(player?.weaponSheathed||player?.sprinting);
+export const visibleHeldItem=(player,item)=>isWeaponSheathed(player)&&isCombatWeapon(item)?null:item;
