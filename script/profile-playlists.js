@@ -14,7 +14,7 @@ import {
 
 const $=id=>document.getElementById(id);
 const audio=$("profile-playlist-audio");
-let appPlaying=false,appTrack=null,offlineUrls=new Set();
+let appPlaying=false,appTrack=null,offlineUrls=new Set(),offlinePaid=false,offlineVerified=false;
 let importPreview=null,catalogReady=false;
 let selectedId="",catalog=new Map(),audioPaths=[],currentKey="",shuffling=false,shuffleRemaining=[];
 let searchTerm="",sortMode="recent",colorFilter="all";
@@ -148,9 +148,9 @@ function refreshList(){
       const download=document.createElement("button");
       download.type="button";download.className="playlist-row-download";
       const available=playlist.tracks.filter(k=>audioPaths.includes(k)).length,saved=offlineCount(playlist);
-      download.textContent=available&&saved===available?"✓ Downloaded":"↓ Download playlist";
+      download.textContent=!offlinePaid?(offlineVerified?"Paid members only":"Checking membership…"):available&&saved===available?"✓ Downloaded":"↓ Download playlist";
       download.setAttribute("aria-label","Download playlist "+playlist.name);
-      download.disabled=!available;
+      download.disabled=!available||!offlinePaid;
       download.addEventListener("click",()=>requestPlaylistDownload(playlist));
       li.append(download);
     }
@@ -172,7 +172,7 @@ function refreshList(){
     $("profile-playlist-color").value=playlist.color;
     $("profile-playlist-selected-swatch").style.setProperty("--playlist-color",playlist.color);
     $("profile-playlist-delete").disabled=false;
-    $("profile-playlist-download").hidden=!isAppParent(window);$("profile-playlist-download").disabled=!playable().length;
+    $("profile-playlist-download").hidden=!isAppParent(window);$("profile-playlist-download").disabled=!playable().length||!offlinePaid;$("profile-playlist-download").textContent=offlinePaid?"Download playlist":offlineVerified?"Paid members only":"Checking membership…";
   }
   renderTracks();
 }
@@ -354,7 +354,7 @@ $("profile-playlist-export").addEventListener("click",()=>{
 });
 
 function requestPlaylistDownload(p){
-  const uid=auth.currentUser?.uid;if(!p||!uid||!isAppParent(window))return;
+  const uid=auth.currentUser?.uid;if(!p||!uid||!isAppParent(window)||!offlinePaid)return;
   const keys=p.tracks.filter(k=>audioPaths.includes(k));if(!keys.length)return;
   window.parent.postMessage({type:"ptg-download-queue",owner:uid,name:p.name,tracks:keys.map(k=>({title:songEntry(k).title,url:audioLink(k)}))},location.origin);
   status("Download requested. Check the app download panel.");
@@ -363,10 +363,10 @@ $("profile-playlist-download").onclick=()=>requestPlaylistDownload(selected());
 $("profile-playlist-track-section").addEventListener("toggle",()=>{renderTracks();for(const b of $("profile-playlist-library").querySelectorAll("button[aria-current]"))b.setAttribute("aria-expanded",String(b.getAttribute("aria-current")==="true"&&$("profile-playlist-track-section").open))});
 window.addEventListener("message",e=>{
   if(!isAppParent(window)||e.source!==window.parent||e.origin!==location.origin||e.data?.type!=="ptg-offline-state"||e.data.owner!==auth.currentUser?.uid||!Array.isArray(e.data.urls))return;
-  offlineUrls=new Set(e.data.urls.filter(x=>typeof x==="string"));refreshList();
+  offlinePaid=e.data.paid===true;offlineVerified=e.data.verified===true;offlineUrls=new Set(e.data.urls.filter(x=>typeof x==="string"));refreshList();
 });
 onAuthStateChanged(auth,user=>{
-  stopAudio();offlineUrls=new Set();$("profile-playlist-track-section").open=false;
+  stopAudio();offlineUrls=new Set();offlinePaid=false;offlineVerified=false;$("profile-playlist-track-section").open=false;
   selectedId=user?(localStorage.getItem(storageKey())||""):"";
   catalog=new Map();audioPaths=[];catalogReady=false;resetImport(true);
   refreshList();
