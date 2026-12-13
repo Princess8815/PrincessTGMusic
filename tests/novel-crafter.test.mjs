@@ -185,3 +185,32 @@ test("a full-length bulk outline reaches only its own chapter's generation reque
  assert.match(prompts[1],/Second chapter marker/);
  assert.doesNotMatch(prompts[1],/First chapter marker/);
 });
+
+test("legacy Word front matter never shifts numbered instructions or generation",()=>{
+ const p=newProject(),cover=Object.assign(newChapter(),{title:"Front matter",body:"Original cover copy.",min:40,max:80});
+ p.chapters=[cover,...Array.from({length:28},(_,i)=>Object.assign(newChapter(),{title:String(i+1)}))];
+ const matches=planChapterOutlineImport(p.chapters,"[1]\nOpen on Halloween.\n[28]\nEnd on the photograph.");
+ assert.deepEqual(matches.map(x=>[x.index,x.id,x.number]),[[1,p.chapters[1].id,1],[28,p.chapters[28].id,28]]);
+ assert.throws(()=>planChapterOutlineImport(p.chapters,"[29]\nExtra"),/1 to 28/);
+ assert.equal(applyChapterSettings(p.chapters,{min:2000,max:4000,mode:"expand"}),28);
+ assert.deepEqual([cover.min,cover.max,cover.body],[40,80,"Original cover copy."]);
+ const tasks=planBook(p,"revise");
+ assert.equal(tasks.length,28);
+ assert.equal(tasks[0].chapterId,p.chapters[1].id);
+ assert.throws(()=>planChapter(p,cover,{regenerate:true}),/Front matter/);
+ const first=buildChapterRequest(p,tasks[0]).prompt;
+ assert.match(first,/chapter 1 of 28/);
+ assert.doesNotMatch(first,/Original cover copy/);
+ assert.match(buildChapterRequest(p,tasks.at(-1)).prompt,/chapter 28 of 28/);
+});
+test("front matter stays in exports without a chapter anchor or table of contents entry",()=>{
+ const p=newProject();
+ p.chapters.unshift(Object.assign(newChapter(),{frontMatter:true,title:"Renamed introduction",body:"Unchanged cover text."}));
+ p.layout.toc=true;
+ const {pages}=manuscriptModel(p);
+ assert.match(pages[1].html,/Unchanged cover text/);
+ assert.doesNotMatch(pages[1].html,/doc-heading-chapter/);
+ assert.match(pages[2].html,/#doc-heading-chapter-1/);
+ assert.doesNotMatch(pages[2].html,/Renamed introduction|#doc-heading-chapter-2/);
+ assert.match(pages[3].html,/id="doc-heading-chapter-1"/);
+});

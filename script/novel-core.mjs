@@ -23,40 +23,44 @@ export function measuredLayout(layout={}){
  if(top+bottom>height-1)top=bottom=.35;
  return {paper,width,height,top,right,bottom,left,orientation:width>height?"landscape":"portrait",font:FONTS.includes(layout.font)?layout.font:FONTS[0],size:clamp(layout.size,8,30,11),numbers:layout.numbers!==false,titlePage:layout.titlePage!==false,toc:layout.toc===true,chapterBreaks:layout.chapterBreaks!==false,header:"",footer:"",numberStart:1,numberPosition:"footer"};
 }
-export function chapterTitle(chapter,index){return chapter.title.trim()||"Chapter "+(1+index);}
+// Recognize Word imports made before the explicit marker was added.
+export const isFrontMatter=chapter=>chapter?.frontMatter===true||/^front matter$/i.test(chapter?.title?.trim()??"");
+export const numberedChapters=chapters=>chapters.filter(c=>!isFrontMatter(c));
+export function chapterTitle(chapter,index){return chapter.title.trim()||(isFrontMatter(chapter)?"Front matter":"Chapter "+(1+index));}
 export function applyChapterSettings(chapters,{min=null,max=null,mode=""}={}){
  const range=min!==null||max!==null;
  if(range&&!validWords(min,max))throw Error("Enter both word limits, from 25 to 12,000, with the minimum no greater than the maximum.");
  if(mode&&!["preserve","expand","rewrite"].includes(mode))throw Error("Choose a valid prose mode.");
  if(!range&&!mode)throw Error("Enter a word range or choose a prose mode to apply.");
- for(const c of chapters){
+ const targets=numberedChapters(chapters);
+ for(const c of targets){
   if(range){c.min=min;c.max=max;}
   if(mode)c.mode=mode;
  }
- return chapters.length;
+ return targets.length;
 }
 export function planChapterOutlineImport(chapters,source,{field="outline",policy="append"}={}){
  if(!["outline","instructions"].includes(field)||!["append","replace"].includes(policy))throw Error("Choose where to put the chapter blocks.");
  // Numbered headings are chapter positions, independent of custom chapter titles.
  const heading=/^\s*\[\s*(?:chapter\s+)?(\d+)\s*\]\s*:?\s*(.*)$/i;
  const lines=String(source??"").trim().split(/\r\n?|\n/);
- const seen=new Set(), result=[];
+ const seen=new Set(), result=[], numbered=numberedChapters(chapters);
  let number=0, body=[];
  const flush=()=>{
   if(!number)return;
-  const text=body.join("\n").trim(),chapter=chapters[number-1];
+  const text=body.join("\n").trim(),chapter=numbered[number-1];
   if(!text)throw Error("Chapter "+number+" has a heading but no text.");
   const before=String(chapter[field]??"");
   const alreadyThere=before.trim()===text||before.trimEnd().endsWith("\n\n"+text);
   const value=policy==="append"&&before.trim()?(alreadyThere?before:before.trimEnd()+"\n\n"+text):text;
   if(value.length>FIELD_LIMITS[field])throw Error("Chapter "+number+" would exceed "+FIELD_LIMITS[field].toLocaleString()+" characters in its "+(field==="outline"?"outline":"instructions")+". Shorten the text or choose Replace existing text.");
-  result.push({id:chapter.id,number,field,before,text,value});
+  result.push({id:chapter.id,number,index:chapters.indexOf(chapter),field,before,text,value});
  };
  for(const [i,line] of lines.entries()){
   const match=heading.exec(line);
   if(match){
    flush();number=Number(match[1]);body=[match[2]];
-   if(!Number.isSafeInteger(number)||number<1||number>chapters.length)throw Error("Line "+(i+1)+": chapter "+match[1]+" doesn’t exist in this novel. Use a number from 1 to "+chapters.length+".");
+   if(!Number.isSafeInteger(number)||number<1||number>numbered.length)throw Error("Line "+(i+1)+": chapter "+match[1]+" doesn’t exist in this novel. "+(numbered.length?"Use a number from 1 to "+numbered.length+".":"Add a manuscript chapter first."));
    if(seen.has(number))throw Error("Chapter "+number+" appears twice. Combine it into one block.");
    seen.add(number);
   }else if(/^\s*\[\s*(?:chapter\b|\d)/i.test(line)){
@@ -69,7 +73,7 @@ export function planChapterOutlineImport(chapters,source,{field="outline",policy
  return result;
 }
 export function planBook(project,scope="unfinished"){
- return project.chapters.flatMap((c,i)=>{
+ return numberedChapters(project.chapters).flatMap((c,i)=>{
   const revising=scope==="revise"&&(c.mode==="expand"||c.mode==="rewrite");
   if(!revising&&wordCount(c.body)>=c.min)return [];
   try{const task=planChapter(project,c,{regenerate:revising});return task?[task]:[];}
@@ -77,6 +81,7 @@ export function planBook(project,scope="unfinished"){
  });
 }
 export function planChapter(project,chapter,{regenerate=false}={}){
+ if(isFrontMatter(chapter))throw Error("Front matter isn’t a generation chapter. Choose a numbered chapter.");
  const {min,max}=chapter;
  if(!validWords(min,max))throw Error("Word limits must be whole numbers from 25 to 12,000, with minimum no greater than maximum.");
  const prefix=chapter.mode==="preserve"?chapter.body:"", words=wordCount(prefix);
@@ -93,14 +98,14 @@ export function remainingSections(task){
 }
 export function isFinalSection(task){return task.target-wordCount(currentDraft(task))<=SECTION_WORDS;}
 export function buildChapterRequest(project,task){
- const index=project.chapters.findIndex(c=>c.id===task.chapterId),chapter=project.chapters[index];
+ const numbered=numberedChapters(project.chapters),index=numbered.findIndex(c=>c.id===task.chapterId),chapter=numbered[index];
  if(!chapter)throw Error("Chapter was removed.");
  const draft=currentDraft(task),count=wordCount(draft),left=Math.max(1,task.target-count);
  const target=Math.min(SECTION_WORDS,left),maximum=Math.min(task.max-count,Math.ceil(target*1.13)+8);
  if(maximum<1)throw Error("The chapter has reached its maximum word count.");
  const minimum=Math.min(maximum,left<=SECTION_WORDS?Math.max(1,task.min-count,Math.floor(target*.85)):Math.floor(target*.9));
  const final=isFinalSection(task);
- const prior=project.chapters.slice(0,index),previous=prior.at(-1);
+ const prior=numbered.slice(0,index),previous=prior.at(-1);
  const recent=prior.map((c,i)=>c.continuity.trim()?chapterTitle(c,i)+": "+c.continuity.trim():"").filter(Boolean).join("\n").slice(-3400);
  // One bounded section per call, even when a 100-chapter book is queued.
  const context=[
@@ -115,7 +120,7 @@ export function buildChapterRequest(project,task){
   ["Current chapter ending; continue without repeating",draft.slice(-2100)],
   [task.mode==="expand"?"Author's draft to expand and retain key scenes from":"Prior draft for reference (rewrite instead of quoting)",!task.parts.length&&task.mode!=="preserve"?clean(task.source,3200):""]
  ].filter(([,v])=>v).map(([k,v])=>k+":\n"+v).join("\n\n");
- const prompt="Write new prose for chapter "+(index+1)+" of "+project.chapters.length+" ("+chapterTitle(chapter,index)+"). "+(task.mode==="preserve"?"Preserve the existing author draft exactly and only append to it.":task.mode==="expand"?"Expand the source draft, preserving its important scenes, voice and continuity.":"Rewrite the chapter from its outline, using the source draft for reference.")+" Return only new prose; do not repeat the heading, instructions or earlier paragraphs. "+(final?"Bring this chapter to its intended ending.":"This is an interior section of the chapter; continue naturally and do not conclude the chapter yet.")+" Write "+minimum+" to "+maximum+" words; aim for "+target+". Retain established facts, voice, timeline and character arcs. Finish with a separate line ===CONTINUITY=== and a concise factual continuity ledger (key events, changed relationships, timeline, unresolved threads; up to 120 words). No other metadata.\n\n"+context;
+ const prompt="Write new prose for chapter "+(index+1)+" of "+numbered.length+" ("+chapterTitle(chapter,index)+"). "+(task.mode==="preserve"?"Preserve the existing author draft exactly and only append to it.":task.mode==="expand"?"Expand the source draft, preserving its important scenes, voice and continuity.":"Rewrite the chapter from its outline, using the source draft for reference.")+" Return only new prose; do not repeat the heading, instructions or earlier paragraphs. "+(final?"Bring this chapter to its intended ending.":"This is an interior section of the chapter; continue naturally and do not conclude the chapter yet.")+" Write "+minimum+" to "+maximum+" words; aim for "+target+". Retain established facts, voice, timeline and character arcs. Finish with a separate line ===CONTINUITY=== and a concise factual continuity ledger (key events, changed relationships, timeline, unresolved threads; up to 120 words). No other metadata.\n\n"+context;
  const encoded=new TextEncoder().encode(prompt);
  const bounded=encoded.length>32000?new TextDecoder().decode(encoded.subarray(0,31995)).replace(/�$/,""):prompt;
  return {prompt:bounded,maxOutputTokens:Math.min(MAX_OUTPUT_TOKENS,Math.max(350,Math.ceil(target*2.5)+400))};
@@ -147,8 +152,10 @@ export function manuscriptModel(project,images=new Map()){
  push(artwork(project.coverId,"Book cover",layout.height-layout.top-layout.bottom-.35));
  if(layout.titlePage)push('<h1 style="text-align:center;font-family:'+layout.font+';margin-top:.8in">'+escape(project.title||"Untitled novel")+'</h1><p style="text-align:center;'+font+'">'+escape(project.author)+"</p>");
  if(project.dedication.trim())push(heading("Dedication")+paragraphs(project.dedication));
- if(layout.toc)push(heading("Contents")+'<div class="doc-toc">'+project.chapters.map((c,i)=>'<p style="'+font+'"><a href="#doc-heading-chapter-'+(i+1)+'">'+escape(chapterTitle(c,i))+"</a></p>").join("")+"</div>");
- const chapters=project.chapters.map((c,i)=>heading(chapterTitle(c,i),i)+artwork(c.imageId,"Illustration for "+chapterTitle(c,i),Math.min(3,(layout.height-layout.top-layout.bottom)/2))+paragraphs(c.body));
+ for(const c of project.chapters.filter(isFrontMatter))push(artwork(c.imageId,"Front matter illustration",Math.min(3,(layout.height-layout.top-layout.bottom)/2))+paragraphs(c.body));
+ const numbered=numberedChapters(project.chapters);
+ if(layout.toc&&numbered.length)push(heading("Contents")+'<div class="doc-toc">'+numbered.map((c,i)=>'<p style="'+font+'"><a href="#doc-heading-chapter-'+(i+1)+'">'+escape(chapterTitle(c,i))+"</a></p>").join("")+"</div>");
+ const chapters=numbered.map((c,i)=>heading(chapterTitle(c,i),i)+artwork(c.imageId,"Illustration for "+chapterTitle(c,i),Math.min(3,(layout.height-layout.top-layout.bottom)/2))+paragraphs(c.body));
  if(layout.chapterBreaks)chapters.forEach(push);else push(chapters.join(""));
  if(project.bio.trim())push(heading("About the author")+paragraphs(project.bio));
  if(!pages.length)push("<p><br></p>");

@@ -6,10 +6,10 @@ import {createNovelStore} from "./novel-store.mjs";
 import {makeDocx} from "./docs-word-export.js";
 import {readNovelDocx,splitWordChapters} from "./novel-docx-import.mjs";
 import {
- MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,isFinalSection,manuscriptModel,
- measuredLayout,newChapter,newProject,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,
+ MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,isFinalSection,isFrontMatter,manuscriptModel,
+ measuredLayout,newChapter,newProject,numberedChapters,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,
  remainingSections,validDraft,validWords,wordCount
-} from "./novel-core.mjs";
+} from "./novel-core.mjs?v=front-matter-1";
 
 const $=id=>document.getElementById(id);
 const API="https://princesstg-ai.transgirl1991.workers.dev/creative/";
@@ -31,6 +31,7 @@ let wordPreview=null,wordBlocks=null,wordEpoch=0,wordBusy=false,wordSaving=false
 
 const here=(ctx,p)=>!!ctx&&owner===ctx&&auth.currentUser?.uid===ctx.uid&&(!p||project===p);
 const chapter=()=>project?.chapters[selected];
+const sectionTitle=c=>chapterTitle(c,numberedChapters(project.chapters).indexOf(c));
 const tier=()=>membership?.ready?currentTier(membership):null;
 function eligible(required){
  const actual=tier();
@@ -58,9 +59,9 @@ function readDraftStatus(){
  const c=chapter();if(!c)return;
  const count=wordCount(c.body);
  const range=validWords(c.min,c.max);
- const msg=!range?"Set a valid minimum and maximum.":count<c.min?"Below the minimum.":count>c.max?"Above the maximum.":"In range.";
+ const msg=isFrontMatter(c)?"Front matter · excluded from chapter generation.":!range?"Set a valid minimum and maximum.":count<c.min?"Below the minimum.":count>c.max?"Above the maximum.":"In range.";
  $("chapter-words").textContent=fmt(count)+" words · "+msg;
- $("book-words").textContent=fmt(project.chapters.reduce((sum,x)=>sum+wordCount(x.body),0))+" book words";
+ $("book-words").textContent=fmt(numberedChapters(project.chapters).reduce((sum,x)=>sum+wordCount(x.body),0))+" book words";
  if(c.draft)$("draft-count").textContent=fmt(wordCount(c.draft))+" draft words. Using it replaces the current chapter.";
 }
 function resetOutlinePreview(){
@@ -88,7 +89,7 @@ function refreshBooks(){
  $("projects").value=project?.id||"";
 }
 function refreshChapters(){
- $("chapters").replaceChildren(...project.chapters.map((c,i)=>option(chapterTitle(c,i),c.id)));
+ $("chapters").replaceChildren(...project.chapters.map(c=>option(sectionTitle(c),c.id)));
  $("chapters").value=chapter().id;
 }
 function refreshJob(){
@@ -97,8 +98,8 @@ function refreshJob(){
  if(job){
   $("job-progress").max=job.tasks.length;
   $("job-progress").value=job.cursor;
-  const t=job.tasks[job.cursor], c=t&&project.chapters.find(x=>x.id===t.chapterId), index=project.chapters.indexOf(c);
-  $("job-label").textContent=[job.cursor+" of "+job.tasks.length+" chapters processed",c?chapterTitle(c,index):"",fmt(job.spent)+" / "+fmt(job.limit)+" credits",job.detail||""].filter(Boolean).join(" · ");
+  const t=job.tasks[job.cursor], c=t&&project.chapters.find(x=>x.id===t.chapterId);
+  $("job-label").textContent=[job.cursor+" of "+job.tasks.length+" chapters processed",c?sectionTitle(c):"",fmt(job.spent)+" / "+fmt(job.limit)+" credits",job.detail||""].filter(Boolean).join(" · ");
  }
  $("pause-job").disabled=!running||!!stop;
  $("resume-job").disabled=running||!job||artBusy;
@@ -112,6 +113,7 @@ function syncControls(){
  for(const id of ["new-project","import-word","import-word-generation","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","whole-book-scope","bulk-min","bulk-max","bulk-mode","bulk-apply","bulk-outline-source","bulk-outline-field","bulk-outline-policy","bulk-outline-preview","accept-draft","discard-draft","restore-draft","candidate"])
   $(id).disabled=locked;
  for(const id of ["art-role","art-quality","art-prompt","image-quote","art-file","image-send"])$(id).disabled=locked||artBusy;
+ $("generate-chapter").disabled=locked||isFrontMatter(chapter());
  $("bulk-outline-apply").disabled=locked||!outlinePreview?.some(entry=>entry.before!==entry.value);
  $("move-up").disabled=locked||selected===0;
  $("move-down").disabled=locked||selected===project.chapters.length-1;
@@ -144,7 +146,7 @@ function renderGallery(){
  for(const asset of project.assets){
   const fig=document.createElement("figure"),img=document.createElement("img"),caption=document.createElement("figcaption");
   const url=URL.createObjectURL(asset.blob);thumbs.push(url);img.loading="lazy";img.src=url;img.alt=asset.name;
-  const roles=[project.coverId===asset.id?"Cover":"",...project.chapters.flatMap((c,i)=>c.imageId===asset.id?[chapterTitle(c,i)]:[])].filter(Boolean);
+  const roles=[project.coverId===asset.id?"Cover":"",...project.chapters.flatMap(c=>c.imageId===asset.id?[sectionTitle(c)]:[])].filter(Boolean);
   caption.textContent=asset.name+(roles.length?" · "+roles.join(", "):"");
   fig.append(img,caption);
   for(const [label,fn] of [
@@ -286,6 +288,7 @@ watchSelfMembership(state=>void openAccount(state));
 for(const [group,els] of Object.entries(form))for(const el of els)el.addEventListener("input",()=>{
  if(!here(owner,project)||project.job||running||opening)return;
  const key=el.dataset[group],target=fieldTargets()[group];
+ if(group==="chapter"&&key==="title"&&isFrontMatter(target))target.frontMatter=true;
  target[key]=fieldValue(el);
  if(group==="project"&&key==="title")refreshBooks();
  if(group==="chapter"&&key==="title")refreshChapters();
@@ -374,6 +377,7 @@ $("word-import-parse").onclick=guard(async()=>{
   const chapters=splitWordChapters(blocks,{custom:$("word-import-marker").value,wordHeadings:$("word-import-headings").checked,separateNotes:$("word-import-notes").checked,split:$("word-import-split").checked});
   if(!chapters.length)throw Error("No chapter text or notes were found in this Word file.");
   if(chapters.length>MAX_CHAPTERS)throw Error("Found "+chapters.length+" sections. Turn off Word headings or chapter splitting to stay within the "+MAX_CHAPTERS+"-chapter limit.");
+  for(const c of chapters)if(isFrontMatter(c))c.frontMatter=true;
   wordPreview={chapters};
   $("word-import-book-title").value=f.name.replace(/\.docx$/i,"").slice(0,120);
   $("word-import-chapter").replaceChildren(...chapters.map((c,i)=>option(c.title,i)));
@@ -388,7 +392,7 @@ $("word-import-confirm").onclick=guard(async()=>{
  if(!wordPreview||wordBusy||$("word-import-confirm").disabled)return;
  const imported=newProject(),title=$("word-import-book-title").value.trim();
  imported.title=title||"Imported Word manuscript";
- imported.chapters=wordPreview.chapters.map(c=>({...newChapter(),title:c.title.trim(),body:c.body,notes:c.notes}));
+ imported.chapters=wordPreview.chapters.map(c=>({...newChapter(),title:c.title.trim(),body:c.body,notes:c.notes,...(isFrontMatter(c)?{frontMatter:true}:{})}));
  const token=wordEpoch;wordBusy=wordSaving=true;opening=true;clearTimeout(saveTimer);syncControls();
  for(const id of ["word-import-parse","word-import-confirm","word-import-close","word-import-file","word-import-marker","word-import-headings","word-import-notes","word-import-split"])$(id).disabled=true;
  wordStatus("Saving the new novel in this browser…");
@@ -518,7 +522,7 @@ $("bulk-outline-preview").onclick=guard(()=>{
   outlinePreview=planChapterOutlineImport(p.chapters,$("bulk-outline-source").value,{field,policy});
   for(const entry of outlinePreview){
    const item=document.createElement("li"), details=document.createElement("details"), title=document.createElement("summary"), text=document.createElement("p");
-   const c=p.chapters[entry.number-1];
+   const c=p.chapters[entry.index];
    const action=entry.before===entry.value?"unchanged":!entry.before.trim()?"add":policy==="replace"?"replace existing text":"append";
    title.textContent="Chapter "+entry.number+(c.title.trim()?" · "+c.title.trim():"")+" ("+action+")";
    text.textContent=entry.text;
@@ -534,11 +538,11 @@ $("bulk-outline-apply").onclick=guard(()=>{
  const [,p]=requireWorkspace();
  if(p.job||quoting||running||artBusy||exporting||!outlinePreview)return;
  const entries=outlinePreview;
- if(entries.some(entry=>p.chapters[entry.number-1]?.id!==entry.id||String(p.chapters[entry.number-1][entry.field]??"")!==entry.before)){
+ if(entries.some(entry=>p.chapters[entry.index]?.id!==entry.id||String(p.chapters[entry.index][entry.field]??"")!==entry.before)){
   resetOutlinePreview();$("bulk-outline-status").textContent="The chapters changed. Preview the matches again.";return;
  }
  const updates=entries.filter(entry=>entry.before!==entry.value);
- for(const entry of updates)p.chapters[entry.number-1][entry.field]=entry.value;
+ for(const entry of updates)p.chapters[entry.index][entry.field]=entry.value;
  resetOutlinePreview();fieldControls();changed();
  $("bulk-outline-status").textContent="Updated "+updates.length+" chapter"+(updates.length===1?"":"s")+". Your manuscript is unchanged.";
 });

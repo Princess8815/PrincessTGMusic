@@ -44,7 +44,7 @@
      <button type="button" id="add-chapter">Add chapter</button><button type="button" class="quiet" id="move-up" aria-label="Move chapter earlier">↑</button><button type="button" class="quiet" id="move-down" aria-label="Move chapter later">↓</button><button type="button" class="quiet" id="delete-chapter">Remove</button></div>
     <details class="bulk-settings">
      <summary>Bulk chapter settings</summary>
-     <p class="privacy">Apply to every existing chapter in this novel. Leave the range blank or the prose mode unchanged to keep those settings. You can still edit individual chapters afterward.</p>
+     <p class="privacy">Apply to every existing numbered chapter in this novel. Front matter is left alone. Leave the range blank or the prose mode unchanged to keep those settings. You can still edit individual chapters afterward.</p>
      <div class="fields duo">
       <label>Minimum words for all <input id="bulk-min" type="number" min="25" max="12000" step="1" inputmode="numeric"></label>
       <label>Maximum words for all <input id="bulk-max" type="number" min="25" max="12000" step="1" inputmode="numeric"></label>
@@ -54,7 +54,7 @@
      <p id="bulk-status" role="status"></p>
      <details class="bulk-outline">
       <summary>Paste chapter outlines or instructions</summary>
-      <p class="privacy" id="bulk-outline-help">Start each block with [Chapter 20] or [20], then write the text below it. Numbers follow the chapter order in this novel. Pasting keeps your manuscript and book-wide instructions intact.</p>
+      <p class="privacy" id="bulk-outline-help">Start each block with [Chapter 20] or [20], then write the text below it. Numbers follow the manuscript’s chapter order and skip front matter. Pasting keeps your manuscript and book-wide instructions intact.</p>
       <label>Chapter blocks<textarea id="bulk-outline-source" rows="8" aria-describedby="bulk-outline-help" placeholder="[Chapter 20]&#10;Tessa decides to take Elsa’s diary downstairs.&#10;&#10;[Chapter 21]&#10;She leaves herself directions before she forgets why she came."></textarea></label>
       <div class="fields duo">
        <label>Send each block to<select id="bulk-outline-field"><option value="outline">Chapter outline</option><option value="instructions">Chapter-specific instructions</option></select></label>
@@ -184,6 +184,6 @@
   </ol>
  </details>
 </main>
-<script type="module" src="../script/novel-crafter.js?v=bulk-outline-1"></script>
+<script type="module" src="../script/novel-crafter.js?v=front-matter-1"></script>
 </body>
 </html>
