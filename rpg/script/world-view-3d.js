@@ -1,4 +1,4 @@
-import {ARCADE_DIVIDER_ROW,ARCADE_DIVIDER_DOORS,BOWLING_LOBBY_START,PRIZE_COUNTER_BACK} from "./arcade-divider-layout.js";
+import {ARCADE_DIVIDER_ROW,ARCADE_DIVIDER_DOORS,BOWLING_LOBBY_START,PRIZE_COUNTER_BACK,arcadeGlassDoorFrame,arcadeGlassDoorOpening,arcadeGlassLeafOffset} from "./arcade-divider-layout.js";
 import {isLoungeGame,POOL,DART_Y,DART_Z} from "./lounge-games.js";
 import {buildLoungeMachine,updateLoungeSurface} from "./lounge-3d.js";
 import {isBallCabinet,SKEE_RINGS,SKEE_CUPS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE,SKEE_R,SKEE_ROOF,hoopSeconds} from "./arcade-ball-cabinets.js";
@@ -122,13 +122,13 @@ export class WorldView extends WorldRenderer{
 }
 export class ThreeWorld{
  constructor(T,canvas,onLost,mobile=false){
-  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainPending","horizonGroup","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","sceneryStamp","cachedTerrainStamp"];
+  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","arcadeGlassDoors","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainPending","horizonGroup","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","sceneryStamp","cachedTerrainStamp"];
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
   this.perspective=new T.PerspectiveCamera(65,1,.025,160);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
   this.ambient=new T.HemisphereLight(0xe9f7ff,0x72745e,2.1);this.sun=new T.DirectionalLight(0xffefce,2);this.sun.position.set(-8,13,5);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);Object.assign(this.sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.5,far:48});this.sun.shadow.camera.updateProjectionMatrix();this.sun.shadow.bias=-.0004;this.sun.shadow.normalBias=.012;this.sun.shadow.radius=2;this.scene.add(this.ambient,this.sun,this.sun.target);this.furnaceLight=new T.PointLight(0xff7629,0,5,2);this.scene.add(this.furnaceLight);this.furnaceLight.visible=false;this.mineLights=Array.from({length:4},()=>{const light=new T.PointLight(0xffb957,0,5.5,2);this.scene.add(light);return light;});this.campfires=new CampfireView(T,this.scene);
-  this.doorRoot=new T.Group();this.scene.add(this.doorRoot);this.doorPanels=[];this.staticRoot=new T.Group();this.farmMarkerRoot=new T.Group();this.scene.add(this.farmMarkerRoot);this.terrainRoot=new T.Group();this.dynamicRoot=new T.Group();this.shadowRoot=new T.Group();this.scene.add(this.staticRoot,this.terrainRoot,this.shadowRoot,this.dynamicRoot);this.contactShadowTexture=shadowTexture(T);this.previewRoot=new T.Group();this.scene.add(this.previewRoot);this.previewMaterials=new Map();this.signRoot=new T.Group();this.scene.add(this.signRoot);this.signGeometry=new T.PlaneGeometry(1,1);this.signMaterials=new Map();
+  this.doorRoot=new T.Group();this.scene.add(this.doorRoot);this.doorPanels=[];this.arcadeGlassDoors=[];this.staticRoot=new T.Group();this.farmMarkerRoot=new T.Group();this.scene.add(this.farmMarkerRoot);this.terrainRoot=new T.Group();this.dynamicRoot=new T.Group();this.shadowRoot=new T.Group();this.scene.add(this.staticRoot,this.terrainRoot,this.shadowRoot,this.dynamicRoot);this.contactShadowTexture=shadowTexture(T);this.previewRoot=new T.Group();this.scene.add(this.previewRoot);this.previewMaterials=new Map();this.signRoot=new T.Group();this.scene.add(this.signRoot);this.signGeometry=new T.PlaneGeometry(1,1);this.signMaterials=new Map();
   this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),...rockGeometries(T),leaf:new T.IcosahedronGeometry(.5,1),"tree-crown":treeCanopyGeometry(T),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),shade:new T.CylinderGeometry(.30,.5,1,20),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
   const shield=new T.Shape();shield.moveTo(-.5,.43);shield.quadraticCurveTo(0,.55,.5,.43);shield.lineTo(.45,-.02);shield.quadraticCurveTo(.32,-.31,0,-.5);shield.quadraticCurveTo(-.32,-.31,-.45,-.02);shield.closePath();this.geo.shield=new T.ExtrudeGeometry(shield,{depth:1,bevelEnabled:false,curveSegments:8});this.geo.shield.translate(0,0,-.5);
   const wing=new T.Shape();wing.moveTo(-.5,.04);wing.quadraticCurveTo(-.20,.48,.5,.26);wing.lineTo(.42,-.40);wing.quadraticCurveTo(.22,-.14,.10,-.42);wing.quadraticCurveTo(-.02,-.12,-.18,-.38);wing.quadraticCurveTo(-.30,-.09,-.5,.04);wing.closePath();this.geo["deep-wing"]=new T.ExtrudeGeometry(wing,{depth:.035,bevelEnabled:false,curveSegments:6});this.geo["deep-wing"].rotateX(-Math.PI/2);
@@ -274,7 +274,7 @@ export class ThreeWorld{
 
  shopSign(label,x,y,z,width,height,freestanding=false,frame=null,worldSign=false){const T=this.T;const cacheKey=(worldSign?"world:":"shop:")+label;let material=this.signMaterials.get(cacheKey);if(!material){const canvas=worldSign?paintWorldSign(document.createElement("canvas"),label):paintSign(document.createElement("canvas"),label),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(cacheKey,material);}const add=frame?rotatedAdder((...args)=>this.add(...args),frame):(...args)=>this.add(...args);add("box",0x765337,x,y,z,width+.08,height+.08,.10);const face=new T.Mesh(this.signGeometry,material);const q=frame?frame.toWorld(x,z+.052):[x,z+.052];face.position.set(q[0],y,q[1]);if(frame)face.rotation.y=-frame.r*Math.PI/2;face.scale.set(width,height,1);this.signRoot.add(face);if(worldSign){const back=new T.Mesh(this.signGeometry,material),q=frame?frame.toWorld(x,z-.052):[x,z-.052];back.position.set(q[0],y,q[1]);back.rotation.y=Math.PI-(frame?.r??0)*Math.PI/2;back.scale.set(width,height,1);this.signRoot.add(back);}if(freestanding){for(const s of [-1,1])this.add("box",0x765337,x+s*width*.40,y-.38,z,.075,.76,.075);const back=new T.Mesh(this.signGeometry,material);back.position.set(x,y,z-.052);back.rotation.y=Math.PI;back.scale.set(width,height,1);this.signRoot.add(back);}}
  buildTiles(w,p,now,mode){
-  this.doorRoot.clear();this.doorPanels=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
+  this.doorRoot.clear();this.doorPanels=[];this.arcadeGlassDoors=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
   this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];this.ballMachines=[];
   const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:this.mobile?12:mode==="top"?21:23,room=interiorStyle(w);
   // A bounded local visual window, never an atlas-sized scene.
@@ -481,7 +481,7 @@ export class ThreeWorld{
  writeCache(state){for(const k of this.cacheFields)this[k]=state[k];}
  cacheRoots(state){return [state.staticRoot,state.terrainRoot,state.doorRoot,state.signRoot];}
  freshCache(){
-  const T=this.T;return {staticRoot:new T.Group(),terrainRoot:new T.Group(),doorRoot:new T.Group(),signRoot:new T.Group(),doorPanels:[],deepGatePanel:null,deepExitGatePanel:null,signMaterials:new Map(),attractScreens:[],lightMachines:[],ballMachines:[],terrainChunks:new Map(),terrainPending:[]};
+  const T=this.T;return {staticRoot:new T.Group(),terrainRoot:new T.Group(),doorRoot:new T.Group(),signRoot:new T.Group(),doorPanels:[],arcadeGlassDoors:[],deepGatePanel:null,deepExitGatePanel:null,signMaterials:new Map(),attractScreens:[],lightMachines:[],ballMachines:[],terrainChunks:new Map(),terrainPending:[]};
  }
  discardCache(state){
   for(const root of this.cacheRoots(state)){root.removeFromParent();}
@@ -716,13 +716,44 @@ export class ThreeWorld{
   for(let i=0;i<(q.entries??[]).length;i++){const e=q.entries[i];if(Number.isFinite(e.x)&&Number.isFinite(e.y))draw(e.x,e.y,i===0?0xffe340:0x319fff);}
  }
  updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
+ addArcadeGlassDoor(frame,y){
+  const T=this.T,{x,z,width,height,leafWidth}=frame,root=new T.Group(),leaves=[];
+  root.position.set(x,y,z);this.doorRoot.add(root);
+  const glazing=(key,color,opacity)=>{if(!this.materials.has(key))this.materials.set(key,new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide}));return this.materials.get(key);};
+  const glass=glazing("arcade-divider-glass",0x8ed1e5,.22),frost=glazing("arcade-divider-frost",0xd9f5fa,.43);
+  const part=(group,col,a,b,d,sx,sy,sz)=>{const mesh=this.piece(group,"box",col,a,b,d,sx,sy,sz,0,0,"metal");mesh.castShadow=false;};
+  const pane=(group,mat,a,b,d,sx,sy,angle=0)=>{const mesh=new T.Mesh(this.signGeometry,mat);mesh.position.set(a,b,d);mesh.scale.set(sx,sy,1);mesh.rotation.z=angle;group.add(mesh);};
+  for(const side of [-1,1])part(root,0x626e87,side*(width/2-.026),height/2,0,.052,height,.15);
+  part(root,0x414a65,0,height-.045,0,width,.09,.18);
+  part(root,0x8a9bac,0,.009,0,width,.018,.13);
+  part(root,0x97ddd4,0,height-.046,-.096,.21,.021,.013);
+  for(const side of [-1,1]){
+   const group=new T.Group(),h=height-.14;
+   group.position.set(arcadeGlassLeafOffset(frame,side,0),.038,0);root.add(group);leaves.push({side,group});
+   pane(group,glass,0,h/2,0,leafWidth-.074,h-.095);
+   pane(group,frost,0,h*.43,.001,leafWidth-.078,.075);
+   pane(group,frost,-.31,h*.69,.002,.5,.013,.76);
+   pane(group,frost,-.20,h*.74,.0025,.36,.009,.76);
+   for(const edge of [-1,1])part(group,0x657490,edge*(leafWidth/2-.02),h/2,0,.04,h,.075);
+   part(group,0x9eacc0,0,h-.028,0,leafWidth,.056,.077);
+   part(group,0x606e8c,0,.045,0,leafWidth,.09,.082);
+  }
+  this.arcadeGlassDoors.push({frame,leaves});
+ }
+ updateArcadeGlassDoors(px,pz){
+  for(const {frame,leaves} of (this.arcadeGlassDoors??[])){
+   const opening=arcadeGlassDoorOpening(frame,px,pz);
+   for(const {group,side} of leaves)group.position.x=arcadeGlassLeafOffset(frame,side,opening);
+  }
+ }
  buildBowlingCenter(w,mode){
  const z=hallZ(HALL.foul),y=this.height(w,16,HALL.foul),frame={r:2,toWorld:(x,z)=>[hallX(x),hallZ(z)]};
  const shape=(kind,col,x,y,z,a,b,d)=>this.add(kind,col,hallX(x),y,hallZ(z),a,b,d),add=(col,x,h,d,a,b,e)=>shape("box",col,x,y+h,d,a,b,e),sign=(label,x,y,z,a,b)=>this.shopSign(label,x,y,z,a,b,false,frame);
  // Close the area over the walk-through openings up to the ceiling in
  // first/third person. The actual tile openings remain clear to walk through.
  for(const [left,right] of ARCADE_DIVIDER_DOORS){
-  const x=(left+right+1)/2,width=right-left+1;
+  const door=arcadeGlassDoorFrame(left,right),{x,width}=door;
+  this.addArcadeGlassDoor(door,this.height(w,x,door.z));
   if(mode!=="top")this.add("box",0x353d65,x,(2.15+CEILING_HEIGHT)/2,ARCADE_DIVIDER_ROW+.5,width,CEILING_HEIGHT-2.15,1);
   if(mode!=="top")this.shopSign("STARLIGHT LANES",x,2.43,ARCADE_DIVIDER_ROW-.12,width-.23,.26,false,{r:2,toWorld:(a,b)=>[2*x-a,2*(ARCADE_DIVIDER_ROW-.12)-b]});
   // Keep the lobby mat entirely behind the partition line, even in the entrances.
@@ -1104,7 +1135,7 @@ export class ThreeWorld{
   const bowlingActive=arcade?.id==="bowling";if(this.lastBowlingActive!==bowlingActive){this.lastBowlingActive=bowlingActive;this.lastWorld=null;}
   const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=w.arcade?Math.max(24,this.mobile?24:32):flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
-  this.updateHingedDoors(p,time);
+  this.updateHingedDoors(p,time);this.updateArcadeGlassDoors(px,pz);
   this.terrain(w,Math.floor(px),Math.floor(pz),w.id==="outside"&&!flying?Math.max(r,this.mobile?24:28):r,this.cachedTerrainStamp,flying);
  if(w.customMineFloor)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=(mode!=="top")&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
   this.updateFarmMarkers(w,p);
