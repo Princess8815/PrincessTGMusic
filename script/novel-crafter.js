@@ -9,7 +9,7 @@ import {
  MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,estimateNovelCredits,generatedSectionIssue,isFinalSection,isFrontMatter,manuscriptModel,
  measuredLayout,newChapter,newProject,numberedChapters,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,
  validDraft,validWords,wordCount
-} from "./novel-core.mjs?v=cost-estimate-1";
+} from "./novel-core.mjs?v=opening-review2";
 
 const $=id=>document.getElementById(id);
 const API="https://princesstg-ai.transgirl1991.workers.dev/creative/";
