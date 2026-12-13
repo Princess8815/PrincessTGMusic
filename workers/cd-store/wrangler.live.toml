@@ -5,6 +5,10 @@ compatibility_date = "2026-11-24"
 [vars]
 FIREBASE_PROJECT = "music-and-poetry"
 STORE_MODE = "live"
+# Matches the owner-confirmed classification on the existing digital catalog.
+# Keep recurring checkout and credit sales off until the launch preflight passes.
+MEMBERSHIP_TIER_TAX_CODE = "txcd_10000000"
+CREATIVE_TOPUP_TAX_CODE = "txcd_10000000"
 LIVE_READY = "yes"
 ALLOWED_ORIGINS = "https://princesstgcreations.pages.dev,https://princesstg-creations.com"
 VERIFICATION_PREVIEW_ORIGIN = "http://127.0.0.1:5501"
