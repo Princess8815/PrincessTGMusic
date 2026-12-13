@@ -1,0 +1,20 @@
+[
+  {
+    "origin": [
+      "https://princesstg-creations.com",
+      "https://princesstgcreations.pages.dev",
+      "https://mobile-app.princesstgcreations.pages.dev"
+    ],
+    "method": [
+      "GET",
+      "HEAD"
+    ],
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Accept-Ranges",
+      "Content-Range"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]
