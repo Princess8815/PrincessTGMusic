@@ -109,6 +109,7 @@
      <p id="job-label" aria-live="polite"></p>
      <button type="button" id="pause-job">Pause after this section</button>
      <button type="button" id="resume-job">Resume</button>
+     <button type="button" id="open-flagged-draft" hidden>Review flagged draft</button>
      <button type="button" class="quiet" id="cancel-job">Cancel remaining work</button>
      <button type="button" class="quiet" id="forget-request" hidden>Clear interrupted request</button>
     </div>
@@ -178,12 +179,12 @@
    <li><strong>Bring in a Word draft.</strong> Use <em>Import Word</em> and review the chapter split, story text, and notes before creating a new novel. Word comments and explicitly labeled notes are kept separate from the manuscript. If the document uses different labels, review and move text between the two boxes in the preview.</li>
    <li><strong>Keep or rework your words.</strong> Paste partial prose and select Preserve, Expand or Rewrite. Preserve keeps the exact draft and adds only new prose. To regenerate a full chapter, choose Expand or Rewrite first.</li>
    <li><strong>Approve a credit estimate.</strong> Use the current chapter or whole-book estimate. A changing outline or later continuity details may affect the bill. The queue pauses rather than spending beyond the approved limit. Whole-book mode leaves chapters that already meet their minimum alone.</li>
-   <li><strong>Steer the draft.</strong> Review chapter word counts and accuracy. Editable continuity notes carry events and character changes into later chapters. Drafts outside the requested length stay unaccepted for review. Pause finishes the current section; Cancel keeps returned text for review but stops future requests. A started provider call can use credits.</li>
+   <li><strong>Steer the draft.</strong> Review chapter word counts and accuracy. Editable continuity notes carry events and character changes into later chapters. Drafts outside the requested length stay unaccepted for review. If a generated opening looks clipped or a passage repeats, the queue pauses for you to review or discard the draft; it does not automatically spend credits to retry. Pause finishes the current section; Cancel keeps returned text for review but stops future requests. A started provider call can use credits.</li>
    <li><strong>Lay out the book.</strong> Use the cover gallery, margins, font, contents, and chapter break options. Word handles physical pagination. A .ptgdoc opens in PrincessTG Docs as a local-only document. Its printed page count depends on the paper size, font and margins.</li>
    <li><strong>Back it up.</strong> Download a file before clearing your browser data or switching devices. Signing in on another browser does not sync this project. A browser account switch isolates the app’s projects but does not encrypt device storage. Author text sent for generation is processed by OpenAI; returned material is not automatically uploaded to Firebase or a shared project.</li>
   </ol>
  </details>
 </main>
-<script type="module" src="../script/novel-crafter.js?v=cost-estimate-1"></script>
+<script type="module" src="../script/novel-crafter.js?v=opening-review1"></script>
 </body>
 </html>

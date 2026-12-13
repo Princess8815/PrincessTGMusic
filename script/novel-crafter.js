@@ -6,7 +6,7 @@ import {createNovelStore} from "./novel-store.mjs";
 import {makeDocx} from "./docs-word-export.js";
 import {readNovelDocx,splitWordChapters} from "./novel-docx-import.mjs";
 import {
- MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,estimateNovelCredits,isFinalSection,isFrontMatter,manuscriptModel,
+ MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,estimateNovelCredits,generatedSectionIssue,isFinalSection,isFrontMatter,manuscriptModel,
  measuredLayout,newChapter,newProject,numberedChapters,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,
  validDraft,validWords,wordCount
 } from "./novel-core.mjs?v=cost-estimate-1";
@@ -31,6 +31,9 @@ let wordPreview=null,wordBlocks=null,wordEpoch=0,wordBusy=false,wordSaving=false
 
 const here=(ctx,p)=>!!ctx&&owner===ctx&&auth.currentUser?.uid===ctx.uid&&(!p||project===p);
 const chapter=()=>project?.chapters[selected];
+const pausedReview=()=>!running&&project?.job?.blockedReview?.chapterId===chapter()?.id&&!!project?.job?.blockedReview;
+function reviewSelection(book){return Math.max(0,book.chapters.findIndex(c=>c.id===book.job?.blockedReview?.chapterId));}
+function resolveReview(){if(pausedReview()){delete project.job.blockedReview;project.job.review=Math.max(0,project.job.review-1);project.job.detail="Draft review resolved. Resume when you’re ready.";}}
 const sectionTitle=c=>chapterTitle(c,numberedChapters(project.chapters).indexOf(c));
 const tier=()=>membership?.ready?currentTier(membership):null;
 function eligible(required){
@@ -62,7 +65,7 @@ function readDraftStatus(){
  const msg=isFrontMatter(c)?"Front matter · excluded from chapter generation.":!range?"Set a valid minimum and maximum.":count<c.min?"Below the minimum.":count>c.max?"Above the maximum.":"In range.";
  $("chapter-words").textContent=fmt(count)+" words · "+msg;
  $("book-words").textContent=fmt(numberedChapters(project.chapters).reduce((sum,x)=>sum+wordCount(x.body),0))+" book words";
- if(c.draft)$("draft-count").textContent=fmt(wordCount(c.draft))+" draft words. Using it replaces the current chapter.";
+ if(c.draft)$("draft-count").textContent=fmt(wordCount(c.draft))+" draft words. Using it replaces the current chapter."+(c.draftIssue?" "+c.draftIssue:"");
 }
 function resetOutlinePreview(){
  outlinePreview=null;
@@ -89,7 +92,7 @@ function refreshBooks(){
  $("projects").value=project?.id||"";
 }
 function refreshChapters(){
- $("chapters").replaceChildren(...project.chapters.map(c=>option(sectionTitle(c),c.id)));
+ $("chapters").replaceChildren(...project.chapters.map(c=>option(sectionTitle(c)+(c.draftIssue?" · review draft":""),c.id)));
  $("chapters").value=chapter().id;
 }
 function refreshJob(){
@@ -102,7 +105,8 @@ function refreshJob(){
   $("job-label").textContent=[job.cursor+" of "+job.tasks.length+" chapters processed",c?sectionTitle(c):"",fmt(job.spent)+" / "+fmt(job.limit)+" credits",job.detail||""].filter(Boolean).join(" · ");
  }
  $("pause-job").disabled=!running||!!stop;
- $("resume-job").disabled=running||!job||artBusy;
+ $("resume-job").disabled=running||!job||artBusy||!!job?.blockedReview;
+ $("open-flagged-draft").hidden=!job?.blockedReview||running;
  $("cancel-job").disabled=!job||stop==="cancel";
  $("forget-request").hidden=!job?.pending||running;
 }
@@ -110,8 +114,9 @@ function syncControls(){
  if(!project)return;
  const locked=running||!!project.job||quoting||opening||artBusy||exporting;
  document.querySelectorAll("[data-project],[data-chapter],[data-layout]").forEach(e=>{e.disabled=locked;});
- for(const id of ["new-project","import-word","import-word-generation","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","whole-book-scope","bulk-min","bulk-max","bulk-mode","bulk-apply","bulk-outline-source","bulk-outline-field","bulk-outline-policy","bulk-outline-preview","accept-draft","discard-draft","restore-draft","candidate"])
+ for(const id of ["new-project","import-word","import-word-generation","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","whole-book-scope","bulk-min","bulk-max","bulk-mode","bulk-apply","bulk-outline-source","bulk-outline-field","bulk-outline-policy","bulk-outline-preview","restore-draft"])
   $(id).disabled=locked;
+ for(const id of ["accept-draft","discard-draft","candidate"])$(id).disabled=locked&&!pausedReview();
  for(const id of ["art-role","art-quality","art-prompt","image-quote","art-file","image-send"])$(id).disabled=locked||artBusy;
  $("generate-chapter").disabled=locked||isFrontMatter(chapter());
  $("bulk-outline-apply").disabled=locked||!outlinePreview?.some(entry=>entry.before!==entry.value);
@@ -132,7 +137,7 @@ function renderDraft(){
  const c=chapter(), details=$("draft-review");
  $("restore-draft").hidden=!c?.beforeGeneration;
  details.hidden=!c?.draft;
- details.open=!!c?.draft&&draftReview;
+ details.open=!!c?.draft&&(draftReview||pausedReview());
  $("candidate").value=c?.draft||"";
  readDraftStatus();
 }
@@ -275,11 +280,11 @@ async function openAccount(state){
  try{
   const list=await local.list(ctx.scope);
   if(!here(ctx))return;
-  books=list.map(x=>({id:x.id,title:x.title.trim()||"Untitled novel"}));project=list[0]||newProject();selected=0;
+  books=list.map(x=>({id:x.id,title:x.title.trim()||"Untitled novel"}));project=list[0]||newProject();selected=reviewSelection(project);
   if(!list.length)await persist(ctx,project);
   if(!here(ctx))return;
   app.hidden=false;$("novel-auth").hidden=true;opening=false;render();
-  setStatus(project.job?"Your generation queue was recovered. Review the progress before resuming.":"Ready. Your novel is local to this browser.");
+  setStatus(project.job?.blockedReview?"A generated draft needs review before resuming.":project.job?"Your generation queue was recovered. Review the progress before resuming.":"Ready. Your novel is local to this browser.");
   void balance(ctx);
  }catch(e){if(here(ctx))$("novel-auth").textContent="Novel Crafter could not open local storage. "+e.message;}
 }
@@ -305,7 +310,7 @@ $("projects").onchange=guard(async()=>{
  try{
   await persist(ctx,current);const next=await local.get(ctx.scope,id);if(!here(ctx,current))return;
   if(!next)throw Error("This project is no longer in this browser.");
-  project=next;selected=0;draftReview=false;estimate=imageQuote=null;resetBulkSettings();
+  project=next;selected=reviewSelection(project);draftReview=false;estimate=imageQuote=null;resetBulkSettings();
  }finally{if(here(ctx)){opening=false;render();invalidate();}}
 });
 $("new-project").onclick=guard(async()=>{
@@ -419,7 +424,7 @@ $("delete-project").onclick=guard(async()=>{
  try{
   await storageQueue;await local.remove(ctx.scope,current.id);
   const list=await local.list(ctx.scope);if(!here(ctx,current))return;
-  books=list.map(x=>({id:x.id,title:x.title.trim()||"Untitled novel"}));project=list[0]||newProject();selected=0;draftReview=false;resetBulkSettings();
+  books=list.map(x=>({id:x.id,title:x.title.trim()||"Untitled novel"}));project=list[0]||newProject();selected=reviewSelection(project);draftReview=false;resetBulkSettings();
   if(!list.length)await persist(ctx,project);
   if(here(ctx))setStatus("Novel deleted.");
  }finally{if(here(ctx)){opening=false;render();invalidate();}}
@@ -443,17 +448,20 @@ function move(delta){
 $("move-up").onclick=guard(()=>move(-1));
 $("move-down").onclick=guard(()=>move(1));
 $("candidate").oninput=()=>{
- if(!here(owner,project)||project.job)return;chapter().draft=$("candidate").value;draftReview=true;readDraftStatus();changed();
+ if(!here(owner,project)||(project.job&&!pausedReview()))return;chapter().draft=$("candidate").value;draftReview=true;readDraftStatus();changed();
 };
 $("accept-draft").onclick=guard(()=>{
+ if(project.job&&!pausedReview())return;
  const c=chapter(),count=wordCount(c.draft);
  if(!c.draft||!confirm(count<c.min||count>c.max?"This draft is outside the chapter’s word range. Replace the chapter anyway?":"Replace this chapter with the reviewed draft?"))return;
- c.beforeGeneration={body:c.body,continuity:c.continuity};c.body=c.draft;c.continuity=c.draftNotes||c.continuity;c.draft="";c.draftNotes="";
- renderDraft();changed();
+ c.beforeGeneration={body:c.body,continuity:c.continuity};c.body=c.draft;c.continuity=c.draftNotes||c.continuity;c.draft="";c.draftNotes="";c.draftIssue="";
+ resolveReview();fieldControls();refreshChapters();renderDraft();changed();
 });
 $("discard-draft").onclick=guard(()=>{
+ if(project.job&&!pausedReview())return;
  if(!confirm("Discard this unaccepted draft? The manuscript is unchanged."))return;
- chapter().draft="";chapter().draftNotes="";renderDraft();changed();
+ const c=chapter();c.draft="";c.draftNotes="";c.draftIssue="";
+ resolveReview();refreshChapters();renderDraft();changed();
 });
 $("restore-draft").onclick=guard(()=>{
  const c=chapter();if(!c.beforeGeneration||!confirm("Swap this chapter with its previous version?"))return;
@@ -574,17 +582,19 @@ function saveDraft(p,t){
  if(c){c.draft=currentDraft(t);c.draftNotes=t.notes.join("\n").slice(-1400);}
  return c;
 }
-async function advance(ctx,p,t,needsReview=false){
+async function advance(ctx,p,t,needsReview=false,issue=""){
  const job=p.job,c=saveDraft(p,t);
+ if(c)c.draftIssue=issue;
  if(c&&!needsReview&&validDraft(t)){
   c.beforeGeneration={body:c.body,continuity:c.continuity};c.body=c.draft;c.continuity=c.draftNotes||c.continuity;c.draft="";c.draftNotes="";
  }else job.review++;
- t.complete=true;job.cursor++;job.detail=c&&!needsReview&&validDraft(t)?"Chapter saved.":"Chapter needs a length review.";
+ t.complete=true;job.cursor++;job.detail=c&&!needsReview&&validDraft(t)?"Chapter saved.":issue||"Chapter needs a length review.";
  await persist(ctx,p);if(here(ctx,p)){fieldControls();renderDraft();refreshJob();}
 }
 async function runJob(){
  const [ctx,p]=requireWorkspace(),job=p.job;
  if(!job||running||artBusy||!eligible("flowey"))return;
+ if(job.blockedReview){setStatus("Review or discard the flagged draft before resuming.");return;}
  if(job.pending){
   setStatus("An earlier request may have reached OpenAI. Check your credit balance, then clear the interrupted request or cancel the queue.");return;
  }
@@ -626,9 +636,18 @@ async function runJob(){
    }
    if(!here(ctx,p))return;
    job.pending=null;job.spent+=Number.isSafeInteger(result.credits)&&result.credits>=0?result.credits:quote;
-   const returned=readGeneration(result.text);
+   const returned=readGeneration(result.text),issue=generatedSectionIssue(p,task,returned.body);
    task.parts.push(returned.body);if(returned.notes)task.notes.push(returned.notes);
    saveDraft(p,task);p.updated=Date.now();
+   if(issue){
+    if(job.cursor+1<job.tasks.length)job.blockedReview={chapterId:c.id};
+    selected=p.chapters.indexOf(c);draftReview=true;
+    await advance(ctx,p,task,true,issue);
+    if(here(ctx,p))setStatus(issue+" Saved for review without changing the accepted manuscript."+
+     (job.blockedReview?" Review or discard it before resuming the book.":""));
+    break;
+   }
+   c.draftIssue="";
    const count=wordCount(currentDraft(task));
    // No repeat of the same input or unchecked retries on short/truncated output.
    if(result.truncated||(finishing&&count>=task.min)||task.parts.length>=Math.ceil(task.target/900)+3||count>=task.max)await advance(ctx,p,task,result.truncated===true);
@@ -642,9 +661,12 @@ async function runJob(){
    const current=job.tasks[job.cursor];if(current?.parts.length)saveDraft(p,current);
    p.job=null;setStatus("Remaining generation cancelled. Completed chapters and returned drafts are saved.");
   }else if(job.cursor>=job.tasks.length){
-   const review=job.review;p.job=null;
-   setStatus("Generation finished. "+(review?review+" chapter"+(review===1?" needs":"s need")+" word-count review. ":"")+"Used "+fmt(job.spent)+" Creative Credits.");
-  }else if(stop==="pause"){
+   const review=job.review;
+   const issue=p.chapters.find(c=>c.id===job.tasks.at(-1)?.chapterId)?.draftIssue;
+   p.job=null;
+   setStatus("Generation finished. "+(issue?issue+" Saved for review without changing the accepted manuscript. ":"")+
+    (review&&!issue?review+" chapter"+(review===1?" needs":"s need")+" draft review. ":"")+"Used "+fmt(job.spent)+" Creative Credits.");
+  }else if(stop==="pause"&&!job.blockedReview){
    job.detail="Paused. Returned sections are saved.";
    setStatus("Paused after the current section. Resume when you’re ready.");
   }
@@ -653,7 +675,7 @@ async function runJob(){
   if(here(ctx,p)){
    // The network step may have returned after the operator asked to stop.
    if(stop==="cancel"&&p.job===job&&!job.pending){p.job=null;setStatus("Remaining generation cancelled. Returned drafts were kept.");}
-   if(stop==="pause"&&p.job===job&&!job.pending){job.detail="Paused. Returned sections are saved.";setStatus(job.detail);}
+   if(stop==="pause"&&p.job===job&&!job.pending&&!job.blockedReview){job.detail="Paused. Returned sections are saved.";setStatus(job.detail);}
    running=false;stop=null;render();
    await persist(ctx,p).catch(e=>{if(here(ctx,p))setStatus(e.message);});void balance(ctx);
   }
@@ -661,6 +683,11 @@ async function runJob(){
 }
 $("pause-job").onclick=()=>{if(running){stop="pause";setStatus("Pausing after the current section.");syncControls();}};
 $("resume-job").onclick=guard(runJob);
+$("open-flagged-draft").onclick=guard(()=>{
+ if(!project.job?.blockedReview||running)return;
+ selected=reviewSelection(project);draftReview=true;render();
+ $("draft-review").scrollIntoView({block:"nearest"});$("candidate").focus();
+});
 $("cancel-job").onclick=guard(async()=>{
  const [ctx,p]=requireWorkspace();if(!p.job)return;
  if(running){stop="cancel";setStatus("Cancelling after the current section.");syncControls();return;}

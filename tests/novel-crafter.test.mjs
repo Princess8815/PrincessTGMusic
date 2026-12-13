@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
- applyChapterSettings,artTier,buildChapterRequest,currentDraft,estimateNovelCredits,isFinalSection,manuscriptModel,measuredLayout,newChapter,
- newProject,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wordCount
+ applyChapterSettings,artTier,buildChapterRequest,currentDraft,estimateNovelCredits,generatedSectionIssue,isFinalSection,manuscriptModel,measuredLayout,newChapter,
+ newProject,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wholeWordTail,wordCount
 } from "../script/novel-core.mjs";
 import {isLocalNovelWord,LOCAL_NOVEL_MARKER,zipStore} from "../script/docs-word-export.js";
 
@@ -36,9 +36,11 @@ test("full-length chapters are externally billed section by section, with prior 
  const task=planChapter(p,c);
  assert.ok(remainingSections(task)>5);
  const req=buildChapterRequest(p,task);
- assert.match(req.prompt,/interior section/);
+ assert.match(req.prompt,/opening section of a longer chapter/);
  assert.match(req.prompt,/Tessa knows who took the key\./);
- assert.match(req.prompt,/watched the floodwater/);
+ assert.doesNotMatch(req.prompt,/watched the floodwater/);
+ p.chapters[0].continuity="";
+ assert.match(buildChapterRequest(p,task).prompt,/watched the floodwater/);
  const response=readGeneration("The lantern did not flicker.\n\n===CONTINUITY===\nA hidden survivor appeared.");
  assert.equal(response.body,"The lantern did not flicker.");
  assert.equal(response.notes,"A hidden survivor appeared.");
@@ -243,4 +245,70 @@ test("book cost estimates make the shorter final section count less but keep its
  assert.equal(full.ceiling,longer.ceiling);
  assert.ok(full.likely[0]<full.likely[1]&&full.likely[1]<full.ceiling);
  assert.ok(full.likely[1]<longer.likely[1]);
+});
+
+test("a new chapter opens its own scene instead of appending to its preceding chapter",()=>{
+ const p=newProject(),previous=p.chapters[0],c=newChapter();
+ p.chapters.push(c);
+ previous.body="Somewhere down the dark hallway, Jamie carried the photograph. The bell rang and everyone went home.";
+ previous.continuity="The final group photo was taken at midnight. The friends have already left.";
+ const req=buildChapterRequest(p,planChapter(p,c));
+ assert.match(req.prompt,/Begin this chapter with its own complete opening sentence/);
+ assert.match(req.prompt,/There is no existing prose in this chapter yet/);
+ assert.match(req.prompt,/do not restart, reenact or repeat a scene/);
+ assert.match(req.prompt,/photo was taken at midnight/);
+ assert.doesNotMatch(req.prompt,/Jamie carried the photograph/);
+ previous.continuity="";
+ assert.match(buildChapterRequest(p,planChapter(p,c)).prompt,/Previous chapter ending \(past event, not text to copy or continue\)/);
+});
+
+test("truncated context starts at a complete sentence or word, never a fragment",()=>{
+ assert.equal(wholeWordTail("They returned the photograph. She taped it up and hid the envelope.",43),"She taped it up and hid the envelope.");
+ assert.equal(wholeWordTail("an enormouslylongword and the speakers",22),"and the speakers");
+ assert.equal(wholeWordTail("graphemeWithoutSpaces",5),"");
+});
+
+test("preserve keeps entire author opening while a later request gets only a whole-word reference tail",()=>{
+ const p=newProject(),c=p.chapters[0];
+ const prefix="  By the following morning, Tessa had stopped and listened.\n\n"+"Moonlight touched the hallway. ".repeat(150).trim()+"\n ";
+ Object.assign(c,{mode:"preserve",min:1000,max:4000,body:prefix});
+ const task=planChapter(p,c),req=buildChapterRequest(p,task);
+ assert.equal(currentDraft(task),prefix);
+ assert.match(req.prompt,/Append from the end of the existing text/);
+ assert.match(req.prompt,/Current chapter ending \(existing text, not text to reproduce\):\nMoonlight touched/);
+ task.parts.push("She crossed the floor and opened the old window.");
+ assert.equal(currentDraft(task),prefix+"\n\nShe crossed the floor and opened the old window.");
+ c.body=currentDraft(task);
+ assert.match(manuscriptModel(p).pages.at(-1).html,/By the following morning, Tessa had stopped/);
+ assert.match(manuscriptModel(p).pages.at(-1).html,/opened the old window/);
+});
+
+test("Expand references the original opening before general plot context",()=>{
+ const p=newProject(),c=p.chapters[0];p.world="Campus setting notes.";
+ Object.assign(c,{body:"By the following morning, Tessa had stopped.",mode:"expand"});
+ const task=planChapter(p,c,{regenerate:true}),req=buildChapterRequest(p,task);
+ assert.match(req.prompt,/Expand the source draft from its opening/);
+ assert.match(req.prompt,/Opening of the author’s source draft[^\n]*:\nBy the following morning/);
+ task.parts.push("Tessa left the station.");
+ const followup=buildChapterRequest(p,task);
+ assert.match(followup.prompt,/continue from their last action/);
+ assert.doesNotMatch(followup.prompt,/Expand the source draft from its opening|Opening of the author’s source draft/);
+});
+
+test("clipped openings and substantial repeats are flagged for review; good openings and brief echoes are not",()=>{
+ const p=newProject(),previous=p.chapters[0],c=newChapter();
+ p.chapters.push(c);
+ const shot="At twelve precisely Tessa lined everyone up by the west doors to take the final group photograph before the snow started falling.";
+ previous.body="Everyone buttoned their coats. "+shot;
+ const task=planChapter(p,c);
+ for(const broken of ["op and the speakers.","“k,” Jamie said.","y there who knew me.","ograph."]){
+  assert.match(generatedSectionIssue(p,task,broken),/middle of a word or sentence/);
+ }
+ assert.match(generatedSectionIssue(p,task,"For one moment they stood together. "+shot),/previous chapter/);
+ const original="Maribel held her lantern against the boarded window so the light could reach the final scrap of paper inside the narrow cabinet.";
+ assert.match(generatedSectionIssue(p,task,original+" The building went quiet. "+original),/repeats a substantial passage/);
+ assert.equal(generatedSectionIssue(p,task,"“The west doors are locked,” Jamie said. The first train arrived after sunrise."),"");
+ assert.equal(generatedSectionIssue(p,task,"街に日が昇った。灯りが消えた。"),"");
+ task.parts.push(original);
+ assert.match(generatedSectionIssue(p,task,"She held her lantern steady. "+original),/this chapter/);
 });

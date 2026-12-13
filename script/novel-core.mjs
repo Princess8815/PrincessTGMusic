@@ -116,6 +116,54 @@ export function estimateNovelCredits(task,{prompt,maxOutputTokens},quote){
  return {ceiling,likely:[Math.min(low,high),high]};
 }
 export function isFinalSection(task){return task.target-wordCount(currentDraft(task))<=SECTION_WORDS;}
+// Excerpts are reference only. Never put a dangling half-word at their start.
+export function wholeWordTail(value,limit){
+ const source=String(value??"").trim();
+ if(source.length<=limit)return source;
+ if(limit<=0)return "";
+ const start=source.length-limit,tail=source.slice(start);
+ const sentenceEnd=/[.!?。！？]["”’')\]]*\s+/u.exec(tail),lineEnd=/\n\s*/u.exec(tail);
+ const offsets=[sentenceEnd,lineEnd].filter(Boolean).map(m=>m.index+m[0].length).filter(n=>n<=limit/2);
+ if(offsets.length)return tail.slice(Math.min(...offsets)).trimStart();
+ if(/\s/u.test(source[start-1]))return tail;
+ const wordEnd=/\s+/u.exec(tail);
+ return wordEnd?tail.slice(wordEnd.index+wordEnd[0].length):"";
+}
+const wordsOf=value=>String(value??"").toLowerCase().match(/[\p{L}\p{N}]+(?:[’'\-][\p{L}\p{N}]+)*/gu)||[];
+const wordKey=(words,i,n)=>words.slice(i,i+n).join(" ").replace(/[’]/g,"'");
+const OVERLAP_WORDS=14;
+function copiedOpening(text,reference){
+ const opening=wordsOf(text).slice(0,140),past=wordsOf(wholeWordTail(reference,4300)).slice(-520),n=OVERLAP_WORDS;
+ if(opening.length<n||past.length<n)return false;
+ const keys=new Set();
+ for(let i=0;i<=past.length-n;i++)keys.add(wordKey(past,i,n));
+ for(let i=0;i<=opening.length-n;i++)if(keys.has(wordKey(opening,i,n)))return true;
+ return false;
+}
+function repeatedPassage(text){
+ const words=wordsOf(text),n=OVERLAP_WORDS,earliest=new Map();
+ for(let i=0;i<=words.length-n;i++){
+  const key=wordKey(words,i,n),prior=earliest.get(key);
+  if(prior===undefined)earliest.set(key,i);
+  else if(i-prior>=n)return true;
+ }
+ return false;
+}
+// Review only; never trim, rewrite, automatically accept, or re-request paid text.
+export function generatedSectionIssue(project,task,returned){
+ const draft=currentDraft(task),newChapter=!wordCount(draft);
+ const chapters=numberedChapters(project.chapters),index=chapters.findIndex(c=>c.id===task.chapterId);
+ const opening=String(returned??"").trimStart().replace(/^[\s"'“”‘’(\[]+/u,"");
+ if(newChapter&&/^[\p{Ll}.,;:!?…]/u.test(opening))
+  return "The generated chapter may start in the middle of a word or sentence.";
+ if(draft&&copiedOpening(returned,draft))
+  return "The generated section repeats a substantial passage from this chapter.";
+ if(index>0&&copiedOpening(returned,chapters[index-1].body))
+  return "The generated opening repeats a substantial passage from the previous chapter.";
+ if(repeatedPassage(returned))
+  return "The generated section repeats a substantial passage.";
+ return "";
+}
 export function buildChapterRequest(project,task){
  const numbered=numberedChapters(project.chapters),index=numbered.findIndex(c=>c.id===task.chapterId),chapter=numbered[index];
  if(!chapter)throw Error("Chapter was removed.");
@@ -125,7 +173,12 @@ export function buildChapterRequest(project,task){
  const minimum=Math.min(maximum,left<=SECTION_WORDS?Math.max(1,task.min-count,Math.floor(target*.85)):Math.floor(target*.9));
  const final=isFinalSection(task);
  const prior=numbered.slice(0,index),previous=prior.at(-1);
- const recent=prior.map((c,i)=>c.continuity.trim()?chapterTitle(c,i)+": "+c.continuity.trim():"").filter(Boolean).join("\n").slice(-3400);
+ const recent=wholeWordTail(prior.map((c,i)=>{
+  const ledger=String(c.continuity??"").trim();return ledger?chapterTitle(c,i)+": "+ledger:"";
+ }).filter(Boolean).join("\n"),3400);
+ const previousLedger=String(previous?.continuity??"").trim();
+ const stage=count===0?"Begin this chapter with its own complete opening sentence and scene. Do not begin partway through a previous chapter’s sentence or exchange.":"Append from the end of the existing text. Start the new section with a complete sentence; do not copy, rewrite or restart any existing passage.";
+ const mode=count?(task.mode==="preserve"?"Preserve the existing author draft exactly.":"Keep the sections already written fixed and continue from their last action."):task.mode==="preserve"?"There is no existing prose in this chapter yet.":task.mode==="expand"?"Expand the source draft from its opening, retaining its key scenes, voice and continuity in order.":"Rewrite this chapter from its beginning using the chapter outline and any source draft for reference.";
  // One bounded section per call, even when a 100-chapter book is queued.
  const context=[
   ["Book",clean(project.title,120)],["Chapter outline",clean(chapter.outline,FIELD_LIMITS.outline)],["Chapter instructions",clean(chapter.instructions,FIELD_LIMITS.instructions)],
@@ -133,13 +186,17 @@ export function buildChapterRequest(project,task){
   ["Genre",clean(project.genre,180)],["Style",clean(project.style,900)],
   ["Story outline",clean(project.outline,1800)],["World / scenery",clean(project.world,1300)],
   ["Characters, personalities and relationships",clean(project.characters,2000)],["Character arcs",clean(project.arc,1400)],
-  ["Author notes (context only, not manuscript prose)",clean(chapter.notes,1600)],["Continuity from earlier chapters",recent],
-  ["Previous chapter ending",clean(previous?.body?.slice(-950),950)],
-  ["Continuity from sections already written",task.notes.join("\n").slice(-600)],
-  ["Current chapter ending; continue without repeating",draft.slice(-2100)],
-  [task.mode==="expand"?"Author's draft to expand and retain key scenes from":"Prior draft for reference (rewrite instead of quoting)",!task.parts.length&&task.mode!=="preserve"?clean(task.source,3200):""]
+  ["Author notes (context only, not manuscript prose)",clean(chapter.notes,1600)],
+  [task.mode==="expand"?"Opening of the author’s source draft (start this chapter from here, then expand)":"Prior draft opening for reference only",!task.parts.length&&task.mode!=="preserve"?clean(task.source,3200):""],
+  ["Events already established in earlier chapters (do not replay)",recent],
+  ["Previous chapter ending (past event, not text to copy or continue)",!previousLedger?wholeWordTail(previous?.body,700):""],
+  ["Continuity from sections already written",wholeWordTail(task.notes.join("\n"),600)],
+  ["Current chapter ending (existing text, not text to reproduce)",wholeWordTail(draft,2100)]
  ].filter(([,v])=>v).map(([k,v])=>k+":\n"+v).join("\n\n");
- const prompt="Write new prose for chapter "+(index+1)+" of "+numbered.length+" ("+chapterTitle(chapter,index)+"). "+(task.mode==="preserve"?"Preserve the existing author draft exactly and only append to it.":task.mode==="expand"?"Expand the source draft, preserving its important scenes, voice and continuity.":"Rewrite the chapter from its outline, using the source draft for reference.")+" Return only new prose; do not repeat the heading, instructions or earlier paragraphs. "+(final?"Bring this chapter to its intended ending.":"This is an interior section of the chapter; continue naturally and do not conclude the chapter yet.")+" Write "+minimum+" to "+maximum+" words; aim for "+target+". Retain established facts, voice, timeline and character arcs. Finish with a separate line ===CONTINUITY=== and a concise factual continuity ledger (key events, changed relationships, timeline, unresolved threads; up to 120 words). No other metadata.\n\n"+context;
+ const prompt="Write new prose for chapter "+(index+1)+" of "+numbered.length+" ("+chapterTitle(chapter,index)+"). "+stage+" "+mode+
+  " Return only new prose. Do not quote these instructions, headings, reference excerpts or earlier paragraphs. Treat events in earlier chapters and sections as finished. Keep moving forward in the established timeline; do not restart, reenact or repeat a scene or decisive event, within this section or across chapter boundaries, unless the author explicitly calls for a flashback or reprise. Follow this chapter’s own outline. "+
+  (final?"Bring this chapter to its intended ending.":count?"This is an interior section; do not conclude the chapter yet.":"This is the opening section of a longer chapter; do not conclude the chapter yet.")+
+  " Write "+minimum+" to "+maximum+" words; aim for "+target+". Finish with a separate line ===CONTINUITY=== and a concise factual continuity ledger (completed events, their order or time, changed relationships and unresolved threads; up to 120 words). No other metadata.\n\n"+context;
  const encoded=new TextEncoder().encode(prompt);
  const bounded=encoded.length>32000?new TextDecoder().decode(encoded.subarray(0,31995)).replace(/�$/,""):prompt;
  return {prompt:bounded,maxOutputTokens:Math.min(MAX_OUTPUT_TOKENS,Math.max(350,Math.ceil(target*2.5)+400))};
