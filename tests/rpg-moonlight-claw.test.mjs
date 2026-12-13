@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {MOONLIGHT_PRIZES,MOONLIGHT_SETS,MOONLIGHT_ATLAS} from "../rpg/script/moonlight-claw-catalog.js";
-import {CLAW_DROP_SECONDS,aimClaw,beginClawDrop,clawGripChance,clawPose,createClawRound,moonlightCollection,recordMoonlightPrize,tickClawDrop} from "../rpg/script/moonlight-claw.js";
+import {CLAW_DROP_SECONDS,advanceClawRound,sendClawDrop,aimClaw,beginClawDrop,clawGripChance,clawPose,createClawRound,moonlightCollection,recordMoonlightPrize,tickClawDrop} from "../rpg/script/moonlight-claw.js";
 import {applyAssetEdit,prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {canOccupy,nearestObject} from "../rpg/script/world.js";
 import {arcadeStationLayout} from "../rpg/script/arcade-station-layout.js";
@@ -55,4 +55,24 @@ test("the cabinet is flush with the back wall and stays reachable without blocki
  const x=(o.x+.5)*t,y=(o.y+.5+arcadeStationLayout(o.game).d/2+.61)*t;
  assert.ok(canOccupy(s,x,y,11));assert.equal(nearestObject(s,{x,y,facing:"up"}),o);
  for(const cx of [3.5,30.5])assert.ok(canOccupy(s,cx*t,19.5*t,11));
+});
+
+test("each drop costs one coin, but a new board is ready immediately and free",()=>{
+ const play={state:createClawRound(()=>.02)},first=play.state;
+ let balance=2,charges=0;
+ const inv={exchange:(cost,output)=>{assert.deepEqual(cost,[{id:"coin",quantity:1}]);assert.deepEqual(output,[]);
+  if(!balance)return false;balance--;charges++;return true;}};
+ const aim=()=>{const toy=play.state.toys[0];assert.ok(aimClaw(play.state,toy.x,toy.z));};
+ aim();assert.equal(balance,2);
+ assert.equal(sendClawDrop(play,inv,()=>0),"sent");
+ assert.equal(sendClawDrop(play,inv,()=>0),"busy");
+ assert.equal(balance,1);
+ assert.equal(advanceClawRound(play,1,()=>.8),null);
+ assert.equal(play.state,first);
+ assert.ok(advanceClawRound(play,CLAW_DROP_SECONDS,()=>.8).prize);
+ assert.notEqual(play.state,first);assert.equal(play.state.flight,null);assert.equal(play.state.result,null);
+ assert.equal(advanceClawRound(play,CLAW_DROP_SECONDS),null);assert.equal(balance,1);assert.equal(charges,1);
+ aim();assert.equal(sendClawDrop(play,inv,()=>.999),"sent");
+ assert.equal(advanceClawRound(play,CLAW_DROP_SECONDS,()=>.99).slipped,true);
+ assert.equal(sendClawDrop(play,inv),"no-coin");assert.equal(charges,2);assert.equal(play.state.flight,null);
 });

@@ -38,6 +38,20 @@ export function tickClawDrop(state,dt){
  if(prize)state.toys=state.toys.filter(t=>t!==f.pick);
  state.flight=null;state.result={prize,slipped:f.slipped};return state.result;
 }
+// Only an explicit drop can debit a coin. Opening, aiming and restocking
+// have no access to the wallet.
+export function sendClawDrop(play,inventory,random=Math.random){
+ const state=play.state;
+ if(!state||state.flight||state.result)return "busy";
+ if(!inventory.exchange([{id:"coin",quantity:1}],[]))return "no-coin";
+ beginClawDrop(state,random);
+ return "sent";
+}
+export function advanceClawRound(play,dt,random=Math.random){
+ const outcome=tickClawDrop(play.state,dt);
+ if(outcome)play.state=createClawRound(random);
+ return outcome;
+}
 export function clawPose(state){
  const f=state?.flight;
  if(!f)return {x:state?.x??0,z:state?.z??-.11,y:2.08,closed:false,held:null};
@@ -125,8 +139,8 @@ export function openMoonlightClaw(g,station){
  info.setAttribute("aria-live","polite");info.textContent="Line up over a plush. A centered grab grips better but can still slip. One Village Coin per drop.";
  const moves=node("div");moves.style.cssText="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap";
  const buttons=node("div");buttons.style.cssText=moves.style.cssText;
- const drop=node("button","Drop · 1 Village Coin"),remix=node("button","Next round"),album=node("button","Collection"),exit=node("button","Exit");
- remix.hidden=true;buttons.append(drop,remix,album,exit);panel.append(heading,info,guide,moves,buttons);document.body.append(panel);
+ const drop=node("button","Drop · 1 Village Coin"),album=node("button","Collection"),exit=node("button","Exit");
+ buttons.append(drop,album,exit);panel.append(heading,info,guide,moves,buttons);document.body.append(panel);
  const play={id:MOONLIGHT_CLAW,station,scene,state,hud:panel};
  let paused=null,raf=0,previous=0,lastA=true,lastB=true,closed=false;
  const keys=new Set(),held=new Map(),style=node("style");
@@ -141,11 +155,12 @@ export function openMoonlightClaw(g,station){
   moves.append(b);
  }
  const start=()=>{
-  if(paused||play.state.flight||play.state.result)return;
-  if(!g.inventory.exchange([{id:"coin",quantity:1}],[])){info.textContent="You need one Village Coin.";return;}
-  beginClawDrop(play.state);drop.disabled=album.disabled=true;info.textContent="Claw in motion…";g.audio?.playEffect("arcade-start");void g.saves?.save();
+  if(paused||closed)return;
+  const result=sendClawDrop(play,g.inventory);
+  if(result==="no-coin"){info.textContent="You need one Village Coin to send the claw down.";return;}
+  if(result!=="sent")return;
+  drop.disabled=album.disabled=true;info.textContent="Claw in motion…";g.audio?.playEffect("arcade-start");void g.saves?.save();
  };
- const next=()=>{if(!play.state.result)return;play.state=createClawRound();drop.disabled=false;remix.hidden=true;info.textContent="A new mix of plushies is ready. Aim and drop.";};
  const collection=()=>{if(play.state.flight||paused)return;keys.clear();held.clear();paused=openMoonlightAlbum(g,()=>{paused=null;album.focus();});};
  const close=(force=false)=>{
   if(closed)return;
@@ -157,13 +172,13 @@ export function openMoonlightClaw(g,station){
   if(paused||e.target instanceof HTMLElement&&e.target.closest("button,input,select,summary")&&e.key==="Enter")return;
   e.preventDefault();e.stopImmediatePropagation();
   const k=e.key.toLowerCase();
-  if(!e.repeat){if(["b","escape","backspace","browserback"].includes(k)){close();return;}if(k===" "||k==="enter"){if(play.state.result)next();else start();return;}}
+  if(!e.repeat){if(["b","escape","backspace","browserback"].includes(k)){close();return;}if(k===" "||k==="enter"){start();return;}}
   keys.add(k);
  };
  const up=e=>{if(!paused){keys.delete(e.key.toLowerCase());e.stopImmediatePropagation();}};
  const run={scene,open:true,close:()=>close(true)};g.arcadeRun=run;p.arcadePlay=play;
  g.clearKeys();g.desktopMouse?.release();g.workQueue?.cancel("");g.combat?.stop();p.moving=false;
- drop.onclick=start;remix.onclick=next;album.onclick=collection;exit.onclick=()=>close();
+ drop.onclick=start;album.onclick=collection;exit.onclick=()=>close();
  window.addEventListener("keydown",key,true);window.addEventListener("keyup",up,true);
  const update=time=>{
   if(closed)return;
@@ -178,14 +193,14 @@ export function openMoonlightClaw(g,station){
     const button=i=>!!pad.buttons[i]?.pressed,x=pad.axes[0]||0,z=pad.axes[1]||0,a=button(0)||button(7),b=button(1);
     dx+=(Math.abs(x)>.22?x:0)+Number(button(15))-Number(button(14));
     dz+=(Math.abs(z)>.22?z:0)+Number(button(13))-Number(button(12));
-    if(a&&!lastA){if(play.state.result)next();else start();}if(b&&!lastB)close();lastA=a;lastB=b;
+    if(a&&!lastA){start();}if(b&&!lastB)close();lastA=a;lastB=b;
    }else{lastA=true;lastB=true;}
    move(limit(dx,-1,1),limit(dz,-1,1),dt);
-   const outcome=tickClawDrop(play.state,dt);
+   const outcome=advanceClawRound(play,dt);
    if(outcome){
     if(recordMoonlightPrize(g,outcome.prize)){const p=outcome.prize,{prizes,delivered}=moonlightDelivery(g),waiting=prizeCount(delivered[p.id])<prizeCount(prizes[p.id]);info.textContent="Caught: "+p.name+" · "+p.collection+(waiting?" · Inventory full? Claim it in Collection.":" · Added to inventory.");g.audio?.playEffect("arcade-score");void g.saves?.save();}
     else {info.textContent=outcome.slipped?"The plush slipped out. Aim closer to the center for a better grip.":"Empty claw. Try lining it up directly over a plush.";g.audio?.playEffect("arcade-end");}
-    album.disabled=false;remix.hidden=false;
+    drop.disabled=album.disabled=false;
    }
   }
   if(!closed)raf=requestAnimationFrame(update);
