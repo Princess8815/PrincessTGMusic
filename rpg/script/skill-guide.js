@@ -1,3 +1,5 @@
+import {isBow} from "./archery.js";
+import {fishItemIcon} from "./fish-visuals.js";
 // Build guides from the same loaded catalogs used by gameplay, including admin overrides.
 export const SKILL_DESCRIPTIONS={
  attack:"Attack improves your accuracy in combat and unlocks weapons. Train by selecting Attack as your combat style and dealing damage.",
@@ -8,9 +10,10 @@ export const SKILL_DESCRIPTIONS={
  mining:"Mine rocks and ores with an equipped pickaxe. Higher levels unlock more rock types. Stronger pickaxes break rocks faster.",
  smithing:"Smelt ores into bars at the Smeltery and use the Blacksmith's anvil to make equipment and other metal items. Both activities train Smithing.",
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
- fletching:"Make bows, arrows and other ranged supplies through the Craft menu. Higher levels unlock more advanced recipes.",
- fishing:"Equip a fishing rod, approach water and fish by keeping the fish inside the green zone. Fish availability depends on water type, climate, weather, season and time.",
- cooking:"Interact with a lit campfire to cook raw fish. Higher Cooking levels unlock more fish and lower the chance of burning food.",
+ fletching:"Carve unstrung bows, add bow strings, and assemble ten arrows from shafts, feathers and smith-made tips.",
+ ranged:"Equip a bow and arrows. Hold interact to draw, then release. Full draw reaches the bow’s maximum range. Damage earns Ranged and Health XP.",
+ fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, weather, season and time.",
+ cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
  firemaking:"Use wood or logs with a tinderbox in your inventory on clear outdoor grass. Higher levels unlock additional fuels.",
  farming:"Till soil, plant seeds in season, water crops and harvest when ready. Feed and breed livestock to gain additional Farming XP.",
  construction:"Build farm structures at the sawmill construction bench or expand your house with the Construction Hammer. Materials are consumed during building. Members earn XP; free players can use level 1 construction."
@@ -31,11 +34,11 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
   if(effective<needed)reasons.push("Requires level "+needed);
   if(members&&!member)reasons.push("Paid membership required");
   for(const q of missingQuests)reasons.push("Complete "+q.name);
-  rows.push({id,name:label,level:needed,group,icon:opts.icon??def.icon??"◆",iconAsset:opts.iconAsset??def.iconAsset,detail,quests,members,unlocked:reasons.length===0,reasons});
+  rows.push({id,name:label,level:needed,group,icon:opts.icon??def.icon??"◆",iconAsset:opts.iconAsset??def.iconAsset,fishIconId:opts.fishIconId,detail,quests,members,unlocked:reasons.length===0,reasons});
  };
  const fisher=["fishermens_lost_rod"];
  for(const [id,item] of Object.entries(items)){
-  const gear=skill==="attack"&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&item.toolType==="fishing_rod"?"fishingLevel":null;
+  const gear=skill==="ranged"&&isBow(item)?"rangedLevel":skill==="attack"&&!isBow(item)&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&(item.toolType==="fishing_rod"||item.equipmentSlot?.startsWith("fishing_"))?"fishingLevel":null;
   if(gear)add("equip:"+id,item.name,item[gear]??1,"Equipment",item,"Equip this item."+ (skill==="fishing"?" Fishing itself also requires the fishing quest.":""));
  }
  if(skill==="woodcutting"||skill==="mining"){
@@ -50,9 +53,10 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  if(skill==="fishing")add("activity:fishing","Unlock fishing",1,"Activities",{},"Speak to Old Fin in Willowfin Village.",fisher,{icon:"🎣"});
  if(skill==="fishing"||skill==="cooking")for(const [id,d] of Object.entries(w.life?.fish??{})){
   const fishing=skill==="fishing",item=items[fishing?d.raw:d.cooked]??{};
-  const detail=fishing?list(d.waterTypes).join(", ")+" · "+list(d.climates).join(", ")+" · "+list(d.seasons).join(", ")+" · "+list(d.periods).join(", ")+" · "+list(d.weather).join(", ")+" · "+d.xp+" base XP":"Cook "+name(d.raw)+" at a campfire · "+d.cookXp+" base XP · "+d.burn+"% burn chance at required level";
-  add("fish:"+id,name(fishing?d.raw:d.cooked),fishing?d.level:d.cookLevel,fishing?"Fish":"Cooking recipes",d,detail,fishing?fisher:[],{icon:item.icon,iconAsset:item.iconAsset});
+  const detail=fishing?((d.method??"rod")+" · "+(d.setup?.map(name).join(" + ")??(d.method==="fly"?"Feather":"No required attachments"))+" · ")+list(d.waterTypes).join(", ")+" · "+list(d.climates).join(", ")+" · "+list(d.seasons).join(", ")+" · "+list(d.periods).join(", ")+" · "+list(d.weather).join(", ")+" · "+d.xp+" base XP":"Cook "+name(d.raw)+" at a campfire · "+d.cookXp+" base XP · "+d.burn+"% burn chance at required level";
+  add("fish:"+id,name(fishing?d.raw:d.cooked),fishing?d.level:d.cookLevel,fishing?"Fish":"Cooking recipes",d,detail,fishing?fisher:[],{icon:item.icon,iconAsset:item.iconAsset,fishIconId:fishing?d.raw:d.cooked});
  }
+ if(skill==="cooking")for(const d of [...(w.life?.meals??[]),...(w.life?.basicCooking??[]),...(w.life?.seasonings??[])])add("meal:"+d.cooked,name(d.cooked),d.cookLevel,"Cooking recipes",d,d.ingredients.map(i=>name(i.id)+" ×"+i.quantity).join(" · ")+" · "+d.heal+(d.healOverTime?" HP/sec for "+d.healOverTime+"s":d.bites?" HP per bite · "+d.bites+" bites":" HP")+" · "+d.restoreStamina+" SP · "+d.burn+"% base burn",[],{icon:items[d.cooked]?.icon});
  if(skill==="firemaking")for(const [id,d] of Object.entries(w.life?.fire??{}))add("fuel:"+id,name(d.wood),d.level,"Fire fuels",d,"Burns for "+d.seconds+" seconds · "+d.xp+" base XP · Requires a tinderbox",[],{icon:items[d.wood]?.icon,iconAsset:items[d.wood]?.iconAsset});
  if(skill==="farming"){
   for(const [id,d] of Object.entries(w.life?.crop??{}))add("crop:"+id,d.name??name(id),d.level,"Crops",d,d.days+" watered days · "+list(d.seasons).join(", ")+" · "+d.xp+" base XP"+(d.store===false?" · Seeds may be found outside the general store":""),[],{icon:d.icon??items[id]?.icon,iconAsset:items[id]?.iconAsset});
@@ -98,7 +102,7 @@ export class SkillGuidePanel{
   if(!pg.rows.length)rows.append(node("p",data.rows.length?"No unlocks match this filter.":"No discrete unlocks. See the level benefits above.","inventory-help"));
   for(const r of pg.rows){
    const li=node("li",undefined,"skill-unlock "+(r.unlocked?"skill-unlocked":"skill-locked"));li.tabIndex=0;
-   const img=r.iconAsset?node("img"):node("span",r.icon,"skill-unlock-icon");if(r.iconAsset){img.className="skill-unlock-icon";img.src=r.iconAsset;img.alt="";img.loading="lazy";img.onerror=()=>img.replaceWith(node("span",r.icon,"skill-unlock-icon"));}else img.setAttribute("aria-hidden","true");
+   const fishArt=r.fishIconId?fishItemIcon(r.fishIconId):null;const img=fishArt??(r.iconAsset?node("img"):node("span",r.icon,"skill-unlock-icon"));if(fishArt)img.classList.add("skill-unlock-icon");if(r.iconAsset&&!fishArt){img.className="skill-unlock-icon";img.src=r.iconAsset;img.alt="";img.loading="lazy";img.onerror=()=>img.replaceWith(node("span",r.icon,"skill-unlock-icon"));}else img.setAttribute("aria-hidden","true");
    const body=node("div"),head=node("strong","Lv "+r.level+" · "+r.name),status=node("span",r.unlocked?"Unlocked":"Locked","skill-unlock-status");
    body.append(head,node("small",r.group+" · "+r.detail),node("small","Quest required: "+(r.quests.length?r.quests.map(q=>q.name).join(", "):"None")));
    if(r.members)body.append(node("small","Paid membership required"));

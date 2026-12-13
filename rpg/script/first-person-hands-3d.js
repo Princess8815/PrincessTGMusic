@@ -24,7 +24,7 @@ export function syncLeftHand(view,appearance,item,shield,pose,occupied,buildHand
   if(shield){const model=new view.T.Group();buildShield(model,shield);model.rotation.y=Math.PI;model.position.set(-.42,-.23,.14);root.add(model);}
   else if(occupied&&item){const model=new view.T.Group();buildItem(model,item);// Seat the supply against the palm, not above the fingertips.
    model.position.set(.01,-.07,.015);model.rotation.set(0,-.12,.10);root.add(model);}
-  root.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+  root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
  }
  const root=view.leftHand;if(root.parent!==parent)parent.add(root);
  const p=leftHandPose(pose,occupied,!!shield);root.position.set(p.x,p.y,p.z);root.rotation.set(0,-.12,p.roll);root.visible=true;return root;

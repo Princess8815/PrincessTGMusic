@@ -1,3 +1,4 @@
+import {roomBed} from "./room-terrain.js";
 import {terrainDelta} from "./terrain-brush.js";
 import {floorHeight} from "./custom-mines.js";
 import {isSlimeBurrow,slimeHoleOffset} from "./dungeon-approach.js";
@@ -18,26 +19,112 @@ export function terrainData(x0,z0,x1,z1,tile,height,shade,sub=3,water=false,wate
 }
 export function createSurfaceGeometry(T,data){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(data.positions,3));g.setAttribute("color",new T.Float32BufferAttribute(data.colors,3));g.setAttribute("uv",new T.Float32BufferAttribute(data.uv,2));g.setIndex(data.indices);if(data.flow)g.setAttribute("waterFlow",new T.Float32BufferAttribute(data.flow,4));g.computeVertexNormals();g.computeBoundingSphere();return g;}
 export function surfaceMaterials(T){
- const clock={value:0},wind={value:.35},player={value:new T.Vector3(1e6,1e6,1e6)},size=128,bytes=new Uint8Array(size*size*4);
- for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=(z*size+x)*4,v=Math.round(215+hash(x,z)*32+hash(x*13,z*11)*8);bytes[i]=bytes[i+1]=bytes[i+2]=v;bytes[i+3]=255;}
+ const clock={value:0},wind={value:.35},skyTint={value:new T.Color(0xaac9db)},player={value:new T.Vector3(1e6,1e6,1e6)},size=128,bytes=new Uint8Array(size*size*4);
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=(z*size+x)*4,v=Math.round(180+landscapeNoise(x/5,z/5)*30+hash(x,z)*29+hash(x*13,z*11)*10);bytes[i]=bytes[i+1]=bytes[i+2]=v;bytes[i+3]=255;}
  const detail=new T.DataTexture(bytes,size,size,T.RGBAFormat);detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.magFilter=T.LinearFilter;detail.minFilter=T.LinearMipmapLinearFilter;detail.generateMipmaps=true;detail.needsUpdate=true;
  const ground=new T.MeshStandardMaterial({vertexColors:true,map:detail,roughness:1});
- const makeWater=cascade=>{
-  const mat=new T.MeshPhongMaterial({vertexColors:true,color:0xffffff,shininess:cascade?20:32,specular:0x557783,side:T.DoubleSide,transparent:false});
-  mat.onBeforeCompile=s=>{s.uniforms.rpgTime=clock;s.uniforms.rpgWind=wind;
+ // A sky-tinted Fresnel sheen substitutes for a second render pass. The
+ // continuous mesh keeps its existing water field; only ripple shading moves.
+ const makeWater=(cascade,cave=false)=>{
+  const mat=new T.MeshPhongMaterial({vertexColors:true,color:0xffffff,shininess:cascade?28:78,specular:cave?0x365866:0x66838d,emissive:cave?0x123b48:0x000000,emissiveIntensity:cave?.65:0,side:T.DoubleSide,transparent:false});
+  mat.onBeforeCompile=s=>{
+   s.uniforms.rpgTime=clock;s.uniforms.rpgWind=wind;s.uniforms.rpgSky=skyTint;
    s.vertexShader="uniform float rpgTime; uniform float rpgWind; attribute vec4 waterFlow; varying vec3 rpgWaterPos; varying vec4 rpgFlow;\n"+s.vertexShader;
-   s.vertexShader=s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nrpgWaterPos=position; rpgFlow=waterFlow; float wave=sin(position.x*3.1+position.z*2.3+rpgTime*1.5)+0.45*sin(position.x*7.2-position.z*4.6-rpgTime*1.1); transformed.y+=wave*0.012*clamp(rpgFlow.w,0.0,1.0);");
-   s.fragmentShader="uniform float rpgTime; varying vec3 rpgWaterPos; varying vec4 rpgFlow;\n"+s.fragmentShader;
-   s.fragmentShader=s.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\nvec2 dir=normalize(rpgFlow.xy+vec2(0.0001)); vec2 side=vec2(-dir.y,dir.x); float along=dot(rpgWaterPos.xz,dir)-rpgTime*rpgFlow.z*1.65; float across=dot(rpgWaterPos.xz,side); float rip=0.6*sin(along*3.7+sin(across*1.3+rpgTime*0.4))+0.25*sin(across*5.3+along*1.7-rpgTime*0.5); diffuseColor.rgb*=0.98+0.055*rip; float foam=pow(max(0.0,sin(across*15.0+sin(along*2.7)+sin(rpgWaterPos.x*2.1+rpgWaterPos.z*3.3))*sin(along*8.0+rpgWaterPos.y*2.5+sin(across*4.1))),6.0); float fast=smoothstep(0.8,1.8,rpgFlow.z); float bank=(1.0-smoothstep(0.0,0.30,rpgFlow.w))*0.24; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.66,0.87,0.88),bank+foam*fast*0.53);"+(cascade?" float fallTravel=dot(rpgWaterPos.xz,dir)-rpgWaterPos.y*1.15-rpgTime*3.7; float ribbons=0.5+0.5*sin(across*25.0+sin(fallTravel*1.7)*0.8); float rush=0.5+0.5*sin(fallTravel*9.0+across*3.4); float streak=pow(ribbons,3.0)*(0.35+0.65*rush); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.78,0.94,0.98),0.16+streak*0.48+foam*0.14);":""));
-   s.fragmentShader=s.fragmentShader.replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\nnormal=normalize(normal+vec3(sin(rpgWaterPos.x*4.8+rpgWaterPos.z*2.7+rpgTime*1.3)*0.075,cos(rpgWaterPos.z*5.1-rpgTime*1.6)*0.065,0.0));");
-  };mat.customProgramCacheKey=()=>cascade?"rpg-cascade-v3":"rpg-water-v2";return mat;
+   s.vertexShader=s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+    rpgWaterPos=position;
+    rpgFlow=waterFlow;
+    float ripple=sin(dot(position.xz,vec2(2.15,1.29))-rpgTime*1.32)
+      +0.48*sin(dot(position.xz,vec2(-0.96,3.66))-rpgTime*1.71);
+    transformed.y+=ripple*mix(0.007,0.020,clamp(rpgWind,0.0,1.0))*smoothstep(0.0,0.45,rpgFlow.w);
+   `);
+   s.fragmentShader="uniform float rpgTime; uniform float rpgWind; uniform vec3 rpgSky; varying vec3 rpgWaterPos; varying vec4 rpgFlow;\n"+s.fragmentShader;
+   s.fragmentShader=s.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+    vec2 waterDir=normalize(rpgFlow.xy+vec2(0.0001));
+    vec2 waterSide=vec2(-waterDir.y,waterDir.x);
+    float travel=dot(rpgWaterPos.xz,waterDir)-rpgTime*rpgFlow.z*1.36;
+    float lane=dot(rpgWaterPos.xz,waterSide);
+    float waveA=dot(rpgWaterPos.xz,vec2(2.15,1.29))-rpgTime*1.32;
+    float waveB=dot(rpgWaterPos.xz,vec2(-0.96,3.66))-rpgTime*1.71;
+    float waveC=3.5*travel+0.65*sin(lane*1.8);
+    float textureWave=sin(waveA)+0.44*sin(waveB)+0.28*sin(waveC);
+    float bank=1.0-smoothstep(0.02,0.68,rpgFlow.w);
+    float shallowBands=1.0-abs(sin(waveB*1.68+0.95*sin(waveC)));
+    float paleLace=smoothstep(0.81,0.97,shallowBands)*bank;
+    float fast=smoothstep(0.75,1.7,rpgFlow.z);
+    float whitewater=smoothstep(0.73,0.98,sin(lane*14.0+sin(travel*2.7))*sin(travel*6.8+rpgWaterPos.y*2.5));
+    diffuseColor.rgb*=0.98+textureWave*0.041;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.61,0.81,0.77),paleLace*0.059+whitewater*fast*0.43);
+    `+(cascade?`
+    float fallTravel=dot(rpgWaterPos.xz,waterDir)-rpgWaterPos.y*1.15-rpgTime*3.7;
+    float ribbons=0.5+0.5*sin(lane*24.0+sin(fallTravel*1.7)*0.8);
+    float rush=0.5+0.5*sin(fallTravel*8.2+lane*3.4);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.72,0.88,0.91),0.13+pow(ribbons,3.0)*(0.18+0.40*rush)+whitewater*0.15);
+    `:""));
+   s.fragmentShader=s.fragmentShader.replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+    vec2 slope=vec2(2.15,1.29)*cos(waveA)+vec2(-0.96,3.66)*cos(waveB)*0.48
+      +waterDir*cos(waveC)*0.94;
+    float waveStrength=mix(0.019,0.033,clamp(rpgWind,0.0,1.0));
+    normal=normalize(normal+mat3(viewMatrix)*vec3(-slope.x,0.0,-slope.y)*waveStrength);
+    float nDotEye=clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
+    float fresnelEdge=1.0-nDotEye;
+    float fresnel=fresnelEdge*fresnelEdge*fresnelEdge;
+    vec3 reflectedSky=mix(vec3(0.045,0.105,0.15),rpgSky,0.66);
+    float sheen=${cascade?"0.055":cave?"0.035":"0.075+0.34*fresnel"};
+    diffuseColor.rgb=mix(diffuseColor.rgb,reflectedSky,sheen);
+   `);
+  };
+  mat.customProgramCacheKey=()=>cascade?"rpg-cascade-v4":cave?"rpg-cave-water-v2":"rpg-water-v3";
+  return mat;
  };
- const water=makeWater(false),cascade=makeWater(true);
+ const water=makeWater(false),caveWater=makeWater(false,true),cascade=makeWater(true);
  const foliage=new T.MeshStandardMaterial({color:0xffffff,roughness:.94,side:T.DoubleSide});
  foliage.onBeforeCompile=s=>{s.uniforms.rpgTime=clock;s.uniforms.rpgWind=wind;s.uniforms.rpgPlayer=player;s.vertexShader="uniform float rpgTime; uniform float rpgWind; uniform vec3 rpgPlayer;\n"+s.vertexShader;s.vertexShader=s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat phase=instanceMatrix[3].x*0.8+instanceMatrix[3].z*0.65; float bend=sin(rpgTime*1.6+phase)*0.09*rpgWind; transformed.x+=bend*(position.y+0.5); transformed.z+=bend*0.5*(position.y+0.5); vec3 center=instanceMatrix[3].xyz; vec2 away=center.xz-rpgPlayer.xz; float distance=length(away); float push=(1.0-smoothstep(0.12,1.1,distance))*(1.0-smoothstep(0.25,1.6,abs(center.y-rpgPlayer.y))); vec3 delta=vec3(away.x,0.0,away.y)/max(distance,0.08)*push*0.52; vec3 bx=instanceMatrix[0].xyz,by=instanceMatrix[1].xyz,bz=instanceMatrix[2].xyz; transformed+=vec3(dot(delta,bx)/max(dot(bx,bx),0.001),dot(delta,by)/max(dot(by,by),0.001),dot(delta,bz)/max(dot(bz,bz),0.001)); transformed.y-=push*(position.y+0.5)*0.25;\n#endif");};foliage.customProgramCacheKey=()=>"rpg-foliage-v1";
- return {ground,water,cascade,foliage,detail,clock,wind,player};
+ // Grounded grass has a separate shader from foliage: gusts and nearby
+ // movement bend only the blade tips, so the roots never lift or slide.
+ const grass=new T.MeshStandardMaterial({color:0xffffff,roughness:1,side:T.DoubleSide,vertexColors:true});
+ grass.onBeforeCompile=s=>{
+  s.uniforms.rpgTime=clock;s.uniforms.rpgWind=wind;s.uniforms.rpgPlayer=player;
+  s.vertexShader="uniform float rpgTime; uniform float rpgWind; uniform vec3 rpgPlayer;\n"+s.vertexShader;
+  s.vertexShader=s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+   #ifdef USE_INSTANCING
+   vec3 root=instanceMatrix[3].xyz;
+   float tip=clamp(position.y*2.55,0.0,1.0);
+   float gust=sin(rpgTime*1.68+root.x*0.88+root.z*0.52);
+   vec2 away=root.xz-rpgPlayer.xz;
+   float actorDistance=length(away);
+   float press=(1.0-smoothstep(0.12,0.74,actorDistance))*(1.0-smoothstep(0.75,1.45,abs(root.y-rpgPlayer.y)));
+   vec2 windPush=vec2(gust,0.53*gust)*rpgWind*0.125;
+   vec2 actorPush=away/max(actorDistance,0.06)*press*0.17;
+   vec3 motion=vec3(windPush.x+actorPush.x,-press*0.070,windPush.y+actorPush.y);
+   vec3 bx=instanceMatrix[0].xyz,by=instanceMatrix[1].xyz,bz=instanceMatrix[2].xyz;
+   transformed+=tip*tip*vec3(dot(motion,bx)/max(dot(bx,bx),0.001),dot(motion,by)/max(dot(by,by),0.001),dot(motion,bz)/max(dot(bz,bz),0.001));
+   #endif`);
+ };
+ grass.customProgramCacheKey=()=>"rpg-rooted-grass-v1";
+ // Every primitive of a plant shares one root; world-space deformation
+ // keeps adjoining stems, leaves and fruit together while brushing past.
+ const plant=new T.MeshStandardMaterial({color:0xffffff,roughness:.92,side:T.DoubleSide});
+ plant.onBeforeCompile=s=>{
+  s.uniforms.rpgTime=clock;s.uniforms.rpgWind=wind;s.uniforms.rpgPlayer=player;
+  s.vertexShader="uniform float rpgTime; uniform float rpgWind; uniform vec3 rpgPlayer; attribute vec3 plantRoot;\n"+s.vertexShader;
+  s.vertexShader=s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 worldPart=(instanceMatrix*vec4(position,1.0)).xyz; float height=max(0.0,worldPart.y-plantRoot.y); vec2 away=plantRoot.xz-rpgPlayer.xz; float dist=length(away); float push=(1.0-smoothstep(0.12,0.95,dist))*(1.0-smoothstep(0.9,1.9,abs(plantRoot.y-rpgPlayer.y))); vec2 direction=away/max(dist,0.08); float phase=plantRoot.x*0.8+plantRoot.z*0.65; vec2 breeze=vec2(sin(rpgTime*1.6+phase),cos(rpgTime*1.2+phase))*0.045*rpgWind; vec2 shift=(breeze+direction*push*0.28)*min(height,1.5); vec3 delta=vec3(shift.x,-height*push*0.055,shift.y); vec3 bx=instanceMatrix[0].xyz,by=instanceMatrix[1].xyz,bz=instanceMatrix[2].xyz; transformed+=vec3(dot(delta,bx)/max(dot(bx,bx),0.0000001),dot(delta,by)/max(dot(by,by),0.0000001),dot(delta,bz)/max(dot(bz,bz),0.0000001));\n#endif");
+ };plant.customProgramCacheKey=()=>"rpg-rooted-plant-v1";
+ return {ground,water,caveWater,cascade,foliage,grass,plant,detail,clock,wind,skyTint,player};
 }
-export function grassGeometry(T){const p=[],idx=[];for(let i=0;i<5;i++){const a=i*2.4,x=Math.cos(a)*.12,z=Math.sin(a)*.12,h=.15+hash(i,7)*.19,k=p.length/3;const dx=Math.cos(a)*.035,dz=Math.sin(a)*.035;p.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dx*.5,h*.54,z+dz*.5,x+Math.sin(a)*.10,h,z+Math.cos(a)*.10);idx.push(k,k+1,k+2,k,k+2,k+3);}const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+export function grassGeometry(T){
+ const p=[],idx=[],colors=[];
+ for(let i=0;i<7;i++){
+  const a=i*2.399+hash(i,2)*.27,rx=Math.cos(a),rz=Math.sin(a),r=.025+hash(i,11)*.15;
+  const x=rx*r,z=rz*r,h=.105+hash(i,7)*.275,width=.012+hash(i,5)*.016,lean=h*(.14+hash(i,13)*.52),k=p.length/3;
+  const dx=-rz*width,dz=rx*width,mx=x+rx*lean*.28,mz=z+rz*lean*.28;
+  p.push(x-dx,0,z-dz,x+dx,0,z+dz,mx-dx*.59,h*.57,mz-dz*.59,mx+dx*.59,h*.57,mz+dz*.59,x+rx*lean,h,z+rz*lean);
+  idx.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4);
+  const tint=.84+hash(i,41)*.15;
+  colors.push(tint*.45,tint*.57,tint*.43,tint*.48,tint*.61,tint*.48,tint*.80,tint*.86,tint*.69,tint*.83,tint*.89,tint*.72,tint,tint*.98,tint*.79);
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setAttribute("color",new T.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
 
 // Shared continuous ground surface for camera, terrain, and movement.
 export function baseGroundHeight(world,x,z){return visualElevation(smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z),world.id==="outside")+terrainDelta(world,x,z);}
@@ -87,7 +174,7 @@ function naturalGroundHeight(world,x,z){
 }
 function naturalBankHeight(world,x,z){
  const raw=smoothHeight((a,b)=>world.elevationAt?.(a,b)??world.elevation??0,x,z);
- const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);
+ const base=visualElevation(raw,world.id==="outside")+terrainDelta(world,x,z);if(world.roomTerrain)return roomBed(world,x,z,base);
  if(!world.waterModel){
   if(world.id==="outside"&&world.riverBedRaw){const bed=world.riverBedRaw(x-.5,z-.5,raw);if(Number.isFinite(bed))return visualElevation(Math.min(raw,bed),true)+terrainDelta(world,x,z);}
   return base;
@@ -224,7 +311,10 @@ export function fillEastFieldsValley(world,x,z,ground,base=(a,b)=>baseGroundHeig
 // camera/player can no longer occupy a different height than the mesh.
 export const GROUND_SUBDIVISIONS=4;
 const groundCache=new WeakMap();
+// Raised tiled lobby, two shallow steps down to the bowling approach. Arcade floor stays at zero.
+export function arcadeLobbyHeight(world,x,z){if(world.arcadeBar)return .36;if(!world.arcade||z<20||z>=28)return 0;return z<21?.12:z<22?.24:z<26?.36:z<27?.24:.12;}
 export function groundHeight(world,x,z,ignoreExcavation=false){
+ if(world.arcade||world.arcadeBar)return arcadeLobbyHeight(world,x,z);
  const excavation=ignoreExcavation?null:floorHeight(world,x,z);if(excavation!==null)return excavation;
  let q=groundCache.get(world);
  if(!q||q.elevation!==world.elevationAt||q.water!==world.waterModel||q.tiles!==world.tiles||q.revision!==world.terrainRevision||q.assetRevision!==world.assetRevision){

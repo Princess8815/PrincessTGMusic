@@ -2,7 +2,7 @@
 import { ROTATING_TOOLS } from "./held-items-3d.js";
 export class ToolSlot {
   constructor(equipment,onEquip,onCycle){
-    this.equipment=equipment;this.order=ROTATING_TOOLS.filter(type=>equipment.item(type));
+    this.equipment=equipment;this.farmContext=true;this.order=this.availableTypes();
     if(!this.order.length)throw Error("No starter tools configured");
     this.index=0;
     this.button=document.getElementById("tool-slot");
@@ -17,8 +17,10 @@ export class ToolSlot {
   get currentType(){return this.order[this.index]??null;}
   get currentId(){return this.equipment.get(this.currentType)?.id;}
   get current(){return this.equipment.item(this.currentType);}
+  availableTypes(){return ROTATING_TOOLS.filter(type=>this.equipment.item(type)&&(this.farmContext||!["hoe","watering_can"].includes(type)));}
+  setFarmContext(active){active=!!active;if(this.farmContext===active)return false;this.farmContext=active;this.refresh();return true;}
   refresh(preferred=this.currentType){
-    this.order=ROTATING_TOOLS.filter(type=>this.equipment.item(type));
+    this.order=this.availableTypes();
     this.index=Math.max(0,this.order.indexOf(preferred));this.render();
   }
   selectType(type){

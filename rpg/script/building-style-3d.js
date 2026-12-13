@@ -1,5 +1,6 @@
 // Render-only architectural identities. All coordinates stay within the authored footprint.
 const profiles={
+ arcade:[0x394b78,0x23253f,0x58b7c8,0xf2c777,"arcade"],
  forge:[0x655a52,0x42454b,0x453c36,0xb87148,"industrial"],
  blacksmith:[0x82766a,0x454e58,0x3f4145,0xadb9c0,"smith"],
  shop:[0xe4c99a,0x708e53,0x765139,0xe7c889,"market"],
@@ -23,6 +24,7 @@ const profiles={
 };
 export function buildingKind(b){
  const s=[b.id,b.type,b.label,b.kind].filter(Boolean).join(" ").toLowerCase();
+ if(/arcade|archery-range/.test(s))return "arcade";
  if(/merchant hall/.test(s))return "merchant";
  if(/archives/.test(s))return "archives";
  if(/guild hall/.test(s))return "guild";
@@ -45,12 +47,28 @@ export function buildingKind(b){
  return "city";
 }
 export function buildingStyle(b){return profiles[buildingKind(b)];}
+// Keep the marquee, taller storefront and doorway header on one scale.
+export const ARCADE_FACADE=Object.freeze({
+ wallHeight:2.48,doorHeight:1.58,doorHeader:1.66,signY:2.075,signHeight:.43,
+ signDepth:.19,fasciaY:2.075,fasciaHeight:.54
+});
 export function architectureDetails(add,b,x,y,z,w,d,floors=1){
  const [wall,roof,trim,accent,style]=buildingStyle(b),h=1.9+(floors-1)*1.12,front=z+d*.493,back=z-d*.39;
  const box=(c,a,v,q,s,t,u,ry=0,rz=0,rx=0)=>add("box",c,x+a,y+v,z+q,s,t,u,ry,rz,rx);
  const f=front-z;
  // Facades stay behind the porch and leave the center entrance open.
- if(style==="industrial"||style==="smith"){
+ if(style==="arcade"){
+  const face=d*.5;
+  const width=Math.min(4.35,w*.77)+.24;
+  box(0x172238,0,ARCADE_FACADE.fasciaY,face+.025,width,ARCADE_FACADE.fasciaHeight,.23);
+  for(const offset of [-.255,.255])box(trim,0,ARCADE_FACADE.fasciaY+offset,face+.15,width,.04,.060);
+  for(const side of [-1,1]){
+   const a=side*Math.min(w*.138,.95);
+   box(0x172238,a,1.44,face+.065,.22,.35,.16);
+   box(accent,a,1.44,face+.156,.105,.22,.027);
+   box(trim,side*w*.295,.51,face+.04,w*.28,.072,.09);
+  }
+ }else if(style==="industrial"||style==="smith"){
   for(const s of [-1,1]){
    for(let i=0;i<4;i++)box(i%2?0x75685e:0x8b7b6c,s*w*.29,.35+i*.28,f,w*.36,.25,.07);
    box(trim,s*w*.29,1.12,f+.045,w*.38,.18,.12);
@@ -78,11 +96,10 @@ export function architectureDetails(add,b,x,y,z,w,d,floors=1){
   else for(const s of [-1,1])for(let j=0;j<4;j++)box(trim,s*w*.44,h+.18,(j-1.5)*d*.23,.30,.42,.28);
  }else if(style==="mill"||style==="barn"||style==="stable"||style==="coop"){
   for(const s of [-1,1]){
-   for(let i=0;i<5;i++)box(trim,s*w*.28+(i-2)*w*.055,.74,f+.055,.045,1.1,.045);
-   box(accent,s*w*.28,.72,f+.08,w*.27,.07,.07,0,s*.60);
+   if(style!=="coop"){for(let i=0;i<5;i++)box(trim,s*w*.28+(i-2)*w*.055,.74,f+.055,.045,1.1,.045);box(accent,s*w*.28,.72,f+.08,Math.min(.70,w*.17),.07,.07,0,s*.60);}
    if(style==="mill")for(let j=0;j<3;j++)add("cylinder",accent,x+s*w*.36,y+.20+j*.14,z-d*.29,.13,.65,.13,0,0,Math.PI/2);
    if(style==="stable"){box(0x493c30,s*w*.28,.67,f+.10,w*.25,.87,.07);for(let j=0;j<3;j++)box(accent,s*w*.28,.38+j*.22,f+.15,w*.26,.07,.05);}
-   if(style==="coop"){box(0x38382e,s*w*.28,.80,f+.10,w*.25,.45,.07);for(let j=0;j<4;j++)box(accent,s*w*.28+(j-1.5)*w*.052,.80,f+.15,.025,.45,.025);}
+   if(style==="coop"){const a=s*w*.29,vent=Math.min(.42,w*.12);box(trim,a,1.45,f+.025,vent+.10,.22,.08);box(0x827b64,a,1.45,f+.068,vent,.14,.018);for(let j=0;j<3;j++)box(accent,a,1.40+j*.05,f+.084,vent,.018,.026);}
   }
  }else if(style==="seed"){
   for(const s of [-1,1]){box(trim,s*w*.28,.80,f+.06,w*.37,.71,.11);box(0x91c7aa,s*w*.28,.80,f+.12,w*.32,.62,.04);for(let i=0;i<3;i++)box(accent,s*w*.28+(i-1)*w*.09,.80,f+.15,.045,.62,.04);box(accent,s*w*.28,.80,f+.15,w*.32,.045,.04);}
@@ -95,12 +112,17 @@ export function architectureDetails(add,b,x,y,z,w,d,floors=1){
  }
 }
 export function interiorStyle(w){
+ if(w.arcadeBar)return "lounge";
+ if(w.arcade)return "arcade";
  if(w.id==="outside"||w.dungeon||w.mine||w.id?.startsWith("estate-"))return null;
  const k=buildingKind({id:w.id});
  if(!["forge","blacksmith","shop","bank","ikea","sawmill","farmhouse","barn","coop","stable","exchange","academy","townhall"].includes(k))return null;
  return k;
 }
 const rooms={
+ arcade:[0x353d65,0x63b5d2,0x283654,"tile"],
+ lounge:[0x66534e,0xc59e69,0x9d7753,"wood"],
+ bowlingLobby:[0x353d65,0x63b5d2,0xd4c1a6,"tile"],
  forge:[0x4d4946,0x6d5f51,0x827260,"stone"],blacksmith:[0x65594f,0x8e7258,0x776b5c,"stone"],
  shop:[0xbfa479,0x785234,0xc7a06a,"wood"],bank:[0xb7b9a8,0x47665c,0xb5b3a4,"tile"],
  ikea:[0xd6d8cf,0x38659b,0xd9c5a2,"wood"],sawmill:[0x9a7851,0x674a31,0xb58b59,"wood"],
@@ -129,7 +151,9 @@ export function roomTile(add,kind,t,x,y,z,hash=0){
 // Wall-mounted decoration: meshes project only into the wall's blocked tile,
 // with a thin facing surface, never into a service or exit corridor.
 export function roomDetails(add,kind,w){
- if(!rooms[kind]||!w.tiles||kind==="townhall")return;
+ // Homes use actual placed furniture; do not spawn blank wall frames.
+ if(kind==="arcade"){for(let x=2;x<w.width-1;x+=3){for(const z of [1.1,11.2,18.8]){add("box",0x30334f,x,2.60,z,1.7,.13,.46);add("box",[0x6ce4ee,0xf09dc8,0xf4cb78][x%3],x,2.51,z,1.55,.06,.34);}}for(let x=1.5;x<10;x+=1){add("box",0x78573d,x,.62,9,.98,.13,.13);add("box",0x78573d,x,.31,9,.10,.62,.16);add("box",0xe8b15a,x,.025,9.4,.98,.025,.13);}for(let x=2;x<9;x+=2){add("box",0x987451,x,.48,1.2,.12,.96,.12);add("box",0xddc19a,x,1.0,1.2,1.18,.95,.13);add("box",0xa94f55,x,1.0,1.29,.64,.64,.07);add("box",0xe8c66c,x,1.0,1.34,.25,.25,.06);}return;}
+ if(!rooms[kind]||!w.tiles||kind==="townhall"||kind==="farmhouse"||kind==="coop"||kind==="barn"||kind==="stable"||w.id==="house")return;
  const [wall,trim]=rooms[kind],width=w.width??w.tiles[0].length;
  for(let x=1;x<width-1;x++){
   if(w.tiles[0]?.[x]!=="#"||x%2===0)continue;

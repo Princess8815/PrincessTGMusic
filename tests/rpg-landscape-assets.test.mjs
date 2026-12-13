@@ -34,12 +34,23 @@ test("drag strokes fill every crossed tile and keep barrier lines connected",()=
  for(let i=1;i<a.length;i++)assert.equal(Math.abs(a[i].x-a[i-1].x)+Math.abs(a[i].y-a[i-1].y),1);
  assert.equal(strokeTiles({x:0,y:0},{x:6,y:0}).length,7);
 });
-test("every preset emits finite model geometry",()=>{
+test("every preset emits finite geometry, including plant sway pivots",()=>{
+ let plantPivots=0;
  for(const c of LANDSCAPE_CATALOGUE)for(const o of c.items){
   const w=world();if(opening(o.id))place(w,family(o.id)==="wall"?"stone-wall":"wood-fence",5,5);
   assert.ok(place(w,o.id,5,5));let count=0;
-  drawLandscape((type,color,...args)=>{assert.ok(args.every(Number.isFinite));count++;},w,landscapeAt(w,5,5),()=>0,{paidMembership:true});
+  drawLandscape((type,color,...args)=>{
+   // Animated plants supply one optional XYZ pivot after the numeric geometry.
+   if(Array.isArray(args.at(-1))){const pivot=args.pop();
+    assert.equal(args.length,10,o.id);
+    assert.equal(pivot.length,3,o.id);
+    assert.ok(pivot.every(Number.isFinite),o.id);
+    plantPivots++;
+   }
+   assert.ok(args.every(Number.isFinite),o.id);count++;
+  },w,landscapeAt(w,5,5),()=>0,{paidMembership:true});
   assert.ok(count>0,o.id);
  }
+ assert.ok(plantPivots>0,"the test exercised animated plant geometry");
 });
 test("sign text stays plain and length-bounded",()=>{assert.equal(signText("Welcome to Silverfin"),"Welcome to Silverfin");assert.equal(signText("x".repeat(300)).length,160);});

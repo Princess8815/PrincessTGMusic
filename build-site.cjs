@@ -30,6 +30,13 @@ function updateMetadata(html) {
       (_,attr,separator)=>attr+separator+DEST);
   });
 }
+function addControllerLauncher(html,relative){
+ // These standalone game pages own their input; keep the site-wide launcher out.
+ if(["rpg/index.html","phoenix.html","break-the-loop.html"].includes(relative)||/\b(?:site-shell|auth|controller-launcher)\.js\b/.test(html))return html;
+ const src=path.posix.relative(path.posix.dirname(relative),"script/controller-launcher.js");
+ const tag='<script type="module" src="'+escaped(src)+'"></script>';
+ return /<\/head>/i.test(html)?html.replace(/<\/head>/i,tag+"\n</head>"):html+tag;
+}
 function legacyPage(html,relative) {
   const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || "";
   const metadata = (head.match(/<title\b[^>]*>[\s\S]*?<\/title>|<meta\b[^>]*>|<link\b[^>]*>/gi) || [])
@@ -52,9 +59,11 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
   // Only the designated output directory can be replaced.
   if (path.resolve(output)!==path.resolve(root,"dist")) throw Error("Unexpected output directory");
   fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
+  // The RPG entry point imports the browser recorder from scripts/ (plural).
   const appPages=["app.html","push-admin.html"];
   const appAssets=["site-sw.js","site.webmanifest","ptg-app-icon.svg","ptg-app-icon-192.png","ptg-app-icon-512.png"];
-  for(const entry of [...PUBLIC,...appPages,...(mode==="cloudflare"?appAssets:[])]){
+  const entries = mode === "cloudflare" ? [...PUBLIC, "scripts", ...appPages, ...appAssets] : [...PUBLIC,...appPages];
+  for(const entry of entries){
     fs.cpSync(path.join(root,entry),path.join(output,entry),{
       recursive:true,filter: source=>{
         const name=path.basename(source);
@@ -79,11 +88,11 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       if(!item.isFile()||!/\.html$/i.test(item.name))continue;
       const relative=path.relative(output,file).split(path.sep).join("/");
       const html=fs.readFileSync(file,"utf8");
-      fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):updateMetadata(html));
+      fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):addControllerLauncher(updateMetadata(html),relative));
       count++;
     }
   }
   walk(output);return count;
 }
-module.exports={legacyTarget,updateMetadata,legacyPage,build,DEST,OLD};
+module.exports={legacyTarget,updateMetadata,addControllerLauncher,legacyPage,build,DEST,OLD};
 if(require.main===module) console.log("Published "+build(process.argv[2])+" HTML pages in "+process.argv[2]+" mode.");

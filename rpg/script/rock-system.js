@@ -19,7 +19,7 @@ export function removeRock(world,r,collected=false){
  if(r.streamed)world.streamRockDamage.set(r.x+","+r.y,0);else{const row=world.tiles[r.y];world.tiles[r.y]=row.slice(0,r.x)+(world.regions?.some(a=>a.id==="mines"&&r.x>=a.startX&&r.x<a.endX&&r.y>=a.startY&&r.y<a.endY)?":":"G")+row.slice(r.x+1);world.rocks.delete(r.x+","+r.y);}
  world.objects.push({id:"rock-drop-"+r.x+"-"+r.y,type:"pickup",item:r.dropItem,quantity:1,x:r.x,y:r.y,collected});
 }
-export function mineRock(world,p,r){
+export function mineRock(world,p,r,{collect}={}){
  if(!r||(!r.streamed&&world.rocks.get(r.x+","+r.y)!==r))return {ok:false,reason:"No rock in reach."};
  const restriction=rockRestriction(p,r);if(restriction)return {ok:false,reason:restriction};
  const tool=p.equipment?.item("pickaxe")??(p.tool?.toolType==="pickaxe"?p.tool:null);if(tool?.toolType!=="pickaxe"||!Number.isInteger(tool.strength)||tool.strength<1)return {ok:false,reason:"Equip a pickaxe first."};
@@ -27,5 +27,5 @@ export function mineRock(world,p,r){
  if(!world.dungeon)p.stats.stamina=Math.max(0,p.stats.stamina-1);r.remaining=Math.max(0,r.remaining-tool.strength);
  if(r.streamed)world.streamRockDamage.set(r.x+","+r.y,r.remaining);
  if(r.remaining>0)return {ok:true,mined:false,remaining:r.remaining,max:r.maxHardness};
- removeRock(world,r);return {ok:true,mined:true,item:r.dropItem,xp:r.xp};
+ const collected=typeof collect==="function"&&collect(r.dropItem,1)===true;removeRock(world,r,collected);return {ok:true,mined:true,item:r.dropItem,xp:r.xp,collected};
 }

@@ -4,7 +4,7 @@ import {applyAssetEdit,assetCatalogue,assetAt,pathAt,placementCheck} from "../rp
 import {caveShellMesh} from "../rpg/script/custom-mine-render.js";
 import {terrainDelta} from "../rpg/script/terrain-brush.js";
 import {groundHeight} from "../rpg/script/landscape-3d.js";
-const world=()=>({id:"outside",tileSize:32,items:{},rockTypes:{copper:{tile:"c",name:"Copper",hardness:3,dropItem:"copper"}},treeTypes:{oak:{tile:"O",name:"Oak",hardness:4,dropItem:"wood"}},monsters:{slime:{name:"Slime"}},rockByTile:{},treeByTile:{O:{id:"oak",name:"Oak"}},tiles:[],objects:[],portals:[],interiors:{},returnPoints:{},buildings:[],enemySpawns:[],customMines:new Map(),areaAt:()=>({x:40,y:40,memberOnly:false}),streamGroundTile:()=>"G",visualTile:()=>"G",elevationAt:()=>0});
+const world=()=>({id:"outside",tileSize:32,items:{},rockTypes:{copper:{tile:"c",name:"Copper",hardness:3,dropItem:"copper"}},treeTypes:{oak:{tile:"O",name:"Oak",hardness:4,dropItem:"wood"}},monsters:{slime:{name:"Slime",appearance:"slime",color:"#56b976",aggressive:false,attack:1,strength:1,defense:1,maxHealth:5,maxHit:2,cooldown:2400,respawn:10000,speed:60,aggroRange:120}},rockByTile:{},treeByTile:{O:{id:"oak",name:"Oak"}},tiles:[],objects:[],portals:[],interiors:{},returnPoints:{},buildings:[],enemySpawns:[],customMines:new Map(),areaAt:()=>({x:40,y:40,memberOnly:false}),streamGroundTile:()=>"G",visualTile:()=>"G",elevationAt:()=>0});
 const pit={uid:"pit",kind:"mine",id:"custom-excavation",action:"place",x:10,y:10,w:6,h:6,rotation:0,source:""};
 const edit=(uid,kind,id,x,y,extra={})=>({uid,kind,id,x,y,action:"place",source:"",rotation:0,mapId:"ore-mine-custom-pit-1",...extra});
 const edits=[pit,edit("room","mine-piece","room",40,35),edit("room2","mine-piece","room",45,35),edit("path","path","brick",41,36),edit("fence","landscape","wood-fence",41,36),edit("gate","landscape","wood-gate",41,36,{memberOnly:true}),edit("sign","object","sign",42,36,{text:"Cave"}),edit("tree","tree","oak",43,36),edit("ore","rock","copper",44,36),edit("enemy","enemy","slime",44,38),edit("house","building","legacy-cottage",46,36),edit("raise","terrain","mountain",48,38,{radius:1,strength:1}),edit("water","terrain","water",42,38,{radius:1,strength:1,level:-1.2})];
@@ -12,7 +12,7 @@ test("all shared building features can be placed underground and replayed indepe
  for(const w of [world(),world()]){
   for(const e of edits)assert.ok(applyAssetEdit(w,e),e.uid);
   const f=w.interiors["ore-mine-custom-pit-1"];
-  assert.equal(assetCatalogue(f).length,16);
+  assert.equal(assetCatalogue(f).length,17);assert.ok(assetCatalogue(f).some(c=>c.name==="Dev Rooms"));
   assert.equal(pathAt(f,41,36).id,"brick");
   assert.equal(f.sharedLandscape.get("41,36").memberOnly,true);
   assert.equal(assetAt(f,42,36).text,"Cave");

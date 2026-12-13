@@ -6,7 +6,7 @@ import {canOccupy,tileAt,terrainAt} from "../rpg/script/world.js";
 import {nearbyWater} from "../rpg/script/geography.js";
 const t=48,tile=(x,z)=>z<68?"W":z===68&&x>=11&&x<13?"B":z===68?"W":"@";
 const w={id:"outside",tileSize:t,regions:[],objects:[],tiles:[],visualTile:tile,streamGroundTile:tile,elevationAt:()=>4,waterModel:{sample:(x,z)=>z<69?{edge:.5,height:.04,depth:.55}:null,bed:(x,z,h)=>z<69?-.51:h}};
-const h=(x,z)=>groundHeight(w,x,z),walk=(x,z)=>walkHeight(w,x,z),p=(x,z)=>({x:x*t,y:z*t,facing:"up"});
+const h=(x,z)=>groundHeight(w,x,z),walk=(x,z)=>walkHeight(w,x,z),p=(x,z,facing="up")=>({x:x*t,y:z*t,facing});
 test("separate deck sits above the water without changing terrain or water samples",()=>{
  const points=[[12,66],[12,64],[9.5,64],[14.5,64],[12,69.5],[8,64]];
  const original=points.map(([x,z])=>[h(x,z),w.waterModel.sample(x,z),tile(Math.floor(x),Math.floor(z))]);
@@ -24,9 +24,12 @@ test("dock deck is walkable but adjacent water and restricted locations are not"
  assert.equal(onFishingDock({...w,id:"shop"},12,64),false);
 });
 test("fishing is available at open water-facing edges but not in the middle or on the ramp",()=>{
- for(const [x,z] of [[9.3,64],[14.7,64],[12,63.3],[11.3,66],[12.7,66]]){
-  const q=nearbyWater(w,p(x,z));assert.equal(q?.type,"Ocean");assert.equal(q.region.climate,"Moderate");assert.equal(tile(q.x,q.y),"W");assert.equal(onFishingDock(w,q.x+.5,q.y+.5),false);
+ for(const [x,z,facing] of [[9.3,64,"left"],[14.7,64,"right"],[12,63.3,"up"],[11.3,66,"left"],[12.7,66,"right"]]){
+  const q=nearbyWater(w,p(x,z,facing));assert.equal(q?.type,"Ocean");assert.equal(q.region.climate,"Moderate");assert.equal(tile(q.x,q.y),"W");assert.equal(onFishingDock(w,q.x+.5,q.y+.5),false);
  }
+ assert.equal(nearbyWater(w,p(9.3,64,"right")),null);
+ assert.equal(nearbyWater(w,p(14.7,64,"left")),null);
+ assert.equal(nearbyWater(w,{...p(9.3,64,"right"),fishingFacingYaw:-Math.PI/2})?.type,"Ocean");
  assert.equal(nearbyWater(w,p(12,64)),null);assert.equal(nearbyWater(w,p(12,69.5)),null);
  assert.equal(fishingDockWater({...w,waterModel:{sample:()=>({edge:-.2})}},p(9.3,64)),null);
 });

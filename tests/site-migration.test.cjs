@@ -43,7 +43,7 @@ assert.ok(moved.includes('href="'+DEST+'/audioPlayer/pages/my-song.html"'));
 assert.ok(legacyPage(original,"404.html").includes('href="'+DEST+'/"'));
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"ptg-migration-"));
 try {
- for(const dir of ["albums","arts","assets","audioPlayer","data","images","pages","rpg","script","styles"])fs.mkdirSync(path.join(root,dir));
+ for(const dir of ["albums","arts","assets","audioPlayer","data","images","pages","rpg","script","scripts","styles"])fs.mkdirSync(path.join(root,dir));
  for(const file of ["index.html","404.html","pages/store.html","rpg/index.html","app.html","push-admin.html"])fs.writeFileSync(path.join(root,file),original);
  for(const file of ["site-sw.js","site.webmanifest","ptg-app-icon.svg","ptg-app-icon-192.png","ptg-app-icon-512.png"])fs.writeFileSync(path.join(root,file),"app asset");
  const phoenix='<!doctype html><html><body><script src="break-the-loop.js"></script></body></html>';
@@ -82,7 +82,9 @@ try {
  assert.equal(fs.readFileSync(path.join(root,"dist/rpg/script/game.js"),"utf8"),"export const game = true;");
  assert.equal(JSON.parse(fs.readFileSync(path.join(root,"dist/rpg/json/menu.json"),"utf8")).version,"Alpha 0.01");
  assert.equal(fs.readFileSync(path.join(root,"dist/ads.txt"),"utf8"),ads);
- assert.ok(fs.readFileSync(path.join(root,"dist/pages/store.html"),"utf8").includes("checkout.js"));
+ const builtStore=fs.readFileSync(path.join(root,"dist/pages/store.html"),"utf8");
+ assert.ok(builtStore.includes("checkout.js"));
+ assert.ok(builtStore.includes('src="../script/controller-launcher.js"'),"ordinary pages still get the controller launcher");
  assert.equal(fs.readFileSync(path.join(root,"pages/store.html"),"utf8"),original);
 }finally{fs.rmSync(root,{recursive:true,force:true});}
 console.log("Site migration assertions passed");

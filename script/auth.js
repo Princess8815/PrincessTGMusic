@@ -1,3 +1,4 @@
+import {withAccountHandoff} from "./session-handoff.js";
 import {publicError,withErrorCode} from "./site-errors.js";
 import {claimPendingAxolotls,discoverAxolotl} from "./reef-collection.js";
 
@@ -473,7 +474,7 @@ adminButton.addEventListener("click", async () => {
     busy=true;submit.disabled=true;setMessage("");
     try{
       if(mode==="register"){
-        const credential=await createUserWithEmailAndPassword(auth,email,userPassword);
+        const credential=await withAccountHandoff(async()=>{await auth.authStateReady();if(auth.currentUser)await signOut(auth);return createUserWithEmailAndPassword(auth,email,userPassword);});
         try{await saveRegistration(credential.user,birthdate,accepted);setRegistrationStatus(credential.user,"complete");}
         catch(error){
           setRegistrationStatus(credential.user,"missing");showRegistration(credential.user,"Account created, but details could not be saved. Please retry.");
@@ -497,7 +498,7 @@ adminButton.addEventListener("click", async () => {
           console.warn("New account profile sync deferred:",error);
         });
       }else{
-        const credential=await signInWithEmailAndPassword(auth,email,userPassword);
+        const credential=await withAccountHandoff(async()=>{await auth.authStateReady();if(auth.currentUser)await signOut(auth);return signInWithEmailAndPassword(auth,email,userPassword);});
         if(!await checkRegistration(credential.user)){showRegistration(credential.user);return;}
         void claimPendingAxolotls(credential.user);
         const verified=await refreshSiteVerificationAccess(credential.user)
@@ -508,7 +509,7 @@ adminButton.addEventListener("click", async () => {
       syncAuthBar(auth.currentUser);
     }catch(error){
       console.error("Authentication error:",error);
-      setMessage(friendlyError(error),true);
+      setMessage(error?.code==="ptg/session-handoff"?error.message:friendlyError(error),true);
     }finally{busy=false;submit.disabled=false;}
   });
 
@@ -518,7 +519,7 @@ adminButton.addEventListener("click", async () => {
     try{
       // Popup is opened directly from the click handler. Redirect sign-in
       // is deliberately avoided on third-party GitHub Pages hosting.
-      const credential=await signInWithPopup(auth,googleProvider);
+      const credential=await withAccountHandoff(async()=>{await auth.authStateReady();if(auth.currentUser)await signOut(auth);return signInWithPopup(auth,googleProvider);});
       if(!await checkRegistration(credential.user)){showRegistration(credential.user);return;}
       void claimPendingAxolotls(credential.user);
       await credential.user.getIdToken(true);
@@ -532,7 +533,7 @@ adminButton.addEventListener("click", async () => {
       syncAuthBar(credential.user);
     }catch(error){
       console.error("Google sign-in error:",error);
-      setMessage(friendlyError(error),true);
+      setMessage(error?.code==="ptg/session-handoff"?error.message:friendlyError(error),true);
     }finally{busy=false;googleButton.disabled=false;}
   });
 
@@ -548,7 +549,7 @@ adminButton.addEventListener("click", async () => {
     if(busy)return;
     busy=true;
     try{
-      await signOut(auth);
+      await withAccountHandoff(()=>signOut(auth));
       setMode("login");
       modal.hidden=false;
     }catch(error){
@@ -579,7 +580,7 @@ adminButton.addEventListener("click", async () => {
   });
   $("auth-registration-signout").addEventListener("click",async()=>{
     if(busy)return;
-    try{await signOut(auth);registrationForm.reset();setMode("login");modal.hidden=false;}
+    try{await withAccountHandoff(()=>signOut(auth));registrationForm.reset();setMode("login");modal.hidden=false;}
     catch(error){$("auth-registration-message").textContent="Could not sign out. Please retry.";}
   });
   setMode("login");
@@ -597,11 +598,11 @@ $("auth-logout").addEventListener("click", async () => {
       );
     }
 
-    await signOut(auth);
+    await withAccountHandoff(()=>signOut(auth));
 
   } catch (error) {
     console.error("Logout failed:", error);
-    alert(publicError(error,"PTG-101"));
+    alert(error?.code==="ptg/session-handoff"?error.message:publicError(error,"PTG-101"));
   }
 });
 

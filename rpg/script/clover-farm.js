@@ -16,7 +16,7 @@ export function addCloverFarm(w){
  w.buildings.push({id:"clover-farmhouse",type:"farmhouse",label:"Clover Farmhouse",x:ox+3,y:oy+15,width:6,height:3});
  w.portals.push({id:"clover-farm-door",target:"clover-farmhouse",x:ox+5.5,y:oy+18,label:"Enter Clover Farmhouse"});
  w.cloverReturn={x:ox+5.5,y:oy+18};
- w.objects.push({id:"chicken-farm-sign",type:"sign",x:ox+12,y:oy+12,text:"Clover Farm · Private crops, public livestock. Chickens live in the coop and cows in the barn. Select an empty bucket near a cow to collect milk."});
+ w.objects.push({id:"chicken-farm-sign",type:"sign",x:ox+12,y:oy+12,text:"Clover Farm · Private crops, public livestock. Chickens live in the coop and cows in the barn. Only cows you own can be milked."});
  // Separate livestock buildings, with a walkable aisle to both entrances.
  w.cloverAnimalReturns={};
  for(const b of [{id:"clover-barn",name:"Cow Barn",type:"barn",x:13,y:13,width:8,height:3},{id:"clover-coop",name:"Chicken Coop",type:"coop",x:13,y:17,width:8,height:3}]){
@@ -40,13 +40,13 @@ export function cloverAnimalInteriors(w){
  }));
 }
 export function nearbyMilkCow(g){
- if(g.scene.id!=="clover-barn")return null;
- return (g.scene.enemies??[]).filter(e=>e.monsterId==="cow"&&e.hp>0&&!e.alert&&Math.hypot(e.x-g.player.x,e.y-g.player.y)<=g.scene.tileSize*1.4&&g.canOccupy(g.scene,(e.x+g.player.x)/2,(e.y+g.player.y)/2,1)).sort((a,b)=>Math.hypot(a.x-g.player.x,a.y-g.player.y)-Math.hypot(b.x-g.player.x,b.y-g.player.y))[0]??null;
+ // The Clover Farm animals belong to Farmer Finn. Owned livestock is managed at the player's barn.
+ return null;
 }
 export function milkCow(g,index=g.inventory.selected){
  if(g.inventory.slots[index]?.id!=="bucket")return false;
  if(g.dying||g.combat.hostile()||g.inventory.isBusy?.()){g.notify("Cannot milk a cow right now.");return true;}
- const cow=nearbyMilkCow(g);if(!cow){g.notify("Move closer to a living cow.");return true;}
+ const cow=nearbyMilkCow(g);if(!cow){g.notify("Only your own cows can be milked. Collect milk from your barn livestock menu.");return true;}
  if(!g.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_milk",quantity:1}])){g.notify("Not enough inventory space.");return true;}
  g.audio.playEffect("pickup");g.notify("Filled a bucket with milk.");return true;
 }

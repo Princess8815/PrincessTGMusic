@@ -1,3 +1,4 @@
+import {roomDungeonRoot} from "./dev-rooms.js";
 import {dungeonShards} from "./stamina-shards.js";
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
 import {createEnemies} from "./combat.js";
@@ -7,7 +8,7 @@ import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js";
 import {moveThroughPortal} from "./house.js";
 import {cancelDungeonRun,finishDungeonRun} from "./dungeon-timing.js";
 import {showQuestCelebration} from "./quest-celebration.js";
-import {abandonDungeon} from "./dungeon-exit.js";
+import {abandonDungeon,devRoomExit} from "./dungeon-exit.js";
 export const QUEST_ID="fishermens_lost_rod",DUNGEON_ID="slime-dungeon";
 export const STAGES=["Talk to Old Fin by the village river.","Defeat five slimes in Slime Meadow.","Return to Old Fin.","Find the suspected underground slime nest in Slime Meadow and search for the missing rod.","Bring the broken rod to Old Fin.","Repair the broken rod at the blacksmith's anvil.","Return the repaired rod to Old Fin.","Quest complete: Fishing unlocked."];
 export function questState(raw){return {stage:Number.isInteger(raw?.stage)&&raw.stage>=0&&raw.stage<=7?raw.stage:0,kills:Number.isInteger(raw?.kills)?Math.max(0,Math.min(5,raw.kills)):0,highestClear:Math.max(raw?.stage>=4?1:0,[0,1,2,3].includes(raw?.highestClear)?raw.highestClear:0)};}
@@ -65,7 +66,7 @@ export function collectDungeonLoot(g,id,quantity){
   else recordDungeonReward(g,id,quantity,"Inventory · Quest item");
   return true;
  }
- if(g.dungeonCleared)return deliverDungeonReward(g,id,quantity);
+ if(g.dungeonCleared&&!g.scene?.deepMineFloor)return deliverDungeonReward(g,id,quantity);
  const bag=g.dungeonLoot??=[];const old=bag.find(s=>s.id===id);
  if(old){if(!Number.isSafeInteger(old.quantity+quantity))return false;old.quantity+=quantity;}else bag.push({id,quantity});
  return true;
@@ -74,12 +75,12 @@ export function dungeonCapacity(g,id,quantity){return Object.hasOwn(g.world.item
 export function clearDungeon(g){
  if(g.dungeonCleared)return;
  g.dungeonCleared=true;dungeonShards(g);if(g.scene.id===DUNGEON_ID){const mode=g.slimeRun?.mode??"easy";g.fisherQuest.highestClear=Math.max(g.fisherQuest.highestClear??0,SLIME_MODES.indexOf(mode)+1);}
- const name=g.scene.name,timing=finishDungeonRun(g,g.scene.id,g.dungeonVictoryAt??performance.now());
+ const finalScene=g.scene.devRoom?roomDungeonRoot(g.world,g.scene):g.scene,name=finalScene.name,timing=finishDungeonRun(g,finalScene.id,g.dungeonVictoryAt??performance.now());
  // Record rewards actually delivered, including overflow and quest items, before clearing the run.
  for(const d of g.dungeonLoot??[])deliverDungeonReward(g,d.id,d.quantity);g.dungeonLoot=[];
  claimDungeonRewards(g);const results=(g.dungeonRunRewards??[]).map(r=>({...r}));
  g.combat.clearEncounter();g.workQueue.cancel("");g.clearKeys();
- const destination=moveThroughPortal(g.world,g.player,{target:g.scene.id==="rat-cellar"?"townhall":g.scene.id==="mining-dungeon"?"ore-mine-willowfin-mines-1":"outside",...(g.scene.id==="mining-dungeon"?{arrival:{x:11,y:3}}:{})});
+ const destination=moveThroughPortal(g.world,g.player,devRoomExit(g.scene,g.world)??{target:g.scene.id==="rat-cellar"?"townhall":g.scene.id==="mining-dungeon"?"ore-mine-willowfin-mines-1":"outside",...(g.scene.id==="mining-dungeon"?{arrival:{x:11,y:3}}:{})});
  g.player.attackAnim=null;g.location.textContent=destination.name;
  g.notify("LEVEL CLEAR! "+name+" completed.");g.audio.playEffect("play");
  showDungeonResults(g,name,results,timing);

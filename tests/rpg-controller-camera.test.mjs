@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import * as THREE from "../rpg/vendor/three/three.module.min.js";
 import {BUTTON,stickVector,movementDirections,navDirection,nextSpatial,nextMenuTab,MENU_TABS} from "../rpg/script/gamepad-controls.js";
 import {cameraPose,CAMERA_MODES,DEFAULT_CAMERA_MODE,normalizeCameraMode,nextPerspective,cameraFacing,ThreeWorld} from "../rpg/script/world-view-3d.js";
 test("standard controller mapping and radial stick dead zone",()=>{
@@ -24,8 +26,42 @@ test("3D camera poses maintain first-person and third-person perspectives",()=>{
 });
 
 test("camera cycling excludes legacy fallback and keeps movement orientation",()=>{assert.equal(nextPerspective("top"),"first");assert.equal(nextPerspective("third"),"first");assert.equal(nextPerspective("first"),"third");assert.equal(nextPerspective("classic"),"first");assert.equal(cameraFacing(0),"up");assert.equal(cameraFacing(Math.PI/2),"right");assert.equal(cameraFacing(Math.PI),"down");assert.equal(cameraFacing(-Math.PI/2),"left");});
-test("visible menu tabs and bumper rotation share an ordered registry",()=>{assert.equal(MENU_TABS.length,8);assert.equal(nextMenuTab("map-dialog",1),"inventory-dialog");assert.equal(nextMenuTab("map-dialog",-1),"options-dialog");assert.equal(nextMenuTab("options-dialog",1),"map-dialog");assert.equal(nextMenuTab("weather-dialog",1),"service-dialog");});
+test("visible menu tabs and bumper rotation share an ordered registry",()=>{
+ const expected=["map-dialog","inventory-dialog","skills-dialog","quest-dialog","achievements-dialog","messages-dialog","weather-dialog","service-dialog","combat-settings-dialog","options-dialog"];
+ assert.deepEqual(MENU_TABS.map(([id])=>id),expected);
+ const html=readFileSync(new URL("../rpg/index.html",import.meta.url),"utf8");
+ for(const [i,[id,opener]] of MENU_TABS.entries()){
+  assert.ok(html.includes(`id="${id}"`),`missing tab panel ${id}`);
+  assert.ok(html.includes(`id="${opener}"`),`missing tab opener ${opener}`);
+  assert.equal(nextMenuTab(id,1),expected[(i+1)%expected.length]);
+  assert.equal(nextMenuTab(id,-1),expected[(i+expected.length-1)%expected.length]);
+ }
+});
 
-test("viewport sizing never overwrites the terrain elevation method",()=>{const v=Object.create(ThreeWorld.prototype);v.T={Vector3:class{},Color:class{lerp(){return this}}};v.renderer={setPixelRatio(){},setSize(){},render(){},shadowMap:{needsUpdate:false}};v.show=()=>{};v.buildTiles=()=>{};v.updateEntities=()=>{};v.terrain=()=>{};v.updateFarmMarkers=()=>{};v.frameStats={scale:1};v.furnaceLight={};v.mineLights=[];v.campfires={update(){}};v.surface={};v.orthographic={position:{set(){}},lookAt(){},updateProjectionMatrix(){}};v.scene={background:{copy(){}},fog:{color:{copy(){}}}};v.ambient={};v.sun={color:{set(){}},target:{position:{set(){}}},position:{set(){}}};v.surface={clock:{value:0},wind:{value:0},player:{value:{set(){}}}};v.rain={};const w={id:"outside",tileSize:48,elevationAt:()=>2};const p={x:24,y:24};v.draw(w,p,1,{minutes:720,condition:"Clear"},0,"top",0,0,800,600,1);assert.equal(v.height(w,0,0),.88);assert.equal(v.viewportHeight,600);v.draw(w,p,2,{minutes:720,condition:"Clear"},0,"top",0,0,1200,800,1);assert.equal(v.height(w,0,0),.88);assert.equal(v.viewportHeight,800);});
+test("viewport sizing never overwrites the terrain elevation method",()=>{
+ const v=Object.create(ThreeWorld.prototype), sizes=[], w={id:"outside",tileSize:48,elevationAt:()=>2};
+ Object.assign(v,{
+  T:THREE, entities:new Map(), sceneCaches:new Map(), cacheFields:["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","signMaterials","terrainChunks"],
+  renderer:{setPixelRatio(){},setSize(w,h){sizes.push([w,h]);},render(){},shadowMap:{}},
+  orthographic:new THREE.OrthographicCamera(),scene:new THREE.Scene(),
+  ambient:new THREE.HemisphereLight(),sun:new THREE.DirectionalLight(),
+  staticRoot:new THREE.Group(),terrainRoot:new THREE.Group(),doorRoot:new THREE.Group(),signRoot:new THREE.Group(),
+  hand:new THREE.Group(),rain:{},frameStats:{scale:1},furnaceLight:{},mineLights:[],
+  campfires:{update(){}},surface:{clock:{value:0},wind:{value:0},player:{value:new THREE.Vector3()},skyTint:{value:new THREE.Color()}}
+ });
+ v.scene.background=new THREE.Color();v.scene.fog=new THREE.Fog(0,1,2);
+ // Keep the real viewport, camera, terrain height and scene-cache paths; skip mesh work.
+ for(const method of ["show","buildTiles","updateEntities","terrain","updateFarmMarkers","updateAttractScreens","updateBallMachines","updateLightMachines","updateArcadeSurface","updateHallVisuals","updatePusherVisuals","updateLiveTrains","renderDoorPortal"])v[method]=()=>{};
+ const p={x:24,y:24},weather={minutes:720,condition:"Clear"},terrainHeight=v.height;
+ for(const [time,width,height] of [[1,800,600],[2,1200,800]]){
+  v.draw(w,p,time,weather,0,"top",0,0,width,height,1);
+  assert.equal(v.height,terrainHeight);
+  assert.ok(v.surface.skyTint.value.equals(v.scene.fog.color));
+  assert.equal(v.height(w,0,0),.88);
+  assert.equal(v.viewportWidth,width);
+  assert.equal(v.viewportHeight,height);
+ }
+ assert.deepEqual(sizes,[[800,600],[1200,800]]);
+});
 
 test("removed camera preferences cannot be selected by the runtime",()=>{assert.ok(!CAMERA_MODES.includes("top"));assert.ok(!CAMERA_MODES.includes("classic"));assert.equal(nextPerspective("first"),"third");assert.equal(normalizeCameraMode("top"),"first");});

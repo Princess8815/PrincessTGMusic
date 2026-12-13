@@ -8,6 +8,7 @@ const motionInput = document.getElementById("motion-setting");
 const lightingInput = document.getElementById("lighting-setting");
 const musicInput = document.getElementById("music-volume");
 const soundInput = document.getElementById("sound-volume");
+const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
@@ -20,7 +21,7 @@ function volume(value, fallback) {
 function loadSettings() {
   const defaults = {
     motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    lighting: "day", musicVolume: 55, soundVolume: 70
+    lighting: "day", musicVolume: 55, soundVolume: 70, ambienceVolume: 45
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -28,7 +29,7 @@ function loadSettings() {
       motion: typeof saved.motion === "boolean" ? saved.motion : defaults.motion,
       lighting: saved.lighting === "evening" ? "evening" : "day",
       musicVolume: volume(saved.musicVolume, defaults.musicVolume),
-      soundVolume: volume(saved.soundVolume, defaults.soundVolume)
+      soundVolume: volume(saved.soundVolume, defaults.soundVolume), ambienceVolume: volume(saved.ambienceVolume, defaults.ambienceVolume)
     };
   } catch { return defaults; }
 }
@@ -43,13 +44,15 @@ function applySettings(settings) {
   soundInput.value = settings.soundVolume;
   document.getElementById("music-volume-value").textContent = settings.musicVolume + "%";
   document.getElementById("sound-volume-value").textContent = settings.soundVolume + "%";
-  audio.setVolumes(settings.musicVolume / 100, settings.soundVolume / 100);
+  ambienceInput.value=settings.ambienceVolume;
+  document.getElementById("ambience-volume-value").textContent=settings.ambienceVolume+"%";
+  audio.setVolumes(settings.musicVolume / 100, settings.soundVolume / 100,settings.ambienceVolume/100);
 }
 
 function saveSettings() {
   const settings = {
     motion: motionInput.checked, lighting: lightingInput.value,
-    musicVolume: Number(musicInput.value), soundVolume: Number(soundInput.value)
+    musicVolume: Number(musicInput.value), soundVolume: Number(soundInput.value), ambienceVolume: Number(ambienceInput.value)
   };
   applySettings(settings);
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
@@ -95,7 +98,7 @@ function activateAudio() {
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   const effect = button?.id === "play-button" ? "play"
-    : ["options-button", "game-options"].includes(button?.id) ? "open"
+    : ["options-button", "game-options", "open-combat-settings"].includes(button?.id) ? "open"
     : (button?.hasAttribute("data-close") || button?.id === "exit-game") ? "close" : null;
   activateAudio().then(ready => { if (ready && effect) audio.playEffect(effect); });
 }, true);
@@ -109,10 +112,16 @@ document.getElementById("game-options").addEventListener("click", () => {
   game.clearKeys();
   openDialog("options-dialog");
 });
-document.getElementById("options-dialog").addEventListener("close", () => {
-  if (game.active) game.canvas.focus();
+document.getElementById("open-combat-settings").addEventListener("click",()=>{game.clearKeys();openDialog("combat-settings-dialog");});
+for(const id of ["options-dialog","combat-settings-dialog"])document.getElementById(id).addEventListener("close",()=>{if(game.active)game.canvas.focus();});
+const options=document.getElementById("options-dialog");
+for(const button of options.querySelectorAll("[data-option-page]"))button.addEventListener("click",()=>{
+  const page=button.dataset.optionPage;
+  for(const other of options.querySelectorAll("[data-option-page]"))other.setAttribute("aria-pressed",String(other===button));
+  for(const section of options.querySelectorAll("[data-option-section]"))section.hidden=section.dataset.optionSection!==page;
+  options.scrollTop=0;
 });
-document.getElementById("exit-game").addEventListener("click", () => game.leave());
+document.getElementById("exit-game").addEventListener("click", () => {audio.updateSoundscape(null,null,null,false,false);game.leave();});
 document.getElementById("retry-game").addEventListener("click", () => game.enter());
 document.getElementById("rpg-loading-exit").addEventListener("click",()=>{if(!game.entering)void game.leave();});
 document.getElementById("changelog-button").addEventListener("click", () => openDialog("changelog-dialog"));
@@ -127,6 +136,7 @@ motionInput.addEventListener("change", () => { saveSettings(); audio.playEffect(
 lightingInput.addEventListener("change", () => { saveSettings(); audio.playEffect("select"); });
 musicInput.addEventListener("input", saveSettings);
 soundInput.addEventListener("input", saveSettings);
+ambienceInput.addEventListener("input",saveSettings);
 soundInput.addEventListener("change", () => audio.playEffect("select"));
 document.addEventListener("visibilitychange", () => {
   audio.setHidden(document.hidden);

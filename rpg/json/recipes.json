@@ -257,390 +257,9 @@
     "quantity": 1,
     "requires": []
   },
-  "tin_sword": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_hatchet": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_pickaxe": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_hoe": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_watering_can": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_helmet": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 2
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_chestplate": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 5
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_leggings": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 3
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_boots": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 2
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_gloves": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 2
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_shield": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 3
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "tin_arrow": {
-    "skill": "fletching",
-    "level": 1,
-    "xp": 6,
-    "ingredients": [
-      {
-        "id": "tin_bar",
-        "quantity": 1
-      },
-      {
-        "id": "arrow_shaft",
-        "quantity": 5
-      }
-    ],
-    "quantity": 5,
-    "requires": [
-      "knife"
-    ]
-  },
-  "copper_sword": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_hatchet": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_pickaxe": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_hoe": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_watering_can": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_helmet": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 2
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_chestplate": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 5
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_leggings": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 3
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_boots": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 2
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_gloves": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 2
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_shield": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 3
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
-  "copper_arrow": {
-    "skill": "fletching",
-    "level": 1,
-    "xp": 6,
-    "ingredients": [
-      {
-        "id": "copper_bar",
-        "quantity": 1
-      },
-      {
-        "id": "arrow_shaft",
-        "quantity": 5
-      }
-    ],
-    "quantity": 5,
-    "requires": [
-      "knife"
-    ]
-  },
-  "bronze_sword": {
-    "skill": "smithing",
-    "level": 1,
-    "xp": 12,
-    "ingredients": [
-      {
-        "id": "bronze_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "bronze_hatchet": {
     "skill": "smithing",
-    "level": 1,
+    "level": 2,
     "xp": 12,
     "ingredients": [
       {
@@ -657,7 +276,7 @@
   },
   "bronze_pickaxe": {
     "skill": "smithing",
-    "level": 1,
+    "level": 3,
     "xp": 12,
     "ingredients": [
       {
@@ -674,7 +293,7 @@
   },
   "bronze_hoe": {
     "skill": "smithing",
-    "level": 1,
+    "level": 4,
     "xp": 12,
     "ingredients": [
       {
@@ -691,7 +310,7 @@
   },
   "bronze_watering_can": {
     "skill": "smithing",
-    "level": 1,
+    "level": 5,
     "xp": 12,
     "ingredients": [
       {
@@ -708,7 +327,7 @@
   },
   "bronze_helmet": {
     "skill": "smithing",
-    "level": 1,
+    "level": 6,
     "xp": 12,
     "ingredients": [
       {
@@ -721,7 +340,7 @@
   },
   "bronze_chestplate": {
     "skill": "smithing",
-    "level": 1,
+    "level": 9,
     "xp": 12,
     "ingredients": [
       {
@@ -734,7 +353,7 @@
   },
   "bronze_leggings": {
     "skill": "smithing",
-    "level": 1,
+    "level": 8,
     "xp": 12,
     "ingredients": [
       {
@@ -747,7 +366,7 @@
   },
   "bronze_boots": {
     "skill": "smithing",
-    "level": 1,
+    "level": 5,
     "xp": 12,
     "ingredients": [
       {
@@ -760,7 +379,7 @@
   },
   "bronze_gloves": {
     "skill": "smithing",
-    "level": 1,
+    "level": 5,
     "xp": 12,
     "ingredients": [
       {
@@ -773,7 +392,7 @@
   },
   "bronze_shield": {
     "skill": "smithing",
-    "level": 1,
+    "level": 7,
     "xp": 12,
     "ingredients": [
       {
@@ -803,26 +422,9 @@
       "knife"
     ]
   },
-  "iron_sword": {
-    "skill": "smithing",
-    "level": 10,
-    "xp": 30,
-    "ingredients": [
-      {
-        "id": "iron_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "iron_hatchet": {
     "skill": "smithing",
-    "level": 10,
+    "level": 11,
     "xp": 30,
     "ingredients": [
       {
@@ -839,7 +441,7 @@
   },
   "iron_pickaxe": {
     "skill": "smithing",
-    "level": 10,
+    "level": 12,
     "xp": 30,
     "ingredients": [
       {
@@ -856,7 +458,7 @@
   },
   "iron_hoe": {
     "skill": "smithing",
-    "level": 10,
+    "level": 13,
     "xp": 30,
     "ingredients": [
       {
@@ -873,7 +475,7 @@
   },
   "iron_watering_can": {
     "skill": "smithing",
-    "level": 10,
+    "level": 14,
     "xp": 30,
     "ingredients": [
       {
@@ -890,7 +492,7 @@
   },
   "iron_helmet": {
     "skill": "smithing",
-    "level": 10,
+    "level": 15,
     "xp": 30,
     "ingredients": [
       {
@@ -903,7 +505,7 @@
   },
   "iron_chestplate": {
     "skill": "smithing",
-    "level": 10,
+    "level": 18,
     "xp": 30,
     "ingredients": [
       {
@@ -916,7 +518,7 @@
   },
   "iron_leggings": {
     "skill": "smithing",
-    "level": 10,
+    "level": 17,
     "xp": 30,
     "ingredients": [
       {
@@ -929,7 +531,7 @@
   },
   "iron_boots": {
     "skill": "smithing",
-    "level": 10,
+    "level": 14,
     "xp": 30,
     "ingredients": [
       {
@@ -942,7 +544,7 @@
   },
   "iron_gloves": {
     "skill": "smithing",
-    "level": 10,
+    "level": 14,
     "xp": 30,
     "ingredients": [
       {
@@ -955,7 +557,7 @@
   },
   "iron_shield": {
     "skill": "smithing",
-    "level": 10,
+    "level": 16,
     "xp": 30,
     "ingredients": [
       {
@@ -985,26 +587,9 @@
       "knife"
     ]
   },
-  "zinc_sword": {
-    "skill": "smithing",
-    "level": 15,
-    "xp": 40,
-    "ingredients": [
-      {
-        "id": "zinc_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "zinc_hatchet": {
     "skill": "smithing",
-    "level": 15,
+    "level": 16,
     "xp": 40,
     "ingredients": [
       {
@@ -1021,7 +606,7 @@
   },
   "zinc_pickaxe": {
     "skill": "smithing",
-    "level": 15,
+    "level": 17,
     "xp": 40,
     "ingredients": [
       {
@@ -1038,7 +623,7 @@
   },
   "zinc_hoe": {
     "skill": "smithing",
-    "level": 15,
+    "level": 18,
     "xp": 40,
     "ingredients": [
       {
@@ -1055,7 +640,7 @@
   },
   "zinc_watering_can": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1072,7 +657,7 @@
   },
   "zinc_helmet": {
     "skill": "smithing",
-    "level": 15,
+    "level": 20,
     "xp": 40,
     "ingredients": [
       {
@@ -1085,7 +670,7 @@
   },
   "zinc_chestplate": {
     "skill": "smithing",
-    "level": 15,
+    "level": 23,
     "xp": 40,
     "ingredients": [
       {
@@ -1098,7 +683,7 @@
   },
   "zinc_leggings": {
     "skill": "smithing",
-    "level": 15,
+    "level": 22,
     "xp": 40,
     "ingredients": [
       {
@@ -1111,7 +696,7 @@
   },
   "zinc_boots": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1124,7 +709,7 @@
   },
   "zinc_gloves": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1137,7 +722,7 @@
   },
   "zinc_shield": {
     "skill": "smithing",
-    "level": 15,
+    "level": 21,
     "xp": 40,
     "ingredients": [
       {
@@ -1167,26 +752,9 @@
       "knife"
     ]
   },
-  "steel_sword": {
-    "skill": "smithing",
-    "level": 15,
-    "xp": 40,
-    "ingredients": [
-      {
-        "id": "steel_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "steel_hatchet": {
     "skill": "smithing",
-    "level": 15,
+    "level": 16,
     "xp": 40,
     "ingredients": [
       {
@@ -1203,7 +771,7 @@
   },
   "steel_pickaxe": {
     "skill": "smithing",
-    "level": 15,
+    "level": 17,
     "xp": 40,
     "ingredients": [
       {
@@ -1220,7 +788,7 @@
   },
   "steel_hoe": {
     "skill": "smithing",
-    "level": 15,
+    "level": 18,
     "xp": 40,
     "ingredients": [
       {
@@ -1237,7 +805,7 @@
   },
   "steel_watering_can": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1254,7 +822,7 @@
   },
   "steel_helmet": {
     "skill": "smithing",
-    "level": 15,
+    "level": 20,
     "xp": 40,
     "ingredients": [
       {
@@ -1267,7 +835,7 @@
   },
   "steel_chestplate": {
     "skill": "smithing",
-    "level": 15,
+    "level": 23,
     "xp": 40,
     "ingredients": [
       {
@@ -1280,7 +848,7 @@
   },
   "steel_leggings": {
     "skill": "smithing",
-    "level": 15,
+    "level": 22,
     "xp": 40,
     "ingredients": [
       {
@@ -1293,7 +861,7 @@
   },
   "steel_boots": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1306,7 +874,7 @@
   },
   "steel_gloves": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1319,7 +887,7 @@
   },
   "steel_shield": {
     "skill": "smithing",
-    "level": 15,
+    "level": 21,
     "xp": 40,
     "ingredients": [
       {
@@ -1349,26 +917,9 @@
       "knife"
     ]
   },
-  "brass_sword": {
-    "skill": "smithing",
-    "level": 15,
-    "xp": 40,
-    "ingredients": [
-      {
-        "id": "brass_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "brass_hatchet": {
     "skill": "smithing",
-    "level": 15,
+    "level": 16,
     "xp": 40,
     "ingredients": [
       {
@@ -1385,7 +936,7 @@
   },
   "brass_pickaxe": {
     "skill": "smithing",
-    "level": 15,
+    "level": 17,
     "xp": 40,
     "ingredients": [
       {
@@ -1402,7 +953,7 @@
   },
   "brass_hoe": {
     "skill": "smithing",
-    "level": 15,
+    "level": 18,
     "xp": 40,
     "ingredients": [
       {
@@ -1419,7 +970,7 @@
   },
   "brass_watering_can": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1436,7 +987,7 @@
   },
   "brass_helmet": {
     "skill": "smithing",
-    "level": 15,
+    "level": 20,
     "xp": 40,
     "ingredients": [
       {
@@ -1449,7 +1000,7 @@
   },
   "brass_chestplate": {
     "skill": "smithing",
-    "level": 15,
+    "level": 23,
     "xp": 40,
     "ingredients": [
       {
@@ -1462,7 +1013,7 @@
   },
   "brass_leggings": {
     "skill": "smithing",
-    "level": 15,
+    "level": 22,
     "xp": 40,
     "ingredients": [
       {
@@ -1475,7 +1026,7 @@
   },
   "brass_boots": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1488,7 +1039,7 @@
   },
   "brass_gloves": {
     "skill": "smithing",
-    "level": 15,
+    "level": 19,
     "xp": 40,
     "ingredients": [
       {
@@ -1501,7 +1052,7 @@
   },
   "brass_shield": {
     "skill": "smithing",
-    "level": 15,
+    "level": 21,
     "xp": 40,
     "ingredients": [
       {
@@ -1531,26 +1082,9 @@
       "knife"
     ]
   },
-  "nickel_sword": {
-    "skill": "smithing",
-    "level": 35,
-    "xp": 80,
-    "ingredients": [
-      {
-        "id": "nickel_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "nickel_hatchet": {
     "skill": "smithing",
-    "level": 35,
+    "level": 36,
     "xp": 80,
     "ingredients": [
       {
@@ -1567,7 +1101,7 @@
   },
   "nickel_pickaxe": {
     "skill": "smithing",
-    "level": 35,
+    "level": 37,
     "xp": 80,
     "ingredients": [
       {
@@ -1584,7 +1118,7 @@
   },
   "nickel_hoe": {
     "skill": "smithing",
-    "level": 35,
+    "level": 38,
     "xp": 80,
     "ingredients": [
       {
@@ -1601,7 +1135,7 @@
   },
   "nickel_watering_can": {
     "skill": "smithing",
-    "level": 35,
+    "level": 39,
     "xp": 80,
     "ingredients": [
       {
@@ -1618,7 +1152,7 @@
   },
   "nickel_helmet": {
     "skill": "smithing",
-    "level": 35,
+    "level": 40,
     "xp": 80,
     "ingredients": [
       {
@@ -1631,7 +1165,7 @@
   },
   "nickel_chestplate": {
     "skill": "smithing",
-    "level": 35,
+    "level": 43,
     "xp": 80,
     "ingredients": [
       {
@@ -1644,7 +1178,7 @@
   },
   "nickel_leggings": {
     "skill": "smithing",
-    "level": 35,
+    "level": 42,
     "xp": 80,
     "ingredients": [
       {
@@ -1657,7 +1191,7 @@
   },
   "nickel_boots": {
     "skill": "smithing",
-    "level": 35,
+    "level": 39,
     "xp": 80,
     "ingredients": [
       {
@@ -1670,7 +1204,7 @@
   },
   "nickel_gloves": {
     "skill": "smithing",
-    "level": 35,
+    "level": 39,
     "xp": 80,
     "ingredients": [
       {
@@ -1683,7 +1217,7 @@
   },
   "nickel_shield": {
     "skill": "smithing",
-    "level": 35,
+    "level": 41,
     "xp": 80,
     "ingredients": [
       {
@@ -1713,26 +1247,9 @@
       "knife"
     ]
   },
-  "stainless_steel_sword": {
-    "skill": "smithing",
-    "level": 40,
-    "xp": 90,
-    "ingredients": [
-      {
-        "id": "stainless_steel_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "stainless_steel_hatchet": {
     "skill": "smithing",
-    "level": 40,
+    "level": 41,
     "xp": 90,
     "ingredients": [
       {
@@ -1749,7 +1266,7 @@
   },
   "stainless_steel_pickaxe": {
     "skill": "smithing",
-    "level": 40,
+    "level": 42,
     "xp": 90,
     "ingredients": [
       {
@@ -1766,7 +1283,7 @@
   },
   "stainless_steel_hoe": {
     "skill": "smithing",
-    "level": 40,
+    "level": 43,
     "xp": 90,
     "ingredients": [
       {
@@ -1783,7 +1300,7 @@
   },
   "stainless_steel_watering_can": {
     "skill": "smithing",
-    "level": 40,
+    "level": 44,
     "xp": 90,
     "ingredients": [
       {
@@ -1800,7 +1317,7 @@
   },
   "stainless_steel_helmet": {
     "skill": "smithing",
-    "level": 40,
+    "level": 45,
     "xp": 90,
     "ingredients": [
       {
@@ -1813,7 +1330,7 @@
   },
   "stainless_steel_chestplate": {
     "skill": "smithing",
-    "level": 40,
+    "level": 48,
     "xp": 90,
     "ingredients": [
       {
@@ -1826,7 +1343,7 @@
   },
   "stainless_steel_leggings": {
     "skill": "smithing",
-    "level": 40,
+    "level": 47,
     "xp": 90,
     "ingredients": [
       {
@@ -1839,7 +1356,7 @@
   },
   "stainless_steel_boots": {
     "skill": "smithing",
-    "level": 40,
+    "level": 44,
     "xp": 90,
     "ingredients": [
       {
@@ -1852,7 +1369,7 @@
   },
   "stainless_steel_gloves": {
     "skill": "smithing",
-    "level": 40,
+    "level": 44,
     "xp": 90,
     "ingredients": [
       {
@@ -1865,7 +1382,7 @@
   },
   "stainless_steel_shield": {
     "skill": "smithing",
-    "level": 40,
+    "level": 46,
     "xp": 90,
     "ingredients": [
       {
@@ -1895,26 +1412,9 @@
       "knife"
     ]
   },
-  "platinum_sword": {
-    "skill": "smithing",
-    "level": 45,
-    "xp": 100,
-    "ingredients": [
-      {
-        "id": "platinum_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "platinum_hatchet": {
     "skill": "smithing",
-    "level": 45,
+    "level": 46,
     "xp": 100,
     "ingredients": [
       {
@@ -1931,7 +1431,7 @@
   },
   "platinum_pickaxe": {
     "skill": "smithing",
-    "level": 45,
+    "level": 47,
     "xp": 100,
     "ingredients": [
       {
@@ -1948,7 +1448,7 @@
   },
   "platinum_hoe": {
     "skill": "smithing",
-    "level": 45,
+    "level": 48,
     "xp": 100,
     "ingredients": [
       {
@@ -1965,7 +1465,7 @@
   },
   "platinum_watering_can": {
     "skill": "smithing",
-    "level": 45,
+    "level": 49,
     "xp": 100,
     "ingredients": [
       {
@@ -1982,7 +1482,7 @@
   },
   "platinum_helmet": {
     "skill": "smithing",
-    "level": 45,
+    "level": 50,
     "xp": 100,
     "ingredients": [
       {
@@ -1995,7 +1495,7 @@
   },
   "platinum_chestplate": {
     "skill": "smithing",
-    "level": 45,
+    "level": 53,
     "xp": 100,
     "ingredients": [
       {
@@ -2008,7 +1508,7 @@
   },
   "platinum_leggings": {
     "skill": "smithing",
-    "level": 45,
+    "level": 52,
     "xp": 100,
     "ingredients": [
       {
@@ -2021,7 +1521,7 @@
   },
   "platinum_boots": {
     "skill": "smithing",
-    "level": 45,
+    "level": 49,
     "xp": 100,
     "ingredients": [
       {
@@ -2034,7 +1534,7 @@
   },
   "platinum_gloves": {
     "skill": "smithing",
-    "level": 45,
+    "level": 49,
     "xp": 100,
     "ingredients": [
       {
@@ -2047,7 +1547,7 @@
   },
   "platinum_shield": {
     "skill": "smithing",
-    "level": 45,
+    "level": 51,
     "xp": 100,
     "ingredients": [
       {
@@ -2077,26 +1577,9 @@
       "knife"
     ]
   },
-  "titanium_sword": {
-    "skill": "smithing",
-    "level": 55,
-    "xp": 120,
-    "ingredients": [
-      {
-        "id": "titanium_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "titanium_hatchet": {
     "skill": "smithing",
-    "level": 55,
+    "level": 56,
     "xp": 120,
     "ingredients": [
       {
@@ -2113,7 +1596,7 @@
   },
   "titanium_pickaxe": {
     "skill": "smithing",
-    "level": 55,
+    "level": 57,
     "xp": 120,
     "ingredients": [
       {
@@ -2130,7 +1613,7 @@
   },
   "titanium_hoe": {
     "skill": "smithing",
-    "level": 55,
+    "level": 58,
     "xp": 120,
     "ingredients": [
       {
@@ -2147,7 +1630,7 @@
   },
   "titanium_watering_can": {
     "skill": "smithing",
-    "level": 55,
+    "level": 59,
     "xp": 120,
     "ingredients": [
       {
@@ -2164,7 +1647,7 @@
   },
   "titanium_helmet": {
     "skill": "smithing",
-    "level": 55,
+    "level": 60,
     "xp": 120,
     "ingredients": [
       {
@@ -2177,7 +1660,7 @@
   },
   "titanium_chestplate": {
     "skill": "smithing",
-    "level": 55,
+    "level": 63,
     "xp": 120,
     "ingredients": [
       {
@@ -2190,7 +1673,7 @@
   },
   "titanium_leggings": {
     "skill": "smithing",
-    "level": 55,
+    "level": 62,
     "xp": 120,
     "ingredients": [
       {
@@ -2203,7 +1686,7 @@
   },
   "titanium_boots": {
     "skill": "smithing",
-    "level": 55,
+    "level": 59,
     "xp": 120,
     "ingredients": [
       {
@@ -2216,7 +1699,7 @@
   },
   "titanium_gloves": {
     "skill": "smithing",
-    "level": 55,
+    "level": 59,
     "xp": 120,
     "ingredients": [
       {
@@ -2229,7 +1712,7 @@
   },
   "titanium_shield": {
     "skill": "smithing",
-    "level": 55,
+    "level": 61,
     "xp": 120,
     "ingredients": [
       {
@@ -2259,26 +1742,9 @@
       "knife"
     ]
   },
-  "mithril_sword": {
-    "skill": "smithing",
-    "level": 65,
-    "xp": 140,
-    "ingredients": [
-      {
-        "id": "mithril_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "mithril_hatchet": {
     "skill": "smithing",
-    "level": 65,
+    "level": 66,
     "xp": 140,
     "ingredients": [
       {
@@ -2295,7 +1761,7 @@
   },
   "mithril_pickaxe": {
     "skill": "smithing",
-    "level": 65,
+    "level": 67,
     "xp": 140,
     "ingredients": [
       {
@@ -2312,7 +1778,7 @@
   },
   "mithril_hoe": {
     "skill": "smithing",
-    "level": 65,
+    "level": 68,
     "xp": 140,
     "ingredients": [
       {
@@ -2329,7 +1795,7 @@
   },
   "mithril_watering_can": {
     "skill": "smithing",
-    "level": 65,
+    "level": 69,
     "xp": 140,
     "ingredients": [
       {
@@ -2346,7 +1812,7 @@
   },
   "mithril_helmet": {
     "skill": "smithing",
-    "level": 65,
+    "level": 70,
     "xp": 140,
     "ingredients": [
       {
@@ -2359,7 +1825,7 @@
   },
   "mithril_chestplate": {
     "skill": "smithing",
-    "level": 65,
+    "level": 73,
     "xp": 140,
     "ingredients": [
       {
@@ -2372,7 +1838,7 @@
   },
   "mithril_leggings": {
     "skill": "smithing",
-    "level": 65,
+    "level": 72,
     "xp": 140,
     "ingredients": [
       {
@@ -2385,7 +1851,7 @@
   },
   "mithril_boots": {
     "skill": "smithing",
-    "level": 65,
+    "level": 69,
     "xp": 140,
     "ingredients": [
       {
@@ -2398,7 +1864,7 @@
   },
   "mithril_gloves": {
     "skill": "smithing",
-    "level": 65,
+    "level": 69,
     "xp": 140,
     "ingredients": [
       {
@@ -2411,7 +1877,7 @@
   },
   "mithril_shield": {
     "skill": "smithing",
-    "level": 65,
+    "level": 71,
     "xp": 140,
     "ingredients": [
       {
@@ -2441,26 +1907,9 @@
       "knife"
     ]
   },
-  "adamantite_sword": {
-    "skill": "smithing",
-    "level": 75,
-    "xp": 160,
-    "ingredients": [
-      {
-        "id": "adamantite_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "adamantite_hatchet": {
     "skill": "smithing",
-    "level": 75,
+    "level": 76,
     "xp": 160,
     "ingredients": [
       {
@@ -2477,7 +1926,7 @@
   },
   "adamantite_pickaxe": {
     "skill": "smithing",
-    "level": 75,
+    "level": 77,
     "xp": 160,
     "ingredients": [
       {
@@ -2494,7 +1943,7 @@
   },
   "adamantite_hoe": {
     "skill": "smithing",
-    "level": 75,
+    "level": 78,
     "xp": 160,
     "ingredients": [
       {
@@ -2511,7 +1960,7 @@
   },
   "adamantite_watering_can": {
     "skill": "smithing",
-    "level": 75,
+    "level": 79,
     "xp": 160,
     "ingredients": [
       {
@@ -2528,7 +1977,7 @@
   },
   "adamantite_helmet": {
     "skill": "smithing",
-    "level": 75,
+    "level": 80,
     "xp": 160,
     "ingredients": [
       {
@@ -2541,7 +1990,7 @@
   },
   "adamantite_chestplate": {
     "skill": "smithing",
-    "level": 75,
+    "level": 83,
     "xp": 160,
     "ingredients": [
       {
@@ -2554,7 +2003,7 @@
   },
   "adamantite_leggings": {
     "skill": "smithing",
-    "level": 75,
+    "level": 82,
     "xp": 160,
     "ingredients": [
       {
@@ -2567,7 +2016,7 @@
   },
   "adamantite_boots": {
     "skill": "smithing",
-    "level": 75,
+    "level": 79,
     "xp": 160,
     "ingredients": [
       {
@@ -2580,7 +2029,7 @@
   },
   "adamantite_gloves": {
     "skill": "smithing",
-    "level": 75,
+    "level": 79,
     "xp": 160,
     "ingredients": [
       {
@@ -2593,7 +2042,7 @@
   },
   "adamantite_shield": {
     "skill": "smithing",
-    "level": 75,
+    "level": 81,
     "xp": 160,
     "ingredients": [
       {
@@ -2623,26 +2072,9 @@
       "knife"
     ]
   },
-  "runite_sword": {
-    "skill": "smithing",
-    "level": 85,
-    "xp": 180,
-    "ingredients": [
-      {
-        "id": "runite_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "runite_hatchet": {
     "skill": "smithing",
-    "level": 85,
+    "level": 86,
     "xp": 180,
     "ingredients": [
       {
@@ -2659,7 +2091,7 @@
   },
   "runite_pickaxe": {
     "skill": "smithing",
-    "level": 85,
+    "level": 87,
     "xp": 180,
     "ingredients": [
       {
@@ -2676,7 +2108,7 @@
   },
   "runite_hoe": {
     "skill": "smithing",
-    "level": 85,
+    "level": 88,
     "xp": 180,
     "ingredients": [
       {
@@ -2693,7 +2125,7 @@
   },
   "runite_watering_can": {
     "skill": "smithing",
-    "level": 85,
+    "level": 89,
     "xp": 180,
     "ingredients": [
       {
@@ -2710,7 +2142,7 @@
   },
   "runite_helmet": {
     "skill": "smithing",
-    "level": 85,
+    "level": 90,
     "xp": 180,
     "ingredients": [
       {
@@ -2723,7 +2155,7 @@
   },
   "runite_chestplate": {
     "skill": "smithing",
-    "level": 85,
+    "level": 93,
     "xp": 180,
     "ingredients": [
       {
@@ -2736,7 +2168,7 @@
   },
   "runite_leggings": {
     "skill": "smithing",
-    "level": 85,
+    "level": 92,
     "xp": 180,
     "ingredients": [
       {
@@ -2749,7 +2181,7 @@
   },
   "runite_boots": {
     "skill": "smithing",
-    "level": 85,
+    "level": 89,
     "xp": 180,
     "ingredients": [
       {
@@ -2762,7 +2194,7 @@
   },
   "runite_gloves": {
     "skill": "smithing",
-    "level": 85,
+    "level": 89,
     "xp": 180,
     "ingredients": [
       {
@@ -2775,7 +2207,7 @@
   },
   "runite_shield": {
     "skill": "smithing",
-    "level": 85,
+    "level": 91,
     "xp": 180,
     "ingredients": [
       {
@@ -2805,26 +2237,9 @@
       "knife"
     ]
   },
-  "axolotlite_sword": {
-    "skill": "smithing",
-    "level": 95,
-    "xp": 200,
-    "ingredients": [
-      {
-        "id": "axolotlite_bar",
-        "quantity": 2
-      },
-      {
-        "id": "wood",
-        "quantity": 1
-      }
-    ],
-    "quantity": 1,
-    "requires": []
-  },
   "axolotlite_hatchet": {
     "skill": "smithing",
-    "level": 95,
+    "level": 96,
     "xp": 200,
     "ingredients": [
       {
@@ -2841,7 +2256,7 @@
   },
   "axolotlite_pickaxe": {
     "skill": "smithing",
-    "level": 95,
+    "level": 97,
     "xp": 200,
     "ingredients": [
       {
@@ -2858,7 +2273,7 @@
   },
   "axolotlite_hoe": {
     "skill": "smithing",
-    "level": 95,
+    "level": 98,
     "xp": 200,
     "ingredients": [
       {
@@ -2875,7 +2290,7 @@
   },
   "axolotlite_watering_can": {
     "skill": "smithing",
-    "level": 95,
+    "level": 99,
     "xp": 200,
     "ingredients": [
       {
@@ -2892,7 +2307,7 @@
   },
   "axolotlite_helmet": {
     "skill": "smithing",
-    "level": 95,
+    "level": 100,
     "xp": 200,
     "ingredients": [
       {
@@ -2905,7 +2320,7 @@
   },
   "axolotlite_chestplate": {
     "skill": "smithing",
-    "level": 95,
+    "level": 103,
     "xp": 200,
     "ingredients": [
       {
@@ -2918,7 +2333,7 @@
   },
   "axolotlite_leggings": {
     "skill": "smithing",
-    "level": 95,
+    "level": 102,
     "xp": 200,
     "ingredients": [
       {
@@ -2931,7 +2346,7 @@
   },
   "axolotlite_boots": {
     "skill": "smithing",
-    "level": 95,
+    "level": 99,
     "xp": 200,
     "ingredients": [
       {
@@ -2944,7 +2359,7 @@
   },
   "axolotlite_gloves": {
     "skill": "smithing",
-    "level": 95,
+    "level": 99,
     "xp": 200,
     "ingredients": [
       {
@@ -2957,7 +2372,7 @@
   },
   "axolotlite_shield": {
     "skill": "smithing",
-    "level": 95,
+    "level": 101,
     "xp": 200,
     "ingredients": [
       {
@@ -3405,6 +2820,1332 @@
       {
         "id": "iron_nails",
         "quantity": 10
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "bronze_dagger": {
+    "skill": "smithing",
+    "level": 1,
+    "xp": 6,
+    "ingredients": [
+      {
+        "id": "bronze_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "bronze_scimitar": {
+    "skill": "smithing",
+    "level": 4,
+    "xp": 12,
+    "ingredients": [
+      {
+        "id": "bronze_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "bronze_short_sword": {
+    "skill": "smithing",
+    "level": 3,
+    "xp": 12,
+    "ingredients": [
+      {
+        "id": "bronze_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "bronze_long_sword": {
+    "skill": "smithing",
+    "level": 6,
+    "xp": 18,
+    "ingredients": [
+      {
+        "id": "bronze_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "bronze_two_handed_sword": {
+    "skill": "smithing",
+    "level": 7,
+    "xp": 24,
+    "ingredients": [
+      {
+        "id": "bronze_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "bronze_maul": {
+    "skill": "smithing",
+    "level": 8,
+    "xp": 30,
+    "ingredients": [
+      {
+        "id": "bronze_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "iron_dagger": {
+    "skill": "smithing",
+    "level": 10,
+    "xp": 15,
+    "ingredients": [
+      {
+        "id": "iron_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "iron_scimitar": {
+    "skill": "smithing",
+    "level": 13,
+    "xp": 30,
+    "ingredients": [
+      {
+        "id": "iron_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "iron_short_sword": {
+    "skill": "smithing",
+    "level": 12,
+    "xp": 30,
+    "ingredients": [
+      {
+        "id": "iron_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "iron_long_sword": {
+    "skill": "smithing",
+    "level": 15,
+    "xp": 45,
+    "ingredients": [
+      {
+        "id": "iron_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "iron_two_handed_sword": {
+    "skill": "smithing",
+    "level": 16,
+    "xp": 60,
+    "ingredients": [
+      {
+        "id": "iron_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "iron_maul": {
+    "skill": "smithing",
+    "level": 17,
+    "xp": 75,
+    "ingredients": [
+      {
+        "id": "iron_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "zinc_dagger": {
+    "skill": "smithing",
+    "level": 15,
+    "xp": 20,
+    "ingredients": [
+      {
+        "id": "zinc_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "zinc_scimitar": {
+    "skill": "smithing",
+    "level": 18,
+    "xp": 40,
+    "ingredients": [
+      {
+        "id": "zinc_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "zinc_short_sword": {
+    "skill": "smithing",
+    "level": 17,
+    "xp": 40,
+    "ingredients": [
+      {
+        "id": "zinc_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "zinc_long_sword": {
+    "skill": "smithing",
+    "level": 20,
+    "xp": 60,
+    "ingredients": [
+      {
+        "id": "zinc_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "zinc_two_handed_sword": {
+    "skill": "smithing",
+    "level": 21,
+    "xp": 80,
+    "ingredients": [
+      {
+        "id": "zinc_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "zinc_maul": {
+    "skill": "smithing",
+    "level": 22,
+    "xp": 100,
+    "ingredients": [
+      {
+        "id": "zinc_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "steel_dagger": {
+    "skill": "smithing",
+    "level": 15,
+    "xp": 20,
+    "ingredients": [
+      {
+        "id": "steel_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "steel_scimitar": {
+    "skill": "smithing",
+    "level": 18,
+    "xp": 40,
+    "ingredients": [
+      {
+        "id": "steel_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "steel_short_sword": {
+    "skill": "smithing",
+    "level": 17,
+    "xp": 40,
+    "ingredients": [
+      {
+        "id": "steel_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "steel_long_sword": {
+    "skill": "smithing",
+    "level": 20,
+    "xp": 60,
+    "ingredients": [
+      {
+        "id": "steel_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "steel_two_handed_sword": {
+    "skill": "smithing",
+    "level": 21,
+    "xp": 80,
+    "ingredients": [
+      {
+        "id": "steel_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "steel_maul": {
+    "skill": "smithing",
+    "level": 22,
+    "xp": 100,
+    "ingredients": [
+      {
+        "id": "steel_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "brass_dagger": {
+    "skill": "smithing",
+    "level": 15,
+    "xp": 20,
+    "ingredients": [
+      {
+        "id": "brass_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "brass_scimitar": {
+    "skill": "smithing",
+    "level": 18,
+    "xp": 40,
+    "ingredients": [
+      {
+        "id": "brass_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "brass_short_sword": {
+    "skill": "smithing",
+    "level": 17,
+    "xp": 40,
+    "ingredients": [
+      {
+        "id": "brass_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "brass_long_sword": {
+    "skill": "smithing",
+    "level": 20,
+    "xp": 60,
+    "ingredients": [
+      {
+        "id": "brass_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "brass_two_handed_sword": {
+    "skill": "smithing",
+    "level": 21,
+    "xp": 80,
+    "ingredients": [
+      {
+        "id": "brass_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "brass_maul": {
+    "skill": "smithing",
+    "level": 22,
+    "xp": 100,
+    "ingredients": [
+      {
+        "id": "brass_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "nickel_dagger": {
+    "skill": "smithing",
+    "level": 35,
+    "xp": 40,
+    "ingredients": [
+      {
+        "id": "nickel_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "nickel_scimitar": {
+    "skill": "smithing",
+    "level": 38,
+    "xp": 80,
+    "ingredients": [
+      {
+        "id": "nickel_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "nickel_short_sword": {
+    "skill": "smithing",
+    "level": 37,
+    "xp": 80,
+    "ingredients": [
+      {
+        "id": "nickel_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "nickel_long_sword": {
+    "skill": "smithing",
+    "level": 40,
+    "xp": 120,
+    "ingredients": [
+      {
+        "id": "nickel_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "nickel_two_handed_sword": {
+    "skill": "smithing",
+    "level": 41,
+    "xp": 160,
+    "ingredients": [
+      {
+        "id": "nickel_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "nickel_maul": {
+    "skill": "smithing",
+    "level": 42,
+    "xp": 200,
+    "ingredients": [
+      {
+        "id": "nickel_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "stainless_steel_dagger": {
+    "skill": "smithing",
+    "level": 40,
+    "xp": 45,
+    "ingredients": [
+      {
+        "id": "stainless_steel_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "stainless_steel_scimitar": {
+    "skill": "smithing",
+    "level": 43,
+    "xp": 90,
+    "ingredients": [
+      {
+        "id": "stainless_steel_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "stainless_steel_short_sword": {
+    "skill": "smithing",
+    "level": 42,
+    "xp": 90,
+    "ingredients": [
+      {
+        "id": "stainless_steel_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "stainless_steel_long_sword": {
+    "skill": "smithing",
+    "level": 45,
+    "xp": 135,
+    "ingredients": [
+      {
+        "id": "stainless_steel_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "stainless_steel_two_handed_sword": {
+    "skill": "smithing",
+    "level": 46,
+    "xp": 180,
+    "ingredients": [
+      {
+        "id": "stainless_steel_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "stainless_steel_maul": {
+    "skill": "smithing",
+    "level": 47,
+    "xp": 225,
+    "ingredients": [
+      {
+        "id": "stainless_steel_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "platinum_dagger": {
+    "skill": "smithing",
+    "level": 45,
+    "xp": 50,
+    "ingredients": [
+      {
+        "id": "platinum_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "platinum_scimitar": {
+    "skill": "smithing",
+    "level": 48,
+    "xp": 100,
+    "ingredients": [
+      {
+        "id": "platinum_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "platinum_short_sword": {
+    "skill": "smithing",
+    "level": 47,
+    "xp": 100,
+    "ingredients": [
+      {
+        "id": "platinum_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "platinum_long_sword": {
+    "skill": "smithing",
+    "level": 50,
+    "xp": 150,
+    "ingredients": [
+      {
+        "id": "platinum_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "platinum_two_handed_sword": {
+    "skill": "smithing",
+    "level": 51,
+    "xp": 200,
+    "ingredients": [
+      {
+        "id": "platinum_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "platinum_maul": {
+    "skill": "smithing",
+    "level": 52,
+    "xp": 250,
+    "ingredients": [
+      {
+        "id": "platinum_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "titanium_dagger": {
+    "skill": "smithing",
+    "level": 55,
+    "xp": 60,
+    "ingredients": [
+      {
+        "id": "titanium_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "titanium_scimitar": {
+    "skill": "smithing",
+    "level": 58,
+    "xp": 120,
+    "ingredients": [
+      {
+        "id": "titanium_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "titanium_short_sword": {
+    "skill": "smithing",
+    "level": 57,
+    "xp": 120,
+    "ingredients": [
+      {
+        "id": "titanium_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "titanium_long_sword": {
+    "skill": "smithing",
+    "level": 60,
+    "xp": 180,
+    "ingredients": [
+      {
+        "id": "titanium_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "titanium_two_handed_sword": {
+    "skill": "smithing",
+    "level": 61,
+    "xp": 240,
+    "ingredients": [
+      {
+        "id": "titanium_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "titanium_maul": {
+    "skill": "smithing",
+    "level": 62,
+    "xp": 300,
+    "ingredients": [
+      {
+        "id": "titanium_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "mithril_dagger": {
+    "skill": "smithing",
+    "level": 65,
+    "xp": 70,
+    "ingredients": [
+      {
+        "id": "mithril_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "mithril_scimitar": {
+    "skill": "smithing",
+    "level": 68,
+    "xp": 140,
+    "ingredients": [
+      {
+        "id": "mithril_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "mithril_short_sword": {
+    "skill": "smithing",
+    "level": 67,
+    "xp": 140,
+    "ingredients": [
+      {
+        "id": "mithril_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "mithril_long_sword": {
+    "skill": "smithing",
+    "level": 70,
+    "xp": 210,
+    "ingredients": [
+      {
+        "id": "mithril_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "mithril_two_handed_sword": {
+    "skill": "smithing",
+    "level": 71,
+    "xp": 280,
+    "ingredients": [
+      {
+        "id": "mithril_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "mithril_maul": {
+    "skill": "smithing",
+    "level": 72,
+    "xp": 350,
+    "ingredients": [
+      {
+        "id": "mithril_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "adamantite_dagger": {
+    "skill": "smithing",
+    "level": 75,
+    "xp": 80,
+    "ingredients": [
+      {
+        "id": "adamantite_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "adamantite_scimitar": {
+    "skill": "smithing",
+    "level": 78,
+    "xp": 160,
+    "ingredients": [
+      {
+        "id": "adamantite_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "adamantite_short_sword": {
+    "skill": "smithing",
+    "level": 77,
+    "xp": 160,
+    "ingredients": [
+      {
+        "id": "adamantite_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "adamantite_long_sword": {
+    "skill": "smithing",
+    "level": 80,
+    "xp": 240,
+    "ingredients": [
+      {
+        "id": "adamantite_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "adamantite_two_handed_sword": {
+    "skill": "smithing",
+    "level": 81,
+    "xp": 320,
+    "ingredients": [
+      {
+        "id": "adamantite_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "adamantite_maul": {
+    "skill": "smithing",
+    "level": 82,
+    "xp": 400,
+    "ingredients": [
+      {
+        "id": "adamantite_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "runite_dagger": {
+    "skill": "smithing",
+    "level": 85,
+    "xp": 90,
+    "ingredients": [
+      {
+        "id": "runite_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "runite_scimitar": {
+    "skill": "smithing",
+    "level": 88,
+    "xp": 180,
+    "ingredients": [
+      {
+        "id": "runite_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "runite_short_sword": {
+    "skill": "smithing",
+    "level": 87,
+    "xp": 180,
+    "ingredients": [
+      {
+        "id": "runite_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "runite_long_sword": {
+    "skill": "smithing",
+    "level": 90,
+    "xp": 270,
+    "ingredients": [
+      {
+        "id": "runite_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "runite_two_handed_sword": {
+    "skill": "smithing",
+    "level": 91,
+    "xp": 360,
+    "ingredients": [
+      {
+        "id": "runite_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "runite_maul": {
+    "skill": "smithing",
+    "level": 92,
+    "xp": 450,
+    "ingredients": [
+      {
+        "id": "runite_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "axolotlite_dagger": {
+    "skill": "smithing",
+    "level": 95,
+    "xp": 100,
+    "ingredients": [
+      {
+        "id": "axolotlite_bar",
+        "quantity": 1
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "axolotlite_scimitar": {
+    "skill": "smithing",
+    "level": 98,
+    "xp": 200,
+    "ingredients": [
+      {
+        "id": "axolotlite_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "axolotlite_short_sword": {
+    "skill": "smithing",
+    "level": 97,
+    "xp": 200,
+    "ingredients": [
+      {
+        "id": "axolotlite_bar",
+        "quantity": 2
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "axolotlite_long_sword": {
+    "skill": "smithing",
+    "level": 100,
+    "xp": 300,
+    "ingredients": [
+      {
+        "id": "axolotlite_bar",
+        "quantity": 3
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "axolotlite_two_handed_sword": {
+    "skill": "smithing",
+    "level": 101,
+    "xp": 400,
+    "ingredients": [
+      {
+        "id": "axolotlite_bar",
+        "quantity": 4
+      },
+      {
+        "id": "wood",
+        "quantity": 1
+      }
+    ],
+    "quantity": 1,
+    "requires": []
+  },
+  "axolotlite_maul": {
+    "skill": "smithing",
+    "level": 102,
+    "xp": 500,
+    "ingredients": [
+      {
+        "id": "axolotlite_bar",
+        "quantity": 5
+      },
+      {
+        "id": "wood",
+        "quantity": 1
       }
     ],
     "quantity": 1,

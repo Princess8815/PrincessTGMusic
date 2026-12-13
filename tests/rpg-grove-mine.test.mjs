@@ -45,10 +45,13 @@ test("mine clearance removes only resources from the approach without altering r
 test("Grove ladder reaches both safe landings and refuses restricted or obstructed destinations",()=>{
  const {w}=fixture(),l=ESCAPE_LADDERS.find(l=>l.id==="gilded-grove-mine-ladder"),p=(x,z)=>({x:x*48,y:z*48}),yes=()=>true;
  const samples=[9.3,9.3,9.2,8.4,7,5.2,3.4,2.1,1.8,1.8,1.8],height=(x,z)=>{const u=Math.min(samples.length-1,Math.max(0,x-72.5)),i=Math.floor(u);return samples[i]+((samples[i+1]??samples[i])-samples[i])*(u-i);},grade=(x,z)=>Math.abs(height(x+.05,z)-height(x-.05,z))/.1;
- const upper=p(l.landingX,l.landingZ),lower=p(l.bottomX,l.bottomZ);
+ const upper=p(l.topX-.35,l.topZ),lower=p(l.x+.35,l.z);
+ assert.equal(ladderNear(w,p(l.landingX,l.landingZ)),null);
+ assert.equal(ladderNear(w,p(l.bottomX,l.bottomZ)),null);
+ assert.equal(ladderNear(w,p(l.topX,l.topZ+.85)),null);
  assert.equal(ladderNear(w,upper),l);assert.equal(ladderDescending(w,upper,l),true);
  assert.equal(ladderNear(w,lower),l);assert.equal(ladderDescending(w,lower,l),false);
- assert.deepEqual(ladderDestination(w,upper,l,yes,yes,height,grade),lower);assert.deepEqual(ladderDestination(w,lower,l,yes,yes,height,grade),upper);
+ assert.deepEqual(ladderDestination(w,upper,l,yes,yes,height,grade),p(l.bottomX,l.bottomZ));assert.deepEqual(ladderDestination(w,lower,l,yes,yes,height,grade),p(l.landingX,l.landingZ));
  assert.equal(ladderDestination(w,upper,l,()=>false,yes,height,grade),null);assert.equal(ladderNear(w,upper,()=>false),null);
  assert.equal(ladderNear(w,p(82.5,2.5)),null);
  const q=escapeLadderProfile(l,height),rows=[];drawEscapeLadder((...a)=>rows.push(a),l,height);
