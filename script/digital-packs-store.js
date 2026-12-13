@@ -1,13 +1,17 @@
 import {auth} from "./firebase.js";
+import {closeMembershipPayment,mountMembershipPayment} from "./membership-payment.js";
 import {tierLabel} from "./membership-presentation.mjs";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {digitalCatalogRequest,digitalRequest,digitalMode,digitalAvailable,money,packBenefit} from "./digital-packs-api.js";
-const $=id=>document.getElementById(id),status=t=>$("digital-status").textContent=t;
+const $=id=>document.getElementById(id),status=t=>{
+ const panel=$("member-payment-panel");
+ $(panel&&!panel.hidden?"member-payment-status":"digital-status").textContent=t;
+};
 const pendingKey=uid=>digitalMode()==="live"?"ptg-digital-checkout-v1:"+uid:"ptg-digital-checkout-test-v1:"+uid;
-const root=document.querySelector("[data-digital-kind]"),kind=root.dataset.digitalKind,direct=root.hasAttribute("data-membership-upgrade"),perPage=12;let packs=[],busy=false,pending=null,page=0,catalogLoaded=false,catalogError=false;
+const root=document.querySelector("[data-digital-kind]"),kind=root.dataset.digitalKind,direct=root.hasAttribute("data-membership-upgrade"),perPage=12;let packs=[],busy=false,pending=null,page=0,catalogLoaded=false,catalogError=false,membershipPayment=null;
 const sandbox=()=>digitalMode()==="test";
 async function testBalance(){const el=$("digital-test-balance"),uid=auth.currentUser?.uid;el.hidden=!sandbox()||!auth.currentUser?.emailVerified||!digitalAvailable();if(el.hidden)return;try{const d=await digitalRequest("testBalance");if(auth.currentUser?.uid!==uid)return;el.textContent="TEST ONLY · "+(d.expiresAt&&Date.parse(d.expiresAt)>Date.now()?tierLabel(d.tier||"flowey")+" until "+new Date(d.expiresAt).toLocaleString():"Bubbles")+" · "+d.balance.toLocaleString()+" test Star Coins";}catch(e){el.textContent="Sandbox balance unavailable: "+e.message;}}
-function remember(p){pending=p;try{if(p)localStorage.setItem(pendingKey(auth.currentUser.uid),JSON.stringify(p));else if(auth.currentUser)localStorage.removeItem(pendingKey(auth.currentUser.uid));}catch{}}
+function remember(p){if(!p&&direct)closeMembershipPayment();pending=p;try{if(p)localStorage.setItem(pendingKey(auth.currentUser.uid),JSON.stringify(p));else if(auth.currentUser)localStorage.removeItem(pendingKey(auth.currentUser.uid));}catch{}}
 function restore(uid){try{return JSON.parse(localStorage.getItem(pendingKey(uid))||"null");}catch{return null;}}
 function cleanReturn(){const u=new URL(location.href);for(const k of ["digitalReturn","digitalCancel","session_id"])u.searchParams.delete(k);history.replaceState(null,"",u);}
 function info(p){$("digital-info-title").textContent=p.name;$("digital-info-description").textContent=p.description;$("digital-info-benefit").textContent=packBenefit(p)+" · "+money(p.priceCents)+" + applicable tax";$("digital-info").showModal();}
@@ -25,14 +29,19 @@ function render(){
 async function run(fn){if(busy)return;busy=true;render();try{await fn();}catch(e){status(e.message);}finally{busy=false;render();}}
 function purchase(p){if(busy||pending)return;if(!auth.currentUser?.emailVerified){status("Sign in with a verified account to purchase a pack.");document.getElementById("auth-open")?.click();return;}
  if(!digitalAvailable()){status("Switch from the Firebase emulator to Live Firebase authentication to test Stripe sandbox checkout.");return;}
- if(!confirm((sandbox()?"TEST MODE (no real charge): ":"")+"Buy "+p.name+" for "+money(p.priceCents)+" plus applicable tax? This is a one-time purchase."))return;
- remember({id:crypto.randomUUID(),packId:p.id,expectedPriceCents:p.priceCents});resume();}
-function resume(){return run(async()=>{const ref=pending,uid=auth.currentUser?.uid;if(!ref||!uid)return;status("Preparing secure Stripe checkout…");const result=await digitalRequest("start",{id:ref.id,packId:ref.packId,expectedPriceCents:ref.expectedPriceCents});if(auth.currentUser?.uid!==uid||pending?.id!==ref.id)return;
- if(result.url){location.assign(result.url);return;}
+ if(!direct&&!confirm((sandbox()?"TEST MODE (no real charge): ":"")+"Buy "+p.name+" for "+money(p.priceCents)+" plus applicable tax? This is a one-time purchase."))return;
+ remember({id:crypto.randomUUID(),packId:p.id,expectedPriceCents:p.priceCents,...(direct?{checkoutSurface:"elements"}:{})});resume();}
+function resume(){return run(async()=>{const ref=pending,uid=auth.currentUser?.uid;if(!ref||!uid)return;status("Preparing secure Stripe checkout…");const result=await digitalRequest("start",{id:ref.id,packId:ref.packId,expectedPriceCents:ref.expectedPriceCents,checkoutSurface:ref.checkoutSurface});if(auth.currentUser?.uid!==uid||pending?.id!==ref.id)return;
+ if(result.surface==="elements"){
+  if(!direct){location.assign(new URL("upgrade-membership.html",location.href));return;}
+  await mountMembershipPayment(result,{isCurrent:()=>auth.currentUser?.uid===uid&&pending?.id===ref.id,
+   verify:()=>run(checkInternal),status,mode:digitalMode(),money});return;
+ }
+ if(result.url){if(ref.checkoutSurface==="elements")throw Error("This preview is not ready for integrated payment yet.");location.assign(result.url);return;}
  if(result.status==="expired"){remember(null);cleanReturn();status("Checkout expired. You can start another purchase.");return;}
  await checkInternal();});}
 async function checkInternal(){const ref=pending,uid=auth.currentUser?.uid;if(!ref||!uid)return;status("Checking payment…");const result=await digitalRequest("status",{id:ref.id,sessionId:ref.sessionId});if(auth.currentUser?.uid!==uid||pending?.id!==ref.id)return;
- if(result.status==="fulfilled"){remember(null);cleanReturn();status((sandbox()?"Test payment confirmed! Only your sandbox membership or test Star Coins were updated.":"Payment confirmed! Your membership or Star Coins have been added to your account.")+" Reference: "+ref.id);void testBalance();}
+ if(result.status==="fulfilled"){remember(null);cleanReturn();status((sandbox()?"Test payment confirmed! Only your sandbox membership or test Star Coins were updated.":"Payment confirmed! Your membership or Star Coins have been added to your account.")+" Reference: "+ref.id);if(direct)$("digital-status").scrollIntoView({block:"center"});void testBalance();}
  else if(result.status==="refund_review"){const id=pending.id;remember(null);cleanReturn();status("Purchase requires support review. Reference: "+id);}
  else if(result.status==="expired"){remember(null);cleanReturn();status("Checkout expired. No reward was issued.");}
  else status("Payment has not been confirmed. Resume checkout or check again.");
@@ -40,6 +49,7 @@ async function checkInternal(){const ref=pending,uid=auth.currentUser?.uid;if(!r
 $("digital-check").onclick=()=>run(checkInternal);$("digital-resume").onclick=resume;
 $("digital-dismiss").onclick=()=>run(async()=>{if(!pending)return;if(!confirm("Stop tracking this checkout on this device? A payment that succeeds will still be credited to its original account. Do not start another purchase if you may already have paid."))return;remember(null);cleanReturn();status("Checkout tracking cleared. Contact support with your Stripe receipt if needed.");});
 onAuthStateChanged(auth,user=>{
+ if(direct)closeMembershipPayment();
  pending=user?restore(user.uid):null;
  const q=new URLSearchParams(location.search),returned=q.get("digitalReturn"),canceled=q.get("digitalCancel");
  if(user?.emailVerified&&returned){remember({...(pending?.id===returned?pending:{}),id:returned,sessionId:q.get("session_id")});void run(checkInternal);}
@@ -48,7 +58,7 @@ onAuthStateChanged(auth,user=>{
  render();void testBalance();
 });
 function broadcastCatalog(){
- const host=$("tier-comparison");if(!host)return;host.catalog=packs;host.catalogState=catalogError?"error":catalogLoaded?"ready":"loading";host.checkoutBlocked=busy||!!pending;document.dispatchEvent(new Event("ptg:membership-catalog"));
+ const host=$("tier-comparison");if(!host)return;host.catalog=packs;host.membershipPayment=membershipPayment;host.catalogState=catalogError?"error":catalogLoaded?"ready":"loading";host.checkoutBlocked=busy||!!pending;document.dispatchEvent(new Event("ptg:membership-catalog"));
 }
 function showMembershipPack(id,interactive=false){
  if(direct||kind!=="membership"||!id)return false;
@@ -64,9 +74,10 @@ function showMembershipPack(id,interactive=false){
  return true;
 }
 document.addEventListener("ptg:membership-buy",event=>{
- if(!direct||busy||pending)return;
+ if(!direct||membershipPayment!=="elements"||busy||pending)return;
  const pack=packs.find(p=>p.id===event.detail?.id&&p.kind==="membership"&&p.tier&&p.active&&p.priceCents===event.detail?.priceCents);
  if(pack)purchase(pack);
 });
-async function load(){try{const data=await digitalCatalogRequest();packs=data.packs;catalogLoaded=true;catalogError=false;page=0;broadcastCatalog();status(sandbox()?"Sandbox catalog · no real charges. Test credits are separate from your real account.":"One-time purchases. No automatic renewals or shipping.");if(!showMembershipPack(location.hash.match(/^#pack-([a-z0-9-]+)$/)?.[1]))render();}catch(e){packs=[];catalogLoaded=false;catalogError=true;broadcastCatalog();status("Pack catalog unavailable: "+e.message);render();}}
+async function load(){try{const data=await digitalCatalogRequest();packs=data.packs;membershipPayment=data.membershipPayment??null;catalogLoaded=true;catalogError=false;page=0;broadcastCatalog();status(sandbox()?"Sandbox catalog · no real charges. Test credits are separate from your real account.":"One-time purchases. No automatic renewals or shipping.");if(!showMembershipPack(location.hash.match(/^#pack-([a-z0-9-]+)$/)?.[1]))render();}catch(e){packs=[];catalogLoaded=false;catalogError=true;broadcastCatalog();status("Pack catalog unavailable: "+e.message);render();}}
+if(direct)$("member-payment-close").onclick=()=>{closeMembershipPayment();status("Payment form closed. Use Resume payment to continue the same checkout.");};
 if(!direct){$("digital-pages").querySelector("[data-page-prev]").onclick=()=>{page--;render();};$("digital-pages").querySelector("[data-page-next]").onclick=()=>{page++;render();};}$("digital-refresh").onclick=load;render();void load();

@@ -178,3 +178,42 @@ test("a pending full-price annual checkout remains fulfillable without repricing
  assert.equal(Date.parse(memberFields.expiresAt.timestampValue),NOW+365*DAY_MS);
  assert.equal(JSON.parse(memberFields.creditGrants.stringValue)[0].periods,12);
 });
+
+test("integrated membership uses Stripe Elements, automatic tax and no shipping address",async()=>{
+ const {membershipPack}=await import("../../../script/membership-tiers.mjs");
+ const f=fixture(),pack={...membershipPack("flowey"),taxCode:"txcd_10000000"};
+ await f.admin("owner",{action:"save",pack,mode:"test"});
+ const phase={root,read:f.read,commit:f.commit,uid,mode:"test",origin:"https://branch.princesstgcreations.pages.dev",clock:()=>NOW,
+  input:{id,packId:pack.id,expectedPriceCents:1000,checkoutSurface:"elements",billing_address_collection:"required",ui_mode:"hosted"},
+  email:"player@example.com",publishableKey:"pk_test_fixture"};
+ const session={id:"cs_test_elements123",ui_mode:"elements",status:"open",livemode:false,client_reference_id:id,
+  metadata:{digital_order_id:id},client_secret:"cs_test_elements123_secret_fixture"};
+ let created=0;
+ const stripe=async(path,params,key)=>{
+  if(params){
+   created++;
+   assert.equal(path,"checkout/sessions");assert.equal(key,"digital-"+id);
+   assert.equal(params.ui_mode,"elements");assert.equal(params.billing_address_collection,"auto");
+   assert.equal(params["automatic_tax[enabled]"],"true");assert.equal(params.customer_email,"player@example.com");
+   assert.equal(params["line_items[0][price_data][unit_amount]"],"1000");
+   assert.match(params.return_url,/upgrade-membership\.html\?digitalReturn=.*session_id=\{CHECKOUT_SESSION_ID\}/);
+   assert.ok(!params.success_url&&!params.cancel_url&&!Object.keys(params).some(k=>k.startsWith("shipping")));
+  }else assert.equal(path,"checkout/sessions/"+session.id);
+  return session;
+ };
+ const open=await digitalStart({...phase,stripe});
+ assert.equal(open.surface,"elements");assert.equal(open.clientSecret,session.client_secret);assert.equal(open.url,undefined);
+ const doc=JSON.parse(f.docs.get("digitalTestOrders/"+id).fields.payload.stringValue);
+ assert.equal(doc.checkoutSurface,"elements");
+ assert.equal(Object.hasOwn(doc,"clientSecret"),false);assert.equal(Object.hasOwn(doc,"email"),false);
+ const resume=await digitalStart({...phase,stripe,input:{id,packId:pack.id}});
+ assert.equal(resume.clientSecret,open.clientSecret);assert.equal(created,1);
+ await assert.rejects(()=>digitalStart({...phase,publishableKey:"pk_live_wrong",stripe}),/unavailable/);
+ await assert.rejects(()=>digitalStart({...phase,stripe:async()=>({...session,livemode:true})}),/verified/);
+});
+
+test("unsupported integrated checkout never falls back to hosted payment",async()=>{
+ const f=fixture();await f.admin("owner",{action:"save",pack:membership});
+ await assert.rejects(()=>digitalStart({root,read:f.read,commit:f.commit,uid,input:{id,packId:membership.id,checkoutSurface:"elements"},clock:()=>NOW,origin:"https://princesstg-creations.com",publishableKey:null,stripe:async()=>{throw Error("unexpected");}}),/unavailable/);
+ assert.equal(f.docs.has("digitalOrders/"+id),false);
+});

@@ -38,6 +38,14 @@ required for this release.
    Existing legacy SKUs remain available until the new catalog is explicitly
    configured. The live package editor can override display copy or disable
    a tier SKU, not change its canonical price or duration.
+   The Upgrade Membership page uses the Stripe Payment Element with Checkout
+   Sessions, not the merchandise shipping form. The Worker must have its
+   existing matching-mode Stripe publishable key as well as its secret key.
+   Automatic tax stays enabled; Stripe collects the minimum billing location
+   it needs (such as country or postal code). Test the exact amount shown on
+   the page and complete the payment in place. Guest sign-in and unfinished
+   checkouts must not create duplicate charges. The older hosted checkout
+   stays available for outstanding order references and legacy storefronts.
 3. Verify the OpenAI project can access the two configured models with the
    existing server-side `OPENAI_API_KEY` secret. Do not put the key in chat,
    Git, JavaScript, or Firebase. Set a project spend alert/limit separately

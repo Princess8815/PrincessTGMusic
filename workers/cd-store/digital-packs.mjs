@@ -5,9 +5,11 @@ import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
 import {validatePack,validateCatalog,receiptMatches} from "../../script/digital-packs-core.mjs";
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const elementsKey=(key,mode)=>typeof key==="string"&&key.startsWith("pk_"+mode+"_");
 const sessionOK=(id,mode="live")=>typeof id==="string"&&new RegExp("^cs_"+mode+"_[A-Za-z0-9_]+$").test(id);
 const text=stringValue=>({stringValue}),num=n=>({integerValue:String(n)}),ts=n=>({timestampValue:new Date(n).toISOString()});
 const val=(doc,k)=>doc?.fields?.[k]?.stringValue;
+const validCheckoutEmail=e=>typeof e==="string"&&e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const unpack=doc=>doc?JSON.parse(val(doc,"payload")):null;
 const pre=d=>d?{updateTime:d.updateTime}:{exists:false};
 const jsonWrite=(root,path,data,old,extra={})=>({update:{name:root+"/"+path,fields:{payload:text(JSON.stringify(data)),...extra}},currentDocument:pre(old)});
@@ -57,7 +59,7 @@ function purchasable(packs,taxCode){
  // orders. The existing admin catalog can override copy/activation of a SKU.
  return [...new Map([...defaults,...current.filter(p=>p.kind!=="membership"||p.tier)].map(p=>[p.id,p])).values()];
 }
-export async function digitalStart({read,commit,root,uid,input,stripe,origin,clock=Date.now,mode="live",taxCode=null}){
+export async function digitalStart({read,commit,root,uid,input,stripe,origin,clock=Date.now,mode="live",taxCode=null,publishableKey=null,email=null}){
  if(!UUID.test(input.id||""))fail("Invalid checkout reference.");
  const user="users/"+uid,account=await read(user);if(!active(account))fail("Active verified account required.",403);
  const path=orderPath(input.id,mode);let doc=await read(path),order=unpack(doc);
@@ -68,24 +70,30 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
   const guards=[{verify:root+"/"+livePath,currentDocument:pre(live)},...(mode==="test"?[{verify:root+"/"+testPath,currentDocument:pre(sandbox)}]:[])];
   if(!pack)fail("Pack no longer available.",404);
   if(input.expectedPriceCents!==undefined&&input.expectedPriceCents!==pack.priceCents)fail("Price changed. Refresh to see the current price before buying.",409);
-  order={id:input.id,uid,pack,created:clock(),status:"pending",sessionId:null,mode};
+  const elements=input.checkoutSurface==="elements";
+  if(elements&&(!(pack.kind==="membership")||!elementsKey(publishableKey,mode)||!validCheckoutEmail(email)))fail("Integrated membership checkout is unavailable.",503);
+  order={id:input.id,uid,pack,created:clock(),status:"pending",sessionId:null,mode,...(elements?{checkoutSurface:"elements"}:{})};
   if(!await commit([{verify:root+"/"+user,currentDocument:pre(account)},...guards,jsonWrite(root,path,order,null)]))fail("Checkout changed. Retry the same reference.",409);
   doc=await read(path);order=unpack(doc);
  }
  if(order.uid!==uid||order.pack.id!==input.packId)fail("Checkout belongs to another purchase.",403);
  if(order.status!=="pending")return {id:order.id,status:order.status};
+ const elements=order.checkoutSurface==="elements";
+ if(elements&&!elementsKey(publishableKey,mode))fail("Integrated membership checkout is unavailable.",503);
  let session;
  if(order.sessionId)session=await stripe("checkout/sessions/"+order.sessionId);
  else{
   if(clock()-order.created>15*60*1000)fail("Checkout reference expired. Start a new purchase.",409);
   // Prices and quantities come only from the persisted pack snapshot.
   const returnPage=order.pack.kind==="membership"?"upgrade-membership.html":"star-coin-store.html",prefix=origin==="https://princess8815.github.io"?"/PrincessTGMusic":"";
-  const base="line_items[0][price_data]",params={mode:"payment","payment_method_types[0]":"card","automatic_tax[enabled]":"true",billing_address_collection:"required",client_reference_id:order.id,
-   success_url:origin+prefix+"/pages/"+returnPage+"?digitalReturn="+order.id+"&session_id={CHECKOUT_SESSION_ID}",cancel_url:origin+prefix+"/pages/"+returnPage+"?digitalCancel="+order.id,
+  const returnUrl=origin+prefix+"/pages/"+returnPage+"?digitalReturn="+order.id+"&session_id={CHECKOUT_SESSION_ID}";
+  const base="line_items[0][price_data]",params={mode:"payment","payment_method_types[0]":"card","automatic_tax[enabled]":"true",billing_address_collection:elements?"auto":"required",client_reference_id:order.id,
+   ...(elements?{ui_mode:"elements",return_url:returnUrl,"adaptive_pricing[enabled]":"false",customer_email:email}:{success_url:returnUrl,cancel_url:origin+prefix+"/pages/"+returnPage+"?digitalCancel="+order.id}),
    "metadata[digital_order_id]":order.id,"payment_intent_data[metadata][digital_order_id]":order.id,
    "line_items[0][quantity]":"1",[base+"[currency]"]:"usd",[base+"[unit_amount]"]:String(order.pack.priceCents),[base+"[tax_behavior]"]:"exclusive",
    [base+"[product_data][name]"]:order.pack.name,[base+"[product_data][description]"]:order.pack.description,[base+"[product_data][tax_code]"]:order.pack.taxCode,
    expires_at:String(Math.floor(order.created/1000)+3600)};
+  if(elements&&!validCheckoutEmail(email))fail("Use a verified email to resume this checkout.",403);
   session=await stripe("checkout/sessions",params,"digital-"+order.id);
   if(!sessionOK(session.id,mode)||session.livemode!==(mode==="live")||session.client_reference_id!==order.id)fail("Stripe checkout could not be verified.",502);
   const next={...order,sessionId:session.id};
@@ -93,8 +101,14 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
    const fresh=unpack(await read(path));if(fresh?.sessionId!==session.id)fail("Checkout save not confirmed. Retry the same reference.",503);
   }
  }
+ if(elements&&(!sessionOK(session?.id,mode)||session.livemode!==(mode==="live")||session.client_reference_id!==order.id||session.metadata?.digital_order_id!==order.id||session.ui_mode!=="elements"))fail("Stripe checkout could not be verified.",502);
  if(session.status==="complete")return {id:order.id,status:"processing",sessionId:session.id};
- if(session.status!=="open"||typeof session.url!=="string"||!session.url.startsWith("https://checkout.stripe.com/"))return {id:order.id,status:"expired"};
+ if(session.status!=="open")return {id:order.id,status:"expired"};
+ if(elements){
+  if(typeof session.client_secret!=="string"||!session.client_secret.startsWith(session.id+"_secret_"))fail("Stripe payment form could not be loaded.",502);
+  return {id:order.id,status:"pending",surface:"elements",clientSecret:session.client_secret,publishableKey,mode,sessionId:session.id,packName:order.pack.name,priceCents:order.pack.priceCents};
+ }
+ if(typeof session.url!=="string"||!session.url.startsWith("https://checkout.stripe.com/"))return {id:order.id,status:"expired"};
  return {id:order.id,status:"pending",url:session.url,sessionId:session.id};
 }
 export async function fulfillDigital({read,commit,root,id,session,intent,refunded=false,clock=Date.now,mode="live"}){
@@ -146,10 +160,10 @@ async function verifySession(session,stripe,mode="live"){
 }
 export async function digitalEndpoint(env,input,stripe,origin){
  const s=await storage(env),action=input?.action,mode=s.mode;
- if(action==="catalog")return {mode,packs:purchasable(await catalog(s.read,mode),s.taxCode).filter(p=>p.active).map(({taxCode,...p})=>p)};
- const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,input?.idToken,true);
+ if(action==="catalog")return {mode,membershipPayment:elementsKey(env.STRIPE_PUBLISHABLE_KEY,mode)?"elements":null,packs:purchasable(await catalog(s.read,mode),s.taxCode).filter(p=>p.active).map(({taxCode,...p})=>p)};
+ const {uid,email}=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,input?.idToken,true,true);
  if(["list","save","order"].includes(action))return {...await digitalAdminAction({...s,uid,input}),mode};
- if(action==="start")return digitalStart({...s,uid,input,stripe,origin});
+ if(action==="start")return digitalStart({...s,uid,input,stripe,origin,publishableKey:env.STRIPE_PUBLISHABLE_KEY,email});
  if(action==="testBalance"&&mode==="test"){const account=await s.read("users/"+uid);if(!active(account))fail("Active account required.",403);const [m,v]=await Promise.all([s.read("digitalTestMemberships/"+uid),s.read("digitalTestWallets/"+uid)]);return {expiresAt:m?.fields?.expiresAt?.timestampValue||null,tier:scheduledMembership(fieldsToState(m?.fields)).tier,balance:Number(v?.fields?.balance?.integerValue||0),mode};}
  if(action==="status"){
   if(!UUID.test(input.id||""))fail("Invalid purchase reference.");

@@ -8,6 +8,7 @@
  <link rel="stylesheet" href="../styles/auth.css">
  <link rel="stylesheet" href="../styles/store.css">
  <link rel="stylesheet" href="../styles/digital-packs.css">
+ <script id="membership-stripe-script" src="https://js.stripe.com/endive/stripe.js" async></script>
  <script type="module" src="../script/site-shell.js"></script>
  <script type="module" src="../script/auth.js"></script>
  <script type="module" src="../script/membership-comparison.js"></script>
@@ -38,6 +39,23 @@
    </div>
    <p id="billing-details">One payment for 30 days.</p>
    <div id="tier-comparison" class="dp-grid" role="tabpanel" aria-labelledby="billing-monthly" tabindex="0"></div>
+   <section id="member-payment-panel" class="store-panel checkout-panel" aria-labelledby="member-payment-title" hidden>
+    <h2 id="member-payment-title">Review &amp; pay</h2>
+    <p id="member-pay-mode"></p>
+    <p id="member-order-line"></p>
+    <p id="member-payment-status" role="status" aria-live="polite"></p>
+    <dl class="checkout-totals">
+     <dt>Membership</dt><dd id="member-pay-subtotal"></dd>
+     <dt>Tax</dt><dd id="member-pay-tax"></dd>
+     <dt>Total (USD)</dt><dd id="member-pay-total"></dd>
+    </dl>
+    <form id="member-payment-form">
+     <p class="store-policy-links">No shipping address required. Stripe may ask for your billing country and postal code to calculate tax. <a href="refund-policy.html">Refund policy</a> · <a href="privacy-policy.html">Privacy</a></p>
+     <div id="member-payment-element"></div>
+     <button id="member-payment-submit" type="submit" disabled>Pay</button>
+    </form>
+    <button id="member-payment-close" type="button" class="secondary dp-secondary">Close payment form</button>
+   </section>
    <p class="dp-muted">Sales tax may apply. Creative Credits are distributed monthly when public AI is available.</p>
    <button id="digital-refresh" class="dp-secondary" type="button">Refresh availability</button>
    <p class="dp-muted"><a href="terms-of-service.html">Terms</a> · <a href="refund-policy.html">Refund policy</a> · <a href="privacy-policy.html">Privacy</a></p>

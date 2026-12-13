@@ -50,8 +50,8 @@ for(const tier of TIER_ORDER){
   const {expected,available}=tierOffers(tier,host.catalog??[])[Number(annual)];
   price.textContent=money(expected.priceCents)+(annual?" / year":" / month");
   const savings=annual?"Save "+money(p.priceCents*12-expected.priceCents)+" vs. monthly. ":"";
-  note.textContent=savings+(available?"Prepaid, no auto-renewal.":host.catalogState==="loading"?"Checking checkout…":annual?"This price isn’t available for checkout yet.":"Not currently listed.");
-  buy.disabled=!available||!!host.checkoutBlocked;buy.textContent="Buy "+p.name;
+  note.textContent=savings+(available?(host.membershipPayment==="elements"?"Prepaid, no auto-renewal.":"In-page checkout isn’t available on this Worker yet."):host.catalogState==="loading"?"Checking checkout…":annual?"This price isn’t available for checkout yet.":"Not currently listed.");
+  buy.disabled=!available||host.membershipPayment!=="elements"||!!host.checkoutBlocked;buy.textContent="Buy "+p.name;
   buy.setAttribute("aria-label","Buy "+p.name+" "+(annual?"annually":"monthly"));
   buy.onclick=()=>document.dispatchEvent(new CustomEvent("ptg:membership-buy",{detail:{id:expected.id,priceCents:expected.priceCents}}));
  }
