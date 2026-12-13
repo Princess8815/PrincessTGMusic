@@ -1,7 +1,8 @@
 import {buildingFrame} from "./asset-rotation.js";
 import {minePortalAllowed} from "./custom-mines.js";
 import {doorBuilding,buildingDoorApproach} from "./building-access-3d.js";
-import {interactionScore} from "./interaction-reach.js";
+import {isMineLadderPortal,nearMineLadderPortal} from "./escape-ladders.js";
+import {forwardDot,interactionScore} from "./interaction-reach.js";
 // Separate interior map; doors transfer the same player, never create a new one.
 export function createHouse(def,world){
   if(def.width!==10||def.height!==10||def.tiles.length!==10||def.tiles.some(row=>row.length!==10))throw Error("Invalid house dimensions");
@@ -14,13 +15,14 @@ export function portalNear(scene,player){
   let nearest=null,distance=Infinity;
   for(const portal of scene.portals??[]){
     if(!minePortalAllowed(scene,player,portal))continue;
+    const ladder=isMineLadderPortal(portal);if(ladder&&!nearMineLadderPortal(scene,player,portal))continue;
     const b=doorBuilding(scene,portal),t=scene.tileSize;
     const wall=portal.devWall;
     const approach=b?buildingDoorApproach(b,player.x/t,player.y/t):null;
     const x=approach?approach.point[0]*t:(portal.x+.5+(wall?wall.dx*Math.max(0,wall.d-.65):0))*t,y=approach?approach.point[1]*t:(portal.y+.5+(wall?wall.dz*Math.max(0,wall.d-.65):0))*t;
     // Doors are reached from their front, not through a side or rear wall.
     if(approach&&!approach.allowed)continue;
-    const d=interactionScore(player,x,y,b?t*1.05:wall||portal.devShaft||portal.customPitSide||portal.devShaftExit?t*1.35:t*.95,t*.15);
+    const d=ladder?Math.hypot(x-player.x,y-player.y)+(1-forwardDot(player,x,y))*4:interactionScore(player,x,y,b?t*1.05:wall?t*1.35:t*.95,t*.15);
     if(d<distance){nearest=portal;distance=d;}
   }
   return nearest;
@@ -107,6 +109,13 @@ export function planDoorPassage(world,scene,portal,player,canOccupy){
  if(!arrival)return {blocked:true};
  return {from,to,dest,back,side,arrival,source:doorPoint(from,side,0),landing:doorPoint(to,-side,0),yawDelta:doorLink(from,to).angle};
 }
+export const DOOR_SWING_MS=650;
+export function doorOpenFraction(portal,now,player){
+ if(portal.memberOnly&&!player?.paidMembership)return 0;
+ if(!Number.isFinite(portal.doorTransitionAt))return portal.open?1:0;
+ const t=Math.max(0,Math.min(1,(now-portal.doorTransitionAt)/DOOR_SWING_MS)),smooth=t*t*(3-2*t);
+ return portal.open?smooth:1-smooth;
+}
 export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
  if(player.mount)return null;
  const t=scene.tileSize,x=player.x/t,z=player.y/t,v=moves?.touchVector;
@@ -116,7 +125,7 @@ export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
  let best=null,nearest=Infinity;
  for(const p of scene.portals??[]){
   if(!p.open||!isTravelDoor(scene,p,world))continue;
-  if(Number.isFinite(p.doorTransitionAt)&&globalThis.performance?.now&&performance.now()-p.doorTransitionAt<320)continue;
+  if(Number.isFinite(p.doorTransitionAt)&&globalThis.performance?.now&&performance.now()-p.doorTransitionAt<DOOR_SWING_MS)continue;
   const f=travelDoorFrame(scene,p),q=doorLocal(f,x,z),approach=-(dx*f.ix+dz*f.iz)/speed;
   const depth=p.roomDoor?Math.abs(q.depth):q.depth,forward=p.roomDoor&&q.depth<0?-approach:approach;
   if(depth<-.15||depth>.72||Math.abs(q.side)>.40||forward<.35||depth>=nearest)continue;

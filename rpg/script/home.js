@@ -1,6 +1,7 @@
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js";
 import { VillageGame } from "./game.js";
+import {installRpgWiki} from "./rpg-wiki.js";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
@@ -12,6 +13,7 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
+installRpgWiki(game);
 
 function volume(value, fallback) {
   return typeof value === "number" && Number.isFinite(value)
@@ -69,7 +71,7 @@ async function loadMenuConfig() {
     const response = await fetch("json/menu.json");
     if (!response.ok) throw new Error("Menu config unavailable");
     const config = await response.json();
-    if (typeof config.version === "string") document.getElementById("version-label").textContent = config.version;
+    if (typeof config.version === "string") for (const label of document.querySelectorAll("[data-rpg-version]")) label.textContent = config.version;
   } catch (error) { console.warn("Using built-in menu text.", error); }
 }
 
@@ -98,7 +100,7 @@ function activateAudio() {
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   const effect = button?.id === "play-button" ? "play"
-    : ["options-button", "game-options"].includes(button?.id) ? "open"
+    : ["options-button", "game-options", "open-combat-settings", "planned-updates-button"].includes(button?.id) ? "open"
     : (button?.hasAttribute("data-close") || button?.id === "exit-game") ? "close" : null;
   activateAudio().then(ready => { if (ready && effect) audio.playEffect(effect); });
 }, true);
@@ -112,13 +114,20 @@ document.getElementById("game-options").addEventListener("click", () => {
   game.clearKeys();
   openDialog("options-dialog");
 });
-document.getElementById("options-dialog").addEventListener("close", () => {
-  if (game.active) game.canvas.focus();
+document.getElementById("open-combat-settings").addEventListener("click",()=>{game.clearKeys();openDialog("combat-settings-dialog");});
+for(const id of ["options-dialog","combat-settings-dialog"])document.getElementById(id).addEventListener("close",()=>{if(game.active)game.canvas.focus();});
+const options=document.getElementById("options-dialog");
+for(const button of options.querySelectorAll("[data-option-page]"))button.addEventListener("click",()=>{
+  const page=button.dataset.optionPage;
+  for(const other of options.querySelectorAll("[data-option-page]"))other.setAttribute("aria-pressed",String(other===button));
+  for(const section of options.querySelectorAll("[data-option-section]"))section.hidden=section.dataset.optionSection!==page;
+  options.scrollTop=0;
 });
 document.getElementById("exit-game").addEventListener("click", () => {audio.updateSoundscape(null,null,null,false,false);game.leave();});
 document.getElementById("retry-game").addEventListener("click", () => game.enter());
 document.getElementById("rpg-loading-exit").addEventListener("click",()=>{if(!game.entering)void game.leave();});
 document.getElementById("changelog-button").addEventListener("click", () => openDialog("changelog-dialog"));
+document.getElementById("planned-updates-button").addEventListener("click", () => openDialog("planned-updates-dialog"));
 document.getElementById("options-button").addEventListener("click", () => openDialog("options-dialog"));
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close());

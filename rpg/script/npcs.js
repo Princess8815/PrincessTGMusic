@@ -1,7 +1,19 @@
 // Local ambient activity. NPC home positions are authoritative world-layout data;
 // roaming is temporary and never changes their service identity or published location.
 export function resetNpcHomes(scene){
- for(const n of scene.objects??[])if(n.type==="npc"){n.homeX??=n.x;n.homeY??=n.y;n.x=n.homeX;n.y=n.homeY;n.npcMoving=false;n.npcActivity="idle";delete n.npcTarget;delete n.npcRoute;delete n.npcWait;}
+ for(const n of scene.objects??[])if(n.type==="npc"){n.homeX??=n.x;n.homeY??=n.y;n.x=n.homeX;n.y=n.homeY;n.npcMoving=false;n.npcActivity="idle";delete n.npcHeading;delete n.npcTarget;delete n.npcRoute;delete n.npcWait;}
+}
+const npcFacing=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?dx>0?"right":"left":dy>0?"down":"up";
+export function faceNpcMotion(npc,dx,dy,moving,idleFacing=npc.facing){
+ npc.npcMoving=moving;
+ npc.facing=moving?npcFacing(dx,dy):idleFacing;
+ npc.npcHeading=moving?Math.atan2(dx,dy):null;
+}
+export function walkScriptedNpc(npc,x,y,dt,speed,idleFacing){
+ const dx=x-npc.x,dy=y-npc.y,distance=Math.hypot(dx,dy),step=Math.min(distance,Math.max(0,dt)*speed);
+ if(step>0){npc.x+=dx*step/distance;npc.y+=dy*step/distance;}
+ faceNpcMotion(npc,dx,dy,step>0&&distance-step>.015,idleFacing);
+ return distance-step;
 }
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
 function chooseTarget(scene,n,player,clear){
@@ -18,7 +30,7 @@ function chooseTarget(scene,n,player,clear){
 export function updateNpcs(scene,player,dt,canOccupy){
  const t=scene.tileSize;
  for(const npc of scene.objects??[]){
-  if(npc.type!=="npc"||npc.collected)continue;
+  if(npc.type!=="npc"||npc.collected||npc.npcMotion==="scripted")continue;
   npc.homeX??=npc.x;npc.homeY??=npc.y;
   if(Math.hypot(player.x/t-npc.x-.5,player.y/t-npc.y-.5)>24){npc.npcMoving=false;continue;}
   const clear=(x,y)=>{const px=(x+.5)*t,py=(y+.5)*t;if(Math.hypot(player.x-px,player.y-py)<t*.9)return false;const before=npc.collected;npc.collected=true;try{return canOccupy(scene,px,py,t*.25,{terrainSlopes:true,fromX:(npc.x+.5)*t,fromY:(npc.y+.5)*t});}finally{npc.collected=before;}};
@@ -30,6 +42,6 @@ export function updateNpcs(scene,player,dt,canOccupy){
   if(dist<.025){npc.x=target.x;npc.y=target.y;npc.npcRoute.shift();if(!npc.npcRoute.length){npc.npcWait=2+Math.random()*5;npc.npcActivity=Math.random()<.55?"working":"idle";npc.npcMoving=false;}continue;}
   const step=Math.min(dist,Math.max(0,dt)*.75),x=npc.x+dx/dist*step,y=npc.y+dy/dist*step;
   if(!clear(x,y)){npc.npcRoute=[];npc.npcWait=1+Math.random()*2;npc.npcMoving=false;continue;}
-  npc.x=x;npc.y=y;npc.npcMoving=true;npc.npcActivity="walking";npc.facing=Math.abs(dx)>Math.abs(dy)?dx>0?"right":"left":dy>0?"down":"up";
+  npc.x=x;npc.y=y;faceNpcMotion(npc,dx,dy,step>0);npc.npcActivity="walking";
  }
 }

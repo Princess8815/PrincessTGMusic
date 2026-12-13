@@ -17,10 +17,11 @@ export function buildingFrame(b){
 }
 export function rotateFacing(facing,r){const a=["down","left","up","right"],i=a.indexOf(facing);return i<0?facing:a[(i+quarterTurn(r))%4];}
 export function rotatedAdder(add,frame){
- return (type,color,x,y,z,w,h,d,ry=0,rz=0,rx=0)=>{
+ return (type,color,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null)=>{
   const [a,b]=frame.toWorld(x,z);
   // Compose the asset yaw outside the part\u0027s original Euler rotation.
-  add(type,color,a,y,b,w,h,d,ry,rz,rx,-frame.r*Math.PI/2);
+  const root=plantRoot?frame.toWorld(plantRoot[0],plantRoot[2]):null;
+  add(type,color,a,y,b,w,h,d,ry,rz,rx,assetYaw-frame.r*Math.PI/2,root?[root[0],plantRoot[1],root[1]]:null);
  };
 }
 export function rotateAsset(asset,turn=1){

@@ -1,3 +1,4 @@
+import {parseXp} from "./skills.js";
 // Mirror relevant rules locally, without printing account identity or save contents.
 const map=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const same=(a,b)=>map(a)&&map(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
@@ -30,6 +31,7 @@ export function saveDiagnostics(state,previous){
  check(!pos?.farmTiles||(Array.isArray(pos.farmTiles)&&pos.farmTiles.length<=5000),"farm tile list");
  check(!pos?.waterSupply||(map(pos.waterSupply)&&Object.keys(pos.waterSupply).length<=100),"watering can storage");
  check(map(state.skills)&&Object.keys(state.skills).every(k=>skillIds.has(k)),"skill names");
+ check(map(state.skills)&&Object.values(state.skills).every(x=>parseXp(x)!==null),"skill XP format");
  check(map(state.shopPurchases)&&Object.keys(state.shopPurchases).every(k=>shopIds.has(k)),"shop item names");
  check(Array.isArray(inv?.slots)&&inv.slots.length>=30&&inv.slots.length<=100&&[10,20,30,40,50,60,70,80,90,100].includes(inv.unlockedSlots)&&inv.slots.length>=inv.unlockedSlots,"inventory format");
  check(Number.isSafeInteger(inv?.coins??0)&&(inv?.coins??0)>=0&&(inv?.coins??0)<=1000000000,"currency pouch balance");

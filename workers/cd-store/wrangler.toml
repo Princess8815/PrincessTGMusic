@@ -4,6 +4,9 @@ compatibility_date = "2026-11-24"
 [vars]
 FIREBASE_PROJECT = "music-and-poetry"
 STORE_MODE = "test"
+# Sandbox only: general test tax code, not a live tax classification.
+CREATIVE_TOPUP_CHECKOUT = "yes"
+CREATIVE_TOPUP_TAX_CODE = "txcd_10000000"
 SURVEY_PREVIEW_HOST = "princesstgcreations.pages.dev"
 ALLOWED_ORIGINS = "https://princesstg-creations.com,https://2f4640f7.princesstgcreations.pages.dev,https://princesstgcreations.pages.dev,https://princess8815.github.io,http://localhost:5501,http://127.0.0.1:5501,http://localhost:5502,http://127.0.0.1:5502"
 SHIPPING_ZONES = '[{"country":"US","state":"WI","city":"*","firstCents":500,"extraCents":100}]'
@@ -20,5 +23,9 @@ SHIPPO_PACKAGE_JSON = '{"length":7,"width":6,"baseHeight":0.5,"discHeight":0.25,
 binding = "ORDERS"
 database_name = "princesstg-cd-orders"
 database_id = "daa0d06a-9454-4437-9640-3ada826e73b1"
+[[d1_databases]]
+binding = "CREATIVE_DB"
+database_name = "princesstg-creative-sandbox"
+database_id = "ba7633ec-a23a-40ff-82cf-1b2a8e03383b"
 [triggers]
 crons = ["*/15 * * * *"]

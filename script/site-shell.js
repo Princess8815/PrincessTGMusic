@@ -1,6 +1,8 @@
+import {installControllerLauncher} from "./controller-launcher.js";
 // Public navigation renders independently of Firebase; account links attach later.
 import {publicError,errorCode} from "./site-errors.js";
 import "./toast-sound.js";
+import {attachUpgradeLink} from "./membership-nav.js";
 const root=new URL("../",import.meta.url);
 const siteUrl=path=>new URL(path,root).href;
 function showUnexpectedError(error){
@@ -186,6 +188,7 @@ const GROUPS=[
   {title:"Productivity",links:[
     ["PrincessTG Docs","pages/docs.html","docs"],
     ["Starlight Voice Studio","pages/voice-studio.html","docs"],
+    ["Starlight Novel Crafter","pages/novel-crafter.html","docs"],
     ["Starlight Video Studio","pages/video-studio.html","docs"],
     ["PTG Map Editor","pages/map-editor.html","docs"],
     ["Public Doc Board","pages/docs-board.html","docs"]]},
@@ -256,6 +259,8 @@ function buildSidebar(){
   }
   const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);const app=document.createElement("a");app.className="ptg-nav-link";app.href=siteUrl("app.html");app.target="_top";app.textContent="Install PrincessTG app";nav.append(app);
   aside.append(nav);
+  attachUpgradeLink(nav);
+  void import("./membership-ui.js").then(m=>m.attachUpgrade(nav)).catch(()=>{});
   const bottom=document.createElement("p");
   bottom.className="ptg-sidebar-bottom";bottom.textContent="Original music, stories & more";
   aside.append(bottom);
@@ -394,3 +399,5 @@ else init();
 
 // Start mock placements independently of navigation initialization.
 void import("./banner-ads.js").then(m=>m.startTestBanner()).catch(error=>console.warn("[PTG test banner] load failed",error));
+
+installControllerLauncher();

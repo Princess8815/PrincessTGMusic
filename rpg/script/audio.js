@@ -1,3 +1,4 @@
+import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
 import { VILLAGE_TEMPO, VILLAGE_BARS } from "./village-music.js";
 import {roomWaterHeight} from "./room-terrain.js";
@@ -71,6 +72,7 @@ export class RpgAudio {
         this.effectsBus.connect(master);
         this.ambienceBus.connect(master);
         master.connect(this.context.destination);
+        void this.preloadDoorSounds();
       }
       if (this.context.state === "running") {
         this.unlocked = true;
@@ -83,7 +85,7 @@ export class RpgAudio {
           return false;
         }
         this.unlocked = this.context.state === "running";
-        if (this.unlocked){this.startScheduler();this.preloadDoorSounds();}
+        if (this.unlocked){this.startScheduler();}
         return this.unlocked;
       }).catch(() => false);
     } catch (error) {
@@ -171,10 +173,10 @@ export class RpgAudio {
     const scene=l.scene;this.nextCreature=now+.65;
     const near=(scene.enemies??[]).filter(e=>!e.dummy&&e.hp>0&&this.animalKind(e)&&this.proximity(e)>0);
     for(const o of scene.objects??[]){if(!o.collected&&this.animalKind(o)){const source={...o,x:(o.x+.5)*scene.tileSize,y:(o.y+.5)*scene.tileSize};if(this.proximity(source)>0)near.push(source);}}
-    const eligible=near.filter(e=>this.animalKind(e)!=="chicken"&&(this.animalCooldown.get(this.animalKind(e))??0)<=now);
+    const eligible=near.filter(e=>(this.animalCooldown.get(this.animalKind(e))??0)<=now);
     if(eligible.length){eligible.sort((a,b)=>this.proximity(b)-this.proximity(a));this.creatureSound(eligible[Math.floor(Math.random()*Math.min(3,eligible.length))],"idle");}
   }
-  animalKind(e){const id=[e?.monsterId,e?.def?.appearance,e?.type,e?.kind].join(" ").toLowerCase();return /\bchicken\b/.test(id)?"chicken":/\bcow\b/.test(id)?"cow":/\bhorse\b/.test(id)?"horse":null;}
+  animalKind(e){const ids=[e?.monsterId,e?.def?.appearance,e?.type,e?.kind].map(v=>String(v??"").toLowerCase());return ["chicken","cow","horse"].find(kind=>ids.includes(kind))??null;}
   proximity(e){
     const l=this.listener;if(!l||!Number.isFinite(e?.x)||!Number.isFinite(e?.y)||!l.scene.tileSize)return 0;
     const d=Math.hypot(e.x-l.player.x,e.y-l.player.y)/l.scene.tileSize;
@@ -182,7 +184,7 @@ export class RpgAudio {
   }
   setListener(scene,player,active=true){
     if(!active||!scene||!player){this.listener=null;this.stopAnimalVoice();this.clearAmbientLayers();return;}
-    if(!this.listener||this.listener.scene.id!==scene.id){this.stopAnimalVoice();this.nextCreature=(this.context?.currentTime??0)+.25;this.animalCooldown.clear();this.nextLocationScan=0;}
+    if(!this.listener||this.listener.scene.id!==scene.id){this.stopAnimalVoice();this.clearAmbientLayers();this.nextCreature=(this.context?.currentTime??0)+.25;this.animalCooldown.clear();this.nextLocationScan=0;}
     this.listener={scene,player};
     const voice=this.animalVoice;if(voice){const gain=this.proximity(voice.source);if(!gain||voice.source.hp<=0||this.hidden)this.stopAnimalVoice();else voice.gain.gain.setTargetAtTime(gain*.72,this.context.currentTime,.06);}
   }
@@ -190,7 +192,7 @@ export class RpgAudio {
   loadAnimalBuffer(kind){
     if(this.animalBuffers.has(kind))return Promise.resolve(this.animalBuffers.get(kind));
     if(this.animalLoads.has(kind))return this.animalLoads.get(kind);
-    const urls={"wood-door-open":"https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg","wood-door-close":"https://upload.wikimedia.org/wikipedia/commons/6/62/Closing_an_old_door.ogg","iron-door-open":"https://upload.wikimedia.org/wikipedia/commons/0/04/Open_metallic_door.ogg",chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg",waterfall:"https://upload.wikimedia.org/wikipedia/commons/5/5d/Water_fall.ogg",cavern:"https://upload.wikimedia.org/wikipedia/commons/d/d8/Water_drips_in_Treak_Cliff_Cavern%2C_Derbyshire.flac"};
+    const urls={chicken:"https://upload.wikimedia.org/wikipedia/commons/d/d6/Chickens_demanding_food.ogg",cow:"https://upload.wikimedia.org/wikipedia/commons/4/48/Mudchute_cow_1.ogg",horse:"https://upload.wikimedia.org/wikipedia/commons/d/db/Wiehern.ogg",waterfall:"https://upload.wikimedia.org/wikipedia/commons/5/5d/Water_fall.ogg",cavern:"https://upload.wikimedia.org/wikipedia/commons/d/d8/Water_drips_in_Treak_Cliff_Cavern%2C_Derbyshire.flac"};
     const task=fetch(urls[kind]).then(r=>{if(!r.ok)throw Error("Animal recording "+r.status);return r.arrayBuffer();}).then(data=>this.context.decodeAudioData(data)).then(buffer=>{this.animalBuffers.set(kind,buffer);return buffer;}).catch(error=>{console.warn("Animal recording unavailable",kind,error);return null;}).finally(()=>this.animalLoads.delete(kind));
     this.animalLoads.set(kind,task);return task;
   }
@@ -230,21 +232,31 @@ export class RpgAudio {
     if(outside&&/mountain|peak|highland/i.test(id))out.wind=.24;
     if(/forge|blacksmith|sawmill/i.test(id)&&!outside)out.workshop=.055;
     if(outside&&rain)out.rain=.32;
-    let water=0,fall=0,sea=0;
+    let still=0,stream=0,fall=0,sea=0;
     const heightAt=(a,b)=>w.roomTerrain?roomWaterHeight(w,a,b):null;
     for(let dz=-9;dz<=9;dz++)for(let dx=-9;dx<=9;dx++){
       const a=Math.floor(x)+dx+.5,b=Math.floor(z)+dz+.5,dist=Math.hypot(a-x,b-z),gain=Math.max(0,1-dist/9);if(!gain)continue;
       const sample=w.waterModel?.sample(a,b),h=heightAt(a,b),wet=h!==null||sample?.edge>=0||w.tiles?.[Math.floor(b)]?.[Math.floor(a)]==="W";
       if(!wet)continue;
-      water=Math.max(water,gain);
-      if(sample?.ocean)sea=Math.max(sea,gain);
-      if((sample?.speed??0)>1.1)fall=Math.max(fall,gain);
-      if(h!==null)for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){const h2=heightAt(a+i,b+j);if(h2!==null&&Math.abs(h-h2)>.12)fall=Math.max(fall,gain);}
+      const surface=h??(sample?.edge>=0?sample.height:null);
+      if(sample?.ocean&&h===null){sea=Math.max(sea,gain);continue;}
+      let cascade=false;
+      if(Number.isFinite(surface)&&(h!==null||(sample?.speed??0)>1.1)){
+        for(const [i,j] of [[.5,0],[-.5,0],[0,.5],[0,-.5]]){
+          const other=w.waterModel?.sample(a+i,b+j),room=heightAt(a+i,b+j);
+          const next=room??(other?.edge>=0&&!other.ocean?other.height:null);
+          if(Number.isFinite(next)&&Math.abs(surface-next)>.12){cascade=true;break;}
+        }
+      }
+      if(cascade){fall=Math.max(fall,gain);continue;}
+      if(h===null&&(sample?.stream||(sample?.speed??0)>.25))stream=Math.max(stream,gain);
+      else still=Math.max(still,gain);
     }
-    if(water)out.stream=water*.30*(1-fall*.55);
-    if(sea)out.shore=sea*.16;
-    if(fall){out.waterfall=fall*.55;out.fallsNoise=fall*.30;}
-    let chicken=0;for(const e of w.enemies??[]){if(e.hp>0&&this.animalKind(e)==="chicken")chicken=Math.max(chicken,this.proximity(e));}for(const o of w.objects??[]){if(!o.collected&&this.animalKind(o)==="chicken")chicken=Math.max(chicken,this.proximity({x:(o.x+.5)*t,y:(o.y+.5)*t}));}if(chicken)out.chicken=chicken*.52;
+    if(still)out.pond=still*.035;
+    if(stream)out.stream=stream*.11;
+    if(sea)out.shore=sea*.13;
+    if(fall){out.waterfall=fall*.42;out.fallsNoise=fall*.15;}
+    // Only actual animals emit animal voices; no continuous chicken loop.
     return out;
   }
   ambientNoiseBuffer(){
@@ -268,7 +280,7 @@ export class RpgAudio {
     else buffer=this.ambientNoiseBuffer();
     if(!buffer){if((this.ambientRetry.get(kind)??0)<=this.context.currentTime){this.ambientRetry.set(kind,this.context.currentTime+20);this.loadAnimalBuffer(kind);}return null;}
     const node=this.context.createBufferSource(),gain=this.context.createGain();node.buffer=buffer;node.loop=true;gain.gain.value=0;let filter=null;
-    if(recording)node.connect(gain);else{const bands={wind:[230,.65],day:[1050,.55],night:[1800,1.1],forest:[650,.85],rain:[1900,.8],caveAir:[145,.8],room:[240,.7],workshop:[340,.8],stream:[850,.85],shore:[360,.7],fallsNoise:[1200,.65]};const [f,q]=bands[kind]??[500,.8];filter=this.context.createBiquadFilter();filter.type="bandpass";filter.frequency.value=f;filter.Q.value=q;node.connect(filter);filter.connect(gain);}
+    if(recording)node.connect(gain);else{const bands={wind:[230,.65],day:[1050,.55],night:[1800,1.1],forest:[650,.85],rain:[1900,.8],caveAir:[145,.8],room:[240,.7],workshop:[340,.8],pond:[190,.8],stream:[560,.9],shore:[360,.7],fallsNoise:[1200,.65]};const [f,q]=bands[kind]??[500,.8];filter=this.context.createBiquadFilter();filter.type="bandpass";filter.frequency.value=f;filter.Q.value=q;node.connect(filter);filter.connect(gain);}
     gain.connect(this.ambienceBus);node.start(this.context.currentTime,Math.random()*Math.max(0,buffer.duration-.1));
     const layer={node,gain,filter,target:0};this.ambientLayers.set(kind,layer);return layer;
   }
@@ -277,6 +289,13 @@ export class RpgAudio {
     // Muting only changes the bus, never tears down its loops.
     if(now<this.nextLocationScan)return;this.nextLocationScan=now+.4;
     const targets=this.scanLocation();this.locationTargets=targets;
+    const scene=this.listener?.scene;
+    if((scene?.arcade||scene?.arcadeBar||scene?.lounge||/arcade|lounge|bowling|range/i.test(scene?.id??""))&&this.ambienceVolume&&now>(this.nextArcadeAmbient??0)){
+      this.nextArcadeAmbient=now+1.1+Math.random()*2.8;
+      const phrase=[60,64,67,72,76,79,84],n=phrase[Math.floor(Math.random()*phrase.length)];
+      this.note(this.ambienceBus,n,now+.01,.13,.022,"triangle",.01);
+      this.note(this.ambienceBus,n+7,now+.13,.17,.014,"sine",.012);
+    }
     for(const [kind,target] of Object.entries(targets)){const layer=this.ensureAmbientLayer(kind);if(layer){if(Math.abs(target-layer.target)>.005||layer.target===0){layer.gain.gain.setTargetAtTime(target,now,.32);layer.target=target;}layer.silentSince=null;}}
     for(const [kind,layer] of this.ambientLayers){if(targets[kind]>0)continue;if(layer.target!==0){layer.gain.gain.setTargetAtTime(0,now,.38);layer.target=0;}layer.silentSince??=now;if(now-layer.silentSince>12){try{layer.node.stop();}catch{}layer.node.disconnect();layer.filter?.disconnect();layer.gain.disconnect();this.ambientLayers.delete(kind);}}
   }
@@ -302,25 +321,38 @@ export class RpgAudio {
   }
 
   preloadDoorSounds(){
-    if(this.doorPreloaded)return;this.doorPreloaded=true;
-    for(const k of ["wood-door-open","wood-door-close","iron-door-open"])void this.loadAnimalBuffer(k);
+    if(this.doorLoad)return this.doorLoad;
+    const ctx=this.context;this.doorClips??=new Map();
+    this.doorLoad=Promise.all(Object.entries(DOOR_RECORDINGS).map(async([name,encoded])=>{
+      try{const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));const buffer=await ctx.decodeAudioData(bytes.buffer);this.doorClips.set(name,buffer);}
+      catch(error){console.warn("Door recording could not be decoded",name,error);}
+    }));return this.doorLoad;
   }
-  recordedDoor(name,at){
-    const metal=name.startsWith("iron"),close=name.endsWith("close"),key=metal?"iron-door-open":close?"wood-door-close":"wood-door-open",buffer=this.animalBuffers.get(key);
-    if(!buffer)return false;
-    // Choose a short energetic excerpt, avoiding long silence in field recordings.
-    const cache=this.doorClips??=new Map();let clip=cache.get(name);
-    if(!clip){const data=buffer.getChannelData(0),rate=buffer.sampleRate,window=Math.min(data.length,Math.round(rate*.85)),stride=Math.max(1,Math.floor(rate*.025));let best=-1,offset=0;
-      for(let start=0;start+window<=data.length;start+=stride){let energy=0;for(let j=start;j<start+window;j+=32)energy+=data[j]*data[j];if(energy>best){best=energy;offset=start;}}
-      clip=this.context.createBuffer(buffer.numberOfChannels,window,rate);
-      for(let ch=0;ch<buffer.numberOfChannels;ch++){const source=buffer.getChannelData(ch),out=clip.getChannelData(ch);for(let i=0;i<window;i++){const edge=Math.min(1,i/(rate*.012),(window-1-i)/(rate*.06));out[i]=source[offset+i]*Math.max(0,edge);}}cache.set(name,clip);
-    }
-    const node=this.context.createBufferSource(),gain=this.context.createGain();node.buffer=clip;node.playbackRate.value=close&&metal?1.18:.94+Math.random()*.12;gain.gain.value=.85;node.connect(gain);gain.connect(this.effectsBus);node.onended=()=>{node.disconnect();gain.disconnect();};node.start(at);
-    if(close&&metal){this.woodThump(at+.27,170,.14,.20);this.woodNoise(at+.28,.065,2500,2,.10,"bandpass");}return true;
+  playDoor(name,at){
+    const play=()=>{
+      if(this.hidden||this.context?.state!=="running"||!this.effectsVolume)return;
+      const clip=this.doorClips?.get(name);if(!clip)return;
+      const node=this.context.createBufferSource(),gain=this.context.createGain();
+      node.buffer=clip;gain.gain.value=.9;node.connect(gain);gain.connect(this.effectsBus);
+      node.onended=()=>{node.disconnect();gain.disconnect();};node.start(Math.max(at,this.context.currentTime));
+    };
+    if(this.doorClips?.has(name))play();else this.preloadDoorSounds().then(()=>{if(this.context.currentTime-at<.35)play();});
   }
   // Available to future game screens as well as the home menu.
   playEffect(name) {
     if (this.hidden || this.context?.state !== "running" || this.effectsVolume === 0) return;
+    if(name.startsWith("arcade-")){
+      const at=this.context.currentTime+.005,kind=name.slice(7),tone=(n,i=0,d=.12,a=.09)=>this.note(this.effectsBus,n,at+i*.075,d,a,"triangle",.004);
+      if(kind==="pins"){for(let i=0;i<5;i++){this.woodThump(at+i*.043,130+i*31,.13,.19);this.woodNoise(at+i*.038,.08,1100+i*130,1.4,.14);}}
+      else if(kind==="clack"||kind==="cue"||kind==="rail"||kind==="dart"){this.woodNoise(at,.04,kind==="dart"?1800:3200,2,.22);this.woodThump(at,kind==="rail"?110:220,.07,.16);}
+      else if(kind==="roll"||kind==="pocket"){this.woodNoise(at,.24,kind==="roll"?360:750,1.1,.17);this.woodThump(at+.08,90,.15,.18);}
+      else if(kind==="coin"){tone(92);tone(96,1,.11,.05);}
+      else if(kind==="throw"){this.woodNoise(at,.10,2300,1.4,.12);}
+      else if(kind==="spin"){for(let i=0;i<8;i++)tone(64+i%3,i,.06,.045);}
+      else if(kind==="lose"){[67,61,55].forEach((n,i)=>tone(n,i));}
+      else if(kind==="start"||kind==="end"||kind==="score"){(kind==="score"?[79,84]:kind==="start"?[60,67,72]:[72,76,79,84]).forEach((n,i)=>tone(n,i,.18));}
+      else tone(76,0,.08,.06);return;
+    }
     if (name === "chop" || name === "tree-fall") {
       this.woodcut(name === "tree-fall");
       return;
@@ -337,13 +369,8 @@ export class RpgAudio {
     if(name==="quest-complete"){this.questFanfare();return;}
     if(name==="anvil-strike"){const at=this.context.currentTime+.005;this.woodNoise(at,.055,4300,3,.28,"bandpass");for(const [pitch,length] of [[84,.32],[95,.20],[101,.13]])this.note(this.effectsBus,pitch,at,length,.09,"triangle",.004);return;}
     const atFx=this.context.currentTime+.005;
-    if(name==="door-open"||name==="door-close"||name==="barrel-open"||name==="iron-door-open"||name==="iron-door-close"){
-      if(name!=="barrel-open"&&this.recordedDoor(name,atFx))return;
-      const metal=name.startsWith("iron"),close=name.endsWith("close"),f=metal?1750:530;
-      this.woodNoise(atFx,.32,f,2,.23,"bandpass");this.woodNoise(atFx+.07,.26,f*1.7,2.4,.15,"bandpass");
-      this.woodThump(atFx+(close?.25:.035),metal?250:125,.13,close?.32:.16);
-      this.woodNoise(atFx+(close?.28:.31),.05,metal?3800:1900,1.2,.22,"bandpass");return;
-    }
+    if(name==="door-open"||name==="door-close"||name==="iron-door-open"||name==="iron-door-close"){this.playDoor(name,atFx);return;}
+    if(name==="barrel-open"){this.woodNoise(atFx,.16,360,.8,.22,"bandpass");this.woodThump(atFx+.035,100,.14,.22);return;}
     if(name==="construction-hammer"){const v=.9+Math.random()*.2;this.woodThump(atFx,190*v,.13,.32);this.woodNoise(atFx,.045,2600*v,1.5,.30,"bandpass");this.woodNoise(atFx,.025,5200*v,2,.13,"highpass");return;}
     if(name==="construction-stage"){this.woodThump(atFx,105,.18,.22);[67,72,76].forEach((n,i)=>this.note(this.effectsBus,n,atFx+.05+i*.09,.19,.09,"triangle",.008));return;}
     if(name==="construction-complete"){this.questFanfare();return;}

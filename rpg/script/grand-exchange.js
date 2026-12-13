@@ -1,10 +1,11 @@
 import {captureSave} from "./save-state.js";
 import {app} from "../../script/firebase.js";
 import {getFunctions,httpsCallable,connectFunctionsEmulator} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-functions.js";
-import {isQuestItem} from "./item-stacking.js";
+import {tradeable} from "./exchange-eligibility.js";
+export {tradeable} from "./exchange-eligibility.js";
 // Live offers use authenticated server escrow. Test offers stay local.
 const MAX=1000000000;
-export function tradeable(id,item){return !!item&&id!=="coin"&&!isQuestItem(id,item)&&item.tradeable!==false&&item.tradable!==false&&item.untradeable!==true&&!["Quest","Currency"].includes(item.category);}
+
 export function restoreOffers(raw,items){return Array.from({length:8},(_,i)=>{const o=raw?.[i];return o&&["buy","sell"].includes(o.side)&&tradeable(o.id,items[o.id])&&[o.qty,o.price,o.filled,o.claimed].every(Number.isSafeInteger)&&o.qty>0&&o.price>0&&o.qty*o.price<=MAX&&o.claimed>=0&&o.filled>=o.claimed&&o.filled<=o.qty?{side:o.side,id:o.id,qty:o.qty,price:o.price,filled:o.filled,claimed:o.claimed,canceled:o.canceled===true}:null;});}
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 const btn=(text,fn)=>{const b=el("button",text);b.type="button";b.onclick=fn;return b;};

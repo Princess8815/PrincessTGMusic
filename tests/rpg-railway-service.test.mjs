@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {applyRailEdit,stations,railPath,railTunnelCuts} from "../rpg/script/railway.js";
+import {buildServices,serviceState,departures,TRAIN_DWELL,TRAIN_SPEED} from "../rpg/script/railway-service.js";
+function fixture(){const w={id:"outside",areaAt:()=>({memberOnly:false}),assetRevision:0};for(let y=0;y<7;y++){const station=y%3===0;assert.ok(applyRailEdit(w,{uid:"r"+y,id:station?"rail-station":"rail-straight",action:"place",x:0,y,height:0,rotation:0,route:y===0?"r3,r6":"",fare:5}));}return w;}
+test("trains dwell, travel, arrive and reverse",()=>{const w=fixture(),[s]=buildServices(w);assert.equal(s.legs.length,4);assert.equal(serviceState(s,0).station.stationId,"r0");assert.equal(serviceState(s,TRAIN_DWELL+.5).waiting,false);assert.equal(serviceState(s,TRAIN_DWELL+.5).z,2);assert.equal(serviceState(s,TRAIN_DWELL+1.1).station.stationId,"r3");assert.equal(serviceState(s,s.period).station.stationId,"r0");});
+test("boarding only opens during correct direction dwell",()=>{const w=fixture(),[s]=buildServices(w),[a,b,c]=stations(w);assert.equal(departures(w,a,0)[0].boarding,true);assert.equal(departures(w,a,12.5)[0].boarding,false);const opts=departures(w,b,13.1);assert.equal(opts.find(o=>o.to===c).boarding,true);assert.equal(opts.find(o=>o.to===a&&o.legIndex===3).boarding,false);});
+test("broken track prevents schedule, inaccessible track prevents ticket",()=>{const w=fixture(),[a,b]=stations(w);assert.equal(departures(w,a,0,r=>r.y!==1).length,0);assert.equal(railPath(w,a,b).length,4);applyRailEdit(w,{uid:"remove",id:"rail-straight",action:"remove",source:"0,1",x:0,y:1});assert.equal(buildServices(w).length,0);});
+test("mountain cuts automatically detect buried railway",()=>{const w=fixture();const cuts=railTunnelCuts(w,0,0,1,6,(x,z)=>z>2&&z<4?5:0);assert.deepEqual(cuts.map(c=>c.y),[2,3]);});

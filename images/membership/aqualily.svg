@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 166" role="img" aria-label="Aqualily, a sky-blue axolotl with a water lily">
+  <g stroke="#3b629a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M141 123Q173 119 184 100Q193 85 211 89Q201 99 204 113Q190 146 146 147Z" fill="#5d9cde"/>
+    <path d="M157 132Q189 126 199 106" stroke="#9bd5ff" fill="none" stroke-width="2"/>
+    <ellipse cx="110" cy="120" rx="44" ry="34" fill="#a4ddff"/>
+    <ellipse cx="110" cy="131" rx="24" ry="17" fill="#e9f9ff" stroke="none"/>
+    <g fill="#659be6">
+      <path d="M65 61C55 38 35 25 26 35C17 47 35 58 45 65C25 58 14 66 16 77C19 86 36 87 50 84C31 96 37 109 51 106Q62 103 70 88Z"/>
+      <path d="M155 61C165 38 185 25 194 35C203 47 185 58 175 65C195 58 206 66 204 77C201 86 184 87 170 84C189 96 183 109 169 106Q158 103 150 88Z"/>
+    </g>
+    <path d="M63 72Q47 53 35 44M60 82Q40 75 29 76M157 72Q173 53 185 44M160 82Q180 75 191 76" stroke="#b0d8ff" fill="none" stroke-width="2"/>
+    <ellipse cx="110" cy="76" rx="57" ry="41" fill="#a4ddff"/>
+    <path d="M70 120Q48 112 46 128Q50 144 78 134M150 120Q174 112 175 128Q168 144 142 134" fill="#a4ddff"/>
+    <path d="M103 89Q110 99 117 89" fill="none" stroke-width="2.5"/>
+  </g>
+  <g fill="#234675"><circle cx="87" cy="76" r="6"/><circle cx="133" cy="76" r="6"/></g>
+  <g fill="#f9feff"><circle cx="85" cy="74" r="2"/><circle cx="131" cy="74" r="2"/></g>
+  <g fill="#79aaf0"><ellipse cx="72" cy="91" rx="9" ry="5"/><ellipse cx="148" cy="91" rx="9" ry="5"/></g>
+  <g stroke="#3b7298" stroke-width="2" stroke-linejoin="round">
+    <path d="M94 43C96 34 111 31 122 34L116 41L129 43C124 53 101 52 94 43Z" fill="#87caaa"/>
+    <path d="M112 42C101 40 97 31 97 26Q106 26 111 34C106 25 111 19 116 15C121 21 121 27 118 33Q124 25 133 26C132 34 124 41 112 42Z" fill="#eef9ff"/>
+    <path d="M112 40Q112 34 117 30Q120 35 118 39" fill="#82b6f0"/>
+  </g>
+  <g stroke="#83c8e9" stroke-width="2" fill="#e3f8ff"><circle cx="26" cy="118" r="5"/><circle cx="186" cy="16" r="6"/><circle cx="199" cy="29" r="3"/></g>
+  <path d="M14 143q11 7 22 0m146 10q12 7 24 0" fill="none" stroke="#76badd" stroke-width="2" stroke-linecap="round"/>
+</svg>

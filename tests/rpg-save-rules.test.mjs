@@ -73,3 +73,50 @@ test("world layout is publicly readable but only active staff can publish sequen
  await assertSucceeds(setDoc(doc(db("layout-admin"),path),layout("layout-admin",2)));
  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(),path)));
 });
+
+test("dungeon character can round-trip rewards and personal times",async()=>{
+ await env.clearFirestore();
+ const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),next=structuredClone(state);
+ next.position.dungeonRewards={abyssal:{completed:true}};next.position.dungeonBestTimes={abyssal:420};
+ await assertSucceeds(setDoc(ref,envelope(next)));
+ next.position.dungeonBestTimes.abyssal=400;
+ await assertSucceeds(runTransaction(db,async tx=>{await tx.get(ref);tx.set(ref,envelope(next));}));
+ if((await getDoc(ref)).data().state.position.dungeonBestTimes.abyssal!==400)throw Error("Dungeon time not persisted");
+});
+
+test("new accounts still require valid cosmetics, and only owners can write their saves",async()=>{
+ await env.clearFirestore();
+ const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),bad=structuredClone(state);
+ bad.character.skin="invalid";await assertFails(setDoc(ref,envelope(bad)));
+ await assertFails(setDoc(doc(env.authenticatedContext("other").firestore(),path),envelope(state)));
+ await assertSucceeds(setDoc(ref,envelope(state)));
+ const moved=structuredClone(state);moved.character.skin="#123abc";
+ await assertFails(setDoc(ref,envelope(moved)));
+ moved.position.mapId="house";await assertSucceeds(setDoc(ref,envelope(moved)));
+ moved.character.name="Different name";await assertFails(setDoc(ref,envelope(moved)));
+});
+
+test("first save and reset enforce base capacity without stopping a new character",async()=>{
+ await env.clearFirestore();
+ const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path);
+ const badBank=structuredClone(state);badBank.bank.capacity=125;
+ const badSlots=structuredClone(state);badSlots.inventory.unlockedSlots=20;
+ await assertFails(setDoc(ref,envelope(badBank)));
+ await assertFails(setDoc(ref,envelope(badSlots)));
+ await assertSucceeds(setDoc(ref,envelope(state)));
+ await assertSucceeds(setDoc(ref,envelope(null)));
+ await assertFails(setDoc(ref,envelope(badBank)));
+ await assertFails(setDoc(ref,envelope(badSlots)));
+ await assertSucceeds(setDoc(ref,envelope(state)));
+});
+
+test("non-dungeon character can round-trip its new loadout and Ranged XP",async()=>{
+ await env.clearFirestore();
+ const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),next=structuredClone(state);
+ Object.assign(next.equipment,{fishing_bait:{id:"feather",quantity:15},fishing_hook:null,fishing_addon:null});
+ next.skills.ranged=1234;next.equipment.sword={id:"wooden_shortbow",quantity:1};
+ await assertSucceeds(setDoc(ref,envelope(next)));
+ next.skills.ranged=1500;
+ await assertSucceeds(runTransaction(db,async tx=>{await tx.get(ref);tx.set(ref,envelope(next));}));
+ if((await getDoc(ref)).data().state.skills.ranged!==1500)throw Error("Ranged XP not persisted");
+});

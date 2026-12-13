@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 166" role="img" aria-label="Flowey, a golden-orange axolotl with a daisy">
+  <g stroke="#914f36" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M143 119Q183 117 199 91Q213 124 151 147Z" fill="#f28b52"/>
+    <path d="M156 128Q183 124 194 110" fill="none" stroke="#c56843"/>
+    <ellipse cx="110" cy="120" rx="44" ry="34" fill="#ffc17d"/>
+    <ellipse cx="110" cy="131" rx="24" ry="17" fill="#fff1c9" stroke="none"/>
+    <g fill="#f28b52">
+      <path d="M63 58C50 38 38 26 29 33C22 39 36 55 47 66C34 62 17 61 16 72C16 82 31 88 49 85C39 92 38 103 49 104Q60 104 72 86Z"/>
+      <path d="M157 58C170 38 182 26 191 33C198 39 184 55 173 66C186 62 203 61 204 72C204 82 189 88 171 85C181 92 182 103 171 104Q160 104 148 86Z"/>
+    </g>
+    <path d="M63 71Q46 54 38 45M61 81Q39 76 29 74M157 71Q174 54 182 45M159 81Q181 76 191 74" stroke="#ffc293" stroke-width="2" fill="none"/>
+    <ellipse cx="110" cy="76" rx="57" ry="41" fill="#ffc17d"/>
+    <path d="M72 122Q45 114 45 131Q51 146 77 135M150 120Q173 110 173 125Q172 139 148 138" fill="#ffc17d"/>
+    <path d="M101 89Q110 103 119 89Z" fill="#99513e" stroke-width="2"/>
+  </g>
+  <g fill="#52342e"><circle cx="87" cy="76" r="6"/><circle cx="133" cy="76" r="6"/></g>
+  <g fill="#fffdf8"><circle cx="85" cy="74" r="2"/><circle cx="131" cy="74" r="2"/></g>
+  <g fill="#ef895e"><ellipse cx="72" cy="91" rx="9" ry="5"/><ellipse cx="148" cy="91" rx="9" ry="5"/></g>
+  <g stroke="#846449" stroke-linejoin="round" stroke-width="2">
+    <path d="M145 49Q157 25 178 37Q169 50 145 49Z" fill="#9bcf76"/>
+    <path d="M145 46Q126 30 122 49Q130 55 145 46Z" fill="#b7dc8a"/>
+    <path d="M148 34C139 31 136 20 143 19C149 18 150 25 152 27C153 18 160 17 164 22C167 26 161 31 159 34C167 30 174 37 170 42C166 48 160 43 156 42C158 51 150 55 146 50C143 47 145 42 147 40C138 44 132 39 135 34C137 30 144 31 148 34Z" fill="#fff8dd"/>
+    <circle cx="153" cy="36" r="6" fill="#ffbb41"/>
+  </g>
+  <path d="M28 113v12m-6-6h12M187 13v10m-5-5h10" fill="none" stroke="#eba856" stroke-width="2" stroke-linecap="round"/>
+</svg>

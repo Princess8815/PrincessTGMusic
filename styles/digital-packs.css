@@ -21,3 +21,28 @@
 @media(max-width:550px){.dp-grid{grid-template-columns:repeat(auto-fill,minmax(min(155px,100%),155px))!important;grid-auto-rows:244px;gap:8px}.dp-card{height:244px;min-height:244px;padding:10px}.dp-card h3{font-size:.95rem}.dp-card .dp-price{font-size:1.25rem}.dp-card button{font-size:.8rem}}
 
 .dp-self-test[hidden]{display:none!important}.dp-self-test .dp-actions button{border:1px solid #a5bce6;border-radius:8px;padding:10px 16px;background:#6750a4!important;color:#fff!important;font-weight:650}.dp-self-test .dp-actions button.dp-secondary{background:#263c58!important}.dp-self-test button:disabled{opacity:.55}.dp-self-test button:focus-visible{outline:3px solid #ffdb78;outline-offset:2px}
+
+.dp-tier{position:relative;scroll-margin-top:5rem;align-items:start}
+.dp-tier>img{object-fit:contain;justify-self:center}
+.dp-tier ul{padding-inline-start:1.2rem;margin:.4rem 0 1rem}
+.dp-tier li+li{margin-top:.35rem}
+.dp-tier-soon,.dp-tier-current{display:inline-block;padding:.1rem .45rem;border:1px solid currentColor;border-radius:1rem;font-size:.75rem}
+.dp-tier-current{color:#ffd8ee}
+.dp-tier-current[hidden]{display:none}
+.dp-tier-offers{display:grid;gap:.4rem}
+.dp-tier-offers a{color:inherit;font-weight:700;text-underline-offset:.2em}
+.dp-tier-offers span,.dp-tier-copy{overflow-wrap:anywhere}
+#tier-comparison.dp-grid{grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr))!important;grid-auto-rows:auto}
+#tier-comparison .dp-tier{height:auto;min-height:0;overflow:visible}
+#tier-comparison .dp-tier h3,#tier-comparison .dp-tier p{height:auto}
+#tier-comparison .dp-tier>img{align-self:center}
+.ptg-membership-upgrade .dp-billing-tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:5px;border:1px solid #7183aa;border-radius:12px;margin:8px 0}
+.dp-billing-tabs button{min-height:42px;background:#263b57!important}
+.dp-billing-tabs button[aria-selected=true]{color:#1b2540!important;background:#e9d7ff!important}
+.dp-billing-tabs button span{display:inline-block;margin-inline-start:4px;padding:2px 5px;border-radius:12px;background:#ffe8a6;color:#392e14;font-size:.78em}
+#tier-comparison .dp-tier-offers{margin-top:auto;min-width:0;width:100%}
+.dp-tier-price-note{display:block;color:#c8d9f0;font-size:.88rem}
+#tier-comparison .dp-tier-offers button{min-height:42px}
+@media(max-width:540px){.ptg-membership-upgrade #tier-comparison.dp-grid{grid-template-columns:minmax(0,1fr)!important}}
+#profile-membership-renewal button{border:1px solid #a5bce6;border-radius:8px;padding:8px 14px;background:#263c58;color:#f5f7ff;cursor:pointer}
+#profile-membership-renewal button:focus-visible{outline:3px solid #ffdb78;outline-offset:2px}

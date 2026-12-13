@@ -3,12 +3,16 @@ import {fungusById,fungusItemId,fungusItemDefinitions} from "./deep-mine-fungi.j
 // Deep Mine supplies and gathering. All per-floor objects are transient.
 import {collectDungeonLoot} from "./fisher-quest.js";
 import {grantShards} from "./stamina-shards.js";
+import {isQuestItem} from "./item-stacking.js";
 export const SWORD_PARTS=["deep_sword_tip","deep_sword_edge","deep_sword_spine","deep_sword_core"];
 export const FINAL_BOSS_HILT="deep_sword_hilt"; // Reserved for the future final boss, never chest loot.
 export const DEEP_DROPS={
  cave_bat:["bat_wing","bones"],cellar_rat:["rat_tail","bones"],slime:["slime"],cave_beetle:["cave_chitin"],bronze_knight:["bronze_scrap","bones"],tunnel_spider:["spider_silk","cave_chitin"],iron_knight:["iron_scrap","bones"],crystal_wisp:["wisp_dust"],steel_knight:["iron_scrap","bones"],deep_mole:["mole_claw","bones"],platinum_sentinel:["sentinel_shard"],frost_wraith:["frost_essence"],titanium_construct:["sentinel_shard","iron_scrap"],mithril_stalker:["mole_claw","bones"],abyssal_caster:["abyssal_essence"],adamantite_brute:["sentinel_shard"],runic_shade:["wisp_dust","abyssal_essence"],void_knight:["abyssal_essence","bones"],runite_guardian:["sentinel_shard"],abyssal_revenant:["abyssal_essence","bones"],
  bat_matriarch:["bat_wing","bones"],rat_king:["rat_tail","bones"],copper_golem:["bronze_scrap"],webspinner_queen:["spider_silk","cave_chitin"],iron_golem:["iron_scrap"],crystal_hydra:["hydra_scale","bones"],mirror_wraith:["wisp_dust"],obsidian_knight:["iron_scrap","bones"],nickel_burrower:["mole_claw","bones"],deep_gatekeeper:["sentinel_shard"],platinum_sentinel_prime:["sentinel_shard"],frostbound_leviathan:["frost_essence","hydra_scale"],titanium_golem:["sentinel_shard"],echo_weaver:["spider_silk","wisp_dust"],mithril_archmage:["abyssal_essence"],adamantite_colossus:["sentinel_shard"],hollow_choir:["wisp_dust","abyssal_essence"],runite_warden:["sentinel_shard","bones"],runite_dragon:["hydra_scale","bones"],abyssal_king:["abyssal_essence","bones"]
 };
+export function deepBonusLootAllowed(id,items){
+ return !id||Object.hasOwn(items,id)&&!["kings_letter","abyssal_axolotl_token",FINAL_BOSS_HILT].includes(id)&&items[id].status!=="Legacy equipment"&&!isQuestItem(id,items[id]);
+}
 export function speciesLoot(e,floor){return (DEEP_DROPS[e.modelId]??["bones"]).map(id=>({id,quantity:e.boss?3+Math.floor(floor/10):1}));}
 export function chestLoot(floor,random){const loot=[{id:"coin",quantity:8+floor*2},{id:"dungeon_wood",quantity:1+Math.floor(floor/20)}];if(random()<.01)loot.push({id:SWORD_PARTS[Math.floor(random()*SWORD_PARTS.length)],quantity:1});return loot;}
 export const POTIONS=["deep_stamina_potion","deep_greater_stamina_potion","deep_superior_stamina_potion"];

@@ -3,16 +3,22 @@ import assert from "node:assert/strict";
 import {enclosedBuilding,interiorShell,CEILING_HEIGHT} from "../rpg/script/interior-shell-3d.js";
 const room=(id="forge",extra={})=>({id,width:5,height:5,tiles:["#####","#...#","#...#","#...#","##D##"],portals:[{x:2,y:4,target:"outside"}],...extra});
 const model=(w,mode="first",kind="forge",ground=()=>0)=>{const rows=[];interiorShell((...a)=>rows.push(a),w,kind,mode,ground);return rows;};
-test("all ordinary building scenes and expanded houses have a solid first-person ceiling",()=>{
+test("ordinary building ceilings enclose both player cameras and leave overhead cutaways open",()=>{
  for(const id of ["forge","blacksmith","shop","bank","ikea","sawmill","townhall","house","clover-barn","clover-coop","clover-farmhouse","estate-room"]){
-  const w=room(id),rows=model(w),ceiling=rows.find(r=>r[0]==="ceiling-box"&&r[5]>=w.width&&r[7]>=w.height);
-  assert.ok(enclosedBuilding(w));assert.ok(ceiling);assert.ok(Math.abs(ceiling[3]-ceiling[6]/2-CEILING_HEIGHT)<1e-9);
-  assert.ok(rows.some(r=>r[0]==="box"&&r[3]-r[6]/2>=1.39&&r[3]+r[6]/2>=CEILING_HEIGHT));
-  assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)));
-  for(const mode of ["top","third"])assert.ok(!model(w,mode).some(r=>r[0]==="ceiling-box"));
+  const w=room(id);
+  assert.ok(enclosedBuilding(w),id);
+  for(const mode of ["first","third"]){
+   const detail=id+" / "+mode,rows=model(w,mode);
+   const ceiling=rows.find(r=>r[0]==="ceiling-box"&&r[5]>=w.width&&r[7]>=w.height);
+   assert.ok(ceiling,detail);
+   assert.ok(Math.abs(ceiling[3]-ceiling[6]/2-CEILING_HEIGHT)<1e-9,detail);
+   assert.ok(rows.some(r=>r[0]==="box"&&r[3]-r[6]/2>=1.39&&r[3]+r[6]/2>=CEILING_HEIGHT),detail);
+   assert.ok(rows.every(r=>r.slice(2).every(Number.isFinite)),detail);
+  }
+  assert.ok(!model(w,"top").some(r=>r[0]==="ceiling-box"),id);
  }
  const w=room("house",{width:11,tiles:["###########","#.........#","#.........#","#.........#","##D########"]});
- assert.ok(model(w).some(r=>r[0]==="ceiling-box"&&r[5]>=11));
+ for(const mode of ["first","third"])assert.ok(model(w,mode).some(r=>r[0]==="ceiling-box"&&r[5]>=11),mode);
 });
 test("exit door panels are behind the interaction point on each boundary side",()=>{
  for(const [x,z,dx,dz] of [[2,0,0,-1],[4,2,1,0],[2,4,0,1],[0,2,-1,0]]){

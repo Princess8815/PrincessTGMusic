@@ -1,3 +1,11 @@
+import {claimMoonlightPrizes} from "./moonlight-claw.js";
+import {isWeaponSheathed} from "./archery.js";
+import {tickLightNpc} from "./light-chase.js";
+import {tickPusherWorld} from "./coin-pusher.js";
+import {bowlingCheckIn,bowlingRack,bowlingThrow,bowlingDrop,bowlingBar,tickHallBowling,endHallBowling} from "./bowling-hall.js";
+import {openArcade,arcadePrizes} from "./village-arcade.js";
+import {rangeMaster,depositChest,tickRange,endRange} from "./archery-range.js";
+import {achievementEvent,checkAchievements,renderAchievements} from "./achievements.js";
 import {StarlightRecorder} from "../../scripts/starlight-recorder.js";
 import {syncTestFlight,moveTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
@@ -41,7 +49,8 @@ import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js";
 import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
-import {eatFood,regenHealth,deathPenalty} from "./food.js";
+import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
+import {eatFood,regenHealth,deathPenalty,firstFoodSlot,isEdibleFood} from "./food.js";
 import {Combat,STYLES} from "./combat.js";
 import {WorkQueue} from "./work-queue.js";
 import {ProductionHUD} from "./production-hud.js";
@@ -54,7 +63,8 @@ import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./buil
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
-import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame } from "./house.js";
+import {interactRail,tickRail,nearbyStation} from "./railway-travel.js";
+import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
@@ -105,6 +115,7 @@ export class VillageGame {
     this.mapHUD=new MapHUD(this);this.weatherHUD=new WeatherHUD(this);
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
+    const achievements=document.getElementById("achievements-dialog");document.getElementById("open-achievements").onclick=()=>{if(!this.active||document.querySelector("dialog[open]"))return;this.clearKeys();this.mobile?.setMenu(false);this.desktopMouse?.release();checkAchievements(this);renderAchievements(document.getElementById("achievement-content"),this);achievements.showModal();};document.getElementById("close-achievements").onclick=()=>achievements.close();achievements.addEventListener("close",()=>{this.clearKeys();this.canvas.focus({preventScroll:true});});
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
     this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);this.wardrobe=new Wardrobe(this);this.lodestones=new LodestoneHUD(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all collected dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);document.getElementById("deep-eat-fish").onclick=()=>{if(this.player)eatDungeonFish(this);};
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
@@ -132,7 +143,7 @@ export class VillageGame {
     this.inventoryDialog.addEventListener("close",()=>{this.clearKeys();if(this.active)this.canvas.focus();});
     document.addEventListener("keydown",event=>this.controls.handleCapture(event),true);
     window.addEventListener("keydown",event=>this.keyDown(event));
-    window.addEventListener("keyup",event=>{this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
+    window.addEventListener("keyup",event=>{if(this.controls.action(event.key.toLowerCase())==="interact")this.combat.releaseBow("keyboard");this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
     this.renderBindings();
     document.getElementById("rpg-jump").addEventListener("click",()=>this.jump());document.getElementById("rpg-recover").addEventListener("click",()=>this.recoverTerrain(false));
     document.getElementById("quick-food").addEventListener("click",()=>{if(this.active&&this.world&&!this.paused())this.quickEat();});
@@ -140,16 +151,22 @@ export class VillageGame {
     document.addEventListener("visibilitychange",()=>this.clearKeys());
     this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);
   }
-  clearKeys() { this.keys.clear();this.heldKeys.clear();this.mobile?.stop(); }
+  clearKeys() { this.combat?.cancelBowDraw();this.keys.clear();this.heldKeys.clear();this.mobile?.stop();if(this.player)this.player.sprinting=false; }
   renderBindings(){
     const k=this.controls.keys,label=id=>keyLabel(k[id]);
     for(const [id,name,action] of [["open-inventory","Inventory","inventory"],["open-skills","Skills","skills"],["open-map","Map","map"],["open-production","Craft","craft"],["close-inventory","Close","inventory"],["close-skills","Close","skills"],["close-map","Close","map"],["close-messages","Close","messages"]])document.getElementById(id).textContent=name+" ("+label(action)+")";
     const messages=document.getElementById("open-messages");if(messages.firstChild)messages.firstChild.textContent="Messages ("+label("messages")+") ";
-    document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move","Tab menu","Enter cursor / camera","F10 fullscreen","Left click ("+label("interact")+") interact/fight",label("tool")+" tool",label("eat")+" quick eat","Right click ("+label("use")+") use selected item",label("jump")+" jump",label("sprint")+" sprint",label("recover")+" recover"].join(" · ");
+    document.querySelector(".game-controls").textContent=[label("up")+"/"+label("left")+"/"+label("down")+"/"+label("right")+" move","Tab menu","Enter cursor / camera","F10 fullscreen","Left click ("+label("interact")+") interact/fight",label("tool")+" tool",label("eat")+" quick eat","Right click ("+label("use")+") use selected item",label("jump")+" jump",label("sprint")+" sprint",label("sheath")+" sheath / unsheathe",label("recover")+" recover"].join(" · ");
     document.getElementById("rpg-jump").textContent="Jump ("+label("jump")+")";document.getElementById("rpg-recover").textContent="Recover ("+label("recover")+")";document.querySelector("#tool-slot .slot-number").textContent=label("tool");this.inventory?.render();this.renderFood();
   }
-  renderFood(){const button=document.getElementById("quick-food");if(!button)return;const id=this.inventory?.slots[this.inventory.selected]?.id,item=this.world?.items[id],food=item&&(item.heal>0||item.restoreStamina>0||item.deepConsumable),count=food?this.inventory.count(id):0,text=(food?item.icon+" "+count:"Food")+" ("+keyLabel(this.controls.keys.eat)+")";if(button.textContent!==text)button.textContent=text;button.title=food?item.name+" · "+count+" available":"Select food in the hotbar";const mobile=document.getElementById("mobile-food");if(mobile){const label=food?item.name+" · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}}
-  eat(index){if(this.developer?.active||this.saves?.deathPending||this.player.mount)return;const id=this.inventory.slots[index]?.id;if(this.world.items[id]?.consumableCollectible){this.redeemRpgCollectible(index,id);return;}if(this.world.items[id]?.deepConsumable){consumeDeepItem(this,id,index);this.renderFood();return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · +"+result.healed+" HP · +"+result.restored+" SP":result.reason);}
+  renderFood(){
+    const button=document.getElementById("quick-food");if(!button)return;
+    const index=firstFoodSlot(this.inventory,this.world?.items),id=this.inventory?.slots[index]?.id,item=this.world?.items[id],count=item?this.inventory.count(id):0;
+    const key=this.gamepad?.active?"D-pad →":keyLabel(this.controls.keys.eat),text=(item?item.icon+" "+count:"Food")+" ("+key+")";
+    if(button.textContent!==text)button.textContent=text;button.title=item?item.name+" · "+count+" available":"No edible food in inventory";
+    const mobile=document.getElementById("mobile-food");if(mobile){const label=item?item.name+" · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}
+  }
+  eat(index){if(this.developer?.active||this.saves?.deathPending||this.saves?.blocked||this.player.mount)return;const id=this.inventory.slots[index]?.id;if(this.world.items[id]?.consumableCollectible){this.redeemRpgCollectible(index,id);return;}if(this.world.items[id]?.deepConsumable){consumeDeepItem(this,id,index);this.renderFood();return;}const result=eatFood(this,index);this.renderFood();this.equipmentFeedback(result.ok?"Ate "+result.name+" · "+(result.healOverTime?"+"+result.rate+" HP/sec for "+result.healOverTime+"s":"+"+result.healed+" HP")+" · +"+result.restored+" SP":result.reason);}
   redeemRpgCollectible(index,id){
     if(id!=="abyssal_axolotl_token"||this.saves?.blocked||this.inventory.isBusy?.()||this.combat.hostile())return;
     const key="abyssal_king_collectible",p=this.player;p.completedQuests??=[];
@@ -159,7 +176,23 @@ export class VillageGame {
     if(!this.inventory.consumeSlot(index,id,false))return;
     p.completedQuests.push(key);this.audio.playEffect("quest-complete");this.notify("Abyssal King trophy unlocked in your RPG collection!");this.renderQuest();this.renderFood();void this.saves?.save();
   }
-  quickEat(){if(this.developer?.active)return;if(this.player.mount){this.notify("Dismount to eat.");return;}this.eat(this.inventory.selected);}
+  quickEat(){if(this.developer?.active)return;if(this.player.mount){this.notify("Dismount to eat.");return;}const index=firstFoodSlot(this.inventory,this.world?.items);if(index<0){this.flashHotbar("No edible food in inventory");return;}this.eat(index);}
+  flashHotbar(text){
+    const el=document.getElementById("rpg-hotbar-flash");if(!el)return;
+    clearTimeout(this.hotbarFlashTimer);el.textContent=text;el.hidden=false;
+    this.hotbarFlashTimer=setTimeout(()=>{el.hidden=true;},1800);
+  }
+  cycleCombatXP(){
+    if(!this.player||this.paused()||this.developer?.active)return;
+    const i=STYLES.indexOf(this.player.combatStyle),next=STYLES[(i+1)%STYLES.length];
+    this.player.combatStyle=next;this.combat.style.value=next;
+    this.flashHotbar("Combat XP: "+next[0].toUpperCase()+next.slice(1));this.audio.playEffect("select");
+  }
+  cycleHotbar(){
+    if(this.paused()||this.developer?.active||!this.inventory)return;
+    if(!this.inventory.cycleHotbar()){this.flashHotbar(this.inventory.unlockedSlots<=10?"Unlock another inventory row first":"Hotbar unavailable");return;}
+    this.flashHotbar("Hotbar switched");this.audio.playEffect("select");
+  }
   renderCharacter(){const p=this.player,c=p.character;document.getElementById("rpg-character-name").textContent=c.name?c.name+" · "+c.pronouns:"Unnamed adventurer";const canvas=document.getElementById("equipment-character-portrait"),ctx=canvas.getContext("2d");ctx.clearRect(0,0,160,160);ctx.save();ctx.translate(80,88);ctx.scale(2.2,2.2);this.renderer.drawAxolotl(ctx,0,0,"down",0,false,null,c);ctx.restore();}
   renderQuest(){this.questLog.render();}
   collectSeawater(index=this.inventory.selected){
@@ -170,8 +203,9 @@ export class VillageGame {
     if(!this.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_seawater",quantity:1}])){this.notify("Make room for the bucket of seawater.");return true;}
     this.audio.playEffect("pickup");this.notify("Collected seawater. Evaporate it at a campfire to make salt.");return true;
   }
-  useHotbar(){if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.heal||item?.restoreStamina||item?.deepConsumable||item?.consumableCollectible)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
+  useHotbar(){if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
+    if(this.sessionTakenOver||this.saves?.blocked){this.confirmedReload=true;location.reload();return;}
     if(this.entering||(this.active&&this.world)) return;
     this.entering=true;
     this.recorder.cancelStart();this.recorder.stop();if(this.recorder.dialog.open)this.recorder.dialog.close();
@@ -196,7 +230,7 @@ export class VillageGame {
           if(!this.active){this.saves.dispose();return;}
           this.world=world;this.expedition=new ExpeditionWindow(world);this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();
           Object.defineProperty(this.player,"paidMembership",{get:()=>this.membership.paid});
-          this.skillsHUD=new SkillsHUD(this.player.skills,()=>[{id:"construction",name:"Construction",icon:"🔨",skill:{xp:this.featureState?.construction?.xp??0},locked:!this.player.paidMembership}],(id,level)=>skillGuide(this,id,{plans:PLANS,upgradeCost,level}));
+          this.skillsHUD=new SkillsHUD(this.player.skills,()=>[{id:"construction",name:"Construction",icon:"🔨",skill:{xp:this.featureState?.construction?.xpExact??this.featureState?.construction?.xp??0},locked:!this.player.paidMembership}],(id,level)=>skillGuide(this,id,{plans:PLANS,upgradeCost,level}));
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
@@ -209,15 +243,15 @@ export class VillageGame {
           },()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
-          this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu);
+          this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu,this.inventory,index=>this.equipIndex(index));this.inventory.onTab=tab=>{if(tab==="equipment")this.equipmentHUD.render();};
           this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
-          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();this.renderBindings();
+          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
       if(!this.active) return;
       this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
-      this.saveOptions.hidden=false;this.saves.start();this.adminTest.refresh();
+      this.saveOptions.hidden=false;this.saves.start();if(claimMoonlightPrizes(this))void this.saves.save();this.adminTest.refresh();void this.adminTest.checkAccess();
       this.loading.hidden=true;this.canvas.focus();if(!this.player.character.name)this.wardrobe.open(true);
       this.notify(this.player.mapId==="outside"?"North: your farm. South: shops. West: mines.":"Interact at the doorway to leave "+this.scene.name+".");
       this.lastTime=performance.now();
@@ -229,6 +263,9 @@ export class VillageGame {
     }finally{this.entering=false;}
   }
   async leave() {
+    if(this.arcadeRun?.open)this.arcadeRun.close();
+    if(this.hallBowling)endHallBowling(this);
+    if(this.rangeRun)endRange(this);
     if(this.developer?.active){await this.developer.exit();return;}
     if(this.leaving||this.sleeping||this.dying||this.dungeonVictoryPending)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
@@ -265,32 +302,35 @@ export class VillageGame {
       const name=SKILLS.find(s=>s.id===id)?.name??id;
       this.notify("Level up! "+name+" reached level "+gain.level+".");
       const toast=this.message.lastElementChild;if(toast){toast.classList.add("level-up");toast.expiresAt=performance.now()+8000;}
-      this.audio.playEffect("level-up");
+      this.audio.playEffect("level-up");checkAchievements(this);
     }
     return gain;
   }
-  paused() { return Boolean(!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(this.arcadeRun||!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(this.developer?.active)return;if(this.player?.mount){this.notify("Dismount to craft.");return;}if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
-  equipmentFeedback(text){
-    document.getElementById("equipment-feedback").textContent=text;this.notify(text);
+  equipmentFeedback(text,warning=false){
+    const el=document.getElementById("equipment-feedback");el.textContent=text;el.classList.toggle("equipment-warning",warning);this.notify(text,warning);
   }
   equipInspected(){
     if(!this.inventoryDialog.open||this.saves?.deathPending)return;
     this.equipIndex(this.inventory.inspected);
   }
   equipIndex(index){
+    if(this.rangeRun)return;
+    if(this.inventory.isBusy?.())return;
     const result=equipFromInventory(this.player.equipment,this.inventory,index,this.player.skills);
-    if(!result.ok){this.equipmentFeedback(result.reason);return;}
+    if(!result.ok){this.equipmentFeedback(result.reason,true);return;}
     const previous=this.tools.currentType;this.equipmentHUD.selectedSlot=result.slot;
-    this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+".");
+    if(result.removedWeapon)this.combat.cancelBowDraw();this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+"."+([result.removedOffhand,result.removedWeapon].filter(Boolean).map(name=>" Unequipped "+name+".").join("")));
   }
   unequipGear(slot){
-    if(!this.inventoryDialog.open||this.saves?.deathPending)return;
+    if(this.rangeRun)return;
+    if(!this.inventoryDialog.open||this.inventory.isBusy?.())return;
     const result=unequipToInventory(this.player.equipment,this.inventory,slot);
     if(!result.ok){this.equipmentFeedback(result.reason);return;}
     this.tools.refresh();this.equipmentHUD.render();this.equipmentFeedback("Unequipped "+result.name+".");
   }
-  toggleInventory(){if(this.developer?.active)return;
+  toggleInventory(){if(bowlingDrop(this))return;if(this.rangeRun||this.developer?.active)return;
     if(!this.active||!this.inventory||this.saves?.deathPending||document.querySelector("dialog[open]:not(#inventory-dialog)"))return;
     this.clearKeys();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
@@ -306,10 +346,10 @@ export class VillageGame {
   }
   recoverTerrain(auto=false){if(this.developer?.active)return false;if(!this.active||this.paused()||this.scene!==this.world||this.combat.hostile()||this.player.mount||this.player.jumpActive){if(!auto)this.notify("Recovery is unavailable while fighting, jumping, riding or indoors.");return false;}const result=recoverTerrainPlayer(this.player,this.scene,performance.now());if(result.status==="recovered"){this.clearKeys();this.workQueue.cancel("");this.expedition.update(this);this.notify("You were trapped in the terrain and have been returned to safe ground.");return true;}if(!auto)this.notify(result.status==="walkable"?"A safe walking route was found. Following it on foot.":result.status==="unavailable"?"Recovery is cooling down.":"No safe local recovery point was found.");return false;}
   showDamageFeedback(now,damage){const overlay=document.getElementById("rpg-damage-feedback");if(damage>0){this.damageFeedbackAt=now;this.damageFeedbackAmount=damage;overlay.querySelector("span").textContent="-"+damage+" HP";}const elapsed=now-(this.damageFeedbackAt??-10000);if(elapsed>=900){if(!overlay.hidden)overlay.hidden=true;return;}overlay.hidden=false;overlay.style.opacity=String(Math.max(0,1-elapsed/900));overlay.style.setProperty("--damage-rise",Math.min(38,elapsed*.04)+"px");}
-  jump(){if(this.developer?.active){this.developer.tapA(performance.now());return false;}if(!this.active||this.paused()||!this.player)return false;const p=this.player,s=this.scene;if(p.testFlight||p.mount||p.jumpActive||p.sliding||p.climb||p.swimY!=null)return false;if(!s.dungeon&&p.stats.stamina<JUMP_COST){this.notify("Not enough stamina to jump.");return false;}this.workQueue.cancel("Production stopped: you jumped.");return requestJump(p,s,walkHeight(s,p.x/s.tileSize,p.y/s.tileSize));}
+  jump(){if(this.hallBowling?.holding)return false;if(this.developer?.active){this.developer.tapA(performance.now());return false;}if(!this.active||this.paused()||!this.player)return false;const p=this.player,s=this.scene;if(p.testFlight||p.mount||p.jumpActive||p.sliding||p.climb||p.swimY!=null)return false;if(!s.dungeon&&p.stats.stamina<JUMP_COST){this.notify("Not enough stamina to jump.");return false;}this.workQueue.cancel("Production stopped: you jumped.");return requestJump(p,s,walkHeight(s,p.x/s.tileSize,p.y/s.tileSize));}
   keyDown(event) {
     if(this.player?.bossCinematic||this.player?.deepGateSequence){event.preventDefault();return;}
-    if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
+    if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;
     if(event.key==="F9"&&!document.querySelector("dialog[open]:not(#starlight-recorder-dialog)")){event.preventDefault();if(!event.repeat){if(this.recorder.busy)this.recorder.stop();else this.recorder.open();}return;}
     if(event.key==="F7"&&!this.paused()){event.preventDefault();if(!event.repeat)this.recorder.screenshot();return;}
@@ -318,6 +358,7 @@ export class VillageGame {
     if(this.developer?.keyboard(event))return;
     if(event.key==="F8"&&!event.repeat&&this.developer?.allowed){event.preventDefault();void this.developer.switch();return;}
     const key=event.key.toLowerCase(),action=this.controls.action(key);
+    if(this.hallBowling?.holding&&(key==="b"||key==="backspace")){event.preventDefault();if(!event.repeat)bowlingDrop(this);return;}
     if(!document.querySelector("dialog[open]")&&key==="tab"){event.preventDefault();if(!event.repeat)this.mobile.setMenu(!this.mobile.menuOpen);return;}
     if(this.mobile.menuOpen){if(key==="escape"){event.preventDefault();this.mobile.setMenu(false);return;}if(["arrowup","arrowdown","arrowleft","arrowright"].includes(key)){event.preventDefault();const buttons=[...this.mobile.actions.querySelectorAll("button:not([hidden]):not(:disabled)")].filter(b=>b.getClientRects().length),index=buttons.indexOf(document.activeElement),delta=key==="arrowup"?-2:key==="arrowdown"?2:key==="arrowleft"?-1:1;if(buttons.length)buttons[(Math.max(0,index)+delta+buttons.length)%buttons.length]?.focus({preventScroll:true});}return;}
     if(key==="enter"&&!this.paused()){event.preventDefault();if(!event.repeat)this.desktopMouse.toggleCursor();return;}
@@ -331,7 +372,7 @@ export class VillageGame {
     if(move){event.preventDefault();this.workQueue.cancel("Production stopped: you moved.");this.heldKeys.set(key,move);this.keys=new Set(this.heldKeys.values());return;}
     if(action==="sprint"){event.preventDefault();this.heldKeys.set(key,"sprint");this.keys=new Set(this.heldKeys.values());return;}
     if(action){event.preventDefault();if(event.repeat)return;
-      if(action==="recover")this.recoverTerrain(false);else if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.interact();else if(action==="target")this.combat.cycleTarget();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
+      if(action==="recover")this.recoverTerrain(false);else if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.beginInteraction("keyboard");else if(action==="target")this.combat.cycleTarget();else if(action==="sheath")this.toggleWeaponSheath();else if(/^slot\d+$/.test(action))this.inventory.select(Number(action.slice(4))-1);return;
     }
     if(key==="escape"){event.preventDefault();if(this.desktopMouse?.escape())return;this.mobile.setMenu(true);}
   }
@@ -359,6 +400,8 @@ export class VillageGame {
     finally{this.sleeping=false;this.lastTime=performance.now();if(this.active)this.canvas.focus();}
   }
   defeated(){
+    if(this.hallBowling)endHallBowling(this);
+    if(this.rangeRun)endRange(this);
     if(this.dying)return;
     const penalty=deathPenalty(this.world,this.player);
     stopTestFlight(this,canOccupy);cancelClimb(this.player);resetJump(this.player);this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
@@ -393,7 +436,7 @@ export class VillageGame {
     const now=performance.now(),p=this.player,plan=planDoorPassage(this.world,scene,portal,p,canOccupy);
     if(plan?.blocked){this.notify("The other side of this doorway is blocked.");return false;}
     this.manualTravelDoors?.delete(portal);
-    if(!plan){this.doorTravel={scene,portal,travel,at:Math.max(now,(portal.doorTransitionAt??0)+400)};return true;}
+    if(!plan){this.doorTravel={scene,portal,travel,at:Math.max(now,(portal.doorTransitionAt??0)+DOOR_SWING_MS)};return true;}
     const t=scene.tileSize,start={x:p.x,y:p.y},end={x:plan.source.x*t,y:plan.source.z*t};
     p.doorPassage={sceneId:scene.id,frame:plan.from};this.doorTravel={scene,portal,travel,plan,stage:"approach",start,end,started:now,at:now+Math.max(70,Math.hypot(end.x-start.x,end.y-start.y)/Math.max(100,p.speed)*1000)};return true;
   }
@@ -402,11 +445,11 @@ export class VillageGame {
     // Walking never opens doors or gates. Only close previously interacted-with ones.
     for(const [o,state] of doors){
       if(state.scene!==scene||!o.open){if(state.scene!==scene&&o.open){o.open=false;o.doorTransitionAt=now;}doors.delete(o);continue;}
-      const d=Math.hypot(x-o.x-.5,z-o.y-.5);if(d>1.35&&now-state.opened>450){o.open=false;o.doorTransitionAt=now;this.doorSound(o,false);doors.delete(o);}
+      const d=Math.hypot(x-o.x-.5,z-o.y-.5);if(d>1.35&&now-state.opened>DOOR_SWING_MS){o.open=false;o.doorTransitionAt=now;this.doorSound(o,false);doors.delete(o);}
     }
     for(const [o,state] of this.manualTravelDoors??[]){
       if(state.scene!==scene||!o.open){if(o.open){o.open=false;o.doorTransitionAt=now;}this.manualTravelDoors.delete(o);continue;}
-      if(Math.hypot(x-o.x-.5,z-o.y-.5)>2.8&&now-state.opened>500){o.open=false;o.doorTransitionAt=now;this.manualTravelDoors.delete(o);this.doorSound(o,false);}
+      if(Math.hypot(x-o.x-.5,z-o.y-.5)>2.8&&now-state.opened>DOOR_SWING_MS){o.open=false;o.doorTransitionAt=now;this.manualTravelDoors.delete(o);this.doorSound(o,false);}
     }
   }
   tickTravelDoors(now){
@@ -428,7 +471,7 @@ export class VillageGame {
             const t=plan.dest.tileSize,start={x:plan.landing.x*t,y:plan.landing.z*t},end={x:plan.arrival.x*t,y:plan.arrival.z*t};
             p.x=start.x;p.y=start.y;p.motionX=p.x;p.motionY=p.y;p.moving=true;p.doorPassage={sceneId:plan.dest.id,frame:plan.to};
             if(this.renderer.cameraAvailable){this.renderer.yaw+=plan.yawDelta;p.facing=cameraFacing(this.renderer.yaw);}else{const {ix,iz}=plan.to;p.facing=Math.abs(ix)>Math.abs(iz)?ix>0?"right":"left":iz>0?"down":"up";}
-            plan.back.open=true;plan.back.doorTransitionAt=now-400;
+            plan.back.open=true;plan.back.doorTransitionAt=now-DOOR_SWING_MS;
             this.doorTravel={...task,stage:"arrival",start,end,started:now,at:now+Math.max(80,Math.hypot(end.x-start.x,end.y-start.y)/Math.max(100,p.speed)*1000)};
             portal.open=false;portal.doorTransitionAt=now;
           }else{delete p.doorPassage;p.x=task.start.x;p.y=task.start.y;p.moving=false;portal.open=false;portal.doorTransitionAt=now;this.doorSound(portal,false);}
@@ -437,7 +480,7 @@ export class VillageGame {
         }
       }else if(now>=task.at){
         this.doorTravel=null;travel();const dest=this.scene,back=dest!==scene?(dest.portals??[]).find(q=>q.target===scene.id&&isTravelDoor(dest,q,this.world)):null;
-        if(back){back.open=true;back.doorTransitionAt=now-400;this.doorClosing={portal:back,scene:dest,at:now+350,frame:travelDoorFrame(dest,back)};}else this.doorSound(portal,false);
+        if(back){back.open=true;back.doorTransitionAt=now-DOOR_SWING_MS;this.doorClosing={portal:back,scene:dest,at:now+350,frame:travelDoorFrame(dest,back)};}else this.doorSound(portal,false);
         portal.open=false;portal.doorTransitionAt=now;this.doorReentryAt=now+500;
       }
     }
@@ -457,14 +500,23 @@ export class VillageGame {
   walkRoomStair(scene,oldX,oldY){if(this.player.climb||this.player.jumpActive||this.player.swimY!=null||!this.player.moving)return false;const t=scene.tileSize,p=this.player,portal=scene.portals?.find(q=>q.roomStair&&Math.hypot(p.x-(q.x+.5)*t,p.y-(q.y+.5)*t)<t*.30&&Math.hypot(oldX-(q.x+.5)*t,oldY-(q.y+.5)*t)>=t*.30);return portal?this.travelRoomStair(portal):false;}
   climbEscapeLadder(ladder){if(!beginClimb(this,new Set(),ladder))this.notify("Approach the ladder and move toward it to climb.");}
 
+  enforceArcadeSheath(){const p=this.player;if(p&&(this.scene?.arcade||this.scene?.arcadeBar)&&!this.rangeRun&&!p.weaponSheathed){p.weaponSheathed=true;p.attackAnim=null;this.combat.stop();void this.saves?.save();}}
+  toggleWeaponSheath(){if((this.scene?.arcade||this.scene?.arcadeBar)&&!this.rangeRun){this.notify("Weapons must remain sheathed inside the arcade.");return false;}if(this.hallBowling?.holding||this.rangeRun)return false;const p=this.player;if(!this.active||!p||this.paused()||this.developer?.active||p.sprinting||!p.equipment.item("sword"))return false;if(p.weaponSheathed)return this.unsheatheWeapon();p.weaponSheathed=true;p.attackAnim=null;this.combat.stop();this.flashHotbar("Weapon sheathed");void this.saves?.save();return true;}
+  unsheatheWeapon(automatic=false){if((this.scene?.arcade||this.scene?.arcadeBar)&&!this.rangeRun)return false;const p=this.player;if(!p?.weaponSheathed||p.sprinting)return false;p.weaponSheathed=false;this.flashHotbar(automatic?"Weapon unsheathed · Attacked":"Weapon unsheathed");void this.saves?.save();return true;}
+  beginInteraction(source){this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
   interact(forcedPortal=null,doorReady=false) {
+    if(this.arcadeRun)return;
+    if(!forcedPortal&&!this.developer?.active&&bowlingThrow(this))return;
+    if(this.rangeRun&&!forcedPortal){if(this.interactionSource)this.combat.beginBowDraw(this.interactionSource);return;}
     if(this.developer?.active){this.developer.pick();return;}if(this.developer?.busy)return;
     if(this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.doorTravel)return;
     if(!this.player.character.name||this.player.climb)return;if(!forcedPortal){const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}}
+    if(!forcedPortal&&interactRail(this))return;
     this.workQueue.cancel("Production stopped.");
     const scene=this.scene;this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;this.syncContextTools(scene);if(!forcedPortal){const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open)){this.doorSound(opening,opening.open);const doors=this.autoLandscapeDoors??=new Map();if(opening.open)doors.set(opening,{scene,opened:performance.now()});else doors.delete(opening);}return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}}const portal=forcedPortal??portalNear(scene,this.player);
     if(portal){
       if(interactDeepPortal(this,portal))return;
+      if(this.rangeRun)endRange(this);
       if(isClimbPortal(portal)){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}
       if(!portalMembershipAllowed(this.world,this.player,portal)){this.notify("Paid membership required to enter this mine.");return;}
       if(portal.target===MINE){openMiningEntrance(this);return;}
@@ -487,11 +539,12 @@ export class VillageGame {
     }
     if(wardrobeNear(this)){this.wardrobe.open();return;}
     if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}void this.sleep();return;}
+    if(interactTextileWorkshop(this))return;
     if(interactConstruction(this))return;
     const nearbyLoot=nearestObject({...scene,objects:scene.objects.filter(o=>o.monsterLoot&&!o.collected&&o.expiresAt>this.combat.time)},this.player,48);
-    if(nearbyLoot&&!this.combat.target){this.collectObject(nearbyLoot);return;}
+    if(nearbyLoot&&(!this.combat.hostile()||!this.combat.target||nearbyLoot.arrowRecovery)){this.collectObject(nearbyLoot);return;}
     if(this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this)){milkCow(this);return;}
-    if(this.combat.engage())return;
+    if(this.combat.hostile()&&!isWeaponSheathed(this.player)){if(this.interactionSource&&this.combat.beginBowDraw(this.interactionSource))return;if(this.combat.engage())return;}
     if(interactFarmService(this))return;
     if((priorityFarmPlot(this)||priorityWateringCan(this))&&interactFarm(this))return;
     const fire=nearbyFire(scene,this.player,performance.now());if(fire){this.life.cook(fire);return;}
@@ -531,11 +584,18 @@ export class VillageGame {
       return;
     }
     const object=nearestObject(this.scene,this.player);
-    if(!object){this.notify(tree?"Equip a hatchet to cut this tree.":"Move closer to an object to interact.");return;}
+    if(!object){if(this.interactionSource&&this.combat.beginBowDraw(this.interactionSource))return;if(this.combat.engage())return;if(isWeaponSheathed(this.player)&&this.combat.preferredTarget()){this.notify("Unsheathe your weapon first.");return;}this.notify(tree?"Equip a hatchet to cut this tree.":"Move closer to an object to interact.");return;}
     if(!areaAccess(scene,this.player,(object.x+.5)*scene.tileSize,(object.y+.5)*scene.tileSize))return;
     if(object.type==="collectible-shop"){this.clearKeys();openGroveShop(this);return;}
     if(object.type==="reward-chest"){this.clearKeys();openRewardChest(this);return;}
     if(object.type==="exchange-counter"){this.clearKeys();openExchange(this);return;}
+    if(object.type==="bowling-cashier"||object.id==="bowling-cashier-npc"){bowlingCheckIn(this);return;}
+    if(object.type==="bowling-rack"){bowlingRack(this,object);return;}
+    if(object.type==="bowling-bar"||object.id==="lounge-bartender"){bowlingBar(this);return;}
+    if(object.type==="arcade-station"){openArcade(this,object.game,object);return;}
+    if(object.type==="arcade-prizes"){arcadePrizes(this);return;}
+    if(object.type==="range-deposit"){depositChest(this);return;}
+    if(object.id==="range-master"){rangeMaster(this);return;}
     if(object.type==="city-bank"){this.clearKeys();this.servicesHUD.open(this.world.services.bank,"bank");return;}
     if(object.type==="service"){
       if(!buildingOpen(this.buildingHours,scene.id,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,scene.id,this.clock.minutes));return;}
@@ -553,7 +613,7 @@ export class VillageGame {
     const item=this.world.items[object.item];if(!item||!Number.isInteger(object.quantity)||object.quantity<=0)return;
     const qty=this.scene.dungeon?object.quantity:Math.min(object.quantity,this.inventory.capacityFor(object.item));
     if(!qty||!(this.scene.dungeon?collectDungeonLoot(this,object.item,qty):this.inventory.add(object.item,qty))){this.notify("No inventory space for "+item.name+".");return;}
-    object.quantity-=qty;object.collected=object.quantity===0;
+    object.quantity-=qty;object.collected=object.quantity===0;if(object.arrowRecovery)achievementEvent(this,"recovered",qty);
     this.notify("Collected "+item.name+" ×"+qty+(object.quantity?" · "+object.quantity+" left":""));this.audio.playEffect("pickup");
   }
   renderBossEncounter(scene,now){
@@ -568,20 +628,27 @@ export class VillageGame {
     this.frame=null;
     if(!this.active||!this.world) return;
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
-    const dt=Math.min(.05,elapsed);this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
-    this.desktopMouse.update();this.mobile.update(dt);this.audio.setListener(this.scene,this.player,true);
-    if(this.developer?.active||this.developer?.busy){if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);this.recorder.frame();if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    const dt=Math.min(.05,elapsed);
+    if(this.arcadeRun){tickPusherWorld(this,dt);this.clearKeys();this.player.moving=false;this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,this.clock.minutes),this.combat.time);this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    tickRail(this,Math.min(elapsed,.25));
+    this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
+    tickRange(this,now);this.desktopMouse.update();this.mobile.update(dt);this.audio.setListener(this.scene,this.player,true);
+    if(this.developer?.active||this.developer?.busy){this.player.sprinting=false;if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);this.recorder.frame();if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     if(!this.scene?.dungeon&&!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
-    if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
-    let scene=this.scene;const gateSequence=tickDeepGateSequence(this,now,dt);this.screen.classList.toggle("deep-gate-sequence",gateSequence);if(this.player.bossCinematic?.sceneId!==scene.id)delete this.player.bossCinematic;tickDeepBoss(this,now);this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
-    if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.gamepad.movement(this.mobile.movement(this.keys));this.tickLandscapeDoors(scene,moves,now);const approachingDoor=!this.player.testFlight&&!this.player.climb&&!this.player.jumpActive&&!this.dying&&now>=(this.doorReentryAt??0)&&now>=(this.doorAttemptAt??0)?walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves):null;if(approachingDoor){this.doorAttemptAt=now+450;this.interact(approachingDoor);}if(!this.doorTravel&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);scene=this.scene;const rescued=!this.doorTravel&&this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(now>=(this.doorReentryAt??0)){if(!this.doorTravel&&!approachingDoor){const door=walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves);if(door&&now>=(this.doorAttemptAt??0)){this.doorAttemptAt=now+450;this.interact(door);}else if(!door&&!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}}}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;tickDeepBoss(this,now);if(!this.player.bossCinematic){updateNpcs(scene,this.player,dt,canOccupy);this.combat.tick(dt,canOccupy);}if(!this.dying){tickDeepMine(this,now);if(!this.paused()&&scene===this.scene)walkDeepExit(this,oldX,oldY);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
-    else if(!this.doorTravel&&!gateSequence){this.clearKeys();this.player.moving=false;}
+    if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
+    let scene=this.scene;const gateSequence=tickDeepGateSequence(this,now,dt);this.screen.classList.toggle("deep-gate-sequence",gateSequence);this.enforceArcadeSheath();if(this.player.bossCinematic?.sceneId!==scene.id)delete this.player.bossCinematic;tickDeepBoss(this,now);this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
+    if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.rangeRun||this.player.railSeated?new Set():this.gamepad.movement(this.mobile.movement(this.keys));this.tickLandscapeDoors(scene,moves,now);const approachingDoor=!this.player.testFlight&&!this.player.climb&&!this.player.jumpActive&&!this.dying&&now>=(this.doorReentryAt??0)&&now>=(this.doorAttemptAt??0)?walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves):null;if(approachingDoor){this.doorAttemptAt=now+450;this.interact(approachingDoor);}const wasSprinting=this.player.sprinting;
+      if(!this.rangeRun&&!this.doorTravel&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);
+      else this.player.sprinting=false;
+      if(this.player.sprinting&&!wasSprinting){this.player.attackAnim=null;this.combat.stop();}
+      scene=this.scene;const rescued=!this.doorTravel&&this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(now>=(this.doorReentryAt??0)){if(!this.doorTravel&&!approachingDoor){const door=walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves);if(door&&now>=(this.doorAttemptAt??0)){this.doorAttemptAt=now+450;this.interact(door);}else if(!door&&!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}}}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;tickDeepBoss(this,now);if(!this.player.bossCinematic){updateNpcs(scene,this.player,dt,canOccupy);const hpBeforeCombat=this.player.stats.health,hitBeforeCombat=this.player.hitDisplay;this.combat.tick(dt,canOccupy);if(this.player.weaponSheathed&&!this.player.sprinting&&this.combat.hostile()&&(this.player.stats.health<hpBeforeCombat||this.player.hitDisplay!==hitBeforeCombat))this.unsheatheWeapon(true);}if(!this.dying){tickDeepMine(this,now);if(!this.paused()&&scene===this.scene)walkDeepExit(this,oldX,oldY);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
+    else {this.player.sprinting=false;if(!this.doorTravel&&!gateSequence){this.clearKeys();this.player.moving=false;}}
     
-    this.life.tick(now);
+    tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.enforceArcadeSheath();this.life.tick(now);
     this.showDamageFeedback(now,damage);
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
-    this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
+    this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&!isEdibleFood(this.world.items[selectedSupplyId])&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.audio.updateSoundscape(scene,this.player,{...weather,minutes:this.clock.minutes},this.combat.hostile()||!!this.player.bossCinematic,true);this.renderBossEncounter(scene,now);
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:this.clock.minutes},this.combat.time);this.recorder.frame();this.mapHUD.drawMinimap(now);
     // HUD and interaction hints need not run at the GPU frame rate. Simulation stays above this gate.
@@ -606,7 +673,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player),opening=nearbyOpening(scene,this.player),deepObject=nearbyDeepObject(this);
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
     const bed=bedNear(scene,this.player);
-    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
+    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(deepObject)this.prompt.textContent="E · "+deepObjectPrompt(deepObject);
     else if(opening){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):key+" · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");}
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
@@ -618,8 +685,9 @@ export class VillageGame {
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
     else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
-    else if(object?.monsterLoot&&!this.combat.target&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
+    else if(object?.monsterLoot&&(!this.combat.target||object.arrowRecovery)&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(milk)this.prompt.textContent="E · Milk cow";
+    else if(enemy&&this.player.equipment.item("sword")?.weaponClass==="bow")this.prompt.textContent="E · Hold to draw bow · Release to shoot";
     else if(enemy)this.prompt.textContent=this.combat.target?(this.combat.manual?"E · Attack "+enemy.def.name:"Fighting "+enemy.def.name+" · run to escape"):"E · "+(enemy.dummy?"Test attack":"Fight "+enemy.def.name+" (Lv "+enemy.level+")");
     else if(priorityFarmPlot(this)||priorityWateringCan(this))this.prompt.textContent=farm;
     else if(fire)this.prompt.textContent="E · Cook at fire";
@@ -632,8 +700,13 @@ export class VillageGame {
     else if(object?.type==="wardrobe")this.prompt.textContent="E · Open wardrobe";
     else if(object?.type==="dirt"){if(object.id==="slime-burrow-dirt"&&this.fisherQuest.stage<3)this.prompt.hidden=true;else this.prompt.textContent="Loose dirt";}
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
-    else if(object)this.prompt.textContent="E · "+(["exchange-counter","city-bank","service"].includes(object.type)?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?(this.player.paidMembership?"Browse collectibles":"Members only · Collectibles"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
+    else if(this.railRide&&scene.railCar){this.prompt.textContent=this.railRide.arrived?"E · Leave train":this.railRide.seated?"E · Stand":"E · Sit near a seat";}
+    else if(scene.railStation){this.prompt.hidden=false;this.prompt.textContent=this.player.y/scene.tileSize<2.2?"E · Leave station":"E · Train departures";}
+    else if(nearbyStation(this)){this.prompt.hidden=false;this.prompt.textContent="E · Enter train station";}
+    else if(object?.type==="arcade-station"){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=key+" · Play "+object.label;}
+    else if(object)this.prompt.textContent="E · "+(["exchange-counter","city-bank","service","range-deposit","arcade-station","arcade-prizes","bowling-cashier","bowling-rack","bowling-bar"].includes(object.type)?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?(this.player.paidMembership?"Browse collectibles":"Members only · Collectibles"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="Equip a hatchet";
+    const textile=nearbyTextileWorkshop(this);if(textile&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · Use "+(textile.kind==="spinning_wheel"?"Spinning Wheel":"Tannery");}
     if(farmService&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+(farmService.kind==="seedmaker"?"Use Seed Maker":"Manage livestock");}
     if(buildPrompt&&!shieldRock&&!lodestone&&!portal&&!bed&&!wardrobeNear(this)){this.prompt.hidden=false;this.prompt.textContent=buildPrompt;}
     const hammerHint=hammerPrompt(this);if(hammerHint&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+hammerHint;}
@@ -641,7 +714,9 @@ export class VillageGame {
     updateConstructionPanel(document.getElementById("rpg-construction-remaining"),nearbyConstructionReadout(this));
     const preview=this.player.furniturePreview,notice=document.getElementById("rpg-furniture-hint");if(notice){notice.hidden=!preview;const l=this.gamepad.active?this.gamepad.labels():null,msg=preview?(preview.valid?"Place ":"Blocked: ")+preview.name+" · "+(l?l.lt+"/"+l.x:keyLabel(this.controls.keys.use)+"/"+keyLabel(this.controls.keys.tool))+" place / rotate":"";if(notice.textContent!==msg)notice.textContent=msg;}
     const escapeLadder=this.player.climb||climbNearby(this);if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent=this.player.climb?"Climbing · Move up / down":"Walk toward ladder to climb";}
-    const interactKey=this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Tap":"Left click";
+    if(!escapeLadder&&!isWeaponSheathed(this.player)&&this.player.equipment.item("sword")?.weaponClass==="bow"&&(this.combat.draw||this.prompt.hidden)){this.prompt.hidden=false;this.prompt.textContent="E · Hold to draw bow · Release to shoot";}
+    if(this.hallBowling?.holding){this.prompt.hidden=false;this.prompt.textContent="E · Bowl at foul line";}
+    const interactKey=this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Hold":"Left click";
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal)&&!escapeLadder);
     if(this.prompt.textContent.startsWith("E · "))this.prompt.textContent=interactKey+this.prompt.textContent.slice(1);
     updateActionIndicator(document.getElementById("mobile-interact"),action,interactKey);

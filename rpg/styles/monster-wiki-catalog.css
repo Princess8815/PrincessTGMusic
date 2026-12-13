@@ -1,0 +1,79 @@
+.rpg-monster-wiki {
+  color: #eef7ee;
+  min-width: 0;
+}
+.rpg-monster-wiki button, .rpg-monster-wiki input {
+  min-height: 2.75rem;
+  max-width: 100%;
+  font: inherit;
+}
+.rpg-monster-wiki button:focus-visible, .rpg-monster-wiki input:focus-visible,
+.rpg-monster-wiki .monster-wiki-detail:focus-visible {
+  outline: 2px solid #92edb6;
+  outline-offset: -2px;
+}
+.rpg-monster-wiki button {
+  color: inherit;
+  border: 1px solid #456957;
+  border-radius: .45rem;
+  background: #203a30;
+  cursor: pointer;
+}
+.rpg-monster-wiki button:hover { background: #2b4d3d; }
+.monster-wiki-toolbar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  margin-bottom: .8rem;
+}
+.monster-wiki-tabs, .monster-wiki-links, .monster-wiki-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.monster-wiki-tabs button, .monster-wiki-link, .monster-wiki-edit { padding: .35rem .75rem; }
+.monster-wiki-tabs button[aria-pressed="true"], .monster-wiki-entry[aria-current="page"] {
+  color: #e9ffe9;
+  border-color: #92edb6;
+  background: #2d5643;
+}
+.monster-wiki-search { display: grid; gap: .25rem; flex: 1 1 15rem; font-size: .875rem; }
+.monster-wiki-search input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .45rem .65rem;
+  color: #f5fff5;
+  background: #142720;
+  border: 1px solid #557866;
+  border-radius: .4rem;
+}
+.monster-wiki-search input::placeholder { color: #b3c8bb; }
+.monster-wiki-layout { display: grid; grid-template-columns: minmax(10.5rem, 27%) minmax(0, 1fr); gap: .75rem; }
+.monster-wiki-sidebar, .monster-wiki-detail {
+  min-width: 0;
+  border: 1px solid #456957;
+  border-radius: .5rem;
+  background: #172c24;
+}
+.monster-wiki-count { margin: 0; padding: .5rem .65rem; color: #c7e4d3; font-size: .85rem; }
+.monster-wiki-list { display: grid; gap: .25rem; list-style: none; padding: 0 .35rem .35rem; margin: 0; max-height: 48vh; overflow: auto; }
+.monster-wiki-entry { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .3rem; text-align: start; padding: .4rem .55rem; overflow-wrap: anywhere; }
+.monster-wiki-entry small { color: #ccebd8; white-space: nowrap; }
+.monster-wiki-detail { min-height: 12rem; max-height: min(53vh, 31rem); overflow: auto; padding: .75rem; overflow-wrap: anywhere; }
+.monster-wiki-detail p { margin: .45rem 0 .7rem; }
+.monster-wiki-title { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
+.monster-wiki-detail h3 { margin: 0; color: #edffe8; font-size: 1.26rem; }
+.monster-wiki-detail h4 { margin: .85rem 0 .4rem; color: #d5f7df; font-size: 1rem; }
+.monster-wiki-note, .monster-wiki-subtitle { color: #ceded2; font-size: .88rem; }
+.monster-wiki-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr)); gap: .3rem; margin: .4rem 0; }
+.monster-wiki-stats div { padding: .45rem; border-radius: .35rem; background: #233d31; }
+.monster-wiki-stats dt { font-size: .78rem; color: #d2e8da; }
+.monster-wiki-stats dd { margin: .15rem 0 0; font-weight: 700; }
+.monster-wiki-drops { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.monster-wiki-drops caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.monster-wiki-drops th, .monster-wiki-drops td { padding: .4rem .3rem; text-align: start; vertical-align: top; border-bottom: 1px solid #375546; }
+.monster-wiki-drops thead { color: #c8ead6; background: #233d31; }
+.monster-wiki-drops tbody th { font-weight: 600; }
+@media (max-width: 670px) {
+  .monster-wiki-layout { grid-template-columns: minmax(0, 1fr); }
+  .monster-wiki-list { max-height: 24vh; }
+  .monster-wiki-detail { max-height: none; min-height: 0; }
+  .monster-wiki-toolbar { align-items: flex-start; gap: .45rem; }
+}

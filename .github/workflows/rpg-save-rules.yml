@@ -6,12 +6,14 @@ on:
       - rpg/**
       - tests/rpg-farm-save.test.mjs
       - tests/rpg-save-rules.test.mjs
+      - tests/membership-firestore.rules.mjs
       - .github/workflows/rpg-save-rules.yml
   pull_request:
     paths:
       - security/firestore.rules
       - rpg/**
       - tests/rpg-save-rules.test.mjs
+      - tests/membership-firestore.rules.mjs
       - .github/workflows/rpg-save-rules.yml
   workflow_dispatch:
 jobs:
@@ -28,4 +30,4 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm install --no-save --package-lock=false firebase@11 @firebase/rules-unit-testing@4 firebase-tools@14
-      - run: npx firebase emulators:exec --only firestore --project demo-axolotl-rpg 'node --test tests/rpg-save-rules.test.mjs'
+      - run: npx firebase emulators:exec --only firestore --project demo-axolotl-rpg 'GCLOUD_PROJECT=demo-axolotl-rpg node --test --test-concurrency=1 tests/rpg-save-rules.test.mjs tests/membership-firestore.rules.mjs'

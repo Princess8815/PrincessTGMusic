@@ -1,6 +1,8 @@
 // Render-only enclosed rooms. Door placement is derived from the existing
 // boundary portal tiles; no movement, portal or save data is modified.
 const palettes={
+ arcade:[0x353d65,0x5a98b5,0x242b48,0xc38a63,0x3b4565],
+ lounge:[0x66534e,0xc59e69,0x493c3c,0x9a683e,0x72564b],
  forge:[0x4d4946,0x6d5f51,0x393735,0x594c41,0x4e4a43],
  blacksmith:[0x65594f,0x8e7258,0x52483f,0x725139,0x50423a],
  shop:[0xbfa479,0x785234,0xc7ad84,0x885a37,0x775234],
@@ -19,6 +21,7 @@ const palettes={
 };
 export const CEILING_HEIGHT=2.75;
 export function enclosedBuilding(w){
+ if(w?.arcadeBar)return true;
  if(!w?.tiles?.length||w.id==="outside"||w.id==="expedition"||w.dungeon||w.mine||w.hedgeMaze||w.balconyView||w.estateRoom==="balcony")return false;
  if(w.devRoom||w.id==="house"||w.id?.startsWith("estate-"))return true;
  return (w.portals??[]).some(p=>p.target==="outside"&&boundaryDoor(w,p))||w.tiles.some(row=>row.includes("#"))&&w.tiles.some(row=>row.includes("D"));
@@ -30,7 +33,7 @@ export function boundaryDoor(w,p){
  return side<0?null:{x:x+.5,z:z+.5,side};
 }
 export function roomPalette(w,kind){return palettes[kind]??palettes[w.id==="townhall"?"townhall":w.id==="house"||w.id?.startsWith("estate-")?"home":"generic"];}
-export function interiorBase(w,ground){return w.roomTerrain?(w.elevation??0)*.16:ground((w.width??w.tiles[0].length)/2,(w.height??w.tiles.length)/2);}
+export function interiorBase(w,ground){if(w.arcade)return 0;return w.roomTerrain?(w.elevation??0)*.16:ground((w.width??w.tiles[0].length)/2,(w.height??w.tiles.length)/2);}
 export function interiorWall(add,w,kind,x,z,y,mode){
  const [wall,trim]=roomPalette(w,kind),h=mode==="top"?1.4:CEILING_HEIGHT;
  // Stack mutually exclusive vertical bands instead of putting overlapping
@@ -68,12 +71,13 @@ export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.est
   const angle=-q.side*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle);
   // Local +Z points into the room, so -Z is the outside edge of the
   // doorway tile. Leave its walkable interior and interaction point clear.
-  const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y,q.z-x*sn+z*cs,s,h,d,angle);
+  const doorOffset=w.arcade?ground(q.x,q.z)-base:0;
+  const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y+doorOffset,q.z-x*sn+z*cs,s,h,d,angle);
   const open=openPortal(p);
   for(const s of [-1,1])at(trim,s*.43,.84,-.36,.14,1.68,.25);
   at(trim,0,1.70,-.36,1,.16,.25);
   at(trim,0,.025,-.35,.93,.05,.27);
-  if(hingedDoor){hingedDoor(p,{x:q.x-.35*cs-.35*sn,y:base+.085,z:q.z+.35*sn-.35*cs,yaw:angle,h:1.49,width:.70,color:door,metal:!!p.metal});}
+  if(hingedDoor){hingedDoor(p,{x:q.x-.35*cs-.35*sn,y:base+doorOffset+.085,z:q.z+.35*sn-.35*cs,yaw:angle,h:1.49,width:.70,color:door,metal:!!p.metal});}
   else if(!open){
    at(0x40362d,0,.83,-.43,.75,1.56,.12);
    at(door,0,.83,-.35,.70,1.49,.08);
@@ -81,12 +85,12 @@ export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.est
    for(const y of [.29,1.37])at(beam,0,y,-.29,.69,.085,.035);
    for(const y of [.38,1.22])at(0x43464a,-.29,y,-.26,.17,.07,.035);
    at(0xb49a62,.23,.84,-.25,.075,.13,.045);
-   add("ball",0xe2c27b,q.x+.23*cs-.20*sn,base+.84,q.z-.23*sn-.20*cs,.085,.085,.085);
+   add("ball",0xe2c27b,q.x+.23*cs-.20*sn,base+doorOffset+.84,q.z-.23*sn-.20*cs,.085,.085,.085);
   }
   if(mode!=="top"){
    // Close the gap above every doorway to meet the ceiling. For an estate
    // portal the opening below stays unobstructed for automatic transfers.
-   at(wall,0,(1.78+CEILING_HEIGHT)/2,0,1,CEILING_HEIGHT-1.78,1);
+   at(wall,0,(1.78+CEILING_HEIGHT-doorOffset)/2,0,1,CEILING_HEIGHT-1.78-doorOffset,1);
   }
  }
  return true;

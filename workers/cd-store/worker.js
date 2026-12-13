@@ -23,7 +23,7 @@ import {publicError,errorCode} from "../../script/site-errors.js";
 import {ownerTools} from "./owner-tools.js";
 import {ownerVerification,ownerVerificationOrigin} from "./owner-verification.mjs";
 import {sendMemberVerification,verificationPreviewOrigin} from "./member-verification.mjs";
-import {digitalEndpoint,digitalWebhook,digitalIntentWebhook} from "./digital-packs.mjs";
+import {digitalEndpoint,digitalWebhook,digitalIntentWebhook,digitalRecurringInvoiceWebhook,digitalRecurringRefundWebhook} from "./digital-packs.mjs";
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const str=(v,max,required=true)=>{if(typeof v!=="string"||v.length>max||required&&!v.trim())fail("Please complete the shipping address.");return v.trim();};
 const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
@@ -91,11 +91,12 @@ function configured(env){
  if(shippingEnabled(env))shippingSettings(env);else if(mode==="live"||!zones(env).length)fail("Live carrier shipping must be configured.",503);
  if(mode==="live"&&(env.LIVE_READY!=="yes"||(env.ALLOWED_ORIGINS||"").includes("github.io")||!rewardProject(env)||!env.FIREBASE_REWARD_SERVICE_ACCOUNT))fail("Live checkout has not been enabled.",503);
 }
-async function stripe(env,path,params,key){
- const headers={Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Stripe-Version":"2025-03-31.basil"};
+async function stripe(env,path,params,key,method){
+ const version=/^(checkout\/sessions|subscriptions|invoices|invoice_payments)([/?]|$)/.test(path)?"2026-11-18.endive":"2025-03-31.basil";
+ const headers={Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Stripe-Version":version};
  if(params)headers["Content-Type"]="application/x-www-form-urlencoded";
  if(key)headers["Idempotency-Key"]=key;
- const res=await fetch("https://api.stripe.com/v1/"+path,{method:params?"POST":"GET",headers,body:params?new URLSearchParams(params):undefined});
+ const res=await fetch("https://api.stripe.com/v1/"+path,{method:method??(params?"POST":"GET"),headers,body:params?new URLSearchParams(params):undefined});
  const data=await res.json();
  if(!res.ok){console.warn("Stripe request failed",path.split("/")[0],data.error?.code||res.status);fail("Payment or tax service unavailable. Please retry or contact the store.",502);}
  return data;
@@ -230,8 +231,14 @@ async function claimReward(env,b){
 async function webhook(req,env,ctx){
  const event=await verifyWebhook(req,env);
  if(event.livemode!==(env.STORE_MODE==="live"))fail("Wrong Stripe environment.");
- const digitalStripe=(path,params,key)=>stripe(env,path,params,key);
+ const digitalStripe=(path,params,key,method)=>stripe(env,path,params,key,method);
  if(event.type==="checkout.session.completed"||event.type==="checkout.session.async_payment_succeeded"){if(event.data.object.metadata?.digital_order_id)await digitalWebhook(env,digitalStripe,event.data.object.id);return {received:true};}
+ if(event.type==="invoice.paid"||event.type==="invoice.payment_succeeded"){
+  const invoice=event.data.object,details=invoice.parent?.subscription_details;
+  if(details?.metadata?.ptg_membership==="calendar_v1"||invoice.subscription||details?.subscription)
+   await digitalRecurringInvoiceWebhook(env,digitalStripe,invoice.id);
+  return {received:true};
+ }
  if(event.type==="payment_intent.succeeded"){
   const intent=await stripe(env,"payment_intents/"+event.data.object.id);
   if(intent.metadata?.digital_order_id){await digitalIntentWebhook(env,digitalStripe,intent);return {received:true};}
@@ -243,6 +250,10 @@ async function webhook(req,env,ctx){
   const intent=await intentFromRefundEvent(env,stripe,event);
   if(intent){
    const pi=await stripe(env,"payment_intents/"+intent);if(pi.metadata?.digital_order_id){await digitalIntentWebhook(env,digitalStripe,pi);return {received:true};}
+   if(!uuid(pi.metadata?.store_order_id)){
+    const result=await digitalRecurringRefundWebhook(env,digitalStripe,intent);
+    if(result&&result.status!=="ignored")return {received:true};
+   }
    if(event.type==="charge.dispute.created")return {received:true};
    const summary=await syncRefunds(env,stripe,intent);
    if(summary?.status==="paid"){
@@ -324,7 +335,7 @@ export default {
    if(url.pathname==="/inventory-admin"){if(!await verifiedShippingStaff(env,b.idToken))fail("Administrator access required.",403);if(b.action==="save")await saveInventory(env,b.inventory);else if(b.action==="stage")await orderStage(env,b);else if(b.action!=="list")fail("Unknown inventory action.");return json({mode:env.STORE_MODE,inventory:await inventoryList(env),orders:await fulfillmentOrders(env),products:(await catalog(env,true)).products});}
    if(url.pathname==="/catalog-admin"){if(!await verifiedShippingStaff(env,b.idToken))fail("Administrator access required.",403);return json(await saveCatalog(env,b));}
    if(localDigitalAdmin&&!["catalog","list","save","order"].includes(b.action))fail("Local live access is restricted to catalog viewing and owner administration.",403);
-   if(url.pathname==="/digital-packs")return json(await digitalEndpoint(env,b,(path,params,key)=>stripe(env,path,params,key),origin));
+   if(url.pathname==="/digital-packs")return json(await digitalEndpoint(env,b,(path,params,key,method)=>stripe(env,path,params,key,method),origin));
    if(url.pathname==="/checkout")return json(await startOrder(env,b));
    if(url.pathname==="/status")return json(await status(env,b,ctx));
    if(url.pathname==="/cancel")return json(await cancel(env,b));

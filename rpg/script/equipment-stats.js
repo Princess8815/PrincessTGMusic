@@ -7,7 +7,7 @@ export const COMBAT_GROUPS=[
 ];
 export const COMBAT_KEYS=COMBAT_GROUPS.flatMap(([,keys])=>keys);
 export const STAT_SHORT={stabAttack:"Stab",slashAttack:"Slash",crushAttack:"Crush",magicAttack:"Magic",rangedAttack:"Ranged",stabDefense:"Stab",slashDefense:"Slash",crushDefense:"Crush",magicDefense:"Magic",rangedDefense:"Ranged",strengthBonus:"Melee strength",rangedStrength:"Ranged strength",magicDamage:"Magic damage",prayer:"Prayer"};
-export function formatStat(key,value){if(COMBAT_KEYS.includes(key))return (value>=0?"+":"")+value+(key==="magicDamage"?"%":"");return String(value)+(key==="attackSpeed"?" ticks ("+(Math.round(value*600)/1000)+" s)":key==="radius"?" tiles":"");}
+export function formatStat(key,value){if(COMBAT_KEYS.includes(key))return (value>=0?"+":"")+value+(key==="magicDamage"?"%":"");return String(value)+(key==="attackSpeed"?" ticks ("+(Math.round(value*600)/1000)+" s)":["radius","bowRange"].includes(key)?" tiles":"");}
 export function combatTotals(equipment){
  const totals=Object.fromEntries(COMBAT_KEYS.map(k=>[k,0]));
  for(const slot of ["sword","head","chest","legs","boots","gloves","offhand","ammo"]){
@@ -18,10 +18,10 @@ export function combatTotals(equipment){
 }
 export function statSections(item){
  const keys=statKeys(item),sections=[];
- for(const [name,group] of COMBAT_GROUPS){const fields=group.filter(k=>keys.includes(k));if(fields.length)sections.push({name,fields:fields.map(k=>[k,STAT_SHORT[k],item[k]??0])});}
- if(item?.heal>0||item?.restoreStamina>0)sections.push({name:"Food",fields:[...(item.heal>0?[["heal","Health restored",item.heal]]:[]),...(item.restoreStamina>0?[["restoreStamina","Stamina restored",item.restoreStamina]]:[])]});
+ for(const [name,group] of COMBAT_GROUPS){const fields=group.filter(k=>keys.includes(k));if(fields.length)sections.push({name,fields:fields.map(k=>[k,item.weaponClass==="bow"&&k==="rangedAttack"?"Bow accuracy":item.weaponClass==="bow"&&k==="rangedStrength"?"Bow power":item.category==="Ammo"&&k==="rangedStrength"?"Arrow damage":STAT_SHORT[k],item[k]??0])});}
+ if(item?.heal>0||item?.restoreStamina>0)sections.push({name:"Food",fields:[...(item.heal>0?[["heal",item.healOverTime?"HP per second":item.bites?"HP per bite":"Health restored",item.heal]]:[]),...(item.healOverTime?[["duration","Duration (seconds)",item.healOverTime]]:[]),...(item.bites?[["bites","Bites remaining",item.bites]]:[]),...(item.restoreStamina>0?[["restoreStamina","Stamina restored",item.restoreStamina]]:[])]});
  if(item?.growingInfo){const d=item.growingInfo;sections.push({name:"Growing information",fields:[["growth","Growth time",seedGrowthText(item)],["farmingLevel","Farming level",d.level],["seasons","Seasons",d.seasons.join(", ")]]});}
- const other=keys.filter(k=>!COMBAT_KEYS.includes(k));if(other.length)sections.push({name:"Properties",fields:other.map(k=>[k,STAT_LABELS[k],item[k]??0])});
+ const other=keys.filter(k=>!COMBAT_KEYS.includes(k));if(other.length)sections.push({name:"Properties",fields:other.map(k=>[k,item.weaponClass==="bow"&&k==="attackSpeed"?"Draw speed":STAT_LABELS[k],item[k]??0])});
  return sections;
 }
 export function appendStatSection(parent,name,fields){

@@ -1,3 +1,6 @@
+import {isArcadeDividerWall,arcadePrizeCounter} from "./arcade-divider-layout.js";
+import {railCatalogue,railAt,applyRailEdit} from "./railway.js";
+import {hallObjects} from "./bowling-hall.js";
 import {roomCatalogue,roomAssetAt,applyRoomTemplate,applyRoomEntrance,linkRoomEntrance,validateRoom} from "./dev-rooms.js";
 import {roomStampPlan,applyRoomStamp} from "./custom-mines.js";
 import {spawnSettings} from "./enemy-placement.js";
@@ -27,6 +30,7 @@ const buildingId=b=>b.assetId??"building:"+ (b.id??[b.type,b.x,b.y].join(":"));
 const objectId=o=>o.assetId??"object:"+ (o.id??[o.type,o.x,o.y].join(":"));
 const portalId=p=>p.assetId??"portal:"+p.target+":"+p.x+":"+p.y;
 export const BUILDING_PRESETS=[
+ {id:"archery-range",name:"Starlight Village Arcade",width:8,height:6,type:"archery-range"},
  {id:"cottage",name:"Cottage",width:3,height:3,type:"cottage"},
  {id:"small-house",name:"Small house",width:3,height:2,type:"farmhouse"},
  {id:"barn",name:"Barn",width:5,height:4,type:"barn"},
@@ -66,6 +70,17 @@ export function prepareWorldAssets(w){
  for(let y=0;y<w.tiles.length;y++)for(let x=0;x<w.tiles[y].length;x++){
   if(w.tiles[y][x]!=="H")continue;
   if(!w.buildings.some(b=>inside(x,y,footprint(b))))w.buildings.push({id:"legacy-cottage-"+x+"-"+y,type:"legacy-cottage",x,y,width:1,height:1});
+ }
+ // Seed a permanent range near the village spawn, before replaying developer edits.
+ if(!w.buildings.some(b=>b.type==="archery-range")){
+  const base=w.spawn??{x:35,y:35};let placed=false;
+  for(let d=3;d<=30&&!placed;d++)for(let dy=-d;dy<=d&&!placed;dy++)for(let dx=-d;dx<=d&&!placed;dx++){
+   if(Math.max(Math.abs(dx),Math.abs(dy))!==d)continue;
+   const x=Math.floor(base.x)+dx,y=Math.floor(base.y)+dy;
+   const preset={kind:"building",id:"archery-range",w:8,h:6,rotation:0};
+   if(placementCheck(w,preset,x,y))continue;
+   placed=applyLocalAsset(w,{kind:"building",id:"archery-range",action:"place",uid:"village-range",x,y,rotation:0});
+  }
  }
  w.assetTerrainBuildings=w.buildings.map(b=>({x:b.x,y:b.y,width:b.width??1,height:b.height??1}));
  for(const b of w.buildings){
@@ -117,6 +132,7 @@ export function objectEditorAsset(o){
  return {kind:"object",source:objectId(o),name:o.name??o.label??o.type,npcName:o.type==="npc"?o.name:undefined,id:o.type,text:o.type==="sign"?o.text:undefined,x,y,w,h,rotation:quarterTurn(o.rotation),centeredObject:wide,outline:wide,modelW:wide?b.w:undefined,modelH:wide?b.d:undefined,outlineHeight:academy?2.9:1.45,entries:academy?[{x:Math.floor(o.x)+[0,-Math.ceil(b.w/2),0,Math.ceil(b.w/2)][quarterTurn(o.rotation)],y:Math.floor(o.y)+[Math.ceil(b.d/2),0,-Math.ceil(b.d/2),0][quarterTurn(o.rotation)]}]:[]};
 }
 export function assetAt(w,x,y){
+ const rail=railAt(w,x,y);if(rail)return rail;
  const customRoom=roomAssetAt(w,x,y);if(customRoom)return customRoom;
  if(w.customMineFloor){const special=undergroundAssetAt(w,x,y,false);if(special)return special;const tree=w.originalMineTrees?.get(key(x,y));if(tree)return {kind:"tree",id:tree.type,name:tree.name,source:key(x,y),x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};}const mine=surfaceMineAt(w,x,y);if(mine)return mine;
  const decor=landscapeAt(w,x,y);if(decor)return {...landscapeDef(decor.id),x,y,source:decor.key,rotation:decor.rotation,memberOnly:decor.memberOnly};
@@ -144,6 +160,7 @@ export function assetCatalogue(w,root=w){
   {name:"Rocks & ores",items:entries(w.rockTypes,"rock")},
   {name:"Trees",items:entries(w.treeTypes,"tree")},
   {name:"Paths",items:PATH_PRESETS.map(p=>({kind:"path",id:p.id,name:p.name,w:1,h:1,rotation:0,entries:[]}))},
+  ...(w.id==="outside"?[railCatalogue()]:[]),
   ...LANDSCAPE_CATALOGUE,
   {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
   {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",npcName:"Villager",w:1,h:1,entries:[]},...MINE_PROPS.map(([id,name])=>({kind:"object",id,name,w:1,h:1,rotation:0,entries:[]}))]},
@@ -208,6 +225,7 @@ function cavePlacement(w,a,x,y,origin){
  return "";
 }
 export function placementCheck(w,asset,x,y,origin=null){
+ if(asset?.kind==="railway")return w.id==="outside"&&finite(x)&&finite(y)&&w.areaAt?.(x,y)?"":"Railways require a valid outdoor tile";
  if(asset?.kind==="room-stamp")return w.customMineFloor?roomStampPlan(w,asset,x,y).reason??"":"Stamp rooms inside a custom mine";
  if(asset?.kind==="room-entry"){if(w.devRoom)return "Design room interiors in the grid editor";if(asset.source){const old=w.portals.find(p=>p.assetId===asset.source&&p.devRoomEntry);if(old&&old.x===x+(asset.dungeon?0:1)&&old.y===y+(asset.dungeon?0:3))return "";}return placementCheck(w,{...asset,kind:asset.dungeon?"object":"building",x:asset.x??0,y:asset.y??0,w:asset.dungeon?1:3,h:asset.dungeon?1:3,entries:[],rotation:0},x,y,origin);}
  if(w.customMineFloor)return cavePlacement(w,asset,x,y,origin);
@@ -222,14 +240,9 @@ export function placementCheck(w,asset,x,y,origin=null){
  const f={x,y,w:asset.w??1,h:asset.h??1},src=asset.source,excavation=asset.id==="custom-excavation",barrier=asset.kind==="landscape"&&!!family(asset.id);
  if(excavation&&!dimensions(f.w,f.h))return "Choose dimensions from 3 to 12 tiles";
  if(asset.kind==="landscape"&&!landscapeAllowed(w,asset.id,x,y,src))return opening(asset.id)?(asset.id.endsWith("-gate")?"Place on an existing fence":"Place on an existing wall"):"Asset already here";
- if(asset.kind==="path"){
-  const a=w.areaAt(x,y),t=w.streamGroundTile?.(x,y);
-  if(surfaceMineAt(w,x,y))return "Mine opening is not a surface path";
-  if(estateArea(a.x,a.y)||w.farmTerrain?.has(key(x,y))||w.combatTerrain?.has(key(x,y))||["W","B","|","!","?","#"].includes(t)||w.waterModel?.sample(x+.5,y+.5)?.edge>=0)return "Protected or wet ground";
-  // Do not inspect foreground occupancy: buildings, NPCs, resources,
-  // walls, fences and their entrances can all sit above a path.
-  return "";
- }
+ // Developer paths are an independent decorative layer on any valid world tile.
+ if(asset.kind==="path")return "";
+
  const ownBuilding=asset.kind==="building"&&src?w.buildings.find(b=>buildingId(b)===src):null;
  const ownPortal=asset.kind==="portal"&&src?w.portals.find(p=>portalId(p)===src):null;
  const ownedDoors=new Set(ownBuilding?links(w,ownBuilding):ownPortal?[ownPortal]:[]);
@@ -311,6 +324,7 @@ function applyCaveAsset(root,e){
  return applyLocalAsset(f,e);
 }
 export function applyAssetEdit(w,e){
+ if(e?.kind==="railway")return applyRailEdit(w,e);
  if(e?.kind==="room-template"&&e.action==="place")return applyRoomTemplate(w,e);
  if(e?.kind==="room-entry"||e?.kind==="room-link"||e?.kind==="room-stamp"){if(typeof e.uid!=="string"||e.uid.length>100)return false;const scene=e.mapId&&e.mapId!=="outside"?w.interiors[e.mapId]:w;if(!scene)return false;if(e.kind==="room-entry")return applyRoomEntrance(w,scene,e,placementCheck);if(e.kind==="room-link")return linkRoomEntrance(w,scene,e);const room=w.roomTemplates?.get(e.id);return !!room&&!validateRoom(room,w.monsters)&&e.action==="place"&&scene.customMineFloor&&applyRoomStamp(w,scene,e,room);}
 
@@ -371,6 +385,16 @@ function applyLocalAsset(w,e){
  }else if(kind==="building"){
   const b=BUILDING_PRESETS.find(b=>b.id===id);if(!b)return false;
   const size=rotatedSize(b.width,b.height,rotation);w.buildings.push({assetId:"building:"+e.uid,id:"asset-"+e.uid,type:b.type,label:b.name,x,y,width:size.w,height:size.h,rotation});
+  if(id==="archery-range"){
+   const target="archery-range-"+e.uid,door=rotateTile(Math.floor(b.width/2),b.height,b.width,b.height,rotation),px=x+door.x,py=y+door.y;
+   const width=34,height=54,tiles=Array.from({length:height},(_,j)=>Array.from({length:width},(_,i)=>(j===0&&i===29||i===width-1&&j===24)?"D":i===0||i===width-1||j===0||j===height-1||i===10&&j<10||isArcadeDividerWall(i,j)?"#":".").join(""));
+   // Moonlight faces into the room from the north wall; its roof begins at z=1.
+   const stations=[["skee","Skee Ball",13,3],["hoops","Basketball",16,3],["pacolotl","Pacolotl",19,2],["lights","Light Chase",22,2],["wheel","Ticket Wheel",13,9],["pusher","Coin Pusher",16,9],["breakout","Coral Breaker",19,6],["whack","Clam Pop",22,6],["moonlight-claw","Moonlight Claw Machine",26,1.05],["hockey","Air Hockey",13,13],["foos","Foosball",25,15]];
+   w.interiors[target]={id:target,name:"Starlight Village Arcade",arcade:true,width,height,tileSize:w.tileSize,items:w.items,tiles,spawn:{x:29,y:2},portals:[{x:29,y:0,target:"outside",label:"Leave Arcade"},{x:33,y:24,target:target+"-bar",label:"Enter Starlight Lounge"}],objects:[{id:"range-master",type:"npc",name:"Range Master",x:5,y:10,homeX:5,homeY:10,skin:"#8fc8bf",gills:"#e4a870",facing:"down"},{id:"range-deposit",type:"range-deposit",label:"Bank Deposit Chest",x:1,y:18},arcadePrizeCounter(),...stations.map(([game,label,x,y])=>({id:"arcade-"+game,type:"arcade-station",game,label,x,y})),...hallObjects(),{id:"light-chase-visitor",type:"npc",npcMotion:"scripted",name:"Twinkle",x:25,y:5,homeX:25,homeY:5,skin:"#f6d18a",gills:"#82d5e7",facing:"left"},{id:"pusher-visitor",type:"npc",npcMotion:"scripted",name:"Minty",x:17.6,y:8.6,homeX:17.6,homeY:8.6,skin:"#b4e2d2",gills:"#ec91b6",facing:"left"},{id:"pusher-visitor-2",type:"npc",npcMotion:"scripted",name:"Sunny",x:15.0,y:9.7,homeX:15.0,homeY:9.7,skin:"#f4d38c",gills:"#ed986e",facing:"up"},{id:"pusher-visitor-3",type:"npc",npcMotion:"scripted",name:"Berri",x:19.0,y:9.7,homeX:19.0,homeY:9.7,skin:"#e9a7d2",gills:"#af7cc9",facing:"up"}],buildings:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},regions:[{name:"Starlight Village Arcade",startY:0,endY:height}]};
+   const barId=target+"-bar",bw=20,bh=15;
+   w.interiors[barId]={id:barId,name:"Starlight Lounge",arcadeBar:true,width:bw,height:bh,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:bh},(_,j)=>Array.from({length:bw},(_,i)=>i===0&&j===7?"D":i===0||i===bw-1||j===0||j===bh-1?"#":".").join("")),spawn:{x:1,y:7},portals:[{x:0,y:7,target,label:"Return to Bowling Lobby"}],objects:[{id:"lounge-bar",type:"bowling-bar",x:9,y:3,label:"Lounge Bar"},{id:"lounge-bartender",type:"npc",name:"Fizz",x:9,y:1.8,homeX:9,homeY:1.8,skin:"#a2d8c9",gills:"#6499ba",facing:"down"},{id:"lounge-pool",type:"arcade-station",game:"pool",label:"Pool",x:13,y:9},{id:"lounge-darts",type:"arcade-station",game:"darts",label:"Darts",x:17,y:3},...[[4,4],[4,10],[9,11]].map(([x,y],i)=>({id:"lounge-table-"+i,type:"bowling-seat",x,y,label:"Lounge Table"}))],buildings:[],trees:new Map(),treeByTile:{},rocks:new Map(),rockByTile:{},regions:[{name:"Starlight Lounge",startY:0,endY:bh}]};
+   w.portals.push({x:px,y:py,target,label:"Enter Starlight Village Arcade",devBuilding:"building:"+e.uid});w.returnPoints[target]={x:px,y:py};
+  }
  }else if(kind==="mine"){
   const m=MINE_PRESETS.find(m=>m.id===id);if(!m)return false;
   if(m.shaft){

@@ -1,13 +1,45 @@
+import {moonlightArtIcon} from "./moonlight-claw-catalog.js";
 import {cropItemIcon} from "./crop-item-icons.js";
 import {ItemTooltip,statSections,appendStatSection} from "./equipment-stats.js";
 import {seedDescription} from "./seed-info.js";
 import {ItemContextMenu,bindTouchContext} from "./item-context-menu.js";
 import {stackLimit} from "./item-stacking.js";
+import {isEdibleFood} from "./food.js";
 import {HOTBAR_SLOTS,INVENTORY_MAX,INVENTORY_PAGE,inventoryPrice} from "./inventory-capacity.js";
 export {HOTBAR_SLOTS};
 export const EXTRA_ROWS=9;
 export const SLOT_COUNT=INVENTORY_MAX;
 export const STARTING_SLOTS=HOTBAR_SLOTS;
+// Rotate complete unlocked rows, including empty positions. The actual first
+// ten slots remain the hotbar, so existing saves and all item users agree.
+export function rotateHotbarRows(slots,unlockedSlots){
+ if(!Number.isInteger(unlockedSlots)||unlockedSlots<2*HOTBAR_SLOTS||unlockedSlots>slots.length||unlockedSlots%HOTBAR_SLOTS!==0)return false;
+ const first=slots.slice(0,HOTBAR_SLOTS);
+ for(let i=0;i<unlockedSlots-HOTBAR_SLOTS;i++)slots[i]=slots[i+HOTBAR_SLOTS];
+ for(let i=0;i<HOTBAR_SLOTS;i++)slots[unlockedSlots-HOTBAR_SLOTS+i]=first[i];
+ return true;
+}
+// Explicit sorting never runs as a side effect of a transfer.
+export function inventoryType(id,item){
+ if(item.equipmentSlot?.startsWith("fishing_")||item.fishingMethod||item.toolType==="fishing_rod")return "Fishing";
+ if(item.category==="Weapon"||item.toolType==="sword")return "Weapons";
+ if(item.category==="Armor")return "Armor";
+ if(item.category==="Ammo"||/arrow|bow_string|_bow_u/.test(id))return "Archery";
+ if(item.category==="Tool")return "Tools";
+ if(item.category==="Seed"||id.endsWith("_seed"))return "Seeds";
+ if(item.category==="Food")return "Food";
+ if(item.category==="Ore"||["stone","coal"].includes(id))return "Ores";
+ if(item.category==="Bar")return "Bars";
+ if(id==="wood"||id.endsWith("_log")||id.endsWith("_plank"))return "Wood";
+ if(item.category==="Material"||item.category==="Supply")return "Materials";
+ return "Other";
+}
+export const INVENTORY_TYPES=["Weapons","Armor","Archery","Tools","Fishing","Food","Seeds","Ores","Bars","Wood","Materials","Other"];
+export function sortedInventory(slots,items,unlocked,start=0){
+ const entries=slots.slice(start,unlocked).filter(Boolean);
+ entries.sort((a,b)=>INVENTORY_TYPES.indexOf(inventoryType(a.id,items[a.id]??{}))-INVENTORY_TYPES.indexOf(inventoryType(b.id,items[b.id]??{}))||String(items[a.id]?.name??a.id).localeCompare(String(items[b.id]?.name??b.id))||a.id.localeCompare(b.id));
+ return [...slots.slice(0,start),...entries,...Array(Math.max(0,unlocked-start-entries.length)).fill(null),...slots.slice(unlocked)];
+}
 export class Inventory {
   constructor(element,label,items,onSelect) {
     this.element=element;this.label=label;this.items=items;this.onSelect=onSelect;
@@ -17,7 +49,26 @@ export class Inventory {
     this.grid=document.getElementById("inventory-grid");
     this.capacityLabel=document.getElementById("inventory-capacity");
     this.detail=document.getElementById("inventory-detail");this.tooltip=new ItemTooltip(this.dialog);this.contextMenu=new ItemContextMenu(this.dialog,this.tooltip);this.equipButton=document.getElementById("equip-inventory-item");this.stats=document.getElementById("inventory-item-stats");
-    this.pages=document.getElementById("inventory-pages");this.upgrade=document.getElementById("inventory-upgrade");this.upgrade.onclick=()=>this.onUpgrade?.();this.render();
+    this.pages=document.getElementById("inventory-pages");this.upgrade=document.getElementById("inventory-upgrade");this.upgrade.onclick=()=>this.onUpgrade?.();this.sortButton=document.getElementById("inventory-sort");this.sortButton.onclick=()=>this.sortByType();this.keepHotbar=document.getElementById("inventory-keep-hotbar");this.tabButtons=[...this.dialog.querySelectorAll("[data-inventory-tab]")];this.tabButtons.forEach(b=>b.onclick=()=>this.setTab(b.dataset.inventoryTab));this.setTab("items");this.render();
+  }
+  setTab(tab){
+    this.tab=tab==="equipment"?"equipment":"items";
+    this.contextMenu?.close();this.tooltip?.hide();
+    for(const b of this.tabButtons)b.setAttribute("aria-pressed",String(b.dataset.inventoryTab===this.tab));
+    for(const panel of this.dialog.querySelectorAll("[data-inventory-panel]"))panel.hidden=panel.dataset.inventoryPanel!==this.tab;
+    this.dialog.scrollTop=0;this.onTab?.(this.tab);
+  }
+  sortByType(){
+    if(this.isBusy?.())return false;
+    this.slots=sortedInventory(this.slots,this.items,this.unlockedSlots,this.keepHotbar.checked?Math.min(HOTBAR_SLOTS,this.unlockedSlots):0);
+    this.render();this.onFeedback?.("Inventory sorted by type.");return true;
+  }
+  exchangeSlot(index,quantity,outputs=[]){
+    const entry=this.slots[index];if(!this.isUnlocked(index)||!entry||!Number.isInteger(quantity)||quantity<1||quantity>entry.quantity)return false;
+    const original=structuredClone(this.slots),coins=this.coins;
+    entry.quantity-=quantity;if(!entry.quantity)this.slots[index]=null;
+    for(const out of outputs)if(!this.add(out.id,out.quantity,false)){this.slots=original;this.coins=coins;this.render();return false;}
+    this.render();return true;
   }
   isUnlocked(index) {
     return Number.isInteger(index)&&index>=0&&index<this.unlockedSlots;
@@ -60,6 +111,15 @@ export class Inventory {
     }
     if(render)this.render();return true;
   }
+  // A partially eaten meal stays in the selected slot whenever possible.
+  consumeBite(index,id,next){
+    if(!this.isUnlocked(index)||this.slots[index]?.id!==id||!this.items[next])return false;
+    const slot=this.slots[index];
+    if(slot.quantity===1){this.slots[index]={id:next,quantity:1};this.render();return true;}
+    const before=structuredClone(this.slots);
+    if(!this.consumeSlot(index,id,false)||!this.add(next,1,false)){this.slots=before;this.render();return false;}
+    this.render();return true;
+  }
   // Consume exactly the chosen slot, then replenish it with the same item from the backpack.
   consumeSlot(index,id,refill=true){
     if(!this.isUnlocked(index)||this.slots[index]?.id!==id||this.slots[index].quantity<1)return false;
@@ -88,7 +148,7 @@ export class Inventory {
     this.inspected=index;this.updateSelection();
   }
   open() {
-    this.inspected=this.selected;this.page=0;
+    this.inspected=this.selected;this.page=0;this.setTab("items");
     this.render();
     if(!this.dialog.open)this.dialog.showModal();
   }
@@ -109,16 +169,16 @@ export class Inventory {
       button.append(lock);button.disabled=true;
     }else if(slot){
       const icon=document.createElement("span");icon.className="slot-icon";const item=this.items[slot.id];icon.textContent=item.icon;icon.setAttribute("aria-hidden","true");
-      const cropIcon=cropItemIcon(slot.id);if(cropIcon)icon.replaceChildren(cropIcon);else if(item.iconAsset){const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";img.addEventListener("error",()=>{icon.textContent=item.icon;},{once:true});icon.replaceChildren(img);}
+      const cropIcon=moonlightArtIcon(item.moonlightPlush)??cropItemIcon(slot.id);if(cropIcon)icon.replaceChildren(cropIcon);else if(item.iconAsset){const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";img.addEventListener("error",()=>{icon.textContent=item.icon;},{once:true});icon.replaceChildren(img);}
       const count=document.createElement("span");count.className="slot-count";count.textContent=slot.quantity;
-      button.append(icon,count);
+      button.append(icon,count);if(expanded){const name=document.createElement("span");name.className="inventory-slot-name";name.textContent=item.name;button.append(name);}
     }
     const description=this.describe(index);
     const seed=slot?seedDescription(this.items[slot.id]):"";if(!expanded||!slot)button.title=description+(seed?"\n"+seed:"");if(expanded&&slot)this.tooltip.bind(button,this.items[slot.id],slot.quantity);button.setAttribute("aria-label","Slot "+(index+1)+": "+description+(seed?"\n"+seed:""));
     button.addEventListener("click",()=>expanded?this.inspect(index):this.select(index));
     if(expanded&&slot){
       const item=this.items[slot.id],actions=[];
-      if(item.equipmentSlot){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
+      if(item.equipmentSlot&&!isEdibleFood(item)){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
       if(slot.id==="bucket")actions.push({label:"Use bucket (seawater / owned cow)",action:()=>this.onUse?.(index)});
       if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
       if(item.heal||item.restoreStamina||item.deepConsumable||item.consumableCollectible)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});
@@ -129,6 +189,10 @@ export class Inventory {
     if(!expanded&&slot)button.addEventListener("contextmenu",event=>{event.preventDefault();if(this.isBusy?.())return;this.open();this.inspect(index);const target=this.grid.querySelector('[data-slot-index="'+index+'"]');if(target)this.contextMenu.open(target,[{label:"Move out of hotbar",action:()=>this.moveHotbar(index)}],null,event.clientX,event.clientY);});
     return button;
   }
+  cycleHotbar(){
+    if(this.isBusy?.()||!rotateHotbarRows(this.slots,this.unlockedSlots))return false;
+    this.render();this.onSelect?.();return true;
+  }
   moveHotbar(index){
     if(!this.isUnlocked(index)||!this.slots[index]||this.isBusy?.())return false;
     const from=this.slots[index],start=index<HOTBAR_SLOTS?HOTBAR_SLOTS:0,end=index<HOTBAR_SLOTS?this.unlockedSlots:HOTBAR_SLOTS;
@@ -136,16 +200,16 @@ export class Inventory {
     if(dest<0)for(let n=start;n<end;n++)if(!this.slots[n]){dest=n;break;}
     if(dest<0){this.onFeedback?.("No room in the destination. Free a slot first.");return false;}
     if(this.slots[dest])this.slots[dest].quantity+=from.quantity;else this.slots[dest]=from;
-    this.slots[index]=null;this.inspected=dest;this.page=Math.floor(dest/INVENTORY_PAGE);if(dest<HOTBAR_SLOTS)this.selected=dest;this.render();return true;
+    this.slots[index]=null;this.inspected=index;this.render();return true;
   }
   render(){
     const pouch=document.getElementById("village-coin-pouch"),hud=document.getElementById("village-coin-hud");if(pouch)pouch.textContent=this.coins.toLocaleString()+" Village Coins";if(hud)hud.textContent="◈ "+this.coins.toLocaleString()+" Village Coins";
     this.contextMenu?.close();this.tooltip?.hide();
     this.element.replaceChildren(...Array.from({length:HOTBAR_SLOTS},(_,i)=>this.makeSlot(i)));
     this.label.textContent=this.describe(this.selected)==="Empty"?"Empty slot":this.describe(this.selected);
-    const pageCount=Math.ceil(Math.min(SLOT_COUNT,this.unlockedSlots+10)/INVENTORY_PAGE);this.page=Math.min(this.page,pageCount-1);
-    this.grid.replaceChildren(...Array.from({length:INVENTORY_PAGE},(_,n)=>this.makeSlot(this.page*INVENTORY_PAGE+n,true)));
-    this.pages.replaceChildren(...Array.from({length:pageCount},(_,n)=>{const button=document.createElement("button");button.type="button";button.className="inventory-close";button.textContent="Page "+(n+1)+(n===0?" (Hotbar)":"");button.setAttribute("aria-pressed",String(n===this.page));button.onclick=()=>{this.page=n;this.render();};return button;}));
+    const shown=Math.min(SLOT_COUNT,this.unlockedSlots+10),pageCount=Math.ceil(shown/INVENTORY_PAGE);this.page=Math.min(this.page,pageCount-1);
+    this.grid.replaceChildren(...Array.from({length:Math.min(INVENTORY_PAGE,shown-this.page*INVENTORY_PAGE)},(_,n)=>this.makeSlot(this.page*INVENTORY_PAGE+n,true)));
+    this.pages.replaceChildren(...Array.from({length:pageCount},(_,n)=>{const button=document.createElement("button");button.type="button";button.className="inventory-close";button.dataset.controllerKey="inventory-page:"+n;button.textContent="Page "+(n+1)+(n===0?" (Hotbar)":"");button.setAttribute("aria-pressed",String(n===this.page));button.onclick=()=>{this.page=n;this.render();};return button;}));
     this.capacityLabel.textContent=this.slots.slice(0,this.unlockedSlots).filter(Boolean).length+" / "+this.unlockedSlots+" used · "+SLOT_COUNT+" maximum";
     const price=inventoryPrice(this.unlockedSlots);this.upgrade.textContent=price===null?"Inventory fully unlocked":"Buy 10 slots · "+price.toLocaleString()+" Star Coins";this.upgrade.disabled=price===null||!this.onUpgrade||!this.canUpgrade?.()||this.isBusy?.();
     this.renderInspection();
@@ -153,7 +217,7 @@ export class Inventory {
   renderInspection(){
     const inspected=this.slots[this.inspected],item=inspected?this.items[inspected.id]:null;
     this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected)+(item?" · "+(this.stackLimit(inspected.id)>1?"Stackable (max "+this.stackLimit(inspected.id)+")":"Not stackable"):"");
-    this.equipButton.disabled=!item?.equipmentSlot;this.equipButton.textContent=item?.equipmentSlot?"Equip "+item.name:"Equip selected item";
+    this.sortButton.disabled=!!this.isBusy?.();this.equipButton.disabled=!item?.equipmentSlot||isEdibleFood(item);this.equipButton.textContent=item?.equipmentSlot&&!isEdibleFood(item)?"Equip "+item.name:"Equip selected item";
     this.stats.replaceChildren();if(item)for(const section of statSections(item))appendStatSection(this.stats,section.name,section.fields);
   }
 }

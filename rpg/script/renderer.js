@@ -1,4 +1,5 @@
 import {drawFungus} from "./deep-mine-fungi.js";
+import {isWeaponSheathed,visibleHeldItem} from "./archery.js";
 import {drawPlant2D} from "./plant-visuals.js";
 import {family,opening,closedBarrier,barrierSegments} from "./landscape-assets.js";
 import {fireStrength} from "./campfire.js";
@@ -42,8 +43,7 @@ export class WorldRenderer {
     const visible=(x,y,pad=t*3)=>x>=cameraX-pad&&x<=cameraX+w+pad&&y>=cameraY-pad&&y<=cameraY+h+pad;
     const visibleRect=o=>o.x*t<=cameraX+w+3*t&&(o.x+(o.width??1))*t>=cameraX-3*t&&o.y*t<=cameraY+h+3*t&&(o.y+(o.height??1))*t>=cameraY-3*t;
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);const decor=world.sharedLandscape?.get(x+","+y);if(decor)foreground.push({y:(y+.5)*t,draw:()=>this.drawSharedLandscape(c,world,decor,t,player)});const path=world.assetPaths?.get(x+","+y);if(path){const colors={dirt:"#a28054",gravel:"#aaa69b",cobble:"#777e80",brick:"#a66b50",sand:"#d5b78a",wood:"#98734d"};c.fillStyle=colors[path.id]??colors.dirt;c.fillRect(x*t,y*t,t,t);}drawFarmTile(c,world,x,y,t);if(world.deepVoid?.has(x+","+y)){const lava=world.objects?.some(o=>o.type==="deep-lava"&&o.x===x&&o.y===y);ellipse(c,(x+.5)*t,(y+.5)*t,t*.47,t*.47,lava?"#ff641e":"#080611");}
-      const tree=world.treeByTile?.[tile];
+      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);const decor=world.sharedLandscape?.get(x+","+y);if(decor)foreground.push({y:(y+.5)*t,draw:()=>this.drawSharedLandscape(c,world,decor,t,player)});const path=world.assetPaths?.get(x+","+y);if(path){const colors={dirt:"#a28054",gravel:"#aaa69b",cobble:"#777e80",brick:"#a66b50",sand:"#d5b78a",wood:"#98734d"};c.fillStyle=colors[path.id]??colors.dirt;c.fillRect(x*t,y*t,t,t);}drawFarmTile(c,world,x,y,t);      const tree=world.treeByTile?.[tile];
       const rock=world.rockByTile?.[tile];
       if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
       else if(tree)foreground.push({y:(y+.8)*t,draw:()=>this.drawTree(c,tree,x*t,y*t,t,x,y)});
@@ -86,9 +86,11 @@ export class WorldRenderer {
       if(!visible(pose?.x??enemy.x,pose?.y??enemy.y,t*4))continue;
       foreground.push({y:pose?pose.y+8:enemy.y+8,draw:()=>{if(enemy.hp<=0){const age=time-enemy.deathAnim.start,q=Math.max(0,Math.min(1,age/.32));c.save();c.globalAlpha=1-Math.max(0,(age-.85)/.35);c.translate(enemy.x,enemy.y);c.rotate(q*Math.PI/2);c.scale(1,1-q*.25);c.translate(-enemy.x,-enemy.y);this.drawMonster(c,enemy,time,{...player,showMonsterNames:false});c.restore();return;}if(enemy.boss)this.drawBoss(c,enemy,time,player,combatTime,pose);else this.drawMonster(c,enemy,time,player,true,combatTime);}});
     }
-    foreground.push({y:player.y+9,draw:()=>{if(player.deathAnim){const q=Math.min(1,Math.max(0,(time-player.deathAnim.start)/.85));c.save();c.translate(player.x,player.y);c.rotate(q*Math.PI/2);c.globalAlpha=1-q*.35;this.drawAxolotl(c,0,0,player.facing,0,false,null,player.character);c.restore();return;}const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;if(player.mount){c.save();c.font="38px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("🐎",player.x,player.y+12);c.restore();}this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0)-(player.mount?15:0)-(player.jumpHeight??0)*world.tileSize,player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:(player.fishingTool??player.tool),player.character,player.waterSupply?.[player.equipment?.get("watering_can")?.id]??0);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit+(player.hitDisplay.unblockable?"!":""):"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
+    foreground.push({y:player.y+9,draw:()=>{if(player.deathAnim){const q=Math.min(1,Math.max(0,(time-player.deathAnim.start)/.85));c.save();c.translate(player.x,player.y);c.rotate(q*Math.PI/2);c.globalAlpha=1-q*.35;this.drawAxolotl(c,0,0,player.facing,0,false,null,player.character);c.restore();return;}const a=player.attackAnim,progress=a?(time-a.start)/.38:2,active=!isWeaponSheathed(player)&&progress>=0&&progress<1,lunge=active&&!a.ranged?Math.sin(progress*Math.PI)*9:0;if(player.mount){c.save();c.font="38px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("🐎",player.x,player.y+12);c.restore();}this.drawAxolotl(c,player.x+(active?Math.cos(a.angle)*lunge:0),player.y+(active?Math.sin(a.angle)*lunge:0)-(player.mount?15:0)-(player.jumpHeight??0)*world.tileSize,player.facing,player.working?Math.sin(time*10)*1.8:player.moving?Math.sin(player.walkTime*15)*2:0,false,player.working||active?null:visibleHeldItem(player,player.fishingTool??player.tool),player.character,player.waterSupply?.[player.equipment?.get("watering_can")?.id]??0);if(player.working)this.drawWorking(c,player,time);if(active)this.drawAttack(c,player,a,progress);if(player.damageFlash>time){c.strokeStyle="#ff8b80";c.lineWidth=2;c.beginPath();c.arc(player.x,player.y,18,0,Math.PI*2);c.stroke();}if(player.hitDisplay&&time-player.hitDisplay.start<.75){c.font="bold 13px system-ui";c.textAlign="center";c.fillStyle="#ffb7a5";c.fillText(player.hitDisplay.hit?"-"+player.hitDisplay.hit+(player.hitDisplay.unblockable?"!":""):"Blocked",player.x,player.y-35-(time-player.hitDisplay.start)*20);}}});
     if(world.id==="mining-dungeon")for(const h of world.mineHazards??[]){if(h.kind==="pool"){ellipse(c,h.x,h.y,35,25,"#75c53c88");ellipse(c,h.x,h.y,25,16,"#3b782b88");}else if(h.kind==="shot"){ellipse(c,h.x,h.y,12,12,"#b989f8");ellipse(c,h.x,h.y,6,6,"#fff1ff");}else if(h.kind==="fall"){const q=Math.max(0,Math.min(1,(combatTime-h.start)/1600));ellipse(c,h.x,h.y,26,15,"#e58b5355");ellipse(c,h.x,h.y-100*(1-q),13,12,"#777e87");c.strokeStyle="#ffad61";c.lineWidth=3;c.beginPath();c.arc(h.x,h.y,25,0,Math.PI*2);c.stroke();}else if(h.kind==="shield-rock"){ellipse(c,h.x,h.y,20,15,"#666c76");ellipse(c,h.x-5,h.y-5,12,8,"#b1a396");c.fillStyle="#fff1cf";c.font="12px system-ui";c.textAlign="center";c.fillText("E · Mine "+h.hp,h.x,h.y-23);c.fillStyle="#23262b";c.fillRect(h.x-17,h.y-17,34,4);c.fillStyle="#edba71";c.fillRect(h.x-17,h.y-17,34*Math.min(1,h.hp/3),4);}}
     foreground.sort((a,b)=>a.y-b.y).forEach(entry=>entry.draw());
+    for(const a of player.arrowProjectiles??[]){if(a.scene!==world)continue;line(c,a.x-a.dx*15,a.y-a.dy*15-13,a.x,a.y-13,"#f0d59c",2);}
+
     const preview=player.furniturePreview;if(preview){c.save();c.fillStyle=preview.valid?"#83ef9260":"#ff767660";c.strokeStyle=preview.valid?"#aaffb1":"#ff7777";c.lineWidth=3;c.fillRect(preview.x*t,preview.y*t,preview.w*t,preview.h*t);c.strokeRect(preview.x*t+1,preview.y*t+1,preview.w*t-2,preview.h*t-2);c.restore();}
     c.restore();this.drawLighting(c,world,player,w,h,time,weather,cameraX,cameraY);if(weather)this.drawWeather(c,w,h,time,weather);c.save();c.translate(-cameraX,-cameraY);
     for(const site of [...(world.modularConstructionSites??[]),...(world.estateObjects??[]).filter(o=>o.indoor&&o.building)]){if(!visibleRect({...site,width:site.w,height:site.h}))continue;drawEstateObject(c,site,t,b=>this.drawFarmhouse(c,b,t));}
@@ -148,6 +150,7 @@ export class WorldRenderer {
     c.restore();
   }
   drawAttack(c,p,a,q){
+    if(a.projectile)return;
     if(a.ranged){const x=p.x+(a.x-p.x)*q,y=p.y+(a.y-p.y)*q;line(c,x-Math.cos(a.angle)*15,y-Math.sin(a.angle)*15,x,y,"#f0d59c",3);return;}
     const angle=a.angle-1.25+q*2.5,x=p.x+Math.cos(angle)*12,y=p.y+Math.sin(angle)*12;
     line(c,x,y,x+Math.cos(angle)*25,y+Math.sin(angle)*25,"#e2edf0",5);line(c,x-3,y-3,x+3,y+3,"#b69562",5);
@@ -557,8 +560,7 @@ export class WorldRenderer {
   drawPortalMarker(c,world,portal,p,time){
     if(portal.deepGate)return;const label=portal.label??"Exit",down=/down|enter/i.test(label),up=/up/i.test(label),color=up?"#ffd47c":down?"#86ceff":"#a1f0a6";
     c.save();c.translate(p.x,p.y);c.strokeStyle=color;c.lineWidth=2.5;c.globalAlpha=.8+.2*Math.sin(time*3);c.beginPath();c.ellipse(0,8,19,10,0,0,Math.PI*2);c.stroke();c.globalAlpha=1;
-    c.font="bold 11px system-ui";c.textAlign="center";c.textBaseline="middle";const name=label.replace(/ \(Members\)$/,""),w=c.measureText(name).width+14;
-    round(c,-w/2,-36,w,19,5,"#182c35e8");c.fillStyle=color;c.fillText(name,0,-26);c.font="bold 17px system-ui";c.fillText(up?"↑":down?"↓":"↗",0,-7);c.restore();
+    c.textAlign="center";c.textBaseline="middle";c.fillStyle=color;c.font="bold 17px system-ui";c.fillText(up?"↑":down?"↓":"↗",0,-7);c.restore();
   }
   drawSharedLandscape(c,w,o,t,p){
    const x=(o.x+.5)*t,y=(o.y+.5)*t;

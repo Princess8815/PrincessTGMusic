@@ -1,3 +1,4 @@
+import {fishItemIcon} from "./fish-visuals.js";
 import {PLANT_VISUALS,plantProfile,plantModel} from "./plant-visuals.js";
 // Inline SVG avoids image loading, external assets and data-URL CSP restrictions.
 const NS="http://www.w3.org/2000/svg",cache=new Map();
@@ -56,7 +57,7 @@ function artwork(doc,id,host){
 }
 export function cropItemIcon(id,doc=typeof document==="undefined"?null:document){
  if(!doc||typeof id!=="string")return null;const seed=id.endsWith("_seed"),base=seed?id.slice(0,-5):id;
- if(!Object.hasOwn(PLANT_VISUALS,base)&&id!=="wild_seed")return null;
+ if(!Object.hasOwn(PLANT_VISUALS,base)&&id!=="wild_seed")return fishItemIcon(id,doc);
  const key=id;let svg=cache.get(key);if(svg?.ownerDocument===doc)return svg.cloneNode(true);
  svg=node(doc,"svg",{viewBox:"0 0 48 48",width:"48",height:"48","aria-hidden":"true",focusable:"false",class:"crop-item-icon"});
  if(seed){const p=plantProfile(base),packet=node(doc,"path",{d:"M8 5 L40 5 42 43 6 43Z",fill:"#e5d2a0",stroke:"#5b4832","stroke-width":1.5});svg.append(packet,node(doc,"path",{d:"M8 5H40V12H8Z M7 37H41V43H7Z",fill:hex(p.leaf)}));const g=node(doc,"g",{transform:"translate(8 8) scale(.67)"});svg.append(g);artwork(doc,id==="wild_seed"?"wild-daisy":base,g);svg.append(node(doc,"ellipse",{cx:38,cy:34,rx:2.2,ry:3.5,fill:"#a17a49",stroke:"#765431","stroke-width":.6}));}

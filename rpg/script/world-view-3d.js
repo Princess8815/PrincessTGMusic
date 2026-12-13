@@ -1,8 +1,29 @@
-import {travelDoorFrame,reciprocalDoor,doorLink,doorLocal,isTravelDoor} from "./house.js";
-import {drawFungus} from "./deep-mine-fungi.js";
+import {hockeyPlayfield} from "./air-hockey-art.js";
+import {HOCKEY_GOAL,HOCKEY_WIDTH} from "./air-hockey.js";
+import {MOONLIGHT_CLAW} from "./moonlight-claw.js";
+import {buildMoonlightCabinet,updateMoonlightCabinet,addMoonlightFurniture} from "./moonlight-claw-3d.js";
+import {ARCADE_DIVIDER_ROW,ARCADE_DIVIDER_DOORS,BOWLING_LOBBY_START,PRIZE_COUNTER_BACK,arcadeGlassDoorFrame,arcadeGlassDoorOpening,arcadeGlassLeafOffset} from "./arcade-divider-layout.js";
+import {isLoungeGame,POOL,DART_Y,DART_Z} from "./lounge-games.js";
+import {buildLoungeMachine,updateLoungeSurface} from "./lounge-3d.js";
+import {isBallCabinet,SKEE_RINGS,SKEE_CUPS,HOOP,skeeHeight,SKEE_TILT,SKEE_SCALE,SKEE_R,SKEE_ROOF,hoopSeconds} from "./arcade-ball-cabinets.js";
+import {paintCabinetDisplay,paintCabinetSurface} from "./arcade-ball-details.js";
+import {LIGHT_COUNT,lightIndex,currentLight,lightDisplay} from "./light-chase.js";
+import {isScreenGame,drawAttractScreen} from "./arcade-attract.js";
+import {PUSHER_COLORS,pusherFront} from "./coin-pusher.js";
+import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WHEEL_IDLE_ANGLE} from "./ticket-wheel.js";
+import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
+import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
+import {railTunnelCuts} from "./railway.js";
+import {liveTrains} from "./railway-service.js";
+import {drawRail,drawTrainInterior,drawStationInterior} from "./railway-models.js";
+import {arcadeStationLayout} from "./arcade-station-layout.js";
+import {visibleHeldItem} from "./archery.js";
+import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
+import {travelDoorFrame,reciprocalDoor,doorLink,doorLocal,isTravelDoor,doorOpenFraction} from "./house.js";
 import {plantModel} from "./plant-visuals.js";
 import {climbPose,swimPose} from "./character-rig-3d.js";
 import {roomCode,roomWall,roomWet,drawRoomWall,roomWaterGeometry,drawPoolLadder,drawRoomStairs,drawRoomDoor} from "./room-terrain.js";
+import {drawFungus} from "./deep-mine-fungi.js";
 import {drawArenaTile} from "./deep-mine-arenas.js";
 import {deepWaterfallGeometry} from "./deep-mine-layout.js";
 import {drawDeepCaveTile,drawDeepGate,deepGateProgress,drawDeepDescent,deepCaveColor,deepStairCut} from "./deep-mine-scenery.js";
@@ -30,11 +51,11 @@ import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,grap
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
 import {leftHandModel,syncLeftHand} from "./first-person-hands-3d.js";
-import {heldGeometry,heldModel,heldType,supplyLabelNeeded} from "./held-items-3d.js";
+import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
-import {buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
+import {ARCADE_FACADE,buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
 import {interiorShell,interiorWall,enclosedBuilding,interiorBase,CEILING_HEIGHT,boundaryDoor,linkedRoomTransform,safeCameraPosition,viewClearFraction} from "./interior-shell-3d.js";
 import {townHallDetails} from "./town-hall-3d.js";
 import {bridgeTileModel} from "./bridge-3d.js";
@@ -43,7 +64,7 @@ import {shadowTexture,createContactShadow,positionContactShadow} from "./contact
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
-import {treeModel,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
+import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js";
 import {farmTargets,cropDefs} from "./farming.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
@@ -104,21 +125,21 @@ export class WorldView extends WorldRenderer{
  fail(message){const old=this.view;this.view=null;try{old?.dispose();}catch(e){console.warn("3D cleanup",e);this.canvas.classList.remove("rpg-world-overlay");}this.syncCameraUI();this.setStatus("3D unavailable: "+String(message).slice(0,180)+". Showing 2D temporarily. Select a camera to retry.","error");}
  draw(world,player,time,weather=null,combatTime=0){
   this.lastPlayerFacing=player.facing;if(this.mobileDevice&&!this.loadAttempted){this.loadAttempted=true;setTimeout(()=>void this.load(),0);}if(this.mode==="classic"||!this.view){this.view?.hide();this.crosshair.hidden=true;return super.draw(world,player,time,weather,combatTime);}
-  try{this.resize();this.view.worldSource=this.worldSource;this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.mobileDevice&&this.quality==="auto"?"low":this.quality);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=this.mode!=="first"&&!this.canvas.closest(".rpg-mouselook");
+  try{this.resize();this.view.worldSource=this.worldSource;this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.mobileDevice&&this.quality==="auto"?"low":this.quality);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=!!player.arcadePlay||this.mode!=="first"&&!this.canvas.closest(".rpg-mouselook");
    const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.width,this.height);if(!player.devEditing)this.drawCriticalVitals(c,this.width,this.height,player.stats,time,world.dungeon);
   }catch(e){console.warn("3D render failed",e);this.fail(e?.message??"3D rendering failed");super.draw(world,player,time,weather,combatTime);}
  }
 }
 export class ThreeWorld{
  constructor(T,canvas,onLost,mobile=false){
-  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","deepGatePanel","deepExitGatePanel","signMaterials","terrainChunks","terrainWindowKey","terrainPending","horizonGroup","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","sceneryStamp","cachedTerrainStamp"];
+  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","arcadeGlassDoors","moonlightCabinets","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainPending","horizonGroup","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","sceneryStamp","cachedTerrainStamp"];
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
   this.perspective=new T.PerspectiveCamera(65,1,.025,160);this.orthographic=new T.OrthographicCamera(-10,10,10,-10,.05,100);
   this.ambient=new T.HemisphereLight(0xe9f7ff,0x72745e,2.1);this.sun=new T.DirectionalLight(0xffefce,2);this.sun.position.set(-8,13,5);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);Object.assign(this.sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.5,far:48});this.sun.shadow.camera.updateProjectionMatrix();this.sun.shadow.bias=-.0004;this.sun.shadow.normalBias=.012;this.sun.shadow.radius=2;this.scene.add(this.ambient,this.sun,this.sun.target);this.furnaceLight=new T.PointLight(0xff7629,0,5,2);this.scene.add(this.furnaceLight);this.furnaceLight.visible=false;this.mineLights=Array.from({length:4},()=>{const light=new T.PointLight(0xffb957,0,5.5,2);this.scene.add(light);return light;});this.campfires=new CampfireView(T,this.scene);
-  this.doorRoot=new T.Group();this.scene.add(this.doorRoot);this.doorPanels=[];this.staticRoot=new T.Group();this.farmMarkerRoot=new T.Group();this.scene.add(this.farmMarkerRoot);this.terrainRoot=new T.Group();this.dynamicRoot=new T.Group();this.shadowRoot=new T.Group();this.scene.add(this.staticRoot,this.terrainRoot,this.shadowRoot,this.dynamicRoot);this.contactShadowTexture=shadowTexture(T);this.previewRoot=new T.Group();this.scene.add(this.previewRoot);this.previewMaterials=new Map();this.signRoot=new T.Group();this.scene.add(this.signRoot);this.signGeometry=new T.PlaneGeometry(1,1);this.signMaterials=new Map();
-  this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),...rockGeometries(T),leaf:new T.IcosahedronGeometry(.5,1),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),shade:new T.CylinderGeometry(.30,.5,1,20),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
+  this.doorRoot=new T.Group();this.scene.add(this.doorRoot);this.doorPanels=[];this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.staticRoot=new T.Group();this.farmMarkerRoot=new T.Group();this.scene.add(this.farmMarkerRoot);this.terrainRoot=new T.Group();this.dynamicRoot=new T.Group();this.shadowRoot=new T.Group();this.scene.add(this.staticRoot,this.terrainRoot,this.shadowRoot,this.dynamicRoot);this.contactShadowTexture=shadowTexture(T);this.previewRoot=new T.Group();this.scene.add(this.previewRoot);this.previewMaterials=new Map();this.signRoot=new T.Group();this.scene.add(this.signRoot);this.signGeometry=new T.PlaneGeometry(1,1);this.signMaterials=new Map();
+  this.geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,20,14),...rockGeometries(T),leaf:new T.IcosahedronGeometry(.5,1),"tree-crown":treeCanopyGeometry(T),grass:grassGeometry(T),cone:new T.ConeGeometry(.5,1,12),cylinder:new T.CylinderGeometry(.5,.5,1,12),branch:new T.CylinderGeometry(.26,.5,1,10),shade:new T.CylinderGeometry(.30,.5,1,20),roof:new T.CylinderGeometry(0,Math.SQRT1_2,1,4,1,false,Math.PI/4),ring:new T.RingGeometry(.43,.5,28),circle:new T.CircleGeometry(.5,28)};
   const shield=new T.Shape();shield.moveTo(-.5,.43);shield.quadraticCurveTo(0,.55,.5,.43);shield.lineTo(.45,-.02);shield.quadraticCurveTo(.32,-.31,0,-.5);shield.quadraticCurveTo(-.32,-.31,-.45,-.02);shield.closePath();this.geo.shield=new T.ExtrudeGeometry(shield,{depth:1,bevelEnabled:false,curveSegments:8});this.geo.shield.translate(0,0,-.5);
   const wing=new T.Shape();wing.moveTo(-.5,.04);wing.quadraticCurveTo(-.20,.48,.5,.26);wing.lineTo(.42,-.40);wing.quadraticCurveTo(.22,-.14,.10,-.42);wing.quadraticCurveTo(-.02,-.12,-.18,-.38);wing.quadraticCurveTo(-.30,-.09,-.5,.04);wing.closePath();this.geo["deep-wing"]=new T.ExtrudeGeometry(wing,{depth:.035,bevelEnabled:false,curveSegments:6});this.geo["deep-wing"].rotateX(-Math.PI/2);
   this.geo.bush=new T.SphereGeometry(.5,16,12);Object.assign(this.geo,heldGeometry(T));this.materials=new Map();this.handMaterials=new Map();this.supplyLabelMaterials=new Map();this.labels=new Map();this.entities=new Map();this.tmp=new T.Object3D();this.tint=new T.Color();this.surface=surfaceMaterials(T);this.batchMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:.84,map:this.surface.detail});this.floorMarkMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});this.fireMaterial=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});this.batches=new Map();
@@ -127,16 +148,27 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map.dispose();m.dispose();}this.batchMaterial.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
- add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw]);}
- clearStatic(){for(const m of [...this.staticRoot.children]){this.staticRoot.remove(m);m.dispose?.();}}
+ add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
+ clearStatic(){for(const m of [...this.staticRoot.children]){this.staticRoot.remove(m);if(m.userData.plantGeometry)m.geometry.dispose();m.dispose?.();}}
  disposeTerrainGroup(group){group.traverse(m=>{if(m.userData.ownedGeometry)m.geometry.dispose();});group.removeFromParent();}
  clearTerrain(){for(const group of [...this.terrainRoot.children])this.disposeTerrainGroup(group);this.terrainChunks.clear();this.terrainWindowKey=null;this.terrainPending=[];this.horizonGroup=null;}
  clearFarmMarkers(){for(const mesh of [...this.farmMarkerRoot.children]){mesh.removeFromParent();mesh.dispose?.();}this.farmMarkerKey=null;}
  updateFarmMarkers(w,p){const targets=farmTargets(w,p),key=targets.map(f=>f.x+","+f.y).join(";");if(this.markerWorld===w&&this.farmMarkerKey===key)return;this.clearFarmMarkers();this.markerWorld=w;this.farmMarkerKey=key;if(!targets.length)return;const mesh=new this.T.InstancedMesh(this.geo.ring,this.floorMarkMaterial,targets.length);for(let i=0;i<targets.length;i++){const f=targets[i],x=f.x+.5,z=f.y+.5;this.tmp.position.set(x,this.height(w,x,z)+.075,z);this.tmp.scale.set(.9,.9,1);this.tmp.rotation.set(-Math.PI/2,0,0);this.tmp.updateMatrix();mesh.setMatrixAt(i,this.tmp.matrix);mesh.setColorAt(i,this.tint.set(0x9bff9e));}mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();this.farmMarkerRoot.add(mesh);}
- flush(){this.clearStatic();for(const [type,rows] of this.batches){const T=this.T,glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",baseType=glow?type.slice(5):ceiling?"box":type,foliage=type==="leaf"||type==="grass"||type==="bush",mark=["ring","circle"].includes(type),m=new T.InstancedMesh(this.geo[baseType],glow?this.fireMaterial:mark?this.floorMarkMaterial:foliage?this.surface.foliage:this.batchMaterial,rows.length);m.castShadow=!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!glow&&!mark;for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx,assetYaw]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);if(assetYaw)this.tmp.rotateOnWorldAxis(this.assetAxis??=new T.Vector3(0,1,0),assetYaw);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();this.staticRoot.add(m);}this.batches.clear();}
+ flush(){
+  this.clearStatic();
+  for(const [type,rows] of this.batches){
+   const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",baseType=plant?type.slice(6):glow?type.slice(5):ceiling?"box":type,foliage=type==="leaf"||type==="tree-crown"||type==="bush",mark=["ring","circle"].includes(type);
+   const geometry=plant?this.geo[baseType].clone():this.geo[baseType];
+   if(plant)geometry.setAttribute("plantRoot",new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(row=>row[11])),3));
+   const m=new T.InstancedMesh(geometry,plant?this.surface.plant:glow?this.fireMaterial:mark?this.floorMarkMaterial:type==="grass"?this.surface.grass:foliage?this.surface.foliage:this.batchMaterial,rows.length);
+   m.userData.plantGeometry=plant;m.castShadow=!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!glow&&!mark;
+   for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx,assetYaw]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);if(assetYaw)this.tmp.rotateOnWorldAxis(this.assetAxis??=new T.Vector3(0,1,0),assetYaw);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}
+   m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();if(plant&&m.boundingSphere)m.boundingSphere.radius+=.5;this.staticRoot.add(m);
+  }this.batches.clear();
+ }
  tile(w,x,z){return w.visualTile?.(x,z)??w.tiles?.[z]?.[x];}
  rawHeight(w,x,z){return visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside");}
  height(w,x,z){return groundHeight(w,x,z);}
@@ -158,17 +190,29 @@ export class ThreeWorld{
   if(this.horizonGroup)this.disposeTerrainGroup(this.horizonGroup);this.horizonGroup=null;
   // Distant water is obscured by the flight view; avoid rebuilding its large
   // horizon mesh on every chunk crossing. Local water remains unchanged.
-  if(!this.prewarming&&!this.mobile&&!flying&&w.id==="outside"&&w.waterModel){const {x0,z0,x1,z1}=win,far=waterMeshData(x0-12,z0-12,x1+12,z1+12,w.waterModel,()=>-1,1,{layer:"ordinary",horizon:{x0,z0,x1,z1}});if(far.indices.length){const root=new this.T.Group(),mesh=new this.T.Mesh(createSurfaceGeometry(this.T,far),this.surface.water);mesh.userData.ownedGeometry=true;root.add(mesh);this.terrainRoot.add(root);this.horizonGroup=root;}}
+  if(!this.prewarming&&!flying&&w.id==="outside"){
+   // Low-resolution distant ground keeps distant monsters grounded without
+   // allocating full-detail terrain chunks over the entire pursuit radius.
+   const root=new this.T.Group(),T=this.T,positions=[],indices=[],colorsOut=[],step=4;
+   const left=win.x0,right=win.x1+1,top=win.z0,bottom=win.z1+1;
+   const minX=left-80,maxX=right+80,minZ=top-80,maxZ=bottom+80;
+   const vertices=new Map(),vertex=(x,z)=>{const key=x+","+z;if(vertices.has(key))return vertices.get(key);const index=positions.length/3,tile=w.streamGroundTile?.(Math.floor(x),Math.floor(z))??this.tile(w,Math.floor(x),Math.floor(z)),h=this.height(w,x,z),c=new T.Color(colors[tile]??0x7fa76d);positions.push(x,h-.035,z);colorsOut.push(c.r,c.g,c.b);vertices.set(key,index);return index;};
+   for(let z=minZ;z<maxZ;z+=step)for(let x=minX;x<maxX;x+=step){if(x>=left&&x<right&&z>=top&&z<bottom)continue;const a=vertex(x,z),b=vertex(x+step,z),c=vertex(x,z+step),d=vertex(x+step,z+step);indices.push(a,c,b,b,c,d);}
+   const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));geo.setAttribute("color",new T.Float32BufferAttribute(colorsOut,3));geo.setIndex(indices);geo.computeVertexNormals();
+   const mat=this.distantGroundMaterial??=new T.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new T.Mesh(geo,mat);mesh.userData.ownedGeometry=true;root.add(mesh);
+   if(!this.mobile&&w.waterModel){const far=waterMeshData(left-12,top-12,right+11,bottom+11,w.waterModel,()=>-1,1,{layer:"ordinary",horizon:{x0:left,z0:top,x1:right-1,z1:bottom-1}});if(far.indices.length){const water=new T.Mesh(createSurfaceGeometry(T,far),this.surface.water);water.userData.ownedGeometry=true;root.add(water);}}
+   this.terrainRoot.add(root);this.horizonGroup=root;
+  }
   this.renderer.shadowMap.needsUpdate=true;
  }
  }
  buildTerrainChunk(w,x0,z0,x1,z1,root){const T=this.T,burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null,cache=new Map(),tile=(x,z)=>{const k=x+","+z;if(!cache.has(k))cache.set(k,this.tile(w,x,z));return cache.get(k);},groundColor=(x,z)=>{if(w.deepMineFloor)return deepCaveColor(w.deepMineFloor,x,z,w.deepSeed,w.deepArena,w.deepGateY,w.deepLayout?.theme);let t=w.id==="outside"?(w.streamGroundTile?.(x,z)??tile(x,z)):tile(x,z);if(w.treeByTile?.[t]||w.rockByTile?.[t]||["T","O","S","R"].includes(t))t=w.streamGroundTile?.(x,z)??(w.mine?":":"G");return t==="W"||t==="B"?0x877c5b:colors[t]??(w.dungeon?0x77796c:0x7fa76d);},palette=new Map(),rgb=c=>{if(!palette.has(c)){const q=new T.Color(c);palette.set(c,[q.r,q.g,q.b]);}return palette.get(c);},shade=(x,z)=>{const out=[0,0,0];for(const [a,b,q] of blendWeights(x,z)){const c=rgb(groundColor(a,b));for(let i=0;i<3;i++)out[i]+=c[i]*q;}const hole=slimeHoleColor(burrow,x,z);if(hole){const soil=rgb(hole.color);for(let i=0;i<3;i++)out[i]=out[i]*(1-hole.weight)+soil[i]*hole.weight;}const n=.88+.19*landscapeNoise(x*.5,z*.5)+.07*landscapeNoise(x*2,z*2);const relief=w.id==="outside"?.65+.35*reliefShade(h,x,z):1;const grade=w.id==="outside"?slopeAt(h,x,z).grade:0,cliff=w.reservoir?.cliffWeight(x,z)??0,rockMix=Math.max(Math.min(.92,cliff*(.38+grade*.8)),Math.max(0,Math.min(.90,(grade-.55)/1.25))),rock=rgb(cliff>.1?0x797c74:0x858579),strata=.92+.09*Math.sin(h(x,z)*4.4+landscapeNoise(x*.9,z*.9)*2)+cliff*.055*Math.sin(h(x,z)*11+landscapeNoise(x*1.8,z*1.8)*3);return out.map((c,i)=>(c*(1-rockMix)+rock[i]*rockMix)*n*relief*(1+(strata-1)*rockMix));};if(!w.waterModel)w.waterModel=createWaterField({tile:(x,z)=>w.roomTerrain&&roomWet(roomCode(w,x,z))?".":this.tile(w,x,z),centerHeight:(x,z)=>visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside"),outdoor:w.id==="outside"});
  const heightCache=new Map(),h=(x,z)=>{const key=x+","+z;if(!heightCache.has(key))heightCache.set(key,this.height(w,x,z));return heightCache.get(key);},sub=WATER_SUBDIVISIONS;
  const addSurface=(data,mat,cast=false)=>{if(!data.indices.length)return;const mesh=new T.Mesh(createSurfaceGeometry(T,data),mat);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;mesh.castShadow=cast;root.add(mesh);};
- const shafts=(w.portals??[]).filter(p=>isMineShaft(p)&&p.x>=x0&&p.x<=x1&&p.y>=z0&&p.y<=z1);const pits=[...(w.customMines?.values()??[])].map(mineCut).filter(m=>m&&m.x<=x1+1&&m.y<=z1+1&&m.x+m.w>=x0&&m.y+m.h>=z0);addSurface(cutExcavations(cutShaftTriangles(terrainData(x0,z0,x1,z1,(x,z)=>w.deepVoid?.has(x+","+z)||deepStairCut(w,x,z)?null:tile(x,z),h,shade,sub),shafts),pits),this.surface.ground,true);for(const m of pits)addSurface(excavationMesh(m,h,x0,z0,x1,z1),this.surface.ground,true);
+ const shafts=(w.portals??[]).filter(p=>isMineShaft(p)&&p.x>=x0&&p.x<=x1&&p.y>=z0&&p.y<=z1);const pits=[...(w.customMines?.values()??[])].map(mineCut).filter(m=>m&&m.x<=x1+1&&m.y<=z1+1&&m.x+m.w>=x0&&m.y+m.h>=z0);const railCuts=railTunnelCuts(w,x0,z0,x1,z1,h);addSurface(cutExcavations(cutShaftTriangles(terrainData(x0,z0,x1,z1,(x,z)=>w.deepVoid?.has(x+","+z)||deepStairCut(w,x,z)?null:tile(x,z),h,shade,sub),shafts),[...pits,...railCuts]),this.surface.ground,true);for(const m of railCuts){const a=m.rail,roof=Math.max(a.height+1.8,h(a.x+.5,a.y+.5));this.piece(root,"box",0x68676b,a.x+.5,a.height-.16,a.y+.5,1,.12,1);if(roof>a.height+1.85)this.piece(root,"box",0x777b78,a.x+.5,(roof+a.height+1.65)/2,a.y+.5,1,roof-a.height-1.65,1);}for(const m of pits)addSurface(excavationMesh(m,h,x0,z0,x1,z1),this.surface.ground,true);
  if(w.customMineFloor||w.deepMineFloor){const cave=caveShellMesh(w,w.deepMineFloor?()=>0:h,x0,z0,x1,z1);addSurface(cave.walls,this.surface.ground,true);if(cave.ceiling.indices.length){addSurface(cave.ceiling,this.surface.ground);root.children[root.children.length-1].userData.caveCeiling=true;}}
- if(w.deepLayout?.river?.fall)addSurface(deepWaterfallGeometry(w.deepLayout.river.fall,w.waterModel,x0,z0,x1,z1),this.surface.cascade);
  if(w.roomTerrain){const data=roomWaterGeometry(w,x0,z0,x1,z1);addSurface(data.water,this.surface.water);addSurface(data.falls,this.surface.cascade);}
+ if(w.deepLayout?.river?.fall)addSurface(deepWaterfallGeometry(w.deepLayout.river.fall,w.waterModel,x0,z0,x1,z1),this.surface.cascade);
  const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,w.deepMineFloor?this.surface.caveWater:this.surface.water);if(ordinary.falls.length)addSurface({...ordinary,indices:ordinary.falls},this.surface.cascade);
  const data=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"channel"});if(data.indices.length||data.falls.length){const geo=createSurfaceGeometry(T,{...data,indices:[...data.indices,...data.falls]});geo.addGroup(0,data.indices.length,0);geo.addGroup(data.indices.length,data.falls.length,1);const mesh=new T.Mesh(geo,[this.surface.water,this.surface.cascade]);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);}
  
@@ -207,22 +251,43 @@ export class ThreeWorld{
  armor(group,gear,first=false){armorModel((type,c,x,y,z,w,h,d,ry=0,rz=0,part,finish)=>this.piece(group,type,c,x,y,z,w,h,d,ry,rz,finish),gear,first);}
  furniture(name,x,y,z,w,d,rotation=0){return furnitureModel((type,c,...args)=>this.add(name==="furnace"&&[0xff6a21,0xffa13a,0xffe69a,0xc54821].includes(c)?"glow-"+type:type,c,...args),name,x,y,z,w,d,rotation);}
  building(x,y,z,w,d,wall=0xe1c5a3,roof=0xa66561,completed=true,floors=1,style=null,add=(...args)=>this.add(...args),portal=null,frame=null){
-  const h=completed?1.9+(floors-1)*1.12:.65;
-  const openingW=Math.min(.82,w*.48),openingH=Math.min(1.58,h*.88);
-  if(portal&&completed){const side=(w*.96-openingW)/2;for(const sign of [-1,1])add("box",wall,x+sign*(openingW/2+side/2),y+h/2,z,side,h,d*.96);add("box",wall,x,y+(openingH+h)/2,z,openingW,h-openingH,d*.96);}else add("box",wall,x,y+h/2,z,w*.96,h,d*.96);
+  const kind=style?.[4],arcade=kind==="arcade";
+  const h=completed?(arcade?ARCADE_FACADE.wallHeight:1.9)+(floors-1)*1.12:.65;
+  const openingW=Math.min(.82,w*.48),openingH=Math.min(arcade?ARCADE_FACADE.doorHeight:1.58,h*.88);
+  if(portal&&completed){
+   const side=(w*.96-openingW)/2;
+   for(const sign of [-1,1])add("box",wall,x+sign*(openingW/2+side/2),y+h/2,z,side,h,d*.96);
+   add("box",wall,x,y+(openingH+h)/2,z,openingW,h-openingH,d*.96);
+   // The travel door is on local +Z only. Seal the rear of the cutout so
+   // the opposite facade cannot expose a tunnel or the back of the door.
+   // Use the same rotated adder as the shell; keep the front portal clear.
+   const rearDepth=Math.min(.22,d*.48);
+   add("box",wall,x,y+openingH/2,z-d*.48+rearDepth/2,openingW,openingH,rearDepth);
+  }else add("box",wall,x,y+h/2,z,w*.96,h,d*.96);
   if(!completed){for(const a of [-1,1])for(const b of [-1,1])add("box",0x96744e,x+a*w*.44,y+.6,z+b*d*.44,.10,1.2,.10);return;}
-  const wood=style?.[2]??0x79563f,trim=style?.[3]??0xc5a27b,stone=0x929087,front=z+d*.49,back=z-d*.49,kind=style?.[4];
+  const wood=style?.[2]??0x79563f,trim=style?.[3]??0xc5a27b,stone=0x929087,front=z+d*.49,back=z-d*.49;
   add("box",stone,x,y+.12,z,w*.99,.24,d*.99);
   for(const s of [-1,1])for(const q of [-1,1])add("box",wood,x+s*w*.47,y+h*.52,z+q*d*.47,.14,h*.98,.14);
   for(let level=0;level<floors;level++){const yy=y+.25+level*1.12;for(const q of [-1,1])add("box",wood,x,yy,z+q*d*.485,w*.97,.085,.09);for(const q of [-1,1])add("box",wood,x+q*w*.485,yy,z,.09,.085,d*.97);}
   add("box",wood,x,y+h-.03,z,w*1.03,.12,d*1.03);
   const rise=Math.min(1.5,Math.max(.35,d*(kind==="barn"?.43:kind==="industrial"?.15:kind==="mill"?.22:.32))),run=d*.55,slope=Math.atan2(rise,run),len=Math.hypot(rise,run);
-  if(kind==="bank"||kind==="showroom"||kind==="academy"){add("box",roof,x,y+h+.08,z,w*1.08,.20,d*1.10);for(const s of [-1,1]){add("box",wood,x,y+h+.22,z+s*d*.49,w*1.06,.23,.13);add("box",wood,x+s*w*.49,y+h+.22,z,.13,.23,d*1.06);}}else{
+  if(arcade){
+   add("box",roof,x,y+h+.035,z,w*1.045,.17,d*1.036);
+   for(const s of [-1,1]){add("box",wood,x,y+h-.042,z+s*d*.513,w*1.045,.061,.09);add("box",wood,x+s*w*.515,y+h-.042,z,.09,.061,d*1.038);}
+  }else if(kind==="bank"||kind==="showroom"||kind==="academy"){add("box",roof,x,y+h+.08,z,w*1.08,.20,d*1.10);for(const s of [-1,1]){add("box",wood,x,y+h+.22,z+s*d*.49,w*1.06,.23,.13);add("box",wood,x+s*w*.49,y+h+.22,z,.13,.23,d*1.06);}}else{
   for(const s of [-1,1]){add("box",roof,x,y+h+rise/2,z+s*run/2,w*1.08,.12,len,0,0,s*slope);for(let i=0;i<Math.min(12,Math.ceil(w/.5));i++){const xx=x-w*.51+(i+.5)*w*1.02/Math.min(12,Math.ceil(w/.5));add("box",0x8f5249,xx,y+h+rise/2+.075,z+s*run/2,.025,.025,len*.95,0,0,s*slope);}for(let i=1;i<5;i++){const f=i/5;add("box",roof,x,y+h+rise*(1-f)+.055,z+s*run*f,w*1.08,.045,.10,0,0,s*slope);}}
   add("box",roof,x,y+h+rise+.08,z,w*1.12,.16,.18);add("roof",wall,x,y+h+rise*.38,z,w*.93,rise*.76,d*.94);}
-  if(w>2&&!["bank","showroom","academy","industrial","smith","barn","coop","stable","mill","seed"].includes(kind)){const cx=x+w*.30;add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
-  const doorW=Math.min(.82,w*.48),doorH=Math.min(1.58,h*.88);
-  if(portal){for(const sign of [-1,1])add("box",wood,x+sign*(doorW/2+.035),y+doorH/2,front,.07,doorH+.10,.12);add("box",wood,x,y+doorH+.035,front,doorW+.13,.09,.12);const local=[x-doorW/2,z+d/2+.061],q=frame?frame.toWorld(...local):local;this.addHingedDoor(portal,{x:q[0],y,z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:doorH,width:doorW,color:0x946741,metal:!!portal.metal});}
+  if(w>2&&!["arcade","bank","showroom","academy","industrial","smith","barn","coop","stable","mill","seed"].includes(kind)){const cx=x+w*.30;add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
+  const doorW=openingW,doorH=openingH;
+  if(portal){
+   // Bridge the arcade frame from the facade to the real hinged panel, so
+   // the working entrance never looks like a door planted on the porch.
+   const jambZ=arcade?(front+z+d/2+.061)/2:front,jambD=arcade?z+d/2+.126-front:.12;
+   for(const sign of [-1,1])add("box",wood,x+sign*(doorW/2+.035),y+doorH/2,jambZ,.07,doorH+.10,jambD);
+   add("box",wood,x,y+doorH+.035,jambZ,doorW+.13,.09,jambD);
+   const local=[x-doorW/2,z+d/2+.061],q=frame?frame.toWorld(...local):local;
+   this.addHingedDoor(portal,{x:q[0],y,z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:doorH,width:doorW,color:arcade?0x37546b:0x946741,metal:!!portal.metal});
+  }
   else{add("box",wood,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);add("box",0x946741,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);}
   add("box",stone,x,y+.04,front+.13,doorW+.27,.08,.28);
   const window=(xx,yy,zz,side)=>{add("box",wood,xx,yy,zz,.53,.56,.10,side);add("box",0x91b9c6,xx+Math.sin(side)*.064,yy,zz+Math.cos(side)*.064,.42,.44,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.045,.46,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.44,.045,.035,side);add("box",wood,xx+Math.sin(side)*.11,yy-.29,zz+Math.cos(side)*.11,.61,.07,.17,side);};
@@ -232,41 +297,57 @@ export class ThreeWorld{
 
  shopSign(label,x,y,z,width,height,freestanding=false,frame=null,worldSign=false){const T=this.T;const cacheKey=(worldSign?"world:":"shop:")+label;let material=this.signMaterials.get(cacheKey);if(!material){const canvas=worldSign?paintWorldSign(document.createElement("canvas"),label):paintSign(document.createElement("canvas"),label),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(cacheKey,material);}const add=frame?rotatedAdder((...args)=>this.add(...args),frame):(...args)=>this.add(...args);add("box",0x765337,x,y,z,width+.08,height+.08,.10);const face=new T.Mesh(this.signGeometry,material);const q=frame?frame.toWorld(x,z+.052):[x,z+.052];face.position.set(q[0],y,q[1]);if(frame)face.rotation.y=-frame.r*Math.PI/2;face.scale.set(width,height,1);this.signRoot.add(face);if(worldSign){const back=new T.Mesh(this.signGeometry,material),q=frame?frame.toWorld(x,z-.052):[x,z-.052];back.position.set(q[0],y,q[1]);back.rotation.y=Math.PI-(frame?.r??0)*Math.PI/2;back.scale.set(width,height,1);this.signRoot.add(back);}if(freestanding){for(const s of [-1,1])this.add("box",0x765337,x+s*width*.40,y-.38,z,.075,.76,.075);const back=new T.Mesh(this.signGeometry,material);back.position.set(x,y,z-.052);back.rotation.y=Math.PI;back.scale.set(width,height,1);this.signRoot.add(back);}}
  buildTiles(w,p,now,mode){
-  this.doorRoot.clear();this.doorPanels=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
-  this.signRoot.clear();
+  this.doorRoot.clear();this.doorPanels=[];this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
+  this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];this.ballMachines=[];
   const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:this.mobile?12:mode==="top"?21:23,room=interiorStyle(w);
   // A bounded local visual window, never an atlas-sized scene.
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
+   const rail=w.railway?.get(x+","+z);if(rail)drawRail((...args)=>this.add(...args),rail,(a,b)=>this.height(w,a,b),(...args)=>this.shopSign(...args));
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(w.deepMineFloor){if((z===w.deepGateY||z===w.deepArena?.exitGateY)&&Math.abs(x-12)<=1)continue;drawDeepCaveTile((...args)=>this.add(...args),w,x,z,y,t,mode);drawArenaTile((...args)=>this.add(...args),w,x,z,y,t);}
    if(t==="#"&&enclosedBuilding(w)&&!roomWall(roomCode(w,x,z))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
-   if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),room,t,xx,y,zz,hash))continue;
+   if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),w.arcade&&z>=BOWLING_LOBBY_START&&z<28&&t!=="#"?"bowlingLobby":room,t,xx,y,zz,hash))continue;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
     else if(rock||t==="R"){const f=buildingFrame({x,y:z,width:1,height:1,rotation:resourceRotation(w,x,z)}),add=rotatedAdder((...args)=>this.add(...args),f);drawNaturalRock(add,w.id,xx,y,zz,rock?.id??"stone",rock?.color); }
-   else if(t==="#"){const authored=roomCode(w,x,z);if(roomWall(authored)&&!w.customMineFloor){drawRoomWall((...args)=>this.add(...args),authored,x,z,y);continue;}if(w.customMineFloor||w.deepMineFloor)continue;if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
+   else if(t==="#"){const authored=roomCode(w,x,z);if(roomWall(authored)&&!w.customMineFloor){drawRoomWall((...args)=>this.add(...args),authored,x,z,y);continue;}if(w.customMineFloor)continue;if(w.hedgeMaze){this.add("box",0x345b32,xx,y+.65,zz,.96,1.3,.96);for(let i=0;i<4;i++)this.add("leaf",i%2?0x4d8241:0x3b6b38,xx+(i%2-.5)*.44,y+1.24,zz+(Math.floor(i/2)-.5)*.44,.64,.43,.64,hash+i);}else{const home=w.id==="house"||w.id.startsWith("estate-");this.add("box",home?0xc8b89c:0x766e64,xx,y+.70,zz,1,1.4,1);if(home){this.add("box",0x805c40,xx,y+.09,zz,1.015,.16,1.015);this.add("box",0x9a7453,xx,y+1.39,zz,1.02,.07,1.02);}if(w.dungeon||w.mine)for(let i=0;i<3;i++)this.add("rock",i%2?0x8c8273:0x625c54,xx+(i-1)*.24,y+.30+i*.40,zz,.60,.55,.99,hash+i);}}
    else if(t==="^"){if(w.id!=="outside")this.add("rock",0x89908c,xx,y+.83,zz,1.6,1.8,1.6,hash*.3);else if(hash%7===0&&slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade<.55)this.add("rock",0x757b77,xx,y+.06,zz,.46,.25,.47,hash*.3);}
    else if(t==="|"||t==="!"){if(w.reservoir?.isDam(x,z))reservoirDamTile((...args)=>this.add(...args),xx,zz,y);else this.add("box",0x8c8579,xx,y+.38,zz,.97,.76,.55);}
    else if(t==="B"&&!onFishingDock(w,xx,zz)){bridgeTileModel((...args)=>this.add(...args),w,x,z,(a,b)=>baseGroundHeight(w,a,b),(a,b)=>this.height(w,a,b));}
-   else if(t==="L"&&!flying&&!pathAt(w,x,z)){for(let i=0;i<4;i++)this.add("grass",0x668d43,xx+(i%2-.5)*.36,y,zz+(Math.floor(i/2)-.5)*.35,1.2,1.4,1.2,hash+i); }
    else if(t==="H"){this.building(xx,y,zz,.98,.98);}
    if(t==="."&&(w.id==="house"||w.id.startsWith("estate-"))){for(let k=0;k<4;k++){const zz2=z+(k+.5)/4;this.add("box",[0xb68b5e,0xc39a6d,0xd0a579][(hash+k)%3],xx,y+.012,zz2,.998,.024,.247);}}const plot=w.farmPlots?.[x+","+z],path=pathAt(w,x,z),decor=landscapeAt(w,x,z);if(path&&isMineRail(path.id))drawMineRail((...args)=>this.add(...args),path,x,z,(a,b)=>this.height(w,a,b));if(decor)drawLandscape((...args)=>this.add(...args),w,decor,(a,b)=>this.height(w,a,b),p,(o,d)=>this.addHingedDoor(o,d));if(!decor&&!flying&&!path&&!plot&&!tree&&!rock&&w.id==="outside"&&["G","L","%"].includes(t)&&!w.areaAt?.(x,z)?.farm&&!(w.farmOrigin&&Math.abs(x-w.farmOrigin.x)<50&&Math.abs(z-w.farmOrigin.y)<50)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)&&!w.estateObjects?.some(b=>x>=b.x&&x<b.x+b.w&&z>=b.y&&z<b.y+b.h)&&!w.objects?.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===z)&&!w.portals?.some(o=>Math.floor(o.x)===x&&Math.floor(o.y)===z)){const n=visualNoise(x,z,25);if(slopeAt((a,b)=>this.height(w,a,b),xx,zz).grade>.55)continue;if(n<.024)this.scenery("flowers",xx,y,zz,hash);else if(n<.042)this.scenery("bush",xx,y,zz,hash);else if(n<.055)this.scenery("mushrooms",xx,y,zz,hash);else if(n<.068)this.scenery("pebbles",xx,y,zz,hash);}
-   if(!decor&&!flying&&!path&&!plot&&!tree&&!rock&&t==="G"&&w.id==="outside"&&visualNoise(x,z,29)<.25&&!w.farmTerrain?.has(x+","+z)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)){for(let i=0;i<2;i++){const a=visualNoise(x,z,30+i),b=visualNoise(x,z,32+i);this.add("grass",i?0x7b9256:0x4c693d,x+.15+a*.7,this.height(w,x+.15+a*.7,z+.15+b*.7),z+.15+b*.7,.65,.65,.65,hash+i);}}
+   if(!decor&&!flying&&!path&&!plot&&!tree&&!rock&&(t==="G"||t==="L")&&w.id==="outside"&&!w.farmTerrain?.has(x+","+z)&&!w.buildings?.some(b=>x>=b.x&&x<b.x+b.width&&z>=b.y&&z<b.y+b.height)){
+    const long=t==="L",patch=landscapeNoise(xx*.27,zz*.27),seed=visualNoise(x,z,29);
+    if(long||seed<.08+patch*.28){
+     const count=this.mobile?1:long?3:patch>.58&&seed<.13?2:1;
+     for(let i=0;i<count;i++){
+      const gx=x+.14+visualNoise(x,z,32+i*3)*.72,gz=z+.14+visualNoise(x,z,33+i*3)*.72;
+      if(w.waterModel?.sample(gx,gz)?.edge>=0)continue;
+      const v=visualNoise(x,z,34+i*3),width=long?.92+v*.30:.51+v*.37,height=long?.92+v*.38:.45+v*.45;
+      this.add("grass",[0x4d7241,0x5e8145,0x7c9550,0x5a7949][Math.min(3,Math.floor((patch+v)*2))],gx,this.height(w,gx,gz),gz,width,height,width,hash+v*Math.PI);
+     }
+    }
+   }
    if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1);plantModel((...args)=>this.add(...args),plot.crop,growth,xx,y+.055,zz,plot.dead);if(growth>=1&&!plot.dead)this.add("glow-ball",0xffdf88,xx+.36,y+.12,zz+.36,.045,.045,.045);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(w.deepMineFloor){const gate=(exit=false)=>drawDeepGate((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z),draw=>{const group=new this.T.Group();this.doorRoot.add(group);draw((type,c,x,y,z,a,b,d,ry=0,rz=0)=>this.piece(group,type==="glow-ball"?"ball":type,c,x,y,z,a,b,d,ry,rz,type==="glow-ball"?"gloss":"metal"));if(exit)this.deepExitGatePanel=group;else this.deepGatePanel=group;},exit);gate();if(Number.isInteger(w.deepArena?.exitGateY))gate(true);}
   if(room)roomDetails((...args)=>this.add(...args),room,w);
+  if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);
+  if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
-  interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
+  if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
+  if(w.railCar)drawTrainInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
+  else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
   for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f);if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add,exteriorDoor(w,b),f);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add,exteriorDoor(w,b),f);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
   for(const o of [...(w.estateObjects??[]),...(w.modularConstructionSites??[]),...(w.expansionSites??[])]){const a=o.w??1,b=o.h??1,x=o.x+a/2,z=o.y+b/2,y=this.height(w,x,z);if(!near(x,z,8))continue;
    if(o.building){const complete=stage(o.building)===3;if(complete&&!o.indoor){if(w.id==="outside")drawExteriorFoundation((...args)=>this.add(...args),exteriorLayout(w,{x:o.x,y:o.y,width:a,height:b},(a,b)=>this.height(w,a,b)),(a,b)=>this.height(w,a,b));const style=buildingStyle(o.building);this.building(x,y,z,a,b,style[0],style[1],true,1,style);architectureDetails((...args)=>this.add(...args),o.building,x,y,z,a,b);}else if(!complete){if(!o.indoor){this.add("box",0xb49870,x,y+.025,z,a*.95,.05,b*.95);if(stage(o.building)>=2)this.building(x,y,z,a,b,0xc39b72,0x7e6151,false);}constructionMaterials((...args)=>this.add(...args),o,PLANS[o.building.kind],w,(a,b)=>this.height(w,a,b));}}
-   else{const record=o.furniture??o.fixture,def=o.furniture?FURNITURE[record?.kind]:PLANS[record?.kind];if(def)this.furniture(def.name,x,y,z,def.w,def.h,record.rotation??0);}
+   else{const record=o.furniture??o.fixture,def=o.furniture?FURNITURE[record?.kind]:PLANS[record?.kind];if(def?.moonlightPlush)addMoonlightFurniture(this,this.doorRoot,def.moonlightPlush,x,y,z,record.rotation??0);else if(def)this.furniture(def.name,x,y,z,def.w,def.h,record.rotation??0);}
   }
   for(const f of w.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2,y=this.height(w,x,z);if(!near(x,z))continue;this.furniture(f.type,x,y,z,a,b,f.rotation??0);}
   for(const o of w.objects??[]){if(o.collected||o.type==="npc"||o.type==="service"||o.type==="cellar-stairs"&&w.id==="townhall"||!near(o.x,o.y)||o.monsterLoot)continue;const x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
+   if(["bowling-hall","bowling-cashier","bowling-bar","bowling-rack","bowling-seat"].includes(o.type))continue;
    if(o.type==="collectible-shop"){
     const s=groveShopFoundation(o,(a,b)=>this.height(w,a,b)),front=s.z+s.depth*.49;
     this.building(s.x,s.base,s.z,s.width,s.depth,0xf0d7a2,0x395b40,true,1,[0xf0d7a2,0x395b40,0x61492d,0xc8a34f]);
@@ -306,6 +387,123 @@ export class ThreeWorld{
    else if(o.type==="deep-plate"){this.add("box",0x706078,x,y+.05,z,.86,.10,.86);this.add("box",0xb6a4cc,x,y+.105,z,.65,.025,.65);}
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);if(o.opened&&o.style===2)this.add("cylinder",0x241b14,x,y+.683,z,.44,.024,.44);}
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}
+   else if(o.type==="range-deposit"){this.add("box",0x603d29,x,y+.30,z,.94,.55,.68);for(let i=0;i<5;i++)this.add("box",0x986038,x,y+.14+i*.105,z+.35,.91,.087,.035);for(let i=-2;i<=2;i++){const a=i/2*Math.PI/3;this.add("box",0x9b6639,x,y+.57+Math.cos(a)*.18,z+Math.sin(a)*.33,.96,.12,.25,0,0,-a);}for(const dx of [-.34,.34]){this.add("box",0xcfa251,x+dx,y+.32,z+.36,.095,.55,.04);this.add("box",0xcfa251,x+dx,y+.78,z,.095,.065,.65);}this.add("box",0xefd178,x,y+.48,z+.39,.18,.18,.06);this.add("box",0x382a26,x,y+.48,z+.425,.05,.08,.025);this.shopSign("Bank Deposit",x,y+1.18,z,.98,.25,true);}
+   else if(o.type==="arcade-prizes"){
+    const frame=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),piece=rotatedAdder((...args)=>this.add(...args),frame);
+    const b=(col,dx,dy,dz,w,h,d)=>piece("box",col,x+dx,y+dy,z+dz,w,h,d);
+    b(0x26324c,0,.45,.22,2.2,.9,.66);b(0xf3c76b,0,.93,.22,2.28,.09,.76);
+    b(0x52c9e5,0,.57,.56,2.04,.07,.025);b(0xf28eb7,0,.23,.56,2.04,.06,.025);
+    b(0x34304e,0,1.24,.08-PRIZE_COUNTER_BACK,2.18,2.48,.16);
+    for(const side of [-1,1])b(0x775d9c,side*1.05,1.25,-.24,.10,2.5,.42);
+    for(let row=0;row<3;row++){
+     const sy=1.07+row*.43;b(0xf1c975,0,sy,-.20,2.05,.055,.39);
+     for(let i=0;i<5;i++){const dx=(i-2)*.39,col=[0xffa1c7,0x7acadd,0xf1d46e,0xa99be5,0x9cdb9e][(i+row)%5];
+      if(row===2){piece("ball",col,x+dx,y+sy+.15,z-.19,.22,.25,.20);for(const side of [-1,1])for(let j=0;j<3;j++)piece("ball",col,x+dx+side*(.12+j*.025),y+sy+.17+j*.035,z-.19,.07,.07,.055);piece("ball",0x24263c,x+dx-.045,y+sy+.18,z-.09,.025,.025,.025);piece("ball",0x24263c,x+dx+.045,y+sy+.18,z-.09,.025,.025,.025);}
+      else{b(col,dx,sy+.12,-.19,.25,.23,.20);b(0xffefce,dx,sy+.12,-.085,.065,.23,.012);b(0xffefce,dx,sy+.14,-.085,.25,.045,.012);}
+      b(0xfff2cb,dx,sy+.035,.005,.16,.05,.018);
+     }
+    }
+    b(0x273653,0,2.38,-.19,2.28,.34,.44);this.shopSign("PRIZE REDEMPTION",x,y+2.38,z+.04,2.12,.23,false,frame);
+    this.shopSign("TICKETS  •  PRIZES",x,y+.40,z+.57,1.84,.20,false,frame);
+    b(0x202a3a,.74,1.01,.22,.29,.13,.24);b(0x8ddbbd,.74,1.085,.22,.23,.018,.17);
+   }
+   else if(o.type==="arcade-station"){const g=o.game,accent=[0xf28eb7,0x58c9de,0xf3c76b,0x9b89eb][(Math.floor(o.x)+Math.floor(o.y))%4];const box=(col,dx,dy,dz,a,b,c)=>this.add("box",col,x+dx,y+dy,z+dz,a,b,c);
+    const layout=arcadeStationLayout(g);
+    if(g==="bowling"){this.buildArcadeLanes(o,y,p.arcadePlay?.id==="bowling");continue;}
+    if(isLoungeGame(g)){buildLoungeMachine(this,o,x,y,z);continue;}
+    if(g===MOONLIGHT_CLAW){buildMoonlightCabinet(this,w,o,x,y,z);continue;}
+    if(isBallCabinet(g)){this.buildBallMachine(o,x,y,z);continue;}
+    if(g==="lights"){this.buildLightMachine(o,x,y,z);continue;}
+    if(g==="pusher"){
+     // Blue redemption cabinet, angled safety glass, chrome tray, payout door and marquee.
+     box(0x153b78,0,.12,0,1.48,.24,1.85);box(0x245bab,0,.48,0,1.40,.72,1.78);
+     box(0x172d51,0,.45,.905,1.27,.57,.035);box(0x375fa5,0,.46,.93,1.16,.47,.025);
+     box(0xd4b367,0,.43,.947,.54,.29,.045);box(0x142338,0,.43,.975,.44,.21,.045);
+     box(0x25394b,.46,.68,.94,.19,.24,.045);box(0xc8ccd3,.46,.74,.972,.12,.025,.028);
+     box(0x94a2ac,0,.87,.04,1.32,.09,1.60);box(0x677789,0,.96,.02,1.10,.055,1.46);
+     box(0x2a3846,0,.90,.82,1.10,.12,.14);box(0xd4b36e,0,.97,.77,1.10,.035,.075);
+     for(const side of [-1,1]){
+      box(0x345793,side*.68,1.57,-.75,.13,1.39,.20);box(0x345793,side*.68,1.10,.76,.12,.31,.18);
+      box(0x83e2e5,side*.65,1.59,-.63,.035,1.11,.035);
+      box(0xc6d1d6,side*.58,1.025,.02,.055,.13,1.52);
+      const T=this.T,glassKey="coin-pusher-glass";if(!this.materials.has(glassKey))this.materials.set(glassKey,new T.MeshStandardMaterial({color:0x9ddce7,transparent:true,opacity:.14,roughness:.12,metalness:.05,depthWrite:false,side:T.DoubleSide}));
+      // Slanted side profile: front is low, back is tall.
+      const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute([0,.98,.79,0,1.31,.79,0,2.08,-.77,0,.98,-.77],3));geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+      const pane=new T.Mesh(geo,this.materials.get(glassKey));pane.position.set(x+side*.63,y,z);pane.userData.plantGeometry=true;this.staticRoot.add(pane);
+      // Silver diagonal glass frame.
+      for(let j=0;j<16;j++){const f=(j+.5)/16;box(0x9aaab6,side*.65,1.31+.77*f,.79-1.56*f,.075,.08,.115);}
+     }
+     box(0x263e65,0,1.56,-.80,1.35,1.08,.13);box(0x9aaab1,0,1.42,-.70,1.18,.60,.045);
+     box(0x254c88,0,2.15,-.73,1.45,.37,.27);box(0x62d2e2,0,1.965,-.61,1.31,.05,.08);
+     this.shopSign("STARLIGHT COIN PUSHER",x,y+2.15,z-.58,1.31,.25,false);
+     box(0x345793,0,1.31,.79,1.38,.08,.09);box(0x80b6c9,0,1.27,.82,1.19,.025,.04);
+     this.shopSign("COIN & PLUSH PRIZES",x,y+.60,z+.98,1.08,.10,false);
+     continue;
+    }
+    if(g==="wheel"){
+     // Deep blue redemption cabinet with curved green hood, black rails and a rotating drum.
+     const T=this.T,cy=y+layout.h,cz=z+WHEEL_CENTER_Z;
+     box(0x143657,0,.09,0,1.48,.18,1.82);box(0x218ac0,0,.37,.12,1.40,.56,1.48);
+     box(0x15547e,0,.66,.56,1.44,.10,.58);box(0x111d2a,0,.73,.66,1.47,.09,.42);
+     for(const side of [-1,1]){
+      box(0x216da1,side*.66,.52,.10,.14,.92,1.57);
+      box(0x358e42,side*.62,1.38,-.40,.18,1.40,.83);
+      box(0x8acb43,side*.62,1.79,-.26,.19,.74,1.08);
+      // Arc-shaped rails follow the exposed curved drum instead of surrounding a flat monitor.
+      for(let j=0;j<18;j++){const t=-WHEEL_ARC+(j+.5)*2*WHEEL_ARC/18,rad=WHEEL_RADIUS+.045;
+       this.add("box",0x14222b,x+side*.57,cy+rad*Math.sin(t),cz+rad*Math.cos(t),.085,rad*2*WHEEL_ARC/18+.015,.095,0,0,-t);}
+      box(0x1e2c38,side*.53,.73,.53,.13,.12,.44);
+      this.add("cylinder",0x1a2c3d,x+side*.56,cy,cz,.34,.10,.34,0,Math.PI/2);
+     }
+     // Green upper canopy and back; top marquee is separate from the rotating drum.
+     for(let j=0;j<14;j++){const t=1.16+(j+.5)*1.63/14,rad=WHEEL_RADIUS+.10;
+      this.add("box",j%2?0x82c43e:0x75b939,x,cy+rad*Math.sin(t),cz+rad*Math.cos(t),1.40,rad*1.63/14+.023,.14,0,0,-t);}
+     box(0x4b9e45,0,1.28,-.73,1.30,1.33,.20);
+     box(0x182b45,0,2.05,-.02,.90,.29,.15);this.shopSign("TICKET SPIN",x,y+2.05,z+.065,.82,.20,false);
+     box(0x102a42,-.39,.39,.876,.22,.28,.025);box(0x788a92,-.39,.47,.894,.13,.035,.025);
+     box(0x13283a,.38,.31,.876,.25,.13,.025);this.shopSign("1 COIN",x,y+.50,z+.897,.32,.12,false);
+     // Fixed red pointers at the reading line, leaving the number itself unobstructed.
+     for(const side of [-1,1]){box(0xc62e30,side*.61,layout.h,.60,.10,.09,.20);
+      box(0xe94b36,side*.49,layout.h,.65,.24,.045,.065);}
+     const key="arcade-ticket-drum-face";let material=this.signMaterials.get(key);
+     if(!material){const texture=new T.CanvasTexture(paintWheel(document.createElement("canvas")));texture.colorSpace=T.SRGBColorSpace;texture.wrapT=T.RepeatWrapping;texture.offset.y=-WHEEL_IDLE_ANGLE/(2*Math.PI);texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide});this.signMaterials.set(key,material);}
+     this.geo.ticketDrum??=wheelSurfaceGeometry(T);
+     const face=new T.Mesh(this.geo.ticketDrum,material);face.position.set(x,cy,cz);this.signRoot.add(face);
+     continue;
+    }
+    if(layout.table){const {w:a,d:b,h}=layout,base=h-.12,wide=["pool","hockey","foos"].includes(g);
+     if(h>.2)for(const i of [-1,1])for(const j of [-1,1])box(0x34334c,i*a*.39,base/2,j*b*.38,.15,base,.15);
+     box(0x574b73,0,h-.10,0,a,.20,b);box(g==="pool"||g==="foos"?0x36886f:g==="hockey"?0xc6e8ec:0xbc9566,0,h+.005,0,layout.screenW,.025,layout.screenH);
+     for(const i of [-1,1]){box(accent,i*(a-.10)/2,h+.045,0,.09,.12,b);if(g!=="hockey")box(0x34334c,0,h+.035,i*(b-.10)/2,a,.09,.09);}
+     if(g==="hockey"){
+      // Commercial air hockey cabinet: enclosed blower, chrome trim, puck returns and digital scoring.
+      const T=this.T,key="air-hockey-playfield";
+      if(!this.signMaterials.has(key)){
+       const map=new T.CanvasTexture(hockeyPlayfield());map.colorSpace=T.SRGBColorSpace;
+       map.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
+       this.signMaterials.set(key,new T.MeshBasicMaterial({map,toneMapped:false}));
+      }
+      const field=new T.Mesh(this.signGeometry,this.signMaterials.get(key));
+      field.name="Air Hockey Playfield";field.rotation.x=-Math.PI/2;
+      field.position.set(x,y+h+.0185,z);field.scale.set(layout.screenW,layout.screenH,1);this.signRoot.add(field);
+      box(0x172940,0,h-.26,0,a*.88,.30,b*.82);box(0x233a5c,0,.10,0,a*.76,.20,b*.69);
+      for(const side of [-1,1]){
+       box(0xe5ecf2,side*(a/2+.005),h-.065,0,.035,.12,b*.95);
+       box(0x39c4ed,side*(a/2+.024),h-.065,0,.018,.035,b*.82);
+       for(let j=-5;j<=5;j++)box(0x0e1b2a,side*(a*.445),h-.25,j*.075,.015,.08,.035);
+       box(0x111b2c,0,h-.27,side*(b*.412),.40,.16,.035);
+       box(0xb9cbd6,0,h-.36,side*(b*.435),.43,.035,.14);
+      }
+      this.shopSign("AIR HOCKEY",x,y+h-.24,z+b*.42,.78,.12,false);
+      const goal=layout.screenW*HOCKEY_GOAL/HOCKEY_WIDTH,segment=(a-goal)/2;for(const end of [-1,1]){for(const side of [-1,1])box(0x34334c,side*(goal/2+segment/2),h+.045,end*(b-.10)/2,segment,.12,.09);box(0x182334,0,h-.012,end*(b-.06)/2,goal,.035,.14);box(end===1?0x2879b4:0xb14f60,0,h-.08,end*(b/2+.02),goal,.11,.06);}}
+     if(g==="foos")for(let i=-1;i<=1;i++){box(0xc5c8d1,0,h+.07,i*.33,a+.12,.035,.035);for(let j=-2;j<=2;j++)box(i%2?0xf28eb7:0x58c9de,j*.36,h+.08,i*.33,.08,.12,.08);}
+     if(g==="bowling")for(let i=-1;i<=1;i++)box(0xf9f1e1,i*.22,h+.14,-1.45,.095,.25,.095);
+     if(g==="skee"||g==="hoops"){box(0x35405c,0,h+.43,-b*.43,a,.75,.13);box(accent,0,h+.43,-b*.43+.08,a*.72,.46,.03);}
+    }
+    else if(g==="darts"){box(0x65493c,0,.83,0,.20,1.65,.22);box(0x503830,0,.08,0,1.05,.16,.65);box(0x583f35,0,1.35,.39,1.65,1.05,.22);for(const [size,col,depth] of [[.91,0x25262a,.52],[.82,0xe0cca3,.53],[.75,0x30302b,.54],[.52,0xceb98e,.55],[.16,0x328d70,.56],[.07,0xbc3947,.57]])this.add("ball",col,x,y+1.35,z+depth,size,size,.022);box(0xe1c8a0,0,.025,1.65,1.2,.03,.075);}
+    else {box(0x272940,0,.82,0,1.45,1.65,.95);box(accent,0,1.82,0,1.48,.30,1.0);box(0x0c1728,0,1.35,.49,1.16,.72,.06);box(0x526d9d,0,1.35,.53,1.05,.61,.025);box(accent,0,.84,.56,1.43,.12,.38);for(let j=-1;j<=1;j++)this.add("ball",accent,x+j*.25,y+.93,z+.67,.13,.13,.13);if(isScreenGame(g))this.addAttractScreen(o,x,y,z,layout);}
+    if(layout.table){box(0x38425c,0,layout.h-.065,layout.d/2+.016,layout.w*.65,.13,.035);this.shopSign(o.label,x,y+layout.h-.065,z+layout.d/2+.048,Math.min(1.15,layout.w*.65),.105,false);}else this.shopSign(o.label,x,y+2.04,z+.56,1.40,.22,false);
+   }
    else if(o.type==="lodestone"){this.add("cylinder",0x8395ae,x,y+.09,z,.8,.18,.8);this.add("rock",0x9589e1,x,y+.65,z,.48,1.03,.48);}
    else if(o.type==="fire"){/* Animated separately by CampfireView. */}
    else if(o.campfireAsh){drawAshPile((...args)=>this.add(...args),x,y,z);}
@@ -324,7 +522,7 @@ export class ThreeWorld{
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   for(const ladder of w.poolLadders??[])if(near(ladder.x,ladder.z,5))drawPoolLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of w.escapeLadders??ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
-  const usedSigns=new Set(this.signRoot.children.map(m=>m.material));for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
+  const usedSigns=new Set();this.signRoot.traverse(m=>{if(m.material)for(const mat of Array.isArray(m.material)?m.material:[m.material])usedSigns.add(mat);});for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map?.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
  }
  // Each nearby map retains its own exact meshes, doors and terrain chunks.
  // The portal draws those meshes in a separate scene, not through the facade.
@@ -342,11 +540,11 @@ export class ThreeWorld{
  writeCache(state){for(const k of this.cacheFields)this[k]=state[k];}
  cacheRoots(state){return [state.staticRoot,state.terrainRoot,state.doorRoot,state.signRoot];}
  freshCache(){
-  const T=this.T;return {staticRoot:new T.Group(),terrainRoot:new T.Group(),doorRoot:new T.Group(),signRoot:new T.Group(),doorPanels:[],deepGatePanel:null,deepExitGatePanel:null,signMaterials:new Map(),terrainChunks:new Map(),terrainPending:[]};
+  const T=this.T;return {staticRoot:new T.Group(),terrainRoot:new T.Group(),doorRoot:new T.Group(),signRoot:new T.Group(),doorPanels:[],arcadeGlassDoors:[],moonlightCabinets:[],deepGatePanel:null,deepExitGatePanel:null,signMaterials:new Map(),attractScreens:[],lightMachines:[],ballMachines:[],terrainChunks:new Map(),terrainPending:[]};
  }
  discardCache(state){
   for(const root of this.cacheRoots(state)){root.removeFromParent();}
-  for(const m of state.staticRoot.children)m.dispose?.();
+  for(const m of state.staticRoot.children){if(m.userData.plantGeometry)m.geometry.dispose();m.dispose?.();}
   for(const g of [...state.terrainRoot.children])this.disposeTerrainGroup(g);
   for(const mat of state.signMaterials.values()){mat.map?.dispose();mat.dispose();}
   state.staticRoot.clear();state.doorRoot.clear();state.signRoot.clear();
@@ -359,10 +557,10 @@ export class ThreeWorld{
   this.writeCache(next);this.cacheWorld=w;this.scene.add(...this.cacheRoots(next));this.renderer.shadowMap.needsUpdate=true;
   while(this.sceneCaches.size>3){const [key,old]=this.sceneCaches.entries().next().value;this.discardCache(old);this.sceneCaches.delete(key);this.discardPortalActors(key);this.portalWarmed.delete(key);}
  }
- prepareNeighbor(dest,back,p,now,mode,r){
+ prepareNeighbor(dest,back,p,now,mode,r,railFrame=null){
   if(dest===this.cacheWorld)return null;
   const active=this.readCache(),state=this.sceneCaches.get(dest)??this.freshCache();
-  this.sceneCaches.delete(dest);const f=travelDoorFrame(dest,back),x=f.x+f.ix*.8,z=f.z+f.iz*.8,t=dest.tileSize,proxy={...p,x:x*t,y:z*t,devFlying:false,devEditing:false};
+  this.sceneCaches.delete(dest);const f=railFrame??travelDoorFrame(dest,back),x=f.x+f.ix*.8,z=f.z+f.iz*.8,t=dest.tileSize,proxy={...p,x:x*t,y:z*t,devFlying:false,devEditing:false};
   this.writeCache(state);this.prewarming=true;
   try{
    const [ax,az]=nearSceneryAnchor(x,z,4);
@@ -380,7 +578,7 @@ export class ThreeWorld{
    for(const e of this.entities.values())e.used=false;
    const place=(g,x,z)=>{g.position.set(x,walkHeight(w,x,z),z);const shadow=g.userData.contactShadow;if(shadow)positionContactShadow(shadow,x,z,(a,b)=>walkHeight(w,a,b),0,g.userData.shadowBoss,g.userData.shadowMounted);};
    const near=(x,z)=>Math.abs(x-frame.x)<=r+3&&Math.abs(z-frame.z)<=r+3;
-   for(const o of w.objects??[]){if(o.collected||o.type!=="npc"||!near(o.x+.5,o.y+.5))continue;const x=o.x+.5,z=o.y+.5,g=this.entity("npc:"+o.id,"axolotl",o,"");place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??false,null,o.npcActivity==="working",1,false,false,o.facing);}
+   for(const o of w.objects??[]){if(o.collected||o.type!=="npc"||!near(o.x+.5,o.y+.5))continue;const x=o.x+.5,z=o.y+.5,g=this.entity("npc:"+o.id,"axolotl",o,"");place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??false,null,o.npcActivity==="working",1,false,false,o.npcMoving?o.npcHeading??o.facing:o.facing);}
    for(const e of w.enemies??[]){if(e.hp<=0||!near(e.x/w.tileSize,e.y/w.tileSize))continue;const x=e.x/w.tileSize,z=e.y/w.tileSize,g=this.entity("enemy:"+e.id,"enemy",{...e.def,boss:e.boss,modelId:e.modelId},"",e.hp/e.maxHp);place(g,x,z);g.rotation.y=Number.isFinite(e.facingAngle)?Math.PI/2-e.facingAngle:0;this.animateFarmAnimal(g,x,z,time);if(g.userData.deepRig)animateDeepCreature(g.userData.deepRig,e,x,z,time,0);if(g.userData.knightRig)animateKnight(g,e,x,z,time,0);const record=this.entities.get("enemy:"+e.id);if(record?.bar)record.bar.visible=false;}
    for(const [id,e] of this.entities)if(!e.used){this.removeEntity(e);this.entities.delete(id);}
    return state.root;
@@ -392,6 +590,26 @@ export class ThreeWorld{
   try{for(const e of this.entities.values())this.removeEntity(e);state.root.removeFromParent();state.root.clear();this.portalActors.delete(w);}
   finally{[this.entities,this.dynamicRoot,this.shadowRoot]=previous;}
  }
+ updateLiveTrains(w,p){
+  const T=this.T;this.trainRoot??=new T.Group();if(!this.trainRoot.parent)this.scene.add(this.trainRoot);this.trainModels??=new Map();const active=new Set(),px=p.x/w.tileSize,pz=p.y/w.tileSize;
+  for(const a of liveTrains(w)){if(Math.hypot(a.x-px,a.z-pz)>45)continue;active.add(a.id);let g=this.trainModels.get(a.id);if(!g){g=new T.Group();this.trainRoot.add(g);this.trainModels.set(a.id,g);
+   const part=(col,x,y,z,ww,hh,dd)=>this.piece(g,"box",col,x,y,z,ww,hh,dd);
+   for(let car=0;car<3;car++){const z=car*1.7;part(0x25394e,0,.27,z,.69,.30,1.6);part(car?0x397f92:0x9b3d46,0,.70,z,.72,.66,1.57);part(0xd8c49a,0,1.08,z,.76,.15,1.62);for(const side of [-1,1]){for(let j=-1;j<=1;j++)part(0x9ed8ec,side*.37,.82,z+j*.43,.025,.30,.30);for(const end of [-1,1])this.piece(g,"cylinder",0x20252c,side*.31,.19,z+end*.50,.26,.12,.26,0,Math.PI/2);}if(!car)part(0xffefad,0,.72,z-.80,.35,.15,.035);if(car<2)part(0x252a30,0,.27,z+.85,.25,.12,.20);}
+  }g.visible=true;g.position.set(a.x,a.y+.06,a.z);g.rotation.y=Math.atan2(-a.dx,-a.dz);}
+  for(const [id,g] of this.trainModels)if(!active.has(id))g.visible=false;
+ }
+ renderRailWindows(w,p,time,weather){
+  const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(512,256));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));this.railWindowGeometry=new T.PlaneGeometry(.88,1.22);}
+  const group=this.railWindows;group.visible=!!w.railCar;if(!group.visible)return;const pos=w.railPosition,world=this.worldSource?.();if(!pos||!world)return;
+  if(group.children.length===0)for(let side=0;side<2;side++)for(let z=1;z<w.height-1;z++){const m=new T.Mesh(this.railWindowGeometry,this.railWindowMaterials[side]);m.position.set(side===0?1.08:w.width-1.08,1.32,z+.52);m.rotation.y=Math.PI/2;group.add(m);}
+  if(time-(this.lastRailWindowTime??-Infinity)<.10)return;this.lastRailWindowTime=time;
+  const state=this.prepareNeighbor(world,null,p,time,"first",12,{x:pos.x,z:pos.z,ix:0,iz:0});if(!state)return;
+  const roots=this.cacheRoots(state),pc=this.portalCamera,prev=this.renderer.getRenderTarget(),shadow=this.renderer.shadowMap.enabled,clips=this.renderer.clippingPlanes;
+  const hour=((weather?.minutes??720)%1440)/60,day=clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1),sky=new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day);
+  this.portalScene.background.copy(sky);this.portalScene.fog.color.copy(sky);this.portalAmbient.intensity=.65+day*1.15;this.portalSun.intensity=.18+day*2.1;this.portalScene.add(...roots);
+  try{this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];for(let i=0;i<2;i++){const side=i===0?-1:1,dx=(pos.dz||0)*side,dz=-(pos.dx||0)*side;pc.aspect=2;pc.fov=65;pc.updateProjectionMatrix();pc.position.set(pos.x,pos.y+1.6,pos.z);pc.lookAt(pos.x+(dx||(!dz?side:0))*10,pos.y+1.1,pos.z+dz*10);this.renderer.setRenderTarget(this.railWindowTargets[i]);this.renderer.clear();this.renderer.render(this.portalScene,pc);}}
+  finally{this.renderer.setRenderTarget(prev);this.renderer.shadowMap.enabled=shadow;this.renderer.clippingPlanes=clips;for(const root of roots)root.removeFromParent();}
+ }
  renderDoorPortal(w,p,time,mode,r,camera,weather){
   this.portalSurface.visible=false;if(mode==="top"||p.devFlying||p.bossCinematic)return;
   const world=this.worldSource?.();if(!world)return;
@@ -401,8 +619,8 @@ export class ThreeWorld{
    const dest=o.target==="outside"?world:world.interiors?.[o.target],back=dest&&reciprocalDoor(world,w,o,dest);if(!back||dest===w)continue;
    candidates.push({o,f,d,dest,back});
   }
-  candidates.sort((a,b)=>(a.o.open?0:1)-(b.o.open?0:1)||a.d-b.d);const next=candidates[0];if(!next)return;
-  const {o,f,dest,back,d}=next,state=this.prepareNeighbor(dest,back,p,time,mode,r);if(!state||d>6.5)return;if(!o.open&&(state.terrainPending?.length||this.portalWarmed?.get(dest)===state.sceneryStamp))return;
+  candidates.sort((a,b)=>Number(doorOpenFraction(b.o,time*1000,p)>0)-Number(doorOpenFraction(a.o,time*1000,p)>0)||a.d-b.d);const next=candidates[0];if(!next)return;
+  const {o,f,dest,back,d}=next,state=this.prepareNeighbor(dest,back,p,time,mode,r);if(!state||d>6.5)return;const opening=doorOpenFraction(o,time*1000,p);if(opening<=0&&(state.terrainPending?.length||this.portalWarmed?.get(dest)===state.sceneryStamp))return;
   const panel=this.doorPanels.find(a=>a.o===o);if(!panel)return;
   const to=travelDoorFrame(dest,back),link=doorLink(f,to),T=this.T,srcY=panel.d.y,destPanel=state.doorPanels.find(a=>a.o===back),dstY=destPanel?.d.y??this.height(dest,to.x,to.z),dy=walkHeight(w,f.x,f.z)-walkHeight(dest,to.x,to.z);
   const {cs,sn}=link,pc=this.portalCamera,position=camera.position;
@@ -419,14 +637,18 @@ export class ThreeWorld{
    if(destPanel)destPanel.g.visible=false;
    // Exclude geometry on the viewer's side of the destination threshold.
    const normal=new T.Vector3(to.ix,0,to.iz);this.renderer.clippingPlanes=[new T.Plane().setFromNormalAndCoplanarPoint(normal,new T.Vector3(to.x+to.ix*.015,0,to.z+to.iz*.015))];
-   this.surface.player.value.set(to.x,walkHeight(dest,to.x,to.z)+.65,to.z);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=!!o.open;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
+   this.surface.player.value.set(to.x,walkHeight(dest,to.x,to.z)+.65,to.z);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=opening>0;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
   }finally{this.surface.player.value.copy(previousPlayer);this.surface.wind.value=previousWind;this.renderer.setRenderTarget(previousTarget);this.renderer.clippingPlanes=previousClips;this.renderer.shadowMap.enabled=previousShadow;if(destPanel)destPanel.g.visible=previousDoorVisible;for(const root of roots)root.removeFromParent();actors.removeFromParent();}
  }
- disposePortalView(){for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
+ disposePortalView(){this.railWindows?.removeFromParent();this.railWindowGeometry?.dispose();for(const t of this.railWindowTargets??[])t.dispose();for(const m of this.railWindowMaterials??[])m.dispose();for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
  addHingedDoor(o,d){const g=new this.T.Group(),w=d.width??.82;g.position.set(d.x,d.y,d.z);this.doorRoot.add(g);this.piece(g,"box",d.metal?0x555f64:d.color??0x90623a,w/2,d.h/2,0,w,d.h,.09,0,0,d.metal?"metal":"skin");for(let k=1;k<6;k++)this.piece(g,"box",d.metal?0x353f46:0x654529,k*w/6,d.h/2,.048,.017,d.h*.95,.014);for(const yy of [d.h*.22,d.h*.78])this.piece(g,"box",d.metal?0x899398:0x4c3d2d,w/2,yy,.065,w*.95,.065,.025);for(const side of [-1,1])this.piece(g,"ball",0xd6b574,w*.85,d.h*.51,side*.075,.075,.075,.075,0,0,"metal");this.doorPanels.push({o,d,g});}
- updateHingedDoors(p,time){for(const {o,d,g} of this.doorPanels){const locked=o.memberOnly&&!p.paidMembership,target=o.open&&!locked?1:0,elapsed=time*1000-(o.doorTransitionAt??-10000),f=locked?1:Math.max(0,Math.min(1,elapsed/380)),smooth=f*f*(3-2*f),angle=target?smooth:1-smooth;g.rotation.y=d.yaw+Math.PI/2*angle;}}
+ updateHingedDoors(p,time){for(const {o,d,g} of this.doorPanels){const fraction=doorOpenFraction(o,time*1000,p);g.visible=true;
+  // Both exterior and interior facades expose local +Z to the player.
+  // Swing into that clear half-space rather than into solid wall geometry.
+  g.rotation.y=d.yaw-Math.PI*0.55*fraction;
+ }}
  axolotl(group,a={}){return buildRig(this.T,group,(...args)=>this.piece(...args),{...a,skin:color(a.skin,0xe991b4),belly:color(a.belly,0xffe0e4),gill:color(a.gills,0xc8588a),eye:color(a.eyeColor,0x233244),accessory:color(a.accessoryColor,0xe6b859)},armorModel);}
- animateCharacter(g,x,z,time,moving,walkTime,working=false,attack=1,holding=false,mounted=false,facing="down"){const state=g.userData.gait??={};const dt=Math.min(.1,Math.max(0,time-(state.time??time)));updateGait(state,time,x,z,moving,walkTime);const pose=gaitPose(state.phase,state.amount,time,working,attack,holding,mounted);const rig=g.userData.rig;if(rig)applyGait(rig,pose);g.rotation.y=smoothFacing(state.heading,facingYaw(facing),dt);state.heading=g.rotation.y;return pose;}
+ animateCharacter(g,x,z,time,moving,walkTime,working=false,attack=1,holding=false,mounted=false,facing="down"){const state=g.userData.gait??={};const dt=Math.min(.1,Math.max(0,time-(state.time??time)));updateGait(state,time,x,z,moving,walkTime);const pose=gaitPose(state.phase,state.amount,time,working,attack,holding,mounted);const rig=g.userData.rig;if(rig)applyGait(rig,pose);g.rotation.y=smoothFacing(state.heading,Number.isFinite(facing)?facing:facingYaw(facing),dt);state.heading=g.rotation.y;return pose;}
 
  buildFarmAnimal(g,kind,c,key){
   const T=this.T,rig=new T.Group();g.add(rig);g.userData.farmAnimal={rig,kind,legs:[],head:null};
@@ -463,7 +685,9 @@ export class ThreeWorld{
  }
  entity(key,type,appearance={},label="",hp=1){let e=this.entities.get(key);const stamp=JSON.stringify([type,appearance.skin,appearance.gills,appearance.belly,appearance.eyeColor,appearance.eyes,appearance.gillStyle,appearance.tail,appearance.pattern,appearance.head,appearance.face,appearance.neck,appearance.blush,appearance.accessoryColor,appearance.color,appearance.appearance,appearance.modelId,appearance.boss,appearance.mount,appearance.gear]);if(e?.stamp!==stamp){if(e)this.removeEntity(e);const g=new this.T.Group();this.dynamicRoot.add(g);e={g,stamp,label:null,bar:null,used:false};this.entities.set(key,e);if(type==="axolotl"||type==="enemy"){const shadow=createContactShadow(this.T,this.contactShadowTexture);this.shadowRoot.add(shadow);e.shadow=shadow;g.userData.contactShadow=shadow;g.userData.shadowBoss=!!appearance.boss;g.userData.shadowMounted=!!appearance.mount;}
    if(type==="axolotl"){g.userData.rig=this.axolotl(g,appearance);if(appearance.mount){this.piece(g,"ball",0x8f694c,0,.15,0,.60,.50,1.03);this.piece(g,"ball",0x93694d,0,.54,.46,.27,.50,.35);}}
-   else if(type==="enemy"){const c=color(appearance.color,0x6ea66a),a=appearance.appearance??"";if(deepModel(appearance.modelId)){g.userData.deepRig=buildDeepCreature(this.T,g,(...args)=>this.piece(...args),appearance.modelId);}else if(a==="knight"){g.userData.knightRig=buildKnight(this.T,g,(...args)=>this.piece(...args),armorModel,appearance);}else if(/^(chicken|cow|horse)$/.test(a)){this.buildFarmAnimal(g,a,c,key);}
+   else if(type==="enemy"){const c=color(appearance.color,0x6ea66a),a=appearance.appearance??"";if(deepModel(appearance.modelId)){g.userData.deepRig=buildDeepCreature(this.T,g,(...args)=>this.piece(...args),appearance.modelId,appearance);}else if(a==="knight"){g.userData.knightRig=buildKnight(this.T,g,(...args)=>this.piece(...args),armorModel,appearance);}else if(/^(chicken|cow|horse)$/.test(a)){this.buildFarmAnimal(g,a,c,key);}
+    else if(a==="range_target"){const r=appearance.rangeRadius??.42;this.piece(g,"box",0x795638,0,.43,0,.09,.86,.09);for(const [scale,col,z] of [[1,c,.02],[.72,0xf8eee0,.045],[.48,0xb93a3a,.07],[.22,0xffd752,.095]])this.piece(g,"ball",col,0,.9,z,r*2*scale,r*2*scale,.09);}
+    else if(a==="range_axolotl"){g.userData.rig=this.axolotl(g,{skin:"#f4a5c7",gills:"#df598c"});}
     else if(/dummy/i.test(a)){this.piece(g,"box",c,0,.48,0,.53,.63,.43);this.piece(g,"ball",0xaeb8bf,0,.92,0,.49,.47,.45);this.piece(g,"box",0x383f45,0,.94,.21,.30,.055,.05);this.piece(g,"box",0xc3c7c6,.37,.5,.15,.08,.7,.08);}
     else if(/rat|mole/i.test(a)){this.piece(g,"ball",c,0,.28,0,.61,.49,.83);this.piece(g,"ball",c,0,.38,.39,.42,.34,.39);this.piece(g,"ball",0x453c3b,0,.36,.58,.10,.09,.10);for(const s of [-1,1])this.piece(g,"ball",c,s*.16,.56,.33,.16,.19,.10);this.piece(g,"cylinder",0xa4786c,0,.16,-.55,.05,.55,.05,0,0).rotation.x=Math.PI/2;}
     else{const body=/slime/i.test(a+" "+(appearance.name??""))?new this.T.Group():g;if(body!==g){g.add(body);g.userData.slimeBody=body;}this.piece(body,"ball",c,0,.315,0,.85,.63,.77,0,0,"gloss");for(const s of [-1,1])this.piece(body,"ball",0x223632,s*.17,.40,.34,.08,.10,.06);}
@@ -474,9 +698,24 @@ export class ThreeWorld{
   if(type==="enemy"){if(!e.bar){const bar=new this.T.Mesh(this.geo.box,this.material(0xe05957));bar.position.set(0,e.g.userData.deepRig?e.g.userData.deepRig.height*e.g.userData.deepRig.p.size+.12:1.12,0);e.g.add(bar);e.bar=bar;}e.bar.scale.set(clamp(hp,0,1)*.66,.065,.065);e.bar.visible=hp>0;}
   return e.g;
  }
- updateTool(player,tool,q,time,working,mode,appearance,pose){const id=tool?.id??tool?.toolType??tool?.name??"",first=mode==="first";const key=id+":"+first+":"+(appearance?.skin??"")+":"+ (appearance?.gear?.gloves?.id??"");if(this.toolStamp!==key||this.toolParent!==player){if(this.toolModel)this.toolModel.removeFromParent();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player.userData.rig?.grip??player).add(group);const skin=color(appearance?.skin,0xe991b4);if(first){this.piece(group,"ball",skin,0,-.12,.06,.20,.28,.18);this.armor(group,appearance?.gear,true);}if(id)heldModel((...args)=>this.piece(group,...args),tool);}
-  this.hand.visible=first;const model=this.toolModel;model.scale.setScalar(1);model.position.set(first?.42+(pose?.handX??0):0,first?-.48+(pose?.handY??0):0,first?-.95:.045);model.rotation.set(first?((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0)):0,0,-.45+(first?(pose?.handRoll??0):0));model.visible=first||!!id;}
- supplyArt(group,item){heldModel((...args)=>this.piece(group,...args),item);if(!supplyLabelNeeded(item))return;const T=this.T,key=item.id??item.name;let mat=this.supplyLabelMaterials.get(key);if(!mat){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=128;const c=canvas.getContext("2d");c.fillStyle="#f6e8be";c.fillRect(0,0,256,128);c.strokeStyle="#8e704a";c.lineWidth=6;c.strokeRect(4,4,248,120);c.textAlign="center";c.textBaseline="middle";c.font="40px system-ui";c.fillText(item.icon??"◆",128,38);c.fillStyle="#463923";c.font="bold 24px system-ui";c.fillText(item.name??String(key).replaceAll("_"," "),128,91,240);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false});this.supplyLabelMaterials.set(key,mat);}const mesh=new T.Mesh(this.geo.box,mat);mesh.position.set(0,.12,.095);mesh.scale.set(.17,.085,.005);group.add(mesh);}
+ updateTool(player,tool,q,time,working,mode,appearance,pose,bowDraw=0,bowDrawing=false){
+ const id=tool?.id??tool?.toolType??tool?.name??"",first=mode==="first",bow=heldType(tool)==="bow",key=id+":"+(tool?.ballWeight??"")+":"+first+":"+(appearance?.skin??"")+":"+(appearance?.gear?.gloves?.id??"");
+ if(this.toolStamp!==key||this.toolParent!==player){
+  this.toolModel?.removeFromParent();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player.userData.rig?.grip??player).add(group);
+  const skin=color(appearance?.skin,0xe991b4);
+  if(first){this.piece(group,"ball",skin,0,bow?-.035:-.12,.035,.17,.20,.18);this.armor(group,appearance?.gear,true);}
+  const art=bow?new this.T.Group():group;if(bow){group.add(art);group.userData.bowArt=art;}
+  if(id==="lane_ball")this.piece(art,"ball",ballColor(tool.ballWeight),0,.15,.04,.27,.27,.27,0,0,"gloss");else if(id)heldModel((...args)=>this.piece(art,...args),tool,true);
+  if(bow&&bowDimensions(tool).strung){
+   group.userData.bowStrings=Array.from({length:2},()=>this.piece(art,"cylinder",0xe3d8bf,0,0,0,.007,.44,.007,0,0,"cloth"));
+   if(first){const arrow=new this.T.Group();art.add(arrow);group.userData.nockedArrow=arrow;this.piece(arrow,"cylinder",0xbda078,.34,0,0,.014,.68,.014,0,-Math.PI/2);this.piece(arrow,"cone",0xbfc8ca,.70,0,0,.047,.085,.047,0,-Math.PI/2,"metal");for(const side of [-1,1])this.piece(arrow,"box",0xe4d7ad,.055,0,side*.012,.10,.038,.012);group.userData.drawHand=this.piece(art,"ball",skin,0,0,0,.16,.15,.16);arrow.visible=false;group.userData.drawHand.visible=false;}
+  }
+ }
+ this.hand.visible=first;const model=this.toolModel;model.scale.setScalar(1);model.position.set(first?(bow?-.23:.42)+(pose?.handX??0):0,first?(bow?-.19:-.48)+(pose?.handY??0):0,first?(bow?-1.05:-.95):.045);
+ model.rotation.set(bow?0:first?((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0)):0,0,bow?0:-.45+(first?(pose?.handRoll??0):0));model.visible=first||!!id;
+ if(bow){const art=model.userData.bowArt;art.rotation.y=first?Math.PI/2:-Math.PI/2;const segments=bowStringSegments(bowDimensions(tool).size,bowDraw);for(const [i,string] of (model.userData.bowStrings??[]).entries()){const s=segments[i];string.position.set(s.x,s.y,0);string.scale.set(.007,s.length,.007);string.rotation.z=s.angle;}const arrow=model.userData.nockedArrow,hand=model.userData.drawHand;if(arrow){arrow.visible=bowDrawing;arrow.position.set(segments[0].center[0],.018,.024);hand.visible=bowDrawing;hand.position.set(segments[0].center[0]-.035,0,0);}}
+ }
+ supplyArt(group,item){if(item.moonlightPlush){addMoonlightFurniture(this,group,item.moonlightPlush,0,0,0).scale.setScalar(.43);return;}heldModel((...args)=>this.piece(group,...args),item);if(!supplyLabelNeeded(item))return;const T=this.T,key=item.id??item.name;let mat=this.supplyLabelMaterials.get(key);if(!mat){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=128;const c=canvas.getContext("2d");c.fillStyle="#f6e8be";c.fillRect(0,0,256,128);c.strokeStyle="#8e704a";c.lineWidth=6;c.strokeRect(4,4,248,120);c.textAlign="center";c.textBaseline="middle";c.font="40px system-ui";c.fillText(item.icon??"◆",128,38);c.fillStyle="#463923";c.font="bold 24px system-ui";c.fillText(item.name??String(key).replaceAll("_"," "),128,91,240);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false});this.supplyLabelMaterials.set(key,mat);}const mesh=new T.Mesh(this.geo.box,mat);mesh.position.set(0,.12,.095);mesh.scale.set(.17,.085,.005);group.add(mesh);}
  updateSelectedSupply(player,item,mode,gear,pose,appearance){
   const first=mode==="first",kind=heldType(item),eligible=!!(item?.id&&!gear.offhand&&item.id!=="construction_hammer");
   if(first){this.supplyModel?.removeFromParent();this.supplyModel=null;this.supplyStamp="";this.supplyParent=null;
@@ -494,11 +733,13 @@ export class ThreeWorld{
   for(const e of this.entities.values())e.used=false;const t=w.tileSize,px=p.x/t,pz=p.y/t,near=(x,z)=>Math.abs(x-px)<20&&Math.abs(z-pz)<20;
   const place=(g,x,z,bob=0)=>{g.position.set(x,walkHeight(w,x,z)+bob,z);const s=g.userData.contactShadow;if(s)positionContactShadow(s,x,z,(a,b)=>walkHeight(w,a,b),bob,g.userData.shadowBoss,g.userData.shadowMounted);};
   const gear=equippedVisuals(p.equipment),player=this.entity("player","axolotl",{...p.character,mount:!!p.mount,gear}),attack=p.attackAnim,q=attack?clamp((time-attack.start)/.38,0,1):1,lunge=attack&&!attack.ranged&&q<1?Math.sin(q*Math.PI)*.18:0;place(player,px+(attack?Math.cos(attack.angle)*lunge:0),pz+(attack?Math.sin(attack.angle)*lunge:0),p.climbY!=null?p.climbY-walkHeight(w,px,pz):p.swimY!=null?p.swimY-walkHeight(w,px,pz):p.jumpHeight??0);player.visible=mode!=="first"||!!p.bossCinematic;
-  const gather=p.gatherAnim&&time-p.gatherAnim.start<.45?p.gatherAnim:null,gatherQ=gather?clamp((time-gather.start)/.45,0,1):1,tool=p.climb||p.swimY!=null?null:q<1?attack.tool:gather?gather.tool:p.estateHammer?{id:"construction_hammer",toolType:"hammer"}:p.devEditing?null:p.fishingTool??p.tool,actionQ=Math.min(q,gatherQ),pose=this.animateCharacter(player,px,pz,time,p.moving&&!p.jumpActive,p.walkTime,p.working,actionQ,!!tool,!!p.mount,p.facing);if(p.climb||p.swimY!=null){Object.assign(pose,p.climb?climbPose(p.climb.phase,p.moving):swimPose(time,p.moving));if(player.userData.rig)applyGait(player.userData.rig,pose);}this.updateTool(player,tool,actionQ,time,p.working,mode,{...p.character,gear},pose);this.updateSelectedSupply(player,p.climb||p.swimY!=null?null:p.selectedSupply,mode,p.climb?{}:gear,pose,{...p.character,gear});if(p.climb&&mode==="first"){this.hand.position.y=.16;if(this.leftHand){this.leftHand.visible=true;this.leftHand.position.y=-.30-Math.sin(p.climb.phase)*.13;}}else this.hand.position.y=0;
-  for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){const g=this.entity("npc:"+o.id,"axolotl",o,o.name??"");place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??undefined,null,o.npcActivity==="working",1,false,false,o.facing);}else if(o.monsterLoot){const g=this.entity("loot:"+o.id,"loot",{},(w.items[o.item]?.name??"Loot")+" ×"+o.quantity);place(g,x,z,.12+Math.sin(time*3)*.07);g.rotation.y=time;}}
+  const gather=p.gatherAnim&&time-p.gatherAnim.start<.45?p.gatherAnim:null,gatherQ=gather?clamp((time-gather.start)/.45,0,1):1,tool=p.bowlingBall?{id:"lane_ball",name:"Bowling Ball",toolType:"lane_ball",ballWeight:p.bowlingBall}:visibleHeldItem(p,p.climb||p.swimY!=null?null:p.bowDraw?{...p.equipment.item("sword"),id:p.bowDraw.weaponId}:q<1?attack.tool:gather?gather.tool:p.estateHammer?{id:"construction_hammer",toolType:"hammer"}:p.devEditing?null:p.fishingTool??p.tool),actionQ=Math.min(q,gatherQ),pose=this.animateCharacter(player,px,pz,time,p.moving&&!p.jumpActive,p.walkTime,p.working,actionQ,!!tool,!!p.mount,p.facing);if(p.climb||p.swimY!=null){Object.assign(pose,p.climb?climbPose(p.climb.phase,p.moving):swimPose(time,p.moving));if(player.userData.rig)applyGait(player.userData.rig,pose);}this.updateTool(player,tool,actionQ,time,p.working,mode,{...p.character,gear},pose,p.bowDraw?.charge??0,!!p.bowDraw);this.updateSelectedSupply(player,p.bowlingBall||p.climb||p.swimY!=null?null:visibleHeldItem(p,p.selectedSupply),mode,p.climb?{}:gear,pose,{...p.character,gear});if(mode==="first"&&heldType(tool)==="bow"&&this.leftHand)this.leftHand.visible=false;if(p.climb&&mode==="first"){this.hand.position.y=.16;if(this.leftHand){this.leftHand.visible=true;this.leftHand.position.y=-.30-Math.sin(p.climb.phase)*.13;}}else this.hand.position.y=0;
+  const arcadePlaying=p.arcadePlay?.scene===w;
+  if(arcadePlaying)for(const [id,e] of this.entities){if(id.startsWith("npc:")){e.g.visible=false;if(e.shadow)e.shadow.visible=false;}}
+  for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){if(arcadePlaying)continue;const g=this.entity("npc:"+o.id,"axolotl",o,o.name??"");const record=this.entities.get("npc:"+o.id);if(record?.shadow)record.shadow.visible=true;place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??undefined,null,o.npcActivity==="working",1,!!o.bowlingBall,false,o.npcMoving?o.npcHeading??o.facing:o.facing);if(o.bowlingBall&&!g.userData.npcBowlBall){g.userData.npcBowlBall=this.piece(g.userData.rig?.grip??g,"ball",ballColor(o.bowlingBall),0,.13,.05,.22,.22,.22);}if(g.userData.npcBowlBall)g.userData.npcBowlBall.visible=!!o.bowlingBall;}else if(o.monsterLoot){const g=this.entity("loot:"+o.id,"loot",{},o.arrowRecovery?"":(w.items[o.item]?.name??"Loot")+" ×"+o.quantity);if(o.arrowRecovery){if(!g.userData.recoveredArrow){g.clear();this.supplyArt(g,{...w.items[o.item],id:o.item});g.userData.recoveredArrow=true;}place(g,x,z,.045);g.rotation.set(Math.PI/2,0,.35);}else{place(g,x,z,.12+Math.sin(time*3)*.07);g.rotation.y=time;}}}
   for(const site of unfinishedSites(w,PLANS)){const q=constructionSitePose(site,w);if(Math.hypot(q.x-px,q.z-pz)>7)continue;const data=constructionReadout(site.building,PLANS[site.building.kind],w.items),label=constructionReadoutLines(data).join("\n"),g=this.entity("construction-readout:"+site.building.id,"construction-readout",{},label);place(g,q.x,q.z);}
-  for(const o of w.portals??[]){if(o.deepGate)continue;const kind=entranceKind(o),x=o.x+.5,z=o.y+.5;if((!kind&&!o.devPitDoor&&!o.devPitLadder&&!o.caveExit)||!near(x,z)||kind==="slime"&&!slimeBurrowDiscovered(p))continue;const g=this.entity("entrance:"+o.target+":"+o.x+":"+o.y,"entrance",{},o.label??String(o.target));place(g,x+(o.caveExit?.dx??0)*.34,z+(o.caveExit?.dz??0)*.34);if(kind==="slime"||kind==="trapdoor"||o.devShaft||o.devPitDoor||o.devPitLadder||o.caveExit){const label=this.entities.get("entrance:"+o.target+":"+o.x+":"+o.y)?.label;if(label){label.position.y=o.caveExit?2.05:kind==="trapdoor"?.48:.75;if(o.caveExit)label.scale.set(Math.min(label.scale.x,1.8),Math.min(label.scale.y,.28),1);}}}
-  for(const enemy of w.enemies??[]){const dying=enemy.hp<=0;if(dying&&(!enemy.modelId||!enemy.deathAnim||time-enemy.deathAnim.start>.9))continue;const pose=enemy.jump?slamPose(enemy.jump,combatTime):null,x=(pose?.x??enemy.x)/t,z=(pose?.y??enemy.y)/t;if(!near(x,z))continue;const g=this.entity("enemy:"+enemy.id,"enemy",{...enemy.def,boss:enemy.boss,modelId:enemy.modelId},!dying&&p.showMonsterNames!==false?(enemy.def?.name??"Monster")+" · Lv "+enemy.level:"",enemy.hp/enemy.maxHp);const rise=enemy.emergingAt!=null?clamp((time*1000-enemy.emergingAt)/1450,0,1):1;place(g,x,z,(pose?.height?pose.height/t:0)-(1-rise*rise*(3-2*rise))*2.1);g.rotation.y=Number.isFinite(enemy.facingAngle)?Math.PI/2-enemy.facingAngle:Math.atan2(px-x,pz-z);if(g.userData.farmAnimal)this.animateFarmAnimal(g,x,z,time);if(g.userData.deepRig)animateDeepCreature(g.userData.deepRig,enemy,x,z,time,combatTime);if(g.userData.knightRig)animateKnight(g,enemy,x,z,time,combatTime);const record=this.entities.get("enemy:"+enemy.id),distance=Math.hypot(px-x,pz-z),farm=g.userData.farmAnimal,show=distance>.55&&distance<8;
+  // Portal and ladder interaction instructions are HUD-only; static entrance geometry is unchanged.
+  for(const enemy of w.enemies??[]){const dying=enemy.hp<=0;if(dying&&(!enemy.modelId||!enemy.deathAnim||time-enemy.deathAnim.start>.9))continue;const pose=enemy.jump?slamPose(enemy.jump,combatTime):null,x=(pose?.x??enemy.x)/t,z=(pose?.y??enemy.y)/t;if(w.id==="outside"?Math.hypot(x-px,z-pz)>OUTDOOR_MONSTER_RENDER_TILES:!near(x,z))continue;const g=this.entity("enemy:"+enemy.id,"enemy",{...enemy.def,boss:enemy.boss,modelId:enemy.modelId},!dying&&p.showMonsterNames!==false?(enemy.def?.name??"Monster")+" · Lv "+enemy.level:"",enemy.hp/enemy.maxHp);const rise=enemy.emergingAt!=null?clamp((time*1000-enemy.emergingAt)/1450,0,1):1;place(g,x,z,(pose?.height?pose.height/t:0)-(1-rise*rise*(3-2*rise))*2.1);g.rotation.y=Number.isFinite(enemy.facingAngle)?Math.PI/2-enemy.facingAngle:Math.atan2(px-x,pz-z);if(g.userData.farmAnimal)this.animateFarmAnimal(g,x,z,time);if(g.userData.deepRig)animateDeepCreature(g.userData.deepRig,enemy,x,z,time,combatTime);if(g.userData.knightRig)animateKnight(g,enemy,x,z,time,combatTime);const record=this.entities.get("enemy:"+enemy.id),distance=Math.hypot(px-x,pz-z),farm=g.userData.farmAnimal,show=distance>.55&&distance<(p.equipment.item("sword")?.bowRange??8)+2;
    if(record?.label){const size=Math.min(1.05,Math.max(.19,distance*.19))/(g.scale.x||1);record.label.scale.set(size,size*.187,1);record.label.visible=show&&(!farm||distance<4||enemy.alert||p.combatTarget===enemy);if(farm)record.label.position.y=farm.kind==="chicken"?.99:1.48;}
    if(record?.bar){record.bar.visible=show&&enemy.hp>0&&(enemy.alert||enemy.hp<enemy.maxHp||p.combatTarget===enemy);if(farm)record.bar.position.y=farm.kind==="chicken"?.84:1.31;}
    if(g.userData.slimeBody){const old=g.userData.slimeLast,moving=!!old&&Math.hypot(x-old.x,z-old.z)>.002;g.userData.slimeLast={x,z};const j=slimeJiggle(time,(enemy.homeX??enemy.x)*.012+(enemy.homeY??enemy.y)*.008,moving,!!enemy.jump);g.userData.slimeBody.scale.set(j.x,j.y,j.z);}}
@@ -553,6 +794,12 @@ export class ThreeWorld{
     m.scale.set(width,width*.88,1);m.position.z=fire?h.length/t*(i+1)/4:-i*.15;
    }
   }
+  for(const a of p.arrowProjectiles??[]){
+   if(a.scene!==w||Math.hypot(a.x/t-px,a.y/t-pz)>OUTDOOR_MONSTER_RENDER_TILES)continue;
+   const g=this.entity("player-arrow:"+a.id,"loot",{},"");
+   if(!g.userData.arrow){g.clear();this.piece(g,"cylinder",0xb48b52,0,0,0,.025,.46,.025,0,Math.PI/2);this.piece(g,"cone",0xc9d8dc,.25,0,0,.075,.14,.075,0,-Math.PI/2,"metal");this.piece(g,"box",0xe9d4a0,-.19,0,0,.12,.09,.018);g.userData.arrow=true;}
+   place(g,a.x/t,a.y/t,Number.isFinite(a.height)?a.height-walkHeight(w,a.x/t,a.y/t):.65);g.rotation.set(0,-a.angle,a.pitch??0,"YXZ");
+  }
   for(const [i,h] of (w.specialHazards??[]).entries()){if(near(h.x/t,h.y/t)){mark("special-hazard:"+i,h.x/t,h.y/t,Math.max(.2,(h.range??20)/t),0xe3705a);if(h.kind==="shot"||h.kind==="seek"||h.kind==="rock"){const g=this.entity("special-projectile:"+i,"loot",{},"");if(!g.userData.specialProjectile){g.clear();this.piece(g,h.kind==="rock"?"rock":"ball",h.kind==="rock"?0x88796b:0xf9a24d,0,.18,0,.28,.28,.28);g.userData.specialProjectile=true;}place(g,h.x/t,h.y/t,h.kind==="rock"?.5:.7);}}}
   for(const [i,h] of (w.mineHazards??[]).entries()){if(!near(h.x/t,h.y/t))continue;mark("hazard:"+i,h.x/t,h.y/t,h.kind==="pool"?35/t:h.kind==="fall"?26/t:12/t,h.kind==="pool"?0x8fdc55:0xff966c);if(h.kind==="shield-rock"||h.kind==="fall"){const g=this.entity("shield-rock:"+h.owner+":"+h.x+":"+h.y,"loot",{},"");if(!g.userData.rockSpecial){g.clear();this.piece(g,"rock",0x8c8273,0,.32,0,.65,.64,.59);this.piece(g,"rock",0xb5a28b,.10,.56,.04,.29,.31,.34);g.userData.rockSpecial=true;}place(g,h.x/t,h.y/t,h.kind==="fall"?Math.max(0,(h.until-combatTime)/1000)*2:0);}}
   for(const [key,e] of this.entities){if(e.used)continue;this.removeEntity(e);e.marker?.material.dispose();this.entities.delete(key);}
@@ -568,26 +815,441 @@ export class ThreeWorld{
    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;indices.push(a,c,b,b,c,d);}
    const geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(points,3));geom.setIndex(indices);const m=new T.Mesh(geom,this.previewMaterials.get(materialKey));m.userData.devGeometry=true;m.renderOrder=20;this.previewRoot.add(m);
   };
+  if(q.railStation){const a=q.railStation,n=a.stationSize,L=4+n*3,W=3+n,r=a.rotation*Math.PI/2,cx=q.x+.5,cz=q.y+.5,h=a.height??this.height(w,cx,cz),pts=[],point=(u,v,y)=>[cx+Math.cos(r)*u-Math.sin(r)*v,h+y,cz+Math.sin(r)*u+Math.cos(r)*v],line=(p,b)=>pts.push(...p,...b),corners=[[-.5,-L/2-.25],[3+W,-L/2-.25],[3+W,L/2+.25],[-.5,L/2+.25]];for(let i=0;i<4;i++){const [u,v]=corners[i],[U,V]=corners[(i+1)%4];line(point(u,v,.15),point(U,V,.15));line(point(u,v,3.2),point(U,V,3.2));line(point(u,v,.15),point(u,v,3.2));}const render=(points,color)=>{const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(points,3));const k="rail-preview:"+color;if(!this.previewMaterials.has(k))this.previewMaterials.set(k,new T.LineBasicMaterial({color,depthTest:false,transparent:true,opacity:1}));const mesh=new T.LineSegments(geo,this.previewMaterials.get(k));mesh.userData.devGeometry=true;mesh.renderOrder=40;this.previewRoot.add(mesh);};render(pts,q.valid?0x30eaff:0xff5555);pts.length=0;for(const side of [-1,1]){const end=side*(L/2+2);line(point(0,0,.25),point(0,end,.25));line(point(0,end,.25),point(-.65,end-side*1.1,.25));line(point(0,end,.25),point(.65,end-side*1.1,.25));}render(pts,0xffe342);return;}
   for(let z=q.brush?q.y-q.brush:q.y;z<(q.brush?q.y+q.brush+1:q.y+q.h);z++)for(let x=q.brush?q.x-q.brush:q.x;x<(q.brush?q.x+q.brush+1:q.x+q.w);x++){if(q.brush&&Math.hypot(x-q.x,z-q.y)>q.brush)continue;if(q.minePiece&&!moduleOpen(q.minePiece,x-q.x,z-q.y))continue;draw(x,z,q.valid?0x38ef69:0xf34b46);}
   if(q.building||q.minePiece){const c=q.valid?0x38ef69:0xf34b46,k="outline:"+c;if(!this.previewMaterials.has(k))this.previewMaterials.set(k,new T.LineBasicMaterial({color:c,depthTest:false,transparent:true,opacity:.92}));const left=q.x+(q.w-(q.modelW??q.w))/2,right=left+(q.modelW??q.w),front=q.y+(q.h-(q.modelH??q.h))/2,back=front+(q.modelH??q.h),corners=[[left,front],[right,front],[right,back],[left,back]],base=corners.map(([x,z])=>[x,this.height(w,x,z)+.12,z]),top=base.map(([x,y,z])=>[x,y+(q.minePiece?4.3:q.outlineHeight??2.8),z]),pts=[];for(let i=0;i<4;i++){const j=(i+1)%4;pts.push(...base[i],...base[j],...top[i],...top[j],...base[i],...top[i]);}const geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(pts,3));const line=new T.LineSegments(geom,this.previewMaterials.get(k));line.userData.devGeometry=true;line.renderOrder=30;this.previewRoot.add(line);}
   for(let i=0;i<(q.entries??[]).length;i++){const e=q.entries[i];if(Number.isFinite(e.x)&&Number.isFinite(e.y))draw(e.x,e.y,i===0?0xffe340:0x319fff);}
  }
- updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
+ updateFurniturePreview(w,p){if(p.devPreview){this.updateDeveloperPreview(w,p.devPreview);return;}const q=p.furniturePreview,key=q?JSON.stringify([q.kind,q.x,q.y,q.rotation,q.valid,w.id]):"";if(key===this.previewKey)return;this.previewKey=key;for(const m of this.previewRoot.children)if(m.userData.devGeometry)m.geometry.dispose();this.previewRoot.clear();if(!q)return;const T=this.T,x=q.x+q.w/2,z=q.y+q.h/2,y=this.height(w,x,z),tint=q.valid?0x8bffb0:0xff7575;const material=color=>{const id=color+":"+q.valid;if(!this.previewMaterials.has(id))this.previewMaterials.set(id,new T.MeshBasicMaterial({color:new T.Color(color).lerp(new T.Color(tint),.42),transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}));return this.previewMaterials.get(id);};const add=(type,c,x,y,z,sx,sy,sz,ry=0,rz=0,rx=0)=>{const m=new T.Mesh(this.geo[type],material(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);this.previewRoot.add(m);};const plush=FURNITURE[q.kind]?.moonlightPlush;if(plush)addMoonlightFurniture(this,this.previewRoot,plush,x,y,z,q.rotation,q.valid);else furnitureModel(add,q.name,x,y,z,q.baseW,q.baseH,q.rotation);for(const s of [-1,1]){add("box",tint,x,y+.055,z+s*q.h/2,q.w,.025,.045);add("box",tint,x+s*q.w/2,y+.055,z,.045,.025,q.h);}}
+ addArcadeGlassDoor(frame,y){
+  const T=this.T,{x,z,width,height,leafWidth}=frame,root=new T.Group(),leaves=[];
+  root.position.set(x,y,z);this.doorRoot.add(root);
+  const glazing=(key,color,opacity)=>{if(!this.materials.has(key))this.materials.set(key,new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide}));return this.materials.get(key);};
+  const glass=glazing("arcade-divider-glass",0x8ed1e5,.22),frost=glazing("arcade-divider-frost",0xd9f5fa,.43);
+  const part=(group,col,a,b,d,sx,sy,sz)=>{const mesh=this.piece(group,"box",col,a,b,d,sx,sy,sz,0,0,"metal");mesh.castShadow=false;};
+  const pane=(group,mat,a,b,d,sx,sy,angle=0)=>{const mesh=new T.Mesh(this.signGeometry,mat);mesh.position.set(a,b,d);mesh.scale.set(sx,sy,1);mesh.rotation.z=angle;group.add(mesh);};
+  for(const side of [-1,1])part(root,0x626e87,side*(width/2-.026),height/2,0,.052,height,.15);
+  part(root,0x414a65,0,height-.045,0,width,.09,.18);
+  part(root,0x8a9bac,0,.009,0,width,.018,.13);
+  part(root,0x97ddd4,0,height-.046,-.096,.21,.021,.013);
+  for(const side of [-1,1]){
+   const group=new T.Group(),h=height-.14;
+   group.position.set(arcadeGlassLeafOffset(frame,side,0),.038,0);root.add(group);leaves.push({side,group});
+   pane(group,glass,0,h/2,0,leafWidth-.074,h-.095);
+   pane(group,frost,0,h*.43,.001,leafWidth-.078,.075);
+   pane(group,frost,-.31,h*.69,.002,.5,.013,.76);
+   pane(group,frost,-.20,h*.74,.0025,.36,.009,.76);
+   for(const edge of [-1,1])part(group,0x657490,edge*(leafWidth/2-.02),h/2,0,.04,h,.075);
+   part(group,0x9eacc0,0,h-.028,0,leafWidth,.056,.077);
+   part(group,0x606e8c,0,.045,0,leafWidth,.09,.082);
+  }
+  this.arcadeGlassDoors.push({frame,leaves});
+ }
+ updateArcadeGlassDoors(px,pz){
+  for(const {frame,leaves} of (this.arcadeGlassDoors??[])){
+   const opening=arcadeGlassDoorOpening(frame,px,pz);
+   for(const {group,side} of leaves)group.position.x=arcadeGlassLeafOffset(frame,side,opening);
+  }
+ }
+ buildBowlingCenter(w,mode){
+ const z=hallZ(HALL.foul),y=this.height(w,16,HALL.foul),frame={r:2,toWorld:(x,z)=>[hallX(x),hallZ(z)]};
+ const shape=(kind,col,x,y,z,a,b,d)=>this.add(kind,col,hallX(x),y,hallZ(z),a,b,d),add=(col,x,h,d,a,b,e)=>shape("box",col,x,y+h,d,a,b,e),sign=(label,x,y,z,a,b)=>this.shopSign(label,x,y,z,a,b,false,frame);
+ // Close the area over the walk-through openings up to the ceiling in
+ // first/third person. The actual tile openings remain clear to walk through.
+ for(const [left,right] of ARCADE_DIVIDER_DOORS){
+  const door=arcadeGlassDoorFrame(left,right),{x,width}=door;
+  this.addArcadeGlassDoor(door,this.height(w,x,door.z));
+  if(mode!=="top")this.add("box",0x353d65,x,(2.15+CEILING_HEIGHT)/2,ARCADE_DIVIDER_ROW+.5,width,CEILING_HEIGHT-2.15,1);
+  if(mode!=="top")this.shopSign("STARLIGHT LANES",x,2.43,ARCADE_DIVIDER_ROW-.12,width-.23,.26,false,{r:2,toWorld:(a,b)=>[2*x-a,2*(ARCADE_DIVIDER_ROW-.12)-b]});
+  // Keep the lobby mat entirely behind the partition line, even in the entrances.
+  const z=BOWLING_LOBBY_START+.5,depth=.96;
+  this.add("box",0x74566a,x,y+.019,z,width-.20,.026,depth);
+  for(const side of [-1,1])this.add("box",0xd6b375,x+side*(width/2-.24),y+.036,z,.06,.009,depth);
+ }
+ // Continuous maple approach, recessed gutters, spectator promenade and service aisle.
+ add(0xc4a274,16.1,.028,45.0,28.8,.055,3.0);
+ add(0x493f45,16.1,.022,47.0,29.0,.043,1.0);
+ for(let i=0;i<HALL.count;i++){
+  const x=HALL.first+i*HALL.spacing,end=z-20.15,colors=[0xcda16a,0xd6ad73,0xe1bc83,0xd9b47c];
+  add(0x343a45,x,.018,z-10,1.65,.035,20.1);
+  for(let j=0;j<39;j++)add(colors[j%4],x+(j-19)*1.054/39,.046,z-9.83,1.054/39-.0003,.062,19.9);
+  for(const side of [-1,1]){add(0x37434d,x+side*.65,.023,z-9.9,.25,.045,20);add(0x8b969d,x+side*.82,.078,z-9.9,.07,.12,20);add(0x383a40,x+side*1.15,.032,z-9.9,.38,.055,20);}
+  add(0x372c2a,x,.086,z,1.054,.02,.035);
+  for(let j=-3;j<=3;j++){add(0x75543b,x+j*.132,.082,z-4.1-Math.abs(j)*.16,.038,.014,.13);add(0x75543b,x+j*.132,.08,z+.92,.028,.012,.028);}
+  add(0x282d37,x,.12,end,1.70,.24,.75);add(0x1c2231,x,1.17,end-.35,1.95,2.30,.19);
+  for(const side of [-1,1])add(0x647181,x+side*.92,.89,z-18.65,.08,1.78,.09);
+  add(0x475469,x,1.62,z-18.05,1.82,.57,.19);add(0xe2b75f,x,1.35,z-17.95,1.76,.045,.045);
+  add(0x1c2e43,x,2.18,z-18.25,1.6,.38,.15);sign("LANE "+(i+1),x,y+2.18,z-18.15,1.30,.28);
+  // Lane-specific overhead score monitors at the approach, above head height.
+  add(0x202936,x,2.13,z-2.0,2.06,.94,.15);add(0x354659,x,2.62,z-2.0,.15,.22,.18);
+  
+  const rx=x+.65,rz=45.6;
+  // Low pedestal, covered lift at the lane end, open mouth, twin receiving rails.
+  add(0x222c37,rx,.12,rz,.40,.24,1.24);
+  for(const side of [-1,1]){
+   add(0x444e5d,rx+side*.23,.36,rz-.35,.085,.72,.54);
+   add(0x72808c,rx+side*.17,.43,rz+.25,.075,.075,.78);
+   add(0x252f39,rx+side*.17,.27,rz+.25,.065,.25,.62);
+  }
+  add(0x344453,rx,.73,rz-.36,.55,.12,.54);
+  add(0x526374,rx,.80,rz-.42,.50,.04,.38);
+  add(0x171e26,rx,.27,rz-.63,.40,.48,.06);
+  add(0x202a33,rx,.33,rz+.24,.33,.065,.73);
+  add(0x394b59,rx,.43,rz+.64,.46,.10,.10);
+  add(0x76c9bd,rx,.73,rz-.08,.11,.04,.025);
+  for(let j=0;j<5;j++)add(0x8596ad,x,2.61,z-2-j*3.6,1.58,.08,.17);
+ }
+ // The continuous back-of-house corridor connects both side aisles.
+ add(0x87705b,16.1,.016,21.7,29.2,.028,1.35);
+ sign("STARLIGHT LANES",16.1,y+2.25,48.8,4.3,.35);
+ // Independent round tables and four chairs in the raised lobby.
+ for(const o of w.objects.filter(o=>o.type==="bowling-seat"))this.loungeTable(o.x+.5,this.height(w,o.x+.5,o.y+.5),o.y+.5);
+ const cashier=w.objects.find(o=>o.type==="bowling-cashier");if(cashier){const cx=cashier.x+.5,cz=cashier.y+.5,cy=this.height(w,cx,cz);
+ this.add("box",0x6c5246,cx,cy+.39,cz,.65,.78,1.48);this.add("box",0xc9aa84,cx,cy+.82,cz,.73,.11,1.60);
+ this.add("box",0x344352,cx,cy+1.0,cz+.40,.28,.30,.40);this.add("box",0x8cb2c6,cx+.15,cy+1.04,cz+.40,.025,.20,.33);
+ // Flush front label, facing into the lobby; no hanging sign above the counter.
+ this.shopSign("BOWLING",cx-.34,cy+.57,cz,1.10,.22,false,{r:1,toWorld:(a,b)=>[cx-.34-(b-cz),cz+(a-(cx-.34))]});}
+
+ // Tread nosings mark each actual change of walking height; no fake floating stair meshes.
+ for(const [zz,h] of [[21,.12],[22,.24],[26,.24],[27,.12],[28,0]]){const high=zz<=22?h:h+.12;this.add("box",0x9b7958,17,high-.06,zz,32,.12,.065);this.add("box",0xe8d8b7,17,high+.025,zz,32,.015,.09);}
+ }
+ loungeTable(x,y,z){
+ const add=(k,c,a,b,d,w,h,l,ry=0)=>this.add(k,c,x+a,y+b,z+d,w,h,l,ry);
+ add("cylinder",0x6c4b39,0,.31,0,.15,.62,.15);add("cylinder",0xc6a379,0,.65,0,1.0,.12,1.0);add("cylinder",0x543d36,0,.045,0,.55,.09,.55);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2,dx=Math.sin(a)*.87,dz=Math.cos(a)*.87;add("box",0x7b4547,dx,.39,dz,.42,.105,.42,a);add("box",0x7b4547,dx+Math.sin(a)*.19,.65,dz+Math.cos(a)*.19,.42,.47,.08,a);for(const sx of [-1,1])for(const sz of [-1,1]){const lx=sx*.145,lz=sz*.145;add("box",0x523b31,dx+lx*Math.cos(a)+lz*Math.sin(a),.17,dz-lx*Math.sin(a)+lz*Math.cos(a),.06,.34,.06);}}
+ add("cylinder",0xf3d5a0,.18,.74,.08,.12,.055,.12);add("cylinder",0x84aeb0,-.15,.79,-.08,.10,.17,.10);
+ }
+ buildLounge(w){
+ const y=this.height(w,9,3),add=(k,c,x,h,z,a,b,d,ry=0)=>this.add(k,c,x,y+h,z,a,b,d,ry);
+ const o=w.objects.find(o=>o.type==="bowling-bar"),x=o.x+.5,z=o.y+.5;
+ add("box",0x624137,x,.44,z,6.4,.88,.94);add("box",0xcda479,x,.91,z,6.55,.13,1.06);for(let i=0;i<12;i++)add("box",0x8b644b,x-3+i*.54,.44,z+.48,.06,.77,.035);
+ add("box",0x4e3a36,x,.91,1.22,6.4,1.74,.38);for(let j=0;j<3;j++){add("box",0xb38a60,x,.40+j*.52,1.47,6.45,.08,.42);for(let i=0;i<12;i++){add("cylinder",[0x76a8aa,0xc6a75f,0x9c7195,0xce7965][(i+j)%4],x-2.85+i*.51,.60+j*.52,1.55,.14,.29,.14);add("cylinder",0xf1d8b1,x-2.85+i*.51,.78+j*.52,1.55,.07,.08,.07);}}
+ for(let i=0;i<6;i++){const a=x-2.65+i*1.06;add("cylinder",0x61616a,a,.28,z+1.20,.12,.56,.12);add("cylinder",0x9a5358,a,.58,z+1.20,.49,.13,.49);add("cylinder",0x48494e,a,.05,z+1.20,.41,.10,.41);}
+ for(let i=0;i<3;i++){add("cylinder",0xbcc4c7,x+1.0+i*.31,1.12,z,.08,.32,.08);add("box",0x34434b,x+1.0+i*.31,1.29,z+.09,.13,.065,.22);}
+ this.shopSign("STARLIGHT LOUNGE",x,y+1.93,1.72,4.5,.34,false);
+ for(const t of w.objects.filter(o=>o.type==="bowling-seat"))this.loungeTable(t.x+.5,this.height(w,t.x+.5,t.y+.5),t.y+.5);
+ for(const [a,b] of [[4,4],[4,10],[9,11]]){add("box",0x7a6251,a,2.60,b,1.1,.13,.66);add("box",0xffd69b,a,2.51,b,.96,.06,.53);}
+ // Cue rack by the pool table.
+ add("box",0x4f372e,18.5,.9,9.5,.12,1.55,1.35);for(let j=0;j<6;j++)add("cylinder",0xc29b6c,18.36,.92,8.95+j*.22,.045,1.35,.045);
+ }
+ clearHallVisuals(){if(this.hallVisuals){for(const v of this.hallVisuals.lanes){v.monitor.texture.dispose();v.monitor.mesh.material.dispose();v.monitor.mesh.geometry.dispose();}this.hallVisuals.root.removeFromParent();this.hallVisuals=null;}}
+ updateHallVisuals(w,time){
+ if(!w.arcade||!w.objects.some(o=>o.type==="bowling-hall")){this.clearHallVisuals();return;}
+ const T=this.T;if(this.hallVisuals?.world!==w){this.clearHallVisuals();const root=new T.Group();this.scene.add(root);const lanes=[];
+ for(let i=0;i<HALL.count;i++){const pins=[];for(let j=0;j<10;j++){const g=new T.Group();root.add(g);this.piece(g,"ball",0xf9f3e7,0,.105,0,.122,.21,.122);this.piece(g,"cylinder",0xf9f3e7,0,.23,0,.075,.16,.075);this.piece(g,"ball",0xf9f3e7,0,.335,0,.095,.10,.095);for(const k of [0,.025])this.piece(g,"cylinder",0xb8434e,0,.26+k,0,.078,.015,.078);pins.push(g);}const ball=new T.Group();root.add(ball);const ballMesh=this.piece(ball,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");const returned=new T.Group();root.add(returned);const returnMesh=this.piece(returned,"ball",0x564ca5,0,0,0,.216,.216,.216,0,0,"gloss");for(const [dx,dz] of [[-.024,.022],[.024,.022],[0,-.025]])this.piece(returned,"ball",0x151c25,dx,.103,dz,.020,.009,.020);const sweep=new T.Group();root.add(sweep);this.piece(sweep,"box",0x657282,0,0,0,1.78,.24,.11);this.piece(sweep,"box",0xe3b65a,0,.055,.065,1.74,.045,.025);const cv=document.createElement("canvas");cv.width=1024;cv.height=448;const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;const mesh=new T.Mesh(new T.PlaneGeometry(1.95,.85),new T.MeshBasicMaterial({map:texture,toneMapped:false}));mesh.position.set(laneX(i),this.height(w,laneX(i),HALL.foul)+2.13,HALL.foul+1.88);mesh.rotation.y=Math.PI;root.add(mesh);lanes.push({pins,ball,ballMesh,returned,returnMesh,sweep,monitor:{cv,texture,mesh,stamp:""}});}this.hallVisuals={world:w,root,lanes};}
+ for(let i=0;i<HALL.count;i++){const v=this.hallVisuals.lanes[i],x=laneX(i),z=HALL.foul,y=this.height(w,x,z),s=w.hallSession?.lane===i?w.hallSession.s:w.hallNpcGames?.[i]?.s??w.hallLastScores?.[i];const idle=[];for(let r=0;r<4;r++)for(let j=0;j<=r;j++)idle.push({x:(j-r/2)*.3048,z:18.288+r*.3048*Math.sqrt(3)/2,tilt:0,angle:0});const pins=s?.pins??idle;
+ const active=w.hallSession?.lane===i,npcGame=w.hallNpcGames?.[i],name=active?"YOU":npcGame?.name??(s?"FINAL SCORE":""),stamp=JSON.stringify([active,name,s?.frame,s?.score,s?.frames,s?.phase,s?.done,active&&w.hallSession.holding,active&&w.hallSession.weight,active&&(w.hallSession.returnAge??0)>=RETURN_SECONDS,npcGame?.walk>0,(npcGame?.returnAge??0)>=RETURN_SECONDS]);if(v.monitor.stamp!==stamp){
+ v.monitor.stamp=stamp;const ctx=v.monitor.cv.getContext("2d");const fill=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};const txt=(t,x,y,size,color,align="left")=>{ctx.fillStyle=color;ctx.font="bold "+size+"px system-ui";ctx.textAlign=align;ctx.fillText(String(t),x,y);};
+ fill(0,0,1024,448,"#101e2d");fill(0,0,1024,108,active?"#18516b":"#284053");txt("LANE "+(i+1),28,name?45:70,name?38:50,"#ffffff");if(name)txt(name,28,90,35,"#d4eff5");txt(s?"SCORE":"AVAILABLE",995,35,27,"#b9ddeb","right");if(s)txt(s.score,995,92,60,"#ffe199","right");
+ if(s){const frames=bowlingScoreboard(s);for(let j=0;j<10;j++){const x=12+j*100,w=97,f=frames[j],current=j===s.frame&&!s.done;fill(x,120,w,45,current?"#2785a0":"#304b61");fill(x,168,w,81,"#20394d");fill(x,252,w,95,current?"#325e73":"#182c3e");txt(j+1,x+w/2,153,30,"#e5f3f7","center");txt(f.rolls||"·",x+w/2,222,34,"#ffffff","center");txt(f.total??"·",x+w/2,318,40,"#ffe199","center");}const message=s.done?"GAME COMPLETE":s.phase==="aim"?(active?(w.hallSession.holding?"READY TO BOWL":!w.hallSession.weight?"SELECT BALL WEIGHT":(w.hallSession.returnAge??0)<RETURN_SECONDS?"BALL RETURNING":"PICK UP "+w.hallSession.weight+" LB BALL"):(npcGame?.walk>0?"APPROACH":(npcGame?.returnAge??0)<RETURN_SECONDS?"BALL RETURNING":"NEXT BALL")):s.phase==="roll"?"BALL ROLLING":s.phase==="settle"?"PINS SETTLING":"PINSETTER";txt(message,512,410,37,"#d4eff5","center");}
+ else{txt("STARLIGHT LANES",512,225,54,"#d4eff5","center");txt("Check in at reception to play",512,314,34,"#ffe199","center");}v.monitor.texture.needsUpdate=true;}
+
+ v.pins.forEach((g,j)=>{const p=pins[j];g.visible=!!p;if(p){g.position.set(x-p.x,y+.08,z+p.z);g.rotation.set(-Math.cos(p.angle||0)*(p.tilt||0)*1.45,0,Math.sin(p.angle||0)*(p.tilt||0)*1.45);}});
+ const b=s?.ball,owner=active?w.hallSession:w.hallNpcGames?.[i],weight=owner?.weight??12;v.ballMesh.material=this.material(ballColor(weight),"gloss");v.ball.visible=!!b&&s.phase==="roll";if(b){v.ball.position.set(x-b.x,y+.185,z+b.z);v.ball.rotation.x=-(b.rotation??0);}
+ const ready=owner?.weight&&owner.returnAge!=null&&s?.phase==="aim"&&!owner.holding&&!owner.walk;v.returned.visible=!!ready;if(ready){const q=Math.min(1,owner.returnAge/RETURN_SECONDS),rise=Math.min(1,q/.48),roll=Math.max(0,(q-.48)/.52);v.returnMesh.material=this.material(ballColor(weight),"gloss");v.returned.position.set(x-.65,y+.10+rise*.44,hallZ(45.6)+.34-roll*.76);v.returned.rotation.x=roll*7;}
+ v.sweep.visible=s?.phase==="sweep";v.sweep.position.set(x,y+.22,z+17.8+Math.min(1,s?.elapsed??0)*1.5);v.sweep.rotation.y=Math.PI;
+ }
+ }
+ buildArcadeLanes(o,y,active=false){
+ const x=o.x+.5,z=o.y+.5-.4,sc=BOWL_SCALE,add=(col,xx,yy,zz,w,h,d)=>this.add("box",col,x+xx,y+yy,z+zz,w,h,d);
+ // Three adjacent hardwood lanes, common approach, gutters, ball returns, and pinsetter masking units.
+ add(0xb89a72,0,.02,.95,3.65,.045,2.25);
+ for(let lane=-1;lane<=1;lane++){const a=lane*BOWL_LANE_SPACING;
+  for(let i=0;i<39;i++){const xx=a+(i-19)*1.054*sc/39;add([0xd6ad73,0xcda16a,0xe1bc83][i%3],xx,.035,-4.77,1.054*sc/39-.0003,.07,9.7);}
+  for(const side of [-1,1]){add(0x303b49,a+side*.34,.012,-4.78,.135,.025,9.75);add(0x647084,a+side*.43,.055,-4.78,.035,.09,9.75);}
+  add(0x433b36,a,.078,.05,.53,.014,.025);
+  for(let j=-3;j<=3;j++){add(0x74563e,a+j*.065,.077,-2.0-Math.abs(j)*.075,.023,.012,.065);}
+  add(0x202634,a,.14,-10.2,.88,.28,.67);add(0x222b3e,a,.97,-10.45,.90,1.55,.26);
+  add(0x425372,a,1.0,-9.18,.89,.48,.17);add(0xdaa95a,a,.79,-9.08,.85,.045,.04);
+  add(0x1b2d43,a,1.40,-9.96,.89,.40,.13);
+  this.shopSign("LANE "+(lane+2),x+a,y+1.40,z-9.87,.66,.22,false);
+  if(lane!==0||!active){for(let r=0;r<4;r++)for(let j=0;j<=r;j++){const xx=a+(j-r/2)*.3048*sc,zz=-18.288*sc-r*.3048*Math.sqrt(3)/2*sc;this.add("cylinder",0xf6f1df,x+xx,y+.15,z+zz,.070,.16,.070);this.add("ball",0xf6f1df,x+xx,y+.235,z+zz,.050,.064,.050);add(0xbc3b45,xx,.197,zz,.045,.018,.045);}}
+ }
+ for(const side of [-1,1]){const a=side*1.40;add(0x39445d,a,.26,.58,.25,.50,1.18);add(0x67748a,a,.52,.58,.27,.07,1.16);for(let j=0;j<3;j++)this.add("ball",[0x6f5dcc,0x4b92b8,0xc45678][j],x+a,y+.60,z+.21+j*.30,.20,.20,.20);}
+ this.shopSign("STARLIGHT LANES",x,y+1.95,z-10.2,2.8,.34,false);
+ }
+ updateBowlingWorld(play,w,camera){
+ const T=this.T,s=play.state,o=play.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z),sc=BOWL_SCALE;
+ if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const pieces=new T.Group();this.scene.add(pieces);const pins=[];for(let i=0;i<10;i++){const g=new T.Group();pieces.add(g);this.piece(g,"ball",0xf5f1e4,0,.065,0,.073,.13,.073);this.piece(g,"cylinder",0xf5f1e4,0,.125,0,.046,.075,.046);this.piece(g,"ball",0xf5f1e4,0,.177,0,.052,.065,.052);this.piece(g,"cylinder",0xc4454e,0,.145,0,.048,.016,.048);pins.push(g);}const ball=new T.Group();pieces.add(ball);this.piece(ball,"ball",0x6050bb,0,0,0,.108,.108,.108,0,0,"gloss");const sweep=new T.Group();pieces.add(sweep);this.piece(sweep,"box",0x566377,0,0,0,.85,.15,.085);this.piece(sweep,"box",0xe6b95a,0,.035,.047,.82,.035,.025);const guide=new T.Group();pieces.add(guide);for(let i=0;i<9;i++)this.piece(guide,"ball",0xf4d16e,0,0,0,.024,.014,.024);this.arcadeSurface={play,pieces,pins,ball,sweep,guide};}
+ const v=this.arcadeSurface;v.camera=camera;v.pins.forEach((g,i)=>{const p=s.pins[i];g.visible=!!p;if(!p)return;g.position.set(x+p.x*sc,y+.07,z-p.z*sc);g.rotation.set(Math.cos(p.angle||0)*(p.tilt||0)*1.45,0,-Math.sin(p.angle||0)*(p.tilt||0)*1.45);});
+ const b=s.ball;v.ball.visible=s.phase==="aim"||!!b;v.ball.position.set(x+(b?b.x:s.position*.00405)*sc,y+.124,z-(b?b.z:0)*sc);v.ball.rotation.x=b?.rotation??0;
+ v.sweep.visible=s.phase==="sweep";v.sweep.position.set(x,y+.15,z-9.03-Math.min(1,s.elapsed)*.65);
+ v.guide.visible=s.phase==="aim";v.guide.children.forEach((m,i)=>{const d=(i+1)*.29;m.position.set(x+s.position*.00405*sc+Math.tan(s.angle*.13)*d,y+.085,z-d);});
+ }
+ clearPusherVisuals(){if(!this.pusherVisuals)return;this.pusherVisuals.root.removeFromParent();this.pusherVisuals=null;}
+ updatePusherVisuals(w,play){
+  const o=w.objects?.find(o=>o.game==="pusher"),m=w.coinPusher;if(!o||!m){this.clearPusherVisuals();return;}
+  const T=this.T,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),px=v=>(v-50)*.011,pz=v=>-.65+v*.0125;
+  if(this.pusherVisuals?.world!==w){this.clearPusherVisuals();const root=new T.Group();root.position.set(x,y,z);this.scene.add(root);
+   this.geo.pusherCoin??=new T.CylinderGeometry(.5,.5,1,24);
+   const makeCoins=(color,capacity)=>{const a=new T.InstancedMesh(this.geo.pusherCoin,this.material(color,"metal"),capacity);a.instanceMatrix.setUsage(T.DynamicDrawUsage);a.frustumCulled=false;root.add(a);return a;};
+   const coins=makeCoins(0xd4ae58,360),insets=makeCoins(0xe7ca83,360),upper=makeCoins(0xd4ae58,24),falling=makeCoins(0xd4ae58,80);
+   const shelf=new T.Group();root.add(shelf);this.piece(shelf,"box",0x99a9b5,0,0,-.28,1.10,.085,.56,0,0,"metal");this.piece(shelf,"box",0x687a88,0,-.05,0,1.10,.17,.045);this.piece(shelf,"box",0xd5dce1,0,.045,-.01,1.10,.022,.045);
+   const plush=PUSHER_COLORS.map(color=>{const p=new T.Group();root.add(p);
+    this.piece(p,"ball",color,0,.045,.024,.125,.09,.16,0,0,"cloth");this.piece(p,"ball",color,0,.085,-.035,.16,.12,.13,0,0,"cloth");
+    for(const sign of [-1,1]){for(let j=0;j<3;j++)this.piece(p,"ball",color,sign*(.078+j*.006),.084+j*.018,-.04+j*.008,.061,.027,.036,0,sign*.45,"cloth");this.piece(p,"ball",0x202538,sign*.034,.099,-.089,.016,.019,.011);this.piece(p,"ball",color,sign*.069,.024,.028,.07,.035,.047,0,0,"cloth");}
+    this.piece(p,"ball",color,0,.038,.118,.065,.05,.105,0,0,"cloth");return p;});
+   const aim=new T.Group();root.add(aim);this.piece(aim,"box",0xffd66f,0,0,0,.045,.035,.07,0,0,"emissive");this.piece(aim,"cone",0xffd66f,0,-.035,0,.09,.065,.09,0,Math.PI,"emissive");
+   this.pusherVisuals={world:w,root,coins,insets,upper,falling,shelf,plush,aim,dummy:new T.Object3D()};
+  }
+  const v=this.pusherVisuals,put=(mesh,index,a,height,scale,depth)=>{v.dummy.position.set(px(a.x),height,pz(a.y));v.dummy.rotation.set(0,0,0);v.dummy.scale.set(scale,depth,scale);v.dummy.updateMatrix();mesh.setMatrixAt(index,v.dummy.matrix);};
+  v.coins.count=v.insets.count=Math.min(360,m.coins.length);for(let i=0;i<v.coins.count;i++){const a=m.coins[i];put(v.coins,i,a,.998,.0737,.012);put(v.insets,i,a,1.005,.055,.004);}v.coins.instanceMatrix.needsUpdate=v.insets.instanceMatrix.needsUpdate=true;
+  v.upper.count=Math.min(24,m.incoming.length);for(let i=0;i<v.upper.count;i++){const a=m.incoming[i],f=Math.min(1,a.age/.72),pos={x:a.x,y:Math.max(3,pusherFront(m)*f)};put(v.upper,i,pos,1.17-.16*Math.max(0,(f-.7)/.3)+Math.sin(f*Math.PI)*.18,.0737,.014);}v.upper.instanceMatrix.needsUpdate=true;
+  const falling=(m.falling??[]).filter(a=>a.kind==null);v.falling.count=Math.min(80,falling.length);for(let i=0;i<v.falling.count;i++){const a=falling[i];put(v.falling,i,{x:a.x,y:112+a.age*7},1.0-a.age*a.age*2.1,.0737,.012);}v.falling.instanceMatrix.needsUpdate=true;
+  v.shelf.position.set(0,1.10,pz(pusherFront(m)));v.plush.forEach((p,i)=>{const a=m.plush.find(q=>q.kind===i)??m.falling?.find(q=>q.kind===i);p.visible=!!a;if(a){p.position.set(px(a.x),1.01-(a.age??0)**2*2.1,pz(a.y));p.rotation.x=(a.age??0)*2.5;}});
+  v.aim.visible=play?.id==="pusher";v.aim.position.set(px((play?.aimX??.5)*100),1.42,pz(4));
+ }
+ buildBallMachine(o,x,y,z){
+ const T=this.T,id=o.game,skee=id==="skee",root=new T.Group();root.position.set(x,y,z);if(skee)root.scale.x=SKEE_SCALE;this.signRoot.add(root);
+ const part=(kind,col,a,b,d,w,h,l,ry=0,rz=0,finish="skin")=>this.piece(root,kind,col,a,b,d,w,h,l,ry,rz,finish);
+ const styleBasketball=(ball,angle=0)=>{
+  ball.material=surface("leather");
+  this.geo.basketSeam??=new T.TorusGeometry(.075,.003,6,32);
+  for(const [pitch,yaw] of [[Math.PI/2,0],[0,0],[0,Math.PI/2]]){
+   const seam=new T.Mesh(this.geo.basketSeam,this.material(0x53251c));
+   seam.rotation.set(pitch,yaw+angle,0);seam.scale.setScalar(1/.15);ball.add(seam);
+  }
+ };
+ const board=(col,za,zb,ya,yb,w,thick)=>{const m=part("box",col,0,(ya+yb)/2-thick/2,(za+zb)/2,w,thick,Math.hypot(zb-za,yb-ya));m.rotation.x=-Math.atan2(yb-ya,zb-za);return m;};
+ const ring=(cx,cy,cz,r,tube,color,tilt=0)=>{const key="ballring:"+r+":"+tube;this.geo[key]??=new T.TorusGeometry(r,tube,8,48);const m=new T.Mesh(this.geo[key],this.material(color,"gloss"));m.rotation.x=-Math.PI/2+tilt;m.position.set(cx,cy,cz);root.add(m);return m;};
+ const rod=(a,b,r=.024,col=0x20242a)=>{const start=new T.Vector3(...a),end=new T.Vector3(...b),delta=end.clone().sub(start),m=part("cylinder",col,0,0,0,2*r,delta.length(),2*r);m.position.copy(start.clone().add(end).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());return m;};
+ const surface=kind=>{
+  const key="ball-cabinet-surface:"+kind;
+  let mat=this.signMaterials.get(key);
+  if(!mat){
+   const canvas=document.createElement("canvas");canvas.width=256;canvas.height=kind==="carpet"?512:128;
+   paintCabinetSurface(canvas.getContext("2d"),kind);
+   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+   mat=new T.MeshStandardMaterial({map,roughness:kind==="carpet"?.96:.80});this.signMaterials.set(key,mat);
+  }
+  return mat;
+ };
+ let cage=null;
+ const displayKey="ball-cabinet-score:"+o.id;let material=this.signMaterials.get(displayKey);if(!material){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:tex,toneMapped:false});this.signMaterials.set(displayKey,material);}
+ if(skee){
+  // Classic narrow wooden alley: continuous low cheeks, burgundy carpet, molded scoring assembly and tall black marquee.
+  const woodKey="arcade-skee-oak";let wood=this.signMaterials.get(woodKey);
+  if(!wood){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=512;const ctx=canvas.getContext("2d");ctx.fillStyle="#c4a277";ctx.fillRect(0,0,256,512);for(let i=0;i<110;i++){const xx=(i*37.31)%256;ctx.strokeStyle=i%3===0?"#88633e25":"#f7deab66";ctx.lineWidth=.4+(i%4)*.35;ctx.beginPath();ctx.moveTo(xx,0);for(let j=1;j<=16;j++)ctx.lineTo(xx+Math.sin(j*.44+i)*2,j*32);ctx.stroke();}const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;wood=new T.MeshStandardMaterial({map:tex,roughness:.68});this.signMaterials.set(woodKey,wood);}
+  const woodBox=(xx,yy,zz,ww,hh,dd)=>{const m=part("box",0xc7a477,xx,yy,zz,ww,hh,dd);m.material=wood;return m;};
+  // The side profile is a solid sculpted cabinet, not a tall open rail surrounding the target.
+  const profile=new T.Shape();const pts=[[1.72,.06],[1.72,.65],[1.60,.72],[.75,.70],[-.28,.72],[-.52,.79],[-.86,1.09],[-1.24,1.65],[-1.52,1.98],[-1.70,1.98],[-1.75,1.85],[-1.75,.16],[-1.44,.16],[-1.44,.045],[-.80,.045],[-.80,.16],[.92,.16],[.92,.06]];
+  pts.forEach(([zz,yy],i)=>i?profile.lineTo(-zz,yy):profile.moveTo(-zz,yy));profile.closePath();
+  this.geo.skeeClassicSide??=new T.ExtrudeGeometry(profile,{depth:.15,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.014,bevelThickness:.014});
+  for(const side of [-1,1]){const m=new T.Mesh(this.geo.skeeClassicSide,wood);m.rotation.y=Math.PI/2;m.position.x=side<0?-.83:.68;m.castShadow=true;m.receiveShadow=true;root.add(m);}
+  woodBox(0,.25,-.05,1.34,.30,3.05);
+  // Front fascia has an actual opening, with a separate recessed black ball-return tunnel.
+  woodBox(0,.60,1.61,1.36,.10,.22);
+  for(const side of [-1,1]){woodBox(side*.49,.38,1.62,.38,.34,.16);woodBox(side*.56,.14,1.62,.24,.20,.22);woodBox(side*.56,.10,-1.52,.24,.19,.25);}
+  woodBox(0,.49,1.62,.62,.12,.16);woodBox(0,.27,1.62,.62,.075,.16);
+  part("box",0x1b1516,0,.375,1.51,.65,.19,.03);part("box",0x332c27,0,.28,1.57,.62,.04,.18);
+  part("cylinder",0x262321,-.72,.724,1.57,.14,.023,.14);part("box",0x45433d,.72,.724,1.57,.14,.024,.14);
+  for(const xx of [.685,.755])for(const zz of [1.54,1.60])part("cylinder",0xe8dfce,xx,.74,zz,.025,.014,.025);
+  // Felt lane, oak trim and a recessed, metal-edged ball return.
+  const felt=surface("carpet"),lane=board(0x661e2c,-.28,1.48,skeeHeight(-.28),skeeHeight(1.48),1.34,.055);lane.material=felt;
+  for(const side of [-1,1]){
+   part("box",0x492a28,side*.832,.185,.60,.017,.045,1.90);
+   part("box",0xab753e,side*.838,.205,.60,.016,.016,1.84,0,0,"metal");
+   part("cylinder",0x363039,side*.57,.11,1.730,.20,.03,.20,0,0,"metal").rotation.x=Math.PI/2;
+   part("box",0xccab6c,side*.314,.376,1.71,.038,.172,.024,0,0,"metal");
+  }
+  part("box",0xdec08c,0,.484,1.707,.63,.022,.018,0,0,"metal");
+  part("box",0x7e7364,0,.289,1.60,.58,.022,.12,0,0,"metal");
+  // Segmented curved ramp follows exactly the height function used by rolling physics.
+  for(let i=0;i<20;i++){const za=-.28-i*.01,zb=za-.01;board(0x661e2c,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.036); }
+  for(let j=0;j<2;j++){const za=-.48-j*.035,zb=za-.035;board(0x722431,za,zb,skeeHeight(za),skeeHeight(zb),1.34,.045);}
+  for(const side of [-1,1]){const rail=woodBox(side*.655,.54,.61,.055,.08,1.74);}
+  for(let j=0;j<3;j++){const zz=.60+j*.22;part("box",0xdcc7ad,0,skeeHeight(zz)+.008,zz,.012,.009,.12);}
+  // All target geometry is in the same tilted plane, so the board has real cut-outs, not painted circles.
+  const target=new T.Group(),zc=-1.09,cos=Math.cos(SKEE_TILT),toV=zz=>(zc-zz)/(cos*SKEE_SCALE);target.position.set(0,skeeHeight(zc),zc);target.rotation.x=-Math.PI/2+SKEE_TILT;target.scale.y=SKEE_SCALE;root.add(target);
+  const ivory=new T.MeshStandardMaterial({color:0xf2eee2,roughness:.42,side:T.DoubleSide}),red=new T.MeshStandardMaterial({color:0x7b2733,roughness:.83,side:T.DoubleSide}),black=new T.MeshStandardMaterial({color:0x241a1d,roughness:.9,side:T.DoubleSide});
+  const shape=new T.Shape();shape.moveTo(-.665,toV(-.55));shape.lineTo(.665,toV(-.55));shape.lineTo(.665,toV(-1.70));shape.lineTo(-.665,toV(-1.70));shape.closePath();
+  for(const p of SKEE_CUPS){const cut=new T.Path();cut.absarc(p.x,toV(p.z),p.r,0,Math.PI*2,true);shape.holes.push(cut);}
+  const plate=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.034,bevelEnabled:false,curveSegments:32}),red);target.add(plate);
+  // Molded scoring walls have broad white faces, not thin floating torus tubing.
+  const mold=(xx,v,r,h=.075,width=.029)=>{const s=new T.Shape();s.absarc(0,0,r+width/2,0,Math.PI*2,false);const hole=new T.Path();hole.absarc(0,0,r-width/2,0,Math.PI*2,true);s.holes.push(hole);const m=new T.Mesh(new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSegments:2,steps:1,bevelThickness:.009,bevelSize:.007,curveSegments:40}),ivory);m.position.set(xx,v,.034);target.add(m);};
+  mold(0,toV(-1.15),.61,.052,.022);
+  for(const p of [...SKEE_RINGS].reverse())mold(p.x,toV(p.z),p.r,p.score===100?.045:.060,.024);
+  for(const p of SKEE_CUPS){const cup=new T.Mesh(new T.CylinderGeometry(p.r,p.r*.74,.10,32,1,true),black);cup.rotation.x=Math.PI/2;cup.position.set(p.x,toV(p.z),-.016);target.add(cup);const bottom=new T.Mesh(new T.CircleGeometry(p.r*.75,32),black);bottom.position.set(p.x,toV(p.z),-.065);target.add(bottom);}
+  for(const p of SKEE_CUPS){const key="classic-skee-number:"+p.score;let mat=this.signMaterials.get(key);if(!mat){const canvas=document.createElement("canvas");canvas.width=128;canvas.height=80;const ctx=canvas.getContext("2d");ctx.fillStyle="#f3efe4";ctx.beginPath();ctx.ellipse(64,40,43,29,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#252122";ctx.font="bold 44px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(p.score),64,42);mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false});this.signMaterials.set(key,mat);}const m=new T.Mesh(this.signGeometry,mat);m.position.set(p.x,toV(p.z)-p.r-.032,.055);m.scale.set(.115,.072,1);target.add(m);}
+  // Upright black/red rear marquee, intentionally ahead of the back wall.
+  woodBox(0,1.71,-1.70,1.34,.57,.095);part("box",0x3b272c,0,1.61,-1.67,1.34,.75,.045);part("box",0x221e23,0,1.97,-1.61,1.37,.39,.13);part("box",0x691e2a,0,1.74,-1.53,1.28,.12,.035);
+  const panel=new T.Mesh(this.signGeometry,material);panel.position.set(0,1.98,-1.53);panel.scale.set(1.22,.31,1);root.add(panel);
+  for(const side of [-1,1]){part("cylinder",0xd9a273,side*.58,2.09,-1.527,.10,.019,.10).rotation.x=Math.PI/2;}
+  // A thin dark target surround connects the scoreboard to the ramp.
+  for(const side of [-1,1]){const trim=part("box",0x33252a,side*.668,1.11,-1.19,.027,.027,1.31);trim.rotation.x=SKEE_TILT;}
+ }else{
+  // Reference: black arcade basketball base, red sloped ball return, tall steel wire enclosure.
+  part("box",0x17191e,0,.215,.92,1.60,.43,1.53);part("box",0x17191e,0,.16,-.85,1.55,.28,1.42);
+  part("box",0x202226,0,.43,1.64,1.60,.82,.14);part("box",0x28292c,0,.48,1.722,1.47,.65,.022);
+  for(const side of [-1,1]){part("box",0x1a1b20,side*.75,.42,.70,.12,.66,1.96);part("box",0x777b83,side*.67,.54,1.74,.10,.15,.025);part("box",0xb7b8bd,side*.17,.45,1.74,.10,.13,.025);}
+  part("box",0x080c13,0,.30,1.741,.39,.15,.024);part("box",0xbd9d54,0,.30,1.756,.30,.09,.015);
+  board(0x9c2635,-1.50,1.48,.67,.43,1.42,.07);
+  for(const side of [-1,1]){part("box",0x28262a,side*.72,.56,.04,.08,.15,3.05);rod([side*.78,.16,-1.62],[side*.78,2.27,-1.62],.032);rod([side*.78,.16,1.45],[side*.78,.84,1.45],.032);rod([side*.78,.84,1.45],[side*.78,2.15,-.30],.032);rod([side*.78,2.15,-.30],[side*.78,2.27,-1.62],.032);rod([side*.78,.56,1.44],[side*.78,.80,-1.62],.024);}
+  for(const zz of [-1.62,-.30])rod([-.78,zz===-.30?2.15:2.27,zz],[.78,zz===-.30?2.15:2.27,zz],.026);
+  rod([-.78,.84,1.45],[.78,.84,1.45],.026);rod([-.78,1.42,.67],[.78,1.42,.67],.032);rod([-.78,1.77,.18],[.78,1.77,.18],.025);for(const side of [-1,1]){rod([side*.78,.82,1.45],[side*.78,.82,-1.55],.029);rod([side*.78,.10,1.46],[side*.78,.10,-1.62],.026);}
+  for(let i=0;i<3;i++){const zz=.35+i*.32;const hole=part("cylinder",0x231b20,(i-1)*.31,.635-.022*i,zz,.26,.015,.26);hole.rotation.x=.08;}
+  // Face graphics and hardware sit outside the facing, clear of the return path.
+  for(const side of [-1,1]){
+   part("box",0x304456,side*.817,.41,.88,.014,.38,1.13);
+   part("box",0xbf4032,side*.824,.43,.88,.012,.10,1.08,0,-side*.08);
+   part("box",0xe19052,side*.825,.49,.88,.012,.024,1.08);
+   for(const zz of [.39,1.38]){
+    const screw=part("cylinder",0x9ca6ae,side*.831,.52,zz,.032,.012,.032,0,0,"metal");screw.rotation.z=Math.PI/2;
+   }
+   part("box",0xb5b9b9,side*.52,.661,1.743,.23,.022,.011,0,0,"metal");
+  }
+  part("box",0x35393d,0,.33,1.754,.43,.20,.025,0,0,"metal");
+  part("box",0x131318,0,.36,1.770,.13,.024,.012);
+  part("box",0xcb5745,0,.291,1.771,.081,.042,.014);
+  part("box",0x65414b,0,.455,1.36,1.25,.026,.14);
+  for(let i=0;i<4;i++)part("box",0x934e59,0,.47,1.329+i*.026,1.17,.009,.008);
+  // Dense mesh on sides and roof instead of a few sparse bars; fade the wire during play.
+  const verts=[],line=(a,b)=>verts.push(...a,...b),top=z=>z>=-.30?.84+(1.45-z)/1.75*1.31:2.15+(-.30-z)/1.32*.12,bottom=z=>.56+(1.45-z)/3.07*.24;
+  for(const side of [-1,1]){const x=side*.775;for(let j=0;j<=38;j++){const z=-1.62+j*3.07/38;line([x,bottom(z),z],[x,top(z),z]);}for(let j=0;j<=19;j++){const f=j/19;for(let k=0;k<38;k++){const za=-1.62+k*3.07/38,zb=za+3.07/38;line([x,bottom(za)+(top(za)-bottom(za))*f,za],[x,bottom(zb)+(top(zb)-bottom(zb))*f,zb]);}}}
+  const roof=(x,z)=>top(z)+.13*(1-(x/.775)**2);for(let j=0;j<=19;j++){const x=-.775+j*1.55/19;line([x,roof(x,-.30),-.30],[x,roof(x,-1.62),-1.62]);}for(let j=0;j<=16;j++){const z=-1.62+j*1.32/16;for(let k=0;k<20;k++){const xa=-.775+k*1.55/20,xb=xa+1.55/20;line([xa,roof(xa,z),z],[xb,roof(xb,z),z]);}}
+  this.geo.basketCage??=new T.BufferGeometry();this.geo.basketCage.setAttribute("position",new T.Float32BufferAttribute(verts,3));const cageMat=new T.LineBasicMaterial({color:0x101318,transparent:true,opacity:.85,depthWrite:false});cage=new T.LineSegments(this.geo.basketCage,cageMat);root.add(cage);
+  part("box",0x202127,0,1.55,-1.61,1.49,1.24,.10);part("box",0x872f37,0,1.58,-1.55,1.28,1.06,.025);
+  part("box",0xefe7d7,0,1.48,-1.52,.93,.65,.025);part("box",0x343034,0,1.48,-1.50,.85,.57,.018);part("box",0xede6d8,0,1.51,-1.485,.50,.32,.016);part("box",0x343034,0,1.51,-1.47,.43,.25,.016);part("box",0xe47e36,0,HOOP.y,-1.42,.15,.06,.34);
+  const panel=new T.Mesh(this.signGeometry,material);panel.position.set(0,2.00,-1.53);panel.scale.set(1.20,.25,1);root.add(panel);part("box",0x6ccefa,0,2.37,-1.56,.78,.045,.09,0,0,"emissive");
+  ring(0,HOOP.y,HOOP.z,HOOP.r,.019,0xf17e32);
+  for(let i=0;i<16;i++){const a=i*Math.PI/8,b=a+.18;rod([HOOP.r*Math.cos(a),HOOP.y-.015,HOOP.z+HOOP.r*Math.sin(a)],[.11*Math.cos(b),HOOP.y-.29,HOOP.z+.11*Math.sin(b)],.006,0xe9e4d8);rod([HOOP.r*Math.cos(a),HOOP.y-.015,HOOP.z+HOOP.r*Math.sin(a)],[.11*Math.cos(a-.18),HOOP.y-.29,HOOP.z+.11*Math.sin(a-.18)],.005,0xe9e4d8);}
+  ring(0,HOOP.y-.28,HOOP.z,.11,.009,0xd9d7cb);
+  // Reserve balls are display pieces at the front edge of the return, not active physics objects.
+  for(let i=0;i<3;i++){
+   const p=part("ball",0xc16d37,-.36+i*.24,.58,1.38,.15,.15,.15);
+   styleBasketball(p,i*.62);
+  }
+  for(const xx of [-.63,.63])for(const zz of [-1.46,1.46])part("cylinder",0x31353b,xx,.065,zz,.12,.13,.12);
+ }
+ const ball=part("ball",skee?0xb78e58:0xc67535,0,skee?skeeHeight(1.18)+SKEE_R:.76,1.18,skee?2*SKEE_R/SKEE_SCALE:.15,skee?2*SKEE_R:.15,skee?2*SKEE_R:.15,0,0,"gloss");
+ if(!skee)styleBasketball(ball);
+ const cursor=new T.Group();root.add(cursor);const shaft=this.piece(cursor,"box",0xf7d477,0,0,-.23,.025,.025,.46,0,0,"emissive");const tip=this.piece(cursor,"cone",0xf7d477,0,0,-.49,.095,.13,.095,0,0,"emissive");tip.rotation.x=-Math.PI/2;cursor.visible=false;
+ (this.ballMachines??=[]).push({station:o,id,ball,cursor,cage,material,root,flyingBalls:[],stamp:""});
+ }
+ updateBallMachines(play){
+ for(const m of this.ballMachines??[]){const active=play?.id===m.id&&play.station?.id===m.station.id,s=active?play.state:null,b=s?.arcadeBall;m.ball.position.set(b?.x??0,b?.y??(m.id==="skee"?skeeHeight(1.18)+SKEE_R:.76),b?.z??1.18);if(m.id==="skee"){const last=m.lastBall??b;if(s?.flight&&b&&last)m.ball.rotation.x+=(last.z-b.z)/SKEE_R;else m.ball.rotation.x=0;m.lastBall=b?{...b}:null;}else{m.ball.rotation.x=0;m.ball.visible=!s||(!play.finished&&s.hoopRemaining>0);const shots=s?.hoopBalls??[];while(m.flyingBalls.length<shots.length){const mesh=m.ball.clone(true);mesh.visible=false;m.root.add(mesh);m.flyingBalls.push(mesh);}for(let i=0;i<m.flyingBalls.length;i++){const mesh=m.flyingBalls[i],q=shots[i];mesh.visible=!!q;if(q){mesh.position.set(q.x,q.y,q.z);mesh.rotation.set(q.spin??0,q.age*2,0);}}}if(m.cage)m.cage.material.opacity=active?.12:.85;m.cursor.visible=!!(m.id==="skee"&&s&&!s.flight&&!play.finished&&s.shotStage>=1);if(m.cursor.visible){m.cursor.position.set(s.shotPosition,m.id==="skee"?skeeHeight(1.18)+.10:.84,1.18);m.cursor.rotation.y=-s.shotAngle*Math.PI/180;}
+ const seconds=m.id==="hoops"&&s?hoopSeconds(s):0,finished=!!(s&&play.finished);
+ const stamp=s?JSON.stringify([s.score,s.shots,s.lastShot,finished,seconds]):"idle";
+ if(stamp!==m.stamp){paintCabinetDisplay(m.material.map.image.getContext("2d"),m.id,s,seconds,finished);m.material.map.needsUpdate=true;m.stamp=stamp;}
+ }
+ }
+ buildLightMachine(o,x,y,z){
+ const T=this.T,root=new T.Group();root.position.set(x,y,z);this.signRoot.add(root);
+ const part=(kind,col,a,b,d,w,h,l,ry=0,rz=0,finish="skin")=>this.piece(root,kind,col,a,b,d,w,h,l,ry,rz,finish);
+ // Wide, low, three-sided Cyclone-style redemption cabinet: the dome sits on a broad console.
+ part("cylinder",0x222632,0,.055,0,2.18,.11,2.18);
+ part("cylinder",0x22262d,0,.30,0,2.19,.52,2.19);
+ part("cylinder",0x40434e,0,.57,0,2.28,.12,2.28);
+ part("cylinder",0xe1b84c,0,.645,0,2.36,.07,2.36,0,0,"metal");
+ part("cylinder",0x224f58,0,.69,0,2.23,.04,2.23);
+ // Three sloping control consoles with original arcade artwork and black side panels.
+ const colors=[0x20a9a9,0xd24a93,0xe6b72e];
+ for(let i=0;i<3;i++){
+  const angle=i*2*Math.PI/3,station=new T.Group();station.rotation.y=angle;root.add(station);
+  const p=(kind,col,xx,yy,zz,ww,hh,dd,ry=0,rz=0,finish="skin")=>this.piece(station,kind,col,xx,yy,zz,ww,hh,dd,ry,rz,finish);
+  p("box",0x151a23,0,.30,.99,.78,.53,.26);
+  p("box",colors[i],0,.31,1.13,.68,.49,.035);
+  for(const side of [-1,1])p("box",0xe5b83e,side*.37,.32,1.14,.065,.57,.06);
+  p("box",0x292f4b,0,.595,1.025,.79,.13,.36);
+  const console=p("box",0x774b9d,0,.674,1.035,.72,.055,.31);console.rotation.x=.19;
+  p("cylinder",0x323837,0,.713,1.045,.18,.06,.18,0,0,"metal");
+  p("cylinder",0xf9d34e,0,.75,1.045,.135,.045,.135,0,0,"gloss");
+  p("box",0x192229,-.24,.382,1.154,.115,.16,.025);
+  p("box",0x88ecf2,.13,.36,1.154,.21,.105,.024,0,0,"emissive");
+  p("box",0x21262f,.13,.36,1.169,.15,.064,.018);
+  p("box",0x141a22,0,.18,1.154,.26,.09,.026);
+  // Custom colorful swoosh side artwork, not the manufacturer's printed logo.
+  for(const [j,col] of [0xf4cd50,0x7ce5e5,0xe779b6].entries()){
+   const ring=p("ring",col,0,.335,1.174,.42-j*.065,.31-j*.045,1);ring.rotation.z=-.3+j*.2;
+  }
+ }
+ // Recessed annular board, dense small lenses and a single gold target facing the player.
+ part("cylinder",0x193143,0,.721,0,2.12,.038,2.12);
+ part("cylinder",0xdeb34d,0,.746,0,2.04,.026,2.04);
+ part("cylinder",0x244555,0,.762,0,1.81,.028,1.81);
+ const lamps=[],off=[],on=[];
+ for(let i=0;i<LIGHT_COUNT;i++){
+  const angle=Math.PI+i*Math.PI*2/LIGHT_COUNT,dx=.953*Math.sin(angle),dz=-.953*Math.cos(angle);
+  part("box",0x151d24,dx,.768,dz,.079,.023,.143,-angle);
+  const lamp=part("box",i===0?0xf9ca43:0x733b4e,dx,.788,dz,.058,.027,.110,-angle,0,"gloss");
+  off.push(lamp.material);on.push(this.material(i===0?0xffff65:0xff8e32,"emissive"));lamps.push(lamp);
+ }
+ // Gold target marker aligns exactly with lamp zero; no wide near-miss zone.
+ part("box",0xffcf45,0,.781,1.055,.065,.035,.07,0,0,"emissive");
+ const marker=part("cone",0xffdc62,0,.82,.825,.075,.07,.075,0,0,"emissive");marker.rotation.x=Math.PI/2;
+ // Real curved luminous tubes, arranged around the center under the clear hemispherical cover.
+ this.geo.lightNeon??=new T.TorusGeometry(.155,.019,10,32,Math.PI*1.55);
+ for(let i=0;i<6;i++){
+  const angle=i*Math.PI/3,colors=[0x65ffb0,0xff72b2,0x77dfff];
+  const tube=new T.Mesh(this.geo.lightNeon,this.material(colors[i%3],"emissive"));
+  tube.position.set(.62*Math.sin(angle),.93,-.62*Math.cos(angle));tube.rotation.y=-angle;tube.rotation.z=-.45;root.add(tube);
+  part("cylinder",0x35445c,.60*Math.sin(angle),.79,-.60*Math.cos(angle),.20,.055,.16);
+ }
+ // A raised red LED jackpot/award readout angled towards the front player.
+ const key="light-chase-display:"+o.id;let material=this.signMaterials.get(key);
+ if(!material){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;lightDisplay(canvas,null);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
+ const display=new T.Group();display.position.set(0,.91,0);display.rotation.x=-Math.PI/3;root.add(display);
+ this.piece(display,"box",0x292e39,0,0,0,.76,.39,.10);
+ const panel=new T.Mesh(this.signGeometry,material);panel.position.z=.053;panel.scale.set(.71,.34,1);display.add(panel);
+ // Large clear dome, rather than a tall cabinet with a tiny cap.
+ this.geo.lightDome??=new T.SphereGeometry(1,64,32,0,Math.PI*2,0,Math.PI/2);
+ const glassKey="cyclone-clear-dome";if(!this.materials.has(glassKey))this.materials.set(glassKey,new T.MeshPhysicalMaterial({color:0xe5f3ff,transparent:true,opacity:.12,roughness:.08,metalness:.1,depthWrite:false,side:T.FrontSide,clearcoat:1,clearcoatRoughness:.08}));
+ const dome=new T.Mesh(this.geo.lightDome,this.materials.get(glassKey));dome.position.y=.77;dome.scale.set(1.10,.86,1.10);dome.renderOrder=5;root.add(dome);
+ this.shopSign("LIGHT CHASE",x,y+.48,z+1.18,.58,.10,false);
+ (this.lightMachines??=[]).push({station:o,lamps,off,on,material,dome,last:-1,stamp:""});
+ }
+ updateLightMachines(play,time){
+ for(const m of this.lightMachines??[]){
+  const active=play?.id==="lights"&&(play.station===m.station||(play.station?.id!=null&&play.station.id===m.station.id)),s=active?play.state:null,finished=!!(active&&play.finished);
+  const index=s?currentLight(s):lightIndex(time);
+  if(m.last!==index){if(m.last>=0)m.lamps[m.last].material=m.off[m.last];m.lamps[index].material=m.on[index];m.last=index;}
+  if(s)s.lightShown=index;
+  // Keep the cover present in play but almost invisible from the overhead camera.
+  m.dome.material.opacity=active?.035:.12;
+  const jackpot=this.cacheWorld?.lightJackpot??100;const stamp=s?JSON.stringify([s.score,s.shots,s.lightPoints,finished,s.jackpot]):"idle:"+jackpot;
+  if(m.stamp!==stamp){lightDisplay(m.material.map.image,s,finished,jackpot);m.material.map.needsUpdate=true;m.stamp=stamp;}
+ }
+ }
+ addAttractScreen(o,x,y,z,q){
+ const T=this.T,key="arcade-attract:"+o.game;let material=this.signMaterials.get(key);
+ if(!material){const canvas=document.createElement("canvas");canvas.width=720;canvas.height=440;drawAttractScreen(canvas,o.game,0);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
+ const mesh=new T.Mesh(this.signGeometry,material);mesh.scale.set(q.screenW,q.screenH,1);mesh.position.set(x,y+q.h,z+.552);this.signRoot.add(mesh);
+ (this.attractScreens??=[]).push({mesh,station:o,material});
+ }
+ updateAttractScreens(play,time){
+ const screens=this.attractScreens??[],stamp=Math.floor(time*8),animate=stamp!==this.attractStamp;this.attractStamp=stamp;
+ const updated=new Set();for(const s of screens){s.mesh.visible=!play;if(animate&&s.mesh.visible&&!updated.has(s.material)){drawAttractScreen(s.material.map.image,s.station.game,time);s.material.map.needsUpdate=true;updated.add(s.material);}}
+ }
+ clearArcadeSurface(){if(!this.arcadeSurface)return;const {mesh,texture,pieces,reticle}=this.arcadeSurface;reticle?.geometry.dispose();reticle?.material.map?.dispose();reticle?.material.dispose();pieces?.removeFromParent();mesh?.removeFromParent();mesh?.geometry.dispose();mesh?.material.dispose();texture?.dispose();this.arcadeSurface=null;}
+ updateArcadeSurface(play,w,camera){
+  if(!play||play.id===MOONLIGHT_CLAW){this.clearArcadeSurface();return;}
+  if(isLoungeGame(play.id)){updateLoungeSurface(this,play,w,camera);return;}
+  if(play.id==="bowling"){this.updateBowlingWorld(play,w,camera);return;}
+  if(isBallCabinet(play.id)){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),skee=play.id==="skee",mesh=new T.Mesh(new T.PlaneGeometry(skee?1.45:1.28,skee?1.04/Math.cos(SKEE_TILT):.90),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+(skee?skeeHeight(-1.13)+.04:HOOP.y),z+(skee?-1.13:HOOP.z));if(skee)mesh.rotation.x+=SKEE_TILT;this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
+  if(play.id==="lights"){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),mesh=new T.Mesh(new T.PlaneGeometry(2.42,2.42),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+.80,z);this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
+  if(play.id==="pusher"){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),mesh=new T.Mesh(new T.PlaneGeometry(1.10,1.46),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+1.01,z+.05);this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
+  const T=this.T,q=arcadeStationLayout(play.id),o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
+  if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;if(play.id==="wheel")texture.wrapT=T.RepeatWrapping;const mesh=new T.Mesh((play.id==="wheel"?wheelSurfaceGeometry(T):new T.PlaneGeometry(q.screenW,q.screenH)),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(play.id==="wheel"){mesh.position.set(x,y+q.h,z+WHEEL_CENTER_Z+.006);}else if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+(isScreenGame(play.id)?.56:q.faceZ??(play.id==="darts"?.60:.55)));this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);const diameter=q.screenW*54/440;this.piece(g,"cylinder",color,0,.025,0,diameter,.05,diameter);this.piece(g,"cylinder",color,0,.073,0,diameter*.45,.06,diameter*.45);return g;};const puck=new T.Group();pieces.add(puck);const diameter=q.screenW*24/440;this.piece(puck,"cylinder",0x202b3a,0,.014,0,diameter,.028,diameter);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
+  this.arcadeSurface.camera=camera;if(play.id==="wheel"){this.arcadeSurface.texture.offset.y=-(play.state?.angle??WHEEL_IDLE_ANGLE)/(2*Math.PI);}else if(play.id!=="hockey")this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/play.canvas.width-.5)*q.screenW,y+q.h+.03,z+(a.y/play.canvas.height-.5)*q.screenH);});}
+ }
+ arcadePointer(clientX,clientY){const s=this.arcadeSurface;if(!s?.mesh)return null;const rect=this.dom.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new this.T.Raycaster();ray.setFromCamera(new this.T.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),s.camera);const hit=ray.intersectObject(s.mesh,false)[0];return hit?.uv?{x:hit.uv.x,y:1-hit.uv.y}:null;}
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
   this.show();if(width<=0||height<=0)return;this.activateCache(w);
-  const cinematic=p.bossCinematic;if(cinematic)mode="third";const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=p.climbY??p.swimY??(walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0));
+  const arcade=p.arcadePlay?.scene===w?p.arcadePlay:null;const cinematic=p.bossCinematic;if(cinematic)mode="third";if(arcade)mode="top";const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=p.climbY??p.swimY??(walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0));
   if(observeFrame(this.frameStats,time,quality)||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(graphicsScale(quality,dpr,this.frameStats.scale)*100)+"% resolution";}const scale=graphicsScale(quality,dpr,this.frameStats.scale);if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
-  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
+  const bowlingActive=arcade?.id==="bowling";if(this.lastBowlingActive!==bowlingActive){this.lastBowlingActive=bowlingActive;this.lastWorld=null;}
+  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=w.arcade?Math.max(24,this.mobile?24:32):flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
-  this.updateHingedDoors(p,time);if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGatePanel.position.y=progress*2.7;this.deepGatePanel.visible=progress<1;}if(this.deepExitGatePanel){const q=w.deepArenaExitOpen?clamp((time*1000-(w.deepBossUnsealAt??0))/1200,0,1):0;this.deepExitGatePanel.position.y=q*q*(3-2*q)*2.7;this.deepExitGatePanel.visible=q<1;}
-  this.terrain(w,Math.floor(px),Math.floor(pz),r,this.cachedTerrainStamp,flying);
+  this.updateHingedDoors(p,time);this.updateArcadeGlassDoors(px,pz);
+  this.terrain(w,Math.floor(px),Math.floor(pz),w.id==="outside"&&!flying?Math.max(r,this.mobile?24:28):r,this.cachedTerrainStamp,flying);
  if(w.customMineFloor||w.deepMineFloor)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=(mode!=="top")&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
   this.updateFarmMarkers(w,p);
   this.updateEntities(w,p,time,combatTime,mode);if(this.previewRoot)this.updateFurniturePreview(w,p);
-  const camera=mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
-  if(mode==="top"){const span=Math.min(9.4,17/Math.max(1,aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
-  else camera.aspect=aspect;
+  const camera=arcade?.id==="bowling"||arcade?.id===MOONLIGHT_CLAW||isBallCabinet(arcade?.id)?this.perspective:mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
+  if(camera===this.orthographic){const span=Math.min(9.4,17/Math.max(1,aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
+  else{camera.aspect=aspect;camera.fov=65;}
   const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor||w.deepMineFloor),roof=enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;
+if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGatePanel.position.y=progress*2.7;this.deepGatePanel.visible=progress<1;}if(this.deepExitGatePanel){const q=w.deepArenaExitOpen?clamp((time*1000-(w.deepBossUnsealAt??0))/1200,0,1):0;this.deepExitGatePanel.position.y=q*q*(3-2*q)*2.7;this.deepExitGatePanel.visible=q<1;}
   const blocked=(x,y,z)=>{
    const tile=this.tile(w,Math.floor(x),Math.floor(z)),floor=enclosed&&!w.roomTerrain?roof-CEILING_HEIGHT:this.height(w,x,z);
    const doorway=p.doorPassage?.sceneId===w.id?doorLocal(p.doorPassage.frame,x,z):null;
@@ -613,10 +1275,38 @@ export class ThreeWorld{
    else{const k=smooth((elapsed-2400)/3000);pose.position=[bx+lerp(2.2,.6,k),lerp(.95,1.45,k),Math.min(cinematic.gateY-.55,bz+lerp(1.45,1.9,k))];pose.target=[bx,lerp(.3,1.0,k),bz];}
    this.hand.visible=false;
   }
+  if(arcade?.id==="bowling"){const o=arcade.station,x=o.x+.5,z=o.y+.5-.4,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=53;camera.updateProjectionMatrix();pose.position=[x,y+1.43,z+2.35];pose.target=[x,y+.36,z-4.8];this.hand.visible=false;}
+  else if(isLoungeGame(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),pool=arcade.id==="pool",span=pool?Math.max(.94,1.52/aspect):Math.max(.69,.69/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;if(pool&&arcade.hud){
+    // Fit the full table in the unobstructed part of the actual canvas.
+    const view=this.dom.getBoundingClientRect(),hud=arcade.hud.getBoundingClientRect(),pad=12;
+    if(view.width>0&&view.height>0&&hud.width>0&&hud.height>0){
+     const narrow=hud.width>view.width*.4;
+     const left=narrow?pad:Math.max(pad,hud.right-view.left+pad),right=view.width-pad;
+     const top=narrow?Math.max(pad,hud.bottom-view.top+pad):pad,bottom=view.height-pad;
+     const freeW=Math.max(1,right-left),freeH=Math.max(1,bottom-top);
+     const units=Math.max(2.82/freeW,1.70/freeH);
+     const cx=(left+right)/2,cy=(top+bottom)/2;
+     camera.left=-cx*units;camera.right=(view.width-cx)*units;
+     camera.top=cy*units;camera.bottom=-(view.height-cy)*units;
+    }
+   }camera.updateProjectionMatrix();pose.position=pool?[x,y+2.35,z+.001]:[x,y+DART_Y,z+1.85];pose.target=pool?[x,y+POOL.y,z]:[x,y+DART_Y,z+DART_Z];this.hand.visible=false;}
+  else if(arcade?.id===MOONLIGHT_CLAW){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);camera.aspect=aspect;camera.fov=aspect<.85?67:50;camera.updateProjectionMatrix();pose.position=[x+.08,y+2.39,z+3.08];pose.target=[x,y+1.28,z];this.hand.visible=false;}
+  else if(isBallCabinet(arcade?.id)){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),skee=arcade.id==="skee";
+   // Player-end perspective, not a nearly vertical overhead map. Fit both the near ball and far marquee.
+   camera.aspect=aspect;pose.position=[x,y+(skee?2.12:2.35),z+3.45];pose.target=[x,y+(skee?.83:1.05),z-.08];
+   const eye=new T.Vector3(...pose.position),at=new T.Vector3(...pose.target),forward=at.clone().sub(eye).normalize(),right=forward.clone().cross(new T.Vector3(0,1,0)).normalize(),up=right.clone().cross(forward).normalize();let fit=0;
+   for(const [xx,yy,zz] of [[-.60,.32,1.76],[.60,.32,1.76],[-.60,.70,1.76],[.60,.70,1.76],[-.60,skee?2.20:2.43,-1.73],[.60,skee?2.20:2.43,-1.73],[-.60,.25,-1.73],[.60,.25,-1.73]]){const v=new T.Vector3(x+xx,y+yy,z+zz).sub(eye),depth=v.dot(forward);if(depth>0)fit=Math.max(fit,Math.abs(v.dot(up))/depth,Math.abs(v.dot(right))/depth/aspect);}
+   camera.fov=Math.max(39,Math.min(96,2*Math.atan(fit*1.15)*180/Math.PI));camera.updateProjectionMatrix();this.hand.visible=false;}
+  else if(arcade?.id==="lights"){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(1.42,1.32/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+5.5,z+1.35];pose.target=[x,y+.74,z+.02];this.hand.visible=false;}
+  else if(arcade?.id==="pusher"){const o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max(1.50,1.04/aspect);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=[x,y+3.5,z+4.1];pose.target=[x,y+1.1,z];this.hand.visible=false;}
+  else if(isScreenGame(arcade?.id)){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+.60)/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();
+   // Stand between the selected cabinet and the next row. Orthographic framing does not require a distant camera.
+   pose.position=[x,y+q.h,z+1.35];pose.target=[x,y+q.h,z+.56];this.hand.visible=false;}
+  else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+(arcade.id==="hockey"?1.15:arcade.id==="wheel"?1.02:.60))/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+(q.faceZ??.53)];this.hand.visible=false;}
   camera.position.set(...pose.position);
   // At very tight corners, hide the local body instead of putting the camera
   // inside its head. First person already uses separate hand models.
-  const local=this.entities.get("player")?.g;if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
+  const local=this.entities.get("player")?.g;if(local&&arcade)local.visible=false;else if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
   camera.lookAt(...pose.target);
   if(mode==="first"){
    // Retract the actual hand geometry toward the eye when it would enter a
@@ -644,14 +1334,18 @@ export class ThreeWorld{
     tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));
    }
   }
-  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;
+  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if(w.id==="outside"&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
   const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
-  const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=1.30-.63*depth;this.sun.intensity=.65-.36*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
+  const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.surface.skyTint.value.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=1.30-.63*depth;this.sun.intensity=.65-.36*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}
   const wet=outdoor&&/rain|storm|snow/i.test(weather?.condition??"");this.rain.visible=wet;if(wet){for(let i=0;i<300;i++){const j=i*3;this.weatherPositions[j]=px+((i*17.31)%18)-9;this.weatherPositions[j+1]=py+((i*.73-time*5)%8+8)%8;this.weatherPositions[j+2]=pz+((i*31.43)%18)-9;}this.rain.geometry.attributes.position.needsUpdate=true;}
   this.campfires.update(w,px,pz,time,(x,z)=>this.height(w,x,z),quality);
   const lanterns=(w.objects??[]).filter(o=>o.type==="mine-lantern"&&!o.collected).map(o=>({o,d:Math.hypot(px-o.x-.5,pz-o.y-.5)})).filter(a=>a.d<15).sort((a,b)=>a.d-b.d);for(let i=0;i<this.mineLights.length;i++){const light=this.mineLights[i],o=lanterns[i]?.o;light.intensity=o?(w.deepMineFloor?9:6.0)+.25*Math.sin(time*5+i*3):0;light.color.set(w.deepMineFloor>=75?0xb998ff:0xffb957);light.distance=w.deepMineFloor?8:5.5;if(o){const x=o.x+.5,z=o.y+.5;light.position.set(x,this.height(w,x,z)+1.25,z);}}
-  this.renderDoorPortal(w,p,time,mode,r,camera,weather);
+  for(const cabinet of this.moonlightCabinets??[])updateMoonlightCabinet(this,cabinet,arcade);
+  this.updateAttractScreens(arcade,time);this.updateBallMachines(arcade);this.updateLightMachines(arcade,time);this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);this.updatePusherVisuals(w,arcade);
+  this.updateLiveTrains(w,p);
+  if(w.railCar||this.railWindows)this.renderRailWindows(w,p,time,weather);
+  if(!arcade)this.renderDoorPortal(w,p,time,mode,r,camera,weather);
   this.renderer.render(this.scene,camera);
  }
 }

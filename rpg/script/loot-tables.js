@@ -1,5 +1,5 @@
 import {SKILLS} from "./skills.js";
-import {speciesLoot} from "./deep-mine-content.js";
+import {speciesLoot,deepBonusLootAllowed} from "./deep-mine-content.js";
 import {collectDungeonLoot} from "./fisher-quest.js";
 import {isQuestItem} from "./item-stacking.js";
 import {needsBrokenRod} from "./dungeon-results.js";
@@ -42,8 +42,16 @@ export function dropMonsterLoot(game,enemy,now,random=Math.random){
   if(scene.deepMineFloor===5&&enemy.boss&&enemy.modelId==="bat_matriarch"&&enemy.def.lootTable==="deep_bat_matriarch"&&!scene.deepMatriarchLootRolled){
    scene.deepMatriarchLootRolled=true;drops.push(...rollLoot(BAT_MATRIARCH_LOOT,game.player,world.items,random));
   }
+  const bonusId=enemy.def.deepBonusLootTable;
+  // Staff tables augment rather than replace the dungeon's guaranteed loot,
+  // and cannot introduce quest rewards or legacy gear.
+  const bonus=bonusId&&Object.hasOwn(world.lootTables??{},bonusId)?world.lootTables[bonusId]:null;
+  if(bonus&&!enemy.deepBonusRolled){enemy.deepBonusRolled=true;const safe={...bonus,entries:bonus.entries.filter(e=>deepBonusLootAllowed(e.item,world.items))};
+   drops.push(...rollLoot(safe,game.player,world.items,random));
+  }
  }
  if(!deep){const meat=enemy.monsterId==="chicken"?"raw_chicken":enemy.monsterId==="cow"?"raw_beef":null;if(meat&&Object.hasOwn(world.items,meat)&&!drops.some(d=>d.id===meat))drops.push({id:meat,quantity:1});}
+ if(enemy.monsterId==="cow"&&world.items.cow_hide&&!drops.some(d=>d.id==="cow_hide"))drops.push({id:"cow_hide",quantity:1});
  if(scene.dungeon){const placed=[];for(const d of drops){if(isQuestItem(d.id,world.items[d.id])&&((d.id==="broken_fishing_rod"&&game.fisherQuest?.stage!==3)||game.inventory.count(d.id)||(game.dungeonRewards?.[d.id]??0)>0))continue;if(collectDungeonLoot(game,d.id,d.quantity))placed.push(d);}return placed;}
  if(!drops.length)return [];
  pruneLoot(scene,now);const x=enemy.x/scene.tileSize-.5,y=enemy.y/scene.tileSize-.5;

@@ -11,3 +11,23 @@ export function reachableResource(world,p,lookup){const d=directions[p.facing];i
  return lookup(x,y)??null;
 }
 export function interactionScore(p,x,y,base=64,extra=EXTRA_REACH){const dist=Math.hypot(x-p.x,y-p.y),dot=forwardDot(p,x,y);if(dist>=base+extra||dist>=base&&dot<.55)return Infinity;return dist+(1-dot)*4;}
+
+// A cabinet can be reached from any exposed edge. Prefer a direct facing ray over a nearby side.
+export function cabinetInteractionScore(p,box,tileSize,range=64){
+ const yaw=p.fishingFacingYaw,dir=Number.isFinite(yaw)?[Math.sin(yaw),-Math.cos(yaw)]:directions[p.facing];
+ const x=box.x*tileSize,y=box.y*tileSize,hx=box.w*tileSize/2,hy=box.d*tileSize/2;
+ const px=p.x,py=p.y,nx=Math.max(x-hx,Math.min(x+hx,px)),ny=Math.max(y-hy,Math.min(y+hy,py)),dx=nx-px,dy=ny-py,d=Math.hypot(dx,dy),reach=range+EXTRA_REACH;
+ if(d>reach)return Infinity;
+ if(!dir)return d;
+ // Require the nearest cabinet edge (or center when inside) to be ahead, never behind.
+ const dot=d>1e-6?(dx*dir[0]+dy*dir[1])/d:1;
+ if(dot<.15)return Infinity;
+ let enter=0,exit=reach,hit=true;
+ for(const [pos,v,lo,hi] of [[px,dir[0],x-hx,x+hx],[py,dir[1],y-hy,y+hy]]){
+  if(Math.abs(v)<1e-8){if(pos<lo||pos>hi)hit=false;continue;}
+  const a=(lo-pos)/v,b=(hi-pos)/v;enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+ }
+ if(hit&&exit>=enter&&exit>=0)return enter;
+ // Forgiving corner interaction, but exact ray hits win over all grazing candidates.
+ return reach+1+d+(1-dot)*tileSize;
+}

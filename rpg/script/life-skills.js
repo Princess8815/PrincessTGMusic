@@ -1,4 +1,7 @@
-import {EXTRA_FISH,MEAL_RECIPES,BASIC_COOKING,SEASONING_RECIPES,cookingQuantity,cookingIngredients,cookingOutputs} from "./food-catalog.js";
+import {achievementEvent} from "./achievements.js";
+import {fishItemIcon} from "./fish-visuals.js";
+import {createNetRound,stepNetRound,drawNetRound,NET_WIDTH,NET_HEIGHT} from "./net-fishing.js";
+import {FISH_ADDONS,EXTRA_FISH,MEAL_RECIPES,BASIC_COOKING,SEASONING_RECIPES,cookingQuantity,cookingIngredients,cookingOutputs} from "./food-catalog.js";
 import {createCampfire,burnOutCampfires} from "./campfire.js";
 import {calendarAt} from "./calendar.js";
 import {CLIMATES,WATER_TYPES,PERIODS,nearbyWater,periodAt} from "./geography.js";
@@ -12,51 +15,105 @@ const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b,subset=(a,allowed)=>Array.isA
 export function fishBalance(d){return {...d,speed:Number.isInteger(d.speed)?d.speed:20+(d.difficulty??1)*7,catchSeconds:Number.isInteger(d.catchSeconds)?d.catchSeconds:3+Math.floor((d.difficulty??1)/3),escapeSeconds:Number.isInteger(d.escapeSeconds)?d.escapeSeconds:5};}
 export function validFish(d,items){return !!d&&Object.hasOwn(items,d.raw)&&Object.hasOwn(items,d.cooked)&&d.raw!==d.cooked&&items[d.cooked].heal>0&&int(d.level,1,1000)&&int(d.xp,0,100000)&&int(d.weight,1,1000000)&&int(d.difficulty,1,10)&&int(d.speed??20+d.difficulty*7,5,250)&&int(d.catchSeconds??3,1,30)&&int(d.escapeSeconds??5,1,30)&&subset(d.climates,CLIMATES)&&subset(d.waterTypes,WATER_TYPES)&&subset(d.periods,PERIODS)&&subset(d.weather,WEATHER)&&subset(d.seasons,SEASONS)&&int(d.cookLevel,1,1000)&&int(d.cookXp,0,100000)&&int(d.burn,0,100);}
 export function validFire(d,items){return !!d&&Object.hasOwn(items,d.wood)&&int(d.level,1,1000)&&int(d.xp,0,100000)&&int(d.seconds,10,600);}
-export async function lifeDefaults(){const r=await fetch(new URL("../json/life-skills.json",import.meta.url));if(!r.ok)throw Error("Life skill settings unavailable");const data=await r.json();data.fish=Object.fromEntries(Object.entries({...data.fish,...EXTRA_FISH}).map(([id,d])=>[id,fishBalance(d)]));data.crop=structuredClone(CROPS);data.meals=MEAL_RECIPES;data.basicCooking=BASIC_COOKING;data.seasonings=SEASONING_RECIPES;return data;}
-export async function loadLife(items){const [base,docs]=await Promise.all([lifeDefaults(),optionalRpgCollection("rpgLifeSkills")]);for(const [id,d] of Object.entries(docs)){if(d.kind==="fish"&&validFish(migrateFish(d.data),items))base.fish[id]=fishBalance(migrateFish(d.data));else if(d.kind==="fire"&&validFire(d.data,items))base.fire[id]=d.data;else if(d.kind==="crop"&&validCrop(id,d.data))base.crop[id]={...CROPS[id],...d.data};}return base;}
-export function eligibleFish(world,p,minutes){const water=nearbyWater(world,p);if(!water)return [];const weather=regionalWeather(water.region,minutes).condition,season=calendarAt(minutes).season,period=periodAt(minutes);return Object.values(world.life.fish).filter(d=>p.skills.fishing.level>=d.level&&d.climates.includes(water.region.climate)&&d.waterTypes.includes(water.type)&&d.weather.includes(weather)&&d.seasons.includes(season)&&d.periods.includes(period));}
+export async function lifeDefaults(){const r=await fetch(new URL("../json/life-skills.json",import.meta.url));if(!r.ok)throw Error("Life skill settings unavailable");const data=await r.json();data.fish=Object.fromEntries(Object.entries({...data.fish,...EXTRA_FISH}).map(([id,d])=>[id,fishBalance({...d,...(id==="shrimp"?{method:"net",level:5,small:true,waterTypes:["River","Pond","Lake","Stream","Ocean"]}:id==="trout"?{method:"fly",level:15}:id==="salmon"?{method:"fly",level:20}: {})})]));data.crop=structuredClone(CROPS);data.meals=MEAL_RECIPES;data.basicCooking=BASIC_COOKING;data.seasonings=SEASONING_RECIPES;return data;}
+export async function loadLife(items){const [base,docs]=await Promise.all([lifeDefaults(),optionalRpgCollection("rpgLifeSkills")]);for(const [id,d] of Object.entries(docs)){if(d.kind==="fish"&&validFish(migrateFish(d.data),items))base.fish[id]=fishBalance({...base.fish[id],...migrateFish(d.data),...(base.fish[id]?.method?{method:base.fish[id].method,level:Math.max(base.fish[id].level,d.data.level),setup:base.fish[id].setup,small:base.fish[id].small}:{})});else if(d.kind==="fire"&&validFire(d.data,items))base.fire[id]=d.data;else if(d.kind==="crop"&&validCrop(id,d.data))base.crop[id]={...CROPS[id],...d.data};}return base;}
+export function eligibleFish(world,p,minutes,setup=null){const water=nearbyWater(world,p);if(!water)return [];const weather=regionalWeather(water.region,minutes).condition,season=calendarAt(minutes).season,period=periodAt(minutes);return Object.values(world.life.fish).filter(d=>(!setup||((d.method??"rod")===setup.method||setup.method==="net"&&d.small||setup.method==="rod"&&d.raw==="raw_pond_minnow")&&(!d.setup||d.setup.every(id=>setup.ids.includes(id))))&&p.skills.fishing.level>=d.level&&d.climates.includes(water.region.climate)&&d.waterTypes.includes(water.type)&&d.weather.includes(weather)&&d.seasons.includes(season)&&d.periods.includes(period));}
 export function riverNear(scene,p){return Boolean(nearbyWater(scene,p));}
 export function nearbyFire(scene,p,time){return scene.objects.find(o=>o.type==="fire"&&o.expiresAt>time&&Math.hypot((o.x+.5)*scene.tileSize-p.x,(o.y+.5)*scene.tileSize-p.y)<65);}
 export class LifeSkills{
  constructor(game){
-  this.game=game;this.dialog=document.getElementById("fishing-dialog");this.status=document.getElementById("fishing-status");this.meter=document.getElementById("fishing-meter");this.zone=document.getElementById("fishing-zone");this.marker=document.getElementById("fishing-marker");this.progress=document.getElementById("fishing-progress");this.keys=new Set();
+  this.game=game;this.dialog=document.getElementById("fishing-dialog");this.status=document.getElementById("fishing-status");this.meter=document.getElementById("fishing-meter");this.zone=document.getElementById("fishing-zone");this.marker=document.getElementById("fishing-marker");this.progress=document.getElementById("fishing-progress");this.keys=new Set();this.netCanvas=document.getElementById("net-fishing-canvas");this.netHud=document.getElementById("net-fishing-hud");this.netPad={x:0,y:0};this.netTouch=null;this.netRound=null;
+  const aim=e=>{const r=this.netCanvas.getBoundingClientRect();this.netTouch={x:(e.clientX-r.left)/r.width*NET_WIDTH,y:(e.clientY-r.top)/r.height*NET_HEIGHT};};
+  this.netCanvas.addEventListener("pointerdown",e=>{e.preventDefault();this.netCanvas.setPointerCapture(e.pointerId);aim(e);});this.netCanvas.addEventListener("pointermove",e=>{if(this.netCanvas.hasPointerCapture(e.pointerId))aim(e);});for(const event of ["pointerup","pointercancel","lostpointercapture"])this.netCanvas.addEventListener(event,()=>{this.netTouch=null;});
+  this.castButton=document.createElement("button");this.castButton.type="button";this.castButton.textContent="Cast / Strike";this.castButton.hidden=true;this.dialog.querySelector(".fishing-controls").append(this.castButton);this.castButton.onclick=()=>this.strike();
+  this.dialog.addEventListener("keydown",e=>{if((e.code==="Space"||e.code==="Enter")&&!e.repeat&&this.castButton&&!this.castButton.hidden){e.preventDefault();e.stopPropagation();this.strike();}});
   const direction=k=>k==="ArrowLeft"||k==="ArrowDown"?-1:k==="ArrowRight"||k==="ArrowUp"?1:0;
-  this.dialog.addEventListener("keydown",e=>{const d=direction(e.key);if(d){e.preventDefault();e.stopPropagation();this.keys.add(e.key);}});
-  window.addEventListener("keyup",e=>this.keys.delete(e.key));window.addEventListener("blur",()=>this.keys.clear());
+  this.dialog.addEventListener("keydown",e=>{const key=e.key.length===1?e.key.toLowerCase():e.key,d=direction(key);if(d||this.method==="net"&&["w","a","s","d"].includes(key)){e.preventDefault();e.stopPropagation();this.keys.add(key); }});
+  window.addEventListener("keyup",e=>this.keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener("blur",()=>{this.keys.clear();this.netTouch=null;this.netPad={x:0,y:0};});
   for(const [id,key] of [["fishing-left","ArrowLeft"],["fishing-right","ArrowRight"]]){
    const b=document.getElementById(id);b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);this.keys.add(key);});for(const event of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(event,()=>this.keys.delete(key));
   }
-  document.getElementById("fishing-close").onclick=()=>this.dialog.close();this.dialog.addEventListener("close",()=>{cancelAnimationFrame(this.frame);this.catch=null;game.player.fishingTool=null;this.keys.clear();game.clearKeys();game.canvas.focus();});
+  document.getElementById("fishing-close").onclick=()=>this.dialog.close();this.dialog.addEventListener("close",()=>{cancelAnimationFrame(this.frame);this.catch=null;this.netRound=null;this.netTouch=null;this.netPad={x:0,y:0};game.player.fishingTool=null;this.keys.clear();game.clearKeys();game.canvas.focus();});
  }
- startDungeonFishing(spot){
-  const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");if(!g.scene.deepMineFloor||!spot.remaining||this.dialog.open)return false;if(g.inventory.capacityFor("dungeon_fish")<1){g.notify("Inventory full.");return true;}
-  if(g.combat.hostile()){g.notify("Escape combat before fishing.");return false;}if(!rod||!p.completedQuests?.includes("fishermens_lost_rod")){g.notify("Unlock fishing and equip a fishing rod first.");return false;}if(p.skills.fishing.level<(rod.fishingLevel??1)){g.notify("Fishing level "+rod.fishingLevel+" required.");return false;}
-  const level=p.skills.fishing.level,floor=g.scene.deepMineFloor,difficulty=Math.max(1,Math.min(10,1+Math.floor(floor/15)-Math.floor(level/20)));
-  this.catch={raw:"dungeon_fish",dungeonSpot:spot,dungeonScene:g.scene,xp:8+Math.floor(floor/4),difficulty,speed:20+difficulty*7,catchSeconds:3+Math.floor(difficulty/3),escapeSeconds:5};this.center=.5;this.width=Math.max(.05,Math.min(.9,(rod.zoneWidth??24)/100));this.position=.5;this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=.3;this.last=performance.now();this.keys.clear();p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.status.textContent="Cave pool · "+spot.remaining+" fish remaining. Keep the fish inside the green zone.";this.marker.textContent="🐟";this.progress.value=this.progressValue;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
+ chooseSetup(rod){
+  const p=this.game.player,method=rod.fishingMethod??"rod",ids=method==="rod"?["fishing_bait","fishing_hook","fishing_addon"].map(slot=>p.equipment.get(slot)?.id).filter(id=>FISH_ADDONS[id]):[];
+  return this.cast(rod,{method,ids});
  }
  startFishing(){
   const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");
   if(p.tool?.toolType==="watering_can"||g.combat.hostile()||!riverNear(g.scene,p)||!p.completedQuests?.includes("fishermens_lost_rod"))return false;
-  if(!rod){g.notify("Equip a fishing rod first.");return true;}
+  if(!rod){g.notify("Equip fishing gear first.");return true;}
   if(p.skills.fishing.level<(rod.fishingLevel??1)){g.notify("Fishing level "+rod.fishingLevel+" required.");return true;}
-  const water=nearbyWater(g.world,p),weather=regionalWeather(water.region,g.clock.minutes).condition,eligible=eligibleFish(g.world,p,g.clock.minutes),fish=eligible.filter(d=>g.inventory.capacityFor(d.raw)>0);if(!eligible.length){g.notify("No fish biting here in these conditions.");return true;}if(!fish.length){g.notify("Inventory full.");return true;}
+  return this.chooseSetup(rod);
+ }
+ cast(rod,setup){
+  const g=this.game,p=g.player,method=setup.method,level=p.skills.fishing.level;
+  if(g.combat.hostile()||!riverNear(g.scene,p)||p.equipment.item("fishing_rod")!==rod)return true;
+  if(setup.ids.some(id=>!FISH_ADDONS[id]||level<FISH_ADDONS[id].level||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.id!==id||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.quantity<1)){g.notify("Your fishing setup is unavailable.");return true;}
+  if(method==="fly"&&(p.equipment.get("fishing_bait")?.id!=="feather"||p.equipment.get("fishing_bait").quantity<1)){g.notify("Equip feathers in the Bait slot for fly fishing.");return true;}
+  const water=nearbyWater(g.scene,p),weather=regionalWeather(water.region,g.clock.minutes).condition,eligible=eligibleFish({...g.scene,life:g.world.life},p,g.clock.minutes,setup),fish=eligible.filter(d=>g.inventory.capacityFor(d.raw)>0);if(!eligible.length){g.notify("No fish biting here in these conditions.");return true;}if(!fish.length){g.notify("Inventory full.");return true;}
   let r=Math.random()*fish.reduce((n,d)=>n+d.weight,0);const selected=fishBalance(fish.find(d=>(r-=d.weight)<0)??fish.at(-1)),difficulty=Math.max(1,Math.min(10,selected.difficulty+(FISH_WEATHER_DIFFICULTY[weather]??0)));
-  this.catch={...selected,difficulty};this.center=.5;this.width=Math.max(.05,Math.min(.9,(rod.zoneWidth??24)/100));this.position=.5;this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=.3;this.last=performance.now();this.keys.clear();
-  this.status.textContent=water.type+" · "+weather+" · Use arrow keys to keep the fish inside the green zone. Fill the catch meter.";
-  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();this.marker.textContent="🐟";this.progress.value=this.progressValue;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
+  const bait=setup.ids.find(id=>FISH_ADDONS[id]?.kind==="bait"),cost=method==="fly"?"feather":bait;
+  if(cost){const entry=p.equipment.get("fishing_bait");if(entry?.id!==cost||entry.quantity<1)return true;if(--entry.quantity===0)p.equipment.slots.fishing_bait=null;g.equipmentHUD.render();}
+  const mods=setup.ids.map(id=>FISH_ADDONS[id]);
+  this.method=method;this.pool=fish;this.attempts=0;this.strikes=0;this.netDeadline=0;this.nextStrike=0;this.shot=null;
+  this.catch={...selected,difficulty,speed:Math.max(5,selected.speed*(1-mods.reduce((n,d)=>n+(d.slow??0),0))),catchSeconds:Math.max(1,selected.catchSeconds*(1-mods.reduce((n,d)=>n+(d.catchBoost??0),0)))};this.center=.5;this.width=Math.max(.05,Math.min(.9,((rod.zoneWidth??24)+mods.reduce((n,d)=>n+(d.width??0),0))/100));this.position=method==="rod"?.5:(Math.random()<.5?.12:.88);this.velocity=0;this.target=.2+Math.random()*.6;this.turnAt=0;this.progressValue=method==="rod"?.3:0;this.last=performance.now();this.keys.clear();
+  this.dialog.dataset.fishingMethod=method;this.dialog.querySelector("h2").textContent=({rod:"Rod Fishing",net:"Net Fishing",fly:"Fly Fishing",harpoon:"Harpoon Fishing"})[method];this.castButton.hidden=method==="rod"||method==="net";this.castButton.textContent=method==="fly"?"Set the hook":"Throw harpoon";this.castButton.disabled=false;this.status.textContent=water.type+" · "+weather+" · "+({rod:"Keep the fish inside the green zone.",net:"Main catch: "+g.world.items[selected.raw].name+". Scoop fish and avoid obstacles. Left stick / D-pad / WASD / arrows, or drag the net.",fly:"Move your fly into the fish path, then set the hook when it passes through the zone.",harpoon:"Aim ahead of the moving fish and throw the harpoon. Three attempts."}[method]);
+  p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();const fishIcon=fishItemIcon(selected.raw);if(fishIcon)this.marker.replaceChildren(fishIcon);else this.marker.textContent="🐟";this.zone.style.backgroundColor=method==="net"?"#287d9e88":method==="fly"?"#e5bf5688":method==="harpoon"?"#d96d5c88":"";this.progress.value=this.progressValue;this.netRound=method==="net"?createNetRound(this.catch,fish,level,rod):null;this.netPad={x:0,y:0};this.netTouch=null;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
+ }
+ rewardFish(catches){
+  const g=this.game,counts={};for(const d of catches){if(g.inventory.add(d.raw,1)){counts[d.raw]=(counts[d.raw]??0)+1;g.gainXp("fishing",d.xp);achievementEvent(g,"fish");achievementEvent(g,"fishSpecies",d.raw);}}
+  const result=Object.entries(counts).map(([id,n])=>n+" × "+g.world.items[id].name).join(", ");if(result){g.skillsHUD.render();g.audio.playEffect("pickup");}
+  g.notify(result?"Caught "+result+"!":"No room for your catch.");this.dialog.close();
+ }
+ strike(){
+  if(!this.catch||!this.dialog.open||!["fly","harpoon"].includes(this.method))return;
+  const now=performance.now(),d=this.catch;
+  if(now<this.nextStrike||this.shot)return;
+  this.nextStrike=now+500;this.attempts++;
+  if(this.method==="harpoon"){this.shot={x:this.center,at:now+220};this.castButton.disabled=true;return;}
+  if(Math.abs(this.position-this.center)<=this.width/2){this.strikes++;this.progressValue=this.strikes/2;if(this.strikes>=2){this.rewardFish([d]);return;}this.target=this.position<.5?.9:.1;this.turnAt=now+700;}
+  else this.progressValue=Math.max(0,this.progressValue-.22);
+  if(this.attempts>=3){this.game.notify("The fish escaped.");this.dialog.close();return;}
+  this.status.textContent="Fly fishing · "+this.strikes+"/2 successful hook sets · "+(3-this.attempts)+" attempts left. Move the fly, then set the hook (A / RT / Space).";
+ }
+ animateNet(dt){
+  const s=this.netRound;if(!s)return;
+  const x=Number(this.keys.has("ArrowRight")||this.keys.has("d"))-Number(this.keys.has("ArrowLeft")||this.keys.has("a")),y=Number(this.keys.has("ArrowDown")||this.keys.has("s"))-Number(this.keys.has("ArrowUp")||this.keys.has("w"));
+  const before=s.hp,count=s.caught.length,result=stepNetRound(s,dt,{x:x||this.netPad.x,y:y||this.netPad.y,target:this.netTouch});
+  drawNetRound(this.netCanvas.getContext("2d"),s);
+  const hp=document.getElementById("net-fishing-health"),healthText=document.getElementById("net-fishing-health-text"),timer=document.getElementById("net-fishing-time"),caught=document.getElementById("net-fishing-count");
+  hp.max=s.profile.health;hp.value=s.hp;healthText.textContent=s.hp+" / "+s.profile.health;timer.textContent=Math.ceil(s.time)+"s";caught.textContent=s.caught.length+" / "+s.fish.length;
+  if(s.hp<before)this.game.audio.playEffect("hit");if(s.caught.length>count)this.game.audio.playEffect("pickup");
+  if(result){
+   const message=result==="broken"?"Your net tore!":result==="timeout"?"The shoal moved on.":"All fish scooped!";
+   if(s.caught.length){this.game.notify(message);this.rewardFish(s.caught);return;}
+   this.game.notify(message+" No fish caught.");this.dialog.close();return;
+  }
+  this.frame=requestAnimationFrame(t=>this.animate(t));
  }
  animate(now){
   if(!this.dialog.open||!this.catch)return;
   const dt=Math.min(.05,Math.max(0,(now-this.last)/1000));this.last=now;const d=this.catch;
+  if(this.method==="net"){this.animateNet(dt);return;}
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   const input=Number(this.keys.has("ArrowRight")||this.keys.has("ArrowUp"))-Number(this.keys.has("ArrowLeft")||this.keys.has("ArrowDown"));
   this.center=clamp(this.center+input*.72*dt,this.width/2,1-this.width/2);
   if(now>=this.turnAt||Math.abs(this.position-this.target)<.03){this.target=.04+Math.random()*.92;this.turnAt=now+550+Math.random()*950;}
   const speed=(d.speed/100)*(1+(d.difficulty-1)*.055),delta=this.target-this.position;
   this.position=clamp(this.position+Math.sign(delta)*Math.min(Math.abs(delta),speed*dt),.025,.975);
-  this.zone.style.width=this.width*100+"%";this.zone.style.left=(this.center-this.width/2)*100+"%";this.marker.style.left=this.position*100+"%";
-  const inside=Math.abs(this.position-this.center)<=this.width/2;this.progressValue=clamp(this.progressValue+dt*(inside?1/d.catchSeconds:-1/d.escapeSeconds),0,1);this.progress.value=this.progressValue;
-  if(this.progressValue>=1){const g=this.game,ok=d.dungeonSpot?g.scene===d.dungeonScene&&d.dungeonSpot.remaining>0&&g.inventory.add(d.raw,1):g.inventory.add(d.raw,1);if(ok){if(d.dungeonSpot){d.dungeonSpot.remaining--;g.scene.assetRevision++;}g.gainXp("fishing",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");}g.notify(ok?"Caught "+g.world.items[d.raw].name+(d.dungeonSpot?" · "+d.dungeonSpot.remaining+" fish left. Added to inventory.":"!"):"Fish released.");this.dialog.close();return;}
+  this.zone.style.width=this.width*100+"%";this.zone.style.left=((this.shot?.x??this.center)-this.width/2)*100+"%";this.marker.style.left=this.position*100+"%";
+  const inside=Math.abs(this.position-this.center)<=this.width/2;
+  if(this.method==="harpoon"&&this.shot&&now>=this.shot.at){
+   const hit=Math.abs(this.position-this.shot.x)<=this.width/2;this.shot=null;this.castButton.disabled=false;
+   if(hit){this.rewardFish([d]);return;}
+   this.progressValue=this.attempts/3;
+   if(this.attempts>=3){this.game.notify("The fish escaped.");this.dialog.close();return;}
+   this.status.textContent="Missed! Lead the moving fish · "+(3-this.attempts)+" throws left (A / RT / Space).";
+  }
+  if(this.method==="fly"||this.method==="harpoon"){if(!this.netDeadline)this.netDeadline=now+14000;if(now>=this.netDeadline){this.game.notify("The fish escaped.");this.dialog.close();return;}this.progress.value=this.progressValue;this.frame=requestAnimationFrame(t=>this.animate(t));return;}
+  this.progressValue=clamp(this.progressValue+dt*(inside?1/d.catchSeconds:-1/d.escapeSeconds),0,1);this.progress.value=this.progressValue;
+  if(this.progressValue>=1){const g=this.game,ok=g.inventory.add(d.raw,1);if(ok){g.gainXp("fishing",d.xp);achievementEvent(g,"fish");achievementEvent(g,"fishSpecies",d.raw);g.skillsHUD.render();g.audio.playEffect("pickup");}g.notify(ok?"Caught "+g.world.items[d.raw].name+"!":"Fish released.");this.dialog.close();return;}
   if(this.progressValue<=0){this.game.notify("The fish escaped.");this.dialog.close();return;}
   this.frame=requestAnimationFrame(t=>this.animate(t));
  }
@@ -68,7 +125,7 @@ export class LifeSkills{
   const element=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
   const button=(text,fn)=>{const b=element("button",text);b.type="button";b.onclick=fn;return b;};
   const controls=element("section"),tabs=element("div"),filter=element("label","Show "),select=element("select"),rows=element("div"),nav=element("div"),info=element("p");
-  tabs.className=nav.className="recorder-actions";rows.className="cooking-recipe-list";
+  tabs.className=nav.className="recorder-actions";tabs.dataset.rpgSubmenus="cooking";rows.className="cooking-recipe-list";
   const categories=[["meals","Recipes",g.world.life.meals??[]],["fish","Fish",Object.values(g.world.life.fish)],["basic","Plain meat",g.world.life.basicCooking??[]],["seasonings","Seasonings",g.world.life.seasonings??[]]];
   let category="meals",page=0;const pageSize=12;
   for(const [value,name] of [["all","All recipes"],["available","Can make now"],["unlocked","Level unlocked"]]){const o=element("option",name);o.value=value;select.append(o);}
@@ -83,8 +140,8 @@ export class LifeSkills{
    if(!visible.length)rows.append(element("p","No matches. Choose All recipes to see the full catalogue."));
    for(const d of visible.slice(page*pageSize,(page+1)*pageSize)){
     const item=g.world.items[d.cooked],n=cookingQuantity(g.inventory,d),locked=level<d.cookLevel,section=element("section"),title=element("h4",item.name+" · Lv "+d.cookLevel),stats=element("p"),ingredients=element("div");
-    section.className="production-row";ingredients.className="cooking-ingredients";
-    stats.textContent=d.preparation?d.preparation+" · Makes "+(d.quantity??1):"+"+(item.heal??0)+" HP · +"+(item.restoreStamina??0)+" SP · "+Math.min(100,Math.max(0,d.burn-Math.max(0,level-d.cookLevel)*2))+"% burn";
+    section.className="production-row";ingredients.className="cooking-ingredients";const preview=fishItemIcon(d.cooked);if(preview)title.prepend(preview);
+    stats.textContent=d.preparation?d.preparation+" · Makes "+(d.quantity??1):"+"+(item.heal??0)+(item.healOverTime?" HP/sec for "+item.healOverTime+"s":item.bites?" HP per bite · "+item.bites+" bites":" HP")+" · +"+(item.restoreStamina??0)+" SP · "+Math.min(100,Math.max(0,d.burn-Math.max(0,level-d.cookLevel)*2))+"% burn";
     for(const i of cookingIngredients(d)){const have=g.inventory.count(i.id),line=element("p",(have>=i.quantity?"✓ ":"Missing: ")+g.world.items[i.id].name+" · "+have+" / "+i.quantity);line.className=have>=i.quantity?"cooking-ingredient-ready":"cooking-ingredient-missing";ingredients.append(line);}
     if(d.returns?.length)ingredients.append(element("p","Returns: "+d.returns.map(o=>g.world.items[o.id].name+" ×"+o.quantity).join(", ")));
     const label=element("label","Quantity "),slider=element("input"),amount=element("output");slider.type="range";slider.min="1";slider.max=String(Math.max(1,n));slider.step="1";slider.value="1";slider.disabled=locked||!n;slider.setAttribute("aria-label","Quantity of "+item.name);label.append(slider,amount);

@@ -24,10 +24,21 @@ const normalSpecials=[["leaping_strike"],["charge"],[],["stone_skin"],["wide_sla
 const bossSpecials=[[],["delayed_mine","flank"],["rock_shield","rockfall"],["cripple","poison_pool"],["reflect","stone_skin"],["cross_beam","radial_burst"],["summon","evade"],["iron_wall","piercing_thrust"],["rockfall","charge"],["safe_center","safe_outer"],["pull","knockback"],["ice_patch","frost_burst"],["quake","stomp"],["delayed_mine","double_strike"],["cross_beam","chain_lightning"],["iron_wall","rock_shield"],["radial_burst","life_drain"],["cross_beam","static_field"],["fireball","ice_shard","chain_lightning"],["rock_shield","reflect","radial_burst","quake"]];
 const bossSkins=["spirit","rat","golem","beetle","golem","abyssal","spirit","knight","mole","knight","golem","abyssal","golem","spirit","abyssal","golem","spirit","knight","abyssal","abyssal"];
 function shuffle(a,r){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function defFor(w,f,id,boss=false){const plan=floorPlan(f),i=boss?f/5-1:MONSTERS.findIndex(m=>m.id===id),base=w.monsters[id],level=plan.level,stats=Math.max(1,Math.round(level*.82)),specials=boss?bossSpecials[i]:normalSpecials[i];
+export const deepWikiMonsterId=(id,f)=>"deep_wiki_"+id+"_"+f;
+export function deepMonsterDefinition(w,f,id,boss=false){const plan=floorPlan(f),i=boss?f/5-1:MONSTERS.findIndex(m=>m.id===id),base=w.monsters[id],level=plan.level,stats=Math.max(1,Math.round(level*.82)),specials=boss?bossSpecials[i]:normalSpecials[i];
  // Preserve global monster settings; deep-mine variants are separate definitions.
  const monster={name:boss?plan.boss.name:MONSTERS[i].name,attack:stats,strength:stats,defense:Math.max(1,Math.round(stats*.8)),maxHealth:boss?plan.boss.hp:Math.max(3,Math.round(level*1.65)),maxHit:boss?plan.boss.maxHit:Math.max(1,Math.ceil(level/8)),cooldown:Math.max(1400,3400-f*16),respawn:600000,speed:boss?44:52,appearance:base?.appearance??(boss?bossSkins[i]:skins[i]),color:base?.color??(boss?"#7350a3":"#697d9d"),aggressive:true,aggroRange:boss?360:260,specials:boss?specials:f<11?[]:specials,lootTable:boss&&id==="bat_matriarch"?"deep_bat_matriarch":base?.lootTable??""};
- const key="deep_"+id+"_"+f;w.monsters[key]=monster;return key;
+ const fromWiki=w.monsters[deepWikiMonsterId(id,f)];
+ if(fromWiki){
+  // Only the registered exact floor/species variant can change this
+  // encounter. Never modify the shared base monster or fixed rewards.
+  const {lootTable,...fields}=fromWiki;
+  return {...monster,...fields,lootTable:monster.lootTable,deepBonusLootTable:lootTable||""};
+ }
+ return monster;
+}
+function defFor(w,f,id,boss=false){
+ const key="deep_"+id+"_"+f;w.monsters[key]=deepMonsterDefinition(w,f,id,boss);return key;
 }
 export function oreAllocation(weights,count){const total=weights.reduce((a,r)=>a+r.weight,0),rows=weights.map((r,i)=>({id:r.id,n:Math.floor(r.weight/total*count),rest:r.weight/total*count%1,i}));let remaining=count-rows.reduce((a,r)=>a+r.n,0);for(const r of [...rows].sort((a,b)=>b.rest-a.rest||a.i-b.i))if(remaining>0){r.n++;remaining--;}return rows.flatMap(r=>Array(r.n).fill(r.id));}
 export function buildDeepFloor(w,floor,seed,puzzleId,testing=false){
@@ -179,7 +190,7 @@ export function startDeepMine(g,{floor=1,puzzleId,seed=Math.floor(Math.random()*
  g.deepRun={seed:seed>>>0,floor:0,startFloor:floor,puzzles:[],shards:0,testing:test,forcedPuzzle:test?puzzleId:null};g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);const entered=enterFloor(g,floor);if(!entered)resetDeepMine(g);return entered;
 }
 function removeDeepScene(g,id){if(!id)return;delete g.world.interiors[id];delete g.world.returnPoints[id];}
-export function removeDeepRun(g){if(!g.deepRun)return;for(const id of Object.keys(g.world.interiors))if(id.startsWith(DEEP_MINE+"-floor-"))removeDeepScene(g,id);for(const id of Object.keys(g.world.monsters))if(/^deep_.*_\d+$/.test(id))delete g.world.monsters[id];g.deepRun=null;}
+export function removeDeepRun(g){if(!g.deepRun)return;for(const id of Object.keys(g.world.interiors))if(id.startsWith(DEEP_MINE+"-floor-"))removeDeepScene(g,id);for(const id of Object.keys(g.world.monsters))if(!id.startsWith("deep_wiki_")&&/^deep_.*_\d+$/.test(id))delete g.world.monsters[id];g.deepRun=null;}
 export function resetDeepMine(g){if(g.player){delete g.player.bossCinematic;delete g.player.deepGateSequence;}g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);removeDeepRun(g);}
 export function enterFloor(g,floor){
  const run=g.deepRun;if(!run){g.notify("No active Deep Mine expedition.");return false;}

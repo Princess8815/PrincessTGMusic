@@ -1,5 +1,9 @@
 
 import {showPackReveal,closePackReveal} from "./realm-pack-reveal.js";
+import {watchSelfMembership} from "./staff-membership.js";
+import {currentTier,upgradeDialog} from "./membership-ui.js";
+import {tierLabel} from "./membership-presentation.mjs";
+import {meetsTier} from "./membership-tiers.mjs";
 import {REALM_PACKS} from "./realm-collectibles.mjs";
 import {BY_ID} from "./realm-cards.js";
 import {auth,db,usingLocalFirebaseEmulators} from "./firebase.js";
@@ -10,8 +14,11 @@ import {isGroveCollectible} from "./gilded-grove-collectible.mjs";
 import {isElementalDragon,dragonPerksLabel} from "./starlight-dragons.mjs";
 const $=id=>document.getElementById(id),list=$("sl-items"),status=$("sl-status"),endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/starlight/buy";
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-let items=[],types=mergeTypes([]),owned=new Set(),balance=null,selected="",loaded=false,busy=false,epoch=0,stops=[],catalogError=false,ownershipReady=false,page=0;const pageSize=12;
+let items=[],types=mergeTypes([]),owned=new Set(),balance=null,selected="",loaded=false,busy=false,epoch=0,stops=[],catalogError=false,ownershipReady=false,page=0;const pageSize=12;let membership={ready:false};
 function render(){
+ if(auth.currentUser?.emailVerified&&!usingLocalFirebaseEmulators&&membership.uid===auth.currentUser.uid&&membership.ready){
+  $("sl-member").textContent=tierLabel(currentTier(membership))+" member · purchases are saved to your account.";
+ }
  const nav=$("sl-categories");nav.replaceChildren();
  const visible=types.filter(t=>t.id==="cards"||items.some(i=>i.typeId===t.id));
  if(selected&&!visible.some(t=>t.id===selected))selected="";
@@ -23,14 +30,20 @@ function render(){
   const card=el("article");card.className="sl-card"+(isElementalDragon(item)?" sl-dragon":"");const img=el("img");img.src=item.image;img.alt=item.name;img.loading="lazy";
   const price=el("p",item.price.toLocaleString()+" Star Coin"+(item.price===1?"":"s"));price.className="sl-cost";
   const isOwned=owned.has(item.id),eligible=!!auth.currentUser?.emailVerified&&!usingLocalFirebaseEmulators,ready=balance!==null&&ownershipReady;
-  const b=el("button",isOwned?"Owned":!eligible?"Sign in / verify email":!ready?"Checking account…":balance<item.price?"Not enough Star Coins":"Buy collectible");
-  b.type="button";b.disabled=busy||isOwned||!eligible||!ready||balance<item.price;b.onclick=()=>buy(item);
-  card.append(img,el("h3",item.name),el("p",isElementalDragon(item)?dragonPerksLabel:types.find(t=>t.id===item.typeId)?.name||"Collectible"),price,b);list.append(card);
+  const exclusive=item.aqualilyExclusive===true,memberReady=membership.uid===auth.currentUser?.uid&&membership.ready,tier=currentTier(membership);
+  const restricted=exclusive&&!meetsTier(tier,"aqualily"),offer=restricted&&!usingLocalFirebaseEmulators&&(!auth.currentUser||memberReady);
+  const b=el("button",isOwned?"Owned":offer?"See Aqualily membership":!eligible?"Sign in / verify email":restricted?"Checking membership…":!ready?"Checking account…":balance<item.price?"Not enough Star Coins":"Buy collectible");
+  b.type="button";b.disabled=busy||isOwned||(!offer&&(!eligible||restricted||!ready||balance<item.price));
+  b.onclick=()=>offer?upgradeDialog("aqualily",{feature:"This collectible"}):buy(item);
+  const details=el("p",isElementalDragon(item)?dragonPerksLabel:types.find(t=>t.id===item.typeId)?.name||"Collectible");
+  if(exclusive)details.append(" · Aqualily and Marina exclusive");
+  card.append(img,el("h3",item.name),details,price,b);list.append(card);
  }
  if(!busy&&!catalogError&&!status.dataset.purchase)status.textContent=!loaded?"Loading the catalog…":!items.length?"No collectibles listed yet. Check back soon.":"";
 }
 async function buy(item){
  const user=auth.currentUser;if(!user||busy||owned.has(item.id))return;
+ if(item.aqualilyExclusive===true&&(membership.uid!==user.uid||!meetsTier(currentTier(membership),"aqualily"))){upgradeDialog("aqualily",{feature:"This collectible"});return;}
  if(!confirm("Buy "+item.name+" for "+item.price.toLocaleString()+" Star Coins?"))return;
  const current=epoch;busy=true;delete status.dataset.purchase;status.textContent="Confirming purchase…";render();
  try{const idToken=await user.getIdToken();if(current!==epoch)return;
@@ -43,6 +56,7 @@ async function buy(item){
 }
 onSnapshot(collection(db,"starlightTypes"),s=>{types=mergeTypes(s.docs.map(d=>({...d.data(),id:d.id})));render();},()=>{});
 onSnapshot(query(collection(db,"starlightItems"),where("active","==",true)),s=>{items=s.docs.map(d=>({...d.data(),id:d.id})).filter(i=>!isGroveCollectible(i.id)).sort((a,b)=>a.name.localeCompare(b.name));loaded=true;catalogError=false;render();},()=>{catalogError=true;status.textContent="Catalog unavailable. Check Firestore rules and reload.";});
+watchSelfMembership(s=>{membership=s;render();});
 onAuthStateChanged(auth,user=>{
  const current=++epoch;closePackReveal();stops.forEach(s=>s());stops=[];owned=new Set();balance=null;ownershipReady=false;busy=false;delete status.dataset.purchase;
  $("sl-login").hidden=!!user||usingLocalFirebaseEmulators;

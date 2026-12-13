@@ -1,0 +1,18 @@
+name = "princesstg-ai-sandbox"
+main = "worker.mjs"
+compatibility_date = "2026-11-24"
+workers_dev = true
+
+[vars]
+CREATIVE_MODE = "test"
+PUBLIC_CREATIVE_ENABLED = "yes"
+STAFF_CREATIVE_EDITS_ENABLED = "no"
+CREATIVE_GLOBAL_DAILY_CREDITS = "10"
+CREATIVE_GLOBAL_MONTHLY_CREDITS = "50"
+FIREBASE_PROJECT = "music-and-poetry"
+ALLOWED_ORIGINS = "https://feature-membership-tiers-ai.princesstgcreations.pages.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "princesstg-creative-sandbox"
+database_id = "ba7633ec-a23a-40ff-82cf-1b2a8e03383b"

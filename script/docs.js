@@ -5,7 +5,7 @@ import {discoverAxolotl,showGuestReef} from "./reef-collection.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {listCloud,loadCloud,saveCloud,deleteCloud} from "./docs-cloud.js";
 import {shareStatus,shareSnapshot,revokeShare,shareUrl} from "./docs-share.js";
-import {makeDocx} from "./docs-word-export.js";
+import {makeDocx,isLocalNovelWord} from "./docs-word-export.js";
 import {normalizeDocLink,appendDocText} from "./docs-links.js";
 const $=id=>document.getElementById(id);
 const app=$("docs-app"),host=$("doc-pages");
@@ -71,9 +71,11 @@ function validInk(list){
   return [{d:p.d,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#eb4a9c",width:finite(p.width,1,30,3)}];
  });
 }
+const DOC_PAGE_LIMIT=300,LOCAL_NOVEL_PAGE_LIMIT=1200;
 function normalize(raw){
- if(!raw||!Array.isArray(raw.pages)||!raw.pages.length||raw.pages.length>300)throw Error("Invalid document file (1–300 pages supported).");
- return {id:typeof raw.id==="string"&&raw.id.length<=100?raw.id:id(),title:String(raw.title||"Untitled document").slice(0,120),layout:safeLayout(raw.layout),pages:raw.pages.map(p=>({html:sanitize(p.html||"<p><br></p>"),ink:validInk(p.ink)})),updated:Number(raw.updated)||Date.now()};
+ const max=raw?.localOnly===true?LOCAL_NOVEL_PAGE_LIMIT:DOC_PAGE_LIMIT;
+ if(!raw||!Array.isArray(raw.pages)||!raw.pages.length||raw.pages.length>max)throw Error("Invalid document file (1–"+max+" pages supported).");
+ return {localOnly:raw.localOnly===true,flowOnOpen:raw.localOnly===true&&raw.flowOnOpen===true,id:typeof raw.id==="string"&&raw.id.length<=100?raw.id:id(),title:String(raw.title||"Untitled document").slice(0,120),layout:safeLayout(raw.layout),pages:raw.pages.map(p=>({html:sanitize(p.html||"<p><br></p>"),ink:validInk(p.ink)})),updated:Number(raw.updated)||Date.now()};
 }
 function applyLayout(){
  const l=model.layout;
@@ -175,18 +177,19 @@ function collect(){
 }
 function mark(){
  if(!ready)return;
- dirty=true;pendingCloud=!!uid;editVersion++;updateInfo();
- say(uid?"Editing · local backup and cloud autosave pending":"Editing · guest local autosave pending");
+ dirty=true;pendingCloud=!!uid&&!model.localOnly;editVersion++;updateInfo();
+ say(model.localOnly?"Editing · this novel autosaves locally only":uid?"Editing · local backup and cloud autosave pending":"Editing · guest local autosave pending");
  clearTimeout(backupTimer);clearTimeout(saveTimer);
  backupTimer=setTimeout(()=>void backupOnly(),650);
- saveTimer=setTimeout(()=>void save(),uid?12000:1200);
+ saveTimer=setTimeout(()=>void save(),uid&&!model.localOnly?12000:1200);
 }
+const pageLimit=()=>model.localOnly?LOCAL_NOVEL_PAGE_LIMIT:DOC_PAGE_LIMIT;
 function addPage(at=pages().length,data={html:"<p><br></p>",ink:[]}){
- if(pages().length>=300){say("Maximum of 300 pages per document.");return;}
+ if(pages().length>=pageLimit()){say("Maximum of "+pageLimit()+" pages per document.");return;}
  const p=makePage(data,at);host.insertBefore(p,pages()[at]||null);updateDecorations();go(at,true);mark();
 }
 function breakPage(){
- if(pages().length>=300){say("Maximum of 300 pages reached.");return;}
+ if(pages().length>=pageLimit()){say("Maximum of "+pageLimit()+" pages reached.");return;}
  if(!restore())return;const ed=editor(),i=active,sel=getSelection(),r=sel.getRangeAt(0).cloneRange();r.collapse(false);
  r.setEnd(ed,ed.childNodes.length);const frag=r.extractContents(),holder=document.createElement("div");holder.append(frag);
  if(!ed.innerHTML.trim())ed.innerHTML="<p><br></p>";
@@ -196,9 +199,11 @@ function breakPage(){
 // and preserve the DOM fragments/formatting instead of rebuilding plain text.
 // A table or picture taller than the whole printable area needs resizing.
 function flowOverflow(){
- let moved=0,blocked=0;
- for(let i=0;i<pages().length&&pages().length<300;i++){
-  const ed=editors()[i];ed.scrollTop=0;
+ let moved=0,blocked=0;const wraps=pages();
+ for(let i=0;i<wraps.length;i++){
+  const ed=wraps[i].querySelector(".doc-content");
+  if(wraps.length>=pageLimit()){if(ed.scrollHeight>ed.clientHeight+3)blocked++;continue;}
+  ed.scrollTop=0;
   if(ed.scrollHeight<=ed.clientHeight+3)continue;
   const bottom=ed.getBoundingClientRect().bottom-2;
   let split=null,offset=0;
@@ -233,10 +238,11 @@ function flowOverflow(){
   if(!holder.innerHTML||holder.innerHTML===ed.innerHTML){blocked++;continue;}
   r.deleteContents();
   const newPage=makePage({html:holder.innerHTML,ink:[]},i+1);
-  host.insertBefore(newPage,pages()[i+1]||null);moved++;
+  host.insertBefore(newPage,wraps[i+1]||null);wraps.splice(i+1,0,newPage);moved++;
  }
  range=null;updateDecorations();mark();
- say(moved+" new page(s) created."+(blocked?" Some oversized objects still need resizing.":""));
+ say(moved+" new page(s) created."+(blocked?" Some content still overflows. Resize oversized items or choose larger pages.":""));
+ return blocked;
 }
 function removePage(){if(!confirm("Remove the current page and its content?"))return;if(pages().length===1){editor().innerHTML="<p><br></p>";pages()[0].querySelector(".doc-ink").replaceChildren();}else pages()[active].remove();range=null;setActive(Math.max(0,active-1));updateDecorations();mark();}
 function blockStyle(property,value){
@@ -315,13 +321,13 @@ async function cache(value,owner,rev,pending){
 const ownBackup=(owner,id)=>dbOp("readonly",store=>store.get(localKey(owner,id)));
 const ownBackups=owner=>dbOp("readonly",store=>store.index("scope").getAll(owner));
 function snapshot(){
- return {value:structuredClone(collect()),scope,uid,revision,version:editVersion,generation,pending:!!uid&&(pendingCloud||revision===0)};
+ return {value:structuredClone(collect()),scope,uid,revision,version:editVersion,generation,pending:!!uid&&!model.localOnly&&(pendingCloud||revision===0)};
 }
 function stillCurrent(s){return s.generation===generation&&s.scope===scope&&s.value.id===model.id;}
 async function backupOnly(){
  if(!ready||!scope)return false;
  const s=snapshot();
- try{await cache(s.value,s.scope,s.revision,s.pending);if(stillCurrent(s)&&s.version===editVersion&&!uid){dirty=false;say("Saved locally · sign in for cloud documents");}return true;}
+ try{await cache(s.value,s.scope,s.revision,s.pending);if(stillCurrent(s)&&s.version===editVersion&&(!uid||s.value.localOnly)){dirty=false;say(s.value.localOnly?"Novel saved · local only":"Saved locally · sign in for cloud documents");}return true;}
  catch(e){if(stillCurrent(s))say(publicError(e,"PTG-302"));return false;}
 }
 async function save(){
@@ -335,8 +341,8 @@ async function save(){
   let localOK=false;
   try{await cache(s.value,s.scope,s.revision,s.pending);localOK=true;}catch{}
   if(!stillCurrent(s))return localOK;
-  if(!s.uid){
-   if(s.version===editVersion){dirty=!localOK;say(localOK?"Saved locally · sign in for cloud documents":publicError(null,"PTG-302"));}
+  if(!s.uid||s.value.localOnly){
+   if(s.version===editVersion){dirty=!localOK;say(localOK?(s.value.localOnly?"Novel saved · local only":"Saved locally · sign in for cloud documents"):publicError(null,"PTG-302"));}
    return localOK;
   }
   if(auth.currentUser?.uid!==s.uid)return localOK;
@@ -368,15 +374,16 @@ async function save(){
  const result=saveQueue.then(task,task);saveQueue=result.catch(()=>{});return result;
 }
 function openValue(value,rev=0,pending=false){
- model=normalize(value);revision=rev;pendingCloud=pending;dirty=false;editVersion++;
+ model=normalize(value);revision=rev;pendingCloud=pending&&!model.localOnly;dirty=false;editVersion++;
  toggleDraw(false);render();remember(scope,model.id);
+ $("doc-storage-mode").textContent=model.localOnly?"Novel · local only":uid?"Account storage":"Guest · local storage";
 }
 async function switchDoc(value,rev=0,pending=false){
  const token=generation;
  if((dirty||pendingCloud)&&!(await save())&&!confirm("Saving did not finish. Keep unsaved edits on this device and switch?"))return;
  if(token!==generation)return;
  clearTimeout(saveTimer);clearTimeout(backupTimer);openValue(value,rev,pending);
- if(rev===0||pending){pendingCloud=!!uid;dirty=true;await save();}
+ if(rev===0||pending){pendingCloud=!!uid&&!model.localOnly;dirty=true;await save();}
  else say("Opened "+model.title+" from your account");
 }
 async function library(){
@@ -425,7 +432,7 @@ async function library(){
   }:null);
  }
  for(const r of local.filter(x=>!cloudIds.has(x.id)).sort((a,b)=>b.value.updated-a.value.updated)){
-  row(r.value.title,r.value.pages.length+" page(s) · "+(ownerUid?"Local backup / not saved to your account":"Guest local document"),async()=>{
+  row(r.value.title,r.value.pages.length+" page(s) · "+(r.value.localOnly?"Novel · local only":ownerUid?"Local backup / not saved to your account":"Guest local document"),async()=>{
    $("doc-library-dialog").close();await switchDoc(r.value,r.revision,!!ownerUid);
   },async()=>{
    if(r.id===model.id)throw Error("Open another document before deleting this one.");
@@ -456,14 +463,13 @@ async function initializeAccount(user){
  let value=blank(),rev=0,pending=false,notice=uid?"Ready · account saves enabled":"Guest mode · local saves only";
  if(backup){
   value=backup.value;rev=backup.revision||0;pending=!!backup.pending;
-  if(uid&&!pending){
+  if(uid&&!pending&&!value.localOnly){
    try{const result=await loadCloud(uid,backup.id);if(result){value=result.value;rev=result.revision;}else{value=blank();rev=0;}}
    catch(e){notice="Showing your local backup. "+publicError(e,"PTG-302");}
-  }else if(uid&&pending)notice="Recovered unsynced local edits. Click Save to sync to your account.";
+  }else if(value.localOnly){pending=false;notice="Reopened your local-only novel.";}else if(uid&&pending)notice="Recovered unsynced local edits. Click Save to sync to your account.";
  }
  if(token!==generation)return;
  ready=true;app.inert=false;openValue(value,rev,pending);
- $("doc-storage-mode").textContent=uid?"Account storage":"Guest · local storage";
  say(notice);
 }
 function download(name,body,type){const a=document.createElement("a");const url=URL.createObjectURL((body instanceof Blob?body:new Blob([body],{type})));a.href=url;a.download=name;a.rel="noopener";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
@@ -559,8 +565,9 @@ function shareState(state){
  shareMessage(state?(state.visibility==="public"?"Published on the public board.":"Anyone with this link can read in their browser without downloading or signing in."):"Private · no shared copy.");
  for(const id of ["doc-share-copy","doc-share-mail","doc-share-email","doc-share-revoke"])$(id).disabled=!state||shareBusy;
 }
-function shareCurrent(c){return c===shareContext&&c.generation===generation&&c.uid===uid&&c.id===model.id&&$("doc-share-dialog").open;}
+function shareCurrent(c){return c===shareContext&&c.generation===generation&&c.uid===uid&&c.id===model.id&&!model.localOnly&&$("doc-share-dialog").open;}
 async function openSharing(publish=false){
+ if(model.localOnly){say("This novel stays local. Download a copy to share it yourself.");return;}
  if(!uid){await showGuestReef();return;}
  if(!ready){say("Wait for your account workspace to finish loading.");return;}
  if(shareBusy)return;
@@ -609,7 +616,39 @@ on("doc-share-mail",()=>{const c=shareContext;if(!shareCurrent(c)||!c.state)retu
 });
 on("doc-share-email",()=>{const url=$("doc-share-url").value;if(url)location.href="mailto:?subject="+encodeURIComponent(model.title)+"&body="+encodeURIComponent("Read this PrincessTG document:\n"+url);});
 on("doc-save",()=>void save());on("doc-print",printDoc);on("doc-new",()=>void switchDoc(blank()));on("doc-library",()=>void library());on("doc-library-close",()=>$("doc-library-dialog").close());
-async function importDocument(f){if(!f)return;try{if(!ready)throw Error("Wait for your workspace to load.");if(f.size>25_000_000)throw Error("File exceeds 25 MB.");let value=blank();value.title=f.name.replace(/\.[^.]+$/,"");const word=/\.docx$/i.test(f.name);if(word){say("Importing Word document…");const mod=await import("https://cdn.jsdelivr.net/npm/mammoth@1.9.1/+esm");const mammoth=mod.default||mod;const result=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});value.pages=[{html:sanitize(result.value),ink:[]}];}else{const text=await f.text();if(/\.(ptgdoc|ptg|json)$/i.test(f.name)){value=normalize(JSON.parse(text));value.id=id();}else if(/\.html?$/i.test(f.name)){value.pages=[{html:sanitize(text),ink:[]}];}else if(/\.doc$/i.test(f.name)){throw Error("Save legacy Word files as .docx first.");}else{value.pages=[{html:text.split(/\r?\n/).map(x=>node("p",x).outerHTML).join(""),ink:[]}];}}await switchDoc(value);if(word&&model.id===value.id){await Promise.all([...host.querySelectorAll("img")].map(i=>i.decode().catch(()=>{})));flowOverflow();say("Word imported. Review formatting and page breaks before printing.");}}catch(error){say(publicError(error,"PTG-303"));alert(error.message);}}
+async function importDocument(f){
+ if(!f)return;
+ try{
+  if(!ready)throw Error("Wait for your workspace to load.");
+  if(f.size>25_000_000)throw Error("File exceeds 25 MB.");
+  const token=generation,ownerUid=uid;
+  let value=blank();value.title=f.name.replace(/\.[^.]+$/,"");
+  const word=/\.docx$/i.test(f.name);
+  if(word){
+   say("Importing Word document…");
+   const arrayBuffer=await f.arrayBuffer();
+   value.localOnly=isLocalNovelWord(arrayBuffer);
+   const mod=await import("https://cdn.jsdelivr.net/npm/mammoth@1.9.1/+esm");
+   const mammoth=mod.default||mod;
+   const result=await mammoth.convertToHtml({arrayBuffer});
+   value.pages=[{html:sanitize(result.value),ink:[]}];
+  }else{
+   const text=await f.text();
+   if(/\.(ptgdoc|ptg|json)$/i.test(f.name)){value=normalize(JSON.parse(text));value.id=id();}
+   else if(/\.html?$/i.test(f.name))value.pages=[{html:sanitize(text),ink:[]}];
+   else if(/\.doc$/i.test(f.name))throw Error("Save legacy Word files as .docx first.");
+   else value.pages=[{html:text.split(/\r?\n/).map(x=>node("p",x).outerHTML).join(""),ink:[]}];
+  }
+  if(token!==generation||ownerUid!==(auth.currentUser?.uid||null))return;
+  await switchDoc(value);
+  if((word||value.flowOnOpen)&&token===generation&&model.id===value.id){
+   await Promise.all([...host.querySelectorAll("img")].map(i=>i.decode().catch(()=>{})));
+   if(token!==generation||model.id!==value.id)return;
+   model.flowOnOpen=false;const blocked=flowOverflow();
+   say((model.localOnly?"Novel imported locally.":"Word imported.")+(blocked?" Some content still overflows. Choose larger pages or export directly to Word.":" Review pagination and formatting before printing."));
+  }
+ }catch(error){say(publicError(error,"PTG-303"));alert(error.message);}
+}
 on("doc-import",()=>$("doc-import-file").click());$("doc-import-file").onchange=e=>{const f=e.target.files[0];e.target.value="";void importDocument(f);};
 if("launchQueue" in window)window.launchQueue.setConsumer(async params=>{for(const handle of params.files||[]){while(!ready)await new Promise(r=>setTimeout(r,100));await importDocument(await handle.getFile());}});
 on("doc-booklet",()=>{updateInfo();if(pages().some(p=>p.dataset.overflow==="true")){alert("Flow overflowing text before printing.");return}const l=model.layout,n=Math.ceil(pages().length/4)*4;const sheet=confirm("Print on US Letter? Cancel selects A4.")?[11,8.5]:[11.69,8.27];const scale=Math.min(sheet[0]/2/l.width,sheet[1]/l.height);const root=document.createElement("div");root.id="doc-booklet-print";const style=document.createElement("style");style.textContent=`@media screen{#doc-booklet-print{display:none}} @media print{@page{size:${sheet[0]}in ${sheet[1]}in;margin:0}body.docs-body>*:not(#doc-booklet-print){display:none!important}#doc-booklet-print{display:block!important}.booklet-side{display:flex;width:${sheet[0]}in;height:${sheet[1]}in;break-after:page;overflow:hidden}.booklet-side:last-child{break-after:auto}.booklet-slot{position:relative;width:50%;height:100%;overflow:hidden}.booklet-slot .doc-paper{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%) scale(${scale})!important;transform-origin:center;outline:none!important}}`;root.append(style);for(const k of ["paper-w","paper-h","mt","mb","ml","mr"]){root.style.setProperty("--"+k,getComputedStyle(pages()[0]).getPropertyValue("--"+k))}const add=(a,b)=>{const side=node("div");side.className="booklet-side";for(const p of [a,b]){const slot=node("div");slot.className="booklet-slot";if(p<=pages().length){const copy=pages()[p-1].querySelector(".doc-paper").cloneNode(true);copy.querySelectorAll("[contenteditable]").forEach(e=>e.removeAttribute("contenteditable"));slot.append(copy)}side.append(slot)}root.append(side)};for(let i=0;i<n/4;i++){add(n-2*i,1+2*i);add(2+2*i,n-1-2*i)}document.body.append(root);const printStyle=$("doc-print-size"),previous=printStyle.textContent;printStyle.textContent="";window.addEventListener("afterprint",()=>{root.remove();printStyle.textContent=previous},{once:true});alert("Booklet pages are reordered. Select landscape, actual size (100%), double-sided printing, flip on short edge, and disable browser headers/footers.");window.print();});

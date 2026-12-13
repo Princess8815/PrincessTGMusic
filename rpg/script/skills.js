@@ -72,45 +72,69 @@ export function mergeSkillSettings(overrides={}){
   return defaults;
 }
 const DEFAULT_CURVE={baseXp:BASE_XP,growthPercent:10};
+// XP is arbitrary precision; levels remain ordinary safe integers for the
+// combat, equipment and UI APIs. Cache exact cumulative thresholds per curve.
+const SAFE_XP=BigInt(Number.MAX_SAFE_INTEGER),curves=new Map();
+export function parseXp(value){
+ if(typeof value==="bigint")return value>=0n?value:null;
+ if(typeof value==="number")return Number.isSafeInteger(value)&&value>=0?BigInt(value):null;
+ if(typeof value==="string"&&/^(0|[1-9][0-9]*)$/.test(value))return BigInt(value);
+ return null;
+}
+export function encodeXp(value){const n=parseXp(value);if(n===null)throw Error("Invalid XP");return n<=SAFE_XP?Number(n):n.toString();}
+export function formatXp(value){
+ const n=parseXp(value);if(n===null)return "Invalid";
+ const s=n.toString();if(s.length<=21)return n.toLocaleString();
+ return s[0]+"."+s.slice(1,4)+"e+"+(s.length-1);
+}
+const gcd=(a,b)=>{while(b){const r=a%b;a=b;b=r;}return a;};
+function curveCache(curve){
+ const base=curve.baseXp,growth=curve.growthPercent,key=base+":"+growth;
+ if(curves.has(key))return curves.get(key);
+ const divisor=gcd(100+growth,100),c={base,growth,numerator:BigInt(base),denominator:1n,multiplier:BigInt((100+growth)/divisor),divisor:BigInt(100/divisor),totals:[0n,0n],legacy:true};
+ curves.set(key,c);return c;
+}
+function extend(c){
+ const level=c.totals.length-1,previous=c.totals[level];
+ let cost=(c.numerator+c.denominator-1n)/c.denominator;
+ // Preserve every threshold reachable under the former Number implementation.
+ if(c.legacy){const old=Math.ceil(c.base*(1+c.growth/100)**(level-1)-1e-9);
+ if(Number.isSafeInteger(old)&&previous+BigInt(old)<=SAFE_XP)cost=BigInt(old);else c.legacy=false;}
+ c.totals.push(previous+cost);c.numerator*=c.multiplier;c.denominator*=c.divisor;
+}
+function ensure(c,level){while(c.totals.length<=level)extend(c);}
 export function xpCost(level,curve=DEFAULT_CURVE){
-  if(!Number.isSafeInteger(level)||level<1)return Infinity;
-  const cost=Math.ceil(curve.baseXp*(1+curve.growthPercent/100)**(level-1)-1e-9);
-  return Number.isSafeInteger(cost)?cost:Infinity;
+ if(!Number.isSafeInteger(level)||level<1)return Infinity;
+ const c=curveCache(curve);ensure(c,level+1);return c.totals[level+1]-c.totals[level];
 }
 export function xpForLevel(level,curve=DEFAULT_CURVE){
-  if(!Number.isSafeInteger(level)||level<1)return Infinity;
-  let total=0;
-  for(let l=1;l<level;l++){
-    total+=xpCost(l,curve);
-    if(!Number.isSafeInteger(total))return Infinity;
-  }
-  return total;
+ if(!Number.isSafeInteger(level)||level<1)return Infinity;
+ const c=curveCache(curve);ensure(c,level);return c.totals[level];
 }
-export function levelForXp(xp,curve=DEFAULT_CURVE){
-  if(!Number.isSafeInteger(xp)||xp<0)return 1;
-  let level=1,total=0;
-  while(Number.isSafeInteger(total+xpCost(level,curve))&&xp>=total+xpCost(level,curve)){
-    total+=xpCost(level,curve);level++;
-  }
-  return level;
+export function levelForXp(value,curve=DEFAULT_CURVE){
+ const xp=parseXp(value);if(xp===null)return 1;
+ const c=curveCache(curve);while(c.totals.at(-1)<=xp)extend(c);
+ let lo=1,hi=c.totals.length-1;
+ while(lo+1<hi){const mid=lo+Math.floor((hi-lo)/2);if(c.totals[mid]<=xp)lo=mid;else hi=mid;}
+ return lo;
 }
 export function createSkills(settings=defaultSkillSettings()){
-  const config=mergeSkillSettings(settings);
-  return Object.fromEntries(SKILLS.map(s=>{const curve=config[s.id];return [s.id,{xp:xpForLevel(curve.startLevel,curve),level:curve.startLevel,curve}];}));
+ const config=mergeSkillSettings(settings);
+ return Object.fromEntries(SKILLS.map(s=>{const curve=config[s.id];return [s.id,{xp:xpForLevel(curve.startLevel,curve),level:curve.startLevel,curve}];}));
 }
 export function skillProgress(skill){
-  const curve=skill.curve??DEFAULT_CURVE;
-  const level=levelForXp(skill.xp,curve),start=xpForLevel(level,curve),next=xpForLevel(level+1,curve);
-  return {level,totalXp:skill.xp,nextLevelXp:next,remaining:next-skill.xp,progress:skill.xp-start,required:next-start};
+ const curve=skill.curve??DEFAULT_CURVE,xp=parseXp(skill.xp)??0n,level=levelForXp(xp,curve),start=xpForLevel(level,curve),next=xpForLevel(level+1,curve);
+ return {level,totalXp:xp,nextLevelXp:next,remaining:next-xp,progress:xp-start,required:next-start};
 }
+export function progressFraction(p){return p.required>0n?Number(p.progress*1000000n/p.required)/1000000:0;}
 export function awardXp(skills,id,amount){
-  if(!Object.hasOwn(skills,id)||!Number.isSafeInteger(amount)||amount<=0)return null;
-  const skill=skills[id],before=skill.level;
-  if(!Number.isSafeInteger(skill.xp+amount))return null;
-  skill.xp+=amount;skill.level=levelForXp(skill.xp,skill.curve??DEFAULT_CURVE);
-  return {id,amount,before,level:skill.level,leveledUp:skill.level>before};
+ if(!Object.hasOwn(skills,id))return null;
+ const gain=parseXp(amount),skill=skills[id],previous=parseXp(skill.xp);
+ if(gain===null||gain<=0n||previous===null)return null;
+ const before=skill.level;skill.xp=previous+gain;skill.level=levelForXp(skill.xp,skill.curve??DEFAULT_CURVE);
+ return {id,amount,before,level:skill.level,leveledUp:skill.level>before};
 }
-const fmt=n=>Number.isFinite(n)?n.toLocaleString():"Maximum";
+const fmt=formatXp;
 export class SkillsHUD{
   constructor(skills,extraSkills=()=>[],guideProvider=null){
     this.skills=skills;this.extraSkills=extraSkills;this.grid=document.getElementById("skills-grid");
@@ -133,7 +157,7 @@ export class SkillsHUD{
       const icon=document.createElement("span");icon.className="skill-icon";icon.textContent=def.icon;icon.setAttribute("aria-hidden","true");
       const title=document.createElement("span");title.className="skill-name";title.textContent=def.name+(def.locked?" · Members only":"");
       const level=document.createElement("span");level.className="skill-level";level.textContent="Lv. "+p.level;
-      const progress=document.createElement("progress");progress.className="skill-progress";progress.max=Number.isFinite(p.required)?p.required:1;progress.value=Number.isFinite(p.required)?p.progress:0;progress.setAttribute("aria-label",def.name+" level progress");
+      const progress=document.createElement("progress");progress.className="skill-progress";progress.max=1;progress.value=progressFraction(p);progress.setAttribute("aria-label",def.name+" level progress");
       const tip=document.createElement("span");tip.className="skill-tooltip";tip.textContent="Total XP: "+fmt(p.totalXp)+" · XP to next level: "+fmt(p.remaining)+(def.locked?" · Members only · XP frozen":"");
       button.title=tip.textContent;button.setAttribute("aria-label",def.name+", level "+p.level+", "+tip.textContent+(this.guide?", open skill guide":""));
       button.append(icon,title,level,progress,tip);

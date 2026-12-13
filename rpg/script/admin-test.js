@@ -1,3 +1,4 @@
+import {renderDevStats} from "./dev-stats.js";
 import {setTestStamina,startTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {canOccupy} from "./world.js";
 import {openDeepMineAdmin} from "./deep-mine.js";
@@ -8,7 +9,7 @@ import {TEST_MODE_KEY,TEST_REENTER_KEY} from "./save-manager.js";
 const $=id=>document.getElementById(id);
 export class AdminTestMode{
   constructor(game){
-    this.game=game;this.allowed=false;this.busy=false;this.roleRevision=0;this.checkingAccess=false;
+    this.game=game;this.allowed=false;this.statsButton=$("rpg-dev-stats-open");this.statsDialog=$("rpg-dev-stats-dialog");this.statsContent=$("rpg-dev-stats-content");this.statsButton.onclick=()=>void this.openStats();$("rpg-dev-stats-close").onclick=()=>this.statsDialog.close();this.statsDialog.addEventListener("close",()=>{this.statsContent.replaceChildren();game.clearKeys();if(game.active)game.canvas.focus({preventScroll:true});});this.busy=false;this.roleRevision=0;this.checkingAccess=false;
     this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");
     // Keep the staff entry point visible above the skill list, even in a skill guide.
     const overview=$("skills-overview");
@@ -51,9 +52,20 @@ export class AdminTestMode{
     }catch(error){this.accessStatus.textContent=" Administrator verification unavailable. Retry.";}
     finally{this.checkingAccess=false;this.refresh();}
   }
+  async openStats(){
+    const g=this.game,s=g.saves,uid=s?.auth?.currentUser?.uid,revision=this.roleRevision;
+    if(!this.allowed||!g.active||!g.world||!uid||uid!==s.uid)return;
+    try{
+      if(!await verifyStaff()||!this.allowed||revision!==this.roleRevision||g.saves!==s||s.auth.currentUser?.uid!==uid||!g.active){this.statsButton.hidden=true;return;}
+      if(document.querySelector("dialog[open]"))return;
+      g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
+      renderDevStats(this.statsContent,g.world);this.statsDialog.showModal();
+    }catch(e){g.notify("Unable to verify administrator access.");}
+  }
   refresh(){
     const g=this.game,test=g.saves?.testMode===true;
     const signedIn=!!(g.saves?.uid&&g.saves.auth?.currentUser?.uid===g.saves.uid);
+    const statsAllowed=this.allowed&&signedIn&&g.active&&!!g.world;this.statsButton.hidden=!statsAllowed;if(!statsAllowed){if(this.statsDialog.open)this.statsDialog.close();this.statsContent.replaceChildren();}
     this.accessRow.hidden=this.allowed||!g.player||!signedIn;
     this.accessRetry.disabled=this.checkingAccess||this.busy;
     this.banner.hidden=!test;
@@ -90,7 +102,7 @@ export class AdminTestMode{
   }
   readLevel(){
     const skill=this.game.player?.skills[this.skill.value];if(!skill)return;
-    this.level.max=String(levelForXp(Number.MAX_SAFE_INTEGER,skill.curve));this.level.value=String(skill.level);
+    this.level.removeAttribute("max");this.level.value=String(skill.level);
   }
   canUse(s){return this.allowed&&this.game.active&&s?.uid&&!s.blocked&&!s.resetting&&!s.deathPending&&!s.bankPending&&s.auth.currentUser?.uid===s.uid;}
   async switchMode(){
@@ -148,8 +160,9 @@ export class AdminTestMode{
   async setLevel(){
     const g=this.game,s=g.saves,id=this.skill.value,level=this.level.valueAsNumber;
     if(this.busy||!s?.testMode||!this.canUse(s)||!SKILLS.some(def=>def.id===id))return;
+    if(!Number.isSafeInteger(level)||level<1||level>10000){this.status.textContent="Enter a test level from 1 to 10,000 (test tool limit only).";return;}
     const skill=g.player.skills[id],xp=xpForLevel(level,skill.curve);
-    if(!Number.isSafeInteger(level)||level<1||!Number.isSafeInteger(xp)||levelForXp(xp,skill.curve)!==level){this.status.textContent="Enter a valid level for the current XP curve.";return;}
+    if(typeof xp!=="bigint"||levelForXp(xp,skill.curve)!==level){this.status.textContent="Enter a valid level for the current XP curve.";return;}
     if(level===skill.level){this.status.textContent="Skill is already at that level.";return;}
     this.busy=true;this.refresh();
     try{

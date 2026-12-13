@@ -1,7 +1,7 @@
 import {auth,usingLocalFirebaseEmulators} from "./firebase.js";
 import {STORE_WORKER_URL} from "./store-config.js";
 const LIVE_ADMIN_URL="https://princesstg-cd-store-live.transgirl1991.workers.dev";
-export const digitalCatalogRequest=()=>digitalRequest("catalog",{},false,LIVE_ADMIN_URL);
+export const digitalCatalogRequest=()=>digitalRequest("catalog",{},false);
 export const digitalAdminRequest=(action,extra={})=>digitalRequest(action,extra,true,LIVE_ADMIN_URL);
 export const digitalMode=()=>STORE_WORKER_URL.includes("-live.")?"live":"test";
 export const digitalAvailable=()=>!usingLocalFirebaseEmulators;
@@ -14,4 +14,4 @@ export async function digitalRequest(action,extra={},authenticated=true,endpoint
  const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(d.error||"Digital store unavailable."),{status:r.status});if(["catalog","list","save"].includes(action)&&!Array.isArray(d.packs))throw Error("Catalog response is incomplete. Check the Worker deployment; existing packs have not been loaded.");if(d.mode&&d.mode!==(endpoint.includes("-live.")?"live":"test"))throw Error("Store environment mismatch. Reload before using the catalog.");return d;
 }
 export const money=c=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
-export const packBenefit=p=>p.kind==="membership"?p.days.toLocaleString()+" days of Paid membership":p.coins.toLocaleString()+" Star Coins";
+export const packBenefit=p=>p.kind==="membership"?p.days.toLocaleString()+" days of "+(p.tier? p.tier[0].toUpperCase()+p.tier.slice(1):"Flowey")+" membership":p.kind==="creative"?p.credits.toLocaleString()+" purchased Creative Credits":p.coins.toLocaleString()+" Star Coins";

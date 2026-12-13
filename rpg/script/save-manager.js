@@ -1,3 +1,4 @@
+import {acquireRpgSession} from "../../script/session-handoff.js";
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
 import {farmLoss,archiveFarmSnapshot,readFarmSnapshots} from "./save-protection.js";
@@ -42,6 +43,7 @@ export class SaveManager{
     const [{auth,db,usingLocalFirebaseEmulators},sdk,authSdk]=await Promise.all([
       import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
     ]);
+    this.releaseSession=await acquireRpgSession(()=>this.handoff());
     await auth.authStateReady();
     this.auth=auth;this.db=db;this.sdk=sdk;this.uid=auth.currentUser?.uid??null;this.emulator=usingLocalFirebaseEmulators;this.deathDebitAllowed=deathDebitEnabled(this.uid,location.origin,isLocalPreview()?getLocalFirebaseMode():null,this.emulator);
     let record;
@@ -70,6 +72,30 @@ export class SaveManager{
       if((user?.uid??null)!==this.uid){this.walletUnwatch?.();document.getElementById("rpg-star-balance").textContent="Account changed; reload";this.blocked=true;this.stop();this.message("Account changed. Reload to continue saving.");this.game.notify("Account changed. Reload the RPG before continuing.");}
     });
     return record?.state??null;
+  }
+  async handoff(){
+    const g=this.game;
+    if(this.blocked||this.resetting||this.bankPending||g.entering||g.sleeping||g.dying||g.developer?.active||g.developer?.busy||g.adminTest?.busy||!g.world||!g.player)return false;
+    const active=g.active;
+    g.active=false;g.clearKeys();this.stop();
+    if(g.frame!==null){cancelAnimationFrame(g.frame);g.frame=null;}
+    // Cancel only uncommitted work; save the real current inventory, XP and position.
+    g.workQueue?.cancel("");
+    for(const d of document.querySelectorAll("dialog[open]"))try{d.close();}catch{}
+    let saved=false;
+    try{saved=await this.flush();}catch(e){console.error("Handoff save failed",e);}
+    if(!saved){
+      g.active=active;
+      if(active){this.start();g.lastTime=performance.now();if(g.frame===null)g.frame=requestAnimationFrame(t=>g.tick(t));}
+      this.message("Account switch blocked: save failed. Retry after saving.");
+      return false;
+    }
+    this.blocked=true;g.sessionTakenOver=true;g.confirmedReload=true;this.walletUnwatch?.();
+    this.message("Saved. This RPG session moved to another tab. Reload to play.");
+    g.audio?.updateSoundscape(null,null,null,false,false);g.desktopMouse?.release();
+    g.loading.hidden=false;g.loadingMessage.textContent="Your character was saved and this session was signed out. Reload this tab to play again.";
+    g.retry.hidden=false;
+    return true;
   }
   watchWallet(){
     this.walletUnwatch?.();const label=document.getElementById("rpg-star-balance");if(this.testMode){this.renderTestWallet();return;}if(!this.uid){label.textContent="Sign in for Star Coins";return;}
@@ -276,5 +302,5 @@ export class SaveManager{
     }catch(e){this.message("Reset failed. Progress was not cleared.");console.error(e);return false;}
     finally{this.resetting=false;if(!this.blocked&&this.game.active)this.start();}
   }
-  dispose(){this.stop();this.unwatch?.();this.walletUnwatch?.();}
+  dispose(){this.stop();this.unwatch?.();this.walletUnwatch?.();this.releaseSession?.();this.releaseSession=null;}
 }

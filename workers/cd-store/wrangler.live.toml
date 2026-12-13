@@ -5,6 +5,14 @@ compatibility_date = "2026-11-24"
 [vars]
 FIREBASE_PROJECT = "music-and-poetry"
 STORE_MODE = "live"
+# Matches the owner-confirmed classification on the existing digital catalog.
+# Keep recurring checkout and credit sales off until the launch preflight passes.
+MEMBERSHIP_TIER_TAX_CODE = "txcd_10000000"
+CREATIVE_TOPUP_TAX_CODE = "txcd_10000000"
+MEMBERSHIP_TIER_CHECKOUT = "yes"
+MEMBERSHIP_AUTO_RENEW = "yes"
+CREATIVE_TOPUP_CHECKOUT = "yes"
+CREATIVE_TOPUP_LIVE = "yes"
 LIVE_READY = "yes"
 ALLOWED_ORIGINS = "https://princesstgcreations.pages.dev,https://princesstg-creations.com"
 VERIFICATION_PREVIEW_ORIGIN = "http://127.0.0.1:5501"
@@ -26,6 +34,11 @@ SHIPPO_PACKAGE_JSON = '{"length":7,"width":6,"baseHeight":0.5,"discHeight":0.25,
 binding = "ORDERS"
 database_name = "princesstg-cd-orders-live"
 database_id = "47570956-e91a-40a7-b550-48488934be12"
+
+[[d1_databases]]
+binding = "CREATIVE_DB"
+database_name = "princesstg-creative-live"
+database_id = "62b41db0-e12a-4841-a300-e54f03981167"
 
 [triggers]
 crons = ["*/15 * * * *"]

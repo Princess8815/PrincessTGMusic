@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {rotateAsset} from "../rpg/script/asset-rotation.js";
+import {canOccupy,centerOf,tileAt} from "../rpg/script/world.js";
 import {exteriorDoor,buildingDoorApproach,exteriorLayout} from "../rpg/script/building-access-3d.js";
 import {prepareWorldAssets,assetAt,assetGroundTile,assetResourceTile,assetCatalogue,placementCheck,applyAssetEdit,pathAt} from "../rpg/script/world-assets.js";
 
@@ -36,7 +37,7 @@ test("building moves preserve all linked doors, returns and terrain anchors",()=
 test("placement reserves existing entrances and at least one tile between buildings",()=>{
  const w=fixture(),b=assetCatalogue(w)[0].items[0];
  w.portals.push({x:13,y:8,target:"bank"});
- assert.match(placementCheck(w,b,12,5),/Entrance/);
+ assert.equal(placementCheck(w,b,12,5),"Existing entrance");
  assert.match(placementCheck(w,b,5,2),/between buildings/);
 });
 test("moved resource stays removed at its old coordinate when layout is replayed",()=>{
@@ -83,6 +84,19 @@ test("all path materials can cover steep dry ground and replay independently of 
  const a=assetAt(w,15,15),e={uid:"pm",kind:"path",action:"move",source:a.source,id:a.id,x:15,y:16,rotation:1};
  assert.ok(applyAssetEdit(w,e));assert.equal(pathAt(w,15,15),null);assert.deepEqual(pathAt(w,15,16),{id:a.id,rotation:1});
  assert.ok(applyAssetEdit(w,{...e,uid:"pr",action:"remove",source:"15,16"}));assert.equal(pathAt(w,15,16),null);assert.deepEqual(w.tiles,original);
- w.streamGroundTile=()=>"W";assert.match(placementCheck(w,paths[0],15,15),/wet/);
- w.streamGroundTile=()=>"B";assert.match(placementCheck(w,paths[0],15,15),/wet/);
+});
+test("decorative path overlays do not turn water into a bridge or change an existing bridge",()=>{
+ const w=fixture(),path=assetCatalogue(w).find(c=>c.name==="Paths").items[0];
+ w.tiles[15]="G".repeat(15)+"WB"+"G".repeat(13);
+ w.streamGroundTile=w.visualTile;
+ for(const [x,tile,walkable] of [[15,"W",false],[16,"B",true]]){
+  const y=15,p=centerOf(w,{x,y});
+  assert.equal(tileAt(w,p.x,p.y),tile);
+  assert.equal(canOccupy(w,p.x,p.y,4),walkable);
+  assert.equal(placementCheck(w,path,x,y),"");
+  assert.ok(applyAssetEdit(w,{uid:"overlay-"+tile,kind:"path",action:"place",id:path.id,x,y}));
+  assert.equal(pathAt(w,x,y).id,path.id);
+  assert.equal(tileAt(w,p.x,p.y),tile);
+  assert.equal(canOccupy(w,p.x,p.y,4),walkable);
+ }
 });
