@@ -3,6 +3,7 @@ import {isBow} from "./archery.js";
 import {armorMatchup, bestMeleeType, defenseAgainst, magicAttackProfile, MELEE_DAMAGE_TYPES} from "./combat-style-stats.js";
 import {combatTotals} from "./equipment-stats.js";
 import {equipmentBonus} from "./monster-config.js";
+import {mountIncomingPanel} from "./combat-incoming-panel.js";
 import {calculatorGearSlots,getCalculatorGear,listCalculatorGear} from "./combat-wiki-gear.js";
 
 const MAX_LEVEL=1_000_000;
@@ -105,11 +106,28 @@ function plot(chart,data,selectedResult){
  }
 }
 
-export function mountCombatWikiCalculator(container,game){
+export function mountCombatWikiCalculator(container,game,world){
  const calculator=node("section",null,"combat-calc");
  const heading=node("h3","Combat calculator");
  const intro=node("p","Change the attacker’s stats or target’s defense to compare max hit and average damage. The target starts at zero defense.");
- const controls=node("div",null,"combat-calc-controls");
+ const controls=node("div",null,"combat-calc-controls"),targetControls=node("div",null,"combat-calc-controls");
+ const offense=node("section",null,"calc-card"),target=node("section",null,"calc-card");
+ offense.append(node("h4","Attacker"),controls);target.append(node("h4","Target defense"),targetControls);
+ const advanced=node("details",null,"combat-calc-fold"),advancedToggle=node("summary","Manual bonuses & bow draw");
+ advancedToggle.tabIndex=0;
+ const advancedControls=node("div",null,"combat-calc-controls");advanced.append(advancedToggle,advancedControls);
+ const dealt=node("div",null,"calc-dealt"),taken=node("div",null,"calc-incoming");taken.hidden=true;
+ const modes=node("nav",null,"calc-mode-tabs");modes.setAttribute("aria-label","Combat calculator view");
+ const views=[["dealt","Damage dealt",dealt],["taken","Damage taken",taken]];
+ modes.append(...views.map(([id,label])=>{
+  const tab=node("button",label);tab.type="button";tab.dataset.controllerKey="calc-mode:"+id;tab.dataset.calcMode=id;tab.setAttribute("aria-pressed",String(id==="dealt"));
+  tab.onclick=()=>showMode(id);return tab;
+ }));
+ function showMode(selected){
+  for(const [id,,section] of views)section.hidden=id!==selected;
+  for(const tab of modes.children)tab.setAttribute("aria-pressed",String(tab.dataset.calcMode===selected));
+ }
+ const incoming=mountIncomingPanel(taken,game,world?.monsters??{});
  const styleLabel=node("label","Attack type or style","combat-calc-style"),style=node("select");
  for(const [id,label] of [["attack","Melee · Attack (accuracy)"],["strength","Melee · Strength (damage)"],["defense","Melee · Defense"],["ranged","Ranged · Bow and arrow"],["magic","Magic · Preview only"]]){
   const o=node("option",label);o.value=id;style.append(o);
@@ -122,7 +140,7 @@ export function mountCombatWikiCalculator(container,game){
  };
  const melee=makeSelect("Melee damage type",[["stab","Stab"],["slash","Slash"],["crush","Crush"]]);
  const targetOptions=[["custom","Custom bonus (starts at 0)"],["none","No armor"],["melee","Melee armor"],["ranged","Ranged armor"],["magic","Magic armor (preview)"]];
- const targetArmor=makeSelect("Target armor",targetOptions);
+ const targetArmor=makeSelect("Target armor",targetOptions,targetControls);
  const gearBlock=node("section",null,"combat-calc-gear"),gearOpen=node("button","Gear loadout (optional)"),gearPanel=node("div",null,"combat-calc-gear-panel");
  const gearMessage=node("p","Use game items to test a loadout. It won’t change what you have equipped.","combat-calc-gear-message");
  gearOpen.type="button";gearOpen.dataset.controllerKey="calc-gear-toggle";gearOpen.setAttribute("aria-expanded","false");
@@ -144,7 +162,7 @@ export function mountCombatWikiCalculator(container,game){
  }
  function applyCatalogue(choices){
   if(!gearBlock.isConnected)return;
-  catalogue=choices;gearStyle=null;
+  catalogue=choices;gearStyle=null;incoming.setGear(choices);
   const armor=choices.armorSets.map(set=>["set:"+set.id,`${set.name} · ${Object.keys(set.slots).length} pieces`]);
   options(attackerArmor.field,[["","No set"],...armor]);
   options(targetArmor.field,[...targetOptions,...armor]);
@@ -167,7 +185,10 @@ export function mountCombatWikiCalculator(container,game){
    slider=node("input");slider.type="range";slider.min=min;slider.max=quickSliders[key];slider.step=1;slider.value=initial;slider.dataset.controllerKey="calc-slider:"+key;slider.setAttribute("aria-label",caption+" slider");
    slider.addEventListener("input",()=>{input.value=slider.value;input.dispatchEvent(new Event("input"));});box.append(slider);
   }
-  inputs[key]={input,label:box,slider};controls.append(box);
+  inputs[key]={input,label:box,slider};
+  const host=["defense","armorRating","armorBonus"].includes(key)?targetControls:
+   ["attack","strength","ranged","magic","spellBase"].includes(key)?controls:advancedControls;
+  host.append(box);
  }
  const actions=node("div",null,"combat-calc-actions"),reset=node("button","Reset to defaults"),load=node("button","Use my current stats"),drawText=node("span");
  for(const button of [load,reset])button.type="button";
@@ -186,10 +207,15 @@ export function mountCombatWikiCalculator(container,game){
  const chartFrame=node("figure",null,"combat-calc-chart"),legend=node("figcaption",null,"combat-calc-legend");
  legend.append(node("span","Max hit","combat-calc-key-max"),node("span","Average per attack","combat-calc-key-average"),node("span","Selected level","combat-calc-key-selected"));
  chartFrame.append(chart,legend);
+ const chartFold=node("details",null,"combat-calc-fold calc-chart-fold"),chartToggle=node("summary","Damage chart by level");
+ chartToggle.tabIndex=0;chartFold.append(chartToggle,chartFrame);
+ chartFold.addEventListener("toggle",()=>{if(chartFold.open)render();});
  const notes=node("details",null,"combat-calc-notes");
  const formula=node("p"), scope=node("p","The graph shows an ordinary hit attempt. A miss counts as zero for the per-attack average. Shields, phase rules, projectile travel, and remaining target HP aren’t modeled.");
  const formulaToggle=node("summary","How this calculation works");formulaToggle.tabIndex=0;notes.append(formulaToggle,formula,scope);
- calculator.append(heading,intro,targetNote,summary,chartFrame,gearBlock,controls,actions,matchupNote,notes);container.replaceChildren(calculator);
+ const summaryNote=node("p","Average per attack includes misses.","calc-result-note");
+ dealt.append(intro,targetNote,summary,summaryNote,actions,offense,gearBlock,target,advanced,matchupNote,chartFold,notes);
+ calculator.append(heading,modes,dealt,taken);container.replaceChildren(calculator);
  const read=()=>({...Object.fromEntries(Object.entries(inputs).map(([key,{input}])=>[key,input.value])),style:style.value,meleeType:melee.field.value,armorType:targetArmor.field.value});
  function render(){
   const input=read(),ranged=input.style==="ranged",magic=input.style==="magic";
@@ -218,10 +244,10 @@ export function mountCombatWikiCalculator(container,game){
   inputs.armorBonus.label.hidden=input.armorType!=="custom";
   drawText.textContent=ranged?`Draw: ${input.draw}%`:magic?"Theorycrafting only. Spells and magic gear aren’t playable yet.":"";
   for(const [key,{slider}] of Object.entries(inputs))if(slider)slider.value=String(Math.min(quickSliders[key],Number(input[key])));
-  const result=estimateCombat(input),series=combatLevelSeries(input);
+  const result=estimateCombat(input);
   matchupNote.textContent=`${targetSet?targetSet.name+" · ":""}Armor vs ${result.damageType}: ${result.armorBonus>0?"+":""}${fmt(result.armorBonus)}. Melee armor is weak to magic; ranged armor to melee; magic armor to ranged.`;
   for(const [id] of labels)values[id].textContent=id==="hitChance"?fmt(result[id]*100)+"%":fmt(result[id]);
-  plot(chart,series,result);
+  if(chartFold.open)plot(chart,combatLevelSeries(input),result);
   formula.textContent=(magic
    ?"Magic accuracy = Magic level + magic attack bonus ÷ 4. Max hit = (spell base + 1 per 4 levels after level 1) × (1 + magic damage bonus ÷ 100), rounded down."
    :ranged
@@ -262,7 +288,8 @@ export function mountCombatWikiCalculator(container,game){
  apply(defaults);
  if(game?.world?.items)applyCatalogue(listCalculatorGear(game.world.items));
  else getCalculatorGear(game).then(applyCatalogue).catch(()=>{if(gearBlock.isConnected)gearMessage.textContent="Gear sets couldn’t load. The manual calculator still works.";});
- return {element:calculator,setTarget(monster,label=monster?.name){
+ return {element:calculator,setTarget(monster,label=monster?.name,id){
+  incoming.setEnemy(monster,id);showMode("dealt");
   const [, min,max]=specs.defense;
   inputs.defense.input.value=String(bounded(monster?.defense,min,max,0));
   inputs.equipmentDefense.input.value=String(equipmentBonus(monster,"equipmentDefense"));
