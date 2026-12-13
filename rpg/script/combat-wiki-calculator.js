@@ -114,7 +114,7 @@ export function mountCombatWikiCalculator(container,game){
  for(const [id,label] of [["attack","Melee · Attack (accuracy)"],["strength","Melee · Strength (damage)"],["defense","Melee · Defense"],["ranged","Ranged · Bow and arrow"],["magic","Magic · Preview only"]]){
   const o=node("option",label);o.value=id;style.append(o);
  }
- styleLabel.append(style);controls.append(styleLabel);
+ style.setAttribute("aria-label","Attack type or style");styleLabel.append(style);controls.append(styleLabel);
  const makeSelect=(caption,options,host=controls)=>{
   const label=node("label",caption,"combat-calc-style"),field=node("select");
   for(const [id,title] of options){const option=node("option",title);option.value=id;field.append(option);}
@@ -160,11 +160,11 @@ export function mountCombatWikiCalculator(container,game){
  for(const [key, [caption,min,max,initial]] of Object.entries(specs)){
   const box=node("div",null,"combat-calc-field"),label=node("label",caption),input=node("input");
   input.type=key==="draw"?"range":"number";input.min=String(min);input.max=String(max);input.step="1";input.value=String(initial);
-  input.dataset.combatCalc=key;
+  input.dataset.combatCalc=key;input.dataset.controllerKey="calc-value:"+key;input.setAttribute("aria-label",caption);
   label.append(input);box.append(label);
   let slider=null;
   if(quickSliders[key]){
-   slider=node("input");slider.type="range";slider.min=min;slider.max=quickSliders[key];slider.step=1;slider.value=initial;slider.setAttribute("aria-label",caption+" slider");
+   slider=node("input");slider.type="range";slider.min=min;slider.max=quickSliders[key];slider.step=1;slider.value=initial;slider.dataset.controllerKey="calc-slider:"+key;slider.setAttribute("aria-label",caption+" slider");
    slider.addEventListener("input",()=>{input.value=slider.value;input.dispatchEvent(new Event("input"));});box.append(slider);
   }
   inputs[key]={input,label:box,slider};controls.append(box);
@@ -188,7 +188,7 @@ export function mountCombatWikiCalculator(container,game){
  chartFrame.append(chart,legend);
  const notes=node("details",null,"combat-calc-notes");
  const formula=node("p"), scope=node("p","The graph shows an ordinary hit attempt. A miss counts as zero for the per-attack average. Shields, phase rules, projectile travel, and remaining target HP aren’t modeled.");
- notes.append(node("summary","How this calculation works"),formula,scope);
+ const formulaToggle=node("summary","How this calculation works");formulaToggle.tabIndex=0;notes.append(formulaToggle,formula,scope);
  calculator.append(heading,intro,targetNote,summary,chartFrame,gearBlock,controls,actions,matchupNote,notes);container.replaceChildren(calculator);
  const read=()=>({...Object.fromEntries(Object.entries(inputs).map(([key,{input}])=>[key,input.value])),style:style.value,meleeType:melee.field.value,armorType:targetArmor.field.value});
  function render(){

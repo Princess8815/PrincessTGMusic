@@ -38,3 +38,13 @@
 .combat-calc-gear-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.6rem;margin-top:.55rem}
 .combat-calc-gear-panel .combat-calc-style{grid-column:auto;min-width:0}
 .combat-calc-gear-message{grid-column:1/-1;font-size:.9em;color:#c5dbe2}
+
+/* Match the vertical controller focus order without changing mouse/touch layout. */
+.rpg-controller-active .combat-calc :is(.combat-calc-controls,.combat-calc-gear-panel){
+ grid-template-columns:minmax(0,1fr);
+}
+.rpg-calc-pad-number{box-sizing:border-box;text-align:center}
+.rpg-calc-pad-number output{display:block;font-size:1.65rem;font-weight:bold;margin:.3rem 0 .85rem}
+.rpg-calc-pad-steps,.rpg-calc-pad-number .calc-pad-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.rpg-calc-pad-number .calc-pad-actions{margin-top:.75rem}
+.rpg-calc-pad-number button{min-height:44px}
