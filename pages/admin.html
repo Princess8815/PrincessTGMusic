@@ -20,6 +20,7 @@
   <script type="module" src="../script/admin-store.js"></script>
   <script type="module" src="../script/admin-cd-burning-link.js"></script>
   <script type="module" src="../script/admin-digital-packs.js"></script>
+  <script type="module" src="../script/admin-membership-descriptions.js"></script>
 <link rel="stylesheet" href="../styles/digital-packs.css">
   <script type="module" src="../script/admin-shipping.js"></script>
   <script type="module" src="../script/admin-inventory.js"></script>
@@ -1049,7 +1050,7 @@
 
         <section class="admin-card dp-self-test" id="admin-self-membership" hidden>
           <h2>My membership</h2>
-          <p>Admins and owners receive complimentary Paid membership. Switch to Free to experience the free tier, or switch back to your complimentary membership at any time. Your admin permissions, purchased time and Star Coins stay unchanged.</p>
+          <p>Admins and owners receive complimentary Marina membership. Switch to Bubbles to experience the free tier, or restore Marina at any time. Your admin permissions, purchased time and Star Coins stay unchanged.</p>
           <p><strong>Effective membership:</strong> <span id="admin-self-membership-badge" class="dp-membership-badge">Checking…</span></p>
           <p id="admin-self-membership-note"></p>
           <div class="dp-actions"><button type="button" id="admin-self-membership-toggle" aria-pressed="false" disabled>Switch to Free</button></div>
@@ -1265,9 +1266,18 @@
 <div id="dp-owner-content" hidden class="admin-card">
 <h2>Membership &amp; Star Coin packs</h2><p>Owner only. Prices and descriptions are editable; hidden packs are not sold. Time and quantities are snapshotted when a checkout begins.</p>
 <div class="dp-actions"><button type="button" id="dp-new">New pack</button><button type="button" id="dp-refresh">Refresh</button></div>
+<details><summary>Prepare a tier pack</summary><p>Use the fixed monthly or annual pricing. This fills the form below; it does not create or publish a listing.</p>
+<div class="dp-fields"><label>Membership tier <select id="dp-tier-template"><option value="flowey">Flowey</option><option value="aqualily">Aqualily</option><option value="marina">Marina</option></select></label>
+<label>Term <select id="dp-term-template"><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label></div>
+<button type="button" id="dp-prepare-tier">Prepare pack</button></details>
 <div id="dp-admin-list" class="dp-admin-list"></div>
 <form id="dp-form">
 <div class="dp-fields"><label>Pack ID<input id="dp-id" pattern="[a-z0-9][a-z0-9-]{0,59}" maxlength="60" required placeholder="membership-30"></label><label>Type<select id="dp-kind"><option value="membership">Membership</option><option value="coins">Star Coins</option></select></label><label class="dp-wide">Name<input id="dp-name" maxlength="80" required></label><label class="dp-wide">Description<textarea id="dp-description" maxlength="1000" rows="4" required></textarea></label><label>Price (USD)<input id="dp-price" type="number" min=".50" max="10000" step=".01" required></label><label><span id="dp-units-label">Membership duration (days)</span><input id="dp-units" type="number" min="1" step="1" required></label><label>Stripe tax code<input id="dp-tax" pattern="txcd_[0-9]{8}" placeholder="txcd_########" required></label><label class="dp-check"><input id="dp-active" type="checkbox"> Available for purchase</label></div><p>Choose the applicable tax classification in your Stripe dashboard. No tax code is assumed. Memberships do not renew automatically.</p><button id="dp-save" type="submit" disabled>Save pack</button></form><p id="dp-admin-status" role="status"></p><hr>
+<form id="membership-description-form" hidden>
+<h3>Public membership descriptions</h3><p>Edit the comparison cards and upgrade prompts. This does not change prices, included credits or membership access.</p>
+<fieldset class="dp-fields" data-membership-fields disabled><legend>Tier descriptions</legend></fieldset>
+<button type="submit" disabled>Save membership descriptions</button><p role="status" aria-live="polite"></p>
+</form><hr>
 <h3>Digital purchase lookup</h3><label>Order reference<input id="dp-order-id" placeholder="Purchase UUID"></label><button id="dp-order-check" type="button">Find purchase</button><p id="dp-order-result" class="dp-order-result" role="status"></p></div></section>
 <section id="admin-main-panel-starlight" class="admin-subpanel sl-admin" data-admin-subpanel="store:starlight" role="tabpanel" aria-labelledby="admin-main-tab-starlight" hidden>
        <div class="admin-card">
@@ -1282,6 +1292,7 @@
           <label>Name<input id="sl-item-name" required maxlength="80"></label>
           <label>Collectible type<select id="sl-item-type" required></select></label>
           <label>Star Coin price<input id="sl-item-price" required type="number" min="1" max="100000000" step="1"></label>
+          <label class="sl-check"><input id="sl-item-exclusive" type="checkbox"> Aqualily and Marina exclusive</label>
           <label>Image (upload; required for new items)<input id="sl-item-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><img class="sl-preview" id="sl-item-preview" alt="Collectible preview" hidden>
           <label class="sl-check"><input type="checkbox" id="sl-item-active">Available in Starlight Store</label>
           <p>Uncheck availability to retire an item without removing anyone's collection. Item type cannot change after creation.</p>

@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {currentTier,promotionEligible,tierOffers,defaultTierCopy,readTierCopy,validateTierCopy,TIER_PERKS} from "../script/membership-presentation.mjs";
+import {membershipPack} from "../script/membership-tiers.mjs";
+const now=Date.UTC(2026,11,13),d=86400000,member={uid:"player",ready:true,active:true};
+test("the current grant drives perks and promo, not a future headline tier",()=>{
+ const state={...member,tier:"marina",expiresAt:now+6*d,legacyUntil:now+d,creditGrants:JSON.stringify([{id:"paid",tier:"marina",start:now+d,end:now+6*d,periods:1}])};
+ assert.equal(currentTier(state,now),"flowey");
+ assert.equal(promotionEligible(state,now),true);
+ assert.equal(currentTier(state,now+d),"marina");
+ assert.equal(promotionEligible(state,now+d),false);
+ assert.equal(currentTier(state,now+6*d),"bubbles");
+ assert.equal(currentTier({...state,active:false},now+d),"bubbles");
+ assert.equal(promotionEligible({...state,active:false},now),false);
+ assert.equal(currentTier({...state,staff:true,override:"free"},now+d),"bubbles");
+ assert.equal(currentTier({...member,expiresAt:now+d},now),"flowey");
+});
+test("unverified session does not show a promo or obtain a tier",()=>{
+ assert.equal(currentTier({...member,ready:false,tier:"marina"},now),"bubbles");
+ assert.equal(promotionEligible({...member,uid:null},now),false);
+ assert.equal(promotionEligible({...member,tier:"aqualily",expiresAt:now+d},now),false);
+});
+test("annual offers only link to exact enabled catalog entries",()=>{
+ const annual=membershipPack("flowey",true);
+ assert.deepEqual(tierOffers("flowey",[annual]).map(o=>o.available),[false,true]);
+ assert.deepEqual(tierOffers("flowey",[{...annual,priceCents:50}]).map(o=>o.available),[false,false]);
+ assert.deepEqual(tierOffers("flowey",[{...annual,active:false}]).map(o=>o.available),[false,false]);
+ assert.deepEqual(tierOffers("bubbles",[annual]),[]);
+});
+test("editable copy never replaces price, entitlements or future status",()=>{
+ assert.equal(readTierCopy({bubbles:"  a cute pink axolotl  ",marina:""}).bubbles,"a cute pink axolotl");
+ assert.equal(readTierCopy({marina:""}).marina,defaultTierCopy().marina);
+ assert.throws(()=>validateTierCopy({...defaultTierCopy(),flowey:"  "}),/Flowey/);
+ assert.throws(()=>validateTierCopy({...defaultTierCopy(),marina:"x".repeat(361)}),/Marina/);
+ assert.equal(TIER_PERKS.marina.find(([s])=>s.includes("quest"))[1],true);
+});

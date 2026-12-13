@@ -1,0 +1,133 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {balance,history,reserve,settle,spendingCaps,creditPeriod,initLedger} from "../workers/ai/creative-access.mjs";
+import {publicImages} from "../workers/ai/public-images.mjs";
+
+const now=Date.UTC(2026,11,10),day=86400000,caps={daily:3000,monthly:6000};
+const a={uid:"author",tier:"flowey",expiresAt:now+365*day}, b={...a,uid:"other"};
+const reqID=i=>"00000000-0000-4000-8000-"+String(i).padStart(12,"0");
+function fixture(t){
+ const sql=new DatabaseSync(":memory:");
+ t.after(()=>sql.close());
+ const DB={prepare(q){
+  return {bind(...args){
+   return {run:async()=>({meta:{changes:sql.prepare(q).run(...args).changes}}),
+    first:async()=>sql.prepare(q).get(...args),all:async()=>({results:sql.prepare(q).all(...args)})};
+  },run:async()=>sql.prepare(q).run()};
+ }};
+ return {DB,sql};
+}
+const data=(i,units,c=caps)=>({requestId:reqID(i),kind:"text",units,caps:c});
+
+test("legacy payer keeps Flowey credits with a stable key and expiry boundary",()=>{
+ const p=creditPeriod(a,now);
+ assert.deepEqual(p,{key:"legacy:2026-12",budget:2000});
+ assert.equal(creditPeriod(a,now+400*day).budget,0);
+ assert.equal(creditPeriod({...a,staff:true,tier:"bubbles"},now).budget,0);
+});
+test("annual grant provides exactly 12 budgets and no five-day gap",()=>{
+ const account={...a,tier:"aqualily",creditGrants:[{id:"annual",tier:"aqualily",start:now,end:now+365*day,periods:12}]};
+ const days=Array.from({length:365},(_,i)=>creditPeriod(account,now+i*day));
+ assert.equal(days.filter(d=>d.budget===0).length,0);
+ assert.equal(new Set(days.map(d=>d.key)).size,12);
+ assert.equal(days[364].key,"annual:11");
+ assert.equal(days[364].refreshAt,now+365*day);
+ assert.equal(creditPeriod(account,now+365*day).budget,0);
+});
+test("D1 SQL reserves atomically, caps concurrent use, deduplicates and isolates history",async t=>{
+ const {DB,sql}=fixture(t);
+ await initLedger(DB);
+ sql.prepare("INSERT INTO creative_usage VALUES(?,?,?,?,?,?)").run("old",a.uid,"legacy:2026-12",400,"settled",now-1);
+ const settled=await Promise.allSettled([reserve(DB,a,data(1,900),now),reserve(DB,a,data(2,900),now)]);
+ assert.equal(settled.filter(v=>v.status==="fulfilled").length,1);
+ assert.equal(settled.find(v=>v.status==="rejected").reason.status,402);
+ const receipt=settled.find(v=>v.status==="fulfilled").value;
+ await assert.rejects(()=>reserve(DB,a,{...data(1,50),requestId:receipt.id},now),{status:409});
+ assert.equal((await balance(DB,a,now)).remaining,700);
+ await settle(DB,receipt,600);await settle(DB,receipt,0,"released");
+ assert.equal((await balance(DB,a,now)).remaining,1000);
+ await reserve(DB,b,data(1,1500),now);
+ await assert.rejects(()=>reserve(DB,a,data(3,800),now),{status:429});
+ const historyA=(await history(DB,a)).transactions;
+ assert.deepEqual(historyA.map(v=>v.units),[600,400]);
+ assert.equal((await history(DB,b)).transactions.length,1);
+});
+test("global monthly cap remains enforced when the rolling daily window passes",async t=>{
+ const {DB}=fixture(t),limits={daily:1000,monthly:1500};
+ await reserve(DB,a,data(1,1000,limits),now);
+ await assert.rejects(()=>reserve(DB,b,data(2,501,limits),now+2*day),{status:429});
+ assert.equal((await reserve(DB,b,data(3,500,limits),now+2*day)).units,500);
+ assert.throws(()=>spendingCaps({CREATIVE_GLOBAL_DAILY_CREDITS:"0",CREATIVE_GLOBAL_MONTHLY_CREDITS:"5"}),{status:503});
+});
+
+function routeFixture(t,overrides={}){
+ const {DB}=fixture(t),env={DB,PUBLIC_CREATIVE_ENABLED:"yes",OPENAI_API_KEY:"only-a-test-stub",
+  CREATIVE_GLOBAL_DAILY_CREDITS:"5000",CREATIVE_GLOBAL_MONTHLY_CREDITS:"10000",
+  CREATIVE_IMAGE_OUTPUT_TOKENS:'{"low":800,"medium":2500,"high":8000}',...overrides};
+ let member={...a,expiresAt:Date.now()+day},calls=[];
+ const route=(path,input,handle)=>publicImages(new Request("https://local.invalid"+path,
+  input===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}),
+  env,path,{}, {identity:async()=>member,fetchProvider:async(url,opts)=>{
+   calls.push({url,body:JSON.parse(opts.body)});
+   assert.ok(handle,"must not call a real provider");return handle();
+  }});
+ return {env,route,calls,tier:tier=>{member={...member,tier};}};
+}
+test("public AI stays off and tier gates are server-side",async t=>{
+ const f=routeFixture(t,{PUBLIC_CREATIVE_ENABLED:"no"});
+ await assert.rejects(()=>f.route("/creative/images",{prompt:"Pink axolotl",quality:"low"}),{status:503});
+ f.env.PUBLIC_CREATIVE_ENABLED="yes";
+ await assert.rejects(()=>f.route("/creative/images",{prompt:"Pink axolotl",quality:"high",tier:"marina",credits:9000}),{status:403});
+ f.tier("bubbles");
+ await assert.rejects(()=>f.route("/creative/text/quote",{prompt:"A novel",maxOutputTokens:1000}),{status:403});
+ assert.equal(f.calls.length,0);
+});
+test("quote does not spend; text generation settles actual usage and sends no stored result to the ledger",async t=>{
+ const {route,calls}=routeFixture(t);
+ const input={prompt:"The axolotl crosses the stream.",maxOutputTokens:2500,requestId:reqID(4)};
+ const quote=await (await route("/creative/text/quote",input)).json();
+ assert.equal(calls.length,0);assert.ok(quote.credits>1);
+ await assert.rejects(()=>route("/creative/text",{...input,maxCredits:1}),{status:409});
+ const r=await route("/creative/text",{...input,maxCredits:quote.credits},()=>Response.json({
+  output:[{type:"message",content:[{type:"output_text",text:"Across the stream."}]}],
+  usage:{input_tokens:19,output_tokens:9}
+ }));
+ assert.deepEqual(await r.json(),{text:"Across the stream.",credits:1,truncated:false,requestId:reqID(4)});
+ assert.equal(calls[0].body.store,false);assert.equal(calls[0].body.max_output_tokens,2500);
+ assert.match(calls[0].body.safety_identifier,/^[0-9a-f]{64}$/);
+ await assert.rejects(()=>route("/creative/text",input),{status:409});
+ const rows=(await (await route("/creative/history")).json()).transactions;
+ assert.equal(rows[0].state,"settled");assert.equal(rows[0].units,1);
+ assert.doesNotMatch(JSON.stringify(rows),/stream/);
+});
+test("image billing reconciles verified output and preserves uncertain reservations",async t=>{
+ const {route}=routeFixture(t),input={prompt:"Pink axolotl",quality:"low",requestId:reqID(5)};
+ const prices=await (await route("/creative/image-prices")).json();
+ const r=await route("/creative/images",{...input,maxCredits:prices.prices.low},()=>Response.json({
+  data:[{b64_json:"YWJj"}],usage:{input_tokens:10,output_tokens:100}
+ }));
+ assert.equal(r.headers.get("X-Creative-Credits"),"4");assert.equal(await r.text(),"abc");
+ await assert.rejects(()=>route("/creative/images",{...input,requestId:reqID(6)},()=>new Response("{}",{status:429})),{status:502});
+ await assert.rejects(()=>route("/creative/images",{...input,requestId:reqID(7)},()=>new Response("{}",{status:503})),{status:502});
+ const rows=(await (await route("/creative/history")).json()).transactions;
+ assert.equal(rows.find(r=>r.id===reqID(6)).state,"released");assert.equal(rows.find(r=>r.id===reqID(6)).units,0);
+ assert.equal(rows.find(r=>r.id===reqID(7)).state,"needs_review");assert.ok(rows.find(r=>r.id===reqID(7)).units>0);
+});
+
+test("provider overage counts globally without debiting more than the approved hold",async t=>{
+ const {DB}=fixture(t),limits={daily:500,monthly:1000};
+ const reservation=await reserve(DB,a,data(9,100,limits),now);
+ await settle(DB,reservation,100,"needs_review",460);
+ assert.equal((await balance(DB,a,now)).remaining,1900);
+ await assert.rejects(()=>reserve(DB,b,data(10,50,limits),now),{status:429});
+});
+
+test("history pagination does not drop simultaneous reservations",async t=>{
+ const {DB}=fixture(t);
+ for(const n of [11,12,13,14,15])await reserve(DB,a,data(n,1),now);
+ const first=await history(DB,a,{limit:2});
+ assert.deepEqual(first.transactions.map(r=>r.id),[reqID(15),reqID(14)]);
+ const second=await history(DB,a,{before:first.next.before,beforeId:first.next.id,limit:2});
+ assert.deepEqual(second.transactions.map(r=>r.id),[reqID(13),reqID(12)]);
+});

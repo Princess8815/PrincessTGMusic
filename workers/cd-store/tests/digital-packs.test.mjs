@@ -114,3 +114,40 @@ test("all existing live packs persist and appear in sandbox even after isolated 
  const started=await digitalStart({root,read:f.read,commit:f.commit,uid,input:{id,packId:annual.id},mode:"test",origin:"http://localhost:5501",clock:()=>NOW,stripe:async()=>({id:"cs_test_annual",status:"open",livemode:false,client_reference_id:id,url:"https://checkout.stripe.com/c/pay/test"})});
  assert.equal(started.status,"pending");
 });
+
+test("tier checkout preserves prepaid legacy time, queues changes and revokes only the refunded term",async()=>{
+ const {membershipPack}=await import("../../../script/membership-tiers.mjs");
+ const {scheduledMembership,scheduledCreditPeriod}=await import("../../../script/membership-schedule.mjs");
+ const f=fixture(),legacyEnd=NOW+7*DAY_MS;
+ f.docs.set(member,{updateTime:"0",fields:{expiresAt:{timestampValue:new Date(legacyEnd).toISOString()}}});
+ const annual={...membershipPack("aqualily",true),taxCode:"txcd_10000000"};
+ const upgrade=await begin(f,annual,id);
+ const next=await begin(f,{...membershipPack("marina"),taxCode:"txcd_10000000"},id2);
+ await fulfill(f,id,upgrade.payment);await fulfill(f,id2,next.payment);await fulfill(f,id,upgrade.payment);
+ const state=()=>{const m=f.docs.get(member).fields;return {creditGrants:m.creditGrants.stringValue,expiresAt:m.expiresAt.timestampValue,legacyUntil:m.legacyUntil.timestampValue};};
+ assert.equal(scheduledMembership(state(),NOW).tier,"flowey");
+ assert.equal(scheduledMembership(state(),legacyEnd).tier,"aqualily");
+ assert.equal(scheduledCreditPeriod(state(),legacyEnd+364*DAY_MS).budget,10000);
+ assert.equal(scheduledMembership(state(),legacyEnd+365*DAY_MS).tier,"marina");
+ const refundedAt=legacyEnd+DAY_MS;
+ await fulfill(f,id,upgrade.payment,refundedAt,true);
+ assert.equal(scheduledMembership(state(),refundedAt).tier,"marina");
+ assert.equal(Date.parse(state().expiresAt),refundedAt+30*DAY_MS);
+ await fulfill(f,id,upgrade.payment,refundedAt+DAY_MS,true);
+ await fulfill(f,id,upgrade.payment,refundedAt+DAY_MS);
+ assert.equal(JSON.parse(state().creditGrants).length,1);
+ assert.equal(scheduledCreditPeriod(state(),refundedAt).key,id2+":0");
+});
+
+test("configured tier catalog supplies real monthly/annual prices without enabling legacy SKUs for new orders",async()=>{
+ const f=fixture();await f.admin("owner",{action:"save",pack:membership});
+ const args={root,read:f.read,commit:f.commit,uid,mode:"test",taxCode:"txcd_10000000",origin:"http://localhost:5501",clock:()=>NOW};
+ await assert.rejects(()=>digitalStart({...args,input:{id,packId:membership.id}}),/no longer available/);
+ let price;
+ const started=await digitalStart({...args,input:{id,packId:"marina-annual",priceCents:1},stripe:async(path,body)=>{
+  price=body["line_items[0][price_data][unit_amount]"];
+  return {id:"cs_test_gold",status:"open",livemode:false,client_reference_id:id,url:"https://checkout.stripe.com/c/pay/test"};
+ }});
+ assert.equal(started.status,"pending");assert.equal(price,String(9900*12));
+ assert.equal(f.docs.has("digitalOrders/"+id),false);
+});

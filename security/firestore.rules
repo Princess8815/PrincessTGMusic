@@ -511,6 +511,21 @@ service cloud.firestore {
       allow create, update: if environment in ["live","preview"] && isOwnerManager() && validAdSettings();
     }
 
+    // Public display text only. No price or entitlement data can be written here.
+    match /membershipPresentation/{environment} {
+      function validCopy(text) {
+        return text is string && text.size() >= 1 && text.size() <= 360;
+      }
+      allow get: if environment in ["live", "preview"];
+      allow list, delete: if false;
+      allow create, update: if environment in ["live", "preview"] && isOwnerManager()
+        && request.resource.data.keys().hasAll(["bubbles", "flowey", "aqualily", "marina", "updatedAt"])
+        && request.resource.data.keys().hasOnly(["bubbles", "flowey", "aqualily", "marina", "updatedAt"])
+        && validCopy(request.resource.data.bubbles) && validCopy(request.resource.data.flowey)
+        && validCopy(request.resource.data.aqualily) && validCopy(request.resource.data.marina)
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // BEGIN Research & Surveys: trusted writes, anonymous staff results.
     match /researchSurveys/{surveyId}/responses/{responseId} {
       allow get, list: if isStaff();
@@ -613,7 +628,8 @@ service cloud.firestore {
       function validItem() {
         let d = request.resource.data;
         return starlightId(itemId)
-          && d.keys().hasOnly(['name','price','typeId','image','active','updatedAt'])
+          && d.keys().hasOnly(['name','price','typeId','image','active','aqualilyExclusive','updatedAt'])
+          && d.get('aqualilyExclusive', false) is bool
           && starlightName(d.name) && starlightPrice(d.price)
           && starlightType(d.typeId) && starlightImage(d.image)
           && d.active is bool && d.updatedAt == request.time;

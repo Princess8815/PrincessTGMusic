@@ -25,7 +25,7 @@ export const bannerSuppressed=({placement,transaction=false,dialog=false,formAct
 // always hides the banner; the real ad provider is not called in either mode.
 export function showTestBanner({origin,path,state,status}){
  if(!bannerPage(path)||!state)return false;
- const live=origin===PRODUCTION_ORIGIN;
+ const live=origin===PRODUCTION_ORIGIN||origin==="https://princesstg-creations.com";
  if(!state.uid)return !live;
  return state.ready===true&&status==="free"&&(!live||state.staff===true);
 }

@@ -1,4 +1,6 @@
 
+import {activeTier,meetsTier} from "../../script/membership-tiers.mjs";
+import {scheduledMembership} from "../../script/membership-schedule.mjs";
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
 import {validId,validPrice,purchaseCheck,BUILTIN_TYPES} from "../../script/starlight-model.mjs";
 import {isGroveCollectible} from "../../script/gilded-grove-collectible.mjs";
@@ -27,6 +29,19 @@ export async function purchaseWithStorage({read,commit,root,uid,itemId,expectedP
   const writes=[verify(userPath,account),verify(itemPath,item),
    {update:{name:root+"/"+walletPath,fields:fields({currency:"starCoins",balance:result.balance})},updateMask:{fieldPaths:["currency","balance"]},currentDocument:{updateTime:wallet.updateTime}},
    {update:{name:root+"/"+ownedPath,fields:{...fields({itemId,name:data.name,typeId:data.typeId,image:data.image,pricePaid:data.price,source:"starlight-store"}),foundAt:{timestampValue:new Date().toISOString()}}},currentDocument:{exists:false}}];
+  if(data.aqualilyExclusive===true){
+   const role=decode(account)?.role;
+   if(role==="banned")fail("An active account is required.",403);
+   const staff=["owner","admin"].includes(role),path=(staff?"staffMembershipOverrides/":"memberships/")+uid,record=await read(path),member=record?.fields;
+   const tier=staff?activeTier({staff:true,override:member?.mode?.stringValue}):scheduledMembership({
+    tier:member?.tier?.stringValue,expiresAt:member?.expiresAt?.timestampValue,
+    creditGrants:member?.creditGrants?.stringValue,legacyUntil:member?.legacyUntil?.timestampValue
+   }).tier;
+   if(!meetsTier(tier,"aqualily"))fail("This collectible requires Aqualily or Marina membership.",403);
+   // Re-read the entitlement on a concurrent renewal, refund or staff mode change.
+   if(record&&!record.updateTime)fail("Membership verification unavailable.",503);
+   writes.push(record?verify(path,record):{verify:root+"/"+path,currentDocument:{exists:false}});
+  }
   if(!BUILTIN_TYPES.some(t=>t.id===data.typeId)){const path="starlightTypes/"+data.typeId,category=await read(path);if(!category?.updateTime)fail("Collection type unavailable.",409);writes.push(verify(path,category));}
   if(await commit(writes))return result;
  }

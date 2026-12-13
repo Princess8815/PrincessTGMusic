@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Starlight Novel Crafter | PrincessTG Creations</title>
+ <meta name="description" content="Plan, draft, and format a novel. Keep your manuscript in your own browser, and export editable Word and PrincessTG Docs files.">
+ <link rel="stylesheet" href="../styles/novel-crafter.css">
+</head>
+<body class="novel-body">
+<main class="novel">
+ <header class="novel-hero">
+  <div><a href="../index.html">PrincessTG Creations</a><div class="eyebrow">STARLIGHT CREATIVE STUDIO</div><h1>Starlight Novel Crafter</h1>
+  <p>From the first idea to the last chapter, with your draft on your device.</p></div>
+  <img src="../images/membership/marina.svg" width="126" height="126" alt="" aria-hidden="true">
+ </header>
+ <p id="novel-auth" class="card" aria-live="polite">Loading your account…</p>
+ <noscript><p class="card">Enable JavaScript to open the writing workspace.</p></noscript>
+ <div id="novel-app" hidden>
+  <div class="project-strip card">
+   <label>Local projects <select id="projects"></select></label>
+   <button type="button" id="new-project">New novel</button><button type="button" id="save-project">Save now</button><button type="button" class="quiet" id="delete-project">Delete novel</button>
+   <p class="privacy">Projects and generated results are stored in this browser, under your signed-in account. Generation sends the prompt and selected manuscript context to OpenAI for processing. Downloads are the only copy outside this browser that Novel Crafter creates.</p>
+  </div>
+  <p class="notice" id="novel-status" role="status" aria-live="polite">Ready.</p>
+  <div class="workspace">
+   <section class="card section-plan" aria-labelledby="plan-title">
+    <h2 id="plan-title">Book planning</h2>
+    <div class="fields duo">
+     <label>Book title <input data-project="title" maxlength="120"></label>
+     <label>Author <input data-project="author" maxlength="120" autocomplete="off"></label>
+     <label>Genre <input data-project="genre" maxlength="180"></label>
+     <label>Writing style <input data-project="style" maxlength="1800"></label>
+    </div>
+    <label>Full story outline<textarea data-project="outline" rows="5" maxlength="3800"></textarea></label>
+    <label>Worldbuilding and scenery<textarea data-project="world" rows="4" maxlength="2800"></textarea></label>
+    <label>Character profiles, personalities and relationships<textarea data-project="characters" rows="5" maxlength="3800"></textarea></label>
+    <label>Character development and plot arcs<textarea data-project="arc" rows="4" maxlength="2800"></textarea></label>
+    <label>Instructions for all chapters<textarea data-project="instructions" rows="3" maxlength="1800" placeholder="For example: keep the mystery in Tessa’s point of view"></textarea></label>
+   </section>
+   <section class="card section-write" aria-labelledby="write-title">
+    <div class="section-heading"><h2 id="write-title">Manuscript</h2><output id="book-words"></output></div>
+    <div class="chapter-nav"><label>Current chapter <select id="chapters"></select></label>
+     <button type="button" id="add-chapter">Add chapter</button><button type="button" class="quiet" id="move-up" aria-label="Move chapter earlier">↑</button><button type="button" class="quiet" id="move-down" aria-label="Move chapter later">↓</button><button type="button" class="quiet" id="delete-chapter">Remove</button></div>
+    <label>Chapter title <input data-chapter="title" maxlength="120"></label>
+    <label>Chapter outline <textarea data-chapter="outline" rows="3" maxlength="3800"></textarea></label>
+    <div class="fields duo"><label>Minimum words <input data-chapter="min" type="number" min="25" max="12000" step="1"></label><label>Maximum words <input data-chapter="max" type="number" min="25" max="12000" step="1"></label></div>
+    <label>How should generation use existing prose?
+     <select data-chapter="mode"><option value="preserve">Preserve it exactly; only continue</option><option value="expand">Expand it; preserve important scenes and voice</option><option value="rewrite">Rewrite it from the outline</option></select>
+    </label>
+    <label>Chapter-specific instructions <textarea data-chapter="instructions" rows="2" maxlength="1800"></textarea></label>
+    <label>Draft (editable) <textarea class="manuscript" data-chapter="body" rows="14" spellcheck="true" maxlength="300000"></textarea></label>
+    <p id="chapter-words" aria-live="polite"></p>
+    <button type="button" class="quiet" id="restore-draft" hidden>Restore previous chapter version</button>
+    <label>Continuity notes for later chapters <textarea data-chapter="continuity" rows="3" maxlength="1400" placeholder="Key events, what characters know, unresolved threads, and changes in relationships"></textarea></label>
+    <details id="draft-review" hidden>
+     <summary>Review unaccepted generated draft</summary>
+     <p id="draft-count"></p><textarea id="candidate" rows="10" aria-label="Unaccepted generated draft" maxlength="300000"></textarea>
+     <button type="button" id="accept-draft">Use this draft</button><button type="button" class="quiet" id="discard-draft">Discard this draft</button>
+    </details>
+   </section>
+   <section class="card section-generate" aria-labelledby="generate-title">
+    <div class="section-heading"><h2 id="generate-title">Generation</h2><output id="balance"></output></div>
+    <p>Preview an estimate before spending. Long chapters are generated in sections. Whole-book mode fills chapters below their minimum in order, using earlier continuity notes.</p>
+    <button type="button" id="generate-chapter">Estimate current chapter</button>
+    <button type="button" id="generate-book">Estimate whole book</button>
+    <p id="plan-summary" aria-live="polite"></p>
+    <button type="button" id="start-job" hidden>Start with this credit limit</button>
+    <div id="job-controls" hidden>
+     <label for="job-progress">Chapter progress</label><progress id="job-progress" value="0" max="1"></progress>
+     <p id="job-label" aria-live="polite"></p>
+     <button type="button" id="pause-job">Pause after this section</button>
+     <button type="button" id="resume-job">Resume</button>
+     <button type="button" class="quiet" id="cancel-job">Cancel remaining work</button>
+     <button type="button" class="quiet" id="forget-request" hidden>Clear interrupted request</button>
+    </div>
+   </section>
+   <section class="card section-art" aria-labelledby="art-title">
+    <h2 id="art-title">Cover &amp; illustrations</h2>
+    <div class="fields duo">
+     <label>New artwork destination<select id="art-role"><option value="cover">Book cover</option><option value="chapter">Current chapter illustration</option><option value="gallery">Gallery only</option></select></label>
+     <label>Quality <select id="art-quality"><option value="low">Low · Flowey and above</option><option value="medium">Medium · Aqualily or Marina</option><option value="high">High · Aqualily or Marina</option></select></label>
+    </div>
+    <label>Artwork prompt<textarea id="art-prompt" maxlength="6000" rows="4"></textarea></label>
+    <button type="button" id="image-quote">Estimate image</button>
+    <output id="image-estimate"></output><button type="button" id="image-send" hidden>Generate Image</button>
+    <label>Import your own artwork <input id="art-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div id="art-gallery" class="gallery" aria-label="Local artwork gallery"></div>
+   </section>
+   <section class="card section-export" aria-labelledby="export-title">
+    <h2 id="export-title">Book layout &amp; export</h2>
+    <div class="fields duo">
+     <label>Paper size <select data-layout="paper"><option value="trade">Trade paperback · 6 × 9</option><option value="half">Half letter · 5.5 × 8.5</option><option value="letter">Letter · 8.5 × 11</option><option value="a4">A4</option><option value="a5">A5</option><option value="custom">Custom</option></select></label>
+     <label>Font <select data-layout="font"><option>Georgia</option><option>Garamond</option><option>Times New Roman</option><option>Arial</option><option>Calibri</option><option>Verdana</option></select></label>
+     <label>Width in inches <input data-layout="width" type="number" min="3" max="24" step=".01"></label><label>Height in inches <input data-layout="height" type="number" min="3" max="24" step=".01"></label>
+     <label>Top margin in inches <input data-layout="top" type="number" min=".1" max="4" step=".01"></label><label>Bottom margin in inches <input data-layout="bottom" type="number" min=".1" max="4" step=".01"></label>
+     <label>Left margin in inches <input data-layout="left" type="number" min=".1" max="4" step=".01"></label><label>Right margin in inches <input data-layout="right" type="number" min=".1" max="4" step=".01"></label>
+     <label>Font size in points <input data-layout="size" type="number" min="8" max="30" step=".5"></label>
+    </div>
+    <div class="checks"><label><input type="checkbox" data-layout="titlePage"> Title page</label><label><input type="checkbox" data-layout="toc"> Table of contents</label><label><input type="checkbox" data-layout="numbers"> Page numbers</label><label><input type="checkbox" data-layout="chapterBreaks"> Start each chapter on a new page</label></div>
+    <label>Dedication (optional) <textarea data-project="dedication" rows="2" maxlength="2000"></textarea></label>
+    <label>About the author (optional) <textarea data-project="bio" rows="3" maxlength="3000"></textarea></label>
+    <button type="button" id="export-word">Download Word (.docx)</button><button type="button" id="export-ptg">Download PrincessTG Docs (.ptgdoc)</button>
+   </section>
+  </div>
+ </div>
+ <details class="card guide" id="guide"><summary>Novel Crafter user guide</summary>
+  <ol>
+   <li><strong>Start with a plan.</strong> Sign in and choose <em>New novel</em>. Fill in the story, characters and world. Add chapters and set your word range for each one.</li>
+   <li><strong>Keep or rework your words.</strong> Paste partial prose and select Preserve, Expand or Rewrite. Preserve keeps the exact draft and adds only new prose. To regenerate a full chapter, choose Expand or Rewrite first.</li>
+   <li><strong>Approve a credit estimate.</strong> Use the current chapter or whole-book estimate. A changing outline or later continuity details may affect the bill. The queue pauses rather than spending beyond the approved limit. Whole-book mode leaves chapters that already meet their minimum alone.</li>
+   <li><strong>Steer the draft.</strong> Review chapter word counts and accuracy. Editable continuity notes carry events and character changes into later chapters. Drafts outside the requested length stay unaccepted for review. Pause finishes the current section; Cancel keeps returned text for review but stops future requests. A started provider call can use credits.</li>
+   <li><strong>Lay out the book.</strong> Use the cover gallery, margins, font, contents, and chapter break options. Word handles physical pagination. A .ptgdoc opens in PrincessTG Docs as a local-only document. Its printed page count depends on the paper size, font and margins.</li>
+   <li><strong>Back it up.</strong> Download a file before clearing your browser data or switching devices. Signing in on another browser does not sync this project. A browser account switch isolates the app’s projects but does not encrypt device storage. Author text sent for generation is processed by OpenAI; returned material is not automatically uploaded to Firebase or a shared project.</li>
+  </ol>
+ </details>
+</main>
+<script type="module" src="../script/novel-crafter.js"></script>
+</body>
+</html>

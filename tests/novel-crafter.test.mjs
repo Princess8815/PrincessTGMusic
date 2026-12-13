@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+ artTier,buildChapterRequest,currentDraft,manuscriptModel,measuredLayout,newChapter,
+ newProject,planChapter,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wordCount
+} from "../script/novel-core.mjs";
+import {isLocalNovelWord,LOCAL_NOVEL_MARKER,zipStore} from "../script/docs-word-export.js";
+
+test("word count handles contractions, hyphenation, accented and non-Latin prose",()=>{
+ assert.equal(wordCount("She’s a well-known author. Café, 日本語!"),6);
+ assert.equal(wordCount("… —"),0);
+ assert.equal(validWords(45,44),false);
+ assert.equal(validWords(25,12000),true);
+ assert.equal(validWords(25,12001),false);
+});
+test("chapter jobs preserve author prose and skip already complete chapters",()=>{
+ const p=newProject(),c=p.chapters[0];
+ Object.assign(c,{body:"Original prose, exactly.",min:25,max:120,outline:"An earned revelation"});
+ const task=planChapter(p,c);
+ const q=buildChapterRequest(p,task);
+ assert.equal(task.prefix,c.body);
+ assert.match(q.prompt,/Original prose, exactly\./);
+ assert.match(q.prompt,/An earned revelation/);
+ assert.ok(q.maxOutputTokens>=64&&q.maxOutputTokens<=4096);
+ task.parts.push("fresh ".repeat(25).trim());assert.ok(validDraft(task));
+ assert.ok(currentDraft(task).startsWith(c.body+"\n\n"));
+ c.body="word ".repeat(90);
+ assert.equal(planChapter(p,c),null);
+ c.mode="rewrite";
+ assert.equal(planChapter(p,c,{regenerate:true}).prefix,"");
+});
+test("full-length chapters are externally billed section by section, with prior continuity",()=>{
+ const p=newProject();p.chapters[0].title="The bridge";p.chapters[0].continuity="Tessa knows who took the key.";
+ p.chapters[0].body="She watched the floodwater go under the bridge.";
+ const c=newChapter();p.chapters.push(c);Object.assign(c,{min:8000,max:10000});
+ const task=planChapter(p,c);
+ assert.ok(remainingSections(task)>5);
+ const req=buildChapterRequest(p,task);
+ assert.match(req.prompt,/interior section/);
+ assert.match(req.prompt,/Tessa knows who took the key\./);
+ assert.match(req.prompt,/watched the floodwater/);
+ const response=readGeneration("The lantern did not flicker.\n\n===CONTINUITY===\nA hidden survivor appeared.");
+ assert.equal(response.body,"The lantern did not flicker.");
+ assert.equal(response.notes,"A hidden survivor appeared.");
+ assert.equal(response.words,5);
+ for(const key of ["characters","outline","world","arc","style","instructions"])p[key]="🐲".repeat(3000);
+ c.outline="🧊".repeat(2800);c.instructions="🧊".repeat(1800);
+ assert.ok(new TextEncoder().encode(buildChapterRequest(p,task).prompt).byteLength<=32000);
+});
+test("PTG document stays local and contains an escaped continuous full-length manuscript",()=>{
+ const p=newProject();Object.assign(p,{title:"The <Flood>",author:"Tessa",dedication:"For <friends>",bio:"A storyteller"});
+ const fixture="She opened the old wooden door and stepped inside. ";
+ p.chapters=Array.from({length:55},(_,i)=>Object.assign(newChapter(),{title:"Chapter "+(i+1),body:fixture.repeat(220)+ "\n\nEnd of chapter "+(i+1)}));
+ p.layout.toc=true;p.layout.paper="a5";
+ let value=manuscriptModel(p);
+ assert.ok(value.localOnly&&value.flowOnOpen);assert.equal(value.format,"PrincessTG Docs");
+ assert.deepEqual([value.layout.width,value.layout.height],[5.83,8.27]);
+ assert.equal(value.pages.length,59);assert.match(value.pages[0].html,/&lt;Flood&gt;/);
+ assert.match(value.pages[2].html,/#doc-heading-chapter-55/);
+ assert.match(value.pages.at(-2).html,/End of chapter 55/);
+ const exported=value.pages.map(x=>x.html).join("");
+ assert.equal((exported.match(/She opened/g)||[]).length,55*220);
+ p.layout.chapterBreaks=false;value=manuscriptModel(p);
+ assert.equal(value.pages.length,5);assert.match(value.pages[3].html,/End of chapter 55/);
+ assert.ok(new Blob([JSON.stringify(value)]).size<25_000_000);
+});
+test("cover and illustrations use local image data and never insert HTML from text",()=>{
+ const p=newProject();p.coverId="a";p.chapters[0].imageId="b";p.chapters[0].body="<script>send it</script>";
+ const value=manuscriptModel(p,new Map([["a",{src:"data:image/jpeg;base64,ABCD",ratio:1}],["b",{src:"https://example.com/picture.jpg",ratio:1}]]));
+ assert.match(value.pages[0].html,/data:image\/jpeg;base64,ABCD/);
+ assert.doesNotMatch(value.pages.at(-1).html,/https:\/\/example|<script>/);
+ assert.match(value.pages.at(-1).html,/&lt;script&gt;/);
+ const custom=measuredLayout({paper:"custom",width:6,height:9,left:4,right:4});
+ assert.ok(custom.left+custom.right<custom.width-1);
+ assert.equal(artTier("low"),"flowey");assert.equal(artTier("high"),"aqualily");
+});
+test("local storage keys cannot collide across Firebase projects or user IDs",()=>{
+ assert.notEqual(projectScope("a|b","c"),projectScope("a","b|c"));
+ assert.notDeepEqual(scopedKey(projectScope("project","alice"),"same"),scopedKey(projectScope("project","bob"),"same"));
+});
+test("a local novel DOCX marker is verified in the ZIP directory, not manuscript text",async()=>{
+ const marked=zipStore([["word/document.xml","text"],[LOCAL_NOVEL_MARKER,"<novel/>"]]);
+ const unmarked=zipStore([["word/document.xml",LOCAL_NOVEL_MARKER]]);
+ assert.equal(isLocalNovelWord(await marked.arrayBuffer()),true);
+ assert.equal(isLocalNovelWord(await unmarked.arrayBuffer()),false);
+ assert.equal(isLocalNovelWord(new ArrayBuffer(3)),false);
+});

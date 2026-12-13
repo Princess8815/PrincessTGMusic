@@ -1,0 +1,551 @@
+import {auth,db} from "./firebase.js";
+import {watchSelfMembership} from "./staff-membership.js";
+import {currentTier,upgradeDialog} from "./membership-ui.js";
+import {meetsTier} from "./membership-tiers.mjs";
+import {createNovelStore} from "./novel-store.mjs";
+import {makeDocx} from "./docs-word-export.js";
+import {
+ MAX_CHAPTERS,artTier,buildChapterRequest,chapterTitle,currentDraft,manuscriptModel,
+ measuredLayout,newChapter,newProject,planChapter,projectScope,readGeneration,
+ remainingSections,validDraft,validWords,wordCount
+} from "./novel-core.mjs";
+
+const $=id=>document.getElementById(id);
+const API="https://princesstg-ai.transgirl1991.workers.dev/creative/";
+const local=createNovelStore(indexedDB,IDBKeyRange);
+const form={
+ project:[...document.querySelectorAll("[data-project]")],
+ chapter:[...document.querySelectorAll("[data-chapter]")],
+ layout:[...document.querySelectorAll("[data-layout]")]
+};
+const app=$("novel-app"), option=(text,value)=>new Option(text,value);
+const fmt=n=>new Intl.NumberFormat().format(n);
+const setStatus=text=>{$("novel-status").textContent=text;};
+let owner=null,membership=null,project=null,books=[],selected=0,generation=0;
+let accountControllers=new Set(),thumbs=[],saveTimer=null,storageQueue=Promise.resolve(),opening=false;
+let estimate=null,imageQuote=null,quoting=false,artBusy=false,exporting=false,running=false,stop=null,draftReview=false;
+
+const here=(ctx,p)=>!!ctx&&owner===ctx&&auth.currentUser?.uid===ctx.uid&&(!p||project===p);
+const chapter=()=>project?.chapters[selected];
+const tier=()=>membership?.ready?currentTier(membership):null;
+function eligible(required){
+ const actual=tier();
+ if(!actual)throw Error("Membership is still loading. Manual writing and export are available.");
+ if(!meetsTier(actual,required)){upgradeDialog(required);return false;}
+ return true;
+}
+function requireWorkspace(){
+ if(!here(owner,project)||opening)throw Error("Open a signed-in local workspace first.");
+ return [owner,project];
+}
+function fieldValue(el){return el.type==="number"?el.valueAsNumber:el.type==="checkbox"?el.checked:el.value;}
+function fill(el,v){if(el.type==="checkbox")el.checked=!!v;else el.value=v??"";}
+function fieldTargets(){return {project,chapter:chapter(),layout:project?.layout};}
+function fieldControls(){
+ const targets=fieldTargets();
+ for(const [group,els] of Object.entries(form))for(const el of els)fill(el,targets[group]?.[el.dataset[group]]);
+ const l=measuredLayout(project.layout);
+ if(project.layout.paper!=="custom"){
+  fill(document.querySelector('[data-layout="width"]'),l.width);
+  fill(document.querySelector('[data-layout="height"]'),l.height);
+ }
+}
+function readDraftStatus(){
+ const c=chapter();if(!c)return;
+ const count=wordCount(c.body);
+ const range=validWords(c.min,c.max);
+ const msg=!range?"Set a valid minimum and maximum.":count<c.min?"Below the minimum.":count>c.max?"Above the maximum.":"In range.";
+ $("chapter-words").textContent=fmt(count)+" words · "+msg;
+ $("book-words").textContent=fmt(project.chapters.reduce((sum,x)=>sum+wordCount(x.body),0))+" book words";
+ if(c.draft)$("draft-count").textContent=fmt(wordCount(c.draft))+" draft words. Using it replaces the current chapter.";
+}
+function refreshBooks(){
+ if(project){
+  const i=books.findIndex(p=>p.id===project.id),name=project.title.trim()||"Untitled novel";
+  if(i<0)books.unshift({id:project.id,title:name});else books[i]={id:project.id,title:name};
+ }
+ $("projects").replaceChildren(...books.map(b=>option(b.title,b.id)));
+ $("projects").value=project?.id||"";
+}
+function refreshChapters(){
+ $("chapters").replaceChildren(...project.chapters.map((c,i)=>option(chapterTitle(c,i),c.id)));
+ $("chapters").value=chapter().id;
+}
+function refreshJob(){
+ const job=project?.job;
+ $("job-controls").hidden=!job;
+ if(job){
+  $("job-progress").max=job.tasks.length;
+  $("job-progress").value=job.cursor;
+  const t=job.tasks[job.cursor], c=t&&project.chapters.find(x=>x.id===t.chapterId), index=project.chapters.indexOf(c);
+  $("job-label").textContent=[job.cursor+" of "+job.tasks.length+" chapters processed",c?chapterTitle(c,index):"",fmt(job.spent)+" / "+fmt(job.limit)+" credits",job.detail||""].filter(Boolean).join(" · ");
+ }
+ $("pause-job").disabled=!running||!!stop;
+ $("resume-job").disabled=running||!job||artBusy;
+ $("cancel-job").disabled=!job||stop==="cancel";
+ $("forget-request").hidden=!job?.pending||running;
+}
+function syncControls(){
+ if(!project)return;
+ const locked=running||!!project.job||quoting||opening||artBusy||exporting;
+ document.querySelectorAll("[data-project],[data-chapter],[data-layout]").forEach(e=>{e.disabled=locked;});
+ for(const id of ["new-project","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","accept-draft","discard-draft","restore-draft","candidate"])
+  $(id).disabled=locked;
+ for(const id of ["art-role","art-quality","art-prompt","image-quote","art-file","image-send"])$(id).disabled=locked||artBusy;
+ $("move-up").disabled=locked||selected===0;
+ $("move-down").disabled=locked||selected===project.chapters.length-1;
+ $("delete-chapter").disabled=locked||project.chapters.length===1;
+ $("add-chapter").disabled=locked||project.chapters.length>=MAX_CHAPTERS;
+ const custom=project.layout.paper==="custom";
+ for(const field of ["width","height"])document.querySelector('[data-layout="'+field+'"]').disabled=locked||!custom;
+ $("start-job").hidden=!estimate;
+ $("start-job").disabled=locked||artBusy;
+ $("image-send").hidden=!imageQuote;
+ $("export-word").disabled=exporting||opening;
+ $("export-ptg").disabled=exporting||opening;
+ refreshJob();
+}
+function renderDraft(){
+ const c=chapter(), details=$("draft-review");
+ $("restore-draft").hidden=!c?.beforeGeneration;
+ details.hidden=!c?.draft;
+ details.open=!!c?.draft&&draftReview;
+ $("candidate").value=c?.draft||"";
+ readDraftStatus();
+}
+function clearThumbs(){
+ for(const url of thumbs)URL.revokeObjectURL(url);
+ thumbs=[];$("art-gallery").replaceChildren();
+}
+function renderGallery(){
+ clearThumbs();
+ if(!project)return;
+ for(const asset of project.assets){
+  const fig=document.createElement("figure"),img=document.createElement("img"),caption=document.createElement("figcaption");
+  const url=URL.createObjectURL(asset.blob);thumbs.push(url);img.loading="lazy";img.src=url;img.alt=asset.name;
+  const roles=[project.coverId===asset.id?"Cover":"",...project.chapters.flatMap((c,i)=>c.imageId===asset.id?[chapterTitle(c,i)]:[])].filter(Boolean);
+  caption.textContent=asset.name+(roles.length?" · "+roles.join(", "):"");
+  fig.append(img,caption);
+  for(const [label,fn] of [
+   ["Use as cover",()=>{project.coverId=asset.id;}],
+   ["Use in chapter",()=>{chapter().imageId=asset.id;}],
+   ["Remove",()=>{if(!confirm("Remove this image and its placements?"))return;project.assets=project.assets.filter(a=>a.id!==asset.id);if(project.coverId===asset.id)project.coverId="";for(const c of project.chapters)if(c.imageId===asset.id)c.imageId="";}]
+  ]){
+   const b=document.createElement("button");b.type="button";b.textContent=label;b.className="quiet";b.disabled=!!project.job||running||artBusy;
+   b.addEventListener("click",guard(()=>{if(project.job||running||artBusy)return;fn();changed();renderGallery();}));fig.append(b);
+  }
+  $("art-gallery").append(fig);
+ }
+}
+function render(){
+ if(!project)return;
+ refreshBooks();refreshChapters();fieldControls();renderDraft();renderGallery();syncControls();
+}
+function invalidate(){
+ estimate=null;imageQuote=null;$("plan-summary").textContent="";$("image-estimate").textContent="";syncControls();
+}
+function changed(){
+ if(!here(owner,project))return;
+ const ctx=owner,p=project;p.updated=Date.now();invalidate();
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(()=>void persist(ctx,p).catch(e=>{if(here(ctx,p))setStatus(e.message+" Download a backup to keep your changes.");}),350);
+}
+function persist(ctx,p){
+ const snapshot=structuredClone(p);
+ const task=storageQueue.then(()=>local.put(ctx.scope,snapshot));
+ storageQueue=task.catch(()=>{});return task;
+}
+function guard(fn){return async(...args)=>{
+ const ctx=owner,p=project;
+ try{await fn(...args);}
+ catch(e){if(here(ctx,p))setStatus(e.message||"Something went wrong.");}
+};}
+
+async function api(ctx,path,{body,init={},spending=false,bytes=false}={}){
+ if(!here(ctx))throw Error("Account changed.");
+ const controller=new AbortController();accountControllers.add(controller);
+ const timer=setTimeout(()=>controller.abort(),spending?180000:20000);
+ try{
+  const token=await ctx.user.getIdToken();
+  if(!here(ctx))throw Error("Account changed.");
+  const headers={Authorization:"Bearer "+token};
+  if(body!==undefined)headers["Content-Type"]="application/json";
+  let r;
+  try{r=await fetch(API+path,{...init,headers,signal:controller.signal,cache:"no-store",method:body===undefined?"GET":"POST",body:body===undefined?undefined:JSON.stringify(body)});}
+  catch{throw Object.assign(Error(spending?"Connection lost. This request may already have used credits. Check your balance before retrying.":"Could not reach the Creative Credits service."),{uncertain:spending});}
+  if(!here(ctx))throw Error("Account changed.");
+  if(!r.ok){
+   const problem=await r.json().catch(()=>({}));
+   throw Object.assign(Error(problem.error||("Creative service returned "+r.status+".")),{httpStatus:r.status,uncertain:spending&&(r.status===409||r.status>=500)});
+  }
+  if(bytes)return {blob:await r.blob(),credits:Number(r.headers.get("X-Creative-Credits"))||null};
+  return await r.json();
+ }finally{clearTimeout(timer);accountControllers.delete(controller);}
+}
+const checkedCredits=quote=>{
+ if(!Number.isSafeInteger(quote?.credits)||quote.credits<=0)throw Error("The service did not return a valid credit estimate.");
+ return quote.credits;
+};
+async function balance(ctx){
+ if(!here(ctx)||!membership?.ready||!meetsTier(tier(),"flowey"))return;
+ try{
+  const value=await api(ctx,"balance");
+  if(here(ctx)&&membership?.ready&&meetsTier(tier(),"flowey")&&Number.isSafeInteger(value.remaining))
+   $("balance").textContent=fmt(value.remaining)+" credits available";
+ }catch{if(here(ctx))$("balance").textContent="";}
+}
+
+function clearWorkspace(){
+ $("novel-auth").hidden=false;app.hidden=true;
+ for(const group of Object.values(form))group.forEach(el=>fill(el,""));
+ $("candidate").value="";$("chapters").replaceChildren();$("projects").replaceChildren();$("art-prompt").value="";$("art-file").value="";
+ $("balance").textContent="";$("plan-summary").textContent="";$("image-estimate").textContent="";$("novel-status").textContent="";
+ clearThumbs();
+}
+async function openAccount(state){
+ const uid=state.uid||null;
+ if(uid===owner?.uid){
+  membership=state;
+  if(!state.ready||!meetsTier(tier(),"flowey"))$("balance").textContent="";
+  else void balance(owner);
+  return;
+ }
+ clearTimeout(saveTimer);
+ const old=owner,oldProject=project;
+ if(old&&oldProject)void persist(old,oldProject).catch(()=>{});
+ const token=++generation;owner=null;membership=state;project=null;books=[];selected=0;opening=true;
+ estimate=imageQuote=null;quoting=artBusy=exporting=running=false;stop=null;draftReview=false;
+ for(const controller of accountControllers)controller.abort();
+ accountControllers=new Set();clearWorkspace();
+ if(!uid){
+  $("novel-auth").replaceChildren(document.createTextNode("Sign in to keep your novels separate from other accounts in this browser. "));
+  const login=document.createElement("a");login.href="./profile.html";login.textContent="Sign in";$("novel-auth").append(login);return;
+ }
+ const user=auth.currentUser;if(user?.uid!==uid)return;
+ const ctx={uid,user,token,scope:projectScope(db.app.options.projectId,uid)};owner=ctx;
+ $("novel-auth").textContent="Opening the local workspace for this account…";
+ try{
+  const list=await local.list(ctx.scope);
+  if(!here(ctx))return;
+  books=list.map(x=>({id:x.id,title:x.title.trim()||"Untitled novel"}));project=list[0]||newProject();selected=0;
+  if(!list.length)await persist(ctx,project);
+  if(!here(ctx))return;
+  app.hidden=false;$("novel-auth").hidden=true;opening=false;render();
+  setStatus(project.job?"Your generation queue was recovered. Review the progress before resuming.":"Ready. Your novel is local to this browser.");
+  void balance(ctx);
+ }catch(e){if(here(ctx))$("novel-auth").textContent="Novel Crafter could not open local storage. "+e.message;}
+}
+watchSelfMembership(state=>void openAccount(state));
+
+for(const [group,els] of Object.entries(form))for(const el of els)el.addEventListener("input",()=>{
+ if(!here(owner,project)||project.job||running||opening)return;
+ const key=el.dataset[group],target=fieldTargets()[group];
+ target[key]=fieldValue(el);
+ if(group==="project"&&key==="title")refreshBooks();
+ if(group==="chapter"&&key==="title")refreshChapters();
+ if(group==="layout"&&key==="paper")fieldControls();
+ readDraftStatus();changed();
+});
+$("chapters").onchange=guard(()=>{
+ const i=project.chapters.findIndex(c=>c.id===$("chapters").value);if(i<0)return;
+ selected=i;draftReview=false;render();invalidate();
+});
+$("projects").onchange=guard(async()=>{
+ const [ctx,current]=requireWorkspace(),id=$("projects").value;
+ opening=true;syncControls();clearTimeout(saveTimer);
+ try{
+  await persist(ctx,current);const next=await local.get(ctx.scope,id);if(!here(ctx,current))return;
+  if(!next)throw Error("This project is no longer in this browser.");
+  project=next;selected=0;draftReview=false;estimate=imageQuote=null;
+ }finally{if(here(ctx)){opening=false;render();invalidate();}}
+});
+$("new-project").onclick=guard(async()=>{
+ const [ctx,current]=requireWorkspace();opening=true;syncControls();clearTimeout(saveTimer);
+ try{
+  const next=newProject();await persist(ctx,current);await persist(ctx,next);
+  if(!here(ctx,current))return;project=next;selected=0;draftReview=false;
+  setStatus("New novel created.");
+ }finally{if(here(ctx)){opening=false;render();invalidate();}}
+});
+$("delete-project").onclick=guard(async()=>{
+ const [ctx,current]=requireWorkspace();if(!confirm("Permanently delete this novel from this browser? Download a backup first if you need it."))return;
+ opening=true;syncControls();clearTimeout(saveTimer);
+ try{
+  await storageQueue;await local.remove(ctx.scope,current.id);
+  const list=await local.list(ctx.scope);if(!here(ctx,current))return;
+  books=list.map(x=>({id:x.id,title:x.title.trim()||"Untitled novel"}));project=list[0]||newProject();selected=0;draftReview=false;
+  if(!list.length)await persist(ctx,project);
+  if(here(ctx))setStatus("Novel deleted.");
+ }finally{if(here(ctx)){opening=false;render();invalidate();}}
+});
+$("save-project").onclick=guard(async()=>{
+ const [ctx,current]=requireWorkspace();await persist(ctx,current);if(here(ctx,current))setStatus("Saved in this browser.");
+});
+$("add-chapter").onclick=guard(()=>{
+ requireWorkspace();if(project.chapters.length>=MAX_CHAPTERS)return;
+ project.chapters.push(newChapter());selected=project.chapters.length-1;render();changed();document.querySelector('[data-chapter="title"]').focus();
+});
+$("delete-chapter").onclick=guard(()=>{
+ requireWorkspace();if(project.chapters.length===1||!confirm("Remove this chapter and its writing from the novel?"))return;
+ project.chapters.splice(selected,1);selected=Math.min(selected,project.chapters.length-1);render();changed();
+});
+function move(delta){
+ const target=selected+delta;if(target<0||target>=project.chapters.length)return;
+ [project.chapters[selected],project.chapters[target]]=[project.chapters[target],project.chapters[selected]];
+ selected=target;render();changed();
+}
+$("move-up").onclick=guard(()=>move(-1));
+$("move-down").onclick=guard(()=>move(1));
+$("candidate").oninput=()=>{
+ if(!here(owner,project)||project.job)return;chapter().draft=$("candidate").value;draftReview=true;readDraftStatus();changed();
+};
+$("accept-draft").onclick=guard(()=>{
+ const c=chapter(),count=wordCount(c.draft);
+ if(!c.draft||!confirm(count<c.min||count>c.max?"This draft is outside the chapter’s word range. Replace the chapter anyway?":"Replace this chapter with the reviewed draft?"))return;
+ c.beforeGeneration={body:c.body,continuity:c.continuity};c.body=c.draft;c.continuity=c.draftNotes||c.continuity;c.draft="";c.draftNotes="";
+ renderDraft();changed();
+});
+$("discard-draft").onclick=guard(()=>{
+ if(!confirm("Discard this unaccepted draft? The manuscript is unchanged."))return;
+ chapter().draft="";chapter().draftNotes="";renderDraft();changed();
+});
+$("restore-draft").onclick=guard(()=>{
+ const c=chapter();if(!c.beforeGeneration||!confirm("Swap this chapter with its previous version?"))return;
+ ({body:c.body,continuity:c.continuity,beforeGeneration:c.beforeGeneration}={...c.beforeGeneration,beforeGeneration:{body:c.body,continuity:c.continuity}});
+ fieldControls();renderDraft();changed();
+});
+window.addEventListener("pagehide",()=>{if(here(owner,project)){clearTimeout(saveTimer);void persist(owner,project).catch(()=>{});}});
+
+async function estimateTasks(ctx,p,tasks){
+ let total=0;
+ // Avoid flooding the service. Quotes are read-only and 4 at a time.
+ for(let i=0;i<tasks.length;i+=4){
+  if(!here(ctx,p))throw Error("Project changed.");
+  const thisGroup=tasks.slice(i,i+4);
+  const cost=await Promise.all(thisGroup.map(async task=>{
+   const q=checkedCredits(await api(ctx,"text/quote",{body:buildChapterRequest(p,task)}));
+   return q*remainingSections(task);
+  }));
+  total+=cost.reduce((sum,n)=>sum+n,0);
+ }
+ return total;
+}
+async function prepareEstimate(whole){
+ const [ctx,p]=requireWorkspace();
+ if(p.job||quoting||artBusy||!eligible("flowey"))return;
+ const targets=whole?p.chapters:[chapter()];
+ const tasks=targets.flatMap(c=>{
+  if(whole&&wordCount(c.body)>=c.min)return [];
+  const i=p.chapters.indexOf(c);
+  try{const t=planChapter(p,c,{regenerate:!whole});return t?[t]:[];}
+  catch(e){throw Error(chapterTitle(c,i)+": "+e.message);}
+ });
+ if(!tasks.length){setStatus("Every chapter already meets its minimum. Estimate a current chapter to regenerate it.");return;}
+ estimate=null;quoting=true;syncControls();setStatus("Checking Creative Credit prices…");
+ try{
+  const credits=await estimateTasks(ctx,p,tasks);
+  if(!here(ctx,p))return;
+  estimate={tasks,credits,whole};
+  $("plan-summary").textContent="Estimated "+fmt(credits)+" Creative Credits for "+tasks.length+" chapter"+(tasks.length===1?"":"s")+". This also sets the spending limit for the queue. Each section is re-quoted before spending.";
+  setStatus("Review the estimate before generating.");
+ }finally{if(here(ctx,p)){quoting=false;syncControls();}}
+}
+$("generate-chapter").onclick=guard(()=>prepareEstimate(false));
+$("generate-book").onclick=guard(()=>prepareEstimate(true));
+$("start-job").onclick=guard(async()=>{
+ const [ctx,p]=requireWorkspace();if(!estimate||p.job||!eligible("flowey"))return;
+ const {tasks,credits}=estimate;estimate=null;
+ p.updated=Date.now();p.job={tasks,cursor:0,spent:0,limit:credits,review:0,pending:null,detail:"Starting…"};syncControls();renderGallery();
+ await persist(ctx,p);if(here(ctx,p))await runJob();
+});
+function saveDraft(p,t){
+ const c=p.chapters.find(x=>x.id===t.chapterId);
+ if(c){c.draft=currentDraft(t);c.draftNotes=t.notes.join("\n").slice(-1400);}
+ return c;
+}
+async function advance(ctx,p,t,needsReview=false){
+ const job=p.job,c=saveDraft(p,t);
+ if(c&&!needsReview&&validDraft(t)){
+  c.beforeGeneration={body:c.body,continuity:c.continuity};c.body=c.draft;c.continuity=c.draftNotes||c.continuity;c.draft="";c.draftNotes="";
+ }else job.review++;
+ t.complete=true;job.cursor++;job.detail=c&&!needsReview&&validDraft(t)?"Chapter saved.":"Chapter needs a length review.";
+ await persist(ctx,p);if(here(ctx,p)){fieldControls();renderDraft();refreshJob();}
+}
+async function runJob(){
+ const [ctx,p]=requireWorkspace(),job=p.job;
+ if(!job||running||artBusy||!eligible("flowey"))return;
+ if(job.pending){
+  setStatus("An earlier request may have reached OpenAI. Check your credit balance, then clear the interrupted request or cancel the queue.");return;
+ }
+ if(job.needsBudget){
+  job.detail="Re-estimating unfinished chapters…";
+  running=true;syncControls();
+  try{
+   const extra=await estimateTasks(ctx,p,job.tasks.slice(job.cursor));
+   if(!here(ctx,p))return;
+   if(!confirm("Allow up to "+fmt(extra)+" more Creative Credits for the unfinished chapters?")){job.detail="Waiting for a higher credit limit.";return;}
+   job.limit=job.spent+extra;job.needsBudget=false;
+   await persist(ctx,p);
+  }finally{if(here(ctx,p)){running=false;syncControls();}}
+ }
+ if(!here(ctx,p))return;
+ running=true;stop=null;syncControls();renderGallery();
+ try{
+  while(here(ctx,p)&&p.job===job&&!stop&&job.cursor<job.tasks.length){
+   const task=job.tasks[job.cursor],c=p.chapters.find(x=>x.id===task.chapterId);
+   if(!c)throw Error("The chapter no longer exists.");
+   const req=buildChapterRequest(p,task);
+   const quote=checkedCredits(await api(ctx,"text/quote",{body:req}));
+   if(!here(ctx,p)||stop)return;
+   if(job.spent+quote>job.limit){
+    job.needsBudget=true;job.detail="Paused before charging: the next quote exceeds the approved limit.";
+    setStatus(job.detail+" Resume to see a new estimate.");break;
+   }
+   const requestId=crypto.randomUUID();
+   job.pending={requestId,chapterId:c.id,quote};job.detail="Generating section "+(task.parts.length+1)+"…";
+   await persist(ctx,p);if(!here(ctx,p))return;refreshJob();
+   // Cancellation clicked before sending does not consume funds.
+   if(stop){job.pending=null;break;}
+   let result;
+   try {result=await api(ctx,"text",{body:{...req,requestId,maxCredits:quote},spending:true});}
+   catch(e){
+    if(here(ctx,p)&&!e.uncertain)job.pending=null;
+    throw e;
+   }
+   if(!here(ctx,p))return;
+   job.pending=null;job.spent+=Number.isSafeInteger(result.credits)&&result.credits>=0?result.credits:quote;
+   const returned=readGeneration(result.text);
+   task.parts.push(returned.body);if(returned.notes)task.notes.push(returned.notes);
+   saveDraft(p,task);p.updated=Date.now();
+   const count=wordCount(currentDraft(task));
+   // No repeat of the same input or unchecked retries on short/truncated output.
+   if(result.truncated||count>=task.min||task.parts.length>=Math.ceil(task.target/900)+3||count>=task.max)await advance(ctx,p,task,result.truncated===true);
+   else{
+    job.detail=fmt(count)+" words saved in the review draft.";
+    await persist(ctx,p);if(here(ctx,p)){renderDraft();refreshJob();}
+   }
+  }
+  if(!here(ctx,p))return;
+  if(stop==="cancel"){
+   const current=job.tasks[job.cursor];if(current?.parts.length)saveDraft(p,current);
+   p.job=null;setStatus("Remaining generation cancelled. Completed chapters and returned drafts are saved.");
+  }else if(job.cursor>=job.tasks.length){
+   const review=job.review;p.job=null;
+   setStatus("Generation finished. "+(review?review+" chapter"+(review===1?" needs":"s need")+" word-count review. ":"")+"Used "+fmt(job.spent)+" Creative Credits.");
+  }else if(stop==="pause"){
+   job.detail="Paused. Returned sections are saved.";
+   setStatus("Paused after the current section. Resume when you’re ready.");
+  }
+ }catch(e){if(here(ctx,p)){job.detail=e.message;setStatus(e.message);}}
+ finally{
+  if(here(ctx,p)){
+   // The network step may have returned after the operator asked to stop.
+   if(stop==="cancel"&&p.job===job&&!job.pending){p.job=null;setStatus("Remaining generation cancelled. Returned drafts were kept.");}
+   if(stop==="pause"&&p.job===job&&!job.pending){job.detail="Paused. Returned sections are saved.";setStatus(job.detail);}
+   running=false;stop=null;render();
+   await persist(ctx,p).catch(e=>{if(here(ctx,p))setStatus(e.message);});void balance(ctx);
+  }
+ }
+}
+$("pause-job").onclick=()=>{if(running){stop="pause";setStatus("Pausing after the current section.");syncControls();}};
+$("resume-job").onclick=guard(runJob);
+$("cancel-job").onclick=guard(async()=>{
+ const [ctx,p]=requireWorkspace();if(!p.job)return;
+ if(running){stop="cancel";setStatus("Cancelling after the current section.");syncControls();return;}
+ const pending=p.job.pending;
+ if(pending&&!confirm("The earlier request may have used credits. Cancel the remaining queue anyway?"))return;
+ p.job=null;render();await persist(ctx,p);if(here(ctx,p))setStatus("Queue cancelled. Returned drafts remain in the novel.");
+});
+$("forget-request").onclick=guard(async()=>{
+ const [ctx,p]=requireWorkspace();if(running||!p.job?.pending)return;
+ if(!confirm("This request may already have used credits. Clear its local marker so you can resume with a new request?"))return;
+ p.job.spent+=p.job.pending.quote;p.job.pending=null;p.job.needsBudget=true;p.job.detail="Interrupted request cleared, with its quote counted conservatively.";
+ await persist(ctx,p);if(here(ctx,p)){syncControls();setStatus("Ready to re-estimate the remaining work.");}
+});
+
+function roleIdentity(){
+ const role=$("art-role").value;return role==="chapter"?{role,cid:chapter().id}:{role,cid:null};
+}
+async function normalizedArt(blob){
+ if(!["image/png","image/jpeg","image/webp"].includes(blob.type)||blob.size>18_000_000)
+  throw Error("Choose a PNG, JPEG or WebP image under 18 MB.");
+ const image=await createImageBitmap(blob);
+ try{
+  const scale=Math.min(1,1400/Math.max(image.width,image.height));
+  const cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(image.width*scale));cv.height=Math.max(1,Math.round(image.height*scale));
+  const paint=cv.getContext("2d");paint.fillStyle="#fff";paint.fillRect(0,0,cv.width,cv.height);paint.drawImage(image,0,0,cv.width,cv.height);
+  const small=await new Promise(r=>cv.toBlob(r,"image/jpeg",.86));
+  if(!small||small.size>1_500_000)throw Error("This artwork could not be resized. Try a smaller image.");
+  return {blob:small,ratio:cv.width/cv.height};
+ }finally{image.close();}
+}
+async function addArt(ctx,p,blob,name,role,cid){
+ if(p.assets.length>=16)throw Error("Novel gallery is full. Remove an image before adding another.");
+ const data=await normalizedArt(blob);if(!here(ctx,p))return;
+ const id=crypto.randomUUID();p.assets.push({id,name,...data});
+ if(role==="cover")p.coverId=id;
+ else if(role==="chapter"){const target=p.chapters.find(c=>c.id===cid);if(target)target.imageId=id;}
+ p.updated=Date.now();await persist(ctx,p);if(here(ctx,p))renderGallery();
+}
+for(const id of ["art-role","art-quality","art-prompt"])$(id).addEventListener("input",()=>{imageQuote=null;$("image-estimate").textContent="";syncControls();});
+$("art-file").onchange=guard(async()=>{
+ const [ctx,p]=requireWorkspace(),file=$("art-file").files[0];if(!file||p.job||artBusy)return;
+ const {role,cid}=roleIdentity();artBusy=true;syncControls();
+ try{
+  await addArt(ctx,p,file,file.name,role,cid);if(here(ctx,p))setStatus("Image added and saved locally.");
+ }finally{if(here(ctx,p)){artBusy=false;$("art-file").value="";syncControls();renderGallery();}}
+});
+$("image-quote").onclick=guard(async()=>{
+ const [ctx,p]=requireWorkspace(),prompt=$("art-prompt").value.trim(),quality=$("art-quality").value;
+ if(p.job||artBusy||!eligible(artTier(quality)))return;
+ if(!prompt)throw Error("Enter an artwork prompt.");
+ if(p.assets.length>=16)throw Error("Novel gallery is full. Remove an image first.");
+ artBusy=true;syncControls();
+ try{
+  const prices=await api(ctx,"image-prices");if(!here(ctx,p))return;
+  const credits=checkedCredits({credits:prices.prices?.[quality]});
+  imageQuote={prompt,quality,credits,...roleIdentity()};$("image-estimate").textContent=fmt(credits)+" Creative Credits";
+ }finally{if(here(ctx,p)){artBusy=false;syncControls();}}
+});
+$("image-send").onclick=guard(async()=>{
+ const [ctx,p]=requireWorkspace(),q=imageQuote;
+ if(!q||p.job||artBusy||!eligible(artTier(q.quality)))return;
+ if(!confirm("Generate one image for the estimated "+fmt(q.credits)+" Creative Credits?"))return;
+ imageQuote=null;artBusy=true;syncControls();setStatus("Generating image…");
+ try{
+  const r=await api(ctx,"images",{body:{prompt:q.prompt,quality:q.quality,requestId:crypto.randomUUID(),maxCredits:q.credits},bytes:true,spending:true});
+  if(!here(ctx,p))return;
+  await addArt(ctx,p,r.blob,q.role==="cover"?"Generated cover":q.role==="chapter"?"Chapter illustration":"Generated artwork",q.role,q.cid);
+  if(here(ctx,p))setStatus("Artwork saved locally"+(r.credits!==null?" · "+fmt(r.credits)+" credits":"")+".");
+ }finally{if(here(ctx,p)){artBusy=false;$("image-estimate").textContent="";syncControls();renderGallery();void balance(ctx);}}
+});
+function dataURL(blob){
+ return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Could not read the local artwork."));r.readAsDataURL(blob);});
+}
+function download(filename,blob){
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.rel="noopener";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+async function exportBook(ext){
+ const [ctx,p]=requireWorkspace();if(exporting)return;
+ const layout=measuredLayout(p.layout);
+ if(["width","height","top","bottom","left","right","size"].some(k=>!Number.isFinite(p.layout[k])))throw Error("Enter valid page sizes, margins and font size.");
+ if(p.layout.left+p.layout.right>layout.width-1||p.layout.top+p.layout.bottom>layout.height-1)throw Error("Leave at least one inch of printable width and height after setting margins.");
+ const value=structuredClone(p);
+ exporting=true;syncControls();setStatus("Preparing "+(ext==="docx"?"Word":"PrincessTG Docs")+" download on this device…");
+ try{
+  const used=new Set([value.coverId,...value.chapters.map(x=>x.imageId)]);
+  const images=new Map(await Promise.all(value.assets.filter(a=>used.has(a.id)).map(async a=>[a.id,{src:await dataURL(a.blob),ratio:a.ratio}])));
+  const model=manuscriptModel(value,images);
+  const file=(model.title.replace(/[<>:"/\\|?*\x00-\x1f]/g,"_").slice(0,110).replace(/[. ]+$/g,"")||"novel")+"."+ext;
+  let blob,warnings=[];
+  if(ext==="docx")({blob,warnings}=await makeDocx(model));
+  else{
+   blob=new Blob([JSON.stringify(model)],{type:"application/x-ptgdoc"});
+   if(blob.size>25_000_000)throw Error("This project is above the 25 MB PrincessTG Docs import limit. Remove some artwork or download Word instead.");
+  }
+  if(!here(ctx,p))return;
+  download(file,blob);setStatus("Downloaded "+file+"."+(warnings.length?" "+warnings.join(" "):""));
+ }finally{if(here(ctx,p)){exporting=false;syncControls();}}
+}
+$("export-word").onclick=guard(()=>exportBook("docx"));
+$("export-ptg").onclick=guard(()=>exportBook("ptgdoc"));

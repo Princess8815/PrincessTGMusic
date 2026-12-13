@@ -1,0 +1,102 @@
+export const PAPER = Object.freeze({letter:[8.5,11],a4:[8.27,11.69],a5:[5.83,8.27],half:[5.5,8.5],trade:[6,9]});
+export const FONTS = Object.freeze(["Georgia","Garamond","Times New Roman","Arial","Calibri","Verdana"]);
+export const MAX_CHAPTERS=100;
+export const MAX_WORDS=12000;
+export const SECTION_WORDS=1300;
+export const MAX_OUTPUT_TOKENS=4096;
+export const FIELD_LIMITS=Object.freeze({title:120,author:120,genre:180,style:1800,outline:3800,world:2800,characters:3800,arc:2800,dedication:2000,bio:3000,instructions:1800,continuity:1400});
+export const wordCount=(value)=>(String(value??"").match(/[\p{L}\p{N}]+(?:[’'\-][\p{L}\p{N}]+)*/gu)||[]).length;
+const clean=(v,n)=>typeof v==="string"?v.slice(0,n):"";
+export const validWords=(a,b)=>Number.isInteger(a)&&Number.isInteger(b)&&a>=25&&a<=b&&b<=MAX_WORDS;
+export function newChapter(id=crypto.randomUUID()){
+ return {id,title:"",outline:"",instructions:"",min:900,max:1400,mode:"preserve",body:"",continuity:"",draft:"",draftNotes:"",imageId:""};
+}
+export function newProject(id=crypto.randomUUID()){
+ return {id,title:"",author:"",genre:"",style:"",outline:"",world:"",characters:"",arc:"",instructions:"",dedication:"",bio:"",chapters:[newChapter()],layout:{paper:"trade",width:6,height:9,top:.7,right:.65,bottom:.7,left:.75,font:"Georgia",size:11,numbers:true,titlePage:true,toc:false,chapterBreaks:true},assets:[],coverId:"",job:null,updated:Date.now()};
+}
+export function measuredLayout(layout={}){
+ const paper=Object.hasOwn(PAPER,layout.paper)?layout.paper:"custom";
+ const clamp=(x,a,b,f)=>Number.isFinite(Number(x))?Math.max(a,Math.min(b,Number(x))):f;
+ const [width,height]=PAPER[paper]??[clamp(layout.width,3,24,6),clamp(layout.height,3,24,9)];
+ let [top,right,bottom,left]=["top","right","bottom","left"].map(k=>clamp(layout[k],.1,4,.7));
+ if(left+right>width-1)left=right=.35;
+ if(top+bottom>height-1)top=bottom=.35;
+ return {paper,width,height,top,right,bottom,left,orientation:width>height?"landscape":"portrait",font:FONTS.includes(layout.font)?layout.font:FONTS[0],size:clamp(layout.size,8,30,11),numbers:layout.numbers!==false,titlePage:layout.titlePage!==false,toc:layout.toc===true,chapterBreaks:layout.chapterBreaks!==false,header:"",footer:"",numberStart:1,numberPosition:"footer"};
+}
+export function chapterTitle(chapter,index){return chapter.title.trim()||"Chapter "+(1+index);}
+export function planChapter(project,chapter,{regenerate=false}={}){
+ const {min,max}=chapter;
+ if(!validWords(min,max))throw Error("Word limits must be whole numbers from 25 to 12,000, with minimum no greater than maximum.");
+ const prefix=chapter.mode==="preserve"?chapter.body:"", words=wordCount(prefix);
+ if(words>max)throw Error("The existing draft already exceeds the maximum. Raise the limit, shorten it, or choose Rewrite.");
+ if(!regenerate&&wordCount(chapter.body)>=min)return null;
+ if(words>=max)throw Error("The existing draft already reaches the maximum. Raise the limit or choose Rewrite.");
+ const target=Math.max(words+1,Math.round((min+max)/2));
+ return {chapterId:chapter.id,prefix,mode:chapter.mode,source:chapter.body,min,max,target:Math.min(target,max),parts:[],notes:[],complete:false};
+}
+export function currentDraft(task){return [task.prefix,...task.parts].filter(Boolean).join("\n\n");}
+export function remainingSections(task){
+ const left=task.target-wordCount(currentDraft(task));
+ return Math.max(1,Math.ceil(left/SECTION_WORDS));
+}
+export function buildChapterRequest(project,task){
+ const index=project.chapters.findIndex(c=>c.id===task.chapterId),chapter=project.chapters[index];
+ if(!chapter)throw Error("Chapter was removed.");
+ const draft=currentDraft(task),count=wordCount(draft),left=Math.max(1,task.target-count);
+ const target=Math.min(SECTION_WORDS,left),maximum=Math.min(task.max-count,Math.ceil(target*1.13)+8);
+ if(maximum<1)throw Error("The chapter has reached its maximum word count.");
+ const minimum=Math.min(maximum,left<=SECTION_WORDS?Math.max(1,task.min-count,Math.floor(target*.85)):Math.floor(target*.9));
+ const final=left<=SECTION_WORDS;
+ const prior=project.chapters.slice(0,index),previous=prior.at(-1);
+ const recent=prior.map((c,i)=>c.continuity.trim()?chapterTitle(c,i)+": "+c.continuity.trim():"").filter(Boolean).join("\n").slice(-3400);
+ // One bounded section per call, even when a 100-chapter book is queued.
+ const context=[
+  ["Book",clean(project.title,120)],["Genre",clean(project.genre,180)],["Style",clean(project.style,900)],
+  ["Story outline",clean(project.outline,1800)],["World / scenery",clean(project.world,1300)],
+  ["Characters, personalities and relationships",clean(project.characters,2000)],["Character arcs",clean(project.arc,1400)],
+  ["Standing author instructions",clean(project.instructions,1100)],["Chapter outline",clean(chapter.outline,2000)],
+  ["Chapter instructions",clean(chapter.instructions,1100)],["Continuity from earlier chapters",recent],
+  ["Previous chapter ending",clean(previous?.body?.slice(-950),950)],
+  ["Continuity from sections already written",task.notes.join("\n").slice(-600)],
+  ["Current chapter ending; continue without repeating",draft.slice(-2100)],
+  [task.mode==="expand"?"Author's draft to expand and retain key scenes from":"Prior draft for reference (rewrite instead of quoting)",!task.parts.length&&task.mode!=="preserve"?clean(task.source,3200):""]
+ ].filter(([,v])=>v).map(([k,v])=>k+":\n"+v).join("\n\n");
+ const prompt="Write new prose for "+chapterTitle(chapter,index)+". The existing accepted prose is immutable. Return only new prose; do not repeat the heading, instructions or earlier paragraphs. "+(final?"Bring this chapter to its intended ending.":"This is an interior section of the chapter; continue naturally and do not conclude the chapter yet.")+" Write "+minimum+" to "+maximum+" words; aim for "+target+". Retain established facts, voice, timeline and character arcs. Finish with a separate line ===CONTINUITY=== and a concise factual continuity ledger (key events, changed relationships, timeline, unresolved threads; up to 120 words). No other metadata.\n\n"+context;
+ const encoded=new TextEncoder().encode(prompt);
+ const bounded=encoded.length>32000?new TextDecoder().decode(encoded.subarray(0,31995)).replace(/�$/,""):prompt;
+ return {prompt:bounded,maxOutputTokens:Math.min(MAX_OUTPUT_TOKENS,Math.max(350,Math.ceil(target*2.5)+400))};
+}
+export function readGeneration(result){
+ const text=String(result??"").trim();
+ const separator=/^\s*={2,}\s*CONTINUITY\s*={2,}\s*$/im.exec(text);
+ const body=(separator?text.slice(0,separator.index):text).trim(),notes=separator?text.slice(separator.index+separator[0].length).trim().slice(0,1400):"";
+ if(!body)throw Error("The provider returned no manuscript text.");
+ return {body,notes,words:wordCount(body)};
+}
+export function validDraft(task){
+ const words=wordCount(currentDraft(task));return words>=task.min&&words<=task.max;
+}
+export const scopedKey=(scope,id)=>[scope,id];
+export const projectScope=(firebaseProject,uid)=>JSON.stringify([firebaseProject,uid]);
+export function artTier(quality){if(quality==="low")return "flowey";if(["medium","high"].includes(quality))return "aqualily";throw Error("Invalid image quality.");}
+
+const escape=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+export function manuscriptModel(project,images=new Map()){
+ const layout=measuredLayout(project.layout),font="font-family:"+layout.font+";font-size:"+layout.size+"pt";
+ const paragraphs=text=>String(text||"").trim().split(/\n\s*\n/).filter(Boolean).map(p=>'<p style="'+font+'">'+escape(p).replace(/\r?\n/g,"<br>")+"</p>").join("");
+ const heading=(s,index)=>'<h1'+(index===undefined?"":' id="doc-heading-chapter-'+(index+1)+'"')+' style="font-family:'+layout.font+'">'+escape(s)+"</h1>";
+ const artwork=(id,alt,maxHeight)=>{const entry=images.get(id);if(!entry||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(entry.src))return "";
+  const width=Math.min(layout.width-layout.left-layout.right,Math.max(1,maxHeight)*(entry.ratio||1));
+  return '<p style="text-align:center"><img src="'+entry.src+'" alt="'+escape(alt)+'" style="width:'+width.toFixed(2)+'in"></p>';};
+ const pages=[];
+ const push=html=>{if(html)pages.push({html,ink:[]});};
+ push(artwork(project.coverId,"Book cover",layout.height-layout.top-layout.bottom-.35));
+ if(layout.titlePage)push('<h1 style="text-align:center;font-family:'+layout.font+';margin-top:.8in">'+escape(project.title||"Untitled novel")+'</h1><p style="text-align:center;'+font+'">'+escape(project.author)+"</p>");
+ if(project.dedication.trim())push(heading("Dedication")+paragraphs(project.dedication));
+ if(layout.toc)push(heading("Contents")+'<div class="doc-toc">'+project.chapters.map((c,i)=>'<p style="'+font+'"><a href="#doc-heading-chapter-'+(i+1)+'">'+escape(chapterTitle(c,i))+"</a></p>").join("")+"</div>");
+ const chapters=project.chapters.map((c,i)=>heading(chapterTitle(c,i),i)+artwork(c.imageId,"Illustration for "+chapterTitle(c,i),Math.min(3,(layout.height-layout.top-layout.bottom)/2))+paragraphs(c.body));
+ if(layout.chapterBreaks)chapters.forEach(push);else push(chapters.join(""));
+ if(project.bio.trim())push(heading("About the author")+paragraphs(project.bio));
+ if(!pages.length)push("<p><br></p>");
+ return {format:"PrincessTG Docs",version:1,id:project.id,title:project.title.trim()||"Untitled novel",layout,pages,updated:project.updated,localOnly:true,flowOnOpen:true};
+}

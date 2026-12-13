@@ -1,37 +1,110 @@
 import {verifyFirebaseIdentity,accessToken} from "../cd-store/rewards.js";
 import {activeTier,TIERS,meetsTier} from "../../script/membership-tiers.mjs";
-export const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
+import {scheduledMembership,scheduledCreditPeriod,DAY} from "../../script/membership-schedule.mjs";
+
+export const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
+export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export async function creativeIdentity(req,env){
- const token=req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];if(!token)fail("Sign in required",401);
+ const token=req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+ if(!token)fail("Sign in required",401);
  const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,token,true);
  const access=await accessToken(env,env.FIREBASE_PROJECT);
  const root="https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents/";
- const read=async path=>{const r=await fetch(root+path,{headers:{Authorization:"Bearer "+access}});if(r.status===404)return null;if(!r.ok)fail("Membership verification unavailable",503);return (await r.json()).fields};
- const [a,m,o]=await Promise.all([read("users/"+encodeURIComponent(uid)),read("memberships/"+encodeURIComponent(uid)),read("staffMembershipOverrides/"+encodeURIComponent(uid))]);
+ const read=async path=>{
+  const r=await fetch(root+path,{headers:{Authorization:"Bearer "+access}});
+  if(r.status===404)return null;
+  if(!r.ok)fail("Membership verification unavailable",503);
+  return (await r.json()).fields;
+ };
+ const id=encodeURIComponent(uid),[a,m,o]=await Promise.all([read("users/"+id),read("memberships/"+id),read("staffMembershipOverrides/"+id)]);
  if(!a||(a.status?.stringValue||"active")!=="active"||a.role?.stringValue==="banned")fail("Active account required",403);
- const staff=["admin","owner"].includes(a.role?.stringValue),tier=activeTier({staff,override:o?.mode?.stringValue,expiresAt:m?.expiresAt?.timestampValue,tier:m?.tier?.stringValue});
- let grants=[];try{grants=JSON.parse(m?.creditGrants?.stringValue||"[]")}catch{};
- return {uid,staff,tier,grants,grantStart:Date.parse(m?.creditStart?.timestampValue||""),grantId:m?.creditGrantId?.stringValue||"",periods:Number(m?.creditPeriods?.integerValue||0)};
+ const staff=["admin","owner"].includes(a.role?.stringValue);
+ const account={
+  uid,staff,tier:m?.tier?.stringValue,expiresAt:m?.expiresAt?.timestampValue,
+  creditGrants:m?.creditGrants?.stringValue,legacyUntil:m?.legacyUntil?.timestampValue,
+  grantStart:Date.parse(m?.creditStart?.timestampValue||""),grantId:m?.creditGrantId?.stringValue||"",periods:Number(m?.creditPeriods?.integerValue||0)
+ };
+ return {...account,tier:staff?activeTier({staff,override:o?.mode?.stringValue}):scheduledMembership(account).tier};
 }
+
 export function requireTier(account,tier){if(!meetsTier(account.tier,tier))fail("Requires "+TIERS[tier].name+" membership",403);}
+export const creditPeriod=scheduledCreditPeriod;
+
+const ledgerReady=new WeakMap();
 export async function initLedger(db){
- await db.prepare("CREATE TABLE IF NOT EXISTS creative_usage (id TEXT PRIMARY KEY, uid TEXT NOT NULL, period TEXT NOT NULL, units INTEGER NOT NULL CHECK(units>=0), state TEXT NOT NULL, created INTEGER NOT NULL)").run();
- await db.prepare("CREATE INDEX IF NOT EXISTS creative_usage_period ON creative_usage(uid,period)").run();
+ if(!db)fail("Creative ledger unavailable",503);
+ if(!ledgerReady.has(db)){
+  const tables=(async()=>{
+   await db.prepare("CREATE TABLE IF NOT EXISTS creative_usage (id TEXT PRIMARY KEY, uid TEXT NOT NULL, period TEXT NOT NULL, units INTEGER NOT NULL CHECK(units>=0), state TEXT NOT NULL, created INTEGER NOT NULL)").run();
+   await db.prepare("CREATE INDEX IF NOT EXISTS creative_usage_period ON creative_usage(uid,period)").run();
+   await db.prepare("CREATE INDEX IF NOT EXISTS creative_usage_created ON creative_usage(created)").run();
+   await db.prepare(`CREATE TABLE IF NOT EXISTS creative_requests (
+    uid TEXT NOT NULL, request_id TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL,
+    reserved INTEGER NOT NULL CHECK(reserved>0), units INTEGER NOT NULL CHECK(units>=0 AND units<=reserved),
+    provider_units INTEGER NOT NULL DEFAULT 0 CHECK(provider_units>=0),
+    state TEXT NOT NULL CHECK(state IN ('reserved','settled','released','needs_review')),
+    created INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(uid,request_id))`).run();
+   await db.prepare("CREATE INDEX IF NOT EXISTS creative_requests_period ON creative_requests(uid,period)").run();
+   await db.prepare("CREATE INDEX IF NOT EXISTS creative_requests_date ON creative_requests(created)").run();
+   await db.prepare("CREATE INDEX IF NOT EXISTS creative_requests_history ON creative_requests(uid,created)").run();
+  })().catch(err=>{ledgerReady.delete(db);throw err;});
+  ledgerReady.set(db,tables);
+ }
+ await ledgerReady.get(db);
 }
-export function creditPeriod(a,now=Date.now()){
- if(a.staff){return {key:"staff:"+new Date(now).toISOString().slice(0,7),budget:TIERS[a.tier].credits}}
- const grant=Array.isArray(a.grants)&&a.grants.find(g=>g.start<=now&&now<g.end&&Number.isSafeInteger(g.periods)&&g.periods>0&&g.periods<=12&&TIERS[g.tier]);
- if(grant){const index=Math.min(grant.periods-1,Math.floor((now-grant.start)/(30*86400000)));return {key:grant.id+":"+index,budget:TIERS[grant.tier].credits};}
- if(!a.grantId||!Number.isFinite(a.grantStart)||!Number.isSafeInteger(a.periods)||a.periods<1||a.periods>12)return {key:"legacy",budget:0};
- const elapsed=now-a.grantStart,index=Math.floor(elapsed/(30*86400000));
- if(elapsed<0||index>=a.periods)return {key:"expired",budget:0};
- return {key:a.grantId+":"+index,budget:TIERS[a.tier].credits};
+
+const byPeriod=`(SELECT COALESCE(SUM(units),0) FROM creative_requests WHERE uid=? AND period=?)
+ +(SELECT COALESCE(SUM(units),0) FROM creative_usage WHERE uid=? AND period=?)`;
+const since=`(SELECT COALESCE(SUM(MAX(units,provider_units)),0) FROM creative_requests WHERE created>=?)
+ +(SELECT COALESCE(SUM(units),0) FROM creative_usage WHERE created>=?)`;
+
+export async function balance(db,a,now=Date.now()){
+ await initLedger(db);
+ const p=creditPeriod(a,now),r=await db.prepare("SELECT "+byPeriod+" AS used").bind(a.uid,p.key,a.uid,p.key).first();
+ return {tier:a.tier,budget:p.budget,remaining:Math.max(0,p.budget-Number(r?.used||0)),refreshAt:p.refreshAt??null};
 }
-export async function balance(db,a){await initLedger(db);const p=creditPeriod(a),r=await db.prepare("SELECT COALESCE(SUM(units),0) AS used FROM creative_usage WHERE uid=? AND period=?").bind(a.uid,p.key).first();return {tier:a.tier,budget:p.budget,remaining:Math.max(0,p.budget-Number(r?.used||0))}}
-export async function reserve(db,a,units){
- if(!Number.isSafeInteger(units)||units<1)fail("Invalid credit reservation");
- await initLedger(db);const p=creditPeriod(a),id=crypto.randomUUID();
- const r=await db.prepare("INSERT INTO creative_usage SELECT ?,?,?,?,?,? WHERE (SELECT COALESCE(SUM(units),0) FROM creative_usage WHERE uid=? AND period=?)+?<=?").bind(id,a.uid,p.key,units,"reserved",Date.now(),a.uid,p.key,units,p.budget).run();
- if(r.meta.changes!==1)fail("Not enough Creative Credits",402);return {id,units};
+
+export function spendingCaps(env){
+ const daily=Number(env.CREATIVE_GLOBAL_DAILY_CREDITS),monthly=Number(env.CREATIVE_GLOBAL_MONTHLY_CREDITS);
+ if(!Number.isSafeInteger(daily)||!Number.isSafeInteger(monthly)||daily<=0||monthly<daily)fail("Creative spending limits are not configured",503);
+ return {daily,monthly};
 }
-export async function settle(db,r,units){if(!Number.isSafeInteger(units)||units<0||units>r.units)fail("Usage exceeded reservation",502);await db.prepare("UPDATE creative_usage SET units=?,state='settled' WHERE id=? AND state='reserved'").bind(units,r.id).run();}
+
+export async function reserve(db,a,{units,requestId,kind,caps},now=Date.now()){
+ if(!UUID.test(requestId||"")||!Number.isSafeInteger(units)||units<1||!["image","text"].includes(kind))fail("Invalid Creative Credit request");
+ requestId=requestId.toLowerCase();
+ await initLedger(db);
+ const p=creditPeriod(a,now),day=now-DAY,d=new Date(now),month=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);
+ // A single SQLite write checks and debits all three budgets. There is no
+ // read/check/write gap between concurrent requests or different users.
+ const sql=`INSERT INTO creative_requests (uid,request_id,period,kind,reserved,units,state,created,updated)
+   SELECT ?,?,?,?,?,?,'reserved',?,? WHERE (${byPeriod})+?<=? AND (${since})+?<=? AND (${since})+?<=?
+   ON CONFLICT(uid,request_id) DO NOTHING`;
+ const result=await db.prepare(sql).bind(a.uid,requestId,p.key,kind,units,units,now,now,
+  a.uid,p.key,a.uid,p.key,units,p.budget,day,day,units,caps.daily,month,month,units,caps.monthly).run();
+ if(result.meta.changes===1)return {uid:a.uid,id:requestId,units};
+ const prior=await db.prepare("SELECT state FROM creative_requests WHERE uid=? AND request_id=?").bind(a.uid,requestId).first();
+ if(prior)fail("This request was already submitted. Check your Creative Credit history.",409);
+ const remaining=(await balance(db,a,now)).remaining;
+ if(remaining<units)fail("Not enough Creative Credits",402);
+ fail("The shared Creative Credit spending cap was reached. Try later.",429);
+}
+
+export async function settle(db,r,units,state="settled",providerUnits=units){
+ if(!Number.isSafeInteger(units)||units<0||units>r.units||!Number.isSafeInteger(providerUnits)||providerUnits<0||!["settled","released","needs_review"].includes(state))fail("Usage could not be verified",502);
+ await db.prepare("UPDATE creative_requests SET units=?,provider_units=?,state=?,updated=? WHERE uid=? AND request_id=? AND state='reserved'")
+  .bind(units,providerUnits,state,Date.now(),r.uid,r.id).run();
+}
+export async function history(db,a,{before=Number.MAX_SAFE_INTEGER,beforeId="",limit=40}={}){
+ await initLedger(db);
+ const result=await db.prepare(`SELECT id,kind,units,estimatedCredits,created,state FROM (
+  SELECT request_id AS id,kind,units,reserved AS estimatedCredits,created,state FROM creative_requests
+   WHERE uid=? AND (created<? OR (created=? AND request_id<?))
+  UNION ALL
+  SELECT id,'image' AS kind,units,units AS estimatedCredits,created,state FROM creative_usage
+   WHERE uid=? AND (created<? OR (created=? AND id<?))
+ ) ORDER BY created DESC,id DESC LIMIT ?`).bind(a.uid,before,before,beforeId,a.uid,before,before,beforeId,limit+1).all();
+ const transactions=(result.results??[]).slice(0,limit),last=transactions.at(-1);
+ return {transactions,next:result.results?.length>limit?{before:last.created,id:last.id}:null};
+}

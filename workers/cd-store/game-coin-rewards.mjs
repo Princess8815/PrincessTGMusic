@@ -1,13 +1,19 @@
 import {TIERS} from "../../script/membership-tiers.mjs";
+import {scheduledMembership} from "../../script/membership-schedule.mjs";
 // Only trusted server-side documents determine game reward membership.
 // Browser previews use their matching staff self-test override. Regular accounts
 // always use the real purchased membership; a preview flag cannot grant Paid.
 export function rewardMultiplier(account,membership,override,now=Date.now()){
  const role=account?.fields?.role?.stringValue,status=account?.fields?.status?.stringValue??"active";
  if(!account||status!=="active"||role==="banned")return 1;
- if(["admin","owner"].includes(role))return override?.fields?.mode?.stringValue==="free"?1:2;
- const expiry=Date.parse(membership?.fields?.expiresAt?.timestampValue||"");
- return Number.isFinite(expiry)&&expiry>now?(TIERS[membership?.fields?.tier?.stringValue]?.multiplier||2):1;
+ if(["admin","owner"].includes(role)){
+  const mode=override?.fields?.mode?.stringValue;
+  return mode==="free"?1:TIERS[mode]?.multiplier??2;
+ }
+ const fields=membership?.fields;
+ const tier=scheduledMembership({expiresAt:fields?.expiresAt?.timestampValue,tier:fields?.tier?.stringValue,
+  creditGrants:fields?.creditGrants?.stringValue,legacyUntil:fields?.legacyUntil?.timestampValue},now).tier;
+ return TIERS[tier].multiplier;
 }
 export function multiplyGameCoins(coins,multiplier){
  if(!Number.isSafeInteger(coins)||![1,2,2.5,5].includes(multiplier))throw Error("Invalid game reward.");

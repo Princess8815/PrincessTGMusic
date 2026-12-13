@@ -1,11 +1,12 @@
 import {auth} from "./firebase.js";
+import {tierLabel} from "./membership-presentation.mjs";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {digitalCatalogRequest,digitalRequest,digitalMode,digitalAvailable,money,packBenefit} from "./digital-packs-api.js";
 const $=id=>document.getElementById(id),status=t=>$("digital-status").textContent=t;
 const pendingKey=uid=>digitalMode()==="live"?"ptg-digital-checkout-v1:"+uid:"ptg-digital-checkout-test-v1:"+uid;
 const kind=document.querySelector("[data-digital-kind]").dataset.digitalKind,perPage=12;let packs=[],busy=false,pending=null,page=0,catalogLoaded=false,catalogError=false;
 const sandbox=()=>digitalMode()==="test";
-async function testBalance(){const el=$("digital-test-balance"),uid=auth.currentUser?.uid;el.hidden=!sandbox()||!auth.currentUser?.emailVerified||!digitalAvailable();if(el.hidden)return;try{const d=await digitalRequest("testBalance");if(auth.currentUser?.uid!==uid)return;el.textContent="TEST ONLY · "+(d.expiresAt&&Date.parse(d.expiresAt)>Date.now()?"Paid until "+new Date(d.expiresAt).toLocaleString():"Free")+" · "+d.balance.toLocaleString()+" test Star Coins";}catch(e){el.textContent="Sandbox balance unavailable: "+e.message;}}
+async function testBalance(){const el=$("digital-test-balance"),uid=auth.currentUser?.uid;el.hidden=!sandbox()||!auth.currentUser?.emailVerified||!digitalAvailable();if(el.hidden)return;try{const d=await digitalRequest("testBalance");if(auth.currentUser?.uid!==uid)return;el.textContent="TEST ONLY · "+(d.expiresAt&&Date.parse(d.expiresAt)>Date.now()?tierLabel(d.tier||"flowey")+" until "+new Date(d.expiresAt).toLocaleString():"Bubbles")+" · "+d.balance.toLocaleString()+" test Star Coins";}catch(e){el.textContent="Sandbox balance unavailable: "+e.message;}}
 function remember(p){pending=p;try{if(p)localStorage.setItem(pendingKey(auth.currentUser.uid),JSON.stringify(p));else if(auth.currentUser)localStorage.removeItem(pendingKey(auth.currentUser.uid));}catch{}}
 function restore(uid){try{return JSON.parse(localStorage.getItem(pendingKey(uid))||"null");}catch{return null;}}
 function cleanReturn(){const u=new URL(location.href);for(const k of ["digitalReturn","digitalCancel","session_id"])u.searchParams.delete(k);history.replaceState(null,"",u);}
@@ -13,8 +14,8 @@ function info(p){$("digital-info-title").textContent=p.name;$("digital-info-desc
 function render(){
  {const target=$("digital-"+kind);target.replaceChildren();const list=packs.filter(p=>p.kind===kind).sort((a,b)=>(a.days??a.coins)-(b.days??b.coins)||a.name.localeCompare(b.name));const totalPages=Math.max(1,Math.ceil(list.length/perPage));page=Math.max(0,Math.min(page,totalPages-1));const nav=$("digital-pages");nav.hidden=totalPages<=1;nav.querySelector("[data-page-prev]").disabled=page===0;nav.querySelector("[data-page-next]").disabled=page>=totalPages-1;nav.querySelector("[data-page-label]").textContent="Page "+(page+1)+" of "+totalPages+" · "+list.length+" packs";
   if(!list.length){const note=document.createElement("p");note.className="dp-muted";note.textContent=catalogError?"Could not load the existing catalog. Use Refresh packs to retry.":!catalogLoaded?"Loading existing packs…":"No active packs in this category.";target.append(note);}
-  for(const p of list.slice(page*perPage,(page+1)*perPage)){const card=document.createElement("article");card.className="dp-card";const icon=document.createElement("span");icon.className="dp-pack-icon";icon.textContent=p.kind==="membership"?"✦":"★";
-   const heading=document.createElement("h3");heading.textContent=p.name;heading.title=p.name;const benefit=document.createElement("p");benefit.textContent=packBenefit(p);
+  for(const p of list.slice(page*perPage,(page+1)*perPage)){const card=document.createElement("article");card.className="dp-card";card.id="pack-"+p.id;const icon=document.createElement("span");icon.className="dp-pack-icon";icon.textContent=p.kind==="membership"?"✦":"★";
+   const heading=document.createElement("h3");heading.tabIndex=-1;heading.textContent=p.name;heading.title=p.name;const benefit=document.createElement("p");benefit.textContent=packBenefit(p);
    const price=document.createElement("strong");price.className="dp-price";price.textContent=money(p.priceCents);
    const actions=document.createElement("div");actions.className="dp-actions";const buy=document.createElement("button"),details=document.createElement("button");buy.type=details.type="button";buy.textContent="Buy";details.textContent="Info";details.className="dp-secondary";details.setAttribute("aria-label","Info about "+p.name);buy.disabled=busy||!!pending;buy.onclick=()=>purchase(p);details.onclick=()=>info(p);actions.append(buy,details);card.append(icon,heading,benefit,price,actions);target.append(card);}
  }
@@ -45,5 +46,22 @@ onAuthStateChanged(auth,user=>{
  else if(!user&&(returned||canceled))status("Sign in to the account that started this purchase to check its status.");
  render();void testBalance();
 });
-async function load(){try{const data=await digitalCatalogRequest();packs=data.packs;catalogLoaded=true;catalogError=false;page=0;status(sandbox()?"LIVE catalog · Stripe sandbox checkout only. Test credits are separate from your real account.":"One-time purchases. No automatic renewals or shipping.");render();}catch(e){packs=[];catalogLoaded=false;catalogError=true;status("Live catalog unavailable: "+e.message);render();}}
+function broadcastCatalog(){
+ const host=$("tier-comparison");if(!host)return;host.catalog=packs;document.dispatchEvent(new CustomEvent("ptg:membership-catalog",{detail:{packs}}));
+}
+function showMembershipPack(id,interactive=false){
+ if(kind!=="membership"||!id)return false;
+ const list=packs.filter(p=>p.kind===kind).sort((a,b)=>a.days-b.days||a.name.localeCompare(b.name)),index=list.findIndex(p=>p.id===id);
+ if(index<0)return false;
+ page=Math.floor(index/perPage);render();
+ const card=$("pack-"+id);
+ if(interactive){
+  history.pushState(null,"","#pack-"+id);
+  card?.querySelector("h3")?.focus({preventScroll:true});
+ }
+ card?.scrollIntoView({block:"start"});
+ return true;
+}
+document.addEventListener("ptg:membership-pack",event=>{if(showMembershipPack(event.detail?.id,true))event.preventDefault();});
+async function load(){try{const data=await digitalCatalogRequest();packs=data.packs;catalogLoaded=true;catalogError=false;page=0;broadcastCatalog();status(sandbox()?"Sandbox catalog · no real charges. Test credits are separate from your real account.":"One-time purchases. No automatic renewals or shipping.");if(!showMembershipPack(location.hash.match(/^#pack-([a-z0-9-]+)$/)?.[1]))render();}catch(e){packs=[];catalogLoaded=false;catalogError=true;broadcastCatalog();status("Pack catalog unavailable: "+e.message);render();}}
 $("digital-pages").querySelector("[data-page-prev]").onclick=()=>{page--;render();};$("digital-pages").querySelector("[data-page-next]").onclick=()=>{page++;render();};$("digital-refresh").onclick=load;render();void load();

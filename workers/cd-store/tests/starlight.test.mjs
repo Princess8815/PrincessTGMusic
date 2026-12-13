@@ -40,3 +40,32 @@ test("atomic ownership, wallet preconditions, retry after a racing debit",async(
  assert.equal((await purchaseWithStorage(args)).alreadyOwned,true);
  assert.equal(charged,1);assert.equal(attempts,2);
 });
+test("Aqualily items fail closed for free, legacy and future-only access and honor active grants",async()=>{
+ const fs=(values,updateTime="v1")=>({updateTime,fields:Object.fromEntries(Object.entries(values).map(([k,x])=>[k,k==="expiresAt"||k==="legacyUntil"?{timestampValue:new Date(x).toISOString()}:typeof x==="number"?{integerValue:String(x)}:typeof x==="boolean"?{booleanValue:x}:{stringValue:x}]))});
+ const now=Date.now(),d=86400000,grant=(tier,start,end)=>({id:"order",tier,start,end,periods:1});
+ let account=fs({status:"active",role:"user"}),membership=null,override=null,calls=0,owned=null,race=false;
+ const read=async path=>({
+   "users/u":account,"starlightItems/item":fs({...item,aqualilyExclusive:true}),"users/u/wallets/starCoins":fs({balance:100}),
+   "users/u/starlightCollectibles/item":owned,"memberships/u":membership,"staffMembershipOverrides/u":override
+ })[path];
+ const commit=async writes=>{
+  calls++;const expected=account.fields.role.stringValue==="admin"?"staffMembershipOverrides/u":"memberships/u";
+  const condition=writes.find(w=>w.verify?.endsWith("/"+expected))?.currentDocument;
+  assert.deepEqual(condition,(expected.startsWith("staff")?override:membership)?.updateTime?{updateTime:(expected.startsWith("staff")?override:membership).updateTime}:{exists:false});
+  if(race){membership=null;return false;}
+  return true;
+ };
+ const buy=()=>purchaseWithStorage({read,commit,root:"projects/p/databases/(default)/documents",uid:"u",itemId:"item",expectedPrice:25});
+ await assert.rejects(buy,{status:403});
+ membership=fs({expiresAt:now+d});await assert.rejects(buy,{status:403});
+ membership=fs({tier:"marina",expiresAt:now+3*d,creditGrants:JSON.stringify([grant("marina",now+d,now+3*d)]),legacyUntil:now+d});await assert.rejects(buy,{status:403});
+ assert.equal(calls,0);
+ membership=fs({tier:"marina",expiresAt:now+d,creditGrants:JSON.stringify([grant("aqualily",now-d,now+d)])},"vA");
+ assert.equal((await buy()).charged,25);
+ race=true;await assert.rejects(buy,{status:403});assert.equal(calls,2);
+ race=false;account=fs({status:"active",role:"admin"});
+ override=fs({mode:"free"});await assert.rejects(buy,{status:403});
+ override=null;assert.equal((await buy()).charged,25);
+ owned=fs({itemId:"item"});account=fs({status:"active",role:"user"});
+ assert.equal((await buy()).alreadyOwned,true);assert.equal(calls,3);
+});

@@ -1,6 +1,18 @@
 // Native Office Open XML (.docx), not an HTML file renamed .doc.
 // ZIP uses the standard STORE method so no third-party runtime is required.
 const enc=new TextEncoder();
+export const LOCAL_NOVEL_MARKER="customXml/ptg-novel-local-only.xml";
+export function isLocalNovelWord(arrayBuffer){
+ const bytes=new Uint8Array(arrayBuffer),name=enc.encode(LOCAL_NOVEL_MARKER);
+ // ZIP central directory entry names are readable even when their content is compressed.
+ const view=new DataView(arrayBuffer);
+ for(let i=bytes.length-46-name.length;i>=0;i--){
+  if(bytes[i]!==0x50||view.getUint32(i,true)!==0x02014b50||view.getUint16(i+28,true)!==name.length)continue;
+  if(name.every((n,j)=>bytes[i+46+j]===n))return true;
+ }
+ return false;
+}
+const bookmark=s=>/^doc-heading-[a-z0-9-]+$/i.test(s||"")?s.replace(/-/g,"_").slice(0,40):"";
 const xml=s=>String(s??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const W="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -55,7 +67,7 @@ const blockTags=new Set(["P","DIV","H1","H2","H3","H4","H5","H6","BLOCKQUOTE","P
 export async function makeDocx(model){
  const l=model.layout,w=bound(l.width,3,24,8.5),h=bound(l.height,3,24,11),ml=bound(l.left,.1,4,1),mr=bound(l.right,.1,4,1);
  const available=twip(Math.max(.25,w-ml-mr));const files=[],relationships=[],warnings=new Set();
- let rid=0,pictureId=0;
+ let rid=0,pictureId=0,bookmarkId=0;
  const rel=(type,target,external=false)=>{const id="rId"+(++rid);relationships.push('<Relationship Id="'+id+'" Type="'+R+'/'+type+'" Target="'+xml(target)+'"'+(external?' TargetMode="External"':'')+'/>');return id;};
  const relFile=items=>X+'<Relationships xmlns="'+relNS+'">'+items.join("")+'</Relationships>';
  const imgMime={png:"png",jpeg:"jpg",webp:"webp",gif:"gif"};
@@ -71,7 +83,9 @@ export async function makeDocx(model){
    }else bytes=Uint8Array.from(atob(m[2].replace(/\s/g,"")),c=>c.charCodeAt(0));
   }catch{warnings.add(publicError(null,"PTG-305"));return textRun("[Picture]");}
   const num=++pictureId,name="image"+num+"."+ext;files.push(["word/media/"+name,bytes]);const id=rel("image","media/"+name);
-  const width=Math.max(100,Math.min(available,len(el.style.width,available)||image.naturalWidth*15));
+  const maxHeight=twip(Math.max(.25,h-bound(l.top,.1,4,1)-bound(l.bottom,.1,4,1)-.25));
+  const fitsHeight=Math.floor(maxHeight*image.naturalWidth/Math.max(1,image.naturalHeight));
+  const width=Math.max(100,Math.min(available,fitsHeight,len(el.style.width,available)||image.naturalWidth*15));
   const height=Math.max(100,Math.round(width*image.naturalHeight/Math.max(1,image.naturalWidth)));
   const cx=width*635,cy=height*635,alt=xml(el.alt||"Picture");
   return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+num+'" name="Picture '+num+'" descr="'+alt+'"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="'+name+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+id+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
@@ -82,6 +96,8 @@ export async function makeDocx(model){
   const next=format(n,f);let result="";for(const c of n.childNodes)result+=await runs(c,next);
   if(n.tagName==="A"){
    const href=n.getAttribute("href")||"";
+   const anchor=href.startsWith("#")?bookmark(href.slice(1)):"";
+   if(anchor)return '<w:hyperlink w:anchor="'+xml(anchor)+'">'+result+'</w:hyperlink>';
    if(/^(https?:\/\/|mailto:)/i.test(href)&&!/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(href)){const id=rel("hyperlink",href,true);return '<w:hyperlink r:id="'+id+'">'+result+'</w:hyperlink>';}
   }
   return result;
@@ -119,6 +135,8 @@ export async function makeDocx(model){
    if(tag==="HR"){result+='<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:color="777777"/></w:pBdr></w:pPr></w:p>';continue;}
    let r="";for(const child of n.childNodes)r+=await runs(child,f);
    const heading=/^H[1-6]$/.test(tag)?Number(tag[1]):0;
+   const anchor=heading?bookmark(n.id):"";
+   if(anchor){const id=++bookmarkId;r='<w:bookmarkStart w:id="'+id+'" w:name="'+xml(anchor)+'"/>'+r+'<w:bookmarkEnd w:id="'+id+'"/>';}
    result+=para(r,n,heading);
   }
   flush();return result;
@@ -137,6 +155,10 @@ export async function makeDocx(model){
  if(l.footer||l.numbers){const id=rel("footer","footer1.xml");refs+='<w:footerReference w:type="default" r:id="'+id+'"/>';files.push(["word/footer1.xml",X+'<w:ftr xmlns:w="'+W+'"><w:p><w:pPr><w:jc w:val="center"/></w:pPr>'+textRun(l.footer||"",{size:18})+(l.numbers?textRun(l.footer?" · ":"",{size:18})+'<w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple>':"")+'</w:p></w:ftr>']);}
  const sect='<w:sectPr>'+refs+'<w:pgSz w:w="'+twip(w)+'" w:h="'+twip(h)+'"'+(w>h?' w:orient="landscape"':"")+'/><w:pgMar w:top="'+twip(bound(l.top,.1,4,1))+'" w:right="'+twip(mr)+'" w:bottom="'+twip(bound(l.bottom,.1,4,1))+'" w:left="'+twip(ml)+'" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>';
  files.push(["word/document.xml",X+'<w:document xmlns:w="'+W+'" xmlns:r="'+R+'" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'+body+sect+'</w:body></w:document>']);
+ if(model.localOnly){
+  rel("customXml","../"+LOCAL_NOVEL_MARKER);
+  files.push([LOCAL_NOVEL_MARKER,X+'<ptg-local-novel xmlns="urn:princesstg:novel" version="1"/>']);
+ }
  files.push(["word/_rels/document.xml.rels",relFile(relationships)],["_rels/.rels",relFile(['<Relationship Id="rId1" Type="'+R+'/officeDocument" Target="word/document.xml"/>'])]);
  const ct='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'+(l.header?'<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>':"")+(l.footer||l.numbers?'<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>':"")+'</Types>';
  files.push(["[Content_Types].xml",X+ct]);return {blob:zipStore(files),warnings:[...warnings]};

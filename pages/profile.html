@@ -15,6 +15,7 @@
   <script type="module" src="../script/profile-promotions.js"></script>
   <script type="module" src="../script/profile.js"></script>
   <script type="module" src="../script/profile-membership.js"></script>
+  <script type="module" src="../script/profile-creative-credits.js"></script>
 <link rel="stylesheet" href="../styles/digital-packs.css">
   <script type="module" src="../script/star-coins.js"></script>
   <script type="module" src="../script/profile-health.js"></script>
@@ -90,7 +91,15 @@
           <span id="profile-joined"></span>
         </p>
 
-        <section class="profile-field dp-membership"><strong>Membership:</strong> <span id="profile-membership-status" class="dp-membership-badge">Checking…</span><p id="profile-membership-remaining"></p><p id="profile-membership-end"></p><p id="profile-membership-override" hidden></p><a href="membership-store.html">Buy or extend membership</a><p id="profile-test-membership" hidden></p></section>
+        <section class="profile-field dp-membership"><strong>Membership:</strong> <span id="profile-membership-status" class="dp-membership-badge">Checking…</span><p id="profile-membership-perks"></p><p id="profile-membership-remaining"></p><p id="profile-membership-end"></p><p id="profile-membership-override" hidden></p><a href="membership-store.html">Buy or extend membership</a><p id="profile-test-membership" hidden></p></section>
+        <details class="profile-field dp-membership" id="profile-creative-credits" hidden>
+          <summary>Creative Credits balance and history</summary>
+          <p id="profile-creative-balance"></p>
+          <p id="profile-creative-status" role="status"></p>
+          <ul id="profile-creative-history"></ul>
+          <button type="button" id="profile-creative-refresh">Refresh</button>
+          <button type="button" id="profile-creative-older" hidden>Older transactions</button>
+        </details>
         <section data-star-wallet hidden aria-label="Star Coins" class="profile-field">
           <strong><span data-star-balance>…</span> Star Coins</strong>
           <p class="muted">Saved for future use. <a href="research-surveys.html">Research &amp; Surveys</a></p>

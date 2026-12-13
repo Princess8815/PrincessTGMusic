@@ -12,7 +12,8 @@ export function initTestBanner(){
  const title=document.createElement("strong");title.textContent="AD HERE";const note=document.createElement("small");note.textContent="Test banner · no real ads";banner.append(title,note);placeTestBanner(main,banner,placement);
  let state=null,config=null;
  function render(){
-  const status=state?.ready?selfMembership(state).status:null;
+  const membership=state?.ready?selfMembership(state):null,status=membership?.status??null;
+  banner.dataset.tier=membership?.tier??"";
   const dialog=hasVisibleDialog(document);
   const transaction=placement==="shop"&&(
    ["checkout-panel","payment-panel","receipt-panel","digital-recovery"].some(id=>renderedElement(document.getElementById(id)))||

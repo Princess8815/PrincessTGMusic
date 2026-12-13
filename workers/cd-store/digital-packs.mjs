@@ -1,6 +1,7 @@
-import {tierRank} from "../../script/membership-tiers.mjs";
+import {scheduledMembership} from "../../script/membership-schedule.mjs";
+import {tierProducts,grantPurchase,revokePurchase,fieldsToState} from "./membership-fulfillment.mjs";
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
-import {validatePack,validateCatalog,memberStatus,extendMembership,receiptMatches} from "../../script/digital-packs-core.mjs";
+import {validatePack,validateCatalog,receiptMatches} from "../../script/digital-packs-core.mjs";
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sessionOK=(id,mode="live")=>typeof id==="string"&&new RegExp("^cs_"+mode+"_[A-Za-z0-9_]+$").test(id);
@@ -15,10 +16,11 @@ const orderPath=(id,mode)=> (mode==="test"?"digitalTestOrders/":"digitalOrders/"
 const configured=env=>["test","live"].includes(env.STORE_MODE)&&(env.STORE_MODE==="test"||env.LIVE_READY==="yes")&&env.REWARD_FIREBASE_PROJECT===env.FIREBASE_PROJECT&&!!env.FIREBASE_PROJECT&&env.STRIPE_SECRET_KEY?.startsWith("sk_"+env.STORE_MODE+"_");
 async function storage(env){
  if(!configured(env))fail("Digital store is not configured for this environment.",503);
+ if(env.MEMBERSHIP_TIER_CHECKOUT==="yes"&&!/^txcd_\d{8}$/.test(env.MEMBERSHIP_TIER_TAX_CODE||""))fail("Membership tier checkout is not configured for this environment.",503);
  const token=await accessToken(env,env.FIREBASE_PROJECT),root="projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents",url="https://firestore.googleapis.com/v1/"+root,headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
  const read=async path=>{const r=await fetch(url+"/"+path.split("/").map(encodeURIComponent).join("/"),{headers});if(r.status===404)return null;if(!r.ok)fail("Digital store storage unavailable.",503);return r.json();};
  const commit=async writes=>{const r=await fetch(url+":commit",{method:"POST",headers,body:JSON.stringify({writes})});if(r.ok)return true;const e=await r.json().catch(()=>({}));if([409,412].includes(r.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(e.error?.status))return false;fail("Digital store save not confirmed.",503);};
- return {root,read,commit,mode:env.STORE_MODE};
+ return {root,read,commit,mode:env.STORE_MODE,taxCode:env.MEMBERSHIP_TIER_CHECKOUT==="yes"?env.MEMBERSHIP_TIER_TAX_CODE:null};
 }
 // Test entries override matching live IDs without hiding later live additions.
 const mergedCatalog=(live,test)=>[...new Map([...validateCatalog(live??[]),...validateCatalog(test??[])].map(p=>[p.id,p])).values()];
@@ -46,14 +48,23 @@ export async function digitalAdminAction({read,commit,root,uid,input,mode="live"
  }
  fail("Catalog changed. Reload and retry.",409);
 }
-export async function digitalStart({read,commit,root,uid,input,stripe,origin,clock=Date.now,mode="live"}){
+function purchasable(packs,taxCode){
+ const defaults=tierProducts(taxCode);
+ if(!defaults.length)return packs;
+ // The configured public tier products replace legacy membership SKUs for new
+ // orders. The existing admin catalog can override copy/activation of a SKU.
+ return [...new Map([...defaults,...packs.filter(p=>p.kind!=="membership"||p.tier)].map(p=>[p.id,p])).values()];
+}
+export async function digitalStart({read,commit,root,uid,input,stripe,origin,clock=Date.now,mode="live",taxCode=null}){
  if(!UUID.test(input.id||""))fail("Invalid checkout reference.");
  const user="users/"+uid,account=await read(user);if(!active(account))fail("Active verified account required.",403);
  const path=orderPath(input.id,mode);let doc=await read(path),order=unpack(doc);
  if(!order){
-  const configPath=catalogPath("live"),config=await read(configPath);let pack=validateCatalog(unpack(config)||[]).find(p=>p.id===input.packId);const guards=[{verify:root+"/"+configPath,currentDocument:pre(config)}];if(pack&&!pack.active)pack=null;
+  const livePath=catalogPath("live"),testPath=catalogPath("test"),live=await read(livePath),sandbox=mode==="test"?await read(testPath):null;
+  const available=mode==="test"?mergedCatalog(unpack(live),unpack(sandbox)):validateCatalog(unpack(live)||[]);
+  const pack=purchasable(available,taxCode).find(p=>p.id===input.packId&&p.active);
+  const guards=[{verify:root+"/"+livePath,currentDocument:pre(live)},...(mode==="test"?[{verify:root+"/"+testPath,currentDocument:pre(sandbox)}]:[])];
   if(!pack)fail("Pack no longer available.",404);
-  if(pack.tier){const m=await read((mode==="test"?"digitalTestMemberships/":"memberships/")+uid);if(Date.parse(m?.fields?.expiresAt?.timestampValue||"")>clock()&&tierRank(pack.tier)<tierRank(m?.fields?.tier?.stringValue||"flowey"))fail("Choose your current tier or higher until your membership expires.",409);}
   order={id:input.id,uid,pack,created:clock(),status:"pending",sessionId:null,mode};
   if(!await commit([{verify:root+"/"+user,currentDocument:pre(account)},...guards,jsonWrite(root,path,order,null)]))fail("Checkout changed. Retry the same reference.",409);
   doc=await read(path);order=unpack(doc);
@@ -94,7 +105,13 @@ export async function fulfillDigital({read,commit,root,id,session,intent,refunde
   if((order.mode||"live")!==mode||!receiptMatches(order,session,intent,mode))fail("Digital payment details do not match.",409);
   if(refunded){
    if(order.refundReview)return {status:"refund_review"};
-   if(await commit([jsonWrite(root,path,{...order,refundReview:true,status:"refund_review"},doc)]))return {status:"refund_review"};
+   const changes=[jsonWrite(root,path,{...order,refundReview:true,status:"refund_review"},doc)];
+   if(order.status==="fulfilled"&&order.pack.kind==="membership"){
+    const member=(mode==="test"?"digitalTestMemberships/":"memberships/")+order.uid;
+    const record=await read(member),fields=revokePurchase(record?.fields,id,clock());
+    if(fields)changes.push({update:{name:root+"/"+member,fields},currentDocument:pre(record)});
+   }
+   if(await commit(changes))return {status:"refund_review"};
    continue;
   }
   if(order.status==="fulfilled"||order.refundReview)return {status:order.status};
@@ -105,23 +122,7 @@ export async function fulfillDigital({read,commit,root,id,session,intent,refunde
   }
   const now=clock(),pack=validatePack(order.pack),writes=[{verify:root+"/"+user,currentDocument:pre(account)}];
   if(pack.kind==="membership"){
-   const expiry=Date.parse(memberDoc?.fields?.expiresAt?.timestampValue||"");
-   const oldFields=memberDoc?.fields||{},oldTier=oldFields.tier?.stringValue||"flowey";
-   if(pack.tier&&expiry>now&&tierRank(pack.tier)<tierRank(oldTier)){
-    if(await commit([jsonWrite(root,path,{...order,refundReview:true,status:"refund_review"},doc)]))return {status:"refund_review"};continue;
-   }
-   const end=extendMembership(expiry,pack.days,now);
-   const fields={...oldFields,expiresAt:ts(end),updatedAt:ts(now)};
-   if(pack.tier){
-    // Preserve unconsumed prepaid periods; new purchases are queued behind the existing grant.
-    const prior=JSON.parse(oldFields.creditGrants?.stringValue||"[]").filter(g=>g.end>now);
-    const start=Math.max(now,...prior.map(g=>g.end));
-    const grant={id:order.id,tier:pack.tier,start,end:start+pack.days*86400000,periods:pack.creditPeriods};
-    if(prior.length>=60)fail("Too many prepaid membership grants",409);
-    fields.creditGrants=text(JSON.stringify([...prior,grant]));
-    fields.tier=text(pack.tier);
-    fields.expiresAt=ts(Math.max(end,grant.end));
-   }
+   const fields=grantPurchase(memberDoc?.fields,pack,order.id,now);
    writes.push({update:{name:root+"/"+member,fields},currentDocument:pre(memberDoc)});
   }else{
    const balance=Number(walletDoc?.fields?.balance?.integerValue||0);
@@ -142,11 +143,11 @@ async function verifySession(session,stripe,mode="live"){
 }
 export async function digitalEndpoint(env,input,stripe,origin){
  const s=await storage(env),action=input?.action,mode=s.mode;
- if(action==="catalog")return {mode,packs:(await catalog(s.read,"live")).filter(p=>p.active).map(({taxCode,...p})=>p)};
+ if(action==="catalog")return {mode,packs:purchasable(await catalog(s.read,mode),s.taxCode).filter(p=>p.active).map(({taxCode,...p})=>p)};
  const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,input?.idToken,true);
  if(["list","save","order"].includes(action))return {...await digitalAdminAction({...s,uid,input}),mode};
  if(action==="start")return digitalStart({...s,uid,input,stripe,origin});
- if(action==="testBalance"&&mode==="test"){const account=await s.read("users/"+uid);if(!active(account))fail("Active account required.",403);const [m,v]=await Promise.all([s.read("digitalTestMemberships/"+uid),s.read("digitalTestWallets/"+uid)]);return {expiresAt:m?.fields?.expiresAt?.timestampValue||null,balance:Number(v?.fields?.balance?.integerValue||0),mode};}
+ if(action==="testBalance"&&mode==="test"){const account=await s.read("users/"+uid);if(!active(account))fail("Active account required.",403);const [m,v]=await Promise.all([s.read("digitalTestMemberships/"+uid),s.read("digitalTestWallets/"+uid)]);return {expiresAt:m?.fields?.expiresAt?.timestampValue||null,tier:scheduledMembership(fieldsToState(m?.fields)).tier,balance:Number(v?.fields?.balance?.integerValue||0),mode};}
  if(action==="status"){
   if(!UUID.test(input.id||""))fail("Invalid purchase reference.");
   const order=unpack(await s.read(orderPath(input.id,mode)));if(!order||order.uid!==uid)fail("Purchase not found.",404);
@@ -166,13 +167,13 @@ export async function digitalWebhook(env,stripe,sessionId){
  const session=await stripe("checkout/sessions/"+sessionId),id=session.metadata?.digital_order_id;
  if(!UUID.test(id||""))return;
  if(session.status!=="complete"||session.payment_status!=="paid")return;
- const s=await storage(env);return fulfillDigital({...s,id,session,...await verifySession(session,stripe)});
+ const s=await storage(env);return fulfillDigital({...s,id,session,...await verifySession(session,stripe,mode)});
 }
 export async function digitalIntentWebhook(env,stripe,intent){
  const mode=env.STORE_MODE;if(!configured(env)||!UUID.test(intent?.metadata?.digital_order_id||""))return;
  const s=await storage(env),order=unpack(await s.read(orderPath(intent.metadata.digital_order_id,mode)));
  if(!order)fail("Digital order unavailable.",503);
- if(order.sessionId){const session=await stripe("checkout/sessions/"+order.sessionId);if(session.status!=="complete"||session.payment_status!=="paid")fail("Digital checkout completion pending.",503);return fulfillDigital({...s,id:order.id,session,...await verifySession(session,stripe)});}
+ if(order.sessionId){const session=await stripe("checkout/sessions/"+order.sessionId);if(session.status!=="complete"||session.payment_status!=="paid")fail("Digital checkout completion pending.",503);return fulfillDigital({...s,id:order.id,session,...await verifySession(session,stripe,mode)});}
  // A checkout session webhook or customer return handles the rare binding race.
  fail("Digital checkout binding pending.",503);
 }
