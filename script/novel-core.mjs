@@ -35,6 +35,39 @@ export function applyChapterSettings(chapters,{min=null,max=null,mode=""}={}){
  }
  return chapters.length;
 }
+export function planChapterOutlineImport(chapters,source,{field="outline",policy="append"}={}){
+ if(!["outline","instructions"].includes(field)||!["append","replace"].includes(policy))throw Error("Choose where to put the chapter blocks.");
+ // Numbered headings are chapter positions, independent of custom chapter titles.
+ const heading=/^\s*\[\s*(?:chapter\s+)?(\d+)\s*\]\s*:?\s*(.*)$/i;
+ const lines=String(source??"").trim().split(/\r\n?|\n/);
+ const seen=new Set(), result=[];
+ let number=0, body=[];
+ const flush=()=>{
+  if(!number)return;
+  const text=body.join("\n").trim(),chapter=chapters[number-1];
+  if(!text)throw Error("Chapter "+number+" has a heading but no text.");
+  const before=String(chapter[field]??"");
+  const alreadyThere=before.trim()===text||before.trimEnd().endsWith("\n\n"+text);
+  const value=policy==="append"&&before.trim()?(alreadyThere?before:before.trimEnd()+"\n\n"+text):text;
+  if(value.length>FIELD_LIMITS[field])throw Error("Chapter "+number+" would exceed "+FIELD_LIMITS[field].toLocaleString()+" characters in its "+(field==="outline"?"outline":"instructions")+". Shorten the text or choose Replace existing text.");
+  result.push({id:chapter.id,number,field,before,text,value});
+ };
+ for(const [i,line] of lines.entries()){
+  const match=heading.exec(line);
+  if(match){
+   flush();number=Number(match[1]);body=[match[2]];
+   if(!Number.isSafeInteger(number)||number<1||number>chapters.length)throw Error("Line "+(i+1)+": chapter "+match[1]+" doesn’t exist in this novel. Use a number from 1 to "+chapters.length+".");
+   if(seen.has(number))throw Error("Chapter "+number+" appears twice. Combine it into one block.");
+   seen.add(number);
+  }else if(/^\s*\[\s*(?:chapter\b|\d)/i.test(line)){
+   throw Error("Line "+(i+1)+": use a single heading like [Chapter 20] or [20].");
+  }else if(number)body.push(line);
+  else if(line.trim())throw Error("Start with a chapter heading on its own line, like [Chapter 20].");
+ }
+ flush();
+ if(!result.length)throw Error("Paste at least one chapter block, starting with a heading like [Chapter 20].");
+ return result;
+}
 export function planBook(project,scope="unfinished"){
  return project.chapters.flatMap((c,i)=>{
   const revising=scope==="revise"&&(c.mode==="expand"||c.mode==="rewrite");
@@ -71,11 +104,12 @@ export function buildChapterRequest(project,task){
  const recent=prior.map((c,i)=>c.continuity.trim()?chapterTitle(c,i)+": "+c.continuity.trim():"").filter(Boolean).join("\n").slice(-3400);
  // One bounded section per call, even when a 100-chapter book is queued.
  const context=[
-  ["Book",clean(project.title,120)],["Genre",clean(project.genre,180)],["Style",clean(project.style,900)],
+  ["Book",clean(project.title,120)],["Chapter outline",clean(chapter.outline,FIELD_LIMITS.outline)],["Chapter instructions",clean(chapter.instructions,FIELD_LIMITS.instructions)],
+  ["Standing author instructions (any chapter-specific directions apply only to the matching chapter number)",clean(project.instructions,5000)],
+  ["Genre",clean(project.genre,180)],["Style",clean(project.style,900)],
   ["Story outline",clean(project.outline,1800)],["World / scenery",clean(project.world,1300)],
   ["Characters, personalities and relationships",clean(project.characters,2000)],["Character arcs",clean(project.arc,1400)],
-  ["Standing author instructions (any chapter-specific directions apply only to the matching chapter number)",clean(project.instructions,5000)],["Chapter outline",clean(chapter.outline,2000)],
-  ["Chapter instructions",clean(chapter.instructions,1100)],["Author notes (context only, not manuscript prose)",clean(chapter.notes,1600)],["Continuity from earlier chapters",recent],
+  ["Author notes (context only, not manuscript prose)",clean(chapter.notes,1600)],["Continuity from earlier chapters",recent],
   ["Previous chapter ending",clean(previous?.body?.slice(-950),950)],
   ["Continuity from sections already written",task.notes.join("\n").slice(-600)],
   ["Current chapter ending; continue without repeating",draft.slice(-2100)],

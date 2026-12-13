@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
  applyChapterSettings,artTier,buildChapterRequest,currentDraft,isFinalSection,manuscriptModel,measuredLayout,newChapter,
- newProject,planBook,planChapter,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wordCount
+ newProject,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,remainingSections,scopedKey,validDraft,validWords,wordCount
 } from "../script/novel-core.mjs";
 import {isLocalNovelWord,LOCAL_NOVEL_MARKER,zipStore} from "../script/docs-word-export.js";
 
@@ -138,4 +138,50 @@ test("a revision with a 2,000–4,000 word range still plans an ending after cro
  assert.equal(validDraft(task),true);
  assert.equal(isFinalSection(task),true);
  assert.match(buildChapterRequest(p,task).prompt,/Bring this chapter to its intended ending/);
+});
+
+test("bulk chapter outline preview routes numbered text without modifying the project",()=>{
+ const p=newProject();
+ p.chapters=Array.from({length:28},(_,i)=>({...newChapter(),title:"Custom title "+(i+1),body:"Draft "+(i+1)}));
+ p.chapters[19].outline="Existing.";
+ const snapshot=structuredClone(p);
+ const source="[Chapter 20]\r\nTake the diary.\r\n\r\nLeave by the stairs.\r\n[28]: Take a photo.";
+ const entries=planChapterOutlineImport(p.chapters,source);
+ assert.deepEqual(entries.map(e=>[e.id,e.number,e.field,e.value]),[
+  [p.chapters[19].id,20,"outline","Existing.\n\nTake the diary.\n\nLeave by the stairs."],
+  [p.chapters[27].id,28,"outline","Take a photo."]
+ ]);
+ assert.deepEqual(p,snapshot);
+ const alternative=planChapterOutlineImport(p.chapters,source,{field:"instructions",policy:"replace"});
+ assert.equal(alternative[0].field,"instructions");
+ assert.equal(alternative[0].value,"Take the diary.\n\nLeave by the stairs.");
+ p.chapters[19].outline=entries[0].value;
+ assert.equal(planChapterOutlineImport(p.chapters,source)[0].value,entries[0].value);
+});
+test("bulk chapter outline validation catches bad numbers, duplicates, empty blocks and oversized edits",()=>{
+ const p=newProject();p.chapters.push(newChapter());
+ p.chapters[0].instructions="a".repeat(1798);
+ for(const [source, pattern] of [
+  ["Intro\n[1]\nA",/Start with/],
+  ["[0]\nA",/doesn’t exist/],
+  ["[3]\nA",/doesn’t exist/],
+  ["[Chapter 1–2]\nA",/single heading/],
+  ["[1]\n[2]\nA",/no text/],
+  ["[1]\nA\n[Chapter 01]\nB",/appears twice/],
+  ["",/Paste at least one/]
+ ])assert.throws(()=>planChapterOutlineImport(p.chapters,source),pattern);
+ assert.throws(()=>planChapterOutlineImport(p.chapters,"[1]\nToo long",{field:"instructions"}),/1,800/);
+ assert.equal(planChapterOutlineImport(p.chapters,"[1]\nShort",{field:"instructions",policy:"replace"})[0].value,"Short");
+});
+test("a full-length bulk outline reaches only its own chapter's generation request",()=>{
+ const p=newProject();p.chapters.push(newChapter());
+ const outline="a".repeat(3700)+" First chapter marker.";
+ const instructions="b".repeat(1750)+" Second chapter marker.";
+ p.chapters[0].outline=planChapterOutlineImport(p.chapters,"[1]\n"+outline)[0].value;
+ p.chapters[1].instructions=planChapterOutlineImport(p.chapters,"[2]\n"+instructions,{field:"instructions"})[0].value;
+ const prompts=p.chapters.map(c=>buildChapterRequest(p,planChapter(p,c)).prompt);
+ assert.match(prompts[0],/First chapter marker/);
+ assert.doesNotMatch(prompts[0],/Second chapter marker/);
+ assert.match(prompts[1],/Second chapter marker/);
+ assert.doesNotMatch(prompts[1],/First chapter marker/);
 });

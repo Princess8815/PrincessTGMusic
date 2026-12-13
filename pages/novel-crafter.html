@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <title>Starlight Novel Crafter | PrincessTG Creations</title>
  <meta name="description" content="Plan, draft, and format a novel. Keep your manuscript in your own browser, and export editable Word and PrincessTG Docs files.">
- <link rel="stylesheet" href="../styles/novel-crafter.css">
+ <link rel="stylesheet" href="../styles/novel-crafter.css?v=bulk-outline-1">
 </head>
 <body class="novel-body">
 <main class="novel">
@@ -52,6 +52,19 @@
      <label>Prose mode for all <select id="bulk-mode"><option value="">Keep each chapter’s setting</option><option value="preserve">Preserve it exactly; only continue</option><option value="expand">Expand it; preserve important scenes and voice</option><option value="rewrite">Rewrite it from the outline</option></select></label>
      <button type="button" class="quiet" id="bulk-apply">Apply settings to all chapters</button>
      <p id="bulk-status" role="status"></p>
+     <details class="bulk-outline">
+      <summary>Paste chapter outlines or instructions</summary>
+      <p class="privacy" id="bulk-outline-help">Start each block with [Chapter 20] or [20], then write the text below it. Numbers follow the chapter order in this novel. Pasting keeps your manuscript and book-wide instructions intact.</p>
+      <label>Chapter blocks<textarea id="bulk-outline-source" rows="8" aria-describedby="bulk-outline-help" placeholder="[Chapter 20]&#10;Tessa decides to take Elsa’s diary downstairs.&#10;&#10;[Chapter 21]&#10;She leaves herself directions before she forgets why she came."></textarea></label>
+      <div class="fields duo">
+       <label>Send each block to<select id="bulk-outline-field"><option value="outline">Chapter outline</option><option value="instructions">Chapter-specific instructions</option></select></label>
+       <label>Existing text<select id="bulk-outline-policy"><option value="append">Add after existing text</option><option value="replace">Replace existing text</option></select></label>
+      </div>
+      <button type="button" class="quiet" id="bulk-outline-preview">Preview chapter matches</button>
+      <button type="button" id="bulk-outline-apply" disabled>Apply matched blocks</button>
+      <p id="bulk-outline-status" role="status"></p>
+      <ul id="bulk-outline-matches" hidden aria-label="Matched chapters"></ul>
+     </details>
     </details>
     <label>Chapter title <input data-chapter="title" maxlength="120"></label>
     <label>Chapter outline <textarea data-chapter="outline" rows="3" maxlength="3800"></textarea></label>
@@ -171,6 +184,6 @@
   </ol>
  </details>
 </main>
-<script type="module" src="../script/novel-crafter.js?v=bulk-chapters-2"></script>
+<script type="module" src="../script/novel-crafter.js?v=bulk-outline-1"></script>
 </body>
 </html>

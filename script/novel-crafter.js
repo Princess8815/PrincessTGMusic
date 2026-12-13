@@ -7,7 +7,7 @@ import {makeDocx} from "./docs-word-export.js";
 import {readNovelDocx,splitWordChapters} from "./novel-docx-import.mjs";
 import {
  MAX_CHAPTERS,applyChapterSettings,artTier,buildChapterRequest,chapterTitle,currentDraft,isFinalSection,manuscriptModel,
- measuredLayout,newChapter,newProject,planBook,planChapter,projectScope,readGeneration,
+ measuredLayout,newChapter,newProject,planBook,planChapter,planChapterOutlineImport,projectScope,readGeneration,
  remainingSections,validDraft,validWords,wordCount
 } from "./novel-core.mjs";
 
@@ -26,6 +26,7 @@ const setStatus=text=>{$("novel-status").textContent=text;};
 let owner=null,membership=null,project=null,books=[],selected=0,generation=0;
 let accountControllers=new Set(),thumbs=[],saveTimer=null,storageQueue=Promise.resolve(),opening=false;
 let estimate=null,imageQuote=null,quoting=false,artBusy=false,exporting=false,running=false,stop=null,draftReview=false;
+let outlinePreview=null;
 let wordPreview=null,wordBlocks=null,wordEpoch=0,wordBusy=false,wordSaving=false;
 
 const here=(ctx,p)=>!!ctx&&owner===ctx&&auth.currentUser?.uid===ctx.uid&&(!p||project===p);
@@ -62,7 +63,18 @@ function readDraftStatus(){
  $("book-words").textContent=fmt(project.chapters.reduce((sum,x)=>sum+wordCount(x.body),0))+" book words";
  if(c.draft)$("draft-count").textContent=fmt(wordCount(c.draft))+" draft words. Using it replaces the current chapter.";
 }
+function resetOutlinePreview(){
+ outlinePreview=null;
+ $("bulk-outline-apply").disabled=true;
+ $("bulk-outline-matches").replaceChildren();
+ $("bulk-outline-matches").hidden=true;
+ $("bulk-outline-status").textContent="";
+}
 function resetBulkSettings(){
+ resetOutlinePreview();
+ $("bulk-outline-source").value="";
+ $("bulk-outline-field").value="outline";
+ $("bulk-outline-policy").value="append";
  for(const id of ["bulk-min","bulk-max","bulk-mode"])$(id).value="";
  $("bulk-status").textContent="";
  $("whole-book-scope").value="unfinished";
@@ -97,9 +109,10 @@ function syncControls(){
  if(!project)return;
  const locked=running||!!project.job||quoting||opening||artBusy||exporting;
  document.querySelectorAll("[data-project],[data-chapter],[data-layout]").forEach(e=>{e.disabled=locked;});
- for(const id of ["new-project","import-word","import-word-generation","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","whole-book-scope","bulk-min","bulk-max","bulk-mode","bulk-apply","accept-draft","discard-draft","restore-draft","candidate"])
+ for(const id of ["new-project","import-word","import-word-generation","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","whole-book-scope","bulk-min","bulk-max","bulk-mode","bulk-apply","bulk-outline-source","bulk-outline-field","bulk-outline-policy","bulk-outline-preview","accept-draft","discard-draft","restore-draft","candidate"])
   $(id).disabled=locked;
  for(const id of ["art-role","art-quality","art-prompt","image-quote","art-file","image-send"])$(id).disabled=locked||artBusy;
+ $("bulk-outline-apply").disabled=locked||!outlinePreview?.some(entry=>entry.before!==entry.value);
  $("move-up").disabled=locked||selected===0;
  $("move-down").disabled=locked||selected===project.chapters.length-1;
  $("delete-chapter").disabled=locked||project.chapters.length===1;
@@ -154,6 +167,7 @@ function invalidate(){
 }
 function changed(){
  if(!here(owner,project))return;
+ if(outlinePreview)resetOutlinePreview();
  const ctx=owner,p=project;p.updated=Date.now();invalidate();
  clearTimeout(saveTimer);
  saveTimer=setTimeout(()=>void persist(ctx,p).catch(e=>{if(here(ctx,p))setStatus(e.message+" Download a backup to keep your changes.");}),350);
@@ -492,6 +506,41 @@ $("bulk-apply").onclick=guard(()=>{
   fieldControls();readDraftStatus();changed();
   status.textContent="Applied to "+n+" chapter"+(n===1?"":"s")+". No manuscript text was changed.";
  }catch(e){status.textContent=e.message;}
+});
+for(const id of ["bulk-outline-source","bulk-outline-field","bulk-outline-policy"])$(id).addEventListener("input",resetOutlinePreview);
+$("bulk-outline-preview").onclick=guard(()=>{
+ const [,p]=requireWorkspace();
+ if(p.job||quoting||running||artBusy||exporting)return;
+ resetOutlinePreview();
+ const status=$("bulk-outline-status"), matches=$("bulk-outline-matches");
+ const field=$("bulk-outline-field").value,policy=$("bulk-outline-policy").value;
+ try{
+  outlinePreview=planChapterOutlineImport(p.chapters,$("bulk-outline-source").value,{field,policy});
+  for(const entry of outlinePreview){
+   const item=document.createElement("li"), details=document.createElement("details"), title=document.createElement("summary"), text=document.createElement("p");
+   const c=p.chapters[entry.number-1];
+   const action=entry.before===entry.value?"unchanged":!entry.before.trim()?"add":policy==="replace"?"replace existing text":"append";
+   title.textContent="Chapter "+entry.number+(c.title.trim()?" · "+c.title.trim():"")+" ("+action+")";
+   text.textContent=entry.text;
+   details.append(title,text);item.append(details);matches.append(item);
+  }
+  matches.hidden=false;
+  const n=outlinePreview.filter(entry=>entry.before!==entry.value).length;
+  status.textContent=n?String(n)+" chapter"+(n===1?"":"s")+" ready to update. Nothing has been saved yet.":"All matched chapters already have this text.";
+  syncControls();
+ }catch(e){resetOutlinePreview();status.textContent=e.message;}
+});
+$("bulk-outline-apply").onclick=guard(()=>{
+ const [,p]=requireWorkspace();
+ if(p.job||quoting||running||artBusy||exporting||!outlinePreview)return;
+ const entries=outlinePreview;
+ if(entries.some(entry=>p.chapters[entry.number-1]?.id!==entry.id||String(p.chapters[entry.number-1][entry.field]??"")!==entry.before)){
+  resetOutlinePreview();$("bulk-outline-status").textContent="The chapters changed. Preview the matches again.";return;
+ }
+ const updates=entries.filter(entry=>entry.before!==entry.value);
+ for(const entry of updates)p.chapters[entry.number-1][entry.field]=entry.value;
+ resetOutlinePreview();fieldControls();changed();
+ $("bulk-outline-status").textContent="Updated "+updates.length+" chapter"+(updates.length===1?"":"s")+". Your manuscript is unchanged.";
 });
 $("generate-chapter").onclick=estimateFrom(false);
 $("generate-book").onclick=estimateFrom(true);
