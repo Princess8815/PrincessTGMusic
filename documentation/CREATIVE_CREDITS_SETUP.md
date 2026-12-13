@@ -140,14 +140,21 @@ with live. No ElevenLabs access or charge splitting is required.
    The reserved ceilings are 800/1,300/1,600 plus a bounded text input
    estimate. Generation requests use only those fixed models, standard pricing
    and documented quality parameters.
-5. In a separate staging Worker and database, set positive
-   `CREATIVE_GLOBAL_DAILY_CREDITS` and `CREATIVE_GLOBAL_MONTHLY_CREDITS`.
-   The first caps a rolling 24 hours, the second a UTC calendar month. The
-   Add the exact staging frontend origin to the staging Worker's allowlist. The
-   ledger atomically reserves both limits and the member's allowance before
-   sending a provider request. Test actual usage against the estimate across
-   all image qualities plus a long text request. Confirm charge reconciliation,
-   the two caps and the duplicate submission path before enabling public AI.
+5. The live public-generation Worker is staged with
+   `CREATIVE_SPENDING_POLICY=per_user`: each member's own included and purchased
+   credits are checked and reserved atomically. One account's use cannot consume
+   another account's allowance or hit an app-wide cap. Provider usage is still
+   recorded; OpenAI spend alerts are not a cutoff or a source of funds. Keep the
+   provider account funded and retain its spend alerts. Stripe purchases do not
+   replenish the provider balance. To make only Novel Crafter generation live,
+   set `PUBLIC_CREATIVE_TEXT_ENABLED=yes` while keeping
+   `PUBLIC_CREATIVE_ENABLED=no` and `STAFF_CREATIVE_EDITS_ENABLED=no`.
+   The stage config intentionally keeps all three switches off. Sandbox and
+   staff image edits still require positive `CREATIVE_GLOBAL_DAILY_CREDITS`
+   (rolling 24 hours) and `CREATIVE_GLOBAL_MONTHLY_CREDITS` (UTC month).
+   Live can explicitly restore the shared caps with
+   `CREATIVE_SPENDING_POLICY=shared`. Test actual usage, reconciliation and
+   duplicate requests before enabling public generation.
 6. Confirm the sign-up and generation disclosures, desktop/mobile behavior,
    and checkout return with a dedicated staging account. Production launch,
    deployment, public enabling, and any provider cost are separate decisions.

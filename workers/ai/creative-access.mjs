@@ -114,7 +114,13 @@ export async function balance(db,a,now=Date.now()){
  return {tier:a.tier,budget:p.budget,remaining:allowanceRemaining+purchasedRemaining,allowanceRemaining,purchasedRemaining,refreshAt:p.refreshAt??null};
 }
 
-export function spendingCaps(env){
+export function spendingCaps(env,{publicGeneration=false}={}){
+ // Per-user mode is explicit, production-only and does not bypass the wallet.
+ const policy=env.CREATIVE_SPENDING_POLICY;
+ if(policy!==undefined&&!["shared","per_user"].includes(policy))fail("Creative spending policy is not configured",503);
+ if(policy==="per_user"&&env.CREATIVE_MODE!=="live")fail("Per-user spending policy is only available in live mode",503);
+ if(policy==="per_user"&&publicGeneration)return {perUser:true};
+
  const daily=Number(env.CREATIVE_GLOBAL_DAILY_CREDITS),monthly=Number(env.CREATIVE_GLOBAL_MONTHLY_CREDITS);
  if(!Number.isSafeInteger(daily)||!Number.isSafeInteger(monthly)||daily<=0||monthly<daily)fail("Creative spending limits are not configured",503);
  return {daily,monthly};
@@ -124,21 +130,25 @@ export async function reserve(db,a,{units,requestId,kind,caps},now=Date.now()){
  if(!UUID.test(requestId||"")||!Number.isSafeInteger(units)||units<1||!["image","text"].includes(kind))fail("Invalid Creative Credit request");
  requestId=requestId.toLowerCase();
  await initLedger(db);
+ const perUser=caps?.perUser===true;
+ if(!perUser&&(!Number.isSafeInteger(caps?.daily)||!Number.isSafeInteger(caps?.monthly)||caps.daily<=0||caps.monthly<caps.daily))fail("Creative spending limits are not configured",503);
  const p=creditPeriod(a,now),day=now-DAY,d=new Date(now),month=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);
- // A single SQLite write checks and debits all three budgets. There is no
- // read/check/write gap between concurrent requests or different users.
+ // The wallet check and reservation remain atomic in both policies. Shared
+ // mode additionally checks provider usage from all accounts in the same write.
+ const sharedCheck=perUser?"":` AND (${since})+?<=? AND (${since})+?<=?`;
  const sql=`WITH wallet AS (SELECT MAX(0,?-(${byPeriod})) AS allowance,MAX(0,${paidBalance}) AS purchased)
    INSERT INTO creative_requests (uid,request_id,period,kind,reserved,units,purchased_units,state,created,updated)
    SELECT ?,?,?,?,?,?,MAX(0,?-allowance),'reserved',?,? FROM wallet
-   WHERE allowance+purchased>=? AND (${since})+?<=? AND (${since})+?<=?
+   WHERE allowance+purchased>=?${sharedCheck}
    ON CONFLICT(uid,request_id) DO NOTHING`;
  const result=await db.prepare(sql).bind(p.budget,a.uid,p.key,a.uid,p.key,a.uid,a.uid,
-  a.uid,requestId,p.key,kind,units,units,units,now,now,units,day,day,units,caps.daily,month,month,units,caps.monthly).run();
+  a.uid,requestId,p.key,kind,units,units,units,now,now,units,...(perUser?[]:[day,day,units,caps.daily,month,month,units,caps.monthly])).run();
  if(result.meta.changes===1)return {uid:a.uid,id:requestId,units};
  const prior=await db.prepare("SELECT state FROM creative_requests WHERE uid=? AND request_id=?").bind(a.uid,requestId).first();
  if(prior)fail("This request was already submitted. Check your Creative Credit history.",409);
  const remaining=(await balance(db,a,now)).remaining;
  if(remaining<units)fail("Not enough Creative Credits",402);
+ if(perUser)fail("Creative Credit reservation did not complete. Try again.",503);
  fail("The shared Creative Credit spending cap was reached. Try later.",429);
 }
 

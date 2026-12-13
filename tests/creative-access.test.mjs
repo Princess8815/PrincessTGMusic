@@ -235,3 +235,38 @@ test("sandbox runs only one fixed metered staff request against the checked test
  await assert.rejects(()=>route("/creative/text",input),{status:409});
  assert.equal(calls,1);
 });
+
+test("explicit live per-user policy cannot bypass balances or consume another member's credits",async t=>{
+ const {DB,sql}=fixture(t),opts={publicGeneration:true};
+ const env={CREATIVE_MODE:"live",CREATIVE_SPENDING_POLICY:"per_user",CREATIVE_GLOBAL_DAILY_CREDITS:"1",CREATIVE_GLOBAL_MONTHLY_CREDITS:"1"};
+ const policy=spendingCaps(env,opts);
+ assert.deepEqual(spendingCaps(env),{daily:1,monthly:1}); // legacy staff editing remains capped
+ assert.throws(()=>spendingCaps({...env,CREATIVE_MODE:"test"},opts),{status:503});
+ assert.throws(()=>spendingCaps({...env,CREATIVE_SPENDING_POLICY:"typo"},opts),{status:503});
+ await assert.rejects(()=>reserve(DB,a,data(99,10,{}),now),{status:503});
+ const first=await reserve(DB,a,data(1,2000,policy),now);await settle(DB,first,2000,"settled",2100);
+ await assert.rejects(()=>reserve(DB,a,data(2,1,policy),now),{status:402});
+ const second=await reserve(DB,b,data(1,1000,policy),now);await settle(DB,second,750);
+ assert.equal((await balance(DB,b,now)).remaining,1250);
+ assert.equal(sql.prepare("SELECT provider_units FROM creative_requests WHERE uid=?").get(a.uid).provider_units,2100);
+ await assert.rejects(()=>reserve(DB,b,data(1,1,policy),now),{status:409});
+ await assert.rejects(()=>reserve(DB,{...b,uid:"staff",staff:true},data(1,1,policy),now),{status:402});
+ await assert.rejects(()=>reserve(DB,b,data(4,1000,{daily:1,monthly:1}),now),{status:429});
+});
+
+test("live staged flags are off and text alone can be enabled without unlocking images",async t=>{
+ const f=routeFixture(t,{CREATIVE_MODE:"live",CREATIVE_SPENDING_POLICY:"per_user",PUBLIC_CREATIVE_ENABLED:"no",PUBLIC_CREATIVE_TEXT_ENABLED:"no",CREATIVE_GLOBAL_DAILY_CREDITS:"1",CREATIVE_GLOBAL_MONTHLY_CREDITS:"1"});
+ const input={prompt:"Write one line about an axolotl.",maxOutputTokens:2500,requestId:reqID(100)};
+ const status=async()=> (await f.route("/creative/status")).json();
+ assert.deepEqual(await status(),{enabled:false,textEnabled:false,mode:"live"});
+ await assert.rejects(()=>f.route("/creative/text/quote",input),{status:503});
+ f.env.PUBLIC_CREATIVE_TEXT_ENABLED="yes";
+ assert.deepEqual(await status(),{enabled:false,textEnabled:true,mode:"live"});
+ await assert.rejects(()=>f.route("/creative/images/quote",{}),{status:503});
+ await assert.rejects(()=>f.route("/creative/image-prices"),{status:503});
+ assert.ok((await (await f.route("/creative/text/quote",input)).json()).credits>1);
+ const result=await f.route("/creative/text",input,()=>Response.json({status:"completed",usage:{input_tokens:10,output_tokens:10},output:[{type:"message",content:[{type:"output_text",text:"An axolotl waved."}]}]}));
+ assert.equal((await result.json()).text,"An axolotl waved.");
+ assert.equal(f.calls.length,1);
+ assert.match(f.calls[0].url,/\/responses$/);
+});

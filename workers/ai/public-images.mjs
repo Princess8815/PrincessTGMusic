@@ -65,12 +65,15 @@ async function reconcile(env,r,billed,valid){
 
 export async function publicImages(req,env,path,headers,{identity=creativeIdentity,fetchProvider=fetch}={}){
  const mode=env.CREATIVE_MODE??"live",sandbox=mode==="test";
+ const all=env.PUBLIC_CREATIVE_ENABLED==="yes";
+ const textOnly=!all&&env.CREATIVE_MODE==="live"&&env.PUBLIC_CREATIVE_TEXT_ENABLED==="yes";
  if(req.method==="GET"&&path==="/creative/status"){
-  let enabled=false;
-  try{if(env.PUBLIC_CREATIVE_ENABLED==="yes"&&env.DB&&env.OPENAI_API_KEY){spendingCaps(env);if(!sandbox)imageLimits(env);await requireCreativeLedgerMode(env.DB,mode);enabled=true;}}catch{}
-  return Response.json({enabled,mode},{headers});
+  let enabled=false,textEnabled=false;
+  try{if((all||textOnly)&&env.DB&&env.OPENAI_API_KEY){spendingCaps(env,{publicGeneration:true});if(all&&!sandbox)imageLimits(env);await requireCreativeLedgerMode(env.DB,mode);enabled=all;textEnabled=true;}}catch{}
+  return Response.json(sandbox?{enabled,mode}:{enabled,textEnabled,mode},{headers});
  }
- if(env.PUBLIC_CREATIVE_ENABLED!=="yes")fail("Public AI is not enabled yet",503);
+ if(!all&&!textOnly)fail("Public AI is not enabled yet",503);
+ if(textOnly&&!["/creative/balance","/creative/history","/creative/text","/creative/text/quote"].includes(path))fail("Public image generation is not enabled yet",503);
  if(sandbox&&!["/creative/balance","/creative/text","/creative/text/quote"].includes(path))fail("Not found",404);
  await requireCreativeLedgerMode(env.DB,mode);
  const a=await identity(req,env),json=(v,status=200)=>Response.json(v,{status,headers});
@@ -81,7 +84,7 @@ export async function publicImages(req,env,path,headers,{identity=creativeIdenti
   if(!Number.isSafeInteger(before)||before<0||beforeId.length>120)fail("Invalid history cursor");
   return json(await history(env.DB,a,{before,beforeId}));
  }
- const caps=spendingCaps(env);
+ const caps=spendingCaps(env,{publicGeneration:true});
  if(req.method==="GET"&&path==="/creative/image-prices"){
   requireTier(a,"flowey");
   const limits=imageLimits(env);
