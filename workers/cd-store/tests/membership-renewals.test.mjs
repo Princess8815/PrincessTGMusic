@@ -95,6 +95,9 @@ test("recurring checkout requires consent, atomically prevents two checkouts, an
  const stripe=async(path,body)=>{
   assert.equal(path,"checkout/sessions");
   assert.equal(body.mode,"subscription");
+  assert.equal(body["allowed_payment_method_types[0]"],"card");
+  assert.ok(!Object.keys(body).some(k=>k.startsWith("payment_method_types")));
+  assert.equal(body["automatic_tax[enabled]"],"true");
   assert.equal(body["line_items[0][price_data][recurring][interval]"],"month");
   assert.equal(body["subscription_data[metadata][ptg_membership]"],"calendar_v1");
   assert.ok(!body["payment_intent_data[metadata][digital_order_id]"]);

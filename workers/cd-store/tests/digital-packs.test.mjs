@@ -47,6 +47,8 @@ test("Owner alone edits packs; validation rejects unsafe inputs",async()=>{
 test("Checkout snapshots authoritative price and idempotent session reference",async()=>{
  const f=fixture(),p=await begin(f,membership);
  assert.equal(p.calls[0].params["line_items[0][price_data][unit_amount]"],"500");assert.equal(p.calls[0].key,"digital-"+id);
+ assert.equal(p.calls[0].params["allowed_payment_method_types[0]"],"card");
+ assert.ok(!Object.keys(p.calls[0].params).some(k=>k.startsWith("payment_method_types")));
  assert.equal(p.calls[0].params["automatic_tax[enabled]"],"true");assert.equal(p.calls[0].params.mode,"payment");
  await f.admin("owner",{action:"save",pack:{...membership,priceCents:900,days:60}});
  const order=JSON.parse(f.docs.get("digitalOrders/"+id).fields.payload.stringValue);assert.equal(order.pack.days,30);assert.equal(order.pack.priceCents,500);

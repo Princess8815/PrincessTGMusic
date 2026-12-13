@@ -93,7 +93,8 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
   // Prices and quantities come only from the persisted pack snapshot.
   const returnPage=order.pack.kind==="membership"?"upgrade-membership.html":"star-coin-store.html",prefix=origin==="https://princess8815.github.io"?"/PrincessTGMusic":"";
   const returnUrl=origin+prefix+"/pages/"+returnPage+"?digitalReturn="+order.id+"&session_id={CHECKOUT_SESSION_ID}";
-  const base="line_items[0][price_data]",params={mode:order.autoRenew?"subscription":"payment","payment_method_types[0]":"card","automatic_tax[enabled]":"true",billing_address_collection:elements?"auto":"required",client_reference_id:order.id,
+  // The pinned Endive Checkout Sessions API supports an allowlist, not payment_method_types.
+  const base="line_items[0][price_data]",params={mode:order.autoRenew?"subscription":"payment","allowed_payment_method_types[0]":"card","automatic_tax[enabled]":"true",billing_address_collection:elements?"auto":"required",client_reference_id:order.id,
    ...(elements?{ui_mode:"elements",return_url:returnUrl,"adaptive_pricing[enabled]":"false",customer_email:email}:{success_url:returnUrl,cancel_url:origin+prefix+"/pages/"+returnPage+"?digitalCancel="+order.id}),
    "metadata[digital_order_id]":order.id,
    ...(order.autoRenew?{"subscription_data[metadata][digital_order_id]":order.id,"subscription_data[metadata][ptg_membership]":"calendar_v1",
