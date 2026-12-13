@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {balance,history,reserve,settle,spendingCaps,creditPeriod,initLedger,recordPurchasedCredits,topupRate,creativeIdentity} from "../workers/ai/creative-access.mjs";
+import {balance,history,reserve,settle,spendingCaps,creditPeriod,initLedger,recordPurchasedCredits,setOwnerAllowance,topupRate,creativeIdentity} from "../workers/ai/creative-access.mjs";
 import {publicImages} from "../workers/ai/public-images.mjs";
 import {SANDBOX_TEXT} from "../script/creative-sandbox-core.mjs";
 
@@ -269,4 +269,52 @@ test("live staged flags are off and text alone can be enabled without unlocking 
  assert.equal((await result.json()).text,"An axolotl waved.");
  assert.equal(f.calls.length,1);
  assert.match(f.calls[0].url,/\/responses$/);
+});
+
+test("only the owner can set a separate self-allowance; reservations don't change purchased receipts",async t=>{
+ const {DB,sql}=fixture(t),owner={...a,owner:true,staff:true},admin={...a,staff:true};
+ await assert.rejects(()=>setOwnerAllowance(DB,admin,100,now),{status:403});
+ for(const n of [-1,1.2,100001,"100"])await assert.rejects(()=>setOwnerAllowance(DB,owner,n,now),{status:400});
+ await recordPurchasedCredits(DB,{receipt:"paid-backend",uid:owner.uid,units:100,now});
+ assert.equal((await setOwnerAllowance(DB,owner,200,now)).remaining,300);
+ assert.equal((await balance(DB,admin,now)).remaining,100);
+ assert.equal((await balance(DB,b,now)).remaining,2000);
+ const first=await reserve(DB,owner,data(1,175),now);
+ assert.equal((await balance(DB,owner,now)).ownerAllowanceRemaining,25);
+ await settle(DB,first,150);
+ const next=await setOwnerAllowance(DB,owner,40,now+1);
+ assert.equal(next.ownerAllowanceRemaining,40);
+ assert.equal(next.purchasedRemaining,100);
+ assert.equal((await balance(DB,owner,now+40*day)).ownerAllowanceRemaining,40);
+ const mixed=await reserve(DB,owner,data(2,80),now+1);await settle(DB,mixed,60);
+ const final=await balance(DB,owner,now+1);
+ assert.equal(final.ownerAllowanceRemaining,0);
+ assert.equal(final.purchasedRemaining,80);
+ const audit=sql.prepare("SELECT set_to FROM creative_owner_allowance_changes WHERE uid=? ORDER BY id").all(owner.uid).map(r=>r.set_to);
+ assert.deepEqual(audit,[200,40]);
+});
+
+test("the owner route is live-only, rejects foreign target fields, and uses the verified caller",async t=>{
+ const f=routeFixture(t,{CREATIVE_MODE:"live"});
+ await assert.rejects(()=>f.route("/creative/owner-allowance",{remaining:500,owner:true}),{status:403});
+ const {DB,sql}=fixture(t),path="/creative/owner-allowance";
+ const go=(input,mode="live",owner=true)=>publicImages(new Request("https://local.invalid"+path,{method:"POST",body:JSON.stringify(input)}),{
+  DB,CREATIVE_MODE:mode,PUBLIC_CREATIVE_ENABLED:"yes",
+ },path,{}, {identity:async()=>({...a,staff:true,owner})});
+ await assert.rejects(()=>go({uid:b.uid,remaining:500}),{status:400});
+ assert.equal((await (await go({remaining:123})).json()).ownerAllowanceRemaining,123);
+ sql.exec("UPDATE creative_environment SET mode='test'");
+ await assert.rejects(()=>go({remaining:500},"test"),{status:404});
+ await assert.rejects(()=>setOwnerAllowance(DB,{...a,owner:true},500,now),{status:503});
+});
+
+test("the ownership claim comes from an active Firestore owner record, not token content",async()=>{
+ const req=new Request("https://local.invalid/creative/balance",{headers:{Authorization:"Bearer fake"}});
+ const role=(role,status)=>creativeIdentity(req,{FIREBASE_PROJECT:"fixture",CREATIVE_MODE:"live"},{
+  verify:async()=>"verified-uid",serviceToken:async()=>"server-token",
+  fetchDocument:async url=>url.includes("/users/")?Response.json({fields:{role:{stringValue:role},status:{stringValue:status}}}):new Response(null,{status:404}),
+ });
+ assert.equal((await role("owner","active")).owner,true);
+ assert.equal((await role("admin","active")).owner,undefined);
+ await assert.rejects(()=>role("owner","disabled"),{status:403});
 });

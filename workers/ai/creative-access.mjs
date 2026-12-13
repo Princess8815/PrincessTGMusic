@@ -33,7 +33,7 @@ export async function creativeIdentity(req,env,{verify=verifyFirebaseIdentity,se
  if(!a||(a.status?.stringValue||"active")!=="active"||a.role?.stringValue==="banned")fail("Active account required",403);
  const staff=["admin","owner"].includes(a.role?.stringValue);
  const account={
-  uid,staff,tier:m?.tier?.stringValue,expiresAt:m?.expiresAt?.timestampValue,
+  uid,staff,...(a.role?.stringValue==="owner"&&a.status?.stringValue==="active"?{owner:true}:{}),tier:m?.tier?.stringValue,expiresAt:m?.expiresAt?.timestampValue,
   creditGrants:m?.creditGrants?.stringValue,legacyUntil:m?.legacyUntil?.timestampValue,
   grantStart:Date.parse(m?.creditStart?.timestampValue||""),grantId:m?.creditGrantId?.stringValue||"",periods:Number(m?.creditPeriods?.integerValue||0)
  };
@@ -85,6 +85,53 @@ const since=`(SELECT COALESCE(SUM(MAX(units,provider_units)),0) FROM creative_re
 const paidBalance=`(SELECT COALESCE(SUM(units),0) FROM creative_topups WHERE uid=? AND revoked=0)
  -(SELECT COALESCE(SUM(purchased_units),0) FROM creative_requests WHERE uid=?)`;
 
+const ownerLedgerReady=new WeakMap();
+async function initOwnerLedger(db){
+ await initLedger(db);
+ if(!ownerLedgerReady.has(db)){
+  const tables=(async()=>{
+   await db.prepare(`CREATE TABLE IF NOT EXISTS creative_owner_allowances (
+    uid TEXT PRIMARY KEY, budget INTEGER NOT NULL CHECK(budget>=0),
+    set_to INTEGER NOT NULL CHECK(set_to>=0 AND set_to<=100000),
+    updated INTEGER NOT NULL)`).run();
+   await db.prepare(`CREATE TABLE IF NOT EXISTS creative_owner_allowance_changes (
+    id INTEGER PRIMARY KEY, uid TEXT NOT NULL, set_to INTEGER NOT NULL, created INTEGER NOT NULL)`).run();
+   for(const [suffix,op] of [["insert","INSERT"],["update","UPDATE"]]){
+    await db.prepare(`CREATE TRIGGER IF NOT EXISTS creative_owner_allowance_audit_${suffix}
+     AFTER ${op} ON creative_owner_allowances BEGIN
+      INSERT INTO creative_owner_allowance_changes(uid,set_to,created) VALUES(NEW.uid,NEW.set_to,NEW.updated);
+     END`).run();
+   }
+  })().catch(err=>{ownerLedgerReady.delete(db);throw err;});
+  ownerLedgerReady.set(db,tables);
+ }
+ await ownerLedgerReady.get(db);
+}
+
+const OWNER_PERIOD="owner:self-v1",OWNER_MAX=100_000;
+// A separate non-expiring allowance, not a purchase, refund or member benefit.
+const walletPeriod=(a,now)=>a.owner===true
+ ?{key:OWNER_PERIOD,budget:0,refreshAt:null}
+ :creditPeriod(a,now);
+const walletBudget=(a,p)=>a.owner===true
+ ?{sql:"COALESCE((SELECT budget FROM creative_owner_allowances WHERE uid=?),0)",args:[a.uid]}
+ :{sql:"?",args:[p.budget]};
+
+export async function setOwnerAllowance(db,a,remaining,now=Date.now()){
+ if(a.owner!==true)fail("Active owner access required.",403);
+ if(!Number.isSafeInteger(remaining)||remaining<0||remaining>OWNER_MAX)
+  fail("Enter a whole number from 0 to 100,000.",400);
+ await requireCreativeLedgerMode(db,"live");
+ await initOwnerLedger(db);
+ // Set available credits to the requested amount, counting reservations in
+ // the same atomic write. Purchased credit receipts are never changed.
+ await db.prepare(`INSERT INTO creative_owner_allowances(uid,budget,set_to,updated)
+  VALUES(?,?+(${byPeriod}),?,?)
+  ON CONFLICT(uid) DO UPDATE SET budget=excluded.budget,set_to=excluded.set_to,updated=excluded.updated`)
+  .bind(a.uid,remaining,a.uid,OWNER_PERIOD,a.uid,OWNER_PERIOD,remaining,now).run();
+ return balance(db,a,now);
+}
+
 // Call only from a trusted, verified payment/coin settlement, never directly
 // from a browser request. A repeated receipt cannot mint more credits.
 export async function recordPurchasedCredits(db,{receipt,uid,units,now=Date.now()}){
@@ -108,10 +155,12 @@ export async function requireCreativeLedgerMode(db,mode){
  if(!["test","live"].includes(mode)||row?.mode!==mode)fail("Creative Credit wallet environment has not been configured.",503);
 }
 export async function balance(db,a,now=Date.now()){
- await initLedger(db);
- const p=creditPeriod(a,now),r=await db.prepare("SELECT "+byPeriod+" AS used,"+paidBalance+" AS purchased").bind(a.uid,p.key,a.uid,p.key,a.uid,a.uid).first();
- const allowanceRemaining=Math.max(0,p.budget-Number(r?.used||0)),purchasedRemaining=Math.max(0,Number(r?.purchased||0));
- return {tier:a.tier,budget:p.budget,remaining:allowanceRemaining+purchasedRemaining,allowanceRemaining,purchasedRemaining,refreshAt:p.refreshAt??null};
+ if(a.owner===true)await initOwnerLedger(db);else await initLedger(db);
+ const p=walletPeriod(a,now),b=walletBudget(a,p);
+ const r=await db.prepare("SELECT "+b.sql+" AS budget,"+byPeriod+" AS used,"+paidBalance+" AS purchased").bind(...b.args,a.uid,p.key,a.uid,p.key,a.uid,a.uid).first();
+ const available=Math.max(0,Number(r?.budget||0)-Number(r?.used||0)),purchasedRemaining=Math.max(0,Number(r?.purchased||0));
+ return {tier:a.tier,budget:p.budget,remaining:available+purchasedRemaining,allowanceRemaining:a.owner===true?0:available,purchasedRemaining,refreshAt:p.refreshAt??null,
+  ...(a.owner===true?{ownerAllowanceRemaining:available,ownerAllowanceMax:OWNER_MAX}:{})};
 }
 
 export function spendingCaps(env,{publicGeneration=false}={}){
@@ -129,19 +178,19 @@ export function spendingCaps(env,{publicGeneration=false}={}){
 export async function reserve(db,a,{units,requestId,kind,caps},now=Date.now()){
  if(!UUID.test(requestId||"")||!Number.isSafeInteger(units)||units<1||!["image","text"].includes(kind))fail("Invalid Creative Credit request");
  requestId=requestId.toLowerCase();
- await initLedger(db);
+ if(a.owner===true)await initOwnerLedger(db);else await initLedger(db);
  const perUser=caps?.perUser===true;
  if(!perUser&&(!Number.isSafeInteger(caps?.daily)||!Number.isSafeInteger(caps?.monthly)||caps.daily<=0||caps.monthly<caps.daily))fail("Creative spending limits are not configured",503);
- const p=creditPeriod(a,now),day=now-DAY,d=new Date(now),month=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);
+ const p=walletPeriod(a,now),b=walletBudget(a,p),day=now-DAY,d=new Date(now),month=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);
  // The wallet check and reservation remain atomic in both policies. Shared
  // mode additionally checks provider usage from all accounts in the same write.
  const sharedCheck=perUser?"":` AND (${since})+?<=? AND (${since})+?<=?`;
- const sql=`WITH wallet AS (SELECT MAX(0,?-(${byPeriod})) AS allowance,MAX(0,${paidBalance}) AS purchased)
+ const sql=`WITH wallet AS (SELECT MAX(0,${b.sql}-(${byPeriod})) AS allowance,MAX(0,${paidBalance}) AS purchased)
    INSERT INTO creative_requests (uid,request_id,period,kind,reserved,units,purchased_units,state,created,updated)
    SELECT ?,?,?,?,?,?,MAX(0,?-allowance),'reserved',?,? FROM wallet
    WHERE allowance+purchased>=?${sharedCheck}
    ON CONFLICT(uid,request_id) DO NOTHING`;
- const result=await db.prepare(sql).bind(p.budget,a.uid,p.key,a.uid,p.key,a.uid,a.uid,
+ const result=await db.prepare(sql).bind(...b.args,a.uid,p.key,a.uid,p.key,a.uid,a.uid,
   a.uid,requestId,p.key,kind,units,units,units,now,now,units,...(perUser?[]:[day,day,units,caps.daily,month,month,units,caps.monthly])).run();
  if(result.meta.changes===1)return {uid:a.uid,id:requestId,units};
  const prior=await db.prepare("SELECT state FROM creative_requests WHERE uid=? AND request_id=?").bind(a.uid,requestId).first();

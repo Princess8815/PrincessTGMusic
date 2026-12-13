@@ -10,7 +10,7 @@
 <body class="novel-body">
 <main class="novel">
  <header class="novel-hero">
-  <div><a href="../index.html">PrincessTG Creations</a><div class="eyebrow">STARLIGHT CREATIVE STUDIO</div><h1>Starlight Novel Crafter</h1>
+  <div><nav aria-label="Leave Novel Crafter"><a href="../index.html">← Back to website</a> · <a href="./docs.html?from=novel-crafter">Open PTG Docs</a></nav><div class="eyebrow">STARLIGHT CREATIVE STUDIO</div><h1>Starlight Novel Crafter</h1>
   <p>From the first idea to the last chapter, with your draft on your device.</p></div>
   <img src="../images/membership/marina.svg" width="126" height="126" alt="" aria-hidden="true">
  </header>
@@ -65,11 +65,20 @@
    </section>
    <section class="card section-generate" aria-labelledby="generate-title">
     <div class="section-heading"><h2 id="generate-title">Generation</h2><output id="balance"></output></div>
+    <p>Write here or <button type="button" class="quiet" id="import-word-generation">Import Word (.docx)</button>. Choose an estimate to unlock the Generate button. No credits are spent on an estimate.</p>
+    <details id="owner-credits" hidden>
+     <summary>Set my owner credits</summary>
+     <p>Set your own available allowance without Stripe. It does not change any purchased credits. Generating still bills the site’s OpenAI project.</p>
+     <label for="owner-credits-amount">Available owner credits</label>
+     <input id="owner-credits-amount" type="number" min="0" max="100000" step="1" inputmode="numeric" required>
+     <button type="button" id="owner-credits-save">Save my credits</button>
+     <p id="owner-credits-status" role="status" aria-live="polite"></p>
+    </details>
     <p>Preview an estimate before spending. Long chapters are generated in sections. Whole-book mode fills chapters below their minimum in order, using earlier continuity notes.</p>
     <button type="button" id="generate-chapter">Estimate current chapter</button>
     <button type="button" id="generate-book">Estimate whole book</button>
     <p id="plan-summary" aria-live="polite"></p>
-    <button type="button" id="start-job" hidden>Start with this credit limit</button>
+    <button type="button" id="start-job" disabled>Generate with this credit limit</button>
     <div id="job-controls" hidden>
      <label for="job-progress">Chapter progress</label><progress id="job-progress" value="0" max="1"></progress>
      <p id="job-label" aria-live="polite"></p>
@@ -150,6 +159,6 @@
   </ol>
  </details>
 </main>
-<script type="module" src="../script/novel-crafter.js"></script>
+<script type="module" src="../script/novel-crafter.js?v=owner-credits-1"></script>
 </body>
 </html>

@@ -92,7 +92,7 @@ function syncControls(){
  if(!project)return;
  const locked=running||!!project.job||quoting||opening||artBusy||exporting;
  document.querySelectorAll("[data-project],[data-chapter],[data-layout]").forEach(e=>{e.disabled=locked;});
- for(const id of ["new-project","import-word","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","accept-draft","discard-draft","restore-draft","candidate"])
+ for(const id of ["new-project","import-word","import-word-generation","projects","delete-project","add-chapter","delete-chapter","move-up","move-down","generate-chapter","generate-book","accept-draft","discard-draft","restore-draft","candidate"])
   $(id).disabled=locked;
  for(const id of ["art-role","art-quality","art-prompt","image-quote","art-file","image-send"])$(id).disabled=locked||artBusy;
  $("move-up").disabled=locked||selected===0;
@@ -101,8 +101,8 @@ function syncControls(){
  $("add-chapter").disabled=locked||project.chapters.length>=MAX_CHAPTERS;
  const custom=project.layout.paper==="custom";
  for(const field of ["width","height"])document.querySelector('[data-layout="'+field+'"]').disabled=locked||!custom;
- $("start-job").hidden=!estimate;
- $("start-job").disabled=locked||artBusy;
+ $("start-job").disabled=!estimate||locked||artBusy;
+ $("start-job").textContent=estimate?.whole?"Generate book":estimate?"Generate chapter":"Generate with this credit limit";
  $("image-send").hidden=!imageQuote;
  $("export-word").disabled=exporting||opening;
  $("export-ptg").disabled=exporting||opening;
@@ -189,17 +189,40 @@ const checkedCredits=quote=>{
  if(!Number.isSafeInteger(quote?.credits)||quote.credits<=0)throw Error("The service did not return a valid credit estimate.");
  return quote.credits;
 };
-async function balance(ctx){
- if(!here(ctx)||!membership?.ready||!meetsTier(tier(),"flowey"))return;
- try{
-  const value=await api(ctx,"balance");
-  if(here(ctx)&&membership?.ready&&meetsTier(tier(),"flowey")&&Number.isSafeInteger(value.remaining))
-   $("balance").textContent=fmt(value.remaining)+" credits available";
- }catch{if(here(ctx))$("balance").textContent="";}
+function showWallet(value){
+ const isOwner=Number.isSafeInteger(value.ownerAllowanceRemaining);
+ $("owner-credits").hidden=!isOwner;
+ if(isOwner){
+  const field=$("owner-credits-amount");
+  if(document.activeElement!==field&&!field.dataset.editing)field.value=String(value.ownerAllowanceRemaining);
+  $("owner-credits-status").textContent=fmt(value.ownerAllowanceRemaining)+" owner credits available.";
+ }
+ $("balance").textContent=membership?.ready&&meetsTier(tier(),"flowey")&&Number.isSafeInteger(value.remaining)
+  ?fmt(value.remaining)+" credits available":"";
 }
+async function balance(ctx){
+ if(!here(ctx)||!membership?.ready)return;
+ try{const value=await api(ctx,"balance");if(here(ctx))showWallet(value);}
+ catch{if(here(ctx))$("balance").textContent="";}
+}
+$("owner-credits-amount").oninput=e=>{e.target.dataset.editing="yes";};
+$("owner-credits-save").onclick=async()=>{
+ const ctx=owner,field=$("owner-credits-amount"),button=$("owner-credits-save"),status=$("owner-credits-status");
+ if(!here(ctx)||$("owner-credits").hidden||!field.reportValidity())return;
+ button.disabled=true;status.textContent="Saving…";
+ try{
+  const wallet=await api(ctx,"owner-allowance",{body:{remaining:field.valueAsNumber}});
+  if(!here(ctx))return;
+  delete field.dataset.editing;showWallet(wallet);
+  status.textContent="Saved. "+fmt(wallet.ownerAllowanceRemaining)+" owner credits available.";
+ }catch(e){if(here(ctx))status.textContent=e.message;}
+ finally{if(here(ctx))button.disabled=false;}
+};
 
 function clearWorkspace(){
  closeWordPreview();
+ $("owner-credits").hidden=true;$("owner-credits").open=false;$("owner-credits-save").disabled=false;
+ $("owner-credits-amount").value="";delete $("owner-credits-amount").dataset.editing;$("owner-credits-status").textContent="";
  $("novel-auth").hidden=false;app.hidden=true;
  for(const group of Object.values(form))group.forEach(el=>fill(el,""));
  $("candidate").value="";$("chapters").replaceChildren();$("projects").replaceChildren();$("art-prompt").value="";$("art-file").value="";
@@ -210,7 +233,7 @@ async function openAccount(state){
  const uid=state.uid||null;
  if(uid===owner?.uid){
   membership=state;
-  if(!state.ready||!meetsTier(tier(),"flowey"))$("balance").textContent="";
+  if(!state.ready)$("balance").textContent="";
   else void balance(owner);
   return;
  }
@@ -284,7 +307,7 @@ function closeWordPreview(){
  if(wordDialog.open)wordDialog.close();
  resetWordPreview();
 }
-$("import-word").onclick=guard(()=>{
+$("import-word").onclick=$("import-word-generation").onclick=guard(()=>{
  requireWorkspace();resetWordPreview();wordDialog.showModal();$("word-import-file").focus();
 });
 $("word-import-close").onclick=()=>{if(!wordSaving)closeWordPreview();};
@@ -440,8 +463,8 @@ async function prepareEstimate(whole){
   try{const t=planChapter(p,c,{regenerate:!whole});return t?[t]:[];}
   catch(e){throw Error(chapterTitle(c,i)+": "+e.message);}
  });
- if(!tasks.length){setStatus("Every chapter already meets its minimum. Estimate a current chapter to regenerate it.");return;}
- estimate=null;quoting=true;syncControls();setStatus("Checking Creative Credit prices…");
+ if(!tasks.length)throw Error("Every chapter already meets its minimum. Estimate a current chapter to regenerate it.");
+ estimate=null;quoting=true;syncControls();$("plan-summary").textContent="Checking Creative Credit prices…";setStatus("Checking Creative Credit prices…");
  try{
   const credits=await estimateTasks(ctx,p,tasks);
   if(!here(ctx,p))return;
@@ -450,8 +473,13 @@ async function prepareEstimate(whole){
   setStatus("Review the estimate before generating.");
  }finally{if(here(ctx,p)){quoting=false;syncControls();}}
 }
-$("generate-chapter").onclick=guard(()=>prepareEstimate(false));
-$("generate-book").onclick=guard(()=>prepareEstimate(true));
+const estimateFrom=(whole)=>guard(async()=>{
+ const ctx=owner,p=project;
+ try{await prepareEstimate(whole);}
+ catch(e){if(here(ctx,p)){$("plan-summary").textContent=e.message;setStatus(e.message);}}
+});
+$("generate-chapter").onclick=estimateFrom(false);
+$("generate-book").onclick=estimateFrom(true);
 $("start-job").onclick=guard(async()=>{
  const [ctx,p]=requireWorkspace();if(!estimate||p.job||!eligible("flowey"))return;
  const {tasks,credits}=estimate;estimate=null;
