@@ -14,7 +14,7 @@ export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAd
  const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
  const ring=element.querySelector(".quick-wheel-ring"),caption=element.querySelector(".quick-wheel-caption"),hint=element.querySelector(".quick-wheel-hint");
  const buttons=new Map();
- let staff=false,lockedUp=false,choice="wiki",replacing=false;
+ let staff=false,leftOpening=false,choice="wiki",replacing=false;
  function select(id,{focus=true}={}){
   const button=buttons.get(id);if(!button||button.hidden)return;
   choice=id;
@@ -47,9 +47,9 @@ export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAd
   staff=allowed===true;buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
   if(!staff&&choice==="admin"&&element.open)select("wiki");
  });
- function open({held=false}={}){
+ function open({leftHeld=false}={}){
   if(!game.active||game.developer?.active||game.developer?.busy||game.paused()||element.open)return false;
-  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();lockedUp=held;
+  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;
   const labels=game.gamepad?.active&&game.gamepad.labels();
   hint.textContent=labels?`D-pad or stick · ${labels.a} open · ${labels.b} back`:"Arrow keys or touch · Enter open · Esc back";
   element.showModal();select("wiki");return true;
@@ -61,14 +61,14 @@ export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAd
   event.preventDefault();select(wheelChoice(...vectors[event.key],staff));
  });
  element.addEventListener("close",()=>{
-  lockedUp=false;game.clearKeys();
+  leftOpening=false;game.clearKeys();
   if(!replacing&&game.active&&!document.querySelector("dialog[open]"))game.canvas.focus({preventScroll:true});
   replacing=false;
  });
- return {element,open,controller({x,y,edge,upHeld}){
+ return {element,open,controller({x,y,edge,leftHeld}){
   if(edge(1)||edge(9)){element.close();return;}
-  if(lockedUp){if(upHeld)return;lockedUp=false;}
-  const id=wheelChoice(x,y,staff);if(id&&choice!==id)select(id);
+  if(leftOpening&&!leftHeld)leftOpening=false;
+  const id=leftOpening?null:wheelChoice(x,y,staff);if(id&&choice!==id)select(id);
   if(edge(0))choose(choice);
  }};
 }

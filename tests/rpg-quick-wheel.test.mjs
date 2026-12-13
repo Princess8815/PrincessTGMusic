@@ -1,30 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {quickWheelPress,wheelChoice,WHEEL_HOLD_MS} from "../rpg/script/quick-wheel-input.js";
+import {l3Press,wheelChoice,L3_SPRINT_MS} from "../rpg/script/quick-wheel-input.js";
 
-test("a tap of D-pad up changes hotbar once and never opens the wheel",()=>{
- let press=quickWheelPress(null,100,true,true);
- assert.deepEqual(press,{since:100,action:null});
- press=quickWheelPress(press.since,120,true,false);
- assert.equal(press.action,null);
- press=quickWheelPress(press.since,200,false,false);
- assert.deepEqual(press,{since:null,action:"hotbar"});
- assert.equal(quickWheelPress(press.since,300,false,false).action,null);
+test("tap L3 toggles sheath exactly once, on release",()=>{
+ let result=l3Press(null,100,true,true);
+ assert.deepEqual(result,{since:100,sheath:false,sprint:false});
+ result=l3Press(result.since,200,false,false);
+ assert.deepEqual(result,{since:null,sheath:true,sprint:false});
+ assert.equal(l3Press(result.since,300,false,false).sheath,false);
 });
-
-test("holding D-pad up opens the wheel once and never changes hotbar on release",()=>{
- const then=100;
- let press=quickWheelPress(null,then,true,true);
- press=quickWheelPress(press.since,then+WHEEL_HOLD_MS,true,false);
- assert.deepEqual(press,{since:null,action:"wheel"});
- assert.equal(quickWheelPress(press.since,900,true,false).action,null);
- assert.equal(quickWheelPress(press.since,950,false,false).action,null);
+test("hold L3 sprints without toggling manual sheath on release",()=>{
+ let result=l3Press(null,100,true,true);
+ result=l3Press(result.since,100+L3_SPRINT_MS,true,false);
+ assert.deepEqual(result,{since:100,sheath:false,sprint:true});
+ assert.deepEqual(l3Press(result.since,500,false,false),{since:null,sheath:false,sprint:false});
 });
-
-test("changing contexts disarms the existing button hold",()=>{
- assert.equal(quickWheelPress(null,600,true,false).action,null);
- assert.equal(quickWheelPress(null,700,false,false).action,null);
- assert.equal(quickWheelPress(100,100+WHEEL_HOLD_MS,false,false).action,"wheel");
+test("target combo or changing contexts consumes the pending tap",()=>{
+ assert.deepEqual(l3Press(100,150,true,true,true),{since:null,sheath:false,sprint:false});
+ assert.equal(l3Press(null,300,true,false).sprint,false);
+ assert.equal(l3Press(null,700,false,false).sheath,false);
 });
 
 test("radial selections resolve to visible actions without relying on spatial focus",()=>{

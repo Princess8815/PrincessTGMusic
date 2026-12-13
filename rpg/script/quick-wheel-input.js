@@ -1,13 +1,11 @@
-export const WHEEL_HOLD_MS=500;
-// Hotbar stays on a quick tap. Cancel any in-flight press when leaving play.
-export function quickWheelPress(since=null,now,held,started){
- if(!held){
-  if(since===null)return {since:null,action:null};
-  return {since:null,action:now-since>=WHEEL_HOLD_MS?"wheel":"hotbar"};
- }
- if(since===null&&!started)return {since:null,action:null};
+// L3 tap toggles the weapon; hold starts sprinting without changing sheath preference.
+export const L3_SPRINT_MS=180;
+export function l3Press(since=null,now,held,started,combo=false){
+ if(combo)return {since:null,sheath:false,sprint:false};
+ if(!held)return {since:null,sheath:since!==null&&now-since<L3_SPRINT_MS,sprint:false};
+ if(since===null&&!started)return {since:null,sheath:false,sprint:false};
  const start=since??now;
- return now-start>=WHEEL_HOLD_MS?{since:null,action:"wheel"}:{since:start,action:null};
+ return {since:start,sheath:false,sprint:now-start>=L3_SPRINT_MS};
 }
 
 export function wheelChoice(x,y,staff){
