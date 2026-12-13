@@ -1,0 +1,3 @@
+import {TIERS,TIER_ORDER} from "./membership-tiers.mjs";
+const host=document.getElementById("tier-comparison");
+for(const id of TIER_ORDER){const p=TIERS[id],card=document.createElement("article");card.className="dp-card";if(["bubbles","marina"].includes(id)){const img=document.createElement("img");img.src=new URL("../images/membership/"+id+".svg",import.meta.url);img.alt=p.name;img.width=120;card.append(img);}const h=document.createElement("h3");h.textContent=p.name+" · $"+p.priceCents/100+"/month";const d=document.createElement("p");d.textContent=p.description;const c=document.createElement("p");c.textContent=p.multiplier+"× Star Coins · "+p.credits.toLocaleString()+" Creative Credits/month";card.append(h,d,c);host.append(card);}

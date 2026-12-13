@@ -13,7 +13,7 @@ export function watchSelfMembership(callback){
   if(!user)return;
   const uid=user.uid,values={},seen=new Set();let failed=false;
   const valid=()=>generation===epoch&&auth.currentUser?.uid===uid;
-  const publish=()=>{if(!valid())return;const staff=seen.has("account")&&activeMembershipStaff(values.account);if(failed){callback({ready:false,uid,staff,error:failed.message,errorSource:failed.source,errorCode:failed.code});return;}if(seen.size===3)callback({ready:true,uid,staff,expiresAt:values.membership?.expiresAt?.toMillis?.()??null,override:values.override?.mode||"actual"});};
+  const publish=()=>{if(!valid())return;const staff=seen.has("account")&&activeMembershipStaff(values.account);if(failed){callback({ready:false,uid,staff,error:failed.message,errorSource:failed.source,errorCode:failed.code});return;}if(seen.size===3)callback({ready:true,uid,staff,active:!!values.account&&(values.account.status??"active")==="active"&&values.account.role!=="banned",tier:values.membership?.tier,expiresAt:values.membership?.expiresAt?.toMillis?.()??null,override:values.override?.mode||"actual"});};
   for(const [key,ref] of [["account",doc(db,"users",uid)],["membership",doc(db,"memberships",uid)],["override",doc(db,overrideCollection(),uid)]]){
    stops.push(onSnapshot(ref,{includeMetadataChanges:true},snap=>{if(!valid()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;values[key]=snap.data();seen.add(key);publish();},err=>{if(!valid())return;failed={source:key==="override"?overrideCollection():key==="membership"?"memberships":"users",code:err.code||"",message:err.message||"Membership unavailable."};console.warn("Membership lookup failed",failed.source,failed.code,failed.message);publish();}));
   }

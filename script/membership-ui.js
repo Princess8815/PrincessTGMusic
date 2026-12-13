@@ -1,0 +1,11 @@
+import {watchSelfMembership} from "./staff-membership.js";
+import {TIERS,activeTier,meetsTier} from "./membership-tiers.mjs";
+export const currentTier=s=>s.ready?activeTier({staff:s.staff,override:s.override,tier:s.tier,expiresAt:s.expiresAt,active:s.active}):"bubbles";
+export function upgradeDialog(required="flowey"){
+ let d=document.getElementById("ptg-upgrade-dialog");
+ if(!d){d=document.createElement("dialog");d.id="ptg-upgrade-dialog";d.style.cssText="max-width:420px;padding:24px;border-radius:18px;background:#fff0f7;color:#42243f;border:2px solid #ec93bf";const img=document.createElement("img");img.src=new URL("../images/membership/marina.svg",import.meta.url);img.width=140;img.alt="Marina";const title=document.createElement("h2");title.dataset.title="";const p=document.createElement("p");p.dataset.desc="";const a=document.createElement("a");a.href=new URL("../pages/membership-store.html",import.meta.url);a.textContent="Compare memberships and upgrade";const close=document.createElement("button");close.textContent="Maybe later";close.style.margin="16px";close.onclick=()=>d.close();d.append(img,title,p,a,close);document.body.append(d);}
+ d.querySelector("[data-title]").textContent="Discover "+TIERS[required].name+" membership";d.querySelector("[data-desc]").textContent=TIERS[required].description;if(!d.open)d.showModal();
+}
+export function attachUpgrade(nav){const a=document.createElement("a");a.href=new URL("../pages/membership-store.html",import.meta.url);a.className="ptg-nav-link";a.style.cssText="display:flex;align-items:center;justify-content:center;gap:4px;background:#f6c2df;color:#44213b;border-radius:12px;font-weight:bold";for(const id of ["bubbles","label","marina"]){if(id==="label"){a.append("➜ Upgrade membership ←");continue;}const img=document.createElement("img");img.src=new URL("../images/membership/"+id+".svg",import.meta.url);img.width=48;img.alt="";if(id==="marina")img.style.transform="scaleX(-1)";a.append(img);}nav.prepend(a);
+ watchSelfMembership(s=>{if(!s.ready||!s.uid||meetsTier(currentTier(s),"aqualily"))return;const key="ptg-first-upgrade:"+s.uid;try{if(localStorage.getItem(key))return;localStorage.setItem(key,"1");}catch{return;}upgradeDialog("aqualily");});
+}
