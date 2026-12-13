@@ -10,3 +10,9 @@
 .ptg-music-button[aria-pressed="true"]{background:#bd8cff;color:#1b122a}
 .ptg-music-button:focus-visible{outline:3px solid #d0b6ff;outline-offset:2px}
 @media(max-width:600px){.ptg-add-playlist__content{right:auto;left:0}}
+
+.profile-playlist-transfer{margin-top:1rem;padding-top:.75rem;border-top:1px solid currentColor;display:grid;gap:.5rem;min-width:0}
+.profile-playlist-transfer summary{cursor:pointer;padding:.5rem 0;font-weight:600}
+.profile-playlist-transfer label,.profile-playlist-transfer input,.profile-playlist-transfer textarea,.profile-playlist-transfer button{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:.4rem 0}
+.profile-playlist-transfer textarea{resize:vertical;font:inherit}
+#profile-playlist-import-result{overflow-wrap:anywhere;max-height:18rem;overflow:auto;font-size:.9rem}

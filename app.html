@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#30283f"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/site.webmanifest"><link rel="icon" type="image/png" href="/ptg-app-icon-192.png?v=2"><link rel="apple-touch-icon" href="/ptg-app-icon-192.png?v=2"><title>PrincessTG Creations App</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#30283f;color:#ffe0ee;font:16px system-ui;display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
+header{flex:none;padding:5px 8px;display:flex;align-items:center;gap:8px;min-width:0}
+header>strong{font-size:.85rem;white-space:nowrap}
+nav,.controls{display:flex;gap:6px;align-items:center}
+nav{overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+nav::-webkit-scrollbar{display:none}
+.controls{flex-wrap:wrap}
+button,select{color:#30283f;background:#ffc7e4;border:0;border-radius:8px;padding:8px 12px;font:inherit;min-height:44px}
+button{cursor:pointer}button:disabled{opacity:.55;cursor:default}button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:#ff91bf;box-shadow:inset 0 0 0 2px #30283f}
+nav button{flex:none;font-size:.85rem;padding:6px 10px;min-height:44px}
+iframe{width:100%;flex:1;min-height:0;border:0;background:white}
+#ptg-mobile-player{position:relative;flex:none;background:#30283f;border-top:1px solid #67536d;min-width:0}
+#player-bar{display:flex;align-items:center;gap:6px;padding:4px 8px;min-height:52px}
+#player-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;color:#ffe0ee;padding:4px;min-height:44px}
+#player-toggle .music-symbol{font-size:1.25rem;color:#ff91bf;flex:none}
+#track{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+#player-chevron{flex:none;font-size:1rem}
+#mini-play,#mini-next{flex:none;min-width:44px;padding:6px;font-size:1.1rem}
+#player-panel{position:absolute;z-index:5;bottom:100%;left:0;right:0;max-height:min(65vh,calc(100vh - 120px));max-height:min(65dvh,calc(100dvh - 120px));overflow-y:auto;overscroll-behavior:contain;padding:12px;background:#30283f;border:1px solid #67536d;border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px #0005}
+#player-panel[hidden]{display:none}
+.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.panel-heading button{background:transparent;color:#ffe0ee;padding:4px 8px}
+audio{display:block;width:100%;height:44px;margin:4px 0 8px}
+details{margin:10px 0 0;border-top:1px solid #67536d;padding-top:4px}summary{cursor:pointer;padding:10px 2px}fieldset{border:1px solid #a68ca9;border-radius:8px;min-width:0}fieldset label{display:inline-flex;align-items:center;min-height:44px;margin-right:12px}
+#player-panel p{font-size:.85rem;margin:8px 0;color:#e8cddd}
+#status{display:block;overflow-wrap:anywhere;padding:0 12px 4px;font-size:.75rem;max-height:2.8em;overflow:auto}
+#status:empty{display:none}
+@media(max-width:600px){header>strong{display:none}nav{justify-content:space-between}nav button{padding:6px 8px}}
+#download-progress{padding:5px 10px 7px;border-top:1px solid #67536d;background:#392c45}
+#download-progress[hidden],#download-details[hidden]{display:none}
+#download-summary{display:flex;justify-content:space-between;gap:8px;width:100%;background:transparent;color:#ffe0ee;text-align:left;padding:3px 0;min-height:34px;font-size:.85rem}
+#download-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#download-meter{width:100%;height:9px;display:block;accent-color:#ff91bf}
+#download-details{max-height:25dvh;overflow:auto;font-size:.8rem}
+#download-details p{margin:5px 0;overflow-wrap:anywhere}
+#download-details button{font-size:.8rem;min-height:38px;padding:5px 9px}
+#download-result{display:block;margin-top:4px;font-size:.75rem;overflow-wrap:anywhere}
+</style></head><body><header><strong>PrincessTG Creations</strong><nav aria-label="App navigation"><button data-page="/">Home</button><button data-page="/audioPlayer/index.html">Music</button><button data-page="/pages/profile.html#tab-playlists">Playlists</button><button data-page="/pages/mobile-games.html">Games</button><button id="install">Install</button></nav></header><iframe id="site" title="PrincessTG Creations" src="/"></iframe><section id="ptg-mobile-player" aria-label="Persistent music player"></section><noscript>This app requires JavaScript. Visit <a href="/">the website</a>.</noscript><script type="module" src="/script/mobile-player.js"></script></body></html>

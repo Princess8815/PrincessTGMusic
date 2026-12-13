@@ -59,7 +59,9 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
   if (path.resolve(output)!==path.resolve(root,"dist")) throw Error("Unexpected output directory");
   fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
   // The RPG entry point imports the browser recorder from scripts/ (plural).
-  const entries = mode === "cloudflare" ? [...PUBLIC, "scripts"] : PUBLIC;
+  const appPages=["app.html","push-admin.html"];
+  const appAssets=["site-sw.js","site.webmanifest","ptg-app-icon.svg","ptg-app-icon-192.png","ptg-app-icon-512.png"];
+  const entries = mode === "cloudflare" ? [...PUBLIC, "scripts", ...appPages, ...appAssets] : [...PUBLIC,...appPages];
   for(const entry of entries){
     fs.cpSync(path.join(root,entry),path.join(output,entry),{
       recursive:true,filter: source=>{

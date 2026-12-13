@@ -29,7 +29,7 @@ function safeLayout(value={}){
  if(l.top+l.bottom>=l.height-.25){l.top=.25;l.bottom=.25;}
  l.paper=Object.hasOwn(presets,l.paper)?l.paper:"custom";
  l.orientation=l.width>l.height?"landscape":"portrait";
- l.header=String(l.header||"").slice(0,240);l.footer=String(l.footer||"").slice(0,240);l.numbers=!!l.numbers;return l;
+ l.header=String(l.header||"").slice(0,240);l.footer=String(l.footer||"").slice(0,240);l.numbers=!!l.numbers;l.numberStart=Math.round(finite(l.numberStart,0,99999,1));l.numberPosition=l.numberPosition==="header"?"header":"footer";return l;
 }
 // Do not retain scripts, event handlers, embedded frames, network images or unsafe URLs.
 const tags=new Set("P DIV SPAN BR B STRONG I EM U S STRIKE DEL SUB SUP H1 H2 H3 H4 H5 H6 BLOCKQUOTE PRE CODE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH HR A IMG FONT".split(" "));
@@ -90,6 +90,7 @@ function makePage(data,index){
  const paper=document.createElement("article");paper.className="doc-paper";
  const head=document.createElement("div");head.className="doc-header";
  const foot=document.createElement("div");foot.className="doc-footer";
+ for(const [element,key] of [[head,"header"],[foot,"footer"]]){element.tabIndex=0;element.setAttribute("role","button");element.setAttribute("aria-label","Edit "+key);element.title="Click to edit "+key;element.onclick=()=>editDecoration(key);element.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();editDecoration(key)}}}
  const ed=document.createElement("div");ed.className="doc-content";ed.contentEditable="true";ed.setAttribute("role","textbox");ed.setAttribute("aria-multiline","true");ed.spellcheck=true;ed.innerHTML=sanitize(data.html)||"<p><br></p>";
  const ink=document.createElementNS(ns,"svg");ink.classList.add("doc-ink");ink.setAttribute("viewBox","0 0 "+model.layout.width*96+" "+model.layout.height*96);
  for(const p of validInk(data.ink))ink.append(inkPath(p));
@@ -112,8 +113,8 @@ function render(){
 function updateDecorations(){
  pages().forEach((p,i)=>{
   p.querySelector(".doc-content").setAttribute("aria-label","Document page "+(i+1));
-  p.querySelector(".doc-header").textContent=model.layout.header;
-  p.querySelector(".doc-footer").textContent=[model.layout.footer,model.layout.numbers?String(i+1):""].filter(Boolean).join("   ·   ");
+  p.querySelector(".doc-header").textContent=decorationText("header",i);
+  p.querySelector(".doc-footer").textContent=decorationText("footer",i);
  });
 }
 function setActive(i){active=Math.max(0,Math.min(pages().length-1,i));pages().forEach((p,n)=>p.dataset.active=String(n===active));updateInfo();}
@@ -514,11 +515,11 @@ function htmlExport(){
  '@media print { html, body { background: white; margin: 0; padding: 0; } section.paper { margin: 0; box-shadow: none; } .content { overflow: hidden; } }'
  ].join("\n");
  return ['<!doctype html>','<html lang="en">','<head>','  <meta charset="utf-8">','  <meta name="viewport" content="width=device-width, initial-scale=1">','  <meta name="referrer" content="no-referrer">','  <meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">','  <title>'+esc(model.title)+'</title>','  <style>',css,'  </style>','</head>','<body>',
- ...model.pages.map((p,i)=>['<section class="paper" aria-label="Page '+(i+1)+'">','  <header>'+esc(l.header)+'</header>','  <div class="content">',content(p.html),'  </div>','  <svg class="ink" xmlns="'+ns+'" viewBox="0 0 '+l.width*96+' '+l.height*96+'">',p.ink.map(v=>inkPath(v).outerHTML).join("\n"),'  </svg>','  <footer>'+esc([l.footer,l.numbers?i+1:""].filter(Boolean).join(" · "))+'</footer>','</section>'].join("\n")),
+ ...model.pages.map((p,i)=>['<section class="paper" aria-label="Page '+(i+1)+'">','  <header>'+esc(decorationText("header",i))+'</header>','  <div class="content">',content(p.html),'  </div>','  <svg class="ink" xmlns="'+ns+'" viewBox="0 0 '+l.width*96+' '+l.height*96+'">',p.ink.map(v=>inkPath(v).outerHTML).join("\n"),'  </svg>','  <footer>'+esc(decorationText("footer",i))+'</footer>','</section>'].join("\n")),
  '</body>','</html>',''].join("\n");
 }
 function printDoc(){updateInfo();if(pages().some(p=>p.dataset.overflow==="true")){say("Some text extends beyond the paper. Use Insert → Flow overflowing text or Page break here before printing.");alert("One or more pages overflow. Use Insert → Flow overflowing text or move text to another page before printing, so nothing is clipped.");return;}window.print();}
-function setZoom(n){zoom=finite(n,40,130,90)/100;app.style.setProperty("--zoom",zoom);$("doc-zoom").value=zoom*100;$("doc-zoom-label").value=Math.round(zoom*100)+"%";}
+function setZoom(n){zoom=finite(n,10,300,100)/100;app.style.setProperty("--zoom",zoom);$("doc-zoom").value=zoom*100;$("doc-zoom-label").value=Math.round(zoom*100)+"%";}
 const on=(i,f)=>$(i).addEventListener("click",f);
 document.querySelectorAll("[data-ribbon]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-ribbon]").forEach(t=>t.setAttribute("aria-selected",String(t===b)));document.querySelectorAll("[data-ribbon-panel]").forEach(p=>p.hidden=p.dataset.ribbonPanel!==b.dataset.ribbon);});
 document.querySelectorAll("[data-cmd]").forEach(b=>{if(toggleCommands.has(b.dataset.cmd))b.setAttribute("aria-pressed","false");b.addEventListener("mousedown",e=>e.preventDefault());b.onclick=()=>cmd(b.dataset.cmd);});
@@ -536,13 +537,17 @@ on("doc-table-row",()=>{const cell=currentCell();if(!cell){say("Click inside a t
 on("doc-table-column",()=>{const cell=currentCell();if(!cell){say("Click inside a table first.");return;}for(const row of cell.closest("table").rows)row.insertCell(Math.min(cell.cellIndex+1,row.cells.length)).innerHTML="<br>";mark();});
 on("doc-link",()=>{const v=prompt("Enter an http(s) URL or mailto link");const href=v&&safeHref(v);if(href)cmd("createLink",href);else if(v)say("Enter a valid website or mailto link.");});on("doc-rule",()=>cmd("insertHorizontalRule"));on("doc-symbol",()=>{const v=prompt("Enter a symbol","♥");if(v)cmd("insertText",v);});
 on("doc-header-footer",()=>{const h=prompt("Header text",model.layout.header);if(h===null)return;const f=prompt("Footer text",model.layout.footer);if(f===null)return;model.layout=safeLayout({...model.layout,header:h,footer:f});updateDecorations();mark();});
-on("doc-page-numbers",()=>{model.layout.numbers=!model.layout.numbers;updateDecorations();mark();});
+function decorationText(key,i){const l=model.layout;return [l[key],l.numbers&&l.numberPosition===key?String(i+l.numberStart):""].filter(Boolean).join("   ·   ")}
+function editDecoration(key){const d=$("doc-decoration-dialog");$("doc-decoration-title").textContent="Edit "+key;$("doc-decoration-text").value=model.layout[key];$("doc-number-enabled").checked=model.layout.numbers;$("doc-number-start").value=model.layout.numberStart;$("doc-number-position").value=model.layout.numberPosition;d.dataset.key=key;d.showModal();}
+on("doc-page-numbers",()=>editDecoration("footer"));
+on("doc-decoration-save",()=>{const d=$("doc-decoration-dialog");model.layout=safeLayout({...model.layout,[d.dataset.key]:$("doc-decoration-text").value,numbers:$("doc-number-enabled").checked,numberStart:$("doc-number-start").value,numberPosition:$("doc-number-position").value});updateDecorations();mark();d.close()});
+on("doc-decoration-cancel",()=>$("doc-decoration-dialog").close());
 on("doc-draw-toggle",()=>toggleDraw(!drawing));on("doc-erase",()=>{if(!drawing)toggleDraw(true);eraser=!eraser;$("doc-erase").setAttribute("aria-pressed",String(eraser));say(eraser?"Eraser: tap an ink stroke to remove it.":"Pen active.");});
 on("doc-draw-clear",()=>{if(confirm("Clear all ink on this page?")){pages()[active].querySelector(".doc-ink").replaceChildren();mark();}});
 function presetDimensions(){const p=presets[$("doc-paper").value];if(p){const [w,h]=$("doc-orientation").value==="landscape"?[p[1],p[0]]:p;$("doc-width").value=w;$("doc-height").value=h;}}
 $("doc-paper").onchange=presetDimensions;$("doc-orientation").onchange=()=>{if($("doc-paper").value==="custom"){const w=$("doc-width").value;$("doc-width").value=$("doc-height").value;$("doc-height").value=w;}else presetDimensions();};
-on("doc-layout-apply",()=>{model.layout=safeLayout({...model.layout,paper:$("doc-paper").value,width:$("doc-width").value,height:$("doc-height").value,top:$("doc-margin-top").value,bottom:$("doc-margin-bottom").value,left:$("doc-margin-left").value,right:$("doc-margin-right").value});applyLayout();mark();});
-$("doc-zoom").oninput=e=>setZoom(Number(e.target.value));on("doc-fit",()=>setZoom(Math.floor(($("doc-paper-scroll").clientWidth-50)/(model.layout.width*96)*100)));
+on("doc-layout-apply",()=>{model.layout=safeLayout({...model.layout,paper:$("doc-paper").value,width:$("doc-width").value,height:$("doc-height").value,top:$("doc-margin-top").value,bottom:$("doc-margin-bottom").value,left:$("doc-margin-left").value,right:$("doc-margin-right").value});applyLayout();flowOverflow();mark();});
+$("doc-zoom").oninput=e=>setZoom(Number(e.target.value));on("doc-fit",()=>{fitMode="width";autoFitPage=true;fitWholePage()});
 on("doc-toc",()=>toc());on("doc-toc-refresh",()=>toc(true));on("doc-find",()=>{const v=prompt("Find text");if(!v)return;const q=v.toLowerCase();const i=editors().findIndex(e=>e.innerText.toLowerCase().includes(q));if(i<0){say("Text not found.");return;}go(i,true);say("Text found on page "+(i+1)+".");});
 on("doc-replace",()=>{const a=prompt("Find exact text");if(!a)return;const b=prompt("Replace with","");if(b===null)return;let count=0;for(const ed of editors()){const walker=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT);let n;while(n=walker.nextNode()){const parts=n.data.split(a);if(parts.length>1){count+=parts.length-1;n.data=parts.join(b);}}}mark();say("Replaced "+count+" occurrence(s) within text runs.");});
 let shareContext=null,shareBusy=false;
@@ -551,7 +556,7 @@ function shareState(state){
  if(!shareContext)return;
  shareContext.state=state;
  $("doc-share-url").value=state?shareUrl(state.token):"";
- shareMessage(state?(state.visibility==="public"?"Published on the public board.":"Unlisted · anyone with this link can read."):"Private · no shared copy.");
+ shareMessage(state?(state.visibility==="public"?"Published on the public board.":"Anyone with this link can read in their browser without downloading or signing in."):"Private · no shared copy.");
  for(const id of ["doc-share-copy","doc-share-mail","doc-share-email","doc-share-revoke"])$(id).disabled=!state||shareBusy;
 }
 function shareCurrent(c){return c===shareContext&&c.generation===generation&&c.uid===uid&&c.id===model.id&&$("doc-share-dialog").open;}
@@ -604,8 +609,15 @@ on("doc-share-mail",()=>{const c=shareContext;if(!shareCurrent(c)||!c.state)retu
 });
 on("doc-share-email",()=>{const url=$("doc-share-url").value;if(url)location.href="mailto:?subject="+encodeURIComponent(model.title)+"&body="+encodeURIComponent("Read this PrincessTG document:\n"+url);});
 on("doc-save",()=>void save());on("doc-print",printDoc);on("doc-new",()=>void switchDoc(blank()));on("doc-library",()=>void library());on("doc-library-close",()=>$("doc-library-dialog").close());
-on("doc-import",()=>$("doc-import-file").click());$("doc-import-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{if(f.size>25_000_000)throw Error("File exceeds 25 MB.");const text=await f.text();let value=blank();value.title=f.name.replace(/\.[^.]+$/,"");if(/\.(ptgdoc|json)$/i.test(f.name)){value=normalize(JSON.parse(text));value.id=id();}else if(/\.html?$/i.test(f.name)){value.pages=[{html:sanitize(text),ink:[]}];}else{const p=node("p",text);p.style.whiteSpace="pre-wrap";value.pages=[{html:text.split(/\r?\n/).map(x=>node("p",x).outerHTML).join(""),ink:[]}];}await switchDoc(value);}catch(error){say(publicError(error,"PTG-303"));}};
-on("doc-export",()=>download(filename()+".ptgdoc",JSON.stringify({format:"PrincessTG Docs",version:1,...collect()},null,2),"application/json"));
+async function importDocument(f){if(!f)return;try{if(!ready)throw Error("Wait for your workspace to load.");if(f.size>25_000_000)throw Error("File exceeds 25 MB.");let value=blank();value.title=f.name.replace(/\.[^.]+$/,"");const word=/\.docx$/i.test(f.name);if(word){say("Importing Word document…");const mod=await import("https://cdn.jsdelivr.net/npm/mammoth@1.9.1/+esm");const mammoth=mod.default||mod;const result=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});value.pages=[{html:sanitize(result.value),ink:[]}];}else{const text=await f.text();if(/\.(ptgdoc|ptg|json)$/i.test(f.name)){value=normalize(JSON.parse(text));value.id=id();}else if(/\.html?$/i.test(f.name)){value.pages=[{html:sanitize(text),ink:[]}];}else if(/\.doc$/i.test(f.name)){throw Error("Save legacy Word files as .docx first.");}else{value.pages=[{html:text.split(/\r?\n/).map(x=>node("p",x).outerHTML).join(""),ink:[]}];}}await switchDoc(value);if(word&&model.id===value.id){await Promise.all([...host.querySelectorAll("img")].map(i=>i.decode().catch(()=>{})));flowOverflow();say("Word imported. Review formatting and page breaks before printing.");}}catch(error){say(publicError(error,"PTG-303"));alert(error.message);}}
+on("doc-import",()=>$("doc-import-file").click());$("doc-import-file").onchange=e=>{const f=e.target.files[0];e.target.value="";void importDocument(f);};
+if("launchQueue" in window)window.launchQueue.setConsumer(async params=>{for(const handle of params.files||[]){while(!ready)await new Promise(r=>setTimeout(r,100));await importDocument(await handle.getFile());}});
+on("doc-booklet",()=>{updateInfo();if(pages().some(p=>p.dataset.overflow==="true")){alert("Flow overflowing text before printing.");return}const l=model.layout,n=Math.ceil(pages().length/4)*4;const sheet=confirm("Print on US Letter? Cancel selects A4.")?[11,8.5]:[11.69,8.27];const scale=Math.min(sheet[0]/2/l.width,sheet[1]/l.height);const root=document.createElement("div");root.id="doc-booklet-print";const style=document.createElement("style");style.textContent=`@media screen{#doc-booklet-print{display:none}} @media print{@page{size:${sheet[0]}in ${sheet[1]}in;margin:0}body.docs-body>*:not(#doc-booklet-print){display:none!important}#doc-booklet-print{display:block!important}.booklet-side{display:flex;width:${sheet[0]}in;height:${sheet[1]}in;break-after:page;overflow:hidden}.booklet-side:last-child{break-after:auto}.booklet-slot{position:relative;width:50%;height:100%;overflow:hidden}.booklet-slot .doc-paper{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%) scale(${scale})!important;transform-origin:center;outline:none!important}}`;root.append(style);for(const k of ["paper-w","paper-h","mt","mb","ml","mr"]){root.style.setProperty("--"+k,getComputedStyle(pages()[0]).getPropertyValue("--"+k))}const add=(a,b)=>{const side=node("div");side.className="booklet-side";for(const p of [a,b]){const slot=node("div");slot.className="booklet-slot";if(p<=pages().length){const copy=pages()[p-1].querySelector(".doc-paper").cloneNode(true);copy.querySelectorAll("[contenteditable]").forEach(e=>e.removeAttribute("contenteditable"));slot.append(copy)}side.append(slot)}root.append(side)};for(let i=0;i<n/4;i++){add(n-2*i,1+2*i);add(2+2*i,n-1-2*i)}document.body.append(root);const printStyle=$("doc-print-size"),previous=printStyle.textContent;printStyle.textContent="";window.addEventListener("afterprint",()=>{root.remove();printStyle.textContent=previous},{once:true});alert("Booklet pages are reordered. Select landscape, actual size (100%), double-sided printing, flip on short edge, and disable browser headers/footers.");window.print();});
+
+on("doc-export",()=>download(filename()+".ptgdoc",JSON.stringify({format:"PrincessTG Docs",version:1,...collect()},null,2),"application/x-ptgdoc"));
+function smartExport(){const html=htmlExport();const project={format:"PrincessTG Docs",version:1,...collect()};delete project.id;const payload=JSON.stringify(project).replace(/</g,"\\u003c");const site="https://PrincessTG-Creations.com/pages/docs.html";const toolbar='<nav class="smart-toolbar"><strong>✿ PrincessTG Docs · Welcome!</strong> <a href="'+site+'?install=1" target="_blank" rel="noopener noreferrer">Install PrincessTG Docs</a> <button id="smart-open">Open in PrincessTG Docs</button> <button id="smart-save">Download editable .ptgdoc</button><p>Meet Bubbles, your little reading companion! No installation needed to read this document.</p><a href="#ptg-reading">Continue reading without installing</a><p>To edit, open the website and choose the downloaded project in File → Open.</p></nav>';const script=`<script type="application/json" id="ptg-project">${payload}</script><script>(()=>{const data=document.getElementById("ptg-project").textContent;function save(){const url=URL.createObjectURL(new Blob([data],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=(JSON.parse(data).title||"document").replace(/[<>:"/\\\\|?*]/g,"_")+".ptgdoc";a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}document.getElementById("smart-save").onclick=save;document.getElementById("smart-open").onclick=()=>{save();window.open("${site}?open=1","_blank","noopener,noreferrer")}})();</script>`;return html.replace("default-src 'none';","default-src 'none'; script-src 'unsafe-inline';").replace("</style>",".smart-toolbar{max-width:850px;margin:0 auto 20px;padding:16px;background:#30283f;color:white;border-radius:12px}.smart-toolbar a,.smart-toolbar button{display:inline-block;background:#ffc7e4;color:#30283f;padding:9px;margin:5px;border:0;border-radius:6px;font:inherit;cursor:pointer}.smart-toolbar p{margin:8px 0 0}@media print{.smart-toolbar{display:none!important}}</style>").replace("<body>","<body>"+toolbar+'<div id="ptg-reading"></div>').replace("</body>",script+"</body>")}
+on("doc-export-smart",()=>download(filename()+".smart.html",smartExport(),"text/html;charset=utf-8"));
+let installPrompt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;$("doc-install").textContent="Install PrincessTG Docs"});on("doc-install",async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else alert("In Chrome or Edge, open the browser menu and choose Install page as app / Install PrincessTG Docs if available. If already installed, open the app from your Start menu.");});if(new URLSearchParams(location.search).has("install")){const d=$("doc-install-welcome");d.showModal();$("doc-welcome-install").onclick=()=>$("doc-install").click();$("doc-welcome-close").onclick=()=>d.close();}if(new URLSearchParams(location.search).has("open")){const timer=setInterval(()=>{if(ready){clearInterval(timer);say("Choose File → Open project and select your downloaded .ptgdoc file.");document.querySelector('[data-ribbon="file"]').click();}},150);}
 on("doc-export-html",()=>download(filename()+".html",htmlExport(),"text/html;charset=utf-8"));
 on("doc-export-text",()=>download(filename()+".txt",editors().map(e=>e.innerText).join("\n\f\n"),"text/plain;charset=utf-8"));
 on("doc-export-word",async()=>{
@@ -691,3 +703,48 @@ setInterval(()=>{if(!document.hidden&&!mascot.hidden&&!drag&&$("bubbles-speech")
 window.addEventListener("resize",placeSpeech);
 
 window.addEventListener("resize",()=>{if(mascot.style.left){const r=mascot.getBoundingClientRect();position(r.left,r.top);}});
+
+on("doc-collapse-ribbon",()=>{const collapsed=app.dataset.ribbonCollapsed!=="true";app.dataset.ribbonCollapsed=String(collapsed);$("doc-collapse-ribbon").textContent=collapsed?"Show tools ▾":"Hide tools ▴";$("doc-collapse-ribbon").setAttribute("aria-expanded",String(!collapsed));});
+document.querySelectorAll("[data-ribbon]").forEach(b=>b.addEventListener("click",()=>{app.dataset.ribbonCollapsed="false";$("doc-collapse-ribbon").textContent="Hide tools ▴";$("doc-collapse-ribbon").setAttribute("aria-expanded","true")}));
+let autoFitPage=true;let fitMode='width';
+function fitWholePage(){if(!ready||!autoFitPage)return;const area=$("doc-paper-scroll");const width=area.clientWidth-32,height=area.clientHeight-32;if(width<=0||height<=0)return;const next=Math.max(10,Math.floor(100*Math.min(width/(model.layout.width*96),fitMode==='page'?height/(model.layout.height*96):Infinity,3)));if(Math.abs(zoom*100-next)>.1)setZoom(next);}
+on("doc-fit-page",()=>{fitMode="page";autoFitPage=true;fitWholePage();go(active);});
+$("doc-zoom").addEventListener("input",()=>{autoFitPage=false;});
+
+new ResizeObserver(fitWholePage).observe($("doc-paper-scroll"));
+new MutationObserver(()=>requestAnimationFrame(fitWholePage)).observe(host,{childList:true});
+on("doc-layout-apply",()=>requestAnimationFrame(fitWholePage));
+window.addEventListener("resize",fitWholePage);
+requestAnimationFrame(fitWholePage);
+
+on("doc-quick-open",()=>$("doc-import-file").click());
+const downloadMenu=$("doc-download-menu"),downloadButton=$("doc-quick-download");
+function closeDownload(){downloadMenu.hidden=true;downloadButton.setAttribute("aria-expanded","false")}
+on("doc-quick-download",()=>{downloadMenu.hidden=!downloadMenu.hidden;downloadButton.setAttribute("aria-expanded",String(!downloadMenu.hidden));if(!downloadMenu.hidden){const r=downloadButton.getBoundingClientRect();downloadMenu.style.left=Math.min(r.left,window.innerWidth-240)+"px";downloadMenu.style.top=r.bottom+4+"px"}});
+downloadMenu.querySelectorAll("[data-download]").forEach(b=>b.onclick=()=>{closeDownload();$(b.dataset.download).click()});
+document.addEventListener("click",e=>{if(!downloadMenu.contains(e.target)&&!downloadButton.contains(e.target))closeDownload()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDownload()});
+on("doc-reading-zoom",()=>{autoFitPage=false;setZoom(100);go(active)});
+
+const mainMenu=$("doc-main-menu"),hamburger=$("doc-hamburger");
+$("doc-account-slot").append($("auth-container"));
+function closeMainMenu(){mainMenu.hidden=true;hamburger.setAttribute("aria-expanded","false")}
+on("doc-hamburger",()=>{mainMenu.hidden=!mainMenu.hidden;hamburger.setAttribute("aria-expanded",String(!mainMenu.hidden));});
+document.addEventListener("click",e=>{if(!mainMenu.contains(e.target)&&!hamburger.contains(e.target))closeMainMenu()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMainMenu()});
+mainMenu.querySelectorAll("button").forEach(b=>b.addEventListener("click",closeMainMenu));
+
+const siteMenuButton=$("doc-site-menu");
+on("doc-site-menu",()=>{$("ptg-mobile-toggle")?.click();siteMenuButton.focus()});
+new MutationObserver(()=>{const open=document.body.classList.contains("ptg-menu-open");siteMenuButton.setAttribute("aria-expanded",String(open));siteMenuButton.textContent=open?"× Close site":"☰ Site";}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+
+// Default to readable editing size; whole-sheet preview remains opt-in.
+requestAnimationFrame(fitWholePage);
+
+on("doc-fit-width",()=>{fitMode="width";autoFitPage=true;fitWholePage()});
+
+on("doc-primary-export",()=>$("doc-export").click());
+
+on("doc-primary-share",()=>void openSharing());
+
+on("doc-primary-install",()=>$("doc-install").click());

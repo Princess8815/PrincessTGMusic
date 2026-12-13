@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import {offlineLease,validOfflineLease,LEASE_MS} from "../script/offline-membership.mjs";
+const now=1000000000;
+test("free and expired memberships cannot get offline access",()=>{for(const s of [{ready:false,uid:"a"},{ready:true,uid:"a",expiresAt:now},{ready:true,uid:"a"},{ready:true,uid:"a",staff:true,override:"free",expiresAt:now+1000}])assert.equal(offlineLease(s,now),null)});
+test("paid access is limited to expiry or seven days",()=>{const l=offlineLease({ready:true,uid:"a",expiresAt:now+1000},now);assert.equal(l.until,now+1000);assert.equal(validOfflineLease(l,"a",now+999),true);assert.equal(validOfflineLease(l,"a",now+1000),false);assert.equal(offlineLease({ready:true,uid:"a",expiresAt:now+LEASE_MS*2},now).until,now+LEASE_MS)});
+test("staff complimentary paid access follows site policy",()=>{const l=offlineLease({ready:true,uid:"a",staff:true},now);assert.equal(l.until,now+LEASE_MS);assert.equal(validOfflineLease(l,"b",now),false);assert.equal(validOfflineLease(l,"a",now-1),false);assert.equal(validOfflineLease({...l,until:now+LEASE_MS+1},"a",now),false)});
