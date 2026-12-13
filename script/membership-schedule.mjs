@@ -3,6 +3,21 @@ import {meetsTier,TIERS} from "./membership-tiers.mjs";
 export const DAY=86400000;
 export const monthKey=now=>new Date(now).toISOString().slice(0,7);
 export const asTime=value=>typeof value==="number"?value:Date.parse(value||"");
+const monthIndex=d=>d.getUTCFullYear()*12+d.getUTCMonth();
+// Use the original anniversary day, not the clamped result from a previous month.
+export function calendarMonth(anchor,index){
+ const d=new Date(anchor),target=new Date(anchor);
+ target.setUTCDate(1);target.setUTCMonth(target.getUTCMonth()+index);
+ const end=new Date(target);end.setUTCMonth(end.getUTCMonth()+1,0);
+ target.setUTCDate(Math.min(d.getUTCDate(),end.getUTCDate()));
+ return target.getTime();
+}
+function calendarCredit(g,now){
+ const anchor=new Date(g.calendarAnchor),offset=monthIndex(new Date(g.start))-monthIndex(anchor);
+ let i=0;
+ while(i+1<g.periods&&calendarMonth(g.calendarAnchor,offset+i+1)<=now)i++;
+ return {index:i,refreshAt:i===g.periods-1?g.end:calendarMonth(g.calendarAnchor,offset+i+1)};
+}
 
 export function membershipGrants(value){
  if(value==null)return null;
@@ -34,9 +49,10 @@ export function scheduledCreditPeriod(account,now=Date.now()){
  if(!meetsTier(current.tier,"flowey"))return {key:"inactive",budget:0};
  const g=current.grant;
  if(g){
-  const index=Math.min(g.periods-1,Math.floor((now-g.start)/(30*DAY)));
+  const calendar=Number.isSafeInteger(g.calendarAnchor)&&g.calendarAnchor>0?calendarCredit(g,now):null;
+  const index=calendar?.index??Math.min(g.periods-1,Math.floor((now-g.start)/(30*DAY)));
   return {key:g.id+":"+index,budget:TIERS[current.tier].credits,
-   refreshAt:Math.min(g.end,current.expiry,index===g.periods-1?g.end:g.start+(index+1)*30*DAY)};
+   refreshAt:Math.min(g.end,current.expiry,calendar?.refreshAt??(index===g.periods-1?g.end:g.start+(index+1)*30*DAY))};
  }
  // A stable key avoids a fresh budget from repeated legacy lookups. Imported
  // period metadata keeps its old key so any already recorded spend follows it.

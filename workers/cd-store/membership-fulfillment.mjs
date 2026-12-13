@@ -48,3 +48,23 @@ export function revokePurchase(fields={},id,now){
  const kept=grants.filter(g=>g.id!==id).map(g=>g.start>=refunded.end?{...g,start:g.start-unused,end:g.end-unused}:g);
  return asFields(fields,kept,legacyEnd,now);
 }
+
+// A Stripe invoice defines the exact paid calendar interval. Never move it to
+// a proposed local date. Calendar grants can't extend or replace prior prepaid time.
+export function paidCalendarTerm(fields={},term,now){
+ const {grants,legacyEnd}=timeline(fields,now);
+ if(grants.some(g=>g.id===term.id))return null;
+ const retained=grants.filter(g=>g.end>now);
+ if(term.start<legacyEnd&&legacyEnd>now||retained.some(g=>g.start<term.end&&g.end>term.start)){
+  throw Object.assign(Error("Paid calendar term overlaps a prior membership. Review without replacing purchased time."),{status:409});
+ }
+ if(term.end<=now)return null;
+ if(retained.length>=60)throw Object.assign(Error("Too many membership terms"),{status:409});
+ return asFields(fields,[...retained,term],Math.min(legacyEnd,term.start),now);
+}
+export function revokeCalendarTerm(fields={},id,now){
+ const {grants,legacyEnd}=timeline(fields,now);
+ const target=grants.find(g=>g.id===id&&g.subscriptionId);
+ if(!target)return null;
+ return asFields(fields,grants.filter(g=>g.id!==id),legacyEnd,now);
+}

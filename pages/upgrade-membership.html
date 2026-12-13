@@ -20,7 +20,7 @@
   <header class="store-hero">
    <p class="store-eyebrow">PrincessTG Creations</p>
    <h1>Upgrade Membership</h1>
-   <p>Choose your axolotl. Plans are prepaid and never renew automatically.</p>
+   <p>Choose your axolotl. Plans renew on your billing anniversary until canceled. Cancel anytime in Profile.</p>
   </header>
   <section class="dp-section" aria-label="Choose a membership">
    <p id="digital-status" role="status" aria-live="polite">Checking availability…</p>
@@ -37,12 +37,22 @@
     <button id="billing-monthly" type="button" role="tab" aria-selected="true" aria-controls="tier-comparison">Monthly</button>
     <button id="billing-annual" type="button" role="tab" aria-selected="false" aria-controls="tier-comparison" tabindex="-1">Annual <span>2 months free</span></button>
    </div>
-   <p id="billing-details">One payment for 30 days.</p>
+   <p id="billing-details">Renews on the same calendar date each month.</p>
    <div id="tier-comparison" class="dp-grid" role="tabpanel" aria-labelledby="billing-monthly" tabindex="0"></div>
+   <dialog id="membership-renewal-consent" class="dp-dialog" aria-labelledby="renewal-consent-title">
+    <h2 id="renewal-consent-title">Review automatic renewal</h2>
+    <p id="renewal-consent-terms"></p>
+    <p>You can cancel auto-renew in Profile. You’ll keep access until the end of the time you paid for.</p>
+    <form method="dialog" class="dp-actions">
+     <button type="submit" value="continue">Continue to payment</button>
+     <button type="submit" class="dp-secondary" value="cancel">Back</button>
+    </form>
+   </dialog>
    <section id="member-payment-panel" class="store-panel checkout-panel" aria-labelledby="member-payment-title" hidden>
     <h2 id="member-payment-title">Review &amp; pay</h2>
     <p id="member-pay-mode"></p>
     <p id="member-order-line"></p>
+    <p id="member-renewal-terms"></p>
     <p id="member-payment-status" role="status" aria-live="polite"></p>
     <dl class="checkout-totals">
      <dt>Membership</dt><dd id="member-pay-subtotal"></dd>

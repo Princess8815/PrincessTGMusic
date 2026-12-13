@@ -1,3 +1,4 @@
+import {autoRenewAvailable,planInterval,reserveRenewal,reconcileMembershipInvoice,recoverRecurringCheckout,recurringRefund,recurringAccount,abandonRecurringCheckout} from "./membership-renewals.mjs";
 import {membershipPack} from "../../script/membership-tiers.mjs";
 import {scheduledMembership} from "../../script/membership-schedule.mjs";
 import {tierProducts,grantPurchase,revokePurchase,fieldsToState} from "./membership-fulfillment.mjs";
@@ -23,7 +24,7 @@ async function storage(env){
  const token=await accessToken(env,env.FIREBASE_PROJECT),root="projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents",url="https://firestore.googleapis.com/v1/"+root,headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
  const read=async path=>{const r=await fetch(url+"/"+path.split("/").map(encodeURIComponent).join("/"),{headers});if(r.status===404)return null;if(!r.ok)fail("Digital store storage unavailable.",503);return r.json();};
  const commit=async writes=>{const r=await fetch(url+":commit",{method:"POST",headers,body:JSON.stringify({writes})});if(r.ok)return true;const e=await r.json().catch(()=>({}));if([409,412].includes(r.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(e.error?.status))return false;fail("Digital store save not confirmed.",503);};
- return {root,read,commit,mode:env.STORE_MODE,taxCode:env.MEMBERSHIP_TIER_CHECKOUT==="yes"?env.MEMBERSHIP_TIER_TAX_CODE:null};
+ return {root,read,commit,mode:env.STORE_MODE,renewalsEnabled:autoRenewAvailable(env),taxCode:env.MEMBERSHIP_TIER_CHECKOUT==="yes"?env.MEMBERSHIP_TIER_TAX_CODE:null};
 }
 // Test entries override matching live IDs without hiding later live additions.
 const mergedCatalog=(live,test)=>[...new Map([...validateCatalog(live??[]),...validateCatalog(test??[])].map(p=>[p.id,p])).values()];
@@ -59,7 +60,7 @@ function purchasable(packs,taxCode){
  // orders. The existing admin catalog can override copy/activation of a SKU.
  return [...new Map([...defaults,...current.filter(p=>p.kind!=="membership"||p.tier)].map(p=>[p.id,p])).values()];
 }
-export async function digitalStart({read,commit,root,uid,input,stripe,origin,clock=Date.now,mode="live",taxCode=null,publishableKey=null,email=null}){
+export async function digitalStart({read,commit,root,uid,input,stripe,origin,clock=Date.now,mode="live",taxCode=null,publishableKey=null,email=null,renewalsEnabled=false}){
  if(!UUID.test(input.id||""))fail("Invalid checkout reference.");
  const user="users/"+uid,account=await read(user);if(!active(account))fail("Active verified account required.",403);
  const path=orderPath(input.id,mode);let doc=await read(path),order=unpack(doc);
@@ -72,8 +73,13 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
   if(input.expectedPriceCents!==undefined&&input.expectedPriceCents!==pack.priceCents)fail("Price changed. Refresh to see the current price before buying.",409);
   const elements=input.checkoutSurface==="elements";
   if(elements&&(!(pack.kind==="membership")||!elementsKey(publishableKey,mode)||!validCheckoutEmail(email)))fail("Integrated membership checkout is unavailable.",503);
-  order={id:input.id,uid,pack,created:clock(),status:"pending",sessionId:null,mode,...(elements?{checkoutSurface:"elements"}:{})};
-  if(!await commit([{verify:root+"/"+user,currentDocument:pre(account)},...guards,jsonWrite(root,path,order,null)]))fail("Checkout changed. Retry the same reference.",409);
+  const autoRenew=renewalsEnabled&&pack.kind==="membership"&&!!pack.tier;
+  if(autoRenew&&(!elements||input.autoRenewConsent!==true))fail("Confirm the automatic renewal terms before you subscribe.",400);
+  if(!autoRenew&&input.autoRenewConsent===true)fail("This store cannot create a recurring subscription yet.",503);
+  const now=clock();
+  order={id:input.id,uid,pack,created:now,status:"pending",sessionId:null,mode,...(elements?{checkoutSurface:"elements"}:{}),...(autoRenew?{autoRenew:true,renewalConsentAt:now}:{})};
+  const reservation=autoRenew?await reserveRenewal({read,root,mode,uid,order,stripe,now}):[];
+  if(!await commit([{verify:root+"/"+user,currentDocument:pre(account)},...guards,...reservation,jsonWrite(root,path,order,null)]))fail("Checkout changed. Retry the same reference.",409);
   doc=await read(path);order=unpack(doc);
  }
  if(order.uid!==uid||order.pack.id!==input.packId)fail("Checkout belongs to another purchase.",403);
@@ -87,9 +93,11 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
   // Prices and quantities come only from the persisted pack snapshot.
   const returnPage=order.pack.kind==="membership"?"upgrade-membership.html":"star-coin-store.html",prefix=origin==="https://princess8815.github.io"?"/PrincessTGMusic":"";
   const returnUrl=origin+prefix+"/pages/"+returnPage+"?digitalReturn="+order.id+"&session_id={CHECKOUT_SESSION_ID}";
-  const base="line_items[0][price_data]",params={mode:"payment","payment_method_types[0]":"card","automatic_tax[enabled]":"true",billing_address_collection:elements?"auto":"required",client_reference_id:order.id,
+  const base="line_items[0][price_data]",params={mode:order.autoRenew?"subscription":"payment","payment_method_types[0]":"card","automatic_tax[enabled]":"true",billing_address_collection:elements?"auto":"required",client_reference_id:order.id,
    ...(elements?{ui_mode:"elements",return_url:returnUrl,"adaptive_pricing[enabled]":"false",customer_email:email}:{success_url:returnUrl,cancel_url:origin+prefix+"/pages/"+returnPage+"?digitalCancel="+order.id}),
-   "metadata[digital_order_id]":order.id,"payment_intent_data[metadata][digital_order_id]":order.id,
+   "metadata[digital_order_id]":order.id,
+   ...(order.autoRenew?{"subscription_data[metadata][digital_order_id]":order.id,"subscription_data[metadata][ptg_membership]":"calendar_v1",
+    [base+"[recurring][interval]"]:planInterval(order.pack)}:{"payment_intent_data[metadata][digital_order_id]":order.id}),
    "line_items[0][quantity]":"1",[base+"[currency]"]:"usd",[base+"[unit_amount]"]:String(order.pack.priceCents),[base+"[tax_behavior]"]:"exclusive",
    [base+"[product_data][name]"]:order.pack.name,[base+"[product_data][description]"]:order.pack.description,[base+"[product_data][tax_code]"]:order.pack.taxCode,
    expires_at:String(Math.floor(order.created/1000)+3600)};
@@ -101,12 +109,12 @@ export async function digitalStart({read,commit,root,uid,input,stripe,origin,clo
    const fresh=unpack(await read(path));if(fresh?.sessionId!==session.id)fail("Checkout save not confirmed. Retry the same reference.",503);
   }
  }
- if(elements&&(!sessionOK(session?.id,mode)||session.livemode!==(mode==="live")||session.client_reference_id!==order.id||session.metadata?.digital_order_id!==order.id||session.ui_mode!=="elements"))fail("Stripe checkout could not be verified.",502);
+ if(elements&&(!sessionOK(session?.id,mode)||session.livemode!==(mode==="live")||session.client_reference_id!==order.id||session.metadata?.digital_order_id!==order.id||session.ui_mode!=="elements"||session.mode!==(order.autoRenew?"subscription":"payment")))fail("Stripe checkout could not be verified.",502);
  if(session.status==="complete")return {id:order.id,status:"processing",sessionId:session.id};
  if(session.status!=="open")return {id:order.id,status:"expired"};
  if(elements){
   if(typeof session.client_secret!=="string"||!session.client_secret.startsWith(session.id+"_secret_"))fail("Stripe payment form could not be loaded.",502);
-  return {id:order.id,status:"pending",surface:"elements",clientSecret:session.client_secret,publishableKey,mode,sessionId:session.id,packName:order.pack.name,priceCents:order.pack.priceCents};
+  return {id:order.id,status:"pending",surface:"elements",clientSecret:session.client_secret,publishableKey,mode,sessionId:session.id,packName:order.pack.name,priceCents:order.pack.priceCents,autoRenew:order.autoRenew===true,interval:order.autoRenew?planInterval(order.pack):null};
  }
  if(typeof session.url!=="string"||!session.url.startsWith("https://checkout.stripe.com/"))return {id:order.id,status:"expired"};
  return {id:order.id,status:"pending",url:session.url,sessionId:session.id};
@@ -160,21 +168,27 @@ async function verifySession(session,stripe,mode="live"){
 }
 export async function digitalEndpoint(env,input,stripe,origin){
  const s=await storage(env),action=input?.action,mode=s.mode;
- if(action==="catalog")return {mode,membershipPayment:elementsKey(env.STRIPE_PUBLISHABLE_KEY,mode)?"elements":null,packs:purchasable(await catalog(s.read,mode),s.taxCode).filter(p=>p.active).map(({taxCode,...p})=>p)};
+ if(action==="catalog")return {mode,membershipPayment:elementsKey(env.STRIPE_PUBLISHABLE_KEY,mode)?"elements":null,membershipAutoRenew:s.renewalsEnabled,packs:purchasable(await catalog(s.read,mode),s.taxCode).filter(p=>p.active).map(({taxCode,...p})=>p)};
  const {uid,email}=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,input?.idToken,true,true);
  if(["list","save","order"].includes(action))return {...await digitalAdminAction({...s,uid,input}),mode};
  if(action==="start")return digitalStart({...s,uid,input,stripe,origin,publishableKey:env.STRIPE_PUBLISHABLE_KEY,email});
+ if(action==="abandonRecurringCheckout")return abandonRecurringCheckout({...s,uid,stripe},input.id);
+ if(action==="subscription"||action==="cancelAutoRenewal"){
+  if(action==="cancelAutoRenewal"&&input.confirmed!==true)fail("Confirm that you want to cancel auto-renew.");
+  return recurringAccount({...s,uid,stripe},{cancel:action==="cancelAutoRenewal"});
+ }
  if(action==="testBalance"&&mode==="test"){const account=await s.read("users/"+uid);if(!active(account))fail("Active account required.",403);const [m,v]=await Promise.all([s.read("digitalTestMemberships/"+uid),s.read("digitalTestWallets/"+uid)]);return {expiresAt:m?.fields?.expiresAt?.timestampValue||null,tier:scheduledMembership(fieldsToState(m?.fields)).tier,balance:Number(v?.fields?.balance?.integerValue||0),mode};}
  if(action==="status"){
   if(!UUID.test(input.id||""))fail("Invalid purchase reference.");
   const order=unpack(await s.read(orderPath(input.id,mode)));if(!order||order.uid!==uid)fail("Purchase not found.",404);
-  if(order.status==="refund_review")return {status:order.status};
+  if(["refund_review","canceled"].includes(order.status))return {status:order.status};
   const sid=order.sessionId||input.sessionId;
   if(!sessionOK(sid,mode))return {status:order.status};
   const session=await stripe("checkout/sessions/"+sid);
   if(session.metadata?.digital_order_id!==order.id||session.client_reference_id!==order.id)fail("Purchase does not match.",403);
   if(session.status==="expired")return {status:"expired"};
   if(session.status!=="complete"||session.payment_status!=="paid")return {status:"pending"};
+  if(order.autoRenew)return recoverRecurringCheckout({...s,stripe},order,session);
   return fulfillDigital({...s,id:order.id,session,...await verifySession(session,stripe,mode)});
  }
  fail("Unknown digital store action.");
@@ -184,7 +198,13 @@ export async function digitalWebhook(env,stripe,sessionId){
  const session=await stripe("checkout/sessions/"+sessionId),id=session.metadata?.digital_order_id;
  if(!UUID.test(id||""))return;
  if(session.status!=="complete"||session.payment_status!=="paid")return;
- const s=await storage(env);return fulfillDigital({...s,id,session,...await verifySession(session,stripe,mode)});
+ const s=await storage(env);
+ if(session.mode==="subscription"){
+  const order=unpack(await s.read(orderPath(id,mode)));
+  if(order?.autoRenew)return recoverRecurringCheckout({...s,stripe},order,session);
+  return;
+ }
+ return fulfillDigital({...s,id,session,...await verifySession(session,stripe,mode)});
 }
 export async function digitalIntentWebhook(env,stripe,intent){
  const mode=env.STORE_MODE;if(!configured(env)||!UUID.test(intent?.metadata?.digital_order_id||""))return;
@@ -193,4 +213,15 @@ export async function digitalIntentWebhook(env,stripe,intent){
  if(order.sessionId){const session=await stripe("checkout/sessions/"+order.sessionId);if(session.status!=="complete"||session.payment_status!=="paid")fail("Digital checkout completion pending.",503);return fulfillDigital({...s,id:order.id,session,...await verifySession(session,stripe,mode)});}
  // A checkout session webhook or customer return handles the rare binding race.
  fail("Digital checkout binding pending.",503);
+}
+
+export async function digitalRecurringInvoiceWebhook(env,stripe,invoiceId){
+ if(!configured(env))return;
+ const s=await storage(env);
+ return reconcileMembershipInvoice({...s,stripe,invoiceId});
+}
+export async function digitalRecurringRefundWebhook(env,stripe,intentId){
+ if(!configured(env))return;
+ const s=await storage(env);
+ return recurringRefund({...s,stripe},intentId);
 }

@@ -15,8 +15,8 @@ function selectPeriod(next,focus=false){
  }
  host.setAttribute("aria-labelledby",tabs[Number(annual)].id);
  document.getElementById("billing-details").textContent=annual
-  ?"One payment for 365 days at the price of ten monthly plans. Credits still arrive monthly."
-  :"One payment for 30 days.";
+  ?"Renews once a year on your anniversary. Pay for ten months and get the full year. Credits still arrive monthly."
+  :"Renews on the same calendar date each month. If a month is shorter, it renews on its last day.";
  if(focus)tabs[Number(annual)].focus();
  showOffers();
 }
@@ -50,8 +50,8 @@ for(const tier of TIER_ORDER){
   const {expected,available}=tierOffers(tier,host.catalog??[])[Number(annual)];
   price.textContent=money(expected.priceCents)+(annual?" / year":" / month");
   const savings=annual?"Save "+money(p.priceCents*12-expected.priceCents)+" vs. monthly. ":"";
-  note.textContent=savings+(available?(host.membershipPayment==="elements"?"Prepaid, no auto-renewal.":"In-page checkout isn’t available on this Worker yet."):host.catalogState==="loading"?"Checking checkout…":annual?"This price isn’t available for checkout yet.":"Not currently listed.");
-  buy.disabled=!available||host.membershipPayment!=="elements"||!!host.checkoutBlocked;buy.textContent="Buy "+p.name;
+  note.textContent=savings+(available?(host.membershipPayment==="elements"&&host.membershipAutoRenew?"Renews until canceled.":"Auto-renew checkout isn’t available on this Worker yet."):host.catalogState==="loading"?"Checking checkout…":annual?"This price isn’t available for checkout yet.":"Not currently listed.");
+  buy.disabled=!available||host.membershipPayment!=="elements"||!host.membershipAutoRenew||!!host.checkoutBlocked;buy.textContent="Buy "+p.name;
   buy.setAttribute("aria-label","Buy "+p.name+" "+(annual?"annually":"monthly"));
   buy.onclick=()=>document.dispatchEvent(new CustomEvent("ptg:membership-buy",{detail:{id:expected.id,priceCents:expected.priceCents}}));
  }

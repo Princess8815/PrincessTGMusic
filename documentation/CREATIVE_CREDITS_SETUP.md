@@ -7,18 +7,26 @@ required for this release.
 
 ## Paid terms and credits
 
-- Bubbles is free, and Flowey, Aqualily and Marina are prepaid at $10, $30 and
-  $99 per 30 days. Their 365-day options cost ten monthly payments ($100, $300 and $990 respectively), a two-month saving. Annual credits still arrive in twelve windows. These are
-  one-time Stripe payments, not auto-renewing subscriptions.
-- Users with existing paid time receive Flowey during that time. New terms
-  queue behind already-purchased time, including changes to a higher or lower
-  tier. A refund/dispute removes the attributable unspent term, shifts later
-  paid terms forward, and flags the order for review; previously spent credits
-  do not return. Legacy purchases without a tracked grant require review.
+- Bubbles is free. Flowey, Aqualily and Marina renew at $10, $30 and
+  $99 per calendar month or $100, $300 and $990 per calendar year, plus
+  applicable tax. Annual is two months cheaper than twelve monthly payments.
+  Stripe bills on the subscription anniversary, with month-end adjustment
+  when a month is shorter. This is not a fixed 30-day or 365-day interval.
+- Existing prepaid purchases retain their paid-through dates and never
+  transition to auto-renew by themselves. Subscribe after existing prepaid
+  access ends so there is no overlap or double charge.
+- Members can use **Profile → Membership renewal → Cancel auto-renew**.
+  An active plan stops renewing at period end. Canceling an unpaid plan also
+  stops Stripe payment retries. The site keeps all separately verified paid
+  access through its paid-through date. A refund or dispute removes only
+  the grant attached to that payment; it does not move future Stripe billing
+  dates or silently cancel a subscription.
 - Credits do not roll over or carry a cash value. Legacy users receive 2,000
   Creative Credits each UTC calendar month while active. New schedules receive
-  an allowance at the start of each paid credit window, and the twelfth
-  annual allowance is usable through day 365. The three paid budgets are
+  an allowance at the start of each paid credit window. Recurring annual terms
+  refill monthly on the original billing day (clamped to month end where
+  necessary), with the final allowance usable through the paid-through date.
+  Previously sold prepaid calendar-independent terms keep their original schedule. The three paid budgets are
   2,000, 10,000 and 50,000 credits per window.
 - 1,000 is approximately $1 of PrincessTG allowance **before** the 15%
   operating margin. Do not describe credits as exactly $1 of OpenAI spend.
@@ -45,7 +53,18 @@ required for this release.
    it needs (such as country or postal code). Test the exact amount shown on
    the page and complete the payment in place. Guest sign-in and unfinished
    checkouts must not create duplicate charges. The older hosted checkout
-   stays available for outstanding order references and legacy storefronts.
+   stays available for outstanding one-time order references and legacy storefronts.
+   Enable **invoice.paid** on the existing Stripe sandbox webhook alongside
+   Checkout completion and refund/dispute events. A subscription never gets a
+   new grant merely because Stripe sent an active status: the Worker requires
+   a matching paid invoice and verifies its charge. A failed renewal does not
+   extend paid time.
+   Start with a fresh sandbox account without already-paid test time. Verify
+   a successful initial payment, a renewal using a sandbox test clock where
+   available, a short-month anniversary, and a cancellation from Profile:
+   Stripe must show cancel-at-period-end and the paid-through date must not move.
+   Live recurring sales also require explicit `MEMBERSHIP_AUTO_RENEW=yes` on the
+   **live** Worker after those checks. Leave it unset for now.
 3. Verify the OpenAI project can access the two configured models with the
    existing server-side `OPENAI_API_KEY` secret. Do not put the key in chat,
    Git, JavaScript, or Firebase. Set a project spend alert/limit separately

@@ -186,7 +186,7 @@ test("integrated membership uses Stripe Elements, automatic tax and no shipping 
  const phase={root,read:f.read,commit:f.commit,uid,mode:"test",origin:"https://branch.princesstgcreations.pages.dev",clock:()=>NOW,
   input:{id,packId:pack.id,expectedPriceCents:1000,checkoutSurface:"elements",billing_address_collection:"required",ui_mode:"hosted"},
   email:"player@example.com",publishableKey:"pk_test_fixture"};
- const session={id:"cs_test_elements123",ui_mode:"elements",status:"open",livemode:false,client_reference_id:id,
+ const session={id:"cs_test_elements123",ui_mode:"elements",mode:"payment",status:"open",livemode:false,client_reference_id:id,
   metadata:{digital_order_id:id},client_secret:"cs_test_elements123_secret_fixture"};
  let created=0;
  const stripe=async(path,params,key)=>{

@@ -15,6 +15,7 @@
   <script type="module" src="../script/profile-promotions.js"></script>
   <script type="module" src="../script/profile.js"></script>
   <script type="module" src="../script/profile-membership.js"></script>
+  <script type="module" src="../script/profile-membership-renewal.js"></script>
   <script type="module" src="../script/profile-creative-credits.js"></script>
 <link rel="stylesheet" href="../styles/digital-packs.css">
   <script type="module" src="../script/star-coins.js"></script>
@@ -92,6 +93,19 @@
         </p>
 
         <section class="profile-field dp-membership"><strong>Membership:</strong> <span id="profile-membership-status" class="dp-membership-badge">Checking…</span><p id="profile-membership-perks"></p><p id="profile-membership-remaining"></p><p id="profile-membership-end"></p><p id="profile-membership-override" hidden></p><a href="upgrade-membership.html">Buy or extend membership</a><p id="profile-test-membership" hidden></p></section>
+        <section id="profile-membership-renewal" class="profile-field dp-membership" hidden>
+          <h3>Membership renewal</h3>
+          <p id="profile-renewal-summary" role="status" aria-live="polite"></p>
+          <button id="profile-cancel-renewal" type="button" hidden>Cancel auto-renew</button>
+        </section>
+        <dialog id="profile-renewal-dialog" class="dp-dialog" aria-labelledby="profile-renewal-title">
+         <h2 id="profile-renewal-title">Cancel auto-renew?</h2>
+         <p id="profile-renewal-confirm-text"></p>
+         <form method="dialog" class="dp-actions">
+          <button type="submit" value="confirm">Cancel auto-renew</button>
+          <button type="submit" value="back" class="dp-secondary">Keep membership renewing</button>
+         </form>
+        </dialog>
         <details class="profile-field dp-membership" id="profile-creative-credits" hidden>
           <summary>Creative Credits balance and history</summary>
           <p id="profile-creative-balance"></p>

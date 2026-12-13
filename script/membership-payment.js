@@ -33,6 +33,9 @@ export async function mountMembershipPayment(data,{isCurrent,verify,status,mode,
  const panel=$("member-payment-panel"),pay=$("member-payment-submit");
  $("member-pay-mode").textContent=mode==="test"?"TEST MODE · No real payment.":"Secure checkout · USD";
  $("member-order-line").textContent=data.packName+" · "+money(data.priceCents);
+ $("member-renewal-terms").textContent=data.autoRenew
+  ?"Automatically renews each "+data.interval+" until canceled. Cancel in Profile to stop future charges."
+  :"One-time payment.";
  $("member-pay-subtotal").textContent=money(data.priceCents);
  $("member-pay-tax").textContent="Calculated by Stripe";
  $("member-pay-total").textContent="Checking total…";
@@ -50,7 +53,7 @@ export async function mountMembershipPayment(data,{isCurrent,verify,status,mode,
   $("member-pay-subtotal").textContent=value(session?.total?.subtotal,money(data.priceCents));
   $("member-pay-tax").textContent=value(session?.total?.taxExclusive,"Calculated by Stripe");
   $("member-pay-total").textContent=full??"Checking total…";
-  pay.textContent=full?"Pay "+full:"Pay";
+  pay.textContent=full?"Pay "+full+(data.autoRenew?" and subscribe":""):"Pay";
   mounted.canConfirm=session?.canConfirm===true&&!!full;
   pay.disabled=!mounted.canConfirm||!mounted.ready||mounted.submitting||mounted.locked;
  }
