@@ -1,5 +1,6 @@
 // Dimensions in world tiles. The same surface is used for cabinet art, live play and camera.
 export function arcadeStationLayout(id){
+ if(id==="moonlight-claw")return {table:false,w:1.60,d:1.34,h:1.30,screenW:1.45,screenH:1.44};
  if(id==="lights")return {table:true,w:2.42,d:2.42,h:.66,screenW:2.28,screenH:2.28};
  if(id==="pusher")return {table:false,w:1.48,d:1.85,h:1.12,screenW:1.10,screenH:1.46,faceZ:.55};
  if(id==="wheel")return {table:false,w:1.48,d:1.82,h:1.26,screenW:1.04,screenH:1.85,faceZ:.56};

@@ -1,3 +1,4 @@
+import {MOONLIGHT_CLAW,MOONLIGHT_LABEL,openMoonlightClaw,openMoonlightAlbum,moonlightCollection} from "./moonlight-claw.js";
 import {createArcadeBoard} from "./arcade-scoreboard.js";
 import {isLoungeGame,loungeModes,initPool,adjustPool,holdPool,releasePool,poolReady,tickPool,poolStatus,initDarts,aimDarts,throwDart,tickDarts,dartsStatus,loungeScore,cueBall,movePoolCursor,confirmPoolCursor,undoPoolCall} from "./lounge-games.js";
 import {PAC_MAPS,initPac,tickPac,steerPac,pacStick} from "./pacolotl.js";
@@ -18,6 +19,7 @@ export const ARCADE_GAMES={
  pacolotl:["Pacolotl","Eat coins, avoid big fish; power coins let you eat fish!",100],
  lights:["Light Chase","One stop on the narrow gold jackpot lamp.",1],
  wheel:["Ticket Wheel","Spin the wheel to win tickets.",1],
+ [MOONLIGHT_CLAW]:[MOONLIGHT_LABEL,"Aim and drop the claw to collect original Club Claw plushies.",1],
  pusher:["Coin Pusher","Drop coins continuously into a shared machine and push tickets and plushies over the edge.",1],
  bowling:["Bowling","Aim and bowl ten frames, with spares and strikes.",20],
  hockey:["Air Hockey","Move your mallet and score against the computer.",1],
@@ -52,7 +54,7 @@ export function arcadePrizes(g){
  const refresh=()=>{info.textContent=g.inventory.count(ARCADE_TICKET)+" tickets"+(all.pending?" · "+all.pending+" waiting for space":"");list.replaceChildren();const pendingPlush=Object.values(all.plushPending??{}).reduce((a,b)=>a+b,0);if(pendingPlush){const p=document.createElement("p");p.textContent=pendingPlush+" plush prizes waiting for inventory space.";list.append(p);}
  for(const [id,cost] of [["arcade_plush",25],["arcade_trophy",100],["arcade_crown",250],["arcade_pearl",500],...EXTRA_PRIZES]){const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:8px 0";b.textContent=g.world.items[id].name+" · "+cost+" tickets";b.onclick=()=>{if(g.inventory.exchange([{id:ARCADE_TICKET,quantity:cost}],[{id,quantity:1}])){g.notify("Prize redeemed!");void g.saves?.save();refresh();}else g.notify("Not enough tickets or inventory space.");};list.append(b);}
  for(const pack of ARCADE_PACKS){const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:8px 0";b.textContent=pack.name+" ("+pack.min+"–"+pack.max+") · "+pack.cost+" tickets";b.onclick=()=>{const outputs=packContents(pack,g.world.items);if(!outputs.length){g.notify("Pack unavailable.");return;}if(g.inventory.exchange([{id:ARCADE_TICKET,quantity:pack.cost}],outputs)){g.notify("Received "+outputs.map(q=>q.quantity+" "+g.world.items[q.id].name).join(", "));void g.saves?.save();refresh();}else g.notify("Not enough tickets or inventory space.");};list.append(b);}
- for(const [id,[name]] of Object.entries(ARCADE_GAMES)){const p=document.createElement("p");p.textContent=name+" best: "+(all[id]?.best??0);if(isLoungeGame(id)){p.textContent=name+" high scores";list.append(p);for(const [key,label] of loungeModes(id)){const line=document.createElement("p");line.style.marginLeft="1em";line.textContent=label+": "+(all[id+":"+key]?.best??0);list.append(line);}}else list.append(p);}
+ for(const [id,[name]] of Object.entries(ARCADE_GAMES)){if(id===MOONLIGHT_CLAW){const b=document.createElement("button");b.textContent="Moonlight Plush Collection · "+Object.values(moonlightCollection(g)).filter(n=>Number.isSafeInteger(n)&&n>0).length+" discovered";b.onclick=()=>openMoonlightAlbum(g);list.append(b);continue;}const p=document.createElement("p");p.textContent=name+" best: "+(all[id]?.best??0);if(isLoungeGame(id)){p.textContent=name+" high scores";list.append(p);for(const [key,label] of loungeModes(id)){const line=document.createElement("p");line.style.marginLeft="1em";line.textContent=label+": "+(all[id+":"+key]?.best??0);list.append(line);}}else list.append(p);}
  const a=document.createElement("p");a.textContent="Archery best: "+(g.featureState?.archeryRange?.best??0);list.append(a);};
  const close=document.createElement("button");close.textContent="Close";close.onclick=()=>d.close();d.append(close);d.addEventListener("close",()=>d.remove());g.clearKeys();document.body.append(d);refresh();d.showModal();
 }
@@ -90,6 +92,7 @@ export function openArcade(g,id,station,options=null){
  if(station?.type==="arcade-station")id=station.game;
  if(g.arcadeRun||g.rangeRun||!ARCADE_GAMES[id]||!station)return;
  if(isLoungeGame(id)&&!options){chooseLounge(g,id,station);return;}
+ if(id===MOONLIGHT_CLAW){openMoonlightClaw(g,station);return;}
  if(id==="bowling"){openBowling(g,station,arcadeScore);return;}
  if(!g.renderer.view?.shown){g.notify("Switch to a 3D camera to play this arcade station.");return;}
  if(g.inventory.capacityFor(ARCADE_TICKET)<1){g.notify("Free space at the bank deposit chest first.");return;}
