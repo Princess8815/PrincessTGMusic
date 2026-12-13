@@ -1,3 +1,5 @@
+import {hockeyPlayfield} from "./air-hockey-art.js";
+import {HOCKEY_GOAL,HOCKEY_WIDTH} from "./air-hockey.js";
 import {MOONLIGHT_CLAW} from "./moonlight-claw.js";
 import {buildMoonlightCabinet,updateMoonlightCabinet,addMoonlightFurniture} from "./moonlight-claw-3d.js";
 import {ARCADE_DIVIDER_ROW,ARCADE_DIVIDER_DOORS,BOWLING_LOBBY_START,PRIZE_COUNTER_BACK,arcadeGlassDoorFrame,arcadeGlassDoorOpening,arcadeGlassLeafOffset} from "./arcade-divider-layout.js";
@@ -442,6 +444,15 @@ export class ThreeWorld{
      for(const i of [-1,1]){box(accent,i*(a-.10)/2,h+.045,0,.09,.12,b);if(g!=="hockey")box(0x34334c,0,h+.035,i*(b-.10)/2,a,.09,.09);}
      if(g==="hockey"){
       // Commercial air hockey cabinet: enclosed blower, chrome trim, puck returns and digital scoring.
+      const T=this.T,key="air-hockey-playfield";
+      if(!this.signMaterials.has(key)){
+       const map=new T.CanvasTexture(hockeyPlayfield());map.colorSpace=T.SRGBColorSpace;
+       map.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
+       this.signMaterials.set(key,new T.MeshBasicMaterial({map,toneMapped:false}));
+      }
+      const field=new T.Mesh(this.signGeometry,this.signMaterials.get(key));
+      field.name="Air Hockey Playfield";field.rotation.x=-Math.PI/2;
+      field.position.set(x,y+h+.0185,z);field.scale.set(layout.screenW,layout.screenH,1);this.signRoot.add(field);
       box(0x172940,0,h-.26,0,a*.88,.30,b*.82);box(0x233a5c,0,.10,0,a*.76,.20,b*.69);
       for(const side of [-1,1]){
        box(0xe5ecf2,side*(a/2+.005),h-.065,0,.035,.12,b*.95);
@@ -451,7 +462,7 @@ export class ThreeWorld{
        box(0xb9cbd6,0,h-.36,side*(b*.435),.43,.035,.14);
       }
       this.shopSign("AIR HOCKEY",x,y+h-.24,z+b*.42,.78,.12,false);
-      const goal=layout.screenW*140/440,segment=(a-goal)/2;for(const end of [-1,1]){for(const side of [-1,1])box(0x34334c,side*(goal/2+segment/2),h+.045,end*(b-.10)/2,segment,.12,.09);box(0x182334,0,h-.012,end*(b-.06)/2,goal,.035,.14);box(end===1?0x2879b4:0xb14f60,0,h-.08,end*(b/2+.02),goal,.11,.06);}}
+      const goal=layout.screenW*HOCKEY_GOAL/HOCKEY_WIDTH,segment=(a-goal)/2;for(const end of [-1,1]){for(const side of [-1,1])box(0x34334c,side*(goal/2+segment/2),h+.045,end*(b-.10)/2,segment,.12,.09);box(0x182334,0,h-.012,end*(b-.06)/2,goal,.035,.14);box(end===1?0x2879b4:0xb14f60,0,h-.08,end*(b/2+.02),goal,.11,.06);}}
      if(g==="foos")for(let i=-1;i<=1;i++){box(0xc5c8d1,0,h+.07,i*.33,a+.12,.035,.035);for(let j=-2;j<=2;j++)box(i%2?0xf28eb7:0x58c9de,j*.36,h+.08,i*.33,.08,.12,.08);}
      if(g==="bowling")for(let i=-1;i<=1;i++)box(0xf9f1e1,i*.22,h+.14,-1.45,.095,.25,.095);
      if(g==="skee"||g==="hoops"){box(0x35405c,0,h+.43,-b*.43,a,.75,.13);box(accent,0,h+.43,-b*.43+.08,a*.72,.46,.03);}
@@ -1140,7 +1151,7 @@ export class ThreeWorld{
   if(play.id==="pusher"){if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const T=this.T,o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),mesh=new T.Mesh(new T.PlaneGeometry(1.10,1.46),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+1.01,z+.05);this.scene.add(mesh);this.arcadeSurface={play,mesh,camera};}this.arcadeSurface.camera=camera;return;}
   const T=this.T,q=arcadeStationLayout(play.id),o=play.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
   if(this.arcadeSurface?.play!==play){this.clearArcadeSurface();const texture=new T.CanvasTexture(play.canvas);texture.colorSpace=T.SRGBColorSpace;if(play.id==="wheel")texture.wrapT=T.RepeatWrapping;const mesh=new T.Mesh((play.id==="wheel"?wheelSurfaceGeometry(T):new T.PlaneGeometry(q.screenW,q.screenH)),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));if(play.id==="wheel"){mesh.position.set(x,y+q.h,z+WHEEL_CENTER_Z+.006);}else if(q.table){mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+q.h+.025,z);}else mesh.position.set(x,y+q.h,z+(isScreenGame(play.id)?.56:q.faceZ??(play.id==="darts"?.60:.55)));this.scene.add(mesh);this.arcadeSurface={play,texture,mesh,camera};if(play.id==="hockey"){const pieces=new T.Group();this.scene.add(pieces);const mallet=(color)=>{const g=new T.Group();pieces.add(g);const diameter=q.screenW*54/440;this.piece(g,"cylinder",color,0,.025,0,diameter,.05,diameter);this.piece(g,"cylinder",color,0,.073,0,diameter*.45,.06,diameter*.45);return g;};const puck=new T.Group();pieces.add(puck);const diameter=q.screenW*24/440;this.piece(puck,"cylinder",0x202b3a,0,.014,0,diameter,.028,diameter);Object.assign(this.arcadeSurface,{pieces,actors:[mallet(0x388bd5),mallet(0xeb526d),puck]});}}
-  this.arcadeSurface.camera=camera;if(play.id==="wheel"){this.arcadeSurface.texture.offset.y=-(play.state?.angle??WHEEL_IDLE_ANGLE)/(2*Math.PI);}else this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/play.canvas.width-.5)*q.screenW,y+q.h+.03,z+(a.y/play.canvas.height-.5)*q.screenH);});}
+  this.arcadeSurface.camera=camera;if(play.id==="wheel"){this.arcadeSurface.texture.offset.y=-(play.state?.angle??WHEEL_IDLE_ANGLE)/(2*Math.PI);}else if(play.id!=="hockey")this.arcadeSurface.texture.needsUpdate=true;if(this.arcadeSurface.actors&&play.state){const actors=[play.state.player,play.state.opponent,play.state.ball];this.arcadeSurface.actors.forEach((g,i)=>{const a=actors[i];g.position.set(x+(a.x/play.canvas.width-.5)*q.screenW,y+q.h+.03,z+(a.y/play.canvas.height-.5)*q.screenH);});}
  }
  arcadePointer(clientX,clientY){const s=this.arcadeSurface;if(!s?.mesh)return null;const rect=this.dom.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new this.T.Raycaster();ray.setFromCamera(new this.T.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),s.camera);const hit=ray.intersectObject(s.mesh,false)[0];return hit?.uv?{x:hit.uv.x,y:1-hit.uv.y}:null;}
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
