@@ -4,8 +4,10 @@ import {plantModel} from "./plant-visuals.js";
 import {climbPose,swimPose} from "./character-rig-3d.js";
 import {roomCode,roomWall,roomWet,drawRoomWall,roomWaterGeometry,drawPoolLadder,drawRoomStairs,drawRoomDoor} from "./room-terrain.js";
 import {drawArenaTile} from "./deep-mine-arenas.js";
+import {deepWaterfallGeometry} from "./deep-mine-layout.js";
 import {drawDeepCaveTile,drawDeepGate,deepGateProgress,drawDeepDescent,deepCaveColor,deepStairCut} from "./deep-mine-scenery.js";
 import {buildDeepCreature,animateDeepCreature,deepModel} from "./deep-mine-models.js";
+import {BLAST_HALF_WIDTH,WAVE_HALF_WIDTH} from "./bat-sonic.js";
 import {buildKnight,animateKnight} from "./knight-rig.js";
 import {cutExcavations,excavationMesh,drawExcavation,drawMountainMine,caveShellMesh,caveRoofHeight,drawCaveExit} from "./custom-mine-render.js";
 import {pitAt,mineCut,mineCutAt,moduleOpen} from "./custom-mines.js";
@@ -160,11 +162,12 @@ export class ThreeWorld{
   this.renderer.shadowMap.needsUpdate=true;
  }
  }
- buildTerrainChunk(w,x0,z0,x1,z1,root){const T=this.T,burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null,cache=new Map(),tile=(x,z)=>{const k=x+","+z;if(!cache.has(k))cache.set(k,this.tile(w,x,z));return cache.get(k);},groundColor=(x,z)=>{if(w.deepMineFloor)return deepCaveColor(w.deepMineFloor,x,z,w.deepSeed,w.deepArena,w.deepGateY);let t=w.id==="outside"?(w.streamGroundTile?.(x,z)??tile(x,z)):tile(x,z);if(w.treeByTile?.[t]||w.rockByTile?.[t]||["T","O","S","R"].includes(t))t=w.streamGroundTile?.(x,z)??(w.mine?":":"G");return t==="W"||t==="B"?0x877c5b:colors[t]??(w.dungeon?0x77796c:0x7fa76d);},palette=new Map(),rgb=c=>{if(!palette.has(c)){const q=new T.Color(c);palette.set(c,[q.r,q.g,q.b]);}return palette.get(c);},shade=(x,z)=>{const out=[0,0,0];for(const [a,b,q] of blendWeights(x,z)){const c=rgb(groundColor(a,b));for(let i=0;i<3;i++)out[i]+=c[i]*q;}const hole=slimeHoleColor(burrow,x,z);if(hole){const soil=rgb(hole.color);for(let i=0;i<3;i++)out[i]=out[i]*(1-hole.weight)+soil[i]*hole.weight;}const n=.88+.19*landscapeNoise(x*.5,z*.5)+.07*landscapeNoise(x*2,z*2);const relief=w.id==="outside"?.65+.35*reliefShade(h,x,z):1;const grade=w.id==="outside"?slopeAt(h,x,z).grade:0,cliff=w.reservoir?.cliffWeight(x,z)??0,rockMix=Math.max(Math.min(.92,cliff*(.38+grade*.8)),Math.max(0,Math.min(.90,(grade-.55)/1.25))),rock=rgb(cliff>.1?0x797c74:0x858579),strata=.92+.09*Math.sin(h(x,z)*4.4+landscapeNoise(x*.9,z*.9)*2)+cliff*.055*Math.sin(h(x,z)*11+landscapeNoise(x*1.8,z*1.8)*3);return out.map((c,i)=>(c*(1-rockMix)+rock[i]*rockMix)*n*relief*(1+(strata-1)*rockMix));};if(!w.waterModel)w.waterModel=createWaterField({tile:(x,z)=>w.roomTerrain&&roomWet(roomCode(w,x,z))?".":this.tile(w,x,z),centerHeight:(x,z)=>visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside"),outdoor:w.id==="outside"});
+ buildTerrainChunk(w,x0,z0,x1,z1,root){const T=this.T,burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null,cache=new Map(),tile=(x,z)=>{const k=x+","+z;if(!cache.has(k))cache.set(k,this.tile(w,x,z));return cache.get(k);},groundColor=(x,z)=>{if(w.deepMineFloor)return deepCaveColor(w.deepMineFloor,x,z,w.deepSeed,w.deepArena,w.deepGateY,w.deepLayout?.theme);let t=w.id==="outside"?(w.streamGroundTile?.(x,z)??tile(x,z)):tile(x,z);if(w.treeByTile?.[t]||w.rockByTile?.[t]||["T","O","S","R"].includes(t))t=w.streamGroundTile?.(x,z)??(w.mine?":":"G");return t==="W"||t==="B"?0x877c5b:colors[t]??(w.dungeon?0x77796c:0x7fa76d);},palette=new Map(),rgb=c=>{if(!palette.has(c)){const q=new T.Color(c);palette.set(c,[q.r,q.g,q.b]);}return palette.get(c);},shade=(x,z)=>{const out=[0,0,0];for(const [a,b,q] of blendWeights(x,z)){const c=rgb(groundColor(a,b));for(let i=0;i<3;i++)out[i]+=c[i]*q;}const hole=slimeHoleColor(burrow,x,z);if(hole){const soil=rgb(hole.color);for(let i=0;i<3;i++)out[i]=out[i]*(1-hole.weight)+soil[i]*hole.weight;}const n=.88+.19*landscapeNoise(x*.5,z*.5)+.07*landscapeNoise(x*2,z*2);const relief=w.id==="outside"?.65+.35*reliefShade(h,x,z):1;const grade=w.id==="outside"?slopeAt(h,x,z).grade:0,cliff=w.reservoir?.cliffWeight(x,z)??0,rockMix=Math.max(Math.min(.92,cliff*(.38+grade*.8)),Math.max(0,Math.min(.90,(grade-.55)/1.25))),rock=rgb(cliff>.1?0x797c74:0x858579),strata=.92+.09*Math.sin(h(x,z)*4.4+landscapeNoise(x*.9,z*.9)*2)+cliff*.055*Math.sin(h(x,z)*11+landscapeNoise(x*1.8,z*1.8)*3);return out.map((c,i)=>(c*(1-rockMix)+rock[i]*rockMix)*n*relief*(1+(strata-1)*rockMix));};if(!w.waterModel)w.waterModel=createWaterField({tile:(x,z)=>w.roomTerrain&&roomWet(roomCode(w,x,z))?".":this.tile(w,x,z),centerHeight:(x,z)=>visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside"),outdoor:w.id==="outside"});
  const heightCache=new Map(),h=(x,z)=>{const key=x+","+z;if(!heightCache.has(key))heightCache.set(key,this.height(w,x,z));return heightCache.get(key);},sub=WATER_SUBDIVISIONS;
  const addSurface=(data,mat,cast=false)=>{if(!data.indices.length)return;const mesh=new T.Mesh(createSurfaceGeometry(T,data),mat);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;mesh.castShadow=cast;root.add(mesh);};
  const shafts=(w.portals??[]).filter(p=>isMineShaft(p)&&p.x>=x0&&p.x<=x1&&p.y>=z0&&p.y<=z1);const pits=[...(w.customMines?.values()??[])].map(mineCut).filter(m=>m&&m.x<=x1+1&&m.y<=z1+1&&m.x+m.w>=x0&&m.y+m.h>=z0);addSurface(cutExcavations(cutShaftTriangles(terrainData(x0,z0,x1,z1,(x,z)=>w.deepVoid?.has(x+","+z)||deepStairCut(w,x,z)?null:tile(x,z),h,shade,sub),shafts),pits),this.surface.ground,true);for(const m of pits)addSurface(excavationMesh(m,h,x0,z0,x1,z1),this.surface.ground,true);
  if(w.customMineFloor||w.deepMineFloor){const cave=caveShellMesh(w,w.deepMineFloor?()=>0:h,x0,z0,x1,z1);addSurface(cave.walls,this.surface.ground,true);if(cave.ceiling.indices.length){addSurface(cave.ceiling,this.surface.ground);root.children[root.children.length-1].userData.caveCeiling=true;}}
+ if(w.deepLayout?.river?.fall)addSurface(deepWaterfallGeometry(w.deepLayout.river.fall,w.waterModel,x0,z0,x1,z1),this.surface.cascade);
  if(w.roomTerrain){const data=roomWaterGeometry(w,x0,z0,x1,z1);addSurface(data.water,this.surface.water);addSurface(data.falls,this.surface.cascade);}
  const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,w.deepMineFloor?this.surface.caveWater:this.surface.water);if(ordinary.falls.length)addSurface({...ordinary,indices:ordinary.falls},this.surface.cascade);
  const data=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"channel"});if(data.indices.length||data.falls.length){const geo=createSurfaceGeometry(T,{...data,indices:[...data.indices,...data.falls]});geo.addGroup(0,data.indices.length,0);geo.addGroup(data.indices.length,data.falls.length,1);const mesh=new T.Mesh(geo,[this.surface.water,this.surface.cascade]);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);}
@@ -289,6 +292,15 @@ export class ThreeWorld{
    else if(o.type==="deep-mushroom"){drawFungus((...args)=>this.add(...args),o.fungus,x,y,z);}
    else if(o.type==="deep-wood"){const h=.75+.10*o.remaining;this.add("cylinder",0x534354,x,y+h*.5,z,.27,h,.27,0,.10);for(const dx of [-1,1]){this.add("branch",0x81718c,x+dx*.16,y+h*.82,z,.15,.50,.16,0,-dx*.65);this.add("rock",0x7ca4aa,x+dx*.24,y+h+.06,z,.23,.29,.22);}this.add("rock",0x99b9b8,x,y+h,z,.30,.24,.30);}
    else if(o.type==="deep-fishing"){continue;} // Water is rendered by terrain, not a solid prop.
+   else if(o.type==="deep-floor-key"){
+    const gold=0xcfa257;
+    for(let j=0;j<12;j++){const a=j*Math.PI/6;this.add("sphere",gold,x-.13+Math.cos(a)*.099,y+.06,z+Math.sin(a)*.099,.052,.048,.052,.36);}
+    this.add("box",gold,x+.052,y+.06,z,.27,.048,.05,.36);
+    this.add("box",gold,x+.17,y+.06,z+.048,.052,.048,.104,.36);
+    this.add("box",gold,x+.075,y+.06,z+.032,.045,.048,.075,.36);
+    this.add("glow-ball",0xf5d693,x-.035,y+.095,z,.032,.026,.032);
+    this.add("box",0xede0ae,x+.047,y+.087,z-.008,.26,.008,.016,.27);
+   }
    else if(o.type==="deep-clue-note"){this.add("box",0xe4d1a1,x,y+.035,z,.30,.035,.23,.25);for(let i=0;i<3;i++)this.add("box",0x716044,x,y+.058,z-.06+i*.055,.18,.009,.014,.25);}
    else if(o.type==="deep-clue-wall"){for(let i=0;i<5;i++){const xx=x+(i-2)*.13;this.add("box",0x30251b,xx,y+1.32,z+.035,.025,.29,.018,0,(i%2?1:-1)*.38);this.add("box",0x30251b,xx,y+1.36,z+.035,.105,.026,.018,0,(i%2?-1:1)*.36);}}
    else if(o.type==="deep-plate"){this.add("box",0x706078,x,y+.05,z,.86,.10,.86);this.add("box",0xb6a4cc,x,y+.105,z,.65,.025,.65);}
@@ -477,7 +489,7 @@ export class ThreeWorld{
   if(key!==this.supplyStamp||parent!==this.supplyParent||(this.supplyModel&&this.supplyModel.parent!==parent)){this.supplyModel?.removeFromParent();this.supplyModel=null;this.supplyStamp=key;this.supplyParent=parent;if(eligible&&parent){const group=new this.T.Group();this.supplyArt(group,item);parent.add(group);this.supplyModel=group;}}
   if(this.supplyModel){this.supplyModel.position.set(0,-.12,.08);this.supplyModel.rotation.set(0,0,0);}
  }
- removeEntity(e){this.dynamicRoot.remove(e.g);if(e.shadow){this.shadowRoot.remove(e.shadow);e.shadow.geometry.dispose();e.shadow.material.dispose();}if(e.label){e.label.material.map.dispose();e.label.material.dispose();}}
+ removeEntity(e){this.dynamicRoot.remove(e.g);for(const material of e.g.userData?.sonicMaterials??[])material.dispose();if(e.shadow){this.shadowRoot.remove(e.shadow);e.shadow.geometry.dispose();e.shadow.material.dispose();}if(e.label){e.label.material.map.dispose();e.label.material.dispose();}}
  updateEntities(w,p,time,combatTime,mode){
   for(const e of this.entities.values())e.used=false;const t=w.tileSize,px=p.x/t,pz=p.y/t,near=(x,z)=>Math.abs(x-px)<20&&Math.abs(z-pz)<20;
   const place=(g,x,z,bob=0)=>{g.position.set(x,walkHeight(w,x,z)+bob,z);const s=g.userData.contactShadow;if(s)positionContactShadow(s,x,z,(a,b)=>walkHeight(w,a,b),bob,g.userData.shadowBoss,g.userData.shadowMounted);};
@@ -495,12 +507,51 @@ export class ThreeWorld{
   if(p.combatTarget?.hp>0)mark("target",p.combatTarget.x/t,p.combatTarget.y/t,.46,0xffca6b);
   for(const e of w.enemies??[]){if(e.hp<=0||!e.boss)continue;const hit=e.jump??e.impact;if(hit&&Number.isFinite(hit.x)&&Number.isFinite(hit.y))mark("slam:"+e.id,hit.x/t,hit.y/t,SLAM_RADIUS/t,0xff6952);}
   for(const e of w.enemies??[]){const c=e.specialCast;if(!c||e.hp<=0)continue;const target=["target","pool","rock"].includes(c.kind);if(near((target?c.x:e.x)/t,(target?c.y:e.y)/t))mark("special-cast:"+e.id,(target?c.x:e.x)/t,(target?c.y:e.y)/t,Math.max(.35,c.range/t),0xffb44c);}
-  // Sonic projectiles are actual travelling rings; the blast matches its collision ray.
+  // The charge lane follows the same wall-limited width/heading as the hit, then goes steady at lock.
+  const sonicLane=(key,x,z,a,len,fire,locked,progress)=>{
+   if(!(len>0))return;
+   const g=this.entity(key,"loot",{},"");
+   if(!g.userData.sonicLane){
+    g.clear();
+    const T=this.T,ink=(color)=>new T.MeshBasicMaterial({color,transparent:true,opacity:0,depthWrite:false});
+    const fill=ink(fire?0x6cc5db:0xe5a64a),edge=ink(fire?0x9fdde7:0xffca75);
+    const box=material=>{const m=new T.Mesh(this.geo.box,material);m.castShadow=false;g.add(m);return m;};
+    g.userData.sonicMaterials=[fill,edge];
+    g.userData.sonicLane={fill,edge,plate:box(fill),left:box(edge),right:box(edge),tip:box(edge)};
+   }
+   const {fill,edge,plate,left,right,tip}=g.userData.sonicLane,fade=1-progress;
+   g.position.set(x,walkHeight(w,x,z)+.045,z);g.rotation.y=Math.PI/2-a;
+   fill.opacity=fire?.20*fade:locked?.24:.13+progress*.055;
+   edge.opacity=fire?.57*fade:locked?.84:.45+progress*.16;
+   plate.position.z=len/2;plate.scale.set(BLAST_HALF_WIDTH*2,.012,len);
+   for(const [m,sign] of [[left,-1],[right,1]]){m.position.set(sign*BLAST_HALF_WIDTH,.012,len/2);m.scale.set(.035,.015,len);}
+   tip.position.set(0,.013,len);tip.scale.set(BLAST_HALF_WIDTH*2,.016,.055);
+  };
+  for(const e of w.enemies??[]){
+   const c=e.sonicCast;if(!c||e.hp<=0)continue;
+   const q=clamp((combatTime-c.start)/Math.max(1,c.until-c.start),0,1);
+   sonicLane("sonic-charge:"+e.id,e.x/t,e.y/t,c.angle,c.length/t,false,combatTime>=c.lockAt,q);
+  }
   for(const h of w.sonicEffects??[]){
-   const key="sonic:"+h.owner+":"+h.start+":"+h.kind,g=this.entity(key,"loot",{},""),a=h.angle,dx=Math.cos(a),dz=Math.sin(a);
-   if(!g.userData.sonicVisual){g.clear();if(h.kind==="wave"){for(let i=0;i<3;i++){const m=this.piece(g,"ring",0x9deeff,0,0,-i*.14,1.05-i*.13,1.05-i*.13,1,0,0,"emissive");m.castShadow=false;}}else{const m=this.piece(g,"cylinder",0xccf7ff,0,0,0,1,1,1,0,0,"emissive");m.rotation.x=Math.PI/2;m.castShadow=false;g.userData.beam=m;for(let i=0;i<5;i++){const m=this.piece(g,"ring",0x83c7ff,0,0,0,1.4,1.4,1,0,0,"emissive");m.castShadow=false;}}g.userData.sonicVisual=true;}
-   const distance=h.kind==="wave"?h.travel/t:0,x=h.x/t+dx*distance,z=h.y/t+dz*distance;g.position.set(x,this.height(w,h.x/t,h.y/t)+1.12,z);g.rotation.y=Math.PI/2-a;
-   if(h.kind==="blast"){const len=h.length/t,q=clamp((combatTime-h.start)/Math.max(1,h.until-h.start),0,1),width=1.3*(.95-.35*q);const beam=g.userData.beam;beam.position.z=len/2;beam.scale.set(width,len,width);let j=0;for(const m of g.children){if(m===beam)continue;m.position.z=len*(++j)/6;m.scale.set(1.5-q*.4,1.5-q*.4,1);}}
+   const key="sonic:"+h.owner+":"+h.start+":"+h.kind,a=h.angle,dx=Math.cos(a),dz=Math.sin(a);
+   const q=clamp((combatTime-h.start)/Math.max(1,h.until-h.start),0,1),fire=h.kind==="blast";
+   if(fire)sonicLane(key+":lane",h.x/t,h.y/t,a,h.length/t,true,true,q);
+   else if(!(h.length>0))continue;
+   const g=this.entity(key,"loot",{},"");
+   if(!g.userData.sonicVisual){
+    g.clear();const T=this.T;
+    const mist=new T.MeshBasicMaterial({color:fire?0xa3daec:0x82cfdb,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
+    g.userData.sonicMaterials=[mist];g.userData.sonicVisual={mist};
+    for(let i=0;i<(fire?3:2);i++){const m=new T.Mesh(this.geo.ring,mist);m.castShadow=false;g.add(m);}
+   }
+   const distance=fire?0:h.travel/t,x=h.x/t+dx*distance,z=h.y/t+dz*distance;
+   g.position.set(x,walkHeight(w,x,z)+1.12,z);g.rotation.y=Math.PI/2-a;
+   g.userData.sonicVisual.mist.opacity=fire?.45*(1-q):.68;
+   // Avoid opaque full-screen cylinders; brief thin ripples make direction clear without washing out the cave.
+   for(const [i,m] of g.children.entries()){
+    const width=fire?.6+q*.20:WAVE_HALF_WIDTH*2-i*.18;
+    m.scale.set(width,width*.88,1);m.position.z=fire?h.length/t*(i+1)/4:-i*.15;
+   }
   }
   for(const [i,h] of (w.specialHazards??[]).entries()){if(near(h.x/t,h.y/t)){mark("special-hazard:"+i,h.x/t,h.y/t,Math.max(.2,(h.range??20)/t),0xe3705a);if(h.kind==="shot"||h.kind==="seek"||h.kind==="rock"){const g=this.entity("special-projectile:"+i,"loot",{},"");if(!g.userData.specialProjectile){g.clear();this.piece(g,h.kind==="rock"?"rock":"ball",h.kind==="rock"?0x88796b:0xf9a24d,0,.18,0,.28,.28,.28);g.userData.specialProjectile=true;}place(g,h.x/t,h.y/t,h.kind==="rock"?.5:.7);}}}
   for(const [i,h] of (w.mineHazards??[]).entries()){if(!near(h.x/t,h.y/t))continue;mark("hazard:"+i,h.x/t,h.y/t,h.kind==="pool"?35/t:h.kind==="fall"?26/t:12/t,h.kind==="pool"?0x8fdc55:0xff966c);if(h.kind==="shield-rock"||h.kind==="fall"){const g=this.entity("shield-rock:"+h.owner+":"+h.x+":"+h.y,"loot",{},"");if(!g.userData.rockSpecial){g.clear();this.piece(g,"rock",0x8c8273,0,.32,0,.65,.64,.59);this.piece(g,"rock",0xb5a28b,.10,.56,.04,.29,.31,.34);g.userData.rockSpecial=true;}place(g,h.x/t,h.y/t,h.kind==="fall"?Math.max(0,(h.until-combatTime)/1000)*2:0);}}

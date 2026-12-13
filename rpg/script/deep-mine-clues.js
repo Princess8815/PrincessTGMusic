@@ -5,7 +5,17 @@ export function discoverDeepClue(g,index,source){
  const clues=s.deepClues??=[];if(clues.some(c=>c.index===index))return false;
  const label=clueLabel(s.deepPuzzle.order[index]);clues.push({index,label});renderDeepClueHUD(g);g.notify("Clue "+(index+1)+"/5: "+label+" · "+source+" ("+clues.length+"/5 found)");g.audio?.playEffect("pickup");return true;
 }
-export function deepRockClue(g,rock){const s=g.scene;if(!s?.deepMineFloor||s.deepClueRock!==rock.x+","+rock.y)return false;return discoverDeepClue(g,s.deepClueSources.rock,"Discovered inside the rock");}
+// Roll once per rock coordinate per expedition. One reachable stone is a fallback
+// if the 25% rolls miss. The result is a journal entry, never a ground drop.
+export function deepRockClue(g,rock){
+ const s=g.scene;if(!s?.deepClueSources||s.deepPuzzle.solved)return false;
+ const index=s.deepClueSources.rock;if(s.deepClues.some(c=>c.index===index))return false;
+ const guaranteed=s.deepClueRock===rock.x+","+rock.y;
+ let hash=(s.deepSeed^Math.imul(rock.x,0x9e3779b1)^Math.imul(rock.y,0x85ebca6b))>>>0;
+ hash=Math.imul(hash^(hash>>>16),0x7feb352d);hash=Math.imul(hash^(hash>>>15),0x846ca68b);
+ if(!guaranteed&&((hash^(hash>>>16))>>>0)>=0x40000000)return false;
+ return discoverDeepClue(g,index,"Discovered inside the rock");
+}
 export function dropDeepEnemyClue(g,e){
  const s=g.scene;if(!s?.deepMineFloor||s.deepClueEnemy!==e.id||e.summonedBy||s.deepClueDropped)return false;
  s.deepClueDropped=true;const t=s.tileSize;let x=e.x/t-.5,y=e.y/t-.5;const tx=Math.floor(e.x/t),ty=Math.floor(e.y/t);if(s.tiles?.[ty]?.[tx]!==":"||s.deepVoid?.has(tx+","+ty)){x=e.homeX/t-.5;y=e.homeY/t-.5;}

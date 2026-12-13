@@ -1,3 +1,4 @@
+import {BLAST_RECOVERY_MS} from "./bat-sonic.js";
 // Deep Mine bestiary: the visual model key is runtime-only and does not change Firestore monster schemas.
 // Each encounter has its own silhouette, material palette, appendages and animation profile.
 const rows=[
@@ -37,7 +38,7 @@ export function buildDeepCreature(T,group,piece,id){
  const crown=h=>{mesh(h,"cylinder",t,0,.29,0,.50,.12,.50,0,0,"metal");for(let i=0;i<5;i++){const a=i*Math.PI*2/5;spike(h,l,Math.sin(a)*.19,.42,Math.cos(a)*.19,.12,.25,.12,0,Math.sin(a)*-.2);}};
  const crystals=(g,n=5,r=.35,y=.6)=>{for(let i=0;i<n;i++){const a=i*Math.PI*2/n;const q=pivot(g,Math.cos(a)*r,y,Math.sin(a)*r);const m=spike(q,l,0,.12,0,.14,.42,.15,0,Math.sin(a)*.35);rig.orbs.push({g:q,x:q.position.x,y,z:q.position.z,phase:a});}};
  if(f==="bat"){
-  ball(root,c,0,.43,0,.33,.50,.34);const h=head(root,0,.65,.12);ball(h,c,0,0,0,.38,.34,.34);eyes(h,.095,.025,.15);ball(h,t,0,-.05,.17,.14,.11,.10);for(const s of [-1,1]){spike(h,c,s*.13,.24,-.04,.17,.35,.12,0,-s*.20);spike(h,t,s*.13,.20,.018,.09,.22,.07,0,-s*.20);spike(h,0xffe9cb,s*.065,-.14,.17,.035,.095,.035,Math.PI);wing(s,.12,.47,0,v?1.33:1.03);leg(s*.07,.23,0,.15,s);}if(v)crown(h);jaw(h,-.095,.13,.16);if(id==="bat_matriarch"){rig.sonicGlow=ball(h,0xbef5ff,0,-.105,.235,.17,.16,.18,"emissive");rig.sonicGlow.visible=false;}
+  ball(root,c,0,.43,0,.33,.50,.34);const h=head(root,0,.65,.12);ball(h,c,0,0,0,.38,.34,.34);eyes(h,.095,.025,.15);ball(h,t,0,-.05,.17,.14,.11,.10);for(const s of [-1,1]){spike(h,c,s*.13,.24,-.04,.17,.35,.12,0,-s*.20);spike(h,t,s*.13,.20,.018,.09,.22,.07,0,-s*.20);spike(h,0xffe9cb,s*.065,-.14,.17,.035,.095,.035,Math.PI);wing(s,.12,.47,0,v?1.33:1.03);leg(s*.07,.23,0,.15,s);}if(v&&id!=="bat_matriarch")crown(h);jaw(h,-.095,.13,.16);if(id==="bat_matriarch"){rig.sonicGlow=ball(h,0x7bc2cc,0,-.11,.23,.12,.12,.12,"gloss");rig.sonicGlow.visible=false;}
  }else if(f==="rat"||f==="mole"||f==="stalker"){
   const mole=f==="mole",stalker=f==="stalker";ball(root,c,0,.32,0,stalker?.49:.63,.50,.84);const h=head(root,0,.40,.34);ball(h,c,0,0,0,.43,.40,.43);ball(h,t,0,-.07,.22,.30,.22,.34);ball(h,0x342a30,0,-.04,.39,.13,.11,.09);eyes(h,.15,.07,.22);jaw(h,-.12,.18,.26);
   for(const s of [-1,1]){if(!mole){ball(h,c,s*.18,.20,-.025,.22,.24,.12);ball(h,t,s*.18,.20,.035,.14,.16,.035);}for(const z of [-.26,.26]){const g=leg(s*.22,.24,z,.29,s);if(mole||stalker)for(let i=0;i<3;i++)spike(g,l,(i-1)*.07,-.25,.15,.04,.15,.04,Math.PI/2);}if(stalker)spike(root,t,s*.21,.63,-.16,.13,.38,.13,0,-s*.35);}
@@ -83,7 +84,16 @@ export function animateDeepCreature(rig,e,x,z,time,combatTime){
  for(const w of rig.wings){w.h.rotation.z=w.side*(.15+.72*a.flap*(1-s)+.55*a.wind+1.2*s);w.h.rotation.y=w.side*.15*a.flap;w.tip.rotation.z=w.side*(.35*a.flap+.45*s);}
  for(const [i,g] of rig.heads.entries()){g.rotation.y=Math.sin(time*2+i)*.10*(1-s);g.rotation.x=-.25*a.attack-.15*a.wind+.16*a.hit;}
  if(rig.jaw)rig.jaw.rotation.x=.55*a.attack+.25*a.wind;
- if(rig.sonicGlow){const c=e.sonicCast,q=c?clamp((combatTime-c.start)/Math.max(1,c.until-c.start),0,1):0;rig.sonicGlow.visible=!!c;if(c){const scale=.18+q*.36+.025*Math.sin(time*24);rig.sonicGlow.scale.set(scale,scale,scale);rig.jaw.rotation.x=.35+q*.65;for(const h of rig.heads){h.rotation.y=0;h.rotation.x=0;}}}
+ if(rig.sonicGlow){
+  const c=e.sonicCast,q=c?clamp((combatTime-c.start)/Math.max(1,c.until-c.start),0,1):0;
+  rig.sonicGlow.visible=!!c;
+  if(c){const scale=.085+q*.105+.008*Math.sin(time*14);rig.sonicGlow.scale.setScalar(scale);rig.jaw.rotation.x=.30+q*.50;for(const h of rig.heads){h.rotation.y=0;h.rotation.x=0;}}
+  else if(e.sonicRecoverUntil>combatTime){
+   const recoil=clamp((e.sonicRecoverUntil-combatTime)/BLAST_RECOVERY_MS,0,1);
+   root.rotation.x-=.22*recoil;rig.jaw.rotation.x=.31*recoil;
+   for(const wing of rig.wings)wing.h.rotation.z+=wing.side*.26*recoil;
+  }
+ }
  for(const [i,g] of rig.tails.entries()){g.rotation.y=Math.sin(a.phase-i*.8)*(.18+.20*a.moving)*(1-s);g.rotation.x=.07*Math.sin(time*4-i)+.15*a.attack;}
  for(const o of rig.orbs){o.g.position.set(o.x+Math.sin(time*2+o.phase)*.055,o.y+Math.sin(time*3+o.phase)*.08+.25*a.wind,o.z+Math.cos(time*2+o.phase)*.055);o.g.rotation.y=time*1.5+o.phase;}
  for(const o of rig.plates)o.g.rotation.z=o.side*(.15*a.wind+.08*Math.sin(a.phase)*a.moving);
@@ -102,7 +112,7 @@ export function drawDeepCreature2D(c,e,x,y,time,combatTime){
  c.save();c.translate(x,y);const scale=e.boss?p.size/1.8:p.size;c.scale(scale,scale);c.translate(0,-a.attack*3);if(a.hit)c.shadowColor=L,c.shadowBlur=6*a.hit;if(a.cast)c.shadowColor=L,c.shadowBlur=10*a.wind;
  const gait=Math.sin(time*12)*a.moving*3,bob=Math.sin(time*5)*2;
  if(f==="bat"){
-  c.translate(0,-9+bob);for(const s of [-1,1]){const tip=25+8*a.flap;poly([[s*4,0],[s*15,-11],[s*tip,-9+a.flap*6],[s*(tip-3),12],[s*19,3],[s*13,12],[s*8,4]],T);line(s*5,-1,s*tip,-9+a.flap*6,C,2);line(s*13,-7,s*19,3,C,1.7);}oval(0,1,8,13,C);oval(0,-10,9,8,C);for(const s of [-1,1]){poly([[s*3,-15],[s*8,-28],[s*11,-14]],C);poly([[s*4,-16],[s*8,-23],[s*9,-15]],T);poly([[s*3,-4],[s*5,1],[s*6,-4]],"#fff2d9");}eyes(0,-11);if(v)crown(0,-20);
+  c.translate(0,-9+bob);for(const s of [-1,1]){const tip=25+8*a.flap;poly([[s*4,0],[s*15,-11],[s*tip,-9+a.flap*6],[s*(tip-3),12],[s*19,3],[s*13,12],[s*8,4]],T);line(s*5,-1,s*tip,-9+a.flap*6,C,2);line(s*13,-7,s*19,3,C,1.7);}oval(0,1,8,13,C);oval(0,-10,9,8,C);for(const s of [-1,1]){poly([[s*3,-15],[s*8,-28],[s*11,-14]],C);poly([[s*4,-16],[s*8,-23],[s*9,-15]],T);poly([[s*3,-4],[s*5,1],[s*6,-4]],"#fff2d9");}eyes(0,-11);if(v&&e.modelId!=="bat_matriarch")crown(0,-20);
  }else if(["rat","mole","stalker"].includes(f)){
   for(const s of [-1,1])for(const i of [-1,1]){line(s*9,i*9,s*(16+gait*i),i*11,T,5);if(f==="mole"||f==="stalker")for(let j=0;j<3;j++)line(s*15+i,j*3+i*10,s*20,j*3+i*10,L,1.4);}
   if(f!=="mole"){c.strokeStyle=T;c.lineWidth=3;c.beginPath();c.moveTo(0,12);c.quadraticCurveTo(15+gait,24,2+gait,31);c.stroke();}oval(0,0,13,19,C);oval(0,-13,10,11,T);oval(0,-23,5,4,C);eyes(0,-15);if(f!=="mole")for(const s of [-1,1])oval(s*9,-20,5,6,T);if(v)crown(0,-25);

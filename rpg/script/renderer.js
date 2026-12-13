@@ -4,6 +4,7 @@ import {family,opening,closedBarrier,barrierSegments} from "./landscape-assets.j
 import {fireStrength} from "./campfire.js";
 import {drawEstateObject,FURNITURE} from "./construction.js";
 import {drawDeepCreature2D} from "./deep-mine-models.js";
+import {BLAST_HALF_WIDTH,WAVE_HALF_WIDTH} from "./bat-sonic.js";
 import {levelColor,playerCombatLevel} from "./monster-config.js";
 import { centerOf } from "./world.js";
 import {drawFarmTile,farmTargets} from "./farming.js";
@@ -62,6 +63,22 @@ export class WorldRenderer {
       if(object.collected||object.type==="service") continue;
       const p=centerOf(world,object);if(!visible(p.x,p.y))continue;
       foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
+    }
+    const sonicLane=(x,y,a,len,fire,locked,progress)=>{
+      if(!(len>0))return;
+      c.save();c.translate(x,y);c.rotate(a);const half=t*BLAST_HALF_WIDTH;
+      c.fillStyle=fire?"#6cc5db":locked?"#ffc063":"#e5a64a";c.globalAlpha=fire?.19*(1-progress):locked?.23:.15;
+      c.fillRect(0,-half,len,half*2);c.strokeStyle=fire?"#9fdde7":"#ffca75";c.lineWidth=2;
+      c.globalAlpha=fire?.55*(1-progress):locked?.86:.62;
+      c.setLineDash(!fire&&!locked?[8,6]:[]);c.strokeRect(0,-half,len,half*2);c.restore();
+    };
+    for(const e of world.enemies??[]){const q=e.sonicCast;if(!q||e.hp<=0)continue;sonicLane(e.x,e.y,q.angle,q.length,false,combatTime>=q.lockAt,0);}
+    for(const h of world.sonicEffects??[]){
+      if(h.kind==="blast"){sonicLane(h.x,h.y,h.angle,h.length,true,true,Math.min(1,(combatTime-h.start)/Math.max(1,h.until-h.start)));continue;}
+      if(h.kind!=="wave"||!(h.length>0))continue;
+      c.save();c.translate(h.x,h.y);c.rotate(h.angle);c.strokeStyle="#91d9e5";c.globalAlpha=.68;c.lineWidth=2;
+      for(let i=0;i<2;i++){c.beginPath();c.ellipse(h.travel-i*t*.13,0,t*.20,t*(WAVE_HALF_WIDTH-i*.08),0,-Math.PI/2,Math.PI/2);c.stroke();}
+      c.restore();
     }
     for(const enemy of world.enemies??[])if(enemy.hp>0&&enemy.boss&&visible(enemy.jump?.x??enemy.impact?.x??enemy.x,enemy.jump?.y??enemy.impact?.y??enemy.y,t*4))this.drawSlamGround(c,enemy,combatTime);
     for(const enemy of world.enemies??[])if(enemy.hp>0||enemy.deathAnim&&time-enemy.deathAnim.start<1.2){
@@ -566,6 +583,7 @@ export class WorldRenderer {
     if(o.type==="deep-mushroom"){const t=world.tileSize;drawFungus((type,color,x,y,z,w,h,d)=>{ellipse(c,p.x+x*t,p.y+z*t-y*t*.60,Math.max(1,w*t/2),Math.max(1,(h*.6+d*.4)*t/2),"#"+color.toString(16).padStart(6,"0"));},o.fungus,0,0,0);return;}
     if(o.type==="deep-wood"){line(c,p.x,p.y+12,p.x,p.y-21,"#65526c",9);line(c,p.x,p.y-9,p.x-11,p.y-20,"#85718e",5);line(c,p.x,p.y-9,p.x+11,p.y-20,"#85718e",5);ellipse(c,p.x,p.y-21,10,8,"#90bdb8");return;}
     if(o.type==="deep-fishing"){ellipse(c,p.x,p.y,22,19,"#86778f");ellipse(c,p.x,p.y,17,14,o.remaining?"#357f98":"#505d65");if(o.remaining)line(c,p.x-6,p.y,p.x+6,p.y-3,"#9be5e1",3);return;}
+    if(o.type==="deep-floor-key"){c.strokeStyle="#e8bf6c";c.lineWidth=3;c.beginPath();c.arc(p.x-5,p.y,4,0,Math.PI*2);c.stroke();line(c,p.x-1,p.y,p.x+9,p.y,"#e8bf6c",3);line(c,p.x+7,p.y,p.x+7,p.y+4,"#e8bf6c",3);return;}
     if(o.type==="deep-clue-note"){round(c,p.x-9,p.y-6,18,12,2,"#e4d1a1");for(let i=0;i<3;i++)line(c,p.x-6,p.y-3+i*3,p.x+6,p.y-3+i*3,"#716044",1);return;}
     if(o.type==="deep-clue-wall"){for(let i=0;i<5;i++)line(c,p.x-10+i*5,p.y-8,p.x-7+i*5,p.y+3,"#b5a58b",2);return;}
     if(o.type==="mine-decor"){const {x,y}=p;if(o.style===0){line(c,x-16,y+14,x-16,y-25,"#503a28",7);line(c,x+16,y+14,x+16,y-25,"#503a28",7);line(c,x-20,y-25,x+20,y-25,"#876245",8);ellipse(c,x+10,y-18,5,7,"#ffc867");}else if(o.style===1){round(c,x-14,y-11,28,24,3,"#856247");line(c,x-12,y-9,x+12,y+10,"#b58b5f",3);line(c,x+12,y-9,x-12,y+10,"#b58b5f",3);}else{round(c,x-16,y-9,32,19,4,"#4e5357");for(const dx of [-10,10])ellipse(c,x+dx,y+12,5,5,"#292d30");}return;}

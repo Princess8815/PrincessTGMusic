@@ -21,6 +21,14 @@ export function rollLoot(table,player,items,random=Math.random){
  for(let i=0;i<table.rolls&&total>0;i++){let ticket=random()*total;for(const e of weighted){ticket-=e.weight;if(ticket<0){add(e);break;}}}
  return [...drops].map(([id,quantity])=>({id,quantity}));
 }
+// One bounded roll, boss-only. Do not read a shared/admin-configurable table for
+// this dungeon reward, or award quest and unrelated items with it.
+export const BAT_MATRIARCH_LOOT=Object.freeze({
+ name:"Bat Matriarch",rolls:1,entries:Object.freeze([
+  ...["hood","vest","leggings","gloves","boots"].map(part=>Object.freeze({item:"matriarch_"+part,weight:10,min:1,max:1,guaranteed:false,conditions:Object.freeze([])})),
+  Object.freeze({item:"",weight:50,min:1,max:1,guaranteed:false,conditions:Object.freeze([])})
+ ])
+});
 export function pruneLoot(scene,now){scene.objects=scene.objects.filter(o=>!o.monsterLoot||(!o.collected&&o.expiresAt>now));}
 export function dropMonsterLoot(game,enemy,now,random=Math.random){
  if(enemy.dummy||enemy.summonedBy)return [];
@@ -29,8 +37,12 @@ export function dropMonsterLoot(game,enemy,now,random=Math.random){
  // Filter quest rods before rolling so stale admin tables cannot award duplicates or waste a normal roll.
  const table=base&&{...base,entries:base.entries.filter(e=>e.item!=="broken_fishing_rod"&&e.item!=="repaired_fishing_rod"&&world.items[e.item]?.status!=="Legacy equipment")};
  const deep=Number.isInteger(scene.deepMineFloor);
- const drops=!deep&&needsBrokenRod(game,enemy)?[{id:"broken_fishing_rod",quantity:1}]:rollLoot(table,game.player,world.items,random);
- if(deep){drops.length=0;drops.push(...speciesLoot(enemy,scene.deepMineFloor).filter(d=>Object.hasOwn(world.items,d.id)));drops.push({id:"coin",quantity:enemy.boss?scene.deepMineFloor*3:Math.max(1,Math.ceil(scene.deepMineFloor/5))});}
+ const drops=deep?[]:needsBrokenRod(game,enemy)?[{id:"broken_fishing_rod",quantity:1}]:rollLoot(table,game.player,world.items,random);
+ if(deep){drops.push(...speciesLoot(enemy,scene.deepMineFloor).filter(d=>Object.hasOwn(world.items,d.id)));drops.push({id:"coin",quantity:enemy.boss?scene.deepMineFloor*3:Math.max(1,Math.ceil(scene.deepMineFloor/5))});
+  if(scene.deepMineFloor===5&&enemy.boss&&enemy.modelId==="bat_matriarch"&&enemy.def.lootTable==="deep_bat_matriarch"&&!scene.deepMatriarchLootRolled){
+   scene.deepMatriarchLootRolled=true;drops.push(...rollLoot(BAT_MATRIARCH_LOOT,game.player,world.items,random));
+  }
+ }
  if(!deep){const meat=enemy.monsterId==="chicken"?"raw_chicken":enemy.monsterId==="cow"?"raw_beef":null;if(meat&&Object.hasOwn(world.items,meat)&&!drops.some(d=>d.id===meat))drops.push({id:meat,quantity:1});}
  if(scene.dungeon){const placed=[];for(const d of drops){if(isQuestItem(d.id,world.items[d.id])&&((d.id==="broken_fishing_rod"&&game.fisherQuest?.stage!==3)||game.inventory.count(d.id)||(game.dungeonRewards?.[d.id]??0)>0))continue;if(collectDungeonLoot(game,d.id,d.quantity))placed.push(d);}return placed;}
  if(!drops.length)return [];

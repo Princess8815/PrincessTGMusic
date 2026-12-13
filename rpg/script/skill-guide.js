@@ -1,7 +1,8 @@
 // Build guides from the same loaded catalogs used by gameplay, including admin overrides.
 export const SKILL_DESCRIPTIONS={
  attack:"Attack improves your accuracy in combat and unlocks weapons. Train by selecting Attack as your combat style and dealing damage.",
- strength:"Strength increases your maximum damage with melee and ranged weapons. Train by selecting Strength as your combat style and dealing damage.",
+ strength:"Strength increases your maximum damage with melee weapons. Train by selecting Strength as your combat style and dealing damage.",
+ ranged:"Train Ranged by dealing damage with a bow. Ranged improves bow accuracy and maximum damage, and unlocks Bat Matriarch armor at level 20.",
  defense:"Defense improves your ability to avoid and reduce incoming damage and unlocks armor. Train by selecting Defense as your combat style and dealing damage.",
  health:"Health determines your maximum hit points. You earn Health XP when dealing damage in combat. Each level increases maximum health by one.",
  woodcutting:"Chop trees with an equipped hatchet to collect wood and logs. Higher levels unlock new tree types. Stronger hatchets cut through trees faster.",
@@ -35,8 +36,8 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  };
  const fisher=["fishermens_lost_rod"];
  for(const [id,item] of Object.entries(items)){
-  const gear=skill==="attack"&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&item.toolType==="fishing_rod"?"fishingLevel":null;
-  if(gear)add("equip:"+id,item.name,item[gear]??1,"Equipment",item,"Equip this item."+ (skill==="fishing"?" Fishing itself also requires the fishing quest.":""));
+  const gear=skill==="ranged"&&item.rangedLevel?"rangedLevel":skill==="attack"&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&!item.rangedLevel&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&item.toolType==="fishing_rod"?"fishingLevel":null;
+  if(gear)add("equip:"+id,item.name,item[gear]??1,"Equipment",item,(skill==="ranged"&&item.source?item.source+". ":"")+"Equip this item."+ (skill==="fishing"?" Fishing itself also requires the fishing quest.":""));
  }
  if(skill==="woodcutting"||skill==="mining"){
   const defs=skill==="woodcutting"?w.treeTypes??{}:w.rockTypes??{};
