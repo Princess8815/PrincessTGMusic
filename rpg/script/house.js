@@ -1,7 +1,8 @@
 import {buildingFrame} from "./asset-rotation.js";
 import {minePortalAllowed} from "./custom-mines.js";
 import {doorBuilding,buildingDoorApproach} from "./building-access-3d.js";
-import {interactionScore} from "./interaction-reach.js";
+import {isMineLadderPortal,nearMineLadderPortal} from "./escape-ladders.js";
+import {forwardDot,interactionScore} from "./interaction-reach.js";
 // Separate interior map; doors transfer the same player, never create a new one.
 export function createHouse(def,world){
   if(def.width!==10||def.height!==10||def.tiles.length!==10||def.tiles.some(row=>row.length!==10))throw Error("Invalid house dimensions");
@@ -14,13 +15,14 @@ export function portalNear(scene,player){
   let nearest=null,distance=Infinity;
   for(const portal of scene.portals??[]){
     if(!minePortalAllowed(scene,player,portal))continue;
+    const ladder=isMineLadderPortal(portal);if(ladder&&!nearMineLadderPortal(scene,player,portal))continue;
     const b=doorBuilding(scene,portal),t=scene.tileSize;
     const wall=portal.devWall;
     const approach=b?buildingDoorApproach(b,player.x/t,player.y/t):null;
     const x=approach?approach.point[0]*t:(portal.x+.5+(wall?wall.dx*Math.max(0,wall.d-.65):0))*t,y=approach?approach.point[1]*t:(portal.y+.5+(wall?wall.dz*Math.max(0,wall.d-.65):0))*t;
     // Doors are reached from their front, not through a side or rear wall.
     if(approach&&!approach.allowed)continue;
-    const d=interactionScore(player,x,y,b?t*1.05:wall||portal.devShaft||portal.customPitSide||portal.devShaftExit?t*1.35:t*.95,t*.15);
+    const d=ladder?Math.hypot(x-player.x,y-player.y)+(1-forwardDot(player,x,y))*4:interactionScore(player,x,y,b?t*1.05:wall?t*1.35:t*.95,t*.15);
     if(d<distance){nearest=portal;distance=d;}
   }
   return nearest;

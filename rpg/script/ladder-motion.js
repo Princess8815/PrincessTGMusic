@@ -1,4 +1,4 @@
-import {ESCAPE_LADDERS,escapeLadderProfile} from "./escape-ladders.js";
+import {ESCAPE_LADDERS,escapeLadderProfile,isMineLadderPortal,nearMineLadderEnd,nearMineLadderPortal,mineLadderPortalReach,MINE_LADDER_REACH} from "./escape-ladders.js";
 import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {canOccupy,tileAt} from "./world.js";
 import {areaAccess} from "./expansion-areas.js";
@@ -12,7 +12,7 @@ const ground=(w,x,z)=>walkHeight(w,x,z);
 const access=(w,p,x,z)=>areaAccess(w,p,x*w.tileSize,z*w.tileSize,p.radius)&&(!w.accessTile||w.accessTile(Math.floor(x),Math.floor(z),p));
 const safe=(w,p,x,z,wet=false)=>access(w,p,x,z)&&canOccupy(w,x*w.tileSize,z*w.tileSize,p.radius,{allowWater:wet,terrainSlopes:w.id==="outside"})&&(wet||tileAt(w,x*w.tileSize,z*w.tileSize)!=="W");
 const facing=(dx,dz)=>Math.abs(dx)>Math.abs(dz)?dx>0?"right":"left":dz>0?"down":"up";
-export const isClimbPortal=p=>!!(p?.devShaft||p?.devShaftExit||p?.devPitLadder);
+export const isClimbPortal=isMineLadderPortal;
 export function inputVector(keys){return {x:Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),z:Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"))};}
 export function climbAxis(keys){if(keys.has("climb-input")||keys.has("climb-up")||keys.has("climb-down"))return Number(keys.has("climb-up"))-Number(keys.has("climb-down"));return -inputVector(keys).z;}
 export function pathLength(points){let length=0;const lengths=[0];for(let i=1;i<points.length;i++){length+=distance(points[i-1],points[i]);lengths.push(length);}return {points,lengths,length};}
@@ -41,9 +41,11 @@ function ladderCandidate(g,v,forced){
  for(const l of rows){if(forced&&l!==forced)continue;
   const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz);if(len<.01)continue;
   const topDist=Math.hypot(a.x-l.landingX,a.z-l.landingZ),lowDist=Math.hypot(a.x-l.x,a.z-l.z);
-  const down=topDist<lowDist&&topDist<1.05;
+  const mineEnd=l.mineLadder?nearMineLadderEnd(l,a.x,a.z):null;
+  if(l.mineLadder&&!mineEnd)continue;
+  const down=l.mineLadder?mineEnd==="top":topDist<lowDist&&topDist<1.05;
   if(l.water&&!swimmingUnlocked(p))continue;
-  if(!forced&&!approach(a,down?l.topX:l.x,down?l.topZ:l.z,v,down?1.15:Math.min(1.0,l.range??1)))continue;
+  if(!forced&&!approach(a,down?l.topX:l.x,down?l.topZ:l.z,v,l.mineLadder?MINE_LADDER_REACH:down?1.15:Math.min(1.0,l.range??1)))continue;
   if(!forced&&!down&&v.x*dx+v.z*dz<-.01)continue;
   if(l.water&&!down&&roomWaterHeight(w,a.x,a.z)===null)continue;
   const route=l.water?roomLadderPath(w,p,l,down):cliffPath(w,p,l,down);if(route)return route;
@@ -54,7 +56,7 @@ function portalCandidate(g,v,forced){
  const w=g.scene,p=g.player,a=position(w,p);
  for(const portal of w.portals??[]){
   if(!isClimbPortal(portal)||forced&&portal!==forced||!minePortalAllowed(w,p,portal)||!portalMembershipAllowed(g.world,p,portal))continue;
-  const x=portal.x+.5,z=portal.y+.5;if(!forced&&!approach(a,x,z,v,1.05))continue;if(forced&&Math.hypot(x-a.x,z-a.z)>1.35)continue;
+  const x=portal.x+.5,z=portal.y+.5;if(!nearMineLadderPortal(w,p,portal)||!forced&&!approach(a,x,z,v,mineLadderPortalReach(portal)))continue;
   const dest=sceneFor(g.world,portal.target),arrival=portal.arrival??(dest===g.world?g.world.returnPoints?.[p.mapId]:dest.spawn);if(!arrival||!safe(dest,p,arrival.x+.5,arrival.y+.5))continue;
   const down=portal.devShaft||portal.customPitSide==="surface"||/down/i.test(portal.label??"");
   let endY=a.y+(down?-2.5:2.5),endX=x,endZ=z;
@@ -74,7 +76,7 @@ function attach(g,r,keys){
  p.climb={scene:w,mapId:p.mapId,path,progress:r.down?path.length:0,phase:0,face:r.face,down:r.down,entryAxis:climbAxis(keys),entryHeld:true,portal:r.portal,dest:r.dest,finish:r.finish};p.climbY=a.y;p.facing=r.face;p.moving=false;return true;
 }
 export function cancelClimb(p){p.climb=null;p.climbY=null;p.swimY=null;}
-export function climbNearby(g){const w=g.scene,p=g.player,a=position(w,p);return (w.poolLadders??[]).some(l=>Math.min(Math.hypot(a.x-l.x,a.z-l.z),Math.hypot(a.x-l.landingX,a.z-l.landingZ))<1.05)||w.id==="outside"&&(w.escapeLadders??ESCAPE_LADDERS).some(l=>Math.min(Math.hypot(a.x-l.x,a.z-l.z),Math.hypot(a.x-l.landingX,a.z-l.landingZ))<1.15)||(w.portals??[]).some(q=>isClimbPortal(q)&&minePortalAllowed(w,p,q)&&Math.hypot(a.x-q.x-.5,a.z-q.y-.5)<1.1);}
+export function climbNearby(g){const w=g.scene,p=g.player,a=position(w,p);return (w.poolLadders??[]).some(l=>Math.min(Math.hypot(a.x-l.x,a.z-l.z),Math.hypot(a.x-l.landingX,a.z-l.landingZ))<1.05)||w.id==="outside"&&(w.escapeLadders??ESCAPE_LADDERS).some(l=>l.mineLadder?nearMineLadderEnd(l,a.x,a.z):Math.min(Math.hypot(a.x-l.x,a.z-l.z),Math.hypot(a.x-l.landingX,a.z-l.landingZ))<1.15)||(w.portals??[]).some(q=>isClimbPortal(q)&&minePortalAllowed(w,p,q)&&portalMembershipAllowed(g.world,p,q)&&nearMineLadderPortal(w,p,q));}
 export function beginClimb(g,keys,forced=null){
  const p=g.player,w=g.scene;if(p.climb||p.mount||p.jumpActive||p.devEditing||g.combat?.hostile()||g.dying||p.climbCooldown>0)return false;
  const v=inputVector(keys);if(!forced&&!Math.hypot(v.x,v.z))return false;

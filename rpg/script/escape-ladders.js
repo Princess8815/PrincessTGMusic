@@ -6,7 +6,7 @@ export const ESCAPE_LADDERS=[Object.freeze({id:"willowfin-falls-west",x:40.85,z:
  // the dry grass above the beach to the open ground north of the shops.
  Object.freeze({id:"south-willowfin-coast",x:26.5,z:47.5,topX:29.3,topZ:47.5,landingX:30.5,landingZ:47.5,range:2.25,label:"Climb escape ladder"}),
  // Gilded Grove: connect the west rim to the dry basin floor north of the pond.
- Object.freeze({id:"gilded-grove-mine-ladder",x:79.5,z:1.5,topX:73.75,topZ:1.5,landingX:72.5,landingZ:1.5,bottomX:80.5,bottomZ:1.5,range:1.55,bidirectional:true,label:"Climb mine ladder"})];
+ Object.freeze({id:"gilded-grove-mine-ladder",x:79.5,z:1.5,topX:73.75,topZ:1.5,landingX:72.5,landingZ:1.5,bottomX:80.5,bottomZ:1.5,bidirectional:true,mineLadder:true,label:"Climb mine ladder"})];
 const blocked=new Set(["W","B","|","!","?","#","H","F","J","b",null,undefined]);
 const dryTile=(w,x,z)=>!blocked.has(w.visualTile?.(Math.floor(x),Math.floor(z))??w.tiles?.[Math.floor(z)]?.[Math.floor(x)]);
 const dry=(w,x,z)=>dryTile(w,x,z)&&!(w.waterModel?.sample(x,z)?.edge>=0);
@@ -21,9 +21,29 @@ function segmentClear(w,ax,az,bx,bz,access,leaveWetEdge=false){
  }
  return onDry;
 }
+// Measure from the visible rungs, not the open landing or neighboring tiles.
+export const MINE_LADDER_REACH=.65;
+export function nearMineLadderEnd(l,x,z){
+ const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz);
+ if(!len)return null;
+ const top=(x-l.topX)*dx/len+(z-l.topZ)*dz/len;
+ const foot=(x-l.x)*dx/len+(z-l.z)*dz/len;
+ if(top>=-.12&&Math.hypot(x-l.topX,z-l.topZ)<=MINE_LADDER_REACH)return "top";
+ if(foot<=.18&&Math.hypot(x-l.x,z-l.z)<=MINE_LADDER_REACH)return "foot";
+ return null;
+}
+export const isMineLadderPortal=p=>!!(p?.devShaft||p?.devShaftExit||p?.devPitLadder);
+// The surface shaft has a timber collar and collision box. The player
+// can reach it from the rim without having to stand in the opening.
+export const mineLadderPortalReach=portal=>portal.devShaft ? .86 : MINE_LADDER_REACH;
+export function nearMineLadderPortal(w,p,portal){
+ return Math.hypot(p.x/w.tileSize-portal.x-.5,p.y/w.tileSize-portal.y-.5)<=mineLadderPortalReach(portal);
+}
 export function ladderDescending(w,p,l){
  if(!l.bidirectional)return false;
- const x=p.x/w.tileSize,z=p.y/w.tileSize,dx=l.landingX-l.topX,dz=l.landingZ-l.topZ;
+ const x=p.x/w.tileSize,z=p.y/w.tileSize;
+ if(l.mineLadder)return nearMineLadderEnd(l,x,z)==="top";
+ const dx=l.landingX-l.topX,dz=l.landingZ-l.topZ;
  const u=Math.max(0,Math.min(1,((x-l.topX)*dx+(z-l.topZ)*dz)/(dx*dx+dz*dz)));
  return Math.hypot(x-l.topX-dx*u,z-l.topZ-dz*u)<=.8;
 }
@@ -31,6 +51,11 @@ export function ladderNear(w,p,access=()=>true){
  if(w.id!=="outside"||p.mount||(p.jumpActive&&!(p.terrainHazard&&p.jumpVelocity<=0)))return null;
  const x=p.x/w.tileSize,z=p.y/w.tileSize;
  for(const l of w.escapeLadders??ESCAPE_LADDERS){
+  if(l.mineLadder){
+   const end=nearMineLadderEnd(l,x,z);
+   if(end==="top"&&segmentClear(w,x,z,l.topX,l.topZ,access)||end==="foot"&&segmentClear(w,x,z,l.x,l.z,access,true))return l;
+   continue;
+  }
   if(ladderDescending(w,p,l)&&segmentClear(w,x,z,l.topX,l.topZ,access))return l;
   // Only the low side of the face can activate it, including both reported
   // trap tiles and the narrow shoreline between them. No remote climb.
