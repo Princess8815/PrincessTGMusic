@@ -101,17 +101,30 @@ export function recordMoonlightPrize(g,prize){
  claimMoonlightPrizes(g,prize.id);
  return true;
 }
+const neutralPad=()=>({drop:true,back:true,collection:true});
+export function readClawPad(pad,previous){
+ if(!pad)return {held:neutralPad(),pressed:{},dx:0,dz:0};
+ const on=i=>!!pad.buttons[i]?.pressed,axis=i=>Math.abs(pad.axes[i]||0)>.22?pad.axes[i]:0;
+ const held={drop:on(0)||on(7),back:on(1),collection:on(2)};
+ const pressed=Object.fromEntries(Object.entries(held).map(([key,down])=>[key,down&&!previous[key]]));
+ // RT may drop, but only the face button can confirm a collection action.
+ return {held,pressed,confirm:on(0)&&pressed.drop,dx:axis(0)+Number(on(15))-Number(on(14)),dz:axis(1)+Number(on(13))-Number(on(12))};
+}
+export const clawPadLabels=pad=>/dualshock|dualsense|playstation|sony|054c/i.test(pad?.id??"")
+ ?{drop:"Cross",back:"Circle",collection:"Square"}:{drop:"A",back:"B",collection:"X"};
 const node=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
-export function openMoonlightAlbum(g,returnTo){
+export function openMoonlightAlbum(g,returnTo,labels=null){
  const box=node("dialog");box.style.cssText="width:min(660px,90vw);max-height:80vh;overflow:auto;color:#fff4f9;background:#261d3c;border:2px solid #ba86cf;border-radius:15px;padding:18px";
  const owned=moonlightCollection(g),isOwned=id=>Object.hasOwn(owned,id)&&Number.isSafeInteger(owned[id])&&owned[id]>0,known=MOONLIGHT_PRIZES.filter(p=>isOwned(p.id)).length;
  box.append(node("h2","Moonlight Plush Collection"),node("p",known+" / "+MOONLIGHT_PRIZES.length+" discovered · Original plush art and collections by Moonlight Media"));
  const delivery=node("p");delivery.setAttribute("aria-live","polite");
- const claim=node("button","Claim waiting plushies");
+ const claim=node("button","Claim waiting plushies");claim.dataset.moonlightClaim="";
+ const close=node("button",returnTo?"Back to cabinet":"Back to prize counter");close.type="button";close.onclick=()=>box.close();
+ if(labels)box.append(node("p","D-pad / left stick: scroll · "+labels.back+" or "+labels.collection+": back · "+labels.drop+": claim waiting plushies"));
  claim.type="button";claim.style.marginBottom=".75rem";
  const refresh=()=>{const pending=pendingMoonlightPrizes(g);claim.hidden=!pending;delivery.textContent=pending?pending+" plushies waiting for inventory space.":"Won plushies go to inventory. Place them like furniture in your house or on owned farm ground.";};
  claim.onclick=()=>{const n=claimMoonlightPrizes(g);if(n)void g.saves?.save();refresh();if(!n)delivery.textContent+=" Free an inventory slot, then try again.";};
- box.append(delivery,claim);refresh();
+ box.append(delivery,claim,close);refresh();
  for(const group of MOONLIGHT_SETS){
   const prizes=MOONLIGHT_PRIZES.filter(p=>p.collection===group.name),wrap=node("details");wrap.open=true;
   wrap.append(node("summary",group.icon+" "+group.name+" · "+prizes.filter(p=>isOwned(p.id)).length+"/10"));
@@ -126,7 +139,7 @@ export function openMoonlightAlbum(g,returnTo){
   }
   wrap.append(grid);box.append(wrap);
  }
- const close=node("button","Back to cabinet");close.onclick=()=>box.close();box.append(close);document.body.append(box);
+ document.body.append(box);
  box.addEventListener("close",()=>{box.remove();returnTo?.();},{once:true});box.showModal();return box;
 }
 export function openMoonlightClaw(g,station){
@@ -135,14 +148,22 @@ export function openMoonlightClaw(g,station){
  const scene=g.scene,p=g.player,screen=g.screen??document.getElementById("game-screen"),state=createClawRound();
  const panel=node("aside");panel.setAttribute("aria-label",MOONLIGHT_LABEL);
  panel.style.cssText="position:fixed;top:2%;left:2%;width:min(315px,94vw);max-height:96vh;overflow:auto;border:1px solid #d29ddb;border-radius:12px;background:#211733f5;color:#fff3fa;padding:10px 13px;z-index:5500;box-sizing:border-box;font:14px system-ui";
- const heading=node("strong",MOONLIGHT_LABEL),info=node("p"),guide=node("small","Arrows / WASD / left stick: move · Space / A: drop · B / Esc: leave");
+ const heading=node("strong",MOONLIGHT_LABEL),info=node("p"),guide=node("small");
  info.setAttribute("aria-live","polite");info.textContent="Line up over a plush. A centered grab grips better but can still slip. One Village Coin per drop.";
  const moves=node("div");moves.style.cssText="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap";
  const buttons=node("div");buttons.style.cssText=moves.style.cssText;
- const drop=node("button","Drop · 1 Village Coin"),album=node("button","Collection"),exit=node("button","Exit");
+ const drop=node("button","Drop · 1 Village Coin"),album=node("button"),exit=node("button","Exit");
+ const setLabels=pad=>{
+  const labels=clawPadLabels(pad),label="Collection ("+labels.collection+")";
+  if(album.textContent!==label)album.textContent=label;
+  const help="Arrows / WASD / left stick: move · Space / "+labels.drop+": drop · "+labels.collection+": collection · "+labels.back+" / Esc: leave";
+  if(guide.textContent!==help)guide.textContent=help;
+  return labels;
+ };
+ let labels=setLabels(null);
  buttons.append(drop,album,exit);panel.append(heading,info,guide,moves,buttons);document.body.append(panel);
  const play={id:MOONLIGHT_CLAW,station,scene,state,hud:panel};
- let paused=null,raf=0,previous=0,lastA=true,lastB=true,closed=false;
+ let paused=null,raf=0,previous=0,previousPad=neutralPad(),padIndex=null,closed=false;
  const keys=new Set(),held=new Map(),style=node("style");
  style.textContent=".moonlight-claw-active .game-hud,.moonlight-claw-active .game-bottom,.moonlight-claw-active #interaction-prompt,.moonlight-claw-active .rpg-map-rail{visibility:hidden}";
  document.head.append(style);screen?.classList.add("moonlight-claw-active");
@@ -161,7 +182,7 @@ export function openMoonlightClaw(g,station){
   if(result!=="sent")return;
   drop.disabled=album.disabled=true;info.textContent="Claw in motion…";g.audio?.playEffect("arcade-start");void g.saves?.save();
  };
- const collection=()=>{if(play.state.flight||paused)return;keys.clear();held.clear();paused=openMoonlightAlbum(g,()=>{paused=null;album.focus();});};
+ const collection=()=>{if(play.state.flight||paused)return;keys.clear();held.clear();paused=openMoonlightAlbum(g,()=>{paused=null;if(!closed)album.focus();},labels);};
  const close=(force=false)=>{
   if(closed)return;
   if(play.state.flight&&!force){info.textContent="Wait for the claw to finish before leaving.";return;}
@@ -169,10 +190,11 @@ export function openMoonlightClaw(g,station){
   if(paused?.open)paused.close();if(g.arcadeRun===run)g.arcadeRun=null;if(p.arcadePlay===play)p.arcadePlay=null;g.clearKeys();
  };
  const key=e=>{
-  if(paused||e.target instanceof HTMLElement&&e.target.closest("button,input,select,summary")&&e.key==="Enter")return;
+  const k=e.key.toLowerCase(),back=["b","escape","backspace","browserback"].includes(k);
+  if(paused){if(k==="x"||back){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat&&paused.open)paused.close();}return;}
+  if(e.target instanceof HTMLElement&&e.target.closest("button,input,select,summary")&&e.key==="Enter")return;
   e.preventDefault();e.stopImmediatePropagation();
-  const k=e.key.toLowerCase();
-  if(!e.repeat){if(["b","escape","backspace","browserback"].includes(k)){close();return;}if(k===" "||k==="enter"){start();return;}}
+  if(!e.repeat){if(back){close();return;}if(k==="x"){collection();return;}if(k===" "||k==="enter"){start();return;}}
   keys.add(k);
  };
  const up=e=>{if(!paused){keys.delete(e.key.toLowerCase());e.stopImmediatePropagation();}};
@@ -184,17 +206,26 @@ export function openMoonlightClaw(g,station){
   if(closed)return;
   if(g.scene!==scene||!g.active||g.dying||g.sleeping){close(true);return;}
   const dt=limit((time-(previous||time))/1000,0,.10);previous=time;
-  if(!paused){
-   const pad=Array.from(navigator.getGamepads?.()??[]).find(Boolean);
+  let pad=null;try{pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected!==false&&p?.mapping==="standard");}catch{}
+  if((pad?.index??null)!==padIndex){padIndex=pad?.index??null;previousPad=neutralPad();}
+  if(pad)labels=setLabels(pad);
+  const input=readClawPad(pad,previousPad);previousPad=input.held;
+  const {pressed}=input;
+  if(paused){
+   if(pressed.back||pressed.collection){if(paused.open)paused.close();}
+   else{
+    if(input.confirm){const claim=paused.querySelector("[data-moonlight-claim]");if(claim&&!claim.hidden)claim.click();}
+    if(input.dz)paused.scrollTop+=limit(input.dz,-1,1)*dt*560;
+   }
+  }else{
+   if(pressed.back)close();
+   else if(pressed.collection)collection();
+   else if(pressed.drop)start();
+   if(closed)return;
    const has=(...k)=>k.some(x=>keys.has(x));
-   let dx=Number(has("arrowright","d"))-Number(has("arrowleft","a")),dz=Number(has("arrowdown","s"))-Number(has("arrowup","w"));
+   let dx=Number(has("arrowright","d"))-Number(has("arrowleft","a"))+input.dx,dz=Number(has("arrowdown","s"))-Number(has("arrowup","w"))+input.dz;
    for(const [x,z] of held.values()){dx+=x;dz+=z;}
-   if(pad){
-    const button=i=>!!pad.buttons[i]?.pressed,x=pad.axes[0]||0,z=pad.axes[1]||0,a=button(0)||button(7),b=button(1);
-    dx+=(Math.abs(x)>.22?x:0)+Number(button(15))-Number(button(14));
-    dz+=(Math.abs(z)>.22?z:0)+Number(button(13))-Number(button(12));
-    if(a&&!lastA){start();}if(b&&!lastB)close();lastA=a;lastB=b;
-   }else{lastA=true;lastB=true;}
+   if(paused){raf=requestAnimationFrame(update);return;}
    move(limit(dx,-1,1),limit(dz,-1,1),dt);
    const outcome=advanceClawRound(play,dt);
    if(outcome){

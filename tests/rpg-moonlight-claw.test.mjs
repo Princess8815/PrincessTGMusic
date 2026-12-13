@@ -76,3 +76,18 @@ test("each drop costs one coin, but a new board is ready immediately and free",(
  assert.equal(advanceClawRound(play,CLAW_DROP_SECONDS,()=>.99).slipped,true);
  assert.equal(sendClawDrop(play,inv),"no-coin");assert.equal(charges,2);assert.equal(play.state.flight,null);
 });
+
+test("collection uses the standard X/Square edge without ever sending the claw",async()=>{
+ const {readClawPad,clawPadLabels}=await import("../rpg/script/moonlight-claw.js");
+ const pad=(id,buttons=[])=>({id,axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:buttons.includes(i)}))});
+ const released=readClawPad(pad("Xbox"),{}),first=readClawPad(pad("Xbox",[2]),released.held);
+ assert.equal(clawPadLabels(pad("Xbox")).collection,"X");
+ assert.equal(clawPadLabels(pad("DualSense Wireless Controller")).collection,"Square");
+ assert.equal(first.pressed.collection,true);assert.equal(first.pressed.drop,false);
+ assert.equal(readClawPad(pad("Xbox",[2]),first.held).pressed.collection,false);
+ assert.equal(readClawPad(pad("Xbox",[1]),first.held).pressed.back,true);
+ assert.equal(readClawPad(pad("Xbox",[7]),released.held).confirm,false);
+ assert.equal(readClawPad(pad("Xbox",[0]),released.held).confirm,true);
+ assert.equal(readClawPad(pad("Xbox",[13]),released.held).dz,1);
+ assert.equal(readClawPad(pad("Xbox",[2]),readClawPad(null,first.held).held).pressed.collection,false);
+});
