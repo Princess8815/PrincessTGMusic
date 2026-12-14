@@ -1,3 +1,4 @@
+import {attachQuestVoice} from "./quest-voice.js";
 // A short illustrated post-credit scene. Text advances on demand, so it is
 // readable without audio and won't race the player through the reveal.
 export const BOARDWALK_STINGER = [
@@ -56,17 +57,19 @@ export function openBoardwalkStinger(g){
  quote.setAttribute("aria-live","polite");quote.style.minHeight="2.8em";
  next.type=skip.type="button";next.className="menu-button primary";skip.className="menu-button";skip.textContent="Skip scene";
  d.append(heading,media,quote,next,skip);
+ const voice=attachQuestVoice(g,d);
  let beat=0;
  function render(){
   const shot=BOARDWALK_STINGER[beat];
+  voice.play([["park-ending-1"],["park-ending-2"],["park-ending-3a","park-ending-3b"]][beat]);
   heading.textContent=shot.caption;media.setAttribute("viewBox",shot.view);media.setAttribute("aria-label",shot.description);quote.textContent=shot.quote;
   media.querySelector("[data-boardwalk-token]").setAttribute("cx",beat===0?"372":"224");
   media.querySelector("[data-boardwalk-light]").style.opacity=beat===2?".15":"1";
   if(!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)media.animate?.([{opacity:.32},{opacity:1}],{duration:550});
   next.textContent=beat===BOARDWALK_STINGER.length-1?"Return to the Boardwalk":"Continue";
  }
- next.onclick=()=>{if(beat===BOARDWALK_STINGER.length-1)d.close();else{beat++;render();}};
- skip.onclick=()=>d.close();
+ next.onclick=()=>{if(beat===BOARDWALK_STINGER.length-1){voice.stop();d.close();}else{beat++;render();}};
+ skip.onclick=()=>{voice.stop();d.close();};
  d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus();},{once:true});
  g.clearKeys();document.body.append(d);d.showModal();render();next.focus();return true;
 }
