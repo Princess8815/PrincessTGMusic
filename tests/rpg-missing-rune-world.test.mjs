@@ -13,6 +13,7 @@ test("the ruined quest sites and library can be reached on foot and library retu
  globalThis.fetch=async u=>new Response(await readFile(new URL(u)));console.warn=()=>{};
  try{
   const w=await loadWorld({placements:false}),t=w.tileSize;
+  assert.ok(w.recipes.quest_focus_spindle);assert.ok(!w.recipes.quest_vey_enchanted_staff);
   const player={mapId:"outside",x:32.5*t,y:33.5*t,radius:11,paidMembership:false};
   prepareWorldAssets(w);new ExpeditionWindow(w).attach(player,{deferLadders:true});
   const reachable=(s,start,minX,maxX,minZ,maxZ)=>{
