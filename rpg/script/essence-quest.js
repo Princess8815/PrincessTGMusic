@@ -1,27 +1,28 @@
+import {RUNE_SCRIPT} from "./rune-dialogue-v3.js";
 import {openQuestConversation} from "./quest-conversations.js";
 import {ARCANE_RUNES,isStaffLog} from "./arcane-catalog.js";
 import {showQuestCelebration} from "./quest-celebration.js";
 import {enterEssenceMine,essenceEntryAllowed,ESSENCE_ITEM} from "./essence-mine.js";
 import {LIBRARY,LIBRARIAN,RUNE_RUINS_NAME} from "./missing-rune-world.js";
-import {openRuneFocusMaze} from "./rune-focus-maze.js?v=carved-rings";
-import {RUNE_BOOK,ENCHANTED_LOG,FOCUS_SPINDLE,SPELL_SCROLL,BROKEN_LOCATOR} from "./rune-quest-items.js";
+import {openRuneFocusMaze} from "./rune-focus-maze.js?v=quest-rewrite";
+import {RUNE_BOOK,ENCHANTED_LOG,FOCUS_SPINDLE,SPELL_SCROLL,BROKEN_LOCATOR,BROKEN_SPINDLE} from "./rune-quest-items.js";
 
 export const ESSENCE_QUEST="the_missing_rune";
 export const SORCERER="sorcerer-vey",SORCERER_NAME="Sorcerer Vey";
 export const TABLET="vey-wind-tablet",FOCUS="vey-portal-focus";
 export const RUNE_STAGE=Object.freeze({NEW:0,TABLET:1,LIBRARY:2,BOOK:3,LOG:4,FLETCH:5,FOCUS:6,SCROLL:7,READY:8,REPORT:9,LOCATOR:10,RUNE:11,DONE:12});
 const S=RUNE_STAGE, title="The Missing Rune", air=ARCANE_RUNES.air;
-const starter="Inspect the broken tablet in the west chamber of "+RUNE_RUINS_NAME+", beyond the ridge northwest of Willowfin. Follow the trail around the ridge.";
+const starter="Read the tablet in the west chamber of "+RUNE_RUINS_NAME+", beyond the ridge northwest of Willowfin. Follow the trail around the ridge.";
 const objectives=[
- starter,"Tell Vey what you found.","Ask Librarian Elowen about the broken tablet.","Bring Windwork and Waystones to Vey.",
+ starter,"Tell Vey what you found.","Ask Librarian Elowen about the broken focus spindle.","Bring Windwork and Waystones to Vey.",
  "Bring one log to Vey.","Fletch a Focus spindle using the enchanted log.","Fit the spindle into the old focus in the east chamber of Broken Gale Ruins.",
  "Bring the scroll and broken locator to Vey.","Tell Vey when you’re ready to cast the spell.",
  "Tell Vey what you found below.","Follow the Air Altar Locator and craft an Air Rune.","Bring an Air Rune to Vey.","Quest complete."
 ];
 const history=[
- "One half of the tablet was missing. Its lines stopped at the break.",
+ "The tablet describes a ball maze. The focus in the east chamber is missing a working spindle.",
  "Vey sent me to the library to look for a similar design.",
- "Elowen lent me Windwork and Waystones. The drawing in it has the same pattern as the tablet.",
+ "Elowen lent me Windwork and Waystones. There is a drawing of the spindle inside.",
  "Vey thinks enchanted wood can replace a missing piece in the old focus.",
  "Vey enchanted a log for me.", "I made a spindle and fitted it into the focus in the east chamber.",
  "I rolled four glowing balls through the stone rings and into the center. The focus opened.",
@@ -34,13 +35,13 @@ const history=[
 // completion from anyone who reached it in the previous version.
 export function essenceQuestStage(g){
  const raw=g.featureState?.essenceQuest,n=raw?.stage;
- if(raw?.version===2&&Number.isInteger(n)&&n>=S.NEW&&n<=S.DONE)return n;
+ if((raw?.version===2||raw?.version===3)&&Number.isInteger(n)&&n>=S.NEW&&n<=S.DONE)return n;
  if(g.player?.completedQuests?.includes(ESSENCE_QUEST))return S.DONE;
  return [S.NEW,S.TABLET,S.TABLET,S.READY,S.REPORT,S.LOCATOR,S.RUNE,S.DONE][n]??S.NEW;
 }
 function setStage(g,stage,extra={}){
  const prior=g.featureState?.essenceQuest??{};
- (g.featureState??={}).essenceQuest={version:2,stage,...(prior.airCrafted?{airCrafted:true}:{}),...(prior.spindleXp?{spindleXp:true}:{}),...extra};
+ (g.featureState??={}).essenceQuest={version:3,stage,...(prior.airCrafted?{airCrafted:true}:{}),...(prior.spindleXp?{spindleXp:true}:{}),...(prior.focusLootPending===true?{focusLootPending:true}:{}),...extra};
  syncRuneFocus(g);g.renderQuest?.();void g.saves?.save?.();
 }
 export function syncRuneFocus(g){
@@ -58,7 +59,7 @@ export function markFocusSpindleCrafted(g){
 export function placeEssenceSorcerer(world,{x,y}){
  for(const o of [
   {id:SORCERER,type:"npc",name:SORCERER_NAME,role:"Rune crafting mentor",x,y,color:"#a79ce9",skin:"#c7b5f0",gills:"#6e51a4"},
-  {id:TABLET,type:"rune-relic",relicForm:"tablet",name:"Broken wind tablet",text:"Inspect the broken tablet",x:x-2,y:y+1},
+  {id:TABLET,type:"rune-relic",relicForm:"tablet",name:"Wind-carved tablet",text:"Read the tablet",x:x-2,y:y+1},
   {id:FOCUS,type:"rune-relic",relicForm:"focus",name:"Old teleport focus",text:"Inspect the old focus",x:x+2,y:y+1}
  ])world.objects.push(o);
 }
@@ -67,6 +68,8 @@ const one=id=>({id,quantity:1});
 export function essenceJournal(g){
  const stage=essenceQuestStage(g),loc=count(g,air.locator)>0,essence=count(g,ESSENCE_ITEM)>0,rune=count(g,air.rune)>0;
  let objective=objectives[stage],target=({[S.NEW]:TABLET,[S.LIBRARY]:LIBRARY,[S.FOCUS]:FOCUS})[stage]??SORCERER;
+ if(stage===S.TABLET&&!count(g,BROKEN_SPINDLE)){objective="Examine the focus in the east chamber of "+RUNE_RUINS_NAME+".";target=FOCUS;}
+ if(stage===S.SCROLL&&g.featureState?.essenceQuest?.focusLootPending){objective="Take the scroll and strange device from the open focus.";target=FOCUS;}
  if((stage===S.FLETCH||stage===S.FOCUS)&&!count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE)){objective="Ask Vey for another enchanted log.";target=SORCERER;}
  if(stage===S.FOCUS&&count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE))objective="Fletch a Focus spindle using the enchanted log.";
  if(stage===S.BOOK&&!count(g,RUNE_BOOK)){objective="Ask Elowen for another copy of the book.";target=LIBRARY;}
@@ -103,34 +106,46 @@ function preparePickaxe(g){
 const focusRewards=[one(SPELL_SCROLL),one(BROKEN_LOCATOR)];
 export function openQuestFocus(g){
  if(essenceQuestStage(g)!==S.FOCUS||!count(g,FOCUS_SPINDLE))return false;
- if(!g.inventory.canExchange([one(FOCUS_SPINDLE)],focusRewards)){g.notify("Free one backpack slot before using the focus.");return false;}
  const player=g.player;
- return openRuneFocusMaze({onClose:()=>{g.clearKeys();g.canvas?.focus();},onComplete:()=>{
-  if(!g.active||g.saves?.blocked||player!==g.player||essenceQuestStage(g)!==S.FOCUS||!g.inventory.exchange([one(FOCUS_SPINDLE)],focusRewards))return;
-  setStage(g,S.SCROLL);g.notify("The focus opens. You find a teleport scroll and a broken locator.");
+ const allowed=()=>g.adminTest?.allowed===true&&!!g.saves?.uid&&g.saves.auth?.currentUser?.uid===g.saves.uid;
+ return openRuneFocusMaze({canSkip:allowed,onClose:()=>{g.clearKeys();g.canvas?.focus();},onComplete:()=>{
+  if(!g.active||g.saves?.blocked||player!==g.player||essenceQuestStage(g)!==S.FOCUS||!g.inventory.exchange([one(FOCUS_SPINDLE)],[]))return;
+  setStage(g,S.SCROLL,{focusLootPending:true});if(typeof document!=="undefined")openEssenceQuest(g,FOCUS);
  }});
 }
-function questSpeech(heading,line,action,button){const [voice,body]=Array.isArray(line)?line:[null,line];return {heading,body,action,button,voice};}
+const scripted=(heading,key,options={})=>({heading,script:key,turns:RUNE_SCRIPT[key],...options});
+const choice=(label,action)=>({label,action});
+function questSpeech(heading,line,action,button){const [voice,body]=Array.isArray(line)?line:[null,line];return {heading,body,action,button,voice,npc:true};}
 export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={}){
  const stage=essenceQuestStage(g),inv=g.inventory;
  const say=(...args)=>questSpeech(SORCERER_NAME,...args);
  const tell=(name,...args)=>questSpeech(name,...args);
  const read=(heading,...args)=>({...questSpeech(heading,...args),inspect:true});
  const more=()=>{if(preparePickaxe(g))enterEssenceMine(g);};
+ const onTeleport=()=>{
+  if(!essenceEntryAllowed(g)||!preparePickaxe(g))return;
+  if(!g.player.equipment.item("sword")){g.notify("Equip a weapon before you go.");return;}
+  startTrials?.();
+ };
+ const readyChoices=[choice("Yes, I’m ready",onTeleport),choice("Not yet",()=>{})];
  const locatorReminder=()=>say(["rune-vey-follow-needle","“Still pointing the same way? Good. Take the essence with you and follow the needle. Bring me back one Air Rune.”"],more,"Return for essence");
  if(id===TABLET){
-  if(stage===S.NEW){
-   setStage(g,S.TABLET);
-   return read("Broken wind tablet",["rune-tablet-observe","Four lines curve toward a notch, then stop at a jagged break. Someone has taken the other half, or it’s been gone long enough for the moss to grow over the gap.\n\n“I wonder if Vey has seen something like this.”"]);
-  }
-  return read("Broken wind tablet",["rune-tablet-close","Below the chipped edge, someone carved four small circles. One is deeper than the others, as if whoever made it came back to it again and again."]);
+  return scripted("Wind-carved tablet","tablet",stage===S.NEW?{choices:[
+   choice("Start The Missing Rune",()=>{
+    setStage(g,S.TABLET);
+    if(typeof document!=="undefined")openQuestConversation(g,scripted(title,"begin"),{id:"essence-quest-dialog"});
+   }),
+   choice("Leave",()=>{})
+  ]}:{});
  }
  if(id===LIBRARIAN){
   if(stage===S.LIBRARY||stage===S.BOOK&&!count(g,RUNE_BOOK)){
-   if(!inv.add(RUNE_BOOK,1))return tell("Librarian Elowen",["rune-elowen-pack","“I can lend you the book, but you’ll need a free slot in your pack. I’ll leave it here on the desk.”"]);
-   if(stage===S.BOOK)return tell("Librarian Elowen",["rune-elowen-replacement","“Here’s another copy. Straight to Vey this time, all right?”"]);
-   setStage(g,S.BOOK);
-   return tell("Librarian Elowen",["rune-elowen-book","You sketch the broken lines on a scrap of paper. Elowen turns it sideways, then upside down. “No, I don’t think that’s writing at all.”\n\nShe starts to hand it back, then stops. “Wait. I shelved a book with a drawing like that last winter.” She climbs a short ladder and pulls down a narrow book with a soft, frayed spine. One page falls open on its own. “Windwork and Waystones. Take it to Vey. Tell her I want it back this time.”"]);
+   const give=()=>{
+    if(!inv.add(RUNE_BOOK,1)){g.notify("Make room in your pack for the book.");return;}
+    setStage(g,S.BOOK);
+   };
+   if(stage===S.BOOK)return tell("Librarian Elowen",["rune-elowen-replacement","“Here’s another copy. Straight to Vey this time, all right?”"],give,"Take the book");
+   return scripted("Librarian Elowen","library",{onContinue:give});
   }
   if(stage===S.TABLET)return tell("Librarian Elowen",["rune-elowen-before-vey","“You found something in the ruins? Ask Vey to look first. She knows those stones better than I know my shelves.”"]);
   if(stage>=S.LOG){
@@ -143,26 +158,36 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
   return tell("Librarian Elowen",stage===S.NEW?["rune-elowen-window","“The books in the window are the ones I’m trying to remember to read. You’re welcome to look through the rest.”"]:["rune-elowen-margins","“If you find anything in the margins, let me know. Whoever owned that book before us had a habit of correcting it.”"]);
  }
  if(id===FOCUS){
-  if(stage===S.FOCUS&&count(g,FOCUS_SPINDLE))
-   return read("Old teleport focus",["rune-focus-seated","Somewhere under the stone, something clicks. A glass bead rolls out of the north channel and comes to rest against a turned piece of track."],()=>openFocus(g),"Turn the channels");
-  if(stage===S.SCROLL&&(!count(g,SPELL_SCROLL)||!count(g,BROKEN_LOCATOR))){
-   const missing=focusRewards.filter(r=>!count(g,r.id));
-   if(inv.exchange([],missing))void g.saves?.save?.();
-   else return read("Old teleport focus",["rune-focus-pack","The missing pieces are still in the recess. Make room in your pack first."]);
-  }
+  if(stage===S.TABLET&&!count(g,BROKEN_SPINDLE))return scripted("Old teleport focus","examine",{choices:[
+   choice("Take the broken piece",()=>{if(!inv.add(BROKEN_SPINDLE,1)){g.notify("Make room in your pack for the broken piece.");return;}setStage(g,S.TABLET);}),
+   choice("Leave it",()=>{})
+  ]});
+  if(stage===S.FOCUS&&count(g,FOCUS_SPINDLE))return scripted("Old teleport focus","fit",{choices:[
+   choice("Fit the spindle",()=>openFocus(g)),choice("Not yet",()=>{})
+  ]});
+  if(stage===S.SCROLL&&(!count(g,SPELL_SCROLL)||!count(g,BROKEN_LOCATOR)))return scripted("Old teleport focus","reveal",{choices:[
+   choice("Take them",()=>{
+    const missing=focusRewards.filter(r=>!count(g,r.id));
+    if(!inv.exchange([],missing)){g.notify("Make room for the scroll and the device.");return;}
+    setStage(g,S.SCROLL,{focusLootPending:false});
+   }),
+   choice("Leave them",()=>{})
+  ]});
   return read("Old teleport focus",stage>=S.SCROLL?["rune-focus-awake","Faint light traces the channels. The recess where the scroll was hidden is still open."]:["rune-focus-socket","Four channels meet at a shallow socket."]);
  }
  if(id!==SORCERER)return null;
  switch(stage){
  case S.NEW:return say(["rune-vey-intro","“There’s a patch of old stonework west of the road. Most people walk past it. If anything there catches your eye, I’d like to hear about it.”"]);
  case S.TABLET:
-  setStage(g,S.LIBRARY);
-  return say(["rune-vey-tablet","Vey listens while you describe the four lines. “I know the ruins,” she says. “I used to sit there when I needed to think. I thought those grooves were for rainwater.”\n\nShe takes a corner of your sketch and folds it along the break. “No. Too deliberate. Try Elowen at the library. She has books on Willowfin from before the roads went in.”"]);
- case S.LIBRARY:return say(["rune-vey-library-check","“Did you check the library? Show Elowen your sketch. She might recognize the pattern.”"]);
+  if(!count(g,BROKEN_SPINDLE))return say("“Have you had a look around the ruins yet?”");
+  return scripted(SORCERER_NAME,"find",{onContinue:()=>setStage(g,S.LIBRARY)});
+ case S.LIBRARY:return say("“Did you check the library? Show Elowen the broken piece. She might recognize it.”");
  case S.BOOK:
-  if(!inv.exchange([one(RUNE_BOOK)],[]))return say(["rune-vey-no-book","“Let me see the book when Elowen’s found it.”"]);
-  setStage(g,S.LOG);
-  return say(["rune-vey-book","Vey compares your sketch with a foldout in the book. “Here. The east chamber has this bowl, but I’ve never seen the piece drawn in the middle.” She traces the grain lines with her fingertip. “That’s wood, not metal. Bring me one log. I can enchant it, but you’ll have to carve the spindle yourself.”"]);
+  if(!count(g,RUNE_BOOK))return say(["rune-vey-no-book","“Let me see the book when Elowen’s found it.”"]);
+  return scripted(SORCERER_NAME,"book",{onContinue:()=>{
+   if(!inv.exchange([one(RUNE_BOOK),...(count(g,BROKEN_SPINDLE)?[one(BROKEN_SPINDLE)]:[])],[]))return;
+   setStage(g,S.LOG);
+  }});
  case S.LOG:
  case S.FLETCH:
  case S.FOCUS:{
@@ -170,29 +195,31 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
   if(count(g,ENCHANTED_LOG))return say(["rune-vey-fletch","“The grain will tell you which way to cut. Open Crafting, then Fletching, and make the Focus spindle.”"]);
   const type=Object.keys(g.world.items).find(k=>isStaffLog(k)&&count(g,k)>0&&k==="wood")??Object.keys(g.world.items).find(k=>isStaffLog(k)&&count(g,k)>0);
   if(!type)return say(["rune-vey-no-log","“Any log will do. No sense wasting a good piece of hardwood if you’ve got plain wood.”"]);
-  return say(["rune-vey-enchant","Vey holds one end of the log in her palm. A thin line of light follows the grain and settles into the wood. “There. Now it’ll hold a little magic without splitting. Cut the spindle before the enchantment makes the grain any harder to see.”"],()=>{
+  return scripted(SORCERER_NAME,"wood",{onContinue:()=>{
    if(!inv.exchange([one(type)],[one(ENCHANTED_LOG)])){g.notify("Bring one log.");return;}
    setStage(g,S.FLETCH);g.notify("Fletch the Focus spindle in Crafting → Fletching.");
-  },"Hand over one log");
+  }});
  }
- case S.SCROLL:
-  if(!inv.exchange(focusRewards,[]))return say(["rune-vey-missing","“Bring me both things you found. If you left one behind, check the focus again.”"]);
-  setStage(g,S.READY);
-  return say(["rune-vey-scroll","Vey unfolds the scroll with both hands. “A teleport. Fairly simple, except I don’t recognize where it goes.” She turns the broken locator over and coaxes a bent needle out of its case. “I’ll look at this and the focus while you’re gone. Take a weapon and a pickaxe. Come back and tell me when you’re ready.”"]);
- case S.READY:return say(["rune-vey-ready","Vey spreads the scroll flat. “I can send you there, but I can’t tell you what’s waiting. Have you got everything you need?”"],()=>{
-   if(essenceEntryAllowed(g)&&preparePickaxe(g)){
-    if(!g.player.equipment.item("sword")){g.notify("Equip a weapon before you go.");return;}
-    startTrials?.();
-   }
-  },"I’m ready");
+ case S.SCROLL:{
+  if(!count(g,SPELL_SCROLL)||!count(g,BROKEN_LOCATOR))return say(["rune-vey-missing","“Bring me both things you found. If you left one behind, check the focus again.”"]);
+  const prepare=()=>{if(essenceQuestStage(g)!==S.SCROLL||!inv.exchange(focusRewards,[]))return false;setStage(g,S.READY,{focusLootPending:false});return true;};
+  return scripted(SORCERER_NAME,"scroll",{choices:[
+   choice("Yes, I’m ready",()=>{if(prepare())onTeleport();}),
+   choice("Not yet",prepare)
+  ]});
+ }
+ case S.READY:return scripted(SORCERER_NAME,"ready",{choices:readyChoices});
  case S.REPORT:{
   const have=count(g,air.locator),stored=!have&&banked(g,air.locator);
-  if(!have&&!stored&&!inv.add(air.locator,1))return say(["rune-vey-pack","“I’ve mended the locator. Free one backpack slot and I’ll hand it over.”"]);
-  if(!stored)g.player.arcaneLocator="air";
-  const crafted=g.featureState?.essenceQuest?.airCrafted===true;
-  setStage(g,crafted?S.RUNE:S.LOCATOR);
-  const report="You tell Vey about the sealed chambers and the rock that wouldn’t stay still. She stops turning the locator in her hands. “There was essence down there? Then this might actually be pointing somewhere.” She sets it flat. The needle swings west and holds.";
-  return say([["rune-vey-report-intro",crafted?"rune-vey-report-crafted":stored?"rune-vey-report-banked":"rune-vey-report-standard"],report+"\n\n"+(crafted?"“You’ve already made an Air Rune? Bring me one. I’d like to see it.”":stored?"“Withdraw your locator from the bank. Take some essence and see where it leads.”":"“Take some of that essence with you and see where this leads. If you came back empty-handed, I can send you down again.”")]);
+  const crafted=g.featureState?.essenceQuest?.airCrafted===true,hasEssence=count(g,ESSENCE_ITEM)||banked(g,ESSENCE_ITEM);
+  const handover=()=>{
+   if(!have&&!stored&&!inv.add(air.locator,1)){g.notify("Free one backpack slot for the locator.");return;}
+   if(!stored)g.player.arcaneLocator="air";
+   setStage(g,crafted?S.RUNE:S.LOCATOR);
+  };
+  if(!have&&!stored&&inv.canExchange&&!inv.canExchange([], [one(air.locator)]))return say(["rune-vey-pack","“I’ve mended the locator. Free one backpack slot and I’ll hand it over.”"]);
+  if(crafted||stored||!hasEssence)return say(crafted?"“You’ve already made an Air Rune? Bring me one. I’d like to see it.”":stored?"“Withdraw your locator from the bank. Take some essence and see where it leads.”":"“I fixed the locator, but you’ll still need essence. I can send you back if the first trip was empty.”",handover,"Continue");
+  return scripted(SORCERER_NAME,"essence",{onContinue:handover});
  }
  case S.LOCATOR:
  case S.RUNE:{
@@ -200,10 +227,12 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
   if(!count(g,air.locator)&&!banked(g,air.locator)&&(replaced=inv.add(air.locator,1))){
    g.player.arcaneLocator="air";void g.saves?.save?.();
   }
-  if(stage===S.RUNE&&inv.exchange([one(air.rune)],[])){
+  if(stage===S.RUNE&&count(g,air.rune)){
+   return scripted(SORCERER_NAME,"finish",{complete:true,onContinue:()=>{
+   if(!inv.exchange([one(air.rune)],[]))return;
    if(!g.player.completedQuests?.includes(ESSENCE_QUEST))(g.player.completedQuests??=[]).push(ESSENCE_QUEST);
    setStage(g,S.DONE);
-   return {heading:SORCERER_NAME,voice:"rune-vey-complete",body:"Vey holds the rune up to the light. The loose corner of the scroll stirs. “You made that from a piece of rock.” She sets it down carefully. “If one altar was still out there all this time, how many more have we walked past?”",complete:true};
+   }});
   }
   if(stage===S.RUNE)return say(["rune-vey-no-rune","“Bring me one Air Rune when you have it.”"],more,"Return for essence");
   if(replaced)return say(["rune-vey-replace","“Try not to lose this one. The needle took me all morning.”"],more,"Return for essence");
@@ -217,21 +246,16 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
 export function isEssenceQuestObject(id){return [SORCERER,TABLET,FOCUS,LIBRARIAN].includes(id);}
 export function essenceActionChoice(g,id){
  const stage=essenceQuestStage(g);
- if(id===TABLET&&stage===S.NEW)return {heading:"Broken wind tablet",button:"Brush away the dirt"};
+ if(id===TABLET&&stage===S.NEW)return {heading:"Wind-carved tablet",button:"Start The Missing Rune"};
  if(id===FOCUS&&stage===S.FOCUS&&count(g,FOCUS_SPINDLE))return {heading:"Old teleport focus",button:"Fit the spindle"};
  return null;
 }
 export function openEssenceQuest(g,id,options){
- return showEssenceQuest(g,id,options,true);
-}
-function showEssenceQuest(g,id,options,promptAction){
-
  if(!isEssenceQuestObject(id)||document.querySelector("dialog[open]"))return false;
  document.getElementById("essence-quest-dialog")?.remove();
- const prompt=promptAction?essenceActionChoice(g,id):null;
- const info=prompt?{...prompt,silent:true,action:()=>showEssenceQuest(g,id,options,false)}:essenceQuestAction(g,id,options);
+ const info=essenceQuestAction(g,id,options);
  if(!info)return false;
  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
- const onFinish=info.complete?()=>showQuestCelebration(g,{name:title,description:"Vey accepted the Air Rune. The locator is yours to keep.",rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"Rune Essence Dungeon"},{icon:"★",label:"2 Quest Points"}]}):null;
+ const onFinish=info.complete?()=>essenceQuestStage(g)===S.DONE&&showQuestCelebration(g,{name:title,description:"Vey accepted the Air Rune. The locator is yours to keep.",rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"Rune Essence Dungeon"},{icon:"★",label:"2 Quest Points"}]}):null;
  return openQuestConversation(g,info,{id:"essence-quest-dialog",onFinish});
 }

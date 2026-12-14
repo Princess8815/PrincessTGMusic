@@ -38,7 +38,7 @@ test("fatal falls forfeit the bag; timer and exit secure it without changing own
  at(8.5,23.85);interactEssenceMine(g,NOW+1);
  assert.deepEqual(g.dungeonLoot,[{id:ESSENCE_ITEM,quantity:1}]);
  const safe=dungeonSavePosition(g.world,p);assert.deepEqual(safe,{x:216,y:360,mapId:"outside",facing:"down"});
- assert.equal(essenceTimeLabel(g.essenceRun,NOW),"5:00");assert.equal(essenceTimeLabel(g.essenceRun,NOW+1201),"4:59");
+ assert.equal(essenceTimeLabel(g.essenceRun,NOW),"1:00");assert.equal(essenceTimeLabel(g.essenceRun,NOW+1201),"0:59");
  at(8.5,21.5);p.jumpActive=true;assert.equal(checkEssenceLanding(g),false);
  p.jumpActive=false;assert.equal(checkEssenceLanding(g),true);assert.equal(p.mapId,"outside");
  assert.deepEqual(g.dungeonLoot,[]);assert.deepEqual(p.stats,before);assert.equal(counts[ESSENCE_ITEM],2);

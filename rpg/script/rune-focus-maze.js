@@ -24,7 +24,7 @@ const stick=(x=0,y=0,dead=.15)=>{
  const m=clamp((d-dead)/(1-dead),0,1)/d;
  return [x*m,y*m];
 };
-export function openRuneFocusMaze({onComplete,onClose}={}){
+export function openRuneFocusMaze({onComplete,onClose,canSkip=()=>false}={}){
  const dialog=document.createElement('dialog');
  dialog.dataset.runeFocusMaze='true';
  dialog.setAttribute('aria-label','Rune Focus tilt maze');
@@ -47,7 +47,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
  <button type="button" data-tilt-pad title="Drag to tilt" aria-label="Drag to tilt board, or use W A S D">⤢</button>
  <button type="button" data-reset>Reset</button><button type="button" data-exit>Close</button>
  </div>
- <p style="font-size:.79rem;color:#dbebea"> Left stick: Select · LB/RB: Turn · Right stick/D-pad: Tilt · Y: Reset · B: Close<br>
+ <p style="font-size:.79rem;color:#dbebea"> Left stick: Select · LB/RB: Turn · Right stick/D-pad: Tilt · Y: ${canSkip()?'Skip':'Reset'} · B: Close<br>
  Arrows: Select · Q/E: Turn · WASD: Tilt</p>`;
  const status=dialog.querySelector('[data-stage]');
  const pad=dialog.querySelector('[data-tilt-pad]'),holder=dialog.querySelector('[data-dial]');
@@ -195,7 +195,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
  function restart(){stage=0;render();}
  dialog.addEventListener('keydown',e=>{
   e.stopPropagation();
-  const key=e.key.toLowerCase(), controls=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e','r','escape'];
+  const key=e.key.toLowerCase(), controls=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e','r','y','escape'];
   if(!controls.includes(key))return;
   e.preventDefault();
   keys.add(key);
@@ -203,6 +203,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   if(key==='q'||key==='e')turn(key==='e'?1:-1);
   if(key.startsWith('arrow'))select(selected+(['arrowdown','arrowright'].includes(key)?1:-1));
   if(key==='r')restart();
+  if(key==='y'&&canSkip()){close();onComplete?.();}
   if(key==='escape')close();
  });
  dialog.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());e.stopPropagation();});
@@ -227,7 +228,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   const current=[0,1,2,3,4,5].map(pressed);
   const hit=k=>priorPad===p?.index&&prev.length&&current[k]&&!prev[k];
   if(hit(1)){close();return;}
-  if(hit(3))restart();
+  if(hit(3)){if(canSkip()){close();onComplete?.();return;}restart();}
   const lx=p?.axes[0]||0,ly=p?.axes[1]||0,axis=Math.abs(lx)>Math.abs(ly)?lx:ly;
   if(Math.abs(axis)<.35)lastNav=0;
   else if(Math.abs(axis)>.62&&lastNav!==Math.sign(axis)){lastNav=Math.sign(axis);select(selected+lastNav);}

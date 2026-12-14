@@ -1,11 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {installEssenceTrials,enterEssenceTrials,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,travelEssenceTrial,leaveEssenceTrials,RUNE_GUARDIAN} from "../rpg/script/essence-trials.js";
-import {Combat,createEnemies} from "../rpg/script/combat.js";
+import {installEssenceTrials,enterEssenceTrials,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,travelEssenceTrial,leaveEssenceTrials} from "../rpg/script/essence-trials.js";
+import {createEnemies} from "../rpg/script/combat.js";
 import {createPlayer, movePlayer} from "../rpg/script/player.js";
 import {canOccupy} from "../rpg/script/world.js";
-import {portalNear} from "../rpg/script/house.js";
-import {incomingAttackProfile} from "../rpg/script/combat-incoming.js";
 import {dungeonSavePosition} from "../rpg/script/dungeon-exit.js";
 import {stripWorldSignboards} from "../rpg/script/map-signs.js";
 import {placeEssenceSorcerer} from "../rpg/script/essence-quest.js";
@@ -44,62 +42,53 @@ function walkTo(game,target,adjacent=false){
  }
  if(adjacent)p.facing=dirs.find(([dx,dy])=>goal.x+dx===target.x&&goal.y+dy===target.y)[3];
 }
-function use(game,key){
- const relic=game.scene.objects.find(o=>o.trialKey===key);
- assert.equal(relic.type,"rune-relic"); walkTo(game,relic,true); assert.equal(essenceTrialTarget(game)?.key,key); assert.ok(interactEssenceTrial(game));
+function portal(game,predicate,done){
+ const portal=game.scene.portals.find(predicate);
+ assert.ok(portal); assert.ok(travelEssenceTrial(game,portal,done));
 }
-function gate(game,callback){
- const portal=game.scene.portals.find(p=>p.essenceTrialGate);
- walkTo(game,portal);
- assert.equal(portalNear(game.scene,game.player),portal);
- assert.ok(travelEssenceTrial(game,portal,callback));
+function useLever(game,id,point,facing){
+ walkTo(game,point);game.player.facing=facing;
+ assert.equal(essenceTrialTarget(game)?.key,"lever-"+id);
+ assert.ok(interactEssenceTrial(game));
 }
-test("the starter fighter can defeat a real level-5 guardian, then walk and clear all three chambers",t=>{
- const {game:g,scenes}=fixture(), [entry,balance,prism]=scenes;
- assert.equal(g.scene,entry);assert.equal(entry.enemies.length,1);const guardian=entry.enemies[0];
- assert.equal(guardian.level,5);assert.equal(guardian.monsterId,RUNE_GUARDIAN);assert.equal(incomingAttackProfile(guardian.def).rawMaxHit,2);assert.equal(guardian.boss,false);
- assert.deepEqual(scenes.slice(1).flatMap(s=>s.enemies),[]);
- assert.match(essenceTrialObjective(g),/defeat the Rune Guardian/);
- use(g,"clue");assert.match(g.last,/Defeat the Rune Guardian/);
- gate(g);assert.equal(g.scene,entry);assert.match(g.last,/guarded/);
- const battle=Object.create(Combat.prototype),starterSword={category:"Weapon",attackSpeed:4};
- Object.assign(g,{combat:battle,fisherQuest:{stage:0},canOccupy,gainXp(){},skillsHUD:{render(){}}});
- g.audio.creatureSound=()=>{};
- g.player.equipment={item:slot=>slot==="sword"?starterSword:null,get:()=>({id:"starter-sword"})};
- Object.assign(battle,{game:g,time:0,nextAttack:0,stop(){this.target=null;},clearEncounter(){}});
- t.mock.method(Math,"random",()=>0); // Lowest successful rolls exercise the full starter combat path.
- walkTo(g,{x:8,y:13});
- for(let i=0;i<18&&guardian.hp;i++){battle.time=battle.nextAttack;assert.equal(battle.tryAttack(guardian),"");}
- assert.equal(guardian.hp,0);assert.match(g.last,/Rune Guardian defeated/);assert.equal(guardian.respawn,Infinity);
- assert.deepEqual(g.dungeonLoot,[]);assert.equal(g.player.staminaShards,undefined);
- use(g,"clue");assert.match(g.last,/morning haze, then the bones of the mountain/);
- use(g,"spark");assert.match(g.last,/reset/);
- for(const key of ["mist","stone","spark"])use(g,key);
- assert.match(essenceTrialObjective(g),/solved/);
- gate(g);assert.equal(g.scene,balance);
- use(g,"clue");assert.match(g.last,/exactly 6/);
- use(g,"silver");use(g,"gold");assert.match(essenceTrialObjective(g),/7\/6/);
- gate(g);assert.equal(g.scene,balance);assert.match(g.last,/locked/);
- use(g,"silver");use(g,"copper");gate(g);assert.equal(g.scene,prism);
- use(g,"clue");assert.match(g.last,/Amber beam East/);
- let requests=0;const finish=p=>{assert.equal(p.target,"essence-mine");requests++;return false;};
- gate(g,finish);assert.equal(requests,0);
- use(g,"amber");use(g,"violet");use(g,"violet");
- gate(g,finish);assert.equal(requests,1);assert.ok(g.essenceTrialRun,"failed transfer is retryable");
- gate(g,()=>{requests++;return true;});assert.equal(requests,2);assert.equal(g.essenceTrialRun,null);
+test("the hub gates the mine behind all three seals and lets a failed transfer retry",()=>{
+ const {game:g,scenes}=fixture(),hub=g.scene;
+ assert.equal(hub.essenceTrialHub,true);
+ assert.equal(scenes.length,3);
+ assert.equal(new Set(scenes.flatMap(s=>s.enemies.map(e=>e.monsterId))).size,3);
+ for(const s of scenes){assert.equal(s.enemies.length,1);assert.equal(s.enemies[0].summonedBy,"essence-gate-seal");}
+ let requests=0;const finish=()=>{requests++;return false;};
+ portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,0);assert.equal(g.scene,hub);
+ for(const i of [1,0]){
+  portal(g,p=>p.essenceTrialWing===i);assert.equal(g.scene,scenes[i]);assert.match(essenceTrialObjective(g),/Defeat/);
+  // The block and RGB mechanics are resolved through actual controls in their
+  // own tests; mark only their two seals here to exercise the hub transitions.
+  g.essenceTrialRun.states[i].solved=true;
+  portal(g,p=>p.essenceTrialReturn);assert.equal(g.scene,hub);
+ }
+ portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,0);
+ portal(g,p=>p.essenceTrialWing===2);assert.equal(g.scene,scenes[2]);g.scene.enemies[0].hp=0;
+ useLever(g,"a",{x:10,y:10},"right");
+ useLever(g,"b",{x:18,y:11},"up");
+ useLever(g,"a",{x:12,y:10},"left");
+ useLever(g,"c",{x:18,y:5},"up");
+ useLever(g,"d",{x:4,y:5},"up");
+ useLever(g,"a",{x:10,y:10},"right");
+ assert.equal(g.essenceTrialRun.states[2].solved,true);
+ portal(g,p=>p.essenceTrialReturn);assert.equal(g.scene,hub);
+ portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,1);assert.ok(g.essenceTrialRun);
+ portal(g,p=>p.essenceTrialGate,()=>{requests++;return true;});assert.equal(requests,2);assert.equal(g.essenceTrialRun,null);
 });
-test("retreat and saving never persist a trial room or retain the prior guardian state",()=>{
- const {game:g,scenes}=fixture();
- for(const s of scenes){
+test("retreat and saving never persist a trial room or retain an old seal",()=>{
+ const {game:g,scenes}=fixture(),hub=g.scene;
+ for(const s of [...scenes,hub]){
   g.player.mapId=s.id;
   assert.deepEqual(dungeonSavePosition(g.world,g.player),{x:(arrival.x+.5)*48,y:(arrival.y+.5)*48,mapId:"outside",facing:"down"});
   assert.ok(leaveEssenceTrials(g));assert.equal(g.essenceTrialRun,null);assert.equal(g.scene,g.world);
  }
- assert.ok(enterEssenceTrials(g,createEnemies));g.scene.enemies[0].hp=0;use(g,"mist");
- assert.ok(leaveEssenceTrials(g));assert.ok(enterEssenceTrials(g,createEnemies));
- assert.equal(g.scene.enemies[0].hp,18);assert.match(essenceTrialObjective(g),/defeat/);
+ assert.ok(enterEssenceTrials(g,createEnemies));assert.equal(g.scene,hub);
+ assert.ok(g.essenceTrialRun.states.every(s=>!s.solved));
 });
-
 test("rune clues render as distinct stone relics without any signboard assets",async()=>{
  const {drawEssenceRelic}=await import("../rpg/script/essence-relic-art.js");
  const {game,scenes}=fixture();

@@ -425,6 +425,11 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 .quest-conversation>section[data-speaker="player"] .quest-conversation-speaker{color:#ffcbe6}
 .quest-conversation-caption{margin:.3rem 0 0;white-space:pre-line;line-height:1.45}
 .quest-conversation-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.65rem}
+.quest-conversation [hidden]{display:none!important}
+.quest-conversation>section[data-advances="true"]{cursor:pointer}
+.quest-conversation>section[data-speaker="action"]{border-inline-start-color:#c7ae79;background:#55432a39;color:#e4d8ba;font-style:italic}
+.quest-conversation-input{margin:.55rem 0 0;color:#b8c9c9;font-size:.78rem;letter-spacing:.025em}
+.quest-conversation:focus{outline:none}
 .quest-voice-controls{margin-block:.45rem 0}
 .quest-voice-controls[hidden]{display:none}
 .quest-voice-replay{font-size:.8rem;padding:.25rem .5rem;min-height:2.25rem}
