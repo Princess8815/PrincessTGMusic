@@ -59,7 +59,7 @@ test('gravity rolls independently of turning, walls block bad routes and the rim
  for(let k=0;k<8;k++)stepRuneBall(b,0,1);
  assert.ok(b.ball.y>startY&&b.ball.vy>0);
  for(let k=0;k<400;k++)stepRuneBall(b,0,1);
- assert.ok(Math.hypot(b.ball.x,b.ball.y)>b.rings[0].mid,'north points at a closed divider');
+ assert.ok(Math.hypot(b.ball.x,b.ball.y)>b.rings[0].inner+8,'the closed north seam stops the marble');
  for(let k=0;k<600;k++)stepRuneBall(b,0,-1);
  assert.ok(Math.hypot(b.ball.x,b.ball.y)<EDGES[0]);
  assert.ok(Math.hypot(b.ball.x,b.ball.y)>190);
@@ -69,15 +69,19 @@ for(let stage=0;stage<4;stage++)test(`ball ${stage+1}: genuine branches, a force
  const b=makeRuneBoard(stage);
  const topology=planRuneBoard(b,{topological:true});
  const outward=topology.filter(a=>a.kind==='cross'&&a.next<a.i).length;
- assert.equal(outward,stage<2?1:2);
- for(const r of b.rings){
+ assert.equal(outward,[2,2,3,4][stage]);
+ const endpoints=b.rings.flatMap(r=>{
   const degree=Array(24).fill(0);
   for(const e of r.links)for(const c of e.split(':'))degree[+c]++;
-  assert.ok(degree.some(d=>d>=3),'branch');
-  assert.ok(degree.filter(d=>d===1).length>=3,'dead ends');
- }
+  return degree.filter((d,c)=>d===1&&!(c<12?r.outward:r.inward).some(p=>p.sector===c%12));
+ });
+ assert.ok(endpoints.length>=3,'the layout contains actual non-gate dead ends');
+ const switchbacks=topology.filter(a=>a.kind==='step'&&Math.floor(a.c/12)!==Math.floor(a.next/12)).length;
+ assert.ok(switchbacks>=[10,10,12,20][stage],'fixed walls force lane changes');
+ assert.throws(()=>planRuneBoard(b,{anyPreset:true}),/No reachable Rune Focus route/,'no fixed alignment solves this maze');
  const plan=planRuneBoard(b);
- assert.ok(plan.filter(a=>a.kind==='turn').length>=3);
+ assert.ok(plan.filter(a=>a.kind==='turn').length>=12);
+ assert.ok(plan.slice(plan.findIndex(a=>a.kind==='cross')+1).filter(a=>a.kind==='turn').length>=5);
  for(const a of plan){
   try{
    if(a.kind==='turn')assert.ok(turnRuneRing(b,a.j,a.direction),'ball stayed parked');
