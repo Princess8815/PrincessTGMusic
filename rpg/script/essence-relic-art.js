@@ -9,12 +9,16 @@ const prismKeys=new Set(["amber","jade","violet"]);
 export function drawEssenceRelic(add,o,x,y,z){
  const piece=(type,color,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(type,color,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
  if(o.relicForm==="tablet"){
-  piece("box",shade,0,.06,0,.58,.12,.42);
-  piece("box",stone,0,.25,0,.46,.31,.31,0,0,-.33);
-  piece("box",edge,0,.425,.035,.47,.058,.34,0,0,-.33);
-  for(const [dx,dz,angle] of [[-.10,.01,.67],[.10,.01,-.67],[0,.08,0]]){
-   piece("box",0xadd6d8,dx,.455-dz*.30,dz,.035,.011,.115,angle,0,-.33);
+  piece("box",shade,0,.058,0,.61,.12,.43);
+  piece("box",stone,-.074,.275,0,.29,.38,.145,.08,-.12,-.20);
+  piece("rock-2",stone,.073,.269,.019,.27,.32,.18,.25,.40,-.24);
+  piece("rock-3",edge,-.14,.416,.035,.26,.11,.18,.9,.25);
+  piece("rock-3",edge,.047,.378,.026,.17,.12,.16,.3,.76);
+  for(const [dx,dy,angle] of [[-.15,.34,-.31],[-.11,.30,-.28],[-.077,.26,-.26],[-.041,.22,-.24]]){
+   piece("box",0x96aba9,dx,dy,.094,.115,.012,.015,0,angle,-.13);
   }
+  piece("rock-2",edge,.257,.079,.175,.23,.15,.16,.83,.51);
+  piece("rock-3",stone,.319,.044,.098,.11,.08,.09,.45);
   return;
  }
  const glow=hues[o.trialKey]??(o.ruinSite?(o.focusAwake?0xaff4f5:0x80719a):0xb5dddc);

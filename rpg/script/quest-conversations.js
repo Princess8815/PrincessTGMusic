@@ -39,8 +39,8 @@ const scenes={
  "rune-vey-book": [
   [
    "vey",
-   "talk-rune-vey-book-1",
-   "The bowl in this drawing looks like the one in the other ruins. Except for that piece in the middle."
+   "talk-rune-vey-book-east-1",
+   "The bowl in this drawing looks like the one in the east chamber. Except for that piece in the middle."
   ],
   [
    "player",
@@ -165,7 +165,7 @@ const readSingle=(body)=>{
 export function conversationTurns(game,info){
  const key=sceneKey(info), scene=Object.hasOwn(scenes,key)?scenes[key]:null;
  if(scene){
-  const turns=scene.map(([actor,base,text])=>({speaker:speakers[actor],kind:actor==="player"?"player":"npc",text,clip:base+(actor==="player"?"-"+characterVoice(game):"")}));
+  const turns=scene.map(([actor,base,text])=>({speaker:speakers[actor],kind:actor==="player"?"player":"npc",text,fallback:actor==="player"?characterVoice(game):speakers[actor],clip:base+(actor==="player"?"-"+characterVoice(game):"")}));
   if(key==="rune-vey-report-intro"){
    const clip=info.voice[1];
    const options={

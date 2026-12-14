@@ -2,12 +2,29 @@ import {roomScene} from "./dev-rooms.js";
 
 export const LIBRARY="willowfin-library", LIBRARIAN="willowfin-librarian";
 export const LIBRARY_ENTRY={x:36,y:32};
+export const RUNE_RUINS_NAME="Broken Gale Ruins";
+export const RUNE_RUINS_BOUNDS={startX:21,endX:28,startY:17,endY:22};
+// Roofless chambers share a southern courtyard. Wall measurements are in
+// tiles, and also drive collision; rubble and broken paving are walkable.
+const galeWalls=[
+ [22.29,18.09,.64,.35,4],[23.19,18.09,1.16,.35,5],[24.31,18.09,1.08,.35,3],
+ [25.39,18.09,1.01,.38,4],[26.42,18.09,1.02,.38,6],[27.37,18.09,.84,.38,5],
+ [22,18.70,.36,1.01,4],[22,19.59,.36,.75,2],[22,20.50,.36,1.01,3],
+ [27.78,18.75,.36,1.11,5],[27.78,19.77,.36,.89,3],[27.78,20.65,.36,.78,4],
+ [24.83,18.72,.36,.88,3],[24.83,19.50,.40,.56,2],
+ [22.57,19.71,.85,.32,2],[24.22,19.71,.70,.36,4],
+ [25.40,19.71,.75,.32,4],[27.23,19.71,.82,.36,3],
+ [22.59,21.00,.96,.32,2],[23.50,21.00,.82,.32,2],[26.71,21.00,1.01,.32,2],[27.47,21.00,.46,.35,2],
+ [24.05,21.00,.36,.44,4],[25.97,21.00,.38,.47,3]
+].map(([x,y,w,d,courses])=>({x,y,w,d,courses}));
 export const RUNE_RELICS=[
- {id:"vey-wind-tablet",relicForm:"tablet",name:"Broken wind-carved tablet",text:"Examine the broken tablet",x:24,y:23},
- {id:"vey-portal-focus",relicForm:"focus",name:"Old teleport focus",text:"Examine the stone focus",x:39,y:24}
+ {id:"vey-wind-tablet",relicForm:"tablet",name:"Broken wind-carved tablet",text:"Examine the broken tablet",x:23,y:18},
+ {id:"vey-portal-focus",relicForm:"focus",name:"Old teleport focus",text:"Examine the stone focus",x:26,y:18}
 ];
 
 export function installMissingRuneWorld(w){
+ w.runeRuinWalls=galeWalls;
+ if(w.regions)w.regions.unshift({id:"broken-gale-ruins",name:RUNE_RUINS_NAME,...RUNE_RUINS_BOUNDS});
  for(const relic of RUNE_RELICS){
   const existing=w.objects.find(o=>o.id===relic.id);
   if(existing)Object.assign(existing,relic,{ruinSite:true});
@@ -35,18 +52,45 @@ export function installMissingRuneWorld(w){
 }
 
 export function drawRuneRuin(add,o,height){
- const x=o.x+.5,z=o.y+.5,focus=o.relicForm==="focus";
- const blocks=focus?[[-.62,-.64,.53], [.65,-.47,.3], [.74,.29,.73], [-.82,.39,.29],[-.36,-.96,.18]]:[[-.72,-.54,.37],[.54,-.52,.66],[.74,.62,.25],[-.8,.5,.21]];
- for(const [i,[dx,dz,h]] of blocks.entries()){
-  const y=height(x+dx,z+dz);
-  add("rock-2",i%2?0x69736c:0x808278,x+dx,y+h*.41,z+dz,.34,h,.32,i*.73,i*.08);
-  add("rock-3",0x64665a,x+dx+.21,y+.06,z+dz+.08,.21,.11,.20,i*1.7);
+ // Render the shared architecture once, from the tablet anchor.
+ if(o.relicForm!=="tablet")return;
+ const stone=[0x77796a,0x838577,0x939283,0x696e65,0x888377];
+ const course=.235, seed=(n)=>(Math.sin(n*41.137+9.532)*891.271)%1;
+ for(const [i,{x,y:z,w,d,courses}] of galeWalls.entries()){
+  const ground=height(x,z),horizontal=w>=d,span=horizontal?w:d,across=horizontal?d:w;
+  for(let layer=0;layer<courses;layer++){
+   const pieces=span>.82?3:span>.54?2:1;
+   const joints=[-span/2];
+   for(let j=1;j<pieces;j++)joints.push(-span/2+span*j/pieces+(layer%2?.072:-.073)+seed(i*7+j)*.028);
+   joints.push(span/2);
+   for(let j=0;j<pieces;j++){
+    if(layer===courses-1&&pieces>1&&(i+j)%4===0)continue;
+    const offset=(joints[j]+joints[j+1])/2, width=joints[j+1]-joints[j]-.018;
+    const h=course+(layer===courses-1?seed(i*15+j)*.11:0);
+    const xx=x+(horizontal?offset:0),zz=z+(horizontal?0:offset);
+    const tint=stone[(i+layer*2+j*3)%stone.length];
+    add("box",tint,xx,ground+layer*course+h/2-.025,zz,horizontal?width:across,h,horizontal?across:width);
+    if(layer===0&&(i+j)%3===0)add("box",0x5f7353,xx,ground+.046,zz,horizontal?width*.69:across+.018,.068,horizontal?across+.018:width*.69);
+   }
+  }
  }
- const y=height(x,z);
- add("cylinder",focus?0x5f646b:0x777569,x,y+.013,z,.76,.025,.76);
- if(!focus){
-  // A fragment has snapped off the tablet and lies where it fell.
-  add("rock-2",0x687983,x+.29,y+.08,z+.21,.21,.15,.15,.7,.4);
+ // Surviving stone floor in both halls, then a broken paved courtyard.
+ for(let z=18.36;z<21;z+=.39)for(let x=22.29;x<27.70;x+=.43){
+  const i=Math.round(x*43+z*117);
+  if((z>19.75&&(i%7<3))||i%19===0)continue;
+  const dx=seed(i)*.046,dz=seed(i+2)*.042,xx=x+dx,zz=z+dz;
+  add("box",i%9===0?0x75806c:stone[i%stone.length],xx,height(xx,zz)+.008,zz,.395+dx,.024,.345+dz,seed(i+4)*.09);
+ }
+ // Broken lintel, a fallen column, and scattered fragments at the wall feet.
+ for(const [x,z,a,len] of [[22.54,20.54,.49,.69],[27.32,20.48,-.52,.82],[25.47,18.47,.84,.52]]){
+  add("box",0x818476,x,height(x,z)+.095,z,len,.17,.25,a,0,.08);
+  add("box",0x626c5e,x+Math.cos(a)*len*.34,height(x,z)+.12,z-Math.sin(a)*len*.34,.22,.21,.27,a,.12);
+ }
+ for(let i=0;i<58;i++){
+  const wall=galeWalls[(i*13)%galeWalls.length],horizontal=wall.w>=wall.d;
+  const dx=seed(i+211)*(horizontal?wall.w*.53:.37),dz=seed(i+387)*(horizontal?.42:wall.d*.60);
+  const x=wall.x+dx,z=wall.y+dz,scale=.085+Math.abs(seed(i*56+3))*.14;
+  add(i%3===0?"rock-3":"rock-2",stone[i%stone.length],x,height(x,z)+scale*.29,z,scale*1.43,scale*.67,scale,i*2.41,i*.105);
  }
 }
 
