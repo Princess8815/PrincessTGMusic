@@ -1,3 +1,4 @@
+import {ejectFromSecretSkilling} from "./secret-skilling.js";
 import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
 import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {stripWorldSignboards} from "./map-signs.js";
@@ -241,7 +242,7 @@ export class VillageGame {
           const saved=await this.saves.load();
           if(!this.active){this.saves.dispose();return;}
           this.world=world;this.expedition=new ExpeditionWindow(world);this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();
-          Object.defineProperty(this.player,"paidMembership",{get:()=>this.membership.paid});
+          Object.defineProperties(this.player,{paidMembership:{get:()=>this.membership.paid},membershipTier:{get:()=>this.membership.tier}});
           this.skillsHUD=new SkillsHUD(this.player.skills,()=>[{id:"construction",name:"Construction",icon:"🔨",skill:{xp:this.featureState?.construction?.xpExact??this.featureState?.construction?.xp??0},locked:!this.player.paidMembership}],(id,level)=>skillGuide(this,id,{plans:PLANS,upgradeCost,level}));
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
@@ -532,7 +533,8 @@ export class VillageGame {
     if(!this.paused()&&this.scene?.themePark&&interactPark(this))return;
     if(!this.paused()){
       const scene=this.scene,p=this.player;
-      if(scene&&p&&(portalNear(scene,p)?.arcaneAltar||arcaneFocusNear(scene,p))||scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene?.id==="outside"&&isEssenceQuestObject(nearestObject(scene,p)?.id)){this.interact();return;}
+      const gate=scene&&p?portalNear(scene,p):null;
+      if(scene&&p&&(gate?.arcaneAltar||gate?.secretSkilling||arcaneFocusNear(scene,p))||scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene?.id==="outside"&&isEssenceQuestObject(nearestObject(scene,p)?.id)){this.interact();return;}
     }
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
       const row=this.combatLoadouts.settings("magic");
@@ -563,7 +565,7 @@ export class VillageGame {
       if(interactDeepPortal(this,portal))return;
       if(this.rangeRun)endRange(this);
       if(isClimbPortal(portal)){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}
-      if(!portalMembershipAllowed(this.world,this.player,portal)){this.notify(portal.arcaneAltar?"This altar requires paid membership.":"Paid membership required to enter.");return;}
+      if(!portalMembershipAllowed(this.world,this.player,portal)){this.notify(portal.minimumTier?"Moonfern Hollow needs Aqualily or Marina membership.":portal.arcaneAltar?"This altar requires paid membership.":"Paid membership required to enter.");return;}
       const missingLocator=altarLocatorRequirement(portal,this.inventory);
       if(missingLocator){this.notify(missingLocator+". Craft it with a stick and stone in Crafting.",true);return;}
       if(scene.essenceTrial){travelEssenceTrial(this,portal,()=>awakenEssenceRock(this));return;}
@@ -699,6 +701,7 @@ export class VillageGame {
     tickRail(this,Math.min(elapsed,.25));
     this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
     tickRange(this,now);this.desktopMouse.update();this.mobile.update(dt);this.audio.setListener(this.scene,this.player,true);
+    if(ejectFromSecretSkilling(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.life.dialog?.close();this.clearKeys();this.notify("Moonfern Hollow needs Aqualily or Marina membership.");}
     if(this.developer?.active||this.developer?.busy){this.player.sprinting=false;if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);this.recorder.frame();if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     if(!this.scene?.dungeon&&!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
@@ -747,6 +750,7 @@ export class VillageGame {
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.combat.hostile())this.prompt.hidden=true;else this.prompt.textContent="E · "+slimeBurrowPrompt(this.player);}
+    else if(portal?.secretSkilling){const key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.textContent=portalMembershipAllowed(this.world,this.player,portal)?key+" · "+portal.label:"Aqualily+ · Part the ferns";}
     else if(portal&&!portalMembershipAllowed(this.world,this.player,portal))this.prompt.textContent=portal.arcaneAltar?"Members only · Altar":"Members only · Mine";
     else if(missingLocator)this.prompt.textContent=missingLocator;
     else if(portal?.deepGate){this.prompt.textContent=scene.deepKeyFound?"E · Solve the seal puzzle":"E · Locked · Find the floor key";this.prompt.hidden=false;}

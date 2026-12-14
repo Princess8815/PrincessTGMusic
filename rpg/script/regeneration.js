@@ -1,5 +1,7 @@
+import {regenerateSecretSkilling} from "./secret-skilling.js";
 // Reset renewable outdoor resources at the next 6 AM; never change the farm.
 export function regenerateResources(world){
+ regenerateSecretSkilling(world);
  const streamed=world.streamTreeDamage; if(streamed){const drops=new Set([...streamed.keys()].map(k=>"tree-drop-"+k.replace(",","-")));world.objects=world.objects.filter(o=>!drops.has(o.id));streamed.clear();}
  const streamedRocks=world.streamRockDamage;if(streamedRocks){const drops=new Set([...streamedRocks.keys()].map(k=>"rock-drop-"+k.replace(",","-")));world.objects=world.objects.filter(o=>!drops.has(o.id));streamedRocks.clear();}
  for(const d of Object.values(world.interiors??{}))if(d.mine&&d.originalMineTiles){d.tiles=[...d.originalMineTiles];d.rocks=new Map([...d.originalMineRocks].map(([k,v])=>[k,{...v}]));d.objects=d.objects.filter(o=>!o.id.startsWith("rock-drop-"));}
