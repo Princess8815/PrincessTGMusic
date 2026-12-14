@@ -4,12 +4,12 @@ import {resetJump} from "./player-motion.js";
 import {interactionScore} from "./interaction-reach.js";
 import {cancelDungeonRun} from "./dungeon-timing.js";
 import {installTrialLayout,TRIAL_HUB,trialWingId} from "./essence-trial-world.js";
-import {resetTrialLevers,toggleTrialLever,allTrialLeversOn,trialLeverOn,trialLeverTile,TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES,trialGuardianAlive,trialStoneAhead,slideCells,blockTrialSolved,pushRoomStone,resetRoomStones,SLIDE_NAMES,TRIAL_VALVES,TRIAL_DRAIN,TRIAL_CHANNELS,toggleRoomValve,advanceRoomValves,resetRoomValves} from "./essence-trial-puzzles.js";
+import {SLIDE_GOAL,TRIAL_COLOR_TARGET,resetTrialLevers,toggleTrialLever,allTrialLeversOn,trialLeverOn,trialLeverTile,TRIAL_LEVER_GATES,TRIAL_LEVER_HANDLES,TRIAL_LEVER_NAMES,trialGateOpen,trialLeverReach,trialGuardianAlive,trialStoneAhead,slideCells,blockTrialSolved,pushRoomStone,resetRoomStones,SLIDE_NAMES,TRIAL_VALVES,TRIAL_DRAIN,TRIAL_CHANNELS,toggleRoomValve,advanceRoomValves,resetRoomValves} from "./essence-trial-puzzles.js";
 export const RUNE_GUARDIAN="rune_guardian"; // Existing catalog identifier.
 const relic=(trialKey,text,x,y,relicForm="pedestal")=>({id:"essence-trial-"+trialKey,trialKey,text,name:text,x,y,type:"rune-relic",relicForm});
 const props=i=>i===0?[relic("reset","Wall Reset",2,10,"tablet")]:
  i===1?[...TRIAL_VALVES.map(([x,z],k)=>relic("valve-"+k,TRIAL_CHANNELS[k]+" valve",x,z)),relic("drain","Drain",...TRIAL_DRAIN)]:
- Object.entries(TRIAL_LEVER_SWITCHES).map(([id,[x,y]],j)=>relic("lever-"+id,["Sun Lever","Moon Lever","Star Lever","Dawn Lever"][j],x,y));
+ TRIAL_LEVER_HANDLES.map(({id,key,x,z})=>({...relic("lever-"+key,TRIAL_LEVER_NAMES[id]+" Lever",x,z),trialCircuit:id}));
 function tile(i,x,z,fallback){
  if(i!==2)return fallback;
  if(Object.values(TRIAL_LEVER_GATES).some(([a,b])=>a===x&&b===z))return ".";
@@ -73,11 +73,11 @@ export function essenceTrialTarget(g){
  if(!scene.essenceTrial||!r||p.jumpActive||p.climb||p.testFlight||hasGuardian(g)||g.combat.hostile())return null;
  const stone=trialStoneAhead(scene,p);
  if(stone)return {key:"stone",stone,label:"Push "+SLIDE_NAMES[stone.index]+" stone"};
- const o=scene.objects.filter(o=>o.trialKey).map(o=>({o,score:interactionScore(p,(o.x+.5)*t,(o.y+.5)*t,1.05*t,.21*t)}))
+ const o=scene.objects.filter(o=>o.trialKey).map(o=>({o,score:o.trialCircuit?trialLeverReach(scene,p,o):interactionScore(p,(o.x+.5)*t,(o.y+.5)*t,1.05*t,.21*t)}))
   .filter(q=>Number.isFinite(q.score)).sort((a,b)=>a.score-b.score)[0]?.o;
  if(!o)return null;
- const k=o.trialKey,id=k.startsWith("lever-")?k.slice(6):null;
- return {key:k,label:id?(trialLeverOn(scene,id)?"Switch off ":"Switch on ")+o.text:k==="reset"?"Reset stones":k.startsWith("valve-")?(scene.trialValveFlow?.[Number(k.slice(6))]?"Close ":"Open ")+o.text:k==="drain"?"Drain the mixer":"Use "+o.text,text:o.text};
+ const k=o.trialKey,id=o.trialCircuit;
+ return {key:k,circuit:id,label:id?(trialLeverOn(scene,id)?"Switch off ":"Switch on ")+o.text:k==="reset"?"Reset stones":k.startsWith("valve-")?(scene.trialValveFlow?.[Number(k.slice(6))]?"Close ":"Open ")+o.text:k==="drain"?"Drain the mixer":"Use "+o.text,text:o.text};
 }
 export function essenceTrialObjective(g){
  const scene=g.scene,run=inRun(g),r=roomState(g);
@@ -85,13 +85,32 @@ export function essenceTrialObjective(g){
  if(!run)return "Return to Vey to restart the trials.";
  if(scene.essenceTrialHub){const n=run.states.filter(s=>s.solved).length;return n===3?"All three seals are open. Enter the Rune Essence cavern.":n+"/3 seals open · Explore the three wings.";}
  if(hasGuardian(g))return "Defeat "+(scene.enemies.find(e=>e.hp>0)?.def?.name??"the guardian")+".";
- return r?.solved?"Seal open. Return to the central platform.":["Slide the stones onto the matching sockets.","Match the wall light with the three valves.","Open all four lever circuits."][scene.essenceTrialIndex]??"";
+ if(r?.solved)return "Seal open. Return to the central platform.";
+ const hints=["Slide the stones onto the matching sockets.","Match the wall light with the three valves.","Power all four circuits. Both Sun handles control the same shutter."];
+ const shortcut=canCompleteTrialAsAdmin(g)?(g.mobile?.inputKind==="playstation"?"Triangle":"Y")+" · Complete puzzle (admin)":"";
+ return [hints[scene.essenceTrialIndex],shortcut].filter(Boolean).join("\n");
 }
 function completeRoom(g,scene,r){
  if(!r||r.solved||g.scene!==scene||roomState(g)!==r)return false;
  r.solved=true;scene.trialSealOpen=true;
  g.world.interiors[TRIAL_HUB].trialOpenSeals=inRun(g).states.reduce((mask,s,i)=>s.solved?mask|(1<<i):mask,0);
  g.audio.playEffect("interact");g.notify("The seal opens. Return to the central platform.");return true;
+}
+export function canCompleteTrialAsAdmin(g){
+ const s=g.scene,p=g.player,run=inRun(g),r=run?.states[s?.essenceTrialIndex];
+ return Boolean(g.active&&s?.essenceTrial&&r&&!r.solved&&g.adminTest?.allowed===true&&
+  g.saves?.uid&&g.saves.auth?.currentUser?.uid===g.saves.uid&&!g.saves.blocked&&
+  !g.saves.resetting&&!g.saves.deathPending&&!g.saves.bankPending&&!g.mobile?.menuOpen&&
+  !g.developer?.active&&!p?.jumpActive&&!p?.climb&&!p?.mount&&!p?.testFlight&&
+  !trialGuardianAlive(s)&&!g.combat.hostile());
+}
+export function completeTrialAsAdmin(g){
+ if(!canCompleteTrialAsAdmin(g)||g.paused?.())return false;
+ const s=g.scene,r=roomState(g);
+ if(s.essenceTrialIndex===0)s.trialStoneCells=[...SLIDE_GOAL];
+ if(s.essenceTrialIndex===1){s.trialColorMix=[...TRIAL_COLOR_TARGET];s.trialValveFlow=[false,false,false];}
+ if(s.essenceTrialIndex===2)s.trialLeverState={a:true,b:true,c:true,d:true};
+ return completeRoom(g,s,r);
 }
 export function tickEssenceTrialPuzzles(g,dt){
  const scene=g.scene;if(!scene?.essenceTrial||scene.essenceTrialIndex!==1||trialGuardianAlive(scene))return;
@@ -118,8 +137,17 @@ export function interactEssenceTrial(g){
  }
  if(k==="drain"){resetRoomValves(scene);g.audio.playEffect("interact");return true;}
  if(k.startsWith("lever-")){
-  const id=k.slice(6),gate=TRIAL_LEVER_GATES.ab,t=scene.tileSize;
-  if(id==="a"&&trialLeverOn(scene,id)&&Math.abs(g.player.x/t-gate[0]-.5)<.75&&Math.abs(g.player.y/t-gate[1]-.5)<.65){g.notify("Step out of the gate before closing it.");return true;}
+  const id=target.circuit;
+  const was=scene.trialLeverState;
+  const updated={...was,[id]:!trialLeverOn(scene,id)};
+  const next={trialLeverState:updated};
+  const t=scene.tileSize,radius=(g.player.radius??11)/t;
+  for(const [gate,[x,z]] of Object.entries(TRIAL_LEVER_GATES)){
+   if(!allTrialLeversOn(next)&&trialGateOpen(scene,gate)&&!trialGateOpen(next,gate)&&
+      Math.abs(g.player.x/t-x-.5)<.5+radius&&Math.abs(g.player.y/t-z-.5)<.5+radius){
+    g.notify("Step clear of the shutter before closing it.");return true;
+   }
+  }
   toggleTrialLever(scene,id);
   if(allTrialLeversOn(scene))solve();else g.audio.playEffect("interact");
   return true;

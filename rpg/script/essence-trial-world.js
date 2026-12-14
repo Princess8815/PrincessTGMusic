@@ -1,3 +1,5 @@
+import {drawWingInterior} from "./essence-wing-art.js";
+export {buildTrialGuardian,animateTrialGuardian} from "./rune-guardian-rig.js";
 import {roomScene} from './dev-rooms.js';
 import {resetJump} from './player-motion.js';
 export const TRIAL_HUB='essence-trial-hub';
@@ -72,18 +74,8 @@ export function drawTrialWorld(add,w){
   add('box',col,x+.5,.002,z+.5,.984,.007,.984);
   if((z===2||z===21)&&(x<8||x>16)||x===2||x===21)add('box',metal,x+.5,.008,z+.5,.86,.012,.045);
  }
- // Recessed paneling and high spanning arches give this roofless ruin a
- // legible architectural silhouette, with a different motif in each wing.
- for(let n=2;n<=21;n+=3){
-  for(const x of [0.8,23.2]){
-   add('box',floors[0],x,1.53,n,.24,2.98,2.8);
-   add('box',metal,x,2.96,n,.36,.12,2.92);
-   add('box',metal,x,.15,n,.36,.10,2.92);
-   if(index===0){for(const dz of [-.56,0,.56])add('box',metal,x,1.54,n+dz,.32,1.89,.07);}
-   if(index===1){for(const dz of [-.36,.36])add('glow-box',c,x,1.85,n+dz,.36,1.11,.04);}
-   if(index===2)add('box',metal,x,1.74,n,.35,.62,.62,0,0,Math.PI/4);
-  }
- }
+ drawWingInterior(add,w);
+ // The high beams frame the three wing halls.
  for(const [i,z] of [3,11.5,22].entries()){
   if(index===2&&i===1)continue;
   for(const x of [3.0,21.0]){
@@ -93,11 +85,6 @@ export function drawTrialWorld(add,w){
   }
   for(let j=0;j<12;j++){const a=j*Math.PI/12,b=(j+1)*Math.PI/12,x=12+9*Math.cos(a),y=2.85+1.62*Math.sin(a),nx=12+9*Math.cos(b),ny=2.85+1.62*Math.sin(b);add('box',floors[i%floors.length],(x+nx)/2,(y+ny)/2,z,Math.hypot(nx-x,ny-y)+.08,.34,.47,0,Math.atan2(ny-y,nx-x));}
  }
- for(const x of [1.2,22.8])for(const z of [2,7,12,17,22]){
-  add('cylinder',0x413851,x,1.06,z,.71,2.12,.71);
-  for(const y of [.15,1.62,2.10])add('cylinder',0x8a7e9f,x,y,z,.83,.16,.83);
-  add('glow-ball',c,x,1.72,z,.19,.19,.19);
- }
  for(let i=0;i<3;i++)add('ring',i===1?c:0x766e80,12.5,.023+i*.002,15.5,5.4+i*.54,5.4+i*.54,1,0,0,-Math.PI/2);
  for(const x of [9.1,15.9])for(const z of [12.6,18.6]){
   add('cylinder',0x3d364a,x,.32,z,.44,.64,.44);
@@ -105,32 +92,6 @@ export function drawTrialWorld(add,w){
   add('glow-ball',c,x,.86,z,.14,.14,.14);
  }
 }
-export function buildTrialGuardian(view,g,index,col){
- const T=view.T,shell=new T.Group(),orbs=new T.Group();g.add(shell,orbs);orbs.position.y=1.30;
- const dark=[0x533c45,0x374f5c,0x403659][index],stone=[0x806873,0x77939e,0x7c6d99][index];
- const part=(group,type,c,x,y,z,a,b,d,ry=0,rz=0,fx='skin')=>view.piece(group,type,c,x,y,z,a,b,d,ry,rz,fx);
- for(const s of [-1,1]){
-  part(shell,'rock',dark,s*.23,.14,0,.34,.32,.58,s*.18);
-  part(shell,'cylinder',stone,s*.27,.37,-.03,.27,.52,.27,0,s*.17);
-  part(shell,'ball',col,s*.28,.57,.03,.17,.18,.17,0,0,'emissive');
-  part(shell,'rock',stone,s*.43,1.17,0,.44,.35,.39,s*.32);
-  part(shell,'cylinder',stone,s*.49,.91,.02,.20,.42,.21,0,s*.18);
-  part(shell,'rock',dark,s*.53,.70,.07,.28,.28,.30,s*.16);
-  part(shell,'box',col,s*.37,1.25,.21,.12,.065,.035,s*.16,0,'emissive');
- }
- part(shell,'rock',stone,0,.92,0,.76,.61,.51,.12);
- part(shell,'rock',dark,0,1.42,.04,.42,.37,.39,.2);
- part(shell,'box',0x25273a,0,1.42,.234,.30,.108,.041);
- for(const s of [-1,1])part(shell,'ball',col,s*.079,1.42,.266,.072,.040,.061,0,0,'emissive');
- const core=part(shell,'ball',col,0,.97,.29,.19,.22,.10,0,0,'emissive');
- if(index===0){part(shell,'cylinder',0x4a3546,.70,.59,.10,.09,.73,.09,0,-.34);part(shell,'box',0x8c6870,.82,.91,.10,.45,.29,.35,0,-.26,'metal');part(shell,'box',col,.82,.91,.29,.27,.035,.024,0,-.26,'emissive');}
- if(index===1)for(const s of [-1,1]){part(shell,'cone',stone,s*.78,1.25,-.12,.28,1.05,.24,0,-s*.82,'metal');part(shell,'cone',col,s*.91,.89,-.12,.17,.51,.15,0,-s*1.38,'emissive');}
- if(index===2){part(shell,'branch',dark,.70,.72,.10,.075,1.38,.08,0,-.13,'metal');part(shell,'cone',col,.79,1.48,.10,.28,.40,.28,0,-.13,'emissive');}
- for(let i=0;i<3;i++){const a=i*Math.PI*2/3;part(orbs,'rock',col,Math.cos(a)*.60,0,Math.sin(a)*.60,.12,.18,.12,a,0,'emissive');}
- return {shell,orbs,core,index};
-}
-export function animateTrialGuardian(r,t,enemy,combatTime){const alert=!!enemy.alert,open=enemy.specialCast||enemy.specialMotion?.until>combatTime-2300;r.core.scale.set(.19+(open?.035*(1+Math.sin(t*7)):0),.22+(open?.04*(1+Math.sin(t*7)):0),.10);r.orbs.rotation.y=t*(alert?2.8:.85)+r.index;r.orbs.position.y=1.30+.09*Math.sin(t*4+r.index);r.shell.rotation.z=alert?.032*Math.sin(t*9):.013*Math.sin(t*2);r.shell.position.y=r.index===1?.04+.04*Math.sin(t*4):0;if(enemy.hp<=0)r.shell.rotation.x=Math.min(1.4,r.shell.rotation.x+.12);else r.shell.rotation.x=0;}
-
 // A cool cloud sea below a sparse, starry sky. Only the hub uses this layer.
 export function trialSky(T){
  const material=new T.ShaderMaterial({

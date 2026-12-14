@@ -3,7 +3,7 @@ import {updateIronRoom} from "./essence-iron-room-3d.js";
 import {essenceFallDepth} from "./player-motion.js";
 import {drawPracticeYard,practiceGroundWear,PRACTICE_BOARD,PRACTICE_RINGS} from "./willowfin-practice-yard.js";
 import {drawTrialWorld,buildTrialGuardian,animateTrialGuardian,trialSky,HUB_WING_ANCHORS} from "./essence-trial-world.js";
-import {TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES,trialGateOpen,trialLeverOn} from "./essence-trial-puzzles.js";
+import {TRIAL_LEVER_GATES,TRIAL_LEVER_HANDLES,TRIAL_LEVER_COLORS,trialGateOpen,trialLeverOn} from "./essence-trial-puzzles.js";
 import {LIBRARY,drawRuneRuin,drawWillowfinLibrary,runeTrailWear} from "./missing-rune-world.js";
 import {drawSecretSkillingEntrance,drawSecretSkillingDetails} from "./secret-skilling.js";
 import {updateDistantSkyline,disposeDistantSkylines} from "./distant-skyline.js";
@@ -774,7 +774,7 @@ export class ThreeWorld{
   for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){if(arcadePlaying)continue;const g=this.entity("npc:"+o.id,"axolotl",o,o.name??"");const record=this.entities.get("npc:"+o.id);if(record?.shadow)record.shadow.visible=true;place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??undefined,null,o.npcActivity==="working",1,!!o.bowlingBall,false,o.npcMoving?o.npcHeading??o.facing:o.facing);if(o.bowlingBall&&!g.userData.npcBowlBall){g.userData.npcBowlBall=this.piece(g.userData.rig?.grip??g,"ball",ballColor(o.bowlingBall),0,.13,.05,.22,.22,.22);}if(g.userData.npcBowlBall)g.userData.npcBowlBall.visible=!!o.bowlingBall;}else if(o.monsterLoot){const g=this.entity("loot:"+o.id,"loot",{},o.arrowRecovery?"":(w.items[o.item]?.name??"Loot")+" ×"+o.quantity);if(o.arrowRecovery){if(!g.userData.recoveredArrow){g.clear();this.supplyArt(g,{...w.items[o.item],id:o.item});g.userData.recoveredArrow=true;}place(g,x,z,.045);g.rotation.set(Math.PI/2,0,.35);}else{place(g,x,z,.12+Math.sin(time*3)*.07);g.rotation.y=time;}}}
   for(const site of unfinishedSites(w,PLANS)){const q=constructionSitePose(site,w);if(Math.hypot(q.x-px,q.z-pz)>7)continue;const data=constructionReadout(site.building,PLANS[site.building.kind],w.items),label=constructionReadoutLines(data).join("\n"),g=this.entity("construction-readout:"+site.building.id,"construction-readout",{},label);place(g,q.x,q.z);}
   // Portal and ladder interaction instructions are HUD-only; static entrance geometry is unchanged.
-  for(const enemy of w.enemies??[]){const dying=enemy.hp<=0;if(dying&&(!enemy.modelId||!enemy.deathAnim||time-enemy.deathAnim.start>.9))continue;const pose=enemy.jump?slamPose(enemy.jump,combatTime):null,x=(pose?.x??enemy.x)/t,z=(pose?.y??enemy.y)/t;if(w.id==="outside"?Math.hypot(x-px,z-pz)>OUTDOOR_MONSTER_RENDER_TILES:!near(x,z))continue;const g=this.entity("enemy:"+enemy.id,"enemy",{...enemy.def,boss:enemy.boss,modelId:enemy.modelId},!dying&&p.showMonsterNames!==false?(enemy.def?.name??"Monster")+(enemy.trainingDistance?" · "+enemy.trainingDistance+" tiles":enemy.trainingStyle?"":" · Lv "+enemy.level):"",enemy.hp/enemy.maxHp);const rise=enemy.emergingAt!=null?clamp((time*1000-enemy.emergingAt)/1450,0,1):1;place(g,x,z,(pose?.height?pose.height/t:0)-(1-rise*rise*(3-2*rise))*2.1);g.rotation.y=enemy.trainingStyle==="ranged"||enemy.trainingStyle==="magic"?0:Number.isFinite(enemy.facingAngle)?Math.PI/2-enemy.facingAngle:Math.atan2(px-x,pz-z);
+  for(const enemy of w.enemies??[]){const dying=enemy.hp<=0;if(dying&&((!enemy.modelId&&!Number.isInteger(enemy.def?.trialModel))||!enemy.deathAnim||time-enemy.deathAnim.start>.9))continue;const pose=enemy.jump?slamPose(enemy.jump,combatTime):null,x=(pose?.x??enemy.x)/t,z=(pose?.y??enemy.y)/t;if(w.id==="outside"?Math.hypot(x-px,z-pz)>OUTDOOR_MONSTER_RENDER_TILES:!near(x,z))continue;const g=this.entity("enemy:"+enemy.id,"enemy",{...enemy.def,boss:enemy.boss,modelId:enemy.modelId},!dying&&p.showMonsterNames!==false?(enemy.def?.name??"Monster")+(enemy.trainingDistance?" · "+enemy.trainingDistance+" tiles":enemy.trainingStyle?"":" · Lv "+enemy.level):"",enemy.hp/enemy.maxHp);const rise=enemy.emergingAt!=null?clamp((time*1000-enemy.emergingAt)/1450,0,1):1;place(g,x,z,(pose?.height?pose.height/t:0)-(1-rise*rise*(3-2*rise))*2.1);g.rotation.y=enemy.trainingStyle==="ranged"||enemy.trainingStyle==="magic"?0:Number.isFinite(enemy.facingAngle)?Math.PI/2-enemy.facingAngle:Math.atan2(px-x,pz-z);
    if(g.userData.practiceDot){const dot=g.userData.practiceDot,last=enemy.practiceImpact;dot.visible=!!last&&(enemy.trainingStyle==="ranged"||time-last.at<.48);if(last&&enemy.trainingStyle==="ranged")dot.position.set(last.x,PRACTICE_BOARD.height+last.y,PRACTICE_BOARD.face+.015);}
    if(g.userData.trialGuardian)animateTrialGuardian(g.userData.trialGuardian,time,enemy,combatTime);if(g.userData.farmAnimal)this.animateFarmAnimal(g,x,z,time);if(g.userData.ridgeBat)animateRidgeBat(g.userData.ridgeBat,time,enemy.homeX*.033+enemy.homeY*.017,enemy.alert);if(g.userData.knightRig)animateKnight(g,enemy,x,z,time,combatTime);const record=this.entities.get("enemy:"+enemy.id),distance=Math.hypot(px-x,pz-z),farm=g.userData.farmAnimal,show=distance>.55&&distance<(p.equipment.item("sword")?.bowRange??8)+2;
    if(record?.label){const size=Math.min(1.05,Math.max(.19,distance*.19))/(g.scale.x||1);record.label.scale.set(size,size*.187,1);record.label.visible=show&&(!farm||distance<4||enemy.alert||p.combatTarget===enemy);if(farm)record.label.position.y=farm.kind==="chicken"?.99:1.48;else if(enemy.trainingStyle==="ranged")record.label.position.y=1.88;else if(enemy.trainingStyle==="magic")record.label.position.y=1.61;}
@@ -837,15 +837,37 @@ export class ThreeWorld{
     const g=this.entity("trial-gate:"+id,"entrance");if(!g.children.length){
      this.piece(g,"box",0x463d57,0,1.1,0,.92,2.2,.92);
      for(const dx of [-.31,0,.31])this.piece(g,"box",0xa091ae,dx,1.1,.47,.085,2.06,.09);
-     const rune=this.piece(g,"box",0xd0a4f8,0,1.22,.53,.17,.17,.035,0,Math.PI/4,"emissive");rune.castShadow=false;
+     const rune=this.piece(g,"box",TRIAL_LEVER_COLORS[{ab:"a",bc:"b",cd:"c",da:"d"}[id]],0,1.22,.53,.17,.17,.035,0,Math.PI/4,"emissive");rune.castShadow=false;
     }
-    g.position.set(x+.5,this.height(w,x+.5,z+.5),z+.5);g.visible=!trialGateOpen(w,id);
+    g.position.set(x+.5,this.height(w,x+.5,z+.5),z+.5);g.rotation.y=x===11?Math.PI/2:0;g.visible=!trialGateOpen(w,id);
    }
-   for(const [id,[x,z]] of Object.entries(TRIAL_LEVER_SWITCHES)){
-    const g=this.entity("trial-lever:"+id,"entrance");const on=trialLeverOn(w,id);
-    if(!g.userData.handle){this.piece(g,"cylinder",0x41354e,0,.16,0,.44,.32,.44);const swivel=new T.Group();swivel.position.y=.32;g.add(swivel);this.piece(swivel,"cylinder",0xc2a8c3,0,.19,0,.055,.38,.055);g.userData.knob=this.piece(swivel,"ball",0xe0b891,0,.42,0,.14,.14,.14,0,0,"gloss");g.userData.handle=swivel;}
-    g.position.set(x+.5,this.height(w,x+.5,z+.5),z+(id==="a"?-.20:.50));g.userData.handle.rotation.x=on?-.55:.55;g.userData.knob.material=on?this.material(0x80dcb9,"emissive"):this.material(0xe0b891,"gloss");
+   for(const {id,key,x,z} of TRIAL_LEVER_HANDLES){
+    const g=this.entity("trial-lever:"+key,"entrance"),on=trialLeverOn(w,id),c=TRIAL_LEVER_COLORS[id];
+    if(!g.userData.handle){
+     this.piece(g,"cylinder",0x40314f,0,.22,0,.47,.44,.47);
+     this.piece(g,"box",0x82709b,0,.44,0,.39,.08,.38);
+     const swivel=new T.Group();swivel.position.y=.48;g.add(swivel);
+     this.piece(swivel,"cylinder",0xc2a8c3,0,.21,0,.059,.42,.059);
+     this.piece(swivel,"ball",c,0,.46,0,.17,.17,.17,0,0,"metal");
+     g.userData.lens=this.piece(g,"box",c,0,.30,.212,.22,.104,.052,0,0,"metal");
+     g.userData.handle=swivel;
+    }
+    g.position.set(x+.5,this.height(w,x+.5,z+.5),z+.5);
+    g.userData.handle.rotation.x=on?-.57:.57;g.userData.lens.material=this.material(c,on?"emissive":"metal");
    }
+   // Keep a legible circuit readout next to the entry without any puzzle UI.
+   const circuit=this.entity("archive-circuit","entrance");
+   if(!circuit.userData.lamps){
+    this.piece(circuit,"box",0x4c415b,0,.41,0,1.86,.82,.39);
+    this.piece(circuit,"box",0x8d799c,0,.85,0,1.94,.10,.46);
+    circuit.userData.lamps=Object.entries(TRIAL_LEVER_COLORS).map(([id,c],i)=>{
+     const a=(i-1.5)*.42;
+     this.piece(circuit,"cone",0x605469,a,1.0,0,.29,.34,.29);
+     return [id,this.piece(circuit,"rock",c,a,1.22,0,.19,.30,.19,.3,0,"metal")];
+    });
+   }
+   circuit.position.set(15.8,this.height(w,15.8,15),15);
+   for(const [id,lamp] of circuit.userData.lamps)lamp.material=this.material(TRIAL_LEVER_COLORS[id],trialLeverOn(w,id)?"emissive":"metal");
   }
   if(w.essenceTrialIndex===1)updatePrismRoom(this,w,time);
   for(const e of w.enemies??[]){
@@ -1384,7 +1406,7 @@ export class ThreeWorld{
     tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));
    }
   }
-  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if((w.id==="outside"||w.themePark)&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.essenceTrialHub){this.scene.fog.near=20;this.scene.fog.far=51;}if(w.airSanctuary){this.scene.fog.near=12;this.scene.fog.far=30;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
+  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if((w.id==="outside"||w.themePark)&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.essenceTrialHub){this.scene.fog.near=20;this.scene.fog.far=51;}else if(w.essenceTrial){this.scene.fog.near=22;this.scene.fog.far=37;}if(w.airSanctuary){this.scene.fog.near=12;this.scene.fog.far=30;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
   const outdoor=w.id==="outside"||w.secretSkilling||w.themePark||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.essenceTrialHub?0x363052:w.essenceTrial?([0x43374b,0x293c4d,0x32294a][w.essenceTrialIndex]??0x32294a):w.airSanctuary?0x94afb9:w.batCave?0x292432:w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.surface.skyTint.value.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.airSanctuary?1.33:w.batCave?1.46:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.airSanctuary?1.38:w.batCave?.64:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=1.30-.63*depth;this.sun.intensity=.65-.36*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}

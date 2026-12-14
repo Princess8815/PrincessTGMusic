@@ -177,6 +177,7 @@ export class GamepadControls{
   if(g.developer?.busy)return;
   if(g.developer?.allowed&&down[4]&&edge(9)){void g.developer.switch();return;}
   if(edge(9)){g.mobile.setMenu(true);return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
+  if(edge(BUTTON.y)&&g.completeTrialPuzzle?.())return;
   if(edge(0)&&!g.player.mount)g.jump();
   if(edge(1)){if(g.player.mount)g.mountButton.click();else{press("open-inventory");return;}}
   if(edge(11)&&!down[10])g.renderer.cycleMode();
