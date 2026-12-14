@@ -129,13 +129,13 @@ test("conversation captions advance by speaker and replay does not advance the s
 });
 
 
-test("quest NPCs offer relevant follow-ups instead of replaying opening scenes",()=>{
+test("Vey chats without a quest prompt while waiting, and other quest follow-ups stay relevant",()=>{
  const g={featureState:{essenceQuest:{version:3,stage:1}},inventory:{count:k=>Number(k==="quest_broken_focus_spindle")}};
  const opening=essenceQuestAction(g,SORCERER);
  assert.equal(conversationTurns(g,opening).length,3);opening.onContinue();
  for(let n=0;n<2;n++){
   const [line]=conversationTurns(g,essenceQuestAction(g,SORCERER));
-  assert.match(line.text,/^Did you check the library/);
+  assert.match(line.text,/kettle/);
   assert.equal(line.speaker,"Sorcerer Vey");
  }
  for(const [stage,clue] of [[1,/midway/],[2,/night ledger/],[3,/private dock/]]){
