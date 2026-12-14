@@ -2,7 +2,7 @@ import {auth,db} from "./firebase.js";
 import {isActiveOwner} from "./owner-access.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-import {DIRECTIONS,MAX_DRAFT,MAX_AUDIO,count,importWordTiming,splitLyrics,chatBrief,lyricLines,lineTiming,timedCues,subtitles} from "./suno-studio-core.mjs?v=references-2";
+import {DIRECTIONS,MAX_DRAFT,MAX_AUDIO,count,importWordTiming,splitLyrics,chatBrief,lyricLines,lineTiming,timedCues,subtitles} from "./suno-studio-core.mjs?v=references-3";
 
 const API="https://princesstg-suno-studio-preview.transgirl1991.workers.dev";
 const $=id=>document.getElementById(id);

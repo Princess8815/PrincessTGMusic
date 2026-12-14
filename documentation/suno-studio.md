@@ -12,7 +12,7 @@ The site and ChatGPT have separate sign-ins. The studio uses an active, verified
 
 ## Import Suno’s timings without ElevenLabs
 
-In a chat with @Suno, request word timing for the exact finished take and ask for a JSON file with a `words` array, each entry carrying `text`, `start` and `end` in seconds, and `success` when available. Suno may still be computing or may not have alignment for a take. Load its matching audio and sung lyrics, then import the timing JSON. Words Suno marked unsuccessful are flagged for review.
+In a chat with @Suno, request word timing for the exact finished take and ask for the original word-timing result as a JSON file, without changing the timestamps. The editor accepts Suno’s `word`, `start_s`, `end_s` and `success` fields, as well as normalized `text`, `start` and `end` in seconds. Suno may still be computing or may not have alignment for a take. Load its matching audio and sung lyrics, then import the timing JSON. Words Suno marked unsuccessful are flagged for review.
 
 ## Enable automatic timing on the isolated preview
 

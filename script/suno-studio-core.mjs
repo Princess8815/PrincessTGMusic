@@ -73,9 +73,10 @@ export function importWordTiming(data) {
  if(data?.status&&data.status!=="complete")throw Error("Suno’s word timing is not ready for this take.");
  if(!Array.isArray(data?.words)||!data.words.length||data.words.length>50000)throw Error("This JSON needs a nonempty words array.");
  return data.words.map(w=>{
-  if(typeof (w?.text??w?.word)!=="string"||!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.start<0||w.end<w.start)
+  const start=w?.start??w?.start_s, end=w?.end??w?.end_s;
+  if(typeof (w?.text??w?.word)!=="string"||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<start)
    throw Error("Each word needs text plus numeric start and end times in seconds.");
-  return {text:w.text??w.word,start:w.start,end:w.end,loss:Number.isFinite(w.loss)?w.loss:null,success:w.success!==false};
+  return {text:w.text??w.word,start,end,loss:Number.isFinite(w.loss)?w.loss:null,success:w.success!==false};
  });
 }
 

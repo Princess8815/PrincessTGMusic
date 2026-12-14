@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Starlight Song Studio</title>
 <link rel="stylesheet" href="../styles/voice-studio.css">
-<link rel="stylesheet" href="../styles/suno-studio.css?v=references-2">
+<link rel="stylesheet" href="../styles/suno-studio.css?v=references-3">
 </head><body><main>
 <a href="../index.html">PrincessTG Creations</a>
 <header><p class="eyebrow">OWNER PREVIEW</p><h1>Starlight Song Studio</h1><p>Shape the song in ChatGPT. Time the lyrics to the take you keep.</p></header>
@@ -42,7 +42,7 @@
 <button id="manual" type="button" disabled>Time lines manually</button>
 <details>
 <summary>Import Suno word timing (no ElevenLabs key)</summary>
-<p>In your connected ChatGPT chat, ask @Suno for word timings from the exact Suno take. Ask for a JSON file with a <code>words</code> array containing <code>text</code>, <code>start</code>, <code>end</code> (seconds), and <code>success</code> when known. Load that take’s audio and its sung lyrics above first.</p>
+<p>In your connected ChatGPT chat, ask @Suno for word timings from the exact Suno take. Ask for the original word-timing result as a JSON file, without changing the timestamps. Load that take’s audio and its sung lyrics above first.</p>
 <label>Word timing JSON <input id="importWords" type="file" accept="application/json,.json" disabled></label>
 </details>
 <p id="timingStatus" role="status"></p>
@@ -53,4 +53,4 @@
 </div>
 </section>
 </div>
-</main><script type="module" src="../script/suno-studio.js?v=references-2"></script></body></html>
+</main><script type="module" src="../script/suno-studio.js?v=references-3"></script></body></html>

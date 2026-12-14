@@ -112,7 +112,7 @@ test("private Suno picker defers both choices to the connected chat independentl
 
 test("imports Suno timing without upload and flags inferred words for review",()=>{
  const words=importWordTiming({status:"complete",words:[
-  {word:"Ocean", start:8, end:8.3, success:true},
+  {word:"Ocean", start_s:8, end_s:8.3, success:true},
   {text:"blue", start:8.3, end:8.6, success:false}
  ]});
  assert.deepEqual(lineTiming(lyricLines("Ocean blue"),words,20).map(r=>[r.start,r.end,r.review]),[[8,8.6,true]]);
