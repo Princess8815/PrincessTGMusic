@@ -1,3 +1,4 @@
+import {regionAt} from "./world.js";
 import {airRiftAt} from "./air-ruin-floor.js";
 import {isMapSign} from "./map-signs.js";
 import {arcaneLocatorStatus,arcaneLocatorWaypoint} from "./arcane-altars.js";
@@ -30,12 +31,18 @@ export function mapBounds(world,scene,player,mode){
  const region=world.regions.find(r=>y>=r.startY&&y<r.endY&&x>=(r.startX??0)&&x<(r.endX??world.width))??world.regions[0];
  return {world,x:region.startX??0,y:region.startY,width:(region.endX??world.width)-(region.startX??0),height:region.endY-region.startY};
 }
+export function updateMinimapArea(label,scene,player){
+ if(!label)return;
+ const name=scene&&player?regionAt(scene,player.y,player.x)??"":"";
+ if(label.textContent!==name)label.textContent=name;
+ label.hidden=!name;
+}
 export class MapHUD{
  constructor(game){
   this.game=game;this.mode="area";this.dialog=document.getElementById("map-dialog");
   this.canvas=document.getElementById("rpg-map-canvas");this.title=document.getElementById("rpg-map-title");this.legend=document.getElementById("rpg-map-caption");
   this.area=document.getElementById("rpg-area-map");this.world=document.getElementById("rpg-world-map");
-  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.selectAtlas(e);};this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
+  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.miniArea=document.getElementById("rpg-minimap-area");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.selectAtlas(e);};this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
   this.area.addEventListener("click",()=>this.setMode("area"));this.world.addEventListener("click",()=>this.setMode("world"));
   document.getElementById("close-map").addEventListener("click",()=>this.dialog.close());
   this.dialog.addEventListener("close",()=>{this.questFocus=null;game.clearKeys();if(game.active&&!document.querySelector("dialog[open]"))game.canvas.focus();});
@@ -106,6 +113,7 @@ export class MapHUD{
   const questStamp=JSON.stringify([g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true,g.featureState?.essenceQuest?.stage,g.featureState?.themePark?.stage,g.inventory?.count("rune_locator_air"),g.inventory?.count("rune_essence"),g.inventory?.count("rune_air")]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
   if(this.miniScene===w&&!questChanged&&now-(this.lastMini??-1000)<83)return;
   if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
+  updateMinimapArea(this.miniArea,w,p);
   if(this.mode==="world"&&this.canvas.offsetParent&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
   this.lastMini=now;this.miniX=px;this.miniY=py;this.miniYaw=yaw;this.miniScene=w;
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);

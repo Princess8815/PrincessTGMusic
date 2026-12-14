@@ -262,6 +262,8 @@ body.in-game { overflow:hidden; }
 .game-actions button{padding:.35rem .55rem;font-size:.76rem;box-shadow:none;white-space:nowrap}
 .rpg-map-rail{position:absolute;right:12px;top:12px;width:clamp(92px,15vw,190px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none;z-index:6}
 .rpg-map-rail #rpg-minimap-button{position:static;pointer-events:auto}
+#rpg-minimap-area{display:block;box-sizing:border-box;width:clamp(72px,12vw,144px);padding:.22rem .12rem;color:#fff0cb;background:#142f33;border-top:1px solid #d8c89877;font:700 clamp(.60rem,1vw,.76rem)/1.2 system-ui,sans-serif;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+#rpg-minimap-area[hidden]{display:none}
 .rpg-map-rail #game-message{position:static;transform:none;width:100%;max-width:none;box-sizing:border-box;max-height:32vh;overflow:hidden;text-align:left;font-size:.78rem;padding:.5rem;overflow-wrap:anywhere;box-shadow:0 3px 12px #1235}
 #rpg-death-overlay{position:absolute;inset:0;display:grid;place-items:center;color:#ffe3dd;font-size:clamp(24px,5vw,56px);font-weight:800;letter-spacing:.1em;text-shadow:0 3px 14px #000;background:#1b081a80;pointer-events:auto;z-index:30;animation:rpg-death-fade 1.6s both}
 #rpg-death-overlay[hidden]{display:none}
