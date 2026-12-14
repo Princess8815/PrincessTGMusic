@@ -34,7 +34,9 @@ import {rollShards,renderShardHUD} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
 import {deepRockClue,renderDeepClueHUD} from "./deep-mine-clues.js";
 import {isDeepFloor,interactDeepPortal,interactDeepObject,tickDeepMine,tickDeepBoss,tickDeepGateSequence,resetDeepMine,leaveDeepMine,walkDeepExit,nearbyDeepObject,deepObjectPrompt} from "./deep-mine.js";
-import {ESSENCE_MINE,enterEssenceMine,leaveEssenceMine,updateEssenceMine,checkEssenceLanding,essenceTimeLabel,essenceTarget,interactEssenceMine,strikePermanentRuneOre} from "./essence-mine.js";
+import {ESSENCE_MINE,clearEssenceRun,abandonEssenceMine,leaveEssenceMine,updateEssenceMine,checkEssenceLanding,essenceTimeLabel,essenceTarget,interactEssenceMine,strikePermanentRuneOre} from "./essence-mine.js";
+import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject} from "./essence-quest.js";
+import {enterEssenceTrials,leaveEssenceTrials,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective} from "./essence-trials.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
@@ -278,7 +280,7 @@ export class VillageGame {
     if(this.leaving||this.sleeping||this.dying||this.dungeonVictoryPending)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon);
-    if(inDungeon){if(!(this.scene.essenceMine?leaveEssenceMine(this):exitDungeon(this)))return;}
+    if(inDungeon){if(!(this.scene.essenceMine?abandonEssenceMine(this):this.scene.essenceTrial?leaveEssenceTrials(this):exitDungeon(this)))return;}
     else if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
     this.workQueue.cancel("");
@@ -419,7 +421,7 @@ export class VillageGame {
   }
   wake(reason,penalty=0){
     dismount(this);
-    const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(isDeepFloor(this.scene))resetDeepMine(this);else if(this.scene.id===CELLAR)resetRatCellar(this);else if(this.scene.id===MINE)resetMiningDungeon(this);else if(this.scene.id===HEDGE_MAZE)resetMoleRun(this,createGroundEnemies);else resetDungeon(this);}
+    const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.essenceMine||this.scene.essenceTrial){clearEssenceRun(this);this.essenceTrialRun=null;}else if(isDeepFloor(this.scene))resetDeepMine(this);else if(this.scene.id===CELLAR)resetRatCellar(this);else if(this.scene.id===MINE)resetMiningDungeon(this);else if(this.scene.id===HEDGE_MAZE)resetMoleRun(this,createGroundEnemies);else resetDungeon(this);}
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
     wakeClock(this.clock);advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
@@ -525,6 +527,10 @@ export class VillageGame {
   beginInteraction(source){
     if(parkRideLocked(this))return;
     if(!this.paused()&&this.scene?.themePark&&interactPark(this))return;
+    if(!this.paused()){
+      const scene=this.scene,p=this.player;
+      if(scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene?.id==="outside"&&isEssenceQuestObject(nearestObject(scene,p)?.id)){this.interact();return;}
+    }
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
       const row=this.combatLoadouts.settings("magic");
       if(!row.manualSpell&&row.manualFood&&this.combatLoadouts.eatManual())return;
@@ -555,7 +561,8 @@ export class VillageGame {
       if(this.rangeRun)endRange(this);
       if(isClimbPortal(portal)){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}
       if(!portalMembershipAllowed(this.world,this.player,portal)){this.notify(portal.arcaneAltar?"This altar requires paid membership.":"Paid membership required to enter.");return;}
-      if(portal.target===ESSENCE_MINE){enterEssenceMine(this,portal);return;}
+      if(scene.essenceTrial){travelEssenceTrial(this,portal,()=>awakenEssenceRock(this));return;}
+      if(portal.target===ESSENCE_MINE){this.notify("Ask Sorcerer Vey to teleport you.");return;}
       if(scene.essenceMine){leaveEssenceMine(this);return;}
       if(portal.target===MINE){openMiningEntrance(this);return;}
       if(portal.target===CELLAR){openCellarEntrance(this);return;}
@@ -575,7 +582,7 @@ export class VillageGame {
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
-    if(interactEssenceMine(this)||this.scene.themePark&&interactPark(this))return;
+    if(interactEssenceTrial(this)||interactEssenceMine(this)||this.scene.themePark&&interactPark(this))return;
     if(wardrobeNear(this)){this.wardrobe.open();return;}
     if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}void this.sleep();return;}
     if(interactTextileWorkshop(this))return;
@@ -641,6 +648,7 @@ export class VillageGame {
       if(!buildingOpen(this.buildingHours,scene.id,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,scene.id,this.clock.minutes));return;}
       this.clearKeys();if((this.productionHUD.feedback="",this.servicesHUD.open(this.world.services[object.service],object.service)))this.audio.playEffect("open");return;
     }
+    if(openEssenceQuest(this,object.id,{startTrials:()=>enterEssenceTrials(this,createGroundEnemies)}))return;
     if(object.type==="npc"){
       this.clearKeys();if(object.id==="farmer-finn"){openLivestock(this);return;}if(object.id==="carpenter"){openCarpenter(this);return;}if(object.id==="mayor-maribel"){ratTalk(this,object);return;}if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
     }
@@ -710,8 +718,8 @@ export class VillageGame {
     if(this.lastHUDScene===scene&&now-(this.lastHUDFrame??-Infinity)<85){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.lastHUDScene=scene;this.lastHUDFrame=now;this.weatherHUD.update(weather,scene.id!=="outside");
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));this.screen.classList.toggle("in-deep-mine",Boolean(scene.deepMineFloor));this.screen.classList.toggle("dungeon-dev-editing",Boolean(this.developer?.active));
     const bag=document.getElementById("dungeon-loot"),discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;
-    if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";if(bag.textContent!==(scene.essenceMine?"Essence goes straight to your inventory.":s))bag.textContent=scene.essenceMine?"Essence goes straight to your inventory.":s;
-      const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=scene.essenceMine?essenceTimeLabel(this.essenceRun):formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(dungeonRecord(this,scene.id));const timerLabel=scene.essenceMine?"Time left ":"Time ";if(timer.previousSibling?.nodeValue!==timerLabel)timer.previousSibling.nodeValue=timerLabel;best.parentElement.hidden=!!scene.essenceMine;if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
+    if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";const bagText=scene.essenceTrial?essenceTrialObjective(this):scene.essenceMine?s+"\n\nKeep loot by leaving safely or when time expires. A fall loses it.":s;if(bag.textContent!==bagText)bag.textContent=bagText;
+      const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=scene.essenceTrial?"Untimed":scene.essenceMine?essenceTimeLabel(this.essenceRun):formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(dungeonRecord(this,scene.id));const timerLabel=scene.essenceTrial?"Trials · ":scene.essenceMine?"Time left ":"Time ";if(timer.previousSibling?.nodeValue!==timerLabel)timer.previousSibling.nodeValue=timerLabel;best.parentElement.hidden=!!(scene.essenceMine||scene.essenceTrial);if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
     this.vitals.render(this.player.stats);renderShardHUD(this,now);renderDeepClueHUD(this);renderDeepSupplies(this);this.calendarHUD.render(this.clock);this.renderFood();this.combatLoadouts?.render();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const region=scene.deepMineFloor?scene.name:regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
@@ -731,7 +739,7 @@ export class VillageGame {
     const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(deepObject)this.prompt.textContent="E · "+deepObjectPrompt(deepObject);
     else if(opening){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):key+" · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");}
-    else if(scene.essenceMine&&!portal){const target=essenceTarget(this);this.prompt.hidden=!target;this.prompt.textContent=target?"E · "+target.label:"";}
+    else if((scene.essenceMine||scene.essenceTrial)&&!portal){const target=scene.essenceMine?essenceTarget(this)?.label:essenceTrialTarget(this)?.label;const interactKey={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";if(target||scene.essenceMine){this.prompt.hidden=!target;this.prompt.textContent=target?interactKey+" · "+target:"";}else if(enemy){this.prompt.hidden=false;this.prompt.textContent=interactKey+" · Fight "+enemy.def.name+" (Lv "+enemy.level+")";}else this.prompt.hidden=true;}
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.combat.hostile())this.prompt.hidden=true;else this.prompt.textContent="E · "+slimeBurrowPrompt(this.player);}

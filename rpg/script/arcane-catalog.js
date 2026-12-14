@@ -35,8 +35,8 @@ export function itemMembershipRestriction(item,player) {
 }
 export function registerArcaneItems(items){
  const logs=arcaneStaffLogs(items);
- items[ESSENCE]={name:"Rune Essence",icon:"◈",category:"Material",status:"Available",source:"Rune Essence Mine",description:"Unrefined essence. Each piece takes one inventory slot. Shape it at an altar to make runes.",maxStack:1,stackLimit:1,tradeable:false,recipeLocked:true};
- items[ROD_OF_RUNECRAFTING]={name:"Rod of Runecrafting (Incomplete)",icon:"✧",category:"Material",status:"Available",source:"Rune Essence Mine chest",description:"An incomplete, members-only component for future high-level staff crafting. It cannot be wielded yet.",maxStack:1,stackLimit:1,tradeable:false,recipeLocked:true,arcaneMembersOnly:true,memberOnly:true};
+ items[ESSENCE]={name:"Rune Essence",icon:"◈",category:"Material",status:"Available",source:"Rune Essence Dungeon",description:"Unrefined essence. Each piece takes one inventory slot. Shape it at an altar to make runes.",maxStack:1,stackLimit:1,tradeable:false,recipeLocked:true};
+ items[ROD_OF_RUNECRAFTING]={name:"Rod of Runecrafting (Incomplete)",icon:"✧",category:"Material",status:"Available",source:"Rune Essence Dungeon’s Gilded Vault",description:"An incomplete, members-only component for future high-level staff crafting. It cannot be wielded yet.",maxStack:1,stackLimit:1,tradeable:false,recipeLocked:true,arcaneMembersOnly:true,memberOnly:true};
  for(const r of Object.values(ARCANE_RUNES)){
   const member=r.memberOnly?{arcaneMembersOnly:true,memberOnly:true,tradeable:false}:{};
   items[r.rune]={name:r.name+" Rune",icon:r.id==="law"?"◇":"◆",category:"Material",status:"Available",source:r.name+" Altar",tradeable:false,description:r.id==="law"?"Shape Rune Essence at the Law Altar with Arcane Crafting level "+r.level+". Used in teleportation spells.":"A stackable rune used in Arcane Crafting.",maxStack:9999,stackLimit:9999,arcaneRune:r.id,...member};
