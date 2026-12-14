@@ -38,8 +38,8 @@ import {rollShards,renderShardHUD} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
 import {ESSENCE_MINE,clearEssenceRun,abandonEssenceMine,leaveEssenceMine,updateEssenceMine,checkEssenceLanding,essenceTimeLabel,essenceTarget,interactEssenceMine,strikePermanentRuneOre} from "./essence-mine.js";
 import {libraryShelfNear,openLibraryBook} from "./willowfin-library-books.js";
-import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject,syncRuneFocus} from "./essence-quest.js";
-import {enterEssenceTrials,leaveEssenceTrials,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective} from "./essence-trials.js";
+import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject,syncRuneFocus,resetEssenceQuestAfterDefeat} from "./essence-quest.js";
+import {enterEssenceTrials,leaveEssenceTrials,exitDefeatedEssence,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective} from "./essence-trials.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
@@ -416,7 +416,7 @@ export class VillageGame {
     if(this.hallBowling)endHallBowling(this);
     if(this.rangeRun)endRange(this);
     if(this.dying)return;
-    const penalty=deathPenalty(this.world,this.player);
+    const penalty=this.scene?.essenceTrial||this.scene?.essenceMine?0:deathPenalty(this.world,this.player);
     stopTestFlight(this,canOccupy);cancelClimb(this.player);resetJump(this.player);this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
     this.clearKeys();this.workQueue.cancel("");this.combat.stop();this.audio.playEffect("player-death");
     const overlay=document.getElementById("rpg-death-overlay");overlay.hidden=false;this.vitals.render(this.player.stats);
@@ -424,6 +424,15 @@ export class VillageGame {
   }
   wake(reason,penalty=0){
     dismount(this);
+    if(reason==="death"&&exitDefeatedEssence(this,createGroundEnemies)){
+      resetEssenceQuestAfterDefeat(this);
+      this.servicesHUD.close();
+      if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
+      this.player.stats.health=this.player.stats.maxHealth;recoverStamina(this.player.stats,reason);this.regenElapsed=0;
+      this.vitals.render(this.player.stats);this.doorReentryAt=performance.now()+600;
+      this.notify("Returned to Vey. Dungeon loot is lost and the three guardians have reset.");
+      this.audio.playEffect("interact");void this.saves?.save?.();return;
+    }
     const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.essenceMine||this.scene.essenceTrial){clearEssenceRun(this);this.essenceTrialRun=null;}else if(this.scene.id===CELLAR)resetRatCellar(this);else if(this.scene.id===MINE)resetMiningDungeon(this);else if(this.scene.id===HEDGE_MAZE)resetMoleRun(this,createGroundEnemies);else resetDungeon(this);}
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();

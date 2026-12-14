@@ -1,3 +1,4 @@
+import {clearEssenceRun} from "./essence-mine.js";
 import {moveThroughPortal} from "./house.js";
 import {resetJump} from "./player-motion.js";
 import {interactionScore} from "./interaction-reach.js";
@@ -33,14 +34,27 @@ function resetPuzzleState(g){
  resetEssenceTrialPuzzles(g);
  for(let i=0;i<3;i++){const s=g.world.interiors?.[trialWingId(i)];if(!s)continue;resetTrialLevers(s);delete s.trialColorMix;}
 }
-export function enterEssenceTrials(g,createGroundEnemies){
- if(!g.world.interiors?.[TRIAL_HUB]||g.scene?.dungeon||g.combat.hostile()||g.player.mount||g.player.testFlight||g.player.climb||g.player.jumpActive)return false;
+function resetGuardians(g,createGroundEnemies){
  resetPuzzleState(g);
  for(let i=0;i<3;i++){
-  const scene=g.world.interiors[trialWingId(i)];scene.enemies=createGroundEnemies(scene,g.world.monsters);
+  const scene=g.world.interiors?.[trialWingId(i)];if(!scene)continue;
+  scene.enemies=createGroundEnemies(scene,g.world.monsters);
   for(const e of scene.enemies)e.summonedBy="essence-gate-seal";
   scene.objects=scene.objects.filter(o=>!o.monsterLoot);
  }
+}
+export function exitDefeatedEssence(g,createGroundEnemies){
+ const scene=g.scene;
+ if(!scene?.essenceTrial&&!scene?.essenceMine)return false;
+ const hub=g.world.interiors?.[TRIAL_HUB],portal=hub?.portals.find(p=>p.essenceTrialExit)??{target:"outside"};
+ clearEssenceRun(g);g.essenceTrialRun=null;cancelDungeonRun(g);
+ resetGuardians(g,createGroundEnemies);
+ move(g,portal);g.player.trialSafe=null;
+ return true;
+}
+export function enterEssenceTrials(g,createGroundEnemies){
+ if(!g.world.interiors?.[TRIAL_HUB]||g.scene?.dungeon||g.combat.hostile()||g.player.mount||g.player.testFlight||g.player.climb||g.player.jumpActive)return false;
+ resetGuardians(g,createGroundEnemies);
  g.essenceTrialRun={player:g.player,states:Array.from({length:3},()=>({solved:false}))};
  g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);
  const next=move(g,{target:TRIAL_HUB});g.player.trialSafe=null;if(g.renderer){g.renderer.yaw=0;g.renderer.pitch=-.13;}g.notify(next.name);

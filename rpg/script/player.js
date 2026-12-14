@@ -1,7 +1,7 @@
 import {roomWaterHeight} from "./room-terrain.js";
 import {swimmingUnlocked} from "./player-motion.js";
 import {recoverySearch,recoveryTick,RECOVERY_COOLDOWN} from "./terrain-recovery.js";
-import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall,AIR_JUMP_TILES} from "./player-motion.js";
+import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall,AIR_JUMP_TILES,advanceEssenceParkour} from "./player-motion.js";
 import {groundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {stairGrade} from "./building-access-3d.js";
 import {slopeMotion,uphillAllowed} from "./slope-physics.js";
@@ -15,6 +15,7 @@ export function createPlayer(world) {
   const player={...centerOf(world,world.spawn), elevation:0, radius:11, speed:170, facing:"down", moving:false, walkTime:0, stats:createStats(), combatStyle:"attack", skills:createSkills(world.skillSettings)};player.stats.health=player.stats.maxHealth=player.skills.health.level;return player;
 }
 export function movePlayer(player,world,keys,dt) {
+  if(world.parkourSupports&&(player.parkourFallDepth??0)>.15)keys=new Set();
   const has=(a,b)=>keys.has(a)||keys.has(b);
   let dx=Number(has("d","arrowright"))-Number(has("a","arrowleft"));
   let dy=Number(has("s","arrowdown"))-Number(has("w","arrowup"));
@@ -30,7 +31,7 @@ export function movePlayer(player,world,keys,dt) {
   const stairGradient=stair!==null&&stair>.58?{dx:0,dz:-.58,grade:.58}:gradient;
   const motion=outdoor&&!player.jumpActive?slopeMotion(stairGradient,dx,dy):{dx,dy,sliding:false};player.sliding=motion.sliding;
   const sprint=!inPool&&!route&&keys.has("sprint")&&length>0&&!motion.sliding&&!player.mount&&!player.jumpActive&&player.stats.stamina>0;
-  const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(touch&&!route?Math.min(1,Math.hypot(touch.x,touch.y))*touch.speed:1)*(player.specialStatus?.slow ? .55 : 1)*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,inPool?.55:movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
+  const distance=(sprint||world.essenceTrialHub&&player.jumpActive&&player.trialSprintLaunch?SPRINT_MULTIPLIER:1)*player.speed*(touch&&!route?Math.min(1,Math.hypot(touch.x,touch.y))*touch.speed:1)*(player.specialStatus?.slow ? .55 : 1)*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,inPool?.55:movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
   const inputX=dx,inputY=dy,stairSpeed=stair!==null?Math.min(distance,.14*t/Math.max(.58,stair)):motion.sliding?Math.min(distance,.12*t):distance,travel=route?Math.min(stairSpeed,length/Math.max(1,Math.hypot(motion.dx,motion.dy))):stairSpeed;dx=motion.dx*travel;dy=motion.dy*travel;
   const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius,{terrainSlopes:outdoor});
   const waterAt=(x,y)=>[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));
@@ -48,7 +49,7 @@ export function movePlayer(player,world,keys,dt) {
    // Walking down continuous terrain follows the ground; only an abrupt
    // drop starts gravity. Avoid repeated fall/land cycles on a smooth slide.
    if(drop>.23&&drop>expected+.18)beginFall(player,world,oldGround);
-  }player.elevation=height(player.x,player.y);if(player.moving){player.sprinting=sprint;if(sprint)spendSprint(player,Math.min(dt,.05));player.walkTime+=dt*(sprint?1.55:1);}if(player.jumpActive){if(!waterAt(player.x,player.y)&&canOccupy(world,player.x,player.y,player.radius,{terrainSlopes:outdoor}))player.jumpSafe={x:player.x,y:player.y};const groundY=ground(player.x/t,player.y/t),water=waterAt(player.x,player.y),sample=water?world.waterModel?.sample(player.x/t,player.y/t):null,surface=water?world.waterSurfaceRaw?.(player.x/t-.5,player.y/t-.5):null,waterY=roomWaterHeight(world,player.x/t,player.y/t)??(sample?.edge>=0?sample.height:Number.isFinite(surface)?surface*.44:null),landing=Number.isFinite(waterY)?Math.max(groundY,waterY):groundY;if(advanceJump(player,Math.min(dt,.05),landing)){landJump(player,water&&!(canSwim&&roomWaterHeight(world,player.x/t,player.y/t)!==null));player.elevation=height(player.x,player.y);}}const swimSurface=canSwim&&!player.jumpActive?roomWaterHeight(world,player.x/t,player.y/t):null;player.swimY=swimSurface===null?null:Math.max(swimSurface-.42,(player.swimY??swimSurface-.42)-Math.min(dt,.05)*4);player.motionX=player.x;player.motionY=player.y;
+  }player.elevation=height(player.x,player.y);if(player.moving){player.sprinting=sprint;if(sprint)spendSprint(player,Math.min(dt,.05));player.walkTime+=dt*(sprint?1.55:1);}if(world.parkourSupports)advanceEssenceParkour(player,world,Math.min(dt,.05),ground(player.x/t,player.y/t));else if(player.jumpActive){if(!waterAt(player.x,player.y)&&canOccupy(world,player.x,player.y,player.radius,{terrainSlopes:outdoor}))player.jumpSafe={x:player.x,y:player.y};const groundY=ground(player.x/t,player.y/t),water=waterAt(player.x,player.y),sample=water?world.waterModel?.sample(player.x/t,player.y/t):null,surface=water?world.waterSurfaceRaw?.(player.x/t-.5,player.y/t-.5):null,waterY=roomWaterHeight(world,player.x/t,player.y/t)??(sample?.edge>=0?sample.height:Number.isFinite(surface)?surface*.44:null),landing=Number.isFinite(waterY)?Math.max(groundY,waterY):groundY;if(advanceJump(player,Math.min(dt,.05),landing)){landJump(player,water&&!(canSwim&&roomWaterHeight(world,player.x/t,player.y/t)!==null));player.elevation=height(player.x,player.y);}}const swimSurface=canSwim&&!player.jumpActive?roomWaterHeight(world,player.x/t,player.y/t):null;player.swimY=swimSurface===null?null:Math.max(swimSurface-.42,(player.swimY??swimSurface-.42)-Math.min(dt,.05)*4);player.motionX=player.x;player.motionY=player.y;
   const invalid=!areaAccess(world,player,player.x,player.y,player.radius)||!canOccupy(world,player.x,player.y,player.radius,{terrainSlopes:outdoor});
   if(outdoor&&player.sliding)player.terrainHazard=true;
   if(player.moving&&!player.jumpActive&&!player.sliding&&!invalid&&slopeAt(ground,player.x/t,player.y/t).grade<.55&&!route)player.terrainHazard=false;

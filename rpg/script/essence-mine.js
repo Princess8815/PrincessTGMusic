@@ -15,7 +15,7 @@ export function essenceTimeLabel(run,now=Date.now()){
 }
 export function addEssenceMine(world,returnPoint){
  const width=ESSENCE_WIDTH,height=ESSENCE_HEIGHT,tiles=Array.from({length:height},(_,z)=>Array.from({length:width},(_,u)=>z===0||z===height-1||u===0||u===width-1?"#":".").join(""));
- const d={id:ESSENCE_MINE,name:NAME,dungeon:true,essenceMine:true,elevation:-1,width,height,tileSize:world.tileSize,items:world.items,tiles,spawn:ESSENCE_SPAWN,objects:[],portals:[{...ESSENCE_EXIT,target:"outside",label:"Leave safely · Keep dungeon loot"}],regions:[{name:NAME,startY:0,endY:height}],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},buildings:[],furniture:[],enemySpawns:[],enemies:[]};
+ const d={id:ESSENCE_MINE,name:NAME,dungeon:true,essenceMine:true,parkourSupports:essenceSupported,elevation:-1,width,height,tileSize:world.tileSize,items:world.items,tiles,spawn:ESSENCE_SPAWN,objects:[],portals:[{...ESSENCE_EXIT,target:"outside",label:"Leave safely · Keep dungeon loot"}],regions:[{name:NAME,startY:0,endY:height}],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},buildings:[],furniture:[],enemySpawns:[],enemies:[]};
  world.interiors[ESSENCE_MINE]=d;
  world.returnPoints[ESSENCE_MINE]={x:returnPoint.x,y:returnPoint.y+1};
  return d;
@@ -73,15 +73,18 @@ function activeRun(game,now){
 export function updateEssenceMine(game,now=Date.now()){
  if(!game.scene?.essenceMine||game.dying)return false;
  const r=activeRun(game,now);
- if(!r)return leaveEssenceMine(game,game.essenceRun?"time":"fall");
+ if(!r){if((game.player.parkourFallDepth??0)>0)return false;return leaveEssenceMine(game,game.essenceRun?"time":"fall");}
  game.scene.essenceRock=essenceRockAt(now-r.startsAt);
  const bonus=essenceBonusAt(now-r.startsAt);game.scene.essenceBonus=bonus?.id!==r.claimedNode?bonus:null;
  game.scene.essenceOpenedChests=[...r.opened];
  return false;
 }
 export function checkEssenceLanding(game){
- const scene=game.scene,p=game.player,t=scene.tileSize;
- return scene.essenceMine&&!game.dying&&!p.jumpActive&&!p.testFlight&&!essenceSupported(p.x/t,p.y/t)&&leaveEssenceMine(game,"fall");
+ const scene=game.scene,p=game.player;
+ if(!scene.essenceMine||game.dying||p.testFlight||p.devFlying||!p.parkourFallDone)return false;
+ p.stats.health=0;
+ game.defeated();
+ return true;
 }
 export function essenceTarget(game,now=Date.now()){
  const scene=game.scene,p=game.player,t=scene.tileSize,r=activeRun(game,now);

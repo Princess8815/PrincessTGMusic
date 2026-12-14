@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {ESSENCE_MINE,ESSENCE_ORE,ESSENCE_ITEM,ESSENCE_ROD,ESSENCE_RUN_MS,ROD_CHANCE,addEssenceMine,enterEssenceMine,leaveEssenceMine,updateEssenceMine,essenceTimeLabel,checkEssenceLanding,essenceRockAt,essenceBonusAt,essenceSupported,interactEssenceMine,strikePermanentRuneOre} from "../rpg/script/essence-mine.js";
 import {dungeonSavePosition} from "../rpg/script/dungeon-exit.js";
-import {requestJump} from "../rpg/script/player-motion.js";
+import {requestJump,ESSENCE_FALL_DEPTH} from "../rpg/script/player-motion.js";
 import {movePlayer,createPlayer} from "../rpg/script/player.js";
 import {walkHeight} from "../rpg/script/landscape-3d.js";
 import {drawEssenceCavern,drawRuneOreBoulder} from "../rpg/script/essence-mine-3d.js";
@@ -15,7 +15,7 @@ import {assetCatalogue,prepareWorldAssets} from "../rpg/script/world-assets.js";
 const CAPACITY=28,NOW=1000000;
 function fixture(){
  const counts={},world={id:"outside",name:"Outside",tileSize:48,interiors:{},portals:[],returnPoints:{},items:{[ESSENCE_ITEM]:{},[ESSENCE_ROD]:{}}};const mine=addEssenceMine(world,{x:4,y:6});
- const p={x:216,y:312,mapId:"outside",facing:"up",stats:{stamina:17,health:12},paidMembership:true,equipment:{item:()=>({toolType:"pickaxe",strength:1}),get:()=>({id:"bronze_pickaxe"})}};
+ const p={x:216,y:312,mapId:"outside",facing:"up",speed:170,radius:11,stats:{stamina:17,health:12},paidMembership:true,equipment:{item:()=>({toolType:"pickaxe",strength:1}),get:()=>({id:"bronze_pickaxe"})}};
  const g={world,player:p,get scene(){return world.interiors[p.mapId]??world;},notify(s){this.note=s;},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},inventory:{capacityFor:()=>CAPACITY-Object.values(counts).reduce((s,n)=>s+n,0),add(id,n){if(this.capacityFor()<n)return false;counts[id]=(counts[id]??0)+n;return true;}}};
  assert.equal(enterEssenceMine(g,NOW),true);
  return {mine,g,p,counts,at(x,z){p.x=x*mine.tileSize;p.y=z*mine.tileSize;}};
@@ -39,8 +39,14 @@ test("fatal falls forfeit the bag; timer and exit secure it without changing own
  assert.deepEqual(g.dungeonLoot,[{id:ESSENCE_ITEM,quantity:1}]);
  const safe=dungeonSavePosition(g.world,p);assert.deepEqual(safe,{x:216,y:360,mapId:"outside",facing:"down"});
  assert.equal(essenceTimeLabel(g.essenceRun,NOW),"1:00");assert.equal(essenceTimeLabel(g.essenceRun,NOW+1201),"0:59");
- at(8.5,21.5);p.jumpActive=true;assert.equal(checkEssenceLanding(g),false);
- p.jumpActive=false;assert.equal(checkEssenceLanding(g),true);assert.equal(p.mapId,"outside");
+ let defeats=0,depth=0;g.defeated=()=>{defeats++;assert.equal(p.stats.health,0);leaveEssenceMine(g,"fall");p.stats.health=before.health;};
+ at(8.5,21.5);
+ movePlayer(p,g.scene,new Set(),1/60);
+ assert.equal(checkEssenceLanding(g),false);
+ assert.equal(updateEssenceMine(g,NOW+ESSENCE_RUN_MS+1),false,"a timer ending during a fall cannot bank loot");
+ for(let i=0;i<90&&!defeats;i++){movePlayer(p,g.scene,new Set(),1/60);depth=Math.max(depth,p.parkourFallDepth);checkEssenceLanding(g);}
+ assert.equal(defeats,1);assert.ok(depth>=ESSENCE_FALL_DEPTH);
+ assert.equal(p.mapId,"outside");
  assert.deepEqual(g.dungeonLoot,[]);assert.deepEqual(p.stats,before);assert.equal(counts[ESSENCE_ITEM],2);
  assert.ok(enterEssenceMine(g,NOW+2000));
  at(8.5,23.85);interactEssenceMine(g,NOW+2001);
