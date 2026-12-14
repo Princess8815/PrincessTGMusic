@@ -1,12 +1,14 @@
+import {chooseHousePromo,renderHousePromo} from "../../script/house-promo.js";
 import {LIVE_RPG_ADS,RPG_AD_ORIGIN,RPG_AD_PLACEMENTS,rpgAdMode,rpgAdPlacement} from "./rpg-ads-core.mjs";
 import {AD_CLIENT,AD_SLOT,hasVisibleDialog,renderedElement} from "../../script/banner-ads-core.mjs";
 
+const publicSite=location.origin===RPG_AD_ORIGIN||location.origin==="https://princesstgcreations.pages.dev";
 const preview=new URLSearchParams(location.search).get("rpg-ad-preview")==="1";
 const slots=[...document.querySelectorAll("[data-rpg-ad]")];
 const standalone=document.documentElement.dataset.rpgStandalone!=null||
  document.querySelector("[data-rpg-console],#console-title,#rpg-console-title")!==null||
  !/^\/rpg(?:\/|\/index(?:\.html)?)?$/i.test(location.pathname);
-if(slots.length&&!standalone&&window.top===window&&(preview||LIVE_RPG_ADS&&location.origin===RPG_AD_ORIGIN)){
+if(slots.length&&!standalone&&window.top===window&&(preview||publicSite||LIVE_RPG_ADS&&location.origin===RPG_AD_ORIGIN)){
  void start().catch(()=>{}); // Ad settings must not hold up the game.
 }
 
@@ -17,7 +19,7 @@ async function start(){
  const dialogSelector='dialog[open], [role="dialog"][aria-modal="true"]';
  const home=document.querySelector("main.home"),game=document.getElementById("game-screen");
  const layout=matchMedia("(min-width: 1180px) and (min-height: 830px)");
- const units=new Map();
+ const units=new Map(),houseCampaigns=new Map();
  let state=null,settings=null,scriptRequested=false,mode=null,placement=null;
  // Never enqueue until the slot is actually in view. No automatic refreshes.
  const observer=new IntersectionObserver(entries=>{
@@ -45,7 +47,17 @@ async function start(){
   for(const s of slots){
    const next=mode&&s.dataset.rpgAd===placement&&s.dataset.rpgAdUnavailable==null;
    s.hidden=!next;
-   if(next)s.dataset.rpgAdMode=mode;
+   if(next){
+    s.dataset.rpgAdMode=mode;
+    const slot=s.dataset.rpgAd;
+    if(mode==="house"&&!houseCampaigns.has(s)){
+     const label=s.querySelector(".rpg-ad-label");
+     label.textContent="From PrincessTG Creations";s.setAttribute("aria-label","From PrincessTG Creations");
+     const frame=s.querySelector(".rpg-ad-frame");
+     renderHousePromo(frame,chooseHousePromo(location.pathname,slot==="title"?0:1),{format:slot==="title"?"compact":"tile"});
+     houseCampaigns.set(s,true);
+    }
+   }
   }
  }
  const changes=new MutationObserver(render);
