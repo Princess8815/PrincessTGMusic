@@ -1,3 +1,4 @@
+import {runeClipId} from "./rune-dialogue-v3.js";
 import {characterVoice} from "./character.js";
 import {attachQuestVoice} from "./quest-voice.js";
 
@@ -163,6 +164,14 @@ const readSingle=(body)=>{
  return quotes.length?quotes.join(" "):body;
 };
 export function conversationTurns(game,info){
+ if(info.turns){
+  const voice=characterVoice(game);
+  return info.turns.map(([actor,text],index)=>actor==="action"?{speaker:"",text,kind:"action",clip:null,fallback:null}:{
+   speaker:speakers[actor],text,kind:actor==="player"?"player":"npc",
+   clip:runeClipId(info.script,index,actor,voice),fallback:actor==="player"?voice:speakers[actor]
+  });
+ }
+
  if(info.silent)return [{speaker:"",kind:"action",text:info.body??"",clip:null}];
  const key=sceneKey(info), scene=Object.hasOwn(scenes,key)?scenes[key]:null;
  if(scene){
@@ -179,7 +188,7 @@ export function conversationTurns(game,info){
   return turns;
  }
  const body=info.body??"";
- if(info.inspect||!info.voice){
+ if(info.inspect||!info.voice&&!info.npc){
   const actor=characterVoice(game);
   const clip=typeof info.voice==="string"?info.voice+"-"+actor:null;
   return [{speaker:"You",text:body,clip,kind:"player",fallback:actor}];
@@ -196,28 +205,57 @@ export function openQuestConversation(game,info,{id,onFinish,onReplay}={}){
  line.setAttribute("aria-live","polite");line.setAttribute("aria-atomic","true");line.append(speaker,caption);d.append(title,line,hint);
  const actions=document.createElement("div");actions.className="quest-conversation-actions";
  const button=(text,primary=false)=>{const b=document.createElement("button");b.type="button";b.className="menu-button"+(primary?" primary":"");b.textContent=text;actions.append(b);return b;};
- const next=button("Continue",true),cancel=info.action?button("Not now"):null,replay=onReplay?button("Replay ending"):null;
+ const explicit=Array.isArray(info.choices)?info.choices:null;
+ const automatic=info.automatic||info.button==="Continue";
+ const legacy=!explicit&&info.action&&!automatic;
+ const choices=explicit??(legacy?[{label:info.button??"Continue",action:info.action,finish:true},{label:info.cancelLabel??"Not now"}]:onReplay?[{label:"Close conversation",finish:true}]:[]);
+ const options=choices.filter(choice=>typeof choice.label==="string").map((choice,i)=>({choice,button:button(choice.label,i===0)}));
+ const replay=onReplay?button("Replay ending"):null;
  d.append(actions);
  const voice=attachQuestVoice(game,d),turns=conversationTurns(game,info);
- let current=0;
+ if(!turns.length)turns.push({text:"",kind:"action"});
+ const cue=document.createElement("p");cue.className="quest-conversation-input";d.append(cue);
+ let current=0,finished=false;
  const close=()=>{voice.stop();if(d.open)d.close();d.remove();};
- const show=()=>{
-  const turn=turns[current],last=current===turns.length-1;
-  line.dataset.speaker=turn.kind;speaker.hidden=!turn.speaker;speaker.textContent=turn.speaker;
-  line.hidden=!turn.text;caption.textContent=turn.text;caption.setAttribute("aria-label",turn.speaker?turn.speaker+": "+turn.text:turn.text);
-  next.textContent=last?info.button??(info.complete?"Finish conversation":"Continue"):"Next line";
-  hint.hidden=!last||!info.hint;hint.textContent=last?info.hint??"":"";
-  if(cancel)cancel.hidden=!last;
-  if(replay)replay.hidden=!last;
-  voice.play(turn.clip,{text:turn.text,actor:turn.fallback});
+ const commit=(action,finish=false)=>{
+  if(finished)return;finished=true;close();action?.();if(finish)onFinish?.();
  };
- next.onclick=()=>{if(current<turns.length-1){current++;show();return;}close();if(info.action)info.action();onFinish?.();};
- if(cancel)cancel.onclick=close;
- if(replay)replay.onclick=()=>{close();onReplay();};
- // An explicit Back can skip finished-quest chatter without losing its
- // celebration. External closings such as sign-out must not open new dialogs.
- d.addEventListener("cancel",e=>{if(info.complete){e.preventDefault();close();onFinish?.();}});
+ const show=()=>{
+  const turn=turns[current],last=current===turns.length-1,selecting=last&&(options.length>0||!!replay);
+  line.dataset.speaker=turn.kind;speaker.hidden=!turn.speaker;speaker.textContent=turn.speaker??"";
+  const text=turn.text??"";caption.textContent=text;caption.setAttribute("aria-label",turn.speaker?turn.speaker+": "+text:text);
+  line.hidden=!text;line.dataset.advances=selecting?"false":"true";
+  hint.hidden=!last||!info.hint;hint.textContent=last?info.hint??"":"";
+  actions.hidden=!selecting;for(const {button:b} of options)b.hidden=!selecting;
+  if(replay)replay.hidden=!last;
+  d.dataset.questTurns=selecting?"choices":"dialogue";
+  cue.textContent=selecting?"A / Enter: Select   ·   B / Esc: Back":"A / Enter   ·   B / Esc: Back";
+  if(selecting)(options[0]?.button??replay)?.focus();
+  else{d.tabIndex=-1;d.focus({preventScroll:true});}
+  voice.play(turn.kind==="action"?null:turn.clip,turn.kind==="action"?null:{text,actor:turn.fallback});
+ };
+ const forward=()=>{
+  if(current<turns.length-1){current++;show();return;}
+  if(d.dataset.questTurns==="choices")return;
+  commit(info.onContinue??(automatic?info.action:null),true);
+ };
+ const back=()=>{
+  if(current>0){current--;show();return;}
+  // Back at the first line only exits. It never applies a selected choice.
+  if(info.complete&&!explicit)commit(null,true);
+  else commit(null,false);
+ };
+ for(const {choice,button:b} of options)b.onclick=()=>commit(choice.action,choice.finish===true);
+ if(replay)replay.onclick=()=>commit(onReplay);
+ line.onclick=forward;
+ d.questTurnInput={forward,back};
+ d.addEventListener("keydown",e=>{
+  if(e.repeat||d.dataset.questTurns==="choices"||e.target?.matches?.("button,input,select,textarea"))return;
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();forward();}
+  else if(e.key==="Backspace"||e.key==="ArrowLeft"){e.preventDefault();back();}
+ });
+ d.addEventListener("cancel",e=>{e.preventDefault();back();});
  d.addEventListener("close",()=>{d.remove();game.clearKeys();if(!document.querySelector("dialog[open]"))game.canvas?.focus();},{once:true});
- document.body.append(d);d.showModal();show();next.focus();game.audio?.playEffect("interact");
+ document.body.append(d);d.showModal();show();game.audio?.playEffect("interact");
  return true;
 }

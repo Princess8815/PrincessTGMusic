@@ -9,16 +9,14 @@ const prismKeys=new Set(["amber","jade","violet"]);
 export function drawEssenceRelic(add,o,x,y,z){
  const piece=(type,color,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(type,color,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
  if(o.relicForm==="tablet"){
-  piece("box",shade,0,.058,0,.61,.12,.43);
-  piece("box",stone,-.074,.275,0,.29,.38,.145,.08,-.12,-.20);
-  piece("rock-2",stone,.073,.269,.019,.27,.32,.18,.25,.40,-.24);
-  piece("rock-3",edge,-.14,.416,.035,.26,.11,.18,.9,.25);
-  piece("rock-3",edge,.047,.378,.026,.17,.12,.16,.3,.76);
-  for(const [dx,dy,angle] of [[-.15,.34,-.31],[-.11,.30,-.28],[-.077,.26,-.26],[-.041,.22,-.24]]){
-   piece("box",0x96aba9,dx,dy,.094,.115,.012,.015,0,angle,-.13);
+  piece("box",shade,0,.058,0,.67,.12,.50);
+  piece("box",stone,0,.335,0,.52,.49,.16,0,0,-.12);
+  piece("box",edge,0,.569,.026,.54,.055,.17,0,0,-.12);
+  piece("box",edge,0,.107,-.022,.55,.055,.17,0,0,-.12);
+  for(const [i,dy] of [.42,.365,.31,.255].entries()){
+   piece("box",0x94aaa8,(i%2?.016:-.023),dy,.092-(.42-dy)*.12,.34-(i%3)*.031,.013,.016,0,0,-.12);
   }
-  piece("rock-2",edge,.257,.079,.175,.23,.15,.16,.83,.51);
-  piece("rock-3",stone,.319,.044,.098,.11,.08,.09,.45);
+  piece("circle",0x93b7af,0,.476,.10,.092,.092,1);
   return;
  }
  const glow=hues[o.trialKey]??(o.ruinSite?(o.focusAwake?0xaff4f5:0x80719a):0xb5dddc);
@@ -31,7 +29,8 @@ export function drawEssenceRelic(add,o,x,y,z){
    const a=i*2*Math.PI/3;
    piece("rock-2",edge,.17*Math.cos(a),.48,.17*Math.sin(a),.08,.26,.08,a,.26);
   }
-  piece("rock-3",glow,0,.59,0,.15,.33,.15,.64,.10);
+  if(o.focusAwake||!o.ruinSite)piece("rock-3",glow,0,.59,0,.15,.33,.15,.64,.10);
+  else {piece("cylinder",0x242d35,0,.392,0,.13,.019,.13);piece("rock-2",edge,.115,.423,.045,.15,.075,.095,.4,.24);}
   if(o.focusAwake)piece("glow-ball",0xa0faff,0,.87,0,.14,.14,.14);
  }else if(prismKeys.has(o.trialKey)){
   piece("rock-2",glow,0,.56,0,.19,.36,.21,.38,.29);

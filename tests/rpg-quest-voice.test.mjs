@@ -6,6 +6,7 @@ import {attachQuestVoice, availableQuestTracks, bindQuestVoiceToggle} from "../r
 import {questVoiceClips} from "../rpg/script/quest-voice-clips.js";
 import {essenceQuestAction,essenceActionChoice,openEssenceQuest,TABLET,FOCUS,SORCERER} from "../rpg/script/essence-quest.js";
 import {conversationTurns,openQuestConversation} from "../rpg/script/quest-conversations.js";
+import {runeRecordingManifest} from "../rpg/script/rune-dialogue-v3.js";
 import {parkQuestAction,parkActionChoice} from "../rpg/script/theme-park-quest.js";
 
 test("Princess defaults new and existing saves; selected voices resolve bundled media",()=>{
@@ -17,20 +18,22 @@ test("Princess defaults new and existing saves; selected voices resolve bundled 
   assert.equal(characterVoice(game),id);
   assert.ok(statSync(new URL(playerVoiceSample(id))).size>1000);
   const tablet=essenceQuestAction({...game,inventory:{count:()=>0}},TABLET);
-  assert.equal(tablet.voice,"rune-tablet-observe");
-  assert.match(tablet.body,/^Four lines curve toward a notch/);
+  assert.equal(tablet.script,"tablet");
+  assert.equal(tablet.choices[0].label,"Start The Missing Rune");
   const reading=conversationTurns(game,tablet)[0];
   assert.equal(reading.speaker,"You");
-  assert.equal(reading.clip,"rune-tablet-observe-"+id);
-  assert.ok(questVoiceClips.has(reading.clip));
+  assert.equal(reading.clip,"rewrite-rune-tablet-1-"+id);
   assert.equal(reading.fallback,id);
-  assert.equal(reading.text,tablet.body);
-  const vey=essenceQuestAction({...game,featureState:{...game.featureState,essenceQuest:{version:2,stage:1}},inventory:{count:()=>0}},SORCERER);
+  assert.match(reading.text,/Around the maze the ball will fall/);
+  const vey=essenceQuestAction({...game,featureState:{...game.featureState,essenceQuest:{version:3,stage:1}},inventory:{count:k=>Number(k==="quest_broken_focus_spindle")}},SORCERER);
   const turns=conversationTurns(game,vey);
-  assert.deepEqual(turns.map(t=>t.speaker),["Vey","You","Vey"]);
-  assert.equal(turns[1].clip,"talk-rune-vey-tablet-2-"+id);
-  assert.ok(questVoiceClips.has(turns[1].clip));
-  assert.match(turns[1].text,/A broken tablet/);
+  assert.deepEqual(turns.map(t=>t.speaker),["You","","Vey"]);
+  assert.equal(turns[0].clip,"rewrite-rune-find-1-"+id);
+  assert.equal(turns[1].clip,null);
+  assert.equal(turns[1].fallback,null);
+  assert.match(turns[0].text,/found this in the ruins/);
+  assert.ok(runeRecordingManifest().some(x=>x.id===reading.clip&&x.text===reading.text));
+
  }
 });
 test("the quest audio catalog matches every bundled track",()=>{
@@ -38,6 +41,7 @@ test("the quest audio catalog matches every bundled track",()=>{
  const mp3s=readdirSync(dir).filter(f=>f.endsWith(".mp3")).map(f=>f.slice(0,-4)).sort();
  assert.deepEqual([...questVoiceClips].sort(),mp3s);
  assert.deepEqual(availableQuestTracks(["park-ending-3a","../private-key","park-ending-3b"]),["park-ending-3a","park-ending-3b"]);
+ const live=runeRecordingManifest();assert.equal(live.length,63);for(const {id} of live)assert.ok(questVoiceClips.has(id),id);
  const q=parkQuestAction({featureState:{},player:{}},"keeper-iris");
  assert.ok(questVoiceClips.has(q.voice));
  const opening=conversationTurns({},q);
@@ -94,35 +98,41 @@ test("conversation captions advance by speaker and replay does not advance the s
   openQuestConversation({clearKeys(){},featureState:{characterVoice:"neutral"}},{heading:"Vey",voice:"rune-vey-tablet",body:"unused",complete:true},{id:"test-convo",onFinish:()=>{finished++;}});
   const [,line,,actions,voice]=opened.children;
   assert.equal(line.children[0].textContent,"Vey");
-  const next=actions.children[0];
+  assert.equal(actions.hidden,true);
+  assert.equal(actions.children.length,0);
+  const next=opened.questTurnInput.forward;
   const y=new Event("keydown",{cancelable:true});Object.defineProperty(y,"key",{value:"Y"});opened.dispatchEvent(y);
   assert.deepEqual(audioPaths,["talk-rune-vey-tablet-1.mp3","talk-rune-vey-tablet-1.mp3"]);
   voice.children[0].onclick();
   assert.equal(line.children[0].textContent,"Vey");
-  next.onclick();assert.equal(line.children[0].textContent,"You");
+  next();assert.equal(line.children[0].textContent,"You");
   assert.equal(audioPaths.at(-1),"talk-rune-vey-tablet-2-neutral.mp3");
-  next.onclick();assert.equal(line.children[0].textContent,"Vey");assert.equal(finished,0);
-  next.onclick();assert.equal(finished,1);
+  opened.questTurnInput.back();assert.equal(line.children[0].textContent,"Vey");assert.equal(finished,0);
+  next();next();assert.equal(line.children[0].textContent,"Vey");assert.equal(finished,0);
+  next();assert.equal(finished,1);
   const game={clearKeys(){},featureState:{characterVoice:"neutral"},inventory:{count:()=>0}};
   const before=audioPaths.length;
   assert.equal(openEssenceQuest(game,TABLET),true);
-  const action=opened.children[3].children[0];
-  assert.equal(action.textContent,"Brush away the dirt");
-  assert.equal(opened.children[1].hidden,true);
-  assert.equal(opened.children[4].hidden,true);
-  assert.equal(audioPaths.length,before);
+  const [_,tablet,__,choices]=opened.children;
+  const action=choices.children[0];
+  assert.equal(action.textContent,"Start The Missing Rune");
+  assert.equal(choices.hidden,false);
+  assert.match(tablet.children[1].textContent,/Around the maze the ball will fall/);
+  opened.questTurnInput.forward();
   assert.equal(game.featureState.essenceQuest,undefined);
   action.onclick();
   assert.equal(game.featureState.essenceQuest.stage,1);
-  assert.equal(audioPaths.at(-1),"rune-tablet-observe-neutral.mp3");
-  assert.match(opened.children[1].children[1].textContent,/^Four lines/);
+  assert.match(opened.children[1].children[1].textContent,/Maybe I should look around/);
+  assert.ok(audioPaths.length>=before);
+
  }finally{for(const [k,v] of Object.entries(prior))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
 
 
 test("quest NPCs offer relevant follow-ups instead of replaying opening scenes",()=>{
- const g={featureState:{essenceQuest:{version:2,stage:1}},inventory:{count:()=>0}};
- assert.equal(conversationTurns(g,essenceQuestAction(g,SORCERER)).length,3);
+ const g={featureState:{essenceQuest:{version:3,stage:1}},inventory:{count:k=>Number(k==="quest_broken_focus_spindle")}};
+ const opening=essenceQuestAction(g,SORCERER);
+ assert.equal(conversationTurns(g,opening).length,3);opening.onContinue();
  for(let n=0;n<2;n++){
   const [line]=conversationTurns(g,essenceQuestAction(g,SORCERER));
   assert.match(line.text,/^Did you check the library/);

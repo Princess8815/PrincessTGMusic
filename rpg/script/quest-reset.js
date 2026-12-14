@@ -9,7 +9,7 @@ const rules={
  [ESSENCE_QUEST]:{
   stage:essenceQuestStage,
   detail:"Story progress, temporary quest items and unlocks reset. Keep your locator, runes, essence and XP.",
-  patch:g=>[[g,"featureState",{...g.featureState,essenceQuest:{version:2,stage:0,...(g.featureState?.essenceQuest?.spindleXp?{spindleXp:true}:{})}}],[g,"essenceTrialRun",null],
+  patch:g=>[[g,"featureState",{...g.featureState,essenceQuest:{version:3,stage:0,...(g.featureState?.essenceQuest?.spindleXp?{spindleXp:true}:{})}}],[g,"essenceTrialRun",null],
    ...(g.inventory?.slots?.some(slot=>slot&&Object.hasOwn(RUNE_QUEST_ITEMS,slot.id))?[[g.inventory,"slots",g.inventory.slots.map(slot=>slot&&Object.hasOwn(RUNE_QUEST_ITEMS,slot.id)?null:slot)]]:[]),
    ...(g.player.arcaneLocator==="air"?[[g.player,"arcaneLocator",null]]:[])]
  },
@@ -62,7 +62,7 @@ export async function resetQuest(game,id){
   const saved=game.saves?.flush?await game.saves.flush():await game.saves?.save?.();
   if(saved===false)throw Error("quest reset save failed");
   if(id===ESSENCE_QUEST){syncRuneFocus(game);game.inventory?.render?.();}
-  return {ok:true,message:id===ESSENCE_QUEST?"Quest reset. Revisit the broken tablet to start again.":"Quest reset. Talk to the quest giver to start again."};
+  return {ok:true,message:id===ESSENCE_QUEST?"Quest reset. Revisit the wind-carved tablet to start again.":"Quest reset. Talk to the quest giver to start again."};
  }catch{
   for(const [object,key,value,existed] of before){if(existed)object[key]=value;else delete object[key];}
   return {ok:false,message:"The reset couldn’t be saved. Your quest progress was restored."};

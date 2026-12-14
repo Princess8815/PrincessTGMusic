@@ -6,7 +6,7 @@ import {ESSENCE_WIDTH,ESSENCE_HEIGHT,ESSENCE_SPAWN,ESSENCE_EXIT,ESSENCE_CHESTS,e
 export {ESSENCE_PLATFORMS,ESSENCE_CHEST,essenceSupported,essenceRockAt,essenceBonusAt} from "./essence-mine-layout.js";
 
 export const ESSENCE_MINE="essence-mine",ESSENCE_ORE="rune_ore",ESSENCE_ITEM="rune_essence",ESSENCE_ROD="rod_of_runecrafting";
-export const ESSENCE_RUN_MS=300000,ROD_CHANCE=5000,STRIKE_MS=650;
+export const ESSENCE_RUN_MS=60000,ROD_CHANCE=5000,STRIKE_MS=650;
 const NAME="Rune Essence Dungeon";
 
 export function essenceTimeLabel(run,now=Date.now()){
@@ -34,7 +34,7 @@ export function enterEssenceMine(game,now=Date.now()){
  game.dungeonLoot=[];game.dungeonRunRewards=[];game.dungeonCleared=false;
  updateEssenceMine(game,now);
  game.location.textContent=d.name;
- game.notify("Five minutes! Mine the traveling rock. Dungeon loot is lost if you fall, but you keep it on a safe exit or when time expires.");
+ game.notify("One minute! Mine the traveling rock. Dungeon loot is lost if you fall, but you keep it on a safe exit or when time expires.");
  return true;
 }
 export function clearEssenceRun(game){

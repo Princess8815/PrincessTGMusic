@@ -20,7 +20,7 @@ const galeWalls=[
  [24.05,21.00,.36,.44,4],[25.97,21.00,.38,.47,3]
 ].map(([x,y,w,d,courses])=>({x:x+GALE_X,y:y+GALE_Z,w,d,courses}));
 export const RUNE_RELICS=[
- {id:"vey-wind-tablet",relicForm:"tablet",name:"Broken wind-carved tablet",text:"Examine the broken tablet",x:23+GALE_X,y:18+GALE_Z},
+ {id:"vey-wind-tablet",relicForm:"tablet",name:"Wind-carved tablet",text:"Read the tablet",x:23+GALE_X,y:18+GALE_Z},
  {id:"vey-portal-focus",relicForm:"focus",name:"Old teleport focus",text:"Examine the stone focus",x:26+GALE_X,y:18+GALE_Z}
 ];
 

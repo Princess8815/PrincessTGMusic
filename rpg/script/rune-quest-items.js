@@ -1,5 +1,7 @@
+export const BROKEN_SPINDLE="quest_broken_focus_spindle";
 export const RUNE_BOOK="quest_windwork_book",ENCHANTED_LOG="quest_vey_enchanted_log",FOCUS_SPINDLE="quest_focus_spindle",SPELL_SCROLL="quest_trial_scroll",BROKEN_LOCATOR="quest_broken_locator";
 export const RUNE_QUEST_ITEMS=Object.freeze({
+ [BROKEN_SPINDLE]:{name:"Broken focus spindle",icon:"🪵"},
  [RUNE_BOOK]:{name:"Windwork and Waystones",icon:"📖"},
  [ENCHANTED_LOG]:{name:"Vey’s enchanted log",icon:"🪵"},
  [FOCUS_SPINDLE]:{name:"Focus spindle",icon:"🪄"},
