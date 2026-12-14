@@ -1,7 +1,9 @@
+import {updatePrismRoom} from "./essence-prism-room-3d.js";
+import {updateIronRoom} from "./essence-iron-room-3d.js";
 import {essenceFallDepth} from "./player-motion.js";
 import {drawPracticeYard,practiceGroundWear,PRACTICE_BOARD,PRACTICE_RINGS} from "./willowfin-practice-yard.js";
 import {drawTrialWorld,buildTrialGuardian,animateTrialGuardian,trialSky,HUB_WING_ANCHORS} from "./essence-trial-world.js";
-import {TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES,trialGateOpen,trialLeverOn,TRIAL_COLOR_TARGET,SLIDE_SIZE,SLIDE_WALLS,SLIDE_START,SLIDE_GOAL} from "./essence-trial-puzzles.js";
+import {TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES,trialGateOpen,trialLeverOn} from "./essence-trial-puzzles.js";
 import {LIBRARY,drawRuneRuin,drawWillowfinLibrary,runeTrailWear} from "./missing-rune-world.js";
 import {drawSecretSkillingEntrance,drawSecretSkillingDetails} from "./secret-skilling.js";
 import {updateDistantSkyline,disposeDistantSkylines} from "./distant-skyline.js";
@@ -159,7 +161,7 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.trialSky?.geometry.dispose();this.trialSky?.material.dispose();this.trialTargetMaterial?.dispose();this.trialPrismMaterial?.dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.trialSky?.geometry.dispose();this.trialSky?.material.dispose();this.prismCrystalMaterial?.dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -389,7 +391,7 @@ export class ThreeWorld{
    if(/barrel|crate|bench|lamp|well|pillar|log-pile|mushroom|flower|bush/.test(o.type)){const key=/log/.test(o.type)?"logs":/mushroom/.test(o.type)?"mushrooms":/flower/.test(o.type)?"flowers":o.type.split("-").at(-1);const f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation});sceneryModel(rotatedAdder((...args)=>this.add(...args),f),key,x,y,z,0);}
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);if(o.opened&&o.style===2)this.add("cylinder",0x241b14,x,y+.683,z,.44,.024,.44);}
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}
-   else if(o.type==="rune-relic"){if(w.essenceTrial&&(o.trialKey?.startsWith("lever-")||o.trialKey==="target"||o.trialKey==="valves"||o.trialKey==="stones"))continue;if(o.ruinSite)drawRuneRuin((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));drawEssenceRelic((...args)=>this.add(...args),o,x,y,z);}
+   else if(o.type==="rune-relic"){if(w.essenceTrial&&(o.trialKey?.startsWith("lever-")||o.trialKey?.startsWith("valve-")||o.trialKey==="drain"))continue;if(o.ruinSite)drawRuneRuin((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));drawEssenceRelic((...args)=>this.add(...args),o,x,y,z);}
    else if(o.type==="range-deposit"){this.add("box",0x603d29,x,y+.30,z,.94,.55,.68);for(let i=0;i<5;i++)this.add("box",0x986038,x,y+.14+i*.105,z+.35,.91,.087,.035);for(let i=-2;i<=2;i++){const a=i/2*Math.PI/3;this.add("box",0x9b6639,x,y+.57+Math.cos(a)*.18,z+Math.sin(a)*.33,.96,.12,.25,0,0,-a);}for(const dx of [-.34,.34]){this.add("box",0xcfa251,x+dx,y+.32,z+.36,.095,.55,.04);this.add("box",0xcfa251,x+dx,y+.78,z,.095,.065,.65);}this.add("box",0xefd178,x,y+.48,z+.39,.18,.18,.06);this.add("box",0x382a26,x,y+.48,z+.425,.05,.08,.025);this.shopSign("Bank Deposit",x,y+1.18,z,.98,.25,true);}
    else if(o.type==="arcade-prizes"){
     const frame=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),piece=rotatedAdder((...args)=>this.add(...args),frame);
@@ -829,22 +831,7 @@ export class ThreeWorld{
    }
    rune.position.set(12.5,this.height(w,12.5,15.5),15.5);rune.visible=solved;
   }
-  if(w.essenceTrialIndex===0){
-   const g=this.entity("trial-slide-table","entrance"),d=.137,ox=-3*d;
-   const coord=n=>[ox+(n%SLIDE_SIZE)*d,ox+Math.floor(n/SLIDE_SIZE)*d];
-   if(!g.userData.stones){
-    this.piece(g,"box",0x504159,0,.42,0,.44,.84,.44);
-    this.piece(g,"box",0x82708b,0,.87,0,1.07,.15,1.07);
-    this.piece(g,"box",0x293540,0,.955,0,1.00,.024,1.00);
-    for(let n=0;n<SLIDE_SIZE**2;n++){const [x,z]=coord(n);this.piece(g,"box",0x465360,x,.968,z,.123,.006,.123);}
-    for(const n of SLIDE_WALLS){const [x,z]=coord(n);this.piece(g,"box",0x777080,x,1.012,z,.12,.084,.12);}
-    const palette=[0xffad69,0x75e4ed,0xd6adff];
-    for(const [i,n] of SLIDE_GOAL.entries()){const [x,z]=coord(n);this.piece(g,"box",palette[i],x,.975,z,.126,.011,.126,0,0,"emissive");}
-    g.userData.stones=palette.map(c=>this.piece(g,"box",c,0,1.025,0,.10,.10,.10,0,0,"gloss"));
-   }
-   (w.trialStoneCells??SLIDE_START).forEach((n,i)=>{const [x,z]=coord(n);g.userData.stones[i].position.set(x,1.025,z);});
-   g.position.set(12.5,this.height(w,12.5,15.5),15.5);
-  }
+  if(w.essenceTrialIndex===0)updateIronRoom(this,w,time);
   if(w.essenceTrialIndex===2){
    for(const [id,[x,z]] of Object.entries(TRIAL_LEVER_GATES)){
     const g=this.entity("trial-gate:"+id,"entrance");if(!g.children.length){
@@ -860,21 +847,7 @@ export class ThreeWorld{
     g.position.set(x+.5,this.height(w,x+.5,z+.5),z+(id==="a"?-.20:.50));g.userData.handle.rotation.x=on?-.55:.55;g.userData.knob.material=on?this.material(0x80dcb9,"emissive"):this.material(0xe0b891,"gloss");
    }
   }
-  if(w.essenceTrialIndex===1){
-   const rgb=TRIAL_COLOR_TARGET.reduce((n,c)=>(n<<8)|c,0),target=this.entity("trial-color-wall","entrance");
-   if(!target.children.length){this.piece(target,"box",0x342d4f,0,1.30,0,1.9,1.55,.30);this.piece(target,"box",0x9d936c,0,1.30,.17,1.65,1.28,.14);const gem=this.piece(target,"box",rgb,0,1.30,.26,1.36,.98,.06,0,0,"emissive");gem.material=this.trialTargetMaterial??=new T.MeshBasicMaterial({color:rgb,toneMapped:false});}
-   target.position.set(12.5,.02,1.07);
-   const g=this.entity("trial-color-prism","entrance");if(!g.userData.crystal){
-    this.piece(g,"cylinder",0x42324f,0,.20,0,1.1,.40,1.1);
-    this.piece(g,"cylinder",0x9d936c,0,.43,0,.92,.10,.92);
-    for(const [i,col] of [0xea5b6d,0x6de7a8,0x6499f3].entries()){this.piece(g,"cylinder",0x706480,(i-1)*.52,.09,.49,.22,.18,.22);this.piece(g,"ball",col,(i-1)*.52,.25,.49,.17,.17,.17,0,0,"emissive");}
-    g.userData.crystal=this.piece(g,"rock",0x8ba9c4,0,.83,0,.49,.77,.48,0,0,"gloss");
-    g.userData.crystal.material=this.trialPrismMaterial??=new T.MeshBasicMaterial({color:0x182036,toneMapped:false});
-   }
-   g.position.set(12.5,.04,8.5);g.userData.crystal.rotation.y=time*.65;
-   const color=w.trialColorMix??[0,0,0];
-   this.trialPrismMaterial.color.setRGB(Math.max(0.035,color[0]/255),Math.max(.035,color[1]/255),Math.max(.06,color[2]/255),T.SRGBColorSpace);
-  }
+  if(w.essenceTrialIndex===1)updatePrismRoom(this,w,time);
   for(const e of w.enemies??[]){
    const a=e.attackAnim,k=e.def.trialModel;if(!a?.trialShot||!k||time-a.start>.22||time<a.start)continue;
    const q=(time-a.start)/.22,col=k===1?0x85eee2:0xc7a0fe,r=this.entity("trial-bolt:"+e.id,"entrance");

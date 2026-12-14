@@ -4,11 +4,11 @@ import {resetJump} from "./player-motion.js";
 import {interactionScore} from "./interaction-reach.js";
 import {cancelDungeonRun} from "./dungeon-timing.js";
 import {installTrialLayout,TRIAL_HUB,trialWingId} from "./essence-trial-world.js";
-import {openBlockTrial,openColorTrial,resetBlockTrial,resetEssenceTrialPuzzles,resetTrialLevers,toggleTrialLever,allTrialLeversOn,trialLeverOn,trialLeverTile,TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES} from "./essence-trial-puzzles.js";
+import {resetTrialLevers,toggleTrialLever,allTrialLeversOn,trialLeverOn,trialLeverTile,TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES,trialGuardianAlive,trialStoneAhead,slideCells,blockTrialSolved,pushRoomStone,resetRoomStones,SLIDE_NAMES,TRIAL_VALVES,TRIAL_DRAIN,TRIAL_CHANNELS,toggleRoomValve,advanceRoomValves,resetRoomValves} from "./essence-trial-puzzles.js";
 export const RUNE_GUARDIAN="rune_guardian"; // Existing catalog identifier.
 const relic=(trialKey,text,x,y,relicForm="pedestal")=>({id:"essence-trial-"+trialKey,trialKey,text,name:text,x,y,type:"rune-relic",relicForm});
-const props=i=>i===0?[relic("stones","Sliding Stones",12,15),relic("reset","Wall Reset",2,15,"tablet")]:
- i===1?[relic("valves","Prism Valves",12,8),relic("target","Wall Light",12,1,"tablet")]:
+const props=i=>i===0?[relic("reset","Wall Reset",2,10,"tablet")]:
+ i===1?[...TRIAL_VALVES.map(([x,z],k)=>relic("valve-"+k,TRIAL_CHANNELS[k]+" valve",x,z)),relic("drain","Drain",...TRIAL_DRAIN)]:
  Object.entries(TRIAL_LEVER_SWITCHES).map(([id,[x,y]],j)=>relic("lever-"+id,["Sun Lever","Moon Lever","Star Lever","Dawn Lever"][j],x,y));
 function tile(i,x,z,fallback){
  if(i!==2)return fallback;
@@ -31,9 +31,8 @@ function move(g,portal){
  return scene;
 }
 function resetPuzzleState(g){
- resetEssenceTrialPuzzles(g);
  const hub=g.world.interiors?.[TRIAL_HUB];if(hub)hub.trialOpenSeals=0;
- for(let i=0;i<3;i++){const s=g.world.interiors?.[trialWingId(i)];if(!s)continue;resetTrialLevers(s);delete s.trialColorMix;delete s.trialStoneCells;s.trialSealOpen=false;}
+ for(let i=0;i<3;i++){const s=g.world.interiors?.[trialWingId(i)];if(!s)continue;resetTrialLevers(s);resetRoomValves(s);resetRoomStones(s);s.trialSealOpen=false;}
 }
 function resetGuardians(g,createGroundEnemies){
  resetPuzzleState(g);
@@ -68,15 +67,17 @@ export function leaveEssenceTrials(g){
  resetPuzzleState(g);g.essenceTrialRun=null;g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);
  move(g,portal);g.notify("Back with Vey. The trials reset when you leave.");return true;
 }
-const hasGuardian=g=>Boolean(g.scene.essenceTrialIndex>=0&&g.scene.enemies?.some(e=>e.hp>0));
+const hasGuardian=g=>trialGuardianAlive(g.scene);
 export function essenceTrialTarget(g){
  const scene=g.scene,p=g.player,t=scene.tileSize,r=roomState(g);
- if(!scene.essenceTrial||!r||p.jumpActive||p.climb||p.testFlight||g.combat.hostile())return null;
+ if(!scene.essenceTrial||!r||p.jumpActive||p.climb||p.testFlight||hasGuardian(g)||g.combat.hostile())return null;
+ const stone=trialStoneAhead(scene,p);
+ if(stone)return {key:"stone",stone,label:"Push "+SLIDE_NAMES[stone.index]+" stone"};
  const o=scene.objects.filter(o=>o.trialKey).map(o=>({o,score:interactionScore(p,(o.x+.5)*t,(o.y+.5)*t,1.05*t,.21*t)}))
   .filter(q=>Number.isFinite(q.score)).sort((a,b)=>a.score-b.score)[0]?.o;
  if(!o)return null;
  const k=o.trialKey,id=k.startsWith("lever-")?k.slice(6):null;
- return {key:k,label:id?(trialLeverOn(scene,id)?"Switch off ":"Switch on ")+o.text:k==="reset"?"Reset stones":k==="target"?"Inspect wall light":"Use "+o.text,text:o.text};
+ return {key:k,label:id?(trialLeverOn(scene,id)?"Switch off ":"Switch on ")+o.text:k==="reset"?"Reset stones":k.startsWith("valve-")?(scene.trialValveFlow?.[Number(k.slice(6))]?"Close ":"Open ")+o.text:k==="drain"?"Drain the mixer":"Use "+o.text,text:o.text};
 }
 export function essenceTrialObjective(g){
  const scene=g.scene,run=inRun(g),r=roomState(g);
@@ -86,19 +87,36 @@ export function essenceTrialObjective(g){
  if(hasGuardian(g))return "Defeat "+(scene.enemies.find(e=>e.hp>0)?.def?.name??"the guardian")+".";
  return r?.solved?"Seal open. Return to the central platform.":["Slide the stones onto the matching sockets.","Match the wall light with the three valves.","Open all four lever circuits."][scene.essenceTrialIndex]??"";
 }
+function completeRoom(g,scene,r){
+ if(!r||r.solved||g.scene!==scene||roomState(g)!==r)return false;
+ r.solved=true;scene.trialSealOpen=true;
+ g.world.interiors[TRIAL_HUB].trialOpenSeals=inRun(g).states.reduce((mask,s,i)=>s.solved?mask|(1<<i):mask,0);
+ g.audio.playEffect("interact");g.notify("The seal opens. Return to the central platform.");return true;
+}
+export function tickEssenceTrialPuzzles(g,dt){
+ const scene=g.scene;if(!scene?.essenceTrial||scene.essenceTrialIndex!==1||trialGuardianAlive(scene))return;
+ const r=roomState(g);if(r&&!r.solved&&advanceRoomValves(scene,dt))completeRoom(g,scene,r);
+}
 export function interactEssenceTrial(g){
  if(!g.scene.essenceTrial)return false;
  const target=essenceTrialTarget(g);if(!target)return false;
  if(hasGuardian(g)){g.notify("Defeat the guardian first.");return true;}
  const scene=g.scene,r=roomState(g),k=target.key;
  if(r.solved){g.notify("The seal is open.");return true;}
- const solve=()=>{if(g.scene!==scene||roomState(g)!==r)return;r.solved=true;scene.trialSealOpen=true;g.world.interiors[TRIAL_HUB].trialOpenSeals=inRun(g).states.reduce((mask,s,i)=>s.solved?mask|(1<<i):mask,0);g.audio.playEffect("interact");g.notify("The seal opens. Return to the central platform.");};
- if(k==="reset"){resetBlockTrial(g);g.audio.playEffect("interact");g.notify("The stones slide back to their starting positions.");return true;}
- if(k==="target"){g.notify("Match that light at the valves.");return true;}
- if(k==="stones"||k==="valves"){
-  g.desktopMouse?.release();g.mobile?.setMenu(false);
-  return k==="stones"?openBlockTrial(g,solve):openColorTrial(g,solve,scene);
+ const solve=()=>completeRoom(g,scene,r);
+ if(k==="reset"){resetRoomStones(scene);g.audio.playEffect("interact");g.notify("The stones slide back to their starting positions.");return true;}
+ if(k==="stone"){
+  if(pushRoomStone(scene,target.stone)){
+   g.audio.playEffect("interact");
+   if(blockTrialSolved(slideCells(scene)))solve();
+  }else g.audio.playEffect("miss");
+  return true;
  }
+ if(k.startsWith("valve-")){
+  toggleRoomValve(scene,Number(k.slice(6)));g.audio.playEffect("interact");
+  if(advanceRoomValves(scene,0))solve();return true;
+ }
+ if(k==="drain"){resetRoomValves(scene);g.audio.playEffect("interact");return true;}
  if(k.startsWith("lever-")){
   const id=k.slice(6),gate=TRIAL_LEVER_GATES.ab,t=scene.tileSize;
   if(id==="a"&&trialLeverOn(scene,id)&&Math.abs(g.player.x/t-gate[0]-.5)<.75&&Math.abs(g.player.y/t-gate[1]-.5)<.65){g.notify("Step out of the gate before closing it.");return true;}
