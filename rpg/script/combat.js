@@ -1,3 +1,4 @@
+import {practiceAllows} from "./willowfin-practice-yard.js";
 import {MAGIC_SPELLS,magicSpell,spellRestriction,spendSpellRunes} from "./magic.js";
 import {rangeHit} from "./archery-range.js";
 import {achievementEvent} from "./achievements.js";
@@ -47,7 +48,7 @@ export function damageTaken(profile,style,random=Math.random,monster=SLIME){
  return applyIncomingReduction(raw,incomingReduction(defense,style));
 }
 export const DUMMY={name:"Training Dummy",attack:1,strength:1,defense:1,maxHealth:10,maxHit:1,cooldown:2400,respawn:1000,speed:0,appearance:"dummy",color:"#ad8759",aggressive:false,aggroRange:48};
-export function createEnemies(scene,monsters=scene.monsters){return (scene.enemySpawns??[]).flatMap(s=>{const base=s.dummy?DUMMY:spawnSettings(monsters?.[s.monster??"slime"],s.settings);const def=base&&scene.dungeon&&!s.dummy?{...base,aggressive:true,aggroRange:dungeonDetection(scene,s.boss===true,base.aggroRange)}:base;if(!def)return [];const x=(s.x+.5)*scene.tileSize,y=(s.y+.5)*scene.tileSize;return [{id:s.id,monsterId:s.monster??"slime",modelId:s.modelId??null,def,boss:s.boss===true,dummy:s.dummy===true,x,y,homeX:x,homeY:y,hp:def.maxHealth,maxHp:def.maxHealth,level:combatLevel(def),respawn:0,attackAt:0}];});}
+export function createEnemies(scene,monsters=scene.monsters){return (scene.enemySpawns??[]).flatMap(s=>{const base=s.dummy?(s.trainingStyle==="ranged"?{...DUMMY,name:"Archery Target "+s.trainingLane,appearance:"practice-board"}:s.trainingStyle==="magic"?{...DUMMY,name:"Magic Target "+s.trainingLane,appearance:"practice-crystal"}:DUMMY):spawnSettings(monsters?.[s.monster??"slime"],s.settings);const def=base&&scene.dungeon&&!s.dummy?{...base,aggressive:true,aggroRange:dungeonDetection(scene,s.boss===true,base.aggroRange)}:base;if(!def)return [];const x=(s.x+.5)*scene.tileSize,y=(s.y+.5)*scene.tileSize;return [{id:s.id,monsterId:s.monster??"slime",modelId:s.modelId??null,def,boss:s.boss===true,dummy:s.dummy===true,trainingStyle:s.trainingStyle??null,x,y,homeX:x,homeY:y,hp:def.maxHealth,maxHp:def.maxHealth,level:combatLevel(def),respawn:0,attackAt:0}];});}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const homeDistance=(e,p)=>Math.hypot(p.x-e.homeX,p.y-e.homeY);
 export const pursuitRange=(e,scene)=>Math.max(192,e.def.aggroRange*2,scene?.id==="outside"&&!e.boss?scene.tileSize*OUTDOOR_PURSUIT_TILES:0);
@@ -74,7 +75,7 @@ export class Combat{
  stop(preserveDraw=false){if(!preserveDraw)this.cancelBowDraw();this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
  clearEncounter(){this.autoMagic=false;if(this.game.player)this.game.player.magicWard=null;this.projectiles=[];if(this.game.player)this.game.player.arrowProjectiles=[];if(this.game.player)this.game.player.specialStatus={};for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;e.boundUntil=0;clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
- targetable(e){const g=this.game;return e?.hp>0&&!e.burrow&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
+ targetable(e,style=null){const g=this.game,weapon=g.player?.equipment?.item?.("sword");return e?.hp>0&&!e.burrow&&practiceAllows(e,style??(isBow(weapon)?"ranged":isArcaneStaff(weapon)?"magic":"melee"))&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
  nearest(range=null){const g=this.game,p=g.player;let best=null,d=range??this.targetProfile().range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
  cycleTarget(){
   const g=this.game,p=g.player;if(!p||isWeaponSheathed(p)||!p.equipment.item("sword"))return false;
@@ -149,7 +150,7 @@ export class Combat{
   const g=this.game,p=g.player;const next=[];
   for(const shot of this.projectiles){
    if(shot.scene!==g.scene||g.dying)continue;
-   const result=ballisticArrowStep(shot,dt,g.scene,canOccupy,g.scene.enemies??[],e=>e.hp>0&&!e.burrow,(x,y)=>walkHeight(shot.scene,x/shot.scene.tileSize,y/shot.scene.tileSize),p);
+   const result=ballisticArrowStep(shot,dt,g.scene,canOccupy,g.scene.enemies??[],e=>e.hp>0&&!e.burrow&&practiceAllows(e,"ranged"),(x,y)=>walkHeight(shot.scene,x/shot.scene.tileSize,y/shot.scene.tileSize),p);
    if(!result.done){next.push(shot);continue;}
    if(shot.rangeShot){if(result.enemy)rangeHit(g,result.enemy);continue;}
    if(result.reason==="self"){
@@ -160,7 +161,7 @@ export class Combat{
    if(result.enemy){
     const e=result.enemy,before=e.hp;
     if(!e.dummy){if(!e.alert)e.attackAt=this.time+e.def.cooldown;e.alert=true;e.returning=false;e.regenCarry=0;this.target=e;this.hud.hidden=false;}
-    if(this.targetable(e))this.applyHit(e,shot.profile,shot.weapon,true);
+    if(this.targetable(e,"ranged"))this.applyHit(e,shot.profile,shot.weapon,true,result.practiceImpact);
     if(!e.dummy&&e.hp<before){achievementEvent(g,"arrowHits");achievementEvent(g,"longestHit",Math.hypot(e.x-shot.originX,e.y-shot.originY)/shot.scene.tileSize);if(e.hp<=0)achievementEvent(g,"arrowKills");}
    }
    if(result.reason!=="expired"){
@@ -281,8 +282,9 @@ export class Combat{
   this.lastCooldown=profile.cooldown+(this.manual?0:500);this.nextAttack=this.time+this.lastCooldown;
   return this.applyHit(e,profile,{...p.equipment.item("sword"),id:p.equipment.get("sword")?.id});
  }
- applyHit(e,profile,weapon,projectile=false){
+ applyHit(e,profile,weapon,projectile=false,impact=null){
   const g=this.game,p=g.player;
+  if(!practiceAllows(e,profile.magic?"magic":profile.ranged?"ranged":"melee"))return "That target is for a different practice lane.";
   const binding=profile.magic&&profile.cast?.kind==="bind",defense=profile.magic?monsterMagicDefense(e.def,equipmentBonus):e.def.defense+equipmentBonus(e.def,"equipmentDefense");
   const bindLanded=binding&&Math.random()<hitChance(profile.accuracy,defense);
   const rolled=binding?0:rollHit(profile.accuracy,defense,profile.maxHit),trialOpening=e.def.trialModel!=null&&(e.specialCast||e.specialMotion?.until>this.time-2300);const special=specialAttackGuard(g,e,rolled+(rolled>0&&trialOpening?1:0),this.time);if(special.blocked){g.notify(special.message);return special.message;}const hit=e.dummy?rolled:Math.min(e.hp,special.hit);
@@ -290,7 +292,13 @@ export class Combat{
   const bound=bindLanded&&bindEnemy(e,profile.cast,this.time);
   if(bound)g.notify(e.def.name+" is bound.");
   g.audio.playEffect(hit||bound?"hit":"miss");if(hit&&e.hp>hit&&!e.dummy)g.audio.creatureSound(e,"hurt");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;if(!projectile)p.attackAnim={tool:weapon,start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,magic:profile.magic,color:profile.cast?.color??weapon.arcaneColor??"#ac9bff",fromX:p.x,fromY:p.y,scene:g.scene,x:e.x,y:e.y};if(!projectile)p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
-  if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
+  if(e.dummy){
+   const location=impact?[impact.ring,impact.direction].filter(Boolean).join(" · "):"";
+   const spell=e.trainingStyle==="magic"?(profile.cast?.name??"Staff pulse"):"";
+   if(e.trainingStyle&&e.trainingStyle!=="melee")e.practiceImpact={x:impact?.dx??0,y:impact?.dy??0,at:now};
+   this.dummyHud.textContent=location||spell?[e.def.name,location||spell,bound?"Bind landed":"Damage: "+hit,"Max: "+profile.maxHit].join(" · "):(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;
+   this.dummyHud.hidden=false;this.dummyUntil=this.time+(e.trainingStyle?3200:1600);return "";
+  }
   if(hit&&profile.magic&&profile.cast){
    const healed=healFromVampirism(p,profile.cast,hit);if(healed)g.notify("Vampirism restored "+healed+" HP.");
   }

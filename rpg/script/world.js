@@ -1,3 +1,4 @@
+import {installPracticeYard} from "./willowfin-practice-yard.js";
 import {installMissingRuneWorld} from "./missing-rune-world.js";
 import {installSecretSkilling} from "./secret-skilling.js";
 import {airGapAt} from "./air-sanctuary.js";
@@ -208,6 +209,7 @@ export async function loadWorld({placements=true}={}) {
   addRegionalCities(world,elevationAtGlobal,(x,z)=>sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(z+.5,HOME_Y),{}));
   installSecretSkilling(world);
   installMissingRuneWorld(world);
+  installPracticeYard(world);
   world.resourceOriginal.tiles=[...world.tiles];
   return stripWorldSignboards(world);
 }
