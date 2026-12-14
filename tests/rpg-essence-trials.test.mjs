@@ -9,7 +9,7 @@ import {dungeonSavePosition} from "../rpg/script/dungeon-exit.js";
 import {stripWorldSignboards} from "../rpg/script/map-signs.js";
 import {placeEssenceSorcerer,resetEssenceQuestAfterDefeat,essenceQuestStage,RUNE_STAGE} from "../rpg/script/essence-quest.js";
 
-import {addEssenceMine,ESSENCE_MINE} from "../rpg/script/essence-mine.js";
+import {TRIAL_HUB} from "../rpg/script/essence-trial-world.js";
 
 const arrival={x:31,y:24};
 function fixture(){
@@ -54,14 +54,14 @@ function useLever(game,id,point,facing){
  assert.equal(essenceTrialTarget(game)?.circuit,id);
  assert.ok(interactEssenceTrial(game));
 }
-test("the hub gates the mine behind all three seals and lets a failed transfer retry",()=>{
+test("three physical trials reveal mining in the same hub, with no center exits",()=>{
  const {game:g,scenes}=fixture(),hub=g.scene;
  assert.equal(hub.essenceTrialHub,true);
  assert.equal(scenes.length,3);
  assert.equal(new Set(scenes.flatMap(s=>s.enemies.map(e=>e.monsterId))).size,3);
  for(const s of scenes){assert.equal(s.enemies.length,1);assert.equal(s.enemies[0].summonedBy,"essence-gate-seal");}
  let requests=0;const finish=()=>{requests++;return false;};
- portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,0);assert.equal(g.scene,hub);
+ assert.ok(hub.portals.every(p=>Number.isInteger(p.essenceTrialWing)));assert.equal(hub.portals.length,3);assert.equal(g.scene,hub);
  for(const i of [1,0]){
   portal(g,p=>p.essenceTrialWing===i);assert.equal(g.scene,scenes[i]);assert.match(essenceTrialObjective(g),/Defeat/);
   // The block and RGB mechanics are resolved through actual controls in their
@@ -69,7 +69,7 @@ test("the hub gates the mine behind all three seals and lets a failed transfer r
   g.essenceTrialRun.states[i].solved=true;scenes[i].trialSealOpen=true;
   portal(g,p=>p.essenceTrialReturn);assert.equal(g.scene,hub);
  }
- portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,0);
+ assert.equal(requests,0);
  portal(g,p=>p.essenceTrialWing===2);assert.equal(g.scene,scenes[2]);g.scene.enemies[0].hp=0;
  useLever(g,"a",{x:10,y:10},"up");
  useLever(g,"b",{x:18,y:11},"up");
@@ -80,9 +80,8 @@ test("the hub gates the mine behind all three seals and lets a failed transfer r
  assert.equal(g.essenceTrialRun.states[2].solved,true);
  assert.equal(g.scene.trialSealOpen,true);assert.equal(hub.trialOpenSeals,7);
  assert.ok(canOccupy(g.scene,17.5*48,7.5*48,g.player.radius),"completion opens the locked corridor");
- portal(g,p=>p.essenceTrialReturn);assert.equal(g.scene,hub);
- portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,1);assert.ok(g.essenceTrialRun);
- portal(g,p=>p.essenceTrialGate,()=>{requests++;return true;});assert.equal(requests,2);assert.equal(g.essenceTrialRun,null);
+ portal(g,p=>p.essenceTrialReturn,finish);assert.equal(g.scene,hub);assert.equal(requests,1);
+ assert.equal(g.player.mapId,TRIAL_HUB);
 });
 test("retreat and saving never persist a trial room or retain an old seal",()=>{
  const {game:g,scenes}=fixture(),hub=g.scene;
@@ -117,11 +116,10 @@ test("rune clues render as distinct stone relics without any signboard assets",a
 });
 
 test("defeat exits from the hub, any wing, or the first mine run and resets the three guardians and seals",()=>{
- for(const source of ["essence-trial-hub",0,1,2,ESSENCE_MINE]){
+ for(const source of [TRIAL_HUB,0,1,2,"mining"]){
   const {game:g,scenes}=fixture();
-  addEssenceMine(g.world,arrival);
-  g.player.mapId=typeof source==="number"?scenes[source].id:source;
-  g.featureState={essenceQuest:{version:3,stage:source===ESSENCE_MINE?RUNE_STAGE.REPORT:RUNE_STAGE.READY}};
+  g.player.mapId=typeof source==="number"?scenes[source].id:TRIAL_HUB;
+  g.featureState={essenceQuest:{version:3,stage:source==="mining"?RUNE_STAGE.REPORT:RUNE_STAGE.READY}};
   g.dungeonLoot=[{id:"rune_essence",quantity:3}];g.dungeonRunRewards=[{id:"rod",quantity:1}];
   g.essenceTrialRun.states.forEach(s=>s.solved=true);
   g.essenceRun={scene:g.scene};g.dungeonRun={id:source};

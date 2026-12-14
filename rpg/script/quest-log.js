@@ -138,7 +138,7 @@ export class QuestLog{
   this.spoiler.dataset.quest=q.id;this.spoilerText.textContent=q.spoiler??"";
   this.objective.hidden=!q.objective||q.status==="unstarted";
   this.objective.textContent=q.objective?"Current objective: "+q.objective:"";
-  this.findQuest.hidden=!q.objective||!this.game.world||this.game.scene?.essenceTrial||this.game.scene?.airSanctuary||this.game.scene?.essenceMine||!questLocations(this.game,this.game.world).some(target=>target.id===q.id);
+  this.findQuest.hidden=!q.objective||!this.game.world||this.game.scene?.essenceTrial||this.game.scene?.airSanctuary||!questLocations(this.game,this.game.world).some(target=>target.id===q.id);
   const reset=questResetInfo(this.game,q.id);
   this.resetPanel.hidden=q.status==="unstarted"&&!this.resetMessage.textContent;
   this.resetButton.disabled=!reset.available;

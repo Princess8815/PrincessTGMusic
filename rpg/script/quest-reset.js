@@ -42,7 +42,7 @@ export function questResetInfo(game,id){
  if(!stage&&!game.player?.completedQuests?.includes(id))return {available:false,reason:""};
  const reason=rule.restriction?.(game,stage)||
   (!game.active||!game.player||!game.world?"Load a character to reset a quest.":
-   game.scene?.dungeon||game.scene?.essenceTrial||game.scene?.essenceMine||game.combat?.hostile?.()?"Leave combat or the dungeon first.":
+   game.scene?.dungeon||game.scene?.essenceTrial||game.combat?.hostile?.()?"Leave combat or the dungeon first.":
    game.questResetPending||game.entering||game.leaving||game.sleeping||game.dying||game.doorTravel||
    game.dungeonVictoryPending||game.parkRideAnchor||game.arcadeRun||game.developer?.active||game.developer?.busy||
    game.adminTest?.busy||game.saves?.blocked||game.saves?.resetting||game.saves?.deathPending||game.saves?.bankPending?

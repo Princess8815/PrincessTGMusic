@@ -1,4 +1,4 @@
-import {clearEssenceRun} from "./essence-mine.js";
+import {clearEssenceRun,isEssenceMining} from "./essence-mine.js";
 import {moveThroughPortal} from "./house.js";
 import {resetJump} from "./player-motion.js";
 import {interactionScore} from "./interaction-reach.js";
@@ -45,8 +45,8 @@ function resetGuardians(g,createGroundEnemies){
 }
 export function exitDefeatedEssence(g,createGroundEnemies){
  const scene=g.scene;
- if(!scene?.essenceTrial&&!scene?.essenceMine)return false;
- const hub=g.world.interiors?.[TRIAL_HUB],portal=hub?.portals.find(p=>p.essenceTrialExit)??{target:"outside"};
+ if(!scene?.essenceTrial)return false;
+ const portal={target:"outside",arrival:g.world.returnPoints?.[TRIAL_HUB]};
  clearEssenceRun(g);g.essenceTrialRun=null;cancelDungeonRun(g);
  resetGuardians(g,createGroundEnemies);
  move(g,portal);g.player.trialSafe=null;
@@ -54,7 +54,7 @@ export function exitDefeatedEssence(g,createGroundEnemies){
 }
 export function enterEssenceTrials(g,createGroundEnemies){
  if(!g.world.interiors?.[TRIAL_HUB]||g.scene?.dungeon||g.combat.hostile()||g.player.mount||g.player.testFlight||g.player.climb||g.player.jumpActive)return false;
- resetGuardians(g,createGroundEnemies);
+ clearEssenceRun(g);resetGuardians(g,createGroundEnemies);
  g.essenceTrialRun={player:g.player,states:Array.from({length:3},()=>({solved:false}))};
  g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);
  const next=move(g,{target:TRIAL_HUB});g.player.trialSafe=null;if(g.renderer){g.renderer.yaw=0;g.renderer.pitch=-.13;}g.notify(next.name);
@@ -62,8 +62,7 @@ export function enterEssenceTrials(g,createGroundEnemies){
 }
 export function leaveEssenceTrials(g){
  if(!g.scene?.essenceTrial)return false;
- const hub=g.world.interiors[TRIAL_HUB],portal=hub?.portals.find(p=>p.essenceTrialExit);
- if(!portal)return false;
+ const portal={target:"outside",arrival:g.world.returnPoints?.[TRIAL_HUB]};
  resetPuzzleState(g);g.essenceTrialRun=null;g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);
  move(g,portal);g.notify("Back with Vey. The trials reset when you leave.");return true;
 }
@@ -82,8 +81,9 @@ export function essenceTrialTarget(g){
 export function essenceTrialObjective(g){
  const scene=g.scene,run=inRun(g),r=roomState(g);
  if(!scene.essenceTrial)return "";
+ if(isEssenceMining(g))return g.essenceRun.startsAt==null?"Break your first essence to start mining.":"Chase the rune stone, bonus nodes, or chests.";
  if(!run)return "Return to Vey to restart the trials.";
- if(scene.essenceTrialHub){const n=run.states.filter(s=>s.solved).length;return n===3?"All three seals are open. Enter the Rune Essence cavern.":n+"/3 seals open · Explore the three wings.";}
+ if(scene.essenceTrialHub){const n=run.states.filter(s=>s.solved).length;return n===3?"All three circles are lit. The rune stone is at the center.":n+"/3 seals open · Explore the three wings.";}
  if(hasGuardian(g))return "Defeat "+(scene.enemies.find(e=>e.hp>0)?.def?.name??"the guardian")+".";
  if(r?.solved)return "Seal open. Return to the central platform.";
  const hints=["Slide the stones onto the matching sockets.","Match the wall light with the three valves.","Power all four circuits. Both Sun handles control the same shutter."];
@@ -157,11 +157,12 @@ export function interactEssenceTrial(g){
 export function travelEssenceTrial(g,portal,onComplete){
  if(!g.scene.essenceTrial||!g.scene.portals.includes(portal))return false;
  if(g.player.jumpActive||g.player.climb||g.player.testFlight||g.combat.hostile()){g.notify("Reach the arch safely before using it.");return true;}
- if(portal.essenceTrialExit)return leaveEssenceTrials(g);
+ if(isEssenceMining(g)){g.notify("The three seals are already open. Mine the stone at the center.");return true;}
  const run=inRun(g);if(!run){g.notify("Return to Vey to restart the trials.");return true;}
- if(Number.isInteger(portal.essenceTrialWing)||portal.essenceTrialReturn){const next=move(g,portal);g.audio.playEffect("interact");g.notify(next.name);return true;}
- if(!portal.essenceTrialGate)return false;
- if(!run.states.every(s=>s.solved)){g.notify("The three wing seals must be opened first.");return true;}
- if(typeof onComplete==="function"&&onComplete(portal))g.essenceTrialRun=null;
- return true;
+ if(!(Number.isInteger(portal.essenceTrialWing)||portal.essenceTrialReturn))return false;
+ const next=move(g,portal);g.audio.playEffect("interact");
+ if(portal.essenceTrialReturn&&run.states.every(s=>s.solved)&&typeof onComplete==="function"){
+  if(onComplete())return true;
+ }
+ g.notify(next.name);return true;
 }

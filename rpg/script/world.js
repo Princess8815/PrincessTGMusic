@@ -33,7 +33,6 @@ import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
 import {installDeepMine} from "./deep-mine.js";
-import {addEssenceMine} from "./essence-mine.js";
 import {registerRuneQuestItems} from "./rune-quest-items.js";
 import {placeEssenceSorcerer} from "./essence-quest.js";
 import {installEssenceTrials} from "./essence-trials.js";
@@ -195,7 +194,6 @@ export async function loadWorld({placements=true}={}) {
   const sorcererTile={x:west+7,y:farm.height+2};
   placeEssenceSorcerer(world,sorcererTile);
   world.alwaysStarterAir=true;installStarterAirAltar(world);
-  addEssenceMine(world,sorcererTile);
   installEssenceTrials(world,{x:sorcererTile.x,y:sorcererTile.y+1});
   world.mineSites=[];world.customMines=new Map();
   world.portals=world.portals.filter(p=>p.target!=="mining-dungeon"&&!String(p.target).startsWith("ore-mine-"));

@@ -22,6 +22,11 @@ export function dungeonSavePosition(world,player){
  const custom=world.interiors?.[player.mapId],door=custom?.dungeon&&devRoomExit(custom,world);if(door){const t=world.tileSize;return {x:(door.arrival.x+.5)*t,y:(door.arrival.y+.5)*t,mapId:door.target,facing:"down"};}
  if(player.mapId==="mining-dungeon"){const t=world.tileSize,p=abyssalExit(world);return {x:(p.arrival.x+.5)*t,y:(p.arrival.y+.5)*t,mapId:p.target,facing:"down"};}
  if(player.mapId==="rat-cellar"){const t=world.tileSize;return {x:8.5*t,y:3.5*t,mapId:"townhall",facing:"down"};}
+ // Old saves from the retired cavern return to the same mentor as the Loom.
+ if(player.mapId==="essence-mine"){
+  const exit=world.returnPoints?.["essence-trial-hub"]??world.houseReturn??world.spawn;
+  return {x:(exit.x+.5)*world.tileSize,y:(exit.y+.5)*world.tileSize,mapId:"outside",facing:"down"};
+ }
  if(player.mapId!=="slime-dungeon"&&!world.interiors?.[player.mapId]?.dungeon)return null;
  const exit=world.returnPoints?.[player.mapId]??world.houseReturn;
  return {x:(exit.x+.5)*world.tileSize,y:(exit.y+.5)*world.tileSize,mapId:"outside",facing:"down"};

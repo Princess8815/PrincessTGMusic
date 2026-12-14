@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {TABLET,FOCUS,RUNE_STAGE,arcaneCraftingUnlocked,SORCERER,essenceQuestAction,essenceQuestStage,essenceJournal,awakenEssenceRock} from "../rpg/script/essence-quest.js";
-import {addEssenceMine,ESSENCE_ITEM,interactEssenceMine,leaveEssenceMine} from "../rpg/script/essence-mine.js";
+import {installTrialLayout,TRIAL_HUB} from "../rpg/script/essence-trial-world.js";
+import {LOOM_SOURCE} from "../rpg/script/essence-mine-layout.js";
+import {ESSENCE_ITEM,interactEssenceMine,leaveEssenceMine} from "../rpg/script/essence-mine.js";
 import {craftAltarRunes} from "../rpg/script/arcane-crafting.js";
 import {registerArcaneItems,ARCANE_RUNES} from "../rpg/script/arcane-catalog.js";
 import {LIBRARIAN,LIBRARY} from "../rpg/script/missing-rune-world.js";
@@ -14,7 +16,7 @@ function fixture(){
  const world={id:"outside",name:"Willowfin",tileSize:48,items:registerArcaneItems({}),interiors:{},portals:[],returnPoints:{}};
  world.items.wood={name:"Wood",category:"Material"};registerRuneQuestItems(world.items);
  world.recipes={[FOCUS_SPINDLE]:FOCUS_RECIPE};
- addEssenceMine(world,{x:31,y:24});
+ installTrialLayout(world,{x:31,y:24});
  world.interiors.trial={id:"trial",essenceTrial:true,tileSize:48,spawn:{x:2,y:2}};
  const player={x:0,y:0,mapId:"outside",skills:{fletching:{level:1}},equipment:{item:()=>({toolType:"pickaxe"}),get:()=>({id:"bronze_pickaxe"})}};
  const g={world,player,active:true,inventory:Object.assign(Object.create(Inventory.prototype),{items:world.items,slots:Array(30).fill(null),coins:0,unlockedSlots:30,render(){}}),get scene(){return world.interiors[player.mapId]??world;},notify(){},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},gains:[],gainXp(...args){this.gains.push(args);},featureState:{},saves:{save(){}}};
@@ -60,7 +62,7 @@ test("a new save takes the broken focus piece before Vey can know about it",()=>
 });
 test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",()=>{
  const g=fixture(),air=ARCANE_RUNES.air;let teleports=0;
- const npc=()=>essenceQuestAction(g,SORCERER,{startTrials(){teleports++;g.player.mapId="trial";}});
+ const npc=()=>essenceQuestAction(g,SORCERER,{startTrials(){teleports++;g.player.mapId=TRIAL_HUB;g.scene.trialOpenSeals=7;}});
  assert.equal(essenceJournal(g).status,"unstarted");assert.equal(essenceJournal(g).target,TABLET);
  assert.match(essenceJournal(g).spoiler,/Rune Guardian.*5/);
  assert.equal(awakenEssenceRock(g),false);assert.equal(arcaneCraftingUnlocked(g),false);
@@ -88,9 +90,9 @@ test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",
  const scroll=npc();assert.match(scroll.turns.map(x=>x[1]).join(" "),/A locator for what/);
  scroll.choices[1].action();assert.equal(essenceQuestStage(g),S.READY);
  npc().choices[0].action();assert.equal(teleports,1);
- assert.ok(awakenEssenceRock(g));assert.equal(essenceQuestStage(g),S.REPORT);
- const t=g.scene.tileSize;Object.assign(g.player,{x:8.5*t,y:23.9*t,facing:"up"});
- interactEssenceMine(g,g.essenceRun.startsAt+1);assert.equal(g.inventory.count(ESSENCE_ITEM),0);
+ g.player.mapId=TRIAL_HUB;g.scene.trialOpenSeals=7;assert.ok(awakenEssenceRock(g));assert.equal(essenceQuestStage(g),S.REPORT);
+ const t=g.scene.tileSize;Object.assign(g.player,{x:LOOM_SOURCE.x*t,y:(LOOM_SOURCE.z+.35)*t,facing:"up"});
+ interactEssenceMine(g,2000);assert.equal(g.inventory.count(ESSENCE_ITEM),0);
  leaveEssenceMine(g);assert.equal(g.inventory.count(ESSENCE_ITEM),1);
  npc().onContinue();assert.equal(g.inventory.count(air.locator),1);assert.equal(g.player.arcaneLocator,"air");
  assert.equal(craftAltarRunes(g,"air",1,()=>false).ok,false);assert.equal(essenceQuestStage(g),S.LOCATOR);
@@ -100,7 +102,7 @@ test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",
  assert.deepEqual(g.player.completedQuests,["the_missing_rune"]);
  const restored=fixture();restored.featureState=structuredClone(g.featureState);
  assert.equal(essenceJournal(restored).status,"completed");essenceQuestAction(restored,SORCERER).action();
- assert.equal(restored.scene.id,"essence-mine");assert.equal(restored.dungeonLoot.length,0);
+ assert.equal(restored.scene.id,TRIAL_HUB);assert.equal(restored.dungeonLoot.length,0);
 });
 test("discovery blocks Arcane Crafting until the quest tutorial or completion",()=>{
  const g=fixture();g.inventory.add(ESSENCE_ITEM,1);
@@ -122,14 +124,14 @@ test("an authored Air Altar takes priority and the fallback returns only if remo
 
 test("a failed first haul does not trap the player before the locator",()=>{
  const g=fixture(),air=ARCANE_RUNES.air;
- g.featureState.essenceQuest={stage:3};g.player.mapId="trial";
+ g.featureState.essenceQuest={stage:3};g.player.mapId=TRIAL_HUB;g.scene.trialOpenSeals=7;
  assert.equal(awakenEssenceRock(g),true);assert.equal(leaveEssenceMine(g,"fall"),true);
  assert.equal(g.inventory.count(ESSENCE_ITEM),0);
  const ordinary=essenceQuestAction(g,SORCERER);
  assert.match(ordinary.body,/kettle/);
  assert.equal(ordinary.choices[0].label,"Enter Rune Essence Dungeon");
  ordinary.choices[0].action();
- assert.equal(g.scene.id,"essence-mine");
+ assert.equal(g.scene.id,TRIAL_HUB);
  assert.equal(essenceQuestStage(g),S.REPORT);
  assert.equal(leaveEssenceMine(g),true);
  g.inventory.add(ESSENCE_ITEM,1);
