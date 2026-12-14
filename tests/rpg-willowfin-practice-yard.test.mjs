@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {PRACTICE_YARD,PRACTICE_BOARD,FIRING_LINE,practiceAllows,practiceArrowImpact,practiceBlocked,drawPracticeYard} from "../rpg/script/willowfin-practice-yard.js";
+import {PRACTICE_YARD,PRACTICE_BOARD,PRACTICE_ORIGIN,PRACTICE_TRAIL,PRACTICE_ENTRANCE,FIRING_LINE,practiceAllows,practiceArrowImpact,practiceBlocked,drawPracticeYard} from "../rpg/script/willowfin-practice-yard.js";
 import {loadWorld,canOccupy,regionAt} from "../rpg/script/world.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {ExpeditionWindow,areaAtGlobal} from "../rpg/script/expedition.js";
 import {walkHeight} from "../rpg/script/landscape-3d.js";
 import {ballisticArrowStep} from "../rpg/script/archery.js";
+import {createPlayer,movePlayer} from "../rpg/script/player.js";
 import {Combat,createEnemies,attackPathClear} from "../rpg/script/combat.js";
 
 test("Willowfin's original dummies move outside town into a reachable three-lane yard",async()=>{
@@ -14,13 +15,18 @@ test("Willowfin's original dummies move outside town into a reachable three-lane
  globalThis.fetch=async u=>new Response(await readFile(new URL(u)));console.warn=()=>{};
  try{
   const w=await loadWorld({placements:false}),t=w.tileSize;
-  const p={mapId:"outside",x:34.5*t,y:23.5*t,paidMembership:false};
+  const p={...createPlayer(w),mapId:"outside",x:PRACTICE_TRAIL[0][0]*t,y:PRACTICE_TRAIL[0][1]*t,paidMembership:false};
+  const ox=PRACTICE_ORIGIN.x-28,oz=PRACTICE_ORIGIN.z-8;
   prepareWorldAssets(w);new ExpeditionWindow(w).attach(p,{deferLadders:true});
   const yard=w.enemySpawns.filter(s=>s.trainingStyle);
   assert.equal(yard.length,9);
   assert.deepEqual(yard.filter(s=>s.trainingStyle==="melee").map(s=>s.id),["town-dummy-1","town-dummy-2","town-dummy-3"]);
   assert.deepEqual(yard.filter(s=>s.trainingStyle==="ranged").map(s=>s.trainingDistance),[4,7,10]);
-  assert.ok(!w.enemySpawns.some(s=>s.id.startsWith("town-dummy-")&&s.y>=22));
+  assert.ok(PRACTICE_YARD.endY<0,"beyond the authored north fields, not in a different part of town");
+  const clearance=(b)=>Math.hypot(Math.max(0,PRACTICE_ORIGIN.x-b.x-(b.width??1),b.x-(PRACTICE_ORIGIN.x+16)),Math.max(0,PRACTICE_ORIGIN.z-b.y-(b.height??1),b.y-(PRACTICE_ORIGIN.z+14)));
+  assert.ok(w.buildings.every(b=>clearance(b)>=12),"yard has countryside gap from every building");
+  assert.ok([...w.portals,...w.enemySpawns.filter(s=>!s.dummy)].every(b=>clearance(b)>=12),"entrances and combat spawns do not overlap");
+  assert.ok(!w.enemySpawns.some(s=>s.id.startsWith("town-dummy-")&&s.y>=0));
   for(const s of yard){
    const x=(s.x+.5)*t,y=(s.y+.5)*t;
    assert.equal(regionAt(w,y,x),PRACTICE_YARD.name);
@@ -29,18 +35,26 @@ test("Willowfin's original dummies move outside town into a reachable three-lane
    assert.ok(!w.portals.some(o=>Math.hypot(o.x-s.x,o.y-s.y)<1));
    assert.ok(!w.buildings.some(b=>s.x>=b.x&&s.x<b.x+b.width&&s.y>=b.y&&s.y<b.y+b.height));
    if(s.trainingStyle!=="melee"){
-    const start={x,y:(s.trainingStyle==="ranged"?FIRING_LINE:20.5)*t};
+    const start={x,y:(s.trainingStyle==="ranged"?FIRING_LINE:20.5+oz)*t};
     if(s.trainingStyle==="ranged")assert.ok(Math.abs((start.y-y)/t-PRACTICE_BOARD.face-s.trainingDistance)<1e-8);
     assert.ok(attackPathClear(w,start,{x,y},canOccupy),s.id+" has an unobstructed lane");
-    assert.ok(Math.abs(walkHeight(w,x/t,y/t)-walkHeight(w,x/t,20.5))<.58,s.id+" has no steep terrain step");
+    assert.ok(Math.abs(walkHeight(w,x/t,y/t)-walkHeight(w,x/t,20.5+oz))<.58,s.id+" has no steep terrain step");
    }
   }
-  assert.ok(attackPathClear(w,p,{x:34.5*t,y:20.5*t},canOccupy),"yard entrance is an open walk north");
+  for(const [x,z] of PRACTICE_TRAIL.slice(1)){
+   for(let i=0;i<160&&Math.hypot(x*t-p.x,z*t-p.y)>.06;i++){
+    const dx=x*t-p.x,dz=z*t-p.y,n=Math.hypot(dx,dz),keys=new Set();
+    keys.touchVector={x:dx/n,y:dz/n,speed:1};
+    movePlayer(p,w,keys,Math.min(.035,n/p.speed));
+   }
+   assert.ok(Math.hypot(x*t-p.x,z*t-p.y)<.08,"normal walking can reach trail waypoint "+x+","+z);
+  }
+  assert.ok(Math.hypot(PRACTICE_ENTRANCE.x*t-p.x,PRACTICE_ENTRANCE.z*t-p.y)<.08);
   assert.ok(createEnemies(w).filter(e=>e.trainingStyle).every(e=>e.dummy&&!e.def.aggressive));
-  assert.equal(canOccupy(w,36.1*t,12.64*t,9),false,"the mid-range straw backstop has collision");
-  assert.equal(canOccupy(w,36.1*t,21.2*t,10),true,"the shelter entrance stays open");
-  assert.equal(practiceBlocked(w,33.24,11,.1,33.24,11),true);
-  assert.equal(practiceBlocked(w,33.29,11,.1,33.24,11),false,"returning players can step out of a new fence");
+  assert.equal(canOccupy(w,(36.1+ox)*t,(12.64+oz)*t,9),false,"the mid-range straw backstop has collision");
+  assert.equal(canOccupy(w,(36.1+ox)*t,(21.2+oz)*t,10),true,"the shelter entrance stays open");
+  assert.equal(practiceBlocked(w,33.24+ox,11+oz,.1,33.24+ox,11+oz),true);
+  assert.equal(practiceBlocked(w,33.29+ox,11+oz,.1,33.24+ox,11+oz),false,"returning players can step out of a new fence");
   const first=[],top=[];
   drawPracticeYard((...a)=>first.push(a),()=>0,()=>true);
   drawPracticeYard((...a)=>top.push(a),()=>0,()=>true,"top");
