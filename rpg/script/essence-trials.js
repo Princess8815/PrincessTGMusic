@@ -10,7 +10,7 @@ const GUARDIAN=Object.freeze({
  cooldown:3000,respawn:600000,speed:52,aggroRange:80,appearance:"golem",color:"#7ab8c2",aggressive:true
 });
 const id=i=>"essence-trial-"+(i+1);
-const signs=(a)=>a.map(([key,text,x,y])=>({x,y,type:"sign",text,trialKey:key}));
+const relics=(a)=>a.map(([key,text,x,y])=>({x,y,type:"rune-relic",text,trialKey:key,relicForm:key==="clue"?"tablet":"pedestal"}));
 const GLYPHS=["mist","stone","spark"];
 const CHARGES=Object.freeze({copper:2,silver:3,gold:4});
 const DIRECTIONS=["North","East","South","West"];
@@ -19,15 +19,15 @@ const def=[
  {name:"The Gate of Echoes",wall:"k",w:17,h:19,spawn:{x:8,y:16},gate:{x:8,y:2},
   walls:[[6,10,6,2],[10,10,10,2],[2,7,5,7],[11,7,14,7]],
   clue:"Carved riddle: “First the morning haze, then the bones of the mountain, then the tiny light that starts a fire.”",
-  props:signs([["clue","Carved Riddle",8,10],["stone","Stone",4,10],["spark","Spark",12,10],["mist","Mist",8,5]])},
+  props:relics([["clue","Carved Riddle",8,10],["stone","Stone",4,10],["spark","Spark",12,10],["mist","Mist",8,5]])},
  {name:"The Balance Gallery",wall:"a",w:19,h:17,spawn:{x:9,y:14},gate:{x:9,y:2},
   walls:[[2,8,7,8],[11,8,16,8],[6,4,6,7],[12,4,12,7]],
   clue:"The lock requires exactly 6 charge. Copper adds 2, Silver 3, and Gold 4. Touch a weight again to remove it.",
-  props:signs([["clue","Balance Instructions",9,11],["copper","Copper · 2",4,10],["silver","Silver · 3",14,10],["gold","Gold · 4",9,5]])},
+  props:relics([["clue","Balance Instructions",9,11],["copper","Copper · 2",4,10],["silver","Silver · 3",14,10],["gold","Gold · 4",9,5]])},
  {name:"The Prism Hall",wall:"c",w:19,h:21,spawn:{x:9,y:18},gate:{x:9,y:2},
   walls:[[5,15,5,10],[13,15,13,10],[5,6,13,6]],
   clue:"Turn each prism clockwise. Point the Amber beam East, the Jade beam North, and the Violet beam South.",
-  props:signs([["clue","Beam Diagram",9,14],["amber","Amber Prism",3,12],["jade","Jade Prism",9,9],["violet","Violet Prism",15,12]])}
+  props:relics([["clue","Beam Diagram",9,14],["amber","Amber Prism",3,12],["jade","Jade Prism",9,9],["violet","Violet Prism",15,12]])}
 ];
 const inRun=g=>g.essenceTrialRun?.player===g.player?g.essenceTrialRun:null;
 const roomState=g=>inRun(g)?.states[g.scene.essenceTrialIndex];
@@ -145,6 +145,6 @@ export function travelEssenceTrial(g,portal,onComplete){
   if(typeof onComplete==="function"&&onComplete(portal))g.essenceTrialRun=null;
   return true;
  }
- const next=move(g,portal);g.audio.playEffect("interact");g.notify(next.name+" · find the instruction board.");
+ const next=move(g,portal);g.audio.playEffect("interact");g.notify(next.name+" · look for the carved tablet.");
  return true;
 }

@@ -12,10 +12,10 @@ test("all shared building features can be placed underground and replayed indepe
  for(const w of [world(),world()]){
   for(const e of edits)assert.ok(applyAssetEdit(w,e),e.uid);
   const f=w.interiors["ore-mine-custom-pit-1"];
-  assert.equal(assetCatalogue(f).length,17);assert.ok(assetCatalogue(f).some(c=>c.name==="Dev Rooms"));
+  assert.equal(assetCatalogue(f).length,16);assert.ok(!assetCatalogue(f).some(c=>c.name==="Signs"));assert.ok(assetCatalogue(f).some(c=>c.name==="Dev Rooms"));
   assert.equal(pathAt(f,41,36).id,"brick");
   assert.equal(f.sharedLandscape.get("41,36").memberOnly,true);
-  assert.equal(assetAt(f,42,36).text,"Cave");
+  assert.ok(!f.objects.some(o=>o.type==="sign"));assert.notEqual(assetAt(f,42,36)?.id,"sign");
   assert.equal(f.trees.size,1);assert.equal(f.rocks.size,1);assert.equal(f.enemySpawns.length,1);assert.equal(f.buildings.length,1);
   assert.ok(terrainDelta(f,48.5,38.5)>0);assert.equal(terrainDelta(w,48.5,38.5),0);
   assert.equal(f.visualTile(42,38),"W");assert.ok(groundHeight(f,42.5,38.5)<-1.2);

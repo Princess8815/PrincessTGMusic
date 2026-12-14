@@ -1,7 +1,7 @@
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 // Match solid world props to the rendered footprint, in tile coordinates.
 export function objectFootprint(o){
- if(!o||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
+ if(!o||o.type==="sign"||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
  const type=o.type??"";
  if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop"].includes(type)||/cave/.test(type))return null;
  let w,d;
@@ -20,7 +20,7 @@ export function objectFootprint(o){
  else if(type==="mine-cart"||type==="mine-ore-cart"){w=.66;d=.84;}
  else if(type==="mine-lantern"){w=d=.14;}
  else if(type==="mine-support"){return null;}
- else if(type==="sign"){w=.20;d=.20;}
+
  else if(/chest/.test(type)){w=.65;d=.62;}
  else if(/barrel/.test(type)){w=d=.55;}
  else if(/crate/.test(type)){w=.55;d=.62;}

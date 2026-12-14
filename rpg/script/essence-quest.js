@@ -27,8 +27,8 @@ function setStage(g,stage,{save=true}={}){
 export function placeEssenceSorcerer(world,{x,y}){
  for(const o of [
   {id:SORCERER,type:"npc",name:SORCERER_NAME,x,y,color:"#a79ce9",skin:"#c7b5f0",gills:"#6e51a4"},
-  {id:TABLET,type:"sign",name:"Wind-carved tablet",text:"Read the wind-carved tablet",x:x-2,y:y+1},
-  {id:FOCUS,type:"sign",name:"Old teleport focus",text:"Inspect the teleport focus",x:x+2,y:y+1}
+  {id:TABLET,type:"rune-relic",relicForm:"tablet",name:"Wind-carved tablet",text:"Read the wind-carved tablet",x:x-2,y:y+1},
+  {id:FOCUS,type:"rune-relic",relicForm:"focus",name:"Old teleport focus",text:"Inspect the teleport focus",x:x+2,y:y+1}
  ])world.objects.push(o);
 }
 export function essenceJournal(g){

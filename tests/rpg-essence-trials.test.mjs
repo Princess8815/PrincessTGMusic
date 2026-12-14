@@ -7,6 +7,8 @@ import {canOccupy} from "../rpg/script/world.js";
 import {portalNear} from "../rpg/script/house.js";
 import {incomingAttackProfile} from "../rpg/script/combat-incoming.js";
 import {dungeonSavePosition} from "../rpg/script/dungeon-exit.js";
+import {stripWorldSignboards} from "../rpg/script/map-signs.js";
+import {placeEssenceSorcerer} from "../rpg/script/essence-quest.js";
 
 const arrival={x:31,y:24};
 function fixture(){
@@ -43,8 +45,8 @@ function walkTo(game,target,adjacent=false){
  if(adjacent)p.facing=dirs.find(([dx,dy])=>goal.x+dx===target.x&&goal.y+dy===target.y)[3];
 }
 function use(game,key){
- const sign=game.scene.objects.find(o=>o.trialKey===key);
- walkTo(game,sign,true); assert.equal(essenceTrialTarget(game)?.key,key); assert.ok(interactEssenceTrial(game));
+ const relic=game.scene.objects.find(o=>o.trialKey===key);
+ assert.equal(relic.type,"rune-relic"); walkTo(game,relic,true); assert.equal(essenceTrialTarget(game)?.key,key); assert.ok(interactEssenceTrial(game));
 }
 function gate(game,callback){
  const portal=game.scene.portals.find(p=>p.essenceTrialGate);
@@ -96,4 +98,26 @@ test("retreat and saving never persist a trial room or retain the prior guardian
  assert.ok(enterEssenceTrials(g,createEnemies));g.scene.enemies[0].hp=0;use(g,"mist");
  assert.ok(leaveEssenceTrials(g));assert.ok(enterEssenceTrials(g,createEnemies));
  assert.equal(g.scene.enemies[0].hp,18);assert.match(essenceTrialObjective(g),/defeat/);
+});
+
+test("rune clues render as distinct stone relics without any signboard assets",async()=>{
+ const {drawEssenceRelic}=await import("../rpg/script/essence-relic-art.js");
+ const {game,scenes}=fixture();
+ game.world.objects=[];placeEssenceSorcerer(game.world,arrival);
+ game.world.objects.push({type:"sign",id:"wooden-guide"});
+ stripWorldSignboards(game.world);
+ assert.equal(game.world.objects.some(o=>o.type==="sign"),false);
+ const outdoor=game.world.objects.filter(o=>o.type==="rune-relic");
+ assert.equal(outdoor.length,2);
+ for(const o of [...outdoor,...scenes.flatMap(s=>s.objects)]){
+  const parts=[];
+  assert.equal(o.type,"rune-relic");
+  drawEssenceRelic((...a)=>parts.push(a),o,o.x+.5,0,o.y+.5);
+  assert.ok(parts.length>=5);
+  assert.ok(parts.every(p=>p.slice(1).every(Number.isFinite)));
+ }
+ const profiles=["tablet","focus","pedestal"].map(relicForm=>{
+  const types=[];drawEssenceRelic(type=>types.push(type),{relicForm},0,0,0);return types.join(",");
+ });
+ assert.equal(new Set(profiles).size,3);
 });
