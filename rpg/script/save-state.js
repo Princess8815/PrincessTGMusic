@@ -1,3 +1,4 @@
+import {MAGIC_SKILL,magicSpell} from "./magic.js";
 import {ARCANE_SKILL} from "./arcane-catalog.js";
 import {restoreOffers} from "./grand-exchange.js";
 import {restoreShards} from "./stamina-shards.js";
@@ -29,6 +30,7 @@ export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const climb=p.climb,anchor=climb?.path?.points?.[climb.down?climb.path.points.length-1:0],exit=game.railRide?.origin??game.railStationReturn??dungeonSavePosition(w,p)??(anchor?{x:anchor.x*w.tileSize,y:anchor.z*w.tileSize,mapId:p.mapId,facing:p.facing}:null);
   const features=restoreFeatures(game.featureState);
   if(p.skills[ARCANE_SKILL])features.arcaneCrafting={xp:encodeXp(p.skills[ARCANE_SKILL].xp)};
+  if(p.skills[MAGIC_SKILL])features.magicCombat={xp:encodeXp(p.skills[MAGIC_SKILL].xp),spell:magicSpell(p.magicSpell)?.id??""};
   return {
     features,
     position:{x:exit?.x??Math.round((p.testFlight?.scene===game.scene?p.testFlight.safe.x:p.x)*100)/100,y:exit?.y??Math.round((p.testFlight?.scene===game.scene?p.testFlight.safe.y:p.y)*100)/100,facing:exit?.facing??p.facing,mapId:exit?.mapId??validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,abyssalHighestClear:p.abyssalHighestClear??0,staminaShards:restoreShards(p.staminaShards),ratQuest:ratState(game.ratQuest),elevation:p.elevation??0,lodestones:restoreLodestones(p.lodestones),mineResources:Object.fromEntries(Object.values(w.interiors).filter(d=>d.mine&&([...d.rocks.values()].some(r=>r.remaining<r.maxHardness)||d.objects.some(o=>o.id.startsWith("rock-drop-")||d.customMineFloor&&o.id.startsWith("tree-drop-"))||d.customMineFloor&&[...d.trees.values()].some(t=>t.remaining<t.maxHardness))).map(d=>[d.id,{rocks:[...d.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),mined:d.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),...(d.customMineFloor?{trees:[...d.trees.values()].filter(t=>t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),felled:d.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected,quantity:o.quantity}))}:{})}])),dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,slimeBurrowDiscovered:p.slimeBurrowDiscovered===true,guidesSeen:restoreGuides(game.guidesSeen),farmEstateVersion:1,farmLand:[...(w.farmLand??[])],farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true,testExchangeOffers:restoreOffers(game.exchangeOffers,w.items)}:{}),combatStyle:p.combatStyle,weaponSheathed:!!(game.rangeRun?.sheathed??p.weaponSheathed),quickFood:null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
@@ -36,7 +38,7 @@ export function captureSave(game){
     messages:game.messages.snapshot(),
     shopPurchases:{...game.shopPurchases},
     stats:{health:p.stats.health,stamina:p.stats.stamina},
-    skills:Object.fromEntries(Object.entries(p.skills).filter(([id])=>id!==ARCANE_SKILL).map(([id,s])=>[id,encodeXp(s.xp)])),
+    skills:Object.fromEntries(Object.entries(p.skills).filter(([id])=>id!==ARCANE_SKILL&&id!==MAGIC_SKILL).map(([id,s])=>[id,encodeXp(s.xp)])),
     inventory:{coins:i.coins,slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
     equipment:structuredClone(game.rangeRun?.slots??p.equipment.slots),activeTool:game.rangeRun?.tool??tools.currentType??"sword",
     trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})).concat([...w.streamTreeDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
@@ -61,9 +63,10 @@ export function restoreSave(game,state){
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
   const pos=state.position;p.weaponSheathed=pos?.weaponSheathed===true;restoreLand(w,pos?.farmLand);initConstruction(game);
   p.elevation=0; // Ground level until vertical traversal is implemented.
+  p.magicSpell=magicSpell(game.featureState.magicCombat?.spell)?.id??"";
   for(const [id,skill] of Object.entries(p.skills)){
-    const raw=id===ARCANE_SKILL?game.featureState.arcaneCrafting?.xp:state.skills?.[id];
-    const xp=id===ARCANE_SKILL&&typeof raw==="string"&&raw.length>128?null:parseXp(raw);if(xp!==null){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
+    const raw=id===ARCANE_SKILL?game.featureState.arcaneCrafting?.xp:id===MAGIC_SKILL?game.featureState.magicCombat?.xp:state.skills?.[id];
+    const xp=(id===ARCANE_SKILL||id===MAGIC_SKILL)&&typeof raw==="string"&&raw.length>128?null:parseXp(raw);if(xp!==null){skill.xp=xp;skill.level=levelForXp(xp,skill.curve);}
   }
   if(["attack","strength","defense"].includes(pos?.combatStyle))p.combatStyle=pos.combatStyle;
   p.quickFood=null; // Legacy assigned food removed; selected hotbar food is used instead.

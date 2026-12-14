@@ -1,3 +1,4 @@
+import {MAGIC_SPELLS,magicSpell} from "./magic.js";
 import {combatProfile, hitChance, STYLES} from "./combat.js";
 import {isBow,BOW_MIN_COMBAT_DRAW} from "./archery.js";
 import {armorMatchup, bestMeleeType, defenseAgainst, isArcaneStaff, magicAttackProfile, MELEE_DAMAGE_TYPES} from "./combat-style-stats.js";
@@ -49,11 +50,11 @@ export function estimateCombat(input={}){
   return slot==="sword"?weapon:slot==="ammo"&&ranged?ammo:slot==="chest"&&ranged?{category:"Armor",rangedStrength:stats.rangedStrength}:null;
  };
  const player={
-  skills:Object.fromEntries(["attack","strength","ranged"].map(id=>[id,{level:stats[id]}])),
-  equipment:{item:equipped},
+  skills:Object.fromEntries(["attack","strength","ranged","magic"].map(id=>[id,{level:stats[id]}])),
+  equipment:{item:equipped},magicSpell:input.magicSpell,
   mount:{attack:stats.mountAttack}
  };
- const profile=magic&&!isArcaneStaff(gear?.sword)?magicAttackProfile({level:stats.magic,magicAttack:stats.magicAttack,magicDamage:stats.magicDamage,spellBase:stats.spellBase})
+ const profile=magic&&!isArcaneStaff(gear?.sword)?magicAttackProfile({level:stats.magic,magicAttack:stats.magicAttack,magicDamage:stats.magicDamage,spellBase:magicSpell(input.magicSpell)?.base??stats.spellBase})
   :combatProfile(player,style,32,stats.draw/100);
  const {maxHit}=profile,actualDamageType=magic?damageType:profile.damageType;
  const armorBonus=input.targetGear?combatTotals({item:slot=>input.targetGear[slot]})[actualDamageType+"Defense"]:input.armorType==="none"?0:["melee","ranged","magic"].includes(input.armorType)?armorMatchup(input.armorType,stats.armorRating)[actualDamageType+"Defense"]:stats.armorBonus;
@@ -138,6 +139,7 @@ export function mountCombatWikiCalculator(container,game,world){
   for(const [id,title] of options){const option=node("option",title);option.value=id;field.append(option);}
   field.setAttribute("aria-label",caption);label.append(field);host.append(label);return {label,field};
  };
+ const spell=makeSelect("Staff spell",[["","Staff pulse / custom"],...Object.values(MAGIC_SPELLS).map(s=>[s.id,s.name+" · Magic "+s.level])]);
  const melee=makeSelect("Melee damage type",[["stab","Stab"],["slash","Slash"],["crush","Crush"]]);
  const targetOptions=[["custom","Custom bonus (starts at 0)"],["none","No armor"],["melee","Melee armor"],["ranged","Ranged armor"],["magic","Magic armor (preview)"]];
  const targetArmor=makeSelect("Target armor",targetOptions,targetControls);
@@ -218,7 +220,7 @@ export function mountCombatWikiCalculator(container,game,world){
  calculator.append(heading,modes,dealt,taken);container.replaceChildren(calculator);
  const read=()=>({...Object.fromEntries(Object.entries(inputs).map(([key,{input}])=>[key,input.value])),style:style.value,meleeType:melee.field.value,armorType:targetArmor.field.value});
  function render(){
-  const input=read(),ranged=input.style==="ranged",magic=input.style==="magic";
+  const input={...read(),magicSpell:spell.field.value},ranged=input.style==="ranged",magic=input.style==="magic";
   renderGearChoices(magic?"magic":ranged?"ranged":"melee");
   gearAmmo.label.hidden=!ranged;
   const attackSet=catalogue?.armorSets.find(set=>"set:"+set.id===attackerArmor.field.value);
@@ -238,12 +240,14 @@ export function mountCombatWikiCalculator(container,game,world){
   for(const key of ["ranged","draw"])inputs[key].label.hidden=!ranged;
   for(const key of ["rangedAttack","rangedStrength","bowPower","arrowDamage"])inputs[key].label.hidden=!ranged||usingGear;
   const actualStaff=magic&&isArcaneStaff(setWeapon);
-  for(const key of ["magic","magicAttack","magicDamage","spellBase"])inputs[key].label.hidden=!magic||actualStaff;
+  spell.label.hidden=!magic;
+  inputs.magic.label.hidden=!magic;
+  for(const key of ["magicAttack","magicDamage","spellBase"])inputs[key].label.hidden=!magic||actualStaff||(key==="spellBase"&&!!input.magicSpell);
   inputs.mountAttack.label.hidden=magic&&!actualStaff;
-  chartFold.hidden=actualStaff;
+  chartFold.hidden=false;
   inputs.armorRating.label.hidden=!["melee","ranged","magic"].includes(input.armorType);
   inputs.armorBonus.label.hidden=input.armorType!=="custom";
-  drawText.textContent=ranged?`Draw: ${input.draw}%${Number(input.draw)<100*BOW_MIN_COMBAT_DRAW?" (too low to fire)":""}`:magic?(actualStaff?"Actual staff damage. Staffs currently use their built-in power, not a trained Magic level.":"Custom spell test. Choose a staff under Gear loadout for its real damage."):"";
+  drawText.textContent=ranged?`Draw: ${input.draw}%${Number(input.draw)<100*BOW_MIN_COMBAT_DRAW?" (too low to fire)":""}`:magic?(actualStaff?"Staff power and your Magic level both affect damage.":"Custom spell test. Choose a staff under Gear loadout for its real damage."):"";
   for(const [key,{slider}] of Object.entries(inputs))if(slider)slider.value=String(Math.min(quickSliders[key],Number(input[key])));
   const result=estimateCombat(input);
   matchupNote.textContent=`${targetSet?targetSet.name+" · ":""}Armor vs ${result.damageType}: ${result.armorBonus>0?"+":""}${fmt(result.armorBonus)}. Melee armor is weak to magic; ranged armor to melee; magic armor to ranged.`;
@@ -263,11 +267,12 @@ export function mountCombatWikiCalculator(container,game,world){
  });
  style.addEventListener("change",render);
  melee.field.addEventListener("change",render);
+ spell.field.addEventListener("change",render);
  targetArmor.field.addEventListener("change",()=>{targetNote.hidden=true;render();});
  for(const {field} of [attackerArmor,gearWeapon,gearAmmo])field.addEventListener("change",render);
  function clearGear(){for(const {field} of [attackerArmor,gearWeapon,gearAmmo])field.value="";}
  const apply=(settings)=>{
-  style.value=settings.style;melee.field.value=settings.meleeType;targetArmor.field.value=settings.armorType;
+  style.value=settings.style;spell.field.value=settings.magicSpell??"";melee.field.value=settings.meleeType;targetArmor.field.value=settings.armorType;
   for(const [key,{input}] of Object.entries(inputs))input.value=String(settings[key]);
   render();
  };
@@ -278,7 +283,7 @@ export function mountCombatWikiCalculator(container,game,world){
   clearGear();
   apply({...read(),
    style:isBow(weapon)?"ranged":isArcaneStaff(weapon)?"magic":STYLES.includes(player.combatStyle)?player.combatStyle:"attack",
-   magic:player.skills?.magic?.level??1,magicAttack:totals.magicAttack,magicDamage:totals.magicDamage,spellBase:weapon?.arcaneBaseDamage??1,
+   magic:player.skills?.magic?.level??1,magicSpell:player.magicSpell,magicAttack:totals.magicAttack,magicDamage:totals.magicDamage,spellBase:weapon?.arcaneBaseDamage??1,
    attack:player.skills?.attack?.level??1,strength:player.skills?.strength?.level??1,ranged:player.skills?.ranged?.level??1,
    meleeType,meleeAccuracy:totals[meleeType+"Attack"],
    strengthBonus:totals.strengthBonus,rangedAttack:totals.rangedAttack,
