@@ -48,18 +48,18 @@ test("all runes exist, flags match the item catalog, and spell charges are atomi
  assert.match(spendSpellRunes(vamp,vamp.level,bag,{}),/Paid membership/);assert.equal(bag.exchanges,0);
  assert.ok(vamp.healFraction>0&&vamp.healFraction<.5);assert.ok(magicSpell("bind").bindMs>0);
 });
-test("Law Runes use essence at the existing solved Earth altar, not another locator",()=>{
+test("Law Runes use essence only at the solved Law Altar",()=>{
  const inv=inventory({[ESSENCE]:3});let xp=0;
  const game={active:true,inventory:inv,world:{items},player:{skills:{arcane_crafting:{level:LAW_RUNE.level-1}}},gainXp(_id,n){xp+=n;return {amount:n};}};
- assert.match(craftAltarRunes(game,"earth",1,()=>true,"law").reason,/level 18/);
+ assert.match(craftAltarRunes(game,"law",1,()=>true).reason,/level 18/);
  game.player.skills.arcane_crafting.level++;
- assert.equal(craftAltarRunes(game,"law",1,()=>true).ok,false);
+ assert.equal(craftAltarRunes(game,"earth",1,()=>true,"law").ok,false);
  assert.equal(craftAltarRunes(game,"air",1,()=>true,"law").ok,false);
- assert.equal(craftAltarRunes(game,"earth",1,()=>false,"law").ok,false);
+ assert.equal(craftAltarRunes(game,"law",1,()=>false).ok,false);
  assert.equal(inv.exchanges,0);
- assert.equal(craftAltarRunes(game,"earth",2,()=>true,"law").ok,true);
+ assert.equal(craftAltarRunes(game,"law",2,()=>true).ok,true);
  assert.equal(inv.count(ESSENCE),1);assert.equal(inv.count("rune_law"),2);assert.equal(xp,2*LAW_RUNE.xp);
- assert.equal(items.rune_law.stackLimit,9999);assert.equal(items.rune_locator_law,undefined);
+ assert.equal(items.rune_law.stackLimit,9999);assert.equal(items.rune_locator_law.arcaneLocator,"law");assert.equal(items.rune_law.source,"Law Altar");
 });
 
 test("elemental cooldown rises from fast Dust to slower endgame casts",()=>{

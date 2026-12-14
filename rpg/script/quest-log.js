@@ -1,3 +1,4 @@
+import {BOARDWALK_CHAPTER,parkJournal} from "./theme-park-quest.js";
 import {ratJournal} from "./mayor-quest.js";
 // Quest descriptions reveal only events the player has reached.
 export const QUEST_COLORS={unstarted:"#55baff",started:"#ffe078",completed:"#91e3a2"};
@@ -13,7 +14,7 @@ export function fisherJournal(q,hasBrokenRod=false){
  if(completed)notes.push("Old Fin decided he was getting too old to fish and let me keep the rod. I can now fish! I earned 1 Quest Point.");
  return {id:"fishermens_lost_rod",name:"Fishermen's Lost Rod",status,startNpc:"old-fin",start:"Old Fin, on the west bank of the river in Willowfin Village, just north of the bridge.",notes};
 }
-export function questEntries(game){const entries=[fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game)];if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});return entries;}
+export function questEntries(game){const entries=[fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game),parkJournal(game)];if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});return entries;}
 // Markers follow live NPC positions and current objectives. Never mark a completed quest.
 export function questLocations(game,scene){
  const out=[],w=game.world??scene,outside=scene===w||scene.id==="outside",entries=questEntries(game),completed=new Set(game.player?.completedQuests??[]);
@@ -33,6 +34,9 @@ export function questLocations(game,scene){
    if(outside)put(q,portal("townhall")??object("townhall-marker"),"Town Hall");
    if(scene.id==="townhall"){put(q,object("mayor-maribel"),"Mayor Maribel");if(stage===1)put(q,portal("rat-cellar")??object("cellar-stairs"),"Mayor's Cellar");}
    if(stage===1&&scene.id==="rat-cellar")put(q,boss("rat-king"),"Rat King");
+  }else if(q.id===BOARDWALK_CHAPTER){
+   if(outside)put(q,portal("starlight-boardwalk"),"Starlight Boardwalk");
+   else if(scene.themePark)put(q,object(q.parkTarget),"The Last Lantern");
   }else put(q,object(q.startNpc),q.start);
  }
  return out;

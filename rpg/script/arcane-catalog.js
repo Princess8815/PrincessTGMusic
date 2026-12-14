@@ -1,6 +1,5 @@
 export const ARCANE_SKILL="arcane_crafting";
 export const ESSENCE="rune_essence";
-export const LAW_RUNE=Object.freeze({id:"law",name:"Law",rune:"rune_law",color:"#eedca1",altar:"earth",level:18,xp:25,memberOnly:false});
 export const ROD_OF_RUNECRAFTING="rod_of_runecrafting";
 const catalogue=[
  // type, required Arcane Crafting level, rune XP, paired staff timber, colour, paid only
@@ -18,12 +17,14 @@ const catalogue=[
  ["blood",66,89,"blood_log","#ff6f8b",true],
  ["arcana",76,112,"magic_log","#cc9bff",true],
  ["axorune",88,142,"axolotl_log","#ff94d3",true],
+ ["law",18,25,null,"#eedca1"],
 ];
 export const ARCANE_RUNES=Object.freeze(Object.fromEntries(catalogue.map(([id,level,xp,log,color,memberOnly],index)=>[id,Object.freeze({
- id,level,xp,log,color,memberOnly:!!memberOnly,name:id[0].toUpperCase()+id.slice(1),rune:"rune_"+id,locator:"rune_locator_"+id,staffCost:4+Math.floor(index*.8)
+ id,level,xp,log,color,memberOnly:!!memberOnly,name:id[0].toUpperCase()+id.slice(1),rune:"rune_"+id,locator:"rune_locator_"+id,staffCost:log?4+Math.floor(index*.8):0
 })])));
+export const LAW_RUNE=ARCANE_RUNES.law;
 const alternateAltars={golden_log:"cosmic"};
-export const runeForLog=id=>Object.values(ARCANE_RUNES).find(r=>r.log===id)??ARCANE_RUNES[alternateAltars[id]]??ARCANE_RUNES.air;
+export const runeForLog=id=>Object.values(ARCANE_RUNES).find(r=>r.log&&r.log===id)??ARCANE_RUNES[alternateAltars[id]]??ARCANE_RUNES.air;
 export const isStaffLog=id=>id==="wood"||/_log$/.test(id);
 export const plainStaffId=log=>log==="wood"?"wooden_staff":log.replace(/_log$/,"_staff");
 export const attunedStaffId=log=>"attuned_"+plainStaffId(log);
@@ -38,10 +39,9 @@ export function registerArcaneItems(items){
  items[ROD_OF_RUNECRAFTING]={name:"Rod of Runecrafting (Incomplete)",icon:"✧",category:"Material",status:"Available",source:"Rune Essence Mine chest",description:"An incomplete, members-only component for future high-level staff crafting. It cannot be wielded yet.",maxStack:1,stackLimit:1,tradeable:false,recipeLocked:true,arcaneMembersOnly:true,memberOnly:true};
  for(const r of Object.values(ARCANE_RUNES)){
   const member=r.memberOnly?{arcaneMembersOnly:true,memberOnly:true,tradeable:false}:{};
-  items[r.rune]={name:r.name+" Rune",icon:"◆",category:"Material",status:"Available",source:r.name+" Altar",tradeable:false,description:"A stackable rune used in Arcane Crafting.",maxStack:9999,stackLimit:9999,arcaneRune:r.id,...member};
+  items[r.rune]={name:r.name+" Rune",icon:r.id==="law"?"◇":"◆",category:"Material",status:"Available",source:r.name+" Altar",tradeable:false,description:r.id==="law"?"Shape Rune Essence at the Law Altar with Arcane Crafting level "+r.level+". Used in teleportation spells.":"A stackable rune used in Arcane Crafting.",maxStack:9999,stackLimit:9999,arcaneRune:r.id,...member};
   items[r.locator]={name:r.name+" Altar Locator",icon:"🧭",category:"Tool",status:"Available",source:"Portable Crafting",description:"Use outdoors to point toward the "+r.name+" Altar.",maxStack:1,stackLimit:1,tradeable:false,arcaneLocator:r.id,...member};
  }
- items[LAW_RUNE.rune]={name:"Law Rune",icon:"◇",category:"Material",status:"Available",source:"Earth Altar",description:"Shape rune essence at the Earth Altar with Arcane Crafting level 18. Used in teleportation spells.",maxStack:9999,stackLimit:9999,arcaneRune:LAW_RUNE.id,tradeable:false};
  for(const [log,item] of logs){
   const r=runeForLog(log),name=logName(log,item);
   const level=log==="golden_log"?45:r.level;
@@ -58,7 +58,7 @@ export function arcanePortableRecipes(recipes,items){
   recipes[id]={skill:"crafting",level:1,xp:5,ingredients:[{id:"stone",quantity:1},{id:"stick",quantity:1}],quantity:1,requires:[]};
  }
  // Use the real item catalogue, including added logs when supplied at runtime.
- const logs=items?arcaneStaffLogs(items):[...new Set([...catalogue.map(t=>t[3]),...Object.keys(alternateAltars)])].map(id=>[id,null]);
+ const logs=items?arcaneStaffLogs(items):[...new Set([...catalogue.map(t=>t[3]).filter(Boolean),...Object.keys(alternateAltars)])].map(id=>[id,null]);
  for(const [log] of logs){
   const r=runeForLog(log),level=log==="golden_log"?24:Math.max(1,Math.ceil(r.level*.55));
   recipes[plainStaffId(log)]={skill:"fletching",level,xp:7+Math.floor(level*.8),ingredients:[{id:log,quantity:1}],quantity:1,requires:["knife"]};

@@ -28,7 +28,7 @@ import {restoreGuides} from "./guides.js";
 // Feature modules own their schema and defaults; never store trusted entitlements here.
 export function restoreFeatures(raw){return raw&&typeof raw==='object'&&!Array.isArray(raw)?structuredClone(raw):{};}
 export function captureSave(game){
-  const {player:p,inventory:i,world:w,tools}=game;const climb=p.climb,anchor=climb?.path?.points?.[climb.down?climb.path.points.length-1:0],exit=game.railRide?.origin??game.railStationReturn??dungeonSavePosition(w,p)??(anchor?{x:anchor.x*w.tileSize,y:anchor.z*w.tileSize,mapId:p.mapId,facing:p.facing}:null);
+  const {player:p,inventory:i,world:w,tools}=game;const climb=p.climb,anchor=climb?.path?.points?.[climb.down?climb.path.points.length-1:0],exit=game.parkRideAnchor??game.railRide?.origin??game.railStationReturn??dungeonSavePosition(w,p)??(anchor?{x:anchor.x*w.tileSize,y:anchor.z*w.tileSize,mapId:p.mapId,facing:p.facing}:null);
   const features=restoreFeatures(game.featureState);
   if(p.skills[ARCANE_SKILL])features.arcaneCrafting={xp:encodeXp(p.skills[ARCANE_SKILL].xp)};
   if(game.combatLoadouts)features.combatLoadouts=restoreCombatLoadouts(game.combatLoadouts.data);

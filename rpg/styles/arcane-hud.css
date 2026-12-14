@@ -10,3 +10,7 @@
 #rpg-combat-loadout-bar>strong{background:#223b42;border-color:#d3ad64}
 #rpg-combat-loadout-bar>[aria-disabled]{opacity:.68}
 @media(max-width:640px){#rpg-combat-loadout-bar{font-size:.67rem;gap:.12rem}#rpg-combat-loadout-bar>*{padding:.2rem .3rem}}
+.boardwalk-ride-hud{position:absolute;z-index:9;top:10%;left:50%;transform:translateX(-50%);margin:0;padding:.55rem .8rem;border:1px solid #f2ca75;border-radius:.5rem;text-align:center;pointer-events:none;background:#102832ec;color:#fff0cd;font-weight:650;max-width:min(85vw,33rem)}
+.boardwalk-ride-hud[hidden]{display:none}
+.boardwalk-story{width:min(90vw,34rem);line-height:1.5}
+.boardwalk-story .boardwalk-story-hint{color:#f2d68c;border-left:3px solid #ce9e59;padding-left:.7rem}
