@@ -2,17 +2,20 @@ import {AIR_GAPS,airGapAt,airRuinBand,drawAirRuinFloor} from "./air-ruin-floor.j
 export {AIR_GAPS,airGapAt} from "./air-ruin-floor.js";
 import {resetJump} from "./player-motion.js";
 import {drawAltarStone} from "./altar-stone-art.js";
-// Whisperwind's route and scenery share one pattern, so the engraved path
-// always passes through real openings rather than pointing into a wall.
+// The maze has no signs, arrows, or special lighting at its crossing.
 export const AIR_WIDTH=19,AIR_HEIGHT=23;
 export const AIR_SPAWN={x:9,y:20},AIR_EXIT={x:9,y:21},AIR_CENTER={x:9,y:4};
-export const AIR_WINDBREAKS=[
- {z:16,from:3,to:13,gap:6},
- {z:12,from:5,to:15,gap:11},
- {z:8,from:3,to:13,gap:7}
-];
-export const AIR_PATH=[
- [9,20],[9,19],[7,19],[7,17],[7,15],[7,13],[12,13],[12,11],[8,11],[8,8],[8,6],[9,6],[9,4]
+const RUIN_WALLS=[
+ // Entry branches. The west pocket ends at the rift; turn through the
+ // broken wall at the rear of the middle passage to reach the east deck.
+ [1,19,4,19],[7,19,11,19],[15,19,17,19],
+ [11,15,11,16],[11,18,11,20],
+ [1,16,3,16],[6,16,11,16],[14,16,15,16],
+ [16,15,16,15],[4,15,4,15],
+ // On the far deck, a narrow approach opens into blind side galleries.
+ [1,7,4,7],[7,7,11,7],[14,7,17,7],
+ [1,5,3,5],[6,5,14,5],[17,5,17,5],
+ [8,6,8,7],[15,7,15,8]
 ];
 export const AIR_FALL_LIMIT=.86;
 const AIR_FALL_GRAVITY=15;
@@ -54,9 +57,7 @@ export function checkAirLanding(game,dt=1/60){
 }
 export function airSanctuaryTiles(){
  const cells=Array.from({length:AIR_HEIGHT},(_,z)=>Array.from({length:AIR_WIDTH},(_,x)=>x===0||z===0||x===AIR_WIDTH-1||z===AIR_HEIGHT-1?"l":"."));
- for(const {z,from,to,gap} of AIR_WINDBREAKS){
-  for(let x=from;x<=to;x++)if(x<gap||x>gap+2)cells[z][x]="l";
- }
+ for(const [a,b,c,d] of RUIN_WALLS)for(let z=b;z<=d;z++)for(let x=a;x<=c;x++)cells[z][x]="l";
  return cells.map(row=>row.join(""));
 }
 const white=0xd5d9cf,shade=0x879f9c,ledge=0xaabbac,brass=0xa88a50,trace=0x7dcec4,deep=0x254b55,sea=0x488d8c;
@@ -107,7 +108,7 @@ export function drawAirSanctuary(add,scene,ground,near=()=>true){
   if(x>0&&x<AIR_WIDTH-1&&tiles[z][x]!=="#"&&airRuinBand(z))continue;
   if(tiles[z][x]==="#"){
    const boundary=z===0||z===AIR_HEIGHT-1||x===0||x===AIR_WIDTH-1;
-   const h=boundary?.76:(.68+(seed%8)*.09);
+   const h=boundary?.94:(1.12+(seed%8)*.094);
    add("box",shade,u,y+.09,v,.998,.18,.998);
    add("box",seed%3===0?ledge:white,u,y+.15+h/2,v,.975,h,.89);
    add("box",ledge,u,y+h+.16,v,.99,.11,.95);
@@ -123,7 +124,7 @@ export function drawAirSanctuary(add,scene,ground,near=()=>true){
   }
  }
  drawAirRuinFloor(add,ground,near);
- for(const [x,z] of [[2,6],[16,6],[2,20],[16,20]]){
+ for(const [x,z] of [[2,3],[16,3],[2,21],[16,21]]){
   if(!near(x+.5,z+.5))continue;
   const u=x+.5,v=z+.5,y=ground(u,v);
   drawPool(add,u,v,y);column(add,u,y,v-1.25,.72,true);
@@ -154,7 +155,7 @@ export function updateAirFocus(view,scene,now){
   const gusts=view.entity("whisperwind:gust:"+start,"construction-readout",{},""),z=(start+end)/2;
   if(!gusts.userData.wind){
    gusts.userData.wind=true;
-   for(let i=0;i<6;i++){
+   for(let i=0;i<13;i++){
     const scale=.31+(i%4)*.11;
     const ribbon=view.piece(gusts,"box",i%3?0x93b5bd:0xb0cbd0,0,0,0,scale,.012,.027,0,0,"gloss");
     ribbon.castShadow=false;

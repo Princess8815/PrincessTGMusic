@@ -1,3 +1,4 @@
+import {airGapAt} from "../rpg/script/air-ruin-floor.js";
 import {altarLocatorRequirement} from "../rpg/script/arcane-catalog.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -30,7 +31,7 @@ test("dev catalog supports all fifteen altars; replay rejects duplicate/invalid 
  assert.equal(applyAssetEdit(w,e),true);
 });
 
-test("all trials have unique connected pedestrian routes to the center and a usable exit",()=>{
+test("all trials have unique routes and usable exits; only Air requires a jump",()=>{
  const w=world(),geometries=new Set(),members=new Set(["astral","blood","arcana","axorune"]);
  ARCANE_ALTAR_TYPES.forEach((type,i)=>{
   const x=4+i*2,y=5;assert.equal(applyAssetEdit(w,edit(type,x,y)),true);
@@ -53,12 +54,12 @@ test("all trials have unique connected pedestrian routes to the center and a usa
   let reached=false;
   for(let index=0;index<queue.length;index++){
    const q=queue[index],k=q.x+","+q.y;
-   if(visited.has(k)||room.tiles[q.y]?.[q.x]!=="."||!canOccupy(room,(q.x+.5)*48,(q.y+.5)*48,p.radius))continue;
+   if(visited.has(k)||room.tiles[q.y]?.[q.x]!=="."||!canOccupy(room,(q.x+.5)*48,(q.y+.5)*48,p.radius)||type==="air"&&airGapAt(q.x+.5,q.y+.5))continue;
    visited.add(k);
    if(arcaneFocusNear(room,{...p,x:(q.x+.5)*48,y:(q.y+.5)*48})?.type===type){reached=true;break;}
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])queue.push({x:q.x+dx,y:q.y+dy});
   }
-  assert.equal(reached,true,type+" has a walking route");
+  assert.equal(reached,type!=="air",type+" pedestrian route");
   const exit=room.portals[0];p.x=(exit.x+.5)*48;p.y=(exit.y+.5)*48;
   assert.equal(portalNear(room,p),exit);
   assert.equal(moveThroughPortal(w,p,exit),w);assert.equal(p.x,(x+.5)*48);
