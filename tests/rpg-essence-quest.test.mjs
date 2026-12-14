@@ -39,14 +39,54 @@ test("Vey's quest requires both teleport clues, a trial clear, essence, and a cr
 });
 
 test("an authored Air Altar takes priority and the fallback returns only if removed",async()=>{
- const {installStarterAirAltar,applyArcaneAltarEdit,arcaneLocatorTarget}=await import("../rpg/script/arcane-altars.js");
+ const {BOARDWALK_AIR_ALTAR,installStarterAirAltar,applyArcaneAltarEdit,arcaneLocatorTarget}=await import("../rpg/script/arcane-altars.js");
  const g=fixture(),w=g.world;w.alwaysStarterAir=true;
  const allow=()=>"";
  assert.equal(installStarterAirAltar(w),true);
- assert.equal(arcaneLocatorTarget(w,{arcaneLocator:"air"}).tileX,34);
+ assert.equal(arcaneLocatorTarget(w,{arcaneLocator:"air"}).tileX,BOARDWALK_AIR_ALTAR.x);
  assert.equal(applyArcaneAltarEdit(w,{id:"air",uid:"air-1",action:"place",x:38,y:25},allow),true);
  assert.equal(w.portals.filter(p=>p.arcaneAltar==="air").length,1);
  assert.equal(arcaneLocatorTarget(w,{arcaneLocator:"air"}).tileX,38);
  assert.equal(applyArcaneAltarEdit(w,{id:"air",uid:"air-2",action:"remove",source:"arcane-altar-air"},allow),true);
- assert.equal(arcaneLocatorTarget(w,{arcaneLocator:"air"}).tileX,34);
+ assert.equal(arcaneLocatorTarget(w,{arcaneLocator:"air"}).tileX,BOARDWALK_AIR_ALTAR.x);
+});
+
+test("a failed first haul does not trap the player before the locator",()=>{
+ const g=fixture(),air=ARCANE_RUNES.air;
+ g.featureState.essenceQuest={stage:3};g.player.mapId="trial";
+ assert.equal(awakenEssenceRock(g),true);assert.equal(leaveEssenceMine(g,"fall"),true);
+ assert.equal(g.inventory.count(ESSENCE_ITEM),0);
+ const reward=essenceQuestAction(g,SORCERER);
+ assert.match(reward.body,/Starlight Boardwalk/);
+ assert.equal(g.inventory.count(air.locator),1);assert.equal(essenceQuestStage(g),5);
+ assert.match(essenceJournal(g).objective,/Rune Essence/);
+ assert.equal(essenceJournal(g).target,SORCERER);
+ g.inventory.add(ESSENCE_ITEM,1);
+ assert.equal(essenceJournal(g).target,"arcane-altar-air");
+ assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);
+ assert.equal(essenceQuestAction(g,SORCERER).complete,true);
+});
+
+test("a banked locator is not duplicated, and a full pack gets a recoverable instruction",()=>{
+ const g=fixture(),air=ARCANE_RUNES.air;
+ g.featureState.essenceQuest={stage:4};
+ for(let i=0;i<30;i++)g.inventory.add(ESSENCE_ITEM,1);
+ assert.match(essenceQuestAction(g,SORCERER).body,/Free one inventory slot/);
+ assert.equal(essenceQuestStage(g),4);
+ g.bank={stacks:{[air.locator]:1}};
+ assert.match(essenceQuestAction(g,SORCERER).body,/withdraw it/);
+ assert.equal(essenceQuestStage(g),5);
+ assert.equal(g.inventory.count(air.locator),0);
+ assert.match(essenceJournal(g).objective,/Withdraw/);
+});
+
+test("crafting Air on a self-made locator after the trials still counts after Vey tunes it",()=>{
+ const g=fixture(),air=ARCANE_RUNES.air;
+ g.featureState.essenceQuest={stage:4};
+ g.inventory.add(air.locator,1);g.inventory.add(ESSENCE_ITEM,1);
+ assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);
+ assert.equal(essenceQuestStage(g),4);
+ assert.match(essenceQuestAction(g,SORCERER).body,/already crafted/);
+ assert.equal(essenceQuestStage(g),6);
+ assert.equal(essenceQuestAction(g,SORCERER).complete,true);
 });

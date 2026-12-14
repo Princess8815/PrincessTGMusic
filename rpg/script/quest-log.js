@@ -1,3 +1,4 @@
+import {questResetInfo,resetQuest} from "./quest-reset.js";
 import {ESSENCE_QUEST,essenceJournal} from "./essence-quest.js";
 import {BOARDWALK_CHAPTER,parkJournal} from "./theme-park-quest.js";
 import {ratJournal} from "./mayor-quest.js";
@@ -38,7 +39,7 @@ export function questLocations(game,scene){
   }else if(q.id===BOARDWALK_CHAPTER){
    if(outside)put(q,portal("starlight-boardwalk"),"Starlight Boardwalk");
    else if(scene.themePark)put(q,object(q.parkTarget),"The Last Lantern");
-  }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target);put(q,target,target?.name??target?.label??q.start);}}else put(q,object(q.startNpc),q.start);
+  }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target)??object(q.startNpc);put(q,target,target?.name??(q.target==="arcane-altar-air"?"Air Altar near Starlight Boardwalk":target?.label)??q.start);}}else put(q,object(q.startNpc),q.start);
  }
  return out;
 }
@@ -55,19 +56,58 @@ export function drawQuestIcon(c,q,r=7){
 export class QuestLog{
  constructor(game){
   this.game=game;this.selected=null;this.dialog=document.getElementById("quest-dialog");this.list=document.getElementById("quest-list");this.detail=document.getElementById("quest-detail");this.legend=document.getElementById("quest-legend");this.back=document.getElementById("quest-back");
-  document.getElementById("quest-open").onclick=()=>{if(!game.active||!game.world||document.querySelector("dialog[open]"))return;game.clearKeys();this.selected=null;this.render();this.dialog.showModal();};
+  this.objective=document.createElement("p");this.objective.className="quest-started";this.objective.hidden=true;
+  document.getElementById("quest-start").after(this.objective);
+  this.resetPanel=document.createElement("div");this.resetPanel.hidden=true;this.resetPanel.className="inventory-help";
+  this.resetButton=document.createElement("button");this.resetButton.type="button";this.resetButton.id="quest-reset";this.resetButton.textContent="Reset Quest";
+  this.resetHint=document.createElement("p");
+  this.confirmPanel=document.createElement("div");this.confirmPanel.id="quest-reset-confirmation";this.confirmPanel.hidden=true;
+  this.confirmText=document.createElement("p");
+  this.cancelReset=document.createElement("button");this.cancelReset.type="button";this.cancelReset.textContent="Keep Progress";
+  this.confirmReset=document.createElement("button");this.confirmReset.type="button";this.confirmReset.id="quest-reset-confirm";this.confirmReset.textContent="Reset Progress";
+  this.confirmPanel.append(this.confirmText,this.cancelReset,this.confirmReset);
+  this.resetMessage=document.createElement("p");this.resetMessage.setAttribute("role","status");
+  this.findQuest=document.createElement("button");this.findQuest.type="button";this.findQuest.textContent="Show Objective on Map";this.findQuest.id="quest-show-objective";
+  this.findQuest.onclick=()=>{const id=this.selected;if(!id||game.questResetPending)return;this.close();game.mapHUD?.openQuestObjective(id);};
+  this.detail.append(this.findQuest);
+  this.resetPanel.append(this.resetButton,this.resetHint,this.confirmPanel,this.resetMessage);
+  this.detail.append(this.resetPanel);
+  this.resetButton.onclick=()=>{const info=questResetInfo(game,this.selected);if(!info.available){this.render();return;}this.confirmText.textContent="Start this quest over from the beginning? "+info.detail;this.confirmPanel.hidden=false;this.resetButton.hidden=true;this.resetMessage.textContent="";this.cancelReset.focus();};
+  this.cancelReset.onclick=()=>this.hideResetConfirmation(true);
+  this.confirmReset.onclick=async()=>{
+   if(game.questResetPending)return;
+   this.confirmReset.disabled=this.cancelReset.disabled=this.back.disabled=true;
+   const result=await resetQuest(game,this.selected);
+   this.confirmReset.disabled=this.cancelReset.disabled=this.back.disabled=false;
+   this.hideResetConfirmation();this.render();this.resetPanel.hidden=false;
+   this.resetMessage.textContent=result.message;this.back.focus();
+  };
+  this.dialog.addEventListener("cancel",e=>{
+   if(game.questResetPending){e.preventDefault();return;}
+   if(!this.confirmPanel.hidden){e.preventDefault();this.hideResetConfirmation(true);}
+  });
+  document.getElementById("quest-open").onclick=()=>{if(!game.active||!game.world||document.querySelector("dialog[open]"))return;game.clearKeys();this.selected=null;this.clearReset();this.render();this.dialog.showModal();};
   document.getElementById("quest-close").onclick=()=>this.close();
-  this.back.onclick=()=>{const previous=this.selected;this.selected=null;this.render();[...this.list.children].find(b=>b.dataset.questId===previous)?.focus();};
+  this.back.onclick=()=>{const previous=this.selected;this.selected=null;this.clearReset();this.render();[...this.list.children].find(b=>b.dataset.questId===previous)?.focus();};
   this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});
  }
- close(){if(this.dialog.open)this.dialog.close();}
+ hideResetConfirmation(focus=false){this.confirmPanel.hidden=true;this.resetButton.hidden=false;if(focus)this.resetButton.focus();}
+ clearReset(){this.hideResetConfirmation();this.resetMessage.textContent="";}
+ close(){if(this.dialog.open&&!this.game.questResetPending)this.dialog.close();}
  render(){
   if(!this.game.fisherQuest)return;const quests=questEntries(this.game),q=quests.find(q=>q.id===this.selected);
   document.getElementById("quest-points").textContent=quests.filter(q=>q.status==="completed"&&q.id!=="abyssal_king_collectible").length+" Quest Points";
   this.list.hidden=Boolean(q);this.legend.hidden=Boolean(q);this.detail.hidden=!q;
-  if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;b.textContent=entry.name;b.setAttribute("aria-label",entry.name+", "+entry.status);b.onclick=()=>{this.selected=entry.id;this.render();this.back.focus();};return b;}));return;}
+  if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;b.textContent=entry.name;b.setAttribute("aria-label",entry.name+", "+entry.status);b.onclick=()=>{this.selected=entry.id;this.clearReset();this.render();this.back.focus();};return b;}));return;}
   const title=document.getElementById("quest-detail-name");title.textContent=q.name;title.className="quest-"+q.status;
   document.getElementById("quest-start").textContent=q.start;
+  this.objective.hidden=!q.objective;
+  this.objective.textContent=q.objective?"Current objective: "+q.objective:"";
+  this.findQuest.hidden=!q.objective||!this.game.world||this.game.scene?.essenceTrial||this.game.scene?.airSanctuary||this.game.scene?.essenceMine||!questLocations(this.game,this.game.world).some(target=>target.id===q.id);
+  const reset=questResetInfo(this.game,q.id);
+  this.resetPanel.hidden=q.status==="unstarted"&&!this.resetMessage.textContent;
+  this.resetButton.disabled=!reset.available;
+  this.resetHint.textContent=reset.reason;
   document.getElementById("quest-progress").replaceChildren(...q.notes.map((note,i)=>{const p=document.createElement("p");p.textContent=note;if(i<q.notes.length-1)p.className="quest-past-note";return p;}));
  }
 }
