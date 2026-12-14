@@ -50,7 +50,7 @@ test("the quest audio catalog matches every bundled track",()=>{
  assert.doesNotMatch(clue.body,/human/i);
  for(const name of mp3s)assert.ok(existsSync(new URL(name+".mp3",dir)));
 });
-test("dialogue defaults silent and recorded voices play only after opting in",()=>{
+test("recorded quest voices default on, with replay and mute under player control",()=>{
  const prior={Audio:globalThis.Audio,document:globalThis.document,localStorage:globalThis.localStorage};
  let active,frames=[],settings=new Map();
  class Element extends EventTarget {constructor(){super();this.children=[];this.open=true;this.dataset={};}append(...els){this.children.push(...els);}setAttribute(k,v){this[k]=v;}remove(){}}
@@ -65,16 +65,10 @@ test("dialogue defaults silent and recorded voices play only after opting in",()
  globalThis.localStorage={setItem:(k,v)=>settings.set(k,v)};
  try{
   const d=new Element(),q=attachQuestVoice({audio:{effectsVolume:.61}},d);
-  q.play(["park-ending-3a","park-ending-3b"]);
-  assert.deepEqual(frames,[]);
-  assert.equal(d.children[0].hidden,true);
-  assert.equal(d.children[0].children[0].disabled,true);
   const toggle=new Element();bindQuestVoiceToggle(toggle);
-  assert.equal(toggle["aria-pressed"],"false");
-  toggle.onclick();
-  assert.equal(d.children[0].hidden,false);
-  assert.deepEqual(frames,[],"opting in does not replay a line by itself");
+  assert.equal(toggle["aria-pressed"],"true");
   q.play(["park-ending-3a","park-ending-3b"]);
+  assert.equal(d.children[0].hidden,false);
   assert.equal(active.volume,.61);active.onended();
   assert.deepEqual(frames,["park-ending-3a.mp3","park-ending-3b.mp3"]);
   const [replay]=d.children[0].children;
@@ -82,7 +76,7 @@ test("dialogue defaults silent and recorded voices play only after opting in",()
   toggle.onclick();assert.ok(active.paused);assert.equal(toggle["aria-pressed"],"false");assert.ok([...settings.values()].includes("off"));
   assert.equal(d.children[0].hidden,true);replay.onclick();assert.equal(frames.length,2);
   toggle.onclick();assert.equal(frames.length,2);replay.onclick();assert.equal(frames.length,3);
-  d.open=false;d.dispatchEvent(new Event("close"));assert.ok(active.paused);assert.equal(active.src,"");toggle.onclick();
+  d.open=false;d.dispatchEvent(new Event("close"));assert.ok(active.paused);assert.equal(active.src,"");
  }finally{for(const [k,v] of Object.entries(prior))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
 
@@ -101,7 +95,6 @@ test("conversation captions advance by speaker and replay does not advance the s
  globalThis.Audio=Track;globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>new Element(),body:new Element(),getElementById:()=>null,querySelector:()=>opened?.open?opened:null});
  globalThis.localStorage={setItem(){}};
  try{
-  const toggle=new Element();bindQuestVoiceToggle(toggle);toggle.onclick();
   let finished=0;
   openQuestConversation({clearKeys(){},featureState:{characterVoice:"neutral"}},{heading:"Vey",voice:"rune-vey-tablet",body:"unused",complete:true},{id:"test-convo",onFinish:()=>{finished++;}});
   const [,line,,actions,voice]=opened.children;
@@ -132,7 +125,7 @@ test("conversation captions advance by speaker and replay does not advance the s
   assert.equal(game.featureState.essenceQuest.stage,1);
   assert.match(opened.children[1].children[1].textContent,/Maybe I should look around/);
   assert.ok(audioPaths.length>=before);
-  opened.close();toggle.onclick();
+  opened.close();
 
  }finally{for(const [k,v] of Object.entries(prior))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
@@ -174,14 +167,14 @@ test("unrecorded lines stay text-only even with recorded voices enabled",()=>{
  globalThis.SpeechSynthesisUtterance=class {};
  globalThis.Audio=class {constructor(){calls.push("audio");}};
  try{
-  const toggle=new El();bindQuestVoiceToggle(toggle);toggle.onclick();
+  const toggle=new El();bindQuestVoiceToggle(toggle);
   assert.equal(toggle["aria-pressed"],"true");
   const d=new El(),q=attachQuestVoice({audio:{effectsVolume:.4}},d);
   q.play("missing-example-clip",{actor:"masculine",text:"Read the whole clue."});
   assert.equal(d.children[0].hidden,true);
   d.children[0].children[0].onclick();
   assert.deepEqual(calls,[]);
-  d.dispatchEvent(new Event("close"));toggle.onclick();
+  d.dispatchEvent(new Event("close"));
  }finally{for(const [k,v] of Object.entries(before))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
 
@@ -201,4 +194,22 @@ test("fit spindle and raise lantern are silent choices; clue captions resolve al
   const [line]=conversationTurns({featureState:{characterVoice:choice}},{inspect:true,body:"A clue.",voice:base});
   assert.ok(questVoiceClips.has(line.clip),line.clip);
  }
+});
+
+
+test("legacy and current explicit voice mutes survive the default correction",async()=>{
+ const old=globalThis.localStorage;
+ try{
+  for(const [i,settings] of [
+   {"axolotl-rpg:quest-voices":"off"},
+   {"axolotl-rpg:recorded-quest-voices":"off","axolotl-rpg:quest-voices":"on"},
+   {"axolotl-rpg:quest-voices":"off","axolotl-rpg:recorded-quest-voices":"on"},
+   {}
+  ].entries()){
+   globalThis.localStorage={getItem:k=>settings[k]??null};
+   const {bindQuestVoiceToggle:bind}=await import("../rpg/script/quest-voice.js?mute-fixture="+i);
+   const toggle={setAttribute(k,v){this[k]=v;}};bind(toggle);
+   assert.equal(toggle["aria-pressed"],String(i>=2));
+  }
+ }finally{if(old===undefined)delete globalThis.localStorage;else globalThis.localStorage=old;}
 });
