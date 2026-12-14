@@ -65,7 +65,7 @@ test("the hub gates the mine behind all three seals and lets a failed transfer r
   portal(g,p=>p.essenceTrialWing===i);assert.equal(g.scene,scenes[i]);assert.match(essenceTrialObjective(g),/Defeat/);
   // The block and RGB mechanics are resolved through actual controls in their
   // own tests; mark only their two seals here to exercise the hub transitions.
-  g.essenceTrialRun.states[i].solved=true;
+  g.essenceTrialRun.states[i].solved=true;scenes[i].trialSealOpen=true;
   portal(g,p=>p.essenceTrialReturn);assert.equal(g.scene,hub);
  }
  portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,0);
@@ -77,6 +77,8 @@ test("the hub gates the mine behind all three seals and lets a failed transfer r
  useLever(g,"d",{x:4,y:5},"up");
  useLever(g,"a",{x:10,y:10},"right");
  assert.equal(g.essenceTrialRun.states[2].solved,true);
+ assert.equal(g.scene.trialSealOpen,true);assert.equal(hub.trialOpenSeals,7);
+ assert.ok(canOccupy(g.scene,17.5*48,7.5*48,g.player.radius),"completion opens the locked corridor");
  portal(g,p=>p.essenceTrialReturn);assert.equal(g.scene,hub);
  portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,1);assert.ok(g.essenceTrialRun);
  portal(g,p=>p.essenceTrialGate,()=>{requests++;return true;});assert.equal(requests,2);assert.equal(g.essenceTrialRun,null);
@@ -122,7 +124,7 @@ test("defeat exits from the hub, any wing, or the first mine run and resets the 
   g.dungeonLoot=[{id:"rune_essence",quantity:3}];g.dungeonRunRewards=[{id:"rod",quantity:1}];
   g.essenceTrialRun.states.forEach(s=>s.solved=true);
   g.essenceRun={scene:g.scene};g.dungeonRun={id:source};
-  for(const s of scenes){s.enemies[0].hp=0;s.trialColorMix={r:1};s.objects.push({id:"loose-loot",monsterLoot:true});}
+  for(const s of scenes){s.enemies[0].hp=0;s.trialSealOpen=true;s.trialStoneCells=[1,2,3];s.trialColorMix={r:1};s.objects.push({id:"loose-loot",monsterLoot:true});}
   assert.equal(exitDefeatedEssence(g,createEnemies),true);
   resetEssenceQuestAfterDefeat(g);
   assert.equal(g.scene,g.world);
@@ -130,8 +132,25 @@ test("defeat exits from the hub, any wing, or the first mine run and resets the 
   assert.deepEqual(g.dungeonLoot,[]);assert.deepEqual(g.dungeonRunRewards,[]);
   assert.equal(g.essenceRun,null);assert.equal(g.essenceTrialRun,null);assert.equal(g.dungeonRun,null);
   assert.equal(essenceQuestStage(g),RUNE_STAGE.READY);
-  for(const s of scenes){assert.equal(s.enemies[0].hp,s.enemies[0].maxHp);assert.ok(!s.objects.some(o=>o.monsterLoot));assert.equal(s.trialColorMix,undefined);}
+  for(const s of scenes){assert.equal(s.enemies[0].hp,s.enemies[0].maxHp);assert.ok(!s.objects.some(o=>o.monsterLoot));assert.equal(s.trialColorMix,undefined);assert.equal(s.trialSealOpen,false);assert.equal(s.trialStoneCells,undefined);}
   assert.ok(enterEssenceTrials(g,createEnemies));
   assert.ok(g.essenceTrialRun.states.every(s=>!s.solved));
+ }
+});
+
+test("the Iron Causeway table is reachable from the entrance; wing portals leave the landing center clear",async()=>{
+ const {drawArcaneAltarPortal}=await import("../rpg/script/arcane-altars.js");
+ const {game:g,scenes}=fixture(),hub=g.scene;
+ const iron=hub.portals.find(p=>p.essenceTrialWing===0);
+ assert.ok(travelEssenceTrial(g,iron));
+ g.scene.enemies[0].hp=0;
+ walkTo(g,{x:12,y:15},true);
+ assert.equal(essenceTrialTarget(g)?.key,"stones");
+ for(const p of [...hub.portals.filter(p=>p.essenceTrialWing!==undefined),...scenes.flatMap(s=>s.portals)]){
+  const parts=[];
+  drawArcaneAltarPortal((...args)=>parts.push(args),p,()=>0);
+  assert.ok(parts.length>0);
+  const mid=parts.filter(([, ,x,y,z])=>x===p.x+.5&&z===p.y+.5&&y>.10&&y<2);
+  assert.deepEqual(mid,[],"the entry lane has no stone rising from it");
  }
 });

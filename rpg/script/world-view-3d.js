@@ -1,7 +1,7 @@
 import {essenceFallDepth} from "./player-motion.js";
 import {drawPracticeYard,practiceGroundWear,PRACTICE_BOARD,PRACTICE_RINGS} from "./willowfin-practice-yard.js";
-import {drawTrialWorld,buildTrialGuardian,animateTrialGuardian,trialSky} from "./essence-trial-world.js";
-import {TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES,trialGateOpen,trialLeverOn,TRIAL_COLOR_TARGET} from "./essence-trial-puzzles.js";
+import {drawTrialWorld,buildTrialGuardian,animateTrialGuardian,trialSky,HUB_WING_ANCHORS} from "./essence-trial-world.js";
+import {TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES,trialGateOpen,trialLeverOn,TRIAL_COLOR_TARGET,SLIDE_SIZE,SLIDE_WALLS,SLIDE_START,SLIDE_GOAL} from "./essence-trial-puzzles.js";
 import {LIBRARY,drawRuneRuin,drawWillowfinLibrary,runeTrailWear} from "./missing-rune-world.js";
 import {drawSecretSkillingEntrance,drawSecretSkillingDetails} from "./secret-skilling.js";
 import {updateDistantSkyline,disposeDistantSkylines} from "./distant-skyline.js";
@@ -422,7 +422,7 @@ export class ThreeWorld{
    else if(o.type==="deep-plate"){this.add("box",0x706078,x,y+.05,z,.86,.10,.86);this.add("box",0xb6a4cc,x,y+.105,z,.65,.025,.65);}
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);if(o.opened&&o.style===2)this.add("cylinder",0x241b14,x,y+.683,z,.44,.024,.44);}
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}
-   else if(o.type==="rune-relic"){if(w.essenceTrial&&(o.trialKey?.startsWith("lever-")||o.trialKey==="target"||o.trialKey==="valves"))continue;if(o.ruinSite)drawRuneRuin((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));drawEssenceRelic((...args)=>this.add(...args),o,x,y,z);}
+   else if(o.type==="rune-relic"){if(w.essenceTrial&&(o.trialKey?.startsWith("lever-")||o.trialKey==="target"||o.trialKey==="valves"||o.trialKey==="stones"))continue;if(o.ruinSite)drawRuneRuin((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));drawEssenceRelic((...args)=>this.add(...args),o,x,y,z);}
    else if(o.type==="range-deposit"){this.add("box",0x603d29,x,y+.30,z,.94,.55,.68);for(let i=0;i<5;i++)this.add("box",0x986038,x,y+.14+i*.105,z+.35,.91,.087,.035);for(let i=-2;i<=2;i++){const a=i/2*Math.PI/3;this.add("box",0x9b6639,x,y+.57+Math.cos(a)*.18,z+Math.sin(a)*.33,.96,.12,.25,0,0,-a);}for(const dx of [-.34,.34]){this.add("box",0xcfa251,x+dx,y+.32,z+.36,.095,.55,.04);this.add("box",0xcfa251,x+dx,y+.78,z,.095,.065,.65);}this.add("box",0xefd178,x,y+.48,z+.39,.18,.18,.06);this.add("box",0x382a26,x,y+.48,z+.425,.05,.08,.025);this.shopSign("Bank Deposit",x,y+1.18,z,.98,.25,true);}
    else if(o.type==="arcade-prizes"){
     const frame=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),piece=rotatedAdder((...args)=>this.add(...args),frame);
@@ -876,6 +876,54 @@ export class ThreeWorld{
  }
  updateTrialDevices(w,p,time){
   const T=this.T;
+  const mark=(key,x,z,solved,c)=>{
+   const g=this.entity("trial-seal:"+key,"entrance"),y=this.height(w,x,z);
+   if(!g.userData.gem){
+    this.piece(g,"cylinder",0x393146,0,.29,0,.49,.58,.49);
+    this.piece(g,"cylinder",0x706483,0,.60,0,.53,.10,.53);
+    g.userData.gem=this.piece(g,"rock",0x4a4058,0,.80,0,.30,.35,.30,0,0,"metal");
+    g.userData.halo=this.piece(g,"ring",c,0,.02,0,.90,.90,1,0,0,"emissive");
+    g.userData.halo.rotation.x=-Math.PI/2;g.userData.halo.castShadow=false;
+   }
+   const {gem,halo}=g.userData;
+   g.position.set(x,y,z);gem.material=solved?this.material(c,"emissive"):this.material(0x4a4058,"metal");
+   gem.position.y=solved?1.18+.10*Math.sin(time*2):.80;gem.rotation.y=solved?time*.85:0;halo.visible=solved;
+  };
+  const colors=[0xffb268,0x9deebb,0xd6adff];
+  if(w.essenceTrialHub){
+   for(const [i,[x,z]] of HUB_WING_ANCHORS.entries()){
+    const dx=i===0?.99:0,dz=i===0?0:1.11;
+    mark(i,x+.5+dx,z+.5+dz,Boolean(w.trialOpenSeals&(1<<i)),colors[i]);
+   }
+  }else{
+   const i=w.essenceTrialIndex,solved=!!w.trialSealOpen;
+   for(const dx of [-1,1])mark("return:"+dx,12.5+dx,21.5,solved,colors[i]);
+   const rune=this.entity("trial-floor-seal","entrance");
+   if(!rune.children.length){
+    for(const diameter of [4.3,4.8]){
+     const ring=this.piece(rune,"ring",colors[i],0,.032,0,diameter,diameter,1,0,0,"emissive");
+     ring.rotation.x=-Math.PI/2;ring.castShadow=false;
+    }
+    for(let k=0;k<8;k++){const a=k*Math.PI/4;this.piece(rune,"box",colors[i],Math.cos(a)*2.63,.04,Math.sin(a)*2.63,.22,.024,.37,-a,0,"emissive").castShadow=false;}
+   }
+   rune.position.set(12.5,this.height(w,12.5,15.5),15.5);rune.visible=solved;
+  }
+  if(w.essenceTrialIndex===0){
+   const g=this.entity("trial-slide-table","entrance"),d=.137,ox=-3*d;
+   const coord=n=>[ox+(n%SLIDE_SIZE)*d,ox+Math.floor(n/SLIDE_SIZE)*d];
+   if(!g.userData.stones){
+    this.piece(g,"box",0x504159,0,.42,0,.44,.84,.44);
+    this.piece(g,"box",0x82708b,0,.87,0,1.07,.15,1.07);
+    this.piece(g,"box",0x293540,0,.955,0,1.00,.024,1.00);
+    for(let n=0;n<SLIDE_SIZE**2;n++){const [x,z]=coord(n);this.piece(g,"box",0x465360,x,.968,z,.123,.006,.123);}
+    for(const n of SLIDE_WALLS){const [x,z]=coord(n);this.piece(g,"box",0x777080,x,1.012,z,.12,.084,.12);}
+    const palette=[0xffad69,0x75e4ed,0xd6adff];
+    for(const [i,n] of SLIDE_GOAL.entries()){const [x,z]=coord(n);this.piece(g,"box",palette[i],x,.975,z,.126,.011,.126,0,0,"emissive");}
+    g.userData.stones=palette.map(c=>this.piece(g,"box",c,0,1.025,0,.10,.10,.10,0,0,"gloss"));
+   }
+   (w.trialStoneCells??SLIDE_START).forEach((n,i)=>{const [x,z]=coord(n);g.userData.stones[i].position.set(x,1.025,z);});
+   g.position.set(12.5,this.height(w,12.5,15.5),15.5);
+  }
   if(w.essenceTrialIndex===2){
    for(const [id,[x,z]] of Object.entries(TRIAL_LEVER_GATES)){
     const g=this.entity("trial-gate:"+id,"entrance");if(!g.children.length){

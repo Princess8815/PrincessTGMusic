@@ -177,8 +177,21 @@ export function drawArcaneAltarPortal(add,portal,ground) {
 
  const color=themes[portal.arcaneAltar]?.[2];if(!color)return;
  const x=portal.x+.5,z=portal.y+.5,y=ground(x,z),yaw=(portal.arcaneRotation??0)*Math.PI/2;
- if(!portal.essenceTrialGate&&!portal.essenceTrialExit)return drawAltarStone(add,{x,y,z,color,yaw,scale:1.02});
+ const wing=Number.isInteger(portal.essenceTrialWing)||portal.essenceTrialReturn;
+ if(!portal.essenceTrialGate&&!portal.essenceTrialExit&&!wing)return drawAltarStone(add,{x,y,z,color,yaw,scale:1.02});
  const piece=(shape,c,dx,dy,w,h,d)=>add(shape,c,x+Math.cos(yaw)*dx,y+dy,z-Math.sin(yaw)*dx,w,h,d,yaw);
+ if(wing){
+  // Open arch, with no solid slab across the middle of the landing.
+  const trim=[0xffa96d,0x76dccc,0xc69bff][portal.essenceTrialWing??portal.essenceTrialReturnFrom]??color;
+  piece("box",trim,0,.005,1.23,.010,.17);
+  for(const side of [-1,1]){
+   piece("box",0x52475f,side*.67,1.08,.18,2.16,.25);
+   piece("box",trim,side*.67,1.83,.19,.23,.27);
+  }
+  piece("box",0x52475f,0,2.24,1.51,.20,.25);
+  piece("glow-box",trim,0,2.25,.38,.12,.27);
+  return;
+ }
  piece("cylinder",0x4a4757,0,.075,1.12,.15,1.12);
  piece("cylinder",color,0,.153,.87,.035,.87);
  for(const side of [-1,1]){
