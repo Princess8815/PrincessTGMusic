@@ -1,0 +1,23 @@
+[data-rpg-console="true"]{color-scheme:dark}
+[data-rpg-console="true"] .home .menu-card{min-width:min(26rem,88vw)}
+[data-rpg-console="true"] .home .menu-button{min-height:48px}
+[data-rpg-console="true"] .home .site-link,[data-rpg-console="true"] .home [data-rpg-feedback]{display:none}
+[data-rpg-console="true"] .home .standalone-label{font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;color:#e7ca8a}
+.standalone-dialog{width:min(720px,92vw);max-height:82dvh;overflow:auto}
+.standalone-dialog :is(button,input,select){min-height:44px}
+.standalone-dialog label{display:block;margin:8px 0}
+.standalone-dialog input{width:100%;box-sizing:border-box}
+.standalone-dialog [hidden]{display:none!important}
+.rpg-console-actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.9rem}
+.rpg-console-actions button{min-width:6rem}
+.rpg-console-keys{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:.28rem}
+.rpg-console-keys button{min-width:0;padding:.25rem;font-size:1rem}
+.rpg-console-keyboard output{display:block;min-height:2em;max-height:6em;margin-bottom:.6rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#rpg-console-plans{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+#rpg-console-plans li{border:1px solid #607b83;border-radius:.55rem;background:#24424a;padding:.8rem}
+#rpg-console-plans strong,#rpg-console-plans span{display:block}
+#rpg-console-plans [aria-current="true"]{border:2px solid #efd28c}
+#rpg-console-plans [aria-current="true"] strong::after{content:" · Current"}
+#rpg-console-store-url{word-break:break-word;user-select:all}
+[data-rpg-console="true"] [data-rpg-console-only]{display:revert}
+@media(max-width:520px){.rpg-console-keys{grid-template-columns:repeat(8,minmax(0,1fr))}}

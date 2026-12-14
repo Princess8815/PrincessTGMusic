@@ -43,7 +43,7 @@ export class AdminTestMode{
   }
   async checkAccess(manual=false){
     const g=this.game,s=g.saves,uid=s?.auth?.currentUser?.uid;
-    if(this.checkingAccess||!g.active||!uid||s.uid!==uid)return;
+    if(g.consoleBuild||this.checkingAccess||!g.active||!uid||s.uid!==uid)return;
     this.checkingAccess=true;const revision=this.roleRevision;this.accessStatus.textContent=" Checking administrator access…";this.refresh();
     try{
       const allowed=await verifyStaff();

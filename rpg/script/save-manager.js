@@ -1,3 +1,4 @@
+import {isConsoleBuild,consoleSaveKey,readConsoleSave,writeConsoleSave} from "./console-mode.js";
 import {acquireRpgSession} from "../../script/session-handoff.js";
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
@@ -43,6 +44,29 @@ export class SaveManager{
     const [{auth,db,usingLocalFirebaseEmulators},sdk,authSdk]=await Promise.all([
       import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
     ]);
+    if(isConsoleBuild()){
+      await auth.authStateReady();
+      this.auth=auth;this.db=db;this.sdk=sdk;this.emulator=usingLocalFirebaseEmulators;
+      this.consoleAccount=auth.currentUser?.uid??null;
+      // All account-wallet, exchange, and paid collectible writes are routed
+      // through uid/testMode; keep both off in a standalone playtest.
+      this.uid=null;this.testMode=false;this.deathDebitAllowed=false;
+      this.consoleKey=consoleSaveKey(this.consoleAccount);
+      const record=readConsoleSave(localStorage,this.consoleKey);
+      if(record&&record.version!==1)throw Error("Unsupported playtest save version.");
+      this.revision=record?.revision??null;this.last=record?.state?JSON.stringify(record.state):null;
+      this.backupKey=this.consoleKey+":backups";
+      archiveFarmSnapshot(this.backupKey,record?.state,record?.revision);
+      this.message(this.consoleAccount?"Signed in · Playtest save on this device":"Guest · Playtest save on this device");
+      document.getElementById("rpg-star-balance").textContent="No live wallet in playtest";
+      this.unwatch=authSdk.onAuthStateChanged(auth,user=>{
+        if((user?.uid??null)!==this.consoleAccount){
+          this.blocked=true;this.stop();this.message("Account changed. Reload to continue playing.");
+          this.game.notify("Account changed. Return to the title screen and reload.");
+        }
+      });
+      return record?.state??null;
+    }
     this.releaseSession=await acquireRpgSession(()=>this.handoff());
     await auth.authStateReady();
     this.auth=auth;this.db=db;this.sdk=sdk;this.uid=auth.currentUser?.uid??null;this.emulator=usingLocalFirebaseEmulators;this.deathDebitAllowed=deathDebitEnabled(this.uid,location.origin,isLocalPreview()?getLocalFirebaseMode():null,this.emulator);
@@ -225,8 +249,13 @@ export class SaveManager{
     this.message("Saving defeat and Star Coin loss…");await this.pending;return this.save();
   }
   async write(state,death=null){
-    if(this.blocked||(this.auth.currentUser?.uid??null)!==this.uid)throw Error("Account changed");
+    if(this.blocked||(this.auth.currentUser?.uid??null)!==(this.consoleKey?this.consoleAccount:this.uid))throw Error("Account changed");
     if(state){const previous=this.last?JSON.parse(this.last):null;const problems=farmLoss(previous,state);if(problems.length){archiveFarmSnapshot(this.backupKey,previous,this.revision);throw Error("FARM_DATA_LOSS: "+problems.join(", "));}}
+    if(this.consoleKey){
+      const revision=crypto.randomUUID();
+      this.revision=writeConsoleSave(localStorage,this.consoleKey,this.revision,state,revision);
+      return 0;
+    }
     if(this.testMode)return this.writeTest(state,death?cappedLoss(this.testCoins,death.amount):0);
     const revision=crypto.randomUUID(),expected=this.revision;let loss=0;this.lastValidation=[];
     if(this.uid){

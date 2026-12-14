@@ -12,7 +12,9 @@ const btn=(text,fn)=>{const b=el("button",text);b.type="button";b.onclick=fn;ret
 let emulatorConnected=false;
 export function openExchange(g){
  const h=g.servicesHUD;if(!h.open({name:"Grand Exchange",heading:"Silverfin trading plaza",empty:""},"exchange"))return;
- const root=h.content;g.exchangeOffers??=Array(8).fill(null);
+ const root=h.content;
+ if(g.saves?.consoleKey){root.append(el("p","The live Grand Exchange is off in the standalone playtest."));return;}
+ g.exchangeOffers??=Array(8).fill(null);
  const test=()=>g.saves?.testMode===true&&!g.saves.blocked&&!g.saves.resetting&&g.saves.auth.currentUser?.uid===g.saves.uid;
  let busy=false,liveOffers=Array(8).fill(null),liveLimit=4,loaded=false;
  const live=()=>!g.saves?.testMode&&!!g.saves?.uid&&!g.saves.blocked&&!g.saves.resetting&&g.saves.auth.currentUser?.uid===g.saves.uid;

@@ -86,8 +86,8 @@ export function clearDungeon(g){
  showDungeonResults(g,name,results,timing);
  
 }
-export function exitDungeon(g){
- if(!g.dungeonCleared&&g.dungeonLoot?.length&&!confirm("Leave before defeating the boss? All unsecured dungeon loot will be lost. No Star Coins or health will be lost for leaving."))return false;
+export function exitDungeon(g,confirmed=false){
+ if(!confirmed&&!g.dungeonCleared&&g.dungeonLoot?.length&&!confirm("Leave before defeating the boss? All unsecured dungeon loot will be lost. No Star Coins or health will be lost for leaving."))return false;
  if(!abandonDungeon(g))return false;
  g.notify("Dungeon abandoned. Unsecured loot lost.");return true;
 }

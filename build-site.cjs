@@ -32,10 +32,15 @@ function updateMetadata(html) {
 }
 function addControllerLauncher(html,relative){
  // These standalone game pages own their input; keep the site-wide launcher out.
- if(["rpg/index.html","phoenix.html","break-the-loop.html"].includes(relative)||/\b(?:site-shell|auth|controller-launcher)\.js\b/.test(html))return html;
+ if(["rpg/index.html","rpg/console.html","phoenix.html","break-the-loop.html"].includes(relative)||/\b(?:site-shell|auth|controller-launcher)\.js\b/.test(html))return html;
  const src=path.posix.relative(path.posix.dirname(relative),"script/controller-launcher.js");
  const tag='<script type="module" src="'+escaped(src)+'"></script>';
  return /<\/head>/i.test(html)?html.replace(/<\/head>/i,tag+"\n</head>"):html+tag;
+}
+function standaloneRpg(html){
+  return html.replace("<html lang=\"en\">","<html lang=\"en\" data-rpg-console=\"true\">")
+    .replace("</head>",'<link rel="manifest" href="./console.webmanifest"><meta name="theme-color" content="#152c33"><link rel="stylesheet" href="styles/console.css"></head>')
+    .replace(/<title>Axolotl RPG<\/title>/,"<title>Axolotl RPG · Standalone Playtest</title>");
 }
 function legacyPage(html,relative) {
   const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || "";
@@ -71,6 +76,10 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       }
     });
   }
+  const consoleManifest=path.join(root,"rpg/console.webmanifest");
+  if(mode==="cloudflare"&&fs.existsSync(consoleManifest)){
+    fs.writeFileSync(path.join(output,"rpg/console.html"),standaloneRpg(fs.readFileSync(path.join(root,"rpg/index.html"),"utf8")));
+  }
   const redirectFile=path.join(root,"_redirects");
   if(fs.existsSync(redirectFile)){
     if(mode==="cloudflare")fs.copyFileSync(redirectFile,path.join(output,"_redirects"));
@@ -94,5 +103,5 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
   }
   walk(output);return count;
 }
-module.exports={legacyTarget,updateMetadata,addControllerLauncher,legacyPage,build,DEST,OLD};
+module.exports={legacyTarget,updateMetadata,addControllerLauncher,standaloneRpg,legacyPage,build,DEST,OLD};
 if(require.main===module) console.log("Published "+build(process.argv[2])+" HTML pages in "+process.argv[2]+" mode.");

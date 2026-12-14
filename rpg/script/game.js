@@ -1,3 +1,4 @@
+import {CriticalHeartbeat} from "./critical-health.js";
 import {checkTrialHubLanding} from "./essence-trial-world.js";
 import {ejectFromSecretSkilling} from "./secret-skilling.js";
 import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
@@ -105,9 +106,12 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js";
 import { targetTree,chopTree } from "./tree-system.js";
 
+import {isConsoleBuild} from "./console-mode.js";
+import {consoleConfirm} from "./console-keyboard.js";
+
 export class VillageGame {
   constructor(audio) {
-    this.audio=audio;
+    this.audio=audio;this.consoleBuild=isConsoleBuild();this.criticalHeartbeat=new CriticalHeartbeat(audio);
     this.screen=document.getElementById("game-screen");
     this.canvas=document.getElementById("world-canvas");
     this.mountButton=document.createElement("button");this.mountButton.type="button";this.mountButton.hidden=true;this.mountButton.style.cssText="position:absolute;right:12px;bottom:195px;z-index:16;padding:10px";this.mountButton.onclick=()=>dismount(this);this.screen.append(this.mountButton);
@@ -132,7 +136,7 @@ export class VillageGame {
     this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
     const achievements=document.getElementById("achievements-dialog");document.getElementById("open-achievements").onclick=()=>{if(!this.active||document.querySelector("dialog[open]"))return;this.clearKeys();this.mobile?.setMenu(false);this.desktopMouse?.release();checkAchievements(this);renderAchievements(document.getElementById("achievement-content"),this);achievements.showModal();};document.getElementById("close-achievements").onclick=()=>achievements.close();achievements.addEventListener("close",()=>{this.clearKeys();this.canvas.focus({preventScroll:true});});
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
-    this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);this.wardrobe=new Wardrobe(this);this.lodestones=new LodestoneHUD(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all collected dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);document.getElementById("deep-eat-fish").onclick=()=>{if(this.player)eatDungeonFish(this);};
+    this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);this.wardrobe=new Wardrobe(this);this.lodestones=new LodestoneHUD(this);document.getElementById("dungeon-discard").onclick=async()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(await this.confirmMenu("Discard loot","Discard all collected dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);document.getElementById("deep-eat-fish").onclick=()=>{if(this.player)eatDungeonFish(this);};
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);
     document.getElementById("open-production").addEventListener("click",()=>this.openProduction());
     document.getElementById("equip-inventory-item").addEventListener("click",()=>this.equipInspected());
@@ -144,7 +148,7 @@ export class VillageGame {
     this.resetButton=document.getElementById("rpg-reset-account");
     this.resetButton.addEventListener("click",()=>void this.resetProgress());
     document.getElementById("rpg-save-now").addEventListener("click",()=>void this.saves?.flush());
-    document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.active)this.workQueue.cancel("Production stopped: game hidden.");});
+    document.addEventListener("visibilitychange",()=>{if(document.hidden){this.criticalHeartbeat.stop(this.player?.stats);if(this.active)this.workQueue.cancel("Production stopped: game hidden.");}});
     window.addEventListener("beforeunload",event=>{if(!this.confirmedReload&&this.active&&this.saves?.hasUnsavedProgress()){event.preventDefault();event.returnValue="";}});
     this.inventoryDialog=document.getElementById("inventory-dialog");
     this.skillsDialog=document.getElementById("skills-dialog");
@@ -286,7 +290,11 @@ export class VillageGame {
     if(this.leaving||this.sleeping||this.dying||this.dungeonVictoryPending)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
     const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon);
-    if(inDungeon){if(!(isEssenceMining(this)?abandonEssenceMine(this):this.scene.essenceTrial?leaveEssenceTrials(this):exitDungeon(this)))return;}
+    if(inDungeon){
+      const essence=isEssenceMining(this);
+      if(essence&&this.consoleBuild&&this.dungeonLoot?.length&&!await this.confirmMenu("Leave the Loom","Leave now and lose all unsecured essence and loot?"))return;
+      if(!(essence?abandonEssenceMine(this,this.consoleBuild):this.scene.essenceTrial?leaveEssenceTrials(this):await this.exitDungeonFromMenu()))return;
+    }
     else if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
     this.workQueue.cancel("");
@@ -296,7 +304,7 @@ export class VillageGame {
       catch(error){console.error("Save before logout failed",error);this.notify("Could not save. Retry before leaving.");this.saves.start();return;}
       finally{this.leaving=false;exit.disabled=false;}
     }
-    this.saveOptions.hidden=true;
+    this.criticalHeartbeat.stop(this.player?.stats);this.saveOptions.hidden=true;
     for(const o of this.manualTravelDoors?.keys()??[])o.open=false;this.manualTravelDoors?.clear();if(this.doorTravel){this.doorTravel.portal.open=false;if(this.doorTravel.plan?.back)this.doorTravel.plan.back.open=false;this.doorTravel=null;}if(this.player)delete this.player.doorPassage;if(this.doorClosing){this.doorClosing.portal.open=false;this.doorClosing=null;}for(const o of this.autoLandscapeDoors?.keys()??[])o.open=false;this.autoLandscapeDoors?.clear();if(this.player){delete this.player.bossCinematic;delete this.player.deepGateSequence;}this.screen.classList.remove("deep-gate-sequence");this.renderBossEncounter({enemies:[]},performance.now());this.active=false;this.audio.updateSoundscape(null,null,null,false,false);this.desktopMouse.cursorMode=false;this.desktopMouse.release();this.desktopMouse.syncCursor();this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
@@ -305,9 +313,22 @@ export class VillageGame {
     document.querySelector(".home").hidden=false;document.querySelector(".village").hidden=false;
     this.mobile.releaseLandscape();document.getElementById("play-button").focus();
   }
+  async confirmMenu(title,message){
+    if(!this.consoleBuild)return confirm(message);
+    if(this.consoleConfirmPending)return false;
+    this.consoleConfirmPending=true;this.clearKeys();this.desktopMouse?.release();
+    try{return await consoleConfirm(title,message);}
+    finally{this.consoleConfirmPending=false;}
+  }
+  async exitDungeonFromMenu(){
+    if(!this.consoleBuild)return exitDungeon(this);
+    const scene=this.scene;
+    if(!this.dungeonCleared&&this.dungeonLoot?.length&&!await this.confirmMenu("Leave dungeon","Leave before defeating the boss? Unsecured dungeon loot will be lost."))return false;
+    return this.active&&!this.dying&&this.scene===scene&&exitDungeon(this,true);
+  }
   async resetProgress(){
     if(!this.active||!this.saves||this.saves.resetting||this.saves.deathPending)return;
-    if(!confirm("Reset all Axolotl RPG progress? Skills, inventory, tools and world progress will be reset. Your website account and collectibles will not change. This cannot be undone."))return;
+    if(!await this.confirmMenu("Reset play progress","Reset all Axolotl RPG progress? Skills, inventory, tools and world progress will be reset. Your website account and collectibles will not change. This cannot be undone."))return;
     this.clearKeys();this.resetButton.disabled=true;
     const ok=await this.saves.reset();
     if(ok){this.confirmedReload=true;location.reload();}else this.resetButton.disabled=false;
@@ -421,6 +442,7 @@ export class VillageGame {
     if(this.hallBowling)endHallBowling(this);
     if(this.rangeRun)endRange(this);
     if(this.dying)return;
+    this.criticalHeartbeat.stop(this.player?.stats);
     const penalty=this.scene?.essenceTrial?0:deathPenalty(this.world,this.player);
     stopTestFlight(this,canOccupy);cancelClimb(this.player);resetJump(this.player);this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
     this.clearKeys();this.workQueue.cancel("");this.combat.stop();this.audio.playEffect("player-death");
@@ -596,7 +618,7 @@ export class VillageGame {
       if(!buildingOpen(this.buildingHours,portal.target,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,portal.target,this.clock.minutes));return;}
       if(!doorReady&&isTravelDoor(scene,portal,this.world)){if(forcedPortal){if(portal.open)this.animateTravelDoor(scene,portal,()=>this.interact(portal,true));}else this.openTravelDoor(scene,portal);return;}
       if(portal.roomStair||portal.roomDoor){this.travelRoomStair(portal);return;}
-      if(scene.dungeon){exitDungeon(this);return;}
+      if(scene.dungeon){void this.exitDungeonFromMenu();return;}
       
       if(portal.target===HEDGE_MAZE){if(!payDungeonEntry(this))return;resetMoleRun(this,createGroundEnemies);}
       const custom=this.world.interiors[portal.target];if(custom?.dungeon&&portal.target!==HEDGE_MAZE&&!payDungeonEntry(this))return;if(custom?.devRoom&&custom.dungeon){for(const floor of roomDungeonScenes(this.world,custom)){floor.enemies=createGroundEnemies(floor,this.world.monsters);floor.specialHazards=[];floor.mineHazards=[];floor.objects=floor.objects.filter(o=>!o.monsterLoot);}this.dungeonLoot=[];this.dungeonRunRewards=[];this.dungeonCleared=false;}
@@ -734,6 +756,7 @@ export class VillageGame {
     else {this.player.sprinting=false;if(!this.doorTravel&&!gateSequence){this.clearKeys();this.player.moving=false;}}
     
     tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.enforceArcadeSheath();this.life.tick(now);
+    this.criticalHeartbeat.update(this.player.stats,now/1000,!document.hidden&&!this.dying&&!this.sleeping&&!this.player.devEditing);
     this.showDamageFeedback(now,damage);
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
     this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&!isEdibleFood(this.world.items[selectedSupplyId])&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;

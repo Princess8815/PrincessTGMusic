@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {createRequire} from "node:module";
+import {consoleSaveKey,readConsoleSave,writeConsoleSave,MEMBERSHIP_URL} from "../rpg/script/console-mode.js";
+const require=createRequire(import.meta.url),{standaloneRpg,addControllerLauncher}=require("../build-site.cjs");
+test("standalone entry and manifest do not use the site controller launcher",async()=>{
+ const source=await readFile("rpg/index.html","utf8"),output=addControllerLauncher(standaloneRpg(source),"rpg/console.html");
+ assert.match(output,/data-rpg-console="true"/);
+ assert.match(output,/console\.webmanifest/);
+ assert.match(output,/id="open-console-account"/);
+ assert.match(output,/id="open-console-membership-game"/);
+ assert.doesNotMatch(output,/controller-launcher\.js|site-shell\.js/);
+ const config=JSON.parse(await readFile("rpg/console.webmanifest","utf8"));
+ assert.equal(config.display,"standalone");assert.equal(config.start_url,"./console.html");assert.equal(config.scope,"./");
+ assert.equal(new URL(MEMBERSHIP_URL).origin,"https://princesstg-creations.com");
+});
+test("standalone save follows but never overwrites the live identity",()=>{
+ const map=new Map([["axolotl-rpg:guest-save-v1",'{"version":1}']]);
+ const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ const alice=consoleSaveKey("A"),bob=consoleSaveKey("B"),guest=consoleSaveKey(null);
+ assert.equal(new Set([alice,bob,guest,consoleSaveKey("guest")]).size,4);
+ assert.equal(writeConsoleSave(storage,alice,null,{skills:[]},'r1',42),"r1");
+ assert.equal(readConsoleSave(storage,bob),null);assert.equal(readConsoleSave(storage,guest),null);
+ assert.throws(()=>writeConsoleSave(storage,alice,null,{},'r2',45),/SAVE_CONFLICT/);
+ assert.equal(readConsoleSave(storage,alice).updatedAt,42);
+ assert.equal(map.get("axolotl-rpg:guest-save-v1"),'{"version":1}');
+ const next=writeConsoleSave(storage,alice,"r1",null,"r3");assert.equal(next,"r3");
+ assert.equal(readConsoleSave(storage,alice).state,null);
+});

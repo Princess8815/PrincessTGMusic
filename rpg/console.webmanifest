@@ -1,0 +1,14 @@
+{
+  "id": "./console",
+  "name": "Axolotl RPG · Standalone Playtest",
+  "short_name": "Axolotl RPG",
+  "start_url": "./console.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#152c33",
+  "theme_color": "#152c33",
+  "icons": [
+    {"src":"../ptg-app-icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"../ptg-app-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}

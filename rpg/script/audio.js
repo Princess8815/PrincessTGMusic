@@ -1,11 +1,10 @@
 import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
-import { VILLAGE_TEMPO, VILLAGE_BARS } from "./village-music.js";
+import {AdaptiveScore} from "./adaptive-score.js";
+import {scoreMood} from "./willowfin-score.js";
 import {roomWaterHeight} from "./room-terrain.js";
 
 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-const STEP_SECONDS = 60 / VILLAGE_TEMPO / 2;
-const SCHEDULE_AHEAD = 0.18;
 const MIDI_HZ = note => 440 * 2 ** ((note - 69) / 12);
 
 const EFFECTS = {
@@ -32,8 +31,7 @@ export class RpgAudio {
     this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();this.animalBuffers=new Map();this.animalLoads=new Map();
     this.musicVolume = .55;
     this.effectsVolume = .70;
-    this.step = 0;
-    this.nextStepTime = 0;
+    this.score = null;
     this.timer = null;
     this.hidden = document.hidden;
     this.unlocked = false;
@@ -69,6 +67,7 @@ export class RpgAudio {
         const master = this.context.createGain();
         master.gain.value = .65;
         this.musicBus.connect(master);
+        this.score = new AdaptiveScore(this.context,this.musicBus);
         this.effectsBus.connect(master);
         this.ambienceBus.connect(master);
         master.connect(this.context.destination);
@@ -108,7 +107,6 @@ export class RpgAudio {
 
   startScheduler() {
     if (this.timer !== null || this.hidden) return;
-    this.nextStepTime = Math.max(this.nextStepTime, this.context.currentTime + .045);
     this.schedule();
     this.timer = window.setInterval(() => this.schedule(), 70);
   }
@@ -122,48 +120,14 @@ export class RpgAudio {
     if (this.hidden || this.context?.state !== "running") return;
     const now = this.context.currentTime;
     try{this.scheduleAmbience(now);this.scheduleAnimalIdle(now);}catch(error){if(now>(this.nextAudioWarning??0)){this.nextAudioWarning=now+10;console.warn("RPG ambience update",error);}}
-    // Recover gracefully after throttling rather than playing a burst of missed notes.
-    if (this.nextStepTime < now) {
-      const missed = Math.floor((now - this.nextStepTime) / STEP_SECONDS) + 1;
-      this.step = (this.step + missed) % (VILLAGE_BARS.length * 8);
-      this.nextStepTime += missed * STEP_SECONDS;
-    }
-    while (this.nextStepTime < now + SCHEDULE_AHEAD) {
-      this.playMusicStep(this.step, this.nextStepTime);
-      this.step = (this.step + 1) % (VILLAGE_BARS.length * 8);
-      this.nextStepTime += STEP_SECONDS;
-    }
-  }
-
-  playMusicStep(step, at) {
-    if(this.soundscape!=="village"){this.adaptiveMusic(step,at);return;}
-    const bar = VILLAGE_BARS[Math.floor(step / 8)];
-    const slot = step % 8;
-    const melody = bar.melody[slot];
-    if (melody !== null) {
-      // A soft bell/flute lead with a quieter upper harmonic.
-      this.note(this.musicBus, melody, at, STEP_SECONDS * 1.7, .12, "sine", .035);
-      this.note(this.musicBus, melody + 12, at, STEP_SECONDS * .75, .018, "sine", .012);
-    }
-    if (slot === 0 || slot === 4) {
-      this.note(this.musicBus, bar.chord[0], at, STEP_SECONDS * 3.6, .095, "sine", .045);
-    }
-    const arp = [1,2,3,2,1,2,3,2];
-    this.note(this.musicBus, bar.chord[arp[slot]], at, STEP_SECONDS * 1.4, .065, "triangle", .018);
-    if (slot === 0) {
-      for (const pitch of bar.chord.slice(1)) {
-        this.note(this.musicBus, pitch, at, STEP_SECONDS * 7.8, .018, "sine", .23);
-      }
-    }
+    try{this.score?.update(this.soundscape);}catch(error){if(now>(this.nextScoreWarning??0)){this.nextScoreWarning=now+10;console.warn("RPG score update",error);}}
   }
 
   // Scene state drives the score and ambience independently of the volume controls.
   updateSoundscape(scene,player,weather,hostile=false,active=true){
     const outside=scene?.id==="outside"||scene?.id==="expedition"||scene?.balconyView;
-    const boss=hostile&&scene?.enemies?.some(e=>e.boss&&e.alert&&e.hp>0);
     const night=weather?.minutes!=null&&(weather.minutes%1440<360||weather.minutes%1440>=1200);
-    const music=!active?"village":boss?"boss":hostile?"combat":scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior";
-    if(this.soundscape!==music){this.soundscape=music;this.step=0;}
+    this.soundscape=scoreMood(scene,weather?.minutes,hostile,active);
     this.ambienceKind=!active?"none":scene?.dungeon||scene?.customMineFloor?"cave":outside?(/rain|storm/i.test(weather?.condition??"")?"rain":night?"night":"day"):"interior";
     this.setListener(scene,player,active);
     this.environmentWeather=weather;
@@ -211,14 +175,6 @@ export class RpgAudio {
     node.start(now,offset,duration);
   }
 
-  adaptiveMusic(step,at){
-    const mode=this.soundscape,urgent=mode==="combat"||mode==="boss",dark=mode==="cave"||mode==="boss";
-    const chords=dark?[[38,45,50,53],[34,41,46,50],[36,43,48,51],[33,40,45,48]]:urgent?[[45,52,57,60],[41,48,53,57],[43,50,55,58],[40,47,52,55]]:[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]];
-    const chord=chords[Math.floor(step/8)%4],slot=step%8,bus=this.musicBus;
-    if(slot===0||urgent&&slot===4){this.note(bus,chord[0],at,STEP_SECONDS*3.7,urgent?.14:.065,"sine",.04);for(const n of chord.slice(1))this.note(bus,n,at,STEP_SECONDS*3.8,.035,"sine",.10);}
-    if(urgent||slot%2===0)this.note(bus,chord[1+slot%3]+(urgent?12:0),at,STEP_SECONDS*.85,urgent?.075:.043,"triangle",.025);
-    if(urgent&&slot%2===0)this.woodNoise(at,.09,mode==="boss"?105:190,.9,.07,"lowpass",bus);
-  }
   clearAmbientLayers(){
     for(const layer of this.ambientLayers.values()){try{layer.node.stop();}catch{}layer.node.disconnect();layer.filter?.disconnect();layer.gain.disconnect();}
     this.ambientLayers.clear();this.locationTargets={};this.nextLocationScan=0;

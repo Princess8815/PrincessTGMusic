@@ -1,4 +1,5 @@
 // Main menu: the audio engine is intentionally in its own module.
+import {isConsoleBuild} from "./console-mode.js";
 import { RpgAudio } from "./audio.js";
 import { VillageGame } from "./game.js";
 import {installRpgWiki} from "./rpg-wiki.js";
@@ -15,6 +16,13 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
+if(game.consoleBuild){
+  for(const el of document.querySelectorAll("[data-rpg-console-only]"))el.hidden=false;
+  import("./console-ui.js").then(module=>module.mountConsoleUI(game)).catch(()=>{
+    document.getElementById("play-button").disabled=false;
+    audioStatus.textContent="Account menu unavailable. Try playing offline or reload.";
+  });
+}
 const wiki=installRpgWiki(game);
 game.combatLoadoutUI=mountCombatLoadoutUI(game);
 game.quickWheel=installQuickWheel(game,{openWiki:view=>wiki.show(null,view),openCombat:view=>game.combatLoadoutUI.open(view)});
@@ -161,4 +169,4 @@ for(const b of document.querySelectorAll("[data-rpg-feedback]"))b.addEventListen
 applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();
-try{if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}}catch{}
+try{if(!game.consoleBuild&&sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}}catch{}

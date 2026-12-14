@@ -52,8 +52,8 @@ function secureLoot(game,bag){
  }
  return secured;
 }
-export function abandonEssenceMine(game){
- if(game.dungeonLoot?.length&&!confirm("Leave the dungeon? Your unsecured essence and loot will be lost."))return false;
+export function abandonEssenceMine(game,confirmed=false){
+ if(!confirmed&&game.dungeonLoot?.length&&!confirm("Leave the dungeon? Your unsecured essence and loot will be lost."))return false;
  return leaveEssenceMine(game,"abandon");
 }
 export function leaveEssenceMine(game,reason="leave"){

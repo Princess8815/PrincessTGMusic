@@ -1,3 +1,4 @@
+import {criticalHealthLevel,criticalGlow} from "./critical-health.js";
 import {drawFungus} from "./deep-mine-fungi.js";
 import {regionalCityPath} from "./regional-cities.js";
 import {batTrailPath} from "./mountain-bat-cave.js";
@@ -126,11 +127,14 @@ export class WorldRenderer {
   }
   drawCriticalVitals(c,w,h,stats,time,dungeon=false){
     if(!stats||w<=0||h<=0)return;
-    const lowHealth=stats.maxHealth>0&&stats.health/stats.maxHealth<.1;
+    const healthLevel=criticalHealthLevel(stats),lowHealth=healthLevel>0;
     const lowStamina=!dungeon&&stats.maxStamina>0&&stats.stamina/stats.maxStamina<.1;
     if(!lowHealth&&!lowStamina)return;
     const rgb=lowHealth?"255,36,48":"255,215,32";
-    const depth=Math.min(100,w*.18,h*.18),alpha=.54+.09*Math.sin(time*2.5);
+    const reduced=globalThis.document?.body?.classList.contains("motion-off")??false;
+    const depth=Math.min(100,w*.18,h*.18),alpha=lowHealth
+     ?criticalGlow(healthLevel,time,stats.criticalBeatEpoch??0,reduced)
+     :reduced?.54:.54+.09*Math.sin(time*2.5);
     c.save();
     for(const [x0,y0,x1,y1,x,y,ww,hh] of [[0,0,depth,0,0,0,depth,h],[w,0,w-depth,0,w-depth,0,depth,h],[0,0,0,depth,0,0,w,depth],[0,h,0,h-depth,0,h-depth,w,depth]]){
       const gradient=c.createLinearGradient(x0,y0,x1,y1);

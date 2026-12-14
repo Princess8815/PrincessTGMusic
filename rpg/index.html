@@ -47,7 +47,10 @@
       <img class="portrait portrait-left" src="images/pink.svg" alt="Pink adventurer axolotl">
       <div class="menu-card">
         <p class="menu-caption">Your story begins here</p>
+        <p class="standalone-label" data-rpg-console-only hidden>Standalone playtest · No live character changes</p>
         <button class="menu-button primary" id="play-button" type="button">Play Now</button>
+        <button class="menu-button" id="open-console-account" data-rpg-console-only hidden type="button">PrincessTG Account</button>
+        <button class="menu-button" id="open-console-membership" data-rpg-console-only hidden type="button">Membership Shop</button>
         <button class="menu-button" id="rpg-wiki-main-menu" type="button">Game Wiki</button>
         <button class="menu-button" id="options-button" type="button">Options</button>
         <button class="menu-button" id="changelog-button" type="button">Changelog</button><button class="menu-button" type="button" data-rpg-feedback>Feedback</button>
@@ -58,6 +61,28 @@
     </section>
     <footer><span id="version-label" data-rpg-version>Alpha 3.0.0</span><span>PrincessTGCreations</span></footer>
   </main>
+  <dialog id="rpg-console-account" class="game-dialog standalone-dialog" aria-labelledby="rpg-console-account-title">
+    <h2 id="rpg-console-account-title">PrincessTG Creations Account</h2>
+    <p id="rpg-console-account-state" role="status"></p>
+    <p>Your playtest character stays on this device. Your website character is not loaded or changed.</p>
+    <form id="rpg-console-login">
+      <label>Email <input id="rpg-console-email" type="email" autocomplete="username" required maxlength="254"></label>
+      <label>Password <input id="rpg-console-password" type="password" autocomplete="current-password" required maxlength="512"></label>
+      <button type="submit">Sign in</button>
+    </form>
+    <div class="rpg-console-actions"><button type="button" id="rpg-console-google">Sign in with Google</button>
+    <button type="button" id="rpg-console-sign-out" hidden>Sign out</button>
+    <button type="button" data-close="rpg-console-account">Back</button></div>
+    <p id="rpg-console-login-status" role="status"></p>
+  </dialog>
+  <dialog id="rpg-console-shop" class="game-dialog standalone-dialog" aria-labelledby="rpg-console-shop-title">
+    <h2 id="rpg-console-shop-title">Membership Shop</h2>
+    <p id="rpg-console-membership" role="status"></p>
+    <ul id="rpg-console-plans"></ul>
+    <p id="rpg-console-shop-note" role="status">For this playtest, review or manage plans on the PrincessTG website. This game does not charge you.</p>
+    <p id="rpg-console-store-url"></p>
+    <div class="rpg-console-actions"><button type="button" id="rpg-console-store-open">Open membership website</button><button type="button" data-close="rpg-console-shop">Back</button></div>
+  </dialog>
   <section id="game-screen" class="game-screen" aria-label="Axolotl RPG gameplay" hidden><div id="rpg-damage-feedback" hidden aria-hidden="true"><span></span></div>
     
     
@@ -88,7 +113,7 @@
       <section id="rpg-construction-remaining" aria-label="Remaining construction materials" hidden><strong></strong><progress max="100" value="0" aria-label="Construction progress"></progress><span>Materials still required</span><ul></ul><small></small></section>
       </div>
       <button type="button" id="mobile-menu-toggle" class="mobile-menu-toggle" aria-controls="rpg-game-actions" aria-expanded="false">Menu (Tab)</button>
-      <div id="rpg-game-actions" class="game-actions" hidden><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="open-achievements">Achievements</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="open-combat-settings">Combat Settings</button><button type="button" id="open-rpg-quick-wheel" aria-haspopup="dialog">Quick Wheel</button><button type="button" id="open-rpg-wiki" hidden>Game Wiki</button><button type="button" id="game-options">Options</button><button type="button" id="rpg-game-recorder">Game Recorder</button><button type="button" id="rpg-dev-stats-open" hidden>Game Dev Stats</button><button type="button" data-rpg-feedback>Feedback</button><button type="button" id="rpg-recover">Recover (U)</button><button type="button" id="rpg-teleport-home">Teleport Home</button><button type="button" id="rpg-fullscreen">Fullscreen (F10)</button><button type="button" id="exit-game">Main Menu</button><button type="button" id="rpg-resume-game">Resume Game</button></div>
+      <div id="rpg-game-actions" class="game-actions" hidden><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="open-achievements">Achievements</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="open-combat-settings">Combat Settings</button><button type="button" id="open-rpg-quick-wheel" aria-haspopup="dialog">Quick Wheel</button><button type="button" id="open-rpg-wiki" hidden>Game Wiki</button><button type="button" id="open-console-membership-game" data-rpg-console-only hidden>Membership Shop</button><button type="button" id="game-options">Options</button><button type="button" id="rpg-game-recorder">Game Recorder</button><button type="button" id="rpg-dev-stats-open" hidden>Game Dev Stats</button><button type="button" data-rpg-feedback>Feedback</button><button type="button" id="rpg-recover">Recover (U)</button><button type="button" id="rpg-teleport-home">Teleport Home</button><button type="button" id="rpg-fullscreen">Fullscreen (F10)</button><button type="button" id="exit-game">Main Menu</button><button type="button" id="rpg-resume-game">Resume Game</button></div>
     </header>
     <aside class="rpg-map-rail"><button id="rpg-minimap-button" type="button" aria-label="Open map" aria-describedby="rpg-minimap-area"><canvas id="rpg-minimap" width="144" height="144" aria-label="Camera-relative minimap; yellow arrow points home"></canvas><span id="rpg-minimap-area" hidden></span><span id="rpg-home-distance" hidden></span><span id="rpg-arcane-locator" hidden></span></button><div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div><section id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
 <h3>Dungeon loot</h3>
