@@ -17,7 +17,7 @@ export function essenceRockAt(elapsed){
  const phase=Math.max(0,elapsed),step=Math.floor(phase/STEP),f=phase%STEP;
  const a=docks[step%docks.length],b=docks[(step+1)%docks.length];
  const t=Math.min(1,f/CROSS),e=t*t*(3-2*t);
- return {x:a[0]+(b[0]-a[0])*e,z:a[1]+(b[1]-a[1])*e,bob:Math.sin(t*Math.PI)*.93,mineable:f>=CROSS};
+ return {x:a[0]+(b[0]-a[0])*e,z:a[1]+(b[1]-a[1])*e,bob:Math.sin(t*Math.PI)*.93,flight:{a,b,e},mineable:f>=CROSS};
 }
 export function essenceBonusAt(elapsed){
  if(elapsed==null||elapsed<850)return [];

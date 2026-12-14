@@ -14,7 +14,13 @@ export function updateEssenceArt(view,w,place){
   place(group,x,z,y);
  };
  const r=w.essenceRock;
- if(r)entity("rock",add=>rock(add,0,0,0,1.23),r.x,r.z,r.bob);
+ if(r){
+  const floor=w.parkourSurfaceAt;
+  const base=floor?.(r.x,r.z)??0;
+  const {a,b,e}=r.flight??{};
+  const track=floor&&a?(floor(...a)??0)*(1-e)+(floor(...b)??0)*e:base;
+  entity("rock",add=>rock(add,0,0,0,1.23),r.x,r.z,r.bob+track-base);
+ }
  for(const bonus of w.essenceBonuses??[])entity("bonus-"+(bonus.id%3),add=>rock(add,0,0,0,.53,true),bonus.x,bonus.z);
  for(const chest of w.essenceChests??[]){
   const opened=w.essenceOpenedChests?.includes(chest.id)??false;
