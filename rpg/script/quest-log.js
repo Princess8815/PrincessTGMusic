@@ -1,3 +1,4 @@
+import {bindQuestVoiceToggle} from "./quest-voice.js";
 import {questResetInfo,resetQuest} from "./quest-reset.js";
 import {ESSENCE_QUEST,essenceJournal} from "./essence-quest.js";
 import {BOARDWALK_CHAPTER,parkJournal} from "./theme-park-quest.js";
@@ -56,6 +57,7 @@ export function drawQuestIcon(c,q,r=7){
 export class QuestLog{
  constructor(game){
   this.game=game;this.selected=null;this.dialog=document.getElementById("quest-dialog");this.list=document.getElementById("quest-list");this.detail=document.getElementById("quest-detail");this.legend=document.getElementById("quest-legend");this.back=document.getElementById("quest-back");
+  const voiceToggle=document.createElement("button");voiceToggle.type="button";voiceToggle.id="quest-voice-toggle";voiceToggle.className="menu-button";bindQuestVoiceToggle(voiceToggle);document.getElementById("quest-points").after(voiceToggle);
   this.objective=document.createElement("p");this.objective.className="quest-started";this.objective.hidden=true;
   this.spoiler=document.createElement("details");this.spoiler.hidden=true;
   const reveal=document.createElement("summary");reveal.textContent="Combat information (spoiler)";reveal.tabIndex=0;
