@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {installEssenceTrials,enterEssenceTrials,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,travelEssenceTrial,leaveEssenceTrials,exitDefeatedEssence} from "../rpg/script/essence-trials.js";
-import {createEnemies} from "../rpg/script/combat.js";
+import {installEssenceTrials,enterEssenceTrials,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,tickEssenceTrialPuzzles,travelEssenceTrial,leaveEssenceTrials,exitDefeatedEssence} from "../rpg/script/essence-trials.js";
+import {SLIDE_DIRS,slideCells,slideCell,SLIDE_GOAL,TRIAL_VALVES,TRIAL_DRAIN} from "../rpg/script/essence-trial-puzzles.js";
+import {createEnemies,attackPathClear} from "../rpg/script/combat.js";
 import {createPlayer, movePlayer} from "../rpg/script/player.js";
 import {canOccupy} from "../rpg/script/world.js";
 import {dungeonSavePosition} from "../rpg/script/dungeon-exit.js";
@@ -138,14 +139,11 @@ test("defeat exits from the hub, any wing, or the first mine run and resets the 
  }
 });
 
-test("the Iron Causeway table is reachable from the entrance; wing portals leave the landing center clear",async()=>{
+test("wing portals leave the landing center clear",async()=>{
  const {drawArcaneAltarPortal}=await import("../rpg/script/arcane-altars.js");
  const {game:g,scenes}=fixture(),hub=g.scene;
  const iron=hub.portals.find(p=>p.essenceTrialWing===0);
  assert.ok(travelEssenceTrial(g,iron));
- g.scene.enemies[0].hp=0;
- walkTo(g,{x:12,y:15},true);
- assert.equal(essenceTrialTarget(g)?.key,"stones");
  for(const p of [...hub.portals.filter(p=>p.essenceTrialWing!==undefined),...scenes.flatMap(s=>s.portals)]){
   const parts=[];
   drawArcaneAltarPortal((...args)=>parts.push(args),p,()=>0);
@@ -153,4 +151,48 @@ test("the Iron Causeway table is reachable from the entrance; wing portals leave
   const mid=parts.filter(([, ,x,y,z])=>x===p.x+.5&&z===p.y+.5&&y>.10&&y<2);
   assert.deepEqual(mid,[],"the entry lane has no stone rising from it");
  }
+});
+
+
+test("the Iron guardian can move and be hit, then all stones are pushed using real movement and interactions",()=>{
+ const {game:g}=fixture(),hub=g.scene;
+ portal(g,p=>p.essenceTrialWing===0);
+ const room=g.scene,guardian=room.enemies[0],p=g.player;
+ // The previous table shared the guardian's exact spawn tile and blocked arrows.
+ assert.ok(canOccupy(room,guardian.x,guardian.y,10));
+ assert.ok(attackPathClear(room,p,guardian,canOccupy));
+ walkTo(g,{x:9,y:9});
+ assert.equal(essenceTrialTarget(g),null);
+ assert.equal(interactEssenceTrial(g),false);
+ guardian.hp=0;
+ const directions=["up","right","down","left"];
+ for(const move of [0,4,5,8,1,10,11,8,9,10]){
+  const index=move>>2,dir=move%4,[dx,dz]=SLIDE_DIRS[dir],[x,z]=slideCell(slideCells(room)[index]);
+  walkTo(g,{x:Math.floor(x-dx),y:Math.floor(z-dz)});
+  p.facing=directions[dir];
+  const target=essenceTrialTarget(g);
+  assert.deepEqual([target?.key,target?.stone?.index,target?.stone?.dir],["stone",index,dir]);
+  assert.equal(interactEssenceTrial(g),true);
+ }
+ assert.deepEqual(slideCells(room),SLIDE_GOAL);assert.equal(room.trialSealOpen,true);
+ assert.equal(hub.trialOpenSeals,1);
+});
+
+test("all three world valves mix with room time and the physical drain clears the basin",()=>{
+ const {game:g}=fixture(),hub=g.scene;portal(g,p=>p.essenceTrialWing===1);
+ const room=g.scene;room.enemies[0].hp=0;
+ const use=(point,key)=>{
+  walkTo(g,{x:point[0],y:point[1]+1});g.player.facing="up";
+  assert.equal(essenceTrialTarget(g)?.key,key);
+  assert.ok(interactEssenceTrial(g));
+ };
+ use(TRIAL_VALVES[0],"valve-0");tickEssenceTrialPuzzles(g,.5);
+ assert.ok(room.trialColorMix[0]>0);
+ use(TRIAL_DRAIN,"drain");assert.equal(room.trialColorMix,undefined);assert.equal(room.trialValveFlow,undefined);
+ for(const [i,amount] of [145,208,70].entries()){
+  use(TRIAL_VALVES[i],"valve-"+i);tickEssenceTrialPuzzles(g,amount/58.82);
+  use(TRIAL_VALVES[i],"valve-"+i);
+ }
+ assert.equal(room.trialSealOpen,true);assert.equal(hub.trialOpenSeals,2);
+ assert.match(essenceTrialObjective(g),/Seal open/);
 });

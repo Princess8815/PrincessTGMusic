@@ -1,18 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SLIDE_START,SLIDE_GOAL,slideTrialBlock,blockTrialSolved,trialColorMatches,TRIAL_COLOR_TARGET,TRIAL_LEVER_GATES,toggleTrialLever,trialGateOpen,trialLeverTile,allTrialLeversOn,resetTrialLevers} from "../rpg/script/essence-trial-puzzles.js";
-test("sliding stones stop at walls and each other; the three sockets require an eight-move route",()=>{
+import {SLIDE_START,SLIDE_GOAL,SLIDE_WALLS,SLIDE_DIRS,SLIDE_SIZE,slideTrialBlock,blockTrialSolved,trialColorMatches,TRIAL_COLOR_TARGET,TRIAL_LEVER_GATES,toggleTrialLever,trialGateOpen,trialLeverTile,allTrialLeversOn,resetTrialLevers} from "../rpg/script/essence-trial-puzzles.js";
+test("sliding stones stop at walls and each other; the three sockets can be solved by pushing from a walkable tile",()=>{
  assert.deepEqual(slideTrialBlock(SLIDE_START,0,0),[1,17,40]);
  assert.equal(slideTrialBlock([1,0,40],0,3)[0],1);
  const q=[[SLIDE_START,0]],seen=new Set([String(SLIDE_START)]);let found=null;
  for(const [state,steps] of q){
   if(blockTrialSolved(state)){found=steps;break;}
   for(let i=0;i<3;i++)for(let d=0;d<4;d++){
+   const [dx,dz]=SLIDE_DIRS[d],x=state[i]%SLIDE_SIZE-dx,z=Math.floor(state[i]/SLIDE_SIZE)-dz;
+   const stand=z*SLIDE_SIZE+x;
+   if(x>=0&&x<SLIDE_SIZE&&z>=0&&z<SLIDE_SIZE&&(state.includes(stand)||SLIDE_WALLS.includes(stand)))continue;
    const next=slideTrialBlock(state,i,d),key=String(next);
    if(!seen.has(key)){seen.add(key);q.push([next,steps+1]);}
   }
  }
- assert.equal(found,8);
+ assert.equal(found,10);
  assert.equal(blockTrialSolved([SLIDE_GOAL[1],SLIDE_GOAL[0],SLIDE_GOAL[2]]),false);
 });
 test("valve cadence can reach the wall color without an exact match",()=>{
