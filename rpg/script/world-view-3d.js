@@ -84,7 +84,7 @@ import {WorldRenderer} from "./renderer.js";
 import {farmTargets,cropDefs} from "./farming.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {TERRAIN} from "./world.js";
+import {blocksViewAboveGround} from "./world.js";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];
@@ -1344,7 +1344,7 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
    if(tile==null||y<floor+.045)return true;
    if(enclosed&&y>roof-.16)return true;
    if(cave&&y>(w.deepMineFloor?0:floor)+caveRoofHeight(x,z)-.12)return true;
-   return !!(TERRAIN[tile]?.solid&&tile!=="W"&&y<floor+(enclosed?CEILING_HEIGHT:cave?caveRoofHeight(x,z):1.55));
+   return !!(blocksViewAboveGround(w,tile)&&y<floor+(enclosed?CEILING_HEIGHT:cave?caveRoofHeight(x,z):1.55));
   };
   if(mode==="first"&&w.deepMineFloor&&deepStairCut(w,Math.floor(px),Math.floor(pz))){const lift=Math.max(0,.52-pose.position[1]);pose.position[1]+=lift;pose.target[1]+=lift;}
   if(enclosed&&mode!=="top"){

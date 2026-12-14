@@ -224,6 +224,8 @@ export function centerOf(world,object) {
 }
 // Outdoor cliff tiles describe rocky terrain, not a full-height invisible wall.
 export function usesSlopeCollision(world,tile){return tile==="^"&&world.id==="outside"&&typeof world.elevationAt==="function";}
+// Sweep the actual slope surface, not a second solid column above it.
+export function blocksViewAboveGround(world,tile){return !!(TERRAIN[tile]?.solid&&tile!=="W"&&!usesSlopeCollision(world,tile));}
 export function movementTerrainSpeed(world,x,y){const t=terrainAt(world,x,y);if(usesSlopeCollision(world,tileAt(world,x,y)))return .85;return naturalRadius(t,world.tileSize)!==null?1:t.speed;}
 export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false}={}) {
   if(world.arcade&&radius>1){const a=x/world.tileSize,b=y/world.tileSize;if(a<10&&b<9)return false;if(b>HALL.foul&&b<51.6&&a>Math.min(laneX(0),laneX(HALL.count-1))-1.02&&a<Math.max(laneX(0),laneX(HALL.count-1))+1.02)return false;}

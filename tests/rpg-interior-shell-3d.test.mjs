@@ -1,3 +1,4 @@
+import {blocksViewAboveGround} from "../rpg/script/world.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {enclosedBuilding,interiorShell,CEILING_HEIGHT} from "../rpg/script/interior-shell-3d.js";
@@ -32,4 +33,12 @@ test("estate doorways stay open and outdoor, dungeon and balcony scenes remain u
  const w=room("estate-workshop",{portals:[{x:2,y:4,target:"house",estatePortal:true}]});
  assert.ok(model(w).some(r=>r[0]==="ceiling-box"));assert.ok(!model(w).some(r=>r[1]===0x40362d));
  for(const w of [room("outside"),room("expedition"),room("mine",{mine:true}),room("dungeon",{dungeon:true}),room("estate-balcony",{balconyView:{}}),room("hedge",{hedgeMaze:true})])assert.deepEqual(model(w),[]);
+});
+
+test("the first-person held-item sweep only blocks solid walls above mountain ground",()=>{
+ const mountain={id:"outside",elevationAt:()=>15.5};
+ assert.equal(blocksViewAboveGround(mountain,"^"),false);
+ for(const solid of ["#","|","!"])assert.equal(blocksViewAboveGround(mountain,solid),true);
+ for(const clear of ["W","G","D"])assert.equal(blocksViewAboveGround(mountain,clear),false);
+ assert.equal(blocksViewAboveGround({id:"cave",elevationAt:()=>15.5},"^"),true);
 });
