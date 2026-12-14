@@ -1,7 +1,10 @@
+import {createPlayer,movePlayer} from "../rpg/script/player.js";
+import {requestJump} from "../rpg/script/player-motion.js";
+import {walkHeight} from "../rpg/script/landscape-3d.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {AIR_CENTER,AIR_PATH,AIR_SPAWN,drawAirSanctuary,updateAirFocus} from "../rpg/script/air-sanctuary.js";
+import {AIR_CENTER,AIR_PATH,AIR_SPAWN,AIR_GAPS,airGapAt,checkAirLanding,drawAirSanctuary,updateAirFocus} from "../rpg/script/air-sanctuary.js";
 import {makeArcaneAltarScene,arcaneFocusNear,ARCANE_ALTAR_TYPES,drawArcaneAltarPortal} from "../rpg/script/arcane-altars.js";
 import {objectFootprint} from "../rpg/script/world-object-collision.js";
 import {nearestObject,canOccupy,loadWorld} from "../rpg/script/world.js";
@@ -27,6 +30,41 @@ test("Whisperwind's gold path is walkable through the windbreaks and reaches the
  assert.equal(arcaneFocusNear(s,p).type,"air");
  assert.equal(moveThroughPortal(root,p,s.portals[0]),root);
 });
+test("all three wind gaps require a jump and work in either direction without stamina",()=>{
+ const scene=makeArcaneAltarScene({tileSize:48},"air",{x:3,y:4}),t=scene.tileSize;
+ for(const gap of AIR_GAPS){
+  for(const hz of [30,60,120])for(const north of [true,false]){
+   const x=gap.x+.5,z=north?gap.end+.24:gap.start-.24,p=createPlayer(scene);
+   p.x=x*t;p.y=z*t;p.stats.stamina=0;
+   assert.ok(airGapAt(x,(gap.start+gap.end)/2));
+   assert.ok(requestJump(p,scene,walkHeight(scene,x,z)));
+   const g={scene,player:p,notify:()=>assert.fail("jump failed at "+z+" @"+hz)};
+   const keys=new Set([north?"w":"s"]);
+   for(let i=0;i<hz&&p.jumpActive;i++){
+    movePlayer(p,scene,keys,1/hz);
+    assert.equal(checkAirLanding(g),false);
+   }
+   assert.equal(p.jumpActive,false);
+   assert.ok(north?p.y/t<gap.start:p.y/t>=gap.end,"jump did not clear the gap");
+   assert.equal(p.stats.stamina,0);
+  }
+ }
+});
+test("walking off or landing short restarts the trial, hurts, and cannot kill",()=>{
+ const scene=makeArcaneAltarScene({tileSize:48},"air",{x:3,y:4}),p=createPlayer(scene),t=scene.tileSize;
+ const g={scene,player:p,notify(msg){this.note=msg;},audio:{playEffect(){}}};
+ const gap=AIR_GAPS[0],x=(gap.x+.5)*t,z=(gap.end+.20)*t;
+ p.x=x;p.y=z;p.stats.health=3;
+ for(let i=0;i<30&&p.y<(AIR_SPAWN.y+.5)*t;i++){
+  movePlayer(p,scene,new Set(["w"]),1/60);
+  checkAirLanding(g);
+ }
+ assert.equal(p.stats.health,1);assert.equal(p.y,(AIR_SPAWN.y+.5)*t);
+ p.x=x;p.y=(gap.end-.1)*t;p.jumpActive=true;assert.equal(checkAirLanding(g),false);
+ p.jumpActive=false;assert.equal(checkAirLanding(g),true);
+ assert.equal(p.stats.health,1);assert.match(g.note,/back to the start/);
+ assert.equal(p.x,(AIR_SPAWN.x+.5)*t);assert.equal(p.y,(AIR_SPAWN.y+.5)*t);
+});
 test("the ruin and all elemental stones have distinct glowing seams",()=>{
  const scene=makeArcaneAltarScene({tileSize:48},"air",{x:7,y:8});
  const shapes=[],add=(...a)=>shapes.push(a);drawAirSanctuary(add,scene,()=>0);
@@ -41,12 +79,12 @@ test("the ruin and all elemental stones have distinct glowing seams",()=>{
  assert.equal(hue.size,ARCANE_ALTAR_TYPES.length);
  assert.ok(shapes.length>n);
 
- const group={children:[],userData:{},position:{set(...v){this.pos=v;}},rotation:{},traverse(){}};
- const pieces=[];
- const view={entity(){return group;},piece(g, ...spec){pieces.push(spec);g.children.push({position:{set(){}}});},height(){return 0;}};
- updateAirFocus(view,scene,0);const first=group.position.pos[1];
- updateAirFocus(view,scene,1);assert.notEqual(first,group.position.pos[1]);
+ const groups=new Map(),pieces=[];
+ const view={entity(id){if(!groups.has(id))groups.set(id,{children:[],userData:{},position:{set(...v){this.pos=v;}},rotation:{},traverse(){}});return groups.get(id);},piece(g, ...spec){pieces.push(spec);const child={rotation:{},position:{set(...v){this.pos=v;}}};g.children.push(child);return child;},height(){return 0;}};
+ updateAirFocus(view,scene,0);const first=groups.get("whisperwind:focus").position.pos[1],gust=groups.get("whisperwind:gust:18").children[0],before=gust.position.pos[0];
+ updateAirFocus(view,scene,1);assert.notEqual(first,groups.get("whisperwind:focus").position.pos[1]);assert.notEqual(before,gust.position.pos[0]);
  assert.equal(pieces.filter(p=>p[0]==="ball").length,3);
+ assert.equal(groups.size,AIR_GAPS.length+1);
  assert.ok([...shapes,...pieces].every(a=>a.slice(2,8).every(Number.isFinite)));
 });
 test("all map signs are removed without removing quest relics, service markers or waypoints",async()=>{
