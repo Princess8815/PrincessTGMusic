@@ -116,8 +116,12 @@ export function createVoiceStudioWorker({identify=studioIdentity,lookup=accountF
  await env.DB.prepare("DELETE FROM recording_deletion_usage WHERE created<?").bind(Date.now()-86400000).run();
  const now=Date.now(),cutoff=now-86400000;
  const scopedCap=10000;
- const scopeGuard=scoped?" AND EXISTS (SELECT 1 FROM voice_studio_access WHERE uid=?) AND (SELECT COALESCE(SUM(length(script)),0) FROM recordings WHERE actor=? AND created>=?) + ? <= ?":"";
- const args=[id,voiceId,modelId,script,now,uid,cutoff,cutoff,script.length,cap,...(scoped?[uid,uid,cutoff,script.length,scopedCap]:[])];
+ const enforceAccountCap=scoped&&uid!==env.VOICE_STUDIO_UNCAPPED_UID;
+ // The exemption changes only the per-account limit, never the grant or shared budget.
+ const scopeGuard=(scoped?" AND EXISTS (SELECT 1 FROM voice_studio_access WHERE uid=?)":"")+
+  (enforceAccountCap?" AND (SELECT COALESCE(SUM(length(script)),0) FROM recordings WHERE actor=? AND created>=?) + ? <= ?":"");
+ const args=[id,voiceId,modelId,script,now,uid,cutoff,cutoff,script.length,cap,
+  ...(scoped?[uid]:[]),...(enforceAccountCap?[uid,cutoff,script.length,scopedCap]:[])];
  const reserve=await env.DB.prepare("INSERT OR IGNORE INTO recordings(id,voice_id,model_id,script,created,actor,state) SELECT ?,?,?,?,?,?,'pending' WHERE (SELECT COALESCE(SUM(length(script)),0) FROM recordings WHERE created>=?) + (SELECT COALESCE(SUM(characters),0) FROM recording_deletion_usage WHERE created>=?) + ? <= ?"+scopeGuard).bind(...args).run();
  if(reserve.meta.changes!==1)fail("Daily limit reached or ID already reserved",429);
  try{
