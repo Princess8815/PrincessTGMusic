@@ -115,32 +115,42 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  const stage=essenceQuestStage(g),inv=g.inventory;
  const say=(...args)=>questSpeech(SORCERER_NAME,...args);
  const tell=(name,...args)=>questSpeech(name,...args);
+ const read=(heading,...args)=>({...questSpeech(heading,...args),inspect:true});
  const more=()=>{if(preparePickaxe(g))enterEssenceMine(g);};
- const repair=()=>say(["rune-vey-repair","I fitted a new needle while you were gone. Look: it pulls west, toward the Boardwalk. Take some of that essence with you. I want to know what happens when the two meet."],more,"Return for essence");
+ const locatorReminder=()=>say(["rune-vey-follow-needle","“Still pointing the same way? Good. Take the essence with you and follow the needle. Bring me back one Air Rune.”"],more,"Return for essence");
  if(id===TABLET){
   if(stage===S.NEW){
    setStage(g,S.TABLET);
-   return tell("Broken wind tablet","Four grooves converge at a jagged break. The other half of the tablet is missing.");
+   return read("Broken wind tablet",["rune-tablet-read","You brush the dirt from the stone. Four lines curve toward a notch, then stop at a jagged break. Someone has taken the other half, or it’s been gone long enough for the moss to grow over the gap.\n\n“I wonder if Vey has seen something like this.”"]);
   }
-  return tell("Broken wind tablet","Four small circles below the break. One has been worn deeper than the others.");
+  return read("Broken wind tablet",["rune-tablet-close","Below the chipped edge, someone carved four small circles. One is deeper than the others, as if whoever made it came back to it again and again."]);
  }
  if(id===LIBRARIAN){
   if(stage===S.LIBRARY||stage===S.BOOK&&!count(g,RUNE_BOOK)){
    if(!inv.add(RUNE_BOOK,1))return tell("Librarian Elowen",["rune-elowen-pack","“I can lend you the book, but you’ll need a free slot in your pack. I’ll leave it here on the desk.”"]);
+   if(stage===S.BOOK)return tell("Librarian Elowen",["rune-elowen-replacement","“Here’s another copy. Straight to Vey this time, all right?”"]);
    setStage(g,S.BOOK);
    return tell("Librarian Elowen",["rune-elowen-book","You sketch the broken lines on a scrap of paper. Elowen turns it sideways, then upside down. “No, I don’t think that’s writing at all.”\n\nShe starts to hand it back, then stops. “Wait. I shelved a book with a drawing like that last winter.” She climbs a short ladder and pulls down a narrow book with a soft, frayed spine. One page falls open on its own. “Windwork and Waystones. Take it to Vey. Tell her I want it back this time.”"]);
+  }
+  if(stage===S.TABLET)return tell("Librarian Elowen",["rune-elowen-before-vey","“You found something in the ruins? Ask Vey to look first. She knows those stones better than I know my shelves.”"]);
+  if(stage>=S.LOG){
+   const line=stage<=S.FOCUS?["rune-elowen-focus-chatter","“Vey always was better with her hands than I am. If she thinks something can be made to fit, I’d believe her.”"]:
+    stage<=S.REPORT?["rune-elowen-scroll-chatter","“There’s a lot that book left out. If the ruins turn up something new, come tell me. I’ve got a pencil ready.”"]:
+    stage<=S.RUNE?["rune-elowen-locator-chatter","“A working locator? That’s not something I expected to see again. I’d love to know where it takes you.”"]:
+    ["rune-elowen-done-chatter","“Vey told me about the rune. I left a blank page next to the old drawing. We might need it.”"];
+   return tell("Librarian Elowen",line);
   }
   return tell("Librarian Elowen",stage===S.NEW?["rune-elowen-window","“The books in the window are the ones I’m trying to remember to read. You’re welcome to look through the rest.”"]:["rune-elowen-margins","“If you find anything in the margins, let me know. Whoever owned that book before us had a habit of correcting it.”"]);
  }
  if(id===FOCUS){
   if(stage===S.FOCUS&&count(g,FOCUS_SPINDLE))
-   return tell("Old teleport focus","Spindle seated. A glass bead waits at the north channel.",()=>openFocus(g),"Turn the channels");
+   return read("Old teleport focus",["rune-focus-spindle","The spindle slides into the worn socket. Somewhere under the stone, something clicks. A glass bead rolls out of the north channel and comes to rest against a turned piece of track."],()=>openFocus(g),"Turn the channels");
   if(stage===S.SCROLL&&(!count(g,SPELL_SCROLL)||!count(g,BROKEN_LOCATOR))){
    const missing=focusRewards.filter(r=>!count(g,r.id));
    if(inv.exchange([],missing))void g.saves?.save?.();
-   else return tell("Old teleport focus","The scroll or locator is still in the recess. Make room in your pack.");
+   else return read("Old teleport focus",["rune-focus-pack","The missing pieces are still in the recess. Make room in your pack first."]);
   }
-  return tell("Old teleport focus",stage>=S.SCROLL?"The four channels glow. The scroll recess is open.":"Four channels meet at an empty wooden spindle socket.");
+  return read("Old teleport focus",stage>=S.SCROLL?["rune-focus-awake","Faint light traces the channels. The recess where the scroll was hidden is still open."]:["rune-focus-dormant","Four channels meet at a shallow socket. You run a finger around its rim and pull back a splinter."]);
  }
  if(id!==SORCERER)return null;
  switch(stage){
@@ -148,7 +158,7 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  case S.TABLET:
   setStage(g,S.LIBRARY);
   return say(["rune-vey-tablet","Vey listens while you describe the four lines. “I know the ruins,” she says. “I used to sit there when I needed to think. I thought those grooves were for rainwater.”\n\nShe takes a corner of your sketch and folds it along the break. “No. Too deliberate. Try Elowen at the library. She has books on Willowfin from before the roads went in.”"]);
- case S.LIBRARY:return say(["rune-vey-ask-elowen","“Show Elowen the broken pattern. A drawing is better than my secondhand description.”"]);
+ case S.LIBRARY:return say(["rune-vey-library-check","“Did you check the library? Show Elowen your sketch. She might recognize the pattern.”"]);
  case S.BOOK:
   if(!inv.exchange([one(RUNE_BOOK)],[]))return say(["rune-vey-no-book","“Let me see the book when Elowen’s found it.”"]);
   setStage(g,S.LOG);
@@ -198,7 +208,7 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
   if(stage===S.RUNE)return say(["rune-vey-no-rune","“Bring me one Air Rune when you have it.”"],more,"Return for essence");
   if(replaced)return say(["rune-vey-replace","“Try not to lose this one. The needle took me all morning.”"],more,"Return for essence");
   if(!count(g,air.locator))return say(banked(g,air.locator)?["rune-vey-banked-locator","“Your locator is in the bank. Take it out before you go.”"]:["rune-vey-space-locator","“Make room for another locator and I’ll replace it.”"]);
-  if(count(g,ESSENCE_ITEM))return repair();
+  if(count(g,ESSENCE_ITEM))return locatorReminder();
   return say(banked(g,ESSENCE_ITEM)?["rune-vey-banked-essence","“You have essence in the bank. Don’t forget it.”"]:["rune-vey-no-essence","“No essence? I can send you back.”"],more,"Return for essence");
  }
  default:return say(["rune-vey-dungeon","“Back for essence? Say when.”"],more,"Enter Rune Essence Dungeon");

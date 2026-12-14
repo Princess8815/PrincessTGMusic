@@ -178,8 +178,12 @@ export function conversationTurns(game,info){
   return turns;
  }
  const body=info.body??"";
- if(info.inspect||!info.voice)return [{speaker:"",text:body,clip:null,kind:"inspect"}];
- return [{speaker:info.heading,text:readSingle(body),clip:info.voice,kind:"npc"}];
+ if(info.inspect||!info.voice){
+  const actor=characterVoice(game);
+  const clip=typeof info.voice==="string"?info.voice+"-"+actor:null;
+  return [{speaker:"You",text:body,clip,kind:"player",fallback:actor}];
+ }
+ return [{speaker:info.heading,text:readSingle(body),clip:info.voice,kind:"npc",fallback:info.heading}];
 }
 
 export function openQuestConversation(game,info,{id,onFinish,onReplay}={}){
@@ -204,7 +208,7 @@ export function openQuestConversation(game,info,{id,onFinish,onReplay}={}){
   hint.hidden=!last||!info.hint;hint.textContent=last?info.hint??"":"";
   if(cancel)cancel.hidden=!last;
   if(replay)replay.hidden=!last;
-  voice.play(turn.clip);
+  voice.play(turn.clip,{text:turn.text,actor:turn.fallback});
  };
  next.onclick=()=>{if(current<turns.length-1){current++;show();return;}close();if(info.action)info.action();onFinish?.();};
  if(cancel)cancel.onclick=close;
