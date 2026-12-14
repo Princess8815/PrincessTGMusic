@@ -2,7 +2,7 @@ const p=(text,delivery="")=>["player",text,delivery],v=(text,delivery="")=>["vey
 export const RUNE_SCRIPT=Object.freeze({
  tablet:[p("Around the maze the ball will fall. Get it to the center to unlock them all.","[thoughtful]")],
  begin:[p("What maze? Maybe I should look around a little more.","[confused] [pause]")],
- examine:[p("A piece is broken. Maybe Vey knows what this is.","[curious]"),s("A broken spindle sits loose in the focus.")],
+ examine:[p("A piece is broken. Maybe Vey knows what this is.","[curious]"),s("You lift the broken spindle out of the focus.")],
  find:[p("Hey, Vey. I found this in the ruins. It looks magical. Can you tell me about it?"),s("Vey turns the piece over and studies the break."),v("I haven’t seen this before, but I bet the librarian has.","[thoughtful]")],
  library:[p("Hey, I’m wondering if you have any books that can help me fix this."),e("Hmm, I’m not sure. Let me see it.","[thoughtful]"),s("Elowen takes a narrow book down from the shelf."),e("You know what? I might have seen this. Here, take this book to Vey. But make sure Vey returns it this time.","[brightens] [pause]")],
  book:[p("I brought a book the librarian says might help."),v("Hmm, let’s look. Nope, that’s not it. Ah, here it is! Okay, so it needs enchanted wood, fletched into this shape.","[thoughtful] [pause]"),p("Enchanted wood?","[puzzled]"),v("There’s an enchantment here. Just bring me one log.")],

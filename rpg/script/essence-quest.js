@@ -14,7 +14,7 @@ export const RUNE_STAGE=Object.freeze({NEW:0,TABLET:1,LIBRARY:2,BOOK:3,LOG:4,FLE
 const S=RUNE_STAGE, title="The Missing Rune", air=ARCANE_RUNES.air;
 const starter="Read the tablet in the west chamber of "+RUNE_RUINS_NAME+", beyond the ridge northwest of Willowfin. Follow the trail around the ridge.";
 const objectives=[
- starter,"Tell Vey what you found.","Ask Librarian Elowen about the broken focus spindle.","Bring Windwork and Waystones to Vey.",
+ starter,"Vey might recognize the broken spindle.","Ask Librarian Elowen about the broken focus spindle.","Bring Windwork and Waystones to Vey.",
  "Bring one log to Vey.","Fletch a Focus spindle using the enchanted log.","Fit the spindle into the old focus in the east chamber of Broken Gale Ruins.",
  "Bring the scroll and broken locator to Vey.","Tell Vey when you’re ready to cast the spell.",
  "Tell Vey what you found below.","Follow the Air Altar Locator and craft an Air Rune.","Bring an Air Rune to Vey.","Quest complete."
@@ -76,13 +76,13 @@ function readyToShowSpindle(g){
 export function essenceJournal(g){
  const stage=essenceQuestStage(g),loc=count(g,air.locator)>0,essence=count(g,ESSENCE_ITEM)>0,rune=count(g,air.rune)>0;
  let objective=objectives[stage],target=({[S.NEW]:TABLET,[S.LIBRARY]:LIBRARY,[S.FOCUS]:FOCUS})[stage]??SORCERER;
- if(stage===S.TABLET&&!readyToShowSpindle(g)){objective="Examine the focus in the east chamber of "+RUNE_RUINS_NAME+" and take the broken piece.";target=FOCUS;}
+ if(stage===S.TABLET&&!readyToShowSpindle(g)){objective="The tablet’s riddle mentions a maze.";target=FOCUS;}
  if(stage===S.SCROLL&&g.featureState?.essenceQuest?.focusLootPending){objective="Take the scroll and strange device from the open focus.";target=FOCUS;}
  if((stage===S.FLETCH||stage===S.FOCUS)&&!count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE)){objective="Ask Vey for another enchanted log.";target=SORCERER;}
  if(stage===S.FOCUS&&count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE))objective="Fletch a Focus spindle using the enchanted log.";
  if(stage===S.BOOK&&!count(g,RUNE_BOOK)){objective="Ask Elowen for another copy of the book.";target=LIBRARY;}
  if(stage===S.READY&&g.scene?.essenceTrial)objective="Explore the sealed rooms.";
- if(stage===S.REPORT&&g.scene?.essenceMine)objective="Mine some Rune Essence and leave safely or await Vey’s recall.";
+ if(stage===S.REPORT)objective=g.scene?.essenceMine?"The chamber holds a moving vein of Rune Essence.":"There is a vein of Rune Essence beyond the sealed rooms.";
  if(stage===S.LOCATOR){
   if(!loc)objective=banked(g,air.locator)?"Withdraw the Air Altar Locator.":"Ask Vey for a replacement locator.";
   else if(!essence)objective=banked(g,ESSENCE_ITEM)?"Withdraw Rune Essence.":"Ask Vey to send you back for Rune Essence.";
@@ -136,7 +136,9 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
   startTrials?.();
  };
  const readyChoices=[choice("Yes, I’m ready",onTeleport),choice("Not yet",()=>{})];
- const locatorReminder=()=>say(["rune-vey-follow-needle","“Still pointing the same way? Good. Take the essence with you and follow the needle. Bring me back one Air Rune.”"],more,"Return for essence");
+ const everyday=()=>say("“Good to see you. I was just about to put the kettle on.”");
+ const mineOptions=()=>({...everyday(),choices:[choice("Enter Rune Essence Dungeon",more),choice("Leave",()=>{})]});
+ const mineVisit=()=>say(["rune-vey-dungeon","“Back for essence? Say when.”"],more,"Enter Rune Essence Dungeon");
  if(id===TABLET){
   return scripted("Wind-carved tablet","tablet",stage===S.NEW?{choices:[
    choice("Start The Missing Rune",()=>{
@@ -166,10 +168,13 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
   return tell("Librarian Elowen",stage===S.NEW?["rune-elowen-window","“The books in the window are the ones I’m trying to remember to read. You’re welcome to look through the rest.”"]:["rune-elowen-margins","“If you find anything in the margins, let me know. Whoever owned that book before us had a habit of correcting it.”"]);
  }
  if(id===FOCUS){
-  if(stage===S.TABLET&&!readyToShowSpindle(g))return scripted("Old teleport focus","examine",{choices:[
-   choice("Take the broken piece",()=>{if(!inv.add(BROKEN_SPINDLE,1)){g.notify("Make room in your pack for the broken piece.");return;}setStage(g,S.TABLET,{brokenSpindleFound:true});}),
-   choice("Leave it",()=>{})
-  ]});
+  if(stage===S.TABLET&&!readyToShowSpindle(g)){
+   // Inspecting the focus takes the piece. Keep it in quest progress even
+   // if there is no open backpack slot for the visible quest item.
+   inv.add(BROKEN_SPINDLE,1);
+   setStage(g,S.TABLET,{brokenSpindleFound:true});
+   return scripted("Old teleport focus","examine");
+  }
   if(stage===S.FOCUS&&count(g,FOCUS_SPINDLE))return scripted("Old teleport focus","fit",{choices:[
    choice("Fit the spindle",()=>openFocus(g)),choice("Not yet",()=>{})
   ]});
@@ -185,13 +190,13 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  }
  if(id!==SORCERER)return null;
  switch(stage){
- case S.NEW:return say("“Hello. What brings you by?”");
+ case S.NEW:return everyday();
  case S.TABLET:
-  if(!readyToShowSpindle(g))return {heading:SORCERER_NAME,silent:true,body:"Take the broken piece from the focus in the east chamber of Broken Gale Ruins before talking to Vey."};
+  if(!readyToShowSpindle(g))return everyday();
   return scripted(SORCERER_NAME,"find",{onContinue:()=>setStage(g,S.LIBRARY,{brokenSpindleFound:true})});
- case S.LIBRARY:return say("“Did you check the library? Show Elowen the broken piece. She might recognize it.”");
+ case S.LIBRARY:return everyday();
  case S.BOOK:
-  if(!count(g,RUNE_BOOK))return say(["rune-vey-no-book","“Let me see the book when Elowen’s found it.”"]);
+  if(!count(g,RUNE_BOOK))return everyday();
   return scripted(SORCERER_NAME,"book",{onContinue:()=>{
    if(!inv.exchange([one(RUNE_BOOK),...(count(g,BROKEN_SPINDLE)?[one(BROKEN_SPINDLE)]:[])],[]))return;
    setStage(g,S.LOG);
@@ -199,42 +204,37 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  case S.LOG:
  case S.FLETCH:
  case S.FOCUS:{
-  if(count(g,FOCUS_SPINDLE))return say(["rune-vey-spindle-east","“Try that in the bowl in the east chamber of the Broken Gale Ruins. It should sit flush. If it doesn’t, don’t force it.”"]);
-  if(count(g,ENCHANTED_LOG))return say(["rune-vey-fletch","“The grain will tell you which way to cut. Open Crafting, then Fletching, and make the Focus spindle.”"]);
+  if(count(g,FOCUS_SPINDLE)||count(g,ENCHANTED_LOG))return everyday();
   const type=Object.keys(g.world.items).find(k=>isStaffLog(k)&&count(g,k)>0&&k==="wood")??Object.keys(g.world.items).find(k=>isStaffLog(k)&&count(g,k)>0);
-  if(!type)return say(["rune-vey-no-log","“Any log will do. No sense wasting a good piece of hardwood if you’ve got plain wood.”"]);
+  if(!type)return everyday();
   return scripted(SORCERER_NAME,"wood",{onContinue:()=>{
    if(!inv.exchange([one(type)],[one(ENCHANTED_LOG)])){g.notify("Bring one log.");return;}
-   setStage(g,S.FLETCH);g.notify("Fletch the Focus spindle in Crafting → Fletching.");
+   setStage(g,S.FLETCH);
   }});
  }
  case S.SCROLL:{
-  if(!count(g,SPELL_SCROLL)||!count(g,BROKEN_LOCATOR))return say(["rune-vey-missing","“Bring me both things you found. If you left one behind, check the focus again.”"]);
+  if(!count(g,SPELL_SCROLL)||!count(g,BROKEN_LOCATOR))return everyday();
   const prepare=()=>{if(essenceQuestStage(g)!==S.SCROLL||!inv.exchange(focusRewards,[]))return false;setStage(g,S.READY,{focusLootPending:false});return true;};
   return scripted(SORCERER_NAME,"scroll",{choices:[
    choice("Yes, I’m ready",()=>{if(prepare())onTeleport();}),
    choice("Not yet",prepare)
   ]});
  }
- case S.READY:return scripted(SORCERER_NAME,"ready",{choices:readyChoices});
+ case S.READY:return g.player.equipment.item("pickaxe")?.toolType==="pickaxe"&&g.player.equipment.item("sword")?scripted(SORCERER_NAME,"ready",{choices:readyChoices}):everyday();
  case S.REPORT:{
   const have=count(g,air.locator),stored=!have&&banked(g,air.locator);
-  const crafted=g.featureState?.essenceQuest?.airCrafted===true,hasEssence=count(g,ESSENCE_ITEM)||banked(g,ESSENCE_ITEM);
+  const crafted=g.featureState?.essenceQuest?.airCrafted===true&&count(g,air.rune)>0;
+  if(!crafted&&!count(g,ESSENCE_ITEM))return mineOptions();
   const handover=()=>{
    if(!have&&!stored&&!inv.add(air.locator,1)){g.notify("Free one backpack slot for the locator.");return;}
    if(!stored)g.player.arcaneLocator="air";
    setStage(g,crafted?S.RUNE:S.LOCATOR);
   };
-  if(!have&&!stored&&inv.canExchange&&!inv.canExchange([], [one(air.locator)]))return say(["rune-vey-pack","“I’ve mended the locator. Free one backpack slot and I’ll hand it over.”"]);
-  if(crafted||stored||!hasEssence)return say(crafted?"“You’ve already made an Air Rune? Bring me one. I’d like to see it.”":stored?"“Withdraw your locator from the bank. Take some essence and see where it leads.”":"“I fixed the locator, but you’ll still need essence. I can send you back if the first trip was empty.”",handover,"Continue");
+  if(crafted||stored)return say(crafted?"“You’ve already made an Air Rune? I’d love to see it up close.”":"“That looks like it would hold an enchantment. I wonder what you’ll make of it.”",handover,"Continue");
   return scripted(SORCERER_NAME,"essence",{onContinue:handover});
  }
  case S.LOCATOR:
  case S.RUNE:{
-  let replaced=false;
-  if(!count(g,air.locator)&&!banked(g,air.locator)&&(replaced=inv.add(air.locator,1))){
-   g.player.arcaneLocator="air";void g.saves?.save?.();
-  }
   if(stage===S.RUNE&&count(g,air.rune)){
    return scripted(SORCERER_NAME,"finish",{complete:true,onContinue:()=>{
    if(!inv.exchange([one(air.rune)],[]))return;
@@ -242,13 +242,18 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
    setStage(g,S.DONE);
    }});
   }
-  if(stage===S.RUNE)return say(["rune-vey-no-rune","“Bring me one Air Rune when you have it.”"],more,"Return for essence");
-  if(replaced)return say(["rune-vey-replace","“Try not to lose this one. The needle took me all morning.”"],more,"Return for essence");
-  if(!count(g,air.locator))return say(banked(g,air.locator)?["rune-vey-banked-locator","“Your locator is in the bank. Take it out before you go.”"]:["rune-vey-space-locator","“Make room for another locator and I’ll replace it.”"]);
-  if(count(g,ESSENCE_ITEM))return locatorReminder();
-  return say(banked(g,ESSENCE_ITEM)?["rune-vey-banked-essence","“You have essence in the bank. Don’t forget it.”"]:["rune-vey-no-essence","“No essence? I can send you back.”"],more,"Return for essence");
+  if(!count(g,air.locator)&&!banked(g,air.locator))return {...everyday(),choices:[
+   choice("Replace my locator",()=>{
+    if(count(g,air.locator)||banked(g,air.locator))return;
+    if(!inv.add(air.locator,1)){g.notify("Your backpack is full.");return;}
+    g.player.arcaneLocator="air";void g.saves?.save?.();
+   }),
+   choice("Enter Rune Essence Dungeon",more),choice("Leave",()=>{})
+  ]};
+  // Opening the conversation doesn't advance the quest or disclose a task.
+  return mineOptions();
  }
- default:return say(["rune-vey-dungeon","“Back for essence? Say when.”"],more,"Enter Rune Essence Dungeon");
+ default:return mineVisit();
  }
 }
 export function isEssenceQuestObject(id){return [SORCERER,TABLET,FOCUS,LIBRARIAN].includes(id);}

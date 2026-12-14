@@ -34,19 +34,22 @@ test("older saves headed to Vey see the revised player-first conversation withou
   assert.equal(essenceQuestStage(g),S.TABLET,"viewing or backing out does not advance the quest");
   visit.onContinue();
   assert.equal(essenceQuestStage(g),S.LIBRARY);
-  assert.match(essenceQuestAction(g,SORCERER).body,/Did you check the library/);
+  assert.match(essenceQuestAction(g,SORCERER).body,/kettle/);
  }
 });
 test("a new save takes the broken focus piece before Vey can know about it",()=>{
  const g=fixture(),talk=()=>essenceQuestAction(g,SORCERER);
  assert.doesNotMatch(talk().body,/ruins/i);
  essenceQuestAction(g,TABLET).choices[0].action();
- const examine=essenceQuestAction(g,FOCUS);
- examine.choices[1].action();
- assert.equal(talk().silent,true);
+ assert.match(talk().body,/kettle/);
  assert.equal(essenceJournal(g).target,FOCUS);
- assert.match(essenceJournal(g).objective,/take the broken piece/);
- examine.choices[0].action();
+ const examine=essenceQuestAction(g,FOCUS);
+ assert.equal(examine.choices,undefined,"investigating takes the spindle without a menu choice");
+ assert.match(examine.turns[0][1],/Maybe Vey knows/);
+ assert.match(examine.turns[1][1],/lift the broken spindle/);
+ assert.equal(examine.turns[1][0],"action");
+ assert.equal(g.inventory.count(BROKEN_SPINDLE),1);
+ essenceQuestAction(g,FOCUS);assert.equal(g.inventory.count(BROKEN_SPINDLE),1);
  const loaded=fixture();
  loaded.featureState=JSON.parse(JSON.stringify(g.featureState));
  assert.equal(loaded.featureState.essenceQuest.brokenSpindleFound,true);
@@ -64,7 +67,7 @@ test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",
  npc();essenceQuestAction(g,FOCUS);assert.equal(essenceQuestStage(g),S.NEW);
  const tablet=essenceQuestAction(g,TABLET);assert.match(tablet.turns[0][1],/ball will fall/);assert.equal(essenceQuestStage(g),S.NEW);tablet.choices[1].action();assert.equal(essenceQuestStage(g),S.NEW);tablet.choices[0].action();assert.equal(essenceQuestStage(g),S.TABLET);assert.equal(essenceJournal(g).spoiler,"");
  assert.equal(essenceJournal(g).target,FOCUS);assert.equal(npc().onContinue,undefined);
- const examine=essenceQuestAction(g,FOCUS);examine.choices[0].action();assert.equal(g.inventory.count(BROKEN_SPINDLE),1);
+ essenceQuestAction(g,FOCUS);assert.equal(g.inventory.count(BROKEN_SPINDLE),1);
  const found=npc();assert.equal(found.turns[0][0],"player");assert.equal(found.turns[1][0],"action");found.onContinue();assert.equal(essenceJournal(g).target,LIBRARY);
  const scene={id:LIBRARY,objects:[{id:LIBRARIAN,x:8,y:6}]};
  assert.equal(questLocations(g,scene).find(x=>x.id==="the_missing_rune").label,"Librarian Elowen");
@@ -122,12 +125,17 @@ test("a failed first haul does not trap the player before the locator",()=>{
  g.featureState.essenceQuest={stage:3};g.player.mapId="trial";
  assert.equal(awakenEssenceRock(g),true);assert.equal(leaveEssenceMine(g,"fall"),true);
  assert.equal(g.inventory.count(ESSENCE_ITEM),0);
- const reward=essenceQuestAction(g,SORCERER);
- assert.match(reward.body,/fixed the locator/);reward.action();
- assert.equal(g.inventory.count(air.locator),1);assert.equal(essenceQuestStage(g),S.LOCATOR);
- assert.match(essenceJournal(g).objective,/Rune Essence/);
- assert.equal(essenceJournal(g).target,SORCERER);
+ const ordinary=essenceQuestAction(g,SORCERER);
+ assert.match(ordinary.body,/kettle/);
+ assert.equal(ordinary.choices[0].label,"Enter Rune Essence Dungeon");
+ ordinary.choices[0].action();
+ assert.equal(g.scene.id,"essence-mine");
+ assert.equal(essenceQuestStage(g),S.REPORT);
+ assert.equal(leaveEssenceMine(g),true);
  g.inventory.add(ESSENCE_ITEM,1);
+ essenceQuestAction(g,SORCERER).onContinue();
+ assert.equal(g.inventory.count(air.locator),1);
+ assert.equal(essenceQuestStage(g),S.LOCATOR);
  assert.equal(essenceJournal(g).target,"arcane-altar-air");
  assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);
  const done=essenceQuestAction(g,SORCERER);assert.equal(done.complete,true);done.onContinue();
@@ -137,10 +145,11 @@ test("a banked locator is not duplicated, and a full pack gets a recoverable ins
  const g=fixture(),air=ARCANE_RUNES.air;
  g.featureState.essenceQuest={stage:4};
  for(let i=0;i<30;i++)g.inventory.add(ESSENCE_ITEM,1);
- assert.match(essenceQuestAction(g,SORCERER).body,/Free one backpack slot/);
+ assert.equal(essenceQuestAction(g,SORCERER).script,"essence");
+ essenceQuestAction(g,SORCERER).onContinue();
  assert.equal(essenceQuestStage(g),S.REPORT);
  g.bank={stacks:{[air.locator]:1}};
- const info=essenceQuestAction(g,SORCERER);assert.match(info.body,/Withdraw your locator/);info.action();
+ const info=essenceQuestAction(g,SORCERER);assert.doesNotMatch(info.body,/Withdraw|bank/);info.action();
  assert.equal(essenceQuestStage(g),S.LOCATOR);
  assert.equal(g.inventory.count(air.locator),0);
  assert.match(essenceJournal(g).objective,/Withdraw/);
@@ -155,4 +164,25 @@ test("crafting Air on a self-made locator after the trials still counts after Ve
  const info=essenceQuestAction(g,SORCERER);assert.match(info.body,/already made/);info.action();
  assert.equal(essenceQuestStage(g),S.RUNE);
  const done=essenceQuestAction(g,SORCERER);assert.equal(done.complete,true);done.onContinue();
+});
+
+test("missing quest requirements never turn ordinary Vey conversation into an instruction",()=>{
+ for(const stage of [S.NEW,S.TABLET,S.LIBRARY,S.BOOK,S.LOG,S.FLETCH,S.FOCUS,S.SCROLL,S.REPORT,S.LOCATOR,S.RUNE]){
+  const g=fixture();g.featureState.essenceQuest={version:3,stage};
+  const info=essenceQuestAction(g,SORCERER);
+  assert.equal(info.heading,"Sorcerer Vey");
+  assert.equal(info.npc,true);
+  assert.match(info.body,/kettle/,String(stage));
+  assert.equal(info.onContinue,undefined);
+  assert.equal(essenceQuestStage(g),stage);
+  assert.equal(g.inventory.count(ARCANE_RUNES.air.locator),0,"talking doesn't hand over a replacement");
+ }
+});
+test("investigating finds the quest piece even with a full backpack",()=>{
+ const g=fixture();
+ g.featureState.essenceQuest={version:3,stage:S.TABLET};
+ for(let i=0;i<30;i++)assert.equal(g.inventory.add(ESSENCE_ITEM,1),true);
+ assert.equal(essenceQuestAction(g,FOCUS).script,"examine");
+ assert.equal(g.inventory.count(BROKEN_SPINDLE),0);
+ assert.equal(essenceQuestAction(g,SORCERER).turns[0][1],veyOpening);
 });
