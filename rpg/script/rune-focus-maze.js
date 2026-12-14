@@ -32,32 +32,31 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
  dialog.innerHTML=`
  <style>
  dialog[data-rune-focus-maze]::backdrop{background:#071015b8}
- dialog[data-rune-focus-maze] h2{margin:0;font-size:1.38rem}
+ dialog[data-rune-focus-maze] [data-stage]{position:absolute;width:1px;height:1px;clip-path:inset(50%);margin:0;overflow:hidden;white-space:nowrap}
  dialog[data-rune-focus-maze] p{margin:.4rem 0;line-height:1.3}
  dialog[data-rune-focus-maze] button{color:#fff5d5;background:#253d45;border:1px solid #9eadab;border-radius:.35rem;padding:.33rem .62rem;min-height:2.15rem;font:inherit;cursor:pointer}
  dialog[data-rune-focus-maze] button:focus-visible{outline:3px solid #fded84;outline-offset:2px}
- dialog[data-rune-focus-maze] .rune-dial{display:block;width:min(100%,57dvh,29rem);height:auto;margin:auto;overflow:visible;transform-origin:center}
+ dialog[data-rune-focus-maze] .rune-dial{display:block;width:min(100%,68dvh,32rem);height:auto;margin:auto;overflow:visible;transform-origin:center}
  dialog[data-rune-focus-maze] [data-wheel-actions]{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.48rem}
  dialog[data-rune-focus-maze] [data-tilt-pad]{display:grid;place-items:center;width:2.85rem;height:2.85rem;padding:0;border-radius:50%;touch-action:none;user-select:none;color:#bafcf1;background:radial-gradient(circle,#345c65,#152c38)}
  </style>
- <h2>Rune Focus</h2><p data-stage role="status"></p><div data-dial></div>
- <p data-rune-selected aria-live="polite" style="font-weight:700;color:#fff096"></p>
+ <p data-stage role="status"></p><div data-dial></div>
  <div data-wheel-actions>
- <button type="button" data-turn="-1" aria-label="Rotate selected ring counterclockwise">↶ Turn</button>
- <button type="button" data-turn="1" aria-label="Rotate selected ring clockwise">Turn ↷</button>
- <button type="button" data-tilt-pad aria-label="Drag to tilt board, or use W A S D">⤢</button>
+ <button type="button" data-turn="-1" aria-label="Rotate selected ring counterclockwise">↶</button>
+ <button type="button" data-turn="1" aria-label="Rotate selected ring clockwise">↷</button>
+ <button type="button" data-tilt-pad title="Drag to tilt" aria-label="Drag to tilt board, or use W A S D">⤢</button>
  <button type="button" data-reset>Reset</button><button type="button" data-exit>Close</button>
  </div>
- <p style="font-size:.79rem;color:#dbebea">Match the gate symbols. The ball holds still when you stop tilting.<br>
- Left stick: Select · LB / RB: Turn · Right stick or D-pad: Tilt · Y: Reset · B: Close<br>
- Arrows: Select · Q / E: Turn · WASD: Tilt · Touch: Tap a ring, drag ⤢ to tilt</p>`;
- const status=dialog.querySelector('[data-stage]'),label=dialog.querySelector('[data-rune-selected]');
+ <p style="font-size:.79rem;color:#dbebea"> Left stick: Select · LB/RB: Turn · Right stick/D-pad: Tilt · Y: Reset · B: Close<br>
+ Arrows: Select · Q/E: Turn · WASD: Tilt</p>`;
+ const status=dialog.querySelector('[data-stage]');
  const pad=dialog.querySelector('[data-tilt-pad]'),holder=dialog.querySelector('[data-dial]');
  const reset=dialog.querySelector('[data-reset]');
  const dial=svg('svg',{class:'rune-dial',viewBox:'-222 -222 444 444','aria-label':'Circular stone labyrinth'});
  holder.append(dial);
  let stage=0, selected=0, board, ringEls, seams, marble, well, arrow, frame, closed=false, last=null, accumulator=0, turning=null;
- let prev=[], priorPad, lastNav=0, sinkAt=null, pointer=null, touch=[0,0], warning=0;
+ const queuedTurns=[];
+ let prev=[], priorPad, lastNav=0, sinkAt=null, pointer=null, touch=[0,0];
  const keys=new Set(), clearInput=()=>{keys.clear();pointer=null;touch=[0,0];}, reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  function close(){
   if(closed)return;
@@ -66,30 +65,23 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   dialog.remove();onClose?.();
  }
  function select(i){
-  warning=0;
   selected=clamp(i,0,board.rings.length-1);
   ringEls.forEach(({glow,path,hit,band},j)=>{
    const on=j===selected;
    glow.setAttribute('opacity',on?'1':'0');
    band.setAttribute('opacity',on?'.67':'.28');
-   path.setAttribute('stroke',on?'#fff0ab':'#9db6b1');
+   path.setAttribute('stroke',on?'#b49b55':'#617d7c');
    hit.setAttribute('aria-pressed',String(on));
   });
-  const {turn,stops}=board.rings[selected];
-  label.textContent=names[selected]+' ring selected · Stop '+(turn+1)+' of '+stops;
  }
- function turn(direction,now=performance.now()){
-  if(board.sunk||turning)return;
-  const before=plateAngle(board,selected);
-  if(!turnRuneRing(board,selected,direction)){
-   warning=now+1850;
-   label.textContent='The ball is blocking this turn. Roll it clear or turn another ring.';
-   return;
-  }
-  const delta=(direction<0?-1:1)*TAU/board.rings[selected].stops;
-  if(!reduced)turning={index:selected,before,delta,start:now};
+ function turn(direction,now=performance.now(),index=selected){
+  if(board.sunk)return;
+  if(turning){queuedTurns.push({direction,index});return;}
+  const before=plateAngle(board,index);
+  if(!turnRuneRing(board,index,direction))return;
+  const delta=(direction<0?-1:1)*TAU/board.rings[index].stops;
+  if(!reduced)turning={index,before,delta,start:now};
   else redraw();
-  select(selected);
  }
  function redraw(){
   const shapes=mazeShapes(board);
@@ -116,7 +108,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   }
  }
  function render(){
-  board=makeRuneBoard(stage);sinkAt=null;accumulator=0;lastNav=0;turning=null;
+  board=makeRuneBoard(stage);sinkAt=null;accumulator=0;lastNav=0;turning=null;queuedTurns.length=0;
   reset.disabled=false;
   dial.replaceChildren();
   const defs=svg('defs');
@@ -136,7 +128,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
    const p=at(204,i*TAU/32),q=at(i%8===0?213:209,i*TAU/32);
    dial.append(svg('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:i%8===0?'#f2ce89':'#927d58','stroke-width':i%8===0?2.5:1.4}));
   }
-  const start=at(187,board.base);
+  const start=at((EDGES[0]+(EDGES[0]+EDGES[1])/2)/2,board.base);
   dial.append(svg('circle',{cx:start[0],cy:start[1],r:7,fill:'none',stroke:'#7abdb1','stroke-dasharray':'2 3'}));
   well=svg('circle',{r:14,fill:'#0a151b',stroke:'#77b8ae','stroke-width':3});
   dial.append(svg('circle',{r:21,fill:'#142227',stroke:'#907c57','stroke-width':2}),well);
@@ -144,8 +136,8 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
    const group=svg('g',{'pointer-events':'none'});
    const band=svg('circle',{r:r.mid,fill:'none',stroke:j===0?'#3b4d42':j===1?'#34545a':'#37525e','stroke-width':r.outer-r.inner-2});
    const stone=svg('path',{fill:'#17272d',opacity:.9});
-   const glow=svg('path',{fill:'none',stroke:'#d8ae48','stroke-width':WALL+4,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
-   const path=svg('path',{fill:'none',stroke:'#9db6b1','stroke-width':WALL,'stroke-linecap':'round','stroke-linejoin':'round'});
+   const glow=svg('path',{fill:'none',stroke:'#ffdb78','stroke-width':WALL+4,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+   const path=svg('path',{fill:'none',stroke:'#617d7c','stroke-width':WALL,'stroke-linecap':'round','stroke-linejoin':'round'});
    const marks=svg('g');
    const hit=svg('circle',{r:r.mid,fill:'none',stroke:'transparent','stroke-width':r.outer-r.inner-1,role:'button',tabindex:'0','aria-label':'Select '+names[j]+' ring',style:'cursor:pointer;'});
    hit.addEventListener('click',()=>select(j));hit.addEventListener('focus',()=>select(j));
@@ -156,7 +148,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   });
   // Draw shared shutters above both plates. Gate symbols on the two faces show
   // which openings can connect; a seam only has a gap once they actually overlap.
-  seams=EDGES.slice(1).map(()=>svg('path',{fill:'none',stroke:'#62817e','stroke-width':WALL,'stroke-linecap':'round','pointer-events':'none'}));
+  seams=EDGES.slice(1).map(()=>svg('path',{fill:'none',stroke:'#6e8b88','stroke-width':WALL,'stroke-linecap':'round','pointer-events':'none'}));
   dial.append(...seams,...ringEls.map(r=>r.hit));
   arrow=svg('path',{fill:'none',stroke:'#97e1da','stroke-width':2,'stroke-linecap':'round',opacity:0,'pointer-events':'none'});
   marble=svg('circle',{r:BALL+2,fill:'url(#rf-ball)',stroke:'#d9ffff','stroke-width':1,'pointer-events':'none'});
@@ -227,8 +219,8 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   if(pointer!==null)[tx,ty]=touch;
   accumulator+=last===null?0:Math.min(.045,(now-last)/1000);last=now;
   if(turning){
-   const {index,before,delta,start}=turning,t=clamp((now-start)/145,0,1);
-   if(t===1){turning=null;redraw();}
+   const {index,before,delta,start}=turning,t=clamp((now-start)/115,0,1);
+   if(t===1){turning=null;redraw();const next=queuedTurns.shift();if(next)turn(next.direction,now,next.index);}
    else{
     const f=t*t*(3-2*t),a=before+delta*f;
     ringEls[index].group.setAttribute('transform','rotate('+(delta*f*180/Math.PI)+')');
@@ -251,7 +243,6 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
     paint(0,0,1-t); marble.setAttribute('cx',board.ball.x*(1-t));marble.setAttribute('cy',board.ball.y*(1-t));
    }
   }else paint(tx,ty,1);
-  if(warning&&now>warning)select(selected);
   frame=requestAnimationFrame(poll);
  }
  window.addEventListener('blur',clearInput);document.body.append(dialog);dialog.showModal();render();frame=requestAnimationFrame(poll);
