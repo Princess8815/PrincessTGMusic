@@ -145,7 +145,8 @@ test("rune spell power mainly comes from the spell, while staff magic bonus chie
  assert.ok(betterStaff.accuracy>simple.accuracy);assert.equal(betterStaff.maxHit,simple.maxHit);
 });
 
-test("a successful magic hit awards Magic and Health XP instead of melee XP",()=>{
+test("a successful magic hit awards Magic and Health XP instead of melee XP",t=>{
+ t.mock.method(Math,"random",()=>0);
  const p={x:1,y:0,combatStyle:"strength",skills:createSkills(),stats:{health:10,maxHealth:10}};
  const e={x:2,y:0,hp:100,def:{defense:0}};
  const expected=[];
