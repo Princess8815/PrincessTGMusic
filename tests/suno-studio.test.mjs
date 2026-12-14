@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {chatBrief,splitLyrics,lyricLines,lineTiming,subtitles,timedCues,count} from "../script/suno-studio-core.mjs";
+import {chatBrief,importWordTiming,splitLyrics,lyricLines,lineTiming,subtitles,timedCues,count} from "../script/suno-studio-core.mjs";
 import {createWorker} from "../workers/suno-studio/worker.mjs";
 
 test("master draft splits losslessly at lines and preserves section boundaries when possible",()=>{
@@ -108,4 +108,14 @@ test("private Suno picker defers both choices to the connected chat independentl
  assert.match(text,/Audio source: Browse my connected Suno library/);
  assert.match(text,/Inspiration only: Browse my connected Suno library or playlists and let me choose separately/);
  assert.match(text,/Wait for my approval/);
+});
+
+test("imports Suno timing without upload and flags inferred words for review",()=>{
+ const words=importWordTiming({status:"complete",words:[
+  {word:"Ocean", start:8, end:8.3, success:true},
+  {text:"blue", start:8.3, end:8.6, success:false}
+ ]});
+ assert.deepEqual(lineTiming(lyricLines("Ocean blue"),words,20).map(r=>[r.start,r.end,r.review]),[[8,8.6,true]]);
+ assert.throws(()=>importWordTiming({status:"processing",words:[]}),/not ready/);
+ assert.throws(()=>importWordTiming({words:[{text:"bad",start:3,end:2}]}),/numeric/);
 });

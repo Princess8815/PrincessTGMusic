@@ -10,6 +10,10 @@ The site and ChatGPT have separate sign-ins. The studio uses an active, verified
 4. The master draft holds up to 50,000 Unicode code points, separate from the editable per-part target (initially 5,000, not a promise about a model). If the draft is split, send part 1 first, then extend the particular take using the remaining parts. Never send all parts in one request assuming Suno will accept them.
 5. Download the take you keep from Suno. Import its MP3 or another supported track up to 24 MiB. Use the lyrics in actual performance order, including repeated lines and omitting skips. If alignment struggles on a dense mix, try a vocal stem exported from the same zero point. Confirm the positions against playback; a forced aligner assumes supplied lyrics are present and can sometimes assign a time even for a skipped line. The editor lets you scrub, set times, and export SRT, WebVTT, LRC, or JSON with word timestamps. Audio stays local unless you click and confirm automatic timing.
 
+## Import Suno’s timings without ElevenLabs
+
+In a chat with @Suno, request word timing for the exact finished take and ask for a JSON file with a `words` array, each entry carrying `text`, `start` and `end` in seconds, and `success` when available. Suno may still be computing or may not have alignment for a take. Load its matching audio and sung lyrics, then import the timing JSON. Words Suno marked unsuccessful are flagged for review.
+
 ## Enable automatic timing on the isolated preview
 
 An ElevenLabs API key allowed to use forced alignment is needed. Create a restricted key and set a spend limit in ElevenLabs. Do not put the key in the website, Git, or chat. Wrangler's prompt accepts it as a secret:

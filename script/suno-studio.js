@@ -2,7 +2,7 @@ import {auth,db} from "./firebase.js";
 import {isActiveOwner} from "./owner-access.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-import {DIRECTIONS,MAX_DRAFT,MAX_AUDIO,count,splitLyrics,chatBrief,lyricLines,lineTiming,timedCues,subtitles} from "./suno-studio-core.mjs?v=references-1";
+import {DIRECTIONS,MAX_DRAFT,MAX_AUDIO,count,importWordTiming,splitLyrics,chatBrief,lyricLines,lineTiming,timedCues,subtitles} from "./suno-studio-core.mjs?v=references-2";
 
 const API="https://princesstg-suno-studio-preview.transgirl1991.workers.dev";
 const $=id=>document.getElementById(id);
@@ -22,7 +22,12 @@ function setupReference(key,title){
  const el=document.createElement("fieldset");
  const legend=document.createElement("legend");legend.textContent=title;el.append(legend);
  const mode=document.createElement("select"),search=document.createElement("input"),pick=document.createElement("select"),name=document.createElement("input");
- function addLabel(title,elInput){const label=document.createElement("label");label.textContent=title;label.append(elInput);el.append(label);return label;}
+ let fieldNo=0;
+ function addLabel(title,elInput){
+  const wrapper=document.createElement("div"),label=document.createElement("label");
+  elInput.id=key+"Reference"+(++fieldNo); label.htmlFor=elInput.id; label.textContent=title;
+  wrapper.append(label,elInput);el.append(wrapper);return wrapper;
+ }
  for(const [value,label] of [["none","None"],["catalog","PrincessTG music library"],["suno","My Suno library (title or link)"],["suno-picker","Choose in ChatGPT from my Suno library"],["attachment","Audio file I’ll attach in ChatGPT"]]){
   const option=new Option(label,value);mode.add(option);
  }
@@ -154,6 +159,7 @@ function setButtons(){
  const loaded=current()&&audioURL&&Number.isFinite(audio.duration)&&audio.duration>0;
  $("align").disabled=!loaded||!canAlign||busy;
  $("manual").disabled=!loaded||busy;
+ $("importWords").disabled=!loaded||busy;
 }
 function clearRows(){
  runId++;rows=[];timingWords=null;busy=false;activeIndex=-1;$("activeLine").textContent="";
@@ -220,6 +226,21 @@ $("manual").onclick=()=>{
  $("timingStatus").textContent="Play or scrub the song. Set start and end for each line at the current playhead.";}
  catch(e){$("timingStatus").textContent=e.message;}
 };
+$("importWords").onchange=async()=>{
+ const file=$("importWords").files[0];$("importWords").value="";
+ if(!current()||!audioURL||!file)return;
+ const id=++runId;
+ try{
+  if(file.size>4*1024*1024)throw Error("Choose a timing JSON file under 4 MiB.");
+  const {lines}=verifiedLyrics();
+  const words=importWordTiming(JSON.parse(await file.text()));
+  if(!current()||id!==runId)return;
+  const next=lineTiming(lines,words,audio.duration);
+  if(!next.some(r=>r.start!==null))throw Error("No lines matched. Check that the JSON, audio file, and sung lyrics are from the same take.");
+  timingWords=words;renderRows(next);
+  $("timingStatus").textContent=`Imported timing for ${next.filter(r=>r.start!==null).length} of ${next.length} lines. Check the highlighted lines against playback.`;
+ }catch(e){if(current()&&id===runId)$("timingStatus").textContent=e instanceof SyntaxError?"That file is not valid timing JSON.":e.message;}
+};
 $("align").onclick=async()=>{
  if(!current()||$("align").disabled)return;
  try{
@@ -255,7 +276,7 @@ document.querySelectorAll("[data-format]").forEach(button=>button.onclick=()=>{
 });
 onAuthStateChanged(auth,async user=>{
  const id=++accessId;account=null;canAlign=false;$("studio").hidden=true;
- resetDraft();clearAudio();$("sung").value="";$("file").value="";$("timingStatus").textContent="";
+ resetDraft();clearAudio();$("sung").value="";$("file").value="";$("importWords").value="";$("timingStatus").textContent="";
  if(!user){$("access").textContent="Sign in on the home page with your verified owner account.";return;}
  try{
   const profile=(await getDocFromServer(doc(db,"users",user.uid))).data();
@@ -264,6 +285,6 @@ onAuthStateChanged(auth,async user=>{
   account=user;resetDraft();refresh();$("studio").hidden=false;$("access").textContent="Owner access verified.";
   try{const settings=await api("/access");if(id===accessId){canAlign=settings.owner===true&&settings.alignmentEnabled===true;setButtons();}}
   catch{if(id!==accessId)return;}
-  if(id===accessId&&!canAlign)$("timingStatus").textContent="Automatic timing needs the preview service. You can still time lines manually.";
+  if(id===accessId&&!canAlign)$("timingStatus").textContent="Import Suno word timing without a key, or time lines manually. Automatic timing for other audio needs the preview service.";
  }catch(e){if(id===accessId)$("access").textContent=e.message||"Could not verify owner access.";}
 });

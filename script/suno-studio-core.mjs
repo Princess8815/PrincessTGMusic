@@ -69,10 +69,20 @@ export function lyricLines(text) {
   .filter(line => /[\p{L}\p{N}]/u.test(line.text));
 }
 const tokens = text => text.toLowerCase().normalize("NFKC").match(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu)?.map(s=>s.replace(/['’]/g,"")) ?? [];
+export function importWordTiming(data) {
+ if(data?.status&&data.status!=="complete")throw Error("Suno’s word timing is not ready for this take.");
+ if(!Array.isArray(data?.words)||!data.words.length||data.words.length>50000)throw Error("This JSON needs a nonempty words array.");
+ return data.words.map(w=>{
+  if(typeof (w?.text??w?.word)!=="string"||!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.start<0||w.end<w.start)
+   throw Error("Each word needs text plus numeric start and end times in seconds.");
+  return {text:w.text??w.word,start:w.start,end:w.end,loss:Number.isFinite(w.loss)?w.loss:null,success:w.success!==false};
+ });
+}
+
 export function lineTiming(lines, words, duration) {
  const observed = words.filter(w=>typeof w?.text==="string" && Number.isFinite(w.start) && Number.isFinite(w.end)
   && w.start>=0 && w.end>w.start && w.end<=duration+0.15)
-  .flatMap(w=>tokens(w.text).map(token=>({token,start:w.start,end:Math.min(w.end,duration),loss:Number.isFinite(w.loss)?w.loss:null})));
+  .flatMap(w=>tokens(w.text).map(token=>({token,start:w.start,end:Math.min(w.end,duration),loss:Number.isFinite(w.loss)?w.loss:null,success:w.success!==false})));
  let pos=0, last=0;
  return lines.map(line=>{
   const expected=tokens(line.text);
@@ -85,7 +95,7 @@ export function lineTiming(lines, words, duration) {
   const slice=observed.slice(found,found+expected.length), start=slice[0].start, end=slice.at(-1).end;
   const losses=slice.map(w=>w.loss).filter(x=>x!==null);
   const loss=losses.length ? Math.max(...losses) : null;
-  const review=found!==pos || slice.some((w,k)=>k>0 && (w.start-slice[k-1].end>4 || w.start<slice[k-1].start)) || (loss!==null&&loss>0.6);
+  const review=found!==pos || slice.some(w=>w.success===false) || slice.some((w,k)=>k>0 && (w.start-slice[k-1].end>4 || w.start<slice[k-1].start)) || (loss!==null&&loss>0.6);
   pos=found+expected.length; last=end;
   return {...line,start,end,review,loss};
  });
