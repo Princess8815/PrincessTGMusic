@@ -1,4 +1,5 @@
 import {MAGIC_SPELLS,magicSpell} from "./magic.js";
+import {staffAttackStats,targetSpell} from "./spell-combat.js";
 import {combatProfile, hitChance, STYLES} from "./combat.js";
 import {isBow,BOW_MIN_COMBAT_DRAW} from "./archery.js";
 import {armorMatchup, bestMeleeType, defenseAgainst, isArcaneStaff, magicAttackProfile, MELEE_DAMAGE_TYPES} from "./combat-style-stats.js";
@@ -54,8 +55,12 @@ export function estimateCombat(input={}){
   equipment:{item:equipped},magicSpell:input.magicSpell,
   mount:{attack:stats.mountAttack}
  };
- const profile=magic&&!isArcaneStaff(gear?.sword)?magicAttackProfile({level:stats.magic,magicAttack:stats.magicAttack,magicDamage:stats.magicDamage,spellBase:magicSpell(input.magicSpell)?.base??stats.spellBase})
-  :combatProfile(player,style,32,stats.draw/100);
+ const chosen=magic?magicSpell(input.magicSpell):null;
+ const damageSpell=chosen&&targetSpell(chosen)&&chosen.base>0?chosen:null;
+ const profile=magic&&!isArcaneStaff(gear?.sword)?(damageSpell?
+  staffAttackStats({arcaneStaff:true,arcaneBaseDamage:1},{magicAttack:stats.magicAttack,magicDamage:stats.magicDamage},stats.magic,damageSpell):
+  magicAttackProfile({level:stats.magic,magicAttack:stats.magicAttack,magicDamage:stats.magicDamage,spellBase:stats.spellBase}))
+  :combatProfile(player,style,32,stats.draw/100,damageSpell);
  const {maxHit}=profile,actualDamageType=magic?damageType:profile.damageType;
  const armorBonus=input.targetGear?combatTotals({item:slot=>input.targetGear[slot]})[actualDamageType+"Defense"]:input.armorType==="none"?0:["melee","ranged","magic"].includes(input.armorType)?armorMatchup(input.armorType,stats.armorRating)[actualDamageType+"Defense"]:stats.armorBonus;
  const targetDefense=defenseAgainst(stats.defense,armorBonus)+equipmentBonus(stats,"equipmentDefense");
@@ -139,7 +144,7 @@ export function mountCombatWikiCalculator(container,game,world){
   for(const [id,title] of options){const option=node("option",title);option.value=id;field.append(option);}
   field.setAttribute("aria-label",caption);label.append(field);host.append(label);return {label,field};
  };
- const spell=makeSelect("Staff spell",[["","Staff pulse / custom"],...Object.values(MAGIC_SPELLS).map(s=>[s.id,s.name+" · Magic "+s.level])]);
+ const spell=makeSelect("Staff spell",[["","Staff pulse / custom"],...Object.values(MAGIC_SPELLS).filter(s=>targetSpell(s)&&s.base>0).map(s=>[s.id,s.name+" · Magic "+s.level])]);
  const melee=makeSelect("Melee damage type",[["stab","Stab"],["slash","Slash"],["crush","Crush"]]);
  const targetOptions=[["custom","Custom bonus (starts at 0)"],["none","No armor"],["melee","Melee armor"],["ranged","Ranged armor"],["magic","Magic armor (preview)"]];
  const targetArmor=makeSelect("Target armor",targetOptions,targetControls);
@@ -254,7 +259,7 @@ export function mountCombatWikiCalculator(container,game,world){
   for(const [id] of labels)values[id].textContent=id==="hitChance"?fmt(result[id]*100)+"%":fmt(result[id]);
   if(chartFold.open&&!chartFold.hidden)plot(chart,combatLevelSeries(input),result);
   formula.textContent=(magic
-   ?"Magic accuracy = Magic level + magic attack bonus ÷ 4. Max hit = (spell base + 1 per 4 levels after level 1) × (1 + magic damage bonus ÷ 100), rounded down."
+   ?(input.magicSpell?"Magic accuracy = Magic level + magic attack bonus ÷ 4. Rune spells get most of their damage from spell power, with small capped bonuses from skill and high-end gear.":"Magic accuracy = Magic level + magic attack bonus ÷ 4. Staff pulse gains damage from staff power, Magic level, and magic damage bonuses.")
    :ranged
    ?"Bow accuracy = 12 + 1.2 × Ranged level + 0.8 × ranged attack bonus. Full-draw damage adds 1 base, half the arrow damage, a quarter of bow power and ranged gear strength, plus 0.085 per Ranged level after level 1. The draw percentage scales the total before rounding. Combat shots need at least 25% draw; quick releases may have brief recovery."
    :"Melee accuracy = Attack level + selected melee attack bonus ÷ 4. Base max hit = 1 + (Strength level + melee strength bonus) ÷ 4, rounded down. Attack style adds 3 accuracy; Strength style adds 4 inside the damage brackets.")
@@ -283,7 +288,7 @@ export function mountCombatWikiCalculator(container,game,world){
   clearGear();
   apply({...read(),
    style:isBow(weapon)?"ranged":isArcaneStaff(weapon)?"magic":STYLES.includes(player.combatStyle)?player.combatStyle:"attack",
-   magic:player.skills?.magic?.level??1,magicSpell:player.magicSpell,magicAttack:totals.magicAttack,magicDamage:totals.magicDamage,spellBase:weapon?.arcaneBaseDamage??1,
+   magic:player.skills?.magic?.level??1,magicSpell:game.combatLoadouts?.settings("magic").manualSpell??"",magicAttack:totals.magicAttack,magicDamage:totals.magicDamage,spellBase:weapon?.arcaneBaseDamage??1,
    attack:player.skills?.attack?.level??1,strength:player.skills?.strength?.level??1,ranged:player.skills?.ranged?.level??1,
    meleeType,meleeAccuracy:totals[meleeType+"Attack"],
    strengthBonus:totals.strengthBonus,rangedAttack:totals.rangedAttack,

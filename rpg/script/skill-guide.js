@@ -14,7 +14,7 @@ export const SKILL_DESCRIPTIONS={
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
  arcane_crafting:"Fletch a plain staff or craft an altar locator. Mine rune essence and use it at the center of an altar. Spend runes there to attune matching staves.",
  fletching:"Carve unstrung bows, add bow strings, and assemble ten arrows from shafts, feathers and smith-made tips.",
- magic:"Equip a fletched staff and attack to train Magic and Health. For longer reach, choose a spell under Menu → Combat Settings → Staff spell and carry its matching runes.",
+ magic:"Equip a fletched staff and attack to train Magic and Health. For longer reach, choose a spell under D-pad Left → Spellbook or Combat Settings and carry its matching runes.",
  ranged:"Equip a bow and arrows. Hold interact to draw, then release. Full draw reaches the bow’s maximum range. Damage earns Ranged and Health XP.",
  fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, weather, season and time.",
  cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
@@ -56,7 +56,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  }
  if(skill==="magic"){
   add("spell:pulse","Staff pulse",1,"Spells",{},"Equip a staff. No runes needed.");
-  for(const spell of Object.values(MAGIC_SPELLS))add("spell:"+spell.id,spell.name,spell.level,"Spells",{},"Requires a staff · "+name(spell.rune)+" ×"+spell.cost+" per cast · "+spell.range+" tiles of reach");
+  for(const spell of Object.values(MAGIC_SPELLS))add("spell:"+spell.id,spell.name,spell.level,"Spells",spell,spell.description+" Requires a staff · "+spell.runes.map(r=>name(r.id)+" ×"+r.quantity).join(" + ")+(spell.range?" · "+spell.range+" tiles of reach":""));
  }
  if(skill==="arcane_crafting")for(const r of Object.values(ARCANE_RUNES)){
   add("rune:"+r.id,name(r.rune),r.level,"Rune altars",r,"At the "+r.name+" Altar · 1 Rune Essence makes 1 rune · "+r.xp+" base XP");

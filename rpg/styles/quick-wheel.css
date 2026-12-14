@@ -19,13 +19,16 @@
 }
 .quick-wheel-option[hidden] {display:none}
 .quick-wheel-option span {font-size:clamp(1rem,4.5vw,1.54rem)}
-.quick-wheel-option strong {font-size:clamp(.7rem,3.1vw,1rem)}
+.quick-wheel-option strong {font-size:clamp(.66rem,2.8vw,.95rem)}
 .quick-wheel-option small {font-size:.65rem;color:#e5ce9e}
 .quick-wheel-option:is(.wheel-selected,:focus-visible,:hover) {
  border-color:#f1c97c;outline:2px solid #f1c97c;outline-offset:1px;background:#31545d;
 }
 #quick-wheel-wiki {grid-area:1/2}
-#quick-wheel-chat {grid-area:2/1}
+#quick-wheel-chat {grid-area:1/3}
+#quick-wheel-spellbook {grid-area:1/1}
+#quick-wheel-loadouts {grid-area:2/1}
+#quick-wheel-settings {grid-area:3/1}
 #quick-wheel-close {grid-area:2/2;width:72%;min-height:2.8rem;border-radius:2rem}
 #quick-wheel-calculator {grid-area:2/3}
 #quick-wheel-admin {grid-area:3/2}
