@@ -13,10 +13,10 @@ export function buildTrialGuardian(view,g,index,col){
  const legs=[],arms=[];
  for(const s of [-1,1]){
   part(head,'ball',col,s*.079,.12,.211,.072,.04,.061,0,0,'emissive');
-  const leg=group(hips,s*.235,0,0),knee=group(leg,s*.026,-.245,-.027),foot=group(knee,0,-.221,.022);
-  part(leg,'cylinder',stone,s*.012,-.125,-.014,.27,.28,.27,0,s*.11);
+  const leg=group(hips,s*.235,0,0),knee=group(leg,s*.018,-.31,0),foot=group(knee,0,-.29,0);
+  part(leg,'cylinder',stone,s*.012,-.148,-.014,.27,.33,.27,0,s*.11);
   part(knee,'ball',col,0,0,.048,.17,.18,.17,0,0,'emissive');
-  part(knee,'cylinder',stone,0,-.123,-.014,.21,.27,.22,0,s*.06);
+  part(knee,'cylinder',stone,0,-.137,-.014,.21,.31,.22,0,s*.06);
   part(foot,'rock',dark,0,.005,.078,.34,.26,.56,s*.16);
   legs.push({leg,knee,foot,s});
   const arm=group(body,s*.425,.53,0),elbow=group(arm,s*.062,-.243,.020),hand=group(elbow,s*.037,-.196,.05);
@@ -41,48 +41,125 @@ export function buildTrialGuardian(view,g,index,col){
  for(let i=0;i<3;i++){const a=i*PI*2/3;part(orbs,'rock',col,Math.cos(a)*.60,0,Math.sin(a)*.60,.12,.18,.12,a,0,'emissive');}
  return {root,hips,body,head,orbs,legs,arms,index,lastX:null,lastZ:null,lastTime:null,pace:0,gait:0};
 }
-function phaseFor(r,e,t,combatTime){
+// Pose channels: lift, pitch, twist, side lean, hip shift, then left/right
+// shoulder pitch, shoulder flare, elbow bend, wrist pitch.
+const IDLE=[0,0,0,0,0, 0,0,0,0, 0,0,0,0];
+const STEPS=[
+ {gather:[-.13,.27,-.25,.18,-.08, -.42,.58,.7,.15, .65,.22,.38,-.3],
+  held:[.06,-.43,-.62,-.26,-.16, -.88,.61,.67,.22, -2.85,.38,.88,-.26],
+  hit:[-.25,.74,.79,.27,.20, .34,.32,.83,-.26, -.74,.12,.10,.68],
+  carry:[-.16,.55,.39,.15,.15, .19,.34,.64,-.35, -.33,.26,.25,.82]},
+ {gather:[-.19,.33,.12,-.17,-.10, .62,1.08,.96,.31, .83,1.17,1.03,.24],
+  held:[.11,-.38,.33,.16,-.18, -1.84,1.20,1.11,-.23, -1.37,.98,1.04,-.32],
+  hit:[.06,.48,-.15,-.10,.26, -.95,1.17,.13,.47, -.98,1.26,.11,.55],
+  carry:[-.10,.22,-.10,.03,.14, -.69,1.01,.29,.23, -.64,1.02,.31,.24]},
+ {gather:[-.15,.17,.39,-.15,-.09, -.17,.59,.89,-.22, .06,.53,.78,.41],
+  held:[.08,-.39,-.30,.23,-.04, -1.42,.89,1.00,.32, -2.50,.38,.67,-.55],
+  hit:[-.06,.28,.15,-.19,.17, -1.29,1.19,.12,.64, -1.37,.73,.14,.20],
+  carry:[-.11,.12,.28,-.11,.08, -.52,.88,.28,.34, -.90,.59,.25,.12]}
+];
+const CROSSFIRE=[-.04,.17,-.28,.13,.07, -.86,1.43,.08,.61, -.86,1.43,.08,.49];
+const STAGGER=[-.095,-.26,-.22,.24,-.18, .61,.74,.52,-.23, .56,.89,.65,.34];
+const KNEEL=[-.31,.32,.14,-.27,.16, -.44,.37,.71,.28, -.91,.57,.60,-.28];
+const FALL=[-.13,.46,-.12,.08,.05, .44,.68,.57,.26, -1.16,.93,.47,-.92];
+const lerp=(a,b,k)=>a+(b-a)*k;
+const mod=(v,d)=>((v%d)+d)%d;
+function sequence(p,frames){
+ let i=1;
+ while(i<frames.length-1&&p>frames[i][0])i++;
+ const [a,x]=frames[i-1],[b,y]=frames[i],k=smooth((p-a)/(b-a));
+ return x.map((n,j)=>lerp(n,y[j],k));
+}
+function phaseFor(r,e,t,combat){
  const cue=e.specialCast??e.specialMotion;
  if(!cue){r.cue=null;return null;}
  const key=String(cue.id??cue.kind)+':'+cue.start;
  if(r.cue!==key){r.cue=key;r.cueAt=t;}
  const span=Math.max(100,(cue.until??0)-(cue.start??0)||550);
- return {p:clamp(Number.isFinite(combatTime)?(combatTime-cue.start)/span:(t-r.cueAt)*1000/span),cast:e.specialCast===cue,kind:cue.kind};
+ return {p:clamp(Number.isFinite(combat)?(combat-cue.start)/span:(t-r.cueAt)*1000/span),cast:e.specialCast===cue,kind:cue.kind};
 }
-export function animateTrialGuardian(r,t,e,combatTime){
- const dt=clamp(t-(r.lastTime??t),0,.1),dx=Number.isFinite(e.x)&&r.lastX!==null?e.x-r.lastX:0,dz=Number.isFinite(e.y)&&r.lastZ!==null?e.y-r.lastZ:0,d=Math.hypot(dx,dz);
+const measure=(t,start)=>Number.isFinite(start)?t-start:Infinity;
+const signedAngle=v=>mod(v+PI,2*PI)-PI;
+// Solve impact distance along the leg's sagittal plane, not a rotation
+// sine. A supporting sole stays level while hip height and lunge change.
+function solveFoot(leg,knee,foot,hip,lift,z){
+ const len1=.31,len2=.29,dy=Math.max(.05,hip-.13-lift),dist=clamp(Math.hypot(dy,z),.04,len1+len2-.003);
+ const bend=Math.acos(clamp((dist*dist-len1*len1-len2*len2)/(2*len1*len2),-1,1));
+ const aim=Math.atan2(-z,dy);
+ const upper=aim-Math.atan2(len2*Math.sin(bend),len1+len2*Math.cos(bend));
+ leg.rotation.set(upper,0,0);
+ knee.rotation.set(bend,0,0);
+ foot.rotation.set(-upper-bend+(lift>.01?-lift*.86:0),0,0);
+}
+export function animateTrialGuardian(r,t,e,combatTime,player,tile=32){
+ const dt=clamp(t-(r.lastTime??t),0,.10),dx=Number.isFinite(e.x)&&r.lastX!==null?e.x-r.lastX:0,dz=Number.isFinite(e.y)&&r.lastZ!==null?e.y-r.lastZ:0;
  r.lastX=Number.isFinite(e.x)?e.x:null;r.lastZ=Number.isFinite(e.y)?e.y:null;r.lastTime=t;
- const wanted=d>.006&&d<40&&dt>0?clamp(d/(dt*54),.35,1):0;
- r.pace+=(wanted-r.pace)*Math.min(1,dt*14);if(r.pace>.02)r.gait=(r.gait+(d>.006&&d<40?d*.16:dt*7))%(PI*2);
- const stride=r.pace,walk=Math.sin(r.gait),sway=Math.cos(r.gait),idle=Math.sin(t*2.15+r.index);
- const cue=phaseFor(r,e,t,combatTime),aim=cue?.cast?smooth(cue.p):0,fire=cue&&!cue.cast?Math.max(0,1-cue.p)**2:0;
- const elapsed=t-(e.attackAnim?.start??-10),attack=elapsed>=0&&elapsed<.47?Math.sin(clamp(elapsed/.47)*PI)**1.4:0;
- const hurt=e.hp>0?clamp(((e.hitUntil??0)-t-.46)/.24):0;
- let dead=0;if(e.hp<=0){r.diedAt??=t;dead=smooth((t-(e.deathAnim?.start??r.diedAt))/.75);}else r.diedAt=null;
- const power=Math.max(aim,fire,attack),idx=r.index;
- r.root.position.y=-.055*dead;
- r.root.rotation.set(.05*stride+.42*dead,-.08*dead,-1.52*dead);
- r.hips.position.y=.60+Math.abs(walk)*stride*.035;
- r.hips.rotation.z=.08*sway*stride; 
- r.body.position.y=.60+.023*idle+Math.abs(walk)*stride*.05-.055*aim+.025*fire;
- r.body.rotation.set(.03*idle+.25*fire-.13*aim-.17*hurt,walk*stride*.12+((idx===0?-.42:idx===1?.26:-.17)*aim)+(idx===0?.55:-.21)*fire,.035*sway*stride+.17*hurt);
- r.head.rotation.set(-.09*bodyPitch(r.body)-.22*aim+.18*hurt,Math.sin(t*.85+idx)*(.08-.065*power)-r.body.rotation.y*.45,-r.body.rotation.z*.55);
+ const idx=r.index,profile=STEPS[idx],d=Math.hypot(dx,dz);
+ const face=e.facingAngle??(d>.001?Math.atan2(dz,dx):r.lastFacing??0);r.lastFacing=face;
+ const speed=dt>0&&d<28?d/dt:0,wanted=speed>1?clamp(speed/19):0;
+ r.pace+=(wanted-r.pace)*Math.min(1,dt*(wanted>r.pace?15:7));
+ if(d>.005&&d<28)r.gait=mod(r.gait+d/(tile*.88),1);
+ const eye=player&&Number.isFinite(player.x)&&Number.isFinite(player.y)&&Number.isFinite(e.x)&&Number.isFinite(e.y)?Math.atan2(player.y-e.y,player.x-e.x):face;
+ const gaze=clamp(-signedAngle(eye-face),-.92,.92);
+ r.gaze=(r.gaze??0)+(gaze-(r.gaze??0))*Math.min(1,dt*13);
+ const step=r.gait*2*PI,breath=Math.sin(t*2.35+idx),walk=r.pace,beat=Math.cos(step*2);
+ const cue=phaseFor(r,e,t,combatTime),basic=measure(t,e.attackAnim?.start),hurt=measure(t,e.hitUntil-.75);
+ let pose=IDLE,activity=0;
+ if(cue){
+  if(cue.cast){
+   pose=sequence(cue.p,[[0,IDLE],[.28,profile.gather],[.67,profile.held],[1,profile.held]]);
+   activity=smooth(cue.p/.28);
+  }else{
+   const hit=idx===2&&cue.kind==='cross'?CROSSFIRE:profile.hit;
+   pose=sequence(cue.p,[[0,profile.held],[idx===0?.26:.18,hit],[.50,hit],[.79,profile.carry],[1,IDLE]]);
+   activity=1-smooth((cue.p-.61)/.39);
+  }
+ }else if(basic>=0&&basic<.62){
+  pose=sequence(basic/.62,[[0,IDLE],[.22,profile.gather],[.43,profile.hit],[.63,profile.carry],[1,IDLE]]);
+  activity=Math.sin(PI*clamp(basic/.62));
+ }
+ const flinch=hurt>=0&&hurt<.43?Math.sin(PI*clamp(hurt/.43))**.62:0;
+ if(flinch>0)pose=pose.map((n,i)=>lerp(n,STAGGER[i],flinch*.76));
+ let death=0,settle=0;
+ if(e.hp<=0){
+  r.diedAt??=t;
+  death=clamp(measure(t,e.deathAnim?.start??r.diedAt)/1.40);activity=1;
+  pose=sequence(death,[[0,IDLE],[.13,STAGGER],[.32,STAGGER],[.55,KNEEL],[.64,KNEEL],[.86,FALL],[1,FALL]]);
+  settle=smooth((death-.52)/.48);
+ }else r.diedAt=null;
+ const [lift,pitch,twist,lean,shift]=pose,gaitBlend=walk*(1-activity*.93)*(1-flinch*.70);
+ r.root.rotation.set(.17*settle,-.1*settle,-1.50*settle);
+ r.root.position.y=-.27*settle;
+ const raised=Math.min(.03,Math.max(-.3,lift*.52));
+ r.hips.position.y=.626+raised+.020*beat*gaitBlend;
+ r.hips.position.z=shift*.29;
+ r.body.position.set(.09*Math.sin(step)*gaitBlend,.626+lift+.023*breath*(1-activity)+.052*beat*gaitBlend,shift);
+ r.body.rotation.set(pitch+.07*beat*gaitBlend,twist+.18*Math.sin(step)*gaitBlend,lean+.10*Math.sin(step)*gaitBlend);
+ const range=player&&Number.isFinite(player.x)&&Number.isFinite(e.x)?Math.hypot(player.x-e.x,player.y-e.y)/tile:2;
+ r.head.rotation.set(clamp(-(pitch+.04)*.57-.24/Math.max(.85,range),-.74,.49)+.42*settle,clamp(r.gaze-twist*.78,-1.22,1.22)*(1-settle),-lean*.67+.21*settle);
+ const carrier=dt>0&&d<28?dx*Math.cos(face)+dz*Math.sin(face):0;
+ if(carrier<-.01)r.backing=true;else if(carrier>.01)r.backing=false;
  for(const {leg,knee,foot,s} of r.legs){
-  const swing=walk*s,lift=Math.max(0,swing)*stride;
-  leg.rotation.set(stride*swing*.54-.18*aim+.18*dead,0,s*.04+s*.075*power);
-  knee.rotation.x=lift*.79+.22*aim+.29*dead;
-  foot.rotation.x=-lift*.47-stride*swing*.21;
+  const u=mod(r.gait+(s===1?.5:0),1),stance=.61;
+  // In stance the local foot retreats exactly the distance the body
+  // advances (.88 tile per cycle); only the unloaded foot lifts.
+  const p=clamp((u-stance)/(1-stance)),z=u<stance?.268-u*.88:lerp(-.268,.268,smooth(p));
+  const swingLift=u<stance?0:Math.sin(PI*p)*.19;
+  const planted=(r.backing?-z:z)*gaitBlend- r.hips.position.z+s*.13*activity;
+  solveFoot(leg,knee,foot,r.hips.position.y,swingLift*gaitBlend,planted);
  }
  for(const {arm,elbow,hand,s} of r.arms){
-  const right=s===1,base=-walk*stride*s*.49+.06*idle+(right?-.86:.27)*attack;
-  let x=base,z=-s*.09,el=.06+stride*.17;
-  if(idx===0){x+=(right?-1.46:-.20)*aim+(right?1.17:.16)*fire;z+=-s*(right?.42:.21)*aim;el+=(right?.58:.18)*aim;}
-  else if(idx===1){x-=.83*aim+.41*fire;z-=s*(.25*aim+.67*fire);el+=.77*aim+.12*fire;}
-  else{const cross=cue?.kind==='cross';x-=(right?1.12:.63)*aim+(right?.48:.91)*fire;z-=s*(cross?.61:.32)*aim+s*.55*fire;el+=(right?.44:.80)*aim;}
-  arm.rotation.set(x+.34*dead,0,z+s*.36*hurt-s*.30*dead);
-  elbow.rotation.x=-el;hand.rotation.x=(idx===2&&right?-.22:0)-.35*fire;
+  const i=s===1?9:5,pulse=Math.sin(step+(s===1?PI:0));
+  arm.rotation.set(pose[i]+pulse*gaitBlend*.76+.045*breath*(1-activity),pose[2]*-.17,-s*(.13+pose[i+1]));
+  elbow.rotation.set(-pose[i+2]-.13-Math.max(0,pulse)*gaitBlend*.32,0,-s*.08);
+  hand.rotation.set(pose[i+3],0,s*activity*.17);
  }
- r.orbs.visible=dead<.95;r.orbs.rotation.y=t*(e.alert?1.55:.86)+idx+aim*1.25;r.orbs.position.y=1.30+.09*Math.sin(t*4+idx)+(!dead?.16*aim:0)-dead*.40;
- r.orbs.scale.setScalar(Math.max(.05,1+.18*fire-.82*dead));
+ const wake=(cue?.cast?cue.p:0),launch=cue&&!cue.cast?Math.sin(PI*cue.p):0;
+ r.orbs.visible=settle<.96;r.orbs.rotation.y=t*(e.alert?2.03:1.03)+idx+2*wake;
+ r.orbs.position.y=1.30+.09*Math.sin(t*4+idx)+.33*wake-.55*settle;
+ r.orbs.scale.setScalar(Math.max(.03,1+.37*launch-.93*settle));
+ for(const [i,orb] of r.orbs.children.entries()){
+  const a=i*PI*2/3,rad=.60-.20*wake+.42*launch+.39*settle;
+  orb.position.set(Math.cos(a)*rad,.10*Math.sin(t*5+a)+Math.sin(PI*settle)*.57,Math.sin(a)*rad);
+ }
 }
-function bodyPitch(body){return body.rotation.x;}
