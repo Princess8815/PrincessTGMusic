@@ -5,6 +5,7 @@ import {renderScore} from "../rpg/script/score-render.js";
 import {LOOP_SECONDS,SAMPLE_RATE,SCORE_MODES,scoreMood} from "../rpg/script/willowfin-score.js";
 
 test("score picks distinct location, time and combat arrangements",()=>{
+ assert.equal(scoreMood(null,undefined,false,false),"title");
  assert.equal(scoreMood({id:"outside"},600),"village");
  assert.equal(scoreMood({id:"outside"},1250),"night");
  assert.equal(scoreMood({id:"room"},1250),"interior");

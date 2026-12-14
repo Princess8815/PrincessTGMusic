@@ -1,9 +1,9 @@
-import {SAMPLE_RATE,LOOP_SECONDS,SCORE_MODES} from "./willowfin-score.js";
+import {SAMPLE_RATE,LOOP_SECONDS,SCORE_MODES} from "./willowfin-score.js?v=willowfin-title-1";
 
 // Keep the same song time across scene changes, and share the existing
 // music volume bus. A worker renders only the requested arrangement.
 export class AdaptiveScore {
- constructor(context,bus,{createWorker=()=>new Worker(new URL("./score-worker.js",import.meta.url),{type:"module"})}={}){
+ constructor(context,bus,{createWorker=()=>new Worker(new URL("./score-worker.js?v=willowfin-title-1",import.meta.url),{type:"module"})}={}){
   this.context=context;this.bus=bus;this.createWorker=createWorker;
   this.cache=new Map();this.failed=new Set();this.desired=null;
   this.pending=null;this.current=null;this.transport=null;
@@ -52,10 +52,22 @@ export class AdaptiveScore {
  async fallback(mode,deliver){
   try{
    // Some browser policies disallow module workers. Render after yielding.
-   const {renderScore}=await import("./score-render.js");
+   const {renderScore}=await import("./score-render.js?v=willowfin-title-1");
    await new Promise(r=>setTimeout(r,0));
    deliver({mode,...renderScore(mode)});
   }catch(error){deliver({mode,error});}
+ }
+ // Used by branches whose in-world music still has its own scheduler.
+ fadeOut(){
+  this.desired=null;
+  if(!this.current)return;
+  const old=this.current,at=this.context.currentTime,fade=.33;
+  this.current=null;this.transport=null;
+  const oldLevel=Math.max(0,Math.min(1,(at-old.at)/old.fade));
+  old.level.gain.cancelScheduledValues(at);
+  old.level.gain.setValueAtTime(oldLevel,at);
+  old.level.gain.linearRampToValueAtTime(0,at+fade);
+  old.source.stop(at+fade+.02);
  }
  start(mode,buffer,now){
   const ctx=this.context,at=now+.025,fade=this.current?1.35:.64,
