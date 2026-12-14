@@ -166,16 +166,16 @@ const readSingle=(body)=>{
 export function conversationTurns(game,info){
  if(info.turns){
   const voice=characterVoice(game);
-  return info.turns.map(([actor,text],index)=>actor==="action"?{speaker:"",text,kind:"action",clip:null,fallback:null}:{
+  return info.turns.map(([actor,text],index)=>actor==="action"?{speaker:"",text,kind:"action",clip:null}:{
    speaker:speakers[actor],text,kind:actor==="player"?"player":"npc",
-   clip:runeClipId(info.script,index,actor,voice),fallback:actor==="player"?voice:speakers[actor]
+   clip:runeClipId(info.script,index,actor,voice)
   });
  }
 
  if(info.silent)return [{speaker:"",kind:"action",text:info.body??"",clip:null}];
  const key=sceneKey(info), scene=Object.hasOwn(scenes,key)?scenes[key]:null;
  if(scene){
-  const turns=scene.map(([actor,base,text])=>({speaker:speakers[actor],kind:actor==="player"?"player":"npc",text,fallback:actor==="player"?characterVoice(game):speakers[actor],clip:base+(actor==="player"?"-"+characterVoice(game):"")}));
+  const turns=scene.map(([actor,base,text])=>({speaker:speakers[actor],kind:actor==="player"?"player":"npc",text,clip:base+(actor==="player"?"-"+characterVoice(game):"")}));
   if(key==="rune-vey-report-intro"){
    const clip=info.voice[1];
    const options={
@@ -191,9 +191,9 @@ export function conversationTurns(game,info){
  if(info.inspect||!info.voice&&!info.npc){
   const actor=characterVoice(game);
   const clip=typeof info.voice==="string"?info.voice+"-"+actor:null;
-  return [{speaker:"You",text:body,clip,kind:"player",fallback:actor}];
+  return [{speaker:"You",text:body,clip,kind:"player"}];
  }
- return [{speaker:info.heading,text:readSingle(body),clip:info.voice,kind:"npc",fallback:info.heading}];
+ return [{speaker:info.heading,text:readSingle(body),clip:info.voice,kind:"npc"}];
 }
 
 export function openQuestConversation(game,info,{id,onFinish,onReplay}={}){
@@ -232,7 +232,7 @@ export function openQuestConversation(game,info,{id,onFinish,onReplay}={}){
   cue.textContent=selecting?"A / Enter: Select   ·   B / Esc: Back":"A / Enter   ·   B / Esc: Back";
   if(selecting)(options[0]?.button??replay)?.focus();
   else{d.tabIndex=-1;d.focus({preventScroll:true});}
-  voice.play(turn.kind==="action"?null:turn.clip,turn.kind==="action"?null:{text,actor:turn.fallback});
+  voice.play(turn.kind==="action"?null:turn.clip);
  };
  const forward=()=>{
   if(current<turns.length-1){current++;show();return;}
