@@ -5,7 +5,7 @@ import {walkHeight} from "../rpg/script/landscape-3d.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {AIR_CENTER,AIR_PATH,AIR_SPAWN,AIR_GAPS,airGapAt,checkAirLanding,drawAirSanctuary,updateAirFocus} from "../rpg/script/air-sanctuary.js";
+import {AIR_CENTER,AIR_PATH,AIR_SPAWN,AIR_GAPS,AIR_FALL_LIMIT,airCanLand,airFallDepth,airGapAt,checkAirLanding,drawAirSanctuary,updateAirFocus} from "../rpg/script/air-sanctuary.js";
 import {makeArcaneAltarScene,arcaneFocusNear,ARCANE_ALTAR_TYPES,drawArcaneAltarPortal} from "../rpg/script/arcane-altars.js";
 import {objectFootprint} from "../rpg/script/world-object-collision.js";
 import {nearestObject,canOccupy,loadWorld} from "../rpg/script/world.js";
@@ -81,15 +81,40 @@ test("walking off or landing short restarts the trial, hurts, and cannot kill",(
  const g={scene,player:p,notify(msg){this.note=msg;},audio:{playEffect(){}}};
  const gap=AIR_GAPS[0],x=(gap.x+.5)*t,z=(gap.end+.20)*t;
  p.x=x;p.y=z;p.stats.health=3;
- for(let i=0;i<30&&p.y<(AIR_SPAWN.y+.5)*t;i++){
-  movePlayer(p,scene,new Set(["w"]),1/60);
+ for(let i=0;i<55&&p.y<(AIR_SPAWN.y+.5)*t;i++){
+  movePlayer(p,scene,airFallDepth(scene,p)>.15?new Set():new Set(["w"]),1/60);
   checkAirLanding(g);
  }
  assert.equal(p.stats.health,1);assert.equal(p.y,(AIR_SPAWN.y+.5)*t);
- p.x=x;p.y=(gap.end-.1)*t;p.jumpActive=true;assert.equal(checkAirLanding(g),false);
- p.jumpActive=false;assert.equal(checkAirLanding(g),true);
+ p.x=x;p.y=(gap.end-.34)*t;p.jumpActive=true;assert.equal(checkAirLanding(g),false);
+ p.jumpActive=false;assert.equal(checkAirLanding(g),false);
+ for(let i=0;i<30&&p.y!==(AIR_SPAWN.y+.5)*t;i++)checkAirLanding(g);
  assert.equal(p.stats.health,1);assert.match(g.note,/back to the start/);
  assert.equal(p.x,(AIR_SPAWN.x+.5)*t);assert.equal(p.y,(AIR_SPAWN.y+.5)*t);
+});
+test("jagged lips and clipped slab landings catch your feet; reset waits until you are below the floor",()=>{
+ const scene=makeArcaneAltarScene({tileSize:48},"air",{x:3,y:4}),p=createPlayer(scene),t=scene.tileSize;
+ const g={scene,player:p,notify(){}};
+ const x=8.5,edge=airGapBounds(AIR_GAPS.at(-1),x);
+ assert.equal(airGapAt(x,edge.south-.10),true);
+ assert.equal(airCanLand(scene,x,edge.south-.10),true);
+ assert.equal(airCanLand(scene,8.5,10.34),true);
+ // Slightly past the visibly chipped end of the wedged slab.
+ assert.equal(airGapAt(8.50,10.36),true);
+ assert.equal(airCanLand(scene,8.50,10.36),true);
+ p.x=x*t;p.y=(edge.south-.10)*t;
+ for(let i=0;i<30;i++)assert.equal(checkAirLanding(g),false);
+ assert.equal(p.y,(edge.south-.10)*t);
+ assert.equal(airFallDepth(scene,p),0);
+ p.y=(edge.south-.37)*t;
+ assert.equal(airCanLand(scene,x,p.y/t),false);
+ const hp=p.stats.health;
+ for(let i=0;i<12;i++)assert.equal(checkAirLanding(g),false);
+ assert.ok(airFallDepth(scene,p)>0&&airFallDepth(scene,p)<AIR_FALL_LIMIT);
+ assert.equal(p.stats.health,hp);
+ for(let i=0;i<20&&p.y!==(AIR_SPAWN.y+.5)*t;i++)checkAirLanding(g);
+ assert.equal(p.y,(AIR_SPAWN.y+.5)*t);
+ assert.equal(p.stats.health,hp-2);
 });
 test("the ruin and all elemental stones have distinct glowing seams",()=>{
  const scene=makeArcaneAltarScene({tileSize:48},"air",{x:7,y:8});

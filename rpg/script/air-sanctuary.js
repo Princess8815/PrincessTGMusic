@@ -14,13 +14,31 @@ export const AIR_WINDBREAKS=[
 export const AIR_PATH=[
  [9,20],[9,19],[7,19],[7,17],[7,15],[7,13],[12,13],[12,11],[8,11],[8,8],[8,6],[9,6],[9,4]
 ];
-// The ridge is a trial, not a lethal dungeon. Wind catches a fall and drops
-// the player back at the entrance; even 1 HP is enough to retry.
-export function checkAirLanding(game){
+export const AIR_FALL_LIMIT=.86;
+const AIR_FALL_GRAVITY=15;
+export const airFallDepth=(scene,p)=>p?.airFall?.scene===scene?p.airFall.depth:0;
+// Collision uses the same floor and slab profiles as the artwork. Accept a
+// foothold within the player's footprint, including a clipped or jagged lip.
+export function airCanLand(scene,x,z,radius=.17){
+ const r=Math.max(0,Math.min(.20,radius)),d=r*Math.SQRT1_2;
+ return [[0,0],[r,0],[-r,0],[0,r],[0,-r],[d,d],[d,-d],[-d,d],[-d,-d]].some(([dx,dz])=>{
+  const u=x+dx,v=z+dz;
+  return scene.tiles?.[Math.floor(v)]?.[Math.floor(u)]==="."&&!airGapAt(u,v);
+ });
+}
+// Don't use a horizontal boundary as an instant death plane. Let gravity
+// lower the player first, then catch them in the wind below the terrace.
+export function checkAirLanding(game,dt=1/60){
  const scene=game.scene,p=game.player;
- if(!scene.airSanctuary||p.jumpActive||p.climb||p.testFlight||p.devFlying)return false;
+ if(!scene.airSanctuary||p.jumpActive||p.climb||p.testFlight||p.devFlying){p.airFall=null;return false;}
  const t=scene.tileSize;
- if(!airGapAt(p.x/t,p.y/t))return false;
+ if(airFallDepth(scene,p)<=.15&&airCanLand(scene,p.x/t,p.y/t,(p.radius??11)/t*.81)){p.airFall=null;return false;}
+ if(p.airFall?.scene!==scene)p.airFall={scene,depth:0,velocity:0};
+ const fall=p.airFall,step=Math.max(0,Math.min(.05,dt));
+ fall.depth+=fall.velocity*step+.5*AIR_FALL_GRAVITY*step*step;
+ fall.velocity+=AIR_FALL_GRAVITY*step;
+ if(fall.depth<AIR_FALL_LIMIT)return false;
+ p.airFall=null;
  const x=(AIR_SPAWN.x+.5)*t,y=(AIR_SPAWN.y+.5)*t,damage=Math.min(2,Math.max(0,p.stats.health-1));
  resetJump(p);
  Object.assign(p,{x,y,motionX:x,motionY:y,recoveryAnchor:null,recoveryRoute:null,needsRecovery:false,terrainHazard:false,moving:false,sprinting:false,sliding:false});
