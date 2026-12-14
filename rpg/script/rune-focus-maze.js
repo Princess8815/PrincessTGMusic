@@ -2,8 +2,8 @@ import {TAU, PITCH, SECTORS, WALL, BALL, EDGES, DT, polar as at, makeRuneBoard, 
  plateAngle, portWindows, seamWalls, stepRuneBall, turnRuneRing} from './rune-focus-board.js';
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const names=['Outer','Middle','Center'];
-const portColors=['#86ded2','#e6b881','#d3afef'];
-const portSigns=['●','◆','▲'];
+const portColors=['#86ded2','#e6b881','#d3afef','#9bc9fa','#f2a0b2'];
+const portSigns=['●','◆','▲','■','✚'];
 const svgNS='http://www.w3.org/2000/svg';
 const svg=(tag,attrs={})=>{
  const node=document.createElementNS(svgNS,tag);

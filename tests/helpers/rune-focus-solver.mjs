@@ -10,14 +10,18 @@ function adjacent(board,i,c){
 }
 // Enumerate reachable cell centers and detents without ever moving a wall through
 // the ball. Crossings need enough geometric overlap, not just matching symbols.
-export function planRuneBoard(board,{topological=false}={}){
+export function planRuneBoard(board,{topological=false,anyPreset=false}={}){
  const enc=(i,c,t)=>((((t[0]*STOPS[1]+t[1])*STOPS[2]+t[2])*3+i)*CELLS+c);
  const unpack=n=>{
   const c=n%CELLS,i=Math.floor(n/CELLS)%3,u=Math.floor(n/CELLS/3);
   return [i,c,[Math.floor(u/STOPS[2]/STOPS[1]),Math.floor(u/STOPS[2])%STOPS[1],u%STOPS[2]]];
  };
  const start=enc(0,0,topological?[0,0,0]:board.rings.map(r=>r.turn)),Q=[start];
- const prior=new Map([[start,null]]);
+ if(anyPreset){
+  Q.length=0;
+  for(let a=0;a<STOPS[0];a++)for(let b=0;b<STOPS[1];b++)for(let c=0;c<STOPS[2];c++)Q.push(enc(0,0,[a,b,c]));
+ }
+ const prior=new Map(Q.map(n=>[n,null]));
  const pathTo=(end,last)=>{
   const out=[last];let s=end;
   while(prior.get(s)){const [p,a]=prior.get(s);out.push(a);s=p;}
@@ -30,7 +34,7 @@ export function planRuneBoard(board,{topological=false}={}){
    if(!prior.has(dst)){prior.set(dst,[at,a]);Q.push(dst);}
   };
   for(const next of adjacent(board,i,c))push(i,next,t,{kind:'step',i,c,next});
-  if(!topological)for(let j=0;j<3;j++)if(j!==i)for(const direction of [-1,1]){
+  if(!topological&&!anyPreset)for(let j=0;j<3;j++)if(j!==i)for(const direction of [-1,1]){
    const turns=t.slice();turns[j]=signed(turns[j]+direction,STOPS[j]);
    push(i,c,turns,{kind:'turn',j,direction});
   }

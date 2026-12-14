@@ -15,54 +15,64 @@ const edgeKey=(a,b)=>a<b?a+':'+b:b+':'+a;
 // Each plate has two walking lanes. Recipes carve adjacent cells out of the stone;
 // everything else is a real wall, including the side branches that lead nowhere.
 // Ports retain their key as the plate rotates. The seams only open for a pair.
-const outerReturn={
- paths:['o0 o1 o2 i2 i1 i0','o0 o11 o10','i4 o4 o5 o6 o7 o8 i8','o5 i5 i6','o7 i7','i9 o9'],
- inward:[0,4,8,9],
-};
-const outerDirect={
- paths:['o0 o1 i1 i2 o2 o3 o4 i4 i3','i1 i0','o0 o11 o10 i10 i11','o6 i6 i5','i8 o8 o9'],
- inward:[0,6,8],
-};
-const onlyMiddleBridge={
- paths:['o3 i3 i4 i5 o5 o4','i3 i2 i1','o8 o9 o10 i10 i9 i8 i7','i10 i11','o8 o7','o6 i6'],
- outward:[3,4,6,8],inward:[7],
-};
-const innerFinish={
- paths:['o1 o2 o3 i3 i4 i5','o1 o0 o11','i4 o4 o5 o6','i5 i6','o7 i7 i8','o9 i9 i10'],
- outward:[1,7],inward:[5],
-};
+const switchbackOuter=[
+ 'o0 i0 i1 o1 o2 i2 i3 o3',
+ 'i4 o4 o5 i5 i6 o6 o7 i7',
+ 'i8 o8 o9 i9 i10 o10 o11 i11',
+];
 const centerBridge={
  paths:['o3 i3 i4 i5 o5 o4','i3 i2 i1','o8 o9 i9 i10 o10 o11 o0 i0','o8 o7 i7 i6','i9 i8','o6'],
  outward:[3,4,6,8],inward:[0],
-};
-const insetRelay={
- paths:['o0 o1 o2 i2 i1 i0','o0 o11 i11','i4 o4 o5 o6 i6 i7 i8','o5 i5','i4 i3','o8 o9 i9 i10'],
- outward:[0],inward:[0,4,8],
 };
 const doubleMiddle={
  paths:['o0 i0 i1 i2 o2 o1','o2 o3 i3','o5 o4 i4 i5 i6','o5 o6 o7 i7','i10 o10 o9 i9 i8','i10 i11 o11','o9 o8'],
  outward:[0,1,5],inward:[6,10,8],
 };
-const finaleMiddle={
+const westMiddle={
  paths:['o0 i0 i1 i2 i3 o3 o2 o1','o4 o5 i5 i4','i5 i6 o6 o7 i7','i10 i11 o11 o10 o9 o8 i8','o9 i9'],
  outward:[0,1,5],inward:[6,10,8],
 };
-const finaleOuter={
- paths:['o0 i0','o0 o1 o2 o3 i3 i2 i1','o0 o11 o10 i10 i11','i4 i5 o5 o6 i6 i7 o7 o8 i8','i4 o4','i8 i9 o9'],
- inward:[0,4,8,9],
+const eastOuter={
+ paths:['o0 o1 i1 i2 o2 o3 i3','i1 i0','o0 o11 o10 i10 i11',
+  'i4 i5 o5 o6 i6 i7 o7 o8 i8','i4 o4','i8 i9 o9'],
+ inward:[[3,0],4,8,9],
 };
-const finaleCenter={
+const eastCenter={
  paths:['o0 i0 i1 i2 i3 o3 o2 o1','o3 o4 i4','o5 i5 i6 o6 o7 o8 i8 i9 o9 o10 i10 i11 o11','i8 i7'],
  outward:[0,1,[6,2]],inward:[11],
 };
-const specs=[
- [outerReturn,onlyMiddleBridge,innerFinish],
- [outerDirect,insetRelay,centerBridge],
- [outerReturn,doubleMiddle,centerBridge],
- [finaleOuter,finaleMiddle,finaleCenter],
+const switchesMiddle=[
+ 'o0 i0 i1 o1',
+ 'o2 i2 i3 o3',
+ 'o4 o5 i5 i4','i5 i6 o6',
+ 'i7 o7 o8 i8',
+ 'i9 o9 o10 i10 i11','o10 o11',
 ];
-const initial=[[0,2,1],[0,11,3],[0,5,4],[0,12,2]];
-const flipped=[[false,false,false],[true,false,false],[false,true,false],[true,true,false]];
+const switchesCenter=[
+ 'o0 i0 i1 o1',
+ 'o2 i2 i3 o3',
+ 'o4 i4 i5 o5 o6 i6 i7 o7 o8 i8 i9 o9 o10 i10 i11 o11',
+];
+// Ordered pairs assign a symbol to a gate separately from its bearing.
+const specs=[
+ [
+  {paths:switchbackOuter,inward:[[3,0],[4,1],[7,2]]},
+  doubleMiddle,centerBridge,
+ ],
+ [eastOuter,westMiddle,eastCenter],
+ [
+  {paths:switchbackOuter,inward:[[3,0],[4,1],[7,2]]},
+  {paths:switchesMiddle,outward:[[0,0],[1,1],[6,2]],inward:[[5,0],[8,1],[7,2],[10,3],[9,4]]},
+  {paths:switchesCenter,outward:[[0,0],[1,1],[2,2],[3,3],[6,4]],inward:[11]},
+ ],
+ [
+  {paths:switchbackOuter,inward:[[3,0],[7,1],[4,2],[8,3],[11,4]]},
+  {paths:switchesMiddle,outward:[[0,0],[1,1],[2,2],[3,3],[4,4]],inward:[[6,0],[8,1],[7,2],[9,3],[10,4]]},
+  {paths:switchesCenter,outward:[[1,0],[0,1],[3,2],[2,3],[4,4]],inward:[11]},
+ ],
+];
+const initial=[[0,5,4],[0,3,4],[0,5,4],[0,12,2]];
+const flipped=[[false,true,false],[true,true,false],[false,true,false],[true,true,false]];
 function plate(recipe,index,flipped,turn){
  const sign=flipped?-1:1;
  const translate=n=>Math.floor(n/SECTORS)*SECTORS+wrap(sign*(n%SECTORS),SECTORS);
