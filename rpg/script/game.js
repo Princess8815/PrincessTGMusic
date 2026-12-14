@@ -36,7 +36,7 @@ import {openExchange} from "./grand-exchange.js";
 import {rollShards,renderShardHUD} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
 import {ESSENCE_MINE,clearEssenceRun,abandonEssenceMine,leaveEssenceMine,updateEssenceMine,checkEssenceLanding,essenceTimeLabel,essenceTarget,interactEssenceMine,strikePermanentRuneOre} from "./essence-mine.js";
-import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject} from "./essence-quest.js";
+import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject,syncRuneFocus} from "./essence-quest.js";
 import {enterEssenceTrials,leaveEssenceTrials,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective} from "./essence-trials.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
@@ -256,7 +256,7 @@ export class VillageGame {
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu,this.inventory,index=>this.equipIndex(index));this.inventory.onTab=tab=>{if(tab==="equipment")this.equipmentHUD.render();};
           this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
-          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);stripWorldSignboards(world);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);if(!isWeaponSheathed(this.player))this.tools.refresh("sword");this.combatLoadoutUI?.refresh();initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
+          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);stripWorldSignboards(world);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);syncRuneFocus(this);if(!isWeaponSheathed(this.player))this.tools.refresh("sword");this.combatLoadoutUI?.refresh();initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -531,7 +531,7 @@ export class VillageGame {
     if(!this.paused()){
       const scene=this.scene,p=this.player;
       const gate=scene&&p?portalNear(scene,p):null;
-      if(scene&&p&&(gate?.arcaneAltar||gate?.secretSkilling||arcaneFocusNear(scene,p))||scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene?.id==="outside"&&isEssenceQuestObject(nearestObject(scene,p)?.id)){this.interact();return;}
+      if(scene&&p&&(gate?.arcaneAltar||gate?.secretSkilling||arcaneFocusNear(scene,p))||scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene&&p&&isEssenceQuestObject(nearestObject(scene,p)?.id)){this.interact();return;}
     }
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
       const row=this.combatLoadouts.settings("magic");

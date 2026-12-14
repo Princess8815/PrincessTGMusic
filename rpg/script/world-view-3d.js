@@ -1,3 +1,4 @@
+import {LIBRARY,drawRuneRuin,drawWillowfinLibrary} from "./missing-rune-world.js";
 import {drawSecretSkillingEntrance,drawSecretSkillingDetails} from "./secret-skilling.js";
 import {updateDistantSkyline,disposeDistantSkylines} from "./distant-skyline.js";
 import {regionalCityPath} from "./regional-cities.js";
@@ -342,6 +343,7 @@ export class ThreeWorld{
    if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1);plantModel((...args)=>this.add(...args),plot.crop,growth,xx,y+.055,zz,plot.dead);if(growth>=1&&!plot.dead)this.add("glow-ball",0xffdf88,xx+.36,y+.12,zz+.36,.045,.045,.045);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
+  if(w.id===LIBRARY)drawWillowfinLibrary((...args)=>this.add(...args),w);
   if(w.airSanctuary)drawAirSanctuary((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z),near);
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);
@@ -374,7 +376,7 @@ export class ThreeWorld{
    if(/barrel|crate|bench|lamp|well|pillar|log-pile|mushroom|flower|bush/.test(o.type)){const key=/log/.test(o.type)?"logs":/mushroom/.test(o.type)?"mushrooms":/flower/.test(o.type)?"flowers":o.type.split("-").at(-1);const f=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation});sceneryModel(rotatedAdder((...args)=>this.add(...args),f),key,x,y,z,0);}
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);if(o.opened&&o.style===2)this.add("cylinder",0x241b14,x,y+.683,z,.44,.024,.44);}
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}
-   else if(o.type==="rune-relic")drawEssenceRelic((...args)=>this.add(...args),o,x,y,z);
+   else if(o.type==="rune-relic"){if(o.ruinSite)drawRuneRuin((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));drawEssenceRelic((...args)=>this.add(...args),o,x,y,z);}
    else if(o.type==="range-deposit"){this.add("box",0x603d29,x,y+.30,z,.94,.55,.68);for(let i=0;i<5;i++)this.add("box",0x986038,x,y+.14+i*.105,z+.35,.91,.087,.035);for(let i=-2;i<=2;i++){const a=i/2*Math.PI/3;this.add("box",0x9b6639,x,y+.57+Math.cos(a)*.18,z+Math.sin(a)*.33,.96,.12,.25,0,0,-a);}for(const dx of [-.34,.34]){this.add("box",0xcfa251,x+dx,y+.32,z+.36,.095,.55,.04);this.add("box",0xcfa251,x+dx,y+.78,z,.095,.065,.65);}this.add("box",0xefd178,x,y+.48,z+.39,.18,.18,.06);this.add("box",0x382a26,x,y+.48,z+.425,.05,.08,.025);this.shopSign("Bank Deposit",x,y+1.18,z,.98,.25,true);}
    else if(o.type==="arcade-prizes"){
     const frame=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),piece=rotatedAdder((...args)=>this.add(...args),frame);

@@ -1,43 +1,69 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SORCERER,essenceQuestAction,essenceQuestStage,essenceJournal,awakenEssenceRock} from "../rpg/script/essence-quest.js";
+import {TABLET,FOCUS,RUNE_STAGE,arcaneCraftingUnlocked,SORCERER,essenceQuestAction,essenceQuestStage,essenceJournal,awakenEssenceRock} from "../rpg/script/essence-quest.js";
 import {addEssenceMine,ESSENCE_ITEM,interactEssenceMine,leaveEssenceMine} from "../rpg/script/essence-mine.js";
 import {craftAltarRunes} from "../rpg/script/arcane-crafting.js";
 import {registerArcaneItems,ARCANE_RUNES} from "../rpg/script/arcane-catalog.js";
+import {LIBRARIAN,LIBRARY} from "../rpg/script/missing-rune-world.js";
+import {questLocations} from "../rpg/script/quest-log.js";
+import {registerRuneQuestItems,FOCUS_SPINDLE,FOCUS_RECIPE,SPELL_SCROLL,BROKEN_LOCATOR} from "../rpg/script/rune-quest-items.js";
+import {produce} from "../rpg/script/recipes.js";
 import {Inventory} from "../rpg/script/inventory.js";
 
 function fixture(){
  const world={id:"outside",name:"Willowfin",tileSize:48,items:registerArcaneItems({}),interiors:{},portals:[],returnPoints:{}};
+ world.items.wood={name:"Wood",category:"Material"};registerRuneQuestItems(world.items);
+ world.recipes={[FOCUS_SPINDLE]:FOCUS_RECIPE};
  addEssenceMine(world,{x:31,y:24});
  world.interiors.trial={id:"trial",essenceTrial:true,tileSize:48,spawn:{x:2,y:2}};
- const player={x:0,y:0,mapId:"outside",equipment:{item:()=>({toolType:"pickaxe"}),get:()=>({id:"bronze_pickaxe"})}};
- const g={world,player,active:true,inventory:Object.assign(Object.create(Inventory.prototype),{items:world.items,slots:Array(30).fill(null),coins:0,unlockedSlots:30,render(){}}),get scene(){return world.interiors[player.mapId]??world;},notify(){},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},gainXp(){},featureState:{},saves:{save(){}}};
+ const player={x:0,y:0,mapId:"outside",skills:{fletching:{level:1}},equipment:{item:()=>({toolType:"pickaxe"}),get:()=>({id:"bronze_pickaxe"})}};
+ const g={world,player,active:true,inventory:Object.assign(Object.create(Inventory.prototype),{items:world.items,slots:Array(30).fill(null),coins:0,unlockedSlots:30,render(){}}),get scene(){return world.interiors[player.mapId]??world;},notify(){},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},gains:[],gainXp(...args){this.gains.push(args);},featureState:{},saves:{save(){}}};
  return g;
 }
-test("Vey's quest requires both teleport clues, a trial clear, essence, and a crafted rune before repeat access",()=>{
- const g=fixture(),air=ARCANE_RUNES.air;let tries=0;
- const npc=()=>essenceQuestAction(g,SORCERER,{startTrials(){tries++;g.player.mapId="trial";}});
- assert.equal(essenceJournal(g).status,"unstarted");assert.equal(awakenEssenceRock(g),false);
- assert.equal(npc().action,undefined);assert.equal(essenceQuestStage(g),1);
- essenceQuestAction(g,"vey-portal-focus");assert.equal(essenceQuestStage(g),1);
- essenceQuestAction(g,"vey-wind-tablet");assert.equal(essenceJournal(g).target,"vey-portal-focus");
- essenceQuestAction(g,"vey-portal-focus");assert.equal(essenceQuestStage(g),3);
- assert.equal(g.essenceRun,undefined);npc().action();assert.equal(tries,1);
- assert.ok(awakenEssenceRock(g));assert.equal(essenceQuestStage(g),4);
+const S=RUNE_STAGE;
+test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",()=>{
+ const g=fixture(),air=ARCANE_RUNES.air;let teleports=0;
+ const npc=()=>essenceQuestAction(g,SORCERER,{startTrials(){teleports++;g.player.mapId="trial";}});
+ assert.equal(essenceJournal(g).status,"unstarted");assert.equal(essenceJournal(g).target,TABLET);
+ assert.match(essenceJournal(g).spoiler,/Rune Guardian.*5/);
+ assert.equal(awakenEssenceRock(g),false);assert.equal(arcaneCraftingUnlocked(g),false);
+ npc();essenceQuestAction(g,FOCUS);assert.equal(essenceQuestStage(g),S.NEW);
+ essenceQuestAction(g,TABLET);assert.equal(essenceQuestStage(g),S.TABLET);assert.equal(essenceJournal(g).spoiler,"");
+ npc();assert.equal(essenceJournal(g).target,LIBRARY);
+ const scene={id:LIBRARY,objects:[{id:LIBRARIAN,x:8,y:6}]};
+ assert.equal(questLocations(g,scene).find(x=>x.id==="the_missing_rune").label,"Librarian Elowen");
+ essenceQuestAction(g,LIBRARIAN);npc();assert.equal(essenceQuestStage(g),S.LOG);
+ assert.equal(npc().action,undefined);g.inventory.add("wood",1);npc().action();
+ assert.equal(essenceQuestStage(g),S.FLETCH);
+ assert.equal(produce(g,FOCUS_SPINDLE,"portable").ok,true);
+ assert.deepEqual(g.gains,[["fletching",10,true]]);
+ assert.equal(produce(g,FOCUS_SPINDLE,"portable").ok,false);
+ let showMaze=0;essenceQuestAction(g,FOCUS,{openFocus(){showMaze++;}}).action();
+ assert.equal(showMaze,1);assert.equal(essenceQuestStage(g),S.FOCUS);
+ // Browser test exercises the puzzle and reward callback. Start after the solved board here.
+ g.inventory.exchange([{id:FOCUS_SPINDLE,quantity:1}],[{id:SPELL_SCROLL,quantity:1},{id:BROKEN_LOCATOR,quantity:1}]);
+ g.featureState.essenceQuest.stage=S.SCROLL;
+ assert.equal(npc().action,undefined);assert.equal(essenceQuestStage(g),S.READY);
+ npc().action();assert.equal(teleports,1);
+ assert.ok(awakenEssenceRock(g));assert.equal(essenceQuestStage(g),S.REPORT);
  const t=g.scene.tileSize;Object.assign(g.player,{x:8.5*t,y:23.9*t,facing:"up"});
  interactEssenceMine(g,g.essenceRun.startsAt+1);assert.equal(g.inventory.count(ESSENCE_ITEM),0);
  leaveEssenceMine(g);assert.equal(g.inventory.count(ESSENCE_ITEM),1);
- assert.equal(npc().action,undefined);assert.equal(g.inventory.count(air.locator),1);assert.equal(g.player.arcaneLocator,"air");
- assert.equal(npc().complete,undefined);assert.equal(g.inventory.count(air.locator),1);
- assert.equal(craftAltarRunes(g,"air",1,()=>false).ok,false);assert.equal(essenceQuestStage(g),5);
- assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);assert.equal(essenceQuestStage(g),6);
- assert.ok(npc().complete);assert.equal(g.inventory.count(air.rune),0);
+ npc();assert.equal(g.inventory.count(air.locator),1);assert.equal(g.player.arcaneLocator,"air");
+ assert.equal(craftAltarRunes(g,"air",1,()=>false).ok,false);assert.equal(essenceQuestStage(g),S.LOCATOR);
+ assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);assert.equal(essenceQuestStage(g),S.RUNE);
+ assert.ok(npc().complete);assert.equal(g.inventory.count(air.rune),0);assert.equal(arcaneCraftingUnlocked(g),true);
+ assert.equal(essenceJournal(g).questPoints,2);
  assert.deepEqual(g.player.completedQuests,["the_missing_rune"]);
  const restored=fixture();restored.featureState=structuredClone(g.featureState);
  assert.equal(essenceJournal(restored).status,"completed");essenceQuestAction(restored,SORCERER).action();
  assert.equal(restored.scene.id,"essence-mine");assert.equal(restored.dungeonLoot.length,0);
 });
-
+test("discovery blocks Arcane Crafting until the quest tutorial or completion",()=>{
+ const g=fixture();g.inventory.add(ESSENCE_ITEM,1);
+ assert.match(craftAltarRunes(g,"air",1,()=>true).reason,/Complete The Missing Rune/);
+ assert.equal(g.inventory.count(ESSENCE_ITEM),1);
+});
 test("an authored Air Altar takes priority and the fallback returns only if removed",async()=>{
  const {BOARDWALK_AIR_ALTAR,installStarterAirAltar,applyArcaneAltarEdit,arcaneLocatorTarget}=await import("../rpg/script/arcane-altars.js");
  const g=fixture(),w=g.world;w.alwaysStarterAir=true;
@@ -57,8 +83,8 @@ test("a failed first haul does not trap the player before the locator",()=>{
  assert.equal(awakenEssenceRock(g),true);assert.equal(leaveEssenceMine(g,"fall"),true);
  assert.equal(g.inventory.count(ESSENCE_ITEM),0);
  const reward=essenceQuestAction(g,SORCERER);
- assert.match(reward.body,/Starlight Boardwalk/);
- assert.equal(g.inventory.count(air.locator),1);assert.equal(essenceQuestStage(g),5);
+ assert.match(reward.body,/needle swings west/);
+ assert.equal(g.inventory.count(air.locator),1);assert.equal(essenceQuestStage(g),S.LOCATOR);
  assert.match(essenceJournal(g).objective,/Rune Essence/);
  assert.equal(essenceJournal(g).target,SORCERER);
  g.inventory.add(ESSENCE_ITEM,1);
@@ -71,11 +97,11 @@ test("a banked locator is not duplicated, and a full pack gets a recoverable ins
  const g=fixture(),air=ARCANE_RUNES.air;
  g.featureState.essenceQuest={stage:4};
  for(let i=0;i<30;i++)g.inventory.add(ESSENCE_ITEM,1);
- assert.match(essenceQuestAction(g,SORCERER).body,/Free one inventory slot/);
- assert.equal(essenceQuestStage(g),4);
+ assert.match(essenceQuestAction(g,SORCERER).body,/Free one backpack slot/);
+ assert.equal(essenceQuestStage(g),S.REPORT);
  g.bank={stacks:{[air.locator]:1}};
- assert.match(essenceQuestAction(g,SORCERER).body,/withdraw it/);
- assert.equal(essenceQuestStage(g),5);
+ assert.match(essenceQuestAction(g,SORCERER).body,/Withdraw your locator/);
+ assert.equal(essenceQuestStage(g),S.LOCATOR);
  assert.equal(g.inventory.count(air.locator),0);
  assert.match(essenceJournal(g).objective,/Withdraw/);
 });
@@ -85,8 +111,8 @@ test("crafting Air on a self-made locator after the trials still counts after Ve
  g.featureState.essenceQuest={stage:4};
  g.inventory.add(air.locator,1);g.inventory.add(ESSENCE_ITEM,1);
  assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);
- assert.equal(essenceQuestStage(g),4);
- assert.match(essenceQuestAction(g,SORCERER).body,/already crafted/);
- assert.equal(essenceQuestStage(g),6);
+ assert.equal(essenceQuestStage(g),S.REPORT);
+ assert.match(essenceQuestAction(g,SORCERER).body,/already made/);
+ assert.equal(essenceQuestStage(g),S.RUNE);
  assert.equal(essenceQuestAction(g,SORCERER).complete,true);
 });

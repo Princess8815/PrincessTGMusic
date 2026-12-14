@@ -50,7 +50,7 @@ test("all runes exist, flags match the item catalog, and spell charges are atomi
 });
 test("Law Runes use essence only at the solved Law Altar",()=>{
  const inv=inventory({[ESSENCE]:3});let xp=0;
- const game={active:true,inventory:inv,world:{items},player:{skills:{arcane_crafting:{level:LAW_RUNE.level-1}}},gainXp(_id,n){xp+=n;return {amount:n};}};
+ const game={featureState:{essenceQuest:{stage:7}},active:true,inventory:inv,world:{items},player:{skills:{arcane_crafting:{level:LAW_RUNE.level-1}}},gainXp(_id,n){xp+=n;return {amount:n};}};
  assert.match(craftAltarRunes(game,"law",1,()=>true).reason,/level 18/);
  game.player.skills.arcane_crafting.level++;
  assert.equal(craftAltarRunes(game,"earth",1,()=>true,"law").ok,false);

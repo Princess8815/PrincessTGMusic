@@ -14,7 +14,7 @@ const isAtCenter=()=>true;
 function mock(initial={},paidMembership=false){
  let bag={...initial},deny=false;
  const player={skills:createSkills(),paidMembership,equipment:{slots:{}}};
- return {active:true,player,world:{items,recipes},inventory:{count:id=>bag[id]??0,exchange(cost,get){
+ return {featureState:{essenceQuest:{stage:7}},active:true,player,world:{items,recipes},inventory:{count:id=>bag[id]??0,exchange(cost,get){
    if(deny||cost.some(i=>(bag[i.id]??0)<i.quantity))return false;
    for(const a of cost)bag[a.id]-=a.quantity;
    for(const a of get)bag[a.id]=(bag[a.id]??0)+a.quantity;

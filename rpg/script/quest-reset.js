@@ -1,13 +1,16 @@
-import {ESSENCE_QUEST,essenceQuestStage} from "./essence-quest.js";
+import {ESSENCE_QUEST,essenceQuestStage,syncRuneFocus} from "./essence-quest.js";
 import {BOARDWALK_CHAPTER,parkProgress} from "./theme-park-quest.js";
 import {RAT_QUEST} from "./mayor-quest.js";
+
+import {RUNE_QUEST_ITEMS} from "./rune-quest-items.js";
 
 const FISHER_QUEST="fishermens_lost_rod",rodItems=["broken_fishing_rod","repaired_fishing_rod"];
 const rules={
  [ESSENCE_QUEST]:{
   stage:essenceQuestStage,
-  detail:"Vey’s quest progress and dungeon unlock will reset. Keep your locator, runes, and essence.",
-  patch:g=>[[g,"featureState",{...g.featureState,essenceQuest:{stage:0}}],[g,"essenceTrialRun",null],
+  detail:"Story progress, temporary quest items and unlocks reset. Keep your locator, runes, essence and XP.",
+  patch:g=>[[g,"featureState",{...g.featureState,essenceQuest:{version:2,stage:0,...(g.featureState?.essenceQuest?.spindleXp?{spindleXp:true}:{})}}],[g,"essenceTrialRun",null],
+   ...(g.inventory?.slots?.some(slot=>slot&&Object.hasOwn(RUNE_QUEST_ITEMS,slot.id))?[[g.inventory,"slots",g.inventory.slots.map(slot=>slot&&Object.hasOwn(RUNE_QUEST_ITEMS,slot.id)?null:slot)]]:[]),
    ...(g.player.arcaneLocator==="air"?[[g.player,"arcaneLocator",null]]:[])]
  },
  [BOARDWALK_CHAPTER]:{
@@ -58,7 +61,8 @@ export async function resetQuest(game,id){
   // Flush waits for older autosaves before writing the newly reset chapter.
   const saved=game.saves?.flush?await game.saves.flush():await game.saves?.save?.();
   if(saved===false)throw Error("quest reset save failed");
-  return {ok:true,message:"Quest reset. Talk to the quest giver to start again."};
+  if(id===ESSENCE_QUEST){syncRuneFocus(game);game.inventory?.render?.();}
+  return {ok:true,message:id===ESSENCE_QUEST?"Quest reset. Revisit the broken tablet to start again.":"Quest reset. Talk to the quest giver to start again."};
  }catch{
   for(const [object,key,value,existed] of before){if(existed)object[key]=value;else delete object[key];}
   return {ok:false,message:"The reset couldn’t be saved. Your quest progress was restored."};
