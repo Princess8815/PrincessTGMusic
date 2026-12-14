@@ -1,3 +1,4 @@
+import {LIBRARY,drawRuneRuin,drawWillowfinLibrary} from "./missing-rune-world.js";
 import {drawSecretSkillingEntrance,drawSecretSkillingDetails} from "./secret-skilling.js";
 import {updateDistantSkyline,disposeDistantSkylines} from "./distant-skyline.js";
 import {regionalCityPath} from "./regional-cities.js";
@@ -351,6 +352,7 @@ export class ThreeWorld{
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(w.deepMineFloor){const gate=(exit=false)=>drawDeepGate((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z),draw=>{const group=new this.T.Group();this.doorRoot.add(group);draw((type,c,x,y,z,a,b,d,ry=0,rz=0)=>this.piece(group,type==="glow-ball"?"ball":type,c,x,y,z,a,b,d,ry,rz,type==="glow-ball"?"gloss":"metal"));if(exit)this.deepExitGatePanel=group;else this.deepGatePanel=group;},exit);gate();if(Number.isInteger(w.deepArena?.exitGateY))gate(true);}
+  if(w.id===LIBRARY)drawWillowfinLibrary((...args)=>this.add(...args),w);
   if(w.airSanctuary)drawAirSanctuary((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z),near);
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);
@@ -407,7 +409,7 @@ export class ThreeWorld{
    else if(o.type==="deep-plate"){this.add("box",0x706078,x,y+.05,z,.86,.10,.86);this.add("box",0xb6a4cc,x,y+.105,z,.65,.025,.65);}
    else if(o.type==="mine-decor"||o.type==="cellar-debris"){this.scenery(["logs","crate","barrel"][o.style??0]??"crate",x,y,z);if(o.opened&&o.style===2)this.add("cylinder",0x241b14,x,y+.683,z,.44,.024,.44);}
    else if(o.type==="burrow-decor"){this.scenery(["bush","mushrooms","pillar","pebbles"][o.style??0]??"pebbles",x,y,z);}
-   else if(o.type==="rune-relic")drawEssenceRelic((...args)=>this.add(...args),o,x,y,z);
+   else if(o.type==="rune-relic"){if(o.ruinSite)drawRuneRuin((...args)=>this.add(...args),o,(a,b)=>this.height(w,a,b));drawEssenceRelic((...args)=>this.add(...args),o,x,y,z);}
    else if(o.type==="range-deposit"){this.add("box",0x603d29,x,y+.30,z,.94,.55,.68);for(let i=0;i<5;i++)this.add("box",0x986038,x,y+.14+i*.105,z+.35,.91,.087,.035);for(let i=-2;i<=2;i++){const a=i/2*Math.PI/3;this.add("box",0x9b6639,x,y+.57+Math.cos(a)*.18,z+Math.sin(a)*.33,.96,.12,.25,0,0,-a);}for(const dx of [-.34,.34]){this.add("box",0xcfa251,x+dx,y+.32,z+.36,.095,.55,.04);this.add("box",0xcfa251,x+dx,y+.78,z,.095,.065,.65);}this.add("box",0xefd178,x,y+.48,z+.39,.18,.18,.06);this.add("box",0x382a26,x,y+.48,z+.425,.05,.08,.025);this.shopSign("Bank Deposit",x,y+1.18,z,.98,.25,true);}
    else if(o.type==="arcade-prizes"){
     const frame=buildingFrame({x:o.x,y:o.y,width:1,height:1,rotation:o.rotation}),piece=rotatedAdder((...args)=>this.add(...args),frame);

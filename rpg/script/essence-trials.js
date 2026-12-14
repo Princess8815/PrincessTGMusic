@@ -75,7 +75,7 @@ export function enterEssenceTrials(g,createGroundEnemies){
  g.essenceTrialRun={player:g.player,states:restart()};
  g.dungeonLoot=[];g.dungeonRunRewards=[];g.dungeonCleared=false;cancelDungeonRun(g);
  move(g,{target:id(0)});
- g.notify("The Gate of Echoes · defeat the level 5 Rune Guardian, then read the carved riddle.");
+ g.notify("The Gate of Echoes");
  return true;
 }
 export function leaveEssenceTrials(g){

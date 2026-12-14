@@ -3,6 +3,8 @@ import {renderBank} from "./bank.js";
 import {renderSawmill} from "./sawmill.js";
 import {renderGeneralStore} from "./general-store.js";
 import {workDuration,workRestriction} from "./work-queue.js";
+import {essenceQuestStage,RUNE_STAGE} from "./essence-quest.js";
+import {FOCUS_SPINDLE} from "./rune-quest-items.js";
 import {produce,recipeRestriction} from "./recipes.js";
 export function shopDay(minutes){return Math.floor((minutes-360)/1440);}
 export function stockLeft(game,id){const s=game.world.shopStock[id],p=game.shopPurchases;return Math.max(0,s.stock-(p?.day===shopDay(game.clock.minutes)&&Number.isInteger(p[id])?Math.max(0,p[id]):0));}
@@ -55,7 +57,7 @@ export class ProductionHUD{
    const tabs=document.createElement("div");tabs.className="production-tabs";for(const id of ["crafting","fletching"]){const button=document.createElement("button");button.type="button";button.textContent=id[0].toUpperCase()+id.slice(1);button.setAttribute("aria-pressed",String(id===this.filter));button.onclick=()=>{this.filter=id;this.render(content,station);};tabs.append(button);}content.append(tabs);
   }
   const kind=station==="forge"?"smelting":station==="blacksmith"?"smithing":this.filter;
-  for(const [id,r] of Object.entries(g.world.recipes).filter(([,r])=>r.skill===kind).sort((a,b)=>a[1].level-b[1].level||g.world.items[a[0]].name.localeCompare(g.world.items[b[0]].name))){
+  for(const [id,r] of Object.entries(g.world.recipes).filter(([,r])=>r.skill===kind).filter(([id])=>id!==FOCUS_SPINDLE||essenceQuestStage(g)===RUNE_STAGE.FLETCH).sort((a,b)=>(a[0]===FOCUS_SPINDLE?-1:b[0]===FOCUS_SPINDLE?1:a[1].level-b[1].level)||g.world.items[a[0]].name.localeCompare(g.world.items[b[0]].name))){
    const restriction=recipeRestriction(g,r,station,id);
    const materials=r.ingredients.map(i=>g.world.items[i.id].name+" "+g.inventory.count(i.id)+"/"+i.quantity).join(", ")+(r.requires.length?" · Requires "+r.requires.map(id=>g.world.items[id].name).join(", "):"");
    this.row(content,g.world.items[id].name+" ×"+r.quantity,"Lv "+r.level+" · "+r.xp+" base XP · "+materials+(restriction?" · "+restriction:""),kind==="smelting"?"Smelt":"Make",!!restriction,()=>{const result=produce(g,id,station);report(result.ok?"Created "+g.world.items[id].name+" ×"+result.quantity+(result.gain?" · +"+result.gain.amount+" XP":""):result.reason);g.skillsHUD.render();this.render(content,station);});

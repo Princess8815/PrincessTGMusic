@@ -1,13 +1,14 @@
 import {achievementEvent} from "./achievements.js";
+import {openBoardwalkStinger} from "./boardwalk-stinger.js";
 import {showQuestCelebration} from "./quest-celebration.js";
 
 export const BOARDWALK_CHAPTER="boardwalk_last_lantern";
 const title="The Last Lantern";
 const clues=["brass-ticket","night-ledger","sealed-letter"];
 const reads=[
- ["A ticket for no one","A cold brass ticket reads ONE RIDER · AFTER CLOSING. The date is the night Juniper disappeared. The ride box is blank. A lantern is stamped where the guest’s name should go."],
- ["The night ledger","Every ride logged its last passenger. The Serpent Wheel is different: the attendant signed it empty, but the machinery ran one more cycle. A note in Juniper’s hand says, ‘Try the private dock if the lights go out.’"],
- ["The unopened letter","The letter is addressed ‘To whoever keeps the lights on after me.’ Inside is a sketch of the Founder’s Lantern wired to the old signal post, and a warning: ‘If the bell rings twice, look for the other key. Don’t follow the boat.’"]
+ ["A ticket for no one","A cold brass ticket reads ONE RIDER · AFTER CLOSING. The date is the night Juniper disappeared. The ride box is blank. A lantern is stamped where the guest’s name should go. Beside the ticket, four little claw marks cross a single long print. Whoever left it had a perfectly straight heel."],
+ ["The night ledger","The attendant signed the Serpent Wheel empty, but the machinery ran one more cycle. Someone scraped out the last entry. Whoever wrote EMPTY over it pressed so hard that the new letters went through the page. They don’t match the attendant’s hand. A note in Juniper’s hand says, ‘Try the private dock if the lights go out.’"],
+ ["The unopened letter","The letter is addressed ‘To whoever keeps the lights on after me.’ The dock latch hangs open. Its screwheads are bright where a tool stripped away the rust, and there’s a thin stripe of machine oil on the boards. Inside is a sketch of the Founder’s Lantern wired to the old signal post, and a warning: ‘If the bell rings twice, look for the other key. Don’t follow the boat.’"]
 ];
 const progress=[
  "Talk to Iris Tidemark inside the Starlight Boardwalk entrance.",
@@ -35,14 +36,14 @@ export function parkJournal(g){
 export function parkQuestAction(g,id){
  const q=parkProgress(g),index=clues.indexOf(id);
  if(id==="keeper-iris"){
-  if(q.stage===0){write(g,{...q,stage:1});return {heading:"Iris Tidemark",body:"My aunt Juniper opened this boardwalk so every axolotl would have somewhere to go after dark. Then she disappeared before the morning shift. I can keep the gates open, but I can’t leave the entrance. Would you look for her brass ticket on the midway? No fighting. Just listen to what the park tells you."};}
+  if(q.stage===0){write(g,{...q,stage:1});return {heading:"Iris Tidemark",body:"My aunt Juniper opened this boardwalk so every axolotl would have somewhere to go after dark. Then she disappeared before the morning shift. The night she vanished, I heard the wheel start up after I’d taken the switch key home. I thought I must have left it in the lock. It was still in my coat. I can keep the gates open, but I can’t leave the entrance. Would you look for her brass ticket on the midway? No fighting. Just listen to what the park tells you."};}
   if(q.stage===4){
    write(g,{...q,stage:5});
    if(!g.player.completedQuests?.includes(BOARDWALK_CHAPTER))(g.player.completedQuests??=[]).push(BOARDWALK_CHAPTER);
    achievementEvent(g,"parkQuest");void g.saves?.save();
-   return {complete:true,heading:title,body:"Iris gave you the Founder’s Lantern. It can read the old signal post. Someone changed the ledger after closing, but why did Juniper leave the lantern instructions for a stranger?"};
+   return {complete:true,heading:title,body:"Iris gave you the Founder’s Lantern. It can read the old signal post. Iris checks the switch key in her pocket again. “If somebody could run the wheel without this, I don’t think we’re looking for someone who worked here.”"};
   }
-  return {heading:"Iris Tidemark",body:q.stage===5?"The Lantern is yours to keep. I’ll watch the gates while you check the old signal post. We can’t settle who owns this place until we know who holds the other key.":progress[q.stage]};
+  return {heading:"Iris Tidemark",replay:q.stage===5,body:q.stage===5?"The Lantern is yours to keep. I’ll watch the gates while you check the old signal post. We can’t settle who owns this place until we know who holds the other key.":progress[q.stage]};
  }
  if(id==="founders-signal"){
   if(q.stage<5)return {heading:"Old signal post",body:"The post is dark. Someone carved a little lantern into the housing where a tool would fit."};
@@ -59,11 +60,12 @@ export function openParkStory(g,id){
  document.getElementById("boardwalk-story")?.remove();
  const info=parkQuestAction(g,id);if(!info)return false;
  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
- if(info.complete){showQuestCelebration(g,{name:title,description:info.body,rewards:[{icon:"✦",label:"Founder’s Lantern",detail:"Permanently unlocks the hidden signal at the old post."},{icon:"★",label:"1 Quest Point",detail:"Chapter 1 of the Starlight Boardwalk ownership series"}]});return true;}
+ if(info.complete){showQuestCelebration(g,{name:title,description:info.body,rewards:[{icon:"✦",label:"Founder’s Lantern",detail:"Permanently unlocks the hidden signal at the old post."},{icon:"★",label:"1 Quest Point",detail:"Chapter 1 of the Starlight Boardwalk ownership series"}]});document.getElementById("quest-celebration").addEventListener("close",()=>openBoardwalkStinger(g),{once:true});return true;}
  const d=document.createElement("dialog");d.id="boardwalk-story";d.className="game-dialog boardwalk-story";d.setAttribute("aria-labelledby","boardwalk-story-title");
  const h=document.createElement("h2"),p=document.createElement("p"),done=document.createElement("button");h.id="boardwalk-story-title";h.textContent=info.heading;p.textContent=info.body;done.type="button";done.className="menu-button primary";done.textContent="Continue";
  d.append(h,p);if(info.hint){const hint=document.createElement("p");hint.className="boardwalk-story-hint";hint.textContent=info.hint;d.append(hint);}d.append(done);document.body.append(d);
- done.onclick=()=>{d.close();d.remove();};d.addEventListener("close",()=>{d.remove();g.clearKeys();g.canvas?.focus();},{once:true});d.showModal();done.focus();g.audio?.playEffect("interact");return true;
+ if(info.replay){const replay=document.createElement("button");replay.type="button";replay.className="menu-button";replay.textContent="Replay ending";replay.onclick=()=>{d.close();d.remove();openBoardwalkStinger(g);};d.append(replay);}
+ done.onclick=()=>{d.close();d.remove();};d.addEventListener("close",()=>{d.remove();g.clearKeys();if(!document.querySelector("dialog[open]"))g.canvas?.focus();},{once:true});d.showModal();done.focus();g.audio?.playEffect("interact");return true;
 }
 export function creditParkRide(g,id){
  if(!rideIds.has(id))return;

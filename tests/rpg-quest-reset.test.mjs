@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {questResetInfo,resetQuest} from "../rpg/script/quest-reset.js";
-import {ESSENCE_QUEST,essenceQuestStage} from "../rpg/script/essence-quest.js";
+import {ESSENCE_QUEST,essenceQuestStage,RUNE_STAGE} from "../rpg/script/essence-quest.js";
 import {BOARDWALK_CHAPTER,parkProgress} from "../rpg/script/theme-park-quest.js";
 import {RAT_QUEST} from "../rpg/script/mayor-quest.js";
 import {QuestLog} from "../rpg/script/quest-log.js";
@@ -57,7 +57,7 @@ test("reset refuses unsafe game states and rolls back if the write fails",async(
  ]){
   toggle(true);
   assert.equal((await resetQuest(g,ESSENCE_QUEST)).ok,false);
-  assert.equal(essenceQuestStage(g),7);assert.equal(g.saves.flushed,0);
+  assert.equal(essenceQuestStage(g),RUNE_STAGE.DONE);assert.equal(g.saves.flushed,0);
   toggle(false);
  }
  const features=g.featureState,completed=g.player.completedQuests,run=g.essenceTrialRun;
@@ -81,9 +81,9 @@ test("Quest Log Reset Quest requires a separate affirmative action and supports 
   const log=new QuestLog(g);document.getElementById("quest-open").onclick();
   log.list.children.find(b=>b.dataset.questId===ESSENCE_QUEST).onclick();
   log.resetButton.onclick();
-  assert.equal(log.confirmPanel.hidden,false);assert.equal(essenceQuestStage(g),7);
+  assert.equal(log.confirmPanel.hidden,false);assert.equal(essenceQuestStage(g),RUNE_STAGE.DONE);
   log.cancelReset.onclick();
-  assert.equal(log.confirmPanel.hidden,true);assert.equal(essenceQuestStage(g),7);
+  assert.equal(log.confirmPanel.hidden,true);assert.equal(essenceQuestStage(g),RUNE_STAGE.DONE);
   log.resetButton.onclick();await log.confirmReset.onclick();
   assert.equal(essenceQuestStage(g),0);assert.equal(log.confirmPanel.hidden,true);
   assert.match(log.resetMessage.textContent,/Quest reset/);

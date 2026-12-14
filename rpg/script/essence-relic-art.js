@@ -17,7 +17,7 @@ export function drawEssenceRelic(add,o,x,y,z){
   }
   return;
  }
- const glow=hues[o.trialKey]??0xb5dddc;
+ const glow=hues[o.trialKey]??(o.ruinSite?(o.focusAwake?0xaff4f5:0x80719a):0xb5dddc);
  piece("cylinder",shade,0,.064,0,.49,.13,.49);
  piece("cylinder",stone,0,.22,0,.33,.19,.33);
  piece("cylinder",edge,0,.34,0,.38,.065,.38);
@@ -28,6 +28,7 @@ export function drawEssenceRelic(add,o,x,y,z){
    piece("rock-2",edge,.17*Math.cos(a),.48,.17*Math.sin(a),.08,.26,.08,a,.26);
   }
   piece("rock-3",glow,0,.59,0,.15,.33,.15,.64,.10);
+  if(o.focusAwake)piece("glow-ball",0xa0faff,0,.87,0,.14,.14,.14);
  }else if(prismKeys.has(o.trialKey)){
   piece("rock-2",glow,0,.56,0,.19,.36,.21,.38,.29);
   piece("rock-6",0xd7e9e6,.08,.47,-.035,.07,.15,.09,.85,.23);

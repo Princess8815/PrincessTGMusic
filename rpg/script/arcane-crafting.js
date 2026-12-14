@@ -1,4 +1,4 @@
-import {markAirRunesCrafted} from "./essence-quest.js";
+import {markAirRunesCrafted,arcaneCraftingUnlocked,introductoryAirCrafting} from "./essence-quest.js";
 import {ARCANE_RUNES,ARCANE_SKILL,ESSENCE,altarUpgrades,itemMembershipRestriction} from "./arcane-catalog.js";
 export {registerArcaneItems} from "./arcane-catalog.js";
 function altarRestriction(game,r,level,atCenter) {
@@ -10,7 +10,7 @@ function altarRestriction(game,r,level,atCenter) {
 }
 export function craftAltarRunes(game,type,amount,atCenter,recipe=type){
  const r=recipe===type&&Object.hasOwn(ARCANE_RUNES,type)?ARCANE_RUNES[type]:null;
- const reason=altarRestriction(game,r,r?.level,atCenter);
+ const reason=altarRestriction(game,r,r?.level,atCenter)||(!arcaneCraftingUnlocked(game)&&!(type==="air"&&introductoryAirCrafting(game))?"Complete The Missing Rune to unlock Arcane Crafting.":"");
  if(reason)return {ok:false,reason};
  if(!Number.isInteger(amount)||amount<1||amount>100)return {ok:false,reason:"Choose a valid amount of rune essence."};
  if(game.inventory.count(ESSENCE)<amount)return {ok:false,reason:"Not enough rune essence."};
@@ -22,7 +22,7 @@ export function craftAltarRunes(game,type,amount,atCenter,recipe=type){
 export function attuneStaff(game,type,id,atCenter){
  const r=Object.hasOwn(ARCANE_RUNES,type)?ARCANE_RUNES[type]:null,items=game.world.items,upgrade=r&&altarUpgrades(items,type).find(row=>row.id===id);
  if(!upgrade)return {ok:false,reason:"This staff is not attuned at that altar."};
- const reason=altarRestriction(game,r,upgrade.level,atCenter)||itemMembershipRestriction(items[id],game.player);
+ const reason=altarRestriction(game,r,upgrade.level,atCenter)||itemMembershipRestriction(items[id],game.player)||(!arcaneCraftingUnlocked(game)?"Complete The Missing Rune to attune staves.":"");
  if(reason)return {ok:false,reason};
  if(!game.inventory.count(upgrade.base))return {ok:false,reason:"Bring the unenchanted "+items[upgrade.base].name+" in your inventory."};
  if(game.inventory.count(r.rune)<upgrade.cost)return {ok:false,reason:"Requires "+upgrade.cost+" "+r.name+" runes."};
@@ -46,7 +46,7 @@ export function openArcaneCrafting(game,type,{atCenter}={}){
  function report(result) {status.textContent=result.ok?result.message:result.reason;if(result.ok)game.skillsHUD?.render();draw();}
  function draw(){
   const focus=document.activeElement?.dataset.controllerKey,level=game.player.skills?.[ARCANE_SKILL]?.level??1,items=game.world.items,count=runeCount();
-  const denied=altarRestriction(game,r,r.level,canReach);
+  const denied=altarRestriction(game,r,r.level,canReach)||(!arcaneCraftingUnlocked(game)&&!(type==="air"&&introductoryAirCrafting(game))?"Complete The Missing Rune to unlock Arcane Crafting.":"");
   intro.textContent="Arcane Crafting "+level+" · "+count+" essence · "+game.inventory.count(r.rune)+" "+r.name+" runes. One essence makes one rune ("+r.xp+" base XP)."+(denied?" "+denied:"");
   actions.replaceChildren();
   for(const [key,label,n] of [["one","Craft 1",1],["five","Craft 5",5],["all","Craft all ("+count+")",count]]){
@@ -57,7 +57,7 @@ export function openArcaneCrafting(game,type,{atCenter}={}){
   upgrades.hidden=!rows.length;
   for(const row of rows){
    const box=node("div",null,"production-row"),label=node("strong",items[row.base].name);
-   const needs=altarRestriction(game,r,row.level,canReach)||(!game.inventory.count(row.base)?"Bring this staff in your inventory.":game.inventory.count(r.rune)<row.cost?"Not enough runes.":"");
+   const needs=(!arcaneCraftingUnlocked(game)?"Complete The Missing Rune to attune staves.":"")||altarRestriction(game,r,row.level,canReach)||(!game.inventory.count(row.base)?"Bring this staff in your inventory.":game.inventory.count(r.rune)<row.cost?"Not enough runes.":"");
    const b=button("Attune "+items[row.base].name,"arcane:staff:"+row.id,()=>report(attuneStaff(game,type,row.id,canReach)));b.disabled=!!needs;
    box.append(label,node("p","Level "+row.level+" · "+row.cost+" "+r.name+" runes · "+row.xp+" base XP"+(needs?" · "+needs:"")),b);upgrades.append(box);
   }

@@ -39,7 +39,7 @@ export function questLocations(game,scene){
   }else if(q.id===BOARDWALK_CHAPTER){
    if(outside)put(q,portal("starlight-boardwalk"),"Starlight Boardwalk");
    else if(scene.themePark)put(q,object(q.parkTarget),"The Last Lantern");
-  }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target)??object(q.startNpc);put(q,target,target?.name??(q.target==="arcane-altar-air"?"Air Altar near Starlight Boardwalk":target?.label)??q.start);}}else put(q,object(q.startNpc),q.start);
+  }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target)??object(q.startNpc);put(q,target,target?.name??(q.target==="arcane-altar-air"?"Air Altar near Starlight Boardwalk":target?.label)??q.start);}else if(scene.id===q.interiorScene)put(q,object(q.interiorTarget),"Librarian Elowen");}else put(q,object(q.startNpc),q.start);
  }
  return out;
 }
@@ -57,7 +57,10 @@ export class QuestLog{
  constructor(game){
   this.game=game;this.selected=null;this.dialog=document.getElementById("quest-dialog");this.list=document.getElementById("quest-list");this.detail=document.getElementById("quest-detail");this.legend=document.getElementById("quest-legend");this.back=document.getElementById("quest-back");
   this.objective=document.createElement("p");this.objective.className="quest-started";this.objective.hidden=true;
-  document.getElementById("quest-start").after(this.objective);
+  this.spoiler=document.createElement("details");this.spoiler.hidden=true;
+  const reveal=document.createElement("summary");reveal.textContent="Combat information (spoiler)";reveal.tabIndex=0;
+  this.spoilerText=document.createElement("p");this.spoiler.append(reveal,this.spoilerText);
+  document.getElementById("quest-start").after(this.objective,this.spoiler);
   this.resetPanel=document.createElement("div");this.resetPanel.hidden=true;this.resetPanel.className="inventory-help";
   this.resetButton=document.createElement("button");this.resetButton.type="button";this.resetButton.id="quest-reset";this.resetButton.textContent="Reset Quest";
   this.resetHint=document.createElement("p");
@@ -96,12 +99,15 @@ export class QuestLog{
  close(){if(this.dialog.open&&!this.game.questResetPending)this.dialog.close();}
  render(){
   if(!this.game.fisherQuest)return;const quests=questEntries(this.game),q=quests.find(q=>q.id===this.selected);
-  document.getElementById("quest-points").textContent=quests.filter(q=>q.status==="completed"&&q.id!=="abyssal_king_collectible").length+" Quest Points";
+  document.getElementById("quest-points").textContent=quests.reduce((total,q)=>total+(q.status==="completed"&&q.id!=="abyssal_king_collectible"?(q.questPoints??1):0),0)+" Quest Points";
   this.list.hidden=Boolean(q);this.legend.hidden=Boolean(q);this.detail.hidden=!q;
   if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;b.textContent=entry.name;b.setAttribute("aria-label",entry.name+", "+entry.status);b.onclick=()=>{this.selected=entry.id;this.clearReset();this.render();this.back.focus();};return b;}));return;}
   const title=document.getElementById("quest-detail-name");title.textContent=q.name;title.className="quest-"+q.status;
   document.getElementById("quest-start").textContent=q.start;
-  this.objective.hidden=!q.objective;
+  this.spoiler.hidden=!q.spoiler;
+  if(this.spoiler.dataset.quest!==q.id||!q.spoiler)this.spoiler.open=false;
+  this.spoiler.dataset.quest=q.id;this.spoilerText.textContent=q.spoiler??"";
+  this.objective.hidden=!q.objective||q.status==="unstarted";
   this.objective.textContent=q.objective?"Current objective: "+q.objective:"";
   this.findQuest.hidden=!q.objective||!this.game.world||this.game.scene?.essenceTrial||this.game.scene?.airSanctuary||this.game.scene?.essenceMine||!questLocations(this.game,this.game.world).some(target=>target.id===q.id);
   const reset=questResetInfo(this.game,q.id);

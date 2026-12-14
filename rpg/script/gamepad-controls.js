@@ -129,7 +129,7 @@ export class GamepadControls{
   if(this.active){try{this.update(now,dt,edge,down,x,y,cx,cy,dpadX,dpadY);}catch(e){console.warn("RPG gamepad input",e);this.keys.clear();}}
   this.previous=down;
  }
- update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();if(d&&g.themeParkGame?.dialog===d){this.keys.clear();g.themeParkGame.controller({x:dpadX||x,y:dpadY||y,edge,down});return;}if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.active||!!d;const l=this.labels();
+ update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();if(d?.dataset.runeFocusMaze){this.keys.clear();this.clearFocus();this.help.hidden=true;return;}if(d&&g.themeParkGame?.dialog===d){this.keys.clear();g.themeParkGame.controller({x:dpadX||x,y:dpadY||y,edge,down});return;}if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.active||!!d;const l=this.labels();
   if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x,y,edge,leftHeld:down[BUTTON.left]});return;}
   if(d?.dataset.puzzleComplete||g.player?.deepGateSequence){this.clearFocus();this.help.hidden=true;return;}
   if(d||!g.active){

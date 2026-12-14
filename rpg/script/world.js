@@ -1,3 +1,4 @@
+import {installMissingRuneWorld} from "./missing-rune-world.js";
 import {installSecretSkilling} from "./secret-skilling.js";
 import {airGapAt} from "./air-sanctuary.js";
 import {isMapSign,stripWorldSignboards} from "./map-signs.js";
@@ -32,6 +33,7 @@ import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
 import {installDeepMine} from "./deep-mine.js";
 import {addEssenceMine} from "./essence-mine.js";
+import {registerRuneQuestItems} from "./rune-quest-items.js";
 import {placeEssenceSorcerer} from "./essence-quest.js";
 import {installEssenceTrials} from "./essence-trials.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
@@ -156,7 +158,7 @@ export async function loadWorld({placements=true}={}) {
   world.objects.push({id:"fernwood-sign",type:"sign",x:12,y:farm.height-3,text:"Fernwood · Woodland paths and quiet pools."},{id:"moonmere-sign",type:"sign",x:eastX+12,y:southY+2,text:"Moonmere Lake · A peaceful lakeside retreat."},{id:"gilded-grove-gate",type:"sign",x:eastX+12,y:farm.height+1,text:"Gilded Grove · Paid members only."},{id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+12,y:12,name:"Gilded Grove Collectibles",paidRequired:true});
   world.farmPlots={};world.objects.push({id:"bramble-jobs",type:"npc",name:"Bramble",role:"Village job broker",x:west+12,y:farm.height+13,skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
   registerDeepConsumables(items);registerCropItems(items);registerFoodItems(items);registerFishingGear(items,shopStock);registerFurnitureItems(items,shopStock);registerTextileItems(items,shopStock);registerArcheryItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
-  registerArcadePrizes(items);registerBowlingFood(items);registerArcaneItems(items,shopStock);
+  registerArcadePrizes(items);registerBowlingFood(items);registerArcaneItems(items,shopStock);registerRuneQuestItems(items);
   const [recipes,balancedItems,requiredItems]=await Promise.all([loadRecipes(items),loadItemStats(items),loadItemRequirements({...items})]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);for(const [id,item] of Object.entries(requiredItems))if(item.requirements&&world.items[id])world.items[id].requirements=item.requirements;registerRangeItems(world.items);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
 
@@ -208,6 +210,7 @@ export async function loadWorld({placements=true}={}) {
   installDeepMine(world);
   addRegionalCities(world,elevationAtGlobal,(x,z)=>sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(z+.5,HOME_Y),{}));
   installSecretSkilling(world);
+  installMissingRuneWorld(world);
   world.resourceOriginal.tiles=[...world.tiles];
   return stripWorldSignboards(world);
 }
