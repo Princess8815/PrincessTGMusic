@@ -43,7 +43,7 @@ export function planRuneBoard(board,{topological=false}={}){
   const a=board.base+t[i]*TAU/STOPS[i]+sector*PITCH;
   for(const q of board.rings[next][lane?'outward':'inward'])if(q.key===p.key){
    const b=board.base+t[next]*TAU/STOPS[next]+q.sector*PITCH, d=mod(b-a);
-   if(!topological&&Math.abs(d)>.96*PITCH-2*(BALL+WALL/2+1)/r)continue;
+   if(!topological&&Math.abs(d)>.98*PITCH-2*(BALL+WALL/2+1)/r)continue;
    push(next,(1-lane)*SECTORS+q.sector,t,{kind:'cross',i,c,next,sector:q.sector,angle:a+d/2});
   }
  }

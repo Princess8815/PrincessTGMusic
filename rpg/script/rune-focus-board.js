@@ -1,10 +1,10 @@
 export const TAU=2*Math.PI, SECTORS=12, PITCH=TAU/SECTORS;
-export const WALL=4.6, BALL=4.9, DT=1/120;
-export const EDGES=[201,145,89,34];
+export const WALL=9, BALL=4.5, DT=1/120;
+export const EDGES=[201,146,100,45];
 export const STOPS=[25,15,5];
 export const SIDES=['North','East','South','West'];
 const entrance=[-Math.PI/2,0,Math.PI/2,Math.PI];
-const portHalf=PITCH*.48;
+const portHalf=PITCH*.49;
 const CLEAR=BALL+WALL/2;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const wrap=(n,m=TAU)=>((n%m)+m)%m;
@@ -53,7 +53,7 @@ const finaleOuter={
 };
 const finaleCenter={
  paths:['o0 i0 i1 i2 i3 o3 o2 o1','o3 o4 i4','o5 i5 i6 o6 o7 o8 i8 i9 o9 o10 i10 i11 o11','i8 i7'],
- outward:[0,1,5],inward:[11],
+ outward:[0,1,[6,2]],inward:[11],
 };
 const specs=[
  [outerReturn,onlyMiddleBridge,innerFinish],
@@ -76,9 +76,12 @@ function plate(recipe,index,flipped,turn){
   }
  }
  const occupied=new Set([...links].flatMap(pair=>pair.split(':').map(Number)));
- for(const sector of recipe.outward??[])occupied.add(translate(sector));
- for(const sector of recipe.inward??[])occupied.add(translate(sector+SECTORS));
- const ports=a=>(a??[]).map(s=>({sector:wrap(s*sign,SECTORS),key:s%3}));
+ const ports=a=>(a??[]).map(s=>{
+  const [sector,key]=Array.isArray(s)?s:[s,s%3];
+  return {sector:wrap(sector*sign,SECTORS),key};
+ });
+ for(const p of ports(recipe.outward))occupied.add(p.sector);
+ for(const p of ports(recipe.inward))occupied.add(p.sector+SECTORS);
  return {links,occupied,outward:ports(recipe.outward),inward:ports(recipe.inward),turn,stops:STOPS[index],
   outer:EDGES[index],inner:EDGES[index+1],mid:(EDGES[index]+EDGES[index+1])/2};
 }
@@ -111,7 +114,17 @@ export function seamWindows(board,i,override=-1,angle=0){
    const s=Math.max(x[0],y[0]),e=Math.min(x[1],y[1]);if(e>s+1e-8)result.push([s,e]);
   }
  }
- return result;
+ // A sliver is still a closed shutter, not an opening the marble looks
+ // like it ought to fit through. Count visibility and collision the same way.
+ const radius=board.rings[i].inner, min=2*Math.asin((CLEAR+.8)/radius);
+ const windows=result.sort((a,b)=>a[0]-b[0]).reduce((out,[s,e])=>{
+  if(out.length&&s<out.at(-1)[1]+1e-7)out.at(-1)[1]=Math.max(out.at(-1)[1],e);
+  else out.push([s,e]);
+  return out;
+ },[]);
+ const wraps=windows.length>1&&windows[0][0]===0&&windows.at(-1)[1]===TAU;
+ return windows.filter(([s,e],j)=>
+  (wraps&&(j===0||j===windows.length-1)?windows[0][1]+TAU-windows.at(-1)[0]:e-s)>=min);
 }
 // Geometry is shared by the display and collision model. Angle intervals are split
 // at 0 only for bookkeeping. Contiguous wall chunks are joined around that seam.
@@ -168,25 +181,61 @@ function nearest(x,y,[ax,ay,bx,by]){
 function obstructed(x,y,walls){
  return walls.some(s=>{const [dx,dy]=nearest(x,y,s);return dx*dx+dy*dy<(CLEAR+.15)**2;});
 }
+function locate(board,x,y){
+ const r=Math.hypot(x,y),i=board.rings.findIndex(band=>r>=band.inner);
+ if(i<0)return {i,c:0};
+ const ring=board.rings[i],sector=Math.floor(wrap(Math.atan2(y,x)-plateAngle(board,i)+PITCH/2)/PITCH);
+ return {i,c:sector+(r<ring.mid?SECTORS:0)};
+}
+function chamber(ring,first){
+ const cells=new Set([first]),queue=[first];
+ for(let at=0;at<queue.length;at++){
+  const c=queue[at],sector=c%SECTORS,lane=c-sector;
+  for(const n of [lane+wrap(sector-1,SECTORS),lane+wrap(sector+1,SECTORS),(c+SECTORS)%(2*SECTORS)]){
+   if(!cells.has(n)&&ring.links.has(edgeKey(c,n))){cells.add(n);queue.push(n);}
+  }
+ }
+ return cells;
+}
 export function turnRuneRing(board,i,direction){
  const ring=board.rings[i];if(!ring||board.sunk)return false;
  const b=board.ball;
+ board.pin??=locate(board,b.x,b.y);
  b.vx=b.vy=0;
- const sign=direction<0?-1:1, start=plateAngle(board,i), delta=sign*TAU/ring.stops;
- const radius=Math.hypot(b.x,b.y);
- // Keep the marble locked at the same board coordinate while the stone rotates.
- // Check swept moving walls and shutters, not just the final pose.
- if(radius>=ring.inner-CLEAR-1&&radius<=ring.outer+CLEAR+1){
-  const steps=Math.ceil(Math.abs(delta)*ring.outer/2);
-  for(let t=0;t<=steps;t++){
-   const pose=start+delta*t/steps;
-   const walls=[...plateWalls(board,i,pose),...seamWalls(board,i,i,pose)];
-   if(i>0)walls.push(...seamWalls(board,i-1,i,pose));
-   if(obstructed(b.x,b.y,segments(walls)))return false;
+ ring.turn=wrap(ring.turn+(direction<0?-1:1),ring.stops);
+ rebuild(board);return true;
+}
+function release(board){
+ const parked=board.pin;if(!parked)return;
+ board.pin=null;
+ const b=board.ball,{i,c}=parked,here=locate(board,b.x,b.y);
+ if(i<0){
+  if(obstructed(b.x,b.y,board.walls)){
+   const scale=Math.min(1,(EDGES.at(-1)-CLEAR-.8)/Math.max(1,Math.hypot(b.x,b.y)));
+   b.x*=scale;b.y*=scale;
+  }
+  return;
+ }
+ const ring=board.rings[i],cells=chamber(ring,c);
+ if(here.i===i&&cells.has(here.c)&&!obstructed(b.x,b.y,board.walls))return;
+ // Pause at the exact board coordinate through all turns. On the next tilt,
+ // only settle if necessary, into the closest floor of the original chamber.
+ // This prevents a wall passing under the pinned ball from skipping corridors.
+ const oldAngle=Math.atan2(b.y,b.x),oldR=Math.hypot(b.x,b.y),margin=CLEAR+.8;
+ let best=null,dist=Infinity;
+ for(const cell of cells){
+  const lane=cell>=SECTORS, a=plateAngle(board,i)+(cell%SECTORS)*PITCH;
+  const low=(lane?ring.inner:ring.mid)+margin,high=(lane?ring.mid:ring.outer)-margin;
+  for(const r of [clamp(oldR,low,high),(low+high)/2,low,high]){
+   const maxAngle=Math.max(0,PITCH/2-Math.asin(margin/r)),desired=wrap(oldAngle-a+Math.PI)-Math.PI;
+   for(const offset of [clamp(desired,-maxAngle,maxAngle),0,-maxAngle,maxAngle]){
+    const [x,y]=polar(r,a+offset),d=(b.x-x)**2+(b.y-y)**2;
+    if(d>=dist||obstructed(x,y,board.walls))continue;
+    best=[x,y];dist=d;
+   }
   }
  }
- ring.turn=wrap(ring.turn+sign,ring.stops);
- rebuild(board);return true;
+ [b.x,b.y]=best??cellPoint(board,i,c>=SECTORS,c%SECTORS);
 }
 function collide(b,s){
  const [ax,ay,bx,by]=s;
@@ -202,6 +251,7 @@ export function stepRuneBall(board,tx,ty){
  if(board.sunk)return;
  const b=board.ball,scale=Math.max(1,Math.hypot(tx,ty));
  if(!tx&&!ty){b.vx=b.vy=0;return;}
+ release(board);
  b.vx=(b.vx+590*tx/scale*DT)*.973;
  b.vy=(b.vy+590*ty/scale*DT)*.973;
  const speed=Math.hypot(b.vx,b.vy);

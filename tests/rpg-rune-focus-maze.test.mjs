@@ -30,13 +30,28 @@ test('four cardinal entrances and exactly 25, 15, 5 unique detents, without movi
   assert.equal(r.turn,makeRuneBoard(0).rings[j].turn);
  }
 });
-test('a turn cannot sweep a divider through the locked ball',()=>{
+test('the ball can park on a junction or wall without vetoing multiple turns',()=>{
+ const b=makeRuneBoard(0),a=plateAngle(b,0),r=b.rings[0];
+ const [x,y]=polar(r.inner+1,a);
+ Object.assign(b.ball,{x,y});
+ for(const [i,direction] of [[0,-1],[1,1],[0,1],[1,1],[2,-1],[1,-1]]){
+  const original=b.rings[i].turn;
+  assert.ok(turnRuneRing(b,i,direction));
+  assert.notEqual(b.rings[i].turn,original);
+  assert.deepEqual([b.ball.x,b.ball.y],[x,y]);
+ }
+ stepRuneBall(b,1,0);
+ assert.ok(Math.hypot(b.ball.x,b.ball.y)>r.inner,'closed seam resolves on the original side');
+});
+test('thick walls do not let a pinned ball skip into another chamber',()=>{
  const b=makeRuneBoard(0),a=plateAngle(b,0),r=b.rings[0];
  const [x,y]=polar((r.outer+r.mid)/2,a+2.5*TAU/12-.14);
  Object.assign(b.ball,{x,y});
- const original=r.turn;
- assert.equal(turnRuneRing(b,0,-1),false);
- assert.deepEqual([b.ball.x,b.ball.y,r.turn],[x,y,original]);
+ assert.ok(turnRuneRing(b,0,-1));
+ assert.deepEqual([b.ball.x,b.ball.y],[x,y]);
+ stepRuneBall(b,1,0);
+ const heading=Math.atan2(b.ball.y,b.ball.x);
+ assert.ok(heading<plateAngle(b,0)+2.5*TAU/12,'settles into the original corridor');
 });
 test('gravity rolls independently of turning, walls block bad routes and the rim contains the ball',()=>{
  const b=makeRuneBoard(0);
