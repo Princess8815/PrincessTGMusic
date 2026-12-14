@@ -156,11 +156,19 @@ export function interactEssenceTrial(g){
 }
 export function travelEssenceTrial(g,portal,onComplete){
  if(!g.scene.essenceTrial||!g.scene.portals.includes(portal))return false;
- if(g.player.jumpActive||g.player.climb||g.player.testFlight||g.combat.hostile()){g.notify("Reach the arch safely before using it.");return true;}
+ if(g.player.jumpActive||g.player.climb||g.player.testFlight||g.combat.hostile()){g.notify("Reach the stone safely before using it.");return true;}
  if(isEssenceMining(g)){g.notify("The three seals are already open. Mine the stone at the center.");return true;}
  const run=inRun(g);if(!run){g.notify("Return to Vey to restart the trials.");return true;}
  if(!(Number.isInteger(portal.essenceTrialWing)||portal.essenceTrialReturn))return false;
  const next=move(g,portal);g.audio.playEffect("interact");
+ if(Number.isInteger(portal.essenceTrialWing)){
+  for(const e of next.enemies??[]){
+   if(e.hp<=0||!e.def?.aggressive)continue;
+   e.alert=true;e.returning=false;e.nav=null;e.regenCarry=0;e.patrolTarget=null;
+   e.facingAngle=Math.atan2(g.player.y-e.y,g.player.x-e.x);
+   e.attackAt=(g.combat.time??0)+650;
+  }
+ }
  if(portal.essenceTrialReturn&&run.states.every(s=>s.solved)&&typeof onComplete==="function"){
   if(onComplete())return true;
  }

@@ -4,7 +4,7 @@ export {buildTrialGuardian,animateTrialGuardian} from "./rune-guardian-rig.js";
 import {roomScene} from './dev-rooms.js';
 import {resetJump} from './player-motion.js';
 import {TRIAL_HUB} from "./essence-mine-layout.js";
-import {drawLoomRock,loomRockSupported} from "./loom-rock-art.js";
+import {drawLoomRock,loomRockSupported,loomRockOutline} from "./loom-rock-art.js";
 export {TRIAL_HUB};
 export const TRIAL_GUARDIANS=['rune_guardian','rune_guardian_gale','rune_guardian_prism'];
 export const TRIAL_NAMES=['The Iron Causeway','The Chromatic Vault','The Shifting Archive'];
@@ -12,9 +12,32 @@ export const trialWingId=i=>'essence-trial-'+(i+1);
 const portal=(x,y,target,more={})=>({x,y,target,arcaneAltar:'air',arcaneExit:true,...more});
 const base={attack:11,strength:4,defense:2,maxHealth:8,maxHit:1,cooldown:5100,respawn:600000,speed:52,aggroRange:115,appearance:'golem',aggressive:true};
 const guardians=[{name:'Iron Rune Guardian',color:'#efaa6e',trialModel:0,specials:['hammer_swing']},{name:'Gale Rune Guardian',color:'#71e4df',trialModel:1,trialReach:5,damageType:'ranged',specials:['arrow_volley']},{name:'Prism Rune Guardian',color:'#b997ff',trialModel:2,trialReach:6,damageType:'magic',specials:['fire_blast','cross_beam']}];
-export const HUB_PLATFORMS=[[14,14,20,20],[16,11,18,12],[14,8,16,9],[15,4,19,6],[16,1,18,2],[11,16,12,18],[7,18,9,20],[4,15,5,18],[1,15,2,19],[22,16,23,18],[25,18,27,20],[29,16,30,18],[32,15,33,19],[16,22,18,23],[14,25,16,27],[16,30,18,33],[11,10,12,11],[24,11,25,12],[21,25,22,26]];
-export const HUB_WING_ANCHORS=[[17,2],[2,17],[32,17]];
-export function hubSupported(x,z){return HUB_PLATFORMS.some(([l,t,r,b],i)=>loomRockSupported(i,x-l,z-t,r-l+1,b-t+1));}
+// Keep each route's established landings and ore docks; vary its outlines,
+ // footprint and elevation. The three far islands carry the stone doors.
+export const HUB_PLATFORMS=[
+ [14,14,20,20,0],[15.65,11,18.6,12,-.28],[13.9,8,17.2,9.12,.12],[14.21,4,18.37,6.26,.49],[15.5,.15,19.2,2.20,.74],
+ [11,15.85,12,19.15,.28],[7,17.5,9,20.3,-.13],[4,14.9,5.16,19.15,-.46],[.22,14.3,2,19.35,-.65],
+ [22,15.66,23,19.25,-.36],[25,17.72,27,20.5,-.70],[28.95,15.92,30,19,-.33],[32,14.4,33.85,19.4,-.07],
+ [15.9,22,19.3,23,.31],[13.85,25,17.4,27,.04],[15.1,29.6,20.2,33.2,-.39],
+ [10.55,9.8,12.2,11.5,-1.28],[23.7,10.1,25.5,12.1,.95],[20.5,24.5,22.7,26.25,-1.72],
+].map(Object.freeze);
+export const HUB_FALL_Y=Math.min(...HUB_PLATFORMS.map(a=>a[4]))-3.2;
+export const HUB_WING_ANCHORS=[[17,1],[1,17],[33,17]];
+export function hubSurfaceAt(x,z){
+ for(const [i,[l,t,r,b,y]] of HUB_PLATFORMS.entries())if(loomRockSupported(i,x-l,z-t,r-l+1,b-t+1))return y;
+ return null;
+}
+export function hubSupported(x,z){return hubSurfaceAt(x,z)!==null;}
+export function paintLoomMap(ctx,t){
+ const colors=["#718493","#a2adb2","#c8c8be"];
+ for(const [i,[l,z,r,b,y]] of HUB_PLATFORMS.entries()){
+  const w=r-l+1,d=b-z+1,outline=loomRockOutline(i);
+  ctx.fillStyle=colors[y<-.35?0:y>.25?2:1];
+  ctx.beginPath();
+  for(const [j,[u,v]] of outline.entries())ctx[j?"lineTo":"moveTo"]((l+(u+.5)*w)*t,(z+(v+.5)*d)*t);
+  ctx.closePath();ctx.fill();
+ }
+}
 export function checkTrialHubLanding(g){
  const s=g.scene,p=g.player;
  if(!s?.essenceTrialHub||p.testFlight||p.devFlying||g.dying)return false;
@@ -34,7 +57,7 @@ export function installTrialLayout(world,arrival,propsForWing=()=>[],tileForWing
  guardians.forEach((v,i)=>world.monsters[TRIAL_GUARDIANS[i]]={...base,...v});
  const create=(id,name,w,h,spawn,tiles,props,enemies)=>{const s=roomScene(world,{id,name,width:w,height:h,spawn,exit:spawn,tiles,props,enemies},id,'outside',arrival,true);s.devRoom=false;s.essenceTrial=true;s.enemies=[];world.interiors[id]=s;world.returnPoints[id]={...arrival};return s;};
  const hub=create(TRIAL_HUB,'The Loom of Winds',35,35,{x:17,y:17},Array.from({length:35},()=>'.'.repeat(35)),[],[]);
- hub.essenceTrialHub=true;hub.parkourSupports=hubSupported;hub.essenceTrialIndex=-1;
+ hub.essenceTrialHub=true;hub.parkourSupports=hubSupported;hub.parkourSurfaceAt=hubSurfaceAt;hub.parkourFallY=HUB_FALL_Y;hub.essenceTrialIndex=-1;
  hub.portals=[...HUB_WING_ANCHORS.map(([x,y],i)=>portal(x,y,trialWingId(i),{essenceTrialWing:i,label:'Enter '+TRIAL_NAMES[i],arcaneRotation:[2,1,3][i]}))];
  return TRIAL_NAMES.map((name,i)=>{const tiles=Array.from({length:24},(_,z)=>Array.from({length:24},(_,x)=>tileForWing(i,x,z,x===0||z===0||x===23||z===23?['k','a','c'][i]:'.')).join(''));
  const s=create(trialWingId(i),name,24,24,{x:12,y:19},tiles,propsForWing(i),[{monster:TRIAL_GUARDIANS[i],x:12,y:15}]);s.essenceTrialIndex=i;
@@ -43,15 +66,12 @@ export function installTrialLayout(world,arrival,propsForWing=()=>[],tileForWing
 }
 export function drawTrialWorld(add,w){
  if(w.essenceTrialHub){
-  for(const [i,[l,t,r,b]] of HUB_PLATFORMS.entries())drawLoomRock(add,i,l,t,r-l+1,b-t+1);
-  for(let i=0;i<54;i++){
-   const a=i*2.39996,r=8+(i*11)%23,x=17.5+Math.cos(a)*r,z=17.5+Math.sin(a)*r,y=-3.5-(i%8)*.81;
-   add('rock',i%3===0?0x5e5780:0x414361,x,y,z,.31+i%4*.27,.43+i%6*.17,.42+i%5*.17,a,a*.21);
-   if(i%4===0)add('glow-ball',0x7dbdc8,x,y+.48,z,.10,.10,.10);
-  }
-  for(const [i,[x,z]] of HUB_WING_ANCHORS.entries()){
-   const color=[0xf2a56f,0x64edd2,0xd0aaff][i];
-   for(const side of [-1,1]){const xx=i===0?x+.5+side*.89:x+.5,zz=i===0?z+.5:z+.5+side*.89;add('cylinder',0x5b527e,xx,.53,zz,.23,1.05,.23);add('glow-ball',color,xx,1.07,zz,.16,.16,.16);}
+  for(const [i,[l,t,r,b,y]] of HUB_PLATFORMS.entries())drawLoomRock(add,i,l,t,r-l+1,b-t+1,y);
+  // Distant silhouettes sit below the cloud line; they're not false landings.
+  for(const [i,[x,z,w,d,y]] of [[-8,6,7,6,-8],[20,-11,10,6,-6],[39,4,8,11,-9],[44,24,7,8,-7],[27,37,9,7,-10],[-10,27,8,11,-8],[7,35,7,4,-7]].entries())drawLoomRock(add,i+2,x,z,w,d,y,true);
+  for(let i=0;i<38;i++){
+   const a=i*2.39996,r=8+(i*11)%25,x=17.5+Math.cos(a)*r,z=17.5+Math.sin(a)*r,y=-3.8-(i%9)*.94;
+   add("rock-"+(1+i%6),i%3===0?0x7b819f:0x515e7d,x,y,z,.26+i%4*.25,.38+i%6*.20,.32+i%5*.21,a,a*.21);
   }
   return;
  }
@@ -93,13 +113,18 @@ export function trialSky(T){
    return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
    void main(){
     vec3 v=normalize(ray);vec2 p=vec2(atan(v.z,v.x),v.y);
-    vec3 col=mix(vec3(.30,.25,.40),vec3(.075,.086,.19),smoothstep(-.2,.75,v.y));
+    vec3 col=mix(vec3(.45,.53,.67),vec3(.10,.20,.35),smoothstep(-.2,.75,v.y));
     float cloud=noise(p*vec2(7.,16.)+vec2(phase*.012,0.))*.66+noise(p*vec2(17.,27.)+vec2(0.,.45))*.25+noise(p*44.)*.09;
     float ribbons=smoothstep(.40,.74,cloud)*exp(-abs(v.y+.19)*3.6);
-    col=mix(col,vec3(.52,.47,.66),ribbons*.64);
+    col=mix(col,vec3(.75,.71,.83),ribbons*.85);
     vec2 grid=p*vec2(53.,67.);
     float star=pow(max(0.,1.-length(fract(grid)-.5)*3.5),3.)*step(.943,hash(floor(grid)));
     col+=star*.72*smoothstep(-.16,.44,v.y)*(1.-ribbons);
+    float horizon=exp(-abs(v.y+.015)*7.);
+    float sunrise=pow(.5+.5*dot(normalize(v.xz),normalize(vec2(-.85,-.25))),3.);
+    col+=horizon*sunrise*vec3(.22,.126,.071);
+    float threads=smoothstep(.70,.84,noise(p*vec2(8.,63.)+vec2(phase*.020,0.)))*exp(-abs(v.y+.23)*6.4);
+    col+=threads*vec3(.09,.17,.19);
     float moon=length(v-normalize(vec3(.12,.31,-.96)));
     float disk=1.-smoothstep(.050,.052,moon);
     float shadow=1.-smoothstep(.049,.052,length(v-normalize(vec3(.140,.327,-.955))));
