@@ -2,7 +2,7 @@ import {openQuestConversation} from "./quest-conversations.js";
 import {ARCANE_RUNES,isStaffLog} from "./arcane-catalog.js";
 import {showQuestCelebration} from "./quest-celebration.js";
 import {enterEssenceMine,essenceEntryAllowed,ESSENCE_ITEM} from "./essence-mine.js";
-import {LIBRARY,LIBRARIAN} from "./missing-rune-world.js";
+import {LIBRARY,LIBRARIAN,RUNE_RUINS_NAME} from "./missing-rune-world.js";
 import {openRuneFocusMaze} from "./rune-focus-maze.js";
 import {RUNE_BOOK,ENCHANTED_LOG,FOCUS_SPINDLE,SPELL_SCROLL,BROKEN_LOCATOR} from "./rune-quest-items.js";
 
@@ -11,10 +11,10 @@ export const SORCERER="sorcerer-vey",SORCERER_NAME="Sorcerer Vey";
 export const TABLET="vey-wind-tablet",FOCUS="vey-portal-focus";
 export const RUNE_STAGE=Object.freeze({NEW:0,TABLET:1,LIBRARY:2,BOOK:3,LOG:4,FLETCH:5,FOCUS:6,SCROLL:7,READY:8,REPORT:9,LOCATOR:10,RUNE:11,DONE:12});
 const S=RUNE_STAGE, title="The Missing Rune", air=ARCANE_RUNES.air;
-const starter="Inspect the broken tablet in the ruins west of Willowfin’s north road.";
+const starter="Inspect the broken tablet in the west chamber of "+RUNE_RUINS_NAME+", outside Willowfin to the northwest.";
 const objectives=[
  starter,"Tell Vey what you found.","Ask Librarian Elowen about the broken tablet.","Bring Windwork and Waystones to Vey.",
- "Bring one log to Vey.","Fletch a Focus spindle using the enchanted log.","Fit the spindle into the old focus at the other ruins.",
+ "Bring one log to Vey.","Fletch a Focus spindle using the enchanted log.","Fit the spindle into the old focus in the east chamber of Broken Gale Ruins.",
  "Bring the scroll and broken locator to Vey.","Tell Vey when you’re ready to cast the spell.",
  "Tell Vey what you found below.","Follow the Air Altar Locator and craft an Air Rune.","Bring an Air Rune to Vey.","Quest complete."
 ];
@@ -23,7 +23,7 @@ const history=[
  "Vey sent me to the library to look for a similar design.",
  "Elowen lent me Windwork and Waystones. The drawing in it has the same pattern as the tablet.",
  "Vey thinks enchanted wood can replace a missing piece in the old focus.",
- "Vey enchanted a log for me.", "I made a spindle and fitted it into the focus.",
+ "Vey enchanted a log for me.", "I made a spindle and fitted it into the focus in the east chamber.",
  "Four channels carried light into the center. The focus opened.",
  "The scroll held a teleport spell. Vey offered to cast it.",
  "I found the Rune Essence rock beyond three sealed rooms.",
@@ -162,11 +162,11 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  case S.BOOK:
   if(!inv.exchange([one(RUNE_BOOK)],[]))return say(["rune-vey-no-book","“Let me see the book when Elowen’s found it.”"]);
   setStage(g,S.LOG);
-  return say(["rune-vey-book","Vey compares your sketch with a foldout in the book. “Here. The other ruins have this bowl, but I’ve never seen the piece drawn in the middle.” She traces the grain lines with her fingertip. “That’s wood, not metal. Bring me one log. I can enchant it, but you’ll have to carve the spindle yourself.”"]);
+  return say(["rune-vey-book","Vey compares your sketch with a foldout in the book. “Here. The east chamber has this bowl, but I’ve never seen the piece drawn in the middle.” She traces the grain lines with her fingertip. “That’s wood, not metal. Bring me one log. I can enchant it, but you’ll have to carve the spindle yourself.”"]);
  case S.LOG:
  case S.FLETCH:
  case S.FOCUS:{
-  if(count(g,FOCUS_SPINDLE))return say(["rune-vey-spindle","“Try that in the bowl at the other ruins. It should sit flush. If it doesn’t, don’t force it.”"]);
+  if(count(g,FOCUS_SPINDLE))return say(["rune-vey-spindle-east","“Try that in the bowl in the east chamber of the Broken Gale Ruins. It should sit flush. If it doesn’t, don’t force it.”"]);
   if(count(g,ENCHANTED_LOG))return say(["rune-vey-fletch","“The grain will tell you which way to cut. Open Crafting, then Fletching, and make the Focus spindle.”"]);
   const type=Object.keys(g.world.items).find(k=>isStaffLog(k)&&count(g,k)>0&&k==="wood")??Object.keys(g.world.items).find(k=>isStaffLog(k)&&count(g,k)>0);
   if(!type)return say(["rune-vey-no-log","“Any log will do. No sense wasting a good piece of hardwood if you’ve got plain wood.”"]);
