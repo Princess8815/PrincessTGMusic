@@ -1,3 +1,5 @@
+import {AIR_GAPS,airGapAt,airRuinBand,drawAirRuinFloor} from "./air-ruin-floor.js";
+export {AIR_GAPS,airGapAt} from "./air-ruin-floor.js";
 import {resetJump} from "./player-motion.js";
 import {drawAltarStone} from "./altar-stone-art.js";
 // Whisperwind's route and scenery share one pattern, so the engraved path
@@ -9,13 +11,9 @@ export const AIR_WINDBREAKS=[
  {z:12,from:5,to:15,gap:11},
  {z:8,from:3,to:13,gap:7}
 ];
-export const AIR_GAPS=Object.freeze([
- {start:18,end:19,x:7}, {start:14,end:15,x:7}, {start:9,end:11,x:8}
-].map(Object.freeze));
 export const AIR_PATH=[
  [9,20],[9,19],[7,19],[7,17],[7,15],[7,13],[12,13],[12,11],[8,11],[8,8],[8,6],[9,6],[9,4]
 ];
-export const airGapAt=(x,z)=>x>=1&&x<AIR_WIDTH-1&&AIR_GAPS.some(g=>z>=g.start&&z<g.end);
 // The ridge is a trial, not a lethal dungeon. Wind catches a fall and drops
 // the player back at the entrance; even 1 HP is enough to retry.
 export function checkAirLanding(game){
@@ -87,13 +85,8 @@ export function drawAirSanctuary(add,scene,ground,near=()=>true){
   const u=x+.5,v=z+.5,seed=ts(x,z);
   if(!near(u,v))continue;
   const y=ground(u,v);
-  if(airGapAt(u,v)){
-   // The height used for jumps remains level; the wind and cliffs are drawn below it.
-   add("box",0x557d90,u,y-2.28,v,1.02,.10,1.02);
-   add("box",0x76a0aa,u,y-2.21,v,1.00,.025,.995);
-   if(seed%3===0)add("rock",0x7b99a2,u,y-1.82,v,.84,.94,.82,seed%.27);
-   continue;
-  }
+  // Broken edges and fallen paving are rendered from the collision profile.
+  if(x>0&&x<AIR_WIDTH-1&&tiles[z][x]!=="#"&&airRuinBand(z))continue;
   if(tiles[z][x]==="#"){
    const boundary=z===0||z===AIR_HEIGHT-1||x===0||x===AIR_WIDTH-1;
    const h=boundary?.76:(.68+(seed%8)*.09);
@@ -111,36 +104,7 @@ export function drawAirSanctuary(add,scene,ground,near=()=>true){
    }
   }
  }
- for(const {start,end,x} of AIR_GAPS){
-  for(const [z,direction] of [[start,-1],[end,1]]){
-   const nearEdge=z+direction*.09;
-   for(let u=1.5;u<AIR_WIDTH-1;u++){
-    if(!near(u,nearEdge))continue;
-    const y=ground(u,nearEdge),gold=Math.abs(u-x-.5)<=.5;
-    add("box",ledge,u,y-.19,z+direction*.08,.99,.38,.15);
-    add("box",gold?brass:shade,u,y+.011,nearEdge,.96,.031,.14);
-    if(gold){
-     add("glow-box",trace,u,y+.035,nearEdge+direction*.065,.45,.015,.045);
-     for(const side of [-1,1])add("box",brass,u+side*.12,y+.031,z+direction*.46,.07,.035,.37,side*direction*.61);
-    }
-   }
-  }
- }
- for(const [i,[x,z]] of AIR_PATH.entries()){
-  if(!near(x+.5,z+.5))continue;
-  const y=ground(x+.5,z+.5);
-  add("cylinder",brass,x+.5,y+.016,z+.5,.30,.035,.30);
-  add("box",trace,x+.5,y+.04,z+.5,.115,.025,.115,Math.PI/4);
-  if(i<AIR_PATH.length-1){
-   const [nx,nz]=AIR_PATH[i+1],dx=nx-x,dz=nz-z,angle=Math.atan2(dx,dz);
-   const length=Math.hypot(dx,dz);
-   for(let i=1;i<length*3;i++){
-    const u=x+.5+dx*i/(length*3),v=z+.5+dz*i/(length*3),h=ground(u,v);
-    if(airGapAt(u,v))continue;
-    add("box",i%3?0x9a9470:trace,u,h+.015,v,.115,.022,.125,angle+Math.PI/4);
-   }
-  }
- }
+ drawAirRuinFloor(add,ground,near);
  for(const [x,z] of [[2,6],[16,6],[2,20],[16,20]]){
   if(!near(x+.5,z+.5))continue;
   const u=x+.5,v=z+.5,y=ground(u,v);
@@ -172,9 +136,9 @@ export function updateAirFocus(view,scene,now){
   const gusts=view.entity("whisperwind:gust:"+start,"construction-readout",{},""),z=(start+end)/2;
   if(!gusts.userData.wind){
    gusts.userData.wind=true;
-   for(let i=0;i<8;i++){
-    const scale=.48+(i%4)*.13;
-    const ribbon=view.piece(gusts,"box",i%3?0xb2d5dc:0xd0ebee,0,0,0,scale,.012,.027,0,0,"gloss");
+   for(let i=0;i<6;i++){
+    const scale=.31+(i%4)*.11;
+    const ribbon=view.piece(gusts,"box",i%3?0x93b5bd:0xb0cbd0,0,0,0,scale,.012,.027,0,0,"gloss");
     ribbon.castShadow=false;
    }
   }
