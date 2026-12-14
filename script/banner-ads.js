@@ -1,15 +1,17 @@
+import {chooseHousePromo,houseEligible,renderHousePromo} from "./house-promo.js";
 import {watchSelfMembership,selfMembership} from "./staff-membership.js";
-import {bannerPlacement,showTestBanner,bannerSuppressed,renderedElement,hasVisibleDialog,placeTestBanner} from "./banner-ads-core.mjs";
+import {bannerPlacement,bannerSuppressed,renderedElement,hasVisibleDialog,placeTestBanner} from "./banner-ads-core.mjs";
 import {watchAdSettings} from "./ad-settings.js";
 import {mockEnabled} from "./ad-settings-core.mjs";
 let started=false;
 export function initTestBanner(){
- if(started)return;
+ if(started||window.top!==window)return;
  const placement=bannerPlacement(location.pathname);if(!placement)return;
  const main=document.querySelector("body > main");if(!main)return;
  started=true;
- const banner=document.createElement("aside");banner.className="ptg-test-banner ptg-public-test-banner";banner.dataset.placement=placement;banner.hidden=true;banner.setAttribute("aria-label","Simulated advertisement");
- const title=document.createElement("strong");title.textContent="AD HERE";const note=document.createElement("small");note.textContent="Test banner · no real ads";banner.append(title,note);placeTestBanner(main,banner,placement);
+ const banner=document.createElement("aside");banner.className="ptg-public-test-banner ptg-house-banner";banner.dataset.placement=placement;banner.hidden=true;banner.setAttribute("aria-label","From PrincessTG Creations");
+ renderHousePromo(banner,chooseHousePromo(location.pathname,"home browse content game shop challenge".split(" ").indexOf(placement)));
+ placeTestBanner(main,banner,placement);
  let state=null,config=null;
  function render(){
   const membership=state?.ready?selfMembership(state):null,status=membership?.status??null;
@@ -21,9 +23,9 @@ export function initTestBanner(){
   );
   const formActive=placement==="challenge"&&!!document.activeElement?.closest("form");
   const enabled=config?.ready&&mockEnabled(config.settings,location.pathname);
-  const visible=enabled&&showTestBanner({origin:location.origin,path:location.pathname,state,status})&&!bannerSuppressed({placement,transaction,dialog,formActive});
+  const visible=enabled&&houseEligible(state,status)&&!bannerSuppressed({placement,transaction,dialog,formActive});
   const reason=visible?"visible":!config?"checking-ad-settings":!config.ready?"ad-settings-error":!enabled?"disabled-by-settings":!state?"checking-auth":state.error?"membership-error":state.uid&&!state.ready?"checking-membership":dialog?"dialog-open":transaction?"checkout-active":formActive?"form-active":status==="paid"?"paid":"not-eligible";
-  if(banner.dataset.state!==reason){banner.dataset.state=reason;console.info("[PTG test banner]",reason);}
+  if(banner.dataset.state!==reason){banner.dataset.state=reason;console.info("[PTG house promo]",reason);}
   if(banner.hidden===visible)banner.hidden=!visible;
  }
  watchSelfMembership(next=>{state=next;render();});
