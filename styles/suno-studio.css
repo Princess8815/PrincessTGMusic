@@ -20,3 +20,7 @@ button:not(:disabled):hover,.button-link:hover{background:#45335a}
 .timing-row .flag{display:block;color:#ffde9b;font-size:.79rem;margin-top:4px}
 :focus-visible{outline:3px solid #ffc4ef;outline-offset:3px}
 @media(max-width:560px){.direction,.bar{grid-template-columns:1fr}.timing-row{grid-template-columns:1fr 1fr auto}.timing-row p{grid-column:1/-1}}
+
+#references{gap:12px;align-items:start}
+#references fieldset{min-width:0;margin:0;border:1px solid #58466f;border-radius:10px;padding:0 12px 8px}
+#references legend{color:#ffc4ef;font-weight:650;padding:0 .35em}

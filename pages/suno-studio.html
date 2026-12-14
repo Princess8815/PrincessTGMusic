@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Starlight Song Studio</title>
 <link rel="stylesheet" href="../styles/voice-studio.css">
-<link rel="stylesheet" href="../styles/suno-studio.css">
+<link rel="stylesheet" href="../styles/suno-studio.css?v=references-1">
 </head><body><main>
 <a href="../index.html">PrincessTG Creations</a>
 <header><p class="eyebrow">OWNER PREVIEW</p><h1>Starlight Song Studio</h1><p>Shape the song in ChatGPT. Time the lyrics to the take you keep.</p></header>
@@ -13,6 +13,9 @@
 <section class="panel" aria-labelledby="direction-title">
 <h2 id="direction-title">1. Song direction</h2>
 <div id="direction" class="direction"></div>
+<label>Saved Suno Custom Voice <input id="customVoice" maxlength="140" placeholder="Exact name in your Suno account"></label>
+<div id="references" class="direction"></div>
+<p class="muted">Choose a track from your PrincessTG library or enter a title or link from Suno. Private Suno tracks are looked up in your connected ChatGPT chat, not on this website.</p>
 <label>Ask ChatGPT to refine one element <input id="revision" maxlength="500" placeholder="Example: Give the chorus a heavier groove without changing the vocals"></label>
 <button id="copyRevision" type="button">Copy refinement request</button>
 </section>
@@ -45,4 +48,4 @@
 </div>
 </section>
 </div>
-</main><script type="module" src="../script/suno-studio.js"></script></body></html>
+</main><script type="module" src="../script/suno-studio.js?v=references-1"></script></body></html>

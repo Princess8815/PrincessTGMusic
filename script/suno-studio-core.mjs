@@ -27,7 +27,7 @@ export function splitLyrics(raw, limit) {
  return parts;
 }
 
-export function chatBrief(fields, lyrics, i, total, revision="") {
+export function chatBrief(fields, lyrics, i, total, revision="", references={}) {
  const request = revision.trim()
   ? "Help me refine only the element named below. Suggest changes first; no generation and no lyric edits unless requested."
   : "Prepare this song using @Suno. Show the final inputs and any unsupported controls before generating. Wait for my approval before spending credits.";
@@ -35,10 +35,33 @@ export function chatBrief(fields, lyrics, i, total, revision="") {
   request,
   ...Object.entries(DIRECTIONS).filter(([k]) => fields[k]?.trim()).map(([k,label]) => label + ": " + fields[k].trim()),
   "Treat musical direction as guidance, not guaranteed production controls. No profanity or spoken narration. Use my lyrics verbatim; bracketed section labels are directions, not sung words.",
+  ...(!revision.trim() ? referenceInstructions(references) : []),
   ...(revision.trim() ? ["Element / change: " + revision.trim()] : []),
   ...(lyrics ? [total>1 ? `Lyrics part ${i+1} of ${total}. ${i===0 ? "Start the song with this part." : "Extend the existing take using only this part."}` : "Lyrics:",
    lyrics] : [])
  ].join("\n\n");
+}
+
+export function songReference(ref) {
+ const title=String(ref?.title||"").trim().replace(/\s+/g," ").slice(0,240);
+ if(!title)return "";
+ if(ref.kind==="suno")return JSON.stringify(title)+" from my connected Suno library (title, song link, or playlist link as supplied)";
+ if(ref.kind==="attachment")return JSON.stringify(title)+" (the audio file I will attach to this ChatGPT chat)";
+ if(ref.kind==="catalog" && /^[a-z0-9-]+$/.test(ref.id||""))
+  return JSON.stringify(title)+" ("+new URL("/audioPlayer/pages/song.html?id="+encodeURIComponent(ref.id),"https://princesstg-creations.com").href+")";
+ return "";
+}
+function referenceInstructions({audio,inspiration,voice}={}) {
+ const cleanVoice=String(voice||"").trim().replace(/\s+/g," ").slice(0,140);
+ const source=songReference(audio), inspo=songReference(inspiration);
+ return [
+  ...(cleanVoice?["Lead vocals: Use my saved Suno Custom Voice "+JSON.stringify(cleanVoice)+". Do not substitute a default singer."]:[]),
+  ...(source?["Audio source: Use "+source+" as source audio, not just a description. If the source cannot be imported, ask me to attach the file. Do not switch to Cover, Extend, or Mashup without approval."]:[]),
+  ...(inspo?["Inspiration only: Use "+inspo+" for style, mood, or production inspiration. Do not use it as source audio or reuse its lyrics or melody. If Suno requires an Inspire playlist or cannot apply this reference directly, tell me before generating."]:[]),
+  ...(audio?.kind==="suno-picker"?["Audio source: Browse my connected Suno library and let me choose a track. Show titles and links, offer to search or show more, and wait for my choice. Use it as source audio, not style only."]:[]),
+  ...(inspiration?.kind==="suno-picker"?["Inspiration only: Browse my connected Suno library or playlists and let me choose separately. Wait for my choice. Use it for style only, not as source audio. If native Inspire needs a playlist, tell me."]:[]),
+  ...(source||inspo||cleanVoice||audio?.kind==="suno-picker"||inspiration?.kind==="suno-picker"?["Confirm you found the exact references and voice I requested, and tell me if they cannot be combined in this Suno workflow. If a title matches more than one track, ask me to choose."]:[])
+ ];
 }
 
 export function lyricLines(text) {

@@ -92,3 +92,20 @@ test("production auth checks a signature, verified email and live owner role", a
  profile={role:{stringValue:"owner"},status:{stringValue:"archived"}};
  assert.equal((await access(signed)).status,403);
 });
+test("handoff preserves separate audio source, inspiration and exact saved Suno voice",()=>{
+ const text=chatBrief({genre:"Metal"},"Verse",0,1,"",{
+  audio:{kind:"catalog",id:"creative-peace",title:"Creative Peace"},
+  inspiration:{kind:"suno",title:"https://suno.com/song/my-song"},voice:"My Voice"
+ });
+ assert.match(text,/Audio source: Use "Creative Peace".+id=creative-peace/);
+ assert.match(text,/Inspiration only: Use "https:\/\/suno.com\/song\/my-song"/);
+ assert.match(text,/saved Suno Custom Voice "My Voice"/);
+ assert.match(text,/if they cannot be combined/);
+ assert.doesNotMatch(chatBrief({},"",0,1,"refine drums",{voice:"private voice"}),/private voice/);
+});
+test("private Suno picker defers both choices to the connected chat independently",()=>{
+ const text=chatBrief({},"",0,1,"",{audio:{kind:"suno-picker"},inspiration:{kind:"suno-picker"}});
+ assert.match(text,/Audio source: Browse my connected Suno library/);
+ assert.match(text,/Inspiration only: Browse my connected Suno library or playlists and let me choose separately/);
+ assert.match(text,/Wait for my approval/);
+});

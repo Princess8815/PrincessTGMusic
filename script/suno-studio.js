@@ -2,7 +2,7 @@ import {auth,db} from "./firebase.js";
 import {isActiveOwner} from "./owner-access.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-import {DIRECTIONS,MAX_DRAFT,MAX_AUDIO,count,splitLyrics,chatBrief,lyricLines,lineTiming,timedCues,subtitles} from "./suno-studio-core.mjs";
+import {DIRECTIONS,MAX_DRAFT,MAX_AUDIO,count,splitLyrics,chatBrief,lyricLines,lineTiming,timedCues,subtitles} from "./suno-studio-core.mjs?v=references-1";
 
 const API="https://princesstg-suno-studio-preview.transgirl1991.workers.dev";
 const $=id=>document.getElementById(id);
@@ -16,20 +16,98 @@ for(const [id,title] of Object.entries(DIRECTIONS)){
  $("direction").append(label); fields[id]=field;
 }
 const current=()=>account && account===auth.currentUser;
+const referenceControls={};
+let catalog=null,pendingCatalog=null;
+function setupReference(key,title){
+ const el=document.createElement("fieldset");
+ const legend=document.createElement("legend");legend.textContent=title;el.append(legend);
+ const mode=document.createElement("select"),search=document.createElement("input"),pick=document.createElement("select"),name=document.createElement("input");
+ function addLabel(title,elInput){const label=document.createElement("label");label.textContent=title;label.append(elInput);el.append(label);return label;}
+ for(const [value,label] of [["none","None"],["catalog","PrincessTG music library"],["suno","My Suno library (title or link)"],["suno-picker","Choose in ChatGPT from my Suno library"],["attachment","Audio file I’ll attach in ChatGPT"]]){
+  const option=new Option(label,value);mode.add(option);
+ }
+ addLabel(title+" source",mode);
+ search.type="search";search.placeholder="Search by title";name.maxLength=240;
+ const searchLabel=addLabel("Search "+title.toLowerCase()+" tracks",search);
+ const pickLabel=addLabel("Choose "+title.toLowerCase()+" track",pick);
+ const nameLabel=addLabel(title+" title, link, or filename",name);
+ const status=document.createElement("p");status.className="muted";status.setAttribute("role","status");el.append(status);
+ $("references").append(el);
+ const control={mode,search,pick,name,searchLabel,pickLabel,nameLabel,status,selected:null};
+ referenceControls[key]=control;
+ mode.onchange=()=>{control.selected=null;search.value="";name.value="";renderReference(control);saveDraft();};
+ search.oninput=()=>renderCatalog(control);
+ pick.onchange=()=>{control.selected=catalog?.find(s=>s.id===pick.value)||null;saveDraft();};
+ name.oninput=saveDraft;
+}
+setupReference("audio","Audio");
+setupReference("inspiration","Inspiration");
+function renderCatalog(c){
+ const query=c.search.value.trim().toLocaleLowerCase();
+ const matches=(catalog||[]).filter(item=>(item.title+" "+item.id).toLocaleLowerCase().includes(query));
+ if(c.selected&&!matches.some(s=>s.id===c.selected.id))matches.unshift(c.selected);
+ c.pick.replaceChildren(new Option("Choose a song",""));
+ for(const row of matches)c.pick.add(new Option(row.title+(row.detail?" · "+row.detail:""),row.id));
+ c.pick.value=c.selected?.id||"";
+ c.status.textContent=catalog?(matches.length?matches.length.toLocaleString()+" songs":"No matching tracks."):"Loading music library…";
+}
+function renderReference(c){
+ const kind=c.mode.value;
+ c.searchLabel.hidden=c.pickLabel.hidden=kind!=="catalog";
+ c.nameLabel.hidden=kind!=="suno"&&kind!=="attachment";
+ c.name.placeholder=kind==="suno"?"Exact title or Suno link":"Name of the file you’ll attach";
+ c.status.hidden=kind!=="catalog"&&kind!=="suno-picker";
+ if(kind==="suno-picker")c.status.textContent="Your copied request will ask @Suno to show your tracks and wait for your choice.";
+ if(kind!=="catalog")return;
+ const user=account;
+ renderCatalog(c);
+ if(catalog)return;
+ pendingCatalog??=import("./song-data.js").then(({loadAllSongs})=>loadAllSongs("../audioPlayer/audio/song-details.json")).then(data=>{
+  const ordered=data.filter(s=>typeof s.title==="string"&&/^[a-z0-9-]+$/.test(s.pageId||""))
+   .map(s=>({id:s.pageId,title:s.title,detail:String(s.album||s.artist||"")}));
+  const seen=new Set(),duplicates=new Set();
+  for(const row of ordered){if(seen.has(row.title))duplicates.add(row.title);else seen.add(row.title);}
+  catalog=ordered.map(s=>duplicates.has(s.title)?{...s,detail:s.detail?s.detail+" · "+s.id:s.id}:s)
+   .sort((a,b)=>a.title.localeCompare(b.title));
+ }).finally(()=>{pendingCatalog=null;});
+ pendingCatalog.then(()=>{if(current()&&account===user&&c.mode.value==="catalog")renderCatalog(c);})
+  .catch(()=>{if(current()&&account===user&&c.mode.value==="catalog")c.status.textContent="Music library could not load. Re-select this source to retry.";});
+}
+function references(){
+ const result={voice:$("customVoice").value};
+ for(const [key,c] of Object.entries(referenceControls)){
+  const kind=c.mode.value;
+  if(kind==="catalog"&&c.selected)result[key]={kind,...c.selected};
+  if(kind==="suno-picker")result[key]={kind};
+  if((kind==="suno"||kind==="attachment")&&c.name.value.trim())result[key]={kind,title:c.name.value.trim()};
+ }
+ return result;
+}
+$("customVoice").oninput=saveDraft;
+
 const draftKey=()=>current()?"ptg.sunoStudio.v1."+account.uid:null;
 function saveDraft(){
  const key=draftKey(); if(!key)return;
  try{localStorage.setItem(key,JSON.stringify({fields:Object.fromEntries(Object.entries(fields).map(([id,el])=>[id,el.value])),
-  lyrics:$("lyrics").value, limit:$("limit").value}));}catch{}
+  lyrics:$("lyrics").value, limit:$("limit").value, references:references()}));}catch{}
 }
 function resetDraft(){
  for(const field of Object.values(fields))field.value="";
  $("lyrics").value=""; $("revision").value=""; $("brief").value=""; $("handoff").hidden=true; $("draftStatus").textContent="";
- $("limit").value="5000";
+ $("limit").value="5000";$("customVoice").value="";
+ for(const c of Object.values(referenceControls)){c.mode.value="none";c.search.value="";c.name.value="";c.selected=null;c.pick.replaceChildren();renderReference(c);}
  const key=draftKey(); if(!key)return;
  try{const d=JSON.parse(localStorage.getItem(key)||"{}");
  for(const [id,el] of Object.entries(fields))el.value=d.fields?.[id]||"";
- $("lyrics").value=d.lyrics||""; $("limit").value=d.limit||5000;}catch{}
+ $("lyrics").value=d.lyrics||""; $("limit").value=d.limit||5000;
+ $("customVoice").value=d.references?.voice||"";
+ for(const [key,c] of Object.entries(referenceControls)){
+  const ref=d.references?.[key];
+  if(ref?.kind==="catalog"&&/^[a-z0-9-]+$/.test(ref.id||"")){c.mode.value="catalog";c.selected={id:ref.id,title:String(ref.title||ref.id),detail:""};}
+  if(ref?.kind==="suno-picker")c.mode.value=ref.kind;
+  if(ref?.kind==="suno"||ref?.kind==="attachment"){c.mode.value=ref.kind;c.name.value=ref.title||"";}
+  renderReference(c);
+ }}catch{}
 }
 function refresh(){
  $("count").textContent=count($("lyrics").value).toLocaleString()+" / "+MAX_DRAFT.toLocaleString()+" draft characters";
@@ -51,8 +129,12 @@ async function copyBrief(refine){
  if(!current()||(!refine&&!parts))return;
  const revision=refine?$("revision").value.trim():"";
  if(refine&&!revision){$("draftStatus").textContent="Enter the change you want first.";return;}
+ const refs=references();
+ if(!refine)for(const [key,c] of Object.entries(referenceControls)){
+  if(c.mode.value!=="none"&&!refs[key]){$("draftStatus").textContent="Choose or name the "+key+" track before copying.";return;}
+ }
  const i=Math.max(0,$("parts").selectedIndex), lyrics=refine?"":parts[i]||"";
- $("brief").value=chatBrief(Object.fromEntries(Object.entries(fields).map(([id,el])=>[id,el.value])),lyrics,i,parts?.length||1,revision);
+ $("brief").value=chatBrief(Object.fromEntries(Object.entries(fields).map(([id,el])=>[id,el.value])),lyrics,i,parts?.length||1,revision,refs);
  $("handoff").hidden=false;
  try{await navigator.clipboard.writeText($("brief").value);$("draftStatus").textContent="Copied. Paste it in a chat with @Suno.";}
  catch{$("handoff").open=true;$("brief").select();$("draftStatus").textContent="Copy the selected request."; }
