@@ -8,7 +8,7 @@ import {loadAllSongs} from "./song-data.js";
 import {wireDragReorder} from "./drag-reorder.js";
 import {
   getPlaylists, ensurePlaylists, playlistState, createPlaylist, deletePlaylist, setPlaylistColor,
-  removeFromPlaylist, movePlaylistSong, getAudioIndex,
+  removeFromPlaylist, movePlaylistSong, movePlaylistSongToTop, compareRecentPlaylists, getAudioIndex,
   keyForSong, songLink, audioLink
 } from "./music-playlists.js";
 
@@ -100,7 +100,7 @@ function sortedPlaylists(items){
   else if(sortMode==="tracks")result.sort((a,b)=>b.tracks.length-a.tracks.length||a.name.localeCompare(b.name));
   else if(sortMode==="tracks-asc")result.sort((a,b)=>a.tracks.length-b.tracks.length||a.name.localeCompare(b.name));
   else if(sortMode==="color")result.sort((a,b)=>a.color.localeCompare(b.color)||a.name.localeCompare(b.name));
-  else result.sort((a,b)=>b.updatedAt-a.updatedAt||a.name.localeCompare(b.name));
+  else result.sort(compareRecentPlaylists);
   return result;
 }
 function offlineCount(p){return p.tracks.filter(k=>audioPaths.includes(k)&&offlineUrls.has(audioLink(k))).length}
@@ -192,8 +192,8 @@ function renderTracks(){
       const b=document.createElement("button");b.type="button";
       b.textContent=label;b.disabled=disabled;b.addEventListener("click",handler);return b;
     }
-    const up=button("↑",()=>void saveAction(()=>movePlaylistSong(playlist.id,index,index-1)),index===0);
-    const down=button("↓",()=>void saveAction(()=>movePlaylistSong(playlist.id,index,index+1)),index===playlist.tracks.length-1);
+    const top=button("To top",()=>void saveAction(()=>movePlaylistSongToTop(playlist.id,key)),index===0);
+    top.setAttribute("aria-label","To top: "+entry.title);
     const play=button("▶ Play",()=>void playKey(key),!audioPaths.includes(key));
     const lyrics=button("Lyrics",()=>{
       showLyrics(key);
@@ -212,7 +212,7 @@ function renderTracks(){
       const to=latest.tracks.indexOf(toKey);
       if(from>=0&&to>=0)void saveAction(()=>movePlaylistSong(playlist.id,from,to));
     });
-    li.append(grip,title,up,down,play,lyrics,link,remove);list.append(li);
+    li.append(grip,title,top,play,lyrics,link,remove);list.append(li);
   });
   if(!playlist.tracks.length){
     const item=document.createElement("li");

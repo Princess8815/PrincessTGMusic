@@ -1,3 +1,7 @@
+import {
+  compareRecentPlaylists, ensurePlaylists, getPlaylists, getAudioIndex, keyForSong,
+  stageSongAtPlaylistTop
+} from "./music-playlists.js";
 import {mountSongAudio} from "./admin-song-audio.js";
 import {publicError,withErrorCode} from "./site-errors.js";
 import {songAlbums,albumRecordMap,fillAlbumSelectors,validatedAlbums,membershipFields,releaseForAlbums} from "./song-albums.js";
@@ -154,6 +158,38 @@ form.addEventListener("reset", () => {
 
   if (!allowed) return;
   const songAudio=mountSongAudio(form,titleInput);
+  const playlistCheck=document.getElementById("song-add-to-playlist");
+  const playlistSelect=document.getElementById("song-playlist");
+  const playlistStatus=document.getElementById("song-playlist-status");
+  const formUid=auth.currentUser?.uid;
+  let playlistChoice="", playlistLoading=true, playlistFailed=false, saving=false;
+  function refreshPlaylists(){
+    const sameAccount=auth.currentUser?.uid===formUid;
+    const items=sameAccount?getPlaylists().sort(compareRecentPlaylists):[];
+    const missing=!!playlistChoice&&!items.some(p=>p.id===playlistChoice);
+    playlistCheck.disabled=!items.length&&!playlistCheck.checked;
+    playlistSelect.disabled=!items.length||!playlistCheck.checked;
+    playlistSelect.required=!playlistSelect.disabled;
+    playlistSelect.replaceChildren(...(items.length
+      ?[...(missing?[new Option("Choose another playlist","")]:[]),...items.map(p=>new Option(p.name,p.id))]
+      :[new Option(sameAccount&&playlistLoading?"Loading your playlists…"
+        :playlistFailed||!sameAccount?"Playlists unavailable":"No playlists yet","")]));
+    if(playlistChoice)playlistSelect.value=missing?"":playlistChoice;
+    playlistStatus.textContent=playlistFailed?"Reload to try loading your playlists again."
+      :missing?"The selected playlist is no longer available."
+      :sameAccount&&!playlistLoading&&!items.length?"Create a playlist in My Profile first.":"";
+  }
+  playlistCheck.addEventListener("change",()=>{
+    playlistChoice=playlistCheck.checked?playlistSelect.value:"";
+    refreshPlaylists();
+  });
+  playlistSelect.addEventListener("change",()=>{playlistChoice=playlistSelect.value;});
+  form.addEventListener("reset",()=>{playlistChoice="";queueMicrotask(refreshPlaylists);});
+  window.addEventListener("princesstg:playlists-change",refreshPlaylists);
+  void ensurePlaylists(formUid).catch(error=>{
+    console.error("Playlist loading error:",error);
+    playlistFailed=true;
+  }).finally(()=>{playlistLoading=false;refreshPlaylists();});
 
   let allowedAlbums = [];
 
@@ -243,7 +279,7 @@ form.addEventListener("reset", () => {
 
     fillAlbumSelectors(albumSelects,allowedAlbums,selected);
     previewRelease();
-    saveButton.disabled = false;
+    saveButton.disabled = saving;
 
     albumStatus.textContent =
       `${allowedAlbums.length} albums loaded.`;
@@ -319,9 +355,17 @@ window.addEventListener("princesstg:albums-updated", () => {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
+    if(saveButton.disabled||saving)return;
+    saving=true;
     saveButton.disabled = true;
+    const requestedPlaylist=playlistCheck.checked?playlistSelect.value:"";
+    const wantsPlaylist=playlistCheck.checked;
 
     try {
+      if(wantsPlaylist&&(!requestedPlaylist||playlistSelect.disabled)){
+        showStatus("Choose an available playlist or uncheck Add to top of playlist. Nothing was saved.",true);
+        return;
+      }
       // ====================================
       // VERIFY AUTHORIZATION AGAIN
       // ====================================
@@ -336,7 +380,7 @@ window.addEventListener("princesstg:albums-updated", () => {
 
       const user = auth.currentUser;
 
-      if (!user) {
+      if (!user || user.uid!==formUid) {
         throw new Error(
           "You must be signed in."
         );
@@ -471,7 +515,10 @@ translationCollapsed: translationCollapsedInput.checked,
 
       showStatus("Saving song…");
 
-      await runTransaction(db, async transaction => {
+      const playlistKey=requestedPlaylist
+        ?newSong.file||keyForSong(newSong,await getAudioIndex().catch(()=>[]))
+        :null;
+      const playlistName=await runTransaction(db, async transaction => {
 
         const snapshot = await transaction.get(songRef);
 
@@ -482,7 +529,11 @@ translationCollapsed: translationCollapsedInput.checked,
           );
         }
 
+        const name=playlistKey
+          ?await stageSongAtPlaylistTop(transaction,user.uid,requestedPlaylist,playlistKey)
+          :"";
         transaction.set(songRef, newSong);
+        return name;
       });
 
       // ====================================
@@ -505,7 +556,8 @@ translationCollapsed: translationCollapsedInput.checked,
       previewContainer.hidden = true;
 
       showStatus(
-        queuedForNewsletter ? "Song saved and queued for the next Sunday newsletter. Check Email Campaigns to verify its link." : "Song saved."
+        (playlistName?"Song saved and added to the top of “"+playlistName+"”.":"Song saved.")+
+        (queuedForNewsletter?" Queued for the next Sunday newsletter. Check Email Campaigns to verify its link.":"")
       );
 
     } catch (error) {
@@ -514,12 +566,16 @@ translationCollapsed: translationCollapsedInput.checked,
         error
       );
 
-      showStatus(
-        publicError(error,"PTG-901"),
-        true
-      );
+      if(error.playlistIssue==="missing"){
+        showStatus("That playlist no longer exists. Choose another playlist or uncheck the option. The song was not saved.",true);
+      }else if(error.playlistIssue==="full"){
+        showStatus("That playlist is full (1,000 songs). Choose another playlist or uncheck the option. The song was not saved.",true);
+      }else{
+        showStatus(publicError(error,"PTG-901"),true);
+      }
 
     } finally {
+      saving=false;
       saveButton.disabled = albumSelect.disabled;
     }
   });
