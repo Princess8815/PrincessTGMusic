@@ -22,6 +22,14 @@ const catalogue=[
 export const ARCANE_RUNES=Object.freeze(Object.fromEntries(catalogue.map(([id,level,xp,log,color,memberOnly],index)=>[id,Object.freeze({
  id,level,xp,log,color,memberOnly:!!memberOnly,name:id[0].toUpperCase()+id.slice(1),rune:"rune_"+id,locator:"rune_locator_"+id,staffCost:log?4+Math.floor(index*.8):0
 })])));
+// A locator is a reusable entry key. Exits (and the sorcerer's trial arches)
+// use similar art but never require an item.
+export function altarLocatorRequirement(portal,inventory){
+ const type=portal?.arcaneAltar;
+ if(!type||portal.arcaneExit||!Object.hasOwn(ARCANE_RUNES,type))return "";
+ const rune=ARCANE_RUNES[type];
+ return (inventory?.count?.(rune.locator)??0)>0?"":"Requires the "+rune.name+" Altar Locator";
+}
 export const LAW_RUNE=ARCANE_RUNES.law;
 const alternateAltars={golden_log:"cosmic"};
 export const runeForLog=id=>Object.values(ARCANE_RUNES).find(r=>r.log&&r.log===id)??ARCANE_RUNES[alternateAltars[id]]??ARCANE_RUNES.air;
@@ -40,7 +48,7 @@ export function registerArcaneItems(items){
  for(const r of Object.values(ARCANE_RUNES)){
   const member=r.memberOnly?{arcaneMembersOnly:true,memberOnly:true,tradeable:false}:{};
   items[r.rune]={name:r.name+" Rune",icon:r.id==="law"?"◇":"◆",category:"Material",status:"Available",source:r.name+" Altar",tradeable:false,description:r.id==="law"?"Shape Rune Essence at the Law Altar with Arcane Crafting level "+r.level+". Used in teleportation spells.":"A stackable rune used in Arcane Crafting.",maxStack:9999,stackLimit:9999,arcaneRune:r.id,...member};
-  items[r.locator]={name:r.name+" Altar Locator",icon:"🧭",category:"Tool",status:"Available",source:"Portable Crafting",description:"Use outdoors to point toward the "+r.name+" Altar.",maxStack:1,stackLimit:1,tradeable:false,arcaneLocator:r.id,...member};
+  items[r.locator]={name:r.name+" Altar Locator",icon:"🧭",category:"Tool",status:"Available",source:"Portable Crafting",description:"Carry it to enter the "+r.name+" Altar. Use it outdoors to point toward the entrance.",maxStack:1,stackLimit:1,tradeable:false,arcaneLocator:r.id,...member};
  }
  for(const [log,item] of logs){
   const r=runeForLog(log),name=logName(log,item);

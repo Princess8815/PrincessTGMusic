@@ -1,3 +1,4 @@
+import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {buildingFrame} from "./asset-rotation.js";
 import {minePortalAllowed} from "./custom-mines.js";
 import {doorBuilding,buildingDoorApproach} from "./building-access-3d.js";
@@ -30,8 +31,8 @@ export function portalNear(scene,player){
 export function portalMembershipAllowed(world,player,portal){
  return player.paidMembership===true||!(portal.paidRequired===true||world.interiors?.[portal.target]?.paidRequired===true);
 }
-export function moveThroughPortal(world,player,portal,{developer=false}={}){
-  if(!(developer&&player.devEditing===true)&&!portalMembershipAllowed(world,player,portal))return sceneFor(world,player.mapId);
+export function moveThroughPortal(world,player,portal,{developer=false,inventory}={}){
+  if(!(developer&&player.devEditing===true)&&(!portalMembershipAllowed(world,player,portal)||altarLocatorRequirement(portal,inventory)))return sceneFor(world,player.mapId);
   const destination=sceneFor(world,portal.target);
   const entering=destination!==world;
   const spawn=portal.arrival??(player.mapId==="rat-cellar"&&portal.target==="townhall"?{x:8,y:3}:entering?destination.spawn:world.returnPoints?.[player.mapId]??world.houseReturn);
