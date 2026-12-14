@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {installEssenceTrials,enterEssenceTrials,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,travelEssenceTrial,leaveEssenceTrials} from "../rpg/script/essence-trials.js";
+import {installEssenceTrials,enterEssenceTrials,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,travelEssenceTrial,leaveEssenceTrials,exitDefeatedEssence} from "../rpg/script/essence-trials.js";
 import {createEnemies} from "../rpg/script/combat.js";
 import {createPlayer, movePlayer} from "../rpg/script/player.js";
 import {canOccupy} from "../rpg/script/world.js";
 import {dungeonSavePosition} from "../rpg/script/dungeon-exit.js";
 import {stripWorldSignboards} from "../rpg/script/map-signs.js";
-import {placeEssenceSorcerer} from "../rpg/script/essence-quest.js";
+import {placeEssenceSorcerer,resetEssenceQuestAfterDefeat,essenceQuestStage,RUNE_STAGE} from "../rpg/script/essence-quest.js";
+
+import {addEssenceMine,ESSENCE_MINE} from "../rpg/script/essence-mine.js";
 
 const arrival={x:31,y:24};
 function fixture(){
@@ -109,4 +111,27 @@ test("rune clues render as distinct stone relics without any signboard assets",a
   const types=[];drawEssenceRelic(type=>types.push(type),{relicForm},0,0,0);return types.join(",");
  });
  assert.equal(new Set(profiles).size,3);
+});
+
+test("defeat exits from the hub, any wing, or the first mine run and resets the three guardians and seals",()=>{
+ for(const source of ["essence-trial-hub",0,1,2,ESSENCE_MINE]){
+  const {game:g,scenes}=fixture();
+  addEssenceMine(g.world,arrival);
+  g.player.mapId=typeof source==="number"?scenes[source].id:source;
+  g.featureState={essenceQuest:{version:3,stage:source===ESSENCE_MINE?RUNE_STAGE.REPORT:RUNE_STAGE.READY}};
+  g.dungeonLoot=[{id:"rune_essence",quantity:3}];g.dungeonRunRewards=[{id:"rod",quantity:1}];
+  g.essenceTrialRun.states.forEach(s=>s.solved=true);
+  g.essenceRun={scene:g.scene};g.dungeonRun={id:source};
+  for(const s of scenes){s.enemies[0].hp=0;s.trialColorMix={r:1};s.objects.push({id:"loose-loot",monsterLoot:true});}
+  assert.equal(exitDefeatedEssence(g,createEnemies),true);
+  resetEssenceQuestAfterDefeat(g);
+  assert.equal(g.scene,g.world);
+  assert.deepEqual([g.player.x,g.player.y],[(arrival.x+.5)*48,(arrival.y+.5)*48]);
+  assert.deepEqual(g.dungeonLoot,[]);assert.deepEqual(g.dungeonRunRewards,[]);
+  assert.equal(g.essenceRun,null);assert.equal(g.essenceTrialRun,null);assert.equal(g.dungeonRun,null);
+  assert.equal(essenceQuestStage(g),RUNE_STAGE.READY);
+  for(const s of scenes){assert.equal(s.enemies[0].hp,s.enemies[0].maxHp);assert.ok(!s.objects.some(o=>o.monsterLoot));assert.equal(s.trialColorMix,undefined);}
+  assert.ok(enterEssenceTrials(g,createEnemies));
+  assert.ok(g.essenceTrialRun.states.every(s=>!s.solved));
+ }
 });

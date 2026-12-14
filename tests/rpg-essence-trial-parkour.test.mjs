@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {installTrialLayout,TRIAL_HUB,checkTrialHubLanding,hubSupported} from "../rpg/script/essence-trial-world.js";
 import {createPlayer,movePlayer} from "../rpg/script/player.js";
-import {requestJump} from "../rpg/script/player-motion.js";
+import {requestJump,ESSENCE_FALL_DEPTH,essenceFallDepth} from "../rpg/script/player-motion.js";
 import {walkHeight} from "../rpg/script/landscape-3d.js";
 
 const trails=[
@@ -46,11 +46,43 @@ test("all four platform routes are traversable in both directions using level-on
   assert.equal(g.player.stats.stamina,g.player.stats.maxStamina);
  }
 });
-test("walking off a ledge returns to the last stable stone, never through a portal",()=>{
+function fall(g,hp){
+ const p=g.player,t=g.scene.tileSize;
+ p.stats.health=hp;p.y=13.55*t;
+ let peak=0,after=0;
+ for(let i=1;i<=90;i++){
+  movePlayer(p,g.scene,new Set(),1/60);
+  const depth=essenceFallDepth(g.scene,p);peak=Math.max(peak,depth);
+  if(checkTrialHubLanding(g)){after=i;break;}
+  assert.equal(p.stats.health,hp,"crossing an edge doesn't deal instant damage");
+ }
+ assert.ok(after>30,"the player visibly falls first");assert.ok(peak>=ESSENCE_FALL_DEPTH);
+}
+test("walking off a ledge drops below the platform before a survivable fall returns you to a checkpoint",()=>{
  const g=setup();walk(g,[17.5,14.22]);
  const p=g.player,t=g.scene.tileSize,hp=p.stats.health;
- p.y=13.55*t;
- assert.equal(checkTrialHubLanding(g),true);
+ fall(g,hp);
  assert.equal(p.y,14.22*t);
  assert.equal(p.stats.health,hp-2);
+ assert.equal(essenceFallDepth(g.scene,p),0);
+});
+test("a fall at 1 HP defeats you rather than pinning health to 1",()=>{
+ const g=setup();walk(g,[17.5,14.22]);let defeats=0;
+ g.defeated=()=>{defeats++;g.dying=true;};
+ fall(g,1);
+ assert.equal(defeats,1);assert.equal(g.player.stats.health,0);
+ assert.equal(checkTrialHubLanding(g),false);
+});
+test("a running jump carries sprint speed across the long gate gap",()=>{
+ const g=setup(),p=g.player,w=g.scene,t=w.tileSize;
+ p.x=16.5*t;p.y=27.5*t;
+ movePlayer(p,w,new Set(["s","sprint"]),.02);
+ assert.ok(p.sprinting);
+ assert.ok(requestJump(p,w,walkHeight(w,p.x/t,p.y/t)));
+ for(let i=0;i<65&&p.jumpActive;i++){
+  movePlayer(p,w,new Set(["s"]),1/60);
+  assert.equal(checkTrialHubLanding(g),false);
+ }
+ assert.equal(p.jumpActive,false);
+ assert.ok(p.y/t>31,"a running leap reaches well past the lip");
 });

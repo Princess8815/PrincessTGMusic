@@ -39,10 +39,10 @@ export function essenceQuestStage(g){
  if(g.player?.completedQuests?.includes(ESSENCE_QUEST))return S.DONE;
  return [S.NEW,S.TABLET,S.TABLET,S.READY,S.REPORT,S.LOCATOR,S.RUNE,S.DONE][n]??S.NEW;
 }
-function setStage(g,stage,extra={}){
+function setStage(g,stage,extra={},persist=true){
  const prior=g.featureState?.essenceQuest??{};
  (g.featureState??={}).essenceQuest={version:3,stage,...(prior.airCrafted?{airCrafted:true}:{}),...(prior.spindleXp?{spindleXp:true}:{}),...(prior.focusLootPending===true?{focusLootPending:true}:{}),...(prior.brokenSpindleFound===true?{brokenSpindleFound:true}:{}),...extra};
- syncRuneFocus(g);g.renderQuest?.();void g.saves?.save?.();
+ syncRuneFocus(g);g.renderQuest?.();if(persist)void g.saves?.save?.();
 }
 export function syncRuneFocus(g){
  const focus=g.world?.objects?.find(o=>o.id===FOCUS),awake=essenceQuestStage(g)>=S.SCROLL;
@@ -101,6 +101,13 @@ export function essenceJournal(g){
 export function awakenEssenceRock(g){
  if(essenceQuestStage(g)!==S.READY||!enterEssenceMine(g))return false;
  g.essenceTrialRun=null;setStage(g,S.REPORT);return true;
+}
+export function resetEssenceQuestAfterDefeat(g){
+ // A defeat during the first essence haul resets all three trials. After
+ // Vey has handed over the locator, don't strip progress already banked.
+ if(essenceQuestStage(g)!==S.REPORT)return false;
+ setStage(g,S.READY,{},false);
+ return true;
 }
 export function markAirRunesCrafted(g){
  const stage=essenceQuestStage(g);

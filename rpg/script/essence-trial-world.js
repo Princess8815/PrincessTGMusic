@@ -10,13 +10,26 @@ const guardians=[{name:'Iron Rune Guardian',color:'#efaa6e',trialModel:0,special
 export const HUB_PLATFORMS=[[14,14,20,20],[16,11,18,12],[14,8,16,9],[15,4,19,6],[16,1,18,2],[11,16,12,18],[7,18,9,20],[4,15,5,18],[1,15,2,19],[22,16,23,18],[25,18,27,20],[29,16,30,18],[32,15,33,19],[16,22,18,23],[14,25,16,27],[16,30,18,33],[11,10,12,11],[24,11,25,12],[21,25,22,26]];
 export const HUB_WING_ANCHORS=[[17,2],[2,17],[32,17]];
 export function hubSupported(x,z){return HUB_PLATFORMS.some(([l,t,r,b])=>x>=l&&x<=r+1&&z>=t&&z<=b+1);}
-export function checkTrialHubLanding(g){const s=g.scene,p=g.player;if(!s?.essenceTrialHub||p.jumpActive||p.testFlight||p.devFlying||g.dying)return false;const x=p.x/s.tileSize,z=p.y/s.tileSize;if(hubSupported(x,z)){if(hubSupported(x-.19,z)&&hubSupported(x+.19,z)&&hubSupported(x,z-.19)&&hubSupported(x,z+.19))p.trialSafe={x:p.x,y:p.y};return false;}p.x=p.trialSafe?.x??17.5*s.tileSize;p.y=p.trialSafe?.y??17.5*s.tileSize;p.stats.health=Math.max(1,p.stats.health-2);resetJump(p);p.moving=false;p.sprinting=false;g.clearKeys();g.notify('The current sweeps you back to solid stone.');g.audio.playEffect('hurt');return true;}
+export function checkTrialHubLanding(g){
+ const s=g.scene,p=g.player;
+ if(!s?.essenceTrialHub||p.testFlight||p.devFlying||g.dying)return false;
+ const x=p.x/s.tileSize,z=p.y/s.tileSize;
+ if(!p.parkourFallDone){
+  if(!p.jumpActive&&hubSupported(x,z)&&hubSupported(x-.19,z)&&hubSupported(x+.19,z)&&hubSupported(x,z-.19)&&hubSupported(x,z+.19))p.trialSafe={x:p.x,y:p.y};
+  return false;
+ }
+ p.stats.health=Math.max(0,p.stats.health-2);
+ if(p.stats.health===0){g.defeated();return true;}
+ p.x=p.trialSafe?.x??17.5*s.tileSize;p.y=p.trialSafe?.y??17.5*s.tileSize;
+ resetJump(p);p.motionScene=null;p.moving=false;p.sprinting=false;
+ g.clearKeys();g.notify('The current sweeps you back to solid stone.');g.audio.playEffect('hurt');return true;
+}
 export function installTrialLayout(world,arrival,propsForWing=()=>[],tileForWing=(_i,_x,_z,t)=>t){
  world.interiors??={};world.returnPoints??={};world.monsters??={};
  guardians.forEach((v,i)=>world.monsters[TRIAL_GUARDIANS[i]]={...base,...v});
  const create=(id,name,w,h,spawn,tiles,props,enemies)=>{const s=roomScene(world,{id,name,width:w,height:h,spawn,exit:spawn,tiles,props,enemies},id,'outside',arrival,true);s.devRoom=false;s.essenceTrial=true;s.enemies=[];world.interiors[id]=s;world.returnPoints[id]={...arrival};return s;};
  const hub=create(TRIAL_HUB,'The Loom of Winds',35,35,{x:17,y:17},Array.from({length:35},()=>'.'.repeat(35)),[],[]);
- hub.essenceTrialHub=true;hub.essenceTrialIndex=-1;
+ hub.essenceTrialHub=true;hub.parkourSupports=hubSupported;hub.essenceTrialIndex=-1;
  hub.portals=[...HUB_WING_ANCHORS.map(([x,y],i)=>portal(x,y,trialWingId(i),{essenceTrialWing:i,label:'Enter '+TRIAL_NAMES[i],arcaneRotation:[2,1,3][i]})),portal(17,32,'essence-mine',{essenceTrialGate:true,label:'Enter the Rune Essence Dungeon',arcaneRotation:0}),portal(17,19,'outside',{arrival:{...arrival},essenceTrialExit:true,label:'Return to Vey',arcaneRotation:2})];
  return TRIAL_NAMES.map((name,i)=>{const tiles=Array.from({length:24},(_,z)=>Array.from({length:24},(_,x)=>tileForWing(i,x,z,x===0||z===0||x===23||z===23?['k','a','c'][i]:'.')).join(''));
  const s=create(trialWingId(i),name,24,24,{x:12,y:19},tiles,propsForWing(i),[{monster:TRIAL_GUARDIANS[i],x:12,y:15}]);s.essenceTrialIndex=i;
