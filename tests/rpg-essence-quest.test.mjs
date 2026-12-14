@@ -21,6 +21,40 @@ function fixture(){
  return g;
 }
 const S=RUNE_STAGE;
+const veyOpening="Hey, Vey. I found this in the ruins. It looks magical. Can you tell me about it?";
+test("older saves headed to Vey see the revised player-first conversation without a reset",()=>{
+ for(const save of [{version:2,stage:S.TABLET},{stage:2},{version:3,stage:S.TABLET,brokenSpindleFound:true}]){
+  const g=fixture();
+  g.featureState.essenceQuest=JSON.parse(JSON.stringify(save));
+  assert.equal(g.inventory.count(BROKEN_SPINDLE),0);
+  assert.equal(essenceJournal(g).target,SORCERER);
+  const visit=essenceQuestAction(g,SORCERER);
+  assert.deepEqual(visit.turns.map(t=>t[0]),["player","action","vey"]);
+  assert.equal(visit.turns[0][1],veyOpening);
+  assert.equal(essenceQuestStage(g),S.TABLET,"viewing or backing out does not advance the quest");
+  visit.onContinue();
+  assert.equal(essenceQuestStage(g),S.LIBRARY);
+  assert.match(essenceQuestAction(g,SORCERER).body,/Did you check the library/);
+ }
+});
+test("a new save takes the broken focus piece before Vey can know about it",()=>{
+ const g=fixture(),talk=()=>essenceQuestAction(g,SORCERER);
+ assert.doesNotMatch(talk().body,/ruins/i);
+ essenceQuestAction(g,TABLET).choices[0].action();
+ const examine=essenceQuestAction(g,FOCUS);
+ examine.choices[1].action();
+ assert.equal(talk().silent,true);
+ assert.equal(essenceJournal(g).target,FOCUS);
+ assert.match(essenceJournal(g).objective,/take the broken piece/);
+ examine.choices[0].action();
+ const loaded=fixture();
+ loaded.featureState=JSON.parse(JSON.stringify(g.featureState));
+ assert.equal(loaded.featureState.essenceQuest.brokenSpindleFound,true);
+ assert.equal(essenceJournal(loaded).target,SORCERER);
+ assert.equal(essenceQuestAction(loaded,SORCERER).turns[0][1],veyOpening);
+ g.featureState.essenceQuest={version:3,stage:S.TABLET}; // pre-fix backpack saves still work
+ assert.equal(talk().turns[0][1],veyOpening);
+});
 test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",()=>{
  const g=fixture(),air=ARCANE_RUNES.air;let teleports=0;
  const npc=()=>essenceQuestAction(g,SORCERER,{startTrials(){teleports++;g.player.mapId="trial";}});
