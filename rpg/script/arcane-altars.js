@@ -28,15 +28,21 @@ const altarName = type => capital(type) + " Altar";
 const portalFor = (world, type) => world.portals?.find(p => p.arcaneAltar === type && !p.arcaneExit);
 
 const PARK_ID="starlight-boardwalk";
+export const BOARDWALK_AIR_ALTAR=Object.freeze({x:16,y:-36});
+export const BOARDWALK_AIR_RETURN=Object.freeze({x:16,y:-37});
+const LEGACY_STARTER_AIR=Object.freeze({x:34,y:22});
+const atTile=(x,y,point)=>x===point.x&&y===point.y;
+const outdoorAltarArrival=portal=>portal.arcaneAltar==="air"&&atTile(portal.x,portal.y,BOARDWALK_AIR_ALTAR)?{...BOARDWALK_AIR_RETURN}:{x:portal.x,y:portal.y};
 const parkLawPortal=world=>portalFor(world.interiors?.[PARK_ID]??{},"law");
 
 // Keep a reachable starter altar when the shared editor has not placed one.
-export function installStarterAirAltar(world,x=34,y=22){
+export function installStarterAirAltar(world,x=BOARDWALK_AIR_ALTAR.x,y=BOARDWALK_AIR_ALTAR.y){
  if(portalFor(world,"air"))return false;
  const target=idFor("air"),portal={assetId:target,x,y,target,arcaneAltar:"air",arcaneRotation:0,starterAir:true,label:"Enter Air Altar"};
  world.portals.push(portal);
- world.interiors[target]=makeArcaneAltarScene(world,"air",portal);
- world.returnPoints[target]={x,y};
+ const arrival=outdoorAltarArrival(portal);
+ world.interiors[target]=makeArcaneAltarScene(world,"air",portal,world.id,arrival);
+ world.returnPoints[target]=arrival;
  world.assetRevision=(world.assetRevision??0)+1;
  return true;
 }
@@ -104,21 +110,26 @@ export function makeArcaneAltarScene(world,type,portal,source=world.id,arrival={
 export function applyArcaneAltarEdit(world,e,check) {
  if(e.mapId&&e.mapId!=="outside"||world.id!=="outside"||!typeOk(e.id)||typeof e.uid!=="string"||!e.uid||e.uid.length>100)return false;
  const old=portalFor(world,e.id),id=idFor(e.id);
+ // Old installations on the former default tile should point to the Boardwalk
+ // clearing too. Preserve authored Air Altars at all other locations.
+ const legacyAir=e.id==="air"&&world.alwaysStarterAir&&atTile(e.x,e.y,LEGACY_STARTER_AIR);
+ const {x,y}=legacyAir?BOARDWALK_AIR_ALTAR:e;
  if(e.action==="remove"){
   if(!old||old.starterAir||old.assetId!==e.source)return false;
  }else if(e.action==="move"||e.action==="place"){
   if(e.action==="move"?(!old||old.assetId!==e.source):!!old&&!old.starterAir)return false;
-  if(arcaneAltarPlacementCheck(world,e,e.x,e.y,check))return false;
+  if(arcaneAltarPlacementCheck(world,e,x,y,check))return false;
  }else return false;
  world.interiors??={};world.returnPoints??={};
  if(old)world.portals=world.portals.filter(p=>p!==old);
  if(e.action==="remove"){delete world.interiors[id];delete world.returnPoints[id];if(e.id==="air"&&world.alwaysStarterAir)installStarterAirAltar(world);}
  else {
-  const portal={assetId:old?.assetId??id,x:e.x,y:e.y,target:id,arcaneAltar:e.id,arcaneRotation:((e.rotation??0)%4+4)%4,
-   label:"Enter "+altarName(e.id),paidRequired:memberAltars.has(e.id)||!!world.areaAt?.(e.x,e.y)?.memberOnly};
+  const portal={assetId:old?.assetId??id,x,y,target:id,arcaneAltar:e.id,arcaneRotation:((e.rotation??0)%4+4)%4,
+   label:"Enter "+altarName(e.id),paidRequired:memberAltars.has(e.id)||!!world.areaAt?.(x,y)?.memberOnly};
   world.portals.push(portal);
-  world.interiors[id]=makeArcaneAltarScene(world,e.id,portal);
-  world.returnPoints[id]={x:e.x,y:e.y};
+  const arrival=outdoorAltarArrival(portal);
+  world.interiors[id]=makeArcaneAltarScene(world,e.id,portal,world.id,arrival);
+  world.returnPoints[id]=arrival;
  }
  world.assetRevision=(world.assetRevision??0)+1;
  return true;

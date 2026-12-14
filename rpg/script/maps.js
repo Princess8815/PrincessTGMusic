@@ -17,7 +17,7 @@ import {areaAtGlobal,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {regionInfo,areaInfo,areaCoordinateLabel,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
 import {regionAtTile} from "./geography.js";
-import {questMarkers,minimapQuestMarkers,drawQuestIcon} from './quest-log.js';
+import {questLocations,questMarkers,minimapQuestMarkers,drawQuestIcon} from './quest-log.js';
 export function drawMoleMarker(ctx,x,y,r=6){ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.fillStyle="#ca91f7";ctx.strokeStyle="#352447";ctx.lineWidth=1.5;ctx.fill();ctx.stroke();ctx.restore();}
 function sharedMapColor(w,x,y){const d=w.sharedLandscape?.get(x+","+y);if(d)return family(d.id)?opening(d.id)&&d.memberOnly?"#dbb54d":family(d.id)==="wall"?"#7d8180":"#866447":"#7b9b50";const path=w.assetPaths?.get(x+","+y),preset=path&&PATH_PRESETS.find(p=>p.id===path.id);return preset?"#"+preset.color.toString(16).padStart(6,"0"):null;}
 const COLORS={"♠":"#c2b08a","♣":"#d68a48","♥":"#c55d49","♦":"#d9a041","?":"#d6a644","^":"#777f87","|":"#987f6b","!":"#d6a644","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#536e3d",H:"#ad7977",R:"#89958d",F:"#c68f83",L:"#68985c",S:"#9a805b","#":"#785c4b",".":"#d6b68d",b:"#d483a2",J:"#777f87",D:"#e8d6a0"};
@@ -38,19 +38,31 @@ export class MapHUD{
   this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.selectAtlas(e);};this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
   this.area.addEventListener("click",()=>this.setMode("area"));this.world.addEventListener("click",()=>this.setMode("world"));
   document.getElementById("close-map").addEventListener("click",()=>this.dialog.close());
-  this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});
+  this.dialog.addEventListener("close",()=>{this.questFocus=null;game.clearKeys();if(game.active&&!document.querySelector("dialog[open]"))game.canvas.focus();});
   window.addEventListener("resize",()=>{if(this.dialog.open)this.draw();});
  }
  toggle(){
   if(!this.game.active||!this.game.world||document.querySelector("dialog[open]:not(#map-dialog)"))return;
-  this.game.clearKeys();if(this.dialog.open)this.dialog.close();else{this.mode="area";this.dialog.showModal();this.draw();}
+  this.game.clearKeys();if(this.dialog.open)this.dialog.close();else{this.mode="area";this.questFocus=null;this.dialog.showModal();this.draw();}
  }
  close(){if(this.dialog.open)this.dialog.close();}
- setMode(mode){this.mode=mode;this.selected=null;this.draw();}
+ openQuestObjective(id){
+  const g=this.game;
+  if(!g.active||!g.world||this.dialog.open||document.querySelector("dialog[open]"))return false;
+  const target=questLocations(g,g.world).find(q=>q.id===id);
+  if(!target)return false;
+  g.clearKeys();this.questFocus=target;this.mode="area";this.selected=null;this.dialog.showModal();this.draw();
+  return true;
+ }
+ currentBounds(){
+  const g=this.game,q=this.questFocus;
+  return q&&this.mode==="area"?{world:g.world,x:Math.floor(q.x)-17,y:Math.floor(q.y)-17,width:35,height:35}:mapBounds(g.world,g.scene,g.player,this.mode);
+ }
+ setMode(mode){this.mode=mode;this.selected=null;this.questFocus=null;this.draw();}
  position(){const g=this.game;return g.player.mapId==="outside"?areaAtGlobal(g.player.x/g.world.tileSize,g.player.y/g.world.tileSize)??legacyArea(g.world,g.player):legacyArea(g.world,g.player);}
  selectAtlas(e){
   if(this.mode==="area"){
-   const g=this.game,b=mapBounds(g.world,g.scene,g.player,"area"),r=this.canvas.getBoundingClientRect();
+   const g=this.game,b=this.currentBounds(),r=this.canvas.getBoundingClientRect();
    const x=Math.floor((e.clientX-r.left)/r.width*b.width),z=Math.floor((e.clientY-r.top)/r.height*b.height);
    if(x<0||z<0||x>=b.width||z>=b.height)return;
    this.landButton.hidden=true;const a=g.scene===g.world?areaAtGlobal(b.x+x+.5,b.y+z+.5):null;if(a&&selectLand(this,a.x,a.y))return;
@@ -91,7 +103,7 @@ export class MapHUD{
   const moved=Math.abs(px-(this.miniX??Infinity))+Math.abs(py-(this.miniY??Infinity))>.035;
   const facingChanged=this.miniFacing!==p.facing;this.miniFacing=p.facing;
   const turned=Math.abs(Math.atan2(Math.sin(yaw-(this.miniYaw??0)),Math.cos(yaw-(this.miniYaw??0))))>.025;
-  const questStamp=JSON.stringify([g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
+  const questStamp=JSON.stringify([g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true,g.featureState?.essenceQuest?.stage,g.featureState?.themePark?.stage,g.inventory?.count("rune_locator_air"),g.inventory?.count("rune_essence"),g.inventory?.count("rune_air")]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
   if(this.miniScene===w&&!questChanged&&now-(this.lastMini??-1000)<83)return;
   if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
   if(this.mode==="world"&&this.canvas.offsetParent&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
@@ -130,7 +142,7 @@ export class MapHUD{
   this.detail.controls.hidden=this.mode!=="world";this.canvas.classList.toggle("detailed-atlas",this.mode==="world");this.canvas.tabIndex=this.mode==="world"?0:-1;
   if(this.mode==="world"){this.detail.draw();return;}
   if(this.mode!=="area"){this.drawAtlas();return;}
-  const g=this.game,b=mapBounds(g.world,g.scene,g.player,this.mode),w=b.world,overview=this.mode==="world";
+  const g=this.game,b=this.currentBounds(),w=b.world,overview=this.mode==="world";
   const ctx=this.canvas.getContext("2d"),size=overview?Math.min(7,Math.max(3,Math.floor(400/b.height))):Math.min(24,Math.max(6,Math.floor(660/Math.max(b.width,b.height))));
   const width=b.width*size,height=b.height*size;
   this.canvas.width=width;this.canvas.height=height;
@@ -176,6 +188,7 @@ export class MapHUD{
   for(const q of markers)drawQuestIcon(ctx,{...q,x:q.x*size,y:q.y*size},Math.max(8,Math.min(13,size*.43)));
   drawHomeMapKey(ctx,homeVector(g),width);
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, player position"+(markers.length?", quests: "+markers.map(q=>q.name+" ("+q.status+")").join(", "):""));
+  if(this.questFocus)this.title.textContent=this.questFocus.label+" · Quest objective";
   this.legend.textContent=overview?"All outdoor regions • pale lines mark borders • pink dot: "+(pos?"current building entrance":"you"):"Current area • pink arrow: your facing direction · gold arrow: home · green: trees · blue: water · tan: path · gold dots: NPCs";
   this.legend.textContent+=" · "+tileCoordinateLabel(tileCoordinates(Math.floor(g.player.x/w.tileSize),Math.floor(g.player.y/w.tileSize),g.scene===g.world?"outside":g.scene.id))+" · Click any tile for its building coordinates";
   if((w.portals??[]).some(p=>p.target==="hedge-maze"&&p.x>=b.x&&p.x<b.x+b.width&&p.y>=b.y&&p.y<b.y+b.height))this.legend.textContent+=" · Purple diamond: Mole’s Hedge Maze";

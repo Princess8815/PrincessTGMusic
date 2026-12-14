@@ -97,7 +97,6 @@ test("bundled world gates entrance through the sorcerer and puts the safe exit o
    }),o.id+" must be interactable from accessible ground");
   }
   const air=world.portals.find(p=>p.arcaneAltar==="air");assert.ok(air);
-  assert.ok(canOccupy(world,(air.x+.5)*t,(air.y+.5)*t,11));
   assert.ok(assetCatalogue(world).find(row=>row.name==="Rocks & ores").items.some(o=>o.id===ESSENCE_ORE));
  }finally{globalThis.fetch=backup;console.warn=warn;}
 });
