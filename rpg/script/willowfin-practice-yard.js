@@ -1,4 +1,12 @@
-export const PRACTICE_YARD={id:"willowfin-practice-yard",name:"Willowfin Practice Yard",startX:28,endX:44,startY:14,endY:22};
+// Translate the handcrafted layout as a unit so weapon distances and collision
+// stay unchanged. This clearing lies north of the authored Willowfin fields.
+export const PRACTICE_ORIGIN=Object.freeze({x:27,z:-15});
+const dx=PRACTICE_ORIGIN.x-28,dz=PRACTICE_ORIGIN.z-8;
+const atX=x=>x+dx,atZ=z=>z+dz;
+const bounds=(startX,endX,startY,endY)=>({startX:atX(startX),endX:atX(endX),startY:atZ(startY),endY:atZ(endY)});
+export const PRACTICE_ENTRANCE=Object.freeze({x:atX(34.5),z:atZ(21.5)});
+export const PRACTICE_TRAIL=Object.freeze([[33.5,23.5],[33.5,16.5],[34.5,12.5],[33.5,8.5],[33.5,2.5],[33.5,-1.5]]);
+export const PRACTICE_YARD={id:"willowfin-practice-yard",name:"Willowfin Practice Yard",...bounds(28,44,14,22)};
 export const PRACTICE_BOARD={height:1.04,radius:.54,face:.105};
 export const PRACTICE_RINGS=[
  {edge:.20,label:"Bullseye",color:0xf4c550},
@@ -7,34 +15,45 @@ export const PRACTICE_RINGS=[
  {edge:.80,label:"Black ring",color:0x292d31},
  {edge:1,label:"White ring",color:0xeadcbb}
 ];
-export const FIRING_LINE=20.5+PRACTICE_BOARD.face;
-const rangeNorth={...PRACTICE_YARD,startX:33,endX:39,startY:8,endY:14};
+export const FIRING_LINE=atZ(20.5)+PRACTICE_BOARD.face;
+const rangeNorth={...PRACTICE_YARD,...bounds(33,39,8,14)};
 const grounds=[PRACTICE_YARD,rangeNorth];
-const lanes={
+const layoutLanes={
  melee:[[29.2,17],[30.8,17],[32.4,17]],
  ranged:[[34,16],[35.6,13],[37.2,10]],
  magic:[[39.1,16],[40.7,16],[42.3,16]]
 };
+const lanes=Object.fromEntries(Object.entries(layoutLanes).map(([style,targets])=>[style,targets.map(([x,z])=>[atX(x),atZ(z)])]));
 const backstops=lanes.ranged.map(([x,z])=>({x:x+.5,z:z-.36,w:1.37,d:.54}));
 const fenceLines=[
  [33.24,8.43,33.24,19.7],[38.76,8.43,38.76,19.7],[33.24,8.43,38.76,8.43],
  [28.40,14.5,33.04,14.5],[28.40,14.5,28.40,19.42],[28.40,19.42,29.46,19.42],
  [39.06,14.5,43.36,14.5],[43.36,14.5,43.36,19.28],[43.18,19.28,43.36,19.28]
-];
-const shelterPosts=[[33.47,20.10],[38.55,20.10],[33.47,21.74],[38.55,21.74]];
+].map(([a,b,c,d])=>[atX(a),atZ(b),atX(c),atZ(d)]);
+const shelterPosts=[[33.47,20.10],[38.55,20.10],[33.47,21.74],[38.55,21.74]].map(([x,z])=>[atX(x),atZ(z)]);
 const obstacleBoxes=[...backstops,...fenceLines.map(([a,b,c,d])=>({x:(a+c)/2,z:(b+d)/2,w:Math.abs(c-a)+.13,d:Math.abs(d-b)+.13})),...shelterPosts.map(([x,z])=>({x,z,w:.17,d:.17}))];
 
+function trailWear(x,z){
+ if(x<32||x>36||z<-2||z>24.3)return 0;
+ let nearest=Infinity;
+ for(let i=1;i<PRACTICE_TRAIL.length;i++){
+  const [a,b]=PRACTICE_TRAIL[i-1],[c,d]=PRACTICE_TRAIL[i],ux=c-a,uz=d-b;
+  const t=Math.max(0,Math.min(1,((x-a)*ux+(z-b)*uz)/(ux*ux+uz*uz)));
+  nearest=Math.min(nearest,Math.hypot(x-a-ux*t,z-b-uz*t));
+ }
+ return Math.max(0,Math.min(.74,(1-nearest)*1.33));
+}
 export function installPracticeYard(w){
  w.practiceYard=PRACTICE_YARD;
  w.regions.unshift(...grounds.map(area=>({...area})));
  w.combatTerrain??=new Map();
- for(const area of grounds)for(let z=area.startY;z<area.endY;z++)for(let x=area.startX;x<area.endX;x++){
-  const k=x+","+z;
-  w.combatTerrain.set(k,"G");
-  // Keep resource snapshots in agreement so no trees grow in the lanes.
+ const clear=(x,z)=>{
+  const k=x+","+z;w.combatTerrain.set(k,"G");
   for(const resources of [w.trees,w.rocks,w.resourceOriginal?.trees,w.resourceOriginal?.rocks])resources?.delete(k);
   const row=w.tiles[z];if(row?.[x]&&row[x]!=="G")w.tiles[z]=row.slice(0,x)+"G"+row.slice(x+1);
- }
+ };
+ for(const area of grounds)for(let z=area.startY;z<area.endY;z++)for(let x=area.startX;x<area.endX;x++)clear(x,z);
+ for(let z=-2;z<23;z++)for(let x=32;x<36;x++)if(trailWear(x+.5,z+.5)>.05)clear(x,z);
  const move=w.enemySpawns.filter(s=>s.dummy&&/^town-dummy-/.test(s.id));
  move.forEach((s,i)=>{const [x,y]=lanes.melee[i%lanes.melee.length];Object.assign(s,{x,y,trainingStyle:"melee"});});
  for(const style of ["ranged","magic"])for(const [i,[x,y]] of lanes[style].entries()){
@@ -44,7 +63,7 @@ export function installPracticeYard(w){
 }
 
 export function practiceBlocked(w,x,z,r=0,fromX=NaN,fromZ=NaN){
- if(!w.practiceYard||x<28-r||x>44+r||z<8-r||z>22+r)return false;
+ if(!w.practiceYard||x<atX(28)-r||x>atX(44)+r||z<atZ(8)-r||z>atZ(22)+r)return false;
  return obstacleBoxes.some(b=>{
   const depth=(a,c)=>Math.min(b.w/2+r-Math.abs(a-b.x),b.d/2+r-Math.abs(c-b.z));
   const overlap=depth(x,z);
@@ -74,11 +93,12 @@ export function practiceArrowImpact(enemy,t,ground,from,to){
 }
 
 export function practiceGroundWear(x,z){
- if(x<28||x>44||z<8||z>22)return 0;
+ const path=trailWear(x,z);x-=dx;z-=dz;
+ if(x<28||x>44||z<8||z>22)return path;
  const melee=1-Math.hypot((x-30.8)/2.5,(z-17.45)/3.1);
  const magic=1-Math.hypot((x-41.2)/2.46,(z-17.6)/3.25);
  const range=Math.max(0,Math.min(1,(x-33.35)*2,(38.7-x)*2,(z-8.75)*1.7,(21.2-z)*1.7));
- return Math.max(melee*.95,magic*.84,range*.88);
+ return Math.max(path,melee*.95,magic*.84,range*.88);
 }
 
 export function drawPracticeYard(add,height,near,mode="first"){
@@ -109,7 +129,7 @@ export function drawPracticeYard(add,height,near,mode="first"){
  }
  // Firing stripe and three separate bays under a simple weather shelter.
  for(let i=0;i<13;i++){
-  const x=33.55+i*.398,z=FIRING_LINE;
+  const x=atX(33.55+i*.398),z=FIRING_LINE;
   if(near(x,z))box(i%4===0?0x867f66:0xb2a382,x,height(x,z)+.012,z,.389,.034,.14);
  }
  for(const [i,[x]] of lanes.ranged.entries()){
@@ -121,15 +141,15 @@ export function drawPracticeYard(add,height,near,mode="first"){
   }
   for(let j=0;j<=i;j++)box(brass,cx+(j-i*.5)*.13,y+.037,z-.20,.068,.011,.068);
  }
- if(near(36.01,20.91)){
-  const h=height(36.01,20.91);
+ if(near(atX(36.01),atZ(20.91))){
+  const h=height(atX(36.01),atZ(20.91));
   for(const [x,z] of shelterPosts){const y=height(x,z);box(0x77796d,x,y+.085,z,.31,.17,.30);box(oak,x,(y+h+2.6)/2,z,.16,h+2.6-y,.16);}
-  for(const z of [20.10,21.74])box(oak,36.01,h+2.52,z,5.35,.20,.19);
-  for(const x of [33.53,34.76,36.01,37.26,38.50])box(wood,x,h+2.62,20.91,.14,.11,1.87);
+  for(const z of [20.10,21.74])box(oak,atX(36.01),h+2.52,atZ(z),5.35,.20,.19);
+  for(const x of [33.53,34.76,36.01,37.26,38.50])box(wood,atX(x),h+2.62,atZ(20.91),.14,.11,1.87);
   if(mode!=="top"){
-   box(slate,36.01,h+2.72,20.91,5.70,.13,2.12);
-   for(const z of [19.86,20.51,21.22,21.96])box(0x506068,36.01,h+2.79,z,5.73,.07,.09);
-   for(const x of [33.19,38.83])box(endgrain,x,h+2.67,20.91,.10,.14,2.15);
+   box(slate,atX(36.01),h+2.72,atZ(20.91),5.70,.13,2.12);
+   for(const z of [19.86,20.51,21.22,21.96])box(0x506068,atX(36.01),h+2.79,atZ(z),5.73,.07,.09);
+   for(const x of [33.19,38.83])box(endgrain,atX(x),h+2.67,atZ(20.91),.10,.14,2.15);
   }
  }
  // Stone-set magic practice pads, with open space between them and the gate.
