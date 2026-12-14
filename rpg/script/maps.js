@@ -1,3 +1,4 @@
+import {minimapTileBounds} from "./render-budget.js";
 import {regionAt} from "./world.js";
 import {airRiftAt} from "./air-ruin-floor.js";
 import {isMapSign} from "./map-signs.js";
@@ -105,20 +106,21 @@ export class MapHUD{
  }
  drawMinimap(now){
   const g=this.game,w=g.scene,p=g.player,c=this.mini.getContext("2d"),size=6,t=w.tileSize,center=72;
-  const yaw=g.renderer?.movementYaw??0,px=p.x/t,py=p.y/t,ix=Math.floor(px),iy=Math.floor(py);
+  const yaw=g.renderer?.movementYaw??0,px=p.x/t,py=p.y/t;
+  if(this.miniScene===w&&now-(this.lastMini??-1000)<83)return;
   // Redraw immediately when walking or turning the camera, otherwise at 5Hz.
   const moved=Math.abs(px-(this.miniX??Infinity))+Math.abs(py-(this.miniY??Infinity))>.035;
   const facingChanged=this.miniFacing!==p.facing;this.miniFacing=p.facing;
   const turned=Math.abs(Math.atan2(Math.sin(yaw-(this.miniYaw??0)),Math.cos(yaw-(this.miniYaw??0))))>.025;
   const questStamp=JSON.stringify([g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true,g.featureState?.essenceQuest?.stage,g.featureState?.themePark?.stage,g.inventory?.count("rune_locator_air"),g.inventory?.count("rune_essence"),g.inventory?.count("rune_air")]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
-  if(this.miniScene===w&&!questChanged&&now-(this.lastMini??-1000)<83)return;
   if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
   updateMinimapArea(this.miniArea,w,p);
   if(this.mode==="world"&&this.canvas.offsetParent&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
   this.lastMini=now;this.miniX=px;this.miniY=py;this.miniYaw=yaw;this.miniScene=w;
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
-  for(let y=iy-radius;y<=iy+radius;y++)for(let x=ix-radius;x<=ix+radius;x++){
+  const [x0,y0,x1,y1]=minimapTileBounds(px,py,yaw,center/size);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.airSanctuary&&airRiftAt(x+.5,y+.5)?"#3e6879":w.essenceMine?(essenceSupported(x+.5,y+.5)?"#63869a":"#1c2030"):null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
   }
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}

@@ -1,6 +1,17 @@
 // Render scheduling only: simulation, collisions, and game time are independent.
 export const CHUNK_SIZE=8,SCENERY_STEP=4;
 export function terrainWindow(x,z,r){const a=Math.floor((x-r)/CHUNK_SIZE),b=Math.floor((z-r)/CHUNK_SIZE),c=Math.floor((x+r)/CHUNK_SIZE),d=Math.floor((z+r)/CHUNK_SIZE);const chunks=[];for(let j=b;j<=d;j++)for(let i=a;i<=c;i++)chunks.push({key:i+","+j,x:i*CHUNK_SIZE,z:j*CHUNK_SIZE});return {key:[a,b,c,d].join(","),chunks,x0:a*CHUNK_SIZE,z0:b*CHUNK_SIZE,x1:(c+1)*CHUNK_SIZE-1,z1:(d+1)*CHUNK_SIZE-1};}
+// Long-distance moves may need a complete warm start. Ordinary boundary
+// crossings already have ground underfoot; fill only a short slice of the edge.
+export function terrainStreamBudget(pending,centralReady,{prewarming=false,mobile=false,flying=false}={}){
+ if(prewarming)return Math.min(3,pending);
+ if(!centralReady)return mobile&&!flying?Math.min(4,pending):pending;
+ return Math.min(mobile||flying?2:3,pending);
+}
+export function minimapTileBounds(x,y,yaw,halfTiles){
+ const reach=halfTiles*(Math.abs(Math.cos(yaw))+Math.abs(Math.sin(yaw)));
+ return [Math.floor(x-reach-.03),Math.floor(y-reach-.03),Math.floor(x+reach),Math.floor(y+reach)];
+}
 export function nearSceneryAnchor(x,z,step=SCENERY_STEP){return [Math.floor(x/step)*step+step/2,Math.floor(z/step)*step+step/2];}
 // The gate's collision tiles change, but its scenery and moving panel do not.
 const gateRenderCache=new WeakMap();
