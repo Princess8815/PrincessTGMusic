@@ -1,0 +1,23 @@
+name: Axolotl RPG Windows playtest
+on:
+  push:
+    branches: [feat/axolotl-rpg-pc]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build standalone game and portable package
+        shell: pwsh
+        run: ./desktop/package-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Axolotl-RPG-Windows-x64
+          path: out/Axolotl-RPG-Windows-x64.zip
+          if-no-files-found: error
