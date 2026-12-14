@@ -1,3 +1,4 @@
+import {AdaptiveScore} from "./adaptive-score.js?v=willowfin-title-1";
 import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
 import { VILLAGE_TEMPO, VILLAGE_BARS } from "./village-music.js";
@@ -24,7 +25,7 @@ export class RpgAudio {
     this.effectsBus = null;
     this.ambienceBus = null;
     this.ambienceVolume = .45;
-    this.soundscape = "village";
+    this.soundscape = "title";
     this.ambienceKind = "none";
     this.nextAmbient = 0;
     this.ambientLayers=new Map();this.locationTargets={};this.nextLocationScan=0;this.ambientNoise=null;this.loopBuffers=new Map();this.ambientRetry=new Map();
@@ -32,6 +33,7 @@ export class RpgAudio {
     this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();this.animalBuffers=new Map();this.animalLoads=new Map();
     this.musicVolume = .55;
     this.effectsVolume = .70;
+    this.titleScore = null;
     this.step = 0;
     this.nextStepTime = 0;
     this.timer = null;
@@ -69,6 +71,7 @@ export class RpgAudio {
         const master = this.context.createGain();
         master.gain.value = .65;
         this.musicBus.connect(master);
+        this.titleScore = new AdaptiveScore(this.context,this.musicBus);
         this.effectsBus.connect(master);
         this.ambienceBus.connect(master);
         master.connect(this.context.destination);
@@ -122,6 +125,11 @@ export class RpgAudio {
     if (this.hidden || this.context?.state !== "running") return;
     const now = this.context.currentTime;
     try{this.scheduleAmbience(now);this.scheduleAnimalIdle(now);}catch(error){if(now>(this.nextAudioWarning??0)){this.nextAudioWarning=now+10;console.warn("RPG ambience update",error);}}
+    if(this.soundscape==="title"){
+      this.titleScore?.update("title");
+      return; // Never schedule the legacy tune underneath the title theme.
+    }
+    this.titleScore?.fadeOut();
     // Recover gracefully after throttling rather than playing a burst of missed notes.
     if (this.nextStepTime < now) {
       const missed = Math.floor((now - this.nextStepTime) / STEP_SECONDS) + 1;
@@ -162,8 +170,8 @@ export class RpgAudio {
     const outside=scene?.id==="outside"||scene?.id==="expedition"||scene?.balconyView;
     const boss=hostile&&scene?.enemies?.some(e=>e.boss&&e.alert&&e.hp>0);
     const night=weather?.minutes!=null&&(weather.minutes%1440<360||weather.minutes%1440>=1200);
-    const music=!active?"village":boss?"boss":hostile?"combat":scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior";
-    if(this.soundscape!==music){this.soundscape=music;this.step=0;}
+    const music=!active?"title":boss?"boss":hostile?"combat":scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior";
+    if(this.soundscape!==music){if(this.soundscape==="title")this.nextStepTime=(this.context?.currentTime??0)+.045;this.soundscape=music;this.step=0;}
     this.ambienceKind=!active?"none":scene?.dungeon||scene?.customMineFloor?"cave":outside?(/rain|storm/i.test(weather?.condition??"")?"rain":night?"night":"day"):"interior";
     this.setListener(scene,player,active);
     this.environmentWeather=weather;
