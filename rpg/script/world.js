@@ -1,3 +1,5 @@
+import {registerArcaneItems} from "./arcane-crafting.js";
+import {addMountainBatCave} from "./mountain-bat-cave.js";
 import {registerBowlingFood,HALL,laneX} from "./bowling-hall.js";
 import {registerArcadePrizes} from "./village-arcade.js";
 import {registerRangeItems} from "./archery-range.js";
@@ -23,6 +25,7 @@ import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
 import {installDeepMine} from "./deep-mine.js";
+import {addEssenceMine} from "./essence-mine.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js";
@@ -145,7 +148,7 @@ export async function loadWorld({placements=true}={}) {
   world.objects.push({id:"fernwood-sign",type:"sign",x:12,y:farm.height-3,text:"Fernwood · Woodland paths and quiet pools."},{id:"moonmere-sign",type:"sign",x:eastX+12,y:southY+2,text:"Moonmere Lake · A peaceful lakeside retreat."},{id:"gilded-grove-gate",type:"sign",x:eastX+12,y:farm.height+1,text:"Gilded Grove · Paid members only."},{id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+12,y:12,name:"Gilded Grove Collectibles",paidRequired:true});
   world.farmPlots={};world.objects.push({id:"bramble-jobs",type:"npc",name:"Bramble",role:"Village job broker",x:west+12,y:farm.height+13,skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
   registerDeepConsumables(items);registerCropItems(items);registerFoodItems(items);registerFishingGear(items,shopStock);registerFurnitureItems(items,shopStock);registerTextileItems(items,shopStock);registerArcheryItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
-  registerArcadePrizes(items);registerBowlingFood(items);
+  registerArcadePrizes(items);registerBowlingFood(items);registerArcaneItems(items,shopStock);
   const [recipes,balancedItems,requiredItems]=await Promise.all([loadRecipes(items),loadItemStats(items),loadItemRequirements({...items})]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);for(const [id,item] of Object.entries(requiredItems))if(item.requirements&&world.items[id])world.items[id].requirements=item.requirements;registerRangeItems(world.items);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
 
@@ -178,6 +181,7 @@ export async function loadWorld({placements=true}={}) {
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   addMayorWorld(world,west,farm.height);
   addMiningDungeon(world,farm.height);
+  addEssenceMine(world,{x:west+7,y:farm.height+2});
   world.mineSites=[];world.customMines=new Map();
   world.portals=world.portals.filter(p=>p.target!=="mining-dungeon"&&!String(p.target).startsWith("ore-mine-"));
   world.objects=world.objects.filter(o=>o.id!=="abyssal-mine-entrance"&&!mines.objects.some(m=>m.id===o.id)&&o.type!=="mine-entrance");
@@ -185,6 +189,7 @@ export async function loadWorld({placements=true}={}) {
   addNorthernCity(world);
   relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
   addCombatGrounds(world);
+  addMountainBatCave(world);
   installWillowfinHeadwaters(world);
   clearGroveShopSite(world);
   installDeepMine(world);

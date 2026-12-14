@@ -1,3 +1,4 @@
+import {ARCANE_RUNES,altarUpgrades} from "./arcane-catalog.js";
 import {isBow} from "./archery.js";
 import {fishItemIcon} from "./fish-visuals.js";
 // Build guides from the same loaded catalogs used by gameplay, including admin overrides.
@@ -11,6 +12,7 @@ export const SKILL_DESCRIPTIONS={
  mining:"Mine rocks and ores with an equipped pickaxe. Higher levels unlock more rock types. Stronger pickaxes break rocks faster.",
  smithing:"Smelt ores into bars at the Smeltery and use the Blacksmith's anvil to make equipment and other metal items. Both activities train Smithing.",
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
+ arcane_crafting:"Fletch a plain staff or craft an altar locator. Mine rune essence and use it at the center of an altar. Spend runes there to attune matching staves.",
  fletching:"Carve unstrung bows, add bow strings, and assemble ten arrows from shafts, feathers and smith-made tips.",
  ranged:"Equip a bow and arrows. Hold interact to draw, then release. Full draw reaches the bow’s maximum range. Damage earns Ranged and Health XP.",
  fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, weather, season and time.",
@@ -49,7 +51,11 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  for(const [id,r] of Object.entries(w.recipes??{})){
   if(!r||!items[id]||(r.skill==="smelting"?"smithing":r.skill)!==skill)continue;
   const station=r.skill==="smelting"?"Smeltery":r.skill==="smithing"?"Blacksmith's anvil":"Craft menu";
-  add("recipe:"+id,name(id),r.level,r.skill==="smelting"?"Smelting recipes":"Recipes",r,station+" · Makes "+r.quantity+" · "+r.xp+" base XP · Materials: "+list(r.ingredients).map(i=>name(i.id)+" ×"+i.quantity).join(", ")+(list(r.requires).length?" · Tools: "+r.requires.map(name).join(", "):""),[],{icon:items[id].icon,iconAsset:items[id].iconAsset});
+  add("recipe:"+id,name(id),r.level,r.skill==="smelting"?"Smelting recipes":"Recipes",{...r,memberOnly:items[id].memberOnly},station+" · Makes "+r.quantity+" · "+r.xp+" base XP · Materials: "+list(r.ingredients).map(i=>name(i.id)+" ×"+i.quantity).join(", ")+(list(r.requires).length?" · Tools: "+r.requires.map(name).join(", "):""),[],{icon:items[id].icon,iconAsset:items[id].iconAsset});
+ }
+ if(skill==="arcane_crafting")for(const r of Object.values(ARCANE_RUNES)){
+  add("rune:"+r.id,name(r.rune),r.level,"Rune altars",r,"At the "+r.name+" Altar · 1 Rune Essence makes 1 rune · "+r.xp+" base XP");
+  for(const staff of altarUpgrades(items,r.id))add("attune:"+staff.id,name(staff.id),staff.level,"Staff attunement",r,"At the "+r.name+" Altar · "+name(staff.base)+" + "+staff.cost+" "+name(r.rune)+"s · "+staff.xp+" base XP");
  }
  if(skill==="fishing")add("activity:fishing","Unlock fishing",1,"Activities",{},"Speak to Old Fin in Willowfin Village.",fisher,{icon:"🎣"});
  if(skill==="fishing"||skill==="cooking")for(const [id,d] of Object.entries(w.life?.fish??{})){

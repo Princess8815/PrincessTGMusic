@@ -17,7 +17,7 @@ import {questKill,bossJump,clearDungeon} from "./fisher-quest.js";
 import {dropMonsterLoot,pruneLoot} from "./loot-tables.js";
 import {combatLevel,playerCombatLevel,equipmentBonus} from "./monster-config.js";
 import {combatTotals} from "./equipment-stats.js";
-import {bestMeleeType, DAMAGE_TYPES} from "./combat-style-stats.js";
+import {bestMeleeType, DAMAGE_TYPES, isArcaneStaff, magicAttackProfile} from "./combat-style-stats.js";
 import {applyIncomingReduction,effectivePlayerDefense,incomingAttackProfile,incomingReduction,rollHit} from "./combat-incoming.js";
 export {hitChance,rollHit} from "./combat-incoming.js";
 export const ATTACK_MODES=["auto","manual","hybrid"];
@@ -30,13 +30,14 @@ export const MELEE_REACH_TILES=3.5;
 export function enemyMeleeSpacing(scene,e){return scene.tileSize*(e.boss?3.05:2.5);}
 export function combatProfile(player,style,tileSize=32,charge=1){
  const t=combatTotals(player.equipment),weapon=player.equipment.item("sword"),ammo=player.equipment.item("ammo"),ranged=isBow(weapon),level=id=>player.skills?.[id]?.level??1;
- const damageType=ranged?"ranged":bestMeleeType(t,weapon?.damageType);
- const accuracy=ranged?rangedAccuracy(level("ranged"),{...weapon,rangedAttack:t.rangedAttack}):level("attack")+t[damageType+"Attack"]/4+(style==="attack"?3:0);
+ const magic=isArcaneStaff(weapon),magicSkill=player.skills?.magic,spell=magic?magicAttackProfile({level:magicSkill?.level??1,magicAttack:t.magicAttack,magicDamage:t.magicDamage,spellBase:weapon.arcaneBaseDamage??1}):null;
+ const damageType=ranged?"ranged":magic?"magic":bestMeleeType(t,weapon?.damageType);
+ const accuracy=ranged?rangedAccuracy(level("ranged"),{...weapon,rangedAttack:t.rangedAttack}):magic?spell.accuracy:level("attack")+t[damageType+"Attack"]/4+(style==="attack"?3:0);
  const gearStrength=t.rangedStrength-(weapon?.rangedStrength??0)-(ammo?.rangedStrength??0);
- const maxHit=ranged?rangedMaxHit(weapon,ammo,charge,level("ranged"),gearStrength):Math.max(1,Math.floor(1+(level("strength")+t.strengthBonus+(style==="strength"?4:0))/4));
+ const maxHit=ranged?rangedMaxHit(weapon,ammo,charge,level("ranged"),gearStrength):magic?spell.maxHit:Math.max(1,Math.floor(1+(level("strength")+t.strengthBonus+(style==="strength"?4:0))/4));
  const defenseByType=Object.fromEntries(DAMAGE_TYPES.map(type=>[type,effectivePlayerDefense(level("defense"),t[type+"Defense"],style,player.mount?.defense)]));
  return {accuracy:Math.max(0,accuracy*(1+(player.mount?.attack??0)/100)),maxHit:maxHit?Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))):0,
-  defense:defenseByType.crush,defenseByType,damageType,ranged,range:ranged?tileSize*(weapon.bowRange??10):tileSize*MELEE_REACH_TILES,cooldown:weaponCooldown(weapon)};
+  defense:defenseByType.crush,defenseByType,damageType,ranged,magic,range:ranged?tileSize*(weapon.bowRange??10):tileSize*MELEE_REACH_TILES,cooldown:weaponCooldown(weapon)};
 }
 export function damageTaken(profile,style,random=Math.random,monster=SLIME){
  const attacker=incomingAttackProfile(monster);
@@ -181,9 +182,9 @@ export class Combat{
   const g=this.game,p=g.player;
   const rolled=rollHit(profile.accuracy,e.def.defense+equipmentBonus(e.def,"equipmentDefense"),profile.maxHit);const special=specialAttackGuard(g,e,rolled,this.time);if(special.blocked){g.notify(special.message);return special.message;}const hit=e.dummy?rolled:Math.min(e.hp,special.hit);
   const guard=mineAttackGuard(g,e,rolled,this.time);if(guard){if(!e.shield)g.notify(guard);return guard;}
-  g.audio.playEffect(hit?"hit":"miss");if(hit&&e.hp>hit&&!e.dummy)g.audio.creatureSound(e,"hurt");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;if(!projectile)p.attackAnim={tool:weapon,start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,x:e.x,y:e.y};if(!projectile)p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
+  g.audio.playEffect(hit?"hit":"miss");if(hit&&e.hp>hit&&!e.dummy)g.audio.creatureSound(e,"hurt");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;if(!projectile)p.attackAnim={tool:weapon,start:now,angle:Math.atan2(e.y-p.y,e.x-p.x),ranged:profile.ranged,magic:profile.magic,x:e.x,y:e.y};if(!projectile)p.facing=Math.abs(e.x-p.x)>Math.abs(e.y-p.y)?(e.x>p.x?"right":"left"):(e.y>p.y?"down":"up");
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
-  if(hit){g.gainXp(profile.ranged?"ranged":p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
+  if(hit){if(!profile.magic||p.skills.magic)g.gainXp(profile.magic?"magic":profile.ranged?"ranged":p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
   if(e.hp<=0){achievementEvent(g,"kills");if(e.boss)achievementEvent(g,"bossKills");clearSonic(g.scene,e);clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect("monster-death");g.audio.creatureSound(e,"death");e.respawn=g.scene.dungeon||e.summonedBy?Infinity:this.time+e.def.respawn;e.alert=false;e.jump=null;e.impact=null;questKill(g,e);miningKill(g,e);dropDeepEnemyClue(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&!g.scene.deepMineFloor&&(g.scene.devRoom?roomDungeonScenes(g.world,g.scene).every(f=>(f.enemies??[]).every(other=>!other.boss||other.hp<=0)):g.scene.enemies.every(other=>!other.boss||other.hp<=0))){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}this.stop();}return "";
  }
  tick(dt,canOccupy){
@@ -227,7 +228,7 @@ export class Combat{
   if(!profile.ranged&&this.attackMode==="hybrid"&&distance(p,e)>profile.range+48){this.stop();return;}
   const reason=isWeaponSheathed(p)?"Weapon sheathed":profile.ranged?"Hold interact to draw, release to shoot.":this.manual?"Manual attacks: press your interact key":this.tryAttack(e);
   if(this.target!==e)return;
-  this.label.textContent=e.def.name+(e.dummy?" · Practice": " · Lv "+e.level+" · "+e.hp+"/"+e.maxHp+" HP")+" · "+(profile.ranged?"Ranged":style);
+  this.label.textContent=e.def.name+(e.dummy?" · Practice": " · Lv "+e.level+" · "+e.hp+"/"+e.maxHp+" HP")+" · "+(profile.ranged?"Ranged":profile.magic?"Magic staff":style);
   this.hint.textContent=reason||"Automatic combat";this.bar.value=profile.ranged?(this.draw?bowCharge(this.time-this.draw.start,profile.cooldown):0):clamp(1-(this.nextAttack-this.time)/this.lastCooldown,0,1);
  }
 }

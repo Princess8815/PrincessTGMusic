@@ -1,4 +1,5 @@
 import {registerDeepConsumables} from "./deep-mine-content.js";
+import {registerArcaneItems} from "./arcane-catalog.js";
 import {registerTextileItems} from "./textile-workshops.js";
 import {registerFishingGear,registerFoodItems} from "./food-catalog.js";
 import {registerCropItems} from "./crop-catalog.js";
@@ -113,7 +114,7 @@ $("rpg-recipe-form").addEventListener("submit",async e=>{
 });
 async function load(){
  const run=++epoch;allowed=false;content.hidden=true;editor.hidden=true;status.textContent="Loading items and recipes…";
- try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides,stackOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides(),readRpgCollection("rpgItemStacking").catch(()=>({}))]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;registerDeepConsumables(data);registerCropItems(data);registerFoodItems(data);registerFishingGear(data,{});registerFurnitureItems(data,{});registerTextileItems(data,{});baseItems=data;items=mergeStackSettings(mergeItemStats(data,statOverrides),stackOverrides);recipes=mergeRecipes(base,overrides,items);category="All";subCategory="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";initBulk();renderTabs();render();}
+ try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides,stackOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides(),readRpgCollection("rpgItemStacking").catch(()=>({}))]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;registerDeepConsumables(data);registerArcaneItems(data);registerCropItems(data);registerFoodItems(data);registerFishingGear(data,{});registerFurnitureItems(data,{});registerTextileItems(data,{});baseItems=data;items=mergeStackSettings(mergeItemStats(data,statOverrides),stackOverrides);recipes=mergeRecipes(base,overrides,items);category="All";subCategory="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";initBulk();renderTabs();render();}
  catch(err){if(run===epoch)clear("Could not load item recipes. Check Firestore rules.");console.error(err);}
 }
 watchStaffRole(lazyAdminPanel("items",load,role=>clear(role===null?"Verifying staff access…":"Administrator access required.")));

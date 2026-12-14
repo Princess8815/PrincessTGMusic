@@ -1,4 +1,5 @@
 import {drawFungus} from "./deep-mine-fungi.js";
+import {batTrailPath} from "./mountain-bat-cave.js";
 import {isWeaponSheathed,visibleHeldItem} from "./archery.js";
 import {drawPlant2D} from "./plant-visuals.js";
 import {family,opening,closedBarrier,barrierSegments} from "./landscape-assets.js";
@@ -43,7 +44,7 @@ export class WorldRenderer {
     const visible=(x,y,pad=t*3)=>x>=cameraX-pad&&x<=cameraX+w+pad&&y>=cameraY-pad&&y<=cameraY+h+pad;
     const visibleRect=o=>o.x*t<=cameraX+w+3*t&&(o.x+(o.width??1))*t>=cameraX-3*t&&o.y*t<=cameraY+h+3*t&&(o.y+(o.height??1))*t>=cameraY-3*t;
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);const decor=world.sharedLandscape?.get(x+","+y);if(decor)foreground.push({y:(y+.5)*t,draw:()=>this.drawSharedLandscape(c,world,decor,t,player)});const path=world.assetPaths?.get(x+","+y);if(path){const colors={dirt:"#a28054",gravel:"#aaa69b",cobble:"#777e80",brick:"#a66b50",sand:"#d5b78a",wood:"#98734d"};c.fillStyle=colors[path.id]??colors.dirt;c.fillRect(x*t,y*t,t,t);}drawFarmTile(c,world,x,y,t);      const tree=world.treeByTile?.[tile];
+      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);const decor=world.sharedLandscape?.get(x+","+y);if(decor)foreground.push({y:(y+.5)*t,draw:()=>this.drawSharedLandscape(c,world,decor,t,player)});const path=world.assetPaths?.get(x+","+y)??batTrailPath(world,x,y);if(path){const colors={dirt:"#a28054",gravel:"#aaa69b",cobble:"#777e80",brick:"#a66b50",sand:"#d5b78a",wood:"#98734d"};c.fillStyle=colors[path.id]??colors.dirt;c.fillRect(x*t,y*t,t,t);}drawFarmTile(c,world,x,y,t);      const tree=world.treeByTile?.[tile];
       const rock=world.rockByTile?.[tile];
       if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
       else if(tree)foreground.push({y:(y+.8)*t,draw:()=>this.drawTree(c,tree,x*t,y*t,t,x,y)});
@@ -209,10 +210,17 @@ export class WorldRenderer {
       ellipse(c,21,0,2.6,2.3,"#ba858a");
       if(e.boss){c.fillStyle="#e5b74f";c.beginPath();c.moveTo(-1,-6);c.lineTo(0,-12);c.lineTo(4,-8);c.lineTo(8,-13);c.lineTo(11,-6);c.closePath();c.fill();ellipse(c,5,-7,2,2,"#963d60");}
       c.restore();
+    }else if(e.def.appearance==="bat"){
+      const flap=Math.sin(time*(e.alert?19:13)+e.homeX)*5,bodyY=y-8+bob;
+      c.save();c.translate(x,bodyY);c.fillStyle="#654953";
+      for(const side of [-1,1]){c.save();c.scale(side,1);c.beginPath();c.moveTo(3,-3);c.quadraticCurveTo(10,-12-flap,24,-7-flap);c.lineTo(21,4-flap);c.quadraticCurveTo(17,-1-flap,13,5-flap*.5);c.quadraticCurveTo(9,1,3,6);c.fill();c.restore();}
+      ellipse(c,0,1,7,8,e.def.color);ellipse(c,0,-5,6.5,5.7,e.def.color);
+      for(const side of [-1,1]){line(c,side*4,-7,side*6,-13,"#8a6b78",3);ellipse(c,side*2.5,-4,1.1,1.2,"#ffdc91");}
+      c.restore();
     }else if(e.def.appearance==="beetle"){c.beginPath();c.ellipse(x,y-1,17,13,0,0,Math.PI*2);c.fill();line(c,x,y-14,x,y+12,"#243f3b",2);for(const d of [-1,1])for(let i=0;i<3;i++)line(c,x+d*10,y-7+i*7,x+d*22,y-11+i*9,"#273d35",3);}
     else if(e.def.appearance==="spirit"){c.beginPath();c.arc(x,y-4+bob,15,Math.PI,0);c.lineTo(x+15,y+10);c.quadraticCurveTo(x+7,y+4,x,y+12);c.quadraticCurveTo(x-7,y+4,x-15,y+10);c.closePath();c.fill();}
     else {c.beginPath();c.moveTo(x-18,y+6);c.bezierCurveTo(x-21,y-19+bob,x+21,y-19+bob,x+18,y+6);c.quadraticCurveTo(x,y+15,x-18,y+6);c.fill();}
-    if(!e.modelId&&!["rat","golem","abyssal","chicken","cow","knight","mole"].includes(e.def.appearance)){ellipse(c,x-7,y-8+bob,6,3,"#ffffff55");ellipse(c,x-6,y,2.5,3,"#163b32");ellipse(c,x+7,y,2.5,3,"#163b32");}
+    if(!e.modelId&&!["rat","golem","abyssal","chicken","cow","knight","mole","bat"].includes(e.def.appearance)){ellipse(c,x-7,y-8+bob,6,3,"#ffffff55");ellipse(c,x-6,y,2.5,3,"#163b32");ellipse(c,x+7,y,2.5,3,"#163b32");}
     if(e.hp<e.maxHp||e.alert){round(c,x-18,y-29,36,5,2,"#243f3b");round(c,x-18,y-29,36*e.hp/e.maxHp,5,2,"#c9ec8e");}
     c.font="bold 11px system-ui";c.textAlign="center";if(player.showMonsterNames!==false){c.fillStyle=levelColor(e.level,player.combatLevel??playerCombatLevel(player));c.strokeStyle="#173a3e";c.lineWidth=3;c.strokeText(e.def.name+" · "+e.level,x,y-35);c.fillText(e.def.name+" · "+e.level,x,y-35);}
     if(hit){c.font="bold 13px system-ui";c.fillStyle=e.hit?"#ffb7a5":"#dce9ce";c.fillText(e.hit?"-"+e.hit:"Miss",x,y-47);}
@@ -250,8 +258,8 @@ export class WorldRenderer {
     if(world.id==="rat-cellar"){c.fillStyle=tile==="#"?"#51473d":(x+y)%2?"#86725c":"#907a62";c.fillRect(px,py,t+.5,t+.5);if(tile==="#"){c.strokeStyle="#322c28";c.lineWidth=1.4;for(let k=0;k<3;k++){const yy=py+k*t/3;c.beginPath();c.moveTo(px,yy);c.lineTo(px+t,yy);c.stroke();c.beginPath();c.moveTo(px+(k%2?.3:.7)*t,yy);c.lineTo(px+(k%2?.3:.7)*t,yy+t/3);c.stroke();}if((x*7+y*11)%5===0){c.strokeStyle="#211e1b";c.lineWidth=2;c.beginPath();c.moveTo(px+t*.2,py);c.lineTo(px+t*.45,py+t*.3);c.lineTo(px+t*.35,py+t*.5);c.lineTo(px+t*.62,py+t);c.stroke();}}else if((x*13+y*7)%6===0){ellipse(c,px+t*.4,py+t*.65,9,4,"#5d514344");}return;}
     if(world.dungeon){c.fillStyle=tile==="#"?"#51473d":(x+y)%2?"#86725c":"#907a62";c.fillRect(px,py,t+.5,t+.5);return;}
     if(world.balconyView){this.drawBalconyTile(c,world,px,py,t,tile,x,y);return;}
-    if(!world.mine&&world.id!=="outside"&&world.id!=="expedition"){this.drawHouseTile(c,px,py,t,tile,x,y);return;}
-    const mine=world.mine||world.id==="outside"&&(tile===":"||tile==="="||world.rockByTile?.[tile]&&(x>=0&&x<24&&y>=22&&y<46||world.mineSites?.some(m=>Math.abs(m.x-x)<=3&&Math.abs(m.y-y)<=3)));
+    if(!world.mine&&!world.batCave&&world.id!=="outside"&&world.id!=="expedition"){this.drawHouseTile(c,px,py,t,tile,x,y);return;}
+    const mine=world.mine||world.batCave||world.id==="outside"&&(tile===":"||tile==="="||world.rockByTile?.[tile]&&(x>=0&&x<24&&y>=22&&y<46||world.mineSites?.some(m=>Math.abs(m.x-x)<=3&&Math.abs(m.y-y)<=3)));
     if(mine&&tile==="#"){c.fillStyle="#343138";c.fillRect(px,py,t+.5,t+.5);line(c,px+2,py+t-5,px+t-2,py+t-5,"#605852",4);return;}
     if(mine){c.fillStyle=noise(x,y,1)>.5?"#726b61":"#797164";c.fillRect(px,py,t+.5,t+.5);for(let i=0;i<5;i++)ellipse(c,px+noise(x,y,i+2)*t,py+noise(x,y,i+8)*t,3,1.5,"#514c45");if(tile==="="){const horizontal=(world.visualTile?.(x-1,y)??world.tiles[y]?.[x-1])==="="||(world.visualTile?.(x+1,y)??world.tiles[y]?.[x+1])==="=";c.save();c.translate(px+t/2,py+t/2);if(!horizontal)c.rotate(Math.PI/2);for(let k=-20;k<24;k+=12)line(c,k,-13,k,13,"#493b30",5);for(const k of [-9,9])line(c,-t/2,k,t/2,k,"#a6a49e",3);c.restore();}return;}
     c.fillStyle=COLORS[tile]||COLORS.G;c.fillRect(px,py,t+.5,t+.5);

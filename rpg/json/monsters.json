@@ -4199,5 +4199,21 @@
       "arrow_volley",
       "greater_heal"
     ]
+  },
+  "ridge_bat": {
+    "name": "Mountain Bat",
+    "appearance": "bat",
+    "color": "#806775",
+    "aggressive": false,
+    "attack": 6,
+    "strength": 5,
+    "defense": 4,
+    "maxHealth": 14,
+    "maxHit": 2,
+    "cooldown": 1850,
+    "respawn": 24000,
+    "speed": 91,
+    "aggroRange": 100,
+    "lootTable": "mountain_bat_basic"
   }
 }

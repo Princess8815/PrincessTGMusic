@@ -26,7 +26,8 @@ export function bestMeleeType(totals,preferred){
  if(MELEE_DAMAGE_TYPES.includes(preferred))return preferred;
  return MELEE_DAMAGE_TYPES.reduce((best,type)=>totals[type+"Attack"]>totals[best+"Attack"]?type:best,"crush");
 }
-// Theorycrafting only until ordinary spells and magic gear exist.
+export const isArcaneStaff=item=>item?.arcaneStaff===true;
+// Shared by ordinary staff hits and the calculator’s spell theorycrafting.
 export function magicAttackProfile({level=1,magicAttack=0,magicDamage=0,spellBase=1}={}){
  return {accuracy:Math.max(0,Math.max(1,level)+magicAttack/4),
   maxHit:Math.max(1,Math.floor((Math.max(1,spellBase)+Math.floor((Math.max(1,level)-1)/4))*Math.max(0,1+magicDamage/100)))};

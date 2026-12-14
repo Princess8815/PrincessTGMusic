@@ -1,6 +1,6 @@
 import {combatProfile, hitChance, STYLES} from "./combat.js";
 import {isBow,BOW_MIN_COMBAT_DRAW} from "./archery.js";
-import {armorMatchup, bestMeleeType, defenseAgainst, magicAttackProfile, MELEE_DAMAGE_TYPES} from "./combat-style-stats.js";
+import {armorMatchup, bestMeleeType, defenseAgainst, isArcaneStaff, magicAttackProfile, MELEE_DAMAGE_TYPES} from "./combat-style-stats.js";
 import {combatTotals} from "./equipment-stats.js";
 import {equipmentBonus} from "./monster-config.js";
 import {mountIncomingPanel} from "./combat-incoming-panel.js";
@@ -53,7 +53,7 @@ export function estimateCombat(input={}){
   equipment:{item:equipped},
   mount:{attack:stats.mountAttack}
  };
- const profile=magic?magicAttackProfile({level:stats.magic,magicAttack:stats.magicAttack,magicDamage:stats.magicDamage,spellBase:stats.spellBase})
+ const profile=magic&&!isArcaneStaff(gear?.sword)?magicAttackProfile({level:stats.magic,magicAttack:stats.magicAttack,magicDamage:stats.magicDamage,spellBase:stats.spellBase})
   :combatProfile(player,style,32,stats.draw/100);
  const {maxHit}=profile,actualDamageType=magic?damageType:profile.damageType;
  const armorBonus=input.targetGear?combatTotals({item:slot=>input.targetGear[slot]})[actualDamageType+"Defense"]:input.armorType==="none"?0:["melee","ranged","magic"].includes(input.armorType)?armorMatchup(input.armorType,stats.armorRating)[actualDamageType+"Defense"]:stats.armorBonus;
@@ -129,7 +129,7 @@ export function mountCombatWikiCalculator(container,game,world){
  }
  const incoming=mountIncomingPanel(taken,game,world?.monsters??{});
  const styleLabel=node("label","Attack type or style","combat-calc-style"),style=node("select");
- for(const [id,label] of [["attack","Melee · Attack (accuracy)"],["strength","Melee · Strength (damage)"],["defense","Melee · Defense"],["ranged","Ranged · Bow and arrow"],["magic","Magic · Preview only"]]){
+ for(const [id,label] of [["attack","Melee · Attack (accuracy)"],["strength","Melee · Strength (damage)"],["defense","Melee · Defense"],["ranged","Ranged · Bow and arrow"],["magic","Magic · Staff / spell test"]]){
   const o=node("option",label);o.value=id;style.append(o);
  }
  style.setAttribute("aria-label","Attack type or style");styleLabel.append(style);controls.append(styleLabel);
@@ -155,10 +155,10 @@ export function mountCombatWikiCalculator(container,game,world){
   select.replaceChildren(...choices.map(([id,title])=>{const o=node("option",title);o.value=id;return o;}));
   if(choices.some(([id])=>id===previous))select.value=previous;
  };
- function renderGearChoices(ranged){
-  if(!catalogue||gearStyle===ranged)return;
-  gearStyle=ranged;
-  options(gearWeapon.field,[["",ranged?"Practice bow (0 power)":"No weapon selected"],...catalogue.weapons.filter(w=>w.style===(ranged?"ranged":"melee")).map(w=>[w.id,w.name])]);
+ function renderGearChoices(combatKind){
+  if(!catalogue||gearStyle===combatKind)return;
+  gearStyle=combatKind;
+  options(gearWeapon.field,[["",combatKind==="ranged"?"Practice bow (0 power)":"No weapon selected"],...catalogue.weapons.filter(w=>w.style===combatKind).map(w=>[w.id,w.name])]);
  }
  function applyCatalogue(choices){
   if(!gearBlock.isConnected)return;
@@ -219,14 +219,13 @@ export function mountCombatWikiCalculator(container,game,world){
  const read=()=>({...Object.fromEntries(Object.entries(inputs).map(([key,{input}])=>[key,input.value])),style:style.value,meleeType:melee.field.value,armorType:targetArmor.field.value});
  function render(){
   const input=read(),ranged=input.style==="ranged",magic=input.style==="magic";
-  renderGearChoices(ranged);
-  gearWeapon.label.hidden=magic;gearAmmo.label.hidden=!ranged;attackerArmor.label.hidden=magic;
-  gearBlock.hidden=magic;
+  renderGearChoices(magic?"magic":ranged?"ranged":"melee");
+  gearAmmo.label.hidden=!ranged;
   const attackSet=catalogue?.armorSets.find(set=>"set:"+set.id===attackerArmor.field.value);
   const setWeapon=catalogue?.weapons.find(w=>w.id===gearWeapon.field.value)?.item;
   const setAmmo=ranged?catalogue?.arrows.find(a=>a.id===gearAmmo.field.value)?.item:null;
   const targetSet=catalogue?.armorSets.find(set=>"set:"+set.id===input.armorType);
-  if(!magic&&(attackSet||setWeapon||setAmmo))
+  if((!magic&&(attackSet||setWeapon||setAmmo))||(magic&&isArcaneStaff(setWeapon)))
    input.attackerGear=calculatorGearSlots(attackSet,setWeapon??(ranged?{weaponClass:"bow"}:null),setAmmo??(ranged?{category:"Ammo",rangedStrength:1}:null));
   if(targetSet)input.targetGear=calculatorGearSlots(targetSet);
   const usingGear=!!input.attackerGear;
@@ -238,16 +237,18 @@ export function mountCombatWikiCalculator(container,game,world){
   for(const key of ["meleeAccuracy","strengthBonus"])inputs[key].label.hidden=ranged||magic||usingGear;
   for(const key of ["ranged","draw"])inputs[key].label.hidden=!ranged;
   for(const key of ["rangedAttack","rangedStrength","bowPower","arrowDamage"])inputs[key].label.hidden=!ranged||usingGear;
-  for(const key of ["magic","magicAttack","magicDamage","spellBase"])inputs[key].label.hidden=!magic;
-  inputs.mountAttack.label.hidden=magic;
+  const actualStaff=magic&&isArcaneStaff(setWeapon);
+  for(const key of ["magic","magicAttack","magicDamage","spellBase"])inputs[key].label.hidden=!magic||actualStaff;
+  inputs.mountAttack.label.hidden=magic&&!actualStaff;
+  chartFold.hidden=actualStaff;
   inputs.armorRating.label.hidden=!["melee","ranged","magic"].includes(input.armorType);
   inputs.armorBonus.label.hidden=input.armorType!=="custom";
-  drawText.textContent=ranged?`Draw: ${input.draw}%${Number(input.draw)<100*BOW_MIN_COMBAT_DRAW?" (too low to fire)":""}`:magic?"Theorycrafting only. Spells and magic gear aren’t playable yet.":"";
+  drawText.textContent=ranged?`Draw: ${input.draw}%${Number(input.draw)<100*BOW_MIN_COMBAT_DRAW?" (too low to fire)":""}`:magic?(actualStaff?"Actual staff damage. Staffs currently use their built-in power, not a trained Magic level.":"Custom spell test. Choose a staff under Gear loadout for its real damage."):"";
   for(const [key,{slider}] of Object.entries(inputs))if(slider)slider.value=String(Math.min(quickSliders[key],Number(input[key])));
   const result=estimateCombat(input);
   matchupNote.textContent=`${targetSet?targetSet.name+" · ":""}Armor vs ${result.damageType}: ${result.armorBonus>0?"+":""}${fmt(result.armorBonus)}. Melee armor is weak to magic; ranged armor to melee; magic armor to ranged.`;
   for(const [id] of labels)values[id].textContent=id==="hitChance"?fmt(result[id]*100)+"%":fmt(result[id]);
-  if(chartFold.open)plot(chart,combatLevelSeries(input),result);
+  if(chartFold.open&&!chartFold.hidden)plot(chart,combatLevelSeries(input),result);
   formula.textContent=(magic
    ?"Magic accuracy = Magic level + magic attack bonus ÷ 4. Max hit = (spell base + 1 per 4 levels after level 1) × (1 + magic damage bonus ÷ 100), rounded down."
    :ranged
@@ -276,7 +277,8 @@ export function mountCombatWikiCalculator(container,game,world){
   const totals=combatTotals(equipment),weapon=equipment.item("sword"),ammo=equipment.item("ammo"),meleeType=bestMeleeType(totals,weapon?.damageType);
   clearGear();
   apply({...read(),
-   style:isBow(weapon)?"ranged":STYLES.includes(player.combatStyle)?player.combatStyle:"attack",
+   style:isBow(weapon)?"ranged":isArcaneStaff(weapon)?"magic":STYLES.includes(player.combatStyle)?player.combatStyle:"attack",
+   magic:player.skills?.magic?.level??1,magicAttack:totals.magicAttack,magicDamage:totals.magicDamage,spellBase:weapon?.arcaneBaseDamage??1,
    attack:player.skills?.attack?.level??1,strength:player.skills?.strength?.level??1,ranged:player.skills?.ranged?.level??1,
    meleeType,meleeAccuracy:totals[meleeType+"Attack"],
    strengthBonus:totals.strengthBonus,rangedAttack:totals.rangedAttack,
@@ -284,6 +286,10 @@ export function mountCombatWikiCalculator(container,game,world){
    bowPower:weapon?.rangedStrength??0,arrowDamage:Math.max(1,ammo?.rangedStrength??1),
    mountAttack:Math.max(0,player.mount?.attack??0),defense:inputs.defense.input.value,equipmentDefense:inputs.equipmentDefense.input.value
   });
+  if(isArcaneStaff(weapon)){
+   const id=equipment.get?.("sword")?.id;
+   if(id&&catalogue?.weapons.some(w=>w.id===id)){gearWeapon.field.value=id;render();}
+  }
  });
  apply(defaults);
  if(game?.world?.items)applyCatalogue(listCalculatorGear(game.world.items));

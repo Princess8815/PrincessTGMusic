@@ -179,6 +179,7 @@ export class Inventory {
     if(expanded&&slot){
       const item=this.items[slot.id],actions=[];
       if(item.equipmentSlot&&!isEdibleFood(item)){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
+      if(item.arcaneLocator)actions.push({label:"Use "+item.name,action:()=>this.onUse?.(index)});
       if(slot.id==="bucket")actions.push({label:"Use bucket (seawater / owned cow)",action:()=>this.onUse?.(index)});
       if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
       if(item.heal||item.restoreStamina||item.deepConsumable||item.consumableCollectible)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});

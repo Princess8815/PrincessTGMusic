@@ -52,11 +52,12 @@ export const SKILLS=[
     "icon": "🧵",
     "startLevel": 1
   } ,
+  {"id":"arcane_crafting","name":"Arcane Crafting","icon":"◈","startLevel":1},
   {"id":"fletching","name":"Fletching","icon":"🏹","startLevel":1},
   {"id":"fishing","name":"Fishing","icon":"🎣","startLevel":1},{"id":"cooking","name":"Cooking","icon":"🍳","startLevel":1},{"id":"firemaking","name":"Firemaking","icon":"🔥","startLevel":1},{"id":"farming","name":"Farming","icon":"🌱","startLevel":1}
 ];
 export function defaultSkillSettings(){
-  return Object.fromEntries(SKILLS.map(s=>[s.id,{startLevel:s.startLevel,baseXp:BASE_XP,growthPercent:10}]));
+  return Object.fromEntries(SKILLS.map(s=>[s.id,{startLevel:s.startLevel,baseXp:s.id==="arcane_crafting"?30:BASE_XP,growthPercent:s.id==="arcane_crafting"?5:10}]));
 }
 export function validSkillSettings(s){
   return Number.isInteger(s?.startLevel)&&s.startLevel>=1&&s.startLevel<=30

@@ -66,7 +66,7 @@ export function estatePortalArrival(world,scene,portal,canOccupy){
 
  // Ordinary building and room doors, not ladders, stairs or dungeon mechanisms.
 export function isTravelDoor(scene,p,world){
- if(!p||p.roomStair||p.deepGate||p.deepDecision||p.devShaft||p.devShaftExit||p.devPitLadder||p.devMountainMine||p.devWall||p.caveExit)return false;
+ if(!p||p.arcaneAltar||p.roomStair||p.deepGate||p.deepDecision||p.devShaft||p.devShaftExit||p.devPitLadder||p.devMountainMine||p.devWall||p.batCaveMouth||p.caveExit)return false;
  if(p.roomDoor||p.estatePortal)return true;
  if(scene.dungeon||scene.mine||world.interiors?.[p.target]?.dungeon||world.interiors?.[p.target]?.mine)return false;
  return p.target==="outside"||!!doorBuilding(scene,p)||scene.tiles?.[Math.floor(p.y)]?.[Math.floor(p.x)]==="D"||(scene.id==="outside"&&!!world.interiors?.[p.target]?.portals?.some(q=>q.target==="outside"&&!q.roomStair&&!q.devShaftExit));

@@ -1,3 +1,5 @@
+import {arcaneLocatorStatus,arcaneLocatorTarget} from "./arcane-altars.js";
+import {essenceSupported} from "./essence-mine.js";
 import {family,opening} from "./landscape-assets.js";
 import {PATH_PRESETS} from "./world-assets.js";
 import {onFishingDock} from "./fishing-dock.js";
@@ -95,7 +97,7 @@ export class MapHUD{
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
   for(let y=iy-radius;y<=iy+radius;y++)for(let x=ix-radius;x<=ix+radius;x++){
-   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
+   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.essenceMine?(essenceSupported(x+.5,y+.5)?"#63869a":"#1c2030"):null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
   }
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}
   for(const portal of w.portals??[]){if(portal.target==="slime-dungeon"&&!p.slimeBurrowDiscovered&&!p.devEditing)continue;const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=entranceKind(portal)?"#e3aa68":/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
@@ -108,6 +110,14 @@ export class MapHUD{
   // Pink arrow is player heading; yellow arrow is home bearing.
   drawPlayerArrow(c,center,center,playerMapDirection(p,g.renderer,yaw),7);
   if(marker){if(marker.tiles<.7){c.fillStyle="#ffdf72";c.strokeStyle="#26362a";c.lineWidth=1.5;c.beginPath();c.arc(center,center,8,0,Math.PI*2);c.stroke();}else drawHomeArrow(c,v,center,center,Math.max(13,marker.radius));}
+  const runeTarget=arcaneLocatorTarget(g.world,p);
+  if(runeTarget?.mapId===p.mapId){
+   const vector=rotateMapVector({dx:runeTarget.x-p.x,dy:runeTarget.y-p.y},yaw),len=Math.hypot(vector.dx,vector.dy);
+   const pathRadius=Math.min(59,Math.max(9,len/t*size));
+   drawMoleMarker(c,len>.01?center+vector.dx/len*pathRadius:center,len>.01?center+vector.dy/len*pathRadius:center-7,5);
+  }
+  const al=document.getElementById("rpg-arcane-locator");
+  if(al){const status=arcaneLocatorStatus(g);if(al.textContent!==status)al.textContent=status;al.hidden=!status;}
   const north=rotateMapVector({dx:0,dy:-1},yaw);c.fillStyle="#18382e";c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("N",center+north.dx*63,center+north.dy*63);
   const status=document.getElementById("rpg-home-distance");if(status){const label=marker?(marker.tiles<.7?"At home":home.label+" · "+Math.max(1,Math.round(marker.tiles))+" tiles"):"Home unavailable";if(status.textContent!==label)status.textContent=label;status.hidden=!marker;}
  }
@@ -156,6 +166,10 @@ export class MapHUD{
   const px=((pos?pos.x+.5:g.player.x/w.tileSize)-b.x)*size,py=((pos?pos.y+.5:g.player.y/w.tileSize)-b.y)*size;
   drawPlayerArrow(ctx,px,py,playerMapDirection(g.player,g.renderer),Math.max(8,Math.min(13,size*.55)));
   for(const portal of w.portals??[]){if(portal.target!=="hedge-maze"||portal.x<b.x||portal.y<b.y||portal.x>=b.x+b.width||portal.y>=b.y+b.height)continue;const x=(portal.x+.5-b.x)*size,y=(portal.y+.5-b.y)*size;drawMoleMarker(ctx,x,y,Math.max(6,size*.36));label("Mole\'s Hedge Maze",Math.max(75,Math.min(width-75,x)),Math.max(10,y-16));}
+  const tracked=arcaneLocatorTarget(g.world,g.player);
+  if(tracked&&b.world.id===tracked.mapId&&tracked.tileX>=b.x&&tracked.tileY>=b.y&&tracked.tileX<b.x+b.width&&tracked.tileY<b.y+b.height){
+   drawMoleMarker(ctx,(tracked.tileX+.5-b.x)*size,(tracked.tileY+.5-b.y)*size,Math.max(5,size*.35));
+  }
   const markers=questMarkers(g,b);
   for(const q of markers)drawQuestIcon(ctx,{...q,x:q.x*size,y:q.y*size},Math.max(8,Math.min(13,size*.43)));
   drawHomeMapKey(ctx,homeVector(g),width);

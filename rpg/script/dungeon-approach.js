@@ -7,9 +7,25 @@ export function restoreBurrowDiscovery(position,quest){return position?.slimeBur
 export function slimeHoleDistance(portal,x,z){return portal?Math.hypot(x-portal.x-.5,z-portal.y-.5):Infinity;}
 export function slimeHoleOffset(portal,x,z){const r=slimeHoleDistance(portal,x,z);if(r>=.58)return 0;const t=1-r/.58;return -.16*t*t*(3-2*t);}
 export function slimeHoleColor(portal,x,z){const r=slimeHoleDistance(portal,x,z);if(r<.24)return {color:0x211a14,weight:1};if(r<.43)return {color:0x523a27,weight:1};if(r<.68)return {color:0x936b45,weight:Math.min(1,(.68-r)/.18)};return null;}
-export function entranceKind(portal){if(portal?.deepStairs)return "stairs";if(portal?.devRoomEntry)return portal.roomDungeon?"trapdoor":null;if(portal?.devRoomExit)return "trapdoor";if(portal?.devPitLadder||portal?.devPitDoor)return null;if(portal?.devShaft||portal?.devShaftExit)return "shaft";const t=String(portal?.target??""),l=String(portal?.label??"");if(t==="rat-cellar")return "trapdoor";if(t==="slime-dungeon")return "slime";if(t==="hedge-maze")return "mole";if(t==="knight-arena")return "academy";if(/abyssal|dungeon|cellar|burrow|mine|stairs/i.test(t+" "+l))return /stairs|leave|exit|up|down/i.test(l)?"stairs":"cave";return null;}
+export function entranceKind(portal){if(portal?.batCaveMouth)return "bat-cave";if(portal?.deepStairs)return "stairs";if(portal?.devRoomEntry)return portal.roomDungeon?"trapdoor":null;if(portal?.devRoomExit)return "trapdoor";if(portal?.devPitLadder||portal?.devPitDoor)return null;if(portal?.devShaft||portal?.devShaftExit)return "shaft";const t=String(portal?.target??""),l=String(portal?.label??"");if(t==="rat-cellar")return "trapdoor";if(t==="slime-dungeon")return "slime";if(t==="hedge-maze")return "mole";if(t==="knight-arena")return "academy";if(/abyssal|dungeon|cellar|burrow|mine|stairs/i.test(t+" "+l))return /stairs|leave|exit|up|down/i.test(l)?"stairs":"cave";return null;}
 export function caveModel(add,x,y,z,kind){
  const stone=kind==="slime"?0x6f7760:kind==="mole"?0x7b8175:0x82827b,shade=0x53594e,at=(t,c,dx,dy,dz,w,h,d,ry=0,rz=0,rx=0)=>add(t,c,x+dx,y+dy,z+dz,w,h,d,ry,rz,rx);
+ if(kind==="bat-cave"){
+  // Uneven rock arch, with the dark tunnel set behind its visible lip.
+  at("rock",0x77776d,0,1.29,-.94,2.75,2.46,2.1,.18);
+  for(const side of [-1,1]){
+   at("rock",0x686a62,side*.61,.51,-.31,.64,1.25,1.27,side*.32);
+   at("rock",0x8b8980,side*.59,1.27,-.40,.57,.89,1.20,side*.29);
+   at("rock",0x73766b,side*1.06,.23,-.63,.61,.54,1.20,side*.35);
+   at("rock",0x978b74,side*.68,.075,.29,.29,.20,.35,side*.56);
+   at("cylinder",0x6b4f36,side*.88,.43,.08,.065,.84,.065);
+   at("glow-ball",0xe6a353,side*.88,.87,.08,.12,.18,.12);
+  }
+  at("rock",0x858479,0,1.61,-.52,1.48,.72,1.46,-.1);
+  at("box",0x17171e,0,.73,-.45,.83,1.45,.06);
+  at("rock",0x645a4d,0,.035,-.05,.98,.09,.70,.52);
+  return;
+ }
  if(kind==="trapdoor"){
   // Closed, walkable wooden hatch with iron hinges and a low ring pull.
   at("box",0x533922,0,.035,0,.98,.07,.98);
