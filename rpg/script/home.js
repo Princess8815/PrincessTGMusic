@@ -1,5 +1,5 @@
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js";
+import { RpgAudio } from "./audio.js?v=willowfin-title-1";
 import { VillageGame } from "./game.js";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
