@@ -93,7 +93,10 @@ export function assetGroundTile(w,x,y,t){
  if(w.assetGround?.has(key(x,y))&&["F","H"].includes(t))return "G";
  return w.treeByTile?.[t]||w.rockByTile?.[t]?"G":t;
 }
-export function assetBuildingAt(w,x,y){return w.buildings?.find(b=>inside(x,y,footprint(b)))??null;}
+export function assetBuildingAt(w,x,y){
+ for(const b of w.buildings??[])if(x>=b.x&&y>=b.y&&x<b.x+(b.width??1)&&y<b.y+(b.height??1))return b;
+ return null;
+}
 export function assetResourceTile(w,x,y,kind){
  const v=w.assetResources?.get(key(x,y));if(v===undefined)return undefined;
  return v?.kind===kind?(kind==="tree"?w.treeTypes[v.id]?.tile:w.rockTypes[v.id]?.tile)??null:null;
