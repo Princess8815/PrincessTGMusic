@@ -17,8 +17,8 @@ const sizeText=bytes=>(bytes/1024/1024).toFixed(1)+" MB";
 const timestamp=()=>new Date().toISOString().replace(/[:.]/g,"-");
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 export class StarlightRecorder{
- constructor({canvas,audio,screen,active=()=>true,notify=()=>{},name="game",beforeOpen=()=>{},onClose=()=>{}}){
-  Object.assign(this,{canvas,audio,screen,active,notify,name,beforeOpen,onClose});this.state="idle";this.entries=[];this.chunks=[];this.size=0;this.sequence=0;this.pendingScreenshot=false;this.pendingSegments=new Set();this.part=0;this.totalBytes=0;
+ constructor({canvas,audio,screen,active=()=>true,notify=()=>{},name="game",beforeOpen=()=>{},onClose=()=>{},onScreenshot=()=>{}}){
+  Object.assign(this,{canvas,audio,screen,active,notify,name,beforeOpen,onClose,onScreenshot});this.state="idle";this.entries=[];this.chunks=[];this.size=0;this.sequence=0;this.pendingScreenshot=false;this.pendingSegments=new Set();this.part=0;this.totalBytes=0;
   this.buildUI();this.render();window.addEventListener("beforeunload",e=>{if(this.state!=="idle"||this.entries.length){e.preventDefault();e.returnValue="";}});
   window.addEventListener("pagehide",()=>{this.cancelStart();this.stop();});
  }
@@ -37,7 +37,7 @@ export class StarlightRecorder{
   this.music=check("Game music",true);this.effects=check("Sound effects",true);this.ambience=check("Environmental ambience",true);this.tabAudio=check("Include shared-tab audio",true);this.mic=check("Microphone commentary (optional)",false);
   this.help=el("p","recorder-note");this.settings.append(this.help);d.append(this.settings);
   const actions=el("div","recorder-actions");const button=(name,fn)=>{const b=el("button","",name);b.type="button";b.onclick=fn;actions.append(b);return b;};
-  this.startButton=button("Start recording",()=>void this.start());this.pauseButton=button("Pause",()=>this.togglePause());this.stopButton=button("Stop and save",()=>this.stop());this.shotButton=button("Take screenshot",()=>{this.screenshot();d.close();});d.append(actions);
+  this.startButton=button("Start recording",()=>void this.start());this.pauseButton=button("Pause",()=>this.togglePause());this.stopButton=button("Stop and save",()=>this.stop());this.shotButton=button("Take screenshot",()=>{d.close();this.screenshot();});d.append(actions);
   d.append(el("h3","","Local clips"));const zipActions=el("div","recorder-actions");this.zipButton=el("button","","Download all videos (ZIP)");this.zipButton.type="button";this.zipButton.onclick=()=>void this.exportVideos();zipActions.append(this.zipButton);this.zipStatus=el("p","recorder-note");this.zipStatus.setAttribute("role","status");d.append(zipActions,this.zipStatus);this.library=el("div","recorder-library");d.append(this.library,el("p","recorder-note","Recording continues automatically in numbered clips of approximately 512 MB. Download all videos as a ZIP when finished. Clips stay in this session; available browser memory and disk space limit recording length."));this.chatGPTExport=mountChatGPTExport(d,{recordings:()=>this.entries});mountEditorRepair(d,{recordings:()=>this.entries});this.videoTrimmer=mountVideoTrimmer(d,{recordings:()=>this.entries});const audioDetails=el("details","recorder-audio-details"),summary=el("summary","","Audio-only extraction (WAV, no video)");audioDetails.append(summary);d.append(audioDetails);this.audioTrimmer=mountAudioTrimmer(audioDetails,{recordings:()=>this.entries});document.body.append(d);
   d.addEventListener("close",()=>{this.onClose();});d.addEventListener("cancel",()=>this.onClose());
   this.indicator=el("div","starlight-recorder-indicator");this.indicator.hidden=true;this.indicator.setAttribute("aria-live","off");this.screen.append(this.indicator);
@@ -105,7 +105,7 @@ export class StarlightRecorder{
   if(r?.canvas&&this.state==="recording"&&performance.now()-(r.lastFrame??-Infinity)>=1000/this.config.fps-1){r.lastFrame=performance.now();try{const c=r.canvas,ctx=r.ctx;ctx.fillStyle="#000";ctx.fillRect(0,0,c.width,c.height);const scale=Math.min(c.width/source.width,c.height/source.height),w=source.width*scale,h=source.height*scale;ctx.drawImage(source,(c.width-w)/2,(c.height-h)/2,w,h);}catch(error){this.notify("Canvas capture interrupted: "+error.message);this.stop();}}
   if(this.pendingScreenshot){this.pendingScreenshot=false;const c=document.createElement("canvas");c.width=source.width;c.height=source.height;try{c.getContext("2d").drawImage(source,0,0);c.toBlob(blob=>{if(blob){this.addClip(blob,this.name+"-"+timestamp()+".png",0);this.notify("Screenshot saved in local clips.");}else this.notify("Screenshot failed.");},"image/png");}catch(e){this.notify("Screenshot failed: "+e.message);}}
  }
- screenshot(){if(this.active()){this.pendingScreenshot=true;this.notify("Capturing screenshot…");}}
+ screenshot(){if(this.active()){this.pendingScreenshot=true;this.notify("Capturing screenshot…");this.onScreenshot();}}
  startSegment(start){
   const recorder=new MediaRecorder(this.stream,this.recordOptions),seg={recorder,part:++this.part,start,bytes:0,chunks:[],end:null,audioRecorder:null,audioChunks:[]};
   recorder.ondataavailable=e=>{if(!e.data.size)return;seg.chunks.push(e.data);seg.bytes+=e.data.size;if(this.segment===seg){this.size=seg.bytes;if(seg.bytes>=ROTATE_AT&&this.state==="recording")this.rotateSegment();}};
