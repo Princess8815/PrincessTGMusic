@@ -584,7 +584,7 @@ export class VillageGame {
       if(!this.doorTransferInProgress)this.clearKeys();if(!isTravelDoor(scene,portal,this.world))this.audio.playEffect("interact");this.location.textContent=destination.name;
       if(destination.dungeon)enterDungeonRun(this,destination);
       if(scene.id==="house"&&destination.id==="outside"&&!this.guidesSeen.includes("rain")&&watersCrops(weatherForPlayer(this.world,this.player,this.clock.minutes).condition))this.pendingRainGuide=true;
-      this.notify(destination.airSanctuary?"Follow the gold inlays and jump the wind gaps. A fall sends you back to the start.":portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
+      this.notify(destination.airSanctuary?"Jump the breaks in the collapsed floor. A fall sends you back to the start.":portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
     if(interactEssenceTrial(this)||interactEssenceMine(this)||this.scene.themePark&&interactPark(this))return;

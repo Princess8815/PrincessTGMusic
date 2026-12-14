@@ -1,3 +1,4 @@
+import {airFallenSlabAt,airGapBounds} from "../rpg/script/air-ruin-floor.js";
 import {createPlayer,movePlayer} from "../rpg/script/player.js";
 import {requestJump} from "../rpg/script/player-motion.js";
 import {walkHeight} from "../rpg/script/landscape-3d.js";
@@ -12,7 +13,7 @@ import {assetCatalogue,applyAssetEdit} from "../rpg/script/world-assets.js";
 import {stripWorldSignboards} from "../rpg/script/map-signs.js";
 import {moveThroughPortal} from "../rpg/script/house.js";
 
-test("Whisperwind's gold path is walkable through the windbreaks and reaches the true crafting focus",()=>{
+test("Whisperwind's terrace route reaches the true crafting focus",()=>{
  const root={id:"outside",tileSize:48,interiors:{},items:{}},s=makeArcaneAltarScene(root,"air",{x:5,y:6});
  root.interiors[s.id]=s;
  assert.equal(s.airSanctuary,true);assert.equal(s.objects.length,0);
@@ -36,7 +37,7 @@ test("all three wind gaps require a jump and work in either direction without st
   for(const hz of [30,60,120])for(const north of [true,false]){
    const x=gap.x+.5,z=north?gap.end+.24:gap.start-.24,p=createPlayer(scene);
    p.x=x*t;p.y=z*t;p.stats.stamina=0;
-   assert.ok(airGapAt(x,(gap.start+gap.end)/2));
+   assert.ok(airGapAt(x,gap.start+.14));
    assert.ok(requestJump(p,scene,walkHeight(scene,x,z)));
    const g={scene,player:p,notify:()=>assert.fail("jump failed at "+z+" @"+hz)};
    const keys=new Set([north?"w":"s"]);
@@ -49,6 +50,31 @@ test("all three wind gaps require a jump and work in either direction without st
    assert.equal(p.stats.stamina,0);
   }
  }
+});
+test("the three tears bend and vary in width, and the wedged slab can be used for a two-jump crossing",()=>{
+ for(const gap of AIR_GAPS){
+  const widths=[],centers=[];
+  for(let x=1.5;x<18;x+=.5){
+   const {north,south}=airGapBounds(gap,x);
+   assert.ok(south>north);
+   widths.push(south-north);centers.push((north+south)/2);
+  }
+  assert.ok(Math.max(...widths)-Math.min(...widths)>.4);
+  assert.ok(Math.max(...centers)-Math.min(...centers)>1.0);
+ }
+ const gap=AIR_GAPS.at(-1),scene=makeArcaneAltarScene({tileSize:48},"air",{x:3,y:4}),p=createPlayer(scene),t=scene.tileSize;
+ const game={scene,player:p,notify:msg=>assert.fail(msg)};
+ p.x=8.5*t;p.y=(gap.end+.21)*t;p.stats.stamina=0;
+ for(let hop=0;hop<2;hop++){
+  assert.ok(requestJump(p,scene,walkHeight(scene,p.x/t,p.y/t)));
+  for(let f=0;f<60&&p.jumpActive;f++){
+   const keys=hop===0&&p.y/t<=10.14?new Set():new Set(["w"]);
+   movePlayer(p,scene,keys,1/60);
+   assert.equal(checkAirLanding(game),false);
+  }
+  if(hop===0)assert.ok(airFallenSlabAt(p.x/t,p.y/t),"landed on the loose slab");
+ }
+ assert.ok(p.y/t<gap.start);
 });
 test("walking off or landing short restarts the trial, hurts, and cannot kill",()=>{
  const scene=makeArcaneAltarScene({tileSize:48},"air",{x:3,y:4}),p=createPlayer(scene),t=scene.tileSize;
@@ -69,6 +95,7 @@ test("the ruin and all elemental stones have distinct glowing seams",()=>{
  const scene=makeArcaneAltarScene({tileSize:48},"air",{x:7,y:8});
  const shapes=[],add=(...a)=>shapes.push(a);drawAirSanctuary(add,scene,()=>0);
  assert.ok(shapes.length>600);assert.ok(shapes.some(a=>a[0]==="grass"));
+ assert.ok(!shapes.some(a=>a[0]==="glow-box"),"no in-world jump markers");
  assert.ok(shapes.some(a=>a[0]==="cylinder"&&a[5]>4));
  const n=shapes.length;const hue=new Set();
  for(const arcaneAltar of ARCANE_ALTAR_TYPES){
