@@ -1,3 +1,5 @@
+import {drawAltarStone} from "./altar-stone-art.js";
+import {AIR_WIDTH,AIR_HEIGHT,AIR_SPAWN,AIR_EXIT,AIR_CENTER,airSanctuaryTiles} from "./air-sanctuary.js";
 import {roomScene} from "./dev-rooms.js";
 
 const themes = {
@@ -68,7 +70,15 @@ export function arcaneAltarPlacementCheck(world, asset, x, y, check, origin) {
 }
 
 export function makeArcaneAltarScene(world,type,portal,source=world.id,arrival={x:portal.x,y:portal.y}) {
- const [name,material,color,gates,clue]=themes[type];
+ const [name,material,color,gates]=themes[type];
+ if(type==="air"){
+  const id=idFor(type),room={id,name,width:AIR_WIDTH,height:AIR_HEIGHT,tiles:airSanctuaryTiles(),spawn:AIR_SPAWN,exit:AIR_EXIT,enemies:[],props:[],stairs:[]};
+  const scene=roomScene(world,room,id,source,arrival,false);
+  scene.devRoom=false;scene.airSanctuary=true;scene.paidRequired=portal.paidRequired;
+  scene.arcaneTrial={type,color,center:AIR_CENTER,marks:[]};
+  scene.portals[0]={...scene.portals[0],arcaneAltar:type,arcaneExit:true,arcaneRotation:2,label:"Leave Air Altar"};
+  return scene;
+ }
  const width=15, height=12+3*gates.length, middle=(width-1)/2, center={x:middle,y:3};
  const tiles=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||x===width-1||y===0||y===height-1?material:"."));
  const marks=[];
@@ -83,7 +93,7 @@ export function makeArcaneAltarScene(world,type,portal,source=world.id,arrival={
   marks.push({x:gap+.5,y});
  });
  const id=idFor(type),exit={x:middle,y:height-2};
- const room={id,name,width,height,tiles:tiles.map(row=>row.join("")),spawn:{x:middle,y:height-3},exit,enemies:[],props:[{type:"sign",x:middle+1,y:height-3,text:clue}],stairs:[]};
+ const room={id,name,width,height,tiles:tiles.map(row=>row.join("")),spawn:{x:middle,y:height-3},exit,enemies:[],props:[],stairs:[]};
  const scene=roomScene(world,room,id,source,arrival,false);
  scene.devRoom=false;scene.paidRequired=portal.paidRequired;
  scene.arcaneTrial={type,color,center,marks};
@@ -153,8 +163,10 @@ export function useArcaneLocator(game,itemId) {
 }
 
 export function drawArcaneAltarPortal(add,portal,ground) {
+
  const color=themes[portal.arcaneAltar]?.[2];if(!color)return;
  const x=portal.x+.5,z=portal.y+.5,y=ground(x,z),yaw=(portal.arcaneRotation??0)*Math.PI/2;
+ if(!portal.essenceTrialGate&&!portal.essenceTrialExit)return drawAltarStone(add,{x,y,z,color,yaw,scale:1.02});
  const piece=(shape,c,dx,dy,w,h,d)=>add(shape,c,x+Math.cos(yaw)*dx,y+dy,z-Math.sin(yaw)*dx,w,h,d,yaw);
  piece("cylinder",0x4a4757,0,.075,1.12,.15,1.12);
  piece("cylinder",color,0,.153,.87,.035,.87);
@@ -179,14 +191,5 @@ export function drawArcaneTrial(add,trial,ground,near) {
  const y=ground(x,z);
  add("cylinder",0x464554,x,y+.13,z,1.68,.26,1.68);
  add("cylinder",color,x,y+.27,z,1.5,.065,1.5);
- add("cylinder",0x333647,x,y+.56,z,.66,.54,.66);
- add("cylinder",color,x,y+.87,z,1.04,.14,1.04);
- if(trial.type==="law"){
-  add("cylinder",color,x,y+1.17,z,.08,.52,.08);
-  add("box",color,x,y+1.39,z,.98,.075,.11);
-  for(const side of [-1,1]){
-   const px=x+side*.43;add("box",color,px,y+1.24,z,.035,.28,.035);
-   add("cylinder",color,px,y+1.09,z,.36,.058,.36);
-  }
- }else add("ball",color,x,y+1.25,z,.4,.42,.4);
+ drawAltarStone(add,{x,y:y+.26,z,color,scale:.82});
 }

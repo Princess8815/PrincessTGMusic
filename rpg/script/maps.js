@@ -1,3 +1,4 @@
+import {isMapSign} from "./map-signs.js";
 import {arcaneLocatorStatus,arcaneLocatorWaypoint} from "./arcane-altars.js";
 import {essenceSupported} from "./essence-mine.js";
 import {family,opening} from "./landscape-assets.js";
@@ -151,8 +152,8 @@ export class MapHUD{
    if(!overview)label(building.label,(building.x+building.width/2-b.x)*size,(building.y+building.height/2-b.y)*size);
   }
   if(!overview)for(const o of w.objects??[]){
-   if(o.collected||o.y<b.y||o.y>=b.y+b.height||o.x<b.x||o.x>=b.x+b.width)continue;
-   ctx.fillStyle=o.type==="lodestone"?"#d8b5ff":o.type==="npc"?"#f4d393":o.type==="sign"?"#795c3d":"#f7eee0";
+   if(o.collected||isMapSign(o)||o.y<b.y||o.y>=b.y+b.height||o.x<b.x||o.x>=b.x+b.width)continue;
+   ctx.fillStyle=o.type==="lodestone"?"#d8b5ff":o.type==="npc"?"#f4d393":"#f7eee0";
    ctx.beginPath();ctx.arc((o.x+.5-b.x)*size,(o.y+.5-b.y)*size,Math.max(2,size*.14),0,Math.PI*2);ctx.fill();
   }
   if(!overview)for(const e of w.enemies??[]){if(e.hp<=0||e.x/w.tileSize<b.x||e.x/w.tileSize>=b.x+b.width||e.y/w.tileSize<b.y||e.y/w.tileSize>=b.y+b.height)continue;ctx.fillStyle="#dc6271";ctx.beginPath();ctx.arc((e.x/w.tileSize-b.x)*size,(e.y/w.tileSize-b.y)*size,Math.max(2,size*.2),0,Math.PI*2);ctx.fill();}

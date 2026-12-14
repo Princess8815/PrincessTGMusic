@@ -164,7 +164,6 @@ export function assetCatalogue(w,root=w){
   {name:"Paths",items:PATH_PRESETS.map(p=>({kind:"path",id:p.id,name:p.name,w:1,h:1,rotation:0,entries:[]}))},
   ...(w.id==="outside"?[railCatalogue()]:[]),
   ...LANDSCAPE_CATALOGUE,
-  {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
   {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",npcName:"Villager",w:1,h:1,entries:[]},...MINE_PROPS.map(([id,name])=>({kind:"object",id,name,w:1,h:1,rotation:0,entries:[]}))]},
   {name:"Enemies",items:entries(w.monsters??root.monsters,"enemy")},
   ...(w.id==="outside"?[arcaneAltarCatalogue()]:[]),
@@ -328,6 +327,7 @@ function applyCaveAsset(root,e){
  return applyLocalAsset(f,e);
 }
 export function applyAssetEdit(w,e){
+ if(e?.kind==="object"&&e.id==="sign")return true; // Legacy sign edits have no runtime effect.
  if(e?.kind==="arcane-altar")return applyArcaneAltarEdit(w,e,placementCheck);
  if(e?.kind==="railway")return applyRailEdit(w,e);
  if(e?.kind==="room-template"&&e.action==="place")return applyRoomTemplate(w,e);
