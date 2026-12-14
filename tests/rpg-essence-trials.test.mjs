@@ -63,7 +63,7 @@ test("three physical trials reveal mining in the same hub, with no center exits"
  let requests=0;const finish=()=>{requests++;return false;};
  assert.ok(hub.portals.every(p=>Number.isInteger(p.essenceTrialWing)));assert.equal(hub.portals.length,3);assert.equal(g.scene,hub);
  for(const i of [1,0]){
-  portal(g,p=>p.essenceTrialWing===i);assert.equal(g.scene,scenes[i]);assert.match(essenceTrialObjective(g),/Defeat/);
+  portal(g,p=>p.essenceTrialWing===i);assert.equal(g.scene,scenes[i]);assert.match(essenceTrialObjective(g),/Defeat/);assert.equal(g.scene.enemies[0].alert,true);assert.equal(g.scene.enemies[0].returning,false);assert.ok(g.scene.enemies[0].attackAt<=700);
   // The block and RGB mechanics are resolved through actual controls in their
   // own tests; mark only their two seals here to exercise the hub transitions.
   g.essenceTrialRun.states[i].solved=true;scenes[i].trialSealOpen=true;

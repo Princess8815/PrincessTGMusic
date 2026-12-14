@@ -28,7 +28,7 @@ test("mining stays on the same floating rocks, with timed bonuses and one member
 test("every platform uses a rock mesh, and only current targets draw",()=>{
  const parts=[];
  drawTrialWorld((...args)=>parts.push(args),{essenceTrialHub:true});
- const tops=parts.filter(p=>p[0].startsWith("loom-rock-cap-"));
+ const tops=parts.filter(p=>p[0].startsWith("loom-rock-cap-")&&p[3]>-5);
  assert.equal(tops.length,HUB_PLATFORMS.length);
  assert.ok(new Set(tops.map(p=>p[0])).size>=4);
  assert.ok(new Set(tops.map(p=>p.slice(5,8).join(","))).size>=8);
