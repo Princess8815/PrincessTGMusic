@@ -41,7 +41,7 @@ export function essenceQuestStage(g){
 }
 function setStage(g,stage,extra={}){
  const prior=g.featureState?.essenceQuest??{};
- (g.featureState??={}).essenceQuest={version:3,stage,...(prior.airCrafted?{airCrafted:true}:{}),...(prior.spindleXp?{spindleXp:true}:{}),...(prior.focusLootPending===true?{focusLootPending:true}:{}),...extra};
+ (g.featureState??={}).essenceQuest={version:3,stage,...(prior.airCrafted?{airCrafted:true}:{}),...(prior.spindleXp?{spindleXp:true}:{}),...(prior.focusLootPending===true?{focusLootPending:true}:{}),...(prior.brokenSpindleFound===true?{brokenSpindleFound:true}:{}),...extra};
  syncRuneFocus(g);g.renderQuest?.();void g.saves?.save?.();
 }
 export function syncRuneFocus(g){
@@ -65,10 +65,18 @@ export function placeEssenceSorcerer(world,{x,y}){
 }
 const count=(g,id)=>g.inventory?.count?.(id)??0,banked=(g,id)=>(g.bank?.stacks?.[id]??0)>0;
 const one=id=>({id,quantity:1});
+function readyToShowSpindle(g){
+ const saved=g.featureState?.essenceQuest;
+ // The older opening sent the player straight from the tablet to Vey.
+ // Those saves never had a spindle item; resume at the revised conversation.
+ const olderVeyObjective=saved?.version===2&&saved.stage===S.TABLET||
+  saved?.version==null&&saved?.stage===2;
+ return saved?.brokenSpindleFound===true||count(g,BROKEN_SPINDLE)>0||olderVeyObjective;
+}
 export function essenceJournal(g){
  const stage=essenceQuestStage(g),loc=count(g,air.locator)>0,essence=count(g,ESSENCE_ITEM)>0,rune=count(g,air.rune)>0;
  let objective=objectives[stage],target=({[S.NEW]:TABLET,[S.LIBRARY]:LIBRARY,[S.FOCUS]:FOCUS})[stage]??SORCERER;
- if(stage===S.TABLET&&!count(g,BROKEN_SPINDLE)){objective="Examine the focus in the east chamber of "+RUNE_RUINS_NAME+".";target=FOCUS;}
+ if(stage===S.TABLET&&!readyToShowSpindle(g)){objective="Examine the focus in the east chamber of "+RUNE_RUINS_NAME+" and take the broken piece.";target=FOCUS;}
  if(stage===S.SCROLL&&g.featureState?.essenceQuest?.focusLootPending){objective="Take the scroll and strange device from the open focus.";target=FOCUS;}
  if((stage===S.FLETCH||stage===S.FOCUS)&&!count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE)){objective="Ask Vey for another enchanted log.";target=SORCERER;}
  if(stage===S.FOCUS&&count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE))objective="Fletch a Focus spindle using the enchanted log.";
@@ -88,7 +96,7 @@ export function essenceJournal(g){
  return {id:ESSENCE_QUEST,name:title,status:stage===S.DONE?"completed":stage===S.NEW?"unstarted":"started",startNpc:TABLET,
   start:starter,target,...(target===LIBRARY?{interiorTarget:LIBRARIAN,interiorScene:LIBRARY}:{}),
   objective,questPoints:2,spoiler:stage===S.NEW?"Highest combat encounter: Rune Guardian (level 5).":"",
-  notes:history.slice(0,stage)};
+  notes:stage===S.TABLET&&!readyToShowSpindle(g)?["The tablet describes a ball maze. I should look around."]:history.slice(0,stage)};
 }
 export function awakenEssenceRock(g){
  if(essenceQuestStage(g)!==S.READY||!enterEssenceMine(g))return false;
@@ -158,8 +166,8 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
   return tell("Librarian Elowen",stage===S.NEW?["rune-elowen-window","“The books in the window are the ones I’m trying to remember to read. You’re welcome to look through the rest.”"]:["rune-elowen-margins","“If you find anything in the margins, let me know. Whoever owned that book before us had a habit of correcting it.”"]);
  }
  if(id===FOCUS){
-  if(stage===S.TABLET&&!count(g,BROKEN_SPINDLE))return scripted("Old teleport focus","examine",{choices:[
-   choice("Take the broken piece",()=>{if(!inv.add(BROKEN_SPINDLE,1)){g.notify("Make room in your pack for the broken piece.");return;}setStage(g,S.TABLET);}),
+  if(stage===S.TABLET&&!readyToShowSpindle(g))return scripted("Old teleport focus","examine",{choices:[
+   choice("Take the broken piece",()=>{if(!inv.add(BROKEN_SPINDLE,1)){g.notify("Make room in your pack for the broken piece.");return;}setStage(g,S.TABLET,{brokenSpindleFound:true});}),
    choice("Leave it",()=>{})
   ]});
   if(stage===S.FOCUS&&count(g,FOCUS_SPINDLE))return scripted("Old teleport focus","fit",{choices:[
@@ -177,10 +185,10 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  }
  if(id!==SORCERER)return null;
  switch(stage){
- case S.NEW:return say(["rune-vey-intro","“There’s a patch of old stonework west of the road. Most people walk past it. If anything there catches your eye, I’d like to hear about it.”"]);
+ case S.NEW:return say("“Hello. What brings you by?”");
  case S.TABLET:
-  if(!count(g,BROKEN_SPINDLE))return say("“Have you had a look around the ruins yet?”");
-  return scripted(SORCERER_NAME,"find",{onContinue:()=>setStage(g,S.LIBRARY)});
+  if(!readyToShowSpindle(g))return {heading:SORCERER_NAME,silent:true,body:"Take the broken piece from the focus in the east chamber of Broken Gale Ruins before talking to Vey."};
+  return scripted(SORCERER_NAME,"find",{onContinue:()=>setStage(g,S.LIBRARY,{brokenSpindleFound:true})});
  case S.LIBRARY:return say("“Did you check the library? Show Elowen the broken piece. She might recognize it.”");
  case S.BOOK:
   if(!count(g,RUNE_BOOK))return say(["rune-vey-no-book","“Let me see the book when Elowen’s found it.”"]);
