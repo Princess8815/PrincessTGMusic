@@ -1,3 +1,4 @@
+import {altarLocatorRequirement} from "../rpg/script/arcane-catalog.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ARCANE_ALTAR_TYPES,arcaneAltarCatalogue,arcaneFocusNear,arcaneLocatorTarget,arcaneLocatorStatus,arcaneLocatorWaypoint,useArcaneLocator,installThemeParkLawAltar} from "../rpg/script/arcane-altars.js";
@@ -36,8 +37,15 @@ test("all trials have unique connected pedestrian routes to the center and a usa
   const p={mapId:"outside",x:(x+.5)*48,y:(y+.5)*48,radius:11,facing:"up",paidMembership:false};
   const gate=portalNear(w,p);assert.equal(gate.arcaneAltar,type);
   assert.equal(isTravelDoor(w,gate,w),false);
-  if(members.has(type)){assert.equal(moveThroughPortal(w,p,gate),w);p.paidMembership=true;}
-  const room=moveThroughPortal(w,p,gate);assert.notEqual(room,w);
+  const locator="rune_locator_"+type;
+  const carried={count:id=>id===locator?1:0};
+  if(members.has(type)){assert.equal(moveThroughPortal(w,p,gate,{inventory:carried}),w);p.paidMembership=true;}
+  assert.match(altarLocatorRequirement(gate,{count:id=>id==="rune_locator_wrong"?1:0}),/Altar Locator/);
+  assert.equal(moveThroughPortal(w,p,gate),w,"an empty inventory must not enter");
+  assert.equal(moveThroughPortal(w,p,gate,{inventory:{count:id=>Number(id==="rune_"+type)}}),w,"a rune is not a locator");
+  assert.equal(altarLocatorRequirement(gate,carried),"");
+  const room=moveThroughPortal(w,p,gate,{inventory:carried});assert.notEqual(room,w);
+  assert.equal(carried.count(locator),1);
   assert.equal(room.paidRequired,members.has(type));
   const layout=room.tiles.join("\n");assert.equal(geometries.has(layout),false);geometries.add(layout);
   assert.equal(arcaneFocusNear(room,p),null);
@@ -83,7 +91,8 @@ test("the Boardwalk garden Law Altar is unique and the locator leads through the
  assert.match(arcaneLocatorStatus({world:w,player:p}),/via Boardwalk/);
  moveThroughPortal(w,p,w.portals[0]);
  assert.equal(arcaneLocatorWaypoint(w,p).tileY,68);
- const trial=moveThroughPortal(w,p,park.portals[0]);
+ assert.equal(moveThroughPortal(w,p,park.portals[0]),park);
+ const trial=moveThroughPortal(w,p,park.portals[0],{inventory:{count:id=>Number(id==="rune_locator_law")}});
  assert.equal(trial.arcaneTrial.type,"law");
  assert.equal(moveThroughPortal(w,p,trial.portals[0]),park);
  assert.equal(p.y,69.5*48);

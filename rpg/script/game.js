@@ -1,3 +1,4 @@
+import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {stripWorldSignboards} from "./map-signs.js";
 import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js";
 import {CombatLoadouts} from "./combat-loadouts.js";
@@ -527,7 +528,7 @@ export class VillageGame {
     if(!this.paused()&&this.scene?.themePark&&interactPark(this))return;
     if(!this.paused()){
       const scene=this.scene,p=this.player;
-      if(scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene?.id==="outside"&&isEssenceQuestObject(nearestObject(scene,p)?.id)){this.interact();return;}
+      if(scene&&p&&(portalNear(scene,p)?.arcaneAltar||arcaneFocusNear(scene,p))||scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene?.id==="outside"&&isEssenceQuestObject(nearestObject(scene,p)?.id)){this.interact();return;}
     }
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
       const row=this.combatLoadouts.settings("magic");
@@ -558,6 +559,8 @@ export class VillageGame {
       if(this.rangeRun)endRange(this);
       if(isClimbPortal(portal)){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}
       if(!portalMembershipAllowed(this.world,this.player,portal)){this.notify(portal.arcaneAltar?"This altar requires paid membership.":"Paid membership required to enter.");return;}
+      const missingLocator=altarLocatorRequirement(portal,this.inventory);
+      if(missingLocator){this.notify(missingLocator+". Craft it with a stick and stone in Crafting.",true);return;}
       if(scene.essenceTrial){travelEssenceTrial(this,portal,()=>awakenEssenceRock(this));return;}
       if(portal.target===ESSENCE_MINE){this.notify("Ask Sorcerer Vey to teleport you.");return;}
       if(scene.essenceMine){leaveEssenceMine(this);return;}
@@ -572,7 +575,7 @@ export class VillageGame {
       
       if(portal.target===HEDGE_MAZE){if(!payDungeonEntry(this))return;resetMoleRun(this,createGroundEnemies);}
       const custom=this.world.interiors[portal.target];if(custom?.dungeon&&portal.target!==HEDGE_MAZE&&!payDungeonEntry(this))return;if(custom?.devRoom&&custom.dungeon){for(const floor of roomDungeonScenes(this.world,custom)){floor.enemies=createGroundEnemies(floor,this.world.monsters);floor.specialHazards=[];floor.mineHazards=[];floor.objects=floor.objects.filter(o=>!o.monsterLoot);}this.dungeonLoot=[];this.dungeonRunRewards=[];this.dungeonCleared=false;}
-      const arrival=portal.estatePortal?estatePortalArrival(this.world,scene,portal,canOccupy):null;if(portal.estatePortal&&!arrival){this.notify("The next room doorway is blocked.");return;}const facing=this.player.facing;this.combat.stop();const destination=moveThroughPortal(this.world,this.player,arrival?{...portal,arrival}:portal);if(portal.estatePortal)this.player.facing=facing;
+      const arrival=portal.estatePortal?estatePortalArrival(this.world,scene,portal,canOccupy):null;if(portal.estatePortal&&!arrival){this.notify("The next room doorway is blocked.");return;}const facing=this.player.facing;this.combat.stop();const destination=moveThroughPortal(this.world,this.player,arrival?{...portal,arrival}:portal,{inventory:this.inventory});if(portal.estatePortal)this.player.facing=facing;
       if(!this.doorTransferInProgress)this.clearKeys();if(!isTravelDoor(scene,portal,this.world))this.audio.playEffect("interact");this.location.textContent=destination.name;
       if(destination.dungeon)enterDungeonRun(this,destination);
       if(scene.id==="house"&&destination.id==="outside"&&!this.guidesSeen.includes("rain")&&watersCrops(weatherForPlayer(this.world,this.player,this.clock.minutes).condition))this.pendingRainGuide=true;
@@ -728,7 +731,7 @@ export class VillageGame {
     if(this.tileCoordinateHud&&this.tileCoordinateHud.textContent!==tileText)this.tileCoordinateHud.textContent=tileText;
     this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;
     const object=nearestObject(this.scene,this.player),opening=nearbyOpening(scene,this.player);
-    const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player);
+    const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player),missingLocator=altarLocatorRequirement(portal,this.inventory);
     const bed=bedNear(scene,this.player);
     const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(opening){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):key+" · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");}
@@ -736,7 +739,8 @@ export class VillageGame {
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.combat.hostile())this.prompt.hidden=true;else this.prompt.textContent="E · "+slimeBurrowPrompt(this.player);}
-    else if(portal&&!portalMembershipAllowed(this.world,this.player,portal))this.prompt.textContent="Members only · Mine";
+    else if(portal&&!portalMembershipAllowed(this.world,this.player,portal))this.prompt.textContent=portal.arcaneAltar?"Members only · Altar":"Members only · Mine";
+    else if(missingLocator)this.prompt.textContent=missingLocator;
     else if(portal&&isTravelDoor(scene,portal,this.world)){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?(portal.open?"Walk through · "+portal.label:key+" · Open door"):closedMessage(this.buildingHours,portal.target,this.clock.minutes);this.prompt.hidden=false;}
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";

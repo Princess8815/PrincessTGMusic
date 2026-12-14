@@ -21,7 +21,7 @@ test("Whisperwind's gold path is walkable through the windbreaks and reaches the
    assert.ok(canOccupy(s,u*48,v*48,11),"Path blocked at "+u+","+v);
   }
  }
- const p={radius:11};moveThroughPortal(root,p,{target:s.id});
+ const p={radius:11};moveThroughPortal(root,p,{target:s.id,arcaneAltar:"air"},{inventory:{count:id=>Number(id==="rune_locator_air")}});
  assert.equal(arcaneFocusNear(s,p),null);
  Object.assign(p,{x:(AIR_CENTER.x+.5)*48,y:(AIR_CENTER.y+.5)*48});
  assert.equal(arcaneFocusNear(s,p).type,"air");
