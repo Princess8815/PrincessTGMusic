@@ -2,7 +2,7 @@ import {RUNE_SCRIPT} from "./rune-dialogue-v3.js";
 import {openQuestConversation} from "./quest-conversations.js";
 import {ARCANE_RUNES,isStaffLog} from "./arcane-catalog.js";
 import {showQuestCelebration} from "./quest-celebration.js";
-import {enterEssenceMine,essenceEntryAllowed,ESSENCE_ITEM} from "./essence-mine.js";
+import {enterEssenceMine,essenceEntryAllowed,isEssenceMining,ESSENCE_ITEM} from "./essence-mine.js";
 import {LIBRARY,LIBRARIAN,RUNE_RUINS_NAME} from "./missing-rune-world.js";
 import {openRuneFocusMaze} from "./rune-focus-maze.js?v=quest-rewrite";
 import {RUNE_BOOK,ENCHANTED_LOG,FOCUS_SPINDLE,SPELL_SCROLL,BROKEN_LOCATOR,BROKEN_SPINDLE} from "./rune-quest-items.js";
@@ -27,7 +27,7 @@ const history=[
  "Vey enchanted a log for me.", "I made a spindle and fitted it into the focus in the east chamber.",
  "I rolled four glowing balls through the stone rings and into the center. The focus opened.",
  "The scroll held a teleport spell. Vey offered to cast it.",
- "I found the Rune Essence rock beyond three sealed rooms.",
+ "The three wing seals woke the Rune Essence stone in the Loom of Winds.",
  "Vey repaired the Air Altar Locator. It led me toward the Boardwalk.",
  "I used essence to make an Air Rune.", "Vey wonders how many more altars are still out there."
 ];
@@ -82,7 +82,7 @@ export function essenceJournal(g){
  if(stage===S.FOCUS&&count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE))objective="Fletch a Focus spindle using the enchanted log.";
  if(stage===S.BOOK&&!count(g,RUNE_BOOK)){objective="Ask Elowen for another copy of the book.";target=LIBRARY;}
  if(stage===S.READY&&g.scene?.essenceTrial)objective="Explore the sealed rooms.";
- if(stage===S.REPORT)objective=g.scene?.essenceMine?"The chamber holds a moving vein of Rune Essence.":"There is a vein of Rune Essence beyond the sealed rooms.";
+ if(stage===S.REPORT)objective=isEssenceMining(g)?"Gather Rune Essence in the Loom of Winds.":"Bring your Rune Essence to Vey.";
  if(stage===S.LOCATOR){
   if(!loc)objective=banked(g,air.locator)?"Withdraw the Air Altar Locator.":"Ask Vey for a replacement locator.";
   else if(!essence)objective=banked(g,ESSENCE_ITEM)?"Withdraw Rune Essence.":"Ask Vey to send you back for Rune Essence.";
@@ -99,7 +99,7 @@ export function essenceJournal(g){
   notes:stage===S.TABLET&&!readyToShowSpindle(g)?["The tablet describes a ball maze. I should look around."]:history.slice(0,stage)};
 }
 export function awakenEssenceRock(g){
- if(essenceQuestStage(g)!==S.READY||!enterEssenceMine(g))return false;
+ if(essenceQuestStage(g)!==S.READY||!g.scene?.essenceTrialHub||g.scene.trialOpenSeals!==7||!enterEssenceMine(g))return false;
  g.essenceTrialRun=null;setStage(g,S.REPORT);return true;
 }
 export function resetEssenceQuestAfterDefeat(g){

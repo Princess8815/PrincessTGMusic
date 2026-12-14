@@ -3,7 +3,9 @@ import {drawWingInterior} from "./essence-wing-art.js";
 export {buildTrialGuardian,animateTrialGuardian} from "./rune-guardian-rig.js";
 import {roomScene} from './dev-rooms.js';
 import {resetJump} from './player-motion.js';
-export const TRIAL_HUB='essence-trial-hub';
+import {TRIAL_HUB} from "./essence-mine-layout.js";
+import {drawLoomRock,loomRockSupported} from "./loom-rock-art.js";
+export {TRIAL_HUB};
 export const TRIAL_GUARDIANS=['rune_guardian','rune_guardian_gale','rune_guardian_prism'];
 export const TRIAL_NAMES=['The Iron Causeway','The Chromatic Vault','The Shifting Archive'];
 export const trialWingId=i=>'essence-trial-'+(i+1);
@@ -12,7 +14,7 @@ const base={attack:11,strength:4,defense:2,maxHealth:8,maxHit:1,cooldown:5100,re
 const guardians=[{name:'Iron Rune Guardian',color:'#efaa6e',trialModel:0,specials:['hammer_swing']},{name:'Gale Rune Guardian',color:'#71e4df',trialModel:1,trialReach:5,damageType:'ranged',specials:['arrow_volley']},{name:'Prism Rune Guardian',color:'#b997ff',trialModel:2,trialReach:6,damageType:'magic',specials:['fire_blast','cross_beam']}];
 export const HUB_PLATFORMS=[[14,14,20,20],[16,11,18,12],[14,8,16,9],[15,4,19,6],[16,1,18,2],[11,16,12,18],[7,18,9,20],[4,15,5,18],[1,15,2,19],[22,16,23,18],[25,18,27,20],[29,16,30,18],[32,15,33,19],[16,22,18,23],[14,25,16,27],[16,30,18,33],[11,10,12,11],[24,11,25,12],[21,25,22,26]];
 export const HUB_WING_ANCHORS=[[17,2],[2,17],[32,17]];
-export function hubSupported(x,z){return HUB_PLATFORMS.some(([l,t,r,b])=>x>=l&&x<=r+1&&z>=t&&z<=b+1);}
+export function hubSupported(x,z){return HUB_PLATFORMS.some(([l,t,r,b],i)=>loomRockSupported(i,x-l,z-t,r-l+1,b-t+1));}
 export function checkTrialHubLanding(g){
  const s=g.scene,p=g.player;
  if(!s?.essenceTrialHub||p.testFlight||p.devFlying||g.dying)return false;
@@ -33,7 +35,7 @@ export function installTrialLayout(world,arrival,propsForWing=()=>[],tileForWing
  const create=(id,name,w,h,spawn,tiles,props,enemies)=>{const s=roomScene(world,{id,name,width:w,height:h,spawn,exit:spawn,tiles,props,enemies},id,'outside',arrival,true);s.devRoom=false;s.essenceTrial=true;s.enemies=[];world.interiors[id]=s;world.returnPoints[id]={...arrival};return s;};
  const hub=create(TRIAL_HUB,'The Loom of Winds',35,35,{x:17,y:17},Array.from({length:35},()=>'.'.repeat(35)),[],[]);
  hub.essenceTrialHub=true;hub.parkourSupports=hubSupported;hub.essenceTrialIndex=-1;
- hub.portals=[...HUB_WING_ANCHORS.map(([x,y],i)=>portal(x,y,trialWingId(i),{essenceTrialWing:i,label:'Enter '+TRIAL_NAMES[i],arcaneRotation:[2,1,3][i]})),portal(17,32,'essence-mine',{essenceTrialGate:true,label:'Enter the Rune Essence Dungeon',arcaneRotation:0}),portal(17,19,'outside',{arrival:{...arrival},essenceTrialExit:true,label:'Return to Vey',arcaneRotation:2})];
+ hub.portals=[...HUB_WING_ANCHORS.map(([x,y],i)=>portal(x,y,trialWingId(i),{essenceTrialWing:i,label:'Enter '+TRIAL_NAMES[i],arcaneRotation:[2,1,3][i]}))];
  return TRIAL_NAMES.map((name,i)=>{const tiles=Array.from({length:24},(_,z)=>Array.from({length:24},(_,x)=>tileForWing(i,x,z,x===0||z===0||x===23||z===23?['k','a','c'][i]:'.')).join(''));
  const s=create(trialWingId(i),name,24,24,{x:12,y:19},tiles,propsForWing(i),[{monster:TRIAL_GUARDIANS[i],x:12,y:15}]);s.essenceTrialIndex=i;
  const [x,y]=HUB_WING_ANCHORS[i];s.portals=[portal(12,21,TRIAL_HUB,{arrival:{x,y},essenceTrialReturn:true,essenceTrialReturnFrom:i,label:'Return to the Loom of Winds',arcaneRotation:2})];
@@ -41,19 +43,7 @@ export function installTrialLayout(world,arrival,propsForWing=()=>[],tileForWing
 }
 export function drawTrialWorld(add,w){
  if(w.essenceTrialHub){
-  for(const [i,[l,t,r,b]] of HUB_PLATFORMS.entries()){
-   const x=(l+r+1)/2,z=(t+b+1)/2,dx=r-l+1,dz=b-t+1;
-   add('box',0x4c496f,x,-.125,z,dx,.25,dz);
-   for(let a=l;a<=r;a++)for(let q=t;q<=b;q++){
-    const d=((a*31+q*17)>>>0)%7,col=[0xa29daf,0x8d8ca2,0xa5a6b7,0xac9eb8,0x838398,0x928da6,0xa1a0b3][d];
-    add('box',col,a+.5,-.042,q+.5,.965,.085,.964);
-    if(a===l||a===r||q===t||q===b)add('box',0x635a81,a+.5,-.065,q+.5,.98,.14,.98);
-    if((a===l||a===r)&&(q===t||q===b)){add('rock',0x48436b,a+.5,-.77,q+.5,.98,1.35+d*.11,.98,d*.86);add('box',0x9f86b8,a+.5,-.285,q+.5,.68,.07,.67);}
-   }
-   add('cone',0x3a395d,x,-.72,z,dx*.74,1.22,dz*.74,0,Math.PI);
-   add('cone',i%2?0x75c6ce:0xbda0dc,x,-1.25,z,.34,.80,.34,i*.77,Math.PI);
-   if(i===0)for(let a=0;a<3;a++)add('ring',[0xbecfee,0xdbc5ec,0x6ba4b7][a],x,.013+a*.003,z,2.5+a*1.05,2.5+a*1.05,1,0,0,-Math.PI/2);
-  }
+  for(const [i,[l,t,r,b]] of HUB_PLATFORMS.entries())drawLoomRock(add,i,l,t,r-l+1,b-t+1);
   for(let i=0;i<54;i++){
    const a=i*2.39996,r=8+(i*11)%23,x=17.5+Math.cos(a)*r,z=17.5+Math.sin(a)*r,y=-3.5-(i%8)*.81;
    add('rock',i%3===0?0x5e5780:0x414361,x,y,z,.31+i%4*.27,.43+i%6*.17,.42+i%5*.17,a,a*.21);

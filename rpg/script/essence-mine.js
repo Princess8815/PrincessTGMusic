@@ -2,23 +2,14 @@ import {moveThroughPortal} from "./house.js";
 import {resetJump} from "./player-motion.js";
 import {interactionScore} from "./interaction-reach.js";
 import {deliverDungeonReward} from "./fisher-quest.js";
-import {ESSENCE_WIDTH,ESSENCE_HEIGHT,ESSENCE_SPAWN,ESSENCE_EXIT,ESSENCE_CHESTS,essenceSupported,essenceRockAt,essenceBonusAt} from "./essence-mine-layout.js";
-export {ESSENCE_PLATFORMS,ESSENCE_CHEST,essenceSupported,essenceRockAt,essenceBonusAt} from "./essence-mine-layout.js";
-
+import {TRIAL_HUB,essenceRockAt,essenceBonusAt,essenceChestsAt} from "./essence-mine-layout.js";
 export const ESSENCE_MINE="essence-mine",ESSENCE_ORE="rune_ore",ESSENCE_ITEM="rune_essence",ESSENCE_ROD="rod_of_runecrafting";
 export const ESSENCE_RUN_MS=60000,ROD_CHANCE=5000,STRIKE_MS=650;
-const NAME="Rune Essence Dungeon";
-
+export const isEssenceMining=g=>g.scene?.essenceTrialHub===true&&g.essenceRun?.player===g.player&&g.essenceRun?.scene===g.scene;
 export function essenceTimeLabel(run,now=Date.now()){
- const seconds=Math.max(0,Math.ceil((run?.endsAt-now)/1000)||0);
+ if(run?.startsAt==null)return "Ready";
+ const seconds=Math.max(0,Math.ceil((run.endsAt-now)/1000));
  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
-}
-export function addEssenceMine(world,returnPoint){
- const width=ESSENCE_WIDTH,height=ESSENCE_HEIGHT,tiles=Array.from({length:height},(_,z)=>Array.from({length:width},(_,u)=>z===0||z===height-1||u===0||u===width-1?"#":".").join(""));
- const d={id:ESSENCE_MINE,name:NAME,dungeon:true,essenceMine:true,parkourSupports:essenceSupported,elevation:-1,width,height,tileSize:world.tileSize,items:world.items,tiles,spawn:ESSENCE_SPAWN,objects:[],portals:[{...ESSENCE_EXIT,target:"outside",label:"Leave safely · Keep dungeon loot"}],regions:[{name:NAME,startY:0,endY:height}],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},buildings:[],furniture:[],enemySpawns:[],enemies:[]};
- world.interiors[ESSENCE_MINE]=d;
- world.returnPoints[ESSENCE_MINE]={x:returnPoint.x,y:returnPoint.y+1};
- return d;
 }
 export function essenceEntryAllowed(game){
  if(game.combat.hostile()){game.notify("Escape combat before entering the dungeon.");return false;}
@@ -27,17 +18,28 @@ export function essenceEntryAllowed(game){
  return !!game.world?.items?.[ESSENCE_ITEM];
 }
 export function enterEssenceMine(game,now=Date.now()){
- if(game.scene.essenceMine||!essenceEntryAllowed(game))return false;
- game.combat.clearEncounter();game.workQueue.cancel("");game.clearKeys();resetJump(game.player);
- const d=moveThroughPortal(game.world,game.player,{target:ESSENCE_MINE});
- game.essenceRun={player:game.player,scene:d,startsAt:now,endsAt:now+ESSENCE_RUN_MS,opened:new Set(),claimedNode:-1,lastStrikeAt:-Infinity};
+ const hub=game.world.interiors?.[TRIAL_HUB];
+ if(!hub||isEssenceMining(game)||!essenceEntryAllowed(game))return false;
+ const inHub=game.scene===hub;
+ if(inHub ? hub.trialOpenSeals!==7 : game.scene.dungeon)return false;
+ if(!inHub){
+  game.combat.clearEncounter();game.workQueue.cancel("");game.clearKeys();resetJump(game.player);
+  moveThroughPortal(game.world,game.player,{target:TRIAL_HUB,arrival:{x:17,y:19}});
+  // Once Vey has authorized repeat mining, don't replay the three trials.
+  hub.trialOpenSeals=7;
+  if(game.renderer){game.renderer.yaw=0;game.renderer.pitch=-.13;}
+ }
+ // Do not move the player or start the clock when the three quest seals open.
+ game.essenceRun={player:game.player,scene:hub,startsAt:null,endsAt:null,opened:new Set(),claimedNodes:new Set(),lastStrikeAt:-Infinity};
  game.dungeonLoot=[];game.dungeonRunRewards=[];game.dungeonCleared=false;
  updateEssenceMine(game,now);
- game.location.textContent=d.name;
- game.notify("One minute! Mine the traveling rock. Dungeon loot is lost if you fall, but you keep it on a safe exit or when time expires.");
+ game.location.textContent=hub.name;
+ game.notify("The Rune Essence stone is awake. Break your first essence to start the minute.");
  return true;
 }
 export function clearEssenceRun(game){
+ const hub=game.world?.interiors?.[TRIAL_HUB];
+ if(hub){hub.essenceRock=null;hub.essenceBonuses=[];hub.essenceChests=[];hub.essenceOpenedChests=[];}
  game.essenceRun=null;game.dungeonLoot=[];game.dungeonRunRewards=[];game.dungeonCleared=false;
 }
 function secureLoot(game,bag){
@@ -55,11 +57,11 @@ export function abandonEssenceMine(game){
  return leaveEssenceMine(game,"abandon");
 }
 export function leaveEssenceMine(game,reason="leave"){
- if(!game.scene?.essenceMine)return false;
+ if(!isEssenceMining(game))return false;
  const keep=reason==="leave"||reason==="time",bag=game.dungeonLoot??[];
  const amount=bag.reduce((n,d)=>n+d.quantity,0);
  const secured=keep?secureLoot(game,bag):null;
- clearEssenceRun(game);game.combat.clearEncounter();game.workQueue.cancel("");game.clearKeys();resetJump(game.player);
+ clearEssenceRun(game);game.essenceTrialRun=null;game.combat.clearEncounter();game.workQueue.cancel("");game.clearKeys();resetJump(game.player);
  const d=moveThroughPortal(game.world,game.player,{target:"outside"});
  game.player.sprinting=false;game.player.gatherAnim=null;game.player.motionScene=null;game.player.attackAnim=null;
  game.location.textContent=d.name;
@@ -67,32 +69,37 @@ export function leaveEssenceMine(game,reason="leave"){
  if(keep&&amount)void game.saves?.save();
  return true;
 }
-function activeRun(game,now){
- const r=game.essenceRun;return r?.player===game.player&&r?.scene===game.scene&&now<r.endsAt?r:null;
-}
+const elapsed=(r,now)=>r.startsAt==null?null:Math.max(0,now-r.startsAt);
 export function updateEssenceMine(game,now=Date.now()){
- if(!game.scene?.essenceMine||game.dying)return false;
- const r=activeRun(game,now);
- if(!r){if((game.player.parkourFallDepth??0)>0)return false;return leaveEssenceMine(game,game.essenceRun?"time":"fall");}
- game.scene.essenceRock=essenceRockAt(now-r.startsAt);
- const bonus=essenceBonusAt(now-r.startsAt);game.scene.essenceBonus=bonus?.id!==r.claimedNode?bonus:null;
+ if(!isEssenceMining(game)||game.dying)return false;
+ const r=game.essenceRun,p=game.player,t=game.scene.tileSize;
+ if(r.endsAt!=null&&now>=r.endsAt){
+  // The timeout cannot secure loot while the player is already falling.
+  if((p.parkourFallDepth??0)>0||!game.scene.parkourSupports(p.x/t,p.y/t))return false;
+  return leaveEssenceMine(game,"time");
+ }
+ const time=elapsed(r,now);
+ game.scene.essenceRock=essenceRockAt(time);
+ game.scene.essenceBonuses=essenceBonusAt(time).filter(n=>!r.claimedNodes.has(n.id));
+ game.scene.essenceChests=essenceChestsAt(time);
  game.scene.essenceOpenedChests=[...r.opened];
  return false;
 }
 export function checkEssenceLanding(game){
- const scene=game.scene,p=game.player;
- if(!scene.essenceMine||game.dying||p.testFlight||p.devFlying||!p.parkourFallDone)return false;
+ const p=game.player;
+ if(!isEssenceMining(game)||game.dying||p.testFlight||p.devFlying||!p.parkourFallDone)return false;
  p.stats.health=0;
  game.defeated();
  return true;
 }
 export function essenceTarget(game,now=Date.now()){
- const scene=game.scene,p=game.player,t=scene.tileSize,r=activeRun(game,now);
- if(!scene.essenceMine||!r||p.jumpActive||!essenceSupported(p.x/t,p.y/t))return null;
- const elapsed=now-r.startsAt,rock=essenceRockAt(elapsed),node=essenceBonusAt(elapsed);
- const points=ESSENCE_CHESTS.map(chest=>({...chest,kind:"chest",label:r.opened.has(chest.id)?"Inspect emptied "+chest.label:"Open "+chest.label,reach:.67}));
- if(rock.mineable)points.push({...rock,kind:"rock",label:"Mine rune ore",reach:.95});
- if(node&&node.id!==r.claimedNode)points.push({...node,kind:"bonus",label:"Mine bonus essence node",reach:.67});
+ if(!isEssenceMining(game)||game.dying)return null;
+ const scene=game.scene,p=game.player,t=scene.tileSize,r=game.essenceRun;
+ if(r.endsAt!=null&&now>=r.endsAt||p.jumpActive||(p.parkourFallDepth??0)>0||!scene.parkourSupports(p.x/t,p.y/t))return null;
+ const time=elapsed(r,now),rock=essenceRockAt(time);
+ const points=essenceChestsAt(time).map(chest=>({...chest,kind:"chest",label:r.opened.has(chest.id)?"Inspect emptied "+chest.label:"Open "+chest.label,reach:.87}));
+ if(rock.mineable)points.push({...rock,kind:"rock",label:r.startsAt==null?"Break first rune essence":"Mine rune ore",reach:.95});
+ for(const node of essenceBonusAt(time))if(!r.claimedNodes.has(node.id))points.push({...node,kind:"bonus",label:"Mine bonus essence node",reach:.8});
  return points.map(point=>({...point,score:interactionScore(p,point.x*t,point.z*t,point.reach*t,.18*t)})).filter(p=>Number.isFinite(p.score)).sort((a,b)=>a.score-b.score)[0]??null;
 }
 function addRunLoot(g,id,quantity){
@@ -114,7 +121,7 @@ export function strikePermanentRuneOre(game,rock,now=Date.now()){
  game.nextRuneOreStrikeAt=now+STRIKE_MS;playStrike(game,pick);game.notify("Mined 1 rune essence.");return true;
 }
 export function interactEssenceMine(game,now=Date.now(),random=Math.random){
- if(!game.scene.essenceMine)return false;
+ if(!isEssenceMining(game))return false;
  if(updateEssenceMine(game,now))return true;
  const target=essenceTarget(game,now),r=game.essenceRun,p=game.player;
  if(!r||!target){game.notify("Approach a stopped rune rock, a glowing node or a dungeon chest.");return true;}
@@ -124,15 +131,17 @@ export function interactEssenceMine(game,now=Date.now(),random=Math.random){
   addRunLoot(game,ESSENCE_ITEM,target.essence);
   const rod=target.rodChance>0&&p.paidMembership===true&&game.world.items[ESSENCE_ROD]&&random()<1/target.rodChance;
   if(rod)addRunLoot(game,ESSENCE_ROD,1);
-  game.notify(target.essence+" essence added to dungeon loot"+(rod?", plus an incomplete Rod of Runecrafting!":". Keep it by leaving safely."));
+  game.notify(target.essence+" essence added to dungeon loot"+(rod?", plus an incomplete Rod of Runecrafting!":"."));
   game.audio.playEffect("interact");return true;
  }
  const pick=p.equipment.item("pickaxe");
  if(pick?.toolType!=="pickaxe"){game.notify("Equip a pickaxe first.");return true;}
  if(now-r.lastStrikeAt<STRIKE_MS)return true;
  const n=target.kind==="bonus"?3:1;addRunLoot(game,ESSENCE_ITEM,n);
- if(target.kind==="bonus")r.claimedNode=target.id;
- r.lastStrikeAt=now;playStrike(game,pick);
- game.notify(n+" rune essence added to dungeon loot.");
+ if(target.kind==="bonus")r.claimedNodes.add(target.id);
+ const first=r.startsAt==null;
+ if(first){r.startsAt=now;r.endsAt=now+ESSENCE_RUN_MS;}
+ r.lastStrikeAt=now;playStrike(game,pick);updateEssenceMine(game,now);
+ game.notify(first?"One minute. Chase the stone or look for bonus nodes and chests.":n+" rune essence added to dungeon loot.");
  return true;
 }
