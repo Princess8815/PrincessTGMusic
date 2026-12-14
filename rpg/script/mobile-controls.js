@@ -32,7 +32,7 @@ export class MobileControls{
    if(Math.abs(e.movementX??0)+Math.abs(e.movementY??0)>0||
       previous&&(previous.x!==e.clientX||previous.y!==e.clientY))this.setInput("keyboard");
   },true);
-  document.addEventListener("keydown",e=>{if(e.isTrusted)this.setInput("keyboard");},true);
+  document.addEventListener("keydown",e=>{if(e.isTrusted&&!["F7","PrintScreen"].includes(e.key))this.setInput("keyboard");},true);
   for(const [id,out,prop,fallback] of [["rpg-touch-look-sensitivity","rpg-touch-look-value","lookSensitivity",35],["rpg-touch-move-sensitivity","rpg-touch-move-value","moveSensitivity",75],["rpg-mouse-sensitivity","rpg-mouse-value","mouseSensitivity",50]]){
    const input=document.getElementById(id),label=document.getElementById(out);let value=fallback;try{const saved=localStorage.getItem("axolotl-rpg:"+prop);if(saved!==null&&Number.isFinite(Number(saved)))value=Number(saved);}catch{}
    input.value=String(Math.max(Number(input.min),Math.min(Number(input.max),value)));

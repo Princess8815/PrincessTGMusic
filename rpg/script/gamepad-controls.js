@@ -46,13 +46,13 @@ export class GamepadControls{
   this.help=document.createElement("div");this.help.className="rpg-controller-menu-help";this.help.hidden=true;document.body.append(this.help);
   this.cursorEl=document.createElement("div");this.cursorEl.className="rpg-controller-cursor";this.cursorEl.hidden=true;document.body.append(this.cursorEl);
   window.addEventListener("gamepadconnected",()=>this.detect());window.addEventListener("gamepaddisconnected",e=>{if(e.gamepad.index===this.index)this.disconnect();});
-  window.addEventListener("blur",()=>this.suspend());document.addEventListener("visibilitychange",()=>this.suspend());
-  for(const event of ["pointerdown","keydown"])document.addEventListener(event,e=>{if(e.isTrusted){this.active=false;this.keys.clear();this.clearFocus();this.help.hidden=true;this.status.hidden=true;document.body.classList.remove("rpg-controller-active");}},true);
+  window.addEventListener("blur",()=>this.suspend());document.addEventListener("visibilitychange",()=>{if(document.hidden)this.suspend();});
+  for(const event of ["pointerdown","keydown"])document.addEventListener(event,e=>{if(e.isTrusted&&!(event==="keydown"&&["F7","PrintScreen"].includes(e.key))){this.active=false;this.keys.clear();this.clearFocus();this.help.hidden=true;this.status.hidden=true;document.body.classList.remove("rpg-controller-active");}},true);
   this.installMenuTabs();requestAnimationFrame(t=>this.poll(t));
  }
  installMenuTabs(){for(const [id] of panels){const d=document.getElementById(id);if(!d)continue;const nav=document.createElement("nav");nav.className="rpg-menu-tabs";nav.setAttribute("aria-label","Game menu tabs");nav.hidden=true;const left=document.createElement("span"),right=document.createElement("span");left.className=right.className="rpg-menu-bumper";left.textContent="LB / L1";right.textContent="RB / R1";nav.append(left);for(const [target,,label] of panels){const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.menuTab=target;if(id===target)b.setAttribute("aria-current","page");b.onclick=()=>this.openPanel(target);nav.append(b);}nav.append(right);d.prepend(nav);const sync=()=>{nav.hidden=!this.game.active||!d.open||!tabPanel(d);d.classList.toggle("rpg-tabbed-menu",!nav.hidden);};new MutationObserver(sync).observe(d,{attributes:true,attributeFilter:["open","data-station"]});sync();}}
  detect(){let pads=[];try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}return pads.find(p=>p.index===this.index)??pads[0]??null;}
- suspend(){this.game.combat?.cancelBowDraw();this.keys.clear();if(this.game.developer)this.game.developer.pad=null;this.releaseFishing();this.previous=[];this.neutral=true;this.navKey="";this.clearFocus();}
+ suspend(){this.game.combat?.cancelBowDraw();this.keys.clear();if(this.game.developer)this.game.developer.pad=null;this.releaseFishing();this.resumeInput=true;this.navKey="";this.clearFocus();}
  disconnect(){this.suspend();this.index=null;this.active=false;this.status.hidden=true;this.help.hidden=true;document.body.classList.remove("rpg-controller-active");}
  activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Cross jump · Circle inventory / dismount · Hold L3 sprint · D-pad Left sheath / unsheathe · D-pad ↑ hotbar / ↓ XP / → food":"Xbox controller · RT interact · LT use · A jump · B inventory / dismount · Hold L3 sprint · D-pad Left sheath / unsheathe · D-pad ↑ hotbar / ↓ XP / → food";this.status.hidden=!this.game.active;this.game.mobile?.setInput(this.ps?"playstation":"xbox");}
  labels(){return this.ps?{a:"Cross",b:"Circle",x:"Square",y:"Triangle",lb:"L1",rb:"R1",lt:"L2",rt:"R2"}:{a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"};}
@@ -60,11 +60,14 @@ export class GamepadControls{
  releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}if(this.game.life)this.game.life.netPad={x:0,y:0};}
  poll(now){requestAnimationFrame(t=>this.poll(t));const dt=Math.min(.05,Math.max(0,(now-this.last)/1000));this.last=now;const pad=this.detect();
   if(!pad){if(this.index!==null)this.disconnect();return;}
-  if(this.index!==pad.index){this.index=pad.index;this.previous=[];this.neutral=true;if(!this.game.active&&!activeDialog()){this.activate(pad);this.scope=document.querySelector(".home");this.setFocus(document.getElementById("play-button"));}}
+  if(this.index!==pad.index){this.index=pad.index;this.previous=[];this.neutral=true;this.resumeInput=false;if(!this.game.active&&!activeDialog()){this.activate(pad);this.scope=document.querySelector(".home");this.setFocus(document.getElementById("play-button"));}}
   const down=pad.buttons.map((b,i)=>i===BUTTON.lt||i===BUTTON.rt?(this.previous[i]?b.value>.30:b.value>.70):!!b.pressed||b.value>.55),edge=i=>down[i]&&!this.previous[i],lx=pad.axes[0]??0,ly=pad.axes[1]??0,rx=pad.axes[2]??0,ry=pad.axes[3]??0;
   const [x,y]=stickVector(lx,ly),[cx,cy]=stickVector(rx,ry,.18);const dpadX=Number(!!down[15])-Number(!!down[14]),dpadY=Number(!!down[13])-Number(!!down[12]);
-  if(document.hidden||!document.hasFocus()){this.suspend();this.previous=down;return;}
+  if(document.hidden||!document.hasFocus()){if(!this.resumeInput)this.suspend();this.previous=down;return;}
+  // An OS capture overlay can steal focus while a stick is held. On return
+  // suppress held button edges, but let the sticks move immediately.
   if(this.neutral){this.previous=down;if(!down.some(Boolean)&&!x&&!y&&!cx&&!cy)this.neutral=false;return;}
+  if(this.resumeInput){this.previous=down;this.resumeInput=false;}
   const used=down.some(Boolean)||x||y||cx||cy;if(used&&(!this.active||!["xbox","playstation"].includes(this.game.mobile?.inputKind)))this.activate(pad);
   this.keys.clear();this.releaseFishing();
   if(this.active){try{this.update(now,dt,edge,down,x,y,cx,cy,dpadX,dpadY);}catch(e){console.warn("RPG gamepad input",e);this.keys.clear();}}
@@ -94,6 +97,10 @@ export class GamepadControls{
   }
   if(g.mobile?.menuOpen){const root=g.mobile.actions;if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;}if(edge(1)||edge(9)){g.mobile.setMenu(false);this.clearFocus();return;}this.focusFirst(root);const dir=navDirection(x,y),key=dir?.join(",")??"";if(key&&(key!==this.navKey||now>=this.nextNav)){this.navigate(root,...dir);this.nextNav=now+(key!==this.navKey?330:175);}this.navKey=key;if(edge(4)||edge(5)){const items=this.candidates(root),i=items.indexOf(this.focus);if(items.length)this.setFocus(items[(Math.max(0,i)+(edge(5)?1:-1)+items.length)%items.length]);}if(edge(0))this.confirm(root);return;}
   this.scope=null;this.clearFocus();this.help.hidden=true;this.navKey="";
+  // Any gameplay button or deliberate stick input leaves stale mouse cursor
+  // mode without needing mouse capture or disturbing an open menu.
+  if(!g.paused()&&!g.developer?.active&&(down.some((_,i)=>edge(i))||x||y||cx||cy))g.desktopMouse?.resumeController();
+
   if(!g.world||!g.player||g.player.bossCinematic||g.sleeping||g.dying||g.leaving||g.saves?.deathPending||g.saves?.bankPending||g.adminTest?.busy)return;
   if(g.developer?.controller(now,dt,edge,down,x,y,cx,cy)){const hint="Developer mode · "+l.lb+"/"+l.rb+" browse · "+l.y+" select · L3 / View categories · "+l.rt+" pick · "+l.lt+" place · R3 rotate · D-pad up settings · D-pad right mine travel · D-pad down lock menu · "+l.lb+" + Menu exit";if(this.status.textContent!==hint)this.status.textContent=hint;return;}if(this.status.textContent.startsWith("Developer mode"))this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Cross jump · Circle inventory / dismount · Hold L3 sprint · D-pad Left sheath / unsheathe · D-pad ↑ hotbar / ↓ XP / → food":"Xbox controller · RT interact · LT use · A jump · B inventory / dismount · Hold L3 sprint · D-pad Left sheath / unsheathe · D-pad ↑ hotbar / ↓ XP / → food";
   if(g.developer?.busy)return;

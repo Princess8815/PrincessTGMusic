@@ -94,7 +94,7 @@ export class VillageGame {
     this.canvas=document.getElementById("world-canvas");
     this.mountButton=document.createElement("button");this.mountButton.type="button";this.mountButton.hidden=true;this.mountButton.style.cssText="position:absolute;right:12px;bottom:195px;z-index:16;padding:10px";this.mountButton.onclick=()=>dismount(this);this.screen.append(this.mountButton);
     this.renderer=new WorldView(this.canvas);this.renderer.worldSource=()=>this.world;
-    this.recorder=new StarlightRecorder({canvas:()=>this.renderer.view?.shown?this.renderer.view.dom:this.canvas,audio:this.audio,screen:this.screen,active:()=>this.active&&!this.loading?.hidden?false:!!this.active,name:"axolotl-rpg",notify:m=>this.notify(m),beforeOpen:()=>{this.clearKeys();this.mobile?.setMenu(false);this.desktopMouse?.release();},onClose:()=>{this.clearKeys();this.canvas.focus({preventScroll:true});}});this.recorder.menuButton=document.getElementById("rpg-game-recorder");this.recorder.menuButton.onclick=()=>this.recorder.open();
+    this.recorder=new StarlightRecorder({canvas:()=>this.renderer.view?.shown?this.renderer.view.dom:this.canvas,audio:this.audio,screen:this.screen,active:()=>this.active&&!this.loading?.hidden?false:!!this.active,name:"axolotl-rpg",notify:m=>this.notify(m),beforeOpen:()=>{this.clearKeys();this.mobile?.setMenu(false);this.desktopMouse?.release();},onClose:()=>{this.clearKeys();this.canvas.focus({preventScroll:true});},onScreenshot:()=>this.resumeAfterScreenshot()});this.recorder.menuButton=document.getElementById("rpg-game-recorder");this.recorder.menuButton.onclick=()=>this.recorder.open();
     this.keys=new Set();this.heldKeys=new Map();this.controls=new Controls(()=>{this.clearKeys();this.renderBindings();});this.active=false;this.world=null;this.frame=null;this.loadPromise=null;
     this.prompt=document.getElementById("interaction-prompt");
     this.message=document.getElementById("game-message");
@@ -144,9 +144,16 @@ export class VillageGame {
     this.renderBindings();
     document.getElementById("rpg-jump").addEventListener("click",()=>this.jump());document.getElementById("rpg-recover").addEventListener("click",()=>this.recoverTerrain(false));
     document.getElementById("quick-food").addEventListener("click",()=>{if(this.active&&this.world&&!this.paused())this.quickEat();});
+    window.addEventListener("keyup",e=>{if(e.key==="PrintScreen")this.resumeAfterScreenshot();});
     window.addEventListener("blur",()=>this.clearKeys());
     document.addEventListener("visibilitychange",()=>this.clearKeys());
     this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);
+  }
+  resumeAfterScreenshot(){
+    if(!this.active||this.paused()||this.developer?.active)return;
+    this.mobile?.setMenu(false);
+    this.gamepad?.clearFocus();
+    this.desktopMouse?.resumeAfterScreenshot();
   }
   clearKeys() { this.combat?.cancelBowDraw();this.keys.clear();this.heldKeys.clear();this.mobile?.stop();if(this.player)this.player.sprinting=false; }
   renderBindings(){
@@ -363,6 +370,7 @@ export class VillageGame {
     if(panels[action]&&!document.querySelector("dialog[open]:not(#"+panels[action][0]+")")){event.preventDefault();if(!event.repeat)panels[action][1]();return;}
     if(this.inventoryDialog.open&&action==="tool"){event.preventDefault();if(!event.repeat)this.tools.cycle();return;}
     if(this.paused())return;
+    if(!event.repeat&&key!=="escape"&&key!=="printscreen")this.desktopMouse.resumeFromInput();
     if(key==="v"&&!action){event.preventDefault();if(!event.repeat)this.renderer.cycleMode();return;}
     if(this.renderer.firstPersonActive&&(action==="interact"||action==="use"))this.player.facing=cameraFacing(this.renderer.yaw);
     const move={up:"w",down:"s",left:"a",right:"d"}[action];
