@@ -1,3 +1,4 @@
+import {ejectFromSecretSkilling} from "./secret-skilling.js";
 // Existing regions keep their coordinates; expand into empty corners.
 export const EXPANSION_IDS=["fernwood","moonmere","gilded-grove"];
 export function expansionAreas(west,eastX,farmHeight,southY,southHeight,eastWidth){
@@ -35,6 +36,7 @@ export function paidAreaAt(world,x,y,radius=0){
 }
 export function areaAccess(world,player,x,y,radius=0){return player.paidMembership===true||!paidAreaAt(world,x,y,radius);}
 export function ejectFromPaidArea(world,player){
+ if(ejectFromSecretSkilling(world,player))return true;
  if(player.paidMembership===true)return false;
  if(world.interiors?.[player.mapId]?.paidRequired===true){
   const t=world.tileSize;player.mapId="outside";player.x=(world.spawn.x+.5)*t;player.y=(world.spawn.y+.5)*t;player.moving=false;return true;

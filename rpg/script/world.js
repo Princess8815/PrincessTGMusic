@@ -1,3 +1,4 @@
+import {installSecretSkilling} from "./secret-skilling.js";
 import {airGapAt} from "./air-sanctuary.js";
 import {isMapSign,stripWorldSignboards} from "./map-signs.js";
 import {registerArcaneItems} from "./arcane-crafting.js";
@@ -203,6 +204,7 @@ export async function loadWorld({placements=true}={}) {
   installWillowfinHeadwaters(world);
   clearGroveShopSite(world);
   addRegionalCities(world,elevationAtGlobal,(x,z)=>sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(z+.5,HOME_Y),{}));
+  installSecretSkilling(world);
   world.resourceOriginal.tiles=[...world.tiles];
   return stripWorldSignboards(world);
 }

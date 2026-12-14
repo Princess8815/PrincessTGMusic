@@ -1,3 +1,4 @@
+import {secretSkillingAllowed} from "./secret-skilling.js";
 import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {buildingFrame} from "./asset-rotation.js";
 import {minePortalAllowed} from "./custom-mines.js";
@@ -29,9 +30,12 @@ export function portalNear(scene,player){
   return nearest;
 }
 export function portalMembershipAllowed(world,player,portal){
+ const minimum=world.interiors?.[portal.target]?.minimumTier??portal.minimumTier;
+ if(minimum&&!secretSkillingAllowed(player,minimum))return false;
  return player.paidMembership===true||!(portal.paidRequired===true||world.interiors?.[portal.target]?.paidRequired===true);
 }
 export function moveThroughPortal(world,player,portal,{developer=false,inventory}={}){
+  if((portal.minimumTier||world.interiors?.[portal.target]?.minimumTier)&&!portalMembershipAllowed(world,player,portal))return sceneFor(world,player.mapId);
   if(!(developer&&player.devEditing===true)&&(!portalMembershipAllowed(world,player,portal)||altarLocatorRequirement(portal,inventory)))return sceneFor(world,player.mapId);
   const destination=sceneFor(world,portal.target);
   const entering=destination!==world;
@@ -67,7 +71,7 @@ export function estatePortalArrival(world,scene,portal,canOccupy){
 
  // Ordinary building and room doors, not ladders, stairs or dungeon mechanisms.
 export function isTravelDoor(scene,p,world){
- if(!p||p.themeParkGate||p.arcaneAltar||p.roomStair||p.deepGate||p.deepDecision||p.devShaft||p.devShaftExit||p.devPitLadder||p.devMountainMine||p.devWall||p.batCaveMouth||p.caveExit)return false;
+ if(!p||p.secretSkilling||p.themeParkGate||p.arcaneAltar||p.roomStair||p.deepGate||p.deepDecision||p.devShaft||p.devShaftExit||p.devPitLadder||p.devMountainMine||p.devWall||p.batCaveMouth||p.caveExit)return false;
  if(p.roomDoor||p.estatePortal)return true;
  if(scene.dungeon||scene.mine||world.interiors?.[p.target]?.dungeon||world.interiors?.[p.target]?.mine)return false;
  return p.target==="outside"||!!doorBuilding(scene,p)||scene.tiles?.[Math.floor(p.y)]?.[Math.floor(p.x)]==="D"||(scene.id==="outside"&&!!world.interiors?.[p.target]?.portals?.some(q=>q.target==="outside"&&!q.roomStair&&!q.devShaftExit));
