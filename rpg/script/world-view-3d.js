@@ -78,7 +78,7 @@ import {WorldRenderer} from "./renderer.js";
 import {farmTargets,cropDefs} from "./farming.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {TERRAIN} from "./world.js";
+import {blocksViewAboveGround} from "./world.js";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];
@@ -1264,7 +1264,7 @@ export class ThreeWorld{
    if(tile==null||y<floor+.045)return true;
    if(enclosed&&y>roof-.16)return true;
    if(cave&&y>floor+caveRoofHeight(x,z)-.12)return true;
-   return !!(TERRAIN[tile]?.solid&&tile!=="W"&&y<floor+(enclosed?CEILING_HEIGHT:cave?caveRoofHeight(x,z):1.55));
+   return !!(blocksViewAboveGround(w,tile)&&y<floor+(enclosed?CEILING_HEIGHT:cave?caveRoofHeight(x,z):1.55));
   };
   if(enclosed&&mode!=="top"){
    const floor=this.height(w,px,pz),limit=roof-.33;
