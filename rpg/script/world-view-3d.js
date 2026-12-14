@@ -1,3 +1,5 @@
+import {updateDistantSkyline,disposeDistantSkylines} from "./distant-skyline.js";
+import {regionalCityPath} from "./regional-cities.js";
 import {airFallDepth,drawAirSanctuary,updateAirFocus} from "./air-sanctuary.js";
 import {drawEssenceRelic} from "./essence-relic-art.js";
 import {isMapSign} from "./map-signs.js";
@@ -157,7 +159,7 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -230,14 +232,14 @@ export class ThreeWorld{
  updatePathChunk(w,x0,z0,root){
  if(!root)return;
  const records=[];
- for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){const p=pathAt(w,x,z)??themeParkTrailPath(w,x,z)??batTrailPath(w,x,z);if(p)records.push([x,z,p.id,p.rotation]);}
+ for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){const p=pathAt(w,x,z)??themeParkTrailPath(w,x,z)??batTrailPath(w,x,z)??regionalCityPath(w,x,z);if(p)records.push([x,z,p.id,p.rotation]);}
  const stamp=JSON.stringify(records);if(root.userData.pathStamp===stamp)return;root.userData.pathStamp=stamp;
  const old=root.userData.pathMesh;if(old){old.removeFromParent();old.geometry.dispose();root.userData.pathMesh=null;}
  // Separate, non-colliding ground decals. Every vertex follows the same
  // terrain triangles as movement; no flat floating path blocks.
  const paths={positions:[],colors:[],uv:[],indices:[]};
  for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){
-  const path=pathAt(w,x,z)??themeParkTrailPath(w,x,z)??batTrailPath(w,x,z);if(!path||mineCutAt(w,x+.5,z+.5)||w.waterModel?.sample(x+.5,z+.5)?.edge>=0)continue;
+  const path=pathAt(w,x,z)??themeParkTrailPath(w,x,z)??batTrailPath(w,x,z)??regionalCityPath(w,x,z);if(!path||mineCutAt(w,x+.5,z+.5)||w.waterModel?.sample(x+.5,z+.5)?.edge>=0)continue;
   const preset=PATH_PRESETS.find(p=>p.id===path.id);if(!preset)continue;
   const burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null;
   const color=new this.T.Color(preset.color),base=[color.r,color.g,color.b],n=WATER_SUBDIVISIONS,offset=paths.positions.length/3;
@@ -1375,6 +1377,7 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
   this.updateLiveTrains(w,p);
   if(w.railCar||this.railWindows)this.renderRailWindows(w,p,time,weather);
   if(!arcade)this.renderDoorPortal(w,p,time,mode,r,camera,weather);
+  updateDistantSkyline(this,w,p,mode,sky,day);
   this.renderer.render(this.scene,camera);
  }
 }

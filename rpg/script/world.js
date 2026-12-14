@@ -24,6 +24,7 @@ import {interactionScore,cabinetInteractionScore} from "./interaction-reach.js";
 import {addCombatGrounds} from "./combat-grounds.js";
 import {registerCropItems,EXTRA_CROPS} from "./crop-catalog.js";
 import {addNorthernCity} from "./northern-city.js";
+import {addRegionalCities} from "./regional-cities.js";
 import {addFurnitureStore,constructionBlocked,registerFurnitureItems} from "./construction.js";
 import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
@@ -35,7 +36,7 @@ import {installEssenceTrials} from "./essence-trials.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js";
-import {areaAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
+import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaInfo,access,CHUNK} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
@@ -204,6 +205,7 @@ export async function loadWorld({placements=true}={}) {
   installWillowfinHeadwaters(world);
   clearGroveShopSite(world);
   installDeepMine(world);
+  addRegionalCities(world,elevationAtGlobal,(x,z)=>sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(z+.5,HOME_Y),{}));
   world.resourceOriginal.tiles=[...world.tiles];
   return stripWorldSignboards(world);
 }
