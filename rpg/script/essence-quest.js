@@ -24,7 +24,7 @@ const history=[
  "Elowen lent me Windwork and Waystones. The drawing in it has the same pattern as the tablet.",
  "Vey thinks enchanted wood can replace a missing piece in the old focus.",
  "Vey enchanted a log for me.", "I made a spindle and fitted it into the focus in the east chamber.",
- "Four channels carried light into the center. The focus opened.",
+ "I rolled four glowing balls through the stone rings and into the center. The focus opened.",
  "The scroll held a teleport spell. Vey offered to cast it.",
  "I found the Rune Essence rock beyond three sealed rooms.",
  "Vey repaired the Air Altar Locator. It led me toward the Boardwalk.",
