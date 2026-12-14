@@ -1,88 +1,137 @@
-// Visual dressing only. Keep all primitives off playable routes and puzzle tiles.
+// Native architectural meshes for the three trial wings. Decorative geometry
+// occupies the existing walls or sits above player movement; collision is untouched.
+const TAU=Math.PI*2;
+const theme=[
+ {wall:0x55413f, mortar:0x2d262e, trim:0x87634b, base:0x3d3336, bright:0xd0945e, ceiling:0x382b33},
+ {wall:0x798da1, mortar:0x39485d, trim:0x9bb8c4, base:0x4b6179, bright:0xc8e1dc, ceiling:0x496478},
+ {wall:0x544959, mortar:0x302735, trim:0x938096, base:0x3f3544, bright:0xc6a47d, ceiling:0x3b2d44},
+];
+const shades=[
+ [0x604747,0x6e534a,0x594345,0x77584d],
+ [0x7d95a5,0x87a1ad,0x67859b,0x748d9e],
+ [0x604e61,0x6c576b,0x57495a,0x6c5a65],
+];
+export function wingPerimeterTile(w,x,z){
+ return w.essenceTrial&&!w.essenceTrialHub&&x>=0&&z>=0&&x<w.width&&z<w.height&&
+  (x===0||z===0||x===w.width-1||z===w.height-1);
+}
 export function drawWingInterior(add,w){
- const wing=w.essenceTrialIndex;if(![0,1,2].includes(wing))return;
- const box=(c,x,y,z,a,b,d,ry=0,rz=0)=>add("box",c,x,y,z,a,b,d,ry,rz);
- const cyl=(c,x,y,z,a,b,d,ry=0,rz=0)=>add("cylinder",c,x,y,z,a,b,d,ry,rz);
+ const i=w.essenceTrialIndex,mat=theme[i];if(!mat)return;
+ const box=(c,x,y,z,a,b,d,ry=0,rz=0,rx=0)=>add("box",c,x,y,z,a,b,d,ry,rz,rx);
+ const pipe=(c,x,y,z,a,b,d,ry=0,rz=0,rx=0)=>add("cylinder",c,x,y,z,a,b,d,ry,rz,rx);
  const rock=(c,x,y,z,a,b,d,ry=0,rz=0)=>add("rock",c,x,y,z,a,b,d,ry,rz);
- const light=(c,x,y,z,s)=>add("glow-ball",c,x,y,z,s,s,s);
- const far=w.width-1.2,north=.86;
- // Thin floor inlay signals the encounter center without covering the floor.
- const accents=[0xba744e,0x527f90,0x786791],accent=accents[wing],rx=(w.width+1)/2,rz=w.height-8.5;
- for(const side of [-1,1])for(let i=0;i<4;i++){
-  const x=rx+side*(2.45+i*.39),z=rz+(i%2-.5)*.44;
-  box(accent,x,.013,z,.22,.016,.22,Math.PI/4);
+ const lit=(c,x,y,z,a,b,d,ry=0,rz=0,rx=0)=>add("glow-box",c,x,y,z,a,b,d,ry,rz,rx);
+ const wallFrame=(side,u,v,y,fn,...parts)=>{
+  if(side===0)return fn(parts[0],u,y,v,...parts.slice(1));
+  if(side===1)return fn(parts[0],w.width-v,y,u,parts[3],parts[2],parts[1],...(parts.slice(4)));
+  if(side===2)return fn(parts[0],w.width-u,y,w.height-v,...parts.slice(1));
+  return fn(parts[0],v,y,w.height-u,parts[3],parts[2],parts[1],...(parts.slice(4)));
+ };
+ for(let side=0;side<4;side++){
+  const span=side%2?w.height:w.width;
+  const f=(c,u,y,v,a,b,d)=>wallFrame(side,u,v,y,box,c,a,b,d);
+  const e=(c,u,y,v,a,b,d)=>wallFrame(side,u,v,y,lit,c,a,b,d);
+  f(mat.mortar,span/2,2.22,.46,span,4.44,.88);
+  f(mat.base,span/2,.23,.91,span,.46,.18);
+  f(mat.trim,span/2,.48,1.00,span,.12,.14);
+  f(mat.trim,span/2,3.25,.96,span,.14,.17);
+  f(mat.bright,span/2,3.40,.99,span,.045,.12);
+  f(mat.trim,span/2,4.26,.96,span,.16,.21);
+  for(let row=0;row<5;row++){
+   for(let u=1.65-(row%2)*.55;u<span-1;u+=2.05){
+    const c=shades[i][(row*11+Math.floor(u)*7+side)%4];
+    f(c,u,.78+row*.48,.915,1.98,.445,.10);
+   }
+  }
+  for(const u of [2.9,7.4,12,16.6,21.1]){
+   f(mat.base,u,.36,1.02,.54,.65,.21);
+   f(mat.wall,u,1.85,.99,.20,2.48,.22);
+   f(mat.trim,u,2.96,.98,.44,.15,.23);
+   f(mat.trim,u,3.88,.98,.66,.53,.29);
+   if(i===0){
+    // Warm, recessed vent slots and wide floor-to-ceiling flues.
+    f(0x221d27,u,1.62,.99,2.08,1.21,.18);
+    f(0x654643,u,2.20,1.03,2.24,.17,.24);
+    for(let j=0;j<8;j++){
+     const x=u+(j-3.5)*.253;
+     f(mat.trim,x,1.56,1.12,.056,1.04,.15);
+     e(j%3===0?0xf08c43:0xcf502d,x,1.25,1.074,.21,.23,.066);
+    }
+    f(0x906246,u,3.72,1.05,.47,1.1,.35);
+    f(0xb28c6e,u,3.82,1.08,.57,.12,.38);
+   }else if(i===1){
+    // Leaded, pointed prism windows on a warm-white limestone frame.
+    f(0x273d52,u,1.95,1.002,1.77,1.83,.12);
+    f(mat.bright,u,1.01,1.08,1.86,.13,.17);
+    f(mat.bright,u,2.92,1.06,1.12,.12,.15);
+    for(let j=0;j<5;j++){
+     const h=[.83,1.36,1.57,1.36,.83][j],c=[0x4886c4,0x5aa8a8,0xafd4d7,0x9b87b9,0x665e9f][(j+side)%5];
+     e(c,u+(j-2)*.29,1.25+h/2,1.086,.22,h,.057);
+    }
+    f(mat.trim,u,1.32,1.14,1.70,.065,.085);
+    f(mat.trim,u,2.15,1.14,1.70,.065,.085);
+   }else{
+    f(0x392b39,u,1.63,.985,1.79,1.93,.13);
+    for(let shelf=0;shelf<4;shelf++){
+     const y=.72+shelf*.47;
+     f(mat.trim,u,y,1.04,1.69,.065,.19);
+     for(let j=0;j<6;j++){
+      if((j*13+shelf*3+side)%7===1)continue;
+      const size=.16+((j+shelf*2)%4)*.049,c=[0x94574c,0x86704f,0x75637f,0x62807b][(j*3+shelf+side)%4];
+      f(c,u+(j-2.5)*.23,y+.033+size/2,1.061,.14+.027*(j%3),size,.18);
+      f(0xd2b17a,u+(j-2.5)*.23,y+.05+size*.76,1.16,.12,.027,.018);
+     }
+    }
+    f(mat.bright,u,2.58,1.07,1.91,.10,.18);
+    e(0xd8975e,u,3.09,1.09,.21,.30,.113);
+   }
+  }
  }
- // Overhead plates enclose the chambers, above the jump and sight lines.
- const ceiling=[0x534042,0x405569,0x4e435f][wing],lining=[0xa7775c,0x80a0b0,0x8d809b][wing];
- for(const x of [4,9.4,14.6,20])for(const z of [4.2,12,19.7])box(ceiling,x,4.91,z,5.4,.20,7.75);
- for(const z of [4.2,12,19.7]){
-  box(lining,12,4.70,z,22,.19,.22);
-  for(const x of [7.3,16.7]){
-   box(ceiling,x,4.28,z,.08,.76,.08);
-   box(lining,x,3.91,z,.48,.16,.46);
-   add("glow-box",[0xf4ad74,0x9ee3e6,0xc9adfa][wing],x,3.81,z,.34,.10,.30);
+ // Structural ceilings, beams and overhead pieces above the guardian hitboxes.
+ for(const z of [3.7,8.9,14,19.2]){
+  if(i===0){
+   box(mat.ceiling,12,5.04,z,22,.18,5.19);
+   box(0x44313a,12,4.76,z,22.30,.29,.42);
+   for(const x of [4.9,19.1]){
+    pipe(0x8c674f,x,4.43,z,.24,4.78,.24,0,0,Math.PI/2);
+    box(0x6e5349,x,4.59,z,.53,.14,.41);
+    lit(0xe59451,x,4.45,z,.34,.07,.24);
+   }
+  }else if(i===1){
+   box(mat.ceiling,4.4,5.26,z,6.7,.23,5.18);
+   box(mat.ceiling,19.6,5.26,z,6.7,.23,5.18);
+   box(mat.trim,12,4.88,z,22,.16,.30);
+   box(mat.trim,12,5.05,z+2.47,8.65,.28,.27);
+   for(const [j,x] of [9.4,14.6].entries()){
+    pipe(mat.trim,x,4.66,z,.045,.36,.045);
+    rock(j?0x8dc5e4:0xa5d7cc,x,4.24,z,.50,.84,.53,j*.6,.4);
+    add("glow-ball",j?0x86c5de:0xb2e5db,x,4.15,z,.20,.28,.19);
+   }
+  }else{
+   for(const x of [4.5,12,19.5])box(mat.ceiling,x,5.03,z,7.18,.16,4.78);
+   box(0x554050,12,4.62,z,22.30,.18,.21);
+   for(const x of [5.2,13.8,19]){
+    pipe(mat.bright,x,4.28,z,.055,.61,.055);
+    box(mat.base,x,3.93,z,.34,.30,.34);
+    lit(0xe2ac6f,x,3.96,z,.29,.22,.38);
+   }
   }
  }
- if(wing===0){
-  // Furnace bays: blackened frames, embers, slatted vents and copper conduits.
-  const coal=0x342c30,iron=0x554850,copper=0xb57950;
-  for(const x of [3.5,8,17,21]){
-   box(coal,x,.48,north,2.72,.94,.68);
-   box(iron,x,.96,north,2.80,.14,.73);
-   box(0x36222a,x,.46,north+.35,2.18,.63,.055);
-   for(let j=0;j<6;j++){
-    const xx=x+(j-2.5)*.35;
-    box(0x74606a,xx,.49,north+.425,.058,.69,.082);
-    add("glow-box",j%2?0xff8650:0xc94d31,xx,.25,north+.40,.26,.07,.055);
-   }
-   for(const dx of [-1,1]){cyl(copper,x+dx,1.19,north,.14,.52,.14);cyl(iron,x+dx,1.45,north,.26,.10,.26);}
-   box(copper,x,1.52,north,2.30,.09,.10);
+ if(i===0){
+  // Service grates, rivets and floor guides beside the real stone lanes.
+  for(const x of [5.5,18.5]){
+   box(0x3c3336,x,.025,12.25,1.09,.026,11.3);
+   box(0xa47759,x,.042,12.25,1.13,.030,.10);
+   for(let z=6.8;z<17.8;z+=.30)box(0x706068,x,.040,z,.91,.024,.059);
+   for(const d of [-.59,.59])box(0x9a6d51,x+d,.037,12.25,.055,.025,11.3);
   }
-  for(const x of [.85,far])for(const z of [4.5,10.5,16.5,20.3]){
-   box(coal,x,.77,z,.33,1.52,.41);box(iron,x,.23,z,.39,.11,.48);
-   box(copper,x,1.43,z,.39,.105,.52);
-   light(0xffb577,x,1.65,z,.12);
+ }else if(i===1){
+  // Cool ornamental inlays linked to the physical mixing prism.
+  for(const [r,c] of [[2.7,0x86bcc6],[3.07,0xb3c7c6],[4.9,0x6e9db1]])add("ring",c,12.5,.035+r*.002,8.5,r*2,r*2,1,0,0,-Math.PI/2);
+  for(let n=0;n<12;n++){
+   const a=n*TAU/12;
+   box(n%2?0x538a9f:0x97bac6,12.5+Math.sin(a)*4.86,.052,8.5+Math.cos(a)*4.86,.25,.024,.52,a);
   }
- }else if(wing===1){
-  // Optical gallery: cool silvery housings with individually prismatic crystal forms.
-  const colors=[0xed7388,0x82ddb0,0x68b5ec,0xc294f6];
-  for(const [j,x] of [3.65,7.65,16.65,20.65].entries()){
-   const tint=colors[j];box(0x384a60,x,.12,north,2.3,.24,.70);
-   box(0x657f9d,x,.29,north,1.94,.095,.65);
-   for(let k=0;k<3;k++){
-    const xx=x+(k-1)*.46,h=k===1?1.14:.71;
-    rock(tint,xx,.33+h/2,north,.32,h,.37,j*.7+k*.41,(k-1)*.18);
-   }
-   add("glow-ring",tint,x,.67,north+.38,1.65,1.17,1,0,0,0);
-  }
-  for(const x of [.80,far])for(const [j,z] of [4.7,8.8,13.2,17.4,20.7].entries()){
-   const tint=colors[j%4];box(0x314956,x,1.12,z,.34,1.58,.87);
-   box(0x758ca8,x,1.87,z,.43,.09,.96);
-   rock(tint,x,1.26,z,.34,.96,.51,j*.63);
-   light(tint,x,1.85,z,.14);
-  }
- }else{
-  // Receded broken bookcases, worn tablets and exposed rack rails; no new walls.
-  const oak=0x514256,stone=0x6c6273;
-  for(const x of [2.6,6.8,14.55,20.5]){
-   box(stone,x,.12,north,2.34,.24,.59);
-   box(oak,x,1.08,north,2.23,1.71,.31);
-   for(const dx of [-1,1])box(0x817183,x+dx,1.12,north+.14,.12,1.91,.40);
-   for(const y of [.36,.91,1.45,2.01])box(0x927e8d,x,y,north+.20,2.14,.08,.40);
-   for(let shelf=0;shelf<3;shelf++)for(let i=0;i<5;i++){
-    if((shelf*3+i+Math.floor(x))%5===1)continue;
-    const h=.20+((i*7+shelf*3)%4)*.048;
-    box([0x9a7459,0x596577,0x806470,0x8e8371][(i+shelf)%4],x+(i-2)*.275,.40+shelf*.55+h/2,north+.31,.18,h,.20,0,i===4?-.23:0);
-   }
-  }
-  for(const x of [.80,far])for(const [j,z] of [3.1,8.9,15.8,20.5].entries()){
-   const shade=j%2?0x7d6c7e:0x9a8788;
-   rock(stone,x,.30,z,.41,.54,.74,j*.68,.19);
-   box(shade,x,.61,z,.33,.83,.65,0,j%2?.18:-.18);
-   light(0xb997e0,x,1.08,z,.102);
-  }
-  for(const x of [3.1,8.5,14.6,20.7])for(const z of [1.38,1.58]){
-   box(0x625b71,x,.012,z,1.56,.02,.045);
-  }
+  for(const x of [7.6,17.4])box(0x7ca5b2,x,.023,15.0,.10,.027,12);
  }
 }

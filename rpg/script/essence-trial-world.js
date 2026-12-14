@@ -1,3 +1,4 @@
+import {drawArchiveArchitecture} from "./essence-archive-architecture.js";
 import {drawWingInterior} from "./essence-wing-art.js";
 export {buildTrialGuardian,animateTrialGuardian} from "./rune-guardian-rig.js";
 import {roomScene} from './dev-rooms.js';
@@ -65,7 +66,7 @@ export function drawTrialWorld(add,w){
   return;
  }
  const index=w.essenceTrialIndex,c=[0xffa96d,0x76dccc,0xc69bff][index]??0xa9bfd0;
- const floors=[[0x6c5d5b,0x756663,0x7b6760],[0x546072,0x596a7f,0x606c7f],[0x61546e,0x6a5d79,0x746883]][index];
+ const floors=[[0x524b50,0x635756,0x6e5e59],[0x647f95,0x7897a6,0x8ca8b1],[0x665467,0x725d6c,0x7d6770]][index];
  const metal=[0xa17b68,0x709d9f,0xa38bb6][index];
  // Close-laid stone on a shared collision plane. Small joints take light without
  // introducing false steps around the arena, puzzles, or thin gate openings.
@@ -75,21 +76,18 @@ export function drawTrialWorld(add,w){
   if((z===2||z===21)&&(x<8||x>16)||x===2||x===21)add('box',metal,x+.5,.008,z+.5,.86,.012,.045);
  }
  drawWingInterior(add,w);
- // The high beams frame the three wing halls.
- for(const [i,z] of [3,11.5,22].entries()){
-  if(index===2&&i===1)continue;
-  for(const x of [3.0,21.0]){
-   add('box',floors[0],x,1.46,z,.78,2.92,.94);
-   for(const y of [.22,2.45,2.9])add('box',metal,x,y,z,.89,.10,1.02);
-   add('glow-ball',c,x,2.72,z,.14,.14,.14);
+ drawArchiveArchitecture(add,w);
+ // Inlaid rings rendered as thin segments, not luminous paint covering the floor.
+ for(const [j,radius] of [2.59,2.95].entries()){
+  const segs=44;
+  for(let k=0;k<segs;k++){
+   const a=k*2*Math.PI/segs;
+   add('box',j===0?metal:floors[2],12.5+Math.sin(a)*radius,.027+j*.002,15.5+Math.cos(a)*radius,.41,.012,j===0?.052:.075,-a);
   }
-  for(let j=0;j<12;j++){const a=j*Math.PI/12,b=(j+1)*Math.PI/12,x=12+9*Math.cos(a),y=2.85+1.62*Math.sin(a),nx=12+9*Math.cos(b),ny=2.85+1.62*Math.sin(b);add('box',floors[i%floors.length],(x+nx)/2,(y+ny)/2,z,Math.hypot(nx-x,ny-y)+.08,.34,.47,0,Math.atan2(ny-y,nx-x));}
  }
- for(let i=0;i<3;i++)add('ring',i===1?c:0x766e80,12.5,.023+i*.002,15.5,5.4+i*.54,5.4+i*.54,1,0,0,-Math.PI/2);
- for(const x of [9.1,15.9])for(const z of [12.6,18.6]){
-  add('cylinder',0x3d364a,x,.32,z,.44,.64,.44);
-  add('cone',0x6e627f,x,.74,z,.36,.32,.36);
-  add('glow-ball',c,x,.86,z,.14,.14,.14);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,r=2.72;
+  add('box',c,12.5+Math.sin(a)*r,.031,15.5+Math.cos(a)*r,.14,.014,.14,a+Math.PI/4);
  }
 }
 // A cool cloud sea below a sparse, starry sky. Only the hub uses this layer.
