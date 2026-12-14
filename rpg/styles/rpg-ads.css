@@ -1,0 +1,15 @@
+/* Only use spare desktop space. Never pinch the menu or put ads over play. */
+.rpg-ad[hidden]{display:none!important}
+.rpg-ad{background:#12292f;color:#cad9db;border:1px solid #87a5a555;border-radius:10px;padding:.55rem .75rem;text-align:center}
+.rpg-ad-label{display:block;margin-bottom:.33rem;color:inherit;font:600 .68rem/1.15 system-ui;letter-spacing:.08em;text-transform:uppercase}
+.rpg-ad-frame{display:grid;place-items:center;margin:auto;background:#172f35}
+.rpg-ad-frame span{display:none;color:#aabec2;font:500 .8rem/1.2 system-ui}
+.rpg-ad[data-rpg-ad-mode="preview"] .rpg-ad-frame span{display:block}
+.rpg-ad-title{margin:0 auto;width:min(100%,496px)}
+.rpg-ad-title .rpg-ad-frame{width:468px;height:60px}
+.rpg-ad-menu{position:absolute;right:1.55rem;top:11.5rem;width:328px;margin:0}
+.rpg-ad-menu .rpg-ad-frame{width:300px;height:250px}
+@media (min-width:1180px) and (min-height:830px){
+ #changelog-dialog:has(.rpg-ad-menu:not([hidden])){width:min(92vw,1050px);padding-inline-end:475px}
+}
+@media (max-width:1179px), (max-height:829px){.rpg-ad{display:none!important}}
