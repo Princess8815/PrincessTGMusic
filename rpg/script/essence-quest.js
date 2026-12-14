@@ -11,7 +11,7 @@ export const SORCERER="sorcerer-vey",SORCERER_NAME="Sorcerer Vey";
 export const TABLET="vey-wind-tablet",FOCUS="vey-portal-focus";
 export const RUNE_STAGE=Object.freeze({NEW:0,TABLET:1,LIBRARY:2,BOOK:3,LOG:4,FLETCH:5,FOCUS:6,SCROLL:7,READY:8,REPORT:9,LOCATOR:10,RUNE:11,DONE:12});
 const S=RUNE_STAGE, title="The Missing Rune", air=ARCANE_RUNES.air;
-const starter="Inspect the broken tablet in the west chamber of "+RUNE_RUINS_NAME+", outside Willowfin to the northwest.";
+const starter="Inspect the broken tablet in the west chamber of "+RUNE_RUINS_NAME+", beyond the ridge northwest of Willowfin. Follow the trail around the ridge.";
 const objectives=[
  starter,"Tell Vey what you found.","Ask Librarian Elowen about the broken tablet.","Bring Windwork and Waystones to Vey.",
  "Bring one log to Vey.","Fletch a Focus spindle using the enchanted log.","Fit the spindle into the old focus in the east chamber of Broken Gale Ruins.",

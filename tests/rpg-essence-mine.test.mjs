@@ -9,7 +9,8 @@ import {movePlayer,createPlayer} from "../rpg/script/player.js";
 import {walkHeight} from "../rpg/script/landscape-3d.js";
 import {drawEssenceCavern,drawRuneOreBoulder} from "../rpg/script/essence-mine-3d.js";
 import {loadWorld,canOccupy,nearestObject} from "../rpg/script/world.js";
-import {assetCatalogue} from "../rpg/script/world-assets.js";
+import {ExpeditionWindow} from "../rpg/script/expedition.js";
+import {assetCatalogue,prepareWorldAssets} from "../rpg/script/world-assets.js";
 
 const CAPACITY=28,NOW=1000000;
 function fixture(){
@@ -90,6 +91,8 @@ test("bundled world gates entrance through the sorcerer and puts the safe exit o
   assert.equal(portal,undefined);assert.ok(back);
   assert.ok(canOccupy(world,(back.x+.5)*t,(back.y+.5)*t,11));
   assert.equal(world.objects.find(o=>o.id==="sorcerer-vey").name,"Sorcerer Vey");
+  prepareWorldAssets(world);
+  new ExpeditionWindow(world).attach({mapId:"outside",x:31.5*t,y:23.5*t,radius:11,paidMembership:false},{deferLadders:true});
   for(const o of world.objects.filter(o=>o.id==="sorcerer-vey"||o.id?.startsWith("vey-"))){
    assert.ok([[1,0,"left"],[-1,0,"right"],[0,1,"up"],[0,-1,"down"]].some(([dx,dy,facing])=>{
     const x=(o.x+.5+dx)*t,y=(o.y+.5+dy)*t;

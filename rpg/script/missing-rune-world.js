@@ -3,7 +3,9 @@ import {roomScene} from "./dev-rooms.js";
 export const LIBRARY="willowfin-library", LIBRARIAN="willowfin-librarian";
 export const LIBRARY_ENTRY={x:36,y:32};
 export const RUNE_RUINS_NAME="Broken Gale Ruins";
-export const RUNE_RUINS_BOUNDS={startX:21,endX:28,startY:17,endY:22};
+// A separate hillside beyond the ridge, not the grass between village cottages.
+const GALE_X=-18,GALE_Z=-42;
+export const RUNE_RUINS_BOUNDS={startX:21+GALE_X,endX:28+GALE_X,startY:17+GALE_Z,endY:22+GALE_Z};
 // Roofless chambers share a southern courtyard. Wall measurements are in
 // tiles, and also drive collision; rubble and broken paving are walkable.
 const galeWalls=[
@@ -16,14 +18,14 @@ const galeWalls=[
  [25.40,19.71,.75,.32,4],[27.23,19.71,.82,.36,3],
  [22.59,21.00,.96,.32,2],[23.50,21.00,.82,.32,2],[26.71,21.00,1.01,.32,2],[27.47,21.00,.46,.35,2],
  [24.05,21.00,.36,.44,4],[25.97,21.00,.38,.47,3]
-].map(([x,y,w,d,courses])=>({x,y,w,d,courses}));
+].map(([x,y,w,d,courses])=>({x:x+GALE_X,y:y+GALE_Z,w,d,courses}));
 export const RUNE_RELICS=[
- {id:"vey-wind-tablet",relicForm:"tablet",name:"Broken wind-carved tablet",text:"Examine the broken tablet",x:23,y:18},
- {id:"vey-portal-focus",relicForm:"focus",name:"Old teleport focus",text:"Examine the stone focus",x:26,y:18}
+ {id:"vey-wind-tablet",relicForm:"tablet",name:"Broken wind-carved tablet",text:"Examine the broken tablet",x:23+GALE_X,y:18+GALE_Z},
+ {id:"vey-portal-focus",relicForm:"focus",name:"Old teleport focus",text:"Examine the stone focus",x:26+GALE_X,y:18+GALE_Z}
 ];
 
 export function installMissingRuneWorld(w){
- w.runeRuinWalls=galeWalls;
+ w.runeRuinWalls=galeWalls;w.runeRuinBounds=RUNE_RUINS_BOUNDS;
  if(w.regions)w.regions.unshift({id:"broken-gale-ruins",name:RUNE_RUINS_NAME,...RUNE_RUINS_BOUNDS});
  for(const relic of RUNE_RELICS){
   const existing=w.objects.find(o=>o.id===relic.id);
@@ -74,15 +76,28 @@ export function drawRuneRuin(add,o,height){
    }
   }
  }
+ // A worn walking track skirts the ridge, then turns uphill into the courtyard.
+ const trail=[[21.5,-3.5],[21.5,-8.5],[20.5,-10.5],[20.5,-17.5],[19.5,-18.5],[17.5,-18.5],[13.5,-18.5],[9.5,-18.5],[7.5,-18.5],[7.15,-20.82]];
+ for(let i=1;i<trail.length;i++){
+  const [x0,z0]=trail[i-1],[x1,z1]=trail[i],dx=x1-x0,dz=z1-z0;
+  const length=Math.hypot(dx,dz),steps=Math.ceil(length/.22),yaw=Math.atan2(dx,dz);
+  for(let j=0;j<steps;j++){
+   const x=x0+dx*(j+.5)/steps,z=z0+dz*(j+.5)/steps;
+   const h=height(x,z),shift=seed(i*23+j);
+   add("box",j%4===0?0x8b795e:0x988568,x,h+.013,z,.65+shift*.14,.025,length/steps+.014,yaw);
+   if((j+i)%4===1)add("rock-3",0x8c9384,x+Math.cos(yaw)*.34,h+.041,z-Math.sin(yaw)*.34,.09,.057,.09,j*.62);
+  }
+ }
  // Surviving stone floor in both halls, then a broken paved courtyard.
- for(let z=18.36;z<21;z+=.39)for(let x=22.29;x<27.70;x+=.43){
-  const i=Math.round(x*43+z*117);
-  if((z>19.75&&(i%7<3))||i%19===0)continue;
+ for(let z=18.36+GALE_Z;z<21+GALE_Z;z+=.39)for(let x=22.29+GALE_X;x<27.70+GALE_X;x+=.43){
+  const i=Math.round((x-GALE_X)*43+(z-GALE_Z)*117);
+  if((z>19.75+GALE_Z&&(i%7<3))||i%19===0)continue;
   const dx=seed(i)*.046,dz=seed(i+2)*.042,xx=x+dx,zz=z+dz;
   add("box",i%9===0?0x75806c:stone[i%stone.length],xx,height(xx,zz)+.008,zz,.395+dx,.024,.345+dz,seed(i+4)*.09);
  }
  // Broken lintel, a fallen column, and scattered fragments at the wall feet.
- for(const [x,z,a,len] of [[22.54,20.54,.49,.69],[27.32,20.48,-.52,.82],[25.47,18.47,.84,.52]]){
+ for(const [localX,localZ,a,len] of [[22.54,20.54,.49,.69],[27.32,20.48,-.52,.82],[25.47,18.47,.84,.52]]){
+  const x=localX+GALE_X,z=localZ+GALE_Z;
   add("box",0x818476,x,height(x,z)+.095,z,len,.17,.25,a,0,.08);
   add("box",0x626c5e,x+Math.cos(a)*len*.34,height(x,z)+.12,z-Math.sin(a)*len*.34,.22,.21,.27,a,.12);
  }

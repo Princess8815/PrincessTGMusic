@@ -44,7 +44,8 @@ function escapes(b,x,y,r,fx,fy){
  return ex<=ey?(ox===0||Math.sign(ox)===Math.sign(dx))&&Math.abs(dx)>Math.abs(ox)+1e-6:(oy===0||Math.sign(oy)===Math.sign(dy))&&Math.abs(dy)>Math.abs(oy)+1e-6;
 }
 export function objectBlocked(world,x,y,r,fromX,fromY){
- if(world.runeRuinWalls&&x>21-r&&x<29+r&&y>17-r&&y<22+r){
+ const ruins=world.runeRuinBounds;
+ if(ruins&&x>=ruins.startX-r&&x<ruins.endX+r&&y>=ruins.startY-r&&y<ruins.endY+r){
   for(const b of world.runeRuinWalls)if(overlap(b,x,y,r)&&!escapes(b,x,y,r,fromX,fromY))return true;
  }
  for(const o of world.objects??[]){
