@@ -8,7 +8,7 @@ import {walkHeight} from "../rpg/script/landscape-3d.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {moveThroughPortal,planDoorPassage,portalNear,walkedTravelDoor} from "../rpg/script/house.js";
 import {boundaryDoor,enclosedBuilding} from "../rpg/script/interior-shell-3d.js";
-import {LIBRARY,LIBRARY_ENTRY,LIBRARIAN,RUNE_RELICS,RUNE_RUINS_NAME,RUNE_RUINS_BOUNDS,drawRuneRuin} from "../rpg/script/missing-rune-world.js";
+import {LIBRARY,LIBRARY_ENTRY,LIBRARIAN,RUNE_RELICS,RUNE_RUINS_NAME,RUNE_RUINS_BOUNDS,drawRuneRuin,runeTrailWear} from "../rpg/script/missing-rune-world.js";
 
 test("the ruined quest sites and library can be reached on foot and library returns safely",async()=>{
  const fetch=globalThis.fetch,warn=console.warn;
@@ -81,4 +81,18 @@ test("the ruined quest sites and library can be reached on foot and library retu
   assert.equal(moveThroughPortal(w,player,s.portals[0]).id,"outside");
   assert.ok(canOccupy(w,player.x,player.y,11));
  }finally{globalThis.fetch=fetch;console.warn=warn;}
+});
+
+test("the ruin trail is worn into the hillside with feathered edges and no raised planks",()=>{
+ const sample=runeTrailWear(7,-22,23,-3);
+ assert.ok(sample(20.5,-16)>.7);
+ assert.ok(sample(7.2,-20.5)>.65);
+ assert.ok(sample(21.5,-3.53)<.1,"the trail fades into grass at the village end");
+ const edge=sample(20.86,-16);
+ assert.ok(edge>0&&edge<sample(20.5,-16));
+ assert.equal(sample(22,-16),0);
+ assert.equal(runeTrailWear(40,40,48,48),null);
+ const local=runeTrailWear(16,-16,24,-8);
+ assert.equal(local(20.5,-16),sample(20.5,-16),"no color seam at a chunk edge");
+ drawRuneRuin((_,__,x,y,z)=>assert.ok(z<-20,"ruin geometry does not create the trail"),RUNE_RELICS[0],()=>0);
 });

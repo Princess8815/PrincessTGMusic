@@ -53,6 +53,36 @@ export function installMissingRuneWorld(w){
  w.returnPoints[LIBRARY]=back;
 }
 
+// Paint the footpath into the terrain, not over it. Round the old route's
+// corners while keeping the original approach to the ridge and courtyard.
+const trail=[[21.5,-3.5],[21.5,-8.5],[20.5,-10.5],[20.5,-17.5],[19.5,-18.5],[17.5,-18.5],[13.5,-18.5],[9.5,-18.5],[7.5,-18.5],[7.15,-20.82]];
+const roundTrail=points=>[points[0],...points.slice(1).flatMap(([x,z],i)=>{
+ const [a,b]=points[i];return [[.76*a+.24*x,.76*b+.24*z],[.24*a+.76*x,.24*b+.76*z]];
+}),points.at(-1)];
+const roundedTrail=roundTrail(roundTrail(trail));
+const trailSegments=roundedTrail.slice(1).map(([x,z],i)=>{
+ const [a,b]=roundedTrail[i],dx=x-a,dz=z-b;
+ return {a,b,dx,dz,inv:1/(dx*dx+dz*dz),left:Math.min(a,x)-.9,right:Math.max(a,x)+.9,top:Math.min(b,z)-.9,bottom:Math.max(b,z)+.9};
+});
+
+export function runeTrailWear(x0,z0,x1,z1){
+ const here=trailSegments.filter(s=>s.right>=x0&&s.left<=x1&&s.bottom>=z0&&s.top<=z1);
+ if(!here.length)return null;
+ return (x,z)=>{
+  let distance=Infinity;
+  for(const s of here){
+   if(x<s.left||x>s.right||z<s.top||z>s.bottom)continue;
+   const u=Math.max(0,Math.min(1,((x-s.a)*s.dx+(z-s.b)*s.dz)*s.inv));
+   distance=Math.min(distance,(x-s.a-u*s.dx)**2+(z-s.b-u*s.dz)**2);
+  }
+  if(distance===Infinity)return 0;
+  const edge=.59+.085*Math.sin(x*3.7+z*2.1)+.044*Math.sin(x*11.3-z*8.7);
+  const blend=Math.max(0,Math.min(1,(edge-Math.sqrt(distance))/.34));
+  const ends=Math.min(1,Math.hypot(x-21.5,z+3.5)/1.1);
+  return blend*blend*(3-2*blend)*(.84+.12*Math.sin(x*2.1+z*1.7))*ends;
+ };
+}
+
 export function drawRuneRuin(add,o,height){
  // Render the shared architecture once, from the tablet anchor.
  if(o.relicForm!=="tablet")return;
@@ -74,18 +104,6 @@ export function drawRuneRuin(add,o,height){
     add("box",tint,xx,ground+layer*course+h/2-.025,zz,horizontal?width:across,h,horizontal?across:width);
     if(layer===0&&(i+j)%3===0)add("box",0x5f7353,xx,ground+.046,zz,horizontal?width*.69:across+.018,.068,horizontal?across+.018:width*.69);
    }
-  }
- }
- // A worn walking track skirts the ridge, then turns uphill into the courtyard.
- const trail=[[21.5,-3.5],[21.5,-8.5],[20.5,-10.5],[20.5,-17.5],[19.5,-18.5],[17.5,-18.5],[13.5,-18.5],[9.5,-18.5],[7.5,-18.5],[7.15,-20.82]];
- for(let i=1;i<trail.length;i++){
-  const [x0,z0]=trail[i-1],[x1,z1]=trail[i],dx=x1-x0,dz=z1-z0;
-  const length=Math.hypot(dx,dz),steps=Math.ceil(length/.22),yaw=Math.atan2(dx,dz);
-  for(let j=0;j<steps;j++){
-   const x=x0+dx*(j+.5)/steps,z=z0+dz*(j+.5)/steps;
-   const h=height(x,z),shift=seed(i*23+j);
-   add("box",j%4===0?0x8b795e:0x988568,x,h+.013,z,.65+shift*.14,.025,length/steps+.014,yaw);
-   if((j+i)%4===1)add("rock-3",0x8c9384,x+Math.cos(yaw)*.34,h+.041,z-Math.sin(yaw)*.34,.09,.057,.09,j*.62);
   }
  }
  // Surviving stone floor in both halls, then a broken paved courtyard.
