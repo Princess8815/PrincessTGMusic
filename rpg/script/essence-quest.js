@@ -3,7 +3,7 @@ import {ARCANE_RUNES,isStaffLog} from "./arcane-catalog.js";
 import {showQuestCelebration} from "./quest-celebration.js";
 import {enterEssenceMine,essenceEntryAllowed,ESSENCE_ITEM} from "./essence-mine.js";
 import {LIBRARY,LIBRARIAN,RUNE_RUINS_NAME} from "./missing-rune-world.js";
-import {openRuneFocusMaze} from "./rune-focus-maze.js";
+import {openRuneFocusMaze} from "./rune-focus-maze.js?v=labyrinth";
 import {RUNE_BOOK,ENCHANTED_LOG,FOCUS_SPINDLE,SPELL_SCROLL,BROKEN_LOCATOR} from "./rune-quest-items.js";
 
 export const ESSENCE_QUEST="the_missing_rune";
