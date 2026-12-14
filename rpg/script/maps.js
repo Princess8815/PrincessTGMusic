@@ -1,4 +1,4 @@
-import {hubSupported} from "./essence-trial-world.js";
+import {paintLoomMap} from "./essence-trial-world.js";
 import {minimapTileBounds} from "./render-budget.js";
 import {regionAt} from "./world.js";
 import {airRiftAt} from "./air-ruin-floor.js";
@@ -120,8 +120,9 @@ export class MapHUD{
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
   const [x0,y0,x1,y1]=minimapTileBounds(px,py,yaw,center/size);
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.essenceTrialHub?(hubSupported(x+.5,y+.5)?"#9a91ad":"#302744"):w.airSanctuary&&airRiftAt(x+.5,y+.5)?"#3e6879":null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
+  if(w.essenceTrialHub){c.fillStyle="#36465f";c.fillRect(x0*size,y0*size,(x1-x0+1)*size,(y1-y0+1)*size);paintLoomMap(c,size);}
+  else for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.airSanctuary&&airRiftAt(x+.5,y+.5)?"#3e6879":null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
   }
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}
   for(const portal of w.portals??[]){if(portal.hideMapPin)continue;if(portal.target==="slime-dungeon"&&!p.slimeBurrowDiscovered&&!p.devEditing)continue;const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=entranceKind(portal)?"#e3aa68":/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}

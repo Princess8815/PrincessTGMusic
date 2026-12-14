@@ -215,7 +215,7 @@ export function tileAt(world,x,y) {
   if(onFishingDock(world,x/world.tileSize,y/world.tileSize))return "B";
   const tx=Math.floor(x/world.tileSize),ty=Math.floor(y/world.tileSize);return world.visualTile?.(tx,ty)??world.tiles[ty]?.[tx]??"W";
 }
-export function terrainAt(world,x,y) { if(onFishingDock(world,x/world.tileSize,y/world.tileSize))return {name:"Fishing dock",solid:false,speed:1};const tile=tileAt(world,x,y);if(world.airSanctuary&&tile===".")return {name:airGapAt(x/world.tileSize,y/world.tileSize)?"Open chasm":"Carved limestone",solid:false,speed:1};const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
+export function terrainAt(world,x,y) { if(world.essenceTrialHub&&x>=0&&y>=0&&x<world.width*world.tileSize&&y<world.height*world.tileSize)return {name:world.parkourSupports(x/world.tileSize,y/world.tileSize)?"Weathered stone":"Open sky",solid:false,speed:1}; if(onFishingDock(world,x/world.tileSize,y/world.tileSize))return {name:"Fishing dock",solid:false,speed:1};const tile=tileAt(world,x,y);if(world.airSanctuary&&tile===".")return {name:airGapAt(x/world.tileSize,y/world.tileSize)?"Open chasm":"Carved limestone",solid:false,speed:1};const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
 export function centerOf(world,object) {
   return {x:(object.x+.5)*world.tileSize,y:(object.y+.5)*world.tileSize};
 }

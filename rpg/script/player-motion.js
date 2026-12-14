@@ -12,16 +12,18 @@ export function beginFall(p,scene,ground){p.terrainHazard=true;p.jumpActive=true
 export function syncMotionScene(p,scene){if(p.motionScene!==scene||(p.jumpActive&&Math.hypot(p.x-p.motionX,p.y-p.motionY)>scene.tileSize*.8)){resetJump(p);p.motionScene=scene;p.terrainHazard=false;p.recoveryAnchor=null;p.trappedTime=0;}}
 export function advanceJump(p,dt,ground){if(!p.jumpActive)return false;p.jumpGround+=p.jumpVelocity*dt-.5*GRAVITY*dt*dt;p.jumpVelocity-=GRAVITY*dt;p.jumpHeight=Math.max(0,p.jumpGround-ground);return p.jumpGround<=ground&&p.jumpVelocity<=0;}
 export function landJump(p,inWater){if(inWater){if(p.jumpSafe){p.x=p.jumpSafe.x;p.y=p.jumpSafe.y;}p.stats.health=Math.max(0,p.stats.health-1);p.waterLanding=true;}resetJump(p);}
-// The platforms share a floor height, but there is no floor between them.
- // Let the same jump trajectory keep falling until well under the stone.
-export function advanceEssenceParkour(p,scene,dt,platformY){
+// Jump altitude is absolute. Pick a landing only on a downward crossing
+// of that particular rock's top; the void has one separate, lower kill plane.
+export function advanceEssenceParkour(p,scene,dt,platformY,previousY=platformY){
  if(p.parkourFallDone)return;
- const t=scene.tileSize,supported=scene.parkourSupports(p.x/t,p.y/t);
- if(!p.jumpActive){if(supported)return;beginFall(p,scene,platformY);}
- const falling=!supported||(p.parkourFallDepth??0)>.065;
- const reached=advanceJump(p,dt,platformY-(falling?ESSENCE_FALL_DEPTH:0));
+ const t=scene.tileSize,x=p.x/t,z=p.y/t;
+ const support=scene.parkourSurfaceAt?scene.parkourSurfaceAt(x,z):scene.parkourSupports(x,z)?platformY:null;
+ if(!p.jumpActive){if(support!==null)return;beginFall(p,scene,previousY);}
+ const before=p.jumpGround;
+ advanceJump(p,dt,platformY);
+ if(support!==null&&p.jumpVelocity<=0&&before>=support-1e-7&&p.jumpGround<=support){landJump(p,false);return;}
  p.jumpHeight=Math.max(0,p.jumpGround-platformY);
  p.parkourFallDepth=Math.max(0,platformY-p.jumpGround);
- if(reached){if(falling)p.parkourFallDone=true;else landJump(p,false);}
+ if(p.jumpGround<=(scene.parkourFallY??platformY-ESSENCE_FALL_DEPTH))p.parkourFallDone=true;
 }
 export function spendSprint(p,dt){p.sprintTime=(p.sprintTime??0)+dt;while(p.sprintTime>=SPRINT_SECONDS_PER_STAMINA&&p.stats.stamina>0){p.sprintTime-=SPRINT_SECONDS_PER_STAMINA;p.stats.stamina=Math.max(0,p.stats.stamina-1);}if(!p.stats.stamina)p.sprintTime=0;}

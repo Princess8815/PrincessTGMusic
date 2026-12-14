@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {installTrialLayout,TRIAL_HUB,checkTrialHubLanding,hubSupported} from "../rpg/script/essence-trial-world.js";
+import {installTrialLayout,TRIAL_HUB,checkTrialHubLanding,hubSupported,hubSurfaceAt,HUB_FALL_Y,HUB_PLATFORMS,HUB_WING_ANCHORS} from "../rpg/script/essence-trial-world.js";
 import {createPlayer,movePlayer} from "../rpg/script/player.js";
 import {requestJump,ESSENCE_FALL_DEPTH,essenceFallDepth} from "../rpg/script/player-motion.js";
 import {walkHeight} from "../rpg/script/landscape-3d.js";
 
 const trails=[
  [[[17.5,14.22],[17.5,12.77]],[[16.5,11.22],[16.5,9.77]],[[16.3,8.22],[16.3,6.77]],[[17.5,4.22],[17.5,2.77]]],
- [[[14.22,18.5],[12.77,18.5]],[[11.22,18.5],[9.77,18.5]],[[7.22,18.5],[5.77,18.5]],[[4.22,17.5],[2.77,17.5]]],
- [[[20.77,17.5],[22.22,17.5]],[[23.77,18.5],[25.22,18.5]],[[27.77,18.5],[29.22,18.5]],[[30.77,17.5],[32.22,17.5]]],
- [[[17.5,20.77],[17.5,22.22]],[[16.5,23.77],[16.5,25.22]],[[16.5,27.77],[16.5,30.22]]]
+ [[[14.22,18.5],[12.77,18.5]],[[11.5,19],[9.70,19]],[[7.3,18.8],[5.62,18.8]],[[4.35,17.5],[2.77,17.5]]],
+ [[[20.77,17.5],[22.22,17.5]],[[23.65,19],[25.61,19]],[[27.62,19],[29.37,19]],[[30.77,17.5],[32.22,17.5]]],
+ [[[17.5,20.77],[17.5,22.22]],[[17.5,23.68],[17.5,25.57]],[[17.5,27.5],[17.5,29.88]]]
 ];
 function setup(){
  const world={tileSize:48,items:{},interiors:{},returnPoints:{}};
@@ -30,7 +30,7 @@ function walk(g,target){
 }
 function jump(g,from,to){
  const {player:p,scene:w}=g;walk(g,from);
- assert.ok(requestJump(p,w,walkHeight(w,...from)));
+ assert.ok(requestJump(p,w,walkHeight(w,...from)),"could not launch from "+from);
  walk(g,to);
  for(let i=0;i<90&&p.jumpActive;i++){
   movePlayer(p,w,new Set(),1/60);
@@ -60,9 +60,9 @@ function fall(g,hp){
 }
 test("walking off a ledge drops below the platform before a survivable fall returns you to a checkpoint",()=>{
  const g=setup();walk(g,[17.5,14.22]);
- const p=g.player,t=g.scene.tileSize,hp=p.stats.health;
+ const p=g.player,hp=p.stats.health,saved=p.trialSafe.y;
  fall(g,hp);
- assert.equal(p.y,14.22*t);
+ assert.equal(p.y,saved);
  assert.equal(p.stats.health,hp-2);
  assert.equal(essenceFallDepth(g.scene,p),0);
 });
@@ -85,4 +85,29 @@ test("a running jump carries sprint speed across the long gate gap",()=>{
  }
  assert.equal(p.jumpActive,false);
  assert.ok(p.y/t>31,"a running leap reaches well past the lip");
+});
+
+test("actual caps and the true void plane are used for landing at every elevation",()=>{
+ const g=setup(),w=g.scene,p=g.player,t=w.tileSize;
+ assert.ok(new Set(HUB_PLATFORMS.map(a=>a[4])).size>=12);
+ assert.ok(HUB_FALL_Y<Math.min(...HUB_PLATFORMS.map(a=>a[4]))-3);
+ for(const [l,z,r,b,y] of HUB_PLATFORMS){
+  const x=(l+r+1)/2,zz=(z+b+1)/2;
+  p.x=x*t;p.y=zz*t;p.motionScene=null;
+  assert.equal(hubSurfaceAt(x,zz),y);
+  assert.equal(walkHeight(w,x,zz),y);
+  assert.ok(requestJump(p,w,y));
+  for(let i=0;i<60&&p.jumpActive;i++)movePlayer(p,w,new Set(),1/60);
+  assert.ok(!p.jumpActive&&!p.parkourFallDone);
+ }
+ for(const [x,z] of HUB_WING_ANCHORS){
+  assert.ok(hubSupported(x+.5,z+.5));
+  const d=Math.hypot(x-17,z-17);assert.ok(d>=15);
+ }
+ p.x=17.5*t;p.y=13.7*t;p.motionScene=null;
+ for(let i=0;i<90&&!p.parkourFallDone;i++){
+  movePlayer(p,w,new Set(),1/60);
+  assert.equal(p.parkourFallDone,p.jumpGround<=HUB_FALL_Y);
+ }
+ assert.ok(p.parkourFallDone);
 });
