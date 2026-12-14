@@ -4,7 +4,7 @@ import { db } from "../../script/firebase.js";
 import { doc,writeBatch,serverTimestamp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import { SKILLS,defaultSkillSettings,mergeSkillSettings,validSkillSettings,xpForLevel,xpCost } from "./skills.js";
 import { readSkillOverrides } from "./skill-config.js";
-const editable=SKILLS.filter(s=>s.id!=="arcane_crafting");
+const editable=SKILLS.filter(s=>!["arcane_crafting","magic"].includes(s.id));
 const $=id=>document.getElementById(id);
 const content=$("rpg-skill-content"),status=$("rpg-skill-status"),rows=$("rpg-skill-rows"),save=$("rpg-skill-save");
 const fields=[["startLevel",1,30,"Starting level"],["baseXp",1,100000,"Base XP"],["growthPercent",1,100,"Growth percent"]];
