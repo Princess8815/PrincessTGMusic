@@ -4,7 +4,7 @@ import {attachQuestVoice} from "./quest-voice.js";
 export const BOARDWALK_STINGER = [
  {caption:"Across the water, after closing",description:"Two humans lean over a table in a dark boathouse. The Boardwalk glimmers through the window.",quote:"“They rescued Juniper, the Boardwalk’s owner. She’s back with the axolotls.”",view:"0 0 640 300"},
  {caption:"The second mark",description:"A gloved hand moves a brass token from the private dock to the village on a map.",quote:"“I know. Do they have the Founder’s Lantern?”",view:"138 125 384 180"},
- {caption:"Two bells",description:"One human folds the map. The other snuffs the lamp as a second bell rings across the water.",quote:"“They have it.” The second human lets the bell fade. “The bait is set.”",view:"54 10 552 259"}
+ {caption:"Two bells",description:"One human folds the map. The other snuffs the lamp as a second bell rings across the water.",quote:"“They have it.”\n“The bait is set.”",view:"54 10 552 259"}
 ];
 const art=`
 <defs>
@@ -54,7 +54,7 @@ export function openBoardwalkStinger(g){
  d.style.cssText="width:min(46rem,92vw);max-height:90dvh;overflow:auto;background:#171924;color:#f3e5ce;text-align:center";
  heading.id="boardwalk-stinger-caption";d.setAttribute("aria-labelledby",heading.id);
  media.setAttribute("role","img");media.style.cssText="display:block;width:100%;aspect-ratio:640/300;border-radius:.6rem;background:#0f121d";media.innerHTML=art;
- quote.setAttribute("aria-live","polite");quote.style.minHeight="2.8em";
+ quote.setAttribute("aria-live","polite");quote.style.minHeight="2.8em";quote.style.whiteSpace="pre-line";
  next.type=skip.type="button";next.className="menu-button primary";skip.className="menu-button";skip.textContent="Skip scene";
  d.append(heading,media,quote,next,skip);
  const voice=attachQuestVoice(g,d);

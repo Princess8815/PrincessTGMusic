@@ -415,3 +415,16 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 #fishing-marker{width:48px}#fishing-marker .fish-item-icon{max-width:48px}
 .slot-icon .fish-item-icon,.bank-slot-icon .fish-item-icon,.trade-icon .fish-item-icon{width:100%;max-width:44px}
 .cooking-recipe-list h4 .fish-item-icon{width:42px;margin-right:8px}.skill-unlock-icon.fish-item-icon{width:36px;height:auto}
+
+/* A subtitle-like dialogue panel, with replay kept secondary to advancing. */
+.quest-conversation>section{padding:.65rem .85rem;border-inline-start:3px solid #9fcab9;background:#264f4d55;min-height:5.3rem}
+.quest-conversation>section[data-speaker="player"]{border-inline-start-color:#e9b2d0;background:#60426144}
+.quest-conversation-speaker{color:#f4d9a1;letter-spacing:.035em}
+.quest-conversation>section[data-speaker="player"] .quest-conversation-speaker{color:#ffcbe6}
+.quest-conversation-caption{margin:.3rem 0 0;white-space:pre-line;line-height:1.45}
+.quest-conversation-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.65rem}
+.quest-voice-controls{margin-block:.45rem 0}
+.quest-voice-controls[hidden]{display:none}
+.quest-voice-replay{font-size:.8rem;padding:.25rem .5rem;min-height:2.25rem}
+.quest-voice-replay:disabled{opacity:.55}
+#quest-voice-toggle{margin:.15rem 0 .55rem}

@@ -1,5 +1,4 @@
-import {attachQuestVoice} from "./quest-voice.js";
-import {characterVoice} from "./character.js";
+import {openQuestConversation} from "./quest-conversations.js";
 import {ARCANE_RUNES,isStaffLog} from "./arcane-catalog.js";
 import {showQuestCelebration} from "./quest-celebration.js";
 import {enterEssenceMine,essenceEntryAllowed,ESSENCE_ITEM} from "./essence-mine.js";
@@ -121,9 +120,9 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  if(id===TABLET){
   if(stage===S.NEW){
    setStage(g,S.TABLET);
-   return tell("Broken wind tablet",[["rune-tablet-read","rune-player-"+characterVoice(g)],"You brush the dirt from the stone. Four lines curve toward a notch, then stop at a jagged break. Someone has taken the other half, or it’s been gone long enough for the moss to grow over the gap.\n\n“I wonder if Vey has seen something like this.”"]);
+   return tell("Broken wind tablet","Four grooves converge at a jagged break. The other half of the tablet is missing.");
   }
-  return tell("Broken wind tablet",["rune-tablet-close","Below the chipped edge, someone carved four small circles. One is deeper than the others, as if whoever made it came back to it again and again."]);
+  return tell("Broken wind tablet","Four small circles below the break. One has been worn deeper than the others.");
  }
  if(id===LIBRARIAN){
   if(stage===S.LIBRARY||stage===S.BOOK&&!count(g,RUNE_BOOK)){
@@ -135,13 +134,13 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  }
  if(id===FOCUS){
   if(stage===S.FOCUS&&count(g,FOCUS_SPINDLE))
-   return tell("Old teleport focus",["rune-focus-spindle","The spindle slides into the worn socket. Somewhere under the stone, something clicks. A glass bead rolls out of the north channel and comes to rest against a turned piece of track."],()=>openFocus(g),"Turn the channels");
+   return tell("Old teleport focus","Spindle seated. A glass bead waits at the north channel.",()=>openFocus(g),"Turn the channels");
   if(stage===S.SCROLL&&(!count(g,SPELL_SCROLL)||!count(g,BROKEN_LOCATOR))){
    const missing=focusRewards.filter(r=>!count(g,r.id));
    if(inv.exchange([],missing))void g.saves?.save?.();
-   else return tell("Old teleport focus",["rune-focus-pack","The missing pieces are still in the recess. Make room in your pack first."]);
+   else return tell("Old teleport focus","The scroll or locator is still in the recess. Make room in your pack.");
   }
-  return tell("Old teleport focus",stage>=S.SCROLL?["rune-focus-awake","Faint light traces the channels. The recess where the scroll was hidden is still open."]:["rune-focus-dormant","Four channels meet at a shallow socket. You run a finger around its rim and pull back a splinter."]);
+  return tell("Old teleport focus",stage>=S.SCROLL?"The four channels glow. The scroll recess is open.":"Four channels meet at an empty wooden spindle socket.");
  }
  if(id!==SORCERER)return null;
  switch(stage){
@@ -194,7 +193,7 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
   if(stage===S.RUNE&&inv.exchange([one(air.rune)],[])){
    if(!g.player.completedQuests?.includes(ESSENCE_QUEST))(g.player.completedQuests??=[]).push(ESSENCE_QUEST);
    setStage(g,S.DONE);
-   return {heading:title,voice:"rune-vey-complete",body:"Vey holds the rune up to the light. The loose corner of the scroll stirs. “You made that from a piece of rock.” She sets it down carefully. “If one altar was still out there all this time, how many more have we walked past?”",complete:true};
+   return {heading:SORCERER_NAME,voice:"rune-vey-complete",body:"Vey holds the rune up to the light. The loose corner of the scroll stirs. “You made that from a piece of rock.” She sets it down carefully. “If one altar was still out there all this time, how many more have we walked past?”",complete:true};
   }
   if(stage===S.RUNE)return say(["rune-vey-no-rune","“Bring me one Air Rune when you have it.”"],more,"Return for essence");
   if(replaced)return say(["rune-vey-replace","“Try not to lose this one. The needle took me all morning.”"],more,"Return for essence");
@@ -212,15 +211,6 @@ export function openEssenceQuest(g,id,options){
  const info=essenceQuestAction(g,id,options);
  if(!info)return false;
  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
- if(info.complete){showQuestCelebration(g,{name:title,description:info.body,rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"Rune Essence Dungeon"},{icon:"★",label:"2 Quest Points"}]});attachQuestVoice(g,document.getElementById("quest-celebration")).play(info.voice);return true;}
- const d=document.createElement("dialog"),h=document.createElement("h2");
- d.id="essence-quest-dialog";d.className="game-dialog boardwalk-story";h.id="essence-quest-title";d.setAttribute("aria-labelledby",h.id);
- h.textContent=info.heading;d.append(h);
- for(const line of info.body.split("\n\n")){const p=document.createElement("p");p.textContent=line;d.append(p);}
- const voice=attachQuestVoice(g,d);
- const button=(label,action,primary)=>{const b=document.createElement("button");b.type="button";b.className="menu-button"+(primary?" primary":"");b.textContent=label;b.onclick=()=>{voice.stop();d.close();d.remove();action?.();};d.append(b);return b;};
- const action=button(info.button??"Continue",info.action,true);
- if(info.action)button("Not now",null,false);
- d.addEventListener("close",()=>{d.remove();g.clearKeys();if(!document.querySelector("dialog[open]"))g.canvas?.focus();},{once:true});
- document.body.append(d);d.showModal();voice.play(info.voice);action.focus();g.audio?.playEffect("interact");return true;
+ const onFinish=info.complete?()=>showQuestCelebration(g,{name:title,description:"Vey accepted the Air Rune. The locator is yours to keep.",rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"Rune Essence Dungeon"},{icon:"★",label:"2 Quest Points"}]}):null;
+ return openQuestConversation(g,info,{id:"essence-quest-dialog",onFinish});
 }
