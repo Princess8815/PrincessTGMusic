@@ -15,7 +15,7 @@ export class DesktopMouse{
   d.addEventListener("pointerlockchange",()=>{
    this.pending=false;this.lockSerial++;
    if(this.locked){this.wasLocked=true;if(!this.enabled()||this.cursorMode||!this.keyboard())this.release();}
-   else if(this.wasLocked){this.wasLocked=false;this.cursorMode=true;this.escapeAt=performance.now();this.g.clearKeys();}
+   else if(this.wasLocked){this.wasLocked=false;if(this.keyboard()){this.cursorMode=true;this.escapeAt=performance.now();}}
    this.syncCursor();
   });
   d.addEventListener("pointerlockerror",()=>this.captureFailed(this.lockSerial));
@@ -40,18 +40,31 @@ export class DesktopMouse{
  update(){if(!this.enabled()||!this.g.renderer.cameraAvailable||!this.keyboard()||this.cursorMode){if(this.locked||this.pending)this.release();}this.syncCursor();}
  captureFailed(serial){
   if(serial!==this.lockSerial||this.locked)return;
-  this.pending=false;this.cursorMode=true;this.g.clearKeys();this.syncCursor();
+  this.pending=false;this.cursorMode=true;this.syncCursor();
  }
- capture(){
+ capture({preserveKeys=false}={}){
   if(!this.enabled()||!this.g.renderer.cameraAvailable||!this.keyboard())return false;
   if(this.locked){this.cursorMode=false;this.syncCursor();return true;}
   if(this.pending)return true;
-  this.cursorMode=false;this.g.clearKeys();this.canvas.focus({preventScroll:true});
+  this.cursorMode=false;if(!preserveKeys)this.g.clearKeys();this.canvas.focus({preventScroll:true});
   const serial=++this.lockSerial;this.pending=true;this.syncCursor();
   if(!this.canvas.requestPointerLock){this.captureFailed(serial);return false;}
   try{const r=this.canvas.requestPointerLock();r?.catch?.(()=>this.captureFailed(serial));}catch{this.captureFailed(serial);return false;}
   setTimeout(()=>{if(this.pending&&serial===this.lockSerial&&!this.locked)this.captureFailed(serial);},1200);
   return true;
+ }
+ resumeController(){
+  if(this.keyboard()||(!this.cursorMode&&!this.locked&&!this.pending))return;
+  this.release();this.cursorMode=false;this.syncCursor();
+ }
+ resumeAfterScreenshot(){
+  if(!this.enabled())return;
+  this.canvas.focus({preventScroll:true});
+  if(!this.keyboard()){this.resumeController();return;}
+  this.resumeFromInput();
+ }
+ resumeFromInput(){
+  if(this.cursorMode&&this.keyboard()&&!this.locked)this.capture({preserveKeys:true});
  }
  toggleCursor(){
   if(!this.enabled()||!this.g.renderer.cameraAvailable)return false;
@@ -66,8 +79,8 @@ export class DesktopMouse{
   if(this.g.player?.bossCinematic||this.g.player?.deepGateSequence||e.pointerType!=="mouse"||!this.enabled()||!mouseAction(e.button)||e.ctrlKey||e.metaKey||e.altKey)return;
   const g=this.g;
   if(g.renderer.cameraAvailable&&!this.locked){
-   // An initial world click captures the mouse; free-cursor clicks never attack.
-   if(e.button===0&&!this.cursorMode){e.preventDefault();this.capture();}
+   // The first gameplay click resumes the camera, never attacks or uses an item.
+   if(e.button===0||this.cursorMode){e.preventDefault();this.capture({preserveKeys:true});}
    return;
   }
   if(this.cursorMode&&g.renderer.cameraAvailable)return;
