@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {TAU, STOPS, EDGES, cellPoint, makeRuneBoard, plateAngle, polar, stepRuneBall, turnRuneRing} from '../rpg/script/rune-focus-board.js';
+import {TAU, STOPS, EDGES, grooveCuts, cellPoint, makeRuneBoard, plateAngle, polar, stepRuneBall, turnRuneRing} from '../rpg/script/rune-focus-board.js';
 import {commandPoints, planRuneBoard} from './helpers/rune-focus-solver.mjs';
 
 function steer(board,r,a,frames=440){
@@ -30,28 +30,44 @@ test('four cardinal entrances and exactly 25, 15, 5 unique detents, without movi
   assert.equal(r.turn,makeRuneBoard(0).rings[j].turn);
  }
 });
-test('the ball can park on a junction or wall without vetoing multiple turns',()=>{
+test('each solid ring goes through a full revolution with its ball seated in the groove',()=>{
+ for(let i=0;i<3;i++){
+  const b=makeRuneBoard(0),r=b.rings[i],c=[0,0,8][i];
+  const [x,y]=cellPoint(b,i,0,c),radius=Math.hypot(x,y);
+  Object.assign(b.ball,{x,y});
+  assert.ok(grooveCuts(b,i).length>=r.occupied.size);
+  for(let t=0;t<r.stops;t++){
+   assert.ok(turnRuneRing(b,i,1));
+   const [wantX,wantY]=cellPoint(b,i,0,c);
+   assert.ok(Math.hypot(b.ball.x-wantX,b.ball.y-wantY)<1e-7);
+   assert.ok(Math.abs(Math.hypot(b.ball.x,b.ball.y)-radius)<1e-7);
+  }
+  assert.ok(Math.hypot(b.ball.x-x,b.ball.y-y)<1e-7);
+ }
+});
+test('the ball pulls back to its own side before an adjacent shutter closes',()=>{
  const b=makeRuneBoard(0),a=plateAngle(b,0),r=b.rings[0];
  const [x,y]=polar(r.inner+1,a);
  Object.assign(b.ball,{x,y});
- for(const [i,direction] of [[0,-1],[1,1],[0,1],[1,1],[2,-1],[1,-1]]){
-  const original=b.rings[i].turn;
-  assert.ok(turnRuneRing(b,i,direction));
-  assert.notEqual(b.rings[i].turn,original);
-  assert.deepEqual([b.ball.x,b.ball.y],[x,y]);
- }
- stepRuneBall(b,1,0);
- assert.ok(Math.hypot(b.ball.x,b.ball.y)>r.inner,'closed seam resolves on the original side');
+ assert.ok(turnRuneRing(b,1,1));
+ assert.equal(b.motion.carries,false);
+ assert.deepEqual(b.motion.start,{x,y});
+ assert.ok(Math.hypot(b.ball.x,b.ball.y)>=r.inner+9);
+ const seated={x:b.ball.x,y:b.ball.y};
+ assert.ok(turnRuneRing(b,1,1));
+ assert.deepEqual([b.ball.x,b.ball.y],[seated.x,seated.y]);
 });
-test('thick walls do not let a pinned ball skip into another chamber',()=>{
+test('a turn carries the ball in the same corridor, even near a divider',()=>{
  const b=makeRuneBoard(0),a=plateAngle(b,0),r=b.rings[0];
  const [x,y]=polar((r.outer+r.mid)/2,a+2.5*TAU/12-.14);
  Object.assign(b.ball,{x,y});
  assert.ok(turnRuneRing(b,0,-1));
- assert.deepEqual([b.ball.x,b.ball.y],[x,y]);
- stepRuneBall(b,1,0);
- const heading=Math.atan2(b.ball.y,b.ball.x);
- assert.ok(heading<plateAngle(b,0)+2.5*TAU/12,'settles into the original corridor');
+ const {seated,delta,carries}=b.motion;
+ assert.equal(carries,true);
+ const h=Math.atan2(seated.y,seated.x)+delta;
+ const [wantX,wantY]=polar(Math.hypot(seated.x,seated.y),h);
+ assert.ok(Math.hypot(b.ball.x-wantX,b.ball.y-wantY)<1e-7);
+ assert.ok(Math.atan2(b.ball.y,b.ball.x)<plateAngle(b,0)+2.5*TAU/12);
 });
 test('gravity rolls independently of turning, walls block bad routes and the rim contains the ball',()=>{
  const b=makeRuneBoard(0);

@@ -182,10 +182,13 @@ function segments(shapes){
 }
 function rebuild(board){
  board.walls=segments(mazeShapes(board).flatMap(({plate,seam})=>[...plate,...seam]));
+ board.ringGrooves=board.rings.map((_,i)=>segments(grooveCuts(board,i)));
+ board.grooves=[...board.ringGrooves.flat(),...board.rings.flatMap((_,i)=>segments(grooveBridges(board,i)))];
 }
 function nearest(x,y,[ax,ay,bx,by]){
  const dx=bx-ax,dy=by-ay;
- const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
+ const denom=dx*dx+dy*dy;
+ const t=denom>1e-10?clamp(((x-ax)*dx+(y-ay)*dy)/denom,0,1):0;
  return [x-ax-t*dx,y-ay-t*dy];
 }
 function obstructed(x,y,walls){
@@ -207,45 +210,101 @@ function chamber(ring,first){
  }
  return cells;
 }
-export function turnRuneRing(board,i,direction){
- const ring=board.rings[i];if(!ring||board.sunk)return false;
- const b=board.ball;
- board.pin??=locate(board,b.x,b.y);
- b.vx=b.vy=0;
- ring.turn=wrap(ring.turn+(direction<0?-1:1),ring.stops);
- rebuild(board);return true;
+export const GROOVE=17;
+const CENTER_CLEAR=GROOVE/2-BALL-.15;
+const shortAngle=(a)=>wrap(a+Math.PI)-Math.PI;
+const centerline=(r,a,s,b)=>({line:[...polar(r,a),...polar(s,b)]});
+function curve(r,a,b){
+ const end=a+shortAngle(b-a);
+ return {r,a:Math.min(a,end),b:Math.max(a,end)};
 }
-function release(board){
- const parked=board.pin;if(!parked)return;
- board.pin=null;
- const b=board.ball,{i,c}=parked,here=locate(board,b.x,b.y);
- if(i<0){
-  if(obstructed(b.x,b.y,board.walls)){
-   const scale=Math.min(1,(EDGES.at(-1)-CLEAR-.8)/Math.max(1,Math.hypot(b.x,b.y)));
-   b.x*=scale;b.y*=scale;
+function laneRadius(ring,lane){return lane?(ring.inner+ring.mid)/2:(ring.outer+ring.mid)/2;}
+// A ring's groove is a connected network of swept channels cut into a solid
+// plate. Cell walls are still the stops; open cell interiors are no longer
+// all playable surface. Rendering and marble motion share these centerlines.
+export function grooveCuts(board,i){
+ const ring=board.rings[i],base=plateAngle(board,i),out=[];
+ for(const e of ring.links){
+  const [u,v]=e.split(':').map(Number),lu=Number(u>=SECTORS),lv=Number(v>=SECTORS);
+  const a=base+(u%SECTORS)*PITCH,b=base+(v%SECTORS)*PITCH;
+  const r=laneRadius(ring,lu),s=laneRadius(ring,lv);
+  out.push(lu===lv?curve(r,a,b):centerline(r,a,s,b));
+ }
+ for(const side of ['outward','inward'])for(const p of portWindows(board,i,side)){
+  const inward=side==='inward';
+  out.push(centerline(laneRadius(ring,inward),p.center,inward?ring.inner:ring.outer,p.center));
+ }
+ return out;
+}
+export function grooveBridges(board,i){
+ const r=board.rings[i],from=laneRadius(r,1),out=[];
+ for(const p of portWindows(board,i,'inward')){
+  if(i===2){out.push(centerline(from,p.center,18,p.center));continue;}
+  const to=laneRadius(board.rings[i+1],0);
+  for(const q of portWindows(board,i+1,'outward')){
+   if(p.key!==q.key)continue;
+   const diff=shortAngle(q.center-p.center);
+   if(2*portHalf-Math.abs(diff)<2*Math.asin((CLEAR+.8)/r.inner))continue;
+   const a=p.center+diff/2;
+   if(Math.abs(diff)>1e-7)out.push(curve(from,p.center,a),curve(to,a,q.center));
+   out.push(centerline(from,a,to,a));
   }
-  return;
+ }
+ return out;
+}
+function nearestGroove(x,y,grooves){
+ let hit=null,d2=Infinity;
+ for(const seg of grooves){
+  const [dx,dy]=nearest(x,y,seg),d=dx*dx+dy*dy;
+  if(d<d2){d2=d;hit={dx,dy,d2};}
+ }
+ return hit;
+}
+function seat(board,home){
+ const b=board.ball,{i,c}=home,margin=CLEAR+1;
+ if(i<0){
+  const scale=Math.min(1,(EDGES.at(-1)-margin)/Math.max(1,Math.hypot(b.x,b.y)));
+  b.x*=scale;b.y*=scale;return;
  }
  const ring=board.rings[i],cells=chamber(ring,c);
- if(here.i===i&&cells.has(here.c)&&!obstructed(b.x,b.y,board.walls))return;
- // Pause at the exact board coordinate through all turns. On the next tilt,
- // only settle if necessary, into the closest floor of the original chamber.
- // This prevents a wall passing under the pinned ball from skipping corridors.
- const oldAngle=Math.atan2(b.y,b.x),oldR=Math.hypot(b.x,b.y),margin=CLEAR+.8;
+ const oldAngle=Math.atan2(b.y,b.x),oldR=Math.hypot(b.x,b.y);
+ if(oldR>=ring.inner+margin&&oldR<=ring.outer-margin&&!obstructed(b.x,b.y,board.walls)&&
+  nearestGroove(b.x,b.y,board.ringGrooves[i])?.d2<=CENTER_CLEAR**2)return;
  let best=null,dist=Infinity;
  for(const cell of cells){
   const lane=cell>=SECTORS, a=plateAngle(board,i)+(cell%SECTORS)*PITCH;
-  const low=(lane?ring.inner:ring.mid)+margin,high=(lane?ring.mid:ring.outer)-margin;
+  const lo=lane?ring.inner:ring.mid,hi=lane?ring.mid:ring.outer;
+  const pass=ring.links.has(edgeKey(cell,(cell+SECTORS)%(2*SECTORS)));
+  const low=lo+(!lane&&pass?0:margin),high=hi-(lane&&pass?0:margin);
   for(const r of [clamp(oldR,low,high),(low+high)/2,low,high]){
    const maxAngle=Math.max(0,PITCH/2-Math.asin(margin/r)),desired=wrap(oldAngle-a+Math.PI)-Math.PI;
    for(const offset of [clamp(desired,-maxAngle,maxAngle),0,-maxAngle,maxAngle]){
     const [x,y]=polar(r,a+offset),d=(b.x-x)**2+(b.y-y)**2;
-    if(d>=dist||obstructed(x,y,board.walls))continue;
+    if(d>=dist||obstructed(x,y,board.walls)||nearestGroove(x,y,board.ringGrooves[i])?.d2>CENTER_CLEAR**2)continue;
     best=[x,y];dist=d;
    }
   }
  }
  [b.x,b.y]=best??cellPoint(board,i,c>=SECTORS,c%SECTORS);
+}
+export function turnRuneRing(board,i,direction){
+ const ring=board.rings[i];if(!ring||board.sunk)return false;
+ const b=board.ball,start={x:b.x,y:b.y}, home=locate(board,b.x,b.y),r=Math.hypot(b.x,b.y);
+ const carries=home.i===i,sign=direction<0?-1:1,delta=sign*TAU/ring.stops;
+ const touches=(home.i===i-1&&home.i>=0&&r<ring.outer+CLEAR+1)||
+  (home.i===i+1&&r>ring.inner-CLEAR-1)||(i===2&&home.i<0);
+ // Clear the seam on the side the marble is already on before rotating.
+ // Once seated, the marble and occupied plate move as a rigid assembly.
+ if(carries||touches)seat(board,home);
+ const seated={x:b.x,y:b.y};
+ if(carries){
+  const co=Math.cos(delta),si=Math.sin(delta);
+  b.x=seated.x*co-seated.y*si;b.y=seated.x*si+seated.y*co;
+ }
+ b.vx=b.vy=0;
+ board.motion={start,seated,carries,delta};
+ ring.turn=wrap(ring.turn+sign,ring.stops);
+ rebuild(board);return true;
 }
 function collide(b,s){
  const [ax,ay,bx,by]=s;
@@ -261,7 +320,6 @@ export function stepRuneBall(board,tx,ty){
  if(board.sunk)return;
  const b=board.ball,scale=Math.max(1,Math.hypot(tx,ty));
  if(!tx&&!ty){b.vx=b.vy=0;return;}
- release(board);
  b.vx=(b.vx+590*tx/scale*DT)*.973;
  b.vy=(b.vy+590*ty/scale*DT)*.973;
  const speed=Math.hypot(b.vx,b.vy);
@@ -274,6 +332,16 @@ export function stepRuneBall(board,tx,ty){
    const nx=b.x/radius,ny=b.y/radius,v=b.vx*nx+b.vy*ny;
    b.x=nx*max;b.y=ny*max;
    if(v>0){b.vx-=v*nx;b.vy-=v*ny;}
+  }
+ }
+ const r=Math.hypot(b.x,b.y);
+ if(r>EDGES.at(-1)-CLEAR-1){
+  const nearest=nearestGroove(b.x,b.y,board.grooves);
+  if(nearest&&nearest.d2>CENTER_CLEAR**2){
+   const length=Math.sqrt(nearest.d2),nx=nearest.dx/length,ny=nearest.dy/length;
+   b.x-=nx*(length-CENTER_CLEAR);b.y-=ny*(length-CENTER_CLEAR);
+   const out=b.vx*nx+b.vy*ny;
+   if(out>0){b.vx-=out*nx;b.vy-=out*ny;}
   }
  }
  if(Math.hypot(b.x,b.y)<12){board.sunk=true;b.vx=b.vy=0;}
