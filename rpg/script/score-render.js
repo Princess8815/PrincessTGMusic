@@ -1,4 +1,4 @@
-import {scoreEvents,BEAT,LOOP_SECONDS,SAMPLE_RATE} from "./willowfin-score.js";
+import {scoreEvents,BEAT,LOOP_SECONDS,SAMPLE_RATE} from "./willowfin-score.js?v=willowfin-title-1";
 
 const TAU=2*Math.PI,LIMIT=Math.round(LOOP_SECONDS*SAMPLE_RATE),sr=SAMPLE_RATE;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -68,7 +68,7 @@ export function renderScore(mode){
   right[i]+=.144*dryL[j]+.102*dryR[k]+.055*dryL[m];
   peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
  }
- const level=({village:.49,interior:.39,night:.33,cave:.35,loom:.38,combat:.58,boss:.65})[mode];
+ const level=({title:.52,village:.49,interior:.39,night:.33,cave:.35,loom:.38,combat:.58,boss:.65})[mode];
  for(let i=0;i<LIMIT;i++){left[i]*=level/peak;right[i]*=level/peak;}
  return {left,right};
 }

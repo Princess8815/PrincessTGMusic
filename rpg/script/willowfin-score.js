@@ -1,7 +1,7 @@
 // Original score: sixteen 4/4 bars at 96 BPM. All arrangements use one
 // transport, so a change of scene keeps the beat rather than restarting it.
 export const BEAT=60/96,BARS=16,LOOP_SECONDS=4*BEAT*BARS,SAMPLE_RATE=22050;
-export const SCORE_MODES=Object.freeze(["village","interior","night","cave","loom","combat","boss"]);
+export const SCORE_MODES=Object.freeze(["title","village","interior","night","cave","loom","combat","boss"]);
 const warm=[[45,57,60,64,71],[41,53,57,60,67],[48,55,60,64,69],[43,55,59,62,69],
  [45,57,60,64,67],[41,53,57,60,64],[50,57,62,65,69],[40,52,56,59,62]];
 const deep=[[38,50,53,57,64],[34,46,50,53,60],[36,48,51,55,62],[33,45,48,52,59],
@@ -17,7 +17,7 @@ const brightThemes=[
  [[0,76,.83],[1.25,74,.6],[2.25,71,1.5]]
 ];
 export function scoreMood(scene,minutes,hostile=false,active=true){
- if(!active)return "village";
+ if(!active)return "title";
  if(hostile)return scene?.enemies?.some(e=>e.boss&&e.alert&&e.hp>0)?"boss":"combat";
  if(scene?.essenceTrialHub||scene?.airSanctuary)return "loom";
  if(scene?.dungeon||scene?.mine||scene?.customMineFloor||scene?.deepMineFloor)return "cave";
@@ -31,7 +31,31 @@ export function scoreEvents(mode){
  for(let i=0;i<BARS;i++){
   const b=i*4,more=i>=8,ch=(dark?deep:warm)[i%8],root=ch[0];
   const put=(kind,beat,n,len,v,pan=0)=>events.push({kind,beat:b+beat,n,len,v,pan});
-  if(mode==="village"||mode==="interior"){
+  if(mode==="title"){
+   // A title-only arrangement: nylon strings, felt keys and a sustained
+   // cello-like answer. Low register and overlapping tails, no bell ostinato.
+   const opening=[
+    [[.18,64,1.26],[1.67,67,.72],[2.64,69,1.27]],
+    [[.15,67,1.32],[1.82,64,1.56]],
+    [[.2,62,.82],[1.42,64,.7],[2.48,67,1.18]],
+    [[.2,62,2.55]],
+    [[.16,64,1.05],[1.63,69,.68],[2.62,72,1.18]],
+    [[.16,69,1.26],[1.76,67,.64],[2.66,64,1.19]],
+    [[.12,65,1.43],[1.91,62,1.62]],
+    [[.18,64,2.62]]
+   ][i%8];
+   put("bass",0,root-12,3.78,.17,.01);
+   for(const [beat,j,len,v] of [[.02,1,2.4,.205],[.67,2,1.88,.14],[1.37,3,2.32,.17],[2.45,4,1.42,.115],[3.12,2,1.18,.11]])
+    put("guitar",beat,ch[j],len,v,-.39);
+   for(const [beat,n,len] of opening)put("keys",beat,n+(more&&i%4===0?12:0),len,.29,.22);
+   put("bow",.12,ch[2]-12,3.8,.125,-.1);
+   put("bow",more?.52:1.02,ch[3]-(more?0:12),3.75-(more?.52:1.02),more?.118:.077,.51);
+   if(more){
+    put("guitar",.34,ch[3],1.54,.095,.37);
+    put("drum",0,37,.44,.085,-.08);
+    if(i%2===1)put("drum",2.5,42,.36,.062,.22);
+   }
+  }else if(mode==="village"||mode==="interior"){
    for(const [beat,j,len,v] of [[0,1,1.06,.15],[.75,3,1,.105],[1.45,4,.88,.12],[2.1,2,1,.13],[3,3,.9,.11],[3.6,4,.68,.085]]){
     put(mode==="village"?"guitar":"keys",beat,ch[j],len,v,-.32);
    }

@@ -1,7 +1,7 @@
 import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
-import {AdaptiveScore} from "./adaptive-score.js";
-import {scoreMood} from "./willowfin-score.js";
+import {AdaptiveScore} from "./adaptive-score.js?v=willowfin-title-1";
+import {scoreMood} from "./willowfin-score.js?v=willowfin-title-1";
 import {roomWaterHeight} from "./room-terrain.js";
 
 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -23,7 +23,7 @@ export class RpgAudio {
     this.effectsBus = null;
     this.ambienceBus = null;
     this.ambienceVolume = .45;
-    this.soundscape = "village";
+    this.soundscape = "title";
     this.ambienceKind = "none";
     this.nextAmbient = 0;
     this.ambientLayers=new Map();this.locationTargets={};this.nextLocationScan=0;this.ambientNoise=null;this.loopBuffers=new Map();this.ambientRetry=new Map();
