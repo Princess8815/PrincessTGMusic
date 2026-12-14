@@ -37,7 +37,7 @@ export const isStaffLog=id=>id==="wood"||/_log$/.test(id);
 export const plainStaffId=log=>log==="wood"?"wooden_staff":log.replace(/_log$/,"_staff");
 export const attunedStaffId=log=>"attuned_"+plainStaffId(log);
 const logName=(id,item)=>id==="wood"?"Wooden":item.name.replace(/ Log$/i,"");
-export const arcaneStaffLogs=items=>Object.entries(items).filter(([id])=>isStaffLog(id));
+export const arcaneStaffLogs=items=>Object.entries(items).filter(([id,item])=>!item.questItem&&isStaffLog(id));
 export function itemMembershipRestriction(item,player) {
  return item?.arcaneMembersOnly===true&&player?.paidMembership!==true?"Paid membership required to obtain or use this item.":"";
 }
