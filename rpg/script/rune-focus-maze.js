@@ -1,5 +1,5 @@
-import {TAU, PITCH, SECTORS, WALL, BALL, EDGES, DT, polar as at, makeRuneBoard, mazeShapes,
- plateAngle, portWindows, seamWalls, stepRuneBall, turnRuneRing} from './rune-focus-board.js';
+import {TAU, WALL, BALL, EDGES, DT, GROOVE, polar as at, makeRuneBoard, grooveCuts, grooveBridges, mazeShapes,
+ plateAngle, portWindows, stepRuneBall, turnRuneRing} from './rune-focus-board.js';
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const names=['Outer','Middle','Center'];
 const portColors=['#86ded2','#e6b881','#d3afef','#9bc9fa','#f2a0b2'];
@@ -54,9 +54,9 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
  const reset=dialog.querySelector('[data-reset]');
  const dial=svg('svg',{class:'rune-dial',viewBox:'-222 -222 444 444','aria-label':'Circular stone labyrinth'});
  holder.append(dial);
- let stage=0, selected=0, board, ringEls, seams, marble, well, arrow, frame, closed=false, last=null, accumulator=0, turning=null;
+ let stage=0, selected=0, board, ringEls, seams, bridges, marble, well, arrow, frame, closed=false, last=null, accumulator=0, turning=null;
  const queuedTurns=[];
- let prev=[], priorPad, lastNav=0, sinkAt=null, pointer=null, touch=[0,0];
+ let prev=[], priorPad, lastNav=0, sinkAt=null, pointer=null, touch=[0,0], heldTurn=0, repeatAt=0;
  const keys=new Set(), clearInput=()=>{keys.clear();pointer=null;touch=[0,0];}, reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  function close(){
   if(closed)return;
@@ -66,49 +66,50 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
  }
  function select(i){
   selected=clamp(i,0,board.rings.length-1);
-  ringEls.forEach(({glow,path,hit,band},j)=>{
+  ringEls.forEach(({selection,hit,band},j)=>{
    const on=j===selected;
-   glow.setAttribute('opacity',on?'1':'0');
-   band.setAttribute('opacity',on?'.67':'.28');
-   path.setAttribute('stroke',on?'#b49b55':'#617d7c');
+   selection.setAttribute('opacity',on?'1':'0');
+   band.setAttribute('stroke',on?'url(#rf-gold-stone)':'url(#rf-stone)');
    hit.setAttribute('aria-pressed',String(on));
   });
  }
  function turn(direction,now=performance.now(),index=selected){
   if(board.sunk)return;
   if(turning){queuedTurns.push({direction,index});return;}
-  const before=plateAngle(board,index);
   if(!turnRuneRing(board,index,direction))return;
-  const delta=(direction<0?-1:1)*TAU/board.rings[index].stops;
-  if(!reduced)turning={index,before,delta,start:now};
+  const motion=board.motion;
+  const seating=Math.hypot(motion.start.x-motion.seated.x,motion.start.y-motion.seated.y)>.1?65:0;
+  if(!reduced)turning={...motion,index,start:now,from:motion.start,seating,
+   time:115+Math.min(90,Math.abs(motion.delta)*65)};
   else redraw();
  }
  function redraw(){
   const shapes=mazeShapes(board);
   for(let i=0;i<ringEls.length;i++){
-   const {group,stone,path,glow,marks}=ringEls[i];
-   group.removeAttribute('transform');
-   const d=strokePath(shapes[i].plate);
-   path.setAttribute('d',d);glow.setAttribute('d',d);
+   const {group,cut,bevel,marks,gearing}=ringEls[i];
+   group.removeAttribute('transform');marks.removeAttribute('transform');
+   const etched=strokePath(grooveCuts(board,i));
+   cut.setAttribute('d',etched);bevel.setAttribute('d',etched);
+   const connecting=strokePath(grooveBridges(board,i));
+   for(const path of bridges[i]){path.setAttribute('d',connecting);path.removeAttribute('opacity');}
    const ring=board.rings[i],base=plateAngle(board,i);
-   const filled=[];
-   for(let lane=0;lane<2;lane++)for(let j=0;j<SECTORS;j++){
-    if(ring.occupied.has(j+lane*SECTORS))continue;
-    const a=base+(j-.5)*PITCH,b=a+PITCH, hi=lane?ring.mid:ring.outer,lo=lane?ring.inner:ring.mid;
-    filled.push('M'+at(hi,a).join(' ')+' A'+hi+' '+hi+' 0 0 1 '+at(hi,b).join(' ')+' L'+at(lo,b).join(' ')+' A'+lo+' '+lo+' 0 0 0 '+at(lo,a).join(' ')+' Z');
+   const dents=[];
+   for(let j=0;j<ring.stops;j++){
+    const a=base+j*TAU/ring.stops;
+    dents.push('M'+at(ring.outer-2,a).join(' ')+' L'+at(ring.outer-(j===0?6:3.4),a).join(' '));
    }
-   stone.setAttribute('d',filled.join(' '));
+   gearing.setAttribute('d',dents.join(' '));
    marks.replaceChildren();
    for(const side of ['inward','outward'])for(const p of portWindows(board,i,side)){
-    const r=side==='inward'?board.rings[i].inner+9:board.rings[i].outer-9,[x,y]=at(r,p.center);
-    const sign=svg('text',{x,y,fill:portColors[p.key],'font-size':10,'font-family':'system-ui','font-weight':800,'text-anchor':'middle','dominant-baseline':'central'});
+    const r=side==='inward'?ring.inner+8:ring.outer-8,[x,y]=at(r,p.center);
+    const sign=svg('text',{x,y,fill:portColors[p.key],'font-size':8.5,'font-family':'system-ui','font-weight':800,'text-anchor':'middle','dominant-baseline':'central'});
     sign.textContent=portSigns[p.key];marks.append(sign);
    }
    seams[i].setAttribute('d',strokePath(shapes[i].seam));
   }
  }
  function render(){
-  board=makeRuneBoard(stage);sinkAt=null;accumulator=0;lastNav=0;turning=null;queuedTurns.length=0;
+  board=makeRuneBoard(stage);sinkAt=null;accumulator=0;lastNav=0;turning=null;queuedTurns.length=0;heldTurn=0;repeatAt=0;
   reset.disabled=false;
   dial.replaceChildren();
   const defs=svg('defs');
@@ -117,39 +118,60 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
    for(const [offset,color] of stops)g.append(svg('stop',{offset,'stop-color':color}));
    defs.append(g);
   };
-  gradient('rf-ground',[['0%','#253b42'],['72%','#172d33'],['100%','#142329']]);
+  gradient('rf-ground',[['0%','#645d4e'],['74%','#3d3a32'],['100%','#211e19']]);
+  gradient('rf-stone',[['0%','#ada484'],['54%','#8f876c'],['100%','#706b54']]);
+  gradient('rf-gold-stone',[['0%','#d0b47a'],['56%','#b5a376'],['100%','#938158']]);
+  gradient('rf-groove',[['0%','#34484b'],['58%','#263a3b'],['100%','#1e2e30']]);
   gradient('rf-ball',[['0%','#fff'],['37%','#c2fff1'],['77%','#54d6ce'],['100%','#2a737c']]);
-  const texture=svg('pattern',{id:'rf-grain',width:11,height:11,patternUnits:'userSpaceOnUse'});
-  texture.append(svg('circle',{cx:3,cy:7,r:.75,fill:'#b7d4cd',opacity:.19}));
+  const texture=svg('pattern',{id:'rf-grain',width:43,height:37,patternUnits:'userSpaceOnUse'});
+  texture.append(svg('path',{d:'M3 5h11m15 4h3m-20 11h5m14 10h7m-32 4h3',stroke:'#29261a','stroke-width':.45,opacity:.32}));
   defs.append(texture);dial.append(defs);
   const floor=svg('circle',{r:212,fill:'url(#rf-ground)',stroke:'#987d4a','stroke-width':4});
-  dial.append(floor,svg('circle',{r:200,fill:'url(#rf-grain)',stroke:'#dbc994','stroke-width':4}));
+  dial.append(floor,svg('circle',{r:205,fill:'none',stroke:'#bead78','stroke-width':2}));
   for(let i=0;i<32;i++){
    const p=at(204,i*TAU/32),q=at(i%8===0?213:209,i*TAU/32);
    dial.append(svg('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:i%8===0?'#f2ce89':'#927d58','stroke-width':i%8===0?2.5:1.4}));
   }
   const start=at((EDGES[0]+(EDGES[0]+EDGES[1])/2)/2,board.base);
-  dial.append(svg('circle',{cx:start[0],cy:start[1],r:7,fill:'none',stroke:'#7abdb1','stroke-dasharray':'2 3'}));
   well=svg('circle',{r:14,fill:'#0a151b',stroke:'#77b8ae','stroke-width':3});
   dial.append(svg('circle',{r:21,fill:'#142227',stroke:'#907c57','stroke-width':2}),well);
   ringEls=board.rings.map((r,j)=>{
    const group=svg('g',{'pointer-events':'none'});
-   const band=svg('circle',{r:r.mid,fill:'none',stroke:j===0?'#3b4d42':j===1?'#34545a':'#37525e','stroke-width':r.outer-r.inner-2});
-   const stone=svg('path',{fill:'#17272d',opacity:.9});
-   const glow=svg('path',{fill:'none',stroke:'#ffdb78','stroke-width':WALL+4,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
-   const path=svg('path',{fill:'none',stroke:'#617d7c','stroke-width':WALL,'stroke-linecap':'round','stroke-linejoin':'round'});
-   const marks=svg('g');
+   const band=svg('circle',{r:r.mid,fill:'none',stroke:'url(#rf-stone)','stroke-width':r.outer-r.inner});
+   const grain=svg('circle',{r:r.mid,fill:'none',stroke:'url(#rf-grain)','stroke-width':r.outer-r.inner});
+   const selection=svg('circle',{r:r.outer-2.8,fill:'none',stroke:'#ffdc83','stroke-width':2.1,opacity:0});
+   const bevel=svg('path',{fill:'none',stroke:'#473d2b','stroke-width':GROOVE+3,'stroke-linecap':'round','stroke-linejoin':'round'});
+   const cut=svg('path',{fill:'none',stroke:'url(#rf-groove)','stroke-width':GROOVE,'stroke-linecap':'round','stroke-linejoin':'round'});
+   const clip=svg('clipPath',{id:'rf-ring-clip-'+j});
+   // A clip uses a filled annulus, so each groove ends flush at its own rim.
+   const annulus='M'+r.outer+' 0 A'+r.outer+' '+r.outer+' 0 1 1 '+(-r.outer)+' 0 A'+r.outer+' '+r.outer+' 0 1 1 '+r.outer+' 0 M'+r.inner+' 0 A'+r.inner+' '+r.inner+' 0 1 0 '+(-r.inner)+' 0 A'+r.inner+' '+r.inner+' 0 1 0 '+r.inner+' 0';
+   clip.replaceChildren(svg('path',{d:annulus,'clip-rule':'evenodd'}));defs.append(clip);
+   const cutLayer=svg('g',{'clip-path':'url(#rf-ring-clip-'+j+')'});
+   cutLayer.append(bevel,cut);
+   const gearing=svg('path',{fill:'none',stroke:'#473c26','stroke-width':1,opacity:.7});
+   const marks=svg('g',{'pointer-events':'none'});
    const hit=svg('circle',{r:r.mid,fill:'none',stroke:'transparent','stroke-width':r.outer-r.inner-1,role:'button',tabindex:'0','aria-label':'Select '+names[j]+' ring',style:'cursor:pointer;'});
    hit.addEventListener('click',()=>select(j));hit.addEventListener('focus',()=>select(j));
    hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(j);}});
-   dial.append(band,group);
-   group.append(stone,glow,path,marks);
-   return {group,stone,glow,path,marks,hit,band};
+   group.append(band,grain,cutLayer,gearing);
+   dial.append(group);
+   return {group,cut,bevel,marks,gearing,hit,band,selection};
   });
-  // Draw shared shutters above both plates. Gate symbols on the two faces show
-  // which openings can connect; a seam only has a gap once they actually overlap.
-  seams=EDGES.slice(1).map(()=>svg('path',{fill:'none',stroke:'#6e8b88','stroke-width':WALL,'stroke-linecap':'round','pointer-events':'none'}));
-  dial.append(...seams,...ringEls.map(r=>r.hit));
+  // These are solid seams until their actual carved exits meet. The same arcs
+  // close the gap in the collision model.
+  seams=EDGES.slice(1).map(()=>svg('path',{fill:'none',stroke:'#7b7259','stroke-width':WALL,'pointer-events':'none'}));
+  bridges=EDGES.slice(1).map(()=>{
+   const edge=svg('path',{fill:'none',stroke:'#473d2b','stroke-width':GROOVE+3,'stroke-linecap':'round','stroke-linejoin':'round'});
+   const groove=svg('path',{fill:'none',stroke:'url(#rf-groove)','stroke-width':GROOVE,'stroke-linecap':'round','stroke-linejoin':'round'});
+   return [edge,groove];
+  });
+  dial.append(...bridges.flat(),...seams,well);
+  // Port marks stay visible above the closed seam and its connecting groove.
+  for(const r of ringEls)dial.append(r.marks);
+  dial.append(svg('circle',{r:201,fill:'none',stroke:'#6e5a3b','stroke-width':WALL}));
+  dial.append(...ringEls.map(r=>r.selection));
+  dial.append(svg('circle',{cx:start[0],cy:start[1],r:5.7,fill:'none',stroke:'#6ba69b','stroke-dasharray':'1.4 2.2'}));
+  dial.append(...ringEls.map(r=>r.hit));
   arrow=svg('path',{fill:'none',stroke:'#97e1da','stroke-width':2,'stroke-linecap':'round',opacity:0,'pointer-events':'none'});
   marble=svg('circle',{r:BALL+2,fill:'url(#rf-ball)',stroke:'#d9ffff','stroke-width':1,'pointer-events':'none'});
   dial.append(arrow,marble);
@@ -157,8 +179,8 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   redraw();select(0);
   paint(0,0,1);
  }
- function paint(tx,ty,scale){
-  const {x,y}=board.ball;
+ function paint(tx,ty,scale,position=board.ball){
+  const {x,y}=position;
   marble.setAttribute('cx',x);marble.setAttribute('cy',y);marble.setAttribute('r',Math.max(.1,(BALL+1.35)*scale));
   marble.setAttribute('opacity',Math.min(1,scale*2));
   const power=Math.hypot(tx,ty);
@@ -209,7 +231,13 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   const lx=p?.axes[0]||0,ly=p?.axes[1]||0,axis=Math.abs(lx)>Math.abs(ly)?lx:ly;
   if(Math.abs(axis)<.35)lastNav=0;
   else if(Math.abs(axis)>.62&&lastNav!==Math.sign(axis)){lastNav=Math.sign(axis);select(selected+lastNav);}
-  if(hit(4))turn(-1,now);if(hit(5))turn(1,now);
+  const shoulder=Number(current[5])-Number(current[4]);
+  if(heldTurn!==shoulder){
+   heldTurn=shoulder;repeatAt=now+320;
+   if((shoulder<0&&hit(4))||(shoulder>0&&hit(5)))turn(shoulder,now);
+  }else if(shoulder&&now>=repeatAt&&!turning&&!queuedTurns.length){
+   turn(shoulder,now);repeatAt=now+155;
+  }
   priorPad=p?.index;prev=current;
   const kx=Number(keys.has('d'))-Number(keys.has('a')),ky=Number(keys.has('s'))-Number(keys.has('w'));
   let [tx,ty]=stick(p?.axes[2],p?.axes[3]);
@@ -218,17 +246,28 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   if(kx||ky)[tx,ty]=stick(kx,ky,0);
   if(pointer!==null)[tx,ty]=touch;
   accumulator+=last===null?0:Math.min(.045,(now-last)/1000);last=now;
-  if(turning){
-   const {index,before,delta,start}=turning,t=clamp((now-start)/115,0,1);
-   if(t===1){turning=null;redraw();const next=queuedTurns.shift();if(next)turn(next.direction,now,next.index);}
-   else{
-    const f=t*t*(3-2*t),a=before+delta*f;
-    ringEls[index].group.setAttribute('transform','rotate('+(delta*f*180/Math.PI)+')');
-    seams[index].setAttribute('d',strokePath(seamWalls(board,index,index,a)));
-    if(index)seams[index-1].setAttribute('d',strokePath(seamWalls(board,index-1,index,a)));
-   }
-   accumulator=0;tx=ty=0;
+  if(turning&&now>=turning.start+turning.seating+turning.time){
+   turning=null;redraw();
+   const next=queuedTurns.shift();if(next)turn(next.direction,now,next.index);
   }
+  let renderedBall=board.ball;
+  if(turning){
+   const {index,before,delta,start,time,seating,seated,carries}=turning;
+   const elapsed=now-start,t=clamp((elapsed-seating)/time,0,1),f=t*t*(3-2*t);
+   if(elapsed<seating){
+    const q=clamp(elapsed/seating,0,1);
+    renderedBall={x:turning.from.x+(seated.x-turning.from.x)*q,y:turning.from.y+(seated.y-turning.from.y)*q};
+   }else if(carries){
+    const co=Math.cos(delta*f),si=Math.sin(delta*f);
+    renderedBall={x:seated.x*co-seated.y*si,y:seated.x*si+seated.y*co};
+   }else renderedBall=seated;
+   for(const el of [ringEls[index].group,ringEls[index].marks])el.setAttribute('transform','rotate('+(delta*f*180/Math.PI)+')');
+   if(elapsed>=seating)for(const k of [index-1,index])if(seams[k]){
+    for(const path of bridges[k])path.setAttribute('opacity','0');
+    seams[k].setAttribute('d',strokePath([{r:EDGES[k+1],a:0,b:TAU}]));
+   }
+  }
+  if(turning||shoulder){accumulator=0;tx=ty=0;}
   while(accumulator>=DT){stepRuneBall(board,tx,ty);accumulator-=DT;}
   if(board.sunk){
    if(sinkAt===null){
@@ -242,7 +281,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
    }else{
     paint(0,0,1-t); marble.setAttribute('cx',board.ball.x*(1-t));marble.setAttribute('cy',board.ball.y*(1-t));
    }
-  }else paint(tx,ty,1);
+  }else paint(tx,ty,1,renderedBall);
   frame=requestAnimationFrame(poll);
  }
  window.addEventListener('blur',clearInput);document.body.append(dialog);dialog.showModal();render();frame=requestAnimationFrame(poll);
