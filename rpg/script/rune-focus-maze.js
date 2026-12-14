@@ -1,79 +1,22 @@
-const TAU=2*Math.PI, STEP=Math.PI/4, WALL=7, BALL=5.4;
-const TILT_STEP=1/120;
-export const RUNE_RIM=202;
-const sides=['North','East','South','West'];
-const entrances=[-Math.PI/2,0,Math.PI/2,Math.PI];
+import {TAU, PITCH, SECTORS, WALL, BALL, EDGES, DT, polar as at, makeRuneBoard, mazeShapes,
+ plateAngle, portWindows, seamWalls, stepRuneBall, turnRuneRing} from './rune-focus-board.js';
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
-
-const at=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
-// Openings have a comparable physical width on all rings. Odd rings have
-// staggered detents, so lining everything up cannot solve the later rounds.
-const gap=(ring)=>Math.asin(ring.opening/(2*ring.radius));
-function rimSegments(ring){
- const a=ring.phase+ring.turn*STEP, h=gap(ring);
- const arc=TAU-2*h, count=Math.ceil(arc*ring.radius/5);
- return Array.from({length:count},(_,i)=>[...at(ring.radius,a+h+i*arc/count),...at(ring.radius,a+h+(i+1)*arc/count)]);
-}
-export function makeRuneBoard(stage){
- const entrance=entrances[stage], [x,y]=at(185,entrance);
- const offsets=[[2,-2,0],[1,3,-2,2],[2,-3,2,3,-1],[3,2,-3,-2,1,3]][stage];
- const rings=offsets.map((offset,i)=>{
-  const radius=39+(168-39)*i/(offsets.length-1);
-  const ring={radius,phase:entrance-(i%2)*STEP/2,turn:(offset+8)%8,opening:stage===0?40:stage===1?37:34};
-  ring.segments=rimSegments(ring);return ring;
- });
- return {side:sides[stage],rings,ball:{x,y,vx:0,vy:0},sunk:false};
-}
-export function turnRuneRing(board,i,direction){
- const ring=board.rings[i];if(!ring||board.sunk)return false;
- const {x,y}=board.ball;
- // Don't close a stone gate through the ball. Roll it clear of the gate first.
- if(Math.abs(Math.hypot(x,y)-ring.radius)<BALL+WALL/2+1)return false;
- ring.turn=(ring.turn+(direction<0?7:1))%8;
- ring.segments=rimSegments(ring);
- return true;
-}
-function collide(ball,ax,ay,bx,by){
- const dx=bx-ax,dy=by-ay;
- const t=clamp(((ball.x-ax)*dx+(ball.y-ay)*dy)/(dx*dx+dy*dy),0,1);
- const px=ball.x-ax-t*dx,py=ball.y-ay-t*dy,d=Math.hypot(px,py),limit=BALL+WALL/2;
- if(d>=limit)return;
- const l=Math.hypot(dx,dy),nx=d>1e-7?px/d:-dy/l,ny=d>1e-7?py/d:dx/l;
- ball.x+=nx*(limit-d);ball.y+=ny*(limit-d);
- const into=ball.vx*nx+ball.vy*ny;
- if(into<0){ball.vx-=1.16*into*nx;ball.vy-=1.16*into*ny;}
-}
-export function stepRuneBall(board,tx,ty){
- if(board.sunk)return;
- const b=board.ball, scale=Math.max(1,Math.hypot(tx,ty)), dt=TILT_STEP;
- b.vx=(b.vx+650*tx/scale*dt)*.976;b.vy=(b.vy+650*ty/scale*dt)*.976;
- const speed=Math.hypot(b.vx,b.vy);
- if(speed>141){b.vx*=141/speed;b.vy*=141/speed;}
- b.x+=b.vx*dt;b.y+=b.vy*dt;
- for(let pass=0;pass<2;pass++){
-  for(const {radius,segments} of board.rings){
-   if(Math.abs(Math.hypot(b.x,b.y)-radius)>BALL+WALL)continue;
-   for(const seg of segments)collide(b,...seg);
-  }
-  const r=Math.hypot(b.x,b.y),max=RUNE_RIM-BALL;
-  if(r>max){
-   const nx=b.x/r,ny=b.y/r,out=b.vx*nx+b.vy*ny;
-   b.x=nx*max;b.y=ny*max;
-   if(out>0){b.vx-=1.2*out*nx;b.vy-=1.2*out*ny;}
-  }
- }
- if(Math.hypot(b.x,b.y)<10){board.sunk=true;b.vx=b.vy=0;}
-}
-
+const names=['Outer','Middle','Center'];
+const portColors=['#86ded2','#e6b881','#d3afef'];
+const portSigns=['●','◆','▲'];
 const svgNS='http://www.w3.org/2000/svg';
 const svg=(tag,attrs={})=>{
  const node=document.createElementNS(svgNS,tag);
  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
  return node;
 };
-function gateArc(ring){
- const r=ring.radius,a=ring.phase+ring.turn*STEP,h=gap(ring);
- return 'M'+at(r,a+h).join(' ')+' A'+r+' '+r+' 0 1 1 '+at(r,a-h).join(' ');
+function strokePath(shapes){
+ return shapes.map(({line,r,a,b})=>{
+  if(line)return 'M'+line.slice(0,2).join(' ')+' L'+line.slice(2).join(' ');
+  const span=b-a;
+  if(span>TAU-.00001)return 'M'+at(r,a).join(' ')+' A'+r+' '+r+' 0 1 1 '+at(r,a+Math.PI).join(' ')+' A'+r+' '+r+' 0 1 1 '+at(r,a).join(' ');
+  return 'M'+at(r,a).join(' ')+' A'+r+' '+r+' 0 '+(span>Math.PI?1:0)+' 1 '+at(r,b).join(' ');
+ }).join(' ');
 }
 const stick=(x=0,y=0,dead=.15)=>{
  const d=Math.hypot(x,y);
@@ -85,7 +28,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
  const dialog=document.createElement('dialog');
  dialog.dataset.runeFocusMaze='true';
  dialog.setAttribute('aria-label','Rune Focus tilt maze');
- dialog.style.cssText='color:#fff0c4;background:#172830;border:1px solid #bc9d62;border-radius:1rem;padding:clamp(.62rem,2vw,1rem);width:min(31rem,91vw);box-sizing:border-box;max-height:94dvh;overflow:auto;text-align:center;';
+ dialog.style.cssText='color:#fff0c4;background:#172830;border:1px solid #bc9d62;border-radius:1rem;padding:clamp(.62rem,2vw,1rem);width:min(37rem,95vw);box-sizing:border-box;max-height:96dvh;overflow:auto;text-align:center;';
  dialog.innerHTML=`
  <style>
  dialog[data-rune-focus-maze]::backdrop{background:#071015b8}
@@ -93,27 +36,27 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
  dialog[data-rune-focus-maze] p{margin:.4rem 0;line-height:1.3}
  dialog[data-rune-focus-maze] button{color:#fff5d5;background:#253d45;border:1px solid #9eadab;border-radius:.35rem;padding:.33rem .62rem;min-height:2.15rem;font:inherit;cursor:pointer}
  dialog[data-rune-focus-maze] button:focus-visible{outline:3px solid #fded84;outline-offset:2px}
- dialog[data-rune-focus-maze] .rune-dial{display:block;width:min(100%,49dvh,24rem);height:auto;margin:auto;overflow:visible;transform-origin:center}
+ dialog[data-rune-focus-maze] .rune-dial{display:block;width:min(100%,57dvh,29rem);height:auto;margin:auto;overflow:visible;transform-origin:center}
  dialog[data-rune-focus-maze] [data-wheel-actions]{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.48rem}
  dialog[data-rune-focus-maze] [data-tilt-pad]{display:grid;place-items:center;width:2.85rem;height:2.85rem;padding:0;border-radius:50%;touch-action:none;user-select:none;color:#bafcf1;background:radial-gradient(circle,#345c65,#152c38)}
  </style>
  <h2>Rune Focus</h2><p data-stage role="status"></p><div data-dial></div>
- <p data-rune-selected style="font-weight:700;color:#fff096"></p>
+ <p data-rune-selected aria-live="polite" style="font-weight:700;color:#fff096"></p>
  <div data-wheel-actions>
  <button type="button" data-turn="-1" aria-label="Rotate selected ring counterclockwise">↶ Turn</button>
  <button type="button" data-turn="1" aria-label="Rotate selected ring clockwise">Turn ↷</button>
  <button type="button" data-tilt-pad aria-label="Drag to tilt board, or use W A S D">⤢</button>
  <button type="button" data-reset>Reset</button><button type="button" data-exit>Close</button>
  </div>
- <p style="font-size:.79rem;color:#dbebea">Turn the rings to open gaps. Tilt to roll the ball into the center.<br>
- Left stick: Select · A / X: Turn · Right stick: Tilt · Y: Reset · B: Close<br>
+ <p style="font-size:.79rem;color:#dbebea">Match the gate symbols. The ball holds still when you stop tilting.<br>
+ Left stick: Select · LB / RB: Turn · Right stick or D-pad: Tilt · Y: Reset · B: Close<br>
  Arrows: Select · Q / E: Turn · WASD: Tilt · Touch: Tap a ring, drag ⤢ to tilt</p>`;
  const status=dialog.querySelector('[data-stage]'),label=dialog.querySelector('[data-rune-selected]');
  const pad=dialog.querySelector('[data-tilt-pad]'),holder=dialog.querySelector('[data-dial]');
  const reset=dialog.querySelector('[data-reset]');
- const dial=svg('svg',{class:'rune-dial',viewBox:'-222 -222 444 444','aria-label':'Circular stone maze'});
+ const dial=svg('svg',{class:'rune-dial',viewBox:'-222 -222 444 444','aria-label':'Circular stone labyrinth'});
  holder.append(dial);
- let stage=0, selected=0, board, ringEls, marble, well, arrow, frame, closed=false, last=null, accumulator=0;
+ let stage=0, selected=0, board, ringEls, seams, marble, well, arrow, frame, closed=false, last=null, accumulator=0, turning=null;
  let prev=[], priorPad, lastNav=0, sinkAt=null, pointer=null, touch=[0,0], warning=0;
  const keys=new Set(), clearInput=()=>{keys.clear();pointer=null;touch=[0,0];}, reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  function close(){
@@ -125,26 +68,55 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
  function select(i){
   warning=0;
   selected=clamp(i,0,board.rings.length-1);
-  ringEls.forEach(({halo,path,hit},j)=>{
+  ringEls.forEach(({glow,path,hit,band},j)=>{
    const on=j===selected;
-   halo.setAttribute('opacity',on?'1':'0');
-   path.setAttribute('stroke',on?'#fff9c0':'#9cb7ac');
+   glow.setAttribute('opacity',on?'1':'0');
+   band.setAttribute('opacity',on?'.67':'.28');
+   path.setAttribute('stroke',on?'#fff0ab':'#9db6b1');
    hit.setAttribute('aria-pressed',String(on));
   });
-  label.textContent='Selected: Ring '+(selected+1)+' of '+board.rings.length+' (center out)';
+  const {turn,stops}=board.rings[selected];
+  label.textContent=names[selected]+' ring selected · Stop '+(turn+1)+' of '+stops;
  }
- function turn(direction){
-  if(board.sunk)return;
+ function turn(direction,now=performance.now()){
+  if(board.sunk||turning)return;
+  const before=plateAngle(board,selected);
   if(!turnRuneRing(board,selected,direction)){
-   warning=performance.now()+1600;
-   label.textContent='Roll the ball clear of this gate first.';
+   warning=now+1850;
+   label.textContent='The ball is blocking this turn. Roll it clear or turn another ring.';
    return;
   }
-  for(const el of [ringEls[selected].path,ringEls[selected].halo])el.setAttribute('d',gateArc(board.rings[selected]));
+  const delta=(direction<0?-1:1)*TAU/board.rings[selected].stops;
+  if(!reduced)turning={index:selected,before,delta,start:now};
+  else redraw();
   select(selected);
  }
+ function redraw(){
+  const shapes=mazeShapes(board);
+  for(let i=0;i<ringEls.length;i++){
+   const {group,stone,path,glow,marks}=ringEls[i];
+   group.removeAttribute('transform');
+   const d=strokePath(shapes[i].plate);
+   path.setAttribute('d',d);glow.setAttribute('d',d);
+   const ring=board.rings[i],base=plateAngle(board,i);
+   const filled=[];
+   for(let lane=0;lane<2;lane++)for(let j=0;j<SECTORS;j++){
+    if(ring.occupied.has(j+lane*SECTORS))continue;
+    const a=base+(j-.5)*PITCH,b=a+PITCH, hi=lane?ring.mid:ring.outer,lo=lane?ring.inner:ring.mid;
+    filled.push('M'+at(hi,a).join(' ')+' A'+hi+' '+hi+' 0 0 1 '+at(hi,b).join(' ')+' L'+at(lo,b).join(' ')+' A'+lo+' '+lo+' 0 0 0 '+at(lo,a).join(' ')+' Z');
+   }
+   stone.setAttribute('d',filled.join(' '));
+   marks.replaceChildren();
+   for(const side of ['inward','outward'])for(const p of portWindows(board,i,side)){
+    const r=side==='inward'?board.rings[i].inner+9:board.rings[i].outer-9,[x,y]=at(r,p.center);
+    const sign=svg('text',{x,y,fill:portColors[p.key],'font-size':10,'font-family':'system-ui','font-weight':800,'text-anchor':'middle','dominant-baseline':'central'});
+    sign.textContent=portSigns[p.key];marks.append(sign);
+   }
+   seams[i].setAttribute('d',strokePath(shapes[i].seam));
+  }
+ }
  function render(){
-  board=makeRuneBoard(stage);sinkAt=null;accumulator=0;lastNav=0;
+  board=makeRuneBoard(stage);sinkAt=null;accumulator=0;lastNav=0;turning=null;
   reset.disabled=false;
   dial.replaceChildren();
   const defs=svg('defs');
@@ -164,28 +136,38 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
    const p=at(204,i*TAU/32),q=at(i%8===0?213:209,i*TAU/32);
    dial.append(svg('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:i%8===0?'#f2ce89':'#927d58','stroke-width':i%8===0?2.5:1.4}));
   }
-  const start=at(184,entrances[stage]);
-  dial.append(svg('circle',{cx:start[0],cy:start[1],r:10,fill:'none',stroke:'#7abdb1','stroke-dasharray':'2 3'}));
-  well=svg('circle',{r:15,fill:'#0a151b',stroke:'#77b8ae','stroke-width':3});
+  const start=at(187,board.base);
+  dial.append(svg('circle',{cx:start[0],cy:start[1],r:7,fill:'none',stroke:'#7abdb1','stroke-dasharray':'2 3'}));
+  well=svg('circle',{r:14,fill:'#0a151b',stroke:'#77b8ae','stroke-width':3});
   dial.append(svg('circle',{r:21,fill:'#142227',stroke:'#907c57','stroke-width':2}),well);
   ringEls=board.rings.map((r,j)=>{
-   const halo=svg('path',{d:gateArc(r),fill:'none',stroke:'#f8df60','stroke-width':13,'stroke-linecap':'round',opacity:0});
-   const path=svg('path',{d:gateArc(r),fill:'none',stroke:'#9cb7ac','stroke-width':WALL,'stroke-linecap':'round'});
-   const hit=svg('circle',{r:r.radius,fill:'none',stroke:'transparent','stroke-width':20,role:'button',tabindex:'0','aria-label':'Select ring '+(j+1),style:'cursor:pointer;'});
+   const group=svg('g',{'pointer-events':'none'});
+   const band=svg('circle',{r:r.mid,fill:'none',stroke:j===0?'#3b4d42':j===1?'#34545a':'#37525e','stroke-width':r.outer-r.inner-2});
+   const stone=svg('path',{fill:'#17272d',opacity:.9});
+   const glow=svg('path',{fill:'none',stroke:'#d8ae48','stroke-width':WALL+4,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+   const path=svg('path',{fill:'none',stroke:'#9db6b1','stroke-width':WALL,'stroke-linecap':'round','stroke-linejoin':'round'});
+   const marks=svg('g');
+   const hit=svg('circle',{r:r.mid,fill:'none',stroke:'transparent','stroke-width':r.outer-r.inner-1,role:'button',tabindex:'0','aria-label':'Select '+names[j]+' ring',style:'cursor:pointer;'});
    hit.addEventListener('click',()=>select(j));hit.addEventListener('focus',()=>select(j));
    hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(j);}});
-   dial.append(halo,path,hit);return {halo,path,hit};
+   dial.append(band,group);
+   group.append(stone,glow,path,marks);
+   return {group,stone,glow,path,marks,hit,band};
   });
+  // Draw shared shutters above both plates. Gate symbols on the two faces show
+  // which openings can connect; a seam only has a gap once they actually overlap.
+  seams=EDGES.slice(1).map(()=>svg('path',{fill:'none',stroke:'#62817e','stroke-width':WALL,'stroke-linecap':'round','pointer-events':'none'}));
+  dial.append(...seams,...ringEls.map(r=>r.hit));
   arrow=svg('path',{fill:'none',stroke:'#97e1da','stroke-width':2,'stroke-linecap':'round',opacity:0,'pointer-events':'none'});
   marble=svg('circle',{r:BALL+2,fill:'url(#rf-ball)',stroke:'#d9ffff','stroke-width':1,'pointer-events':'none'});
   dial.append(arrow,marble);
   status.textContent='Ball '+(stage+1)+' of 4 · '+board.side;
-  select(board.rings.length-1);
+  redraw();select(0);
   paint(0,0,1);
  }
  function paint(tx,ty,scale){
   const {x,y}=board.ball;
-  marble.setAttribute('cx',x);marble.setAttribute('cy',y);marble.setAttribute('r',Math.max(.1,(BALL+2)*scale));
+  marble.setAttribute('cx',x);marble.setAttribute('cy',y);marble.setAttribute('r',Math.max(.1,(BALL+1.35)*scale));
   marble.setAttribute('opacity',Math.min(1,scale*2));
   const power=Math.hypot(tx,ty);
   if(power>.025){
@@ -205,7 +187,7 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   keys.add(key);
   if(e.repeat)return;
   if(key==='q'||key==='e')turn(key==='e'?1:-1);
-  if(key.startsWith('arrow'))select(selected+(['arrowup','arrowright'].includes(key)?1:-1));
+  if(key.startsWith('arrow'))select(selected+(['arrowdown','arrowright'].includes(key)?1:-1));
   if(key==='r')restart();
   if(key==='escape')close();
  });
@@ -227,21 +209,35 @@ export function openRuneFocusMaze({onComplete,onClose}={}){
   if(closed)return;
   let p;
   try{p=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==='standard');}catch{}
-  const current=[0,1,2,3].map(k=>Boolean(p?.buttons[k]?.pressed||p?.buttons[k]?.value>.55));
+  const pressed=k=>Boolean(p?.buttons[k]?.pressed||p?.buttons[k]?.value>.55);
+  const current=[0,1,2,3,4,5].map(pressed);
   const hit=k=>priorPad===p?.index&&prev.length&&current[k]&&!prev[k];
   if(hit(1)){close();return;}
   if(hit(3))restart();
-  const lx=p?.axes[0]||0,ly=p?.axes[1]||0,axis=Math.abs(lx)>Math.abs(ly)?lx:-ly;
+  const lx=p?.axes[0]||0,ly=p?.axes[1]||0,axis=Math.abs(lx)>Math.abs(ly)?lx:ly;
   if(Math.abs(axis)<.35)lastNav=0;
   else if(Math.abs(axis)>.62&&lastNav!==Math.sign(axis)){lastNav=Math.sign(axis);select(selected+lastNav);}
-  if(hit(0))turn(1);if(hit(2))turn(-1);
+  if(hit(4))turn(-1,now);if(hit(5))turn(1,now);
   priorPad=p?.index;prev=current;
   const kx=Number(keys.has('d'))-Number(keys.has('a')),ky=Number(keys.has('s'))-Number(keys.has('w'));
   let [tx,ty]=stick(p?.axes[2],p?.axes[3]);
+  const px=Number(pressed(15))-Number(pressed(14)),py=Number(pressed(13))-Number(pressed(12));
+  if(px||py)[tx,ty]=stick(px,py,0);
   if(kx||ky)[tx,ty]=stick(kx,ky,0);
   if(pointer!==null)[tx,ty]=touch;
   accumulator+=last===null?0:Math.min(.045,(now-last)/1000);last=now;
-  while(accumulator>=TILT_STEP){stepRuneBall(board,tx,ty);accumulator-=TILT_STEP;}
+  if(turning){
+   const {index,before,delta,start}=turning,t=clamp((now-start)/145,0,1);
+   if(t===1){turning=null;redraw();}
+   else{
+    const f=t*t*(3-2*t),a=before+delta*f;
+    ringEls[index].group.setAttribute('transform','rotate('+(delta*f*180/Math.PI)+')');
+    seams[index].setAttribute('d',strokePath(seamWalls(board,index,index,a)));
+    if(index)seams[index-1].setAttribute('d',strokePath(seamWalls(board,index-1,index,a)));
+   }
+   accumulator=0;tx=ty=0;
+  }
+  while(accumulator>=DT){stepRuneBall(board,tx,ty);accumulator-=DT;}
   if(board.sunk){
    if(sinkAt===null){
     sinkAt=now;well.setAttribute('fill','#66d8c7');

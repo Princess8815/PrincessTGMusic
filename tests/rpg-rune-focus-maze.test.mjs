@@ -1,69 +1,73 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {makeRuneBoard, stepRuneBall, turnRuneRing, RUNE_RIM} from '../rpg/script/rune-focus-maze.js';
+import {TAU, STOPS, EDGES, cellPoint, makeRuneBoard, plateAngle, polar, stepRuneBall, turnRuneRing} from '../rpg/script/rune-focus-board.js';
+import {commandPoints, planRuneBoard} from './helpers/rune-focus-solver.mjs';
 
-function steer(board,r,a,frames=340){
- const x=r*Math.cos(a),y=r*Math.sin(a),b=board.ball;
+function steer(board,r,a,frames=440){
+ const [x,y]=polar(r,a),b=board.ball;
  for(let i=0;i<frames&&!board.sunk;i++){
-  stepRuneBall(board,(x-b.x)*.09-b.vx*.019,(y-b.y)*.09-b.vy*.019);
+  const dx=x-b.x,dy=y-b.y;
+  if(Math.hypot(dx,dy)<.8&&Math.hypot(b.vx,b.vy)<9)return;
+  stepRuneBall(board,dx*.14-b.vx*.018,dy*.14-b.vy*.018);
  }
-}
-function tilt(board,x,y,frames=240){
- for(let i=0;i<frames;i++)stepRuneBall(board,x,y);
+ if(!board.sunk)assert.ok(Math.hypot(x-b.x,y-b.y)<1.4,`missed point r ${r} angle ${a}, got ${b.x},${b.y}`);
 }
 
-test('there are four cardinal entrances, with an increasing number of independent rings',()=>{
+test('four cardinal entrances and exactly 25, 15, 5 unique detents, without moving the ball',()=>{
  const all=Array.from({length:4},(_,i)=>makeRuneBoard(i));
  assert.deepEqual(all.map(b=>b.side),['North','East','South','West']);
- assert.deepEqual(all.map(b=>b.rings.length),[3,4,5,6]);
- const b=all[0], old=b.rings.map(r=>r.turn), oldX=b.ball.x,oldY=b.ball.y;
- assert.ok(turnRuneRing(b,0,1));
- assert.deepEqual(b.rings.map(r=>r.turn),[(old[0]+1)%8,...old.slice(1)]);
- tilt(b,0,0);
- assert.deepEqual([b.ball.x,b.ball.y],[oldX,oldY],'rotation never advances a ball at rest');
- turnRuneRing(b,0,-1);
- assert.deepEqual(b.rings.map(r=>r.turn),old);
- assert.deepEqual(makeRuneBoard(0).rings.map(r=>r.turn),old);
+ for(const b of all)assert.deepEqual(b.rings.map(r=>r.stops),[25,15,5]);
+ for(let j=0;j<3;j++){
+  const b=makeRuneBoard(0), poses=new Set(), r=b.rings[j];
+  const [x,y]=cellPoint(b,(j+1)%3,0,0);
+  Object.assign(b.ball,{x,y,vx:55,vy:-10});
+  for(let i=0;i<STOPS[j];i++){
+   poses.add(r.turn);
+   assert.ok(turnRuneRing(b,j,1));
+   assert.deepEqual(b.ball,{x,y,vx:0,vy:0});
+  }
+  assert.equal(poses.size,STOPS[j]);
+  assert.equal(r.turn,makeRuneBoard(0).rings[j].turn);
+ }
 });
-test('stone walls block even sustained tilt; the rim keeps the ball in the maze',()=>{
- const b=makeRuneBoard(1);
- tilt(b,-1,0);
- assert.ok(b.ball.x>b.rings.at(-1).radius+8);
- tilt(b,1,0);
- assert.ok(b.ball.x<=RUNE_RIM);
- assert.ok(b.ball.x>190);
+test('a turn cannot sweep a divider through the locked ball',()=>{
+ const b=makeRuneBoard(0),a=plateAngle(b,0),r=b.rings[0];
+ const [x,y]=polar((r.outer+r.mid)/2,a+2.5*TAU/12-.14);
+ Object.assign(b.ball,{x,y});
+ const original=r.turn;
+ assert.equal(turnRuneRing(b,0,-1),false);
+ assert.deepEqual([b.ball.x,b.ball.y,r.turn],[x,y,original]);
+});
+test('gravity rolls independently of turning, walls block bad routes and the rim contains the ball',()=>{
+ const b=makeRuneBoard(0);
+ const startY=b.ball.y;
+ for(let k=0;k<8;k++)stepRuneBall(b,0,1);
+ assert.ok(b.ball.y>startY&&b.ball.vy>0);
+ for(let k=0;k<400;k++)stepRuneBall(b,0,1);
+ assert.ok(Math.hypot(b.ball.x,b.ball.y)>b.rings[0].mid,'north points at a closed divider');
+ for(let k=0;k<600;k++)stepRuneBall(b,0,-1);
+ assert.ok(Math.hypot(b.ball.x,b.ball.y)<EDGES[0]);
+ assert.ok(Math.hypot(b.ball.x,b.ball.y)>190);
  assert.equal(b.sunk,false);
 });
-test('tilt gives a rolling ball momentum that decays on a level board',()=>{
- const b=makeRuneBoard(0);
- tilt(b,1,0,9);
- const x=b.ball.x,v=b.ball.vx;
- assert.ok(x>0&&v>0);
- tilt(b,0,0,12);
- assert.ok(b.ball.x>x);
- assert.ok(b.ball.vx>0&&b.ball.vx<v);
-});
-test('rotating a ring through the ball is prevented',()=>{
- const b=makeRuneBoard(0),r=b.rings.at(-1);
- const a=r.phase+r.turn*Math.PI/4;
- steer(b,r.radius,a);
- assert.ok(Math.abs(Math.hypot(b.ball.x,b.ball.y)-r.radius)<1);
- assert.equal(turnRuneRing(b,b.rings.length-1,1),false);
-});
-test('each stage can be rolled through its rotating gates into the center',()=>{
- for(let stage=0;stage<4;stage++){
-  const b=makeRuneBoard(stage);
-  for(let i=b.rings.length-1;i>=0;i--){
-   const r=b.rings[i];
-   // Clear the wall, open a nearby notch, align the marble tangentially, and roll across.
-   while(r.turn!==0)assert.ok(turnRuneRing(b,i,1));
-   const outer=i===b.rings.length-1?187:(r.radius+b.rings[i+1].radius)/2;
-   const inner=i===0?22:(r.radius+b.rings[i-1].radius)/2;
-   steer(b,outer,r.phase);
-   steer(b,inner,r.phase);
-   assert.ok(Math.abs(Math.hypot(b.ball.x,b.ball.y)-inner)<2,`round ${stage+1}, ring ${i+1}`);
-  }
-  steer(b,0,0);
-  assert.equal(b.sunk,true);
+for(let stage=0;stage<4;stage++)test(`ball ${stage+1}: genuine branches, a forced outward crossing and a playable physical route`,()=>{
+ const b=makeRuneBoard(stage);
+ const topology=planRuneBoard(b,{topological:true});
+ const outward=topology.filter(a=>a.kind==='cross'&&a.next<a.i).length;
+ assert.equal(outward,stage<2?1:2);
+ for(const r of b.rings){
+  const degree=Array(24).fill(0);
+  for(const e of r.links)for(const c of e.split(':'))degree[+c]++;
+  assert.ok(degree.some(d=>d>=3),'branch');
+  assert.ok(degree.filter(d=>d===1).length>=3,'dead ends');
  }
+ const plan=planRuneBoard(b);
+ assert.ok(plan.filter(a=>a.kind==='turn').length>=3);
+ for(const a of plan){
+  try{
+   if(a.kind==='turn')assert.ok(turnRuneRing(b,a.j,a.direction),'ball stayed parked');
+   else for(const [r,theta] of commandPoints(b,a))steer(b,r,theta);
+  }catch(e){e.message+=' during '+JSON.stringify(a);throw e;}
+ }
+ assert.equal(b.sunk,true);
 });
