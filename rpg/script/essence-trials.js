@@ -7,7 +7,7 @@ import {installTrialLayout,TRIAL_HUB,trialWingId} from "./essence-trial-world.js
 import {openBlockTrial,openColorTrial,resetBlockTrial,resetEssenceTrialPuzzles,resetTrialLevers,toggleTrialLever,allTrialLeversOn,trialLeverOn,trialLeverTile,TRIAL_LEVER_GATES,TRIAL_LEVER_SWITCHES} from "./essence-trial-puzzles.js";
 export const RUNE_GUARDIAN="rune_guardian"; // Existing catalog identifier.
 const relic=(trialKey,text,x,y,relicForm="pedestal")=>({id:"essence-trial-"+trialKey,trialKey,text,name:text,x,y,type:"rune-relic",relicForm});
-const props=i=>i===0?[relic("stones","Sliding Stones",12,8),relic("reset","Wall Reset",2,8,"tablet")]:
+const props=i=>i===0?[relic("stones","Sliding Stones",12,15),relic("reset","Wall Reset",2,15,"tablet")]:
  i===1?[relic("valves","Prism Valves",12,8),relic("target","Wall Light",12,1,"tablet")]:
  Object.entries(TRIAL_LEVER_SWITCHES).map(([id,[x,y]],j)=>relic("lever-"+id,["Sun Lever","Moon Lever","Star Lever","Dawn Lever"][j],x,y));
 function tile(i,x,z,fallback){
@@ -32,7 +32,8 @@ function move(g,portal){
 }
 function resetPuzzleState(g){
  resetEssenceTrialPuzzles(g);
- for(let i=0;i<3;i++){const s=g.world.interiors?.[trialWingId(i)];if(!s)continue;resetTrialLevers(s);delete s.trialColorMix;}
+ const hub=g.world.interiors?.[TRIAL_HUB];if(hub)hub.trialOpenSeals=0;
+ for(let i=0;i<3;i++){const s=g.world.interiors?.[trialWingId(i)];if(!s)continue;resetTrialLevers(s);delete s.trialColorMix;delete s.trialStoneCells;s.trialSealOpen=false;}
 }
 function resetGuardians(g,createGroundEnemies){
  resetPuzzleState(g);
@@ -91,7 +92,7 @@ export function interactEssenceTrial(g){
  if(hasGuardian(g)){g.notify("Defeat the guardian first.");return true;}
  const scene=g.scene,r=roomState(g),k=target.key;
  if(r.solved){g.notify("The seal is open.");return true;}
- const solve=()=>{if(g.scene!==scene||roomState(g)!==r)return;r.solved=true;g.audio.playEffect("interact");g.notify("The seal opens. Return to the central platform.");};
+ const solve=()=>{if(g.scene!==scene||roomState(g)!==r)return;r.solved=true;scene.trialSealOpen=true;g.world.interiors[TRIAL_HUB].trialOpenSeals=inRun(g).states.reduce((mask,s,i)=>s.solved?mask|(1<<i):mask,0);g.audio.playEffect("interact");g.notify("The seal opens. Return to the central platform.");};
  if(k==="reset"){resetBlockTrial(g);g.audio.playEffect("interact");g.notify("The stones slide back to their starting positions.");return true;}
  if(k==="target"){g.notify("Match that light at the valves.");return true;}
  if(k==="stones"||k==="valves"){

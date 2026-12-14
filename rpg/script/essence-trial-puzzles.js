@@ -22,6 +22,7 @@ export const TRIAL_LEVER_GATES=Object.freeze({ab:[11,10],bc:[17,7],cd:[11,4],da:
 export const TRIAL_LEVER_SWITCHES=Object.freeze({a:[11,10],b:[18,10],c:[18,4],d:[4,4]});
 export const trialLeverOn=(scene,id)=>Boolean(scene.trialLeverState?.[id]);
 export function trialGateOpen(scene,id){
+ if(scene.trialSealOpen)return Object.hasOwn(TRIAL_LEVER_GATES,id);
  const a=trialLeverOn(scene,"a"),b=trialLeverOn(scene,"b"),c=trialLeverOn(scene,"c"),d=trialLeverOn(scene,"d");
  return id==="ab"?a:id==="bc"?b&&!a:id==="cd"?b&&c:id==="da"?d:false;
 }
@@ -53,7 +54,7 @@ function modal(game,title,tip){
  d.append(elem("h2",title,"margin:0"),elem("p",tip,"margin:8px 0"));document.body.append(d);
  d.addEventListener("close",()=>d.remove(),{once:true});return d;
 }
-export function resetBlockTrial(game){blockRuns.delete(game);}
+export function resetBlockTrial(game){blockRuns.delete(game);if(game.scene)delete game.scene.trialStoneCells;}
 export function resetEssenceTrialPuzzles(game){blockRuns.delete(game);colorRuns.delete(game);}
 export function openBlockTrial(game,onsuccess){
  const d=modal(game,"Sliding Stones","Guide each stone into the matching socket.");
@@ -68,8 +69,10 @@ export function openBlockTrial(game,onsuccess){
  for(const [k,i] of SLIDE_GOAL.entries()){const e=cell(i,"background:#0b171d;border:2px dashed "+metal[k]+";color:"+metal[k]+";");e.textContent=runes[k];}
  const stones=run.cells.map((i,k)=>{const e=cell(i,"border:3px outset "+metal[k]+";background:linear-gradient(150deg,"+metal[k]+",#515966);color:#101c22;font-size:1.45rem;border-radius:5px;transition:top .2s ease-out,left .2s ease-out;");e.textContent=runes[k];return e;});
  const select=row(),move=row(),selection=[];
+ const scene=game.scene;
  const update=()=>{
-  selection.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===run.selected)));
+  if(scene)scene.trialStoneCells=run.cells;
+  selection.forEach((b,k)=>{const selected=k===run.selected;b.setAttribute("aria-pressed",String(selected));b.style.outline=selected?"2px solid #f6d39a":"none";});
   stones.forEach((e,k)=>{const i=run.cells[k];e.style.left=(i%SLIDE_SIZE)*100/SLIDE_SIZE+"%";e.style.top=Math.floor(i/SLIDE_SIZE)*100/SLIDE_SIZE+"%";e.style.outline=k===run.selected?"2px solid white":"none";e.style.zIndex=k===run.selected?"2":"1";});
  };
  let solved=false,timer;
@@ -82,10 +85,27 @@ export function openBlockTrial(game,onsuccess){
   if(blockTrialSolved(run.cells)){solved=true;onsuccess?.();timer=setTimeout(()=>d.close(),230);}
  };
  ["↑","→","↓","←"].forEach((label,i)=>move.append(button(label,()=>push(i),"Push "+["up","right","down","left"][i])));
- d.addEventListener("keydown",e=>{const i=["w","d","s","a"].indexOf(e.key.toLowerCase());if(i>=0){e.preventDefault();push(i);}});
+ const selectStone=delta=>{if(solved)return;run.selected=(run.selected+delta+selection.length)%selection.length;update();selection[run.selected].focus();};
+ const reset=()=>{if(!solved){run.cells=[...SLIDE_START];update();}};
+ let prevDir=-1;
+ d.trialStoneController=({edge,x,y})=>{
+  if(edge(1)){d.close();return;}
+  if(edge(4)||edge(5))selectStone(edge(5)?1:-1);
+  if(edge(2))reset();
+  const dir=Math.max(Math.abs(x),Math.abs(y))<.35?-1:Math.abs(x)>Math.abs(y)?(x>0?1:3):(y>0?2:0);
+  if(dir>=0&&prevDir!==dir)push(dir);
+  prevDir=dir;
+ };
+ d.addEventListener("keydown",e=>{
+  const key=e.key.toLowerCase();
+  const i=[["w","arrowup"],["d","arrowright"],["s","arrowdown"],["a","arrowleft"]].findIndex(keys=>keys.includes(key));
+  if(i>=0||key==="q"||key==="e"){e.preventDefault();e.stopPropagation();if(e.repeat)return;if(i>=0)push(i);else selectStone(key==="e"?1:-1);}
+ });
  d.addEventListener("close",()=>clearTimeout(timer),{once:true});
- const actions=row();actions.append(button("Reset",()=>{if(!solved){run.cells=[...SLIDE_START];update();}}),button("Back",()=>d.close()));
- d.append(board,select,move,actions);update();d.showModal();selection[run.selected].focus();return true;
+ const actions=row();actions.append(button("Reset",reset),button("Back",()=>d.close()));
+ const l=game.gamepad?.labels?.();
+ const hint=game.gamepad?.active&&l?l.lb+"/"+l.rb+" Select · Stick/D-pad Push · "+l.x+" Reset · "+l.b+" Back":"Q/E Select · Arrows Push";
+ d.append(board,select,move,actions,elem("small",hint));update();d.showModal();selection[run.selected].focus();return true;
 }
 export function openColorTrial(game,onsuccess,scene=game.scene){
  const d=modal(game,"Prism Valves","Open and close the valves to match the wall light.");

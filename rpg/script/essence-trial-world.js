@@ -33,7 +33,7 @@ export function installTrialLayout(world,arrival,propsForWing=()=>[],tileForWing
  hub.portals=[...HUB_WING_ANCHORS.map(([x,y],i)=>portal(x,y,trialWingId(i),{essenceTrialWing:i,label:'Enter '+TRIAL_NAMES[i],arcaneRotation:[2,1,3][i]})),portal(17,32,'essence-mine',{essenceTrialGate:true,label:'Enter the Rune Essence Dungeon',arcaneRotation:0}),portal(17,19,'outside',{arrival:{...arrival},essenceTrialExit:true,label:'Return to Vey',arcaneRotation:2})];
  return TRIAL_NAMES.map((name,i)=>{const tiles=Array.from({length:24},(_,z)=>Array.from({length:24},(_,x)=>tileForWing(i,x,z,x===0||z===0||x===23||z===23?['k','a','c'][i]:'.')).join(''));
  const s=create(trialWingId(i),name,24,24,{x:12,y:19},tiles,propsForWing(i),[{monster:TRIAL_GUARDIANS[i],x:12,y:15}]);s.essenceTrialIndex=i;
- const [x,y]=HUB_WING_ANCHORS[i];s.portals=[portal(12,21,TRIAL_HUB,{arrival:{x,y},essenceTrialReturn:true,label:'Return to the Loom of Winds',arcaneRotation:2})];
+ const [x,y]=HUB_WING_ANCHORS[i];s.portals=[portal(12,21,TRIAL_HUB,{arrival:{x,y},essenceTrialReturn:true,essenceTrialReturnFrom:i,label:'Return to the Loom of Winds',arcaneRotation:2})];
  return s;});
 }
 export function drawTrialWorld(add,w){
