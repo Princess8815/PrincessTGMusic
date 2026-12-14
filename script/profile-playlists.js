@@ -15,7 +15,7 @@ import {
 const $=id=>document.getElementById(id);
 const audio=$("profile-playlist-audio");
 let appPlaying=false,appTrack=null,offlineUrls=new Set(),offlinePaid=false,offlineVerified=false;
-const appView=isAppPlaylistView(window);
+const appView=isAppPlaylistView(window)||document.body.classList.contains("ptg-app-playlist-view");
 let importPreview=null,catalogReady=false,catalogRun=0;
 let selectedId="",catalog=new Map(),audioPaths=[],currentKey="",shuffling=false,shuffleRemaining=[];
 let searchTerm="",sortMode="recent",colorFilter="all";

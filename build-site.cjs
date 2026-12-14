@@ -42,6 +42,23 @@ function addAppAudioPriority(html,relative){
   const src=path.posix.relative(path.posix.dirname(relative),"script/app-audio-priority.js");
   return html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<script src="'+escaped(src)+'"></script>');
 }
+function appPlaylistPage(profileHtml){
+  const start=profileHtml.indexOf('<section class="profile-card profile-panel profile-playlists"');
+  const end=profileHtml.indexOf("<!-- MEMBER-TO-MEMBER PRIVATE SITE MAIL -->",start);
+  if(start<0||end<0)throw Error("Missing shared playlist panel");
+  const panel=profileHtml.slice(start,end)
+    .replace(/\srole="tabpanel" aria-labelledby="profile-tab-playlists" data-profile-panel="playlists" hidden/,'')
+    .replace('id="profile-playlist-send"','id="profile-playlist-send" hidden');
+  return `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Playlists | PrincessTG Creations</title>
+<link rel="stylesheet" href="./profile.page-1.css"><link rel="stylesheet" href="./profile.page-2.css">
+<link rel="stylesheet" href="../styles/auth.css"><link rel="stylesheet" href="../styles/profile-dashboard.css?v=app-view-1">
+<script type="module" src="../script/auth.js"></script>
+<script type="module" src="../script/app-playlists-ui.js"></script>
+</head><body class="ptg-app-playlist-view"><div id="auth-container"></div><main>${panel}</main></body></html>`;
+}
 function legacyPage(html,relative) {
   const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || "";
   const metadata = (head.match(/<title\b[^>]*>[\s\S]*?<\/title>|<meta\b[^>]*>|<link\b[^>]*>/gi) || [])
@@ -76,6 +93,18 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       }
     });
   }
+  const profilePath=path.join(root,"pages/profile.html"),playlistsSource=path.join(root,"script/profile-playlists.js");
+  if(mode==="cloudflare"&&fs.existsSync(profilePath)&&fs.existsSync(playlistsSource)){
+    const profile=fs.readFileSync(profilePath,"utf8");
+    fs.writeFileSync(path.join(output,"pages/app-playlists.html"),appPlaylistPage(profile));
+    // Keep one playlist implementation. A fresh entry and dependency URLs
+    // prevent older cached profile modules from being mixed into this view.
+    const source=fs.readFileSync(playlistsSource,"utf8");
+    const ui=source.replace(/"(\.\/(?:mobile-core\.mjs|music-playlists\.js))"/g,'"$1?v=app-view-1"');
+    fs.writeFileSync(path.join(output,"script/app-playlists-ui.js"),ui);
+  }
+  const headers=path.join(root,"_headers");
+  if(mode==="cloudflare"&&fs.existsSync(headers))fs.copyFileSync(headers,path.join(output,"_headers"));
   const redirectFile=path.join(root,"_redirects");
   if(fs.existsSync(redirectFile)){
     if(mode==="cloudflare")fs.copyFileSync(redirectFile,path.join(output,"_redirects"));
@@ -99,5 +128,5 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
   }
   walk(output);return count;
 }
-module.exports={legacyTarget,updateMetadata,addControllerLauncher,legacyPage,build,DEST,OLD};
+module.exports={legacyTarget,updateMetadata,addControllerLauncher,legacyPage,appPlaylistPage,build,DEST,OLD};
 if(require.main===module) console.log("Published "+build(process.argv[2])+" HTML pages in "+process.argv[2]+" mode.");

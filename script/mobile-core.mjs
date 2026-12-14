@@ -26,10 +26,13 @@ export function isAppParent(win){
   try{return win.parent.location.origin===win.location.origin&&/^\/app(?:\.html)?\/?$/.test(win.parent.location.pathname);}catch{return false;}
 }
 export function isAppMusicRoute(path){
-  return /^\/(?:pages\/profile(?:\.html)?|audioPlayer(?:\/index(?:\.html)?)?)\/?$/.test(path);
+  return /^\/(?:pages\/(?:profile|app-playlists)(?:\.html)?|audioPlayer(?:\/index(?:\.html)?)?)\/?$/.test(path);
 }
 export function isAppPlaylistView(win){
-  return isAppParent(win)&&new URLSearchParams(win.location.search).get("view")==="app-playlists";
+  return isAppParent(win)&&(
+    /^\/pages\/app-playlists(?:\.html)?\/?$/.test(win.location.pathname)||
+    new URLSearchParams(win.location.search).get("view")==="app-playlists"
+  );
 }
 export function cleanLibrary(raw,origin){
   const result=Object.create(null);
