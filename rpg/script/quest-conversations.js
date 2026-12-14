@@ -163,6 +163,7 @@ const readSingle=(body)=>{
  return quotes.length?quotes.join(" "):body;
 };
 export function conversationTurns(game,info){
+ if(info.silent)return [{speaker:"",kind:"action",text:info.body??"",clip:null}];
  const key=sceneKey(info), scene=Object.hasOwn(scenes,key)?scenes[key]:null;
  if(scene){
   const turns=scene.map(([actor,base,text])=>({speaker:speakers[actor],kind:actor==="player"?"player":"npc",text,fallback:actor==="player"?characterVoice(game):speakers[actor],clip:base+(actor==="player"?"-"+characterVoice(game):"")}));
@@ -203,7 +204,7 @@ export function openQuestConversation(game,info,{id,onFinish,onReplay}={}){
  const show=()=>{
   const turn=turns[current],last=current===turns.length-1;
   line.dataset.speaker=turn.kind;speaker.hidden=!turn.speaker;speaker.textContent=turn.speaker;
-  caption.textContent=turn.text;caption.setAttribute("aria-label",turn.speaker?turn.speaker+": "+turn.text:turn.text);
+  line.hidden=!turn.text;caption.textContent=turn.text;caption.setAttribute("aria-label",turn.speaker?turn.speaker+": "+turn.text:turn.text);
   next.textContent=last?info.button??(info.complete?"Finish conversation":"Continue"):"Next line";
   hint.hidden=!last||!info.hint;hint.textContent=last?info.hint??"":"";
   if(cancel)cancel.hidden=!last;

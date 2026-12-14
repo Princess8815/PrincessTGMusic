@@ -1,3 +1,5 @@
+import {regionAt} from "./world.js";
+import {RUNE_RUINS_NAME} from "./missing-rune-world.js";
 import {bindQuestVoiceToggle} from "./quest-voice.js";
 import {questResetInfo,resetQuest} from "./quest-reset.js";
 import {ESSENCE_QUEST,essenceJournal} from "./essence-quest.js";
@@ -17,7 +19,28 @@ export function fisherJournal(q,hasBrokenRod=false){
  if(completed)notes.push("Old Fin decided he was getting too old to fish and let me keep the rod. I can now fish! I earned 1 Quest Point.");
  return {id:"fishermens_lost_rod",name:"Fishermen's Lost Rod",status,startNpc:"old-fin",start:"Old Fin, on the west bank of the river in Willowfin Village, just north of the bridge.",notes};
 }
-export function questEntries(game){const entries=[fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game),parkJournal(game),essenceJournal(game)];if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});return entries;}
+const startSites={
+ fishermens_lost_rod:{fallback:"Willowfin Village",object:"old-fin"},
+ mayors_rat_problem:{fallback:"Willowfin Town Hall",interior:"townhall"},
+ [BOARDWALK_CHAPTER]:{fallback:"Starlight Boardwalk",interior:"starlight-boardwalk"},
+ [ESSENCE_QUEST]:{fallback:RUNE_RUINS_NAME,object:"vey-wind-tablet"},
+ abyssal_king_collectible:{fallback:"Abyssal Mines"}
+};
+export function questStartArea(world,id){
+ const site=startSites[id];if(!site)return "";
+ const room=world?.interiors?.[site.interior];
+ if(room?.name)return room.name;
+ const object=world?.objects?.find(o=>o.id===site.object&&!o.collected);
+ if(object&&world?.tileSize&&Array.isArray(world.regions)){
+  const t=world.tileSize;return regionAt(world,(object.y+.5)*t,(object.x+.5)*t)??site.fallback;
+ }
+ return site.fallback;
+}
+export function questEntries(game){
+ const entries=[fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game),parkJournal(game),essenceJournal(game)];
+ if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});
+ return entries.map(q=>({...q,startArea:questStartArea(game.world,q.id)}));
+}
 // Markers follow live NPC positions and current objectives. Never mark a completed quest.
 export function questLocations(game,scene){
  const out=[],w=game.world??scene,outside=scene===w||scene.id==="outside",entries=questEntries(game),completed=new Set(game.player?.completedQuests??[]);
@@ -62,6 +85,8 @@ export class QuestLog{
   this.spoiler=document.createElement("details");this.spoiler.hidden=true;
   const reveal=document.createElement("summary");reveal.textContent="Combat information (spoiler)";reveal.tabIndex=0;
   this.spoilerText=document.createElement("p");this.spoiler.append(reveal,this.spoilerText);
+  this.startArea=document.createElement("p");this.startArea.className="quest-started";
+  document.getElementById("quest-detail-name").after(this.startArea);
   document.getElementById("quest-start").after(this.objective,this.spoiler);
   this.resetPanel=document.createElement("div");this.resetPanel.hidden=true;this.resetPanel.className="inventory-help";
   this.resetButton=document.createElement("button");this.resetButton.type="button";this.resetButton.id="quest-reset";this.resetButton.textContent="Reset Quest";
@@ -105,6 +130,8 @@ export class QuestLog{
   this.list.hidden=Boolean(q);this.legend.hidden=Boolean(q);this.detail.hidden=!q;
   if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;b.textContent=entry.name;b.setAttribute("aria-label",entry.name+", "+entry.status);b.onclick=()=>{this.selected=entry.id;this.clearReset();this.render();this.back.focus();};return b;}));return;}
   const title=document.getElementById("quest-detail-name");title.textContent=q.name;title.className="quest-"+q.status;
+  this.startArea.hidden=!q.startArea;
+  this.startArea.textContent=q.startArea?"Start area: "+q.startArea:"";
   document.getElementById("quest-start").textContent=q.start;
   this.spoiler.hidden=!q.spoiler;
   if(this.spoiler.dataset.quest!==q.id||!q.spoiler)this.spoiler.open=false;

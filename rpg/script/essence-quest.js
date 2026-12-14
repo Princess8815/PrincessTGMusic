@@ -121,7 +121,7 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  if(id===TABLET){
   if(stage===S.NEW){
    setStage(g,S.TABLET);
-   return read("Broken wind tablet",["rune-tablet-read","You brush the dirt from the stone. Four lines curve toward a notch, then stop at a jagged break. Someone has taken the other half, or it’s been gone long enough for the moss to grow over the gap.\n\n“I wonder if Vey has seen something like this.”"]);
+   return read("Broken wind tablet",["rune-tablet-observe","Four lines curve toward a notch, then stop at a jagged break. Someone has taken the other half, or it’s been gone long enough for the moss to grow over the gap.\n\n“I wonder if Vey has seen something like this.”"]);
   }
   return read("Broken wind tablet",["rune-tablet-close","Below the chipped edge, someone carved four small circles. One is deeper than the others, as if whoever made it came back to it again and again."]);
  }
@@ -144,13 +144,13 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  }
  if(id===FOCUS){
   if(stage===S.FOCUS&&count(g,FOCUS_SPINDLE))
-   return read("Old teleport focus",["rune-focus-spindle","The spindle slides into the worn socket. Somewhere under the stone, something clicks. A glass bead rolls out of the north channel and comes to rest against a turned piece of track."],()=>openFocus(g),"Turn the channels");
+   return read("Old teleport focus",["rune-focus-seated","Somewhere under the stone, something clicks. A glass bead rolls out of the north channel and comes to rest against a turned piece of track."],()=>openFocus(g),"Turn the channels");
   if(stage===S.SCROLL&&(!count(g,SPELL_SCROLL)||!count(g,BROKEN_LOCATOR))){
    const missing=focusRewards.filter(r=>!count(g,r.id));
    if(inv.exchange([],missing))void g.saves?.save?.();
    else return read("Old teleport focus",["rune-focus-pack","The missing pieces are still in the recess. Make room in your pack first."]);
   }
-  return read("Old teleport focus",stage>=S.SCROLL?["rune-focus-awake","Faint light traces the channels. The recess where the scroll was hidden is still open."]:["rune-focus-dormant","Four channels meet at a shallow socket. You run a finger around its rim and pull back a splinter."]);
+  return read("Old teleport focus",stage>=S.SCROLL?["rune-focus-awake","Faint light traces the channels. The recess where the scroll was hidden is still open."]:["rune-focus-socket","Four channels meet at a shallow socket."]);
  }
  if(id!==SORCERER)return null;
  switch(stage){
@@ -215,10 +215,21 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  }
 }
 export function isEssenceQuestObject(id){return [SORCERER,TABLET,FOCUS,LIBRARIAN].includes(id);}
+export function essenceActionChoice(g,id){
+ const stage=essenceQuestStage(g);
+ if(id===TABLET&&stage===S.NEW)return {heading:"Broken wind tablet",button:"Brush away the dirt"};
+ if(id===FOCUS&&stage===S.FOCUS&&count(g,FOCUS_SPINDLE))return {heading:"Old teleport focus",button:"Fit the spindle"};
+ return null;
+}
 export function openEssenceQuest(g,id,options){
+ return showEssenceQuest(g,id,options,true);
+}
+function showEssenceQuest(g,id,options,promptAction){
+
  if(!isEssenceQuestObject(id)||document.querySelector("dialog[open]"))return false;
  document.getElementById("essence-quest-dialog")?.remove();
- const info=essenceQuestAction(g,id,options);
+ const prompt=promptAction?essenceActionChoice(g,id):null;
+ const info=prompt?{...prompt,silent:true,action:()=>showEssenceQuest(g,id,options,false)}:essenceQuestAction(g,id,options);
  if(!info)return false;
  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
  const onFinish=info.complete?()=>showQuestCelebration(g,{name:title,description:"Vey accepted the Air Rune. The locator is yours to keep.",rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"Rune Essence Dungeon"},{icon:"★",label:"2 Quest Points"}]}):null;
