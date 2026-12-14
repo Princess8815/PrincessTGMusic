@@ -1,3 +1,4 @@
+import {isAppPlaylistView} from "./mobile-core.mjs";
 import {publicError,withErrorCode} from "./site-errors.js";
 
 import { auth, db, usingLocalFirebaseEmulators, checkLocalFirestoreEmulator } from "./firebase.js";
@@ -728,6 +729,9 @@ $("profile-retry").addEventListener("click",()=>{
   void tryLoadProfile(auth.currentUser);
 });
 onAuthStateChanged(auth,user=>{
+  // The app playlist page has its own sign-in state and does not need to
+  // wait on the rest of the profile before displaying the library.
+  if(isAppPlaylistView(window))return;
   $("profile-app").hidden=true;
   if(!user){
     window.location.replace(

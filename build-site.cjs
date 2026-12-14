@@ -37,6 +37,11 @@ function addControllerLauncher(html,relative){
  const tag='<script type="module" src="'+escaped(src)+'"></script>';
  return /<\/head>/i.test(html)?html.replace(/<\/head>/i,tag+"\n</head>"):html+tag;
 }
+function addAppAudioPriority(html,relative){
+  if(relative==="app.html")return html;
+  const src=path.posix.relative(path.posix.dirname(relative),"script/app-audio-priority.js");
+  return html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<script src="'+escaped(src)+'"></script>');
+}
 function legacyPage(html,relative) {
   const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || "";
   const metadata = (head.match(/<title\b[^>]*>[\s\S]*?<\/title>|<meta\b[^>]*>|<link\b[^>]*>/gi) || [])
@@ -88,7 +93,7 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       if(!item.isFile()||!/\.html$/i.test(item.name))continue;
       const relative=path.relative(output,file).split(path.sep).join("/");
       const html=fs.readFileSync(file,"utf8");
-      fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):addControllerLauncher(updateMetadata(html),relative));
+      fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):addAppAudioPriority(addControllerLauncher(updateMetadata(html),relative),relative));
       count++;
     }
   }

@@ -74,12 +74,12 @@ async function migrate(uid){
   assertOwner(uid);
   try{localStorage.removeItem(KEY_PREFIX+uid);}catch{}
 }
-export async function ensurePlaylists(expectedUid){
+export async function ensurePlaylists(expectedUid,{refresh=false}={}){
   wanted=true;
   await auth.authStateReady();
   const uid=expectedUid??auth.currentUser?.uid;
   assertOwner(uid);
-  if(owner===uid&&ready)return getPlaylists();
+  if(owner===uid&&ready&&!refresh)return getPlaylists();
   if(owner===uid&&loading)return loading;
   clear();owner=uid;
   const token=generation;

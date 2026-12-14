@@ -257,7 +257,7 @@ function buildSidebar(){
     }
     nav.append(section);
   }
-  const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);const app=document.createElement("a");app.className="ptg-nav-link";app.href=siteUrl("app.html");app.target="_top";app.textContent="Install PrincessTG app";nav.append(app);
+  const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);if(window.parent===window){const app=document.createElement("a");app.className="ptg-nav-link";app.href=siteUrl("app.html#install");app.textContent="Install App";nav.append(app);}
   aside.append(nav);
   attachUpgradeLink(nav);
   void import("./membership-ui.js").then(m=>m.attachUpgrade(nav)).catch(()=>{});
