@@ -1,6 +1,7 @@
 // Render-only enclosed rooms. Door placement is derived from the existing
 // boundary portal tiles; no movement, portal or save data is modified.
 const palettes={
+ library:[0xe5d6b4,0x8f6447,0xd4c2a0,0x765037,0x654733],
  arcade:[0x353d65,0x5a98b5,0x242b48,0xc38a63,0x3b4565],
  lounge:[0x66534e,0xc59e69,0x493c3c,0x9a683e,0x72564b],
  forge:[0x4d4946,0x6d5f51,0x393735,0x594c41,0x4e4a43],
@@ -39,7 +40,13 @@ export function interiorWall(add,w,kind,x,z,y,mode){
  // Stack mutually exclusive vertical bands instead of putting overlapping
  // trim boxes on top of every neighboring wall. No coincident top faces.
  const box=(c,low,high)=>add("box",c,x+.5,y+(low+high)/2,z+.5,1,high-low,1);
- box(trim,-.04,.15);box(wall,.15,h-.14);box(trim,h-.14,h);
+ if(kind==="library"){
+  box(0x71513a,-.04,.105);
+  box((x+z)%4===1?0xa47853:0x9b6f4d,.105,.79);
+  box(trim,.79,.87);
+  box(wall,.87,h-.115);
+  box(trim,h-.115,h);
+ }else{box(trim,-.04,.15);box(wall,.15,h-.14);box(trim,h-.14,h);}
 }
 export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.estatePortal,hingedDoor=null){
  if(!enclosedBuilding(w))return false;

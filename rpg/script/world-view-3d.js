@@ -328,7 +328,7 @@ export class ThreeWorld{
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(w.airSanctuary)continue;
-   if(t==="#"&&enclosedBuilding(w)&&!roomWall(roomCode(w,x,z))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
+   if(t==="#"&&enclosedBuilding(w)&&(room==="library"||!roomWall(roomCode(w,x,z)))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
    if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),w.arcade&&z>=BOWLING_LOBBY_START&&z<28&&t!=="#"?"bowlingLobby":room,t,xx,y,zz,hash))continue;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
     else if(rock?.id===ESSENCE_ORE){drawRuneOreBoulder((...args)=>this.add(...args),xx,y,zz);}
@@ -355,7 +355,7 @@ export class ThreeWorld{
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(w.practiceYard)drawPracticeYard((...args)=>this.add(...args),(x,z)=>this.height(w,x,z),near);
-  if(w.id===LIBRARY)drawWillowfinLibrary((...args)=>this.add(...args),w);
+  if(w.id===LIBRARY)drawWillowfinLibrary((...args)=>this.add(...args),w,mode);
   if(w.airSanctuary)drawAirSanctuary((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z),near);
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);

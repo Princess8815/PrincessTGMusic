@@ -37,6 +37,7 @@ import {openExchange} from "./grand-exchange.js";
 import {rollShards,renderShardHUD} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
 import {ESSENCE_MINE,clearEssenceRun,abandonEssenceMine,leaveEssenceMine,updateEssenceMine,checkEssenceLanding,essenceTimeLabel,essenceTarget,interactEssenceMine,strikePermanentRuneOre} from "./essence-mine.js";
+import {libraryShelfNear,openLibraryBook} from "./willowfin-library-books.js";
 import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject,syncRuneFocus} from "./essence-quest.js";
 import {enterEssenceTrials,leaveEssenceTrials,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective} from "./essence-trials.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
@@ -526,13 +527,16 @@ export class VillageGame {
     this.syncContextTools(w);this.doorReentryAt=performance.now()+600;this.audio.playEffect("interact");this.notify("Teleported to your farm.");
     void this.saves?.save();return "";
   }
+  libraryShelf(){
+    return libraryShelfNear(this.scene,this.player,this.renderer?.firstPersonActive?cameraFacing(this.renderer.yaw):this.player?.facing);
+  }
   beginInteraction(source){
     if(parkRideLocked(this))return;
     if(!this.paused()&&this.scene?.themePark&&interactPark(this))return;
     if(!this.paused()){
       const scene=this.scene,p=this.player;
       const gate=scene&&p?portalNear(scene,p):null;
-      if(scene&&p&&(gate?.arcaneAltar||gate?.secretSkilling||arcaneFocusNear(scene,p))||scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene&&p&&isEssenceQuestObject(nearestObject(scene,p)?.id)){this.interact();return;}
+      if(scene&&p&&(gate?.arcaneAltar||gate?.secretSkilling||arcaneFocusNear(scene,p))||scene?.essenceMine||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene&&p&&(isEssenceQuestObject(nearestObject(scene,p)?.id)||this.libraryShelf())){this.interact();return;}
     }
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
       const row=this.combatLoadouts.settings("magic");
@@ -547,6 +551,10 @@ export class VillageGame {
     if(this.developer?.active){this.developer.pick();return;}if(this.developer?.busy)return;
     if(this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.doorTravel)return;
     if(!this.player.character.name||this.player.climb)return;if(!forcedPortal){const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}}
+    if(!forcedPortal&&!this.paused()){
+      const shelf=this.libraryShelf();
+      if(shelf&&openLibraryBook(this,shelf.book)){this.workQueue.cancel("");this.audio.playEffect("interact");return;}
+    }
     if(!forcedPortal&&interactRail(this))return;
     if(!forcedPortal){
       const room=this.scene,altar=arcaneFocusNear(room,this.player);
@@ -735,11 +743,12 @@ export class VillageGame {
     if(this.coordinates.textContent!==coords)this.coordinates.textContent=coords;
     if(this.tileCoordinateHud&&this.tileCoordinateHud.textContent!==tileText)this.tileCoordinateHud.textContent=tileText;
     this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;
-    const object=nearestObject(this.scene,this.player),opening=nearbyOpening(scene,this.player);
+    const object=nearestObject(this.scene,this.player),opening=nearbyOpening(scene,this.player),shelf=this.libraryShelf();
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player),missingLocator=altarLocatorRequirement(portal,this.inventory);
     const bed=bedNear(scene,this.player);
-    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
+    const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!shelf&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(opening){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):key+" · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");}
+    else if(shelf){const key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.textContent=key+" · Browse bookshelf";}
     else if((scene.essenceMine||scene.essenceTrial)&&!portal){const target=scene.essenceMine?essenceTarget(this)?.label:essenceTrialTarget(this)?.label;const interactKey={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";if(target||scene.essenceMine){this.prompt.hidden=!target;this.prompt.textContent=target?interactKey+" · "+target:"";}else if(enemy){this.prompt.hidden=false;this.prompt.textContent=interactKey+" · Fight "+enemy.def.name+" (Lv "+enemy.level+")";}else this.prompt.hidden=true;}
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";

@@ -112,6 +112,7 @@ export function architectureDetails(add,b,x,y,z,w,d,floors=1){
  }
 }
 export function interiorStyle(w){
+ if(w.id==="willowfin-library")return "library";
  if(w.arcadeBar)return "lounge";
  if(w.arcade)return "arcade";
  if(w.id==="outside"||w.dungeon||w.mine||w.id?.startsWith("estate-"))return null;
@@ -120,6 +121,7 @@ export function interiorStyle(w){
  return k;
 }
 const rooms={
+ library:[0xe5d6b4,0x8f6447,0xaf825a,"wood"],
  arcade:[0x353d65,0x63b5d2,0x283654,"tile"],
  lounge:[0x66534e,0xc59e69,0x9d7753,"wood"],
  bowlingLobby:[0x353d65,0x63b5d2,0xd4c1a6,"tile"],

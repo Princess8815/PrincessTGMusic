@@ -7,8 +7,10 @@ import {ExpeditionWindow} from "../rpg/script/expedition.js";
 import {walkHeight} from "../rpg/script/landscape-3d.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {moveThroughPortal,planDoorPassage,portalNear,walkedTravelDoor} from "../rpg/script/house.js";
-import {boundaryDoor,enclosedBuilding} from "../rpg/script/interior-shell-3d.js";
-import {LIBRARY,LIBRARY_ENTRY,LIBRARIAN,RUNE_RELICS,RUNE_RUINS_NAME,RUNE_RUINS_BOUNDS,drawRuneRuin,runeTrailWear} from "../rpg/script/missing-rune-world.js";
+import {boundaryDoor,enclosedBuilding,interiorWall,CEILING_HEIGHT} from "../rpg/script/interior-shell-3d.js";
+import {interiorStyle} from "../rpg/script/building-style-3d.js";
+import {LIBRARY_BOOKS,libraryCase,libraryShelfNear} from "../rpg/script/willowfin-library-books.js";
+import {LIBRARY,LIBRARY_ENTRY,LIBRARIAN,RUNE_RELICS,RUNE_RUINS_NAME,RUNE_RUINS_BOUNDS,drawRuneRuin,runeTrailWear,drawWillowfinLibrary} from "../rpg/script/missing-rune-world.js";
 
 test("the ruined quest sites and library can be reached on foot and library returns safely",async()=>{
  const fetch=globalThis.fetch,warn=console.warn;
@@ -74,6 +76,29 @@ test("the ruined quest sites and library can be reached on foot and library retu
   assert.ok(inside.has("8,7"));
   assert.ok(inside.has("8,11"));
   assert.ok(!inside.has("5,6"));
+  const titles=new Set(),approaches=[[0,1,"up"],[0,-1,"down"],[1,0,"left"],[-1,0,"right"]];
+  assert.equal(interiorStyle(s),"library");
+  assert.equal(s.roomTerrain.get("0,6"),"w","library perimeter is not cavern stone");
+  assert.equal(canOccupy(s,.5*t,6.5*t,11),false);
+  for(let z=1;z<12;z++)for(let x=1;x<16;x++)if(libraryCase(x,z)){
+   const available=approaches.filter(([dx,dz])=>inside.has((x+dx)+","+(z+dz)));
+   assert.ok(available.length,"there is a walkable approach to "+x+","+z);
+   const [dx,dz,facing]=available[0],at={x:(x+dx+.5)*t,y:(z+dz+.5)*t,facing};
+   const shelf=libraryShelfNear(s,at);
+   assert.deepEqual([shelf?.x,shelf?.z],[x,z]);
+   titles.add(shelf.book.title);
+  }
+  assert.equal(titles.size,3);
+  assert.equal(libraryShelfNear(s,{x:8.5*t,y:7.5*t,facing:"up"}),null,"Elowen's approach is not a bookcase");
+  assert.equal(libraryShelfNear(w,player),null,"outside the library the same coords cannot open a book");
+  const wall=[];
+  interiorWall((...args)=>wall.push(args),s,"library",0,6,0,"first");
+  assert.equal(wall.length,5);
+  assert.ok(wall.every(p=>p[0]==="box"&&p[5]===1&&p[7]===1),"solid finished panels");
+  assert.ok(Math.abs(wall.at(-1)[3]+wall.at(-1)[6]/2-CEILING_HEIGHT)<1e-8);
+  const decor=[];
+  drawWillowfinLibrary((...parts)=>decor.push(parts),s,"top");
+  assert.ok(!decor.some(p=>p[0]==="glow-ball"),"top view does not hang lamps in open air");
   const back=s.portals[0];Object.assign(player,{x:8.5*t,y:12.25*t,facing:"down"});
   assert.equal(portalNear(s,player),back);back.open=true;
   assert.equal(walkedTravelDoor(s,player,player.x,player.y,w,new Set(["s"])),back);
@@ -95,4 +120,14 @@ test("the ruin trail is worn into the hillside with feathered edges and no raise
  const local=runeTrailWear(16,-16,24,-8);
  assert.equal(local(20.5,-16),sample(20.5,-16),"no color seam at a chunk edge");
  drawRuneRuin((_,__,x,y,z)=>assert.ok(z<-20,"ruin geometry does not create the trail"),RUNE_RELICS[0],()=>0);
+});
+
+test("three distinct Willowfin shelf stories have four full pages each",()=>{
+ assert.equal(new Set(LIBRARY_BOOKS.map(b=>b.title)).size,3);
+ for(const book of LIBRARY_BOOKS){
+  assert.ok(book.author);
+  assert.equal(book.pages.length,4);
+  assert.ok(book.pages.every(p=>p.split(/\s+/).length>=35));
+ }
+ assert.match(LIBRARY_BOOKS[0].pages.join(" "),/Healy, the green axolotl/);
 });

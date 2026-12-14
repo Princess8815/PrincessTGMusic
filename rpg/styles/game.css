@@ -435,3 +435,18 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 .quest-voice-replay{font-size:.8rem;padding:.25rem .5rem;min-height:2.25rem}
 .quest-voice-replay:disabled{opacity:.55}
 #quest-voice-toggle{margin:.15rem 0 .55rem}
+/* Willowfin's shelf books are optional stories, not quest or inventory screens. */
+.game-dialog.library-reader{box-sizing:border-box;width:min(38rem,calc(100vw - 1.5rem));max-width:none;max-height:calc(100dvh - 1.5rem);max-height:min(92dvh,50rem);padding:clamp(.45rem,2vw,.9rem);background:#3f302c;color:#fff0d6;border:1px solid #ae8962;border-radius:14px;overflow:auto;box-shadow:0 18px 48px #10120c99}
+.library-reader::backdrop{background:#15140faf}
+.library-paper{outline:0;padding:clamp(.9rem,5vw,2rem);min-height:0;background:linear-gradient(120deg,#f9efd9,#eddcbd);color:#3b3028;border:1px solid #d1b78f;border-radius:5px;box-shadow:inset 0 0 0 4px #f6e7c9}
+.library-reader .library-paper h2{margin:.3rem 0 .2rem;color:#3b3028;text-align:center;font-size:clamp(1.45rem,4.2vw,2rem);line-height:1.13;font-family:Georgia,serif}
+.library-byline,.library-page-number,.library-ornament{margin:0;text-align:center;color:#70523c}
+.library-byline{font:italic 1rem Georgia,serif}
+.library-ornament{font:1.35rem Georgia,serif}
+.library-page{margin-top:1.1rem;border-top:1px solid #cdb28c;padding-top:.8rem}
+.library-page-number{font:600 .72rem/1.3 system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase}
+.library-page p:last-child{font:clamp(1.05rem,3.9vw,1.23rem)/1.58 Georgia,serif;margin:.65rem 0 0;min-height:6.3em}
+.library-book-controls{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center;margin-top:.7rem}
+.library-book-controls .menu-button{width:auto;flex:1 1 7rem;min-height:42px;margin:0;padding:.4rem .55rem;font-size:.93rem}
+.library-book-controls .menu-button:disabled{opacity:.52}
+.library-book-cue{color:#eedabe;text-align:center;font:.78rem/1.25 system-ui,sans-serif;margin:.55rem 0 0}
