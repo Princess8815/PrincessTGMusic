@@ -4,9 +4,9 @@ import {existsSync, readdirSync, statSync} from "node:fs";
 import {characterVoice, playerVoiceSample} from "../rpg/script/character.js";
 import {attachQuestVoice, availableQuestTracks, bindQuestVoiceToggle} from "../rpg/script/quest-voice.js";
 import {questVoiceClips} from "../rpg/script/quest-voice-clips.js";
-import {essenceQuestAction,TABLET,SORCERER} from "../rpg/script/essence-quest.js";
+import {essenceQuestAction,essenceActionChoice,openEssenceQuest,TABLET,FOCUS,SORCERER} from "../rpg/script/essence-quest.js";
 import {conversationTurns,openQuestConversation} from "../rpg/script/quest-conversations.js";
-import {parkQuestAction} from "../rpg/script/theme-park-quest.js";
+import {parkQuestAction,parkActionChoice} from "../rpg/script/theme-park-quest.js";
 
 test("Princess defaults new and existing saves; selected voices resolve bundled media",()=>{
  assert.equal(characterVoice({}),"princess");
@@ -17,11 +17,12 @@ test("Princess defaults new and existing saves; selected voices resolve bundled 
   assert.equal(characterVoice(game),id);
   assert.ok(statSync(new URL(playerVoiceSample(id))).size>1000);
   const tablet=essenceQuestAction({...game,inventory:{count:()=>0}},TABLET);
-  assert.equal(tablet.voice,"rune-tablet-read");
-  assert.match(tablet.body,/You brush the dirt from the stone/);
+  assert.equal(tablet.voice,"rune-tablet-observe");
+  assert.match(tablet.body,/^Four lines curve toward a notch/);
   const reading=conversationTurns(game,tablet)[0];
   assert.equal(reading.speaker,"You");
-  assert.equal(reading.clip,"rune-tablet-read-"+id);
+  assert.equal(reading.clip,"rune-tablet-observe-"+id);
+  assert.ok(questVoiceClips.has(reading.clip));
   assert.equal(reading.fallback,id);
   assert.equal(reading.text,tablet.body);
   const vey=essenceQuestAction({...game,featureState:{...game.featureState,essenceQuest:{version:2,stage:1}},inventory:{count:()=>0}},SORCERER);
@@ -86,7 +87,7 @@ test("conversation captions advance by speaker and replay does not advance the s
   close(){this.open=false;this.dispatchEvent(new Event("close"));}
  }
  class Track {pause(){} removeAttribute(){} play(){audioPaths.push(this.src.split("/").at(-1));return Promise.resolve();}}
- globalThis.Audio=Track;globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>new Element(),body:new Element(),querySelector:()=>opened?.open?opened:null});
+ globalThis.Audio=Track;globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>new Element(),body:new Element(),getElementById:()=>null,querySelector:()=>opened?.open?opened:null});
  globalThis.localStorage={setItem(){}};
  try{
   let finished=0;
@@ -102,6 +103,19 @@ test("conversation captions advance by speaker and replay does not advance the s
   assert.equal(audioPaths.at(-1),"talk-rune-vey-tablet-2-neutral.mp3");
   next.onclick();assert.equal(line.children[0].textContent,"Vey");assert.equal(finished,0);
   next.onclick();assert.equal(finished,1);
+  const game={clearKeys(){},featureState:{characterVoice:"neutral"},inventory:{count:()=>0}};
+  const before=audioPaths.length;
+  assert.equal(openEssenceQuest(game,TABLET),true);
+  const action=opened.children[3].children[0];
+  assert.equal(action.textContent,"Brush away the dirt");
+  assert.equal(opened.children[1].hidden,true);
+  assert.equal(opened.children[4].hidden,true);
+  assert.equal(audioPaths.length,before);
+  assert.equal(game.featureState.essenceQuest,undefined);
+  action.onclick();
+  assert.equal(game.featureState.essenceQuest.stage,1);
+  assert.equal(audioPaths.at(-1),"rune-tablet-observe-neutral.mp3");
+  assert.match(opened.children[1].children[1].textContent,/^Four lines/);
  }finally{for(const [k,v] of Object.entries(prior))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
 
@@ -155,4 +169,22 @@ test("unrecorded clue reads the full caption using only a local voice and can re
   d.dispatchEvent(new Event("close"));
   assert.equal(lines[3],"stop");
  }finally{for(const [k,v] of Object.entries(before))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
+});
+
+test("fit spindle and raise lantern are silent choices; clue captions resolve all voices",()=>{
+ assert.equal(essenceActionChoice({featureState:{essenceQuest:{version:2,stage:6}},inventory:{count:()=>1}},FOCUS).button,"Fit the spindle");
+ const game={player:{},notify(){},featureState:{themePark:{stage:5}}};
+ const choice=parkActionChoice(game,"founders-signal");
+ assert.equal(choice.button,"Raise the lantern");
+ assert.equal(game.featureState.themePark.signal,undefined);
+ assert.deepEqual(conversationTurns(game,{...choice,silent:true}),[{speaker:"",kind:"action",text:"",clip:null}]);
+ const signal=parkQuestAction(game,"founders-signal");
+ assert.equal(game.featureState.themePark.signal,true);
+ assert.match(signal.body,/^Two bells/);
+ assert.equal(parkActionChoice(game,"founders-signal"),null);
+ const band=["rune-tablet-observe","rune-tablet-close","rune-focus-socket","rune-focus-seated","rune-focus-awake","rune-focus-pack","park-clue-ticket","park-clue-ledger","park-clue-letter","park-signal-dark","park-signal-answer"];
+ for(const base of band)for(const choice of ["princess","masculine","neutral"]){
+  const [line]=conversationTurns({featureState:{characterVoice:choice}},{inspect:true,body:"A clue.",voice:base});
+  assert.ok(questVoiceClips.has(line.clip),line.clip);
+ }
 });

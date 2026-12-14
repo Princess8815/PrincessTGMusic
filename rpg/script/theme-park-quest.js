@@ -57,17 +57,26 @@ export function parkQuestAction(g,id){
  if(id==="founders-signal"){
   if(q.stage<5)return {heading:"Old signal post",inspect:true,voice:"park-signal-dark",body:"The post is dark. Someone carved a little lantern into the housing where a tool would fit."};
   if(!q.signal){write(g,{...q,signal:true});achievementEvent(g,"parkSignal");}
-  return {heading:"The Founder’s Lantern",inspect:true,voice:"park-signal-awake",body:"Your lantern wakes the post. Two bells. Beneath Juniper’s ownership stamp is a second mark with the name scraped away. A blue light blinks across the water and goes out."};
+  return {heading:"The Founder’s Lantern",inspect:true,voice:"park-signal-answer",body:"Two bells. Beneath Juniper’s ownership stamp is a second mark with the name scraped away. A blue light blinks across the water and goes out."};
  }
  if(index<0)return null;
- if(q.stage===0||q.stage<index+1)return {heading:"An odd detail",inspect:true,voice:q.stage===0?"park-clue-before":null,body:q.stage===0?"Ask Iris at the entrance before moving anything.":progress[q.stage]};
+ if(q.stage===0||q.stage<index+1)return {heading:"An odd detail",inspect:true,silent:true,body:q.stage===0?"Ask Iris at the entrance before moving anything.":progress[q.stage]};
  if(q.stage===index+1)write(g,{...q,stage:q.stage+1});
  return {heading:reads[index][0],inspect:true,voice:["park-clue-ticket","park-clue-ledger","park-clue-letter"][index],body:reads[index][1],hint:progress[Math.max(q.stage,index+2)]};
 }
+export function parkActionChoice(g,id){
+ const q=parkProgress(g);
+ return id==="founders-signal"&&q.stage===5&&!q.signal?{heading:"Old signal post",button:"Raise the lantern"}:null;
+}
 export function openParkStory(g,id){
+ return showParkStory(g,id,true);
+}
+function showParkStory(g,id,promptAction){
+
  if(document.querySelector("dialog[open]"))return false;
  document.getElementById("boardwalk-story")?.remove();
- const info=parkQuestAction(g,id);if(!info)return false;
+ const prompt=promptAction?parkActionChoice(g,id):null;
+ const info=prompt?{...prompt,silent:true,action:()=>showParkStory(g,id,false)}:parkQuestAction(g,id);if(!info)return false;
  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
  const onFinish=info.complete?()=>{
   showQuestCelebration(g,{name:title,description:"Iris gave you the Founder’s Lantern.",rewards:[{icon:"✦",label:"Founder’s Lantern",detail:"Unlocks the hidden signal at the old post."},{icon:"★",label:"1 Quest Point",detail:"Chapter 1 of the Starlight Boardwalk ownership series"}]});

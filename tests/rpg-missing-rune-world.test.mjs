@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {loadWorld,canOccupy,regionAt} from "../rpg/script/world.js";
+import {questStartArea} from "../rpg/script/quest-log.js";
 import {ExpeditionWindow} from "../rpg/script/expedition.js";
 import {walkHeight} from "../rpg/script/landscape-3d.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
@@ -27,6 +28,10 @@ test("the ruined quest sites and library can be reached on foot and library retu
    }
    return seen;
   };
+  assert.equal(questStartArea(w,"the_missing_rune"),RUNE_RUINS_NAME);
+  assert.equal(questStartArea(w,"boardwalk_last_lantern"),w.interiors["starlight-boardwalk"].name);
+  assert.equal(questStartArea(w,"mayors_rat_problem"),w.interiors.townhall.name);
+  assert.equal(questStartArea(w,"fishermens_lost_rod"),"Willowfin Village");
   const outside=reachable(w,[32,33],0,49,-32,36,true);
   const veyRoute=reachable(w,[31,23],0,48,-31,25,true);
   const b=RUNE_RUINS_BOUNDS;
