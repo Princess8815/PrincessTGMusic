@@ -31,8 +31,8 @@ test("every wood drop has a fletchable staff and a rune upgrade",()=>{
   assert.ok(altarUpgrades(items,enchanted.arcaneType).some(r=>r.id===attunedStaffId(log)));
  }
 });
-test("all fourteen locators have recipes; protected loot is not tradable; essence slots never stack",()=>{
- assert.equal(Object.keys(ARCANE_RUNES).length,14);
+test("all fifteen locators have recipes; protected loot is not tradable; essence slots never stack",()=>{
+ assert.equal(Object.keys(ARCANE_RUNES).length,15);
  const server=JSON.parse(readFileSync(new URL("../rpg-exchange-functions/catalog.json",import.meta.url),"utf8"));
  for(const r of Object.values(ARCANE_RUNES)){
   assert.ok(validRecipe(recipes[r.locator],items,r.locator));

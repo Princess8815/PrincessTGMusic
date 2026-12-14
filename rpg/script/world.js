@@ -1,4 +1,6 @@
 import {registerArcaneItems} from "./arcane-crafting.js";
+import {addThemePark} from "./theme-park-world.js";
+import {installThemeParkLawAltar} from "./arcane-altars.js";
 import {addMountainBatCave} from "./mountain-bat-cave.js";
 import {registerBowlingFood,HALL,laneX} from "./bowling-hall.js";
 import {registerArcadePrizes} from "./village-arcade.js";
@@ -190,6 +192,7 @@ export async function loadWorld({placements=true}={}) {
   relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
   addCombatGrounds(world);
   addMountainBatCave(world);
+  addThemePark(world);installThemeParkLawAltar(world);
   installWillowfinHeadwaters(world);
   clearGroveShopSite(world);
   installDeepMine(world);

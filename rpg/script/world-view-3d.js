@@ -1,3 +1,5 @@
+import {themeParkTrailPath} from "./theme-park-world.js";
+import {buildThemePark3D,updateThemePark3D} from "./theme-park-3d.js";
 import {drawArcaneAltarPortal,drawArcaneTrial} from "./arcane-altars.js";
 import {batTrailPath,drawBatCaveDetails,buildRidgeBat,animateRidgeBat} from "./mountain-bat-cave.js";
 import {hockeyPlayfield} from "./air-hockey-art.js";
@@ -156,13 +158,13 @@ export class ThreeWorld{
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
- clearStatic(){for(const m of [...this.staticRoot.children]){this.staticRoot.remove(m);if(m.userData.plantGeometry)m.geometry.dispose();m.dispose?.();}}
+ clearStatic(keep=null){for(const m of [...this.staticRoot.children]){if(m===keep)continue;this.staticRoot.remove(m);if(m.userData.plantGeometry)m.geometry.dispose();m.dispose?.();}}
  disposeTerrainGroup(group){group.traverse(m=>{if(m.userData.ownedGeometry)m.geometry.dispose();});group.removeFromParent();}
  clearTerrain(){for(const group of [...this.terrainRoot.children])this.disposeTerrainGroup(group);this.terrainChunks.clear();this.terrainWindowKey=null;this.terrainPending=[];this.horizonGroup=null;}
  clearFarmMarkers(){for(const mesh of [...this.farmMarkerRoot.children]){mesh.removeFromParent();mesh.dispose?.();}this.farmMarkerKey=null;}
  updateFarmMarkers(w,p){const targets=farmTargets(w,p),key=targets.map(f=>f.x+","+f.y).join(";");if(this.markerWorld===w&&this.farmMarkerKey===key)return;this.clearFarmMarkers();this.markerWorld=w;this.farmMarkerKey=key;if(!targets.length)return;const mesh=new this.T.InstancedMesh(this.geo.ring,this.floorMarkMaterial,targets.length);for(let i=0;i<targets.length;i++){const f=targets[i],x=f.x+.5,z=f.y+.5;this.tmp.position.set(x,this.height(w,x,z)+.075,z);this.tmp.scale.set(.9,.9,1);this.tmp.rotation.set(-Math.PI/2,0,0);this.tmp.updateMatrix();mesh.setMatrixAt(i,this.tmp.matrix);mesh.setColorAt(i,this.tint.set(0x9bff9e));}mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();this.farmMarkerRoot.add(mesh);}
- flush(){
-  this.clearStatic();
+ flush(keep=null){
+  this.clearStatic(keep);
   for(const [type,rows] of this.batches){
    const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",baseType=plant?type.slice(6):glow?type.slice(5):ceiling?"box":type,foliage=type==="leaf"||type==="tree-crown"||type==="bush",mark=["ring","circle"].includes(type);
    const geometry=plant?this.geo[baseType].clone():this.geo[baseType];
@@ -225,14 +227,14 @@ export class ThreeWorld{
  updatePathChunk(w,x0,z0,root){
  if(!root)return;
  const records=[];
- for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){const p=pathAt(w,x,z)??batTrailPath(w,x,z);if(p)records.push([x,z,p.id,p.rotation]);}
+ for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){const p=pathAt(w,x,z)??themeParkTrailPath(w,x,z)??batTrailPath(w,x,z);if(p)records.push([x,z,p.id,p.rotation]);}
  const stamp=JSON.stringify(records);if(root.userData.pathStamp===stamp)return;root.userData.pathStamp=stamp;
  const old=root.userData.pathMesh;if(old){old.removeFromParent();old.geometry.dispose();root.userData.pathMesh=null;}
  // Separate, non-colliding ground decals. Every vertex follows the same
  // terrain triangles as movement; no flat floating path blocks.
  const paths={positions:[],colors:[],uv:[],indices:[]};
  for(let z=z0;z<z0+CHUNK_SIZE;z++)for(let x=x0;x<x0+CHUNK_SIZE;x++){
-  const path=pathAt(w,x,z)??batTrailPath(w,x,z);if(!path||mineCutAt(w,x+.5,z+.5)||w.waterModel?.sample(x+.5,z+.5)?.edge>=0)continue;
+  const path=pathAt(w,x,z)??themeParkTrailPath(w,x,z)??batTrailPath(w,x,z);if(!path||mineCutAt(w,x+.5,z+.5)||w.waterModel?.sample(x+.5,z+.5)?.edge>=0)continue;
   const preset=PATH_PRESETS.find(p=>p.id===path.id);if(!preset)continue;
   const burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null;
   const color=new this.T.Color(preset.color),base=[color.r,color.g,color.b],n=WATER_SUBDIVISIONS,offset=paths.positions.length/3;
@@ -530,7 +532,7 @@ export class ThreeWorld{
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   for(const ladder of w.poolLadders??[])if(near(ladder.x,ladder.z,5))drawPoolLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of w.escapeLadders??ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
-  const usedSigns=new Set();this.signRoot.traverse(m=>{if(m.material)for(const mat of Array.isArray(m.material)?m.material:[m.material])usedSigns.add(mat);});for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map?.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush();this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
+  const usedSigns=new Set();this.signRoot.traverse(m=>{if(m.material)for(const mat of Array.isArray(m.material)?m.material:[m.material])usedSigns.add(mat);});for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map?.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush(this.staticRoot.children.find(m=>m.userData.parkWorld===w));const parkArt=buildThemePark3D(this,w);if(parkArt)parkArt.userData.parkWorld=w;this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
  }
  // Each nearby map retains its own exact meshes, doors and terrain chunks.
  // The portal draws those meshes in a separate scene, not through the facade.
@@ -818,6 +820,7 @@ export class ThreeWorld{
   }
   for(const [i,h] of (w.specialHazards??[]).entries()){if(near(h.x/t,h.y/t)){mark("special-hazard:"+i,h.x/t,h.y/t,Math.max(.2,(h.range??20)/t),0xe3705a);if(h.kind==="shot"||h.kind==="seek"||h.kind==="rock"){const g=this.entity("special-projectile:"+i,"loot",{},"");if(!g.userData.specialProjectile){g.clear();this.piece(g,h.kind==="rock"?"rock":"ball",h.kind==="rock"?0x88796b:0xf9a24d,0,.18,0,.28,.28,.28);g.userData.specialProjectile=true;}place(g,h.x/t,h.y/t,h.kind==="rock"?.5:.7);}}}
   for(const [i,h] of (w.mineHazards??[]).entries()){if(!near(h.x/t,h.y/t))continue;mark("hazard:"+i,h.x/t,h.y/t,h.kind==="pool"?35/t:h.kind==="fall"?26/t:12/t,h.kind==="pool"?0x8fdc55:0xff966c);if(h.kind==="shield-rock"||h.kind==="fall"){const g=this.entity("shield-rock:"+h.owner+":"+h.x+":"+h.y,"loot",{},"");if(!g.userData.rockSpecial){g.clear();this.piece(g,"rock",0x8c8273,0,.32,0,.65,.64,.59);this.piece(g,"rock",0xb5a28b,.10,.56,.04,.29,.31,.34);g.userData.rockSpecial=true;}place(g,h.x/t,h.y/t,h.kind==="fall"?Math.max(0,(h.until-combatTime)/1000)*2:0);}}
+  if(w.themePark)updateThemePark3D(this,w,p,time,near);
   for(const [key,e] of this.entities){if(e.used)continue;this.removeEntity(e);e.marker?.material.dispose();this.entities.delete(key);}
  }
  updateDeveloperPreview(w,q){
@@ -1350,8 +1353,8 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
     tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));
    }
   }
-  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if(w.id==="outside"&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
-  const outdoor=w.id==="outside"||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
+  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if((w.id==="outside"||w.themePark)&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
+  const outdoor=w.id==="outside"||w.themePark||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.batCave?0x292432:w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.surface.skyTint.value.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.batCave?1.46:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.batCave?.64:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=1.30-.63*depth;this.sun.intensity=.65-.36*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}
   const wet=outdoor&&/rain|storm|snow/i.test(weather?.condition??"");this.rain.visible=wet;if(wet){for(let i=0;i<300;i++){const j=i*3;this.weatherPositions[j]=px+((i*17.31)%18)-9;this.weatherPositions[j+1]=py+((i*.73-time*5)%8+8)%8;this.weatherPositions[j+2]=pz+((i*31.43)%18)-9;}this.rain.geometry.attributes.position.needsUpdate=true;}

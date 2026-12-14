@@ -1,3 +1,4 @@
+import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js";
 import {CombatLoadouts} from "./combat-loadouts.js";
 import {arcaneFocusNear,useArcaneLocator} from "./arcane-altars.js";
 import {openArcaneCrafting} from "./arcane-crafting.js";
@@ -209,7 +210,7 @@ export class VillageGame {
     if(!this.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_seawater",quantity:1}])){this.notify("Make room for the bucket of seawater.");return true;}
     this.audio.playEffect("pickup");this.notify("Collected seawater. Evaporate it at a campfire to make salt.");return true;
   }
-  useHotbar(){if(this.combatLoadouts?.active&&!this.paused()){if(this.combatLoadouts.currentStyle()==="magic"&&this.combat.autoCastToggle?.())return;if(this.combatLoadouts.currentStyle()!=="magic"&&this.combatLoadouts.eatManual())return;}if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];const blocked=itemMembershipRestriction(item,this.player)||itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(useArcaneLocator(this,s?.id))return;if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
+  useHotbar(){if(parkRideLocked(this))return;if(this.combatLoadouts?.active&&!this.paused()){if(this.combatLoadouts.currentStyle()==="magic"&&this.combat.autoCastToggle?.())return;if(this.combatLoadouts.currentStyle()!=="magic"&&this.combatLoadouts.eatManual())return;}if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];const blocked=itemMembershipRestriction(item,this.player)||itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(useArcaneLocator(this,s?.id))return;if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
     if(this.sessionTakenOver||this.saves?.blocked){this.confirmedReload=true;location.reload();return;}
     if(this.entering||(this.active&&this.world)) return;
@@ -522,6 +523,8 @@ export class VillageGame {
     void this.saves?.save();return "";
   }
   beginInteraction(source){
+    if(parkRideLocked(this))return;
+    if(!this.paused()&&this.scene?.themePark&&interactPark(this))return;
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
       const row=this.combatLoadouts.settings("magic");
       if(!row.manualSpell&&row.manualFood&&this.combatLoadouts.eatManual())return;
@@ -529,7 +532,7 @@ export class VillageGame {
     }
     this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
   interact(forcedPortal=null,doorReady=false) {
-    if(this.arcadeRun)return;
+    if(this.arcadeRun||parkRideLocked(this))return;
     if(!forcedPortal&&!this.developer?.active&&bowlingThrow(this))return;
     if(this.rangeRun&&!forcedPortal){if(this.interactionSource)this.combat.beginBowDraw(this.interactionSource);return;}
     if(this.developer?.active){this.developer.pick();return;}if(this.developer?.busy)return;
@@ -572,7 +575,7 @@ export class VillageGame {
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
-    if(interactEssenceMine(this))return;
+    if(interactEssenceMine(this)||this.scene.themePark&&interactPark(this))return;
     if(wardrobeNear(this)){this.wardrobe.open();return;}
     if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}void this.sleep();return;}
     if(interactTextileWorkshop(this))return;
@@ -667,6 +670,19 @@ export class VillageGame {
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);
     if(this.arcadeRun){tickPusherWorld(this,dt);this.clearKeys();this.player.moving=false;this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,this.clock.minutes),this.combat.time);this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    const riding=updatePark(this,now);
+    if(riding){
+      this.mobile.update(dt);this.desktopMouse.update();this.audio.setListener(this.scene,this.player,true);
+      const pose=this.parkRideFrame.pose;
+      if(pose&&Number.isFinite(pose.yaw))this.renderer.yaw=pose.yaw;
+      const hud=document.getElementById("boardwalk-ride-hud");
+      if(hud){hud.hidden=false;hud.textContent=this.parkRideFrame.label??"Starlight Boardwalk · "+(this.parkRideFrame.phase==="boarding"?"Boarding":this.parkRideFrame.phase==="unloading"?"Returning to the exit":"Enjoy the ride!");}
+      this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,this.clock.minutes),this.combat.time);
+      this.recorder.frame();this.mapHUD.drawMinimap(now);
+      this.frame=requestAnimationFrame(time=>this.tick(time));return;
+    }
+    const parkHud=document.getElementById("boardwalk-ride-hud");
+    if(parkHud){const q=this.parkRideFrame;parkHud.hidden=q?.phase!=="queue";if(!parkHud.hidden)parkHud.textContent=q?.label??(Number.isFinite(q?.position)?"Starlight Boardwalk · Queue #"+(q.position+1)+" · Follow the lit marker":q?.message??"Starlight Boardwalk · In line");}
     updateEssenceMine(this);
     tickRail(this,Math.min(elapsed,.25));
     this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
@@ -750,6 +766,7 @@ export class VillageGame {
     if(farmService&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+(farmService.kind==="seedmaker"?"Use Seed Maker":"Manage livestock");}
     if(buildPrompt&&!shieldRock&&!lodestone&&!portal&&!bed&&!wardrobeNear(this)){this.prompt.hidden=false;this.prompt.textContent=buildPrompt;}
     const hammerHint=hammerPrompt(this);if(hammerHint&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+hammerHint;}
+    const boardwalk=parkPrompt(this);if(boardwalk&&!portal){this.prompt.hidden=false;this.prompt.textContent="E · "+boardwalk;}
     const altarFocus=arcaneFocusNear(scene,this.player);
     if(altarFocus&&!this.player.mount){this.prompt.hidden=false;this.prompt.textContent="E · "+altarFocus.label;}
     if(this.player.mount){this.prompt.hidden=false;this.prompt.textContent=enemy?"E · Attack":"Dismount to interact";}

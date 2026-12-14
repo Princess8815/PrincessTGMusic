@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ARCANE_ALTAR_TYPES,arcaneAltarCatalogue,arcaneFocusNear,arcaneLocatorTarget,arcaneLocatorStatus,useArcaneLocator} from "../rpg/script/arcane-altars.js";
+import {ARCANE_ALTAR_TYPES,arcaneAltarCatalogue,arcaneFocusNear,arcaneLocatorTarget,arcaneLocatorStatus,arcaneLocatorWaypoint,useArcaneLocator,installThemeParkLawAltar} from "../rpg/script/arcane-altars.js";
 import {assetAt,assetCatalogue,applyAssetEdit,placementCheck} from "../rpg/script/world-assets.js";
 import {portalNear,moveThroughPortal,isTravelDoor} from "../rpg/script/house.js";
 import {canOccupy} from "../rpg/script/world.js";
@@ -8,10 +8,10 @@ import {canOccupy} from "../rpg/script/world.js";
 const world=()=>({id:"outside",tileSize:48,tiles:Array.from({length:42},()=>"G".repeat(42)),width:42,height:42,buildings:[],portals:[],objects:[],enemySpawns:[],interiors:{},items:{},returnPoints:{},trees:new Map(),rocks:new Map(),areaAt:()=>({x:40,y:40,memberOnly:false}),streamGroundTile:()=>"G",elevationAt:()=>0});
 const edit=(id,x=5,y=5)=>({kind:"arcane-altar",id,x,y,uid:"first-"+id,action:"place"});
 
-test("dev catalog supports all fourteen altars; replay rejects duplicate/invalid placement and honors move/remove",()=>{
+test("dev catalog supports all fifteen altars; replay rejects duplicate/invalid placement and honors move/remove",()=>{
  const w=world(),e=edit("air");
- assert.equal(arcaneAltarCatalogue().items.length,14);
- assert.equal(assetCatalogue(w).find(c=>c.name==="Arcane Altars").items.length,14);
+ assert.equal(arcaneAltarCatalogue().items.length,15);
+ assert.equal(assetCatalogue(w).find(c=>c.name==="Arcane Altars").items.length,15);
  assert.equal(placementCheck(w,e,5,5),"");
  assert.equal(applyAssetEdit(w,e),true);
  assert.equal(applyAssetEdit(w,{...e,id:"bad"}),false);
@@ -68,4 +68,23 @@ test("locator follows exact live portal coordinates or gives a clear unplaced/ou
  p.mapId="house";assert.match(arcaneLocatorStatus(game),/Outside at 5, 5/);
  assert.equal(useArcaneLocator(game,"rune_locator_air"),true);
  assert.equal(arcaneLocatorTarget(w,p),null);
+});
+
+test("the Boardwalk garden Law Altar is unique and the locator leads through the entrance",()=>{
+ const w=world(),park={...world(),id:"starlight-boardwalk",width:42,height:75,tiles:Array.from({length:75},()=>".".repeat(42)),spawn:{x:13,y:1}};
+ w.interiors[park.id]=park;w.portals.push({x:6,y:8,target:park.id});
+ assert.equal(installThemeParkLawAltar(w),true);
+ assert.equal(installThemeParkLawAltar(w),false);
+ assert.equal(applyAssetEdit(w,edit("law",2,3)),false);
+ const p={mapId:"outside",arcaneLocator:"law",x:6.5*48,y:5.5*48,paidMembership:false};
+ assert.equal(arcaneLocatorTarget(w,p).mapId,park.id);
+ assert.equal(arcaneLocatorWaypoint(w,p).mapId,w.id);
+ assert.equal(arcaneLocatorWaypoint(w,p).tileX,6);
+ assert.match(arcaneLocatorStatus({world:w,player:p}),/via Boardwalk/);
+ moveThroughPortal(w,p,w.portals[0]);
+ assert.equal(arcaneLocatorWaypoint(w,p).tileY,68);
+ const trial=moveThroughPortal(w,p,park.portals[0]);
+ assert.equal(trial.arcaneTrial.type,"law");
+ assert.equal(moveThroughPortal(w,p,trial.portals[0]),park);
+ assert.equal(p.y,69.5*48);
 });

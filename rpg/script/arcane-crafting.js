@@ -1,4 +1,4 @@
-import {ARCANE_RUNES,ARCANE_SKILL,ESSENCE,LAW_RUNE,altarUpgrades,itemMembershipRestriction} from "./arcane-catalog.js";
+import {ARCANE_RUNES,ARCANE_SKILL,ESSENCE,altarUpgrades,itemMembershipRestriction} from "./arcane-catalog.js";
 export {registerArcaneItems} from "./arcane-catalog.js";
 function altarRestriction(game,r,level,atCenter) {
  if(!r||!game.active||!atCenter?.())return "Reach the center of this altar to craft.";
@@ -8,8 +8,7 @@ function altarRestriction(game,r,level,atCenter) {
  return "";
 }
 export function craftAltarRunes(game,type,amount,atCenter,recipe=type){
- // Law is made at the Earth altar, not at a separate (placeable) altar.
- const r=recipe==="law"&&type===LAW_RUNE.altar?LAW_RUNE:recipe===type&&Object.hasOwn(ARCANE_RUNES,type)?ARCANE_RUNES[type]:null;
+ const r=recipe===type&&Object.hasOwn(ARCANE_RUNES,type)?ARCANE_RUNES[type]:null;
  const reason=altarRestriction(game,r,r?.level,atCenter);
  if(reason)return {ok:false,reason};
  if(!Number.isInteger(amount)||amount<1||amount>100)return {ok:false,reason:"Choose a valid amount of rune essence."};
@@ -51,15 +50,10 @@ export function openArcaneCrafting(game,type,{atCenter}={}){
   for(const [key,label,n] of [["one","Craft 1",1],["five","Craft 5",5],["all","Craft all ("+count+")",count]]){
    const b=button(label,"arcane:"+key,()=>report(craftAltarRunes(game,type,key==="all"?runeCount():n,canReach)));b.disabled=Boolean(denied)||n<1||n>count;actions.append(b);
   }
-  if(type===LAW_RUNE.altar){
-   const lawDenied=altarRestriction(game,LAW_RUNE,LAW_RUNE.level,canReach);
-   actions.append(node("p","Law Runes · Arcane Crafting "+LAW_RUNE.level+" · "+game.inventory.count(LAW_RUNE.rune)+" owned."+ (lawDenied?" "+lawDenied:"")));
-   for(const [key,label,n] of [["one","Craft 1 Law Rune",1],["all","Craft all as Law Runes ("+count+")",count]]){
-    const b=button(label,"arcane:law:"+key,()=>report(craftAltarRunes(game,type,key==="all"?runeCount():n,canReach,"law")));b.disabled=Boolean(lawDenied)||n<1;actions.append(b);
-   }
-  }
-  upgrades.replaceChildren(node("h3","Attune a staff"));
-  for(const row of altarUpgrades(items,type)){
+  const rows=altarUpgrades(items,type);
+  upgrades.replaceChildren(...(rows.length?[node("h3","Attune a staff")]:[]));
+  upgrades.hidden=!rows.length;
+  for(const row of rows){
    const box=node("div",null,"production-row"),label=node("strong",items[row.base].name);
    const needs=altarRestriction(game,r,row.level,canReach)||(!game.inventory.count(row.base)?"Bring this staff in your inventory.":game.inventory.count(r.rune)<row.cost?"Not enough runes.":"");
    const b=button("Attune "+items[row.base].name,"arcane:staff:"+row.id,()=>report(attuneStaff(game,type,row.id,canReach)));b.disabled=!!needs;

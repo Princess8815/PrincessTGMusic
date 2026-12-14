@@ -1,4 +1,4 @@
-import {arcaneLocatorStatus,arcaneLocatorTarget} from "./arcane-altars.js";
+import {arcaneLocatorStatus,arcaneLocatorWaypoint} from "./arcane-altars.js";
 import {essenceSupported} from "./essence-mine.js";
 import {family,opening} from "./landscape-assets.js";
 import {PATH_PRESETS} from "./world-assets.js";
@@ -110,7 +110,7 @@ export class MapHUD{
   // Pink arrow is player heading; yellow arrow is home bearing.
   drawPlayerArrow(c,center,center,playerMapDirection(p,g.renderer,yaw),7);
   if(marker){if(marker.tiles<.7){c.fillStyle="#ffdf72";c.strokeStyle="#26362a";c.lineWidth=1.5;c.beginPath();c.arc(center,center,8,0,Math.PI*2);c.stroke();}else drawHomeArrow(c,v,center,center,Math.max(13,marker.radius));}
-  const runeTarget=arcaneLocatorTarget(g.world,p);
+  const runeTarget=arcaneLocatorWaypoint(g.world,p);
   if(runeTarget?.mapId===p.mapId){
    const vector=rotateMapVector({dx:runeTarget.x-p.x,dy:runeTarget.y-p.y},yaw),len=Math.hypot(vector.dx,vector.dy);
    const pathRadius=Math.min(59,Math.max(9,len/t*size));
@@ -166,7 +166,7 @@ export class MapHUD{
   const px=((pos?pos.x+.5:g.player.x/w.tileSize)-b.x)*size,py=((pos?pos.y+.5:g.player.y/w.tileSize)-b.y)*size;
   drawPlayerArrow(ctx,px,py,playerMapDirection(g.player,g.renderer),Math.max(8,Math.min(13,size*.55)));
   for(const portal of w.portals??[]){if(portal.target!=="hedge-maze"||portal.x<b.x||portal.y<b.y||portal.x>=b.x+b.width||portal.y>=b.y+b.height)continue;const x=(portal.x+.5-b.x)*size,y=(portal.y+.5-b.y)*size;drawMoleMarker(ctx,x,y,Math.max(6,size*.36));label("Mole\'s Hedge Maze",Math.max(75,Math.min(width-75,x)),Math.max(10,y-16));}
-  const tracked=arcaneLocatorTarget(g.world,g.player);
+  const tracked=arcaneLocatorWaypoint(g.world,g.player,b.world.id);
   if(tracked&&b.world.id===tracked.mapId&&tracked.tileX>=b.x&&tracked.tileY>=b.y&&tracked.tileX<b.x+b.width&&tracked.tileY<b.y+b.height){
    drawMoleMarker(ctx,(tracked.tileX+.5-b.x)*size,(tracked.tileY+.5-b.y)*size,Math.max(5,size*.35));
   }

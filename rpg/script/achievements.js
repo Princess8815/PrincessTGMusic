@@ -24,6 +24,13 @@ export const ACHIEVEMENTS=[
  ["mining_25","Rock Collector","Reach Mining level 25.","level:mining",25],
  ["farming_25","Green Thumb","Reach Farming level 25.","level:farming",25],
  ["monster_100","Village Defender","Defeat 100 monsters.","kills",100],
+ ["boardwalk_first_ride","Boardwalk Debut","Finish your first ride at Starlight Boardwalk.","parkRides",1],
+ ["boardwalk_ride_tour","All Aboard","Finish all six different boardwalk rides.","parkRideVariety",6],
+ ["boardwalk_wheel","Twist of Fate","Finish the Serpent Wheel Slide.","parkSlide",1],
+ ["boardwalk_midway","Midway Regular","Finish a round at all three midway booths.","parkGameVariety",3],
+ ["boardwalk_games","Three Bright Lights","Win at each of the three midway booths.","parkGameWins",3],
+ ["boardwalk_mystery","Keeper of the Light","Complete The Last Lantern.","parkQuest",1],
+ ["boardwalk_signal","Two Bells","Read the old signal post with the Founder’s Lantern.","parkSignal",1],
  ["first_boss","Big Trouble, Small Axolotl","Defeat a boss.","bossKills",1]
 ];
 const counters=new Set(ACHIEVEMENTS.map(a=>a[3]).filter(k=>!k.startsWith("level:")&&k!=="fishSpecies"));
