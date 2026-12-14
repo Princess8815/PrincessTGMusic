@@ -23,14 +23,12 @@ test("Princess defaults new and existing saves; selected voices resolve bundled 
   const reading=conversationTurns(game,tablet)[0];
   assert.equal(reading.speaker,"You");
   assert.equal(reading.clip,"rewrite-rune-tablet-1-"+id);
-  assert.equal(reading.fallback,id);
   assert.match(reading.text,/Around the maze the ball will fall/);
   const vey=essenceQuestAction({...game,featureState:{...game.featureState,essenceQuest:{version:3,stage:1}},inventory:{count:k=>Number(k==="quest_broken_focus_spindle")}},SORCERER);
   const turns=conversationTurns(game,vey);
   assert.deepEqual(turns.map(t=>t.speaker),["You","","Vey"]);
   assert.equal(turns[0].clip,"rewrite-rune-find-1-"+id);
   assert.equal(turns[1].clip,null);
-  assert.equal(turns[1].fallback,null);
   assert.match(turns[0].text,/found this in the ruins/);
   assert.ok(runeRecordingManifest().some(x=>x.id===reading.clip&&x.text===reading.text));
 
@@ -52,7 +50,7 @@ test("the quest audio catalog matches every bundled track",()=>{
  assert.doesNotMatch(clue.body,/human/i);
  for(const name of mp3s)assert.ok(existsSync(new URL(name+".mp3",dir)));
 });
-test("dialogue advances in order, stops on close, and replay/mute are player controlled",()=>{
+test("dialogue defaults silent and recorded voices play only after opting in",()=>{
  const prior={Audio:globalThis.Audio,document:globalThis.document,localStorage:globalThis.localStorage};
  let active,frames=[],settings=new Map();
  class Element extends EventTarget {constructor(){super();this.children=[];this.open=true;this.dataset={};}append(...els){this.children.push(...els);}setAttribute(k,v){this[k]=v;}remove(){}}
@@ -68,14 +66,23 @@ test("dialogue advances in order, stops on close, and replay/mute are player con
  try{
   const d=new Element(),q=attachQuestVoice({audio:{effectsVolume:.61}},d);
   q.play(["park-ending-3a","park-ending-3b"]);
+  assert.deepEqual(frames,[]);
+  assert.equal(d.children[0].hidden,true);
+  assert.equal(d.children[0].children[0].disabled,true);
+  const toggle=new Element();bindQuestVoiceToggle(toggle);
+  assert.equal(toggle["aria-pressed"],"false");
+  toggle.onclick();
+  assert.equal(d.children[0].hidden,false);
+  assert.deepEqual(frames,[],"opting in does not replay a line by itself");
+  q.play(["park-ending-3a","park-ending-3b"]);
   assert.equal(active.volume,.61);active.onended();
   assert.deepEqual(frames,["park-ending-3a.mp3","park-ending-3b.mp3"]);
   const [replay]=d.children[0].children;
-  assert.equal(d.children[0].children.length,1);const toggle=new Element();bindQuestVoiceToggle(toggle);
+  assert.equal(d.children[0].children.length,1);
   toggle.onclick();assert.ok(active.paused);assert.equal(toggle["aria-pressed"],"false");assert.ok([...settings.values()].includes("off"));
-  replay.onclick();assert.equal(frames.length,2);
+  assert.equal(d.children[0].hidden,true);replay.onclick();assert.equal(frames.length,2);
   toggle.onclick();assert.equal(frames.length,2);replay.onclick();assert.equal(frames.length,3);
-  d.open=false;d.dispatchEvent(new Event("close"));assert.ok(active.paused);assert.equal(active.src,"");
+  d.open=false;d.dispatchEvent(new Event("close"));assert.ok(active.paused);assert.equal(active.src,"");toggle.onclick();
  }finally{for(const [k,v] of Object.entries(prior))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
 
@@ -94,6 +101,7 @@ test("conversation captions advance by speaker and replay does not advance the s
  globalThis.Audio=Track;globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>new Element(),body:new Element(),getElementById:()=>null,querySelector:()=>opened?.open?opened:null});
  globalThis.localStorage={setItem(){}};
  try{
+  const toggle=new Element();bindQuestVoiceToggle(toggle);toggle.onclick();
   let finished=0;
   openQuestConversation({clearKeys(){},featureState:{characterVoice:"neutral"}},{heading:"Vey",voice:"rune-vey-tablet",body:"unused",complete:true},{id:"test-convo",onFinish:()=>{finished++;}});
   const [,line,,actions,voice]=opened.children;
@@ -124,6 +132,7 @@ test("conversation captions advance by speaker and replay does not advance the s
   assert.equal(game.featureState.essenceQuest.stage,1);
   assert.match(opened.children[1].children[1].textContent,/Maybe I should look around/);
   assert.ok(audioPaths.length>=before);
+  opened.close();toggle.onclick();
 
  }finally{for(const [k,v] of Object.entries(prior))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
@@ -151,33 +160,28 @@ test("Vey chats without a quest prompt while waiting, and other quest follow-ups
  assert.match(conversationTurns(game,parkQuestAction(game,"keeper-iris"))[0].text,/^A second mark/);
 });
 
-test("unrecorded clue reads the full caption using only a local voice and can replay",()=>{
+test("unrecorded lines stay text-only even with recorded voices enabled",()=>{
  const args=["Audio","document","speechSynthesis","SpeechSynthesisUtterance"];
  const before=Object.fromEntries(args.map(k=>[k,globalThis[k]]));
- const lines=[];
+ const calls=[];
  class El extends EventTarget {
   constructor(){super();this.children=[];this.dataset={};this.open=true;}
   append(...els){this.children.push(...els);}
-  setAttribute(){} remove(){}
+  setAttribute(k,v){this[k]=v;} remove(){}
  }
- class Line {constructor(text){this.text=text;}}
  globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>new El()});
- globalThis.speechSynthesis={getVoices:()=>[
-  {name:"Remote",lang:"en-US",localService:false,default:true},
-  {name:"David",lang:"en-US",localService:true}
- ],speak:line=>lines.push(line),cancel:()=>lines.push("stop")};
- globalThis.SpeechSynthesisUtterance=Line;
- try {
-  const d=new El(), q=attachQuestVoice({audio:{effectsVolume:.4}},d);
+ globalThis.speechSynthesis={getVoices:()=>[{name:"Local",lang:"en-US",localService:true}],speak:()=>calls.push("speech")};
+ globalThis.SpeechSynthesisUtterance=class {};
+ globalThis.Audio=class {constructor(){calls.push("audio");}};
+ try{
+  const toggle=new El();bindQuestVoiceToggle(toggle);toggle.onclick();
+  assert.equal(toggle["aria-pressed"],"true");
+  const d=new El(),q=attachQuestVoice({audio:{effectsVolume:.4}},d);
   q.play("missing-example-clip",{actor:"masculine",text:"Read the whole clue."});
-  assert.equal(lines[0].text,"Read the whole clue.");
-  assert.equal(lines[0].voice.name,"David");
-  assert.equal(lines[0].volume,.4);
+  assert.equal(d.children[0].hidden,true);
   d.children[0].children[0].onclick();
-  assert.equal(lines[1],"stop");
-  assert.equal(lines[2].text,lines[0].text);
-  d.dispatchEvent(new Event("close"));
-  assert.equal(lines[3],"stop");
+  assert.deepEqual(calls,[]);
+  d.dispatchEvent(new Event("close"));toggle.onclick();
  }finally{for(const [k,v] of Object.entries(before))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
 
