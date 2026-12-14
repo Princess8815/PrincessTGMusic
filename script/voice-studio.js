@@ -1,31 +1,67 @@
 import {parseEpisode,recordingId,wav,pcm,MAX_EPISODE_SECONDS} from "./episode-studio.mjs";
 import {getAudioIndex,audioLink} from "./audio-catalog.js";
 import {loadAllSongs} from "./song-data.js";
-import {auth} from "./firebase.js";
-import {watchStaffRole} from "./staff-auth.js";
+import {auth,db} from "./firebase.js";
+import {isActiveOwner} from "./owner-access.js";
+import {doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 const $=id=>document.getElementById(id);
 const API="https://princesstg-voice-studio.transgirl1991.workers.dev";
-let allowed=false,busy=false,objectURL;
+let allowed=false,busy=false,objectURL,kind="",studioUser=null,accessSequence=0;
+const permissionListeners=[];
+const watchStudioAccess=fn=>permissionListeners.push(fn);
+const isScoped=()=>kind==="voice_studio";
+function setAccess(value,user){
+ const next=Boolean(value),changed=kind!==value||studioUser!==user,scope=value==="voice_studio";
+ studioUser=user;kind=value;
+ $("voiceAccess").hidden=value!=="owner";
+ if(value!=="owner"){$("accessMessage").textContent="";$("accessUid").value="";}
+ $("episodeTools").hidden=scope;$("localAudioTab").hidden=scope;
+ $("accessDescription").textContent=scope?"Voice Studio-only access · Generate and download your own recordings.":"Owner studio · Generate once, reuse recordings.";
+ if(!next)$("voiceUid").textContent=user?.uid??"";
+ $("voiceAccount").hidden=next||!user;
+ if(changed||allowed!==next)for(const fn of permissionListeners)fn(next);
+}
+async function syncAccess(user=auth.currentUser){
+ const seq=++accessSequence;
+ if(!user){setAccess("",null);return;}
+ if(studioUser!==user)setAccess("",user);
+ try{
+  const token=await user.getIdToken();
+  if(user!==auth.currentUser||seq!==accessSequence)return;
+  const r=await fetch(API+"/access",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  // Keep existing staff working while the Worker update is rolled out.
+  const mode=r.ok?(await r.json()).kind:r.status===404&&isActiveOwner((await getDocFromServer(doc(db,"users",user.uid))).data())?"owner_legacy":"";
+  if(user!==auth.currentUser||seq!==accessSequence)return;
+  setAccess(["owner","owner_legacy","voice_studio"].includes(mode)?mode:"",user);
+ }catch{if(user===auth.currentUser&&seq===accessSequence)setAccess("",user);}
+}
 
 async function api(path,body){
- if(!allowed||!auth.currentUser)throw Error("Staff access required");
- const r=await fetch(API+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+await auth.currentUser.getIdToken(),...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
- if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"Request failed");
- if(!allowed)throw Error("Staff access changed");
+ const user=auth.currentUser;
+ if(!allowed||!user||user!==studioUser)throw Error("Voice Studio access required");
+ const token=await user.getIdToken();
+ if(user!==auth.currentUser||user!==studioUser||!allowed)throw Error("Voice Studio access changed");
+ const r=await fetch(API+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ if(!r.ok){
+  if(path!=="/access/grant"&&path!=="/access/revoke"&&(r.status===401||r.status===403))void syncAccess(user);
+  throw Error((await r.json().catch(()=>({}))).error||"Request failed");
+ }
+ if(!allowed||auth.currentUser!==user||studioUser!==user)throw Error("Voice Studio access changed");
  return r;
 }
 function run(fn){return async()=>{if(busy||!allowed)return;busy=true;$("connect").disabled=true;$("status").textContent="Working…";try{await fn();$("status").textContent=allowed?"Ready.":"Coming Soon";}catch(e){$("status").textContent=allowed?e.message:"Coming Soon";}finally{busy=false;$("connect").disabled=false;}}}
 function options(el,items,key){el.replaceChildren();for(const item of items){const o=document.createElement("option");o.value=item[key];o.textContent=item.name||item[key];el.append(o);}}
 async function audio(id,download=false){const blob=await (await api("/audio/"+encodeURIComponent(id))).blob();if(download){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=id+".mp3";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}else{if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(blob);$("preview").src=objectURL;}}
-async function refresh(){const data=await (await api("/recordings")).json();$("library").replaceChildren();for(const row of data.results||[]){const a=document.createElement("article"),t=document.createElement("p");t.textContent=row.id+" · "+row.script;a.append(t);for(const [name,download] of [["Preview",false],["Download",true]]){const b=document.createElement("button");b.textContent=name;b.onclick=run(()=>audio(row.id,download));a.append(b);}const del=document.createElement("button");del.type="button";del.textContent="Delete";del.className="delete-recording";del.onclick=run(async()=>{if(!confirm("Permanently delete recording "+row.id+"? Regenerating it may use credits again."))return;await api("/recordings/delete",{id:row.id});if(objectURL){$("preview").pause();$("preview").removeAttribute("src");URL.revokeObjectURL(objectURL);objectURL=null;}await refresh();});a.append(del);$("library").append(a);}}
-$("connect").onclick=run(async()=>{const [v,m,c]=await Promise.all(["/voices","/models","/credits"].map(async p=>(await api(p)).json()));episodeVoices=v.voices||[];options($("episodeVoice"),episodeVoices,"voice_id");options($("voice"),episodeVoices,"voice_id");options($("model"),m.filter(x=>x.can_do_text_to_speech),"model_id");$("credits").textContent="Credits used: "+c.character_count+" / "+c.character_limit;$("submit").disabled=!$("voice").value||!$("model").value;await refresh();await loadAliases();await loadEpisodeSongs();});
+async function refresh(){const data=await (await api("/recordings")).json();$("library").replaceChildren();for(const row of data.results||[]){const a=document.createElement("article"),t=document.createElement("p");t.textContent=row.id+" · "+row.script;a.append(t);for(const [name,download] of [["Preview",false],["Download",true]]){const b=document.createElement("button");b.textContent=name;b.onclick=run(()=>audio(row.id,download));a.append(b);}const del=document.createElement("button");del.type="button";del.textContent="Delete";del.className="delete-recording";del.onclick=run(async()=>{if(!confirm("Permanently delete recording "+row.id+"? Regenerating it may use credits again."))return;await api("/recordings/delete",{id:row.id});if(objectURL){$("preview").pause();$("preview").removeAttribute("src");URL.revokeObjectURL(objectURL);objectURL=null;}await refresh();});if(!isScoped())a.append(del);$("library").append(a);}}
+$("connect").onclick=run(async()=>{const [v,m,c]=await Promise.all(["/voices","/models","/credits"].map(async p=>(await api(p)).json()));episodeVoices=v.voices||[];options($("episodeVoice"),episodeVoices,"voice_id");options($("voice"),episodeVoices,"voice_id");options($("model"),m.filter(x=>x.can_do_text_to_speech),"model_id");$("credits").textContent="Credits used: "+c.character_count+" / "+c.character_limit;$("submit").disabled=!$("voice").value||!$("model").value;await refresh();if(!isScoped()){await loadAliases();await loadEpisodeSongs();}});
 $("script").oninput=()=>{$("count").textContent=$("script").value.length+" characters";};
 $("generate").onsubmit=e=>{e.preventDefault();run(async()=>{const id=$("id").value.trim()||crypto.randomUUID();await api("/generate",{id,voiceId:$("voice").value,modelId:$("model").value,script:$("script").value});$("id").value=id;await audio(id);await refresh();showStudioTab(true);})()};
 $("refresh").onclick=run(refresh);
 $("export").onclick=()=>{if(!allowed)return;const u=URL.createObjectURL(new Blob([$("episode").value],{type:"text/plain"})),a=document.createElement("a");a.href=u;a.download="starlight-episode.txt";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 
 let episodeVoices=[],episodeSongs=[],aliases=[],episodeURL=null,timeline=null;
-watchStaffRole(ok=>{if(ok!==true){episodeVoices=[];episodeSongs=[];aliases=[];$("savedAliases").replaceChildren();timeline=null;if(episodeURL)URL.revokeObjectURL(episodeURL);episodeURL=null;$("episodeAudio").pause();$("episodeAudio").removeAttribute("src");$("episodeVoice").replaceChildren();$("episodeSong").replaceChildren();$("alias").value="";$("downloadEpisode").disabled=true;$("downloadTimeline").disabled=true;}});
+watchStudioAccess(ok=>{if(ok!==true){episodeVoices=[];episodeSongs=[];aliases=[];$("savedAliases").replaceChildren();timeline=null;if(episodeURL)URL.revokeObjectURL(episodeURL);episodeURL=null;$("episodeAudio").pause();$("episodeAudio").removeAttribute("src");$("episodeVoice").replaceChildren();$("episodeSong").replaceChildren();$("alias").value="";$("downloadEpisode").disabled=true;$("downloadTimeline").disabled=true;}});
 async function loadEpisodeSongs(){const [paths,metadata]=await Promise.all([getAudioIndex(),loadAllSongs("../audioPlayer/audio/song-details.json")]);episodeSongs=paths.map(key=>{const filename=key.slice(6);const song=metadata.find(s=>typeof s.file==="string"&&s.file.split("/").pop()===filename);return {key,title:song?.title||filename.replace(/\.mp3$/i,""),url:audioLink(key)};});filterSongs();}
 function filterSongs(){const q=$("songSearch").value.toLowerCase();const el=$("episodeSong");el.replaceChildren();for(const s of episodeSongs.filter(s=>s.title.toLowerCase().includes(q))){const o=document.createElement("option");o.value=s.key;o.textContent=s.title;el.append(o);}}
 $("songSearch").oninput=filterSongs;
@@ -40,7 +76,7 @@ $("downloadTimeline").onclick=()=>{if(allowed&&timeline)saveBlob(new Blob([JSON.
 async function loadAliases(){const data=await (await api("/voice-aliases")).json();aliases=data.results||[];const el=$("savedAliases");el.replaceChildren();for(const a of aliases){const row=document.createElement("p"),label=document.createElement("span");const voice=episodeVoices.find(v=>v.voice_id===a.voice_id);label.textContent=a.name+" → "+(voice?.name||"Unavailable voice")+" ";row.append(label);for(const action of ["Insert","Edit","Delete"]){const b=document.createElement("button");b.textContent=action;b.onclick=()=>{if(!allowed||busy)return;if(action==="Insert")insertTag("["+a.name+"]");else if(action==="Edit"){$("alias").value=a.name;$("episodeVoice").value=a.voice_id;}else if(confirm("Delete character "+a.name+"?"))run(async()=>{await api("/voice-aliases",{name:a.name,remove:true});await loadAliases();})();};row.append(b);}el.append(row);}}
 $("saveAlias").onclick=run(async()=>{const name=$("alias").value.trim(),voiceId=$("episodeVoice").value;if(!name||!voiceId)throw Error("Enter a character name and select a voice.");if(episodeVoices.some(v=>v.name.toLowerCase()===name.toLowerCase()))throw Error("Choose a name distinct from existing ElevenLabs voice names.");if(aliases.some(a=>a.name.toLowerCase()===name.toLowerCase()&&a.voice_id!==voiceId)&&!confirm("Replace this character's assigned voice?"))return;await api("/voice-aliases",{name,voiceId});await loadAliases();});
 
-watchStaffRole(value=>{const wasAllowed=allowed;allowed=value===true;$("studio").hidden=!allowed;$("status").textContent=allowed?"Staff preview ready.":"Coming Soon";if(allowed&&!wasAllowed)queueMicrotask(()=>{if(allowed)void $("connect").onclick();});if(!allowed){$("preview").pause();$("preview").removeAttribute("src");$("library").replaceChildren();$("voice").replaceChildren();$("model").replaceChildren();$("script").value="";$("episode").value="";$("credits").textContent="";$("submit").disabled=true;if(objectURL)URL.revokeObjectURL(objectURL);}});
+watchStudioAccess(value=>{const wasAllowed=allowed;allowed=value===true;$("studio").hidden=!allowed;$("status").textContent=allowed?"Voice Studio ready.":studioUser?"Voice Studio access is not enabled for this account.":"Sign in on the home page to use Voice Studio.";if(allowed&&!wasAllowed)queueMicrotask(()=>{if(allowed)void $("connect").onclick();});if(!allowed){$("preview").pause();$("preview").removeAttribute("src");$("library").replaceChildren();$("voice").replaceChildren();$("model").replaceChildren();$("script").value="";$("episode").value="";$("credits").textContent="";$("submit").disabled=true;if(objectURL)URL.revokeObjectURL(objectURL);}});
 
 function showStudioTab(recordings){$("localAudioPanel").hidden=true;$("localAudioTab").setAttribute("aria-pressed","false");$("studioPanel").hidden=recordings;$("recordingsPanel").hidden=!recordings;$("studioTab").setAttribute("aria-pressed",String(!recordings));$("recordingsTab").setAttribute("aria-pressed",String(recordings));}
 $("studioTab").onclick=()=>showStudioTab(false);$("recordingsTab").onclick=()=>showStudioTab(true);
@@ -53,8 +89,27 @@ async function renderLocalAudio(){const rows=await localAudioRows(),el=$("localA
 function validateLocalName(name){if(!name||name.length>100||/[\[\]\r\n]/.test(name))throw Error("Enter a valid audio name");}
 $("localAudioTab").onclick=run(async()=>{$("studioPanel").hidden=true;$("recordingsPanel").hidden=true;$("localAudioPanel").hidden=false;for(const id of ["studioTab","recordingsTab","localAudioTab"])$(id).setAttribute("aria-pressed",String(id==="localAudioTab"));await renderLocalAudio();});
 $("saveLocalAudio").onclick=run(async()=>{const name=$("localAudioName").value.trim(),file=$("localAudioFile").files[0];validateLocalName(name);if(!file)throw Error("Select an audio file");const key=name.toLowerCase();if((await localAudioRows()).some(a=>a.key===key)&&!confirm("Replace "+name+"?"))return;const ctx=new AudioContext();let blob=file;try{const decoded=await ctx.decodeAudioData(await file.arrayBuffer());if(/\.mp4$/i.test(file.name)||file.type==="video/mp4"){blob=wav([decoded],ctx.sampleRate,0);}}catch(e){throw Error("Cannot decode this file’s audio track. Try an MP4 with AAC audio or a WAV file.");}finally{await ctx.close();}await localOp("readwrite",s=>s.put({key,name,blob}));$("localAudioName").value="";$("localAudioFile").value="";await renderLocalAudio();});
-watchStaffRole(ok=>{if(ok!==true){$("localAudioPreview").pause();$("localAudioPreview").removeAttribute("src");if(localPreviewURL)URL.revokeObjectURL(localPreviewURL);localPreviewURL=null;$("localAudioList").replaceChildren();}});
+watchStudioAccess(ok=>{if(ok!==true){$("localAudioPreview").pause();$("localAudioPreview").removeAttribute("src");if(localPreviewURL)URL.revokeObjectURL(localPreviewURL);localPreviewURL=null;$("localAudioList").replaceChildren();}});
 
 const songTimes=new Map();
 function timeLabel(s){return Math.floor(s/60)+":"+String(Math.round(s%60)).padStart(2,"0");}
 $("estimateEpisode").onclick=run(async()=>{const parts=parseEpisode($("episode").value,[...episodeVoices,...aliases],episodeSongs,$("model").value,await localAudioRows());const el=$("estimatedTimeline");el.replaceChildren();const total=document.createElement("p");el.append(total);const rows=[];const speed=Math.max(60,Math.min(300,Number($("estimateWpm").value)||150));const ctx=new AudioContext();try{for(const p of parts){const row=document.createElement("p"),label=document.createElement("span"),start=document.createElement("span");row.append(start,label);label.textContent=(p.name||p.title)+" · "+(p.text||"")+" ";const entry={start,duration:0,known:true};if(p.type==="speech"){entry.duration=p.text.replace(/\[[^\]]*\]/g,"").trim().split(/\s+/).filter(Boolean).length*60/speed;label.textContent+=" (~"+timeLabel(entry.duration)+")";}else if(p.type==="audio"){entry.duration=(await ctx.decodeAudioData(await p.blob.arrayBuffer())).duration;label.textContent+=" ("+timeLabel(entry.duration)+")";}else{const input=document.createElement("input");input.placeholder="Song duration mm:ss";input.value=songTimes.get(p.key)||"";const update=()=>{const m=input.value.trim().match(/^(\d+):([0-5]\d)$/);entry.known=!!m;entry.duration=m?Number(m[1])*60+Number(m[2]):0;songTimes.set(p.key,input.value);recalc();};input.oninput=update;row.append(input);const m=input.value.trim().match(/^(\d+):([0-5]\d)$/);entry.known=!!m;entry.duration=m?Number(m[1])*60+Number(m[2]):0;}rows.push(entry);el.append(row);}}finally{await ctx.close();}function recalc(){let t=0,known=true;for(const [i,r] of rows.entries()){r.start.textContent=(known?"~"+timeLabel(t):"Unknown")+" · ";known=known&&r.known;t+=r.duration+(i<rows.length-1?0.25:0);}total.textContent="Estimated total: "+timeLabel(t)+(known?"":" + unspecified song durations");}recalc();});
+
+
+$("copyVoiceUid").onclick=async()=>{const uid=auth.currentUser?.uid;if(!uid)return;try{await navigator.clipboard.writeText(uid);$("copyVoiceUid").textContent="Copied";}catch{$("copyVoiceUid").textContent="Select and copy the UID above";}};
+function editVoiceAccess(grant){return async()=>{
+ if(kind!=="owner"||busy)return;
+ const uid=$("accessUid").value.trim();const status=$("accessMessage");
+ if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid)){status.textContent="Enter the account UID.";return;}
+ if(!confirm((grant?"Allow this account to use Voice Studio and generate against your existing ElevenLabs quota?":"Revoke Voice Studio access for this account?")+"\n"+uid))return;
+ $("grantVoice").disabled=$("revokeVoice").disabled=true;
+ try{await api(grant?"/access/grant":"/access/revoke",{uid});status.textContent=grant?"Voice Studio access granted.":"Voice Studio access revoked.";}
+ catch(e){status.textContent=e.message;}
+ finally{$("grantVoice").disabled=$("revokeVoice").disabled=false;}
+};}
+$("grantVoice").onclick=editVoiceAccess(true);
+$("revokeVoice").onclick=editVoiceAccess(false);
+$("status").textContent="Checking Voice Studio access…";
+onAuthStateChanged(auth,user=>{if(!user)$("status").textContent="Sign in on the home page to use Voice Studio.";void syncAccess(user);});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void syncAccess();});
+setInterval(()=>{if(!document.hidden&&!busy&&auth.currentUser)void syncAccess();},30000);
