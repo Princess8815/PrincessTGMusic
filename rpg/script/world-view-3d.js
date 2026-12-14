@@ -336,7 +336,7 @@ export class ThreeWorld{
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(w.airSanctuary)continue;
    if(w.deepMineFloor){if((z===w.deepGateY||z===w.deepArena?.exitGateY)&&Math.abs(x-12)<=1)continue;drawDeepCaveTile((...args)=>this.add(...args),w,x,z,y,t,mode);drawArenaTile((...args)=>this.add(...args),w,x,z,y,t);}
-   if(t==="#"&&enclosedBuilding(w)&&!roomWall(roomCode(w,x,z))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
+   if(t==="#"&&enclosedBuilding(w)&&(room==="library"||!roomWall(roomCode(w,x,z)))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
    if(room&&!(t==="#"&&roomWall(roomCode(w,x,z)))&&roomTile((...args)=>this.add(...args),w.arcade&&z>=BOWLING_LOBBY_START&&z<28&&t!=="#"?"bowlingLobby":room,t,xx,y,zz,hash))continue;
    if(tree||["T","O","S"].includes(t)){this.tree(xx,y,zz,tree?.id??({T:"regular",O:"oak",S:"stick"})[t],resourceRotation(w,x,z));}
     else if(rock?.id===ESSENCE_ORE){drawRuneOreBoulder((...args)=>this.add(...args),xx,y,zz);}
@@ -364,7 +364,7 @@ export class ThreeWorld{
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(w.deepMineFloor){const gate=(exit=false)=>drawDeepGate((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z),draw=>{const group=new this.T.Group();this.doorRoot.add(group);draw((type,c,x,y,z,a,b,d,ry=0,rz=0)=>this.piece(group,type==="glow-ball"?"ball":type,c,x,y,z,a,b,d,ry,rz,type==="glow-ball"?"gloss":"metal"));if(exit)this.deepExitGatePanel=group;else this.deepGatePanel=group;},exit);gate();if(Number.isInteger(w.deepArena?.exitGateY))gate(true);}
   if(w.practiceYard)drawPracticeYard((...args)=>this.add(...args),(x,z)=>this.height(w,x,z),near);
-  if(w.id===LIBRARY)drawWillowfinLibrary((...args)=>this.add(...args),w);
+  if(w.id===LIBRARY)drawWillowfinLibrary((...args)=>this.add(...args),w,mode);
   if(w.airSanctuary)drawAirSanctuary((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z),near);
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);

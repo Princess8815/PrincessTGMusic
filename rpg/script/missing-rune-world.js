@@ -1,3 +1,4 @@
+import {libraryCase} from "./willowfin-library-books.js";
 import {roomScene} from "./dev-rooms.js";
 
 export const LIBRARY="willowfin-library", LIBRARIAN="willowfin-librarian";
@@ -33,8 +34,8 @@ export function installMissingRuneWorld(w){
   else w.objects.push({...relic,type:"rune-relic",ruinSite:true});
  }
  const width=17,height=13,spawn={x:8,y:10},exit={x:8,y:12},back={x:36,y:33};
- const shelves=(x,y)=>([2,5,11,14].includes(x)&&y>=3&&y<=7)||(y===1&&x>=3&&x<=13)||(y===5&&x>=7&&x<=9);
- const tiles=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||y===0||x===width-1||y===height-1?"l":".").join(""));
+ const shelves=(x,y)=>libraryCase(x,y)||(y===5&&x>=7&&x<=9);
+ const tiles=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||y===0||x===width-1||y===height-1?"w":".").join(""));
  const s=roomScene(w,{id:LIBRARY,name:"Willowfin Library",width,height,tiles,spawn,exit,enemies:[],props:[],stairs:[]},LIBRARY,"outside",back,false);
  s.devRoom=false;s.portals[0].label="Leave Willowfin Library";
  s.roomTerrain.set("8,12",".");
@@ -127,14 +128,14 @@ export function drawRuneRuin(add,o,height){
  }
 }
 
-export function drawWillowfinLibrary(add,w){
+export function drawWillowfinLibrary(add,w,mode="first"){
  const box=(c,x,y,z,a,b,d)=>add("box",c,x,y,z,a,b,d);
  const oak=0x62423d,trim=0xb38258,brass=0xcba86a;
  for(let z=1;z<w.height-1;z++)for(let x=1;x<w.width-1;x++){
   const xx=x+.5,zz=z+.5;
   if(x>=7&&x<=9&&z>=6&&z<=10){
-   box(x===8?0x53577e:0x777aa0,xx,.018,zz,.997,.034,.997);
-   if(x!==8)box(brass,xx+(x===7?-.37:.37),.037,zz,.035,.008,.97);
+   box(x===8?0x53577e:0x777aa0,xx,.036,zz,.998,.017,.998);
+   if(x!==8)box(brass,xx+(x===7?-.37:.37),.047,zz,.035,.006,.97);
   }
   if(!w.libraryShelves(x,z))continue;
   if(z===5&&x>=7&&x<=9){
@@ -142,20 +143,35 @@ export function drawWillowfinLibrary(add,w){
    if(x!==8)for(let j=0;j<3;j++)box([0x7177a0,0xe0c394,0x944f58][j],xx-.19+j*.1,.927+j*.013,zz+.12,.31,.032,.21);
    continue;
   }
-  box(oak,xx,.96,zz-.09,.96,1.91,.20);
-  for(const dx of [-.45,.45])box(trim,xx+dx,.98,zz,.07,1.96,.43);
+  const quarter=z===1?0:x<8?1:-1,yaw=quarter*Math.PI/2;
+  const shelf=(c,dx,y,dz,a,b,d)=>add("box",c,xx+(quarter?quarter*dz:dx),y,zz+(quarter?-quarter*dx:dz),a,b,d,yaw);
+  shelf(oak,0,.99,-.16,.96,1.96,.09);
+  shelf(trim,0,2.01,0,.99,.11,.50);
+  shelf(oak,0,.095,0,.99,.14,.48);
+  for(const dx of [-.45,.45])shelf(trim,dx,1.06,0,.085,2.04,.49);
   for(let j=0;j<4;j++){
-   const base=.20+j*.49;
-   box(trim,xx,base,zz,.97,.065,.46);
+   const base=.23+j*.46;
+   shelf(trim,0,base,0,.97,.067,.50);
    for(let i=0;i<8;i++){
     if((i*11+x*3+z*7+j)%13<2)continue;
-    const a=.19+((i*17+x*9+j*3)%8)*.026;
+    const a=.19+((i*17+x*9+j*3)%8)*.026,dx=-.37+i*.101;
     const c=[0x926266,0x476a68,0x5d5b84,0xc19c59,0x7b514c][(i*7+x+j*2+z)%5];
-    box(c,xx-.37+i*.101,base+.038+a*.5,zz+.04,.077,a,.20);
+    shelf(c,dx,base+.038+a*.5,.065,.081,a,.24);
+    if((i+x+j)%3===0)shelf(0xdeb97b,dx,base+.071+a*.62,.189,.056,.015,.008);
    }
   }
  }
- for(const x of [3.5,8.5,13.5]){
+ // Painted-blue window glass and sill boxes recessed against the wall face.
+ // No decorative opening changes wall collision or the exit.
+ if(mode!=="top")for(const side of [-1,1])for(const z of [3.1,7.5,10.3]){
+  const x=side<0?1.035:w.width-1.035,front=x+side*-.05;
+  box(oak,x,1.69,z,.10,1.30,1.27);
+  box(0x91b3af,front,1.69,z, .035,1.10,1.05);
+  box(trim,front+side*-.025,1.69,z,.036,1.10,.056);
+  box(trim,front+side*-.025,1.69,z,.036,.055,1.06);
+  box(trim,front+side*-.105,1.05,z,.24,.075,1.39);
+ }
+ if(mode!=="top")for(const x of [3.5,8.5,13.5]){
   add("cylinder",brass,x,2.21,8.5,.44,.07,.44);
   add("glow-ball",0xffdba0,x,2.12,8.5,.17,.17,.17);
  }
