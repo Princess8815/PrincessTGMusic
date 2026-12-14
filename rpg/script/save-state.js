@@ -1,3 +1,4 @@
+import {restoreCombatLoadouts} from "./combat-loadouts.js";
 import {MAGIC_SKILL,magicSpell} from "./magic.js";
 import {ARCANE_SKILL} from "./arcane-catalog.js";
 import {restoreOffers} from "./grand-exchange.js";
@@ -30,6 +31,7 @@ export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const climb=p.climb,anchor=climb?.path?.points?.[climb.down?climb.path.points.length-1:0],exit=game.railRide?.origin??game.railStationReturn??dungeonSavePosition(w,p)??(anchor?{x:anchor.x*w.tileSize,y:anchor.z*w.tileSize,mapId:p.mapId,facing:p.facing}:null);
   const features=restoreFeatures(game.featureState);
   if(p.skills[ARCANE_SKILL])features.arcaneCrafting={xp:encodeXp(p.skills[ARCANE_SKILL].xp)};
+  if(game.combatLoadouts)features.combatLoadouts=restoreCombatLoadouts(game.combatLoadouts.data);
   if(p.skills[MAGIC_SKILL])features.magicCombat={xp:encodeXp(p.skills[MAGIC_SKILL].xp),spell:magicSpell(p.magicSpell)?.id??""};
   return {
     features,
@@ -51,6 +53,7 @@ export function captureSave(game){
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
   game.featureState=restoreFeatures(state?.features);
+  if(game.combatLoadouts)game.combatLoadouts.data=restoreCombatLoadouts(game.featureState.combatLoadouts,game.featureState.magicCombat?.spell);
   game.exchangeOffers=restoreOffers(game.saves?.testMode?state?.position?.testExchangeOffers:null,game.world.items);
   game.player.abyssalHighestClear=Math.max(0,Math.min(3,Number.isInteger(state?.position?.abyssalHighestClear)?state.position.abyssalHighestClear:(state?.position?.completedQuests??[]).includes("abyssal_mines_clear")?2:0));
   game.player.staminaShards=restoreShards(state?.position?.staminaShards);game.player.stats.maxStamina+=game.player.staminaShards.upgrades;

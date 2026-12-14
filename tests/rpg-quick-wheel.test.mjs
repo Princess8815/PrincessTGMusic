@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {l3Press,wheelChoice,L3_SPRINT_MS} from "../rpg/script/quick-wheel-input.js";
+import {l3Press,wheelChoice,nextWheelChoice,L3_SPRINT_MS} from "../rpg/script/quick-wheel-input.js";
 
 test("tap L3 toggles sheath exactly once, on release",()=>{
  let result=l3Press(null,100,true,true);
@@ -24,8 +24,21 @@ test("target combo or changing contexts consumes the pending tap",()=>{
 test("radial selections resolve to visible actions without relying on spatial focus",()=>{
  assert.equal(wheelChoice(0,-1,false),"wiki");
  assert.equal(wheelChoice(1,.2,false),"calculator");
- assert.equal(wheelChoice(-1,.3,true),"chat");
+ assert.equal(wheelChoice(-1,.3,true),"loadouts");
+ assert.equal(wheelChoice(-1,-1,false),"spellbook");
+ assert.equal(wheelChoice(-1,1,false),"settings");
+ assert.equal(wheelChoice(1,-1,false),"chat");
  assert.equal(wheelChoice(0,1,false),"close");
  assert.equal(wheelChoice(0,1,true),"admin");
  assert.equal(wheelChoice(.1,.1,true),null);
+});
+
+test("arrow and D-pad movement reaches every left-wheel combat tile",()=>{
+ assert.equal(nextWheelChoice("wiki",-1,0,false),"spellbook");
+ assert.equal(nextWheelChoice("spellbook",0,1,false),"loadouts");
+ assert.equal(nextWheelChoice("loadouts",0,1,false),"settings");
+ assert.equal(nextWheelChoice("settings",1,0,false),"close");
+ assert.equal(nextWheelChoice("settings",1,0,true),"admin");
+ assert.equal(nextWheelChoice("admin",0,-1,true),"close");
+ assert.equal(nextWheelChoice("wiki",1,0,false),"chat");
 });

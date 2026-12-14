@@ -3,6 +3,7 @@ import { RpgAudio } from "./audio.js";
 import { VillageGame } from "./game.js";
 import {installRpgWiki} from "./rpg-wiki.js";
 import {installQuickWheel} from "./quick-wheel.js";
+import {mountCombatLoadoutUI} from "./combat-loadout-ui.js";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
@@ -15,7 +16,8 @@ const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
 const wiki=installRpgWiki(game);
-game.quickWheel=installQuickWheel(game,{openWiki:view=>wiki.show(null,view)});
+game.combatLoadoutUI=mountCombatLoadoutUI(game);
+game.quickWheel=installQuickWheel(game,{openWiki:view=>wiki.show(null,view),openCombat:view=>game.combatLoadoutUI.open(view)});
 
 function volume(value, fallback) {
   return typeof value === "number" && Number.isFinite(value)
@@ -116,8 +118,8 @@ document.getElementById("game-options").addEventListener("click", () => {
   game.clearKeys();
   openDialog("options-dialog");
 });
-document.getElementById("open-combat-settings").addEventListener("click",()=>{game.clearKeys();openDialog("combat-settings-dialog");});
-for(const id of ["options-dialog","combat-settings-dialog"])document.getElementById(id).addEventListener("close",()=>{if(game.active)game.canvas.focus();});
+document.getElementById("open-combat-settings").addEventListener("click",()=>{if(game.combatLoadouts){game.combatLoadoutUI.open("settings");return;}game.clearKeys();openDialog("combat-settings-dialog");});
+for(const id of ["options-dialog","combat-settings-dialog"])document.getElementById(id).addEventListener("close",()=>{if(game.active&&!document.querySelector("dialog[open]"))game.canvas.focus();});
 const options=document.getElementById("options-dialog");
 for(const button of options.querySelectorAll("[data-option-page]"))button.addEventListener("click",()=>{
   const page=button.dataset.optionPage;

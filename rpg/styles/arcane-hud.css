@@ -4,3 +4,9 @@
  font:650 .68rem/1.25 system-ui,sans-serif;overflow-wrap:anywhere;
 }
 #rpg-arcane-locator[hidden]{display:none!important}
+#rpg-combat-loadout-bar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.24rem;max-width:min(95vw,53rem);margin:.2rem auto;color:#ffefcb;font-size:.8rem;line-height:1.15}
+#rpg-combat-loadout-bar[hidden]{display:none}
+#rpg-combat-loadout-bar>*{background:#102b31ef;border:1px solid #8f8a66;border-radius:.35rem;padding:.28rem .44rem}
+#rpg-combat-loadout-bar>strong{background:#223b42;border-color:#d3ad64}
+#rpg-combat-loadout-bar>[aria-disabled]{opacity:.68}
+@media(max-width:640px){#rpg-combat-loadout-bar{font-size:.67rem;gap:.12rem}#rpg-combat-loadout-bar>*{padding:.2rem .3rem}}

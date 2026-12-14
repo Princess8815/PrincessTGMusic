@@ -1,8 +1,11 @@
 import {watchStaffRole} from "../../script/staff-auth.js";
 
-import {wheelChoice} from "./quick-wheel-input.js";
+import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js";
 
 const sections=[
+ ["spellbook","📜","Spellbook","Browse spells and assign auto and manual casts."],
+ ["loadouts","⚔","Combat Loadouts","Save and equip one preset per combat style."],
+ ["settings","🎛","Combat Settings","Change spells, food, auto-eat, and training."],
  ["wiki","📖","Wiki","Monsters and what they drop."],
  ["calculator","🧮","Combat Calc","Compare accuracy, damage and gear."],
  ["chat","💬","Chat","Coming soon"],
@@ -10,11 +13,11 @@ const sections=[
  ["close","×","Close","Return to the game."]
 ];
 
-export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAdmin=async (g,options)=>(await import("./game-admin.js")).openGameAdmin(g,options)}={}){
+export function installQuickWheel(game,{openWiki,openCombat,watchRole=watchStaffRole,openAdmin=async (g,options)=>(await import("./game-admin.js")).openGameAdmin(g,options)}={}){
  const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
  const ring=element.querySelector(".quick-wheel-ring"),caption=element.querySelector(".quick-wheel-caption"),hint=element.querySelector(".quick-wheel-hint");
  const buttons=new Map();
- let staff=false,leftOpening=false,choice="wiki",replacing=false;
+ let staff=false,leftOpening=false,choice="wiki",replacing=false,dpadNavigating=false;
  function select(id,{focus=true}={}){
   const button=buttons.get(id);if(!button||button.hidden)return;
   choice=id;
@@ -32,7 +35,8 @@ export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAd
     console.warn("RPG management could not open:",err);
     if(game.active&&!document.querySelector("dialog[open]"))game.notify("Could not open this menu. Try again.",true);
    });
-  }else void openWiki(id);
+  }else if(id==="spellbook"||id==="loadouts"||id==="settings")void openCombat?.(id);
+  else void openWiki(id);
  }
  for(const [id,icon,label,description] of sections){
   const button=document.createElement("button");button.type="button";button.id="quick-wheel-"+id;
@@ -49,7 +53,7 @@ export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAd
  });
  function open({leftHeld=false}={}){
   if(!game.active||game.developer?.active||game.developer?.busy||game.paused()||element.open)return false;
-  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;
+  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;dpadNavigating=false;
   const labels=game.gamepad?.active&&game.gamepad.labels();
   hint.textContent=labels?`D-pad or stick · ${labels.a} open · ${labels.b} back`:"Arrow keys or touch · Enter open · Esc back";
   element.showModal();select("wiki");return true;
@@ -58,7 +62,7 @@ export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAd
  element.addEventListener("keydown",event=>{
   const vectors={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
   if(!vectors[event.key])return;
-  event.preventDefault();select(wheelChoice(...vectors[event.key],staff));
+  event.preventDefault();select(nextWheelChoice(choice,...vectors[event.key],staff));
  });
  element.addEventListener("close",()=>{
   leftOpening=false;game.clearKeys();
@@ -68,7 +72,12 @@ export function installQuickWheel(game,{openWiki,watchRole=watchStaffRole,openAd
  return {element,open,controller({x,y,edge,leftHeld}){
   if(edge(1)||edge(9)){element.close();return;}
   if(leftOpening&&!leftHeld)leftOpening=false;
-  const id=leftOpening?null:wheelChoice(x,y,staff);if(id&&choice!==id)select(id);
+  if(!leftOpening){
+   const dx=Number(edge(15))-Number(edge(14)),dy=Number(edge(13))-Number(edge(12));
+   if(dx||dy){dpadNavigating=true;select(nextWheelChoice(choice,dx,dy,staff));}
+   else if(Math.hypot(x,y)<.38)dpadNavigating=false;
+   else if(!dpadNavigating){const id=wheelChoice(x,y,staff);if(id&&choice!==id)select(id);}
+  }
   if(edge(0))choose(choice);
  }};
 }

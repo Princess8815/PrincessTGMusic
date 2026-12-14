@@ -1,5 +1,6 @@
 export const ARCANE_SKILL="arcane_crafting";
 export const ESSENCE="rune_essence";
+export const LAW_RUNE=Object.freeze({id:"law",name:"Law",rune:"rune_law",color:"#eedca1",altar:"earth",level:18,xp:25,memberOnly:false});
 export const ROD_OF_RUNECRAFTING="rod_of_runecrafting";
 const catalogue=[
  // type, required Arcane Crafting level, rune XP, paired staff timber, colour, paid only
@@ -40,12 +41,13 @@ export function registerArcaneItems(items){
   items[r.rune]={name:r.name+" Rune",icon:"◆",category:"Material",status:"Available",source:r.name+" Altar",tradeable:false,description:"A stackable rune used in Arcane Crafting.",maxStack:9999,stackLimit:9999,arcaneRune:r.id,...member};
   items[r.locator]={name:r.name+" Altar Locator",icon:"🧭",category:"Tool",status:"Available",source:"Portable Crafting",description:"Use outdoors to point toward the "+r.name+" Altar.",maxStack:1,stackLimit:1,tradeable:false,arcaneLocator:r.id,...member};
  }
+ items[LAW_RUNE.rune]={name:"Law Rune",icon:"◇",category:"Material",status:"Available",source:"Earth Altar",description:"Shape rune essence at the Earth Altar with Arcane Crafting level 18. Used in teleportation spells.",maxStack:9999,stackLimit:9999,arcaneRune:LAW_RUNE.id,tradeable:false};
  for(const [log,item] of logs){
   const r=runeForLog(log),name=logName(log,item);
   const level=log==="golden_log"?45:r.level;
   const base={category:"Weapon",equipmentSlot:"sword",weaponClass:"staff",arcaneStaff:true,arcaneBaseDamage:1,status:"Available",tradeable:false,icon:"🪄",attackSpeed:5,attackLevel:1,rangedAttack:0,crushAttack:1,maxStack:1,stackLimit:1};
-  items[plainStaffId(log)]={...base,name:name+" Staff",source:"Fletching",magicAttack:1,magicDamage:0,description:"A weak, unenchanted staff. Upgrade it at the "+r.name+" Altar."};
-  items[attunedStaffId(log)]={...base,name:name+" Staff · "+r.name+" attuned",source:r.name+" Altar",magicAttack:4+Math.floor(level*.28),magicDamage:1+Math.floor(level*.13),crushAttack:2+Math.floor(level*.08),arcaneBaseDamage:2+Math.floor(level*.11),attackSpeed:4,arcaneType:r.id,arcaneColor:r.color,arcaneLevel:level,requirements:{equip:{[ARCANE_SKILL]:level},use:{[ARCANE_SKILL]:level}},...(r.memberOnly?{arcaneMembersOnly:true,memberOnly:true,tradeable:false}:{}),description:"An attuned staff. Requires Arcane Crafting level "+level+" to equip and use."};
+  items[plainStaffId(log)]={...base,name:name+" Staff",source:"Fletching",magicAttack:1,magicDamage:0,description:"A weak, unenchanted staff. Cast spells with runes, or use its free staff pulse. Upgrade it at the "+r.name+" Altar."};
+  items[attunedStaffId(log)]={...base,name:name+" Staff · "+r.name+" attuned",source:r.name+" Altar",magicAttack:4+Math.floor(level*.23),magicDamage:1+Math.floor(level*.075),crushAttack:2+Math.floor(level*.08),arcaneBaseDamage:2+Math.floor(level*.065),attackSpeed:4,arcaneType:r.id,arcaneColor:r.color,arcaneLevel:level,requirements:{equip:{[ARCANE_SKILL]:level},use:{[ARCANE_SKILL]:level}},...(r.memberOnly?{arcaneMembersOnly:true,memberOnly:true,tradeable:false}:{}),description:"An attuned staff. Requires Arcane Crafting level "+level+" to equip and use."};
  }
  return items;
 }

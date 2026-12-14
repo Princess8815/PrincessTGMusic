@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles/controller.css">
   <link rel="stylesheet" href="styles/rpg-wiki.css">
   <link rel="stylesheet" href="styles/quick-wheel.css">
+  <link rel="stylesheet" href="styles/combat-loadout-ui.css">
   <link rel="stylesheet" href="styles/arcane-hud.css">
   <link rel="stylesheet" href="styles/monster-wiki-catalog.css">
   <link rel="stylesheet" href="styles/combat-wiki-calculator.css">
@@ -105,6 +106,7 @@
 <div class="day-transition-card"><p class="day-moon" aria-hidden="true">☾</p><p id="rpg-old-day"></p><p class="day-arrow" aria-hidden="true">↓</p><strong id="rpg-new-day"></strong><p id="rpg-day-status"></p></div></div>
     <div id="interaction-prompt" hidden aria-hidden="true"></div>
     <div class="game-bottom">
+      <section id="rpg-combat-loadout-bar" aria-label="Combat action bar" hidden><strong></strong><span></span><span></span><span></span><span aria-disabled="true"></span></section>
       <p class="game-controls" hidden></p>
       <div id="bow-draw-hud" role="status" hidden><span id="bow-draw-label">Draw 0%</span><progress id="bow-draw-progress" max="1" value="0"></progress></div>
       <div id="rpg-hotbar-flash" role="status" aria-live="polite" hidden></div>
@@ -338,9 +340,69 @@
   </dialog>
   <dialog id="combat-settings-dialog" class="game-dialog rpg-settings-screen" aria-labelledby="combat-settings-title">
     <h2 id="combat-settings-title">Combat Settings</h2>
-        <fieldset class="audio-settings"><legend>Combat mode and XP training</legend><label>Attack mode <select id="combat-mode"><option value="auto">Automatic</option><option value="hybrid">Manual start · automatic attacks</option><option value="manual">Manual (press interact per attack)</option></select></label><p id="player-combat-level">Combat level: 1</p><label class="setting">Show monster names and combat levels <input type="checkbox" id="monster-nameplates" checked></label><label>XP allocation <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Melee damage grants XP to the selected skill, plus Health XP. Bow attacks train Ranged and Health; hold interact to draw and release to shoot. Staff attacks train Magic and Health.</p><label>Staff spell <select id="combat-magic-spell"><option value="">Staff pulse · no runes</option></select></label><p class="audio-hint">Equip a staff and attack as usual. Elemental spells reach farther and use one matching rune per cast, even on a miss. Switch back to Staff pulse when you want to fight without spending runes.</p></fieldset>
+        <fieldset class="audio-settings"><legend>Combat mode and XP training</legend><label>Attack mode <select id="combat-mode"><option value="auto">Automatic</option><option value="hybrid">Manual start · automatic attacks</option><option value="manual">Manual (press interact per attack)</option></select></label><p id="player-combat-level">Combat level: 1</p><label class="setting">Show monster names and combat levels <input type="checkbox" id="monster-nameplates" checked></label><label>XP allocation <select id="combat-style"><option value="attack">Attack · accuracy</option><option value="strength">Strength · max hit</option><option value="defense">Defense · reduced damage</option></select></label><p class="audio-hint">Melee damage grants XP to the selected skill, plus Health XP. Bow attacks train Ranged and Health; hold interact to draw and release to shoot. Staff attacks train Magic and Health.</p><label hidden>Legacy staff spell <select id="combat-magic-spell" tabindex="-1"><option value="">Staff pulse · no runes</option></select></label></fieldset>
+    <fieldset class="audio-settings">
+      <legend>Spells and food</legend>
+      <p class="audio-hint">While a weapon is drawn, its combat style determines which set of inputs is active.</p>
+      <label class="loadout-field">Edit style <select id="combat-settings-loadout-style"></select></label>
+      <p id="combat-assignment-summary"></p>
+      <div id="combat-settings-spell-slots" class="loadout-control-grid" hidden>
+        <label class="loadout-field">Auto spell (LT) <select id="combat-loadout-auto-spell"></select></label>
+        <label class="loadout-field">Manual spell (RT) <select id="combat-loadout-manual-spell"></select></label>
+      </div>
+      <div class="loadout-actions"><button id="combat-settings-spellbook" type="button">Assign spells in Spellbook</button><button id="combat-settings-use-food" type="button" hidden>Use food on manual input</button></div>
+      <div class="loadout-control-grid">
+        <label class="loadout-field">Manual food <select id="combat-manual-food"></select></label>
+        <label class="loadout-field">Auto-eat food <select id="combat-auto-food"></select></label>
+      </div>
+      <label class="setting"><input type="checkbox" id="combat-auto-eat"> Enable auto-eat</label>
+      <div class="loadout-field">
+        <label for="combat-auto-eat-below">Auto-eat below health (%)</label>
+        <div class="loadout-threshold">
+          <button type="button" id="combat-auto-eat-lower" aria-label="Lower auto-eat threshold by five">−5</button>
+          <input type="number" min="1" max="100" step="1" inputmode="numeric" id="combat-auto-eat-below" value="45">
+          <button type="button" id="combat-auto-eat-higher" aria-label="Raise auto-eat threshold by five">+5</button>
+        </div>
+      </div>
+      <div class="loadout-actions"><button type="button" disabled>Weapon Spec · no weapons support it yet</button></div>
+      <p id="combat-loadout-settings-status" class="loadout-status" role="status"></p>
+    </fieldset>
     <button class="menu-button primary rpg-settings-done" type="button" data-close="combat-settings-dialog">Done</button>
   </dialog>
+<dialog id="rpg-spellbook-dialog" class="game-dialog rpg-combat-loadout-dialog" aria-labelledby="rpg-spellbook-title">
+  <header class="inventory-header">
+    <h2 id="rpg-spellbook-title">Spellbook</h2>
+    <button type="button" class="inventory-close" data-close="rpg-spellbook-dialog">Close</button>
+  </header>
+  <div class="rpg-combat-loadout-body">
+    <div class="loadout-toolbar">
+      <p>Assign spells to the Magic loadout.</p>
+      <label class="loadout-field">Search spells <input type="search" id="spellbook-search" autocomplete="off" placeholder="Name, element, or level"></label>
+    </div>
+    <p class="audio-hint">On a staff, LT uses the auto spell and RT casts the manual spell. To use manual food on RT instead, clear the manual spell in Combat Settings.</p>
+    <div class="loadout-split">
+      <div id="spellbook-list" class="loadout-spell-list" role="group" aria-label="Available spells"></div>
+      <section id="spellbook-details" class="loadout-card" aria-label="Selected spell details"></section>
+    </div>
+    <div class="loadout-actions"><button type="button" id="spellbook-assign-auto" disabled>Assign to auto spell</button><button type="button" id="spellbook-assign-manual" disabled>Assign to manual spell</button></div>
+    <p id="spellbook-status" class="loadout-status" role="status"></p>
+  </div>
+</dialog>
+<dialog id="rpg-combat-loadouts-dialog" class="game-dialog rpg-combat-loadout-dialog" aria-labelledby="rpg-combat-loadouts-title">
+  <header class="inventory-header">
+    <h2 id="rpg-combat-loadouts-title">Combat Loadouts</h2>
+    <button type="button" class="inventory-close" data-close="rpg-combat-loadouts-dialog">Close</button>
+  </header>
+  <div class="rpg-combat-loadout-body">
+    <div class="loadout-toolbar"><label class="loadout-field">Preset style <select id="loadout-style"></select></label><p id="loadout-current-style"></p></div>
+    <p class="audio-hint">Save one equipped setup per style. You can only equip items your character has and can use.</p>
+    <div class="loadout-actions"><button type="button" id="loadout-capture">Save current gear and settings</button><button type="button" id="loadout-apply">Equip saved preset</button></div>
+    <section id="loadout-saved-gear" class="loadout-card" aria-label="Saved equipment"></section>
+    <p id="loadout-saved-inputs"></p>
+    <div class="loadout-actions"><button type="button" id="loadout-spellbook">Open Spellbook</button><button type="button" id="loadout-settings">Open Combat Settings</button><button type="button" disabled>Weapon Spec · reserved</button></div>
+    <p id="loadout-status" class="loadout-status" role="status"></p>
+  </div>
+</dialog>
 <dialog id="rpg-quick-wheel" class="game-dialog rpg-quick-wheel" aria-labelledby="rpg-quick-wheel-title">
   <h2 id="rpg-quick-wheel-title">Quick Wheel</h2>
   <div class="quick-wheel-ring" role="group" aria-label="Shortcuts"></div>
