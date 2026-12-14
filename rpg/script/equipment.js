@@ -1,3 +1,4 @@
+import {ARCANE_SKILL,itemMembershipRestriction} from "./arcane-catalog.js";
 import {itemRequirement} from "./item-requirements.js";
 import {isBow} from "./archery.js";
 import {COMBAT_GROUPS,STAT_SHORT,combatTotals,appendStatSection} from "./equipment-stats.js";
@@ -13,7 +14,8 @@ export const TOOL_SLOTS=[
 export const FISHING_SLOTS=[["fishing_bait","Bait / fly feathers"],["fishing_hook","Hook"],["fishing_addon","Rod attachment"]];
 export const isStackedEquipment=slot=>slot==="ammo"||slot==="fishing_bait";
 export class Equipment {
-  constructor(items,currentSkills=null){
+  constructor(items,currentSkills=null,currentPlayer=null){
+    this.currentPlayer=currentPlayer;
     this.currentSkills=currentSkills;
     this.items=items;
     this.slots=Object.fromEntries([...ARMOR_SLOTS,...TOOL_SLOTS,...FISHING_SLOTS].map(([id])=>[id,null]));
@@ -23,7 +25,7 @@ export class Equipment {
     }
   }
   get(slot){return Object.hasOwn(this.slots,slot)?this.slots[slot]:null;}
-  item(slot){const entry=this.get(slot),item=entry?this.items[entry.id]:null,skills=this.currentSkills?.();return skills&&item&&(itemRequirement(item,skills,"equip")||itemRequirement(item,skills,"use"))?null:item;}
+  item(slot){const entry=this.get(slot),item=entry?this.items[entry.id]:null,skills=this.currentSkills?.();return item&&(itemMembershipRestriction(item,this.currentPlayer?.())||skills&&((item.arcaneLevel>(skills[ARCANE_SKILL]?.level??1))||itemRequirement(item,skills,"equip")||itemRequirement(item,skills,"use")))?null:item;}
   accepts(slot,id,quantity=1){
     if(!Object.hasOwn(this.slots,slot)||!Object.hasOwn(this.items,id)||!Number.isInteger(quantity)||quantity<1)return false;
     const item=this.items[id];
@@ -32,7 +34,9 @@ export class Equipment {
     return item.equipmentSlot===slot&&quantity<=(isStackedEquipment(slot)?(item.maxStack??99):1);
   }
 }
-export function equipRestriction(item,skills){
+export function equipRestriction(item,skills,player){
+ const member=itemMembershipRestriction(item,player);if(member)return member;
+ if(item.arcaneLevel>(skills?.[ARCANE_SKILL]?.level??1))return "Arcane Crafting level "+item.arcaneLevel+" required.";
  if((item.fishingLevel??1)>(skills.fishing?.level??1))return "Fishing level "+item.fishingLevel+" required.";
  if((item.rangedLevel??1)>(skills.ranged?.level??1))return "Ranged level "+item.rangedLevel+" required.";
  if(!isBow(item)&&(item.attackLevel??1)>(skills.attack?.level??1))return "Attack level "+item.attackLevel+" required.";
@@ -46,7 +50,7 @@ export const isTwoHanded=item=>Boolean(item&&(item.twoHanded===true||isBow(item)
 export function equipFromInventory(equipment,inventory,index,skills){
  const entry=inventory.slots[index],item=entry&&equipment.items[entry.id],slot=item?.equipmentSlot;
  if(!inventory.isUnlocked(index)||!slot||!equipment.accepts(slot,entry.id,1))return {ok:false,reason:"Select an equippable item."};
- const denied=equipRestriction(item,skills);if(denied)return {ok:false,reason:denied};
+ const denied=equipRestriction(item,skills,equipment.currentPlayer?.());if(denied)return {ok:false,reason:denied};
  const displacedWeapon=slot==="offhand"&&isTwoHanded(equipment.items[equipment.get("sword")?.id])?equipment.get("sword"):null;
  const offhand=slot==="sword"&&isTwoHanded(item)?equipment.get("offhand"):null;
  const previous=equipment.get(slot);

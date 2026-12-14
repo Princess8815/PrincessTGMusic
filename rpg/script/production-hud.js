@@ -56,7 +56,7 @@ export class ProductionHUD{
   }
   const kind=station==="forge"?"smelting":station==="blacksmith"?"smithing":this.filter;
   for(const [id,r] of Object.entries(g.world.recipes).filter(([,r])=>r.skill===kind).sort((a,b)=>a[1].level-b[1].level||g.world.items[a[0]].name.localeCompare(g.world.items[b[0]].name))){
-   const restriction=recipeRestriction(g,r,station);
+   const restriction=recipeRestriction(g,r,station,id);
    const materials=r.ingredients.map(i=>g.world.items[i.id].name+" "+g.inventory.count(i.id)+"/"+i.quantity).join(", ")+(r.requires.length?" · Requires "+r.requires.map(id=>g.world.items[id].name).join(", "):"");
    this.row(content,g.world.items[id].name+" ×"+r.quantity,"Lv "+r.level+" · "+r.xp+" base XP · "+materials+(restriction?" · "+restriction:""),kind==="smelting"?"Smelt":"Make",!!restriction,()=>{const result=produce(g,id,station);report(result.ok?"Created "+g.world.items[id].name+" ×"+result.quantity+(result.gain?" · +"+result.gain.amount+" XP":""):result.reason);g.skillsHUD.render();this.render(content,station);});
   }

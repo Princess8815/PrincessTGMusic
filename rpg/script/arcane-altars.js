@@ -1,0 +1,151 @@
+import {roomScene} from "./dev-rooms.js";
+
+const themes = {
+ air: ["Whisperwind Walk", "l", 0xa0e4ed, [3, 9, 5], "Follow the gaps in the pale windbreaks."],
+ fire: ["The Ember Weave", "o", 0xf29c56, [10, 3, 11, 6], "Wind between the dark basalt ridges. Gold inlays mark the safe way."],
+ earth: ["The Root Galleries", "d", 0x9cb26e, [3, 8, 2, 9], "Trace the openings between the layers of packed earth."],
+ water: ["The Tidal Crossing", "u", 0x49bbf2, [3, 10, 4], "Cross at the dry stepping bridges. Each pool has a ladder."],
+ body: ["The Hall of Forms", "a", 0xf6c79d, [8, 4, 8, 3], "Find the staggered breaks in the marble halls."],
+ flesh: ["The Heartstone Grotto", "r", 0xe877a7, [4, 11, 8, 3], "Follow the inlaid stones through the red grotto."],
+ mind: ["The Thought Labyrinth", "k", 0xaeb2f1, [10, 5, 11, 2], "The right turns alternate. Look for a gold inlay before committing."],
+ chaos: ["The Crooked Vault", "g", 0xdc934d, [11, 3, 8, 2, 7], "The jagged galleries have blind alcoves. The gaps with gold lead onwards."],
+ cosmic: ["The Starwell", "c", 0x978cec, [10, 3, 9, 4], "Find the route between clusters of crystal."],
+ astral: ["The Moonlit Narrows", "i", 0x93bafb, [2, 10, 4, 9, 5], "Cross the silver narrows and follow the moonstone inlays."],
+ death: ["The Silent Ossuary", "t", 0xa4aca4, [10, 6, 2, 9], "Take the gaps between the slate partitions."],
+ blood: ["The Garnet Arches", "b", 0xe17a83, [9, 2, 10, 5, 11], "Circle the basalt columns toward the garnet light."],
+ arcana: ["The Prismatic Archive", "c", 0xefbaff, [3, 11, 3, 10, 5], "Find inlays between alternating crystal bays."],
+ axorune: ["The Axolotl Sanctuary", "m", 0xffa8d5, [10, 3, 10, 3, 7], "Cross the sanctuary pools and follow the coral-pink light."]
+};
+export const ARCANE_ALTAR_TYPES = Object.freeze(Object.keys(themes));
+const memberAltars = new Set(["astral", "blood", "arcana", "axorune"]);
+const capital = type => type[0].toUpperCase() + type.slice(1);
+const typeOk = type => Object.hasOwn(themes, type);
+const idFor = type => "arcane-altar-" + type;
+const altarName = type => capital(type) + " Altar";
+const portalFor = (world, type) => world.portals?.find(p => p.arcaneAltar === type && !p.arcaneExit);
+
+export function arcaneAltarCatalogue() {
+ return {name:"Arcane Altars",items:ARCANE_ALTAR_TYPES.map(id=>({kind:"arcane-altar",id,name:altarName(id)+(memberAltars.has(id)?" · Members":""),w:1,h:1,rotation:0,entries:[]}))};
+}
+
+export function arcaneAltarAssetAt(scene,x,y) {
+ const p=scene.portals?.find(a=>a.arcaneAltar&&!a.arcaneExit&&a.x===x&&a.y===y);
+ return p?{kind:"arcane-altar",id:p.arcaneAltar,name:altarName(p.arcaneAltar),x,y,source:p.assetId,w:1,h:1,rotation:p.arcaneRotation,entries:[]}:null;
+}
+
+export function arcaneAltarPlacementCheck(world, asset, x, y, check, origin) {
+ if(world.id!=="outside"||!typeOk(asset.id))return "Place a valid altar on outdoor shared ground";
+ const current=portalFor(world,asset.id);
+ if(current&&current.assetId!==asset.source)return altarName(asset.id)+" already exists. Pick it up to move it.";
+ if(current?.x===x&&current.y===y)return "";
+ return check(world,{kind:"object",id:"arcane-altar-install",source:asset.source||null,w:1,h:1},x,y,origin);
+}
+
+export function makeArcaneAltarScene(world,type,portal) {
+ const [name,material,color,gates,clue]=themes[type];
+ const width=15, height=12+3*gates.length, middle=(width-1)/2, center={x:middle,y:3};
+ const tiles=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x===0||x===width-1||y===0||y===height-1?material:"."));
+ const marks=[];
+ gates.forEach((gap,k)=>{
+  const y=height-6-k*3,wet=type==="water"||type==="axorune"&&k%2===0;
+  for(let x=1;x<width-1;x++)if(x!==gap&&x!==gap+1)tiles[y][x]=wet?(k%2===0?"1":"2"):material;
+  if(!wet){
+   const spur=gap<=middle?width-3:2;
+   tiles[y+1][spur]=material;
+   if(k%2===0)tiles[y-1][spur]=material;
+  }
+  marks.push({x:gap+.5,y});
+ });
+ const id=idFor(type),exit={x:middle,y:height-2};
+ const room={id,name,width,height,tiles:tiles.map(row=>row.join("")),spawn:{x:middle,y:height-3},exit,enemies:[],props:[{type:"sign",x:middle+1,y:height-3,text:clue}],stairs:[]};
+ const scene=roomScene(world,room,id,world.id,{x:portal.x,y:portal.y},false);
+ scene.devRoom=false;scene.paidRequired=portal.paidRequired;
+ scene.arcaneTrial={type,color,center,marks};
+ scene.portals[0]={...scene.portals[0],arcaneAltar:type,arcaneExit:true,arcaneRotation:0,label:"Leave "+altarName(type)};
+ return scene;
+}
+
+export function applyArcaneAltarEdit(world,e,check) {
+ if(e.mapId&&e.mapId!=="outside"||world.id!=="outside"||!typeOk(e.id)||typeof e.uid!=="string"||!e.uid||e.uid.length>100)return false;
+ const old=portalFor(world,e.id),id=idFor(e.id);
+ if(e.action==="remove"){
+  if(!old||old.assetId!==e.source)return false;
+ }else if(e.action==="move"||e.action==="place"){
+  if(e.action==="move"?(!old||old.assetId!==e.source):!!old)return false;
+  if(arcaneAltarPlacementCheck(world,e,e.x,e.y,check))return false;
+ }else return false;
+ world.interiors??={};world.returnPoints??={};
+ if(old)world.portals=world.portals.filter(p=>p!==old);
+ if(e.action==="remove"){delete world.interiors[id];delete world.returnPoints[id];}
+ else {
+  const portal={assetId:old?.assetId??id,x:e.x,y:e.y,target:id,arcaneAltar:e.id,arcaneRotation:((e.rotation??0)%4+4)%4,
+   label:"Enter "+altarName(e.id),paidRequired:memberAltars.has(e.id)||!!world.areaAt?.(e.x,e.y)?.memberOnly};
+  world.portals.push(portal);
+  world.interiors[id]=makeArcaneAltarScene(world,e.id,portal);
+  world.returnPoints[id]={x:e.x,y:e.y};
+ }
+ world.assetRevision=(world.assetRevision??0)+1;
+ return true;
+}
+
+export function arcaneFocusNear(scene,player) {
+ const trial=scene?.arcaneTrial,t=scene?.tileSize;
+ if(!trial||!player||!t||Math.hypot(player.x/t-trial.center.x-.5,player.y/t-trial.center.y-.5)>1.18)return null;
+ return {type:trial.type,label:"Craft at "+altarName(trial.type),paidRequired:!!scene.paidRequired};
+}
+export function arcaneLocatorTarget(world,player) {
+ const type=player?.arcaneLocator;
+ if(!typeOk(type))return null;
+ const p=portalFor(world,type);
+ return p?{x:(p.x+.5)*world.tileSize,y:(p.y+.5)*world.tileSize,tileX:p.x,tileY:p.y,mapId:world.id,type,label:altarName(type)}:null;
+}
+export function arcaneLocatorStatus(game) {
+ const p=game.player,type=p?.arcaneLocator;if(!typeOk(type))return "";
+ const dest=arcaneLocatorTarget(game.world,p);
+ if(!dest)return altarName(type)+" · Not placed";
+ if(p.mapId!==dest.mapId)return dest.label+" · Outside at "+dest.tileX+", "+dest.tileY;
+ const t=game.world.tileSize,dx=(dest.x-p.x)/t,dy=(dest.y-p.y)/t,distance=Math.hypot(dx,dy);
+ if(distance<=1.5)return dest.label+" · Here";
+ const direction=["N","NE","E","SE","S","SW","W","NW"][(Math.round(Math.atan2(dx,-dy)*4/Math.PI)+8)%8];
+ return dest.label+" · "+direction+" · "+Math.round(distance)+" tiles";
+}
+export function useArcaneLocator(game,itemId) {
+ if(typeof itemId!=="string"||!itemId.startsWith("rune_locator_"))return false;
+ const type=itemId.slice(13);if(!typeOk(type))return false;
+ const p=game.player;if(!p)return false;
+ p.arcaneLocator=p.arcaneLocator===type?null:type;
+ game.notify(p.arcaneLocator?arcaneLocatorStatus(game):altarName(type)+" locator off.");
+ return true;
+}
+
+export function drawArcaneAltarPortal(add,portal,ground) {
+ const color=themes[portal.arcaneAltar]?.[2];if(!color)return;
+ const x=portal.x+.5,z=portal.y+.5,y=ground(x,z),yaw=(portal.arcaneRotation??0)*Math.PI/2;
+ const piece=(shape,c,dx,dy,w,h,d)=>add(shape,c,x+Math.cos(yaw)*dx,y+dy,z-Math.sin(yaw)*dx,w,h,d,yaw);
+ piece("cylinder",0x4a4757,0,.075,1.12,.15,1.12);
+ piece("cylinder",color,0,.153,.87,.035,.87);
+ for(const side of [-1,1]){
+  piece("box",0x495161,side*.39,.66,.16,1.16,.24);
+  piece("box",color,side*.39,1.17,.18,.17,.27);
+ }
+ piece("box",0x495161,0,1.34,1.01,.21,.28);
+ piece("box",color,0,1.37,.64,.08,.30);
+ piece("ball",color,0,1.66,.32,.34,.32);
+}
+
+export function drawArcaneTrial(add,trial,ground,near) {
+ if(!trial)return;
+ const {center,color,marks}=trial;
+ for(const p of marks){
+  const x=p.x+.5,z=p.y+.5;if(!near(x,z))continue;
+  add("cylinder",color,x,ground(x,z)+.015,z,.45,.025,.45);
+  add("cylinder",0xf4d8a4,x,ground(x,z)+.032,z,.19,.022,.19);
+ }
+ const x=center.x+.5,z=center.y+.5;if(!near(x,z))return;
+ const y=ground(x,z);
+ add("cylinder",0x464554,x,y+.13,z,1.68,.26,1.68);
+ add("cylinder",color,x,y+.27,z,1.5,.065,1.5);
+ add("cylinder",0x333647,x,y+.56,z,.66,.54,.66);
+ add("cylinder",color,x,y+.87,z,1.04,.14,1.04);
+ add("ball",color,x,y+1.25,z,.4,.42,.4);
+}

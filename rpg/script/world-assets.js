@@ -1,3 +1,4 @@
+import {arcaneAltarCatalogue,arcaneAltarAssetAt,arcaneAltarPlacementCheck,applyArcaneAltarEdit} from "./arcane-altars.js";
 import {isArcadeDividerWall,arcadePrizeCounter} from "./arcade-divider-layout.js";
 import {railCatalogue,railAt,applyRailEdit} from "./railway.js";
 import {hallObjects} from "./bowling-hall.js";
@@ -133,6 +134,7 @@ export function objectEditorAsset(o){
 }
 export function assetAt(w,x,y){
  const rail=railAt(w,x,y);if(rail)return rail;
+ const altar=arcaneAltarAssetAt(w,x,y);if(altar)return altar;
  const customRoom=roomAssetAt(w,x,y);if(customRoom)return customRoom;
  if(w.customMineFloor){const special=undergroundAssetAt(w,x,y,false);if(special)return special;const tree=w.originalMineTrees?.get(key(x,y));if(tree)return {kind:"tree",id:tree.type,name:tree.name,source:key(x,y),x,y,w:1,h:1,rotation:resourceRotation(w,x,y),entries:[]};}const mine=surfaceMineAt(w,x,y);if(mine)return mine;
  const decor=landscapeAt(w,x,y);if(decor)return {...landscapeDef(decor.id),x,y,source:decor.key,rotation:decor.rotation,memberOnly:decor.memberOnly};
@@ -165,6 +167,7 @@ export function assetCatalogue(w,root=w){
   {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
   {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",npcName:"Villager",w:1,h:1,entries:[]},...MINE_PROPS.map(([id,name])=>({kind:"object",id,name,w:1,h:1,rotation:0,entries:[]}))]},
   {name:"Enemies",items:entries(w.monsters??root.monsters,"enemy")},
+  ...(w.id==="outside"?[arcaneAltarCatalogue()]:[]),
   roomCatalogue(root,w),
   terrainCatalogue()
  ];
@@ -225,6 +228,7 @@ function cavePlacement(w,a,x,y,origin){
  return "";
 }
 export function placementCheck(w,asset,x,y,origin=null){
+ if(asset?.kind==="arcane-altar")return arcaneAltarPlacementCheck(w,asset,x,y,placementCheck,origin);
  if(asset?.kind==="railway")return w.id==="outside"&&finite(x)&&finite(y)&&w.areaAt?.(x,y)?"":"Railways require a valid outdoor tile";
  if(asset?.kind==="room-stamp")return w.customMineFloor?roomStampPlan(w,asset,x,y).reason??"":"Stamp rooms inside a custom mine";
  if(asset?.kind==="room-entry"){if(w.devRoom)return "Design room interiors in the grid editor";if(asset.source){const old=w.portals.find(p=>p.assetId===asset.source&&p.devRoomEntry);if(old&&old.x===x+(asset.dungeon?0:1)&&old.y===y+(asset.dungeon?0:3))return "";}return placementCheck(w,{...asset,kind:asset.dungeon?"object":"building",x:asset.x??0,y:asset.y??0,w:asset.dungeon?1:3,h:asset.dungeon?1:3,entries:[],rotation:0},x,y,origin);}
@@ -324,6 +328,7 @@ function applyCaveAsset(root,e){
  return applyLocalAsset(f,e);
 }
 export function applyAssetEdit(w,e){
+ if(e?.kind==="arcane-altar")return applyArcaneAltarEdit(w,e,placementCheck);
  if(e?.kind==="railway")return applyRailEdit(w,e);
  if(e?.kind==="room-template"&&e.action==="place")return applyRoomTemplate(w,e);
  if(e?.kind==="room-entry"||e?.kind==="room-link"||e?.kind==="room-stamp"){if(typeof e.uid!=="string"||e.uid.length>100)return false;const scene=e.mapId&&e.mapId!=="outside"?w.interiors[e.mapId]:w;if(!scene)return false;if(e.kind==="room-entry")return applyRoomEntrance(w,scene,e,placementCheck);if(e.kind==="room-link")return linkRoomEntrance(w,scene,e);const room=w.roomTemplates?.get(e.id);return !!room&&!validateRoom(room,w.monsters)&&e.action==="place"&&scene.customMineFloor&&applyRoomStamp(w,scene,e,room);}

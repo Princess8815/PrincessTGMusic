@@ -1,3 +1,4 @@
+import {registerArcaneItems} from "./arcane-crafting.js";
 import {loadMonsters} from "./monster-config.js";
 import {loadLootTables} from "./loot-tables.js";
 import {registerFoodItems,registerFishingGear} from "./food-catalog.js";
@@ -10,7 +11,7 @@ async function pregameCatalogue(){
  const response=await fetch(new URL("../json/items.json",import.meta.url));
  if(!response.ok)throw Error("Catalogue unavailable");
  const items=await response.json(),shop={};
- registerFoodItems(items);registerFishingGear(items,shop);registerTextileItems(items,shop);registerArcheryItems(items,shop);
+ registerFoodItems(items);registerFishingGear(items,shop);registerTextileItems(items,shop);registerArcheryItems(items,shop);registerArcaneItems(items,shop);
  const [monsters,lootTables]=await Promise.all([loadMonsters(),loadLootTables(items)]);
  return {monsters,lootTables,items};
 }

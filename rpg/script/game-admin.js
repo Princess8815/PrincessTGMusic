@@ -1,3 +1,4 @@
+import {isArcanePortableRecipe} from "./arcane-catalog.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {db} from "../../script/firebase.js";
 import {doc,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -87,8 +88,8 @@ function mount(game,openBestiary){
  function changeTab(id){if(busy)return;kind=id;search.value="";render(true);}
  function choices(){
   if(kind==="xp"&&source.value!=="recipe")return Object.entries(resources[source.value]?.merged??{}).sort(itemLabel);
-  if(kind==="skills")return SKILLS.map(s=>[s.id,{name:s.name}]);
-  return Object.entries(items).filter(([id,item])=>!item.temporary&&(kind==="gear"?statKeys(item).length>0&&["Weapon","Armor","Ammo","Tool"].includes(item.category):kind==="xp"?recipes[id]&&!archeryRecipe(id)&&item.status!=="Legacy equipment":item.equipmentSlot||item.heal||item.restoreStamina||item.consumableCollectible||item.deepConsumable||item.furniture||item.category==="Tool")).sort(itemLabel);
+  if(kind==="skills")return SKILLS.filter(s=>s.id!=="arcane_crafting").map(s=>[s.id,{name:s.name}]);
+  return Object.entries(items).filter(([id,item])=>!item.temporary&&(kind==="gear"?statKeys(item).length>0&&["Weapon","Armor","Ammo","Tool"].includes(item.category):kind==="xp"?recipes[id]&&!archeryRecipe(id)&&!isArcanePortableRecipe(id,item)&&item.status!=="Legacy equipment":item.equipmentSlot||item.heal||item.restoreStamina||item.consumableCollectible||item.deepConsumable||item.furniture||item.category==="Tool")).sort(itemLabel);
  }
  function render(reset=false){
   sourceLabel.hidden=kind!=="xp";
@@ -174,7 +175,7 @@ function mount(game,openBestiary){
   try{
    items=game.world.items;
    const [base,recipeData,rawStats,rawSkills,rawRequirements,treeBase,rockBase,treeRaw,rockRaw]=await Promise.all([
-    loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides(),readSkillOverrides(),readItemRequirements().catch(()=>null),loadTreeDefaults(),loadRockDefaults(),readTreeOverrides(),readRockOverrides()
+    loadRecipeDefaults(items),readRecipeOverrides(),readItemStatOverrides(),readSkillOverrides(),readItemRequirements().catch(()=>null),loadTreeDefaults(),loadRockDefaults(),readTreeOverrides(),readRockOverrides()
    ]);
    if(!open||!game.active)return;
    recipeOverrides=recipeData;recipes=mergeRecipes(base,recipeData,items);stats=rawStats;skillOverrides=rawSkills;skillSettings=mergeSkillSettings(rawSkills);

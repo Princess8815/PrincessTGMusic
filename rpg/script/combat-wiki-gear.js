@@ -1,13 +1,15 @@
+import {registerArcaneItems} from "./arcane-crafting.js";
 import {isBow,registerArcheryItems} from "./archery.js";
 import {registerTextileItems} from "./textile-workshops.js";
 import {registerRangePrizes} from "./arcade-range-prizes.js";
 import {loadItemStats} from "./item-stats.js";
+import {isArcaneStaff} from "./combat-style-stats.js";
 
 const ARMOR_SLOTS=["head","chest","legs","boots","gloves","offhand"];
 const ARMOR_PIECE= /_(?:helm(?:et)?|hood|hat|head|chest(?:plate)?|body|vest|shirt|robe|top|legs|leggings|chaps|trousers|pants|boot(?:s)?|gloves|gauntlets|vambraces|shield)$/;
 const NAMES={bat_leather:"Bat Leather"};
 const labelFor=id=>NAMES[id]??id.split("_").map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(" ");
-const styleFor=item=>isBow(item)?"ranged":"melee";
+const styleFor=item=>isBow(item)?"ranged":isArcaneStaff(item)?"magic":"melee";
 
 /** Use catalogue rows, not a parallel set of hardcoded combat bonuses. */
 export function listCalculatorGear(items={}){
@@ -44,6 +46,7 @@ export async function getCalculatorGear(game){
  const base=await response.json(),shop={};
  registerTextileItems(base,shop);
  registerArcheryItems(base,shop);
+ registerArcaneItems(base,shop);
  const items=await loadItemStats(base);
  registerRangePrizes(items);
  return listCalculatorGear(items);

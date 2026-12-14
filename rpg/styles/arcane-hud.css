@@ -1,0 +1,6 @@
+#rpg-arcane-locator{
+ display:block;max-width:100%;box-sizing:border-box;text-align:center;
+ padding:3px 5px;background:#2f2345ee;color:#f0d7ff;
+ font:650 .68rem/1.25 system-ui,sans-serif;overflow-wrap:anywhere;
+}
+#rpg-arcane-locator[hidden]{display:none!important}
