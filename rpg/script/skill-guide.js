@@ -14,7 +14,7 @@ export const SKILL_DESCRIPTIONS={
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
  arcane_crafting:"Fletch a plain staff or craft an altar locator. Mine rune essence and use it at the center of an altar. Spend runes there to attune matching staves.",
  fletching:"Carve unstrung bows, add bow strings, and assemble ten arrows from shafts, feathers and smith-made tips.",
- magic:"Equip a fletched staff and attack to train Magic and Health. For longer reach, choose a spell under Options → Combat mode and XP training and carry its matching runes.",
+ magic:"Equip a fletched staff and attack to train Magic and Health. For longer reach, choose a spell under Menu → Combat Settings → Staff spell and carry its matching runes.",
  ranged:"Equip a bow and arrows. Hold interact to draw, then release. Full draw reaches the bow’s maximum range. Damage earns Ranged and Health XP.",
  fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, weather, season and time.",
  cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
