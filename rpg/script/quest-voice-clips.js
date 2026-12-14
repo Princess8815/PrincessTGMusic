@@ -30,6 +30,7 @@ export const questVoiceClips=new Set([
  "rune-player-princess",
  "rune-tablet-close",
  "rune-tablet-read",
+ "rune-tablet-read-princess",
  "rune-vey-ask-elowen",
  "rune-vey-banked-essence",
  "rune-vey-banked-locator",

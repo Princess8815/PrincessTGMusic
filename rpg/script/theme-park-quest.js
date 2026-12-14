@@ -7,9 +7,9 @@ export const BOARDWALK_CHAPTER="boardwalk_last_lantern";
 const title="The Last Lantern";
 const clues=["brass-ticket","night-ledger","sealed-letter"];
 const reads=[
- ["A ticket for no one","ONE RIDER · AFTER CLOSING. Date: the night Juniper vanished. Ride blank. Lantern stamp. One long, straight-heeled print crosses four claw marks."],
- ["The night ledger","Extra cycle after closing. EMPTY was written over a scraped entry in a different hand. Juniper’s note: “Try the private dock if the lights go out.”"],
- ["The unopened letter","Latch forced. Fresh tool marks and machine oil. The letter shows the lantern wired to the signal post. “If the bell rings twice, look for the other key. Don’t follow the boat.”"]
+ ["A ticket for no one","A cold brass ticket reads ONE RIDER · AFTER CLOSING. The date is the night Juniper disappeared. The ride box is blank. A lantern is stamped where the guest’s name should go. Beside the ticket, four little claw marks cross a single long print. Whoever left it had a perfectly straight heel."],
+ ["The night ledger","The attendant signed the Serpent Wheel empty, but the machinery ran one more cycle. Someone scraped out the last entry. Whoever wrote EMPTY over it pressed so hard that the new letters went through the page. They don’t match the attendant’s hand. A note in Juniper’s hand says, ‘Try the private dock if the lights go out.’"],
+ ["The unopened letter","The letter is addressed ‘To whoever keeps the lights on after me.’ The dock latch hangs open. Its screwheads are bright where a tool stripped away the rust, and there’s a thin stripe of machine oil on the boards. Inside is a sketch of the Founder’s Lantern wired to the old signal post, and a warning: ‘If the bell rings twice, look for the other key. Don’t follow the boat.’"]
 ];
 const progress=[
  "Talk to Iris Tidemark inside the Starlight Boardwalk entrance.",
@@ -21,6 +21,13 @@ const progress=[
 ];
 const gameIds=new Set(["ring-toss","water-race","lanterns"]);
 const rideIds=new Set(["star-coaster","moon-wheel","lily-carousel","willow-log-flume","rapids-rafts","serpent-wheel-slide"]);
+const irisReminders={
+ 1:["park-iris-reminder-midway","No luck yet? Try the midway. Juniper kept her brass ticket close, even on nights the rides ran empty."],
+ 2:["park-iris-reminder-ledger","After closing? That doesn't belong on a ticket. Check the night ledger by the east service path. Juniper wrote down every extra run."],
+ 3:["park-iris-reminder-dock","The private dock? Juniper never let guests out there. If her note pointed you there, she wanted someone to look."],
+ beforeSignal:["park-iris-after","The Lantern is yours to keep. I’ll watch the gates while you check the old signal post. We can’t settle who owns this place until we know who holds the other key."],
+ afterSignal:["park-iris-signal-answered","A second mark? Juniper always told me hers was the only one. I wonder why someone went to the trouble of scraping off the name."]
+};
 const safeIds=(v,set)=>[...new Set(Array.isArray(v)?v.filter(id=>set.has(id)):[])];
 export function parkProgress(g){
  const raw=g.featureState?.themePark??{},stage=Math.max(0,Math.min(5,Number.isInteger(raw.stage)?raw.stage:0));
@@ -44,17 +51,18 @@ export function parkQuestAction(g,id){
    achievementEvent(g,"parkQuest");void g.saves?.save();
    return {complete:true,heading:"Iris Tidemark",voice:"park-iris-complete",body:"Iris gave you the Founder’s Lantern. It can read the old signal post. Iris checks the switch key in her pocket again. “If somebody could run the wheel without this, I don’t think we’re looking for someone who worked here.”"};
   }
-  return {heading:"Iris Tidemark",replay:q.stage===5,voice:q.stage===5?"park-iris-after":"park-iris-stage-"+q.stage,body:q.stage===5?"The Lantern is yours to keep. I’ll watch the gates while you check the old signal post. We can’t settle who owns this place until we know who holds the other key.":progress[q.stage]};
+  const [voice,body]=irisReminders[q.stage===5?(q.signal?"afterSignal":"beforeSignal"):q.stage];
+  return {heading:"Iris Tidemark",replay:q.stage===5,voice,body};
  }
  if(id==="founders-signal"){
-  if(q.stage<5)return {heading:"Old signal post",inspect:true,body:"Dark signal post. A lantern is carved into the empty socket."};
+  if(q.stage<5)return {heading:"Old signal post",inspect:true,voice:"park-signal-dark",body:"The post is dark. Someone carved a little lantern into the housing where a tool would fit."};
   if(!q.signal){write(g,{...q,signal:true});achievementEvent(g,"parkSignal");}
-  return {heading:"The Founder’s Lantern",inspect:true,body:"Two bells. A second ownership mark under Juniper’s stamp, its name scraped away. One blue flash across the water."};
+  return {heading:"The Founder’s Lantern",inspect:true,voice:"park-signal-awake",body:"Your lantern wakes the post. Two bells. Beneath Juniper’s ownership stamp is a second mark with the name scraped away. A blue light blinks across the water and goes out."};
  }
  if(index<0)return null;
- if(q.stage===0||q.stage<index+1)return {heading:"An odd detail",inspect:true,body:q.stage===0?"Ask Iris at the entrance before moving anything.":progress[q.stage]};
+ if(q.stage===0||q.stage<index+1)return {heading:"An odd detail",inspect:true,voice:q.stage===0?"park-clue-before":null,body:q.stage===0?"Ask Iris at the entrance before moving anything.":progress[q.stage]};
  if(q.stage===index+1)write(g,{...q,stage:q.stage+1});
- return {heading:reads[index][0],inspect:true,body:reads[index][1],hint:progress[Math.max(q.stage,index+2)]};
+ return {heading:reads[index][0],inspect:true,voice:["park-clue-ticket","park-clue-ledger","park-clue-letter"][index],body:reads[index][1],hint:progress[Math.max(q.stage,index+2)]};
 }
 export function openParkStory(g,id){
  if(document.querySelector("dialog[open]"))return false;

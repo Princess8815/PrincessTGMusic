@@ -17,8 +17,13 @@ test("Princess defaults new and existing saves; selected voices resolve bundled 
   assert.equal(characterVoice(game),id);
   assert.ok(statSync(new URL(playerVoiceSample(id))).size>1000);
   const tablet=essenceQuestAction({...game,inventory:{count:()=>0}},TABLET);
-  assert.equal(tablet.voice,null);
-  assert.match(tablet.body,/grooves converge/);
+  assert.equal(tablet.voice,"rune-tablet-read");
+  assert.match(tablet.body,/You brush the dirt from the stone/);
+  const reading=conversationTurns(game,tablet)[0];
+  assert.equal(reading.speaker,"You");
+  assert.equal(reading.clip,"rune-tablet-read-"+id);
+  assert.equal(reading.fallback,id);
+  assert.equal(reading.text,tablet.body);
   const vey=essenceQuestAction({...game,featureState:{...game.featureState,essenceQuest:{version:2,stage:1}},inventory:{count:()=>0}},SORCERER);
   const turns=conversationTurns(game,vey);
   assert.deepEqual(turns.map(t=>t.speaker),["Vey","You","Vey"]);
@@ -27,10 +32,9 @@ test("Princess defaults new and existing saves; selected voices resolve bundled 
   assert.match(turns[1].text,/A broken tablet/);
  }
 });
-test("the quest audio catalog matches all 103 bundled tracks",()=>{
+test("the quest audio catalog matches every bundled track",()=>{
  const dir=new URL("../rpg/audio/quests/",import.meta.url);
  const mp3s=readdirSync(dir).filter(f=>f.endsWith(".mp3")).map(f=>f.slice(0,-4)).sort();
- assert.equal(mp3s.length,103);
  assert.deepEqual([...questVoiceClips].sort(),mp3s);
  assert.deepEqual(availableQuestTracks(["park-ending-3a","../private-key","park-ending-3b"]),["park-ending-3a","park-ending-3b"]);
  const q=parkQuestAction({featureState:{},player:{}},"keeper-iris");
@@ -39,7 +43,7 @@ test("the quest audio catalog matches all 103 bundled tracks",()=>{
  assert.deepEqual(opening.map(t=>t.speaker),["Iris","You","Iris"]);
  assert.ok(opening.every(t=>questVoiceClips.has(t.clip)));
  const clue=parkQuestAction({featureState:{themePark:{stage:1}},player:{}},"brass-ticket");
- assert.equal(conversationTurns({},clue)[0].clip,null);
+ assert.equal(conversationTurns({},clue)[0].clip,"park-clue-ticket-princess");
  assert.doesNotMatch(clue.body,/human/i);
  for(const name of mp3s)assert.ok(existsSync(new URL(name+".mp3",dir)));
 });
@@ -99,4 +103,56 @@ test("conversation captions advance by speaker and replay does not advance the s
   next.onclick();assert.equal(line.children[0].textContent,"Vey");assert.equal(finished,0);
   next.onclick();assert.equal(finished,1);
  }finally{for(const [k,v] of Object.entries(prior))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
+});
+
+
+test("quest NPCs offer relevant follow-ups instead of replaying opening scenes",()=>{
+ const g={featureState:{essenceQuest:{version:2,stage:1}},inventory:{count:()=>0}};
+ assert.equal(conversationTurns(g,essenceQuestAction(g,SORCERER)).length,3);
+ for(let n=0;n<2;n++){
+  const [line]=conversationTurns(g,essenceQuestAction(g,SORCERER));
+  assert.match(line.text,/^Did you check the library/);
+  assert.equal(line.speaker,"Sorcerer Vey");
+ }
+ for(const [stage,clue] of [[1,/midway/],[2,/night ledger/],[3,/private dock/]]){
+  const game={player:{},featureState:{themePark:{stage}}};
+  for(let n=0;n<2;n++){
+   const [line,...rest]=conversationTurns(game,parkQuestAction(game,"keeper-iris"));
+   assert.deepEqual(rest,[]);
+   assert.match(line.text,clue);
+   assert.equal(game.featureState.themePark.stage,stage);
+  }
+ }
+ const game={player:{},featureState:{themePark:{stage:5,signal:true}}};
+ assert.match(conversationTurns(game,parkQuestAction(game,"keeper-iris"))[0].text,/^A second mark/);
+});
+
+test("unrecorded clue reads the full caption using only a local voice and can replay",()=>{
+ const args=["Audio","document","speechSynthesis","SpeechSynthesisUtterance"];
+ const before=Object.fromEntries(args.map(k=>[k,globalThis[k]]));
+ const lines=[];
+ class El extends EventTarget {
+  constructor(){super();this.children=[];this.dataset={};this.open=true;}
+  append(...els){this.children.push(...els);}
+  setAttribute(){} remove(){}
+ }
+ class Line {constructor(text){this.text=text;}}
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>new El()});
+ globalThis.speechSynthesis={getVoices:()=>[
+  {name:"Remote",lang:"en-US",localService:false,default:true},
+  {name:"David",lang:"en-US",localService:true}
+ ],speak:line=>lines.push(line),cancel:()=>lines.push("stop")};
+ globalThis.SpeechSynthesisUtterance=Line;
+ try {
+  const d=new El(), q=attachQuestVoice({audio:{effectsVolume:.4}},d);
+  q.play("missing-example-clip",{actor:"masculine",text:"Read the whole clue."});
+  assert.equal(lines[0].text,"Read the whole clue.");
+  assert.equal(lines[0].voice.name,"David");
+  assert.equal(lines[0].volume,.4);
+  d.children[0].children[0].onclick();
+  assert.equal(lines[1],"stop");
+  assert.equal(lines[2].text,lines[0].text);
+  d.dispatchEvent(new Event("close"));
+  assert.equal(lines[3],"stop");
+ }finally{for(const [k,v] of Object.entries(before))if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
