@@ -1,3 +1,4 @@
+import {ESSENCE_QUEST,essenceJournal} from "./essence-quest.js";
 import {BOARDWALK_CHAPTER,parkJournal} from "./theme-park-quest.js";
 import {ratJournal} from "./mayor-quest.js";
 // Quest descriptions reveal only events the player has reached.
@@ -14,7 +15,7 @@ export function fisherJournal(q,hasBrokenRod=false){
  if(completed)notes.push("Old Fin decided he was getting too old to fish and let me keep the rod. I can now fish! I earned 1 Quest Point.");
  return {id:"fishermens_lost_rod",name:"Fishermen's Lost Rod",status,startNpc:"old-fin",start:"Old Fin, on the west bank of the river in Willowfin Village, just north of the bridge.",notes};
 }
-export function questEntries(game){const entries=[fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game),parkJournal(game)];if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});return entries;}
+export function questEntries(game){const entries=[fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game),parkJournal(game),essenceJournal(game)];if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});return entries;}
 // Markers follow live NPC positions and current objectives. Never mark a completed quest.
 export function questLocations(game,scene){
  const out=[],w=game.world??scene,outside=scene===w||scene.id==="outside",entries=questEntries(game),completed=new Set(game.player?.completedQuests??[]);
@@ -37,7 +38,7 @@ export function questLocations(game,scene){
   }else if(q.id===BOARDWALK_CHAPTER){
    if(outside)put(q,portal("starlight-boardwalk"),"Starlight Boardwalk");
    else if(scene.themePark)put(q,object(q.parkTarget),"The Last Lantern");
-  }else put(q,object(q.startNpc),q.start);
+  }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target);put(q,target,target?.name??target?.label??q.start);}}else put(q,object(q.startNpc),q.start);
  }
  return out;
 }

@@ -56,7 +56,7 @@ import {constructionMaterials,constructionSitePose,constructionReadout,construct
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
 import {ARCADE_FACADE,buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
-import {interiorShell,interiorWall,enclosedBuilding,interiorBase,CEILING_HEIGHT,boundaryDoor,linkedRoomTransform,safeCameraPosition,viewClearFraction} from "./interior-shell-3d.js";
+import {interiorShell,interiorWall,enclosedBuilding,interiorBase,roomPalette,CEILING_HEIGHT,boundaryDoor,linkedRoomTransform,safeCameraPosition,viewClearFraction} from "./interior-shell-3d.js";
 import {townHallDetails} from "./town-hall-3d.js";
 import {bridgeTileModel} from "./bridge-3d.js";
 import {reservoirDamTile} from "./moonmere-reservoir.js";
@@ -278,16 +278,19 @@ export class ThreeWorld{
   add("box",roof,x,y+h+rise+.08,z,w*1.12,.16,.18);add("roof",wall,x,y+h+rise*.38,z,w*.93,rise*.76,d*.94);}
   if(w>2&&!["arcade","bank","showroom","academy","industrial","smith","barn","coop","stable","mill","seed"].includes(kind)){const cx=x+w*.30;add("box",0x8f8073,cx,y+h+rise*.72,z-d*.20,.33,1.05,.34);add("box",stone,cx,y+h+rise*.72+.55,z-d*.20,.43,.12,.44);}
   const doorW=openingW,doorH=openingH;
+  // Use the same green leaf and frame as the Bank's room-side door.
+  const bankDoor=(portal?.target==="bank"||(!portal&&style===buildingStyle({id:"bank"})))?roomPalette({id:"bank"},"bank"):null;
+  const doorTrim=bankDoor?.[1]??wood,doorColor=bankDoor?.[3]??(arcade&&portal?0x37546b:0x946741);
   if(portal){
    // Bridge the arcade frame from the facade to the real hinged panel, so
    // the working entrance never looks like a door planted on the porch.
    const jambZ=arcade?(front+z+d/2+.061)/2:front,jambD=arcade?z+d/2+.126-front:.12;
-   for(const sign of [-1,1])add("box",wood,x+sign*(doorW/2+.035),y+doorH/2,jambZ,.07,doorH+.10,jambD);
-   add("box",wood,x,y+doorH+.035,jambZ,doorW+.13,.09,jambD);
+   for(const sign of [-1,1])add("box",doorTrim,x+sign*(doorW/2+.035),y+doorH/2,jambZ,.07,doorH+.10,jambD);
+   add("box",doorTrim,x,y+doorH+.035,jambZ,doorW+.13,.09,jambD);
    const local=[x-doorW/2,z+d/2+.061],q=frame?frame.toWorld(...local):local;
-   this.addHingedDoor(portal,{x:q[0],y,z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:doorH,width:doorW,color:arcade?0x37546b:0x946741,metal:!!portal.metal});
+   this.addHingedDoor(portal,{x:q[0],y,z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:doorH,width:doorW,color:doorColor,metal:!!portal.metal});
   }
-  else{add("box",wood,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);add("box",0x946741,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);}
+  else{add("box",doorTrim,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);add("box",doorColor,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);}
   add("box",stone,x,y+.04,front+.13,doorW+.27,.08,.28);
   const window=(xx,yy,zz,side)=>{add("box",wood,xx,yy,zz,.53,.56,.10,side);add("box",0x91b9c6,xx+Math.sin(side)*.064,yy,zz+Math.cos(side)*.064,.42,.44,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.045,.46,.035,side);add("box",trim,xx+Math.sin(side)*.09,yy,zz+Math.cos(side)*.09,.44,.045,.035,side);add("box",wood,xx+Math.sin(side)*.11,yy-.29,zz+Math.cos(side)*.11,.61,.07,.17,side);};
   if(w>1.6)for(let level=0;level<floors;level++)for(const s of [-1,1]){window(x+s*w*.29,y+1+level*1.12,front,0);window(x+s*w*.29,y+1+level*1.12,back,Math.PI);}

@@ -1,3 +1,4 @@
+import {markAirRunesCrafted} from "./essence-quest.js";
 import {ARCANE_RUNES,ARCANE_SKILL,ESSENCE,altarUpgrades,itemMembershipRestriction} from "./arcane-catalog.js";
 export {registerArcaneItems} from "./arcane-catalog.js";
 function altarRestriction(game,r,level,atCenter) {
@@ -15,6 +16,7 @@ export function craftAltarRunes(game,type,amount,atCenter,recipe=type){
  if(game.inventory.count(ESSENCE)<amount)return {ok:false,reason:"Not enough rune essence."};
  if(!game.inventory.exchange([{id:ESSENCE,quantity:amount}],[{id:r.rune,quantity:amount}]))return {ok:false,reason:"Not enough inventory space."};
  const gain=game.gainXp(ARCANE_SKILL,r.xp*amount);
+ if(type==="air")markAirRunesCrafted(game);
  return {ok:true,message:amount+" "+r.name+" rune"+(amount===1?"":"s")+" crafted"+(gain?" · +"+gain.amount+" XP":"")};
 }
 export function attuneStaff(game,type,id,atCenter){

@@ -28,6 +28,17 @@ const portalFor = (world, type) => world.portals?.find(p => p.arcaneAltar === ty
 const PARK_ID="starlight-boardwalk";
 const parkLawPortal=world=>portalFor(world.interiors?.[PARK_ID]??{},"law");
 
+// Keep a reachable starter altar when the shared editor has not placed one.
+export function installStarterAirAltar(world,x=34,y=22){
+ if(portalFor(world,"air"))return false;
+ const target=idFor("air"),portal={assetId:target,x,y,target,arcaneAltar:"air",arcaneRotation:0,starterAir:true,label:"Enter Air Altar"};
+ world.portals.push(portal);
+ world.interiors[target]=makeArcaneAltarScene(world,"air",portal);
+ world.returnPoints[target]={x,y};
+ world.assetRevision=(world.assetRevision??0)+1;
+ return true;
+}
+
 export function installThemeParkLawAltar(world){
  const park=world.interiors?.[PARK_ID],x=13,y=68;
  if(!park||parkLawPortal(world)||portalFor(world,"law")||park.portals?.some(p=>p.x===x&&p.y===y))return false;
@@ -51,7 +62,7 @@ export function arcaneAltarPlacementCheck(world, asset, x, y, check, origin) {
  if(world.id!=="outside"||!typeOk(asset.id))return "Place a valid altar on outdoor shared ground";
  if(asset.id==="law"&&parkLawPortal(world))return "Law Altar already stands in the Starlight Boardwalk garden.";
  const current=portalFor(world,asset.id);
- if(current&&current.assetId!==asset.source)return altarName(asset.id)+" already exists. Pick it up to move it.";
+ if(current&&!current.starterAir&&current.assetId!==asset.source)return altarName(asset.id)+" already exists. Pick it up to move it.";
  if(current?.x===x&&current.y===y)return "";
  return check(world,{kind:"object",id:"arcane-altar-install",source:asset.source||null,w:1,h:1},x,y,origin);
 }
@@ -84,14 +95,14 @@ export function applyArcaneAltarEdit(world,e,check) {
  if(e.mapId&&e.mapId!=="outside"||world.id!=="outside"||!typeOk(e.id)||typeof e.uid!=="string"||!e.uid||e.uid.length>100)return false;
  const old=portalFor(world,e.id),id=idFor(e.id);
  if(e.action==="remove"){
-  if(!old||old.assetId!==e.source)return false;
+  if(!old||old.starterAir||old.assetId!==e.source)return false;
  }else if(e.action==="move"||e.action==="place"){
-  if(e.action==="move"?(!old||old.assetId!==e.source):!!old)return false;
+  if(e.action==="move"?(!old||old.assetId!==e.source):!!old&&!old.starterAir)return false;
   if(arcaneAltarPlacementCheck(world,e,e.x,e.y,check))return false;
  }else return false;
  world.interiors??={};world.returnPoints??={};
  if(old)world.portals=world.portals.filter(p=>p!==old);
- if(e.action==="remove"){delete world.interiors[id];delete world.returnPoints[id];}
+ if(e.action==="remove"){delete world.interiors[id];delete world.returnPoints[id];if(e.id==="air"&&world.alwaysStarterAir)installStarterAirAltar(world);}
  else {
   const portal={assetId:old?.assetId??id,x:e.x,y:e.y,target:id,arcaneAltar:e.id,arcaneRotation:((e.rotation??0)%4+4)%4,
    label:"Enter "+altarName(e.id),paidRequired:memberAltars.has(e.id)||!!world.areaAt?.(e.x,e.y)?.memberOnly};
