@@ -1,7 +1,7 @@
 import {roomWaterHeight} from "./room-terrain.js";
 import {swimmingUnlocked} from "./player-motion.js";
 import {recoverySearch,recoveryTick,RECOVERY_COOLDOWN} from "./terrain-recovery.js";
-import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall} from "./player-motion.js";
+import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall,AIR_JUMP_TILES} from "./player-motion.js";
 import {groundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {stairGrade} from "./building-access-3d.js";
 import {slopeMotion,uphillAllowed} from "./slope-physics.js";
@@ -35,7 +35,8 @@ export function movePlayer(player,world,keys,dt) {
   const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius,{terrainSlopes:outdoor});
   const waterAt=(x,y)=>[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));
   const poolOverlap=(x,y)=>canSwim&&[-player.radius,player.radius].some(dx=>[-player.radius,player.radius].some(dy=>roomWaterHeight(world,(x+dx)/t,(y+dy)/t)!==null));
-  const allowed=(x,y)=>areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!player.jumpActive||poolOverlap(x,y),fromX:player.x,fromY:player.y,terrainSlopes:outdoor})&&(!inPool||(roomWaterHeight(world,x/t,y/t)??ground(x/t,y/t))-(roomWaterHeight(world,player.x/t,player.y/t)??0)<.35)&&(!(outdoor||world.customMineFloor)||canSwim&&(inPool||roomWaterHeight(world,x/t,y/t)!==null)||uphillAllowed(ground,player.x,player.y,x,y,t)||(stair!==null&&stairAt(x,y)!==null&&ground(x/t,y/t)-ground(player.x/t,player.y/t)<=Math.hypot(x-player.x,y-player.y)/t*(stair+.12))||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
+  const launch=world.airSanctuary&&player.jumpActive?player.airJumpOrigin:null;
+  const allowed=(x,y)=>(!launch||Math.hypot(x-launch.x,y-launch.y)<=AIR_JUMP_TILES*t)&&areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!player.jumpActive||poolOverlap(x,y),fromX:player.x,fromY:player.y,terrainSlopes:outdoor})&&(!inPool||(roomWaterHeight(world,x/t,y/t)??ground(x/t,y/t))-(roomWaterHeight(world,player.x/t,player.y/t)??0)<.35)&&(!(outdoor||world.customMineFloor)||canSwim&&(inPool||roomWaterHeight(world,x/t,y/t)!==null)||uphillAllowed(ground,player.x,player.y,x,y,t)||(stair!==null&&stairAt(x,y)!==null&&ground(x/t,y/t)-ground(player.x/t,player.y/t)<=Math.hypot(x-player.x,y-player.y)/t*(stair+.12))||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
   // Prefer the complete downhill vector, then slide along solid obstacles.
   if((dx||dy)&&allowed(player.x+dx,player.y+dy)){player.x+=dx;player.y+=dy;}else{if(dx&&allowed(player.x+dx,player.y))player.x+=dx;if(dy&&allowed(player.x,player.y+dy))player.y+=dy;}
   if(outdoor&&motion.sliding&&player.x===oldX&&player.y===oldY&&length){const gradient=slopeAt(ground,oldX/t,oldY/t),rise=inputX*gradient.dx+inputY*gradient.dz;if(rise<=.05){const sx=inputX*travel*.55,sy=inputY*travel*.55;if((sx||sy)&&allowed(oldX+sx,oldY+sy)){player.x=oldX+sx;player.y=oldY+sy;}}}

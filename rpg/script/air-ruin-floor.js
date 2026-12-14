@@ -1,5 +1,5 @@
 export const AIR_GAPS=Object.freeze([
- {start:18,end:19,x:7}, {start:14,end:15,x:7}, {start:9,end:11,x:8}
+ {start:9.03,end:14.10,x:12.73}
 ].map(Object.freeze));
 const FLOOR_WIDTH=19;
 const SUB=4;
@@ -8,8 +8,8 @@ const sharp=(x,n)=>((Math.imul(x+17,2654435761)^Math.imul(n+29,1597334677))>>>0)
 // The slabs jammed between the cliff walls are safe to land on. Rubble below
 // them is not. Keep the hit region tied to the visible top of each raised slab.
 export const AIR_FALLEN_SLABS=Object.freeze([
- {x:8.50,z:9.94,w:.94,d:.67,yaw:0},
- {x:10.42,z:10.26,w:.80,d:.72,yaw:0},
+ {x:13.42,z:12.62,w:1.12,d:.93},
+ {x:12.86,z:10.48,w:1.10,d:.90},
 ].map(Object.freeze));
 function slabFragments(p){
  const wing=p.w*.15;
@@ -30,24 +30,20 @@ export function airFracture(gap,x,side){
  const bite=sharp(c,gap.start*3+side);
  return Math.abs(xx-gap.x-.5)<.52?.035+.021*bite:.075+.52*bite*bite+.07*Math.sin(c*2.19)**2;
 }
-// Each section broke differently: a crescent on the first deck, an oblique
-// tear on the second, and a much wider bowl under the ruined upper terrace.
+// One crooked rift, always too wide to clear in a single jump. Only the
+// two pieces of old paving lodged inside it offer intermediate footing.
 export function airGapBounds(gap,x){
  const c=Math.floor(x*SUB),xx=(c+.5)/SUB;
- const lock=Math.max(0,Math.min(1,(Math.abs(xx-gap.x-.5)-.53)/1.24));
- const shape=gap.start===18
-  ? [.71*Math.sin(xx*.63)+.26*Math.sin(xx*1.27),.32*Math.cos(xx*.55)]
-  : gap.start===14
-    ? [.075*(xx-9)+.61*Math.cos(xx*.72),.35*Math.sin(xx*.67+.7)]
-    : [.90*Math.sin(xx*.46)+.25*Math.cos(xx*1.04),.73*Math.cos(xx*.61+.65)];
- const [bend,spread]=shape.map(n=>n*lock);
+ const relief=Math.max(0,Math.min(1,(Math.abs(xx-gap.x-.5)-.68)/1.65));
+ const bend=(.79*Math.sin(xx*.51)+.25*Math.cos(xx*1.17))*relief;
+ const spread=(.64*Math.cos(xx*.69+.81)+.16*Math.sin(xx*1.2))*relief;
  return {north:gap.start+bend-spread*.5-airFracture(gap,x,-1),south:gap.end+bend+spread*.5+airFracture(gap,x,1)};
 }
 export const airRuinBand=z=>AIR_GAPS.some(g=>z>=g.start-3&&z<g.end+3);
-export const airGapAt=(x,z)=>x>=1&&x<FLOOR_WIDTH-1&&!airFallenSlabAt(x,z)&&AIR_GAPS.some(g=>{
+export const airRiftAt=(x,z)=>x>=1&&x<FLOOR_WIDTH-1&&AIR_GAPS.some(g=>{
  const {north,south}=airGapBounds(g,x);return z>=north&&z<south;
 });
-
+export const airGapAt=(x,z)=>airRiftAt(x,z)&&!airFallenSlabAt(x,z);
 const stone=[0x8e9da0,0xa7b1b0,0xb7bdb4,0x788d95];
 const weathered=[0x647883,0x83979c,0x586e7a,0x9caead];
 const dark=[0x435d70,0x4a6778,0x4e6977,0x576f78];
@@ -83,7 +79,7 @@ export function drawAirRuinFloor(add,ground,near){
      if(stain>.25&&((x*SUB+i+g.start)%3===0||stain>.78)){
       add("rock",weathered[(x+i+2)%4],u,y-.15-drop*.30,edge+side*.17,.25+stain*.48,drop,.28+stain*.37,stain*3,side*(stain-.4)*.47);
      }
-     if(stain>.80)add("box",dark[x%4],u,y-.46,edge+side*.20,.49,.17,.32,stain*.54,side*.36);
+     if(stain>.80)add("box",dark[x%4],u,y-.98,edge+side*.23,.49,.17,.32,stain*.54,side*.36);
      if((x+i)%3===0){
       add("box",0x6a807c,u,y+.008,edge+side*.19,.025,.016,.35,.48+stain*.6);
       add("rock",stone[(x+1)%4],u+side*.07,y+.016,edge+side*.17,.17,.12,.21,stain*3);
@@ -100,7 +96,7 @@ export function drawAirRuinFloor(add,ground,near){
    }
    if(x%4===1){
     const d=sharp(x,g.start+9);
-    add("box",weathered[x%4],u,y-1.57,center+.18,1.05,.20,.72,d*2,d*.87-.51,.22);
+    add("box",weathered[x%4],u,y-2.03,center+.18,1.05,.20,.72,d*2,d*.87-.51,.22);
     add("rock",dark[x%4],u-.32,y-2.00,center-.16,.83,.71,.67,.26);
    }
   }

@@ -1,4 +1,4 @@
-import {airGapAt} from "./air-sanctuary.js";
+import {airRiftAt} from "./air-ruin-floor.js";
 import {isMapSign} from "./map-signs.js";
 import {arcaneLocatorStatus,arcaneLocatorWaypoint} from "./arcane-altars.js";
 import {essenceSupported} from "./essence-mine.js";
@@ -99,7 +99,7 @@ export class MapHUD{
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
   for(let y=iy-radius;y<=iy+radius;y++)for(let x=ix-radius;x<=ix+radius;x++){
-   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.airSanctuary&&airGapAt(x+.5,y+.5)?"#3e6879":w.essenceMine?(essenceSupported(x+.5,y+.5)?"#63869a":"#1c2030"):null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
+   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.airSanctuary&&airRiftAt(x+.5,y+.5)?"#3e6879":w.essenceMine?(essenceSupported(x+.5,y+.5)?"#63869a":"#1c2030"):null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
   }
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}
   for(const portal of w.portals??[]){if(portal.target==="slime-dungeon"&&!p.slimeBurrowDiscovered&&!p.devEditing)continue;const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=entranceKind(portal)?"#e3aa68":/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
@@ -138,7 +138,7 @@ export class MapHUD{
   this.title.textContent=overview?"World map":w===g.world?(w.regions.find(r=>r.startY===b.y&&(r.startX??0)===b.x)?.name??w.name):w.name;
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, boundaries and player position");
   for(let y=0;y<b.height;y++)for(let x=0;x<b.width;x++){
-   const tile=onFishingDock(w,b.x+x+.5,b.y+y+.5)?"B":w.visualTile?.(b.x+x,b.y+y)??w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=(w.airSanctuary&&airGapAt(b.x+x+.5,b.y+y+.5)?"#3e6879":null)??sharedMapColor(w,b.x+x,b.y+y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
+   const tile=onFishingDock(w,b.x+x+.5,b.y+y+.5)?"B":w.visualTile?.(b.x+x,b.y+y)??w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=(w.airSanctuary&&airRiftAt(b.x+x+.5,b.y+y+.5)?"#3e6879":null)??sharedMapColor(w,b.x+x,b.y+y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
    if(!overview){ctx.strokeStyle="#273c3430";ctx.lineWidth=.5;ctx.strokeRect(x*size+.25,y*size+.25,size-.5,size-.5);}
   }
   const label=(name,x,y)=>{
