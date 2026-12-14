@@ -19,7 +19,11 @@ export const TRIAL_COLOR_TARGET=Object.freeze([145,208,70]);
 export const TRIAL_COLOR_TOLERANCE=24;
 export function trialColorMatches(value){return Math.hypot(...value.map((v,i)=>v-TRIAL_COLOR_TARGET[i]))<=TRIAL_COLOR_TOLERANCE;}
 export const TRIAL_LEVER_GATES=Object.freeze({ab:[11,10],bc:[17,7],cd:[11,4],da:[5,7]});
-export const TRIAL_LEVER_SWITCHES=Object.freeze({a:[11,10],b:[18,10],c:[18,4],d:[4,4]});
+export const TRIAL_LEVER_SWITCHES=Object.freeze({a:[10,9],b:[18,10],c:[18,4],d:[4,4]});
+// A linked second Sun handle makes both sides of its shutter reachable.
+export const TRIAL_LEVER_HANDLES=Object.freeze([...Object.entries(TRIAL_LEVER_SWITCHES).map(([id,[x,z]])=>({id,key:id,x,z})),{id:"a",key:"a-east",x:12,z:9}].map(Object.freeze));
+export const TRIAL_LEVER_NAMES=Object.freeze({a:"Sun",b:"Moon",c:"Star",d:"Dawn"});
+export const TRIAL_LEVER_COLORS=Object.freeze({a:0xf1bf75,b:0x95d8f0,c:0xcfb0fa,d:0xace4b7});
 export const trialLeverOn=(scene,id)=>Boolean(scene.trialLeverState?.[id]);
 export function trialGateOpen(scene,id){
  if(scene.trialSealOpen)return Object.hasOwn(TRIAL_LEVER_GATES,id);
@@ -36,6 +40,18 @@ export function toggleTrialLever(scene,id){
  return state[id]=!state[id];
 }
 export const resetTrialLevers=scene=>{delete scene.trialLeverState;};
+export function trialLeverReach(scene,player,o){
+ const t=scene.tileSize,dx=o.x+.5-player.x/t,dz=o.y+.5-player.y/t,dist=Math.hypot(dx,dz);
+ const axis=SLIDE_DIRS[["up","right","down","left"].indexOf(player.facing)];
+ if(dist>1.28||axis&&dist>.30&&(dx*axis[0]+dz*axis[1])/dist<.20)return Infinity;
+ // Do not let the near-side player operate the far handle through a shutter.
+ const px=player.x/t,pz=player.y/t;
+ for(let i=1;i<9;i++){
+  const x=Math.floor(px+dx*i/9),z=Math.floor(pz+dz*i/9);
+  if((scene.visualTile?.(x,z)??scene.tiles[z]?.[x])==="#")return Infinity;
+ }
+ return dist*t;
+}
 export const allTrialLeversOn=scene=>Object.keys(TRIAL_LEVER_SWITCHES).every(id=>trialLeverOn(scene,id));
 
 // Tiles are native room coordinates. The platform is flush with the arena.

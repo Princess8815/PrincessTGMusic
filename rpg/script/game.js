@@ -42,7 +42,7 @@ import {isDeepFloor,interactDeepPortal,interactDeepObject,tickDeepMine,tickDeepB
 import {ESSENCE_MINE,clearEssenceRun,abandonEssenceMine,leaveEssenceMine,updateEssenceMine,checkEssenceLanding,essenceTimeLabel,essenceTarget,interactEssenceMine,strikePermanentRuneOre} from "./essence-mine.js";
 import {libraryShelfNear,openLibraryBook} from "./willowfin-library-books.js";
 import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject,syncRuneFocus,resetEssenceQuestAfterDefeat} from "./essence-quest.js";
-import {enterEssenceTrials,leaveEssenceTrials,exitDefeatedEssence,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,tickEssenceTrialPuzzles} from "./essence-trials.js";
+import {enterEssenceTrials,leaveEssenceTrials,exitDefeatedEssence,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,tickEssenceTrialPuzzles,completeTrialAsAdmin} from "./essence-trials.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
@@ -363,6 +363,7 @@ export class VillageGame {
   recoverTerrain(auto=false){if(this.developer?.active)return false;if(!this.active||this.paused()||this.scene!==this.world||this.combat.hostile()||this.player.mount||this.player.jumpActive){if(!auto)this.notify("Recovery is unavailable while fighting, jumping, riding or indoors.");return false;}const result=recoverTerrainPlayer(this.player,this.scene,performance.now());if(result.status==="recovered"){this.clearKeys();this.workQueue.cancel("");this.expedition.update(this);this.notify("You were trapped in the terrain and have been returned to safe ground.");return true;}if(!auto)this.notify(result.status==="walkable"?"A safe walking route was found. Following it on foot.":result.status==="unavailable"?"Recovery is cooling down.":"No safe local recovery point was found.");return false;}
   showDamageFeedback(now,damage){const overlay=document.getElementById("rpg-damage-feedback");if(damage>0){this.damageFeedbackAt=now;this.damageFeedbackAmount=damage;overlay.querySelector("span").textContent="-"+damage+" HP";}const elapsed=now-(this.damageFeedbackAt??-10000);if(elapsed>=900){if(!overlay.hidden)overlay.hidden=true;return;}overlay.hidden=false;overlay.style.opacity=String(Math.max(0,1-elapsed/900));overlay.style.setProperty("--damage-rise",Math.min(38,elapsed*.04)+"px");}
   jump(){if(this.hallBowling?.holding)return false;if(this.developer?.active){this.developer.tapA(performance.now());return false;}if(!this.active||this.paused()||!this.player)return false;const p=this.player,s=this.scene;if(p.testFlight||p.mount||p.jumpActive||p.sliding||p.climb||p.swimY!=null||airFallDepth(s,p)>.10)return false;if(s.airSanctuary&&!airCanLand(s,p.x/s.tileSize,p.y/s.tileSize,(p.radius??11)/s.tileSize*.81))return false;if(!s.dungeon&&!s.airSanctuary&&p.stats.stamina<JUMP_COST){this.notify("Not enough stamina to jump.");return false;}this.workQueue.cancel("Production stopped: you jumped.");const jumped=requestJump(p,s,walkHeight(s,p.x/s.tileSize,p.y/s.tileSize));if(jumped)p.airFall=null;return jumped;}
+  completeTrialPuzzle(){return completeTrialAsAdmin(this);}
   keyDown(event) {
     if(this.player?.bossCinematic||this.player?.deepGateSequence){event.preventDefault();return;}
     if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
@@ -382,6 +383,7 @@ export class VillageGame {
     if(panels[action]&&!document.querySelector("dialog[open]:not(#"+panels[action][0]+")")){event.preventDefault();if(!event.repeat)panels[action][1]();return;}
     if(this.inventoryDialog.open&&action==="tool"){event.preventDefault();if(!event.repeat)this.tools.cycle();return;}
     if(this.paused())return;
+    if(key==="y"&&!event.repeat&&this.completeTrialPuzzle()){event.preventDefault();return;}
     if(key==="v"&&!action){event.preventDefault();if(!event.repeat)this.renderer.cycleMode();return;}
     if(this.renderer.firstPersonActive&&(action==="interact"||action==="use"))this.player.facing=cameraFacing(this.renderer.yaw);
     const move={up:"w",down:"s",left:"a",right:"d"}[action];

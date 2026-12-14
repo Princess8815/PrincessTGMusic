@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {installEssenceTrials,enterEssenceTrials,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,tickEssenceTrialPuzzles,travelEssenceTrial,leaveEssenceTrials,exitDefeatedEssence} from "../rpg/script/essence-trials.js";
-import {SLIDE_DIRS,slideCells,slideCell,SLIDE_GOAL,TRIAL_VALVES,TRIAL_DRAIN} from "../rpg/script/essence-trial-puzzles.js";
+import {installEssenceTrials,enterEssenceTrials,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,tickEssenceTrialPuzzles,canCompleteTrialAsAdmin,completeTrialAsAdmin,travelEssenceTrial,leaveEssenceTrials,exitDefeatedEssence} from "../rpg/script/essence-trials.js";
+import {SLIDE_DIRS,slideCells,slideCell,SLIDE_GOAL,TRIAL_VALVES,TRIAL_DRAIN,TRIAL_COLOR_TARGET,TRIAL_LEVER_GATES,allTrialLeversOn,trialGateOpen} from "../rpg/script/essence-trial-puzzles.js";
 import {createEnemies,attackPathClear} from "../rpg/script/combat.js";
 import {createPlayer, movePlayer} from "../rpg/script/player.js";
 import {canOccupy} from "../rpg/script/world.js";
@@ -51,7 +51,7 @@ function portal(game,predicate,done){
 }
 function useLever(game,id,point,facing){
  walkTo(game,point);game.player.facing=facing;
- assert.equal(essenceTrialTarget(game)?.key,"lever-"+id);
+ assert.equal(essenceTrialTarget(game)?.circuit,id);
  assert.ok(interactEssenceTrial(game));
 }
 test("the hub gates the mine behind all three seals and lets a failed transfer retry",()=>{
@@ -71,12 +71,12 @@ test("the hub gates the mine behind all three seals and lets a failed transfer r
  }
  portal(g,p=>p.essenceTrialGate,finish);assert.equal(requests,0);
  portal(g,p=>p.essenceTrialWing===2);assert.equal(g.scene,scenes[2]);g.scene.enemies[0].hp=0;
- useLever(g,"a",{x:10,y:10},"right");
+ useLever(g,"a",{x:10,y:10},"up");
  useLever(g,"b",{x:18,y:11},"up");
- useLever(g,"a",{x:12,y:10},"left");
+ useLever(g,"a",{x:12,y:10},"up");
  useLever(g,"c",{x:18,y:5},"up");
  useLever(g,"d",{x:4,y:5},"up");
- useLever(g,"a",{x:10,y:10},"right");
+ useLever(g,"a",{x:10,y:10},"up");
  assert.equal(g.essenceTrialRun.states[2].solved,true);
  assert.equal(g.scene.trialSealOpen,true);assert.equal(hub.trialOpenSeals,7);
  assert.ok(canOccupy(g.scene,17.5*48,7.5*48,g.player.radius),"completion opens the locked corridor");
@@ -195,4 +195,65 @@ test("all three world valves mix with room time and the physical drain clears th
  }
  assert.equal(room.trialSealOpen,true);assert.equal(hub.trialOpenSeals,2);
  assert.match(essenceTrialObjective(g),/Seal open/);
+});
+
+
+test("the Archive's two Sun handles are usable from their own sides only",()=>{
+ const {game:g}=fixture();portal(g,p=>p.essenceTrialWing===2);g.scene.enemies[0].hp=0;
+ walkTo(g,{x:10,y:10});g.player.facing="up";
+ assert.equal(essenceTrialTarget(g)?.key,"lever-a");assert.ok(interactEssenceTrial(g));
+ walkTo(g,{x:12,y:10});g.player.facing="up";
+ assert.equal(essenceTrialTarget(g)?.key,"lever-a-east");assert.ok(interactEssenceTrial(g));
+ assert.equal(trialGateOpen(g.scene,"ab"),false);
+ assert.equal(g.scene.trialLeverState.a,false);
+ // The side-wall footprint and the two handles must not obstruct the crossing.
+ assert.equal(canOccupy(g.scene,11.5*48,10.5*48,g.player.radius),false);
+});
+
+test("the Archive stays solvable from every reachable lever arrangement and position",()=>{
+ const {game:g}=fixture();portal(g,p=>p.essenceTrialWing===2);const room=g.scene,p=g.player;
+ room.enemies[0].hp=0;
+ const dirs=[[0,-1,"up"],[1,0,"right"],[0,1,"down"],[-1,0,"left"]];
+ const q=[{x:12,z:19,bits:0}],reverse=[[]],keys=new Map([["12,19,0",0]]),finished=[];
+ for(let i=0;i<q.length;i++){
+  const {x,z,bits}=q[i];if(bits===15){finished.push(i);continue;}
+  const set=mask=>{room.trialLeverState=Object.fromEntries(["a","b","c","d"].map((id,j)=>[id,!!(mask&(1<<j))]));};
+  const push=(x,z,bits)=>{const k=[x,z,bits].join(",");if(!keys.has(k)){keys.set(k,q.length);q.push({x,z,bits});reverse.push([]);}reverse[keys.get(k)].push(i);};
+  set(bits);p.x=(x+.5)*48;p.y=(z+.5)*48;
+  for(const [dx,dz,face] of dirs){
+   const a=x+dx,b=z+dz;
+   if(canOccupy(room,(a+.5)*48,(b+.5)*48,p.radius))push(a,b,bits);
+   p.facing=face;const id=essenceTrialTarget(g)?.circuit;
+   if(id){const next=bits^(1<<"abcd".indexOf(id));
+    const open=Object.entries(TRIAL_LEVER_GATES).filter(([key,[a,b]])=>x===a&&z===b&&trialGateOpen(room,key));
+    set(next);if(next===15||open.every(([key])=>trialGateOpen(room,key)))push(x,z,next);set(bits);
+   }
+  }
+ }
+ assert.ok(q.length>1000&&finished.length>0);
+ const reachable=new Set(finished),queue=[...finished];
+ for(const n of queue)for(const back of reverse[n])if(!reachable.has(back)){reachable.add(back);queue.push(back);}
+ assert.equal(reachable.size,q.length,"a reachable switch sequence must not trap the player");
+});
+
+test("only the verified signed-in administrator can complete a room puzzle, after its guardian",()=>{
+ const {game:g}=fixture(),hub=g.scene;
+ g.active=true;g.adminTest={allowed:true};g.saves={uid:"owner",auth:{currentUser:{uid:"owner"}}};
+ for(let i=0;i<3;i++){
+  portal(g,p=>p.essenceTrialWing===i);
+  assert.equal(completeTrialAsAdmin(g),false,"do not skip the fight");
+  g.scene.enemies[0].hp=0;
+  g.adminTest.allowed=false;assert.equal(completeTrialAsAdmin(g),false);
+  g.adminTest.allowed=true;g.saves.auth.currentUser.uid="other";assert.equal(completeTrialAsAdmin(g),false);
+  g.saves.auth.currentUser.uid="owner";g.paused=()=>true;assert.equal(completeTrialAsAdmin(g),false);
+  g.paused=()=>false;assert.ok(canCompleteTrialAsAdmin(g));assert.ok(completeTrialAsAdmin(g));
+  assert.equal(g.scene.trialSealOpen,true);
+  assert.equal(hub.trialOpenSeals,(1<<(i+1))-1);
+  assert.equal(completeTrialAsAdmin(g),false,"cannot repeat rewards");
+  if(i===0)assert.deepEqual(slideCells(g.scene),SLIDE_GOAL);
+  if(i===1)assert.deepEqual(g.scene.trialColorMix,TRIAL_COLOR_TARGET);
+  if(i===2)assert.ok(allTrialLeversOn(g.scene));
+  portal(g,p=>p.essenceTrialReturn);
+ }
+ assert.equal(completeTrialAsAdmin(g),false);
 });
