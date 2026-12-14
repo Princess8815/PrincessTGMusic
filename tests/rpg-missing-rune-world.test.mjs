@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {loadWorld,canOccupy,regionAt} from "../rpg/script/world.js";
 import {ExpeditionWindow} from "../rpg/script/expedition.js";
+import {walkHeight} from "../rpg/script/landscape-3d.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {moveThroughPortal,planDoorPassage,portalNear,walkedTravelDoor} from "../rpg/script/house.js";
 import {boundaryDoor,enclosedBuilding} from "../rpg/script/interior-shell-3d.js";
-import {LIBRARY,LIBRARY_ENTRY,LIBRARIAN,RUNE_RELICS,RUNE_RUINS_NAME,drawRuneRuin} from "../rpg/script/missing-rune-world.js";
+import {LIBRARY,LIBRARY_ENTRY,LIBRARIAN,RUNE_RELICS,RUNE_RUINS_NAME,RUNE_RUINS_BOUNDS,drawRuneRuin} from "../rpg/script/missing-rune-world.js";
 
 test("the ruined quest sites and library can be reached on foot and library returns safely",async()=>{
  const fetch=globalThis.fetch,warn=console.warn;
@@ -16,32 +17,42 @@ test("the ruined quest sites and library can be reached on foot and library retu
   assert.ok(w.recipes.quest_focus_spindle);assert.ok(!w.recipes.quest_vey_enchanted_staff);
   const player={mapId:"outside",x:32.5*t,y:33.5*t,radius:11,paidMembership:false};
   prepareWorldAssets(w);new ExpeditionWindow(w).attach(player,{deferLadders:true});
-  const reachable=(s,start,minX,maxX,minZ,maxZ)=>{
-   const queue=[start],seen=new Set();
+  const reachable=(s,start,minX,maxX,minZ,maxZ,checkGrade=false)=>{
+   const queue=[start],seen=new Map([[start.join(","),0]]);
    for(const [x,z] of queue)for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
     const a=x+dx,b=z+dz,key=a+","+b;
     if(a<minX||a>maxX||b<minZ||b>maxZ||seen.has(key)||!canOccupy(s,(a+.5)*t,(b+.5)*t,11))continue;
-    seen.add(key);queue.push([a,b]);
+    if(checkGrade&&Math.abs(walkHeight(s,a+.5,b+.5)-walkHeight(s,x+.5,z+.5))>.31)continue;
+    seen.set(key,1+seen.get(x+","+z));queue.push([a,b]);
    }
    return seen;
   };
-  const outside=reachable(w,[32,33],20,42,17,35);
+  const outside=reachable(w,[32,33],0,49,-32,36,true);
+  const veyRoute=reachable(w,[31,23],0,48,-31,25,true);
+  const b=RUNE_RUINS_BOUNDS;
+  for(const house of w.buildings){
+   const gapX=Math.max(0,b.startX-house.x-(house.width??1),house.x-b.endX);
+   const gapY=Math.max(0,b.startY-house.y-(house.height??1),house.y-b.endY);
+   assert.ok(Math.hypot(gapX,gapY)>=22,"ruins must be far from every building: "+(house.id??house.type));
+  }
   for(const relic of RUNE_RELICS){
    const o=w.objects.find(x=>x.id===relic.id);
    assert.deepEqual([o.x,o.y],[relic.x,relic.y]);
    assert.match(w.visualTile(o.x,o.y),/^[GL]$/);
    assert.equal(regionAt(w,(o.y+.5)*t,(o.x+.5)*t),RUNE_RUINS_NAME);
-   assert.ok(o.y<w.regions.find(region=>region.id==="village").startY);
+   assert.ok(o.y<=-22,"the ruins must sit beyond the northwestern ridge, not on the city edge");
+   const approaches=[[0,1],[0,-1],[1,0],[-1,0]].map(([dx,dz])=>veyRoute.get((o.x+dx)+","+(o.y+dz))).filter(Number.isFinite);
+   assert.ok(approaches.length&&Math.min(...approaches)>=55,"walk to the relic from Vey should lead well out of town");
 
    assert.ok([[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dz])=>outside.has((o.x+dx)+","+(o.y+dz))),o.id);
   }
-  const court=reachable(w,[25,20],21,27,17,21);
-  assert.ok(court.has("23,19")&&court.has("26,19"),"both chambers open into the same walkable courtyard");
+  const court=reachable(w,[7,-22],3,9,-25,-21);
+  assert.ok(court.has("5,-23")&&court.has("8,-23"),"both chambers open into the same walkable courtyard");
   for(const wall of w.runeRuinWalls)assert.equal(canOccupy(w,wall.x*t,wall.y*t,11),false,"visible masonry must block walking");
   const stone=[];
   drawRuneRuin((...part)=>stone.push(part),RUNE_RELICS[0],()=>0);
   assert.ok(stone.filter(p=>p[0]==="box"&&p[3]>.75).length>=10,"multiple standing masonry courses should render");
-  assert.ok(stone.some(p=>p[2]<23)&&stone.some(p=>p[2]>27),"a single ruin model spans both wings");
+  assert.ok(stone.some(p=>p[2]<5)&&stone.some(p=>p[2]>9),"a single ruin model spans both wings");
   assert.ok(outside.has(LIBRARY_ENTRY.x+","+LIBRARY_ENTRY.y));
   const p=w.portals.find(o=>o.target===LIBRARY);
   Object.assign(player,{x:(p.x+.5)*t,y:(p.y+.55)*t,facing:"up"});
