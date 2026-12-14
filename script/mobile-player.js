@@ -1,3 +1,4 @@
+import {musicPreroll} from "./music-preroll.js";
 import {tierLabel} from "./membership-presentation.mjs";
 import {offlineLease,validOfflineLease} from "./offline-membership.mjs";
 import {acceptQueue,wrapIndex,cleanLibrary,categories,isAppMusicRoute} from "./mobile-core.mjs?v=app-view-1";
@@ -5,6 +6,7 @@ const root=document.getElementById("ptg-mobile-player"),frame=document.getElemen
 root.innerHTML="<div id=\"player-bar\"><button id=\"player-toggle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"player-panel\" aria-label=\"Expand music player\"><span class=\"music-symbol\" aria-hidden=\"true\">♫</span><strong id=\"track\">Music · ready</strong><span id=\"player-chevron\" aria-hidden=\"true\">▲</span></button><button id=\"mini-play\" type=\"button\" aria-label=\"Play\" disabled>▶</button><button id=\"mini-next\" type=\"button\" aria-label=\"Next track\" disabled>⏭</button></div><div id=\"player-panel\" hidden><div class=\"panel-heading\"><strong>Music player</strong><button id=\"player-close\" type=\"button\" aria-label=\"Collapse music player\">Close ▾</button></div><audio controls controlslist=\"nodownload noremoteplayback\" id=\"audio\"></audio><div class=\"controls\"><button id=\"prev\">Previous</button><button id=\"next\">Next</button><button id=\"stop\">Stop</button><button id=\"shuffle\" aria-pressed=\"false\">Shuffle</button></div><p><label><input type=\"checkbox\" id=\"protect-music\" checked> Give music priority over game and tool sounds</label></p><details><summary>Offline music · Flowey and up</summary><p id=\"offline-membership-note\" role=\"status\">Checking membership…</p><div class=\"controls\"><button id=\"offline-upgrade\" type=\"button\" hidden>See Flowey membership</button><button id=\"offline-playlists\">My Playlists</button><button id=\"save\">Download current queue</button><button id=\"download-view\">Download status</button><button id=\"clear\">Remove offline music</button><select id=\"library\" aria-label=\"Offline playlists\"><option value=\"\">Offline playlists</option></select></div><p>Downloads stay on this device and are available to the signed-in account.</p></details><details><summary>Notifications</summary><fieldset id=\"pushPrefs\"><legend>Notification preferences</legend></fieldset><div class=\"controls\"><button id=\"pushSave\">Save preferences</button><button id=\"pushDisable\">Disable notifications</button></div></details></div><div id=\"download-progress\" hidden><button id=\"download-summary\" type=\"button\" aria-controls=\"download-details\" aria-expanded=\"false\"><span id=\"download-label\">Downloads</span><span id=\"download-percent\">0%</span></button><progress id=\"download-meter\" value=\"0\" max=\"1\" aria-label=\"Songs downloaded\"></progress><div id=\"download-details\" hidden><p id=\"download-current\"></p><p id=\"download-stats\"></p><p id=\"download-storage\"></p><details id=\"download-errors\" hidden><summary>Failed songs</summary><ul id=\"download-failed\"></ul></details><div class=\"controls\"><button id=\"download-cancel\">Pause</button><button id=\"download-resume\">Resume / retry</button><button id=\"download-dismiss\">Hide</button></div></div><small id=\"download-result\" role=\"status\" aria-live=\"polite\"></small></div><small id=\"status\" role=\"status\" aria-live=\"polite\"></small>";
 const $=id=>document.getElementById(id),audio=$("audio"),status=t=>$("status").textContent=t;
 let queue=[],index=0,shuffling=false,shuffleRemaining=[],owner="guest",accountReady=false,library={},generation=0,downloadGeneration=0,objectURL=null,installPrompt=null,currentName="Music queue",keyPromise,auth,app,functions,messaging,unsubscribeMessage,pushGeneration=0;
+const preroll=musicPreroll(audio,{message:status,enabled:()=>accountReady});
 const CACHE="ptg-offline-music-v2",LIBRARY="ptg-offline-library",TOKEN="ptg-push-device-v1";
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch{return fallback}}
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
@@ -105,21 +107,22 @@ function nextTrack(){
   if(shuffling&&queue.length>1){if(!shuffleRemaining.length)shuffleRemaining=queue.map((_,i)=>i).filter(i=>i!==index);const pos=Math.floor(Math.random()*shuffleRemaining.length);return play(shuffleRemaining.splice(pos,1)[0])}
   return play(index+1);
 }
-function resetPlayer(){wantsMusic=false;generation++;audio.pause();audio.removeAttribute("src");audio.load();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;$("track").textContent="Music · ready";if("mediaSession"in navigator)navigator.mediaSession.metadata=null;broadcastState()}
+function resetPlayer(){wantsMusic=false;generation++;preroll.cancel();audio.pause();audio.removeAttribute("src");audio.load();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;$("track").textContent="Music · ready";if("mediaSession"in navigator)navigator.mediaSession.metadata=null;broadcastState()}
 async function play(i,auto=true){
   if(!queue.length)return;
+  if(preroll.active)preroll.cancel();
   wantsMusic=auto;syncMusicPriority();
   const run=++generation;index=wrapIndex(i,queue.length);const t=queue[index],uid=owner;
   let blob=null;
   if(offlineAllowed())try{const r=await(await caches.open(CACHE+"-"+uid)).match(t.url);if(r)blob=await unseal(r)}catch{status("Offline copy unavailable; reconnect to refresh.")}
   if(run!==generation||uid!==owner)return;
   if(blob&&!offlineAllowed())blob=null;
-  audio.pause();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=blob?URL.createObjectURL(blob):null;
+  preroll.cancel();audio.pause();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=blob?URL.createObjectURL(blob):null;
   audio.src=objectURL||t.url;$("track").textContent=t.title;
   if("mediaSession"in navigator&&typeof MediaMetadata!=="undefined")navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:"PrincessTG"});
   // Online playback retains the existing listening-reward integration.
   if(!blob)import("./phoenix-listener.js").then(m=>{if(run===generation)m.registerPhoenixTrack(t.url,t.title)}).catch(()=>{});
-  if(auto)await audio.play().catch(()=>{if(run===generation)status("Tap Play to start music, or reconnect if offline.")});
+  if(auto)await preroll.start().catch(()=>{if(run===generation)status("Tap Play to start music, or reconnect if offline.")});
   if(run===generation){wantsMusic=false;broadcastState();}
 }
 function fromMusicPage(e){
