@@ -1,10 +1,10 @@
 import {questVoiceClips} from "./quest-voice-clips.js";
-// A new opt-in: switching to recorded-only voices starts everyone's dialogue
-// in text mode, regardless of the old fallback-voice setting.
+// Authored quest recordings are on by default. Keep an explicit mute, including
+// the setting from before the browser-speech fallback was removed.
 const setting="axolotl-rpg:recorded-quest-voices";
-let current=null,enabled=false;
+let current=null,enabled=true;
 const subscribers=new Set();
-try {enabled=globalThis.localStorage?.getItem(setting)==="on";} catch {}
+try {const saved=globalThis.localStorage?.getItem(setting)??globalThis.localStorage?.getItem("axolotl-rpg:quest-voices");enabled=saved!=="off";} catch {}
 export const availableQuestTracks=ids=>(Array.isArray(ids)?ids:[ids]).filter(id=>questVoiceClips.has(id));
 
 export function bindQuestVoiceToggle(button){

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {PRACTICE_YARD,PRACTICE_BOARD,practiceAllows,practiceArrowImpact} from "../rpg/script/willowfin-practice-yard.js";
+import {PRACTICE_YARD,PRACTICE_BOARD,FIRING_LINE,practiceAllows,practiceArrowImpact,practiceBlocked,drawPracticeYard} from "../rpg/script/willowfin-practice-yard.js";
 import {loadWorld,canOccupy,regionAt} from "../rpg/script/world.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {ExpeditionWindow,areaAtGlobal} from "../rpg/script/expedition.js";
@@ -19,6 +19,7 @@ test("Willowfin's original dummies move outside town into a reachable three-lane
   const yard=w.enemySpawns.filter(s=>s.trainingStyle);
   assert.equal(yard.length,9);
   assert.deepEqual(yard.filter(s=>s.trainingStyle==="melee").map(s=>s.id),["town-dummy-1","town-dummy-2","town-dummy-3"]);
+  assert.deepEqual(yard.filter(s=>s.trainingStyle==="ranged").map(s=>s.trainingDistance),[4,7,10]);
   assert.ok(!w.enemySpawns.some(s=>s.id.startsWith("town-dummy-")&&s.y>=22));
   for(const s of yard){
    const x=(s.x+.5)*t,y=(s.y+.5)*t;
@@ -28,13 +29,23 @@ test("Willowfin's original dummies move outside town into a reachable three-lane
    assert.ok(!w.portals.some(o=>Math.hypot(o.x-s.x,o.y-s.y)<1));
    assert.ok(!w.buildings.some(b=>s.x>=b.x&&s.x<b.x+b.width&&s.y>=b.y&&s.y<b.y+b.height));
    if(s.trainingStyle!=="melee"){
-    const start={x,y:20.5*t};
+    const start={x,y:(s.trainingStyle==="ranged"?FIRING_LINE:20.5)*t};
+    if(s.trainingStyle==="ranged")assert.ok(Math.abs((start.y-y)/t-PRACTICE_BOARD.face-s.trainingDistance)<1e-8);
     assert.ok(attackPathClear(w,start,{x,y},canOccupy),s.id+" has an unobstructed lane");
     assert.ok(Math.abs(walkHeight(w,x/t,y/t)-walkHeight(w,x/t,20.5))<.58,s.id+" has no steep terrain step");
    }
   }
   assert.ok(attackPathClear(w,p,{x:34.5*t,y:20.5*t},canOccupy),"yard entrance is an open walk north");
   assert.ok(createEnemies(w).filter(e=>e.trainingStyle).every(e=>e.dummy&&!e.def.aggressive));
+  assert.equal(canOccupy(w,36.1*t,12.64*t,9),false,"the mid-range straw backstop has collision");
+  assert.equal(canOccupy(w,36.1*t,21.2*t,10),true,"the shelter entrance stays open");
+  assert.equal(practiceBlocked(w,33.24,11,.1,33.24,11),true);
+  assert.equal(practiceBlocked(w,33.29,11,.1,33.24,11),false,"returning players can step out of a new fence");
+  const first=[],top=[];
+  drawPracticeYard((...a)=>first.push(a),()=>0,()=>true);
+  drawPracticeYard((...a)=>top.push(a),()=>0,()=>true,"top");
+  assert.ok(first.length>120&&first.length>top.length,"the shelter roof is cut away overhead");
+
  }finally{globalThis.fetch=fetch;console.warn=warn;}
 });
 
