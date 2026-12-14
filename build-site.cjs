@@ -32,13 +32,13 @@ function updateMetadata(html) {
 }
 function addControllerLauncher(html,relative){
  // These standalone game pages own their input; keep the site-wide launcher out.
- if(["rpg/index.html","phoenix.html","break-the-loop.html"].includes(relative)||/\b(?:site-shell|auth|controller-launcher)\.js\b/.test(html))return html;
+ if(["rpg/index.html","phoenix.html","break-the-loop.html","pages/suno-studio.html"].includes(relative)||/\b(?:site-shell|auth|controller-launcher)\.js\b/.test(html))return html;
  const src=path.posix.relative(path.posix.dirname(relative),"script/controller-launcher.js");
  const tag='<script type="module" src="'+escaped(src)+'"></script>';
  return /<\/head>/i.test(html)?html.replace(/<\/head>/i,tag+"\n</head>"):html+tag;
 }
 function addAppAudioPriority(html,relative){
-  if(relative==="app.html")return html;
+  if(relative==="app.html"||relative==="pages/suno-studio.html")return html;
   const src=path.posix.relative(path.posix.dirname(relative),"script/app-audio-priority.js");
   return html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'\n<script src="'+escaped(src)+'"></script>');
 }

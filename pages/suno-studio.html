@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Starlight Song Studio</title>
+<link rel="stylesheet" href="../styles/voice-studio.css">
+<link rel="stylesheet" href="../styles/suno-studio.css">
+</head><body><main>
+<a href="../index.html">PrincessTG Creations</a>
+<header><p class="eyebrow">OWNER PREVIEW</p><h1>Starlight Song Studio</h1><p>Shape the song in ChatGPT. Time the lyrics to the take you keep.</p></header>
+<p id="access" role="status">Checking owner access…</p>
+<div id="studio" hidden>
+<section class="panel" aria-labelledby="direction-title">
+<h2 id="direction-title">1. Song direction</h2>
+<div id="direction" class="direction"></div>
+<label>Ask ChatGPT to refine one element <input id="revision" maxlength="500" placeholder="Example: Give the chorus a heavier groove without changing the vocals"></label>
+<button id="copyRevision" type="button">Copy refinement request</button>
+</section>
+<section class="panel" aria-labelledby="lyrics-title">
+<h2 id="lyrics-title">2. Lyrics and generation</h2>
+<label>Master lyrics <textarea id="lyrics" rows="12" placeholder="[Verse 1]&#10;Your lyrics"></textarea></label>
+<div class="bar"><output id="count"></output><label>Target characters per Suno part <input id="limit" type="number" min="500" max="20000" value="5000" step="1"></label></div>
+<p class="muted">Set the target to match the Suno model you use. Long drafts are kept whole here and split for generation without dropping lines.</p>
+<label id="partsLabel" hidden>Part to send <select id="parts"></select></label>
+<button id="copy" type="button">Copy Suno request</button>
+<a class="button-link" href="https://chatgpt.com/plugins/suno?open_in_app=1" target="_blank" rel="noopener noreferrer">Open Suno in ChatGPT ↗</a>
+<details id="handoff" hidden><summary>View request</summary><label>Copy and paste in a chat with @Suno<textarea id="brief" rows="8" readonly></textarea></label></details>
+<p id="draftStatus" role="status"></p>
+</section>
+<section class="panel" aria-labelledby="timing-title">
+<h2 id="timing-title">3. Time the finished take</h2>
+<p>Import the finished song or its vocal stem with the same starting time. If Suno skipped or repeated lines, edit the sung lyrics below to match.</p>
+<label>Audio file <input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.opus,.aac,.webm"></label>
+<audio controls preload="metadata" id="audio"></audio>
+<div id="activeLine" class="active-lyric" aria-hidden="true"></div>
+<button id="copyLyrics" type="button">Use master lyrics</button>
+<label>Lyrics actually sung <textarea id="sung" rows="7" placeholder="Paste the lyrics in the order they’re sung"></textarea></label>
+<button id="align" type="button" disabled>Find lyric timing in audio</button>
+<button id="manual" type="button" disabled>Time lines manually</button>
+<p id="timingStatus" role="status"></p>
+<div id="timings"></div>
+<div id="exports" hidden>
+<p class="muted">Listen and check any lines marked for review before exporting. Blank lines are left out of subtitle files.</p>
+<button data-format="srt">SRT</button><button data-format="vtt">VTT</button><button data-format="lrc">LRC</button><button data-format="json">Timing JSON</button>
+</div>
+</section>
+</div>
+</main><script type="module" src="../script/suno-studio.js"></script></body></html>

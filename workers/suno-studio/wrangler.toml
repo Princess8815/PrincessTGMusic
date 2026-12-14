@@ -1,0 +1,7 @@
+name = "princesstg-suno-studio-preview"
+main = "worker.mjs"
+compatibility_date = "2026-11-24"
+
+[vars]
+FIREBASE_PROJECT = "music-and-poetry"
+ALLOWED_ORIGINS = "https://feat-owner-suno-studio.princesstgcreations.pages.dev,http://localhost:5502,http://127.0.0.1:5502"
