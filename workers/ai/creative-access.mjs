@@ -27,7 +27,7 @@ export async function creativeIdentity(req,env,{verify=verifyFirebaseIdentity,se
   if(!a||!["admin","owner"].includes(a.role?.stringValue)||(a.status?.stringValue||"active")!=="active")
    fail("Active staff access required for the AI sandbox.",403);
   const tierOverride=await read("staffTestMembershipOverrides/"+id,["mode"]);
-  return {uid,staff:true,tier:activeTier({staff:true,override:tierOverride?.mode?.stringValue})};
+  return {uid,staff:true,previewOwner:a.role?.stringValue==="owner"&&a.status?.stringValue==="active",tier:activeTier({staff:true,override:tierOverride?.mode?.stringValue})};
  }
  const [a,m,o]=await Promise.all([read("users/"+id),read("memberships/"+id),read("staffMembershipOverrides/"+id)]);
  if(!a||(a.status?.stringValue||"active")!=="active"||a.role?.stringValue==="banned")fail("Active account required",403);
@@ -176,7 +176,7 @@ export function spendingCaps(env,{publicGeneration=false}={}){
 }
 
 export async function reserve(db,a,{units,requestId,kind,caps},now=Date.now()){
- if(!UUID.test(requestId||"")||!Number.isSafeInteger(units)||units<1||!["image","text"].includes(kind))fail("Invalid Creative Credit request");
+ if(!UUID.test(requestId||"")||!Number.isSafeInteger(units)||units<1||!["image","text","voice"].includes(kind))fail("Invalid Creative Credit request");
  requestId=requestId.toLowerCase();
  if(a.owner===true)await initOwnerLedger(db);else await initLedger(db);
  const perUser=caps?.perUser===true;

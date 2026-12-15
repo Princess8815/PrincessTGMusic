@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171426"><title>Starlight Member Voice Studio</title><link rel="stylesheet" href="../styles/member-voice-studio.css"><script type="module" src="../script/member-voice-studio.js"></script></head>
+<body><main>
+ <div class="kicker">PrincessTG Creations <span>Private preview</span></div>
+ <h1>Starlight Member Voice Studio</h1>
+ <p id="status" role="status">Checking your preview access…</p>
+ <section id="signin" hidden aria-label="Sign in"><p>Sign in with your PrincessTG Creations account on this preview domain.</p>
+ <form id="signinForm"><label>Email <input id="email" type="email" autocomplete="username" required></label><label>Password <input id="password" type="password" autocomplete="current-password" required></label><div class="row"><button>Sign in</button><button id="google" type="button">Sign in with Google</button></div></form></section>
+ <section id="studio" hidden aria-label="Voice Studio">
+  <div class="section-head"><h2>1. Record a line</h2><p id="wallet"></p></div>
+  <label>Generation account <select id="billing"><option value="studio">PrincessTG test credits</option><option value="fixture" disabled>My ElevenLabs account (test only)</option></select></label>
+  <p id="billingNote">Test mode produces a test tone, not speech. No real Creative Credits are used.</p>
+  <label>Voice <select id="voice"></select></label>
+  <label>Script <textarea id="line" rows="4" maxlength="1000" placeholder="Type a short line for the preview"></textarea></label>
+  <div class="row"><button id="quote" type="button">Get test quote</button><button id="generate" type="button" disabled>Generate</button></div>
+  <p id="quoteInfo" aria-live="polite"></p>
+  <audio id="audio" controls hidden></audio><a id="recording" hidden download>Download recording</a>
+  <details id="presetBox"><summary id="presetLabel">Saved voices</summary>
+   <div class="row"><label>Preset name <input id="presetName" maxlength="48" placeholder="e.g. Narrator"></label><button id="save" type="button">Save selected voice</button></div><ul id="presets"></ul>
+  </details>
+  <hr><div class="section-head"><h2>2. Mix and export</h2></div>
+  <label>Music <select id="music"><option value="">No background music</option></select></label>
+  <p id="musicNote">Your Local Music library stays on this device. Approved PrincessTG tracks are a separate Aqualily+ benefit.</p>
+  <label>Background volume <input id="gain" type="range" min="5" max="65" value="25"></label>
+  <div class="row"><button id="mix" type="button" disabled>Make WAV mix</button><a id="export" hidden download="starlight-mix.wav">Download WAV mix</a></div>
+  <p>Downloads are private. Nothing is posted or shared by this preview.</p>
+ </section>
+</main></body></html>
