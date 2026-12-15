@@ -3,34 +3,25 @@
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171426">
 <title>Starlight Member Voice Studio</title>
 <link rel="stylesheet" href="../styles/member-voice-studio.css">
-<script type="module" src="../script/starlight-member-studio.js?v=8"></script><style>#flowey-editor,#production-tools,#marina-tools{margin-top:1rem}input[type="checkbox"]{min-height:auto}.tier-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem;margin-top:.75rem}.tier-grid section{margin:0;padding:.8rem}.tier-grid h2{font-size:1.08rem;margin:0 0 .4rem}.tier-grid p{margin:0}</style>
+<script type="module" src="../script/starlight-member-studio.js?v=9"></script><style>#flowey-editor,#production-tools,#marina-tools{margin-top:1rem}input[type="checkbox"]{min-height:auto}</style>
 <link rel="stylesheet" href="../styles/member-flowey.css">
 </head>
 <body><main>
- <div class="kicker">PrincessTG Creations <span id="studio-badge">Local member preview</span></div>
+ <div class="kicker">PrincessTG Creations</div>
  <h1>Starlight Member Voice Studio</h1>
  <p>Use voices from your own ElevenLabs workspace. ElevenLabs charges that workspace directly; this studio doesn’t use PrincessTG Creative Credits.</p>
  <p id="status" role="status">Checking your connection…</p>
- <details id="setup" open><summary>How to get and connect your ElevenLabs key</summary>
+ <details id="setup" open><summary>How to connect your ElevenLabs workspace</summary>
   <ol>
-   <li>In ElevenLabs, open <strong>API Keys</strong> from <strong>MCP and API</strong>, then create a restricted key. Enable <strong>Voices (read)</strong> and <strong>Text to Speech</strong>. Enable read access to user/subscription info if you want to see usage here. Set a credit limit for this key. Turn on provider permissions for Sound Effects, Speech to Text, or Dubbing only if you plan to use those tools. See <a href="https://elevenlabs.io/docs/help-center/technical/how-do-i-authorize-myself-using-an-api-key" target="_blank" rel="noopener noreferrer">ElevenLabs’ key setup instructions</a>.</li>
-   <li>In the project’s VS Code terminal, stop the old Node server if it’s running, leave Live Server open, and run <code>powershell -NoProfile -File .\scripts\start-member-voice-studio.ps1</code>. On first setup, copy your key when prompted and press Enter without pasting it. Later starts reuse your encrypted key on this Windows account.</li>
-   <li>Sign in to PrincessTG on this same Live Server address. Enter the eight-digit <strong>pairing code</strong> from the terminal below. Never type your API key into this page or send it in chat. Closing the local connector clears the key from that process.</li>
+   <li>Sign in to <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noopener noreferrer">ElevenLabs API Keys</a> and select the workspace you want to use.</li>
+   <li>Create a restricted key with <strong>User (read)</strong>, <strong>Voices (read)</strong>, and <strong>Text to Speech</strong>. Set a credit limit. Only enable Sound Effects, Speech to Text, or Dubbing if you plan to use them. <a href="https://elevenlabs.io/docs/overview/administration/workspaces/api-keys" target="_blank" rel="noopener noreferrer">ElevenLabs key setup help</a></li>
+   <li>Enter the key below and select <strong>Connect my ElevenLabs workspace</strong>. You’ll see voices and usage from that workspace. Never send your key in chat.</li>
   </ol>
+  <p>The key is masked here and encrypted on the server. Disconnect to remove it immediately, or it expires after eight hours.</p>
  </details>
- <details class="member-tier-guide"><summary>Compare Voice Studio tiers</summary>
-  <div class="tier-grid">
-   <section><h2>Free / Bubbles</h2><p>Your workspace voices and usage, script tagging, private drafts, your local songs, and basic MP3 or WAV export.</p></section>
-   <section><h2>Flowey</h2><p>Everything on Free, plus saved casts, pronunciation rules, alternate takes, editing, fades, music ducking, and WAV mixes.</p></section>
-   <section><h2>Aqualily</h2><p>Everything on Flowey, plus production tracks, approved PrincessTG music, templates, timing and captions, provider sound effects and transcription, and Video Studio handoff.</p></section>
-   <section><h2>Marina</h2><p>Everything on Aqualily, plus batch checkpoints, project versions, packages, private review files, aligned stems, and opt-in dubbing.</p></section>
-  </div>
-  <p>Voice generation always uses your own restricted ElevenLabs key. Some provider tools need separate permissions and may use your ElevenLabs credits.</p>
- </details>
- <p id="hosted-info" hidden>Use a restricted ElevenLabs key with a credit limit. It is encrypted for this private test session and removed when you disconnect or after eight hours. Never send the key in chat. <a href="https://elevenlabs.io/docs/help-center/technical/how-do-i-authorize-myself-using-an-api-key" target="_blank" rel="noopener noreferrer">ElevenLabs key setup</a>.</p>
+ <p><a href="upgrade-membership.html#voice-studio-tiers">Compare membership features on the Upgrade screen</a></p>
  <form id="pair" hidden>
-  <label id="hosted-key-label" hidden>Restricted ElevenLabs key <input id="hosted-key" type="password" maxlength="200" autocomplete="off"></label>
-  <label id="local-pair-label">Local pairing code <input id="pair-code" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required></label>
+  <label>Your ElevenLabs API key <input id="hosted-key" type="password" maxlength="200" autocomplete="off" spellcheck="false" required></label>
   <button type="submit">Connect my ElevenLabs workspace</button>
  </form>
  <section id="studio" hidden aria-label="Member Voice Studio">

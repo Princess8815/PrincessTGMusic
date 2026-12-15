@@ -1,8 +1,5 @@
-import {firebaseApprovedMusic, firebaseOwnerPreviewMusic} from "./member-firebase-music.mjs";
 import {makeAdminWatermark,MAX_WATERMARK_INPUT} from "./admin-watermark-local.mjs";
 import {MEMBER_BLOB_LIMIT} from "./member-provider-tools.mjs";
-import {localApprovedMusic} from "./member-local-music.mjs";
-import {makeLocalMemberVoice} from "./member-local-voice.mjs";
 import {makeElevenLabsRehearsal} from "./elevenlabs-local-rehearsal.mjs";
 import http from "node:http";
 import {DatabaseSync} from "node:sqlite";
@@ -74,7 +71,7 @@ const safeName=value=>{
  return clean&&!clean.includes("@")?Array.from(clean).slice(0,40).join(""):null;
 };
 export function makeCommunityLocal({
- verifyAccount=verifySiteChatAccount,screenMessage,elevenLabsOptions,memberVoiceOptions,adminWatermarkOptions,
+ verifyAccount=verifySiteChatAccount,screenMessage,elevenLabsOptions,adminWatermarkOptions,
  moderationEnabled=process.env.CHAT_OPENAI_MODERATION==="yes",
  moderationKey=process.env.OPENAI_API_KEY
 }={}){
@@ -136,7 +133,6 @@ export function makeCommunityLocal({
  }
  const elevenLabs=makeElevenLabsRehearsal({...elevenLabsOptions,verifyAccount});
  const adminWatermark=makeAdminWatermark({...adminWatermarkOptions,verifyAccount});
- const memberLocalVoice=makeLocalMemberVoice({musicAssets:firebaseApprovedMusic()??localApprovedMusic(),ownerPreviewMusicAssets:firebaseOwnerPreviewMusic(),announce:code=>console.log("Member Voice Studio pairing code: "+code),...memberVoiceOptions,verifyAccount});
  const friends=createFriendsWorker({identify:async req=>identity(req)});
  const voice=makeMemberWorker({identify:async req=>identity(req),fetchProvider:()=>{throw Error("Provider calls are disabled in the local preview.");}});
  const roster=Object.keys(roles).map(role=>"ptg-local-"+role).join(",");
@@ -187,7 +183,7 @@ export function makeCommunityLocal({
    }else if(url.pathname==="/admin-local-watermark"){
     result=await adminWatermark(new Request(ORIGIN+url.pathname,{method:req.method,headers:{...headers,Origin:origin},body:data}));
    }else if(url.pathname.startsWith("/member-local-voice/")){
-    result=await memberLocalVoice(new Request(ORIGIN+url.pathname,{method:req.method,headers:{...headers,Origin:origin},body:data}));
+    send(410,{error:"Open Members → Starlight Voice Studio to connect your own workspace."});return;
    }else if(url.pathname.startsWith("/elevenlabs-rehearsal/")){
     const rehearsalReq=new Request(ORIGIN+url.pathname,{method:req.method,headers:{...headers,Origin:origin},body:data});
     result=await elevenLabs(rehearsalReq);

@@ -7,11 +7,11 @@
  <link rel="stylesheet" href="../styles/site-shell.css">
  <link rel="stylesheet" href="../styles/auth.css">
  <link rel="stylesheet" href="../styles/store.css">
- <link rel="stylesheet" href="../styles/digital-packs.css">
+ <link rel="stylesheet" href="../styles/digital-packs.css?v=2">
  <script id="membership-stripe-script" src="https://js.stripe.com/endive/stripe.js" async></script>
  <script type="module" src="../script/site-shell.js"></script>
  <script type="module" src="../script/auth.js"></script>
- <script type="module" src="../script/membership-comparison.js"></script>
+ <script type="module" src="../script/membership-comparison.js?v=2"></script>
  <script type="module" src="../script/digital-packs-store.js"></script>
 </head>
 <body>
@@ -21,7 +21,7 @@
    <p class="store-eyebrow">PrincessTG Creations</p>
    <h1>Upgrade Membership</h1>
    <p>Choose your axolotl. Plans renew on your billing anniversary until canceled. Cancel anytime in Profile.</p>
-   <a class="dp-voice-jump" href="#voice-studio-tiers">Compare Voice Studio tiers</a>
+   <a class="dp-voice-jump" href="#voice-studio-tiers">Compare membership &amp; Voice Studio features</a>
   </header>
   <section class="dp-section" aria-label="Choose a membership">
    <p id="digital-status" role="status" aria-live="polite">Checking availability…</p>
@@ -34,6 +34,8 @@
      <button id="digital-dismiss" type="button" class="dp-secondary">Clear tracking</button>
     </div>
    </div>
+   <h2 id="voice-studio-tiers">Compare membership tiers</h2>
+   <p class="dp-muted">Starlight Voice Studio tools are listed alongside the other perks for each tier. ElevenLabs features use your own key and workspace credits, not PrincessTG Creative Credits.</p>
    <div class="dp-billing-tabs" role="tablist" aria-label="Membership billing period">
     <button id="billing-monthly" type="button" role="tab" aria-selected="true" aria-controls="tier-comparison">Monthly</button>
     <button id="billing-annual" type="button" role="tab" aria-selected="false" aria-controls="tier-comparison" tabindex="-1">Annual <span>2 months free</span></button>
@@ -70,61 +72,6 @@
    <p class="dp-muted">Sales tax may apply. Included Creative Credits reset each month when AI is available. <a href="creative-credits.html">Buy extra Creative Credits</a> separately.</p>
    <button id="digital-refresh" class="dp-secondary" type="button">Refresh availability</button>
    <p class="dp-muted"><a href="terms-of-service.html">Terms</a> · <a href="refund-policy.html">Refund policy</a> · <a href="privacy-policy.html">Privacy</a></p>
-  </section>
-  <section id="voice-studio-tiers" class="dp-section dp-voice-tiers" aria-labelledby="voice-studio-title">
-   <header class="dp-voice-intro">
-    <p class="dp-voice-kicker">Starlight Member Voice Studio</p>
-    <h2 id="voice-studio-title">Compare Voice Studio tiers</h2>
-    <p>Start with a script and your own voices. Each paid tier adds to the tools below it.</p>
-   </header>
-   <div class="dp-voice-grid">
-    <article class="dp-voice-tier" data-voice-tier="bubbles" aria-labelledby="voice-bubbles-title">
-     <h3 id="voice-bubbles-title">Bubbles <span>Free</span></h3>
-     <p class="dp-voice-includes">The basics</p>
-     <ul>
-      <li>Your ElevenLabs voices and workspace usage</li>
-      <li>Automatic speaker tags and script checks</li>
-      <li>Import, export and save private drafts</li>
-      <li>Add your own songs and cue them in scripts</li>
-      <li>Generate speech and export MP3 or WAV</li>
-     </ul>
-    </article>
-    <article class="dp-voice-tier" data-voice-tier="flowey" aria-labelledby="voice-flowey-title">
-     <h3 id="voice-flowey-title">Flowey</h3>
-     <p class="dp-voice-includes">Everything in Bubbles, plus</p>
-     <ul>
-      <li>Saved casts and pronunciation rules</li>
-      <li>Per-line voice controls and alternate takes</li>
-      <li>Reuse unchanged takes</li>
-      <li>Trim, split, reorder, fade and add pauses</li>
-      <li>Dialogue leveling, music ducking and WAV mixes</li>
-     </ul>
-    </article>
-    <article class="dp-voice-tier" data-voice-tier="aqualily" aria-labelledby="voice-aqualily-title">
-     <h3 id="voice-aqualily-title">Aqualily</h3>
-     <p class="dp-voice-includes">Everything in Flowey, plus</p>
-     <ul>
-      <li>Separate dialogue, music and sound-effect tracks</li>
-      <li>Approved, watermarked PrincessTG songs</li>
-      <li>Reusable project templates</li>
-      <li>Timed captions, SRT/VTT and transcript-based edits</li>
-      <li>Optional ElevenLabs sound effects and transcription</li>
-      <li>Send projects to Video Studio</li>
-     </ul>
-    </article>
-    <article class="dp-voice-tier" data-voice-tier="marina" aria-labelledby="voice-marina-title">
-     <h3 id="voice-marina-title">Marina</h3>
-     <p class="dp-voice-includes">Everything in Aqualily, plus</p>
-     <ul>
-      <li>Batch generation with budgets and checkpoints</li>
-      <li>Project versions and ZIP project packages</li>
-      <li>Private review file export and import</li>
-      <li>Export separate, time-aligned audio tracks</li>
-      <li>Optional ElevenLabs dubbing</li>
-     </ul>
-    </article>
-   </div>
-   <p class="dp-voice-note"><strong>Preview:</strong> Member Voice Studio is currently available through the local preview. Every tier uses your own restricted ElevenLabs key. Any usage is billed by ElevenLabs, not in PrincessTG Creative Credits. Sound effects, transcription and dubbing may need extra ElevenLabs permissions.</p>
   </section>
  </main>
 </body>

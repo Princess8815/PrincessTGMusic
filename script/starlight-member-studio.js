@@ -1,4 +1,4 @@
-import {isLocalCommunity,localCommunityAPI} from "./community-local-auth.mjs";
+import {isLocalCommunity} from "./community-local-auth.mjs";
 import {listDeviceMusic,getDeviceMusic,isDeviceMusicId,addDeviceMusic} from "./device-local-music.mjs";
 import {pcm,wav} from "./episode-studio.mjs";
 import {withPrincessTGMusicCredit} from "./member-music-credit.mjs";
@@ -6,7 +6,7 @@ import {autoTagMemberScript,parseMemberScript,memberVoiceTag,memberSongTag,membe
 const $=id=>document.getElementById(id);
 const status=message=>{$("status").textContent=message;};
 const hosted=location.origin==="https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
-const route=(hosted?"https://princesstg-member-voice-hosted-preview.transgirl1991.workers.dev":localCommunityAPI)+"/member-local-voice/";
+const route="https://princesstg-member-voice-hosted-preview.transgirl1991.workers.dev/member-local-voice/";
 const aliasesKey=uid=>"ptg-local-member-voice-presets-v1:"+uid;
 let serial=0,auth,user,voices=[],tracks=[],songs=[],raw,recordURL,mixURL,busy=false,canUseAdvancedTools=false;
 let linePreviewURL=null,activeTier="bubbles",workspaceVoiceAccess=false,editor,production,disposeMarina,latest=null;
@@ -56,9 +56,9 @@ async function request(path,data,expected=user){
  try{r=await fetch(route+path,{
   cache:"no-store",headers:{Authorization:"Bearer "+token,...(data&&!form?{"Content-Type":"application/json"}:{})},
   ...(data?{method:"POST",body:form?data:JSON.stringify(data)}:{})
- });}catch{throw Error(hosted?"The hosted connector is not reachable.":"Start the local Member Studio connector in VS Code, then reload.");}
+ });}catch{throw Error("Voice Studio couldn’t connect. Please try again.");}
  if(expected!==user||expected!==auth.currentUser)throw Error("Your sign-in changed.");
- if(!r.ok)throw Error((await r.json().catch(()=>null))?.error||"The local studio could not complete that request.");
+ if(!r.ok)throw Error((await r.json().catch(()=>null))?.error||"Voice Studio could not complete that request.");
  return r;
 }
 async function refreshUsage(expected,n){
@@ -190,7 +190,7 @@ async function render(expected,n){
  canUseAdvancedTools=details.canUseAdvancedTools===true;activeTier=details.tier;workspaceVoiceAccess=details.canUsePrincessMusic===true;
  $("pair").hidden=details.connected;$("studio").hidden=true;
  $("preset-panel").hidden=$("mix-panel").hidden=!canUseAdvancedTools;
- if(!details.connected){status(hosted?"Connect your own restricted ElevenLabs key for this private test.":"Enter the pairing code from your own local connector.");return;}
+ if(!details.connected){status("Connect your own ElevenLabs workspace to get started.");return;}
  $("studio").hidden=false;$("generate").disabled=true;$("save").disabled=true;
  const {voices:list}=await (await request("voices",undefined,expected)).json();
  const deviceSongs=await listDeviceMusic(expected.uid).catch(()=>[]);
@@ -217,24 +217,22 @@ if((!isLocalCommunity&&!hosted)||location.hostname==="[::1]"){
  $("setup").hidden=true;
  status("Member Voice Studio is not available on the public site yet.");
 }else try{
- if(hosted){$("setup").hidden=true;$("hosted-info").hidden=false;$("local-pair-label").hidden=true;$("pair-code").required=false;$("hosted-key-label").hidden=false;$("hosted-key").required=true;$("studio-badge").textContent="Private hosted test";}
  const firebase=await import("./firebase.js");auth=firebase.auth;
  if(firebase.usingLocalFirebaseEmulators)throw Error("Sign in using your real PrincessTG account, not the Firebase emulator.");
  const {onAuthStateChanged}=await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js");
  onAuthStateChanged(auth,current=>{
   const n=++serial;user=current;voices=[];tracks=[];songs=[];busy=false;canUseAdvancedTools=false;
-  $("pair").hidden=true;$("studio").hidden=true;$("line").value="";$("pair-code").value="";$("hosted-key").value="";$("preset-name").value="";
+  $("pair").hidden=true;$("studio").hidden=true;$("line").value="";$("hosted-key").value="";$("preset-name").value="";
   $("voice").replaceChildren();$("presets").replaceChildren();paintSongs();$("add-song").value="";$("usage").textContent="ElevenLabs usage hasn’t been loaded yet.";clearAudio();clearRoadmap();
   render(current,n).catch(e=>{if(n===serial)status(e.message);});
  });
  $("pair").onsubmit=action(async(expected,n)=>{
-  if(hosted){const key=$("hosted-key").value.trim();$("hosted-key").value="";await request("connect",{key},expected);}
-  else{const code=$("pair-code").value;$("pair-code").value="";await request("pair",{code},expected);}
+  const key=$("hosted-key").value.trim();$("hosted-key").value="";await request("connect",{key},expected);
   await render(expected,n);
  });
  $("disconnect").onclick=action(async(expected,n)=>{
   await request("disconnect",{},expected);if(n!==serial)return;
-  voices=[];tracks=[];songs=[];paintSongs();$("usage").textContent="Disconnected.";clearAudio();clearRoadmap();$("studio").hidden=true;$("setup").open=true;status(hosted?"Disconnected.":"Disconnected. Restart the local connector to attach again.");if(hosted)await render(expected,n);
+  voices=[];tracks=[];songs=[];paintSongs();$("usage").textContent="Disconnected.";clearAudio();clearRoadmap();$("studio").hidden=true;$("setup").open=true;status("Disconnected.");await render(expected,n);
  });
  $("save").onclick=action(async()=>{
   if(!canUseAdvancedTools)return;

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {makeCommunityLocal} from "../scripts/community-local-server.mjs";
-import {readMemberTier} from "../scripts/member-local-voice.mjs";
+import {makeLocalMemberVoice,readMemberTier} from "../scripts/member-local-voice.mjs";
 import {localApprovedMusic} from "../scripts/member-local-music.mjs";
 import {mkdtemp,mkdir,writeFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
@@ -23,7 +23,7 @@ const verifyAccount=async token=>{
 };
 async function withServer(t,options={}){
  const calls=[],announces=[];
- const server=makeCommunityLocal({verifyAccount,elevenLabsOptions:{enabled:true,key:ownerKey,origin},memberVoiceOptions:{
+ const adapter=makeLocalMemberVoice({verifyAccount,
   enabled:true,key,origin,pairCode:serverCode,announce:c=>announces.push(c),memberTier:async(_,id)=>act[id],
   fetchProvider:async (url,init)=>{
    calls.push({url,init});
@@ -31,17 +31,14 @@ async function withServer(t,options={}){
    if(url.includes("/v2/voices"))return Response.json({voices:[{voice_id:"personal",name:"Member voice",private:key,preview_url:"https://not-shared.invalid/"},{voice_id:"leak",name:key}],credits:42});
    return new Response(audio,{headers:{"Content-Type":"audio/mpeg"}});
   },...options
- }});
- await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
- t.after(()=>new Promise(resolve=>server.close(resolve)));
- const base="http://127.0.0.1:"+server.address().port;
- const call=(path,uid="flowey",body,site=origin)=>fetch(base+"/member-local-voice/"+path,{
+ });
+ const call=(path,uid="flowey",body,site=origin)=>adapter(new Request(origin+"/member-local-voice/"+path,{
   method:body?"POST":"GET",headers:{Origin:site,Authorization:"Bearer "+uid+".mock.token",...(body?{"Content-Type":"application/json"}:{})},
   ...(body?{body:JSON.stringify(body)}:{})
- });
+ }));
  return {call,calls,announces};
 }
-test("homepage service enforces tiers, exact loopback origin, signed account, and no balance fields",async t=>{
+test("member request adapter enforces tiers, exact loopback origin, signed account, and no balance fields",async t=>{
  const {call,calls,announces}=await withServer(t);
  assert.deepEqual(announces,[serverCode]);
  for(const uid of ["bubbles","flowey","aqualily","marina"]){
@@ -171,4 +168,13 @@ test("the verified owner rehearsal catalog is not available to regular Aqualily 
  assert.equal((await regular.call("music","aqualily")).status,503);
  assert.equal((await owner.call("music","owner")).status,200);
  assert.equal(owner.calls.length+regular.calls.length,0);
+});
+test("the combined local server no longer accepts terminal keys for Member Voice Studio",async t=>{
+ let providerCalls=0;
+ const server=makeCommunityLocal({verifyAccount,memberVoiceOptions:{enabled:true,key:ownerKey,origin,fetchProvider:async()=>{providerCalls++;}}});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const status=await fetch("http://127.0.0.1:"+server.address().port+"/member-local-voice/status",{headers:{Origin:origin,Authorization:"Bearer flowey.mock.token"}});
+ assert.equal(status.status,410);
+ assert.equal(providerCalls,0);
 });

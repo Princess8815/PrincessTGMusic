@@ -67,3 +67,10 @@
 .dp-voice-tier ul{padding-inline-start:1.15rem;margin:0;line-height:1.45}
 .dp-voice-tier li+li{margin-top:.45rem}
 .dp-voice-note{max-width:84ch;margin:1rem 0 0;font-size:.9rem;line-height:1.5}
+
+.ptg-membership-upgrade #voice-studio-tiers{scroll-margin-top:6rem}
+.dp-tier-studio{border-top:1px solid rgba(218,184,255,.3);padding-top:.9rem;margin-top:.5rem}
+.dp-tier-studio h4{margin:0 0 .35rem;color:#f5c0ee;font-size:1.02rem}
+.dp-tier-studio p{margin:.2rem 0 .5rem;font-size:.88rem}
+.dp-tier-studio ul{margin:.25rem 0 .8rem}
+.dp-tier-studio li{overflow-wrap:anywhere}

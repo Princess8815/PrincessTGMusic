@@ -1,7 +1,7 @@
 name = "princesstg-member-voice-hosted-preview"
 main = "member-hosted-worker.mjs"
 compatibility_date = "2026-11-24"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "fetch_redirect_error"]
 workers_dev = true
 preview_urls = false
 
