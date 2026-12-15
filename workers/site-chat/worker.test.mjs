@@ -39,6 +39,7 @@ test("chat required authenticated preview and a matching explicit rules acceptan
  assert.equal((await f.accept("a")).status,200);
  assert.equal((await f.send("a","Hello")).status,201);
  const chat=await f.get("a");
+ f.sql.prepare("UPDATE chat_rules_acceptance SET version=? WHERE actor=?").run("obsolete",f.actors.a);f.advance(2501);assert.equal((await f.send("a","New terms needed")).status,403);assert.equal((await f.get("a")).rules.accepted,false);
  assert.equal(chat.rules.accepted,true);assert.equal(chat.messages[0].actor,f.actors.a);
  assert.equal(chat.messages[0].name,"Member AAAAAAA");assert.equal(chat.messages[0].own,true);
 });

@@ -8,7 +8,7 @@ function mount(auth,onAuthStateChanged){
  const widget=el("aside");widget.className="ptg-global-chat";widget.setAttribute("aria-label","Global Chat");
  const panel=el("section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
  const title=el("h2","Global Chat");title.id="ptg-global-chat-name";title.tabIndex=-1;
- const close=button("Close",()=>setOpen(false));close.setAttribute("aria-label","Close Global Chat");
+ const close=button("Close",()=>setOpen(false));close.setAttribute("aria-label","Close chat panel");
  const head=el("div");head.className="gc-head";head.append(title,close);
  const state=el("p","Sign in to use Global Chat.");state.className="gc-status";state.setAttribute("role","status");
  const identity=el("p");identity.className="gc-identity";
