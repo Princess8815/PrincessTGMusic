@@ -30,7 +30,7 @@ import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
-import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=admin-opening-replay-2";
+import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=willowfin-continue-1";
 import {QuestLog} from "./quest-log.js";
 import {MobileControls} from "./mobile-controls.js";
 import {DesktopMouse} from "./desktop-mouse.js";
