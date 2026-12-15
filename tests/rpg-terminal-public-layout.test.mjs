@@ -23,6 +23,10 @@ test("passengers can walk the whole raised connection; ground-level track crossi
   assert.ok(slopeAt((x,z)=>walkHeight(w,x,z),...p(u,v)).grade<.72);
  }
  assert.ok(can(11.12,-6)&&can(2.82,-6.53),"plaza and platform doors open");
+ for(let u=10.18;u<=12.04;u+=.14)for(let v=-7.45;v<=-.9;v+=.13){
+  assert.ok(can(u,v),`the full sightline stays clear of furniture and frames: ${u},${v}`);
+ }
+ assert.ok(can(12.55,.96)&&!can(13.58,.96),"the side information counter is approachable and solid");
  assert.ok(can(17.44,-4.4)&&can(17.44,-.91),"both restroom doors open");
  assert.ok(!can(18.7,-2.55),"full privacy partition between restrooms");
  assert.ok(!centralBlocked(w,...p(7,0),0));
