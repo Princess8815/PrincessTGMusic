@@ -2,8 +2,8 @@ import {readFile} from "node:fs/promises";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addNorthernCity,cityTile,CITY} from "../rpg/script/northern-city.js";
-import {addThemePark,PARK_OUTSIDE_GATE,themeParkTrailPath,THEME_PARK} from "../rpg/script/theme-park-world.js";
+import {addNorthernCity,cityTile} from "../rpg/script/northern-city.js";
+import {addThemePark,themeParkTrailPath,THEME_PARK,outdoorParkContains} from "../rpg/script/theme-park-world.js";
 import {ExpeditionWindow,areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "../rpg/script/expedition.js";
 import {access} from "../rpg/script/world-atlas.js";
 import {canOccupy,loadWorld} from "../rpg/script/world.js";
@@ -23,18 +23,19 @@ function boardwalkWorld(){
  return w;
 }
 
-test("the starter Air Altar is on the public Boardwalk approach with a safe return, not inside the park",()=>{
+test("the starter Air Altar stays at its original coordinates when Boardwalk moves",()=>{
  const w=boardwalkWorld(),{x,y}=BOARDWALK_AIR_ALTAR,arrival=BOARDWALK_AIR_RETURN,t=w.tileSize;
- assert.ok(x<CITY.x&&x>PARK_OUTSIDE_GATE.x);
+ assert.deepEqual({x,y},{x:16,y:-36});
+ assert.deepEqual(arrival,{x:16,y:-37});
+ assert.equal(outdoorParkContains(w,x,y,20),false);
  assert.ok(!w.interiors[THEME_PARK]);
- assert.ok(themeParkTrailPath(w,PARK_OUTSIDE_GATE.x,PARK_OUTSIDE_GATE.y));
- assert.ok(themeParkTrailPath(w,x,y));
- for(const p of [{x,y:PARK_OUTSIDE_GATE.y},arrival,BOARDWALK_AIR_ALTAR]){
+ assert.ok(themeParkTrailPath(w,x,arrival.y-1));
+ for(const p of [{x,y:arrival.y-1},arrival,BOARDWALK_AIR_ALTAR]){
   assert.ok(w.accessTile(p.x,p.y),"free-player access");
   assert.ok(canOccupy(w,(p.x+.5)*t,(p.y+.5)*t,11),"clear walking space");
   assert.ok(slopeAt((a,b)=>groundHeight(w,a,b),p.x+.5,p.y+.5).grade<WALK_GRADE,"gentle approach");
  }
- const player={mapId:"outside",x:(arrival.x+.5)*t,y:(arrival.y+.5)*t,facing:"up",arcaneLocator:"air"};
+ const player={mapId:"outside",x:(arrival.x+.5)*t,y:(arrival.y+.7)*t,facing:"down",arcaneLocator:"air"};
  const locator=arcaneLocatorTarget(w,player),p=portalNear(w,player);
  assert.deepEqual([locator.tileX,locator.tileY,locator.mapId],[x,y,"outside"]);
  assert.equal(p.target,"arcane-altar-air");
@@ -68,8 +69,7 @@ test("the actual streamed world has no rock or tree on the Air Altar approach or
   const w=await loadWorld({placements:false}),t=w.tileSize,{x,y}=BOARDWALK_AIR_ALTAR;
   const player={mapId:"outside",x:(x+.5)*t,y:(y+.5)*t,radius:11,paidMembership:false};
   prepareWorldAssets(w);new ExpeditionWindow(w).attach(player,{deferLadders:true});
-  const gate=PARK_OUTSIDE_GATE;
-  const points=[...Array.from({length:y-gate.y+1},(_,i)=>[gate.x,gate.y+i]),...Array.from({length:x-gate.x+1},(_,i)=>[gate.x+i,y]),[x,y+1]];
+  const points=[[x,y-2],[x,y-1],[x,y]];
   for(const [tx,z] of points){
    assert.match(w.visualTile(tx,z),/^[GLP]$/);
    assert.ok(canOccupy(w,(tx+.5)*t,(z+.5)*t,11),tx+","+z);
