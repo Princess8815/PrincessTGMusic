@@ -23,3 +23,28 @@ test("departure board shows boarding only when turned and back at the platform",
  const rows=terminalBoardRows(world,stop,360);assert.equal(rows.length,4);assert.equal(rows[0].platform,1);assert.equal(rows[0].destination,"Saltglass Bay");assert.equal(rows[0].status,"BOARDING");
  for(const minute of [344,350,356,366])assert.equal(terminalBoardRows(world,stop,minute)[0].status,"ON TIME");
 });
+
+test("each platform requests its next four, without fake future service",()=>{
+ const stop={stationId:"willowfin-central"},world={};
+ const next=terminalBoardRows(world,stop,1439,4,1);
+ assert.equal(next.length,4);
+ assert.ok(next.every(row=>row.platform===1));
+ for(let id=2;id<=4;id++)assert.deepEqual(terminalBoardRows(world,stop,1439,4,id),[]);
+});
+
+test("visible gates only give track access at Willowfin during a stopped dwell",async()=>{
+ const {terminalGateOpen,platformBarrierBlocked,PLATFORM_GATE}=await import("../rpg/script/terminal-platform-gates.js");
+ const {TRAIN_HALLS}=await import("../rpg/script/terminal-public-layout.js");
+ const h=TRAIN_HALLS[0],edge=PLATFORM_GATE.edge;
+ for(const t of [125,128,343.999,347.93,351,357,364.9,365]){
+  assert.ok(terminalGateOpen(t)<.1);
+  assert.equal(platformBarrierBlocked(h,edge,0,.23,t),true);
+ }
+ for(const t of [344.75,348-1,359,360,363]){
+  assert.ok(terminalGateOpen(t)>.9);
+  assert.equal(platformBarrierBlocked(h,edge,0,.23,t),false);
+  assert.equal(platformBarrierBlocked(h,edge,2.5,.23,t),true);
+ }
+ assert.equal(platformBarrierBlocked(h,0,0,.23,128),false,"no wall in the track bed");
+ assert.equal(platformBarrierBlocked(h,1.5,0,.23,128),false,"ordinary platform remains walkable");
+});

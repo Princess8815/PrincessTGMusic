@@ -43,7 +43,8 @@ export function buyTerminalSnack(g,id){
  const success=g.inventory?.exchange?.([{id:"coin",quantity:snack.price}],[{id,quantity:1}])===true;
  if(success)void g.saves?.save?.();return success;
 }
-export function terminalBoardRows(w,stop,now,count=4){
+export function terminalBoardRows(w,stop,now,count=4,platform=TERMINAL_ONE.activeTrack){
+ if(platform!==TERMINAL_ONE.activeTrack)return [];
  const scheduled=terminalOneServiceAt(now),boarding=scheduled?.from===stop.stationId&&scheduled?.to===stop.stationId&&["dwell","turnaround"].includes(scheduled?.phase)&&(!scheduled.turnback||scheduled.turnback==="boarding");
  return terminalOneDepartures(stop.stationId,now,count).map((row,i)=>({time:formatTime(row.minuteOfDay),destination:stationName(w,row.destination),platform:row.track,status:i===0&&boarding&&row.direction===scheduled.direction?"BOARDING":"ON TIME"}));
 }
@@ -90,10 +91,8 @@ export function drawStationServices(add,world,station,sign,screen){
  }
  box(dark,11.38,3.65,-.80,3.62,1.18,.16);
  for(const u of [10,12.76])box(dark,u,4.68,-.80,.06,1.06,.07);
- const rows=minutes=>terminalBoardRows(world,station,minutes,3);
+ const rows=minutes=>terminalBoardRows(world,station,minutes,4);
  screen?.(station.stationId,rows,0,base+3.65,0,3.5,1.08,{r,toWorld:(x,z)=>at(11.38+x,-.90+z)},true);
- box(dark,2.99,2.72,2.1,.12,.78,2.62);
- screen?.(station.stationId,rows,0,base+2.72,0,2.49,.70,frame(2.905,2.1),true);
 
 }
 function makeButton(label,run){

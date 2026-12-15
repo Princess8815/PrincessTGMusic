@@ -1,3 +1,4 @@
+import {centralSavedTunnel} from "./terminal-public-layout.js";
 import {legacyBoardwalkExit} from "./theme-park-world.js";
 import {captureGroveResources,restoreGroveResources} from "./secret-skilling.js";
 import {restoreCombatLoadouts} from "./combat-loadouts.js";
@@ -39,7 +40,7 @@ export function captureSave(game){
   if(p.skills[MAGIC_SKILL])features.magicCombat={xp:encodeXp(p.skills[MAGIC_SKILL].xp),spell:magicSpell(p.magicSpell)?.id??""};
   return {
     features,
-    position:{x:exit?.x??Math.round((p.testFlight?.scene===game.scene?p.testFlight.safe.x:p.x)*100)/100,y:exit?.y??Math.round((p.testFlight?.scene===game.scene?p.testFlight.safe.y:p.y)*100)/100,facing:exit?.facing??p.facing,mapId:exit?.mapId??validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,abyssalHighestClear:p.abyssalHighestClear??0,staminaShards:restoreShards(p.staminaShards),ratQuest:ratState(game.ratQuest),elevation:p.elevation??0,lodestones:restoreLodestones(p.lodestones),mineResources:Object.fromEntries(Object.values(w.interiors).filter(d=>d.mine&&([...d.rocks.values()].some(r=>r.remaining<r.maxHardness)||d.objects.some(o=>o.id.startsWith("rock-drop-")||d.customMineFloor&&o.id.startsWith("tree-drop-"))||d.customMineFloor&&[...d.trees.values()].some(t=>t.remaining<t.maxHardness))).map(d=>[d.id,{rocks:[...d.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),mined:d.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),...(d.customMineFloor?{trees:[...d.trees.values()].filter(t=>t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),felled:d.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected,quantity:o.quantity}))}:{})}])),dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,slimeBurrowDiscovered:p.slimeBurrowDiscovered===true,guidesSeen:restoreGuides(game.guidesSeen),farmEstateVersion:1,farmLand:[...(w.farmLand??[])],farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true,testExchangeOffers:restoreOffers(game.exchangeOffers,w.items)}:{}),combatStyle:p.combatStyle,weaponSheathed:!!(game.rangeRun?.sheathed??p.weaponSheathed),quickFood:null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
+    position:{x:exit?.x??Math.round((p.testFlight?.scene===game.scene?p.testFlight.safe.x:p.x)*100)/100,y:exit?.y??Math.round((p.testFlight?.scene===game.scene?p.testFlight.safe.y:p.y)*100)/100,facing:exit?.facing??p.facing,mapId:exit?.mapId??validMapId(w,p.mapId),gameMinutes:game.clock.minutes,stationTunnel:!exit&&p.stationTunnel===true,layoutVersion:2,abyssalHighestClear:p.abyssalHighestClear??0,staminaShards:restoreShards(p.staminaShards),ratQuest:ratState(game.ratQuest),elevation:p.elevation??0,lodestones:restoreLodestones(p.lodestones),mineResources:Object.fromEntries(Object.values(w.interiors).filter(d=>d.mine&&([...d.rocks.values()].some(r=>r.remaining<r.maxHardness)||d.objects.some(o=>o.id.startsWith("rock-drop-")||d.customMineFloor&&o.id.startsWith("tree-drop-"))||d.customMineFloor&&[...d.trees.values()].some(t=>t.remaining<t.maxHardness))).map(d=>[d.id,{rocks:[...d.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),mined:d.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),...(d.customMineFloor?{trees:[...d.trees.values()].filter(t=>t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),felled:d.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected,quantity:o.quantity}))}:{})}])),dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,slimeBurrowDiscovered:p.slimeBurrowDiscovered===true,guidesSeen:restoreGuides(game.guidesSeen),farmEstateVersion:1,farmLand:[...(w.farmLand??[])],farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true,testExchangeOffers:restoreOffers(game.exchangeOffers,w.items)}:{}),combatStyle:p.combatStyle,weaponSheathed:!!(game.rangeRun?.sheathed??p.weaponSheathed),quickFood:null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
     character:restoreCharacter(p.character),bank:structuredClone(game.bank),fisherQuest:{...game.fisherQuest},pickupRemaining:Object.fromEntries([...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
     messages:game.messages.snapshot(),
     shopPurchases:{...game.shopPurchases},
@@ -114,9 +115,19 @@ export function restoreSave(game,state){
   const missingMine=typeof pos?.mapId==="string"&&pos.mapId.startsWith("ore-mine-")&&!w.interiors[pos.mapId];const safe=w.spawn??w.houseReturn;
   const savedExit=missingMine?{x:(safe.x+.5)*w.tileSize,y:(safe.y+.5)*w.tileSize,mapId:"outside",facing:"down"}:legacyBoardwalkExit(w,pos)??dungeonSavePosition(w,{mapId:pos?.mapId}),mapId=savedExit?.mapId??validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);if(scene.arcade||scene.arcadeBar)p.weaponSheathed=true;
   if(savedExit){p.x=savedExit.x;p.y=savedExit.y;p.mapId=savedExit.mapId;p.facing=savedExit.facing;}
-  if(!savedExit&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
-  else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
-  else if(!savedExit&&pos&&mapId==="outside"){
+  let walkableSave=false;
+  if(!savedExit&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)){
+   const x=pos.x+(mapId==="outside"?offset*w.tileSize:0);
+   // Older saves could only be under the tracks here. New saves distinguish
+   // the tunnel from the surface so neither location reloads into the other.
+   p.stationTunnel=mapId==="outside"&&centralSavedTunnel(w,x/w.tileSize,pos.y/w.tileSize,pos.stationTunnel);
+   const oldX=p.x,oldY=p.y;p.x=x;p.y=pos.y;
+   walkableSave=canOccupy(scene,x,pos.y,p.radius,{terrainSlopes:p.stationTunnel});
+   if(walkableSave)p.mapId=mapId;
+   else{p.x=oldX;p.y=oldY;p.stationTunnel=false;}
+  }
+  if(!walkableSave&&mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
+  else if(!walkableSave&&!savedExit&&pos&&mapId==="outside"){
    const t=w.tileSize,q=reservoirShore(w,pos.x+offset*t,pos.y,(x,y)=>areaAccess(w,p,x,y,p.radius)&&canOccupy(w,x,y,p.radius,{terrainSlopes:true})&&slopeAt((a,b)=>walkHeight(w,a,b),x/t,y/t).grade<=.55);
    if(q){p.x=q.x;p.y=q.y;p.mapId="outside";}
   }
