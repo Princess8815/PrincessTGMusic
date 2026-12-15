@@ -16,8 +16,8 @@ import {editedGrassTile,editedWaterTile,installTerrainWater} from "./terrain-bru
 import {surfaceMineAt} from "./custom-mines.js";
 import {woodlandSpecies,treeNoise} from "./woodland.js";
 import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
-// An expedition is a terrain-only preview of new areas. Only its current 3x3
-// neighborhood is materialized. Existing Willowfin resources and saves stay intact.
+// Outdoor tiles are sampled on demand. Nearby lodestones have a separate
+// lightweight neighborhood; loading a lodestone never generates terrain.
 const TILES={w:"W",f:"G",d:"@",g:"G",s:"~",b:"%",m:"^",r:"@",p:"G",h:"G",i:"G",c:"G"};
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 // Sample an interpolated atlas field in global tile coordinates. Shared edges
@@ -130,7 +130,7 @@ export function globalLodestone(l){
  return Number.isFinite(l.localX)&&Number.isFinite(l.localY)?{x:l.localX,y:l.localY}:{x:Math.floor(fromAtlasAxis((l.x+.5)*CHUNK,HOME_X)),y:Math.floor(fromAtlasAxis((l.y+.5)*CHUNK-2,HOME_Y))};
 }
 export class ExpeditionWindow{
- constructor(world){this.world=world;this.chunks=new Map();this.center=null;this.signature="";this.activeObjects=[];this.resourceCache=new Map();this.mineLayouts=[];this.fenceCache=new Map();}
+ constructor(world){this.world=world;this.center=null;this.signature="";this.resourceCache=new Map();this.mineLayouts=[];this.fenceCache=new Map();}
  attach(player,{deferLadders=false}={}){
   const w=this.world;this.player=player;w.assetPlayer=player;w.continuousOutdoor=true;
   w.streamRockDamage??=new Map();w.streamRockAt=(x,y)=>this.rockAt(x,y);w.streamRockTile=(x,y)=>this.rockTile(x,y);w.streamPhysicalGroundTile=(x,y)=>editedWaterTile(w,x,y,this.baseTile(x,y));w.streamGroundTile=(x,y)=>editedGrassTile(w,x,y,w.streamPhysicalGroundTile(x,y));w.bridgeNativeTile=(x,y)=>this.nativeBaseTile(x,y);w.streamTreeDamage??=new Map();w.streamTreeAt=(x,y)=>this.treeAt(x,y);w.streamTreeTile=(x,y)=>this.treeTile(x,y);w.visualTile=(x,y)=>this.tile(x,y);
@@ -207,11 +207,11 @@ export class ExpeditionWindow{
   const t=this.world.tileSize,a=areaAtGlobal(p.x/t,p.y/t);if(!a)return;
   const sig=String(p.paidMembership)+":"+String(p.completedQuests?.includes("fishermens_lost_rod"));
   if(this.center?.x===a.x&&this.center?.y===a.y&&sig===this.signature)return;
-  if(sig!==this.signature){this.chunks.clear();this.resourceCache.clear();}
+  if(sig!==this.signature)this.resourceCache.clear();
   this.signature=sig;this.center={x:a.x,y:a.y};
-  const areas=neighborhood(a.x,a.y),wanted=new Set(areas.map(a=>a.x+","+a.y));
-  for(const k of this.chunks.keys())if(!wanted.has(k))this.chunks.delete(k);
-  for(const a of areas){const k=a.x+","+a.y;if(!this.chunks.has(k))this.chunks.set(k,buildChunk(a,p));}
+  const wanted=new Set(neighborhood(a.x,a.y).map(a=>a.x+","+a.y));
+  // Do not prebuild 24×24 tile arrays for these nine areas: baseTile and
+  // rendering use the same continuous sampler on demand instead.
   // Do not overwrite the array itself: resource and pickup code shares it.
   const w=this.world;
   w.objects=w.objects.filter(o=>!o.streamedLodestone);
