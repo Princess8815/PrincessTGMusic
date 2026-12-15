@@ -66,6 +66,18 @@ export function buildRig(T,group,piece,appearance,armor){
  if(appearance.neck==="Necklace"){for(let i=0;i<9;i++){const a=i*Math.PI/8;at("body","ball",accessory,Math.cos(a)*.17,.60-Math.sin(a)*.11,.205,.035,.035,.035);}at("body","ball",accessory,0,.46,.215,.065,.075,.035);}
  if(appearance.neck==="Bow tie"){for(const s of [-1,1])at("body","ball",accessory,s*.075,.58,.218,.13,.075,.045,0,s*.3);at("body","ball",accessory,0,.58,.245,.06,.06,.045);}
 
+ if(appearance.tutorialCostume==="grower"){
+  at("body","ball",0x593b47,0,.36,.22,.32,.35,.049);
+  at("body","box",0xf6d9a3,0,.38,.25,.16,.117,.026);
+  for(const x of [-.12,.12])at("body","box",0x593b47,x,.51,.207,.04,.21,.025,0,x);
+  at("body","ball",0xa77a52,-.22,.37,-.071,.18,.22,.24);
+ }else if(appearance.tutorialCostume==="scout"){
+  at("body","ball",0x173d63,0,.44,-.165,.38,.46,.145);
+  at("body","box",0x1f5576,-.13,.43,.17,.085,.40,.04,0,-.40);
+  at("body","ball",0xd6eeaa,.098,.49,.221,.087,.087,.038,0,0,"gloss");
+  at("head","ball",0x194667,.17,.98,-.03,.35,.113,.35,0,-.16);
+  at("head","ball",0x8de3cd,.27,1.035,.034,.14,.038,.17,0,.27);
+ }
  armor((type,c,x,y,z,w,h,d,ry=0,rz=0,part="body",finish="metal")=>at(part,type,c,x,y,z,w,h,d,ry,rz,finish),appearance.gear);
  const grip=new T.Group();grip.position.set(0,-.12,.065);parts.rightElbow.add(grip);parts.grip=grip;
  return parts;
