@@ -6,7 +6,7 @@ workers_dev = true
 [vars]
 FIREBASE_PROJECT = "music-and-poetry"
 CHAT_PREVIEW_ENABLED = "no"
-CHAT_PREVIEW_ORIGIN = "https://feat-axolotl-2-1-2-social-preview.princesstgcreations.pages.dev"
+CHAT_PREVIEW_ORIGIN = "https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev"
 
 [[d1_databases]]
 binding = "CHAT_DB"

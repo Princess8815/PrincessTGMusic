@@ -5,7 +5,7 @@ workers_dev = true
 [vars]
 FIREBASE_PROJECT = "music-and-poetry"
 SOCIAL_PREVIEW_ENABLED = "no"
-SOCIAL_PREVIEW_ORIGIN = "https://feat-axolotl-2-1-2-social-preview.princesstgcreations.pages.dev"
+SOCIAL_PREVIEW_ORIGIN = "https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev"
 SOCIAL_PREVIEW_UIDS = ""
 [[d1_databases]]
 binding = "DB"

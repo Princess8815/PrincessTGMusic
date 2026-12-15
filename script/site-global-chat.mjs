@@ -1,4 +1,4 @@
-const PREVIEW_HOST="feat-axolotl-2-1-2-social-preview.princesstgcreations.pages.dev";
+const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
 const API="https://princesstg-site-chat-preview.transgirl1991.workers.dev";
 const rpgRoom=/^\/rpg(?:\/|$)/.test(location.pathname);
 const roomTitle=rpgRoom?"Axolotl RPG Chat":"Global Chat";

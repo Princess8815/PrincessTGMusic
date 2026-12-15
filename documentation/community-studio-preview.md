@@ -4,7 +4,7 @@ This branch combines Friends, site chat, the separate Axolotl RPG 2.1.2 chat
 room, and Member Voice Studio plus Local Music for Voice and Video Studio.
 Production, the live wallet, standalone game branches, and the separate Suno
 preview are not changed. The combined landing page is `/pages/community-preview`
-on the `feat-axolotl-2-1-2-social-preview.princesstgcreations.pages.dev` branch.
+on the `feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev` branch.
 
 ## Deploy only private services
 
