@@ -42,9 +42,8 @@ const centers=(function(){
  return tiles;
 })();
 const trailCenters=new Set(centers.map(([x,z])=>key(x,z)));
-// Keep the old hillside footpath, without bringing back the park gate.
-const altarTrail=[[12,-38],[23,-38],[23,-37],...Array.from({length:9},(_,i)=>[23+i,-36]),...Array.from({length:10},(_,i)=>[13+i,-38])];
-const altarTrailKeys=new Set(altarTrail.map(([x,z])=>key(x,z)));
+// Foot-worn trail to the altar. It ends at the clearing, not at the old park gate.
+export const AIR_ALTAR_FOOTPATH=Object.freeze([[31.5,-35.65],[28.5,-35.55],[26,-35.9],[23.8,-37.35],[21.6,-38.4],[19.6,-38.7],[17.5,-37.95],[16.5,-36.85]].map(Object.freeze));
 export const PARK_RIDE_PLOTS=[
  {id:"star-coaster",name:"Starlight Comet Coaster",x:16,z:15,width:24,depth:22,theme:"astral",path:"cobble",color:0x786dda},
  {id:"moon-wheel",name:"Moonlight Observation Wheel",x:44,z:15,width:14,depth:10,theme:"moon",path:"sand",color:0xe1b858},
@@ -62,7 +61,12 @@ export const LAW_GARDEN_TILE={x:13,y:68};
 
 function approachTiles(w){
  w.combatTerrain??=new Map();
- for(const [x,z,local] of [...centers,...altarTrail.map(([x,z])=>[x,z,true])]){
+ const clearing=[[16,-36],[16,-37],[16,-38]];
+ for(let i=1;i<AIR_ALTAR_FOOTPATH.length;i++){
+  const [x,z]=AIR_ALTAR_FOOTPATH[i-1],[a,b]=AIR_ALTAR_FOOTPATH[i];
+  for(let t=0;t<=1;t+=.1)clearing.push([Math.floor(x+(a-x)*t),Math.floor(z+(b-z)*t)]);
+ }
+ for(const [x,z,local] of [...centers,...clearing.map(([a,b])=>[a,b,true])]){
   for(let dx=local?0:-1;dx<=(local?0:1);dx++)for(let dz=-1;dz<=1;dz++){
    const tx=x+dx,tz=z+dz,k=key(tx,tz),current=w.combatTerrain.get(k);
    // No buildings, doors or edited water are rewritten. Existing authored
@@ -70,14 +74,13 @@ function approachTiles(w){
    const tile=w.tiles?.[tz]?.[tx];
    if((tile&&!"GLP@".includes(tile))||(current&&!"GLP@".includes(current)))continue;
    const occupied=(w.buildings??[]).some(b=>tx>=b.x-1&&tx<b.x+(b.width??1)+1&&tz>=b.y-1&&tz<b.y+(b.height??1)+1);
-   if(!occupied)w.combatTerrain.set(k,(trailCenters.has(k)||altarTrailKeys.has(k))?"P":current??"G");
+   if(!occupied)w.combatTerrain.set(k,!local&&trailCenters.has(k)?"P":current??"G");
   }
  }
 }
 export function themeParkTrailPath(w,x,z){
  if(w.id!=="outside"||!w.outdoorBoardwalk)return null;
  if(w.streamGroundTile?.(x,z)==="W"||w.assetGround?.has(key(x,z)))return null;
- if(altarTrailKeys.has(key(x,z)))return {id:"gravel",rotation:1};
  return w.outdoorBoardwalk.paths.get(key(x,z))??(trailCenters.has(key(x,z))?{id:"wood",rotation:0}:null);
 }
 
