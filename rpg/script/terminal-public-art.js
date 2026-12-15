@@ -1,73 +1,94 @@
-import {CENTRAL_HALL as H,CENTRAL_BRIDGE as B,CENTRAL_RAMPS as RAMPS,CENTRAL_TRACKS as TRACKS,centralRampLift} from "./terminal-public-layout.js";
-const brick=0x9b6752, trim=0xd1bf9e, plinth=0x79766e, beam=0x304657, roof=0x29485a, glass=0x88b3c5, light=0xffe4b0;
+import {STATION_ROOMS,STATION_WALLS,STATION_APRON,CENTRAL_BRIDGE as B,CENTRAL_RAMPS as RAMPS,CENTRAL_TRACKS as TRACKS,centralRampLift} from "./terminal-public-layout.js";
+const brick=0xa47761,trim=0xe3d1ad,plinth=0x7e766f,beam=0x304757,roof=0x33505b,glass=0x9bc4d2,light=0xffe6b0;
+const colors={lobby:0xd8ba93,platforms:0xafb3ac,tickets:0xb9a08a,waiting:0xc4a47b,market:0xbd9773,restrooms:0xb8d0c9};
 export function drawCentralConcourse(add,terminal,ground,sign,frame){
  const y=terminal.height??ground(terminal.x,terminal.z),pos=frame.toWorld;
  const box=(c,u,h,v,w,t,d,rz=0,rx=0,kind="box")=>{const [x,z]=pos(u,v);add(kind,c,x,y+h,z,w,t,d,-frame.r*Math.PI/2,rz,rx);};
- const label=(text,u,h,v,w,t,across=false)=>sign(text,0,y+h,0,w,t,false,across?{r:frame.r-1,toWorld:(a,b)=>pos(u+b,v-a)}:{r:frame.r,toWorld:(a,b)=>pos(u+a,v+b)},!across);
- const mid=(H.west+H.east)/2,len=H.half*2;
- box(trim,mid,-.055,0,H.east-H.west+.3,.16,len+.27);
- box(plinth,mid,-.29,0,H.east-H.west+.16,.41,len+.17);
- box(trim,H.east+.46,-.055,0,1,.14,3.45);
- for(const u of [H.west,H.east]){
-  box(brick,u,3.28,0,.25,.66,len);
-  if(u===H.west){
-   const edge=H.platformDoor+.96,midway=(edge+H.half)/2,size=H.half-edge;
-   box(plinth,u,.40,midway,.31,.80,size);
-   box(brick,u,1.06,midway,.26,.60,size);
-   box(glass,u,2.06,midway,.15,1.39,size);
-   box(trim,u,1.41,midway,.36,.12,size);
-   box(trim,u,2.76,midway,.36,.14,size);
-   for(let v=edge;v<H.half+.1;v+=1.27)box(beam,u,2.08,v,.23,1.61,.115);
-   box(trim,u,2.50,H.platformDoor,.37,.25,1.94);
-   for(const d of [-1,1])box(trim,u,1.22,H.platformDoor+d*.97,.33,2.42,.18);
+ const label=(text,u,h,v,w,t,axis="u",side=1)=>{
+  const f=axis==="u"?{r:frame.r-1,toWorld:(a,b)=>pos(u+b,v-a)}:{r:frame.r,toWorld:(a,b)=>pos(u+a,v+b)};
+  sign(text,0,y+h,0,w,t,false,f,side<0);
+ };
+ const block=(c,axis,a,m,h,length,height,thickness,kind="box")=>axis==="u"?box(c,a,h,m,thickness,height,length,0,0,kind):box(c,m,h,a,length,height,thickness,0,0,kind);
+ for(const q of [...STATION_ROOMS,STATION_APRON]){
+  const u=(q.u0+q.u1)/2,v=(q.v0+q.v1)/2,w=q.u1-q.u0,d=q.v1-q.v0;
+  box(colors[q.id]??0xb5a58c,u,-.06,v,w,.155,d);
+  box(plinth,u,-.25,v,w,.27,d);
+  if(!q.id)continue;
+  const inlay=q.id==="lobby"?0x9c785b:q.id==="platforms"?0x6a8c88:0xa58b71;
+  for(const off of [-1,1])box(inlay,u+off*(w/2-.30),.022,v,.095,.018,d-.16);
+  for(let x=q.u0+.62;x<q.u1-.2;x+=1.28)box(0xc6ac8f,x,.024,v,.018,.009,d-.35);
+  if(q.id==="lobby"){
+   // The taller atrium has a raised, glazed central lantern and arched trusses.
+   const opening=1.38;
+   for(const side of [-1,1]){
+    box(roof,u+side*(w+opening)/4,5.53,v,(w-opening)/2+.33,.22,d+.53);
+    box(trim,u+side*(w+opening)/4,5.40,v,(w-opening)/2+.15,.089,d+.06,0,0,"ceiling-box");
+    box(glass,u+side*.62,5.92,v,1.45,.12,d+.36,-side*.30,0,"station-glass");
+    box(beam,u+side*.75,5.78,v,.093,.16,d+.55);
+   }
+   box(beam,u,6.15,v,.17,.18,d+.51);
+   for(let z=q.v0+.22;z<=q.v1;z+=3.35){
+    for(let j=0;j<10;j++){
+     const a=Math.PI*j/10,b=Math.PI*(j+1)/10,x1=u+2.75*Math.cos(a),x2=u+2.75*Math.cos(b),h1=4.22+1.46*Math.sin(a),h2=4.22+1.46*Math.sin(b);
+     box(0x8b603e,(x1+x2)/2,(h1+h2)/2,z,Math.hypot(x2-x1,h2-h1)+.05,.11,.17,Math.atan2(h2-h1,x2-x1));
+    }
+    for(const cup of [-1,1])box(light,u+cup*1.72,4.22,z,.38,.17,.41,0,0,"glow-box");
+   }
+   for(const edge of [q.v0,q.v1]){box(brick,u,5.07,edge,w,.77,.24);box(glass,u,5.77,edge,1.54,.76,.12,0,0,"station-glass");}
+  }else{
+   box(roof,u,q.height+.17,v,w+.22,.22,d+.25);
+   box(0xe2d6b9,u,q.height-.06,v,w-.13,.12,d-.13,0,0,"ceiling-box");
+   for(let j=q.v0+1.24;j<q.v1-.55;j+=3.15)box(light,u,q.height-.19,j,1.16,.085,.19,0,0,"glow-box");
+  }
+ }
+ for(const {axis,at,from,to,style,name} of STATION_WALLS){
+  const mid=(from+to)/2,len=to-from;
+  const lobby=axis==="u"&&(at===8.5||at===14.5)||axis==="v"&&(at===-6||at===18)&&mid>=8.5&&mid<=14.5;
+  const top=lobby?5.42:3.78;
+  if(style==="door"){
+   block(trim,axis,at,mid,2.69,len+.16,.26,.40);
+   for(const a of [from,to])block(trim,axis,at,a,1.28,.16,2.56,.38);
+   if(top>2.86)block(brick,axis,at,mid,(2.86+top)/2,len,top-2.86,.22);
+   const primary=name==="WILLOWFIN CENTRAL",w=Math.min(len+.10,primary?3.62:3.20);
+   if(name){
+    if(axis==="u"){
+     label(name,at+.19,2.71,mid,w,.335,"u",1);
+     if(!primary)label(name,at-.19,2.71,mid,w,.335,"u",-1);
+    }else{
+     label(name,at===-6?mid:mid,2.71,at-.19,w,.335,"v",-1);
+     if(!primary)label(name,mid,2.71,at+.19,w,.335,"v",1);
+    }
+   }
    continue;
   }
-  for(const side of [-1,1]){
-   const v=side*4.43;
-   box(plinth,u,.35,v,.31,.70,6.35);
-   box(brick,u,1.03,v,.26,.66,6.35);
-   box(glass,u,2.05,v,.15,1.42,6.18);
-   for(let j=0;j<=5;j++)box(beam,u,2.06,side*(1.29+j*1.24),.25,1.58,.095);
-   box(beam,u,2.67,v,.28,.088,6.26);
-   box(trim,u,1.39,v,.36,.12,6.37);
-   box(trim,u,2.77,v,.37,.14,6.37);
-  }
-  box(trim,u,2.52,0,.36,.26,2.68);
-  for(const v of [-1.22,1.22]){
-   box(trim,u,1.27,v,.36,2.55,.25);
-   box(beam,u+(u<H.east?.32:-.32),1.03,v*.86,.64,2.04,.11);
-   box(glass,u+(u<H.east?.32:-.32),1.46,v*.86,.46,.77,.12);
-  }
+  if(style==="window"&&len>1.4){
+   block(brick,axis,at,mid,.67,len,1.34,.25);
+   block(trim,axis,at,mid,1.34,len,.125,.335);
+   block(glass,axis,at,mid,2.03,len,1.30,.09,"station-glass");
+   block(brick,axis,at,mid,(2.72+top)/2,len,top-2.72,.25);
+   const n=Math.ceil(len/1.34);
+   for(let i=0;i<=n;i++)block(beam,axis,at,from+i*len/n,2.04,.086,1.38,.17);
+  }else block(style==="partition"?0xb7cbc4:style==="pier"?0xbc9278:brick,axis,at,mid,top/2,len,top,.24);
+  block(plinth,axis,at,mid,.15,len,.28,.31);
+  if(style!=="partition")block(trim,axis,at,mid,top-.22,len,.12,.30);
  }
- for(const v of [-H.half,H.half]){
-  box(brick,mid,1.78,v,H.east-H.west+.2,3.56,.26);
-  box(trim,mid,.33,v,H.east-H.west+.28,.66,.27);
-  box(plinth,mid,3.34,v,H.east-H.west+.2,.15,.30);
-  for(const u of [H.west+.42,H.east-.42])box(trim,u,1.76,v,.18,3.53,.34);
-  for(let j=0;j<5;j++)box(brick,mid,3.59+j*.20,v,5.68-j*1,.24,.28);
+ // Waiting room furniture is tucked inside the room instead of into the circulation aisles.
+ for(const [u,v] of [[4.50,10.2],[4.50,15.6],[7.48,16.55]]){
+  box(0x775641,u,.48,v,.85,.15,2.10);
+  box(0x6f9d96,u+.05,.59,v,.79,.12,2.02);
+  box(0x405e60,u-.37,.85,v,.12,.54,2.00);
+  for(const z of [-.77,.77])box(beam,u,.23,v+z,.61,.45,.12);
  }
- for(const d of [-1,1]){
-  box(roof,mid+d*1.49,4.09,0,3.52,.23,len+.94,-d*.33);
-  box(beam,mid+d*3.19,3.53,0,.20,.31,len+1.03);
-  for(const v of [-5.4,-2.7,0,2.7,5.4])box(beam,H.west+(H.east-H.west)/2,3.43,v,5.47,.16,.17);
+ // For each separate restroom, a toilet and basin remain inside the room.
+ for(const [v,broad] of [[-4.5,false],[-.73,true]]){
+  box(0xe2e7dc,19.30,.48,v,.76,.43,.88);
+  box(0xe8ede4,19.64,.76,v,.25,.49,.59);
+  box(0xe6eee6,18.33,.91,v+(broad?1.1:-1.12),.72,.13,.43);
+  box(glass,18.39,1.48,v+(broad?1.32:-1.34),.54,.55,.027);
  }
- box(0x718998,mid,4.63,0,.29,.14,len+.95);
- for(const v of [-5.6,-2.8,0,2.8,5.6])box(light,mid,3.16,v,1.10,.085,.17,0,0,"glow-box");
- label("WILLOWFIN CENTRAL",H.east+.24,3.22,0,3.94,.37,true);
- label("PLATFORMS 1–4  ·  VIA FOOTBRIDGE",H.west+.24,2.83,-5.24,3.77,.30,true);
- // Two full restroom rooms, each entered off the concourse, not trackside.
- for(const u of [5.08,7.33]){
-  for(const side of [-1,1])box(0xb6cbc9,u+side*.78,1.34,5.1,.34,2.65,.12);
-  box(0xb6cbc9,u,2.47,5.1,1.60,.40,.12);
-  box(beam,u+.53,1.08,5.60,.088,2.14,1.05);
-  box(glass,u+.53,1.50,5.60,.093,.59,.55);
-  box(0xd1d8cf,u,.46,7.20,.55,.34,.47);
-  box(0xe2e5dd,u,.68,7.49,.50,.55,.16);
-  box(0xe4eee9,u,.93,6.44,.70,.15,.43);
-  box(glass,u,1.46,6.64,.50,.54,.05);
- }
- box(0xb6cbc9,6.27,1.29,6.42,.16,2.58,2.56);
- label("RESTROOMS",6.22,2.80,4.99,2.33,.28);
+ // Hallway arrows sit around the corner where passengers make the choice.
+ label("TICKETS  ·  PLATFORMS",11.15,2.50,-1.20,2.66,.30,"v",-1);
+ label("WAITING LOUNGE  ·  MARKET",11.15,2.50,8.7,3.37,.29,"v",-1);
  // Fences beside the railway discourage track access; the platform doors
  // face the train and boarding is by interaction, not by stepping down.
  for(const [i,u] of TRACKS.entries()){
