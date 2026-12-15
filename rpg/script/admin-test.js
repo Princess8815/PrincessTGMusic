@@ -1,4 +1,4 @@
-import {consoleConfirm} from "./console-keyboard.js?v=willowfin-confirm-1";
+import {consoleConfirm,chooseWillowfinOpening} from "./console-keyboard.js?v=willowfin-chooser-1";
 import {renderDevStats} from "./dev-stats.js";
 import {setTestStamina,startTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {canOccupy} from "./world.js";
@@ -10,8 +10,7 @@ const $=id=>document.getElementById(id);
 export class AdminTestMode{
   constructor(game){
     this.game=game;this.allowed=false;this.statsButton=$("rpg-dev-stats-open");this.statsDialog=$("rpg-dev-stats-dialog");this.statsContent=$("rpg-dev-stats-content");this.statsButton.onclick=()=>void this.openStats();$("rpg-dev-stats-close").onclick=()=>this.statsDialog.close();this.statsDialog.addEventListener("close",()=>{this.statsContent.replaceChildren();game.clearKeys();if(game.active)game.canvas.focus({preventScroll:true});});this.busy=false;this.roleRevision=0;this.checkingAccess=false;
-    this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");this.replay=$("rpg-test-replay-willowfin");this.replay.onclick=()=>void this.replayOpening();
-    this.restartTutorial=$("rpg-test-restart-willowfin");this.restartTutorial.onclick=()=>void this.replayOpening(true);
+    this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");this.replay=$("rpg-test-replay-willowfin");this.replay.onclick=()=>void this.chooseOpening();
     // Keep the staff entry point visible above the skill list, even in a skill guide.
     const overview=$("skills-overview");
     this.accessRow=document.createElement("div");this.accessRow.className="inventory-help";this.accessRow.hidden=true;
@@ -72,7 +71,6 @@ export class AdminTestMode{
     this.controls.hidden=!this.allowed||!g.player;
     this.form.hidden=!this.allowed||!test;
     this.replay.hidden=!statsAllowed;this.replay.disabled=this.busy||!statsAllowed;
-    this.restartTutorial.hidden=!statsAllowed;this.restartTutorial.disabled=this.busy||!statsAllowed;
     this.itemForm.hidden=!this.allowed||!test;for(const el of [this.itemSearch,this.item,this.quantity,this.give])el.disabled=this.busy||!test||!this.allowed;
     if(test&&this.catalog!==g.world?.items){this.catalog=g.world?.items;this.listItems();}
     this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;this.staminaPanel.hidden=!this.allowed||!test;for(const el of [this.staminaMax,this.refill,this.setStamina,this.flightButton,this.staminaAdd,this.staminaReset])el.disabled=this.busy||!test||!this.allowed;this.staminaMax.value=String(g.player?.stats?.maxStamina??50);this.flightButton.textContent=g.player?.testFlight?"Disable flight / land":"Enable test flight";
@@ -106,6 +104,14 @@ export class AdminTestMode{
     this.level.removeAttribute("max");this.level.value=String(skill.level);
   }
   canUse(s){return this.allowed&&this.game.active&&s?.uid&&!s.blocked&&!s.resetting&&!s.deathPending&&!s.bankPending&&s.auth.currentUser?.uid===s.uid;}
+  async chooseOpening(){
+    const g=this.game,s=g.saves,dialog=$("skills-dialog"),revision=this.roleRevision;
+    if(this.busy||!dialog?.open||!this.canUse(s))return;
+    this.busy=true;this.refresh();
+    let choice;try{choice=await chooseWillowfinOpening();}finally{this.busy=false;this.refresh();}
+    if(!choice||!dialog.open||g.saves!==s||this.roleRevision!==revision||!this.canUse(s))return;
+    await this.replayOpening(choice==="restart");
+  }
   async replayOpening(restart=false){
     const g=this.game,s=g.saves,dialog=$("skills-dialog"),uid=s?.uid,revision=this.roleRevision;
     const safe=()=>this.canUse(s)&&g.saves===s&&s.uid===uid&&revision===this.roleRevision&&

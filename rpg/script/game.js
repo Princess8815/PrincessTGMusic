@@ -84,7 +84,7 @@ import { restoreSave } from "./save-state.js";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
-import { AdminTestMode } from "./admin-test.js?v=willowfin-restart-1";
+import { AdminTestMode } from "./admin-test.js?v=willowfin-chooser-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
 import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-restart-1";

@@ -64,6 +64,19 @@ export function consoleConfirm(title,message,{confirmLabel="Confirm name",cancel
  });
 }
 
+export function chooseWillowfinOpening(){
+ return new Promise(resolve=>{
+  const title="Willowfin opening",d=element("dialog"),actions=element("div");
+  d.className="game-dialog rpg-console-keyboard";d.setAttribute("aria-label",title);
+  actions.className="rpg-console-actions";
+  const cancel=button("Cancel",()=>d.close("cancel"));
+  actions.append(cancel,button("Replay cutscene",()=>d.close("replay")),button("Restart tutorial quest",()=>d.close("restart")));
+  d.append(element("h2",title),element("p","Replay preserves your progress. Restart begins First Roots in Willowfin again."),actions);document.body.append(d);
+  d.addEventListener("close",()=>{const choice=d.returnValue;d.remove();resolve(choice==="replay"||choice==="restart"?choice:null);},{once:true});
+  d.showModal();cancel.focus();
+ });
+}
+
 export function showConsoleColor(field,afterClose){
  if(field.disabled||field.readOnly)return null;
  const label=field.labels?.[0]?.textContent?.trim()||"Color",dialog=element("dialog"),sliders=element("div");
