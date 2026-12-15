@@ -12,15 +12,15 @@ export function essenceTimeLabel(run,now=Date.now()){
  const seconds=Math.max(0,Math.ceil((run.endsAt-now)/1000));
  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
 }
-export function essenceEntryAllowed(game){
- if(game.combat.hostile()){game.notify("Escape combat before entering the dungeon.");return false;}
- if(game.player.testFlight||game.player.mount||game.player.jumpActive||game.player.climb){game.notify("Enter from the ground and on foot.");return false;}
- if(game.dying||game.saves?.blocked||game.saves?.deathPending||game.saves?.bankPending){game.notify("You cannot enter right now.");return false;}
+export function essenceEntryAllowed(game,{quiet=false}={}){
+ if(game.combat.hostile()){if(!quiet)game.notify("Escape combat before entering the dungeon.");return false;}
+ if(game.player.testFlight||game.player.mount||game.player.jumpActive||game.player.climb){if(!quiet)game.notify("Enter from the ground and on foot.");return false;}
+ if(game.dying||game.saves?.blocked||game.saves?.deathPending||game.saves?.bankPending){if(!quiet)game.notify("You cannot enter right now.");return false;}
  return !!game.world?.items?.[ESSENCE_ITEM];
 }
-export function enterEssenceMine(game,now=Date.now()){
+export function enterEssenceMine(game,now=Date.now(),{quiet=false}={}){
  const hub=game.world.interiors?.[TRIAL_HUB];
- if(!hub||isEssenceMining(game)||!essenceEntryAllowed(game))return false;
+ if(!hub||isEssenceMining(game)||!essenceEntryAllowed(game,{quiet}))return false;
  const inHub=game.scene===hub;
  if(inHub ? hub.trialOpenSeals!==7 : game.scene.dungeon)return false;
  if(!inHub){
