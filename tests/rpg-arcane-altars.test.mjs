@@ -66,17 +66,20 @@ test("all trials have unique routes and usable exits; only Air requires a jump",
  });
 });
 
-test("locator follows exact live portal coordinates or gives a clear unplaced/outside message",()=>{
+test("locator reports distance without bearing, pin coordinates or room names",()=>{
  const w=world(),notices=[],p={mapId:"outside",x:1.5*48,y:5.5*48};
  const game={world:w,player:p,notify:m=>notices.push(m)};
  assert.equal(useArcaneLocator(game,"rune_locator_air"),true);
- assert.match(notices.pop(),/Not placed/);
+ assert.equal(arcaneLocatorStatus(game),"No signal");assert.equal(notices.length,0);
  assert.equal(applyAssetEdit(w,edit("air")),true);
  assert.deepEqual(arcaneLocatorTarget(w,p),{x:264,y:264,tileX:5,tileY:5,mapId:"outside",type:"air",label:"Air Altar"});
- assert.match(arcaneLocatorStatus(game),/E · 4 tiles/);
- p.mapId="house";assert.match(arcaneLocatorStatus(game),/Outside at 5, 5/);
+ assert.equal(arcaneLocatorStatus(game),"4 tiles away");
+ p.x=9.5*48;assert.equal(arcaneLocatorStatus(game),"4 tiles away");
+ p.x=4.5*48;assert.equal(arcaneLocatorStatus(game),"1 tile away");
+ p.x=5.5*48;assert.equal(arcaneLocatorStatus(game),"0 tiles away");
+ p.mapId="house";assert.equal(arcaneLocatorStatus(game),"No signal");
  assert.equal(useArcaneLocator(game,"rune_locator_air"),true);
- assert.equal(arcaneLocatorTarget(w,p),null);
+ assert.equal(arcaneLocatorTarget(w,p),null);assert.equal(arcaneLocatorStatus(game),"");
 });
 
 test("the Boardwalk garden Law Altar is unique and the locator leads through the entrance",()=>{
@@ -89,12 +92,23 @@ test("the Boardwalk garden Law Altar is unique and the locator leads through the
  assert.equal(arcaneLocatorTarget(w,p).mapId,park.id);
  assert.equal(arcaneLocatorWaypoint(w,p).mapId,w.id);
  assert.equal(arcaneLocatorWaypoint(w,p).tileX,6);
- assert.match(arcaneLocatorStatus({world:w,player:p}),/via Boardwalk/);
+ assert.equal(arcaneLocatorStatus({world:w,player:p}),"3 tiles away");
  moveThroughPortal(w,p,w.portals[0]);
- assert.equal(arcaneLocatorWaypoint(w,p).tileY,68);
+ assert.equal(arcaneLocatorWaypoint(w,p).tileY,68);assert.match(arcaneLocatorStatus({world:w,player:p}),/^\d+ tiles? away$/);
  assert.equal(moveThroughPortal(w,p,park.portals[0]),park);
  const trial=moveThroughPortal(w,p,park.portals[0],{inventory:{count:id=>Number(id==="rune_locator_law")}});
  assert.equal(trial.arcaneTrial.type,"law");
  assert.equal(moveThroughPortal(w,p,trial.portals[0]),park);
  assert.equal(p.y,69.5*48);
+});
+
+test("locator HUD is a standalone top banner, not an icon in either map",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const read=path=>readFile(new URL("../rpg/"+path,import.meta.url),"utf8");
+ const [entry,style,maps]=await Promise.all([read("index.html"),read("styles/arcane-hud.css"),read("script/maps.js")]);
+ assert.match(entry,/<output id="rpg-arcane-locator"[^>]*hidden><\/output>/);
+ assert.equal((entry.match(/id="rpg-arcane-locator"/g)??[]).length,1);
+ assert.match(style,/#rpg-arcane-locator\{[^}]*top:[^}]*font:800/s);
+ assert.doesNotMatch(maps,/arcaneLocator(?:Waypoint|Target)/);
+ assert.match(maps,/drawHomeArrow/);
 });
