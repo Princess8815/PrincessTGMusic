@@ -1,3 +1,4 @@
+import {drawCentralTrainHalls} from "./terminal-train-halls.js";
 import {drawCentralConcourse} from "./terminal-public-art.js";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
@@ -10,12 +11,17 @@ export function terminalArtFrame(terminal){
 export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=>{}){
  if(!terminal)return false;
  const frame=terminalArtFrame(terminal), pos=(u,v)=>frame.toWorld(u,v);
- if(!near(terminal.x,terminal.z,25))return false;
+ if(!near(terminal.x,terminal.z,terminal.publicConcourse?46:25))return false;
  const y=terminal.height??ground(terminal.x,terminal.z),len=terminal.length??16,half=len/2;
  const tracks=terminal.trackOffsets??TERMINAL_TRACK_OFFSETS;
  const box=(c,u,h,v,w,t,d,ry=0,rz=0,rx=0,mesh="box")=>{
   const [x,z]=pos(u,v);add(mesh,c,x,y+h,z,w,t,d,ry-frame.r*Math.PI/2,rz,rx);
  };
+ if(terminal.publicConcourse){
+  drawCentralConcourse(add,terminal,ground,sign,frame);
+  drawCentralTrainHalls(add,terminal,ground,sign,frame);
+  return true;
+ }
  // A sign perpendicular to the platform and visible from the entry plaza.
  const label=(s,u,h,v,w,d,facePlaza=false)=>{
   const signFrame=facePlaza?{r:frame.r-1,toWorld:(x,z)=>pos(u+z,v-x)}
@@ -49,7 +55,6 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   }
   label(k?"PLATFORM "+(k+1)+" · RESERVED":"PLATFORM 1 · BOARDING",platform,2.16,half-1.8,1.35,.22);
  }
- if(terminal.publicConcourse){drawCentralConcourse(add,terminal,ground,sign,frame);return true;}
  // End passage lets players move along the platform shoulders without
  // requiring an invisible path across the railheads.
  const edge=tracks.at(-1)-.6, passageMid=(edge+5.6)/2;

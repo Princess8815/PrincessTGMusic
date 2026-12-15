@@ -90,7 +90,10 @@ export function drawStationServices(add,world,station,sign,screen){
  }
  box(dark,11.38,3.65,-.80,3.62,1.18,.16);
  for(const u of [10,12.76])box(dark,u,4.68,-.80,.06,1.06,.07);
- screen?.(station.stationId,minutes=>terminalBoardRows(world,station,minutes,3),0,base+3.65,0,3.5,1.08,{r,toWorld:(x,z)=>at(11.38+x,-.90+z)},true);
+ const rows=minutes=>terminalBoardRows(world,station,minutes,3);
+ screen?.(station.stationId,rows,0,base+3.65,0,3.5,1.08,{r,toWorld:(x,z)=>at(11.38+x,-.90+z)},true);
+ box(dark,2.99,2.72,2.1,.12,.78,2.62);
+ screen?.(station.stationId,rows,0,base+2.72,0,2.49,.70,frame(2.905,2.1),true);
 
 }
 function makeButton(label,run){
@@ -106,7 +109,7 @@ export function interactStationService(g,stop){
  dialog.style.cssText="max-width:min(29rem,90vw);background:#162b38;color:#fff3df;border:1px solid #c6a46a;border-radius:12px;padding:20px";
  h.textContent=desk.name;dialog.append(h,p,status);
  if(desk.id==="guide"){
-  p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. Pick up a free ticket, check the departure board, then follow the footbridge signs. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
+  p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. Pick up a free ticket, check the departure board, then follow the signs for Platform 1. To reach the other train halls, go down past the waiting lounge and follow the lower concourse. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
  }else if(desk.id==="tickets"){
   p.textContent="Starlight Express · Terminal 1. Choose your destination, then take your free ticket to the platform.";
   const update=()=>{status.textContent=g.terminalOneTicket?"Ticket held for "+stationName(g.world,g.terminalOneTicket.to)+".":"";};
