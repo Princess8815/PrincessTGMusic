@@ -4,20 +4,43 @@ export const THEME_PARK="starlight-boardwalk";
 export const PARK_SIZE={width:88,height:80};
 export const PARK_ENTRY={x:43,y:78};
 export const PARK_EXIT={x:43,y:79};
-export const PARK_OUTSIDE_GATE={x:12,y:-38};
-export const PARK_OUTSIDE_RETURN={x:13,y:-38};
-const TRAIL=[[31,-36],[23,-36],[23,-38],[12,-38]];
+export const PARK_ORIGIN=Object.freeze({x:-928,y:-592});
+export const PARK_LEVEL=6;
+const PARK_RAW_LEVEL=PARK_LEVEL/.44;
+export const PARK_OUTSIDE_GATE={x:PARK_ORIGIN.x+43,y:PARK_ORIGIN.y+78};
+export const PARK_OUTSIDE_RETURN={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+2};
+export const PARK_STATION_APPROACH={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+13};
+export const PARK_AIR_TILE=Object.freeze({x:PARK_OUTSIDE_GATE.x+4,y:PARK_OUTSIDE_GATE.y+5});
+const TRAIL=[[PARK_OUTSIDE_GATE.x,PARK_OUTSIDE_GATE.y],[PARK_STATION_APPROACH.x,PARK_STATION_APPROACH.y],
+ [PARK_STATION_APPROACH.x+8,PARK_STATION_APPROACH.y+3]];
+const AIR_SPUR=Array.from({length:5},(_,i)=>[PARK_OUTSIDE_GATE.x+i,PARK_AIR_TILE.y]);
+export function outdoorParkContains(world,x,z,margin=0){
+ const p=world?.outdoorBoardwalk;
+ return !!p&&x>=p.x-margin&&z>=p.y-margin&&x<p.x+p.width+margin&&z<p.y+p.height+margin;
+}
+export function boardwalkElevation(world,x,z,raw){
+ if(!world.outdoorBoardwalk)return raw;
+ const dx=Math.max(PARK_ORIGIN.x-x,x-(PARK_ORIGIN.x+PARK_SIZE.width-1),0);
+ const dz=Math.max(PARK_ORIGIN.y-z,z-(PARK_ORIGIN.y+PARK_SIZE.height-1),0);
+ const d=Math.min(1,Math.hypot(dx,dz)/12),blend=d*d*(3-2*d);
+ return PARK_RAW_LEVEL+(raw-PARK_RAW_LEVEL)*blend;
+}
+export function legacyBoardwalkExit(w,pos){
+ if(pos?.mapId!==THEME_PARK||!w.outdoorBoardwalk)return null;
+ const t=w.tileSize;
+ return {mapId:"outside",x:(PARK_OUTSIDE_GATE.x+.5)*t,y:(PARK_OUTSIDE_GATE.y+.5)*t,facing:pos.facing??"up"};
+}
 const grass=(x,z)=>((Math.imul(x,23)^Math.imul(z,67))>>>0)%13===3?"L":"G";
 const key=(x,y)=>x+","+y;
 const centers=(function(){
  const tiles=[];
  for(let i=1;i<TRAIL.length;i++){
-  const [x,z]=TRAIL[i-1],[a,b]=TRAIL[i],dx=Math.sign(a-x),dz=Math.sign(b-z);
+  const [x,z]=TRAIL[i-1],[a,b]=TRAIL[i],dx=a-x,dz=b-z;
   const steps=Math.max(Math.abs(a-x),Math.abs(b-z));
-  for(let j=0;j<steps;j++)tiles.push([x+j*dx,z+j*dz]);
+  for(let j=0;j<steps;j++)tiles.push([Math.round(x+j*dx/steps),Math.round(z+j*dz/steps)]);
  }
  tiles.push(TRAIL.at(-1));
- return tiles;
+ return [...tiles,...AIR_SPUR];
 })();
 const trailCenters=new Set(centers.map(([x,z])=>key(x,z)));
 export const PARK_RIDE_PLOTS=[
@@ -38,8 +61,8 @@ export const LAW_GARDEN_TILE={x:13,y:68};
 function approachTiles(w){
  w.combatTerrain??=new Map();
  for(const [x,z] of centers){
-  for(let dz=-1;dz<=1;dz++){
-   const tx=x,tz=z+dz,k=key(tx,tz),current=w.combatTerrain.get(k);
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+   const tx=x+dx,tz=z+dz,k=key(tx,tz),current=w.combatTerrain.get(k);
    // No buildings, doors or edited water are rewritten. Existing authored
    // assetPaths are rendered ahead of this path and retain their surface style.
    const tile=w.tiles?.[tz]?.[tx];
@@ -50,12 +73,9 @@ function approachTiles(w){
  }
 }
 export function themeParkTrailPath(w,x,z){
- if(w.id!=="outside"||!w.interiors?.[THEME_PARK]||!trailCenters.has(key(x,z)))return null;
+ if(w.id!=="outside"||!w.outdoorBoardwalk)return null;
  if(w.streamGroundTile?.(x,z)==="W"||w.assetGround?.has(key(x,z)))return null;
- const path=w.assetPaths?.get(key(x,z));
- if(path)return path;
- for(const [a,b] of [[31,-36],[32,-36],[30,-36],[31,-35]]){const road=w.assetPaths?.get(key(a,b));if(road&&!road.id.startsWith("rail-"))return {id:road.id,rotation:1};}
- return {id:"gravel",rotation:1};
+ return w.outdoorBoardwalk.paths.get(key(x,z))??(trailCenters.has(key(x,z))?{id:"wood",rotation:0}:null);
 }
 
 export function createThemePark(w){
@@ -139,16 +159,25 @@ export function createThemePark(w){
    {id:"boardwalk-garden",name:"Law Garden",startX:0,endX:22,startY:62,endY:height},{id:"boardwalk-midway",name:"Starlight Midway",startX:22,endX:72,startY:62,endY:height},{id:"boardwalk-dock",name:"Tidemark Landing",startX:72,endX:width,startY:62,endY:height}]};
 }
 export function addThemePark(w){
- if(w.interiors[THEME_PARK])return w.interiors[THEME_PARK];
- const park=createThemePark(w);
+ if(w.outdoorBoardwalk)return w.outdoorBoardwalk;
+ const park=createThemePark(w),{x,y}=PARK_ORIGIN,{width,height}=park;
+ const paths=new Map(),terrain=w.combatTerrain??=new Map(),blocked=new Set();
+ const absolute=o=>({...o,x:x+o.x,y:y+o.y});
+ for(let z=0;z<height;z++)for(let i=0;i<width;i++){
+  const k=key(x+i,y+z),tile=park.tiles[z][i],path=park.assetPaths.get(key(i,z));
+  // Reuse the park's ride closures, but leave one open walking gate instead
+  // of the former map-edge portal.
+  const gate=z===height-1&&Math.abs(i-PARK_EXIT.x)<=2;
+  if(!park.accessTile(i,z)&&!gate)blocked.add(k);
+  terrain.set(k,["D","P"].includes(tile)||gate?"P":tile);
+  if(path||gate)paths.set(k,path??{id:"wood",rotation:0});
+ }
+ w.outdoorBoardwalk={x,y,width,height,paths,blocked,
+  parkStations:park.parkStations.map(s=>({...s,x:x+s.x,z:y+s.z})),
+  parkDecor:park.parkDecor.map(d=>({...d,x:x+d.x,z:y+d.z})),
+  objects:park.objects.filter(o=>o.type!=="sign").map(absolute)};
+ w.objects.push(...w.outdoorBoardwalk.objects);
+ w.regions.unshift(...park.regions.map(r=>({...r,name:"Starlight Boardwalk · "+r.name,startX:x+r.startX,endX:x+r.endX,startY:y+r.startY,endY:y+r.endY})));
  approachTiles(w);
- w.interiors[THEME_PARK]=park;
- w.portals.push({...PARK_OUTSIDE_GATE,target:THEME_PARK,label:"Enter Starlight Boardwalk",themeParkGate:true});
- w.returnPoints[THEME_PARK]={...PARK_OUTSIDE_RETURN};
- w.objects.push(
-  {id:"park-gate-boardwalk",type:"park-gate",label:"Starlight Boardwalk",name:"Starlight Boardwalk",...PARK_OUTSIDE_GATE,rotation:1},
-  {id:"boardwalk-silverfin-sign",type:"sign",x:34,y:-35,rotation:1,text:"Starlight Boardwalk · West through the woods"},
-  {id:"boardwalk-woodland-sign",type:"sign",x:24,y:-39,rotation:1,text:"Starlight Boardwalk · Follow the woodland trail west"}
- );
- return park;
+ return w.outdoorBoardwalk;
 }
