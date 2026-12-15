@@ -147,7 +147,7 @@ export function arcaneLocatorTarget(world,player) {
   map=parkPortal?world.interiors[PARK_ID]:world, p=parkPortal??portalFor(world,type);
  return p?{x:(p.x+.5)*map.tileSize,y:(p.y+.5)*map.tileSize,tileX:p.x,tileY:p.y,mapId:map.id,type,label:altarName(type)}:null;
 }
-// Give players outside the park a bearing to its entrance before the final garden target.
+// Outside the park, measure to its entrance before measuring to its garden altar.
 export function arcaneLocatorWaypoint(world,player,mapId=player?.mapId) {
  const dest=arcaneLocatorTarget(world,player);
  if(!dest||dest.mapId===mapId||dest.mapId!==PARK_ID||mapId!==world.id)return dest;
@@ -155,21 +155,20 @@ export function arcaneLocatorWaypoint(world,player,mapId=player?.mapId) {
  return entry?{...dest,mapId:world.id,x:(entry.x+.5)*world.tileSize,y:(entry.y+.5)*world.tileSize,tileX:entry.x,tileY:entry.y,label:dest.label+" via Boardwalk"}:dest;
 }
 export function arcaneLocatorStatus(game) {
- const p=game.player,type=p?.arcaneLocator;if(!typeOk(type))return "";
- const dest=arcaneLocatorWaypoint(game.world,p);
- if(!dest)return altarName(type)+" · Not placed";
- if(p.mapId!==dest.mapId)return dest.label+(dest.mapId===PARK_ID?" · Boardwalk garden at ":" · Outside at ")+dest.tileX+", "+dest.tileY;
- const t=(p.mapId===PARK_ID?game.world.interiors[PARK_ID]:game.world).tileSize,dx=(dest.x-p.x)/t,dy=(dest.y-p.y)/t,distance=Math.hypot(dx,dy);
- if(distance<=1.5)return dest.label+" · Here";
- const direction=["N","NE","E","SE","S","SW","W","NW"][(Math.round(Math.atan2(dx,-dy)*4/Math.PI)+8)%8];
- return dest.label+" · "+direction+" · "+Math.round(distance)+" tiles";
+ const p=game.player;if(!typeOk(p?.arcaneLocator))return "";
+ const world=game.world,dest=arcaneLocatorWaypoint(world,p);
+ if(!dest||p.mapId!==dest.mapId)return "No signal";
+ const map=p.mapId===world.id?world:world.interiors?.[p.mapId],t=map?.tileSize;
+ if(!(t>0)||!Number.isFinite(p.x)||!Number.isFinite(p.y))return "No signal";
+ const tiles=Math.round(Math.hypot(dest.x-p.x,dest.y-p.y)/t);
+ return tiles+" "+(tiles===1?"tile":"tiles")+" away";
 }
 export function useArcaneLocator(game,itemId) {
  if(typeof itemId!=="string"||!itemId.startsWith("rune_locator_"))return false;
  const type=itemId.slice(13);if(!typeOk(type))return false;
  const p=game.player;if(!p)return false;
  p.arcaneLocator=p.arcaneLocator===type?null:type;
- game.notify(p.arcaneLocator?arcaneLocatorStatus(game):altarName(type)+" locator off.");
+ if(!p.arcaneLocator)game.notify(altarName(type)+" locator off.");
  return true;
 }
 
