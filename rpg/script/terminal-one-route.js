@@ -1,3 +1,4 @@
+import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
 import {groundHeight} from "./landscape-3d.js";
 import {railKey} from "./railway.js";
 import {TERMINAL_ONE,terminalOneServiceAt} from "./terminal-one-schedule.js";
@@ -47,6 +48,7 @@ const isAcross=row=>row.rotation===1;
 const stationTile=(s,u,v)=>({x:s.x+(isAcross(s)?-v:u),y:s.y+(isAcross(s)?u:v)});
 function stationSolid(stops,x,y){
  for(const s of stops){
+  if(s.stationId==="willowfin-central")continue; // Public concourse owns its own collision.
   const u=isAcross(s)?y-s.y:x-s.x,v=isAcross(s)?s.x-x:y-s.y;
   // Walls of the separate passenger building. Doors face the platform and plaza.
   if((u===3||u===8)&&Math.abs(v)>=1&&Math.abs(v)<=5||Math.abs(v)===5&&u>=3&&u<=8)return true;
@@ -89,16 +91,39 @@ export function installTerminalOne(w){
   }
  }
  if(w.accessTile){const previous=w.accessTile;w.accessTile=(x,y,p)=>previous(x,y,p)&&!stationSolid(stops.values(),x,y);}
+ const loop=willowfinTurnbackLine(line[0],(x,z)=>groundHeight(w,x,z)+.13,GRADE);
+ registerTurnback(rail,keys,cleared,loop);
+ const approach=line.slice(1,indexes[0]+1),approachLoop=[...approach.toReversed(),...loop.line,...approach];
+ const turnback={line:approachLoop,metric:distances(approachLoop),loop};
  w.assetRevision=(w.assetRevision??0)+1;w.railTerrainRevision=(w.railTerrainRevision??0)+1;
- return w.terminalOne={tiles,stops,indexes,keys,cleared,line,metric};
+ return w.terminalOne={tiles,stops,indexes,keys,cleared,line,metric,turnback};
+}
+const distances=line=>line.reduce((m,p,i)=>(m.push(i?m[i-1]+Math.hypot(p.x-line[i-1].x,p.z-line[i-1].z):0),m),[]);
+function registerTurnback(rail,keys,cleared,loop){
+ for(let i=0;i<loop.line.length-1;i+=2){
+  const segment=Array.from({length:5},(_,j)=>sampleLine(loop.line,i+j*.5));
+  const p=i===0||i===loop.line.length-3?loop.line[0]:segment[2],x=Math.floor(p.x),y=Math.floor(p.z),k=railKey(x,y);
+  let row=rail.get(k);
+  if(!row?.terminalTrack){row={id:"rail-straight",x,y,height:p.y,grade:0,rotation:0,terminalTrack:true,ports:[]};rail.set(k,row);}
+  (row.turnoutPieces??=[]).push(segment);keys.add(k);
+  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)cleared.add(railKey(x+dx,y+dz));
+ }
 }
 const byStop=(route,id)=>route.indexes[TERMINAL_ONE.stationIds.indexOf(id)];
+// Saltglass is push-pull, but the Willowfin loop turns the physical consist.
+const facing=(at,side)=>side*(Math.round((at.cycleStart-5)/TERMINAL_ONE.cycle)%2?-1:1);
 export function terminalOnePose(w,minutes=w.terminalOneClock){
  const route=w.terminalOne,at=terminalOneServiceAt(minutes);if(!route||!at)return null;
+ if(at.turnback==="turning"){
+  const {line,metric}=route.turnback,n=indexAtDistance(metric,metric.at(-1)*at.turnbackProgress),p=sampleLine(line,n);
+  const lo=sampleLine(line,n-.55),hi=sampleLine(line,n+.55);
+  return {...p,id:TERMINAL_ONE.id,name:"Starlight Express",terminal:true,schedule:at,waiting:false,
+   station:null,remaining:at.minutesRemaining,dx:hi.x-lo.x,dz:hi.z-lo.z,physicalFacing:facing(at,-1)};
+ }
  const from=byStop(route,at.from),to=byStop(route,at.to),d=route.metric[from]+(route.metric[to]-route.metric[from])*at.progress;
  const n=indexAtDistance(route.metric,d),p=sampleLine(route.line,n);
  const lo=sampleLine(route.line,n-.55),hi=sampleLine(route.line,n+.55);
  return {...p,id:TERMINAL_ONE.id,name:"Starlight Express",terminal:true,schedule:at,waiting:at.phase!=="moving",
   station:at.phase!=="moving"?route.stops.get(at.from):null,remaining:at.minutesRemaining,
-  dx:(hi.x-lo.x)*at.direction,dz:(hi.z-lo.z)*at.direction};
+  dx:(hi.x-lo.x)*at.direction,dz:(hi.z-lo.z)*at.direction,physicalFacing:facing(at,at.turnback?-1:at.direction)};
 }

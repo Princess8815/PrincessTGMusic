@@ -1,3 +1,4 @@
+import {drawCentralConcourse} from "./terminal-public-art.js";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
  basalt:0x575b66,steel:0xb6c4c9,sleeper:0x6d4e3c,cream:0xf0e2c2,ruby:0xa04e57,dot:0x355d71,lamp:0xffe4ac};
@@ -48,6 +49,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   }
   label(k?"PLATFORM "+(k+1)+" · RESERVED":"PLATFORM 1 · BOARDING",platform,2.16,half-1.8,1.35,.22);
  }
+ if(terminal.publicConcourse){drawCentralConcourse(add,terminal,ground,sign,frame);return true;}
  // End passage lets players move along the platform shoulders without
  // requiring an invisible path across the railheads.
  const edge=tracks.at(-1)-.6, passageMid=(edge+5.6)/2;

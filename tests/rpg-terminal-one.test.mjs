@@ -60,8 +60,8 @@ test("one contiguous public track, paired rail joints, four accessible stops, an
 });
 test("rail clock drives first-person boarding and arrival, with a real overworld disembark",async()=>{
  const {world,expedition,route}=await makeWorld(),from=route.stops.get("willowfin-central"),to=route.stops.get("starlight-boardwalk");
- const t=world.tileSize,player={x:(from.x+1.5)*t,y:(from.y+.5)*t,mapId:"outside",radius:11};
- const g={world,expedition,player,clock:{minutes:360,fraction:0},active:true,renderer:{mode:"third",setMode(m){this.mode=m;}},
+ const t=world.tileSize,player={x:(from.x+.5)*t,y:(from.y+1.5)*t,mapId:"outside",radius:11};
+ const g={world,expedition,player,terminalOneTicket:{from:from.stationId,to:to.stationId},clock:{minutes:360,fraction:0},active:true,renderer:{mode:"third",setMode(m){this.mode=m;}},
   get scene(){return world.interiors[player.mapId]??world;},notify(){},location:{},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
  assert.ok(boardTerminal(g,from,to,()=>{}));assert.equal(g.renderer.mode,"first");assert.equal(g.renderer.railCameraLock,true);
  assert.equal(g.railRide.origin.mapId,"outside");assert.equal(g.scene.terminalCar,true);
@@ -102,10 +102,12 @@ test("rails and coaches follow one gradual alignment clear of outdoor buildings"
  const s=route.stops.get("willowfin-central"),t=world.tileSize;
  assert.deepEqual([s.x,s.y],[7,-46]);
  assert.equal(world.areaAt(s.x,s.y).name,"Forest 48,46");
- for(const y of [-43,-38]){
-  assert.ok(canOccupy(world,7.5*t,(y+.5)*t,11),"open doorway");
-  assert.equal(canOccupy(world,10.5*t,(y+.5)*t,11),false,"solid wall");
+ for(const [x,z] of [[14.03,-42.68],[7.5,-36.86]]){
+  assert.ok(canOccupy(world,x*t,z*t,11),"open doorway");
+  assert.equal(canOccupy(world,10.5*t,z*t,11),false,"solid wall");
  }
  assert.ok(canOccupy(world,7.5*t,-40.5*t,11),"walkable enclosed hall");
  assert.equal(nearbyStation({world,scene:world,player:{x:7.5*t,y:-40.5*t}}),s,"departures can open from the hall");
 });
+
+test("Willowfin alights, turns beyond the platform, and returns to board westbound",async()=>{ const {world,route}=await makeWorld(); const pose=t=>terminalOnePose(world,t); assert.equal(pose(344).schedule.direction,-1); assert.equal(pose(344).waiting,true); assert.equal(pose(350).waiting,false); assert.equal(pose(350).station,null); assert.ok(pose(352).x>20); assert.equal(pose(360).waiting,true); assert.equal(pose(360).schedule.direction,1); assert.ok(pose(360).dx<0); assert.ok(route.turnback.line.some(p=>p.x>33&&p.z<-54)); assert.ok(route.turnback.loop.line.every(p=>world.streamGroundTile(Math.floor(p.x),Math.floor(p.z))!=="W"&&!world.buildings.some(b=>p.x>b.x-.85&&p.x<b.x+(b.width??1)+.85&&p.z>b.y-.85&&p.z<b.y+(b.height??1)+.85))); for(const t of [343.999,347.999,356.999,364.999,703.999,707.999,716.999,724.999]){const a=pose(t),b=pose(t+.002);assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.06);assert.ok((a.dx*b.dx+a.dz*b.dz)*a.physicalFacing*b.physicalFacing>0,"cab continuity at "+t);} assert.ok([...world.railway.values()].some(a=>a.alignment&&a.turnoutPieces?.length===2)); });

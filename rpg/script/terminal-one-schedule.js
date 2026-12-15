@@ -23,7 +23,10 @@ export function terminalOneServiceAt(gameMinutes,route=TERMINAL_ONE){
  const phase=mod(gameMinutes,DAY),origin=route.origins.findLast(m=>m<=phase)??route.origins.at(-1),t=mod(phase-origin,DAY);
  const slot=route.slots.find(([a,b])=>t>=a&&t<b);if(!slot)return null;
  const [a,b,f,d,direction]=slot;
- return {track:1,phase:f===d?(f>0&&f<route.stationIds.length-1?"dwell":"turnaround"):"moving",from:route.stationIds[f],to:route.stationIds[d],direction,progress:(t-a)/(b-a),minutesRemaining:b-t,cycleStart:gameMinutes-t};
+ const central=f===0&&d===0, elapsed=t-a;
+ const turnback=central?(elapsed<4?"alighting":elapsed<13?"turning":"boarding"):undefined;
+ const turnProgress=(elapsed-4)/9;
+ return {turnback,...(turnback==="turning"?{turnbackProgress:turnProgress**2*(3-2*turnProgress)}:{}),track:1,phase:f===d?(f>0&&f<route.stationIds.length-1?"dwell":"turnaround"):"moving",from:route.stationIds[f],to:route.stationIds[d],direction:turnback==="alighting"?-1:direction,progress:(t-a)/(b-a),minutesRemaining:b-t,cycleStart:gameMinutes-t};
 }
 export function terminalOneDepartures(stopId,gameMinutes,count=3,route=TERMINAL_ONE){
  if(!Number.isFinite(gameMinutes)||!Number.isFinite(count)||!valid(route)||!route.stationIds.includes(stopId))return [];
