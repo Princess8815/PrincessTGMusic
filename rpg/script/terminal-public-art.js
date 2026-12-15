@@ -1,4 +1,4 @@
-import {STATION_ROOMS,STATION_WALLS,STATION_APRON} from "./terminal-public-layout.js";
+import {STATION_ROOMS,STATION_WALLS,STATION_APRON,RESTROOMS,RESTROOM_STALLS} from "./terminal-public-layout.js";
 const brick=0xa47761,trim=0xe3d1ad,plinth=0x7e766f,beam=0x304757,roof=0x33505b,glass=0x9bc4d2,light=0xffe6b0;
 const colors={lobby:0xd8ba93,platforms:0xafb3ac,tickets:0xb9a08a,waiting:0xc4a47b,market:0xbd9773,restrooms:0xb8d0c9,downstairs:0xb0af9e};
 export function drawCentralConcourse(add,terminal,ground,sign,frame){
@@ -61,7 +61,7 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
    if(name){
     if(axis==="u"){
      label(name,at+.233,2.71,mid,w,.335,"u",1);
-     if(!primary)label(name,at-.233,2.71,mid,w,.335,"u",-1);
+     if(!primary)label(name==="PLATFORM 1"?"TICKETS · EXIT":name,at-.233,2.71,mid,w,.335,"u",-1);
     }else{
      if(primary){
       block(beam,axis,at-.221,mid,3.77,len-.14,.52,.16);
@@ -92,12 +92,42 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
   box(0x405e60,u-.37,.85,v,.12,.54,2.00);
   for(const z of [-.77,.77])box(beam,u,.23,v+z,.61,.45,.12);
  }
- // For each separate restroom, a toilet and basin remain inside the room.
- for(const [v,broad] of [[-4.5,false],[-.73,true]]){
-  box(0xe2e7dc,19.30,.48,v,.76,.43,.88);
-  box(0xe8ede4,19.64,.76,v,.25,.49,.59);
-  box(0xe6eee6,18.33,.91,v+(broad?1.1:-1.12),.72,.13,.43);
-  box(glass,18.39,1.48,v+(broad?1.32:-1.34),.54,.55,.027);
+ // Tiled public washrooms: walk around each privacy screen before reaching
+ // the sink counter and raised stall partitions.
+ for(const q of RESTROOMS){
+  const dir=Math.sign(q.front-q.back),divider=0x536c6b,porcelain=0xece9dd,chrome=0x9caeae;
+  box(divider,15.51,1.20,q.back+(q.front-q.back)*.68,.16,2.40,2.10);
+  for(let u=14.79;u<20;u+=.47)for(let v=q.v0+.235;v<q.v1;v+=.47)
+   box(Math.floor(u/.47+v/.47)%2?0xc7d1c7:0xcdd7cc,u,.028,v,.453,.018,.453);
+  box(0x596d69,18.38,.84,q.sinkV,2.72,.19,.65);
+  for(const u of [17.54,18.38,19.22]){
+   box(porcelain,u,.945,q.sinkV,.65,.052,.52);
+   box(0x8aa7a4,u,.976,q.sinkV,.41,.019,.23);
+   box(chrome,u,1.04,q.sinkV-dir*.16,.065,.16,.057);
+   box(chrome,u,1.105,q.sinkV-dir*.12,.065,.046,.14);
+   box(0x647475,u,1.55,q.sinkV+dir*.255,.61,.70,.055);
+   box(0xb8d0d6,u,1.55,q.sinkV+dir*.22,.55,.64,.027);
+  }
+  for(const [a,b] of RESTROOM_STALLS){
+   const m=(a+b)/2,wide=b-a>1.6,d=wide?1.23:.81,side=(b-a-d)/2;
+   const stallV=(q.back+q.front)/2,toiletV=q.back+dir*.37;
+   box(divider,a,1.02,stallV,.10,1.73,Math.abs(q.back-q.front));
+   for(const u of [a+.05,b-.05])box(chrome,u,1.04,q.front,.06,2.08,.14);
+   for(const u of [a+side/2,b-side/2])box(divider,u,1.02,q.front,side,1.73,.12);
+   // An inward-open leaf leaves the actual doorway and its approach clear.
+   box(divider,b-.075,1.01,q.front-dir*.39,.084,1.69,.78);
+   box(chrome,b-.16,1.13,q.front-dir*.68,.09,.045,.16);
+   if(wide){
+    box(chrome,a+.19,.83,stallV,.08,.055,1.10);
+    label("ACCESSIBLE",m,2.20,q.front+dir*.04,.97,.21);
+   }
+   box(porcelain,m,.22,toiletV+dir*.10,.37,.44,.46);
+   box(porcelain,m,.48,toiletV+dir*.11,.54,.14,.58);
+   box(0x829e9d,m,.553,toiletV+dir*.14,.28,.013,.31);
+   box(porcelain,m,.71,toiletV-dir*.21,.53,.47,.22);
+   box(chrome,m+.13,.97,toiletV-dir*.20,.08,.022,.034);
+   box(0x687473,a+.13,.88,stallV,.13,.18,.22);
+  }
  }
  // Arrival is a clear axis into the lobby. Wayfinding is fixed to the
  // masonry at the cross hall, not hanging in front of the doors.

@@ -1,6 +1,7 @@
+import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
 import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js";
-import {drawStationServices} from "./terminal-one-services.js";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -154,7 +155,7 @@ export class WorldView extends WorldRenderer{
 }
 export class ThreeWorld{
  constructor(T,canvas,onLost,mobile=false){
-  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","arcadeGlassDoors","moonlightCabinets","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainPending","horizonGroup","horizonKey","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","sceneryStamp","cachedTerrainStamp"];
+  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","stationPlatformGates","arcadeGlassDoors","moonlightCabinets","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainPending","horizonGroup","horizonKey","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","sceneryStamp","cachedTerrainStamp"];
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
@@ -224,8 +225,9 @@ export class ThreeWorld{
    const root=new this.T.Group(),T=this.T,positions=[],indices=[],colorsOut=[],step=4;
    const left=win.x0,right=win.x1+1,top=win.z0,bottom=win.z1+1;
    const fringe=outdoorRenderBudget(this.mobile).horizon,minX=left-fringe,maxX=right+fringe,minZ=top-fringe,maxZ=bottom+fringe;
+   const openStairs=centralTerrainOpenings(w,minX,minZ,maxX,maxZ);
    const vertices=new Map(),palette=new Map(),vertex=(x,z)=>{const key=x+","+z;if(vertices.has(key))return vertices.get(key);const index=positions.length/3,tile=w.streamGroundTile?.(x,z)??this.tile(w,x,z),h=this.height(w,x,z),color=colors[tile]??0x7fa76d;let c=palette.get(color);if(!c){c=new T.Color(color);palette.set(color,c);}positions.push(x,h-.035,z);colorsOut.push(c.r,c.g,c.b);vertices.set(key,index);return index;};
-   for(let z=minZ;z<maxZ;z+=step)for(let x=minX;x<maxX;x+=step){if(x>=left&&x<right&&z>=top&&z<bottom)continue;const a=vertex(x,z),b=vertex(x+step,z),c=vertex(x,z+step),d=vertex(x+step,z+step);indices.push(a,c,b,b,c,d);}
+   for(let z=minZ;z<maxZ;z+=step)for(let x=minX;x<maxX;x+=step){if(x>=left&&x<right&&z>=top&&z<bottom||openStairs.some(q=>x<q.x+q.w&&x+step>q.x&&z<q.y+q.h&&z+step>q.y))continue;const a=vertex(x,z),b=vertex(x+step,z),c=vertex(x,z+step),d=vertex(x+step,z+step);indices.push(a,c,b,b,c,d);}
    const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));geo.setAttribute("color",new T.Float32BufferAttribute(colorsOut,3));geo.setIndex(indices);geo.computeVertexNormals();
    const mat=this.distantGroundMaterial??=new T.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new T.Mesh(geo,mat);mesh.userData.ownedGeometry=true;root.add(mesh);
    if(!this.mobile&&w.waterModel){const far=waterMeshData(left-12,top-12,right+11,bottom+11,w.waterModel,()=>-1,1,{layer:"ordinary",horizon:{x0:left,z0:top,x1:right-1,z1:bottom-1}});if(far.indices.length){const water=new T.Mesh(createSurfaceGeometry(T,far),this.surface.water);water.userData.ownedGeometry=true;root.add(water);}}
@@ -344,7 +346,7 @@ export class ThreeWorld{
   const T=this.T,key="terminal-departures:"+id;
   let m=this.signMaterials.get(key);
   if(!m){
-   const cv=document.createElement("canvas");cv.width=896;cv.height=284;
+   const cv=document.createElement("canvas");cv.width=896;cv.height=332;
    const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
    m=new T.MeshBasicMaterial({map,toneMapped:false,side:T.FrontSide});
    this.signMaterials.set(key,m);
@@ -360,11 +362,18 @@ export class ThreeWorld{
    const c=m.map.image,ctx=c.getContext("2d");
    ctx.fillStyle="#071b24";ctx.fillRect(0,0,c.width,c.height);
    ctx.fillStyle="#245160";ctx.fillRect(0,0,c.width,44);
-   ctx.fillStyle="#efffff";ctx.font="bold 28px system-ui";ctx.fillText("WILLOWFIN CENTRAL  /  LIVE DEPARTURES",28,31);
+   const platform=/-platform-(\d)$/.exec(key)?.[1],rows=m.userData.departures(now);
+   ctx.fillStyle="#efffff";ctx.font="bold 28px system-ui";
+   ctx.fillText(platform?"PLATFORM "+platform+"  /  NEXT DEPARTURES":"WILLOWFIN CENTRAL  /  LIVE DEPARTURES",28,31);
+   if(!rows.length){
+    ctx.fillStyle="#ffce78";ctx.font="bold 34px system-ui";ctx.fillText("NO SCHEDULED SERVICE",28,134);
+    ctx.fillStyle="#93bdc5";ctx.font="bold 24px system-ui";ctx.fillText("TRACK RESERVED  ·  TRAINS LEAVE FROM PLATFORM 1",28,190);
+    m.map.needsUpdate=true;continue;
+   }
    ctx.font="bold 19px system-ui";ctx.fillStyle="#93bdc5";
    for(const [i,t] of ["TIME","DESTINATION","PLAT","STATUS"].entries())ctx.fillText(t,[28,171,588,688][i],74);
    ctx.font="bold 23px monospace";
-   for(const [i,row] of m.userData.departures(now).entries()){
+   for(const [i,row] of rows.entries()){
     const y=112+i*51;ctx.fillStyle=i%2?"#102e37":"#133944";ctx.fillRect(13,y-24,c.width-26,43);
     ctx.fillStyle="#ffce78";ctx.fillText(row.time,28,y+3);
     ctx.fillStyle="#f0ffff";ctx.fillText(row.destination,171,y+3,398);ctx.fillText(row.platform,602,y+3);
@@ -374,7 +383,7 @@ export class ThreeWorld{
   }
  }
  buildTiles(w,p,now,mode){
-  this.doorRoot.clear();this.doorPanels=[];this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
+  this.doorRoot.clear();this.doorPanels=[];this.stationPlatformGates=null;this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
   this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];this.ballMachines=[];
   const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:w.id==="outside"?outdoorRenderBudget(this.mobile).scenery:this.mobile?12:mode==="top"?21:23,room=interiorStyle(w);
   // A bounded local visual window, never an atlas-sized scene.
@@ -424,10 +433,13 @@ export class ThreeWorld{
   if(w.terminalOne)for(const stop of w.terminalOne.stops.values()){const drew=drawTerminalOne((...args)=>this.add(...args),{
    x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,length:stop.stationSize===4?16:14,
    name:stop.stationName.toUpperCase()+" · TERMINAL 1",publicConcourse:stop.stationId==="willowfin-central",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
-  },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args));
+  },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args),
+   (id,x,y,z,bw,bh,f,back)=>this.terminalScreen(stop.stationId+"-platform-"+id,
+    minutes=>terminalBoardRows(w,stop,minutes,4,id),x,y,z,bw,bh,f,back));
    if(drew){
     drawStationServices((...args)=>this.add(...args),w,stop,(...args)=>this.terminalSign(...args),(...args)=>this.terminalScreen(...args));
     if(stop.stationId==="willowfin-central"){
+     this.buildStationPlatformGates(stop);
      const {u,v}=centralLocal(stop,p.x/w.tileSize,p.y/w.tileSize),room=stationRoomAt(u,v,1.4);
      const floor=centralDeckAt(w,p.x/w.tileSize,p.y/w.tileSize);
      if(floor!==null&&floor<stop.height-.45){
@@ -674,6 +686,29 @@ export class ThreeWorld{
   const previous=[this.entities,this.dynamicRoot,this.shadowRoot];[this.entities,this.dynamicRoot,this.shadowRoot]=[state.entities,state.root,state.shadows];
   try{for(const e of this.entities.values())this.removeEntity(e);state.root.removeFromParent();state.root.clear();this.portalActors.delete(w);}
   finally{[this.entities,this.dynamicRoot,this.shadowRoot]=previous;}
+ }
+ buildStationPlatformGates(stop){
+  const {edge,halfOpening}=PLATFORM_GATE,z=stop.y+.5+edge,base=stop.height;
+  const leaves=[];
+  for(let side=0;side<2;side++){
+   const panel=new this.T.Group();
+   panel.position.set(stop.x+.5,base,z-.075);
+   this.doorRoot.add(panel);leaves.push(panel);
+   const part=(color,u,y,d,width,height,depth,finish)=>this.piece(panel,"box",color,u,y,d,width,height,depth,0,0,finish);
+   part(0x36565a,0,1.02,0,halfOpening,.11,.10);
+   part(0x36565a,0,.23,0,halfOpening,.10,.10);
+   for(let j=0;j<5;j++)part(0x476d70,(j-2)*.31,.60,0,.056,.86,.09);
+   part(0xc19345,0,.76,.053,halfOpening-.11,.075,.024);
+  }
+  const lights=[-1,1].map(side=>this.piece(this.doorRoot,"box",0xd77748,stop.x+.5+side*halfOpening,base+1.365,z,.10,.05,.10,0,0,"emissive"));
+  this.stationPlatformGates={leaves,lights,x:stop.x+.5};
+ }
+ updateStationPlatformGates(w){
+  const g=this.stationPlatformGates;if(!g)return;
+  const open=terminalGateOpen(w.terminalOneClock),offsets=platformGateLeaves(open);
+  for(let i=0;i<g.leaves.length;i++)g.leaves[i].position.x=g.x-offsets[i];
+  const color=open>.90?0x94d6a1:0xd77748;
+  for(const light of g.lights)light.material=this.material(color,"emissive");
  }
  updateLiveTrains(w,p){
   const T=this.T;this.trainRoot??=new T.Group();if(!this.trainRoot.parent)this.scene.add(this.trainRoot);this.trainModels??=new Map();const active=new Set(),px=p.x/w.tileSize,pz=p.y/w.tileSize;
@@ -1525,6 +1560,7 @@ export class ThreeWorld{
   const lanterns=(w.objects??[]).filter(o=>o.type==="mine-lantern"&&!o.collected).map(o=>({o,d:Math.hypot(px-o.x-.5,pz-o.y-.5)})).filter(a=>a.d<15).sort((a,b)=>a.d-b.d);for(let i=0;i<this.mineLights.length;i++){const light=this.mineLights[i],o=lanterns[i]?.o;light.intensity=o?(w.deepMineFloor?9:6.0)+.25*Math.sin(time*5+i*3):0;light.color.set(w.deepMineFloor>=75?0xb998ff:0xffb957);light.distance=w.deepMineFloor?8:5.5;if(o){const x=o.x+.5,z=o.y+.5;light.position.set(x,this.height(w,x,z)+1.25,z);}}
   for(const cabinet of this.moonlightCabinets??[])updateMoonlightCabinet(this,cabinet,arcade);
   this.updateAttractScreens(arcade,time);this.updateBallMachines(arcade);this.updateLightMachines(arcade,time);this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);this.updatePusherVisuals(w,arcade);
+  this.updateStationPlatformGates(w);
   this.updateLiveTrains(w,p);
   if(w.railCar||this.railWindows)this.renderRailWindows(w,p,time,weather);
   if(!arcade)this.renderDoorPortal(w,p,time,mode,r,camera,weather);

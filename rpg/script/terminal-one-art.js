@@ -8,7 +8,7 @@ export function terminalArtFrame(terminal){
  const {x,z,rotation=0}=terminal,a=rotation*Math.PI/2,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a));
  return {r:rotation,toWorld:(u,v)=>[x+u*c-v*s,z+u*s+v*c]};
 }
-export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=>{}){
+export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=>{},screen=()=>{}){
  if(!terminal)return false;
  const frame=terminalArtFrame(terminal), pos=(u,v)=>frame.toWorld(u,v);
  if(!near(terminal.x,terminal.z,terminal.publicConcourse?46:25))return false;
@@ -19,7 +19,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  };
  if(terminal.publicConcourse){
   drawCentralConcourse(add,terminal,ground,sign,frame);
-  drawCentralTrainHalls(add,terminal,ground,sign,frame);
+  drawCentralTrainHalls(add,terminal,ground,sign,frame,screen);
   return true;
  }
  // A sign perpendicular to the platform and visible from the entry plaza.

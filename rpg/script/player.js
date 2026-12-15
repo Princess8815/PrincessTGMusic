@@ -1,3 +1,4 @@
+import {syncCentralTunnel} from "./terminal-public-layout.js";
 import {roomWaterHeight} from "./room-terrain.js";
 import {swimmingUnlocked} from "./player-motion.js";
 import {recoverySearch,recoveryTick,RECOVERY_COOLDOWN} from "./terrain-recovery.js";
@@ -46,6 +47,7 @@ export function movePlayer(player,world,keys,dt) {
   // Prefer the complete downhill vector, then slide along solid obstacles.
   if((dx||dy)&&allowed(player.x+dx,player.y+dy)){player.x+=dx;player.y+=dy;}else{if(dx&&allowed(player.x+dx,player.y))player.x+=dx;if(dy&&allowed(player.x,player.y+dy))player.y+=dy;}
   if(outdoor&&motion.sliding&&player.x===oldX&&player.y===oldY&&length){const gradient=slopeAt(ground,oldX/t,oldY/t),rise=inputX*gradient.dx+inputY*gradient.dz;if(rise<=.05){const sx=inputX*travel*.55,sy=inputY*travel*.55;if((sx||sy)&&allowed(oldX+sx,oldY+sy)){player.x=oldX+sx;player.y=oldY+sy;}}}
+  syncCentralTunnel(world,player,oldX,oldY);
   player.moving=player.x!==oldX||player.y!==oldY;
   if(outdoor&&!player.jumpActive&&!player.terrainHazard&&!motion.sliding&&wasValid&&player.moving&&gradient.grade<.55)player.recoveryAnchor={scene:world,point:{x:oldX,y:oldY}};
   if(outdoor&&!player.jumpActive&&player.moving){

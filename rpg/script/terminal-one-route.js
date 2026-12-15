@@ -116,7 +116,7 @@ function registerTurnback(rail,keys,cleared,loop){
 }
 const byStop=(route,id)=>route.indexes[TERMINAL_ONE.stationIds.indexOf(id)];
 // Saltglass is push-pull, but the Willowfin loop turns the physical consist.
-const facing=(at,side)=>side*(Math.round((at.cycleStart-5)/TERMINAL_ONE.cycle)%2?-1:1);
+const facing=(at,side)=>side*(Math.round((at.cycleStart-TERMINAL_ONE.origins[0])/TERMINAL_ONE.cycle)%2?-1:1);
 export function terminalOnePose(w,minutes=w.terminalOneClock){
  const route=w.terminalOne,at=terminalOneServiceAt(minutes);if(!route||!at)return null;
  if(at.turnback==="turning"){
