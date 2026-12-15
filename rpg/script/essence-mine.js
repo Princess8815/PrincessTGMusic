@@ -1,10 +1,11 @@
 import {moveThroughPortal} from "./house.js";
 import {resetJump} from "./player-motion.js";
+import {checkTrialHubLanding} from "./essence-trial-world.js";
 import {interactionScore} from "./interaction-reach.js";
 import {deliverDungeonReward} from "./fisher-quest.js";
 import {TRIAL_HUB,essenceRockAt,essenceBonusAt,essenceChestsAt} from "./essence-mine-layout.js";
 export const ESSENCE_MINE="essence-mine",ESSENCE_ORE="rune_ore",ESSENCE_ITEM="rune_essence",ESSENCE_ROD="rod_of_runecrafting";
-export const ESSENCE_RUN_MS=60000,ROD_CHANCE=5000,STRIKE_MS=650;
+export const ESSENCE_RUN_MS=60000,ESSENCE_FALL_TIME_MS=5000,ROD_CHANCE=5000,STRIKE_MS=650;
 export const isEssenceMining=g=>g.scene?.essenceTrialHub===true&&g.essenceRun?.player===g.player&&g.essenceRun?.scene===g.scene;
 export function essenceTimeLabel(run,now=Date.now()){
  if(run?.startsAt==null)return "Ready";
@@ -26,7 +27,7 @@ export function enterEssenceMine(game,now=Date.now()){
   game.combat.clearEncounter();game.workQueue.cancel("");game.clearKeys();resetJump(game.player);
   moveThroughPortal(game.world,game.player,{target:TRIAL_HUB,arrival:{x:17,y:19}});
   // Once Vey has authorized repeat mining, don't replay the three trials.
-  hub.trialOpenSeals=7;
+  hub.trialOpenSeals=7;game.player.trialSafe=null;
   if(game.renderer){game.renderer.yaw=0;game.renderer.pitch=-.13;}
  }
  // Do not move the player or start the clock when the three quest seals open.
@@ -63,7 +64,7 @@ export function leaveEssenceMine(game,reason="leave"){
  const secured=keep?secureLoot(game,bag):null;
  clearEssenceRun(game);game.essenceTrialRun=null;game.combat.clearEncounter();game.workQueue.cancel("");game.clearKeys();resetJump(game.player);
  const d=moveThroughPortal(game.world,game.player,{target:"outside"});
- game.player.sprinting=false;game.player.gatherAnim=null;game.player.motionScene=null;game.player.attackAnim=null;
+ game.player.sprinting=false;game.player.trialSafe=null;game.player.gatherAnim=null;game.player.motionScene=null;game.player.attackAnim=null;
  game.location.textContent=d.name;
  game.notify(keep?(reason==="time"?"Time’s up! ":"Safe exit. ")+"Dungeon loot secured"+(secured.overflow?"; overflow sent to the bank or home reward chest.":"."):reason==="abandon"?"Dungeon abandoned. Unsecured essence and loot were lost.":amount?"You fell into the chasm. This run’s essence and loot were lost. Your original gear and items are safe.":"You fell into the chasm. Your original gear and items are safe.");
  if(keep&&amount)void game.saves?.save();
@@ -74,8 +75,8 @@ export function updateEssenceMine(game,now=Date.now()){
  if(!isEssenceMining(game)||game.dying)return false;
  const r=game.essenceRun,p=game.player,t=game.scene.tileSize;
  if(r.endsAt!=null&&now>=r.endsAt){
-  // The timeout cannot secure loot while the player is already falling.
-  if((p.parkourFallDepth??0)>0||!game.scene.parkourSupports(p.x/t,p.y/t))return false;
+  // An airborne player is recovered before their run can safely settle.
+  if(p.parkourFallDone||(p.parkourFallDepth??0)>0||!game.scene.parkourSupports(p.x/t,p.y/t))return false;
   return leaveEssenceMine(game,"time");
  }
  const time=elapsed(r,now);
@@ -85,11 +86,16 @@ export function updateEssenceMine(game,now=Date.now()){
  game.scene.essenceOpenedChests=[...r.opened];
  return false;
 }
-export function checkEssenceLanding(game){
- const p=game.player;
- if(!isEssenceMining(game)||game.dying||p.testFlight||p.devFlying||!p.parkourFallDone)return false;
- p.stats.health=0;
- game.defeated();
+export function checkEssenceLanding(game,now=Date.now()){
+ const p=game.player,r=game.essenceRun;
+ if(!isEssenceMining(game)||r.startsAt==null||game.dying||p.testFlight||p.devFlying)return false;
+ // Track safe upper platforms even during mining. The normal trial fall
+ // remains separate; a mining fall never defeats the player.
+ if(!p.parkourFallDone)return checkTrialHubLanding(game);
+ r.endsAt=Math.max(r.startsAt,r.endsAt-ESSENCE_FALL_TIME_MS);
+ const hpLost=Math.min(2,Math.max(0,p.stats.health-1));
+ if(!checkTrialHubLanding(game,{nonlethal:true,notice:"Caught by the wind. "+(hpLost?"−"+hpLost+" HP, ":"")+"−5 seconds."}))return false;
+ updateEssenceMine(game,now);
  return true;
 }
 export function essenceTarget(game,now=Date.now()){
@@ -98,7 +104,7 @@ export function essenceTarget(game,now=Date.now()){
  if(r.endsAt!=null&&now>=r.endsAt||p.jumpActive||(p.parkourFallDepth??0)>0||!scene.parkourSupports(p.x/t,p.y/t))return null;
  const time=elapsed(r,now),rock=essenceRockAt(time);
  const points=essenceChestsAt(time).map(chest=>({...chest,kind:"chest",label:r.opened.has(chest.id)?"Inspect emptied "+chest.label:"Open "+chest.label,reach:.87}));
- if(rock.mineable)points.push({...rock,kind:"rock",label:r.startsAt==null?"Break first rune essence":"Mine rune ore",reach:.95});
+ if(rock.mineable)points.push({...rock,kind:"rock",label:r.startsAt==null?"Break first rune essence":"Mine rune ore",reach:r.startsAt==null?1.32:.95});
  for(const node of essenceBonusAt(time))if(!r.claimedNodes.has(node.id))points.push({...node,kind:"bonus",label:"Mine bonus essence node",reach:.8});
  return points.map(point=>({...point,score:interactionScore(p,point.x*t,point.z*t,point.reach*t,.18*t)})).filter(p=>Number.isFinite(p.score)).sort((a,b)=>a.score-b.score)[0]??null;
 }

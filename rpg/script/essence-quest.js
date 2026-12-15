@@ -2,6 +2,7 @@ import {RUNE_SCRIPT} from "./rune-dialogue-v3.js";
 import {openQuestConversation} from "./quest-conversations.js";
 import {ARCANE_RUNES,isStaffLog} from "./arcane-catalog.js";
 import {showQuestCelebration} from "./quest-celebration.js";
+import {ESSENCE_ENTRY_LIMIT,restoreEssenceEntryBank,essenceEntryStatus,spendEssenceEntry} from "./essence-entry-bank.js";
 import {enterEssenceMine,essenceEntryAllowed,isEssenceMining,ESSENCE_ITEM} from "./essence-mine.js";
 import {LIBRARY,LIBRARIAN,RUNE_RUINS_NAME} from "./missing-rune-world.js";
 import {openRuneFocusMaze} from "./rune-focus-maze.js?v=quest-rewrite";
@@ -99,8 +100,10 @@ export function essenceJournal(g){
   notes:stage===S.TABLET&&!readyToShowSpindle(g)?["The tablet describes a ball maze. I should look around."]:history.slice(0,stage)};
 }
 export function awakenEssenceRock(g){
- if(essenceQuestStage(g)!==S.READY||!g.scene?.essenceTrialHub||g.scene.trialOpenSeals!==7||!enterEssenceMine(g))return false;
- g.essenceTrialRun=null;setStage(g,S.REPORT);return true;
+ if(!g.scene?.essenceTrialHub||g.scene.trialOpenSeals!==7||isEssenceMining(g))return false;
+ const stage=essenceQuestStage(g);
+ if((stage!==S.READY&&stage!==S.REPORT)||!enterEssenceMine(g))return false;
+ g.essenceTrialRun=null;if(stage===S.READY)setStage(g,S.REPORT);return true;
 }
 export function resetEssenceQuestAfterDefeat(g){
  // A defeat during the first essence haul resets all three trials. After
@@ -117,6 +120,25 @@ export function markAirRunesCrafted(g){
 function preparePickaxe(g){
  if(g.player.equipment.item("pickaxe")?.toolType==="pickaxe")return true;
  g.notify("Equip a pickaxe before you go.");return false;
+}
+function repeatEntryLabel(g){
+ const {entries,waitMs}=essenceEntryStatus(g.featureState?.runeEssenceEntries);
+ return entries?"Enter Rune Essence Dungeon · "+entries+"/"+ESSENCE_ENTRY_LIMIT:"Next entry in "+Math.ceil(waitMs/60000)+" min";
+}
+export function visitEssenceMine(g,now=Date.now()){
+ const stage=essenceQuestStage(g);
+ if(stage<S.REPORT||!preparePickaxe(g))return false;
+ // Entries are only for repeat runs after the quest. A failed trip or a
+ // pre-completion recovery attempt must not spend one.
+ if(stage!==S.DONE)return enterEssenceMine(g,now);
+ if(isEssenceMining(g))return false;
+ const root=g.featureState??={},status=essenceEntryStatus(root.runeEssenceEntries,now);
+ const entry=spendEssenceEntry(status.bank,now);
+ if(!entry.ok){g.notify("No mining entries left. Next entry in "+Math.ceil(status.waitMs/60000)+" min.");return false;}
+ if(!enterEssenceMine(g,now))return false;
+ root.runeEssenceEntries=entry.bank;
+ void (g.saves?.flush?.()??g.saves?.save?.());
+ return true;
 }
 const focusRewards=[one(SPELL_SCROLL),one(BROKEN_LOCATOR)];
 export function openQuestFocus(g){
@@ -136,7 +158,7 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  const say=(...args)=>questSpeech(SORCERER_NAME,...args);
  const tell=(name,...args)=>questSpeech(name,...args);
  const read=(heading,...args)=>({...questSpeech(heading,...args),inspect:true});
- const more=()=>{if(preparePickaxe(g))enterEssenceMine(g);};
+ const more=()=>visitEssenceMine(g);
  const onTeleport=()=>{
   if(!essenceEntryAllowed(g)||!preparePickaxe(g))return;
   if(!g.player.equipment.item("sword")){g.notify("Equip a weapon before you go.");return;}
@@ -145,7 +167,7 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  const readyChoices=[choice("Yes, I’m ready",onTeleport),choice("Not yet",()=>{})];
  const everyday=()=>say("“Good to see you. I was just about to put the kettle on.”");
  const mineOptions=()=>({...everyday(),choices:[choice("Enter Rune Essence Dungeon",more),choice("Leave",()=>{})]});
- const mineVisit=()=>say(["rune-vey-dungeon","“Back for essence? Say when.”"],more,"Enter Rune Essence Dungeon");
+ const mineVisit=()=>say(["rune-vey-dungeon","“Back for essence? Say when.”"],more,repeatEntryLabel(g));
  if(id===TABLET){
   return scripted("Wind-carved tablet","tablet",stage===S.NEW?{choices:[
    choice("Start The Missing Rune",()=>{
@@ -246,6 +268,7 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
    return scripted(SORCERER_NAME,"finish",{complete:true,onContinue:()=>{
    if(!inv.exchange([one(air.rune)],[]))return;
    if(!g.player.completedQuests?.includes(ESSENCE_QUEST))(g.player.completedQuests??=[]).push(ESSENCE_QUEST);
+   const state=g.featureState??={};state.runeEssenceEntries=restoreEssenceEntryBank(state.runeEssenceEntries);
    setStage(g,S.DONE);
    }});
   }
@@ -276,6 +299,6 @@ export function openEssenceQuest(g,id,options){
  const info=essenceQuestAction(g,id,options);
  if(!info)return false;
  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
- const onFinish=info.complete?()=>essenceQuestStage(g)===S.DONE&&showQuestCelebration(g,{name:title,description:"Vey accepted the Air Rune. The locator is yours to keep.",rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"Rune Essence Dungeon"},{icon:"★",label:"2 Quest Points"}]}):null;
+ const onFinish=info.complete?()=>essenceQuestStage(g)===S.DONE&&showQuestCelebration(g,{name:title,description:"Vey accepted the Air Rune. The locator is yours to keep.",rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"20 Rune Essence entries"},{icon:"★",label:"2 Quest Points"}]}):null;
  return openQuestConversation(g,info,{id:"essence-quest-dialog",onFinish});
 }

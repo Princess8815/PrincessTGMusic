@@ -40,7 +40,7 @@ export function paintLoomMap(ctx,t){
   ctx.closePath();ctx.fill();
  }
 }
-export function checkTrialHubLanding(g){
+export function checkTrialHubLanding(g,{nonlethal=false,notice="The current sweeps you back to solid stone."}={}){
  const s=g.scene,p=g.player;
  if(!s?.essenceTrialHub||p.testFlight||p.devFlying||g.dying)return false;
  const x=p.x/s.tileSize,z=p.y/s.tileSize;
@@ -50,11 +50,13 @@ export function checkTrialHubLanding(g){
   if(!p.jumpActive&&upper&&hubSupported(x-.19,z)&&hubSupported(x+.19,z)&&hubSupported(x,z-.19)&&hubSupported(x,z+.19))p.trialSafe={x:p.x,y:p.y};
   return false;
  }
- p.stats.health=Math.max(0,p.stats.health-2);
+ p.stats.health=Math.max(nonlethal?1:0,p.stats.health-2);
  if(p.stats.health===0){g.defeated();return true;}
- p.x=p.trialSafe?.x??17.5*s.tileSize;p.y=p.trialSafe?.y??17.5*s.tileSize;
+ const safe=p.trialSafe,t=s.tileSize;
+ const back=safe&&hubSupported(safe.x/t,safe.y/t)?safe:{x:17.5*t,y:17.5*t};
+ p.x=back.x;p.y=back.y;p.trialSafe=back;
  resetJump(p);p.motionScene=null;p.moving=false;p.sprinting=false;
- g.clearKeys();g.notify('The current sweeps you back to solid stone.');g.audio.playEffect('hurt');return true;
+ g.clearKeys();g.notify(notice);g.audio.playEffect('hurt');return true;
 }
 export function installTrialLayout(world,arrival,propsForWing=()=>[],tileForWing=(_i,_x,_z,t)=>t){
  world.interiors??={};world.returnPoints??={};world.monsters??={};

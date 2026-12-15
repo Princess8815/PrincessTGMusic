@@ -595,6 +595,11 @@ export class VillageGame {
     if(this.rangeRun&&!forcedPortal){if(this.interactionSource)this.combat.beginBowDraw(this.interactionSource);return;}
     if(this.developer?.active){this.developer.pick();return;}if(this.developer?.busy)return;
     if(this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.doorTravel)return;
+    if(!forcedPortal&&this.scene?.essenceTrialHub&&!this.paused()){
+      awakenEssenceRock(this);
+      const now=Date.now();
+      if(isEssenceMining(this)&&this.essenceRun.startsAt==null&&essenceTarget(this,now)&&interactEssenceMine(this,now))return;
+    }
     if(!this.player.character.name||this.player.climb)return;if(!forcedPortal){const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}}
     if(!forcedPortal&&!this.paused()){
       const shelf=this.libraryShelf();
@@ -746,6 +751,7 @@ export class VillageGame {
     }
     const parkHud=document.getElementById("boardwalk-ride-hud");
     if(parkHud){const q=this.parkRideFrame;parkHud.hidden=q?.phase!=="queue";if(!parkHud.hidden)parkHud.textContent=q?.label??(Number.isFinite(q?.position)?"Starlight Boardwalk · Queue #"+(q.position+1)+" · Follow the lit marker":q?.message??"Starlight Boardwalk · In line");}
+    if(this.scene?.essenceTrialHub&&!this.paused())awakenEssenceRock(this);
     updateEssenceMine(this);
     tickRail(this,Math.min(elapsed,.25));
     this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
