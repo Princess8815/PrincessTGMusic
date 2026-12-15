@@ -33,3 +33,14 @@ test("coach adds seating and ceiling without covering the existing windows or ai
  const passage=rows.filter(([, ,x,y,z,w,h,d])=>x-w/2<3&&x+w/2>3&&y-h/2<1.1&&y+h/2>1.1&&z-d/2<12&&z+d/2>12);
  assert.deepEqual(passage,[]);
 });
+
+test("the station house has solid end walls and a pitched roof away from the open-air tracks",()=>{
+ const meshes=[];drawTerminalOne((...m)=>meshes.push(m),{x:0,z:0,height:0,length:16});
+ const roof=meshes.filter(m=>m[1]===0x34434e);
+ assert.equal(roof.length,2);
+ assert.ok(roof.every(m=>m[2]-m[5]/2>2),"roof stays entirely off track 1");
+ assert.ok(roof[0][9]*roof[1][9]<0,"opposite slopes form the roof");
+ const ends=meshes.filter(m=>m[1]===0xa16e56&&m[6]>3&&Math.abs(m[4])>5);
+ assert.equal(ends.length,2,"brick on both ends of the passenger hall");
+ assert.ok(meshes.filter(m=>m[1]===0x9ac2c3&&m[6]>1).length>=4,"glazed side walls");
+});
