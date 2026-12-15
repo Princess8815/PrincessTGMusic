@@ -1,7 +1,7 @@
 import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
-import {AdaptiveScore} from "./adaptive-score.js?v=loom-cosmic-1";
-import {scoreMood} from "./willowfin-score.js?v=loom-cosmic-1";
+import {AdaptiveScore} from "./adaptive-score.js?v=loom-combat-2";
+import {scoreMood} from "./willowfin-score.js?v=loom-combat-2";
 import {roomWaterHeight} from "./room-terrain.js";
 
 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
