@@ -1,6 +1,6 @@
 // Main menu: the audio engine is intentionally in its own module.
 import {isConsoleBuild} from "./console-mode.js";
-import { RpgAudio } from "./audio.js?v=willowfin-title-1";
+import { RpgAudio } from "./audio.js?v=loom-cosmic-1";
 import { VillageGame } from "./game.js";
 import {installRpgWiki} from "./rpg-wiki.js";
 import {installQuickWheel} from "./quick-wheel.js";
