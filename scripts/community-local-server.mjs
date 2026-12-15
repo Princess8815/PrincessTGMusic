@@ -1,3 +1,4 @@
+import {makeElevenLabsRehearsal} from "./elevenlabs-local-rehearsal.mjs";
 import http from "node:http";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
@@ -30,7 +31,7 @@ function memory(schema){
 }
 const accountError=(message,status)=>Object.assign(new Error(message),{status});
 const PROJECT="music-and-poetry";
-async function verifySiteChatAccount(token){
+async function verifySiteChatAccount(token,{skipAge=false}={}){
  let mode;
  try{
   const [head,body,signature]=token.split("."),header=JSON.parse(Buffer.from(head,"base64url").toString("utf8")),claims=JSON.parse(Buffer.from(body,"base64url").toString("utf8"));
@@ -60,7 +61,7 @@ async function verifySiteChatAccount(token){
  if(fields?.status?.stringValue!=="active"||!["user","admin","owner"].includes(role))throw accountError("An active site account is required.",403);
  // Claims are read only after the signature, project and email verification.
  const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
- return {uid,name:fields.displayName?.stringValue||claims.name,staff:role==="owner"||role==="admin",adult:await verifiedAdultForChat(PROJECT,uid,token)};
+ return {uid,name:fields.displayName?.stringValue||claims.name,staff:role==="owner"||role==="admin",owner:role==="owner",mode:"site",adult:!skipAge&&await verifiedAdultForChat(PROJECT,uid,token)};
 }
 const safeName=value=>{
  if(typeof value!=="string")return null;
@@ -68,7 +69,7 @@ const safeName=value=>{
  return clean&&!clean.includes("@")?Array.from(clean).slice(0,40).join(""):null;
 };
 export function makeCommunityLocal({
- verifyAccount=verifySiteChatAccount,screenMessage,
+ verifyAccount=verifySiteChatAccount,screenMessage,elevenLabsOptions,
  moderationEnabled=process.env.CHAT_OPENAI_MODERATION==="yes",
  moderationKey=process.env.OPENAI_API_KEY
 }={}){
@@ -128,6 +129,7 @@ export function makeCommunityLocal({
   res.on("close",()=>{clients.delete(res);if(!clients.size)streams.delete(room);clearInterval(keepalive);clearTimeout(expiry);});
   return true;
  }
+ const elevenLabs=makeElevenLabsRehearsal({...elevenLabsOptions,verifyAccount});
  const friends=createFriendsWorker({identify:async req=>identity(req)});
  const voice=makeMemberWorker({identify:async req=>identity(req),fetchProvider:()=>{throw Error("Provider calls are disabled in the local preview.");}});
  const roster=Object.keys(roles).map(role=>"ptg-local-"+role).join(",");
@@ -171,6 +173,9 @@ export function makeCommunityLocal({
       broadcast(session.mode+":"+(room.endsWith(":rpg-chat")?"chat":"rpg-chat"));
      }
     }
+   }else if(url.pathname.startsWith("/elevenlabs-rehearsal/")){
+    const rehearsalReq=new Request(ORIGIN+url.pathname,{method:req.method,headers:{...headers,Origin:origin},body:data});
+    result=await elevenLabs(rehearsalReq);
    }else if(url.pathname==="/friends"){
     result=await friends.fetch(localReq,{SOCIAL_PREVIEW_ENABLED:"yes",SOCIAL_PREVIEW_ORIGIN:ORIGIN,SOCIAL_PREVIEW_UIDS:roster,DB:friendsDB});
    }else if(/^\/(?:member|member-music)(?:\/|$)/.test(url.pathname)){

@@ -6,6 +6,7 @@ import {pcm,wav} from "./episode-studio.mjs";
 import {withPrincessTGMusicCredit} from "./member-music-credit.mjs";
 import {listDeviceMusic,getDeviceMusic,isDeviceMusicId} from "./device-local-music.mjs";
 const $=id=>document.getElementById(id);
+$("real-rehearsal").hidden=!isLocalCommunity;
 const API=isLocalCommunity?localCommunityAPI:"https://princesstg-member-voice-preview.transgirl1991.workers.dev";
 const FIXTURE_TOKEN="demo-elevenlabs-test-account";
 let user=null, config=null, catalog=null, connected=null, quote=null, sequence=0, job=0,busy=false, audioBlob=null,audioURL=null,mixURL=null,tracks=[];
