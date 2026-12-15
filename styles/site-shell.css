@@ -16,6 +16,7 @@ body.ptg-shell-ready > main {min-width:0}
 .ptg-brand span small{display:block;font-size:.72rem;color:#ad9fbf;font-weight:650;letter-spacing:.1em;text-transform:uppercase}
 .ptg-sidebar nav {display:grid;gap:19px}
 .ptg-nav-group {display:grid;gap:4px}
+.ptg-nav-group[hidden]{display:none!important}
 .ptg-nav-label {font-size:.69rem;letter-spacing:.15em;font-weight:800;text-transform:uppercase;color:#a997c4;padding:0 12px 5px}
 .ptg-sidebar .ptg-nav-link {display:flex;gap:10px;align-items:center;width:100%;border:1px solid transparent;border-radius:10px;padding:9px 12px;text-align:left;text-decoration:none!important;font-size:.93rem;line-height:1.25;font-weight:620;color:#dfd8eb!important;background:transparent;transition:background .16s ease,border-color .16s ease}
 .ptg-sidebar .ptg-nav-link svg {width:18px;height:18px;flex-shrink:0;stroke:#c1abeb}

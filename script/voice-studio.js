@@ -1,13 +1,15 @@
 import {parseEpisode,recordingId,wav,pcm,MAX_EPISODE_SECONDS} from "./episode-studio.mjs";
 import {getAudioIndex,audioLink} from "./audio-catalog.js";
 import {loadAllSongs} from "./song-data.js";
-import {auth,db} from "./firebase.js";
+import {auth,db,usingLocalFirebaseEmulators} from "./firebase.js";
 import {listDeviceMusic,getDeviceMusic,isDeviceMusicId} from "./device-local-music.mjs";
 import {isActiveOwner} from "./owner-access.js";
 import {doc,getDocFromServer} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 const $=id=>document.getElementById(id);
 const API="https://princesstg-voice-studio.transgirl1991.workers.dev";
+const hostedMemberPreview=location.origin==="https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
+const localMemberPreview=location.protocol==="http:"&&["localhost","127.0.0.1"].includes(location.hostname)&&!usingLocalFirebaseEmulators;
 let allowed=false,busy=false,objectURL,kind="",studioUser=null,accessSequence=0;
 const permissionListeners=[];
 const watchStudioAccess=fn=>permissionListeners.push(fn);
@@ -23,16 +25,28 @@ function setAccess(value,user){
  $("voiceAccount").hidden=next||!user;
  if(changed||allowed!==next)for(const fn of permissionListeners)fn(next);
 }
+async function openMemberPreview(user,seq){
+ if(!(hostedMemberPreview||localMemberPreview)||user.emailVerified!==true)return false;
+ const profile=(await getDocFromServer(doc(db,"users",user.uid))).data();
+ if(user!==auth.currentUser||seq!==accessSequence||profile?.role!=="user"||profile?.status!=="active")return false;
+ $("status").textContent="Opening Member Voice Studio…";
+ location.replace(new URL("../pages/starlight-member-studio.html",import.meta.url).href);
+ return true;
+}
 async function syncAccess(user=auth.currentUser){
  const seq=++accessSequence;
  if(!user){setAccess("",null);return;}
  if(studioUser!==user)setAccess("",user);
+ if(hostedMemberPreview&&await openMemberPreview(user,seq).catch(()=>false))return;
+ if(user!==auth.currentUser||seq!==accessSequence)return;
  try{
   const token=await user.getIdToken();
   if(user!==auth.currentUser||seq!==accessSequence)return;
   const r=await fetch(API+"/access",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
   // Keep existing staff working while the Worker update is rolled out.
   const mode=r.ok?(await r.json()).kind:r.status===404&&isActiveOwner((await getDocFromServer(doc(db,"users",user.uid))).data())?"owner_legacy":"";
+  if(user!==auth.currentUser||seq!==accessSequence)return;
+  if(r.status===403&&localMemberPreview&&await openMemberPreview(user,seq).catch(()=>false))return;
   if(user!==auth.currentUser||seq!==accessSequence)return;
   setAccess(["owner","owner_legacy","voice_studio"].includes(mode)?mode:"",user);
  }catch{if(user===auth.currentUser&&seq===accessSequence)setAccess("",user);}
