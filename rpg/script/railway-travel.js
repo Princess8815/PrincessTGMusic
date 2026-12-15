@@ -1,3 +1,4 @@
+import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid} from "./terminal-one-services.js";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,terminalOneDepartures} from "./terminal-one-schedule.js";
 import {terminalOnePose} from "./terminal-one-route.js";
@@ -15,7 +16,7 @@ export function nearbyStation(g){
  const delta=a=>[p.x/t-a.x-.5,p.y/t-a.y-.5],distance=a=>Math.hypot(...delta(a));
  const near=a=>{
   const [x,z]=delta(a),[across,along]=a.rotation===1?[z,x]:[x,z];
-  return distance(a)<2.5||a.terminal&&across>2.8&&across<8.4&&Math.abs(along)<4.6;
+  return distance(a)<2.5||a.terminal&&across>2.8&&across<9.2&&Math.abs(along)<7.6;
  };
  return stations(g.world).filter(a=>allowed(g,a)&&near(a)).sort((a,b)=>distance(a)-distance(b))[0]??null;
 }
@@ -26,8 +27,8 @@ export function railSavePosition(g){return g.railRide?.origin??g.railStationRetu
 export function boardTerminal(g,from,to,close){
  const pose=terminalOnePose(g.world,clock(g)),origin=landing(g,from),exit=landing(g,to);
  const ids=TERMINAL_ONE.stationIds;
- if(!pose?.waiting||pose.station!==from||!origin||!exit||(ids.indexOf(to.stationId)-ids.indexOf(from.stationId))*pose.schedule.direction<=0||g.combat.hostile()||g.player.mount||g.player.jumpActive)return false;
- close();g.combat.stop();g.workQueue.cancel("");g.clearKeys();
+ if(!terminalPlatformNear(g,from)||!terminalTicketValid(g,from,to)||!pose?.waiting||pose.station!==from||!origin||!exit||(ids.indexOf(to.stationId)-ids.indexOf(from.stationId))*pose.schedule.direction<=0||g.combat.hostile()||g.player.mount||g.player.jumpActive)return false;
+ close();consumeTerminalTicket(g,from,to);g.combat.stop();g.workQueue.cancel("");g.clearKeys();
  const room=carriage(g.world,true);
  room.name="Starlight Express · Terminal 1";room.railPosition=pose;g.world.interiors[ID]=room;
  const camera=g.renderer?.mode;
@@ -45,7 +46,7 @@ export function openTerminalBoard(g,from){
  dialog.className="terminal-departures";
  dialog.style.cssText="max-width:min(30rem,90vw);background:#162b38;color:#fff3df;border:1px solid #c6a46a;border-radius:12px;padding:20px";
  const heading=document.createElement("h2");heading.textContent=from.stationName+" · Departures";
- const note=document.createElement("p");note.textContent="Terminal 1 · Starlight Express · Terminals 2–4 reserved";
+ const note=document.createElement("p");note.textContent=from.stationId==="willowfin-central"?(terminalPlatformNear(g,from)?(g.terminalOneTicket?"Wait here for your train.":"Get a free ticket from the counter before boarding."):"Get a free ticket at the counter, then board from Platform 1."):"Terminal 1 · Starlight Express · Terminals 2–4 reserved";
  const schedule=document.createElement("ol"),actions=document.createElement("div"),cancel=document.createElement("button");cancel.type="button";cancel.textContent="Close departures";
  dialog.append(heading,note,schedule,actions,cancel);
  let timer,key="",boardKey="";
@@ -56,7 +57,7 @@ export function openTerminalBoard(g,from){
   const ids=TERMINAL_ONE.stationIds,now=clock(g),poses=terminalOnePose(g.world,now),here=poses?.waiting&&poses.station===from;
   const rows=terminalOneDepartures(from.stationId,now,4),k=rows.map(r=>r.minute).join(",");
   if(k!==key){key=k;schedule.replaceChildren(...rows.map(d=>{const el=document.createElement("li"),dest=g.world.terminalOne.stops.get(d.destination);el.textContent=formatTime(d.minuteOfDay)+" · "+dest.stationName;return el;}));}
-  const next=here?ids.filter((id,i)=>(i-ids.indexOf(from.stationId))*poses.schedule.direction>0):[];
+  const next=here&&terminalPlatformNear(g,from)?ids.filter((id,i)=>(i-ids.indexOf(from.stationId))*poses.schedule.direction>0&&terminalTicketValid(g,from,id)):[];
   if(next.join()!==boardKey){boardKey=next.join();actions.replaceChildren(...next.map(id=>{
    const stop=g.world.terminalOne.stops.get(id),b=document.createElement("button");b.type="button";b.textContent="Board for "+stop.stationName;b.onclick=()=>{if(!boardTerminal(g,from,stop,close))refresh();};return b;
   }));}
@@ -76,4 +77,4 @@ export function openRailStation(g,from){
 }
 export function tickRail(g,dt){if(g.world)g.world.terminalOneClock=clock(g);const r=g.railRide;if(!r)return;if(g.player.mapId!==ID){if(r.terminal&&g.renderer){g.renderer.railCameraLock=false;if(r.camera)g.renderer.setMode?.(r.camera);}g.railRide=null;g.player.railSeated=false;return;}const now=Date.now()/1000,state=r.terminal?terminalOnePose(g.world,clock(g)):serviceState(r.train,now);if(!state)return;g.scene.railPosition=state;
  const at=state.waiting&&state.station.stationId===r.to.stationId;if(at&&!r.arrived){r.arrived=true;g.notify("Arrived at "+r.to.stationName+". Interact to leave the train.");}else if(!at&&r.arrived){r.arrived=false;g.notify("Train departed. Remain aboard until the next stop at your destination.");}}
-export function interactRail(g){const r=g.railRide;if(r&&g.player.mapId===ID){if(r.arrived){Object.assign(g.player,r.exit,{moving:false,jumpHeight:0,recoveryRoute:null,recoveryAnchor:null});if(r.terminal&&g.renderer){g.renderer.railCameraLock=false;if(r.camera)g.renderer.setMode?.(r.camera);}g.railRide=null;g.player.railSeated=false;g.clearKeys();g.expedition.update(g);g.notify("Arrived at "+r.to.stationName);void g.saves?.save();return true;}const x=g.player.x/g.scene.tileSize,z=g.player.y/g.scene.tileSize;if(!r.seated&&Math.min(Math.abs(x-1.65),Math.abs(x-(g.scene.width-1.65)))>1){g.notify("Move beside a seat to sit.");return true;}r.seated=!r.seated;g.player.railSeated=r.seated;g.clearKeys();g.notify(r.seated?"Seated · interact to stand":"Standing");return true;}if(g.scene.railStation){const a=stations(g.world).find(s=>s.stationId===g.scene.stationId);if(!a)return false;if(g.player.y/g.scene.tileSize<2.2&&g.railStationReturn){Object.assign(g.player,g.railStationReturn,{moving:false,jumpHeight:0});g.railStationReturn=null;g.clearKeys();g.expedition.update(g);return true;}openRailStation(g,a);return true;}const s=nearbyStation(g);if(s){if(s.terminal){openTerminalBoard(g,s);return true;}if(g.combat.hostile()||g.player.mount||g.player.jumpActive)return true;const origin=landing(g,s);if(!origin){g.notify("No safe station entrance.");return true;}const room=stationInterior(g.world,s);g.world.interiors[room.id]=room;g.railStationReturn=origin;g.player.mapId=room.id;g.player.x=(room.spawn.x+.5)*room.tileSize;g.player.y=(room.spawn.y+.5)*room.tileSize;g.player.moving=false;g.player.weaponSheathed=true;g.clearKeys();g.notify("Welcome to "+s.stationName+". Interact in the concourse for departures; near the entrance to exit.");return true;}return false;}
+export function interactRail(g){const r=g.railRide;if(r&&g.player.mapId===ID){if(r.arrived){Object.assign(g.player,r.exit,{moving:false,jumpHeight:0,recoveryRoute:null,recoveryAnchor:null});if(r.terminal&&g.renderer){g.renderer.railCameraLock=false;if(r.camera)g.renderer.setMode?.(r.camera);}g.railRide=null;g.player.railSeated=false;g.clearKeys();g.expedition.update(g);g.notify("Arrived at "+r.to.stationName);void g.saves?.save();return true;}const x=g.player.x/g.scene.tileSize,z=g.player.y/g.scene.tileSize;if(!r.seated&&Math.min(Math.abs(x-1.65),Math.abs(x-(g.scene.width-1.65)))>1){g.notify("Move beside a seat to sit.");return true;}r.seated=!r.seated;g.player.railSeated=r.seated;g.clearKeys();g.notify(r.seated?"Seated · interact to stand":"Standing");return true;}if(g.scene.railStation){const a=stations(g.world).find(s=>s.stationId===g.scene.stationId);if(!a)return false;if(g.player.y/g.scene.tileSize<2.2&&g.railStationReturn){Object.assign(g.player,g.railStationReturn,{moving:false,jumpHeight:0});g.railStationReturn=null;g.clearKeys();g.expedition.update(g);return true;}openRailStation(g,a);return true;}const s=nearbyStation(g);if(s){if(s.terminal){if(!interactStationService(g,s))openTerminalBoard(g,s);return true;}if(g.combat.hostile()||g.player.mount||g.player.jumpActive)return true;const origin=landing(g,s);if(!origin){g.notify("No safe station entrance.");return true;}const room=stationInterior(g.world,s);g.world.interiors[room.id]=room;g.railStationReturn=origin;g.player.mapId=room.id;g.player.x=(room.spawn.x+.5)*room.tileSize;g.player.y=(room.spawn.y+.5)*room.tileSize;g.player.moving=false;g.player.weaponSheathed=true;g.clearKeys();g.notify("Welcome to "+s.stationName+". Interact in the concourse for departures; near the entrance to exit.");return true;}return false;}

@@ -1,3 +1,4 @@
+import {drawStationServices} from "./terminal-one-services.js";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -337,6 +338,40 @@ export class ThreeWorld{
   const mesh=new T.Mesh(this.signGeometry,material);mesh.scale.set(w,h,1);mesh.position.set(position[0],y,position[1]);mesh.rotation.y=-(frame?.r??0)*Math.PI/2+(back?Math.PI:0);
   this.signRoot.add(mesh);
  }
+ terminalScreen(id,readRows,x,y,z,w,h,frame=null,back=false){
+  const T=this.T,key="terminal-departures:"+id;
+  let m=this.signMaterials.get(key);
+  if(!m){
+   const cv=document.createElement("canvas");cv.width=896;cv.height=284;
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+   m=new T.MeshBasicMaterial({map,toneMapped:false,side:T.DoubleSide});
+   this.signMaterials.set(key,m);
+   m.userData.departures=readRows;
+  }
+  const [a,b]=frame?frame.toWorld(x,z):[x,z],mesh=new T.Mesh(this.signGeometry,m);
+  mesh.position.set(a,y,b);mesh.scale.set(w,h,1);mesh.rotation.y=-(frame?.r??0)*Math.PI/2+(back?Math.PI:0);this.signRoot.add(mesh);
+ }
+ updateTerminalScreens(minutes){
+  const now=Math.floor(minutes??0);
+  for(const [key,m] of this.signMaterials){
+   if(!key.startsWith("terminal-departures:")||m.userData.lastMinute===now)continue;
+   m.userData.lastMinute=now;
+   const c=m.map.image,ctx=c.getContext("2d");
+   ctx.fillStyle="#071b24";ctx.fillRect(0,0,c.width,c.height);
+   ctx.fillStyle="#245160";ctx.fillRect(0,0,c.width,44);
+   ctx.fillStyle="#efffff";ctx.font="bold 28px system-ui";ctx.fillText("WILLOWFIN CENTRAL  /  LIVE DEPARTURES",28,31);
+   ctx.font="bold 19px system-ui";ctx.fillStyle="#93bdc5";
+   for(const [i,t] of ["TIME","DESTINATION","PLAT","STATUS"].entries())ctx.fillText(t,[28,142,588,688][i],74);
+   ctx.font="bold 23px monospace";
+   for(const [i,row] of m.userData.departures(now).entries()){
+    const y=112+i*51;ctx.fillStyle=i%2?"#102e37":"#133944";ctx.fillRect(13,y-24,c.width-26,43);
+    ctx.fillStyle="#ffce78";ctx.fillText(row.time,28,y+3);
+    ctx.fillStyle="#f0ffff";ctx.fillText(row.destination,142,y+3,425);ctx.fillText(row.platform,602,y+3);
+    ctx.fillStyle="#87e0b2";ctx.fillText(row.status,688,y+3,184);
+   }
+   m.map.needsUpdate=true;
+  }
+ }
  buildTiles(w,p,now,mode){
   this.doorRoot.clear();this.doorPanels=[];this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
   this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];this.ballMachines=[];
@@ -385,10 +420,12 @@ export class ThreeWorld{
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);
   if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
-  if(w.terminalOne)for(const stop of w.terminalOne.stops.values())drawTerminalOne((...args)=>this.add(...args),{
+  if(w.terminalOne)for(const stop of w.terminalOne.stops.values()){const drew=drawTerminalOne((...args)=>this.add(...args),{
    x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,length:stop.stationSize===4?16:14,
-   name:stop.stationName.toUpperCase()+" · TERMINAL 1",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
+   name:stop.stationName.toUpperCase()+" · TERMINAL 1",publicConcourse:stop.stationId==="willowfin-central",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
   },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args));
+   if(drew)drawStationServices((...args)=>this.add(...args),w,stop,(...args)=>this.terminalSign(...args),(...args)=>this.terminalScreen(...args));
+  }
   if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
   if(w.railCar)(w.terminalCar?drawTerminalCarriage:drawTrainInterior)((...args)=>this.add(...args),w,(...args)=>(w.terminalCar?this.terminalSign(...args):this.shopSign(...args)));
   else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
@@ -628,7 +665,7 @@ export class ThreeWorld{
   for(const a of liveTrains(w)){if(Math.hypot(a.x-px,a.z-pz)>45)continue;active.add(a.id);let g=this.trainModels.get(a.id);if(!g){g=new T.Group();this.trainRoot.add(g);this.trainModels.set(a.id,g);
    const part=(col,x,y,z,ww,hh,dd)=>this.piece(g,"box",col,x,y,z,ww,hh,dd);
    for(let car=0;car<3;car++){const z=car*1.7;part(0x25394e,0,.27,z,.69,.30,1.6);part(car===1||a.terminal&&car===0?0x397f92:0x9b3d46,0,.70,z,.72,.66,1.57);part(0xd8c49a,0,1.08,z,.76,.15,1.62);for(const side of [-1,1]){for(let j=-1;j<=1;j++)part(0x9ed8ec,side*.37,.82,z+j*.43,.025,.30,.30);for(const end of [-1,1])this.piece(g,"cylinder",0x20252c,side*.31,.19,z+end*.50,.26,.12,.26,0,Math.PI/2);}if(!car)part(0xffefad,0,.72,z-.80,.35,.15,.035);if(a.terminal&&car===2)part(0xffefad,0,.72,z+.80,.35,.15,.035);if(car<2)part(0x252a30,0,.27,z+.85,.25,.12,.20);}
-  }g.visible=true;const facing=a.terminal&&a.schedule.direction<0?-1:1;g.position.set(a.x,a.y+.06,a.z);g.rotation.y=Math.atan2(-a.dx*facing,-a.dz*facing);g.position.x+=a.terminal?Math.sin(g.rotation.y)*-1.7:0;g.position.z+=a.terminal?Math.cos(g.rotation.y)*-1.7:0;}
+  }g.visible=true;const facing=a.physicalFacing??(a.terminal&&a.schedule.direction<0?-1:1);g.position.set(a.x,a.y+.06,a.z);g.rotation.y=Math.atan2(-a.dx*facing,-a.dz*facing);g.position.x+=a.terminal?Math.sin(g.rotation.y)*-1.7:0;g.position.z+=a.terminal?Math.cos(g.rotation.y)*-1.7:0;}
   for(const [id,g] of this.trainModels)if(!active.has(id))g.visible=false;
  }
  renderRailWindows(w,p,time,weather){
@@ -640,7 +677,7 @@ export class ThreeWorld{
   const roots=this.cacheRoots(state),pc=this.portalCamera,prev=this.renderer.getRenderTarget(),shadow=this.renderer.shadowMap.enabled,clips=this.renderer.clippingPlanes;
   const hour=((weather?.minutes??720)%1440)/60,day=clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1),sky=new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day);
   this.portalScene.background.copy(sky);this.portalScene.fog.color.copy(sky);this.portalAmbient.intensity=.65+day*1.15;this.portalSun.intensity=.18+day*2.1;this.portalScene.add(...roots);
-  try{this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];for(let i=0;i<2;i++){const side=(i===0?-1:1)*(pos.terminal?pos.schedule.direction:1),dx=(pos.dz||0)*side,dz=-(pos.dx||0)*side;pc.aspect=2;pc.fov=65;pc.updateProjectionMatrix();pc.position.set(pos.x,pos.y+1.6,pos.z);pc.lookAt(pos.x+(dx||(!dz?side:0))*10,pos.y+1.1,pos.z+dz*10);this.renderer.setRenderTarget(this.railWindowTargets[i]);this.renderer.clear();this.renderer.render(this.portalScene,pc);}}
+  try{this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];for(let i=0;i<2;i++){const side=(i===0?-1:1)*(pos.physicalFacing??(pos.terminal?pos.schedule.direction:1)),dx=(pos.dz||0)*side,dz=-(pos.dx||0)*side;pc.aspect=2;pc.fov=65;pc.updateProjectionMatrix();pc.position.set(pos.x,pos.y+1.6,pos.z);pc.lookAt(pos.x+(dx||(!dz?side:0))*10,pos.y+1.1,pos.z+dz*10);this.renderer.setRenderTarget(this.railWindowTargets[i]);this.renderer.clear();this.renderer.render(this.portalScene,pc);}}
   finally{this.renderer.setRenderTarget(prev);this.renderer.shadowMap.enabled=shadow;this.renderer.clippingPlanes=clips;for(const root of roots)root.removeFromParent();}
  }
  renderDoorPortal(w,p,time,mode,r,camera,weather){
@@ -1477,6 +1514,7 @@ export class ThreeWorld{
    if(!this.trialSky){this.trialSky=trialSky(T);this.scene.add(this.trialSky);}
    this.trialSky.visible=true;this.trialSky.position.copy(camera.position);this.trialSky.material.uniforms.phase.value=time;
   }else if(this.trialSky)this.trialSky.visible=false;
+  this.updateTerminalScreens(w.terminalOneClock);
   this.renderer.render(this.scene,camera);
  }
 }

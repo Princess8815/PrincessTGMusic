@@ -1,3 +1,4 @@
+import {centralDeckAt} from "./terminal-public-layout.js";
 import {roomBed} from "./room-terrain.js";
 import {terrainDelta} from "./terrain-brush.js";
 import {floorHeight} from "./custom-mines.js";
@@ -329,7 +330,7 @@ export function groundHeight(world,x,z,ignoreExcavation=false){
  const a=sample(i,j),b=sample(i+1,j),c=sample(i,j+1),d=sample(i+1,j+1);
  return u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1);
 }
-export function walkHeight(world,x,z){if(world.parkourSurfaceAt)return world.parkourSurfaceAt(x,z)??0;const excavation=floorHeight(world,x,z);if(excavation!==null)return excavation;const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const approach=headwaterBridgeApproach(world,x,z,ground,raw);if(approach!==null)return approach;const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
+export function walkHeight(world,x,z){const station=centralDeckAt(world,x,z);if(station!==null)return station;if(world.parkourSurfaceAt)return world.parkourSurfaceAt(x,z)??0;const excavation=floorHeight(world,x,z);if(excavation!==null)return excavation;const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const approach=headwaterBridgeApproach(world,x,z,ground,raw);if(approach!==null)return approach;const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
 export const ELEVATION_SCALE=.44;

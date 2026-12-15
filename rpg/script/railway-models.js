@@ -1,6 +1,10 @@
 import {railPorts,railEdge} from "./railway.js";
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
 export function drawRail(add,a,ground,sign){
+ if(a.turnoutPieces){
+  for(const alignment of a.turnoutPieces)drawRail(add,{...a,alignment,turnoutPieces:null},ground,sign);
+  if(!a.alignment)return;
+ }
  const x=a.x+.5,z=a.y+.5,h=a.height,ports=railPorts(a);
  const beam=(col,x1,y1,z1,x2,y2,z2,width,depth)=>{const dx=x2-x1,dy=y2-y1,dz=z2-z1,len=Math.hypot(dx,dy,dz);add("box",col,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2,width,depth,len,Math.atan2(dx,dz),0,-Math.atan2(dy,Math.hypot(dx,dz)));};
  if(a.alignment){
