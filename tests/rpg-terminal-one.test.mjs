@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt,validateTerminalOneSchedule} from "../rpg/script/terminal-one-schedule.js";
+import {installTerminalOne,terminalOnePose} from "../rpg/script/terminal-one-route.js";
+import {applyRailEdit,railPath,railKey,railPorts,railEdge} from "../rpg/script/railway.js";
+import {liveTrains,buildServices} from "../rpg/script/railway-service.js";
+import {boardTerminal,interactRail,tickRail,advanceRailClock} from "../rpg/script/railway-travel.js";
+import {loadWorld,canOccupy} from "../rpg/script/world.js";
+import {prepareWorldAssets} from "../rpg/script/world-assets.js";
+import {ExpeditionWindow} from "../rpg/script/expedition.js";
+let fixture;
+async function makeWorld(){
+ if(fixture)return fixture;
+ const fetchBefore=globalThis.fetch,warn=console.warn;
+ globalThis.fetch=async url=>new Response(await readFile(new URL(url)));console.warn=()=>{};
+ try{
+  const world=await loadWorld({placements:false});
+  const expedition=new ExpeditionWindow(world);
+  prepareWorldAssets(world);expedition.attach({mapId:"outside",x:39.5*48,y:15.5*48},{deferLadders:true});
+  fixture={world,expedition,route:installTerminalOne(world)};return fixture;
+ }finally{globalThis.fetch=fetchBefore;console.warn=warn;}
+}
+test("the timetable repeats, boards both directions, and rejects overlaps at midnight",()=>{
+ assert.deepEqual(validateTerminalOneSchedule(),[]);
+ assert.match(validateTerminalOneSchedule({...TERMINAL_ONE,origins:[20,1410]}).join(),/midnight/);
+ assert.equal(terminalOneServiceAt(5).phase,"moving");
+ assert.equal(terminalOneServiceAt(48).phase,"dwell");
+ assert.equal(terminalOneServiceAt(164).direction,-1);
+ assert.equal(terminalOneServiceAt(360).phase,"turnaround");
+ assert.deepEqual(terminalOneDepartures("willowfin-central",1439,2).map(x=>x.minute),[1445,1805]);
+ assert.deepEqual(terminalOneDepartures("terminal-one-intermediate",30,2).map(x=>x.destination),["terminal-one-coast","willowfin-central"]);
+ for(let minute=-20;minute<1460;minute+=.25)assert.ok(terminalOneServiceAt(minute),"schedule remains consistent over midnight");
+});
+test("one contiguous public track, paired rail joints, four accessible stops, and no duplicate trains",async()=>{
+ const {world,route}=await makeWorld(),{tiles,stops}=route,t=world.tileSize;
+ assert.equal(stops.size,4);assert.deepEqual(route.indexes.slice(1).map((n,i)=>n-route.indexes[i]),[25*24,35*24,23*24]);
+ assert.deepEqual([...stops.values()].map(s=>s.stationName),["Willowfin Central","Westwood","Starlight Boardwalk","Saltglass Bay"]);
+ for(const id of ["terminal-one-intermediate","terminal-one-coast"]){const s=stops.get(id);assert.equal(world.areaAt(s.x,s.y).name,s.stationName);}
+ for(let i=1;i<tiles.length;i++){
+  const a=tiles[i-1],b=tiles[i],dx=b.x-a.x,dy=b.y-a.y,d=dy<0?0:dx>0?1:dy>0?2:3;
+  assert.equal(Math.abs(dx)+Math.abs(dy),1);assert.ok(railPorts(a).includes(d)&&railPorts(b).includes((d+2)%4));
+  assert.equal(railEdge(a,d),railEdge(b,(d+2)%4));
+  assert.ok(Math.abs(a.height-b.height)<.111);
+  assert.equal(world.areaAt(b.x,b.y).memberOnly,false);
+ }
+ for(const s of stops.values())assert.ok(canOccupy(world,(s.x+1.5)*t,(s.y+.5)*t,11,{terrainSlopes:true}),s.stationName+" is walkable from its platform");
+ assert.equal([...world.railway.values()].filter(x=>x.reserved).length,90);
+ assert.equal(applyRailEdit(world,{action:"remove",id:"rail-straight",source:railKey(39,15),x:39,y:15,uid:"ignored"}),false);
+ assert.ok(railPath(world,stops.get("willowfin-central"),stops.get("starlight-boardwalk")));
+ for(const min of [4,5,22,31,58,80,119,1440]){
+  world.terminalOneClock=min;
+  const trains=liveTrains(world,0);
+  assert.equal(trains.filter(x=>x.terminal).length,1);
+  assert.ok(Number.isFinite(trains[0].x)&&Number.isFinite(trains[0].z));
+ }
+ assert.equal(world.portals.some(p=>p.target==="starlight-boardwalk"),false);
+ const a=terminalOnePose(world,6),b=terminalOnePose(world,18);
+ assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>30);
+});
+test("rail clock drives first-person boarding and arrival, with a real overworld disembark",async()=>{
+ const {world,expedition,route}=await makeWorld(),from=route.stops.get("willowfin-central"),to=route.stops.get("starlight-boardwalk");
+ const t=world.tileSize,player={x:(from.x+1.5)*t,y:(from.y+.5)*t,mapId:"outside",radius:11};
+ const g={world,expedition,player,clock:{minutes:360,fraction:0},active:true,renderer:{mode:"third",setMode(m){this.mode=m;}},
+  get scene(){return world.interiors[player.mapId]??world;},notify(){},location:{},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
+ assert.ok(boardTerminal(g,from,to,()=>{}));assert.equal(g.renderer.mode,"first");assert.equal(g.renderer.railCameraLock,true);
+ assert.equal(g.railRide.origin.mapId,"outside");assert.equal(g.scene.terminalCar,true);
+ const start=g.scene.railPosition;g.clock.minutes=380;tickRail(g,0);assert.notEqual(g.scene.railPosition.x,start.x);
+ g.clock.minutes=475;tickRail(g,0);assert.equal(g.railRide.arrived,true);
+ assert.equal(interactRail(g),true);assert.equal(g.scene,world);
+ assert.ok(Math.hypot(player.x/t-(to.x+.5),player.y/t-(to.y+.5))<=2);
+ assert.equal(g.renderer.railCameraLock,false);assert.equal(g.renderer.mode,"third");
+ g.clock={minutes:119,fraction:.9};advanceRailClock(g,.2);assert.equal(g.clock.minutes,120);
+});
+test("conflicting custom services do not run two consists on the same line",()=>{
+ const w={railway:new Map()};
+ for(let i=0;i<=3;i++)w.railway.set("0,"+i,{id:i===0||i===3?"rail-station":"rail-straight",x:0,y:i,height:2,grade:0,rotation:0,stationName:"Test "+i,stationId:"s"+i,trainCount:5,route:i===0?"s3":i===3?"s0":""});
+ assert.equal(buildServices(w).length,1);
+});

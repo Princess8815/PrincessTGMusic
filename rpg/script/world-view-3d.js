@@ -16,7 +16,7 @@ import {regionalCityPath} from "./regional-cities.js";
 import {airFallDepth,drawAirSanctuary,updateAirFocus} from "./air-sanctuary.js";
 import {drawEssenceRelic} from "./essence-relic-art.js";
 import {isMapSign} from "./map-signs.js";
-import {themeParkTrailPath} from "./theme-park-world.js";
+import {outdoorParkContains,themeParkTrailPath} from "./theme-park-world.js";
 import {buildThemePark3D,updateThemePark3D} from "./theme-park-3d.js";
 import {drawArcaneAltarPortal,drawArcaneTrial} from "./arcane-altars.js";
 import {batTrailPath,drawBatCaveDetails,buildRidgeBat,animateRidgeBat} from "./mountain-bat-cave.js";
@@ -38,6 +38,7 @@ import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.j
 import {railTunnelCuts} from "./railway.js";
 import {liveTrains} from "./railway-service.js";
 import {drawRail,drawTrainInterior,drawStationInterior} from "./railway-models.js";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -135,7 +136,7 @@ export class WorldView extends WorldRenderer{
  syncCameraUI(){this.setting.value=this.mode;for(const b of this.cameraButtons){b.setAttribute("aria-pressed",String(b.dataset.rpgCamera===this.mode));}this.crosshair.hidden=!this.firstPersonActive;}
  setStatus(message,kind="ready"){this.status.textContent=message;this.hudStatus.textContent=message;this.hudStatus.dataset.state=kind;this.hudStatus.hidden=kind==="ready";document.getElementById("rpg-camera-retry").hidden=kind!=="error";}
 
- setMode(mode){if(!CAMERA_MODES.includes(mode))return;if(mode!==this.mode){if(["third","first"].includes(mode)&&!["third","first"].includes(this.mode)&&this.lastPlayerFacing)this.yaw=({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2})[this.lastPlayerFacing]??this.yaw;this.mode=mode;this.pitch=0;}try{localStorage.setItem(MODE_KEY,mode);}catch{}if(mode==="classic"){this.view?.hide();this.setStatus("Original 2D graphics");}else if(this.view){this.setStatus(CAMERA_NAMES[mode]+" · 3D ready");}else void this.load();this.syncCameraUI();}
+ setMode(mode){if(this.railCameraLock&&mode!=="first"||!CAMERA_MODES.includes(mode))return;if(mode!==this.mode){if(["third","first"].includes(mode)&&!["third","first"].includes(this.mode)&&this.lastPlayerFacing)this.yaw=({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2})[this.lastPlayerFacing]??this.yaw;this.mode=mode;this.pitch=0;}try{localStorage.setItem(MODE_KEY,mode);}catch{}if(mode==="classic"){this.view?.hide();this.setStatus("Original 2D graphics");}else if(this.view){this.setStatus(CAMERA_NAMES[mode]+" · 3D ready");}else void this.load();this.syncCameraUI();}
  cycleMode(){this.setMode(nextPerspective(this.mode));}
  cameraFacing(){return cameraFacing(this.yaw);}
  mouseLook(yaw,pitch){this.yaw=(this.yaw+yaw)%(Math.PI*2);this.pitch=cameraPitch(this.mode,this.pitch+pitch);}
@@ -329,6 +330,20 @@ export class ThreeWorld{
 
  // World plaques and signboards are hidden. Game screens and score displays have separate meshes.
  shopSign(){}
+ terminalSign(text,x,y,z,w,h,_post,frame=null,back=false){
+  const T=this.T,key="terminal-sign:"+text,position=frame?frame.toWorld(x,z):[x,z];
+  let material=this.signMaterials.get(key);
+  if(!material){
+   const cv=document.createElement("canvas");cv.width=768;cv.height=128;
+   const cx=cv.getContext("2d");cx.fillStyle="#173240";cx.fillRect(0,0,768,128);
+   cx.strokeStyle="#caa66b";cx.lineWidth=7;cx.strokeRect(5,5,758,118);
+   cx.fillStyle="#fff4d8";cx.font="bold 70px system-ui";cx.textAlign="center";cx.textBaseline="middle";cx.fillText(text,384,66,700);
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map,toneMapped:false,side:T.DoubleSide});
+   this.signMaterials.set(key,material);
+  }
+  const mesh=new T.Mesh(this.signGeometry,material);mesh.scale.set(w,h,1);mesh.position.set(position[0],y,position[1]);mesh.rotation.y=-(frame?.r??0)*Math.PI/2+(back?Math.PI:0);
+  this.signRoot.add(mesh);
+ }
  buildTiles(w,p,now,mode){
   this.doorRoot.clear();this.doorPanels=[];this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
   this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];this.ballMachines=[];
@@ -337,10 +352,11 @@ export class ThreeWorld{
   const ruinTrail=w.id==="outside"&&w.runeRuinBounds?runeTrailWear(px-r,pz-r,px+r+1,pz+r+1):null;
   if(w.essenceTrial)drawTrialWorld((...args)=>this.add(...args),w);
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
-   const rail=w.railway?.get(x+","+z);if(rail)drawRail((...args)=>this.add(...args),rail,(a,b)=>this.height(w,a,b),(...args)=>this.shopSign(...args));
+   const rail=w.railway?.get(x+","+z);if(rail&&!rail.reserved)drawRail((...args)=>this.add(...args),rail.terminal?{...rail,id:"rail-straight"}:rail,(a,b)=>this.height(w,a,b),(...args)=>this.shopSign(...args));
    if(w.essenceTrialHub||wingPerimeterTile(w,x,z)||archiveWallTile(w,x,z)||w.essenceTrialIndex===2&&Object.values(TRIAL_LEVER_GATES).some(([a,b])=>a===x&&b===z))continue;
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
+   if(w.terminalOne?.cleared.has(x+","+z))continue;
    if(w.airSanctuary)continue;
    if(w.deepMineFloor){if((z===w.deepGateY||z===w.deepArena?.exitGateY)&&Math.abs(x-12)<=1)continue;drawDeepCaveTile((...args)=>this.add(...args),w,x,z,y,t,mode);drawArenaTile((...args)=>this.add(...args),w,x,z,y,t);}
    if(t==="#"&&enclosedBuilding(w)&&(room==="library"||!roomWall(roomCode(w,x,z)))){interiorWall((...args)=>this.add(...args),w,room,x,z,y,mode);continue;}
@@ -378,8 +394,12 @@ export class ThreeWorld{
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);
   if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.shopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
+  if(w.terminalOne)for(const stop of w.terminalOne.stops.values())drawTerminalOne((...args)=>this.add(...args),{
+   x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,length:stop.stationSize===4?16:14,
+   name:stop.stationName.toUpperCase()+" · TERMINAL 1",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
+  },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args));
   if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
-  if(w.railCar)drawTrainInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
+  if(w.railCar)(w.terminalCar?drawTerminalCarriage:drawTrainInterior)((...args)=>this.add(...args),w,(...args)=>(w.terminalCar?this.terminalSign(...args):this.shopSign(...args)));
   else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
   for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f);if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add,exteriorDoor(w,b),f);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add,exteriorDoor(w,b),f);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
@@ -567,7 +587,7 @@ export class ThreeWorld{
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   for(const ladder of w.poolLadders??[])if(near(ladder.x,ladder.z,5))drawPoolLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of w.escapeLadders??ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
-  const usedSigns=new Set();this.signRoot.traverse(m=>{if(m.material)for(const mat of Array.isArray(m.material)?m.material:[m.material])usedSigns.add(mat);});for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map?.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush(this.staticRoot.children.find(m=>m.userData.parkWorld===w));const parkArt=buildThemePark3D(this,w);if(parkArt)parkArt.userData.parkWorld=w;this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
+  const usedSigns=new Set();this.signRoot.traverse(m=>{if(m.material)for(const mat of Array.isArray(m.material)?m.material:[m.material])usedSigns.add(mat);});for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map?.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush(this.staticRoot.children.find(m=>m.userData.parkWorld===w&&(!w.outdoorBoardwalk||outdoorParkContains(w,px,pz,30))));const parkArt=buildThemePark3D(this,w,px,pz);if(parkArt)parkArt.userData.parkWorld=w;this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
  }
  // Each nearby map retains its own exact meshes, doors and terrain chunks.
  // The portal draws those meshes in a separate scene, not through the facade.
@@ -640,20 +660,20 @@ export class ThreeWorld{
   const T=this.T;this.trainRoot??=new T.Group();if(!this.trainRoot.parent)this.scene.add(this.trainRoot);this.trainModels??=new Map();const active=new Set(),px=p.x/w.tileSize,pz=p.y/w.tileSize;
   for(const a of liveTrains(w)){if(Math.hypot(a.x-px,a.z-pz)>45)continue;active.add(a.id);let g=this.trainModels.get(a.id);if(!g){g=new T.Group();this.trainRoot.add(g);this.trainModels.set(a.id,g);
    const part=(col,x,y,z,ww,hh,dd)=>this.piece(g,"box",col,x,y,z,ww,hh,dd);
-   for(let car=0;car<3;car++){const z=car*1.7;part(0x25394e,0,.27,z,.69,.30,1.6);part(car?0x397f92:0x9b3d46,0,.70,z,.72,.66,1.57);part(0xd8c49a,0,1.08,z,.76,.15,1.62);for(const side of [-1,1]){for(let j=-1;j<=1;j++)part(0x9ed8ec,side*.37,.82,z+j*.43,.025,.30,.30);for(const end of [-1,1])this.piece(g,"cylinder",0x20252c,side*.31,.19,z+end*.50,.26,.12,.26,0,Math.PI/2);}if(!car)part(0xffefad,0,.72,z-.80,.35,.15,.035);if(car<2)part(0x252a30,0,.27,z+.85,.25,.12,.20);}
-  }g.visible=true;g.position.set(a.x,a.y+.06,a.z);g.rotation.y=Math.atan2(-a.dx,-a.dz);}
+   for(let car=0;car<3;car++){const z=car*1.7;part(0x25394e,0,.27,z,.69,.30,1.6);part(car===1||a.terminal&&car===0?0x397f92:0x9b3d46,0,.70,z,.72,.66,1.57);part(0xd8c49a,0,1.08,z,.76,.15,1.62);for(const side of [-1,1]){for(let j=-1;j<=1;j++)part(0x9ed8ec,side*.37,.82,z+j*.43,.025,.30,.30);for(const end of [-1,1])this.piece(g,"cylinder",0x20252c,side*.31,.19,z+end*.50,.26,.12,.26,0,Math.PI/2);}if(!car)part(0xffefad,0,.72,z-.80,.35,.15,.035);if(a.terminal&&car===2)part(0xffefad,0,.72,z+.80,.35,.15,.035);if(car<2)part(0x252a30,0,.27,z+.85,.25,.12,.20);}
+  }g.visible=true;const facing=a.terminal&&a.schedule.direction<0?-1:1;g.position.set(a.x,a.y+.06,a.z);g.rotation.y=Math.atan2(-a.dx*facing,-a.dz*facing);g.position.x+=a.terminal?Math.sin(g.rotation.y)*-1.7:0;g.position.z+=a.terminal?Math.cos(g.rotation.y)*-1.7:0;}
   for(const [id,g] of this.trainModels)if(!active.has(id))g.visible=false;
  }
  renderRailWindows(w,p,time,weather){
-  const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(512,256));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));this.railWindowGeometry=new T.PlaneGeometry(.88,1.22);}
+  const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(this.mobile?320:512,this.mobile?160:256));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));this.railWindowGeometry=new T.PlaneGeometry(.88,1.22);}
   const group=this.railWindows;group.visible=!!w.railCar;if(!group.visible)return;const pos=w.railPosition,world=this.worldSource?.();if(!pos||!world)return;
   if(group.children.length===0)for(let side=0;side<2;side++)for(let z=1;z<w.height-1;z++){const m=new T.Mesh(this.railWindowGeometry,this.railWindowMaterials[side]);m.position.set(side===0?1.08:w.width-1.08,1.32,z+.52);m.rotation.y=Math.PI/2;group.add(m);}
-  if(time-(this.lastRailWindowTime??-Infinity)<.10)return;this.lastRailWindowTime=time;
+  if(time-(this.lastRailWindowTime??-Infinity)<(this.mobile?.14:.10))return;this.lastRailWindowTime=time;
   const state=this.prepareNeighbor(world,null,p,time,"first",12,{x:pos.x,z:pos.z,ix:0,iz:0});if(!state)return;
   const roots=this.cacheRoots(state),pc=this.portalCamera,prev=this.renderer.getRenderTarget(),shadow=this.renderer.shadowMap.enabled,clips=this.renderer.clippingPlanes;
   const hour=((weather?.minutes??720)%1440)/60,day=clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1),sky=new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day);
   this.portalScene.background.copy(sky);this.portalScene.fog.color.copy(sky);this.portalAmbient.intensity=.65+day*1.15;this.portalSun.intensity=.18+day*2.1;this.portalScene.add(...roots);
-  try{this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];for(let i=0;i<2;i++){const side=i===0?-1:1,dx=(pos.dz||0)*side,dz=-(pos.dx||0)*side;pc.aspect=2;pc.fov=65;pc.updateProjectionMatrix();pc.position.set(pos.x,pos.y+1.6,pos.z);pc.lookAt(pos.x+(dx||(!dz?side:0))*10,pos.y+1.1,pos.z+dz*10);this.renderer.setRenderTarget(this.railWindowTargets[i]);this.renderer.clear();this.renderer.render(this.portalScene,pc);}}
+  try{this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];for(let i=0;i<2;i++){const side=(i===0?-1:1)*(pos.terminal?pos.schedule.direction:1),dx=(pos.dz||0)*side,dz=-(pos.dx||0)*side;pc.aspect=2;pc.fov=65;pc.updateProjectionMatrix();pc.position.set(pos.x,pos.y+1.6,pos.z);pc.lookAt(pos.x+(dx||(!dz?side:0))*10,pos.y+1.1,pos.z+dz*10);this.renderer.setRenderTarget(this.railWindowTargets[i]);this.renderer.clear();this.renderer.render(this.portalScene,pc);}}
   finally{this.renderer.setRenderTarget(prev);this.renderer.shadowMap.enabled=shadow;this.renderer.clippingPlanes=clips;for(const root of roots)root.removeFromParent();}
  }
  renderDoorPortal(w,p,time,mode,r,camera,weather){
@@ -878,7 +898,7 @@ export class ThreeWorld{
   for(const [i,h] of (w.specialHazards??[]).entries()){if(near(h.x/t,h.y/t)){mark("special-hazard:"+i,h.x/t,h.y/t,Math.max(.2,(h.range??20)/t),0xe3705a);if(h.kind==="shot"||h.kind==="seek"||h.kind==="rock"){const g=this.entity("special-projectile:"+i,"loot",{},"");if(!g.userData.specialProjectile){g.clear();this.piece(g,h.kind==="rock"?"rock":"ball",h.kind==="rock"?0x88796b:0xf9a24d,0,.18,0,.28,.28,.28);g.userData.specialProjectile=true;}place(g,h.x/t,h.y/t,h.kind==="rock"?.5:.7);}}}
   for(const [i,h] of (w.mineHazards??[]).entries()){if(!near(h.x/t,h.y/t))continue;mark("hazard:"+i,h.x/t,h.y/t,h.kind==="pool"?35/t:h.kind==="fall"?26/t:12/t,h.kind==="pool"?0x8fdc55:0xff966c);if(h.kind==="shield-rock"||h.kind==="fall"){const g=this.entity("shield-rock:"+h.owner+":"+h.x+":"+h.y,"loot",{},"");if(!g.userData.rockSpecial){g.clear();this.piece(g,"rock",0x8c8273,0,.32,0,.65,.64,.59);this.piece(g,"rock",0xb5a28b,.10,.56,.04,.29,.31,.34);g.userData.rockSpecial=true;}place(g,h.x/t,h.y/t,h.kind==="fall"?Math.max(0,(h.until-combatTime)/1000)*2:0);}}
   if(w.essenceTrial)this.updateTrialDevices(w,p,time);
-  if(w.themePark)updateThemePark3D(this,w,p,time,near);
+  if(w.themePark||w.outdoorBoardwalk)updateThemePark3D(this,w,p,time,near);
   for(const [key,e] of this.entities){if(e.used)continue;this.removeEntity(e);e.marker?.material.dispose();this.entities.delete(key);}
  }
  updateTrialDevices(w,p,time){
