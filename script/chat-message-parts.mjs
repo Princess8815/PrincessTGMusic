@@ -5,7 +5,7 @@ export const CHAT_TAGS=Object.freeze({
  tools:{label:"Creative Tools",path:"pages/community-preview.html#creative-tools"},
  rpg:{label:"Axolotl RPG",path:"rpg/index.html"},
  video:{label:"Video Studio",path:"pages/video-studio.html"},
- voice:{label:"Member Voice Studio",path:"pages/member-voice-studio.html"}
+ voice:{label:"Member Voice Studio",path:"pages/starlight-member-studio.html"}
 });
 const token=/(?<![\p{L}\p{N}_@#-])(?:@(?:Member[ ]+)?([a-f0-9]{7})(?![\p{L}\p{N}_-])|#([a-z][a-z0-9-]*)(?![\p{L}\p{N}_-]))/giu;
 const code=/^Member ([a-f0-9]{7})$/i;

@@ -83,6 +83,16 @@ test("owner override is restricted to the real owner, not arbitrary test account
  assert.equal((await (await call("status","flowey")).json()).tier,"flowey");
  assert.equal((await (await call("status","owner")).json()).tier,"marina");
 });
+test("one real free account can rehearse Flowey without granting higher-tier music or demo access",async t=>{
+ const {call,calls}=await withServer(t,{testAccountUid:"bubbles"});
+ const d=await (await call("status","bubbles")).json();
+ assert.equal(d.tier,"flowey");assert.equal(d.eligible,true);assert.equal(d.canUsePrincessMusic,false);
+ assert.equal((await call("pair","emulator",{code:serverCode})).status,403);
+ assert.equal((await call("pair","bubbles",{code:serverCode})).status,200);
+ assert.equal((await call("voices","other")).status,403);
+ assert.equal((await call("voices","bubbles")).status,200);
+ assert.equal(calls.length,1);
+});
 test("expired paid tiers fall back to Bubbles using only the member's own Firestore record",async ()=>{
  const got=await readMemberTier("member.token.claims","my id",async (url,init)=>{
   assert.match(url,/\/memberships\/my%20id\?/);

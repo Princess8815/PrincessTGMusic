@@ -38,6 +38,7 @@ export function makeLocalMemberVoice({
  key=process.env.MEMBER_ELEVENLABS_LOCAL_KEY,
  origin=process.env.MEMBER_ELEVENLABS_LOCAL_ORIGIN,
  previewTier=process.env.MEMBER_ELEVENLABS_PREVIEW_TIER,
+ testAccountUid=process.env.MEMBER_ELEVENLABS_TEST_UID,
  pairCode=String(randomInt(10000000,100000000)),
  verifyAccount, memberTier=readMemberTier, fetchProvider=fetch,
  announce=()=>{}, now=Date.now, musicAssets
@@ -67,7 +68,12 @@ export function makeLocalMemberVoice({
    account=await verifyAccount(token,{skipAge:true});
    if(!account?.uid||account.mode!=="site")return problem("A real, active site account is required.",403);
    if(ownerUid&&account.uid!==ownerUid)return problem("This connector is paired to a different site account.",403);
-   tier=account.owner===true&&(previewTier==="bubbles"||MEMBER_TIERS.has(previewTier))?previewTier:await memberTier(token,account.uid);
+   if(account.owner===true&&(previewTier==="bubbles"||MEMBER_TIERS.has(previewTier)))tier=previewTier;
+   else{
+    tier=await memberTier(token,account.uid);
+    // A free real test account can rehearse only Flowey, only on this local process.
+    if(!MEMBER_TIERS.has(tier)&&testAccountUid===account.uid)tier="flowey";
+   }
   }catch(e){return problem("Couldn’t verify the site account or membership.",[401,403,503].includes(e?.status)?e.status:503);}
   const eligible=MEMBER_TIERS.has(tier),canUsePrincessMusic=tier==="aqualily"||tier==="marina";
   const path=new URL(req.url).pathname,method=req.method;
