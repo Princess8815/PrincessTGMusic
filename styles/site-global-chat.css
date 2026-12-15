@@ -92,3 +92,5 @@
  .ptg-global-chat .gc-list>li:hover .gc-row-menu summary,.ptg-global-chat .gc-list>li:focus-within .gc-row-menu summary{opacity:1}
 }
 .ptg-global-chat .gc-signin{margin:.2rem .85rem .85rem;align-self:flex-start;color:#a9e6ff;text-decoration:underline}
+
+.ptg-global-chat .gc-status[data-kind="info"]{padding:.35rem .5rem;background:#32304a;border-radius:.4rem}

@@ -79,3 +79,29 @@ test("the demo-only server response tells an already signed-in member to restart
  const expired="Sign in again to use chat.";
  assert.equal(chatRequestError(401,expired,true),expired);
 });
+
+test("local screening is opt-in and never sends demo or emulator posts to OpenAI",async t=>{
+ const sent=[];
+ const server=makeCommunityLocal({
+  verifyAccount:async token=>({uid:token,mode:token.startsWith("emulator")?"emulator":"site"}),
+  moderationEnabled:true,moderationKey:"fixture",
+  screenMessage:async(text,key)=>{sent.push([text,key]);return true;}
+ });
+ server.listen(0,"127.0.0.1");await once(server,"listening");
+ t.after(()=>server.close());
+ const base="http://127.0.0.1:"+server.address().port,Origin="http://127.0.0.1:5501";
+ const call=(route,body,token)=>fetch(base+route,{method:body?"POST":"GET",headers:{
+  Origin,...(body?{"Content-Type":"application/json"}:{}),...(token?{Authorization:"Bearer "+token}:{})
+ },body:body?JSON.stringify(body):undefined});
+ const demo=(await (await call("/session",{role:"flowey"})).json()).token;
+ for(const [token,enabled] of [[demo,false],["emulator.e.fixture",false],["site.s.fixture",true]]){
+  const feed=await (await call("/chat",null,token)).json();
+  assert.equal(feed.screening,enabled);
+  assert.equal((await call("/chat/rules",{accept:true,version:feed.rules.version},token)).status,200);
+  assert.equal((await call("/chat",{id:crypto.randomUUID(),body:"x".repeat(251)},token)).status,400);
+  const posted=await call("/chat",{id:crypto.randomUUID(),body:enabled?"site fixture":"local-only fixture"},token);
+  assert.equal(posted.status,enabled?202:201);
+  assert.equal((await (await call("/chat",null,token)).json()).messages.length,enabled?0:1);
+ }
+ assert.deepEqual(sent,[["site fixture","fixture"]]);
+});

@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { createChat } from "./worker.mjs";
 export const origin="https://feat-site-global-chat.princesstgcreations.pages.dev";
-export function fixture(){
+export function fixture({screenMessage}={}){
  const sql=new DatabaseSync(":memory:");
  sql.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
  function wrap(q,args=[]){
@@ -20,7 +20,7 @@ export function fixture(){
  const worker=createChat({authenticate:async req=>{
   const user=req.headers.get("Authorization")?.slice(7);
   return actors[user]?{actor:actors[user],staff:user==="staff"}:null;
- },clock:()=>now});
+ },clock:()=>now,screenMessage});
  const request=(user,path="/chat",data,whichOrigin=origin)=>worker.fetch(new Request("https://chat.test"+path,{method:data?"POST":"GET",headers:{
   Origin:whichOrigin,...(user?{Authorization:"Bearer "+user}:{}),...(data?{"Content-Type":"application/json"}:{})
  },body:data?JSON.stringify(data):undefined}),env);
@@ -47,7 +47,7 @@ test("plain text is retained literally, URLs/emails rejected, rapid posts thrott
  const f=fixture();await f.accept("a");
  assert.equal((await f.send("a","See https://example.test")).status,400);
  assert.equal((await f.send("a","me@example.com")).status,400);
- assert.equal((await f.send("a","x".repeat(401))).status,400);
+ assert.equal((await f.send("a","x".repeat(251))).status,400);
  const id=crypto.randomUUID();assert.equal((await f.send("a","<img onerror=x>",id)).status,201);
  assert.equal((await f.send("a","<img onerror=x>",id)).status,200);
  assert.equal((await f.send("a","second")).status,429);
@@ -116,4 +116,61 @@ test("staff can open a standalone chat mute without requiring a user report",asy
  assert.equal((await f.request("staff","/chat/moderation",action)).status,200);
  assert.equal((await f.get("a")).mute.reason,"Test reason");
  assert.equal((await f.get("b")).messages[0].body,"Visible");
+});
+
+test("both rooms accept 250 characters, including emoji, and reject 251",async()=>{
+ const f=fixture();await f.accept("a");
+ for(const [route,ch] of [["/chat","x"],["/rpg-chat","🐱"]]){
+  const tooLong=await f.request("a",route,{id:crypto.randomUUID(),body:ch.repeat(251)});
+  assert.equal(tooLong.status,400);assert.match((await tooLong.json()).error,/250 characters/);
+  assert.equal((await f.request("a",route,{id:crypto.randomUUID(),body:ch.repeat(250)})).status,201);
+  assert.equal((await f.get("b",route)).messages[0].body,ch.repeat(250));
+  f.advance(2501);
+ }
+});
+test("screening requires disclosed rules consent and sends only eligible posts for review",async()=>{
+ const screened=[],f=fixture({screenMessage:async text=>{screened.push(text);return text.startsWith("hold");}});
+ await f.accept("a");
+ f.env.CHAT_OPENAI_MODERATION="yes";
+ assert.equal((await f.get("a")).screening,true);
+ assert.equal((await f.send("a","before agreeing")).status,403);
+ await f.accept("a");
+ assert.equal((await f.send("a","x".repeat(251))).status,400);
+ assert.deepEqual(screened,[]);
+ const id=crypto.randomUUID();
+ const flagged=await f.send("a","hold for review",id);
+ assert.equal(flagged.status,202);assert.equal((await flagged.json()).held,true);
+ assert.equal((await f.send("a","hold for review",id)).status,200);
+ assert.equal((await f.send("a","rate limited")).status,429);
+ assert.deepEqual(screened,["hold for review"]);
+ for(const who of ["a","b","staff"])assert.deepEqual((await f.get(who)).messages,[]);
+ assert.equal((await f.request("b","/chat/moderation")).status,403);
+ assert.equal((await f.request("b","/chat/moderation",{id,action:"approve"})).status,403);
+ const reports=(await f.get("staff","/chat/moderation")).reports;
+ assert.equal(reports[0].held,true);
+ assert.deepEqual((await f.get("staff","/rpg-chat/moderation")).reports,[]);
+ assert.equal((await f.request("staff","/chat/moderation",{id,action:"approve"})).status,200);
+ assert.equal((await f.get("b")).messages[0].body,"hold for review");
+ assert.deepEqual((await f.get("staff","/chat/moderation")).reports,[]);
+ f.advance(2501);
+ const rejectId=crypto.randomUUID();
+ assert.equal((await f.request("a","/rpg-chat",{id:rejectId,body:"hold from RPG"})).status,202);
+ assert.equal((await f.request("staff","/rpg-chat/moderation",{id:rejectId,action:"hide"})).status,200);
+ assert.deepEqual((await f.get("b","/rpg-chat")).messages,[]);
+ assert.equal((await f.get("a","/rpg-chat")).mute,null);
+ f.advance(2501);
+ assert.equal((await f.request("a","/rpg-chat",{id:crypto.randomUUID(),body:"clean after rejection"})).status,201);
+ assert.equal((await f.get("b","/rpg-chat")).messages[0].body,"clean after rejection");
+});
+test("moderation downtime leaves the draft unpublished and retains the anti-spam rate slot",async()=>{
+ let calls=0;const f=fixture({screenMessage:async()=>{calls++;throw Error("upstream unavailable");}});
+ f.env.CHAT_OPENAI_MODERATION="yes";await f.accept("a");
+ const response=await f.send("a","Keep this private if screening fails");
+ assert.equal(response.status,503);
+ assert.match((await response.json()).error,/wasn’t posted/);
+ assert.equal((await f.send("a","retry immediately")).status,429);
+ assert.equal(calls,1);
+ assert.deepEqual((await f.get("b")).messages,[]);
+ assert.deepEqual((await f.get("staff","/chat/moderation")).reports,[]);
+ assert.equal(f.sql.prepare("SELECT body FROM chat_messages").get().body,"[not posted]");
 });

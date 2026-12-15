@@ -66,7 +66,11 @@ const safeName=value=>{
  const clean=value.normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu,"").trim();
  return clean&&!clean.includes("@")?Array.from(clean).slice(0,40).join(""):null;
 };
-export function makeCommunityLocal({verifyAccount=verifySiteChatAccount}={}){
+export function makeCommunityLocal({
+ verifyAccount=verifySiteChatAccount,screenMessage,
+ moderationEnabled=process.env.CHAT_OPENAI_MODERATION==="yes",
+ moderationKey=process.env.OPENAI_API_KEY
+}={}){
  const sessionKey=randomBytes(32),accountCache=new Map(),names=new Map(),streams=new Map();
  const sessions=new Map(),chatDB=memory("site-chat/schema.sql"),realChatDB=memory("site-chat/schema.sql"),emulatorChatDB=memory("site-chat/schema.sql"),friendsDB=memory("social-preview/friends.sql"),voiceDB=memory("ai/creative-wallet-test.sql");
  const identity=req=>{
@@ -105,7 +109,7 @@ export function makeCommunityLocal({verifyAccount=verifySiteChatAccount}={}){
    throw accountError(message,status);
   }
  }
- const chat=createChat({authenticate:chatIdentity,displayName:actor=>names.get(actor)});
+ const chat=createChat({authenticate:chatIdentity,displayName:actor=>names.get(actor),screenMessage});
  function broadcast(room){
   for(const response of streams.get(room)??[]){
    if(response.destroyed||response.writableLength>16384)response.destroy();
@@ -159,7 +163,7 @@ export function makeCommunityLocal({verifyAccount=verifySiteChatAccount}={}){
      if(!subscribe(res,cors,room))send(503,{error:"Too many live chat connections."});
      return;
     }
-    result=await chat.fetch(localReq,{CHAT_PREVIEW_ENABLED:"yes",CHAT_PREVIEW_ORIGIN:ORIGIN,CHAT_DB:session.mode==="site"?realChatDB:session.mode==="emulator"?emulatorChatDB:chatDB});
+    result=await chat.fetch(localReq,{CHAT_PREVIEW_ENABLED:"yes",CHAT_PREVIEW_ORIGIN:ORIGIN,CHAT_OPENAI_MODERATION:session.mode==="site"&&moderationEnabled?"yes":undefined,OPENAI_API_KEY:session.mode==="site"&&moderationEnabled?moderationKey:undefined,CHAT_DB:session.mode==="site"?realChatDB:session.mode==="emulator"?emulatorChatDB:chatDB});
     if(req.method==="POST"&&result.ok){
      broadcast(room);
      if(/\/(?:rules|block|moderation)$/.test(url.pathname)){
@@ -180,5 +184,10 @@ export function makeCommunityLocal({verifyAccount=verifySiteChatAccount}={}){
  return server;
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
- makeCommunityLocal().listen(8787,"127.0.0.1",()=>console.log("Community test service running on 127.0.0.1:8787. Keep VS Code Live Server open; chat uses your signed-in site account; no real billing."));
+ const enabled=process.env.CHAT_OPENAI_MODERATION==="yes";
+ if(enabled&&!process.env.OPENAI_API_KEY?.trim()){
+  console.error("Chat screening needs OPENAI_API_KEY in this terminal. See workers/site-chat/MODERATION.md.");
+  process.exitCode=1;
+ }else makeCommunityLocal().listen(8787,"127.0.0.1",()=>console.log("Community test service running on 127.0.0.1:8787. Keep VS Code Live Server open; chat uses your signed-in site account. OpenAI chat screening: "+(enabled?"on.":"off.")));
+
 }

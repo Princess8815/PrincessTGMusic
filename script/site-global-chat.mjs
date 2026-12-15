@@ -1,3 +1,4 @@
+import {CHAT_MESSAGE_LIMIT,chatMessageLength} from "./chat-message-limit.mjs";
 import {watchChatEvents} from "./chat-event-stream.mjs";
 import {CHAT_TAGS,chatMessageParts,memberCode,chatSeen,chatUnread} from "./chat-message-parts.mjs";
 import {mountChatAppearance} from "./chat-appearance.mjs";
@@ -49,8 +50,13 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   "Report a message or block a member if needed. Chat mutes only prevent posting here; they do not restrict website or game access. Separate game bans are not issued from this chat panel."
  ])rulesList.append(el("li",text));
  const accept=button("Accept Chat Rules");accept.disabled=true;
+ const screeningRule=el("li","When screening is enabled, your message text is sent to OpenAI before posting. Flagged messages are held for staff review.");screeningRule.hidden=true;rulesList.append(screeningRule);
  rules.append(rulesTitle,rulesList,accept,rulesBack);
- const draft=el("input");draft.maxLength=400;draft.placeholder="Write a message";draft.setAttribute("aria-label","Message, maximum 400 characters");
+ const draft=el("input");draft.maxLength=CHAT_MESSAGE_LIMIT*2;draft.placeholder="Write a message";draft.setAttribute("aria-label",`Message, maximum ${CHAT_MESSAGE_LIMIT} characters`);
+ const overLimit=()=>chatMessageLength(draft.value)>CHAT_MESSAGE_LIMIT;
+ draft.addEventListener("input",()=>{
+  draft.setCustomValidity(overLimit()?`Keep your message to ${CHAT_MESSAGE_LIMIT} characters.`:"");
+ });
  const send=button("Send");send.type="submit";
  const shortcuts=el("section");shortcuts.className="gc-view gc-shortcuts";shortcuts.hidden=true;
  const codesTitle=el("h3","Chat codes");codesTitle.tabIndex=-1;
@@ -139,7 +145,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const statusText=suffix?roomTitle+suffix:"";
   if(announcement.textContent!==statusText)announcement.textContent=statusText;
  }
- const refresh=()=>{const u=user;if(u&&!busy&&!document.hidden)load().catch(error=>{if(u===user&&!panel.hidden)show(error);});};
+ const refresh=()=>{const u=user;if(u&&!busy&&!document.hidden)load().then(()=>{if(u===user&&!panel.hidden&&!moderation.hidden&&moderation.open)return loadReports();}).catch(error=>{if(u===user&&!panel.hidden)show(error);});};
  function queueLiveUpdate(u){
   clearTimeout(pushTimer);
   pushTimer=setTimeout(async()=>{
@@ -157,8 +163,8 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const start=draft.selectionStart??draft.value.length,end=draft.selectionEnd??start;
   const left=draft.value.slice(0,start),right=draft.value.slice(end);
   const insert=(left&&!/\s$/.test(left)?" ":"")+text+" ";
-  if(left.length+insert.length+right.length>400)return;
-  draft.setRangeText(insert,start,end,"end");if(view!=="chat")setView("chat",false);draft.focus();
+  if(chatMessageLength(left+insert+right)>CHAT_MESSAGE_LIMIT)return;
+  draft.setRangeText(insert,start,end,"end");draft.dispatchEvent(new Event("input"));if(view!=="chat")setView("chat",false);draft.focus();
  }
  window.addEventListener("storage",event=>{if(user&&event.key===seenKey())showUnread();});
  function setOpen(open){
@@ -284,7 +290,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    currentStaff=data.staff===true;
    identity.textContent="Posting as "+data.name+(ownCode?" · @"+ownCode:"")+(useDemoChat?" (demo)":"");
    const previousAcceptance=rulesStatus?.accepted;
-   form.hidden=false;mute=data.mute;rulesStatus=data.rules;
+   form.hidden=false;mute=data.mute;rulesStatus=data.rules;screeningRule.hidden=data.screening!==true;
    if(rulesStatus?.accepted===false&&view!=="rules")setView("rules");
    else if(rulesStatus?.accepted&&previousAcceptance===false&&view==="rules")setView("chat",false);
    else if(previousAcceptance!==rulesStatus?.accepted)setView(view,false);
@@ -329,8 +335,8 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   notice("Chat Rules accepted.");await load(true);if(!draft.disabled)draft.focus();
  });
  form.onsubmit=e=>{
-  e.preventDefault();const body=draft.value.trim();if(!body)return;
-  mutate(async()=>{await call("/chat",{id:crypto.randomUUID(),body});draft.value="";notice("Message sent.");await load();draft.focus();});
+  e.preventDefault();const body=draft.value.trim();if(!body||overLimit())return;
+  mutate(async()=>{const result=await call("/chat",{id:crypto.randomUUID(),body});draft.value="";draft.setCustomValidity("");if(result.held){state.dataset.kind="info";state.textContent="Message held for moderator review. It hasn’t been posted.";}else notice("Message sent.");await load();draft.focus();});
  };
  direct.onsubmit=e=>{e.preventDefault();const id=pendingDirect,reason=directReason.value.trim();
   if(!id||!reason||!currentStaff)return;
@@ -346,7 +352,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  async function loadReports(){
   const {reports}=await call("/chat/moderation");if(moderation.hidden||!moderation.open)return;
   queue.replaceChildren(...reports.map(r=>{
-   const item=el("li"),author=el("strong",r.name+" · "+r.count+" report"+(r.count===1?"":"s"));
+   const item=el("li"),author=el("strong",r.name+" · "+(r.held?"Held for review":r.count+" report"+(r.count===1?"":"s")));
    const body=el("p",r.body), labels=el("p",r.reasons);
    const modReason=el("input");modReason.maxLength=220;modReason.placeholder="Reason shown to this member";
    const duration=el("select");for(const [min,name] of [[15,"15 minutes"],[60,"1 hour"],[1440,"24 hours"],[10080,"7 days"]]){
@@ -355,7 +361,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    const why=el("label","Mute reason");why.append(modReason);
    const howLong=el("label","Mute duration");howLong.append(duration);
    const actionButtons=el("div");actionButtons.className="gc-actions";
-   for(const [action,label] of [["dismiss","Dismiss"],["hide","Hide"],["mute","Mute"],["hide-mute","Hide and mute"]]){
+   for(const [action,label] of (r.held?[["approve","Approve"],["hide","Reject"]]:[["dismiss","Dismiss"],["hide","Hide"],["mute","Mute"],["hide-mute","Hide and mute"]])){
     if(r.own&&(action==="mute"||action==="hide-mute"))continue;
     actionButtons.append(button(label,()=>mutate(async()=>{
      const data={id:r.id,action};if(action==="mute"||action==="hide-mute"){
@@ -366,7 +372,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
     })));
    }
    item.append(author,body,labels);
-   if(!r.own)item.append(why,howLong);
+   if(!r.own&&!r.held)item.append(why,howLong);
    item.append(actionButtons);return item;
   }));
   if(!reports.length)queue.append(el("li","No open reports."));
@@ -378,7 +384,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   showUnread();mute=rulesStatus=null;setView("chat",false);updateComposer();
   widget.hidden=!u&&!isLocalCommunity;signInLink.hidden=!!u;chat.hidden=!u;if(!u&&panel.hidden===false)setOpen(false);
   list.replaceChildren();blockedList.replaceChildren();queue.replaceChildren();identity.textContent="";
-  currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";
+  currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";draft.setCustomValidity("");screeningRule.hidden=true;
   state.dataset.kind="loading";state.textContent=u?"Connecting…":"Sign in to use Global Chat.";
   position.resize();refresh();
   if(u)timer=setInterval(()=>{if(!streamLive)refresh();},9000);
