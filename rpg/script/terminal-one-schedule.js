@@ -1,8 +1,8 @@
-const DAY=1440,CYCLE=360;
+const DAY=1440,CYCLE=240,OFFSET=125;
 const stationIds=Object.freeze(["willowfin-central","terminal-one-intermediate","starlight-boardwalk","terminal-one-coast"]);
 export const TERMINAL_ONE=Object.freeze({id:"terminal-1",activeTrack:1,reservedTracks:Object.freeze([2,3,4]),stationIds,cycle:CYCLE,
- origins:Object.freeze(Array.from({length:DAY/CYCLE},(_,i)=>5+i*CYCLE)),
- slots:Object.freeze([[0,43,0,1,1],[43,50,1,1,1],[50,110,1,2,1],[110,119,2,2,1],[119,159,2,3,1],[159,180,3,3,-1],[180,220,3,2,-1],[220,229,2,2,-1],[229,289,2,1,-1],[289,296,1,1,-1],[296,339,1,0,-1],[339,360,0,0,1]].map(Object.freeze))});
+ origins:Object.freeze(Array.from({length:DAY/CYCLE},(_,i)=>OFFSET+i*CYCLE)),
+ slots:Object.freeze([[0,26,0,1,1],[26,31,1,1,1],[31,67,1,2,1],[67,73,2,2,1],[73,97,2,3,1],[97,122,3,3,-1],[122,146,3,2,-1],[146,152,2,2,-1],[152,188,2,1,-1],[188,193,1,1,-1],[193,219,1,0,-1],[219,240,0,0,1]].map(Object.freeze))});
 const mod=(n,d)=>((n%d)+d)%d;
 export function validateTerminalOneSchedule(route=TERMINAL_ONE){
  if(!route||!Array.isArray(route.origins)||!Array.isArray(route.slots)||!Array.isArray(route.stationIds))return ["Missing schedule data"];
@@ -28,7 +28,7 @@ export function terminalOneServiceAt(gameMinutes,route=TERMINAL_ONE){
  const turnProgress=(elapsed-4)/9;
  return {turnback,...(turnback==="turning"?{turnbackProgress:turnProgress**2*(3-2*turnProgress)}:{}),track:1,phase:f===d?(f>0&&f<route.stationIds.length-1?"dwell":"turnaround"):"moving",from:route.stationIds[f],to:route.stationIds[d],direction:turnback==="alighting"?-1:direction,progress:(t-a)/(b-a),minutesRemaining:b-t,cycleStart:gameMinutes-t};
 }
-export function terminalOneDepartures(stopId,gameMinutes,count=3,route=TERMINAL_ONE){
+export function terminalOneDepartures(stopId,gameMinutes,count=4,route=TERMINAL_ONE){
  if(!Number.isFinite(gameMinutes)||!Number.isFinite(count)||!valid(route)||!route.stationIds.includes(stopId))return [];
  const limit=Math.max(0,Math.min(20,Math.floor(count))),day=Math.floor(gameMinutes/DAY),out=[];
  const minutes=route.origins.flatMap(o=>route.slots.filter(([, ,f,d])=>f!==d&&route.stationIds[f]===stopId).map(([a,,f,d,direction])=>({offset:o+a,track:1,from:stopId,to:route.stationIds[d],destination:route.stationIds[direction>0?route.stationIds.length-1:0],direction}))).sort((a,b)=>a.offset-b.offset);
