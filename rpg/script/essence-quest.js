@@ -66,6 +66,10 @@ export function placeEssenceSorcerer(world,{x,y}){
 }
 const count=(g,id)=>g.inventory?.count?.(id)??0,banked=(g,id)=>(g.bank?.stacks?.[id]??0)>0;
 const one=id=>({id,quantity:1});
+const essenceInChest=g=>(g.dungeonRewards?.[ESSENCE_ITEM]??0)>0;
+const foundEssence=g=>count(g,ESSENCE_ITEM)>0||banked(g,ESSENCE_ITEM)||essenceInChest(g);
+const fullHands="“Looks like your hands are full. Clear some inventory space, then come back.”";
+const locatorSpace=g=>g.inventory?.capacityFor?.(air.locator)??1;
 function readyToShowSpindle(g){
  const saved=g.featureState?.essenceQuest;
  // The older opening sent the player straight from the tablet to Vey.
@@ -83,10 +87,10 @@ export function essenceJournal(g){
  if(stage===S.FOCUS&&count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE))objective="Fletch a Focus spindle using the enchanted log.";
  if(stage===S.BOOK&&!count(g,RUNE_BOOK)){objective="Ask Elowen for another copy of the book.";target=LIBRARY;}
  if(stage===S.READY&&g.scene?.essenceTrial)objective="Explore the sealed rooms.";
- if(stage===S.REPORT)objective=isEssenceMining(g)?"Gather Rune Essence in the Loom of Winds.":"Bring your Rune Essence to Vey.";
+ if(stage===S.REPORT)objective=isEssenceMining(g)?"Gather Rune Essence in the Loom of Winds.":foundEssence(g)?"Tell Vey about the Rune Essence.":"Talk to Vey.";
  if(stage===S.LOCATOR){
   if(!loc)objective=banked(g,air.locator)?"Withdraw the Air Altar Locator.":"Ask Vey for a replacement locator.";
-  else if(!essence)objective=banked(g,ESSENCE_ITEM)?"Withdraw Rune Essence.":"Ask Vey to send you back for Rune Essence.";
+  else if(!essence)objective=banked(g,ESSENCE_ITEM)?"Withdraw Rune Essence from your bank.":essenceInChest(g)?"Claim Rune Essence from your home reward chest.":"Ask Vey to send you back for Rune Essence.";
   if(loc&&essence)target="arcane-altar-air";
   else if(!loc&&banked(g,air.locator)||loc&&banked(g,ESSENCE_ITEM))target="bank";
  }
@@ -253,9 +257,10 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  case S.REPORT:{
   const have=count(g,air.locator),stored=!have&&banked(g,air.locator);
   const crafted=g.featureState?.essenceQuest?.airCrafted===true&&count(g,air.rune)>0;
-  if(!crafted&&!count(g,ESSENCE_ITEM))return mineOptions();
+  if(!crafted&&!foundEssence(g))return mineOptions();
+  if(!have&&!stored&&locatorSpace(g)<1)return say(fullHands);
   const handover=()=>{
-   if(!have&&!stored&&!inv.add(air.locator,1)){g.notify("Free one backpack slot for the locator.");return;}
+   if(!have&&!stored&&!inv.add(air.locator,1)){g.notify(fullHands);return;}
    if(!stored)g.player.arcaneLocator="air";
    setStage(g,crafted?S.RUNE:S.LOCATOR);
   };
@@ -272,10 +277,10 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
    setStage(g,S.DONE);
    }});
   }
-  if(!count(g,air.locator)&&!banked(g,air.locator))return {...everyday(),choices:[
+  if(!count(g,air.locator)&&!banked(g,air.locator))return locatorSpace(g)<1?say(fullHands):{...everyday(),choices:[
    choice("Replace my locator",()=>{
     if(count(g,air.locator)||banked(g,air.locator))return;
-    if(!inv.add(air.locator,1)){g.notify("Your backpack is full.");return;}
+    if(!inv.add(air.locator,1)){g.notify(fullHands);return;}
     g.player.arcaneLocator="air";void g.saves?.save?.();
    }),
    choice("Enter Rune Essence Dungeon",more),choice("Leave",()=>{})
