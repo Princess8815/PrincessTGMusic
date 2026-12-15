@@ -1,4 +1,5 @@
-import {AdaptiveScore} from "./adaptive-score.js?v=willowfin-title-1";
+import {AdaptiveScore} from "./adaptive-score.js?v=loom-cosmic-1";
+import {encounterScoreMode} from "./willowfin-score.js?v=loom-cosmic-1";
 import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
 import { VILLAGE_TEMPO, VILLAGE_BARS } from "./village-music.js";
@@ -125,9 +126,9 @@ export class RpgAudio {
     if (this.hidden || this.context?.state !== "running") return;
     const now = this.context.currentTime;
     try{this.scheduleAmbience(now);this.scheduleAnimalIdle(now);}catch(error){if(now>(this.nextAudioWarning??0)){this.nextAudioWarning=now+10;console.warn("RPG ambience update",error);}}
-    if(this.soundscape==="title"){
-      this.titleScore?.update("title");
-      return; // Never schedule the legacy tune underneath the title theme.
+    if(this.soundscape==="title"||this.soundscape==="cosmic"||this.soundscape==="cosmicCombat"||this.soundscape==="combat"||this.soundscape==="boss"){
+      this.titleScore?.update(this.soundscape);
+      return; // Let the arranged battle and sky cues own the music bus.
     }
     this.titleScore?.fadeOut();
     // Recover gracefully after throttling rather than playing a burst of missed notes.
@@ -168,9 +169,9 @@ export class RpgAudio {
   // Scene state drives the score and ambience independently of the volume controls.
   updateSoundscape(scene,player,weather,hostile=false,active=true){
     const outside=scene?.id==="outside"||scene?.id==="expedition"||scene?.balconyView;
-    const boss=hostile&&scene?.enemies?.some(e=>e.boss&&e.alert&&e.hp>0);
+    const encounter=encounterScoreMode(scene,hostile);
     const night=weather?.minutes!=null&&(weather.minutes%1440<360||weather.minutes%1440>=1200);
-    const music=!active?"title":boss?"boss":hostile?"combat":scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior";
+    const music=!active?"title":encounter??(scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior");
     if(this.soundscape!==music){if(this.soundscape==="title")this.nextStepTime=(this.context?.currentTime??0)+.045;this.soundscape=music;this.step=0;}
     this.ambienceKind=!active?"none":scene?.dungeon||scene?.customMineFloor?"cave":outside?(/rain|storm/i.test(weather?.condition??"")?"rain":night?"night":"day"):"interior";
     this.setListener(scene,player,active);
@@ -220,12 +221,11 @@ export class RpgAudio {
   }
 
   adaptiveMusic(step,at){
-    const mode=this.soundscape,urgent=mode==="combat"||mode==="boss",dark=mode==="cave"||mode==="boss";
-    const chords=dark?[[38,45,50,53],[34,41,46,50],[36,43,48,51],[33,40,45,48]]:urgent?[[45,52,57,60],[41,48,53,57],[43,50,55,58],[40,47,52,55]]:[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]];
+    const mode=this.soundscape,dark=mode==="cave";
+    const chords=dark?[[38,45,50,53],[34,41,46,50],[36,43,48,51],[33,40,45,48]]:[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]];
     const chord=chords[Math.floor(step/8)%4],slot=step%8,bus=this.musicBus;
-    if(slot===0||urgent&&slot===4){this.note(bus,chord[0],at,STEP_SECONDS*3.7,urgent?.14:.065,"sine",.04);for(const n of chord.slice(1))this.note(bus,n,at,STEP_SECONDS*3.8,.035,"sine",.10);}
-    if(urgent||slot%2===0)this.note(bus,chord[1+slot%3]+(urgent?12:0),at,STEP_SECONDS*.85,urgent?.075:.043,"triangle",.025);
-    if(urgent&&slot%2===0)this.woodNoise(at,.09,mode==="boss"?105:190,.9,.07,"lowpass",bus);
+    if(slot===0){this.note(bus,chord[0],at,STEP_SECONDS*3.7,.065,"sine",.04);for(const n of chord.slice(1))this.note(bus,n,at,STEP_SECONDS*3.8,.035,"sine",.10);}
+    if(slot%2===0)this.note(bus,chord[1+slot%3],at,STEP_SECONDS*.85,.043,"triangle",.025);
   }
   clearAmbientLayers(){
     for(const layer of this.ambientLayers.values()){try{layer.node.stop();}catch{}layer.node.disconnect();layer.filter?.disconnect();layer.gain.disconnect();}

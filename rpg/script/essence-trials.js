@@ -1,3 +1,4 @@
+import {LOOM_LOW_ENDS} from "./loom-low-routes.js";
 import {clearEssenceRun,isEssenceMining} from "./essence-mine.js";
 import {moveThroughPortal} from "./house.js";
 import {resetJump} from "./player-motion.js";
@@ -67,8 +68,29 @@ export function leaveEssenceTrials(g){
  move(g,portal);g.notify("Back with Vey. The trials reset when you leave.");return true;
 }
 const hasGuardian=g=>trialGuardianAlive(g.scene);
+export function loomFairyTarget(g){
+ const s=g.scene,p=g.player,t=s?.tileSize;
+ if(!s?.essenceTrialHub||g.dying||p.jumpActive||p.mount||p.climb||p.testFlight||p.devFlying||p.loomFairyFlight||g.combat.hostile()||!s.parkourSupports(p.x/t,p.y/t))return null;
+ return LOOM_LOW_ENDS.find(f=>s.parkourSurfaceAt(p.x/t,p.y/t)===f.y&&Math.hypot(p.x/t-f.fairyX,p.y/t-f.fairyZ)<=.75)??null;
+}
+export function tickLoomFairy(g,dt){
+ const p=g.player,f=p.loomFairyFlight,s=g.scene;
+ if(!f)return false;
+ if(s!==f.scene||g.dying){delete p.loomFairyFlight;resetJump(p);return false;}
+ f.elapsed+=dt;
+ const q=Math.min(1,f.elapsed/2.1),e=q*q*(3-2*q),to=17.5*s.tileSize;
+ p.x=f.x+(to-f.x)*e;p.y=f.y+(to-f.y)*e;
+ p.motionX=p.x;p.motionY=p.y;
+ p.jumpGround=f.altitude*(1-e)+3.55*Math.sin(Math.PI*q);
+ p.jumpHeight=p.jumpGround-(s.parkourSurfaceAt(p.x/s.tileSize,p.y/s.tileSize)??0);
+ if(q<1)return true;
+ delete p.loomFairyFlight;resetJump(p);p.motionScene=s;p.trialSafe={x:to,y:to};
+ g.notify("The wind fairy sets you down at the center.");
+ return true;
+}
 export function essenceTrialTarget(g){
  const scene=g.scene,p=g.player,t=scene.tileSize,r=roomState(g);
+ if(loomFairyTarget(g))return {key:"loom-fairy",label:"Ask the wind fairy for a lift"};
  if(!scene.essenceTrial||!r||p.jumpActive||p.climb||p.testFlight||hasGuardian(g)||g.combat.hostile())return null;
  const stone=trialStoneAhead(scene,p);
  if(stone)return {key:"stone",stone,label:"Push "+SLIDE_NAMES[stone.index]+" stone"};
@@ -118,6 +140,15 @@ export function tickEssenceTrialPuzzles(g,dt){
 }
 export function interactEssenceTrial(g){
  if(!g.scene.essenceTrial)return false;
+ if(g.player.loomFairyFlight)return true;
+ const fairy=loomFairyTarget(g);
+ if(fairy){
+  const p=g.player;g.workQueue.cancel("");g.clearKeys();p.moving=false;p.sprinting=false;
+  p.loomFairyFlight={scene:g.scene,x:p.x,y:p.y,elapsed:0};
+  p.loomFairyFlight.altitude=fairy.y;
+  p.jumpActive=true;p.jumpGround=fairy.y;
+  g.audio.playEffect("interact");g.notify("The wind fairy catches the current.");return true;
+ }
  const target=essenceTrialTarget(g);if(!target)return false;
  if(hasGuardian(g)){g.notify("Defeat the guardian first.");return true;}
  const scene=g.scene,r=roomState(g),k=target.key;

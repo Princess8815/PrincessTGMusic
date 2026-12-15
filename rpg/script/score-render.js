@@ -1,4 +1,4 @@
-import {scoreEvents,BEAT,LOOP_SECONDS,SAMPLE_RATE} from "./willowfin-score.js?v=willowfin-title-1";
+import {scoreEvents,BEAT,LOOP_SECONDS,SAMPLE_RATE} from "./willowfin-score.js?v=loom-cosmic-1";
 
 const TAU=2*Math.PI,LIMIT=Math.round(LOOP_SECONDS*SAMPLE_RATE),sr=SAMPLE_RATE;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -38,6 +38,28 @@ function instrument(kind,n,seconds){
   }else if(kind==="bass"){
    signal=(.83*Math.sin(p)+.39*Math.sin(p*2)*Math.exp(-t*3.4)+.17*Math.sin(p*3)*Math.exp(-t*7))*Math.exp(-t*.96);
    attack=.017;tail=.09;
+  }else if(kind==="riff"){
+   const snap=Math.exp(-t*18);
+   const raw=Math.sin(p)+.37*Math.sin(p*1.997)+.18*Math.sin(p*3.006)+.14*Math.sin(p*4)+.1*Math.sin(p*5.01)+rand()*.18*snap;
+   const drive=Math.tanh((1.3+snap*.9)*raw);lp+=.31*(drive-lp);
+   signal=(.75*lp+.34*(drive-lp))*Math.exp(-t*3.25);
+   attack=.004;tail=.052;
+  }else if(kind==="snare"){
+   const noise=rand();lp+=.23*(noise-lp);
+   signal=(.85*(noise-lp)*Math.exp(-t*18)+.44*Math.sin(p*.69)*Math.exp(-t*33))*(.78+.22*Math.cos(p*2.3));
+   attack=.0035;tail=.033;
+  }else if(kind==="hat"){
+   const noise=rand();lp+=.63*(noise-lp);
+   signal=(1.38*(noise-lp)+.095*Math.sin(p*8.89)+.07*Math.sin(p*11.18))*Math.exp(-t*(n<50?7.8:23));
+   attack=.003;tail=.03;
+  }else if(kind==="nebula"){
+   const swell=.79+.21*Math.sin(TAU*.39*t+n),shift=.004*Math.sin(TAU*.38*t);
+   signal=(.52*Math.sin(p*(1+shift))+.31*Math.sin(p*.996)+.16*Math.sin(p*1.502)+.095*Math.sin(p*2.01)+.04*Math.sin(p*3.005))*swell;
+   attack=.46;tail=.17;
+  }else if(kind==="glass"){
+   signal=(.61*Math.sin(p)*Math.exp(-t*1.8)+.24*Math.sin(p*2.013)*Math.exp(-t*3.6)+
+    .14*Math.sin(p*3.67)*Math.exp(-t*5.5)+.091*Math.sin(p*5.14)*Math.exp(-t*8.8))*(.84+.16*Math.cos(TAU*2.7*t));
+   attack=.027;tail=.18;
   }else if(kind==="drum"){
    lp+=.13*(rand()-lp);signal=(.87*Math.sin(TAU*(f*.72*t+38*(1-Math.exp(-t*24))/24))+.24*lp)*Math.exp(-t*13);
    attack=.005;tail=.02;
@@ -68,7 +90,7 @@ export function renderScore(mode){
   right[i]+=.144*dryL[j]+.102*dryR[k]+.055*dryL[m];
   peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
  }
- const level=({title:.52,village:.49,interior:.39,night:.33,cave:.35,loom:.38,combat:.58,boss:.65})[mode];
+ const level=({title:.52,village:.49,interior:.39,night:.33,cave:.35,loom:.38,cosmic:.4,combat:.63,cosmicCombat:.63,boss:.69})[mode];
  for(let i=0;i<LIMIT;i++){left[i]*=level/peak;right[i]*=level/peak;}
  return {left,right};
 }

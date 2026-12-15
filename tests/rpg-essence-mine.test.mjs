@@ -55,12 +55,12 @@ test("fatal falls are checked below the landing; a timer ending over the void ca
 });
 test("bonus nodes vanish rapidly and award only once per spawn",()=>{
  const {g,at,strike}=fixture();strike();
- const node=essenceBonusAt(900)[0];at(node.x,node.z+.3);
- assert.equal(essenceTarget(g,NOW+900)?.kind,"bonus");
- interactEssenceMine(g,NOW+900);
+ const node=essenceBonusAt(2200)[1];at(node.x,node.z+.3);
+ assert.equal(essenceTarget(g,NOW+2200)?.kind,"bonus");
+ interactEssenceMine(g,NOW+2200);
  assert.equal(g.dungeonLoot[0].quantity,4);
- interactEssenceMine(g,NOW+1600);assert.equal(g.dungeonLoot[0].quantity,4);
- assert.ok(!essenceBonusAt(4500).some(n=>n.id===node.id));
+ interactEssenceMine(g,NOW+2900);assert.equal(g.dungeonLoot[0].quantity,4);
+ assert.ok(!essenceBonusAt(5800).some(n=>n.id===node.id));
 });
 test("only members get one 1-in-5,000 rod roll and the rod is unsecured until time expires",()=>{
  const {g,p,counts,at,strike}=fixture();strike();

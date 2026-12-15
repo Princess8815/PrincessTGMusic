@@ -42,7 +42,7 @@ import {isDeepFloor,interactDeepPortal,interactDeepObject,tickDeepMine,tickDeepB
 import {isEssenceMining,clearEssenceRun,abandonEssenceMine,updateEssenceMine,checkEssenceLanding,essenceTimeLabel,essenceTarget,interactEssenceMine,strikePermanentRuneOre} from "./essence-mine.js";
 import {libraryShelfNear,openLibraryBook} from "./willowfin-library-books.js";
 import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject,syncRuneFocus,resetEssenceQuestAfterDefeat} from "./essence-quest.js";
-import {enterEssenceTrials,leaveEssenceTrials,exitDefeatedEssence,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,tickEssenceTrialPuzzles,completeTrialAsAdmin} from "./essence-trials.js";
+import {enterEssenceTrials,leaveEssenceTrials,exitDefeatedEssence,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,tickEssenceTrialPuzzles,tickLoomFairy,completeTrialAsAdmin} from "./essence-trials.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
@@ -348,9 +348,10 @@ export class VillageGame {
   }
   unequipGear(slot){
     if(this.rangeRun)return;
-    if(!this.inventoryDialog.open||this.inventory.isBusy?.())return;
+    if(!this.inventoryDialog.open||this.inventory.isBusy?.()||this.saves?.deathPending)return;
     const result=unequipToInventory(this.player.equipment,this.inventory,slot);
     if(!result.ok){this.equipmentFeedback(result.reason);return;}
+    if(result.slot==="sword"||result.slot==="ammo")this.combat.cancelBowDraw();
     this.tools.refresh();this.equipmentHUD.render();this.equipmentFeedback("Unequipped "+result.name+".");
   }
   toggleInventory(){if(bowlingDrop(this))return;if(this.rangeRun||this.developer?.active)return;
@@ -734,7 +735,7 @@ export class VillageGame {
     if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
     let scene=this.scene;const gateSequence=tickDeepGateSequence(this,now,dt);this.screen.classList.toggle("deep-gate-sequence",gateSequence);this.enforceArcadeSheath();if(this.player.bossCinematic?.sceneId!==scene.id)delete this.player.bossCinematic;tickDeepBoss(this,now);this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
     if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.rangeRun||this.player.railSeated||airFallDepth(scene,this.player)>.15?new Set():this.gamepad.movement(this.mobile.movement(this.keys));this.tickLandscapeDoors(scene,moves,now);const approachingDoor=!this.player.testFlight&&!this.player.climb&&!this.player.jumpActive&&!this.dying&&now>=(this.doorReentryAt??0)&&now>=(this.doorAttemptAt??0)?walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves):null;if(approachingDoor){this.doorAttemptAt=now+450;this.interact(approachingDoor);}const wasSprinting=this.player.sprinting;
-      if(!this.rangeRun&&!this.doorTravel&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);
+      if(!this.rangeRun&&!this.doorTravel&&!tickLoomFairy(this,dt)&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);
       else this.player.sprinting=false;
       if(isEssenceMining(this)&&this.essenceRun.startsAt!=null)checkEssenceLanding(this);else checkTrialHubLanding(this);checkAirLanding(this,dt);
       if(this.player.sprinting&&!wasSprinting){this.player.attackAnim=null;this.combat.stop();}
@@ -773,7 +774,7 @@ export class VillageGame {
     if(deepObject)this.prompt.textContent="E · "+deepObjectPrompt(deepObject);
     else if(opening){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):key+" · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");}
     else if(shelf){const key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.textContent=key+" · Browse bookshelf";}
-    else if(scene.essenceTrial&&!portal){const mining=isEssenceMining(this),target=mining?essenceTarget(this)?.label:essenceTrialTarget(this)?.label;const interactKey={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";if(target||mining){this.prompt.hidden=!target;this.prompt.textContent=target?interactKey+" · "+target:"";}else if(enemy){this.prompt.hidden=false;this.prompt.textContent=interactKey+" · Fight "+enemy.def.name+" (Lv "+enemy.level+")";}else this.prompt.hidden=true;}
+    else if(scene.essenceTrial&&!portal){const mining=isEssenceMining(this),target=essenceTrialTarget(this)?.label??(mining?essenceTarget(this)?.label:null);const interactKey={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";if(target||mining){this.prompt.hidden=!target;this.prompt.textContent=target?interactKey+" · "+target:"";}else if(enemy){this.prompt.hidden=false;this.prompt.textContent=interactKey+" · Fight "+enemy.def.name+" (Lv "+enemy.level+")";}else this.prompt.hidden=true;}
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.combat.hostile())this.prompt.hidden=true;else this.prompt.textContent="E · "+slimeBurrowPrompt(this.player);}

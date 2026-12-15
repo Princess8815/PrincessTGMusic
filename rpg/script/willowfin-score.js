@@ -1,7 +1,7 @@
 // Original score: sixteen 4/4 bars at 96 BPM. All arrangements use one
 // transport, so a change of scene keeps the beat rather than restarting it.
 export const BEAT=60/96,BARS=16,LOOP_SECONDS=4*BEAT*BARS,SAMPLE_RATE=22050;
-export const SCORE_MODES=Object.freeze(["title","village","interior","night","cave","loom","combat","boss"]);
+export const SCORE_MODES=Object.freeze(["title","village","interior","night","cave","loom","cosmic","combat","cosmicCombat","boss"]);
 const warm=[[45,57,60,64,71],[41,53,57,60,67],[48,55,60,64,69],[43,55,59,62,69],
  [45,57,60,64,67],[41,53,57,60,64],[50,57,62,65,69],[40,52,56,59,62]];
 const deep=[[38,50,53,57,64],[34,46,50,53,60],[36,48,51,55,62],[33,45,48,52,59],
@@ -16,20 +16,30 @@ const brightThemes=[
  [[.5,74,.7],[1.5,77,.72],[2.75,81,1.1]],
  [[0,76,.83],[1.25,74,.6],[2.25,71,1.5]]
 ];
+const nebula=[
+ [38,50,57,61,64],[34,53,57,60,64],[31,50,53,59,62],[33,52,56,59,64],
+ [38,50,57,60,64],[41,53,60,64,67],[36,52,55,59,65],[33,52,55,61,64]];
+export const isCosmicScoreScene=scene=>!!(scene?.essenceTrialHub||scene?.essenceTrial||scene?.cosmicSanctuary||scene?.id==="arcane-altar-cosmic");
+export const isCombatScoreMode=mode=>mode==="combat"||mode==="boss"||mode==="cosmicCombat";
+export function encounterScoreMode(scene,hostile){
+ if(!hostile)return isCosmicScoreScene(scene)?"cosmic":null;
+ if(isCosmicScoreScene(scene))return "cosmicCombat";
+ return scene?.enemies?.some(e=>e.boss&&e.alert&&e.hp>0)?"boss":"combat";
+}
 export function scoreMood(scene,minutes,hostile=false,active=true){
  if(!active)return "title";
- if(hostile)return scene?.enemies?.some(e=>e.boss&&e.alert&&e.hp>0)?"boss":"combat";
- if(scene?.essenceTrialHub||scene?.airSanctuary)return "loom";
+ const encounter=encounterScoreMode(scene,hostile);if(encounter)return encounter;
+ if(scene?.airSanctuary)return "loom";
  if(scene?.dungeon||scene?.mine||scene?.customMineFloor||scene?.deepMineFloor)return "cave";
  const outside=scene?.id==="outside"||scene?.id==="expedition"||scene?.balconyView;
  return outside?(Number.isFinite(minutes)&&(minutes%1440<360||minutes%1440>=1200)?"night":"village"):"interior";
 }
 export function scoreEvents(mode){
  if(!SCORE_MODES.includes(mode))throw Error("Unknown score arrangement");
- const urgent=mode==="combat"||mode==="boss",dark=mode==="cave"||mode==="boss",quiet=mode==="night"||mode==="loom";
+ const urgent=isCombatScoreMode(mode),cosmic=mode==="cosmic"||mode==="cosmicCombat",dark=mode==="cave"||urgent,quiet=mode==="night"||mode==="loom";
  const events=[];
  for(let i=0;i<BARS;i++){
-  const b=i*4,more=i>=8,ch=(dark?deep:warm)[i%8],root=ch[0];
+  const b=i*4,more=i>=8,ch=(cosmic?nebula:dark?deep:warm)[i%8],root=ch[0];
   const put=(kind,beat,n,len,v,pan=0)=>events.push({kind,beat:b+beat,n,len,v,pan});
   if(mode==="title"){
    // A title-only arrangement: nylon strings, felt keys and a sustained
@@ -68,13 +78,35 @@ export function scoreEvents(mode){
    for(const [beat,j,v] of [[.32,2,.12],[1.62,3,.09],[2.8,4,.107]])put("keys",beat,ch[j]+(dark?0:12),1.5,v,beat>2?.33:-.27);
    if((i+1)%2===0||more)put("wood",1.04,(mode==="loom"?ch[4]+12:ch[3]),1.97,mode==="loom"?.15:.086,.33);
    if(dark&&more)put("drum",2.03,38,.72,.07);
-  }else if(urgent){
-   for(const [j,beat] of [0,.5,1.5,2,2.75,3.5].entries())
-    put("guitar",beat,ch[1+(j*3+i%2)%4]-(mode==="boss"&&j%2?12:0),.55,j%3===0?.15:.10,j%2?.28:-.31);
-   for(const beat of (mode==="boss"?[0,1.5,2,3.25]:[0,2,3.5]))put("drum",beat,mode==="boss"?38:43,.53,beat===0?.25:.12,.04);
-   put("bass",0,root,1.58,.235,-.08);put("bass",2,root+(i%2===0?0:7),1.56,.18,.12);
-   for(const [j,n] of ch.slice(1,4).entries())put("bow",j*.065,n,3.75,.085,-.67+j*.55);
-   for(const [beat,n,len] of brightThemes[(i+2)%8].slice(0,more?4:2))put(mode==="boss"?"bow":"wood",beat,n-(mode==="boss"?12:0),len*.92,.13,.32);
+  }else if(cosmic||urgent){
+   // Starwell: whole phrases rise out of shifting pads and scattered mallets.
+   // During a fight the same harmony survives over a much harder rhythm bed.
+   if(cosmic){
+    for(const [j,n] of ch.slice(1).entries())put("nebula",j*.12,n,4.34-j*.12,urgent?.079:.126,-.8+j*.52);
+    put("nebula",0,root,3.8,urgent?.068:.13,-.06);
+    for(const [beat,n,len] of [[.66,ch[2]+12,1.5],[1.79,ch[3]+12,1.4],[2.88,ch[4]+12,1.46]])
+     if(i%2===0||beat!==1.79||more)put("glass",beat,n,len,urgent?.095:.138,beat<2?-.44:.46);
+    if(!urgent&&i%4===3)put("drum",3,36,.79,.13,-.15);
+   }
+   if(urgent){
+    const boss=mode==="boss",accent=i%4===3;
+    for(const [j,beat] of (accent?[0,.5,1,1.75,2.5,3,3.5,3.75]:[0,.5,.75,1.5,2,2.5,3.25,3.5]).entries()){
+     const pitch=root+([0,0,7,0,0,12,7,0][j])-(boss?5:0);
+     put("riff",beat,pitch,.34,j===0||j===4?.21:.131,j%2?.27:-.29);
+     if(boss&&j%2===0)put("riff",beat,pitch+7,.32,.093,.68);
+    }
+    for(const beat of (accent?[0,.75,1.5,2,2.75,3.5]:[0,.75,1.5,2.5,3.25]))put("drum",beat,34,.47,beat===0?.39:.236,.04);
+    for(const beat of (accent?[1,2,3,3.5,3.75]:[1,3]))put("snare",beat,boss?46:50,.36,beat%1?.15:.29,-.11);
+    for(const [j,beat] of [0,.5,1,1.5,2,2.5,3,3.5,3.75].entries())
+     if(j!==8||accent)put("hat",beat,58,.23,j%2?.11:.057,.48);
+    if(i%4===0)put("hat",0,46,.9,.126,-.56);
+    put("bass",0,root-12,1.57,.21,-.08);put("bass",2,root-12+(i%2?7:0),1.54,.18,.12);
+    if(!cosmic){
+     for(const [j,n] of ch.slice(1,4).entries())put("bow",j*.063,n-(boss?12:0),3.74,.082,-.67+j*.57);
+     put("bow",.25,ch[4]+(more?12:0),1.26,.145,.35);
+     if(accent||more)put("bow",2.25,ch[3]+(boss?0:12),1.2,.13,-.23);
+    }
+   }
   }
  }
  return events;
