@@ -1,5 +1,5 @@
 # Starlight Member Voice Studio preview
-Start from `index.html` in VS Code Live Server and select **Member Voice Studio**. The page includes instructions to create a restricted ElevenLabs key with Voices (read) and Text to Speech access and a credit quota. User/Subscription read access is optional and only needed for the usage display. The member's key is read into the local Node process, never sent to PrincessTG or accepted by a browser form. The only value entered in the site is the terminal's one-time pairing code. Start the local connector with:
+Start from `index.html` in VS Code Live Server and open **Members → Starlight Voice Studio** in the site menu after signing in with Live Firebase. The page includes instructions to create a restricted ElevenLabs key with Voices (read) and Text to Speech access and a credit quota. User/Subscription read access is optional and only needed for the usage display. The member's key is read into the local Node process, never sent to PrincessTG or accepted by a browser form. The only value entered in the site is the terminal's one-time pairing code. Start the local connector with:
 
 ```powershell
 powershell -NoProfile -File .\scripts\start-member-voice-studio.ps1

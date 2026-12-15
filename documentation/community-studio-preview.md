@@ -65,7 +65,7 @@ To use two signed-in accounts at once, open the same Live Server address in
 separate browser profiles, or use a normal and an incognito window. Changing
 sign-in in one tab can also change other tabs in the same browser profile.
 
-**Community & Studio Preview** shows opt-in links for testing chat with a demo
+The separate local community preview page has opt-in links for testing chat with a demo
 identity, and separate demo controls for Friends and Voice Studio. Demo,
 emulator, and signed-in site chat use separate local data sets. Site chat and
 RPG chat also stay in separate rooms. The loopback service verifies the active

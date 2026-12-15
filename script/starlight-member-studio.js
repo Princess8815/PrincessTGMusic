@@ -213,7 +213,8 @@ function action(handler){return async e=>{
  finally{if(n===serial){busy=false;if(button)button.disabled=(button.id==="generate"||button.id==="save")&&!voices.length||button.id==="mix"&&!raw;}}
 };}
 if(!isLocalCommunity||location.hostname==="[::1]"){
- status("This preview only runs from index.html on your computer using VS Code Live Server.");
+ $("setup").hidden=true;
+ status("Member Voice Studio is not available on the public site yet.");
 }else try{
  const firebase=await import("./firebase.js");auth=firebase.auth;
  if(firebase.usingLocalFirebaseEmulators)throw Error("Sign in using your real PrincessTG account, not the Firebase emulator.");

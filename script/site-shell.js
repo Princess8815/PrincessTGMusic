@@ -193,6 +193,8 @@ const GROUPS=[
     ["Starlight Video Studio","pages/video-studio.html","docs"],
     ["PTG Map Editor","pages/map-editor.html","docs"],
     ["Public Doc Board","pages/docs-board.html","docs"]]},
+  {title:"Members",links:[
+    ["Starlight Voice Studio","pages/starlight-member-studio.html","docs","memberVoice"]]},
   {title:"Wellness",links:[
     ["Health Tracker","pages/health.html","health"]]},
   {title:"Account",links:[
@@ -247,6 +249,7 @@ function buildSidebar(){
     heading.textContent=group.title;section.append(heading);
     for(const [label,path,icon,access] of group.links){
       if(access==="watermark" && !(location.protocol==="http:" && ["localhost","127.0.0.1"].includes(location.hostname) && location.port==="5502"))continue;
+      if(access==="memberVoice" && !(location.protocol==="http:" && ["localhost","127.0.0.1"].includes(location.hostname)))continue;
       const link=document.createElement("a");
       link.className="ptg-nav-link";link.href=siteUrl(path);
       link.innerHTML=ICONS[icon]||ICONS.home;
@@ -257,6 +260,10 @@ function buildSidebar(){
       if(isCurrent(path))link.setAttribute("aria-current","page");
       if(access){link.hidden=true;special[access]=link;}
       section.append(link);
+    }
+    if(group.title==="Members"){
+      if(!special.memberVoice)continue;
+      section.hidden=true;special.memberGroup=section;
     }
     nav.append(section);
   }
@@ -373,16 +380,21 @@ function init(){
   void import("./site-feedback.js").then(m=>m.attachNotifications(special.profile,special.admin,toggle)).catch(e=>console.warn("Notifications unavailable",e));
 }
 async function attachAccountVisibility(special){
-  if(!special.profile && !special.admin && !special.watermark)return;
+  if(!special.profile && !special.admin && !special.watermark && !special.memberVoice)return;
   try {
-    const [{auth},{watchStaffRole},{onAuthStateChanged}] = await Promise.all([
+    const [{auth,usingLocalFirebaseEmulators},{watchStaffRole},{onAuthStateChanged}] = await Promise.all([
       import("./firebase.js"),
       import("./staff-auth.js"),
       import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
     ]);
-    if(special.profile){
+    if(special.profile || special.memberVoice){
       onAuthStateChanged(auth,user=>{
-        special.profile.hidden=!user;
+        if(special.profile)special.profile.hidden=!user;
+        if(special.memberVoice){
+          const show=!!user && !usingLocalFirebaseEmulators;
+          special.memberVoice.hidden=!show;
+          special.memberGroup.hidden=!show;
+        }
         if(!user && special.admin)special.admin.hidden=true;
         if(!user && special.watermark)special.watermark.hidden=true;
       });
