@@ -44,12 +44,14 @@ export function clearEssenceRun(game){
  game.essenceRun=null;game.dungeonLoot=[];game.dungeonRunRewards=[];game.dungeonCleared=false;
 }
 function secureLoot(game,bag){
- const secured={kept:0,overflow:0};
+ const secured={bank:0,overflow:0};
+ // Use the same bank-first delivery as other cleared dungeons. Overflow
+ // remains claimable from the home reward chest, never the backpack.
  for(const {id,quantity} of bag){
-  const n=Math.min(quantity,game.inventory.capacityFor(id));
-  const held=n>0&&game.inventory.add(id,n)?n:0;
-  secured.kept+=held;
-  if(held<quantity&&deliverDungeonReward(game,id,quantity-held))secured.overflow+=quantity-held;
+  const previous=game.dungeonRewards?.[id]??0;
+  if(!deliverDungeonReward(game,id,quantity))continue;
+  const overflow=(game.dungeonRewards?.[id]??0)-previous;
+  secured.bank+=quantity-overflow;secured.overflow+=overflow;
  }
  return secured;
 }
@@ -66,8 +68,8 @@ export function leaveEssenceMine(game,reason="leave"){
  const d=moveThroughPortal(game.world,game.player,{target:"outside"});
  game.player.sprinting=false;game.player.trialSafe=null;game.player.gatherAnim=null;game.player.motionScene=null;game.player.attackAnim=null;
  game.location.textContent=d.name;
- game.notify(keep?(reason==="time"?"Time’s up! ":"Safe exit. ")+"Dungeon loot secured"+(secured.overflow?"; overflow sent to the bank or home reward chest.":"."):reason==="abandon"?"Dungeon abandoned. Unsecured essence and loot were lost.":amount?"You fell into the chasm. This run’s essence and loot were lost. Your original gear and items are safe.":"You fell into the chasm. Your original gear and items are safe.");
- if(keep&&amount)void game.saves?.save();
+ game.notify(keep?(reason==="time"?"Time’s up! ":"Safe exit. ")+(secured.overflow?(secured.bank?"Loot sent to your bank. Overflow is in your home reward chest.":"Bank full. Loot sent to your home reward chest."):"Loot sent to your bank."):reason==="abandon"?"Dungeon abandoned. Unsecured essence and loot were lost.":amount?"You fell into the chasm. This run’s essence and loot were lost. Your original gear and items are safe.":"You fell into the chasm. Your original gear and items are safe.");
+ if(keep&&amount)void (game.saves?.flush?.()??game.saves?.save?.());
  return true;
 }
 const elapsed=(r,now)=>r.startsAt==null?null:Math.max(0,now-r.startsAt);
