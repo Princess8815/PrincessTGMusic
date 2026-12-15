@@ -42,15 +42,33 @@ test("waiting never starts the timer; only a successful first hit starts it and 
  assert.equal(updateEssenceMine(g,time+ESSENCE_RUN_MS),true);assert.equal(p.mapId,"outside");assert.equal(counts[ESSENCE_ITEM],1);
  assert.equal(g.world.interiors[TRIAL_HUB].essenceRock,null);
 });
-test("fatal falls are checked below the landing; a timer ending over the void cannot bank loot",()=>{
- const {g,p,counts,at,strike}=fixture();const before={...p.stats};counts[ESSENCE_ITEM]=2;
- strike();let defeats=0,depth=0;g.defeated=()=>{defeats++;assert.equal(p.stats.health,0);leaveEssenceMine(g,"fall");p.stats.health=before.health;};
- at(17.5,21.5);
- movePlayer(p,g.scene,new Set(),1/60);assert.equal(checkEssenceLanding(g),false);
- assert.equal(updateEssenceMine(g,NOW+ESSENCE_RUN_MS+1),false);
- for(let i=0;i<90&&!defeats;i++){movePlayer(p,g.scene,new Set(),1/60);depth=Math.max(depth,p.parkourFallDepth);checkEssenceLanding(g);}
- assert.equal(defeats,1);assert.ok(depth>=ESSENCE_FALL_DEPTH);
- assert.equal(p.mapId,"outside");assert.deepEqual(g.dungeonLoot,[]);assert.deepEqual(p.stats,before);assert.equal(counts[ESSENCE_ITEM],2);
+test("mining falls take health and exactly five seconds without losing the run or loot",()=>{
+ for(const hp of [12,2,1]){
+  const {g,p,counts,at,strike}=fixture();p.stats.health=hp;strike();
+  at(17.5,19.2);checkEssenceLanding(g,NOW+50);const safe={...p.trialSafe};
+  at(17.5,21.5);let defeats=0,depth=0,returned=false;
+  g.defeated=()=>{defeats++;};
+  for(let i=0;i<110&&!returned;i++){
+   movePlayer(p,g.scene,new Set(),1/60);depth=Math.max(depth,p.parkourFallDepth);
+   returned=checkEssenceLanding(g,NOW+1000+i*16);
+   if(!returned)assert.equal(p.stats.health,hp);
+  }
+  assert.ok(returned&&depth>=ESSENCE_FALL_DEPTH);assert.equal(defeats,0);
+  assert.deepEqual({x:p.x,y:p.y},safe);assert.equal(p.stats.health,Math.max(1,hp-2));
+  assert.equal(essenceTimeLabel(g.essenceRun,NOW+4000),"0:51");
+  assert.equal(g.essenceRun.endsAt,NOW+55000);assert.equal(checkEssenceLanding(g,NOW+5000),false);
+  assert.equal(g.essenceRun.endsAt,NOW+55000,"one penalty per fall");
+  assert.equal(p.mapId,TRIAL_HUB);assert.equal(g.dungeonLoot[0].quantity,1);assert.equal(counts[ESSENCE_ITEM],undefined);
+  assert.equal(updateEssenceMine(g,NOW+55000),true);assert.equal(counts[ESSENCE_ITEM],1);
+ }
+});
+test("a fall near time-out recovers first, then banks loot instead of ending in defeat",()=>{
+ const {g,p,at,strike,counts}=fixture();strike();at(17.5,21.5);
+ movePlayer(p,g.scene,new Set(),1/60);
+ assert.equal(updateEssenceMine(g,NOW+60001),false);
+ for(let i=0;i<110&&!p.parkourFallDone;i++)movePlayer(p,g.scene,new Set(),1/60);
+ assert.ok(p.parkourFallDone);assert.equal(checkEssenceLanding(g,NOW+60002),true);
+ assert.equal(p.stats.health,10);assert.equal(p.mapId,"outside");assert.equal(counts[ESSENCE_ITEM],1);
  assert.deepEqual(dungeonSavePosition(g.world,{mapId:ESSENCE_MINE}),{x:216,y:360,mapId:"outside",facing:"down"});
 });
 test("bonus nodes vanish rapidly and award only once per spawn",()=>{
@@ -99,4 +117,21 @@ test("bundled world has no old cavern, and Vey is on navigable ground",async()=>
   }
   assert.ok(assetCatalogue(world).find(row=>row.name==="Rocks & ores").items.some(o=>o.id===ESSENCE_ORE));
  }finally{globalThis.fetch=backup;console.warn=warn;}
+});
+test("the actual game interaction dispatches the first strike before competing world interactions",async()=>{
+ const {g,p,at}=fixture();
+ at(LOOM_SOURCE.x,LOOM_SOURCE.z+1.24);
+ const code=await readFile(new URL("../rpg/script/game.js",import.meta.url),"utf8");
+ const start=code.indexOf("  interact(forcedPortal=null,doorReady=false)"),end=code.indexOf("if(!this.player.character.name",start);
+ assert.ok(start>=0&&end>start);
+ // Run the actual early gameplay path in isolation. The fallback throws to
+ // ensure an initially visible, reachable rock is not swallowed by it.
+ const run=Function("parkRideLocked","bowlingThrow","awakenEssenceRock","isEssenceMining","essenceTarget","interactEssenceMine",
+  "return ({"+code.slice(start,end)+"throw Error('general interaction swallowed the first strike');}}).interact;");
+ g.paused=()=>false;
+ const interact=run(()=>false,()=>false,()=>false,isEssenceMining,essenceTarget,interactEssenceMine);
+ interact.call(g);
+ assert.equal(g.essenceRun.endsAt-g.essenceRun.startsAt,60000);
+ assert.deepEqual(g.dungeonLoot,[{id:ESSENCE_ITEM,quantity:1}]);
+ assert.ok(p.gatherAnim);
 });
