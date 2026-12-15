@@ -89,7 +89,7 @@ export class WillowfinTutorial{
  }
  setup(){
   const g=this.game,s=g.featureState[TUTORIAL_ID]=restoreTutorial(g.featureState[TUTORIAL_ID]);
-  this.pending=null;this.demo=null;this.banterShown=false;this.greeted=false;this.lastMelee=undefined;this.npcs=[];this.needsSave=false;
+  this.pending=null;this.demo=null;this.banterShown=false;this.greeted=false;this.lastMelee=undefined;this.npcs=[];this.needsSave=false;this.replayState=null;
   g.needsBasicGuide=false;
   const w=g.world,t=w.tileSize;
   const home=w.houseReturn??w.spawn,base={x:Math.floor(home.x),y:Math.ceil(home.y)+4};
@@ -109,15 +109,16 @@ export class WillowfinTutorial{
   this.syncPeople();
  }
  get stage(){return this.game.featureState?.[TUTORIAL_ID]?.stage;}
+ get replaying(){return Boolean(this.replayState);}
  arriveAtHouse(s){
   const g=this.game;if(!moveToTutorialHouse(g.world,g.player,s))return false;
   g.combat.stop();g.renderer.yaw=0;g.renderer.pitch=0;this.needsSave=true;return true;
  }
  openStartup(){
-  const g=this.game,s=g.featureState?.[TUTORIAL_ID];
+  const g=this.game,s=this.replayState??g.featureState?.[TUTORIAL_ID];
   if(!g.active||!s||!g.player||!g.loading.hidden||g.developer?.active||g.saves?.blocked||document.querySelector("dialog[open]"))return false;
   const step=openingStep(s,Boolean(g.player.character.name));
-  if(step==="character")return g.wardrobe.open(true,{reviewFilled:s.reviewCreator});
+  if(step==="character")return g.wardrobe.open(true,{reviewFilled:s.reviewCreator,reviewOnly:this.replaying});
   if(step==="intro"||step==="controls"){this.video(step);return true;}
   return false;
  }
@@ -125,15 +126,18 @@ export class WillowfinTutorial{
   const s=this.game.featureState?.[TUTORIAL_ID];
   if(s?.reviewCreator){s.reviewCreator=false;this.needsSave=true;}
  }
- restartTestOpening(){
-  const g=this.game;
-  if(!g.saves?.testMode||!g.adminTest?.allowed||document.querySelector("dialog[open]"))return false;
-  const s=restoreTutorial({stage:"intro",reviewCreator:Boolean(g.player.character.name)});
-  if(!this.arriveAtHouse(s))return false;
-  g.featureState[TUTORIAL_ID]=s;
-  this.pending=null;this.demo=null;this.advance=null;this.greeted=false;this.banterShown=false;this.lastMelee=undefined;
-  for(const npc of this.npcs)npc.walkingIn=false;
-  this.hint.hidden=true;this.syncPeople();g.renderQuest();g.expedition.update(g);
+ finishReplayReview(){
+  if(!this.replayState?.reviewCreator)return false;
+  this.replayState.reviewCreator=false;return true;
+ }
+ replayOpening(){
+  const g=this.game,saves=g.saves,uid=saves?.uid;
+  if(!g.adminTest?.allowed||!g.active||!uid||saves.auth?.currentUser?.uid!==uid||saves.blocked||!g.player?.character?.name||
+     this.replaying||!g.loading.hidden||g.developer?.active||document.querySelector("dialog[open]"))return false;
+  const replay=restoreTutorial({stage:"intro",reviewCreator:true});
+  if(!moveToTutorialHouse(g.world,g.player,replay))return false;
+  g.combat.stop();g.renderer.yaw=0;g.renderer.pitch=0;
+  this.replayState=replay;this.hint.hidden=true;g.expedition.update(g);
   return this.openStartup();
  }
  syncPeople(){
@@ -177,8 +181,16 @@ export class WillowfinTutorial{
   const update=()=>paint(Math.max(0,clip.captions.findLastIndex(c=>c[0]<=img.currentTime)));
   const finish=()=>{
    if(this.demo!==which)return;img.pause();
-   if(which==="intro"){g.featureState[TUTORIAL_ID].openingSeen=true;this.needsSave=true;this.demo=null;this.advance=null;d.close();this.openStartup();return;}
-   this.demo=null;this.advance=null;d.close();this.setStage("marina");this.pending="greeting";
+   const replay=this.replayState;
+   this.demo=null;this.advance=null;
+   if(which==="intro"){
+    (replay??g.featureState[TUTORIAL_ID]).openingSeen=true;
+    if(!replay)this.needsSave=true;
+    d.close();this.openStartup();return;
+   }
+   d.close();
+   if(replay){this.replayState=null;g.notify("Opening replay finished. Your tutorial progress is unchanged.");return;}
+   this.setStage("marina");this.pending="greeting";
   };
   img.onended=finish;img.ontimeupdate=update;img.onerror=()=>{img.hidden=true;toggle.hidden=true;let i=0;const step=()=>{if(++i>=clip.captions.length){finish();return;}paint(i);};const next=document.createElement("button");next.type="button";next.textContent="Continue";next.onclick=step;skip.before(next);};
   this.advance=finish;skip.onclick=finish;d.replaceChildren(title,img,subtitle,toggle,skip);update();if(!d.open)d.showModal();skip.focus();
@@ -234,7 +246,7 @@ export class WillowfinTutorial{
  tick(dt){
   const g=this.game,s=this.stage;if(!s||!g.loading.hidden||g.developer?.active||g.saves?.blocked)return;
   if(this.needsSave){this.needsSave=false;if(!g.saves?.pending)void g.saves?.save();else this.needsSave=true;}
-  if(s==="intro"||!g.player.character.name){this.openStartup();return;}
+  if(this.replaying||s==="intro"||!g.player.character.name){this.openStartup();return;}
   if(g.paused()||g.mobile.menuOpen)return;
   if(s==="marina"&&this.pending!=="greeting"&&g.scene===g.world&&!this.greeted){this.greeted=true;this.pending="greeting";}
   const npc=this.npcs.find(n=>n.walkingIn&&!n.collected);

@@ -63,11 +63,31 @@ test("characters spawn inside once, using clear floor without restarting progres
  assert.equal(restoreTutorial(s).houseSpawned,true);
 });
 
-test("replay cannot reset a live character or an unauthorized test character",()=>{
- const game={saves:{testMode:false},adminTest:{allowed:true}};
- assert.equal(WillowfinTutorial.prototype.restartTestOpening.call({game}),false);
- game.saves.testMode=true;game.adminTest.allowed=false;
- assert.equal(WillowfinTutorial.prototype.restartTestOpening.call({game}),false);
+test("regular admin character can replay with no change to saved quests or appearance",t=>{
+ const oldDoc=globalThis.document;
+ globalThis.document={querySelector:()=>null};
+ t.after(()=>{if(oldDoc===undefined)delete globalThis.document;else globalThis.document=oldDoc;});
+ const home=JSON.parse(readFileSync(new URL("../rpg/json/maps/house.json",import.meta.url),"utf8"));home.buildings=[];home.terrainKinds=undefined;
+ const state=restoreTutorial({stage:"wood",houseSpawned:true,woodCut:true,woodBefore:9});
+ const character={name:"Tester",pronouns:"she/her"};
+ const game={active:true,loading:{hidden:true},world:{interiors:{house:home}},player:{mapId:"outside",x:1,y:2,character},
+  featureState:{[TUTORIAL_ID]:state,otherQuest:{completed:true}},combat:{stop(){}},renderer:{},expedition:{update(){}},
+  saves:{testMode:false,uid:"admin",auth:{currentUser:{uid:"admin"}}},adminTest:{allowed:false}};
+ const tutorial={game,openStartup:()=>true,hint:{}};
+ assert.equal(WillowfinTutorial.prototype.replayOpening.call(tutorial),false);
+ game.adminTest.allowed=true;game.saves.auth.currentUser.uid="different-user";
+ assert.equal(WillowfinTutorial.prototype.replayOpening.call(tutorial),false);
+ game.saves.auth.currentUser.uid="admin";
+ assert.equal(WillowfinTutorial.prototype.replayOpening.call(tutorial),true);
+ assert.equal(game.player.mapId,"house");
+ assert.equal(openingStep(tutorial.replayState,true),"intro");
+ tutorial.replayState.openingSeen=true;
+ assert.equal(openingStep(tutorial.replayState,true),"character");
+ assert.equal(WillowfinTutorial.prototype.finishReplayReview.call(tutorial),true);
+ assert.equal(openingStep(tutorial.replayState,true),"controls");
+ assert.equal(game.featureState[TUTORIAL_ID],state);
+ assert.equal(state.stage,"wood");assert.equal(state.woodBefore,9);
+ assert.equal(game.player.character,character);assert.deepEqual(game.featureState.otherQuest,{completed:true});
 });
 
 test("startup delegates to the opening, and the verified test replay keeps creator fields",()=>{
@@ -76,5 +96,6 @@ test("startup delegates to the opening, and the verified test replay keeps creat
  const admin=readFileSync(new URL("../rpg/script/admin-test.js",import.meta.url),"utf8");
  assert.match(game,/this.loading.hidden=true;this.canvas.focus\(\);this.tutorial.openStartup\(\)/);
  assert.match(character,/this.fill\(c\);if\(this.required&&!c.name\)/);
- assert.match(admin,/s.testMode===true[\s\S]*await verifyStaff\(\)[\s\S]*g.tutorial.restartTestOpening\(\)/);
+ assert.match(admin,/const safe=\(\)=>this.canUse\(s\)&&g.saves===s[\s\S]*await verifyStaff\(\)[\s\S]*g.tutorial.replayOpening\(\)/);
+ assert.match(character,/if\(this.reviewOnly\)\{if\(g.tutorial\?\.finishReplayReview\(\)\)/);
 });

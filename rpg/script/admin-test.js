@@ -70,7 +70,7 @@ export class AdminTestMode{
     this.banner.hidden=!test;
     this.controls.hidden=!this.allowed||!g.player;
     this.form.hidden=!this.allowed||!test;
-    this.replay.hidden=!statsAllowed||!test;this.replay.disabled=this.busy||!statsAllowed||!test;
+    this.replay.hidden=!statsAllowed;this.replay.disabled=this.busy||!statsAllowed;
     this.itemForm.hidden=!this.allowed||!test;for(const el of [this.itemSearch,this.item,this.quantity,this.give])el.disabled=this.busy||!test||!this.allowed;
     if(test&&this.catalog!==g.world?.items){this.catalog=g.world?.items;this.listItems();}
     this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;this.staminaPanel.hidden=!this.allowed||!test;for(const el of [this.staminaMax,this.refill,this.setStamina,this.flightButton,this.staminaAdd,this.staminaReset])el.disabled=this.busy||!test||!this.allowed;this.staminaMax.value=String(g.player?.stats?.maxStamina??50);this.flightButton.textContent=g.player?.testFlight?"Disable flight / land":"Enable test flight";
@@ -106,18 +106,18 @@ export class AdminTestMode{
   canUse(s){return this.allowed&&this.game.active&&s?.uid&&!s.blocked&&!s.resetting&&!s.deathPending&&!s.bankPending&&s.auth.currentUser?.uid===s.uid;}
   async replayOpening(){
     const g=this.game,s=g.saves,dialog=$("skills-dialog"),uid=s?.uid,revision=this.roleRevision;
-    const safe=()=>this.canUse(s)&&s.testMode===true&&g.saves===s&&s.uid===uid&&revision===this.roleRevision&&
+    const safe=()=>this.canUse(s)&&g.saves===s&&s.uid===uid&&revision===this.roleRevision&&
      !g.scene?.dungeon&&!g.combat.hostile()&&!g.player.mount&&!g.player.testFlight&&!g.player.climb&&!g.player.jumpActive&&!g.railRide&&!g.doorTravel&&!g.sleeping&&!g.dying&&!g.leaving;
-    if(this.busy||!dialog?.open||!safe()){this.status.textContent="Replay requires the separate admin test character on safe ground.";return;}
+    if(this.busy||!dialog?.open||!safe()){this.status.textContent="Replay requires an administrator character on safe ground.";return;}
     this.busy=true;this.refresh();
     try{
       if(!await verifyStaff()||!safe()||!dialog.open)throw Error("Administrator test access could not be verified.");
-      if(!await consoleConfirm("Replay the Willowfin opening?","Only the tutorial checkpoint on this test character will reset. Your name, items, and other quests stay. The live character won’t change."))return;
+      if(!await consoleConfirm("Replay the Willowfin opening?","You’ll return to the farmhouse to watch the opening, review your character, and see the movement tutorial. Your appearance, items, and quest progress won’t be changed."))return;
       await s.pending;
       if(!safe()||!dialog.open||!await verifyStaff()||!safe()||!dialog.open)throw Error("Administrator test session changed.");
       g.clearKeys();g.workQueue.cancel("");g.mobile?.setMenu(false);
       dialog.close();
-      if(!g.tutorial.restartTestOpening())g.notify("Couldn’t restart the opening. Check that the farmhouse has a clear floor tile.");
+      if(!g.tutorial.replayOpening())g.notify("Couldn’t restart the opening. Check that the farmhouse has a clear floor tile.");
     }catch(e){this.status.textContent=e.message||"Could not replay Willowfin.";}
     finally{this.busy=false;this.refresh();}
   }
