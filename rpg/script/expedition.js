@@ -1,3 +1,4 @@
+import {saltglassBayTile,saltglassBayElevation} from "./saltglass-bay.js";
 import {boardwalkElevation} from "./theme-park-world.js";
 import {assetGroundTile,assetBuildingAt,assetResourceTile} from "./world-assets.js";
 import {planEscapeLadders} from "./escape-ladders.js";
@@ -144,7 +145,7 @@ export class ExpeditionWindow{
    let h=mountainHeight(x,y,elevationAtGlobal(x,y));
    const d=Math.max(estate.x0-x,x-estate.x1,estate.z0-y,y-estate.z1,0);
    const t=Math.min(1,d/22);h=4+(h-4)*smooth(t);
-   h=boardwalkElevation(w,x,y,regionalCityGrade(w,x,y,h));
+   h=saltglassBayElevation(x,y,boardwalkElevation(w,x,y,regionalCityGrade(w,x,y,h)));
    if(heights.size>=60000)heights.clear();heights.set(k,h);return h;
   };
   w.areaAt=(x,y)=>areaAtGlobal(x+.5,y+.5);const nativeTile=(x,y)=>this.baseTile(x,y,true),waterHeight=(x,y)=>visualElevation(w.elevationAt(x,y),true),openWater=(x,y)=>w.areaAt(x,y)?.terrain==="w";const bridgeWater=willowfinCrossingWater(waterHeight),headwater=w.willowfinHeadwaters?willowfinHeadwaterWater(waterHeight):null;const nativeWater=createWaterField({tile:nativeTile,centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,crossing:(x,z,s)=>{const q=bridgeWater(x,z,s);return moonmereNativeWater(x,z,headwater?headwater(x,z,q):q);},openWater});w.reservoir=createMoonmereReservoir(w,nativeTile,waterHeight,nativeWater);w.waterModel=createWaterField({tile:(x,y)=>this.baseTile(x,y),centerHeight:waterHeight,river:riverProfile,authored:waterfallTile,reservoir:w.reservoir?.sample,baseOrdinary:nativeWater.ordinary,openWater});
@@ -173,7 +174,7 @@ export class ExpeditionWindow{
   const w=this.world,city=cityTile(x,y);if(city)return assetGroundTile(w,x,y,city);
   const home=w.tiles[y]?.[x];if(home!==undefined)return assetGroundTile(w,x,y,home);
   // Stable global tile center, identical whether the atlas chunk is loaded or not.
-  return sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),this.player);
+  return saltglassBayTile(x,y)??sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(y+.5,HOME_Y),this.player);
  }
  mineAt(x,y){const w=this.world;return !!surfaceMineAt(w,x,y)||(w.assetGeneration?.mines??w.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1)||(w.mineSites??[]).some(m=>Math.abs(m.x-x)<=1&&Math.abs(m.y-y)<=1); }
  treeTile(x,y){if(this.world.terminalOne?.cleared.has(farmKey(x,y)))return null;if(this.world.streamGroundTile?.(x,y)==="W")return null;const override=assetResourceTile(this.world,x,y,"tree");if(override!==undefined)return override;if(assetBuildingAt(this.world,x,y))return null;if(this.world.combatTerrain?.has(farmKey(x,y)))return null;if(this.world.farmTerrain?.has(farmKey(x,y))||cityTile(x,y)||this.mineAt(x,y))return null;
