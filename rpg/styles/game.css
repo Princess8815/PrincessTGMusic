@@ -415,3 +415,8 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 #fishing-marker{width:48px}#fishing-marker .fish-item-icon{max-width:48px}
 .slot-icon .fish-item-icon,.bank-slot-icon .fish-item-icon,.trade-icon .fish-item-icon{width:100%;max-width:44px}
 .cooking-recipe-list h4 .fish-item-icon{width:42px;margin-right:8px}.skill-unlock-icon.fish-item-icon{width:36px;height:auto}
+
+/* The world atlas gets the viewport; local maps keep their compact layout. */
+.rpg-map-dialog:has(.detailed-atlas){width:min(98vw,1680px);max-width:98vw;max-height:96dvh;padding:clamp(.45rem,1vw,.9rem);overscroll-behavior:contain}
+.rpg-map-dialog:has(.detailed-atlas) .rpg-map-stage{width:100%;box-sizing:border-box}
+.rpg-map-dialog:has(.detailed-atlas) .rpg-map-tabs{margin:.3rem 0}

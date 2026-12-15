@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {GamepadControls} from "../rpg/script/gamepad-controls.js";
+import {consoleConfirm,showConsoleColor,showConsoleKeyboard} from "../rpg/script/console-keyboard.js";
+
+class Node extends EventTarget {
+ constructor(tag){super();this.tagName=tag.toUpperCase();this.children=[];this.style={};this.dataset={};this.value="";this.open=false;this.textContent="";this.isConnected=true;this.disabled=false;this.maxLength=-1;this.props=new Map();this.classList={add(){},remove(){},contains:()=>false};}
+ append(...children){this.children.push(...children);}
+ get childElementCount(){return this.children.length;}
+ get firstElementChild(){return this.children[0];}
+ setAttribute(k,v){this.props.set(k,v);}
+ getAttribute(k){return this.props.get(k)||null;}
+ matches(selector){return selector==="input[type=color]"&&this.type==="color";}
+ closest(){return null;}
+ getClientRects(){return [1];}
+ focus(){}
+ click(){this.onclick?.();}
+ showModal(){this.open=true;}
+ close(value){this.returnValue=value;this.open=false;this.dispatchEvent(new Event("close"));}
+ remove(){this.isConnected=false;}
+}
+function fixture(t){
+ const body=new Node("body");
+ const old={document:globalThis.document,HTMLElement:globalThis.HTMLElement,getComputedStyle:globalThis.getComputedStyle};
+ Object.assign(globalThis,{document:{body,createElement:tag=>new Node(tag)},HTMLElement:Node,getComputedStyle:()=>({visibility:"visible"})});
+ t.after(()=>{for(const [k,v] of Object.entries(old))if(v===undefined)delete globalThis[k];else globalThis[k]=v;});
+ return body;
+}
+const find=(root,text)=>root.textContent===text?root:root.children.map(e=>find(e,text)).find(Boolean);
+
+test("Xbox A on the name opens the wardrobe keyboard; apply writes only to that field and restores controller focus",t=>{
+ fixture(t);
+ const input=new Node("input");input.id="wardrobe-name";input.maxLength=2;input.value="A";
+ const root={id:"wardrobe-dialog"};let restored=false,selected;
+ const ctrl={focus:input,clearFocus(){},map(){},setFocus(x){selected=x;},candidates:()=>[input],restoreWardrobeFocus(r,f){assert.equal(r,root);assert.equal(f,input);restored=true;},help:new Node("div"),cursorEl:new Node("div")};
+ let events=0;input.addEventListener("input",()=>events++);
+ GamepadControls.prototype.confirm.call(ctrl,root);
+ assert.ok(ctrl.scope.open);assert.equal(selected.textContent,"q");
+ find(ctrl.scope,"b").click();find(ctrl.scope,"c").click();assert.equal(input.value,"A");
+ find(ctrl.scope,"Apply").click();assert.equal(input.value,"Ab");assert.equal(events,1);assert.equal(restored,true);
+});
+
+test("pronoun suggestions are controller-selectable and cancel preserves the current field",t=>{
+ fixture(t);
+ const field=new Node("input");field.id="wardrobe-pronouns";field.value="he/him";field.maxLength=40;field.list={options:[{value:"she/her"},{value:"they/them"}]};
+ let picker=showConsoleKeyboard(field);
+ assert.equal(picker.first.textContent,"she/her");picker.first.click();find(picker.dialog,"Cancel").click();assert.equal(field.value,"he/him");
+ picker=showConsoleKeyboard(field);find(picker.dialog,"they/them").click();find(picker.dialog,"Apply").click();assert.equal(field.value,"they/them");
+ field.readOnly=true;assert.equal(showConsoleKeyboard(field),null);
+});
+
+test("controller color picker applies slider changes without opening the browser's native color menu",t=>{
+ fixture(t);
+ const field=new Node("input");field.value="#112233";
+ const picker=showConsoleColor(field);
+ assert.equal(Number(picker.first.value),17);
+ picker.first.value="250";picker.first.oninput();
+ find(picker.dialog,"Apply color").click();assert.equal(field.value,"#fa2233");
+});
+
+test("in-game name confirmation cancels safely and requires explicit confirm",async t=>{
+ const body=fixture(t);
+ const rejected=consoleConfirm("Confirm character name","Name is permanent");body.children.at(-1).close();assert.equal(await rejected,false);
+ const accepted=consoleConfirm("Confirm character name","Name is permanent");find(body.children.at(-1),"Confirm name").click();assert.equal(await accepted,true);
+});

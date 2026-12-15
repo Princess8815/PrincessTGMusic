@@ -30,7 +30,7 @@ import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
-import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js";
+import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=house-opening-1";
 import {QuestLog} from "./quest-log.js";
 import {MobileControls} from "./mobile-controls.js";
 import {DesktopMouse} from "./desktop-mouse.js";
@@ -55,7 +55,7 @@ import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js";
-import {MapHUD} from "./maps.js";
+import {MapHUD} from "./maps.js?v=world-map-room-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
@@ -66,7 +66,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js";
-import {GamepadControls} from "./gamepad-controls.js";
+import {GamepadControls} from "./gamepad-controls.js?v=world-map-room-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -84,10 +84,10 @@ import { restoreSave } from "./save-state.js";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
-import { AdminTestMode } from "./admin-test.js";
+import { AdminTestMode } from "./admin-test.js?v=house-opening-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=house-opening-1";
 
 export class VillageGame {
   constructor(audio) {
@@ -258,7 +258,7 @@ export class VillageGame {
       if(!this.active) return;
       this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
       this.saveOptions.hidden=false;this.saves.start();if(claimMoonlightPrizes(this))void this.saves.save();this.adminTest.refresh();void this.adminTest.checkAccess();
-      this.loading.hidden=true;this.canvas.focus();if(!this.player.character.name)this.wardrobe.open(true);
+      this.loading.hidden=true;this.canvas.focus();this.tutorial.openStartup();
       this.notify(this.player.mapId==="outside"?(inFarmableArea(this.world,this.player)?"You’re at Willowfin Farm.":"Welcome back to Willowfin."):"Interact at the doorway to leave "+this.scene.name+".");
       this.lastTime=performance.now();
       if(this.frame===null) this.frame=requestAnimationFrame(time=>this.tick(time));
@@ -313,7 +313,7 @@ export class VillageGame {
     }
     return gain;
   }
-  paused() { return Boolean(this.arcadeRun||!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(this.arcadeRun||this.tutorial?.stage==="intro"||!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(this.developer?.active)return;if(this.player?.mount){this.notify("Dismount to craft.");return;}if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text,warning=false){
     const el=document.getElementById("equipment-feedback");el.textContent=text;el.classList.toggle("equipment-warning",warning);this.notify(text,warning);

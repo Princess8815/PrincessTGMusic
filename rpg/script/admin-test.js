@@ -1,3 +1,4 @@
+import {consoleConfirm} from "./console-keyboard.js";
 import {renderDevStats} from "./dev-stats.js";
 import {setTestStamina,startTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {canOccupy} from "./world.js";
@@ -9,7 +10,7 @@ const $=id=>document.getElementById(id);
 export class AdminTestMode{
   constructor(game){
     this.game=game;this.allowed=false;this.statsButton=$("rpg-dev-stats-open");this.statsDialog=$("rpg-dev-stats-dialog");this.statsContent=$("rpg-dev-stats-content");this.statsButton.onclick=()=>void this.openStats();$("rpg-dev-stats-close").onclick=()=>this.statsDialog.close();this.statsDialog.addEventListener("close",()=>{this.statsContent.replaceChildren();game.clearKeys();if(game.active)game.canvas.focus({preventScroll:true});});this.busy=false;this.roleRevision=0;this.checkingAccess=false;
-    this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");
+    this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");this.replay=$("rpg-test-replay-willowfin");this.replay.onclick=()=>void this.replayOpening();
     // Keep the staff entry point visible above the skill list, even in a skill guide.
     const overview=$("skills-overview");
     this.accessRow=document.createElement("div");this.accessRow.className="inventory-help";this.accessRow.hidden=true;
@@ -69,6 +70,7 @@ export class AdminTestMode{
     this.banner.hidden=!test;
     this.controls.hidden=!this.allowed||!g.player;
     this.form.hidden=!this.allowed||!test;
+    this.replay.hidden=!statsAllowed||!test;this.replay.disabled=this.busy||!statsAllowed||!test;
     this.itemForm.hidden=!this.allowed||!test;for(const el of [this.itemSearch,this.item,this.quantity,this.give])el.disabled=this.busy||!test||!this.allowed;
     if(test&&this.catalog!==g.world?.items){this.catalog=g.world?.items;this.listItems();}
     this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;this.staminaPanel.hidden=!this.allowed||!test;for(const el of [this.staminaMax,this.refill,this.setStamina,this.flightButton,this.staminaAdd,this.staminaReset])el.disabled=this.busy||!test||!this.allowed;this.staminaMax.value=String(g.player?.stats?.maxStamina??50);this.flightButton.textContent=g.player?.testFlight?"Disable flight / land":"Enable test flight";
@@ -102,6 +104,23 @@ export class AdminTestMode{
     this.level.removeAttribute("max");this.level.value=String(skill.level);
   }
   canUse(s){return this.allowed&&this.game.active&&s?.uid&&!s.blocked&&!s.resetting&&!s.deathPending&&!s.bankPending&&s.auth.currentUser?.uid===s.uid;}
+  async replayOpening(){
+    const g=this.game,s=g.saves,dialog=$("skills-dialog"),uid=s?.uid,revision=this.roleRevision;
+    const safe=()=>this.canUse(s)&&s.testMode===true&&g.saves===s&&s.uid===uid&&revision===this.roleRevision&&
+     !g.scene?.dungeon&&!g.combat.hostile()&&!g.player.mount&&!g.player.testFlight&&!g.player.climb&&!g.player.jumpActive&&!g.railRide&&!g.doorTravel&&!g.sleeping&&!g.dying&&!g.leaving;
+    if(this.busy||!dialog?.open||!safe()){this.status.textContent="Replay requires the separate admin test character on safe ground.";return;}
+    this.busy=true;this.refresh();
+    try{
+      if(!await verifyStaff()||!safe()||!dialog.open)throw Error("Administrator test access could not be verified.");
+      if(!await consoleConfirm("Replay the Willowfin opening?","Only the tutorial checkpoint on this test character will reset. Your name, items, and other quests stay. The live character won’t change."))return;
+      await s.pending;
+      if(!safe()||!dialog.open||!await verifyStaff()||!safe()||!dialog.open)throw Error("Administrator test session changed.");
+      g.clearKeys();g.workQueue.cancel("");g.mobile?.setMenu(false);
+      dialog.close();
+      if(!g.tutorial.restartTestOpening())g.notify("Couldn’t restart the opening. Check that the farmhouse has a clear floor tile.");
+    }catch(e){this.status.textContent=e.message||"Could not replay Willowfin.";}
+    finally{this.busy=false;this.refresh();}
+  }
   async switchMode(){
     const g=this.game,s=g.saves;
     if(this.busy||!this.canUse(s))return;
