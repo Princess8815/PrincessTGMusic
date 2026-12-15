@@ -102,7 +102,7 @@ export function essenceJournal(g){
 export function awakenEssenceRock(g){
  if(!g.scene?.essenceTrialHub||g.scene.trialOpenSeals!==7||isEssenceMining(g))return false;
  const stage=essenceQuestStage(g);
- if((stage!==S.READY&&stage!==S.REPORT)||!enterEssenceMine(g))return false;
+ if((stage!==S.READY&&stage!==S.REPORT)||!enterEssenceMine(g,Date.now(),{quiet:true}))return false;
  g.essenceTrialRun=null;if(stage===S.READY)setStage(g,S.REPORT);return true;
 }
 export function resetEssenceQuestAfterDefeat(g){
