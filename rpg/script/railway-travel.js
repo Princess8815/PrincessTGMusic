@@ -9,8 +9,17 @@ const clock=g=>(g.clock?.minutes??360)+(g.clock?.fraction??0);
 export function railClockActive(g){return !!(g.terminalBoardOpen||g.railRide?.terminal);}
 export function advanceRailClock(g,dt){const c=g.clock;if(!c)return;c.fraction+=Math.max(0,Math.min(.25,dt));const n=Math.floor(c.fraction);c.minutes+=n;c.fraction-=n;}
 const allowed=(g,a)=>{const area=g.world.areaAt?.(a.x,a.y);return !!area&&(!area.memberOnly||g.player.paidMembership);};
-export function nearbyStation(g){if(!g.world||!g.player||g.scene!==g.world)return null;const p=g.player,t=g.world.tileSize;return stations(g.world).filter(a=>allowed(g,a)&&Math.hypot(a.x+.5-p.x/t,a.y+.5-p.y/t)<2.5).sort((a,b)=>Math.hypot(a.x+.5-p.x/t,a.y+.5-p.y/t)-Math.hypot(b.x+.5-p.x/t,b.y+.5-p.y/t))[0]??null;}
-function landing(g,a){const w=g.world,t=w.tileSize;for(let r=1;r<=3;r++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){const x=a.x+dx*r,y=a.y+dy*r;if(!allowed(g,{x,y}))continue;const px=(x+.5)*t,py=(y+.5)*t;if(canOccupy(w,px,py,g.player.radius,{terrainSlopes:true}))return {x:px,y:py,mapId:"outside",facing:"down"};}return null;}
+export function nearbyStation(g){
+ if(!g.world||!g.player||g.scene!==g.world)return null;
+ const p=g.player,t=g.world.tileSize;
+ const delta=a=>[p.x/t-a.x-.5,p.y/t-a.y-.5],distance=a=>Math.hypot(...delta(a));
+ const near=a=>{
+  const [x,z]=delta(a),[across,along]=a.rotation===1?[z,x]:[x,z];
+  return distance(a)<2.5||a.terminal&&across>2.8&&across<8.4&&Math.abs(along)<4.6;
+ };
+ return stations(g.world).filter(a=>allowed(g,a)&&near(a)).sort((a,b)=>distance(a)-distance(b))[0]??null;
+}
+function landing(g,a){const w=g.world,t=w.tileSize;for(let r=1;r<=3;r++)for(const [dx,dy] of [...(a.terminal?[a.rotation===1?[0,1]:[1,0]]:[]),[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){const x=a.x+dx*r,y=a.y+dy*r;if(!allowed(g,{x,y}))continue;const px=(x+.5)*t,py=(y+.5)*t;if(canOccupy(w,px,py,g.player.radius,{terrainSlopes:true}))return {x:px,y:py,mapId:"outside",facing:"down"};}return null;}
 export function stationInterior(w,a){const n=a.stationSize??2,width=8+n*2,height=8+n*3;return {id:"rail-station-"+a.stationId,name:a.stationName,railStation:true,stationId:a.stationId,stationSize:n,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z===0||z===height-1||x===0||x===width-1?"#":x===3&&z>=2&&z<=3*n+1&&z%3===0?"#":".").join("")),spawn:{x:Math.floor(width/2),y:2},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:a.stationName,startY:0,endY:height}]};}
 function carriage(w,terminal=false){const width=6,height=23;return {id:ID,name:"Starlight Passenger Express",railCar:true,terminalCar:terminal,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z<=0||z>=height-1||x===0||x===width-1||((x===1||x===width-2)&&z%3===1)?"#":".").join("")),spawn:{x:2,y:3},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:"Passenger Express",startY:0,endY:height}]};}
 export function railSavePosition(g){return g.railRide?.origin??g.railStationReturn??null;}

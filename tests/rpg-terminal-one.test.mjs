@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt,validateTerminalOneSchedule} from "../rpg/script/terminal-one-schedule.js";
-import {installTerminalOne,terminalOnePose} from "../rpg/script/terminal-one-route.js";
+import {installTerminalOne,terminalOnePose,WILLOWFIN_CENTRAL} from "../rpg/script/terminal-one-route.js";
 import {applyRailEdit,railPath,railKey,railPorts,railEdge} from "../rpg/script/railway.js";
 import {liveTrains,buildServices} from "../rpg/script/railway-service.js";
-import {boardTerminal,interactRail,tickRail,advanceRailClock} from "../rpg/script/railway-travel.js";
+import {boardTerminal,interactRail,tickRail,advanceRailClock,nearbyStation} from "../rpg/script/railway-travel.js";
 import {loadWorld,canOccupy} from "../rpg/script/world.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {ExpeditionWindow} from "../rpg/script/expedition.js";
@@ -34,7 +34,7 @@ test("the timetable repeats, boards both directions, and rejects overlaps at mid
 });
 test("one contiguous public track, paired rail joints, four accessible stops, and no duplicate trains",async()=>{
  const {world,route}=await makeWorld(),{tiles,stops}=route,t=world.tileSize;
- assert.equal(stops.size,4);assert.deepEqual(route.indexes.slice(1).map((n,i)=>n-route.indexes[i]),[25*24,35*24,23*24]);
+ assert.equal(stops.size,4);assert.deepEqual(route.indexes.slice(1).map((n,i)=>Math.round((route.metric[n]-route.metric[route.indexes[i]])/24)),[25,35,23]);
  assert.deepEqual([...stops.values()].map(s=>s.stationName),["Willowfin Central","Westwood","Starlight Boardwalk","Saltglass Bay"]);
  for(const id of ["terminal-one-intermediate","terminal-one-coast"]){const s=stops.get(id);assert.equal(world.areaAt(s.x,s.y).name,s.stationName);}
  for(let i=1;i<tiles.length;i++){
@@ -44,9 +44,9 @@ test("one contiguous public track, paired rail joints, four accessible stops, an
   assert.ok(Math.abs(a.height-b.height)<.111);
   assert.equal(world.areaAt(b.x,b.y).memberOnly,false);
  }
- for(const s of stops.values())assert.ok(canOccupy(world,(s.x+1.5)*t,(s.y+.5)*t,11,{terrainSlopes:true}),s.stationName+" is walkable from its platform");
+ for(const s of stops.values())assert.ok(canOccupy(world,(s.x+(s.rotation?0:1)+.5)*t,(s.y+(s.rotation?1:0)+.5)*t,11,{terrainSlopes:true}),s.stationName+" is walkable from its platform");
  assert.equal([...world.railway.values()].filter(x=>x.reserved).length,90);
- assert.equal(applyRailEdit(world,{action:"remove",id:"rail-straight",source:railKey(39,15),x:39,y:15,uid:"ignored"}),false);
+ assert.equal(applyRailEdit(world,{action:"remove",id:"rail-straight",source:railKey(WILLOWFIN_CENTRAL.x,WILLOWFIN_CENTRAL.y),...WILLOWFIN_CENTRAL,uid:"ignored"}),false);
  assert.ok(railPath(world,stops.get("willowfin-central"),stops.get("starlight-boardwalk")));
  for(const min of [4,5,22,31,58,80,119,1440]){
   world.terminalOneClock=min;
@@ -87,4 +87,25 @@ test("Saltglass Bay is an ocean-connected inlet with dry headlands and a dry sta
  }
  for(const y of [s.y-27,s.y+27])assert.notEqual(world.streamGroundTile(-779,y),"W");
  for(const x of [s.x-1,s.x,s.x+1])assert.notEqual(world.streamGroundTile(x,s.y),"W");
+});
+
+test("rails and coaches follow one gradual alignment clear of outdoor buildings",async()=>{
+ const {world,route}=await makeWorld(),turns=[];
+ for(let i=1;i<route.line.length-1;i++){
+  const a=route.line[i-1],p=route.line[i],b=route.line[i+1];
+  const bend=Math.abs(Math.atan2((p.x-a.x)*(b.z-p.z)-(p.z-a.z)*(b.x-p.x),(p.x-a.x)*(b.x-p.x)+(p.z-a.z)*(b.z-p.z)));
+  if(bend>.001)turns.push(bend);
+  assert.ok(!world.buildings.some(o=>p.x>o.x-.85&&p.x<o.x+(o.width??1)+.85&&p.z>o.y-.85&&p.z<o.y+(o.height??1)+.85),p.x.toFixed(2)+","+p.z.toFixed(2)+" clears authored buildings");
+  assert.deepEqual(route.tiles[i].alignment[4],route.tiles[i+1].alignment[0]);
+ }
+ assert.ok(turns.length>30&&Math.max(...turns)<Math.PI/12,"no sharp turns");
+ const s=route.stops.get("willowfin-central"),t=world.tileSize;
+ assert.deepEqual([s.x,s.y],[7,-46]);
+ assert.equal(world.areaAt(s.x,s.y).name,"Forest 48,46");
+ for(const y of [-43,-38]){
+  assert.ok(canOccupy(world,7.5*t,(y+.5)*t,11),"open doorway");
+  assert.equal(canOccupy(world,10.5*t,(y+.5)*t,11),false,"solid wall");
+ }
+ assert.ok(canOccupy(world,7.5*t,-40.5*t,11),"walkable enclosed hall");
+ assert.equal(nearbyStation({world,scene:world,player:{x:7.5*t,y:-40.5*t}}),s,"departures can open from the hall");
 });

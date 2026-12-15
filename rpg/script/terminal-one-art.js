@@ -39,17 +39,12 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   box(C.concrete,platform,-.065,0,1.75,.16,len);
   box(C.gold,track+.70,.026,0,.11,.021,len);
   for(let z=-half+.4;z<half-.3;z+=.36)box(C.cream,track+.76,.028,z,.057,.023,.045);
-  box(C.dark,platform,2.75,0,1.92,.19,len-2);
-  box(C.teal,platform-.90,2.70,0,.12,.34,len-2);
-  for(let z=-half+1.8;z<=half-1;z+=3.6){
+  for(let z=-half+1.7;z<=half-1;z+=3.6){
    sup(platform+.55,z);
-   box(C.dark,platform+.58,1.40,z,.12,2.75,.13);
-   box(C.gold,platform+.58,.14,z,.22,.25,.23);
-   box(C.steel,platform+.18,2.61,z,1.50,.09,.16);
-   box(C.lamp,platform+.09,2.53,z,.80,.09,.14,0,0,0,"glow-box");
-   box(C.sleeper,platform+.37,.43,z+.80,.48,.12,1.30);
-   box(C.sleeper,platform+.56,.67,z+.80,.11,.39,1.30);
-   for(const v of [-.43,.43])box(C.dark,platform+.42,.20,z+.80+v,.13,.40,.10);
+   box(C.sleeper,platform+.37,.43,z+.40,.48,.12,1.30);
+   box(C.sleeper,platform+.56,.67,z+.40,.11,.39,1.30);
+   box(C.dark,platform+.56,1.33,z-1.2,.10,2.65,.10);
+   box(C.lamp,platform+.47,2.63,z-1.2,.30,.16,.23,0,0,0,"glow-box");
   }
   label(k?"PLATFORM "+(k+1)+" · RESERVED":"PLATFORM 1 · BOARDING",platform,2.16,half-1.8,1.35,.22);
  }
@@ -60,40 +55,55 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   box(C.sand,passageMid,-.043,side*(half+1),5.6-edge,.12,1.8);
   for(let u=edge+.3;u<5.6;u+=2)sup(u,side*(half+1));
  }
- // Public approach and ticket canopy. Keep the central portal oversize and
- // visually unobstructed; the structure is not a dungeon or indoor map.
- box(C.sand,5.75,-.067,0,6.70,.16,len+3);
- for(let z=-half;z<=half;z+=2.5){
-  for(const u of [3.5,7.2])sup(u,z);
-  box(C.cream,5.6,.018,z,5.85,.025,.045);
+ // Enclosed station house: glazed brick walls, matching entry doors,
+ // an actual public hall, and a deep roof that never projects over track 1.
+ const brick=0xa16e56,mortar=0xcabd9f,stone=0x827b70,timber=0x57453e,roof=0x34434e;
+ box(C.sand,5.5,-.018,0,6.15,.19,11.35);
+ box(stone,5.5,-.25,0,5.8,.46,11);
+ for(const u of [2.98,8.02]){
+  box(brick,u,2.92,0,.28,.78,10.25);
+  for(const v of [-3.15,3.15]){
+   box(stone,u,.37,v,.33,.73,3.72);
+   box(brick,u,1.43,v-Math.sign(v)*1.53,.28,1.42,.65);
+   box(brick,u,1.43,v+Math.sign(v)*1.53,.28,1.42,.65);
+   box(C.pale,u,1.48,v,.16,1.45,2.36);
+   for(const k of [-.79,0,.79])box(timber,u,1.52,v+k,.21,1.53,.075);
+   box(timber,u,1.52,v,.22,.085,2.42);
+   box(mortar,u,.76,v,.37,.14,2.49);
+   box(mortar,u,2.23,v,.36,.19,2.49);
+  }
+  for(const v of [-1.20,1.20]){
+   box(stone,u,1.12,v,.37,2.25,.39);
+   // Glazed doors folded back along the arch jambs; the aisle remains open.
+   box(timber,u+(u<5?.30:-.30),.99,v*.88,.66,1.98,.10);
+   box(C.pale,u+(u<5?.30:-.30),1.48,v*.88,.49,.69,.115);
+  }
+  box(mortar,u,2.40,0,.40,.26,2.8);
  }
- box(C.dark,5.38,3.64,0,5.70,.28,len+1.2);
- box(C.teal,5.38,3.87,0,5.98,.24,len+1.5);
- box(C.gold,8.18,3.47,0,.14,.08,len+1.05);
+ for(const v of [-5.13,5.13]){
+  box(brick,5.5,1.59,v,5.10,3.18,.32);
+  box(stone,5.5,.31,v,5.10,.62,.39);
+  for(const a of [3.12,7.88])box(mortar,a,1.80,v,.32,3.11,.42);
+ }
+ for(const u of [2.92,8.08])box(stone,u,3.32,0,.23,.19,10.8);
+ // Balanced pitched slate roof, with end pediments and raised ridge cap.
  for(const side of [-1,1]){
-  const v=side*(half-2)/2+side*2;
-  box(C.sand,7.89,1.7,v,.26,3.44,half-2);
-  for(let z=side*3;Math.abs(z)<half-.5;z+=side*1.9){
-   box(C.dark,8.05,1.81,z,.12,1.92,1.56);
-   box(C.pale,8.13,1.87,z,.065,1.68,1.36);
-   box(C.gold,8.175,1.87,z,.07,1.73,.09);
-   box(C.gold,8.175,1.87,z,.07,.065,1.38);
-  }
-  for(const z of [side*1.64,side*(half-.45)]){
-   box(C.basalt,8.18,.21,z,.64,.39,.66);
-   box(C.sand,8.18,1.73,z,.47,3.07,.49);
-   box(C.gold,8.18,3.28,z,.63,.13,.65);
-   box(C.lamp,8.45,2.44,z,.19,.27,.20,0,0,0,"glow-box");
-  }
-  box(C.dark,3.75,.48,side*4.9,1.06,.96,1.28);
-  box(C.sand,3.75,.99,side*4.9,1.28,.12,1.52);
-  box(C.teal,3.45,1.13,side*4.9,.22,.19,.48);
+  box(roof,5.5+side*1.43,3.88,0,3.30,.20,11.42,0,-side*.32);
+  box(timber,5.5+side*2.97,3.36,0,.15,.28,11.55);
  }
- box(C.dark,8.16,2.77,0,.18,.53,3.68);
- label(terminal.name??"TERMINAL 1",8.28,2.78,0,3.36,.38,true);
- label("TICKETS · DEPARTURES",5.65,2.40,-4.92,2.30,.24,true);
- label("PLATFORMS 1–4",5.65,2.40,4.92,2.30,.24,true);
- for(const z of [-8,-4,0,4,8])box(C.lamp,5.15,3.45,z,2.28,.087,.13,0,0,0,"glow-box");
+ box(0x566775,5.5,4.36,0,.25,.14,11.55);
+ for(const v of [-5.14,5.14])for(let i=0;i<5;i++){
+  box(brick,5.5,3.33+i*.19,v,5.06-i*.94,.21,.29);
+ }
+ box(C.dark,8.23,2.88,0,.15,.46,3.64);
+ label(terminal.name??"TERMINAL 1",8.37,2.88,0,3.45,.33,true);
+ label("TICKETS · DEPARTURES",4.87,2.49,-4.72,2.2,.24,true);
+ box(C.dark,5.9,.49,-3.55,1.18,.99,1.72);
+ box(C.sand,5.9,1.02,-3.55,1.37,.105,1.90);
+ box(C.teal,6.10,1.13,-3.55,.31,.22,.44);
+ for(const v of [-2.72,0,2.72])box(C.lamp,5.5,2.89,v,1.36,.105,.17,0,0,0,"glow-box");
+ // Flush plaza apron at the public doorway; leave the plaza walkable.
+ box(C.sand,8.91,-.067,0,1.26,.10,3.02);
  return true;
 }
 
