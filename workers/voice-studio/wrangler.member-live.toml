@@ -1,0 +1,35 @@
+name = "princesstg-member-voice"
+main = "member-hosted-worker.mjs"
+compatibility_date = "2026-11-24"
+compatibility_flags = ["nodejs_compat", "fetch_redirect_error"]
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[vars]
+MEMBER_VOICE_AUDIENCE = "members"
+MEMBER_VOICE_ENABLED = "no"
+
+[[durable_objects.bindings]]
+name = "MEMBER_VOICE_SESSIONS"
+class_name = "MemberVoiceSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MemberVoiceSession"]
+
+[[ratelimits]]
+name = "MEMBER_VOICE_RATE_LIMIT"
+namespace_id = "61595"
+[ratelimits.simple]
+limit = 120
+period = 60
+
+[[ratelimits]]
+name = "MEMBER_VOICE_CONNECT_LIMIT"
+namespace_id = "61596"
+[ratelimits.simple]
+limit = 6
+period = 60

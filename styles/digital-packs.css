@@ -46,3 +46,11 @@
 @media(max-width:540px){.ptg-membership-upgrade #tier-comparison.dp-grid{grid-template-columns:minmax(0,1fr)!important}}
 #profile-membership-renewal button{border:1px solid #a5bce6;border-radius:8px;padding:8px 14px;background:#263c58;color:#f5f7ff;cursor:pointer}
 #profile-membership-renewal button:focus-visible{outline:3px solid #ffdb78;outline-offset:2px}
+
+.dp-voice-jump{font-weight:700;text-underline-offset:.2em}
+.ptg-membership-upgrade #voice-studio-tiers{scroll-margin-top:6rem}
+.dp-tier-studio{border-top:1px solid rgba(218,184,255,.3);padding-top:.9rem;margin-top:.5rem}
+.dp-tier-studio h4{margin:0 0 .35rem;color:#f5c0ee;font-size:1.02rem}
+.dp-tier-studio p{margin:.2rem 0 .5rem;font-size:.88rem}
+.dp-tier-studio ul{margin:.25rem 0 .8rem}
+.dp-tier-studio li{overflow-wrap:anywhere}

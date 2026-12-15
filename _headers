@@ -14,3 +14,12 @@
   Cache-Control: no-cache
 /script/music-playlists.js
   Cache-Control: no-cache
+
+/pages/starlight-member-studio
+  Cache-Control: no-cache
+  Referrer-Policy: no-referrer
+/pages/starlight-member-studio.html
+  Cache-Control: no-cache
+  Referrer-Policy: no-referrer
+/script/site-shell.js
+  Cache-Control: no-cache

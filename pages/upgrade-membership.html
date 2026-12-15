@@ -7,11 +7,11 @@
  <link rel="stylesheet" href="../styles/site-shell.css">
  <link rel="stylesheet" href="../styles/auth.css">
  <link rel="stylesheet" href="../styles/store.css">
- <link rel="stylesheet" href="../styles/digital-packs.css">
+ <link rel="stylesheet" href="../styles/digital-packs.css?v=voice1">
  <script id="membership-stripe-script" src="https://js.stripe.com/endive/stripe.js" async></script>
  <script type="module" src="../script/site-shell.js"></script>
  <script type="module" src="../script/auth.js"></script>
- <script type="module" src="../script/membership-comparison.js"></script>
+ <script type="module" src="../script/membership-comparison.js?v=voice1"></script>
  <script type="module" src="../script/digital-packs-store.js"></script>
 </head>
 <body>
@@ -21,6 +21,7 @@
    <p class="store-eyebrow">PrincessTG Creations</p>
    <h1>Upgrade Membership</h1>
    <p>Choose your axolotl. Plans renew on your billing anniversary until canceled. Cancel anytime in Profile.</p>
+   <a class="dp-voice-jump" href="#voice-studio-tiers">Compare membership &amp; Voice Studio features</a>
   </header>
   <section class="dp-section" aria-label="Choose a membership">
    <p id="digital-status" role="status" aria-live="polite">Checking availability…</p>
@@ -33,6 +34,8 @@
      <button id="digital-dismiss" type="button" class="dp-secondary">Clear tracking</button>
     </div>
    </div>
+   <h2 id="voice-studio-tiers">Compare membership tiers</h2>
+   <p class="dp-muted">Starlight Voice Studio tools are listed alongside the other perks for each tier. ElevenLabs features use your own key and workspace credits, not PrincessTG Creative Credits.</p>
    <div class="dp-billing-tabs" role="tablist" aria-label="Membership billing period">
     <button id="billing-monthly" type="button" role="tab" aria-selected="true" aria-controls="tier-comparison">Monthly</button>
     <button id="billing-annual" type="button" role="tab" aria-selected="false" aria-controls="tier-comparison" tabindex="-1">Annual <span>2 months free</span></button>
