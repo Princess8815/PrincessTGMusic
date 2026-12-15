@@ -1,4 +1,4 @@
-import {scoreEvents,BEAT,LOOP_SECONDS,SAMPLE_RATE} from "./willowfin-score.js?v=loom-cosmic-1";
+import {scoreEvents,BEAT,LOOP_SECONDS,SAMPLE_RATE} from "./willowfin-score.js?v=loom-combat-2";
 
 const TAU=2*Math.PI,LIMIT=Math.round(LOOP_SECONDS*SAMPLE_RATE),sr=SAMPLE_RATE;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -41,8 +41,8 @@ function instrument(kind,n,seconds){
   }else if(kind==="riff"){
    const snap=Math.exp(-t*18);
    const raw=Math.sin(p)+.37*Math.sin(p*1.997)+.18*Math.sin(p*3.006)+.14*Math.sin(p*4)+.1*Math.sin(p*5.01)+rand()*.18*snap;
-   const drive=Math.tanh((1.3+snap*.9)*raw);lp+=.31*(drive-lp);
-   signal=(.75*lp+.34*(drive-lp))*Math.exp(-t*3.25);
+   const drive=Math.tanh((2.25+snap*1.45)*raw);lp+=.41*(drive-lp);
+   signal=(.69*lp+.71*(drive-lp))*Math.exp(-t*4.2);
    attack=.004;tail=.052;
   }else if(kind==="snare"){
    const noise=rand();lp+=.23*(noise-lp);
@@ -90,7 +90,7 @@ export function renderScore(mode){
   right[i]+=.144*dryL[j]+.102*dryR[k]+.055*dryL[m];
   peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
  }
- const level=({title:.52,village:.49,interior:.39,night:.33,cave:.35,loom:.38,cosmic:.4,combat:.63,cosmicCombat:.63,boss:.69})[mode];
+ const level=({title:.52,village:.49,interior:.39,night:.33,cave:.35,loom:.38,cosmic:.4,combat:.74,cosmicCombat:.74,boss:.78})[mode];
  for(let i=0;i<LIMIT;i++){left[i]*=level/peak;right[i]*=level/peak;}
  return {left,right};
 }
