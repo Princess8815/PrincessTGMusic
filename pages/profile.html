@@ -21,6 +21,7 @@
   <script type="module" src="../script/star-coins.js"></script>
   <script type="module" src="../script/profile-health.js"></script>
   <script type="module" src="../script/profile-playlists.js"></script>
+  <script type="module" src="../script/profile-device-music.js"></script>
   <script type="module" src="./profile.page-1.js"></script>
   <script type="module" src="../script/site-mail.js"></script>
   <script type="module" src="../script/hanggirl-collectibles.js"></script>
@@ -63,6 +64,7 @@
         <button type="button" id="profile-tab-account" role="tab" aria-controls="profile-panel-account" aria-selected="true" tabindex="0" data-profile-tab="account">Overview</button>
         <button type="button" id="profile-tab-email" role="tab" aria-controls="profile-panel-email" aria-selected="false" tabindex="-1" data-profile-tab="email">Email & Security</button>
         <button type="button" id="profile-tab-playlists" role="tab" aria-controls="profile-panel-playlists" aria-selected="false" tabindex="-1" data-profile-tab="playlists">Playlists</button>
+        <button type="button" id="profile-tab-device-music" role="tab" aria-controls="profile-panel-device-music" aria-selected="false" tabindex="-1" data-profile-tab="device-music">Local Music</button>
         <button type="button" id="profile-tab-achievements" role="tab" aria-controls="profile-panel-achievements" aria-selected="false" tabindex="-1" data-profile-tab="achievements">Achievements</button>
         <button type="button" id="profile-tab-collections" role="tab" aria-controls="profile-panel-collections" aria-selected="false" tabindex="-1" data-profile-tab="collections">Collections</button>
         <button type="button" id="profile-tab-health" role="tab" aria-controls="profile-panel-health" aria-selected="false" tabindex="-1" data-profile-tab="health">Health</button>
@@ -239,6 +241,20 @@
       </section>
 
       <!-- EMAIL MANAGEMENT -->
+
+      <section class="profile-card profile-panel" id="profile-panel-device-music" role="tabpanel" aria-labelledby="profile-tab-device-music" data-profile-panel="device-music" hidden>
+        <h2>Local Music</h2>
+        <p class="muted">Add your own tracks to use in compatible creative tools. Files stay in this browser for this account. They are not uploaded, shared, or added to synced playlists.</p>
+        <form id="device-music-form" hidden>
+          <label for="device-music-file">Choose audio files</label>
+          <input type="file" id="device-music-file" accept=".mp3,.wav,.m4a,.aac,.ogg,.opus,.flac" multiple required aria-describedby="device-music-help">
+          <button type="submit" id="device-music-add" disabled>Add to this device</button>
+          <p class="muted" id="device-music-help">Up to 100 MB per track. Keep your original files: clearing browser data removes these copies.</p>
+        </form>
+        <p id="device-music-status" role="status">Loading device music…</p>
+        <audio controls id="device-music-preview" preload="none" hidden aria-label="Local track preview"></audio>
+        <ul id="device-music-list"></ul>
+      </section>
 
       <section class="profile-card profile-panel" id="profile-panel-achievements" role="tabpanel" aria-labelledby="profile-tab-achievements" data-profile-panel="achievements" hidden><h2>Achievements</h2><p id="profile-achievements-status" role="status">Loading achievements…</p><div id="profile-achievements-list"></div></section>
       <section class="profile-card profile-panel" id="profile-panel-collections" role="tabpanel" aria-labelledby="profile-tab-collections" data-profile-panel="collections" hidden>
