@@ -8,7 +8,7 @@ function button(text,action){const n=el("button",text);n.type="button";n.onclick
 function mount(auth,onAuthStateChanged){
  const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css",import.meta.url);document.head.append(style);
  const widget=el("aside");widget.className="ptg-global-chat";widget.setAttribute("aria-label",roomTitle);
- const panel=el("section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
+ const panel=el(rpgRoom?"dialog":"section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
  const title=el("h2",roomTitle);title.id="ptg-global-chat-name";title.tabIndex=-1;
  const close=button("Close",()=>setOpen(false));close.setAttribute("aria-label","Close chat panel");
  const head=el("div");head.className="gc-head";head.append(title,close);
@@ -61,12 +61,36 @@ function mount(auth,onAuthStateChanged){
  function show(e){state.textContent=e?.message||"Global Chat is temporarily unavailable.";}
  const refresh=()=>{if(!panel.hidden&&user&&!busy&&!document.hidden)load().catch(show);};
  function setOpen(open){
-  panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Close "+roomTitle:"Open "+roomTitle);
+  if(open&&rpgRoom){
+   // Let the game's normal native-dialog pause/input path take over.
+   if(document.querySelector("dialog[open]:not(#ptg-global-chat-panel)"))return;
+   document.exitPointerLock?.();
+   panel.hidden=false;
+   if(!panel.open)panel.showModal();
+  }else{
+   if(rpgRoom&&panel.open)panel.close();
+   panel.hidden=!open;
+  }
+  toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Close "+roomTitle:"Open "+roomTitle);
   clearInterval(timer);timer=null;
   if(open){title.focus();refresh();timer=setInterval(refresh,12000);}
   else {closeReport(false);closeDirect(false);toggle.focus();}
  }
- widget.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden){e.stopPropagation();e.preventDefault();if(!direct.hidden)closeDirect();else if(!report.hidden)closeReport();else setOpen(false);}});
+ if(rpgRoom){
+  panel.addEventListener("cancel",e=>{e.preventDefault();setOpen(false);});
+  panel.addEventListener("close",()=>{if(!panel.hidden)setOpen(false);});
+  document.addEventListener("fullscreenchange",()=>{
+   if(!panel.hidden)setOpen(false);
+   (document.fullscreenElement||document.body).append(widget);
+  });
+ }
+ // Keep text input and focus navigation from also reaching gameplay listeners.
+ for(const type of ["keydown","keyup"])widget.addEventListener(type,e=>{
+  if(e.key==="Escape"&&!panel.hidden&&type==="keydown"){
+   e.preventDefault();if(!direct.hidden)closeDirect();else if(!report.hidden)closeReport();else setOpen(false);
+  }
+  e.stopPropagation();
+ });
  document.addEventListener("visibilitychange",refresh);
  function closeReport(refocus=true){
   const back=reportReturn;pendingReport=reportReturn=null;report.hidden=true;
