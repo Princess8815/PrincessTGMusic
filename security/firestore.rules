@@ -249,10 +249,33 @@ service cloud.firestore {
     match /rpgExchangeBooks/{id} {
       allow read, write: if false;
     }
+    // Game sanctions do not change the site account or chat permissions.
+    function gameAllowed(uid) {
+      let path = /databases/$(database)/documents/users/$(uid)/gameAccess/current;
+      return !exists(path) || get(path).data.until <= request.time;
+    }
+    match /users/{uid}/gameAccess/{sanction} {
+      allow get: if sanction == 'current' && (isOwner(uid) || isOwnerManager());
+      allow list: if false;
+      allow create, update: if sanction == 'current' && isOwnerManager()
+        && request.auth.uid != uid
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'user'
+        && request.resource.data.keys().hasOnly(['reason','until','issuedAt','issuedBy'])
+        && request.resource.data.reason is string && request.resource.data.reason.size() >= 5
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.until is timestamp
+        && request.resource.data.until > request.time
+        && request.resource.data.until <= request.time + duration.value(365, 'd')
+        && request.resource.data.issuedAt == request.time
+        && request.resource.data.issuedBy == request.auth.uid;
+      allow delete: if sanction == 'current' && isOwnerManager() && uid != request.auth.uid;
+    }
+
     // Private RPG saves only; no authority over site wallets, memberships or collectibles.
     // Bowling progress is written exclusively by authenticated callable functions.
     match /users/{uid}/bowlingCareer/{id} {
-      allow get: if isOwner(uid) && id == "progress";
+      allow get: if isOwner(uid) && gameAllowed(uid) && id == "progress";
       allow list, create, update, delete: if false;
       match /xpReceipts/{gameId} { allow read, write: if false; }
     }
@@ -436,7 +459,7 @@ service cloud.firestore {
         return validSaveEnvelope(d) && (d.state == null
           || ((resource != null && resource.data.state is map ? validGameplayUpdate(d.state, resource.data.state) : validGameplayState(d.state)) && validSaveCharacter(d.state)));
       }
-      allow get: if isOwner(uid) && saveId == 'character';
+      allow get: if isOwner(uid) && gameAllowed(uid) && saveId == 'character';
       function oldBankCapacity() {
         return resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['bank']) ? resource.data.state.bank.capacity : 100;
       }
@@ -463,8 +486,8 @@ service cloud.firestore {
             && validGameplayState(s)
             && (s.get('character',null) == null || validCharacter(s.character))));
       }
-      allow create: if isOwner(uid) && saveId == 'character' && validInitialSave(request.resource.data);
-      allow update: if isOwner(uid) && saveId == 'character'
+      allow create: if isOwner(uid) && gameAllowed(uid) && saveId == 'character' && validInitialSave(request.resource.data);
+      allow update: if isOwner(uid) && gameAllowed(uid) && saveId == 'character'
         && (resource.data.state == null
           ? validInitialSave(request.resource.data)
           : (validRpgSave() && bankCapacityAuthorized() && characterAuthorized() && inventoryCapacityAuthorized()));
