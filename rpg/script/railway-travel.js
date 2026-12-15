@@ -1,3 +1,4 @@
+import {stationRoomAt} from "./terminal-public-layout.js";
 import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid} from "./terminal-one-services.js";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,terminalOneDepartures} from "./terminal-one-schedule.js";
@@ -16,7 +17,7 @@ export function nearbyStation(g){
  const delta=a=>[p.x/t-a.x-.5,p.y/t-a.y-.5],distance=a=>Math.hypot(...delta(a));
  const near=a=>{
   const [x,z]=delta(a),[across,along]=a.rotation===1?[z,x]:[x,z];
-  return distance(a)<2.5||a.terminal&&across>2.8&&across<9.2&&Math.abs(along)<7.6;
+  return distance(a)<2.5||a.stationId==="willowfin-central"&&!!stationRoomAt(across,-along,.1)||a.terminal&&across>2.8&&across<8.4&&Math.abs(along)<4.6;
  };
  return stations(g.world).filter(a=>allowed(g,a)&&near(a)).sort((a,b)=>distance(a)-distance(b))[0]??null;
 }

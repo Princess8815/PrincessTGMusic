@@ -1,3 +1,4 @@
+import {stationRoomAt,centralLocal} from "./terminal-public-layout.js";
 import {drawStationServices} from "./terminal-one-services.js";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
@@ -186,11 +187,12 @@ export class ThreeWorld{
  flush(keep=null){
   this.clearStatic(keep);
   for(const [type,rows] of this.batches){
-   const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",baseType=plant?type.slice(6):glow?type.slice(5):ceiling?"box":type,foliage=type==="leaf"||type==="tree-crown"||type==="bush",mark=["ring","circle"].includes(type);
+   const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",stationGlass=type==="station-glass",baseType=plant?type.slice(6):glow?type.slice(5):ceiling||stationGlass?"box":type,foliage=type==="leaf"||type==="tree-crown"||type==="bush",mark=["ring","circle"].includes(type);
    const geometry=plant?this.geo[baseType].clone():this.geo[baseType];
    if(plant)geometry.setAttribute("plantRoot",new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(row=>row[11])),3));
-   const m=new T.InstancedMesh(geometry,plant?this.surface.plant:glow?this.fireMaterial:mark?this.floorMarkMaterial:type==="grass"?this.surface.grass:foliage?this.surface.foliage:type.startsWith("loom-rock-")?this.loomStoneMaterial:this.batchMaterial,rows.length);
-   m.userData.plantGeometry=plant;m.castShadow=!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!glow&&!mark;
+   if(stationGlass&&!this.stationGlass)this.stationGlass=new T.MeshStandardMaterial({transparent:true,opacity:.36,roughness:.20,metalness:.06,depthWrite:false});
+   const m=new T.InstancedMesh(geometry,stationGlass?this.stationGlass:plant?this.surface.plant:glow?this.fireMaterial:mark?this.floorMarkMaterial:type==="grass"?this.surface.grass:foliage?this.surface.foliage:type.startsWith("loom-rock-")?this.loomStoneMaterial:this.batchMaterial,rows.length);
+   m.userData.plantGeometry=plant;m.castShadow=!stationGlass&&!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!glow&&!mark;
    for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx,assetYaw]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);if(assetYaw)this.tmp.rotateOnWorldAxis(this.assetAxis??=new T.Vector3(0,1,0),assetYaw);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}
    m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();if(plant&&m.boundingSphere)m.boundingSphere.radius+=.5;this.staticRoot.add(m);
   }this.batches.clear();
@@ -433,7 +435,17 @@ export class ThreeWorld{
    x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,length:stop.stationSize===4?16:14,
    name:stop.stationName.toUpperCase()+" · TERMINAL 1",publicConcourse:stop.stationId==="willowfin-central",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
   },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args));
-   if(drew)drawStationServices((...args)=>this.add(...args),w,stop,(...args)=>this.terminalSign(...args),(...args)=>this.terminalScreen(...args));
+   if(drew){
+    drawStationServices((...args)=>this.add(...args),w,stop,(...args)=>this.terminalSign(...args),(...args)=>this.terminalScreen(...args));
+    if(stop.stationId==="willowfin-central"){
+     const {u,v}=centralLocal(stop,p.x/w.tileSize,p.y/w.tileSize),room=stationRoomAt(u,v,1.4);
+     if(room)for(const offset of [-2.6,2.6]){
+      const lamp=new this.T.PointLight(0xffe8c5,19,9,1.8);
+      const x=stop.x+.5+offset-v,z=stop.y+.5+(room.u0+room.u1)/2;
+      lamp.position.set(x,stop.height+Math.min(3.1,room.height-.5),z);this.signRoot.add(lamp);
+     }
+    }
+   }
   }
   if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
   if(w.railCar)(w.terminalCar?drawTerminalCarriage:drawTrainInterior)((...args)=>this.add(...args),w,(...args)=>(w.terminalCar?this.terminalSign(...args):this.shopSign(...args)));

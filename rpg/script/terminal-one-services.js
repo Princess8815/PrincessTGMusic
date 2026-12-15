@@ -3,10 +3,10 @@ import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt} from "./termina
 const CENTRAL="willowfin-central";
 const LABELS={"willowfin-central":"Willowfin Central","terminal-one-intermediate":"Westwood","starlight-boardwalk":"Starlight Boardwalk","terminal-one-coast":"Saltglass Bay"};
 export const TERMINAL_DESKS=Object.freeze([
- {id:"guide",name:"Station guide",u:8.1,v:-2.25,useU:7.7,useV:-1.6},
- {id:"tickets",name:"Ticket counter",u:5.45,v:-3.6,useU:6.15,useV:-2.65},
- {id:"snacks",name:"Reefside Refreshments",u:6.3,v:3.48,useU:6.25,useV:2.5},
- {id:"farm",name:"Willowfin Farm Stand",u:6.3,v:-6.18,useU:6.34,useV:-5.14}
+ {id:"guide",name:"Station guide",u:12.90,v:-3.75,useU:12.12,useV:-3.55},
+ {id:"tickets",name:"Ticket counter",u:4.08,v:4.55,useU:5.36,useV:4.55},
+ {id:"snacks",name:"Reefside Refreshments",u:18.75,v:5.0,useU:17.62,useV:5.0},
+ {id:"farm",name:"Willowfin Farm Stand",u:18.75,v:14.6,useU:17.62,useV:14.6}
 ].map(Object.freeze));
 export const TERMINAL_SNACKS=Object.freeze([{id:"berry",price:2},{id:"cooked_shrimp",price:4},{id:"carrot",price:3,desk:"farm"}].map(Object.freeze));
 const stationName=(w,id)=>w.terminalOne?.stops.get(id)?.stationName??LABELS[id]??id;
@@ -56,16 +56,17 @@ export function drawStationServices(add,world,station,sign,screen){
  const label=(text,u,h,v,w,d)=>sign?.(text,0,base+h,0,w,d,false,frame(u,v),false);
  const wood=0x644634,cream=0xe7cda5,teal=0x356566,glass=0xa5d1d3,dark=0x23383d;
  for(const {id,u,v} of TERMINAL_DESKS){
+  const face=id==="tickets"?1:-1;
   if(id==="guide"){
    box(dark,u,.55,v,.42,1.1,.49);box(teal,u,1.08,v,.75,.10,1.02);box(cream,u,1.32,v,.12,.46,1.02);
-   label("INFORMATION",u+.08,1.32,v,1.01,.22);continue;
+   label("INFORMATION",u+.08*face,1.32,v,1.01,.22);continue;
   }
   const skin=id==="tickets"?0xd5a5bf:id==="farm"?0xffc59b:0xb1d5cb;
-  box(skin,u-.55,1.40,v,.54,.80,.59,"ball");
-  box(skin,u-.50,1.82,v,.66,.50,.70,"ball");
+  box(skin,u-.55*face,1.40,v,.54,.80,.59,"ball");
+  box(skin,u-.50*face,1.82,v,.66,.50,.70,"ball");
   for(const side of [-1,1]){
-   for(let j=0;j<3;j++)box(0xb775a4,u-.66,1.78+j*.076,v+side*(.31+j*.035),.16,.12,.34,"ball");
-   box(0x252a35,u-.19,1.86,v+side*.148,.085,.098,.085,"ball");
+   for(let j=0;j<3;j++)box(0xb775a4,u-.66*face,1.78+j*.076,v+side*(.31+j*.035),.16,.12,.34,"ball");
+   box(0x252a35,u-.19*face,1.86,v+side*.148,.085,.098,.085,"ball");
   }
   box(wood,u,.52,v,.85,1.04,1.75);box(cream,u,1.07,v,.96,.105,1.89);
   box(teal,u,2.29,v,1.17,.17,2.02);box(teal,u,2.13,v,1.04,.20,1.96);
@@ -75,13 +76,13 @@ export function drawStationServices(add,world,station,sign,screen){
    label("TICKETS",u+.53,2.14,v,1.62,.26);
   }else{
    for(let i=0;i<5;i++)box([0xdb9e55,0x66749b,0xbd7763][i%3],u,1.21,v+(i-2)*.25,.30,.21,.19);
-   label(id==="farm"?"FARM STAND":"REEFSIDE REFRESHMENTS",u+.55,2.14,v,1.92,.25);
+   label(id==="farm"?"FARM STAND":"REEFSIDE REFRESHMENTS",u+.55*face,2.14,v,1.92,.25);
   }
  }
- box(dark,4.09,2.66,0,.16,1.04,3.63);
- screen?.(station.stationId,minutes=>terminalBoardRows(world,station,minutes,3),0,base+2.66,0,3.52,1.04,frame(4.19,0),false);
- label("FOOTBRIDGE · PLATFORMS 1–4",3.19,2.12,-2.10,2.18,.21);
- label("RESTROOMS →",8.25,2.25,4.95,1.70,.23);
+ box(dark,11.38,3.65,-.80,3.62,1.18,.16);
+ for(const u of [10,12.76])box(dark,u,4.68,-.80,.06,1.06,.07);
+ screen?.(station.stationId,minutes=>terminalBoardRows(world,station,minutes,3),0,base+3.65,0,3.5,1.08,{r,toWorld:(x,z)=>at(11.38+x,-.90+z)},true);
+ label("INFORMATION · MAP",12.30,2.36,-3.8,1.8,.23);
 }
 function makeButton(label,run){
  const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=run;
@@ -96,7 +97,7 @@ export function interactStationService(g,stop){
  dialog.style.cssText="max-width:min(29rem,90vw);background:#162b38;color:#fff3df;border:1px solid #c6a46a;border-radius:12px;padding:20px";
  h.textContent=desk.name;dialog.append(h,p,status);
  if(desk.id==="guide"){
-  p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. Pick up a free ticket, check the departure board, then follow the footbridge signs. Never cross the tracks. Refreshments are opposite the ticket counter; restrooms are at the west end.";
+  p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. Pick up a free ticket, check the departure board, then follow the footbridge signs. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
  }else if(desk.id==="tickets"){
   p.textContent="Starlight Express · Terminal 1. Choose your destination, then take your free ticket to the platform.";
   const update=()=>{status.textContent=g.terminalOneTicket?"Ticket held for "+stationName(g.world,g.terminalOneTicket.to)+".":"";};

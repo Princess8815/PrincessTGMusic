@@ -1,3 +1,4 @@
+import {stationOwnedGround} from "./terminal-public-layout.js";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
 import {groundHeight} from "./landscape-3d.js";
 import {railKey} from "./railway.js";
@@ -89,6 +90,10 @@ export function installTerminalOne(w){
   for(let v=-9;v<=9;v++)for(let u=station.stationSize===4?-12:-1;u<=10;u++){
    const {x,y}=stationTile(station,u,v);cleared.add(railKey(x,y));
   }
+ }
+ const central=stops.get("willowfin-central");
+ for(let u=2;u<=21;u++)for(let v=-8;v<=19;v++)if(stationOwnedGround(u,v,.70)){
+  const {x,y}=stationTile(central,u,v);cleared.add(railKey(x,y));
  }
  if(w.accessTile){const previous=w.accessTile;w.accessTile=(x,y,p)=>previous(x,y,p)&&!stationSolid(stops.values(),x,y);}
  const loop=willowfinTurnbackLine(line[0],(x,z)=>groundHeight(w,x,z)+.13,GRADE);

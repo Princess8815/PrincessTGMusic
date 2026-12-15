@@ -102,10 +102,9 @@ test("rails and coaches follow one gradual alignment clear of outdoor buildings"
  const s=route.stops.get("willowfin-central"),t=world.tileSize;
  assert.deepEqual([s.x,s.y],[7,-46]);
  assert.equal(world.areaAt(s.x,s.y).name,"Forest 48,46");
- for(const [x,z] of [[14.03,-42.68],[7.5,-36.86]]){
-  assert.ok(canOccupy(world,x*t,z*t,11),"open doorway");
-  assert.equal(canOccupy(world,10.5*t,z*t,11),false,"solid wall");
- }
+ assert.ok(canOccupy(world,14.03*t,-42.68*t,11),"trackside doorway stays open");
+ assert.ok(canOccupy(world,13.5*t,-34.38*t,11),"new public entrance remains open");
+ assert.equal(canOccupy(world,13.5*t,-32.3*t,11),false,"masonry beside public entrance");
  assert.ok(canOccupy(world,7.5*t,-40.5*t,11),"walkable enclosed hall");
  assert.equal(nearbyStation({world,scene:world,player:{x:7.5*t,y:-40.5*t}}),s,"departures can open from the hall");
 });
