@@ -2,8 +2,8 @@
 
 This branch never changes the existing owner Voice Studio or the live Creative
 Credit wallet configuration. Do not merge for a public launch. The preview UI
-is served at `/pages/member-voice-studio.html`, but signed-in staff must be
-explicitly invited to use the API.
+is served at `/pages/member-voice-studio.html`. Only the active site owner
+can use it by default; other active staff must be explicitly invited.
 
 ## Deploy the test-only Worker
 
@@ -14,8 +14,7 @@ explicitly invited to use the API.
 2. On the private feature branch, enter the Firebase UID of the preview staff
    account(s), as a comma-separated list, in both `MEMBER_VOICE_PREVIEW_UIDS`
    and `VOICE_STUDIO_BYOK_PREVIEW_UIDS` in
-   `workers/voice-studio/wrangler.member-preview.toml`. An empty list enables no
-   access. The Worker validates the real signed-in Firebase account, active
+   `workers/voice-studio/wrangler.member-preview.toml`. With no invite list, only the active site owner can use the preview. The Worker validates the real signed-in Firebase account, active
    staff status, the sandbox membership override, and the exact origin.
    Keep the two origin settings on the same preview hostname. If using Google
    sign-in, add that exact preview domain to Firebase Authentication's

@@ -94,15 +94,18 @@ export function makeMemberWorker({identify=creativeIdentity,fetchProvider=fetch}
    if(env.MEMBER_VOICE_PREVIEW!=="yes"||env.CREATIVE_MODE!=="test"||!["fixture","owner_smoke"].includes(env.MEMBER_VOICE_MODE))fail("Private preview disabled",404);
    if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
    const account=await identify(req,env);
-   if(!account.staff||!env.MEMBER_VOICE_PREVIEW_UIDS?.split(",").map(x=>x.trim()).includes(account.uid))fail("Invite-only preview",403);
+   const invites=(env.MEMBER_VOICE_PREVIEW_UIDS||"").split(",").map(x=>x.trim()).filter(Boolean);
+   if(!account.staff||!(invites.includes(account.uid)||(invites.length===0&&account.previewOwner===true)))fail("Invite-only preview",403);
+   // With no invite list the active site owner alone can rehearse a personal account.
+   const byokEnv=account.previewOwner&&invites.length===0&&!env.VOICE_STUDIO_BYOK_PREVIEW_UIDS?{...env,VOICE_STUDIO_BYOK_PREVIEW_UIDS:account.uid}:env;
    await requireCreativeLedgerMode(env.DB,"test");
    const path=new URL(req.url).pathname,method=req.method;
    const a={...account,owner:false,status:"active",voiceLimit:VOICE_CAPS[account.tier]??0};
    if(path==="/member/status"&&method==="GET"){
-    response=json({tier:a.tier,voiceLimit:a.voiceLimit,byok:memberByokCapability(req,env,a),music:meetsTier(a.tier,"aqualily")&&env.MEMBER_MUSIC_PREVIEW_ENABLED==="1"&&!!env.MEMBER_MUSIC_ASSETS,mode:env.MEMBER_VOICE_MODE});
+    response=json({tier:a.tier,voiceLimit:a.voiceLimit,byok:memberByokCapability(req,byokEnv,a),music:meetsTier(a.tier,"aqualily")&&env.MEMBER_MUSIC_PREVIEW_ENABLED==="1"&&!!env.MEMBER_MUSIC_ASSETS,mode:env.MEMBER_VOICE_MODE});
    }else{
     if(!a.voiceLimit)fail("Requires Flowey membership",403);
-    if(path.startsWith("/member/byok/"))response=await handleMemberByok(req,env,a);
+    if(path.startsWith("/member/byok/"))response=await handleMemberByok(req,byokEnv,a);
     else if(path==="/member-music"||path.startsWith("/member-music/"))response=await handleMemberMusic(req,env,{tier:a.tier,owner:false});
     else {
      const cfg=options(env,a);

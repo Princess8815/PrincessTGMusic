@@ -87,3 +87,11 @@ test("optional owner-only smoke uses isolated secret, never falls back, and rele
  assert.match(sent[0][0],/^https:\/\/api\.elevenlabs\.io\//);
  assert.equal((await (await f.call("owner","/member/catalog")).json()).balance,initial.balance);
 });
+
+test("blank invite lists allow only the verified owner in fixture mode",async()=>{
+ const {env,call}=memberFixture();
+ env.MEMBER_VOICE_PREVIEW_UIDS="";env.VOICE_STUDIO_BYOK_PREVIEW_UIDS="";
+ assert.equal((await call("marina","/member/status")).status,403);
+ const owner=await (await call("owner","/member/status")).json();
+ assert.equal(owner.byok.available,true);
+});
