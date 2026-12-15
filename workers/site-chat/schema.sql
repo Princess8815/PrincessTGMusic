@@ -1,0 +1,24 @@
+CREATE TABLE IF NOT EXISTS chat_messages (
+ id TEXT PRIMARY KEY, room TEXT NOT NULL CHECK(room IN ('site','axolotl-rpg')), actor TEXT NOT NULL, body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 400),
+ created INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'visible' CHECK(state IN ('visible','hidden','deleted'))
+);
+CREATE INDEX IF NOT EXISTS chat_messages_actor_time ON chat_messages(actor,created);
+CREATE INDEX IF NOT EXISTS chat_messages_visible_time ON chat_messages(room,state,created,id);
+CREATE TABLE IF NOT EXISTS chat_blocks (
+ blocker TEXT NOT NULL, blocked TEXT NOT NULL, PRIMARY KEY(blocker,blocked), CHECK(blocker<>blocked)
+);
+CREATE TABLE IF NOT EXISTS chat_reports (
+ message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+ reporter TEXT NOT NULL, reason TEXT NOT NULL, created INTEGER NOT NULL,
+ state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','resolved')),
+ PRIMARY KEY(message_id,reporter)
+);
+CREATE INDEX IF NOT EXISTS chat_reports_queue ON chat_reports(state,created);
+CREATE INDEX IF NOT EXISTS chat_reports_reporter ON chat_reports(reporter,created);
+CREATE TABLE IF NOT EXISTS chat_mutes (
+ actor TEXT PRIMARY KEY, expires INTEGER NOT NULL, started INTEGER NOT NULL,
+ reason TEXT NOT NULL CHECK(length(reason) BETWEEN 1 AND 220)
+);
+CREATE TABLE IF NOT EXISTS chat_rules_acceptance (
+ actor TEXT PRIMARY KEY, version TEXT NOT NULL, accepted_at INTEGER NOT NULL
+);

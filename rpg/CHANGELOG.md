@@ -1,5 +1,11 @@
 # Axolotl RPG changelog
 
+## Alpha 2.1.2 · Community preview
+
+- Added the optional Axolotl RPG-only chat bubble in the private preview.
+- The game pauses while chat is open. Posting requires accepting the current Chat Rules.
+- Chat mutes affect posting only, not gameplay.
+
 ## Alpha 2.0.0 · The 3D World Update
 
 ### 3D world and exploration
