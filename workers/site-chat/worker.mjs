@@ -74,9 +74,12 @@ export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
    if(!session||!ACTOR.test(session.actor))throw err("Sign in to use Global Chat.",401);
    const {actor}=session, db=env.CHAT_DB, now=clock(), cutoff=now-RETENTION;
    if(!db)throw err("Global Chat preview storage unavailable.",503);
-   const path=new URL(req.url).pathname;
+   const route=new URL(req.url).pathname;
+   const inRpg=route==="/rpg-chat"||route.startsWith("/rpg-chat/");
+   const room=inRpg?"axolotl-rpg":"site";
+   const path=inRpg?"/chat"+route.slice("/rpg-chat".length):route;
    if(req.method==="GET"&&path==="/chat"){
-    const read=await db.prepare("SELECT id,actor,body,created FROM chat_messages WHERE created>=? AND state='visible' AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.blocker=? AND b.blocked=chat_messages.actor) ORDER BY created DESC, id DESC LIMIT 50").bind(cutoff,actor).all();
+    const read=await db.prepare("SELECT id,actor,body,created FROM chat_messages WHERE room=? AND created>=? AND state='visible' AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.blocker=? AND b.blocked=chat_messages.actor) ORDER BY created DESC, id DESC LIMIT 50").bind(room,cutoff,actor).all();
     const blocks=await db.prepare("SELECT blocked FROM chat_blocks WHERE blocker=? ORDER BY blocked").bind(actor).all();
     const mute=await db.prepare("SELECT started,expires,reason FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first();
     const accepted=await db.prepare("SELECT actor FROM chat_rules_acceptance WHERE actor=? AND version=?").bind(actor,RULES_VERSION).first();
@@ -94,14 +97,14 @@ export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
     const data=await readJson(req), body=normalizeMessage(data.body), id=data.id;
     if(typeof id!=="string"||!ID.test(id))throw err("Invalid message ID.");
     if(!await db.prepare("SELECT actor FROM chat_rules_acceptance WHERE actor=? AND version=?").bind(actor,RULES_VERSION).first())throw err("Accept the Chat Rules before posting.",403);
-    const inserted=await db.prepare(`INSERT INTO chat_messages(id,actor,body,created) SELECT ?,?,?,?
+    const inserted=await db.prepare(`INSERT INTO chat_messages(id,room,actor,body,created) SELECT ?,?,?,?,?
      WHERE NOT EXISTS (SELECT 1 FROM chat_mutes WHERE actor=? AND expires>?)
      AND (SELECT COUNT(*) FROM chat_messages WHERE actor=? AND created>?)<1
      AND (SELECT COUNT(*) FROM chat_messages WHERE actor=? AND created>?)<6
      AND (SELECT COUNT(*) FROM chat_messages WHERE actor=? AND created>?)<120
-     ON CONFLICT(id) DO NOTHING`).bind(id,actor,body,now,actor,now,actor,now-2500,actor,now-60000,actor,now-DAY).run();
+     ON CONFLICT(id) DO NOTHING`).bind(id,room,actor,body,now,actor,now,actor,now-2500,actor,now-60000,actor,now-DAY).run();
     if(changes(inserted)!==1){
-     const retry=await db.prepare("SELECT id FROM chat_messages WHERE id=? AND actor=? AND body=? AND state='visible'").bind(id,actor,body).first();
+     const retry=await db.prepare("SELECT id FROM chat_messages WHERE id=? AND room=? AND actor=? AND body=? AND state='visible'").bind(id,room,actor,body).first();
      if(retry)result=jsonify({id});
      else if(await db.prepare("SELECT actor FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first())throw err("Your chat account is temporarily muted.",403);
      else throw err("Please wait before sending another message.",429);
@@ -109,7 +112,7 @@ export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
    }else if(req.method==="POST"&&path==="/chat/delete"){
     const {id}=await readJson(req);
     if(typeof id!=="string"||!ID.test(id))throw err("Invalid message ID.");
-    const r=await db.prepare("UPDATE chat_messages SET state='deleted',body=CASE WHEN EXISTS(SELECT 1 FROM chat_reports WHERE message_id=chat_messages.id) THEN body ELSE '[deleted]' END WHERE id=? AND actor=? AND state<>'deleted'").bind(id,actor).run();
+    const r=await db.prepare("UPDATE chat_messages SET state='deleted',body=CASE WHEN EXISTS(SELECT 1 FROM chat_reports WHERE message_id=chat_messages.id) THEN body ELSE '[deleted]' END WHERE id=? AND room=? AND actor=? AND state<>'deleted'").bind(id,room,actor).run();
     if(changes(r)!==1)throw err("Message not found.",404);
     result=jsonify({ok:true});
    }else if(req.method==="POST"&&path==="/chat/block"){
@@ -119,8 +122,8 @@ export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
     else{
      const insert=await db.prepare(`INSERT INTO chat_blocks(blocker,blocked) SELECT ?,?
       WHERE (SELECT COUNT(*) FROM chat_blocks WHERE blocker=?)<100
-      AND EXISTS(SELECT 1 FROM chat_messages WHERE actor=? AND created>=? AND state='visible')
-      ON CONFLICT(blocker,blocked) DO NOTHING`).bind(actor,target,actor,target,cutoff).run();
+      AND EXISTS(SELECT 1 FROM chat_messages WHERE actor=? AND room=? AND created>=? AND state='visible')
+      ON CONFLICT(blocker,blocked) DO NOTHING`).bind(actor,target,actor,target,room,cutoff).run();
      if(changes(insert)!==1&&!await db.prepare("SELECT blocker FROM chat_blocks WHERE blocker=? AND blocked=?").bind(actor,target).first())throw err("Couldn’t block this member. Check your blocked list.",409);
     }
     result=jsonify({ok:true});
@@ -128,10 +131,10 @@ export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
     const {id,reason}=await readJson(req);
     if(typeof id!=="string"||!ID.test(id)||!REASONS.has(reason))throw err("Choose a valid reason.");
     const r=await db.prepare(`INSERT INTO chat_reports(message_id,reporter,reason,created) SELECT ?,?,?,?
-     WHERE EXISTS (SELECT 1 FROM chat_messages WHERE id=? AND actor<>? AND state='visible' AND created>=?)
+     WHERE EXISTS (SELECT 1 FROM chat_messages WHERE id=? AND room=? AND actor<>? AND state='visible' AND created>=?)
      AND (SELECT COUNT(*) FROM chat_reports WHERE reporter=? AND created>?)<10
-     ON CONFLICT(message_id,reporter) DO NOTHING`).bind(id,actor,reason,now,id,actor,cutoff,actor,now-DAY).run();
-    if(changes(r)!==1&&!await db.prepare("SELECT message_id FROM chat_reports WHERE message_id=? AND reporter=?").bind(id,actor).first())
+     ON CONFLICT(message_id,reporter) DO NOTHING`).bind(id,actor,reason,now,id,room,actor,cutoff,actor,now-DAY).run();
+    if(changes(r)!==1&&!await db.prepare("SELECT r.message_id FROM chat_reports r JOIN chat_messages m ON m.id=r.message_id WHERE r.message_id=? AND r.reporter=? AND m.room=?").bind(id,actor,room).first())
      throw err("Couldn’t report this message, or your daily report limit was reached.",409);
     result=jsonify({ok:true});
    }else if(path==="/chat/moderation"&&(req.method==="GET"||req.method==="POST")){
@@ -140,14 +143,15 @@ export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
      const rows=(await db.prepare(`SELECT m.id,m.actor,m.body,m.created,m.state,
         GROUP_CONCAT(DISTINCT r.reason) AS reasons, COUNT(*) AS count
        FROM chat_reports r JOIN chat_messages m ON m.id=r.message_id
-       WHERE r.state='open' AND m.created>=?
-       GROUP BY m.id ORDER BY MAX(r.created) DESC LIMIT 50`).bind(cutoff).all()).results??[];
+       WHERE r.state='open' AND m.room=? AND m.created>=?
+       GROUP BY m.id ORDER BY MAX(r.created) DESC LIMIT 50`).bind(room,cutoff).all()).results??[];
      result=jsonify({reports:rows.map(m=>({...hydrate(m,session),state:m.state,reasons:m.reasons,count:m.count}))});
     }else{
      const {id,action,reason,durationMinutes}=await readJson(req);
      if(typeof id!=="string"||!ID.test(id)||!["dismiss","hide","mute","hide-mute"].includes(action))throw err("Invalid moderation request.");
-     const m=await db.prepare("SELECT actor,state FROM chat_messages WHERE id=? AND created>=? AND EXISTS(SELECT 1 FROM chat_reports WHERE message_id=? AND state='open')").bind(id,cutoff,id).first();
-     if(!m)throw err("Open report not found.",404);
+     const m=await db.prepare(`SELECT actor,state,EXISTS(SELECT 1 FROM chat_reports WHERE message_id=chat_messages.id AND state='open') AS reported
+      FROM chat_messages WHERE id=? AND room=? AND created>=?`).bind(id,room,cutoff).first();
+     if(!m||(action==="dismiss"&&!m.reported)||(m.state==="deleted"&&!m.reported))throw err("Message or open report not found in this chat room.",404);
      const queries=[];
      if(action==="hide-mute"||action==="mute"){
       if(m.actor===actor)throw err("You cannot mute yourself.");

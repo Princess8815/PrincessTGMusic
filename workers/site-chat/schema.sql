@@ -1,9 +1,9 @@
 CREATE TABLE IF NOT EXISTS chat_messages (
- id TEXT PRIMARY KEY, actor TEXT NOT NULL, body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 400),
+ id TEXT PRIMARY KEY, room TEXT NOT NULL CHECK(room IN ('site','axolotl-rpg')), actor TEXT NOT NULL, body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 400),
  created INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'visible' CHECK(state IN ('visible','hidden','deleted'))
 );
 CREATE INDEX IF NOT EXISTS chat_messages_actor_time ON chat_messages(actor,created);
-CREATE INDEX IF NOT EXISTS chat_messages_visible_time ON chat_messages(state,created,id);
+CREATE INDEX IF NOT EXISTS chat_messages_visible_time ON chat_messages(room,state,created,id);
 CREATE TABLE IF NOT EXISTS chat_blocks (
  blocker TEXT NOT NULL, blocked TEXT NOT NULL, PRIMARY KEY(blocker,blocked), CHECK(blocker<>blocked)
 );

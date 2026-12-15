@@ -1,13 +1,15 @@
 const PREVIEW_HOST="feat-site-global-chat.princesstgcreations.pages.dev";
 const API="https://princesstg-site-chat-preview.transgirl1991.workers.dev";
+const rpgRoom=/^\/rpg(?:\/|$)/.test(location.pathname);
+const roomTitle=rpgRoom?"Axolotl RPG Chat":"Global Chat";
 const reasons=[["harassment","Harassment"],["hate","Hate or threats"],["sexual","Sexual content"],["personal-info","Personal information"],["spam","Spam"],["other","Other"]];
 const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged){
  const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css",import.meta.url);document.head.append(style);
- const widget=el("aside");widget.className="ptg-global-chat";widget.setAttribute("aria-label","Global Chat");
+ const widget=el("aside");widget.className="ptg-global-chat";widget.setAttribute("aria-label",roomTitle);
  const panel=el("section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
- const title=el("h2","Global Chat");title.id="ptg-global-chat-name";title.tabIndex=-1;
+ const title=el("h2",roomTitle);title.id="ptg-global-chat-name";title.tabIndex=-1;
  const close=button("Close",()=>setOpen(false));close.setAttribute("aria-label","Close chat panel");
  const head=el("div");head.className="gc-head";head.append(title,close);
  const state=el("p","Sign in to use Global Chat.");state.className="gc-status";state.setAttribute("role","status");
@@ -40,31 +42,46 @@ function mount(auth,onAuthStateChanged){
  moderation.ontoggle=()=>{if(moderation.open)loadReports().catch(show);};
  tools.append(blocked,moderation);
  const policy=el("p","Preview members only. Don’t share private information. Messages are kept for up to 14 days before scheduled cleanup.");policy.className="gc-policy";
- panel.append(head,state,identity,rules,list,report,muted,form,tools,policy);
+ const direct=el("form");direct.className="gc-report";direct.hidden=true;
+ const directCaption=el("p");const directReason=el("input");directReason.maxLength=220;directReason.required=true;
+ const directWhy=el("label","Mute reason");directWhy.append(directReason);
+ const directLength=el("select");const directDuration=el("label","Mute duration");directDuration.append(directLength);
+ for(const [min,name] of [[15,"15 minutes"],[60,"1 hour"],[1440,"24 hours"],[10080,"7 days"]]){
+  const opt=el("option",name);opt.value=String(min);directLength.append(opt);
+ }
+ const directSubmit=button("Confirm chat mute");directSubmit.type="submit";
+ const directCancel=button("Cancel",()=>closeDirect());
+ direct.append(directCaption,directWhy,directDuration,directSubmit,directCancel);
+ panel.append(head,state,identity,rules,list,report,direct,muted,form,tools,policy);
  const toggle=button("",()=>setOpen(panel.hidden));toggle.className="gc-toggle";
- toggle.setAttribute("aria-label","Open Global Chat");toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls",panel.id);
+ toggle.setAttribute("aria-label","Open "+roomTitle);toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls",panel.id);
  toggle.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none"><path d="M20 11.3a7.7 7.7 0 0 1-8 7.3 9 9 0 0 1-3.1-.5L4 20l1.6-3.5a7 7 0 0 1-1.5-5.2A7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.3Z" stroke="currentColor" stroke-width="1.7"/><path d="M8 11.4h.1m3.9 0h.1m3.9 0h.1" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>';
  widget.append(panel,toggle);document.body.append(widget);
- let user=null, current=0, timer=null, busy=false, pendingReport=null, reportReturn=null, mute=null, rulesStatus=null, lastFeed="",lastBlocks="";
+ let user=null, current=0, timer=null, busy=false, pendingReport=null, reportReturn=null, pendingDirect=null, directReturn=null, currentStaff=false, mute=null, rulesStatus=null, lastFeed="",lastBlocks="";
  function show(e){state.textContent=e?.message||"Global Chat is temporarily unavailable.";}
  const refresh=()=>{if(!panel.hidden&&user&&!busy&&!document.hidden)load().catch(show);};
  function setOpen(open){
-  panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Close Global Chat":"Open Global Chat");
+  panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Close "+roomTitle:"Open "+roomTitle);
   clearInterval(timer);timer=null;
   if(open){title.focus();refresh();timer=setInterval(refresh,12000);}
-  else {closeReport(false);toggle.focus();}
+  else {closeReport(false);closeDirect(false);toggle.focus();}
  }
- widget.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden){e.stopPropagation();e.preventDefault();if(!report.hidden)closeReport();else setOpen(false);}});
+ widget.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden){e.stopPropagation();e.preventDefault();if(!direct.hidden)closeDirect();else if(!report.hidden)closeReport();else setOpen(false);}});
  document.addEventListener("visibilitychange",refresh);
  function closeReport(refocus=true){
   const back=reportReturn;pendingReport=reportReturn=null;report.hidden=true;
+  if(refocus&&back?.isConnected)back.focus();
+ }
+ function closeDirect(refocus=true){
+  const back=directReturn;pendingDirect=directReturn=null;direct.hidden=true;directReason.value="";
   if(refocus&&back?.isConnected)back.focus();
  }
  async function call(path,body,expected=user){
   if(!expected)throw Error("Sign in to use Global Chat.");
   const token=await expected.getIdToken();
   if(expected!==user)throw Error("Sign in again.");
-  const response=await fetch(API+path,{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});
+  const endpoint=rpgRoom?path.replace(/^\/chat(?=\/|$)/,"/rpg-chat"):path;
+  const response=await fetch(API+endpoint,{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});
   const data=await response.json().catch(()=>null);
   if(expected!==user)throw Error("Sign in again.");
   if(!response.ok)throw Error(data?.error||"Global Chat preview is not available.");
@@ -80,11 +97,19 @@ function mount(auth,onAuthStateChanged){
   })));}
   else{
    const openReport=button("Report",()=>{
-    pendingReport=m.id;reportReturn=openReport;reason.selectedIndex=0;report.hidden=false;reason.focus();
+    closeDirect(false);pendingReport=m.id;reportReturn=openReport;reason.selectedIndex=0;report.hidden=false;reason.focus();
    });
    action.append(openReport,button("Block",()=>mutate(async()=>{
     await call("/chat/block",{target:m.actor});state.textContent="Member blocked.";if(list.contains(document.activeElement))list.focus();await load(true);
    })));
+   if(currentStaff){
+    const muteButton=button("Mute",()=>{
+     closeReport(false);pendingDirect=m.id;directReturn=muteButton;direct.hidden=false;
+     directCaption.textContent="Chat mute for "+m.name+". They can still use the site and play games.";
+     directReason.value="";directLength.selectedIndex=0;directReason.focus();
+    });
+    action.append(muteButton);
+   }
   }
   const top=el("div");top.className="gc-meta";top.append(meta,time);
   li.append(top,content,action);return li;
@@ -106,8 +131,9 @@ function mount(auth,onAuthStateChanged){
   const work=(async()=>{
    const data=await call("/chat",null,u);
    if(u!==user||ticket!==current||panel.hidden)return;
-   const feed=JSON.stringify(data.messages);
-   if(lastFeed!==feed&&(force||!list.contains(document.activeElement)||list===document.activeElement)&&report.hidden){
+   currentStaff=data.staff===true;
+   const feed=JSON.stringify([currentStaff,data.messages]);
+   if(lastFeed!==feed&&(force||!list.contains(document.activeElement)||list===document.activeElement)&&report.hidden&&direct.hidden){
     const scroll=list.scrollHeight-list.scrollTop-list.clientHeight<40;
     list.replaceChildren(...data.messages.map(row));
     if(scroll||!lastFeed)list.scrollTop=list.scrollHeight;
@@ -148,6 +174,14 @@ function mount(auth,onAuthStateChanged){
   e.preventDefault();const body=draft.value.trim();if(!body)return;
   mutate(async()=>{await call("/chat",{id:crypto.randomUUID(),body});draft.value="";state.textContent="Message sent.";await load();draft.focus();});
  };
+ direct.onsubmit=e=>{e.preventDefault();const id=pendingDirect,reason=directReason.value.trim();
+  if(!id||!reason||!currentStaff)return;
+  mutate(async()=>{
+   await call("/chat/moderation",{id,action:"mute",reason,durationMinutes:Number(directLength.value)});
+   closeDirect();state.textContent="Chat mute applied.";await load(true);
+   if(moderation.open)await loadReports();
+  });
+ };
  report.onsubmit=e=>{e.preventDefault();const id=pendingReport;if(!id)return;mutate(async()=>{
   await call("/chat/report",{id,reason:reason.value});closeReport();state.textContent="Report sent privately to moderators.";
  });};
@@ -183,7 +217,7 @@ function mount(auth,onAuthStateChanged){
   current++;user=u;lastFeed=lastBlocks="";mute=rulesStatus=null;delete rules.dataset.prompted;rules.open=false;updateComposer();
   widget.hidden=!u;if(!u&&panel.hidden===false)setOpen(false);
   list.replaceChildren();blockedList.replaceChildren();queue.replaceChildren();identity.textContent="";
-  closeReport(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";
+  currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";
   state.textContent=u?"Checking preview access…":"Sign in to use Global Chat.";
   refresh();
  });

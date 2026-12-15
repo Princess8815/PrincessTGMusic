@@ -89,3 +89,31 @@ test("scheduled expiration removes old chat and reports; preview otherwise fails
  await f.worker.scheduled(null,f.env);assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM chat_messages").get().n,0);assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM chat_reports").get().n,0);
  f.env.CHAT_PREVIEW_ENABLED="no";assert.equal((await f.request("a")).status,404);
 });
+test("Axolotl RPG has its own feed and report queue, with shared rules and posting sanctions",async()=>{
+ const f=fixture();await Promise.all([f.accept("a"),f.accept("staff")]);
+ const general=crypto.randomUUID(),inGame=crypto.randomUUID();
+ assert.equal((await f.send("a","Site room",general)).status,201);
+ f.advance(2600);
+ assert.equal((await f.request("a","/rpg-chat",{id:inGame,body:"RPG room"})).status,201);
+ assert.equal((await f.get("b")).messages[0].id,general);
+ assert.equal((await f.get("b","/rpg-chat")).messages[0].id,inGame);
+ assert.equal((await f.request("b","/chat/report",{id:inGame,reason:"other"})).status,409);
+ assert.equal((await f.request("b","/rpg-chat/report",{id:inGame,reason:"other"})).status,200);
+ assert.equal((await f.get("staff","/rpg-chat/moderation")).reports[0].id,inGame);
+ assert.equal((await f.get("staff","/chat/moderation")).reports.length,0);
+ const mod={id:inGame,action:"mute",reason:"Chat moderation",durationMinutes:60};
+ assert.equal((await f.request("a","/rpg-chat/moderation",mod)).status,403);
+ assert.equal((await f.request("staff","/chat/moderation",mod)).status,404);
+ assert.equal((await f.request("staff","/rpg-chat/moderation",mod)).status,200);
+ assert.equal((await f.get("a")).mute.reason,"Chat moderation");
+ assert.equal((await f.send("a","Muted in site room")).status,403);
+ assert.equal((await f.request("a","/rpg-chat",{id:crypto.randomUUID(),body:"Muted in RPG room"})).status,403);
+ assert.equal((await f.get("a","/rpg-chat")).messages[0].body,"RPG room");
+});
+test("staff can open a standalone chat mute without requiring a user report",async()=>{
+ const f=fixture();await f.accept("a");const id=crypto.randomUUID();await f.send("a","Visible",id);
+ const action={id,action:"mute",reason:"Test reason",durationMinutes:15};
+ assert.equal((await f.request("staff","/chat/moderation",action)).status,200);
+ assert.equal((await f.get("a")).mute.reason,"Test reason");
+ assert.equal((await f.get("b")).messages[0].body,"Visible");
+});
