@@ -1,3 +1,4 @@
+import {outdoorParkContains} from "./theme-park-world.js";
 import {PARK_RIDES,createParkRideRuntime,tickParkRides,parkRideInteract,parkRidePrompt,parkRideGuests,parkRideVehicles} from "./theme-park-rides.js";
 import {creditParkGame,creditParkRide,openParkStory} from "./theme-park-quest.js";
 import {openThemeParkGame} from "./theme-park-games.js";
@@ -5,8 +6,9 @@ import {openThemeParkGame} from "./theme-park-games.js";
 export const parkRideLocked=g=>["boarding","riding","unloading"].includes(g.parkRideFrame?.phase);
 const tilePoint=g=>({x:g.player.x/g.scene.tileSize,z:g.player.y/g.scene.tileSize});
 function getPark(g,now){
- const s=g.scene;if(!s?.themePark)return null;
- if(g.parkRuntime?.scene!==s||g.parkRuntime.player!==g.player)g.parkRuntime={scene:s,player:g.player,rides:createParkRideRuntime(s.parkStations,now)};
+ const s=g.scene;const park=s?.themePark?s:s?.outdoorBoardwalk;
+ if(!park||(!s.themePark&&!outdoorParkContains(s,g.player.x/s.tileSize,g.player.y/s.tileSize,2)))return null;
+ if(g.parkRuntime?.scene!==s||g.parkRuntime.player!==g.player)g.parkRuntime={scene:s,player:g.player,rides:createParkRideRuntime(park.parkStations,now)};
  return g.parkRuntime.rides;
 }
 export function updatePark(g,now){
@@ -36,17 +38,18 @@ export function updatePark(g,now){
  return locked;
 }
 export function parkInteractive(g){
- const scene=g.scene;if(!scene?.themePark||g.player?.mount)return null;
- const t=scene.tileSize,p=g.player,pos={x:p.x/t,z:p.y/t};
+ const scene=g.scene;if(!scene||g.player?.mount)return null;
+ const t=scene.tileSize,p=g.player,pos={x:p.x/t,z:p.y/t},park=scene.themePark?scene:scene.outdoorBoardwalk;
+ if(!park||(!scene.themePark&&!outdoorParkContains(scene,pos.x,pos.z,2)))return null;
  let best=null,dist=2.1;
- for(const o of scene.objects){
+ for(const o of park.objects){
   if(!["park-ride","park-game","park-clue","park-npc"].includes(o.type))continue;
   const d=Math.hypot(o.x+.5-pos.x,o.y+.5-pos.z);
   if(d<=dist){best=o;dist=d;}
  }
  const runtime=g.parkRuntime?.rides;
  if(runtime){
-  for(const s of scene.parkStations){
+  for(const s of park.parkStations){
    const hint=parkRidePrompt(runtime,s.id,pos);
    if(hint&&(!best||best.type==="park-ride"||hint.active===true))return {type:"park-ride",rideId:s.id,label:PARK_RIDES[s.id].name,parkHint:hint};
   }

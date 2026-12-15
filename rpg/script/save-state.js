@@ -1,3 +1,4 @@
+import {legacyBoardwalkExit} from "./theme-park-world.js";
 import {captureGroveResources,restoreGroveResources} from "./secret-skilling.js";
 import {restoreCombatLoadouts} from "./combat-loadouts.js";
 import {MAGIC_SKILL,magicSpell} from "./magic.js";
@@ -111,7 +112,7 @@ export function restoreSave(game,state){
   for(const o of [...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)]){const n=state.pickupRemaining?.[o.id];if(o.type==="pickup"&&!o.collected&&Number.isInteger(n)&&n>0&&n<=o.quantity)o.quantity=n;}
   if(validGameTime(pos?.gameMinutes))game.clock.minutes=pos.gameMinutes;
   const missingMine=typeof pos?.mapId==="string"&&pos.mapId.startsWith("ore-mine-")&&!w.interiors[pos.mapId];const safe=w.spawn??w.houseReturn;
-  const savedExit=missingMine?{x:(safe.x+.5)*w.tileSize,y:(safe.y+.5)*w.tileSize,mapId:"outside",facing:"down"}:dungeonSavePosition(w,{mapId:pos?.mapId}),mapId=savedExit?.mapId??validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);if(scene.arcade||scene.arcadeBar)p.weaponSheathed=true;
+  const savedExit=missingMine?{x:(safe.x+.5)*w.tileSize,y:(safe.y+.5)*w.tileSize,mapId:"outside",facing:"down"}:legacyBoardwalkExit(w,pos)??dungeonSavePosition(w,{mapId:pos?.mapId}),mapId=savedExit?.mapId??validMapId(w,pos?.mapId),scene=sceneFor(w,mapId);if(scene.arcade||scene.arcadeBar)p.weaponSheathed=true;
   if(savedExit){p.x=savedExit.x;p.y=savedExit.y;p.mapId=savedExit.mapId;p.facing=savedExit.facing;}
   if(!savedExit&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&canOccupy(scene,pos.x+(mapId==="outside"?offset*w.tileSize:0),pos.y,p.radius)){p.x=pos.x+(mapId==="outside"?offset*w.tileSize:0);p.y=pos.y;p.mapId=mapId;}
   else if(mapId!=="outside"){p.mapId=mapId;p.x=(scene.spawn.x+.5)*scene.tileSize;p.y=(scene.spawn.y+.5)*scene.tileSize;}
