@@ -71,7 +71,7 @@ import {ESSENCE_ORE} from "./essence-mine.js";
 import {rockGeometries,drawNaturalRock} from "./rock-model-3d.js";
 import {pathAt,resourceRotation,PATH_PRESETS} from "./world-assets.js";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from "./building-access-3d.js";
-import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,terrainStreamBudget,CHUNK_SIZE} from "./render-budget.js";
+import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,terrainStreamBudget,outdoorRenderBudget,CHUNK_SIZE} from "./render-budget.js";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
 import {leftHandModel,syncLeftHand} from "./first-person-hands-3d.js";
@@ -224,7 +224,7 @@ export class ThreeWorld{
    // allocating full-detail terrain chunks over the entire pursuit radius.
    const root=new this.T.Group(),T=this.T,positions=[],indices=[],colorsOut=[],step=4;
    const left=win.x0,right=win.x1+1,top=win.z0,bottom=win.z1+1;
-   const minX=left-80,maxX=right+80,minZ=top-80,maxZ=bottom+80;
+   const fringe=outdoorRenderBudget(this.mobile).horizon,minX=left-fringe,maxX=right+fringe,minZ=top-fringe,maxZ=bottom+fringe;
    const vertices=new Map(),palette=new Map(),vertex=(x,z)=>{const key=x+","+z;if(vertices.has(key))return vertices.get(key);const index=positions.length/3,tile=w.streamGroundTile?.(x,z)??this.tile(w,x,z),h=this.height(w,x,z),color=colors[tile]??0x7fa76d;let c=palette.get(color);if(!c){c=new T.Color(color);palette.set(color,c);}positions.push(x,h-.035,z);colorsOut.push(c.r,c.g,c.b);vertices.set(key,index);return index;};
    for(let z=minZ;z<maxZ;z+=step)for(let x=minX;x<maxX;x+=step){if(x>=left&&x<right&&z>=top&&z<bottom)continue;const a=vertex(x,z),b=vertex(x+step,z),c=vertex(x,z+step),d=vertex(x+step,z+step);indices.push(a,c,b,b,c,d);}
    const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));geo.setAttribute("color",new T.Float32BufferAttribute(colorsOut,3));geo.setIndex(indices);geo.computeVertexNormals();
@@ -332,7 +332,7 @@ export class ThreeWorld{
  buildTiles(w,p,now,mode){
   this.doorRoot.clear();this.doorPanels=[];this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
   this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];this.ballMachines=[];
-  const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:this.mobile?12:mode==="top"?21:23,room=interiorStyle(w);
+  const flying=p.devFlying===true,[px,pz]=nearSceneryAnchor(p.x/w.tileSize,p.y/w.tileSize,flying?8:4),r=flying?18:w.id==="outside"?outdoorRenderBudget(this.mobile).scenery:this.mobile?12:mode==="top"?21:23,room=interiorStyle(w);
   // A bounded local visual window, never an atlas-sized scene.
   const ruinTrail=w.id==="outside"&&w.runeRuinBounds?runeTrailWear(px-r,pz-r,px+r+1,pz+r+1):null;
   if(w.essenceTrial)drawTrialWorld((...args)=>this.add(...args),w);
@@ -1420,7 +1420,7 @@ export class ThreeWorld{
   const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=w.arcade?Math.max(24,this.mobile?24:32):flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode);this.sceneryStamp=state;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
   this.updateHingedDoors(p,time);this.updateArcadeGlassDoors(px,pz);
-  this.terrain(w,Math.floor(px),Math.floor(pz),w.id==="outside"&&!flying?Math.max(r,this.mobile?24:28):r,this.cachedTerrainStamp,flying);
+  this.terrain(w,Math.floor(px),Math.floor(pz),w.id==="outside"&&!flying?outdoorRenderBudget(this.mobile).terrain:r,this.cachedTerrainStamp,flying);
  if(w.customMineFloor||w.deepMineFloor||w.batCave)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=(mode!=="top")&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
   this.updateFarmMarkers(w,p);
   this.updateEntities(w,p,time,combatTime,mode);if(this.previewRoot)this.updateFurniturePreview(w,p);
@@ -1513,7 +1513,7 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
     tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));
    }
   }
-  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if((w.id==="outside"||w.themePark)&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.essenceTrialHub){this.scene.fog.near=this.mobile?26:39;this.scene.fog.far=this.mobile?62:91;}else if(w.essenceTrial){this.scene.fog.near=24;this.scene.fog.far=43;}if(w.airSanctuary){this.scene.fog.near=12;this.scene.fog.far=30;}if(w.arcaneTrial?.type==="cosmic"){this.scene.fog.near=this.mobile?28:45;this.scene.fog.far=this.mobile?66:100;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
+  this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if(w.id==="outside"&&!flying&&mode!=="top"){const budget=outdoorRenderBudget(this.mobile);this.scene.fog.near=budget.fogNear;this.scene.fog.far=budget.fogFar;}else if(w.themePark&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.essenceTrialHub){this.scene.fog.near=this.mobile?26:39;this.scene.fog.far=this.mobile?62:91;}else if(w.essenceTrial){this.scene.fog.near=24;this.scene.fog.far=43;}if(w.airSanctuary){this.scene.fog.near=12;this.scene.fog.far=30;}if(w.arcaneTrial?.type==="cosmic"){this.scene.fog.near=this.mobile?28:45;this.scene.fog.far=this.mobile?66:100;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
   const outdoor=w.id==="outside"||w.secretSkilling||w.themePark||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(w.arcaneTrial?.type==="cosmic"?0x171a35:w.essenceTrialHub?0x78859d:w.essenceTrial?([0x402a31,0x4a6e84,0x392941][w.essenceTrialIndex]??0x32294a):w.airSanctuary?0x94afb9:w.batCave?0x292432:w.customMineFloor?0x211e1a:w.dungeon?0x252b37:0x827b6e);this.scene.background.copy(sky);this.scene.fog.color.copy(sky);this.surface.skyTint.value.copy(sky);this.ambient.intensity=outdoor?.65+day*1.15:w.airSanctuary?1.33:w.batCave?1.46:w.customMineFloor?1.35:1.65;this.sun.intensity=outdoor?.18+day*2.1:w.airSanctuary?1.38:w.batCave?.64:w.customMineFloor?.70:1.05;if(w.deepMineFloor){const depth=(w.deepMineFloor-1)/99;this.ambient.intensity=1.30-.63*depth;this.sun.intensity=.65-.36*depth;this.scene.fog.near=mode==="top"?12:5-2*depth;this.scene.fog.far=mode==="top"?28:19-8*depth;this.scene.background.set(0x151413).lerp(new T.Color(0x100b1d),depth);this.scene.fog.color.copy(this.scene.background);}this.ambient.color.set(w.deepMineFloor?0xb1bdcf:0xe9f7ff);this.ambient.groundColor.set(w.deepMineFloor?0x4e3e37:w.essenceTrialHub?0x7a83ab:0x72745e);this.sun.color.set(w.deepMineFloor?0xc6c1b9:outdoor&&day<.55?0xffc58a:0xfff1dc);const shadows=!flying&&quality!=="low"&&(quality!=="auto"||scale>=.8)&&(outdoor||w.id==="house"||w.id.startsWith("estate-"));if(this.renderer.shadowMap.enabled!==shadows)this.renderer.shadowMap.enabled=shadows;if(this.sun.castShadow!==shadows){this.sun.castShadow=shadows;this.renderer.shadowMap.needsUpdate=true;}if(shadows&&(time-(this.lastShadow??-Infinity)>.15||this.renderer.shadowMap.needsUpdate)){this.lastShadow=time;this.sun.target.position.set(px,py,pz);this.sun.position.set(px-9,py+9+day*9,pz+7);this.renderer.shadowMap.needsUpdate=true;}this.surface.clock.value=time;this.surface.player.value.set(px,py+.65,pz);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;
   const furnace=w.id==="forge"?(w.furniture??[]).find(f=>f.type==="furnace"):null;this.furnaceLight.visible=!!furnace;if(furnace){const x=furnace.x+(furnace.width??1)/2,z=furnace.y+(furnace.height??1)*.77;this.furnaceLight.position.set(x,this.height(w,x,z)+.62,z);this.furnaceLight.intensity=5.5+.65*Math.sin(time*9)+.35*Math.sin(time*17);}
