@@ -47,13 +47,24 @@ export function lessonAfter(stage,event,{fin=0}={}){
  const next={till:["till","plant"],plant:["plant","water"],water:["water","aqualily"],wood:["wood","fletch"],fletch:["fletching","fire"],fire:["firemaking","jump"],jump:["jump","melee"],melee:["melee",fin===7?"fish":"oldFin"],oldFin:["oldFin","fish"],fish:["fishing","chapterBreak"]}[stage];
  return next?.[0]===event?next[1]:stage;
 }
+import {WILLOWFIN_CUES} from "./willowfin-opening-cues.mjs?v=willowfin-family-1";
+const OPENING_SPEAKERS={Li:"Lily",El:"Elara",Pl:"You",Co:"Corvin",Ma:"Marlow"};
+const OPENING_SOUNDS=[
+ {start:0,end:1.25,text:"[Rain drips into a wooden bucket.]"},
+ {start:10.81,end:11.98,text:"[Three knocks at the door.]"}
+];
+const OPENING_FALLBACK=[
+ "One rainy night, a letter offers you a house, land, and a place in Willowfin.",
+ "There’s only room for one resident. You can’t give the offer to your family, but they ask you to take it.",
+ "The next morning, you promise Lily you’ll grow strawberries for her. Then the carriage takes you to Willowfin."
+];
+export function openingCaptionAt(time){
+ const line=WILLOWFIN_CUES.findLast(c=>c.start<=time&&time<c.end);
+ if(line)return OPENING_SPEAKERS[line.c]+": "+line.text;
+ return OPENING_SOUNDS.find(c=>c.start<=time&&time<c.end)?.text??"";
+}
 const CINEMA={
- intro:{file:"willowfin-arrival.mp4",captions:[
-  [0,"The river where you grew up had flooded again. You’d packed for a week, not a new life."],
-  [5,"At the crossing, a ferryman pointed past the willows. “Willowfin. Follow the old road.”"],
-  [11,"You carried your bag up to the empty farmhouse. Someone had already swept the doorstep."],
-  [17,"The river had taken your old doorstep. For the first time in days, you could picture another."]
- ]},
+ intro:{file:"willowfin-arrival.mp4",captions:OPENING_FALLBACK.map(text=>[0,text])},
  controls:{file:"willowfin-movement.mp4",captions:[
   [0,"Move","Start by taking a few steps around the farm."],
   [4,"Look around","Look around. See what’s beside you and behind you."],
@@ -169,11 +180,12 @@ export class WillowfinTutorial{
  }
  video(which){
   const g=this.game,clip=CINEMA[which],d=this.dialog;this.demo=which;g.clearKeys();g.desktopMouse.release();
-  const title=document.createElement("h2");title.id="willow-tutorial-title";title.textContent=which==="intro"?"A new doorstep":"A walk around the farm";
+  const title=document.createElement("h2");title.id="willow-tutorial-title";title.textContent=which==="intro"?"A Place in Willowfin":"A walk around the farm";
   const img=document.createElement("video");img.playsInline=true;img.preload="auto";
-  img.src=new URL("../assets/tutorial/"+clip.file+"?v=princess-narration-1",import.meta.url).href;
+  img.src=new URL("../assets/tutorial/"+clip.file+(which==="intro"?"?v=willowfin-family-1":"?v=princess-narration-1"),import.meta.url).href;
   img.muted=this.narrationMuted===true;img.volume=.85;
-  const subtitle=document.createElement("p");subtitle.className="willow-subtitle";subtitle.setAttribute("aria-live","polite");
+  const subtitle=document.createElement("p");subtitle.className="willow-subtitle";
+  if(which==="intro")subtitle.classList.add("willow-story-caption");subtitle.setAttribute("aria-live","polite");
   const skip=document.createElement("button");skip.type="button";skip.textContent=which==="intro"?"Skip intro":"Skip controls";
   const toggle=document.createElement("button"),mute=document.createElement("button"),actions=document.createElement("div");
   toggle.type=mute.type="button";mute.textContent="Mute narration";actions.className="willow-film-actions";
@@ -200,7 +212,12 @@ export class WillowfinTutorial{
    const narration=document.createElement("span");narration.className="willow-narration-copy";narration.textContent=clip.captions[i][2];
    subtitle.replaceChildren(action," · Xbox ",button," · "+other,narration);
   };
-  const update=()=>paint(Math.max(0,clip.captions.findLastIndex(c=>c[0]<=img.currentTime)));
+  const update=()=>{
+   if(which==="intro"){
+    const caption=openingCaptionAt(img.currentTime);
+    if(subtitle.textContent!==caption)subtitle.textContent=caption;
+   }else paint(Math.max(0,clip.captions.findLastIndex(c=>c[0]<=img.currentTime)));
+  };
   const finish=()=>{
    if(this.demo!==which)return;img.pause();g.audio?.setNarrationActive?.(false);
    const replay=this.replayState;
@@ -214,7 +231,7 @@ export class WillowfinTutorial{
    if(replay){this.replayState=null;g.notify("Opening replay finished. Your tutorial progress is unchanged.");return;}
    this.setStage("marina");this.pending="greeting";
   };
-  img.onended=finish;img.ontimeupdate=update;img.onerror=()=>{img.hidden=true;toggle.hidden=mute.hidden=true;g.audio?.setNarrationActive?.(false);let i=0;const step=()=>{if(++i>=clip.captions.length){finish();return;}paint(i);};const next=document.createElement("button");next.type="button";next.textContent="Continue";next.onclick=step;skip.before(next);};
+  img.onended=finish;img.ontimeupdate=img.onseeking=img.onloadedmetadata=update;img.onerror=()=>{img.hidden=true;toggle.hidden=mute.hidden=true;g.audio?.setNarrationActive?.(false);let i=0;const step=()=>{if(++i>=clip.captions.length){finish();return;}paint(i);};const next=document.createElement("button");next.type="button";next.textContent="Continue";next.onclick=step;skip.before(next);paint(0);};
   this.advance=finish;skip.onclick=finish;d.replaceChildren(title,img,subtitle,actions);update();if(!d.open)d.showModal();
   playback();toggle.focus();
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches)play();

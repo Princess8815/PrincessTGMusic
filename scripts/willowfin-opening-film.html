@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Willowfin cinematic renderer</title>
+<style>html,body{margin:0;background:#071721;color:#fff}canvas{display:block;max-width:100%;height:auto}</style>
+<script>addEventListener('error',e=>{if(location.search.includes('export'))void fetch('/__render/error',{method:'POST',body:e.message||'Module failed to load'});});</script>
+<script type="module">
+import {prepare} from "./willowfin-opening-film.mjs";
+import {WILLOWFIN_CUES} from "../rpg/script/willowfin-opening-cues.mjs";
+const {film,animate,total}=prepare(WILLOWFIN_CUES);
+const q=new URLSearchParams(location.search);
+if(q.has("export")){
+ const ping=(path,body)=>fetch(path,{method:"POST",body}).then(r=>{if(!r.ok)throw Error("Encoder unavailable");});
+ try{
+  let frames=[],count=Math.ceil(total*16);
+  for(let i=0;i<count;i++){
+   animate(i/16);
+   frames.push(await new Promise((yes,no)=>film.toBlob(b=>b?yes(b):no(Error("Capture unavailable")),"image/jpeg",.88)));
+   if(frames.length===12||i===count-1){await ping("/__render/frames",new Blob(frames,{type:"application/octet-stream"}));frames=[];}
+  }
+  await ping("/__render/done");
+ }catch(e){await ping("/__render/error",String(e));}
+}else{animate(Number(q.get("t")||0));}
+</script>

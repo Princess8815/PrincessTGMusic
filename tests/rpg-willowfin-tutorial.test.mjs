@@ -1,7 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {lessonAfter,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
+import {lessonAfter,openingCaptionAt,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
+
+test("Willowfin opening captions use the aligned cast and door knock before Corvin",()=>{
+ assert.match(openingCaptionAt(0),/Rain/);
+ assert.match(openingCaptionAt(1.5),/^Lily:/);
+ assert.match(openingCaptionAt(11.25),/knocks/);
+ assert.equal(openingCaptionAt(12.12),"");
+ assert.equal(openingCaptionAt(12.48),"Corvin: Who could that be?");
+ assert.match(openingCaptionAt(158.8),/^You:.*grow some/);
+ assert.match(openingCaptionAt(187.0),/^Marlow: There it is/);
+ assert.equal(openingCaptionAt(193),"");
+});
 
 test("legacy saves start the tutorial without rewriting character or quest progress",()=>{
  const features={construction:{xp:25},[TUTORIAL_ID]:{stage:"completed",arrived:true}};
