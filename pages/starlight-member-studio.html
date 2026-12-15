@@ -2,14 +2,30 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171426">
 <title>Starlight Member Voice Studio</title>
-<link rel="stylesheet" href="../styles/member-voice-studio.css">
-<script type="module" src="../script/starlight-member-studio.js?v=9"></script><style>#flowey-editor,#production-tools,#marina-tools{margin-top:1rem}input[type="checkbox"]{min-height:auto}</style>
+<link rel="stylesheet" href="../styles/member-voice-studio.css?v=script-demo-1">
+<script type="module" src="../script/starlight-member-studio.js?v=script-demo-1"></script><style>#flowey-editor,#production-tools,#marina-tools{margin-top:1rem}input[type="checkbox"]{min-height:auto}</style>
 <link rel="stylesheet" href="../styles/member-flowey.css">
 </head>
 <body><main>
  <div class="kicker">PrincessTG Creations</div>
  <h1>Starlight Member Voice Studio</h1>
  <p>Use voices from your own ElevenLabs workspace. ElevenLabs charges that workspace directly; this studio doesn’t use PrincessTG Creative Credits.</p>
+ <section id="script-demo" aria-labelledby="demo-title">
+  <div class="section-head"><h2 id="demo-title">Try a sample script</h2><span class="demo-badge">No API key or credits needed</span></div>
+  <p>Edit the sample, let Starlight tag the speakers, then see exactly what will play in order.</p>
+  <label for="demo-script">A Night on Willowfin Radio</label>
+  <textarea id="demo-script" rows="6" maxlength="7000" placeholder="June: Write a line for June."></textarea>
+  <div class="row demo-actions">
+   <button id="demo-tag" type="button">Auto-tag speakers</button>
+   <button id="demo-music" type="button">Insert sample music cue</button>
+   <button id="demo-check" type="button">Check script</button>
+   <button id="demo-load" class="demo-secondary" type="button">Reload sample</button>
+  </div>
+  <p id="demo-result" role="status"></p>
+  <ol id="demo-order" aria-label="Script playback order"></ol>
+  <p id="demo-connect-hint">Ready to make audio? Connect your own ElevenLabs workspace below.</p>
+  <button id="demo-copy" type="button" hidden>Use this script in Studio</button>
+ </section>
  <p id="status" role="status">Checking your connection…</p>
  <details id="setup" open><summary>How to connect your ElevenLabs workspace</summary>
   <ol>

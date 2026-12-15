@@ -3,6 +3,7 @@ import {listDeviceMusic,getDeviceMusic,isDeviceMusicId,addDeviceMusic} from "./d
 import {pcm,wav} from "./episode-studio.mjs";
 import {withPrincessTGMusicCredit} from "./member-music-credit.mjs";
 import {autoTagMemberScript,parseMemberScript,memberVoiceTag,memberSongTag,memberDraftStorage} from "./member-script.mjs";
+import {mountDemo,studioScript} from "./starlight-script-demo.mjs";
 const $=id=>document.getElementById(id);
 const status=message=>{$("status").textContent=message;};
 const hosted=location.origin==="https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
@@ -89,6 +90,7 @@ function resetLinePreview(){
  linePreviewURL=null;const preview=$("line-preview");preview.pause();preview.removeAttribute("src");preview.hidden=true;
 }
 function clearRoadmap(){
+ setDemoConnected(false);
  resetLinePreview();
  editor?.reset();editor=null;
  production?.destroy();production=null;
@@ -201,7 +203,7 @@ async function render(expected,n){
  paintSongs();
  $("tier").textContent=(details.tier==="bubbles"?"Free":title(details.tier))+" · Your ElevenLabs workspace";
  $("music-note").textContent=details.canUsePrincessMusic?(tracks.length?"PrincessTG choices use verified, watermarked Firebase playback files.":"Your tier includes approved PrincessTG tracks, but none are available in this preview."):"Mix with your own local songs. Approved PrincessTG tracks require Aqualily or Marina.";
- $("studio").hidden=false;$("setup").open=false;if(canUseAdvancedTools)paintPresets();
+ $("studio").hidden=false;$("setup").open=false;setDemoConnected(list.length>0);if(canUseAdvancedTools)paintPresets();
  await mountRoadmap(expected,n);
  if(n!==serial)return;
  status(list.length?"Connected to your ElevenLabs workspace.":"No usable voices were returned. Check the key’s Voices permission and your workspace.");
@@ -213,6 +215,16 @@ function action(handler){return async e=>{
  try{await handler(expected,n);}catch(error){if(n===serial)status(error.message||"Could not complete the request.");}
  finally{if(n===serial){busy=false;if(button)button.disabled=(button.id==="generate"||button.id==="save")&&!voices.length||button.id==="mix"&&!raw;}}
 };}
+const setDemoConnected=mountDemo($("script-demo"),source=>{
+ if(busy||!user||user!==auth?.currentUser||$("studio").hidden||!voices.length)throw Error("Connect your workspace before copying the script.");
+ const next=studioScript(source,voices), field=$("line");
+ if(field.value&&field.value!==next.text&&!confirm("Replace the current script in the main editor?"))return;
+ field.value=next.text;$("voice").value=voices[0].id;
+ field.dispatchEvent(new Event("input"));field.focus();
+ $("script-check").textContent="Script copied. Review the assigned voices before generating."+
+  (voices.length===1?" Both parts use your one available voice.":"")+
+  (next.hadCue?" The sample cue was removed; you can insert a song of your own.":"");
+});
 if((!isLocalCommunity&&!hosted)||location.hostname==="[::1]"){
  $("setup").hidden=true;
  status("Member Voice Studio is not available on the public site yet.");
