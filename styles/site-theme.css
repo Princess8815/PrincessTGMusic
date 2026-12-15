@@ -132,7 +132,7 @@ body.ptg-shell-ready :is(.muted,.subtle,.helper,.album-meta,
   .album-description,.settings-card p,.track__path,.profile-library-heading p){
   color:var(--ptg-muted);
 }
-body.ptg-shell-ready a:not(.ptg-nav-link):not(.ptg-brand):not(.ptg-mobile-title):not(.open-album){
+body.ptg-shell-ready a:not(.ptg-nav-link):not(.ptg-brand):not(.ptg-mobile-title):not(.open-album):not(.ptg-install-link){
   color:var(--ptg-highlight);
 }
 body.ptg-shell-ready a:not(.ptg-nav-link):not(.ptg-brand):not(.ptg-mobile-title):hover{

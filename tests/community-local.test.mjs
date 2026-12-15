@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {once} from "node:events";
+import {makeCommunityLocal} from "../scripts/community-local-server.mjs";
+
+test("loopback preview uses the real Workers with separate chat rooms, Friends, and test voice credits",async t=>{
+ const server=makeCommunityLocal();server.listen(0,"127.0.0.1");await once(server,"listening");
+ t.after(()=>server.close());
+ const base="http://127.0.0.1:"+server.address().port,Origin="http://127.0.0.1:5501";
+ const call=(path,body,token)=>fetch(base+path,{method:body?"POST":"GET",headers:{Origin,...(body?{"Content-Type":"application/json"}:{}),...(token?{Authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});
+ const login=async role=>(await (await call("/session",{role})).json()).token;
+ const a=await login("aqualily"),b=await login("flowey"),mod=await login("moderator");
+ assert.equal((await fetch(base+"/chat",{headers:{Origin:"https://princesstg-creations.com"}})).status,403);
+ assert.equal((await call("/chat")).status,401);
+ const first=await (await call("/chat",null,a)).json();
+ assert.equal(first.rules.accepted,false);
+ assert.equal((await call("/chat/rules",{accept:true,version:first.rules.version},a)).status,200);
+ assert.equal((await call("/chat",{id:crypto.randomUUID(),body:"This is site chat."},a)).status,201);
+ assert.deepEqual((await (await call("/rpg-chat",null,a)).json()).messages,[]);
+ const {messages}=await (await call("/chat",null,mod)).json();
+ assert.equal(messages[0].body,"This is site chat.");
+ for(const [token,label] of [[a,"Test Aqualily"],[b,"Test Flowey"]])assert.equal((await call("/friends",{action:"enable",label},token)).status,200);
+ const {profile}=await (await call("/friends",null,b)).json();
+ const request=await call("/friends",{action:"request",code:profile.code},a);
+ assert.ok(request.ok);
+ const {connections}=await (await call("/friends",null,b)).json();
+ assert.equal((await call("/friends",{action:"accept",id:connections[0].id},b)).status,200);
+ const {balance}=await (await call("/member/catalog",null,a)).json();assert.equal(balance,250);
+ const sample={voiceId:"demo-warm",script:"Local fixture"};
+ const {credits}=await (await call("/member/quote",sample,a)).json();
+ const audio=await call("/member/generate",{...sample,requestId:crypto.randomUUID(),confirmedCredits:credits},a);
+ assert.equal(audio.status,200);
+ assert.equal(Buffer.from(await audio.arrayBuffer()).subarray(0,4).toString(),"RIFF");
+ assert.equal((await (await call("/member/catalog",null,a)).json()).balance,250-credits);
+});

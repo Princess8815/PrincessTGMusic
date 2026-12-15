@@ -1,7 +1,8 @@
-import {auth} from "./firebase.js";
-import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
+import {isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
+const auth=isLocalCommunity?localCommunityAuth:(await import("./firebase.js")).auth;
+const onAuthStateChanged=isLocalCommunity?onLocalCommunityAuth:(await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")).onAuthStateChanged;
 const $=id=>document.getElementById(id);
-const endpoint="https://princesstg-friends-preview.transgirl1991.workers.dev/friends";
+const endpoint=isLocalCommunity?localCommunityAPI+"/friends":"https://princesstg-friends-preview.transgirl1991.workers.dev/friends";
 let user,code,busy=false;
 function msg(s){$("status").textContent=s;}
 async function call(expected,data){

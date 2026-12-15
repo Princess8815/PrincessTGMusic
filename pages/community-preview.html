@@ -1,9 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>PrincessTG Community Preview</title><link rel="stylesheet" href="../styles/member-voice-studio.css"></head>
 <body><main>
+  <script type="module" src="../script/community-local-landing.mjs"></script>
   <div class="kicker">PrincessTG Creations <span>Private preview</span></div>
   <h1>Community &amp; Studio Preview</h1>
-  <p>Sign in with your site account. The preview services require separate authorization and do not change the live site.</p>
+  <p id="community-access-note">Sign in with your site account. The preview services require separate authorization and do not change the live site.</p>
+  <section id="community-local-setup" hidden><h2>VS Code Live Server</h2>
+  <p>Leave Live Server running. In the VS Code terminal, from the project folder, run <code>node scripts/community-local-server.mjs</code>.</p>
+  <p>Use a test account below. No Firebase sign-in or actual Creative Credits are used. Chat, friends and the test wallet reset when the terminal is closed. Local Music stays in this browser.</p>
+  <form method="get"><label>Test account <select id="community-local-tester" name="tester"><option value="aqualily">Aqualily</option><option value="flowey">Flowey</option><option value="marina">Marina</option><option value="bubbles">Bubbles</option><option value="moderator">Moderator</option></select></label> <button type="submit">Switch test account</button></form></section>
   <section><h2>Community</h2><ul><li><a href="./friends-preview.html">Friends</a> · Share a friend code or manage requests.</li><li><a href="./global-chat-preview.html">Site-wide chat</a> · Open the chat bubble, then accept the current rules before posting.</li><li><a href="../rpg/">Axolotl RPG 2.1.2</a> · The chat bubble opens the RPG-only room, not the site chat.</li></ul></section>
-  <section><h2>Creative tools</h2><ul><li><a href="./profile.html#device-music">My Profile and Local Music</a> · Add, preview, download, or remove songs stored on this device.</li><li><a href="./member-voice-studio.html">Member Voice Studio</a> · Test credits, saved voice presets, and local WAV mixes.</li><li><a href="./video-studio.html">Video Studio</a> · Use the Local Music picker with your existing Video Studio access.</li></ul></section>
+  <section><h2>Creative tools</h2><ul><li><a id="community-music-link" href="./profile.html#device-music">My Profile and Local Music</a> · Add, preview, download, or remove songs stored on this device.</li><li><a href="./member-voice-studio.html">Member Voice Studio</a> · Test credits, saved voice presets, and local WAV mixes.</li><li><a id="community-video-link" href="./video-studio.html">Video Studio</a> · Use the Local Music picker with your existing Video Studio access.</li></ul></section>
 </main></body></html>

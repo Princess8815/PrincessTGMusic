@@ -47,3 +47,28 @@ reason, duration, and scope are verified on the affected account.
    original, then find it in the eligible tools. Run a fixture voice quote,
    generate a tone, mix the WAV and download it. Imported originals never
    leave the device. Public sharing, radio and real member keys remain off.
+
+## VS Code Live Server
+
+Switch to `feat/axolotl-2-1-2-social-preview` and update the branch. Keep using
+VS Code Live Server to serve the site. In the terminal at the repository root,
+start the local test API (Node 22.13+ or Node 24):
+
+```sh
+node scripts/community-local-server.mjs
+```
+
+On the local home page, open **Community & Studio Preview**, or use
+`pages/community-preview.html` on the same Live Server origin. The default test
+account is Aqualily. To test two accounts at the same time, use a separate
+browser tab and pick Flowey or Moderator there. Use the RPG link from that
+page for the separate in-world chat. Your original browser profile and site
+account aren't required for local test identities.
+
+The API binds only to loopback port 8787. It uses the real Friends, chat and
+member voice Worker handlers with synthetic accounts, a disposable in-memory
+database and fixture audio. It never calls Firebase, Stripe, or ElevenLabs.
+Restarting the API resets social activity and test credits. Imported Local
+Music and manual Video Studio projects remain in the Live Server browser
+origin; use the same hostname and port across the tools. Video Studio can
+edit/export local media but real AI generation stays disabled in this mode.

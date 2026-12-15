@@ -1,10 +1,12 @@
-import {auth} from "./firebase.js";
-import {onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
+import {isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
+const auth=isLocalCommunity?localCommunityAuth:(await import("./firebase.js")).auth;
+const {onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword}=isLocalCommunity
+ ?{onAuthStateChanged:onLocalCommunityAuth}:await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js");
 import {pcm,wav} from "./episode-studio.mjs";
 import {withPrincessTGMusicCredit} from "./member-music-credit.mjs";
 import {listDeviceMusic,getDeviceMusic,isDeviceMusicId} from "./device-local-music.mjs";
 const $=id=>document.getElementById(id);
-const API="https://princesstg-member-voice-preview.transgirl1991.workers.dev";
+const API=isLocalCommunity?localCommunityAPI:"https://princesstg-member-voice-preview.transgirl1991.workers.dev";
 const FIXTURE_TOKEN="demo-elevenlabs-test-account";
 let user=null, config=null, catalog=null, connected=null, quote=null, sequence=0, job=0,busy=false, audioBlob=null,audioURL=null,mixURL=null,tracks=[];
 const status=(txt)=>{$("status").textContent=txt;};

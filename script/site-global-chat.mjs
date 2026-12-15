@@ -1,6 +1,7 @@
+import {isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
 const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
-const API="https://princesstg-site-chat-preview.transgirl1991.workers.dev";
-const rpgRoom=/^\/rpg(?:\/|$)/.test(location.pathname);
+const API=isLocalCommunity?localCommunityAPI:"https://princesstg-site-chat-preview.transgirl1991.workers.dev";
+const rpgRoom=location.pathname.startsWith(new URL("../rpg/",import.meta.url).pathname);
 const roomTitle=rpgRoom?"Axolotl RPG Chat":"Global Chat";
 const reasons=[["harassment","Harassment"],["hate","Hate or threats"],["sexual","Sexual content"],["personal-info","Personal information"],["spam","Spam"],["other","Other"]];
 const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
@@ -247,6 +248,11 @@ function mount(auth,onAuthStateChanged){
  });
  widget.hidden=true;
 }
-if(location.protocol==="https:"&&location.hostname===PREVIEW_HOST){
+if(isLocalCommunity){
+ const note=document.getElementById("community-chat-note");
+ if(note)note.textContent="Open the chat bubble at the bottom of the page. This uses your local test account, not your live one.";
+ mount(localCommunityAuth,onLocalCommunityAuth);
+}
+else if(location.protocol==="https:"&&location.hostname===PREVIEW_HOST){
  Promise.all([import("./firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")]).then(([{auth},{onAuthStateChanged}])=>mount(auth,onAuthStateChanged)).catch(()=>{});
 }

@@ -1,11 +1,11 @@
-import {auth} from "./firebase.js";
-import {watchSelfMembership} from "./staff-membership.js";
-import {currentTier,upgradeDialog} from "./membership-ui.js";
+import {isLocalCommunity,localCommunityAuth,localCommunityUser} from "./community-local-auth.mjs";
+const localVideo=isLocalCommunity&&new URLSearchParams(location.search).get("communityLocal")==="1";
+const auth=localVideo?localCommunityAuth:(await import("./firebase.js")).auth;
+const {watchSelfMembership}=localVideo?{}:await import("./staff-membership.js");
+const {currentTier,upgradeDialog}=localVideo?{currentTier:m=>m.tier,upgradeDialog:()=>location.assign("./community-preview.html")}:await import("./membership-ui.js");
 import {meetsTier} from "./membership-tiers.mjs";
 import {canEditVideo,exportSettings,publicImagePlan,videoProjectKey} from "./video-studio-public.mjs";
 let tier="bubbles",privateCatalog=false,scope=null,epoch=0;
-import {loadAllSongs} from "./song-data.js";
-import {getAudioIndex,audioLink} from "./audio-catalog.js";
 import {listDeviceMusic,getDeviceMusic} from "./device-local-music.mjs";
 import {splitClip,distribute,replaceInterval,active,end} from "./video-timeline.mjs";
 const $=id=>document.getElementById(id),uid=()=>crypto.randomUUID(),tracks=["Video","Text","Music","SFX"],ctx=$("preview").getContext("2d");
@@ -78,6 +78,7 @@ $("loadSong").onclick=guard(async()=>{
  if(!privateCatalog)throw Error("Administrator access required");
  const s=currentSession(),user=auth.currentUser,current=songs[+$("songs").value];
  if(!current)throw Error("Choose a song");
+ const {getAudioIndex,audioLink}=await import("./audio-catalog.js");assertCurrent(s);
  const file=current.file?.split("/").pop(),paths=await getAudioIndex(),key=paths.find(p=>p.split("/").pop()===file);
  assertCurrent(s);if(!privateCatalog||!key)throw Error("Song audio not found");
  let r;try{r=await fetch(audioLink(key));if(!r.ok)throw Error("Audio unavailable");}
@@ -202,14 +203,18 @@ async function applyMembership(m){
  $("studio-upgrade").hidden=allowed||!!(m.uid&&!m.ready);
  $("private-catalog").hidden=$("private-artwork").hidden=!privateCatalog;
  if(!meetsTier(tier,"aqualily")){$("quality").value="Low";$("creative-image-quality").value="low";}
- if(cold||!allowed)status(allowed?"Ready":m.error?"Membership unavailable. Reload to retry.":m.ready?"Requires Flowey membership":m.uid?"Checking membership…":"Sign in to use Video Studio");
+ if(cold||!allowed)status(allowed?(localVideo?"Local test mode. Editing and export won’t use credits.":"Ready"):m.error?"Membership unavailable. Reload to retry.":m.ready?"Requires Flowey membership":m.uid?"Checking membership…":"Sign in to use Video Studio");
  if(!allowed)return;
  const s=currentSession();try{
   if(cold){const value=await read("brand",s)||{};assertCurrent(s);brand=value;showBrand();await refreshDeviceSongs(s).catch(()=>{});assertCurrent(s);}
-  if(privateCatalog&&!songs.length){const list=await loadAllSongs("../audioPlayer/audio/song-details.json");assertCurrent(s);if(privateCatalog){songs=list;listSongs();}}
+  if(privateCatalog&&!songs.length){const {loadAllSongs}=await import("./song-data.js");assertCurrent(s);const list=await loadAllSongs("../audioPlayer/audio/song-details.json");assertCurrent(s);if(privateCatalog){songs=list;listSongs();}}
  }catch(e){if(isCurrent(s))status(e.message)}
 }
-watchSelfMembership(applyMembership);
+if(localVideo){
+ for(const id of ["creative-image-open","creative-image-panel"]){const el=$(id);el.hidden=true;el.style.display="none";}
+ for(const id of ["creative-image-open","creative-image-generate","creative-image-batch"])$(id).disabled=true;
+ queueMicrotask(()=>void applyMembership({uid:localCommunityUser.uid,ready:true,active:true,staff:false,tier:localCommunityUser.tier}));
+}else watchSelfMembership(applyMembership);
 $("studio-upgrade").onclick=()=>upgradeDialog("flowey",{feature:"Video Studio"});
 function showDeviceSongs(rows){
  const select=$("device-song"),old=select.value;
@@ -256,6 +261,7 @@ $("creative-image-open").onclick=guard(()=>{$("creative-image-panel").open=true;
 $("creative-image-stop").onclick=guard(()=>{if(batchJob){batchJob.stop=true;status("Stopping after this image…");}});
 const creativeEndpoint="https://princesstg-ai.transgirl1991.workers.dev/creative/";
 async function generatePublicImages(kind){
+ if(localVideo){status("AI generation is disabled in the local preview. Upload or import images instead.");return;}
  if(batchJob)return;
  const s=currentSession(),user=auth.currentUser,quality=$("creative-image-quality").value;
  const required=quality==="low"?"flowey":"aqualily";

@@ -1,5 +1,7 @@
-import {auth} from "./firebase.js";
-import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
+import {isLocalCommunity,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
+const localPage=isLocalCommunity&&document.body.hasAttribute("data-local-community-music");
+const auth=localPage?localCommunityAuth:(await import("./firebase.js")).auth;
+const onAuthStateChanged=localPage?onLocalCommunityAuth:(await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")).onAuthStateChanged;
 import {listDeviceMusic,getDeviceMusic,addDeviceMusic,removeDeviceMusic} from "./device-local-music.mjs";
 
 const form=document.getElementById("device-music-form");

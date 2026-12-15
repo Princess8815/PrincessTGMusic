@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Local Music preview</title><link rel="stylesheet" href="../styles/member-voice-studio.css"></head><body data-local-community-music><main><a href="community-preview.html">Community &amp; Studio Preview</a><section class="profile-card profile-panel" id="profile-panel-device-music" >
+        <h2>Local Music</h2>
+        <p class="muted">Add your own tracks to use in compatible creative tools. Files stay in this browser for this account. They are not uploaded, shared, or added to synced playlists.</p>
+        <form id="device-music-form" hidden>
+          <label for="device-music-file">Choose audio files</label>
+          <input type="file" id="device-music-file" accept=".mp3,.wav,.m4a,.aac,.ogg,.opus,.flac" multiple required aria-describedby="device-music-help">
+          <button type="submit" id="device-music-add" disabled>Add to this device</button>
+          <p class="muted" id="device-music-help">Up to 100 MB per track. Keep your original files: clearing browser data removes these copies.</p>
+        </form>
+        <p id="device-music-status" role="status">Loading device music…</p>
+        <audio controls id="device-music-preview" preload="none" hidden aria-label="Local track preview"></audio>
+        <ul id="device-music-list"></ul>
+      </section></main><script type="module">import {isLocalCommunity} from "../script/community-local-auth.mjs";if(isLocalCommunity)import("../script/profile-device-music.js");else document.getElementById("device-music-status").textContent="Open My Profile → Local Music to use this on a hosted site.";</script></body></html>
