@@ -1,5 +1,5 @@
 # Willowfin opening cinematic
-The first movie is a pre-rendered 3D scene built with the game’s axolotl rigs. The movement lesson is a separate asset and takes place after character creation.
+The first movie is a pre-rendered 3D scene built with the game’s axolotl rigs. A silent controls screen follows character creation; there is no second movie.
 
 - Film source: `scripts/willowfin-opening-film.mjs`; individual shots can be viewed in `scripts/willowfin-opening-film.html?t=155.7` when the repo is served locally.
 - `rpg/script/willowfin-opening-cues.mjs` contains the approved dialogue timings, in seconds, relative to the final audio mix. Camera cuts also use that timing data.

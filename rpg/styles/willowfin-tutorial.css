@@ -20,10 +20,19 @@
  .rpg-tabbed-menu .rpg-menu-tabs{grid-template-columns:repeat(5,minmax(0,1fr));position:static}
  .rpg-tabbed-menu .rpg-menu-tabs .rpg-menu-bumper{display:none}
 }
-.willow-xbox{display:inline-block;padding:.1em .5em;min-width:1.45em;text-align:center;border:1px solid #8bcd91;border-radius:999px;background:#204e36;color:#e4ffe2;font:700 .91em system-ui}
 
 .willow-film-actions{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
-.willow-narration-copy{display:block;font-size:.93em;margin-top:.3rem;color:#e3efd9}
 .willow-tutorial button[aria-pressed=true]{border-color:#ffdf9e;background:#3a4232}
 
 .willow-tutorial .willow-story-caption{max-width:none;min-height:3.25em;overflow-wrap:anywhere;font-size:clamp(.95rem,2.15vw,1.12rem)}
+
+.willow-control-intro{margin:.2rem 0 .8rem;line-height:1.5}
+.willow-control-options{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.6rem}
+.willow-control-options button{margin:0;padding:.4rem .62rem;font-size:clamp(.82rem,2.4vw,.95rem)}
+.willow-control-rows{display:grid;gap:.35rem;margin:.5rem 0 .8rem}
+.willow-control-rows>div{display:grid;grid-template-columns:minmax(5.5rem,.7fr) minmax(0,1.3fr);align-items:center;gap:.5rem;background:#213a3b;border-radius:7px;padding:.46rem .65rem}
+.willow-control-rows dt{font-weight:650}
+.willow-control-rows dd{margin:0;display:flex;align-items:center;gap:.4rem .55rem;flex-wrap:wrap}
+.willow-control-rows kbd{font:650 .91rem system-ui;border:1px solid #9abfae;border-radius:5px;padding:.13rem .34rem;color:#fff3c9}
+.willow-control-rows span{font-size:.86rem;color:#e3efd9}
+.willow-tutorial [data-willow-continue]{background:#ffdf9e;border-color:#ffdf9e;color:#172d2d;font-weight:750}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {lessonAfter,openingCaptionAt,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
+import {lessonAfter,movementHelpRows,openingCaptionAt,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
 
 test("Willowfin opening captions use the aligned cast and door knock before Corvin",()=>{
  assert.match(openingCaptionAt(0),/Rain/);
@@ -111,17 +111,26 @@ test("startup delegates to the opening, and the verified test replay keeps creat
  assert.match(character,/if\(this.reviewOnly\)\{if\(g.tutorial\?\.finishReplayReview\(\)\)/);
 });
 
-test("both Willowfin films contain baked narration without a runtime provider dependency",()=>{
+test("the static movement guide shows Xbox RT for objects and doors, with device-specific labels",()=>{
+ const rt=movementHelpRows("xbox").at(-1);
+ assert.deepEqual(rt,{name:"Interact",input:"RT",note:"Use objects and open doors."});
+ assert.equal(movementHelpRows("playstation").at(-1).input,"R2");
+ assert.equal(movementHelpRows("touch").at(-1).input,"Interact button");
+ assert.equal(movementHelpRows("keyboard",{up:"z",left:"q",down:"s",right:"d",jump:" ",interact:"f"}).at(-1).input,"F");
+});
+
+test("only the story opening is a narrated film",()=>{
  const js=readFileSync(new URL("../rpg/script/willowfin-tutorial.js",import.meta.url),"utf8");
  const audio=readFileSync(new URL("../rpg/script/audio.js",import.meta.url),"utf8");
- for(const name of ["arrival","movement"]){
-  const media=readFileSync(new URL("../rpg/assets/tutorial/willowfin-"+name+".mp4",import.meta.url));
-  assert.ok(media.includes(Buffer.from("soun")),"missing audio stream: "+name);
- }
+ const media=readFileSync(new URL("../rpg/assets/tutorial/willowfin-arrival.mp4",import.meta.url));
+ assert.ok(media.includes(Buffer.from("soun")),"the story intro must keep its approved audio");
+ assert.match(js,/if\(step==="intro"\)\{this.video\(\);return true;\}/);
+ assert.match(js,/if\(step==="controls"\)\{this.controlsScreen\(\);return true;\}/);
+ const guide=js.slice(js.indexOf(" controlsScreen(){"),js.indexOf(" show(lines,"));
+ assert.match(guide,/How to move/);
+ assert.doesNotMatch(guide,/createElement\(["'](?:video|audio)|\.play\(|setNarrationActive/);
+ assert.doesNotMatch(js,/willowfin-movement|elevenlabs|xi-api-key/i);
  assert.match(js,/Play with narration/);
  assert.match(js,/Mute narration/);
- assert.match(js,/setNarrationActive\?\.\(playing&&!img.muted\)/);
- assert.match(js,/img.pause\(\);g.audio\?\.setNarrationActive\?\.\(false\)/);
  assert.match(audio,/this.musicVolume\*\(narration \? \.17 : 1\)/);
- assert.doesNotMatch(js,/elevenlabs|xi-api-key/i);
 });

@@ -1,4 +1,4 @@
-import {keyLabel} from "./controls.js";
+import {DEFAULT_KEYS,keyLabel} from "./controls.js";
 import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
 import {walkScriptedNpc} from "./npcs.js";
@@ -63,15 +63,16 @@ export function openingCaptionAt(time){
  if(line)return OPENING_SPEAKERS[line.c]+": "+line.text;
  return OPENING_SOUNDS.find(c=>c.start<=time&&time<c.end)?.text??"";
 }
-const CINEMA={
- intro:{file:"willowfin-arrival.mp4",captions:OPENING_FALLBACK.map(text=>[0,text])},
- controls:{file:"willowfin-movement.mp4",captions:[
-  [0,"Move","Start by taking a few steps around the farm."],
-  [4,"Look around","Look around. See what’s beside you and behind you."],
-  [8,"Switch camera","Switch the camera to see the farm from a different angle."],
-  [12,"Jump","Now try a jump. Then head outside to meet Marina."]
- ]}
-};
+const OPENING_VIDEO="willowfin-arrival.mp4";
+const CONTROL_DEVICES={keyboard:"Keyboard",xbox:"Xbox",playstation:"PlayStation",touch:"Touch"};
+const CONTROL_ACTIONS=["Move","Look around","Switch camera","Jump","Interact"];
+export function movementHelpRows(device,keys=DEFAULT_KEYS){
+ const bindings=device==="xbox"?["Left stick","Right stick","Press right stick","A","RT"]:
+  device==="playstation"?["Left stick","Right stick","R3","Cross","R2"]:
+  device==="touch"?["Move stick","Look stick","Camera button","Jump button","Interact button"]:
+  [["up","left","down","right"].map(a=>keyLabel(keys[a])).join(" / "),"Mouse (Enter to capture)",Object.values(keys).includes("v")?"Camera button":"V",keyLabel(keys.jump),keyLabel(keys.interact)];
+ return CONTROL_ACTIONS.map((name,i)=>({name,input:bindings[i],note:name==="Interact"?"Use objects and open doors.":""}));
+}
 const BANTER=[
  ["Aqualily","You gave our new neighbor seeds before you showed them the woods?"],
  ["Marina","The woods can wait. The seeds had an appointment with the dirt."],
@@ -138,7 +139,8 @@ export class WillowfinTutorial{
   if(!g.active||!s||!g.player||!g.loading.hidden||g.developer?.active||g.saves?.blocked||document.querySelector("dialog[open]"))return false;
   const step=openingStep(s,Boolean(g.player.character.name));
   if(step==="character")return g.wardrobe.open(true,{reviewFilled:s.reviewCreator,reviewOnly:this.replaying});
-  if(step==="intro"||step==="controls"){this.video(step);return true;}
+  if(step==="intro"){this.video();return true;}
+  if(step==="controls"){this.controlsScreen();return true;}
   return false;
  }
  creatorSaved(){
@@ -178,15 +180,14 @@ export class WillowfinTutorial{
   if(after==="aqualily"){this.pending="banter";return;}
   if(lessonLines[after])this.pending=after;
  }
- video(which){
-  const g=this.game,clip=CINEMA[which],d=this.dialog;this.demo=which;g.clearKeys();g.desktopMouse.release();
-  const title=document.createElement("h2");title.id="willow-tutorial-title";title.textContent=which==="intro"?"A Place in Willowfin":"A walk around the farm";
+ video(){
+  const g=this.game,d=this.dialog;this.demo="intro";g.clearKeys();g.desktopMouse.release();
+  const title=document.createElement("h2");title.id="willow-tutorial-title";title.textContent="A Place in Willowfin";
   const img=document.createElement("video");img.playsInline=true;img.preload="auto";
-  img.src=new URL("../assets/tutorial/"+clip.file+(which==="intro"?"?v=willowfin-family-1":"?v=princess-narration-1"),import.meta.url).href;
+  img.src=new URL("../assets/tutorial/"+OPENING_VIDEO+"?v=willowfin-family-1",import.meta.url).href;
   img.muted=this.narrationMuted===true;img.volume=.85;
-  const subtitle=document.createElement("p");subtitle.className="willow-subtitle";
-  if(which==="intro")subtitle.classList.add("willow-story-caption");subtitle.setAttribute("aria-live","polite");
-  const skip=document.createElement("button");skip.type="button";skip.textContent=which==="intro"?"Skip intro":"Skip controls";
+  const subtitle=document.createElement("p");subtitle.className="willow-subtitle willow-story-caption";subtitle.setAttribute("aria-live","polite");
+  const skip=document.createElement("button");skip.type="button";skip.textContent="Skip intro";
   const toggle=document.createElement("button"),mute=document.createElement("button"),actions=document.createElement("div");
   toggle.type=mute.type="button";mute.textContent="Mute narration";actions.className="willow-film-actions";
   const playback=()=>{
@@ -201,44 +202,51 @@ export class WillowfinTutorial{
   toggle.onclick=()=>{if(!img.paused)img.pause();else play();};
   mute.onclick=()=>{this.narrationMuted=img.muted=!img.muted;playback();};
   actions.append(toggle,mute,skip);
-  let currentCaption=-1;
-  const paint=i=>{
-   if(i===currentCaption)return;currentCaption=i;
-   const label=clip.captions[i][1];
-   if(which==="intro"){subtitle.textContent=label;return;}
-   const [xbox,other]=this.controlLine(i);
-   const button=document.createElement("kbd");button.className="willow-xbox";button.textContent=xbox;
-   const action=document.createElement("strong");action.textContent=label;
-   const narration=document.createElement("span");narration.className="willow-narration-copy";narration.textContent=clip.captions[i][2];
-   subtitle.replaceChildren(action," · Xbox ",button," · "+other,narration);
-  };
-  const update=()=>{
-   if(which==="intro"){
-    const caption=openingCaptionAt(img.currentTime);
-    if(subtitle.textContent!==caption)subtitle.textContent=caption;
-   }else paint(Math.max(0,clip.captions.findLastIndex(c=>c[0]<=img.currentTime)));
-  };
+  const update=()=>{const caption=openingCaptionAt(img.currentTime);if(subtitle.textContent!==caption)subtitle.textContent=caption;};
   const finish=()=>{
-   if(this.demo!==which)return;img.pause();g.audio?.setNarrationActive?.(false);
-   const replay=this.replayState;
-   this.demo=null;this.advance=null;
-   if(which==="intro"){
-    (replay??g.featureState[TUTORIAL_ID]).openingSeen=true;
-    if(!replay)this.needsSave=true;
-    d.close();this.openStartup();return;
-   }
-   d.close();
-   if(replay){this.replayState=null;g.notify("Opening replay finished. Your tutorial progress is unchanged.");return;}
+   if(this.demo!=="intro")return;img.pause();g.audio?.setNarrationActive?.(false);
+   (this.replayState??g.featureState[TUTORIAL_ID]).openingSeen=true;
+   if(!this.replayState)this.needsSave=true;
+   this.demo=null;this.advance=null;d.close();this.openStartup();
+  };
+  img.onended=finish;img.ontimeupdate=img.onseeking=img.onloadedmetadata=update;
+  img.onerror=()=>{
+   img.hidden=true;toggle.hidden=mute.hidden=true;g.audio?.setNarrationActive?.(false);
+   let i=0;subtitle.textContent=OPENING_FALLBACK[i];
+   const next=document.createElement("button");next.type="button";next.textContent="Continue";
+   next.onclick=()=>{if(++i>=OPENING_FALLBACK.length)finish();else subtitle.textContent=OPENING_FALLBACK[i];};skip.before(next);
+  };
+  this.advance=finish;skip.onclick=finish;d.replaceChildren(title,img,subtitle,actions);update();if(!d.open)d.showModal();
+  playback();toggle.focus();if(!matchMedia("(prefers-reduced-motion: reduce)").matches)play();
+ }
+ controlsScreen(){
+  const g=this.game,d=this.dialog;this.demo="controls";g.clearKeys();g.desktopMouse.release();
+  const title=document.createElement("h2");title.id="willow-tutorial-title";title.textContent="How to move";
+  const copy=document.createElement("p");copy.className="willow-control-intro";copy.textContent="When you're ready, open the farmhouse door and meet Marina outside.";
+  const options=document.createElement("div");options.className="willow-control-options";options.setAttribute("role","group");options.setAttribute("aria-label","Input device");
+  const rows=document.createElement("dl");rows.className="willow-control-rows";
+  const next=document.createElement("button");next.type="button";next.textContent="Continue";next.dataset.willowContinue="";
+  const buttons={};
+  const paint=device=>{
+   for(const [id,button] of Object.entries(buttons))button.setAttribute("aria-pressed",String(id===device));
+   rows.replaceChildren(...movementHelpRows(device,g.controls?.keys).map(({name,input,note})=>{
+    const row=document.createElement("div"),action=document.createElement("dt"),binding=document.createElement("dd"),key=document.createElement("kbd");
+    action.textContent=name;key.textContent=input;binding.append(key);
+    if(note){const label=document.createElement("span");label.textContent=note;binding.append(label);}
+    row.append(action,binding);return row;
+   }));
+  };
+  for(const [id,label] of Object.entries(CONTROL_DEVICES)){
+   const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>paint(id);buttons[id]=b;options.append(b);
+  }
+  const kind=g.mobile?.inputKind;
+  paint(["xbox","playstation","touch"].includes(kind)?kind:g.mobile?.touch?"touch":"keyboard");
+  const finish=()=>{
+   if(this.demo!=="controls")return;this.demo=null;this.advance=null;d.close();
+   if(this.replayState){this.replayState=null;g.notify("Opening replay finished. Your tutorial progress is unchanged.");return;}
    this.setStage("marina");this.pending="greeting";
   };
-  img.onended=finish;img.ontimeupdate=img.onseeking=img.onloadedmetadata=update;img.onerror=()=>{img.hidden=true;toggle.hidden=mute.hidden=true;g.audio?.setNarrationActive?.(false);let i=0;const step=()=>{if(++i>=clip.captions.length){finish();return;}paint(i);};const next=document.createElement("button");next.type="button";next.textContent="Continue";next.onclick=step;skip.before(next);paint(0);};
-  this.advance=finish;skip.onclick=finish;d.replaceChildren(title,img,subtitle,actions);update();if(!d.open)d.showModal();
-  playback();toggle.focus();
-  if(!matchMedia("(prefers-reduced-motion: reduce)").matches)play();
- }
- controlLine(i){
-  const g=this.game,k=g.controls.keys,keyboard=[["up","left","down","right"].map(a=>keyLabel(k[a])).join(" / "),"Mouse (Enter to capture)","V",keyLabel(k.jump)][i];
-  return [["Left stick","Right stick","Press right stick","A"][i],g.mobile.touch?"Touch: "+["Move stick","Look stick","Camera icon","Jump"][i]:"PC: "+keyboard];
+  this.advance=finish;next.onclick=finish;d.replaceChildren(title,copy,options,rows,next);if(!d.open)d.showModal();next.focus();
  }
  show(lines,done=()=>{}){
   const g=this.game,d=this.dialog;if(document.querySelector("dialog[open]"))return false;
@@ -264,7 +272,7 @@ export class WillowfinTutorial{
   const room=g.inventory.capacityFor("wild_seed")>=4;
   this.show(room?[
    ["Marina","You made it! I’m Marina. The farmhouse has been empty so long I started leaving it flowers."],
-   ["You","I thought the ferryman sent me to the wrong place."],
+   ["You","I still can't believe the house is mine."],
    ["Marina","Nope. These are yours, too. Four seeds. Try your hoe on that grass, then we’ll get them in the ground."]
   ]:[["Marina","I brought you seeds, but your hands are full. Make some room and come find me."]],()=>{
    if(!room||this.stage!=="marina"||!g.inventory.add("wild_seed",4))return;
