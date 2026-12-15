@@ -1,3 +1,4 @@
+import "./site-global-chat.mjs";
 import {installControllerLauncher} from "./controller-launcher.js";
 // Public navigation renders independently of Firebase; account links attach later.
 import {publicError,errorCode} from "./site-errors.js";
