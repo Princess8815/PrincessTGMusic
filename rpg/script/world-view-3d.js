@@ -1,3 +1,4 @@
+import {mountTerminalPanel} from "./terminal-sign-panels.js";
 import {stationRoomAt,centralLocal} from "./terminal-public-layout.js";
 import {drawStationServices} from "./terminal-one-services.js";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
@@ -334,18 +335,17 @@ export class ThreeWorld{
  // World plaques and signboards are hidden. Game screens and score displays have separate meshes.
  shopSign(){}
  terminalSign(text,x,y,z,w,h,_post,frame=null,back=false){
-  const T=this.T,key="terminal-sign:"+text,position=frame?frame.toWorld(x,z):[x,z];
+  const T=this.T,key="terminal-sign:"+text;
   let material=this.signMaterials.get(key);
   if(!material){
    const cv=document.createElement("canvas");cv.width=768;cv.height=128;
    const cx=cv.getContext("2d");cx.fillStyle="#173240";cx.fillRect(0,0,768,128);
    cx.strokeStyle="#caa66b";cx.lineWidth=7;cx.strokeRect(5,5,758,118);
    cx.fillStyle="#fff4d8";cx.font="bold 70px system-ui";cx.textAlign="center";cx.textBaseline="middle";cx.fillText(text,384,66,700);
-   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map,toneMapped:false,side:T.DoubleSide});
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map,toneMapped:false,side:T.FrontSide});
    this.signMaterials.set(key,material);
   }
-  const mesh=new T.Mesh(this.signGeometry,material);mesh.scale.set(w,h,1);mesh.position.set(position[0],y,position[1]);mesh.rotation.y=-(frame?.r??0)*Math.PI/2+(back?Math.PI:0);
-  this.signRoot.add(mesh);
+  mountTerminalPanel(T,this.signRoot,this.signGeometry,material,frame,x,y,z,w,h,back);
  }
  terminalScreen(id,readRows,x,y,z,w,h,frame=null,back=false){
   const T=this.T,key="terminal-departures:"+id;
@@ -353,12 +353,11 @@ export class ThreeWorld{
   if(!m){
    const cv=document.createElement("canvas");cv.width=896;cv.height=284;
    const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
-   m=new T.MeshBasicMaterial({map,toneMapped:false,side:T.DoubleSide});
+   m=new T.MeshBasicMaterial({map,toneMapped:false,side:T.FrontSide});
    this.signMaterials.set(key,m);
    m.userData.departures=readRows;
   }
-  const [a,b]=frame?frame.toWorld(x,z):[x,z],mesh=new T.Mesh(this.signGeometry,m);
-  mesh.position.set(a,y,b);mesh.scale.set(w,h,1);mesh.rotation.y=-(frame?.r??0)*Math.PI/2+(back?Math.PI:0);this.signRoot.add(mesh);
+  mountTerminalPanel(T,this.signRoot,this.signGeometry,m,frame,x,y,z,w,h,back);
  }
  updateTerminalScreens(minutes){
   const now=Math.floor(minutes??0);

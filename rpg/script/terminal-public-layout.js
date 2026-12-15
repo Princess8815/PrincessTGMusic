@@ -11,7 +11,7 @@ export const STATION_ROOMS=Object.freeze([
  {id:"restrooms",u0:14.50,u1:20,v0:-6,v1:1.2,height:3.7},
  {id:"market",u0:14.50,u1:20,v0:1.2,v1:18,height:4.15}
 ].map(Object.freeze));
-export const STATION_APRON=Object.freeze({u0:9.15,u1:13.1,v0:-7.45,v1:-6});
+export const STATION_APRON=Object.freeze({u0:8.75,u1:13.65,v0:-7.85,v1:-6});
 export const STATION_DESTINATIONS=Object.freeze({
  entrance:[11.12,-7],lobby:[11.12,-1.8],ticket:[5.36,4.55],market:[16.7,9.5],
  waiting:[6.6,13.6],facilities:[16.15,-2.6],platformCorridor:[6.7,-4.1],platformDoor:[2.82,-6.53]
@@ -27,7 +27,7 @@ function cut(axis,at,start,end,doors,style="brick"){
 export const STATION_WALLS=Object.freeze([
  ...cut("u",2.82,-7.75,18,[[-7.49,-5.57,"PLATFORMS"]],"window"),
  wall("v",-7.75,2.82,8.5,"brick"),wall("u",8.5,-7.75,-6,"brick"),
- ...cut("v",-6,8.5,20,[[9.63,12.67,"WILLOWFIN CENTRAL"]],"window"),
+ ...cut("v",-6,8.5,20,[[9.12,13.12,"WILLOWFIN CENTRAL"]],"window"),
  wall("v",18,2.82,8.5,"window"),wall("v",18,8.5,14.5,"window"),wall("v",18,14.5,20,"window"),
  wall("u",20,-6,1.2,"brick"),wall("u",20,1.2,18,"window"),
  ...cut("u",8.5,-6,18,[[-5.2,-2.65,"PLATFORMS 1–4"],[2.45,6.05,"TICKETS"],[11.5,15.2,"WAITING ROOM"]],"pier"),
@@ -39,7 +39,7 @@ export const STATION_WALLS=Object.freeze([
  wall("v",10.2,17.85,20,"pier")
 ]);
 export const STATION_FIXTURES=Object.freeze([
- [12.90,-3.75,.62,1.21], [4.08,4.55,.84,2.55],
+ [13.58,.96,.80,2.32], [4.08,4.55,.84,2.55],
  [18.75,5.0,1.04,2.4], [18.75,14.6,1.04,2.5],
  [4.50,10.2,.88,2.10],[4.50,15.6,.88,2.10],[7.48,16.55,.88,2.12],
  [19.30,-4.5,.76,.88],[19.30,-.73,.76,.88]
