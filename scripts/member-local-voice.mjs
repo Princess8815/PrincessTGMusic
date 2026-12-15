@@ -46,14 +46,15 @@ export function makeLocalMemberVoice({
  previewTier=process.env.MEMBER_ELEVENLABS_PREVIEW_TIER,
  pairCode=String(randomInt(10000000,100000000)),
  verifyAccount, memberTier=readMemberTier, fetchProvider=fetch,
- announce=()=>{}, now=Date.now, musicAssets:approvedMusicAssets, ownerPreviewMusicAssets, fetchDownload
+ announce=()=>{}, now=Date.now, musicAssets:approvedMusicAssets, ownerPreviewMusicAssets, fetchDownload,
+ hostedUid=null,priorRequestIds=[],recordRequest=async()=>{}
 }={}){
- const valid=enabled&&ORIGIN.test(origin||"")&&/^[a-zA-Z0-9_-]{20,200}$/.test(key||"")&&!/^(sk-|sk_(?:test|live)_)/.test(key||"")&&/^\d{8}$/.test(pairCode);
- if(valid)announce(pairCode);
+ const valid=enabled&&(hostedUid?origin==="https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev":ORIGIN.test(origin||""))&&/^[a-zA-Z0-9_-]{20,200}$/.test(key||"")&&!/^(sk-|sk_(?:test|live)_)/.test(key||"")&&/^\d{8}$/.test(pairCode);
+ if(valid&&!hostedUid)announce(pairCode);
  const pairExpires=now()+15*60000;
  let readingUsage=false;
- let ownerUid=null,badCodes=0,connected=false,closed=false,voiceIds=new Set(),catalog=[],catalogAt=0,busy=false,attempts=0;
- const used=new Set();
+ let ownerUid=hostedUid,badCodes=0,connected=!!hostedUid,closed=false,voiceIds=new Set(),catalog=[],catalogAt=0,busy=false,attempts=priorRequestIds.length;
+ const used=new Set(priorRequestIds);
  const call=(path,options={})=>fetchProvider("https://api.elevenlabs.io"+path,{
   ...options,redirect:"error",signal:AbortSignal.timeout(20000),headers:{"xi-api-key":key,...options.headers}
  });
@@ -165,6 +166,7 @@ export function makeLocalMemberVoice({
   if(attempts>=MAX_ATTEMPTS)return problem("This preview session used all ten generation attempts.",429);
   attempts++;used.add(input.requestId);busy=true;
   try{
+   await recordRequest(input.requestId);
    const voice_settings={};
    if(input.pace!==undefined)voice_settings.speed=input.pace;
    if(input.stability!==undefined)voice_settings.stability=input.stability;

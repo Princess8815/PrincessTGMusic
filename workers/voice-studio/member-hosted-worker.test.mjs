@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {makeHostedMemberWorker,MemberVoiceSession} from "./member-hosted-worker.mjs";
+const origin="https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev",root="https://private.example/member-local-voice/";
+const key=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+const env={MEMBER_VOICE_HOSTED_PREVIEW:"yes",MEMBER_VOICE_SESSION_WRAP_KEY:key};
+const request=(path,body,headers={})=>new Request(root+path,{method:body?"POST":"GET",headers:{Origin:origin,Authorization:"Bearer local.test.fixture","Content-Type":"application/json",...headers},body});
+function state(){
+ const map=new Map();
+ return {map,storage:{get:async k=>map.get(k),put:async(k,v)=>map.set(k,v),deleteAll:async()=>map.clear(),setAlarm:async()=>{},deleteAlarm:async()=>{}}};
+}
+test("requires exact origin, enabled env, authentication and a test account",async()=>{
+ const tested=[];
+ const worker=makeHostedMemberWorker({identify:async()=>({uid:"test-A",email:"test@example.invalid"}),tierFor:async()=>"bubbles"});
+ const digest=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("test@example.invalid")))].map(b=>b.toString(16).padStart(2,"0")).join("");
+ const e={...env,MEMBER_VOICE_TEST_EMAIL_SHA256:digest,MEMBER_VOICE_SESSIONS:{idFromName(id){tested.push(id);return id;},get(){return new MemberVoiceSession(state(),env);}}};
+ assert.equal((await worker.fetch(request("status",undefined,{Origin:"https://princesstg-creations.com"}),e)).status,403);
+ assert.equal((await worker.fetch(request("status",undefined,{Authorization:""}),e)).status,401);
+ assert.equal((await worker.fetch(request("status"),{...e,MEMBER_VOICE_HOSTED_PREVIEW:"no"})).status,503);
+ assert.equal((await worker.fetch(request("status"),{...e,MEMBER_VOICE_TEST_EMAIL_SHA256:""})).status,403);
+ assert.equal(tested.length,0);
+ assert.deepEqual(await (await worker.fetch(request("status"),e)).json(),{tier:"bubbles",connected:false,maxCharacters:1000});
+ assert.deepEqual(tested,["test-A"]);
+});
+test("key is encrypted, restored on a new instance, scoped by UID and removed on disconnect",async()=>{
+ const st=state(),fixture="fake_member_test_key_123456789000";
+ const call=(s,path,body,uid="test-A")=>s.fetch(request(path,body,{"X-Internal-Member-Uid":uid,"X-Internal-Member-Tier":"bubbles"}));
+ assert.equal((await call(new MemberVoiceSession(st,env),"connect",JSON.stringify({key:fixture}))).status,200);
+ const saved=st.map.get("connection");
+ assert.ok(saved.cipher instanceof ArrayBuffer);
+ assert.ok(!new TextDecoder().decode(saved.cipher).includes(fixture));
+ assert.equal((await call(new MemberVoiceSession(st,env),"status",undefined,"test-B")).status,503);
+ const session=new MemberVoiceSession(st,env);
+ const ready=await (await call(session,"status")).json();
+ assert.equal(ready.connected,true);
+ assert.ok(!JSON.stringify(ready).includes(fixture));
+ assert.equal((await call(session,"connect",JSON.stringify({key:fixture}))).status,409);
+ assert.deepEqual(await (await call(session,"disconnect","{}")).json(),{connected:false});
+ assert.equal(st.map.size,0);
+});

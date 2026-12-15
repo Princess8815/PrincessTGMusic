@@ -249,7 +249,7 @@ function buildSidebar(){
     heading.textContent=group.title;section.append(heading);
     for(const [label,path,icon,access] of group.links){
       if(access==="watermark" && !(location.protocol==="http:" && ["localhost","127.0.0.1"].includes(location.hostname) && location.port==="5502"))continue;
-      if(access==="memberVoice" && !(location.protocol==="http:" && ["localhost","127.0.0.1"].includes(location.hostname)))continue;
+      if(access==="memberVoice" && location.origin!=="https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev" && !(location.protocol==="http:" && ["localhost","127.0.0.1"].includes(location.hostname)))continue;
       const link=document.createElement("a");
       link.className="ptg-nav-link";link.href=siteUrl(path);
       link.innerHTML=ICONS[icon]||ICONS.home;
