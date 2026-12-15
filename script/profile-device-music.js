@@ -15,6 +15,7 @@ function stop(){
   url=null;playing=null;audio.pause();audio.removeAttribute("src");audio.hidden=true;audio.load();
 }
 const current=(t,id)=>epoch===t && uid===id && auth.currentUser?.uid===id;
+const EXTENSIONS={"audio/mpeg":"mp3","audio/wav":"wav","audio/ogg":"ogg","audio/flac":"flac","audio/mp4":"m4a","audio/aac":"aac"};
 const summary=b=>b<1024*1024?Math.max(1,Math.round(b/1024))+" KB":(b/(1024*1024)).toFixed(1)+" MB";
 function button(label,title,fn){
   const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-label",label+" "+title);b.onclick=fn;return b;
@@ -43,6 +44,15 @@ async function render(t,id,message){
       stop();url=URL.createObjectURL(item.blob);playing=row.id;audio.src=url;audio.hidden=false;
       status.textContent="Previewing "+row.title;
       await audio.play();
+    }))," ",button("Download original",row.title,()=>void operation(async(t,id)=>{
+      const item=await getDeviceMusic(id,row.id);
+      if(!current(t,id))return;
+      if(!item){await render(t,id,"This track is no longer on this device.");return;}
+      const download=URL.createObjectURL(item.blob),link=document.createElement("a");
+      link.href=download;link.download=item.filename||("local-track."+(EXTENSIONS[item.mime]||"audio"));
+      document.body.append(link);link.click();link.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(download),30_000);
+      status.textContent="Original file downloaded.";
     }))," ",button("Remove",row.title,()=>void operation(async(t,id)=>{
       if(!confirm("Remove "+row.title+" from this browser? The original file won't be changed."))return;
       if(!current(t,id))return;
