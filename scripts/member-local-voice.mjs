@@ -2,7 +2,7 @@
 import {randomInt,timingSafeEqual} from "node:crypto";
 import {scheduledMembership} from "../script/membership-schedule.mjs";
 import {handleMemberMusic} from "../workers/voice-studio/member-music.mjs";
-const CAP=Object.freeze({bubbles:0,flowey:1,aqualily:5,marina:10});
+const MEMBER_TIERS=new Set(["flowey","aqualily","marina"]);
 const ORIGIN=/^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/;
 const ID=/^[a-zA-Z0-9_-]{1,80}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -67,14 +67,14 @@ export function makeLocalMemberVoice({
    account=await verifyAccount(token,{skipAge:true});
    if(!account?.uid||account.mode!=="site")return problem("A real, active site account is required.",403);
    if(ownerUid&&account.uid!==ownerUid)return problem("This connector is paired to a different site account.",403);
-   tier=account.owner===true&&Object.hasOwn(CAP,previewTier)?previewTier:await memberTier(token,account.uid);
+   tier=account.owner===true&&(previewTier==="bubbles"||MEMBER_TIERS.has(previewTier))?previewTier:await memberTier(token,account.uid);
   }catch(e){return problem("Couldn’t verify the site account or membership.",[401,403,503].includes(e?.status)?e.status:503);}
-  const limit=Object.hasOwn(CAP,tier)?CAP[tier]:0,canUsePrincessMusic=tier==="aqualily"||tier==="marina";
+  const eligible=MEMBER_TIERS.has(tier),canUsePrincessMusic=tier==="aqualily"||tier==="marina";
   const path=new URL(req.url).pathname,method=req.method;
   if(path==="/member-local-voice/status"&&method==="GET")return json({
-   tier:limit?tier:"bubbles",limit,connected:connected&&account.uid===ownerUid,maxCharacters:MAX,canUsePrincessMusic,princessMusicAvailable:canUsePrincessMusic&&!!musicAssets
+   tier:eligible?tier:"bubbles",eligible,connected:connected&&account.uid===ownerUid,maxCharacters:MAX,canUsePrincessMusic,princessMusicAvailable:canUsePrincessMusic&&!!musicAssets
   });
-  if(!limit)return problem("Member Voice Studio requires an active Flowey, Aqualily, or Marina subscription.",403);
+  if(!eligible)return problem("Member Voice Studio requires an active Flowey, Aqualily, or Marina subscription.",403);
   if(path==="/member-local-voice/pair"&&method==="POST"){
    if(ownerUid)return problem("Already paired. Use the connected studio or restart the connector.",409);
    if(now()>=pairExpires||badCodes>=5)return problem("Pairing is locked. Restart the local connector for a new code.",429);

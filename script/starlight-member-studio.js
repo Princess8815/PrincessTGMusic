@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);
 const status=message=>{$("status").textContent=message;};
 const route=localCommunityAPI+"/member-local-voice/";
 const aliasesKey=uid=>"ptg-local-member-voice-presets-v1:"+uid;
-let serial=0,auth,user,state,voices=[],tracks=[],raw,recordURL,mixURL,busy=false;
+let serial=0,auth,user,voices=[],tracks=[],raw,recordURL,mixURL,busy=false;
 const title=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function resetMix(){if(mixURL)URL.revokeObjectURL(mixURL);mixURL=null;$("mix-download").hidden=true;$("mix-download").removeAttribute("href");}
 function clearAudio(){
@@ -17,15 +17,15 @@ function clearAudio(){
 function readPresets(){
  try{
   const found=JSON.parse(localStorage.getItem(aliasesKey(user.uid))||"[]");
-  return Array.isArray(found)?found.filter(p=>typeof p?.id==="string"&&typeof p?.name==="string").slice(0,10):[];
+  return Array.isArray(found)?found.filter(p=>typeof p?.id==="string"&&typeof p?.name==="string"):[];
  }catch{return [];}
 }
 function paintPresets(){
  const list=$("presets");list.replaceChildren();const rows=readPresets();
- $("preset-label").textContent=rows.length+" saved · "+state.limit+" slots";
+ $("preset-label").textContent=rows.length?rows.length+" saved voices":"Saved voices";
  for(const [i,p] of rows.entries()){
   const li=document.createElement("li"),button=document.createElement("button"),remove=document.createElement("button");
-  const active=i<state.limit&&voices.some(v=>v.id===p.id);
+  const active=voices.some(v=>v.id===p.id);
   li.append(p.name+(active?"":" (inactive)"));
   button.type=remove.type="button";button.textContent="Use";button.disabled=!active;
   button.onclick=()=>{$("voice").value=p.id;};
@@ -52,8 +52,8 @@ async function request(path,data,expected=user){
 async function render(expected,n){
  const details=await (await request("status",undefined,expected)).json();
  if(n!==serial)return;
- state=details;$("pair").hidden=details.connected||!details.limit;$("studio").hidden=true;
- if(!details.limit){status("This studio is for Flowey, Aqualily, and Marina members.");return;}
+ $("pair").hidden=details.connected||!details.eligible;$("studio").hidden=true;
+ if(!details.eligible){status("This studio is for Flowey, Aqualily, and Marina members.");return;}
  if(!details.connected){status("Enter the pairing code from your own local connector.");return;}
  $("studio").hidden=false;$("generate").disabled=true;$("save").disabled=true;
  const {voices:list}=await (await request("voices",undefined,expected)).json();
@@ -63,7 +63,7 @@ async function render(expected,n){
  voices=list;$("voice").replaceChildren(...list.map(v=>new Option(v.name,v.id)));
  $("generate").disabled=!list.length;$("save").disabled=!list.length;
  $("music").replaceChildren(new Option("No background music",""),...local.map(v=>new Option(v.name,v.id)),...tracks.map(v=>new Option("PrincessTG: "+v.title,"princess:"+v.id)));
- $("tier").textContent=title(details.tier)+" · "+details.limit+" saved voice "+(details.limit===1?"slot":"slots");
+ $("tier").textContent=title(details.tier)+" · Your ElevenLabs workspace";
  $("music-note").textContent=details.canUsePrincessMusic?(tracks.length?"The PrincessTG choices are approved, watermarked copies.":"Your tier includes approved PrincessTG tracks, but none are available in this preview."):"Mix with your own local songs. Approved PrincessTG tracks require Aqualily or Marina.";
  $("line").maxLength=details.maxCharacters;$("studio").hidden=false;$("setup").open=false;paintPresets();
  status(list.length?"Connected to your ElevenLabs workspace.":"No usable voices were returned. Check the key’s Voices permission and your workspace.");
@@ -81,7 +81,7 @@ if(!isLocalCommunity||location.hostname==="[::1]"){
  if(firebase.usingLocalFirebaseEmulators)throw Error("Sign in using your real PrincessTG account, not the Firebase emulator.");
  const {onAuthStateChanged}=await import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js");
  onAuthStateChanged(auth,current=>{
-  const n=++serial;user=current;state=null;voices=[];tracks=[];busy=false;
+  const n=++serial;user=current;voices=[];tracks=[];busy=false;
   $("pair").hidden=true;$("studio").hidden=true;$("line").value="";$("pair-code").value="";$("preset-name").value="";
   $("voice").replaceChildren();$("presets").replaceChildren();clearAudio();
   render(current,n).catch(e=>{if(n===serial)status(e.message);});
@@ -92,13 +92,12 @@ if(!isLocalCommunity||location.hostname==="[::1]"){
  });
  $("disconnect").onclick=action(async(expected,n)=>{
   await request("disconnect",{},expected);if(n!==serial)return;
-  state=null;voices=[];tracks=[];clearAudio();$("studio").hidden=true;$("setup").open=true;status("Disconnected. Restart the local connector to attach again.");
+  voices=[];tracks=[];clearAudio();$("studio").hidden=true;$("setup").open=true;status("Disconnected. Restart the local connector to attach again.");
  });
  $("save").onclick=action(async()=>{
   const id=$("voice").value,name=$("preset-name").value.trim();
   if(!name||name.length>48||!voices.some(v=>v.id===id))throw Error("Choose a voice and give the preset a name.");
   const rows=readPresets(),i=rows.findIndex(p=>p.id===id);
-  if((i<0&&rows.length>=state.limit)||i>=state.limit)throw Error("All your voice slots are used. Remove a preset first.");
   if(i<0)rows.push({id,name});else rows[i]={id,name};
   localStorage.setItem(aliasesKey(user.uid),JSON.stringify(rows));$("preset-name").value="";paintPresets();status("Voice preset saved on this device.");
  });

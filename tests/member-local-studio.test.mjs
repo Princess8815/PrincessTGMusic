@@ -43,9 +43,11 @@ async function withServer(t,options={}){
 test("homepage service enforces tiers, exact loopback origin, signed account, and no balance fields",async t=>{
  const {call,calls,announces}=await withServer(t);
  assert.deepEqual(announces,[serverCode]);
- for(const [uid,limit] of [["bubbles",0],["flowey",1],["aqualily",5],["marina",10]]){
+ for(const uid of ["bubbles","flowey","aqualily","marina"]){
   const d=await (await call("status",uid)).json();
-  assert.equal(d.limit,limit);assert.equal(d.canUsePrincessMusic,limit>1);
+  assert.equal(d.eligible,uid!=="bubbles");
+  assert.equal(d.canUsePrincessMusic,["aqualily","marina"].includes(uid));
+  assert(!Object.hasOwn(d,"limit"));
   assert(!Object.keys(d).some(x=>/credit|key|balance/i.test(x)));
  }
  assert.equal((await call("pair","bubbles",{code:serverCode})).status,403);
@@ -78,8 +80,8 @@ test("pairing, generation and disconnect expose only the member's voices and use
 });
 test("owner override is restricted to the real owner, not arbitrary test accounts",async t=>{
  const {call}=await withServer(t,{previewTier:"marina"});
- assert.equal((await (await call("status","flowey")).json()).limit,1);
- assert.equal((await (await call("status","owner")).json()).limit,10);
+ assert.equal((await (await call("status","flowey")).json()).tier,"flowey");
+ assert.equal((await (await call("status","owner")).json()).tier,"marina");
 });
 test("expired paid tiers fall back to Bubbles using only the member's own Firestore record",async ()=>{
  const got=await readMemberTier("member.token.claims","my id",async (url,init)=>{
@@ -88,6 +90,11 @@ test("expired paid tiers fall back to Bubbles using only the member's own Firest
   return Response.json({fields:{tier:{stringValue:"marina"},expiresAt:{timestampValue:"2000-01-01T00:00:00Z"}}});
  });
  assert.equal(got,"bubbles");
+});
+test("an owner key cannot substitute for a missing member key",async t=>{
+ const {call,calls,announces}=await withServer(t,{key:""});
+ assert.equal((await call("pair","flowey",{code:serverCode})).status,503);
+ assert.equal(calls.length+announces.length,0);
 });
 test("disabled service and rate-limited pairing never call the provider",async t=>{
  const off=await withServer(t,{enabled:false}), enabled=await withServer(t);
