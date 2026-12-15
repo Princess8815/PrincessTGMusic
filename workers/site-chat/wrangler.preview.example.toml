@@ -1,0 +1,17 @@
+name = "princesstg-site-chat-preview"
+main = "worker.mjs"
+compatibility_date = "2026-12-10"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT = "music-and-poetry"
+CHAT_PREVIEW_ENABLED = "no"
+CHAT_PREVIEW_ORIGIN = "https://feat-site-global-chat.princesstgcreations.pages.dev"
+
+[[d1_databases]]
+binding = "CHAT_DB"
+database_name = "princesstg-site-chat-preview"
+database_id = "REPLACE_WITH_DEDICATED_PREVIEW_DATABASE_ID"
+
+[triggers]
+crons = ["0 4 * * *"]

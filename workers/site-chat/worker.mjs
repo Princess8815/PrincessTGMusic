@@ -1,0 +1,182 @@
+import {verifyFirebaseIdentity} from "../cd-store/rewards.js";
+
+const DAY=86_400_000, RETENTION=14*DAY, ORIGIN=/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.princesstgcreations\.pages\.dev$/;
+const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const ACTOR=/^[a-f0-9]{40}$/;
+const RULES_VERSION="2026-12-preview-1";
+const MUTED_EFFECT="You can read, report and block in chat, and keep using the website and games. Only sending chat messages is disabled.";
+const MUTE_MINUTES=new Set([15,60,1440,10080]);
+const REASONS=new Set(["harassment","hate","sexual","personal-info","spam","other"]);
+const enc=new TextEncoder();
+const err=(message,status=400)=>Object.assign(new Error(message),{status});
+const open=env=>env.CHAT_PREVIEW_ENABLED==="yes"&&ORIGIN.test(env.CHAT_PREVIEW_ORIGIN||"");
+const label=id=>"Member "+id.slice(0,7).toUpperCase();
+const changes=result=>Number(result?.meta?.changes);
+const jsonify=(value,status=200)=>Response.json(value,{status});
+
+async function readJson(req){
+ if(req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")throw err("Expected JSON.",415);
+ if(Number(req.headers.get("Content-Length"))>2500)throw err("Request too large.",413);
+ if(!req.body)throw err("Request body required.");
+ const reader=req.body.getReader(), bytes=new Uint8Array(2500);let used=0;
+ try{
+  for(;;){const {value,done}=await reader.read();if(done)break;
+   if(used+value.byteLength>bytes.length){void reader.cancel().catch(()=>{});throw err("Request too large.",413);}
+   bytes.set(value,used);used+=value.byteLength;
+  }
+  const value=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(0,used)));
+  if(!value||typeof value!=="object"||Array.isArray(value))throw err("Expected a JSON object.");
+  return value;
+ }catch(e){throw e.status?e:err("Invalid request.");}finally{reader.releaseLock();}
+}
+function normalizeMessage(value){
+ if(typeof value!=="string")throw err("Enter a message.");
+ const body=value.normalize("NFC").trim();
+ if(!body||[...body].length>400||/[\p{Cc}\p{Bidi_Control}\u200B\u2060\uFEFF]/u.test(body))throw err("Enter one line, up to 400 characters.");
+ if(/(?:https?:|www\.|\b[a-z][a-z0-9-]+\.(?:com|net|org|gg|io|dev|me|co|xyz)\b|[\w.+-]+@[\w-]+\.[\w.-]+)/i.test(body))throw err("Links and email addresses aren’t allowed in preview chat.");
+ return body;
+}
+async function firebaseUser(req,env){
+ const token=req.headers.get("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
+ if(!token)throw err("Sign in to use Global Chat.",401);
+ let uid;try{uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,token,true);}catch(e){
+  if(e.status===503)throw err("Sign-in verification unavailable.",503);
+  throw err(e.status===403?"Verify your email to use Global Chat.":"Sign in again to use Global Chat.",e.status===403?403:401);
+ }
+ const roster=(env.CHAT_PREVIEW_UIDS||"").split(",").map(x=>x.trim()).filter(Boolean);
+ if(!roster.includes(uid))throw err("Global Chat is invite-only in this preview.",403);
+ const url=new URL("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents/users/"+encodeURIComponent(uid));
+ url.searchParams.append("mask.fieldPaths","status");
+ url.searchParams.append("mask.fieldPaths","role");
+ const r=await fetch(url,{headers:{Authorization:"Bearer "+token},redirect:"error"});
+ if(r.status===403||r.status===404)throw err("An active site account is required.",403);
+ if(!r.ok)throw err("Account status verification unavailable.",503);
+ const fields=(await r.json()).fields,role=fields?.role?.stringValue;
+ if(!fields||fields.status?.stringValue!=="active"||!["user","admin","owner"].includes(role))
+  throw err("An active site account is required.",403);
+ const key=env.CHAT_ACTOR_SECRET;
+ if(typeof key!=="string"||key.length<32)throw err("Preview chat is not configured.",503);
+ const hmac=await crypto.subtle.importKey("raw",enc.encode(key),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const signed=new Uint8Array(await crypto.subtle.sign("HMAC",hmac,enc.encode("ptg-chat:"+uid)));
+ return {actor:[...signed.slice(0,20)].map(n=>n.toString(16).padStart(2,"0")).join(""),staff:["admin","owner"].includes(role)};
+}
+const hydrate=(m,session)=>({id:m.id,actor:m.actor,name:label(m.actor),body:m.body,created:m.created,own:m.actor===session.actor});
+
+export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
+ return {async fetch(req,env){
+  const origin=req.headers.get("Origin");
+  if(!open(env)||origin!==env.CHAT_PREVIEW_ORIGIN)return jsonify({error:"Global Chat preview is closed."},404);
+  const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Cache-Control":"no-store","Vary":"Origin","X-Content-Type-Options":"nosniff"};
+  let result;
+  try{
+   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+   const session=await authenticate(req,env);
+   if(!session||!ACTOR.test(session.actor))throw err("Sign in to use Global Chat.",401);
+   const {actor}=session, db=env.CHAT_DB, now=clock(), cutoff=now-RETENTION;
+   if(!db)throw err("Global Chat preview storage unavailable.",503);
+   const path=new URL(req.url).pathname;
+   if(req.method==="GET"&&path==="/chat"){
+    const read=await db.prepare("SELECT id,actor,body,created FROM chat_messages WHERE created>=? AND state='visible' AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.blocker=? AND b.blocked=chat_messages.actor) ORDER BY created DESC, id DESC LIMIT 50").bind(cutoff,actor).all();
+    const blocks=await db.prepare("SELECT blocked FROM chat_blocks WHERE blocker=? ORDER BY blocked").bind(actor).all();
+    const mute=await db.prepare("SELECT started,expires,reason FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first();
+    const accepted=await db.prepare("SELECT actor FROM chat_rules_acceptance WHERE actor=? AND version=?").bind(actor,RULES_VERSION).first();
+    const rows=read.results??[];
+    result=jsonify({messages:rows.reverse().map(m=>hydrate(m,session)),name:label(actor),blocks:(blocks.results??[]).map(b=>({id:b.blocked,name:label(b.blocked)})),staff:session.staff===true,rules:{version:RULES_VERSION,accepted:!!accepted},
+      mute:mute?{started:mute.started,expires:mute.expires,reason:mute.reason,effect:MUTED_EFFECT}:null});
+   }else if(req.method==="POST"&&path==="/chat/rules"){
+    const {version,accept}=await readJson(req);
+    if(version!==RULES_VERSION||accept!==true)throw err("Read and accept the current Chat Rules.");
+    await db.prepare(`INSERT INTO chat_rules_acceptance(actor,version,accepted_at) VALUES(?,?,?)
+     ON CONFLICT(actor) DO UPDATE SET version=excluded.version,accepted_at=excluded.accepted_at
+     WHERE version<>excluded.version`).bind(actor,RULES_VERSION,now).run();
+    result=jsonify({ok:true,version:RULES_VERSION});
+   }else if(req.method==="POST"&&path==="/chat"){
+    const data=await readJson(req), body=normalizeMessage(data.body), id=data.id;
+    if(typeof id!=="string"||!ID.test(id))throw err("Invalid message ID.");
+    if(!await db.prepare("SELECT actor FROM chat_rules_acceptance WHERE actor=? AND version=?").bind(actor,RULES_VERSION).first())throw err("Accept the Chat Rules before posting.",403);
+    const inserted=await db.prepare(`INSERT INTO chat_messages(id,actor,body,created) SELECT ?,?,?,?
+     WHERE NOT EXISTS (SELECT 1 FROM chat_mutes WHERE actor=? AND expires>?)
+     AND (SELECT COUNT(*) FROM chat_messages WHERE actor=? AND created>?)<1
+     AND (SELECT COUNT(*) FROM chat_messages WHERE actor=? AND created>?)<6
+     AND (SELECT COUNT(*) FROM chat_messages WHERE actor=? AND created>?)<120
+     ON CONFLICT(id) DO NOTHING`).bind(id,actor,body,now,actor,now,actor,now-2500,actor,now-60000,actor,now-DAY).run();
+    if(changes(inserted)!==1){
+     const retry=await db.prepare("SELECT id FROM chat_messages WHERE id=? AND actor=? AND body=? AND state='visible'").bind(id,actor,body).first();
+     if(retry)result=jsonify({id});
+     else if(await db.prepare("SELECT actor FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first())throw err("Your chat account is temporarily muted.",403);
+     else throw err("Please wait before sending another message.",429);
+    }else result=jsonify({id},201);
+   }else if(req.method==="POST"&&path==="/chat/delete"){
+    const {id}=await readJson(req);
+    if(typeof id!=="string"||!ID.test(id))throw err("Invalid message ID.");
+    const r=await db.prepare("UPDATE chat_messages SET state='deleted',body=CASE WHEN EXISTS(SELECT 1 FROM chat_reports WHERE message_id=chat_messages.id) THEN body ELSE '[deleted]' END WHERE id=? AND actor=? AND state<>'deleted'").bind(id,actor).run();
+    if(changes(r)!==1)throw err("Message not found.",404);
+    result=jsonify({ok:true});
+   }else if(req.method==="POST"&&path==="/chat/block"){
+    const {target,remove}=await readJson(req);
+    if(typeof target!=="string"||!ACTOR.test(target)||target===actor)throw err("Invalid member.");
+    if(remove===true)await db.prepare("DELETE FROM chat_blocks WHERE blocker=? AND blocked=?").bind(actor,target).run();
+    else{
+     const insert=await db.prepare(`INSERT INTO chat_blocks(blocker,blocked) SELECT ?,?
+      WHERE (SELECT COUNT(*) FROM chat_blocks WHERE blocker=?)<100
+      AND EXISTS(SELECT 1 FROM chat_messages WHERE actor=? AND created>=? AND state='visible')
+      ON CONFLICT(blocker,blocked) DO NOTHING`).bind(actor,target,actor,target,cutoff).run();
+     if(changes(insert)!==1&&!await db.prepare("SELECT blocker FROM chat_blocks WHERE blocker=? AND blocked=?").bind(actor,target).first())throw err("Couldn’t block this member. Check your blocked list.",409);
+    }
+    result=jsonify({ok:true});
+   }else if(req.method==="POST"&&path==="/chat/report"){
+    const {id,reason}=await readJson(req);
+    if(typeof id!=="string"||!ID.test(id)||!REASONS.has(reason))throw err("Choose a valid reason.");
+    const r=await db.prepare(`INSERT INTO chat_reports(message_id,reporter,reason,created) SELECT ?,?,?,?
+     WHERE EXISTS (SELECT 1 FROM chat_messages WHERE id=? AND actor<>? AND state='visible' AND created>=?)
+     AND (SELECT COUNT(*) FROM chat_reports WHERE reporter=? AND created>?)<10
+     ON CONFLICT(message_id,reporter) DO NOTHING`).bind(id,actor,reason,now,id,actor,cutoff,actor,now-DAY).run();
+    if(changes(r)!==1&&!await db.prepare("SELECT message_id FROM chat_reports WHERE message_id=? AND reporter=?").bind(id,actor).first())
+     throw err("Couldn’t report this message, or your daily report limit was reached.",409);
+    result=jsonify({ok:true});
+   }else if(path==="/chat/moderation"&&(req.method==="GET"||req.method==="POST")){
+    if(!session.staff)throw err("Staff only.",403);
+    if(req.method==="GET"){
+     const rows=(await db.prepare(`SELECT m.id,m.actor,m.body,m.created,m.state,
+        GROUP_CONCAT(DISTINCT r.reason) AS reasons, COUNT(*) AS count
+       FROM chat_reports r JOIN chat_messages m ON m.id=r.message_id
+       WHERE r.state='open' AND m.created>=?
+       GROUP BY m.id ORDER BY MAX(r.created) DESC LIMIT 50`).bind(cutoff).all()).results??[];
+     result=jsonify({reports:rows.map(m=>({...hydrate(m,session),state:m.state,reasons:m.reasons,count:m.count}))});
+    }else{
+     const {id,action,reason,durationMinutes}=await readJson(req);
+     if(typeof id!=="string"||!ID.test(id)||!["dismiss","hide","mute","hide-mute"].includes(action))throw err("Invalid moderation request.");
+     const m=await db.prepare("SELECT actor,state FROM chat_messages WHERE id=? AND created>=? AND EXISTS(SELECT 1 FROM chat_reports WHERE message_id=? AND state='open')").bind(id,cutoff,id).first();
+     if(!m)throw err("Open report not found.",404);
+     const queries=[];
+     if(action==="hide-mute"||action==="mute"){
+      if(m.actor===actor)throw err("You cannot mute yourself.");
+      const explanation=typeof reason==="string"?reason.normalize("NFC").trim():"";
+      if(!explanation||[...explanation].length>220||/[\p{Cc}\p{Bidi_Control}]/u.test(explanation)||!MUTE_MINUTES.has(durationMinutes))throw err("Enter a moderation reason and select a duration.");
+      // Keep the visible reason and duration as a pair; a concurrent action must not shorten a longer mute.
+      queries.push(db.prepare(`INSERT INTO chat_mutes(actor,expires,started,reason) VALUES(?,?,?,?)
+       ON CONFLICT(actor) DO UPDATE SET expires=excluded.expires,started=excluded.started,reason=excluded.reason
+       WHERE expires<=excluded.expires`).bind(m.actor,now+durationMinutes*60000,now,explanation));
+     }
+     if(action==="hide"||action==="hide-mute")queries.push(db.prepare("UPDATE chat_messages SET state='hidden' WHERE id=? AND state='visible'").bind(id));
+     queries.push(db.prepare("UPDATE chat_reports SET state='resolved' WHERE message_id=? AND state='open'").bind(id));
+     await db.batch(queries);
+     result=jsonify({ok:true});
+    }
+   }else throw err("Not found.",404);
+  }catch(e){result=jsonify({error:e.status?e.message:"Global Chat temporarily unavailable."},e.status||500);}
+  const headers=new Headers(result.headers);
+  for(const [k,v] of Object.entries(cors))headers.set(k,v);
+  return new Response(result.body,{status:result.status,headers});
+ },
+ async scheduled(_event,env){
+  if(!open(env)||!env.CHAT_DB)return;
+  const now=clock();
+  await env.CHAT_DB.batch([
+   env.CHAT_DB.prepare("DELETE FROM chat_reports WHERE message_id IN (SELECT id FROM chat_messages WHERE created<?)").bind(now-RETENTION),
+   env.CHAT_DB.prepare("DELETE FROM chat_messages WHERE created<?").bind(now-RETENTION),
+   env.CHAT_DB.prepare("DELETE FROM chat_mutes WHERE expires<?").bind(now)
+  ]);
+ }};
+}
+export default createChat();

@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { createChat } from "./worker.mjs";
+export const origin="https://feat-site-global-chat.princesstgcreations.pages.dev";
+export function fixture(){
+ const sql=new DatabaseSync(":memory:");
+ sql.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
+ function wrap(q,args=[]){
+  const statement=sql.prepare(q);
+  return {bind:(...x)=>wrap(q,x),first:async()=>statement.get(...args),all:async()=>({results:statement.all(...args)}),run:async()=>({meta:statement.run(...args)})};
+ }
+ const env={CHAT_PREVIEW_ENABLED:"yes",CHAT_PREVIEW_ORIGIN:origin,CHAT_DB:{prepare:wrap,batch:async queries=>{
+  sql.exec("BEGIN");
+  try{const out=[];for(const q of queries)out.push(await q.run());sql.exec("COMMIT");return out;}catch(e){sql.exec("ROLLBACK");throw e;}
+ }}};
+ let now=Date.now();
+ const actors={a:"a".repeat(40),b:"b".repeat(40),staff:"f".repeat(40)};
+ const worker=createChat({authenticate:async req=>{
+  const user=req.headers.get("Authorization")?.slice(7);
+  return actors[user]?{actor:actors[user],staff:user==="staff"}:null;
+ },clock:()=>now});
+ const request=(user,path="/chat",data,whichOrigin=origin)=>worker.fetch(new Request("https://chat.test"+path,{method:data?"POST":"GET",headers:{
+  Origin:whichOrigin,...(user?{Authorization:"Bearer "+user}:{}),...(data?{"Content-Type":"application/json"}:{})
+ },body:data?JSON.stringify(data):undefined}),env);
+ const get=async(user,path)=> (await request(user,path)).json();
+ const accept=async user=>request(user,"/chat/rules",{accept:true,version:(await get(user)).rules.version});
+ const send=(user,body,id=crypto.randomUUID())=>request(user,"/chat",{id,body});
+ const advance=ms=>now+=ms;
+ return {sql,env,actors,worker,request,get,accept,send,advance};
+}
+test("chat required authenticated preview and a matching explicit rules acceptance",async()=>{
+ const f=fixture();
+ assert.equal((await f.request("a","/chat",null,"https://princesstg-creations.com")).status,404);
+ assert.equal((await f.request(null)).status,401);
+ assert.equal((await f.send("a","Hello")).status,403);
+ assert.equal((await f.request("a","/chat/rules",{version:"obsolete",accept:true})).status,400);
+ assert.equal((await f.accept("a")).status,200);
+ assert.equal((await f.send("a","Hello")).status,201);
+ const chat=await f.get("a");
+ assert.equal(chat.rules.accepted,true);assert.equal(chat.messages[0].actor,f.actors.a);
+ assert.equal(chat.messages[0].name,"Member AAAAAAA");assert.equal(chat.messages[0].own,true);
+});
+test("plain text is retained literally, URLs/emails rejected, rapid posts throttled and retries deduped",async()=>{
+ const f=fixture();await f.accept("a");
+ assert.equal((await f.send("a","See https://example.test")).status,400);
+ assert.equal((await f.send("a","me@example.com")).status,400);
+ assert.equal((await f.send("a","x".repeat(401))).status,400);
+ const id=crypto.randomUUID();assert.equal((await f.send("a","<img onerror=x>",id)).status,201);
+ assert.equal((await f.send("a","<img onerror=x>",id)).status,200);
+ assert.equal((await f.send("a","second")).status,429);
+ for(let i=0;i<5;i++){f.advance(2550);assert.equal((await f.send("a","message "+i)).status,201);}
+ f.advance(2550);assert.equal((await f.send("a","seventh")).status,429);
+ assert.equal((await f.get("b")).messages[0].body,"<img onerror=x>");
+});
+test("block affects only the blocking account and own delete cannot delete another member's post",async()=>{
+ const f=fixture();await f.accept("a");const id=crypto.randomUUID();await f.send("a","Visible",id);
+ assert.equal((await f.request("b","/chat/block",{target:f.actors.a})).status,200);
+ assert.equal((await f.get("b")).messages.length,0);assert.equal((await f.get("staff")).messages.length,1);
+ await f.request("b","/chat/block",{target:f.actors.a,remove:true});assert.equal((await f.get("b")).messages.length,1);
+ assert.equal((await f.request("b","/chat/delete",{id})).status,404);
+ assert.equal((await f.request("a","/chat/delete",{id})).status,200);
+ assert.equal(f.sql.prepare("SELECT body FROM chat_messages WHERE id=?").get(id).body,"[deleted]");
+});
+test("staff-only reports are deduped; mute requires reason and length, bars posting only and expires",async()=>{
+ const f=fixture();await Promise.all([f.accept("a"),f.accept("staff")]);const id=crypto.randomUUID();await f.send("a","Reported",id);
+ assert.equal((await f.request("a","/chat/report",{id,reason:"harassment"})).status,409);
+ assert.equal((await f.request("b","/chat/report",{id,reason:"harassment"})).status,200);
+ assert.equal((await f.request("b","/chat/report",{id,reason:"hate"})).status,200);
+ assert.equal((await f.request("b","/chat/moderation")).status,403);
+ assert.equal((await f.get("staff","/chat/moderation")).reports[0].count,1);
+ assert.equal((await f.request("staff","/chat/moderation",{id,action:"hide-mute",durationMinutes:15})).status,400);
+ assert.equal((await f.request("staff","/chat/moderation",{id,action:"hide-mute",durationMinutes:15,reason:"Repeated harassment"})).status,200);
+ const dm=await f.get("a");assert.equal(dm.mute.reason,"Repeated harassment");assert.equal(dm.mute.expires-dm.mute.started,900000);assert.match(dm.mute.effect,/website and games/);
+ assert.equal(dm.messages.length,0);assert.equal((await f.send("a","while muted")).status,403);
+ const second=crypto.randomUUID();assert.equal((await f.send("staff","Staff",second)).status,201);
+ assert.equal((await f.get("a")).messages[0].body,"Staff");
+ assert.equal((await f.request("a","/chat/report",{id:second,reason:"other"})).status,200);
+ assert.equal((await f.request("a","/chat/block",{target:f.actors.staff})).status,200);
+ f.advance(900001);assert.equal((await f.send("a","After mute")).status,201);
+});
+test("scheduled expiration removes old chat and reports; preview otherwise fails closed",async()=>{
+ const f=fixture();await f.accept("a");const id=crypto.randomUUID();
+ await f.send("a","Soon old",id);await f.request("b","/chat/report",{id,reason:"other"});
+ await f.request("a","/chat/delete",{id});assert.equal((await f.get("staff","/chat/moderation")).reports[0].body,"Soon old");
+ f.advance(14*86400000+10);
+ await f.worker.scheduled(null,f.env);assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM chat_messages").get().n,0);assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM chat_reports").get().n,0);
+ f.env.CHAT_PREVIEW_ENABLED="no";assert.equal((await f.request("a")).status,404);
+});

@@ -37,6 +37,11 @@ function addControllerLauncher(html,relative){
  const tag='<script type="module" src="'+escaped(src)+'"></script>';
  return /<\/head>/i.test(html)?html.replace(/<\/head>/i,tag+"\n</head>"):html+tag;
 }
+function addSiteGlobalChat(html,relative){
+  if(relative==="404.html"||/\bsite-global-chat\.mjs\b/.test(html))return html;
+  const src=path.posix.relative(path.posix.dirname(relative),"script/site-global-chat.mjs");
+  return html.replace(/<\/head>/i,'<script type="module" src="'+escaped(src)+'"></script>\n</head>');
+}
 function addAppAudioPriority(html,relative){
   if(relative==="app.html")return html;
   const src=path.posix.relative(path.posix.dirname(relative),"script/app-audio-priority.js");
@@ -122,7 +127,7 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       if(!item.isFile()||!/\.html$/i.test(item.name))continue;
       const relative=path.relative(output,file).split(path.sep).join("/");
       const html=fs.readFileSync(file,"utf8");
-      fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):addAppAudioPriority(addControllerLauncher(updateMetadata(html),relative),relative));
+      fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):addSiteGlobalChat(addAppAudioPriority(addControllerLauncher(updateMetadata(html),relative),relative),relative));
       count++;
     }
   }
