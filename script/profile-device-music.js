@@ -79,6 +79,7 @@ onAuthStateChanged(auth,user=>{
   epoch++;uid=user?.uid??null;busy=false;stop();
   list.replaceChildren();input.value="";form.hidden=submit.disabled=!uid;
   status.textContent=uid?"Loading device music…":"Sign in to add songs on this device.";
-  if(uid)void render(epoch,uid).catch(e=>{if(uid&&auth.currentUser?.uid===uid)status.textContent=e?.message||"Device music could not be opened.";});
+  const t=epoch,id=uid;
+  if(id)void render(t,id).catch(e=>{if(current(t,id))status.textContent=e?.message||"Device music could not be opened.";});
 });
 window.addEventListener("pagehide",stop);
