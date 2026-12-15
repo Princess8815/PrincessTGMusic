@@ -52,7 +52,7 @@ async function render(t,id,message){
       link.href=download;link.download=item.filename||("local-track."+(EXTENSIONS[item.mime]||"audio"));
       document.body.append(link);link.click();link.remove();
       window.setTimeout(()=>URL.revokeObjectURL(download),30_000);
-      status.textContent="Original file downloaded.";
+      status.textContent="Original file download started.";
     }))," ",button("Remove",row.title,()=>void operation(async(t,id)=>{
       if(!confirm("Remove "+row.title+" from this browser? The original file won't be changed."))return;
       if(!current(t,id))return;
