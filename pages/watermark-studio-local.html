@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrincessTG Watermark Studio</title>
+<style>
+:root{color-scheme:dark;font:1rem/1.5 system-ui;background:#171225;color:#f7eeff}
+body{margin:0}main{margin:auto;max-width:64rem;padding:1rem}
+a{color:#edbdff}h1{margin:.85rem 0 .3rem}p{margin:.3rem 0 1rem}
+iframe{display:block;width:100%;height:min(42rem,82vh);min-height:23rem;border:1px solid #594476;border-radius:1rem}
+</style></head>
+<body><main>
+<a href="../index.html">Back to PrincessTG Creations</a>
+<h1>Watermark Studio</h1>
+<p id="local-note">If the detector doesn’t appear, start Docker Desktop on this PC and reload this page.</p>
+</main><script type="module">
+import {auth} from "../script/firebase.js";
+import {watchStaffRole} from "../script/staff-auth.js";
+const note = document.querySelector('#local-note');
+const checker = 'http://127.0.0.1:8792';
+let frame=null, staff=false;
+note.textContent='Checking administrator access…';
+if (location.protocol !== 'http:' || !['127.0.0.1','localhost'].includes(location.hostname) || location.port !== '5502') {
+  note.textContent='Watermark Studio is only available in the local administrator preview.';
+} else {
+  watchStaffRole(allowed=>{
+    staff=allowed===true;
+    if(!staff){
+      frame?.remove();frame=null;
+      note.textContent=allowed===null?'Checking administrator access…':'Sign in with an active site administrator account to use this tool.';
+      return;
+    }
+    note.textContent='If the detector doesn’t appear, start Docker Desktop and reload this page.';
+    if(frame)return;
+    frame=document.createElement('iframe');
+    frame.title='Private PrincessTG audio watermark detector';
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads');
+    frame.referrerPolicy='no-referrer';
+    frame.src=checker+'/';
+    note.after(frame);
+  });
+  window.addEventListener('message',async event=>{
+    if(event.origin!==checker || event.source!==frame?.contentWindow ||
+       event.data?.type!=='ptg-watermark:authorize' || typeof event.data.id!=='string')return;
+    const current=auth.currentUser;
+    let token=null;
+    try{if(staff && current)token=await current.getIdToken();}catch{}
+    if(staff && current===auth.currentUser && event.source===frame?.contentWindow){
+      event.source.postMessage({type:'ptg-watermark:authorization',id:event.data.id,token},checker);
+    }
+  });
+}
+</script></body></html>

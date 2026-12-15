@@ -198,6 +198,7 @@ const GROUPS=[
   {title:"Account",links:[
     ["My Profile","pages/profile.html","profile","profile"],
     ["Admin Panel","pages/admin.html","admin","admin"],
+    ["Watermark Studio","pages/watermark-studio-local.html","admin","watermark"],
     ["Settings","pages/settings.html","settings"],
     ["Error List","pages/errors.html","docs"]]},
   {title:"Legal & Policies",links:[
@@ -245,6 +246,7 @@ function buildSidebar(){
     const heading=document.createElement("div");heading.className="ptg-nav-label";
     heading.textContent=group.title;section.append(heading);
     for(const [label,path,icon,access] of group.links){
+      if(access==="watermark" && !(location.protocol==="http:" && ["localhost","127.0.0.1"].includes(location.hostname) && location.port==="5502"))continue;
       const link=document.createElement("a");
       link.className="ptg-nav-link";link.href=siteUrl(path);
       link.innerHTML=ICONS[icon]||ICONS.home;
@@ -371,7 +373,7 @@ function init(){
   void import("./site-feedback.js").then(m=>m.attachNotifications(special.profile,special.admin,toggle)).catch(e=>console.warn("Notifications unavailable",e));
 }
 async function attachAccountVisibility(special){
-  if(!special.profile && !special.admin)return;
+  if(!special.profile && !special.admin && !special.watermark)return;
   try {
     const [{auth},{watchStaffRole},{onAuthStateChanged}] = await Promise.all([
       import("./firebase.js"),
@@ -382,17 +384,20 @@ async function attachAccountVisibility(special){
       onAuthStateChanged(auth,user=>{
         special.profile.hidden=!user;
         if(!user && special.admin)special.admin.hidden=true;
+        if(!user && special.watermark)special.watermark.hidden=true;
       });
     }
-    if(special.admin){
+    if(special.admin || special.watermark){
       watchStaffRole(allowed=>{
-        special.admin.hidden=allowed!==true;
+        if(special.admin)special.admin.hidden=allowed!==true;
+        if(special.watermark)special.watermark.hidden=allowed!==true;
       });
     }
   } catch(error){
     console.warn("Account links unavailable until sign-in initializes:",error);
     if(special.profile)special.profile.hidden=true;
     if(special.admin)special.admin.hidden=true;
+    if(special.watermark)special.watermark.hidden=true;
   }
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});

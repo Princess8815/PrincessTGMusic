@@ -1,0 +1,4 @@
+# Local Watermark Studio
+Only use this from the VS Code Live Server preview on port 5502. The Account menu shows the tool only for active admins/owners. The Docker service binds only to localhost, takes the existing watermark configuration from private local settings at runtime, and confirms the signed-in user's current role with Firebase. Audio processing stays on the computer. Never copy the local key file, private environment settings, catalog reference files, or any token into this repository or the Docker build context.
+
+The Windows setup in use builds this directory's Dockerfile and publishes container port 8792 only on 127.0.0.1. It injects the existing private PTG_PAYLOAD and mounts the existing PTG_KEY read-only. The image and frontend do not contain either value. The Voice Studio reads verified playback copies through its own separate local connector.
