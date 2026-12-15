@@ -1,0 +1,13 @@
+name = "princesstg-friends-preview"
+main = "friends.mjs"
+compatibility_date = "2026-11-24"
+workers_dev = true
+[vars]
+FIREBASE_PROJECT = "music-and-poetry"
+SOCIAL_PREVIEW_ENABLED = "no"
+SOCIAL_PREVIEW_ORIGIN = "https://feat-site-friends.princesstgcreations.pages.dev"
+SOCIAL_PREVIEW_UIDS = ""
+[[d1_databases]]
+binding = "DB"
+database_name = "princesstg-creative-sandbox"
+database_id = "ba7633ec-a23a-40ff-82cf-1b2a8e03383b"
