@@ -96,10 +96,16 @@ export class EquipmentHUD {
     button.append(image,title,name);
     if(active){const mark=document.createElement("span");mark.className="gear-current";mark.textContent="Active";button.append(mark);}
     this.tooltip?.bind(button,item,entry?.quantity??1);
-    if(item)this.contextMenu?.bind(button,"Unequip "+item.name,()=>{if(this.equipment.get(type)?.id===entry.id)this.onUnequip(type);});
+    if(item){
+      button.dataset.controllerSlot="";
+      const remove=()=>{if(this.equipment.get(type)?.id===entry.id)this.onUnequip(type);};
+      this.contextMenu?.bind(button,"Unequip "+item.name,remove);
+      button.addEventListener("keydown",e=>{if(e.key==="Delete"){e.preventDefault();remove();}});
+      button.title="Right-click or press Delete to unequip "+item.name;
+    }
     button.addEventListener("click",()=>{
       this.selectedSlot=type;
-      if(isTool&&activeItem)this.tools.selectType(type);else this.render();
+      if(!isTool||!activeItem||!this.tools.selectType(type))this.render();
     });
     return button;
   }

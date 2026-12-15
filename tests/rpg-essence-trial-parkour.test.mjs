@@ -111,3 +111,31 @@ test("actual caps and the true void plane are used for landing at every elevatio
  }
  assert.ok(p.parkourFallDone);
 });
+
+import {LOOM_LOW_ROUTES,LOOM_LOW_ENDS,LOOM_LOW_CACHES} from "../rpg/script/loom-low-routes.js";
+import {interactEssenceTrial,tickLoomFairy} from "../rpg/script/essence-trials.js";
+test("the four lower routes work at normal speed, with distinct gaps and a safe return flight",()=>{
+ for(const [index,route] of LOOM_LOW_ROUTES.entries()){
+  const g=setup(),p=g.player,w=g.scene,t=w.tileSize;
+  let prior=[17.5,17.5,0,0,0];
+  for(const next of route){
+   const [sx,sz,,,height]=prior,[ex,ez,,,landing]=next;
+   const step=(u)=>[sx+(ex-sx)*u,sz+(ez-sz)*u];
+   let out=0, into=1;
+   for(let i=1;i<=100;i++){if(hubSurfaceAt(...step(i/100))===height)out=i/100;else break;}
+   for(let i=99;i>=0;i--){if(hubSurfaceAt(...step(i/100))===landing)into=i/100;else break;}
+   assert.ok(into>out,"rocks should be separated at route "+index+" for "+next);
+   const from=step(Math.max(0,out-.065)),to=step(Math.min(1,into+.08));
+   jump(g,from,to);walk(g,[ex,ez]);
+   assert.equal(hubSurfaceAt(p.x/t,p.y/t),landing);
+   prior=next;
+  }
+  const fairy=LOOM_LOW_ENDS[index],cache=LOOM_LOW_CACHES[index];
+  assert.equal(hubSurfaceAt(cache.x,cache.z),fairy.y);
+  walk(g,[fairy.fairyX,fairy.fairyZ]);
+  g.combat={hostile:()=>false};g.workQueue={cancel(){}};
+  assert.equal(interactEssenceTrial(g),true);
+  for(let i=0;i<127;i++)assert.equal(tickLoomFairy(g,1/60),true);
+  assert.equal(p.x,17.5*t);assert.equal(p.y,17.5*t);assert.equal(p.jumpActive,false);
+ }
+});
