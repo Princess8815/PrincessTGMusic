@@ -1,5 +1,5 @@
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
-import {stationRoomAt,centralLocal} from "./terminal-public-layout.js";
+import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js";
 import {drawStationServices} from "./terminal-one-services.js";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
@@ -243,7 +243,7 @@ export class ThreeWorld{
  buildTerrainChunk(w,x0,z0,x1,z1,root){if(w.airSanctuary||w.essenceTrialHub)return;const trail=w.id==="outside"&&w.runeRuinBounds?runeTrailWear(x0,z0,x1+1,z1+1):null,T=this.T,burrow=w.id==="outside"?w.portals?.find(isSlimeBurrow):null,cache=new Map(),tile=(x,z)=>{const k=x+","+z;if(!cache.has(k))cache.set(k,this.tile(w,x,z));return cache.get(k);},groundColors=new Map(),groundColor=(x,z)=>{const k=x+","+z,old=groundColors.get(k);if(old!==undefined)return old;if(w.deepMineFloor){const color=deepCaveColor(w.deepMineFloor,x,z,w.deepSeed,w.deepArena,w.deepGateY,w.deepLayout?.theme);groundColors.set(k,color);return color;}let t=w.id==="outside"?(w.streamGroundTile?.(x,z)??tile(x,z)):tile(x,z);if(w.treeByTile?.[t]||w.rockByTile?.[t]||["T","O","S","R"].includes(t))t=w.streamGroundTile?.(x,z)??(w.mine?":":"G");const color=w.arcaneTrial?.type==="cosmic"?(t==="#"?0x343c61:0x656993):t==="W"||t==="B"?0x877c5b:colors[t]??(w.dungeon?0x77796c:0x7fa76d);groundColors.set(k,color);return color;},palette=new Map(),rgb=c=>{if(!palette.has(c)){const q=new T.Color(c);palette.set(c,[q.r,q.g,q.b]);}return palette.get(c);},shade=(x,z)=>{const out=[0,0,0];for(const [a,b,q] of blendWeights(x,z)){const c=rgb(groundColor(a,b));for(let i=0;i<3;i++)out[i]+=c[i]*q;}const hole=slimeHoleColor(burrow,x,z);if(hole){const soil=rgb(hole.color);for(let i=0;i<3;i++)out[i]=out[i]*(1-hole.weight)+soil[i]*hole.weight;}const wear=trail?.(x,z)??0;if(wear){const soil=rgb(0x897757);for(let i=0;i<3;i++)out[i]+=(soil[i]-out[i])*wear;}const yard=w.practiceYard?practiceGroundWear(x,z):0;if(yard){const soil=rgb(0x937d57);for(let i=0;i<3;i++)out[i]+=(soil[i]-out[i])*yard*.75;}const n=.88+.19*landscapeNoise(x*.5,z*.5)+.07*landscapeNoise(x*2,z*2);const relief=w.id==="outside"?.65+.35*reliefShade(h,x,z):1;const grade=w.id==="outside"?slopeAt(h,x,z).grade:0,cliff=w.reservoir?.cliffWeight(x,z)??0,rockMix=Math.max(Math.min(.92,cliff*(.38+grade*.8)),Math.max(0,Math.min(.90,(grade-.55)/1.25))),rock=rgb(cliff>.1?0x797c74:0x858579),strata=.92+.09*Math.sin(h(x,z)*4.4+landscapeNoise(x*.9,z*.9)*2)+cliff*.055*Math.sin(h(x,z)*11+landscapeNoise(x*1.8,z*1.8)*3);return out.map((c,i)=>(c*(1-rockMix)+rock[i]*rockMix)*n*relief*(1+(strata-1)*rockMix));};if(!w.waterModel)w.waterModel=createWaterField({tile:(x,z)=>w.roomTerrain&&roomWet(roomCode(w,x,z))?".":this.tile(w,x,z),centerHeight:(x,z)=>visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside"),outdoor:w.id==="outside"});
  const heightCache=new Map(),h=(x,z)=>{const key=x+","+z;if(!heightCache.has(key))heightCache.set(key,this.height(w,x,z));return heightCache.get(key);},sub=WATER_SUBDIVISIONS;
  const addSurface=(data,mat,cast=false)=>{if(!data.indices.length)return;const mesh=new T.Mesh(createSurfaceGeometry(T,data),mat);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;mesh.castShadow=cast;root.add(mesh);};
- const shafts=(w.portals??[]).filter(p=>isMineShaft(p)&&p.x>=x0&&p.x<=x1&&p.y>=z0&&p.y<=z1);const pits=[...(w.customMines?.values()??[])].map(mineCut).filter(m=>m&&m.x<=x1+1&&m.y<=z1+1&&m.x+m.w>=x0&&m.y+m.h>=z0);const railCuts=railTunnelCuts(w,x0,z0,x1,z1,h);addSurface(cutExcavations(cutShaftTriangles(terrainData(x0,z0,x1,z1,(x,z)=>w.deepVoid?.has(x+","+z)||deepStairCut(w,x,z)?null:tile(x,z),h,shade,sub),shafts),[...pits,...railCuts]),this.surface.ground,true);for(const m of railCuts){const a=m.rail,roof=Math.max(a.height+1.8,h(a.x+.5,a.y+.5));this.piece(root,"box",0x68676b,a.x+.5,a.height-.16,a.y+.5,1,.12,1);if(roof>a.height+1.85)this.piece(root,"box",0x777b78,a.x+.5,(roof+a.height+1.65)/2,a.y+.5,1,roof-a.height-1.65,1);}for(const m of pits)addSurface(excavationMesh(m,h,x0,z0,x1,z1),this.surface.ground,true);
+ const shafts=(w.portals??[]).filter(p=>isMineShaft(p)&&p.x>=x0&&p.x<=x1&&p.y>=z0&&p.y<=z1);const pits=[...(w.customMines?.values()??[])].map(mineCut).filter(m=>m&&m.x<=x1+1&&m.y<=z1+1&&m.x+m.w>=x0&&m.y+m.h>=z0);const railCuts=railTunnelCuts(w,x0,z0,x1,z1,h);addSurface(cutExcavations(cutShaftTriangles(terrainData(x0,z0,x1,z1,(x,z)=>w.deepVoid?.has(x+","+z)||deepStairCut(w,x,z)?null:tile(x,z),h,shade,sub),shafts),[...pits,...railCuts,...centralTerrainOpenings(w,x0,z0,x1,z1)]),this.surface.ground,true);for(const m of railCuts){const a=m.rail,roof=Math.max(a.height+1.8,h(a.x+.5,a.y+.5));this.piece(root,"box",0x68676b,a.x+.5,a.height-.16,a.y+.5,1,.12,1);if(roof>a.height+1.85)this.piece(root,"box",0x777b78,a.x+.5,(roof+a.height+1.65)/2,a.y+.5,1,roof-a.height-1.65,1);}for(const m of pits)addSurface(excavationMesh(m,h,x0,z0,x1,z1),this.surface.ground,true);
  if(w.customMineFloor||w.deepMineFloor||w.batCave){const cave=caveShellMesh(w,w.deepMineFloor?()=>0:h,x0,z0,x1,z1);addSurface(cave.walls,this.surface.ground,true);if(cave.ceiling.indices.length){addSurface(cave.ceiling,this.surface.ground);root.children[root.children.length-1].userData.caveCeiling=true;}}
  if(w.roomTerrain){const data=roomWaterGeometry(w,x0,z0,x1,z1);addSurface(data.water,this.surface.water);addSurface(data.falls,this.surface.cascade);}
  if(w.deepLayout?.river?.fall)addSurface(deepWaterfallGeometry(w.deepLayout.river.fall,w.waterModel,x0,z0,x1,z1),this.surface.cascade);
@@ -369,12 +369,12 @@ export class ThreeWorld{
    ctx.fillStyle="#245160";ctx.fillRect(0,0,c.width,44);
    ctx.fillStyle="#efffff";ctx.font="bold 28px system-ui";ctx.fillText("WILLOWFIN CENTRAL  /  LIVE DEPARTURES",28,31);
    ctx.font="bold 19px system-ui";ctx.fillStyle="#93bdc5";
-   for(const [i,t] of ["TIME","DESTINATION","PLAT","STATUS"].entries())ctx.fillText(t,[28,142,588,688][i],74);
+   for(const [i,t] of ["TIME","DESTINATION","PLAT","STATUS"].entries())ctx.fillText(t,[28,171,588,688][i],74);
    ctx.font="bold 23px monospace";
    for(const [i,row] of m.userData.departures(now).entries()){
     const y=112+i*51;ctx.fillStyle=i%2?"#102e37":"#133944";ctx.fillRect(13,y-24,c.width-26,43);
     ctx.fillStyle="#ffce78";ctx.fillText(row.time,28,y+3);
-    ctx.fillStyle="#f0ffff";ctx.fillText(row.destination,142,y+3,425);ctx.fillText(row.platform,602,y+3);
+    ctx.fillStyle="#f0ffff";ctx.fillText(row.destination,171,y+3,398);ctx.fillText(row.platform,602,y+3);
     ctx.fillStyle="#87e0b2";ctx.fillText(row.status,688,y+3,184);
    }
    m.map.needsUpdate=true;
@@ -438,7 +438,11 @@ export class ThreeWorld{
     drawStationServices((...args)=>this.add(...args),w,stop,(...args)=>this.terminalSign(...args),(...args)=>this.terminalScreen(...args));
     if(stop.stationId==="willowfin-central"){
      const {u,v}=centralLocal(stop,p.x/w.tileSize,p.y/w.tileSize),room=stationRoomAt(u,v,1.4);
-     if(room)for(const offset of [-2.6,2.6]){
+     const floor=centralDeckAt(w,p.x/w.tileSize,p.y/w.tileSize);
+     if(floor!==null&&floor<stop.height-.45){
+      const lamp=new this.T.PointLight(0xffdfb4,9,7,1.75);
+      lamp.position.set(p.x/w.tileSize, floor+1.95, p.y/w.tileSize);this.signRoot.add(lamp);
+     }else if(room)for(const offset of [-2.6,2.6]){
       const lamp=new this.T.PointLight(0xffe8c5,19,9,1.8);
       const x=stop.x+.5+offset-v,z=stop.y+.5+(room.u0+room.u1)/2;
       lamp.position.set(x,stop.height+Math.min(3.1,room.height-.5),z);this.signRoot.add(lamp);
@@ -1497,7 +1501,13 @@ export class ThreeWorld{
   else{camera.aspect=aspect;camera.fov=65;}
   const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor||w.deepMineFloor||w.batCave),roof=enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;
 if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGatePanel.position.y=progress*2.7;this.deepGatePanel.visible=progress<1;}if(this.deepExitGatePanel){const q=w.deepArenaExitOpen?clamp((time*1000-(w.deepBossUnsealAt??0))/1200,0,1):0;this.deepExitGatePanel.position.y=q*q*(3-2*q)*2.7;this.deepExitGatePanel.visible=q<1;}
+  const lower=centralLowerView(w,px,pz);
   const blocked=(x,y,z)=>{
+   if(lower){
+    const section=centralLowerView(w,x,z);
+    if(section)return centralBlocked(w,x,z,.07)||y<section.floor+.06||y>section.roof-.16;
+    if(y<lower.floor+2.45)return true;
+   }
    const tile=this.tile(w,Math.floor(x),Math.floor(z)),floor=enclosed&&!w.roomTerrain?roof-CEILING_HEIGHT:this.height(w,x,z);
    const doorway=p.doorPassage?.sceneId===w.id?doorLocal(p.doorPassage.frame,x,z):null;
    if(doorway&&doorway.depth>=-1.8&&doorway.depth<.15&&Math.abs(doorway.side)<.34&&y>py+.10&&y<py+1.48)return false;
@@ -1513,7 +1523,13 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
    else{pose.target[1]=clamp(pose.target[1],floor+.48,limit);pose.position[1]=clamp(pose.position[1],floor+.40,limit);const d=Math.hypot(pose.position[0]-px,pose.position[2]-pz),scale=Math.min(1,2.5/Math.max(.001,d));pose.position[0]=px+(pose.position[0]-px)*scale;pose.position[2]=pz+(pose.position[2]-pz)*scale;}
   }
   camera.updateProjectionMatrix();
-  if(mode==="third"&&!flying){const start=[px,Math.max(this.height(w,px,pz)+.35,Math.min(py+.85,roof==null?Infinity:roof-.34)),pz];pose.position=safeCameraPosition(start,pose.position,blocked,.17);}
+  if(lower&&!flying){
+   if(mode==="first"){
+    const old=pose.position[1];pose.position[1]=clamp(old,lower.floor+.26,lower.roof-.27);
+    pose.target[1]+=pose.position[1]-old;
+   }else pose.position[1]=Math.min(pose.position[1],lower.roof-.32);
+  }
+  if(mode==="third"&&!flying){const start=[px,lower?Math.min(py+.80,lower.roof-.35):Math.max(this.height(w,px,pz)+.35,Math.min(py+.85,roof==null?Infinity:roof-.34)),pz];pose.position=safeCameraPosition(start,pose.position,blocked,.17);}
   if(cinematic){
    const elapsed=time*1000-cinematic.start,lerp=(a,b,k)=>a+(b-a)*k,smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
    const bx=cinematic.bossX,bz=cinematic.bossZ;
