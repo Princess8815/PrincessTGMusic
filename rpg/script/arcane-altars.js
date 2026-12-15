@@ -1,3 +1,4 @@
+import {LAW_GARDEN_TILE,PARK_AIR_TILE,PARK_ORIGIN} from "./theme-park-world.js";
 import {drawAltarStone} from "./altar-stone-art.js";
 import {AIR_WIDTH,AIR_HEIGHT,AIR_SPAWN,AIR_EXIT,AIR_CENTER,airSanctuaryTiles} from "./air-sanctuary.js";
 import {roomScene} from "./dev-rooms.js";
@@ -28,9 +29,9 @@ const altarName = type => capital(type) + " Altar";
 const portalFor = (world, type) => world.portals?.find(p => p.arcaneAltar === type && !p.arcaneExit);
 
 const PARK_ID="starlight-boardwalk";
-export const BOARDWALK_AIR_ALTAR=Object.freeze({x:16,y:-36});
-export const BOARDWALK_AIR_RETURN=Object.freeze({x:16,y:-37});
-const LEGACY_STARTER_AIR=Object.freeze({x:34,y:22});
+export const BOARDWALK_AIR_ALTAR=PARK_AIR_TILE;
+export const BOARDWALK_AIR_RETURN=Object.freeze({x:BOARDWALK_AIR_ALTAR.x,y:BOARDWALK_AIR_ALTAR.y+1});
+const LEGACY_STARTER_AIR=[{x:34,y:22},{x:16,y:-36}];
 const atTile=(x,y,point)=>x===point.x&&y===point.y;
 const outdoorAltarArrival=portal=>portal.arcaneAltar==="air"&&atTile(portal.x,portal.y,BOARDWALK_AIR_ALTAR)?{...BOARDWALK_AIR_RETURN}:{x:portal.x,y:portal.y};
 const parkLawPortal=world=>portalFor(world.interiors?.[PARK_ID]??{},"law");
@@ -48,11 +49,13 @@ export function installStarterAirAltar(world,x=BOARDWALK_AIR_ALTAR.x,y=BOARDWALK
 }
 
 export function installThemeParkLawAltar(world){
- const park=world.interiors?.[PARK_ID],x=13,y=68;
+ const outdoor=!!world.outdoorBoardwalk,park=outdoor?world:world.interiors?.[PARK_ID];
+ const {x:lx,y:ly}=LAW_GARDEN_TILE,x=lx+(outdoor?PARK_ORIGIN.x:0),y=ly+(outdoor?PARK_ORIGIN.y:0);
  if(!park||parkLawPortal(world)||portalFor(world,"law")||park.portals?.some(p=>p.x===x&&p.y===y))return false;
  const target=idFor("law"),portal={assetId:target,x,y,target,arcaneAltar:"law",arcaneRotation:0,label:"Enter Law Altar"};
  (park.portals??=[]).push(portal);
  world.interiors[target]=makeArcaneAltarScene(world,"law",portal,park.id,{x,y:y+1});
+ if(outdoor)(world.returnPoints??={})[target]={x,y:y+1};
  park.assetRevision=(park.assetRevision??0)+1;
  return true;
 }
@@ -112,7 +115,7 @@ export function applyArcaneAltarEdit(world,e,check) {
  const old=portalFor(world,e.id),id=idFor(e.id);
  // Old installations on the former default tile should point to the Boardwalk
  // clearing too. Preserve authored Air Altars at all other locations.
- const legacyAir=e.id==="air"&&world.alwaysStarterAir&&atTile(e.x,e.y,LEGACY_STARTER_AIR);
+ const legacyAir=e.id==="air"&&world.alwaysStarterAir&&LEGACY_STARTER_AIR.some(p=>atTile(e.x,e.y,p));
  const {x,y}=legacyAir?BOARDWALK_AIR_ALTAR:e;
  if(e.action==="remove"){
   if(!old||old.starterAir||old.assetId!==e.source)return false;

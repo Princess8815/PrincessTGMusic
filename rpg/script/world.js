@@ -201,10 +201,10 @@ export async function loadWorld({placements=true}={}) {
   relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
   addCombatGrounds(world);
   addMountainBatCave(world);
-  addThemePark(world);installThemeParkLawAltar(world);
   installWillowfinHeadwaters(world);
   clearGroveShopSite(world);
   addRegionalCities(world,elevationAtGlobal,(x,z)=>sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(z+.5,HOME_Y),{}));
+  addThemePark(world);installThemeParkLawAltar(world);
   installSecretSkilling(world);
   installMissingRuneWorld(world);
   installPracticeYard(world);

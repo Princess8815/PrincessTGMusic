@@ -1,3 +1,4 @@
+import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js";
 // Art is built from the same tile-space path and mechanism samples used by the
 // ride runtime, so the moving car and the rails don't drift apart.
 import {PARK_RIDES,parkRideDock,parkRideMechanism,parkRidePose,parkRideTrack} from "./theme-park-rides.js";
@@ -284,13 +285,14 @@ function gate(a,x,y,z,c,text,yaw=0,width=3.7){
  }
  a.label(text,p3(x,y+2.33,z),width+.29,.70,c,yaw);
 }
-export function buildThemePark3D(view,scene){
+export function buildThemePark3D(view,scene,x,z){
+ const park=scene.outdoorBoardwalk??scene,base=scene.outdoorBoardwalk?PARK_LEVEL:0,ox=park.x??0,oz=park.y??0;
  const exterior=(scene.portals??[]).find(p=>p.themeParkGate===true&&!scene.themePark);
- const stations=scene.parkStations??[];
- if(!scene.themePark&&!exterior)return null;
+ const stations=park.parkStations??[];
+ if(!scene.themePark&&!exterior&&!outdoorParkContains(scene,x,z,30))return null;
  if(parkState(view,scene))return parkState(view,scene).root;
  const T=view.T,root=new T.Group(),a=art(view,root),animated=new Map();
- root.name=scene.themePark?"Starlight Boardwalk scenery":"Starlight Boardwalk trail arch";
+ root.name=exterior?"Starlight Boardwalk trail arch":"Starlight Boardwalk scenery";root.position.y=base;
  view.staticRoot.add(root);
  if(exterior){
   const x=exterior.x+.5,z=exterior.y+.5,y=view.height?.(scene,x,z)??0;
@@ -304,16 +306,16 @@ export function buildThemePark3D(view,scene){
    else if(s.id==="willow-log-flume"||s.id==="rapids-rafts")waterRide(a,s);
    else mechanism(view,s,a,root,animated);
   }
-  landscaping(a,scene);
-  if(scene.width>2&&scene.height>2){
-   const W=scene.width,H=scene.height;
-   for(const x of [.6,W-.6])fence(a,x,H/2,Math.PI/2,H-1.2,0,0x4b5667);
-   fence(a,W/2,.64,0,W-1.2,0,0x4b5667);
+  landscaping(a,park);
+  if(park.width>2&&park.height>2){
+   const W=park.width,H=park.height;
+   for(const x of [.6,W-.6])fence(a,ox+x,oz+H/2,Math.PI/2,H-1.2,0,0x4b5667);
+   fence(a,ox+W/2,oz+.64,0,W-1.2,0,0x4b5667);
    const edge=43.5,gap=4.5;
-   fence(a,(edge-gap/2+.6)/2,H-.64,0,edge-gap/2-.6,0,0x4b5667);
-   fence(a,(W-.6+edge+gap/2)/2,H-.64,0,W-.6-edge-gap/2,0,0x4b5667);
+   fence(a,ox+(edge-gap/2+.6)/2,oz+H-.64,0,edge-gap/2-.6,0,0x4b5667);
+   fence(a,ox+(W-.6+edge+gap/2)/2,oz+H-.64,0,W-.6-edge-gap/2,0,0x4b5667);
   }
-  gate(a,43.5,0,77.1,0x61409a,"Starlight Boardwalk",0,4.4);
+  gate(a,ox+43.5,0,oz+77.1,0x61409a,"Starlight Boardwalk",0,4.4);
  }
  a.flush();
  const cache=states.get(view)??new WeakMap();states.set(view,cache);
@@ -389,10 +391,13 @@ function queueTarget(view,target,time){
  g.userData.queueGuide.position.y=.58+Math.sin(time*4)*.15;g.position.set(target.x,target.y,target.z);
 }
 export function updateThemePark3D(view,scene,p,time,near){
- if(!scene.themePark||!p)return;
+ if(!p)return;
+ const park=scene.outdoorBoardwalk??scene,base=scene.outdoorBoardwalk?PARK_LEVEL:0;
+ if(!scene.themePark&&!outdoorParkContains(scene,p.x/scene.tileSize,p.y/scene.tileSize,30))return;
  const visible=near??((x,z)=>Math.hypot(x-p.x/scene.tileSize,z-p.y/scene.tileSize)<28);
  const snapshot=p.parkRideView??scene.parkRideView??{},moving=snapshot.vehicles??[],state=parkState(view,scene);
- for(const s of scene.parkStations??[]){
+ const vehicle=(id,key,pose,variant)=>rideVehicle(view,id,key,pose?{...pose,y:pose.y+base}:pose,variant);
+ for(const s of park.parkStations??[]){
   if(!PARK_RIDES[s.id]||!theme[s.id]||!(visible(s.x,s.z)||moving.some(v=>v.rideId===s.id&&safe(v.pose)&&visible(v.pose.x,v.pose.z))))continue;
   const ride=moving.find(v=>v.rideId===s.id),prog=trim(finite(ride?.progress),0,1);
   const current=ride?.pose??parked(s,prog);
@@ -403,26 +408,26 @@ export function updateThemePark3D(view,scene,p,time,near){
    if(m)for(let i=1;i<6;i++){
     const start=Math.atan2((current?.y??m.y-m.radius)-m.y,(current?.x??m.x)-m.x);
     const a=start+i*TAU/6;
-    rideVehicle(view,s.id,s.id+":"+i,p3(m.x+Math.cos(a)*m.radius,m.y+Math.sin(a)*m.radius,m.z),i);
+    vehicle(s.id,s.id+":"+i,p3(m.x+Math.cos(a)*m.radius,m.y+Math.sin(a)*m.radius,m.z),i);
    }
-   rideVehicle(view,s.id,s.id,current);
+   vehicle(s.id,s.id,current);
   }else if(s.id==="lily-carousel"){
    for(let i=0;i<6;i++){
-    const pose=parkRidePose(s.id,s,prog,i);rideVehicle(view,s.id,s.id+":"+i,pose,i);
+    const pose=parkRidePose(s.id,s,prog,i);vehicle(s.id,s.id+":"+i,pose,i);
    }
-  }else rideVehicle(view,s.id,s.id,current);
+  }else vehicle(s.id,s.id,current);
  }
- for(const o of scene.objects??[]){
+ for(const o of park.objects??[]){
   if(o.type!=="park-npc"||!visible(o.x+.5,o.y+.5))continue;
-  const g=view.entity("park-npc:"+o.id,"axolotl",o,o.name??"");g.position.set(o.x+.5,0,o.y+.5);
+  const g=view.entity("park-npc:"+o.id,"axolotl",o,o.name??"");g.position.set(o.x+.5,base,o.y+.5);
   view.animateCharacter?.(g,o.x+.5,o.y+.5,time,false,null,false,1,false,false,o.facing);
  }
- if(snapshot.player?.phase==="queue")queueTarget(view,snapshot.player.target,time);
+ if(snapshot.player?.phase==="queue")queueTarget(view,snapshot.player.target?{...snapshot.player.target,y:snapshot.player.target.y+base}:null,time);
  const px=p.x/scene.tileSize,pz=p.y/scene.tileSize;
  const guests=(snapshot.guests??[]).filter(g=>safe(g)&&visible(g.x,g.z)).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz)).slice(0,20);
  for(const guest of guests){
   const g=view.entity("park-guest:"+guest.id,"axolotl",{skin:guest.skin,gills:guest.gills},"");
-  g.position.set(guest.x,guest.y,guest.z);
+  g.position.set(guest.x,guest.y+base,guest.z);
   const record=view.entities?.get("park-guest:"+guest.id);
   if(record?.shadow)record.shadow.visible=guest.state!=="riding";
   if(view.animateCharacter)view.animateCharacter(g,guest.x,guest.z,time,guest.moving,null,false,1,false,false,Math.PI-finite(guest.yaw));

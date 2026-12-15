@@ -61,7 +61,7 @@ export function questLocations(game,scene){
    if(scene.id==="townhall"){put(q,object("mayor-maribel"),"Mayor Maribel");if(stage===1)put(q,portal("rat-cellar")??object("cellar-stairs"),"Mayor's Cellar");}
    if(stage===1&&scene.id==="rat-cellar")put(q,boss("rat-king"),"Rat King");
   }else if(q.id===BOARDWALK_CHAPTER){
-   if(outside)put(q,portal("starlight-boardwalk"),"Starlight Boardwalk");
+   if(outside)put(q,object(q.parkTarget)??object("keeper-iris")??portal("starlight-boardwalk"),"Starlight Boardwalk");
    else if(scene.themePark)put(q,object(q.parkTarget),"The Last Lantern");
   }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target)??object(q.startNpc);put(q,target,target?.name??target?.label??q.start);}else if(scene.id===q.interiorScene)put(q,object(q.interiorTarget),"Librarian Elowen");}else put(q,object(q.startNpc),q.start);
  }

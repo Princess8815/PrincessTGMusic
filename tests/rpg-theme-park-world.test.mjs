@@ -1,10 +1,13 @@
+import {parkInteractive,updatePark} from "../rpg/script/theme-park-runtime.js";
+import {prepareWorldAssets} from "../rpg/script/world-assets.js";
+import {readFile} from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,themeParkTrailPath} from "../rpg/script/theme-park-world.js";
-import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "../rpg/script/expedition.js";
+import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,legacyBoardwalkExit,PARK_ORIGIN,PARK_STATION_APPROACH,themeParkTrailPath} from "../rpg/script/theme-park-world.js";
+import {ExpeditionWindow,areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "../rpg/script/expedition.js";
 import {access} from "../rpg/script/world-atlas.js";
 import {slopeAt,groundHeight} from "../rpg/script/landscape-3d.js";
-import {canOccupy,terrainAt} from "../rpg/script/world.js";
+import {canOccupy,loadWorld,terrainAt} from "../rpg/script/world.js";
 import {WALK_GRADE} from "../rpg/script/slope-physics.js";
 import {moveThroughPortal,portalNear,portalMembershipAllowed} from "../rpg/script/house.js";
 import {CITY,addNorthernCity,cityTile} from "../rpg/script/northern-city.js";
@@ -29,31 +32,42 @@ function walkable(w,start){
 }
 const near=(seen,x,z)=>[[0,-1],[1,0],[0,1],[-1,0]].some(([dx,dz])=>seen.has(tileKey(x+dx,z+dz)));
 
-test("the outside route from Silverfin is public, gentle and matches the city path surface if authored",()=>{
- const w=testWorld();const park=addThemePark(w);
- assert.equal(addThemePark(w),park);
- assert.equal(w.portals.length,1);
- const lanes=[[31,23,-36],[23,12,-38]];
- for(const [high,low,z] of lanes)for(let x=low;x<=high;x++){
-  assert.ok(occupied(w,x+.5,z+.5)||x===PARK_OUTSIDE_GATE.x);
-  assert.match(w.visualTile(x,z),/P/);
-  assert.ok(slopeAt((a,b)=>groundHeight(w,a,b),x+.5,z+.5).grade<WALK_GRADE);
- }
- for(let z=-38;z<=-36;z++)assert.ok(occupied(w,23.5,z+.5));
- assert.ok(CITY.x>31);
- assert.equal(themeParkTrailPath(w,14,-38).id,"gravel");
- w.assetPaths=new Map([["31,-36",{id:"cobble",rotation:0}],["18,-38",{id:"brick",rotation:3}]]);
- assert.equal(themeParkTrailPath(w,14,-38).id,"cobble");
- assert.equal(themeParkTrailPath(w,18,-38).id,"brick");
- const [portal]=w.portals,pl={mapId:"outside",x:(portal.x+.5+.7)*32,y:(portal.y+.5)*32,facing:"left"};
- assert.equal(portalNear(w,pl),portal);assert.ok(portalMembershipAllowed(w,pl,portal));
- assert.equal(moveThroughPortal(w,pl,portal),park);
- const [exit]=park.portals;
- assert.deepEqual([pl.x,pl.y],[(PARK_ENTRY.x+.5)*32,(PARK_ENTRY.y+.5)*32]);
- assert.deepEqual([exit.x,exit.y],[PARK_EXIT.x,PARK_EXIT.y]);
- assert.equal(moveThroughPortal(w,pl,exit),w);
- assert.deepEqual([pl.x,pl.y],[(PARK_OUTSIDE_RETURN.x+.5)*32,(PARK_OUTSIDE_RETURN.y+.5)*32]);
- assert.ok(occupied(w,pl.x/32,pl.y/32));
+test("the actual overworld streams the complete park and its dry walk-in rail approach",async()=>{
+ const fetch=globalThis.fetch,warn=console.warn;
+ globalThis.fetch=async u=>new Response(await readFile(new URL(u)));console.warn=()=>{};
+ try{
+  const w=await loadWorld({placements:false}),t=w.tileSize;
+  const p={mapId:"outside",x:(PARK_STATION_APPROACH.x+1.5)*t,y:(PARK_STATION_APPROACH.y+.5)*t,radius:10,paidMembership:false};
+  prepareWorldAssets(w);const stream=new ExpeditionWindow(w);stream.attach(p,{deferLadders:true});
+  const park=w.outdoorBoardwalk;
+  assert.ok(park&&addThemePark(w)===park);
+  assert.equal(w.interiors[THEME_PARK],undefined);
+  assert.ok(!w.portals.some(o=>o.target===THEME_PARK));
+  assert.ok(occupied(w,p.x/t,p.y/t),"station landing");
+  assert.equal(PARK_STATION_APPROACH.x,-885);assert.equal(PARK_STATION_APPROACH.y,-501);
+  for(let z=PARK_OUTSIDE_GATE.y;z<=PARK_STATION_APPROACH.y;z++){
+   assert.ok(occupied(w,PARK_OUTSIDE_GATE.x+.5,z+.5));
+   assert.ok(themeParkTrailPath(w,PARK_OUTSIDE_GATE.x,z));
+   assert.ok(slopeAt((x,y)=>groundHeight(w,x,y),PARK_OUTSIDE_GATE.x+.5,z+.5).grade<WALK_GRADE);
+  }
+  assert.ok(Math.hypot(PARK_OUTSIDE_GATE.x-CITY.x,PARK_OUTSIDE_GATE.y-CITY.y)>400);
+  for(const ride of PARK_RIDE_PLOTS){
+   const x=PARK_ORIGIN.x+ride.x,z=PARK_ORIGIN.y+ride.z,front=z+ride.depth/2;
+   assert.ok(!occupied(w,x,z),ride.id+" body");
+   for(const [xx,zz] of [[x,front-.8],[x+2.4,front+1.1],[x,front+3]])assert.ok(occupied(w,xx,zz),ride.id+" access");
+  }
+  const iris=w.objects.find(o=>o.id==="keeper-iris");
+  p.x=(iris.x+.5)*t;p.y=(iris.y+1.5)*t;
+  const g={world:w,scene:w,player:p};
+  assert.equal(parkInteractive(g)?.id,"keeper-iris");assert.equal(updatePark(g,100),false);
+  assert.equal(park.parkStations.length,6);
+  const restored=legacyBoardwalkExit(w,{mapId:THEME_PARK,x:4*t,y:8*t});
+  assert.equal(restored.mapId,"outside");assert.ok(occupied(w,restored.x/t,restored.y/t));
+  const law=w.portals.find(o=>o.arcaneAltar==="law");
+  assert.deepEqual([law.x,law.y],[PARK_ORIGIN.x+LAW_GARDEN_TILE.x,PARK_ORIGIN.y+LAW_GARDEN_TILE.y]);
+  assert.equal(w.interiors[law.target].portals[0].target,"outside");
+  assert.ok(occupied(w,law.x+.5,law.y+1.5));
+ }finally{globalThis.fetch=fetch;console.warn=warn;}
 });
 
 test("all six stations have walkable board, exit and queue, without entering the active ride plot",()=>{

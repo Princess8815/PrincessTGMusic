@@ -26,15 +26,15 @@ function boardwalkWorld(){
 test("the starter Air Altar is on the public Boardwalk approach with a safe return, not inside the park",()=>{
  const w=boardwalkWorld(),{x,y}=BOARDWALK_AIR_ALTAR,arrival=BOARDWALK_AIR_RETURN,t=w.tileSize;
  assert.ok(x<CITY.x&&x>PARK_OUTSIDE_GATE.x);
- assert.ok(!w.interiors[THEME_PARK].portals.some(p=>p.arcaneAltar==="air"));
- assert.ok(themeParkTrailPath(w,x,PARK_OUTSIDE_GATE.y));
- assert.ok(!themeParkTrailPath(w,x,y));
+ assert.ok(!w.interiors[THEME_PARK]);
+ assert.ok(themeParkTrailPath(w,PARK_OUTSIDE_GATE.x,PARK_OUTSIDE_GATE.y));
+ assert.ok(themeParkTrailPath(w,x,y));
  for(const p of [{x,y:PARK_OUTSIDE_GATE.y},arrival,BOARDWALK_AIR_ALTAR]){
   assert.ok(w.accessTile(p.x,p.y),"free-player access");
   assert.ok(canOccupy(w,(p.x+.5)*t,(p.y+.5)*t,11),"clear walking space");
   assert.ok(slopeAt((a,b)=>groundHeight(w,a,b),p.x+.5,p.y+.5).grade<WALK_GRADE,"gentle approach");
  }
- const player={mapId:"outside",x:(arrival.x+.5)*t,y:(arrival.y+.5)*t,facing:"down",arcaneLocator:"air"};
+ const player={mapId:"outside",x:(arrival.x+.5)*t,y:(arrival.y+.5)*t,facing:"up",arcaneLocator:"air"};
  const locator=arcaneLocatorTarget(w,player),p=portalNear(w,player);
  assert.deepEqual([locator.tileX,locator.tileY,locator.mapId],[x,y,"outside"]);
  assert.equal(p.target,"arcane-altar-air");
@@ -68,10 +68,12 @@ test("the actual streamed world has no rock or tree on the Air Altar approach or
   const w=await loadWorld({placements:false}),t=w.tileSize,{x,y}=BOARDWALK_AIR_ALTAR;
   const player={mapId:"outside",x:(x+.5)*t,y:(y+.5)*t,radius:11,paidMembership:false};
   prepareWorldAssets(w);new ExpeditionWindow(w).attach(player,{deferLadders:true});
-  for(let z=PARK_OUTSIDE_GATE.y;z<=y;z++){
-   assert.match(w.visualTile(x,z),/^[GLP]$/);
-   assert.ok(canOccupy(w,(x+.5)*t,(z+.5)*t,11));
-   assert.ok(slopeAt((a,b)=>groundHeight(w,a,b),x+.5,z+.5).grade<WALK_GRADE);
+  const gate=PARK_OUTSIDE_GATE;
+  const points=[...Array.from({length:y-gate.y+1},(_,i)=>[gate.x,gate.y+i]),...Array.from({length:x-gate.x+1},(_,i)=>[gate.x+i,y]),[x,y+1]];
+  for(const [tx,z] of points){
+   assert.match(w.visualTile(tx,z),/^[GLP]$/);
+   assert.ok(canOccupy(w,(tx+.5)*t,(z+.5)*t,11),tx+","+z);
+   assert.ok(slopeAt((a,b)=>groundHeight(w,a,b),tx+.5,z+.5).grade<WALK_GRADE);
   }
  }finally{globalThis.fetch=fetch;console.warn=warn;}
 });
