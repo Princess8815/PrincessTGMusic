@@ -10,10 +10,9 @@ const PARK_RAW_LEVEL=PARK_LEVEL/.44;
 export const PARK_OUTSIDE_GATE={x:PARK_ORIGIN.x+43,y:PARK_ORIGIN.y+78};
 export const PARK_OUTSIDE_RETURN={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+2};
 export const PARK_STATION_APPROACH={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+13};
-export const PARK_AIR_TILE=Object.freeze({x:PARK_OUTSIDE_GATE.x+4,y:PARK_OUTSIDE_GATE.y+5});
 const TRAIL=[[PARK_OUTSIDE_GATE.x,PARK_OUTSIDE_GATE.y],[PARK_STATION_APPROACH.x,PARK_STATION_APPROACH.y],
  [PARK_STATION_APPROACH.x+8,PARK_STATION_APPROACH.y+3]];
-const AIR_SPUR=Array.from({length:5},(_,i)=>[PARK_OUTSIDE_GATE.x+i,PARK_AIR_TILE.y]);
+
 export function outdoorParkContains(world,x,z,margin=0){
  const p=world?.outdoorBoardwalk;
  return !!p&&x>=p.x-margin&&z>=p.y-margin&&x<p.x+p.width+margin&&z<p.y+p.height+margin;
@@ -40,9 +39,12 @@ const centers=(function(){
   for(let j=0;j<steps;j++)tiles.push([Math.round(x+j*dx/steps),Math.round(z+j*dz/steps)]);
  }
  tiles.push(TRAIL.at(-1));
- return [...tiles,...AIR_SPUR];
+ return tiles;
 })();
 const trailCenters=new Set(centers.map(([x,z])=>key(x,z)));
+// Keep the old hillside footpath, without bringing back the park gate.
+const altarTrail=[[12,-38],[23,-38],[23,-37],...Array.from({length:9},(_,i)=>[23+i,-36]),...Array.from({length:10},(_,i)=>[13+i,-38])];
+const altarTrailKeys=new Set(altarTrail.map(([x,z])=>key(x,z)));
 export const PARK_RIDE_PLOTS=[
  {id:"star-coaster",name:"Starlight Comet Coaster",x:16,z:15,width:24,depth:22,theme:"astral",path:"cobble",color:0x786dda},
  {id:"moon-wheel",name:"Moonlight Observation Wheel",x:44,z:15,width:14,depth:10,theme:"moon",path:"sand",color:0xe1b858},
@@ -60,21 +62,22 @@ export const LAW_GARDEN_TILE={x:13,y:68};
 
 function approachTiles(w){
  w.combatTerrain??=new Map();
- for(const [x,z] of centers){
-  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+ for(const [x,z,local] of [...centers,...altarTrail.map(([x,z])=>[x,z,true])]){
+  for(let dx=local?0:-1;dx<=(local?0:1);dx++)for(let dz=-1;dz<=1;dz++){
    const tx=x+dx,tz=z+dz,k=key(tx,tz),current=w.combatTerrain.get(k);
    // No buildings, doors or edited water are rewritten. Existing authored
    // assetPaths are rendered ahead of this path and retain their surface style.
    const tile=w.tiles?.[tz]?.[tx];
    if((tile&&!"GLP@".includes(tile))||(current&&!"GLP@".includes(current)))continue;
    const occupied=(w.buildings??[]).some(b=>tx>=b.x-1&&tx<b.x+(b.width??1)+1&&tz>=b.y-1&&tz<b.y+(b.height??1)+1);
-   if(!occupied)w.combatTerrain.set(k,trailCenters.has(k)?"P":current??"G");
+   if(!occupied)w.combatTerrain.set(k,(trailCenters.has(k)||altarTrailKeys.has(k))?"P":current??"G");
   }
  }
 }
 export function themeParkTrailPath(w,x,z){
  if(w.id!=="outside"||!w.outdoorBoardwalk)return null;
  if(w.streamGroundTile?.(x,z)==="W"||w.assetGround?.has(key(x,z)))return null;
+ if(altarTrailKeys.has(key(x,z)))return {id:"gravel",rotation:1};
  return w.outdoorBoardwalk.paths.get(key(x,z))??(trailCenters.has(key(x,z))?{id:"wood",rotation:0}:null);
 }
 
