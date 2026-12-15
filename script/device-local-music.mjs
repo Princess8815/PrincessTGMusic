@@ -45,7 +45,7 @@ async function mediaInfo(file){
   const recognized=ext==="mp3"?(magic(0,"ID3")||frame):ext==="wav"?((magic(0,"RIFF")||magic(0,"RF64"))&&magic(8,"WAVE")):
     ext==="m4a"?magic(4,"ftyp"):ext==="aac"?frame:ext==="flac"?magic(0,"fLaC"):magic(0,"OggS");
   if(!recognized) throw Error("This file does not look like the selected audio format.");
-  return {mime:LABELS.get(ext),title:name.replace(/\.[^.]+$/,"")};
+  return {mime:LABELS.get(ext),title:name.replace(/\.[^.]+$/,""),extension:ext};
 }
 
 export async function listDeviceMusic(uid) {
@@ -69,7 +69,8 @@ export async function addDeviceMusic(uid,file,{title}={}) {
   checkUid(uid);
   const info=await mediaInfo(file);
   const clean=String(title??info.title).replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,160)||"Untitled track";
-  const row={uid,id:"device:"+crypto.randomUUID(),title:clean,mime:info.mime,size:file.size,createdAt:Date.now()};
+  const filename=clean.replace(/[<>:"/\\|?*]/g,"_").replace(/[. ]+$/,"")||"Untitled track";
+  const row={uid,id:"device:"+crypto.randomUUID(),title:clean,filename:filename+"."+info.extension,mime:info.mime,size:file.size,createdAt:Date.now()};
   const db=await openDb();
   const tx=db.transaction([META,AUDIO],"readwrite");
   const meta=tx.objectStore(META), audio=tx.objectStore(AUDIO);
