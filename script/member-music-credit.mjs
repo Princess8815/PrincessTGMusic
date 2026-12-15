@@ -17,5 +17,5 @@ export async function withPrincessTGMusicCredit(wavBlob, tracks) {
   const riffSize=wavBlob.size-8+info.length;
   if(riffSize>0xffffffff)throw Error("Music attribution exceeds the WAV size limit.");
   view.setUint32(4,riffSize,true);
-  return new Blob([head,wavBlob.slice(12),info],{type:"audio/wav"});
+  return new Blob([head,info,wavBlob.slice(12)],{type:"audio/wav"});
 }
