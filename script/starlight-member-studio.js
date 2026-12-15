@@ -199,7 +199,7 @@ async function render(expected,n){
  $("generate").disabled=!list.length;$("save").disabled=!list.length;
  paintSongs();
  $("tier").textContent=(details.tier==="bubbles"?"Free":title(details.tier))+" · Your ElevenLabs workspace";
- $("music-note").textContent=details.canUsePrincessMusic?(tracks.length?"The PrincessTG choices are approved, watermarked copies.":"Your tier includes approved PrincessTG tracks, but none are available in this preview."):"Mix with your own local songs. Approved PrincessTG tracks require Aqualily or Marina.";
+ $("music-note").textContent=details.canUsePrincessMusic?(tracks.length?"PrincessTG choices use verified, watermarked Firebase playback files.":"Your tier includes approved PrincessTG tracks, but none are available in this preview."):"Mix with your own local songs. Approved PrincessTG tracks require Aqualily or Marina.";
  $("studio").hidden=false;$("setup").open=false;if(canUseAdvancedTools)paintPresets();
  await mountRoadmap(expected,n);
  if(n!==serial)return;

@@ -46,7 +46,7 @@ export function makeLocalMemberVoice({
  previewTier=process.env.MEMBER_ELEVENLABS_PREVIEW_TIER,
  pairCode=String(randomInt(10000000,100000000)),
  verifyAccount, memberTier=readMemberTier, fetchProvider=fetch,
- announce=()=>{}, now=Date.now, musicAssets, fetchDownload
+ announce=()=>{}, now=Date.now, musicAssets:approvedMusicAssets, ownerPreviewMusicAssets, fetchDownload
 }={}){
  const valid=enabled&&ORIGIN.test(origin||"")&&/^[a-zA-Z0-9_-]{20,200}$/.test(key||"")&&!/^(sk-|sk_(?:test|live)_)/.test(key||"")&&/^\d{8}$/.test(pairCode);
  if(valid)announce(pairCode);
@@ -77,6 +77,7 @@ export function makeLocalMemberVoice({
    if(ownerUid&&account.uid!==ownerUid)return problem("This connector is paired to a different site account.",403);
    tier=account.owner===true&&(previewTier==="bubbles"||MEMBER_TIERS.has(previewTier))?previewTier:await memberTier(token,account.uid);
   }catch(e){return problem("Couldn’t verify the site account or membership.",[401,403,503].includes(e?.status)?e.status:503);}
+  const musicAssets=(account.owner===true && ownerPreviewMusicAssets) || approvedMusicAssets;
   const canUseAdvancedTools=MEMBER_TIERS.has(tier),canUsePrincessMusic=tier==="aqualily"||tier==="marina";
   const path=new URL(req.url).pathname,method=req.method;
   if(path==="/member-local-voice/status"&&method==="GET")return json({

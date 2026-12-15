@@ -1,4 +1,4 @@
-import {firebaseApprovedMusic} from "./member-firebase-music.mjs";
+import {firebaseApprovedMusic, firebaseOwnerPreviewMusic} from "./member-firebase-music.mjs";
 import {makeAdminWatermark,MAX_WATERMARK_INPUT} from "./admin-watermark-local.mjs";
 import {MEMBER_BLOB_LIMIT} from "./member-provider-tools.mjs";
 import {localApprovedMusic} from "./member-local-music.mjs";
@@ -136,7 +136,7 @@ export function makeCommunityLocal({
  }
  const elevenLabs=makeElevenLabsRehearsal({...elevenLabsOptions,verifyAccount});
  const adminWatermark=makeAdminWatermark({...adminWatermarkOptions,verifyAccount});
- const memberLocalVoice=makeLocalMemberVoice({musicAssets:firebaseApprovedMusic()??localApprovedMusic(),announce:code=>console.log("Member Voice Studio pairing code: "+code),...memberVoiceOptions,verifyAccount});
+ const memberLocalVoice=makeLocalMemberVoice({musicAssets:firebaseApprovedMusic()??localApprovedMusic(),ownerPreviewMusicAssets:firebaseOwnerPreviewMusic(),announce:code=>console.log("Member Voice Studio pairing code: "+code),...memberVoiceOptions,verifyAccount});
  const friends=createFriendsWorker({identify:async req=>identity(req)});
  const voice=makeMemberWorker({identify:async req=>identity(req),fetchProvider:()=>{throw Error("Provider calls are disabled in the local preview.");}});
  const roster=Object.keys(roles).map(role=>"ptg-local-"+role).join(",");

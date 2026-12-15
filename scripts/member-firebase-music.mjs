@@ -1,6 +1,7 @@
 // One-copy catalog: artist-approved entries point to the same verified playback
 // object already in Firebase. URLs and tokens are only used inside the connector.
 import {readFile,stat} from "node:fs/promises";
+import {existsSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {normalizeMemberMusicManifest} from "../workers/voice-studio/member-music.mjs";
 const ROOT="/v0/b/music-and-poetry.firebasestorage.app/o/";
@@ -16,22 +17,59 @@ export function trustedFirebaseTrackUrl(path,value){
   return u.href;
  }catch{return null;}
 }
-export function firebaseApprovedMusic(manifestPath=process.env.MEMBER_APPROVED_FIREBASE_MANIFEST,{fetchPlayback=fetch}={}){
+import {join} from "node:path";
+const INDEX="https://firestore.googleapis.com/v1/projects/music-and-poetry/databases/(default)/documents/audioIndex?pageSize=300";
+function freshFirebaseLinks(fetchIndex){
+ let entries,pending,expires=0;
+ return async ()=>{
+  if(entries && Date.now()<expires)return entries;
+  if(pending)return pending;
+  pending=(async()=>{
+   const response=await fetchIndex(INDEX,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(12000)});
+   if(!response.ok)throw Error("Catalog unavailable");
+   const catalog=await response.json();
+   if(catalog.nextPageToken||!Array.isArray(catalog.documents)||catalog.documents.length>300)throw Error("Catalog unavailable");
+   const links=new Map(), seen=new Set();
+   for(const {fields={}} of catalog.documents){
+    const path=fields.path?.stringValue;
+    const url=trustedFirebaseTrackUrl(path,fields.url?.stringValue);
+    if(typeof path!=="string")continue;
+    if(seen.has(path)){links.delete(path);continue;}
+    seen.add(path);
+    if(url)links.set(path,url);
+   }
+   entries=links;expires=Date.now()+60000;return links;
+  })();
+  try{return await pending;}finally{pending=null;}
+ };
+}
+export function firebaseOwnerPreviewMusic(path=process.env.MEMBER_OWNER_PREVIEW_FIREBASE_MANIFEST || (process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA,"PrincessTGWatermarkStudio","verified-firebase-preview.json") : undefined), options={}){
+ return path && existsSync(path)?firebaseApprovedMusic(path,{...options,privateOwnerPreview:true}):undefined;
+}
+export function firebaseApprovedMusic(manifestPath=process.env.MEMBER_APPROVED_FIREBASE_MANIFEST,{fetchPlayback=fetch,fetchIndex=fetch,privateOwnerPreview=false}={}){
  if(!manifestPath)return undefined;
+ const getLinks=freshFirebaseLinks(fetchIndex);
  async function readManifest(){
   const info=await stat(manifestPath);
   if(!info.isFile()||info.size>MAX_MANIFEST)throw Error();
-  const file=JSON.parse(await readFile(manifestPath,"utf8"));
-  return normalizeMemberMusicManifest(file).flatMap(t=>{
-   const url=trustedFirebaseTrackUrl(t.firebasePath,t.firebaseUrl);
-   return t.format==="mp3"&&url?[{...t,url}]:[];
+  let file=JSON.parse(await readFile(manifestPath,"utf8"));
+  if(privateOwnerPreview){
+   if(file?.schema!==1 || file.purpose!=="local-owner-watermark-review" || !Array.isArray(file.tracks) || file.tracks.length>300)return [];
+   file={schema:1,tracks:file.tracks.map(t=>t && t.verifiedLive===true && t.watermarkVersion==="princesstg-audiowmark-v2" ?
+    {...t,ownerApproved:true,rightsCleared:true,watermarkVerified:true,firebaseUrl:undefined} : null)};
+  }
+  const rows=normalizeMemberMusicManifest(file).filter(t=>t.format==="mp3");
+  const links=rows.some(t=>!t.firebaseUrl)?await getLinks():new Map();
+  return rows.flatMap(t=>{
+   const url=trustedFirebaseTrackUrl(t.firebasePath,t.firebaseUrl || links.get(t.firebasePath));
+   return url?[{...t,url}]:[];
   });
  }
  return {async get(name){
   try{
    const tracks=await readManifest();
    if(name==="approved-music.json"){
-    const safe=tracks.map(({url,firebasePath,firebaseUrl,...t})=>t);
+    const safe=tracks.map(({url,firebasePath,firebaseUrl,verifiedLive,...t})=>t);
     const manifest={schema:1,tracks:safe};
     return {size:Buffer.byteLength(JSON.stringify(manifest)),json:async()=>manifest};
    }

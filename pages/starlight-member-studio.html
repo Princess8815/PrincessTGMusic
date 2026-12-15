@@ -3,7 +3,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171426">
 <title>Starlight Member Voice Studio</title>
 <link rel="stylesheet" href="../styles/member-voice-studio.css">
-<script type="module" src="../script/starlight-member-studio.js?v=5"></script><style>#flowey-editor,#production-tools,#marina-tools{margin-top:1rem}input[type="checkbox"]{min-height:auto}</style>
+<script type="module" src="../script/starlight-member-studio.js?v=6"></script><style>#flowey-editor,#production-tools,#marina-tools{margin-top:1rem}input[type="checkbox"]{min-height:auto}.tier-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem;margin-top:.75rem}.tier-grid section{margin:0;padding:.8rem}.tier-grid h2{font-size:1.08rem;margin:0 0 .4rem}.tier-grid p{margin:0}</style>
 <link rel="stylesheet" href="../styles/member-flowey.css">
 </head>
 <body><main>
@@ -18,7 +18,15 @@
    <li>Sign in to PrincessTG on this same Live Server address. Enter the eight-digit <strong>pairing code</strong> from the terminal below. Never type your API key into this page or send it in chat. Closing the local connector clears the key from that process.</li>
   </ol>
  </details>
- <p><strong>Free:</strong> Write a tagged script, add your own songs, export audio, and view ElevenLabs usage with your own key. <strong>Flowey and up:</strong> Save device-local voice presets and export WAV mixes. <strong>Aqualily and Marina:</strong> Mix in approved PrincessTG tracks when available.</p>
+ <details class="member-tier-guide"><summary>Compare Voice Studio tiers</summary>
+  <div class="tier-grid">
+   <section><h2>Free / Bubbles</h2><p>Your workspace voices and usage, script tagging, private drafts, your local songs, and basic MP3 or WAV export.</p></section>
+   <section><h2>Flowey</h2><p>Everything on Free, plus saved casts, pronunciation rules, alternate takes, editing, fades, music ducking, and WAV mixes.</p></section>
+   <section><h2>Aqualily</h2><p>Everything on Flowey, plus production tracks, approved PrincessTG music, templates, timing and captions, provider sound effects and transcription, and Video Studio handoff.</p></section>
+   <section><h2>Marina</h2><p>Everything on Aqualily, plus batch checkpoints, project versions, packages, private review files, aligned stems, and opt-in dubbing.</p></section>
+  </div>
+  <p>Voice generation always uses your own restricted ElevenLabs key. Some provider tools need separate permissions and may use your ElevenLabs credits.</p>
+ </details>
  <form id="pair" hidden>
   <label>Local pairing code <input id="pair-code" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required></label>
   <button type="submit">Connect my ElevenLabs workspace</button>

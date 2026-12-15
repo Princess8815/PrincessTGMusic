@@ -2,7 +2,7 @@
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const SHA256 = /^[a-f0-9]{64}$/;
 const MANIFEST = "approved-music.json";
-const VERSION = "princesstg-signal-v1";
+const VERSIONS = new Set(["princesstg-signal-v1","princesstg-audiowmark-v2"]);
 const MAX_BYTES = 24 * 1024 * 1024;
 const TYPES = Object.freeze({"mp3":"audio/mpeg","wav":"audio/wav","m4a":"audio/mp4"});
 const headers = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
@@ -13,7 +13,7 @@ function validTrack(track) {
     track.title.trim().length > 0 && track.title.length <= 160 &&
     !/[\[\]\u0000-\u001f\u007f]/.test(track.title) &&
     track.rightsCleared === true && track.ownerApproved === true &&
-    track.watermarkVerified === true && track.watermarkVersion === VERSION &&
+    track.watermarkVerified === true && VERSIONS.has(track.watermarkVersion) &&
     SHA256.test(track.sha256) && Object.hasOwn(TYPES,track.format) &&
     track.objectKey === "approved-watermarked/" + track.id + "-" + track.sha256 + "." + track.format;
 }
@@ -49,7 +49,7 @@ export async function handleMemberMusic(req, env, {tier, owner=false}={}) {
     if(!track) return reply("Track is not approved for export.",404);
     const copy = await env.MEMBER_MUSIC_ASSETS.get(track.objectKey);
     if(!copy || !copy.body || !Number.isSafeInteger(copy.size) || copy.size<1 || copy.size>MAX_BYTES ||
-      copy.customMetadata?.watermarkVersion!==VERSION || copy.customMetadata?.sha256!==track.sha256) {
+      copy.customMetadata?.watermarkVersion!==track.watermarkVersion || copy.customMetadata?.sha256!==track.sha256) {
       return reply("Approved watermarked copy is unavailable.",503);
     }
     return new Response(copy.body,{headers:{...headers,"Content-Type":TYPES[track.format],"Content-Length":String(copy.size)}});

@@ -31,3 +31,31 @@ test("members get already-watermarked Firebase bytes only after matching the rev
  response=Buffer.from("unmarked original");
  assert.equal((await get("/local-song","marina")).status,503);assert.deepEqual(seen,[firebaseUrl,firebaseUrl]);
 });
+
+test("owner preview resolves the live v2 reference without leaking path or granting regular export",async t=>{
+ const folder=await mkdtemp(join(tmpdir(),"ptg-v2-owner-preview-"));t.after(()=>rm(folder,{force:true,recursive:true}));
+ const file=join(folder,"private.json");
+ const current={...track,ownerApproved:false,rightsCleared:false,watermarkVerified:false,watermarkVersion:"princesstg-audiowmark-v2",verifiedLive:true};
+ delete current.firebaseUrl;
+ let source=audio;
+ const opts={fetchIndex:async()=>Response.json({documents:[{fields:{path:{stringValue:firebasePath},url:{stringValue:firebaseUrl}}}]}),
+  fetchPlayback:async()=>new Response(source,{headers:{"Content-Type":"audio/mpeg"}})};
+ await writeFile(file,JSON.stringify({schema:1,purpose:"local-owner-watermark-review",tracks:[current]}));
+ const {firebaseOwnerPreviewMusic}=await import("../scripts/member-firebase-music.mjs");
+ const manifest=await firebaseApprovedMusic(file,opts).get("approved-music.json");
+ assert.deepEqual((await manifest.json()).tracks,[]);
+ const assets=firebaseOwnerPreviewMusic(file,opts);
+ assert(assets);
+ assert.equal(await firebaseOwnerPreviewMusic(join(folder,"not-installed.json"),opts),undefined);
+ const env={MEMBER_MUSIC_PREVIEW_ENABLED:"1",MEMBER_MUSIC_ASSETS:assets};
+ const invoke=(suffix,tier)=>handleMemberMusic(new Request("https://x.test/member-music"+suffix),env,{tier});
+ assert.equal((await invoke("/local-song","flowey")).status,403);
+ const list=await (await invoke("","marina")).text();
+ assert.match(list,/Local Song/);
+ assert.doesNotMatch(list,/private-fixture|firebasePath|objectKey|verifiedLive/);
+ const found=await invoke("/local-song","aqualily");
+ assert.equal(found.status,200);
+ assert.deepEqual(Buffer.from(await found.arrayBuffer()),audio);
+ source=Buffer.from("wrong audio");
+ assert.equal((await invoke("/local-song","marina")).status,503);
+});

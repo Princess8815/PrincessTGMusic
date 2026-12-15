@@ -158,3 +158,17 @@ test("local music only serves hash-verified approved copies to Aqualily+",async 
  await writeFile(join(folder,approved.objectKey),"unverified audio");
  assert.equal((await a.call("music/"+approved.id,"aqualily")).status,503);
 });
+
+test("the verified owner rehearsal catalog is not available to regular Aqualily accounts",async t=>{
+ const fixture={size:1000,json:async()=>({schema:1,tracks:[approved]})};
+ const assets={get:async name=>name==="approved-music.json"?fixture:null};
+ const owner=await withServer(t,{ownerPreviewMusicAssets:assets,previewTier:"aqualily"});
+ const regular=await withServer(t,{ownerPreviewMusicAssets:assets,previewTier:"aqualily"});
+ assert.equal((await owner.call("pair","owner",{code:serverCode})).status,200);
+ assert.equal((await regular.call("pair","aqualily",{code:serverCode})).status,200);
+ assert.equal((await (await owner.call("status","owner")).json()).princessMusicAvailable,true);
+ assert.equal((await (await regular.call("status","aqualily")).json()).princessMusicAvailable,false);
+ assert.equal((await regular.call("music","aqualily")).status,503);
+ assert.equal((await owner.call("music","owner")).status,200);
+ assert.equal(owner.calls.length+regular.calls.length,0);
+});
