@@ -85,7 +85,7 @@ test("local screening is opt-in and never sends demo or emulator posts to OpenAI
  const server=makeCommunityLocal({
   verifyAccount:async token=>({uid:token,mode:token.startsWith("emulator")?"emulator":"site"}),
   moderationEnabled:true,moderationKey:"fixture",
-  screenMessage:async(text,key)=>{sent.push([text,key]);return true;}
+  screenMessage:async(text,key)=>{sent.push([text,key]);return {flagged:true,severe:false};}
  });
  server.listen(0,"127.0.0.1");await once(server,"listening");
  t.after(()=>server.close());

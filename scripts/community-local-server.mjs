@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {randomUUID,randomBytes,createHmac,createHash} from "node:crypto";
 import {verifyFirebaseIdentity} from "../workers/cd-store/rewards.js";
+import {verifiedAdultForChat} from "../workers/site-chat/chat-safety.mjs";
 import {createChat} from "../workers/site-chat/worker.mjs";
 import {createFriendsWorker} from "../workers/social-preview/friends.mjs";
 import {makeMemberWorker} from "../workers/voice-studio/member-worker.mjs";
@@ -59,7 +60,7 @@ async function verifySiteChatAccount(token){
  if(fields?.status?.stringValue!=="active"||!["user","admin","owner"].includes(role))throw accountError("An active site account is required.",403);
  // Claims are read only after the signature, project and email verification.
  const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
- return {uid,name:fields.displayName?.stringValue||claims.name,staff:role==="owner"||role==="admin"};
+ return {uid,name:fields.displayName?.stringValue||claims.name,staff:role==="owner"||role==="admin",adult:await verifiedAdultForChat(PROJECT,uid,token)};
 }
 const safeName=value=>{
  if(typeof value!=="string")return null;
@@ -92,7 +93,7 @@ export function makeCommunityLocal({
     if(!a?.uid)throw accountError("Sign in again to use chat.",401);
     const mode=a.mode==="emulator"?"emulator":"site",actor=createHmac("sha256",sessionKey).update(mode+":"+a.uid).digest("hex").slice(0,40);
     const name=safeName(a.name);if(name)names.set(actor,name);
-    return {actor,staff:a.staff===true&&mode==="site",mode};
+    return {actor,staff:a.staff===true&&mode==="site",adult:a.adult===true&&mode==="site",mode};
    });
    let until=now+30000;
    try{

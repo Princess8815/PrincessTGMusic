@@ -10,11 +10,18 @@ test("OpenAI adapter sends only text and uses a server-side key",async t=>{
   assert.deepEqual(JSON.parse(options.body),{model:"omni-moderation-latest",input:"hello"});
   return Response.json({results:[{flagged:false}]});
  });
- assert.equal(await screenChatMessage("hello","fixture-key"),false);
+ assert.deepEqual(await screenChatMessage("hello","fixture-key"),{flagged:false,severe:false});
  await assert.rejects(()=>screenChatMessage("hello",""),/not configured/);
  assert.equal(fetch.mock.callCount(),1);
 });
 test("malformed moderation responses fail closed",async t=>{
  t.mock.method(globalThis,"fetch",async()=>Response.json({results:[{}]}));
  await assert.rejects(()=>screenChatMessage("hello","fixture-key"),/no decision/);
+});
+
+test("generic flags and ordinary profanity do not become harassment strikes",async t=>{
+ const fetch=t.mock.method(globalThis,"fetch",async()=>Response.json({results:[{flagged:true,categories:{harassment:true},category_scores:{harassment:.8}}]}));
+ assert.deepEqual(await screenChatMessage("fixture","fixture-key"),{flagged:true,severe:false});
+ fetch.mock.mockImplementation(async()=>Response.json({results:[{flagged:true,categories:{harassment:true},category_scores:{harassment:.98}}]}));
+ assert.deepEqual(await screenChatMessage("fixture","fixture-key"),{flagged:true,severe:true});
 });

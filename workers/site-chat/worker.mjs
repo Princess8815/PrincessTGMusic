@@ -1,4 +1,5 @@
 import {CHAT_MESSAGE_LIMIT,chatMessageLength} from "../../script/chat-message-limit.mjs";
+import {filterChatProfanity,verifiedAdultForChat} from "./chat-safety.mjs";
 import {screenChatMessage} from "./openai-moderation.mjs";
 import {verifyFirebaseIdentity} from "../cd-store/rewards.js";
 
@@ -6,6 +7,8 @@ const DAY=86_400_000, RETENTION=14*DAY, ORIGIN=/^https:\/\/[a-z0-9](?:[a-z0-9-]{
 const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const ACTOR=/^[a-f0-9]{40}$/;
 const RULES_VERSION="2026-12-preview-1",AI_REPORTER="ptg:openai-moderation";
+const REPEAT_REASON="Repeated targeted harassment detected in chat. Chat posting is paused for 15 minutes.";
+const SEVERE_REPORT="Held by OpenAI: high-scoring harassment or identity-based hate";
 const MUTED_EFFECT="You can read, report and block in chat, and keep using the website and games. Only sending chat messages is disabled.";
 const MUTE_MINUTES=new Set([15,60,1440,10080]);
 const REASONS=new Set(["harassment","hate","sexual","personal-info","spam","other"]);
@@ -60,12 +63,12 @@ async function firebaseUser(req,env){
  if(typeof key!=="string"||key.length<32)throw err("Preview chat is not configured.",503);
  const hmac=await crypto.subtle.importKey("raw",enc.encode(key),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  const signed=new Uint8Array(await crypto.subtle.sign("HMAC",hmac,enc.encode("ptg-chat:"+uid)));
- return {actor:[...signed.slice(0,20)].map(n=>n.toString(16).padStart(2,"0")).join(""),staff:["admin","owner"].includes(role)};
+ return {actor:[...signed.slice(0,20)].map(n=>n.toString(16).padStart(2,"0")).join(""),staff:["admin","owner"].includes(role),adult:await verifiedAdultForChat(env.FIREBASE_PROJECT,uid,token)};
 }
 export function createChat({authenticate=firebaseUser,clock=Date.now,displayName=label,screenMessage=screenChatMessage}={}){
  const name=actor=>displayName(actor)||label(actor);
  const mentionCode=actor=>actor.slice(0,7).toUpperCase();
- const hydrate=(m,session)=>({id:m.id,actor:m.actor,name:name(m.actor),mentionCode:mentionCode(m.actor),body:m.body,created:m.created,own:m.actor===session.actor});
+ const hydrate=(m,session,filter=true)=>({id:m.id,actor:m.actor,name:name(m.actor),mentionCode:mentionCode(m.actor),body:filter?filterChatProfanity(m.body):m.body,created:m.created,own:m.actor===session.actor});
  return {async fetch(req,env){
   const origin=req.headers.get("Origin");
   if(!open(env)||origin!==env.CHAT_PREVIEW_ORIGIN)return jsonify({error:"Global Chat preview is closed."},404);
@@ -78,8 +81,9 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
    const {actor}=session, db=env.CHAT_DB, now=clock(), cutoff=now-RETENTION;
    if(!db)throw err("Global Chat preview storage unavailable.",503);
    const screening=env.CHAT_OPENAI_MODERATION==="yes";
-   const rulesVersion=screening?RULES_VERSION+"-screened":RULES_VERSION;
-   const route=new URL(req.url).pathname;
+   const rulesVersion=screening?RULES_VERSION+"-screened-v2":RULES_VERSION;
+   const url=new URL(req.url),route=url.pathname;
+   const profanityLocked=session.adult!==true,profanity=profanityLocked||url.searchParams.get("profanity")!=="off";
    const inRpg=route==="/rpg-chat"||route.startsWith("/rpg-chat/");
    const room=inRpg?"axolotl-rpg":"site";
    const path=inRpg?"/chat"+route.slice("/rpg-chat".length):route;
@@ -89,7 +93,7 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
     const mute=await db.prepare("SELECT started,expires,reason FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first();
     const accepted=await db.prepare("SELECT actor FROM chat_rules_acceptance WHERE actor=? AND version=?").bind(actor,rulesVersion).first();
     const rows=read.results??[];
-    result=jsonify({messages:rows.reverse().map(m=>hydrate(m,session)),name:name(actor),mentionCode:mentionCode(actor),blocks:(blocks.results??[]).map(b=>({id:b.blocked,name:name(b.blocked)})),staff:session.staff===true,rules:{version:rulesVersion,accepted:!!accepted},screening,
+    result=jsonify({messages:rows.reverse().map(m=>hydrate(m,session,profanity)),profanity,profanityLocked,name:name(actor),mentionCode:mentionCode(actor),blocks:(blocks.results??[]).map(b=>({id:b.blocked,name:name(b.blocked)})),staff:session.staff===true,rules:{version:rulesVersion,accepted:!!accepted},screening,
       mute:mute?{started:mute.started,expires:mute.expires,reason:mute.reason,effect:MUTED_EFFECT}:null});
    }else if(req.method==="POST"&&path==="/chat/rules"){
     const {version,accept}=await readJson(req);
@@ -116,19 +120,34 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
      else throw err("Please wait before sending another message.",429);
     }else if(!screening)result=jsonify({id},201);
     else{
-     let flagged;
+     let decision;
      try{
-      flagged=await screenMessage(body,env.OPENAI_API_KEY);
-      if(typeof flagged!=="boolean")throw Error("Invalid moderation decision.");
+      decision=await screenMessage(body,env.OPENAI_API_KEY);
+      if(typeof decision?.flagged!=="boolean")throw Error("Invalid moderation decision.");
      }catch{
       // Preserve the rate-limit slot without retaining text that was never posted.
       await db.prepare("UPDATE chat_messages SET state='deleted',body='[not posted]' WHERE id=?").bind(id).run();
       throw err("Chat screening is temporarily unavailable. Your message wasn’t posted. Try again shortly.",503);
      }
-     if(flagged){
-      await db.prepare("INSERT INTO chat_reports(message_id,reporter,reason,created) VALUES(?,?,?,?)")
-       .bind(id,AI_REPORTER,"Held by OpenAI moderation",now).run();
-      result=jsonify({id,held:true},202);
+     if(decision.flagged){
+      const report=db.prepare("INSERT INTO chat_reports(message_id,reporter,reason,created) VALUES(?,?,?,?)")
+       .bind(id,AI_REPORTER,decision.severe===true?SEVERE_REPORT:"Held by OpenAI moderation",now);
+      if(decision.severe!==true)await report.run();
+      else{
+       // One SQL transaction; duplicate retries never add strikes. Use distinct
+       // unresolved posts across both chat rooms, not raw report volume.
+       const mute=db.prepare(`INSERT INTO chat_mutes(actor,expires,started,reason)
+        SELECT ?,?,?,? WHERE (
+         SELECT COUNT(DISTINCT LOWER(TRIM(m.body))) FROM chat_reports r JOIN chat_messages m ON m.id=r.message_id
+         WHERE m.actor=? AND m.state='hidden' AND r.state='open' AND r.reporter=? AND r.reason=?
+          AND r.created>=? AND r.created>COALESCE((SELECT started FROM chat_mutes WHERE actor=?),0)
+        )>=2
+        ON CONFLICT(actor) DO UPDATE SET expires=excluded.expires,started=excluded.started,reason=excluded.reason
+        WHERE chat_mutes.expires<=excluded.started`).bind(actor,now+15*60000,now,REPEAT_REASON,actor,AI_REPORTER,SEVERE_REPORT,now-DAY,actor);
+       await db.batch([report,mute]);
+      }
+      const active=await db.prepare("SELECT started,reason FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first();
+      result=jsonify({id,held:true,autoMuted:active?.started===now&&active.reason===REPEAT_REASON},202);
      }else{
       await db.prepare("UPDATE chat_messages SET state='visible' WHERE id=? AND state='hidden'").bind(id).run();
       result=jsonify({id},201);
@@ -170,7 +189,7 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
        FROM chat_reports r JOIN chat_messages m ON m.id=r.message_id
        WHERE r.state='open' AND m.room=? AND m.created>=?
        GROUP BY m.id ORDER BY MAX(r.created) DESC LIMIT 50`).bind(AI_REPORTER,room,cutoff).all()).results??[];
-     result=jsonify({reports:rows.map(m=>({...hydrate(m,session),state:m.state,reasons:m.reasons,count:m.count,held:!!m.held&&m.state==="hidden"}))});
+     result=jsonify({reports:rows.map(m=>({...hydrate(m,session,profanity),state:m.state,reasons:m.reasons,count:m.count,held:!!m.held&&m.state==="hidden"}))});
     }else{
      const {id,action,reason,durationMinutes}=await readJson(req);
      if(typeof id!=="string"||!ID.test(id)||!["dismiss","hide","mute","hide-mute","approve"].includes(action))throw err("Invalid moderation request.");
@@ -209,7 +228,7 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
   await env.CHAT_DB.batch([
    env.CHAT_DB.prepare("DELETE FROM chat_reports WHERE message_id IN (SELECT id FROM chat_messages WHERE created<?)").bind(now-RETENTION),
    env.CHAT_DB.prepare("DELETE FROM chat_messages WHERE created<?").bind(now-RETENTION),
-   env.CHAT_DB.prepare("DELETE FROM chat_mutes WHERE expires<?").bind(now)
+   env.CHAT_DB.prepare("DELETE FROM chat_mutes WHERE expires<?").bind(now-DAY)
   ]);
  }};
 }

@@ -19,7 +19,7 @@ export function fixture({screenMessage}={}){
  const actors={a:"a".repeat(40),b:"b".repeat(40),staff:"f".repeat(40)};
  const worker=createChat({authenticate:async req=>{
   const user=req.headers.get("Authorization")?.slice(7);
-  return actors[user]?{actor:actors[user],staff:user==="staff"}:null;
+  return actors[user]?{actor:actors[user],staff:user==="staff",adult:user==="staff"||user==="a"}:null;
  },clock:()=>now,screenMessage});
  const request=(user,path="/chat",data,whichOrigin=origin)=>worker.fetch(new Request("https://chat.test"+path,{method:data?"POST":"GET",headers:{
   Origin:whichOrigin,...(user?{Authorization:"Bearer "+user}:{}),...(data?{"Content-Type":"application/json"}:{})
@@ -129,7 +129,7 @@ test("both rooms accept 250 characters, including emoji, and reject 251",async()
  }
 });
 test("screening requires disclosed rules consent and sends only eligible posts for review",async()=>{
- const screened=[],f=fixture({screenMessage:async text=>{screened.push(text);return text.startsWith("hold");}});
+ const screened=[],f=fixture({screenMessage:async text=>{screened.push(text);return {flagged:text.startsWith("hold"),severe:false};}});
  await f.accept("a");
  f.env.CHAT_OPENAI_MODERATION="yes";
  assert.equal((await f.get("a")).screening,true);
@@ -173,4 +173,32 @@ test("moderation downtime leaves the draft unpublished and retains the anti-spam
  assert.deepEqual((await f.get("b")).messages,[]);
  assert.deepEqual((await f.get("staff","/chat/moderation")).reports,[]);
  assert.equal(f.sql.prepare("SELECT body FROM chat_messages").get().body,"[not posted]");
+});
+
+test("repeat high-scoring harassment across rooms mutes posting only",async()=>{
+ const f=fixture({screenMessage:async text=>({flagged:true,severe:text.startsWith("target")})});
+ f.env.CHAT_OPENAI_MODERATION="yes";await f.accept("a");
+ const one=await f.send("a","target one");assert.equal((await one.json()).autoMuted,false);
+ f.advance(2501);
+ const plain=await f.send("a","ordinary flagged content");assert.equal((await plain.json()).autoMuted,false);
+ f.advance(2501);
+ const id=crypto.randomUUID(),two=await f.request("a","/rpg-chat",{id,body:"target two"});
+ assert.equal((await two.json()).autoMuted,true);
+ const reason=(await f.get("a")).mute;
+ assert.match(reason.reason,/Repeated targeted harassment/);
+ assert.equal(reason.expires-reason.started,15*60000);
+ assert.equal((await f.send("a","cannot post")).status,403);
+ assert.equal((await f.get("a","/rpg-chat")).mute.expires,reason.expires);
+ f.advance(15*60000+1);
+ const after=await f.send("a","target three");assert.equal((await after.json()).autoMuted,false);
+});
+test("adult opt-out never exposes raw profanity to a minor or unknown-age viewer",async()=>{
+ const f=fixture();await f.accept("a");
+ const raw="a class shift: fuck fk f.u.c.k f*ck and f u c k";
+ await f.send("a",raw);
+ assert.equal((await f.get("a","/chat")).profanity,true);
+ assert.equal((await f.get("a","/chat?profanity=off")).messages[0].body,raw);
+ const minor=await f.get("b","/chat?profanity=off");
+ assert.equal(minor.profanityLocked,true);assert.equal(minor.profanity,true);
+ assert.equal(minor.messages[0].body,"a class shift: **** ** ******* **** and *******");
 });

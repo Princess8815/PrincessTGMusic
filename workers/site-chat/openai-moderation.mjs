@@ -10,5 +10,8 @@ export async function screenChatMessage(input,key){
  if(!response.ok)throw Error("Chat moderation is unavailable.");
  const result=(await response.json()).results?.[0];
  if(typeof result?.flagged!=="boolean")throw Error("Chat moderation returned no decision.");
- return result.flagged;
+ const categories=result.categories||{},scores=result.category_scores||{};
+ const severe=result.flagged&&["harassment","harassment/threatening","hate","hate/threatening"]
+  .some(key=>categories[key]===true&&typeof scores[key]==="number"&&scores[key]>=.97);
+ return {flagged:result.flagged,severe};
 }

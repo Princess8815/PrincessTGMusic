@@ -88,7 +88,18 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const chat=el("section");chat.className="gc-view gc-chat-view";chat.append(list,muted,form);
  const settings=el("section");settings.id="gc-settings-view";settings.className="gc-view gc-settings-view";settings.hidden=true;
  const settingsTitle=el("h3","Chat settings");settingsTitle.tabIndex=-1;
- settings.append(settingsTitle,identity,button("View Chat Rules",()=>setView("rules")),button("Chat codes",()=>setView("codes")),toolsTop,tools,policy,
+ const filterKey=()=>`ptg-chat-profanity:${user?.uid}`;
+ function prefersUnfiltered(){try{return localStorage.getItem(filterKey())==="off";}catch{return false;}}
+ const filter=el("input");filter.type="checkbox";filter.checked=true;filter.disabled=true;
+ const filterLabel=el("label");filterLabel.append(filter,document.createTextNode(" Filter profanity"));
+ const filterNote=el("p");filterNote.className="gc-policy";
+ filter.onchange=()=>{
+  if(!user||filter.disabled)return;
+  try{localStorage.setItem(filterKey(),filter.checked?"on":"off");}catch{}
+  if(moderation.open)loadReports().catch(show);
+  load(true).catch(show);
+ };
+ settings.append(settingsTitle,identity,filterLabel,filterNote,button("View Chat Rules",()=>setView("rules")),button("Chat codes",()=>setView("codes")),toolsTop,tools,policy,
   button("Back to chat",()=>setView("chat")),button("Close chat",()=>setOpen(false)));
  const actionView=el("section");actionView.className="gc-view gc-action-view";actionView.hidden=true;actionView.append(report,direct);
  panel.append(head,state,signInLink,chat,settings,rules,shortcuts,actionView);
@@ -217,7 +228,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   if(expected!==user)throw Error("Sign in again.");
   const endpoint=rpgRoom?path.replace(/^\/chat(?=\/|$)/,"/rpg-chat"):path;
   let response;
-  try{response=await fetch(API+endpoint,{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});}
+  try{response=await fetch(API+endpoint+(!body&&prefersUnfiltered()?"?profanity=off":""),{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});}
   catch(error){if(isLocalCommunity)throw Error("Start the local service in VS Code: node scripts/community-local-server.mjs");throw error;}
   const data=await response.json().catch(()=>null);
   if(expected!==user)throw Error("Sign in again.");
@@ -290,7 +301,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    currentStaff=data.staff===true;
    identity.textContent="Posting as "+data.name+(ownCode?" · @"+ownCode:"")+(useDemoChat?" (demo)":"");
    const previousAcceptance=rulesStatus?.accepted;
-   form.hidden=false;mute=data.mute;rulesStatus=data.rules;screeningRule.hidden=data.screening!==true;
+   form.hidden=false;mute=data.mute;rulesStatus=data.rules;filter.disabled=data.profanityLocked!==false;filter.checked=data.profanity!==false;filterNote.textContent=filter.disabled?"Always on for minors and accounts without a confirmed adult age.":"";screeningRule.hidden=data.screening!==true;
    if(rulesStatus?.accepted===false&&view!=="rules")setView("rules");
    else if(rulesStatus?.accepted&&previousAcceptance===false&&view==="rules")setView("chat",false);
    else if(previousAcceptance!==rulesStatus?.accepted)setView(view,false);
@@ -336,7 +347,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  });
  form.onsubmit=e=>{
   e.preventDefault();const body=draft.value.trim();if(!body||overLimit())return;
-  mutate(async()=>{const result=await call("/chat",{id:crypto.randomUUID(),body});draft.value="";draft.setCustomValidity("");if(result.held){state.dataset.kind="info";state.textContent="Message held for moderator review. It hasn’t been posted.";}else notice("Message sent.");await load();draft.focus();});
+  mutate(async()=>{const result=await call("/chat",{id:crypto.randomUUID(),body});draft.value="";draft.setCustomValidity("");if(result.held){state.dataset.kind="info";state.textContent=result.autoMuted?"Message held. Repeated targeted harassment: chat posting paused for 15 minutes.":"Message held for moderator review. It hasn’t been posted.";}else notice("Message sent.");await load();draft.focus();});
  };
  direct.onsubmit=e=>{e.preventDefault();const id=pendingDirect,reason=directReason.value.trim();
   if(!id||!reason||!currentStaff)return;
@@ -384,7 +395,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   showUnread();mute=rulesStatus=null;setView("chat",false);updateComposer();
   widget.hidden=!u&&!isLocalCommunity;signInLink.hidden=!!u;chat.hidden=!u;if(!u&&panel.hidden===false)setOpen(false);
   list.replaceChildren();blockedList.replaceChildren();queue.replaceChildren();identity.textContent="";
-  currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";draft.setCustomValidity("");screeningRule.hidden=true;
+  currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";draft.setCustomValidity("");screeningRule.hidden=true;filter.checked=true;filter.disabled=true;filterNote.textContent="";
   state.dataset.kind="loading";state.textContent=u?"Connecting…":"Sign in to use Global Chat.";
   position.resize();refresh();
   if(u)timer=setInterval(()=>{if(!streamLive)refresh();},9000);

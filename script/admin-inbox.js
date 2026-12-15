@@ -1,3 +1,4 @@
+import {mountAdminChatFlags} from "./admin-chat-flagged.mjs";
 import {publicError} from "./site-errors.js";
 import { auth, db } from "./firebase.js";
 import { verifyStaff } from "./staff-auth.js";
@@ -30,6 +31,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const panels = Object.fromEntries(names.map(name => [
     name, $("inbox-panel-" + name)
   ]));
+  mountAdminChatFlags(panels.flagged);
   const list = $("inbox-appeal-list");
   const detail = $("inbox-appeal-detail");
   const status = $("inbox-appeal-status");
