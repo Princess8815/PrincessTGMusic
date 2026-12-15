@@ -46,17 +46,23 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
   const lobby=axis==="u"&&(at===8.5||at===14.5)||axis==="v"&&(at===-6||at===18)&&mid>=8.5&&mid<=14.5;
   const top=lobby?5.42:3.78;
   if(style==="door"){
-   block(trim,axis,at,mid,2.69,len+.16,.26,.40);
-   for(const a of [from,to])block(trim,axis,at,a,1.28,.16,2.56,.38);
-   if(top>2.86)block(brick,axis,at,mid,(2.86+top)/2,len,top-2.86,.22);
+   const main=name==="WILLOWFIN CENTRAL",clear=main?3.28:2.56;
+   block(trim,axis,at,mid,clear+.13,len+.16,.26,.40);
+   for(const a of [from,to])block(trim,axis,at,a,clear/2,.16,clear,.38);
+   if(top>clear+.30)block(brick,axis,at,mid,(clear+.30+top)/2,len,top-clear-.30,.22);
    const primary=name==="WILLOWFIN CENTRAL",w=Math.min(len+.10,primary?3.62:3.20);
    if(name){
     if(axis==="u"){
-     label(name,at+.19,2.71,mid,w,.335,"u",1);
-     if(!primary)label(name,at-.19,2.71,mid,w,.335,"u",-1);
+     label(name,at+.233,2.71,mid,w,.335,"u",1);
+     if(!primary)label(name,at-.233,2.71,mid,w,.335,"u",-1);
     }else{
-     label(name,at===-6?mid:mid,2.71,at-.19,w,.335,"v",-1);
-     if(!primary)label(name,mid,2.71,at+.19,w,.335,"v",1);
+     if(primary){
+      block(beam,axis,at-.221,mid,3.77,len-.14,.52,.16);
+      label(name,mid,3.77,at-.321,len-.32,.37,"v",-1);
+     }else{
+      label(name,mid,2.71,at-.233,w,.335,"v",-1);
+      label(name,mid,2.71,at+.233,w,.335,"v",1);
+     }
     }
    }
    continue;
@@ -86,9 +92,32 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
   box(0xe6eee6,18.33,.91,v+(broad?1.1:-1.12),.72,.13,.43);
   box(glass,18.39,1.48,v+(broad?1.32:-1.34),.54,.55,.027);
  }
- // Hallway arrows sit around the corner where passengers make the choice.
- label("TICKETS  ·  PLATFORMS",11.15,2.50,-1.20,2.66,.30,"v",-1);
- label("WAITING LOUNGE  ·  MARKET",11.15,2.50,8.7,3.37,.29,"v",-1);
+ // Arrival is a clear axis into the lobby. Wayfinding is fixed to the
+ // masonry at the cross hall, not hanging in front of the doors.
+ box(beam,8.675,2.24,-.15,.13,.55,2.70);
+ label("← TICKETS     PLATFORMS →",8.76,2.24,-.15,2.59,.37);
+ for(const u of [8.86,13.37]){
+  box(plinth,u,.36,-6.15,.30,.72,.54);
+  box(brick,u,1.85,-6.14,.28,2.36,.32);
+  box(trim,u,3.14,-6.15,.40,.18,.62);
+  box(beam,u,2.36,-6.37,.27,.21,.18);
+  box(light,u,2.52,-6.38,.21,.21,.17,0,0,"glow-box");
+ }
+ // Open glazed door leaves stay parked against the jambs. One real threshold,
+ // a shallow rain canopy and a stone apron establish the public address.
+ for(const u of [9.23,13.00]){
+  box(beam,u,1.48,-6.46,.10,2.91,1.01);
+  box(glass,u+.002,1.77,-6.47,.112,1.72,.82,0,0,"station-glass");
+  box(trim,u,2.98,-6.46,.15,.12,1.04);
+  box(0xc9a26c,u,1.17,-6.83,.17,.075,.27);
+ }
+ box(trim,11.12,3.39,-6.30,4.07,.15,.70);
+ box(roof,11.12,3.49,-6.46,4.60,.17,1.16);
+ box(beam,11.12,3.42,-7.04,4.64,.19,.09);
+ for(const u of [9.04,13.21])box(beam,u,3.16,-6.62,.075,.08,.83,0,-.31);
+ for(let u=8.9;u<13.55;u+=.63)box(0x9b9181,u,.025,-6.55,.56,.035,1.63);
+ box(0x455c58,11.12,.034,-5.30,3.55,.037,1.22);
+ box(0x9a8868,11.12,.026,-4.66,3.60,.033,.065);
  // Fences beside the railway discourage track access; the platform doors
  // face the train and boarding is by interaction, not by stepping down.
  for(const [i,u] of TRACKS.entries()){
