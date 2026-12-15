@@ -152,3 +152,30 @@ test("Marina reveals the tool hint only after her dialogue successfully hands ov
  const blocked={...view,stage:"marina",hint:{hidden:true,textContent:""},game:{...g,inventory:{capacityFor:()=>0}}};
  WillowfinTutorial.prototype.greet.call(blocked);complete();assert.equal(blocked.stage,"marina");assert.equal(blocked.hint.hidden,true);
 });
+
+test("admin restart saves only the tutorial reset, preserves other progress and uses the existing avatar",async()=>{
+ const home=JSON.parse(readFileSync(new URL("../rpg/json/maps/house.json",import.meta.url),"utf8"));home.buildings=[];home.terrainKinds=undefined;
+ const previous=restoreTutorial({stage:"wood",houseSpawned:true,woodCut:true,woodBefore:3});
+ const character={name:"Tester"},otherQuest={stage:7},plots={"3,4":{crop:"beans"}};
+ const world={interiors:{house:home},farmPlots:plots},features={[TUTORIAL_ID]:previous,fisherQuest:otherQuest};
+ const g={active:true,loading:{hidden:true},world,player:{mapId:"outside",x:1,y:2,character},
+  featureState:features,combat:{stop(){}},renderer:{},expedition:{update(){}},renderQuest(){},
+  adminTest:{allowed:true},saves:{uid:"admin",auth:{currentUser:{uid:"admin"}},save:()=>false}};
+ const npc={name:"Aqualily",x:4,home:{x:3},walkingIn:true};
+ const t={game:g,hint:{},npcs:[npc],syncPeople:WillowfinTutorial.prototype.syncPeople,greeted:true};
+ assert.equal(await WillowfinTutorial.prototype.restartOpening.call(t),false);
+ assert.equal(g.player.mapId,"outside");assert.equal(features[TUTORIAL_ID],previous);assert.equal(npc.walkingIn,true);
+ let saves=0;g.saves.save=()=>{
+  saves++;assert.equal(g.player.mapId,"house");assert.equal(features[TUTORIAL_ID].stage,"intro");
+  return true;
+ };
+ assert.equal(await WillowfinTutorial.prototype.restartOpening.call(t),true);
+ const restarted=features[TUTORIAL_ID];
+ assert.deepEqual(restarted,{...restoreTutorial(null),houseSpawned:true});
+ assert.equal(saves,1);assert.equal(t.greeted,false);assert.equal(npc.walkingIn,false);
+ assert.equal(features.fisherQuest,otherQuest);assert.equal(world.farmPlots,plots);assert.equal(g.player.character,character);
+ restarted.openingSeen=true;assert.equal(openingStep(restarted,true),"controls");
+ g.saves.auth.currentUser.uid="other";
+ assert.equal(await WillowfinTutorial.prototype.restartOpening.call(t),false);
+ assert.equal(saves,1);
+});

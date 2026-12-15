@@ -78,3 +78,12 @@ test("character review says Continue and never saves appearance changes",async t
  assert.equal(continued,1);assert.equal(wardrobe.dialog.open,false);
  assert.equal(wardrobe.game.player.character,original);
 });
+
+test("tutorial confirmation uses Cancel and Restart tutorial, without changing the character confirmation",async t=>{
+ const body=fixture(t);
+ const confirm=consoleConfirm("Restart the tutorial quest?","Only First Roots resets.",{confirmLabel:"Restart tutorial",cancelLabel:"Cancel"});
+ assert.equal(find(body.children.at(-1),"Confirm name"),undefined);
+ find(body.children.at(-1),"Cancel").click();assert.equal(await confirm,false);
+ const accepted=consoleConfirm("Restart the tutorial quest?","Only First Roots resets.",{confirmLabel:"Restart tutorial",cancelLabel:"Cancel"});
+ find(body.children.at(-1),"Restart tutorial").click();assert.equal(await accepted,true);
+});

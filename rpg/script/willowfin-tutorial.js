@@ -166,6 +166,26 @@ export class WillowfinTutorial{
   this.replayState=replay;this.hint.hidden=true;g.expedition.update(g);
   return this.openStartup();
  }
+ async restartOpening(){
+  const g=this.game,s=g.saves,p=g.player,features=g.featureState;
+  if(!g.adminTest?.allowed||!g.active||!p?.character?.name||!features||!s?.uid||s.auth?.currentUser?.uid!==s.uid||
+     s.blocked||s.resetting||s.bankPending||s.deathPending||s.pending||this.replaying||this.demo||g.developer?.active||!g.loading.hidden)return false;
+  const previous=features[TUTORIAL_ID],next=restoreTutorial({stage:"intro"});
+  const spot=Object.fromEntries(["mapId","x","y","facing","elevation","moving","recoveryRoute","recoveryAnchor","needsRecovery","jumpHeight"].map(k=>[k,p[k]]));
+  if(!moveToTutorialHouse(g.world,p,next))return false;
+  features[TUTORIAL_ID]=next;
+  let saved=false;try{saved=await s.save();}catch{}
+  if(!saved){
+   if(g.player===p&&g.featureState===features&&features[TUTORIAL_ID]===next){features[TUTORIAL_ID]=previous;Object.assign(p,spot);}
+   return false;
+  }
+  this.pending=null;this.demo=null;this.advance=null;this.greeted=false;this.banterShown=false;this.lastMelee=undefined;this.needsSave=false;
+  this.hint.hidden=true;
+  for(const n of this.npcs){if(n.home)Object.assign(n,n.home);n.walkingIn=false;n.npcMoving=false;}
+  this.syncPeople();g.combat.stop();g.renderer.yaw=0;g.renderer.pitch=0;
+  g.renderQuest();g.expedition.update(g);
+  return true;
+ }
  syncPeople(){
   for(const n of this.npcs){
    const a=n.name==="Aqualily",visible=a?STAGES.indexOf(this.stage)>=STAGES.indexOf("aqualily"):this.stage!=="intro";
@@ -274,13 +294,14 @@ export class WillowfinTutorial{
  greet(){
   const g=this.game;
   if(this.stage!=="marina")return;
-  const room=g.inventory.capacityFor("wild_seed")>=4;
+  const missing=Math.max(0,4-(g.inventory.count?.("wild_seed")??0));
+  const room=!missing||g.inventory.capacityFor("wild_seed")>=missing;
   this.show(room?[
    ["Marina","You made it! I’m Marina. The farmhouse has been empty so long I started leaving it flowers."],
    ["You","I still can't believe the house is mine."],
-   ["Marina","Nope. These are yours, too. Four seeds. Try your hoe on that grass, then we’ll get them in the ground."]
+   ["Marina",missing===4?"Nope. These are yours, too. Four seeds. Try your hoe on that grass, then we’ll get them in the ground.":missing?"Here, these will top up your seeds. Try your hoe on that grass first.":"You've already got seeds. Try your hoe on that grass first."]
   ]:[["Marina","I brought you seeds, but your hands are full. Make some room and come find me."]],()=>{
-   if(!room||this.stage!=="marina"||!g.inventory.add("wild_seed",4))return;
+   if(!room||this.stage!=="marina"||(missing&&!g.inventory.add("wild_seed",missing)))return;
    const can=g.player.equipment.get("watering_can");if(can)g.waterSupply[can.id]=Math.max(g.waterSupply[can.id]??0,g.player.equipment.item("watering_can")?.capacity??1);
    this.setStage("till");this.updateHint("till");
   });

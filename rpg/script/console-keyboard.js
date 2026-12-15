@@ -52,11 +52,11 @@ export function showConsoleKeyboard(field,afterClose){
  redraw();render();dialog.showModal();
  return {dialog,first:suggested.firstElementChild??letters[10]};
 }
-export function consoleConfirm(title,message){
+export function consoleConfirm(title,message,{confirmLabel="Confirm name",cancelLabel="Edit name"}={}){
  return new Promise(resolve=>{
   const d=element("dialog");d.className="game-dialog rpg-console-keyboard";d.setAttribute("aria-label",title);
   const actions=element("div");actions.className="rpg-console-actions";
-  const cancel=button("Edit name",()=>d.close("no")),yes=button("Confirm name",()=>d.close("yes"));
+  const cancel=button(cancelLabel,()=>d.close("no")),yes=button(confirmLabel,()=>d.close("yes"));
   cancel.autofocus=true;
   actions.append(cancel,yes);d.append(element("h2",title),element("p",message),actions);document.body.append(d);
   d.addEventListener("close",()=>{const accepted=d.returnValue==="yes";d.remove();resolve(accepted);},{once:true});
