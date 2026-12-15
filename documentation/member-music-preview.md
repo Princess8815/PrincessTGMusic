@@ -1,5 +1,7 @@
 # PrincessTG member music preview
 
+**Pilot status:** The first real *Unburdened* excerpt did not meet the detection/quality gate. There is no approved catalog output from that test. Do not switch live playback or enable automatic publishing for the full catalog until a music-capable watermark passes the test on representative full tracks. The Admin preview fails closed when no verified MP3 is produced.
+
 This is separate from Suno and ElevenLabs music generation. It uses owner-approved alternate copies from PrincessTG's site catalog. Existing originals, streaming playback, and public memberships remain unchanged. Aqualily and Marina may include an approved track in a finished export. Browser delivery does not prevent a determined user from extracting music bytes.
 
 ## Owner pilot

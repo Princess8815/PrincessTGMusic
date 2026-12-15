@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -23,6 +24,12 @@ def main():
     args = parser.parse_args()
     if args.output.suffix.lower() != ".mp3" or args.output.exists() or args.output.resolve() in [args.source.resolve(), args.narration.resolve()]:
         parser.error("Choose a new .mp3 output separate from all source files.")
+    # AudioSeal 0.2.1 defaults to compiling each different clip length.
+    # CPU pilots need predictable runtime; eager inference uses identical weights.
+    os.environ.setdefault("NO_TORCH_COMPILE", "1")
+    os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")
+    os.environ.setdefault("OMP_NUM_THREADS", "2")
+    os.environ.setdefault("MKL_NUM_THREADS", "2")
     import numpy as np
     import torch
     import torchaudio as ta
