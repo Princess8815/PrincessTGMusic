@@ -73,6 +73,11 @@ export function movementHelpRows(device,keys=DEFAULT_KEYS){
   [["up","left","down","right"].map(a=>keyLabel(keys[a])).join(" / "),"Mouse (Enter to capture)",Object.values(keys).includes("v")?"Camera button":"V",keyLabel(keys.jump),keyLabel(keys.interact)];
  return CONTROL_ACTIONS.map((name,i)=>({name,input:bindings[i],note:name==="Interact"?"Use objects and open doors.":""}));
 }
+export function marinaToolHint(game={}){
+ const kind=game.mobile?.inputKind;
+ const switchTool=kind==="xbox"?"Press X":kind==="playstation"?"Press Square":game.mobile?.touch||kind==="touch"?"Tap the tool slot":"Press "+keyLabel(game.controls?.keys?.tool??DEFAULT_KEYS.tool);
+ return switchTool+" to switch tools. Select the hoe and till a grass tile.";
+}
 const BANTER=[
  ["Aqualily","You gave our new neighbor seeds before you showed them the woods?"],
  ["Marina","The woods can wait. The seeds had an appointment with the dirt."],
@@ -277,7 +282,7 @@ export class WillowfinTutorial{
   ]:[["Marina","I brought you seeds, but your hands are full. Make some room and come find me."]],()=>{
    if(!room||this.stage!=="marina"||!g.inventory.add("wild_seed",4))return;
    const can=g.player.equipment.get("watering_can");if(can)g.waterSupply[can.id]=Math.max(g.waterSupply[can.id]??0,g.player.equipment.item("watering_can")?.capacity??1);
-   this.setStage("till");
+   this.setStage("till");this.updateHint("till");
   });
  }
  banter(){
@@ -310,8 +315,12 @@ export class WillowfinTutorial{
    else if(cue==="banter"){this.pending=cue;}
    else if(lessonLines[cue]&&(g.scene===g.world||["fletch","fire","jump","melee","oldFin","fish","chapterBreak"].includes(cue)))this.show([lessonLines[cue]]);
   }
-  const show=STAGES.indexOf(s)<STAGES.indexOf("wood")&&!["intro","marina"].includes(s)&&g.scene===g.world;
-  this.hint.hidden=!show;if(show){const objective=OBJECTIVES[s];if(this.hint.textContent!==objective)this.hint.textContent=objective;}
+  this.updateHint(s);
+ }
+ updateHint(s){
+  const g=this.game,show=STAGES.indexOf(s)<STAGES.indexOf("wood")&&!["intro","marina"].includes(s)&&g.scene===g.world;
+  this.hint.hidden=!show;
+  if(show){const objective=s==="till"?marinaToolHint(g):OBJECTIVES[s];if(this.hint.textContent!==objective)this.hint.textContent=objective;}
  }
  earned(id){const state=this.game.featureState?.[TUTORIAL_ID];if(id==="woodcutting"&&this.stage==="wood"&&!state.woodCut){state.woodCut=true;state.woodBefore=this.game.inventory.count("wood");this.needsSave=true;}else if(["fletching","firemaking","fishing"].includes(id))this.event(id);}
 }

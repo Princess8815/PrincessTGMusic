@@ -87,7 +87,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js?v=admin-opening-replay-2";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-controls-2";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-tool-help-1";
 
 export class VillageGame {
   constructor(audio) {

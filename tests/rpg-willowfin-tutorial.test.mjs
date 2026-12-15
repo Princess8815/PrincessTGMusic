@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {lessonAfter,movementHelpRows,openingCaptionAt,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
+import {lessonAfter,marinaToolHint,movementHelpRows,openingCaptionAt,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
 
 test("Willowfin opening captions use the aligned cast and door knock before Corvin",()=>{
  assert.match(openingCaptionAt(0),/Rain/);
@@ -133,4 +133,22 @@ test("only the story opening is a narrated film",()=>{
  assert.match(js,/Play with narration/);
  assert.match(js,/Mute narration/);
  assert.match(audio,/this.musicVolume\*\(narration \? \.17 : 1\)/);
+});
+
+test("Marina's tool hint uses the active device or the remapped keyboard binding",()=>{
+ assert.match(marinaToolHint({mobile:{inputKind:"xbox",touch:true}}),/^Press X to switch tools/);
+ assert.match(marinaToolHint({mobile:{inputKind:"playstation"}}),/^Press Square to switch tools/);
+ assert.match(marinaToolHint({mobile:{touch:true}}),/^Tap the tool slot/);
+ assert.match(marinaToolHint({controls:{keys:{tool:"n"}}}),/^Press N to switch tools/);
+ assert.match(marinaToolHint(),/^Press T to switch tools.*hoe/);
+});
+
+test("Marina reveals the tool hint only after her dialogue successfully hands over seeds",()=>{
+ const g={inventory:{capacityFor:()=>4,add:()=>true},player:{equipment:{get:()=>null}},mobile:{inputKind:"xbox"}};
+ let complete;const view={game:g,stage:"marina",hint:{hidden:true,textContent:""},
+  show(_lines,finish){complete=finish;},setStage(stage){this.stage=stage;},updateHint:WillowfinTutorial.prototype.updateHint};
+ WillowfinTutorial.prototype.greet.call(view);assert.equal(view.hint.hidden,true);
+ complete();assert.equal(view.stage,"till");assert.equal(view.hint.hidden,false);assert.match(view.hint.textContent,/Press X/);
+ const blocked={...view,stage:"marina",hint:{hidden:true,textContent:""},game:{...g,inventory:{capacityFor:()=>0}}};
+ WillowfinTutorial.prototype.greet.call(blocked);complete();assert.equal(blocked.stage,"marina");assert.equal(blocked.hint.hidden,true);
 });
