@@ -33,3 +33,38 @@ test("loopback preview uses the real Workers with separate chat rooms, Friends, 
  assert.equal(Buffer.from(await audio.arrayBuffer()).subarray(0,4).toString(),"RIFF");
  assert.equal((await (await call("/member/catalog",null,a)).json()).balance,250-credits);
 });
+
+test("two site identities get accurate authors and the same-room stream updates without sharing demo data",async t=>{
+ const token=(account)=>"test."+Buffer.from(JSON.stringify({sub:account,exp:Date.now()/1000+90})).toString("base64url")+".signed";
+ const identity=new Map([[token("a"),{uid:"a",name:"Willow",staff:false}],[token("b"),{uid:"b",name:"Harbor",staff:false}]]);
+ // Only the verifier is replaced. Route auth, room separation and stream are real.
+ const server=makeCommunityLocal({verifyAccount:async token=>identity.get(token)});
+ server.listen(0,"127.0.0.1");await once(server,"listening");
+ const ctrl=new AbortController();t.after(()=>{ctrl.abort();server.closeAllConnections();server.close();});
+ const base="http://127.0.0.1:"+server.address().port,Origin="http://127.0.0.1:5501";
+ const call=(path,body,key)=>fetch(base+path,{method:body?"POST":"GET",signal:ctrl.signal,headers:{Origin,...(body?{"Content-Type":"application/json"}:{}),...(key?{Authorization:"Bearer "+key}:{})},body:body?JSON.stringify(body):undefined});
+ const [a,b]=identity.keys();
+ assert.equal((await call("/chat/events",null,token("forged"))).status,401);
+ for(const key of [a,b]){
+  const {rules}=await (await call("/chat",null,key)).json();
+  assert.equal((await call("/chat/rules",{accept:true,version:rules.version},key)).status,200);
+ }
+ const stream=await call("/chat/events",null,b);
+ assert.match(stream.headers.get("Content-Type"),/^text\/event-stream/);
+ const reader=stream.body.getReader(),decoder=new TextDecoder();
+ assert.match(decoder.decode((await reader.read()).value),/event: ready/);
+ await call("/chat",{id:crypto.randomUUID(),body:"Message from Willow"},a);
+ let timer;try{
+  const result=await Promise.race([reader.read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("No live event")),1200);})]);
+  assert.match(decoder.decode(result.value),/event: change/);
+ }finally{clearTimeout(timer);void reader.cancel();}
+ await call("/chat",{id:crypto.randomUUID(),body:"Message from Harbor"},b);
+ const feed=async (path,key)=>(await (await call(path,null,key)).json()).messages;
+ const asA=await feed("/chat",a),asB=await feed("/chat",b);
+ assert.deepEqual(asA.map(x=>[x.name,x.own]),[["Willow",true],["Harbor",false]]);
+ assert.deepEqual(asB.map(x=>[x.name,x.own]),[["Willow",false],["Harbor",true]]);
+ assert.ok(asA.every(x=>/^[A-F0-9]{7}$/.test(x.mentionCode)));
+ assert.deepEqual(await feed("/rpg-chat",b),[]);
+ const demo=(await (await call("/session",{role:"flowey"})).json()).token;
+ assert.deepEqual(await feed("/chat",demo),[]);
+});

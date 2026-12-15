@@ -1,8 +1,10 @@
+import {watchChatEvents} from "./chat-event-stream.mjs";
 import {CHAT_TAGS,chatMessageParts,memberCode,chatSeen,chatUnread} from "./chat-message-parts.mjs";
 import {mountChatAppearance} from "./chat-appearance.mjs";
 import {mountBubblePosition} from "./chat-bubble-position.mjs";
 import {isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
 const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
+const useDemoChat=isLocalCommunity&&new URLSearchParams(location.search).get("chatDemo")==="1";
 const API=isLocalCommunity?localCommunityAPI:"https://princesstg-site-chat-preview.transgirl1991.workers.dev";
 const rpgRoom=location.pathname.startsWith(new URL("../rpg/",import.meta.url).pathname);
 const roomTitle=rpgRoom?"Axolotl RPG Chat":"Global Chat";
@@ -26,6 +28,9 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const head=el("header");head.className="gc-head";head.append(title,settingsToggle);
  const state=el("p","Sign in to use Global Chat.");state.className="gc-status";state.setAttribute("role","status");
  const identity=el("p");identity.className="gc-identity";
+ const signInLink=el("a","Sign in on the site");
+ signInLink.href=new URL("../index.html",import.meta.url);signInLink.className="gc-signin";signInLink.hidden=true;
+ if(rpgRoom){signInLink.target="_blank";signInLink.rel="noopener";}
  const list=el("ol");list.className="gc-list";list.setAttribute("aria-label","Messages");list.tabIndex=0;
  const report=el("form");report.className="gc-report";report.hidden=true;
  const reason=el("select");for(const [id,label] of reasons){const o=el("option",label);o.value=id;reason.append(o);}
@@ -80,7 +85,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  settings.append(settingsTitle,identity,button("View Chat Rules",()=>setView("rules")),button("Chat codes",()=>setView("codes")),toolsTop,tools,policy,
   button("Back to chat",()=>setView("chat")),button("Close chat",()=>setOpen(false)));
  const actionView=el("section");actionView.className="gc-view gc-action-view";actionView.hidden=true;actionView.append(report,direct);
- panel.append(head,state,chat,settings,rules,shortcuts,actionView);
+ panel.append(head,state,signInLink,chat,settings,rules,shortcuts,actionView);
  const toggle=button("",()=>setOpen(panel.hidden));toggle.className="gc-toggle ptg-theme-exempt";
  toggle.setAttribute("aria-label","Open "+roomTitle);toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls",panel.id);
  toggle.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none"><path d="M20 11.3a7.7 7.7 0 0 1-8 7.3 9 9 0 0 1-3.1-.5L4 20l1.6-3.5a7 7 0 0 1-1.5-5.2A7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.3Z" stroke="currentColor" stroke-width="1.7"/><path d="M8 11.4h.1m3.9 0h.1m3.9 0h.1" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>';
@@ -95,7 +100,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   toggle.classList.toggle("gc-gradient",style.gradient);
  }});
  toolsTop.append(button("Reset bubble position",()=>position.reset()));
- let membership=null,lastMessages=[],ownCode=null,localSeen={},view="chat";
+ let membership=null,lastMessages=[],ownCode=null,localSeen={},view="chat",stopStream=null,streamLive=false,pushTimer=null;
  let user=null, current=0, timer=null, busy=false, pendingReport=null, reportReturn=null, pendingDirect=null, directReturn=null, currentStaff=false, mute=null, rulesStatus=null, lastFeed="",lastBlocks="";
  watchMembership?.(tier=>{membership=tier;if(user&&user.uid===tier.uid)appearance.setAccount(user.uid,tier.tier);});
  function show(e){state.dataset.kind="error";state.textContent=e?.message||"Global Chat is temporarily unavailable.";}
@@ -103,7 +108,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  function setView(next,focus=true){
   const needsRules=rulesStatus?.accepted===false;
   view=needsRules?"rules":next;
-  chat.hidden=view!=="chat";settings.hidden=view!=="settings";rules.hidden=view!=="rules";
+  chat.hidden=view!=="chat"||!user;settings.hidden=view!=="settings";rules.hidden=view!=="rules";
   shortcuts.hidden=view!=="codes";actionView.hidden=view!=="action";
   settingsToggle.disabled=rulesStatus?.accepted!==true;
   settingsToggle.setAttribute("aria-expanded",String(["settings","codes","rules"].includes(view)&&!needsRules));
@@ -134,7 +139,19 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const statusText=suffix?roomTitle+suffix:"";
   if(announcement.textContent!==statusText)announcement.textContent=statusText;
  }
- const refresh=()=>{if(user&&!busy&&!document.hidden)load().catch(error=>{if(!panel.hidden)show(error);});};
+ const refresh=()=>{const u=user;if(u&&!busy&&!document.hidden)load().catch(error=>{if(u===user&&!panel.hidden)show(error);});};
+ function queueLiveUpdate(u){
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(async()=>{
+   if(u!==user||document.hidden)return;
+   if(busy){queueLiveUpdate(u);return;}
+   if(inFlight?.user===u)try{await inFlight.promise;}catch{}
+   if(u!==user||document.hidden)return;
+   if(busy){queueLiveUpdate(u);return;}
+   refresh();
+  },65);
+ }
+
  function insertToken(text){
   if(draft.disabled||panel.hidden)return;
   const start=draft.selectionStart??draft.value.length,end=draft.selectionEnd??start;
@@ -156,7 +173,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    panel.hidden=!open;
   }
   toggle.setAttribute("aria-expanded",String(open));position.resize();showUnread();
-  if(open){setView("chat",false);title.focus();load().catch(show);}
+  if(open){setView("chat",false);title.focus();if(user)load().catch(show);}
   else{closeReport(false);closeDirect(false);toggle.focus();}
 
  }
@@ -193,7 +210,9 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const token=await expected.getIdToken();
   if(expected!==user)throw Error("Sign in again.");
   const endpoint=rpgRoom?path.replace(/^\/chat(?=\/|$)/,"/rpg-chat"):path;
-  const response=await fetch(API+endpoint,{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});
+  let response;
+  try{response=await fetch(API+endpoint,{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});}
+  catch(error){if(isLocalCommunity)throw Error("Start the local service in VS Code: node scripts/community-local-server.mjs");throw error;}
   const data=await response.json().catch(()=>null);
   if(expected!==user)throw Error("Sign in again.");
   if(!response.ok)throw Error(data?.error||"Global Chat preview is not available.");
@@ -226,7 +245,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    const openReport=button("Report",()=>{
     closeDirect(false);pendingReport=m.id;reportReturn=openReport;reason.selectedIndex=0;report.hidden=false;setView("action",false);reason.focus();
    });
-   const code=memberCode(m.name);if(code)action.append(button("Mention",()=>{details.open=false;insertToken("@"+code);}));
+   const code=m.mentionCode||memberCode(m.name);if(code)action.append(button("Mention",()=>{details.open=false;insertToken("@"+code);}));
    action.append(openReport,button("Block",()=>mutate(async()=>{
     await call("/chat/block",{target:m.actor});notice("Member blocked.");if(list.contains(document.activeElement))list.focus();await load(true);
    })));
@@ -260,10 +279,10 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const work=(async()=>{
    const data=await call("/chat",null,u);
    if(u!==user||ticket!==current)return;
-   lastMessages=data.messages;ownCode=memberCode(data.name);
+   lastMessages=data.messages;ownCode=data.mentionCode||memberCode(data.name);
    if(panel.hidden||document.hidden){showUnread();return;}
    currentStaff=data.staff===true;
-   identity.textContent="Posting as "+data.name;
+   identity.textContent="Posting as "+data.name+(ownCode?" · @"+ownCode:"")+(useDemoChat?" (demo)":"");
    const previousAcceptance=rulesStatus?.accepted;
    form.hidden=false;mute=data.mute;rulesStatus=data.rules;
    if(rulesStatus?.accepted===false&&view!=="rules")setView("rules");
@@ -354,24 +373,27 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  }
  onAuthStateChanged(auth,u=>{
   current++;user=u;lastFeed=lastBlocks="";lastMessages=[];ownCode=null;localSeen={};
-  clearInterval(timer);timer=null;
-  appearance.setAccount(u?.uid,isLocalCommunity?u?.tier||"bubbles":u&&membership?.uid===u.uid?membership.tier:"bubbles");
+  clearInterval(timer);timer=null;clearTimeout(pushTimer);stopStream?.();stopStream=null;streamLive=false;
+  appearance.setAccount(u?.uid,useDemoChat?u?.tier||"bubbles":u&&membership?.uid===u.uid?membership.tier:"bubbles");
   showUnread();mute=rulesStatus=null;setView("chat",false);updateComposer();
-  widget.hidden=!u;if(!u&&panel.hidden===false)setOpen(false);
+  widget.hidden=!u&&!isLocalCommunity;signInLink.hidden=!!u;chat.hidden=!u;if(!u&&panel.hidden===false)setOpen(false);
   list.replaceChildren();blockedList.replaceChildren();queue.replaceChildren();identity.textContent="";
   currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";
   state.dataset.kind="loading";state.textContent=u?"Connecting…":"Sign in to use Global Chat.";
-  position.resize();refresh();if(u)timer=setInterval(refresh,9000);
+  position.resize();refresh();
+  if(u)timer=setInterval(()=>{if(!streamLive)refresh();},9000);
+  if(u&&isLocalCommunity)stopStream=watchChatEvents({
+   url:API+(rpgRoom?"/rpg-chat/events":"/chat/events"),
+   getToken:()=>u.getIdToken(),onChange:()=>queueLiveUpdate(u),
+   onState:connected=>{if(user===u)streamLive=connected;}
+  });
  });
  widget.hidden=true;
 }
 if(window.top!==window.self&&!rpgRoom){/* Chat is in the outer site, not its embedded content. */}
-else if(isLocalCommunity){
- const note=document.getElementById("community-chat-note");
- if(note)note.textContent="Open the chat bubble at the bottom of the page. This uses your local test account, not your live one.";
+else if(useDemoChat){
  mount(localCommunityAuth,onLocalCommunityAuth);
-}
-else if(location.protocol==="https:"&&location.hostname===PREVIEW_HOST){
+}else if(isLocalCommunity||location.protocol==="https:"&&location.hostname===PREVIEW_HOST){
  Promise.all([import("./firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")]).then(([{auth},{onAuthStateChanged}])=>{
   mount(auth,onAuthStateChanged,apply=>{
    Promise.all([import("./staff-membership.js"),import("./membership-presentation.mjs")]).then(([{watchSelfMembership},{currentTier}])=>{

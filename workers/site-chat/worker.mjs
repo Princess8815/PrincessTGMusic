@@ -60,9 +60,10 @@ async function firebaseUser(req,env){
  const signed=new Uint8Array(await crypto.subtle.sign("HMAC",hmac,enc.encode("ptg-chat:"+uid)));
  return {actor:[...signed.slice(0,20)].map(n=>n.toString(16).padStart(2,"0")).join(""),staff:["admin","owner"].includes(role)};
 }
-const hydrate=(m,session)=>({id:m.id,actor:m.actor,name:label(m.actor),body:m.body,created:m.created,own:m.actor===session.actor});
-
-export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
+export function createChat({authenticate=firebaseUser,clock=Date.now,displayName=label}={}){
+ const name=actor=>displayName(actor)||label(actor);
+ const mentionCode=actor=>actor.slice(0,7).toUpperCase();
+ const hydrate=(m,session)=>({id:m.id,actor:m.actor,name:name(m.actor),mentionCode:mentionCode(m.actor),body:m.body,created:m.created,own:m.actor===session.actor});
  return {async fetch(req,env){
   const origin=req.headers.get("Origin");
   if(!open(env)||origin!==env.CHAT_PREVIEW_ORIGIN)return jsonify({error:"Global Chat preview is closed."},404);
@@ -84,7 +85,7 @@ export function createChat({authenticate=firebaseUser,clock=Date.now}={}){
     const mute=await db.prepare("SELECT started,expires,reason FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first();
     const accepted=await db.prepare("SELECT actor FROM chat_rules_acceptance WHERE actor=? AND version=?").bind(actor,RULES_VERSION).first();
     const rows=read.results??[];
-    result=jsonify({messages:rows.reverse().map(m=>hydrate(m,session)),name:label(actor),blocks:(blocks.results??[]).map(b=>({id:b.blocked,name:label(b.blocked)})),staff:session.staff===true,rules:{version:RULES_VERSION,accepted:!!accepted},
+    result=jsonify({messages:rows.reverse().map(m=>hydrate(m,session)),name:name(actor),mentionCode:mentionCode(actor),blocks:(blocks.results??[]).map(b=>({id:b.blocked,name:name(b.blocked)})),staff:session.staff===true,rules:{version:RULES_VERSION,accepted:!!accepted},
       mute:mute?{started:mute.started,expires:mute.expires,reason:mute.reason,effect:MUTED_EFFECT}:null});
    }else if(req.method==="POST"&&path==="/chat/rules"){
     const {version,accept}=await readJson(req);

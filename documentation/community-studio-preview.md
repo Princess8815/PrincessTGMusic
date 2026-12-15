@@ -58,20 +58,21 @@ start the local test API (Node 22.13+ or Node 24):
 node scripts/community-local-server.mjs
 ```
 
-On the local home page, open **Community & Studio Preview**, or use
-`pages/community-preview.html` on the same Live Server origin. The default test
-account is Aqualily. To test two accounts at the same time, use a separate
-browser tab and pick Flowey or Moderator there. Use the RPG link from that
-page for the separate in-world chat. Your original browser profile and site
-account aren't required for local test identities.
+On the local home page, open the chat bubble while signed in to your site
+account. Posts show your site display name, and your own posts are the only
+ones labeled You. Messages update while the panel is open or collapsed.
+To use two signed-in accounts at once, open the same Live Server address in
+separate browser profiles, or use a normal and an incognito window. Changing
+sign-in in one tab can also change other tabs in the same browser profile.
 
-The API binds only to loopback port 8787. It uses the real Friends, chat and
-member voice Worker handlers with synthetic accounts, a disposable in-memory
-database and fixture audio. It never calls Firebase, Stripe, or ElevenLabs.
-Restarting the API resets social activity and test credits. Imported Local
-Music and manual Video Studio projects remain in the Live Server browser
-origin; use the same hostname and port across the tools. Video Studio can
-edit/export local media but real AI generation stays disabled in this mode.
+**Community & Studio Preview** shows opt-in links for testing chat with a demo
+identity, and separate demo controls for Friends and Voice Studio. Demo,
+emulator, and signed-in site chat use separate local data sets. Site chat and
+RPG chat also stay in separate rooms. The loopback service verifies the active
+account but stores posts only in memory on this computer. It never writes
+messages to production, calls Stripe or ElevenLabs, or changes credits.
+Restarting the terminal resets chat, Friends and test credits. Imported songs
+and manual video projects stay in the browser on your Live Server origin.
 
 ## Floating chat bubble
 
