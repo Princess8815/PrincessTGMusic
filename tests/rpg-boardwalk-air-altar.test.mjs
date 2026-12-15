@@ -1,3 +1,4 @@
+import {runeTrailWear} from "../rpg/script/missing-rune-world.js";
 import {readFile} from "node:fs/promises";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import test from "node:test";
@@ -29,7 +30,10 @@ test("the starter Air Altar stays at its original coordinates when Boardwalk mov
  assert.deepEqual(arrival,{x:16,y:-37});
  assert.equal(outdoorParkContains(w,x,y,20),false);
  assert.ok(!w.interiors[THEME_PARK]);
- assert.ok(themeParkTrailPath(w,x,arrival.y-1));
+ const wear=runeTrailWear(12,-41,33,-32);
+ assert.ok(wear(20.5,-38.45)>.45,"soft dirt trail follows the bend");
+ assert.equal(wear(12.5,-37.5),0,"no dead-end strip to the old gate");
+ assert.equal(themeParkTrailPath(w,20,-39),null,"no flat path mesh by the altar");
  for(const p of [{x,y:arrival.y-1},arrival,BOARDWALK_AIR_ALTAR]){
   assert.ok(w.accessTile(p.x,p.y),"free-player access");
   assert.ok(canOccupy(w,(p.x+.5)*t,(p.y+.5)*t,11),"clear walking space");
