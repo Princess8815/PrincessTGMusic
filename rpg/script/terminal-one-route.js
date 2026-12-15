@@ -1,4 +1,4 @@
-import {stationOwnedGround} from "./terminal-public-layout.js";
+import {TRAIN_HALLS,terminalStationClearing} from "./terminal-public-layout.js";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
 import {groundHeight} from "./landscape-3d.js";
 import {railKey} from "./railway.js";
@@ -81,7 +81,7 @@ export function installTerminalOne(w){
  for(const row of tiles)rail.set(railKey(row.x,row.y),row);
  // Terminals 2–4 are short rail sidings, physically separate and unscheduled.
  for(const station of [stops.get(TERMINAL_ONE.stationIds[0]),stops.get(TERMINAL_ONE.stationIds[2])])
- for(const offset of [-3.5,-7,-10.5])for(let v=-7;v<=7;v++){
+ for(const {track:offset,v0,v1} of station.stationId==="willowfin-central"?TRAIN_HALLS.slice(1).map(h=>({...h,v0:h.v0-1,v1:h.v1+1})):[-3.5,-7,-10.5].map(track=>({track,v0:-7,v1:7})))for(let v=v0;v<=v1;v++){
   const {x,y}=stationTile(station,Math.round(offset),v),k=railKey(x,y);if(keys.has(k)||rail.has(k))continue;
   keys.add(k);
   rail.set(k,{id:"rail-straight",x,y,height:station.height,grade:0,rotation:station.rotation,terminalTrack:true,reserved:true});
@@ -92,7 +92,7 @@ export function installTerminalOne(w){
   }
  }
  const central=stops.get("willowfin-central");
- for(let u=2;u<=21;u++)for(let v=-8;v<=19;v++)if(stationOwnedGround(u,v,.70)){
+ for(let u=-37;u<=21;u++)for(let v=-10;v<=33;v++)if(terminalStationClearing(u,v)){
   const {x,y}=stationTile(central,u,v);cleared.add(railKey(x,y));
  }
  if(w.accessTile){const previous=w.accessTile;w.accessTile=(x,y,p)=>previous(x,y,p)&&!stationSolid(stops.values(),x,y);}

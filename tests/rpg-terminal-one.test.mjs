@@ -45,7 +45,11 @@ test("one contiguous public track, paired rail joints, four accessible stops, an
   assert.equal(world.areaAt(b.x,b.y).memberOnly,false);
  }
  for(const s of stops.values())assert.ok(canOccupy(world,(s.x+(s.rotation?0:1)+.5)*t,(s.y+(s.rotation?1:0)+.5)*t,11,{terrainSlopes:true}),s.stationName+" is walkable from its platform");
- assert.equal([...world.railway.values()].filter(x=>x.reserved).length,90);
+ const reserved=[...world.railway.values()].filter(x=>x.reserved);
+ for(const offset of [-11,-22,-33]){
+  assert.ok(reserved.some(x=>x.y===WILLOWFIN_CENTRAL.y+offset&&x.x<WILLOWFIN_CENTRAL.x-18),"its own reserved rail hall");
+ }
+ assert.equal(reserved.filter(r=>r.y<WILLOWFIN_CENTRAL.y&&r.x<WILLOWFIN_CENTRAL.x+9&&r.x>WILLOWFIN_CENTRAL.x-34).length,83);
  assert.equal(applyRailEdit(world,{action:"remove",id:"rail-straight",source:railKey(WILLOWFIN_CENTRAL.x,WILLOWFIN_CENTRAL.y),...WILLOWFIN_CENTRAL,uid:"ignored"}),false);
  assert.ok(railPath(world,stops.get("willowfin-central"),stops.get("starlight-boardwalk")));
  for(const min of [4,5,22,31,58,80,119,1440]){
