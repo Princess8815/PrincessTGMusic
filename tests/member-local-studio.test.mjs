@@ -27,6 +27,7 @@ async function withServer(t,options={}){
   enabled:true,key,origin,pairCode:serverCode,announce:c=>announces.push(c),memberTier:async(_,id)=>act[id],
   fetchProvider:async (url,init)=>{
    calls.push({url,init});
+   if(url.endsWith("/v1/user/subscription"))return Response.json({tier:"creator",status:"active",character_count:42,character_limit:1000,next_character_count_reset_unix:1900000000,xi_api_key_preview:key,email:"not-shared@example.invalid",next_invoice:{amount_due_cents:1500}});
    if(url.includes("/v2/voices"))return Response.json({voices:[{voice_id:"personal",name:"Member voice",private:key,preview_url:"https://not-shared.invalid/"},{voice_id:"leak",name:key}],credits:42});
    return new Response(audio,{headers:{"Content-Type":"audio/mpeg"}});
   },...options
@@ -76,6 +77,31 @@ test("pairing, generation and disconnect expose only the member's voices and use
  assert(calls.every(x=>x.init.headers["xi-api-key"]===key&&x.init.redirect==="error"));
  assert.equal((await call("disconnect","flowey",{})).status,200);
  assert.equal((await call("generate","flowey",{...valid,requestId:crypto.randomUUID()})).status,404);
+});
+test("usage is paired to the free member’s own key and exposes only plan totals",async t=>{
+ const {call,calls}=await withServer(t);
+ assert.equal((await call("usage","bubbles")).status,403);
+ assert.equal((await call("pair","bubbles",{code:serverCode})).status,200);
+ assert.equal((await call("usage","owner")).status,403);
+ assert.equal((await call("usage","other")).status,403);
+ const response=await call("usage","bubbles");
+ assert.equal(response.headers.get("Cache-Control"),"no-store");
+ assert.deepEqual(await response.json(),{plan:"creator",status:"active",used:42,included:1000,resetUnix:1900000000});
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].init.headers["xi-api-key"],key);
+});
+test("missing subscription permission doesn't block voices or generation",async t=>{
+ const {call}=await withServer(t,{fetchProvider:async url=>{
+  if(url.endsWith("/v1/user/subscription"))return new Response(key,{status:403});
+  if(url.includes("/v2/voices"))return Response.json({voices:[{voice_id:"personal",name:"Member voice"}]});
+  return new Response(audio,{headers:{"Content-Type":"audio/mpeg"}});
+ }});
+ await call("pair","bubbles",{code:serverCode});
+ const r=await call("usage","bubbles");
+ assert.equal(r.status,422);
+ assert(!(await r.text()).includes(key));
+ assert.equal((await call("voices","bubbles")).status,200);
+ assert.equal((await call("generate","bubbles",{voiceId:"personal",requestId:crypto.randomUUID(),script:"Hello."})).status,200);
 });
 test("owner override is restricted to the real owner, not arbitrary test accounts",async t=>{
  const {call}=await withServer(t,{previewTier:"marina"});

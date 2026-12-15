@@ -7,6 +7,10 @@ const ORIGIN=/^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/;
 const ID=/^[a-zA-Z0-9_-]{1,80}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX=1000;
+const MAX_ATTEMPTS=10;
+const subscriptionTiers=new Set(["free","starter","creator","pro","scale","business","enterprise"]);
+const subscriptions=new Set(["active","trialing","incomplete","incomplete_expired","past_due","canceled","unpaid","paused"]);
+const usageNumber=x=>Number.isSafeInteger(x)&&x>=0?x:null;
 const HEADERS={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const json=(o,s=200)=>Response.json(o,{status:s,headers:HEADERS});
 const problem=(error,s)=>json({error},s);
@@ -45,6 +49,7 @@ export function makeLocalMemberVoice({
  const valid=enabled&&ORIGIN.test(origin||"")&&/^[a-zA-Z0-9_-]{20,200}$/.test(key||"")&&!/^(sk-|sk_(?:test|live)_)/.test(key||"")&&/^\d{8}$/.test(pairCode);
  if(valid)announce(pairCode);
  const pairExpires=now()+15*60000;
+ let readingUsage=false;
  let ownerUid=null,badCodes=0,connected=false,closed=false,voiceIds=new Set(),catalog=[],catalogAt=0,busy=false,attempts=0;
  const used=new Set();
  const call=(path,options={})=>fetchProvider("https://api.elevenlabs.io"+path,{
@@ -72,7 +77,7 @@ export function makeLocalMemberVoice({
   const canUseAdvancedTools=MEMBER_TIERS.has(tier),canUsePrincessMusic=tier==="aqualily"||tier==="marina";
   const path=new URL(req.url).pathname,method=req.method;
   if(path==="/member-local-voice/status"&&method==="GET")return json({
-   tier:canUseAdvancedTools?tier:"bubbles",canUseAdvancedTools,connected:connected&&account.uid===ownerUid,maxCharacters:MAX,canUsePrincessMusic,princessMusicAvailable:canUsePrincessMusic&&!!musicAssets
+   tier:canUseAdvancedTools?tier:"bubbles",canUseAdvancedTools,connected:connected&&account.uid===ownerUid,maxCharacters:MAX,attemptsRemaining:MAX_ATTEMPTS-attempts,canUsePrincessMusic,princessMusicAvailable:canUsePrincessMusic&&!!musicAssets
   });
   if(path==="/member-local-voice/pair"&&method==="POST"){
    if(ownerUid)return problem("Already paired. Use the connected studio or restart the connector.",409);
@@ -92,6 +97,28 @@ export function makeLocalMemberVoice({
   if(path==="/member-local-voice/music"||path.startsWith("/member-local-voice/music/")){
    const u=new URL(req.url);u.pathname=path.replace("/member-local-voice/music","/member-music");
    return handleMemberMusic(new Request(u,{method}),{MEMBER_MUSIC_PREVIEW_ENABLED:musicAssets?"1":"0",MEMBER_MUSIC_ASSETS:musicAssets},{tier,owner:false});
+  }
+  if(path==="/member-local-voice/usage"&&method==="GET"){
+   if(readingUsage)return problem("Usage is already refreshing.",409);
+   readingUsage=true;
+   try{
+    const r=await call("/v1/user/subscription");
+    if([401,403,422].includes(r.status)){
+     void r.body?.cancel().catch(()=>{});
+     return problem("Usage is unavailable for this key. Check the key’s User/Subscription read permission in ElevenLabs. Generation can still work.",422);
+    }
+    if(!r.ok)return providerError(r);
+    const data=JSON.parse(await (await readBounded(r,64000)).text());
+    if(!connected||closed)return problem("The connector disconnected.",403);
+    return json({
+     plan:subscriptionTiers.has(data.tier)?data.tier:null,
+     status:subscriptions.has(data.status)?data.status:null,
+     used:usageNumber(data.character_count),
+     included:usageNumber(data.character_limit),
+     resetUnix:usageNumber(data.next_character_count_reset_unix)
+    });
+   }catch{return problem("Couldn’t load usage from your ElevenLabs workspace.",502);}
+   finally{readingUsage=false;}
   }
   if(path==="/member-local-voice/voices"&&method==="GET"){
    if(catalogAt&&now()-catalogAt<30000)return json({voices:catalog});
@@ -124,7 +151,7 @@ export function makeLocalMemberVoice({
   if(!connected||closed)return problem("The connector disconnected.",403);
   if(script.includes(key))return problem("Never put your API key in a script.",400);
   if(busy||used.has(input.requestId))return problem("That request is already running or was already sent.",409);
-  if(attempts>=10)return problem("This preview session used all ten generation attempts.",429);
+  if(attempts>=MAX_ATTEMPTS)return problem("This preview session used all ten generation attempts.",429);
   attempts++;used.add(input.requestId);busy=true;
   try{
    const r=await call("/v1/text-to-speech/"+encodeURIComponent(input.voiceId)+"?output_format=mp3_44100_128",{

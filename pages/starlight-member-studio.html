@@ -3,7 +3,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171426">
 <title>Starlight Member Voice Studio</title>
 <link rel="stylesheet" href="../styles/member-voice-studio.css">
-<script type="module" src="../script/starlight-member-studio.js?v=3"></script></head>
+<script type="module" src="../script/starlight-member-studio.js?v=4"></script></head>
 <body><main>
  <div class="kicker">PrincessTG Creations <span>Local member preview</span></div>
  <h1>Starlight Member Voice Studio</h1>
@@ -11,12 +11,12 @@
  <p id="status" role="status">Checking your connection…</p>
  <details id="setup" open><summary>How to get and connect your ElevenLabs key</summary>
   <ol>
-   <li>In ElevenLabs, open <strong>API Keys</strong> from <strong>MCP and API</strong>, then create a restricted key. Enable <strong>Voices (read)</strong> and <strong>Text to Speech</strong>. Set a credit limit for this key. See <a href="https://elevenlabs.io/docs/help-center/technical/how-do-i-authorize-myself-using-an-api-key" target="_blank" rel="noopener noreferrer">ElevenLabs’ key setup instructions</a>.</li>
+   <li>In ElevenLabs, open <strong>API Keys</strong> from <strong>MCP and API</strong>, then create a restricted key. Enable <strong>Voices (read)</strong> and <strong>Text to Speech</strong>. Enable read access to user/subscription info if you want to see usage here. Set a credit limit for this key. See <a href="https://elevenlabs.io/docs/help-center/technical/how-do-i-authorize-myself-using-an-api-key" target="_blank" rel="noopener noreferrer">ElevenLabs’ key setup instructions</a>.</li>
    <li>In the project’s VS Code terminal, stop the old Node server if it’s running, leave Live Server open, and run <code>powershell -NoProfile -File .\scripts\start-member-voice-studio.ps1</code>. Copy your key when prompted and press Enter without pasting it.</li>
    <li>Sign in to PrincessTG on this same Live Server address. Enter the eight-digit <strong>pairing code</strong> from the terminal below. Never type your API key into this page or send it in chat. Closing the local connector clears the key from that process.</li>
   </ol>
  </details>
- <p><strong>Free:</strong> Generate, play, and download MP3s with your own ElevenLabs key. <strong>Flowey and up:</strong> Save device-local voice presets and export WAV mixes. <strong>Aqualily and Marina:</strong> Mix in approved PrincessTG tracks when available.</p>
+ <p><strong>Free:</strong> Write a tagged script, add your own songs, export audio, and view ElevenLabs usage with your own key. <strong>Flowey and up:</strong> Save device-local voice presets and export WAV mixes. <strong>Aqualily and Marina:</strong> Mix in approved PrincessTG tracks when available.</p>
  <form id="pair" hidden>
   <label>Local pairing code <input id="pair-code" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required></label>
   <button type="submit">Connect my ElevenLabs workspace</button>
@@ -24,12 +24,20 @@
  <section id="studio" hidden aria-label="Member Voice Studio">
   <div class="section-head"><h2>1. Record</h2><button id="disconnect" type="button">Disconnect</button></div>
   <p id="tier"></p>
+  <div class="row"><p id="usage" aria-live="polite">ElevenLabs usage hasn’t been loaded yet.</p><button id="usage-refresh" type="button">Refresh usage</button></div>
   <label>Your ElevenLabs voices <select id="voice"></select></label>
   <details id="preset-panel" hidden><summary id="preset-label">Saved voices</summary>
    <div class="row"><label>Voice preset name <input id="preset-name" maxlength="48" autocomplete="off"></label><button id="save" type="button">Save selected voice</button></div>
    <ul id="presets"></ul>
   </details>
-  <form id="record"><label>Script <textarea id="line" rows="4" maxlength="1000" required></textarea></label><button id="generate" type="submit">Generate with my ElevenLabs account</button></form>
+  <form id="record">
+   <label>Script <textarea id="line" rows="8" maxlength="7000" required placeholder="Write dialogue, or paste lines like Roger: Hello there."></textarea></label>
+   <div class="row"><button id="auto-tags" type="button">Auto-tag script</button><button id="insert-voice" type="button">Insert selected voice</button></div>
+   <label>My local songs <select id="script-music"><option value="">Choose a song</option></select></label>
+   <div class="row"><button id="insert-song" type="button">Insert song in script</button><label>Add a song on this device <input id="add-song" type="file" accept=".mp3,.wav,.m4a,.aac,.ogg,.opus,.flac"></label></div>
+   <p>Songs play where you insert them. Only spoken text goes to ElevenLabs. One spoken section exports MP3; a script with multiple sections or songs exports WAV.</p>
+   <button id="generate" type="submit">Generate with my ElevenLabs account</button>
+  </form>
   <audio id="audio" controls hidden></audio><a id="download" hidden download="starlight-member-recording.mp3">Download MP3</a>
   <div id="mix-panel" hidden><hr><h2>2. Mix and export</h2>
   <p id="music-note"></p>
