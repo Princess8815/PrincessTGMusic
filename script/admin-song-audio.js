@@ -8,6 +8,24 @@ const valid=p=>typeof p==="string"&&/^audio\/[^/\\]+\.mp3$/i.test(p)&&!p.include
 const stem=x=>String(x||"").split(/[\\/]/).pop().replace(/\.[^.]+$/,"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
 const key=x=>{const p=String(x||"").replace(/^(?:\.\.\/|\.\/)+/g,"");return valid(p)?p:"";};
 const MAX=100*1024*1024;
+const localWatermark=location.protocol==="http:"&&["localhost","127.0.0.1"].includes(location.hostname);
+async function stampForPreview(file,uid){
+ if(file.size>64*1024*1024)throw Error("The local watermark service accepts files up to 64 MB.");
+ const signedUser=auth.currentUser;
+ if(!signedUser||signedUser.uid!==uid)throw Error("Administrator session changed.");
+ const token=await signedUser.getIdToken();
+ const wav=/\.wav$/i.test(file.name);
+ if(!wav&&!/\.mp3$/i.test(file.name))throw Error("Choose an MP3 or WAV file.");
+ let r;
+ try{r=await fetch("http://127.0.0.1:8787/admin-local-watermark",{
+  method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":wav?"audio/wav":"audio/mpeg"},body:file
+ });}catch{throw Error("Start the local admin watermark service. No audio was uploaded.");}
+ if(!r.ok)throw Error((await r.json().catch(()=>null))?.error||"The watermark could not be verified.");
+ const version=r.headers.get("X-Watermark-Version"),sha=r.headers.get("X-Watermark-SHA256"),blob=await r.blob();
+ const actual=[...new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,"0")).join("");
+ if(!blob.size||version!=="princesstg-signal-v1"||sha!==actual||auth.currentUser?.uid!==uid)throw Error("The verified audio did not match this upload; no file was sent to Firebase.");
+ return {blob,customMetadata:{princessTGWatermarkVersion:version,princessTGWatermarkSHA256:sha}};
+}
 function el(tag,props={},text=""){const node=document.createElement(tag);Object.assign(node,props);if(text)node.textContent=text;return node;}
 async function staff(){if(usingLocalFirebaseEmulators)throw Error("Switch local preview to LIVE Firebase before managing real music.");if(!await verifyStaff())throw Error("Active administrator access required.");return auth.currentUser.uid;}
 async function encode(file,rate,progress){
@@ -32,13 +50,14 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
  for(const n of [128,192,256,320])quality.add(new Option(n+" kbps",String(n)));quality.value="320";
  const matches=el("select"),scan=el("button",{type:"button"},"Find existing audio"),preview=el("audio",{controls:true,preload:"none",hidden:true}),progress=el("progress",{max:100,value:0,hidden:true}),status=el("p",{className:"helper",role:"status"}),remove=el("button",{type:"button",hidden:!edit},"Remove stored audio");
  const label=(text,node)=>{const l=el("label",{},text+" ");l.append(node);return l;};
- panel.append(legend,el("p",{className:"helper"},"MP3 uploads unchanged. WAV converts locally; only the MP3 is uploaded. Save the song to attach the selected audio."),label("Audio file",file),label("WAV conversion quality",quality),scan,label("Existing audio",matches),preview,progress,status,remove);
+ if(localWatermark)quality.disabled=true;
+ panel.append(legend,el("p",{className:"helper"},localWatermark?"New uploads receive a verified PrincessTG watermark locally before the MP3 goes to Firebase. If verification fails, nothing is uploaded.":"MP3 uploads unchanged. WAV converts locally; only the MP3 is uploaded. Save the song to attach the selected audio."),label("Audio file",file),label("WAV conversion quality",quality),scan,label("Existing audio",matches),preview,progress,status,remove);
  form.prepend(panel);
  panel.style.minWidth="0";
  panel.style.gridColumn="1 / -1";
  let selected=null,objectUrl="",busy=false,seq=0,prepared=null;
  const message=t=>{status.textContent=t;};
- const lock=v=>{busy=v;for(const node of [file,quality,matches,scan,remove])node.disabled=v;};
+ const lock=v=>{busy=v;for(const node of [file,matches,scan,remove])node.disabled=v;quality.disabled=localWatermark||v;};
  function showPreview(url){if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl="";}preview.pause();if(url){preview.src=url;preview.hidden=false;}else{preview.removeAttribute("src");preview.load();preview.hidden=true;}}
  function reset(song=null){seq++;selected=song;prepared=null;file.value="";matches.replaceChildren(new Option("Keep current / no selection",""));progress.hidden=true;showPreview(null);message("");if(song)void refresh();}
  async function refresh(){
@@ -90,15 +109,16 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
    if(exists&&(!edit||path!==current))throw Error("That audio filename is already used. Select the existing file without uploading, or choose a different song title.");
    if(exists&&!confirm("Replace the stored MP3 "+path+"? Existing playlists will use the replacement."))throw Error("Replacement cancelled.");
    message("Preparing audio...");
-   const blob=await encode(input,Number(quality.value),p=>{progress.value=Math.round(p*45);message("Converting WAV: "+Math.round(p*100)+"%");});
+   if(localWatermark)message("Applying and verifying the PrincessTG watermark locally. Keep this tab open.");
+   const {blob,customMetadata}=localWatermark?await stampForPreview(input,uid):{blob:await encode(input,Number(quality.value),p=>{progress.value=Math.round(p*45);message("Converting WAV: "+Math.round(p*100)+"%");})};
    if(auth.currentUser?.uid!==uid||!await verifyStaff())throw Error("Administrator session changed.");
    if(!blob.size||blob.size>MAX)throw Error("Encoded audio size is invalid.");
    message("Uploading MP3...");
    await new Promise((resolve,reject)=>{
-    const task=uploadBytesResumable(storageRef,blob,{contentType:"audio/mpeg",cacheControl:"public,max-age=300"});
+    const task=uploadBytesResumable(storageRef,blob,{contentType:"audio/mpeg",cacheControl:"public,max-age=300",...(customMetadata?{customMetadata}:{})});
     task.on("state_changed",s=>{const p=s.bytesTransferred/s.totalBytes;progress.value=45+Math.round(p*55);message("Uploading: "+Math.round(p*100)+"%");},reject,resolve);
    });
-   prepared={input,id,path};progress.value=100;message("Uploaded. Automatic Firestore indexing may take a moment.");
+   prepared={input,id,path};progress.value=100;message(customMetadata?"Verified watermarked MP3 uploaded. Automatic Firestore indexing may take a moment.":"Uploaded. Automatic Firestore indexing may take a moment.");
    return {file:path};
   }catch(error){message("Audio upload failed: "+error.message);throw error;}finally{lock(false);}
  }

@@ -2,12 +2,21 @@ import {isLocalCommunity,localCommunityAPI} from "./community-local-auth.mjs";
 import {listDeviceMusic,getDeviceMusic,isDeviceMusicId,addDeviceMusic} from "./device-local-music.mjs";
 import {pcm,wav} from "./episode-studio.mjs";
 import {withPrincessTGMusicCredit} from "./member-music-credit.mjs";
-import {autoTagMemberScript,parseMemberScript,memberVoiceTag,memberSongTag} from "./member-script.mjs";
+import {autoTagMemberScript,parseMemberScript,memberVoiceTag,memberSongTag,memberDraftStorage} from "./member-script.mjs";
 const $=id=>document.getElementById(id);
 const status=message=>{$("status").textContent=message;};
 const route=localCommunityAPI+"/member-local-voice/";
 const aliasesKey=uid=>"ptg-local-member-voice-presets-v1:"+uid;
 let serial=0,auth,user,voices=[],tracks=[],songs=[],raw,recordURL,mixURL,busy=false,canUseAdvancedTools=false;
+let linePreviewURL=null,activeTier="bubbles",workspaceVoiceAccess=false,editor,production,disposeMarina,latest=null;
+const approvedMusicPick=async(expected)=>{
+ const id=$("music").value;
+ if(!id)return null;
+ if(isDeviceMusicId(id)){const track=await getDeviceMusic(expected.uid,id);if(!track)throw Error("This local song is no longer available.");return {blob:track.blob,gain:Number($("gain").value)/100};}
+ const track=tracks.find(x=>"princess:"+x.id===id);
+ if(!track||!["aqualily","marina"].includes(activeTier))throw Error("That approved track is not available to this account.");
+ return {blob:await (await request("music/"+encodeURIComponent(track.id),undefined,expected)).blob(),gain:Number($("gain").value)/100,attribution:[track]};
+};
 const title=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function resetMix(){if(mixURL)URL.revokeObjectURL(mixURL);mixURL=null;$("mix-download").hidden=true;$("mix-download").removeAttribute("href");}
 function clearAudio(){
@@ -38,13 +47,14 @@ function paintPresets(){
  }
 }
 async function request(path,data,expected=user){
+ const form=data instanceof FormData;
  if(!expected||expected!==user||expected!==auth.currentUser)throw Error("Sign in on the home page first, then reopen this studio.");
  const token=await expected.getIdToken();
  if(expected!==user)throw Error("Your sign-in changed.");
  let r;
  try{r=await fetch(route+path,{
-  cache:"no-store",headers:{Authorization:"Bearer "+token,...(data?{"Content-Type":"application/json"}:{})},
-  ...(data?{method:"POST",body:JSON.stringify(data)}:{})
+  cache:"no-store",headers:{Authorization:"Bearer "+token,...(data&&!form?{"Content-Type":"application/json"}:{})},
+  ...(data?{method:"POST",body:form?data:JSON.stringify(data)}:{})
  });}catch{throw Error("Start the local Member Studio connector in VS Code, then reload.");}
  if(expected!==user||expected!==auth.currentUser)throw Error("Your sign-in changed.");
  if(!r.ok)throw Error((await r.json().catch(()=>null))?.error||"The local studio could not complete that request.");
@@ -73,10 +83,110 @@ function insertScriptTag(tag){
  if(el.value.length-(b-a)+value.length>el.maxLength)throw Error("This script is too long.");
  el.setRangeText(value,a,b,"end");el.focus();
 }
+function resetLinePreview(){
+ if(linePreviewURL)URL.revokeObjectURL(linePreviewURL);
+ linePreviewURL=null;const preview=$("line-preview");preview.pause();preview.removeAttribute("src");preview.hidden=true;
+}
+function clearRoadmap(){
+ resetLinePreview();
+ editor?.reset();editor=null;
+ production?.destroy();production=null;
+ disposeMarina?.();disposeMarina=null;
+ latest=null;activeTier="bubbles";workspaceVoiceAccess=false;
+ for(const id of ["flowey-editor","production-tools","marina-tools","timed-controls"]){const el=$(id);el.hidden=true;if(id!=="timed-controls")el.replaceChildren();}
+ $("timed-speech").checked=false;
+ $("script-check").textContent="";
+}
+const currentVoices=()=>editor?.resolveAliases(voices)??voices;
+const planScript=(maxCharacters=1000)=>parseMemberScript($("line").value,{voices:currentVoices(),songs,defaultId:$("voice").value,maxCharacters});
+function saveAs(blob,name){
+ const link=document.createElement("a"),url=URL.createObjectURL(blob);link.href=url;link.download=name;link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function sendGeneration(expected,voiceId,script,extras={}){
+ return request("generate",{voiceId,script,requestId:crypto.randomUUID(),...extras},expected);
+}
+function mediaForm(blob,targetLang){
+ const form=new FormData();
+ form.set("file",blob,blob.name||"member-media");
+ if(targetLang)form.set("targetLang",targetLang);
+ return form;
+}
+async function dubMember(expected,{blob,targetLang,onProgress,signal}){
+ const check=()=>{if(signal?.aborted)throw new DOMException("Stopped checking. The provider job may still run.","AbortError");};
+ check();
+ const {job}=await (await request("dub",mediaForm(blob,targetLang),expected)).json();
+ for(let i=0;i<90;i++){
+  check();
+  const {status:state}=await (await request("dub/"+job,undefined,expected)).json();
+  onProgress?.(state);
+  if(state==="completed")return (await request("dub/"+job+"/audio",undefined,expected)).blob();
+  if(state==="failed"||state==="stale")throw Error("ElevenLabs couldn’t complete this dub. Check your provider projects before retrying.");
+  await new Promise(resolve=>setTimeout(resolve,5000));
+ }
+ throw Error("The dub is still processing. Check your ElevenLabs Dubbing projects before retrying.");
+}
+function captionCues(words,offset){
+ const result=[];let group=[];
+ const flush=()=>{
+  if(!group.length)return;
+  const start=offset+group[0].start,end=offset+group.at(-1).end;
+  if(end>start)result.push({start,end,text:group.map(w=>w.text).join(" ")});
+  group=[];
+ };
+ for(const w of words??[]){
+  if(group.length&&(group.length>=7||w.start-group.at(-1).end>.6||w.end-group[0].start>4))flush();
+  group.push(w);
+ }
+ flush();return result;
+}
+async function mountRoadmap(expected,n){
+ if(n!==serial||!canUseAdvancedTools)return;
+ const [{mountMemberFlowey},productionModule,marinaModule]=await Promise.all([
+  import("./member-flowey.mjs"),
+  workspaceVoiceAccess?import("./member-production.mjs"):null,
+  activeTier==="marina"?import("./member-marina-ui.mjs"):null
+ ]);
+ if(n!==serial)return;
+ const visibleStatus=message=>{if(n===serial)status(message);};
+ editor=mountMemberFlowey($("flowey-editor"),{
+  getContext:()=>({uid:n===serial?expected.uid:null,tier:activeTier,voices}),
+  generate:async({voiceId,text,modelId,pace,stability,style})=>{
+   const knobs=Object.fromEntries(Object.entries({modelId,pace,stability,style}).filter(([,v])=>v!==undefined));
+   const response=await sendGeneration(expected,voiceId,text,knobs);
+   return response.blob();
+  },
+  loadSong:id=>getDeviceMusic(expected.uid,id),
+  loadBed:()=>approvedMusicPick(expected),
+  attemptsRemaining:async()=>(await (await request("status",undefined,expected)).json()).attemptsRemaining,
+  status:visibleStatus
+ });
+ editor.refresh();
+ if(productionModule){
+  $("production-tools").hidden=false;$("timed-controls").hidden=false;
+  production=productionModule.mountMemberProduction($("production-tools"),{
+   uid:expected.uid,status:visibleStatus,getLatest:()=>latest,
+   generateSfx:async(prompt,seconds)=>(await request("sfx",{prompt,seconds},expected)).blob(),
+   transcribe:async blob=>(await request("transcribe",mediaForm(blob),expected)).json(),
+   allowStems:activeTier==="marina"
+  });
+ }
+ if(marinaModule){
+  $("marina-tools").hidden=false;
+  disposeMarina=marinaModule.mountMarinaStudio($("marina-tools"),{
+   uid:expected.uid,
+   status:async()=>(await request("status",undefined,expected)).json(),
+   voices,
+   generate:async input=>(await request("generate",input,expected)).blob(),
+   dub:input=>dubMember(expected,input),
+   dubMaxBytes:15*1024*1024
+  });
+ }
+}
 async function render(expected,n){
  const details=await (await request("status",undefined,expected)).json();
  if(n!==serial)return;
- canUseAdvancedTools=details.canUseAdvancedTools===true;
+ canUseAdvancedTools=details.canUseAdvancedTools===true;activeTier=details.tier;workspaceVoiceAccess=details.canUsePrincessMusic===true;
  $("pair").hidden=details.connected;$("studio").hidden=true;
  $("preset-panel").hidden=$("mix-panel").hidden=!canUseAdvancedTools;
  if(!details.connected){status("Enter the pairing code from your own local connector.");return;}
@@ -91,6 +201,8 @@ async function render(expected,n){
  $("tier").textContent=(details.tier==="bubbles"?"Free":title(details.tier))+" · Your ElevenLabs workspace";
  $("music-note").textContent=details.canUsePrincessMusic?(tracks.length?"The PrincessTG choices are approved, watermarked copies.":"Your tier includes approved PrincessTG tracks, but none are available in this preview."):"Mix with your own local songs. Approved PrincessTG tracks require Aqualily or Marina.";
  $("studio").hidden=false;$("setup").open=false;if(canUseAdvancedTools)paintPresets();
+ await mountRoadmap(expected,n);
+ if(n!==serial)return;
  status(list.length?"Connected to your ElevenLabs workspace.":"No usable voices were returned. Check the key’s Voices permission and your workspace.");
  void refreshUsage(expected,n);
 }
@@ -109,7 +221,7 @@ if(!isLocalCommunity||location.hostname==="[::1]"){
  onAuthStateChanged(auth,current=>{
   const n=++serial;user=current;voices=[];tracks=[];songs=[];busy=false;canUseAdvancedTools=false;
   $("pair").hidden=true;$("studio").hidden=true;$("line").value="";$("pair-code").value="";$("preset-name").value="";
-  $("voice").replaceChildren();$("presets").replaceChildren();paintSongs();$("add-song").value="";$("usage").textContent="ElevenLabs usage hasn’t been loaded yet.";clearAudio();
+  $("voice").replaceChildren();$("presets").replaceChildren();paintSongs();$("add-song").value="";$("usage").textContent="ElevenLabs usage hasn’t been loaded yet.";clearAudio();clearRoadmap();
   render(current,n).catch(e=>{if(n===serial)status(e.message);});
  });
  $("pair").onsubmit=action(async(expected,n)=>{
@@ -118,7 +230,7 @@ if(!isLocalCommunity||location.hostname==="[::1]"){
  });
  $("disconnect").onclick=action(async(expected,n)=>{
   await request("disconnect",{},expected);if(n!==serial)return;
-  voices=[];tracks=[];songs=[];paintSongs();$("usage").textContent="Disconnected.";clearAudio();$("studio").hidden=true;$("setup").open=true;status("Disconnected. Restart the local connector to attach again.");
+  voices=[];tracks=[];songs=[];paintSongs();$("usage").textContent="Disconnected.";clearAudio();clearRoadmap();$("studio").hidden=true;$("setup").open=true;status("Disconnected. Restart the local connector to attach again.");
  });
  $("save").onclick=action(async()=>{
   if(!canUseAdvancedTools)return;
@@ -130,7 +242,7 @@ if(!isLocalCommunity||location.hostname==="[::1]"){
  });
  $("usage-refresh").onclick=action(refreshUsage);
  $("auto-tags").onclick=action(async()=>{
-  const el=$("line"),tagged=autoTagMemberScript(el.value,voices,$("voice").value);
+  const el=$("line"),tagged=autoTagMemberScript(el.value,currentVoices(),$("voice").value);
   if(tagged.length>el.maxLength)throw Error("This script is too long.");
   el.value=tagged;
   status("Tags added on this device. Nothing was sent to ElevenLabs.");
@@ -152,13 +264,56 @@ if(!isLocalCommunity||location.hostname==="[::1]"){
   if(n!==serial)return;
   songs=list;paintSongs();$("script-music").value=song.id;status("Song saved on this device. Select Insert song in script to place it.");
  });
+ $("import-script").onchange=action(async(expected,n)=>{
+  const file=$("import-script").files[0];$("import-script").value="";
+  if(!file)return;
+  if(file.size>30000||!/\.(?:txt|md)$/i.test(file.name))throw Error("Choose a plain-text .txt or .md script up to 30 KB.");
+  const content=(await file.text()).replace(/^\uFEFF/,"");
+  if(n!==serial)return;
+  if(content.length>7000||/\x00/.test(content))throw Error("Use a plain-text script up to 7,000 characters.");
+  if($("line").value&&!confirm("Replace the script currently in this editor?"))return;
+  $("line").value=content;status("Script imported on this device.");
+ });
+ $("save-draft").onclick=action(async(expected)=>{memberDraftStorage(localStorage,expected.uid).save($("line").value);status("Draft saved on this device.");});
+ $("load-draft").onclick=action(async(expected)=>{
+  const saved=memberDraftStorage(localStorage,expected.uid).read();
+  if(!saved)throw Error("There’s no saved draft for this account on this device.");
+  if($("line").value&&$("line").value!==saved&&!confirm("Replace the editor text with the saved local draft?"))return;
+  $("line").value=saved;status("Saved draft loaded.");
+ });
+ $("download-script").onclick=action(async()=>{saveAs(new Blob([$("line").value],{type:"text/plain;charset=utf-8"}),"starlight-script.txt");});
+ $("check-script").onclick=action(async()=>{
+  $("script-check").textContent="";
+  const parts=planScript(),speech=parts.filter(p=>p.type==="speech"),chars=speech.reduce((n,p)=>n+[...p.text].length,0);
+  $("script-check").textContent=chars.toLocaleString()+" spoken characters · "+speech.length+" spoken section(s) · "+(parts.length-speech.length)+" local song(s). No audio generated or credits used.";
+  editor?.load(parts.map(part=>part.type==="song"?{...part,title:songs.find(t=>t.id===part.id)?.title}:part));
+ });
+ $("line").oninput=()=>{$("script-check").textContent="";resetLinePreview();};
+ $("preview-section").onclick=action(async(expected,n)=>{
+  const el=$("line"),selected=el.value.slice(el.selectionStart,el.selectionEnd).trim();
+  const cursor=el.selectionStart,prior=el.value.slice(0,cursor),lineStart=prior.lastIndexOf("\n")+1;
+  const lineEnd=el.value.indexOf("\n",cursor),line=el.value.slice(lineStart,lineEnd<0?undefined:lineEnd).trim();
+  const chosen=selected||line;
+  if(!chosen)throw Error("Put your cursor on a speech line or highlight the speech to preview.");
+  const priorTags=prior.slice(0,lineStart).split(/\r?\n/).filter(l=>/^\s*\[[^\]]+\]/.test(l)&&!/^[ \t]*\[(?:song|audio)\s*:/i.test(l));
+  const inherited=priorTags.at(-1)?.match(/^\s*\[[^\]]+\]/)?.[0];
+  const parts=parseMemberScript((!chosen.startsWith("[")&&inherited?inherited+"\n":"")+chosen,{voices:currentVoices(),songs,defaultId:$("voice").value});
+  if(parts.length!==1||parts[0].type!=="speech")throw Error("Highlight just one speaking section, without any song cues.");
+  if(!confirm("Generate this short preview using your own ElevenLabs workspace? It can use credits."))return;
+  resetLinePreview();status("Generating the selected speech preview…");
+  const audio=await (await sendGeneration(expected,parts[0].voiceId,parts[0].text)).blob();
+  if(n!==serial)return;
+  linePreviewURL=URL.createObjectURL(audio);const node=$("line-preview");node.src=linePreviewURL;node.hidden=false;
+  status("Section preview ready.");void refreshUsage(expected,n);
+ });
  $("record").onsubmit=action(async(expected,n)=>{
   const details=await (await request("status",undefined,expected)).json();
   if(n!==serial)return;
-  const parts=parseMemberScript($("line").value,{voices,songs,defaultId:$("voice").value,maxCharacters:details.maxCharacters});
+  const parts=planScript(details.maxCharacters);
   const speechCount=parts.filter(p=>p.type==="speech").length;
-  if(speechCount>details.attemptsRemaining)throw Error("Not enough generation attempts remain in this local preview session. Restart the connector before generating.");
+  const timed=workspaceVoiceAccess&&$("timed-speech").checked;
   const simple=parts.length===1&&speechCount===1,rate=44100,limit=rate*600;
+  if(speechCount>details.attemptsRemaining)throw Error("Not enough generation attempts remain in this local preview session. Restart the connector before generating.");
   const decoder=simple?null:new OfflineAudioContext(2,1,rate);
   const decoded=new Map();
   let frames=0;
@@ -175,19 +330,26 @@ if(!isLocalCommunity||location.hostname==="[::1]"){
    if(n!==serial)return;
   }
   clearAudio();
-  const audioParts=[];
-  let sent=0,result;
+  const audioParts=[],cues=[];
+  let sent=0,result,offset=0;
   for(const part of parts){
-   if(part.type==="song"){audioParts.push(decoded.get(part.id));continue;}
+   if(part.type==="song"){const track=decoded.get(part.id);audioParts.push(track);offset+=track.duration;continue;}
    status("Generating spoken section "+(++sent)+" of "+speechCount+" through your ElevenLabs workspace…");
    try{
-    result=await (await request("generate",{voiceId:part.voiceId,script:part.text,requestId:crypto.randomUUID()},expected)).blob();
-    if(n!==serial)return;
-    if(!simple){const clip=await decoder.decodeAudioData(await result.arrayBuffer());count(clip);audioParts.push(clip);}
+    let words=[];
+    {
+     const reply=await sendGeneration(expected,part.voiceId,part.text,timed?{timed:true}:{});
+     if(timed){const d=await reply.json();words=d.words;result=new Blob([Uint8Array.from(atob(d.audio),x=>x.charCodeAt(0))],{type:"audio/mpeg"});}
+     else result=await reply.blob();
+     if(n!==serial)return;
+    }
+    cues.push(...captionCues(words,offset));
+    if(!simple){const clip=await decoder.decodeAudioData(await result.arrayBuffer());count(clip);audioParts.push(clip);offset+=clip.duration;}
    }catch(e){throw Error("Section "+sent+": "+e.message+" Check ElevenLabs usage before retrying.");}
   }
   if(n!==serial)return;
   raw=simple?result:wav(audioParts,rate,0);
+  latest={blob:raw,title:"Starlight script",cues};production?.setLatest(latest);
   recordURL=URL.createObjectURL(raw);$("audio").src=recordURL;$("audio").hidden=false;
   $("download").href=recordURL;$("download").hidden=false;
   $("download").download=simple?"starlight-member-recording.mp3":"starlight-member-script.wav";

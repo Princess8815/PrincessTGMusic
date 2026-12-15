@@ -13,7 +13,7 @@ export function localApprovedMusic(directory=process.env.MEMBER_APPROVED_MUSIC_D
    if(!absolute.startsWith(root+sep)||absolute!==want)return null;
    const file=await open(absolute,"r");
    try{
-    const {size}=await file.stat();if(!size||size>(matched?24*1024*1024:256*1024))return null;
+    const {size}=await file.stat();if(!size||size>(matched?24*1024*1024:1024*1024))return null;
     const data=Buffer.alloc(size);const {bytesRead}=await file.read(data,0,size,0);
     if(bytesRead!==size)return null;
     if(!matched)return {size,json:async()=>JSON.parse(data.toString("utf8"))};

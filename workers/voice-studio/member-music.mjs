@@ -19,7 +19,7 @@ function validTrack(track) {
 }
 
 export function normalizeMemberMusicManifest(value) {
-  if (!value || value.schema !== 1 || !Array.isArray(value.tracks) || value.tracks.length > 200) return [];
+  if (!value || value.schema !== 1 || !Array.isArray(value.tracks) || value.tracks.length > 1000) return [];
   const ids = new Map();
   for(const t of value.tracks) if(t && typeof t.id === "string") ids.set(t.id,(ids.get(t.id)||0)+1);
   return value.tracks.filter(t=>validTrack(t)&&ids.get(t.id)===1);
@@ -42,7 +42,7 @@ export async function handleMemberMusic(req, env, {tier, owner=false}={}) {
   if(!list&&!ID.test(id)) return reply("Track is not approved for export.",404);
   try {
     const object = await env.MEMBER_MUSIC_ASSETS.get(MANIFEST);
-    const rows = object && object.size <= 256 * 1024 ? normalizeMemberMusicManifest(await object.json()) : [];
+    const rows = object && object.size <= 1024 * 1024 ? normalizeMemberMusicManifest(await object.json()) : [];
     const publicTrack = t=>({id:t.id,title:t.title,attribution:"Music: "+t.title+" · A PrincessTG Creation"});
     if(list) return Response.json({tracks:rows.map(publicTrack)},{headers});
     const track = rows.find(t=>t.id===id);

@@ -1,12 +1,14 @@
 // Local companion only. The API key is never accepted over HTTP or returned to the browser.
 import {randomInt,timingSafeEqual} from "node:crypto";
 import {scheduledMembership} from "../script/membership-schedule.mjs";
+import {makeMemberProviderTools,wordsFromAlignment} from "./member-provider-tools.mjs";
 import {handleMemberMusic} from "../workers/voice-studio/member-music.mjs";
 const MEMBER_TIERS=new Set(["flowey","aqualily","marina"]);
 const ORIGIN=/^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/;
 const ID=/^[a-zA-Z0-9_-]{1,80}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX=1000;
+const MODELS=new Set(["eleven_flash_v2_5","eleven_turbo_v2_5","eleven_multilingual_v2"]);
 const MAX_ATTEMPTS=10;
 const subscriptionTiers=new Set(["free","starter","creator","pro","scale","business","enterprise"]);
 const subscriptions=new Set(["active","trialing","incomplete","incomplete_expired","past_due","canceled","unpaid","paused"]);
@@ -44,7 +46,7 @@ export function makeLocalMemberVoice({
  previewTier=process.env.MEMBER_ELEVENLABS_PREVIEW_TIER,
  pairCode=String(randomInt(10000000,100000000)),
  verifyAccount, memberTier=readMemberTier, fetchProvider=fetch,
- announce=()=>{}, now=Date.now, musicAssets
+ announce=()=>{}, now=Date.now, musicAssets, fetchDownload
 }={}){
  const valid=enabled&&ORIGIN.test(origin||"")&&/^[a-zA-Z0-9_-]{20,200}$/.test(key||"")&&!/^(sk-|sk_(?:test|live)_)/.test(key||"")&&/^\d{8}$/.test(pairCode);
  if(valid)announce(pairCode);
@@ -61,6 +63,7 @@ export function makeLocalMemberVoice({
   if(r.status===429)return problem("ElevenLabs rate-limited the request. Check your workspace usage before retrying.",429);
   return problem("ElevenLabs could not complete the request. Check workspace usage before retrying.",502);
  }
+ const advanced=makeMemberProviderTools({call,readBounded,problem,json,providerError,checkConnected:()=>connected&&!closed,containsKey:text=>!!key&&text.includes(key),fetchDownload,now});
  return async function handle(req){
   if(!enabled||closed)return problem("Start your local Member Studio connector.",404);
   if(!valid)return problem("The local connector needs your own restricted ElevenLabs key and exact browser origin.",503);
@@ -144,20 +147,38 @@ export function makeLocalMemberVoice({
    }catch{return problem("Couldn’t load voices from your ElevenLabs workspace.",502);}
    finally{busy=false;}
   }
+  const extras=await advanced(req,path,tier);if(extras)return extras;
   if(path!=="/member-local-voice/generate"||method!=="POST")return problem("Not found.",404);
   const input=await req.json().catch(()=>null);
   const script=typeof input?.script==="string"?input.script.trim():"";
-  if(!input||Object.keys(input).some(k=>!["script","voiceId","requestId"].includes(k))||!script||[...script].length>MAX||!voiceIds.has(input.voiceId)||!UUID.test(input.requestId||""))return problem("Choose a voice from your connected workspace and enter up to 1,000 characters.",400);
+  if(!input||Object.keys(input).some(k=>!["script","voiceId","requestId","modelId","pace","stability","style","timed"].includes(k))||!script||[...script].length>MAX||!voiceIds.has(input.voiceId)||!UUID.test(input.requestId||""))return problem("Choose a voice from your connected workspace and enter up to 1,000 characters.",400);
+  const controls=["modelId","pace","stability","style"].some(f=>Object.hasOwn(input,f));
+  if(controls&&!canUseAdvancedTools)return problem("Voice controls require Flowey or higher.",403);
+  if(Object.hasOwn(input,"timed")&&(input.timed!==true||!canUsePrincessMusic))return problem("Timed speech requires Aqualily or Marina.",403);
+  const model=input.modelId??"eleven_flash_v2_5";
+  const range=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
+  if(!MODELS.has(model)||input.pace!==undefined&&!range(input.pace,.7,1.2)||input.stability!==undefined&&!range(input.stability,0,1)||input.style!==undefined&&!range(input.style,0,1))return problem("Choose a supported voice model and settings.",400);
   if(!connected||closed)return problem("The connector disconnected.",403);
   if(script.includes(key))return problem("Never put your API key in a script.",400);
   if(busy||used.has(input.requestId))return problem("That request is already running or was already sent.",409);
   if(attempts>=MAX_ATTEMPTS)return problem("This preview session used all ten generation attempts.",429);
   attempts++;used.add(input.requestId);busy=true;
   try{
-   const r=await call("/v1/text-to-speech/"+encodeURIComponent(input.voiceId)+"?output_format=mp3_44100_128",{
-    method:"POST",headers:{"Content-Type":"application/json","Accept":"audio/mpeg"},body:JSON.stringify({text:script,model_id:"eleven_flash_v2_5"})
+   const voice_settings={};
+   if(input.pace!==undefined)voice_settings.speed=input.pace;
+   if(input.stability!==undefined)voice_settings.stability=input.stability;
+   if(input.style!==undefined&&model==="eleven_multilingual_v2")voice_settings.style=input.style;
+   const body={text:script,model_id:model,...(Object.keys(voice_settings).length?{voice_settings}:{})};
+   const r=await call("/v1/text-to-speech/"+encodeURIComponent(input.voiceId)+(input.timed?"/with-timestamps":"")+"?output_format=mp3_44100_128",{
+    method:"POST",headers:{"Content-Type":"application/json","Accept":input.timed?"application/json":"audio/mpeg"},body:JSON.stringify(body)
    });
    if(!r.ok)return providerError(r);
+   if(input.timed){
+    const d=JSON.parse(await (await readBounded(r,4_000_000)).text());
+    if(typeof d.audio_base64!=="string"||!d.audio_base64||!/^[A-Za-z0-9+/]+={0,2}$/.test(d.audio_base64))throw Error();
+    if(!connected||closed)return problem("The connector disconnected before delivery.",403);
+    return json({audio:d.audio_base64,words:wordsFromAlignment(d.alignment??d.normalized_alignment).filter(w=>!w.text.includes(key))});
+   }
    if(r.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="audio/mpeg")throw Error();
    const audio=await readBounded(r,2_000_000);
    if(!connected||closed)return problem("The connector disconnected before delivery.",403);

@@ -56,3 +56,12 @@ export function parseMemberScript(script,{voices,songs,defaultId,maxCharacters=1
  if(speech.reduce((n,p)=>n+[...p.text].length,0)>maxCharacters)throw Error("Use up to "+maxCharacters.toLocaleString()+" spoken characters per preview.");
  return parts;
 }
+
+export function memberDraftStorage(storage,uid){
+ if(typeof uid!=="string"||!uid||uid.length>128)throw Error("Sign in to save a local script draft.");
+ const key="ptg-member-script-draft-v1:"+uid;
+ return {
+  read(){const val=storage.getItem(key);return val?.slice(0,7000)??"";},
+  save(script){if(typeof script!=="string"||script.length>7000)throw Error("Use a script up to 7,000 characters including tags.");if(script)storage.setItem(key,script);else storage.removeItem(key);}
+ };
+}

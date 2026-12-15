@@ -1,3 +1,6 @@
+import {firebaseApprovedMusic} from "./member-firebase-music.mjs";
+import {makeAdminWatermark,MAX_WATERMARK_INPUT} from "./admin-watermark-local.mjs";
+import {MEMBER_BLOB_LIMIT} from "./member-provider-tools.mjs";
 import {localApprovedMusic} from "./member-local-music.mjs";
 import {makeLocalMemberVoice} from "./member-local-voice.mjs";
 import {makeElevenLabsRehearsal} from "./elevenlabs-local-rehearsal.mjs";
@@ -71,7 +74,7 @@ const safeName=value=>{
  return clean&&!clean.includes("@")?Array.from(clean).slice(0,40).join(""):null;
 };
 export function makeCommunityLocal({
- verifyAccount=verifySiteChatAccount,screenMessage,elevenLabsOptions,memberVoiceOptions,
+ verifyAccount=verifySiteChatAccount,screenMessage,elevenLabsOptions,memberVoiceOptions,adminWatermarkOptions,
  moderationEnabled=process.env.CHAT_OPENAI_MODERATION==="yes",
  moderationKey=process.env.OPENAI_API_KEY
 }={}){
@@ -132,7 +135,8 @@ export function makeCommunityLocal({
   return true;
  }
  const elevenLabs=makeElevenLabsRehearsal({...elevenLabsOptions,verifyAccount});
- const memberLocalVoice=makeLocalMemberVoice({musicAssets:localApprovedMusic(),announce:code=>console.log("Member Voice Studio pairing code: "+code),...memberVoiceOptions,verifyAccount});
+ const adminWatermark=makeAdminWatermark({...adminWatermarkOptions,verifyAccount});
+ const memberLocalVoice=makeLocalMemberVoice({musicAssets:firebaseApprovedMusic()??localApprovedMusic(),announce:code=>console.log("Member Voice Studio pairing code: "+code),...memberVoiceOptions,verifyAccount});
  const friends=createFriendsWorker({identify:async req=>identity(req)});
  const voice=makeMemberWorker({identify:async req=>identity(req),fetchProvider:()=>{throw Error("Provider calls are disabled in the local preview.");}});
  const roster=Object.keys(roles).map(role=>"ptg-local-"+role).join(",");
@@ -141,7 +145,7 @@ export function makeCommunityLocal({
   if(req.headers.host!=="127.0.0.1:"+port||!allowedOrigin.test(origin||"")){
    res.writeHead(403,{"Content-Type":"text/plain","Cache-Control":"no-store"});res.end("Loopback browser origin required.");return;
   }
-  const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Expose-Headers":"X-Creative-Credits, X-Voice-Billing","Cache-Control":"no-store","Vary":"Origin","X-Content-Type-Options":"nosniff"};
+  const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Expose-Headers":"X-Creative-Credits, X-Voice-Billing, X-Watermark-Version, X-Watermark-SHA256","Cache-Control":"no-store","Vary":"Origin","X-Content-Type-Options":"nosniff"};
   const send=(status,data)=>{res.writeHead(status,{...cors,"Content-Type":"application/json"});res.end(JSON.stringify(data));};
   try{
    if(req.method==="OPTIONS"){res.writeHead(204,cors);res.end();return;}
@@ -149,7 +153,11 @@ export function makeCommunityLocal({
    const url=new URL(req.url,ORIGIN);
    let data,size=0;
    if(req.method==="POST"){
-    const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>16000){send(413,{error:"Request too large."});return;}chunks.push(chunk);}data=Buffer.concat(chunks);
+    const media=/^\/member-local-voice\/(?:transcribe|dub)$/.test(url.pathname);
+    const watermark=url.pathname==="/admin-local-watermark";
+    if((media||watermark)&&!/^Bearer [^\s]{1,12000}$/.test(req.headers.authorization??"")){send(401,{error:"Sign in with your site account before using this tool."});return;}
+    const limit=watermark?MAX_WATERMARK_INPUT:media?MEMBER_BLOB_LIMIT+65536:16000;
+    const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit){send(413,{error:"Request too large."});return;}chunks.push(chunk);}data=Buffer.concat(chunks);
    }
    if(url.pathname==="/session"&&req.method==="POST"){
     const {role}=JSON.parse(String(data)||"{}");
@@ -176,6 +184,8 @@ export function makeCommunityLocal({
       broadcast(session.mode+":"+(room.endsWith(":rpg-chat")?"chat":"rpg-chat"));
      }
     }
+   }else if(url.pathname==="/admin-local-watermark"){
+    result=await adminWatermark(new Request(ORIGIN+url.pathname,{method:req.method,headers:{...headers,Origin:origin},body:data}));
    }else if(url.pathname.startsWith("/member-local-voice/")){
     result=await memberLocalVoice(new Request(ORIGIN+url.pathname,{method:req.method,headers:{...headers,Origin:origin},body:data}));
    }else if(url.pathname.startsWith("/elevenlabs-rehearsal/")){
@@ -187,7 +197,7 @@ export function makeCommunityLocal({
     result=await voice.fetch(localReq,{DB:voiceDB,MEMBER_VOICE_PREVIEW_ORIGIN:ORIGIN,MEMBER_VOICE_PREVIEW:"yes",MEMBER_VOICE_MODE:"fixture",CREATIVE_MODE:"test",MEMBER_VOICE_PREVIEW_UIDS:roster,VOICE_STUDIO_BYOK_PREVIEW_ORIGIN:ORIGIN,VOICE_STUDIO_BYOK_MODE:"fixture",VOICE_STUDIO_BYOK_PREVIEW_UIDS:roster});
    }else{send(404,{error:"Unknown local preview request."});return;}
    const forwarding={...cors};
-   for(const key of ["Content-Type","X-Creative-Credits","X-Voice-Billing"])if(result.headers.has(key))forwarding[key]=result.headers.get(key);
+   for(const key of ["Content-Type","X-Creative-Credits","X-Voice-Billing","X-Watermark-Version","X-Watermark-SHA256"])if(result.headers.has(key))forwarding[key]=result.headers.get(key);
    res.writeHead(result.status,forwarding);res.end(Buffer.from(await result.arrayBuffer()));
   }catch(err){if(!res.headersSent)send(err instanceof SyntaxError?400:[401,403,503].includes(err.status)?err.status:500,{error:err.status?err.message:"Local test service could not complete the request."});else res.end();}
  });

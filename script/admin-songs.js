@@ -2,7 +2,7 @@ import {
   compareRecentPlaylists, ensurePlaylists, getPlaylists, getAudioIndex, keyForSong,
   stageSongAtPlaylistTop
 } from "./music-playlists.js";
-import {mountSongAudio} from "./admin-song-audio.js";
+import {mountSongAudio} from "./admin-song-audio.js?v=watermark-preview-1";
 import {publicError,withErrorCode} from "./site-errors.js";
 import {songAlbums,albumRecordMap,fillAlbumSelectors,validatedAlbums,membershipFields,releaseForAlbums} from "./song-albums.js";
 

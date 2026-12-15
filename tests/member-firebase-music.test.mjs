@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtemp,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createHash} from "node:crypto";
+import {firebaseApprovedMusic,trustedFirebaseTrackUrl} from "../scripts/member-firebase-music.mjs";
+import {handleMemberMusic} from "../workers/voice-studio/member-music.mjs";
+const audio=Buffer.from("ID3#staged-watermark"),sha=createHash("sha256").update(audio).digest("hex");
+const firebasePath="audio/Local Song.mp3";
+const firebaseUrl="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/audio%2FLocal%20Song.mp3?alt=media&token=private-fixture";
+const track={id:"local-song",title:"Local Song",rightsCleared:true,ownerApproved:true,watermarkVerified:true,watermarkVersion:"princesstg-signal-v1",sha256:sha,format:"mp3",objectKey:"approved-watermarked/local-song-"+sha+".mp3",firebasePath,firebaseUrl};
+test("the one-copy manifest only accepts the fixed Firebase bucket and exact MP3 object",()=>{
+ assert.equal(trustedFirebaseTrackUrl(firebasePath,firebaseUrl),firebaseUrl);
+ assert.equal(trustedFirebaseTrackUrl(firebasePath,firebaseUrl.replace("Local","Other")),null);
+ assert.equal(trustedFirebaseTrackUrl(firebasePath,firebaseUrl.replace("music-and-poetry","other")),null);
+ assert.equal(trustedFirebaseTrackUrl(firebasePath,firebaseUrl+"&alt=media"),null);
+ assert.equal(trustedFirebaseTrackUrl("audio/backup.wav",firebaseUrl),null);
+});
+test("members get already-watermarked Firebase bytes only after matching the reviewed SHA, without receiving the storage token", async t=>{
+ const folder=await mkdtemp(join(tmpdir(),"ptg-firebase-member-"));t.after(()=>rm(folder,{force:true,recursive:true}));
+ const file=join(folder,"private.json");await writeFile(file,JSON.stringify({schema:1,tracks:[track]}));
+ const seen=[];let response=audio;
+ const assets=firebaseApprovedMusic(file,{fetchPlayback:async(url,opts)=>{seen.push(url);assert.equal(opts.redirect,"error");return new Response(response,{headers:{"Content-Type":"audio/mpeg"}});}});
+ const env={MEMBER_MUSIC_PREVIEW_ENABLED:"1",MEMBER_MUSIC_ASSETS:assets};
+ const get=(suffix,tier)=>handleMemberMusic(new Request("https://preview.test/member-music"+suffix),env,{tier});
+ assert.equal((await get("/local-song","flowey")).status,403);
+ assert(!((await (await get("","aqualily")).text()).includes("private-fixture")));
+ assert.equal(seen.length,0);
+ const r=await get("/local-song","aqualily");assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),audio);
+ response=Buffer.from("unmarked original");
+ assert.equal((await get("/local-song","marina")).status,503);assert.deepEqual(seen,[firebaseUrl,firebaseUrl]);
+});

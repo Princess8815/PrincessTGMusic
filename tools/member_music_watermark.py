@@ -44,17 +44,27 @@ def main():
         mono = ta.functional.resample(source.mean(dim=0),44100,SAMPLE_RATE)
         payload = []
         for chunk in mono.split(10*SAMPLE_RATE):
-            signal = gen.get_watermark(chunk.reshape(1,1,-1),message=message).reshape(-1)
+            # Guard the final partial chunk against model padding constraints.
+            padded = torch.nn.functional.pad(chunk, (0, max(0, SAMPLE_RATE - chunk.numel())))
+            signal = gen.get_watermark(padded.reshape(1,1,-1),message=message).reshape(-1)[:chunk.numel()]
             # Suppress added signal on digital silence; fade pilot chunk boundaries.
             activity = torch.nn.functional.avg_pool1d(chunk.square().view(1,1,-1),321,1,160).sqrt().reshape(-1)
             window = torch.linspace(0,1,min(160,signal.numel()//2))
-            signal[:window.numel()] *= window
-            signal[-window.numel():] *= window.flip(0)
+            if window.numel():
+                signal[:window.numel()] *= window
+                signal[-window.numel():] *= window.flip(0)
             payload.append(signal * (activity*25).clamp(max=1))
         mark = ta.functional.resample(torch.cat(payload),SAMPLE_RATE,44100)[:length]
-        marked = source * 0.96 + mark * 0.96
+        marked = source + mark
         if marked.abs().max()>=1:
             marked /= marked.abs().max() * 1.001
+        rms = lambda values: float(values.square().mean().sqrt())
+        signal_rms, delta_rms = rms(source), rms(marked - source)
+        import math
+        snr = 20 * math.log10(max(signal_rms, 1e-12) / max(delta_rms, 1e-12))
+        quality = {"preEncodeSignalToDifferenceDb":round(snr,2),
+                   "preEncodeOutputPeak":round(float(marked.abs().max()),6),
+                   "channels":2,"sampleRate":44100}
         raw = work/"marked.pcm"
         marked.T.contiguous().numpy().astype("<f4").tofile(raw)
         candidate = work/"candidate.mp3"
@@ -78,7 +88,7 @@ def main():
 
         scores = {"unmarkedControl":scan(args.source),"markedMp3":scan(candidate),
                   "reencodedMp3":scan(reencoded),"narratedAacMp4":scan(mix)}
-        passed = (scores["unmarkedControl"]["windows"]>0 and
+        passed = (snr >= 32 and scores["unmarkedControl"]["windows"]>0 and
                   scores["unmarkedControl"]["matchingWindows"]==0 and all(
             row["windows"]>0 and row["matchingWindows"]/row["windows"]>=0.8
             for name,row in scores.items() if name!="unmarkedControl"))
@@ -87,7 +97,7 @@ def main():
             with args.output.open("xb") as stream:
                 stream.write(candidate.read_bytes())
         print(json.dumps({"signalTestPassed":passed,"requiresHumanListening":True,
-                          "watermarkVersion":VERSION,"sha256":digest,"samples":scores},indent=2))
+                          "watermarkVersion":VERSION,"sha256":digest,"samples":scores,"quality":quality},indent=2))
         if not passed:
             raise SystemExit("Watermark was not reliable on this track. No approved copy was written.")
 
