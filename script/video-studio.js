@@ -6,6 +6,7 @@ import {canEditVideo,exportSettings,publicImagePlan,videoProjectKey} from "./vid
 let tier="bubbles",privateCatalog=false,scope=null,epoch=0;
 import {loadAllSongs} from "./song-data.js";
 import {getAudioIndex,audioLink} from "./audio-catalog.js";
+import {listDeviceMusic,getDeviceMusic} from "./device-local-music.mjs";
 import {splitClip,distribute,replaceInterval,active,end} from "./video-timeline.mjs";
 const $=id=>document.getElementById(id),uid=()=>crypto.randomUUID(),tracks=["Video","Text","Music","SFX"],ctx=$("preview").getContext("2d");
 let endArt=null,titleArt=null,artBusy=false;
@@ -173,6 +174,7 @@ $("export").onclick=guard(async()=>{
 });
 $("stop").onclick=()=>{stopRequested=true;pause()};
 function resetStudio(){
+ showDeviceSongs([]);
  pause();stopRequested=true;batchJob=null;artBusy=false;
  for(const a of assets){a.node?.disconnect();a.gain?.disconnect();URL.revokeObjectURL(a.url);}
  assets=[];clips=[];queue=[];placed=0;sequenceId=null;history=[];future=[];song=null;songs=[];brand={};backgrounds=[];
@@ -203,12 +205,37 @@ async function applyMembership(m){
  if(cold||!allowed)status(allowed?"Ready":m.error?"Membership unavailable. Reload to retry.":m.ready?"Requires Flowey membership":m.uid?"Checking membership…":"Sign in to use Video Studio");
  if(!allowed)return;
  const s=currentSession();try{
-  if(cold){const value=await read("brand",s)||{};assertCurrent(s);brand=value;showBrand();}
+  if(cold){const value=await read("brand",s)||{};assertCurrent(s);brand=value;showBrand();await refreshDeviceSongs(s).catch(()=>{});assertCurrent(s);}
   if(privateCatalog&&!songs.length){const list=await loadAllSongs("../audioPlayer/audio/song-details.json");assertCurrent(s);if(privateCatalog){songs=list;listSongs();}}
  }catch(e){if(isCurrent(s))status(e.message)}
 }
 watchSelfMembership(applyMembership);
 $("studio-upgrade").onclick=()=>upgradeDialog("flowey",{feature:"Video Studio"});
+function showDeviceSongs(rows){
+ const select=$("device-song"),old=select.value;
+ select.replaceChildren(new Option(rows.length?"Choose a song":"No songs on this device",""));
+ for(const row of rows)select.append(new Option(row.title,row.id));
+ if(rows.some(x=>x.id===old))select.value=old;
+ select.disabled=!rows.length;$("load-device-song").disabled=!select.value;
+}
+async function refreshDeviceSongs(s=currentSession()){
+ assertCurrent(s);
+ const rows=await listDeviceMusic(s.owner);assertCurrent(s);
+ showDeviceSongs(rows);return rows;
+}
+$("device-song").onchange=()=>{$("load-device-song").disabled=!$("device-song").value;};
+$("refresh-device-songs").onclick=guard(async()=>{
+ const rows=await refreshDeviceSongs();status(rows.length?"Local Music refreshed.":"Add your own songs under Profile → Local Music.");
+});
+$("load-device-song").onclick=guard(async()=>{
+ const s=currentSession(),id=$("device-song").value;
+ if(!id)return;
+ const row=await getDeviceMusic(s.owner,id);assertCurrent(s);
+ if(!row){await refreshDeviceSongs(s);throw Error("That track was removed from this browser.");}
+ const a=await add(row.blob,row.title,row.mime,undefined,s);assertCurrent(s);
+ song={title:row.title,asset:a.id};
+ $("own-title").value=row.title;renderAssets();status("Local song loaded. Add backgrounds and lyrics.");
+});
 $("own-song").onchange=guard(async()=>{
  const s=currentSession(),f=$("own-song").files[0];if(!f)return;
  const a=await add(f,f.name,f.type,undefined,s);assertCurrent(s);
