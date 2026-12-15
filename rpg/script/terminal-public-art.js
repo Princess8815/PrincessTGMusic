@@ -1,6 +1,6 @@
-import {STATION_ROOMS,STATION_WALLS,STATION_APRON,CENTRAL_BRIDGE as B,CENTRAL_RAMPS as RAMPS,CENTRAL_TRACKS as TRACKS,centralRampLift} from "./terminal-public-layout.js";
+import {STATION_ROOMS,STATION_WALLS,STATION_APRON} from "./terminal-public-layout.js";
 const brick=0xa47761,trim=0xe3d1ad,plinth=0x7e766f,beam=0x304757,roof=0x33505b,glass=0x9bc4d2,light=0xffe6b0;
-const colors={lobby:0xd8ba93,platforms:0xafb3ac,tickets:0xb9a08a,waiting:0xc4a47b,market:0xbd9773,restrooms:0xb8d0c9};
+const colors={lobby:0xd8ba93,platforms:0xafb3ac,tickets:0xb9a08a,waiting:0xc4a47b,market:0xbd9773,restrooms:0xb8d0c9,downstairs:0xb0af9e};
 export function drawCentralConcourse(add,terminal,ground,sign,frame){
  const y=terminal.height??ground(terminal.x,terminal.z),pos=frame.toWorld;
  const box=(c,u,h,v,w,t,d,rz=0,rx=0,kind="box")=>{const [x,z]=pos(u,v);add(kind,c,x,y+h,z,w,t,d,-frame.r*Math.PI/2,rz,rx);};
@@ -11,6 +11,13 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
  const block=(c,axis,a,m,h,length,height,thickness,kind="box")=>axis==="u"?box(c,a,h,m,thickness,height,length,0,0,kind):box(c,m,h,a,length,height,thickness,0,0,kind);
  for(const q of [...STATION_ROOMS,STATION_APRON]){
   const u=(q.u0+q.u1)/2,v=(q.v0+q.v1)/2,w=q.u1-q.u0,d=q.v1-q.v0;
+  if(q.id==="downstairs"){
+   // No slab across the descending stairwell. The side walls and roof are shared with the ticket hall.
+   box(colors.downstairs,u,-.06,18.5,w,.155,1);
+   box(roof,u,4.01,v,w+.25,.22,d+.2);
+   box(trim,u,3.89,v,w-.1,.07,d-.1,0,0,"ceiling-box");
+   continue;
+  }
   box(colors[q.id]??0xb5a58c,u,-.06,v,w,.155,d);
   box(plinth,u,-.25,v,w,.27,d);
   if(!q.id)continue;
@@ -95,6 +102,10 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
  // Arrival is a clear axis into the lobby. Wayfinding is fixed to the
  // masonry at the cross hall, not hanging in front of the doors.
  box(beam,8.675,2.24,-.15,.13,.55,2.70);
+ box(beam,8.54,2.42,11.04,.19,.36,2.08);
+ label("LOWER CONCOURSE  →",8.646,2.42,11.04,1.98,.26);
+ for(let v=12.8;v<17.8;v+=.83)box(0x497377,6.32,.030,v,.115,.018,.73);
+
  label("← TICKETS     PLATFORMS →",8.76,2.24,-.15,2.59,.37);
  for(const u of [8.86,13.37]){
   box(plinth,u,.36,-6.15,.30,.72,.54);
@@ -118,35 +129,4 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
  for(let u=8.9;u<13.55;u+=.63)box(0x9b9181,u,.025,-6.55,.56,.035,1.63);
  box(0x455c58,11.12,.034,-5.30,3.55,.037,1.22);
  box(0x9a8868,11.12,.026,-4.66,3.60,.033,.065);
- // Fences beside the railway discourage track access; the platform doors
- // face the train and boarding is by interaction, not by stepping down.
- for(const [i,u] of TRACKS.entries()){
-  for(const side of [-1,1]){
-   const a=u+side*.68;
-   for(const v of [-8,-6,-4,-2,2,4,6,8])box(beam,a,.57,v,.11,1.16,.10);
-   for(const v of [-5,5])box(beam,a,.92,v,.070,.09,7.7);
-  }
-  label(`PLATFORM ${i+1}`,RAMPS[i],2.35,-6.52,1.38,.26);
- }
- // Track overbridge is glazed all the way across, with its deck safely
- // above the coach roof. Four long, shallow access ramps land on platforms.
- const lo=RAMPS.at(-1)-B.width/2,hi=RAMPS[0]+B.width/2,width=hi-lo,v=(B.landing+B.end)/2;
- box(beam,(lo+hi)/2,B.rise-.10,v,width,.25,B.end-B.landing);
- box(trim,(lo+hi)/2,B.rise+.02,v,width,.07,B.end-B.landing-.10);
- box(roof,(lo+hi)/2,B.rise+2.24,v,width+.17,.17,B.end-B.landing+.22);
- for(let u=lo+.18;u<hi;u+=1.06)for(const edge of [B.end-.075,B.landing+.075]){
-  box(beam,u,B.rise+1.06,edge,.076,2.14,.11);
-  if(edge>B.landing+.2||!RAMPS.some(r=>Math.abs(u-r)<1))box(glass,u+.49,B.rise+1.27,edge,.97,1.30,.055);
- }
- for(const [i,u] of RAMPS.entries()){
-  const span=B.landing-B.start,angle=Math.atan2(B.rise,span),distance=Math.hypot(span,B.rise);
-  box(beam,u,B.rise/2-.07,(B.landing+B.start)/2,B.width,.24,distance,0,-angle);
-  box(trim,u,B.rise/2+.045,(B.landing+B.start)/2,B.width-.15,.08,distance,0,-angle);
-  for(let z=B.start+.4;z<B.landing;z+=1.14){
-   const h=centralRampLift(z);
-   for(const side of [-1,1])box(beam,u+side*(B.width/2-.05),h+.52,z,.08,1.06,.08);
-  }
-  for(const side of [-1,1])box(beam,u+side*(B.width/2-.05),B.rise/2+1.04,(B.landing+B.start)/2,.105,.10,distance,0,-angle);
-  label(i===0?"FOOTBRIDGE":"P"+(i+1)+"  ·  RAMP",u,B.rise+1.90,B.landing-.07,1.42,.25);
- }
 }
