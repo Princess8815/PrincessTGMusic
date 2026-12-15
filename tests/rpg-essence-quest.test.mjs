@@ -11,6 +11,7 @@ import {LIBRARIAN,LIBRARY} from "../rpg/script/missing-rune-world.js";
 import {questLocations} from "../rpg/script/quest-log.js";
 import {registerRuneQuestItems,FOCUS_SPINDLE,FOCUS_RECIPE,SPELL_SCROLL,BROKEN_LOCATOR,BROKEN_SPINDLE} from "../rpg/script/rune-quest-items.js";
 import {produce} from "../rpg/script/recipes.js";
+import {bankWithdraw} from "../rpg/script/bank.js";
 import {Inventory} from "../rpg/script/inventory.js";
 
 function fixture(){
@@ -20,7 +21,7 @@ function fixture(){
  installTrialLayout(world,{x:31,y:24});
  world.interiors.trial={id:"trial",essenceTrial:true,tileSize:48,spawn:{x:2,y:2}};
  const player={x:0,y:0,mapId:"outside",skills:{fletching:{level:1}},equipment:{item:()=>({toolType:"pickaxe"}),get:()=>({id:"bronze_pickaxe"})}};
- const g={world,player,active:true,inventory:Object.assign(Object.create(Inventory.prototype),{items:world.items,slots:Array(30).fill(null),coins:0,unlockedSlots:30,render(){}}),get scene(){return world.interiors[player.mapId]??world;},notify(){},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},gains:[],gainXp(...args){this.gains.push(args);},featureState:{},saves:{save(){}}};
+ const g={world,player,active:true,bank:{capacity:100,stacks:{}},inventory:Object.assign(Object.create(Inventory.prototype),{items:world.items,slots:Array(30).fill(null),coins:0,unlockedSlots:30,render(){}}),get scene(){return world.interiors[player.mapId]??world;},notify(){},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},gains:[],gainXp(...args){this.gains.push(args);},featureState:{},saves:{save(){}}};
  return g;
 }
 const S=RUNE_STAGE;
@@ -94,8 +95,10 @@ test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",
  g.player.mapId=TRIAL_HUB;g.scene.trialOpenSeals=7;assert.ok(awakenEssenceRock(g));assert.equal(essenceQuestStage(g),S.REPORT);
  const t=g.scene.tileSize;Object.assign(g.player,{x:LOOM_SOURCE.x*t,y:(LOOM_SOURCE.z+.35)*t,facing:"up"});
  interactEssenceMine(g,2000);assert.equal(g.inventory.count(ESSENCE_ITEM),0);
- leaveEssenceMine(g);assert.equal(g.inventory.count(ESSENCE_ITEM),1);
+ leaveEssenceMine(g);assert.equal(g.inventory.count(ESSENCE_ITEM),0);assert.equal(g.bank.stacks[ESSENCE_ITEM],1);
  npc().onContinue();assert.equal(g.inventory.count(air.locator),1);assert.equal(g.player.arcaneLocator,"air");
+ assert.match(essenceJournal(g).objective,/Withdraw Rune Essence from your bank/);
+ assert.equal(bankWithdraw(g,ESSENCE_ITEM,1),"");
  assert.equal(craftAltarRunes(g,"air",1,()=>false).ok,false);assert.equal(essenceQuestStage(g),S.LOCATOR);
  assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);assert.equal(essenceQuestStage(g),S.RUNE);
  const done=npc();assert.ok(done.complete);done.onContinue();assert.equal(g.inventory.count(air.rune),0);assert.equal(arcaneCraftingUnlocked(g),true);
@@ -150,8 +153,8 @@ test("a banked locator is not duplicated, and a full pack gets a recoverable ins
  const g=fixture(),air=ARCANE_RUNES.air;
  g.featureState.essenceQuest={stage:4};
  for(let i=0;i<30;i++)g.inventory.add(ESSENCE_ITEM,1);
- assert.equal(essenceQuestAction(g,SORCERER).script,"essence");
- essenceQuestAction(g,SORCERER).onContinue();
+ assert.match(essenceQuestAction(g,SORCERER).body,/hands are full.*come back/i);
+ assert.equal(essenceQuestAction(g,SORCERER).onContinue,undefined);
  assert.equal(essenceQuestStage(g),S.REPORT);
  g.bank={stacks:{[air.locator]:1}};
  const info=essenceQuestAction(g,SORCERER);assert.doesNotMatch(info.body,/Withdraw|bank/);info.action();
@@ -213,4 +216,24 @@ test("repeat entries persist, refill offline, and are not charged if Vey cannot 
  assert.equal(leaveEssenceMine(load),true);
  load.featureState.runeEssenceEntries={entries:0,observedAt:now,refillAt:now+ESSENCE_ENTRY_INTERVAL_MS};
  assert.equal(visitEssenceMine(load,now),false);assert.equal(load.scene.id,"outside");
+});
+
+test("saved, banked essence lets Vey resume the handoff after freeing one slot",()=>{
+ const g=fixture(),air=ARCANE_RUNES.air;
+ g.featureState.essenceQuest={version:3,stage:S.REPORT};
+ g.bank.stacks[ESSENCE_ITEM]=3;
+ g.world.items.testFiller={name:"Test filler",maxStack:1,stackLimit:1};
+ assert.equal(g.inventory.add("testFiller",30),true);
+ const saved=structuredClone({featureState:g.featureState,bank:g.bank,slots:g.inventory.slots});
+ const reloaded=fixture();
+ reloaded.featureState=saved.featureState;reloaded.bank=saved.bank;
+ reloaded.inventory.slots=saved.slots;reloaded.world.items.testFiller=g.world.items.testFiller;
+ assert.match(essenceQuestAction(reloaded,SORCERER).body,/hands are full.*come back/i);
+ assert.equal(essenceQuestStage(reloaded),S.REPORT);assert.equal(reloaded.bank.stacks[ESSENCE_ITEM],3);
+ assert.equal(reloaded.inventory.exchange([{id:"testFiller",quantity:1}],[]),true);
+ const visit=essenceQuestAction(reloaded,SORCERER);
+ assert.equal(visit.script,"essence");visit.onContinue();
+ assert.equal(essenceQuestStage(reloaded),S.LOCATOR);
+ assert.equal(reloaded.inventory.count(air.locator),1);
+ assert.equal(reloaded.bank.stacks[ESSENCE_ITEM],3);
 });

@@ -17,7 +17,7 @@ function fixture(){
  const counts={},world={id:"outside",name:"Outside",tileSize:48,interiors:{},portals:[],returnPoints:{},items:{[ESSENCE_ITEM]:{},[ESSENCE_ROD]:{}}};
  installTrialLayout(world,{x:4,y:7});
  const p={x:216,y:312,mapId:"outside",facing:"up",speed:170,radius:11,stats:{stamina:17,health:12},paidMembership:true,equipment:{item:()=>({toolType:"pickaxe",strength:1}),get:()=>({id:"bronze_pickaxe"})}};
- const g={world,player:p,get scene(){return world.interiors[p.mapId]??world;},notify(s){this.note=s;},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},inventory:{capacityFor:()=>CAPACITY-Object.values(counts).reduce((s,n)=>s+n,0),add(id,n){if(this.capacityFor()<n)return false;counts[id]=(counts[id]??0)+n;return true;}}};
+ const g={world,player:p,bank:{capacity:100,stacks:{}},get scene(){return world.interiors[p.mapId]??world;},notify(s){this.note=s;},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},inventory:{capacityFor:()=>CAPACITY-Object.values(counts).reduce((s,n)=>s+n,0),add(id,n){if(this.capacityFor()<n)return false;counts[id]=(counts[id]??0)+n;return true;}}};
  const at=(x,z)=>{p.x=x*48;p.y=z*48;p.facing="up";};
  const strike=(time=NOW)=>{at(LOOM_SOURCE.x,LOOM_SOURCE.z+.35);assert.equal(essenceTarget(g,time)?.kind,"rock");assert.ok(interactEssenceMine(g,time));};
  assert.equal(enterEssenceMine(g,NOW),true);
@@ -39,7 +39,7 @@ test("waiting never starts the timer; only a successful first hit starts it and 
  assert.deepEqual(g.dungeonLoot,[{id:ESSENCE_ITEM,quantity:1}]);assert.equal(counts[ESSENCE_ITEM],undefined);
  const e=essenceRockAt(900);assert.ok(e.bob>.5&&e.z>LOOM_SOURCE.z);
  assert.equal(updateEssenceMine(g,time+ESSENCE_RUN_MS-1),false);
- assert.equal(updateEssenceMine(g,time+ESSENCE_RUN_MS),true);assert.equal(p.mapId,"outside");assert.equal(counts[ESSENCE_ITEM],1);
+ assert.equal(updateEssenceMine(g,time+ESSENCE_RUN_MS),true);assert.equal(p.mapId,"outside");assert.equal(g.bank.stacks[ESSENCE_ITEM],1);assert.equal(counts[ESSENCE_ITEM],undefined);
  assert.equal(g.world.interiors[TRIAL_HUB].essenceRock,null);
 });
 test("mining falls take health and exactly five seconds without losing the run or loot",()=>{
@@ -59,7 +59,7 @@ test("mining falls take health and exactly five seconds without losing the run o
   assert.equal(g.essenceRun.endsAt,NOW+55000);assert.equal(checkEssenceLanding(g,NOW+5000),false);
   assert.equal(g.essenceRun.endsAt,NOW+55000,"one penalty per fall");
   assert.equal(p.mapId,TRIAL_HUB);assert.equal(g.dungeonLoot[0].quantity,1);assert.equal(counts[ESSENCE_ITEM],undefined);
-  assert.equal(updateEssenceMine(g,NOW+55000),true);assert.equal(counts[ESSENCE_ITEM],1);
+  assert.equal(updateEssenceMine(g,NOW+55000),true);assert.equal(g.bank.stacks[ESSENCE_ITEM],1);
  }
 });
 test("a fall near time-out recovers first, then banks loot instead of ending in defeat",()=>{
@@ -68,7 +68,7 @@ test("a fall near time-out recovers first, then banks loot instead of ending in 
  assert.equal(updateEssenceMine(g,NOW+60001),false);
  for(let i=0;i<110&&!p.parkourFallDone;i++)movePlayer(p,g.scene,new Set(),1/60);
  assert.ok(p.parkourFallDone);assert.equal(checkEssenceLanding(g,NOW+60002),true);
- assert.equal(p.stats.health,10);assert.equal(p.mapId,"outside");assert.equal(counts[ESSENCE_ITEM],1);
+ assert.equal(p.stats.health,10);assert.equal(p.mapId,"outside");assert.equal(g.bank.stacks[ESSENCE_ITEM],1);assert.equal(counts[ESSENCE_ITEM],undefined);
  assert.deepEqual(dungeonSavePosition(g.world,{mapId:ESSENCE_MINE}),{x:216,y:360,mapId:"outside",facing:"down"});
 });
 test("bonus nodes vanish rapidly and award only once per spawn",()=>{
@@ -88,10 +88,10 @@ test("only members get one 1-in-5,000 rod roll and the rod is unsecured until ti
  let rolls=0;const win=()=>{rolls++;return 1/ROD_CHANCE-.000001;};
  const open=time=>{at(vault.x,vault.z+.36);assert.equal(essenceTarget(g,time)?.kind,"chest");interactEssenceMine(g,time,win);};
  p.paidMembership=false;open(NOW+10000);assert.equal(rolls,0);assert.equal(g.dungeonLoot[0].quantity,vault.essence+1);
- leaveEssenceMine(g,"fall");assert.equal(counts[ESSENCE_ITEM],undefined);
+ leaveEssenceMine(g,"fall");assert.equal(g.bank.stacks[ESSENCE_ITEM],undefined);assert.equal(counts[ESSENCE_ITEM],undefined);
  p.paidMembership=true;enterEssenceMine(g,NOW+20000);strike(NOW+20000);open(NOW+30000);open(NOW+44900);assert.equal(rolls,1);
  assert.equal(counts[ESSENCE_ROD],undefined);assert.equal(g.dungeonLoot.some(d=>d.id===ESSENCE_ROD),true);
- updateEssenceMine(g,NOW+20000+ESSENCE_RUN_MS);assert.equal(p.mapId,"outside");assert.equal(counts[ESSENCE_ROD],1);
+ updateEssenceMine(g,NOW+20000+ESSENCE_RUN_MS);assert.equal(p.mapId,"outside");assert.equal(g.bank.stacks[ESSENCE_ROD],1);assert.equal(counts[ESSENCE_ROD],undefined);
 });
 test("dev rune boulder stays intact and can still be placed worldwide",async()=>{
  const {g,counts}=fixture();leaveEssenceMine(g);const r={type:ESSENCE_ORE,remaining:1};
@@ -134,4 +134,12 @@ test("the actual game interaction dispatches the first strike before competing w
  assert.equal(g.essenceRun.endsAt-g.essenceRun.startsAt,60000);
  assert.deepEqual(g.dungeonLoot,[{id:ESSENCE_ITEM,quantity:1}]);
  assert.ok(p.gatherAnim);
+});
+
+test("Loom overflow goes to the home chest without touching the backpack",()=>{
+ const {g,counts,strike}=fixture();g.bank={capacity:1,stacks:{existing:1}};
+ strike();assert.ok(leaveEssenceMine(g,"time"));
+ assert.equal(g.dungeonRewards[ESSENCE_ITEM],1);
+ assert.equal(counts[ESSENCE_ITEM],undefined);assert.equal(g.bank.stacks[ESSENCE_ITEM],undefined);
+ assert.match(g.note,/home reward chest/i);
 });
