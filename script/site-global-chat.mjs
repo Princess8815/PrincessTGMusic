@@ -15,8 +15,15 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const widget=el("aside");widget.className="ptg-global-chat";widget.setAttribute("aria-label",roomTitle);
  const panel=el(rpgRoom?"dialog":"section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
  const title=el("h2",roomTitle);title.id="ptg-global-chat-name";title.tabIndex=-1;
- const close=button("Close",()=>setOpen(false));close.setAttribute("aria-label","Close chat panel");
- const head=el("div");head.className="gc-head";head.append(title,close);
+ const settingsToggle=button("",()=>{
+  if(view==="action"){closeReport(false);closeDirect(false);}
+  setView(view==="chat"?"settings":"chat");
+ });
+ settingsToggle.className="gc-settings-toggle ptg-theme-exempt";settingsToggle.title="Chat settings";
+ settingsToggle.setAttribute("aria-label","Chat settings");settingsToggle.setAttribute("aria-controls","gc-settings-view");
+ settingsToggle.setAttribute("aria-expanded","false");settingsToggle.disabled=true;
+ settingsToggle.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M11 3h2l.6 2.6 1.9.8L17.8 5l1.4 1.4-1.4 2.3.8 1.9 2.6.6v2l-2.6.6-.8 1.9 1.4 2.3-1.4 1.4-2.3-1.4-1.9.8-.6 2.6h-2l-.6-2.6-1.9-.8-2.3 1.4-1.4-1.4 1.4-2.3-.8-1.9-2.6-.6v-2l2.6-.6.8-1.9-1.4-2.3L6.2 5l2.3 1.4 1.9-.8L11 3Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/></svg>';
+ const head=el("header");head.className="gc-head";head.append(title,settingsToggle);
  const state=el("p","Sign in to use Global Chat.");state.className="gc-status";state.setAttribute("role","status");
  const identity=el("p");identity.className="gc-identity";
  const list=el("ol");list.className="gc-list";list.setAttribute("aria-label","Messages");list.tabIndex=0;
@@ -26,8 +33,9 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const reportSend=button("Report message");reportSend.type="submit";
  const reportCancel=button("Cancel",()=>closeReport());
  report.append(reportLabel,reportSend,reportCancel);
- const rules=el("details");rules.className="gc-rules";
- const rulesTitle=el("summary","Chat Rules");
+ const rules=el("section");rules.className="gc-view gc-rules";rules.hidden=true;
+ const rulesTitle=el("h3","Chat Rules");rulesTitle.tabIndex=-1;
+ const rulesBack=button("Back to settings",()=>setView("settings"));
  const rulesList=el("ul");
  for(const text of [
   "No transphobia, identity-based hate, slurs, or targeting people over who they are. Deliberate misgendering or deadnaming to harass someone is not allowed.",
@@ -36,15 +44,17 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   "Report a message or block a member if needed. Chat mutes only prevent posting here; they do not restrict website or game access. Separate game bans are not issued from this chat panel."
  ])rulesList.append(el("li",text));
  const accept=button("Accept Chat Rules");accept.disabled=true;
- rules.append(rulesTitle,rulesList,accept);
+ rules.append(rulesTitle,rulesList,accept,rulesBack);
  const draft=el("input");draft.maxLength=400;draft.placeholder="Write a message";draft.setAttribute("aria-label","Message, maximum 400 characters");
  const send=button("Send");send.type="submit";
- const shortcuts=el("details");shortcuts.className="gc-shortcuts";
+ const shortcuts=el("section");shortcuts.className="gc-view gc-shortcuts";shortcuts.hidden=true;
+ const codesTitle=el("h3","Chat codes");codesTitle.tabIndex=-1;
  const tagButtons=el("div");tagButtons.className="gc-tags";
  for(const [key,tag] of Object.entries(CHAT_TAGS)){
   const add=button("#"+key,()=>insertToken("#"+key));add.title="Link to "+tag.label;tagButtons.append(add);
  }
- shortcuts.append(el("summary","Site links"),tagButtons);
+ shortcuts.append(codesTitle,el("p","Select a code to add a site link. To tag someone, choose Mention from the menu on their message."),tagButtons,
+  button("Back to settings",()=>setView("settings")));
  const toolsTop=el("div");toolsTop.className="gc-tools-top";
  const form=el("form");form.className="gc-form";form.hidden=true;form.append(draft,send);
  const muted=el("p");muted.className="gc-muted";muted.setAttribute("role","status");muted.hidden=true;
@@ -64,7 +74,13 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const directSubmit=button("Confirm chat mute");directSubmit.type="submit";
  const directCancel=button("Cancel",()=>closeDirect());
  direct.append(directCaption,directWhy,directDuration,directSubmit,directCancel);
- panel.append(head,state,identity,rules,list,report,direct,muted,form,shortcuts,toolsTop,tools,policy);
+ const chat=el("section");chat.className="gc-view gc-chat-view";chat.append(list,muted,form);
+ const settings=el("section");settings.id="gc-settings-view";settings.className="gc-view gc-settings-view";settings.hidden=true;
+ const settingsTitle=el("h3","Chat settings");settingsTitle.tabIndex=-1;
+ settings.append(settingsTitle,identity,button("View Chat Rules",()=>setView("rules")),button("Chat codes",()=>setView("codes")),toolsTop,tools,policy,
+  button("Back to chat",()=>setView("chat")),button("Close chat",()=>setOpen(false)));
+ const actionView=el("section");actionView.className="gc-view gc-action-view";actionView.hidden=true;actionView.append(report,direct);
+ panel.append(head,state,chat,settings,rules,shortcuts,actionView);
  const toggle=button("",()=>setOpen(panel.hidden));toggle.className="gc-toggle ptg-theme-exempt";
  toggle.setAttribute("aria-label","Open "+roomTitle);toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls",panel.id);
  toggle.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none"><path d="M20 11.3a7.7 7.7 0 0 1-8 7.3 9 9 0 0 1-3.1-.5L4 20l1.6-3.5a7 7 0 0 1-1.5-5.2A7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.3Z" stroke="currentColor" stroke-width="1.7"/><path d="M8 11.4h.1m3.9 0h.1m3.9 0h.1" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>';
@@ -79,10 +95,30 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   toggle.classList.toggle("gc-gradient",style.gradient);
  }});
  toolsTop.append(button("Reset bubble position",()=>position.reset()));
- let membership=null,lastMessages=[],ownCode=null,localSeen={};
+ let membership=null,lastMessages=[],ownCode=null,localSeen={},view="chat";
  let user=null, current=0, timer=null, busy=false, pendingReport=null, reportReturn=null, pendingDirect=null, directReturn=null, currentStaff=false, mute=null, rulesStatus=null, lastFeed="",lastBlocks="";
  watchMembership?.(tier=>{membership=tier;if(user&&user.uid===tier.uid)appearance.setAccount(user.uid,tier.tier);});
- function show(e){state.textContent=e?.message||"Global Chat is temporarily unavailable.";}
+ function show(e){state.dataset.kind="error";state.textContent=e?.message||"Global Chat is temporarily unavailable.";}
+ function notice(message=""){state.dataset.kind="quiet";state.textContent=message;}
+ function setView(next,focus=true){
+  const needsRules=rulesStatus?.accepted===false;
+  view=needsRules?"rules":next;
+  chat.hidden=view!=="chat";settings.hidden=view!=="settings";rules.hidden=view!=="rules";
+  shortcuts.hidden=view!=="codes";actionView.hidden=view!=="action";
+  settingsToggle.disabled=rulesStatus?.accepted!==true;
+  settingsToggle.setAttribute("aria-expanded",String(["settings","codes","rules"].includes(view)&&!needsRules));
+  rulesBack.hidden=needsRules;
+  accept.hidden=!needsRules;
+  if(view==="chat"){
+   list.scrollTop=list.scrollHeight;
+   if(focus)(draft.disabled?list:draft).focus();
+   if(focus&&!panel.hidden)load().catch(show);
+  }else if(focus){
+   const target={settings:settingsTitle,codes:codesTitle,rules:rulesTitle}[view];
+   target?.focus();
+  }
+ }
+
  const seenKey=()=>"ptg-chat-seen-v1:"+user?.uid+":"+(rpgRoom?"rpg":"site");
  function readSeen(){
   try{const stored=JSON.parse(localStorage.getItem(seenKey()));if(stored&&stored.at>=((localSeen?.at)??-1))return stored;}catch{}
@@ -98,14 +134,14 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const statusText=suffix?roomTitle+suffix:"";
   if(announcement.textContent!==statusText)announcement.textContent=statusText;
  }
- const refresh=()=>{if(user&&!busy&&!document.hidden)load().catch(()=>{if(!panel.hidden)show(new Error("Chat couldn’t refresh. Try opening it again."));});};
+ const refresh=()=>{if(user&&!busy&&!document.hidden)load().catch(error=>{if(!panel.hidden)show(error);});};
  function insertToken(text){
   if(draft.disabled||panel.hidden)return;
   const start=draft.selectionStart??draft.value.length,end=draft.selectionEnd??start;
   const left=draft.value.slice(0,start),right=draft.value.slice(end);
   const insert=(left&&!/\s$/.test(left)?" ":"")+text+" ";
   if(left.length+insert.length+right.length>400)return;
-  draft.setRangeText(insert,start,end,"end");draft.focus();
+  draft.setRangeText(insert,start,end,"end");if(view!=="chat")setView("chat",false);draft.focus();
  }
  window.addEventListener("storage",event=>{if(user&&event.key===seenKey())showUnread();});
  function setOpen(open){
@@ -120,12 +156,16 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    panel.hidden=!open;
   }
   toggle.setAttribute("aria-expanded",String(open));position.resize();showUnread();
-  if(open){title.focus();load().catch(show);}
+  if(open){setView("chat",false);title.focus();load().catch(show);}
   else{closeReport(false);closeDirect(false);toggle.focus();}
 
  }
  if(rpgRoom){
   panel.addEventListener("cancel",e=>{e.preventDefault();setOpen(false);});
+  panel.addEventListener("click",e=>{
+   const r=panel.getBoundingClientRect();
+   if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))setOpen(false);
+  });
   panel.addEventListener("close",()=>{if(!panel.hidden)setOpen(false);});
   document.addEventListener("fullscreenchange",()=>{
    if(!panel.hidden)setOpen(false);
@@ -135,18 +175,18 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  // Keep text input and focus navigation from also reaching gameplay listeners.
  for(const type of ["keydown","keyup"])widget.addEventListener(type,e=>{
   if(e.key==="Escape"&&!panel.hidden&&type==="keydown"){
-   e.preventDefault();if(!direct.hidden)closeDirect();else if(!report.hidden)closeReport();else setOpen(false);
+   e.preventDefault();if(!direct.hidden)closeDirect();else if(!report.hidden)closeReport();else if(view!=="chat"&&rulesStatus?.accepted)setView("chat");else setOpen(false);
   }
   e.stopPropagation();
  });
  document.addEventListener("visibilitychange",refresh);
  function closeReport(refocus=true){
   const back=reportReturn;pendingReport=reportReturn=null;report.hidden=true;
-  if(refocus&&back?.isConnected)back.focus();
+  if(refocus){setView("chat",false);if(back?.isConnected)back.focus();else list.focus();}
  }
  function closeDirect(refocus=true){
   const back=directReturn;pendingDirect=directReturn=null;direct.hidden=true;directReason.value="";
-  if(refocus&&back?.isConnected)back.focus();
+  if(refocus){setView("chat",false);if(back?.isConnected)back.focus();else list.focus();}
  }
  async function call(path,body,expected=user){
   if(!expected)throw Error("Sign in to use Global Chat.");
@@ -175,29 +215,32 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
     content.append(mention);
    }else content.append(document.createTextNode(part.text));
   }
-  const action=el("div");action.className="gc-actions";
+  const details=el("details");details.className="gc-row-menu";
+  const more=el("summary","⋯");more.setAttribute("role","button");more.setAttribute("aria-label","Message actions for "+m.name);
+  const action=el("div");action.className="gc-actions";details.append(more,action);
+  details.addEventListener("toggle",()=>{if(details.open)for(const other of list.querySelectorAll(".gc-row-menu[open]"))if(other!==details)other.open=false;});
   if(m.own){action.append(button("Delete",()=>mutate(async()=>{
-   await call("/chat/delete",{id:m.id});state.textContent="Message deleted.";if(list.contains(document.activeElement))list.focus();await load(true);
+   await call("/chat/delete",{id:m.id});notice("Message deleted.");if(list.contains(document.activeElement))list.focus();await load(true);
   })));}
   else{
    const openReport=button("Report",()=>{
-    closeDirect(false);pendingReport=m.id;reportReturn=openReport;reason.selectedIndex=0;report.hidden=false;reason.focus();
+    closeDirect(false);pendingReport=m.id;reportReturn=openReport;reason.selectedIndex=0;report.hidden=false;setView("action",false);reason.focus();
    });
-   const code=memberCode(m.name);if(code)action.append(button("Mention",()=>insertToken("@"+code)));
+   const code=memberCode(m.name);if(code)action.append(button("Mention",()=>{details.open=false;insertToken("@"+code);}));
    action.append(openReport,button("Block",()=>mutate(async()=>{
-    await call("/chat/block",{target:m.actor});state.textContent="Member blocked.";if(list.contains(document.activeElement))list.focus();await load(true);
+    await call("/chat/block",{target:m.actor});notice("Member blocked.");if(list.contains(document.activeElement))list.focus();await load(true);
    })));
    if(currentStaff){
     const muteButton=button("Mute",()=>{
      closeReport(false);pendingDirect=m.id;directReturn=muteButton;direct.hidden=false;
      directCaption.textContent="Chat mute for "+m.name+". They can still use the site and play games.";
-     directReason.value="";directLength.selectedIndex=0;directReason.focus();
+     directReason.value="";directLength.selectedIndex=0;setView("action",false);directReason.focus();
     });
     action.append(muteButton);
    }
   }
-  const top=el("div");top.className="gc-meta";top.append(meta,time);
-  li.append(top,content,action);return li;
+  const top=el("div");top.className="gc-meta";top.append(meta,time,details);
+  li.append(top,content);return li;
  }
  function updateComposer(){
   const active=!!mute&&mute.expires>Date.now(), accepted=rulesStatus?.accepted===true;
@@ -220,31 +263,34 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    lastMessages=data.messages;ownCode=memberCode(data.name);
    if(panel.hidden||document.hidden){showUnread();return;}
    currentStaff=data.staff===true;
+   identity.textContent="Posting as "+data.name;
+   const previousAcceptance=rulesStatus?.accepted;
+   form.hidden=false;mute=data.mute;rulesStatus=data.rules;
+   if(rulesStatus?.accepted===false&&view!=="rules")setView("rules");
+   else if(rulesStatus?.accepted&&previousAcceptance===false&&view==="rules")setView("chat",false);
+   else if(previousAcceptance!==rulesStatus?.accepted)setView(view,false);
    const feed=JSON.stringify([currentStaff,data.messages]);
    if(lastFeed!==feed&&(force||!list.contains(document.activeElement)||list===document.activeElement)&&report.hidden&&direct.hidden){
-    const scroll=list.scrollHeight-list.scrollTop-list.clientHeight<40;
-    list.replaceChildren(...data.messages.map(row));
-    if(scroll||!lastFeed)list.scrollTop=list.scrollHeight;
+    const keepBottom=list.scrollHeight-list.scrollTop-list.clientHeight<40;
+    const rows=data.messages.map(row);
+    if(!rows.length){const empty=el("li","No messages yet.");empty.className="gc-empty";rows.push(empty);}
+    list.replaceChildren(...rows);
+    if(keepBottom||!lastFeed)list.scrollTop=list.scrollHeight;
     lastFeed=feed;
    }
-   if(lastFeed===feed){
+   if(lastFeed===feed&&view==="chat"&&rulesStatus?.accepted){
     localSeen=chatSeen(lastMessages,readSeen());
     try{localStorage.setItem(seenKey(),JSON.stringify(localSeen));}catch{}
    }
    showUnread();
-   if(state.textContent==="Checking preview access…"||state.textContent==="Sign in to use Global Chat.")state.textContent=data.messages.length?"":"No messages yet.";
-   if(state.textContent==="No messages yet."&&data.messages.length)state.textContent="";
-   identity.textContent="Posting as "+data.name;
-   form.hidden=false;mute=data.mute;rulesStatus=data.rules;
-   if(rulesStatus&&!rulesStatus.accepted&&!rules.dataset.prompted){rules.open=true;rules.dataset.prompted="yes";}
-   if(!rulesStatus?.accepted&&!state.textContent)state.textContent="Accept the Chat Rules to post.";
+   if(state.dataset.kind==="error"||state.dataset.kind==="loading")notice();
    updateComposer();
    blocked.hidden=false;moderation.hidden=!data.staff;
    const blockKey=JSON.stringify(data.blocks);
    if(blockKey!==lastBlocks){
     blockedList.replaceChildren(...data.blocks.map(b=>{
      const li=el("li",b.name+" ");li.append(button("Unblock",()=>mutate(async()=>{
-      await call("/chat/block",{target:b.id,remove:true});state.textContent="Member unblocked.";await load();
+      await call("/chat/block",{target:b.id,remove:true});notice("Member unblocked.");await load();
      })));return li;
     }));
     if(!data.blocks.length)blockedList.append(el("li","No blocked members."));
@@ -261,22 +307,22 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  accept.onclick=()=>mutate(async()=>{
   if(!rulesStatus||rulesStatus.accepted)return;
   await call("/chat/rules",{version:rulesStatus.version,accept:true});
-  state.textContent="Chat Rules accepted.";await load(true);if(!draft.disabled)draft.focus();
+  notice("Chat Rules accepted.");await load(true);if(!draft.disabled)draft.focus();
  });
  form.onsubmit=e=>{
   e.preventDefault();const body=draft.value.trim();if(!body)return;
-  mutate(async()=>{await call("/chat",{id:crypto.randomUUID(),body});draft.value="";state.textContent="Message sent.";await load();draft.focus();});
+  mutate(async()=>{await call("/chat",{id:crypto.randomUUID(),body});draft.value="";notice("Message sent.");await load();draft.focus();});
  };
  direct.onsubmit=e=>{e.preventDefault();const id=pendingDirect,reason=directReason.value.trim();
   if(!id||!reason||!currentStaff)return;
   mutate(async()=>{
    await call("/chat/moderation",{id,action:"mute",reason,durationMinutes:Number(directLength.value)});
-   closeDirect();state.textContent="Chat mute applied.";await load(true);
+   closeDirect();notice("Chat mute applied.");await load(true);
    if(moderation.open)await loadReports();
   });
  };
  report.onsubmit=e=>{e.preventDefault();const id=pendingReport;if(!id)return;mutate(async()=>{
-  await call("/chat/report",{id,reason:reason.value});closeReport();state.textContent="Report sent privately to moderators.";
+  await call("/chat/report",{id,reason:reason.value});closeReport();notice("Report sent privately to moderators.");
  });};
  async function loadReports(){
   const {reports}=await call("/chat/moderation");if(moderation.hidden||!moderation.open)return;
@@ -297,7 +343,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
       data.reason=modReason.value.trim();data.durationMinutes=Number(duration.value);
       if(!data.reason){modReason.focus();throw Error("Enter a reason that the member will see.");}
      }
-     await call("/chat/moderation",data);state.textContent="Moderation applied.";await loadReports();await load(true);
+     await call("/chat/moderation",data);notice("Moderation applied.");await loadReports();await load(true);
     })));
    }
    item.append(author,body,labels);
@@ -310,11 +356,11 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   current++;user=u;lastFeed=lastBlocks="";lastMessages=[];ownCode=null;localSeen={};
   clearInterval(timer);timer=null;
   appearance.setAccount(u?.uid,isLocalCommunity?u?.tier||"bubbles":u&&membership?.uid===u.uid?membership.tier:"bubbles");
-  showUnread();mute=rulesStatus=null;delete rules.dataset.prompted;rules.open=false;updateComposer();
+  showUnread();mute=rulesStatus=null;setView("chat",false);updateComposer();
   widget.hidden=!u;if(!u&&panel.hidden===false)setOpen(false);
   list.replaceChildren();blockedList.replaceChildren();queue.replaceChildren();identity.textContent="";
   currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";
-  state.textContent=u?"Checking preview access…":"Sign in to use Global Chat.";
+  state.dataset.kind="loading";state.textContent=u?"Connecting…":"Sign in to use Global Chat.";
   position.resize();refresh();if(u)timer=setInterval(refresh,9000);
  });
  widget.hidden=true;

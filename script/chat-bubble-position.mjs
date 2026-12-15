@@ -2,22 +2,33 @@ const KEY="ptg-chat-bubble-placement-v1",PAD=12;
 export const clampBubble=(x,y,w,h,d=48)=>({
  x:Math.max(PAD,Math.min(x,w-d-PAD)),y:Math.max(PAD,Math.min(y,h-d-PAD))
 });
+// Prefer a full-height side panel when the bubble is mid-screen on desktop;
+// otherwise use the larger side above/below it and keep both controls reachable.
+export function chatPanelBounds(point,w,h,d){
+ const width=Math.min(570,w-2*PAD),gap=10;
+ const above=point.y-PAD-gap,below=h-point.y-d-PAD-gap;
+ const roomRight=w-point.x-d-PAD-gap,roomLeft=point.x-PAD-gap;
+ if(Math.max(above,below)<460&&Math.max(roomRight,roomLeft)>=width){
+  const height=Math.min(650,h-2*PAD),left=roomLeft>=width?point.x-gap-width:point.x+d+gap;
+  return {left,top:Math.max(PAD,Math.min(point.y+(d-height)/2,h-height-PAD)),height};
+ }
+ const up=above>=below,height=Math.max(1,Math.min(650,up?above:below));
+ return {left:Math.max(PAD,Math.min(point.x+d-width,w-width-PAD)),top:up?point.y-gap-height:point.y+d+gap,height};
+}
 export function mountBubblePosition(widget,toggle,panel){
  const win=widget.ownerDocument.defaultView;
  let stored=null,drag=null,suppressUntil=0;
  try{const raw=JSON.parse(win.localStorage.getItem(KEY));if(raw&&Number.isFinite(raw.x)&&Number.isFinite(raw.y))stored=raw;}catch{}
  const dims=()=>({w:win.innerWidth,h:win.innerHeight,d:Math.round(toggle.getBoundingClientRect().width)||48});
  const resize=()=>{
-  const {w,h,d}=dims(),size=Math.min(390,w-2*PAD);
+  const {w,h,d}=dims();
   const point=stored?clampBubble(stored.x*(w-d),stored.y*(h-d),w,h,d):clampBubble(w-d-PAD,h-d-76,w,h,d);
-  const above=point.y>=h-point.y-d;
-  const y=above?point.y-10:point.y+d+10;
-  const maxHeight=Math.max(110,above?y-PAD:h-PAD-y);
+  const card=chatPanelBounds(point,w,h,d);
   widget.style.setProperty("--gc-x",point.x+"px");widget.style.setProperty("--gc-y",point.y+"px");
-  panel.style.setProperty("--gc-panel-x",Math.max(PAD,Math.min(point.x+d-size,w-size-PAD))+"px");
-  panel.style.setProperty("--gc-panel-top",above?"auto":y+"px");
-  panel.style.setProperty("--gc-panel-bottom",above?h-y+"px":"auto");
-  panel.style.setProperty("--gc-panel-height",maxHeight+"px");
+  panel.style.setProperty("--gc-panel-x",card.left+"px");
+  panel.style.setProperty("--gc-panel-top",card.top+"px");
+  panel.style.setProperty("--gc-panel-bottom","auto");
+  panel.style.setProperty("--gc-panel-height",card.height+"px");
  };
  function move(x,y,persist=false){
   const {w,h,d}=dims(),p=clampBubble(x,y,w,h,d);

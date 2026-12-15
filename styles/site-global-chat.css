@@ -52,3 +52,42 @@
 .ptg-global-chat .gc-tag{color:#a9e6ff!important;text-decoration:underline}
 .ptg-global-chat .gc-mention{color:#c8caff;font-weight:650}
 .ptg-global-chat .gc-mention-self{color:#ffd5d5;background:#842237;padding:.08rem .22rem;border-radius:.23rem}
+
+/* Keep the feed and composer as the main surface; secondary views scroll separately. */
+.ptg-global-chat #ptg-global-chat-panel{display:flex;flex-direction:column;gap:0;width:min(570px,calc(100vw - 24px));height:var(--gc-panel-height,68dvh);max-height:var(--gc-panel-height,68dvh);overflow:hidden;padding:0;border-radius:.95rem}
+.ptg-global-chat .gc-head{flex:0 0 auto;padding:.55rem .8rem .48rem .95rem;border-bottom:1px solid #665274;background:#251c33}
+.ptg-global-chat .gc-head h2{font-size:1.14rem;letter-spacing:.01em;color:#f7ebfc}
+.ptg-global-chat button.gc-settings-toggle.ptg-theme-exempt{display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:.6rem;background:transparent!important;color:#ede1f5!important;border:1px solid transparent}
+.ptg-global-chat button.gc-settings-toggle.ptg-theme-exempt:hover,.ptg-global-chat button.gc-settings-toggle.ptg-theme-exempt[aria-expanded="true"]{background:#463553!important;border-color:#84669b}
+.ptg-global-chat .gc-view{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:.7rem .9rem}
+.ptg-global-chat .gc-view h3{margin:0 0 .65rem;font-size:1.1rem;color:#f7ebfc}
+.ptg-global-chat .gc-chat-view{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.ptg-global-chat .gc-list{flex:1 1 0;min-height:0;max-height:none;margin:0;padding:.5rem .8rem;scrollbar-gutter:stable}
+.ptg-global-chat .gc-list>li{margin:0 0 .2rem;padding:.55rem .45rem .6rem;border-radius:0;border-bottom:1px solid #4a3c55;background:transparent}
+.ptg-global-chat .gc-list>li p{margin:.13rem 0 0;white-space:pre-wrap}
+.ptg-global-chat .gc-list .gc-empty{border:0;margin:auto;color:#cbbbd4;text-align:center;padding:2.25rem 0}
+.ptg-global-chat .gc-meta{gap:.55rem;justify-content:flex-start;font-size:.86rem}
+.ptg-global-chat .gc-meta time{margin-left:auto;font-weight:400;white-space:nowrap}
+.ptg-global-chat .gc-row-menu{display:contents}
+.ptg-global-chat .gc-row-menu summary{order:4;cursor:pointer;list-style:none;border:0;border-radius:.4rem;color:#c9bbd4;font-size:1.05rem;text-align:center;min-width:30px;line-height:1.35;user-select:none}
+.ptg-global-chat .gc-row-menu summary::-webkit-details-marker{display:none}
+.ptg-global-chat .gc-row-menu summary:hover,.ptg-global-chat .gc-row-menu[open] summary{background:#47364f;color:#fff}
+.ptg-global-chat .gc-row-menu .gc-actions{position:absolute;right:12px;top:100%;z-index:3;padding:.4rem;border:1px solid #806991;border-radius:.45rem;background:#2c213c;box-shadow:0 4px 12px #120a1eaa;min-width:max-content}
+.ptg-global-chat .gc-meta{position:relative}
+.ptg-global-chat .gc-list>li:has(.gc-row-menu[open]) .gc-row-menu .gc-actions{position:static;order:5;min-width:0;flex-basis:100%;justify-content:flex-start;box-shadow:none}
+.ptg-global-chat .gc-list>li:has(.gc-row-menu[open]) .gc-meta{flex-wrap:wrap}
+.ptg-global-chat .gc-form{flex:0 0 auto;padding:.6rem .78rem;border-top:1px solid #665274;background:#251c33}
+.ptg-global-chat .gc-form input{width:0;flex:1 1 auto}
+.ptg-global-chat .gc-form button{min-height:43px}
+.ptg-global-chat .gc-muted{margin:.25rem .7rem}
+.ptg-global-chat .gc-status{flex:0 0 auto;margin:.45rem .8rem;font-size:.89rem}
+.ptg-global-chat .gc-status[data-kind="quiet"]{position:absolute;width:1px;height:1px;margin:0;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.ptg-global-chat .gc-status[data-kind="error"]{padding:.35rem .5rem;background:#4a273f;border-radius:.4rem}
+.ptg-global-chat .gc-settings-view>button,.ptg-global-chat .gc-rules>button,.ptg-global-chat .gc-shortcuts>button{margin:.18rem .35rem .18rem 0}
+.ptg-global-chat .gc-settings-view .gc-tools-top{margin-top:.75rem;padding-top:.55rem;border-top:1px solid #4a3c55}
+.ptg-global-chat .gc-rules ul{margin:.6rem 0 .95rem}
+.ptg-global-chat .gc-rules li{margin-bottom:.4rem}
+@media(hover:hover) and (pointer:fine){
+ .ptg-global-chat .gc-row-menu:not([open]) summary{opacity:0}
+ .ptg-global-chat .gc-list>li:hover .gc-row-menu summary,.ptg-global-chat .gc-list>li:focus-within .gc-row-menu summary{opacity:1}
+}

@@ -78,8 +78,10 @@ edit/export local media but real AI generation stays disabled in this mode.
 Chat opens over the site or RPG, without changing pages. Drag the bubble to
 reposition it. Keyboard users can focus it and use Shift plus the arrow keys.
 Unread messages turn it green; a mention turns it red and shows an @ badge.
-Use **Mention** on a message, or type that member's displayed @ code. The
-built-in **Site links** shortcuts include `#audio`, `#games`, and `#tools`.
+Rules appear when you first open a room until accepted. The settings gear
+opens **View Chat Rules**, **Chat codes**, and appearance settings without
+cluttering the feed. Use **Mention** in a message’s action menu, or type that
+member’s displayed @ code. The built-in shortcuts include `#audio`, `#games`, and `#tools`.
 External URLs remain blocked. Bubble appearance follows the account's tier:
 basic presets are free, Flowey adds more preset colors, Aqualily adds RGB,
 and Marina adds linear/radial gradients with up to four colors. Appearance is saved on this
