@@ -29,7 +29,7 @@ export function tierOffers(tier,offers=[]) {
  return [false,true].map(annual=>{const expected=membershipPack(tier,annual);return {annual,expected,available:offers.some(p=>p.kind==="membership"&&p.id===expected.id&&p.active!==false&&p.tier===tier&&p.priceCents===expected.priceCents&&p.days===expected.days)};});
 }
 export const TIER_PERKS={
- bubbles:[["Advertisements"],["No AI access"]],
+ bubbles:[["Advertisements"],["No included PrincessTG Creative Credits"]],
  flowey:[["No ads"],["Existing members-only benefits in games"],["Offline music in the mobile app"],["Unlimited manual Video Studio editing and low-quality export"],["Low-quality AI image generation","creative"]],
  aqualily:[["All Flowey benefits"],["Exclusive Starlight Store items when available"],["Medium and high-quality Video Studio export"],["Medium and high-quality AI image generation","creative"],["Exclusive Axolotl RPG skilling area",true]],
  marina:[["All Aqualily benefits"],["Exclusive chat title",true],["Exclusive Axolotl RPG quest line",true]]

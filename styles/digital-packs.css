@@ -46,3 +46,24 @@
 @media(max-width:540px){.ptg-membership-upgrade #tier-comparison.dp-grid{grid-template-columns:minmax(0,1fr)!important}}
 #profile-membership-renewal button{border:1px solid #a5bce6;border-radius:8px;padding:8px 14px;background:#263c58;color:#f5f7ff;cursor:pointer}
 #profile-membership-renewal button:focus-visible{outline:3px solid #ffdb78;outline-offset:2px}
+
+/* Voice Studio comparison: independent of the billing-period tabs. */
+.dp-voice-tiers{scroll-margin-top:5rem;container-type:inline-size}
+.dp-voice-jump{font-weight:700;text-underline-offset:.2em}
+.dp-voice-intro{max-width:64ch;margin-bottom:1rem}
+.dp-voice-intro p{margin:.4rem 0}
+.dp-voice-kicker{font-size:.8rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.dp-voice-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem}
+@container (min-width:500px){.dp-voice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:890px){.dp-voice-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dp-voice-tier{min-width:0;padding:1rem;border:1px solid #8a95b779;border-top:3px solid var(--voice-accent);border-radius:12px;background:var(--ptg-tertiary,#111827);overflow-wrap:anywhere}
+.dp-voice-tier[data-voice-tier="bubbles"]{--voice-accent:#b0bdd6}
+.dp-voice-tier[data-voice-tier="flowey"]{--voice-accent:#9edba7}
+.dp-voice-tier[data-voice-tier="aqualily"]{--voice-accent:#8ccfff}
+.dp-voice-tier[data-voice-tier="marina"]{--voice-accent:#f4a7ce}
+.dp-voice-tier h3{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;font-size:1.15rem;margin:0 0 .35rem}
+.dp-voice-tier h3 span{font-size:.73rem;font-weight:650;border:1px solid currentColor;border-radius:1rem;padding:.12rem .45rem}
+.dp-voice-includes{font-size:.87rem;font-weight:650;margin:0 0 .7rem}
+.dp-voice-tier ul{padding-inline-start:1.15rem;margin:0;line-height:1.45}
+.dp-voice-tier li+li{margin-top:.45rem}
+.dp-voice-note{max-width:84ch;margin:1rem 0 0;font-size:.9rem;line-height:1.5}
