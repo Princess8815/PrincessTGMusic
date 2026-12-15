@@ -3,7 +3,7 @@ import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt} from "./termina
 const CENTRAL="willowfin-central";
 const LABELS={"willowfin-central":"Willowfin Central","terminal-one-intermediate":"Westwood","starlight-boardwalk":"Starlight Boardwalk","terminal-one-coast":"Saltglass Bay"};
 export const TERMINAL_DESKS=Object.freeze([
- {id:"guide",name:"Station guide",u:12.90,v:-3.75,useU:12.12,useV:-3.55},
+ {id:"guide",name:"Station guide",u:13.58,v:.96,useU:12.55,useV:.96},
  {id:"tickets",name:"Ticket counter",u:4.08,v:4.55,useU:5.36,useV:4.55},
  {id:"snacks",name:"Reefside Refreshments",u:18.75,v:5.0,useU:17.62,useV:5.0},
  {id:"farm",name:"Willowfin Farm Stand",u:18.75,v:14.6,useU:17.62,useV:14.6}
@@ -58,8 +58,17 @@ export function drawStationServices(add,world,station,sign,screen){
  for(const {id,u,v} of TERMINAL_DESKS){
   const face=id==="tickets"?1:-1;
   if(id==="guide"){
-   box(dark,u,.55,v,.42,1.1,.49);box(teal,u,1.08,v,.75,.10,1.02);box(cream,u,1.32,v,.12,.46,1.02);
-   label("INFORMATION",u+.08*face,1.32,v,1.01,.22);continue;
+   // The staffed desk backs up to the lobby wall, not the front door.
+   box(wood,u,.49,v,.80,.98,2.32);box(cream,u,1.01,v,.92,.13,2.42);
+   box(teal,u-.407,.64,v,.076,.40,1.99);
+   label("INFORMATION",u-.456,.65,v,1.86,.29);
+   box(0xe5bd99,u+.51,1.51,v+.22,.49,.66,.57,"ball");
+   box(0xe5bd99,u+.49,1.90,v+.22,.63,.51,.69,"ball");
+   for(const d of [-1,1]){
+    for(let j=0;j<3;j++)box(0xc07894,u+.64,1.83+j*.065,v+.22+d*(.31+j*.04),.13,.10,.28,"ball");
+    box(dark,u+.19,1.92,v+.22+d*.148,.085,.085,.075,"ball");
+   }
+   box(dark,u-.04,1.16,v-.74,.35,.22,.36);continue;
   }
   const skin=id==="tickets"?0xd5a5bf:id==="farm"?0xffc59b:0xb1d5cb;
   box(skin,u-.55*face,1.40,v,.54,.80,.59,"ball");
@@ -82,7 +91,7 @@ export function drawStationServices(add,world,station,sign,screen){
  box(dark,11.38,3.65,-.80,3.62,1.18,.16);
  for(const u of [10,12.76])box(dark,u,4.68,-.80,.06,1.06,.07);
  screen?.(station.stationId,minutes=>terminalBoardRows(world,station,minutes,3),0,base+3.65,0,3.5,1.08,{r,toWorld:(x,z)=>at(11.38+x,-.90+z)},true);
- label("INFORMATION · MAP",12.30,2.36,-3.8,1.8,.23);
+
 }
 function makeButton(label,run){
  const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=run;
