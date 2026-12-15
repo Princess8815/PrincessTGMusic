@@ -54,3 +54,21 @@ test("essence nodes never share an island or the moving rock’s landing",async(
   }
  }
 });
+
+test("lower landings look like distant stone and their treasures only draw when reached",async()=>{
+ const {LOOM_LOW_ROUTES,LOOM_LOW_ENDS,LOOM_LOW_CACHES,visibleLoomEnd}=await import("../rpg/script/loom-low-routes.js");
+ const {hubSurfaceAt}=await import("../rpg/script/essence-trial-world.js");
+ assert.ok(LOOM_LOW_ROUTES.every(r=>r[0][4]<-1.4));
+ const calls=[],view={entity(key){calls.push(key);return {userData:{}}},piece(){return {rotation:{x:0}}}};
+ const scene={tileSize:48,parkourSurfaceAt:hubSurfaceAt,essenceChests:LOOM_LOW_CACHES};
+ const p={x:17.5*48,y:17.5*48};
+ assert.equal(visibleLoomEnd(scene,p),null);
+ updateEssenceArt(view,scene,()=>{},p);
+ assert.deepEqual(calls,[]);
+ const end=LOOM_LOW_ENDS[0];p.x=end.x*48;p.y=end.z*48;
+ updateEssenceArt(view,scene,()=>{},p);
+ assert.deepEqual(calls,["essence:fairy-0","essence:low-0:closed"]);
+ p.jumpActive=true;calls.length=0;
+ updateEssenceArt(view,scene,()=>{},p);
+ assert.deepEqual(calls,[]);
+});

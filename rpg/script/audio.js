@@ -1,5 +1,5 @@
-import {AdaptiveScore} from "./adaptive-score.js?v=loom-cosmic-1";
-import {encounterScoreMode} from "./willowfin-score.js?v=loom-cosmic-1";
+import {AdaptiveScore} from "./adaptive-score.js?v=loom-combat-2";
+import {encounterScoreMode} from "./willowfin-score.js?v=loom-combat-2";
 import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
 import { VILLAGE_TEMPO, VILLAGE_BARS } from "./village-music.js";
