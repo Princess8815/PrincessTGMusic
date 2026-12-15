@@ -1,3 +1,4 @@
+import {syncCentralTunnel} from "./terminal-public-layout.js";
 import {roomWaterHeight} from "./room-terrain.js";
 import {swimmingUnlocked} from "./player-motion.js";
 import {recoverySearch,recoveryTick,RECOVERY_COOLDOWN} from "./terrain-recovery.js";
@@ -46,6 +47,7 @@ export function movePlayer(player,world,keys,dt) {
   // Prefer the complete downhill vector, then slide along solid obstacles.
   if((dx||dy)&&allowed(player.x+dx,player.y+dy)){player.x+=dx;player.y+=dy;}else{if(dx&&allowed(player.x+dx,player.y))player.x+=dx;if(dy&&allowed(player.x,player.y+dy))player.y+=dy;}
   if(outdoor&&motion.sliding&&player.x===oldX&&player.y===oldY&&length){const gradient=slopeAt(ground,oldX/t,oldY/t),rise=inputX*gradient.dx+inputY*gradient.dz;if(rise<=.05){const sx=inputX*travel*.55,sy=inputY*travel*.55;if((sx||sy)&&allowed(oldX+sx,oldY+sy)){player.x=oldX+sx;player.y=oldY+sy;}}}
+  syncCentralTunnel(world,player,oldX,oldY);
   player.moving=player.x!==oldX||player.y!==oldY;
   if(world.deepMineFloor&&!player.jumpActive&&!player.testFlight&&waterAt(player.x,player.y)){const safe=player.deepDryAnchor?.scene===world?player.deepDryAnchor.point:{x:oldX,y:oldY};beginFall(player,world,oldGround);player.jumpSafe=safe;}else if(world.deepMineFloor&&!player.jumpActive&&!waterAt(player.x,player.y)&&canOccupy(world,player.x,player.y,player.radius))player.deepDryAnchor={scene:world,point:{x:player.x,y:player.y}};
   if(outdoor&&!player.jumpActive&&!player.terrainHazard&&!motion.sliding&&wasValid&&player.moving&&gradient.grade<.55)player.recoveryAnchor={scene:world,point:{x:oldX,y:oldY}};
