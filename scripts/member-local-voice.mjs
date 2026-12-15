@@ -38,7 +38,6 @@ export function makeLocalMemberVoice({
  key=process.env.MEMBER_ELEVENLABS_LOCAL_KEY,
  origin=process.env.MEMBER_ELEVENLABS_LOCAL_ORIGIN,
  previewTier=process.env.MEMBER_ELEVENLABS_PREVIEW_TIER,
- testAccountUid=process.env.MEMBER_ELEVENLABS_TEST_UID,
  pairCode=String(randomInt(10000000,100000000)),
  verifyAccount, memberTier=readMemberTier, fetchProvider=fetch,
  announce=()=>{}, now=Date.now, musicAssets
@@ -68,19 +67,13 @@ export function makeLocalMemberVoice({
    account=await verifyAccount(token,{skipAge:true});
    if(!account?.uid||account.mode!=="site")return problem("A real, active site account is required.",403);
    if(ownerUid&&account.uid!==ownerUid)return problem("This connector is paired to a different site account.",403);
-   if(account.owner===true&&(previewTier==="bubbles"||MEMBER_TIERS.has(previewTier)))tier=previewTier;
-   else{
-    tier=await memberTier(token,account.uid);
-    // A free real test account can rehearse only Flowey, only on this local process.
-    if(!MEMBER_TIERS.has(tier)&&testAccountUid===account.uid)tier="flowey";
-   }
+   tier=account.owner===true&&(previewTier==="bubbles"||MEMBER_TIERS.has(previewTier))?previewTier:await memberTier(token,account.uid);
   }catch(e){return problem("Couldn’t verify the site account or membership.",[401,403,503].includes(e?.status)?e.status:503);}
-  const eligible=MEMBER_TIERS.has(tier),canUsePrincessMusic=tier==="aqualily"||tier==="marina";
+  const canUseAdvancedTools=MEMBER_TIERS.has(tier),canUsePrincessMusic=tier==="aqualily"||tier==="marina";
   const path=new URL(req.url).pathname,method=req.method;
   if(path==="/member-local-voice/status"&&method==="GET")return json({
-   tier:eligible?tier:"bubbles",eligible,connected:connected&&account.uid===ownerUid,maxCharacters:MAX,canUsePrincessMusic,princessMusicAvailable:canUsePrincessMusic&&!!musicAssets
+   tier:canUseAdvancedTools?tier:"bubbles",canUseAdvancedTools,connected:connected&&account.uid===ownerUid,maxCharacters:MAX,canUsePrincessMusic,princessMusicAvailable:canUsePrincessMusic&&!!musicAssets
   });
-  if(!eligible)return problem("Member Voice Studio requires an active Flowey, Aqualily, or Marina subscription.",403);
   if(path==="/member-local-voice/pair"&&method==="POST"){
    if(ownerUid)return problem("Already paired. Use the connected studio or restart the connector.",409);
    if(now()>=pairExpires||badCodes>=5)return problem("Pairing is locked. Restart the local connector for a new code.",429);

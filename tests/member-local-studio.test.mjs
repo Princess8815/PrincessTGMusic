@@ -45,12 +45,11 @@ test("homepage service enforces tiers, exact loopback origin, signed account, an
  assert.deepEqual(announces,[serverCode]);
  for(const uid of ["bubbles","flowey","aqualily","marina"]){
   const d=await (await call("status",uid)).json();
-  assert.equal(d.eligible,uid!=="bubbles");
+  assert.equal(d.canUseAdvancedTools,uid!=="bubbles");
   assert.equal(d.canUsePrincessMusic,["aqualily","marina"].includes(uid));
   assert(!Object.hasOwn(d,"limit"));
   assert(!Object.keys(d).some(x=>/credit|key|balance/i.test(x)));
  }
- assert.equal((await call("pair","bubbles",{code:serverCode})).status,403);
  assert.equal((await call("pair","emulator",{code:serverCode})).status,403);
  assert.equal((await call("pair","flowey",{code:serverCode},"https://princesstg-creations.com")).status,403);
  assert.equal(calls.length,0);
@@ -83,15 +82,20 @@ test("owner override is restricted to the real owner, not arbitrary test account
  assert.equal((await (await call("status","flowey")).json()).tier,"flowey");
  assert.equal((await (await call("status","owner")).json()).tier,"marina");
 });
-test("one real free account can rehearse Flowey without granting higher-tier music or demo access",async t=>{
- const {call,calls}=await withServer(t,{testAccountUid:"bubbles"});
+test("a real free account can pair and generate an MP3 without unlocking paid tools",async t=>{
+ const {call,calls}=await withServer(t);
  const d=await (await call("status","bubbles")).json();
- assert.equal(d.tier,"flowey");assert.equal(d.eligible,true);assert.equal(d.canUsePrincessMusic,false);
+ assert.equal(d.tier,"bubbles");assert.equal(d.canUseAdvancedTools,false);assert.equal(d.canUsePrincessMusic,false);
  assert.equal((await call("pair","emulator",{code:serverCode})).status,403);
  assert.equal((await call("pair","bubbles",{code:serverCode})).status,200);
  assert.equal((await call("voices","other")).status,403);
  assert.equal((await call("voices","bubbles")).status,200);
- assert.equal(calls.length,1);
+ const recording=await call("generate","bubbles",{voiceId:"personal",requestId:crypto.randomUUID(),script:"Hello from a free account."});
+ assert.equal(recording.status,200);
+ assert.equal(recording.headers.get("X-Voice-Billing"),"member-elevenlabs-workspace");
+ assert.deepEqual(Buffer.from(await recording.arrayBuffer()),audio);
+ assert.equal(calls.length,2);
+ assert(calls.every(x=>x.init.headers["xi-api-key"]===key));
 });
 test("expired paid tiers fall back to Bubbles using only the member's own Firestore record",async ()=>{
  const got=await readMemberTier("member.token.claims","my id",async (url,init)=>{
