@@ -1,3 +1,4 @@
+import {chatRequestError} from "../script/community-local-auth.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {once} from "node:events";
@@ -67,4 +68,14 @@ test("two site identities get accurate authors and the same-room stream updates 
  assert.deepEqual(await feed("/rpg-chat",b),[]);
  const demo=(await (await call("/session",{role:"flowey"})).json()).token;
  assert.deepEqual(await feed("/chat",demo),[]);
+});
+
+test("the demo-only server response tells an already signed-in member to restart, not sign out",()=>{
+ const stale="Sign in to use Global Chat.";
+ assert.match(chatRequestError(401,stale,true),/older chat server.*community-local-server\.mjs.*Stay signed in/);
+ assert.equal(chatRequestError(401,stale,false),stale);
+ const verified="An active, email-verified site account is required.";
+ assert.equal(chatRequestError(403,verified,true),verified);
+ const expired="Sign in again to use chat.";
+ assert.equal(chatRequestError(401,expired,true),expired);
 });

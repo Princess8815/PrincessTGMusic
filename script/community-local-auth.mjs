@@ -24,3 +24,11 @@ export const localCommunityUser=isLocalCommunity?Object.freeze({
 }):null;
 export const localCommunityAuth=Object.freeze({currentUser:localCommunityUser});
 export function onLocalCommunityAuth(_auth,observe){queueMicrotask(()=>observe(localCommunityUser));return ()=>{};}
+
+// Older local servers answer every real site token with this demo-only error.
+export function chatRequestError(status,message,local=isLocalCommunity){
+ if(local&&status===401&&message==="Sign in to use Global Chat."){
+  return "An older chat server is running. Stop it in VS Code (Ctrl+C), run node scripts/community-local-server.mjs from the updated branch, then reopen chat. Stay signed in.";
+ }
+ return message||"Global Chat preview is not available.";
+}

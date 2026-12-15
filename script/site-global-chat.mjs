@@ -2,7 +2,7 @@ import {watchChatEvents} from "./chat-event-stream.mjs";
 import {CHAT_TAGS,chatMessageParts,memberCode,chatSeen,chatUnread} from "./chat-message-parts.mjs";
 import {mountChatAppearance} from "./chat-appearance.mjs";
 import {mountBubblePosition} from "./chat-bubble-position.mjs";
-import {isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
+import {chatRequestError,isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
 const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
 const useDemoChat=isLocalCommunity&&new URLSearchParams(location.search).get("chatDemo")==="1";
 const API=isLocalCommunity?localCommunityAPI:"https://princesstg-site-chat-preview.transgirl1991.workers.dev";
@@ -215,7 +215,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   catch(error){if(isLocalCommunity)throw Error("Start the local service in VS Code: node scripts/community-local-server.mjs");throw error;}
   const data=await response.json().catch(()=>null);
   if(expected!==user)throw Error("Sign in again.");
-  if(!response.ok)throw Error(data?.error||"Global Chat preview is not available.");
+  if(!response.ok)throw Error(chatRequestError(response.status,data?.error));
   return data;
  }
  function row(m){
