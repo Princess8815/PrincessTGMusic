@@ -1,3 +1,5 @@
+import {localApprovedMusic} from "./member-local-music.mjs";
+import {makeLocalMemberVoice} from "./member-local-voice.mjs";
 import {makeElevenLabsRehearsal} from "./elevenlabs-local-rehearsal.mjs";
 import http from "node:http";
 import {DatabaseSync} from "node:sqlite";
@@ -69,7 +71,7 @@ const safeName=value=>{
  return clean&&!clean.includes("@")?Array.from(clean).slice(0,40).join(""):null;
 };
 export function makeCommunityLocal({
- verifyAccount=verifySiteChatAccount,screenMessage,elevenLabsOptions,
+ verifyAccount=verifySiteChatAccount,screenMessage,elevenLabsOptions,memberVoiceOptions,
  moderationEnabled=process.env.CHAT_OPENAI_MODERATION==="yes",
  moderationKey=process.env.OPENAI_API_KEY
 }={}){
@@ -130,6 +132,7 @@ export function makeCommunityLocal({
   return true;
  }
  const elevenLabs=makeElevenLabsRehearsal({...elevenLabsOptions,verifyAccount});
+ const memberLocalVoice=makeLocalMemberVoice({musicAssets:localApprovedMusic(),announce:code=>console.log("Member Voice Studio pairing code: "+code),...memberVoiceOptions,verifyAccount});
  const friends=createFriendsWorker({identify:async req=>identity(req)});
  const voice=makeMemberWorker({identify:async req=>identity(req),fetchProvider:()=>{throw Error("Provider calls are disabled in the local preview.");}});
  const roster=Object.keys(roles).map(role=>"ptg-local-"+role).join(",");
@@ -173,6 +176,8 @@ export function makeCommunityLocal({
       broadcast(session.mode+":"+(room.endsWith(":rpg-chat")?"chat":"rpg-chat"));
      }
     }
+   }else if(url.pathname.startsWith("/member-local-voice/")){
+    result=await memberLocalVoice(new Request(ORIGIN+url.pathname,{method:req.method,headers:{...headers,Origin:origin},body:data}));
    }else if(url.pathname.startsWith("/elevenlabs-rehearsal/")){
     const rehearsalReq=new Request(ORIGIN+url.pathname,{method:req.method,headers:{...headers,Origin:origin},body:data});
     result=await elevenLabs(rehearsalReq);

@@ -12,6 +12,10 @@ if(isLocalCommunity){
    voice.textContent="ElevenLabs Test";
    voice.target="_top";
    callout.append(voice);
+   const member=document.createElement("a");
+   member.href=new URL("../pages/starlight-member-studio.html",import.meta.url);
+   member.className="ptg-install-link";member.textContent="Member Voice Studio";
+   member.target="_top";callout.append(member);
   }
  }
  void import("./site-global-chat.mjs");

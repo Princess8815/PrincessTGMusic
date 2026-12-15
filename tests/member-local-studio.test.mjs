@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {makeCommunityLocal} from "../scripts/community-local-server.mjs";
+import {readMemberTier} from "../scripts/member-local-voice.mjs";
+import {localApprovedMusic} from "../scripts/member-local-music.mjs";
+import {mkdtemp,mkdir,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createHash} from "node:crypto";
+
+const origin="http://127.0.0.1:5502",key="member_synthetic_key_never_real",serverCode="31549286";
+const ownerKey="owner_synthetic_key_should_never_be_used";
+const approved={id:"member-sample",title:"Approved Track",rightsCleared:true,ownerApproved:true,watermarkVerified:true,watermarkVersion:"princesstg-signal-v1",format:"mp3"};
+const audio=Buffer.from([73,68,51,4,0,0,5]);
+approved.sha256=createHash("sha256").update(audio).digest("hex");
+approved.objectKey="approved-watermarked/"+approved.id+"-"+approved.sha256+".mp3";
+const act={flowey:"flowey",aqualily:"aqualily",marina:"marina",bubbles:"bubbles",owner:"flowey",other:"aqualily"};
+const verifyAccount=async token=>{
+ const id=token.split(".")[0];
+ if(id==="emulator")return {uid:"flowey",mode:"emulator"};
+ if(!Object.hasOwn(act,id))throw Object.assign(Error("invalid"),{status:401});
+ return {uid:id,owner:id==="owner",mode:"site"};
+};
+async function withServer(t,options={}){
+ const calls=[],announces=[];
+ const server=makeCommunityLocal({verifyAccount,elevenLabsOptions:{enabled:true,key:ownerKey,origin},memberVoiceOptions:{
+  enabled:true,key,origin,pairCode:serverCode,announce:c=>announces.push(c),memberTier:async(_,id)=>act[id],
+  fetchProvider:async (url,init)=>{
+   calls.push({url,init});
+   if(url.includes("/v2/voices"))return Response.json({voices:[{voice_id:"personal",name:"Member voice",private:key,preview_url:"https://not-shared.invalid/"},{voice_id:"leak",name:key}],credits:42});
+   return new Response(audio,{headers:{"Content-Type":"audio/mpeg"}});
+  },...options
+ }});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const base="http://127.0.0.1:"+server.address().port;
+ const call=(path,uid="flowey",body,site=origin)=>fetch(base+"/member-local-voice/"+path,{
+  method:body?"POST":"GET",headers:{Origin:site,Authorization:"Bearer "+uid+".mock.token",...(body?{"Content-Type":"application/json"}:{})},
+  ...(body?{body:JSON.stringify(body)}:{})
+ });
+ return {call,calls,announces};
+}
+test("homepage service enforces tiers, exact loopback origin, signed account, and no balance fields",async t=>{
+ const {call,calls,announces}=await withServer(t);
+ assert.deepEqual(announces,[serverCode]);
+ for(const [uid,limit] of [["bubbles",0],["flowey",1],["aqualily",5],["marina",10]]){
+  const d=await (await call("status",uid)).json();
+  assert.equal(d.limit,limit);assert.equal(d.canUsePrincessMusic,limit>1);
+  assert(!Object.keys(d).some(x=>/credit|key|balance/i.test(x)));
+ }
+ assert.equal((await call("pair","bubbles",{code:serverCode})).status,403);
+ assert.equal((await call("pair","emulator",{code:serverCode})).status,403);
+ assert.equal((await call("pair","flowey",{code:serverCode},"https://princesstg-creations.com")).status,403);
+ assert.equal(calls.length,0);
+});
+test("pairing, generation and disconnect expose only the member's voices and use only their key",async t=>{
+ const {call,calls}=await withServer(t);
+ assert.equal((await call("voices")).status,403);
+ assert.equal((await call("pair","flowey",{code:serverCode,key})).status,403);
+ assert.equal((await call("pair","flowey",{code:serverCode})).status,200);
+ const response=await call("voices"), result=await response.text();
+ assert.deepEqual(JSON.parse(result),{voices:[{id:"personal",name:"Member voice"}]});
+ assert(!result.includes(key)&&!result.includes(ownerKey));
+ assert.equal((await call("voices","other")).status,403);
+ assert.equal((await call("voices","owner")).status,403);
+ const valid={voiceId:"personal",requestId:crypto.randomUUID(),script:"Hello from Starlight."};
+ assert.equal((await call("generate","flowey",{...valid,voiceId:"owner-only"})).status,400);
+ assert.equal((await call("generate","flowey",{...valid,script:key})).status,400);
+ const r=await call("generate","flowey",valid);
+ assert.equal(r.headers.get("X-Voice-Billing"),"member-elevenlabs-workspace");
+ assert.equal(r.headers.get("Cache-Control"),"no-store");
+ assert.deepEqual(Buffer.from(await r.arrayBuffer()),audio);
+ assert.equal((await call("generate","flowey",valid)).status,409);
+ assert.equal(calls.length,2);
+ assert(calls.every(x=>x.init.headers["xi-api-key"]===key&&x.init.redirect==="error"));
+ assert.equal((await call("disconnect","flowey",{})).status,200);
+ assert.equal((await call("generate","flowey",{...valid,requestId:crypto.randomUUID()})).status,404);
+});
+test("owner override is restricted to the real owner, not arbitrary test accounts",async t=>{
+ const {call}=await withServer(t,{previewTier:"marina"});
+ assert.equal((await (await call("status","flowey")).json()).limit,1);
+ assert.equal((await (await call("status","owner")).json()).limit,10);
+});
+test("expired paid tiers fall back to Bubbles using only the member's own Firestore record",async ()=>{
+ const got=await readMemberTier("member.token.claims","my id",async (url,init)=>{
+  assert.match(url,/\/memberships\/my%20id\?/);
+  assert.equal(init.headers.Authorization,"Bearer member.token.claims");
+  return Response.json({fields:{tier:{stringValue:"marina"},expiresAt:{timestampValue:"2000-01-01T00:00:00Z"}}});
+ });
+ assert.equal(got,"bubbles");
+});
+test("disabled service and rate-limited pairing never call the provider",async t=>{
+ const off=await withServer(t,{enabled:false}), enabled=await withServer(t);
+ assert.equal((await off.call("status")).status,404);
+ for(let i=0;i<5;i++)assert.equal((await enabled.call("pair","flowey",{code:"11111111"})).status,403);
+ assert.equal((await enabled.call("pair","flowey",{code:serverCode})).status,429);
+ assert.equal(off.calls.length+enabled.calls.length,0);
+});
+test("local music only serves hash-verified approved copies to Aqualily+",async t=>{
+ const folder=await mkdtemp(join(tmpdir(),"ptg-approved-"));
+ t.after(()=>rm(folder,{recursive:true,force:true}));
+ await mkdir(join(folder,"approved-watermarked"));
+ await writeFile(join(folder,"approved-music.json"),JSON.stringify({schema:1,tracks:[approved]}));
+ await writeFile(join(folder,approved.objectKey),audio);
+ const assets=localApprovedMusic(folder);
+ const a=await withServer(t,{musicAssets:assets}),f=await withServer(t,{musicAssets:assets});
+ await a.call("pair","aqualily",{code:serverCode});await f.call("pair","flowey",{code:serverCode});
+ assert.equal((await f.call("music","flowey")).status,403);
+ assert.deepEqual((await (await a.call("music","aqualily")).json()).tracks.map(x=>x.title),[approved.title]);
+ assert.deepEqual(Buffer.from(await (await a.call("music/"+approved.id,"aqualily")).arrayBuffer()),audio);
+ await writeFile(join(folder,approved.objectKey),"unverified audio");
+ assert.equal((await a.call("music/"+approved.id,"aqualily")).status,503);
+});
