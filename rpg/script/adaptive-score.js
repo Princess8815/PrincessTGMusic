@@ -1,9 +1,9 @@
-import {SAMPLE_RATE,LOOP_SECONDS,SCORE_MODES} from "./willowfin-score.js?v=willowfin-title-1";
+import {SAMPLE_RATE,LOOP_SECONDS,SCORE_MODES,isCombatScoreMode} from "./willowfin-score.js?v=loom-cosmic-1";
 
 // Keep the same song time across scene changes, and share the existing
 // music volume bus. A worker renders only the requested arrangement.
 export class AdaptiveScore {
- constructor(context,bus,{createWorker=()=>new Worker(new URL("./score-worker.js?v=willowfin-title-1",import.meta.url),{type:"module"})}={}){
+ constructor(context,bus,{createWorker=()=>new Worker(new URL("./score-worker.js?v=loom-cosmic-1",import.meta.url),{type:"module"})}={}){
   this.context=context;this.bus=bus;this.createWorker=createWorker;
   this.cache=new Map();this.failed=new Set();this.desired=null;
   this.pending=null;this.current=null;this.transport=null;
@@ -15,7 +15,7 @@ export class AdaptiveScore {
   if(this.current?.mode===mode||this.failed.has(mode))return;
   const buffer=this.cache.get(mode);
   if(!buffer){if(!this.pending)this.load(mode);return;}
-  const delay=this.current ? (mode==="combat" || mode==="boss" ? .10 : .46) : 0;
+  const delay=this.current ? (isCombatScoreMode(mode) ? .10 : .46) : 0;
   if(now-this.requestedAt<delay)return;
   this.cache.delete(mode);this.cache.set(mode,buffer);
   this.start(mode,buffer,now);
@@ -52,7 +52,7 @@ export class AdaptiveScore {
  async fallback(mode,deliver){
   try{
    // Some browser policies disallow module workers. Render after yielding.
-   const {renderScore}=await import("./score-render.js?v=willowfin-title-1");
+   const {renderScore}=await import("./score-render.js?v=loom-cosmic-1");
    await new Promise(r=>setTimeout(r,0));
    deliver({mode,...renderScore(mode)});
   }catch(error){deliver({mode,error});}
