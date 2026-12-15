@@ -47,7 +47,7 @@ export function questLocations(game,scene){
  const put=(q,o,label)=>{if(!o||o.collected||!Number.isFinite(o.x)||!Number.isFinite(o.y))return;const x=o.x+.5,y=o.y+.5;const old=out.find(m=>Math.abs(m.x-x)<.01&&Math.abs(m.y-y)<.01);if(old){if(q.status==="started"&&old.status!=="started")Object.assign(old,{...q,x,y,label});return;}out.push({...q,x,y,label});};
  const object=id=>(scene.objects??[]).find(o=>o.id===id&&!o.collected),portal=id=>(scene.portals??[]).find(p=>p.target===id),boss=id=>{const live=(scene.enemies??[]).find(e=>e.id===id||e.spawnId===id);if(live&&live.hp<=0)return null;if(live&&Number.isFinite(live.x)&&Number.isFinite(live.y)&&scene.tileSize)return {x:live.x/scene.tileSize-.5,y:live.y/scene.tileSize-.5};return (scene.enemySpawns??[]).find(e=>e.id===id);};
  for(const q of entries){
-  if(q.status==="completed"||completed.has(q.id))continue;
+  if(q.status==="completed"||completed.has(q.id)||q.id===ESSENCE_QUEST&&q.target==="arcane-altar-air")continue;
   if(q.id==="fishermens_lost_rod"){
    const stage=game.fisherQuest?.stage??0,hasRod=Boolean(game.inventory?.count("broken_fishing_rod")||game.inventory?.count("repaired_fishing_rod")||game.dungeonRewards?.broken_fishing_rod||game.fisherQuest?.highestClear);
    if(outside)put(q,object("old-fin"),"Old Fin");
@@ -63,7 +63,7 @@ export function questLocations(game,scene){
   }else if(q.id===BOARDWALK_CHAPTER){
    if(outside)put(q,portal("starlight-boardwalk"),"Starlight Boardwalk");
    else if(scene.themePark)put(q,object(q.parkTarget),"The Last Lantern");
-  }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target)??object(q.startNpc);put(q,target,target?.name??(q.target==="arcane-altar-air"?"Air Altar near Starlight Boardwalk":target?.label)??q.start);}else if(scene.id===q.interiorScene)put(q,object(q.interiorTarget),"Librarian Elowen");}else put(q,object(q.startNpc),q.start);
+  }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target)??object(q.startNpc);put(q,target,target?.name??target?.label??q.start);}else if(scene.id===q.interiorScene)put(q,object(q.interiorTarget),"Librarian Elowen");}else put(q,object(q.startNpc),q.start);
  }
  return out;
 }

@@ -237,3 +237,12 @@ test("saved, banked essence lets Vey resume the handoff after freeing one slot",
  assert.equal(reloaded.inventory.count(air.locator),1);
  assert.equal(reloaded.bank.stacks[ESSENCE_ITEM],3);
 });
+
+test("the quest map does not pinpoint the altar during the locator search",()=>{
+ const g=fixture(),air=ARCANE_RUNES.air;
+ g.featureState.essenceQuest={version:3,stage:S.LOCATOR};
+ g.inventory.add(ESSENCE_ITEM,1);g.inventory.add(air.locator,1);
+ g.world.portals.push({x:19,y:24,target:"arcane-altar-air"});
+ assert.equal(essenceJournal(g).target,"arcane-altar-air");
+ assert.ok(!questLocations(g,g.world).some(marker=>marker.id==="the_missing_rune"));
+});
