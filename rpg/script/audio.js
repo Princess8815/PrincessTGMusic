@@ -33,6 +33,7 @@ export class RpgAudio {
     this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();this.animalBuffers=new Map();this.animalLoads=new Map();
     this.musicVolume = .55;
     this.effectsVolume = .70;
+    this.narrationActive = false;
     this.titleScore = null;
     this.step = 0;
     this.nextStepTime = 0;
@@ -46,9 +47,21 @@ export class RpgAudio {
     this.ambienceVolume = Math.max(0,Math.min(1,ambience));
     this.musicVolume = Math.max(0, Math.min(1, music));
     this.effectsVolume = Math.max(0, Math.min(1, effects));
+    this.applyVolumes();
+  }
+
+  setNarrationActive(active) {
+    const next = Boolean(active);
+    if (this.narrationActive === next) return;
+    this.narrationActive = next;
+    this.applyVolumes();
+  }
+
+  applyVolumes() {
     if (this.context) {
       const now = this.context.currentTime;
-      for (const [bus, value] of [[this.musicBus,this.musicVolume],[this.effectsBus,this.effectsVolume],[this.ambienceBus,this.ambienceVolume]]) {
+      const narration = this.narrationActive;
+      for (const [bus, value] of [[this.musicBus,this.musicVolume*(narration ? .17 : 1)],[this.effectsBus,this.effectsVolume*(narration ? .60 : 1)],[this.ambienceBus,this.ambienceVolume*(narration ? .25 : 1)]]) {
         bus.gain.cancelScheduledValues(now);
         bus.gain.setTargetAtTime(value, now, .015);
       }
@@ -65,9 +78,9 @@ export class RpgAudio {
         this.musicBus = this.context.createGain();
         this.effectsBus = this.context.createGain();
         this.ambienceBus = this.context.createGain();
-        this.ambienceBus.gain.value = this.ambienceVolume;
-        this.musicBus.gain.value = this.musicVolume;
-        this.effectsBus.gain.value = this.effectsVolume;
+        this.ambienceBus.gain.value = this.ambienceVolume*(this.narrationActive ? .25 : 1);
+        this.musicBus.gain.value = this.musicVolume*(this.narrationActive ? .17 : 1);
+        this.effectsBus.gain.value = this.effectsVolume*(this.narrationActive ? .60 : 1);
         const master = this.context.createGain();
         master.gain.value = .65;
         this.musicBus.connect(master);

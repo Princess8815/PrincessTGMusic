@@ -50,12 +50,15 @@ export function lessonAfter(stage,event,{fin=0}={}){
 const CINEMA={
  intro:{file:"willowfin-arrival.mp4",captions:[
   [0,"The river where you grew up had flooded again. You’d packed for a week, not a new life."],
-  [5,"At the crossing, a ferryman pointed past the willows: “Willowfin. Follow the old road.”"],
+  [5,"At the crossing, a ferryman pointed past the willows. “Willowfin. Follow the old road.”"],
   [11,"You carried your bag up to the empty farmhouse. Someone had already swept the doorstep."],
   [17,"The river had taken your old doorstep. For the first time in days, you could picture another."]
  ]},
  controls:{file:"willowfin-movement.mp4",captions:[
-  [0,"Move"],[4,"Look around"],[8,"Switch camera"],[12,"Jump"]
+  [0,"Move","Start by taking a few steps around the farm."],
+  [4,"Look around","Look around. See what’s beside you and behind you."],
+  [8,"Switch camera","Switch the camera to see the farm from a different angle."],
+  [12,"Jump","Now try a jump. Then head outside to meet Marina."]
  ]}
 };
 const BANTER=[
@@ -83,7 +86,12 @@ export class WillowfinTutorial{
   this.game=g;this.dialog=document.createElement("dialog");this.dialog.className="game-dialog willow-tutorial";this.dialog.id="willow-tutorial";
   this.dialog.setAttribute("aria-labelledby","willow-tutorial-title");g.screen.append(this.dialog);
   this.dialog.addEventListener("cancel",e=>{e.preventDefault();this.advance?.();});
-  this.dialog.addEventListener("close",()=>{this.dialog.querySelector("video")?.pause();g.clearKeys();if(g.active&&!document.querySelector("dialog[open]"))g.canvas.focus({preventScroll:true});});
+  this.dialog.addEventListener("close",()=>{
+   if(this.dialog.open)return;
+   this.dialog.querySelector("video")?.pause();g.audio?.setNarrationActive?.(false);g.clearKeys();
+   if(g.active&&!document.querySelector("dialog[open]"))g.canvas.focus({preventScroll:true});
+  });
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.dialog.open)this.dialog.querySelector("video")?.pause();});
   this.pending=null;this.demo=null;this.banterShown=false;this.greeted=false;this.lastMelee=undefined;this.npcs=[];
   this.hint=document.createElement("aside");this.hint.className="willow-lesson";this.hint.hidden=true;this.hint.setAttribute("aria-live","polite");g.screen.append(this.hint);
  }
@@ -162,12 +170,25 @@ export class WillowfinTutorial{
  video(which){
   const g=this.game,clip=CINEMA[which],d=this.dialog;this.demo=which;g.clearKeys();g.desktopMouse.release();
   const title=document.createElement("h2");title.id="willow-tutorial-title";title.textContent=which==="intro"?"A new doorstep":"A walk around the farm";
-  const img=document.createElement("video");img.playsInline=true;img.preload="auto";img.src=new URL("../assets/tutorial/"+clip.file,import.meta.url).href;img.muted=true;
+  const img=document.createElement("video");img.playsInline=true;img.preload="auto";
+  img.src=new URL("../assets/tutorial/"+clip.file+"?v=princess-narration-1",import.meta.url).href;
+  img.muted=this.narrationMuted===true;img.volume=.85;
   const subtitle=document.createElement("p");subtitle.className="willow-subtitle";subtitle.setAttribute("aria-live","polite");
   const skip=document.createElement("button");skip.type="button";skip.textContent=which==="intro"?"Skip intro":"Skip controls";
-  const toggle=document.createElement("button");toggle.type="button";toggle.textContent="Pause";
-  img.onpause=()=>toggle.textContent="Play";img.onplay=()=>toggle.textContent="Pause";
-  toggle.onclick=()=>{if(!img.paused)img.pause();else void img.play().catch(()=>{});};
+  const toggle=document.createElement("button"),mute=document.createElement("button"),actions=document.createElement("div");
+  toggle.type=mute.type="button";mute.textContent="Mute narration";actions.className="willow-film-actions";
+  const playback=()=>{
+   if(!img.isConnected||!d.open)return;
+   const playing=!img.paused&&!img.ended;
+   toggle.textContent=playing?"Pause":img.muted?"Play silently":"Play with narration";
+   mute.setAttribute("aria-pressed",String(img.muted));
+   g.audio?.setNarrationActive?.(playing&&!img.muted);
+  };
+  img.onpause=img.onplay=img.onvolumechange=playback;
+  const play=()=>void img.play().catch(playback);
+  toggle.onclick=()=>{if(!img.paused)img.pause();else play();};
+  mute.onclick=()=>{this.narrationMuted=img.muted=!img.muted;playback();};
+  actions.append(toggle,mute,skip);
   let currentCaption=-1;
   const paint=i=>{
    if(i===currentCaption)return;currentCaption=i;
@@ -176,11 +197,12 @@ export class WillowfinTutorial{
    const [xbox,other]=this.controlLine(i);
    const button=document.createElement("kbd");button.className="willow-xbox";button.textContent=xbox;
    const action=document.createElement("strong");action.textContent=label;
-   subtitle.replaceChildren(action," · Xbox ",button," · "+other);
+   const narration=document.createElement("span");narration.className="willow-narration-copy";narration.textContent=clip.captions[i][2];
+   subtitle.replaceChildren(action," · Xbox ",button," · "+other,narration);
   };
   const update=()=>paint(Math.max(0,clip.captions.findLastIndex(c=>c[0]<=img.currentTime)));
   const finish=()=>{
-   if(this.demo!==which)return;img.pause();
+   if(this.demo!==which)return;img.pause();g.audio?.setNarrationActive?.(false);
    const replay=this.replayState;
    this.demo=null;this.advance=null;
    if(which==="intro"){
@@ -192,10 +214,10 @@ export class WillowfinTutorial{
    if(replay){this.replayState=null;g.notify("Opening replay finished. Your tutorial progress is unchanged.");return;}
    this.setStage("marina");this.pending="greeting";
   };
-  img.onended=finish;img.ontimeupdate=update;img.onerror=()=>{img.hidden=true;toggle.hidden=true;let i=0;const step=()=>{if(++i>=clip.captions.length){finish();return;}paint(i);};const next=document.createElement("button");next.type="button";next.textContent="Continue";next.onclick=step;skip.before(next);};
-  this.advance=finish;skip.onclick=finish;d.replaceChildren(title,img,subtitle,toggle,skip);update();if(!d.open)d.showModal();skip.focus();
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches)toggle.textContent="Play";
-  else void img.play().catch(()=>{if(img.isConnected&&!img.error)toggle.textContent="Play";});
+  img.onended=finish;img.ontimeupdate=update;img.onerror=()=>{img.hidden=true;toggle.hidden=mute.hidden=true;g.audio?.setNarrationActive?.(false);let i=0;const step=()=>{if(++i>=clip.captions.length){finish();return;}paint(i);};const next=document.createElement("button");next.type="button";next.textContent="Continue";next.onclick=step;skip.before(next);};
+  this.advance=finish;skip.onclick=finish;d.replaceChildren(title,img,subtitle,actions);update();if(!d.open)d.showModal();
+  playback();toggle.focus();
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches)play();
  }
  controlLine(i){
   const g=this.game,k=g.controls.keys,keyboard=[["up","left","down","right"].map(a=>keyLabel(k[a])).join(" / "),"Mouse (Enter to capture)","V",keyLabel(k.jump)][i];

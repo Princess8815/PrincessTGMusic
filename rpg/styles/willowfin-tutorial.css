@@ -21,3 +21,7 @@
  .rpg-tabbed-menu .rpg-menu-tabs .rpg-menu-bumper{display:none}
 }
 .willow-xbox{display:inline-block;padding:.1em .5em;min-width:1.45em;text-align:center;border:1px solid #8bcd91;border-radius:999px;background:#204e36;color:#e4ffe2;font:700 .91em system-ui}
+
+.willow-film-actions{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
+.willow-narration-copy{display:block;font-size:.93em;margin-top:.3rem;color:#e3efd9}
+.willow-tutorial button[aria-pressed=true]{border-color:#ffdf9e;background:#3a4232}

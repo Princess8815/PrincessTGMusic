@@ -99,3 +99,18 @@ test("startup delegates to the opening, and the verified test replay keeps creat
  assert.match(admin,/const safe=\(\)=>this.canUse\(s\)&&g.saves===s[\s\S]*await verifyStaff\(\)[\s\S]*g.tutorial.replayOpening\(\)/);
  assert.match(character,/if\(this.reviewOnly\)\{if\(g.tutorial\?\.finishReplayReview\(\)\)/);
 });
+
+test("both Willowfin films contain baked narration without a runtime provider dependency",()=>{
+ const js=readFileSync(new URL("../rpg/script/willowfin-tutorial.js",import.meta.url),"utf8");
+ const audio=readFileSync(new URL("../rpg/script/audio.js",import.meta.url),"utf8");
+ for(const name of ["arrival","movement"]){
+  const media=readFileSync(new URL("../rpg/assets/tutorial/willowfin-"+name+".mp4",import.meta.url));
+  assert.ok(media.includes(Buffer.from("soun")),"missing audio stream: "+name);
+ }
+ assert.match(js,/Play with narration/);
+ assert.match(js,/Mute narration/);
+ assert.match(js,/setNarrationActive\?\.\(playing&&!img.muted\)/);
+ assert.match(js,/img.pause\(\);g.audio\?\.setNarrationActive\?\.\(false\)/);
+ assert.match(audio,/this.musicVolume\*\(narration \? \.17 : 1\)/);
+ assert.doesNotMatch(js,/elevenlabs|xi-api-key/i);
+});

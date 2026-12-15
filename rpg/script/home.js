@@ -1,6 +1,6 @@
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js?v=willowfin-title-1";
-import { VillageGame } from "./game.js?v=admin-opening-replay-2";
+import { RpgAudio } from "./audio.js?v=princess-narration-1";
+import { VillageGame } from "./game.js?v=princess-narration-1";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
