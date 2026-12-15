@@ -1,4 +1,4 @@
-import {LAW_GARDEN_TILE,PARK_AIR_TILE,PARK_ORIGIN} from "./theme-park-world.js";
+import {LAW_GARDEN_TILE,PARK_ORIGIN} from "./theme-park-world.js";
 import {drawAltarStone} from "./altar-stone-art.js";
 import {AIR_WIDTH,AIR_HEIGHT,AIR_SPAWN,AIR_EXIT,AIR_CENTER,airSanctuaryTiles} from "./air-sanctuary.js";
 import {roomScene} from "./dev-rooms.js";
@@ -29,8 +29,9 @@ const altarName = type => capital(type) + " Altar";
 const portalFor = (world, type) => world.portals?.find(p => p.arcaneAltar === type && !p.arcaneExit);
 
 const PARK_ID="starlight-boardwalk";
-export const BOARDWALK_AIR_ALTAR=PARK_AIR_TILE;
-export const BOARDWALK_AIR_RETURN=Object.freeze({x:BOARDWALK_AIR_ALTAR.x,y:BOARDWALK_AIR_ALTAR.y+1});
+// The starter Air Altar stays in its original overworld clearing.
+export const BOARDWALK_AIR_ALTAR=Object.freeze({x:16,y:-36});
+export const BOARDWALK_AIR_RETURN=Object.freeze({x:16,y:-37});
 const LEGACY_STARTER_AIR=[{x:34,y:22},{x:16,y:-36}];
 const atTile=(x,y,point)=>x===point.x&&y===point.y;
 const outdoorAltarArrival=portal=>portal.arcaneAltar==="air"&&atTile(portal.x,portal.y,BOARDWALK_AIR_ALTAR)?{...BOARDWALK_AIR_RETURN}:{x:portal.x,y:portal.y};
