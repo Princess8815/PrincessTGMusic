@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {TABLET,FOCUS,RUNE_STAGE,arcaneCraftingUnlocked,SORCERER,essenceQuestAction,essenceQuestStage,essenceJournal,awakenEssenceRock} from "../rpg/script/essence-quest.js";
+import {TABLET,FOCUS,RUNE_STAGE,arcaneCraftingUnlocked,SORCERER,essenceQuestAction,essenceQuestStage,essenceJournal,awakenEssenceRock,visitEssenceMine} from "../rpg/script/essence-quest.js";
 import {installTrialLayout,TRIAL_HUB} from "../rpg/script/essence-trial-world.js";
+import {ESSENCE_ENTRY_INTERVAL_MS} from "../rpg/script/essence-entry-bank.js";
 import {LOOM_SOURCE} from "../rpg/script/essence-mine-layout.js";
-import {ESSENCE_ITEM,interactEssenceMine,leaveEssenceMine} from "../rpg/script/essence-mine.js";
+import {ESSENCE_ITEM,interactEssenceMine,leaveEssenceMine,essenceTimeLabel} from "../rpg/script/essence-mine.js";
 import {craftAltarRunes} from "../rpg/script/arcane-crafting.js";
 import {registerArcaneItems,ARCANE_RUNES} from "../rpg/script/arcane-catalog.js";
 import {LIBRARIAN,LIBRARY} from "../rpg/script/missing-rune-world.js";
@@ -98,11 +99,13 @@ test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",
  assert.equal(craftAltarRunes(g,"air",1,()=>false).ok,false);assert.equal(essenceQuestStage(g),S.LOCATOR);
  assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);assert.equal(essenceQuestStage(g),S.RUNE);
  const done=npc();assert.ok(done.complete);done.onContinue();assert.equal(g.inventory.count(air.rune),0);assert.equal(arcaneCraftingUnlocked(g),true);
+ assert.equal(g.featureState.runeEssenceEntries.entries,20);
  assert.equal(essenceJournal(g).questPoints,2);
  assert.deepEqual(g.player.completedQuests,["the_missing_rune"]);
  const restored=fixture();restored.featureState=structuredClone(g.featureState);
  assert.equal(essenceJournal(restored).status,"completed");essenceQuestAction(restored,SORCERER).action();
  assert.equal(restored.scene.id,TRIAL_HUB);assert.equal(restored.dungeonLoot.length,0);
+ assert.equal(restored.featureState.runeEssenceEntries.entries,19);
 });
 test("discovery blocks Arcane Crafting until the quest tutorial or completion",()=>{
  const g=fixture();g.inventory.add(ESSENCE_ITEM,1);
@@ -187,4 +190,27 @@ test("investigating finds the quest piece even with a full backpack",()=>{
  assert.equal(essenceQuestAction(g,FOCUS).script,"examine");
  assert.equal(g.inventory.count(BROKEN_SPINDLE),0);
  assert.equal(essenceQuestAction(g,SORCERER).turns[0][1],veyOpening);
+});
+
+test("a temporarily blocked final return can arm on a later hub frame, then first ore starts at 1:00",()=>{
+ const g=fixture();g.featureState.essenceQuest={version:3,stage:S.READY};g.player.mapId=TRIAL_HUB;g.scene.trialOpenSeals=7;
+ const t=g.scene.tileSize;Object.assign(g.player,{x:LOOM_SOURCE.x*t,y:(LOOM_SOURCE.z+1.24)*t,facing:"up"});
+ g.saves.bankPending=true;assert.equal(awakenEssenceRock(g),false);assert.equal(essenceQuestStage(g),S.READY);
+ g.saves.bankPending=false;assert.equal(awakenEssenceRock(g),true);
+ assert.equal(awakenEssenceRock(g),false,"subsequent frames do not reset the clock");
+ assert.equal(essenceTimeLabel(g.essenceRun,1000000),"Ready");
+ assert.equal(interactEssenceMine(g,1000000),true);assert.equal(essenceTimeLabel(g.essenceRun,1000000),"1:00");
+ assert.equal(g.featureState.runeEssenceEntries,undefined,"the quest's first haul does not spend or create entries");
+});
+test("repeat entries persist, refill offline, and are not charged if Vey cannot send you",()=>{
+ const g=fixture(),now=10000000;g.featureState.essenceQuest={version:3,stage:S.DONE};
+ g.saves.blocked=true;assert.equal(visitEssenceMine(g,now),false);assert.equal(g.featureState.runeEssenceEntries,undefined);
+ g.saves.blocked=false;assert.equal(visitEssenceMine(g,now),true);assert.equal(visitEssenceMine(g,now),false);
+ assert.equal(g.featureState.runeEssenceEntries.entries,19);assert.equal(leaveEssenceMine(g),true);
+ const load=fixture();load.featureState=structuredClone(g.featureState);
+ assert.equal(visitEssenceMine(load,now+ESSENCE_ENTRY_INTERVAL_MS),true);
+ assert.equal(load.featureState.runeEssenceEntries.entries,19);
+ assert.equal(leaveEssenceMine(load),true);
+ load.featureState.runeEssenceEntries={entries:0,observedAt:now,refillAt:now+ESSENCE_ENTRY_INTERVAL_MS};
+ assert.equal(visitEssenceMine(load,now),false);assert.equal(load.scene.id,"outside");
 });
