@@ -1,3 +1,4 @@
+import {AIR_ALTAR_FOOTPATH} from "./theme-park-world.js";
 import {libraryCase} from "./willowfin-library-books.js";
 import {roomScene} from "./dev-rooms.js";
 
@@ -60,10 +61,12 @@ const trail=[[21.5,-3.5],[21.5,-8.5],[20.5,-10.5],[20.5,-17.5],[19.5,-18.5],[17.
 const roundTrail=points=>[points[0],...points.slice(1).flatMap(([x,z],i)=>{
  const [a,b]=points[i];return [[.76*a+.24*x,.76*b+.24*z],[.24*a+.76*x,.24*b+.76*z]];
 }),points.at(-1)];
-const roundedTrail=roundTrail(roundTrail(trail));
-const trailSegments=roundedTrail.slice(1).map(([x,z],i)=>{
+const trailSegments=[trail,AIR_ALTAR_FOOTPATH].flatMap(points=>{
+ const roundedTrail=roundTrail(roundTrail(points));
+ return roundedTrail.slice(1).map(([x,z],i)=>{
  const [a,b]=roundedTrail[i],dx=x-a,dz=z-b;
  return {a,b,dx,dz,inv:1/(dx*dx+dz*dz),left:Math.min(a,x)-.9,right:Math.max(a,x)+.9,top:Math.min(b,z)-.9,bottom:Math.max(b,z)+.9};
+ });
 });
 
 export function runeTrailWear(x0,z0,x1,z1){
