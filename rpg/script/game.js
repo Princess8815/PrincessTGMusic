@@ -1,3 +1,4 @@
+import {terminalServiceNear} from "./terminal-one-services.js";
 import {checkTrialHubLanding} from "./essence-trial-world.js";
 import {ejectFromSecretSkilling} from "./secret-skilling.js";
 import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
@@ -811,7 +812,7 @@ export class VillageGame {
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(this.railRide&&scene.railCar){this.prompt.hidden=false;this.prompt.textContent=this.railRide.arrived?"E · Leave train":this.railRide.seated?"E · Stand":"E · Sit near a seat";}
     else if(scene.railStation){this.prompt.hidden=false;this.prompt.textContent=this.player.y/scene.tileSize<2.2?"E · Leave station":"E · Train departures";}
-    else if(nearbyStation(this)){const station=nearbyStation(this),key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.hidden=false;this.prompt.textContent=key+(station.terminal?" · "+station.stationName+" departures":" · Enter train station");}
+    else if(nearbyStation(this)){const station=nearbyStation(this),key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.hidden=false;this.prompt.textContent=key+(station.terminal?" · "+(terminalServiceNear(this,station)?.name??station.stationName+" departures"):" · Enter train station");}
     else if(object?.type==="arcade-station"){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=key+" · Play "+object.label;}
     else if(object)this.prompt.textContent="E · "+(["exchange-counter","city-bank","service","range-deposit","arcade-station","arcade-prizes","bowling-cashier","bowling-rack","bowling-bar"].includes(object.type)?object.label:object.type==="rune-relic"?(object.relicForm==="tablet"?"Read ":"Inspect ")+(object.name??"rune relic"):object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?(this.player.paidMembership?"Browse collectibles":"Members only · Collectibles"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="Equip a hatchet";
