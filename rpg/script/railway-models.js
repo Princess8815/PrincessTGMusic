@@ -3,6 +3,19 @@ const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
 export function drawRail(add,a,ground,sign){
  const x=a.x+.5,z=a.y+.5,h=a.height,ports=railPorts(a);
  const beam=(col,x1,y1,z1,x2,y2,z2,width,depth)=>{const dx=x2-x1,dy=y2-y1,dz=z2-z1,len=Math.hypot(dx,dy,dz);add("box",col,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2,width,depth,len,Math.atan2(dx,dz),0,-Math.atan2(dy,Math.hypot(dx,dz)));};
+ if(a.alignment){
+  const normal=i=>{const p=a.alignment[Math.max(0,i-1)],q=a.alignment[Math.min(a.alignment.length-1,i+1)],dx=q.x-p.x,dz=q.z-p.z,k=Math.hypot(dx,dz)||1;return [-dz/k,dx/k];};
+  for(let i=1;i<a.alignment.length;i++){
+   const p=a.alignment[i-1],q=a.alignment[i];if(Math.hypot(q.x-p.x,q.z-p.z)<.001)continue;
+   const [nx,nz]=normal(i-1),[mx,mz]=normal(i);
+   for(const offset of [-.19,.19])beam(0xaebac5,p.x+nx*offset,p.y+.09,p.z+nz*offset,q.x+mx*offset,q.y+.09,q.z+mz*offset,.046,.055);
+   beam(0x706b64,p.x,p.y-.015,p.z,q.x,q.y-.015,q.z,.91,.11);
+   if(i===1||i===3)add("box",0x614633,q.x,q.y+.025,q.z,.63,.07,.115,Math.atan2(q.x-p.x,q.z-p.z));
+  }
+  const p=a.alignment[2],base=ground(p.x,p.z);
+  if(p.y-base>.25)add("box",0x68645e,p.x,(p.y+base)/2-.04,p.z,.68,p.y-base,.74,Math.atan2(a.alignment[3].x-a.alignment[1].x,a.alignment[3].z-a.alignment[1].z));
+  return;
+ }
  for(const d of ports){const [dx,dz]=dirs[d],end=railEdge(a,d);
   for(const side of [-1,1])beam(0xaebac5,x-dz*side*.19,h+.09,z+dx*side*.19,x+dx*.5-dz*side*.19,end+.09,z+dz*.5+dx*side*.19,.045,.055);
   for(const t of [.13,.38])add("box",0x614633,x+dx*t,h+(end-h)*t*2+.025,z+dz*t,.56,.065,.09,d*Math.PI/2);
