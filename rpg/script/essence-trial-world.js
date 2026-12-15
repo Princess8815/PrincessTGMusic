@@ -3,7 +3,7 @@ import {drawWingInterior} from "./essence-wing-art.js";
 export {buildTrialGuardian,animateTrialGuardian} from "./rune-guardian-rig.js";
 import {roomScene} from './dev-rooms.js';
 import {resetJump} from './player-motion.js';
-import {LOOM_LOW_CAPS,LOOM_LOW_ENDS} from "./loom-low-routes.js";
+import {LOOM_LOW_CAPS} from "./loom-low-routes.js";
 import {TRIAL_HUB} from "./essence-mine-layout.js";
 import {drawLoomRock,loomRockSupported,loomRockOutline} from "./loom-rock-art.js";
 export {TRIAL_HUB};
@@ -45,7 +45,9 @@ export function checkTrialHubLanding(g){
  if(!s?.essenceTrialHub||p.testFlight||p.devFlying||g.dying)return false;
  const x=p.x/s.tileSize,z=p.y/s.tileSize;
  if(!p.parkourFallDone){
-  if(!p.jumpActive&&hubSupported(x,z)&&hubSupported(x-.19,z)&&hubSupported(x+.19,z)&&hubSupported(x,z-.19)&&hubSupported(x,z+.19))p.trialSafe={x:p.x,y:p.y};
+  const y=hubSurfaceAt(x,z);
+  const upper=HUB_PLATFORMS.slice(0,-LOOM_LOW_CAPS.length).some(([l,t,r,b,h],i)=>h===y&&loomRockSupported(i,x-l,z-t,r-l+1,b-t+1));
+  if(!p.jumpActive&&upper&&hubSupported(x-.19,z)&&hubSupported(x+.19,z)&&hubSupported(x,z-.19)&&hubSupported(x,z+.19))p.trialSafe={x:p.x,y:p.y};
   return false;
  }
  p.stats.health=Math.max(0,p.stats.health-2);
@@ -68,7 +70,8 @@ export function installTrialLayout(world,arrival,propsForWing=()=>[],tileForWing
 }
 export function drawTrialWorld(add,w){
  if(w.essenceTrialHub){
-  for(const [i,[l,t,r,b,y]] of HUB_PLATFORMS.entries())drawLoomRock(add,i,l,t,r-l+1,b-t+1,y);
+  const lowerStart=HUB_PLATFORMS.length-LOOM_LOW_CAPS.length;
+  for(const [i,[l,t,r,b,y]] of HUB_PLATFORMS.entries())drawLoomRock(add,i,l,t,r-l+1,b-t+1,y,i>=lowerStart);
   // Distant silhouettes sit below the cloud line; they're not false landings.
   for(const [i,[x,z,w,d,y]] of [[-8,6,7,6,-8],[20,-11,10,6,-6],[39,4,8,11,-9],[44,24,7,8,-7],[27,37,9,7,-10],[-10,27,8,11,-8],[7,35,7,4,-7]].entries())drawLoomRock(add,i+2,x,z,w,d,y,true);
   // Distant island fields read as a separate layer through the atmospheric fog.
@@ -77,16 +80,6 @@ export function drawTrialWorld(add,w){
    const width=2.1+i%6,depth=2+i%5;
    const y=i%5===0?3+(i%7)*1.1:i%4===0?-1+(i%3)*1.5:-7-(i%8)*.72;
    drawLoomRock(add,i+2,cx-width/2,cz-depth/2,width,depth,y,true);
-  }
-  for(const {fairyX:x,fairyZ:z,y,index} of LOOM_LOW_ENDS){
-   const c=[0xffd9a3,0xa2eddb,0xded0ff,0x9fdefc][index];
-   add("rock-4",0x718391,x,y+.085,z,.36,.20,.36);
-   add("glow-rock-4",c,x,y+.79,z,.14,.28,.14);
-   add("rock-4",0xffead8,x,y+.98,z,.15,.15,.15);
-   for(const side of [-1,1]){
-    add("glow-rock-4",c,x+side*.16,y+.90,z+.01,.24,.095,.055,0,side*.52);
-    add("glow-rock-4",c,x+side*.09,y+.69,z+.065,.14,.060,.049,0,-side*.31);
-   }
   }
   for(let i=0;i<38;i++){
    const a=i*2.39996,r=8+(i*11)%25,x=17.5+Math.cos(a)*r,z=17.5+Math.sin(a)*r,y=-3.8-(i%9)*.94;

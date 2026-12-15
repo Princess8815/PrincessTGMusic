@@ -21,8 +21,8 @@ test("score picks distinct location, time and combat arrangements",()=>{
 test("battle has layered percussion and a low riff without losing the arena palette",()=>{
  const count=(mode,kind)=>scoreEvents(mode).filter(e=>e.kind===kind).length;
  for(const mode of ["combat","cosmicCombat","boss"]){
-  assert.ok(count(mode,"drum")>=72);
-  assert.ok(count(mode,"riff")>=112);
+  assert.ok(count(mode,"drum")>=150);
+  assert.ok(count(mode,"riff")>=208);
   assert.ok(count(mode,"snare")>=32);
  }
  assert.ok(count("cosmic","nebula")>32);
@@ -71,9 +71,9 @@ test("score shares the music bus and keeps transport offset during crossfade",()
  assert.equal(sources[0].started[1],0);
  assert.ok(links.some(([,dst])=>dst===bus));
  context.currentTime=7;score.update("combat");assert.equal(worker.mode,"combat");deliver();
- score.update("combat");assert.equal(sources.length,1);
- context.currentTime=7.25;score.update("combat");
+ score.update("combat");
  assert.equal(sources.length,2);
- assert.equal(sources[1].started[1],7.25);
+ assert.equal(sources[1].started[1],7);
+ assert.equal(score.current.fade,.20);
  assert.ok(sources[0].stopped>sources[1].started[0]);
 });

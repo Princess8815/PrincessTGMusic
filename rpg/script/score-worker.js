@@ -1,4 +1,4 @@
-import {renderScore} from "./score-render.js?v=loom-cosmic-1";
+import {renderScore} from "./score-render.js?v=loom-combat-2";
 self.onmessage=({data:mode})=>{
  try{
   const {left,right}=renderScore(mode);

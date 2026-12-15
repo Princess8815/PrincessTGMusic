@@ -139,3 +139,34 @@ test("the four lower routes work at normal speed, with distinct gaps and a safe 
   assert.equal(p.x,17.5*t);assert.equal(p.y,17.5*t);assert.equal(p.jumpActive,false);
  }
 });
+
+test("missing a hidden rock sends a surviving player to the last main island, not a trap",()=>{
+ const g=setup(),p=g.player,w=g.scene,t=w.tileSize;
+ checkTrialHubLanding(g);
+ const safe={...p.trialSafe},[x,z]=LOOM_LOW_ROUTES[0][0];
+ p.x=x*t;p.y=z*t;
+ assert.equal(checkTrialHubLanding(g),false);
+ assert.deepEqual(p.trialSafe,safe);
+ p.parkourFallDone=true;
+ assert.equal(checkTrialHubLanding(g),true);
+ assert.equal(p.x,safe.x);assert.equal(p.y,safe.y);
+});
+
+test("the original isolated shelf has a way into a lower route",()=>{
+ const g=setup(),p=g.player,t=g.scene.tileSize;
+ let prior=[22.1,25.875,0,0,-1.72];
+ p.x=prior[0]*t;p.y=prior[1]*t;
+ for(const next of LOOM_LOW_ROUTES[3].slice(2)){
+  const [sx,sz,,,height]=prior,[ex,ez,,,landing]=next;
+  const step=u=>[sx+(ex-sx)*u,sz+(ez-sz)*u];
+  let out=0,into=1;
+  for(let i=1;i<=100;i++){if(hubSurfaceAt(...step(i/100))!==height)break;out=i/100;}
+  for(let i=99;i>=0;i--){if(hubSurfaceAt(...step(i/100))!==landing)break;into=i/100;}
+  assert.ok(into>out);
+  jump(g,step(Math.max(0,out-.065)),step(Math.min(1,into+.08)));
+  walk(g,[ex,ez]);prior=next;
+ }
+ const f=LOOM_LOW_ENDS[3];
+ walk(g,[f.fairyX,f.fairyZ]);g.combat={hostile:()=>false};g.workQueue={cancel(){}};
+ assert.equal(interactEssenceTrial(g),true);
+});

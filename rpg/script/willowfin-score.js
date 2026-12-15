@@ -82,23 +82,26 @@ export function scoreEvents(mode){
    // Starwell: whole phrases rise out of shifting pads and scattered mallets.
    // During a fight the same harmony survives over a much harder rhythm bed.
    if(cosmic){
-    for(const [j,n] of ch.slice(1).entries())put("nebula",j*.12,n,4.34-j*.12,urgent?.079:.126,-.8+j*.52);
-    put("nebula",0,root,3.8,urgent?.068:.13,-.06);
+    for(const [j,n] of ch.slice(1).entries())put("nebula",j*.12,n,4.34-j*.12,urgent?.044:.126,-.8+j*.52);
+    put("nebula",0,root,3.8,urgent?.045:.13,-.06);
     for(const [beat,n,len] of [[.66,ch[2]+12,1.5],[1.79,ch[3]+12,1.4],[2.88,ch[4]+12,1.46]])
-     if(i%2===0||beat!==1.79||more)put("glass",beat,n,len,urgent?.095:.138,beat<2?-.44:.46);
+     if(i%2===0||beat!==1.79||more)put("glass",beat,n,len,urgent?.059:.138,beat<2?-.44:.46);
     if(!urgent&&i%4===3)put("drum",3,36,.79,.13,-.15);
    }
    if(urgent){
     const boss=mode==="boss",accent=i%4===3;
     for(const [j,beat] of (accent?[0,.5,1,1.75,2.5,3,3.5,3.75]:[0,.5,.75,1.5,2,2.5,3.25,3.5]).entries()){
      const pitch=root+([0,0,7,0,0,12,7,0][j])-(boss?5:0);
-     put("riff",beat,pitch,.34,j===0||j===4?.21:.131,j%2?.27:-.29);
+     put("riff",beat,pitch,.24,j===0||j===4?.26:.16,j%2?.42:-.42);
+     if(j%3!==2)put("riff",beat,pitch+7,.20,.094,j%2?-.57:.57);
      if(boss&&j%2===0)put("riff",beat,pitch+7,.32,.093,.68);
     }
-    for(const beat of (accent?[0,.75,1.5,2,2.75,3.5]:[0,.75,1.5,2.5,3.25]))put("drum",beat,34,.47,beat===0?.39:.236,.04);
-    for(const beat of (accent?[1,2,3,3.5,3.75]:[1,3]))put("snare",beat,boss?46:50,.36,beat%1?.15:.29,-.11);
+    for(const beat of (accent?[0,.75,1.5,2,2.75,3.5]:[0,.75,1.5,2.5,3.25]))put("drum",beat,34,.34,beat===0?.43:.27,.04);
+    for(const beat of [.25,1.25,2.25,3,3.75])put("drum",beat,36,.21,.145,-.04);
+    for(const beat of (accent?[1,2,3,3.5,3.75]:[1,3]))put("snare",beat,boss?46:50,.36,beat%1?.17:.36,-.11);
     for(const [j,beat] of [0,.5,1,1.5,2,2.5,3,3.5,3.75].entries())
      if(j!==8||accent)put("hat",beat,58,.23,j%2?.11:.057,.48);
+    for(const beat of [.25,1.25,2.75,3.25])put("hat",beat,61,.12,.068,-.51);
     if(i%4===0)put("hat",0,46,.9,.126,-.56);
     put("bass",0,root-12,1.57,.21,-.08);put("bass",2,root-12+(i%2?7:0),1.54,.18,.12);
     if(!cosmic){
