@@ -77,3 +77,14 @@ test("conflicting custom services do not run two consists on the same line",()=>
  for(let i=0;i<=3;i++)w.railway.set("0,"+i,{id:i===0||i===3?"rail-station":"rail-straight",x:0,y:i,height:2,grade:0,rotation:0,stationName:"Test "+i,stationId:"s"+i,trainCount:5,route:i===0?"s3":i===3?"s0":""});
  assert.equal(buildServices(w).length,1);
 });
+
+test("Saltglass Bay is an ocean-connected inlet with dry headlands and a dry station",async()=>{
+ const {world,route}=await makeWorld(),s=route.stops.get("terminal-one-coast");
+ for(let x=-801;x<=-768;x++){
+  assert.equal(world.streamGroundTile(x,s.y),"W", "connected inlet at "+x);
+  const water=world.waterModel.sample(x+.5,s.y+.5);
+  assert.ok(water?.edge>=0&&water.ocean,"ocean at "+x);
+ }
+ for(const y of [s.y-27,s.y+27])assert.notEqual(world.streamGroundTile(-779,y),"W");
+ for(const x of [s.x-1,s.x,s.x+1])assert.notEqual(world.streamGroundTile(x,s.y),"W");
+});
