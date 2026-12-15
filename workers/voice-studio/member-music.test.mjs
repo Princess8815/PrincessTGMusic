@@ -54,7 +54,7 @@ test("WAV credit writes a valid RIFF INFO chunk and preserves existing bytes",as
  const result=await withPrincessTGMusicCredit(old,[row,row]);
  const out=new Uint8Array(await result.arrayBuffer());
  assert.equal(new DataView(out.buffer).getUint32(4,true),out.length-8);
- assert.deepEqual(out.slice(8,16),b.slice(8));
+ assert.deepEqual(out.slice(8,12),b.slice(8,12)); assert.deepEqual(out.slice(-4),b.slice(12));
  assert.match(new TextDecoder().decode(out),/Music: Creative Fixture · A PrincessTG Creation/);
  assert.equal((new TextDecoder().decode(out).match(/A PrincessTG Creation/g)||[]).length,1);
 });
