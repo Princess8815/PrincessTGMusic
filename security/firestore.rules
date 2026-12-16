@@ -272,7 +272,46 @@ service cloud.firestore {
       }
     }
 
+    function rpgSlot(id) { return id in ['character','character2','character3']; }
+    function rpgMode(s) { return s is map ? s.get('features',{}).get('characterMode',null) : null; }
+    function rpgIron(s) { return rpgMode(s) != null && rpgMode(s).iron == true; }
+    function rpgTraveler(s) { return rpgMode(s) != null && rpgMode(s).traveler == true; }
+    function rpgDebitSlot(d) { return d.get('rpgSpendAt',null) == request.time ? d.get('rpgSpendSlot','') : 'character'; }
+
     match /users/{uid}/rpgSaves/{saveId} {
+      function modeValid(m) {
+        return m is map && m.keys().hasOnly(['iron','difficulty','traveler','adventurous'])
+          && m.keys().hasAll(['iron','difficulty','traveler','adventurous'])
+          && m.iron is bool && m.traveler is bool && m.adventurous is bool
+          && m.difficulty in ['easy','normal','hardcore'];
+      }
+      function retired(s) { return s is map ? s.get('features',{}).get('hardcoreDeath',null) : null; }
+      function nameKey(s) { return s is map ? s.get('features',{}).get('characterNameKey',null) : null; }
+      function named(s) { return s is map && s.get('character',null) is map && s.character.name != ''; }
+      function retirementValid(d,s) {
+        return d == null || (rpgMode(s) != null && rpgMode(s).difficulty == 'hardcore'
+          && d is map && d.keys().hasAll(['at','sceneId','x','y','totalLevel','memorial','name'])
+          && d.keys().hasOnly(['at','sceneId','x','y','totalLevel','memorial','name'])
+          && d.at is int && d.at > 0 && d.sceneId is string && d.sceneId.size() <= 100
+          && d.x is number && d.y is number
+          && d.totalLevel is int && d.totalLevel >= 0 && d.totalLevel <= 1000000
+          && d.memorial == (d.totalLevel > 2000)
+          && named(s) && d.name == s.character.name);
+      }
+      function newSlotAuthorized(s) {
+        return s == null ? saveId == 'character' : nameKey(s) == null && ( (rpgMode(s) == null
+          ? saveId == 'character' && retired(s) == null
+          : modeValid(rpgMode(s)) && !named(s) && retired(s) == null));
+      }
+      function modeTransition(s,old) {
+        let prior = rpgMode(old);
+        let next = rpgMode(s);
+        let dead = retired(old);
+        return dead == null && nameKey(s) == nameKey(old) && (prior == null
+          ? (next == null ? retired(s) == null : (!named(old) && newSlotAuthorized(s)))
+          : (s is map && next == prior && (!named(s) || named(old))
+              && retirementValid(retired(s),s)));
+      }
       function validCharacter(c) {
         return c is map && c.size() == 15
           && c.keys().hasOnly(['name','pronouns','skin','belly','gills','eyeColor','accessoryColor','eyes','gillStyle','tail','pattern','head','face','neck','blush'])
@@ -436,7 +475,7 @@ service cloud.firestore {
         return validSaveEnvelope(d) && (d.state == null
           || ((resource != null && resource.data.state is map ? validGameplayUpdate(d.state, resource.data.state) : validGameplayState(d.state)) && validSaveCharacter(d.state)));
       }
-      allow get: if isOwner(uid) && saveId == 'character';
+      allow get: if isOwner(uid) && rpgSlot(saveId);
       function oldBankCapacity() {
         return resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['bank']) ? resource.data.state.bank.capacity : 100;
       }
@@ -446,14 +485,14 @@ service cloud.firestore {
         let next = s is map && s.keys().hasAny(['bank']) ? s.bank.capacity : 100;
         let wallet = /databases/$(database)/documents/users/$(uid)/wallets/starCoins;
         return s == null || next == old || (next == old + 25
-          && s.position.mapId == 'bank' && exists(wallet)
-          && get(wallet).data.balance - getAfter(wallet).data.balance == 1000 * (1 + (old - 100) / 25));
+          && s.position.mapId == 'bank' && !rpgIron(s) && exists(wallet)
+          && rpgDebitSlot(getAfter(wallet).data) == saveId && get(wallet).data.balance - getAfter(wallet).data.balance == 1000 * (1 + (old - 100) / 25));
       }
       function inventoryCapacityAuthorized() {
         let s = request.resource.data.state;
         let old = resource != null && resource.data.state is map && resource.data.state.inventory is map && resource.data.state.inventory.keys().hasAny(['unlockedSlots']) ? resource.data.state.inventory.unlockedSlots : 10;
         let wallet = /databases/$(database)/documents/users/$(uid)/wallets/starCoins;
-        return s == null || s.inventory.unlockedSlots == old || (s.inventory.unlockedSlots == old + 10 && inventoryUpgradePrice(old) > 0 && exists(wallet) && get(wallet).data.balance - getAfter(wallet).data.balance == inventoryUpgradePrice(old));
+        return s == null || s.inventory.unlockedSlots == old || (s.inventory.unlockedSlots == old + 10 && inventoryUpgradePrice(old) > 0 && !rpgIron(s) && exists(wallet) && rpgDebitSlot(getAfter(wallet).data) == saveId && get(wallet).data.balance - getAfter(wallet).data.balance == inventoryUpgradePrice(old));
       }
       function validInitialSave(d) {
         let s = d.state;
@@ -463,11 +502,12 @@ service cloud.firestore {
             && validGameplayState(s)
             && (s.get('character',null) == null || validCharacter(s.character))));
       }
-      allow create: if isOwner(uid) && saveId == 'character' && validInitialSave(request.resource.data);
-      allow update: if isOwner(uid) && saveId == 'character'
+      allow create: if isOwner(uid) && rpgSlot(saveId) && newSlotAuthorized(request.resource.data.state) && validInitialSave(request.resource.data);
+      allow update: if isOwner(uid) && rpgSlot(saveId)
         && (resource.data.state == null
-          ? validInitialSave(request.resource.data)
-          : (validRpgSave() && bankCapacityAuthorized() && characterAuthorized() && inventoryCapacityAuthorized()));
+          ? (newSlotAuthorized(request.resource.data.state) && validInitialSave(request.resource.data))
+          : (modeTransition(request.resource.data.state,resource.data.state) && validRpgSave()
+             && bankCapacityAuthorized() && characterAuthorized() && inventoryCapacityAuthorized()));
       allow list, delete: if false;
     }
 
@@ -561,7 +601,7 @@ service cloud.firestore {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
           && resource.data.balance is int && request.resource.data.balance is int
           && request.resource.data.balance >= 0
-          && amount > 0 && amount <= 50
+          && amount > 0 && amount <= 50 && rpgMode(after.state) == null
           && after.updatedAt == request.time
           && after.state is map
           && after.state.position.mapId == 'house'
@@ -572,29 +612,40 @@ service cloud.firestore {
           && (!exists(path) || get(path).data.revision != after.revision);
       }
       allow get: if isOwner(uid) && walletId == "starCoins";
-      function rpgBankDebit() {
-        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+      function validRpgSpend() {
+        let d = request.resource.data;
+        let changed = d.diff(resource.data).affectedKeys();
+        return (changed.hasOnly(['balance']) && d.get('rpgSpendAt',null) != request.time)
+          || (changed.hasOnly(['balance','rpgSpendSlot','rpgSpendAt'])
+            && d.get('rpgSpendAt',null) == request.time && rpgSlot(d.get('rpgSpendSlot','')));
+      }
+      function rpgBoundSpend() {
+        let slot = rpgDebitSlot(request.resource.data);
+        return rpgSlot(slot) && (rpgHomeTeleportDebit(slot) || rpgBankDebit(slot) || rpgInventoryDebit(slot));
+      }
+      function rpgBankDebit(slot) {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/$(slot);
         let after = getAfter(path).data;
         let old = exists(path) && get(path).data.state is map && get(path).data.state.keys().hasAny(['bank']) ? get(path).data.state.bank.capacity : 100;
         let amount = resource.data.balance - request.resource.data.balance;
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+        return validRpgSpend() && !rpgIron(after.state)
           && resource.data.balance is int && request.resource.data.balance is int
           && request.resource.data.balance >= 0 && amount == 1000 * (1 + (old - 100) / 25)
           && after.updatedAt == request.time && after.state.position.mapId == 'bank'
           && after.state.bank.capacity == old + 25 && after.state.bank.capacity <= 500
           && (!exists(path) || get(path).data.revision != after.revision);
       }
-      function rpgInventoryDebit() {
-        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+      function rpgInventoryDebit(slot) {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/$(slot);
         let after = getAfter(path).data;
         let old = exists(path) && get(path).data.state is map ? get(path).data.state.inventory.unlockedSlots : 10;
         let amount = resource.data.balance - request.resource.data.balance;
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance']) && resource.data.balance is int && request.resource.data.balance is int && request.resource.data.balance >= 0 && inventoryUpgradePrice(old) > 0 && amount == inventoryUpgradePrice(old) && after.updatedAt == request.time && after.state.inventory.unlockedSlots == old + 10 && after.state.inventory.unlockedSlots <= 100 && (!exists(path) || get(path).data.revision != after.revision);
+        return validRpgSpend() && !rpgIron(after.state) && resource.data.balance is int && request.resource.data.balance is int && request.resource.data.balance >= 0 && inventoryUpgradePrice(old) > 0 && amount == inventoryUpgradePrice(old) && after.updatedAt == request.time && after.state.inventory.unlockedSlots == old + 10 && after.state.inventory.unlockedSlots <= 100 && (!exists(path) || get(path).data.revision != after.revision);
       }
-      function rpgHomeTeleportDebit() {
-        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/character;
+      function rpgHomeTeleportDebit(slot) {
+        let path = /databases/$(database)/documents/users/$(uid)/rpgSaves/$(slot);
         let after = getAfter(path).data;
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+        return validRpgSpend() && !rpgIron(after.state) && !rpgTraveler(after.state)
           && resource.data.balance is int && request.resource.data.balance is int
           && request.resource.data.balance >= 0 && resource.data.balance - request.resource.data.balance == 500
           && after.updatedAt == request.time && after.state.position.mapId == 'house'
@@ -602,7 +653,7 @@ service cloud.firestore {
           && after.state.position.get('homeTeleportDebit',0) == 500
           && (!exists(path) || get(path).data.revision != after.revision);
       }
-      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgHomeTeleportDebit() || rpgDefeatDebit() || rpgBankDebit() || rpgInventoryDebit());
+      allow update: if isOwner(uid) && walletId == "starCoins" && (rpgBoundSpend() || rpgDefeatDebit());
       allow list, create, delete: if false;
     }
     // END Research & Surveys.
