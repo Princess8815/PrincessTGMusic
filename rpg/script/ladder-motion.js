@@ -2,7 +2,8 @@ import {ESCAPE_LADDERS,escapeLadderProfile,isMineLadderPortal,nearMineLadderEnd,
 import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {canOccupy,tileAt} from "./world.js";
 import {areaAccess} from "./expansion-areas.js";
-import {minePortalAllowed} from "./custom-mines.js";
+import {minePortalAllowed,pitLadderGeometry} from "./custom-mines.js";
+import {SHAFT_DEPTH,shaftDirection} from "./mine-shaft.js";
 import {portalMembershipAllowed,sceneFor,moveThroughPortal} from "./house.js";
 import {swimmingUnlocked,resetJump} from "./player-motion.js";
 import {roomWaterHeight} from "./room-terrain.js";
@@ -13,7 +14,7 @@ const access=(w,p,x,z)=>areaAccess(w,p,x*w.tileSize,z*w.tileSize,p.radius)&&(!w.
 const safe=(w,p,x,z,wet=false)=>access(w,p,x,z)&&canOccupy(w,x*w.tileSize,z*w.tileSize,p.radius,{allowWater:wet,terrainSlopes:w.id==="outside"})&&(wet||tileAt(w,x*w.tileSize,z*w.tileSize)!=="W");
 const facing=(dx,dz)=>Math.abs(dx)>Math.abs(dz)?dx>0?"right":"left":dz>0?"down":"up";
 export const isClimbPortal=isMineLadderPortal;
-export function inputVector(keys){return {x:Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),z:Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"))};}
+export function inputVector(keys){if(keys.touchVector)return {x:keys.touchVector.x,z:keys.touchVector.y};return {x:Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),z:Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"))};}
 export function climbAxis(keys){if(keys.has("climb-input")||keys.has("climb-up")||keys.has("climb-down"))return Number(keys.has("climb-up"))-Number(keys.has("climb-down"));return -inputVector(keys).z;}
 export function pathLength(points){let length=0;const lengths=[0];for(let i=1;i<points.length;i++){length+=distance(points[i-1],points[i]);lengths.push(length);}return {points,lengths,length};}
 export function climbPoint(path,value){
@@ -36,7 +37,7 @@ function cliffPath(w,p,l,down){
  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],n=Math.max(1,Math.ceil(distance(a,b)/.12));for(let j=0;j<=n;j++){const f=j/n,x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f;if(!access(w,p,x,z)||tileAt(w,x*w.tileSize,z*w.tileSize)==="W")return null;}}
  return {points,down,face:facing(dx,dz)};
 }
-function ladderCandidate(g,v,forced){
+function ladderCandidate(g,v,forced,manual=false){
  const w=g.scene,p=g.player,a=position(w,p),rows=[...(w.poolLadders??[]),...(w.id==="outside"?(w.escapeLadders??ESCAPE_LADDERS):[])];
  for(const l of rows){if(forced&&l!==forced)continue;
   const dx=l.topX-l.x,dz=l.topZ-l.z,len=Math.hypot(dx,dz);if(len<.01)continue;
@@ -45,42 +46,62 @@ function ladderCandidate(g,v,forced){
   if(l.mineLadder&&!mineEnd)continue;
   const down=l.mineLadder?mineEnd==="top":topDist<lowDist&&topDist<1.05;
   if(l.water&&!swimmingUnlocked(p))continue;
-  if(!forced&&!approach(a,down?l.topX:l.x,down?l.topZ:l.z,v,l.mineLadder?MINE_LADDER_REACH:down?1.15:Math.min(1.0,l.range??1)))continue;
-  if(!forced&&!down&&v.x*dx+v.z*dz<-.01)continue;
+  if(!forced&&!manual&&!approach(a,down?l.topX:l.x,down?l.topZ:l.z,v,l.mineLadder?MINE_LADDER_REACH:down?1.15:Math.min(1.0,l.range??1)))continue;
+  if(manual&&!l.mineLadder&&Math.min(topDist,lowDist)>1.02)continue;
+  if(!forced&&!manual&&!down&&v.x*dx+v.z*dz<-.01)continue;
   if(l.water&&!down&&roomWaterHeight(w,a.x,a.z)===null)continue;
   const route=l.water?roomLadderPath(w,p,l,down):cliffPath(w,p,l,down);if(route)return route;
  }
  return null;
 }
-function portalCandidate(g,v,forced){
+function portalCandidate(g,v,forced,manual=false){
  const w=g.scene,p=g.player,a=position(w,p);
  for(const portal of w.portals??[]){
   if(!isClimbPortal(portal)||forced&&portal!==forced||!minePortalAllowed(w,p,portal)||!portalMembershipAllowed(g.world,p,portal))continue;
-  const x=portal.x+.5,z=portal.y+.5;if(!nearMineLadderPortal(w,p,portal)||!forced&&!approach(a,x,z,v,mineLadderPortalReach(portal)))continue;
+  const x=portal.x+.5,z=portal.y+.5;if(!nearMineLadderPortal(w,p,portal)||!forced&&!manual&&!approach(a,x,z,v,mineLadderPortalReach(portal)))continue;
   const dest=sceneFor(g.world,portal.target),arrival=portal.arrival??(dest===g.world?g.world.returnPoints?.[p.mapId]:dest.spawn);if(!arrival||!safe(dest,p,arrival.x+.5,arrival.y+.5))continue;
   const down=portal.devShaft||portal.customPitSide==="surface"||/down/i.test(portal.label??"");
-  let endY=a.y+(down?-2.5:2.5),endX=x,endZ=z;
-  if(dest===w){endX=arrival.x+.5;endZ=arrival.y+.5;endY=ground(w,endX,endZ);}
-  const face=facing(x-a.x,z-a.z),end={x:endX,y:endY,z:endZ},start={x:a.x,y:a.y,z:a.z},edge={x,y:a.y,z};
-  const points=down?[end,edge,start]:[start,edge,end];
-  return {points,down,face,portal,finish:{x:arrival.x+.5,z:arrival.y+.5},dest};
+  const finish={x:arrival.x+.5,z:arrival.y+.5};
+  if(portal.devPitLadder){
+   const mine=w.customMines?.get(portal.customMine);if(!mine)continue;
+   const l=pitLadderGeometry(mine),lip=ground(w,l.rim.x+.5,l.rim.y+.5),line={x:l.bodyX,z:l.bodyZ};
+   const bottom={...line,y:l.bottom},crest={...line,y:lip+.10},rim={x:l.rim.x+.5,z:l.rim.y+.5,y:lip};
+   return {points:[bottom,crest,rim],anchor:down?1:0,down,face:facing(-l.dx,-l.dz),portal,finish,dest};
+  }
+  if(portal.devShaft){
+   const [dx,dz]=shaftDirection(portal.devRotation),base=ground(w,x,z),line={x:x+dx*.11,z:z+dz*.11};
+   const top={...line,y:base+.05},low={...line,y:base-SHAFT_DEPTH},rim={x:x+dx*.76,z:z+dz*.76,y:ground(w,x+dx*.76,z+dz*.76)};
+   return {points:[low,top,rim],anchor:1,down:true,face:facing(-dx,-dz),portal,finish,dest};
+  }
+  // Underground exit rungs are on the north side of the avatar.
+  const line={x,z:z+.27},base=ground(w,x,z),low={...line,y:base},high={...line,y:base+2.5};
+  return {points:[low,high],anchor:down?1:0,down,face:"up",portal,finish,dest};
  }
  return null;
 }
 function attach(g,r,keys){
- const p=g.player,w=g.scene,a=position(w,p),points=r.points.slice();
- // Start exactly at the player's position, not a snapped ladder endpoint.
- if(r.down)points[points.length-1]=a;else points[0]=a;
- const path=pathLength(points);if(path.length<.02)return false;
+ const p=g.player,w=g.scene,path=pathLength(r.points);if(path.length<.02)return false;
+ const progress=r.anchor==null?(r.down?path.length:0):path.lengths[r.anchor],q=climbPoint(path,progress);
  g.workQueue?.cancel("");g.combat?.stop();resetJump(p);p.recoveryRoute=null;p.recoveryAnchor=null;p.recoveryProgress=null;p.terrainHazard=false;p.needsRecovery=false;p.trappedTime=0;p.swimY=null;
- p.climb={scene:w,mapId:p.mapId,path,progress:r.down?path.length:0,phase:0,face:r.face,down:r.down,entryAxis:climbAxis(keys),entryHeld:true,portal:r.portal,dest:r.dest,finish:r.finish};p.climbY=a.y;p.facing=r.face;p.moving=false;return true;
+ p.attackAnim=null;p.gatherAnim=null;p.bowDraw=null;p.sliding=false;p.sprinting=false;
+ p.climb={scene:w,mapId:p.mapId,path,progress,phase:0,face:r.face,down:r.down,entryAxis:climbAxis(keys),entryHeld:true,portal:r.portal,dest:r.dest,finish:r.finish};
+ p.x=q.x*w.tileSize;p.y=q.z*w.tileSize;p.climbY=q.y;p.facing=r.face;p.moving=false;p.motionX=p.x;p.motionY=p.y;
+ if(g.renderer?.firstPersonActive){g.renderer.yaw=({up:0,down:Math.PI,left:-Math.PI/2,right:Math.PI/2})[r.face];g.renderer.pitch=0;}
+ return true;
 }
 export function cancelClimb(p){p.climb=null;p.climbY=null;p.swimY=null;}
 export function climbNearby(g){const w=g.scene,p=g.player,a=position(w,p);return (w.poolLadders??[]).some(l=>Math.min(Math.hypot(a.x-l.x,a.z-l.z),Math.hypot(a.x-l.landingX,a.z-l.landingZ))<1.05)||w.id==="outside"&&(w.escapeLadders??ESCAPE_LADDERS).some(l=>l.mineLadder?nearMineLadderEnd(l,a.x,a.z):Math.min(Math.hypot(a.x-l.x,a.z-l.z),Math.hypot(a.x-l.landingX,a.z-l.landingZ))<1.15)||(w.portals??[]).some(q=>isClimbPortal(q)&&minePortalAllowed(w,p,q)&&portalMembershipAllowed(g.world,p,q)&&nearMineLadderPortal(w,p,q));}
-export function beginClimb(g,keys,forced=null){
+export function beginClimb(g,keys,forced=null,manual=false){
  const p=g.player,w=g.scene;if(p.climb||p.mount||p.jumpActive||p.devEditing||g.combat?.hostile()||g.dying||p.climbCooldown>0)return false;
- const v=inputVector(keys);if(!forced&&!Math.hypot(v.x,v.z))return false;
- const r=forced&&isClimbPortal(forced)?portalCandidate(g,v,forced):ladderCandidate(g,v,forced)||(!forced?portalCandidate(g,v):null);return r?attach(g,r,keys):false;
+ const v=inputVector(keys);if(!forced&&!manual&&!Math.hypot(v.x,v.z))return false;
+ const r=forced&&isClimbPortal(forced)?portalCandidate(g,v,forced,manual):ladderCandidate(g,v,forced,manual)||(!forced?portalCandidate(g,v,null,manual):null);return r?attach(g,r,keys):false;
+}
+export const interactClimb=g=>beginClimb(g,new Set(),null,true);
+export function finishShaftDrop(g,landing){
+ const p=g.player,w=g.scene,q=landing.portal,dest=sceneFor(g.world,q.target),arrival=q.arrival??dest?.spawn;
+ if(!w.portals?.includes(q)||!arrival||!portalMembershipAllowed(g.world,p,q)||!safe(dest,p,arrival.x+.5,arrival.y+.5)){if(landing.safe)Object.assign(p,landing.safe);return false;}
+ g.workQueue?.cancel("");g.combat?.stop();const next=moveThroughPortal(g.world,p,q);if(g.location)g.location.textContent=next.name;
+ p.climbCooldown=.65;p.terrainHazard=false;return true;
 }
 export function tickClimb(g,keys,dt){
  const p=g.player,w=g.scene;p.climbCooldown=Math.max(0,(p.climbCooldown??0)-dt);
@@ -90,7 +111,7 @@ export function tickClimb(g,keys,dt){
  if(!hasMove)c.entryHeld=false;
  const direction=c.entryHeld&&(axis===c.entryAxis||axis===0)&&hasMove?(c.down?-1:1):axis;
  const old=c.progress;c.progress=clamp(old+direction*1.12*Math.min(.05,dt),0,c.path.length);
- const q=climbPoint(c.path,c.progress),t=w.tileSize;p.x=q.x*t;p.y=q.z*t;p.climbY=q.y;p.facing=c.face;p.moving=c.progress!==old;p.sprinting=false;p.sliding=false;p.walkTime+=p.moving?dt:0;c.phase+=Math.abs(c.progress-old)*12;p.motionX=p.x;p.motionY=p.y;
+ const q=climbPoint(c.path,c.progress),t=w.tileSize;p.x=q.x*t;p.y=q.z*t;p.climbY=q.y;p.facing=c.face;p.moving=c.progress!==old;p.sprinting=false;p.sliding=false;p.walkTime+=p.moving?dt:0;c.phase+=(c.progress-old)*12;p.motionX=p.x;p.motionY=p.y;
  // Finish only at an endpoint after actual movement. Reversing off the
  // original end is allowed and never changes the map.
  if(p.moving&&(c.progress===0||c.progress===c.path.length)){

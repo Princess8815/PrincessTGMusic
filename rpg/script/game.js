@@ -9,7 +9,7 @@ import {achievementEvent,checkAchievements,renderAchievements} from "./achieveme
 import {StarlightRecorder} from "../../scripts/starlight-recorder.js";
 import {syncTestFlight,moveTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
-import {beginClimb,tickClimb,climbNearby,cancelClimb,isClimbPortal} from "./ladder-motion.js";
+import {beginClimb,tickClimb,climbNearby,cancelClimb,isClimbPortal,interactClimb,finishShaftDrop} from "./ladder-motion.js";
 import {nearbyOpening,toggleOpening,closedBarrier} from "./landscape-assets.js";
 import {WorldDeveloper} from "./world-developer.js";
 import {prepareWorldAssets,applyAssetEdit,readWorldLayout,ensureWillowfinTutorialSites} from "./world-assets.js";
@@ -66,7 +66,7 @@ import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalAr
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=perf-212-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=ladder-falls-1";
 import {GamepadControls} from "./gamepad-controls.js?v=coralie-cabbage";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
@@ -518,13 +518,13 @@ export class VillageGame {
     if(this.rangeRun&&!forcedPortal){if(this.interactionSource)this.combat.beginBowDraw(this.interactionSource);return;}
     if(this.developer?.active){this.developer.pick();return;}if(this.developer?.busy)return;
     if(this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.doorTravel)return;
-    if(!this.player.character.name||this.player.climb)return;if(!forcedPortal){const escapeLadder=this.escapeLadderNear();if(escapeLadder){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}}
+    if(!this.player.character.name||this.player.climb)return;if(!forcedPortal){if(interactClimb(this))return;if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}}
     if(!forcedPortal&&interactRail(this))return;
     this.workQueue.cancel("Production stopped.");
     const scene=this.scene;this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;this.syncContextTools(scene);if(!forcedPortal){const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open)){this.doorSound(opening,opening.open);const doors=this.autoLandscapeDoors??=new Map();if(opening.open)doors.set(opening,{scene,opened:performance.now()});else doors.delete(opening);}return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}}const portal=forcedPortal??portalNear(scene,this.player);
     if(portal){
       if(this.rangeRun)endRange(this);
-      if(isClimbPortal(portal)){this.notify("Walk toward the ladder to climb. Move up or down while holding it.");return;}
+      if(isClimbPortal(portal)){this.climbEscapeLadder(portal);return;}
       if(!portalMembershipAllowed(this.world,this.player,portal)){this.notify("Paid membership required to enter this mine.");return;}
       if(portal.target===MINE){openMiningEntrance(this);return;}
       if(portal.target===CELLAR){openCellarEntrance(this);return;}
@@ -655,7 +655,10 @@ export class VillageGame {
       if(!this.rangeRun&&!this.doorTravel&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);
       else this.player.sprinting=false;
       if(this.player.sprinting&&!wasSprinting){this.player.attackAnim=null;this.combat.stop();}
-      scene=this.scene;const rescued=!this.doorTravel&&this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;if(this.player.waterLanding){this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:1,start:now/1000};this.audio.playEffect("hurt");this.notify(WATER_MESSAGE,true);if(this.player.stats.health<=0)this.defeated();}if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(now>=(this.doorReentryAt??0)){if(!this.doorTravel&&!approachingDoor){const door=walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves);if(door&&now>=(this.doorAttemptAt??0)){this.doorAttemptAt=now+450;this.interact(door);}else if(!door&&!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}}}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;if(!this.player.bossCinematic){updateNpcs(scene,this.player,dt,canOccupy);const hpBeforeCombat=this.player.stats.health,hitBeforeCombat=this.player.hitDisplay;this.combat.tick(dt,canOccupy);if(this.player.weaponSheathed&&!this.player.sprinting&&this.combat.hostile()&&(this.player.stats.health<hpBeforeCombat||this.player.hitDisplay!==hitBeforeCombat))this.unsheatheWeapon(true);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
+      if(this.player.shaftLanding){const landing=this.player.shaftLanding;this.player.shaftLanding=null;finishShaftDrop(this,landing);}
+      scene=this.scene;const rescued=!this.doorTravel&&this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;
+      if(this.player.landingImpact){const hit=this.player.landingImpact;this.player.landingImpact=null;this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:hit.damage,start:now/1000};this.audio.playEffect("hurt");this.vitals.render(this.player.stats);this.notify(hit.waterRescue&&!hit.fall?WATER_MESSAGE:(hit.waterRescue?"Hard landing in water.":"Hard landing.")+" (-"+hit.damage+" HP)",true);if(this.player.stats.health<=0)this.defeated();}
+      if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(now>=(this.doorReentryAt??0)){if(!this.doorTravel&&!approachingDoor){const door=walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves);if(door&&now>=(this.doorAttemptAt??0)){this.doorAttemptAt=now+450;this.interact(door);}else if(!door&&!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}}}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;if(!this.player.bossCinematic){updateNpcs(scene,this.player,dt,canOccupy);const hpBeforeCombat=this.player.stats.health,hitBeforeCombat=this.player.hitDisplay;this.combat.tick(dt,canOccupy);if(this.player.weaponSheathed&&!this.player.sprinting&&this.combat.hostile()&&(this.player.stats.health<hpBeforeCombat||this.player.hitDisplay!==hitBeforeCombat))this.unsheatheWeapon(true);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
     else {this.player.sprinting=false;if(!this.doorTravel){this.clearKeys();this.player.moving=false;}}
     
     tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.enforceArcadeSheath();this.life.tick(now);this.tutorial.tick(dt);
@@ -730,7 +733,7 @@ export class VillageGame {
     if(this.player.mount){this.prompt.hidden=false;this.prompt.textContent=enemy?"E · Attack":"Dismount to interact";}
     updateConstructionPanel(document.getElementById("rpg-construction-remaining"),nearbyConstructionReadout(this));
     const preview=this.player.furniturePreview,notice=document.getElementById("rpg-furniture-hint");if(notice){notice.hidden=!preview;const l=this.gamepad.active?this.gamepad.labels():null,msg=preview?(preview.valid?"Place ":"Blocked: ")+preview.name+" · "+(l?l.lt+"/"+l.x:keyLabel(this.controls.keys.use)+"/"+keyLabel(this.controls.keys.tool))+" place / rotate":"";if(notice.textContent!==msg)notice.textContent=msg;}
-    const escapeLadder=this.player.climb||climbNearby(this);if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent=this.player.climb?"Climbing · Move up / down":"Walk toward ladder to climb";}
+    const escapeLadder=this.player.climb||climbNearby(this);if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent=this.player.climb?"Climbing · Move up / down":"Interact or walk toward the ladder to climb";}
     if(!escapeLadder&&!isWeaponSheathed(this.player)&&this.player.equipment.item("sword")?.weaponClass==="bow"&&(this.combat.draw||this.prompt.hidden)){this.prompt.hidden=false;this.prompt.textContent="E · Hold to draw bow · Release to shoot";}
     if(this.hallBowling?.holding){this.prompt.hidden=false;this.prompt.textContent="E · Bowl at foul line";}
     const interactKey=this.gamepad.active?this.gamepad.labels().rt:this.mobile.touch?"Hold":"Left click";

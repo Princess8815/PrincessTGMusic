@@ -198,7 +198,7 @@ export function centerOf(world,object) {
 // Outdoor cliff tiles describe rocky terrain, not a full-height invisible wall.
 export function usesSlopeCollision(world,tile){return tile==="^"&&world.id==="outside"&&typeof world.elevationAt==="function";}
 export function movementTerrainSpeed(world,x,y){const t=terrainAt(world,x,y);if(usesSlopeCollision(world,tileAt(world,x,y)))return .85;return naturalRadius(t,world.tileSize)!==null?1:t.speed;}
-export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false}={}) {
+export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false,allowPitDrop=false,allowShaftDrop=false}={}) {
   if(world.arcade&&radius>1){const a=x/world.tileSize,b=y/world.tileSize;if(a<10&&b<9)return false;if(b>HALL.foul&&b<51.6&&a>Math.min(laneX(0),laneX(HALL.count-1))-1.02&&a<Math.max(laneX(0),laneX(HALL.count-1))+1.02)return false;}
   if(groveShopBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize)||barrierBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize,world.assetPlayer,fromX/world.tileSize,fromY/world.tileSize))return false;
   // Check all four corners of the small player collision box, not the decorative gills.
@@ -209,7 +209,7 @@ export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrain
     if ((terrain.solid&&natural===null&&!(terrainSlopes&&usesSlopeCollision(world,tileAt(world,x+dx,y+dy)))&&!(allowWater&&tileAt(world,x+dx,y+dy)==="W"))||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
   }
   const t=world.tileSize;for(let ty=Math.floor((y-radius-t*.3)/t);ty<=Math.floor((y+radius+t*.3)/t);ty++)for(let tx=Math.floor((x-radius-t*.3)/t);tx<=Math.floor((x+radius+t*.3)/t);tx++){const cx=(tx+.5)*t,cy=(ty+.5)*t,obstacle=naturalRadius(terrainAt(world,cx,cy),t);if(obstacle>0&&overlapsNatural(x,y,radius,cx,cy,obstacle)&&!(overlapsNatural(fromX,fromY,radius,cx,cy,obstacle)&&naturalExit(x,y,fromX,fromY,cx,cy)))return false;}
-  if(pitCollision(world,x/t,y/t,radius/t,fromX/t,fromY/t)||shaftBlocked(world,x/t,y/t,radius/t)||objectBlocked(world,x/t,y/t,radius/t,fromX/t,fromY/t))return false;
+  if(pitCollision(world,x/t,y/t,radius/t,fromX/t,fromY/t,allowPitDrop)||!allowShaftDrop&&shaftBlocked(world,x/t,y/t,radius/t)||objectBlocked(world,x/t,y/t,radius/t,fromX/t,fromY/t))return false;
   return true;
 }
 export function nearestObject(world,player,range=64) {

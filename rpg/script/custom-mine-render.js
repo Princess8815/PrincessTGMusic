@@ -1,5 +1,5 @@
 import {roomCode,ROOM_WALLS} from "./room-terrain.js";
-import {pitAt,pitPoints,cutFloor,pitRimPoint} from "./custom-mines.js";
+import {pitAt,pitPoints,pitLadderGeometry,cutFloor,pitRimPoint} from "./custom-mines.js";
 export function cutExcavations(data,mines){
  const pits=[...mines];if(!pits.length)return data;
  const {positions,indices}=data,out=[];
@@ -34,7 +34,7 @@ export function drawExcavation(add,m,height){
  const q=pitPoints(m),[dx,dz]=q.dir,sideX=-dz,sideZ=dx,wood=0x775239,base=m.bottom;
  const box=(color,x,y,z,w,h,d)=>add("box",color,x,y,z,dx?d:w,h,dx?w:d);
  // Ladder against the opposite wall from the mine door, extending above the rim.
- const lx=q.ladder.x+.5-dx*.40,lz=q.ladder.y+.5-dz*.40,top=height(q.rim.x+.5,q.rim.y+.5)+.35;
+ const {x:lx,z:lz}=pitLadderGeometry(m),top=height(q.rim.x+.5,q.rim.y+.5)+.35;
  for(const s of [-1,1])box(wood,lx+sideX*s*.19,(base+top)/2,lz+sideZ*s*.19,.075,top-base,.085);
  for(let y=base+.18;y<top;y+=.23)box(0xc39a63,lx,y,lz,.44,.055,.09);
  // Vertical door sits on the actual cut face, with a timber lintel and stone jambs.
