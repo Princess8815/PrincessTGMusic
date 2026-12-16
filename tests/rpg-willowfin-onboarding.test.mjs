@@ -36,6 +36,22 @@ test("actual farming tools count only the same plots worked after Coralie finish
  assert.deepEqual(saved.tilled,["6,6"]);assert.deepEqual(saved.planted,["6,6"]);assert.deepEqual(saved.watered,["6,6"]);
  assert.equal(tutorial.stage,"marina","manual conversation still starts the lesson");
 });
+test("tutorial seed placement skips nearby old bare soil, and re-hoeing bare soil makes it eligible",()=>{
+ const {g,tutorial}=fixture("plant");const p=g.player;
+ const blank=()=>({crop:null,watered:0,growth:0,dead:false});
+ const plots={"5,6":blank(),"5,7":blank(),"5,8":{...blank(),crop:"cabbage"}};
+ Object.assign(g.world,{id:"outside",tileSize:10,areaAt:()=>({x:49,y:51}),visualTile:()=>"G",objects:[],regions:[],farmPlots:plots});
+ Object.assign(g,{scene:g.world,clock:{minutes:360},audio:{playEffect(){}}});
+ let seeds=4;g.inventory.count=()=>seeds;g.inventory.exchange=([{quantity}])=>{seeds-=quantity;return true;};
+ Object.assign(p,{x:55,y:55,facing:"down",seedChoice:"cabbage_seed"});p.skills.farming={level:1};
+ const tool=(toolType,radius)=>p.tool={toolType,radius};
+ tool("seed_bag",1);assert(interactFarm(g));assert.equal(seeds,4);assert.equal(plots["5,6"].crop,null);
+ p.y=65;tool("hoe",2);assert(interactFarm(g));assert.deepEqual(tutorial.state.tilled,["5,7"]);
+ assert.equal(plots["5,7"].watered,0);assert.equal(plots["5,8"].crop,"cabbage");
+ p.y=55;tool("seed_bag",2);assert(interactFarm(g));assert.equal(seeds,3);
+ assert.equal(plots["5,6"].crop,null);assert.equal(plots["5,7"].crop,"cabbage");
+ assert.deepEqual(tutorial.state.planted,["5,7"]);
+});
 test("legacy unfinished farm progress inferred from the field is cleared without touching later quests or rewards",()=>{
  const old={version:2,stage:"water",planted:["1,1"],watered:["1,1"],farmTaughtPlant:true,claims:["seeds","bronze"],houseSpawned:true};
  const updated=restoreOnboarding(old);assert.equal(updated.stage,"till");assert(updated.coralieBriefed);assert(!updated.farmTaughtPlant);
@@ -74,14 +90,14 @@ test("fresh farm requires four plants before the watering lesson and four watere
  g.inventory.count=()=>4;
  let shown,finish;
  tutorial.show=(lines,done)=>{shown=lines;finish=done;return true;};
- const line=()=>typeof shown[0][1]==="function"?shown[0][1](g):shown[0].text;
+ const line=()=>typeof shown[0][1]==="function"?shown[0][1](g):(shown[0].text??shown[0][1]);
  for(let x=1;x<=4;x++)g.world.farmPlots[x+",1"]={crop:null,watered:-1};
  tutorial.tilledPlots(Object.keys(g.world.farmPlots));assert.equal(tutorial.stage,"plant");
  assert(tutorial.talk(npc));assert.match(line(),/Plant four seeds/);assert.equal(shown.length,1);finish();
  for(let x=1;x<=3;x++){
   g.world.farmPlots[x+",1"].crop="cabbage";tutorial.planted([x+",1"]);
   assert.equal(tutorial.stage,"plant");assert.equal(tutorial.farmInstruction(),false);
-  assert(tutorial.talk(npc));assert.match(line(),/Plant four seeds/);assert.equal(shown.length,1);
+  assert(tutorial.talk(npc));assert.match(line(),new RegExp(x+"/4 tutorial seeds"));assert.equal(shown.length,1);
   assert.equal(tutorial.state.farmTaughtWater,false);
  }
  g.world.farmPlots["4,1"].crop="cabbage";tutorial.planted(["4,1"]);assert.equal(tutorial.stage,"water");

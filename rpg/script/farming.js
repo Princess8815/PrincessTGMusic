@@ -156,11 +156,22 @@ export function chooseFarmSeed(g){
 export function clearFarmSeedUnlessBag(player,nextTool){
  if(nextTool?.toolType!=="seed_bag")delete player.seedChoice;
 }
+function tutorialSeedTargets(g){
+ const targets=seedBagPlotKeys(g.world,g.player);
+ const inLesson=g.tutorial?.needsTutorialPlanting?.()===true;
+ return {targets:inLesson?targets.filter(k=>g.tutorial.tutorialTilled(k)):targets,unprepared:inLesson&&targets.length>0};
+}
+function tutorialHoeTargets(g){
+ const plots=g.world.farmPlots??{},inLesson=g.tutorial?.needsTutorialPlanting?.()===true;
+ return farmTargets(g.scene,g.player).map(({x,y})=>key(x,y)).filter(k=>!plots[k]||inLesson&&!plots[k].crop&&!plots[k].dead&&!g.tutorial.tutorialTilled(k));
+}
 function plantSelectedSeed(g){
+ const {targets:plots,unprepared}=tutorialSeedTargets(g);
+ if(!plots.length&&unprepared){g.notify("Use your hoe here first so this soil counts for Coralie.");return true;}
  if(!g.player.seedChoice)return chooseFarmSeed(g);
  const o=seedOptions(g).find(o=>o.id===g.player.seedChoice);
  if(!o?.limit){g.notify("That seed can’t be planted right now. Use the Seed Bag to choose another.");return true;}
- const plots=seedBagPlotKeys(g.world,g.player),n=Math.min(plots.length,g.inventory.count(o.id),o.limit);
+ const n=Math.min(plots.length,g.inventory.count(o.id),o.limit);
  if(!n){g.notify("You’re out of "+o.label+" seeds. Use the Seed Bag to choose another.");return true;}
  if(!g.inventory.exchange([{id:o.id,quantity:n}],[]))return true;
  const planted=plots.slice(0,n);
@@ -184,11 +195,11 @@ function wateringAction(g){
 export function farmPrompt(g,watering=wateringAction(g)){
  const p=g.player,near=nearbyPlot(g),type=p.tool?.toolType;
  if(watering)return watering.refill?"E · Refill watering can":"E · Water "+(watering.lesson?"tutorial plots":"dry plots")+" ("+watering.amount+"/"+p.tool.capacity+")";
- if(type==="seed_bag"&&seedBagPlots(g.scene,p).length)return "E · "+(p.seedChoice?"Plant "+(selectedSeedLabel(g)??"seeds"):"Choose seeds");
+ if(type==="seed_bag"&&seedBagPlots(g.scene,p).length){const {targets,unprepared}=tutorialSeedTargets(g);if(unprepared&&!targets.length)return "Hoe this soil for Coralie first";return "E · "+(p.seedChoice?"Plant "+(selectedSeedLabel(g)??"seeds"):"Choose seeds");}
  if(cropReady(g.world,near?.plot))return "E · Harvest "+cropDefs(g.world)[near.plot.crop].name;
  if(near?.plot.dead)return "E · Clear dead crop";
  if(near&&!near.plot.crop&&!["seed_bag","hoe","watering_can"].includes(type))return "Equip the Seed Bag to plant";
- if(type==="hoe"&&farmTargets(g.scene,p).some(t=>!g.world.farmPlots?.[key(t.x,t.y)]))return "E · Till soil";
+ if(type==="hoe"&&tutorialHoeTargets(g).length)return "E · Till soil";
  return null;
 }
 export function priorityWateringCan(g){return Boolean(wateringAction(g));}
@@ -210,7 +221,19 @@ export function interactFarm(g){
  if(near&&!near.plot.crop){
   if(!["seed_bag","hoe","watering_can"].includes(type)){g.notify("Select the Seed Bag in your farming tools to plant.");return true;}
  }
- if(type==="hoe"){const tiles=farmTargets(g.scene,p).filter(t=>!plots[key(t.x,t.y)]).slice(0,Math.max(0,MAX_FARM_PLOTS-Object.keys(plots).length));if(!tiles.length){g.notify("Farm plot limit reached.");return true;}for(const t of tiles){const k=key(t.x,t.y);g.world.farmFallow?.delete(k);plots[k]={crop:null,growth:0,watered:-1,dead:false};}waterNewPlotsInRain(g);g.notify("Tilled "+tiles.length+" plots.");if(tiles.length){g.audio.playEffect("mine");g.tutorial?.tilledPlots?.(tiles.map(t=>key(t.x,t.y)));}return true;}
+ if(type==="hoe"){
+  const targets=tutorialHoeTargets(g),available=Math.max(0,MAX_FARM_PLOTS-Object.keys(plots).length);
+  let created=0;const tilled=[];
+  for(const k of targets){
+   if(!plots[k]){
+    if(created>=available)continue;
+    g.world.farmFallow?.delete(k);plots[k]={crop:null,growth:0,watered:-1,dead:false};created++;
+   }
+   tilled.push(k);
+  }
+  if(!tilled.length){g.notify("Farm plot limit reached.");return true;}
+  waterNewPlotsInRain(g);g.notify("Tilled "+tilled.length+" plots.");g.audio.playEffect("mine");g.tutorial?.tilledPlots?.(tilled);return true;
+ }
  return false;
 }
 export function drawFarmTile(c,world,x,y,t){

@@ -115,7 +115,7 @@ function lessonControls(game={}){
 const plantingToolName=game=>game.player?.equipment?.item?.("seed_bag")?.name??"Rusty Sack";
 export function marinaToolHint(game={},type="hoe"){
  const {tool,act}=lessonControls(game),water=type==="watering_can";
- if(type==="seed_bag")return tool+" to select your "+plantingToolName(game)+". Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it on highlighted soil. Plant four seeds in soil you tilled since we met, then come talk to me.";
+ if(type==="seed_bag")return tool+" to select your "+plantingToolName(game)+". Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it on highlighted soil. Plant four seeds in soil you hoed since we met, then come talk to me.";
  return tool+" to switch tools until you see the "+(water?"watering can. Face your seedlings and "+act+" to water them. Water all four, then come back to me.":"hoe. Face a grass tile and "+act+" to till it.");
 }
 export function marinaTalkHint(game={},goMeet=false){
@@ -244,6 +244,10 @@ export class WillowfinTutorial{
  tracksFarmActions(){
   const s=this.state;return !this.replaying&&Boolean(s&&((s.stage==="marina"&&s.coralieBriefed)||["till","plant","water"].includes(s.stage)));
  }
+ needsTutorialPlanting(){
+  return this.tracksFarmActions()&&this.state.planted.length<STARTER_SEEDS;
+ }
+ tutorialTilled(k){return this.state?.tilled.includes(k)===true;}
  tilledPlots(keys){this.creditFarmAction("tilled",keys);}
  planted(keys){this.creditFarmAction("planted",keys);}
  wateredPlots(keys){this.creditFarmAction("watered",keys);}
@@ -467,7 +471,8 @@ export class WillowfinTutorial{
   if(name==="Coralie"&&["till","plant","water"].includes(this.stage)){
    if(this.farmInstruction()||this.recover(name))return true;
    const tool=this.stage==="water"?"watering_can":this.stage==="plant"?"seed_bag":"hoe";
-   return this.show([["Coralie",game=>marinaToolHint(game,tool)]]);
+   const reminder=this.stage==="plant"?"You have "+Math.min(STARTER_SEEDS,this.state.planted.length)+"/4 tutorial seeds planted. Use the hoe first on any empty soil you want to use for this lesson.":null;
+   return this.show([["Coralie",reminder??(game=>marinaToolHint(game,tool))]]);
   }
   if(this.talkScene(name)||this.recover(name))return true;
   if(name==="Blacksmith"&&!["mine","smelt","barReturn","smith","daggerReturn","equip","slime","bronzeReward"].includes(this.stage))return false;
