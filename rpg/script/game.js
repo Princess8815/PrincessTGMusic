@@ -66,7 +66,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=perf-212-1";
-import {GamepadControls} from "./gamepad-controls.js?v=chat-keyboard-4";
+import {GamepadControls} from "./gamepad-controls.js?v=achievements-full-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -114,7 +114,7 @@ export class VillageGame {
     this.mapHUD=new MapHUD(this);this.weatherHUD=new WeatherHUD(this);
     document.getElementById("open-map").addEventListener("click",()=>this.mapHUD.toggle());
     this.canOccupy=canOccupy;this.workQueue=new WorkQueue(this);this.combat=new Combat(this);
-    const achievements=document.getElementById("achievements-dialog");document.getElementById("open-achievements").onclick=()=>{if(!this.active||document.querySelector("dialog[open]"))return;this.clearKeys();this.mobile?.setMenu(false);this.desktopMouse?.release();checkAchievements(this);renderAchievements(document.getElementById("achievement-content"),this);achievements.showModal();};document.getElementById("close-achievements").onclick=()=>achievements.close();achievements.addEventListener("close",()=>{this.clearKeys();this.canvas.focus({preventScroll:true});});
+    const achievements=document.getElementById("achievements-dialog");document.getElementById("open-achievements").onclick=()=>{if(!this.active||document.querySelector("dialog[open]"))return;this.clearKeys();this.mobile?.setMenu(false);this.desktopMouse?.release();checkAchievements(this);const progress=document.getElementById("achievement-content");renderAchievements(progress,this);achievements.showModal();progress.scrollTop=0;};document.getElementById("close-achievements").onclick=()=>achievements.close();achievements.addEventListener("close",()=>{this.clearKeys();this.canvas.focus({preventScroll:true});});
     this.monsterNames=document.getElementById("monster-nameplates");try{this.monsterNames.checked=localStorage.getItem("rpg-monster-nameplates")!=="false";}catch{}this.monsterNames.addEventListener("change",()=>{if(this.player)this.player.showMonsterNames=this.monsterNames.checked;try{localStorage.setItem("rpg-monster-nameplates",String(this.monsterNames.checked));}catch{}});
     this.productionHUD=new ProductionHUD(this);this.questLog=new QuestLog(this);this.wardrobe=new Wardrobe(this);this.lodestones=new LodestoneHUD(this);document.getElementById("dungeon-discard").onclick=()=>{if(!this.world||!this.player||!this.scene.dungeon||!this.dungeonLoot?.length)return;if(confirm("Discard all collected dungeon loot?")){this.dungeonLoot=[];this.notify("Dungeon loot discarded.");}};this.life=new LifeSkills(this);
     this.servicesHUD=new ServicesHUD(()=>{this.clearKeys();if(this.active)this.canvas.focus();},this.productionHUD);

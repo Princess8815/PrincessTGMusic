@@ -228,7 +228,17 @@ body.rpg-controller-active *{
 
 #equipment-feedback.equipment-warning{color:#ff7676;font-weight:700}#game-message .rpg-toast.warning{color:#ff7676;font-weight:700}
 
-#achievements-dialog{width:min(96vw,1050px);max-height:95dvh;overflow:auto}.achievement-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.achievement-tile{background:#163235;border:1px solid #65827f;padding:12px;border-radius:8px;color:#cbd6cc}.achievement-tile.unlocked{border-color:#e7c56f;background:#304638;color:#fff0bd}.achievement-tile h3{margin:0 0 6px;font-size:1rem}.achievement-tile p{font-size:.85rem;margin:0 0 8px}.achievement-tile progress{width:100%;accent-color:#d9bd73}.achievement-tile small{font-size:.72rem}
+#achievements-dialog[open],body.touch-rpg #achievements-dialog[open]{
+ display:flex;flex-direction:column;position:fixed;inset:0;margin:0;
+ width:100%;max-width:none;height:100dvh;max-height:none;box-sizing:border-box;
+ padding:env(safe-area-inset-top,0px) max(clamp(12px,3vw,42px),env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(clamp(12px,3vw,42px),env(safe-area-inset-left,0px));
+ overflow:hidden;scrollbar-gutter:auto;border:0;border-radius:0;background:#173a3e;
+}
+#achievements-dialog > :is(.rpg-menu-tabs,.inventory-header){flex:none}
+#achievements-dialog > .inventory-header{position:static}
+#achievement-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 4px 64px}
+#achievement-content:focus-visible{outline-offset:-2px}
+.achievement-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}.achievement-tile{background:#163235;border:1px solid #65827f;padding:12px;border-radius:8px;color:#cbd6cc}.achievement-tile.unlocked{border-color:#e7c56f;background:#304638;color:#fff0bd}.achievement-tile h3{margin:0 0 6px;font-size:1rem}.achievement-tile p{font-size:.85rem;margin:0 0 8px}.achievement-tile progress{width:100%;accent-color:#d9bd73}.achievement-tile small{font-size:.72rem}
 
 dialog.rpg-console-keyboard{box-sizing:border-box;width:min(650px,94vw);max-height:85dvh;overflow:auto;padding:clamp(12px,3vw,22px) clamp(10px,3vw,20px) 56px}
 .rpg-console-keyboard output{display:block;min-height:2rem;margin:.6rem 0;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:700}
