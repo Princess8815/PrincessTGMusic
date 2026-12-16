@@ -440,12 +440,12 @@ export class WillowfinTutorial{
   if(!n||g.scene!==w||this.state.coralieGreeted||g.doorTravel||p.jumpActive||p.mount||g.combat.hostile())return false;
   const t=w.tileSize,px=p.x/t-.5,py=p.y/t-.5,dx=px-n.x,dy=py-n.y,d=Math.hypot(dx,dy);
   if(d>9){n.npcMoving=false;return false;}
-  if(d<=1.75){
+  if(d<=1.15){
    n.npcMoving=false;
    return Boolean(this.greet());
   }
   // Try a straight approach first, then skirt obstructions to either side.
-  const step=Math.min(d-1.55,Math.max(0,dt)*2.4);if(step<=0)return false;
+  const step=Math.min(d-1.08,Math.max(0,dt)*2.05);if(step<=0)return false;
   const heading=Math.atan2(dy,dx),wasCollected=n.collected;
   n.collected=true;
   const next=[0,.65,-.65,1.1,-1.1].map(a=>({x:n.x+Math.cos(heading+a)*step,y:n.y+Math.sin(heading+a)*step})).find(o=>canOccupy(w,(o.x+.5)*t,(o.y+.5)*t,p.radius,{terrainSlopes:true}));
