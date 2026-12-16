@@ -452,8 +452,7 @@ export class WillowfinTutorial{
   if(this.stage!=="marina"||!s.coralieGreeted)return false;
   // The current run owns this handout, even if an older reset kept the seed claim.
   const room=g.inventory.capacityFor(STARTER_SEED)>=STARTER_SEEDS;
-  const shown=this.show(room?[
-   ["Coralie","You made it! I’m Coralie. The farmhouse has been empty so long I started leaving it flowers."],
+  return this.show(room?[
    ["You","I still can't believe the house is mine."],
    ["Coralie","Let me teach you how to farm! Here are four cabbage seeds to get started."],
    ["Coralie",game=>marinaToolHint(game)],

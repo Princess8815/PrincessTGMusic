@@ -237,3 +237,13 @@ test("open Coralie dialogue refreshes in place through the input tracker",()=>{
   assert.equal(done,0);next.onclick();assert.equal(done,1);
  }finally{globalThis.document=original;}
 });
+
+test("Coralie says hello once, then a separate interaction starts the first farming lesson",()=>{
+ const npc={id:"tutorial-marina",name:"Coralie",x:5,y:4},world={tileSize:48},state=restoreTutorial({version:2,stage:"marina"});
+ let qty=0,done,lines;
+ const game={world,scene:world,player:{x:264,y:264,radius:11,equipment:{get:()=>null}},combat:{hostile:()=>false},inventory:{capacityFor:()=>4,add:(_,n)=>{qty+=n;return true;}},featureState:{[TUTORIAL_ID]:state}};
+ const t=Object.assign(Object.create(WillowfinTutorial.prototype),{game,npcs:[npc],show(list,cb){lines=list;done=cb;return true;},dirty(){},updateHint(){},setStage(stage){state.stage=stage;}});
+ assert(t.firstGreeting(0));assert.equal(lines.length,1);done();assert.equal(qty,0);
+ assert(!t.firstGreeting(0));assert(t.talk(npc));assert.match(lines[0][1],/house is mine/);assert.match(lines[1][1],/four cabbage seeds/);
+ done();assert.equal(qty,4);assert.equal(state.stage,"till");
+});
