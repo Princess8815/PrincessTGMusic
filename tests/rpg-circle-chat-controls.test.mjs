@@ -26,6 +26,12 @@ test("RPG chat hides its home bubble and offers controller typing, sending and b
  assert.equal(rpgChatPadAction(pressed(BUTTON.y)),"send");
  assert.equal(rpgChatPadAction(pressed(BUTTON.b,BUTTON.y)),"back");
  assert.equal(rpgChatPadAction(pressed(BUTTON.a)),null);
+ assert.equal(rpgChatPadAction(pressed(BUTTON.a),{composer:true}),"type");
+ assert.equal(rpgChatPadAction(pressed(BUTTON.up),{composer:true}),"settings");
+ assert.equal(rpgChatPadAction(pressed(BUTTON.up),{composer:false}),null);
+ const keyboard=readFileSync(new URL("../rpg/script/console-keyboard.js",import.meta.url),"utf8");
+ assert.match(keyboard,/innerHeight-top\+7/);
+ assert.match(keyboard,/dataset\.chatTopRow/);
  const css=readFileSync(new URL("../rpg/styles/quick-wheel.css",import.meta.url),"utf8");
  assert.match(css,/\.ptg-global-chat\.gc-rpg \.gc-toggle\{display:none!important\}/);
 });

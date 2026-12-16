@@ -238,3 +238,16 @@ dialog.rpg-console-keyboard{box-sizing:border-box;width:min(650px,94vw);max-heig
 .rpg-console-colors{display:grid;gap:.5rem}
 .rpg-console-colors label{display:grid;grid-template-columns:5rem 1fr;align-items:center}
 .rpg-console-colors input{width:100%}
+
+/* The controller chat keyboard sits directly above the gameplay hotbar. */
+dialog.rpg-console-keyboard.rpg-chat-keyboard{
+ position:fixed;inset:auto auto var(--rpg-chat-keyboard-bottom,8rem) 50%;
+ transform:translateX(-50%);margin:0;width:min(630px,calc(100vw - 1rem));
+ max-height:min(63dvh,calc(100dvh - var(--rpg-chat-keyboard-bottom,8rem) - 8px));
+ padding:.55rem .7rem 2.35rem;overflow:auto;
+}
+dialog.rpg-chat-keyboard::backdrop{background:transparent}
+.rpg-chat-keyboard output{max-height:4.3rem;overflow:auto;margin:.32rem 0;min-height:1.35rem}
+.rpg-chat-keyboard .rpg-console-keys button{min-height:29px}
+.rpg-chat-keyboard .rpg-console-actions{gap:4px;margin:.38rem 0 0}
+.rpg-chat-keyboard .rpg-controller-menu-help{position:absolute;bottom:.24rem;max-width:calc(100% - .8rem);padding:3px 6px;font-size:.68rem}

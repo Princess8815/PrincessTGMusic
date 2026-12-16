@@ -138,6 +138,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  function setView(next,focus=true){
   const needsRules=rulesStatus?.accepted===false;
   view=needsRules?"rules":next;
+  if(rpgRoom)panel.dataset.chatView=view;
   chat.hidden=view!=="chat"||!user;settings.hidden=view!=="settings";rules.hidden=view!=="rules";
   shortcuts.hidden=view!=="codes";actionView.hidden=view!=="action";
   settingsToggle.disabled=rulesStatus?.accepted!==true;
@@ -224,7 +225,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    title.focus();
   }else{
    if(panel.open)panel.close();
-   view="chat";chat.hidden=false;settings.hidden=rules.hidden=shortcuts.hidden=actionView.hidden=true;
+   view="chat";panel.dataset.chatView=view;chat.hidden=false;settings.hidden=rules.hidden=shortcuts.hidden=actionView.hidden=true;
    lastFeed="";
    if(wasInteractive&&!gameScreen?.hidden)document.getElementById("world-canvas")?.focus({preventScroll:true});
   }
@@ -254,6 +255,10 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    setRpgMode(false);e.preventDefault();
   });
   panel.addEventListener("ptg-rpg-chat-mode",e=>{if(setRpgMode(!chatInteractive))e.preventDefault();});
+  panel.addEventListener("ptg-rpg-chat-settings",e=>{
+   if(!chatInteractive||!rulesStatus?.accepted||view!=="chat")return;
+   setView("settings");e.preventDefault();
+  });
   panel.addEventListener("ptg-rpg-chat-mobile-menu",e=>{if(mobileChat()&&setRpgMode(true,{fromMenu:true}))e.preventDefault();});
   if(gameScreen)new MutationObserver(()=>{
    setRpgMode(false);
