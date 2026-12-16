@@ -1,7 +1,9 @@
+import {paintCharacterHeads} from "./character-preview-3d.js?v=model-head-2";
+import {equippedVisuals} from "./world-art-3d.js";
 import {DEFAULT_KEYS,keyLabel} from "./controls.js";
 import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
-import {walkScriptedNpc} from "./npcs.js";
+import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js";
 import {CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js";
 
@@ -374,15 +376,14 @@ export class WillowfinTutorial{
   const portrait=document.createElement("canvas");portrait.width=112;portrait.height=112;portrait.setAttribute("aria-hidden","true");
   const copy=document.createElement("p");copy.className="willow-subtitle";
   const next=document.createElement("button");next.type="button";let index=0;
-  const portraits={...PEOPLE,Blacksmith:g.world.interiors?.blacksmith?.objects?.find(o=>o.id==="blacksmith-worker"),Player:g.player.character,You:g.player.character};
+  const playerLook={...g.player.character,gear:equippedVisuals(g.player.equipment)};
+  const portraits={...PEOPLE,Blacksmith:g.world.interiors?.blacksmith?.objects?.find(o=>o.id==="blacksmith-worker"),Player:playerLook,You:playerLook};
   const render=()=>{
    const entry=lines[index],name=entry.speaker??entry[0],line=entry.text??entry[1],expression=entry.expression??"";
    title.textContent=name==="Player"?(g.player.character.name||"You"):name;copy.textContent=typeof line==="function"?line(g):line;next.textContent=index===lines.length-1?"Done":"Continue";
    const dual=name==="Coralie and Puddleton",style=portraits[name];portrait.hidden=!style&&!dual;portrait.dataset.expression=expression;
-   const c=portrait.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,112,112);
-   const paint=(look,x,scale,dir)=>{c.save();c.translate(x,62);c.scale(scale,scale);g.renderer.drawAxolotl(c,0,0,dir,0,true,null,{...look,...(expression==="blush"?{blush:true}:{})});c.restore();};
-   if(dual){paint(PEOPLE.Coralie,32,1.0,"right");paint(PEOPLE.Puddleton,80,1.0,"left");}
-   else if(style)paint(style,56,1.75,expression==="exchangeGlances"?"left":"down");
+   const turn=index,looks=dual?[PEOPLE.Coralie,PEOPLE.Puddleton]:style?[style]:[];
+   void paintCharacterHeads(portrait,looks.map(look=>expression==="blush"?{...look,blush:true}:look),()=>d.open&&portrait.isConnected&&index===turn);
   };
   this.advance=()=>{if(++index<lines.length){render();return;}this.advance=null;d.close();done();};
   next.onclick=()=>this.advance?.();d.replaceChildren(title,portrait,copy,next);render();d.showModal();next.focus();return true;
@@ -420,7 +421,7 @@ export class WillowfinTutorial{
   if(this.stage!=="marina")return;
   const missing=this.state.claims.includes("seeds")?0:Math.max(0,4-(g.inventory.count?.("wild_seed")??0));
   const room=!missing||g.inventory.capacityFor("wild_seed")>=missing;
-  this.show(room?[
+  const shown=this.show(room?[
    ["Coralie","You made it! I’m Coralie. The farmhouse has been empty so long I started leaving it flowers."],
    ["You","I still can't believe the house is mine."],
    ["Coralie",missing===4?"Here are four seeds! Let’s get them in the ground.":missing?"Here, these will top up your seeds.":"You’ve already got seeds."],
@@ -431,6 +432,26 @@ export class WillowfinTutorial{
    const can=g.player.equipment.get("watering_can");if(can)g.waterSupply[can.id]=Math.max(g.waterSupply[can.id]??0,g.player.equipment.item("watering_can")?.capacity??1);
    if(!this.state.claims.includes("seeds"))this.state.claims.push("seeds");this.setStage("till");this.updateHint("till");
   });
+  if(shown&&!this.state.coralieGreeted){this.state.coralieGreeted=true;this.dirty();}
+  return shown;
+ }
+ firstGreeting(dt){
+  const g=this.game,p=g.player,w=g.world,n=this.npcs.find(o=>o.id==="tutorial-marina"&&!o.collected);
+  if(!n||g.scene!==w||this.state.coralieGreeted||g.doorTravel||p.jumpActive||p.mount||g.combat.hostile())return false;
+  const t=w.tileSize,px=p.x/t-.5,py=p.y/t-.5,dx=px-n.x,dy=py-n.y,d=Math.hypot(dx,dy);
+  if(d>9){n.npcMoving=false;return false;}
+  if(d<=1.75){
+   n.npcMoving=false;
+   return Boolean(this.greet());
+  }
+  // Try a straight approach first, then skirt obstructions to either side.
+  const step=Math.min(d-1.55,Math.max(0,dt)*2.4);if(step<=0)return false;
+  const heading=Math.atan2(dy,dx),wasCollected=n.collected;
+  n.collected=true;
+  const next=[0,.65,-.65,1.1,-1.1].map(a=>({x:n.x+Math.cos(heading+a)*step,y:n.y+Math.sin(heading+a)*step})).find(o=>canOccupy(w,(o.x+.5)*t,(o.y+.5)*t,p.radius,{terrainSlopes:true}));
+  n.collected=wasCollected;
+  if(next){faceNpcMotion(n,next.x-n.x,next.y-n.y,true);Object.assign(n,next);}else faceNpcMotion(n,0,0,false);
+  return false;
  }
  tick(dt){
   const g=this.game,s=this.stage;if(!s||!g.loading.hidden||g.developer?.active||g.saves?.blocked)return;
@@ -440,6 +461,7 @@ export class WillowfinTutorial{
   }
   if(this.replaying||s==="intro"||!g.player.character.name){this.hint.hidden=true;this.openStartup();return;}
   if(g.paused()||g.mobile.menuOpen){this.hint.hidden=true;return;}
+  if(s==="marina"&&this.firstGreeting(dt))return;
   const npc=this.npcs.find(n=>n.walkingIn&&!n.collected);
   if(npc&&g.scene===g.world){
    const t=g.world.tileSize,remaining=walkScriptedNpc(npc,npc.home.x,npc.home.y,dt,1.4,"down");
@@ -493,7 +515,7 @@ export class WillowfinTutorial{
   const inventory=xbox?"B":ps?"Circle":touch?"Inventory":keyLabel(k.inventory);
   const craft=xbox?"X":ps?"Square":touch?"Menu → Crafting":keyLabel(k.craft);
   const hint={
-   marina:g.scene===g.world?"Walk up to Coralie  |  "+interact+" · Talk":null,
+   marina:g.scene===g.world?(this.state.coralieGreeted?"Talk to Coralie  |  "+interact:"Coralie is coming to greet you."):null,
    till:(g.tools?.currentType==="hoe"?"":tool+" · Select hoe  |  ")+interact+" · Till soil",
    plant:interact+" · Plant seeds ("+this.state?.planted.length+"/4)",
    water:(g.tools?.currentType==="watering_can"?"":tool+" · Select watering can  |  ")+interact+" · Water seedlings ("+this.state?.watered.length+"/4)",

@@ -45,7 +45,7 @@ export async function enhanceRpgChatPortrait(document,placeholder,record){
  const model=safeRpgChatPortrait(record);
  if(!model)return;
  try{
-  rigModule??=import("../rpg/script/character-preview-3d.js?v=live-head-1");
+  rigModule??=import("../rpg/script/character-preview-3d.js?v=model-head-2");
   const url=await (await rigModule).characterPortraitUrl(model);
   if(!placeholder.isConnected||typeof url!=="string"||!/^data:image\/(?:png|jpeg|webp);base64,/.test(url))return;
   const img=document.createElement("img");

@@ -25,7 +25,7 @@ export function restoreOnboarding(raw){
  const original=raw?.stage,valid=FARM_STAGES.includes(original)||Object.hasOwn(OBJECTIVES,original)||OLD_STAGES.includes(original);
  const legacy=valid&&raw.version!==VERSION;
  const stage=!valid?"intro":legacy&&OLD_STAGES.includes(original)?"villageIntro":original;
- return {version:VERSION,stage,houseSpawned:valid&&raw.houseSpawned===true,openingSeen:valid&&(raw.openingSeen===true||stage!=="intro"),reviewCreator:stage==="intro"&&raw?.reviewCreator===true,
+ return {version:VERSION,stage,houseSpawned:valid&&raw.houseSpawned===true,openingSeen:valid&&(raw.openingSeen===true||stage!=="intro"),reviewCreator:stage==="intro"&&raw?.reviewCreator===true,coralieGreeted:raw?.coralieGreeted===true,
   planted:arr(raw?.planted,4,x=>typeof x==="string"&&FARM_KEYS.test(x)),watered:arr(raw?.watered,4,x=>typeof x==="string"&&FARM_KEYS.test(x)),met:arr(raw?.met,5,stringId),
   mined:arr(raw?.mined,2,x=>["copper_ore","tin_ore"].includes(x)),felled:raw?.felled===true,
   craftedArrows:Number.isSafeInteger(raw?.craftedArrows)?Math.min(100,Math.max(0,raw.craftedArrows)):0,fish:stringId(raw?.fish)?raw.fish:null,

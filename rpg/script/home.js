@@ -1,6 +1,6 @@
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=chat-overlay-1";
-import { VillageGame } from "./game.js?v=quest-tracking-1";
+import { VillageGame } from "./game.js?v=model-head-2";
 import {installQuickWheel} from "./quick-wheel.js?v=chat-layout-3";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 

@@ -182,3 +182,15 @@ test("first-person watering points at Coralie or shows no hint, never the reticl
  marina.collected=true;assert.equal(anchor(),null);assert.equal(coords.length,1);
  game.renderer.firstPersonActive=false;assert.deepEqual(anchor(),{x:64,y:38});assert.deepEqual(coords.at(-1),[120,220]);
 });
+
+test("Coralie starts her first greeting only once and does not lose it if dialogue could not open",()=>{
+ const state=restoreTutorial({version:2,stage:"marina"});
+ const ctx={stage:"marina",state,game:{inventory:{count:()=>0,capacityFor:()=>4}},show:()=>false,dirty(){this.saves=(this.saves??0)+1;}};
+ assert.equal(WillowfinTutorial.prototype.greet.call(ctx),false);
+ assert.equal(state.coralieGreeted,false);
+ ctx.show=()=>true;
+ assert.equal(WillowfinTutorial.prototype.greet.call(ctx),true);
+ assert.equal(restoreTutorial(JSON.parse(JSON.stringify(state))).coralieGreeted,true);
+ WillowfinTutorial.prototype.greet.call(ctx);
+ assert.equal(ctx.saves,1);
+});

@@ -55,7 +55,7 @@ import {ProductionHUD} from "./production-hud.js";
 import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
-import {DialogueHUD,loadDialogues} from "./dialogue.js?v=live-head-1";
+import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
 import {MapHUD} from "./maps.js?v=quest-tracking-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
@@ -88,7 +88,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=quest-tracking-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=model-head-2";
 
 export class VillageGame {
   constructor(audio) {
