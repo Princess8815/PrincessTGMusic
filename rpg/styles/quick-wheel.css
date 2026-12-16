@@ -41,6 +41,8 @@
 }
 
 .ptg-global-chat.gc-rpg .gc-toggle{display:none!important}
+body:not(.touch-rpg) #rpg-game-actions .rpg-touch-chat-entry{display:none!important}
+@media(pointer:coarse){body:not(.touch-rpg) #rpg-game-actions .rpg-touch-chat-entry{display:block!important}}
 .quick-wheel-option[data-chat-alert=unread],.rpg-chat-hud-alert[data-chat-alert=unread]{--rpg-chat-glow:#ffe176}
 .quick-wheel-option[data-chat-alert=mention],.rpg-chat-hud-alert[data-chat-alert=mention]{--rpg-chat-glow:#77f3a2}
 .rpg-quick-wheel .quick-wheel-option:is([data-chat-alert=unread],[data-chat-alert=mention]){border-color:var(--rpg-chat-glow);box-shadow:0 0 12px var(--rpg-chat-glow)}

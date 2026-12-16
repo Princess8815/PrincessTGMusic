@@ -17,8 +17,9 @@ const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged,watchMembership=null){
  if(document.querySelector(".ptg-global-chat"))return;
- const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-corner-2":""),import.meta.url);document.head.append(style);
+ const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-layout-3":""),import.meta.url);document.head.append(style);
  const gameScreen=rpgRoom?document.getElementById("game-screen"):null;
+ const mobileChat=()=>document.body.classList.contains("touch-rpg")||matchMedia("(pointer: coarse)").matches;
  let overlayVisible=true,chatInteractive=false,arrivalFeed=null;
  const widget=el("aside");widget.className="ptg-global-chat";if(rpgRoom)widget.classList.add("gc-rpg");widget.setAttribute("aria-label",roomTitle);
  const panel=el(rpgRoom?"dialog":"section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
@@ -200,16 +201,17 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  }
  window.addEventListener("storage",event=>{if(user&&event.key===seenKey())showUnread();});
  const overlayKey=()=>"ptg-rpg-chat-overlay:"+user?.uid;
- function setRpgMode(interactive){
-  const mode=rpgChatCornerState({enabled:overlayVisible,inGame:!!gameScreen&&!gameScreen.hidden,signedIn:!!user,interactive});
+ function setRpgMode(interactive,{fromMenu=false}={}){
+  const mobile=mobileChat();
+  const mode=rpgChatCornerState({enabled:overlayVisible||(fromMenu&&mobile),inGame:!!gameScreen&&!gameScreen.hidden,signedIn:!!user,interactive});
   if(interactive&&(mode!=="chat"||document.querySelector("dialog[open]:not(#ptg-global-chat-panel)")))return false;
   const wasInteractive=chatInteractive;
   chatInteractive=mode==="chat";
   panel.dataset.rpgMode=mode;
   panel.hidden=mode==="hidden";
   list.inert=!interactive;
-  modeButton.textContent=interactive?"Gaming mode":"Chat mode";
-  modeButton.title=interactive?"D-pad Right: back to the game":"D-pad Right: type and browse chat";
+  modeButton.textContent=interactive?(mobile?"Close":"Gaming mode"):"Chat mode";
+  modeButton.title=mobile?"Back to the game":interactive?"D-pad Right: back to the game":"D-pad Right: type and browse chat";
   toggle.setAttribute("aria-expanded",String(!panel.hidden));
   closeReport(false);closeDirect(false);
   if(interactive){
@@ -249,6 +251,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    setRpgMode(false);e.preventDefault();
   });
   panel.addEventListener("ptg-rpg-chat-mode",e=>{if(setRpgMode(!chatInteractive))e.preventDefault();});
+  panel.addEventListener("ptg-rpg-chat-mobile-menu",e=>{if(mobileChat()&&setRpgMode(true,{fromMenu:true}))e.preventDefault();});
   if(gameScreen)new MutationObserver(()=>{
    setRpgMode(false);
   }).observe(gameScreen,{attributes:true,attributeFilter:["hidden"]});

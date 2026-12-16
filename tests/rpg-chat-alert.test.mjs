@@ -54,7 +54,12 @@ test("corner feed defaults on, while off prevents Right D-pad from activating ch
  assert.equal(rpgChatCornerState({...game,enabled:false,interactive:true}),"hidden");
  assert.equal(rpgChatCornerState({...game,inGame:false}),"hidden");
  assert.equal(rpgChatCornerState({...game,signedIn:false}),"hidden");
- const css=readFileSync(new URL("../styles/site-global-chat.css",import.meta.url),"utf8").split("RPG chat lives")[1];
+ const layouts=readFileSync(new URL("../styles/site-global-chat.css",import.meta.url),"utf8").split("RPG chat lives")[1];
+ const css=layouts.split("Touch players")[0];
+ assert.match(layouts,/body\.touch-rpg[^\n]+\[data-rpg-mode=game\]\{display:none!important\}/);
+ assert.match(layouts,/body\.touch-rpg[^\n]+\[data-rpg-mode=chat\]\{[\s\S]+?width:min\(680px/);
+ assert.match(readFileSync(new URL("../rpg/index.html",import.meta.url),"utf8"),/id="open-rpg-mobile-chat"[^>]*>Chat<\/button>/);
+ assert.match(css,/data-rpg-mode=chat\]\{background:#111322e8/);
  assert.match(css,/background:transparent;border:0;box-shadow:none/);
  assert.doesNotMatch(css,/data-rpg-mode=(?:game|chat)\]\s*\{[^}]*\b(?:height|width|inset):/);
 });

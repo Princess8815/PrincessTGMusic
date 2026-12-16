@@ -103,11 +103,12 @@
 /* RPG chat lives in the lower-right HUD corner, above the quick-use controls. */
 .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{
  inset:auto max(.85rem,env(safe-area-inset-right)) calc(max(.75rem,env(safe-area-inset-bottom)) + 84px) auto;
- width:min(385px,calc(100vw - 1.7rem));height:min(220px,36dvh);max-height:calc(100dvh - 116px);
+ width:min(48vw,920px);height:min(46dvh,560px);max-height:calc(100dvh - 116px);
  background:transparent;border:0;box-shadow:none;
  backdrop-filter:none;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;
 }
 .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game]{pointer-events:none}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]{background:#111322e8;box-shadow:0 5px 18px #0008}
 .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]::backdrop{background:transparent}
 .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] :is(.gc-head,.gc-form){background:transparent;border-color:transparent;padding-inline:.45rem}
 .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-head{padding:.18rem .45rem .18rem .62rem;min-height:32px}
@@ -119,4 +120,19 @@
 .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-policy{margin:.1rem .5rem;font-size:.66rem}
 .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-rpg-portrait{flex-basis:22px;width:22px;height:22px}
 .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .rpg-controller-menu-help{position:static;transform:none;max-width:none;width:auto;box-shadow:none;border:0;border-radius:0;padding:.25rem .5rem;font-size:.69rem;background:transparent;text-shadow:inherit}
-@media(max-width:550px){.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{width:min(360px,calc(100vw - 1.25rem));height:min(205px,42dvh);bottom:calc(max(.45rem,env(safe-area-inset-bottom)) + 74px);right:max(.55rem,env(safe-area-inset-right))}}
+@media(max-width:550px){.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{width:min(64vw,360px);height:min(46dvh,260px);bottom:calc(max(.45rem,env(safe-area-inset-bottom)) + 74px);right:max(.55rem,env(safe-area-inset-right))}}
+/* Touch players open a dedicated chat sheet from the game's menu, never a passive feed. */
+body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game]{display:none!important}
+body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]{
+ inset:auto max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) auto;
+ width:min(680px,calc(100vw - 1rem));height:min(74dvh,560px);max-height:calc(100dvh - 1rem);
+}
+body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-rpg-mode{min-height:40px}
+body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-list{font-size:.88rem}
+@media(pointer:coarse){
+ .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game]{display:none!important}
+ .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]{
+  inset:auto max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) auto;
+  width:min(680px,calc(100vw - 1rem));height:min(74dvh,560px);max-height:calc(100dvh - 1rem);
+ }
+}
