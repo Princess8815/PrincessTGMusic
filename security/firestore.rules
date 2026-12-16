@@ -273,6 +273,13 @@ service cloud.firestore {
     }
 
     function rpgSlot(id) { return id in ['character','character2','character3']; }
+    // Owner testing only: don't unlock the roster for public accounts on the shared project.
+    function rpgModePilot() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('status','active') == 'active';
+    }
+
     function rpgMode(s) { return s is map ? s.get('features',{}).get('characterMode',null) : null; }
     function rpgIron(s) { return rpgMode(s) != null && rpgMode(s).iron == true; }
     function rpgTraveler(s) { return rpgMode(s) != null && rpgMode(s).traveler == true; }
@@ -300,7 +307,7 @@ service cloud.firestore {
       function newSlotAuthorized(s) {
         return s == null ? saveId == 'character' : nameKey(s) == null && ( (rpgMode(s) == null
           ? saveId == 'character' && retired(s) == null
-          : modeValid(rpgMode(s)) && !named(s) && retired(s) == null));
+          : rpgModePilot() && modeValid(rpgMode(s)) && !named(s) && retired(s) == null));
       }
       function modeTransition(s,old) {
         let before = old.get('features',{});
@@ -310,7 +317,7 @@ service cloud.firestore {
         return before.get('hardcoreDeath',null) == null
           && after.get('characterNameKey',null) == before.get('characterNameKey',null)
           && (prior == null
-            ? (next == null ? after.get('hardcoreDeath',null) == null : (saveId == 'character' && modeValid(next) && after.get('hardcoreDeath',null) == null && (!named(s) || named(old))))
+            ? (next == null ? after.get('hardcoreDeath',null) == null : (saveId == 'character' && rpgModePilot() && modeValid(next) && after.get('hardcoreDeath',null) == null && (!named(s) || named(old))))
             : (s is map && next == prior && (!named(s) || named(old)) && retirementValid(after.get('hardcoreDeath',null),s)));
       }
       function validCharacter(c) {
@@ -473,7 +480,7 @@ service cloud.firestore {
         return validSaveEnvelope(d) && (d.state == null
           || ((resource != null && resource.data.state is map ? validGameplayUpdate(d.state, resource.data.state) : validGameplayState(d.state)) && validSaveCharacter(d.state)));
       }
-      allow get: if isOwner(uid) && rpgSlot(saveId);
+      allow get: if isOwner(uid) && rpgSlot(saveId) && (saveId == 'character' || rpgModePilot());
       function oldBankCapacity() {
         return resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['bank']) ? resource.data.state.bank.capacity : 100;
       }
