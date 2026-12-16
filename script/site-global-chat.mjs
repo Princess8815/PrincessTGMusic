@@ -18,7 +18,7 @@ const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged,watchMembership=null){
  if(document.querySelector(".ptg-global-chat"))return;
- const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-map-gap-1":""),import.meta.url);document.head.append(style);
+ const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-chat-menu-visibility-1":""),import.meta.url);document.head.append(style);
  const gameScreen=rpgRoom?document.getElementById("game-screen"):null;
  const mobileChat=()=>document.body.classList.contains("touch-rpg")||matchMedia("(pointer: coarse)").matches;
  let overlayVisible=true,chatInteractive=false,arrivalFeed=null;

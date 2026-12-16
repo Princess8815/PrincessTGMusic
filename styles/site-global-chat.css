@@ -164,3 +164,9 @@ body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat
   position:absolute;inset:auto 0 calc(var(--rpg-dock-feed-gap,38px) + 2px) auto;max-width:min(100%,340px);padding:.1rem .25rem;text-align:right;
  }
 }
+
+/* Pause the passive chat HUD, not conversation state, while an RPG menu is visible. */
+body:has(#rpg-game-actions:not([hidden]),dialog[open]:not(#ptg-global-chat-panel))
+ :is(.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game],.game-hud .rpg-chat-hud-alert){
+ display:none!important;
+}
