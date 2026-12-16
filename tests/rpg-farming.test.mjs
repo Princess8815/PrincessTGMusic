@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {rectangleForRadius,advanceFarm,seedBagPlots,emptyPlotReverts,interactFarm,clearFarmSeedUnlessBag,CROPS} from "../rpg/script/farming.js";
+import {rectangleForRadius,advanceFarm,seedBagPlots,emptyPlotReverts,farmPrompt,interactFarm,priorityWateringCan,clearFarmSeedUnlessBag,CROPS} from "../rpg/script/farming.js";
 test("regular cabbage is a level-one spring crop",()=>{assert.equal(CROPS.cabbage.level,1);assert.deepEqual(CROPS.cabbage.seasons,["Spring"]);assert.equal(CROPS.red_cabbage.level>1,true);});
 test("hoe radius yields exactly n tiles and chooses closest factor pair",()=>{assert.deepEqual([1,2,3,4,6,9].map(rectangleForRadius),[{width:1,length:1},{width:1,length:2},{width:1,length:3},{width:2,length:2},{width:2,length:3},{width:3,length:3}]);});
 test("only watered plots grow once at the new day",()=>{const game={clock:{minutes:1800},farmLastDay:0,world:{farmPlots:{a:{crop:"turnip",growth:0,watered:0,dead:false},b:{crop:"turnip",growth:0,watered:-1,dead:false}}}};advanceFarm(game);assert.equal(game.world.farmPlots.a.growth,1);assert.equal(game.world.farmPlots.b.growth,0);advanceFarm(game);assert.equal(game.world.farmPlots.a.growth,1);});
@@ -39,4 +39,20 @@ test("daily decay removes only unplanted plots, and does not reroll within the d
  advanceFarm(g);const remaining=Object.keys(plots).length;
  assert(remaining>850&&remaining<950);assert.equal(plots[doomed].crop,"turnip");
  advanceFarm(g);assert.equal(Object.keys(plots).length,remaining);
+});
+
+test("a watering can waters dry crops in its area instead of harvesting or planting",()=>{
+ const farmPlots={"5,6":{crop:"cabbage",growth:5,watered:-1},"4,6":{crop:"cabbage",growth:0,watered:-1},"5,7":{crop:null,watered:-1},"4,7":{crop:"cabbage",growth:0,watered:0},"5,8":{crop:"cabbage",growth:0,watered:-1}};
+ const world={id:"outside",tileSize:10,areaAt:()=>({x:49,y:51}),visualTile:()=>"G",objects:[],regions:[],farmPlots};
+ const g={world,scene:world,clock:{minutes:360},player:{x:55,y:55,facing:"down",tool:{toolType:"watering_can",radius:4,capacity:5}},tools:{currentId:"can"},waterSupply:{can:5},audio:{playEffect(){}},notify(){}};
+ assert(priorityWateringCan(g));assert.match(farmPrompt(g),/Water dry crops/);assert(interactFarm(g));
+ assert.equal(g.waterSupply.can,3);assert.equal(farmPlots["5,6"].growth,5);assert.equal(farmPlots["4,6"].watered,0);
+ assert.equal(farmPlots["5,7"].watered,-1);assert.equal(farmPlots["5,8"].watered,-1);
+ assert(!priorityWateringCan(g));assert.match(farmPrompt(g),/Harvest Cabbage/);
+});
+test("dry crops within the can radius can be watered past an empty tilled plot",()=>{
+ const farmPlots={"5,6":{crop:null,watered:-1},"5,7":{crop:"cabbage",growth:0,watered:-1}};
+ const world={id:"outside",tileSize:10,areaAt:()=>({x:49,y:51}),visualTile:()=>"G",objects:[],regions:[],farmPlots};
+ const g={world,scene:world,clock:{minutes:360},player:{x:55,y:55,facing:"down",tool:{toolType:"watering_can",radius:2,capacity:5}},tools:{currentId:"can"},waterSupply:{can:5},audio:{playEffect(){}},notify(){}};
+ assert(interactFarm(g));assert.equal(farmPlots["5,7"].watered,0);assert.equal(farmPlots["5,6"].watered,-1);
 });

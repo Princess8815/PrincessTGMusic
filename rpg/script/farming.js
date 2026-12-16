@@ -163,34 +163,45 @@ function plantSelectedSeed(g){
 export function cropReady(world,plot){return !!plot?.crop&&!plot.dead&&plot.growth>=cropDefs(world)[plot.crop]?.days;}
 export function readyFarmPlot(g){const near=nearbyPlot(g);return cropReady(g.world,near?.plot)?near:null;}
 export function priorityFarmPlot(g){if(seedBagPlots(g.scene,g.player).length)return true;const near=nearbyPlot(g);return near&&(cropReady(g.world,near.plot)||near.plot.dead||!near.plot.crop&&!["hoe","watering_can"].includes(g.player.tool?.toolType))?near:null;}
-export function farmPrompt(g){
+function wateringAction(g){
+ const p=g.player;if(p.tool?.toolType!=="watering_can")return null;
+ const day=farmDay(g.clock.minutes),id=g.tools.currentId,amount=g.waterSupply?.[id]??0;
+ const practice=k=>Boolean(g.tutorial?.needsPracticeWater?.(k));
+ const dry=farmTargets(g.scene,p).map(t=>key(t.x,t.y)).filter(k=>{
+  const plot=g.world.farmPlots?.[k];
+  return plot?.crop&&!plot.dead&&(plot.watered!==day||practice(k));
+ }).sort((a,b)=>Number(practice(b))-Number(practice(a)));
+ if((!dry.length||!amount)&&nearbyWater(g.scene,p)&&amount<p.tool.capacity)return {refill:true,id,amount,day,dry};
+ return dry.length?{refill:false,id,amount,day,dry}:null;
+}
+export function farmPrompt(g,watering=wateringAction(g)){
  const p=g.player,near=nearbyPlot(g),type=p.tool?.toolType;
+ if(watering)return watering.refill?"E · Refill watering can":"E · Water dry crops ("+watering.amount+"/"+p.tool.capacity+")";
  if(type==="seed_bag"&&seedBagPlots(g.scene,p).length)return "E · "+(p.seedChoice?"Plant "+(selectedSeedLabel(g)??"seeds"):"Choose seeds");
  if(cropReady(g.world,near?.plot))return "E · Harvest "+cropDefs(g.world)[near.plot.crop].name;
  if(near?.plot.dead)return "E · Clear dead crop";
  if(near&&!near.plot.crop&&!["seed_bag","hoe","watering_can"].includes(type))return "Equip the Seed Bag to plant";
- if(type==="watering_can"&&nearbyWater(g.scene,p))return "E · Refill watering can";
- if(type==="watering_can"&&farmTargets(g.scene,p).some(t=>{const plot=g.world.farmPlots?.[key(t.x,t.y)];return plot?.crop&&!plot.dead&&!cropReady(g.world,plot);}))return "E · Water plots ("+(g.waterSupply?.[g.tools.currentId]??0)+"/"+p.tool.capacity+")";
-
  if(type==="hoe"&&farmTargets(g.scene,p).some(t=>!g.world.farmPlots?.[key(t.x,t.y)]))return "E · Till soil";
  return null;
 }
-export function priorityWateringCan(g){if(g.player?.tool?.toolType!=="watering_can")return false;const prompt=farmPrompt(g);return !!prompt&&(prompt.startsWith("E · Refill watering can")||prompt.startsWith("E · Water plots"));}
+export function priorityWateringCan(g){return Boolean(wateringAction(g));}
 export function interactFarm(g){
- const prompt=farmPrompt(g);if(!prompt)return false;
+ const watering=wateringAction(g);
+ if(!farmPrompt(g,watering))return false;
  const p=g.player,type=p.tool?.toolType,plots=g.world.farmPlots??={},near=nearbyPlot(g);
+ if(watering){
+  const {refill,id,amount,day,dry}=watering;
+  if(refill){g.waterSupply[id]=p.tool.capacity;g.notify("Watering can refilled.");g.audio.playEffect("pickup");return true;}
+  const selected=dry.slice(0,amount);
+  if(!selected.length){g.notify("Refill your watering can at a water source.");return true;}
+  for(const k of selected)plots[k].watered=day;
+  g.waterSupply[id]=amount-selected.length;g.notify("Watered "+selected.length+" plots.");g.audio.playEffect("interact");g.tutorial?.wateredPlots?.(selected);return true;
+ }
  if(type==="seed_bag"&&seedBagPlots(g.scene,p).length)return plantSelectedSeed(g);
  if(cropReady(g.world,near?.plot)){const d=cropDefs(g.world)[near.plot.crop];if(!g.inventory.add(d.id,1)){g.notify("Inventory full.");return true;}Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.gainXp("farming",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");g.notify("Harvested "+d.name+".");return true;}
  if(near?.plot.dead){Object.assign(near.plot,{crop:null,growth:0,dead:false,watered:-1});g.notify("Cleared dead crop.");return true;}
  if(near&&!near.plot.crop){
   if(!["seed_bag","hoe","watering_can"].includes(type)){g.notify("Select the Seed Bag in your farming tools to plant.");return true;}
- }
- if(type==="watering_can"&&nearbyWater(g.scene,p)){g.waterSupply[g.tools.currentId]=p.tool.capacity;g.notify("Watering can refilled.");g.audio.playEffect("pickup");return true;}
- if(type==="watering_can"&&prompt.startsWith("E · Water plots")){
-  const day=farmDay(g.clock.minutes),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>key(t.x,t.y)).filter(k=>{const v=plots[k];return v?.crop&&!v.dead&&!cropReady(g.world,v)&&(v.watered!==day||g.tutorial?.needsPracticeWater?.(k));});
-  targets.sort((a,b)=>Number(!!g.tutorial?.needsPracticeWater?.(b))-Number(!!g.tutorial?.needsPracticeWater?.(a)));
-  const n=Math.min(g.waterSupply[id]??0,targets.length),selected=targets.slice(0,n);
-  for(const k of selected)plots[k].watered=day;g.waterSupply[id]=(g.waterSupply[id]??0)-n;g.notify(n?"Watered "+n+" plots.":targets.length?"Refill your watering can at a water source.":"These plots are already watered.");if(n){g.audio.playEffect("interact");g.tutorial?.wateredPlots?.(selected);}return true;
  }
  if(type==="hoe"){const tiles=farmTargets(g.scene,p).filter(t=>!plots[key(t.x,t.y)]).slice(0,Math.max(0,MAX_FARM_PLOTS-Object.keys(plots).length));if(!tiles.length){g.notify("Farm plot limit reached.");return true;}for(const t of tiles){const k=key(t.x,t.y);g.world.farmFallow?.delete(k);plots[k]={crop:null,growth:0,watered:-1,dead:false};}waterNewPlotsInRain(g);g.notify("Tilled "+tiles.length+" plots.");if(tiles.length){g.audio.playEffect("mine");g.tutorial?.event("till");}return true;}
  return false;
