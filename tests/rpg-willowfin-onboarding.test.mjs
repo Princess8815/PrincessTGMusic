@@ -20,8 +20,10 @@ test("four distinct planted, watered plots gate the new village dialogue",()=>{
  tutorial.planted([rows[0],rows[0],rows[1],rows[2]]);
  assert.equal(tutorial.state.planted.length,3);assert.equal(tutorial.stage,"plant");
  tutorial.planted([rows[3]]);assert.equal(tutorial.stage,"water");
- for(const p of rows.slice(0,3))p.watered=0;tutorial.event("water");
- assert.equal(tutorial.stage,"water");rows[3].watered=0;tutorial.event("water");assert.equal(tutorial.stage,"villageIntro");
+ for(const p of rows)p.watered=0;tutorial.event("water"); // Weather or irrigation alone does not demonstrate the control.
+ assert.equal(tutorial.state.watered.length,0);assert.equal(tutorial.stage,"water");
+ tutorial.wateredPlots(["1,1","1,1","2,1","3,1","5,1"]);assert.equal(tutorial.state.watered.length,3);
+ assert.equal(tutorial.stage,"water");tutorial.wateredPlots(["4,1"]);assert.equal(tutorial.stage,"villageIntro");
 });
 test("five introductions are distinct; skipped or repeated mechanics cannot advance the quest",()=>{
  const {tutorial}=fixture("introductions");

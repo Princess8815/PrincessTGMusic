@@ -96,10 +96,19 @@ export function movementHelpRows(device,keys=DEFAULT_KEYS){
   [["up","left","down","right"].map(a=>keyLabel(keys[a])).join(" / "),"Mouse (Enter to capture)",Object.values(keys).includes("v")?"Camera button":"V",keyLabel(keys.jump),keyLabel(keys.interact)];
  return CONTROL_ACTIONS.map((name,i)=>({name,input:bindings[i],note:name==="Interact"?"Use objects and open doors.":""}));
 }
-export function marinaToolHint(game={}){
- const kind=game.mobile?.inputKind;
- const switchTool=kind==="xbox"?"Press Y":kind==="playstation"?"Press Triangle":game.mobile?.touch||kind==="touch"?"Tap the tool slot":"Press "+keyLabel(game.controls?.keys?.tool??DEFAULT_KEYS.tool);
- return switchTool+" to switch tools. Select the hoe and till a grass tile.";
+function lessonControls(game={}){
+ const kind=game.mobile?.inputKind??(game.mobile?.touch?"touch":"keyboard"),keys=game.controls?.keys??DEFAULT_KEYS;
+ const tool=kind==="xbox"?"Press Y":kind==="playstation"?"Press Triangle":kind==="touch"?"Tap the tool slot":"Press "+keyLabel(keys.tool??DEFAULT_KEYS.tool);
+ const act=kind==="xbox"?"press RT":kind==="playstation"?"press R2":kind==="touch"?"tap Interact":"press "+keyLabel(keys.interact??DEFAULT_KEYS.interact);
+ return {tool,act};
+}
+export function marinaToolHint(game={},type="hoe"){
+ const {tool,act}=lessonControls(game),water=type==="watering_can";
+ return tool+" to switch tools until you see the "+(water?"watering can. Face your seedlings and "+act+" to water them.":"hoe. Face a grass tile and "+act+" to till it.");
+}
+export function marinaTalkHint(game={},goMeet=false){
+ const {act}=lessonControls(game);
+ return goMeet?"Walk up to five different axolotls and "+act+" to talk to each one.":"To talk to someone, walk right up to them and "+act+". After you finish planting and watering, go meet the villagers.";
 }
 export class WillowfinTutorial{
  constructor(g){
@@ -225,7 +234,6 @@ export class WillowfinTutorial{
  checkFarm(){
   const s=this.state;if(!s||!["plant","water"].includes(s.stage))return;
   const plots=this.game.world.farmPlots??{};
-  for(const key of s.planted)if(!s.watered.includes(key)&&plots[key]?.crop&&!plots[key].dead&&plots[key].watered>=0){s.watered.push(key);this.dirty();}
   // A withered or removed crop can be replanted without resetting the others.
   const keep=s.planted.filter(k=>s.watered.includes(k)||(plots[k]?.crop&&!plots[k].dead));
   if(keep.length<s.planted.length){s.planted=keep;this.dirty();}
@@ -233,6 +241,8 @@ export class WillowfinTutorial{
   else if(s.planted.length>=4&&s.stage==="plant")this.setStage("water");
   else if(s.planted.length<4&&s.stage==="water")this.setStage("plant");
  }
+ needsPracticeWater(key){return !this.replaying&&["plant","water"].includes(this.stage)&&this.state.planted.includes(key)&&!this.state.watered.includes(key);}
+ wateredPlots(keys){let changed=false;for(const key of keys)if(this.needsPracticeWater(key)){this.state.watered.push(key);changed=true;}if(changed){this.dirty();this.checkFarm();}}
  mined(id){const s=this.state;if(this.replaying||s?.stage!=="mine"||!["tin_ore","copper_ore"].includes(id)||s.mined.includes(id))return;s.mined.push(id);this.dirty();this.checkOre();}
  checkOre(){const g=this.game,s=this.state;if(s?.stage==="mine"&&s.mined.length===2&&s.mined.every(i=>g.inventory.count(i)>0))this.setStage("oreReturn");}
  felled(id){if(!this.replaying&&["logs","rangeLog"].includes(this.stage)&&id==="wood"){this.state.felled=true;this.dirty();}}
@@ -353,7 +363,7 @@ export class WillowfinTutorial{
   const finish=()=>{
    if(this.demo!=="controls")return;this.demo=null;this.advance=null;d.close();
    if(this.replayState){this.replayState=null;g.notify("Opening replay finished. Your tutorial progress is unchanged.");return;}
-   this.setStage("marina");this.pending="greeting";
+   this.setStage("marina");
   };
   this.advance=finish;next.onclick=finish;d.replaceChildren(title,copy,options,rows,next);if(!d.open)d.showModal();next.focus();
  }
@@ -367,7 +377,7 @@ export class WillowfinTutorial{
   const portraits={...PEOPLE,Blacksmith:g.world.interiors?.blacksmith?.objects?.find(o=>o.id==="blacksmith-worker"),Player:g.player.character,You:g.player.character};
   const render=()=>{
    const entry=lines[index],name=entry.speaker??entry[0],line=entry.text??entry[1],expression=entry.expression??"";
-   title.textContent=name==="Player"?(g.player.character.name||"You"):name;copy.textContent=line;next.textContent=index===lines.length-1?"Done":"Continue";
+   title.textContent=name==="Player"?(g.player.character.name||"You"):name;copy.textContent=typeof line==="function"?line(g):line;next.textContent=index===lines.length-1?"Done":"Continue";
    const dual=name==="Marina and Aqualily",style=portraits[name];portrait.hidden=!style&&!dual;portrait.dataset.expression=expression;
    const c=portrait.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,112,112);
    const paint=(look,x,scale,dir)=>{c.save();c.translate(x,62);c.scale(scale,scale);g.renderer.drawAxolotl(c,0,0,dir,0,true,null,{...look,...(expression==="blush"?{blush:true}:{})});c.restore();};
@@ -390,6 +400,7 @@ export class WillowfinTutorial{
   const lines=[...DIALOGUE[plan[1]]];
   if(stage==="barReturn"&&g.world.recipes.bronze_dagger?.ingredients.some(i=>i.id==="wood"))lines.push([name,"Bring a standard log as well. The anvil recipe uses it for the handle."]);
   if(stage==="shaftsIntro")lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);
+  if(stage==="villageIntro")lines.push(["Marina",game=>marinaTalkHint(game,true)]);
   if(stage==="daggerReturn")lines.push([name,"Open Inventory, select the dagger, and choose Equip. Select it as your active tool and draw it before fighting."]);
   if(stage==="rangedEquipment")lines.push([name,"Open Inventory and equip the shortbow, arrows, and leather pieces. Equipping a two-handed bow puts your shield away; keep a slot free for it."]);
   return this.show(lines,()=>{if(this.state!==s||this.stage!==stage)return;this.supplies(plan[3]);this.setStage(plan[2]);});
@@ -399,6 +410,7 @@ export class WillowfinTutorial{
   if(!name)return false;
   if(this.replaying)return false;
   if(this.stage==="marina"&&name==="Marina"){this.greet();return true;}
+  if(name==="Marina"&&["till","water"].includes(this.stage))return this.show([["Marina",game=>marinaToolHint(game,this.stage==="water"?"watering_can":"hoe")]]);
   if(this.talkScene(name)||this.recover(name))return true;
   if(name==="Blacksmith"&&!["mine","smelt","barReturn","smith","daggerReturn","equip","slime","bronzeReward"].includes(this.stage))return false;
   this.show([[name,OBJECTIVES[this.stage]??"Come by if you need a hand."]]);return true;
@@ -411,7 +423,9 @@ export class WillowfinTutorial{
   this.show(room?[
    ["Marina","You made it! I’m Marina. The farmhouse has been empty so long I started leaving it flowers."],
    ["You","I still can't believe the house is mine."],
-   ["Marina",missing===4?"Nope. These are yours, too. Four seeds. Try your hoe on that grass, then we’ll get them in the ground.":missing?"Here, these will top up your seeds. Try your hoe on that grass first.":"You've already got seeds. Try your hoe on that grass first."]
+   ["Marina",missing===4?"Here are four seeds! Let’s get them in the ground.":missing?"Here, these will top up your seeds.":"You’ve already got seeds."],
+   ["Marina",game=>marinaToolHint(game)],
+   ["Marina",game=>marinaTalkHint(game)]
   ]:[["Marina","I brought you seeds, but your hands are full. Make some room and come find me."]],()=>{
    if(!room||this.stage!=="marina"||(missing&&!g.inventory.add("wild_seed",missing)))return;
    const can=g.player.equipment.get("watering_can");if(can)g.waterSupply[can.id]=Math.max(g.waterSupply[can.id]??0,g.player.equipment.item("watering_can")?.capacity??1);
@@ -426,7 +440,6 @@ export class WillowfinTutorial{
   }
   if(this.replaying||s==="intro"||!g.player.character.name){this.hint.hidden=true;this.openStartup();return;}
   if(g.paused()||g.mobile.menuOpen){this.hint.hidden=true;return;}
-  if(s==="marina"&&g.scene===g.world&&!this.greeted){this.greeted=true;this.greet();}
   const npc=this.npcs.find(n=>n.walkingIn&&!n.collected);
   if(npc&&g.scene===g.world){
    const t=g.world.tileSize,remaining=walkScriptedNpc(npc,npc.home.x,npc.home.y,dt,1.4,"down");
@@ -444,10 +457,9 @@ export class WillowfinTutorial{
    const close=speaker&&Math.hypot((speaker.x+.5)*t-g.player.x,(speaker.y+.5)*t-g.player.y)<t*8;
    if(stage==="slimeIntro"?g.scene.id==="blacksmith":where&&(close||["oldFinDone","fishIntro","fishDone","cookIntro","cookDone","logsIntro","ranged"].includes(stage))&&!speaker?.walkingIn)this.talkScene(name);
   }
-  if(g.scene===g.world&&this.stage==="marina"&&this.pending==="greeting"){this.pending=null;}
   if(!document.querySelector("dialog[open]")&&g.scene===g.world){
    if(this.pending==="soil"){this.pending=null;this.show([["Marina","Good. Talk to the soil now. Well, interact with it. The talking part’s optional."]]);}
-   if(this.pending==="waterHint"){this.pending=null;this.show([["Marina","Give them a drink. Rain does that job for you; a watered seed grows a little at dawn."]]);}
+   if(this.pending==="waterHint"){this.pending=null;this.show([["Marina",game=>marinaToolHint(game,"watering_can")]]);}
   }
   this.updateHint(this.stage);
  }
@@ -460,6 +472,7 @@ export class WillowfinTutorial{
   const inventory=xbox?"B":ps?"Circle":touch?"Inventory":keyLabel(k.inventory);
   const craft=xbox?"X":ps?"Square":touch?"Menu → Crafting":keyLabel(k.craft);
   const hint={
+   marina:g.scene===g.world?"Walk up to Marina  |  "+interact+" · Talk":null,
    till:tool+" · Select hoe  |  "+interact+" · Till",
    plant:interact+" · Plant seeds ("+this.state?.planted.length+"/4)",
    water:tool+" · Select watering can  |  "+interact+" · Water ("+this.state?.watered.length+"/4)",

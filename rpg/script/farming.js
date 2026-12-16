@@ -147,8 +147,10 @@ export function interactFarm(g){
  if(near&&!near.plot.crop){plantMenu(g);return true;}
  if(type==="watering_can"&&nearbyWater(g.scene,p)){g.waterSupply[g.tools.currentId]=p.tool.capacity;g.notify("Watering can refilled.");g.audio.playEffect("pickup");return true;}
  if(type==="watering_can"&&prompt.startsWith("E · Water plots")){
-  const day=farmDay(g.clock.minutes),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>plots[key(t.x,t.y)]).filter(v=>v?.crop&&!v.dead&&!cropReady(g.world,v)&&v.watered!==day),n=Math.min(g.waterSupply[id]??0,targets.length);
-  for(const v of targets.slice(0,n))v.watered=day;g.waterSupply[id]=(g.waterSupply[id]??0)-n;g.notify(n?"Watered "+n+" plots.":targets.length?"Refill your watering can at a water source.":"These plots are already watered.");if(n){g.audio.playEffect("interact");g.tutorial?.event("water");}return true;
+  const day=farmDay(g.clock.minutes),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>key(t.x,t.y)).filter(k=>{const v=plots[k];return v?.crop&&!v.dead&&!cropReady(g.world,v)&&(v.watered!==day||g.tutorial?.needsPracticeWater?.(k));});
+  targets.sort((a,b)=>Number(!!g.tutorial?.needsPracticeWater?.(b))-Number(!!g.tutorial?.needsPracticeWater?.(a)));
+  const n=Math.min(g.waterSupply[id]??0,targets.length),selected=targets.slice(0,n);
+  for(const k of selected)plots[k].watered=day;g.waterSupply[id]=(g.waterSupply[id]??0)-n;g.notify(n?"Watered "+n+" plots.":targets.length?"Refill your watering can at a water source.":"These plots are already watered.");if(n){g.audio.playEffect("interact");g.tutorial?.wateredPlots?.(selected);}return true;
  }
  if(type==="hoe"){const tiles=farmTargets(g.scene,p).filter(t=>!plots[key(t.x,t.y)]).slice(0,Math.max(0,MAX_FARM_PLOTS-Object.keys(plots).length));if(!tiles.length){g.notify("Farm plot limit reached.");return true;}for(const t of tiles)plots[key(t.x,t.y)]={crop:null,growth:0,watered:-1,dead:false};waterNewPlotsInRain(g);g.notify("Tilled "+tiles.length+" plots.");if(tiles.length){g.audio.playEffect("mine");g.tutorial?.event("till");}return true;}
  return false;

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {marinaToolHint,movementHelpRows,openingCaptionAt,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
+import {marinaTalkHint,marinaToolHint,movementHelpRows,openingCaptionAt,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
 
 test("Willowfin opening captions use the aligned cast and door knock before Corvin",()=>{
  assert.match(openingCaptionAt(0),/Rain/);
@@ -128,11 +128,19 @@ test("Marina's tool hint uses the active device or the remapped keyboard binding
  assert.match(marinaToolHint(),/^Press T to switch tools.*hoe/);
 });
 
+test("Marina teaches the watering can and talking using real device bindings",()=>{
+ assert.match(marinaToolHint({mobile:{inputKind:"playstation"}},"watering_can"),/^Press Triangle.*watering can.*press R2/);
+ const touch=marinaToolHint({mobile:{inputKind:"touch"}},"watering_can");assert.match(touch,/^Tap the tool slot.*watering can.*tap Interact/);assert.doesNotMatch(touch,/rain/i);
+ assert.match(marinaTalkHint({controls:{keys:{interact:"f"}}},true),/five different axolotls.*press F/);
+});
+
 test("Marina reveals the tool hint only after her dialogue successfully hands over seeds",()=>{
  const g={inventory:{capacityFor:()=>4,add:()=>true},player:{equipment:{get:()=>null}},renderer:{},paused:()=>false,mobile:{inputKind:"xbox"}};
- let complete;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),hint:{style:{setProperty(){}},hidden:true,textContent:""},
-  show(_lines,finish){complete=finish;},setStage(stage){this.stage=stage;},updateHint:WillowfinTutorial.prototype.updateHint};
+ let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),hint:{style:{setProperty(){}},hidden:true,textContent:""},
+  show(rows,finish){lines=rows;complete=finish;},setStage(stage){this.stage=stage;},updateHint:WillowfinTutorial.prototype.updateHint};
  WillowfinTutorial.prototype.greet.call(view);assert.equal(view.hint.hidden,true);
+ assert.match(lines.at(-2)[1](g),/Press Y.*hoe.*press RT/);
+ assert.match(lines.at(-1)[1](g),/walk right up.*press RT.*villagers/i);
  complete();assert.equal(view.stage,"till");assert.equal(view.hint.hidden,false);assert.match(view.hint.textContent,/^Y /);
  const blocked={...view,stage:"marina",state:restoreTutorial({stage:"marina"}),hint:{hidden:true,textContent:""},game:{...g,inventory:{capacityFor:()=>0}}};
  WillowfinTutorial.prototype.greet.call(blocked);complete();assert.equal(blocked.stage,"marina");assert.equal(blocked.hint.hidden,true);
