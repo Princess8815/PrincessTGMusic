@@ -169,14 +169,14 @@ function wateringAction(g){
  const practice=k=>Boolean(g.tutorial?.needsPracticeWater?.(k));
  const dry=farmTargets(g.scene,p).map(t=>key(t.x,t.y)).filter(k=>{
   const plot=g.world.farmPlots?.[k];
-  return plot?.crop&&!plot.dead&&(plot.watered!==day||practice(k));
+  return plot&&!plot.dead&&(plot.watered!==day||practice(k));
  }).sort((a,b)=>Number(practice(b))-Number(practice(a)));
  if((!dry.length||!amount)&&nearbyWater(g.scene,p)&&amount<p.tool.capacity)return {refill:true,id,amount,day,dry};
  return dry.length?{refill:false,id,amount,day,dry}:null;
 }
 export function farmPrompt(g,watering=wateringAction(g)){
  const p=g.player,near=nearbyPlot(g),type=p.tool?.toolType;
- if(watering)return watering.refill?"E · Refill watering can":"E · Water dry crops ("+watering.amount+"/"+p.tool.capacity+")";
+ if(watering)return watering.refill?"E · Refill watering can":"E · Water dry plots ("+watering.amount+"/"+p.tool.capacity+")";
  if(type==="seed_bag"&&seedBagPlots(g.scene,p).length)return "E · "+(p.seedChoice?"Plant "+(selectedSeedLabel(g)??"seeds"):"Choose seeds");
  if(cropReady(g.world,near?.plot))return "E · Harvest "+cropDefs(g.world)[near.plot.crop].name;
  if(near?.plot.dead)return "E · Clear dead crop";
