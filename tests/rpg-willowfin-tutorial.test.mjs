@@ -150,7 +150,7 @@ test("Coralie reveals the tool hint only after her dialogue successfully hands o
 
 test("admin restart saves only the tutorial reset, preserves other progress and uses the existing avatar",async()=>{
  const home=JSON.parse(readFileSync(new URL("../rpg/json/maps/house.json",import.meta.url),"utf8"));home.buildings=[];home.terrainKinds=undefined;
- const previous=restoreTutorial({stage:"logs",version:2,houseSpawned:true,claims:["bronze","arrows","arcade"]});
+ const previous=restoreTutorial({stage:"logs",version:2,houseSpawned:true,claims:["seeds","bronze","arrows","arcade"]});
  const character={name:"Tester"},otherQuest={stage:7},plots={"3,4":{crop:"beans"}};
  const world={interiors:{house:home},farmPlots:plots},features={[TUTORIAL_ID]:previous,fisherQuest:otherQuest};
  const g={active:true,loading:{hidden:true},world,player:{mapId:"outside",x:1,y:2,character},
@@ -173,6 +173,16 @@ test("admin restart saves only the tutorial reset, preserves other progress and 
  g.saves.auth.currentUser.uid="other";
  assert.equal(await WillowfinTutorial.prototype.restartOpening.call(t),false);
  assert.equal(saves,1);
+});
+
+test("Coralie gives four seeds once per run even if old claims and seeds survived a reset",()=>{
+ let quantity=3, room=0, finish;
+ const state=restoreTutorial({version:2,stage:"marina",claims:["seeds","bronze"]});
+ const game={inventory:{count:()=>quantity,capacityFor:()=>room,add(id,n){assert.equal(id,"wild_seed");quantity+=n;return true;}},player:{equipment:{get:()=>null}}};
+ const view={game,state,stage:"marina",show(_lines,done){finish=done;return true;},dirty(){},updateHint(){},setStage(v){this.stage=v;}};
+ WillowfinTutorial.prototype.greet.call(view);finish();assert.equal(quantity,3);assert.equal(view.stage,"marina");
+ room=4;WillowfinTutorial.prototype.greet.call(view);finish();assert.equal(quantity,7);assert.equal(view.stage,"till");
+ finish();assert.equal(quantity,7);assert.deepEqual(state.claims,["seeds","bronze"]);
 });
 
 test("first-person watering points at Coralie or shows no hint, never the reticle",()=>{

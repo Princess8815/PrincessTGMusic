@@ -8,6 +8,7 @@ import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-
 import {CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js";
 
 export const TUTORIAL_ID="willowfin_first_roots";
+const STARTER_SEEDS=4;
 const OBJECTIVES={intro:"Settle into your farmhouse in Willowfin.",marina:"Step outside your farmhouse to meet Coralie.",till:"Use your hoe on grass tiles at the farm.",plant:"Plant four seeds.",water:"Water all four planted plots.",...REVAMP};
 const TALK={
  villageIntro:["Coralie","village","introductions"],villageDone:["Coralie","villageDone","smithIntro"],smithIntro:["Blacksmith","smithIntro","mine"],
@@ -185,7 +186,7 @@ export class WillowfinTutorial{
   const g=this.game,s=g.saves,p=g.player,features=g.featureState;
   if(!g.adminTest?.allowed||!g.active||!p?.character?.name||!features||!s?.uid||s.auth?.currentUser?.uid!==s.uid||
      s.blocked||s.resetting||s.bankPending||s.deathPending||s.pending||this.replaying||this.demo||g.developer?.active||!g.loading.hidden)return false;
-  const previous=features[TUTORIAL_ID],next=restoreTutorial({stage:"intro",claims:previous?.claims,recovery:previous?.recovery});
+  const previous=features[TUTORIAL_ID],next=restoreTutorial({stage:"intro",claims:previous?.claims?.filter(id=>id!=="seeds"),recovery:previous?.recovery});
   const spot=Object.fromEntries(["mapId","x","y","facing","elevation","moving","recoveryRoute","recoveryAnchor","needsRecovery","jumpHeight"].map(k=>[k,p[k]]));
   if(!moveToTutorialHouse(g.world,p,next))return false;
   features[TUTORIAL_ID]=next;
@@ -424,10 +425,10 @@ export class WillowfinTutorial{
   this.show([[name,OBJECTIVES[this.stage]??"Come by if you need a hand."]]);return true;
  }
  greet(){
-  const g=this.game;
+  const g=this.game,s=this.state;
   if(this.stage!=="marina")return;
-  const missing=this.state.claims.includes("seeds")?0:Math.max(0,4-(g.inventory.count?.("wild_seed")??0));
-  const room=!missing||g.inventory.capacityFor("wild_seed")>=missing;
+  // The current run owns this handout, even if an older reset kept the seed claim.
+  const room=g.inventory.capacityFor("wild_seed")>=STARTER_SEEDS;
   const shown=this.show(room?[
    ["Coralie","You made it! I’m Coralie. The farmhouse has been empty so long I started leaving it flowers."],
    ["You","I still can't believe the house is mine."],
@@ -435,9 +436,9 @@ export class WillowfinTutorial{
    ["Coralie",game=>marinaToolHint(game)],
    ["Coralie",game=>marinaTalkHint(game)]
   ]:[["Coralie","I brought you seeds, but your hands are full. Make some room and come find me."]],()=>{
-   if(!room||this.stage!=="marina"||(missing&&!g.inventory.add("wild_seed",missing)))return;
+   if(!room||this.state!==s||this.stage!=="marina"||!g.inventory.add("wild_seed",STARTER_SEEDS))return;
    const can=g.player.equipment.get("watering_can");if(can)g.waterSupply[can.id]=Math.max(g.waterSupply[can.id]??0,g.player.equipment.item("watering_can")?.capacity??1);
-   if(!this.state.claims.includes("seeds"))this.state.claims.push("seeds");this.setStage("till");this.updateHint("till");
+   if(!s.claims.includes("seeds"))s.claims.push("seeds");this.setStage("till");this.updateHint("till");
   });
   if(shown&&!this.state.coralieGreeted){this.state.coralieGreeted=true;this.dirty();}
   return shown;
