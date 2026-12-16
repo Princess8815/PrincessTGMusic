@@ -1,6 +1,7 @@
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=princess-narration-1";
-import { VillageGame } from "./game.js?v=willowfin-chooser-1";
+import { VillageGame } from "./game.js?v=chat-wheel-1";
+import {installQuickWheel} from "./quick-wheel.js?v=chat-wheel-1";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
@@ -12,6 +13,7 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
+game.quickWheel=installQuickWheel(game,{openCombat:view=>view==="settings"&&document.getElementById("open-combat-settings").click(),openAdmin:()=>game.adminTest?.openStats()});
 
 function volume(value, fallback) {
   return typeof value === "number" && Number.isFinite(value)

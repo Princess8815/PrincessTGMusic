@@ -66,7 +66,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js";
-import {GamepadControls} from "./gamepad-controls.js?v=world-map-room-1";
+import {GamepadControls} from "./gamepad-controls.js?v=chat-wheel-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -84,7 +84,7 @@ import { restoreSave } from "./save-state.js";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
-import { AdminTestMode } from "./admin-test.js?v=willowfin-chooser-1";
+import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
 import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-restart-1";

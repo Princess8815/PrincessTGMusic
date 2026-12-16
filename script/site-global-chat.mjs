@@ -191,7 +191,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   }
   toggle.setAttribute("aria-expanded",String(open));position.resize();showUnread();
   if(open){setView("chat",false);title.focus();if(user)load().catch(show);}
-  else{closeReport(false);closeDirect(false);toggle.focus();}
+  else{closeReport(false);closeDirect(false);if(rpgRoom&&document.querySelector("#game-screen:not([hidden])")&&document.getElementById("rpg-quick-wheel"))document.getElementById("world-canvas")?.focus({preventScroll:true});else toggle.focus();}
 
  }
  if(rpgRoom){

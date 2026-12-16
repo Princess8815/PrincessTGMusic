@@ -1,4 +1,4 @@
-import {consoleConfirm,chooseWillowfinOpening} from "./console-keyboard.js?v=willowfin-chooser-1";
+import {consoleConfirm} from "./console-keyboard.js?v=willowfin-replay-start-1";
 import {renderDevStats} from "./dev-stats.js";
 import {setTestStamina,startTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {canOccupy} from "./world.js";
@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id);
 export class AdminTestMode{
   constructor(game){
     this.game=game;this.allowed=false;this.statsButton=$("rpg-dev-stats-open");this.statsDialog=$("rpg-dev-stats-dialog");this.statsContent=$("rpg-dev-stats-content");this.statsButton.onclick=()=>void this.openStats();$("rpg-dev-stats-close").onclick=()=>this.statsDialog.close();this.statsDialog.addEventListener("close",()=>{this.statsContent.replaceChildren();game.clearKeys();if(game.active)game.canvas.focus({preventScroll:true});});this.busy=false;this.roleRevision=0;this.checkingAccess=false;
-    this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");this.replay=$("rpg-test-replay-willowfin");this.replay.onclick=()=>void this.chooseOpening();
+    this.controls=$("rpg-test-controls");this.toggle=$("rpg-test-toggle");this.form=$("rpg-test-skills");this.replay=$("rpg-test-replay-willowfin");this.replay.onclick=()=>void this.replayStart();
     // Keep the staff entry point visible above the skill list, even in a skill guide.
     const overview=$("skills-overview");
     this.accessRow=document.createElement("div");this.accessRow.className="inventory-help";this.accessRow.hidden=true;
@@ -104,15 +104,7 @@ export class AdminTestMode{
     this.level.removeAttribute("max");this.level.value=String(skill.level);
   }
   canUse(s){return this.allowed&&this.game.active&&s?.uid&&!s.blocked&&!s.resetting&&!s.deathPending&&!s.bankPending&&s.auth.currentUser?.uid===s.uid;}
-  async chooseOpening(){
-    const g=this.game,s=g.saves,dialog=$("skills-dialog"),revision=this.roleRevision;
-    if(this.busy||!dialog?.open||!this.canUse(s))return;
-    this.busy=true;this.refresh();
-    let choice;try{choice=await chooseWillowfinOpening();}finally{this.busy=false;this.refresh();}
-    if(!choice||!dialog.open||g.saves!==s||this.roleRevision!==revision||!this.canUse(s))return;
-    await this.replayOpening(choice==="restart");
-  }
-  async replayOpening(restart=false){
+  async replayStart(){
     const g=this.game,s=g.saves,dialog=$("skills-dialog"),uid=s?.uid,revision=this.roleRevision;
     const safe=()=>this.canUse(s)&&g.saves===s&&s.uid===uid&&revision===this.roleRevision&&
      !g.scene?.dungeon&&!g.developer?.active&&!g.combat.hostile()&&!g.player.mount&&!g.player.testFlight&&!g.player.climb&&!g.player.jumpActive&&!g.railRide&&!g.doorTravel&&!g.sleeping&&!g.dying&&!g.leaving;
@@ -120,19 +112,13 @@ export class AdminTestMode{
     this.busy=true;this.refresh();
     try{
       if(!await verifyStaff()||!safe()||!dialog.open)throw Error("Administrator test access could not be verified.");
-      const title=restart?"Restart the tutorial quest?":"Replay the Willowfin opening?";
-      const message=restart?"This resets only First Roots in Willowfin and returns you to the farmhouse. You’ll see the intro and meet Marina again. Your character, items, farm, skills, and other quests stay as they are.":"You’ll return to the farmhouse to watch the opening and review your character. Your appearance, items, and quest progress won’t be changed.";
-      if(!await consoleConfirm(title,message,{confirmLabel:restart?"Restart tutorial":"Replay opening",cancelLabel:"Cancel"}))return;
+      if(!await consoleConfirm("Replay Start?", "You’ll watch the intro again and restart First Roots in Willowfin. Your character, items, farm, skills, and other quests stay as they are.",{confirmLabel:"Replay Start",cancelLabel:"Cancel"}))return;
       await s.pending;
       if(!safe()||!dialog.open||!await verifyStaff()||!safe()||!dialog.open)throw Error("Administrator test session changed.");
       g.clearKeys();g.workQueue.cancel("");g.mobile?.setMenu(false);
-      if(restart){
-        if(!await g.tutorial.restartOpening())throw Error("Tutorial wasn’t restarted. Check that your save is available and the farmhouse has a clear floor tile.");
-        if(dialog.open)dialog.close();g.tutorial.openStartup();return;
-      }
-      dialog.close();
-      if(!g.tutorial.replayOpening())g.notify("Couldn’t restart the opening. Check that the farmhouse has a clear floor tile.");
-    }catch(e){this.status.textContent=e.message||"Could not replay Willowfin.";}
+      if(!await g.tutorial.restartOpening())throw Error("Tutorial wasn’t restarted. Check that your save is available and the farmhouse has a clear floor tile.");
+      if(dialog.open)dialog.close();g.tutorial.openStartup();
+    }catch(e){this.status.textContent=e.message||"Could not replay the start.";}
     finally{this.busy=false;this.refresh();}
   }
   async switchMode(){

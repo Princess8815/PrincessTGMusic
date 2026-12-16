@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {Wardrobe} from "../rpg/script/character.js";
 import {GamepadControls} from "../rpg/script/gamepad-controls.js";
-import {chooseWillowfinOpening,consoleConfirm,showConsoleColor,showConsoleKeyboard} from "../rpg/script/console-keyboard.js";
+import {consoleConfirm,showConsoleColor,showConsoleKeyboard} from "../rpg/script/console-keyboard.js";
 
 class Node extends EventTarget {
  constructor(tag){super();this.tagName=tag.toUpperCase();this.children=[];this.style={};this.dataset={};this.value="";this.open=false;this.textContent="";this.isConnected=true;this.disabled=false;this.maxLength=-1;this.props=new Map();this.classList={add(){},remove(){},contains:()=>false};}
@@ -86,14 +86,4 @@ test("tutorial confirmation uses Cancel and Restart tutorial, without changing t
  find(body.children.at(-1),"Cancel").click();assert.equal(await confirm,false);
  const accepted=consoleConfirm("Restart the tutorial quest?","Only First Roots resets.",{confirmLabel:"Restart tutorial",cancelLabel:"Cancel"});
  find(body.children.at(-1),"Restart tutorial").click();assert.equal(await accepted,true);
-});
-
-test("one Willowfin menu offers replay, restart, and cancel as distinct choices",async t=>{
- const body=fixture(t);
- for(const [label,choice] of [["Replay cutscene","replay"],["Restart tutorial quest","restart"],["Cancel",null]]){
-  const selected=chooseWillowfinOpening();
-  const menu=body.children.at(-1);
-  assert.ok(find(menu,"Replay cutscene"));assert.ok(find(menu,"Restart tutorial quest"));
-  find(menu,label).click();assert.equal(await selected,choice);
- }
 });

@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {GamepadControls} from "../rpg/script/gamepad-controls.js";
+import {openRpgWheelChat} from "../rpg/script/quick-wheel.js";
+import {WHEEL_POSITIONS,nextWheelChoice,wheelChoice} from "../rpg/script/quick-wheel-input.js";
+
+test("the original upper-right Chat slot stays in place and opens the existing RPG dialog",()=>{
+ assert.deepEqual(WHEEL_POSITIONS.chat,[2,0]);
+ assert.equal(nextWheelChoice("wiki",1,0,false),"chat");
+ assert.equal(wheelChoice(1,-1,false),"chat");
+ let opened=false;
+ const nodes=new Map([[".ptg-global-chat:not([hidden]) .gc-toggle",{click(){opened=true;}}],
+ ["#ptg-global-chat-panel",{get open(){return opened;}}]]);
+ assert.equal(openRpgWheelChat({querySelector:s=>nodes.get(s)}),true);
+ assert.equal(openRpgWheelChat({querySelector:()=>null}),false);
+});
+
+test("horizontal navigation leaves a dropdown value unchanged and A opens its picker",()=>{
+ const old=globalThis.HTMLElement,style=globalThis.getComputedStyle;
+ class Element{
+  constructor(tag,x){this.tagName=tag;this.x=x;this.dataset={};this.id=tag.toLowerCase();this.options=[];}
+  getBoundingClientRect(){return {left:this.x,top:0,width:20,height:20};}
+  getClientRects(){return [this.getBoundingClientRect()];}
+  closest(){return null;}
+  matches(){return false;}
+  getAttribute(){return null;}
+  dispatchEvent(){assert.fail("Moving focus must not dispatch a dropdown change");}
+ }
+ globalThis.HTMLElement=Element;globalThis.getComputedStyle=()=>({visibility:"visible"});
+ try{
+  const select=new Element("SELECT",40),right=new Element("BUTTON",80),left=new Element("BUTTON",0);
+  select.options=[{},{}];select.selectedIndex=0;
+  const root={matches:()=>false};
+  let opened=0;
+  const pad={focus:select,candidates:()=>[left,select,right],setFocus(e){this.focus=e;},openSelectPicker(e){assert.equal(e,select);opened++;}};
+  GamepadControls.prototype.navigate.call(pad,root,1,0);assert.equal(pad.focus,right);assert.equal(select.selectedIndex,0);
+  GamepadControls.prototype.navigate.call(pad,root,-1,0);assert.equal(pad.focus,select);
+  GamepadControls.prototype.confirm.call(pad,root);assert.equal(opened,1);
+ }finally{if(old===undefined)delete globalThis.HTMLElement;else globalThis.HTMLElement=old;if(style===undefined)delete globalThis.getComputedStyle;else globalThis.getComputedStyle=style;}
+});
+
+test("Skills has one Replay Start button and it uses the combined path",()=>{
+ const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
+ const html=read("../rpg/index.html"),js=read("../rpg/script/admin-test.js");
+ assert.deepEqual([...html.matchAll(/id="rpg-test-replay-willowfin"[^>]*>([^<]*)/g)].map(m=>m[1]),["Replay Start"]);
+ assert.doesNotMatch(html,/rpg-test-restart-willowfin/);
+ assert.match(js,/onclick=\(\)=>void this.replayStart\(\)/);
+ assert.match(js,/await consoleConfirm\("Replay Start\?"[\s\S]+await g.tutorial.restartOpening\(\)[\s\S]+g.tutorial.openStartup\(\)/);
+ assert.doesNotMatch(js,/chooseWillowfinOpening/);
+});

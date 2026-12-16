@@ -107,7 +107,7 @@ test("startup delegates to the opening, and the verified test replay keeps creat
  const admin=readFileSync(new URL("../rpg/script/admin-test.js",import.meta.url),"utf8");
  assert.match(game,/this.loading.hidden=true;this.canvas.focus\(\);this.tutorial.openStartup\(\)/);
  assert.match(character,/this.fill\(c\);if\(this.required&&!c.name\)/);
- assert.match(admin,/const safe=\(\)=>this.canUse\(s\)&&g.saves===s[\s\S]*await verifyStaff\(\)[\s\S]*g.tutorial.replayOpening\(\)/);
+ assert.match(admin,/const safe=\(\)=>this.canUse\(s\)&&g.saves===s[\s\S]*await verifyStaff\(\)[\s\S]*g.tutorial.restartOpening\(\)/);
  assert.match(character,/if\(this.reviewOnly\)\{if\(g.tutorial\?\.finishReplayReview\(\)\)/);
 });
 
