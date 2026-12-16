@@ -48,7 +48,7 @@ import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
-import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired} from "./death-modes.js";
+import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired,graveTier,GRAVE_TIERS,upgradeRecoveryGrave} from "./death-modes.js";
 import {eatFood,regenHealth,firstFoodSlot,isEdibleFood} from "./food.js";
 import {Combat,STYLES} from "./combat.js";
 import {WorkQueue} from "./work-queue.js?v=portable-work-queue";
@@ -129,6 +129,14 @@ export class VillageGame {
     watchGlobalXp(event=>{this.xpEvent=event;}).catch(error=>console.warn("XP events unavailable",error));
     document.getElementById("rpg-teleport-home").addEventListener("click",async()=>{if(!this.active||this.paused()||!this.saves)return;if(this.player.mount){this.notify("Dismount before teleporting.");return;}const b=document.getElementById("rpg-teleport-home");b.disabled=true;try{const result=await this.saves.teleportHome();if(result)this.notify(result);}finally{b.disabled=false;}});
     this.saveOptions=document.getElementById("rpg-save-options");
+    document.getElementById("rpg-grave-upgrade").addEventListener("click",()=>{
+      if(!this.active||!this.player)return;
+      if((this.featureState.characterMode?.difficulty??"normal")!=="normal"){this.notify("Recovery grave upgrades are for Normal difficulty.");return;}
+      const current=GRAVE_TIERS[graveTier(this)],next=GRAVE_TIERS[graveTier(this)+1];
+      if(!next){this.notify("Recovery grave: 24 hours (maximum).");return;}
+      if(!confirm("Recovery grave lasts "+current.label+". Upgrade to "+next.label+" for "+next.cost.toLocaleString()+" Village Coins?"))return;
+      const error=upgradeRecoveryGrave(this);this.notify(error||"Recovery grave upgraded to "+next.label+".");
+    });
     this.resetButton=document.getElementById("rpg-reset-account");
     this.resetButton.addEventListener("click",()=>void this.resetProgress());
     document.getElementById("rpg-save-now").addEventListener("click",()=>void this.saves?.flush());
@@ -440,13 +448,13 @@ export class VillageGame {
     if(this.hallBowling)endHallBowling(this);
     if(this.rangeRun)endRange(this);
     if(this.dying)return;
-    const outcome=prepareModeDeath(this);
+    const outcome=prepareModeDeath(this).catch(e=>{console.warn("Death recovery",e);return {kind:"easy-unavailable"};});
     stopTestFlight(this,canOccupy);cancelClimb(this.player);resetJump(this.player);this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
     this.clearKeys();this.workQueue.cancel("");this.combat.stop();this.audio.playEffect("player-death");
     const overlay=document.getElementById("rpg-death-overlay");overlay.style.animation="";overlay.textContent="Defeated";overlay.hidden=false;this.vitals.render(this.player.stats);
     setTimeout(async()=>{
      if(!this.active)return;
-     let death;try{death=await outcome;}catch(e){console.warn("Death recovery",e);death={kind:"easy-unavailable"};}
+     const death=await outcome;
      if(death.kind==="hardcore"){
       overlay.style.animation="none";overlay.textContent="Hardcore character fallen.";
       const trySave=async()=>{
