@@ -156,3 +156,17 @@ test("an RPG debit can only fund its bound slot, and Iron cannot spend mixed-wal
  await assertFails(purchase("character3",[[p3,iron]]));
  await assertSucceeds(purchase("character2",[[altPath,open]]));
 });
+
+test("an existing named primary save can choose its modes once without changing names",async()=>{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),path),envelope(state)));
+ const ref=doc(env.authenticatedContext(uid).firestore(),path),selected=structuredClone(state);
+ selected.features={characterMode:{...explicitMode}};
+ const renamed=structuredClone(selected);renamed.character.name="A replacement name";
+ await assertFails(setDoc(ref,envelope(renamed)));
+ await assertSucceeds(setDoc(ref,envelope(selected)));
+ const altered=structuredClone(selected);altered.features.characterMode.iron=true;
+ await assertFails(setDoc(ref,envelope(altered)));
+ const fakeClaim=structuredClone(selected);fakeClaim.features.characterNameKey="f".repeat(64);
+ await assertFails(setDoc(ref,envelope(fakeClaim)));
+});

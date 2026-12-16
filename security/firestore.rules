@@ -281,7 +281,6 @@ service cloud.firestore {
     match /users/{uid}/rpgSaves/{saveId} {
       function modeValid(m) {
         return m is map && m.keys().hasOnly(['iron','difficulty','traveler','adventurous'])
-          && m.keys().hasAll(['iron','difficulty','traveler','adventurous'])
           && m.iron is bool && m.traveler is bool && m.adventurous is bool
           && m.difficulty in ['easy','normal','hardcore'];
       }
@@ -304,16 +303,18 @@ service cloud.firestore {
           : modeValid(rpgMode(s)) && !named(s) && retired(s) == null));
       }
       function modeTransition(s,old) {
-        let prior = rpgMode(old);
-        let next = rpgMode(s);
-        let dead = retired(old);
-        return dead == null && nameKey(s) == nameKey(old) && (prior == null
-          ? (next == null ? retired(s) == null : (!named(old) && newSlotAuthorized(s)))
-          : (s is map && next == prior && (!named(s) || named(old))
-              && retirementValid(retired(s),s)));
+        let before = old.get('features',{});
+        let after = s is map ? s.get('features',{}) : {};
+        let prior = before.get('characterMode',null);
+        let next = after.get('characterMode',null);
+        return before.get('hardcoreDeath',null) == null
+          && after.get('characterNameKey',null) == before.get('characterNameKey',null)
+          && (prior == null
+            ? (next == null ? after.get('hardcoreDeath',null) == null : (saveId == 'character' && modeValid(next) && after.get('hardcoreDeath',null) == null && (!named(s) || named(old))))
+            : (s is map && next == prior && (!named(s) || named(old)) && retirementValid(after.get('hardcoreDeath',null),s)));
       }
       function validCharacter(c) {
-        return c is map && c.size() == 15
+        return c is map
           && c.keys().hasOnly(['name','pronouns','skin','belly','gills','eyeColor','accessoryColor','eyes','gillStyle','tail','pattern','head','face','neck','blush'])
           && c.name is string && c.name.size() <= 24
           && c.pronouns is string && c.pronouns.size() >= 1 && c.pronouns.size() <= 40
@@ -338,8 +339,7 @@ service cloud.firestore {
              && (s.character == old || s.position.mapId == 'house'));
       }
       function validSaveEnvelope(d) {
-        return d.size() == 4
-          && d.keys().hasOnly(['version','revision','state','updatedAt'])
+        return d.keys().hasOnly(['version','revision','state','updatedAt'])
           && d.version == 1 && d.revision is string && d.revision.size() == 36
           && d.updatedAt == request.time;
       }
@@ -350,15 +350,14 @@ service cloud.firestore {
         return v is map && v.size() <= limit;
       }
       function validStaminaShards(v) {
-        return v is map && v.keys().hasAll(['upgrades','progress'])
+        return v is map
           && v.keys().hasOnly(['upgrades','progress'])
           && v.upgrades is int && v.upgrades >= 0 && v.upgrades <= 1000000
           && v.progress is int && v.progress >= 0 && v.progress <= v.upgrades;
       }
       function validPrivatePosition(p) {
         let shards = p.get('staminaShards',{'upgrades':0,'progress':0});
-        return p is map
-          && validStaminaShards(shards)
+        return validStaminaShards(shards)
           && p.get('abyssalHighestClear',0) in [0,1,2,3]
           && boundedMap(p.get('mineResources',{}),200)
           && boundedMap(p.get('dungeonRewards',{}),1000)
@@ -370,7 +369,8 @@ service cloud.firestore {
           && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch','northstar','ivory-crown','emerald-haven','sunshore','southern-woods','western-cape','pinecrest','amber-coast','silverfin','gilded-grove','westbridge','northcross','southcross','greenreach']);
       }
       function validPrivateInventory(i) {
-        return i is map && i.get("coins",0) is int && i.get("coins",0) >= 0 && i.get("coins",0) <= 1000000000 && i.slots is list
+        let coins = i.get('coins',0);
+        return i is map && coins is int && coins >= 0 && coins <= 1000000000 && i.slots is list
           && i.slots.size() >= 30 && i.slots.size() <= 100
           && i.unlockedSlots in [10,20,30,40,50,60,70,80,90,100]
           && i.slots.size() >= i.unlockedSlots;
@@ -389,9 +389,7 @@ service cloud.firestore {
       }
       function validGameplayState(s) {
         let keys = s.keys();
-        return s is map
-          && keys.hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-          && keys.hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
+        return keys.hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
           && validPrivatePosition(s.position)
           && boundedMap(s.get('features',{}),128)
           && s.stats is map && s.skills is map
