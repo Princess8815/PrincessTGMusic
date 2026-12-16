@@ -53,9 +53,11 @@ export async function prepareModeDeath(g,now=Date.now()){
  if(mode==="easy"){
   if(g.saves?.testMode&&isInt(g.saves.testCoins)){record.coins=earlyDeathCoinAmount(g.saves.testCoins);g.saves.testCoins-=record.coins;g.saves.renderTestWallet?.();}
   else if(typeof g.saves?.dropEasyDeathCoins==="function"){
-   const amount=await g.saves.dropEasyDeathCoins(record);
-   if(!isInt(amount))throw Error("Invalid death escrow result");
-   record.coins=amount;
+   const escrow=await g.saves.dropEasyDeathCoins(record);
+   if(escrow){
+    if(!isInt(escrow.coins)||!isInt(escrow.expiresAt)||escrow.id!==record.id)throw Error("Invalid death escrow result");
+    record.coins=escrow.coins;record.expiresAt=escrow.expiresAt;
+   }
   }else return {kind:"easy-unavailable"};
   if(!record.coins)return {kind:"easy",amount:0};
  }else{
