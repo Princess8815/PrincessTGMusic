@@ -1,4 +1,4 @@
-import {canResetQuest,resetQuest} from "./quest-reset.js";
+import {canReplayOldFinHandIn,replayOldFinHandIn,canResetQuest,resetQuest} from "./quest-reset.js";
 import {tutorialJournal} from "./willowfin-tutorial.js";
 import {ratJournal} from "./mayor-quest.js";
 import {trackingSelection} from "./quest-tracking.js";
@@ -89,7 +89,17 @@ export class QuestLog{
   document.getElementById("quest-start").textContent=q.start;
   document.getElementById("quest-progress").replaceChildren(...q.notes.map((note,i)=>{const p=document.createElement("p");p.textContent=note;if(i<q.notes.length-1)p.className="quest-past-note";return p;}));
   this.detail.querySelector(".quest-reset-actions")?.remove();
-  if(q.status!=="unstarted"&&canResetQuest(this.game,q.id)){
+  if(q.id==="fishermens_lost_rod"&&canReplayOldFinHandIn(this.game)){
+   const actions=document.createElement("div");actions.className="quest-reset-actions";
+   const button=document.createElement("button");button.type="button";button.textContent="Replay Old Fin’s final hand-in";
+   button.onclick=async()=>{
+    button.disabled=true;const ok=await replayOldFinHandIn(this.game);
+    if(ok)this.close();
+    else{button.disabled=false;this.render();}
+    this.game.notify(ok?"Return the repaired rod to Old Fin. The rest of your tutorial is unchanged.":"Couldn’t restore the hand-in. Free an inventory slot and wait for your save to finish.");
+   };
+   actions.append(button);this.detail.append(actions);
+  }else if(q.status!=="unstarted"&&canResetQuest(this.game,q.id)){
    const actions=document.createElement("div");actions.className="quest-reset-actions";
    const btn=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;actions.append(b);return b;};
    const ask=()=>{actions.replaceChildren();const prompt=document.createElement("p");prompt.textContent="Restart "+q.name+" on your current save? Items already earned stay yours.";actions.append(prompt);

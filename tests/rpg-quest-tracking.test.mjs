@@ -65,3 +65,10 @@ test("the blue quest arrow uses the camera-relative screen bearing",()=>{
  assert.equal(offsets[1][1],63);
  assert.equal(degrees[0],Math.PI/2);
 });
+
+
+test("Coralie tracks the player-facing fishing dock, not Old Fin",()=>{
+ const g=fixture(),target=()=>trackedQuestTarget(g,TUTORIAL_ID);
+ g.featureState[TUTORIAL_ID].stage="oldFinDone";assert.equal(target().label,"Coralie");
+ g.featureState[TUTORIAL_ID].stage="fish";assert.deepEqual(target(),{scene:"outside",x:12,y:66.5,label:"Willowfin fishing dock"});
+});

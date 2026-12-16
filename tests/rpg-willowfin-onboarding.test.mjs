@@ -258,8 +258,9 @@ test("after Old Fin, Coralie walks up and starts the fishing lesson once",()=>{
  hostile=false;tutorial.tick(.2);assert(npc.x>5,"Coralie should walk toward the player");assert.equal(shown.length,0);
  for(let i=0;i<40&&!shown.length;i++)tutorial.tick(.1);
  assert.equal(shown.length,1);assert.match(shown[0][0].text,/How did things go with Old Fin/);
- assert.match(shown[0].at(-1).text,/Find a fishing spot/);
- assert.deepEqual(shown[0],[...WILLOWFIN_ONBOARDING_DIALOGUE.oldFinDone,...WILLOWFIN_ONBOARDING_DIALOGUE.fish]);
+ assert.match(shown[0].at(-2).text,/Find a fishing spot/);
+ assert.deepEqual(shown[0].slice(0,-1),[...WILLOWFIN_ONBOARDING_DIALOGUE.oldFinDone,...WILLOWFIN_ONBOARDING_DIALOGUE.fish]);
+ assert.match(shown[0].at(-1)[1](g),/equip your fishing rod/);
  finish();assert.equal(tutorial.stage,"fish");
  tutorial.tick(.2);assert.equal(shown.length,1);
 });

@@ -35,7 +35,7 @@ import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,inte
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=character-slots-modes";
-import {QuestLog} from "./quest-log.js?v=quest-tracking-1";
+import {QuestLog} from "./quest-log.js?v=fishing-checkpoint-1";
 import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage";
 import {DesktopMouse,resumeScreenshotGameplay} from "./desktop-mouse.js";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
@@ -43,7 +43,7 @@ import {wateringCanSource} from "./watering-can-art.js";
 import {Guides} from "./guides.js";
 import {sleepTransition} from "./day-transition.js";
 import {slimeBurrowPrompt} from "./dungeon-approach.js";
-import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
+import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js?v=fishing-checkpoint-1";
 import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js";
 import {nearbyWater} from "./geography.js";
 import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=character-slots-modes";
@@ -60,7 +60,7 @@ import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
-import {MapHUD} from "./maps.js?v=red-map-waypoints";
+import {MapHUD} from "./maps.js?v=fishing-checkpoint-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,wakeTime,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
@@ -93,7 +93,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=coralie-fishing-reunion";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=fishing-checkpoint-1";
 
 export class VillageGame {
   constructor(audio) {

@@ -114,11 +114,14 @@ export function completeFisherQuest(g){
  if(!i.exchange([{id:"repaired_fishing_rod",quantity:1}],alreadyEquipped&&!replay?[{id:"fishing_rod",quantity:1}]:[])){g.notify("Make room for the fishing rod, then speak to Old Fin again.");return false;}
  if(!alreadyEquipped&&!replay)p.equipment.slots.fishing_rod={id:"fishing_rod",quantity:1};
  p.completedQuests??=[];p.completedQuests.push(QUEST_ID);q.stage=7;q.highestClear=Math.max(1,q.highestClear??0,replay?.best??0);
+ const followTutorial=g.tutorial?.stage==="oldFin"&&g.questLog?.tracked===QUEST_ID;
+ if(followTutorial)g.questLog.setTracking(g.tutorial.questId);
+ g.tutorial?.checkEarly();
  g.tools.refresh("fishing_rod");g.equipmentHUD.render();g.renderQuest();
  g.notify("Quest complete: Fishermen's Lost Rod! +1 Quest Point. Fishing unlocked.");
  showQuestCelebration(g,{name:"Fishermen's Lost Rod",description:"You braved the Slime Burrow, recovered Old Fin's lost rod, and repaired it. Willowfin has a new fisher!",rewards:[
  {icon:"✦",label:"+1 Quest Point",detail:"Added to your quest log"},
- {item:"fishing_rod",label:"Fishing Rod ×1",detail:alreadyEquipped?"Added to your inventory":"Equipped in your fishing tool slot"},
+ ...(replay?[]:[{item:"fishing_rod",label:"Fishing Rod ×1",detail:alreadyEquipped?"Added to your inventory":"Equipped in your fishing tool slot"}]),
  {icon:"🎣",label:"Fishing unlocked",detail:"You can now fish in suitable waters."},{icon:"🔓",label:"Medium Slime Burrow unlocked"}
  ]});
  

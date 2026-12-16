@@ -1,4 +1,5 @@
 import {TUTORIAL_ID} from "./willowfin-tutorial.js";
+import {FISHING_DOCK} from "./fishing-dock.js";
 import {portalMembershipAllowed} from "./house.js";
 
 const point=(scene,at,label)=>at&&Number.isFinite(at.x)&&Number.isFinite(at.y)?{scene,x:at.x+.5,y:at.y+.5,label}:null;
@@ -110,7 +111,7 @@ export function trackedQuestTarget(g,id){
    target=slime?point(outside,{x:slime.x/t-.5,y:slime.y/t-.5},"Slime"):r?point(outside,{x:(r.startX+r.endX)/2,y:(r.startY+r.endY)/2},"Slime Meadow"):ember;
   }else if(stage==="fish"||stage==="cook"&&!g.inventory?.count(g.featureState[id].fish)){
    const dock=w.objects?.find(o=>!o.collected&&/fishing.*dock/.test(o.id));
-   target=point(outside,dock,"Willowfin fishing spot")??old??marina;
+   target=point(outside,dock,"Willowfin fishing spot")??{scene:outside,x:FISHING_DOCK.x,y:FISHING_DOCK.z,label:"Willowfin fishing dock"};
   }else if(stage==="cook"){
    const fire=closest(s.objects??[],o=>o.type==="fire"&&!o.collected&&o.expiresAt>performance.now());
    target=point(s.id,fire,"Your campfire")??aqualily??marina;

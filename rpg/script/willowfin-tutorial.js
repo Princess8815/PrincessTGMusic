@@ -132,7 +132,13 @@ export function daggerEquipHint(game={}){
  const open=input==="Menu → Inventory"?"Tap Menu, then tap Inventory.":"Press "+input+" to open Inventory.";
  return open+" Select the Bronze Dagger, then choose Equip Bronze Dagger. After closing Inventory, select it as your active tool.";
 }
+export function fishingEquipHint(game={}){
+ const input=inventoryInput(game),{tool,act}=lessonControls(game);
+ const open=(game.mobile?.inputKind??(game.mobile?.touch?"touch":"keyboard"))==="touch"?"tap Menu, then tap Inventory.":"press "+input+" to open Inventory.";
+ return "You’ll need to equip your fishing rod. If it isn’t already equipped, "+open+" Choose the Fishing Rod and equip it. "+tool+" to select it as your active tool, then face the water and "+act+" to fish.";
+}
 export class WillowfinTutorial{
+ get questId(){return TUTORIAL_ID;}
  constructor(g){
   this.game=g;this.dialog=document.createElement("dialog");this.dialog.className="game-dialog willow-tutorial";this.dialog.id="willow-tutorial";
   this.dialog.setAttribute("aria-labelledby","willow-tutorial-title");g.screen.append(this.dialog);
@@ -534,9 +540,10 @@ export class WillowfinTutorial{
    rangedEquip:"You've already put on your ranged gear. Let's talk about where to practice.",
    arcade:"You already finished an archery round, so that counts. Your free practice round is still there if you want it."
   };
+  if(stage==="oldFinDone"||stage==="fishIntro")lines.push(["Coralie",fishingEquipHint]);
   // Preserve reward and story scenes; only replace instructions for work already done.
   if(this.hasEarlyWork(plan[2])&&completeCopy[plan[2]]){
-   if(plan[3]==="bronze"||plan[3]==="ranged"||plan[1]==="village"||plan[1]==="oldFinDone")lines.push([name,completeCopy[plan[2]]]);
+   if(plan[3]==="bronze"||plan[3]==="ranged"||plan[1]==="village"||plan[1]==="oldFinDone"||stage==="fishIntro")lines.push([name,completeCopy[plan[2]]]);
    else lines.splice(0,lines.length,[name,completeCopy[plan[2]]]);
   }else if(stage==="oreReturn"&&plan[1]==="smith")lines.unshift([name,"You've already smelted the bronze. Good."]);
   if(stage==="shaftsIntro"&&!s.early.shafts)lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);

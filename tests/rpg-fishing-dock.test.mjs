@@ -33,3 +33,12 @@ test("fishing is available at open water-facing edges but not in the middle or o
  assert.equal(nearbyWater(w,p(12,64)),null);assert.equal(nearbyWater(w,p(12,69.5)),null);
  assert.equal(fishingDockWater({...w,waterModel:{sample:()=>({edge:-.2})}},p(9.3,64)),null);
 });
+
+
+test("Coralie explains how to equip and select a fishing rod on each input",async()=>{
+ const {fishingEquipHint}=await import("../rpg/script/willowfin-tutorial.js");
+ assert.match(fishingEquipHint({mobile:{inputKind:"xbox"}}),/equip your fishing rod.*press B.*Press Y.*press RT/);
+ assert.match(fishingEquipHint({mobile:{inputKind:"playstation"}}),/press Circle.*Press Triangle.*press R2/);
+ assert.match(fishingEquipHint({mobile:{inputKind:"touch"}}),/tap Menu.*tap Inventory.*Tap the tool slot.*tap Interact/);
+ assert.match(fishingEquipHint({controls:{keys:{inventory:"u"}}}),/press U to open Inventory/);
+});

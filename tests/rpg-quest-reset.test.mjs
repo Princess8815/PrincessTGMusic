@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {canResetQuest,resetQuest} from "../rpg/script/quest-reset.js";
+import {canResetQuest,resetQuest,replayOldFinHandIn} from "../rpg/script/quest-reset.js";
 import {completeFisherQuest} from "../rpg/script/fisher-quest.js";
 const fin="fishermens_lost_rod",mayor="mayors_rat_problem";
 function game(save=true){
@@ -31,4 +31,30 @@ test("mayor reset preserves lamp cooldown and failed saves revert",async()=>{
  const g=game();assert.equal(await resetQuest(g,mayor),true);assert.equal(g.ratQuest.stage,0);assert.equal(g.ratQuest.lastLampAt,42);
  const bad=game(false);assert.equal(await resetQuest(bad,fin),false);
  assert.equal(bad.fisherQuest.stage,7);assert.equal(bad.inventory.count("broken_fishing_rod"),1);assert.equal(bad.featureState.questResetArchive,undefined);
+});
+
+
+test("preview checkpoint restores just the final hand-in and transfers tracking back to Coralie",async()=>{
+ const g=game(),id="willowfin_first_roots";
+ g.saves.sandbox=true;g.featureState[id]={stage:"fish",claims:["seeds","bronze"],met:["a","b","c","d","e"]};
+ g.inventory.add=function(id,quantity){this.slots.push({id,quantity});return true;};
+ g.tutorial={questId:id,get stage(){return g.featureState[id].stage;},syncPeople(){},checkEarly(){assert.equal(g.fisherQuest.stage,7);g.featureState[id].stage="oldFinDone";}};
+ g.questLog={setTracking(id){this.tracked=id;}};
+ assert.equal(await replayOldFinHandIn(g),true);
+ assert.equal(g.fisherQuest.stage,5);assert.equal(g.fisherQuest.kills,5);
+ assert.equal(g.questLog.tracked,fin);assert.equal(g.inventory.count("repaired_fishing_rod"),1);
+ assert.equal(g.featureState[id].met.length,5);assert.deepEqual(g.featureState[id].claims,["seeds","bronze"]);
+ assert.deepEqual(g.player.completedQuests,[mayor,"abyssal_king_collectible"]);
+ g.player.equipment={get:()=>({id:"fishing_rod"}),slots:{}};
+ let outputs;g.inventory.exchange=(_,o)=>{outputs=o;return true;};g.tools={refresh(){}};g.equipmentHUD={render(){}};g.notify=()=>{throw Error("stop before DOM");};
+ assert.throws(()=>completeFisherQuest(g),/stop before DOM/);
+ assert.deepEqual(outputs,[]);assert.equal(g.questLog.tracked,id);assert.equal(g.tutorial.stage,"oldFinDone");
+});
+test("failed checkpoint save rolls back the repaired rod and quest stages",async()=>{
+ const g=game(false),id="willowfin_first_roots";
+ g.saves.sandbox=true;g.featureState[id]={stage:"fish"};g.tutorial={syncPeople(){}};
+ g.inventory.add=function(id,quantity){this.slots.push({id,quantity});return true;};
+ assert.equal(await replayOldFinHandIn(g),false);assert.equal(g.fisherQuest.stage,7);assert.equal(g.featureState[id].stage,"fish");
+ assert.equal(g.inventory.count("repaired_fishing_rod"),0);
+ assert.equal(g.featureState.questResetArchive,undefined);
 });
