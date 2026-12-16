@@ -4,28 +4,43 @@ import {readFileSync} from "node:fs";
 import {WillowfinTutorial,TUTORIAL_ID,tutorialJournal} from "../rpg/script/willowfin-tutorial.js";
 import {restoreOnboarding,BRONZE_GEAR,RANGED_GEAR} from "../rpg/script/willowfin-onboarding.js";
 import {archeryRecipes} from "../rpg/script/archery.js";
+import {interactFarm} from "../rpg/script/farming.js";
 import {produce} from "../rpg/script/recipes.js";
 const data=id=>JSON.parse(readFileSync(new URL("../rpg/json/"+id+".json",import.meta.url)));
 function fixture(stage){
  const items=data("items"),recipe=archeryRecipes(data("recipes"));items.wooden_short_bow={name:"Wooden Shortbow"};items.bronze_arrow_tip={name:"Bronze arrow tips"};
  const counts={},bank={capacity:2,stacks:{}},inventory={count:id=>counts[id]??0,capacityFor:()=>0,add:(id,n)=>(counts[id]=(counts[id]??0)+n,true)};
  const p={skills:{cooking:{level:1},smithing:{level:1},fletching:{level:1}},equipment:{get:()=>null,slots:{}}};
- const g={featureState:{[TUTORIAL_ID]:restoreOnboarding({version:2,stage})},inventory,bank,world:{items,recipes:recipe,farmPlots:{},life:{fish:{minnow:{raw:"raw_pond_minnow",cookLevel:1},trout:{raw:"raw_trout",cookLevel:15}}}},player:p,tools:{currentId:"bronze_dagger"},renderQuest(){},notify(){}};
+ const g={featureState:{[TUTORIAL_ID]:restoreOnboarding({version:2,stage,farmActionCredit:true})},inventory,bank,world:{items,recipes:recipe,farmPlots:{},life:{fish:{minnow:{raw:"raw_pond_minnow",cookLevel:1},trout:{raw:"raw_trout",cookLevel:15}}}},player:p,tools:{currentId:"bronze_dagger"},renderQuest(){},notify(){}};
  const tutorial=g.tutorial=Object.assign(Object.create(WillowfinTutorial.prototype),{game:g,npcs:[]});
  return {g,tutorial,counts,bank};
 }
-test("background checks count existing planted and watered tiles but keep both lessons",()=>{
- const {g,tutorial}=fixture("till");
- const plots=Object.fromEntries([1,2,3,4].map(x=>[x+",1",{crop:"cabbage",watered:x===4?-1:0}]));
- plots["5,1"]={crop:null,watered:0};plots["6,1"]={crop:"turnip",dead:true,watered:0};
- g.world.farmPlots=plots;g.clock={minutes:360};
- tutorial.checkFarm();assert.equal(tutorial.stage,"water");assert.equal(tutorial.state.planted.length,4);assert.equal(tutorial.state.watered.length,3);
- plots["4,1"].watered=0;tutorial.checkFarm();assert.equal(tutorial.state.watered.length,4);assert.equal(tutorial.stage,"water");
- let finish;const speeches=[];
- tutorial.show=(lines,done)=>{speeches.push(lines);finish=done;return true;};
- assert(tutorial.farmInstruction());assert.match(speeches[0][0][1](g),/select your Rusty Sack/);assert.match(speeches[0][1][1],/already planted/);finish();
- assert.equal(tutorial.stage,"water");assert(tutorial.farmInstruction());assert.match(speeches[1][0][1](g),/watering can/);assert.match(speeches[1][1][1],/watered already/);finish();
- assert.equal(tutorial.stage,"villageIntro");assert.equal(tutorial.farmInstruction(),false);
+test("actual farming tools count only the same plots worked after Coralie finishes her first talk",()=>{
+ const {g,tutorial}=fixture("marina"),p=g.player;
+ const plots=g.world.farmPlots;
+ Object.assign(g.world,{id:"outside",tileSize:10,areaAt:()=>({x:49,y:51}),visualTile:()=>"G",objects:[],regions:[]});
+ Object.assign(g,{scene:g.world,clock:{minutes:360},waterSupply:{can:9},audio:{playEffect(){}}});g.tools.currentId="can";
+ g.inventory.count=()=>30;g.inventory.exchange=()=>true;
+ Object.assign(p,{x:15,y:55,facing:"down",seedChoice:"cabbage_seed"});p.skills.farming={level:1};
+ const use=(kind,x)=>{p.x=10*x+5;p.tool={toolType:kind,radius:1,capacity:9};assert(interactFarm(g),kind+" on "+x);};
+ for(let x=1;x<=4;x++){use("hoe",x);use("seed_bag",x);use("watering_can",x);}
+ tutorial.checkFarm();assert.deepEqual(tutorial.state.tilled,[]);
+ tutorial.state.coralieBriefed=true;
+ for(let x=1;x<=4;x++){plots[x+",6"].watered=-1;use("watering_can",x);}
+ assert.deepEqual(tutorial.state.planted,[]);assert.deepEqual(tutorial.state.watered,[]);
+ use("hoe",6);use("seed_bag",6);assert.deepEqual(tutorial.state.planted,["6,6"]);
+ plots["6,6"].watered=0;tutorial.checkFarm();assert.equal(tutorial.state.watered.length,0,"weather and soil moisture never count");
+ g.waterSupply.can=9;use("watering_can",6);assert.deepEqual(tutorial.state.watered,["6,6"]);assert.equal(g.waterSupply.can,8);
+ assert.equal(interactFarm(g),false);assert.equal(g.waterSupply.can,8);
+ const saved=restoreOnboarding(JSON.parse(JSON.stringify(tutorial.state)));
+ assert.deepEqual(saved.tilled,["6,6"]);assert.deepEqual(saved.planted,["6,6"]);assert.deepEqual(saved.watered,["6,6"]);
+ assert.equal(tutorial.stage,"marina","manual conversation still starts the lesson");
+});
+test("legacy unfinished farm progress inferred from the field is cleared without touching later quests or rewards",()=>{
+ const old={version:2,stage:"water",planted:["1,1"],watered:["1,1"],farmTaughtPlant:true,claims:["seeds","bronze"],houseSpawned:true};
+ const updated=restoreOnboarding(old);assert.equal(updated.stage,"till");assert(updated.coralieBriefed);assert(!updated.farmTaughtPlant);
+ assert.deepEqual(updated.planted,[]);assert.deepEqual(updated.watered,[]);assert.deepEqual(updated.claims,old.claims);
+ assert.equal(restoreOnboarding({...old,stage:"smithIntro"}).stage,"smithIntro");
 });
 test("Coralie farm lessons and village handoff wait for explicit interaction",()=>{
  const {g,tutorial}=fixture("till");
@@ -35,6 +50,11 @@ test("Coralie farm lessons and village handoff wait for explicit interaction",()
  Object.assign(g.player,{character:{name:"Tester"},x:264,y:288});
  let shown=[],finish;
  Object.assign(tutorial,{npcs:[npc],updateHint(){},show(lines,done){shown.push(lines);finish=done;return true;}});
+  const keys=Object.keys(g.world.farmPlots);
+ for(const k of keys)g.world.farmPlots[k].crop=null;
+ tutorial.tilledPlots(keys);
+ for(const k of keys)g.world.farmPlots[k].crop="cabbage";
+ tutorial.planted(keys);tutorial.wateredPlots(keys);
  tutorial.tick(1);assert.equal(tutorial.stage,"water");assert.equal(tutorial.state.watered.length,4);assert.equal(shown.length,0);
  assert.match(tutorialJournal(g).notes[0],/complete.*Talk to Coralie/);
  assert(tutorial.talk(npc));assert.match(shown.at(-1)[1][1],/already planted/);finish();
@@ -56,27 +76,27 @@ test("fresh farm requires four plants before the watering lesson and four watere
  tutorial.show=(lines,done)=>{shown=lines;finish=done;return true;};
  const line=()=>typeof shown[0][1]==="function"?shown[0][1](g):shown[0].text;
  for(let x=1;x<=4;x++)g.world.farmPlots[x+",1"]={crop:null,watered:-1};
- tutorial.event("till");assert.equal(tutorial.stage,"plant");
+ tutorial.tilledPlots(Object.keys(g.world.farmPlots));assert.equal(tutorial.stage,"plant");
  assert(tutorial.talk(npc));assert.match(line(),/Plant four seeds/);assert.equal(shown.length,1);finish();
  for(let x=1;x<=3;x++){
-  g.world.farmPlots[x+",1"].crop="cabbage";tutorial.event("plant");
+  g.world.farmPlots[x+",1"].crop="cabbage";tutorial.planted([x+",1"]);
   assert.equal(tutorial.stage,"plant");assert.equal(tutorial.farmInstruction(),false);
   assert(tutorial.talk(npc));assert.match(line(),/Plant four seeds/);assert.equal(shown.length,1);
   assert.equal(tutorial.state.farmTaughtWater,false);
  }
- g.world.farmPlots["4,1"].crop="cabbage";tutorial.event("plant");assert.equal(tutorial.stage,"water");
+ g.world.farmPlots["4,1"].crop="cabbage";tutorial.planted(["4,1"]);assert.equal(tutorial.stage,"water");
  assert(tutorial.talk(npc));assert.match(line(),/Water all four/);assert.equal(shown.length,1);finish();
  for(let x=1;x<=3;x++){
-  g.world.farmPlots[x+",1"].watered=0;tutorial.event("water");
+  g.world.farmPlots[x+",1"].watered=0;tutorial.wateredPlots([x+",1"]);
   assert.equal(tutorial.stage,"water");assert(tutorial.talk(npc));assert.match(line(),/Water all four/);assert.equal(shown.length,1);
  }
- g.world.farmPlots["4,1"].watered=0;tutorial.event("water");assert.equal(tutorial.stage,"villageIntro");
+ g.world.farmPlots["4,1"].watered=0;tutorial.wateredPlots(["4,1"]);assert.equal(tutorial.stage,"villageIntro");
  assert(tutorial.talk(npc));assert.match(line(),/very own little farm/);finish();assert.equal(tutorial.stage,"introductions");
 });
 test("dry and empty soil do not give planting or watering credit",()=>{
  const {g,tutorial}=fixture("till");
  g.world.farmPlots={"1,1":{crop:null,watered:0},"2,1":{crop:"cabbage",watered:-1}};
- tutorial.checkFarm();assert.equal(tutorial.stage,"plant");assert.deepEqual(tutorial.state.planted,["2,1"]);assert.deepEqual(tutorial.state.watered,[]);
+ tutorial.checkFarm();assert.equal(tutorial.stage,"till");assert.deepEqual(tutorial.state.planted,[]);assert.deepEqual(tutorial.state.watered,[]);
 });
 test("five introductions are distinct; skipped or repeated mechanics cannot advance the quest",()=>{
  const {tutorial}=fixture("introductions");tutorial.show=(_lines,finish)=>{finish();return true;};

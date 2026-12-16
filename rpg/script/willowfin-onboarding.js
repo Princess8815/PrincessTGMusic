@@ -18,16 +18,22 @@ export const OBJECTIVES={
 };
 export const FARM_STAGES=["intro","marina","till","plant","water"];
 const OLD_STAGES=["aqualily","wood","fletch","fire","jump","melee","oldFin","fish","chapterBreak"];
+const FARM_LIST_LIMIT=5000;
 const FARM_KEYS=/^\d{1,6},\d{1,6}$/;
 const arr=(v,length,test)=>Array.isArray(v)?[...new Set(v.filter(test))].slice(0,length):[];
 const stringId=x=>typeof x==="string"&&/^[a-z0-9_-]{1,90}$/i.test(x);
 export function restoreOnboarding(raw){
  const original=raw?.stage,valid=FARM_STAGES.includes(original)||Object.hasOwn(OBJECTIVES,original)||OLD_STAGES.includes(original);
  const legacy=valid&&raw.version!==VERSION;
- const stage=!valid?"intro":legacy&&OLD_STAGES.includes(original)?"villageIntro":original;
- return {version:VERSION,stage,houseSpawned:valid&&raw.houseSpawned===true,openingSeen:valid&&(raw.openingSeen===true||stage!=="intro"),reviewCreator:stage==="intro"&&raw?.reviewCreator===true,coralieGreeted:raw?.coralieGreeted===true,coralieBriefed:raw?.coralieBriefed===true,
-  farmTaughtPlant:raw?.farmTaughtPlant===true,farmTaughtWater:raw?.farmTaughtWater===true,
-  planted:arr(raw?.planted,4,x=>typeof x==="string"&&FARM_KEYS.test(x)),watered:arr(raw?.watered,4,x=>typeof x==="string"&&FARM_KEYS.test(x)),met:arr(raw?.met,5,stringId),
+ const resetScanCredit=valid&&!legacy&&raw.farmActionCredit!==true&&["till","plant","water","villageIntro"].includes(original);
+ const stage=!valid?"intro":resetScanCredit?"till":legacy&&OLD_STAGES.includes(original)?"villageIntro":original;
+ const plotKey=x=>typeof x==="string"&&FARM_KEYS.test(x);
+ const tilled=arr(raw?.tilled,FARM_LIST_LIMIT,plotKey);
+ const tilledKeys=new Set(tilled),planted=arr(raw?.planted,FARM_LIST_LIMIT,x=>tilledKeys.has(x));
+ const plantedKeys=new Set(planted),watered=arr(raw?.watered,4,x=>plantedKeys.has(x));
+ return {version:VERSION,stage,houseSpawned:valid&&raw.houseSpawned===true,openingSeen:valid&&(raw.openingSeen===true||stage!=="intro"),reviewCreator:stage==="intro"&&raw?.reviewCreator===true,coralieGreeted:raw?.coralieGreeted===true,coralieBriefed:raw?.coralieBriefed===true||resetScanCredit,farmActionCredit:true,
+  farmTaughtPlant:!resetScanCredit&&raw?.farmTaughtPlant===true,farmTaughtWater:!resetScanCredit&&raw?.farmTaughtWater===true,
+  tilled:resetScanCredit?[]:tilled,planted:resetScanCredit?[]:planted,watered:resetScanCredit?[]:watered,met:arr(raw?.met,5,stringId),
   mined:arr(raw?.mined,2,x=>["copper_ore","tin_ore"].includes(x)),felled:raw?.felled===true,
   craftedArrows:Number.isSafeInteger(raw?.craftedArrows)?Math.min(100,Math.max(0,raw.craftedArrows)):0,fish:stringId(raw?.fish)?raw.fish:null,
   claims:arr(raw?.claims,8,x=>["seeds","bronze","tinder","knife","arrows","ranged","arcade","rod"].includes(x)),recovery:arr(raw?.recovery,8,x=>["tinderbox","knife","fishing_rod","arrow_materials","wild_seed","ranged_gear"].includes(x))};

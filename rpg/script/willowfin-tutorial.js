@@ -2,12 +2,11 @@ import {paintCharacterHeads} from "./character-preview-3d.js?v=model-head-2";
 import {equippedVisuals} from "./world-art-3d.js";
 import {DEFAULT_KEYS,keyLabel} from "./controls.js";
 import {moveThroughPortal} from "./house.js";
-import {soilDay} from "./farming.js?v=coralie-midnight-farming";
 import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=blacksmith-arrow";
 import {introductionLines} from "./willowfin-introductions.js";
-import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-talk-to-continue";
+import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-player-farm-actions";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -73,7 +72,7 @@ export function tutorialJournal(g){
  let objective=stage==="marina"&&s.coralieBriefed?"Talk to Coralie to start your first farming lesson.":OBJECTIVES[stage];
  if(stage==="introductions")objective+=" ("+s.met.length+"/5)";
  if(nextFarmLesson(s))objective=s.watered.length>=4?"Planting and watering complete. Talk to Coralie.":"Talk to Coralie for your next farming lesson.";
- else if(stage==="plant")objective+=" ("+s.planted.length+"/4)";
+ else if(stage==="plant")objective+=" ("+Math.min(STARTER_SEEDS,s.planted.length)+"/4)";
  else if(stage==="water")objective+=" ("+s.watered.length+"/4)";
  if(stage==="arrows")objective+=" ("+s.craftedArrows+"/100)";
  if(stage==="mine")objective+=" ("+s.mined.length+"/2 ores mined)";
@@ -116,7 +115,7 @@ function lessonControls(game={}){
 const plantingToolName=game=>game.player?.equipment?.item?.("seed_bag")?.name??"Rusty Sack";
 export function marinaToolHint(game={},type="hoe"){
  const {tool,act}=lessonControls(game),water=type==="watering_can";
- if(type==="seed_bag")return tool+" to select your "+plantingToolName(game)+". Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it on highlighted soil. Plant four seeds, then come talk to me.";
+ if(type==="seed_bag")return tool+" to select your "+plantingToolName(game)+". Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it on highlighted soil. Plant four seeds in soil you tilled since we met, then come talk to me.";
  return tool+" to switch tools until you see the "+(water?"watering can. Face your seedlings and "+act+" to water them. Water all four, then come back to me.":"hoe. Face a grass tile and "+act+" to till it.");
 }
 export function marinaTalkHint(game={},goMeet=false){
@@ -139,8 +138,7 @@ export class WillowfinTutorial{
  }
  setup(){
   const g=this.game,raw=g.featureState[TUTORIAL_ID],s=g.featureState[TUTORIAL_ID]=restoreTutorial(raw);
-  if(raw?.version!==2&&raw?.stage==="water")s.planted=Object.entries(g.world.farmPlots??{}).filter(([,p])=>p.crop&&!p.dead).slice(0,4).map(([id])=>id);
-  this.pending=null;this.demo=null;this.banterShown=false;this.greeted=false;this.lastMelee=undefined;this.npcs=[];this.needsSave=false;this.replayState=null;this.saveRetryAt=0;
+  this.pending=null;this.demo=null;this.banterShown=false;this.greeted=false;this.lastMelee=undefined;this.npcs=[];this.needsSave=Boolean(raw&&raw.farmActionCredit!==true&&s.stage==="till");this.replayState=null;this.saveRetryAt=0;
   g.needsBasicGuide=false;
   const w=g.world,t=w.tileSize;
   const home=w.houseReturn??w.spawn,base={x:Math.floor(home.x),y:Math.ceil(home.y)+4};
@@ -238,32 +236,40 @@ export class WillowfinTutorial{
   if(s.stage==="fire"&&id==="firemaking")this.setStage("cookIntro");
  }
  starterPlantAllowance(cropId){
-  return !this.replaying&&this.stage==="plant"&&cropId===STARTER_CROP?Math.max(0,STARTER_SEEDS-this.state.planted.length):0;
+  return this.tracksFarmActions()&&["marina","plant"].includes(this.stage)&&cropId===STARTER_CROP?Math.max(0,STARTER_SEEDS-this.state.planted.length):0;
  }
  protectsStarterCrop(cropId,plotKey){
-  return !this.replaying&&["plant","water"].includes(this.stage)&&cropId===STARTER_CROP&&this.state.planted.includes(plotKey);
+  return this.tracksFarmActions()&&cropId===STARTER_CROP&&this.state.planted.includes(plotKey);
  }
- planted(){this.checkFarm();}
+ tracksFarmActions(){
+  const s=this.state;return !this.replaying&&Boolean(s&&((s.stage==="marina"&&s.coralieBriefed)||["till","plant","water"].includes(s.stage)));
+ }
+ tilledPlots(keys){this.creditFarmAction("tilled",keys);}
+ planted(keys){this.creditFarmAction("planted",keys);}
+ wateredPlots(keys){this.creditFarmAction("watered",keys);}
+ needsManualWater(k){
+  return this.tracksFarmActions()&&this.state.watered.length<STARTER_SEEDS&&this.state.planted.includes(k)&&!this.state.watered.includes(k)&&Boolean(this.game.world.farmPlots?.[k]?.crop&&!this.game.world.farmPlots[k].dead);
+ }
+ creditFarmAction(kind,keys){
+  if(!this.tracksFarmActions()||!Array.isArray(keys))return;
+  const s=this.state,plots=this.game.world.farmPlots??{},known=new Set(s[kind]),before=known.size;
+  for(const k of keys){
+   const plot=plots[k];if(!plot||plot.dead||known.has(k))continue;
+   if(kind==="tilled"&&plot.crop||kind==="planted"&&(!plot.crop||!s.tilled.includes(k))||kind==="watered"&&!this.needsManualWater(k))continue;
+   s[kind].push(k);known.add(k);
+  }
+  if(known.size>before){this.checkFarm();this.dirty();}
+ }
  checkFarm(){
-  const g=this.game,s=this.state;
-  if(this.replaying||!s||!["till","plant","water"].includes(s.stage))return;
-  const plots=g.world?.farmPlots??{},day=soilDay(g.clock?.minutes??0);
-  if(s.stage==="till"){
-   if(!Object.values(plots).some(p=>p&&!p.dead))return;
-   this.setStage("plant");
-  }
-  const living=k=>Boolean(plots[k]?.crop&&!plots[k].dead);
-  const wet=k=>living(k)&&(plots[k].growth>0||Number.isSafeInteger(plots[k].watered)&&plots[k].watered>=0&&plots[k].watered<=day);
-  const keys=Object.keys(plots).filter(living);
-  // Keep earned credit across days and harvests. Prefer any previously watered
-  // crop before selecting dry plots so existing farm work counts immediately.
-  const watered=[...new Set([...s.watered,...keys.filter(wet)])].slice(0,STARTER_SEEDS);
-  const planted=[...new Set([...watered,...s.planted.filter(living),...keys])].slice(0,STARTER_SEEDS);
-  if(s.planted.join(";")!==planted.join(";")||s.watered.join(";")!==watered.join(";")){
-   s.planted=planted;s.watered=watered;this.dirty();
-  }
-  if(watered.length>=STARTER_SEEDS&&s.farmTaughtPlant&&s.farmTaughtWater)this.setStage("villageIntro");
-  else this.setStage(planted.length>=STARTER_SEEDS?"water":"plant");
+  if(!this.tracksFarmActions())return;
+  const s=this.state,plots=this.game.world?.farmPlots??{};
+  const watered=new Set(s.watered);
+  const planted=s.planted.filter(k=>watered.has(k)||Boolean(plots[k]?.crop&&!plots[k].dead));
+  const tilled=s.tilled.filter(k=>watered.has(k)||Boolean(plots[k]));
+  if(tilled.length!==s.tilled.length||planted.length!==s.planted.length){s.tilled=tilled;s.planted=planted;this.dirty();}
+  if(s.stage==="marina")return;
+  if(watered.size>=STARTER_SEEDS&&s.farmTaughtPlant&&s.farmTaughtWater)this.setStage("villageIntro");
+  else this.setStage(planted.length>=STARTER_SEEDS?"water":tilled.length||s.farmTaughtPlant?"plant":"till");
  }
  farmInstruction(){
   const s=this.state;
@@ -279,7 +285,6 @@ export class WillowfinTutorial{
    s[flag]=true;this.dirty();this.checkFarm();
   });
  }
- wateredPlots(){this.checkFarm();}
  mined(id){const s=this.state;if(this.replaying||s?.stage!=="mine"||!["tin_ore","copper_ore"].includes(id)||s.mined.includes(id))return;s.mined.push(id);this.dirty();this.checkOre();}
  checkOre(){const g=this.game,s=this.state;if(s?.stage==="mine"&&s.mined.length===2&&s.mined.every(i=>g.inventory.count(i)>0))this.setStage("oreReturn");}
  felled(id){if(!this.replaying&&["logs","rangeLog"].includes(this.stage)&&id==="wood"){this.state.felled=true;this.dirty();}}
@@ -573,7 +578,7 @@ export class WillowfinTutorial{
   const hint=teacher?interact+" · Talk to "+(teacher==="Blacksmith"?"Ember Flint":teacher):{
    marina:g.scene===g.world?(this.state.coralieBriefed?interact+" · Talk to Coralie to start farming":this.state.coralieGreeted?interact+" · Talk to Coralie":"Coralie is coming to greet you."):null,
    till:(g.tools?.currentType==="hoe"?"":tool+" · Select hoe  |  ")+interact+" · Till soil",
-   plant:(g.tools?.currentType==="seed_bag"?"":tool+" · Select "+plantingToolName(g)+"  |  ")+interact+" · "+(p.seedChoice?"Plant seeds":"Choose seeds")+" ("+this.state?.planted.length+"/4)",
+   plant:(g.tools?.currentType==="seed_bag"?"":tool+" · Select "+plantingToolName(g)+"  |  ")+interact+" · "+(p.seedChoice?"Plant seeds":"Choose seeds")+" ("+Math.min(STARTER_SEEDS,this.state?.planted.length??0)+"/4)",
    water:this.state.watered.length>=4?"Planting and watering complete":(g.tools?.currentType==="watering_can"?"":tool+" · Select watering can  |  ")+interact+" · Water seedlings ("+this.state?.watered.length+"/4)",
    introductions:interact+" · Talk ("+this.state?.met.length+"/5)",
    mine:tool+" · Select pickaxe  |  "+interact+" · Mine",
