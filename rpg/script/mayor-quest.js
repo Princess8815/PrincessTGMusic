@@ -111,7 +111,7 @@ export function ratBossClear(g,now=Date.now()){
 }
 export function completeRatQuest(g){
  if(g.ratQuest.stage!==2||g.player.completedQuests?.includes(RAT_QUEST))return false;
- g.player.completedQuests??=[];g.player.completedQuests.push(RAT_QUEST);g.ratQuest.stage=3;g.renderQuest();
+ g.player.completedQuests??=[];g.player.completedQuests.push(RAT_QUEST);g.ratQuest.stage=3;g.ratQuest.highestClear=Math.max(g.ratQuest.highestClear??0,g.featureState?.questResetArchive?.[RAT_QUEST]?.best??0);g.renderQuest();
  showQuestCelebration(g,{name:"Mayor's Rat Problem",description:"Mayor Maribel's cellar is clear.",rewards:[{icon:"✦",label:"+1 Quest Point"},{icon:"🔓",label:"Medium cellar unlocked"}]});return true;
 }
 export function ratJournal(g){const s=g.ratQuest?.stage??0;return {id:RAT_QUEST,name:"Mayor's Rat Problem",status:s===3?"completed":s?"started":"unstarted",startNpc:"townhall-marker",start:"Mayor Maribel, inside Willowfin Town Hall.",notes:s===0?["Speak to the mayor."]:s===1?["Clear the rats and defeat the Rat King in the cellar."]:s===2?["The Rat King is defeated. Return to Mayor Maribel."]:["Cellar cleared. Earned 1 Quest Point. Medium cellar unlocked."]};}

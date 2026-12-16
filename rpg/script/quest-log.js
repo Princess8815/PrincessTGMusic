@@ -1,3 +1,4 @@
+import {canResetQuest,resetQuest} from "./quest-reset.js";
 import {tutorialJournal} from "./willowfin-tutorial.js";
 import {ratJournal} from "./mayor-quest.js";
 import {trackingSelection} from "./quest-tracking.js";
@@ -87,5 +88,15 @@ export class QuestLog{
   const title=document.getElementById("quest-detail-name");title.textContent=q.name;title.className="quest-"+q.status;
   document.getElementById("quest-start").textContent=q.start;
   document.getElementById("quest-progress").replaceChildren(...q.notes.map((note,i)=>{const p=document.createElement("p");p.textContent=note;if(i<q.notes.length-1)p.className="quest-past-note";return p;}));
+  this.detail.querySelector(".quest-reset-actions")?.remove();
+  if(q.status!=="unstarted"&&canResetQuest(this.game,q.id)){
+   const actions=document.createElement("div");actions.className="quest-reset-actions";
+   const btn=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;actions.append(b);return b;};
+   const ask=()=>{actions.replaceChildren();const prompt=document.createElement("p");prompt.textContent="Restart "+q.name+" on your current save? Items already earned stay yours.";actions.append(prompt);
+    btn("Cancel",()=>{actions.replaceChildren();btn("Reset quest",ask).focus();}).focus();
+    btn("Confirm reset",async()=>{this.close();const ok=await resetQuest(this.game,q.id);this.game.notify(ok?q.name+" reset.":"Quest wasn't reset. Leave combat or any dungeon and try after saving.");});
+   };
+   btn("Reset quest",ask);this.detail.append(actions);
+  }
  }
 }

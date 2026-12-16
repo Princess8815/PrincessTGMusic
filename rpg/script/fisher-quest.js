@@ -109,10 +109,11 @@ export function fisherTalk(g){const q=g.fisherQuest,i=g.inventory;let text="",af
 export function completeFisherQuest(g){
  const q=g.fisherQuest,i=g.inventory,p=g.player;
  if(!g.active||g.saves?.blocked||g.saves?.resetting||g.saves?.deathPending||g.saves?.bankPending||q?.stage!==5||(p.completedQuests??[]).includes(QUEST_ID)||!i.count("repaired_fishing_rod"))return false;
+ const replay=g.featureState?.questResetArchive?.[QUEST_ID];
  const alreadyEquipped=Boolean(p.equipment.get("fishing_rod"));
- if(!i.exchange([{id:"repaired_fishing_rod",quantity:1}],alreadyEquipped?[{id:"fishing_rod",quantity:1}]:[])){g.notify("Make room for the fishing rod, then speak to Old Fin again.");return false;}
- if(!alreadyEquipped)p.equipment.slots.fishing_rod={id:"fishing_rod",quantity:1};
- p.completedQuests??=[];p.completedQuests.push(QUEST_ID);q.stage=7;q.highestClear=Math.max(1,q.highestClear??0);
+ if(!i.exchange([{id:"repaired_fishing_rod",quantity:1}],alreadyEquipped&&!replay?[{id:"fishing_rod",quantity:1}]:[])){g.notify("Make room for the fishing rod, then speak to Old Fin again.");return false;}
+ if(!alreadyEquipped&&!replay)p.equipment.slots.fishing_rod={id:"fishing_rod",quantity:1};
+ p.completedQuests??=[];p.completedQuests.push(QUEST_ID);q.stage=7;q.highestClear=Math.max(1,q.highestClear??0,replay?.best??0);
  g.tools.refresh("fishing_rod");g.equipmentHUD.render();g.renderQuest();
  g.notify("Quest complete: Fishermen's Lost Rod! +1 Quest Point. Fishing unlocked.");
  showQuestCelebration(g,{name:"Fishermen's Lost Rod",description:"You braved the Slime Burrow, recovered Old Fin's lost rod, and repaired it. Willowfin has a new fisher!",rewards:[
