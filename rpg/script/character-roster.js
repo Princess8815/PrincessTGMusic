@@ -33,7 +33,9 @@ export class CharacterRoster{
    if(!this.dialog.open)return;
    const preferred=this.data.slots.find(s=>s.id===selectedSlot(this.data.uid));
    if(auto&&preferred&&!preferred.retired&&!preferred.unavailable){
-    if(preferred.used||!this.data.modeSupport){this.launch(preferred);return;}
+    if(preferred.used&&(!this.data.modeSupport||preferred.mode)){this.launch(preferred);return;}
+    if(preferred.used&&this.data.modeSupport&&!preferred.mode){this.newCharacter(preferred);return;}
+    if(!this.data.modeSupport){this.launch(preferred);return;}
     if(!this.data.slots.some(s=>s.used)){this.newCharacter(preferred);return;}
    }
    this.render();
@@ -45,16 +47,17 @@ export class CharacterRoster{
   this.status.textContent=this.data.modeSupport?(this.data.uid?"Choose a character. Each slot has its own save.":"Guest characters save only in this browser."):"Your first character is available. Extra account slots need the updated save service.";
   for(const [i,s] of this.data.slots.entries()){
    const card=node("article"),label=node("strong","Slot "+(i+1)+" · "+(s.name||(s.used?"Unnamed character":"Empty")));
-   const detail=node("p",s.unavailable?"Account slot unavailable":s.retired?(s.memorial?"Hardcore memorial · "+s.level.toLocaleString()+" total levels":"Hardcore character died permanently"):s.used?modeText(s.mode):"Start a separate adventure.");
-   const button=node("button",s.retired?"Retired":s.used?"Play "+(s.name||"character"):"New character");button.type="button";button.disabled=s.retired||s.unavailable;
+   const detail=node("p",s.unavailable?"Account slot unavailable":s.retired?(s.memorial?"Hardcore memorial · "+(Number(s.level)||0).toLocaleString()+" total levels":"Hardcore character died permanently"):s.used?(s.mode?modeText(s.mode):this.data.modeSupport?"Choose modes once to continue.":"Original save"):"Start a separate adventure.");
+   const button=node("button",s.retired?"Retired":s.used?(s.mode||!this.data.modeSupport?"Play "+(s.name||"character"):"Choose modes for "+(s.name||"character")):"New character");button.type="button";button.disabled=s.retired||s.unavailable;
    button.dataset.controllerKey="character-slot:"+s.id;
-   button.onclick=()=>s.used||!this.data.modeSupport?this.launch(s):this.newCharacter(s);
+   button.onclick=()=>!this.data.modeSupport||s.used&&s.mode?this.launch(s):this.newCharacter(s);
    card.append(label,detail,button);this.list.append(card);
   }
  }
  newCharacter(s){
   this.draft=s;this.list.hidden=true;this.form.hidden=false;
-  this.status.textContent="Choose rules for this new character. These choices are permanent.";
+  this.status.textContent=s.used?"Choose rules for "+(s.name||"your existing character")+". Your name, appearance, and progress carry over. These choices are permanent.":"Choose rules for this new character. These choices are permanent.";
+  this.form.querySelector("[type=submit]").textContent=s.used?"Save modes and play":"Create character";
   this.iron.value="regular";this.difficulty.value="normal";this.traveler.checked=this.adventurous.checked=false;
   this.paintBonus();this.iron.focus();
  }
@@ -62,7 +65,7 @@ export class CharacterRoster{
   if(slot.retired||slot.unavailable)return;
   const choice={slotId:slot.id,ownerUid:this.data.uid,mode,modeSupport:this.data.modeSupport,create:!slot.used};
   this.leave=true;this.dialog.close();
-  if(this.game.world&&this.game.saves?.slotId!==slot.id){
+  if(this.game.world&&(this.game.saves?.slotId!==slot.id||mode&&!this.game.featureState?.characterMode)){
    try{writeSlotLaunch(choice);}catch{this.status.textContent="Allow browser session storage to switch characters.";this.leave=false;this.dialog.showModal();return;}
    this.game.confirmedReload=true;location.reload();return;
   }

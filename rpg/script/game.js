@@ -257,6 +257,7 @@ export class VillageGame {
       }
       if(!this.active) return;
       this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
+      if(this.modeSelectionNeedsSave){if(!await this.saves.save())throw Error("Could not save your game modes. No progress was reset.");this.modeSelectionNeedsSave=false;}
       this.saveOptions.hidden=false;this.saves.start();if(claimMoonlightPrizes(this))void this.saves.save();this.adminTest.refresh();void this.adminTest.checkAccess();
       this.loading.hidden=true;this.canvas.focus();this.tutorial.openStartup();
       this.notify(this.player.mapId==="outside"?(inFarmableArea(this.world,this.player)?"You’re at Willowfin Farm.":"Welcome back to Willowfin."):"Interact at the doorway to leave "+this.scene.name+".");
@@ -271,12 +272,13 @@ export class VillageGame {
   applyCharacterMode(saved){
     const choice=this.characterSelection,s=this.saves;
     setSelectedSlot(s.uid,s.slotId);
-    if(!saved&&!s.testMode&&choice?.ownerUid===s.uid&&choice.slotId===s.slotId&&choice.mode&&choice.modeSupport){
+    this.modeSelectionNeedsSave=false;
+    if(!this.featureState.characterMode&&!s.testMode&&choice?.ownerUid===s.uid&&choice.slotId===s.slotId&&choice.mode&&choice.modeSupport){
       const mode=normalizeCharacterMode(choice.mode);
-      this.featureState.characterMode=mode;
+      this.featureState.characterMode=mode;this.modeSelectionNeedsSave=true;
       if(mode.adventurous){
-        initializeAdventurousCharacter(this);
-        this.featureState.willowfin_first_roots={version:2,stage:"arcadeCheckpoint",openingSeen:true,houseSpawned:false,farmActionCredit:true};
+        if(!saved)initializeAdventurousCharacter(this);
+        this.featureState.willowfin_first_roots={...this.featureState.willowfin_first_roots,version:2,stage:"arcadeCheckpoint",openingSeen:true,houseSpawned:!!saved,farmActionCredit:true};
       }
     }
     this.player.characterModes=characterMode(this);

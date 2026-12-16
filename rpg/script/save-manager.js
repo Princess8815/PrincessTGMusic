@@ -154,7 +154,7 @@ export class SaveManager{
       const data=await res.json();
       if(!res.ok){if(res.status<500&&res.status!==409)sent=false;throw Error(data.error||"Purchase unavailable.");}
       if(data.alreadyOwned)return {alreadyOwned:true};
-      if(data.currency!=="villageCoins"||data.charged!==item.price||typeof data.revision!=="string"||!data.revision||this.auth.currentUser!==user)throw Error("Purchase response not confirmed.");
+      if((this.slotId!=="character"&&data.saveId!==this.slotId)||data.currency!=="villageCoins"||data.charged!==item.price||typeof data.revision!=="string"||!data.revision||this.auth.currentUser!==user)throw Error("Purchase response not confirmed.");
       if(!inv.exchange([{id:"coin",quantity:item.price}],[]))throw Error("Reload to synchronize the purchase.");
       this.revision=data.revision;this.last=JSON.stringify(captureSave(g));return {alreadyOwned:false};
     }catch(e){
