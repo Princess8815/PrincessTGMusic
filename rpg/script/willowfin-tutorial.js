@@ -106,9 +106,10 @@ function lessonControls(game={}){
  const act=kind==="xbox"?"press RT":kind==="playstation"?"press R2":kind==="touch"?"tap Interact":"press "+keyLabel(keys.interact??DEFAULT_KEYS.interact);
  return {tool,act};
 }
+const plantingToolName=game=>game.player?.equipment?.item?.("seed_bag")?.name??"Rusty Sack";
 export function marinaToolHint(game={},type="hoe"){
  const {tool,act}=lessonControls(game),water=type==="watering_can";
- if(type==="seed_bag")return tool+" to select the Seed Bag. Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it across the highlighted plots.";
+ if(type==="seed_bag")return tool+" to select your "+plantingToolName(game)+". Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it on the highlighted soil.";
  return tool+" to switch tools until you see the "+(water?"watering can. Face your seedlings and "+act+" to water them.":"hoe. Face a grass tile and "+act+" to till it.");
 }
 export function marinaTalkHint(game={},goMeet=false){
@@ -539,7 +540,7 @@ export class WillowfinTutorial{
   const hint={
    marina:g.scene===g.world?(this.state.coralieGreeted?"Talk to Coralie  |  "+interact:"Coralie is coming to greet you."):null,
    till:(g.tools?.currentType==="hoe"?"":tool+" · Select hoe  |  ")+interact+" · Till soil",
-   plant:(g.tools?.currentType==="seed_bag"?"":tool+" · Select Seed Bag  |  ")+interact+" · "+(p.seedChoice?"Plant seeds":"Choose seeds")+" ("+this.state?.planted.length+"/4)",
+   plant:(g.tools?.currentType==="seed_bag"?"":tool+" · Select "+plantingToolName(g)+"  |  ")+interact+" · "+(p.seedChoice?"Plant seeds":"Choose seeds")+" ("+this.state?.planted.length+"/4)",
    water:(g.tools?.currentType==="watering_can"?"":tool+" · Select watering can  |  ")+interact+" · Water seedlings ("+this.state?.watered.length+"/4)",
    introductions:interact+" · Talk ("+this.state?.met.length+"/5)",
    mine:tool+" · Select pickaxe  |  "+interact+" · Mine",

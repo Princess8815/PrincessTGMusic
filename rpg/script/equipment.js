@@ -2,7 +2,7 @@ import {isBow} from "./archery.js";
 import {COMBAT_GROUPS,STAT_SHORT,combatTotals,appendStatSection} from "./equipment-stats.js";
 // The loadout is the source of truth for worn gear and farming tools.
 // The basic seed bag is built in, so older saves can use it without a schema migration.
-const STARTER_SEED_BAG=Object.freeze({id:"builtin_seed_bag",name:"Seed Bag",icon:"🌱",category:"Tool",toolType:"seed_bag",radius:4,description:"Plants seeds across four targeted tiles (2 by 2)."});
+const STARTER_SEED_BAG=Object.freeze({id:"rusty_sack",name:"Rusty Sack",icon:"🌱",category:"Tool",toolType:"seed_bag",radius:1,seedBagColor:0x8f6347,description:"Plants one tilled tile directly ahead."});
 const EXTRA_SLOTS=["seed_bag","cape"];
 const SEED_BAG_ENTRY=Object.freeze({id:STARTER_SEED_BAG.id,quantity:1});
 export const TOOL_TYPES=["sword","hatchet","pickaxe","hoe","watering_can","fishing_rod"];
@@ -67,7 +67,7 @@ export function equipFromInventory(equipment,inventory,index,skills){
  return {ok:true,slot,name:item.name,removedOffhand:offhand?equipment.items[offhand.id]?.name:null,removedWeapon:displacedWeapon?equipment.items[displacedWeapon.id]?.name:null};
 }
 export function unequipToInventory(equipment,inventory,slot){
- if(slot==="seed_bag"&&equipment.get(slot)===SEED_BAG_ENTRY)return {ok:false,reason:"The starter seed bag stays with you."};
+ if(slot==="seed_bag"&&equipment.get(slot)===SEED_BAG_ENTRY)return {ok:false,reason:"The Rusty Sack stays with you."};
  const entry=equipment.get(slot);if(!entry)return {ok:false,reason:"Select equipped gear first."};
  if(!inventory.exchange([],[entry]))return {ok:false,reason:"Not enough inventory space."};
  equipment.set(slot,null);return {ok:true,slot,name:equipment.items[entry.id].name};

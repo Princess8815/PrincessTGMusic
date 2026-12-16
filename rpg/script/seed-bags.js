@@ -1,6 +1,6 @@
 // Larger bags use the same plot pattern as the hoe and watering can.
 export const SEED_BAG_TIERS=Object.freeze([
- {id:"leather_seed_bag",name:"Leather Seed Bag",leather:"leather",level:8,radius:6,color:0xa67751},
+ {id:"leather_seed_bag",name:"Leather Seed Bag",leather:"leather",level:8,radius:2,color:0xa67751},
  {id:"green_dragon_seed_bag",name:"Green Dragon Seed Bag",leather:"green_dragon_leather",level:28,radius:9,color:0x54894c,price:180},
  {id:"blue_dragon_seed_bag",name:"Blue Dragon Seed Bag",leather:"blue_dragon_leather",level:45,radius:12,color:0x437fba,price:350},
  {id:"red_dragon_seed_bag",name:"Red Dragon Seed Bag",leather:"red_dragon_leather",level:62,radius:16,color:0xb9444f,price:600},

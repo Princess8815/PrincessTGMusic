@@ -9,7 +9,7 @@ test("the clock moves past 2 a.m. without cutting to morning",()=>{
  advanceClock(clock,.5);assert.equal(clock.minutes,1562);
 });
 test("the seed bag remains available on old saves without adding a stored slot",()=>{
- const eq=new Equipment({});assert.equal(eq.item("seed_bag").radius,4);
+ const eq=new Equipment({});assert.equal(eq.item("seed_bag").name,"Rusty Sack");assert.equal(eq.item("seed_bag").radius,1);
  assert(!Object.hasOwn(eq.slots,"seed_bag"));assert.equal(persistedActiveTool("seed_bag"),"hoe");
 });
 test("a reachable NPC in front takes priority, not one behind the player",()=>{
@@ -27,7 +27,7 @@ test("the six bags craft at increasing levels and use all six leathers",()=>{
  const items={leather:{},thread:{}},stock={};registerSeedBagItems(items,stock);
  const r=seedBagRecipes({});
  assert.deepEqual(SEED_BAG_TIERS.map(t=>t.leather),["leather","green_dragon_leather","blue_dragon_leather","red_dragon_leather","black_dragon_leather","rainbow_leather"]);
- assert.deepEqual(SEED_BAG_TIERS.map(t=>t.radius),[6,9,12,16,20,30]);
+ assert.deepEqual(SEED_BAG_TIERS.map(t=>t.radius),[2,9,12,16,20,30]);
  assert.deepEqual(Object.values(r).map(x=>x.level),[8,28,45,62,80,99]);
  for(const [id,x] of Object.entries(r))assert(validRecipe(x,items,id));
  const game={world:{items},inventory:{count:()=>2},player:{skills:{crafting:{level:98}}}};
@@ -43,7 +43,7 @@ test("upgraded seed bag and cape equip and restore without expanding the persist
  assert.equal(eq.item("seed_bag").radius,30);
  const old=new Equipment(items);old.restoreExtra(eq.extraSnapshot());
  assert.equal(old.get("seed_bag").id,"rainbow_seed_bag");assert.equal(old.get("cape").id,"cape");
- assert(unequipToInventory(old,inv,"seed_bag").ok);assert.equal(old.item("seed_bag").radius,4);assert.deepEqual(given,[{id:"rainbow_seed_bag",quantity:1}]);
+ assert(unequipToInventory(old,inv,"seed_bag").ok);assert.equal(old.item("seed_bag").radius,1);assert.deepEqual(given,[{id:"rainbow_seed_bag",quantity:1}]);
  assert.equal(Object.keys(old.slots).length,16);
 });
 test("daily regrowth persists invisibly without shrinking the farm save list",()=>{
