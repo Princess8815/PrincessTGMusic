@@ -32,5 +32,7 @@ test("easy holds one percent for five minutes without touching gear",async()=>{
  assert.equal(earlyDeathCoinAmount(99),0);const d=await prepareModeDeath(g,10);
  assert.equal(d.amount,180);assert.equal(g.saves.testCoins,17919);assert.equal(g.inventory.slots[0].id,"dagger");
  syncDeathGraves(g,11);const sign=g.scene.objects[0];assert(await reclaimDeathLoot(g,sign,12));assert.equal(g.saves.testCoins,18099);
- assert.equal((await prepareModeDeath(fixture("easy"),10)).kind,"easy-unavailable");
+ assert.equal((await prepareModeDeath(fixture("easy"),10)).kind,"easy");
+ const signedIn=fixture("easy");signedIn.saves={uid:"test-account"};
+ assert.equal((await prepareModeDeath(signedIn,10)).kind,"easy-unavailable");
 });
