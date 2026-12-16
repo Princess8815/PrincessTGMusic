@@ -135,19 +135,15 @@ test("Coralie teaches the watering can and talking using real device bindings",(
  assert.match(marinaTalkHint({controls:{keys:{interact:"f"}}},true),/five different axolotls.*press F/);
 });
 
-test("Coralie reveals the tool hint only after her dialogue successfully hands over seeds",()=>{
- const g={inventory:{capacityFor:()=>4,add:()=>true},player:{equipment:{get:()=>null}},renderer:{},paused:()=>false,mobile:{inputKind:"xbox"}};
- let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina",coralieGreeted:true}),hint:{style:{setProperty(){}},dataset:{},hidden:true,textContent:""},lessonAnchor:()=>({x:65,y:40}),
-  show(rows,finish){lines=rows;complete=finish;},setStage(stage){this.stage=stage;},updateHint:WillowfinTutorial.prototype.updateHint};
- WillowfinTutorial.prototype.teachFarming.call(view);assert.equal(view.hint.hidden,true);
- assert.equal(lines.at(-3)[1],"Let me teach you how to farm! Here are four cabbage seeds to get started.");
- assert.match(lines.at(-2)[1](g),/Press Y.*hoe.*press RT/);
- assert.match(lines.at(-1)[1](g),/walk right up.*press RT.*villagers/i);
- complete();assert.equal(view.stage,"till");assert.equal(view.hint.hidden,false);assert.match(view.hint.textContent,/^Y /);
- const blocked={...view,stage:"marina",state:restoreTutorial({stage:"marina",coralieGreeted:true}),hint:{hidden:true,textContent:""},game:{...g,inventory:{capacityFor:()=>0}}};
- WillowfinTutorial.prototype.teachFarming.call(blocked);complete();assert.equal(blocked.stage,"marina");assert.equal(blocked.hint.hidden,true);
+test("Coralie finishes the whole conversation and hands over seeds before the lesson",()=>{
+  const g={inventory:{capacityFor:()=>4,add:()=>true},player:{equipment:{get:()=>null}},mobile:{inputKind:"xbox"}};
+  let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),show(rows,finish){lines=rows;complete=finish;return true;},dirty(){},updateHint(){},setStage(stage){this.stage=stage;}};
+  assert(WillowfinTutorial.prototype.greet.call(view));
+  assert.equal(lines.length,5);assert.match(lines[0][1],/You made it/);
+  assert.match(lines[2][1],/four cabbage seeds/);assert.match(lines[3][1](g),/Press Y.*hoe.*press RT/);assert.match(lines[4][1](g),/walk right up.*press RT.*villagers/i);
+  complete();assert.equal(view.stage,"marina");assert(view.state.coralieBriefed);
+  assert(WillowfinTutorial.prototype.startFarming.call(view));assert.equal(view.stage,"till");
 });
-
 test("admin restart saves only the tutorial reset, preserves other progress and uses the existing avatar",async()=>{
  const home=JSON.parse(readFileSync(new URL("../rpg/json/maps/house.json",import.meta.url),"utf8"));home.buildings=[];home.terrainKinds=undefined;
  const previous=restoreTutorial({stage:"logs",version:2,houseSpawned:true,claims:["seeds","bronze","arrows","arcade"]});
@@ -180,8 +176,9 @@ test("Coralie gives four seeds once per run even if old claims and seeds survive
  const state=restoreTutorial({version:2,stage:"marina",coralieGreeted:true,claims:["seeds","bronze"]});
  const game={inventory:{count:()=>quantity,capacityFor:()=>room,add(id,n){assert.equal(id,"cabbage_seed");quantity+=n;return true;}},player:{equipment:{get:()=>null}}};
  const view={game,state,stage:"marina",show(_lines,done){finish=done;return true;},dirty(){},updateHint(){},setStage(v){this.stage=v;}};
- WillowfinTutorial.prototype.teachFarming.call(view);finish();assert.equal(quantity,3);assert.equal(view.stage,"marina");
- room=4;WillowfinTutorial.prototype.teachFarming.call(view);finish();assert.equal(quantity,7);assert.equal(view.stage,"till");
+ WillowfinTutorial.prototype.greet.call(view);finish();assert.equal(quantity,3);assert.equal(view.stage,"marina");
+ room=4;WillowfinTutorial.prototype.greet.call(view);finish();assert.equal(quantity,7);assert.equal(view.stage,"marina");assert(state.coralieBriefed);
+ assert(WillowfinTutorial.prototype.startFarming.call(view));assert.equal(view.stage,"till");
  finish();assert.equal(quantity,7);assert.deepEqual(state.claims,["seeds","bronze"]);
 });
 
@@ -205,14 +202,14 @@ test("first-person watering points at Coralie or shows no hint, never the reticl
 
 test("Coralie starts her first greeting only once and does not lose it if dialogue could not open",()=>{
  const state=restoreTutorial({version:2,stage:"marina"});
- const ctx={stage:"marina",state,game:{inventory:{count:()=>0,capacityFor:()=>4}},show:()=>false,dirty(){this.saves=(this.saves??0)+1;}};
+ const ctx={stage:"marina",state,game:{inventory:{count:()=>0,capacityFor:()=>4,add:()=>true}},show:()=>false,dirty(){this.saves=(this.saves??0)+1;}};
  assert.equal(WillowfinTutorial.prototype.greet.call(ctx),false);
  assert.equal(state.coralieGreeted,false);
- let done;ctx.show=(rows,finish)=>{assert.equal(rows.length,1);assert.match(rows[0][1],/I'm Coralie/);done=finish;return true;};
+ let done;ctx.show=(rows,finish)=>{assert.equal(rows.length,5);assert.match(rows[0][1],/I'm Coralie/);done=finish;return true;};
  assert.equal(WillowfinTutorial.prototype.greet.call(ctx),true);
  assert.equal(state.coralieGreeted,false);done();
  assert.equal(restoreTutorial(JSON.parse(JSON.stringify(state))).coralieGreeted,true);
- assert.equal(state.stage,"marina");assert.deepEqual(state.claims,[]);
+ assert.equal(state.stage,"marina");assert.deepEqual(state.claims,["seeds"]);
  WillowfinTutorial.prototype.greet.call(ctx);
  assert.equal(ctx.saves,1);
 });
@@ -243,7 +240,6 @@ test("Coralie says hello once, then a separate interaction starts the first farm
  let qty=0,done,lines;
  const game={world,scene:world,player:{x:264,y:264,radius:11,equipment:{get:()=>null}},combat:{hostile:()=>false},inventory:{capacityFor:()=>4,add:(_,n)=>{qty+=n;return true;}},featureState:{[TUTORIAL_ID]:state}};
  const t=Object.assign(Object.create(WillowfinTutorial.prototype),{game,npcs:[npc],show(list,cb){lines=list;done=cb;return true;},dirty(){},updateHint(){},setStage(stage){state.stage=stage;}});
- assert(t.firstGreeting(0));assert.equal(lines.length,1);done();assert.equal(qty,0);
- assert(!t.firstGreeting(0));assert(t.talk(npc));assert.match(lines[0][1],/house is mine/);assert.match(lines[1][1],/four cabbage seeds/);
- done();assert.equal(qty,4);assert.equal(state.stage,"till");
+ assert(t.firstGreeting(0));assert.equal(lines.length,5);assert.match(lines[2][1],/four cabbage seeds/);done();assert.equal(qty,4);assert.equal(state.stage,"marina");
+ assert(!t.firstGreeting(0));assert(t.talk(npc));assert.equal(qty,4);assert.equal(state.stage,"till");
 });
