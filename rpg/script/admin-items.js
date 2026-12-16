@@ -1,3 +1,4 @@
+import {ensureItemArt} from "./item-art.js";
 import {registerTextileItems} from "./textile-workshops.js";
 import {registerFishingGear,registerFoodItems} from "./food-catalog.js";
 import {registerCropItems} from "./crop-catalog.js";
@@ -11,7 +12,7 @@ import {ITEM_TABS,itemCategory,materialArmor,bulkTargets,bulkPlan,ARMOR_WEIGHTS}
 import {COMBAT_KEYS} from "./equipment-stats.js";
 import {stackLimit,mergeStackSettings,isQuestItem} from "./item-stacking.js";
 import {readRpgCollection} from "./monster-config.js";
-import {PRODUCTION_SKILLS,validRecipe,loadRecipeDefaults,readRecipeOverrides,mergeRecipes} from "./recipes.js";
+import {PRODUCTION_SKILLS,validRecipe,loadRecipeDefaults,readRecipeOverrides,mergeRecipes} from "./recipes.js?v=bar-only-smithing";
 const $=id=>document.getElementById(id),content=$("rpg-items-content"),status=$("rpg-items-status"),rows=$("rpg-item-rows"),search=$("rpg-item-search"),filter=$("rpg-item-status-filter"),tabs=$("rpg-item-tabs"),editor=$("rpg-recipe-editor");
 let items={},baseItems={},recipes={},allowed=false,epoch=0,category="All",subCategory="All",selected=null,busy=false;
 function clear(message){allowed=false;epoch++;rows.replaceChildren();content.hidden=true;editor.hidden=true;status.textContent=message;selected=null;}
@@ -112,7 +113,7 @@ $("rpg-recipe-form").addEventListener("submit",async e=>{
 });
 async function load(){
  const run=++epoch;allowed=false;content.hidden=true;editor.hidden=true;status.textContent="Loading items and recipes…";
- try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides,stackOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides(),readRpgCollection("rpgItemStacking").catch(()=>({}))]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;registerCropItems(data);registerFoodItems(data);registerFishingGear(data,{});registerFurnitureItems(data,{});registerTextileItems(data,{});baseItems=data;items=mergeStackSettings(mergeItemStats(data,statOverrides),stackOverrides);recipes=mergeRecipes(base,overrides,items);category="All";subCategory="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";initBulk();renderTabs();render();}
+ try{if(!await verifyStaff()){if(run===epoch)clear("Administrator access required.");return;}const [res,base,overrides,statOverrides,stackOverrides]=await Promise.all([fetch(new URL("../json/items.json",import.meta.url),{cache:"no-store"}),loadRecipeDefaults(),readRecipeOverrides(),readItemStatOverrides(),readRpgCollection("rpgItemStacking").catch(()=>({}))]);if(!res.ok)throw Error("Items unavailable");const data=await res.json();if(run!==epoch)return;registerCropItems(data);registerFoodItems(data);registerFishingGear(data,{});registerFurnitureItems(data,{});registerTextileItems(data,{});baseItems=ensureItemArt(data);items=mergeStackSettings(mergeItemStats(data,statOverrides),stackOverrides);recipes=mergeRecipes(base,overrides,items);category="All";subCategory="All";selected=null;options(filter,[["","All statuses"],...[...new Set(Object.values(items).map(i=>i.status))].map(s=>[s,s])]);allowed=true;content.hidden=false;status.textContent="";initBulk();renderTabs();render();}
  catch(err){if(run===epoch)clear("Could not load item recipes. Check Firestore rules.");console.error(err);}
 }
 watchStaffRole(lazyAdminPanel("items",load,role=>clear(role===null?"Verifying staff access…":"Administrator access required.")));

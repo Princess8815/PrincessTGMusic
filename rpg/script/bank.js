@@ -1,3 +1,4 @@
+import {itemArtUrl} from "./item-art.js";
 import {moonlightArtIcon} from "./moonlight-claw-catalog.js";
 import {cropItemIcon} from "./crop-item-icons.js";
 import {itemCategory} from "./item-categories.js";
@@ -50,7 +51,7 @@ const uiCache=new WeakMap();
 const element=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const button=(text,action,cls)=>{const b=element("button",text,cls);b.type="button";b.onclick=action;return b;};
 function select(rows,value,label,change){const el=element("select");el.setAttribute("aria-label",label);for(const [v,name] of rows){const o=element("option",name);o.value=v;el.append(o);}el.value=value;el.onchange=()=>change(el.value);return el;}
-function slotIcon(item,id){const icon=element("span",item.icon??"?", "bank-slot-icon");icon.setAttribute("aria-hidden","true");const cropIcon=moonlightArtIcon(item.moonlightPlush)??cropItemIcon(id);if(cropIcon)icon.replaceChildren(cropIcon);else if(item.iconAsset||item.albumArt){const img=element("img");img.alt="";img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.onerror=()=>{icon.textContent=item.icon??"?";};icon.replaceChildren(img);}return icon;}
+function slotIcon(item,id){const icon=element("span",item.icon??"?", "bank-slot-icon");icon.setAttribute("aria-hidden","true");const cropIcon=moonlightArtIcon(item.moonlightPlush)??cropItemIcon(id);if(cropIcon)icon.replaceChildren(cropIcon);else if(item.iconAsset||item.albumArt){const img=element("img");img.alt="";img.src=itemArtUrl(item,import.meta.url);img.onerror=()=>{icon.textContent=item.icon??"?";};icon.replaceChildren(img);}return icon;}
 function compactCount(n){return n>=1000000?(Math.floor(n/100000)/10)+"M":n>=10000?(Math.floor(n/100)/10)+"K":String(n);}
 export function renderBank(game,content){
  const dialog=content.closest("dialog"),b=game.bank,items=game.world.items;

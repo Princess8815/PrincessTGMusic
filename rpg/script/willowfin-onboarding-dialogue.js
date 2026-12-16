@@ -117,7 +117,7 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
     },
     {
       "speaker": "Blacksmith",
-      "text": "Take it over to the anvil. I'll show you how to turn it into a bronze dagger."
+      "text": "Take that bronze bar to the anvil. One bar is all you need to smith a dagger."
     }
   ],
   "equip": [

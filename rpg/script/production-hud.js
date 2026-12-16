@@ -1,9 +1,10 @@
+import {itemArtUrl} from "./item-art.js";
 import {renderBuildBench,renderFurnitureShop} from "./construction.js";
-import {renderBank} from "./bank.js";
+import {renderBank} from "./bank.js?v=item-art";
 import {renderSawmill} from "./sawmill.js";
-import {renderGeneralStore} from "./general-store.js";
+import {renderGeneralStore} from "./general-store.js?v=item-art";
 import {workDuration,workRestriction} from "./work-queue.js?v=portable-work-queue";
-import {productionSkill} from "./recipes.js";
+import {productionSkill} from "./recipes.js?v=bar-only-smithing";
 export function shopDay(minutes){return Math.floor((minutes-360)/1440);}
 export function stockLeft(game,id){const s=game.world.shopStock[id],p=game.shopPurchases;return Math.max(0,s.stock-(p?.day===shopDay(game.clock.minutes)&&Number.isInteger(p[id])?Math.max(0,p[id]):0));}
 export function buyItem(game,id){
@@ -33,7 +34,7 @@ export function smithingMaterials(items,entries){
 function stationIcon(item){
  const icon=document.createElement("span");icon.className="station-icon";
  if(item?.iconAsset){
-  const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";
+  const img=document.createElement("img");img.src=itemArtUrl(item,import.meta.url);img.alt="";
   img.addEventListener("error",()=>{icon.textContent=item.icon??"▰";},{once:true});icon.append(img);
  }else icon.textContent=item?.icon??"⚒";
  return icon;

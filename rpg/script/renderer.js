@@ -1,3 +1,4 @@
+import {itemArtUrl} from "./item-art.js";
 import {drawSkyVillager2D} from "./willowfin-sky-models.js";
 import {drawWillowfinSister2D} from "./willowfin-sister-models.js";
 import {CELLAR_COLORS} from "./cellar-maze.js";
@@ -594,7 +595,7 @@ export class WorldRenderer {
     c.restore();
     for(let k=0;k<4;k++){const phase=(time*2+k*.25)%1;ellipse(c,p.x+18+Math.sin(k*2.2)*phase*19,p.y-13-phase*22,1.8*(1-phase)+.5,2,forge?"#ffb45e":building?"#d8b584":"#ffe396");}
   }
-  itemImage(item){if(!item?.iconAsset)return null;let image=this.toolImages.get(item.iconAsset);if(!image){image=new Image();image.src=new URL("../"+item.iconAsset,import.meta.url).href;this.toolImages.set(item.iconAsset,image);}return image;}
+  itemImage(item){if(!item?.iconAsset)return null;let image=this.toolImages.get(item.iconAsset);if(!image){image=new Image();image.src=itemArtUrl(item,import.meta.url);this.toolImages.set(item.iconAsset,image);}return image;}
   drawAxolotl(c,x,y,facing,bob,npc,tool=null,appearance=null,water=0){
     const a=appearance??{},skin=a.skin||(npc?"#82c4a8":"#e991b4"),gills=a.gills||(npc?"#3b9184":"#c8588a"),belly=a.belly||(npc?"#d8efc7":"#ffe0e4"),eye=a.eyeColor||"#263344",accent=a.accessoryColor||"#e6b859",outline="#36404c";
     const oval=(x,y,rx,ry,fill)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();c.strokeStyle=outline;c.lineWidth=1.2;c.stroke();};

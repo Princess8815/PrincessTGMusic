@@ -4,7 +4,7 @@ import {DEFAULT_KEYS,keyLabel} from "./controls.js";
 import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
-import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=blacksmith-arrow";
+import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=bar-only-smithing";
 import {introductionLines} from "./willowfin-introductions.js";
 import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-player-farm-actions";
 
@@ -456,7 +456,7 @@ export class WillowfinTutorial{
   if(stage==="daggerReturn"&&!g.inventory.count("bronze_dagger")&&g.player.equipment.get("sword")?.id!=="bronze_dagger")return this.show([[name,"Bring your bronze dagger. Check your bank or smith another if you've lost it."]]);
   if(["tinderbox","shaftsIntro"].includes(stage)&&!g.inventory.count("wood"))return this.show([[name,"Bring a standard log with you. If you used the last one, chop another or check your bank."]]);
   const lines=[...DIALOGUE[plan[1]]];
-  if(stage==="barReturn"&&g.world.recipes.bronze_dagger?.ingredients.some(i=>i.id==="wood"))lines.push([name,"Bring a standard log as well. The anvil recipe uses it for the handle."]);
+
   if(stage==="shaftsIntro")lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);
   if(stage==="villageIntro")lines.push(["Coralie",game=>marinaTalkHint(game,true)]);
   if(stage==="daggerReturn")lines.push([name,"Open Inventory, select the dagger, and choose Equip. Select it as your active tool and draw it before fighting."]);

@@ -1,3 +1,4 @@
+import {ensureItemArt} from "./item-art.js";
 import {registerBowlingFood,HALL,laneX} from "./bowling-hall.js";
 import {registerArcadePrizes} from "./village-arcade.js";
 import {registerRangeItems} from "./archery-range.js";
@@ -37,7 +38,7 @@ import {loadMonsters,optionalRpgCollection} from "./monster-config.js";
 import {applyPlacements} from "./area-placements.js";
 import {loadItemStats} from "./item-stats.js";
 import {loadStackSettings} from "./item-stacking.js";
-import {loadRecipes} from "./recipes.js";
+import {loadRecipes} from "./recipes.js?v=bar-only-smithing";
 import {initializeRocks} from "./rock-system.js";
 import {loadRockTypes} from "./rock-config.js";
 import { createHouse } from "./house.js";
@@ -75,7 +76,7 @@ export async function loadWorld({placements=true}={}) {
   const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes,mines,shopStock,east] = await Promise.all([
     readJson(new URL("../json/maps/willowfin.json",import.meta.url)),
     readJson(new URL("../json/maps/farm.json",import.meta.url)),
-    readJson(new URL("../json/items.json",import.meta.url)),
+    readJson(new URL("../json/items.json?v=dagger-art",import.meta.url)),
     loadTreeTypes(),
     loadSkillSettings(),
     readJson(new URL("../json/maps/house.json",import.meta.url)),
@@ -143,7 +144,7 @@ export async function loadWorld({placements=true}={}) {
   world.objects.push({id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+12,y:12,name:"Gilded Grove Collectibles",paidRequired:true});
   world.farmPlots={};world.objects.push({id:"bramble-jobs",type:"npc",name:"Bramble",role:"Village job broker",x:west+12,y:farm.height+13,skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
   registerCropItems(items);registerFoodItems(items);registerFishingGear(items,shopStock);registerFurnitureItems(items,shopStock);registerTextileItems(items,shopStock);registerSeedBagItems(items,shopStock);registerArcheryItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
-  const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);registerRangeItems(world.items);registerArcadePrizes(world.items);registerBowlingFood(world.items);world.shopStock=shopStock;
+  const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);registerRangeItems(world.items);registerArcadePrizes(world.items);registerBowlingFood(world.items);ensureItemArt(world.items);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
 
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));

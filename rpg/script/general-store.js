@@ -1,3 +1,4 @@
+import {itemArtUrl} from "./item-art.js";
 import {buyAlbumItem,ownedAlbumItems,refreshAlbumItems} from "./album-items.js";
 import {cropItemIcon} from "./crop-item-icons.js";
 import {isQuestItem} from "./item-stacking.js";
@@ -20,7 +21,7 @@ export function sellPrice(id,item){return isQuestItem(id,item)||id==="coin"?0:Nu
 function tile(item,qty,price,action,enabled,click,tooltip,id){
  const b=document.createElement("button");b.type="button";b.className="trade-tile";b.setAttribute("aria-disabled",String(!enabled));
  const icon=document.createElement("span");icon.className="trade-icon";
- const cropIcon=cropItemIcon(id);if(cropIcon)icon.append(cropIcon);else if(item.iconAsset||item.albumArt){const img=document.createElement("img");img.alt="";img.referrerPolicy="no-referrer";img.src=item.albumArt||new URL("../"+item.iconAsset,import.meta.url).href;img.onerror=()=>{icon.textContent=item.icon??"?"};icon.append(img);}else icon.textContent=item.icon??"?";
+ const cropIcon=cropItemIcon(id);if(cropIcon)icon.append(cropIcon);else if(item.iconAsset||item.albumArt){const img=document.createElement("img");img.alt="";img.referrerPolicy="no-referrer";img.src=itemArtUrl(item,import.meta.url);img.onerror=()=>{icon.textContent=item.icon??"?"};icon.append(img);}else icon.textContent=item.icon??"?";
  const name=document.createElement("strong");name.textContent=item.name;
  const count=document.createElement("small");count.textContent="×"+qty+" · "+(price?price+" coin"+(price===1?"":"s"):"Not for sale");
  b.title=action+" "+item.name;b.append(icon,name,count);

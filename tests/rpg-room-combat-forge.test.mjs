@@ -7,7 +7,8 @@ import {spawnSettings} from "../rpg/script/enemy-placement.js";
 import {defaultRoom,validateRoom,applyRoomTemplate,applyRoomEntrance,linkRoomEntrance} from "../rpg/script/dev-rooms.js";
 import {dungeonSavePosition} from "../rpg/script/dungeon-exit.js";
 import {equipRestriction} from "../rpg/script/equipment.js";
-import {mergeRecipes} from "../rpg/script/recipes.js";
+import {mergeRecipes,produce} from "../rpg/script/recipes.js";
+import {ensureItemArt,itemArtUrl} from "../rpg/script/item-art.js";
 import {knightPose} from "../rpg/script/knight-rig.js";
 import {WorkQueue} from "../rpg/script/work-queue.js";
 const json=name=>JSON.parse(readFileSync(new URL("../rpg/json/"+name+".json",import.meta.url),"utf8"));
@@ -44,4 +45,31 @@ test("bronze still uses ores and smithing unlocks by item; legacy equipment reci
 });
 test("cooking queue automatically consumes exactly the selected quantity",()=>{
  const q=Object.create(WorkQueue.prototype),fish={raw:"raw_shrimp",cooked:"cooked_shrimp",cookLevel:1,cookXp:5,burn:0},fire={expiresAt:99999};let raw=3,cooked=0,xp=0;const p={x:1,y:2,mapId:"outside",skills:{cooking:{level:1}}};q.game={player:p,scene:{objects:[fire]},world:{items},inventory:{count:()=>raw,exchange(a,b){raw--;cooked+=b.length;return true;}},combat:{hostile:()=>false},paused:()=>false,gainXp:(_,n)=>xp+=n,skillsHUD:{render(){}},notify(){}};q.panel={};q.label={};q.bar={};assert.equal(q.startCooking(fish,fire,2,0),"");q.tick(1999);assert.equal(raw,3);q.tick(2000);q.tick(4000);assert.equal(raw,1);assert.equal(cooked,2);assert.equal(xp,10);assert.equal(q.job,null);
+});
+
+test("smithing uses no wood and a new player can forge one dagger from one bronze bar",()=>{
+ const bronze=[{id:"bronze_bar",quantity:1}], wood={id:"wood",quantity:1};
+ assert.deepEqual(recipes.bronze_dagger.ingredients,bronze);
+ assert.ok(Object.values(recipes).filter(r=>r.skill==="smithing").every(r=>!r.ingredients.some(i=>i.id==="wood")&&!r.requires.includes("wood")));
+ const old={...recipes.bronze_dagger,ingredients:[...bronze,wood]};
+ const oldAxe={...recipes.bronze_hatchet,ingredients:[...recipes.bronze_hatchet.ingredients,wood]};
+ const effective=mergeRecipes(recipes,{bronze_dagger:old,bronze_hatchet:oldAxe},items);
+ assert.deepEqual(effective.bronze_dagger.ingredients,bronze);
+ assert.deepEqual(effective.bronze_hatchet.ingredients,recipes.bronze_hatchet.ingredients);
+ assert.ok(Object.values(recipes).some(r=>r.skill==="fletching"&&r.ingredients.some(i=>i.id==="wood")));
+ let result;const inventory={count:id=>id==="bronze_bar"?1:0,exchange(cost,output){assert.deepEqual(cost,bronze);result=output;return true;}};
+ assert.equal(produce({world:{recipes:effective,items},player:{skills:{smithing:{level:1}}},inventory,gainXp:()=>null},"bronze_dagger","blacksmith").ok,true);
+ assert.deepEqual(result,[{id:"bronze_dagger",quantity:1}]);
+});
+test("item art covers built-in equipment and preserves bespoke and album artwork",()=>{
+ const catalog=ensureItemArt(structuredClone(items)),root=new URL("../rpg/",import.meta.url);
+ for(const [id,item] of Object.entries(catalog)){
+  assert.ok(item.iconAsset,id);
+  if(item.iconAsset.startsWith("data:"))assert.match(decodeURIComponent(item.iconAsset),/<svg .*viewBox="0 0 64 64".*<path/);
+  else assert.ok(readFileSync(new URL(item.iconAsset,root)).byteLength>0,id);
+ }
+ assert.match(catalog.bronze_dagger.iconAsset,/bronze_dagger\.svg$/);
+ assert.notEqual(catalog.iron_dagger.iconAsset,catalog.iron_maul.iconAsset);
+ assert.notEqual(catalog.iron_dagger.iconAsset,catalog.runite_dagger.iconAsset);
+ assert.equal(itemArtUrl({albumArt:"https://example.invalid/cover.png"},import.meta.url),"https://example.invalid/cover.png");
 });

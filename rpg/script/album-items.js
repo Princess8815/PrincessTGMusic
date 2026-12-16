@@ -1,3 +1,4 @@
+import {ensureItemArt} from "./item-art.js";
 import {storeProducts} from "../../script/store-catalog.js";
 
 export const ALBUM_PRICE=25;
@@ -17,7 +18,8 @@ export function albumItemsFromStore(entries){
  return out;
 }
 export function albumItem(meta){
- return {name:meta.title,icon:"💿",albumArt:meta.art,albumCollectible:true,category:"Collectible",stackLimit:1,maxStack:1,sellPrice:0,tradeable:false,source:"Willowfin General Store",description:"Collectible album by PrincessTG. In-game item only; no physical CD is ordered."};
+ const item={name:meta.title,icon:"💿",albumArt:meta.art,albumCollectible:true,category:"Collectible",stackLimit:1,maxStack:1,sellPrice:0,tradeable:false,source:"Willowfin General Store",description:"Collectible album by PrincessTG. In-game item only; no physical CD is ordered."};
+ return ensureItemArt({album:item}).album;
 }
 async function publicStoreAlbums(){
  const [{db},{collection,getDocsFromServer,query,where,limit}]=await Promise.all([

@@ -1,3 +1,4 @@
+import {itemArtUrl} from "./item-art.js";
 import {formatClearTime} from "./dungeon-timing.js";
 // A quest-only boss reward replaces the regular loot roll while the rod is needed.
 export function needsBrokenRod(game,enemy){
@@ -21,7 +22,7 @@ export function showDungeonResults(game,name,rewards,timing=null){
  for(const r of rewards){
   const item=game.world.items[r.id],row=document.createElement("div");row.className="dungeon-result-row";
   const icon=document.createElement("span");icon.className="dungeon-result-icon";icon.textContent=item?.icon??"";
-  if(item?.iconAsset){const img=document.createElement("img");img.alt="";img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.onerror=()=>{icon.textContent=item.icon??"";};icon.replaceChildren(img);}
+  if(item?.iconAsset){const img=document.createElement("img");img.alt="";img.src=itemArtUrl(item,import.meta.url);img.onerror=()=>{icon.textContent=item.icon??"";};icon.replaceChildren(img);}
   const label=document.createElement("strong");label.textContent=(item?.name??r.id)+" ×"+r.quantity.toLocaleString();
   const destination=document.createElement("small");destination.textContent=r.destination;
   row.append(icon,label,destination);list.append(row);

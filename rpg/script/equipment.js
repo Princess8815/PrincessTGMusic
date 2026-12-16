@@ -1,3 +1,4 @@
+import {itemArtUrl} from "./item-art.js";
 import {isBow} from "./archery.js";
 import {COMBAT_GROUPS,STAT_SHORT,combatTotals,appendStatSection} from "./equipment-stats.js";
 // The loadout is the source of truth for worn gear and farming tools.
@@ -89,7 +90,7 @@ export class EquipmentHUD {
     button.setAttribute("aria-label",label+": "+(item?item.name:"Empty")+(active?", active tool":""));
     const image=document.createElement("span");image.className="gear-icon";
     if(item?.iconAsset){
-      const icon=document.createElement("img");icon.alt="";icon.src=new URL("../"+item.iconAsset,import.meta.url).href;
+      const icon=document.createElement("img");icon.alt="";icon.src=itemArtUrl(item,import.meta.url);
       icon.addEventListener("error",()=>{image.textContent=item.icon||"—";});
       image.append(icon);
     }else{

@@ -15,7 +15,7 @@ import {WorldDeveloper} from "./world-developer.js";
 import {prepareWorldAssets,applyAssetEdit,readWorldLayout,ensureWillowfinTutorialSites} from "./world-assets.js";
 import {requestJump,JUMP_COST,WATER_MESSAGE,resetJump} from "./player-motion.js";
 import {walkHeight,slopeAt} from "./landscape-3d.js";
-import {skillGuide} from "./skill-guide.js";
+import {skillGuide} from "./skill-guide.js?v=smithing-item-art";
 import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
 import {createEnemies as createGroundEnemies} from "./combat.js";
@@ -51,7 +51,7 @@ import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops
 import {eatFood,regenHealth,deathPenalty,firstFoodSlot,isEdibleFood} from "./food.js";
 import {Combat,STYLES} from "./combat.js";
 import {WorkQueue} from "./work-queue.js?v=portable-work-queue";
-import {ProductionHUD} from "./production-hud.js?v=portable-work-queue";
+import {ProductionHUD} from "./production-hud.js?v=smithing-item-art";
 import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
@@ -63,12 +63,12 @@ import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js?v=portable-work-queue";
 import {interactRail,tickRail,nearbyStation} from "./railway-travel.js";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS } from "./house.js";
-import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=remove-area-signposts";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=smithing-item-art";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=ladder-falls-1";
 import {GamepadControls} from "./gamepad-controls.js?v=portable-work-queue";
-import { Inventory } from "./inventory.js";
+import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
@@ -78,8 +78,8 @@ import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing.js";
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
 import {inventoryPrice} from "./inventory-capacity.js";
-import { ToolSlot } from "./tools.js";
-import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
+import { ToolSlot } from "./tools.js?v=smithing-item-art";
+import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js?v=smithing-item-art";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js";
 import { restoreSave } from "./save-state.js";
@@ -89,7 +89,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=coralie-planting-targets";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=smithing-item-art";
 
 export class VillageGame {
   constructor(audio) {
