@@ -137,9 +137,9 @@ export class WorldRenderer {
   drawAttack(c,p,a,q){
     if(a.projectile)return;
     if(a.ranged){const x=p.x+(a.x-p.x)*q,y=p.y+(a.y-p.y)*q;line(c,x-Math.cos(a.angle)*15,y-Math.sin(a.angle)*15,x,y,"#f0d59c",3);return;}
-    const angle=a.angle-1.25+q*2.5,x=p.x+Math.cos(angle)*12,y=p.y+Math.sin(angle)*12;
-    line(c,x,y,x+Math.cos(angle)*25,y+Math.sin(angle)*25,"#e2edf0",5);line(c,x-3,y-3,x+3,y+3,"#b69562",5);
-    c.strokeStyle="#fff0a7";c.lineWidth=3;c.beginPath();c.arc(p.x,p.y,36,angle-.7,angle+.15);c.stroke();
+    const contact=175/380,sweep=q<contact?(q/contact-1):((q-contact)/(1-contact)),angle=a.angle+sweep*1.25,grip=a.grip??12,reach=a.reach??25,x=p.x+Math.cos(angle)*grip,y=p.y+Math.sin(angle)*grip;
+    line(c,x,y,x+Math.cos(angle)*reach,y+Math.sin(angle)*reach,"#e2edf0",5);line(c,x-3,y-3,x+3,y+3,"#b69562",5);
+    c.strokeStyle="#fff0a7";c.lineWidth=3;c.beginPath();c.arc(p.x,p.y,grip+reach,angle-.7,angle+.15);c.stroke();
   }
   drawSlamGround(c,e,combatTime){
     c.save();

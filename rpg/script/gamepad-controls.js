@@ -14,6 +14,27 @@ export function stickVector(x=0,y=0,dead=.22){const len=Math.hypot(x,y);if(!Numb
 export function movementDirections(x,y,yaw=0){if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x,y)<.001)return [];const c=Math.cos(yaw),s=Math.sin(yaw),angle=Math.atan2(x*s+y*c,x*c-y*s);const i=(Math.round(angle/(Math.PI/4))+8)%8;return [["d"],["d","s"],["s"],["a","s"],["a"],["a","w"],["w"],["d","w"]][i];}
 export function navDirection(x,y){if(Math.hypot(x,y)<.38)return null;return Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];}
 export function nextSpatial(rects,index,dx,dy){const a=rects[index];if(!a)return 0;let best=-1,score=Infinity;for(let i=0;i<rects.length;i++){if(i===index)continue;const b=rects[i],x=b.x-a.x,y=b.y-a.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);if(forward<3)continue;const n=forward+side*3+side*side/Math.max(forward,1);if(n<score){score=n;best=i;}}return best;}
+// The responsive pause grid has a footer with wider cells than the rows above it.
+export function pauseGridStep(rects,index,dx,dy){
+ const a=rects[index];if(!a)return -1;
+ const x=r=>(r.left+r.right)/2,y=r=>(r.top+r.bottom)/2;
+ const overlap=(a,b,c,d)=>Math.min(b,d)-Math.max(a,c);
+ let best=-1,primary=Infinity,secondary=Infinity;
+ for(let i=0;i<rects.length;i++){
+  if(i===index)continue;
+  const b=rects[i],sx=x(b)-x(a),sy=y(b)-y(a);
+  const forward=dx?sx*dx:sy*dy;
+  if(forward<3)continue;
+  // A horizontal input never leaves the current row, even at its edges.
+  if(dx&&overlap(a.top,a.bottom,b.top,b.bottom)<=0)continue;
+  if(dy&&overlap(a.top,a.bottom,b.top,b.bottom)>0)continue;
+  const cross=dx?Math.abs(sy):Math.abs(sx);
+  if(forward<primary-2||(Math.abs(forward-primary)<=2&&cross<secondary)){
+   best=i;primary=forward;secondary=cross;
+  }
+ }
+ return best;
+}
 // Settings are forms, not spatial grids. Up/down follows the visible
 // form controls in document order even when a checkbox sits far to one side.
 export function settingsStep(controls,current,dy){
@@ -198,6 +219,11 @@ export class GamepadControls{
   // A opens the dropdown picker. Left/right navigate without changing the selected value.
   if(e.tagName==="INPUT"&&["range","number"].includes(e.type)&&dx){const step=Number(e.step)||1,min=e.min===""?-Infinity:Number(e.min),max=e.max===""?Infinity:Number(e.max);e.value=String(clamp((Number(e.value)||0)+dx*step,min,max));e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return;}
   const items=this.candidates(root);
+  if(root.id==="rpg-game-actions"){
+   const next=pauseGridStep(items.map(item=>item.getBoundingClientRect()),items.indexOf(e),dx,dy);
+   if(next>=0)this.setFocus(items[next]);
+   return;
+  }
   if(dy&&root.matches(".rpg-settings-screen")){
    const controls=items.filter(b=>!b.closest(".rpg-menu-tabs,.rpg-option-tabs"));
    const next=settingsStep(controls,e,dy);
