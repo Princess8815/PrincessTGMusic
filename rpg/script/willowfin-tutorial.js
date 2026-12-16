@@ -64,7 +64,7 @@ export function moveToTutorialHouse(world,player,state,canStand=canOccupy){
 }
 export function tutorialJournal(g){
  const s=restoreTutorial(g.featureState?.[TUTORIAL_ID]),stage=s.stage;
- let objective=OBJECTIVES[stage];
+ let objective=stage==="marina"&&s.coralieGreeted?"Talk to Coralie to start your first farming lesson.":OBJECTIVES[stage];
  if(stage==="introductions")objective+=" ("+s.met.length+"/5)";
  if(stage==="plant")objective+=" ("+s.planted.length+"/4)";
  if(stage==="water")objective+=" ("+s.watered.length+"/4)";
@@ -433,15 +433,23 @@ export class WillowfinTutorial{
   const name=npc?.id==="blacksmith-worker"?"Blacksmith":npc?.id?.startsWith("tutorial-")?npc.name:null;
   if(!name)return false;
   if(this.replaying)return false;
-  if(this.stage==="marina"&&name==="Coralie"){this.greet();return true;}
+  if(this.stage==="marina"&&name==="Coralie")return this.state.coralieGreeted?this.teachFarming():this.greet();
   if(name==="Coralie"&&["till","water"].includes(this.stage))return this.show([["Coralie",game=>marinaToolHint(game,this.stage==="water"?"watering_can":"hoe")]]);
   if(this.talkScene(name)||this.recover(name))return true;
   if(name==="Blacksmith"&&!["mine","smelt","barReturn","smith","daggerReturn","equip","slime","bronzeReward"].includes(this.stage))return false;
   this.show([[name,OBJECTIVES[this.stage]??"Come by if you need a hand."]]);return true;
  }
  greet(){
+  const s=this.state;
+  if(this.stage!=="marina"||s.coralieGreeted)return false;
+  return this.show([["Coralie","You made it! I'm Coralie. The farmhouse has been empty so long I started leaving it flowers."]],()=>{
+   if(this.state!==s||this.stage!=="marina"||s.coralieGreeted)return;
+   s.coralieGreeted=true;this.dirty();
+  });
+ }
+ teachFarming(){
   const g=this.game,s=this.state;
-  if(this.stage!=="marina")return;
+  if(this.stage!=="marina"||!s.coralieGreeted)return false;
   // The current run owns this handout, even if an older reset kept the seed claim.
   const room=g.inventory.capacityFor(STARTER_SEED)>=STARTER_SEEDS;
   const shown=this.show(room?[
@@ -455,8 +463,6 @@ export class WillowfinTutorial{
    const can=g.player.equipment.get("watering_can");if(can)g.waterSupply[can.id]=Math.max(g.waterSupply[can.id]??0,g.player.equipment.item("watering_can")?.capacity??1);
    if(!s.claims.includes("seeds"))s.claims.push("seeds");this.setStage("till");this.updateHint("till");
   });
-  if(shown&&!this.state.coralieGreeted){this.state.coralieGreeted=true;this.dirty();}
-  return shown;
  }
  firstGreeting(dt){
   const g=this.game,p=g.player,w=g.world,n=this.npcs.find(o=>o.id==="tutorial-marina"&&!o.collected);
@@ -538,7 +544,7 @@ export class WillowfinTutorial{
   const inventory=xbox?"B":ps?"Circle":touch?"Inventory":keyLabel(k.inventory);
   const craft=xbox?"X":ps?"Square":touch?"Menu → Crafting":keyLabel(k.craft);
   const hint={
-   marina:g.scene===g.world?(this.state.coralieGreeted?"Talk to Coralie  |  "+interact:"Coralie is coming to greet you."):null,
+   marina:g.scene===g.world?(this.state.coralieGreeted?interact+" · Talk to Coralie to start farming":"Coralie is coming to greet you."):null,
    till:(g.tools?.currentType==="hoe"?"":tool+" · Select hoe  |  ")+interact+" · Till soil",
    plant:(g.tools?.currentType==="seed_bag"?"":tool+" · Select "+plantingToolName(g)+"  |  ")+interact+" · "+(p.seedChoice?"Plant seeds":"Choose seeds")+" ("+this.state?.planted.length+"/4)",
    water:(g.tools?.currentType==="watering_can"?"":tool+" · Select watering can  |  ")+interact+" · Water seedlings ("+this.state?.watered.length+"/4)",
