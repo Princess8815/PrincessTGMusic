@@ -140,7 +140,7 @@ test("Coralie reveals the tool hint only after her dialogue successfully hands o
  let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),hint:{style:{setProperty(){}},dataset:{},hidden:true,textContent:""},lessonAnchor:()=>({x:65,y:40}),
   show(rows,finish){lines=rows;complete=finish;},setStage(stage){this.stage=stage;},updateHint:WillowfinTutorial.prototype.updateHint};
  WillowfinTutorial.prototype.greet.call(view);assert.equal(view.hint.hidden,true);
- assert.equal(lines.at(-3)[1],"Let me teach you how to farm! Here are some seeds to get started.");
+ assert.equal(lines.at(-3)[1],"Let me teach you how to farm! Here are four cabbage seeds to get started.");
  assert.match(lines.at(-2)[1](g),/Press Y.*hoe.*press RT/);
  assert.match(lines.at(-1)[1](g),/walk right up.*press RT.*villagers/i);
  complete();assert.equal(view.stage,"till");assert.equal(view.hint.hidden,false);assert.match(view.hint.textContent,/^Y /);
@@ -178,11 +178,19 @@ test("admin restart saves only the tutorial reset, preserves other progress and 
 test("Coralie gives four seeds once per run even if old claims and seeds survived a reset",()=>{
  let quantity=3, room=0, finish;
  const state=restoreTutorial({version:2,stage:"marina",claims:["seeds","bronze"]});
- const game={inventory:{count:()=>quantity,capacityFor:()=>room,add(id,n){assert.equal(id,"wild_seed");quantity+=n;return true;}},player:{equipment:{get:()=>null}}};
+ const game={inventory:{count:()=>quantity,capacityFor:()=>room,add(id,n){assert.equal(id,"cabbage_seed");quantity+=n;return true;}},player:{equipment:{get:()=>null}}};
  const view={game,state,stage:"marina",show(_lines,done){finish=done;return true;},dirty(){},updateHint(){},setStage(v){this.stage=v;}};
  WillowfinTutorial.prototype.greet.call(view);finish();assert.equal(quantity,3);assert.equal(view.stage,"marina");
  room=4;WillowfinTutorial.prototype.greet.call(view);finish();assert.equal(quantity,7);assert.equal(view.stage,"till");
  finish();assert.equal(quantity,7);assert.deepEqual(state.claims,["seeds","bronze"]);
+});
+
+test("only tutorial cabbages get the remaining starter plots",()=>{
+ const game={featureState:{[TUTORIAL_ID]:restoreTutorial({version:2,stage:"plant",planted:["1,2","1,3"]})}};
+ const t=Object.assign(Object.create(WillowfinTutorial.prototype),{game});
+ assert.equal(t.starterPlantAllowance("cabbage"),2);assert.equal(t.starterPlantAllowance("carrot"),0);
+ assert.equal(t.protectsStarterCrop("cabbage","1,2"),true);assert.equal(t.protectsStarterCrop("cabbage","1,4"),false);
+ t.state.stage="villageIntro";assert.equal(t.starterPlantAllowance("cabbage"),0);assert.equal(t.protectsStarterCrop("cabbage","1,2"),false);
 });
 
 test("first-person watering points at Coralie or shows no hint, never the reticle",()=>{

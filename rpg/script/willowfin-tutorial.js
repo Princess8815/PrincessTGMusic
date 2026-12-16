@@ -8,7 +8,7 @@ import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-
 import {CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js";
 
 export const TUTORIAL_ID="willowfin_first_roots";
-const STARTER_SEEDS=4;
+const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
 const OBJECTIVES={intro:"Settle into your farmhouse in Willowfin.",marina:"Step outside your farmhouse to meet Coralie.",till:"Use your hoe on grass tiles at the farm.",plant:"Plant four seeds.",water:"Water all four planted plots.",...REVAMP};
 const TALK={
  villageIntro:["Coralie","village","introductions"],villageDone:["Coralie","villageDone","smithIntro"],smithIntro:["Blacksmith","smithIntro","mine"],
@@ -228,6 +228,12 @@ export class WillowfinTutorial{
   if(["plant","water"].includes(s.stage)&&["plant","water"].includes(id))this.checkFarm();
   if(s.stage==="fire"&&id==="firemaking")this.setStage("cookIntro");
  }
+ starterPlantAllowance(cropId){
+  return !this.replaying&&this.stage==="plant"&&cropId===STARTER_CROP?Math.max(0,STARTER_SEEDS-this.state.planted.length):0;
+ }
+ protectsStarterCrop(cropId,plotKey){
+  return !this.replaying&&["plant","water"].includes(this.stage)&&cropId===STARTER_CROP&&this.state.planted.includes(plotKey);
+ }
  planted(plots){
   const s=this.state;if(this.replaying||!s||!["plant","water"].includes(s.stage))return;
   const first=s.planted.length===0,entries=Object.entries(this.game.world.farmPlots??{});
@@ -293,7 +299,7 @@ export class WillowfinTutorial{
    s.recovery.push(flag);for(const [id,n] of entries)if(n>0)safeTutorialReward(g,id,n);this.dirty();
    return this.show([[name,"Here's one replacement. Check your inventory, bank, or home reward chest. After this, you'll need to use the usual shops or materials."]]);
   };
-  if(name==="Coralie"&&["plant","water"].includes(s.stage)&&!this.owns("wild_seed")&&receive("wild_seed",[["wild_seed",Math.max(0,4-s.planted.length)]]))return true;
+  if(name==="Coralie"&&["plant","water"].includes(s.stage)&&s.planted.length<STARTER_SEEDS&&!this.owns(STARTER_SEED)&&receive("wild_seed",[[STARTER_SEED,STARTER_SEEDS-s.planted.length]]))return true;
   if(name==="Coralie"&&s.stage==="fish"&&!this.owns("fishing_rod")&&!g.player.equipment.get("fishing_rod")&&receive("fishing_rod",[["fishing_rod",1]]))return true;
   if(name==="Puddleton"&&["fire","cook"].includes(s.stage)&&!this.owns("tinderbox")&&receive("tinderbox",[["tinderbox",1]]))return true;
   if(name==="Puddleton"&&s.stage==="shafts"&&!this.owns("knife")&&receive("knife",[["knife",1]]))return true;
@@ -428,15 +434,15 @@ export class WillowfinTutorial{
   const g=this.game,s=this.state;
   if(this.stage!=="marina")return;
   // The current run owns this handout, even if an older reset kept the seed claim.
-  const room=g.inventory.capacityFor("wild_seed")>=STARTER_SEEDS;
+  const room=g.inventory.capacityFor(STARTER_SEED)>=STARTER_SEEDS;
   const shown=this.show(room?[
    ["Coralie","You made it! I’m Coralie. The farmhouse has been empty so long I started leaving it flowers."],
    ["You","I still can't believe the house is mine."],
-   ["Coralie","Let me teach you how to farm! Here are some seeds to get started."],
+   ["Coralie","Let me teach you how to farm! Here are four cabbage seeds to get started."],
    ["Coralie",game=>marinaToolHint(game)],
    ["Coralie",game=>marinaTalkHint(game)]
   ]:[["Coralie","I brought you seeds, but your hands are full. Make some room and come find me."]],()=>{
-   if(!room||this.state!==s||this.stage!=="marina"||!g.inventory.add("wild_seed",STARTER_SEEDS))return;
+   if(!room||this.state!==s||this.stage!=="marina"||!g.inventory.add(STARTER_SEED,STARTER_SEEDS))return;
    const can=g.player.equipment.get("watering_can");if(can)g.waterSupply[can.id]=Math.max(g.waterSupply[can.id]??0,g.player.equipment.item("watering_can")?.capacity??1);
    if(!s.claims.includes("seeds"))s.claims.push("seeds");this.setStage("till");this.updateHint("till");
   });
