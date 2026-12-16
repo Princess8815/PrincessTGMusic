@@ -48,7 +48,8 @@ import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
-import {eatFood,regenHealth,deathPenalty,firstFoodSlot,isEdibleFood} from "./food.js";
+import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired} from "./death-modes.js";
+import {eatFood,regenHealth,firstFoodSlot,isEdibleFood} from "./food.js";
 import {Combat,STYLES} from "./combat.js";
 import {WorkQueue} from "./work-queue.js?v=portable-work-queue";
 import {ProductionHUD} from "./production-hud.js?v=smithing-item-art";
@@ -296,7 +297,7 @@ export class VillageGame {
     if(this.developer?.active){await this.developer.exit();return;}
     if(this.leaving||this.sleeping||this.dying||this.dungeonVictoryPending)return;
     if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
-    const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon);
+    const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon&&!isHardcoreRetired(this.featureState));
     if(inDungeon){if(!exitDungeon(this))return;}
     else if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
@@ -437,13 +438,36 @@ export class VillageGame {
     if(this.hallBowling)endHallBowling(this);
     if(this.rangeRun)endRange(this);
     if(this.dying)return;
-    const penalty=deathPenalty(this.world,this.player);
+    const outcome=prepareModeDeath(this);
     stopTestFlight(this,canOccupy);cancelClimb(this.player);resetJump(this.player);this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
     this.clearKeys();this.workQueue.cancel("");this.combat.stop();this.audio.playEffect("player-death");
-    const overlay=document.getElementById("rpg-death-overlay");overlay.hidden=false;this.vitals.render(this.player.stats);
-    setTimeout(()=>{if(!this.active)return;this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;this.player.deathAnim=null;this.wake("death",penalty);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();},1600);
+    const overlay=document.getElementById("rpg-death-overlay");overlay.style.animation="";overlay.textContent="Defeated";overlay.hidden=false;this.vitals.render(this.player.stats);
+    setTimeout(async()=>{
+     if(!this.active)return;
+     let death;try{death=await outcome;}catch(e){console.warn("Death recovery",e);death={kind:"easy-unavailable"};}
+     if(death.kind==="hardcore"){
+      overlay.style.animation="none";overlay.textContent="Hardcore character fallen.";
+      const trySave=async()=>{
+       try{if(await this.saves.flush()){
+        this.dying=false;this.combat.clearEncounter();overlay.hidden=true;
+        await this.leave();return;
+       }}catch(e){console.warn("Hardcore retirement",e);}
+       overlay.textContent="Hardcore character fallen. Retry saving before leaving.";
+       const retry=document.createElement("button");retry.type="button";retry.textContent="Retry save";retry.onclick=()=>{retry.disabled=true;void trySave();};overlay.append(retry);
+      };
+      this.desktopMouse.release();await trySave();return;
+     }
+     const msg=death.kind==="normal"&&death.record?"Recover your dropped belongings at the place you fell."
+      :death.kind==="easy"&&death.amount?"Recover your dropped Star Coins at the place you fell."
+      :death.kind==="easy-unavailable"?"Star Coin recovery is not connected in this build; no coins were deducted."
+      :this.scene?.dungeon?"Dungeon run lost. Newly collected loot is gone; your original belongings are safe."
+      :"You were defeated and woke at 6 AM. Your belongings are safe.";
+     this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;this.player.deathAnim=null;
+     this.wake("death",0,msg);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();
+     void this.saves?.flush?.();
+    },1600);
   }
-  wake(reason,penalty=0){
+  wake(reason,penalty=0,deathMessage=""){
     dismount(this);
     const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.id===CELLAR)resetRatCellar(this);else if(this.scene.id===MINE)resetMiningDungeon(this);else if(this.scene.id===HEDGE_MAZE)resetMoleRun(this,createGroundEnemies);else resetDungeon(this);}
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
@@ -453,8 +477,8 @@ export class VillageGame {
     const home=this.world.interiors.house,bed=home.furniture.find(b=>b.type==="bed");
     this.player.mapId="house";this.player.x=(bed.x+bed.width+.5)*home.tileSize;this.player.y=(bed.y+bed.height-1+.5)*home.tileSize;this.player.facing="down";this.player.moving=false;
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.location.textContent=home.name;
-    this.notify(lostDungeon?"Dungeon run lost. All newly collected dungeon loot is gone; your original belongings are safe.":reason==="death"?"You were defeated and woke at 6 AM. Your items are safe.":reason==="sleep"?"You slept for 8 hours. Health and stamina fully restored.":"You ran out of stamina and passed out. Woke at 6 AM with "+this.player.stats.stamina+" stamina.");
-    this.audio.playEffect("interact");if(reason==="death")void this.saves?.saveDeath(penalty);
+    this.notify(deathMessage|| (lostDungeon?"Dungeon run lost. All newly collected dungeon loot is gone; your original belongings are safe.":reason==="death"?"You were defeated and woke at 6 AM. Your items are safe.":reason==="sleep"?"You slept for 8 hours. Health and stamina fully restored.":"You ran out of stamina and passed out. Woke at 6 AM with "+this.player.stats.stamina+" stamina."));
+    this.audio.playEffect("interact");if(reason==="death"&&!deathMessage)void this.saves?.saveDeath(penalty);
   }
   get scene(){const scene=sceneFor(this.world,this.player?.mapId);if(scene?.customMineFloor)scene.assetPlayer=this.player;return scene;}
   doorSound(portal,open){const metal=portal.metal||/iron|steel|metal/i.test(String(portal.material??"")+" "+String(portal.id??""));this.audio.playEffect((metal?"iron-":"")+"door-"+(open?"open":"close"));}
@@ -647,6 +671,7 @@ export class VillageGame {
     if(object.type==="npc"){
       this.clearKeys();if(this.tutorial.talk(object))return;if(object.id==="farmer-finn"){openLivestock(this);return;}if(object.id==="carpenter"){openCarpenter(this);return;}if(object.id==="mayor-maribel"){ratTalk(this,object);return;}if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
     }
+    if(object.deathGrave&&object.deathGrave!=="memorial"){void reclaimDeathLoot(this,object).catch(()=>this.notify("Could not save grave recovery."));return;}
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
     if(["dirt","fire","quest-marker","cellar-stairs","rat-door","rat-key","rat-puzzle","cellar-debris","burrow-decor"].includes(object.type))return;
@@ -670,6 +695,7 @@ export class VillageGame {
   tick(now) {
     this.frame=null;
     if(!this.active||!this.world) return;
+    if(this.deathGraveScene!==this.scene||now-(this.lastDeathGraveSync??-Infinity)>=1000){this.deathGraveScene=this.scene;this.lastDeathGraveSync=now;syncDeathGraves(this);}
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);
     if(this.arcadeRun){tickPusherWorld(this,dt);this.clearKeys();this.player.moving=false;this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,this.clock.minutes),this.combat.time);this.frame=requestAnimationFrame(time=>this.tick(time));return;}
@@ -751,7 +777,7 @@ export class VillageGame {
     else if(scene.railStation){this.prompt.hidden=false;this.prompt.textContent=this.player.y/scene.tileSize<2.2?"E · Leave station":"E · Train departures";}
     else if(nearbyStation(this)){this.prompt.hidden=false;this.prompt.textContent="E · Enter train station";}
     else if(object?.type==="arcade-station"){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=key+" · Play "+object.label;}
-    else if(object)this.prompt.textContent="E · "+(["exchange-counter","city-bank","service","range-deposit","arcade-station","arcade-prizes","bowling-cashier","bowling-rack","bowling-bar"].includes(object.type)?object.label:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?(this.player.paidMembership?"Browse collectibles":"Members only · Collectibles"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
+    else if(object)this.prompt.textContent="E · "+(["exchange-counter","city-bank","service","range-deposit","arcade-station","arcade-prizes","bowling-cashier","bowling-rack","bowling-bar"].includes(object.type)?object.label:object.deathGrave?object.text:object.type==="sign"?"Read sign":object.type==="npc"?"Talk to "+(object.name||"villager"):object.type==="collectible-shop"?(this.player.paidMembership?"Browse collectibles":"Members only · Collectibles"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));
     else if(tree)this.prompt.textContent="Equip a hatchet";
     const textile=nearbyTextileWorkshop(this);if(textile&&!npc&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · Use "+(textile.kind==="spinning_wheel"?"Spinning Wheel":"Tannery");}
     if(farmService&&!npc&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+(farmService.kind==="seedmaker"?"Use Seed Maker":"Manage livestock");}
