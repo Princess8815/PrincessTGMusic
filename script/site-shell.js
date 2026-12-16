@@ -216,7 +216,7 @@ const SOCIALS=[
   ["LinkedIn","https://www.linkedin.com/in/kirstin-transgirl-991aa9307/","https://cdn.simpleicons.org/linkedin"],
   ["Medium","https://medium.com/@transgirl1991","https://cdn.simpleicons.org/medium"],
   ["X","https://x.com/KTransgirl","https://cdn.simpleicons.org/x"],
-  ["The Starlight Team on Discord","https://discord.gg/2XZDvJZDM","https://cdn.simpleicons.org/discord"],
+  ["The Starlight Team on Discord","https://discord.gg/eDWCjwnU6g","https://cdn.simpleicons.org/discord"],
   ["Email","mailto:princesstgcreations@yahoo.com",null]
 ];
 function isCurrent(path){
