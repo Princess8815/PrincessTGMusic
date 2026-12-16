@@ -37,6 +37,8 @@
 .ptg-global-chat.gc-dragging button.gc-toggle.ptg-theme-exempt{cursor:grabbing}
 .ptg-global-chat .gc-toggle[data-alert="unread"]{--gc-alert-background:#59e492;--gc-alert-foreground:#092a15;border-color:#1d7545}
 .ptg-global-chat .gc-toggle[data-alert="mention"]{--gc-alert-background:#ff636b;--gc-alert-foreground:#32090b;border-color:#921d32}
+.ptg-global-chat.gc-rpg .gc-toggle[data-alert="unread"]{--gc-alert-background:#ffe176;--gc-alert-foreground:#322608;border-color:#ffe176;box-shadow:0 0 16px #ffe176b0}
+.ptg-global-chat.gc-rpg .gc-toggle[data-alert="mention"]{--gc-alert-background:#77f3a2;--gc-alert-foreground:#0a3620;border-color:#77f3a2;box-shadow:0 0 16px #77f3a2b0}
 .ptg-global-chat .gc-toggle.gc-gradient[data-alert="none"] svg{background:#111b2d;color:#fff;border-radius:50%;box-sizing:content-box;padding:3px}
 .ptg-global-chat .gc-badge{position:absolute;top:-6px;right:-5px;min-width:20px;height:20px;padding:0 3px;border-radius:12px;background:#142233;color:#fff;border:1px solid #fff;font-size:11px;line-height:18px;font-weight:800}
 .ptg-global-chat #ptg-global-chat-panel{position:fixed;inset:var(--gc-panel-top,auto) auto var(--gc-panel-bottom,76px) var(--gc-panel-x,12px);width:min(390px,calc(100vw - 24px));box-sizing:border-box;max-height:var(--gc-panel-height,73dvh);margin:0;pointer-events:auto;z-index:2}

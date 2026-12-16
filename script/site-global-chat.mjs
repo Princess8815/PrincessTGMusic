@@ -16,8 +16,8 @@ const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged,watchMembership=null){
  if(document.querySelector(".ptg-global-chat"))return;
- const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css",import.meta.url);document.head.append(style);
- const widget=el("aside");widget.className="ptg-global-chat";widget.setAttribute("aria-label",roomTitle);
+ const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-alert-2":""),import.meta.url);document.head.append(style);
+ const widget=el("aside");widget.className="ptg-global-chat";if(rpgRoom)widget.classList.add("gc-rpg");widget.setAttribute("aria-label",roomTitle);
  const panel=el(rpgRoom?"dialog":"section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
  const title=el("h2",roomTitle);title.id="ptg-global-chat-name";title.tabIndex=-1;
  const settingsToggle=button("",()=>{
@@ -161,6 +161,16 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const statusText=suffix?roomTitle+suffix:"";
   if(announcement.textContent!==statusText)announcement.textContent=statusText;
  }
+ const atLatest=()=>list.scrollHeight-list.scrollTop-list.clientHeight<40;
+ function recordSeen(){
+  localSeen=chatSeen(lastMessages,readSeen());
+  try{localStorage.setItem(seenKey(),JSON.stringify(localSeen));}catch{}
+ }
+ if(rpgRoom)list.addEventListener("scroll",()=>{
+  if(user&&!panel.hidden&&!document.hidden&&view==="chat"&&rulesStatus?.accepted&&atLatest()&&lastFeed===JSON.stringify([currentStaff,lastMessages])){
+   recordSeen();showUnread();
+  }
+ },{passive:true});
  const refresh=()=>{const u=user;if(u&&!busy&&!document.hidden)load().then(()=>{if(u===user&&!panel.hidden&&!moderation.hidden&&moderation.open)return loadReports();}).catch(error=>{if(u===user&&!panel.hidden)show(error);});};
  function queueLiveUpdate(u){
   clearTimeout(pushTimer);
@@ -219,6 +229,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   e.stopPropagation();
  });
  document.addEventListener("visibilitychange",refresh);
+ if(rpgRoom)window.addEventListener("focus",refresh);
  function closeReport(refocus=true){
   const back=reportReturn;pendingReport=reportReturn=null;report.hidden=true;
   if(refocus){setView("chat",false);if(back?.isConnected)back.focus();else list.focus();}
@@ -312,17 +323,14 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    else if(previousAcceptance!==rulesStatus?.accepted)setView(view,false);
    const feed=JSON.stringify([currentStaff,data.messages]);
    if(lastFeed!==feed&&(force||!list.contains(document.activeElement)||list===document.activeElement)&&report.hidden&&direct.hidden){
-    const keepBottom=list.scrollHeight-list.scrollTop-list.clientHeight<40;
+    const keepBottom=atLatest();
     const rows=data.messages.map(row);
     if(!rows.length){const empty=el("li","No messages yet.");empty.className="gc-empty";rows.push(empty);}
     list.replaceChildren(...rows);
     if(keepBottom||!lastFeed)list.scrollTop=list.scrollHeight;
     lastFeed=feed;
    }
-   if(lastFeed===feed&&view==="chat"&&rulesStatus?.accepted){
-    localSeen=chatSeen(lastMessages,readSeen());
-    try{localStorage.setItem(seenKey(),JSON.stringify(localSeen));}catch{}
-   }
+   if(lastFeed===feed&&view==="chat"&&rulesStatus?.accepted&&(!rpgRoom||atLatest()))recordSeen();
    showUnread();
    if(state.dataset.kind==="error"||state.dataset.kind==="loading")notice();
    updateComposer();
@@ -403,7 +411,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";draft.setCustomValidity("");screeningRule.hidden=true;filter.checked=true;filter.disabled=true;filterNote.textContent="";
   state.dataset.kind="loading";state.textContent=u?"Connecting…":"Sign in to use Global Chat.";
   position.resize();refresh();
-  if(u)timer=setInterval(()=>{if(!streamLive)refresh();},9000);
+  if(u)timer=setInterval(()=>{if(!streamLive)refresh();},rpgRoom?4500:9000);
   if(u&&useLocalChat)stopStream=watchChatEvents({
    url:API+(rpgRoom?"/rpg-chat/events":"/chat/events"),
    getToken:()=>u.getIdToken(),onChange:()=>queueLiveUpdate(u),
