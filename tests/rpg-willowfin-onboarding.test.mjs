@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {WillowfinTutorial,TUTORIAL_ID,tutorialJournal} from "../rpg/script/willowfin-tutorial.js";
+import {WillowfinTutorial,TUTORIAL_ID,tutorialJournal,daggerEquipHint} from "../rpg/script/willowfin-tutorial.js";
 import {restoreOnboarding,BRONZE_GEAR,RANGED_GEAR} from "../rpg/script/willowfin-onboarding.js";
 import {archeryRecipes} from "../rpg/script/archery.js";
 import {interactFarm} from "../rpg/script/farming.js";
@@ -227,4 +227,19 @@ test("old saves precheck existing bar or dagger without treating purchased ores 
  tutorial.setStage("smith");g.bank.stacks.bronze_dagger=1;tutorial.checkEarly();assert.equal(tutorial.stage,"daggerReturn");
  const legacy=restoreOnboarding({version:2,stage:"rangeLog",farmActionCredit:true});
  assert.equal(legacy.early.logs,1,"old saves already completed the first woodcutting lesson");
+});
+
+test("Ember explains how to open Inventory using the active input and custom key",()=>{
+ assert.match(daggerEquipHint(),/^Press I to open Inventory/);
+ const {g,tutorial,counts}=fixture("daggerReturn");counts.bronze_dagger=1;
+ const npc={id:"blacksmith-worker"};
+ let lines,done;
+ tutorial.show=(x,cb)=>{lines=x;done=cb;return true;};
+ assert(tutorial.talk(npc));const prompt=lines.at(-1)[1];assert.equal(prompt,daggerEquipHint);
+ for(const [inputKind,expected] of [["xbox",/^Press B/],["playstation",/^Press Circle/],["touch",/^Tap Menu, then tap Inventory/],["keyboard",/^Press P/]]){
+  g.mobile={inputKind};g.controls={keys:{inventory:"p"}};
+  assert.match(prompt(g),expected);assert.match(prompt(g),/Equip Bronze Dagger/);
+ }
+ done();assert.equal(tutorial.stage,"equip");
+ assert(tutorial.talk(npc));assert.equal(lines[0][1],daggerEquipHint);
 });

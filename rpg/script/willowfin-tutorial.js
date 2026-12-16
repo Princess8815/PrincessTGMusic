@@ -123,6 +123,15 @@ export function marinaTalkHint(game={},goMeet=false){
  const {act}=lessonControls(game);
  return goMeet?"Walk up to five different axolotls and "+act+" to talk to each one.":"To talk to someone, walk right up to them and "+act+". After you finish planting and watering, go meet the villagers.";
 }
+function inventoryInput(game={}){
+ const kind=game.mobile?.inputKind??(game.mobile?.touch?"touch":"keyboard");
+ return kind==="xbox"?"B":kind==="playstation"?"Circle":kind==="touch"?"Menu → Inventory":keyLabel(game.controls?.keys?.inventory??DEFAULT_KEYS.inventory);
+}
+export function daggerEquipHint(game={}){
+ const input=inventoryInput(game);
+ const open=input==="Menu → Inventory"?"Tap Menu, then tap Inventory.":"Press "+input+" to open Inventory.";
+ return open+" Select the Bronze Dagger, then choose Equip Bronze Dagger. After closing Inventory, select it as your active tool.";
+}
 export class WillowfinTutorial{
  constructor(g){
   this.game=g;this.dialog=document.createElement("dialog");this.dialog.className="game-dialog willow-tutorial";this.dialog.id="willow-tutorial";
@@ -532,7 +541,7 @@ export class WillowfinTutorial{
   }else if(stage==="oreReturn"&&plan[1]==="smith")lines.unshift([name,"You've already smelted the bronze. Good."]);
   if(stage==="shaftsIntro"&&!s.early.shafts)lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);
   if(stage==="villageIntro")lines.push(["Coralie",game=>marinaTalkHint(game,true)]);
-  if(plan[1]==="equip"&&!this.hasEarlyWork("equip"))lines.push([name,"Open Inventory, select the dagger, and choose Equip. Select it as your active tool and draw it before fighting."]);
+  if(plan[1]==="equip"&&!this.hasEarlyWork("equip"))lines.push([name,daggerEquipHint]);
   if(stage==="rangedEquipment"&&!this.hasEarlyWork("rangedEquip"))lines.push([name,"Open Inventory and equip the shortbow, arrows, and leather pieces. Equipping a two-handed bow puts your shield away; keep a slot free for it."]);
   return this.show(lines,()=>{if(this.state!==s||this.stage!==stage)return;this.supplies(plan[3]);this.setStage(plan[2]);this.checkEarly();});
  }
@@ -549,6 +558,7 @@ export class WillowfinTutorial{
   }
   this.checkEarly();
   if(this.talkScene(name)||this.recover(name))return true;
+  if(name==="Blacksmith"&&this.stage==="equip")return this.show([[name,daggerEquipHint]]);
   if(name==="Blacksmith"&&!["mine","smelt","barReturn","smith","daggerReturn","equip","slime","bronzeReward"].includes(this.stage))return false;
   this.show([[name,OBJECTIVES[this.stage]??"Come by if you need a hand."]]);return true;
  }
@@ -649,7 +659,7 @@ export class WillowfinTutorial{
   const xbox=kind==="xbox",ps=kind==="playstation",touch=kind==="touch";
   const interact=xbox?"RT":ps?"R2":touch?"Interact":keyLabel(k.interact);
   const tool=xbox?"Y":ps?"Triangle":touch?"Tool slot":keyLabel(k.tool);
-  const inventory=xbox?"B":ps?"Circle":touch?"Inventory":keyLabel(k.inventory);
+  const inventory=inventoryInput(g);
   const craft=xbox?"X":ps?"Square":touch?"Menu → Crafting":keyLabel(k.craft);
   const teacher=TALK[stage]?.[0]??(nextFarmLesson(this.state)?"Coralie":null);
   const hint=teacher?interact+" · Talk to "+(teacher==="Blacksmith"?"Ember Flint":teacher):{
@@ -660,7 +670,7 @@ export class WillowfinTutorial{
    introductions:interact+" · Talk ("+this.state?.met.length+"/5)",
    mine:tool+" · Select pickaxe  |  "+interact+" · Mine",
    smelt:interact+" · Use smeltery",smith:interact+" · Use anvil",
-   equip:inventory+" · Inventory → Equip dagger",slime:(xbox?"L3":ps?"L3":touch?"Weapon button":keyLabel(k.sheath))+" · Draw weapon  |  "+interact+" · Attack",
+   equip:inventory+(touch?"":" · Open Inventory")+" → Equip dagger",slime:(xbox?"L3":ps?"L3":touch?"Weapon button":keyLabel(k.sheath))+" · Draw weapon  |  "+interact+" · Attack",
    fish:interact+" · Fish with your rod",logs:tool+" · Select hatchet  |  "+interact+" · Chop",rangeLog:tool+" · Select hatchet  |  "+interact+" · Chop",
    fire:"Select a log in hotbar  |  "+(xbox?"LT":ps?"L2":touch?"Use":keyLabel(k.use))+" · Light",
    cook:interact+" · Cook at campfire",shafts:craft+" · Fletching → Arrow shafts",arrows:craft+" · Fletching → Bronze arrows",
