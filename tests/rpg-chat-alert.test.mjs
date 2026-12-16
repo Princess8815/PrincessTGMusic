@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {chatSeen,chatUnread} from "../script/chat-message-parts.mjs";
+import {renderRpgChatAlert} from "../script/rpg-chat-alert.mjs";
+
+test("RPG unread is yellow, an unread self mention takes priority in green, and reading clears both",()=>{
+ const label={},badge={},slot={dataset:{},setAttribute(name,value){this[name]=value;}},hud={dataset:{},querySelector(s){return s.endsWith("label")?label:badge;}};
+ const doc={getElementById:id=>id==="rpg-chat-hud-alert"?hud:slot};
+ const previous=[{id:"1",created:100,body:"An older message"}];
+ const own={id:"2",created:101,own:true,body:"@A12F567 your own post"};
+ const newChat={id:"3",created:102,body:"Hello @F458A33"};
+ const mention={id:"4",created:103,body:"Hi @a12f567"};
+ const seen=chatSeen(previous);
+ const messages=[...previous,own,newChat];
+ renderRpgChatAlert(doc,chatUnread(messages,"A12F567",seen),"Open Axolotl RPG Chat · 1 unread");
+ assert.equal(hud.hidden,false); assert.equal(hud.dataset.chatAlert,"unread");
+ assert.equal(label.textContent,"New chat"); assert.equal(badge.textContent,"1"); assert.equal(slot.dataset.chatAlert,"unread");
+ messages.push(mention);
+ renderRpgChatAlert(doc,chatUnread(messages,"A12F567",seen),"Open Axolotl RPG Chat · 1 mention");
+ assert.equal(hud.dataset.chatAlert,"mention"); assert.equal(badge.textContent,"@");
+ assert.equal(slot.dataset.chatAlert,"mention"); assert.match(slot["aria-label"],/1 mention/);
+ renderRpgChatAlert(doc,chatUnread(messages,"A12F567",chatSeen(messages,seen)),"Chat");
+ assert.equal(hud.hidden,true); assert.equal(hud.dataset.chatAlert,"none"); assert.equal(badge.textContent,"");
+ assert.equal(slot.dataset.chatAlert,"none");
+});
+
+test("only the RPG HUD gets the new colors and preserves the D-pad cue",()=>{
+ const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
+ const css=read("../rpg/styles/quick-wheel.css"), html=read("../rpg/index.html");
+ assert.ok(css.includes("rpg-chat-hud-alert[data-chat-alert=unread]{--rpg-chat-glow:#ffe176}"));
+ assert.ok(css.includes("rpg-chat-hud-alert[data-chat-alert=mention]{--rpg-chat-glow:#77f3a2}"));
+ const hud=html.split('id="rpg-chat-hud-alert"')[1].split("</div>")[0];
+ assert.ok(hud.includes(" hidden>") && hud.includes("D-pad Left"));
+ assert.ok(read("../script/site-global-chat.mjs").includes("if(rpgRoom)renderRpgChatAlert"));
+});

@@ -4,6 +4,7 @@ import {CHAT_TAGS,chatMessageParts,memberCode,chatSeen,chatUnread} from "./chat-
 import {mountChatAppearance} from "./chat-appearance.mjs";
 import {mountBubblePosition} from "./chat-bubble-position.mjs";
 import {chatRequestError,isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
+import {renderRpgChatAlert} from "./rpg-chat-alert.mjs";
 const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
 const useDemoChat=isLocalCommunity&&new URLSearchParams(location.search).get("chatDemo")==="1";
 const useLocalChat=useDemoChat||isLocalCommunity&&new URLSearchParams(location.search).get("chatLocal")==="1";
@@ -154,6 +155,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   badge.textContent=alert.mentions?"@":alert.unread>9?"9+":String(alert.unread);
   const suffix=alert.mentions?" · "+alert.mentions+(alert.mentions===1?" mention":" mentions"):alert.unread?" · "+alert.unread+" unread":"";
   toggle.setAttribute("aria-label",(panel.hidden?"Open ":"Close ")+roomTitle+suffix);
+  if(rpgRoom)renderRpgChatAlert(document,alert,toggle.getAttribute("aria-label"));
   const statusText=suffix?roomTitle+suffix:"";
   if(announcement.textContent!==statusText)announcement.textContent=statusText;
  }
