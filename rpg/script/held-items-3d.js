@@ -1,6 +1,7 @@
 import {MOONLIGHT_PLUSH_CONTOURS} from "./moonlight-plush-contours.js";
 import {gearPalette,armorModel} from "./world-art-3d.js";
 import {furnitureModel} from "./furniture-3d.js";
+import {BLADE_LENGTH} from "./melee-contact.js";
 export const ROTATING_TOOLS=["sword","hoe","seed_bag","watering_can"];
 export function heldType(item){
  const k=String(item?.id??item?.name??"").toLowerCase(),cat=item?.category;
@@ -61,7 +62,7 @@ export function heldModel(add,item,dynamicBow=false){
  const p=(k,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin")=>add(k,c,x,y,z,w,h,d,ry,rz,finish);
  const shaft=(h=.52)=>{p("cylinder",wood,0,h*.23,0,.052,h,.052);p("cylinder",0x513b2d,0,-.03,0,.065,.16,.065,0,0,"leather");for(let i=0;i<4;i++)p("cylinder",0x8d7155,0,-.09+i*.038,0,.068,.009,.068);};
  if(type==="maul"){shaft(.55);p("box",metal,0,.49,0,.36,.24,.28,0,0,"metal");p("box",edge,0,.49,0,.39,.12,.30,0,0,"metal");return type;}
- if(["sword","dagger","short_sword","long_sword","two_handed_sword","scimitar"].includes(type)){const h=({dagger:.35,short_sword:.54,long_sword:.85,two_handed_sword:1.12,scimitar:.66})[type]??.72;shaft(.23);p("ball",metal,0,-.14,0,.085,.08,.075,0,0,"metal");p("box",dark,0,.12,0,.245,.045,.085,0,0,"metal");for(const s of [-1,1])p("ball",edge,s*.115,.12,0,.065,.06,.08,0,0,"metal");p("blade",metal,0,.15+h/2,0,.115,h,.055,0,0,"metal");p("box",edge,0,.19+h*.25,.024,.016,h*.43,.008,0,0,"metal");return type;}
+ if(["sword","dagger","short_sword","long_sword","two_handed_sword","scimitar"].includes(type)){const h=BLADE_LENGTH[type];shaft(.23);p("ball",metal,0,-.14,0,.085,.08,.075,0,0,"metal");p("box",dark,0,.12,0,.245,.045,.085,0,0,"metal");for(const s of [-1,1])p("ball",edge,s*.115,.12,0,.065,.06,.08,0,0,"metal");p("blade",metal,0,.15+h/2,0,.115,h,.055,0,0,"metal");p("box",edge,0,.19+h*.25,.024,.016,h*.43,.008,0,0,"metal");return type;}
  if(type==="hatchet"||type==="pickaxe"||type==="hoe"){shaft(.60);const k=type==="hatchet"?"axeHead":type==="pickaxe"?"pickHead":"hoeHead";p("cylinder",dark,0,.43,0,.083,.12,.08,0,0,"metal");p(k,metal,type==="hatchet"?.10:0,.47,0,type==="pickaxe"?.49:.27,type==="hoe"?.19:.22,.085,0,type==="hoe"?-.32:0,"metal");if(type==="hatchet")p("axeHead",edge,.194,.47,0,.10,.207,.035,0,0,"metal");return type;}
  if(type==="hammer"){shaft(.48);p("box",metal,0,.36,0,.27,.14,.14,0,0,"metal");p("cylinder",edge,.14,.36,0,.14,.045,.14,0,Math.PI/2,"metal");p("box",dark,-.13,.36,0,.08,.09,.12,0,.15,"metal");return type;}
  if(type==="seed_bag"){p("ball",item.seedBagColor??0xc69c64,0,.09,0,.23,.24,.18,0,0,"cloth");p("ball",0xd9b47b,0,.216,0,.134,.093,.125,0,0,"cloth");p("cylinder",0x634631,0,.183,0,.116,.018,.113);p("box",0x657d48,0,.087,.087,.082,.056,.013,0,.04,"cloth");if(id==="rusty_sack"){p("box",0xb38b62,-.038,.074,.089,.050,.053,.012,0,-.34,"cloth");for(let i=0;i<3;i++)p("box",0x685137,-.056+i*.013,.095,.097,.007,.009,.01,0,-.3,"cloth");}if(id==="rainbow_seed_bag")for(const [i,color] of [0xe67476,0xe8b566,0x87bf70,0x67b7d8,0xb383de].entries())p("box",color,0,.055+i*.016,.097,.096,.013,.01,0,0,"cloth");return type;}

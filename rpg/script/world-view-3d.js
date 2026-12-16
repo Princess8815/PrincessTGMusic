@@ -46,7 +46,7 @@ import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,grap
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
 import {leftHandModel,syncLeftHand} from "./first-person-hands-3d.js";
-import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js";
+import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js?v=swept-blades-1";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js?v=perf-212-1";
 import {furnitureModel} from "./furniture-3d.js";
@@ -60,7 +60,8 @@ import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-r
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
-import {WorldRenderer} from "./renderer.js?v=melee-contact-1";
+import {WorldRenderer} from "./renderer.js?v=swept-blades-1";
+import {bladePose,SWING_MS} from "./melee-contact.js";
 import {farmTargets,cropDefs} from "./farming.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
@@ -709,7 +710,7 @@ export class ThreeWorld{
  updateEntities(w,p,time,combatTime,mode){
   for(const e of this.entities.values())e.used=false;const t=w.tileSize,px=p.x/t,pz=p.y/t,near=(x,z)=>Math.abs(x-px)<20&&Math.abs(z-pz)<20;
   const place=(g,x,z,bob=0)=>{g.position.set(x,walkHeight(w,x,z)+bob,z);const s=g.userData.contactShadow;if(s)positionContactShadow(s,x,z,(a,b)=>walkHeight(w,a,b),bob,g.userData.shadowBoss,g.userData.shadowMounted);};
-  const gear=equippedVisuals(p.equipment),player=this.entity("player","axolotl",{...p.character,mount:!!p.mount,gear}),attack=p.attackAnim,q=attack?clamp((time-attack.start)/.38,0,1):1,lunge=attack&&!attack.ranged&&q<1?Math.sin(q*Math.PI)*.18:0;place(player,px+(attack?Math.cos(attack.angle)*lunge:0),pz+(attack?Math.sin(attack.angle)*lunge:0),p.climbY!=null?p.climbY-walkHeight(w,px,pz):p.swimY!=null?p.swimY-walkHeight(w,px,pz):p.jumpHeight??0);player.visible=mode!=="first"||!!p.bossCinematic;
+  const gear=equippedVisuals(p.equipment),player=this.entity("player","axolotl",{...p.character,mount:!!p.mount,gear}),attack=p.attackAnim,q=attack?clamp(attack.aim?(combatTime-attack.combatStart)/SWING_MS:(time-attack.start)/.38,0,1):1,lunge=attack&&!attack.ranged&&q<1?Math.sin(q*Math.PI)*.18:0;place(player,px+(attack?Math.cos(attack.angle)*lunge:0),pz+(attack?Math.sin(attack.angle)*lunge:0),p.climbY!=null?p.climbY-walkHeight(w,px,pz):p.swimY!=null?p.swimY-walkHeight(w,px,pz):p.jumpHeight??0);player.visible=mode!=="first"||!!p.bossCinematic;
   const gather=p.gatherAnim&&time-p.gatherAnim.start<.45?p.gatherAnim:null,gatherQ=gather?clamp((time-gather.start)/.45,0,1):1,tool=p.bowlingBall?{id:"lane_ball",name:"Bowling Ball",toolType:"lane_ball",ballWeight:p.bowlingBall}:visibleHeldItem(p,p.climb||p.swimY!=null?null:p.bowDraw?{...p.equipment.item("sword"),id:p.bowDraw.weaponId}:q<1?attack.tool:gather?gather.tool:p.estateHammer?{id:"construction_hammer",toolType:"hammer"}:p.devEditing?null:p.fishingTool??p.tool),actionQ=Math.min(q,gatherQ),pose=this.animateCharacter(player,px,pz,time,p.moving&&!p.jumpActive,p.walkTime,p.working,actionQ,!!tool,!!p.mount,p.facing);if(attack&&!attack.ranged&&q<1&&!p.climb&&p.swimY==null){player.rotation.y=Math.PI/2-attack.angle;player.userData.gait.heading=player.rotation.y;}if(p.climb){player.rotation.y=facingYaw(p.climb.face);player.userData.gait.heading=player.rotation.y;if(player.userData.contactShadow)player.userData.contactShadow.visible=false;}if(p.climb||p.swimY!=null){Object.assign(pose,p.climb?climbPose(p.climb.phase,p.moving):swimPose(time,p.moving));if(player.userData.rig)applyGait(player.userData.rig,pose);}this.updateTool(player,tool,actionQ,time,p.working,mode,{...p.character,gear},pose,p.bowDraw?.charge??0,!!p.bowDraw);this.updateSelectedSupply(player,p.bowlingBall||p.climb||p.swimY!=null?null:visibleHeldItem(p,p.selectedSupply),mode,p.climb?{}:gear,pose,{...p.character,gear});if(mode==="first"&&heldType(tool)==="bow"&&this.leftHand)this.leftHand.visible=false;if(p.climb&&mode==="first"){this.hand.position.y=.18;this.toolModel.rotation.set(-.48,0,-.16);if(this.leftHand){this.leftHand.visible=true;this.leftHand.position.set(-.42,-.32-Math.sin(p.climb.phase)*.13,-.95);}}else this.hand.position.y=0;
   const arcadePlaying=p.arcadePlay?.scene===w;
   if(arcadePlaying)for(const [id,e] of this.entities){if(id.startsWith("npc:")){e.g.visible=false;if(e.shadow)e.shadow.visible=false;}}
@@ -1253,6 +1254,17 @@ export class ThreeWorld{
   // inside its head. First person already uses separate hand models.
   const local=this.entities.get("player")?.g;if(local&&arcade)local.visible=false;else if(local&&mode==="third")local.visible=!!cinematic||Math.hypot(pose.position[0]-px,pose.position[2]-pz)>.65;
   camera.lookAt(...pose.target);
+  const swing=p.attackAnim,swungTool=this.toolModel,swingQ=(combatTime-swing?.combatStart)/SWING_MS;let bladeScale=1;
+  if(swing?.aim&&swungTool?.visible&&swungTool.parent&&swingQ>=0&&swingQ<1&&!p.climb&&p.swimY==null){
+   // The rendered blade and hitbox use the same world-space endpoints.
+   this.hand.scale.setScalar(1);camera.updateMatrixWorld(true);
+   const blade=bladePose(p,walkHeight(w,px,pz)+(p.jumpHeight??0),t,swing.aim,swing.length,swingQ),parent=swungTool.parent;
+   const guard=new T.Vector3(blade.x,blade.z,blade.y),tip=new T.Vector3(blade.tipX,blade.tipZ,blade.tipY);
+   const axis=tip.clone().sub(guard),direction=axis.clone().normalize(),maul=heldType(swing.tool)==="maul";bladeScale=maul?1:axis.length()/swing.length;swungTool.scale.y=bladeScale;
+   const origin=maul?tip.clone().addScaledVector(direction,-.49):guard.clone().addScaledVector(direction,-.15*bladeScale);
+   swungTool.position.copy(parent.worldToLocal(origin));
+   swungTool.quaternion.copy(parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),direction)));
+  }
   if(mode==="first"){
    // Retract the actual hand geometry toward the eye when it would enter a
    // wall, floor or ceiling. Test each mesh's local bounding-box corners.
@@ -1274,9 +1286,9 @@ export class ThreeWorld{
   }else{
    this.hand.scale.setScalar(1);
    const tool=this.toolModel;if(mode==="third"&&tool?.visible&&local?.visible){
-    tool.scale.setScalar(1);tool.updateWorldMatrix(true,true);const origin=new T.Vector3();tool.getWorldPosition(origin);const box=new T.Box3().setFromObject(tool);
+    tool.scale.set(1,bladeScale,1);tool.updateWorldMatrix(true,true);const origin=new T.Vector3();tool.getWorldPosition(origin);const box=new T.Box3().setFromObject(tool);
     let fit=1;if(!box.isEmpty())for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])fit=Math.min(fit,viewClearFraction([origin.x,origin.y,origin.z],[x,y,z],blocked,.018));
-    tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));
+    tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));tool.scale.y*=bladeScale;
    }
   }
   this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if(w.id==="outside"&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}

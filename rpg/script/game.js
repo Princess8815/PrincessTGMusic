@@ -21,7 +21,7 @@ import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {skillGuide} from "./skill-guide.js?v=smithing-item-art";
 import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
-import {createEnemies as createGroundEnemies} from "./combat.js?v=melee-contact-1";
+import {createEnemies as createGroundEnemies} from "./combat.js?v=swept-blades-1";
 import {upgradeCost,initLivestock,advanceLivestock,advanceSeedMakers,syncMount,dismount,openLivestock,interactFarmService,nearbyFarmService} from "./livestock.js";
 import {FurnitureRadio} from "./furniture-radio.js";
 import {FURNITURE,nearbyRadio,PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLevel,constructionPrompt,nearbyConstructionReadout,migrateFurnitureStock,furniturePreview,rotateFurnitureHotbar,placeFurnitureHotbar,useConstructionHammer,hammerPrompt} from "./construction.js";
@@ -53,7 +53,7 @@ import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
 import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired,graveTier,GRAVE_TIERS,upgradeRecoveryGrave} from "./death-modes.js";
 import {eatFood,regenHealth,firstFoodSlot,isEdibleFood,deathPenalty} from "./food.js";
-import {Combat,STYLES} from "./combat.js?v=melee-contact-1";
+import {Combat,STYLES} from "./combat.js?v=swept-blades-1";
 import {WorkQueue} from "./work-queue.js?v=portable-work-queue";
 import {ProductionHUD} from "./production-hud.js?v=smithing-item-art";
 import {regenerateResources} from "./regeneration.js";
@@ -70,7 +70,7 @@ import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalAr
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=smithing-item-art";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=combat-door-controls-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=swept-blades-1";
 import {GamepadControls} from "./gamepad-controls.js?v=pause-directions-1";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";
@@ -579,7 +579,7 @@ export class VillageGame {
 
   enforceArcadeSheath(){const p=this.player;if(p&&(this.scene?.arcade||this.scene?.arcadeBar)&&!this.rangeRun&&!p.weaponSheathed){p.weaponSheathed=true;p.attackAnim=null;this.combat.stop();void this.saves?.save();}}
   toggleWeaponSheath(){if((this.scene?.arcade||this.scene?.arcadeBar)&&!this.rangeRun){this.notify("Weapons must remain sheathed inside the arcade.");return false;}if(this.hallBowling?.holding||this.rangeRun)return false;const p=this.player;if(!this.active||!p||this.paused()||this.developer?.active||p.sprinting||!p.equipment.item("sword"))return false;if(p.weaponSheathed)return this.unsheatheWeapon();p.weaponSheathed=true;p.attackAnim=null;this.combat.stop();this.flashHotbar("Weapon sheathed");void this.saves?.save();return true;}
-  unsheatheWeapon(automatic=false){if((this.scene?.arcade||this.scene?.arcadeBar)&&!this.rangeRun)return false;const p=this.player;if(!p?.weaponSheathed||p.sprinting)return false;p.weaponSheathed=false;this.flashHotbar(automatic?"Weapon unsheathed · Attacked":"Weapon unsheathed");void this.saves?.save();return true;}
+  unsheatheWeapon(automatic=false){if((this.scene?.arcade||this.scene?.arcadeBar)&&!this.rangeRun)return false;const p=this.player;if(!p?.weaponSheathed||p.sprinting)return false;p.weaponSheathed=false;this.tools?.selectType("sword");this.flashHotbar(automatic?"Weapon unsheathed · Attacked":"Weapon unsheathed");void this.saves?.save();return true;}
   beginInteraction(source){this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
   interact(forcedPortal=null,doorReady=false) {
     if(this.arcadeRun)return;
@@ -587,7 +587,9 @@ export class VillageGame {
     if(this.rangeRun&&!forcedPortal){if(this.interactionSource)this.combat.beginBowDraw(this.interactionSource);return;}
     if(this.developer?.active){this.developer.pick();return;}if(this.developer?.busy)return;
     if(this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.doorTravel)return;
-    if(!this.player.character.name||this.player.climb)return;if(!forcedPortal){if(interactClimb(this))return;if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}}
+    if(!this.player.character.name||this.player.climb)return;
+    if(!forcedPortal&&this.interactionSource&&this.combat.swingMelee())return;
+    if(!forcedPortal){if(interactClimb(this))return;if(this.player.mount){if(!this.combat.engage())this.notify("Dismount to interact. You can still attack while riding.");return;}if(hammerPrompt(this)&&useConstructionHammer(this))return;const lodestone=nearLodestone(this);if(lodestone){void this.lodestones.interact(lodestone);return;}}
     if(!forcedPortal&&interactRail(this))return;
     this.workQueue.cancel("Production stopped.");
     const scene=this.scene;this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;this.syncContextTools(scene);if(!forcedPortal){const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open)){this.doorSound(opening,opening.open);const doors=this.autoLandscapeDoors??=new Map();if(opening.open)doors.set(opening,{scene,opened:performance.now()});else doors.delete(opening);}return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}}const portal=forcedPortal??portalNear(scene,this.player);
@@ -766,7 +768,8 @@ export class VillageGame {
     const npc=!this.combat.hostile()?this.talkTarget(scene):null;
     const bed=bedNear(scene,this.player);
     const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!npc&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!cellarLock&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
-    if(opening){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):key+" · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");}
+    if(this.combat.drawnMelee()){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":keyLabel(this.controls.keys.interact);this.prompt.hidden=false;this.prompt.textContent=key+" · Swing · Sheathe to interact";}
+    else if(opening){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):key+" · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");}
     else if(cellarLock){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":keyLabel(this.controls.keys.interact);this.prompt.textContent=key+" · "+(cellarLock.type==="rat-key"?"Pick up "+cellarLock.key+" key":cellarLock.puzzle?"Inspect pipe lock":"Try "+cellarLock.key+" door");}
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";

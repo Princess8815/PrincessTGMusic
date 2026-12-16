@@ -10,22 +10,31 @@ export function monsterBody(enemy){
 export function bodyGap(a,bodyA,b,bodyB,tileSize){
  return Math.hypot(a.x-b.x,a.y-b.y)/tileSize-bodyA.radius-bodyB.radius;
 }
-// Clip/downward swing segment to the enemy's height, then test its footprint.
-// One tile of blade reach starts at the leading edge of the attacker's body.
-export function bladeTouches(player,body,base,enemy,target,bottom,tileSize,angle,pitch=0){
- const x=(enemy.x-player.x)/tileSize,y=(enemy.y-player.y)/tileSize,dx=Math.cos(angle),dy=Math.sin(angle);
- const along=x*dx+y*dy,side=x*dy-y*dx;
- if(along<=0&&Math.hypot(x,y)>1e-8)return false;
- const hand=base+(body.height>1.5?.96:.76),slope=body.height>1.5?.52:.54;
- const vertical=Math.sin(pitch)*MELEE_REACH_TILES-Math.cos(pitch)*slope;
- const forward=Math.max(0,Math.min(MELEE_REACH_TILES,Math.cos(pitch)*MELEE_REACH_TILES+Math.sin(pitch)*slope));
+// Horizontal reach from the front of the body at level aim. The standard
+// longsword extends one whole tile; shorter or longer models use their own size.
+export const BLADE_LENGTH=Object.freeze({sword:.88,dagger:.50,short_sword:.72,long_sword:1,two_handed_sword:1.2,scimitar:.83,maul:.64});
+export const SWING_MS=380,CONTACT_START=.18,CONTACT_END=.83;
+export const bladeLength=weapon=>BLADE_LENGTH[weapon?.weaponClass??weapon?.toolType]??BLADE_LENGTH.sword;
+export function bladePose(player,base,tileSize,aim,length,q){
+ const phase=Math.max(0,Math.min(1,(q-CONTACT_START)/(CONTACT_END-CONTACT_START)));
+ const heading=aim.angle+(.70-phase*1.4);
+ const dx=Math.cos(heading),dy=Math.sin(heading);
+ const reach=Math.cos(aim.pitch??0)*length;
+ const drop=(Math.sin(aim.pitch??0)-.34*Math.cos(aim.pitch??0))*length;
+ const body=playerBody(player),x=player.x/tileSize+dx*body.radius,y=player.y/tileSize+dy*body.radius,z=base+(player.mount?.96:.72);
+ return {x,y,z,tipX:x+dx*reach,tipY:y+dy*reach,tipZ:z+drop};
+}
+// Test every part of the blade, not just its tip. The narrow capsule is
+// clipped to the monster's vertical bounds before testing the footprint.
+export function bladeContact(blade,enemy,body,bottom,tileSize,thickness=.04){
+ const dx=blade.tipX-blade.x,dy=blade.tipY-blade.y,dz=blade.tipZ-blade.z;
  let near=0,far=1;
- if(Math.abs(vertical)<1e-8){if(hand<bottom||hand>bottom+target.height)return false;}
+ if(Math.abs(dz)<1e-8){if(blade.z<bottom-thickness||blade.z>bottom+body.height+thickness)return null;}
  else{
-  const a=(bottom-hand)/vertical,b=(bottom+target.height-hand)/vertical;
-  near=Math.max(0,Math.min(a,b));far=Math.min(1,Math.max(a,b));
-  if(near>far)return false;
+  const a=(bottom-thickness-blade.z)/dz,b=(bottom+body.height+thickness-blade.z)/dz;
+  near=Math.max(0,Math.min(a,b));far=Math.min(1,Math.max(a,b));if(near>far)return null;
  }
- const q=Math.min(body.radius+far*forward,Math.max(body.radius+near*forward,along));
- return Math.hypot(along-q,side)<=target.radius+1e-8;
+ const ex=enemy.x/tileSize-blade.x,ey=enemy.y/tileSize-blade.y,sq=dx*dx+dy*dy;
+ const t=sq?Math.min(far,Math.max(near,(ex*dx+ey*dy)/sq)):near;
+ return Math.hypot(ex-dx*t,ey-dy*t)<=body.radius+thickness+1e-8?{x:(blade.x+dx*t)*tileSize,y:(blade.y+dy*t)*tileSize,t}:null;
 }
