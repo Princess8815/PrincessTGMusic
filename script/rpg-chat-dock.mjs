@@ -1,13 +1,13 @@
-const FIELD_HEIGHT=34,GAP=5;
+const FIELD_HEIGHT=34,GAP=8;
 export function rpgChatDockGeometry({width,height,bow,upper=[]}){
  if(!Number.isFinite(width)||!Number.isFinite(height)||width<1||height<1||!bow||bow.width<=0||bow.height<=0)return null;
- const right=8,left=Math.max(4,Math.min(Math.round(bow.left),width-right-Math.min(220,width*.48)));
- const composeY=Math.min(Math.max(0,Math.floor(height)-4)-FIELD_HEIGHT,Math.ceil(bow.bottom)+GAP);
- const bottom=composeY+FIELD_HEIGHT;
+ const right=8,bottomInset=4,bottom=height-bottomInset;
+ // The feed is now entirely beside the bow, so it can use the whole right column.
+ const bowEdge=Number.isFinite(bow.right)?bow.right:bow.left+bow.width;
+ const left=Math.max(4,Math.min(Math.ceil(bowEdge)+GAP,width-right-104));
  const hudBottom=Math.max(8,...upper.filter(r=>r.width>0&&r.height>0&&r.right>left).map(r=>r.bottom));
  const top=Math.max(4,Math.min(Math.ceil(hudBottom)+8,bottom-120));
- const feedBottom=Math.max(top+60,Math.min(composeY-3,Math.floor(bow.top)-GAP));
- return {top,left,right,bottomInset:Math.max(0,height-bottom),feedGap:Math.max(FIELD_HEIGHT,bottom-feedBottom)};
+ return {top,left,right,bottomInset,feedGap:FIELD_HEIGHT+4};
 }
 export function mountRpgChatDock(doc,win,screen,panel){
  const bow=screen.querySelector("#mobile-interact");
@@ -17,15 +17,7 @@ export function mountRpgChatDock(doc,win,screen,panel){
  function measure(){
   frame=0;
   if(screen.hidden||panel.hidden||doc.body.classList.contains("touch-rpg")||win.matchMedia("(pointer: coarse)").matches)return;
-  let bowRect=bow.getBoundingClientRect();
-  if(!bowRect.width||!bowRect.height)return;
-  // Reserve only the extra space required to get the field below the RT label.
-  const current=Number.parseFloat(screen.style.getPropertyValue("--rpg-chat-hotbar-reserve"))||25;
-  const reserve=Math.max(25,current+Math.ceil(bowRect.bottom)+GAP+FIELD_HEIGHT-(Math.floor(win.innerHeight)-4));
-  if(reserve!==current){
-   screen.style.setProperty("--rpg-chat-hotbar-reserve",reserve+"px");
-   bowRect=bow.getBoundingClientRect();
-  }
+  const bowRect=bow.getBoundingClientRect();
   const b=rpgChatDockGeometry({width:doc.documentElement.clientWidth,height:win.innerHeight,bow:bowRect,upper:hud.map(e=>e.getBoundingClientRect())});
   if(b)for(const [k,v] of Object.entries({top:b.top,left:b.left,right:b.right,bottom:b.bottomInset,"feed-gap":b.feedGap}))panel.style.setProperty("--rpg-dock-"+k,v+"px");
  }
