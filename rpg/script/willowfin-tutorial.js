@@ -16,6 +16,19 @@ export function restoreTutorial(raw){
  const valid=STAGES.includes(raw?.stage);
  return {stage:valid?raw.stage:"intro",houseSpawned:valid&&raw.houseSpawned===true,openingSeen:valid&&(raw.openingSeen===true||raw.stage!=="intro"),reviewCreator:valid&&raw.stage==="intro"&&raw.reviewCreator===true,woodCut:valid&&raw.woodCut===true,woodBefore:valid&&Number.isSafeInteger(raw.woodBefore)&&raw.woodBefore>=0?raw.woodBefore:0};
 }
+// Never let the opening run behind another tab or another app.
+export function openingMediaInForeground(doc){return !doc.hidden&&doc.hasFocus();}
+export function guardOpeningMedia(img,doc,win,dialog){
+ const pause=()=>{if(!img.paused)img.pause();};
+ const check=()=>{if(!openingMediaInForeground(doc))pause();};
+ const dispose=()=>{
+  doc.removeEventListener("visibilitychange",check);win.removeEventListener("blur",pause);win.removeEventListener("pagehide",pause);
+  img.removeEventListener("play",check);img.removeEventListener("playing",check);pause();
+ };
+ doc.addEventListener("visibilitychange",check);win.addEventListener("blur",pause);win.addEventListener("pagehide",pause);
+ img.addEventListener("play",check);img.addEventListener("playing",check);
+ dialog.addEventListener("close",dispose,{once:true});
+}
 export function openingStep(state,hasName){
  if(state?.stage!=="intro")return hasName?null:"character";
  if(!state.openingSeen)return "intro";
@@ -223,7 +236,8 @@ export class WillowfinTutorial{
    g.audio?.setNarrationActive?.(playing&&!img.muted);
   };
   img.onpause=img.onplay=img.onvolumechange=playback;
-  const play=()=>void img.play().catch(playback);
+  guardOpeningMedia(img,document,window,d);
+  const play=()=>{if(openingMediaInForeground(document))void img.play().catch(playback);};
   toggle.onclick=()=>{if(!img.paused)img.pause();else play();};
   mute.onclick=()=>{this.narrationMuted=img.muted=!img.muted;playback();};
   actions.append(toggle,mute,skip);

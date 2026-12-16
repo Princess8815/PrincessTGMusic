@@ -1,6 +1,6 @@
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js?v=princess-narration-1";
-import { VillageGame } from "./game.js?v=chat-wheel-1";
+import { RpgAudio } from "./audio.js?v=browser-audio-quiet-1";
+import { VillageGame } from "./game.js?v=browser-audio-quiet-1";
 import {installQuickWheel} from "./quick-wheel.js?v=chat-wheel-1";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
@@ -144,6 +144,9 @@ soundInput.addEventListener("change", () => audio.playEffect("select"));
 document.addEventListener("visibilitychange", () => {
   audio.setHidden(document.hidden);
   if (!document.hidden) activateAudio();
+});
+window.addEventListener("storage", event => {
+  if(event.key===SETTINGS_KEY)applySettings(loadSettings());
 });
 window.addEventListener("pagehide", () => audio.setHidden(true));
 window.addEventListener("pageshow", event => {

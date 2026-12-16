@@ -44,10 +44,13 @@ export class RpgAudio {
   }
 
   setVolumes(music, effects, ambience = this.ambienceVolume) {
+    const wasMuted=this.musicVolume===0;
     this.ambienceVolume = Math.max(0,Math.min(1,ambience));
     this.musicVolume = Math.max(0, Math.min(1, music));
     this.effectsVolume = Math.max(0, Math.min(1, effects));
     this.applyVolumes();
+    if(!wasMuted&&this.musicVolume===0)this.titleScore?.fadeOut();
+    if(wasMuted&&this.musicVolume>0&&this.context)this.nextStepTime=this.context.currentTime+.045;
   }
 
   setNarrationActive(active) {
@@ -63,7 +66,8 @@ export class RpgAudio {
       const narration = this.narrationActive;
       for (const [bus, value] of [[this.musicBus,this.musicVolume*(narration ? .17 : 1)],[this.effectsBus,this.effectsVolume*(narration ? .60 : 1)],[this.ambienceBus,this.ambienceVolume*(narration ? .25 : 1)]]) {
         bus.gain.cancelScheduledValues(now);
-        bus.gain.setTargetAtTime(value, now, .015);
+        if(value===0)bus.gain.setValueAtTime(0,now);
+        else bus.gain.setTargetAtTime(value, now, .015);
       }
     }
   }
@@ -138,6 +142,7 @@ export class RpgAudio {
     if (this.hidden || this.context?.state !== "running") return;
     const now = this.context.currentTime;
     try{this.scheduleAmbience(now);this.scheduleAnimalIdle(now);}catch(error){if(now>(this.nextAudioWarning??0)){this.nextAudioWarning=now+10;console.warn("RPG ambience update",error);}}
+    if(this.musicVolume===0)return;
     if(this.soundscape==="title"){
       this.titleScore?.update("title");
       return; // Never schedule the legacy tune underneath the title theme.
@@ -311,11 +316,11 @@ export class RpgAudio {
     if(now<this.nextLocationScan)return;this.nextLocationScan=now+.4;
     const targets=this.scanLocation();this.locationTargets=targets;
     const scene=this.listener?.scene;
-    if((scene?.arcade||scene?.arcadeBar||scene?.lounge||/arcade|lounge|bowling|range/i.test(scene?.id??""))&&this.ambienceVolume&&now>(this.nextArcadeAmbient??0)){
+    if((scene?.arcade||scene?.arcadeBar||scene?.lounge||/arcade|lounge|bowling|range/i.test(scene?.id??""))&&this.ambienceVolume&&this.musicVolume&&now>(this.nextArcadeAmbient??0)){
       this.nextArcadeAmbient=now+1.1+Math.random()*2.8;
       const phrase=[60,64,67,72,76,79,84],n=phrase[Math.floor(Math.random()*phrase.length)];
-      this.note(this.ambienceBus,n,now+.01,.13,.022,"triangle",.01);
-      this.note(this.ambienceBus,n+7,now+.13,.17,.014,"sine",.012);
+      this.note(this.musicBus,n,now+.01,.13,.022,"triangle",.01);
+      this.note(this.musicBus,n+7,now+.13,.17,.014,"sine",.012);
     }
     for(const [kind,target] of Object.entries(targets)){const layer=this.ensureAmbientLayer(kind);if(layer){if(Math.abs(target-layer.target)>.005||layer.target===0){layer.gain.gain.setTargetAtTime(target,now,.32);layer.target=target;}layer.silentSince=null;}}
     for(const [kind,layer] of this.ambientLayers){if(targets[kind]>0)continue;if(layer.target!==0){layer.gain.gain.setTargetAtTime(0,now,.38);layer.target=0;}layer.silentSince??=now;if(now-layer.silentSince>12){try{layer.node.stop();}catch{}layer.node.disconnect();layer.filter?.disconnect();layer.gain.disconnect();this.ambientLayers.delete(kind);}}
