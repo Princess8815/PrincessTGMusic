@@ -1,5 +1,10 @@
 import {chatMessageParts} from "./chat-message-parts.mjs";
 
+export function rpgChatCornerState({enabled=true,inGame=false,signedIn=false,interactive=false}={}){
+ if(!enabled||!inGame||!signedIn)return "hidden";
+ return interactive?"chat":"game";
+}
+
 export function rpgChatArrival(previous,messages,ownCode){
  if(!previous)return null;
  const latest=Math.max(-Infinity,...previous.map(m=>m.created));
@@ -9,11 +14,11 @@ export function rpgChatArrival(previous,messages,ownCode){
  return {mentioned:!!ownCode&&incoming.some(m=>chatMessageParts(m.body).some(p=>p.type==="mention"&&p.code===ownCode))};
 }
 
-export function renderRpgChatAlert(doc,{unread,mentions},accessibleName){
+export function renderRpgChatAlert(doc,{unread,mentions},accessibleName,{showHud=true}={}){
  const kind=mentions>0?"mention":unread>0?"unread":"none";
  const hud=doc.getElementById("rpg-chat-hud-alert");
  if(hud){
-  hud.hidden=kind==="none";
+  hud.hidden=!showHud||kind==="none";
   hud.dataset.chatAlert=kind;
   hud.querySelector(".rpg-chat-hud-label").textContent=kind==="mention"?"You were mentioned":kind==="unread"?"New chat":"";
   hud.querySelector(".rpg-chat-hud-badge").textContent=kind==="mention"?"@":kind==="unread"?(unread>9?"9+":String(unread)):"";

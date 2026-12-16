@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {chatSeen,chatUnread} from "../script/chat-message-parts.mjs";
-import {renderRpgChatAlert,rpgChatArrival} from "../script/rpg-chat-alert.mjs";
+import {renderRpgChatAlert,rpgChatArrival,rpgChatCornerState} from "../script/rpg-chat-alert.mjs";
 
 test("RPG unread is yellow, an unread self mention takes priority in green, and reading clears both",()=>{
  const label={},badge={},slot={dataset:{},setAttribute(name,value){this[name]=value;}},hud={dataset:{},querySelector(s){return s.endsWith("label")?label:badge;}};
@@ -23,6 +23,8 @@ test("RPG unread is yellow, an unread self mention takes priority in green, and 
  renderRpgChatAlert(doc,chatUnread(messages,"A12F567",chatSeen(messages,seen)),"Chat");
  assert.equal(hud.hidden,true); assert.equal(hud.dataset.chatAlert,"none"); assert.equal(badge.textContent,"");
  assert.equal(slot.dataset.chatAlert,"none");
+ renderRpgChatAlert(doc,{unread:1,mentions:0},"Chat off",{showHud:false});
+ assert.equal(hud.hidden,true);assert.equal(slot.dataset.chatAlert,"unread");
 });
 
 test("only the RPG HUD gets the new colors and preserves the D-pad cue",()=>{
@@ -43,4 +45,16 @@ test("incoming ping skips history and own posts, and identifies a new mention",(
  assert.deepEqual(rpgChatArrival([old,own],[old,own,next],"AAAAAAA"),{mentioned:false});
  assert.deepEqual(rpgChatArrival([old,own,next],[old,own,next,mention],"AAAAAAA"),{mentioned:true});
  assert.equal(rpgChatArrival([old,own,next,mention],[old,own,next,mention],"AAAAAAA"),null);
+});
+
+test("corner feed defaults on, while off prevents Right D-pad from activating chat",()=>{
+ const game={inGame:true,signedIn:true};
+ assert.equal(rpgChatCornerState(game),"game");
+ assert.equal(rpgChatCornerState({...game,interactive:true}),"chat");
+ assert.equal(rpgChatCornerState({...game,enabled:false,interactive:true}),"hidden");
+ assert.equal(rpgChatCornerState({...game,inGame:false}),"hidden");
+ assert.equal(rpgChatCornerState({...game,signedIn:false}),"hidden");
+ const css=readFileSync(new URL("../styles/site-global-chat.css",import.meta.url),"utf8").split("RPG chat lives")[1];
+ assert.match(css,/background:transparent;border:0;box-shadow:none/);
+ assert.doesNotMatch(css,/data-rpg-mode=(?:game|chat)\]\s*\{[^}]*\b(?:height|width|inset):/);
 });

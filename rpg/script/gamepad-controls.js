@@ -1,5 +1,5 @@
 import {l3Press} from "./quick-wheel-input.js";
-import {toggleRpgChatMode} from "./quick-wheel.js?v=chat-overlay-1";
+import {toggleRpgChatMode} from "./quick-wheel.js?v=chat-corner-2";
 import {showConsoleKeyboard,showConsoleColor} from "./console-keyboard.js";
 import {rotateFurnitureHotbar} from "./construction.js";
 // Standard Gamepad API layout: Xbox and DualShock/DualSense share these indices.
@@ -61,7 +61,7 @@ export class GamepadControls{
  detect(){let pads=[];try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}return pads.find(p=>p.index===this.index)??pads[0]??null;}
  suspend(){this.l3Since=null;this.game.combat?.cancelBowDraw();this.keys.clear();if(this.game.developer)this.game.developer.pad=null;this.releaseFishing();this.resumeInput=true;this.navKey="";this.clearFocus();}
  disconnect(){this.suspend();this.index=null;this.active=false;this.status.hidden=true;this.help.hidden=true;document.body.classList.remove("rpg-controller-active");}
- activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Cross jump · Circle inventory / dismount · L3 tap sheath / draw · hold sprint · D-pad ← Quick Wheel / ↑ hotbar / ↓ XP / → Chat mode":"Xbox controller · RT interact · LT use · A jump · B inventory / dismount · L3 tap sheath / draw · hold sprint · D-pad ← Quick Wheel / ↑ hotbar / ↓ XP / → Chat mode";this.status.hidden=!this.game.active;this.game.mobile?.setInput(this.ps?"playstation":"xbox");}
+ activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.hidden=true;this.game.mobile?.setInput(this.ps?"playstation":"xbox");}
  labels(){return this.ps?{a:"Cross",b:"Circle",x:"Square",y:"Triangle",lb:"L1",rb:"R1",lt:"L2",rt:"R2"}:{a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"};}
  clearFocus(){this.focus?.classList.remove("rpg-pad-focus");this.focus=null;this.focusKey=null;this.contextKey=null;this.cursor=null;this.cursorEl.hidden=true;}
  releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}if(this.game.life)this.game.life.netPad={x:0,y:0};}
@@ -80,7 +80,7 @@ export class GamepadControls{
   if(this.active){try{this.update(now,dt,edge,down,x,y,cx,cy,dpadX,dpadY);}catch(e){console.warn("RPG gamepad input",e);this.keys.clear();}}
   this.previous=down;
  }
- update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.active||!!d;const l=this.labels();
+ update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.developer?.active||!g.active||!!d;const l=this.labels();
   if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x,y,edge,leftHeld:down[BUTTON.left]});return;}
   if(d?.id==="willow-tutorial"&&(edge(1)||edge(9))){g.tutorial.advance?.();return;}
   if(d?.dataset.puzzleComplete||g.player?.deepGateSequence){this.clearFocus();this.help.hidden=true;return;}
@@ -121,12 +121,12 @@ export class GamepadControls{
   if(!g.paused()&&!g.developer?.active&&(down.some((_,i)=>edge(i))||x||y||cx||cy))g.desktopMouse?.resumeController();
 
   if(!g.world||!g.player||g.player.bossCinematic||g.sleeping||g.dying||g.leaving||g.saves?.deathPending||g.saves?.bankPending||g.adminTest?.busy)return;
-  if(g.developer?.controller(now,dt,edge,down,x,y,cx,cy)){const hint="Developer mode · "+l.lb+"/"+l.rb+" browse · "+l.y+" select · L3 / View categories · "+l.rt+" pick · "+l.lt+" place · R3 rotate · D-pad up settings · D-pad right mine travel · D-pad down lock menu · "+l.lb+" + Menu exit";if(this.status.textContent!==hint)this.status.textContent=hint;return;}if(this.status.textContent.startsWith("Developer mode"))this.status.textContent=this.ps?"PlayStation controller · R2 interact · L2 use · Cross jump · Circle inventory / dismount · L3 tap sheath / draw · hold sprint · D-pad ← Quick Wheel / ↑ hotbar / ↓ XP / → Chat mode":"Xbox controller · RT interact · LT use · A jump · B inventory / dismount · L3 tap sheath / draw · hold sprint · D-pad ← Quick Wheel / ↑ hotbar / ↓ XP / → Chat mode";
+  if(g.developer?.controller(now,dt,edge,down,x,y,cx,cy)){const hint="Developer mode · "+l.lb+"/"+l.rb+" browse · "+l.y+" select · L3 / View categories · "+l.rt+" pick · "+l.lt+" place · R3 rotate · D-pad up settings · D-pad right mine travel · D-pad down lock menu · "+l.lb+" + Menu exit";if(this.status.textContent!==hint)this.status.textContent=hint;return;}
   if(g.developer?.busy)return;
   if(g.developer?.allowed&&down[4]&&edge(9)){void g.developer.switch();return;}
   if(edge(9)){g.mobile.setMenu(true);return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
   if(edge(BUTTON.left)&&g.quickWheel?.open({leftHeld:true})){this.l3Since=null;return;}
-  if(edge(BUTTON.right)){g.clearKeys();g.desktopMouse?.release();if(!toggleRpgChatMode())g.notify("Chat is unavailable. Sign in on the site.");return;}
+  if(edge(BUTTON.right)){if(toggleRpgChatMode()){g.clearKeys();g.desktopMouse?.release();}return;}
   if(edge(0)&&!g.player.mount)g.jump();
   if(edge(1)){if(g.player.mount)g.mountButton.click();else{press("open-inventory");return;}}
   if(edge(11)&&!down[10])g.renderer.cycleMode();

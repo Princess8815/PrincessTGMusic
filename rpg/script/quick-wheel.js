@@ -62,8 +62,11 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=(
   const chat=buttons.get("chat"),bubble=document.querySelector(".ptg-global-chat:not([hidden]) .gc-toggle");
   chat.dataset.chatAlert=bubble?.dataset.alert??"none";
   const panel=document.getElementById("ptg-global-chat-panel");
-  chat.setAttribute("aria-pressed",String(!!panel&&!panel.hidden));
-  chat.setAttribute("aria-label",bubble?.getAttribute("aria-label")||"Chat");
+  const on=!!panel&&!panel.hidden;
+  chat.setAttribute("aria-pressed",String(on));
+  chat.querySelector("strong").textContent=on?"Chat: On":"Chat: Off";
+  const alerts=bubble?.getAttribute("aria-label")?.replace(/^(?:Open|Close) Axolotl RPG Chat/,"")??"";
+  chat.setAttribute("aria-label",(on?"Chat on":"Chat off")+alerts);
  }
  function open({leftHeld=false}={}){
   if(!game.active||game.developer?.active||game.developer?.busy||game.paused()||element.open)return false;

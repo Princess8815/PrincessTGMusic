@@ -5,7 +5,7 @@ import {CHAT_TAGS,chatMessageParts,memberCode,chatSeen,chatUnread} from "./chat-
 import {mountChatAppearance} from "./chat-appearance.mjs";
 import {mountBubblePosition} from "./chat-bubble-position.mjs";
 import {chatRequestError,isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
-import {renderRpgChatAlert,rpgChatArrival} from "./rpg-chat-alert.mjs?v=chat-overlay-1";
+import {renderRpgChatAlert,rpgChatArrival,rpgChatCornerState} from "./rpg-chat-alert.mjs?v=chat-corner-2";
 const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
 const useDemoChat=isLocalCommunity&&new URLSearchParams(location.search).get("chatDemo")==="1";
 const useLocalChat=useDemoChat||isLocalCommunity&&new URLSearchParams(location.search).get("chatLocal")==="1";
@@ -17,9 +17,9 @@ const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged,watchMembership=null){
  if(document.querySelector(".ptg-global-chat"))return;
- const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-overlay-1":""),import.meta.url);document.head.append(style);
+ const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-corner-2":""),import.meta.url);document.head.append(style);
  const gameScreen=rpgRoom?document.getElementById("game-screen"):null;
- let overlayVisible=false,chatInteractive=false,arrivalFeed=null;
+ let overlayVisible=true,chatInteractive=false,arrivalFeed=null;
  const widget=el("aside");widget.className="ptg-global-chat";if(rpgRoom)widget.classList.add("gc-rpg");widget.setAttribute("aria-label",roomTitle);
  const panel=el(rpgRoom?"dialog":"section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
  const title=el("h2",roomTitle);title.id="ptg-global-chat-name";title.tabIndex=-1;
@@ -163,7 +163,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   badge.textContent=alert.mentions?"@":alert.unread>9?"9+":String(alert.unread);
   const suffix=alert.mentions?" · "+alert.mentions+(alert.mentions===1?" mention":" mentions"):alert.unread?" · "+alert.unread+" unread":"";
   toggle.setAttribute("aria-label",(panel.hidden?"Open ":"Close ")+roomTitle+suffix);
-  if(rpgRoom)renderRpgChatAlert(document,alert,toggle.getAttribute("aria-label"));
+  if(rpgRoom)renderRpgChatAlert(document,alert,(overlayVisible?"Chat on":"Chat off")+suffix,{showHud:overlayVisible});
   const statusText=suffix?roomTitle+suffix:"";
   if(announcement.textContent!==statusText)announcement.textContent=statusText;
  }
@@ -199,12 +199,14 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   draft.setRangeText(insert,start,end,"end");draft.dispatchEvent(new Event("input"));if(view!=="chat")setView("chat",false);draft.focus();
  }
  window.addEventListener("storage",event=>{if(user&&event.key===seenKey())showUnread();});
+ const overlayKey=()=>"ptg-rpg-chat-overlay:"+user?.uid;
  function setRpgMode(interactive){
-  if(interactive&&(!user||!gameScreen||gameScreen.hidden||document.querySelector("dialog[open]:not(#ptg-global-chat-panel)")))return false;
+  const mode=rpgChatCornerState({enabled:overlayVisible,inGame:!!gameScreen&&!gameScreen.hidden,signedIn:!!user,interactive});
+  if(interactive&&(mode!=="chat"||document.querySelector("dialog[open]:not(#ptg-global-chat-panel)")))return false;
   const wasInteractive=chatInteractive;
-  chatInteractive=interactive;
-  panel.dataset.rpgMode=interactive?"chat":"game";
-  panel.hidden=!(interactive||overlayVisible);
+  chatInteractive=mode==="chat";
+  panel.dataset.rpgMode=mode;
+  panel.hidden=mode==="hidden";
   list.inert=!interactive;
   modeButton.textContent=interactive?"Gaming mode":"Chat mode";
   modeButton.title=interactive?"D-pad Right: back to the game":"D-pad Right: type and browse chat";
@@ -242,11 +244,13 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   panel.addEventListener("close",()=>{if(chatInteractive&&!panel.open)setRpgMode(false);});
   panel.addEventListener("ptg-rpg-chat-visibility",e=>{
    if(!user||!gameScreen||gameScreen.hidden)return;
-   overlayVisible=!overlayVisible;setRpgMode(false);e.preventDefault();
+   overlayVisible=!overlayVisible;
+   try{localStorage.setItem(overlayKey(),overlayVisible?"on":"off");}catch{}
+   setRpgMode(false);e.preventDefault();
   });
   panel.addEventListener("ptg-rpg-chat-mode",e=>{if(setRpgMode(!chatInteractive))e.preventDefault();});
   if(gameScreen)new MutationObserver(()=>{
-   if(gameScreen.hidden){overlayVisible=false;setRpgMode(false);}
+   setRpgMode(false);
   }).observe(gameScreen,{attributes:true,attributeFilter:["hidden"]});
   document.addEventListener("fullscreenchange",()=>{
    if(chatInteractive)setRpgMode(false);
@@ -453,10 +457,16 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   clearInterval(timer);timer=null;clearTimeout(pushTimer);stopStream?.();stopStream=null;streamLive=false;
   appearance.setAccount(u?.uid,useDemoChat?u?.tier||"bubbles":u&&membership?.uid===u.uid?membership.tier:"bubbles");
   showUnread();mute=rulesStatus=null;setView("chat",false);updateComposer();
-  widget.hidden=!u&&!isLocalCommunity;signInLink.hidden=!!u;chat.hidden=!u;if(!u&&panel.hidden===false){overlayVisible=false;setOpen(false);}
+  widget.hidden=!u&&!isLocalCommunity;signInLink.hidden=!!u;chat.hidden=!u;
+  if(!u&&!rpgRoom&&!panel.hidden)setOpen(false);
+  if(rpgRoom){
+   overlayVisible=true;
+   try{if(u)overlayVisible=localStorage.getItem(overlayKey())!=="off";}catch{}
+  }
   list.replaceChildren();blockedList.replaceChildren();queue.replaceChildren();identity.textContent="";
   currentStaff=false;closeReport(false);closeDirect(false);form.hidden=blocked.hidden=moderation.hidden=muted.hidden=true;draft.value="";draft.setCustomValidity("");screeningRule.hidden=true;filter.checked=true;filter.disabled=true;filterNote.textContent="";
   state.dataset.kind="loading";state.textContent=u?"Connecting…":"Sign in to use Global Chat.";
+  if(rpgRoom)setRpgMode(false);
   position.resize();refresh();
   if(u)timer=setInterval(()=>{if(!streamLive)refresh();},rpgRoom?4500:9000);
   if(u&&useLocalChat)stopStream=watchChatEvents({
