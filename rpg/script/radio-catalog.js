@@ -1,5 +1,5 @@
 // Furniture receives only the public website's track keys, never member/private music.
-const detailsUrl=new URL("../../audioPlayer/audio/song-details.json",import.meta.url);
+const lineupUrl=new URL("../json/radio-lineup.json",import.meta.url);
 const validPath=p=>typeof p==="string"&&/^audio\/[^/\\\p{Cc}]+\.mp3$/iu.test(p)&&!p.includes("..");
 const clean=v=>typeof v==="string"?v.trim():"";
 const tagged=(r,...keys)=>keys.flatMap(k=>Array.isArray(r[k])?r[k]:[r[k]]).flatMap(v=>clean(v).split(/\s*[,;|]\s*/)).filter(Boolean);
@@ -35,7 +35,7 @@ export function buildRadioStations(paths,details,{today=new Date().toISOString()
   const filename=path.slice(6,-4),s=byPath.get(path)??byTitle.get(filename.toLowerCase());
   if(s&&restricted(s,today))continue;
   const genres=[...new Set(s?tagged(s,"genre","genres","primaryGenre","secondaryGenre","thirdGenre"):[])];
-  tracks.push({path,title:clean(s?.title)||filename,genres});
+  tracks.push({path,title:clean(s?.title)||filename,genres,...(Number.isFinite(s?.durationSeconds)?{durationSeconds:s.durationSeconds}:{})});
  }
  const stations=[{id:"mix",label:"PrincessTG Mix",tracks}];
  const other=new Map();
@@ -51,14 +51,29 @@ export function buildRadioStations(paths,details,{today=new Date().toISOString()
  }
  return tracks.length?[...stations,...[...other.values()].sort((a,b)=>a.label.localeCompare(b.label))]:[];
 }
-let resolveLink,playablePaths;
+export function buildFixedRadioStations(snapshot){
+ if(snapshot?.version!==1||!Array.isArray(snapshot.tracks)||!snapshot.tracks.length)throw Error("Radio lineup unavailable.");
+ const paths=new Set();
+ for(const t of snapshot.tracks){
+  if(!validPath(t?.path)||paths.has(t.path)||!clean(t.title)||!Array.isArray(t.genres)||t.genres.some(g=>!clean(g))||
+     !Number.isFinite(t.durationSeconds)||t.durationSeconds<2||t.durationSeconds>3600)throw Error("Radio lineup unavailable.");
+  paths.add(t.path);
+ }
+ // Only the release-owned manifest controls station membership/order; the live
+ // index merely resolves playable URLs and never affects anyone’s schedule.
+ return buildRadioStations([...paths],snapshot.tracks.map(t=>({...t,file:t.path})),{today:"9999-12-31"});
+}
+let resolveLink,playablePaths,lineupPending;
 export async function loadRadioStations({refresh=false}={}){
- const [{getAudioIndex,audioLink},{loadAllSongs}]=await Promise.all([import("../../script/audio-catalog.js"),import("../../script/song-data.js")]);
- const [paths,details]=await Promise.all([getAudioIndex({refresh}),loadAllSongs(detailsUrl.href,{refresh})]);
- const stations=buildRadioStations(paths,details);
- resolveLink=audioLink;
- playablePaths=new Set(stations[0]?.tracks.map(t=>t.path)??[]);
- return stations;
+ if(!lineupPending){
+  lineupPending=fetch(lineupUrl).then(r=>{if(!r.ok)throw Error("Radio lineup unavailable.");return r.json()}).then(buildFixedRadioStations);
+  lineupPending.catch(()=>{lineupPending=null;});
+ }
+ const links=import("../../script/audio-catalog.js").then(async ({getAudioIndex,audioLink})=>{
+  const publicPaths=await getAudioIndex({refresh});resolveLink=audioLink;playablePaths=new Set(publicPaths);
+ }).catch(()=>{});
+ const [stations]=await Promise.all([lineupPending,links]);
+ return structuredClone(stations);
 }
 export function radioTrackUrl(track){
  return playablePaths?.has(track?.path)?resolveLink(track.path):null;
