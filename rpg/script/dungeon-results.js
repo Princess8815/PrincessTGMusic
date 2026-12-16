@@ -8,10 +8,22 @@ export function recordDungeonReward(game,id,quantity,destination){
  const list=game.dungeonRunRewards??=[];const old=list.find(r=>r.id===id&&r.destination===destination);
  if(old)old.quantity+=quantity;else list.push({id,quantity,destination});
 }
-export function showDungeonResults(game,name,rewards,timing=null){
+
+export async function persistDungeonCheckpoint(game,status,retry){
+ if(retry.disabled)return false;
+ retry.disabled=true;retry.hidden=true;status.textContent="Saving your clear and rewards…";
+ let saved=false;
+ try{saved=await game.saves?.flush()===true;}
+ catch(error){console.error("Dungeon checkpoint save failed",error);}
+ status.textContent=saved?"Dungeon clear and rewards saved.":"Not saved yet. Your rewards are still in this tab. "+(game.saves?.status?.textContent??"Try saving again.");
+ retry.disabled=false;retry.hidden=saved;
+ return saved;
+}
+export function showDungeonResults(game,name,rewards,timing=null,{checkpoint=false}={}){
+
  const hud=game.servicesHUD;
  if(!hud.open({name:"Dungeon Complete",heading:name+" completed",empty:"No loot collected."},"dungeon-results"))return;
- const content=hud.content,desc=document.createElement("p");desc.textContent="Your rewards are secured.";
+ const content=hud.content,desc=document.createElement("p");desc.textContent=checkpoint?"Preparing dungeon save…":"Your rewards are secured.";
  const times=document.createElement("section");times.className="dungeon-result-times";times.setAttribute("aria-label","Dungeon clear times");
  for(const [label,ms] of [["Clear time",timing?.elapsed],["Personal best",timing?.best]]){
   const block=document.createElement("div"),title=document.createElement("small"),value=document.createElement("strong");
@@ -29,5 +41,8 @@ export function showDungeonResults(game,name,rewards,timing=null){
  }
  if(!rewards.length){const empty=document.createElement("p");empty.textContent="No loot collected this run.";list.append(empty);}
  const close=document.createElement("button");close.type="button";close.className="inventory-close";close.textContent="Continue";close.onclick=()=>hud.close();
- content.replaceChildren(desc,times,list,close);close.focus();
+ const retry=document.createElement("button");retry.type="button";retry.className="inventory-close";retry.textContent="Retry save";retry.hidden=true;
+ retry.onclick=()=>void persistDungeonCheckpoint(game,desc,retry);
+ content.replaceChildren(desc,times,list,...(checkpoint?[retry]:[]),close);close.focus();
+ if(checkpoint)void persistDungeonCheckpoint(game,desc,retry);
 }

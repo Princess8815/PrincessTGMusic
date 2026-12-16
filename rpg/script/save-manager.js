@@ -37,7 +37,7 @@ export function cappedLoss(balance,penalty){return Number.isSafeInteger(balance)
 export class SaveManager{
   constructor(game){
     this.game=game;this.timer=null;this.pending=null;this.deathPending=null;this.resetting=false;this.blocked=false;this.revision=null;this.last=null;
-    this.status=document.getElementById("rpg-save-status");this.optionsStatus=document.getElementById("rpg-options-save-status");
+    this.status=document.getElementById("rpg-save-status");this.optionsStatus=document.getElementById("rpg-options-save-status");this.diagnosticButton=document.getElementById("rpg-save-diagnostic");if(this.diagnosticButton){this.diagnosticButton.hidden=true;this.diagnosticButton.onclick=()=>this.downloadSaveReport();}
   }
   message(text){const label=(this.testMode?"TEST · ":"")+text;this.status.textContent=label;this.optionsStatus.textContent=label;}
   async load(choice=this.game.characterSelection){
@@ -283,6 +283,11 @@ export class SaveManager{
     this.revision=revision;return loss;
   }
   hasUnsavedProgress(){return Boolean(this.game.world&&this.game.player&&(this.deathPending||JSON.stringify(captureSave(this.game))!==this.last));}
+  downloadSaveReport(){
+    if(!isLocalPreview()||!this.failedSaveReport)return;
+    const blob=new Blob([JSON.stringify(this.failedSaveReport,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="rpg-save-error.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   async flush(){
     // An earlier in-flight autosave may contain an older snapshot. Capture again after it finishes.
     if(this.pending)await this.pending;
@@ -297,8 +302,13 @@ export class SaveManager{
     this.message("Saving…");
     this.pending=this.write(state,death).then(loss=>{
       if(death&&this.deathPending===death){this.deathPending=null;this.game.notify(loss?"Lost "+loss+" Star Coin"+(loss===1?"":"s")+" after defeat.":"No Star Coins lost; wallet is empty or does not exist.");}
+      if(this.diagnosticButton)this.diagnosticButton.hidden=true;this.failedSaveReport=null;
       archiveFarmSnapshot(this.backupKey,state,this.revision);this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
     }).catch(e=>{
+      if(isLocalPreview()){
+        this.failedSaveReport={code:e?.code??null,name:e?.name??null,message:String(e?.message??e).slice(0,1000),checks:this.lastValidation??[],questStage:state.fisherQuest?.stage,dungeonClear:state.fisherQuest?.highestClear};
+        if(this.diagnosticButton)this.diagnosticButton.hidden=false;
+      }
       if(String(e.message).includes("FARM_DATA_LOSS")){this.blocked=true;this.stop();this.message("Save blocked: farm data would be lost. Keep your backups and reload.");this.game.notify("Save protection stopped an unsafe farm update. Do not reset your character.");console.error(e);}
       else if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();this.message("Save conflict. Reload before continuing.");this.game.notify("Progress changed in another tab. Reload to resume saving.");}
       else{const detail=saveErrorMessage(e,this.emulator);this.message(death?"Defeat recovery: "+detail:String(e.code??"").replace(/^firestore\//,"")==="permission-denied"&&this.lastValidation?.length?"Save rejected by Firestore. Check: "+this.lastValidation.join(", ")+".":detail);if(death)this.game.notify("Defeat recovery is paused until the save succeeds.");console.error("RPG save failed", {code:e?.code??null,name:e?.name??null,message:e?.message??String(e),validation:this.lastValidation??[],diagnostic:isLocalPreview()?"Run downloadRpgSaveDiagnostic() in console to export a local reproduction fixture.":undefined,project:this.db?.app?.options?.projectId??null,emulator:this.emulator===true});}

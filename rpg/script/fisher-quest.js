@@ -4,7 +4,7 @@ import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
 import {createEnemies} from "./combat.js";
 import {slamHits,IMPACT_MS} from "./boss-slam.js";
 import {isQuestItem} from "./item-stacking.js";
-import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js";
+import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js?v=dungeon-checkpoint-1";
 import {moveThroughPortal} from "./house.js";
 import {cancelDungeonRun,finishDungeonRun} from "./dungeon-timing.js";
 import {showQuestCelebration} from "./quest-celebration.js";
@@ -74,6 +74,7 @@ export function collectDungeonLoot(g,id,quantity){
 export function dungeonCapacity(g,id,quantity){return Object.hasOwn(g.world.items,id)&&Number.isSafeInteger(quantity)&&quantity>0?quantity:0;}
 export function clearDungeon(g){
  if(g.dungeonCleared)return;
+ const sceneWasSlime=g.scene.id===DUNGEON_ID;
  g.dungeonCleared=true;dungeonShards(g);if(g.scene.id===DUNGEON_ID){const mode=g.slimeRun?.mode??"easy";g.fisherQuest.highestClear=Math.max(g.fisherQuest.highestClear??0,SLIME_MODES.indexOf(mode)+1);}
  const finalScene=g.scene.devRoom?roomDungeonRoot(g.world,g.scene):g.scene,name=finalScene.name,timing=finishDungeonRun(g,finalScene.id,g.dungeonVictoryAt??performance.now());
  // Record rewards actually delivered, including overflow and quest items, before clearing the run.
@@ -83,7 +84,7 @@ export function clearDungeon(g){
  const destination=moveThroughPortal(g.world,g.player,devRoomExit(g.scene,g.world)??{target:g.scene.id==="rat-cellar"?"townhall":g.scene.id==="mining-dungeon"?"ore-mine-willowfin-mines-1":"outside",...(g.scene.id==="mining-dungeon"?{arrival:{x:11,y:3}}:{})});
  g.player.attackAnim=null;g.location.textContent=destination.name;
  g.notify("LEVEL CLEAR! "+name+" completed.");g.audio.playEffect("play");
- showDungeonResults(g,name,results,timing);
+ showDungeonResults(g,name,results,timing,{checkpoint:sceneWasSlime});
  
 }
 export function exitDungeon(g){

@@ -316,9 +316,10 @@ service cloud.firestore {
         let next = after.get('characterMode',null);
         return before.get('hardcoreDeath',null) == null
           && after.get('characterNameKey',null) == before.get('characterNameKey',null)
-          && (prior == null
+          && (prior != null && next == prior && after.get('hardcoreDeath',null) == null && named(old)
+            || (prior == null
             ? (next == null ? after.get('hardcoreDeath',null) == null : (saveId == 'character' && rpgModePilot() && modeValid(next) && after.get('hardcoreDeath',null) == null && (!named(s) || named(old))))
-            : (s is map && next == prior && (!named(s) || named(old)) && retirementValid(after.get('hardcoreDeath',null),s)));
+            : (s is map && next == prior && (!named(s) || named(old)) && retirementValid(after.get('hardcoreDeath',null),s))));
       }
       function validCharacter(c) {
         return c is map
@@ -335,15 +336,6 @@ service cloud.firestore {
           && c.head in ['None','Bow','Flower','Beanie','Crown']
           && c.face in ['None','Round glasses','Square glasses']
           && c.neck in ['None','Scarf','Necklace','Bow tie'] && c.blush is bool;
-      }
-      function characterAuthorized() {
-        let s = request.resource.data.state;
-        let old = resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['character']) ? resource.data.state.character : null;
-        // validSaveCharacter already validates any new or changed character.
-        // Only enforce the existing character's name and customization location here.
-        return s == null || old == null || old.get('name','') == ''
-          || (s.keys().hasAny(['character']) && s.character.name == old.name
-             && (s.character == old || s.position.mapId == 'house'));
       }
       function validSaveEnvelope(d) {
         return d.keys().hasOnly(['version','revision','state','updatedAt'])
@@ -431,73 +423,39 @@ service cloud.firestore {
           && c.get('buildings',[]).size() >= old.get('buildings',[]).size()
           && c.get('xp',0) >= old.get('xp',0);
       }
-      function validPositionUpdate(p, old) {
-        let changed = p.diff(old).affectedKeys();
-        return (!changed.hasAny(['staminaShards']) || validStaminaShards(p.get('staminaShards',{'upgrades':0,'progress':0})))
-          && (!changed.hasAny(['abyssalHighestClear']) || p.get('abyssalHighestClear',0) in [0,1,2,3])
-          && (!changed.hasAny(['mineResources']) || boundedMap(p.get('mineResources',{}),200))
-          && (!changed.hasAny(['dungeonRewards']) || boundedMap(p.get('dungeonRewards',{}),1000))
-          && (!changed.hasAny(['farmPlots']) || boundedMap(p.get('farmPlots',{}),1000))
-          && (!changed.hasAny(['farmTiles']) || boundedList(p.get('farmTiles',[]),5000))
-          && (!changed.hasAny(['farmLand']) || boundedList(p.get('farmLand',[]),39))
-          && (!changed.hasAny(['waterSupply']) || boundedMap(p.get('waterSupply',{}),100))
-          && (!changed.hasAny(['lodestones']) || (boundedList(p.get('lodestones',[]),20)
-            && p.get('lodestones',[]).hasOnly(['willowfin','northwind','fernreach','westmarch','frostway','southwatch','northstar','ivory-crown','emerald-haven','sunshore','southern-woods','western-cape','pinecrest','amber-coast','silverfin','gilded-grove','westbridge','northcross','southcross','greenreach'])))
-          && (!changed.hasAny(['farmEstateVersion','farmLand','farmTiles']) || preservesFarmPosition(p,old));
-      }
+      // Validate the complete normalized snapshot once. Repeating diff guards
+      // for every field can exhaust the evaluation budget after a dungeon.
       function validGameplayUpdate(s, old) {
-        let changed = s.diff(old).affectedKeys();
-        return s.keys().hasAll(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected'])
-          && s.keys().hasOnly(['position','stats','skills','inventory','equipment','activeTool','trees','felled','collected','messages','rocks','mined','shopPurchases','bank','fisherQuest','pickupRemaining','character','features'])
-          && (!changed.hasAny(['position']) || validPositionUpdate(s.position,old.position))
-          && (!changed.hasAny(['features']) || (boundedMap(s.get('features',{}),128) && preservesFeatures(s.get('features',{}),old.get('features',{}))))
-          && (!changed.hasAny(['stats']) || s.stats is map)
-          && (!changed.hasAny(['skills']) || (s.skills is map && s.skills.keys().hasOnly(['attack','strength','defense','ranged','health','woodcutting','mining','smithing','crafting','fletching','fishing','cooking','firemaking','farming'])))
-          && (!changed.hasAny(['inventory']) || validPrivateInventory(s.inventory))
-          && (!changed.hasAny(['equipment']) || boundedMap(s.equipment,16))
-          && (!changed.hasAny(['activeTool']) || s.activeTool in ['sword','hatchet','pickaxe','hoe','watering_can','fishing_rod'])
-          && (!changed.hasAny(['bank']) || validPrivateBank(s.get('bank',{'capacity':100,'stacks':{}})))
-          && (!changed.hasAny(['fisherQuest']) || validPrivateQuest(s.get('fisherQuest',{'stage':0,'kills':0})))
-          && (!changed.hasAny(['pickupRemaining']) || boundedMap(s.get('pickupRemaining',{}),2000))
-          && (!changed.hasAny(['shopPurchases']) || boundedMap(s.get('shopPurchases',{}),32))
-          && (!changed.hasAny(['messages']) || boundedList(s.get('messages',[]),100))
-          && (!changed.hasAny(['rocks']) || boundedList(s.get('rocks',[]),2000))
-          && (!changed.hasAny(['mined']) || boundedList(s.get('mined',[]),2000))
-          && (!changed.hasAny(['trees']) || boundedList(s.trees,2000))
-          && (!changed.hasAny(['felled']) || boundedList(s.felled,2000))
-          && (!changed.hasAny(['collected']) || boundedList(s.collected,2000));
+        return validGameplayState(s)
+          && preservesFarmPosition(s.position,old.position)
+          && preservesFeatures(s.get('features',{}),old.get('features',{}));
       }
-      // Existing, unchanged cosmetics have already passed character validation.
-      // Validate new or modified cosmetics separately, not on every farming autosave.
-      function validSaveCharacter(s) {
-        let prior = resource != null && resource.data.state is map
-          ? resource.data.state.get('character',null) : null;
-        let next = s.get('character',null);
-        return next == null || next == prior || validCharacter(next);
-      }
-      function validRpgSave() {
-        let d = request.resource.data;
-        return validSaveEnvelope(d) && (d.state == null
-          || ((resource != null && resource.data.state is map ? validGameplayUpdate(d.state, resource.data.state) : validGameplayState(d.state)) && validSaveCharacter(d.state)));
+      function validSaveCharacter(s,old) {
+        let prior=old.get('character',null);
+        let next=s.get('character',null);
+        return next == prior
+          || ((prior == null || prior.get('name','') == '')
+              ? (next == null || validCharacter(next))
+              : (s.position.mapId == 'house' && next != null && next.name == prior.name && validCharacter(next)));
       }
       allow get: if isOwner(uid) && rpgSlot(saveId) && (saveId == 'character' || rpgModePilot());
-      function oldBankCapacity() {
-        return resource != null && resource.data.state is map && resource.data.state.keys().hasAny(['bank']) ? resource.data.state.bank.capacity : 100;
+      function capacitiesAuthorized(s,old) {
+        let bag=old.inventory.unlockedSlots;
+        let nextBag=s.inventory.unlockedSlots;
+        let bank=old.get('bank',{'capacity':100}).capacity;
+        let nextBank=s.get('bank',{'capacity':100}).capacity;
+        let wallet=/databases/$(database)/documents/users/$(uid)/wallets/starCoins;
+        return (bag == nextBag && bank == nextBank)
+          || (!rpgIron(s) && exists(wallet) && rpgDebitSlot(getAfter(wallet).data) == saveId
+            && ((nextBag == bag && nextBank == bank + 25 && s.position.mapId == 'bank'
+                && get(wallet).data.balance - getAfter(wallet).data.balance == 1000 * (1 + (bank - 100) / 25))
+              || (nextBank == bank && nextBag == bag + 10 && inventoryUpgradePrice(bag) > 0
+                && get(wallet).data.balance - getAfter(wallet).data.balance == inventoryUpgradePrice(bag))));
       }
-      function bankCapacityAuthorized() {
-        let s = request.resource.data.state;
-        let old = oldBankCapacity();
-        let next = s is map && s.keys().hasAny(['bank']) ? s.bank.capacity : 100;
-        let wallet = /databases/$(database)/documents/users/$(uid)/wallets/starCoins;
-        return s == null || next == old || (next == old + 25
-          && s.position.mapId == 'bank' && !rpgIron(s) && exists(wallet)
-          && rpgDebitSlot(getAfter(wallet).data) == saveId && get(wallet).data.balance - getAfter(wallet).data.balance == 1000 * (1 + (old - 100) / 25));
-      }
-      function inventoryCapacityAuthorized() {
-        let s = request.resource.data.state;
-        let old = resource != null && resource.data.state is map && resource.data.state.inventory is map && resource.data.state.inventory.keys().hasAny(['unlockedSlots']) ? resource.data.state.inventory.unlockedSlots : 10;
-        let wallet = /databases/$(database)/documents/users/$(uid)/wallets/starCoins;
-        return s == null || s.inventory.unlockedSlots == old || (s.inventory.unlockedSlots == old + 10 && inventoryUpgradePrice(old) > 0 && !rpgIron(s) && exists(wallet) && rpgDebitSlot(getAfter(wallet).data) == saveId && get(wallet).data.balance - getAfter(wallet).data.balance == inventoryUpgradePrice(old));
+      function allowedRpgUpdate(d,old) {
+        let s=d.state;
+        return modeTransition(s,old) && validSaveEnvelope(d)
+          && (s == null || (validSaveCharacter(s,old) && capacitiesAuthorized(s,old) && validGameplayUpdate(s,old)));
       }
       function validInitialSave(d) {
         let s = d.state;
@@ -511,8 +469,7 @@ service cloud.firestore {
       allow update: if isOwner(uid) && rpgSlot(saveId)
         && (resource.data.state == null
           ? (newSlotAuthorized(request.resource.data.state) && validInitialSave(request.resource.data))
-          : (modeTransition(request.resource.data.state,resource.data.state) && validRpgSave()
-             && bankCapacityAuthorized() && characterAuthorized() && inventoryCapacityAuthorized()));
+          : allowedRpgUpdate(request.resource.data,resource.data.state));
       allow list, delete: if false;
     }
 
