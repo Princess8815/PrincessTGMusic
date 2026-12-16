@@ -42,13 +42,13 @@ import {isMineRail,isMineProp,drawMineRail,drawMineProp} from "./mine-props.js";
 import {rockGeometries,drawNaturalRock} from "./rock-model-3d.js";
 import {pathAt,resourceRotation,PATH_PRESETS} from "./world-assets.js";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from "./building-access-3d.js";
-import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js";
+import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js?v=perf-212-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
 import {leftHandModel,syncLeftHand} from "./first-person-hands-3d.js";
 import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
-import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js";
+import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js?v=perf-212-1";
 import {furnitureModel} from "./furniture-3d.js";
 import {ARCADE_FACADE,buildingStyle,architectureDetails,interiorStyle,roomTile,roomDetails} from "./building-style-3d.js";
 import {interiorShell,interiorWall,enclosedBuilding,interiorBase,CEILING_HEIGHT,boundaryDoor,linkedRoomTransform,safeCameraPosition,viewClearFraction} from "./interior-shell-3d.js";
@@ -127,7 +127,7 @@ export class WorldView extends WorldRenderer{
 }
 export class ThreeWorld{
  constructor(T,canvas,onLost,mobile=false){
-  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","arcadeGlassDoors","moonlightCabinets","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainPending","horizonGroup","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","sceneryStamp","cachedTerrainStamp"];
+  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","arcadeGlassDoors","moonlightCabinets","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainWindow","terrainBrushRevision","terrainBrushMap","terrainPending","horizonGroup","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","sceneryStamp","cachedTerrainStamp"];
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
@@ -149,7 +149,7 @@ export class ThreeWorld{
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
  clearStatic(){for(const m of [...this.staticRoot.children]){this.staticRoot.remove(m);if(m.userData.plantGeometry)m.geometry.dispose();m.dispose?.();}}
  disposeTerrainGroup(group){group.traverse(m=>{if(m.userData.ownedGeometry)m.geometry.dispose();});group.removeFromParent();}
- clearTerrain(){for(const group of [...this.terrainRoot.children])this.disposeTerrainGroup(group);this.terrainChunks.clear();this.terrainWindowKey=null;this.terrainPending=[];this.horizonGroup=null;}
+ clearTerrain(){for(const group of [...this.terrainRoot.children])this.disposeTerrainGroup(group);this.terrainChunks.clear();this.terrainWindowKey=null;this.terrainWindow=null;this.terrainPending=[];this.horizonGroup=null;}
  clearFarmMarkers(){for(const mesh of [...this.farmMarkerRoot.children]){mesh.removeFromParent();mesh.dispose?.();}this.farmMarkerKey=null;}
  updateFarmMarkers(w,p){const targets=farmTargets(w,p),key=targets.map(f=>f.x+","+f.y).join(";");if(this.markerWorld===w&&this.farmMarkerKey===key)return;this.clearFarmMarkers();this.markerWorld=w;this.farmMarkerKey=key;if(!targets.length)return;const mesh=new this.T.InstancedMesh(this.geo.ring,this.floorMarkMaterial,targets.length);for(let i=0;i<targets.length;i++){const f=targets[i],x=f.x+.5,z=f.y+.5;this.tmp.position.set(x,this.height(w,x,z)+.075,z);this.tmp.scale.set(.9,.9,1);this.tmp.rotation.set(-Math.PI/2,0,0);this.tmp.updateMatrix();mesh.setMatrixAt(i,this.tmp.matrix);mesh.setColorAt(i,this.tint.set(0x9bff9e));}mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();this.farmMarkerRoot.add(mesh);}
  flush(){
@@ -168,19 +168,23 @@ export class ThreeWorld{
  rawHeight(w,x,z){return visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside");}
  height(w,x,z){return groundHeight(w,x,z);}
  terrain(w,px,pz,r,stamp,flying=false){
- const win=terrainWindow(px,pz,r);
  const visualTiles=renderTiles(w);if(this.terrainWorld!==w||this.terrainStamp!==stamp||this.terrainTiles!==visualTiles){this.clearTerrain();this.terrainWorld=w;this.terrainStamp=stamp;this.terrainTiles=visualTiles;}
- const windowKey=win.key+":"+flying,changed=this.terrainWindowKey!==windowKey;
- if(changed){this.terrainWindowKey=windowKey;this.terrainPending=win.chunks.filter(c=>!this.terrainChunks.has(c.key)).sort((a,b)=>Math.hypot(a.x+4-px,a.z+4-pz)-Math.hypot(b.x+4-px,b.z+4-pz));}
- const wanted=new Set(win.chunks.map(c=>c.key)),pending=this.terrainPending??[];
- for(const c of win.chunks){const group=this.terrainChunks.get(c.key),rev=w.terrainDirtyChunks?.get(c.key)??0;if(group&&(group.userData.brushRevision??0)!==rev&&!pending.some(p=>p.key===c.key))pending.push(c);}
- pending.sort((a,b)=>Math.hypot(a.x+4-px,a.z+4-pz)-Math.hypot(b.x+4-px,b.z+4-pz));
+ const previous=this.terrainWindow,win=terrainWindow(px,pz,r,previous);
+ const changed=previous!==win||this.terrainWindowKey!==flying;
+ const dirty=w.terrainDirtyChunks,revision=w.terrainRevision??0,pathRevision=w.pathRevision??0;
+ const brushChanged=dirty!==this.terrainBrushMap||revision!==this.terrainBrushRevision;
+ if(!changed&&!brushChanged&&!this.terrainPending?.length&&this.lastPathRevision===pathRevision)return;
+ this.terrainWindow=win;this.terrainBrushMap=dirty;this.terrainBrushRevision=revision;
+ if(changed){this.terrainWindowKey=flying;this.terrainPending=win.chunks.filter(c=>!this.terrainChunks.has(c.key));}
+ const {wanted}=win,pending=this.terrainPending??[];
+ if(dirty?.size&&(changed||brushChanged))for(const c of win.chunks){const group=this.terrainChunks.get(c.key),rev=w.terrainDirtyChunks?.get(c.key)??0;if(group&&(group.userData.brushRevision??0)!==rev&&!pending.some(p=>p.key===c.key))pending.push(c);}
+ if(pending.length>1)pending.sort((a,b)=>(a.x+4-px)**2+(a.z+4-pz)**2-((b.x+4-px)**2+(b.z+4-pz)**2));
  // Keep the previous terrain visible while streaming new edge chunks.
  // Build no more than one expensive chunk per flying frame after initial load.
  const count=this.prewarming?Math.min(3,pending.length):this.mobile&&!flying?Math.min(this.terrainChunks.size?2:4,pending.length):this.terrainChunks.size&&(flying||w.terrainRevision)?Math.min(flying?2:3,pending.length):pending.length;
  for(let i=0;i<count&&pending.length;i++){const c=pending.shift();const previous=this.terrainChunks.get(c.key),rev=w.terrainDirtyChunks?.get(c.key)??0;if(previous&&(previous.userData.brushRevision??0)===rev)continue;const root=new this.T.Group();root.userData.brushRevision=rev;this.buildTerrainChunk(w,c.x,c.z,c.x+CHUNK_SIZE-1,c.z+CHUNK_SIZE-1,root);this.terrainRoot.add(root);if(previous)this.disposeTerrainGroup(previous);this.terrainChunks.set(c.key,root);this.updatePathChunk(w,c.x,c.z,root);}
  if(changed||count&& !pending.length){for(const [key,group] of this.terrainChunks){if(wanted.has(key))continue;const [a,b]=key.split(",").map(Number);if(!pending.length||Math.abs(a*CHUNK_SIZE+4-px)>r+16||Math.abs(b*CHUNK_SIZE+4-pz)>r+16){this.disposeTerrainGroup(group);this.terrainChunks.delete(key);}}}
- if(this.lastPathRevision!==(w.pathRevision??0)){for(const c of win.chunks)this.updatePathChunk(w,c.x,c.z,this.terrainChunks.get(c.key));this.lastPathRevision=w.pathRevision??0;}
+ if(this.lastPathRevision!==pathRevision){for(const c of win.chunks)this.updatePathChunk(w,c.x,c.z,this.terrainChunks.get(c.key));this.lastPathRevision=pathRevision;}
  if(changed){
   if(this.horizonGroup)this.disposeTerrainGroup(this.horizonGroup);this.horizonGroup=null;
   // Distant water is obscured by the flight view; avoid rebuilding its large

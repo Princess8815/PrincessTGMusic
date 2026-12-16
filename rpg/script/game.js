@@ -55,7 +55,7 @@ import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=live-head-1";
-import {MapHUD} from "./maps.js?v=world-map-room-1";
+import {MapHUD} from "./maps.js?v=perf-212-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
@@ -65,7 +65,7 @@ import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalAr
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=perf-212-1";
 import {GamepadControls} from "./gamepad-controls.js?v=chat-keyboard-4";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";

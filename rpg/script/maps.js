@@ -15,6 +15,26 @@ import {regionInfo,areaInfo,areaCoordinateLabel,areaColors,legacyArea,access,CHU
 import {regionAtTile} from "./geography.js";
 import {questMarkers,minimapQuestMarkers,drawQuestIcon} from './quest-log.js';
 export function drawMoleMarker(ctx,x,y,r=6){ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.fillStyle="#ca91f7";ctx.strokeStyle="#352447";ctx.lineWidth=1.5;ctx.fill();ctx.stroke();ctx.restore();}
+export class MinimapTerrain {
+ constructor(canvas){this.canvas=canvas;}
+ draw(w,ix,iy,now,radius,size){
+  const {canvas}=this,tiles=w.tiles,rev=w.terrainRevision,asset=w.assetRevision,path=w.pathRevision;
+  const side=(radius*2+1)*size;
+  // Refresh unversioned changes (e.g. chopped trees) on the old idle cadence.
+  if(this.world!==w||this.tiles!==tiles||this.rev!==rev||this.asset!==asset||this.path!==path||this.ix!==ix||this.iy!==iy||this.radius!==radius||this.size!==size||now-this.at>=200){
+   Object.assign(this,{world:w,tiles,rev,asset,path,ix,iy,radius,size,at:now});
+   if(canvas.width!==side)canvas.width=side;
+   if(canvas.height!==side)canvas.height=side;
+   const c=canvas.getContext("2d");
+   for(let j=0;j<=radius*2;j++)for(let i=0;i<=radius*2;i++){
+    const x=ix-radius+i,y=iy-radius+j,tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??tiles?.[y]?.[x];
+    c.fillStyle=sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));
+    c.fillRect(i*size,j*size,size,size);
+   }
+  }
+  return canvas;
+ }
+}
 function sharedMapColor(w,x,y){const d=w.sharedLandscape?.get(x+","+y);if(d)return family(d.id)?opening(d.id)&&d.memberOnly?"#dbb54d":family(d.id)==="wall"?"#7d8180":"#866447":"#7b9b50";const path=w.assetPaths?.get(x+","+y),preset=path&&PATH_PRESETS.find(p=>p.id===path.id);return preset?"#"+preset.color.toString(16).padStart(6,"0"):null;}
 const COLORS={"♠":"#c2b08a","♣":"#d68a48","♥":"#c55d49","♦":"#d9a041","?":"#d6a644","^":"#777f87","|":"#987f6b","!":"#d6a644","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#536e3d",H:"#ad7977",R:"#89958d",F:"#c68f83",L:"#68985c",S:"#9a805b","#":"#785c4b",".":"#d6b68d",b:"#d483a2",J:"#777f87",D:"#e8d6a0"};
 export function mapBounds(world,scene,player,mode){
@@ -94,9 +114,8 @@ export class MapHUD{
   this.lastMini=now;this.miniX=px;this.miniY=py;this.miniYaw=yaw;this.miniScene=w;
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
-  for(let y=iy-radius;y<=iy+radius;y++)for(let x=ix-radius;x<=ix+radius;x++){
-   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
-  }
+  const raster=this.miniTerrain??=new MinimapTerrain(document.createElement("canvas"));
+  c.drawImage(raster.draw(w,ix,iy,now,radius,size),(ix-radius)*size,(iy-radius)*size);
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}
   for(const portal of w.portals??[]){if(portal.target==="slime-dungeon"&&!p.slimeBurrowDiscovered&&!p.devEditing)continue;const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=entranceKind(portal)?"#e3aa68":/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
   for(const a of w.railway?.values()??[]){if(Math.abs(a.x-px)>radius||Math.abs(a.y-py)>radius)continue;c.strokeStyle="#455363";c.lineWidth=2;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];c.beginPath();c.moveTo((a.x+.5)*size,(a.y+.5)*size);c.lineTo((a.x+.5+dx*.5)*size,(a.y+.5+dy*.5)*size);c.stroke();}if(a.id==="rail-station"){c.fillStyle="#ffd36b";c.fillRect(a.x*size,a.y*size,size,size);}}
