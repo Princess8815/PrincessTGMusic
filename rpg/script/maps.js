@@ -7,31 +7,50 @@ import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-ar
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
-import {DetailedWorldMap} from "./detailed-world-map.js?v=remove-area-signposts";
+import {DetailedWorldMap} from "./detailed-world-map.js?v=red-map-waypoints";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
-import {areaAtGlobal,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
+import {areaAtGlobal,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {regionInfo,areaInfo,areaCoordinateLabel,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
 import {regionAtTile} from "./geography.js";
 import {questMarkers,minimapQuestMarkers,drawQuestIcon} from './quest-log.js?v=quest-tracking-1';
-import {trackedQuestTarget,drawQuestArrow} from './quest-tracking.js';
+import {trackedQuestTarget,drawQuestArrow,aimMapDestination} from './quest-tracking.js?v=red-map-waypoints';
 export function drawMoleMarker(ctx,x,y,r=6){ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.fillStyle="#ca91f7";ctx.strokeStyle="#352447";ctx.lineWidth=1.5;ctx.fill();ctx.stroke();ctx.restore();}
 // Draw visible destinations at their projected coordinates, not at a fixed bearing.
 export function drawMinimapDestination(c,v,center,scale,kind){
  if(!v)return;
- const x=center+v.dx*scale,y=center+v.dy*scale,side=center*2,home=kind==="home";
+ const x=center+v.dx*scale,y=center+v.dy*scale,side=center*2,home=kind==="home",waypoint=kind==="waypoint";
  if(!Number.isFinite(x)||!Number.isFinite(y))return;
  if(x<0||x>=side||y<0||y>=side){
-  if(home)drawHomeArrow(c,v,center,center,53);
+  if(waypoint)drawMapPointer(c,{x,y},side,side,"#ff626b");
+  else if(home)drawHomeArrow(c,v,center,center,53);
   else drawQuestArrow(c,v,center,center);
   return;
  }
  // Distinct ring sizes keep both colours visible if the objective is at home.
  // Keep the full ring inside the minimap even when its tile is just entering view.
- const r=home?9:6,pad=r+2,clamp=n=>Math.max(pad,Math.min(side-pad,n));
+ const r=waypoint?12:home?9:6,pad=r+2,clamp=n=>Math.max(pad,Math.min(side-pad,n));
  c.save();c.beginPath();c.arc(clamp(x),clamp(y),r,0,Math.PI*2);
  c.strokeStyle=home?"#26362a":"#092940";c.lineWidth=4;c.stroke();
- c.strokeStyle=home?"#ffdf72":"#55baff";c.lineWidth=2;c.stroke();c.restore();
+ c.strokeStyle=waypoint?"#ff626b":home?"#ffdf72":"#55baff";c.lineWidth=2;c.stroke();c.restore();
+}
+export function atlasWaypoint(x,y){
+ return {x:Math.floor(fromAtlasAxis(x*CHUNK,HOME_X))+.5,y:Math.floor(fromAtlasAxis(y*CHUNK,HOME_Y))+.5};
+}
+// Large maps use a downward pin on a visible destination, or a bearing at the edge.
+export function drawMapPointer(c,at,width,height,color){
+ if(!at||!Number.isFinite(at.x)||!Number.isFinite(at.y)||width<24||height<24)return;
+ const cx=width/2,cy=height/2,pad=12;
+ const visible=at.x>=0&&at.x<width&&at.y>=0&&at.y<height;
+ let x,y,angle;
+ if(visible){x=Math.max(6,Math.min(width-6,at.x));y=Math.max(13,Math.min(height-4,at.y));angle=Math.PI/2;}
+ else{
+  const dx=at.x-cx,dy=at.y-cy,m=Math.min((cx-pad)/Math.abs(dx),(cy-pad)/Math.abs(dy));
+  x=cx+dx*m;y=cy+dy*m;angle=Math.atan2(dy,dx);
+ }
+ c.save();c.translate(x,y);c.rotate(angle);c.beginPath();
+ c.moveTo(visible?2:8,0);c.lineTo(visible?-9:-5,-6);c.lineTo(visible?-6:-2,0);c.lineTo(visible?-9:-5,6);
+ c.closePath();c.fillStyle=color;c.strokeStyle="#102632";c.lineWidth=2;c.fill();c.stroke();c.restore();
 }
 export class MinimapTerrain {
  constructor(canvas){this.canvas=canvas;}
@@ -69,10 +88,14 @@ export class MapHUD{
   this.game=game;this.mode="area";this.dialog=document.getElementById("map-dialog");
   this.canvas=document.getElementById("rpg-map-canvas");this.title=document.getElementById("rpg-map-title");this.legend=document.getElementById("rpg-map-caption");
   this.area=document.getElementById("rpg-area-map");this.world=document.getElementById("rpg-world-map");
-  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.selectAtlas(e);};this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
+  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world"){if(this.placingWaypoint)this.placeOnMap(this.detail.point(e));else this.selectAtlas(e);}};this.canvas.addEventListener("contextmenu",e=>{e.preventDefault();this.placeOnMap(this.detail.point(e));});this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
+  this.placeButton=document.getElementById("rpg-waypoint-place");this.clearWaypointButton=document.getElementById("rpg-waypoint-clear");this.waypointStatus=document.getElementById("rpg-waypoint-status");
+  this.placeButton.onclick=()=>{this.placingWaypoint=!this.placingWaypoint;this.syncWaypointTools();};
+  this.clearWaypointButton.onclick=()=>this.commitWaypoint(null);
+  this.canvas.addEventListener("keydown",e=>{if(e.key==="Enter"&&this.placingWaypoint){e.preventDefault();this.placeOnMap({x:this.canvas.width/2,y:this.canvas.height/2});}});
   this.area.addEventListener("click",()=>this.setMode("area"));this.world.addEventListener("click",()=>this.setMode("world"));
   document.getElementById("close-map").addEventListener("click",()=>this.dialog.close());
-  this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});
+  this.dialog.addEventListener("close",()=>{this.placingWaypoint=false;game.clearKeys();if(game.active)game.canvas.focus();});
   window.addEventListener("resize",()=>{if(this.dialog.open)this.draw();});
  }
  toggle(){
@@ -81,6 +104,54 @@ export class MapHUD{
  }
  close(){if(this.dialog.open)this.dialog.close();}
  setMode(mode){this.mode=mode;this.selected=null;this.draw();}
+ get waypoint(){
+  const wp=this.game.featureState?.mapWaypoint;
+  return wp&&typeof wp.scene==="string"&&Number.isFinite(wp.x)&&Number.isFinite(wp.y)?wp:null;
+ }
+ syncWaypointTools(){
+  this.placeButton.setAttribute("aria-pressed",String(Boolean(this.placingWaypoint)));
+  this.placeButton.textContent=this.placingWaypoint?"Cancel placement":this.waypoint?"Move waypoint":"Set waypoint";
+  this.clearWaypointButton.hidden=!this.waypoint;
+  this.canvas.classList.toggle("placing-waypoint",Boolean(this.placingWaypoint));
+  this.waypointStatus.textContent=this.placingWaypoint?"Choose a spot on the map.":this.waypoint?"Red waypoint active.":"";
+ }
+ commitWaypoint(wp){
+  const features=this.game.featureState??={};
+  if(wp)features.mapWaypoint=wp;else delete features.mapWaypoint;
+  this.placingWaypoint=false;this.draw();void this.game.saves?.save?.();
+ }
+ placeOnMap(point){
+  let x,y,scene="outside";
+  if(this.mode==="world"){
+   const atlas=this.detail.atlasPoint(point);
+   if(!atlas||atlas.x<0||atlas.x>=96||atlas.y<0||atlas.y>=96)return false;
+   ({x,y}=atlasWaypoint(atlas.x,atlas.y));
+  }else if(this.mode==="nearby"){
+   if(point.x<0||point.x>=this.canvas.width||point.y<0||point.y>=this.canvas.height)return false;
+   const area=this.position(),span=this.canvas.width/3;
+   const ax=area.x-1+point.x/span,ay=area.y-1+point.y/span;
+   if(ax<0||ax>=96||ay<0||ay>=96)return false;
+   ({x,y}=atlasWaypoint(ax,ay));
+  }else{
+   if(point.x<0||point.x>=this.canvas.width||point.y<0||point.y>=this.canvas.height)return false;
+   const g=this.game,b=mapBounds(g.world,g.scene,g.player,"area");
+   scene=b.world===g.world?"outside":b.world.id;
+   x=Math.floor(b.x+point.x/this.canvas.width*b.width)+.5;
+   y=Math.floor(b.y+point.y/this.canvas.height*b.height)+.5;
+  }
+  this.commitWaypoint({x,y,scene});return true;
+ }
+ mapNavigation(scene){
+  const g=this.game,query=scene===g.scene?g:Object.create(g,{scene:{value:scene},player:{value:{...g.player,
+   x:((g.world.returnPoints?.[g.player.mapId]?.x??g.world.houseReturn?.x??0)+.5)*scene.tileSize,
+   y:((g.world.returnPoints?.[g.player.mapId]?.y??g.world.houseReturn?.y??0)+.5)*scene.tileSize,mapId:scene.id}}});
+  return {quest:g.player.devEditing?null:trackedQuestTarget(query,g.questLog?.tracked),waypoint:this.waypoint?aimMapDestination(query,this.waypoint):null};
+ }
+ drawNavigation(ctx,scene,project,width,height){
+  const {quest,waypoint}=this.mapNavigation(scene);
+  if(quest)drawMapPointer(ctx,project(quest),width,height,"#55baff");
+  if(waypoint)drawMapPointer(ctx,project(waypoint),width,height,"#ff626b");
+ }
  position(){const g=this.game;return g.player.mapId==="outside"?areaAtGlobal(g.player.x/g.world.tileSize,g.player.y/g.world.tileSize)??legacyArea(g.world,g.player):legacyArea(g.world,g.player);}
  selectAtlas(e){
   if(this.mode==="area"){
@@ -113,6 +184,8 @@ export class MapHUD{
   const px=world?Math.floor(p.x/3):1,py=world?Math.floor(p.y/3):1;
   drawPlayerArrow(ctx,(px+.5)*size,(py+.5)*size,playerMapDirection(this.game.player,this.game.renderer),world?5:10);
   this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Farm land: green owned · yellow for sale · brown adjoining purchase required · Pink arrow: your facing direction";
+  this.drawNavigation(ctx,this.game.world,q=>({x:(toAtlasAxis(q.x,HOME_X)/CHUNK-p.x+1)*size,y:(toAtlasAxis(q.y,HOME_Y)/CHUNK-p.y+1)*size}),this.canvas.width,this.canvas.height);
+  this.legend.textContent+=" · Blue: tracked quest · Red: waypoint";
   const a=this.selected;this.selection.textContent=a?a.name+" · "+areaCoordinateLabel(a)+" · "+(access(a,this.game.player)||"Open"):"";
   this.travel.hidden=true;
   this.back.hidden=true;
@@ -125,7 +198,7 @@ export class MapHUD{
   const moved=Math.abs(px-(this.miniX??Infinity))+Math.abs(py-(this.miniY??Infinity))>.035;
   const facingChanged=this.miniFacing!==p.facing;this.miniFacing=p.facing;
   const turned=Math.abs(Math.atan2(Math.sin(yaw-(this.miniYaw??0)),Math.cos(yaw-(this.miniYaw??0))))>.025;
-  const questStamp=JSON.stringify([g.questLog?.tracked,g.tutorial?.stage,g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
+  const questStamp=JSON.stringify([g.questLog?.tracked,g.tutorial?.stage,g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true,this.waypoint]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
   if(this.miniScene===w&&!questChanged&&now-(this.lastMini??-1000)<83)return;
   if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
   if(this.mode==="world"&&this.canvas.offsetParent&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
@@ -143,6 +216,8 @@ export class MapHUD{
   // Draw quest icons in screen space so their exclamation marks remain upright.
   for(const marker of minimapQuestMarkers(g,w,px,py,yaw,size,center))drawQuestIcon(c,marker,7);
   drawMinimapDestination(c,v,center,size/t,"home");
+  const waypoint=this.waypoint?aimMapDestination(g,this.waypoint):null;
+  if(waypoint)drawMinimapDestination(c,rotateMapVector({dx:waypoint.x-px,dy:waypoint.y-py},yaw),center,size,"waypoint");
   const target=g.player.devEditing?null:trackedQuestTarget(g,g.questLog?.tracked);
   const questVector=target?rotateMapVector({dx:target.x-px,dy:target.y-py},yaw):null;
   drawMinimapDestination(c,questVector,center,size,"quest");
@@ -154,9 +229,10 @@ export class MapHUD{
  }
 
  draw(){
+  this.syncWaypointTools();
   this.area.setAttribute("aria-pressed",String(this.mode==="area"));this.world.setAttribute("aria-pressed",String(this.mode==="world"));this.nearby.setAttribute("aria-pressed",String(this.mode==="nearby"));
   this.travel.hidden=true;this.back.hidden=true;this.landButton.hidden=true;this.selection.textContent="";
-  this.detail.controls.hidden=this.mode!=="world";this.canvas.classList.toggle("detailed-atlas",this.mode==="world");this.canvas.tabIndex=this.mode==="world"?0:-1;
+  this.detail.controls.hidden=this.mode!=="world";this.canvas.classList.toggle("detailed-atlas",this.mode==="world");this.canvas.tabIndex=0;
   if(this.mode==="world"){this.detail.draw();return;}
   if(this.mode!=="area"){this.drawAtlas();return;}
   const g=this.game,b=mapBounds(g.world,g.scene,g.player,this.mode),w=b.world,overview=this.mode==="world";
@@ -199,11 +275,13 @@ export class MapHUD{
   for(const portal of w.portals??[]){if(portal.target!=="hedge-maze"||portal.x<b.x||portal.y<b.y||portal.x>=b.x+b.width||portal.y>=b.y+b.height)continue;const x=(portal.x+.5-b.x)*size,y=(portal.y+.5-b.y)*size;drawMoleMarker(ctx,x,y,Math.max(6,size*.36));label("Mole\'s Hedge Maze",Math.max(75,Math.min(width-75,x)),Math.max(10,y-16));}
   const markers=questMarkers(g,b);
   for(const q of markers)drawQuestIcon(ctx,{...q,x:q.x*size,y:q.y*size},Math.max(8,Math.min(13,size*.43)));
+  this.drawNavigation(ctx,w,q=>({x:(q.x-b.x)*size,y:(q.y-b.y)*size}),width,height);
   drawHomeMapKey(ctx,homeVector(g),width);
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, player position"+(markers.length?", quests: "+markers.map(q=>q.name+" ("+q.status+")").join(", "):""));
   this.legend.textContent=overview?"All outdoor regions • pale lines mark borders • pink dot: "+(pos?"current building entrance":"you"):"Current area • pink arrow: your facing direction · gold arrow: home · green: trees · blue: water · tan: path · gold dots: NPCs";
   this.legend.textContent+=" · "+tileCoordinateLabel(tileCoordinates(Math.floor(g.player.x/w.tileSize),Math.floor(g.player.y/w.tileSize),g.scene===g.world?"outside":g.scene.id))+" · Click any tile for its building coordinates";
   if((w.portals??[]).some(p=>p.target==="hedge-maze"&&p.x>=b.x&&p.x<b.x+b.width&&p.y>=b.y&&p.y<b.y+b.height))this.legend.textContent+=" · Purple diamond: Mole’s Hedge Maze";
+  this.legend.textContent+=" · Blue arrow: tracked quest · Red: waypoint";
   if(markers.length)this.legend.textContent+=" · ! Quest (blue: available, yellow: active)";
  }
 }

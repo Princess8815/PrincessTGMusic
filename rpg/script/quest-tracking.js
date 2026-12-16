@@ -25,7 +25,7 @@ function nextPortal(g,scene,destination){
  }
  return null;
 }
-function aim(g,target){
+export function aimMapDestination(g,target){
  if(!target)return null;
  const s=g.scene,w=g.world,id=s===w?"outside":s.id;
  if(target.scene===id)return target;
@@ -35,6 +35,7 @@ function aim(g,target){
  const fallback=id==="outside"?w.returnPoints?.[target.scene]:null;
  return point(id,fallback,target.label);
 }
+const aim=aimMapDestination;
 const woodTargetCache=new WeakMap();
 export function trackedQuestTarget(g,id){
  if(!id||!g.world||!g.scene||!g.player||g.player.completedQuests?.includes(id))return null;
