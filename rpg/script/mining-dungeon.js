@@ -10,7 +10,7 @@ export function addMiningDungeon(w,farmHeight){
  const width=19,height=49,tiles=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>x>0&&x<18&&y>0&&y<48&&(y%12!==0||x===9)?".":"#").join(""));
  const gates=[36,24,12];for(const y of gates)tiles[y]=tiles[y].slice(0,9)+"#"+tiles[y].slice(10);
  const d={id:MINE,name:"Abyssal Mines",dungeon:true,elevation:-1,width,height,tileSize:w.tileSize,tiles,baseTiles:[...tiles],items:w.items,spawn:{x:9,y:46},portals:[{x:9,y:47,target:"outside",label:"Leave Abyssal Mines"}],objects:[],enemySpawns:[...oreIds.map((id,i)=>({id:"guardian-"+id,monster:id+"_golem",x:9,y:42-i*12})),{id:"abyssal-king",monster:KING,boss:true,x:9,y:6}],regions:[{id:MINE,name:"Abyssal Mines",startY:0,endY:height}],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},buildings:[],furniture:[]};
- w.interiors[MINE]=d;w.portals.push({x:9,y:farmHeight+3,target:MINE,label:"Enter Abyssal Mines (10 stamina)"});w.returnPoints[MINE]={x:9,y:farmHeight+4};w.objects.push({id:"abyssal-mine-entrance",type:"sign",x:8,y:farmHeight+3,text:"Abyssal Mines · Members only. Bring a pickaxe and strong equipment."});
+ w.interiors[MINE]=d;w.portals.push({x:9,y:farmHeight+3,target:MINE,label:"Enter Abyssal Mines (10 stamina)"});w.returnPoints[MINE]={x:9,y:farmHeight+4};
 }
 export const ABYSSAL_MODES={easy:{hp:.7,combat:.7,damage:.65,coins:100},medium:{hp:1,combat:1,damage:1,coins:150},hard:{hp:1.5,combat:1.3,damage:1.35,coins:250}};
 export function openMiningEntrance(g){
