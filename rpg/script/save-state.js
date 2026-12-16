@@ -1,3 +1,4 @@
+import {restoreAlbumItemDefinitions,restoreMissingAlbums} from "./album-items.js";
 import {persistedActiveTool} from "./equipment.js";
 import {restoreOffers} from "./grand-exchange.js";
 import {restoreShards} from "./stamina-shards.js";
@@ -47,6 +48,7 @@ export function captureSave(game){
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
 export function restoreSave(game,state){
   game.featureState=restoreFeatures(state?.features);
+  restoreAlbumItemDefinitions(game.world,game.featureState);
   game.exchangeOffers=restoreOffers(game.saves?.testMode?state?.position?.testExchangeOffers:null,game.world.items);
   game.player.abyssalHighestClear=Math.max(0,Math.min(3,Number.isInteger(state?.position?.abyssalHighestClear)?state.position.abyssalHighestClear:(state?.position?.completedQuests??[]).includes("abyssal_mines_clear")?2:0));
   game.player.staminaShards=restoreShards(state?.position?.staminaShards);game.player.stats.maxStamina+=game.player.staminaShards.upgrades;
@@ -110,5 +112,5 @@ export function restoreSave(game,state){
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
   retireLegacyExpansions(game);restoreFarm(game,pos);ejectFromPaidArea(w,p);
   tools.refresh(state.activeTool);
-  claimDungeonRewards(game);i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
+  restoreMissingAlbums(game);claimDungeonRewards(game);i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
 }

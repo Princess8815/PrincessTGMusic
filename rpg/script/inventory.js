@@ -169,7 +169,7 @@ export class Inventory {
       button.append(lock);button.disabled=true;
     }else if(slot){
       const icon=document.createElement("span");icon.className="slot-icon";const item=this.items[slot.id];icon.textContent=item.icon;icon.setAttribute("aria-hidden","true");
-      const cropIcon=moonlightArtIcon(item.moonlightPlush)??cropItemIcon(slot.id);if(cropIcon)icon.replaceChildren(cropIcon);else if(item.iconAsset){const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";img.addEventListener("error",()=>{icon.textContent=item.icon;},{once:true});icon.replaceChildren(img);}
+      const cropIcon=moonlightArtIcon(item.moonlightPlush)??cropItemIcon(slot.id);if(cropIcon)icon.replaceChildren(cropIcon);else if(item.iconAsset||item.albumArt){const img=document.createElement("img");img.referrerPolicy="no-referrer";img.src=item.albumArt||new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";img.addEventListener("error",()=>{icon.textContent=item.icon;},{once:true});icon.replaceChildren(img);}
       const count=document.createElement("span");count.className="slot-count";count.textContent=slot.quantity;
       button.append(icon,count);if(expanded){const name=document.createElement("span");name.className="inventory-slot-name";name.textContent=item.name;button.append(name);}
     }
