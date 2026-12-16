@@ -12,11 +12,9 @@ export function calendarAt(n){
 }
 export function nextMorning(n){return (Math.floor(n/DAY)+(n%DAY>=360?1:0))*DAY+360;}
 export function advanceClock(clock,seconds){
- if(!Number.isFinite(seconds)||seconds<=0)return false;
- clock.fraction+=seconds;const whole=Math.floor(clock.fraction+1e-9);if(!whole)return false;clock.fraction=Math.max(0,clock.fraction-whole);
- const cutoff=(Math.floor(clock.minutes/DAY)+(clock.minutes%DAY>=120?1:0))*DAY+120;
- if(clock.minutes+whole>=cutoff){clock.minutes=cutoff;clock.fraction=0;return true;}
- clock.minutes+=whole;return false;
+ if(!Number.isFinite(seconds)||seconds<=0)return;
+ clock.fraction+=seconds;const whole=Math.floor(clock.fraction+1e-9);if(!whole)return;clock.fraction=Math.max(0,clock.fraction-whole);
+ clock.minutes=Math.min(1000000000,clock.minutes+whole);
 }
 export function recoverStamina(stats,reason){const max=stats.maxStamina,bonus=Math.floor(max*.7+1e-9);stats.stamina=reason==="sleep"?max:reason==="exhaustion"?bonus:Math.min(max,Math.max(0,stats.stamina)+bonus);return stats.stamina;}
 export function wakeClock(clock){clock.minutes=nextMorning(clock.minutes);clock.fraction=0;}

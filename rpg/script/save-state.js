@@ -1,3 +1,4 @@
+import {persistedActiveTool} from "./equipment.js";
 import {restoreOffers} from "./grand-exchange.js";
 import {restoreShards} from "./stamina-shards.js";
 import {ratState} from "./mayor-quest.js";
@@ -27,7 +28,7 @@ export function restoreFeatures(raw){return raw&&typeof raw==='object'&&!Array.i
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const climb=p.climb,anchor=climb?.path?.points?.[climb.down?climb.path.points.length-1:0],exit=game.railRide?.origin??game.railStationReturn??dungeonSavePosition(w,p)??(anchor?{x:anchor.x*w.tileSize,y:anchor.z*w.tileSize,mapId:p.mapId,facing:p.facing}:null);
   return {
-    features:restoreFeatures(game.featureState),
+    features:{...restoreFeatures(game.featureState),extraEquipment:p.equipment.extraSnapshot()},
     position:{x:exit?.x??Math.round((p.testFlight?.scene===game.scene?p.testFlight.safe.x:p.x)*100)/100,y:exit?.y??Math.round((p.testFlight?.scene===game.scene?p.testFlight.safe.y:p.y)*100)/100,facing:exit?.facing??p.facing,mapId:exit?.mapId??validMapId(w,p.mapId),gameMinutes:game.clock.minutes,layoutVersion:2,abyssalHighestClear:p.abyssalHighestClear??0,staminaShards:restoreShards(p.staminaShards),ratQuest:ratState(game.ratQuest),elevation:p.elevation??0,lodestones:restoreLodestones(p.lodestones),mineResources:Object.fromEntries(Object.values(w.interiors).filter(d=>d.mine&&([...d.rocks.values()].some(r=>r.remaining<r.maxHardness)||d.objects.some(o=>o.id.startsWith("rock-drop-")||d.customMineFloor&&o.id.startsWith("tree-drop-"))||d.customMineFloor&&[...d.trees.values()].some(t=>t.remaining<t.maxHardness))).map(d=>[d.id,{rocks:[...d.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})),mined:d.objects.filter(o=>o.id.startsWith("rock-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),...(d.customMineFloor?{trees:[...d.trees.values()].filter(t=>t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})),felled:d.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected,quantity:o.quantity}))}:{})}])),dungeonRewards:{...game.dungeonRewards},dungeonBestTimes:restoreDungeonTimes(game.dungeonBestTimes,w),dungeonTutorialSeen:game.dungeonTutorialSeen===true,slimeBurrowDiscovered:p.slimeBurrowDiscovered===true,guidesSeen:restoreGuides(game.guidesSeen),farmEstateVersion:1,farmLand:[...(w.farmLand??[])],farmTiles:captureFarmPlots(w),farmLastDay:game.farmLastDay??0,waterSupply:{...game.waterSupply},villageJob:game.villageJob??null,...(game.saves?.testMode?{testGroveOwned:game.testGroveOwned===true,testExchangeOffers:restoreOffers(game.exchangeOffers,w.items)}:{}),combatStyle:p.combatStyle,weaponSheathed:!!(game.rangeRun?.sheathed??p.weaponSheathed),quickFood:null,completedQuests:(p.completedQuests??[]).filter(id=>typeof id==="string"&&/^[a-z0-9_]{1,40}$/.test(id)).slice(0,100)},
     character:restoreCharacter(p.character),bank:structuredClone(game.bank),fisherQuest:{...game.fisherQuest},pickupRemaining:Object.fromEntries([...w.objects,...Object.values(w.interiors??{}).filter(s=>!s.dungeon).flatMap(s=>s.objects)].filter(o=>o.type==="pickup"&&!o.collected&&!o.monsterLoot&&Number.isInteger(o.quantity)&&o.quantity>0&&!o.id.startsWith("tree-drop-")&&!o.id.startsWith("rock-drop-")).map(o=>[o.id,o.quantity])),
     messages:game.messages.snapshot(),
@@ -35,7 +36,7 @@ export function captureSave(game){
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).map(([id,s])=>[id,encodeXp(s.xp)])),
     inventory:{coins:i.coins,slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
-    equipment:structuredClone(game.rangeRun?.slots??p.equipment.slots),activeTool:game.rangeRun?.tool??tools.currentType??"sword",
+    equipment:structuredClone(game.rangeRun?.slots??p.equipment.slots),activeTool:persistedActiveTool(game.rangeRun?.tool??tools.currentType),
     trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})).concat([...w.streamTreeDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
     rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})).concat([...w.streamRockDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
@@ -56,6 +57,7 @@ export function restoreSave(game,state){
   if(!state||typeof state!=="object"){restoreFarm(game,null);return;}
   const {player:p,inventory:i,world:w,tools}=game;
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
+  p.equipment.restoreExtra(game.featureState.extraEquipment);
   const pos=state.position;p.weaponSheathed=pos?.weaponSheathed===true;restoreLand(w,pos?.farmLand);initConstruction(game);
   p.elevation=0; // Ground level until vertical traversal is implemented.
   for(const [id,skill] of Object.entries(p.skills)){

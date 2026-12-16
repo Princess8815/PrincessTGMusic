@@ -48,7 +48,7 @@ export class WorldRenderer {
       else if(tree)foreground.push({y:(y+.8)*t,draw:()=>this.drawTree(c,tree,x*t,y*t,t,x,y)});
       else if (["H","R","S"].includes(tile)) foreground.push({y:(y+.8)*t,draw:()=>this.drawObstacle(c,x*t,y*t,t,tile,x,y)});
     }
-    if(player.tool?.toolType==="hoe"||player.tool?.toolType==="watering_can"){c.save();c.strokeStyle="#77f48b";c.fillStyle="#79ec8a25";c.lineWidth=2;for(const p of farmTargets(world,player)){c.fillRect(p.x*t+2,p.y*t+2,t-4,t-4);c.strokeRect(p.x*t+2,p.y*t+2,t-4,t-4);}c.restore();}
+    if(["hoe","seed_bag","watering_can"].includes(player.tool?.toolType)){c.save();c.strokeStyle="#77f48b";c.fillStyle="#79ec8a25";c.lineWidth=2;for(const p of farmTargets(world,player)){c.fillRect(p.x*t+2,p.y*t+2,t-4,t-4);c.strokeRect(p.x*t+2,p.y*t+2,t-4,t-4);}c.restore();}
     for(const o of world.estateObjects??[]){if(!visibleRect({...o,width:o.w,height:o.h}))continue;if(o.indoor&&o.building)continue;if(o.walkable){drawEstateObject(c,o,t,b=>this.drawFarmhouse(c,b,t));continue;}foreground.push({y:(o.y+o.h)*t,draw:()=>drawEstateObject(c,o,t,b=>this.drawFarmhouse(c,b,t))});}
     for(const furniture of world.furniture||[]){
       if(!visibleRect(furniture))continue;

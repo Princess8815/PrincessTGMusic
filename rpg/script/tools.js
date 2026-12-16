@@ -17,7 +17,7 @@ export class ToolSlot {
   get currentType(){return this.order[this.index]??null;}
   get currentId(){return this.equipment.get(this.currentType)?.id;}
   get current(){return this.equipment.item(this.currentType);}
-  availableTypes(){return ROTATING_TOOLS.filter(type=>this.equipment.item(type)&&(this.farmContext||!["hoe","watering_can"].includes(type)));}
+  availableTypes(){return ROTATING_TOOLS.filter(type=>this.equipment.item(type)&&(this.farmContext||!["hoe","seed_bag","watering_can"].includes(type)));}
   setFarmContext(active){active=!!active;if(this.farmContext===active)return false;this.farmContext=active;this.refresh();return true;}
   refresh(preferred=this.currentType){
     this.order=this.availableTypes();

@@ -1,13 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {rectangleForRadius,advanceFarm,nearestPlantablePlots,CROPS} from "../rpg/script/farming.js";
+import {rectangleForRadius,advanceFarm,seedBagPlots,emptyPlotReverts,interactFarm,clearFarmSeedUnlessBag,CROPS} from "../rpg/script/farming.js";
 test("regular cabbage is a level-one spring crop",()=>{assert.equal(CROPS.cabbage.level,1);assert.deepEqual(CROPS.cabbage.seasons,["Spring"]);assert.equal(CROPS.red_cabbage.level>1,true);});
 test("hoe radius yields exactly n tiles and chooses closest factor pair",()=>{assert.deepEqual([1,2,3,4,6,9].map(rectangleForRadius),[{width:1,length:1},{width:1,length:2},{width:1,length:3},{width:2,length:2},{width:2,length:3},{width:3,length:3}]);});
 test("only watered plots grow once at the new day",()=>{const game={clock:{minutes:1800},farmLastDay:0,world:{farmPlots:{a:{crop:"turnip",growth:0,watered:0,dead:false},b:{crop:"turnip",growth:0,watered:-1,dead:false}}}};advanceFarm(game);assert.equal(game.world.farmPlots.a.growth,1);assert.equal(game.world.farmPlots.b.growth,0);advanceFarm(game);assert.equal(game.world.farmPlots.a.growth,1);});
 
-test("scarce seeds prioritize nearby empty plots over farm-save insertion order",()=>{
- const far={},behind={},front={},occupied={crop:"turnip"},blocked={},nearest={};
- const world={tileSize:10,areaAt:()=>({x:49,y:51}),visualTile:()=>"G",objects:[{x:5,y:5}],farmPlots:{"9,9":far,"5,4":behind,"5,6":front,"6,5":occupied,"5,5":blocked,"4,5":nearest}};
- assert.deepEqual(nearestPlantablePlots(world,{x:52,y:55,facing:"down"}),[nearest,front,behind,far]);
- assert.equal(nearestPlantablePlots(world,{x:55,y:55,facing:"up"})[0],behind);
+
+test("a seed bag targets only empty plots inside the facing tool radius",()=>{
+ const a={},b={},c={},far={},occupied={crop:"turnip"};
+ const world={id:"outside",tileSize:10,areaAt:()=>({x:49,y:51}),visualTile:()=>"G",objects:[],farmPlots:{"9,9":far,"4,6":a,"5,6":b,"4,7":occupied,"5,7":c}};
+ const player={x:55,y:55,facing:"down",tool:{toolType:"seed_bag",radius:4}};
+ assert.deepEqual(seedBagPlots(world,player),[a,b,c]);
+ player.tool.radius=1;assert.deepEqual(seedBagPlots(world,player),[b]);
+});
+
+test("pick once, plant across successive areas, and switching clears the choice",()=>{
+ const make=()=>({children:[],append(...a){this.children.push(...a);},replaceChildren(){this.children=[];},setAttribute(){}});
+ const original=globalThis.document;globalThis.document={createElement:make};
+ try{
+  const plot=()=>({crop:null,growth:0,dead:false,watered:-1});
+  const world={id:"outside",tileSize:10,areaAt:()=>({x:49,y:51}),visualTile:()=>"G",objects:[],farmPlots:Object.fromEntries(["4,6","5,6","4,7","5,7","4,8","5,8","4,9","5,9"].map(k=>[k,plot()]))};
+  const player={x:55,y:55,facing:"down",skills:{farming:{level:1}},tool:{toolType:"seed_bag",radius:4}};
+  let qty=8,opens=0;
+  const g={world,scene:world,player,clock:{minutes:360},inventory:{count:id=>id==="cabbage_seed"?qty:0,exchange:([{id,quantity}])=>{assert.equal(id,"cabbage_seed");qty-=quantity;return true;}},servicesHUD:{content:make(),open(){opens++;return true;},close(){}},notify(){},audio:{playEffect(){}}};
+  assert(interactFarm(g));assert.equal(opens,1);g.servicesHUD.content.children.find(b=>b.textContent.startsWith("Cabbage")).onclick();
+  assert.equal(qty,8);assert.equal(player.seedChoice,"cabbage_seed");
+  assert(interactFarm(g));assert.equal(qty,4);player.y=75;assert(interactFarm(g));assert.equal(qty,0);assert.equal(opens,1);
+  assert(Object.values(world.farmPlots).every(p=>p.crop==="cabbage"));
+  clearFarmSeedUnlessBag(player,{toolType:"hoe"});assert.equal(player.seedChoice,undefined);
+ }finally{globalThis.document=original;}
+});
+
+test("daily decay removes only unplanted plots, and does not reroll within the day",()=>{
+ const plots=Object.fromEntries(Array.from({length:1000},(_,n)=>[n+",8",{crop:null,dead:false,watered:-1}]));
+ const doomed=Object.keys(plots).find(k=>emptyPlotReverts(k,1));
+ plots[doomed]={crop:"turnip",dead:false,watered:0,growth:0};
+ const g={clock:{minutes:1800},farmLastDay:0,world:{farmPlots:plots}};
+ advanceFarm(g);const remaining=Object.keys(plots).length;
+ assert(remaining>850&&remaining<950);assert.equal(plots[doomed].crop,"turnip");
+ advanceFarm(g);assert.equal(Object.keys(plots).length,remaining);
 });

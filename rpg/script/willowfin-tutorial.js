@@ -9,7 +9,7 @@ import {CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR,
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
-const OBJECTIVES={intro:"Settle into your farmhouse in Willowfin.",marina:"Step outside your farmhouse to meet Coralie.",till:"Use your hoe on grass tiles at the farm.",plant:"Plant four seeds.",water:"Water all four planted plots.",...REVAMP};
+const OBJECTIVES={intro:"Settle into your farmhouse in Willowfin.",marina:"Step outside your farmhouse to meet Coralie.",till:"Use your hoe on grass tiles at the farm.",plant:"Select the Seed Bag and plant four seeds.",water:"Water all four planted plots.",...REVAMP};
 const TALK={
  villageIntro:["Coralie","village","introductions"],villageDone:["Coralie","villageDone","smithIntro"],smithIntro:["Blacksmith","smithIntro","mine"],
  oreReturn:["Blacksmith","smelt","smelt"],barReturn:["Blacksmith","smith","smith"],daggerReturn:["Blacksmith","equip","equip"],slimeIntro:["Blacksmith","slime","slime"],
@@ -107,6 +107,7 @@ function lessonControls(game={}){
 }
 export function marinaToolHint(game={},type="hoe"){
  const {tool,act}=lessonControls(game),water=type==="watering_can";
+ if(type==="seed_bag")return tool+" to select the Seed Bag. Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it across the highlighted plots.";
  return tool+" to switch tools until you see the "+(water?"watering can. Face your seedlings and "+act+" to water them.":"hoe. Face a grass tile and "+act+" to till it.");
 }
 export function marinaTalkHint(game={},goMeet=false){
@@ -494,7 +495,7 @@ export class WillowfinTutorial{
    if(stage==="slimeIntro"?g.scene.id==="blacksmith":where&&(close||["oldFinDone","fishIntro","fishDone","cookIntro","cookDone","logsIntro","ranged"].includes(stage))&&!speaker?.walkingIn)this.talkScene(name);
   }
   if(!document.querySelector("dialog[open]")&&g.scene===g.world){
-   if(this.pending==="soil"){this.pending=null;this.show([["Coralie","Good. Talk to the soil now. Well, interact with it. The talking part’s optional."]]);}
+   if(this.pending==="soil"){this.pending=null;this.show([["Coralie",game=>marinaToolHint(game,"seed_bag")]]);}
    if(this.pending==="waterHint"){this.pending=null;this.show([["Coralie",game=>marinaToolHint(game,"watering_can")]]);}
   }
   this.updateHint(this.stage);
@@ -531,7 +532,7 @@ export class WillowfinTutorial{
   const hint={
    marina:g.scene===g.world?(this.state.coralieGreeted?"Talk to Coralie  |  "+interact:"Coralie is coming to greet you."):null,
    till:(g.tools?.currentType==="hoe"?"":tool+" · Select hoe  |  ")+interact+" · Till soil",
-   plant:interact+" · Plant seeds ("+this.state?.planted.length+"/4)",
+   plant:(g.tools?.currentType==="seed_bag"?"":tool+" · Select Seed Bag  |  ")+interact+" · "+(p.seedChoice?"Plant seeds":"Choose seeds")+" ("+this.state?.planted.length+"/4)",
    water:(g.tools?.currentType==="watering_can"?"":tool+" · Select watering can  |  ")+interact+" · Water seedlings ("+this.state?.watered.length+"/4)",
    introductions:interact+" · Talk ("+this.state?.met.length+"/5)",
    mine:tool+" · Select pickaxe  |  "+interact+" · Mine",
