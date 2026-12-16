@@ -369,6 +369,7 @@ export class WillowfinTutorial{
   };
   this.advance=finish;next.onclick=finish;d.replaceChildren(title,copy,options,rows,next);if(!d.open)d.showModal();next.focus();
  }
+ refreshInputPrompt(){this.refreshDialogueCopy?.();}
  show(lines,done=()=>{}){
   const g=this.game,d=this.dialog;if(document.querySelector("dialog[open]"))return false;
   g.clearKeys();g.desktopMouse.release();
@@ -378,14 +379,20 @@ export class WillowfinTutorial{
   const next=document.createElement("button");next.type="button";let index=0;
   const playerLook={...g.player.character,gear:equippedVisuals(g.player.equipment)};
   const portraits={...PEOPLE,Blacksmith:g.world.interiors?.blacksmith?.objects?.find(o=>o.id==="blacksmith-worker"),Player:playerLook,You:playerLook};
+  const updateCopy=()=>{
+   const entry=lines[index],line=entry.text??entry[1];
+   const value=typeof line==="function"?line(g):line;
+   if(copy.textContent!==value)copy.textContent=value;
+  };
+  this.refreshDialogueCopy=()=>{if(d.open&&copy.isConnected)updateCopy();};
   const render=()=>{
-   const entry=lines[index],name=entry.speaker??entry[0],line=entry.text??entry[1],expression=entry.expression??"";
-   title.textContent=name==="Player"?(g.player.character.name||"You"):name;copy.textContent=typeof line==="function"?line(g):line;next.textContent=index===lines.length-1?"Done":"Continue";
+   const entry=lines[index],name=entry.speaker??entry[0],expression=entry.expression??"";
+   title.textContent=name==="Player"?(g.player.character.name||"You"):name;updateCopy();next.textContent=index===lines.length-1?"Done":"Continue";
    const dual=name==="Coralie and Puddleton",style=portraits[name];portrait.hidden=!style&&!dual;portrait.dataset.expression=expression;
    const turn=index,looks=dual?[PEOPLE.Coralie,PEOPLE.Puddleton]:style?[style]:[];
    void paintCharacterHeads(portrait,looks.map(look=>expression==="blush"?{...look,blush:true}:look),()=>d.open&&portrait.isConnected&&index===turn);
   };
-  this.advance=()=>{if(++index<lines.length){render();return;}this.advance=null;d.close();done();};
+  this.advance=()=>{if(++index<lines.length){render();return;}this.advance=null;this.refreshDialogueCopy=null;d.close();done();};
   next.onclick=()=>this.advance?.();d.replaceChildren(title,portrait,copy,next);render();d.showModal();next.focus();return true;
  }
  introduce(npc){
@@ -424,7 +431,7 @@ export class WillowfinTutorial{
   const shown=this.show(room?[
    ["Coralie","You made it! I’m Coralie. The farmhouse has been empty so long I started leaving it flowers."],
    ["You","I still can't believe the house is mine."],
-   ["Coralie",missing===4?"Here are four seeds! Let’s get them in the ground.":missing?"Here, these will top up your seeds.":"You’ve already got seeds."],
+   ["Coralie","Let me teach you how to farm! Here are some seeds to get started."],
    ["Coralie",game=>marinaToolHint(game)],
    ["Coralie",game=>marinaTalkHint(game)]
   ]:[["Coralie","I brought you seeds, but your hands are full. Make some room and come find me."]],()=>{

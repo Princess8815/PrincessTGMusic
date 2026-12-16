@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {MobileControls} from "../rpg/script/mobile-controls.js";
 import {marinaTalkHint,marinaToolHint,movementHelpRows,openingCaptionAt,restoreTutorial,tutorialJournal,TUTORIAL_ID,openingStep,moveToTutorialHouse,WillowfinTutorial} from "../rpg/script/willowfin-tutorial.js";
 
 test("Willowfin opening captions use the aligned cast and door knock before Corvin",()=>{
@@ -139,6 +140,7 @@ test("Coralie reveals the tool hint only after her dialogue successfully hands o
  let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),hint:{style:{setProperty(){}},dataset:{},hidden:true,textContent:""},lessonAnchor:()=>({x:65,y:40}),
   show(rows,finish){lines=rows;complete=finish;},setStage(stage){this.stage=stage;},updateHint:WillowfinTutorial.prototype.updateHint};
  WillowfinTutorial.prototype.greet.call(view);assert.equal(view.hint.hidden,true);
+ assert.equal(lines.at(-3)[1],"Let me teach you how to farm! Here are some seeds to get started.");
  assert.match(lines.at(-2)[1](g),/Press Y.*hoe.*press RT/);
  assert.match(lines.at(-1)[1](g),/walk right up.*press RT.*villagers/i);
  complete();assert.equal(view.stage,"till");assert.equal(view.hint.hidden,false);assert.match(view.hint.textContent,/^Y /);
@@ -193,4 +195,25 @@ test("Coralie starts her first greeting only once and does not lose it if dialog
  assert.equal(restoreTutorial(JSON.parse(JSON.stringify(state))).coralieGreeted,true);
  WillowfinTutorial.prototype.greet.call(ctx);
  assert.equal(ctx.saves,1);
+});
+
+test("open Coralie dialogue refreshes in place through the input tracker",()=>{
+ const create=()=>({open:false,isConnected:true,textContent:"",dataset:{},getContext(){return {clearRect(){}};},setAttribute(){},focus(){},replaceChildren(...children){this.children=children;},showModal(){this.open=true;},close(){this.open=false;}});
+ const original=globalThis.document;
+ globalThis.document={createElement:create,querySelector:()=>null};
+ try{
+  const g={clearKeys(){},desktopMouse:{release(){}},player:{character:{},equipment:{get(){return null;}}},world:{}};
+  const tutorial=g.tutorial=Object.assign(Object.create(WillowfinTutorial.prototype),{game:g,dialog:create()});
+  const mobile=g.mobile={game:g,inputKind:"keyboard",menu:{dataset:{input:"keyboard"}},syncFullscreen(){},syncGameplay(){},setInput:MobileControls.prototype.setInput};
+  let done=0;
+  tutorial.show([["Coralie",marinaToolHint],["Coralie",marinaTalkHint]],()=>done++);
+  const [, ,copy,next]=tutorial.dialog.children;
+  assert.match(copy.textContent,/Press T.*press E/);
+  mobile.setInput("xbox");assert.match(copy.textContent,/Press Y.*press RT/);
+  mobile.setInput("playstation");assert.match(copy.textContent,/Press Triangle.*press R2/);
+  mobile.setInput("touch");assert.match(copy.textContent,/Tap the tool slot.*tap Interact/);
+  mobile.setInput("xbox");next.onclick();assert.match(copy.textContent,/talk to someone.*press RT/i);
+  mobile.setInput("keyboard");assert.match(copy.textContent,/talk to someone.*press E/i);
+  assert.equal(done,0);next.onclick();assert.equal(done,1);
+ }finally{globalThis.document=original;}
 });

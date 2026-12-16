@@ -89,9 +89,14 @@ export class GamepadControls{
   if(document.hidden||!document.hasFocus()){if(!this.resumeInput)this.suspend();this.previous=down;return;}
   // An OS capture overlay can steal focus while a stick is held. On return
   // suppress held button edges, but let the sticks move immediately.
-  if(this.neutral){this.previous=down;if(!down.some(Boolean)&&!x&&!y&&!cx&&!cy)this.neutral=false;return;}
+  const used=down.some(Boolean)||x||y||cx||cy;
+  if(this.neutral){
+   // Show prompts for the pad even when its first press is suppressed.
+   if(used&&activeDialog()?.id==="willow-tutorial")this.activate(pad);
+   this.previous=down;if(!used)this.neutral=false;return;
+  }
   if(this.resumeInput){this.previous=down;this.resumeInput=false;}
-  const used=down.some(Boolean)||x||y||cx||cy;if(used&&(!this.active||!["xbox","playstation"].includes(this.game.mobile?.inputKind)))this.activate(pad);
+  if(used&&(!this.active||!["xbox","playstation"].includes(this.game.mobile?.inputKind)))this.activate(pad);
   this.keys.clear();this.releaseFishing();
   if(this.active){try{this.update(now,dt,edge,down,x,y,cx,cy,dpadX,dpadY);}catch(e){console.warn("RPG gamepad input",e);this.keys.clear();}}
   this.previous=down;
