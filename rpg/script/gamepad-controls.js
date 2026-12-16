@@ -141,7 +141,8 @@ export class GamepadControls{
   if(cx||cy)g.renderer.look(cx,cy,dt);if(g.renderer.firstPersonActive&&(cx||cy||edge(7)||edge(6))){const a=g.renderer.yaw;g.player.facing=Math.abs(Math.sin(a))>Math.abs(Math.cos(a))?Math.sin(a)>0?"right":"left":Math.cos(a)>0?"up":"down";}
   if(edge(4))g.inventory.select((g.inventory.selected+9)%10);
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
-  if(edge(2)&&!rotateFurnitureHotbar(g))g.tools.cycle();
+  if(edge(BUTTON.x)){g.openProduction();return;}
+  if(edge(BUTTON.y)&&!rotateFurnitureHotbar(g))g.tools.cycle();
   if(edge(BUTTON.up))g.cycleHotbar();if(edge(BUTTON.down))g.cycleCombatXP();const combo=down[BUTTON.ls]&&down[BUTTON.rs];if(edge(BUTTON.ls)&&combo)g.combat.cycleTarget();
   const leftStick=l3Press(this.l3Since,now,down[BUTTON.ls],edge(BUTTON.ls),combo);this.l3Since=leftStick.since;if(leftStick.sheath)g.toggleWeaponSheath();
   if(edge(7))g.beginInteraction("controller");if(!down[7]&&this.previous[7])g.combat.releaseBow("controller");if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;

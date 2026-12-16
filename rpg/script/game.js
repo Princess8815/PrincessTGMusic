@@ -31,7 +31,7 @@ import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,inte
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=willowfin-continue-1";
-import {QuestLog} from "./quest-log.js";
+import {QuestLog} from "./quest-log.js?v=quest-tracking-1";
 import {MobileControls} from "./mobile-controls.js";
 import {DesktopMouse} from "./desktop-mouse.js";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
@@ -55,7 +55,7 @@ import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=live-head-1";
-import {MapHUD} from "./maps.js?v=perf-212-1";
+import {MapHUD} from "./maps.js?v=quest-tracking-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
@@ -66,7 +66,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=perf-212-1";
-import {GamepadControls} from "./gamepad-controls.js?v=achievements-full-1";
+import {GamepadControls} from "./gamepad-controls.js?v=quest-tracking-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -87,7 +87,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=browser-audio-quiet-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=quest-tracking-1";
 
 export class VillageGame {
   constructor(audio) {

@@ -13,7 +13,8 @@ import {areaAtGlobal,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {regionInfo,areaInfo,areaCoordinateLabel,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
 import {regionAtTile} from "./geography.js";
-import {questMarkers,minimapQuestMarkers,drawQuestIcon} from './quest-log.js';
+import {questMarkers,minimapQuestMarkers,drawQuestIcon} from './quest-log.js?v=quest-tracking-1';
+import {trackedQuestTarget,drawQuestArrow} from './quest-tracking.js';
 export function drawMoleMarker(ctx,x,y,r=6){ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.fillStyle="#ca91f7";ctx.strokeStyle="#352447";ctx.lineWidth=1.5;ctx.fill();ctx.stroke();ctx.restore();}
 export class MinimapTerrain {
  constructor(canvas){this.canvas=canvas;}
@@ -107,7 +108,7 @@ export class MapHUD{
   const moved=Math.abs(px-(this.miniX??Infinity))+Math.abs(py-(this.miniY??Infinity))>.035;
   const facingChanged=this.miniFacing!==p.facing;this.miniFacing=p.facing;
   const turned=Math.abs(Math.atan2(Math.sin(yaw-(this.miniYaw??0)),Math.cos(yaw-(this.miniYaw??0))))>.025;
-  const questStamp=JSON.stringify([g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
+  const questStamp=JSON.stringify([g.questLog?.tracked,g.tutorial?.stage,g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
   if(this.miniScene===w&&!questChanged&&now-(this.lastMini??-1000)<83)return;
   if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
   if(this.mode==="world"&&this.canvas.offsetParent&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
@@ -127,6 +128,10 @@ export class MapHUD{
   // Pink arrow is player heading; yellow arrow is home bearing.
   drawPlayerArrow(c,center,center,playerMapDirection(p,g.renderer,yaw),7);
   if(marker){if(marker.tiles<.7){c.fillStyle="#ffdf72";c.strokeStyle="#26362a";c.lineWidth=1.5;c.beginPath();c.arc(center,center,8,0,Math.PI*2);c.stroke();}else drawHomeArrow(c,v,center,center,Math.max(13,marker.radius));}
+  const target=g.player.devEditing?null:trackedQuestTarget(g,g.questLog?.tracked);
+  const questVector=target?rotateMapVector({dx:target.x-px,dy:target.y-py},yaw):null;
+  drawQuestArrow(c,questVector,center,center);
+  const tracker=document.getElementById("rpg-tracked-quest");if(tracker){const label=target?target.label:"";if(tracker.textContent!==label){tracker.textContent=label;tracker.title=label;}tracker.hidden=!target;}
   const north=rotateMapVector({dx:0,dy:-1},yaw);c.fillStyle="#18382e";c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("N",center+north.dx*63,center+north.dy*63);
   const status=document.getElementById("rpg-home-distance");if(status){const label=marker?(marker.tiles<.7?"At home":home.label+" · "+Math.max(1,Math.round(marker.tiles))+" tiles"):"Home unavailable";if(status.textContent!==label)status.textContent=label;status.hidden=!marker;}
  }

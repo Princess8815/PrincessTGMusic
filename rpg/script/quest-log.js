@@ -1,5 +1,6 @@
 import {tutorialJournal} from "./willowfin-tutorial.js";
 import {ratJournal} from "./mayor-quest.js";
+import {trackingSelection} from "./quest-tracking.js";
 // Quest descriptions reveal only events the player has reached.
 export const QUEST_COLORS={unstarted:"#55baff",started:"#ffe078",completed:"#91e3a2"};
 export function fisherJournal(q,hasBrokenRod=false){
@@ -50,18 +51,39 @@ export function drawQuestIcon(c,q,r=7){
 }
 export class QuestLog{
  constructor(game){
-  this.game=game;this.selected=null;this.dialog=document.getElementById("quest-dialog");this.list=document.getElementById("quest-list");this.detail=document.getElementById("quest-detail");this.legend=document.getElementById("quest-legend");this.back=document.getElementById("quest-back");
+  this.game=game;this.selected=null;this.dialog=document.getElementById("quest-dialog");this.list=document.getElementById("quest-list");this.detail=document.getElementById("quest-detail");this.legend=document.getElementById("quest-legend");this.back=document.getElementById("quest-back");this.tracker=document.getElementById("quest-tracking-select");this.activeQuestIds=null;
+  this.tracker.onchange=()=>{this.setTracking(this.tracker.value||null);this.render();};
   document.getElementById("quest-open").onclick=()=>{if(!game.active||!game.world||document.querySelector("dialog[open]"))return;game.clearKeys();this.selected=null;this.render();this.dialog.showModal();};
   document.getElementById("quest-close").onclick=()=>this.close();
   this.back.onclick=()=>{const previous=this.selected;this.selected=null;this.render();[...this.list.children].find(b=>b.dataset.questId===previous)?.focus();};
   this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});
  }
  close(){if(this.dialog.open)this.dialog.close();}
+ setTracking(id){
+  this.tracked=id;
+  try{localStorage.setItem(this.trackingKey,JSON.stringify(id));}catch{}
+ }
+ syncTracking(quests){
+  const saves=this.game.saves,key="axolotl-rpg:quest-tracking:v1:"+(saves?.testMode?"test:":"")+(saves?.uid??"guest");
+  if(key!==this.trackingKey){
+   this.trackingKey=key;this.activeQuestIds=null;this.tracked=undefined;
+   try{const raw=localStorage.getItem(key);if(raw!==null){const stored=JSON.parse(raw);if(stored===null||typeof stored==="string")this.tracked=stored;}}catch{}
+  }
+  const active=quests.filter(q=>q.status==="started"&&!this.game.player?.completedQuests?.includes(q.id));
+  const ids=active.map(q=>q.id),next=trackingSelection(this.activeQuestIds,ids,this.tracked);
+  if(next!==this.tracked)this.setTracking(next);
+  if(this.activeQuestIds?.join(",")!==ids.join(",")){
+   const option=(value,title)=>{const o=this.tracker.ownerDocument.createElement("option");o.value=value;o.textContent=title;return o;};
+   this.tracker.replaceChildren(option("","Tracking off"),...active.map(q=>option(q.id,q.name)));
+  }
+  this.activeQuestIds=ids;
+  this.tracker.value=this.tracked??"";
+ }
  render(){
-  if(!this.game.fisherQuest)return;const quests=questEntries(this.game),q=quests.find(q=>q.id===this.selected);
+  if(!this.game.fisherQuest)return;const quests=questEntries(this.game),q=quests.find(q=>q.id===this.selected);this.syncTracking(quests);
   document.getElementById("quest-points").textContent=quests.filter(q=>q.status==="completed"&&q.id!=="abyssal_king_collectible").length+" Quest Points";
   this.list.hidden=Boolean(q);this.legend.hidden=Boolean(q);this.detail.hidden=!q;
-  if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;b.textContent=entry.name;b.setAttribute("aria-label",entry.name+", "+entry.status);b.onclick=()=>{this.selected=entry.id;this.render();this.back.focus();};return b;}));return;}
+  if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;const tracked=entry.id===this.tracked;b.textContent=entry.name+(tracked?" (Tracking)":"");b.setAttribute("aria-label",entry.name+", "+entry.status+(tracked?", tracking":""));b.onclick=()=>{this.selected=entry.id;this.render();this.back.focus();};return b;}));return;}
   const title=document.getElementById("quest-detail-name");title.textContent=q.name;title.className="quest-"+q.status;
   document.getElementById("quest-start").textContent=q.start;
   document.getElementById("quest-progress").replaceChildren(...q.notes.map((note,i)=>{const p=document.createElement("p");p.textContent=note;if(i<q.notes.length-1)p.className="quest-past-note";return p;}));

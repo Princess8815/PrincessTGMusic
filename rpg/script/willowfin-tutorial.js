@@ -88,7 +88,7 @@ export function movementHelpRows(device,keys=DEFAULT_KEYS){
 }
 export function marinaToolHint(game={}){
  const kind=game.mobile?.inputKind;
- const switchTool=kind==="xbox"?"Press X":kind==="playstation"?"Press Square":game.mobile?.touch||kind==="touch"?"Tap the tool slot":"Press "+keyLabel(game.controls?.keys?.tool??DEFAULT_KEYS.tool);
+ const switchTool=kind==="xbox"?"Press Y":kind==="playstation"?"Press Triangle":game.mobile?.touch||kind==="touch"?"Tap the tool slot":"Press "+keyLabel(game.controls?.keys?.tool??DEFAULT_KEYS.tool);
  return switchTool+" to switch tools. Select the hoe and till a grass tile.";
 }
 const BANTER=[
