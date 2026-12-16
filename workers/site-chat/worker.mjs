@@ -1,6 +1,7 @@
 import {CHAT_MESSAGE_LIMIT,chatMessageLength} from "../../script/chat-message-limit.mjs";
 import {filterChatProfanity,verifiedAdultForChat} from "./chat-safety.mjs";
 import {screenChatMessage} from "./openai-moderation.mjs";
+import {readRpgChatName,safeRpgChatName} from "./rpg-chat-name.mjs";
 import {verifyFirebaseIdentity} from "../cd-store/rewards.js";
 
 const DAY=86_400_000, RETENTION=14*DAY, ORIGIN=/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.princesstgcreations\.pages\.dev$/;
@@ -71,12 +72,12 @@ async function firebaseUser(req,env){
  if(typeof key!=="string"||key.length<32)throw err("Preview chat is not configured.",503);
  const hmac=await crypto.subtle.importKey("raw",enc.encode(key),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  const signed=new Uint8Array(await crypto.subtle.sign("HMAC",hmac,enc.encode("ptg-chat:"+uid)));
- return {actor:[...signed.slice(0,20)].map(n=>n.toString(16).padStart(2,"0")).join(""),staff:["admin","owner"].includes(role),adult:await verifiedAdultForChat(env.FIREBASE_PROJECT,uid,token)};
+ return {actor:[...signed.slice(0,20)].map(n=>n.toString(16).padStart(2,"0")).join(""),staff:["admin","owner"].includes(role),adult:await verifiedAdultForChat(env.FIREBASE_PROJECT,uid,token),rpgName:()=>readRpgChatName(env.FIREBASE_PROJECT,uid,token)};
 }
 export function createChat({authenticate=firebaseUser,clock=Date.now,displayName=label,screenMessage=screenChatMessage}={}){
  const name=actor=>displayName(actor)||label(actor);
  const mentionCode=actor=>actor.slice(0,7).toUpperCase();
- const hydrate=(m,session,filter=true)=>({id:m.id,actor:m.actor,name:name(m.actor),mentionCode:mentionCode(m.actor),body:filter?filterChatProfanity(m.body):m.body,created:m.created,own:m.actor===session.actor});
+ const hydrate=(m,session,filter=true)=>({id:m.id,actor:m.actor,name:m.rpg_name||name(m.actor),mentionCode:mentionCode(m.actor),body:filter?filterChatProfanity(m.body):m.body,created:m.created,own:m.actor===session.actor});
  return {async fetch(req,env){
   const origin=req.headers.get("Origin");
   const loopback=env.CHAT_ALLOW_LIVE_SERVER==="yes"&&["http://127.0.0.1:5502","http://localhost:5502"].includes(origin);
@@ -96,8 +97,25 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
    const inRpg=route==="/rpg-chat"||route.startsWith("/rpg-chat/");
    const room=inRpg?"axolotl-rpg":"site";
    const path=inRpg?"/chat"+route.slice("/rpg-chat".length):route;
+   const nameProjection=inRpg?", (SELECT name FROM rpg_chat_names WHERE actor=m.actor) AS rpg_name":"";
+   const publish=async id=>{
+    const visible=db.prepare("UPDATE chat_messages SET state='visible' WHERE id=? AND state='hidden'").bind(id);
+    if(!inRpg||typeof session.rpgName!=="function")return visible.run();
+    const current=(await db.prepare("SELECT name FROM rpg_chat_names WHERE actor=?").bind(actor).first())?.name;
+    const raw=await session.rpgName();
+    if(raw===undefined)return visible.run();
+    const next=safeRpgChatName(raw);
+    if(next===current)return visible.run();
+    let approved=false;
+    if(next&&screening){
+     try{approved=(await screenMessage(next,env.OPENAI_API_KEY))?.flagged===false;}catch{}
+    }
+    const update=approved?db.prepare("INSERT INTO rpg_chat_names(actor,name) VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET name=excluded.name").bind(actor,next):
+     db.prepare("DELETE FROM rpg_chat_names WHERE actor=?").bind(actor);
+    return db.batch([update,visible]);
+   };
    if(req.method==="GET"&&path==="/chat"){
-    const read=await db.prepare("SELECT id,actor,body,created FROM chat_messages WHERE room=? AND created>=? AND state='visible' AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.blocker=? AND b.blocked=chat_messages.actor) ORDER BY created DESC, id DESC LIMIT 50").bind(room,cutoff,actor).all();
+    const read=await db.prepare("SELECT m.id,m.actor,m.body,m.created"+nameProjection+" FROM chat_messages m WHERE m.room=? AND m.created>=? AND m.state='visible' AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.blocker=? AND b.blocked=m.actor) ORDER BY m.created DESC, m.id DESC LIMIT 50").bind(room,cutoff,actor).all();
     const blocks=await db.prepare("SELECT blocked FROM chat_blocks WHERE blocker=? ORDER BY blocked").bind(actor).all();
     const mute=await db.prepare("SELECT started,expires,reason FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first();
     const accepted=await db.prepare("SELECT actor FROM chat_rules_acceptance WHERE actor=? AND version=?").bind(actor,rulesVersion).first();
@@ -158,7 +176,7 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
       const active=await db.prepare("SELECT started,reason FROM chat_mutes WHERE actor=? AND expires>?").bind(actor,now).first();
       result=jsonify({id,held:true,autoMuted:active?.started===now&&active.reason===REPEAT_REASON},202);
      }else{
-      await db.prepare("UPDATE chat_messages SET state='visible' WHERE id=? AND state='hidden'").bind(id).run();
+      await publish(id);
       result=jsonify({id},201);
      }
     }
@@ -194,7 +212,7 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
     if(!session.staff)throw err("Staff only.",403);
     if(req.method==="GET"){
      const rows=(await db.prepare(`SELECT m.id,m.actor,m.body,m.created,m.state,
-        GROUP_CONCAT(DISTINCT r.reason) AS reasons, COUNT(*) AS count, MAX(r.reporter=?) AS held
+        GROUP_CONCAT(DISTINCT r.reason) AS reasons, COUNT(*) AS count, MAX(r.reporter=?) AS held${nameProjection}
        FROM chat_reports r JOIN chat_messages m ON m.id=r.message_id
        WHERE r.state='open' AND m.room=? AND m.created>=?
        GROUP BY m.id ORDER BY MAX(r.created) DESC LIMIT 50`).bind(AI_REPORTER,room,cutoff).all()).results??[];
@@ -237,7 +255,8 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
   await env.CHAT_DB.batch([
    env.CHAT_DB.prepare("DELETE FROM chat_reports WHERE message_id IN (SELECT id FROM chat_messages WHERE created<?)").bind(now-RETENTION),
    env.CHAT_DB.prepare("DELETE FROM chat_messages WHERE created<?").bind(now-RETENTION),
-   env.CHAT_DB.prepare("DELETE FROM chat_mutes WHERE expires<?").bind(now-DAY)
+   env.CHAT_DB.prepare("DELETE FROM chat_mutes WHERE expires<?").bind(now-DAY),
+   env.CHAT_DB.prepare("DELETE FROM rpg_chat_names WHERE NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.actor=rpg_chat_names.actor AND m.room='axolotl-rpg' AND m.state='visible')")
   ]);
  }};
 }

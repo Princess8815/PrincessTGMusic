@@ -51,6 +51,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   "Don’t post anyone’s private information or spam. External links are blocked; use #audio, #games, or #tools for approved site links.",
   "Report a message or block a member if needed. Chat mutes only prevent posting here; they do not restrict website or game access. Separate game bans are not issued from this chat panel."
  ])rulesList.append(el("li",text));
+ if(rpgRoom)rulesList.append(el("li","When you post in RPG Chat, your saved character name can be shown to other players. Names are also screened before being shown. Don't put private information in your character name."));
  const accept=button("Accept Chat Rules");accept.disabled=true;
  const screeningRule=el("li","When screening is enabled, your message text is sent to OpenAI before posting. Flagged messages are held for staff review.");screeningRule.hidden=true;rulesList.append(screeningRule);
  rules.append(rulesTitle,rulesList,accept,rulesBack);
@@ -88,6 +89,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const directCancel=button("Cancel",()=>closeDirect());
  direct.append(directCaption,directWhy,directDuration,directSubmit,directCancel);
  const chat=el("section");chat.className="gc-view gc-chat-view";chat.append(list,muted,form);
+ if(rpgRoom){const nameNote=el("p","Posting may show your saved character name to other players.");nameNote.className="gc-policy";form.before(nameNote);}
  const settings=el("section");settings.id="gc-settings-view";settings.className="gc-view gc-settings-view";settings.hidden=true;
  const settingsTitle=el("h3","Chat settings");settingsTitle.tabIndex=-1;
  const filterKey=()=>`ptg-chat-profanity:${user?.uid}`;

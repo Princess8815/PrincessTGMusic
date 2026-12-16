@@ -22,3 +22,8 @@ CREATE TABLE IF NOT EXISTS chat_mutes (
 CREATE TABLE IF NOT EXISTS chat_rules_acceptance (
  actor TEXT PRIMARY KEY, version TEXT NOT NULL, accepted_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS rpg_chat_names (
+ actor TEXT PRIMARY KEY,
+ name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 24)
+);

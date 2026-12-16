@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { createChat, mayUseChatPreview } from "./worker.mjs";
 export const origin="https://feat-site-global-chat.princesstgcreations.pages.dev";
-export function fixture({screenMessage}={}){
+export function fixture({screenMessage,rpgNames={}}={}){
  const sql=new DatabaseSync(":memory:");
  sql.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
  function wrap(q,args=[]){
@@ -19,7 +19,7 @@ export function fixture({screenMessage}={}){
  const actors={a:"a".repeat(40),b:"b".repeat(40),staff:"f".repeat(40)};
  const worker=createChat({authenticate:async req=>{
   const user=req.headers.get("Authorization")?.slice(7);
-  return actors[user]?{actor:actors[user],staff:user==="staff",adult:user==="staff"||user==="a"}:null;
+  return actors[user]?{actor:actors[user],staff:user==="staff",adult:user==="staff"||user==="a",rpgName:async()=>rpgNames[user]??null}:null;
  },clock:()=>now,screenMessage});
  const request=(user,path="/chat",data,whichOrigin=origin)=>worker.fetch(new Request("https://chat.test"+path,{method:data?"POST":"GET",headers:{
   Origin:whichOrigin,...(user?{Authorization:"Bearer "+user}:{}),...(data?{"Content-Type":"application/json"}:{})
@@ -252,4 +252,25 @@ test("open preview admits eligible accounts only while moderation is configured"
  assert.equal(mayUseChatPreview({...env,OPENAI_API_KEY:""},false,"user"),false);
  assert.equal(mayUseChatPreview({...env,CHAT_OPENAI_MODERATION:"no"},false,"user"),false);
  assert.equal(mayUseChatPreview({...env,CHAT_PREVIEW_SIGNED_IN_OPEN:"no"},false,"user"),false);
+});
+
+test("RPG chat uses screened names from authenticated character saves only",async()=>{
+ const screened=[];
+ const f=fixture({screenMessage:async text=>{screened.push(text);return {flagged:text==="Unsafe Adventurer"};},rpgNames:{a:"Willow Fern",b:"Unsafe Adventurer"}});
+ f.env.CHAT_OPENAI_MODERATION="yes";
+ await Promise.all([f.accept("a"),f.accept("b"),f.accept("staff")]);
+ const id=crypto.randomUUID();
+ assert.equal((await f.request("a","/rpg-chat",{id,body:"Hello Willowfin",name:"Spoofed Name"})).status,201);
+ assert.equal((await f.request("b","/rpg-chat",{id:crypto.randomUUID(),body:"Hi"})).status,201);
+ const rpg=await f.get("b","/rpg-chat");
+ assert.equal(rpg.messages.find(m=>m.id===id).name,"Willow Fern");
+ assert.equal(rpg.messages.find(m=>m.id===id).mentionCode,"AAAAAAA");
+ assert.equal(rpg.messages.find(m=>m.own).name,"Member BBBBBBB");
+ assert.ok(screened.includes("Willow Fern"));
+ assert.ok(!screened.includes("Spoofed Name"));
+ assert.equal((await f.request("b","/rpg-chat/report",{id,reason:"other"})).status,200);
+ assert.equal((await f.get("staff","/rpg-chat/moderation")).reports[0].name,"Willow Fern");
+ f.advance(2600);
+ assert.equal((await f.send("a","Site hello")).status,201);
+ assert.equal((await f.get("b")).messages[0].name,"Member AAAAAAA");
 });
