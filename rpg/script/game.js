@@ -33,7 +33,7 @@ import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=willowfin-continue-1";
 import {QuestLog} from "./quest-log.js?v=quest-tracking-1";
-import {MobileControls} from "./mobile-controls.js";
+import {MobileControls} from "./mobile-controls.js?v=controller-menu-focus-2";
 import {DesktopMouse,resumeScreenshotGameplay} from "./desktop-mouse.js";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
 import {wateringCanSource} from "./watering-can-art.js";
@@ -67,7 +67,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=perf-212-1";
-import {GamepadControls} from "./gamepad-controls.js?v=quest-tracking-1";
+import {GamepadControls} from "./gamepad-controls.js?v=controller-menu-focus-2";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -290,7 +290,7 @@ export class VillageGame {
     if(this.frame!==null) cancelAnimationFrame(this.frame);
     this.frame=null;this.screen.hidden=true;document.body.classList.remove("in-game");
     document.querySelector(".home").hidden=false;document.querySelector(".village").hidden=false;
-    this.mobile.releaseLandscape();document.getElementById("play-button").focus();
+    this.mobile.releaseLandscape();if(this.gamepad.active)this.gamepad.focusTitle();else document.getElementById("play-button").focus();
   }
   async resetProgress(){
     if(!this.active||!this.saves||this.saves.resetting||this.saves.deathPending)return;

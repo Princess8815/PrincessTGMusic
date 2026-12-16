@@ -29,7 +29,7 @@ export function installControllerLauncher({canOpen=()=>!document.querySelector("
   const entry=CONTROLLER_GAMES[selected];if(!entry)return;
   const url=new URL(entry.path,root);close();
   if(playCurrent&&location.pathname.replace(/\/$/,"/index.html")===url.pathname)playCurrent();
-  else location.assign(url.href);
+  else {try{sessionStorage.setItem("ptg:rpg-controller-launch",String(Date.now()));}catch{}location.assign(url.href);}
  }
  function open(){
   if(dialog||!document.body||!canOpen())return;

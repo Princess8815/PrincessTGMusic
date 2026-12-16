@@ -50,6 +50,7 @@ export function submenuButtons(root,visibleButton=visible){
 export class GamepadControls{
  constructor(game){
   this.game=game;this.keys=new Set();this.l3Since=null;this.previous=[];this.index=null;this.active=false;this.last=0;this.nextNav=0;this.navKey="";this.focus=null;this.scope=null;this.focusKey=null;this.contextKey=null;this.cursor=null;this.fishingKey=null;this.ps=false;
+  try{const stamp=Number(sessionStorage.getItem("ptg:rpg-controller-launch"));this.launchHandoff=stamp>0&&Date.now()-stamp<15000;sessionStorage.removeItem("ptg:rpg-controller-launch");}catch{}
   this.status=document.createElement("div");this.status.className="rpg-controller-status";this.status.hidden=true;this.status.setAttribute("role","status");(game.screen.querySelector(".game-bottom")??game.screen).append(this.status);
   this.help=document.createElement("div");this.help.className="rpg-controller-menu-help";this.help.hidden=true;document.body.append(this.help);
   this.cursorEl=document.createElement("div");this.cursorEl.className="rpg-controller-cursor";this.cursorEl.hidden=true;document.body.append(this.cursorEl);
@@ -65,10 +66,24 @@ export class GamepadControls{
  activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.hidden=true;this.game.mobile?.setInput(this.ps?"playstation":"xbox");}
  labels(){return this.ps?{a:"Cross",b:"Circle",x:"Square",y:"Triangle",lb:"L1",rb:"R1",lt:"L2",rt:"R2"}:{a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"};}
  clearFocus(){this.focus?.classList.remove("rpg-pad-focus");this.focus=null;this.focusKey=null;this.contextKey=null;this.cursor=null;this.cursorEl.hidden=true;}
+ primeMenu(root,id){
+  if(!this.active||!root||root.hidden)return;
+  this.l3Since=null;this.game.desktopMouse?.resumeController();this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;
+  document.body.append(this.help,this.cursorEl);this.help.hidden=true;
+  this.setFocus(document.getElementById(id));
+ }
+ focusTitle(){this.primeMenu(document.querySelector(".home"),"play-button");}
+ focusPause(){this.primeMenu(this.game.mobile.actions,"rpg-resume-game");}
  releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}if(this.game.life)this.game.life.netPad={x:0,y:0};}
  poll(now){requestAnimationFrame(t=>this.poll(t));const dt=Math.min(.05,Math.max(0,(now-this.last)/1000));this.last=now;const pad=this.detect();
   if(!pad){if(this.index!==null)this.disconnect();return;}
-  if(this.index!==pad.index){this.index=pad.index;this.previous=[];this.neutral=true;this.resumeInput=false;if(!this.game.active&&!activeDialog()){this.activate(pad);this.scope=document.querySelector(".home");this.setFocus(document.getElementById("play-button"));}}
+  if(this.index!==pad.index){
+   const home=document.querySelector(".home"),atTitle=!this.game.active&&!this.game.entering&&home&&!home.hidden&&!activeDialog();
+   // Some browsers expose the pad only on its first press. The title may use
+   // that press, but a button carried over from the site launcher cannot.
+   this.index=pad.index;this.previous=[];this.neutral=Boolean(!atTitle||this.launchHandoff);this.launchHandoff=false;this.resumeInput=false;
+   if(atTitle&&!document.hidden&&document.hasFocus()){this.activate(pad);this.focusTitle();}
+  }
   const down=pad.buttons.map((b,i)=>i===BUTTON.lt||i===BUTTON.rt?(this.previous[i]?b.value>.30:b.value>.70):!!b.pressed||b.value>.55),edge=i=>down[i]&&!this.previous[i],lx=pad.axes[0]??0,ly=pad.axes[1]??0,rx=pad.axes[2]??0,ry=pad.axes[3]??0;
   const [x,y]=stickVector(lx,ly),[cx,cy]=stickVector(rx,ry,.18);const dpadX=Number(!!down[15])-Number(!!down[14]),dpadY=Number(!!down[13])-Number(!!down[12]);
   if(document.hidden||!document.hasFocus()){if(!this.resumeInput)this.suspend();this.previous=down;return;}
@@ -122,7 +137,7 @@ export class GamepadControls{
    if(edge(3))this.all(root);
    this.menuHelp(root,l);return;
   }
-  if(g.mobile?.menuOpen){const root=g.mobile.actions;if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;}if(edge(1)||edge(9)){g.mobile.setMenu(false);this.clearFocus();return;}this.focusFirst(root);const dir=navDirection(x,y),key=dir?.join(",")??"";if(key&&(key!==this.navKey||now>=this.nextNav)){this.navigate(root,...dir);this.nextNav=now+(key!==this.navKey?330:175);}this.navKey=key;if(edge(4)||edge(5)){const items=this.candidates(root),i=items.indexOf(this.focus);if(items.length)this.setFocus(items[(Math.max(0,i)+(edge(5)?1:-1)+items.length)%items.length]);}if(edge(0))this.confirm(root);return;}
+  if(g.mobile?.menuOpen){const root=g.mobile.actions;if(this.scope!==root)this.focusPause();if(edge(1)||edge(9)){g.mobile.setMenu(false);this.clearFocus();return;}this.focusFirst(root);const dir=navDirection(x,y),key=dir?.join(",")??"";if(key&&(key!==this.navKey||now>=this.nextNav)){this.navigate(root,...dir);this.nextNav=now+(key!==this.navKey?330:175);}this.navKey=key;if(edge(4)||edge(5)){const items=this.candidates(root),i=items.indexOf(this.focus);if(items.length)this.setFocus(items[(Math.max(0,i)+(edge(5)?1:-1)+items.length)%items.length]);}if(edge(0))this.confirm(root);return;}
   this.scope=null;this.clearFocus();this.help.hidden=true;this.navKey="";
   // Any gameplay button or deliberate stick input leaves stale mouse cursor
   // mode without needing mouse capture or disturbing an open menu.
