@@ -2,19 +2,19 @@ export const VERSION=2, CHECKPOINT="arcadeCheckpoint";
 export const BRONZE_GEAR=["bronze_helmet","bronze_chestplate","bronze_leggings","bronze_gloves","bronze_boots","bronze_long_sword","bronze_shield"];
 export const RANGED_GEAR=["wooden_short_bow","leather_helmet","leather_chestplate","leather_leggings","leather_gloves","leather_boots"];
 export const OBJECTIVES={
- villageIntro:"Talk to Marina about meeting the village.",introductions:"Introduce yourself to five different axolotls.",villageDone:"Return to Marina.",
+ villageIntro:"Talk to Coralie about meeting the village.",introductions:"Introduce yourself to five different axolotls.",villageDone:"Return to Coralie.",
  smithIntro:"Speak to the blacksmith, Ember Flint.",mine:"Mine and collect one copper ore and one tin ore.",oreReturn:"Bring the copper and tin to the blacksmith.",
  smelt:"Use the smeltery to make one bronze bar from copper and tin.",barReturn:"Take your bronze bar to the blacksmith.",
  smith:"Use the anvil to smith a bronze dagger.",daggerReturn:"Show your bronze dagger to the blacksmith.",equip:"Equip and select your bronze dagger.",
  slimeIntro:"Hear the blacksmith's advice.",slime:"Defeat one slime with your bronze dagger.",bronzeReward:"Return to the blacksmith.",
- oldFin:"Complete Fishermen's Lost Rod with Old Fin.",oldFinDone:"Talk to Marina about Old Fin's rod.",fishIntro:"Learn to fish with Marina.",fish:"Catch one fish with a rod.",
- fishDone:"Show Marina your catch. Aqualily has something to say.",logsIntro:"Talk to Aqualily about finding fuel.",logs:"Chop and collect a standard log.",tinderbox:"Return to Aqualily with the log.",
- fire:"Use a log in your inventory with a tinderbox to light a fire outside.",cookIntro:"Listen to Aqualily's cooking advice.",cook:"Interact with a campfire and cook your tutorial fish.",
- cookDone:"Tell Aqualily how your first meal turned out.",ranged:"Listen to Aqualily's advice about ranged combat.",rangeLog:"Chop and collect another standard log.",
- shaftsIntro:"Take the log back to Aqualily.",shafts:"Use Fletching to make one batch of arrow shafts.",arrowsIntro:"Talk to Aqualily for your arrow supplies.",
- arrows:"Craft 100 bronze arrows in Fletching.",rangedEquipment:"Return to Aqualily for your bow and leather armor.",
- rangedEquip:"Equip your shortbow, bronze arrows, and beginner leather armor.",arcadeIntro:"Talk to Aqualily about the arcade.",arcade:"Speak to the Range Master at the village arcade and finish one archery round. No minimum score.",
- arcadeDone:"Return to Aqualily after your arcade round.",[CHECKPOINT]:"Willowfin training checkpoint reached. Your tutorial continues in a future update."
+ oldFin:"Complete Fishermen's Lost Rod with Old Fin.",oldFinDone:"Talk to Coralie about Old Fin's rod.",fishIntro:"Learn to fish with Coralie.",fish:"Catch one fish with a rod.",
+ fishDone:"Show Coralie your catch. Puddleton has something to say.",logsIntro:"Talk to Puddleton about finding fuel.",logs:"Chop and collect a standard log.",tinderbox:"Return to Puddleton with the log.",
+ fire:"Use a log in your inventory with a tinderbox to light a fire outside.",cookIntro:"Listen to Puddleton's cooking advice.",cook:"Interact with a campfire and cook your tutorial fish.",
+ cookDone:"Tell Puddleton how your first meal turned out.",ranged:"Listen to Puddleton's advice about ranged combat.",rangeLog:"Chop and collect another standard log.",
+ shaftsIntro:"Take the log back to Puddleton.",shafts:"Use Fletching to make one batch of arrow shafts.",arrowsIntro:"Talk to Puddleton for your arrow supplies.",
+ arrows:"Craft 100 bronze arrows in Fletching.",rangedEquipment:"Return to Puddleton for your bow and leather armor.",
+ rangedEquip:"Equip your shortbow, bronze arrows, and beginner leather armor.",arcadeIntro:"Talk to Puddleton about the arcade.",arcade:"Speak to the Range Master at the village arcade and finish one archery round. No minimum score.",
+ arcadeDone:"Return to Puddleton after your arcade round.",[CHECKPOINT]:"Willowfin training checkpoint reached. Your tutorial continues in a future update."
 };
 export const FARM_STAGES=["intro","marina","till","plant","water"];
 const OLD_STAGES=["aqualily","wood","fletch","fire","jump","melee","oldFin","fish","chapterBreak"];

@@ -75,7 +75,7 @@ export function trackedQuestTarget(g,id){
   if(!stage||stage==="intro")return null;
   if(stage==="arcadeCheckpoint")return null;
   const t=w.tileSize??48;
-  const marina=named(w,"tutorial-marina","Marina"),aqualily=named(w,"tutorial-aqualily","Aqualily"),old=named(w,"old-fin","Old Fin");
+  const marina=named(w,"tutorial-marina","Coralie"),aqualily=named(w,"tutorial-aqualily","Puddleton"),old=named(w,"old-fin","Old Fin");
   const forge=interiors.forge,smith=interiors.blacksmith;
   const ember=named(smith,"blacksmith-worker","Ember Flint")??connect("blacksmith","Blacksmith");
   const station=(scene,service,label)=>point(service,scene?.objects?.find(o=>o.type==="service"&&o.service===service),label)??connect(service,label);

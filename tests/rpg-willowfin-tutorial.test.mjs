@@ -120,7 +120,7 @@ test("only the story opening is a narrated film",()=>{
  assert.match(audio,/this.musicVolume\*\(narration \? \.17 : 1\)/);
 });
 
-test("Marina's tool hint uses the active device or the remapped keyboard binding",()=>{
+test("Coralie's tool hint uses the active device or the remapped keyboard binding",()=>{
  assert.match(marinaToolHint({mobile:{inputKind:"xbox",touch:true}}),/^Press Y to switch tools/);
  assert.match(marinaToolHint({mobile:{inputKind:"playstation"}}),/^Press Triangle to switch tools/);
  assert.match(marinaToolHint({mobile:{touch:true}}),/^Tap the tool slot/);
@@ -128,13 +128,13 @@ test("Marina's tool hint uses the active device or the remapped keyboard binding
  assert.match(marinaToolHint(),/^Press T to switch tools.*hoe/);
 });
 
-test("Marina teaches the watering can and talking using real device bindings",()=>{
+test("Coralie teaches the watering can and talking using real device bindings",()=>{
  assert.match(marinaToolHint({mobile:{inputKind:"playstation"}},"watering_can"),/^Press Triangle.*watering can.*press R2/);
  const touch=marinaToolHint({mobile:{inputKind:"touch"}},"watering_can");assert.match(touch,/^Tap the tool slot.*watering can.*tap Interact/);assert.doesNotMatch(touch,/rain/i);
  assert.match(marinaTalkHint({controls:{keys:{interact:"f"}}},true),/five different axolotls.*press F/);
 });
 
-test("Marina reveals the tool hint only after her dialogue successfully hands over seeds",()=>{
+test("Coralie reveals the tool hint only after her dialogue successfully hands over seeds",()=>{
  const g={inventory:{capacityFor:()=>4,add:()=>true},player:{equipment:{get:()=>null}},renderer:{},paused:()=>false,mobile:{inputKind:"xbox"}};
  let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),hint:{style:{setProperty(){}},dataset:{},hidden:true,textContent:""},lessonAnchor:()=>({x:65,y:40}),
   show(rows,finish){lines=rows;complete=finish;},setStage(stage){this.stage=stage;},updateHint:WillowfinTutorial.prototype.updateHint};
@@ -154,7 +154,7 @@ test("admin restart saves only the tutorial reset, preserves other progress and 
  const g={active:true,loading:{hidden:true},world,player:{mapId:"outside",x:1,y:2,character},
   featureState:features,combat:{stop(){}},renderer:{},expedition:{update(){}},renderQuest(){},
   adminTest:{allowed:true},saves:{uid:"admin",auth:{currentUser:{uid:"admin"}},save:()=>false}};
- const npc={name:"Aqualily",x:4,home:{x:3},walkingIn:true};
+ const npc={name:"Puddleton",x:4,home:{x:3},walkingIn:true};
  const t={game:g,hint:{},npcs:[npc],syncPeople:WillowfinTutorial.prototype.syncPeople,greeted:true};
  assert.equal(await WillowfinTutorial.prototype.restartOpening.call(t),false);
  assert.equal(g.player.mapId,"outside");assert.equal(features[TUTORIAL_ID],previous);assert.equal(npc.walkingIn,true);
@@ -173,7 +173,7 @@ test("admin restart saves only the tutorial reset, preserves other progress and 
  assert.equal(saves,1);
 });
 
-test("first-person watering points at Marina or shows no hint, never the reticle",()=>{
+test("first-person watering points at Coralie or shows no hint, never the reticle",()=>{
  const marina={id:"tutorial-marina",x:3,y:4},scene={tileSize:48,objects:[marina]};
  const coords=[];const view={shown:true,lessonHintPosition:(_s,x,y)=>{coords.push([x,y]);return {x:64,y:38};}};
  const game={scene,player:{x:120,y:220},renderer:{view,firstPersonActive:true}};

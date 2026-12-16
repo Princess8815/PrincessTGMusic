@@ -23,7 +23,7 @@ export class CharacterPreview{
 
 // One offscreen renderer for all dialogue and chat portraits. Snapshot before
 // reusing its canvas; cached bitmaps keep chat feed redraws out of WebGL.
-const portraitKeys=["skin","belly","gills","eyeColor","accessoryColor","eyes","gillStyle","tail","pattern","head","face","neck","blush","tutorialCostume"];
+const portraitKeys=["skin","belly","gills","eyeColor","accessoryColor","eyes","gillStyle","tail","pattern","head","face","neck","blush","tutorialCostume","bodyModel"];
 const portraits=new Map();
 let portraitPreview,portraitQueue=Promise.resolve(),portraitDisabled=false;
 export function characterPortraitUrl(appearance={}){

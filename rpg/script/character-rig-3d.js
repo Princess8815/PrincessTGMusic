@@ -1,3 +1,5 @@
+import {buildWillowfinSister} from "./willowfin-sister-models.js";
+
 // Visual-only articulated character rig. All pivots use the original model's scale.
 export const RIG_PIVOTS={body:[0,.37,0],head:[0,.70,0],tail:[0,.27,-.13],leftArm:[-.27,.56,.025],rightArm:[.27,.56,.025],leftElbow:[-.30,.39,.065],rightElbow:[.30,.39,.065],leftLeg:[-.18,.32,0],rightLeg:[.18,.32,0],leftKnee:[-.18,.17,.02],rightKnee:[.18,.17,.02],leftGill:[-.30,.79,0],rightGill:[.30,.79,0]};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -34,6 +36,7 @@ export function buildRig(T,group,piece,appearance,armor){
  const origin={root:[0,0,0],...RIG_PIVOTS};
  for(const name of Object.keys(RIG_PIVOTS)){const p=parent[name]??"root",g=new T.Group();parts[name]=g;const v=origin[name],a=origin[p];g.position.set(v[0]-a[0],v[1]-a[1],v[2]-a[2]);parts[p].add(g);}
  const at=(part,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin")=>{const p=origin[part];return piece(parts[part],type,c,x-p[0],y-p[1],z-p[2],w,h,d,ry,rz,finish);};
+ if(!buildWillowfinSister(T,at,appearance)){
  const {skin,belly,gill,eye,accessory}=appearance;
  at("body","ball",skin,0,.42,0,.46,.57,.39);at("body","ball",belly,0,.39,.145,.30,.40,.15);
  at("head","ball",skin,0,.77,.03,.68,.45,.51);
@@ -77,6 +80,7 @@ export function buildRig(T,group,piece,appearance,armor){
   at("body","ball",0xd6eeaa,.098,.49,.221,.087,.087,.038,0,0,"gloss");
   at("head","ball",0x194667,.17,.98,-.03,.35,.113,.35,0,-.16);
   at("head","ball",0x8de3cd,.27,1.035,.034,.14,.038,.17,0,.27);
+ }
  }
  armor((type,c,x,y,z,w,h,d,ry=0,rz=0,part="body",finish="metal")=>at(part,type,c,x,y,z,w,h,d,ry,rz,finish),appearance.gear);
  const grip=new T.Group();grip.position.set(0,-.12,.065);parts.rightElbow.add(grip);parts.grip=grip;

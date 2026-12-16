@@ -2,7 +2,7 @@
 export const WILLOWFIN_ONBOARDING_DIALOGUE = {
   "village": [
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Look at that! Your very own little farm!",
       "expression": "celebrate"
     },
@@ -11,7 +11,7 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "Now what?"
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Well, unless you plan on staring at the dirt until something grows, you should probably explore Willowfin."
     },
     {
@@ -19,17 +19,17 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "I suppose I don't really know anyone here yet."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Exactly! Go introduce yourself to five axolotls. Everyone here has a story, and some might even have something interesting for you to do."
     }
   ],
   "villageDone": [
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Making friends already? You'll fit right in!"
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Speaking of meeting people, the blacksmith was asking about you earlier. Something about making sure our newest adventurer doesn't wander into the wilderness completely unprepared."
     },
     {
@@ -37,7 +37,7 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "That sounds reasonable."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Go see him! I'll catch up with you later."
     }
   ],
@@ -197,7 +197,7 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
   ],
   "oldFinDone": [
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "You're back! How did things go with Old Fin?"
     },
     {
@@ -205,7 +205,7 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "Pretty well. He even let me keep his fishing rod."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "He did?! Old Fin barely lets anyone touch his fishing equipment!"
     },
     {
@@ -213,17 +213,17 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "Is that unusual?"
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Last time I asked to borrow something, he gave me a stick and told me to use my imagination."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Come on! Now that you've got a fishing rod, I can teach you how to catch your own food."
     }
   ],
   "fish": [
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Fishing is wonderful. Just you, the water, the peaceful sounds of nature..."
     },
     {
@@ -231,17 +231,17 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "And the fish?"
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Ideally, yes. Otherwise, you're just holding a stick near some water."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Find a fishing spot, get your rod ready and give it a try!"
     }
   ],
   "fishDone": [
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "You caught one! Look at you, already becoming a proper fisher!",
       "expression": "celebrate"
     },
@@ -250,29 +250,29 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "Can I eat it?"
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Of course! We just need to cook it first. I can teach you how to..."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Absolutely not.",
       "expression": "approach"
     },
     {
-      "speaker": "Marina",
-      "text": "Aqualily!"
+      "speaker": "Coralie",
+      "text": "Puddleton!"
     },
     {
-      "speaker": "Aqualily",
-      "text": "Marina might know how to catch fish, but if you want something edible, you're better off listening to me.",
+      "speaker": "Puddleton",
+      "text": "My sister Coralie can catch fish, but if you want something edible, you're better off listening to me.",
       "expression": "armsCrossed"
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "That happened one time!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "You burned a hundred fish in a row."
     },
     {
@@ -280,48 +280,48 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "A hundred?"
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "I was having a bad day..."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "The fish were having a considerably worse one."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "They didn't all look that burned...",
       "expression": "blush"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "One of them was mistaken for coal."
     }
   ],
   "logs": [
     {
-      "speaker": "Aqualily",
-      "text": "Right, newcomer. Before Marina commits another culinary disaster, let's get you something to cook with."
+      "speaker": "Puddleton",
+      "text": "Right, newcomer. Before Coralie commits another culinary disaster, let's get you something to cook with."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Find a tree and chop yourself a log."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "I could have taught that part!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "I'm sure the tree appreciates your restraint."
     }
   ],
   "tinderbox": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Good. You've got your fuel. Now you need something to light it with."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Here, take this tinderbox. Keep it somewhere handy. You never know when you'll need a fire out in the wilderness."
     },
     {
@@ -329,29 +329,29 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "Just light the log?"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "That's right. Somewhere sensible, preferably."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "And away from your house!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Speaking from experience again?"
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "No comment."
     }
   ],
   "cook": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "There we go. A proper fire."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Interact with it and select the fish you caught earlier."
     },
     {
@@ -359,37 +359,37 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "What if I burn it?"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "It happens. As your cooking level improves, you'll burn food less often. You'll also be able to prepare more interesting meals."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "And if you do burn it, don't feel bad!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Just don't do it ninety-nine more times."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "You're never going to forget that, are you?"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Not a chance."
     }
   ],
   "cookDone": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Nicely done. Your first meal."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "It smells amazing!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "That's because it doesn't smell like smoke and regret."
     },
     {
@@ -397,18 +397,18 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "Do you two always argue like this?"
     },
     {
-      "speaker": "Marina and Aqualily",
+      "speaker": "Coralie and Puddleton",
       "text": "No!",
       "expression": "exchangeGlances"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Anyway..."
     }
   ],
   "ranged": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Bronze armor, longsword, shield. I take it you've visited the blacksmith?",
       "expression": "examine"
     },
@@ -417,7 +417,7 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "He helped me get started."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Good equipment, but there's one little problem with melee combat."
     },
     {
@@ -425,15 +425,15 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "What's that?"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "You've got to get close enough for whatever you're fighting to hit you back."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Which isn't particularly pleasant when it's something with very large teeth."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Exactly. Sometimes keeping your distance is the smarter option."
     },
     {
@@ -441,35 +441,35 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "You're going to teach me archery?"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Now you're catching on. Go get another log. We've got some arrows to make."
     }
   ],
   "shafts": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Most adventurers buy their arrows. The clever ones know how to make their own."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Take that log and fletch it into arrow shafts."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "You'd be surprised how many things you can make from a single piece of wood!"
     },
     {
-      "speaker": "Aqualily",
-      "text": "Yes, Marina. We are currently demonstrating one of them."
+      "speaker": "Puddleton",
+      "text": "Yes, Coralie. We are currently demonstrating one of them."
     }
   ],
   "arrows": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Good. You've got the shafts, but they won't fly particularly well without feathers, and they won't do much damage without tips."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Here. Take these feathers, bronze arrowtips and some extra shafts."
     },
     {
@@ -477,21 +477,21 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "That's quite a lot."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "You'll go through them faster than you think."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Attach the feathers and bronze tips to your shafts. Once you're done, you'll have your first batch of ammunition."
     }
   ],
   "rangedEquipment": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Not bad at all. Now, unless you're planning on throwing those arrows by hand, you'll need one of these."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "And some leather armor. Heavy metal armor can interfere with your accuracy when using a bow."
     },
     {
@@ -499,41 +499,41 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "So I shouldn't always wear my strongest armor?"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Strongest doesn't always mean best. Different fighting styles need different equipment."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "And leather is much more comfortable!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "We're discussing combat effectiveness, not pajamas."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Before you go shooting at anything dangerous, I want you to practice somewhere safe."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "The arcade!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "For once, we agree."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "We should celebrate!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Don't push it."
     }
   ],
   "arcadeIntro": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "There's an archery game inside the village arcade. I've arranged for you to play your first round for free."
     },
     {
@@ -541,29 +541,29 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "Is there a score I need to beat?"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "No. You're learning, not competing. I want you to get comfortable aiming and firing."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "And don't shoot the little axolotl targets! You'll lose points!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "I'm more concerned about them learning not to shoot actual axolotls."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "That too!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Go play a round and come back when you're finished."
     }
   ],
   "arcadeDone": [
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Well? How did it feel?"
     },
     {
@@ -571,32 +571,32 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
       "text": "Definitely different from using a sword."
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "That's the point. You've got options now. Knowing when to use them is what separates a good adventurer from a reckless one."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Look how much you've learned already! Farming, mining, smithing, fishing, woodcutting, firemaking, cooking, fletching and two different ways to fight!",
       "expression": "celebrate"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "And somehow, we haven't had to drag you to a healer yet."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "I'm proud of you!"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Yeah... you're doing alright, newcomer."
     },
     {
-      "speaker": "Marina",
+      "speaker": "Coralie",
       "text": "Was that a compliment?"
     },
     {
-      "speaker": "Aqualily",
+      "speaker": "Puddleton",
       "text": "Don't make it weird."
     }
   ]

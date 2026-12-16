@@ -51,8 +51,8 @@ test("interior tracking uses doors and stairs, then the boss and the turn-in NPC
 test("unlocated tutorial tasks point back to the NPC who gave the lesson",()=>{
  const g=fixture(),aim=()=>trackedQuestTarget(g,TUTORIAL_ID);
  assert.equal(aim(),null);
- g.featureState[TUTORIAL_ID].stage="water";assert.equal(aim().label,"Marina");
- g.featureState[TUTORIAL_ID].stage="fletch";assert.equal(aim().label,"Aqualily");
+ g.featureState[TUTORIAL_ID].stage="water";assert.equal(aim().label,"Coralie");
+ g.featureState[TUTORIAL_ID].stage="fletch";assert.equal(aim().label,"Puddleton");
  g.featureState[TUTORIAL_ID].stage="oldFin";g.fisherQuest.stage=1;assert.equal(aim().label,"Slime Meadow");
 });
 
