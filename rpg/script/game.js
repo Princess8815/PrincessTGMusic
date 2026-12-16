@@ -66,12 +66,12 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js";
-import {GamepadControls} from "./gamepad-controls.js?v=chat-wheel-1";
+import {GamepadControls} from "./gamepad-controls.js?v=rpg-chat-controller-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
-import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem} from "./farming.js";
+import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem} from "./farming.js?v=nearest-seeds-1";
 import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing.js";
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";

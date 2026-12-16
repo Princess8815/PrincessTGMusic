@@ -98,10 +98,23 @@ function nearbyPlot(g){
  if(g.scene.id!=="outside")return null;const p=g.player,t=g.world.tileSize,[dx,dy]=({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]})[p.facing]??[0,1],x=Math.floor(p.x/t)+dx,y=Math.floor(p.y/t)+dy;
  return g.world.farmPlots?.[key(x,y)]?{x,y,plot:g.world.farmPlots[key(x,y)]}:null;
 }
+export function nearestPlantablePlots(world,p){
+ const t=world.tileSize,[dx,dy]=({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]})[p.facing]??[0,1];
+ const frontX=Math.floor(p.x/t)+dx,frontY=Math.floor(p.y/t)+dy;
+ const candidates=[];
+ for(const [id,plot] of Object.entries(world.farmPlots??{})){
+  if(plot.crop||plot.dead)continue;
+  const [x,y]=id.split(",").map(Number);
+  if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||!farmTile(world,x,y))continue;
+  const distance=((x+.5)*t-p.x)**2+((y+.5)*t-p.y)**2;
+  candidates.push({plot,x,y,distance,front:x===frontX&&y===frontY});
+ }
+ return candidates.sort((a,b)=>a.distance-b.distance||Number(b.front)-Number(a.front)||a.y-b.y||a.x-b.x).map(c=>c.plot);
+}
 function plantMenu(g){
- const hud=g.servicesHUD;if(!hud.open({name:"Farm seeds",heading:"Plant all available tilled plots",empty:""},"farm-seeds"))return;
+ const hud=g.servicesHUD;if(!hud.open({name:"Farm seeds",heading:"Plant nearest empty plots first",empty:""},"farm-seeds"))return;
  const content=hud.content,draw=()=>{
-  content.replaceChildren();const plots=Object.values(g.world.farmPlots).filter(p=>!p.crop),season=calendarAt(g.clock.minutes).season;
+  content.replaceChildren();const plots=nearestPlantablePlots(g.world,g.player),season=calendarAt(g.clock.minutes).season;
   const heading=document.createElement("p");heading.textContent=plots.length+" empty tilled plots · "+season;content.append(heading);
   const eligible=Object.values(cropDefs(g.world)).filter(d=>d.seasons.includes(season));const wild=Math.min(plots.length,g.inventory.count("wild_seed"));if(wild&&eligible.length){const b=document.createElement("button");b.textContent="Plant "+wild+" wild seeds · any seasonal crop";b.onclick=()=>{if(!g.inventory.exchange([{id:"wild_seed",quantity:wild}],[]))return;for(const p of plots.slice(0,wild)){const d=eligible[Math.floor(Math.random()*eligible.length)];Object.assign(p,{crop:d.id,growth:0,dead:false});}waterNewPlotsInRain(g);g.tutorial?.event("plant");draw();};content.append(b);}
   for(const d of Object.values(cropDefs(g.world))){

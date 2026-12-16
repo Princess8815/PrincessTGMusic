@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {GamepadControls} from "../rpg/script/gamepad-controls.js";
+import {GamepadControls,rpgChatPadAction,BUTTON} from "../rpg/script/gamepad-controls.js";
 import {openRpgWheelChat} from "../rpg/script/quick-wheel.js";
 import {WHEEL_POSITIONS,nextWheelChoice,wheelChoice} from "../rpg/script/quick-wheel-input.js";
 
@@ -14,6 +14,16 @@ test("the original upper-right Chat slot stays in place and opens the existing R
  ["#ptg-global-chat-panel",{get open(){return opened;}}]]);
  assert.equal(openRpgWheelChat({querySelector:s=>nodes.get(s)}),true);
  assert.equal(openRpgWheelChat({querySelector:()=>null}),false);
+});
+
+test("RPG chat hides its home bubble and offers controller typing, sending and back",()=>{
+ const pressed=(...buttons)=>i=>buttons.includes(i);
+ assert.equal(rpgChatPadAction(pressed(BUTTON.x)),"type");
+ assert.equal(rpgChatPadAction(pressed(BUTTON.y)),"send");
+ assert.equal(rpgChatPadAction(pressed(BUTTON.b,BUTTON.y)),"back");
+ assert.equal(rpgChatPadAction(pressed(BUTTON.a)),null);
+ const css=readFileSync(new URL("../rpg/styles/quick-wheel.css",import.meta.url),"utf8");
+ assert.match(css,/\.ptg-global-chat\.gc-rpg \.gc-toggle\{display:none!important\}/);
 });
 
 test("horizontal navigation leaves a dropdown value unchanged and A opens its picker",()=>{
