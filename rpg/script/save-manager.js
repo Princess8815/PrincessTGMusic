@@ -1,3 +1,5 @@
+import {guestSaveKey,readGuestSlot,rpgSlotId,RPG_SLOT_IDS} from "./character-slots.js";
+import {canCharacterFastTravel,canUsePurchasedStarCoins,characterMode} from "./character-modes.js";
 import {acquireRpgSession} from "../../script/session-handoff.js";
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
 import {captureSave} from "./save-state.js";
@@ -23,7 +25,6 @@ export function saveErrorMessage(error,emulator=false){
  if(error?.name==="QuotaExceededError")return "Browser storage is full. Free space before saving.";
  return "Save failed"+(code?" ("+code+")":"")+". Retry with Save now or next autosave.";
 }
-const GUEST_KEY="axolotl-rpg:guest-save-v1";
 const LIVE_ORIGINS=new Set(["https://princesstgcreations.pages.dev","https://princesstg-creations.com"]);
 export function deathDebitEnabled(uid,origin,localMode,emulator){
   if(!uid)return false;
@@ -39,31 +40,36 @@ export class SaveManager{
     this.status=document.getElementById("rpg-save-status");this.optionsStatus=document.getElementById("rpg-options-save-status");
   }
   message(text){const label=(this.testMode?"TEST · ":"")+text;this.status.textContent=label;this.optionsStatus.textContent=label;}
-  async load(){
+  async load(choice=this.game.characterSelection){
     const [{auth,db,usingLocalFirebaseEmulators},sdk,authSdk]=await Promise.all([
       import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
     ]);
     this.releaseSession=await acquireRpgSession(()=>this.handoff());
     await auth.authStateReady();
     this.auth=auth;this.db=db;this.sdk=sdk;this.uid=auth.currentUser?.uid??null;this.emulator=usingLocalFirebaseEmulators;this.deathDebitAllowed=deathDebitEnabled(this.uid,location.origin,isLocalPreview()?getLocalFirebaseMode():null,this.emulator);
+    this.slotId=choice&&choice.ownerUid===this.uid?rpgSlotId(choice.slotId):"character";
+    this.guestKey=guestSaveKey(this.slotId);
     let record;
     let requested=null;try{requested=sessionStorage.getItem(TEST_MODE_KEY);}catch{}
     this.testMode=Boolean(requested);
     if(this.testMode){
+      this.slotId="character";
       if(!this.uid||requested!==this.uid||!await verifyStaff()){sessionStorage.removeItem(TEST_MODE_KEY);throw Error("Admin test access expired; select Play again.");}
       this.testKey=testSaveKey(this.uid,this.emulator);this.deathDebitAllowed=true;
       record=JSON.parse(localStorage.getItem(this.testKey)||"null");
       this.testCoins=Number.isSafeInteger(record?.testCoins)&&record.testCoins>=0?record.testCoins:TEST_START_COINS;
     }else if(this.uid){
-      this.ref=sdk.doc(db,"users",this.uid,"rpgSaves","character");
+      this.ref=sdk.doc(db,"users",this.uid,"rpgSaves",this.slotId);
       const snap=await sdk.getDocFromServer(this.ref);record=snap.exists()?snap.data():null;
     }else{
-      try{record=JSON.parse(localStorage.getItem(GUEST_KEY)||"null");}catch{record=null;}
+      try{record=readGuestSlot(this.slotId);}catch{record=null;}
     }
+    if(record?.state?.features?.hardcoreDeath?.at)throw Error("That Hardcore character died permanently. Return to Characters and choose another slot.");
+    if(record?.state&&choice?.create&&choice.ownerUid===this.uid&&this.slotId===choice.slotId)throw Error("This slot was created in another tab. Reopen Characters to load it.");
     if(record&&record.version!==1)throw Error("Unsupported RPG save version");
     this.revision=record?.revision??null;
     this.last=record?.state?JSON.stringify(record.state):null;
-    this.backupKey="axolotl-rpg:farm-backups:v1:"+String(this.db?.app?.options?.projectId??"local")+":"+(this.emulator?"emulator":"live")+":"+(this.testMode?"test:":"")+(this.uid??"guest");
+    this.backupKey="axolotl-rpg:farm-backups:v1:"+String(this.db?.app?.options?.projectId??"local")+":"+(this.emulator?"emulator":"live")+":"+(this.testMode?"test:":"")+(this.uid??"guest")+":"+this.slotId;
     archiveFarmSnapshot(this.backupKey,record?.state,record?.revision);
     if(isLocalPreview())globalThis.downloadRpgFarmBackups=()=>{const blob=new Blob([JSON.stringify(readFarmSnapshots(this.backupKey),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="rpg-farm-backups.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
     this.message(this.testMode?"Separate test save loaded (this browser)":this.uid?"Account save loaded":"Guest progress saves on this browser");
@@ -144,7 +150,7 @@ export class SaveManager{
       if(this.auth.currentUser!==user||!g.player.paidMembership||inv.count("coin")<item.price||!this.revision)throw Error("Character or membership changed.");
       const idToken=await user.getIdToken();if(this.auth.currentUser!==user||!g.player.paidMembership)throw Error("Account changed.");
       sent=true;
-      const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,itemId:item.id,expectedPrice:item.price,expectedRevision:this.revision})});
+      const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,itemId:item.id,expectedPrice:item.price,expectedRevision:this.revision,saveId:this.slotId})});
       const data=await res.json();
       if(!res.ok){if(res.status<500&&res.status!==409)sent=false;throw Error(data.error||"Purchase unavailable.");}
       if(data.alreadyOwned)return {alreadyOwned:true};
@@ -156,8 +162,14 @@ export class SaveManager{
       return {error:e.message||"Purchase unavailable."};
     }finally{this.bankPending=false;}
   }
+  walletDebit(balance){
+    return this.slotId!=="character"||this.game.featureState?.characterMode?
+      {balance,rpgSpendSlot:this.slotId,rpgSpendAt:this.sdk.serverTimestamp()}:{balance};
+  }
   async teleportHome(){
     const g=this.game,p=g.player;
+    if(!canCharacterFastTravel(g))return "Traveler characters cannot fast travel.";
+    if(!canUsePurchasedStarCoins(g))return "Iron characters cannot spend the shared Star Coin balance.";
     if(!this.uid||this.blocked||this.resetting||this.bankPending||this.deathPending)return "Teleport unavailable. Sign in or finish saving first.";
     if(p.mapId==="house")return "You are already home.";
     if(g.combat.hostile()||g.scene.dungeon)return "Leave combat and the dungeon before teleporting.";
@@ -179,7 +191,7 @@ export class SaveManager{
           const actualStaff=["admin","owner"].includes(a.role);
           if(actualStaff!==staff)throw Error("Role changed. Try again.");
           if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");
-          if(cost){const w=await tx.get(wallet),balance=w.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins.");tx.update(wallet,{balance:balance-cost});}
+          if(cost){const w=await tx.get(wallet),balance=w.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins.");tx.update(wallet,this.walletDebit(balance-cost));}
           tx.set(this.ref,{version:1,revision,state:{...next,position:{...next.position,homeTeleportDebit:cost}},updatedAt:sdk.serverTimestamp()});
         });this.revision=revision;
       }
@@ -187,6 +199,8 @@ export class SaveManager{
     }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}console.error("Home teleport failed",e);return e.message||"Teleport failed.";}finally{this.bankPending=false;}
   }
   async buyBankSlots(){
+    if(!canUsePurchasedStarCoins(this.game))return "Iron characters cannot spend the shared Star Coin balance.";
+    if(this.slotId!=="character"&&!this.game.featureState?.characterMode)return "This slot does not support Star Coin purchases.";
     if(!this.testMode&&(!this.uid||!LIVE_ORIGINS.has(location.origin)))return "Bank expansion is available on the live site with a signed-in account.";
     if(this.bankPending||this.deathPending||this.blocked||this.resetting)return "Another save is in progress.";
     this.bankPending=true;try{await this.pending;if(this.blocked||this.auth.currentUser?.uid!==this.uid)return "Account changed; reload.";
@@ -194,11 +208,12 @@ export class SaveManager{
     const next={...state,bank:{...b,capacity:b.capacity+BANK_STEP}};
     if(this.testMode){this.writeTest(next,cost);b.capacity=next.bank.capacity;this.last=JSON.stringify(next);return "Purchased 25 bank slots with TEST Star Coins.";}
     const revision=crypto.randomUUID(),expected=this.revision,sdk=this.sdk,wallet=sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
-    await sdk.runTransaction(this.db,async tx=>{const snap=await tx.get(this.ref),coins=await tx.get(wallet);if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");const balance=coins.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins");if((snap.data()?.state?.bank?.capacity??100)!==b.capacity)throw Error("Bank capacity changed");tx.update(wallet,{balance:balance-cost});tx.set(this.ref,{version:1,revision,state:next,updatedAt:sdk.serverTimestamp()});});
+    await sdk.runTransaction(this.db,async tx=>{const snap=await tx.get(this.ref),coins=await tx.get(wallet);if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");const balance=coins.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins");if((snap.data()?.state?.bank?.capacity??100)!==b.capacity)throw Error("Bank capacity changed");tx.update(wallet,this.walletDebit(balance-cost));tx.set(this.ref,{version:1,revision,state:next,updatedAt:sdk.serverTimestamp()});});
     b.capacity=next.bank.capacity;this.revision=revision;this.last=JSON.stringify(next);return "Purchased 25 bank slots.";
     }catch(e){if(String(e.message).includes("SAVE_CONFLICT")){this.blocked=true;this.stop();}return e.message==="Not enough Star Coins"?e.message:"Bank purchase failed. Reload and try again.";}finally{this.bankPending=false;}
   }
   async buyInventorySlots(){
+    if(!canUsePurchasedStarCoins(this.game))return "Iron characters cannot spend the shared Star Coin balance.";
     if(!this.testMode&&(!this.uid||!this.deathDebitAllowed))return "Inventory expansion requires a signed-in live account or emulator.";
     if(this.bankPending||this.deathPending||this.blocked||this.resetting)return "Another save is in progress.";
     this.bankPending=true;
@@ -210,7 +225,7 @@ export class SaveManager{
       if(this.testMode)this.writeTest(next,cost);
       else{
         const sdk=this.sdk,revision=crypto.randomUUID(),expected=this.revision,wallet=sdk.doc(this.db,"users",this.uid,"wallets","starCoins");
-        await sdk.runTransaction(this.db,async tx=>{const snap=await tx.get(this.ref),coins=await tx.get(wallet);if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");if((snap.data()?.state?.inventory?.unlockedSlots??10)!==old)throw Error("Inventory capacity changed");const balance=coins.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins");tx.update(wallet,{balance:balance-cost});tx.set(this.ref,{version:1,revision,state:next,updatedAt:sdk.serverTimestamp()});});
+        await sdk.runTransaction(this.db,async tx=>{const snap=await tx.get(this.ref),coins=await tx.get(wallet);if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");if((snap.data()?.state?.inventory?.unlockedSlots??10)!==old)throw Error("Inventory capacity changed");const balance=coins.data()?.balance;if(!Number.isSafeInteger(balance)||balance<cost)throw Error("Not enough Star Coins");tx.update(wallet,this.walletDebit(balance-cost));tx.set(this.ref,{version:1,revision,state:next,updatedAt:sdk.serverTimestamp()});});
         this.revision=revision;
       }
       inv.unlockedSlots=old+10;this.last=JSON.stringify(next);return "Purchased 10 inventory slots.";
@@ -261,9 +276,9 @@ export class SaveManager{
         return amount;
       });
     }else{
-      const current=JSON.parse(localStorage.getItem(GUEST_KEY)||"null");
+      const current=readGuestSlot(this.slotId);
       if((current?.revision??null)!==expected)throw Error("SAVE_CONFLICT");
-      localStorage.setItem(GUEST_KEY,JSON.stringify({version:1,revision,state,updatedAt:Date.now()}));
+      localStorage.setItem(this.guestKey??guestSaveKey(this.slotId),JSON.stringify({version:1,revision,state,updatedAt:Date.now()}));
     }
     this.revision=revision;return loss;
   }
@@ -291,7 +306,27 @@ export class SaveManager{
     }).finally(()=>{this.pending=null;});
     return this.pending;
   }
+  async claimInitialName(character){
+    if(this.testMode)return;
+    if(!this.uid){
+      const key=character.name.normalize("NFKC").toLowerCase();
+      if(RPG_SLOT_IDS.some(id=>id!==this.slotId&&readGuestSlot(id)?.state?.character?.name?.normalize("NFKC").toLowerCase()===key))throw Error("That character name is already in use in this browser.");
+      return;
+    }
+    if(!this.game.featureState?.characterMode)return; // Legacy save on the old backend.
+    if(!await this.flush()||!this.revision)throw Error("Could not save the unnamed character slot.");
+    this.bankPending=true;
+    try{
+      const [{app},{getFunctions,httpsCallable}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-functions.js")]);
+      const {data}=await httpsCallable(getFunctions(app,"us-central1"),"rpgClaimCharacterName")({saveId:this.slotId,revision:this.revision,character});
+      if(typeof data?.revision!=="string"||this.auth.currentUser?.uid!==this.uid)throw Error("The name reservation was not confirmed. Reopen this character.");
+      if(typeof data.nameKey!=="string")throw Error("Missing character name reservation. Reopen Characters to continue.");
+      this.game.featureState.characterNameKey=data.nameKey;
+      this.revision=data.revision;
+    }finally{this.bankPending=false;}
+  }
   async reset(){
+    if(this.game.featureState?.characterMode||this.game.featureState?.hardcoreDeath){this.game.notify("Characters with permanent rules cannot reset their save.");return false;}
     if(this.resetting||this.blocked||this.deathPending)return false;
     this.resetting=true;this.stop();
     try{

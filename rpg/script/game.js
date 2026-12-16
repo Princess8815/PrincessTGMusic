@@ -238,7 +238,7 @@ export class VillageGame {
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
-          this.inventory.isBusy=()=>Boolean(this.developer?.active||this.saves?.bankPending||this.saves?.deathPending||this.saves?.blocked||this.saves?.resetting);this.inventory.canUpgrade=()=>Boolean(this.saves?.uid&&(this.saves?.testMode||this.saves?.deathDebitAllowed));this.inventory.onFeedback=text=>this.equipmentFeedback(text);this.inventory.onUpgrade=async()=>{const cost=inventoryPrice(this.inventory.unlockedSlots);if(cost===null||!confirm("Spend "+cost.toLocaleString()+" Star Coins for 10 inventory slots?"))return;this.inventory.upgrade.disabled=true;const result=await this.saves.buyInventorySlots();this.inventory.render();this.equipmentFeedback(result);};
+          this.inventory.isBusy=()=>Boolean(this.developer?.active||this.saves?.bankPending||this.saves?.deathPending||this.saves?.blocked||this.saves?.resetting);this.inventory.canUpgrade=()=>Boolean(this.saves?.uid&&(this.saves?.testMode||this.saves?.deathDebitAllowed)&&canUsePurchasedStarCoins(this));this.inventory.onFeedback=text=>this.equipmentFeedback(text);this.inventory.onUpgrade=async()=>{const cost=inventoryPrice(this.inventory.unlockedSlots);if(cost===null||!confirm("Spend "+cost.toLocaleString()+" Star Coins for 10 inventory slots?"))return;this.inventory.upgrade.disabled=true;const result=await this.saves.buyInventorySlots();this.inventory.render();this.equipmentFeedback(result);};
           this.inventory.onUse=index=>{if(!this.collectSeawater(index)&&!milkCow(this,index))openCombatLamp(this,index);};this.inventory.onEat=index=>this.eat(index);this.inventory.hotbarLabel=index=>keyLabel(this.controls.keys["slot"+(index+1)]);
           this.player.equipment=new Equipment(world.items);
           this.tools=new ToolSlot(this.player.equipment,tool=>{
@@ -266,6 +266,28 @@ export class VillageGame {
       console.error("Could not load RPG map or save",error);
       if(this.active) {this.loadingMessage.textContent="Could not load RPG: "+String(error?.message??error).slice(0,220)+". Retry when connected.";this.retry.hidden=false;}
     }finally{this.entering=false;}
+  }
+  applyCharacterMode(saved){
+    const choice=this.characterSelection,s=this.saves;
+    setSelectedSlot(s.uid,s.slotId);
+    if(!saved&&!s.testMode&&choice?.ownerUid===s.uid&&choice.slotId===s.slotId&&choice.mode&&choice.modeSupport){
+      const mode=normalizeCharacterMode(choice.mode);
+      this.featureState.characterMode=mode;
+      if(mode.adventurous){
+        initializeAdventurousCharacter(this);
+        this.featureState.willowfin_first_roots={version:2,stage:"arcadeCheckpoint",openingSeen:true,houseSpawned:false,farmActionCredit:true};
+      }
+    }
+    this.player.characterModes=characterMode(this);
+  }
+  characterXp(id,base,mode){
+    const boosted=boostedXp(base,this.xpEvent);
+    if(!Number.isSafeInteger(boosted)||boosted<=0)return 0;
+    if(Number.isInteger(mode))return boosted*mode;
+    const carry=this.featureState.characterXpHalf??={};
+    const tenths=boosted*(mode*2)+(carry[id]===1?1:0);
+    carry[id]=tenths%2;
+    return Math.floor(tenths/2);
   }
   async leave() {
     if(this.arcadeRun?.open)this.arcadeRun.close();
@@ -296,13 +318,17 @@ export class VillageGame {
   }
   async resetProgress(){
     if(!this.active||!this.saves||this.saves.resetting||this.saves.deathPending)return;
+    if(this.featureState?.characterMode){this.notify("This character’s rules and progress cannot be reset. Use another character slot.");return;}
     if(!confirm("Reset all Axolotl RPG progress? Skills, inventory, tools and world progress will be reset. Your website account and collectibles will not change. This cannot be undone."))return;
     this.clearKeys();this.resetButton.disabled=true;
     const ok=await this.saves.reset();
     if(ok){this.confirmedReload=true;location.reload();}else this.resetButton.disabled=false;
   }
   gainXp(id,base,exact=false){
-    const gain=awardXp(this.player.skills,id,exact?base:boostedXp(base,this.xpEvent));
+    if(!characterSkillUnlocked(this,id))return null;
+    const mode=modeXpMultiplier(characterMode(this));
+    const amount=exact?base:this.characterXp(id,base,mode);
+    const gain=awardXp(this.player.skills,id,amount);
     if(gain)this.tutorial?.earned(id);
     if(gain?.leveledUp){
       const name=SKILLS.find(s=>s.id===id)?.name??id;
@@ -562,6 +588,7 @@ export class VillageGame {
     if(interactFarm(this))return;
     const rock=targetRock(scene,this.player);
     if(rock){
+      if(!characterSkillUnlocked(this,"mining")){this.notify(skillUnlockMessage("mining"));return;}
       const result=mineRock(scene,this.player,rock,{collect:scene.dungeon?(id,n)=>collectDungeonLoot(this,id,n):undefined});
       if(!result.ok){this.notify(result.reason);return;}
       this.player.gatherAnim={start:performance.now()/1000,tool:{...this.player.equipment.item("pickaxe"),id:this.player.equipment.get("pickaxe")?.id,toolType:"pickaxe"}};this.audio.playEffect(result.mined?"rock-break":"mine");
@@ -576,6 +603,7 @@ export class VillageGame {
     const tree=targetTree(scene,this.player);
     if(tree&&tree.paidRequired&&!tree.protected&&!this.player.paidMembership){this.notify("Paid membership required to chop this tree.");return;}
     if(tree){
+      if(!characterSkillUnlocked(this,"woodcutting")){this.notify(skillUnlockMessage("woodcutting"));return;}
       const result=chopTree(scene,this.player,tree);
       if(!result.ok){this.notify(result.reason);return;}
       this.player.gatherAnim={start:performance.now()/1000,tool:{...this.player.equipment.item("hatchet"),id:this.player.equipment.get("hatchet")?.id,toolType:"hatchet"}};this.audio.playEffect(result.felled?"tree-fall":"chop");

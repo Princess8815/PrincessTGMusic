@@ -1,3 +1,4 @@
+import {characterSkillUnlocked,skillUnlockMessage} from "./character-modes.js";
 import {fishingInput} from "./guides.js";
 import {achievementEvent} from "./achievements.js";
 import {fishItemIcon} from "./fish-visuals.js";
@@ -43,11 +44,13 @@ export class LifeSkills{
  startFishing(){
   const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");
   if(p.tool?.toolType==="watering_can"||g.combat.hostile()||!riverNear(g.scene,p)||!p.completedQuests?.includes("fishermens_lost_rod"))return false;
+  if(!characterSkillUnlocked(g,"fishing")){g.notify(skillUnlockMessage("fishing"));return true;}
   if(!rod){g.notify("Equip fishing gear first.");return true;}
   if(p.skills.fishing.level<(rod.fishingLevel??1)){g.notify("Fishing level "+rod.fishingLevel+" required.");return true;}
   return this.chooseSetup(rod);
  }
  cast(rod,setup){
+  if(!characterSkillUnlocked(this.game,"fishing")){this.game.notify(skillUnlockMessage("fishing"));return true;}
   const g=this.game,p=g.player,method=setup.method,level=p.skills.fishing.level;
   if(g.combat.hostile()||!riverNear(g.scene,p)||p.equipment.item("fishing_rod")!==rod)return true;
   if(setup.ids.some(id=>!FISH_ADDONS[id]||level<FISH_ADDONS[id].level||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.id!==id||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.quantity<1)){g.notify("Your fishing setup is unavailable.");return true;}
@@ -123,8 +126,9 @@ export class LifeSkills{
   if(this.progressValue<=0){this.game.notify("The fish escaped.");this.dialog.close();return;}
   this.frame=requestAnimationFrame(t=>this.animate(t));
  }
- light(index){const g=this.game,p=g.player,s=g.inventory.slots[index],d=Object.values(g.world.life.fire).find(d=>d.wood===s?.id);if(!d)return false;if(g.scene.id!=="outside"||g.combat.hostile()){g.notify("Light fires safely outdoors, away from combat.");return true;}if(!g.inventory.count("tinderbox")){g.notify("You need a tinderbox.");return true;}if(p.skills.firemaking.level<d.level){g.notify("Firemaking level "+d.level+" required.");return true;}const t=g.scene.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t);if(!["G","L"].includes(g.scene.visualTile?.(x,y)??g.scene.tiles[y]?.[x])||g.scene.waterModel?.sample(x+.5,y+.5)?.edge>=0||nearbyFire(g.scene,p,performance.now())){g.notify("Choose a clear grass tile away from another fire.");return true;}if(!g.inventory.exchange([{id:s.id,quantity:1}],[]))return true;g.scene.objects.push(createCampfire("fire-"+crypto.randomUUID(),x,y,d,performance.now()));g.gainXp("firemaking",d.xp);g.skillsHUD.render();g.notify("Fire lit for "+d.seconds+" seconds. Interact to cook.");return true;}
+ light(index){const g=this.game,p=g.player,s=g.inventory.slots[index],d=Object.values(g.world.life.fire).find(d=>d.wood===s?.id);if(!d)return false;if(!characterSkillUnlocked(g,"firemaking")){g.notify(skillUnlockMessage("firemaking"));return true;}if(g.scene.id!=="outside"||g.combat.hostile()){g.notify("Light fires safely outdoors, away from combat.");return true;}if(!g.inventory.count("tinderbox")){g.notify("You need a tinderbox.");return true;}if(p.skills.firemaking.level<d.level){g.notify("Firemaking level "+d.level+" required.");return true;}const t=g.scene.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t);if(!["G","L"].includes(g.scene.visualTile?.(x,y)??g.scene.tiles[y]?.[x])||g.scene.waterModel?.sample(x+.5,y+.5)?.edge>=0||nearbyFire(g.scene,p,performance.now())){g.notify("Choose a clear grass tile away from another fire.");return true;}if(!g.inventory.exchange([{id:s.id,quantity:1}],[]))return true;g.scene.objects.push(createCampfire("fire-"+crypto.randomUUID(),x,y,d,performance.now()));g.gainXp("firemaking",d.xp);g.skillsHUD.render();g.notify("Fire lit for "+d.seconds+" seconds. Interact to cook.");return true;}
  cook(fire){
+  if(!characterSkillUnlocked(this.game,"cooking")){this.game.notify(skillUnlockMessage("cooking"));return true;}
   const g=this.game;if(g.combat.hostile())return;
   if(!g.servicesHUD.open({name:"Campfire",heading:"Cooking recipe book",empty:""}, "cooking"))return;
   const content=g.servicesHUD.content;content.replaceChildren();content.classList.add("production-content");

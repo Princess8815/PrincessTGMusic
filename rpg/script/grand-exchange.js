@@ -1,3 +1,4 @@
+import {canCharacterTrade} from "./character-modes.js";
 import {captureSave} from "./save-state.js";
 import {app} from "../../script/firebase.js";
 import {getFunctions,httpsCallable,connectFunctionsEmulator} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-functions.js";
@@ -11,6 +12,7 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.te
 const btn=(text,fn)=>{const b=el("button",text);b.type="button";b.onclick=fn;return b;};
 let emulatorConnected=false;
 export function openExchange(g){
+ if(!canCharacterTrade(g)){g.notify("Iron characters cannot trade with other players.");return;}
  const h=g.servicesHUD;if(!h.open({name:"Grand Exchange",heading:"Silverfin trading plaza",empty:""},"exchange"))return;
  const root=h.content;g.exchangeOffers??=Array(8).fill(null);
  const test=()=>g.saves?.testMode===true&&!g.saves.blocked&&!g.saves.resetting&&g.saves.auth.currentUser?.uid===g.saves.uid;

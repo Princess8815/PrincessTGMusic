@@ -1,3 +1,4 @@
+import {characterSkillUnlocked,skillUnlockMessage} from "./character-modes.js";
 import {drawPlant2D} from "./plant-visuals.js";
 import {EXTRA_CROPS} from "./crop-catalog.js";
 import {constructionBlocked} from "./construction.js";
@@ -206,6 +207,7 @@ export function priorityWateringCan(g){return Boolean(wateringAction(g));}
 export function interactFarm(g){
  const watering=wateringAction(g);
  if(!farmPrompt(g,watering))return false;
+ if(!characterSkillUnlocked(g,"farming")){g.notify(skillUnlockMessage("farming"));return true;}
  const p=g.player,type=p.tool?.toolType,plots=g.world.farmPlots??={},near=nearbyPlot(g);
  if(watering){
   const {refill,id,amount,day,dry}=watering;

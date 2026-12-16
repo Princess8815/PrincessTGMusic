@@ -1,3 +1,4 @@
+import {canCharacterFastTravel} from "./character-modes.js";
 import {LODESTONES,areaInfo,access,regionInfo,areaColors} from "./world-atlas.js";
 export function restoreLodestones(raw){return Array.isArray(raw)?LODESTONES.filter(l=>raw.includes(l.id)).map(l=>l.id):[];}
 export function nearLodestone(game){
@@ -44,7 +45,7 @@ export class LodestoneHUD{
   this.open(o.lodestone);
  }
  open(source){
-  const g=this.game;if(!g.active||!g.player?.character?.name||!["outside","expedition"].includes(g.player.mapId)||g.combat.hostile()||g.saves?.blocked||g.saves?.bankPending||g.saves?.deathPending||this.busy||document.querySelector("dialog[open]"))return;
+  const g=this.game;if(!canCharacterFastTravel(g)){g.notify("Traveler mode disables fast travel.");return;}if(!g.active||!g.player?.character?.name||!["outside","expedition"].includes(g.player.mapId)||g.combat.hostile()||g.saves?.blocked||g.saves?.bankPending||g.saves?.deathPending||this.busy||document.querySelector("dialog[open]"))return;
   if(nearLodestone(g)?.lodestone!==source||!restoreLodestones(g.player.lodestones).includes(source))return;
   this.source=source;this.list.replaceChildren();this.selection.textContent="Choose an activated destination";
   const canvas=document.createElement("canvas");canvas.width=canvas.height=480;canvas.setAttribute("aria-label","Simplified world terrain");canvas.className="lodestone-terrain";
@@ -65,7 +66,8 @@ export class LodestoneHUD{
    const describe=()=>{this.selection.textContent=b.title;};b.addEventListener("pointerenter",describe);b.addEventListener("focus",describe);
    b.onclick=()=>{
     if(!this.dialog.open||nearLodestone(g)?.lodestone!==this.source||!restoreLodestones(g.player.lodestones).includes(this.source)||g.combat.hostile()||!restoreLodestones(g.player.lodestones).includes(l.id)||access(areaInfo(l.x,l.y),g.player))return;
-    g.workQueue.cancel("");g.combat.stop();g.expedition.teleport(g,l);g.clearKeys();this.dialog.close();g.notify("Arrived at "+l.name+".");
+    if(!canCharacterFastTravel(g))return;
+    g.workQueue.cancel("");g.combat.stop();if(!g.expedition.teleport(g,l))return;g.clearKeys();this.dialog.close();g.notify("Arrived at "+l.name+".");
    };
    this.list.append(b);
   }

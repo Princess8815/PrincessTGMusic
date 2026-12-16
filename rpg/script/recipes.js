@@ -1,3 +1,4 @@
+import {characterSkillUnlocked,skillUnlockMessage} from "./character-modes.js";
 import {archeryRecipes,archeryRecipe} from "./archery.js";
 export const PRODUCTION_SKILLS=["crafting","fletching","smithing","smelting"];
 export function validRecipe(r,items,output){
@@ -18,7 +19,8 @@ export function productionSkill(skill){return skill==="smelting"?"smithing":skil
 export function recipeRestriction(game,r,station){
  const expected=r.skill==="smelting"?"forge":r.skill==="smithing"?"blacksmith":"portable";
  if(station!==expected)return "Use the correct station.";
- const skill=productionSkill(r.skill);if(game.player.skills[skill].level<r.level)return skill[0].toUpperCase()+skill.slice(1)+" level "+r.level+" required.";
+ const skill=productionSkill(r.skill);if(!characterSkillUnlocked(game,skill))return skillUnlockMessage(skill);
+ if(game.player.skills[skill].level<r.level)return skill[0].toUpperCase()+skill.slice(1)+" level "+r.level+" required.";
  for(const id of r.requires)if(game.inventory.count(id)<1&&!Object.values(game.player.equipment.slots).some(s=>s?.id===id))return "Requires "+game.world.items[id].name+".";
  for(const i of r.ingredients)if(game.inventory.count(i.id)<i.quantity)return "Not enough "+game.world.items[i.id].name+".";
  return "";
