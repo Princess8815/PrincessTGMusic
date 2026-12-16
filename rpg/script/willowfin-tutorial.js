@@ -21,7 +21,12 @@ const TALK={
  arrowsIntro:["Puddleton","arrows","arrows","arrows"],rangedEquipment:["Puddleton","rangedEquipment","rangedEquip","ranged"],
  arcadeIntro:["Puddleton","arcadeIntro","arcade"],arcadeDone:["Puddleton","arcadeDone",CHECKPOINT]
 };
-const awaitingFarmLesson=s=>s?.stage==="plant"&&!s.farmTaughtPlant||s?.stage==="water"&&(!s.farmTaughtPlant||!s.farmTaughtWater);
+function nextFarmLesson(s){
+ if(!s||!["plant","water"].includes(s.stage))return null;
+ if(!s.farmTaughtPlant)return "seed_bag";
+ if(s.stage==="water"&&s.planted.length>=STARTER_SEEDS&&!s.farmTaughtWater)return "watering_can";
+ return null;
+}
 const BLUE_AFTER=new Set(["fishDone","logsIntro","logs","tinderbox","fire","cookIntro","cook","cookDone","ranged","rangeLog","shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone",CHECKPOINT]);
 export {TALK as WILLOWFIN_TALK};
 const PEOPLE={
@@ -67,7 +72,7 @@ export function tutorialJournal(g){
  const s=restoreTutorial(g.featureState?.[TUTORIAL_ID]),stage=s.stage;
  let objective=stage==="marina"&&s.coralieBriefed?"Talk to Coralie to start your first farming lesson.":OBJECTIVES[stage];
  if(stage==="introductions")objective+=" ("+s.met.length+"/5)";
- if(awaitingFarmLesson(s))objective=s.watered.length>=4?"Planting and watering complete. Talk to Coralie.":"Talk to Coralie for your next farming lesson.";
+ if(nextFarmLesson(s))objective=s.watered.length>=4?"Planting and watering complete. Talk to Coralie.":"Talk to Coralie for your next farming lesson.";
  else if(stage==="plant")objective+=" ("+s.planted.length+"/4)";
  else if(stage==="water")objective+=" ("+s.watered.length+"/4)";
  if(stage==="arrows")objective+=" ("+s.craftedArrows+"/100)";
@@ -111,8 +116,8 @@ function lessonControls(game={}){
 const plantingToolName=game=>game.player?.equipment?.item?.("seed_bag")?.name??"Rusty Sack";
 export function marinaToolHint(game={},type="hoe"){
  const {tool,act}=lessonControls(game),water=type==="watering_can";
- if(type==="seed_bag")return tool+" to select your "+plantingToolName(game)+". Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it on the highlighted soil.";
- return tool+" to switch tools until you see the "+(water?"watering can. Face your seedlings and "+act+" to water them.":"hoe. Face a grass tile and "+act+" to till it.");
+ if(type==="seed_bag")return tool+" to select your "+plantingToolName(game)+". Face tilled soil and "+act+" to choose a seed. Then "+act+" to plant it on highlighted soil. Plant four seeds, then come talk to me.";
+ return tool+" to switch tools until you see the "+(water?"watering can. Face your seedlings and "+act+" to water them. Water all four, then come back to me.":"hoe. Face a grass tile and "+act+" to till it.");
 }
 export function marinaTalkHint(game={},goMeet=false){
  const {act}=lessonControls(game);
@@ -262,11 +267,11 @@ export class WillowfinTutorial{
  }
  farmInstruction(){
   const s=this.state;
-  if(this.replaying||!s||!["plant","water"].includes(s.stage))return false;
-  const planting=!s.farmTaughtPlant,water=!s.farmTaughtWater&&s.planted.length>0;
-  if(!planting&&!water)return false;
-  const tool=planting?"seed_bag":"watering_can",flag=planting?"farmTaughtPlant":"farmTaughtWater";
-  const done=planting?s.planted.length>=STARTER_SEEDS:s.watered.length>=STARTER_SEEDS;
+  if(this.replaying)return false;
+  const tool=nextFarmLesson(s);if(!tool)return false;
+  const planting=tool==="seed_bag",flag=planting?"farmTaughtPlant":"farmTaughtWater";
+  // Only credit work already done when this specific lesson begins.
+  const done=(planting?s.planted:s.watered).length>=STARTER_SEEDS;
   const lines=[["Coralie",game=>marinaToolHint(game,tool)]];
   if(done)lines.push(["Coralie",planting?"You’ve already planted four. That part’s done!":"All four are watered already. That part’s done too!"]);
   return this.show(lines,()=>{
@@ -564,7 +569,7 @@ export class WillowfinTutorial{
   const tool=xbox?"Y":ps?"Triangle":touch?"Tool slot":keyLabel(k.tool);
   const inventory=xbox?"B":ps?"Circle":touch?"Inventory":keyLabel(k.inventory);
   const craft=xbox?"X":ps?"Square":touch?"Menu → Crafting":keyLabel(k.craft);
-  const teacher=TALK[stage]?.[0]??(awaitingFarmLesson(this.state)?"Coralie":null);
+  const teacher=TALK[stage]?.[0]??(nextFarmLesson(this.state)?"Coralie":null);
   const hint=teacher?interact+" · Talk to "+(teacher==="Blacksmith"?"Ember Flint":teacher):{
    marina:g.scene===g.world?(this.state.coralieBriefed?interact+" · Talk to Coralie to start farming":this.state.coralieGreeted?interact+" · Talk to Coralie":"Coralie is coming to greet you."):null,
    till:(g.tools?.currentType==="hoe"?"":tool+" · Select hoe  |  ")+interact+" · Till soil",

@@ -89,7 +89,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=coralie-talk-to-continue";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=coralie-farm-lesson-order";
 
 export class VillageGame {
   constructor(audio) {

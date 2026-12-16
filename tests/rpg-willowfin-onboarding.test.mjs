@@ -48,6 +48,31 @@ test("Coralie farm lessons and village handoff wait for explicit interaction",()
  assert(tutorial.talk(npc));assert.match(shown.at(-1)[0].text,/Making friends already/);
  finish();assert.equal(tutorial.stage,"smithIntro");
 });
+test("fresh farm requires four plants before the watering lesson and four watered plots before villagers",()=>{
+ const {g,tutorial}=fixture("till");
+ const npc={id:"tutorial-marina",name:"Coralie",type:"npc"};
+ g.inventory.count=()=>4;
+ let shown,finish;
+ tutorial.show=(lines,done)=>{shown=lines;finish=done;return true;};
+ const line=()=>typeof shown[0][1]==="function"?shown[0][1](g):shown[0].text;
+ for(let x=1;x<=4;x++)g.world.farmPlots[x+",1"]={crop:null,watered:-1};
+ tutorial.event("till");assert.equal(tutorial.stage,"plant");
+ assert(tutorial.talk(npc));assert.match(line(),/Plant four seeds/);assert.equal(shown.length,1);finish();
+ for(let x=1;x<=3;x++){
+  g.world.farmPlots[x+",1"].crop="cabbage";tutorial.event("plant");
+  assert.equal(tutorial.stage,"plant");assert.equal(tutorial.farmInstruction(),false);
+  assert(tutorial.talk(npc));assert.match(line(),/Plant four seeds/);assert.equal(shown.length,1);
+  assert.equal(tutorial.state.farmTaughtWater,false);
+ }
+ g.world.farmPlots["4,1"].crop="cabbage";tutorial.event("plant");assert.equal(tutorial.stage,"water");
+ assert(tutorial.talk(npc));assert.match(line(),/Water all four/);assert.equal(shown.length,1);finish();
+ for(let x=1;x<=3;x++){
+  g.world.farmPlots[x+",1"].watered=0;tutorial.event("water");
+  assert.equal(tutorial.stage,"water");assert(tutorial.talk(npc));assert.match(line(),/Water all four/);assert.equal(shown.length,1);
+ }
+ g.world.farmPlots["4,1"].watered=0;tutorial.event("water");assert.equal(tutorial.stage,"villageIntro");
+ assert(tutorial.talk(npc));assert.match(line(),/very own little farm/);finish();assert.equal(tutorial.stage,"introductions");
+});
 test("dry and empty soil do not give planting or watering credit",()=>{
  const {g,tutorial}=fixture("till");
  g.world.farmPlots={"1,1":{crop:null,watered:0},"2,1":{crop:"cabbage",watered:-1}};
