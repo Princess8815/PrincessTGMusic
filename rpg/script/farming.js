@@ -116,11 +116,11 @@ function plantMenu(g){
  const content=hud.content,draw=()=>{
   content.replaceChildren();const plots=nearestPlantablePlots(g.world,g.player),season=calendarAt(g.clock.minutes).season;
   const heading=document.createElement("p");heading.textContent=plots.length+" empty tilled plots · "+season;content.append(heading);
-  const eligible=Object.values(cropDefs(g.world)).filter(d=>d.seasons.includes(season));const wild=Math.min(plots.length,g.inventory.count("wild_seed"));if(wild&&eligible.length){const b=document.createElement("button");b.textContent="Plant "+wild+" wild seeds · any seasonal crop";b.onclick=()=>{if(!g.inventory.exchange([{id:"wild_seed",quantity:wild}],[]))return;for(const p of plots.slice(0,wild)){const d=eligible[Math.floor(Math.random()*eligible.length)];Object.assign(p,{crop:d.id,growth:0,dead:false});}waterNewPlotsInRain(g);g.tutorial?.event("plant");draw();};content.append(b);}
+  const eligible=Object.values(cropDefs(g.world)).filter(d=>d.seasons.includes(season));const wild=Math.min(plots.length,g.inventory.count("wild_seed"));if(wild&&eligible.length){const b=document.createElement("button");b.textContent="Plant "+wild+" wild seeds · any seasonal crop";b.onclick=()=>{if(!g.inventory.exchange([{id:"wild_seed",quantity:wild}],[]))return;for(const p of plots.slice(0,wild)){const d=eligible[Math.floor(Math.random()*eligible.length)];Object.assign(p,{crop:d.id,growth:0,dead:false});}waterNewPlotsInRain(g);g.tutorial?.planted?.(plots.slice(0,wild));draw();};content.append(b);}
   for(const d of Object.values(cropDefs(g.world))){
    const id=d.id+"_seed",count=g.inventory.count(id),n=Math.min(count,plots.length);if(!count)continue;const b=document.createElement("button");b.type="button";b.className="farm-seed-choice";b.textContent=d.name+" · Lv "+d.level+" · "+d.days+" watered days · "+d.seasons.join(", ")+" · "+count+" seeds · Plant "+n;
    b.disabled=!n||g.player.skills.farming.level<d.level||!d.seasons.includes(season);
-   b.onclick=()=>{if(b.disabled||!g.inventory.exchange([{id,quantity:n}],[]))return;for(const p of plots.slice(0,n)){p.crop=d.id;p.growth=0;p.dead=false;}waterNewPlotsInRain(g);g.audio.playEffect("pickup");g.notify("Planted "+n+" "+d.name+" seeds.");g.tutorial?.event("plant");draw();};content.append(b);
+   b.onclick=()=>{if(b.disabled||!g.inventory.exchange([{id,quantity:n}],[]))return;for(const p of plots.slice(0,n)){p.crop=d.id;p.growth=0;p.dead=false;}waterNewPlotsInRain(g);g.audio.playEffect("pickup");g.notify("Planted "+n+" "+d.name+" seeds.");g.tutorial?.planted?.(plots.slice(0,n));draw();};content.append(b);
   }
  };draw();
 }

@@ -36,3 +36,13 @@
 .willow-control-rows kbd{font:650 .91rem system-ui;border:1px solid #9abfae;border-radius:5px;padding:.13rem .34rem;color:#fff3c9}
 .willow-control-rows span{font-size:.86rem;color:#e3efd9}
 .willow-tutorial [data-willow-continue]{background:#ffdf9e;border-color:#ffdf9e;color:#172d2d;font-weight:750}
+
+.willow-lesson:not([hidden]),#interaction-prompt.willow-player-prompt{
+ bottom:auto;left:var(--willow-x,50%);top:var(--willow-y,56%);padding:.32rem .65rem;transform:translate(-50%,-100%);max-width:min(82vw,30rem);font-size:clamp(.72rem,1.6vw,.88rem);z-index:19;
+}
+.willow-tutorial canvas[data-expression="blush"]{background:#794454}
+.willow-tutorial canvas[data-expression="examine"]{background:#645538}
+.willow-tutorial canvas[data-expression="celebrate"]{animation:willow-celebrate .48s ease-out}
+@keyframes willow-celebrate{50%{transform:translateY(-5px) rotate(-5deg)}}
+@media(prefers-reduced-motion:reduce){.willow-tutorial canvas[data-expression]{animation:none}}
+.quest-checkpoint{color:#dbc5ff}

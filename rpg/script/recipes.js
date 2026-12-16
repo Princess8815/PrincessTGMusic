@@ -23,5 +23,5 @@ export function produce(game,id,station){
  const r=game.world.recipes[id];if(!r)return {ok:false,reason:"Recipe unavailable."};
  const reason=recipeRestriction(game,r,station);if(reason)return {ok:false,reason};
  if(!game.inventory.exchange(r.ingredients,[{id,quantity:r.quantity}]))return {ok:false,reason:"Not enough inventory space."};
- return {ok:true,quantity:r.quantity,gain:game.gainXp(productionSkill(r.skill),r.xp)};
+ const gain=game.gainXp(productionSkill(r.skill),r.xp);game.tutorial?.made?.(id,r.quantity);return {ok:true,quantity:r.quantity,gain};
 }

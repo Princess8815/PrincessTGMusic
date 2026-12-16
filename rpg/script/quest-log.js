@@ -23,7 +23,7 @@ export function questLocations(game,scene){
  const put=(q,o,label)=>{if(!o||o.collected||!Number.isFinite(o.x)||!Number.isFinite(o.y))return;const x=o.x+.5,y=o.y+.5;const old=out.find(m=>Math.abs(m.x-x)<.01&&Math.abs(m.y-y)<.01);if(old){if(q.status==="started"&&old.status!=="started")Object.assign(old,{...q,x,y,label});return;}out.push({...q,x,y,label});};
  const object=id=>(scene.objects??[]).find(o=>o.id===id&&!o.collected),portal=id=>(scene.portals??[]).find(p=>p.target===id),boss=id=>{const live=(scene.enemies??[]).find(e=>e.id===id||e.spawnId===id);if(live&&live.hp<=0)return null;if(live&&Number.isFinite(live.x)&&Number.isFinite(live.y)&&scene.tileSize)return {x:live.x/scene.tileSize-.5,y:live.y/scene.tileSize-.5};return (scene.enemySpawns??[]).find(e=>e.id===id);};
  for(const q of entries){
-  if(q.status==="completed"||completed.has(q.id))continue;
+  if(["completed","checkpoint"].includes(q.status)||completed.has(q.id))continue;
   if(q.id==="fishermens_lost_rod"){
    const stage=game.fisherQuest?.stage??0,hasRod=Boolean(game.inventory?.count("broken_fishing_rod")||game.inventory?.count("repaired_fishing_rod")||game.dungeonRewards?.broken_fishing_rod||game.fisherQuest?.highestClear);
    if(outside)put(q,object("old-fin"),"Old Fin");
@@ -84,7 +84,7 @@ export class QuestLog{
   if(!this.game.fisherQuest)return;const quests=questEntries(this.game),q=quests.find(q=>q.id===this.selected);this.syncTracking(quests);
   document.getElementById("quest-points").textContent=quests.filter(q=>q.status==="completed"&&q.id!=="abyssal_king_collectible").length+" Quest Points";
   this.list.hidden=Boolean(q);this.legend.hidden=Boolean(q);this.detail.hidden=!q;
-  if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;const tracked=entry.id===this.tracked;b.textContent=entry.name+(tracked?" (Tracking)":"");b.setAttribute("aria-label",entry.name+", "+entry.status+(tracked?", tracking":""));b.onclick=()=>{this.selected=entry.id;this.render();this.back.focus();};return b;}));return;}
+  if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;const tracked=entry.id===this.tracked;b.textContent=entry.name+(tracked?" (Tracking)":entry.status==="checkpoint"?" (Checkpoint)":"");b.setAttribute("aria-label",entry.name+", "+entry.status+(tracked?", tracking":""));b.onclick=()=>{this.selected=entry.id;this.render();this.back.focus();};return b;}));return;}
   const title=document.getElementById("quest-detail-name");title.textContent=q.name;title.className="quest-"+q.status;
   document.getElementById("quest-start").textContent=q.start;
   document.getElementById("quest-progress").replaceChildren(...q.notes.map((note,i)=>{const p=document.createElement("p");p.textContent=note;if(i<q.notes.length-1)p.className="quest-past-note";return p;}));

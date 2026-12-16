@@ -35,6 +35,7 @@ function aim(g,target){
  const fallback=id==="outside"?w.returnPoints?.[target.scene]:null;
  return point(id,fallback,target.label);
 }
+const woodTargetCache=new WeakMap();
 export function trackedQuestTarget(g,id){
  if(!id||!g.world||!g.scene||!g.player||g.player.completedQuests?.includes(id))return null;
  const w=g.world,s=g.scene,interiors=w.interiors??{},outside="outside";
@@ -72,10 +73,65 @@ export function trackedQuestTarget(g,id){
  if(id===TUTORIAL_ID){
   const stage=g.featureState?.[TUTORIAL_ID]?.stage;
   if(!stage||stage==="intro")return null;
+  if(stage==="arcadeCheckpoint")return null;
+  const t=w.tileSize??48;
   const marina=named(w,"tutorial-marina","Marina"),aqualily=named(w,"tutorial-aqualily","Aqualily"),old=named(w,"old-fin","Old Fin");
-  if(stage==="oldFin"&&g.fisherQuest?.stage>0&&g.fisherQuest.stage<7){const prerequisite=trackedQuestTarget(g,"fishermens_lost_rod");if(prerequisite)return prerequisite;}
-  const marinaTasks=["marina","till","plant","water","fire","chapterBreak"];
-  target=stage==="oldFin"?old:marinaTasks.includes(stage)?marina:aqualily??marina;
+  const forge=interiors.forge,smith=interiors.blacksmith;
+  const ember=named(smith,"blacksmith-worker","Ember Flint")??connect("blacksmith","Blacksmith");
+  const station=(scene,service,label)=>point(service,scene?.objects?.find(o=>o.type==="service"&&o.service===service),label)??connect(service,label);
+  const closest=(objects,filter,scene=s)=>{const x=g.player.x/scene.tileSize-.5,y=g.player.y/scene.tileSize-.5;let best=null,min=Infinity;for(const a of objects){if(!filter(a))continue;const d=(a.x-x)**2+(a.y-y)**2;if(d<min){best=a;min=d;}}return best;};
+  if(stage==="introductions"){
+   const seen=g.featureState[id].met??[],villagers=w.objects?.filter(o=>o.type==="npc"&&!o.collected&&!seen.includes(o.id)&&!o.id.startsWith("tutorial-"));
+   const next=closest(villagers??[],()=>true,w);
+   if(next)target=point(outside,next,next.name??"Meet a villager");
+  }else if(stage==="oldFin"){
+   if(g.fisherQuest?.stage>0&&g.fisherQuest.stage<7){const step=trackedQuestTarget(g,"fishermens_lost_rod");if(step)return step;}
+   target=old;
+  }else if(stage==="mine"||stage==="oreReturn"&&["tin_ore","copper_ore"].some(a=>!g.inventory?.count(a))){
+   const ore=["copper_ore","tin_ore"].filter(a=>!g.inventory?.count(a)||!g.featureState[id].mined?.includes(a));
+   const rocks=s.rocks?.values()??[];
+   const rock=closest(rocks,o=>ore.includes(o.dropItem)&&!o.paidRequired);
+   if(rock)target=point(s.id,rock,rock.name);
+   else {
+    const site=ore.map(id=>w.tutorialOreSites?.get(id)).find(Boolean);
+    const rich=w.portals?.find(p=>!p.paidRequired&&/^ore-mine-copper(?:-|$)/.test(p.target));
+    const outsideRock=closest(w.rocks?.values()??[],o=>ore.includes(o.dropItem)&&!o.paidRequired,w);
+    const region=w.regions?.find(r=>r.id==="mines");
+    target=(site?point(site.scene,site,site.label):null)??point(outside,rich,rich?.label??"Tin & copper mine")??point(outside,outsideRock,outsideRock?.name??"Willowfin Mines")??
+     (region?point(outside,{x:(region.startX+region.endX)/2,y:(region.startY+region.endY)/2},"Willowfin Mines"):ember);
+   }
+  }else if(stage==="smelt"){target=station(forge,"forge","Smeltery");}
+  else if(stage==="smith"){target=station(smith,"blacksmith","Blacksmith's anvil");}
+  else if(["smithIntro","oreReturn","barReturn","daggerReturn","equip","slimeIntro","bronzeReward"].includes(stage))target=ember;
+  else if(stage==="slime"){
+   const r=w.regions?.find(r=>r.id==="slime-meadow");
+   const slime=closest(w.enemies??[],e=>!e.boss&&!e.dummy&&e.hp>0&&e.monsterId==="slime",{tileSize:1});
+   target=slime?point(outside,{x:slime.x/t-.5,y:slime.y/t-.5},"Slime"):r?point(outside,{x:(r.startX+r.endX)/2,y:(r.startY+r.endY)/2},"Slime Meadow"):ember;
+  }else if(stage==="fish"||stage==="cook"&&!g.inventory?.count(g.featureState[id].fish)){
+   const dock=w.objects?.find(o=>!o.collected&&/fishing.*dock/.test(o.id));
+   target=point(outside,dock,"Willowfin fishing spot")??old??marina;
+  }else if(stage==="cook"){
+   const fire=closest(s.objects??[],o=>o.type==="fire"&&!o.collected&&o.expiresAt>performance.now());
+   target=point(s.id,fire,"Your campfire")??aqualily??marina;
+  }else if(stage==="arcade"){
+   const portal=w.portals?.find(p=>!p.paidRequired&&interiors[p.target]?.arcade&&object(interiors[p.target],"range-master"));
+   const scene=s.arcade?s:interiors[portal?.target];
+   target=named(scene,"range-master","Range Master");
+  }else if(["logs","rangeLog"].includes(stage)&&s===w){
+   const p=g.player,px=Math.floor(p.x/t),py=Math.floor(p.y/t),now=performance.now(),cached=woodTargetCache.get(g);
+   let nearest=cached?.world===w&&cached.stage===stage&&Math.abs(px-cached.px)<3&&Math.abs(py-cached.py)<3&&now<cached.until?cached.nearest:undefined;
+   if(nearest===undefined){
+    nearest=null;let distance=Infinity;
+    for(let ring=0;ring<=12&&ring*ring<=distance;ring++)for(let y=py-ring;y<=py+ring;y++)for(let x=px-ring;x<=px+ring;x++){
+     if(Math.max(Math.abs(x-px),Math.abs(y-py))!==ring)continue;
+     const tree=w.trees?.get(x+","+y)??w.streamTreeAt?.(x,y);if(tree?.dropItem!=="wood"||tree.protected||tree.paidRequired)continue;
+     const d=(x-px)**2+(y-py)**2;if(d<distance){nearest=tree;distance=d;}
+    }
+    woodTargetCache.set(g,{world:w,stage,px,py,nearest,until:now+750});
+   }
+   target=point(outside,nearest,nearest?.name??"Chop a log")??aqualily;
+  }else if(["marina","till","plant","water","villageIntro","villageDone","oldFinDone","fishIntro","chapterBreak"].includes(stage))target=marina;
+  else target=aqualily??marina;
   return aim(g,target)??aim(g,marina??point(outside,w.houseReturn,"Willowfin Farmhouse"));
  }
  return null;

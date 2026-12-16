@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {WillowfinTutorial,TUTORIAL_ID,tutorialJournal} from "../rpg/script/willowfin-tutorial.js";
+import {restoreOnboarding,BRONZE_GEAR,RANGED_GEAR} from "../rpg/script/willowfin-onboarding.js";
+import {archeryRecipes} from "../rpg/script/archery.js";
+import {produce} from "../rpg/script/recipes.js";
+const data=id=>JSON.parse(readFileSync(new URL("../rpg/json/"+id+".json",import.meta.url)));
+function fixture(stage){
+ const items=data("items"),recipe=archeryRecipes(data("recipes"));items.wooden_short_bow={name:"Wooden Shortbow"};items.bronze_arrow_tip={name:"Bronze arrow tips"};
+ const counts={},bank={capacity:2,stacks:{}},inventory={count:id=>counts[id]??0,capacityFor:()=>0,add:(id,n)=>(counts[id]=(counts[id]??0)+n,true)};
+ const p={skills:{cooking:{level:1},smithing:{level:1},fletching:{level:1}},equipment:{get:()=>null,slots:{}}};
+ const g={featureState:{[TUTORIAL_ID]:restoreOnboarding({version:2,stage})},inventory,bank,world:{items,recipes:recipe,farmPlots:{},life:{fish:{minnow:{raw:"raw_pond_minnow",cookLevel:1},trout:{raw:"raw_trout",cookLevel:15}}}},player:p,tools:{currentId:"bronze_dagger"},renderQuest(){},notify(){}};
+ const tutorial=g.tutorial=Object.assign(Object.create(WillowfinTutorial.prototype),{game:g,npcs:[]});
+ return {g,tutorial,counts,bank};
+}
+test("four distinct planted, watered plots gate the new village dialogue",()=>{
+ const {g,tutorial}=fixture("plant"),plots=Object.fromEntries([1,2,3,4].map(x=>[x+",1",{crop:"turnip",watered:-1}]));
+ g.world.farmPlots=plots;const rows=Object.values(plots);
+ tutorial.planted([rows[0],rows[0],rows[1],rows[2]]);
+ assert.equal(tutorial.state.planted.length,3);assert.equal(tutorial.stage,"plant");
+ tutorial.planted([rows[3]]);assert.equal(tutorial.stage,"water");
+ for(const p of rows.slice(0,3))p.watered=0;tutorial.event("water");
+ assert.equal(tutorial.stage,"water");rows[3].watered=0;tutorial.event("water");assert.equal(tutorial.stage,"villageIntro");
+});
+test("five introductions are distinct; skipped or repeated mechanics cannot advance the quest",()=>{
+ const {tutorial}=fixture("introductions");
+ for(const id of ["one","one","two","three","four","tutorial-marina"])tutorial.introduce({id,type:"npc"});
+ assert.equal(tutorial.state.met.length,4);tutorial.made("bronze_arrow",100);assert.equal(tutorial.stage,"introductions");
+ tutorial.introduce({id:"five",type:"npc"});assert.equal(tutorial.stage,"villageDone");
+});
+test("bronze uses one copper and one tin, and only real production counts",()=>{
+ const {tutorial,counts,g}=fixture("mine");
+ counts.copper_ore=1;counts.tin_ore=1;tutorial.mined("tin_ore");tutorial.mined("iron_ore");assert.equal(tutorial.stage,"mine");
+ tutorial.mined("copper_ore");assert.equal(tutorial.stage,"oreReturn");
+ tutorial.setStage("smelt");g.gainXp=()=>{};g.inventory.exchange=(cost,out)=>{for(const {id,quantity} of cost)counts[id]-=quantity;for(const {id,quantity} of out)counts[id]=(counts[id]??0)+quantity;return true;};
+ const bar=produce(g,"bronze_bar","forge");assert.equal(bar.quantity,1);assert.equal(counts.copper_ore,0);assert.equal(counts.tin_ore,0);assert.equal(tutorial.stage,"barReturn");
+ tutorial.setStage("slime");tutorial.defeatedEnemy({dummy:true,monsterId:"slime"});assert.equal(tutorial.stage,"slime");tutorial.defeatedEnemy({monsterId:"slime"});assert.equal(tutorial.stage,"bronzeReward");
+});
+test("first tutorial fish gets exactly one guaranteed success",()=>{
+ const {tutorial}=fixture("fish");tutorial.caughtFish("raw_trout","rod");tutorial.caughtFish("raw_pond_minnow","net");assert.equal(tutorial.stage,"fish");
+ tutorial.caughtFish("raw_pond_minnow","rod");assert.equal(tutorial.stage,"fishDone");
+ tutorial.setStage("cook");assert.equal(tutorial.guaranteedCook("raw_trout"),false);assert.equal(tutorial.guaranteedCook("raw_pond_minnow"),true);
+ tutorial.cooked("raw_pond_minnow");assert.equal(tutorial.stage,"cookDone");assert.equal(tutorial.guaranteedCook("raw_pond_minnow"),false);
+});
+test("gear and 100 exact arrows are granted just once, including with a full bag and bank",()=>{
+ const {g,tutorial,bank}=fixture("arrows");
+ tutorial.supplies("arrows");const supplied=id=>(g.bank.stacks[id]??0)+(g.dungeonRewards?.[id]??0);
+ assert.equal(supplied("feather"),100);assert.equal(supplied("bronze_arrow_tip"),100);
+ assert.equal(supplied("arrow_shaft")+g.world.recipes.arrow_shaft.quantity,100);
+ for(let i=0;i<9;i++)tutorial.made("bronze_arrow",10);assert.equal(tutorial.stage,"arrows");
+ tutorial.made("bronze_arrow",10);assert.equal(tutorial.stage,"rangedEquipment");
+ tutorial.supplies("arrows");assert.equal(supplied("feather"),100);
+ bank.capacity=100;tutorial.supplies("bronze");tutorial.supplies("ranged");
+ assert.equal(bank.stacks.cooked_shrimp,50);for(const id of [...BRONZE_GEAR,...RANGED_GEAR])assert.equal(supplied(id),1,id);
+ tutorial.supplies("bronze");assert.equal(bank.stacks.cooked_shrimp,50);
+});
+test("the free tutorial round concludes only once and stops at an extensible checkpoint",()=>{
+ const {g,tutorial}=fixture("arcade");
+ assert.equal(tutorial.freeArcade(),true);
+ tutorial.finishArcade();assert.equal(tutorial.stage,"arcadeDone");assert.equal(tutorial.freeArcade(),false);
+ tutorial.setStage("arcadeCheckpoint");assert.equal(tutorialJournal(g).status,"checkpoint");
+ const claims=restoreOnboarding(JSON.parse(JSON.stringify(tutorial.state))).claims;assert.deepEqual(claims,["arcade"]);
+});

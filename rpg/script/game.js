@@ -12,7 +12,7 @@ import {roomDungeonScenes} from "./dev-rooms.js";
 import {beginClimb,tickClimb,climbNearby,cancelClimb,isClimbPortal} from "./ladder-motion.js";
 import {nearbyOpening,toggleOpening,closedBarrier} from "./landscape-assets.js";
 import {WorldDeveloper} from "./world-developer.js";
-import {prepareWorldAssets,applyAssetEdit,readWorldLayout} from "./world-assets.js";
+import {prepareWorldAssets,applyAssetEdit,readWorldLayout,ensureWillowfinTutorialSites} from "./world-assets.js";
 import {requestJump,JUMP_COST,WATER_MESSAGE,resetJump} from "./player-motion.js";
 import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {skillGuide} from "./skill-guide.js";
@@ -251,7 +251,7 @@ export class VillageGame {
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu,this.inventory,index=>this.equipIndex(index));this.inventory.onTab=tab=>{if(tab==="equipment")this.equipmentHUD.render();};
           this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
-          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.tutorial.setup();this.expedition.update(this);this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
+          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);ensureWillowfinTutorialSites(world);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.tutorial.setup();this.expedition.update(this);this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
@@ -563,7 +563,7 @@ export class VillageGame {
       if(!result.ok){this.notify(result.reason);return;}
       this.player.gatherAnim={start:performance.now()/1000,tool:{...this.player.equipment.item("pickaxe"),id:this.player.equipment.get("pickaxe")?.id,toolType:"pickaxe"}};this.audio.playEffect(result.mined?"rock-break":"mine");
       if(result.mined){
-        rollShards(this,"rock");
+        this.tutorial.mined(result.item);rollShards(this,"rock");
         const gain=this.gainXp("mining",result.xp);this.skillsHUD.render();
         this.notify(rock.name+" mined! "+this.world.items[result.item].name+(result.collected?" added to dungeon loot.":" dropped.")+(gain?" +"+gain.amount+" Mining XP":"")+(gain?.leveledUp?" · Level "+gain.level+"!":""));
         
@@ -578,7 +578,7 @@ export class VillageGame {
       this.player.gatherAnim={start:performance.now()/1000,tool:{...this.player.equipment.item("hatchet"),id:this.player.equipment.get("hatchet")?.id,toolType:"hatchet"}};this.audio.playEffect(result.felled?"tree-fall":"chop");
       this.vitals.render(this.player.stats);
       if(result.felled){
-        rollShards(this,"tree");
+        this.tutorial.felled(result.item);rollShards(this,"tree");
         const gain=this.gainXp("woodcutting",result.xp);
         this.skillsHUD.render();
         const xpText=gain?" +"+gain.amount+" Woodcutting XP":"";
@@ -595,6 +595,7 @@ export class VillageGame {
     if(object.type==="collectible-shop"){this.clearKeys();openGroveShop(this);return;}
     if(object.type==="reward-chest"){this.clearKeys();openRewardChest(this);return;}
     if(object.type==="exchange-counter"){this.clearKeys();openExchange(this);return;}
+    this.tutorial.introduce(object);
     if(object.type==="bowling-cashier"||object.id==="bowling-cashier-npc"){bowlingCheckIn(this);return;}
     if(object.type==="bowling-rack"){bowlingRack(this,object);return;}
     if(object.type==="bowling-bar"||object.id==="lounge-bartender"){bowlingBar(this);return;}
@@ -619,7 +620,7 @@ export class VillageGame {
     const item=this.world.items[object.item];if(!item||!Number.isInteger(object.quantity)||object.quantity<=0)return;
     const qty=this.scene.dungeon?object.quantity:Math.min(object.quantity,this.inventory.capacityFor(object.item));
     if(!qty||!(this.scene.dungeon?collectDungeonLoot(this,object.item,qty):this.inventory.add(object.item,qty))){this.notify("No inventory space for "+item.name+".");return;}
-    object.quantity-=qty;object.collected=object.quantity===0;if(object.arrowRecovery)achievementEvent(this,"recovered",qty);
+    object.quantity-=qty;object.collected=object.quantity===0;this.tutorial.pickedUp(object.item,object.id);if(object.arrowRecovery)achievementEvent(this,"recovered",qty);
     this.notify("Collected "+item.name+" ×"+qty+(object.quantity?" · "+object.quantity+" left":""));this.audio.playEffect("pickup");
   }
   renderBossEncounter(scene,now){
@@ -724,7 +725,14 @@ export class VillageGame {
     const action=actionPresentation(this.prompt.textContent,this.prompt.hidden,this.paused(),Boolean(portal)&&!escapeLadder);
     if(this.prompt.textContent.startsWith("E · "))this.prompt.textContent=interactKey+this.prompt.textContent.slice(1);
     updateActionIndicator(document.getElementById("mobile-interact"),action,interactKey);
-    if(escapeLadder&&!this.paused()){
+    const fishingLabel=action.kind==="fish"&&!this.paused()&&!escapeLadder&&this.tutorial.hint.hidden;
+    this.prompt.classList.toggle("willow-player-prompt",fishingLabel);
+    if(fishingLabel){
+      const anchor=this.renderer.view?.shown&&!this.renderer.firstPersonActive?this.renderer.view.playerHintPosition?.(scene,this.player):null;
+      this.prompt.style.setProperty("--willow-x",(anchor?.x??50)+"%");this.prompt.style.setProperty("--willow-y",(anchor?.y??56)+"%");
+      const input=this.mobile.inputKind;const key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":keyLabel(this.controls.keys.interact)+" / Left click";
+      this.prompt.textContent=key+" · Fish";this.prompt.hidden=false;
+    }else if(escapeLadder&&!this.paused()){
       this.prompt.hidden=false;
       this.prompt.textContent=this.player.climb?"Climbing · Move up / down":"Walk toward ladder to climb";
     }else this.prompt.hidden=true;

@@ -418,6 +418,44 @@ function applyLocalAsset(w,e){
  }else return false;
  w.assetRevision=(w.assetRevision??0)+1;return true;
 }
+// Install the usual playable buildings only when the shared layout did not
+// provide them. Never add a second arcade or overwrite authored mine assets.
+export function ensureWillowfinTutorialSites(w){
+ const arcade=()=>w.portals.find(p=>!p.paidRequired&&w.interiors[p.target]?.arcade&&w.interiors[p.target].objects.some(o=>o.id==="range-master"));
+ const village=w.regions?.find(r=>r.id==="village"),center=village?{x:Math.floor((village.startX+village.endX)/2),y:Math.floor((village.startY+village.endY)/2)}:w.spawn;
+ const parcel=(origin,asset)=>{
+  for(let d=2;d<=112;d+=2)for(let dy=-d;dy<=d;dy+=2)for(let dx=-d;dx<=d;dx+=2){
+   if(Math.max(Math.abs(dx),Math.abs(dy))!==d)continue;
+   const x=Math.floor(origin.x)+dx,y=Math.floor(origin.y)+dy;
+   const a=w.areaAt?.(x,y);if(!a||a.memberOnly||placementCheck(w,asset,x,y))continue;
+   return {x,y};
+  }
+  return null;
+ };
+ if(!arcade()){
+  const fit=parcel(center,{kind:"building",id:"archery-range",w:8,h:6,rotation:0});
+  if(fit)applyLocalAsset(w,{kind:"building",id:"archery-range",action:"place",uid:"willowfin-community-arcade",...fit,rotation:0});
+ }
+ const ores=new Map(),seam=r=>r&&["copper_ore","tin_ore"].includes(r.dropItem)&&!r.paidRequired&&r.requiredLevel<=1;
+ const record=(r,room)=>{if(seam(r)&&!ores.has(r.dropItem))ores.set(r.dropItem,{scene:room,x:r.x,y:r.y,label:r.name});};
+ const seen=new Set(["outside"]),q=[w];
+ for(let i=0;i<q.length;i++)for(const p of q[i].portals??[]){
+  const room=w.interiors[p.target];
+  if(!room||seen.has(room.id)||room.paidRequired||p.paidRequired||q[i]===w&&w.areaAt?.(p.x,p.y)?.memberOnly)continue;
+  seen.add(room.id);q.push(room);
+ }
+ for(const room of q)for(const r of room.rocks?.values()??[])record(r,room.id);
+ for(const [k,a] of w.assetResources??[]){if(a?.kind!=="rock")continue;const [x,y]=k.split(",").map(Number);if(!w.areaAt?.(x,y)?.memberOnly)record({...w.rockTypes[a.id],x,y},"outside");}
+ if(ores.size<2){
+  const fit=parcel({x:center.x-10,y:center.y},{kind:"object",id:"mine-entrance",w:1,h:1,rotation:0});
+  if(fit){
+   const mine=undergroundMine(w,{id:"willowfin-starter",name:"Willowfin Starter Mine",ores:["copper","tin"]},fit.x,fit.y);
+   for(const id of mine.ids){const f=w.interiors[id];initializeRocks(f,w.rockTypes);for(const r of f.rocks.values())record(r,id);}
+  }
+ }
+ w.tutorialOreSites=ores;
+ return Boolean(arcade()&&ores.size===2);
+}
 export async function readWorldLayout(s){
  try{const snap=await s.sdk.getDocFromServer(s.sdk.doc(s.db,"rpgWorldLayouts","outside"));const d=snap.data();return {revision:d?.revision??0,edits:Array.isArray(d?.edits)?d.edits.slice(0,MAX_WORLD_EDITS):[],available:true};}
  catch(e){console.warn("World layout unavailable; using original assets",e);return {revision:0,edits:[],available:false};}
