@@ -228,3 +228,20 @@ test("bootstrap still requires the verified owner role or an explicit invitation
  assert.equal(mayUseChatPreview(env,false,"user"),false);
  assert.equal(mayUseChatPreview(env,true,"user"),true);
 });
+
+test("age lookup passes an exact URL string, never follows redirects and defaults to filtering", async(t)=>{
+ const {verifiedAdultForChat}=await import("./chat-safety.mjs");
+ let result=new Response(null,{status:302,headers:{location:"https://example.com"}});
+ const hook=t.mock.method(globalThis,"fetch",async(url,init)=>{
+  assert.equal(typeof url,"string");
+  const u=new URL(url);
+  assert.equal(u.origin,"https://firestore.googleapis.com");
+  assert.equal(u.searchParams.get("mask.fieldPaths"),"birthDate");
+  assert.equal(init.redirect,"manual");
+  return result;
+ });
+ assert.equal(await verifiedAdultForChat("test-project","sample","fake"),false);
+ result=Response.json({fields:{birthDate:{timestampValue:"2001-01-01T00:00:00Z"}}});
+ assert.equal(await verifiedAdultForChat("test-project","sample","fake"),true);
+ assert.equal(hook.mock.callCount(),2);
+});

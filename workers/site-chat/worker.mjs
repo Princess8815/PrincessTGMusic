@@ -55,7 +55,10 @@ async function firebaseUser(req,env){
  const url=new URL("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents/users/"+encodeURIComponent(uid));
  url.searchParams.append("mask.fieldPaths","status");
  url.searchParams.append("mask.fieldPaths","role");
- const r=await fetch(url,{headers:{Authorization:"Bearer "+token},redirect:"error"});
+ // Fetch the exact Google endpoint and never forward the Firebase token on redirects.
+ let r;
+ try{r=await fetch(url.href,{headers:{Authorization:"Bearer "+token},redirect:"manual"});}
+ catch{throw err("Account status verification unavailable.",503);}
  if(r.status===403||r.status===404)throw err("An active site account is required.",403);
  if(!r.ok)throw err("Account status verification unavailable.",503);
  const fields=(await r.json()).fields,role=fields?.role?.stringValue;

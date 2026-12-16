@@ -11,7 +11,7 @@ export async function verifiedAdultForChat(project,uid,token,now=Date.now()){
  try{
   const url=new URL("https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents/accountRegistration/"+encodeURIComponent(uid));
   url.searchParams.set("mask.fieldPaths","birthDate");
-  const response=await fetch(url,{headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(2200)});
+  const response=await fetch(url.href,{headers:{Authorization:"Bearer "+token},redirect:"manual",signal:AbortSignal.timeout(2200)});
   if(!response.ok)return false;
   return adultAt((await response.json()).fields?.birthDate?.timestampValue,now);
  }catch{return false;}
