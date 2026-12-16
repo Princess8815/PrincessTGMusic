@@ -1,7 +1,7 @@
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js?v=browser-audio-quiet-1";
-import { VillageGame } from "./game.js?v=rpg-chat-controller-2";
-import {installQuickWheel} from "./quick-wheel.js?v=chat-wheel-1";
+import { RpgAudio } from "./audio.js?v=chat-overlay-1";
+import { VillageGame } from "./game.js?v=chat-overlay-1";
+import {installQuickWheel,toggleRpgChatMode} from "./quick-wheel.js?v=chat-overlay-1";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
@@ -13,6 +13,12 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
+document.addEventListener("ptg-rpg-chat-ping",event=>{if(game.active)audio.playChatPing(event.detail);});
+document.getElementById("open-rpg-chat-mode")?.addEventListener("click",()=>{
+ if(!game.active)return;
+ game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();
+ if(!toggleRpgChatMode())game.notify("Chat is unavailable. Sign in on the site.");
+});
 game.quickWheel=installQuickWheel(game,{openCombat:view=>view==="settings"&&document.getElementById("open-combat-settings").click(),openAdmin:()=>game.adminTest?.openStats()});
 
 function volume(value, fallback) {

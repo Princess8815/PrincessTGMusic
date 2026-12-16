@@ -66,7 +66,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js";
-import {GamepadControls} from "./gamepad-controls.js?v=rpg-chat-controller-1";
+import {GamepadControls} from "./gamepad-controls.js?v=chat-overlay-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -168,7 +168,7 @@ export class VillageGame {
   renderFood(){
     const button=document.getElementById("quick-food");if(!button)return;
     const index=firstFoodSlot(this.inventory,this.world?.items),id=this.inventory?.slots[index]?.id,item=this.world?.items[id],count=item?this.inventory.count(id):0;
-    const key=this.gamepad?.active?"D-pad →":keyLabel(this.controls.keys.eat),text=(item?item.icon+" "+count:"Food")+" ("+key+")";
+    const key=this.gamepad?.active?null:keyLabel(this.controls.keys.eat),text=(item?item.icon+" "+count:"Food")+(key?" ("+key+")":"");
     if(button.textContent!==text)button.textContent=text;button.title=item?item.name+" · "+count+" available":"No edible food in inventory";
     const mobile=document.getElementById("mobile-food");if(mobile){const label=item?item.name+" · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}
   }

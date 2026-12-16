@@ -1,3 +1,14 @@
+import {chatMessageParts} from "./chat-message-parts.mjs";
+
+export function rpgChatArrival(previous,messages,ownCode){
+ if(!previous)return null;
+ const latest=Math.max(-Infinity,...previous.map(m=>m.created));
+ const prior=new Set(previous.map(m=>m.id));
+ const incoming=messages.filter(m=>!m.own&&m.created>=latest&&!prior.has(m.id));
+ if(!incoming.length)return null;
+ return {mentioned:!!ownCode&&incoming.some(m=>chatMessageParts(m.body).some(p=>p.type==="mention"&&p.code===ownCode))};
+}
+
 export function renderRpgChatAlert(doc,{unread,mentions},accessibleName){
  const kind=mentions>0?"mention":unread>0?"unread":"none";
  const hud=doc.getElementById("rpg-chat-hud-alert");

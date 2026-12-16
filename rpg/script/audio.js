@@ -365,6 +365,20 @@ export class RpgAudio {
     if(this.doorClips?.has(name))play();else this.preloadDoorSounds().then(()=>{if(this.context.currentTime-at<.35)play();});
   }
   // Available to future game screens as well as the home menu.
+  playChatPing({mentioned=false}={}) {
+    // Never start audio or wait for autoplay here; gameplay already unlocks it.
+    if (this.hidden || document.hidden || !this.unlocked || this.context?.state !== "running" || !this.effectsBus || !this.effectsVolume) return false;
+    const now=this.context.currentTime;
+    if (now-(this.lastChatPing??-Infinity)<.45 ||
+        now-(mentioned?this.lastMentionPing??-Infinity:this.lastChatPing??-Infinity)<(mentioned?1.25:2.1)) return false;
+    this.lastChatPing=now;
+    if(mentioned)this.lastMentionPing=now;
+    const at=now+.008;
+    this.note(this.effectsBus,mentioned?84:79,at,.16,mentioned?.36:.21,"triangle",.008);
+    this.note(this.effectsBus,mentioned?91:84,at+.10,mentioned?.30:.22,mentioned?.42:.24,"triangle",.009);
+    return true;
+  }
+
   playEffect(name) {
     if (this.hidden || this.context?.state !== "running" || this.effectsVolume === 0) return;
     if(name.startsWith("arcade-")){

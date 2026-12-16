@@ -6,15 +6,20 @@ const sections=[
  ["settings","🎛","Combat Settings","Change spells, food, auto-eat, and training."],
  ["wiki","📖","Wiki","Monsters and what they drop."],
  ["calculator","🧮","Combat Calc","Compare accuracy, damage and gear."],
- ["chat","💬","Chat","Open Axolotl RPG Chat."],
+ ["chat","💬","Chat","Show or hide the chat feed. D-pad Right switches chat and gaming modes."],
  ["admin","⚙","Admin","Manage item balance and requirements."],
  ["close","×","Close","Return to the game."]
 ];
 
+function chatCommand(type,doc){
+ const panel=doc.querySelector("#ptg-global-chat-panel");
+ return !!panel&&!panel.dispatchEvent(new Event(type,{cancelable:true}));
+}
 export function openRpgWheelChat(doc=document){
- const launcher=doc.querySelector(".ptg-global-chat:not([hidden]) .gc-toggle");
- if(!launcher)return false;
- launcher.click();return doc.querySelector("#ptg-global-chat-panel")?.open===true;
+ return chatCommand("ptg-rpg-chat-visibility",doc);
+}
+export function toggleRpgChatMode(doc=document){
+ return chatCommand("ptg-rpg-chat-mode",doc);
 }
 
 export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=()=>openRpgWheelChat(),isStaff=()=>game.adminTest?.allowed===true}={}){
@@ -56,6 +61,8 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=(
   staff=isStaff();buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
   const chat=buttons.get("chat"),bubble=document.querySelector(".ptg-global-chat:not([hidden]) .gc-toggle");
   chat.dataset.chatAlert=bubble?.dataset.alert??"none";
+  const panel=document.getElementById("ptg-global-chat-panel");
+  chat.setAttribute("aria-pressed",String(!!panel&&!panel.hidden));
   chat.setAttribute("aria-label",bubble?.getAttribute("aria-label")||"Chat");
  }
  function open({leftHeld=false}={}){

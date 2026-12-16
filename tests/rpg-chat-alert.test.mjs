@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {chatSeen,chatUnread} from "../script/chat-message-parts.mjs";
-import {renderRpgChatAlert} from "../script/rpg-chat-alert.mjs";
+import {renderRpgChatAlert,rpgChatArrival} from "../script/rpg-chat-alert.mjs";
 
 test("RPG unread is yellow, an unread self mention takes priority in green, and reading clears both",()=>{
  const label={},badge={},slot={dataset:{},setAttribute(name,value){this[name]=value;}},hud={dataset:{},querySelector(s){return s.endsWith("label")?label:badge;}};
@@ -31,6 +31,16 @@ test("only the RPG HUD gets the new colors and preserves the D-pad cue",()=>{
  assert.ok(css.includes("rpg-chat-hud-alert[data-chat-alert=unread]{--rpg-chat-glow:#ffe176}"));
  assert.ok(css.includes("rpg-chat-hud-alert[data-chat-alert=mention]{--rpg-chat-glow:#77f3a2}"));
  const hud=html.split('id="rpg-chat-hud-alert"')[1].split("</div>")[0];
- assert.ok(hud.includes(" hidden>") && hud.includes("D-pad Left"));
+ assert.ok(hud.includes(" hidden>") && hud.includes("D-pad Right"));
  assert.ok(read("../script/site-global-chat.mjs").includes("if(rpgRoom)renderRpgChatAlert"));
+});
+
+test("incoming ping skips history and own posts, and identifies a new mention",()=>{
+ const old={id:"a",created:1,body:"@AAAAAAA"},own={id:"b",created:2,own:true,body:"hey"};
+ const next={id:"c",created:2,body:"hi"},mention={id:"d",created:2,body:"hi @AAAAAAA"};
+ assert.equal(rpgChatArrival(null,[old],"AAAAAAA"),null);
+ assert.equal(rpgChatArrival([old],[old,own],"AAAAAAA"),null);
+ assert.deepEqual(rpgChatArrival([old,own],[old,own,next],"AAAAAAA"),{mentioned:false});
+ assert.deepEqual(rpgChatArrival([old,own,next],[old,own,next,mention],"AAAAAAA"),{mentioned:true});
+ assert.equal(rpgChatArrival([old,own,next,mention],[old,own,next,mention],"AAAAAAA"),null);
 });
