@@ -46,7 +46,7 @@ import {slimeBurrowPrompt} from "./dungeon-approach.js";
 import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js?v=fishing-checkpoint-1";
 import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js";
 import {nearbyWater} from "./geography.js";
-import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=character-slots-modes";
+import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=net-tutorial-exit";
 import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
@@ -71,7 +71,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=character-slots-modes";
-import {GamepadControls} from "./gamepad-controls.js?v=red-map-waypoints";
+import {GamepadControls} from "./gamepad-controls.js?v=net-tutorial-exit";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -93,7 +93,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=fishing-checkpoint-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=net-tutorial-exit";
 
 export class VillageGame {
   constructor(audio) {
@@ -410,6 +410,7 @@ export class VillageGame {
     if(event.key==="F8"&&!event.repeat&&this.developer?.allowed){event.preventDefault();void this.developer.switch();return;}
     const key=event.key.toLowerCase(),action=this.controls.action(key);
     if(this.hallBowling?.holding&&(key==="b"||key==="backspace")){event.preventDefault();if(!event.repeat)bowlingDrop(this);return;}
+    if(key==="tab"&&this.life?.dialog.open){event.preventDefault();if(!event.repeat){this.life.dialog.close();this.mobile.setMenu(true);}return;}
     if(!document.querySelector("dialog[open]")&&key==="tab"){event.preventDefault();if(!event.repeat)this.mobile.setMenu(!this.mobile.menuOpen);return;}
     if(this.mobile.menuOpen){if(key==="escape"){event.preventDefault();this.mobile.setMenu(false);return;}if(["arrowup","arrowdown","arrowleft","arrowright"].includes(key)){event.preventDefault();const buttons=[...this.mobile.actions.querySelectorAll("button:not([hidden]):not(:disabled)")].filter(b=>b.getClientRects().length),index=buttons.indexOf(document.activeElement),delta=key==="arrowup"?-2:key==="arrowdown"?2:key==="arrowleft"?-1:1;if(buttons.length)buttons[(Math.max(0,index)+delta+buttons.length)%buttons.length]?.focus({preventScroll:true});}return;}
     if(key==="enter"&&!this.paused()){event.preventDefault();if(!event.repeat)this.desktopMouse.toggleCursor();return;}

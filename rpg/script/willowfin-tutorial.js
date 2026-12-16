@@ -135,7 +135,7 @@ export function daggerEquipHint(game={}){
 export function fishingEquipHint(game={}){
  const input=inventoryInput(game),{tool,act}=lessonControls(game);
  const open=(game.mobile?.inputKind??(game.mobile?.touch?"touch":"keyboard"))==="touch"?"tap Menu, then tap Inventory.":"press "+input+" to open Inventory.";
- return "You’ll need to equip your fishing rod. If it isn’t already equipped, "+open+" Choose the Fishing Rod and equip it. "+tool+" to select it as your active tool, then face the water and "+act+" to fish.";
+ return "You’ll need a Fishing Rod for this lesson. A net won’t count. If the rod isn’t already equipped, "+open+" Choose the Fishing Rod and equip it. "+tool+" to select it as your active tool, then face the water and "+act+" to fish.";
 }
 export class WillowfinTutorial{
  get questId(){return TUTORIAL_ID;}
@@ -402,7 +402,7 @@ export class WillowfinTutorial{
    return this.show([[name,"Here's one replacement. Check your inventory, bank, or home reward chest. After this, you'll need to use the usual shops or materials."]]);
   };
   if(name==="Coralie"&&["plant","water"].includes(s.stage)&&s.planted.length<STARTER_SEEDS&&!this.owns(STARTER_SEED)&&receive("wild_seed",[[STARTER_SEED,STARTER_SEEDS-s.planted.length]]))return true;
-  if(name==="Coralie"&&s.stage==="fish"&&!this.owns("fishing_rod")&&!g.player.equipment.get("fishing_rod")&&receive("fishing_rod",[["fishing_rod",1]]))return true;
+  if(name==="Coralie"&&s.stage==="fish"&&!this.owns("fishing_rod")&&(!g.player.equipment.get("fishing_rod")||(g.player.equipment.item("fishing_rod")?.fishingMethod??"rod")!=="rod")&&receive("fishing_rod",[["fishing_rod",1]]))return true;
   if(name==="Puddleton"&&["fire","cook"].includes(s.stage)&&!this.owns("tinderbox")&&receive("tinderbox",[["tinderbox",1]]))return true;
   if(name==="Puddleton"&&s.stage==="shafts"&&!this.owns("knife")&&receive("knife",[["knife",1]]))return true;
   if(name==="Puddleton"&&s.stage==="rangedEquip"){const missing=RANGED_GEAR.filter(id=>!this.owns(id)).map(id=>[id,1]);if(!this.owns("bronze_arrow"))missing.push(["bronze_arrow",10]);if(missing.length&&receive("ranged_gear",missing))return true;}
