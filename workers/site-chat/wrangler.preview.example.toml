@@ -10,6 +10,8 @@ CHAT_PREVIEW_ENABLED = "no"
 CHAT_OPENAI_MODERATION = "no"
 CHAT_ALLOW_LIVE_SERVER = "yes"
 CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP = "no"
+# Leave off by default. Enable only on the approved preview with screening and a key configured.
+CHAT_PREVIEW_SIGNED_IN_OPEN = "no"
 CHAT_PREVIEW_ORIGIN = "https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev"
 
 [[d1_databases]]

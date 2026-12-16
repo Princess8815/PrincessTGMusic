@@ -245,3 +245,11 @@ test("age lookup passes an exact URL string, never follows redirects and default
  assert.equal(await verifiedAdultForChat("test-project","sample","fake"),true);
  assert.equal(hook.mock.callCount(),2);
 });
+test("open preview admits eligible accounts only while moderation is configured",()=>{
+ const env={CHAT_PREVIEW_SIGNED_IN_OPEN:"yes",CHAT_OPENAI_MODERATION:"yes",OPENAI_API_KEY:"mock-key"};
+ for(const role of ["user","admin","owner"])assert.equal(mayUseChatPreview(env,false,role),true);
+ for(const role of ["blocked","guest","banned",null])assert.equal(mayUseChatPreview(env,true,role),false);
+ assert.equal(mayUseChatPreview({...env,OPENAI_API_KEY:""},false,"user"),false);
+ assert.equal(mayUseChatPreview({...env,CHAT_OPENAI_MODERATION:"no"},false,"user"),false);
+ assert.equal(mayUseChatPreview({...env,CHAT_PREVIEW_SIGNED_IN_OPEN:"no"},false,"user"),false);
+});

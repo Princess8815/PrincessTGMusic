@@ -76,7 +76,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const moderation=el("details");moderation.append(el("summary","Staff moderation"));const queue=el("ul");moderation.append(queue);moderation.hidden=true;
  moderation.ontoggle=()=>{if(moderation.open)loadReports().catch(show);};
  tools.append(blocked,moderation);
- const policy=el("p","Preview members only. Don’t share private information. Messages are kept for up to 14 days before scheduled cleanup.");policy.className="gc-policy";
+ const policy=el("p","Verified site accounts only. Don’t share private information. Messages are kept for up to 14 days before scheduled cleanup.");policy.className="gc-policy";
  const direct=el("form");direct.className="gc-report";direct.hidden=true;
  const directCaption=el("p");const directReason=el("input");directReason.maxLength=220;directReason.required=true;
  const directWhy=el("label","Mute reason");directWhy.append(directReason);

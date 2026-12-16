@@ -41,7 +41,9 @@ function normalizeMessage(value){
  if(/(?:https?:|www\.|\b[a-z][a-z0-9-]+\.(?:com|net|org|gg|io|dev|me|co|xyz)\b|[\w.+-]+@[\w-]+\.[\w.-]+)/i.test(body))throw err("Links and email addresses aren’t allowed in preview chat.");
  return body;
 }
-export const mayUseChatPreview=(env,invited,role)=>invited||(env.CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP==="yes"&&role==="owner");
+const eligibleSiteRoles=new Set(["user","admin","owner"]);
+const signedInPreviewOpen=env=>env.CHAT_PREVIEW_SIGNED_IN_OPEN==="yes"&&env.CHAT_OPENAI_MODERATION==="yes"&&typeof env.OPENAI_API_KEY==="string"&&env.OPENAI_API_KEY.trim().length>0;
+export const mayUseChatPreview=(env,invited,role)=>eligibleSiteRoles.has(role)&&(signedInPreviewOpen(env)||invited||(env.CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP==="yes"&&role==="owner"));
 async function firebaseUser(req,env){
  const token=req.headers.get("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
  if(!token)throw err("Sign in to use Global Chat.",401);
@@ -51,7 +53,7 @@ async function firebaseUser(req,env){
  }
  const roster=(env.CHAT_PREVIEW_UIDS||"").split(",").map(x=>x.trim()).filter(Boolean);
  const invited=roster.includes(uid);
- if(!invited&&env.CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP!=="yes")throw err("Global Chat is invite-only in this preview.",403);
+ if(!invited&&env.CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP!=="yes"&&!signedInPreviewOpen(env))throw err("Global Chat is invite-only in this preview.",403);
  const url=new URL("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents/users/"+encodeURIComponent(uid));
  url.searchParams.append("mask.fieldPaths","status");
  url.searchParams.append("mask.fieldPaths","role");
@@ -62,7 +64,7 @@ async function firebaseUser(req,env){
  if(r.status===403||r.status===404)throw err("An active site account is required.",403);
  if(!r.ok)throw err("Account status verification unavailable.",503);
  const fields=(await r.json()).fields,role=fields?.role?.stringValue;
- if(!fields||fields.status?.stringValue!=="active"||!["user","admin","owner"].includes(role))
+ if(!fields||fields.status?.stringValue!=="active"||!eligibleSiteRoles.has(role))
   throw err("An active site account is required.",403);
  if(!mayUseChatPreview(env,invited,role))throw err("Global Chat is invite-only in this preview.",403);
  const key=env.CHAT_ACTOR_SECRET;
