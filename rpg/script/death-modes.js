@@ -29,10 +29,11 @@ function carried(g){
  const i=g.inventory,e=g.player.equipment,all=[...i.slots,...Object.values(e.slots),...Object.values(e.extraSlots??{})];
  const items=new Map();
  for(const a of all){if(a&&g.world.items[a.id]&&!g.world.items[a.id].temporary&&isInt(a.quantity)&&a.quantity>0)items.set(a.id,(items.get(a.id)??0)+a.quantity);}
+ if(isInt(i.coins)&&i.coins>0)items.set("coin",i.coins+(items.get("coin")??0));
  return [...items].map(([id,quantity])=>({id,quantity}));
 }
 function discardCarried(g){
- g.inventory.slots.fill(null);const e=g.player.equipment;
+ g.inventory.slots.fill(null);g.inventory.coins=0;const e=g.player.equipment;
  for(const key of Object.keys(e.slots))e.slots[key]=null;
  for(const key of Object.keys(e.extraSlots??{}))e.extraSlots[key]=null;
  g.inventory.render();g.tools?.refresh?.();g.equipmentHUD?.render?.();
@@ -52,6 +53,7 @@ export async function prepareModeDeath(g,now=Date.now()){
  const record={...place,id,expiresAt:expiry,items:[],coins:0};
  if(mode==="easy"){
   if(g.saves?.testMode&&isInt(g.saves.testCoins)){record.coins=earlyDeathCoinAmount(g.saves.testCoins);g.saves.testCoins-=record.coins;g.saves.renderTestWallet?.();}
+  else if(!g.saves?.uid&&typeof g.saves?.dropEasyDeathCoins!=="function")return {kind:"easy",amount:0};
   else if(typeof g.saves?.dropEasyDeathCoins==="function"){
    const escrow=await g.saves.dropEasyDeathCoins(record);
    if(escrow){
@@ -73,12 +75,13 @@ export function syncDeathGraves(g,now=Date.now()){
  const sceneId=s===g.world?"outside":s.id,graves=g.featureState?.recoveryGraves,live=Array.isArray(graves)?graves.filter(a=>a?.sceneId===sceneId&&a.expiresAt>now&&typeof a.id==="string"&&Number.isFinite(a.x)&&Number.isFinite(a.y)):[];
  const memorial=g.featureState?.hardcoreDeath;
  if(memorial?.memorial===true&&memorial.sceneId===sceneId)live.push({...memorial,id:"memorial"});
+ for(const m of g.accountHardcoreMemorials??[])if(m?.memorial===true&&m.sceneId===sceneId&&Number.isFinite(m.x)&&Number.isFinite(m.y))live.push({...m,id:"memorial-"+m.slotId});
  const keep=new Set(live.map(a=>a.id));
  for(let i=s.objects.length-1;i>=0;i--)if(s.objects[i].deathGrave&&!keep.has(s.objects[i].deathGrave))s.objects.splice(i,1);
- for(const a of live)if(!s.objects.some(o=>o.deathGrave===a.id))s.objects.push({id:"death-recovery-"+a.id,type:"sign",x:a.x,y:a.y,deathGrave:a.id,text:a.id==="memorial"?"In memory of "+a.name+" · "+a.totalLevel+" total levels":a.coins?"Recover your dropped Star Coins":"Recover your dropped belongings",collected:false});
+ for(const a of live)if(!s.objects.some(o=>o.deathGrave===a.id))s.objects.push({id:"death-recovery-"+a.id,type:"sign",x:a.x,y:a.y,deathGrave:a.id,text:a.id.startsWith("memorial")?"In memory of "+a.name+" · "+a.totalLevel+" total levels":a.coins?"Recover your dropped Star Coins":"Recover your dropped belongings",collected:false});
 }
 export async function reclaimDeathLoot(g,object,now=Date.now()){
- if(!object?.deathGrave||object.deathGrave==="memorial")return false;
+ if(!object?.deathGrave||object.deathGrave.startsWith("memorial"))return false;
  if(g.reclaimingDeathLoot)return true;
  const f=g.featureState,graves=f?.recoveryGraves,grave=Array.isArray(graves)?graves.find(a=>a.id===object.deathGrave):null;
  if(!grave||grave.expiresAt<=now){g.notify("Your dropped belongings expired.");syncDeathGraves(g,now);return true;}

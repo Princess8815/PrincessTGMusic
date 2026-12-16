@@ -21,5 +21,5 @@ test("slot selection is scoped to the account and launch data is consumed once",
 });
 test("a dead character is shown as retired and keeps its own memorial",()=>{
  const summary=slotSummary({state:{character:{name:"Saffron"},features:{hardcoreDeath:{at:1,totalLevel:2010,memorial:true}}}},"character2");
- assert.deepEqual(summary,{id:"character2",used:true,name:"Saffron",mode:null,retired:true,memorial:true,level:2010});
+ assert.deepEqual(summary,{id:"character2",used:true,name:"Saffron",mode:null,retired:true,memorial:true,level:2010,memorialRecord:{at:1,totalLevel:2010,memorial:true}});
 });

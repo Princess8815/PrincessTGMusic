@@ -1,3 +1,6 @@
+import {normalizeCharacterMode,characterMode,modeXpMultiplier,canUsePurchasedStarCoins,characterSkillUnlocked,skillUnlockMessage,initializeAdventurousCharacter} from "./character-modes.js";
+import {setSelectedSlot} from "./character-slots.js";
+import {attachEasyDeathEscrow} from "./easy-death-client.js";
 import {claimMoonlightPrizes} from "./moonlight-claw.js";
 import {isWeaponSheathed} from "./archery.js";
 import {tickLightNpc} from "./light-chase.js";
@@ -31,7 +34,7 @@ import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
-import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=willowfin-continue-1";
+import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=character-slots-modes";
 import {QuestLog} from "./quest-log.js?v=quest-tracking-1";
 import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage";
 import {DesktopMouse,resumeScreenshotGameplay} from "./desktop-mouse.js";
@@ -43,13 +46,13 @@ import {slimeBurrowPrompt} from "./dungeon-approach.js";
 import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
 import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js";
 import {nearbyWater} from "./geography.js";
-import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js";
+import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=character-slots-modes";
 import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
 import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired,graveTier,GRAVE_TIERS,upgradeRecoveryGrave} from "./death-modes.js";
-import {eatFood,regenHealth,firstFoodSlot,isEdibleFood} from "./food.js";
+import {eatFood,regenHealth,firstFoodSlot,isEdibleFood,deathPenalty} from "./food.js";
 import {Combat,STYLES} from "./combat.js";
 import {WorkQueue} from "./work-queue.js?v=portable-work-queue";
 import {ProductionHUD} from "./production-hud.js?v=smithing-item-art";
@@ -67,7 +70,7 @@ import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalAr
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=smithing-item-art";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=ladder-falls-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=character-slots-modes";
 import {GamepadControls} from "./gamepad-controls.js?v=red-map-waypoints";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";
@@ -82,11 +85,11 @@ import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js?v=smithing-item-art";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js?v=smithing-item-art";
 import { VitalsHUD } from "./stats.js";
-import { SaveManager } from "./save-manager.js";
+import { SaveManager } from "./save-manager.js?v=character-slots-modes";
 import { restoreSave } from "./save-state.js";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
-import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
+import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
@@ -243,7 +246,7 @@ export class VillageGame {
           if(!this.active){this.saves.dispose();return;}
           this.world=world;this.expedition=new ExpeditionWindow(world);this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();
           Object.defineProperty(this.player,"paidMembership",{get:()=>this.membership.paid});
-          this.skillsHUD=new SkillsHUD(this.player.skills,()=>[{id:"construction",name:"Construction",icon:"🔨",skill:{xp:this.featureState?.construction?.xpExact??this.featureState?.construction?.xp??0},locked:!this.player.paidMembership}],(id,level)=>skillGuide(this,id,{plans:PLANS,upgradeCost,level}));
+          this.skillsHUD=new SkillsHUD(this.player.skills,()=>[{id:"construction",name:"Construction",icon:"🔨",skill:{xp:this.featureState?.construction?.xpExact??this.featureState?.construction?.xp??0},locked:!this.player.paidMembership}],(id,level)=>skillGuide(this,id,{plans:PLANS,upgradeCost,level}),this);
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
             this.audio.playEffect("select");if(!this.inventoryDialog.open)this.canvas.focus();
           });
@@ -259,13 +262,15 @@ export class VillageGame {
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu,this.inventory,index=>this.equipIndex(index));this.inventory.onTab=tab=>{if(tab==="equipment")this.equipmentHUD.render();};
           this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
-          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);ensureWillowfinTutorialSites(world);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.tutorial.setup();this.expedition.update(this);this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
+          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);ensureWillowfinTutorialSites(world);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);this.applyCharacterMode(saved);initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.tutorial.setup();this.expedition.update(this);this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }
       if(!this.active) return;
       this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
       if(this.modeSelectionNeedsSave){if(!await this.saves.save())throw Error("Could not save your game modes. No progress was reset.");this.modeSelectionNeedsSave=false;}
+      if(this.player.characterModes?.difficulty==="hardcore"&&this.player.character.name)await this.saves.reserveLegacyHardcoreName?.(this.player.character);
+      if(this.player.characterModes?.difficulty==="easy")void this.saves.syncEasyDeathGraves?.().catch(e=>console.warn("Could not refresh Easy-mode graves",e));
       this.saveOptions.hidden=false;this.saves.start();if(claimMoonlightPrizes(this))void this.saves.save();this.adminTest.refresh();void this.adminTest.checkAccess();
       this.loading.hidden=true;this.canvas.focus();this.tutorial.openStartup();
       this.notify(this.player.mapId==="outside"?(inFarmableArea(this.world,this.player)?"You’re at Willowfin Farm.":"Welcome back to Willowfin."):"Interact at the doorway to leave "+this.scene.name+".");
@@ -290,6 +295,8 @@ export class VillageGame {
       }
     }
     this.player.characterModes=characterMode(this);
+    this.accountHardcoreMemorials=choice?.ownerUid===s.uid&&Array.isArray(choice.memorials)?choice.memorials:[];
+    if(this.player.characterModes.difficulty==="easy")attachEasyDeathEscrow(this);
   }
   characterXp(id,base,mode){
     const boosted=boostedXp(base,this.xpEvent);
@@ -448,7 +455,8 @@ export class VillageGame {
     if(this.hallBowling)endHallBowling(this);
     if(this.rangeRun)endRange(this);
     if(this.dying)return;
-    const outcome=prepareModeDeath(this).catch(e=>{console.warn("Death recovery",e);return {kind:"easy-unavailable"};});
+    const legacy=Boolean(this.saves?.uid&&!this.featureState?.characterMode);
+    const outcome=legacy?Promise.resolve({kind:"legacy",penalty:deathPenalty(this.world,this.player)}):prepareModeDeath(this).catch(e=>{console.warn("Death recovery",e);return {kind:"easy-unavailable"};});
     stopTestFlight(this,canOccupy);cancelClimb(this.player);resetJump(this.player);this.dying=true;this.player.deathAnim={start:performance.now()/1000};this.player.moving=false;this.player.attackAnim=null;
     this.clearKeys();this.workQueue.cancel("");this.combat.stop();this.audio.playEffect("player-death");
     const overlay=document.getElementById("rpg-death-overlay");overlay.style.animation="";overlay.textContent="Defeated";overlay.hidden=false;this.vitals.render(this.player.stats);
@@ -473,8 +481,8 @@ export class VillageGame {
       :this.scene?.dungeon?"Dungeon run lost. Newly collected loot is gone; your original belongings are safe."
       :"You were defeated and woke at 6 AM. Your belongings are safe.";
      this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;this.player.deathAnim=null;
-     this.wake("death",0,msg);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();
-     void this.saves?.flush?.();
+     this.wake("death",death.penalty??0,death.kind==="legacy"?"":msg);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();
+     if(death.kind!=="legacy")void this.saves?.flush?.();
     },1600);
   }
   wake(reason,penalty=0,deathMessage=""){

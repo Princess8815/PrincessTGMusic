@@ -306,6 +306,16 @@ export class SaveManager{
     }).finally(()=>{this.pending=null;});
     return this.pending;
   }
+  async reserveLegacyHardcoreName(character){
+    if(!this.uid||this.testMode||this.game.featureState.characterNameKey)return;
+    const [{app},{getFunctions,httpsCallable}]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-functions.js")]);
+    const {data}=await httpsCallable(getFunctions(app,"us-central1"),"rpgClaimCharacterName")({saveId:this.slotId,revision:this.revision,character,registerLegacy:true});
+    if(this.auth.currentUser?.uid!==this.uid||typeof data?.revision!=="string")throw Error("Could not verify the Hardcore name reservation.");
+    if(data.legacyDuplicate)return; // An existing registry claim already prevents any new reuse.
+    if(typeof data.nameKey!=="string")throw Error("Could not reserve this Hardcore character name.");
+    this.game.featureState.characterNameKey=data.nameKey;
+    this.revision=data.revision;this.last=JSON.stringify(captureSave(this.game));
+  }
   async claimInitialName(character){
     if(this.testMode)return;
     if(!this.uid){

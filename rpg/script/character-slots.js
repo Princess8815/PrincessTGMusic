@@ -9,7 +9,7 @@ export function guestSaveKey(slot){const id=rpgSlotId(slot);return id==="charact
 export function readGuestSlot(slot,storage=globalThis.localStorage){return JSON.parse(storage.getItem(guestSaveKey(slot))||"null");}
 export function slotSummary(record,slot){
  const state=record?.state,features=state?.features??{},retired=Boolean(features.hardcoreDeath?.at);
- return {id:rpgSlotId(slot),used:Boolean(state),name:state?.character?.name??"",mode:features.characterMode??null,retired,memorial:retired&&features.hardcoreDeath?.memorial===true,level:retired?features.hardcoreDeath?.totalLevel:null};
+ return {id:rpgSlotId(slot),used:Boolean(state),name:state?.character?.name??"",mode:features.characterMode??null,retired,memorial:retired&&features.hardcoreDeath?.memorial===true,level:retired?features.hardcoreDeath?.totalLevel:null,...(retired&&features.hardcoreDeath?.memorial===true?{memorialRecord:{...features.hardcoreDeath}}:{})};
 }
 export function selectedSlot(uid,session=globalThis.sessionStorage){
  try{return rpgSlotId(session.getItem(SELECTED_KEY+(uid??"guest")));}catch{return "character";}

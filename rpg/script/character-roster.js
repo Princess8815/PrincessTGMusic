@@ -63,7 +63,7 @@ export class CharacterRoster{
  }
  launch(slot,mode=null){
   if(slot.retired||slot.unavailable)return;
-  const choice={slotId:slot.id,ownerUid:this.data.uid,mode,modeSupport:this.data.modeSupport,create:!slot.used};
+  const choice={slotId:slot.id,ownerUid:this.data.uid,mode,modeSupport:this.data.modeSupport,create:!slot.used,memorials:this.data.slots.filter(s=>s.memorialRecord).map(s=>({...s.memorialRecord,slotId:s.id}))};
   this.leave=true;this.dialog.close();
   if(this.game.world&&(this.game.saves?.slotId!==slot.id||mode&&!this.game.featureState?.characterMode)){
    try{writeSlotLaunch(choice);}catch{this.status.textContent="Allow browser session storage to switch characters.";this.leave=false;this.dialog.showModal();return;}
