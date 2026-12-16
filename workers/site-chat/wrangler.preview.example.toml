@@ -8,6 +8,8 @@ FIREBASE_PROJECT = "music-and-poetry"
 CHAT_PREVIEW_ENABLED = "no"
 # Set to "yes" only after installing the OPENAI_API_KEY Worker secret.
 CHAT_OPENAI_MODERATION = "no"
+CHAT_ALLOW_LIVE_SERVER = "yes"
+CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP = "no"
 CHAT_PREVIEW_ORIGIN = "https://feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev"
 
 [[d1_databases]]

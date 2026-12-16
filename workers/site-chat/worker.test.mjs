@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { createChat } from "./worker.mjs";
+import { createChat, mayUseChatPreview } from "./worker.mjs";
 export const origin="https://feat-site-global-chat.princesstgcreations.pages.dev";
 export function fixture({screenMessage}={}){
  const sql=new DatabaseSync(":memory:");
@@ -201,4 +201,30 @@ test("adult opt-out never exposes raw profanity to a minor or unknown-age viewer
  const minor=await f.get("b","/chat?profanity=off");
  assert.equal(minor.profanityLocked,true);assert.equal(minor.profanity,true);
  assert.equal(minor.messages[0].body,"a class shift: **** ** ******* **** and *******");
+});
+
+test("only the opted-in Live Server origins can reach hosted preview chat",async()=>{
+ const f=fixture();
+ const local="http://127.0.0.1:5502";
+ assert.equal((await f.request("a","/rpg-chat",null,local)).status,404);
+ f.env.CHAT_ALLOW_LIVE_SERVER="yes";
+ for(const origin of [local,"http://localhost:5502"]){
+  const r=await f.request("a","/rpg-chat",null,origin);
+  assert.equal(r.status,200);
+  assert.equal(r.headers.get("Access-Control-Allow-Origin"),origin);
+  assert.equal((await f.request(null,"/rpg-chat",null,origin)).status,401);
+ }
+ assert.equal((await f.request("a","/chat",null,"http://127.0.0.1:5500")).status,404);
+ assert.equal((await f.request("a","/chat",null,"https://princesstg-creations.com")).status,404);
+ f.env.CHAT_PREVIEW_ENABLED="no";
+ assert.equal((await f.request("a","/chat",null,local)).status,404);
+});
+
+test("bootstrap still requires the verified owner role or an explicit invitation",()=>{
+ const env={CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP:"yes"};
+ assert.equal(mayUseChatPreview({},false,"owner"),false);
+ assert.equal(mayUseChatPreview(env,false,"owner"),true);
+ assert.equal(mayUseChatPreview(env,false,"admin"),false);
+ assert.equal(mayUseChatPreview(env,false,"user"),false);
+ assert.equal(mayUseChatPreview(env,true,"user"),true);
 });

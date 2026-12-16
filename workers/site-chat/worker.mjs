@@ -41,6 +41,7 @@ function normalizeMessage(value){
  if(/(?:https?:|www\.|\b[a-z][a-z0-9-]+\.(?:com|net|org|gg|io|dev|me|co|xyz)\b|[\w.+-]+@[\w-]+\.[\w.-]+)/i.test(body))throw err("Links and email addresses aren’t allowed in preview chat.");
  return body;
 }
+export const mayUseChatPreview=(env,invited,role)=>invited||(env.CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP==="yes"&&role==="owner");
 async function firebaseUser(req,env){
  const token=req.headers.get("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
  if(!token)throw err("Sign in to use Global Chat.",401);
@@ -49,7 +50,8 @@ async function firebaseUser(req,env){
   throw err(e.status===403?"Verify your email to use Global Chat.":"Sign in again to use Global Chat.",e.status===403?403:401);
  }
  const roster=(env.CHAT_PREVIEW_UIDS||"").split(",").map(x=>x.trim()).filter(Boolean);
- if(!roster.includes(uid))throw err("Global Chat is invite-only in this preview.",403);
+ const invited=roster.includes(uid);
+ if(!invited&&env.CHAT_PREVIEW_OWNER_ONLY_BOOTSTRAP!=="yes")throw err("Global Chat is invite-only in this preview.",403);
  const url=new URL("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents/users/"+encodeURIComponent(uid));
  url.searchParams.append("mask.fieldPaths","status");
  url.searchParams.append("mask.fieldPaths","role");
@@ -59,6 +61,7 @@ async function firebaseUser(req,env){
  const fields=(await r.json()).fields,role=fields?.role?.stringValue;
  if(!fields||fields.status?.stringValue!=="active"||!["user","admin","owner"].includes(role))
   throw err("An active site account is required.",403);
+ if(!mayUseChatPreview(env,invited,role))throw err("Global Chat is invite-only in this preview.",403);
  const key=env.CHAT_ACTOR_SECRET;
  if(typeof key!=="string"||key.length<32)throw err("Preview chat is not configured.",503);
  const hmac=await crypto.subtle.importKey("raw",enc.encode(key),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -71,7 +74,8 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
  const hydrate=(m,session,filter=true)=>({id:m.id,actor:m.actor,name:name(m.actor),mentionCode:mentionCode(m.actor),body:filter?filterChatProfanity(m.body):m.body,created:m.created,own:m.actor===session.actor});
  return {async fetch(req,env){
   const origin=req.headers.get("Origin");
-  if(!open(env)||origin!==env.CHAT_PREVIEW_ORIGIN)return jsonify({error:"Global Chat preview is closed."},404);
+  const loopback=env.CHAT_ALLOW_LIVE_SERVER==="yes"&&["http://127.0.0.1:5502","http://localhost:5502"].includes(origin);
+  if(!open(env)||(!loopback&&origin!==env.CHAT_PREVIEW_ORIGIN))return jsonify({error:"Global Chat preview is closed."},404);
   const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Cache-Control":"no-store","Vary":"Origin","X-Content-Type-Options":"nosniff"};
   let result;
   try{

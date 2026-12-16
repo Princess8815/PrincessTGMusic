@@ -6,7 +6,8 @@ import {mountBubblePosition} from "./chat-bubble-position.mjs";
 import {chatRequestError,isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
 const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
 const useDemoChat=isLocalCommunity&&new URLSearchParams(location.search).get("chatDemo")==="1";
-const API=isLocalCommunity?localCommunityAPI:"https://princesstg-site-chat-preview.transgirl1991.workers.dev";
+const useLocalChat=useDemoChat||isLocalCommunity&&new URLSearchParams(location.search).get("chatLocal")==="1";
+const API=useLocalChat?localCommunityAPI:"https://princesstg-site-chat-preview.transgirl1991.workers.dev";
 const rpgRoom=location.pathname.startsWith(new URL("../rpg/",import.meta.url).pathname);
 const roomTitle=rpgRoom?"Axolotl RPG Chat":"Global Chat";
 const reasons=[["harassment","Harassment"],["hate","Hate or threats"],["sexual","Sexual content"],["personal-info","Personal information"],["spam","Spam"],["other","Other"]];
@@ -229,10 +230,10 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const endpoint=rpgRoom?path.replace(/^\/chat(?=\/|$)/,"/rpg-chat"):path;
   let response;
   try{response=await fetch(API+endpoint+(!body&&prefersUnfiltered()?"?profanity=off":""),{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});}
-  catch(error){if(isLocalCommunity)throw Error("Start the local service in VS Code: node scripts/community-local-server.mjs");throw error;}
+  catch(error){if(useLocalChat)throw Error("Start the local service in VS Code: node scripts/community-local-server.mjs");throw Error("Could not connect to hosted chat. Try again shortly.");}
   const data=await response.json().catch(()=>null);
   if(expected!==user)throw Error("Sign in again.");
-  if(!response.ok)throw Error(chatRequestError(response.status,data?.error));
+  if(!response.ok)throw Error(chatRequestError(response.status,data?.error,useLocalChat));
   return data;
  }
  function row(m){
@@ -399,7 +400,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   state.dataset.kind="loading";state.textContent=u?"Connecting…":"Sign in to use Global Chat.";
   position.resize();refresh();
   if(u)timer=setInterval(()=>{if(!streamLive)refresh();},9000);
-  if(u&&isLocalCommunity)stopStream=watchChatEvents({
+  if(u&&useLocalChat)stopStream=watchChatEvents({
    url:API+(rpgRoom?"/rpg-chat/events":"/chat/events"),
    getToken:()=>u.getIdToken(),onChange:()=>queueLiveUpdate(u),
    onState:connected=>{if(user===u)streamLive=connected;}

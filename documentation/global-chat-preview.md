@@ -9,6 +9,10 @@ The Cloudflare Pages feature branch includes a site-wide chat bubble for signed-
 3. Deploy the disabled Worker first: `npx wrangler deploy --config workers/site-chat/wrangler.preview.toml`. Set `CHAT_ACTOR_SECRET` with `wrangler secret put` (a fresh high-entropy, stable server-only secret; no other site key). Set `CHAT_PREVIEW_UIDS` through the same prompt to a comma-separated list of testers' Firebase UIDs, including a staff test account. Never write the roster or key to a public branch. The server also verifies the signed Firebase session, verified email, active account and actual Firestore role on every request; staff is not an editable UI setting.
 4. Enable the exact preview with `CHAT_PREVIEW_ENABLED="yes"` and deploy the **preview Worker** again. Never enable against the production hostname. Open the branch site and sign in. Verify the homepage opens Global Chat and /rpg/ opens separate Axolotl RPG Chat, with no cross-room messages. The bubble should remain closed at first, open on click, close with Escape or Close, and not disturb other controls. Cross-check on mobile.
 
+## VS Code Live Server
+
+http://127.0.0.1:5502 and http://localhost:5502 use the hosted preview Worker with your normal site account when CHAT_ALLOW_LIVE_SERVER is enabled on that Worker. A terminal is not required. Use ?chatLocal=1 only when intentionally exercising the real-account local development server or ?chatDemo=1 for the synthetic demo. There is no automatic fallback.
+
 ## Test with two accounts
 Read and accept the versioned Chat Rules before posting. They explicitly prohibit transphobia, identity-based harassment, threats, private-info exposure, and spam. Rule changes require accepting the new version. No game bans are issued through this preview Worker.
 
