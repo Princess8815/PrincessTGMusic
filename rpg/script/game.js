@@ -20,7 +20,8 @@ import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
 import {createEnemies as createGroundEnemies} from "./combat.js";
 import {upgradeCost,initLivestock,advanceLivestock,advanceSeedMakers,syncMount,dismount,openLivestock,interactFarmService,nearbyFarmService} from "./livestock.js";
-import {PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLevel,constructionPrompt,nearbyConstructionReadout,migrateFurnitureStock,furniturePreview,rotateFurnitureHotbar,placeFurnitureHotbar,useConstructionHammer,hammerPrompt} from "./construction.js";
+import {FurnitureRadio} from "./furniture-radio.js";
+import {FURNITURE,nearbyRadio,PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLevel,constructionPrompt,nearbyConstructionReadout,migrateFurnitureStock,furniturePreview,rotateFurnitureHotbar,placeFurnitureHotbar,useConstructionHammer,hammerPrompt} from "./construction.js";
 import {milkCow,nearbyMilkCow} from "./clover-farm.js";
 import {tileCoordinates} from "./tile-coordinates.js";
 import {openExchange} from "./grand-exchange.js";
@@ -93,6 +94,7 @@ export class VillageGame {
   constructor(audio) {
     this.audio=audio;
     this.screen=document.getElementById("game-screen");
+    this.radio=new FurnitureRadio(this);
     this.canvas=document.getElementById("world-canvas");
     this.mountButton=document.createElement("button");this.mountButton.type="button";this.mountButton.hidden=true;this.mountButton.style.cssText="position:absolute;right:12px;bottom:195px;z-index:16;padding:10px";this.mountButton.onclick=()=>dismount(this);this.screen.append(this.mountButton);
     this.renderer=new WorldView(this.canvas);this.renderer.worldSource=()=>this.world;
@@ -216,7 +218,7 @@ export class VillageGame {
     this.entering=true;
     this.recorder.cancelStart();this.recorder.stop();if(this.recorder.dialog.open)this.recorder.dialog.close();
     this.saveOptions.hidden=true;
-    this.active=true;
+    this.radio.reset();this.active=true;
     document.querySelector(".home").hidden=true;
     document.querySelector(".village").hidden=true;
     this.screen.hidden=false;document.body.classList.add("in-game");
@@ -287,7 +289,7 @@ export class VillageGame {
       finally{this.leaving=false;exit.disabled=false;}
     }
     this.saveOptions.hidden=true;
-    for(const o of this.manualTravelDoors?.keys()??[])o.open=false;this.manualTravelDoors?.clear();if(this.doorTravel){this.doorTravel.portal.open=false;if(this.doorTravel.plan?.back)this.doorTravel.plan.back.open=false;this.doorTravel=null;}if(this.player)delete this.player.doorPassage;if(this.doorClosing){this.doorClosing.portal.open=false;this.doorClosing=null;}for(const o of this.autoLandscapeDoors?.keys()??[])o.open=false;this.autoLandscapeDoors?.clear();if(this.player){delete this.player.bossCinematic;delete this.player.deepGateSequence;}this.screen.classList.remove("deep-gate-sequence");this.renderBossEncounter({enemies:[]},performance.now());this.active=false;this.audio.updateSoundscape(null,null,null,false,false);this.desktopMouse.cursorMode=false;this.desktopMouse.release();this.desktopMouse.syncCursor();this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
+    for(const o of this.manualTravelDoors?.keys()??[])o.open=false;this.manualTravelDoors?.clear();if(this.doorTravel){this.doorTravel.portal.open=false;if(this.doorTravel.plan?.back)this.doorTravel.plan.back.open=false;this.doorTravel=null;}if(this.player)delete this.player.doorPassage;if(this.doorClosing){this.doorClosing.portal.open=false;this.doorClosing=null;}for(const o of this.autoLandscapeDoors?.keys()??[])o.open=false;this.autoLandscapeDoors?.clear();if(this.player){delete this.player.bossCinematic;delete this.player.deepGateSequence;}this.screen.classList.remove("deep-gate-sequence");this.renderBossEncounter({enemies:[]},performance.now());this.active=false;this.radio.reset();this.audio.updateSoundscape(null,null,null,false,false);this.desktopMouse.cursorMode=false;this.desktopMouse.release();this.desktopMouse.syncCursor();this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
@@ -544,6 +546,7 @@ export class VillageGame {
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
+    if(this.radio.open())return;
     if(wardrobeNear(this)){this.wardrobe.open();return;}
     if(bedNear(scene,this.player)){if(this.combat.hostile()){this.notify("Escape combat before sleeping.");return;}void this.sleep();return;}
     if(interactTextileWorkshop(this))return;
@@ -652,6 +655,7 @@ export class VillageGame {
     else {this.player.sprinting=false;if(!this.doorTravel){this.clearKeys();this.player.moving=false;}}
     
     tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.enforceArcadeSheath();this.life.tick(now);this.tutorial.tick(dt);
+    this.radio.tick(now);
     this.showDamageFeedback(now,damage);
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
     this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&!isEdibleFood(this.world.items[selectedSupplyId])&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
@@ -714,6 +718,8 @@ export class VillageGame {
     const textile=nearbyTextileWorkshop(this);if(textile&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · Use "+(textile.kind==="spinning_wheel"?"Spinning Wheel":"Tannery");}
     if(farmService&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+(farmService.kind==="seedmaker"?"Use Seed Maker":"Manage livestock");}
     if(buildPrompt&&!shieldRock&&!lodestone&&!portal&&!bed&&!wardrobeNear(this)){this.prompt.hidden=false;this.prompt.textContent=buildPrompt;}
+    const placedRadio=!portal&&!opening&&!lodestone&&!this.player.mount&&!this.combat.hostile()?nearbyRadio(this):null;
+    if(placedRadio){this.prompt.hidden=false;this.prompt.textContent="E · Tune "+FURNITURE[placedRadio.kind].name;}
     const hammerHint=hammerPrompt(this);if(hammerHint&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+hammerHint;}
     if(this.player.mount){this.prompt.hidden=false;this.prompt.textContent=enemy?"E · Attack":"Dismount to interact";}
     updateConstructionPanel(document.getElementById("rpg-construction-remaining"),nearbyConstructionReadout(this));
@@ -735,6 +741,8 @@ export class VillageGame {
     }else if(escapeLadder&&!this.paused()){
       this.prompt.hidden=false;
       this.prompt.textContent=this.player.climb?"Climbing · Move up / down":"Walk toward ladder to climb";
+    }else if(action.kind==="radio"&&!this.paused()){
+      this.prompt.hidden=false;
     }else this.prompt.hidden=true;
     const event=eventState(this.xpEvent);
     this.eventBadge.hidden=!event.active;

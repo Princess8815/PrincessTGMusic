@@ -34,6 +34,7 @@ export class RpgAudio {
     this.musicVolume = .55;
     this.effectsVolume = .70;
     this.narrationActive = false;
+    this.radioActive = false;
     this.titleScore = null;
     this.step = 0;
     this.nextStepTime = 0;
@@ -60,11 +61,18 @@ export class RpgAudio {
     this.applyVolumes();
   }
 
+  setRadioActive(active){
+    active=Boolean(active);if(this.radioActive===active)return;
+    this.radioActive=active;
+    if(!active&&this.context)this.nextStepTime=this.context.currentTime+.045;
+    this.applyVolumes();
+  }
+
   applyVolumes() {
     if (this.context) {
       const now = this.context.currentTime;
       const narration = this.narrationActive;
-      for (const [bus, value] of [[this.musicBus,this.musicVolume*(narration ? .17 : 1)],[this.effectsBus,this.effectsVolume*(narration ? .60 : 1)],[this.ambienceBus,this.ambienceVolume*(narration ? .25 : 1)]]) {
+      for (const [bus, value] of [[this.musicBus,this.musicVolume*(narration ? .17 : 1)*(this.radioActive?0:1)],[this.effectsBus,this.effectsVolume*(narration ? .60 : 1)],[this.ambienceBus,this.ambienceVolume*(narration ? .25 : 1)]]) {
         bus.gain.cancelScheduledValues(now);
         if(value===0)bus.gain.setValueAtTime(0,now);
         else bus.gain.setTargetAtTime(value, now, .015);
@@ -83,7 +91,7 @@ export class RpgAudio {
         this.effectsBus = this.context.createGain();
         this.ambienceBus = this.context.createGain();
         this.ambienceBus.gain.value = this.ambienceVolume*(this.narrationActive ? .25 : 1);
-        this.musicBus.gain.value = this.musicVolume*(this.narrationActive ? .17 : 1);
+        this.musicBus.gain.value = this.musicVolume*(this.narrationActive ? .17 : 1)*(this.radioActive?0:1);
         this.effectsBus.gain.value = this.effectsVolume*(this.narrationActive ? .60 : 1);
         const master = this.context.createGain();
         master.gain.value = .65;
@@ -142,7 +150,7 @@ export class RpgAudio {
     if (this.hidden || this.context?.state !== "running") return;
     const now = this.context.currentTime;
     try{this.scheduleAmbience(now);this.scheduleAnimalIdle(now);}catch(error){if(now>(this.nextAudioWarning??0)){this.nextAudioWarning=now+10;console.warn("RPG ambience update",error);}}
-    if(this.musicVolume===0)return;
+    if(this.musicVolume===0||this.radioActive)return;
     if(this.soundscape==="title"){
       this.titleScore?.update("title");
       return; // Never schedule the legacy tune underneath the title theme.

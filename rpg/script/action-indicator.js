@@ -9,6 +9,7 @@ const actions=[
  [/^Harvest\b/i,"harvest","🌾"],
  [/^(Water|Refill|Milk)\b/i,"water","💧"],
  [/^(Plant|Till|Clear dead crop)\b/i,"plant","🌱"],
+ [/^Tune\b/i,"radio","📻"],
  [/^Fish\b/i,"fish","🎣"],
  [/^Cook\b/i,"cook","🔥"],
  [/^Sleep\b/i,"sleep","🛏"],
