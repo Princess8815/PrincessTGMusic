@@ -56,7 +56,7 @@ import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
-import {MapHUD} from "./maps.js?v=remove-area-signposts";
+import {MapHUD} from "./maps.js?v=minimap-destination-circles";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,wakeTime,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";

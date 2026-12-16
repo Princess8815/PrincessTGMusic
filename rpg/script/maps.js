@@ -16,6 +16,23 @@ import {regionAtTile} from "./geography.js";
 import {questMarkers,minimapQuestMarkers,drawQuestIcon} from './quest-log.js?v=quest-tracking-1';
 import {trackedQuestTarget,drawQuestArrow} from './quest-tracking.js';
 export function drawMoleMarker(ctx,x,y,r=6){ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.fillStyle="#ca91f7";ctx.strokeStyle="#352447";ctx.lineWidth=1.5;ctx.fill();ctx.stroke();ctx.restore();}
+// Draw visible destinations at their projected coordinates, not at a fixed bearing.
+export function drawMinimapDestination(c,v,center,scale,kind){
+ if(!v)return;
+ const x=center+v.dx*scale,y=center+v.dy*scale,side=center*2,home=kind==="home";
+ if(!Number.isFinite(x)||!Number.isFinite(y))return;
+ if(x<0||x>=side||y<0||y>=side){
+  if(home)drawHomeArrow(c,v,center,center,53);
+  else drawQuestArrow(c,v,center,center);
+  return;
+ }
+ // Distinct ring sizes keep both colours visible if the objective is at home.
+ // Keep the full ring inside the minimap even when its tile is just entering view.
+ const r=home?9:6,pad=r+2,clamp=n=>Math.max(pad,Math.min(side-pad,n));
+ c.save();c.beginPath();c.arc(clamp(x),clamp(y),r,0,Math.PI*2);
+ c.strokeStyle=home?"#26362a":"#092940";c.lineWidth=4;c.stroke();
+ c.strokeStyle=home?"#ffdf72":"#55baff";c.lineWidth=2;c.stroke();c.restore();
+}
 export class MinimapTerrain {
  constructor(canvas){this.canvas=canvas;}
  draw(w,ix,iy,now,radius,size){
@@ -125,12 +142,12 @@ export class MapHUD{
   for(const portal of w.portals??[]){if(portal.target!=="hedge-maze")continue;const dx=(portal.x+.5-px)*size,dy=(portal.y+.5-py)*size,co=Math.cos(yaw),si=Math.sin(yaw),xx=center+dx*co+dy*si,yy=center-dx*si+dy*co;if(xx>7&&xx<137&&yy>7&&yy<137)drawMoleMarker(c,xx,yy,6);}
   // Draw quest icons in screen space so their exclamation marks remain upright.
   for(const marker of minimapQuestMarkers(g,w,px,py,yaw,size,center))drawQuestIcon(c,marker,7);
-  // Pink arrow is player heading; yellow arrow is home bearing.
-  drawPlayerArrow(c,center,center,playerMapDirection(p,g.renderer,yaw),7);
-  if(marker){if(marker.tiles<.7){c.fillStyle="#ffdf72";c.strokeStyle="#26362a";c.lineWidth=1.5;c.beginPath();c.arc(center,center,8,0,Math.PI*2);c.stroke();}else drawHomeArrow(c,v,center,center,Math.max(13,marker.radius));}
+  drawMinimapDestination(c,v,center,size/t,"home");
   const target=g.player.devEditing?null:trackedQuestTarget(g,g.questLog?.tracked);
   const questVector=target?rotateMapVector({dx:target.x-px,dy:target.y-py},yaw):null;
-  drawQuestArrow(c,questVector,center,center);
+  drawMinimapDestination(c,questVector,center,size,"quest");
+  // Keep the pink player heading legible when standing on a destination.
+  drawPlayerArrow(c,center,center,playerMapDirection(p,g.renderer,yaw),7);
   const tracker=document.getElementById("rpg-tracked-quest");if(tracker){const label=target?target.label:"";if(tracker.textContent!==label){tracker.textContent=label;tracker.title=label;}tracker.hidden=!target;}
   const north=rotateMapVector({dx:0,dy:-1},yaw);c.fillStyle="#18382e";c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("N",center+north.dx*63,center+north.dy*63);
   const status=document.getElementById("rpg-home-distance");if(status){const label=marker?(marker.tiles<.7?"At home":home.label+" · "+Math.max(1,Math.round(marker.tiles))+" tiles"):"Home unavailable";if(status.textContent!==label)status.textContent=label;status.hidden=!marker;}
