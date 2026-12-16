@@ -96,3 +96,5 @@
 .ptg-global-chat .gc-signin{margin:.2rem .85rem .85rem;align-self:flex-start;color:#a9e6ff;text-decoration:underline}
 
 .ptg-global-chat .gc-status[data-kind="info"]{padding:.35rem .5rem;background:#32304a;border-radius:.4rem}
+
+.ptg-global-chat .gc-rpg-portrait{flex:0 0 32px;width:32px;height:32px;display:block;border-radius:50%;box-shadow:inset 0 0 0 1px #68607e}

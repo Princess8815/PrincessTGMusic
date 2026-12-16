@@ -1,7 +1,8 @@
+import {safeRpgChatPortrait} from "../../script/rpg-chat-cosmetics.mjs";
 import {CHAT_MESSAGE_LIMIT,chatMessageLength} from "../../script/chat-message-limit.mjs";
 import {filterChatProfanity,verifiedAdultForChat} from "./chat-safety.mjs";
 import {screenChatMessage} from "./openai-moderation.mjs";
-import {readRpgChatName,safeRpgChatName} from "./rpg-chat-name.mjs";
+import {readRpgChatProfile,safeRpgChatName} from "./rpg-chat-name.mjs";
 import {verifyFirebaseIdentity} from "../cd-store/rewards.js";
 
 const DAY=86_400_000, RETENTION=14*DAY, ORIGIN=/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.princesstgcreations\.pages\.dev$/;
@@ -72,12 +73,13 @@ async function firebaseUser(req,env){
  if(typeof key!=="string"||key.length<32)throw err("Preview chat is not configured.",503);
  const hmac=await crypto.subtle.importKey("raw",enc.encode(key),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  const signed=new Uint8Array(await crypto.subtle.sign("HMAC",hmac,enc.encode("ptg-chat:"+uid)));
- return {actor:[...signed.slice(0,20)].map(n=>n.toString(16).padStart(2,"0")).join(""),staff:["admin","owner"].includes(role),adult:await verifiedAdultForChat(env.FIREBASE_PROJECT,uid,token),rpgName:()=>readRpgChatName(env.FIREBASE_PROJECT,uid,token)};
+ return {actor:[...signed.slice(0,20)].map(n=>n.toString(16).padStart(2,"0")).join(""),staff:["admin","owner"].includes(role),adult:await verifiedAdultForChat(env.FIREBASE_PROJECT,uid,token),rpgProfile:()=>readRpgChatProfile(env.FIREBASE_PROJECT,uid,token)};
 }
 export function createChat({authenticate=firebaseUser,clock=Date.now,displayName=label,screenMessage=screenChatMessage}={}){
  const name=actor=>displayName(actor)||label(actor);
  const mentionCode=actor=>actor.slice(0,7).toUpperCase();
- const hydrate=(m,session,filter=true)=>({id:m.id,actor:m.actor,name:m.rpg_name||name(m.actor),mentionCode:mentionCode(m.actor),body:filter?filterChatProfanity(m.body):m.body,created:m.created,own:m.actor===session.actor});
+ const parsePortrait=value=>{try{return safeRpgChatPortrait(JSON.parse(value));}catch{return null;}};
+ const hydrate=(m,session,filter=true)=>({id:m.id,actor:m.actor,name:m.rpg_name||name(m.actor),mentionCode:mentionCode(m.actor),body:filter?filterChatProfanity(m.body):m.body,created:m.created,own:m.actor===session.actor,...(m.rpg_portrait?{portrait:parsePortrait(m.rpg_portrait)}:{})});
  return {async fetch(req,env){
   const origin=req.headers.get("Origin");
   const loopback=env.CHAT_ALLOW_LIVE_SERVER==="yes"&&["http://127.0.0.1:5502","http://localhost:5502"].includes(origin);
@@ -97,22 +99,28 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
    const inRpg=route==="/rpg-chat"||route.startsWith("/rpg-chat/");
    const room=inRpg?"axolotl-rpg":"site";
    const path=inRpg?"/chat"+route.slice("/rpg-chat".length):route;
-   const nameProjection=inRpg?", (SELECT name FROM rpg_chat_names WHERE actor=m.actor) AS rpg_name":"";
+   const nameProjection=inRpg?", (SELECT name FROM rpg_chat_names WHERE actor=m.actor) AS rpg_name, (SELECT cosmetics FROM rpg_chat_portraits WHERE actor=m.actor) AS rpg_portrait":"";
    const publish=async id=>{
     const visible=db.prepare("UPDATE chat_messages SET state='visible' WHERE id=? AND state='hidden'").bind(id);
-    if(!inRpg||typeof session.rpgName!=="function")return visible.run();
+    if(!inRpg)return visible.run();
+    const profile=typeof session.rpgProfile==="function"?await session.rpgProfile():typeof session.rpgName==="function"?{name:await session.rpgName()}:undefined;
+    if(profile===undefined)return visible.run();
+    const updates=[];
+    if(Object.hasOwn(profile,"portrait")){
+     const portrait=safeRpgChatPortrait(profile.portrait);
+     updates.push(portrait?db.prepare("INSERT INTO rpg_chat_portraits(actor,cosmetics) VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET cosmetics=excluded.cosmetics WHERE cosmetics<>excluded.cosmetics").bind(actor,JSON.stringify(portrait)):
+      db.prepare("DELETE FROM rpg_chat_portraits WHERE actor=?").bind(actor));
+    }
     const current=(await db.prepare("SELECT name FROM rpg_chat_names WHERE actor=?").bind(actor).first())?.name;
-    const raw=await session.rpgName();
-    if(raw===undefined)return visible.run();
-    const next=safeRpgChatName(raw);
-    if(next===current)return visible.run();
+    const next=safeRpgChatName(profile.name);
+    if(next===(current??null))return updates.length?db.batch([...updates,visible]):visible.run();
     let approved=false;
     if(next&&screening){
      try{approved=(await screenMessage(next,env.OPENAI_API_KEY))?.flagged===false;}catch{}
     }
     const update=approved?db.prepare("INSERT INTO rpg_chat_names(actor,name) VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET name=excluded.name").bind(actor,next):
      db.prepare("DELETE FROM rpg_chat_names WHERE actor=?").bind(actor);
-    return db.batch([update,visible]);
+    return db.batch([...updates,update,visible]);
    };
    if(req.method==="GET"&&path==="/chat"){
     const read=await db.prepare("SELECT m.id,m.actor,m.body,m.created"+nameProjection+" FROM chat_messages m WHERE m.room=? AND m.created>=? AND m.state='visible' AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.blocker=? AND b.blocked=m.actor) ORDER BY m.created DESC, m.id DESC LIMIT 50").bind(room,cutoff,actor).all();
@@ -256,7 +264,8 @@ export function createChat({authenticate=firebaseUser,clock=Date.now,displayName
    env.CHAT_DB.prepare("DELETE FROM chat_reports WHERE message_id IN (SELECT id FROM chat_messages WHERE created<?)").bind(now-RETENTION),
    env.CHAT_DB.prepare("DELETE FROM chat_messages WHERE created<?").bind(now-RETENTION),
    env.CHAT_DB.prepare("DELETE FROM chat_mutes WHERE expires<?").bind(now-DAY),
-   env.CHAT_DB.prepare("DELETE FROM rpg_chat_names WHERE NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.actor=rpg_chat_names.actor AND m.room='axolotl-rpg' AND m.state='visible')")
+   env.CHAT_DB.prepare("DELETE FROM rpg_chat_names WHERE NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.actor=rpg_chat_names.actor AND m.room='axolotl-rpg' AND m.state='visible')"),
+   env.CHAT_DB.prepare("DELETE FROM rpg_chat_portraits WHERE NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.actor=rpg_chat_portraits.actor AND m.room='axolotl-rpg' AND m.state='visible')")
   ]);
  }};
 }

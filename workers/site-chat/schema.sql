@@ -27,3 +27,8 @@ CREATE TABLE IF NOT EXISTS rpg_chat_names (
  actor TEXT PRIMARY KEY,
  name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 24)
 );
+
+CREATE TABLE IF NOT EXISTS rpg_chat_portraits (
+ actor TEXT PRIMARY KEY,
+ cosmetics TEXT NOT NULL CHECK(length(cosmetics) <= 512)
+);

@@ -54,7 +54,7 @@ import {ProductionHUD} from "./production-hud.js";
 import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
-import {DialogueHUD,loadDialogues} from "./dialogue.js";
+import {DialogueHUD,loadDialogues} from "./dialogue.js?v=live-head-1";
 import {MapHUD} from "./maps.js?v=world-map-room-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";

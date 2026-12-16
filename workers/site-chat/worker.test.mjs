@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { createChat, mayUseChatPreview } from "./worker.mjs";
 export const origin="https://feat-site-global-chat.princesstgcreations.pages.dev";
-export function fixture({screenMessage,rpgNames={}}={}){
+export function fixture({screenMessage,rpgNames={},rpgProfiles=null}={}){
  const sql=new DatabaseSync(":memory:");
  sql.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
  function wrap(q,args=[]){
@@ -19,7 +19,7 @@ export function fixture({screenMessage,rpgNames={}}={}){
  const actors={a:"a".repeat(40),b:"b".repeat(40),staff:"f".repeat(40)};
  const worker=createChat({authenticate:async req=>{
   const user=req.headers.get("Authorization")?.slice(7);
-  return actors[user]?{actor:actors[user],staff:user==="staff",adult:user==="staff"||user==="a",rpgName:async()=>rpgNames[user]??null}:null;
+  return actors[user]?{actor:actors[user],staff:user==="staff",adult:user==="staff"||user==="a",rpgName:async()=>rpgNames[user]??null,...(rpgProfiles?{rpgProfile:async()=>rpgProfiles[user]}:{})}:null;
  },clock:()=>now,screenMessage});
  const request=(user,path="/chat",data,whichOrigin=origin)=>worker.fetch(new Request("https://chat.test"+path,{method:data?"POST":"GET",headers:{
   Origin:whichOrigin,...(user?{Authorization:"Bearer "+user}:{}),...(data?{"Content-Type":"application/json"}:{})
@@ -273,4 +273,32 @@ test("RPG chat uses screened names from authenticated character saves only",asyn
  f.advance(2600);
  assert.equal((await f.send("a","Site hello")).status,201);
  assert.equal((await f.get("b")).messages[0].name,"Member AAAAAAA");
+});
+
+test("RPG portraits refresh from authenticated cosmetics without leaking the save or appearing in site chat",async()=>{
+ const profiles={a:{name:"Willow Fern",portrait:{skin:"#1a2b3c",gills:"#f6a8c2",head:"Crown",face:"inject:x",inventory:["private"],pronouns:"not public"}},b:{name:null,portrait:null}};
+ const f=fixture({screenMessage:async()=>({flagged:false}),rpgProfiles:profiles});
+ f.env.CHAT_OPENAI_MODERATION="yes";
+ await f.accept("a");
+ assert.equal((await f.request("a","/rpg-chat",{id:crypto.randomUUID(),body:"Farm check",portrait:{skin:"#000000"}})).status,201);
+ let feed=await f.get("b","/rpg-chat");
+ assert.equal(feed.messages[0].portrait.skin,"#1a2b3c");
+ assert.equal(feed.messages[0].portrait.head,"Crown");
+ assert.equal(feed.messages[0].portrait.face,"None");
+ assert.equal(feed.messages[0].portrait.inventory,undefined);
+ assert.equal(feed.messages[0].portrait.pronouns,undefined);
+ profiles.a.portrait.skin="#bca123";
+ f.advance(2600);
+ assert.equal((await f.request("a","/rpg-chat",{id:crypto.randomUUID(),body:"Farm again"})).status,201);
+ feed=await f.get("b","/rpg-chat");
+ assert.ok(feed.messages.every(m=>m.portrait.skin==="#bca123"));
+ f.advance(2600);
+ assert.equal((await f.send("a","Site check")).status,201);
+ const site=await f.get("b","/chat");
+ assert.equal(Object.hasOwn(site.messages[0],"portrait"),false);
+ assert.equal(site.messages[0].name,"Member AAAAAAA");
+ profiles.a.portrait=null;
+ f.advance(2600);
+ assert.equal((await f.request("a","/rpg-chat",{id:crypto.randomUUID(),body:"Reset appearance"})).status,201);
+ assert.ok((await f.get("b","/rpg-chat")).messages.every(m=>!Object.hasOwn(m,"portrait")));
 });

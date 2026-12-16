@@ -1,3 +1,4 @@
+import {rpgChatPortrait,enhanceRpgChatPortrait} from "./rpg-chat-portrait.mjs";
 import {CHAT_MESSAGE_LIMIT,chatMessageLength} from "./chat-message-limit.mjs";
 import {watchChatEvents} from "./chat-event-stream.mjs";
 import {CHAT_TAGS,chatMessageParts,memberCode,chatSeen,chatUnread} from "./chat-message-parts.mjs";
@@ -16,7 +17,7 @@ const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged,watchMembership=null){
  if(document.querySelector(".ptg-global-chat"))return;
- const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-alert-2":""),import.meta.url);document.head.append(style);
+ const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-portraits-1":""),import.meta.url);document.head.append(style);
  const widget=el("aside");widget.className="ptg-global-chat";if(rpgRoom)widget.classList.add("gc-rpg");widget.setAttribute("aria-label",roomTitle);
  const panel=el(rpgRoom?"dialog":"section");panel.id="ptg-global-chat-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","ptg-global-chat-name");
  const title=el("h2",roomTitle);title.id="ptg-global-chat-name";title.tabIndex=-1;
@@ -51,7 +52,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   "Don’t post anyone’s private information or spam. External links are blocked; use #audio, #games, or #tools for approved site links.",
   "Report a message or block a member if needed. Chat mutes only prevent posting here; they do not restrict website or game access. Separate game bans are not issued from this chat panel."
  ])rulesList.append(el("li",text));
- if(rpgRoom)rulesList.append(el("li","When you post in RPG Chat, your saved character name can be shown to other players. Names are also screened before being shown. Don't put private information in your character name."));
+ if(rpgRoom)rulesList.append(el("li","When you post in RPG Chat, your saved character name and appearance can be shown to other players. Names are also screened before being shown. Don't put private information in your character name."));
  const accept=button("Accept Chat Rules");accept.disabled=true;
  const screeningRule=el("li","When screening is enabled, your message text is sent to OpenAI before posting. Flagged messages are held for staff review.");screeningRule.hidden=true;rulesList.append(screeningRule);
  rules.append(rulesTitle,rulesList,accept,rulesBack);
@@ -89,7 +90,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const directCancel=button("Cancel",()=>closeDirect());
  direct.append(directCaption,directWhy,directDuration,directSubmit,directCancel);
  const chat=el("section");chat.className="gc-view gc-chat-view";chat.append(list,muted,form);
- if(rpgRoom){const nameNote=el("p","Posting may show your saved character name to other players.");nameNote.className="gc-policy";form.before(nameNote);}
+ if(rpgRoom){const nameNote=el("p","Posting may show your saved character name and appearance to other players.");nameNote.className="gc-policy";form.before(nameNote);}
  const settings=el("section");settings.id="gc-settings-view";settings.className="gc-view gc-settings-view";settings.hidden=true;
  const settingsTitle=el("h3","Chat settings");settingsTitle.tabIndex=-1;
  const filterKey=()=>`ptg-chat-profanity:${user?.uid}`;
@@ -269,6 +270,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   }
   const details=el("details");details.className="gc-row-menu";
   const more=el("summary","⋯");more.setAttribute("role","button");more.setAttribute("aria-label","Message actions for "+m.name);
+  if(rpgRoom)more.dataset.controllerKey="chat-message-"+m.id;
   const action=el("div");action.className="gc-actions";details.append(more,action);
   details.addEventListener("toggle",()=>{if(details.open)for(const other of list.querySelectorAll(".gc-row-menu[open]"))if(other!==details)other.open=false;});
   if(m.own){action.append(button("Delete",()=>mutate(async()=>{
@@ -291,7 +293,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
     action.append(muteButton);
    }
   }
-  const top=el("div");top.className="gc-meta";top.append(meta,time,details);
+  const top=el("div");top.className="gc-meta";if(rpgRoom){const portrait=rpgChatPortrait(document,m.portrait);top.append(portrait);void enhanceRpgChatPortrait(document,portrait,m.portrait);}top.append(meta,time,details);
   li.append(top,content);return li;
  }
  function updateComposer(){

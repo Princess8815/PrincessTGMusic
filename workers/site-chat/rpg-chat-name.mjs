@@ -1,3 +1,4 @@
+import {portraitFields,safeRpgChatPortrait} from "../../script/rpg-chat-cosmetics.mjs";
 import {filterChatProfanity} from "./chat-safety.mjs";
 
 export function safeRpgChatName(value){
@@ -9,13 +10,15 @@ export function safeRpgChatName(value){
  return name;
 }
 
-export async function readRpgChatName(project,uid,token){
+export async function readRpgChatProfile(project,uid,token){
  try{
   const url=new URL("https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents/users/"+encodeURIComponent(uid)+"/rpgSaves/character");
-  url.searchParams.set("mask.fieldPaths","state.character.name");
+  for(const field of ["name",...portraitFields])url.searchParams.append("mask.fieldPaths","state.character."+field);
   const response=await fetch(url.href,{headers:{Authorization:"Bearer "+token},redirect:"manual",signal:AbortSignal.timeout(2200)});
-  if(response.status===404)return null;
+  if(response.status===404)return {name:null,portrait:null};
   if(!response.ok)return undefined;
-  return safeRpgChatName((await response.json()).fields?.state?.mapValue?.fields?.character?.mapValue?.fields?.name?.stringValue);
+  const fields=(await response.json()).fields?.state?.mapValue?.fields?.character?.mapValue?.fields;
+  const portrait=Object.fromEntries(portraitFields.map(key=>[key,key==="blush"?fields?.[key]?.booleanValue:fields?.[key]?.stringValue]));
+  return {name:safeRpgChatName(fields?.name?.stringValue),portrait:safeRpgChatPortrait(portrait)};
  }catch{return undefined;}
 }
