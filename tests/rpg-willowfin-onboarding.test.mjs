@@ -27,6 +27,27 @@ test("background checks count existing planted and watered tiles but keep both l
  assert.equal(tutorial.stage,"water");assert(tutorial.farmInstruction());assert.match(speeches[1][0][1](g),/watering can/);assert.match(speeches[1][1][1],/watered already/);finish();
  assert.equal(tutorial.stage,"villageIntro");assert.equal(tutorial.farmInstruction(),false);
 });
+test("Coralie farm lessons and village handoff wait for explicit interaction",()=>{
+ const {g,tutorial}=fixture("till");
+ const npc={id:"tutorial-marina",name:"Coralie",x:5,y:5,type:"npc"};
+ Object.assign(g.world,{tileSize:48,farmPlots:Object.fromEntries([1,2,3,4].map(x=>[x+",1",{crop:"cabbage",watered:0}]))});
+ Object.assign(g,{scene:g.world,loading:{hidden:true},paused:()=>false,mobile:{menuOpen:false},combat:{hostile:()=>false}});
+ Object.assign(g.player,{character:{name:"Tester"},x:264,y:288});
+ let shown=[],finish;
+ Object.assign(tutorial,{npcs:[npc],updateHint(){},show(lines,done){shown.push(lines);finish=done;return true;}});
+ tutorial.tick(1);assert.equal(tutorial.stage,"water");assert.equal(tutorial.state.watered.length,4);assert.equal(shown.length,0);
+ assert.match(tutorialJournal(g).notes[0],/complete.*Talk to Coralie/);
+ assert(tutorial.talk(npc));assert.match(shown.at(-1)[1][1],/already planted/);finish();
+ tutorial.tick(1);assert.equal(shown.length,1);
+ assert(tutorial.talk(npc));assert.match(shown.at(-1)[1][1],/watered already/);finish();
+ tutorial.tick(1);assert.equal(tutorial.stage,"villageIntro");assert.equal(shown.length,2);
+ assert(tutorial.talk(npc));finish();assert.equal(tutorial.stage,"introductions");
+ for(let i=0;i<5;i++){assert(tutorial.introduce({id:"villager-"+i,type:"npc"}));finish();}
+ tutorial.tick(1);assert.equal(tutorial.stage,"villageDone");assert.equal(shown.length,8);
+ assert.equal(tutorialJournal(g).notes[0],"Return to Coralie.");
+ assert(tutorial.talk(npc));assert.match(shown.at(-1)[0].text,/Making friends already/);
+ finish();assert.equal(tutorial.stage,"smithIntro");
+});
 test("dry and empty soil do not give planting or watering credit",()=>{
  const {g,tutorial}=fixture("till");
  g.world.farmPlots={"1,1":{crop:null,watered:0},"2,1":{crop:"cabbage",watered:-1}};
@@ -74,3 +95,19 @@ test("the free tutorial round concludes only once and stops at an extensible che
 
 import {WILLOWFIN_ONBOARDING_DIALOGUE} from "../rpg/script/willowfin-onboarding-dialogue.js";
 test("Coralie tells players to follow the blue map arrow to the blacksmith",()=>{const line=WILLOWFIN_ONBOARDING_DIALOGUE.villageDone.at(-1);assert.equal(line.speaker,"Coralie");assert.match(line.text,/blue quest arrow on your map to the blacksmith/i);});
+
+test("no later tutorial conversation starts automatically, even beside its speaker",()=>{
+ const {g,tutorial}=fixture("slimeIntro");
+ const ember={id:"blacksmith-worker",name:"Ember Flint",x:5,y:5},coralie={id:"tutorial-marina",name:"Coralie",x:5,y:5},puddleton={id:"tutorial-aqualily",name:"Puddleton",x:5,y:5};
+ Object.assign(g.world,{tileSize:48});
+ Object.assign(g,{scene:g.world,loading:{hidden:true},paused:()=>false,mobile:{menuOpen:false},combat:{hostile:()=>false}});
+ Object.assign(g.player,{character:{name:"Tester"},x:264,y:288});
+ let shown=0;
+ Object.assign(tutorial,{npcs:[coralie,puddleton],approachPlayer(){},updateHint(){},show(){shown++;return true;}});
+ const scenes=[["slimeIntro",ember],["oldFinDone",coralie],["fishIntro",coralie],...["fishDone","logsIntro","cookIntro","cookDone","ranged","arcadeIntro"].map(stage=>[stage,puddleton])];
+ for(const [stage,npc] of scenes){
+  tutorial.setStage(stage);g.scene=npc===ember?{id:"blacksmith",tileSize:48}:g.world;
+  const before=shown;tutorial.tick(1);assert.equal(shown,before,stage);
+  assert(tutorial.talk(npc),stage);assert.equal(shown,before+1,stage);
+ }
+});

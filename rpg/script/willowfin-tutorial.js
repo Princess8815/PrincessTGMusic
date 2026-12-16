@@ -7,7 +7,7 @@ import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=blacksmith-arrow";
 import {introductionLines} from "./willowfin-introductions.js";
-import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js";
+import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-talk-to-continue";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -21,7 +21,7 @@ const TALK={
  arrowsIntro:["Puddleton","arrows","arrows","arrows"],rangedEquipment:["Puddleton","rangedEquipment","rangedEquip","ranged"],
  arcadeIntro:["Puddleton","arcadeIntro","arcade"],arcadeDone:["Puddleton","arcadeDone",CHECKPOINT]
 };
-const AUTO=new Set(["villageIntro","villageDone","slimeIntro","oldFinDone","fishIntro","fishDone","logsIntro","cookIntro","cookDone","ranged","arcadeIntro"]);
+const awaitingFarmLesson=s=>s?.stage==="plant"&&!s.farmTaughtPlant||s?.stage==="water"&&(!s.farmTaughtPlant||!s.farmTaughtWater);
 const BLUE_AFTER=new Set(["fishDone","logsIntro","logs","tinderbox","fire","cookIntro","cook","cookDone","ranged","rangeLog","shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone",CHECKPOINT]);
 export {TALK as WILLOWFIN_TALK};
 const PEOPLE={
@@ -67,8 +67,9 @@ export function tutorialJournal(g){
  const s=restoreTutorial(g.featureState?.[TUTORIAL_ID]),stage=s.stage;
  let objective=stage==="marina"&&s.coralieBriefed?"Talk to Coralie to start your first farming lesson.":OBJECTIVES[stage];
  if(stage==="introductions")objective+=" ("+s.met.length+"/5)";
- if(stage==="plant")objective+=" ("+s.planted.length+"/4)";
- if(stage==="water")objective=s.watered.length>=4?"Planting and watering complete. Listen to Coralie.":objective+" ("+s.watered.length+"/4)";
+ if(awaitingFarmLesson(s))objective=s.watered.length>=4?"Planting and watering complete. Talk to Coralie.":"Talk to Coralie for your next farming lesson.";
+ else if(stage==="plant")objective+=" ("+s.planted.length+"/4)";
+ else if(stage==="water")objective+=" ("+s.watered.length+"/4)";
  if(stage==="arrows")objective+=" ("+s.craftedArrows+"/100)";
  if(stage==="mine")objective+=" ("+s.mined.length+"/2 ores mined)";
  return {id:TUTORIAL_ID,name:"First Roots in Willowfin",status:stage==="intro"?"unstarted":stage===CHECKPOINT?"checkpoint":"started",
@@ -454,7 +455,7 @@ export class WillowfinTutorial{
   if(this.replaying)return false;
   if(this.stage==="marina"&&name==="Coralie")return this.state.coralieBriefed?this.startFarming():this.greet();
   if(name==="Coralie"&&["till","plant","water"].includes(this.stage)){
-   if(this.farmInstruction())return true;
+   if(this.farmInstruction()||this.recover(name))return true;
    const tool=this.stage==="water"?"watering_can":this.stage==="plant"?"seed_bag":"hoe";
    return this.show([["Coralie",game=>marinaToolHint(game,tool)]]);
   }
@@ -528,15 +529,9 @@ export class WillowfinTutorial{
   if(["till","plant","water"].includes(s)){
    const now=performance.now();
    if(now>=(this.nextFarmCheck??0)){this.nextFarmCheck=now+750;this.checkFarm();}
-   if(g.scene===g.world&&!g.combat.hostile()&&this.farmInstruction())return;
   }
   if(s==="mine")this.checkOre();
-  if(AUTO.has(this.stage)&&!g.combat.hostile()&&!g.dungeonVictoryPending&&!g.workQueue?.job&&!g.rangeRun){
-   const stage=this.stage,name=TALK[stage]?.[0],where=g.scene===g.world;
-   const speaker=this.npcs.find(n=>n.name===name),t=g.scene.tileSize;
-   const close=speaker&&Math.hypot((speaker.x+.5)*t-g.player.x,(speaker.y+.5)*t-g.player.y)<t*8;
-   if(stage==="slimeIntro"?g.scene.id==="blacksmith":where&&(close||["oldFinDone","fishIntro","fishDone","cookIntro","cookDone","logsIntro","ranged"].includes(stage))&&!speaker?.walkingIn)this.talkScene(name);
-  }
+  // Only the very first greeting opens on its own. Follow-ups wait for talk(npc).
   this.updateHint(this.stage);
  }
  lessonAnchor(stage){
@@ -549,16 +544,17 @@ export class WillowfinTutorial{
    const sx=50+(x-p.x)*100/r.width,sy=50+(y-p.y-12)*100/r.height;
    return sx>3&&sx<97&&sy>5&&sy<95?{x:sx,y:sy}:null;
   };
-  const teacherId=["marina","till","plant","water","fish"].includes(stage)?"tutorial-marina":
-    ["mine","smelt","smith","equip","slime"].includes(stage)?"blacksmith-worker":"tutorial-aqualily";
+  const teacher=TALK[stage]?.[0];
+  const teacherId=teacher==="Coralie"||["marina","till","plant","water","fish"].includes(stage)?"tutorial-marina":
+    teacher==="Blacksmith"||["mine","smelt","smith","equip","slime"].includes(stage)?"blacksmith-worker":"tutorial-aqualily";
   const near=(o)=>Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t);
   let actor;
   if(stage==="introductions"){
    let best=6*t;for(const o of scene.objects??[]){if(o.collected||o.type!=="npc"||o.id?.startsWith("tutorial-")||this.state.met.includes(o.id))continue;const d=near(o);if(d<best){best=d;actor=o;}}
   }else actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
-  const teacher=actor&&near(actor)<7*t?project((actor.x+.5)*t,(actor.y+.5)*t,1.32):null;
+  const teacherAnchor=actor&&near(actor)<7*t?project((actor.x+.5)*t,(actor.y+.5)*t,1.32):null;
   // First person has no visible local character; never substitute the crosshair.
-  return teacher??(!g.renderer.firstPersonActive?project(p.x,p.y,1.32+(p.jumpHeight??0)):null);
+  return teacherAnchor??(!g.renderer.firstPersonActive?project(p.x,p.y,1.32+(p.jumpHeight??0)):null);
  }
  updateHint(stage){
   const g=this.game,p=g.player;
@@ -568,7 +564,8 @@ export class WillowfinTutorial{
   const tool=xbox?"Y":ps?"Triangle":touch?"Tool slot":keyLabel(k.tool);
   const inventory=xbox?"B":ps?"Circle":touch?"Inventory":keyLabel(k.inventory);
   const craft=xbox?"X":ps?"Square":touch?"Menu → Crafting":keyLabel(k.craft);
-  const hint={
+  const teacher=TALK[stage]?.[0]??(awaitingFarmLesson(this.state)?"Coralie":null);
+  const hint=teacher?interact+" · Talk to "+(teacher==="Blacksmith"?"Ember Flint":teacher):{
    marina:g.scene===g.world?(this.state.coralieBriefed?interact+" · Talk to Coralie to start farming":this.state.coralieGreeted?interact+" · Talk to Coralie":"Coralie is coming to greet you."):null,
    till:(g.tools?.currentType==="hoe"?"":tool+" · Select hoe  |  ")+interact+" · Till soil",
    plant:(g.tools?.currentType==="seed_bag"?"":tool+" · Select "+plantingToolName(g)+"  |  ")+interact+" · "+(p.seedChoice?"Plant seeds":"Choose seeds")+" ("+this.state?.planted.length+"/4)",
