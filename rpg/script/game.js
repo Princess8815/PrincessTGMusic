@@ -34,7 +34,7 @@ import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=willowfin-continue-1";
 import {QuestLog} from "./quest-log.js?v=quest-tracking-1";
 import {MobileControls} from "./mobile-controls.js";
-import {DesktopMouse} from "./desktop-mouse.js";
+import {DesktopMouse,resumeScreenshotGameplay} from "./desktop-mouse.js";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
 import {wateringCanSource} from "./watering-can-art.js";
 import {Guides} from "./guides.js";
@@ -142,7 +142,7 @@ export class VillageGame {
     document.getElementById("open-inventory").addEventListener("click",()=>this.toggleInventory());
     document.getElementById("close-inventory").addEventListener("click",()=>this.inventoryDialog.close());
     this.inventoryDialog.addEventListener("close",()=>{this.clearKeys();if(this.active)this.canvas.focus();});
-    document.addEventListener("keydown",event=>this.controls.handleCapture(event),true);
+    document.addEventListener("keydown",event=>{if(event.key!=="PrintScreen")this.controls.handleCapture(event);},true);
     window.addEventListener("keydown",event=>this.keyDown(event));
     window.addEventListener("keyup",event=>{if(this.controls.action(event.key.toLowerCase())==="interact")this.combat.releaseBow("keyboard");this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
     this.renderBindings();
@@ -153,12 +153,7 @@ export class VillageGame {
     document.addEventListener("visibilitychange",()=>this.clearKeys());
     this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);this.tutorial=new WillowfinTutorial(this);
   }
-  resumeAfterScreenshot(){
-    if(!this.active||this.paused()||this.developer?.active)return;
-    this.mobile?.setMenu(false);
-    this.gamepad?.clearFocus();
-    this.desktopMouse?.resumeAfterScreenshot();
-  }
+  resumeAfterScreenshot(){resumeScreenshotGameplay(this);}
   clearKeys() { this.combat?.cancelBowDraw();this.keys.clear();this.heldKeys.clear();this.mobile?.stop();if(this.player)this.player.sprinting=false; }
   renderBindings(){
     const k=this.controls.keys,label=id=>keyLabel(k[id]);
@@ -357,6 +352,7 @@ export class VillageGame {
   showDamageFeedback(now,damage){const overlay=document.getElementById("rpg-damage-feedback");if(damage>0){this.damageFeedbackAt=now;this.damageFeedbackAmount=damage;overlay.querySelector("span").textContent="-"+damage+" HP";}const elapsed=now-(this.damageFeedbackAt??-10000);if(elapsed>=900){if(!overlay.hidden)overlay.hidden=true;return;}overlay.hidden=false;overlay.style.opacity=String(Math.max(0,1-elapsed/900));overlay.style.setProperty("--damage-rise",Math.min(38,elapsed*.04)+"px");}
   jump(){if(this.hallBowling?.holding)return false;if(this.developer?.active){this.developer.tapA(performance.now());return false;}if(!this.active||this.paused()||!this.player)return false;const p=this.player,s=this.scene;if(p.testFlight||p.mount||p.jumpActive||p.sliding||p.climb||p.swimY!=null)return false;if(!s.dungeon&&p.stats.stamina<JUMP_COST){this.notify("Not enough stamina to jump.");return false;}this.workQueue.cancel("Production stopped: you jumped.");const jumped=requestJump(p,s,walkHeight(s,p.x/s.tileSize,p.y/s.tileSize));if(jumped&&!p.testFlight)this.tutorial.event("jump");return jumped;}
   keyDown(event) {
+    if(event.key==="PrintScreen")return;
     if(this.player?.bossCinematic||this.player?.deepGateSequence){event.preventDefault();return;}
     if(!this.active||!this.world||this.sleeping||this.leaving||(this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.testMode&&this.saves?.blocked)||document.hidden||event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented)return;
     if(event.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName))return;

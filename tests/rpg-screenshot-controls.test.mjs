@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BUTTON, GamepadControls} from "../rpg/script/gamepad-controls.js";
-import {DesktopMouse} from "../rpg/script/desktop-mouse.js";
+import {DesktopMouse,resumeScreenshotGameplay} from "../rpg/script/desktop-mouse.js";
 
 test("a screenshot overlay does not require centering the stick to walk again",()=>{
  let focused=true;
  const setGlobal=(key,value)=>{const old=Object.getOwnPropertyDescriptor(globalThis,key);Object.defineProperty(globalThis,key,{value,configurable:true});return()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key];};
- const restore=[setGlobal("document",{get hidden(){return !focused;},hasFocus:()=>focused,querySelectorAll:()=>[]}),setGlobal("requestAnimationFrame",()=>0)];
+ const restore=[setGlobal("document",{get hidden(){return !focused;},hasFocus:()=>focused,querySelector:()=>null,querySelectorAll:()=>[]}),setGlobal("requestAnimationFrame",()=>0)];
  try{
   const pad={index:0,axes:[0,-.8,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};
   const controls=Object.create(GamepadControls.prototype);let cursorResets=0,jumps=0,looks=0;
@@ -48,4 +48,18 @@ test("keyboard recovery preserves movement even if the browser denies mouse lock
  m.resumeFromInput();
  assert.ok(keys.has("w"),"failed pointer lock must not clear movement");
  assert.equal(m.pending,false);
+});
+
+test("screenshot preserves in-game menu and modal, but recovers movement when roaming",()=>{
+ let focus=0,movement=0,modalOpen=false;
+ const g={active:true,mobile:{menuOpen:true},paused:()=>modalOpen,
+  gamepad:{clearFocus(){focus++;}},desktopMouse:{resumeAfterScreenshot(){movement++;}}};
+ assert.equal(resumeScreenshotGameplay(g),false);
+ assert.equal(g.mobile.menuOpen,true);
+ g.mobile.menuOpen=false;modalOpen=true;
+ assert.equal(resumeScreenshotGameplay(g),false);
+ assert.deepEqual([focus,movement],[0,0]);
+ modalOpen=false;
+ assert.equal(resumeScreenshotGameplay(g),true);
+ assert.deepEqual([focus,movement],[1,1]);
 });
