@@ -137,7 +137,7 @@ test("Coralie teaches the watering can and talking using real device bindings",(
 
 test("Coralie finishes the whole conversation and hands over seeds before the lesson",()=>{
   const g={inventory:{capacityFor:()=>4,add:()=>true},player:{equipment:{get:()=>null}},mobile:{inputKind:"xbox"}};
-  let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),show(rows,finish){lines=rows;complete=finish;return true;},dirty(){},updateHint(){},setStage(stage){this.stage=stage;}};
+  let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),show(rows,finish){lines=rows;complete=finish;return true;},dirty(){},updateHint(){},checkFarm:WillowfinTutorial.prototype.checkFarm,setStage(stage){this.stage=stage;}};
   assert(WillowfinTutorial.prototype.greet.call(view));
   assert.equal(lines.length,5);assert.match(lines[0][1],/You made it/);
   assert.match(lines[2][1],/four cabbage seeds/);assert.match(lines[3][1](g),/Press Y.*hoe.*press RT/);assert.match(lines[4][1](g),/walk right up.*press RT.*villagers/i);
@@ -175,7 +175,7 @@ test("Coralie gives four seeds once per run even if old claims and seeds survive
  let quantity=3, room=0, finish;
  const state=restoreTutorial({version:2,stage:"marina",coralieGreeted:true,claims:["seeds","bronze"]});
  const game={inventory:{count:()=>quantity,capacityFor:()=>room,add(id,n){assert.equal(id,"cabbage_seed");quantity+=n;return true;}},player:{equipment:{get:()=>null}}};
- const view={game,state,stage:"marina",show(_lines,done){finish=done;return true;},dirty(){},updateHint(){},setStage(v){this.stage=v;}};
+ const view={game,state,stage:"marina",show(_lines,done){finish=done;return true;},dirty(){},updateHint(){},checkFarm:WillowfinTutorial.prototype.checkFarm,setStage(v){this.stage=v;}};
  WillowfinTutorial.prototype.greet.call(view);finish();assert.equal(quantity,3);assert.equal(view.stage,"marina");
  room=4;WillowfinTutorial.prototype.greet.call(view);finish();assert.equal(quantity,7);assert.equal(view.stage,"marina");assert(state.coralieBriefed);
  assert(WillowfinTutorial.prototype.startFarming.call(view));assert.equal(view.stage,"till");

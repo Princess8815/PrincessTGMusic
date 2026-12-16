@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {advanceClock} from "../rpg/script/calendar.js";
+import {advanceClock,wakeClock,wakeTime} from "../rpg/script/calendar.js";
 import {nearestTalkTarget} from "../rpg/script/interaction-reach.js";
 import {Equipment} from "../rpg/script/equipment.js";
 import {persistedActiveTool} from "../rpg/script/equipment.js";
@@ -22,7 +22,7 @@ test("a reachable NPC in front takes priority, not one behind the player",()=>{
 import {SEED_BAG_TIERS,registerSeedBagItems,seedBagRecipes} from "../rpg/script/seed-bags.js";
 import {validRecipe,recipeRestriction} from "../rpg/script/recipes.js";
 import {ARMOR_SLOTS,equipFromInventory,unequipToInventory} from "../rpg/script/equipment.js";
-import {advanceFarm,captureFarmPlots,emptyPlotReverts,restoreFarm} from "../rpg/script/farming.js";
+import {advanceFarm,captureFarmPlots,emptyPlotReverts,restoreFarm,soilDay,farmDay} from "../rpg/script/farming.js";
 test("the six bags craft at increasing levels and use all six leathers",()=>{
  const items={leather:{},thread:{}},stock={};registerSeedBagItems(items,stock);
  const r=seedBagRecipes({});
@@ -54,4 +54,17 @@ test("daily regrowth persists invisibly without shrinking the farm save list",()
  const farmTiles=captureFarmPlots(world);assert.equal(farmTiles.length,1);assert.equal(farmTiles[0].fallow,true);
  restoreFarm({world,player:{}},{farmTiles,gameMinutes:1800,farmLastDay:1,farmEstateVersion:1});
  assert.equal(world.farmPlots[key],undefined);assert.deepEqual(captureFarmPlots(world),farmTiles);
+});
+
+test("voluntary sleep always advances eight hours, including across midnight",()=>{
+ const clock={minutes:23*60+45,fraction:.65};wakeClock(clock,"sleep");assert.deepEqual(clock,{minutes:1905,fraction:0});
+ assert.equal(wakeTime(360,"sleep"),840);assert.equal(wakeTime(1439,"exhaustion"),1800);
+});
+test("soil goes dry at midnight, but dawn-only routines retain their existing schedule",()=>{
+ const plots={"5,6":{crop:"turnip",watered:0,growth:0,dead:false}};
+ const g={clock:{minutes:1439},world:{farmPlots:plots},farmLastDay:0,farmWeatherMinute:1439};
+ advanceFarm(g);assert.equal(plots["5,6"].watered,soilDay(1439));
+ g.clock.minutes=1440;advanceFarm(g);
+ assert.equal(soilDay(1440),1);assert.equal(farmDay(1440),0);
+ assert.notEqual(plots["5,6"].watered,soilDay(1440));assert.equal(plots["5,6"].growth,1);
 });

@@ -14,16 +14,23 @@ function fixture(stage){
  const tutorial=g.tutorial=Object.assign(Object.create(WillowfinTutorial.prototype),{game:g,npcs:[]});
  return {g,tutorial,counts,bank};
 }
-test("four distinct planted, watered plots gate the new village dialogue",()=>{
- const {g,tutorial}=fixture("plant"),plots=Object.fromEntries([1,2,3,4].map(x=>[x+",1",{crop:"turnip",watered:-1}]));
- g.world.farmPlots=plots;const rows=Object.values(plots);
- tutorial.planted([rows[0],rows[0],rows[1],rows[2]]);
- assert.equal(tutorial.state.planted.length,3);assert.equal(tutorial.stage,"plant");
- tutorial.planted([rows[3]]);assert.equal(tutorial.stage,"water");
- for(const p of rows)p.watered=0;tutorial.event("water"); // Weather or irrigation alone does not demonstrate the control.
- assert.equal(tutorial.state.watered.length,0);assert.equal(tutorial.stage,"water");
- tutorial.wateredPlots(["1,1","1,1","2,1","3,1","5,1"]);assert.equal(tutorial.state.watered.length,3);
- assert.equal(tutorial.stage,"water");tutorial.wateredPlots(["4,1"]);assert.equal(tutorial.stage,"villageIntro");
+test("background checks count existing planted and watered tiles but keep both lessons",()=>{
+ const {g,tutorial}=fixture("till");
+ const plots=Object.fromEntries([1,2,3,4].map(x=>[x+",1",{crop:"cabbage",watered:x===4?-1:0}]));
+ plots["5,1"]={crop:null,watered:0};plots["6,1"]={crop:"turnip",dead:true,watered:0};
+ g.world.farmPlots=plots;g.clock={minutes:360};
+ tutorial.checkFarm();assert.equal(tutorial.stage,"water");assert.equal(tutorial.state.planted.length,4);assert.equal(tutorial.state.watered.length,3);
+ plots["4,1"].watered=0;tutorial.checkFarm();assert.equal(tutorial.state.watered.length,4);assert.equal(tutorial.stage,"water");
+ let finish;const speeches=[];
+ tutorial.show=(lines,done)=>{speeches.push(lines);finish=done;return true;};
+ assert(tutorial.farmInstruction());assert.match(speeches[0][0][1](g),/select your Rusty Sack/);assert.match(speeches[0][1][1],/already planted/);finish();
+ assert.equal(tutorial.stage,"water");assert(tutorial.farmInstruction());assert.match(speeches[1][0][1](g),/watering can/);assert.match(speeches[1][1][1],/watered already/);finish();
+ assert.equal(tutorial.stage,"villageIntro");assert.equal(tutorial.farmInstruction(),false);
+});
+test("dry and empty soil do not give planting or watering credit",()=>{
+ const {g,tutorial}=fixture("till");
+ g.world.farmPlots={"1,1":{crop:null,watered:0},"2,1":{crop:"cabbage",watered:-1}};
+ tutorial.checkFarm();assert.equal(tutorial.stage,"plant");assert.deepEqual(tutorial.state.planted,["2,1"]);assert.deepEqual(tutorial.state.watered,[]);
 });
 test("five introductions are distinct; skipped or repeated mechanics cannot advance the quest",()=>{
  const {tutorial}=fixture("introductions");tutorial.show=(_lines,finish)=>{finish();return true;};

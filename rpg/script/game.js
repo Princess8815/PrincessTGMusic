@@ -58,7 +58,7 @@ import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
 import {MapHUD} from "./maps.js?v=quest-tracking-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
-import { createClock,advanceClock,wakeClock,nextMorning,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
+import { createClock,advanceClock,wakeClock,wakeTime,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import {interactRail,tickRail,nearbyStation} from "./railway-travel.js";
@@ -73,7 +73,7 @@ import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
 import {nearestTalkTarget} from "./interaction-reach.js";
-import {advanceFarm,interactFarm,chooseFarmSeed,clearFarmSeedUnlessBag,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem} from "./farming.js?v=water-tilled-soil";
+import {advanceFarm,interactFarm,chooseFarmSeed,clearFarmSeedUnlessBag,farmPrompt,soilDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem} from "./farming.js?v=coralie-midnight-farming";
 import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing.js";
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
@@ -89,7 +89,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=coralie-full-intro";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=coralie-midnight-farming";
 
 export class VillageGame {
   constructor(audio) {
@@ -403,7 +403,7 @@ export class VillageGame {
     dismount(this);this.sleeping=true;this.clearKeys();this.workQueue.cancel("");
     // Sleep interrupts construction without discarding consumed materials or progress.
     this.constructionTask=null;if(this.player.working==="construction")this.player.working=null;
-    const old=this.clock.minutes,next=nextMorning(old);
+    const old=this.clock.minutes,next=wakeTime(old,reason);
     try{await sleepTransition(this,old,next,{advance:()=>this.wake(reason),persist:()=>this.saves.flush(),reason});}
     finally{this.sleeping=false;this.lastTime=performance.now();if(this.active)this.canvas.focus();}
   }
@@ -422,12 +422,12 @@ export class VillageGame {
     const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.id===CELLAR)resetRatCellar(this);else if(this.scene.id===MINE)resetMiningDungeon(this);else if(this.scene.id===HEDGE_MAZE)resetMoleRun(this,createGroundEnemies);else resetDungeon(this);}
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
-    wakeClock(this.clock);advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
+    wakeClock(this.clock,reason);advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
     if(reason==="sleep"){this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;}
     const home=this.world.interiors.house,bed=home.furniture.find(b=>b.type==="bed");
     this.player.mapId="house";this.player.x=(bed.x+bed.width+.5)*home.tileSize;this.player.y=(bed.y+bed.height-1+.5)*home.tileSize;this.player.facing="down";this.player.moving=false;
     this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.location.textContent=home.name;
-    this.notify(lostDungeon?"Dungeon run lost. All newly collected dungeon loot is gone; your original belongings are safe.":reason==="death"?"You were defeated and woke at 6 AM. Your items are safe.":reason==="sleep"?"Good morning! Health and stamina fully restored.":"You ran out of stamina and passed out. Woke at 6 AM with "+this.player.stats.stamina+" stamina.");
+    this.notify(lostDungeon?"Dungeon run lost. All newly collected dungeon loot is gone; your original belongings are safe.":reason==="death"?"You were defeated and woke at 6 AM. Your items are safe.":reason==="sleep"?"You slept for 8 hours. Health and stamina fully restored.":"You ran out of stamina and passed out. Woke at 6 AM with "+this.player.stats.stamina+" stamina.");
     this.audio.playEffect("interact");if(reason==="death")void this.saves?.saveDeath(penalty);
   }
   get scene(){const scene=sceneFor(this.world,this.player?.mapId);if(scene?.customMineFloor)scene.assetPlayer=this.player;return scene;}
@@ -661,7 +661,7 @@ export class VillageGame {
     tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.enforceArcadeSheath();this.life.tick(now);this.tutorial.tick(dt);
     this.radio.tick(now);
     this.showDamageFeedback(now,damage);
-    advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
+    advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=soilDay(this.clock.minutes);
     this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&!isEdibleFood(this.world.items[selectedSupplyId])&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.audio.updateSoundscape(scene,this.player,{...weather,minutes:this.clock.minutes},this.combat.hostile()||!!this.player.bossCinematic,true);this.renderBossEncounter(scene,now);
     if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:this.clock.minutes},this.combat.time);this.recorder.frame();this.mapHUD.drawMinimap(now);
@@ -699,7 +699,7 @@ export class VillageGame {
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(npc)this.prompt.textContent="E · Talk to "+(npc.name||npc.label||"villager");
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
-    else if(bed)this.prompt.textContent="E · Sleep until 6 AM";
+    else if(bed)this.prompt.textContent="E · Sleep for 8 hours";
     else if(object?.monsterLoot&&(!this.combat.target||object.arrowRecovery)&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(milk)this.prompt.textContent="E · Milk cow";
     else if(enemy&&this.player.equipment.item("sword")?.weaponClass==="bow")this.prompt.textContent="E · Hold to draw bow · Release to shoot";

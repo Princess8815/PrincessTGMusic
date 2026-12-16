@@ -16,6 +16,7 @@ export function emptyPlotReverts(plotKey,day){
  return ((n^(n>>>16))>>>0)/0x100000000<EMPTY_PLOT_DAILY_DECAY;
 }
 export const farmDay=minutes=>Math.max(0,Math.floor((minutes-360)/1440));
+export const soilDay=minutes=>Math.max(0,Math.floor(minutes/1440));
 const key=(x,y)=>x+","+y;
 export function rectangleForRadius(radius){
  const n=Math.max(1,Math.min(30,Math.floor(radius)||1));
@@ -70,7 +71,7 @@ export function restoreFarm(game,pos){
   const crop=typeof v.crop==="string"&&Object.hasOwn(cropDefs(game.world),v.crop)?v.crop:null;
   plots[key(x,y)]={crop,growth:Number.isInteger(v.growth)&&v.growth>=0?Math.min(v.growth,cropDefs(game.world)[crop]?.days??0):0,watered:Number.isSafeInteger(v.watered)?v.watered:-1,dead:!!crop&&v.dead===true};
  }
- game.world.farmPlots=plots;game.world.farmFallow=fallow;game.farmLastDay=Number.isSafeInteger(pos?.farmLastDay)?Math.min(farmDay(pos?.gameMinutes??360),Math.max(0,pos.farmLastDay)):farmDay(pos?.gameMinutes??360);
+ game.world.farmPlots=plots;game.world.farmFallow=fallow;game.farmLastDay=Number.isSafeInteger(pos?.farmLastDay)?Math.min(soilDay(pos?.gameMinutes??360),Math.max(0,pos.farmLastDay)):soilDay(pos?.gameMinutes??360);
  game.waterSupply={};for(const [id,n] of Object.entries(pos?.waterSupply??{})){const item=game.world.items[id];if(item?.toolType==="watering_can"&&Number.isInteger(n)&&n>=0)game.waterSupply[id]=Math.min(n,item.capacity);}
  game.player.waterSupply=game.waterSupply;
  game.farmWeatherMinute=pos?.gameMinutes??360;
@@ -80,25 +81,29 @@ function farmWeatherRegion(world){
  return a?regionAtTile(world,a.startX,a.startY):null;
 }
 export function advanceFarm(g){
- const now=g.clock.minutes,day=farmDay(now),last=g.farmLastDay??day;
- const previous=Math.min(now,g.farmWeatherMinute??now);
+ const now=g.clock.minutes,day=soilDay(now),last=g.farmLastDay??day;
+ const previous=Math.min(now,g.farmWeatherMinute??(last<day?last*1440+360:now));
  const sprinklers=(g.featureState?.construction?.furniture??[]).filter(f=>f.kind==="f48"&&f.scene==="outside");
  const irrigated=new Set();for(const f of sprinklers)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)irrigated.add(key(f.x+dx,f.y+dy));
  if(day<=last&&g.farmWeatherMinute===now)return;
  const region=farmWeatherRegion(g.world);
+ for(let dawn=Math.max(farmDay(previous)+1,farmDay(now)-365);dawn<=farmDay(now);dawn++){
+  for(const [k,p] of Object.entries(g.world.farmPlots??{}))if(!p.crop&&!p.dead&&emptyPlotReverts(k,dawn)){
+   delete g.world.farmPlots[k];const fallow=g.world.farmFallow??=new Set();fallow.add(k);if(fallow.size>MAX_FARM_PLOTS)fallow.delete(fallow.values().next().value);
+  }
+ }
  // Process rain that actually occurred, even when the character was elsewhere
  // or a sleep skipped the rainy hours. Growth is still awarded at most once per day.
  for(let n=Math.max(last,day-366);n<day;n++){
-  const rained=rainBetween(region,Math.max(previous,n*1440+360),(n+1)*1440+359);
-  const season=calendarAt((n+1)*1440+360).season;
+  const rained=rainBetween(region,Math.max(previous,n*1440),(n+1)*1440-1);
+  const season=calendarAt((n+1)*1440).season;
   for(const [k,p] of Object.entries(g.world.farmPlots??{})){
-   if(!p.crop){if(!p.dead&&emptyPlotReverts(k,n+1)){delete g.world.farmPlots[k];const fallow=g.world.farmFallow??=new Set();fallow.add(k);if(fallow.size>MAX_FARM_PLOTS)fallow.delete(fallow.values().next().value);}continue;}
-   if(p.dead)continue;const d=cropDefs(g.world)[p.crop];
+   if(!p.crop||p.dead)continue;const d=cropDefs(g.world)[p.crop];
    if(!d.seasons.includes(season)&&!g.tutorial?.protectsStarterCrop?.(p.crop,k)){p.dead=true;continue;}
    if((p.watered===n||rained||irrigated.has(k))&&p.growth<d.days)p.growth++;
   }
  }
- if(rainBetween(region,Math.max(previous,day*1440+360),now)){
+ if(rainBetween(region,Math.max(previous,day*1440),now)){
   let watered=0;for(const p of Object.values(g.world.farmPlots??{})){if(!p.dead&&p.watered!==day){p.watered=day;watered++;}}
   if(watered)g.notify?.("Rain watered your farm.");
  }
@@ -108,7 +113,7 @@ export function advanceFarm(g){
 function waterNewPlotsInRain(g){
  const now=g.clock.minutes;
  if(!rainBetween(farmWeatherRegion(g.world),now,now))return;
- const day=farmDay(now);for(const p of Object.values(g.world.farmPlots??{}))if(!p.dead)p.watered=day;
+ const day=soilDay(now);for(const p of Object.values(g.world.farmPlots??{}))if(!p.dead)p.watered=day;
 }
 function nearbyPlot(g){
  if(g.scene.id!=="outside")return null;const p=g.player,t=g.world.tileSize,[dx,dy]=({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]})[p.facing]??[0,1],x=Math.floor(p.x/t)+dx,y=Math.floor(p.y/t)+dy;
@@ -165,12 +170,11 @@ export function readyFarmPlot(g){const near=nearbyPlot(g);return cropReady(g.wor
 export function priorityFarmPlot(g){if(seedBagPlots(g.scene,g.player).length)return true;const near=nearbyPlot(g);return near&&(cropReady(g.world,near.plot)||near.plot.dead||!near.plot.crop&&!["hoe","watering_can"].includes(g.player.tool?.toolType))?near:null;}
 function wateringAction(g){
  const p=g.player;if(p.tool?.toolType!=="watering_can")return null;
- const day=farmDay(g.clock.minutes),id=g.tools.currentId,amount=g.waterSupply?.[id]??0;
- const practice=k=>Boolean(g.tutorial?.needsPracticeWater?.(k));
+ const day=soilDay(g.clock.minutes),id=g.tools.currentId,amount=g.waterSupply?.[id]??0;
  const dry=farmTargets(g.scene,p).map(t=>key(t.x,t.y)).filter(k=>{
   const plot=g.world.farmPlots?.[k];
-  return plot&&!plot.dead&&(plot.watered!==day||practice(k));
- }).sort((a,b)=>Number(practice(b))-Number(practice(a)));
+  return plot&&!plot.dead&&plot.watered!==day;
+ });
  if((!dry.length||!amount)&&nearbyWater(g.scene,p)&&amount<p.tool.capacity)return {refill:true,id,amount,day,dry};
  return dry.length?{refill:false,id,amount,day,dry}:null;
 }
