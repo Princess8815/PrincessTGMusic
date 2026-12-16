@@ -6,7 +6,7 @@ import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=bar-only-smithing";
 import {introductionLines} from "./willowfin-introductions.js";
-import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-player-farm-actions";
+import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=early-tutorial-progress";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -20,6 +20,7 @@ const TALK={
  arrowsIntro:["Puddleton","arrows","arrows","arrows"],rangedEquipment:["Puddleton","rangedEquipment","rangedEquip","ranged"],
  arcadeIntro:["Puddleton","arcadeIntro","arcade"],arcadeDone:["Puddleton","arcadeDone",CHECKPOINT]
 };
+const EARLY_NEXT={introductions:"villageDone",mine:"oreReturn",smelt:"barReturn",smith:"daggerReturn",equip:"slimeIntro",slime:"bronzeReward",oldFin:"oldFinDone",fish:"fishDone",logs:"tinderbox",fire:"cookIntro",cook:"cookDone",rangeLog:"shaftsIntro",shafts:"arrowsIntro",arrows:"rangedEquipment",rangedEquip:"arcadeIntro",arcade:"arcadeDone"};
 function nextFarmLesson(s){
  if(!s||!["plant","water"].includes(s.stage))return null;
  if(!s.farmTaughtPlant)return "seed_bag";
@@ -233,7 +234,7 @@ export class WillowfinTutorial{
  event(id){
   const s=this.state;if(!s||this.replaying)return;
   if(["till","plant","water"].includes(s.stage)&&["till","plant","water"].includes(id))this.checkFarm();
-  if(s.stage==="fire"&&id==="firemaking")this.setStage("cookIntro");
+  if(id==="firemaking")this.recordEarly("fire");
  }
  starterPlantAllowance(cropId){
   return this.tracksFarmActions()&&["marina","plant"].includes(this.stage)&&cropId===STARTER_CROP?Math.max(0,STARTER_SEEDS-this.state.planted.length):0;
@@ -289,44 +290,93 @@ export class WillowfinTutorial{
    s[flag]=true;this.dirty();this.checkFarm();
   });
  }
- mined(id){const s=this.state;if(this.replaying||s?.stage!=="mine"||!["tin_ore","copper_ore"].includes(id)||s.mined.includes(id))return;s.mined.push(id);this.dirty();this.checkOre();}
- checkOre(){const g=this.game,s=this.state;if(s?.stage==="mine"&&s.mined.length===2&&s.mined.every(i=>g.inventory.count(i)>0))this.setStage("oreReturn");}
- felled(id){if(!this.replaying&&["logs","rangeLog"].includes(this.stage)&&id==="wood"){this.state.felled=true;this.dirty();}}
+ tracksEarlyActions(){const s=this.state;return Boolean(s&&!this.replaying&&s.stage!==CHECKPOINT&&(s.coralieBriefed||Object.hasOwn(REVAMP,s.stage)));}
+ recordEarly(key){const s=this.state;if(!this.tracksEarlyActions()||s.early[key])return;s.early[key]=true;this.dirty();this.checkEarly();}
+ meetEarly(npc){
+  const s=this.state;
+  if(!this.tracksEarlyActions()||!["marina","till","plant","water","villageIntro"].includes(s.stage)||!isIntroduction(npc)||s.met.length>=5||s.met.includes(npc.id))return;
+  s.met.push(npc.id);this.dirty();
+ }
+ daggerSelected(){const g=this.game;return g.player.equipment.get("sword")?.id==="bronze_dagger"&&g.tools.currentId==="bronze_dagger";}
+ rangedEquipped(){const e=this.game.player.equipment;
+  return e.get("sword")?.id==="wooden_short_bow"&&e.get("ammo")?.id==="bronze_arrow"&&RANGED_GEAR.slice(1).every(id=>Object.values(e.slots).some(v=>v?.id===id));
+ }
+ bronzeDaggerReady(){return this.state.early.dagger||this.owns("bronze_dagger")>0;}
+ bronzeBarReady(){return this.state.early.bar||this.owns("bronze_bar")>0||this.bronzeDaggerReady();}
+ oreReady(){const s=this.state,g=this.game;return s.mined.length===2&&(s.mined.every(id=>g.inventory.count(id)>0)||this.bronzeBarReady());}
+ hasEarlyWork(stage){
+  const s=this.state,e=s.early,g=this.game;
+  switch(stage){
+   case "introductions":return s.met.length===5;
+   case "mine":return this.oreReady();
+   case "smelt":return this.bronzeBarReady();
+   case "smith":return this.bronzeDaggerReady();
+   case "equip":return this.daggerSelected()||e.slime;
+   case "slime":return e.slime;
+   case "oldFin":return g.fisherQuest?.stage===7;
+   case "fish":return Boolean(s.fish&&(e.cooked||this.owns(s.fish)>0));
+   case "logs":return e.logs>=1;
+   case "fire":return e.fire;
+   case "cook":return e.cooked;
+   case "rangeLog":return e.logs>=2;
+   case "shafts":return e.shafts;
+   case "arrows":return s.craftedArrows>=100;
+   case "rangedEquip":return this.rangedEquipped()||e.rangedEquipped;
+   case "arcade":return e.arcade;
+   default:return false;
+  }
+ }
+ checkEarly(){
+  if(!this.tracksEarlyActions())return;
+  const stage=this.stage,next=EARLY_NEXT[stage];
+  if(next&&this.hasEarlyWork(stage))this.setStage(next);
+ }
+ mined(id){
+  const s=this.state;if(!this.tracksEarlyActions()||!["tin_ore","copper_ore"].includes(id)||s.mined.includes(id))return;
+  s.mined.push(id);this.dirty();this.checkEarly();
+ }
+ felled(id){if(this.tracksEarlyActions()&&id==="wood"&&this.state.early.logs<2&&!this.state.felled){this.state.felled=true;this.dirty();}}
  pickedUp(item,source){
-  if(this.replaying)return;
-  if(source?.startsWith("rock-drop-")&&["tin_ore","copper_ore"].includes(item))this.checkOre();
-  if(source?.startsWith("tree-drop-")&&item==="wood"&&this.state?.felled){
-   if(this.stage==="logs")this.setStage("tinderbox");else if(this.stage==="rangeLog")this.setStage("shaftsIntro");
+  if(!this.tracksEarlyActions())return;
+  if(source?.startsWith("rock-drop-")&&["tin_ore","copper_ore"].includes(item))this.checkEarly();
+  if(source?.startsWith("tree-drop-")&&item==="wood"&&this.state.early.logs<2){
+   this.state.felled=false;this.state.early.logs++;this.dirty();this.checkEarly();
   }
  }
  made(id,qty){
-  if(this.replaying)return;
-  if(this.stage==="smelt"&&id==="bronze_bar")this.setStage("barReturn");
-  else if(this.stage==="smith"&&id==="bronze_dagger")this.setStage("daggerReturn");
-  else if(this.stage==="shafts"&&id==="arrow_shaft")this.setStage("arrowsIntro");
-  else if(this.stage==="arrows"&&id==="bronze_arrow"){if(creditTutorialArrows(this.state,qty))this.setStage("rangedEquipment");else this.dirty();}
+  if(!this.tracksEarlyActions())return;
+  if(id==="bronze_bar")this.recordEarly("bar");
+  if(id==="bronze_dagger")this.recordEarly("dagger");
+  if(id==="arrow_shaft")this.recordEarly("shafts");
+  if(id==="bronze_arrow"&&this.state.craftedArrows<100){creditTutorialArrows(this.state,qty);this.dirty();this.checkEarly();}
  }
  defeatedEnemy(e,projectile=false){
-  const g=this.game;
-  if(!this.replaying&&this.stage==="slime"&&!projectile&&!e.boss&&!e.dummy&&!e.rangeTarget&&(e.monsterId==="slime"||e.def?.name==="Slime")&&g.tools.currentId==="bronze_dagger")this.setStage("bronzeReward");
+  if(!projectile&&!e.boss&&!e.dummy&&!e.rangeTarget&&(e.monsterId==="slime"||e.def?.name==="Slime")&&this.game.tools.currentId==="bronze_dagger")this.recordEarly("slime");
  }
  caughtFish(id,method){
-  const g=this.game,s=this.state;if(this.replaying||!s||this.stage==="fish"&&method&&method!=="rod")return;
-  if(s.stage!=="fish"&&s.fish&&g.inventory.count(s.fish)>0||!selectTutorialFish(s,id,g.world.life,g.player.skills.cooking.level))return;
-  if(s.stage==="fish")this.setStage("fishDone");else this.dirty();
+  const g=this.game,s=this.state;if(!this.tracksEarlyActions()||(method&&method!=="rod")||s.early.cooked)return;
+  if(s.fish&&s.stage!=="fish"&&this.owns(s.fish)>0)return;
+  if(!selectTutorialFish(s,id,g.world.life,g.player.skills.cooking.level))return;
+  this.dirty();if(s.stage==="fish")this.setStage("fishDone");else this.checkEarly();
  }
- guaranteedCook(id){return !this.replaying&&this.stage==="cook"&&id===this.state.fish;}
- cooked(id){if(this.guaranteedCook(id))this.setStage("cookDone");}
- freeArcade(){return !this.replaying&&this.stage==="arcade"&&!this.state.claims.includes("arcade");}
- finishArcade(){if(!this.replaying&&this.stage==="arcade"){if(!this.state.claims.includes("arcade"))this.state.claims.push("arcade");this.setStage("arcadeDone");}}
- owns(id){const g=this.game;return (g.inventory.count(id)||0)+(g.bank?.stacks?.[id]??0)+(g.dungeonRewards?.[id]??0)+Object.values(g.player.equipment?.slots??{}).filter(s=>s?.id===id).reduce((n,s)=>n+s.quantity,0);}
+ guaranteedCook(id){return !this.replaying&&this.stage==="cook"&&!this.state.early.cooked&&id===this.state.fish;}
+ cooked(id){if(id&&id===this.state?.fish)this.recordEarly("cooked");}
+ freeArcade(){return !this.replaying&&["arcade","arcadeDone",CHECKPOINT].includes(this.stage)&&!this.state.claims.includes("arcade");}
+ finishArcade(free=this.freeArcade()){
+  if(free&&this.freeArcade()){this.state.claims.push("arcade");this.dirty();}
+  this.recordEarly("arcade");
+ }
+ owns(id){const g=this.game;return (g.inventory.count(id)||0)+(g.bank?.stacks?.[id]??0)+(g.dungeonRewards?.[id]??0)+Object.values(g.player.equipment?.slots??{}).filter(s=>s?.id===id).reduce((n,s)=>n+(s.quantity??1),0);}
  supplies(claim){
   const g=this.game,s=this.state;if(!claim||s.claims.includes(claim))return;
-  const extras=Math.max(0,100-(g.world.recipes.arrow_shaft?.quantity??10));
-  const packs={bronze:[...BRONZE_GEAR.map(id=>[id,1]),["cooked_shrimp",50,true]],tinder:[["tinderbox",1]],knife:[["knife",1]],arrows:[["feather",100],["bronze_arrow_tip",100],["arrow_shaft",extras]],ranged:RANGED_GEAR.map(id=>[id,1])};
+  const arrowsLeft=100-s.craftedArrows;
+  const shafts=this.owns("arrow_shaft")||(s.early.shafts?0:g.world.recipes.arrow_shaft?.quantity??10);
+  const extras=Math.max(0,arrowsLeft-shafts);
+  const packs={bronze:[...BRONZE_GEAR.map(id=>[id,1]),["cooked_shrimp",50,true]],tinder:[["tinderbox",1]],knife:[["knife",1]],arrows:[["feather",arrowsLeft],["bronze_arrow_tip",arrowsLeft],["arrow_shaft",extras]],ranged:RANGED_GEAR.map(id=>[id,1])};
   const deliveries=[];
   for(const [id,n,bank] of packs[claim])if(n>0&&(!["tinder","knife"].includes(claim)||!this.owns(id)))deliveries.push(safeTutorialReward(g,id,n,bank));
   s.claims.push(claim);this.needsSave=true;
+  if(!deliveries.length)return;
   g.notify(deliveries.includes("chest")?"Some supplies are in the reward chest at home.":claim==="bronze"?"50 cooked shrimp sent to your bank. Check inventory or bank for your equipment.":"Tutorial supplies delivered. Check inventory or bank.");
  }
  recover(name){
@@ -449,19 +499,42 @@ export class WillowfinTutorial{
   });
  }
  talkScene(name){
-  const stage=this.stage,plan=TALK[stage],g=this.game,s=this.state;
+  const stage=this.stage,g=this.game,s=this.state;
+  let plan=TALK[stage];
   if(!plan||name!==plan[0])return false;
-  if(stage==="oreReturn"&&["copper_ore","tin_ore"].some(id=>!g.inventory.count(id)))return this.show([[name,"Bring me one copper ore and one tin ore. Check the bank or mine another if you lost one."]]);
-  if(stage==="barReturn"&&!g.inventory.count("bronze_bar"))return this.show([[name,"Bring the bronze bar from your bank, or smelt another if it's gone."]]);
-  if(stage==="daggerReturn"&&!g.inventory.count("bronze_dagger")&&g.player.equipment.get("sword")?.id!=="bronze_dagger")return this.show([[name,"Bring your bronze dagger. Check your bank or smith another if you've lost it."]]);
-  if(["tinderbox","shaftsIntro"].includes(stage)&&!g.inventory.count("wood"))return this.show([[name,"Bring a standard log with you. If you used the last one, chop another or check your bank."]]);
+  if((stage==="oreReturn"||stage==="barReturn")&&this.bronzeDaggerReady())plan=["Blacksmith","equip","equip"];
+  else if(stage==="oreReturn"&&this.bronzeBarReady())plan=["Blacksmith","smith","smith"];
+  if(stage==="oreReturn"&&plan===TALK.oreReturn&&["copper_ore","tin_ore"].some(id=>!g.inventory.count(id)))return this.show([[name,"Bring me one copper ore and one tin ore. Check the bank or mine another if you lost one."]]);
+  if(plan[1]==="smith"&&!this.owns("bronze_bar"))return this.show([[name,"Bring the bronze bar from your bank, or smelt another if it's gone."]]);
+  if(plan[1]==="equip"&&!this.owns("bronze_dagger")&&!this.daggerSelected()&&!s.early.slime)return this.show([[name,"Bring your bronze dagger. Check your bank or smith another if you've lost it."]]);
+  if(stage==="shaftsIntro"&&!s.early.shafts&&!g.inventory.count("wood"))return this.show([[name,"Bring a standard log with you. If you used the last one, chop another or check your bank."]]);
   const lines=[...DIALOGUE[plan[1]]];
-
-  if(stage==="shaftsIntro")lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);
+  const completeCopy={
+   introductions:"You've already met five villagers! Nice work.",
+   mine:"You've already mined the copper and tin I needed. Come show me what you brought back.",
+   equip:this.hasEarlyWork("slime")?"That dagger's already seen a fight. Tell me how it went.":"You've already got your dagger equipped and selected. Good.",
+   slime:"You already took down a slime with your bronze dagger. Nice work. Tell me how it went.",
+   oldFin:"Old Fin tells me you helped him out already. Coralie wanted to hear how it went.",
+   fish:"You already caught one with your rod! Come tell me about your catch.",
+   logs:"You've already chopped a log. That'll do for firewood.",
+   fire:"You've already lit a fire. Good. Let's talk cooking.",
+   cook:"You already cooked that fish. How'd it turn out?",
+   rangeLog:"You've already chopped a second log. Let's put it to use.",
+   shafts:"You've already made arrow shafts. Let's talk about making arrows.",
+   arrows:"You've already fletched the hundred bronze arrows. Come see me about your bow.",
+   rangedEquip:"You've already put on your ranged gear. Let's talk about where to practice.",
+   arcade:"You already finished an archery round, so that counts. Your free practice round is still there if you want it."
+  };
+  // Preserve reward and story scenes; only replace instructions for work already done.
+  if(this.hasEarlyWork(plan[2])&&completeCopy[plan[2]]){
+   if(plan[3]==="bronze"||plan[3]==="ranged"||plan[1]==="village"||plan[1]==="oldFinDone")lines.push([name,completeCopy[plan[2]]]);
+   else lines.splice(0,lines.length,[name,completeCopy[plan[2]]]);
+  }else if(stage==="oreReturn"&&plan[1]==="smith")lines.unshift([name,"You've already smelted the bronze. Good."]);
+  if(stage==="shaftsIntro"&&!s.early.shafts)lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);
   if(stage==="villageIntro")lines.push(["Coralie",game=>marinaTalkHint(game,true)]);
-  if(stage==="daggerReturn")lines.push([name,"Open Inventory, select the dagger, and choose Equip. Select it as your active tool and draw it before fighting."]);
-  if(stage==="rangedEquipment")lines.push([name,"Open Inventory and equip the shortbow, arrows, and leather pieces. Equipping a two-handed bow puts your shield away; keep a slot free for it."]);
-  return this.show(lines,()=>{if(this.state!==s||this.stage!==stage)return;this.supplies(plan[3]);this.setStage(plan[2]);});
+  if(plan[1]==="equip"&&!this.hasEarlyWork("equip"))lines.push([name,"Open Inventory, select the dagger, and choose Equip. Select it as your active tool and draw it before fighting."]);
+  if(stage==="rangedEquipment"&&!this.hasEarlyWork("rangedEquip"))lines.push([name,"Open Inventory and equip the shortbow, arrows, and leather pieces. Equipping a two-handed bow puts your shield away; keep a slot free for it."]);
+  return this.show(lines,()=>{if(this.state!==s||this.stage!==stage)return;this.supplies(plan[3]);this.setStage(plan[2]);this.checkEarly();});
  }
  talk(npc){
   const name=npc?.id==="blacksmith-worker"?"Blacksmith":npc?.id?.startsWith("tutorial-")?npc.name:null;
@@ -474,6 +547,7 @@ export class WillowfinTutorial{
    const reminder=this.stage==="plant"?"You have "+Math.min(STARTER_SEEDS,this.state.planted.length)+"/4 tutorial seeds planted. Use the hoe first on any empty soil you want to use for this lesson.":null;
    return this.show([["Coralie",reminder??(game=>marinaToolHint(game,tool))]]);
   }
+  this.checkEarly();
   if(this.talkScene(name)||this.recover(name))return true;
   if(name==="Blacksmith"&&!["mine","smelt","barReturn","smith","daggerReturn","equip","slime","bronzeReward"].includes(this.stage))return false;
   this.show([[name,OBJECTIVES[this.stage]??"Come by if you need a hand."]]);return true;
@@ -538,14 +612,12 @@ export class WillowfinTutorial{
    npc.collected=true;const safe=canOccupy(g.world,(npc.x+.5)*t,(npc.y+.5)*t,g.player.radius,{terrainSlopes:true});npc.collected=false;
    if(remaining<.04||!safe){Object.assign(npc,npc.home);npc.npcMoving=false;npc.walkingIn=false;}
   }
-  if(s==="oldFin"&&g.fisherQuest?.stage===7)this.setStage("oldFinDone");
-  if(s==="equip"&&g.player.equipment.get("sword")?.id==="bronze_dagger"&&g.tools.currentId==="bronze_dagger")this.setStage("slimeIntro");
-  if(s==="rangedEquip"&&g.player.equipment.get("sword")?.id==="wooden_short_bow"&&g.player.equipment.get("ammo")?.id==="bronze_arrow"&&RANGED_GEAR.slice(1).every(id=>Object.values(g.player.equipment.slots).some(v=>v?.id===id)))this.setStage("arcadeIntro");
+  if(this.tracksEarlyActions()&&this.rangedEquipped()&&!this.state.early.rangedEquipped)this.recordEarly("rangedEquipped");
+  this.checkEarly();
   if(["till","plant","water"].includes(s)){
    const now=performance.now();
    if(now>=(this.nextFarmCheck??0)){this.nextFarmCheck=now+750;this.checkFarm();}
   }
-  if(s==="mine")this.checkOre();
   // Only the very first greeting opens on its own. Follow-ups wait for talk(npc).
   this.updateHint(this.stage);
  }

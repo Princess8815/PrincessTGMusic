@@ -31,7 +31,7 @@ export function startRange(g){
  }
  g.combat.stop();g.workQueue.cancel("");g.clearKeys();
  if(g.scene.arcade){p.x=5.5*g.scene.tileSize;p.y=9.5*g.scene.tileSize;p.facing="up";p.moving=false;g.renderer.yaw=0;}
- g.rangeRun={scene:g.scene,slots,tool:g.tools.currentType,sheathed:p.weaponSheathed,start:performance.now()+3000,score:0,next:0,serial:0};
+ g.rangeRun={scene:g.scene,slots,free,tool:g.tools.currentType,sheathed:p.weaponSheathed,start:performance.now()+3000,score:0,next:0,serial:0};
  e.slots.sword={id:RANGE_BOW,quantity:1};e.slots.ammo={id:RANGE_ARROW,quantity:9999};e.slots.offhand=null;p.weaponSheathed=false;
  g.tools.refresh("sword");g.equipmentHUD.render();void g.saves?.save();
  const hud=document.createElement("div");hud.style.cssText="position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:5000;background:#15282ded;color:white;border:2px solid #e6c76c;border-radius:12px;padding:12px 20px;text-align:center;pointer-events:none;font:bold 18px system-ui";document.body.append(hud);g.rangeRun.hud=hud;g.audio?.playEffect("arcade-start");hud.style.minWidth="240px";hud.style.fontVariantNumeric="tabular-nums";
@@ -39,7 +39,7 @@ export function startRange(g){
 export function endRange(g,complete=false){
  const r=g.rangeRun;if(!r)return;g.rangeRun=null;r.hud.remove();r.scene.enemies=(r.scene.enemies??[]).filter(e=>!e.rangeTarget);g.combat.stop();g.combat.projectiles=[];g.player.arrowProjectiles=[];g.player.equipment.slots=r.slots;g.player.weaponSheathed=r.sheathed;g.tools.refresh(r.tool);g.equipmentHUD.render();
  if(!complete){g.notify("Range Master: Round cancelled. Your equipment has been returned.");return;}
- g.tutorial?.finishArcade?.();g.audio?.playEffect("arcade-end");const points=Math.max(0,r.score),tickets=Math.floor(points/100);const state=g.featureState??={};const range=state.archeryRange??={best:0,scores:[],pending:0};range.best=Math.max(range.best||0,points);range.scores=[...(range.scores??[]),points].sort((a,b)=>b-a).slice(0,20);range.pending=(range.pending||0)+tickets;
+ g.tutorial?.finishArcade?.(r.free===true);g.audio?.playEffect("arcade-end");const points=Math.max(0,r.score),tickets=Math.floor(points/100);const state=g.featureState??={};const range=state.archeryRange??={best:0,scores:[],pending:0};range.best=Math.max(range.best||0,points);range.scores=[...(range.scores??[]),points].sort((a,b)=>b-a).slice(0,20);range.pending=(range.pending||0)+tickets;
  if(range.pending&&g.inventory.add(TICKET,range.pending))range.pending=0;
  g.notify("Range Master: Score "+points+" · Personal best "+range.best+" · "+tickets+" tickets"+(range.pending?" waiting. Use the deposit chest to make space.":""));void g.saves?.save();
 }
@@ -57,5 +57,5 @@ export function tickRange(g,now){
 }
 export function rangeMaster(g){
  const state=g.featureState?.archeryRange;if(state?.pending){if(g.inventory.add(TICKET,state.pending)){state.pending=0;void g.saves?.save();}else if(!g.tutorial?.freeArcade?.()){g.notify("Range Master: Use the deposit chest to make room for your tickets.");return;}}
- g.clearKeys();const d=document.createElement("dialog");const h=document.createElement("h2");h.textContent="Range Master";const p=document.createElement("p");const free=g.tutorial?.freeArcade?.();p.textContent=(free?"Free tutorial round. Finish to redeem it; no minimum score. ":"Entry: 50 Village Coins. ")+"Use the loaned bow and arrows for 60 seconds. Regular +10, small +20, moving +25, far +30, bonus +50; avoid axolotls (−25). One ticket per 100 points. Personal best: "+(state?.best??0)+". Top scores: "+(state?.scores?.slice(0,5).join(", ")||"None");const b=document.createElement("button");b.textContent=free?"Start free tutorial round":"Start round (50 coins)";b.onclick=()=>{d.close();startRange(g);};const c=document.createElement("button");c.textContent="Cancel";c.onclick=()=>d.close();d.append(h,p,b,c);d.addEventListener("close",()=>d.remove());document.body.append(d);d.showModal();
+ g.clearKeys();const d=document.createElement("dialog");const h=document.createElement("h2");h.textContent="Range Master";const p=document.createElement("p");const free=g.tutorial?.freeArcade?.();p.textContent=(free?"Free practice round. Finish to redeem it; no minimum score. ":"Entry: 50 Village Coins. ")+"Use the loaned bow and arrows for 60 seconds. Regular +10, small +20, moving +25, far +30, bonus +50; avoid axolotls (−25). One ticket per 100 points. Personal best: "+(state?.best??0)+". Top scores: "+(state?.scores?.slice(0,5).join(", ")||"None");const b=document.createElement("button");b.textContent=free?"Start free tutorial round":"Start round (50 coins)";b.onclick=()=>{d.close();startRange(g);};const c=document.createElement("button");c.textContent="Cancel";c.onclick=()=>d.close();d.append(h,p,b,c);d.addEventListener("close",()=>d.remove());document.body.append(d);d.showModal();
 }

@@ -4,7 +4,7 @@ import {tickLightNpc} from "./light-chase.js";
 import {tickPusherWorld} from "./coin-pusher.js";
 import {bowlingCheckIn,bowlingRack,bowlingThrow,bowlingDrop,bowlingBar,tickHallBowling,endHallBowling} from "./bowling-hall.js";
 import {openArcade,arcadePrizes} from "./village-arcade.js";
-import {rangeMaster,depositChest,tickRange,endRange} from "./archery-range.js";
+import {rangeMaster,depositChest,tickRange,endRange} from "./archery-range.js?v=early-tutorial-progress";
 import {achievementEvent,checkAchievements,renderAchievements} from "./achievements.js";
 import {StarlightRecorder} from "../../scripts/starlight-recorder.js";
 import {syncTestFlight,moveTestFlight,stopTestFlight} from "./admin-test-flight.js";
@@ -89,7 +89,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=smithing-item-art";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=early-tutorial-progress";
 
 export class VillageGame {
   constructor(audio) {
@@ -603,6 +603,7 @@ export class VillageGame {
     if(object.type==="reward-chest"){this.clearKeys();openRewardChest(this);return;}
     if(object.type==="exchange-counter"){this.clearKeys();openExchange(this);return;}
     if(this.tutorial.introduce(object))return;
+    this.tutorial.meetEarly(object);
     if(object.type==="bowling-cashier"||object.id==="bowling-cashier-npc"){bowlingCheckIn(this);return;}
     if(object.type==="bowling-rack"){bowlingRack(this,object);return;}
     if(object.type==="bowling-bar"||object.id==="lounge-bartender"){bowlingBar(this);return;}

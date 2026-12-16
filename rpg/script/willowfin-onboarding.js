@@ -18,6 +18,8 @@ export const OBJECTIVES={
 };
 export const FARM_STAGES=["intro","marina","till","plant","water"];
 const OLD_STAGES=["aqualily","wood","fletch","fire","jump","melee","oldFin","fish","chapterBreak"];
+const EARLY_STEPS=["bar","dagger","slime","shafts","fire","cooked","arcade","rangedEquipped"];
+const AFTER_FIRST_LOG=["tinderbox","fire","cookIntro","cook","cookDone","ranged","rangeLog","shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone",CHECKPOINT];
 const FARM_LIST_LIMIT=5000;
 const FARM_KEYS=/^\d{1,6},\d{1,6}$/;
 const arr=(v,length,test)=>Array.isArray(v)?[...new Set(v.filter(test))].slice(0,length):[];
@@ -35,6 +37,7 @@ export function restoreOnboarding(raw){
   farmTaughtPlant:!resetScanCredit&&raw?.farmTaughtPlant===true,farmTaughtWater:!resetScanCredit&&raw?.farmTaughtWater===true,
   tilled:resetScanCredit?[]:tilled,planted:resetScanCredit?[]:planted,watered:resetScanCredit?[]:watered,met:arr(raw?.met,5,stringId),
   mined:arr(raw?.mined,2,x=>["copper_ore","tin_ore"].includes(x)),felled:raw?.felled===true,
+  early:{...Object.fromEntries(EARLY_STEPS.map(id=>[id,raw?.early?.[id]===true])),logs:Math.min(2,Math.max(AFTER_FIRST_LOG.includes(stage)?1:0,Number.isInteger(raw?.early?.logs)?raw.early.logs:0))},
   craftedArrows:Number.isSafeInteger(raw?.craftedArrows)?Math.min(100,Math.max(0,raw.craftedArrows)):0,fish:stringId(raw?.fish)?raw.fish:null,
   claims:arr(raw?.claims,8,x=>["seeds","bronze","tinder","knife","arrows","ranged","arcade","rod"].includes(x)),recovery:arr(raw?.recovery,8,x=>["tinderbox","knife","fishing_rod","arrow_materials","wild_seed","ranged_gear"].includes(x))};
 }
@@ -44,14 +47,13 @@ export function registerIntroduction(state,npc){
  state.met.push(npc.id);return true;
 }
 export function creditTutorialArrows(state,quantity){
- if(state.stage!=="arrows"||!Number.isSafeInteger(quantity)||quantity<1)return false;
+ if(!Number.isSafeInteger(quantity)||quantity<1)return false;
  state.craftedArrows=Math.min(100,state.craftedArrows+quantity);return state.craftedArrows===100;
 }
 export function selectTutorialFish(state,id,life,level){
  const fish=Object.values(life?.fish??{}).find(d=>d.raw===id);
  if(!fish||fish.cookLevel>level)return false;
- if(state.stage==="fish"||state.stage==="cook"||state.stage==="logs"||state.stage==="fire"){state.fish=id;return true;}
- return false;
+ state.fish=id;return true;
 }
 export function safeTutorialReward(g,id,n,bankOnly=false){
  if(!g.world.items[id])throw new Error("Missing Willowfin reward: "+id);

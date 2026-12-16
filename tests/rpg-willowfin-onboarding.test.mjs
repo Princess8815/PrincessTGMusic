@@ -172,3 +172,59 @@ test("no later tutorial conversation starts automatically, even beside its speak
   assert(tutorial.talk(npc),stage);assert.equal(shown,before+1,stage);
  }
 });
+
+test("early smelting, smithing and combat survive reload and require manual blacksmith handoffs",()=>{
+ const {g,tutorial,counts}=fixture("smithIntro");
+ const ember={id:"blacksmith-worker",type:"npc",name:"Ember Flint"};
+ let lines,done;
+ tutorial.show=(next,finish)=>{lines=next;done=finish;return true;};
+ const talk=()=>{assert(tutorial.talk(ember));assert.equal(typeof done,"function");const advance=done;done=null;advance();};
+ talk();assert.equal(tutorial.stage,"mine");
+ counts.copper_ore=1;tutorial.mined("copper_ore");
+ counts.tin_ore=1;tutorial.mined("tin_ore");
+ assert.equal(tutorial.stage,"oreReturn");done=null;
+ g.gainXp=()=>{};g.inventory.exchange=(cost,out)=>{for(const {id,quantity} of cost)counts[id]-=quantity;for(const {id,quantity} of out)counts[id]=(counts[id]??0)+quantity;return true;};
+ assert(produce(g,"bronze_bar","forge").ok);
+ assert(produce(g,"bronze_dagger","blacksmith").ok);assert.equal(counts.bronze_bar,0);
+ tutorial.defeatedEnemy({monsterId:"slime",dummy:true});
+ assert.equal(tutorial.state.early.slime,false);
+ tutorial.defeatedEnemy({monsterId:"slime"},true);
+ assert.equal(tutorial.state.early.slime,false);
+ tutorial.defeatedEnemy({monsterId:"slime"});
+ g.featureState[TUTORIAL_ID]=restoreOnboarding(JSON.parse(JSON.stringify(tutorial.state)));
+ assert.equal(tutorial.stage,"oreReturn");assert.equal(done,null,"an action must not pop open conversation");
+ talk();assert.match(lines[0][1],/already seen a fight/);assert.equal(tutorial.stage,"slimeIntro");
+ talk();assert.match(lines[0][1],/already took down a slime/);assert.equal(tutorial.stage,"bronzeReward");
+});
+test("early quest actions count at their corresponding stages and stay separate from unrelated items",()=>{
+ const {g,tutorial,counts}=fixture("villageIntro");
+ const freshNpc=id=>({id,type:"npc"});
+ for(const id of ["a","a","b","c","d","e","f"])tutorial.meetEarly(freshNpc(id));
+ assert.deepEqual(tutorial.state.met,["a","b","c","d","e"]);
+ tutorial.setStage("introductions");tutorial.checkEarly();assert.equal(tutorial.stage,"villageDone");
+ tutorial.pickedUp("wood","shop");assert.equal(tutorial.state.early.logs,0);
+ tutorial.pickedUp("wood","tree-drop-first");
+ tutorial.event("firemaking");
+ tutorial.caughtFish("raw_pond_minnow","net");assert.equal(tutorial.state.fish,null);
+ counts.raw_pond_minnow=1;tutorial.caughtFish("raw_pond_minnow","rod");
+ tutorial.cooked("raw_trout");assert.equal(tutorial.state.early.cooked,false);
+ tutorial.cooked("raw_pond_minnow");
+ tutorial.made("arrow_shaft",15);
+ tutorial.made("bronze_arrow",30);
+ tutorial.finishArcade(false);
+ g.fisherQuest={stage:7};
+ const run=(action,expected)=>{tutorial.setStage(action);tutorial.checkEarly();assert.equal(tutorial.stage,expected,action);};
+ for(const pair of [["oldFin","oldFinDone"],["fish","fishDone"],["logs","tinderbox"],["fire","cookIntro"],["cook","cookDone"],["rangeLog","rangeLog"],["shafts","arrowsIntro"],["arrows","arrows"],["arcade","arcadeDone"]])run(...pair);
+ assert.equal(tutorial.freeArcade(),true,"early paid round must not take away free practice");
+ tutorial.setStage("arcadeCheckpoint");tutorial.finishArcade(true);
+ assert.equal(tutorial.freeArcade(),false);assert.equal(tutorial.stage,"arcadeCheckpoint");
+ tutorial.setStage("rangeLog");tutorial.pickedUp("wood","tree-drop-second");assert.equal(tutorial.stage,"shaftsIntro");
+ tutorial.setStage("arrows");tutorial.made("bronze_arrow",70);assert.equal(tutorial.stage,"rangedEquipment");
+});
+test("old saves precheck existing bar or dagger without treating purchased ores as mining",()=>{
+ const {tutorial,counts,g}=fixture("mine");counts.copper_ore=1;counts.tin_ore=1;tutorial.checkEarly();assert.equal(tutorial.stage,"mine");
+ tutorial.setStage("smelt");counts.bronze_bar=1;tutorial.checkEarly();assert.equal(tutorial.stage,"barReturn");
+ tutorial.setStage("smith");g.bank.stacks.bronze_dagger=1;tutorial.checkEarly();assert.equal(tutorial.stage,"daggerReturn");
+ const legacy=restoreOnboarding({version:2,stage:"rangeLog",farmActionCredit:true});
+ assert.equal(legacy.early.logs,1,"old saves already completed the first woodcutting lesson");
+});
