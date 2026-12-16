@@ -17,7 +17,16 @@ export function mountRpgChatDock(doc,win,screen,panel){
  function measure(){
   frame=0;
   if(screen.hidden||panel.hidden||doc.body.classList.contains("touch-rpg")||win.matchMedia("(pointer: coarse)").matches)return;
-  const b=rpgChatDockGeometry({width:doc.documentElement.clientWidth,height:win.innerHeight,bow:bow.getBoundingClientRect(),upper:hud.map(e=>e.getBoundingClientRect())});
+  let bowRect=bow.getBoundingClientRect();
+  if(!bowRect.width||!bowRect.height)return;
+  // Reserve only the extra space required to get the field below the RT label.
+  const current=Number.parseFloat(screen.style.getPropertyValue("--rpg-chat-hotbar-reserve"))||25;
+  const reserve=Math.max(25,current+Math.ceil(bowRect.bottom)+GAP+FIELD_HEIGHT-(Math.floor(win.innerHeight)-4));
+  if(reserve!==current){
+   screen.style.setProperty("--rpg-chat-hotbar-reserve",reserve+"px");
+   bowRect=bow.getBoundingClientRect();
+  }
+  const b=rpgChatDockGeometry({width:doc.documentElement.clientWidth,height:win.innerHeight,bow:bowRect,upper:hud.map(e=>e.getBoundingClientRect())});
   if(b)for(const [k,v] of Object.entries({top:b.top,left:b.left,right:b.right,bottom:b.bottomInset,"feed-gap":b.feedGap}))panel.style.setProperty("--rpg-dock-"+k,v+"px");
  }
  const request=()=>{if(!frame)frame=win.requestAnimationFrame(measure);};

@@ -5,7 +5,7 @@ import {CHAT_TAGS,chatMessageParts,memberCode,chatSeen,chatUnread} from "./chat-
 import {mountChatAppearance} from "./chat-appearance.mjs";
 import {mountBubblePosition} from "./chat-bubble-position.mjs";
 import {chatRequestError,isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
-import {mountRpgChatDock} from "./rpg-chat-dock.mjs";
+import {mountRpgChatDock} from "./rpg-chat-dock.mjs?v=rt-clearance-2";
 import {renderRpgChatAlert,rpgChatArrival,rpgChatCornerState} from "./rpg-chat-alert.mjs?v=chat-corner-2";
 const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
 const useDemoChat=isLocalCommunity&&new URLSearchParams(location.search).get("chatDemo")==="1";
@@ -18,7 +18,7 @@ const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged,watchMembership=null){
  if(document.querySelector(".ptg-global-chat"))return;
- const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-hud-anchors-1":""),import.meta.url);document.head.append(style);
+ const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-hud-anchors-2":""),import.meta.url);document.head.append(style);
  const gameScreen=rpgRoom?document.getElementById("game-screen"):null;
  const mobileChat=()=>document.body.classList.contains("touch-rpg")||matchMedia("(pointer: coarse)").matches;
  let overlayVisible=true,chatInteractive=false,arrivalFeed=null;

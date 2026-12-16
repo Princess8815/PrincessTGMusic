@@ -140,7 +140,7 @@ body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat
 /* Desktop chat follows the actual bow, RT label, and map rail. */
 @media(pointer:fine){
  body:not(.touch-rpg):has(.gc-rpg #ptg-global-chat-panel[data-rpg-mode]:not([hidden])) #game-screen .game-bottom{
-  bottom:calc(max(0px,env(safe-area-inset-bottom)) + 25px);
+  bottom:calc(max(0px,env(safe-area-inset-bottom)) + var(--rpg-chat-hotbar-reserve,25px));
  }
  body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{
   inset:var(--rpg-dock-top,calc(clamp(72px,12vw,144px) + 39px)) var(--rpg-dock-right,8px) var(--rpg-dock-bottom,4px) var(--rpg-dock-left,57vw);
