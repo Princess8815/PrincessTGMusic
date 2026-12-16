@@ -157,7 +157,7 @@ test("the free tutorial round concludes only once and stops at an extensible che
 import {WILLOWFIN_ONBOARDING_DIALOGUE} from "../rpg/script/willowfin-onboarding-dialogue.js";
 test("Coralie tells players to follow the blue map arrow to the blacksmith",()=>{const line=WILLOWFIN_ONBOARDING_DIALOGUE.villageDone.at(-1);assert.equal(line.speaker,"Coralie");assert.match(line.text,/blue quest arrow on your map to the blacksmith/i);});
 
-test("no later tutorial conversation starts automatically, even beside its speaker",()=>{
+test("other tutorial conversations stay manual, even beside their speaker",()=>{
  const {g,tutorial}=fixture("slimeIntro");
  const ember={id:"blacksmith-worker",name:"Ember Flint",x:5,y:5},coralie={id:"tutorial-marina",name:"Coralie",x:5,y:5},puddleton={id:"tutorial-aqualily",name:"Puddleton",x:5,y:5};
  Object.assign(g.world,{tileSize:48});
@@ -165,7 +165,7 @@ test("no later tutorial conversation starts automatically, even beside its speak
  Object.assign(g.player,{character:{name:"Tester"},x:264,y:288});
  let shown=0;
  Object.assign(tutorial,{npcs:[coralie,puddleton],approachPlayer(){},updateHint(){},show(){shown++;return true;}});
- const scenes=[["slimeIntro",ember],["oldFinDone",coralie],["fishIntro",coralie],...["fishDone","logsIntro","cookIntro","cookDone","ranged","arcadeIntro"].map(stage=>[stage,puddleton])];
+ const scenes=[["slimeIntro",ember],["fishIntro",coralie],...["fishDone","logsIntro","cookIntro","cookDone","ranged","arcadeIntro"].map(stage=>[stage,puddleton])];
  for(const [stage,npc] of scenes){
   tutorial.setStage(stage);g.scene=npc===ember?{id:"blacksmith",tileSize:48}:g.world;
   const before=shown;tutorial.tick(1);assert.equal(shown,before,stage);
@@ -242,4 +242,24 @@ test("Ember explains how to open Inventory using the active input and custom key
  }
  done();assert.equal(tutorial.stage,"equip");
  assert(tutorial.talk(npc));assert.equal(lines[0][1],daggerEquipHint);
+});
+
+test("after Old Fin, Coralie walks up and starts the fishing lesson once",()=>{
+ const {g,tutorial}=fixture("oldFin");
+ const npc={id:"tutorial-marina",name:"Coralie",type:"npc",x:5,y:5,facing:"down"};
+ Object.assign(g.world,{id:"outside",tileSize:48,width:30,height:30,visualTile:()=>"G",objects:[npc],portals:[],tiles:Array(30).fill("G".repeat(30))});
+ let paused=true,hostile=false,shown=[],finish;
+ Object.assign(g,{scene:g.world,loading:{hidden:true},paused:()=>paused,mobile:{menuOpen:false},combat:{hostile:()=>hostile},fisherQuest:{stage:7}});
+ Object.assign(g.player,{character:{name:"Tester"},x:8.5*48,y:5.5*48,radius:10});
+ Object.assign(tutorial,{npcs:[npc],hint:{},updateHint(){},show(lines,done){shown.push(lines);finish=done;return true;}});
+ tutorial.tick(.2);assert.equal(shown.length,0);
+ paused=false;g.scene={id:"house"};tutorial.tick(.2);assert.equal(tutorial.stage,"oldFinDone");assert.equal(shown.length,0);assert.equal(npc.x,5);
+ g.scene=g.world;hostile=true;tutorial.tick(.2);assert.equal(npc.x,5);
+ hostile=false;tutorial.tick(.2);assert(npc.x>5,"Coralie should walk toward the player");assert.equal(shown.length,0);
+ for(let i=0;i<40&&!shown.length;i++)tutorial.tick(.1);
+ assert.equal(shown.length,1);assert.match(shown[0][0].text,/How did things go with Old Fin/);
+ assert.match(shown[0].at(-1).text,/Find a fishing spot/);
+ assert.deepEqual(shown[0],[...WILLOWFIN_ONBOARDING_DIALOGUE.oldFinDone,...WILLOWFIN_ONBOARDING_DIALOGUE.fish]);
+ finish();assert.equal(tutorial.stage,"fish");
+ tutorial.tick(.2);assert.equal(shown.length,1);
 });

@@ -44,6 +44,7 @@ test("the exchange server rejects both offer types for every quest item before t
   "./character-names.cjs":characterNames,
   "./bowling-score.cjs":{},
   "./bowling-career.cjs":()=>{},
+  "./easy-death.cjs":()=>({}),
   "./bowling-room.cjs":()=>{}
  };
  const exports={};

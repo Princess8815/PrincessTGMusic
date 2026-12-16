@@ -14,7 +14,7 @@ const OBJECTIVES={intro:"Settle into your farmhouse in Willowfin.",marina:"Step 
 const TALK={
  villageIntro:["Coralie","village","introductions"],villageDone:["Coralie","villageDone","smithIntro"],smithIntro:["Blacksmith","smithIntro","mine"],
  oreReturn:["Blacksmith","smelt","smelt"],barReturn:["Blacksmith","smith","smith"],daggerReturn:["Blacksmith","equip","equip"],slimeIntro:["Blacksmith","slime","slime"],
- bronzeReward:["Blacksmith","bronzeReward","oldFin","bronze"],oldFinDone:["Coralie","oldFinDone","fishIntro"],fishIntro:["Coralie","fish","fish"],
+ bronzeReward:["Blacksmith","bronzeReward","oldFin","bronze"],oldFinDone:["Coralie","oldFinDone","fish"],fishIntro:["Coralie","fish","fish"],
  fishDone:["Puddleton","fishDone","logsIntro"],logsIntro:["Puddleton","logs","logs"],tinderbox:["Puddleton","tinderbox","fire","tinder"],
  cookIntro:["Puddleton","cook","cook"],cookDone:["Puddleton","cookDone","ranged"],ranged:["Puddleton","ranged","rangeLog"],shaftsIntro:["Puddleton","shafts","shafts","knife"],
  arrowsIntro:["Puddleton","arrows","arrows","arrows"],rangedEquipment:["Puddleton","rangedEquipment","rangedEquip","ranged"],
@@ -239,7 +239,7 @@ export class WillowfinTutorial{
   }
  }
  dirty(){this.needsSave=true;this.game.renderQuest();}
- setStage(stage){const s=this.state;if(!s||s.stage===stage)return;s.stage=stage;s.felled=false;this.syncPeople();if(stage==="oldFinDone")this.approachPlayer("Coralie");if(stage==="fishDone")this.approachPlayer("Puddleton");this.dirty();}
+ setStage(stage){const s=this.state;if(!s||s.stage===stage)return;s.stage=stage;s.felled=false;this.syncPeople();if(stage==="oldFinDone")this.nextOldFinApproachAt=0;if(stage==="fishDone")this.approachPlayer("Puddleton");this.dirty();}
  event(id){
   const s=this.state;if(!s||this.replaying)return;
   if(["till","plant","water"].includes(s.stage)&&["till","plant","water"].includes(id))this.checkFarm();
@@ -517,7 +517,7 @@ export class WillowfinTutorial{
   if(plan[1]==="smith"&&!this.owns("bronze_bar"))return this.show([[name,"Bring the bronze bar from your bank, or smelt another if it's gone."]]);
   if(plan[1]==="equip"&&!this.owns("bronze_dagger")&&!this.daggerSelected()&&!s.early.slime)return this.show([[name,"Bring your bronze dagger. Check your bank or smith another if you've lost it."]]);
   if(stage==="shaftsIntro"&&!s.early.shafts&&!g.inventory.count("wood"))return this.show([[name,"Bring a standard log with you. If you used the last one, chop another or check your bank."]]);
-  const lines=[...DIALOGUE[plan[1]]];
+  const lines=stage==="oldFinDone"?[...DIALOGUE.oldFinDone,...DIALOGUE.fish]:[...DIALOGUE[plan[1]]];
   const completeCopy={
    introductions:"You've already met five villagers! Nice work.",
    mine:"You've already mined the copper and tin I needed. Come show me what you brought back.",
@@ -590,13 +590,28 @@ export class WillowfinTutorial{
   this.setStage("till");this.checkFarm();this.updateHint(this.stage);return true;
  }
  firstGreeting(dt){
+  return this.walkCoralieToPlayer(dt,()=>this.greet());
+ }
+ oldFinGreeting(dt){
+  return this.walkCoralieToPlayer(dt,()=>this.talkScene("Coralie"),true);
+ }
+ walkCoralieToPlayer(dt,arrive,reunion=false){
   const g=this.game,p=g.player,w=g.world,n=this.npcs.find(o=>o.id==="tutorial-marina"&&!o.collected);
-  if(!n||g.scene!==w||this.state.coralieGreeted||g.doorTravel||p.jumpActive||p.mount||g.combat.hostile())return false;
+  if(!n||g.scene!==w||!w.tileSize||(!reunion&&this.state.coralieGreeted)||g.doorTravel||p.jumpActive||p.climb||p.swimY!=null||p.mount||p.railSeated||g.combat.hostile())return false;
+  if(reunion){
+   const t=w.tileSize,d=Math.hypot(p.x/t-.5-n.x,p.y/t-.5-n.y),now=performance.now();
+   if(d>9&&now>=(this.nextOldFinApproachAt??0)){
+    this.nextOldFinApproachAt=now+750;
+    // Place her at a nearby approach point only when she is outside the encounter.
+    this.approachPlayer("Coralie");
+   }
+   n.walkingIn=false; // The reunion follows the player, not an old anchor.
+  }
   const t=w.tileSize,px=p.x/t-.5,py=p.y/t-.5,dx=px-n.x,dy=py-n.y,d=Math.hypot(dx,dy);
   if(d>9){n.npcMoving=false;return false;}
   if(d<=1.15){
    n.npcMoving=false;
-   return Boolean(this.greet());
+   return Boolean(arrive());
   }
   // Try a straight approach first, then skirt obstructions to either side.
   const step=Math.min(d-1.08,Math.max(0,dt)*2.05);if(step<=0)return false;
@@ -616,6 +631,7 @@ export class WillowfinTutorial{
   if(this.replaying||s==="intro"||!g.player.character.name){this.hint.hidden=true;this.openStartup();return;}
   if(g.paused()||g.mobile.menuOpen){this.hint.hidden=true;return;}
   if(s==="marina"&&this.firstGreeting(dt))return;
+  if(s==="oldFinDone"&&this.oldFinGreeting(dt))return;
   const npc=this.npcs.find(n=>n.walkingIn&&!n.collected);
   if(npc&&g.scene===g.world){
    const t=g.world.tileSize,remaining=walkScriptedNpc(npc,npc.home.x,npc.home.y,dt,1.4,"down");
@@ -628,7 +644,7 @@ export class WillowfinTutorial{
    const now=performance.now();
    if(now>=(this.nextFarmCheck??0)){this.nextFarmCheck=now+750;this.checkFarm();}
   }
-  // Only the very first greeting opens on its own. Follow-ups wait for talk(npc).
+  // Only the welcome and Coralie’s reunion after Old Fin open on their own.
   this.updateHint(this.stage);
  }
  lessonAnchor(stage){
