@@ -463,6 +463,27 @@ export class WillowfinTutorial{
   }
   this.updateHint(this.stage);
  }
+ lessonAnchor(stage){
+  const g=this.game,p=g.player,scene=g.scene,view=g.renderer?.view;
+  if(!p||!scene?.tileSize)return null;
+  const r=g.renderer,t=scene.tileSize,project=(x,y,height)=>{
+   if(view?.shown)return view.lessonHintPosition?.(scene,x,y,height);
+   // Classic renderer looks straight down with the player at the canvas center.
+   if(!r?.width||!r.height||r.firstPersonActive)return null;
+   const sx=50+(x-p.x)*100/r.width,sy=50+(y-p.y-12)*100/r.height;
+   return sx>3&&sx<97&&sy>5&&sy<95?{x:sx,y:sy}:null;
+  };
+  const teacherId=["marina","till","plant","water","fish"].includes(stage)?"tutorial-marina":
+    ["mine","smelt","smith","equip","slime"].includes(stage)?"blacksmith-worker":"tutorial-aqualily";
+  const near=(o)=>Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t);
+  let actor;
+  if(stage==="introductions"){
+   let best=6*t;for(const o of scene.objects??[]){if(o.collected||o.type!=="npc"||o.id?.startsWith("tutorial-")||this.state.met.includes(o.id))continue;const d=near(o);if(d<best){best=d;actor=o;}}
+  }else actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
+  const teacher=actor&&near(actor)<7*t?project((actor.x+.5)*t,(actor.y+.5)*t,1.32):null;
+  // First person has no visible local character; never substitute the crosshair.
+  return teacher??(!g.renderer.firstPersonActive?project(p.x,p.y,1.32+(p.jumpHeight??0)):null);
+ }
  updateHint(stage){
   const g=this.game,p=g.player;
   const kind=g.mobile?.inputKind??"keyboard",k=g.controls?.keys??DEFAULT_KEYS;
@@ -473,9 +494,9 @@ export class WillowfinTutorial{
   const craft=xbox?"X":ps?"Square":touch?"Menu → Crafting":keyLabel(k.craft);
   const hint={
    marina:g.scene===g.world?"Walk up to Marina  |  "+interact+" · Talk":null,
-   till:tool+" · Select hoe  |  "+interact+" · Till",
+   till:(g.tools?.currentType==="hoe"?"":tool+" · Select hoe  |  ")+interact+" · Till soil",
    plant:interact+" · Plant seeds ("+this.state?.planted.length+"/4)",
-   water:tool+" · Select watering can  |  "+interact+" · Water ("+this.state?.watered.length+"/4)",
+   water:(g.tools?.currentType==="watering_can"?"":tool+" · Select watering can  |  ")+interact+" · Water seedlings ("+this.state?.watered.length+"/4)",
    introductions:interact+" · Talk ("+this.state?.met.length+"/5)",
    mine:tool+" · Select pickaxe  |  "+interact+" · Mine",
    smelt:interact+" · Use smeltery",smith:interact+" · Use anvil",
@@ -486,12 +507,15 @@ export class WillowfinTutorial{
    rangedEquip:inventory+" · Equip bow, ammo, and leather",
    arcade:interact+" · Range Master / hold and release to shoot"
   }[stage];
-  this.hint.hidden=Boolean(!hint||!p||g.developer?.active||g.paused()||g.mobile.menuOpen);
-  if(this.hint.hidden)return;
+  const anchor=hint&&p&&!g.developer?.active&&!g.paused()&&!g.mobile.menuOpen?this.lessonAnchor(stage):null;
+  this.hint.hidden=!anchor;
+  if(!anchor)return;
   if(this.hint.textContent!==hint)this.hint.textContent=hint;
-  const anchor=g.renderer.view?.shown&&!g.renderer.firstPersonActive?g.renderer.view.playerHintPosition?.(g.scene,p):null;
-  this.hint.style.setProperty("--willow-x",anchor?Math.round(anchor.x)+"%":"50%");
-  this.hint.style.setProperty("--willow-y",anchor?Math.round(anchor.y)+"%":"56%");
+  this.hint.dataset.side=anchor.x>=72?"left":anchor.x<=28?"right":anchor.x>=50?"right":"left";
+  this.hint.style.setProperty("--willow-x",Math.round(anchor.x)+"%");
+  const y=g.renderer.firstPersonActive&&anchor.y>=43&&anchor.y<=57?Math.min(anchor.y,44):anchor.y;
+  this.hint.style.setProperty("--willow-y",Math.round(y)+"%");
+
  }
  earned(id){if(id==="firemaking")this.event(id);}
 

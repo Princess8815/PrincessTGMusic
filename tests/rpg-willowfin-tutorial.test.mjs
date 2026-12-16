@@ -136,7 +136,7 @@ test("Marina teaches the watering can and talking using real device bindings",()
 
 test("Marina reveals the tool hint only after her dialogue successfully hands over seeds",()=>{
  const g={inventory:{capacityFor:()=>4,add:()=>true},player:{equipment:{get:()=>null}},renderer:{},paused:()=>false,mobile:{inputKind:"xbox"}};
- let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),hint:{style:{setProperty(){}},hidden:true,textContent:""},
+ let complete,lines;const view={game:g,stage:"marina",state:restoreTutorial({stage:"marina"}),hint:{style:{setProperty(){}},dataset:{},hidden:true,textContent:""},lessonAnchor:()=>({x:65,y:40}),
   show(rows,finish){lines=rows;complete=finish;},setStage(stage){this.stage=stage;},updateHint:WillowfinTutorial.prototype.updateHint};
  WillowfinTutorial.prototype.greet.call(view);assert.equal(view.hint.hidden,true);
  assert.match(lines.at(-2)[1](g),/Press Y.*hoe.*press RT/);
@@ -171,4 +171,14 @@ test("admin restart saves only the tutorial reset, preserves other progress and 
  g.saves.auth.currentUser.uid="other";
  assert.equal(await WillowfinTutorial.prototype.restartOpening.call(t),false);
  assert.equal(saves,1);
+});
+
+test("first-person watering points at Marina or shows no hint, never the reticle",()=>{
+ const marina={id:"tutorial-marina",x:3,y:4},scene={tileSize:48,objects:[marina]};
+ const coords=[];const view={shown:true,lessonHintPosition:(_s,x,y)=>{coords.push([x,y]);return {x:64,y:38};}};
+ const game={scene,player:{x:120,y:220},renderer:{view,firstPersonActive:true}};
+ const t={game};const anchor=()=>WillowfinTutorial.prototype.lessonAnchor.call(t,"water");
+ assert.deepEqual(anchor(),{x:64,y:38});assert.deepEqual(coords,[[168,216]]);
+ marina.collected=true;assert.equal(anchor(),null);assert.equal(coords.length,1);
+ game.renderer.firstPersonActive=false;assert.deepEqual(anchor(),{x:64,y:38});assert.deepEqual(coords.at(-1),[120,220]);
 });
