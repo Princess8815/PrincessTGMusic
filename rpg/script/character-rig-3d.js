@@ -1,3 +1,4 @@
+import {buildSkyVillager} from "./willowfin-sky-models.js";
 import {buildWillowfinSister} from "./willowfin-sister-models.js";
 
 // Visual-only articulated character rig. All pivots use the original model's scale.
@@ -36,7 +37,7 @@ export function buildRig(T,group,piece,appearance,armor){
  const origin={root:[0,0,0],...RIG_PIVOTS};
  for(const name of Object.keys(RIG_PIVOTS)){const p=parent[name]??"root",g=new T.Group();parts[name]=g;const v=origin[name],a=origin[p];g.position.set(v[0]-a[0],v[1]-a[1],v[2]-a[2]);parts[p].add(g);}
  const at=(part,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin")=>{const p=origin[part];return piece(parts[part],type,c,x-p[0],y-p[1],z-p[2],w,h,d,ry,rz,finish);};
- if(!buildWillowfinSister(T,at,appearance)){
+ if(!buildSkyVillager(T,at,appearance)&&!buildWillowfinSister(T,at,appearance)){
  const {skin,belly,gill,eye,accessory}=appearance;
  at("body","ball",skin,0,.42,0,.46,.57,.39);at("body","ball",belly,0,.39,.145,.30,.40,.15);
  at("head","ball",skin,0,.77,.03,.68,.45,.51);

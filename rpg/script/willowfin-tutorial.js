@@ -5,7 +5,8 @@ import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js";
-import {CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js";
+import {introductionLines} from "./willowfin-introductions.js";
+import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -396,7 +397,7 @@ export class WillowfinTutorial{
   const render=()=>{
    const entry=lines[index],name=entry.speaker??entry[0],expression=entry.expression??"";
    title.textContent=name==="Player"?(g.player.character.name||"You"):name;updateCopy();next.textContent=index===lines.length-1?"Done":"Continue";
-   const dual=name==="Coralie and Puddleton",style=portraits[name];portrait.hidden=!style&&!dual;portrait.dataset.expression=expression;
+   const dual=name==="Coralie and Puddleton",style=entry.portrait??portraits[name];portrait.hidden=!style&&!dual;portrait.dataset.expression=expression;
    const turn=index,looks=dual?[PEOPLE.Coralie,PEOPLE.Puddleton]:style?[style]:[];
    void paintCharacterHeads(portrait,looks.map(look=>expression==="blush"?{...look,blush:true}:look),()=>d.open&&portrait.isConnected&&index===turn);
   };
@@ -404,7 +405,13 @@ export class WillowfinTutorial{
   next.onclick=()=>this.advance?.();d.replaceChildren(title,portrait,copy,next);render();d.showModal();next.focus();return true;
  }
  introduce(npc){
-  const s=this.state;if(!this.replaying&&s&&registerIntroduction(s,npc)){this.game.notify("Introductions: "+s.met.length+"/5");this.dirty();if(s.met.length===5)this.setStage("villageDone");}
+  const s=this.state;
+  if(this.replaying||s?.stage!=="introductions"||!isIntroduction(npc)||s.met.includes(npc.id))return false;
+  return this.show(introductionLines(npc),()=>{
+   if(this.state!==s||!registerIntroduction(s,npc))return;
+   this.game.notify("Introductions: "+s.met.length+"/5");this.dirty();
+   if(s.met.length===5)this.setStage("villageDone");
+  });
  }
  talkScene(name){
   const stage=this.stage,plan=TALK[stage],g=this.game,s=this.state;

@@ -1,6 +1,6 @@
 // These two NPCs have their own meshes, but share the animated rig and gait.
 export const SISTER_MODELS=Object.freeze({
- coralie:Object.freeze({head:[.69,.46,.51],body:[.39,.56,.37],eye:[.159,.104,.143],belly:[.27,.39],tail:"ribbon"}),
+ coralie:Object.freeze({head:[.643,.491,.520],body:[.39,.56,.37],eye:[.132,.127,.155],belly:[.27,.39],tail:"ribbon"}),
  puddleton:Object.freeze({head:[.61,.51,.54],body:[.54,.49,.42],eye:[.147,.124,.157],belly:[.36,.35],tail:"paddle"})
 });
 
@@ -23,14 +23,14 @@ export function buildWillowfinSister(T,at,a){
  ball("head",skin,0,.774,.036,...form.head);
  for(const s of [-1,1]){
   const side=s<0?"left":"right";
-  ball("head",skin,s*(coral?.153:.132),.711,.174,coral?.301:.283,.237,.254,s*.13);
-  const [ex,ew,eh]=form.eye,z=coral?.248:.263;
+  if(!coral)ball("head",skin,s*.132,.711,.174,.283,.237,.254,s*.13);
+  const [ex,ew,eh]=form.eye,z=coral?.267:.263;
   ball("head",eye,s*ex,.8,z,ew,eh,.072,s*(coral?-.14:.10),s*.13,"gloss");
   detail("head",coral?0xc95774:0x298bca,s*ex,.77,z+.032,ew*.64,eh*.35,.018);
   detail("head",0xfff9f3,s*ex-.015,.829,z+.035,.032,.036,.018);
   detail("head",0xffffff,s*ex+.019,.784,z+.038,.013,.016,.01);
   if(coral)for(let j=0;j<2;j++)detail("head",eye,s*(ex+.044+j*.012),.843+j*.011,z-.002,.038,.009,.015,-s*.7);
-  detail("head",coral?0xfb7182:0xf3a8b6,s*.235,.743,.217,.078,.038,.029,s*.18);
+  detail("head",coral?0xfb7182:0xf3a8b6,s*(coral?.215:.235),.743,coral?.227:.217,coral?.068:.078,.033,coral?.015:.029,s*.18);
   ball(side+"Arm",skin,s*(coral?.247:.29),.493,.028,coral?.12:.179,.206,.158,s*(coral?.41:.19));
   ball(side+"Elbow",skin,s*(coral?.293:.325),.352,.073,coral?.107:.154,.182,.153,s*.13);
   ball(side+"Elbow",skin,s*(coral?.315:.347),.272,.107,coral?.143:.169,.114,.16);
@@ -56,7 +56,7 @@ export function buildWillowfinSister(T,at,a){
    detail(part,tip,s*(x+dx*len*.46),y+dy*len*.46,z+.009,.065,.042,.059,s*(angle+.45));
   }
  }
- const smile=detail("head",coral?0x852c43:0x143e60,0,.702,coral?.313:.333,coral?.141:.155,coral?.120:.111,.035,0,0,"gloss");
+ const smile=detail("head",coral?0x852c43:0x143e60,0,.702,coral?.307:.333,coral?.141:.155,coral?.120:.111,.035,0,0,"gloss");
  if(smile)smile.geometry=smileFor(T);
  detail("head",coral?0xff8a82:0xf38196,0,.664,coral?.313:.333,.058,.025,.016);
  for(const s of [-1,1]) for(let i=0;i<3;i++){
@@ -117,10 +117,10 @@ export function drawWillowfinSister2D(c,a){
  }
  oval(0,-8,coral?10.6:13,coral?13:11.5,skin,0,edge);
  oval(0,-7,coral?6.3:8,7.4,belly);
- oval(0,8,coral?16.5:15,coral?11.5:13,skin,0,edge);
- oval(0,14,coral?9:10,4.2,belly);
+ oval(0,8,coral?15.5:15,coral?12:13,skin,0,edge);
+ if(!coral)oval(0,14,10,4.2,belly);
  for(const s of [-1,1]){
-  oval(s*(coral?7.3:6.5),8,coral?3.1:3.65,coral?4.2:4.5,eye,s*.15);
+  oval(s*(coral?7.3:6.5),8,coral?3.35:3.65,coral?4.2:4.5,eye,s*.15);
   oval(s*(coral?7.3:6.5)-.8,6.5,1.16,1.3,"#fff");
   oval(s*(coral?7.3:6.5)+.65,9.1,.59,.76,"#fff");
   oval(s*10.6,12,2.5,1.3,coral?"#f26976":"#f7a3bb");

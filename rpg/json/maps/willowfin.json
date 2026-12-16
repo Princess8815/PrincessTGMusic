@@ -34,6 +34,8 @@
     "OOTTTTTTPPOOTTTTTTTOOOTTTTTTTOOOTTTT"
   ],
   "objects": [
+    {"id":"glimmer","type":"npc","name":"Glimmer","role":"Willowfin’s lamplighter","x":11,"y":10,"facing":"down","bodyModel":"glimmer","skin":"#96d9ae","belly":"#ebf6ca","gills":"#66c3a0","eyeColor":"#164f38","accessoryColor":"#edc979","eyes":"Sparkle","pattern":"Freckles","wander":[{"x":10,"y":10},{"x":12,"y":11}]},
+    {"id":"nebble","type":"npc","name":"Nebble","role":"Willowfin’s stargazer","x":16,"y":10,"facing":"down","bodyModel":"nebble","skin":"#c6a4ed","belly":"#f4ddff","gills":"#dba9e8","eyeColor":"#36216a","accessoryColor":"#f0d899","eyes":"Sparkle","pattern":"Spots","wander":[{"x":15,"y":10},{"x":16,"y":11}]},
     {
       "id": "welcome",
       "type": "sign",

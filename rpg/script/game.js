@@ -89,7 +89,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=farm-tool-and-dawn";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-meet-villagers";
 
 export class VillageGame {
   constructor(audio) {
@@ -602,7 +602,7 @@ export class VillageGame {
     if(object.type==="collectible-shop"){this.clearKeys();openGroveShop(this);return;}
     if(object.type==="reward-chest"){this.clearKeys();openRewardChest(this);return;}
     if(object.type==="exchange-counter"){this.clearKeys();openExchange(this);return;}
-    this.tutorial.introduce(object);
+    if(this.tutorial.introduce(object))return;
     if(object.type==="bowling-cashier"||object.id==="bowling-cashier-npc"){bowlingCheckIn(this);return;}
     if(object.type==="bowling-rack"){bowlingRack(this,object);return;}
     if(object.type==="bowling-bar"||object.id==="lounge-bartender"){bowlingBar(this);return;}

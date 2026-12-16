@@ -1,3 +1,4 @@
+import {drawSkyVillager2D} from "./willowfin-sky-models.js";
 import {drawWillowfinSister2D} from "./willowfin-sister-models.js";
 import {CELLAR_COLORS} from "./cellar-maze.js";
 import {isWeaponSheathed,visibleHeldItem} from "./archery.js";
@@ -599,7 +600,7 @@ export class WorldRenderer {
     const oval=(x,y,rx,ry,fill)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();c.strokeStyle=outline;c.lineWidth=1.2;c.stroke();};
     const path=(fill,draw)=>{c.beginPath();draw();c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=outline;c.lineWidth=1.2;c.stroke();};
     ellipse(c,x,y+11,18,6,"#253d4055");c.save();c.translate(x,y+bob);c.rotate(({down:0,left:Math.PI/2,up:Math.PI,right:-Math.PI/2})[facing]||0);c.lineJoin="round";c.lineCap="round";
-    if(npc&&drawWillowfinSister2D(c,a)){c.restore();return;}
+    if(npc&&(drawSkyVillager2D(c,a)||drawWillowfinSister2D(c,a))){c.restore();return;}
     const bend=a.tail==="Straight"?0:a.tail==="Fan"?4:10;
     path(gills,()=>{c.moveTo(-5,-5);c.quadraticCurveTo(-9-bend,-20,bend-3,-32);c.quadraticCurveTo(10+bend,-24,8,-5);});
     path(skin,()=>{c.moveTo(-4,-5);c.quadraticCurveTo(-7-bend*.5,-19,bend-3,-28);c.quadraticCurveTo(5+bend*.4,-19,5,-5);});

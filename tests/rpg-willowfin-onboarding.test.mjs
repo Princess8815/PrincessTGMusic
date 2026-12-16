@@ -26,7 +26,7 @@ test("four distinct planted, watered plots gate the new village dialogue",()=>{
  assert.equal(tutorial.stage,"water");tutorial.wateredPlots(["4,1"]);assert.equal(tutorial.stage,"villageIntro");
 });
 test("five introductions are distinct; skipped or repeated mechanics cannot advance the quest",()=>{
- const {tutorial}=fixture("introductions");
+ const {tutorial}=fixture("introductions");tutorial.show=(_lines,finish)=>{finish();return true;};
  for(const id of ["one","one","two","three","four","tutorial-marina"])tutorial.introduce({id,type:"npc"});
  assert.equal(tutorial.state.met.length,4);tutorial.made("bronze_arrow",100);assert.equal(tutorial.stage,"introductions");
  tutorial.introduce({id:"five",type:"npc"});assert.equal(tutorial.stage,"villageDone");
