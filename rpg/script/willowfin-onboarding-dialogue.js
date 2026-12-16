@@ -38,7 +38,7 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
     },
     {
       "speaker": "Coralie",
-      "text": "Go see him! I'll catch up with you later."
+      "text": "Follow the blue quest arrow on your map to the blacksmith. If you don't see it, track First Roots in Willowfin in your journal."
     }
   ],
   "smithIntro": [

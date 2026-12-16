@@ -64,3 +64,6 @@ test("the free tutorial round concludes only once and stops at an extensible che
  tutorial.setStage("arcadeCheckpoint");assert.equal(tutorialJournal(g).status,"checkpoint");
  const claims=restoreOnboarding(JSON.parse(JSON.stringify(tutorial.state))).claims;assert.deepEqual(claims,["arcade"]);
 });
+
+import {WILLOWFIN_ONBOARDING_DIALOGUE} from "../rpg/script/willowfin-onboarding-dialogue.js";
+test("Coralie tells players to follow the blue map arrow to the blacksmith",()=>{const line=WILLOWFIN_ONBOARDING_DIALOGUE.villageDone.at(-1);assert.equal(line.speaker,"Coralie");assert.match(line.text,/blue quest arrow on your map to the blacksmith/i);});
