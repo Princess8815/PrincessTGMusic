@@ -136,3 +136,31 @@ body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat
   width:min(680px,calc(100vw - 1rem));height:min(74dvh,560px);max-height:calc(100dvh - 1rem);
  }
 }
+
+/* Desktop chat follows the actual bow, RT label, and map rail. */
+@media(pointer:fine){
+ body:not(.touch-rpg):has(.gc-rpg #ptg-global-chat-panel[data-rpg-mode]:not([hidden])) #game-screen .game-bottom{
+  bottom:calc(max(0px,env(safe-area-inset-bottom)) + 25px);
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{
+  inset:var(--rpg-dock-top,calc(clamp(72px,12vw,144px) + 39px)) var(--rpg-dock-right,8px) var(--rpg-dock-bottom,4px) var(--rpg-dock-left,57vw);
+  width:auto;height:auto;max-height:none;border-radius:.55rem;background:transparent;box-shadow:none;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-view{
+  margin-bottom:var(--rpg-dock-feed-gap,92px);
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]{isolation:isolate}
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]::before{
+  content:"";position:absolute;inset:0 0 var(--rpg-dock-feed-gap,92px);background:#111322e8;border-radius:.55rem;z-index:-1;pointer-events:none;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-form{
+  position:absolute;inset:auto 0 0;height:34px;padding:0;gap:.35rem;box-sizing:border-box;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-form :is(input,button){
+  height:34px;min-height:0;box-sizing:border-box;padding:.25rem .55rem;background:#161526f0;border-radius:.38rem;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-chat-view>.gc-policy{display:none}
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .rpg-controller-menu-help{
+  position:absolute;inset:auto 0 calc(var(--rpg-dock-feed-gap,92px) + 2px) auto;max-width:min(100%,340px);padding:.1rem .25rem;text-align:right;
+ }
+}

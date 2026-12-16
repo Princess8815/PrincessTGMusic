@@ -5,6 +5,7 @@ import {CHAT_TAGS,chatMessageParts,memberCode,chatSeen,chatUnread} from "./chat-
 import {mountChatAppearance} from "./chat-appearance.mjs";
 import {mountBubblePosition} from "./chat-bubble-position.mjs";
 import {chatRequestError,isLocalCommunity,localCommunityAPI,localCommunityAuth,onLocalCommunityAuth} from "./community-local-auth.mjs";
+import {mountRpgChatDock} from "./rpg-chat-dock.mjs";
 import {renderRpgChatAlert,rpgChatArrival,rpgChatCornerState} from "./rpg-chat-alert.mjs?v=chat-corner-2";
 const PREVIEW_HOST="feat-axolotl-2-1-2-social-pr.princesstgcreations.pages.dev";
 const useDemoChat=isLocalCommunity&&new URLSearchParams(location.search).get("chatDemo")==="1";
@@ -17,7 +18,7 @@ const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged,watchMembership=null){
  if(document.querySelector(".ptg-global-chat"))return;
- const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-layout-3":""),import.meta.url);document.head.append(style);
+ const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-hud-anchors-1":""),import.meta.url);document.head.append(style);
  const gameScreen=rpgRoom?document.getElementById("game-screen"):null;
  const mobileChat=()=>document.body.classList.contains("touch-rpg")||matchMedia("(pointer: coarse)").matches;
  let overlayVisible=true,chatInteractive=false,arrivalFeed=null;
@@ -122,6 +123,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  toggle.title="Drag to move. Keyboard: Shift + arrow keys.";
  widget.append(panel,toggle,announcement);document.body.append(widget);
  const position=mountBubblePosition(widget,toggle,panel);
+ const refreshDock=gameScreen?mountRpgChatDock(document,window,gameScreen,panel):()=>{};
  const appearance=mountChatAppearance(toolsTop,{onChange:style=>{
   toggle.style.setProperty("--gc-user-background",style.background);
   toggle.style.setProperty("--gc-user-foreground",style.foreground);
@@ -209,6 +211,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   chatInteractive=mode==="chat";
   panel.dataset.rpgMode=mode;
   panel.hidden=mode==="hidden";
+  refreshDock();
   list.inert=!interactive;
   modeButton.textContent=interactive?(mobile?"Close":"Gaming mode"):"Chat mode";
   modeButton.title=mobile?"Back to the game":interactive?"D-pad Right: back to the game":"D-pad Right: type and browse chat";
