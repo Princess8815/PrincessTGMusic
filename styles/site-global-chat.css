@@ -140,7 +140,7 @@ body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat
 /* Desktop chat stays to the right of the bow and runs down to the gameplay edge. */
 @media(pointer:fine){
  body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{
-  inset:var(--rpg-dock-top,calc(clamp(72px,12vw,144px) + 39px)) var(--rpg-dock-right,8px) var(--rpg-dock-bottom,4px) var(--rpg-dock-left,57vw);
+  inset:var(--rpg-dock-top,calc(clamp(80px,min(13vw,29dvh),160px) + 49px)) var(--rpg-dock-right,8px) var(--rpg-dock-bottom,4px) var(--rpg-dock-left,57vw);
   width:auto;height:auto;max-height:none;border-radius:.55rem;background:transparent;box-shadow:none;
  }
  body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-view{
