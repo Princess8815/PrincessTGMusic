@@ -16,9 +16,9 @@ export function starlightOrigin(env,origin){
  const host=env.STARLIGHT_PREVIEW_HOST,suffix="."+host,h=origin.slice(8);
  return !!host&&origin.startsWith("https://")&&h.endsWith(suffix)&&/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(h.slice(0,-suffix.length));
 }
-export async function purchaseWithStorage({read,commit,root,uid,itemId,expectedPrice,expectedRevision,requestId}){
+export async function purchaseWithStorage({read,commit,root,uid,itemId,expectedPrice,expectedRevision,requestId,saveId}){
  const pack=REALM_PACKS.find(p=>p.id===itemId);if(pack)return buyRealmPack({read,commit,root,uid,pack,expectedPrice,requestId});
- if(isGroveCollectible(itemId))return buyGroveWithStorage({read,commit,root,uid,expectedPrice,expectedRevision});
+ if(isGroveCollectible(itemId))return buyGroveWithStorage({read,commit,root,uid,expectedPrice,expectedRevision,saveId});
  const userPath="users/"+uid,itemPath="starlightItems/"+itemId,walletPath=userPath+"/wallets/starCoins",ownedPath=userPath+"/starlightCollectibles/"+itemId;
  const verify=(path,d)=>({verify:root+"/"+path,currentDocument:{updateTime:d.updateTime}});
  for(let n=0;n<5;n++){
@@ -49,12 +49,12 @@ export async function purchaseWithStorage({read,commit,root,uid,itemId,expectedP
 }
 export async function buyStarlight(env,input){
  if(env.STORE_MODE!=="live"||!env.FIREBASE_PROJECT||env.REWARD_FIREBASE_PROJECT!==env.FIREBASE_PROJECT)fail("Starlight Store is not configured.",503);
- if(!input||!validId(input.itemId)||!validPrice(input.expectedPrice)||Object.keys(input).some(k=>!["idToken","itemId","expectedPrice",...(REALM_PACKS.some(p=>p.id===input.itemId)?["requestId"]:[]),...(isGroveCollectible(input.itemId)?["expectedRevision"]:[])].includes(k)))fail("Invalid purchase request.");
+ if(!input||!validId(input.itemId)||!validPrice(input.expectedPrice)||Object.keys(input).some(k=>!["idToken","itemId","expectedPrice",...(REALM_PACKS.some(p=>p.id===input.itemId)?["requestId"]:[]),...(isGroveCollectible(input.itemId)?["expectedRevision","saveId"]:[])].includes(k)))fail("Invalid purchase request.");
  const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,input.idToken,true),token=await accessToken(env,env.FIREBASE_PROJECT);
  const root="projects/"+env.FIREBASE_PROJECT+"/databases/(default)/documents",url="https://firestore.googleapis.com/v1/"+root,headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
  const read=async path=>{const r=await fetch(url+"/"+path.split("/").map(encodeURIComponent).join("/"),{headers});if(r.status===404)return null;if(!r.ok)fail("Store records unavailable.",503);return r.json();};
  const commit=async writes=>{const r=await fetch(url+":commit",{method:"POST",headers,body:JSON.stringify({writes})});if(r.ok)return true;const err=await r.json().catch(()=>({}));if([409,412].includes(r.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(err.error?.status))return false;fail("Purchase not confirmed. Retry to check ownership.",503);};
- return purchaseWithStorage({read,commit,root,uid,itemId:input.itemId,expectedPrice:input.expectedPrice,expectedRevision:input.expectedRevision,requestId:input.requestId});
+ return purchaseWithStorage({read,commit,root,uid,itemId:input.itemId,expectedPrice:input.expectedPrice,expectedRevision:input.expectedRevision,requestId:input.requestId,saveId:input.saveId});
 }
 
 export async function buyRealmPack({read,commit,root,uid,pack,expectedPrice,requestId}){

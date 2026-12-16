@@ -1,3 +1,5 @@
+import characterSlots from "../rpg-exchange-functions/character-slots.cjs";
+import characterNames from "../rpg-exchange-functions/character-names.cjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -38,6 +40,8 @@ test("the exchange server rejects both offer types for every quest item before t
   "firebase-functions/v2/https":{onCall:(_,f)=>f,HttpsError},
   "node:crypto":{},
   "./catalog.json":catalog,
+  "./character-slots.cjs":characterSlots,
+  "./character-names.cjs":characterNames,
   "./bowling-score.cjs":{},
   "./bowling-career.cjs":()=>{},
   "./bowling-room.cjs":()=>{}
@@ -47,5 +51,8 @@ test("the exchange server rejects both offer types for every quest item before t
  for(const id of blocked)for(const side of ["buy","sell"]){
   await assert.rejects(()=>exports.rpgExchange({auth:{uid:"test-user"},data:{action:"post",slot:0,id,side,qty:1,price:1,revision:"test-revision"}}),{code:"invalid-argument",message:"Invalid offer."},id+" "+side);
  }
+ snapshots.set("users/test-user/rpgSaves/character2",{...saved,data:()=>({...saved.data(),state:{...saved.data().state,features:{characterMode:{iron:true}}}})});
+ await assert.rejects(()=>exports.rpgExchange({auth:{uid:"test-user"},data:{action:"list",saveId:"character2"}}),{code:"permission-denied"});
+ await assert.rejects(()=>exports.rpgExchange({auth:{uid:"test-user"},data:{action:"list",saveId:"character4"}}),{code:"invalid-argument"});
  assert.equal(writes,0);
 });

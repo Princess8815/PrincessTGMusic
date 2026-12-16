@@ -10,9 +10,10 @@ export function safeRpgChatName(value){
  return name;
 }
 
-export async function readRpgChatProfile(project,uid,token){
+export async function readRpgChatProfile(project,uid,token,saveId="character"){
+ if(!["character","character2","character3"].includes(saveId))return undefined;
  try{
-  const url=new URL("https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents/users/"+encodeURIComponent(uid)+"/rpgSaves/character");
+  const url=new URL("https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents/users/"+encodeURIComponent(uid)+"/rpgSaves/"+saveId);
   for(const field of ["name",...portraitFields])url.searchParams.append("mask.fieldPaths","state.character."+field);
   const response=await fetch(url.href,{headers:{Authorization:"Bearer "+token},redirect:"manual",signal:AbortSignal.timeout(2200)});
   if(response.status===404)return {name:null,portrait:null};
