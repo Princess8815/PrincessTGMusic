@@ -24,3 +24,19 @@ test("a broadcast snapshot fixes station membership, order, and track lengths",(
  assert.throws(()=>buildFixedRadioStations({version:1,tracks:[tracks[0],tracks[0]]}));
  assert.throws(()=>buildFixedRadioStations({version:1,tracks:[{...tracks[0],durationSeconds:null}]}));
 });
+
+test("PTG Christian Radio does not infer Christianity from a generic religion tag",()=>{
+ const paths=["audio/Christian song.mp3","audio/Faith.mp3","audio/Gospel.mp3"];
+ const entries=["Christian","Faith","Gospel"].map((genre,i)=>({file:paths[i],title:genre,genre}));
+ const faith=buildRadioStations(paths,entries).find(s=>s.id==="faith");
+ assert.equal(faith.label,"PTG Christian Radio");
+ assert.deepEqual(faith.tracks.map(t=>t.title),["Christian"]);
+});
+
+import {radioPublicLinks} from "../rpg/script/radio-catalog.js";
+test("anonymous index only supplies valid public media URLs from the approved storage bucket",()=>{
+ const base="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/";
+ const doc=(path,url)=>({fields:{path:{stringValue:path},url:{stringValue:url}}});
+ const results=radioPublicLinks([doc("audio/good.mp3",base+"good.mp3?alt=media"),doc("audio/no-media.mp3",base+"no-media.mp3"),doc("audio/foreign.mp3","https://example.test/song.mp3?alt=media"),doc("private/hidden.mp3",base+"hidden.mp3?alt=media")]);
+ assert.deepEqual([...results], [["audio/good.mp3",base+"good.mp3?alt=media"]]);
+});

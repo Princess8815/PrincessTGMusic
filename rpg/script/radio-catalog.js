@@ -11,7 +11,7 @@ const GROUPS=[
  ["metal","Metal",/\bmetal(?:core)?\b/i],
  ["rock","Rock & Punk",/\b(?:rock|punk|grunge|emo)\b/i],
  ["pop","Pop & Dance",/\b(?:pop|dance|electropop|synthpop|disco|k-pop|j-pop)\b/i],
- ["faith","Christian & Gospel",/\b(?:christian|gospel|worship|faith)\b/i],
+ ["faith","PTG Christian Radio",/\bchristian\b/i],
  ["folk","Country, Folk & Acoustic",/\b(?:country|folk|acoustic|bluegrass|americana|singer.songwriter)\b/i],
  ["electronic","Electronic & Industrial",/\b(?:electronic|edm|industrial|techno|house|trance|ambient|dubstep|drum and bass)\b/i],
  ["rhythm","Hip Hop, R&B & Soul",/\b(?:hip[ -]?hop|rap|trap|r[& ]?b|soul|funk)\b/i],
@@ -63,18 +63,43 @@ export function buildFixedRadioStations(snapshot){
  // index merely resolves playable URLs and never affects anyone’s schedule.
  return buildRadioStations([...paths],snapshot.tracks.map(t=>({...t,file:t.path})),{today:"9999-12-31"});
 }
-let resolveLink,playablePaths,lineupPending;
+const publicIndex="https://firestore.googleapis.com/v1/projects/music-and-poetry/databases/(default)/documents/audioIndex";
+const bucket="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/";
+const LINKS_TTL=5*60*1000;
+let links=new Map(),linksChecked=0,linksPending,lineupPending;
+export function radioPublicLinks(docs){
+ const out=new Map();
+ for(const d of Array.isArray(docs)?docs:[]){
+  const key=d?.fields?.path?.stringValue,url=d?.fields?.url?.stringValue;
+  if(!validPath(key)||typeof url!=="string"||!url.startsWith(bucket))continue;
+  try{const parsed=new URL(url);if(parsed.searchParams.get("alt")==="media")out.set(key,parsed.href);}catch{}
+ }
+ return out;
+}
+export function refreshRadioLinks({refresh=false,fetcher=fetch}={}){
+ if(linksPending)return linksPending;
+ if(!refresh&&linksChecked&&Date.now()-linksChecked<LINKS_TTL)return Promise.resolve(links);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+ linksPending=(async()=>{
+  let token="",pages=0;const collected=new Map();
+  do{
+   const endpoint=new URL(publicIndex);endpoint.searchParams.set("pageSize","300");
+   if(token)endpoint.searchParams.set("pageToken",token);
+   const result=await fetcher(endpoint,{cache:"no-store",credentials:"omit",signal:controller.signal});
+   if(!result.ok)throw Error("Radio streams unavailable.");
+   const body=await result.json();for(const [path,url] of radioPublicLinks(body.documents))collected.set(path,url);
+   token=body.nextPageToken??"";
+   if(++pages>15&&token)throw Error("Incomplete stream list.");
+  }while(token);
+  links=collected;linksChecked=Date.now();return links;
+ })().catch(()=>links).finally(()=>{clearTimeout(timer);linksPending=null;});
+ return linksPending;
+}
 export async function loadRadioStations({refresh=false}={}){
  if(!lineupPending){
   lineupPending=fetch(lineupUrl).then(r=>{if(!r.ok)throw Error("Radio lineup unavailable.");return r.json()}).then(buildFixedRadioStations);
   lineupPending.catch(()=>{lineupPending=null;});
  }
- const links=import("../../script/audio-catalog.js").then(async ({getAudioIndex,audioLink})=>{
-  const publicPaths=await getAudioIndex({refresh});resolveLink=audioLink;playablePaths=new Set(publicPaths);
- }).catch(()=>{});
- const [stations]=await Promise.all([lineupPending,links]);
- return structuredClone(stations);
+ const [stations]=await Promise.all([lineupPending,refreshRadioLinks({refresh})]);return structuredClone(stations);
 }
-export function radioTrackUrl(track){
- return playablePaths?.has(track?.path)?resolveLink(track.path):null;
-}
+export function radioTrackUrl(track){return links.get(track?.path)??null;}
