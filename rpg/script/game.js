@@ -60,7 +60,7 @@ import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
-import {MapHUD} from "./maps.js?v=map-navigation-1";
+import {MapHUD} from "./maps.js?v=map-perf-1";
 import {syncWeaponZone,weaponZone} from "./weapon-zones.js?v=meadow-auto-draw-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,wakeTime,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
@@ -72,7 +72,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=short-fingers-1";
-import {GamepadControls} from "./gamepad-controls.js?v=map-navigation-1";
+import {GamepadControls} from "./gamepad-controls.js?v=map-perf-1";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -748,7 +748,13 @@ export class VillageGame {
     advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=soilDay(this.clock.minutes);
     this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&!isEdibleFood(this.world.items[selectedSupplyId])&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
     const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.audio.updateSoundscape(scene,this.player,{...weather,minutes:this.clock.minutes},this.combat.hostile()||!!this.player.bossCinematic,true);this.renderBossEncounter(scene,now);
-    if(!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:this.clock.minutes},this.combat.time);this.recorder.frame();this.mapHUD.drawMinimap(now);
+    // Give the full-screen atlas priority over the largely covered 3D canvas.
+    // Simulation and recording keep their regular cadence.
+    const atlasOpen=this.mapHUD.dialog.open&&this.mapHUD.mode==="world"&&!this.recorder.busy;
+    const skipWorldFrame=atlasOpen&&this.lastAtlasScene===scene&&now-(this.lastAtlasFrame??-Infinity)<90;
+    if(skipWorldFrame||!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    if(atlasOpen){this.lastAtlasScene=scene;this.lastAtlasFrame=now;}else this.lastAtlasScene=null;
+    this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:this.clock.minutes},this.combat.time);this.recorder.frame();this.mapHUD.drawMinimap(now);
     // HUD and interaction hints need not run at the GPU frame rate. Simulation stays above this gate.
     if(this.lastHUDScene===scene&&now-(this.lastHUDFrame??-Infinity)<85){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.lastHUDScene=scene;this.lastHUDFrame=now;this.weatherHUD.update(weather,scene.id!=="outside");
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));this.screen.classList.toggle("dungeon-dev-editing",Boolean(this.developer?.active));

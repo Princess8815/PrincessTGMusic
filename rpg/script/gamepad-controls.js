@@ -129,7 +129,7 @@ export class GamepadControls{
   if(d?.dataset.puzzleComplete||g.player?.deepGateSequence){this.clearFocus();this.help.hidden=true;return;}
   if(d||!g.active){
    const root=d??document.querySelector(".home");if(!root)return;
-   if(this.scope!==root){this.mapTools=null;this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){const slot=d.querySelector(d.querySelector(".trade-layout")?"#store-controller-help":"#lodestone-controller-help");(slot??d).append(this.help);d.append(this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
+   if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){const slot=d.querySelector(d.querySelector(".trade-layout")?"#store-controller-help":"#lodestone-controller-help");(slot??d).append(this.help);d.append(this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
    if(d?.id===CHAT_DIALOG&&edge(BUTTON.right)){toggleRpgChatMode();this.chatComposerPanel=null;this.clearFocus();return;}
    if(d?.id===CHAT_DIALOG&&this.chatControllerShortcut(d,edge,cy,dt,l))return;
    if(d&&d===this.chatKeyboard?.dialog){
@@ -187,11 +187,10 @@ export class GamepadControls{
  mapControls(root,l,now,dt,edge,down,x,y,cx,cy,dpadX,dpadY){
   const hud=this.game.mapHUD,c=hud.canvas;
   this.help.hidden=true;hud.hint.hidden=false;
-  const settings=!hud.markerPanel.hidden,tools=this.mapTools===root;
-  const hint=tools?[l.a+" Select",l.b+" Back to map"]:settings?[l.a+" Toggle",l.b+"/"+l.x+" Back to map"]:[l.a+" Details",l.x+" Markers",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in",l.lb+"/"+l.rb+" Map views","Left stick: pan","Right stick / D-pad: cursor",(this.ps?"L3":"LS")+" Map tools",l.b+" Back"];
+  const settings=!hud.markerPanel.hidden;
+  const hint=settings?[l.a+" Select",l.b+"/"+l.x+" Back to map"]:[l.a+" Details",l.x+" Map settings",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in",l.lb+"/"+l.rb+" Map views","Left stick: pan","Right stick / D-pad: cursor",l.b+" Back"];
   const text=hint.join(" · ");if(hud.hint.textContent!==text)hud.hint.textContent=text;
   if(edge(BUTTON.x)||settings&&edge(BUTTON.b)){
-   this.mapTools=null;
    hud.setMarkerSettings(!settings);this.navKey="";
    this.setFocus(settings?c:hud.markerPanel.querySelector("input"),false);return;
   }
@@ -201,25 +200,14 @@ export class GamepadControls{
    const dir=navDirection(x,y),key=dir?.join(",")??"";
    if(key&&(key!==this.navKey||now>=this.nextNav)){
     const i=items.indexOf(this.focus),j=nextSpatial(items.map(center),i,...dir);
-    if(j>=0)this.setFocus(items[j],false);
+    if(j>=0)this.setFocus(items[j]);
     this.nextNav=now+(key!==this.navKey?280:110);
    }
    this.navKey=key;
    if(edge(BUTTON.a))this.focus?.click();
    return;
   }
-  if(edge(BUTTON.ls)||tools&&edge(BUTTON.b)){
-   this.mapTools=tools?null:root;this.setFocus(tools?c:hud.markerToggle,false);this.navKey="";return;
-  }
-  if(tools&&!edge(8)&&!edge(9)){
-   const items=this.candidates(root).filter(e=>e!==c&&!e.closest(".rpg-menu-tabs"));
-   if(!items.includes(this.focus))this.setFocus(hud.markerToggle,false);
-   const dir=navDirection(x,y),key=dir?.join(",")??"";
-   if(key&&(key!==this.navKey||now>=this.nextNav)){const i=nextSpatial(items.map(center),items.indexOf(this.focus),...dir);if(i>=0)this.setFocus(items[i]);this.nextNav=now+140;}
-   this.navKey=key;if(edge(BUTTON.a))this.focus?.click();return;
-  }
   if(edge(BUTTON.b)||edge(8)||edge(9)){
-   this.mapTools=null;
    hud.hint.hidden=true;
    if(closeDialog(root)&&edge(9))this.game.mobile.setMenu(true);
    this.clearFocus();return;

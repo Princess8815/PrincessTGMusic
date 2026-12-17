@@ -1,3 +1,4 @@
+import {WorldMapRaster} from "./world-map-raster.js?v=map-perf-1";
 import {paintSafeZones} from "./weapon-zones.js";
 import {liveTrains} from "./railway-service.js";
 import {stations,railPorts} from "./railway.js";
@@ -37,17 +38,36 @@ export function worldPins(g){
 }
 export class DetailedWorldMap{
  constructor(hud){this.hud=hud;this.canvas=hud.canvas;this.stage=this.canvas.parentElement;this.controls=document.getElementById("world-map-controls");this.filters=document.getElementById("world-map-filters");this.enabled=new Set(categories.map(c=>c[0]));this.zoom=1;this.cx=48;this.cy=48;this.pointers=new Map();this.hits=[];
+ this.terrain=new WorldMapRaster((w,x,y)=>{const tile=w.visualTile?.(x,y)??w.tiles?.[y]?.[x];return w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#3e7351":palette[tile]??"#8bb678");});
+ this.zoomOutput=document.getElementById("world-map-zoom");
  for(const [id,name,symbol,color] of categories){const l=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.checked=true;input.onchange=()=>{if(input.checked)this.enabled.add(id);else this.enabled.delete(id);this.hud.refreshMarkerVisibility();};const s=document.createElement("span");s.textContent=symbol+" "+name;s.style.color=color;l.append(input,s);this.filters.append(l);}
  document.getElementById("world-map-all").onclick=()=>{const on=this.enabled.size!==categories.length;this.enabled=new Set(on?categories.map(c=>c[0]):[]);for(const i of this.filters.querySelectorAll("input"))i.checked=on;this.hud.refreshMarkerVisibility();};
- this.canvas.addEventListener("wheel",e=>{if(hud.mode!=="world")return;e.preventDefault();const p=this.point(e),unit=e.deltaMode===1?16:e.deltaMode===2?this.canvas.height:1;if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){this.pan(-(e.deltaX||e.deltaY)*unit,e.shiftKey?0:-e.deltaY*unit);return;}this.scale(Math.exp(-clamp(e.deltaY*unit,-350,350)*.0024),p);},{passive:false});
+ this.canvas.addEventListener("wheel",e=>{if(hud.mode!=="world")return;e.preventDefault();const p=this.point(e),unit=e.deltaMode===1?16:e.deltaMode===2?this.canvas.height:1;if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){this.pan(-(e.deltaX||e.deltaY)*unit,e.shiftKey?0:-e.deltaY*unit);return;}this.scale(Math.exp(-clamp(e.deltaY*unit,-350,350)*.0024),p,true);},{passive:false});
  this.canvas.addEventListener("pointerdown",e=>{if(hud.mode!=="world"||e.button!==0)return;this.canvas.setPointerCapture(e.pointerId);this.canvas.focus({preventScroll:true});this.pointers.set(e.pointerId,this.point(e));if(this.pointers.size===1){this.moved=false;this.dragOrigin=this.point(e);}});
- this.canvas.addEventListener("pointermove",e=>{if(hud.mode!=="world"||!this.pointers.has(e.pointerId))return;const old=this.pointers.get(e.pointerId),p=this.point(e);this.pointers.set(e.pointerId,p);if(this.pointers.size===2){const other=[...this.pointers.entries()].find(([id])=>id!==e.pointerId)[1],before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(p.x-other.x,p.y-other.y);if(before>2)this.scale(after/before,{x:(p.x+other.x)/2,y:(p.y+other.y)/2});this.moved=true;return;}if(this.dragOrigin&&Math.hypot(p.x-this.dragOrigin.x,p.y-this.dragOrigin.y)>3)this.moved=true;if(this.moved)this.pan(p.x-old.x,p.y-old.y);});
+ this.canvas.addEventListener("pointermove",e=>{if(hud.mode!=="world"||!this.pointers.has(e.pointerId))return;const old=this.pointers.get(e.pointerId),p=this.point(e);this.pointers.set(e.pointerId,p);if(this.pointers.size===2){const other=[...this.pointers.entries()].find(([id])=>id!==e.pointerId)[1],before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(p.x-other.x,p.y-other.y);if(before>2)this.scale(after/before,{x:(p.x+other.x)/2,y:(p.y+other.y)/2},true);this.moved=true;return;}if(this.dragOrigin&&Math.hypot(p.x-this.dragOrigin.x,p.y-this.dragOrigin.y)>3)this.moved=true;if(this.moved)this.pan(p.x-old.x,p.y-old.y);});
  this.canvas.addEventListener("pointerup",e=>{if(hud.mode!=="world")return;this.pointers.delete(e.pointerId);if(!this.moved&&!this.pointers.size)this.select(this.point(e));});this.canvas.addEventListener("pointercancel",e=>this.pointers.delete(e.pointerId));
  this.canvas.addEventListener("keydown",e=>{if(hud.mode!=="world")return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();this.cx+=d[0]*4/this.zoom;this.cy+=d[1]*4/this.zoom;this.draw();}else if(e.key==="+"||e.key==="="||e.key==="-"){e.preventDefault();this.scale(e.key==="-"?1/1.5:1.5);}});
  }
  point(e){const r=this.canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*this.canvas.width/r.width,y:(e.clientY-r.top)*this.canvas.height/r.height};}
- pan(dx,dy){if(!this.s||(!dx&&!dy))return;this.cx-=dx/this.s;this.cy-=dy/this.s;if(this.frame==null)this.frame=requestAnimationFrame(()=>{this.frame=null;if(this.hud.mode==="world"&&this.hud.dialog.open)this.draw();});}
- scale(f,p={x:this.canvas.width/2,y:this.canvas.height/2}){const old=this.s||1,zoom=clamp(this.zoom*f,1,WORLD_MAP_MAX_ZOOM),ratio=zoom/this.zoom;this.cx+=(p.x-this.canvas.width/2)/old*(1-1/ratio);this.cy+=(p.y-this.canvas.height/2)/old*(1-1/ratio);if(zoom===this.zoom)return;this.zoom=zoom;this.draw();}
+ requestDraw(){if(this.frame==null)this.frame=requestAnimationFrame(()=>{
+  this.frame=null;if(!this.hud.dialog.open||this.hud.mode!=="world")return;
+  this.draw();
+ });}
+ refineTerrain(){
+  if(this.refineFrame!=null||!this.terrain.jobs.length)return;
+  this.refineFrame=requestAnimationFrame(()=>{
+   this.refineFrame=null;
+   if(!this.hud.dialog.open||this.hud.mode!=="world")return;
+   if(this.terrain.work()&&this.frame==null)this.draw();else this.refineTerrain();
+  });
+ }
+ pan(dx,dy){if(!this.s||(!dx&&!dy))return;this.cx-=dx/this.s;this.cy-=dy/this.s;this.requestDraw();}
+ scale(f,p={x:this.canvas.width/2,y:this.canvas.height/2},defer=false){
+  const old=this.s||1,zoom=clamp(this.zoom*f,1,WORLD_MAP_MAX_ZOOM),ratio=zoom/this.zoom;
+  if(ratio===1)return;
+  this.cx+=(p.x-this.canvas.width/2)/old*(1-1/ratio);this.cy+=(p.y-this.canvas.height/2)/old*(1-1/ratio);this.zoom=zoom;
+  if(defer){this.s=old*ratio;this.requestDraw();}else this.draw();
+ }
  atlasPoint(p){return this.s>0?{x:this.cx+(p.x-this.canvas.width/2)/this.s,y:this.cy+(p.y-this.canvas.height/2)/this.s}:null;}
  select(p){
   if(this.hud.placingWaypoint){this.hud.placeOnMap(p);return;}
@@ -65,8 +85,7 @@ export class DetailedWorldMap{
  this.cx=clamp(this.cx,Math.min(48,W/2/s),Math.max(48,96-W/2/s));this.cy=clamp(this.cy,Math.min(48,H/2/s),Math.max(48,96-H/2/s));const left=this.cx-W/2/s,top=this.cy-H/2/s,X=x=>(x-left)*s,Y=y=>(y-top)*s;
  ctx.fillStyle="#18333d";ctx.fillRect(0,0,W,H);
  for(let y=Math.max(0,Math.floor(top));y<Math.min(96,Math.ceil(top+H/s));y++)for(let x=Math.max(0,Math.floor(left));x<Math.min(96,Math.ceil(left+W/s));x++){const a=areaInfo(x,y);ctx.fillStyle=areaColors(a);ctx.fillRect(X(x),Y(y),s+.5,s+.5);if(a.reserved){ctx.fillStyle="#13252e40";ctx.fillRect(X(x),Y(y),s,s);}if(a.memberOnly){ctx.strokeStyle="#e7ba6080";ctx.lineWidth=1;ctx.strokeRect(X(x),Y(y),s,s);}if(s>20){ctx.strokeStyle="#263e3844";ctx.strokeRect(X(x),Y(y),s,s);}}
- // Use actual world tiles at close zoom, including procedural terrain and harvested resources.
- if(s>=60){const step=Math.max(1,Math.ceil(90/s)),x0=Math.floor(fromAtlasAxis(Math.max(0,left)*CHUNK,HOME_X)),x1=Math.ceil(fromAtlasAxis(Math.min(96,left+W/s)*CHUNK,HOME_X));const y0=Math.floor(fromAtlasAxis(Math.max(0,top)*CHUNK,HOME_Y)),y1=Math.ceil(fromAtlasAxis(Math.min(96,top+H/s)*CHUNK,HOME_Y));for(let y=y0;y<y1;y+=step)for(let x=x0;x<x1;x+=step){const tile=w.visualTile?.(x,y)??w.tiles?.[y]?.[x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#3e7351":palette[tile]??"#8bb678");const sx=X(ax(x)),sy=Y(ay(y)),tw=(ax(Math.min(x1,x+step))-ax(x))*s,th=(ay(Math.min(y1,y+step))-ay(y))*s;ctx.fillRect(sx,sy,tw+.5,th+.5);if(tw>=16&&th>=16){ctx.strokeStyle="#233b352e";ctx.strokeRect(sx,sy,tw,th);}}}
+ this.terrain.sync(w,g.player);this.terrain.paint(ctx,{left,top,right:left+W/s,bottom:top+H/s},X,Y,s);this.refineTerrain();
  for(let z=51;z<=58;z++)for(let x=47;x<=51;x++){if(X(x+1)<0||X(x)>W||Y(z+1)<0||Y(z)>H)continue;const state=landState(w,x,z);ctx.fillStyle=landColor(state);ctx.globalAlpha=s>=45?.28:.8;ctx.fillRect(X(x),Y(z),s,s);ctx.globalAlpha=1;ctx.strokeStyle=landColor(state);ctx.lineWidth=2;ctx.strokeRect(X(x)+1,Y(z)+1,s-2,s-2);if(s>=28){ctx.fillStyle="#17332b";ctx.font="bold "+Math.min(13,s*.3)+"px system-ui";ctx.textAlign="center";ctx.fillText(state==="owned"?"Owned":state==="available"?"For sale":"Locked",X(x+.5),Y(z+.5),s-4);}}
  const x0=fromAtlasAxis(left*CHUNK,HOME_X),y0=fromAtlasAxis(top*CHUNK,HOME_Y),x1=fromAtlasAxis((left+W/s)*CHUNK,HOME_X),y1=fromAtlasAxis((top+H/s)*CHUNK,HOME_Y);
  paintSafeZones(ctx,w,{x:x0,y:y0,width:x1-x0,height:y1-y0},(x,y)=>[X(ax(x)),Y(ay(y))]);
@@ -89,6 +108,7 @@ export class DetailedWorldMap{
  this.hud.drawNavigation(ctx,w,q=>({x:X(ax(q.x)),y:Y(ay(q.y))}),W,H,this.hits);
  if(this.enabled.has("player"))drawHomeMapKey(ctx,homeVector(g),W);
  this.hud.refreshMapAim();
- document.getElementById("world-map-zoom").textContent=Number(this.zoom.toFixed(1))+"\u00d7";this.hud.title.textContent="World map";this.canvas.setAttribute("aria-label","World map. Drag or use arrow keys to pan; scroll, pinch, or use plus and minus to zoom.");this.hud.legend.textContent="Drag to pan. Scroll or pinch to zoom. Right-click to set a waypoint. Blue: tracked quest. Red: waypoint.";
+ const label=Number(this.zoom.toFixed(1))+"\u00d7";if(this.zoomOutput.textContent!==label)this.zoomOutput.textContent=label;
+ if(this.hud.title.textContent!=="World map"){this.hud.title.textContent="World map";this.canvas.setAttribute("aria-label","World map. Drag or use arrow keys to pan; scroll, pinch, or use plus and minus to zoom.");this.hud.legend.textContent="Drag to pan. Scroll or pinch to zoom. Right-click to set a waypoint. Blue: tracked quest. Red: waypoint.";}
  }
 }

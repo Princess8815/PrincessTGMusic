@@ -7,7 +7,7 @@ import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-ar
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
-import {DetailedWorldMap,worldPins} from "./detailed-world-map.js?v=map-navigation-1";
+import {DetailedWorldMap,worldPins} from "./detailed-world-map.js?v=map-perf-1";
 import {paintSafeZones} from "./weapon-zones.js";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaAtGlobal,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
@@ -102,10 +102,10 @@ export class MapHUD{
   this.game=game;this.mode="area";this.dialog=document.getElementById("map-dialog");
   this.canvas=document.getElementById("rpg-map-canvas");this.title=document.getElementById("rpg-map-title");this.legend=document.getElementById("rpg-map-caption");
   this.area=document.getElementById("rpg-area-map");this.world=document.getElementById("rpg-world-map");
-  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.inspectPoint(this.detail.point(e));};this.canvas.addEventListener("contextmenu",e=>{e.preventDefault();this.dropWaypoint(this.detail.point(e));});this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.setupMapControls();this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
+  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.inspectPoint(this.detail.point(e));};this.canvas.addEventListener("contextmenu",e=>{e.preventDefault();this.dropWaypoint(this.detail.point(e));});this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;document.getElementById("rpg-map-places").append(this.landButton);this.detail=new DetailedWorldMap(this);this.setupMapControls();this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
   this.placeButton=document.getElementById("rpg-waypoint-place");this.clearWaypointButton=document.getElementById("rpg-waypoint-clear");this.waypointStatus=document.getElementById("rpg-waypoint-status");
-  this.placeButton.onclick=()=>{this.placingWaypoint=!this.placingWaypoint;this.syncWaypointTools();};
-  this.clearWaypointButton.onclick=()=>this.commitWaypoint(null);
+  this.placeButton.onclick=()=>{this.placingWaypoint=!this.placingWaypoint;this.syncWaypointTools();this.setMarkerSettings(false);this.canvas.focus({preventScroll:true});};
+  this.clearWaypointButton.onclick=()=>{this.commitWaypoint(null);this.setMarkerSettings(false);this.canvas.focus({preventScroll:true});};
   this.canvas.addEventListener("keydown",e=>{if(e.key==="Enter"&&this.placingWaypoint){e.preventDefault();this.placeOnMap({x:this.canvas.width/2,y:this.canvas.height/2});}});
   this.area.addEventListener("click",()=>this.setMode("area"));this.world.addEventListener("click",()=>this.setMode("world"));
   document.getElementById("close-map").addEventListener("click",()=>this.dialog.close());
@@ -126,8 +126,8 @@ export class MapHUD{
   this.zoomLabel=get("world-map-zoom");
   const zoom=f=>this.zoomMap(f,{x:this.canvas.width/2,y:this.canvas.height/2});
   get("world-map-plus").onclick=()=>zoom(1.5);get("world-map-minus").onclick=()=>zoom(1/1.5);
-  get("world-map-reset").onclick=()=>{if(this.mode==="world"){this.detail.zoom=1;this.detail.cx=this.detail.cy=48;this.detail.draw();}else{this.localView={zoom:1,x:.5,y:.5};this.paintLocalView();}};
-  get("world-map-center").onclick=()=>{if(this.mode==="world"){const p=worldPins(this.game).find(p=>p.type==="player");if(p){this.detail.cx=p.x;this.detail.cy=p.y;this.detail.zoom=Math.max(this.detail.zoom,55);this.detail.draw();}}else{this.localView={zoom:1,x:.5,y:.5};this.paintLocalView();}};
+  get("world-map-reset").onclick=()=>{if(this.mode==="world"){this.detail.zoom=1;this.detail.cx=this.detail.cy=48;this.detail.draw();}else{this.localView={zoom:1,x:.5,y:.5};this.paintLocalView();}this.setMarkerSettings(false);this.canvas.focus({preventScroll:true});};
+  get("world-map-center").onclick=()=>{if(this.mode==="world"){const p=worldPins(this.game).find(p=>p.type==="player");if(p){this.detail.cx=p.x;this.detail.cy=p.y;this.detail.zoom=Math.max(this.detail.zoom,55);this.setMarkerSettings(false);if(this.controllerAim)this.controllerAim={x:.5,y:.5};this.canvas.focus({preventScroll:true});this.detail.draw();}}else{this.localView={zoom:1,x:.5,y:.5};this.paintLocalView();}};
   this.canvas.addEventListener("wheel",e=>{if(this.mode==="world")return;e.preventDefault();if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){this.panMap(e.deltaX||e.deltaY,e.shiftKey?0:e.deltaY);return;}this.zoomMap(Math.exp(-Math.max(-200,Math.min(200,e.deltaY))*.003),this.detail.point(e));},{passive:false});
   this.markerToggle.onclick=()=>this.setMarkerSettings(this.markerPanel.hidden,true);
   get("rpg-map-markers-done").onclick=()=>this.setMarkerSettings(false,true);
@@ -147,6 +147,7 @@ export class MapHUD{
  setMarkerSettings(open,focus=false){
   this.markerPanel.hidden=!open;this.markerToggle.setAttribute("aria-expanded",String(open));
   if(open)this.mouseAim=null;
+  else this.dialog.scrollTop=0;
   if(focus)(open?this.markerPanel.querySelector("input"):this.markerToggle)?.focus({preventScroll:true});
   this.refreshMapAim();
  }
@@ -232,6 +233,7 @@ export class MapHUD{
   this.placeButton.textContent=this.placingWaypoint?"Cancel placement":this.waypoint?"Move waypoint":"Set waypoint";
   this.clearWaypointButton.hidden=!this.waypoint;
   this.canvas.classList.toggle("placing-waypoint",Boolean(this.placingWaypoint));
+  this.waypointStatus.hidden=!this.placingWaypoint&&!this.waypoint;
   this.waypointStatus.textContent=this.placingWaypoint?"Choose a spot on the map.":this.waypoint?"Red waypoint active.":"";
  }
  commitWaypoint(wp){
@@ -334,7 +336,7 @@ export class MapHUD{
   const questStamp=JSON.stringify([g.questLog?.tracked,g.tutorial?.stage,g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true,this.waypoint]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
   if(this.miniScene===w&&!questChanged&&now-(this.lastMini??-1000)<83)return;
   if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
-  if(this.mode==="world"&&this.canvas.offsetParent&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
+  if(this.mode==="world"&&this.dialog.open&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
   this.lastMini=now;this.miniX=px;this.miniY=py;this.miniYaw=yaw;this.miniScene=w;
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
