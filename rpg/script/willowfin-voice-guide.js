@@ -115,7 +115,11 @@ export function mountWillowfinVoiceGuide(container, game, options = {}) {
     if (!container.isConnected || !container.contains(panel)) destroy();
     else if (!audio.hidden && (container.closest?.("[hidden], [aria-hidden='true']") || options.isOpen?.() === false)) stop();
   }) : null;
-  observer?.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "aria-hidden", "open", "class", "style"] });
+  // Watch only the guide and its ancestors, not game HUD mutations each frame.
+  if (observer) for (let element=container; element; element=element.parentElement) {
+    observer.observe(element, {childList:true,attributes:true,attributeFilter:["hidden","aria-hidden","open","class","style"]});
+    if (element===doc.documentElement) break;
+  }
   function destroy() {
     stop();
     observer?.disconnect();
