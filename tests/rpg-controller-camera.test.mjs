@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as THREE from "../rpg/vendor/three/three.module.min.js";
-import {BUTTON,stickVector,movementDirections,navDirection,nextSpatial,nextMenuTab,MENU_TABS} from "../rpg/script/gamepad-controls.js";
+import {BUTTON,stickVector,movementDirections,navDirection,nextSpatial,pauseGridStep,GamepadControls,nextMenuTab,MENU_TABS} from "../rpg/script/gamepad-controls.js";
 import {cameraPose,CAMERA_MODES,DEFAULT_CAMERA_MODE,normalizeCameraMode,nextPerspective,cameraFacing,ThreeWorld} from "../rpg/script/world-view-3d.js";
 test("standard controller mapping and radial stick dead zone",()=>{
  assert.equal(BUTTON.rt,7);assert.equal(BUTTON.lt,6);assert.equal(BUTTON.a,0);assert.equal(BUTTON.y,3);
@@ -65,3 +65,31 @@ test("viewport sizing never overwrites the terrain elevation method",()=>{
 });
 
 test("removed camera preferences cannot be selected by the runtime",()=>{assert.ok(!CAMERA_MODES.includes("top"));assert.ok(!CAMERA_MODES.includes("classic"));assert.equal(nextPerspective("first"),"third");assert.equal(normalizeCameraMode("top"),"first");});
+
+test("pause navigation stays in the visible row and goes vertically to the nearest row",()=>{
+ const box=(left,top,width)=>({left,top,right:left+width,bottom:top+40});
+ const controls=[box(0,0,100),box(110,0,100),box(220,0,100),box(0,50,155),box(165,50,155)]
+  .map(rect=>({getBoundingClientRect:()=>rect}));
+ const pad={focus:controls[4],candidates:()=>controls,setFocus(control){this.focus=control;}};
+ const step=(dx,dy)=>GamepadControls.prototype.navigate.call(pad,{id:"rpg-game-actions"},dx,dy);
+ step(-1,0);assert.equal(pad.focus,controls[3]); // Resume -> Main Menu
+ step(-1,0);assert.equal(pad.focus,controls[3]); // no diagonal escape
+ step(1,0);assert.equal(pad.focus,controls[4]); // Main Menu -> Resume
+ step(1,0);assert.equal(pad.focus,controls[4]); // no jump to a button above right
+ step(0,-1);assert.equal(pad.focus,controls[2]);
+ step(0,1);assert.equal(pad.focus,controls[4]);
+ assert.equal(pauseGridStep([box(0,0,50),box(80,50,50)],1,-1,0),-1);
+});
+
+test("up from the first portable recipe row focuses Fletching, not search or menu tabs",()=>{
+ const item=(key,x,y)=>({dataset:{controllerKey:key},tagName:"BUTTON",matches:s=>s.includes("production-recipe")&&key.startsWith("production-recipe:"),getBoundingClientRect:()=>({left:x,top:y,right:x+40,bottom:y+20,width:40,height:20})});
+ const tab=item("production-tab:fletching",45,5),search=item("search",5,30);
+ const boots=item("production-recipe:leather_boots",5,55),handle=item("production-recipe:wooden_handle",55,55),bag=item("production-recipe:seed_bag",55,90);
+ const root={id:"service-dialog",dataset:{station:"portable"},matches:()=>false};
+ const pad=Object.assign(Object.create(GamepadControls.prototype),{
+  focus:boots,candidates:()=>[tab,search,boots,handle,bag],setFocus(el){this.focus=el;}
+ });
+ pad.navigate(root,0,-1);assert.equal(pad.focus,tab);
+ pad.focus=bag;pad.navigate(root,0,-1);assert.equal(pad.focus,handle);
+ pad.navigate(root,0,-1);assert.equal(pad.focus,tab);
+});

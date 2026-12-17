@@ -1,6 +1,6 @@
 // Render scheduling only: simulation, collisions, and game time are independent.
 export const CHUNK_SIZE=8,SCENERY_STEP=4;
-export function terrainWindow(x,z,r){const a=Math.floor((x-r)/CHUNK_SIZE),b=Math.floor((z-r)/CHUNK_SIZE),c=Math.floor((x+r)/CHUNK_SIZE),d=Math.floor((z+r)/CHUNK_SIZE);const chunks=[];for(let j=b;j<=d;j++)for(let i=a;i<=c;i++)chunks.push({key:i+","+j,x:i*CHUNK_SIZE,z:j*CHUNK_SIZE});return {key:[a,b,c,d].join(","),chunks,x0:a*CHUNK_SIZE,z0:b*CHUNK_SIZE,x1:(c+1)*CHUNK_SIZE-1,z1:(d+1)*CHUNK_SIZE-1};}
+export function terrainWindow(x,z,r,previous){const a=Math.floor((x-r)/CHUNK_SIZE),b=Math.floor((z-r)/CHUNK_SIZE),c=Math.floor((x+r)/CHUNK_SIZE),d=Math.floor((z+r)/CHUNK_SIZE);const key=[a,b,c,d].join(",");if(previous?.key===key)return previous;const chunks=[];for(let j=b;j<=d;j++)for(let i=a;i<=c;i++)chunks.push({key:i+","+j,x:i*CHUNK_SIZE,z:j*CHUNK_SIZE});return {key,chunks,wanted:new Set(chunks.map(c=>c.key)),x0:a*CHUNK_SIZE,z0:b*CHUNK_SIZE,x1:(c+1)*CHUNK_SIZE-1,z1:(d+1)*CHUNK_SIZE-1};}
 export function nearSceneryAnchor(x,z,step=SCENERY_STEP){return [Math.floor(x/step)*step+step/2,Math.floor(z/step)*step+step/2];}
 export function renderTiles(w){return w.tiles;}
 export function sceneState(w,p,x,z,r){

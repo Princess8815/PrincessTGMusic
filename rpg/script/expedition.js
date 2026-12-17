@@ -1,3 +1,4 @@
+import {canCharacterFastTravel} from "./character-modes.js";
 import {assetGroundTile,assetBuildingAt,assetResourceTile} from "./world-assets.js";
 import {planEscapeLadders} from "./escape-ladders.js";
 import {willowfinHeadwaterWater} from "./willowfin-headwaters.js";
@@ -222,6 +223,7 @@ export class ExpeditionWindow{
  enter(){return false;} // Exploration is by walking, never via the map.
  exit(){return false;}
  teleport(game,l){
+  if(!canCharacterFastTravel(game))return false;
   const p=game.player,s=game.scene,source=s.objects.find(o=>o.type==="lodestone"&&p.lodestones?.includes(o.lodestone)&&Math.hypot(p.x-(o.x+.5)*s.tileSize,p.y-(o.y+.5)*s.tileSize)<s.tileSize*1.4);
   if(!source||!p.lodestones?.includes(l.id)||access(areaInfo(l.x,l.y),p)||game.combat.hostile())return false;
   const pos=globalLodestone(l),t=s.tileSize;if(!this.world.accessTile(pos.x,pos.y+1,p))return false;p.x=(pos.x+.5)*t;p.y=(pos.y+1.5)*t;p.moving=false;

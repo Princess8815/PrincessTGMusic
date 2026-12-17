@@ -4,7 +4,7 @@ import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
 import {createEnemies} from "./combat.js";
 import {slamHits,IMPACT_MS} from "./boss-slam.js";
 import {isQuestItem} from "./item-stacking.js";
-import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js";
+import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js?v=dungeon-checkpoint-1";
 import {moveThroughPortal} from "./house.js";
 import {cancelDungeonRun,finishDungeonRun} from "./dungeon-timing.js";
 import {showQuestCelebration} from "./quest-celebration.js";
@@ -74,6 +74,7 @@ export function collectDungeonLoot(g,id,quantity){
 export function dungeonCapacity(g,id,quantity){return Object.hasOwn(g.world.items,id)&&Number.isSafeInteger(quantity)&&quantity>0?quantity:0;}
 export function clearDungeon(g){
  if(g.dungeonCleared)return;
+ const sceneWasSlime=g.scene.id===DUNGEON_ID;
  g.dungeonCleared=true;dungeonShards(g);if(g.scene.id===DUNGEON_ID){const mode=g.slimeRun?.mode??"easy";g.fisherQuest.highestClear=Math.max(g.fisherQuest.highestClear??0,SLIME_MODES.indexOf(mode)+1);}
  const finalScene=g.scene.devRoom?roomDungeonRoot(g.world,g.scene):g.scene,name=finalScene.name,timing=finishDungeonRun(g,finalScene.id,g.dungeonVictoryAt??performance.now());
  // Record rewards actually delivered, including overflow and quest items, before clearing the run.
@@ -83,7 +84,7 @@ export function clearDungeon(g){
  const destination=moveThroughPortal(g.world,g.player,devRoomExit(g.scene,g.world)??{target:g.scene.id==="rat-cellar"?"townhall":g.scene.id==="mining-dungeon"?"ore-mine-willowfin-mines-1":"outside",...(g.scene.id==="mining-dungeon"?{arrival:{x:11,y:3}}:{})});
  g.player.attackAnim=null;g.location.textContent=destination.name;
  g.notify("LEVEL CLEAR! "+name+" completed.");g.audio.playEffect("play");
- showDungeonResults(g,name,results,timing);
+ showDungeonResults(g,name,results,timing,{checkpoint:sceneWasSlime});
  
 }
 export function exitDungeon(g){
@@ -109,15 +110,19 @@ export function fisherTalk(g){const q=g.fisherQuest,i=g.inventory;let text="",af
 export function completeFisherQuest(g){
  const q=g.fisherQuest,i=g.inventory,p=g.player;
  if(!g.active||g.saves?.blocked||g.saves?.resetting||g.saves?.deathPending||g.saves?.bankPending||q?.stage!==5||(p.completedQuests??[]).includes(QUEST_ID)||!i.count("repaired_fishing_rod"))return false;
+ const replay=g.featureState?.questResetArchive?.[QUEST_ID];
  const alreadyEquipped=Boolean(p.equipment.get("fishing_rod"));
- if(!i.exchange([{id:"repaired_fishing_rod",quantity:1}],alreadyEquipped?[{id:"fishing_rod",quantity:1}]:[])){g.notify("Make room for the fishing rod, then speak to Old Fin again.");return false;}
- if(!alreadyEquipped)p.equipment.slots.fishing_rod={id:"fishing_rod",quantity:1};
- p.completedQuests??=[];p.completedQuests.push(QUEST_ID);q.stage=7;q.highestClear=Math.max(1,q.highestClear??0);
+ if(!i.exchange([{id:"repaired_fishing_rod",quantity:1}],alreadyEquipped&&!replay?[{id:"fishing_rod",quantity:1}]:[])){g.notify("Make room for the fishing rod, then speak to Old Fin again.");return false;}
+ if(!alreadyEquipped&&!replay)p.equipment.slots.fishing_rod={id:"fishing_rod",quantity:1};
+ p.completedQuests??=[];p.completedQuests.push(QUEST_ID);q.stage=7;q.highestClear=Math.max(1,q.highestClear??0,replay?.best??0);
+ const followTutorial=g.tutorial?.stage==="oldFin"&&g.questLog?.tracked===QUEST_ID;
+ if(followTutorial)g.questLog.setTracking(g.tutorial.questId);
+ g.tutorial?.checkEarly();
  g.tools.refresh("fishing_rod");g.equipmentHUD.render();g.renderQuest();
  g.notify("Quest complete: Fishermen's Lost Rod! +1 Quest Point. Fishing unlocked.");
  showQuestCelebration(g,{name:"Fishermen's Lost Rod",description:"You braved the Slime Burrow, recovered Old Fin's lost rod, and repaired it. Willowfin has a new fisher!",rewards:[
  {icon:"✦",label:"+1 Quest Point",detail:"Added to your quest log"},
- {item:"fishing_rod",label:"Fishing Rod ×1",detail:alreadyEquipped?"Added to your inventory":"Equipped in your fishing tool slot"},
+ ...(replay?[]:[{item:"fishing_rod",label:"Fishing Rod ×1",detail:alreadyEquipped?"Added to your inventory":"Equipped in your fishing tool slot"}]),
  {icon:"🎣",label:"Fishing unlocked",detail:"You can now fish in suitable waters."},{icon:"🔓",label:"Medium Slime Burrow unlocked"}
  ]});
  

@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+test("chat tones use only effects, with a louder mention and duplicate cooldown",async()=>{
+ globalThis.window={};globalThis.document={hidden:false};
+ const {RpgAudio}=await import("../rpg/script/audio.js");
+ const audio=new RpgAudio(),notes=[];
+ audio.effectsBus={};audio.context={state:"running",currentTime:1};
+ audio.note=(...args)=>notes.push(args);
+ assert.equal(audio.playChatPing(),false);
+ audio.unlocked=true;
+ assert.equal(audio.playChatPing(),true);
+ assert.equal(audio.playChatPing(),false);
+ audio.context.currentTime+=.5;
+ assert.equal(audio.playChatPing(),false);
+ assert.equal(audio.playChatPing({mentioned:true}),true);
+ assert.equal(notes.length,4);
+ assert.ok(notes.every(n=>n[0]===audio.effectsBus));
+ assert.ok(notes[2][4]>notes[0][4]&&notes[3][4]>notes[1][4]);
+ audio.context.currentTime+=3;
+ document.hidden=true;assert.equal(audio.playChatPing(),false);
+ document.hidden=false;audio.effectsVolume=0;assert.equal(audio.playChatPing(),false);
+ audio.effectsVolume=.7;audio.context.state="suspended";assert.equal(audio.playChatPing(),false);
+});

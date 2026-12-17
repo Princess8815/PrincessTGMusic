@@ -1,3 +1,4 @@
+import {itemArtUrl} from "./item-art.js";
 import {isBow} from "./archery.js";
 import {fishItemIcon} from "./fish-visuals.js";
 // Build guides from the same loaded catalogs used by gameplay, including admin overrides.
@@ -102,7 +103,7 @@ export class SkillGuidePanel{
   if(!pg.rows.length)rows.append(node("p",data.rows.length?"No unlocks match this filter.":"No discrete unlocks. See the level benefits above.","inventory-help"));
   for(const r of pg.rows){
    const li=node("li",undefined,"skill-unlock "+(r.unlocked?"skill-unlocked":"skill-locked"));li.tabIndex=0;
-   const fishArt=r.fishIconId?fishItemIcon(r.fishIconId):null;const img=fishArt??(r.iconAsset?node("img"):node("span",r.icon,"skill-unlock-icon"));if(fishArt)img.classList.add("skill-unlock-icon");if(r.iconAsset&&!fishArt){img.className="skill-unlock-icon";img.src=r.iconAsset;img.alt="";img.loading="lazy";img.onerror=()=>img.replaceWith(node("span",r.icon,"skill-unlock-icon"));}else img.setAttribute("aria-hidden","true");
+   const fishArt=r.fishIconId?fishItemIcon(r.fishIconId):null;const img=fishArt??(r.iconAsset?node("img"):node("span",r.icon,"skill-unlock-icon"));if(fishArt)img.classList.add("skill-unlock-icon");if(r.iconAsset&&!fishArt){img.className="skill-unlock-icon";img.src=itemArtUrl(r,import.meta.url);img.alt="";img.loading="lazy";img.onerror=()=>img.replaceWith(node("span",r.icon,"skill-unlock-icon"));}else img.setAttribute("aria-hidden","true");
    const body=node("div"),head=node("strong","Lv "+r.level+" · "+r.name),status=node("span",r.unlocked?"Unlocked":"Locked","skill-unlock-status");
    body.append(head,node("small",r.group+" · "+r.detail),node("small","Quest required: "+(r.quests.length?r.quests.map(q=>q.name).join(", "):"None")));
    if(r.members)body.append(node("small","Paid membership required"));

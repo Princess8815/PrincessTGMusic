@@ -10,7 +10,7 @@ import {groundHeight,walkHeight} from "./landscape-3d.js";
 import {resetJump} from "./player-motion.js";
 import {canOccupy} from "./world.js";
 import {rotateAsset,quarterTurn} from "./asset-rotation.js";
-import {assetAt,pathAssetAt,pathAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,mountainRecess,publishWorldLayout,readWorldLayout,canReconnectWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js";
+import {assetAt,pathAssetAt,pathAt,assetCatalogue,placementCheck,applyAssetEdit,mineWall,mountainRecess,publishWorldLayout,readWorldLayout,canReconnectWorldLayout,MAX_WORLD_EDITS} from "./world-assets.js?v=map-safe-1";
 const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const MAX_FLIGHT_CLEARANCE=64;

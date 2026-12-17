@@ -1,0 +1,1681 @@
+{
+  "version": 1,
+  "tracks": [
+    {
+      "path": "audio/100 Voices.mp3",
+      "title": "100 Voices",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 281.992
+    },
+    {
+      "path": "audio/377 New Problems.mp3",
+      "title": "377 New Problems",
+      "genres": [
+        "Industrial Metal"
+      ],
+      "durationSeconds": 255.739
+    },
+    {
+      "path": "audio/7 Languages.mp3",
+      "title": "7 Languages",
+      "genres": [
+        "Melodic Death Metal"
+      ],
+      "durationSeconds": 232.568
+    },
+    {
+      "path": "audio/7 songs in 7 days.mp3",
+      "title": "7 songs in 7 days",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 237.531
+    },
+    {
+      "path": "audio/A Girl of Joy.mp3",
+      "title": "A Girl of Joy",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 229.642
+    },
+    {
+      "path": "audio/A Thousand Reasons.mp3",
+      "title": "A Thousand Reasons",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 219.246
+    },
+    {
+      "path": "audio/Above You.mp3",
+      "title": "Above You",
+      "genres": [
+        "Industrial Djent"
+      ],
+      "durationSeconds": 246.047
+    },
+    {
+      "path": "audio/Afterimage.mp3",
+      "title": "Afterimage",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 226.795
+    },
+    {
+      "path": "audio/Afterlife.mp3",
+      "title": "Afterlife",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 240.039
+    },
+    {
+      "path": "audio/Amen.mp3",
+      "title": "Amen",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 228.232
+    },
+    {
+      "path": "audio/Another Season.mp3",
+      "title": "Another Season",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 226.717
+    },
+    {
+      "path": "audio/As It Is.mp3",
+      "title": "As It Is",
+      "genres": [
+        "Extreme Metelcore"
+      ],
+      "durationSeconds": 272.718
+    },
+    {
+      "path": "audio/BFF.mp3",
+      "title": "BFF",
+      "genres": [
+        "Emotional Pop Rock"
+      ],
+      "durationSeconds": 239.856
+    },
+    {
+      "path": "audio/BREAKPOINT.mp3",
+      "title": "BREAKPOINT",
+      "genres": [
+        "Industrial Metal"
+      ],
+      "durationSeconds": 216.033
+    },
+    {
+      "path": "audio/BURN IT DOWN.mp3",
+      "title": "BURN IT DOWN",
+      "genres": [
+        "Extreme Metelcore"
+      ],
+      "durationSeconds": 267.442
+    },
+    {
+      "path": "audio/Back In Time.mp3",
+      "title": "Back In Time",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 282.802
+    },
+    {
+      "path": "audio/Barely Hanging On.mp3",
+      "title": "Barely Hanging On",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 259.109
+    },
+    {
+      "path": "audio/Beautiful.mp3",
+      "title": "Beautiful",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 257.593
+    },
+    {
+      "path": "audio/Becomming Her.mp3",
+      "title": "Becomming Her",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 257.254
+    },
+    {
+      "path": "audio/Before Its Too Late.mp3",
+      "title": "Before Its Too Late",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 255.791
+    },
+    {
+      "path": "audio/Before the Name.mp3",
+      "title": "Before the Name",
+      "genres": [
+        "Industrial Metal"
+      ],
+      "durationSeconds": 274.442
+    },
+    {
+      "path": "audio/Begin Again.mp3",
+      "title": "Begin Again",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 223.869
+    },
+    {
+      "path": "audio/Behind Every Line.mp3",
+      "title": "Behind Every Line",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 215.301
+    },
+    {
+      "path": "audio/Behind the Great Wall.mp3",
+      "title": "Behind the Great Wall",
+      "genres": [
+        "Foreign"
+      ],
+      "durationSeconds": 252.996
+    },
+    {
+      "path": "audio/Believe in You.mp3",
+      "title": "Believe in You",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 218.436
+    },
+    {
+      "path": "audio/Beneath the Frozen Sky.mp3",
+      "title": "Beneath the Frozen Sky",
+      "genres": [
+        "Foreign"
+      ],
+      "durationSeconds": 267.598
+    },
+    {
+      "path": "audio/Better Than You.mp3",
+      "title": "Better Than You",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 239.073
+    },
+    {
+      "path": "audio/Better Without You.mp3",
+      "title": "Better Without You",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 210.834
+    },
+    {
+      "path": "audio/Beyond the Mountains.mp3",
+      "title": "Beyond the Mountains",
+      "genres": [
+        "Foreign"
+      ],
+      "durationSeconds": 258.769
+    },
+    {
+      "path": "audio/Bigotry.mp3",
+      "title": "Bigotry",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 265.091
+    },
+    {
+      "path": "audio/Blue Wave.mp3",
+      "title": "Blue Wave",
+      "genres": [
+        "Melodic Metalcore"
+      ],
+      "durationSeconds": 259.971
+    },
+    {
+      "path": "audio/Break the Loop.mp3",
+      "title": "Break the Loop",
+      "genres": [
+        "Industrial Metal"
+      ],
+      "durationSeconds": 277.812
+    },
+    {
+      "path": "audio/Breaking Limits.mp3",
+      "title": "Breaking Limits",
+      "genres": [
+        "Progressive Metal"
+      ],
+      "durationSeconds": 238.289
+    },
+    {
+      "path": "audio/Breathing.mp3",
+      "title": "Breathing",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 217.652
+    },
+    {
+      "path": "audio/By No Command.mp3",
+      "title": "By No Command",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 283.037
+    },
+    {
+      "path": "audio/Calculated Chaos.mp3",
+      "title": "Calculated Chaos",
+      "genres": [
+        "Melodic Groove Metal"
+      ],
+      "durationSeconds": 207.517
+    },
+    {
+      "path": "audio/Call Out To Heaven.mp3",
+      "title": "Call Out To Heaven",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 223.556
+    },
+    {
+      "path": "audio/Can You Hear Me Calling.mp3",
+      "title": "Can You Hear Me Calling",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 202.24
+    },
+    {
+      "path": "audio/Carry All The Pain.mp3",
+      "title": "Rebirth",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 268.199
+    },
+    {
+      "path": "audio/Carry My Name.mp3",
+      "title": "Carry My Name",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 239.726
+    },
+    {
+      "path": "audio/Close My Eyes.mp3",
+      "title": "Close My Eyes",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 250.044
+    },
+    {
+      "path": "audio/Comfort Zone.mp3",
+      "title": "Comfort Zone",
+      "genres": [
+        "Progressive Power Metal"
+      ],
+      "durationSeconds": 232.594
+    },
+    {
+      "path": "audio/Creative Peace.mp3",
+      "title": "Creative Peace",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 258.038
+    },
+    {
+      "path": "audio/Criminal.mp3",
+      "title": "Criminal",
+      "genres": [
+        "Industrial Metalcore"
+      ],
+      "durationSeconds": 231.027
+    },
+    {
+      "path": "audio/Crying.mp3",
+      "title": "Crying",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 247.51
+    },
+    {
+      "path": "audio/Cultural Love.mp3",
+      "title": "Cultural Love",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 244.428
+    },
+    {
+      "path": "audio/Dangerous Life.mp3",
+      "title": "Dangerous Life",
+      "genres": [
+        "Progressive Metal"
+      ],
+      "durationSeconds": 260.754
+    },
+    {
+      "path": "audio/Dayhollow.mp3",
+      "title": "Dayhollow",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 215.589
+    },
+    {
+      "path": "audio/Dead By Dawn.mp3",
+      "title": "Dead By Dawn",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 261.982
+    },
+    {
+      "path": "audio/Dead Girl Walking.mp3",
+      "title": "Dead Girl Walking",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 233.691
+    },
+    {
+      "path": "audio/Detour Dreamin.mp3",
+      "title": "Detour Dreamin",
+      "genres": [
+        "Power Metal"
+      ],
+      "durationSeconds": 202.371
+    },
+    {
+      "path": "audio/Divide by Zero.mp3",
+      "title": "Divide by Zero",
+      "genres": [
+        "Mathcore"
+      ],
+      "durationSeconds": 211.592
+    },
+    {
+      "path": "audio/Divine Presence.mp3",
+      "title": "Divine Presence",
+      "genres": [
+        "Industrial Metal"
+      ],
+      "durationSeconds": 233.273
+    },
+    {
+      "path": "audio/Dont Forget Me.mp3",
+      "title": "Dont Forget Me",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 237.087
+    },
+    {
+      "path": "audio/Dont Let Me Die.mp3",
+      "title": "Dont Let Me Die",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 273.241
+    },
+    {
+      "path": "audio/Draw The Lines (censored).mp3",
+      "title": "Draw The Lines (censored)",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 274.207
+    },
+    {
+      "path": "audio/Draw The Lines (explicit).mp3",
+      "title": "Draw The Lines (explicit)",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 274.207
+    },
+    {
+      "path": "audio/Dreaming.mp3",
+      "title": "Dreaming",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 247.144
+    },
+    {
+      "path": "audio/Dying Star.mp3",
+      "title": "Dying Star",
+      "genres": [
+        "Speed Metal"
+      ],
+      "durationSeconds": 250.802
+    },
+    {
+      "path": "audio/Dysphoria.mp3",
+      "title": "Dysphoria",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 234.553
+    },
+    {
+      "path": "audio/Endless Scream.mp3",
+      "title": "Endless Scream",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 305.946
+    },
+    {
+      "path": "audio/Eternal Rest.mp3",
+      "title": "Eternal Rest",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 229.042
+    },
+    {
+      "path": "audio/Even Jesus Wept.mp3",
+      "title": "Even Jesus Wept",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 240.039
+    },
+    {
+      "path": "audio/Every Girl, Every Boy.mp3",
+      "title": "Every Girl, Every Boy",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 207.125
+    },
+    {
+      "path": "audio/Every Thing Is Alright.mp3",
+      "title": "Every Thing Is Alright",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 218.932
+    },
+    {
+      "path": "audio/Every Word Is Part of Me.mp3",
+      "title": "Every Word Is Part of Me",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 242.469
+    },
+    {
+      "path": "audio/Faith Is Not A Weapon.mp3",
+      "title": "Faith Is Not A Weapon",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 191.634
+    },
+    {
+      "path": "audio/Falling.mp3",
+      "title": "Falling",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 200.072
+    },
+    {
+      "path": "audio/Faster Then Time.mp3",
+      "title": "Faster Then Time",
+      "genres": [
+        "Speed Metal"
+      ],
+      "durationSeconds": 216.32
+    },
+    {
+      "path": "audio/Fibromyalgia.mp3",
+      "title": "Fibromyalgia",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 222.668
+    },
+    {
+      "path": "audio/Find the Light.mp3",
+      "title": "Find the Light",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 233.613
+    },
+    {
+      "path": "audio/Forever Me.mp3",
+      "title": "Forever Me",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 193.176
+    },
+    {
+      "path": "audio/Freeing Korea.mp3",
+      "title": "Freeing Korea",
+      "genres": [
+        "Foreign"
+      ],
+      "durationSeconds": 249.835
+    },
+    {
+      "path": "audio/GIRLHOOD.mp3",
+      "title": "GIRLHOOD",
+      "genres": [
+        "Extreme Metelcore"
+      ],
+      "durationSeconds": 250.122
+    },
+    {
+      "path": "audio/Ghosts.mp3",
+      "title": "Ghosts",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 208.588
+    },
+    {
+      "path": "audio/God Doesnt Hate.mp3",
+      "title": "God Doesnt Hate",
+      "genres": [
+        "Melodic Metalcore"
+      ],
+      "durationSeconds": 262.766
+    },
+    {
+      "path": "audio/God Made Me.mp3",
+      "title": "God Made Me",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 213.995
+    },
+    {
+      "path": "audio/Growth.mp3",
+      "title": "Growth",
+      "genres": [
+        "Progressive Metal"
+      ],
+      "durationSeconds": 255.112
+    },
+    {
+      "path": "audio/Here We Go Again.mp3",
+      "title": "Here We Go Again",
+      "genres": [
+        "Melodic Metalcore"
+      ],
+      "durationSeconds": 277.577
+    },
+    {
+      "path": "audio/Hey! Break the Silence.mp3",
+      "title": "Hey! Break the Silence",
+      "genres": [
+        "Aggressive Metal"
+      ],
+      "durationSeconds": 232.464
+    },
+    {
+      "path": "audio/Hollow Night.mp3",
+      "title": "Hollow Night",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 290.168
+    },
+    {
+      "path": "audio/Home Before Christmas.mp3",
+      "title": "Home Before Christmas",
+      "genres": [
+        "symphonic rock power ballad"
+      ],
+      "durationSeconds": 266.736
+    },
+    {
+      "path": "audio/Hypocrits.mp3",
+      "title": "Hypocrits",
+      "genres": [
+        "Industrial Groove Metal"
+      ],
+      "durationSeconds": 235.18
+    },
+    {
+      "path": "audio/I Am The Storm.mp3",
+      "title": "I Am The Storm",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 208.718
+    },
+    {
+      "path": "audio/I Choose Tommorrow.mp3",
+      "title": "I Choose Tommorrow",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 219.246
+    },
+    {
+      "path": "audio/I Know You Wont Believe Me Now.mp3",
+      "title": "I Know You Wont Believe Me Now",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 270.028
+    },
+    {
+      "path": "audio/I Wish.mp3",
+      "title": "I Wish",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 196.754
+    },
+    {
+      "path": "audio/I Wont Let You Bring Me Down.mp3",
+      "title": "I Wont Let You Bring Me Down",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 279.484
+    },
+    {
+      "path": "audio/I Wont Mask.mp3",
+      "title": "I Wont Mask",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 218.671
+    },
+    {
+      "path": "audio/I'm Still His Child.mp3",
+      "title": "I'm Still His Child",
+      "genres": [],
+      "durationSeconds": 224.549
+    },
+    {
+      "path": "audio/If I Break.mp3",
+      "title": "If I Break",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 230.165
+    },
+    {
+      "path": "audio/If I Go To Heaven Tonight.mp3",
+      "title": "If I Go To Heaven Tonight",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 214.047
+    },
+    {
+      "path": "audio/If i Dont Come Home.mp3",
+      "title": "If i Dont Come Home",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 193.384
+    },
+    {
+      "path": "audio/Im Not Broken.mp3",
+      "title": "Im Not Broken",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 282.723
+    },
+    {
+      "path": "audio/Im Your Daughter.mp3",
+      "title": "Im Your Daughter",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 230.452
+    },
+    {
+      "path": "audio/Is Anyone There.mp3",
+      "title": "Is Anyone There",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 269.793
+    },
+    {
+      "path": "audio/Is It a Crime to Be Me.mp3",
+      "title": "Is It a Crime to Be Me",
+      "genres": [],
+      "durationSeconds": 225.306
+    },
+    {
+      "path": "audio/Jelouse Of Me.mp3",
+      "title": "Jelouse Of Me",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 205.061
+    },
+    {
+      "path": "audio/Journey To Me.mp3",
+      "title": "Journey To Me",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 231.158
+    },
+    {
+      "path": "audio/Just A Girl.mp3",
+      "title": "Just A Girl",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 232.046
+    },
+    {
+      "path": "audio/Lables.mp3",
+      "title": "Lables",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 256.131
+    },
+    {
+      "path": "audio/Land Beyond.mp3",
+      "title": "Land Beyond",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 337.554
+    },
+    {
+      "path": "audio/Let Me End.mp3",
+      "title": "Let Me End",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 306.233
+    },
+    {
+      "path": "audio/Let Your Light Shine.mp3",
+      "title": "Let Your Light Shine",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 221.91
+    },
+    {
+      "path": "audio/Let me be heard.mp3",
+      "title": "Let me be heard",
+      "genres": [
+        "Emotional Pop Rock"
+      ],
+      "durationSeconds": 284.97
+    },
+    {
+      "path": "audio/Let me be the Girl Inside.mp3",
+      "title": "Let me be the Girl Inside",
+      "genres": [
+        "Emotional Pop Rock"
+      ],
+      "durationSeconds": 279.066
+    },
+    {
+      "path": "audio/Lobster Party.mp3",
+      "title": "Lobster Party",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 247.249
+    },
+    {
+      "path": "audio/Lonely Night.mp3",
+      "title": "Lonely Night",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 228.885
+    },
+    {
+      "path": "audio/Longing.mp3",
+      "title": "Longing",
+      "genres": [
+        "Emotional Pop Rock"
+      ],
+      "durationSeconds": 217.6
+    },
+    {
+      "path": "audio/Love Beats Hate.mp3",
+      "title": "Love Beats Hate",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 282.044
+    },
+    {
+      "path": "audio/Love Life.mp3",
+      "title": "Love Life",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 282.201
+    },
+    {
+      "path": "audio/Love Me Forever.mp3",
+      "title": "Love Me Forever",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 184.764
+    },
+    {
+      "path": "audio/Love the Girl.mp3",
+      "title": "Love the Girl",
+      "genres": [
+        "Melodic Metalcore"
+      ],
+      "durationSeconds": 257.75
+    },
+    {
+      "path": "audio/Love til the end.mp3",
+      "title": "Love til the end",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 222.642
+    },
+    {
+      "path": "audio/Made In Your Image.mp3",
+      "title": "Made In Your Image",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 214.909
+    },
+    {
+      "path": "audio/Mama, Zie Mij.mp3",
+      "title": "Mama, Zie Mij",
+      "genres": [
+        "Foreign"
+      ],
+      "durationSeconds": 272.405
+    },
+    {
+      "path": "audio/Manufactured Fate.mp3",
+      "title": "Manufactured Fate",
+      "genres": [
+        "Industrial Metal"
+      ],
+      "durationSeconds": 289.489
+    },
+    {
+      "path": "audio/Midnight Sun.mp3",
+      "title": "Midnight Sun",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 189.362
+    },
+    {
+      "path": "audio/More Than I Can Bear.mp3",
+      "title": "More Than I Can Bear",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 233.77
+    },
+    {
+      "path": "audio/Moving on.mp3",
+      "title": "Moving on",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 239.83
+    },
+    {
+      "path": "audio/Music is My Creation.mp3",
+      "title": "Music is My Creation",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 230.661
+    },
+    {
+      "path": "audio/My Body Says No.mp3",
+      "title": "My Body Says No",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 266.606
+    },
+    {
+      "path": "audio/Nessuna.mp3",
+      "title": "Nessuna",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 349.989
+    },
+    {
+      "path": "audio/Never Again.mp3",
+      "title": "Never Again",
+      "genres": [
+        "Foreign"
+      ],
+      "durationSeconds": 254.851
+    },
+    {
+      "path": "audio/Never Be Silent.mp3",
+      "title": "Never Be Silent",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 231.654
+    },
+    {
+      "path": "audio/No Home.mp3",
+      "title": "No Home",
+      "genres": [
+        "Foreign"
+      ],
+      "durationSeconds": 273.241
+    },
+    {
+      "path": "audio/Not A Danger.mp3",
+      "title": "Not A Danger",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 238.838
+    },
+    {
+      "path": "audio/Not Every Church Is Home.mp3",
+      "title": "Not Every Church Is Home",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 212.01
+    },
+    {
+      "path": "audio/Now I know.mp3",
+      "title": "Now I know",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 164.65
+    },
+    {
+      "path": "audio/Obedience.exe.mp3",
+      "title": "Obedience.exe",
+      "genres": [
+        "Industrial Metalcore"
+      ],
+      "durationSeconds": 248.007
+    },
+    {
+      "path": "audio/One Christmas Day.mp3",
+      "title": "One Christmas Day",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 231.628
+    },
+    {
+      "path": "audio/Outside the Average.mp3",
+      "title": "Outside the Average",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 233.639
+    },
+    {
+      "path": "audio/Pain.mp3",
+      "title": "Pain",
+      "genres": [
+        "Melodic Metalcore"
+      ],
+      "durationSeconds": 288.679
+    },
+    {
+      "path": "audio/Please Come Home.mp3",
+      "title": "Please Come Home",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 234.031
+    },
+    {
+      "path": "audio/RAGE.mp3",
+      "title": "RAGE",
+      "genres": [
+        "Industrial Metal"
+      ],
+      "durationSeconds": 279.275
+    },
+    {
+      "path": "audio/Reflection.mp3",
+      "title": "Reflection",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 236.434
+    },
+    {
+      "path": "audio/Rejection.mp3",
+      "title": "Rejection",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 264.673
+    },
+    {
+      "path": "audio/Screaming For Freedom.mp3",
+      "title": "Screaming For Freedom",
+      "genres": [
+        "Melodic Metalcore"
+      ],
+      "durationSeconds": 236.565
+    },
+    {
+      "path": "audio/Searching For You.mp3",
+      "title": "Searching For You",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 224.914
+    },
+    {
+      "path": "audio/See Me.mp3",
+      "title": "See Me",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 241.789
+    },
+    {
+      "path": "audio/See The Sign.mp3",
+      "title": "See The Sign",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 204.722
+    },
+    {
+      "path": "audio/Shadows.mp3",
+      "title": "Shadows",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 234.971
+    },
+    {
+      "path": "audio/Sixteen.mp3",
+      "title": "Sixteen",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 233.247
+    },
+    {
+      "path": "audio/Snowy Nights.mp3",
+      "title": "Snowy Nights",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 214.988
+    },
+    {
+      "path": "audio/Somebody Notice Me.mp3",
+      "title": "Somebody Notice Me",
+      "genres": [
+        "Foreign"
+      ],
+      "durationSeconds": 229.878
+    },
+    {
+      "path": "audio/Stardust.mp3",
+      "title": "Stardust",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 222.798
+    },
+    {
+      "path": "audio/Storm She Made.mp3",
+      "title": "Storm She Made",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 239.909
+    },
+    {
+      "path": "audio/Storm.mp3",
+      "title": "Storm",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 228.336
+    },
+    {
+      "path": "audio/Take Me To A Better Place.mp3",
+      "title": "Take Me To A Better Place",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 254.72
+    },
+    {
+      "path": "audio/Take My Hand.mp3",
+      "title": "Take My Hand",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 174.002
+    },
+    {
+      "path": "audio/Thankful.mp3",
+      "title": "Thankful",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 264.438
+    },
+    {
+      "path": "audio/The Devil Doesnt Own Me.mp3",
+      "title": "The Devil Doesnt Own Me",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 216.32
+    },
+    {
+      "path": "audio/The Hands That Held Me.mp3",
+      "title": "The Hands That Held Me",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 230.034
+    },
+    {
+      "path": "audio/The Last Stand.mp3",
+      "title": "The Last Stand",
+      "genres": [
+        "Progressive Metal"
+      ],
+      "durationSeconds": 234.841
+    },
+    {
+      "path": "audio/The Last Time We Looked Up.mp3",
+      "title": "The Last Time We Looked Up",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 197.642
+    },
+    {
+      "path": "audio/The Last Walk.mp3",
+      "title": "The Last Walk",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 219.559
+    },
+    {
+      "path": "audio/The Protector.mp3",
+      "title": "The Protector",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 276.95
+    },
+    {
+      "path": "audio/The Road Just Began.mp3",
+      "title": "The Road Just Began",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 303.804
+    },
+    {
+      "path": "audio/Thirty First.mp3",
+      "title": "Thirty First",
+      "genres": [
+        "Industrial Metal"
+      ],
+      "durationSeconds": 309.603
+    },
+    {
+      "path": "audio/This Is Good Bye.mp3",
+      "title": "This Is Good Bye",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 238.184
+    },
+    {
+      "path": "audio/This Is Our Pride.mp3",
+      "title": "This Is Our Pride",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 214.857
+    },
+    {
+      "path": "audio/This is Me.mp3",
+      "title": "This is Me",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 207.987
+    },
+    {
+      "path": "audio/To Simply Be.mp3",
+      "title": "To Simply Be",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 241.241
+    },
+    {
+      "path": "audio/Tommorrow Never Comes.mp3",
+      "title": "Tommorrow Never Comes",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 204.826
+    },
+    {
+      "path": "audio/Torment.mp3",
+      "title": "Torment",
+      "genres": [
+        "Speed Metal"
+      ],
+      "durationSeconds": 191.687
+    },
+    {
+      "path": "audio/Touch the Sky.mp3",
+      "title": "Touch the Sky",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 232.307
+    },
+    {
+      "path": "audio/Two Empty Chairs.mp3",
+      "title": "Two Empty Chairs",
+      "genres": [
+        "Power Metal"
+      ],
+      "durationSeconds": 193.907
+    },
+    {
+      "path": "audio/ULTIMATUM.mp3",
+      "title": "ULTIMATUM",
+      "genres": [
+        "Industrial Metalcore"
+      ],
+      "durationSeconds": 251.115
+    },
+    {
+      "path": "audio/UNPERMISSIONED.mp3",
+      "title": "UNPERMISSIONED",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 232.568
+    },
+    {
+      "path": "audio/Unburdened.mp3",
+      "title": "Unburdened",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 282.436
+    },
+    {
+      "path": "audio/Unfactory Settings.mp3",
+      "title": "Unfactory Settings",
+      "genres": [
+        "Electronic Metal"
+      ],
+      "durationSeconds": 247.589
+    },
+    {
+      "path": "audio/Unruled.mp3",
+      "title": "Unruled",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 316.003
+    },
+    {
+      "path": "audio/Unseen Work.mp3",
+      "title": "Unseen Work",
+      "genres": [
+        "Progressive Metal"
+      ],
+      "durationSeconds": 273.45
+    },
+    {
+      "path": "audio/Unshakable.mp3",
+      "title": "Unshakable",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 238.446
+    },
+    {
+      "path": "audio/Until We Meet In Heaven.mp3",
+      "title": "Until We Meet In Heaven",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 227.918
+    },
+    {
+      "path": "audio/WE HAD ENOUGH.mp3",
+      "title": "WE HAD ENOUGH",
+      "genres": [
+        "Industrial Groove Metal"
+      ],
+      "durationSeconds": 238.393
+    },
+    {
+      "path": "audio/WILDFIRE.mp3",
+      "title": "WILDFIRE",
+      "genres": [
+        "Industrial Metalcore"
+      ],
+      "durationSeconds": 268.748
+    },
+    {
+      "path": "audio/Watch Me Fall.mp3",
+      "title": "Watch Me Fall",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 212.558
+    },
+    {
+      "path": "audio/What Is a Woman.mp3",
+      "title": "What Is a Woman",
+      "genres": [
+        "Melodic Metalcore"
+      ],
+      "durationSeconds": 263.628
+    },
+    {
+      "path": "audio/When All Is Lost.mp3",
+      "title": "When All Is Lost",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 248.189
+    },
+    {
+      "path": "audio/When Heaven Feels Silent.mp3",
+      "title": "When Heaven Feels Silent",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 233.404
+    },
+    {
+      "path": "audio/When I'M Gone(non-dance).mp3",
+      "title": "When I'M Gone(non-dance)",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 206.002
+    },
+    {
+      "path": "audio/When Morning Comes.mp3",
+      "title": "When Morning Comes",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 240.039
+    },
+    {
+      "path": "audio/When The Rain Falls Down.mp3",
+      "title": "When The Rain Falls Down",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 236.983
+    },
+    {
+      "path": "audio/When To Say Goodbye.mp3",
+      "title": "When To Say Goodbye",
+      "genres": [
+        "Emotional Pop Rock"
+      ],
+      "durationSeconds": 262.557
+    },
+    {
+      "path": "audio/Where It All Begins.mp3",
+      "title": "Where It All Begins",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 231.654
+    },
+    {
+      "path": "audio/Where the Water Leads.mp3",
+      "title": "Where the Water Leads",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 249.234
+    },
+    {
+      "path": "audio/Why I Use Girl.mp3",
+      "title": "Why I Use Girl",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 279.249
+    },
+    {
+      "path": "audio/Will It Be Worth It.mp3",
+      "title": "Will It Be Worth It",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 262.269
+    },
+    {
+      "path": "audio/Will The Smoke Clear.mp3",
+      "title": "Will The Smoke Clear",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 195.997
+    },
+    {
+      "path": "audio/Wish I Could Love.mp3",
+      "title": "Wish I Could Love",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 224.183
+    },
+    {
+      "path": "audio/Wish That I Would Die.mp3",
+      "title": "Wish That I Would Die",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 227.944
+    },
+    {
+      "path": "audio/Without Collecting Scars.mp3",
+      "title": "Without Collecting Scars",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 289.437
+    },
+    {
+      "path": "audio/You Are Better Without Her.mp3",
+      "title": "You Are Better Without Her",
+      "genres": [
+        "Pop Metal"
+      ],
+      "durationSeconds": 197.355
+    },
+    {
+      "path": "audio/You Are Right For Me.mp3",
+      "title": "You Are Right For Me",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 238.158
+    },
+    {
+      "path": "audio/You Lost Me.mp3",
+      "title": "You Lost Me",
+      "genres": [
+        "Alternative Metal"
+      ],
+      "durationSeconds": 235.18
+    },
+    {
+      "path": "audio/You Thought Wrong.mp3",
+      "title": "You Thought Wrong",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 281.626
+    },
+    {
+      "path": "audio/You don’t get to define me.mp3",
+      "title": "You don’t get to define me",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 226.325
+    },
+    {
+      "path": "audio/bREAKING tHE rULES.mp3",
+      "title": "bREAKING tHE rULES",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 196.31
+    },
+    {
+      "path": "audio/beyond the door.mp3",
+      "title": "beyond the door",
+      "genres": [
+        "Emotional Pop Rock"
+      ],
+      "durationSeconds": 277.107
+    },
+    {
+      "path": "audio/could have saved me.mp3",
+      "title": "could have saved me",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 341.603
+    },
+    {
+      "path": "audio/echoes.mp3",
+      "title": "echoes",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 232.829
+    },
+    {
+      "path": "audio/girl i am.mp3",
+      "title": "girl i am",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 216.033
+    },
+    {
+      "path": "audio/invisible.mp3",
+      "title": "invisible",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 198.609
+    },
+    {
+      "path": "audio/let me be.mp3",
+      "title": "let me be",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 296.934
+    },
+    {
+      "path": "audio/scream to heaven.mp3",
+      "title": "scream to heaven",
+      "genres": [
+        "christian"
+      ],
+      "durationSeconds": 332.434
+    },
+    {
+      "path": "audio/scream to the heavens (remake).mp3",
+      "title": "scream to the heavens (remake)",
+      "genres": [
+        "Christian"
+      ],
+      "durationSeconds": 237.113
+    },
+    {
+      "path": "audio/silent battles.mp3",
+      "title": "silent battles",
+      "genres": [
+        "Pop Rock"
+      ],
+      "durationSeconds": 248.633
+    },
+    {
+      "path": "audio/unopened door.mp3",
+      "title": "unopened door",
+      "genres": [
+        "Alternative Rock"
+      ],
+      "durationSeconds": 262.113
+    },
+    {
+      "path": "audio/we'll be Alright.mp3",
+      "title": "we'll be Alright",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 239.987
+    }
+  ]
+}

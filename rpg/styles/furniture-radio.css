@@ -1,0 +1,12 @@
+
+.rpg-radio-controls{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;align-items:center;max-width:32rem;margin-inline:auto}
+.rpg-radio-controls label,.rpg-radio-controls select,.rpg-radio-controls .rpg-radio-status{grid-column:1/-1}
+.rpg-radio-controls select,.rpg-radio-controls button{min-height:44px;border:1px solid #88b6ab;border-radius:8px;background:#235253;color:#fff5dd;padding:.55rem .75rem;font:inherit}
+.rpg-radio-controls button:disabled{opacity:.55}
+.rpg-radio-controls button:focus-visible,.rpg-radio-controls select:focus-visible{outline:2px solid #ffe196;outline-offset:3px}
+.rpg-radio-controls button[hidden]{display:none}
+.rpg-radio-status{margin:0;color:#d5efe5;min-height:1.4em;overflow-wrap:anywhere}
+.rpg-radio-promo{position:absolute;bottom:clamp(120px,22vh,230px);left:50%;transform:translateX(-50%);width:min(88vw,34rem);z-index:24;pointer-events:none}
+.rpg-radio-promo aside{pointer-events:auto}
+
+.rpg-radio-episode-promo{margin:0;padding:.55rem .8rem;border:1px solid #caab69;border-radius:.65rem;background:#14262cea;color:#fff0c9;text-align:center;font-size:clamp(.75rem,2vw,.96rem);box-shadow:0 3px 12px #0006}

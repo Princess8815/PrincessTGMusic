@@ -6,17 +6,22 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Axolotl RPG</title>
-  <link rel="stylesheet" href="styles/home.css">
+  <link rel="stylesheet" href="styles/home.css?v=web-release-212">
   <link rel="stylesheet" href="styles/village.css">
-  <link rel="stylesheet" href="styles/game.css">
+  <link rel="stylesheet" href="styles/game.css?v=map-safe-1">
   <link rel="stylesheet" href="styles/mobile.css">
-  <link rel="stylesheet" href="styles/controller.css?v=creator-controller-1">
-  <script type="module" src="script/home.js?v=creator-controller-1"></script>
+  <link rel="stylesheet" href="styles/controller.css?v=quest-tracking-1">
+  <link rel="stylesheet" href="styles/quick-wheel.css?v=rpg-chat-layout-3">
+  <link rel="stylesheet" href="styles/willowfin-tutorial.css?v=opening-hold-1">
+  <link rel="stylesheet" href="styles/furniture-radio.css?v=starlight-ep2-1">
+  <script type="module" src="script/home.js?v=starlight-poster-times-1"></script>
   <link rel="stylesheet" href="styles/rpg-ads.css">
   <script type="module" src="script/rpg-ads.js"></script>
+  <script type="module" src="../script/site-global-chat.mjs?v=rpg-production-boot-1"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23354f43%27/%3E%3Cpath d=%27M16 32L5 15 9 36 5 45 20 45M48 32L59 15 55 36 59 45 44 45%27 fill=%27%23e78aab%27/%3E%3Cellipse cx=%2732%27 cy=%2735%27 rx=%2721%27 ry=%2718%27 fill=%27%23f6b8cd%27/%3E%3Ccircle cx=%2723%27 cy=%2733%27 r=%273%27/%3E%3Ccircle cx=%2741%27 cy=%2733%27 r=%273%27/%3E%3C/svg%3E">
 <style>
 .ge-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;box-sizing:border-box;gap:10px}.ge-slot{border:1px solid #9f9770;border-radius:9px;padding:12px;background:#263c40;min-height:125px}.ge-slot p{margin:7px 0}.ge-slot button,.ge-items button{margin:3px;padding:8px}.ge-progress{height:13px;background:#111;border:1px solid #596562;border-radius:4px;overflow:hidden;margin:8px 0}.ge-progress div{height:100%}.ge-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));max-height:240px;overflow:auto;gap:5px;margin:8px 0}#service-content>label{display:block;margin:8px 0}
+.rpg-community-link{text-align:center;text-decoration:none}
 </style>
 <link rel="stylesheet" href="../styles/feedback.css">
 </head>
@@ -31,12 +36,14 @@
     <div class="shade"></div>
   </div>
   <main class="home">
+    <div class="home-corner-actions">
     <button type="button" id="planned-updates-button" class="planned-updates-launch" aria-haspopup="dialog" aria-controls="planned-updates-dialog">
       <span aria-hidden="true">✦</span> Planned updates
     </button>
+    </div>
     <header class="game-heading">
       <p class="eyebrow">A little world. A big adventure.</p>
-      <h1>Axolotl <span>RPG</span> <span class="game-beta">Alpha 2.1.1</span></h1>
+      <h1>Axolotl <span>RPG</span> <span class="game-beta">Alpha 2.1.2</span></h1>
       <p class="subtitle">Welcome to Willowfin Village</p>
     </header>
     <section class="menu-area" aria-label="Main menu">
@@ -44,15 +51,17 @@
       <div class="menu-card">
         <p class="menu-caption">Your story begins here</p>
         <button class="menu-button primary" id="play-button" type="button">Play Now</button>
+        <button type="button" id="rpg-characters-button" class="menu-button">Characters</button>
         <button class="menu-button" id="options-button" type="button">Options</button>
         <button class="menu-button" id="changelog-button" type="button">Changelog</button><button class="menu-button" type="button" data-rpg-feedback>Feedback</button>
+        <a id="rpg-home-discord" class="menu-button rpg-community-link" href="https://discord.gg/eDWCjwnU6g" target="_blank" rel="noopener noreferrer" aria-label="Community: The Starlight Team on Discord (opens in a new tab)">Community: The Starlight Team on Discord</a>
         <p id="audio-status" class="audio-status" role="status"></p>
         <a class="site-link" href="../index.html">Return to PrincessTGCreations</a>
       </div>
       <img class="portrait portrait-right" src="images/mint.svg" alt="Mint green adventurer axolotl">
     </section>
     <aside class="rpg-ad rpg-ad-title" data-rpg-ad="title" aria-label="Advertisement" hidden><small class="rpg-ad-label">Advertisement</small><div class="rpg-ad-frame"></div></aside>
-    <footer><span id="version-label">Alpha 2.1.1</span><span>PrincessTGCreations</span></footer>
+    <footer><span id="version-label">Alpha 2.1.2</span><span>PrincessTGCreations</span></footer>
   </main>
   <section id="game-screen" class="game-screen" aria-label="Axolotl RPG gameplay" hidden><div id="rpg-damage-feedback" hidden aria-hidden="true"><span></span></div>
     
@@ -63,9 +72,10 @@
     <section id="rpg-boss-hud" hidden aria-label="Boss health"><div class="boss-hud-title"><strong id="rpg-boss-name"></strong><small id="rpg-boss-hp"></small></div><div class="boss-hud-track" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuenow="0" aria-valuemax="1"><div id="rpg-boss-fill"></div></div></section>
     <button type="button" id="rpg-resume-camera" hidden>Capture mouse (Enter)</button>
     <header class="game-hud">
+      <div id="rpg-chat-hud-alert" class="rpg-chat-hud-alert" hidden><span class="rpg-chat-hud-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none"><path d="M20 11.3a7.7 7.7 0 0 1-8 7.3 9 9 0 0 1-3.1-.5L4 20l1.6-3.5a7 7 0 0 1-1.5-5.2A7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.3Z" stroke="currentColor" stroke-width="1.7"/><path d="M8 11.4h.1m3.9 0h.1m3.9 0h.1" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg><span class="rpg-chat-hud-badge"></span></span><span class="rpg-chat-hud-copy"><strong class="rpg-chat-hud-label"></strong><span class="rpg-chat-hud-hint"><span aria-hidden="true">◀</span> D-pad Right</span></span></div>
       <div class="game-hud-left">
       <div class="location-panel"><span class="game-kicker" id="rpg-climate-region">Willowfin Region · Moderate</span>
-<h2 id="map-name">Willowfin Village</h2><p id="terrain-label">Grass</p><p id="rpg-coordinates" aria-label="World coordinates">X: 49 · Y: 0 · Z: 49</p><p id="rpg-tile-coordinates" aria-label="Tile coordinates">Tile X: -- · Tile Z: --</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span><div id="village-coin-hud">0 Village Coins</div></p></div>
+<h2 id="map-name">Willowfin Village</h2><p id="rpg-weapon-zone" class="rpg-weapon-zone" hidden>Safe zone</p><p id="terrain-label">Grass</p><p id="rpg-coordinates" aria-label="World coordinates">X: 49 · Y: 0 · Z: 49</p><p id="rpg-tile-coordinates" aria-label="Tile coordinates">Tile X: -- · Tile Z: --</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span><div id="village-coin-hud">0 Village Coins</div></p></div>
       <div class="rpg-calendar" aria-label="Game calendar and time"><span id="rpg-game-date">Spring · Tuesday, March 20, 2001</span><strong id="rpg-game-time">6:00 AM</strong></div>
       <p id="rpg-xp-event" class="rpg-xp-event" hidden></p>
       <p id="rpg-test-banner" class="rpg-test-banner" hidden>ADMIN TEST CHARACTER · No live progress or Star Coins affected</p>
@@ -83,9 +93,9 @@
       <section id="rpg-construction-remaining" aria-label="Remaining construction materials" hidden><strong></strong><progress max="100" value="0" aria-label="Construction progress"></progress><span>Materials still required</span><ul></ul><small></small></section>
       </div>
       <button type="button" id="mobile-menu-toggle" class="mobile-menu-toggle" aria-controls="rpg-game-actions" aria-expanded="false">Menu (Tab)</button>
-      <div id="rpg-game-actions" class="game-actions" hidden><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="open-achievements">Achievements</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="open-combat-settings">Combat Settings</button><button type="button" id="game-options">Options</button><button type="button" id="rpg-game-recorder">Game Recorder</button><button type="button" id="rpg-dev-stats-open" hidden>Game Dev Stats</button><button type="button" data-rpg-feedback>Feedback</button><button type="button" id="rpg-recover">Recover (U)</button><button type="button" id="rpg-teleport-home">Teleport Home</button><button type="button" id="rpg-fullscreen">Fullscreen (F10)</button><button type="button" id="exit-game">Main Menu</button><button type="button" id="rpg-resume-game">Resume Game</button></div>
+      <div id="rpg-game-actions" class="game-actions" hidden><button type="button" id="open-inventory">Inventory (I)</button><button type="button" id="open-skills">Skills (K)</button><button type="button" id="open-map">Map (M)</button><button type="button" id="open-messages">Messages (J) <span id="rpg-message-count" hidden></span></button><button type="button" id="quest-open">Quest Log</button><button type="button" id="open-achievements">Achievements</button><button type="button" id="weather-open">Forecast</button><button type="button" id="open-production">Craft (C)</button><button type="button" id="open-combat-settings">Combat Settings</button><button type="button" id="open-rpg-quick-wheel" aria-haspopup="dialog">Quick Wheel</button><button type="button" id="open-rpg-mobile-chat" class="rpg-touch-chat-entry" aria-haspopup="dialog">Chat</button><button type="button" id="game-options">Options</button><button type="button" id="rpg-game-recorder">Game Recorder</button><button type="button" id="rpg-dev-stats-open" hidden>Game Dev Stats</button><button type="button" data-rpg-feedback>Feedback</button><button type="button" id="rpg-recover">Recover (U)</button><button type="button" id="rpg-teleport-home">Teleport Home</button><button type="button" id="rpg-fullscreen">Fullscreen (F10)</button><button type="button" id="rpg-switch-character">Switch character</button><button type="button" id="exit-game">Main Menu</button><button type="button" id="rpg-resume-game">Resume Game</button></div>
     </header>
-    <aside class="rpg-map-rail"><button id="rpg-minimap-button" type="button" aria-label="Open map"><canvas id="rpg-minimap" width="144" height="144" aria-label="Camera-relative minimap; yellow arrow points home"></canvas><span id="rpg-home-distance" hidden></span></button><div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div><section id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
+    <aside class="rpg-map-rail"><button id="rpg-minimap-button" type="button" aria-label="Open map"><canvas id="rpg-minimap" width="144" height="144" aria-label="Camera-relative minimap. Yellow marks home blue marks the tracked quest, and red marks your waypoint; circles mark visible destinations and arrows point toward off-screen destinations."></canvas><span id="rpg-home-distance" hidden></span><span id="rpg-tracked-quest" hidden></span></button><div id="game-message" class="game-message rpg-notifications" role="status" aria-live="polite" aria-atomic="false"></div><section id="dungeon-loot-panel" class="dungeon-loot-panel" aria-label="Dungeon loot" hidden>
 <h3>Dungeon loot</h3>
 <div class="dungeon-hud-times"><span>Time <strong id="dungeon-run-time">0:00.00</strong></span><span>Best <strong id="dungeon-best-time">No record</strong></span></div><section class="dungeon-shards" aria-label="Stamina shards"><strong>Stamina shards</strong><small id="dungeon-shard-total">0 / 1 toward next +1 SP</small><progress id="dungeon-shard-bar" class="shard-progress-bar" aria-label="Permanent stamina progress" value="0" max="1"></progress><small id="dungeon-shard-upgrades">+0 permanent max SP</small><div id="dungeon-shard-pending" hidden><strong id="dungeon-shard-pending-total">0 unsecured shards</strong><progress id="dungeon-shard-pending-bar" class="shard-progress-bar pending" aria-label="Projected stamina progress on safe exit" value="0" max="1"></progress><small id="dungeon-shard-projection"></small></div></section><p id="dungeon-loot" class="dungeon-loot"></p><button type="button" id="dungeon-discard" class="dungeon-discard" hidden>Discard loot</button></section></aside>
     <div id="rpg-death-overlay" hidden role="status">Defeated</div>
@@ -161,19 +171,23 @@
   </dialog>
   <dialog id="pipe-lock-dialog" class="game-dialog"><h2>Electronic door lock</h2><p id="pipe-lock-status">Connect the power source to the lock.</p><div class="pipe-lock-shell"><span class="pipe-source" aria-label="Power source">⚡</span><div id="pipe-lock-grid"></div><span class="pipe-sink" aria-label="Electronic lock">▣</span></div><button type="button" id="pipe-lock-close">Cancel</button></dialog>
   <dialog id="combat-lamp-dialog" class="game-dialog"><h2>Combat XP Lamp</h2><p>Choose a combat skill. Health receives 30 XP automatically.</p><div id="combat-lamp-skills"></div><button id="combat-lamp-close" type="button">Cancel</button></dialog>
+  <dialog id="rpg-character-roster" class="game-dialog rpg-character-roster" aria-labelledby="rpg-character-roster-title"><div class="inventory-header"><h2 id="rpg-character-roster-title">Characters</h2><button type="button" id="rpg-character-roster-close" class="inventory-close">Close</button></div><p id="rpg-character-roster-status" role="status"></p><div id="rpg-character-list" class="rpg-character-list"></div><form id="rpg-character-mode-form" hidden><label>Trading <select id="rpg-character-trading"><option value="regular">Regular trading</option><option value="iron">Ironman / Irongirl</option></select></label><p class="inventory-help">Iron characters can’t trade with other players or spend cash-bought Star Coins.</p><label>Difficulty <select id="rpg-character-difficulty"><option value="normal">Normal</option><option value="easy">Easy</option><option value="hardcore">Hardcore</option></select></label><p class="inventory-help">Dangerous deaths: Normal drops carried and equipped items. Easy drops 1% of current Star Coins. Hardcore death is permanent; ordinary dungeons are exempt.</p><label class="rpg-character-check"><input type="checkbox" id="rpg-character-traveler"> Traveler: no fast travel</label><label class="rpg-character-check"><input type="checkbox" id="rpg-character-adventurous"> Adventurous: skip the tutorial and start with bronze gear. Buy non-combat skill unlocks with Village Coins.</label><output id="rpg-character-bonus" aria-live="polite"></output><div class="world-map-tools"><button type="button" id="rpg-character-mode-back">Back to slots</button><button type="submit">Create character</button></div></form></dialog>
   <dialog id="map-dialog" class="game-dialog rpg-map-dialog" aria-labelledby="rpg-map-title">
     <div class="inventory-header">
-<h2 id="rpg-map-title">Area map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
-    <div class="rpg-map-tabs" role="group" aria-label="Map type"><button type="button" id="rpg-area-map" aria-pressed="true">Area map</button><button type="button" id="rpg-nearby-map" aria-pressed="false">Nearby 3×3</button><button type="button" id="rpg-world-map" aria-pressed="false">World map</button></div>
-    <p id="rpg-atlas-selection" role="status"></p><button type="button" id="rpg-atlas-travel" hidden>Explore selected area</button><button type="button" id="rpg-atlas-return" hidden>Return to Willowfin</button>
-    <section id="world-map-controls" hidden><div class="world-map-tools"><button type="button" id="world-map-minus" aria-label="Zoom out">−</button><output id="world-map-zoom">100%</output><button type="button" id="world-map-plus" aria-label="Zoom in">+</button><button type="button" id="world-map-center">Find me</button><button type="button" id="world-map-reset">Full world</button><button type="button" id="world-map-all">Toggle all markers</button></div><div id="world-map-filters" role="group" aria-label="Visible map markers"></div></section>
-    <div class="rpg-map-stage"><canvas tabindex="0" id="rpg-map-canvas" role="img" aria-label="RPG map"></canvas></div>
+<h2 id="rpg-map-title">World map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
+    <p id="rpg-atlas-selection" role="status"></p>
+    <div class="world-map-tools"><button type="button" id="rpg-map-markers" aria-controls="rpg-map-marker-panel" aria-expanded="false">Marker settings</button><span id="rpg-waypoint-status" role="status"></span></div>
+    <div id="rpg-map-marker-panel" class="rpg-map-marker-panel" hidden><section id="world-map-controls"><div class="world-map-tools"><button type="button" id="world-map-minus" aria-label="Zoom out">−</button><output id="world-map-zoom">1x</output><button type="button" id="world-map-plus" aria-label="Zoom in">+</button><button type="button" id="world-map-center">Find me</button><button type="button" id="world-map-reset">Reset zoom</button></div></section><div class="world-map-tools" id="rpg-map-places"><button type="button" id="rpg-map-admin-tiles" aria-pressed="false" hidden>Admin tile selector: Off</button><button type="button" id="rpg-waypoint-place" aria-pressed="false">Set waypoint</button><button type="button" id="rpg-waypoint-clear" hidden>Clear waypoint</button></div><div class="world-map-tools"><button type="button" id="world-map-towns" aria-expanded="false" aria-controls="world-map-town-list">Towns by state</button></div><div id="world-map-town-list" hidden></div><div class="world-map-tools" id="rpg-map-safe-tools" aria-label="Edit shared safe areas" hidden><button type="button" id="rpg-map-safe-add">Mark safe</button><button type="button" id="rpg-map-safe-remove">Clear custom safety</button><button type="button" id="rpg-map-safe-publish">Publish safe areas</button><button type="button" id="rpg-map-safe-discard">Discard draft</button><span id="rpg-map-safe-status" role="status"></span></div><div id="world-map-filters" role="group" aria-label="Visible map markers"></div><div class="world-map-tools"><button type="button" id="world-map-all">Toggle all markers</button><button type="button" id="rpg-map-markers-done">Done</button></div></div>
+    <p id="rpg-map-controller-help" hidden></p>
+    <p id="rpg-map-hit-name" aria-hidden="true">Move the cursor over a marker to highlight it.</p>
+    <div class="rpg-map-stage"><div id="rpg-map-aim" aria-hidden="true" hidden></div><canvas tabindex="0" id="rpg-map-canvas" class="detailed-atlas" role="img" aria-label="RPG map"></canvas></div>
     <p id="rpg-map-caption" class="inventory-help"></p>
   </dialog>
   <dialog id="quest-dialog" class="game-dialog quest-dialog" aria-labelledby="quest-title">
 <div class="inventory-header">
 <h2 id="quest-title">Quest Log</h2><button id="quest-close" type="button">Close</button></div><p id="quest-points">0 Quest Points</p>
 <div id="quest-legend" class="quest-legend"><span class="quest-unstarted">Unstarted</span><span class="quest-started">Started</span><span class="quest-completed">Completed</span></div>
+<div class="quest-tracking"><label for="quest-tracking-select">Track a quest</label><select id="quest-tracking-select"><option value="">Tracking off</option></select></div>
 <div id="quest-list" class="quest-list"></div>
 <section id="quest-detail" hidden><button id="quest-back" type="button">Back to Quest Log</button>
 <h3 id="quest-detail-name"></h3>
@@ -221,6 +235,7 @@
     <p id="skill-detail" class="skill-detail" aria-live="polite"></p>
     <section id="rpg-test-controls" hidden>
       <button type="button" id="rpg-test-toggle" class="inventory-close">Enable admin test mode</button>
+      <button type="button" id="rpg-test-replay-willowfin" class="inventory-close" hidden>Replay Start</button>
       <button type="button" id="rpg-test-heal" class="inventory-close" hidden>Restore full health</button>
       <div id="rpg-test-stamina-controls" hidden><button type="button" id="rpg-test-stamina-refill">Refill stamina</button><label>Maximum stamina <input type="number" id="rpg-test-stamina-max" min="50" max="1000050" step="1" value="50"></label><button type="button" id="rpg-test-stamina-set">Set maximum / refill</button><button type="button" id="rpg-test-stamina-add">+100 maximum stamina</button><button type="button" id="rpg-test-stamina-reset">Reset to 50 stamina</button><button type="button" id="rpg-test-flight">Enable test flight</button><small>Set maximum to 50 to reset stamina upgrades. Flight is test-only and ends on scene changes.</small></div>
       <p id="rpg-test-status" class="inventory-help" role="status"></p>
@@ -247,8 +262,9 @@
       <ul id="skill-guide-list" aria-label="Skill unlocks"></ul>
     </section>
   </dialog>
+  <dialog id="rpg-quick-wheel" class="game-dialog rpg-quick-wheel" aria-labelledby="rpg-quick-wheel-title"><h2 id="rpg-quick-wheel-title">Quick Wheel</h2><div class="quick-wheel-ring" role="group" aria-label="Shortcuts"></div><p class="quick-wheel-caption" aria-live="polite"></p><p class="quick-wheel-hint"></p></dialog>
   <dialog id="rpg-dev-stats-dialog" class="game-dialog dev-stats-dialog" aria-labelledby="rpg-dev-stats-title"><div class="inventory-header"><h2 id="rpg-dev-stats-title">Game Dev Stats</h2><button type="button" id="rpg-dev-stats-close" class="inventory-close">Close</button></div><p class="inventory-help">Administrator catalog statistics</p><div id="rpg-dev-stats-content"></div></dialog>
-  <dialog id="achievements-dialog" class="game-dialog" aria-labelledby="achievements-title"><div class="inventory-header"><h2 id="achievements-title">Achievements</h2><button type="button" id="close-achievements" class="inventory-close">Done</button></div><div id="achievement-content"></div></dialog>
+  <dialog id="achievements-dialog" class="game-dialog" aria-labelledby="achievements-title"><div class="inventory-header"><h2 id="achievements-title">Achievements</h2><button type="button" id="close-achievements" class="inventory-close">Done</button></div><div id="achievement-content" role="region" aria-label="Achievement progress" tabindex="0"></div></dialog>
   <dialog id="inventory-dialog" class="game-dialog inventory-dialog" aria-labelledby="inventory-title">
     <div class="inventory-header">
 <div>
@@ -282,7 +298,7 @@
     <div id="inventory-grid" class="inventory-grid" role="group" aria-label="Inventory page"></div>
     <aside class="inventory-inspector"><p id="inventory-detail" class="inventory-detail" aria-live="polite">Slot 1: Empty</p>
     <button type="button" id="equip-inventory-item" class="inventory-close" disabled>Equip selected item</button>
-    <p class="inventory-help">Right-click / X for item actions. Use consumes selected food; D-pad Right quick-eats the first food.</p>
+    <p class="inventory-help">Right-click / X for item actions. Use consumes selected food. D-pad Right switches between chat and gaming.</p>
 <div id="inventory-item-stats" class="inventory-item-stats"></div></aside></div></section>
     <p id="equipment-feedback" class="inventory-detail" role="status"></p>
     <div id="rpg-item-tooltip" class="rpg-item-tooltip" role="tooltip" hidden></div>
@@ -300,10 +316,17 @@
       <legend>Audio</legend>
       <div class="volume-setting">
         <div class="volume-heading">
-          <label for="music-volume">Music volume</label>
+          <label for="music-volume">Game music volume</label>
           <output id="music-volume-value" for="music-volume">55%</output>
         </div>
         <input type="range" id="music-volume" min="0" max="100" step="1" value="55">
+      </div>
+      <div class="volume-setting">
+        <div class="volume-heading">
+          <label for="radio-volume">Radio volume</label>
+          <output id="radio-volume-value" for="radio-volume">55%</output>
+        </div>
+        <input type="range" id="radio-volume" min="0" max="100" step="1" value="55">
       </div>
       <div class="volume-setting">
         <div class="volume-heading">
@@ -315,7 +338,7 @@
       <div class="volume-setting"><div class="volume-heading"><label for="ambience-volume">Ambience volume</label><output id="ambience-volume-value" for="ambience-volume">45%</output></div><input type="range" id="ambience-volume" min="0" max="100" step="1" value="45"></div>
       <p class="audio-hint">Each channel can be muted independently at 0%.</p><details class="audio-hint"><summary>Animal recording credits</summary><p><a href="https://commons.wikimedia.org/wiki/File:Chickens_demanding_food.ogg" target="_blank" rel="noopener">Chickens demanding food</a> by alys (public domain; short excerpt played). <a href="https://commons.wikimedia.org/wiki/File:Mudchute_cow_1.ogg" target="_blank" rel="noopener">Mudchute cow 1</a> by Secretlondon (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>; original recording). <a href="https://commons.wikimedia.org/wiki/File:Wiehern.ogg" target="_blank" rel="noopener">Wiehern</a> by Hü (public domain).</p><p>Location recordings: <a href="https://commons.wikimedia.org/wiki/File:Water_fall.ogg" target="_blank" rel="noopener">Water fall</a> by Benzband and <a href="https://commons.wikimedia.org/wiki/File:Water_drips_in_Treak_Cliff_Cavern,_Derbyshire.flac" target="_blank" rel="noopener">Water drips in Treak Cliff Cavern, Derbyshire</a> by Andy Mabbett; both <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Original recordings played in a loop with proximity-based gain.</p><p>Door sounds: <a href="https://kenney.nl/assets/rpg-audio" target="_blank" rel="noopener">Kenney RPG Audio</a> (CC0).</p></details>
     </fieldset></section>
-<section class="rpg-option-page" data-option-section="controls" hidden aria-label="Controls"><fieldset class="audio-settings"><legend>Control sensitivity</legend><div class="volume-setting"><label for="rpg-touch-look-sensitivity">Touch camera sensitivity <output id="rpg-touch-look-value">35%</output></label><input type="range" id="rpg-touch-look-sensitivity" min="10" max="100" step="5" value="35"></div><div class="volume-setting"><label for="rpg-touch-move-sensitivity">Touch movement speed <output id="rpg-touch-move-value">75%</output></label><input type="range" id="rpg-touch-move-sensitivity" min="25" max="100" step="5" value="75"></div><div class="volume-setting"><label for="rpg-mouse-sensitivity">Mouse sensitivity <output id="rpg-mouse-value">50%</output></label><input type="range" id="rpg-mouse-sensitivity" min="10" max="100" step="5" value="50"></div><p class="audio-hint">Tab opens the menu. Enter toggles mouse-look and the cursor.</p></fieldset><fieldset class="audio-settings"><legend>Controller controls</legend><p class="audio-hint">Xbox / PlayStation: Left stick moves; D-pad Up cycles unlocked hotbar rows, Down cycles combat XP, Right eats the first available food; hold L3 to sprint (automatically puts your weapon away while running); right stick looks; RT / R2 interacts; LT / L2 uses the selected hotbar item. Menu / Options opens the game menu; View / touchpad or Create opens Map (browser mapping dependent). A / Cross selects; B / Circle goes back; X / Square opens item actions; Y / Triangle transfers all or moves a stack. LB / RB or L1 / R1 change menu pages, or hotbar slots outside menus. R3 switches camera; D-pad Left sheathes or unsheathes your weapon; hold R3 and press L3 to switch combat target.</p><p class="audio-hint">Outside menus: A jumps; X switches tools; D-pad Right quick-eats; B opens inventory or dismounts. In menus use left/right on select fields to change values and A to enter map or placement cursor mode. B exits cursor mode. A connected controller may need its first button press before the browser exposes it.</p><p class="audio-hint">In menus: LB / RB (L1 / R1) switch main tabs. LT / RT (L2 / R2) switch sub-tabs.</p></fieldset><fieldset class="audio-settings"><legend>Button configurations</legend><p class="audio-hint">Click a binding, then press its new key. Arrow keys also move unless assigned another action.</p>
+<section class="rpg-option-page" data-option-section="controls" hidden aria-label="Controls"><fieldset class="audio-settings"><legend>Control sensitivity</legend><div class="volume-setting"><label for="rpg-touch-look-sensitivity">Touch camera sensitivity <output id="rpg-touch-look-value">35%</output></label><input type="range" id="rpg-touch-look-sensitivity" min="10" max="100" step="5" value="35"></div><div class="volume-setting"><label for="rpg-touch-move-sensitivity">Touch movement speed <output id="rpg-touch-move-value">75%</output></label><input type="range" id="rpg-touch-move-sensitivity" min="25" max="100" step="5" value="75"></div><div class="volume-setting"><label for="rpg-mouse-sensitivity">Mouse sensitivity <output id="rpg-mouse-value">50%</output></label><input type="range" id="rpg-mouse-sensitivity" min="10" max="100" step="5" value="50"></div><p class="audio-hint">Tab opens the menu. Enter toggles mouse-look and the cursor.</p></fieldset><fieldset class="audio-settings"><legend>Controller controls</legend><p class="audio-hint">Xbox / PlayStation: Left stick moves; D-pad Up cycles unlocked hotbar rows, Down cycles combat XP, Right switches to or from typing when Chat is On; hold L3 to sprint (automatically puts your weapon away while running); right stick looks; RT / R2 interacts; LT / L2 uses the selected hotbar item. Menu / Options opens the game menu; View / touchpad or Create opens Map (browser mapping dependent). A / Cross selects; B / Circle goes back; X / Square opens item actions; Y / Triangle transfers all or moves a stack. LB / RB or L1 / R1 change menu pages, or hotbar slots outside menus. R3 switches camera; D-pad Left opens the Quick Wheel; tap L3 to sheath or draw your weapon; hold R3 and press L3 to switch combat target.</p><p class="audio-hint">Outside menus: A jumps; X / Square opens Crafting; Y / Triangle switches tools (or rotates selected furniture); D-pad Right switches mode only when Chat is On in the Quick Wheel; B opens inventory or dismounts. In menus use left/right to move focus. Press A / Cross on a dropdown to pick a value and A to enter map or placement cursor mode. B exits cursor mode. A connected controller may need its first button press before the browser exposes it.</p><p class="audio-hint">In menus: LB / RB (L1 / R1) switch main tabs. LT / RT (L2 / R2) switch sub-tabs.</p></fieldset><fieldset class="audio-settings"><legend>Button configurations</legend><p class="audio-hint">Click a binding, then press its new key. Arrow keys also move unless assigned another action.</p>
 <div id="rpg-key-bindings" class="rpg-key-bindings"></div><p id="rpg-key-status" role="status"></p><button type="button" id="rpg-keys-reset" class="inventory-close">Restore defaults</button></fieldset></section>
 <section class="rpg-option-page" data-option-section="village" hidden aria-label="Village"><label class="setting"><span>Animate the village</span><input id="motion-setting" type="checkbox" checked></label>
     <label class="setting">Village lighting
@@ -326,10 +349,17 @@
       <p>Automatic saving every 5 minutes and before returning to the main menu. Save now is available at any time.</p>
       <p id="rpg-options-save-status" role="status"></p>
       <button type="button" id="rpg-save-now" class="menu-button">Save now</button>
-      <button type="button" id="rpg-reset-account" class="menu-button rpg-reset-button">Reset RPG account</button>
+      <button type="button" id="rpg-save-diagnostic" class="menu-button" hidden>Download save error report</button>
+      <button type="button" id="rpg-grave-upgrade" class="menu-button">Recovery grave</button>
+    <button type="button" id="rpg-reset-account" class="menu-button rpg-reset-button">Reset RPG account</button>
       <p class="audio-hint">Resets RPG progress only. Website account, collectibles and Star Coins are unaffected.</p>
     </fieldset></section>
-<section class="rpg-option-page" data-option-section="guides" hidden aria-label="Help"><fieldset class="audio-settings"><legend>Guides</legend><button type="button" id="rpg-open-guides" class="menu-button">Read gameplay guides</button></fieldset></section>
+<section class="rpg-option-page" data-option-section="guides" hidden aria-label="Help">
+      <fieldset class="audio-settings"><legend>Guides</legend><button type="button" id="rpg-open-guides" class="menu-button">Read gameplay guides</button></fieldset>
+      <fieldset class="audio-settings"><legend>Community</legend>
+        <a id="rpg-options-discord" class="menu-button rpg-community-link" href="https://discord.gg/eDWCjwnU6g" target="_blank" rel="noopener noreferrer" aria-label="Join The Starlight Team on Discord (opens in a new tab)">Join The Starlight Team on Discord</a>
+      </fieldset>
+    </section>
     <button class="menu-button primary rpg-settings-done" type="button" data-close="options-dialog">Done</button>
   </dialog>
   <dialog id="combat-settings-dialog" class="game-dialog rpg-settings-screen" aria-labelledby="combat-settings-title">
@@ -365,9 +395,9 @@
 </dialog>
 <dialog id="changelog-dialog" class="game-dialog service-dialog" aria-labelledby="changelog-title">
 <aside class="rpg-ad rpg-ad-menu" data-rpg-ad="changelog" aria-label="Advertisement" hidden><small class="rpg-ad-label">Advertisement</small><div class="rpg-ad-frame"></div></aside>
-<div class="inventory-header"><h2 id="changelog-title">Alpha 2.1.1 Changelog</h2><button type="button" class="inventory-close" data-close="changelog-dialog">Close</button></div>
+<div class="inventory-header"><h2 id="changelog-title">Alpha 2.1.2 Changelog</h2><button type="button" class="inventory-close" data-close="changelog-dialog">Close</button></div>
 <section class="release-notes-section">
-<h3>Alpha 2.1.1 · Controller hotfix</h3>
+<h3>Alpha 2.1.2 · Community preview</h3><ul><li>Axolotl RPG has its own optional chat bubble and room in the private preview. Chat rules apply before posting, and chat mutes do not block gameplay.</li></ul><h3>Alpha 2.1.1 · Controller hotfix</h3>
 <p>Screenshots no longer interrupt movement. Press a key or click the game to resume mouse look after cursor mode.</p>
 </section>
 <h3>Alpha 2.1.0 · Arcade, Archery &amp; Angling</h3>

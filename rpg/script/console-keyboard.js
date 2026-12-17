@@ -7,12 +7,12 @@ const element=(tag,text)=>{
 const button=(text,click)=>{
  const b=element("button",text);b.type="button";b.onclick=click;return b;
 };
-export function showConsoleKeyboard(field,afterClose){
+export function showConsoleKeyboard(field,afterClose,{dock=false}={}){
  if(field.disabled||field.readOnly)return null;
  const secret=field.type==="password",dialog=element("dialog"),grid=element("div");
  const label=field.getAttribute("aria-label")||field.labels?.[0]?.textContent?.trim()||"Edit text";
  const view=element("output"),title=element("h2",label),actions=element("div");
- dialog.className="game-dialog standalone-dialog rpg-console-keyboard";
+ dialog.className="game-dialog standalone-dialog rpg-console-keyboard"+(dock?" rpg-chat-keyboard":"");
  dialog.setAttribute("aria-label","Edit "+label);
  grid.className="rpg-console-keys";actions.className="rpg-console-actions";
  view.setAttribute("aria-live",secret?"off":"polite");
@@ -22,6 +22,7 @@ export function showConsoleKeyboard(field,afterClose){
  const add=c=>{if(draft.length+c.length<=max){draft+=c;render();}};
  const letters=Array.from(lower,(char,i)=>{
   const b=button(char,()=>{if(!b.disabled)add(b.textContent);});
+  if(dock&&i<10)b.dataset.chatTopRow="true";
   grid.append(b);return b;
  });
  const redraw=()=>{
@@ -33,13 +34,15 @@ export function showConsoleKeyboard(field,afterClose){
   button("Space",()=>add(" ")),button("Backspace",()=>{draft=Array.from(draft).slice(0,-1).join("");render();}),
   button("Clear",()=>{draft="";render();}));
  if(field.tagName==="TEXTAREA")actions.append(button("New line",()=>add("\n")));
- actions.append(button("Apply",()=>{
+ const apply=(result="apply")=>{
   if(field.isConnected){
    field.value=draft;
    for(const name of ["input","change"])field.dispatchEvent(new Event(name,{bubbles:true}));
   }
-  dialog.close();
- }),button("Cancel",()=>dialog.close()));
+  dialog.close(result);
+ };
+ actions.append(button(dock?"Done":"Apply",()=>apply()),button("Cancel",()=>dialog.close("cancel")));
+ if(dock)actions.append(button("Chat settings",()=>apply("settings")),button("Gaming mode",()=>apply("game")));
  const suggested=element("div");suggested.className="rpg-console-actions";
  for(const option of Array.from(field.list?.options??[])){
   if(option.value.length>max)continue;
@@ -48,15 +51,24 @@ export function showConsoleKeyboard(field,afterClose){
  dialog.append(title,view);
  if(suggested.childElementCount)dialog.append(suggested);
  dialog.append(grid,actions);document.body.append(dialog);
- dialog.addEventListener("close",()=>{draft="";view.textContent="";dialog.remove();afterClose?.();},{once:true});
- redraw();render();dialog.showModal();
- return {dialog,first:suggested.firstElementChild??letters[10]};
+ let hotbar=null,observer=null;
+ const align=()=>{if(hotbar){const top=hotbar.getBoundingClientRect().top;if(top>0)dialog.style.setProperty("--rpg-chat-keyboard-bottom",Math.max(8,Math.round(innerHeight-top+7))+"px");}};
+ if(dock){
+  hotbar=document.querySelector("#game-screen .game-bottom");
+  if(hotbar&&typeof ResizeObserver==="function"){observer=new ResizeObserver(align);observer.observe(hotbar);}
+  window.addEventListener("resize",align);
+ }
+ dialog.addEventListener("close",()=>{
+  const result=dialog.returnValue;draft="";view.textContent="";observer?.disconnect();if(dock)window.removeEventListener("resize",align);dialog.remove();afterClose?.(result);
+ },{once:true});
+ redraw();render();align();dialog.showModal();
+ return {dialog,first:suggested.firstElementChild??letters[dock?0:10],apply};
 }
-export function consoleConfirm(title,message){
+export function consoleConfirm(title,message,{confirmLabel="Confirm name",cancelLabel="Edit name"}={}){
  return new Promise(resolve=>{
   const d=element("dialog");d.className="game-dialog rpg-console-keyboard";d.setAttribute("aria-label",title);
   const actions=element("div");actions.className="rpg-console-actions";
-  const cancel=button("Edit name",()=>d.close("no")),yes=button("Confirm name",()=>d.close("yes"));
+  const cancel=button(cancelLabel,()=>d.close("no")),yes=button(confirmLabel,()=>d.close("yes"));
   cancel.autofocus=true;
   actions.append(cancel,yes);d.append(element("h2",title),element("p",message),actions);document.body.append(d);
   d.addEventListener("close",()=>{const accepted=d.returnValue==="yes";d.remove();resolve(accepted);},{once:true});

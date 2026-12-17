@@ -16,7 +16,6 @@ export function addCloverFarm(w){
  w.buildings.push({id:"clover-farmhouse",type:"farmhouse",label:"Clover Farmhouse",x:ox+3,y:oy+15,width:6,height:3});
  w.portals.push({id:"clover-farm-door",target:"clover-farmhouse",x:ox+5.5,y:oy+18,label:"Enter Clover Farmhouse"});
  w.cloverReturn={x:ox+5.5,y:oy+18};
- w.objects.push({id:"chicken-farm-sign",type:"sign",x:ox+12,y:oy+12,text:"Clover Farm · Private crops, public livestock. Chickens live in the coop and cows in the barn. Only cows you own can be milked."});
  // Separate livestock buildings, with a walkable aisle to both entrances.
  w.cloverAnimalReturns={};
  for(const b of [{id:"clover-barn",name:"Cow Barn",type:"barn",x:13,y:13,width:8,height:3},{id:"clover-coop",name:"Chicken Coop",type:"coop",x:13,y:17,width:8,height:3}]){

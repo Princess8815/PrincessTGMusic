@@ -1,3 +1,10 @@
+// Screenshots taken in a menu or modal should leave it and its focus intact.
+export function resumeScreenshotGameplay(g){
+ if(!g.active||g.mobile?.menuOpen||g.paused()||g.developer?.active)return false;
+ g.gamepad?.clearFocus();
+ g.desktopMouse?.resumeAfterScreenshot();
+ return true;
+}
 // Pointer lock is only for ordinary desktop gameplay. The editor and
 // inventory retain their existing pointer events and contextual menus.
 export function mouseAction(button){return button===0?"interact":button===2?"use":null;}
