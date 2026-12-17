@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {Wardrobe} from "../rpg/script/character.js";
 import {GamepadControls} from "../rpg/script/gamepad-controls.js";
 import {consoleConfirm,showConsoleColor,showConsoleKeyboard} from "../rpg/script/console-keyboard.js";
 
@@ -62,4 +63,27 @@ test("in-game name confirmation cancels safely and requires explicit confirm",as
  const body=fixture(t);
  const rejected=consoleConfirm("Confirm character name","Name is permanent");body.children.at(-1).close();assert.equal(await rejected,false);
  const accepted=consoleConfirm("Confirm character name","Name is permanent");find(body.children.at(-1),"Confirm name").click();assert.equal(await accepted,true);
+});
+
+test("character review says Continue and never saves appearance changes",async t=>{
+ fixture(t);
+ document.querySelector=()=>null;document.getElementById=()=>new Node("p");
+ const original={name:"Tester",skin:"#aabbcc"};let continued=0;
+ const wardrobe={game:{player:{character:original},combat:{hostile:()=>false},clearKeys(){},saves:{save(){assert.fail("Review must not save");}},tutorial:{finishReplayReview(){continued++;return true;}}},
+  dialog:new Node("dialog"),saveButton:new Node("button"),status:new Node("p"),name:new Node("input"),pronouns:new Node("input"),fill(){},draw(){}};
+ assert.equal(Wardrobe.prototype.open.call(wardrobe,true,{reviewFilled:true,reviewOnly:true}),true);
+ assert.equal(wardrobe.saveButton.textContent,"Continue");
+ assert.equal(wardrobe.status.textContent,"Appearance changes here won’t be saved.");
+ await Wardrobe.prototype.save.call(wardrobe);
+ assert.equal(continued,1);assert.equal(wardrobe.dialog.open,false);
+ assert.equal(wardrobe.game.player.character,original);
+});
+
+test("tutorial confirmation uses Cancel and Restart tutorial, without changing the character confirmation",async t=>{
+ const body=fixture(t);
+ const confirm=consoleConfirm("Restart the tutorial quest?","Only First Roots resets.",{confirmLabel:"Restart tutorial",cancelLabel:"Cancel"});
+ assert.equal(find(body.children.at(-1),"Confirm name"),undefined);
+ find(body.children.at(-1),"Cancel").click();assert.equal(await confirm,false);
+ const accepted=consoleConfirm("Restart the tutorial quest?","Only First Roots resets.",{confirmLabel:"Restart tutorial",cancelLabel:"Cancel"});
+ find(body.children.at(-1),"Restart tutorial").click();assert.equal(await accepted,true);
 });

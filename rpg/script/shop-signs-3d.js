@@ -1,7 +1,7 @@
 import {buildingKind,ARCADE_FACADE} from "./building-style-3d.js";
 // Signs are visual only, derived from the same authored labels used by the maps.
 const names={shop:"General Store",blacksmith:"Blacksmith",forge:"Smeltery",bank:"Bank",ikea:"AxKEA",sawmill:"Sawmill","clover-farmhouse":"Clover Farmhouse","clover-barn":"Cow Barn","clover-coop":"Chicken Coop"};
-export function buildingSign(b){if(b.id==="player-house"||b.label==="Your House")return null;const label=b.label??names[b.id]??names[b.type];return typeof label==="string"&&label.trim()?label.trim():null;}
+export function buildingSign(b){if(b.id==="player-house"||b.label==="Your House"||["house","farmhouse","cottage","legacy-cottage","residential"].includes(b.type))return null;const label=b.label??names[b.id]??names[b.type];return typeof label==="string"&&label.trim()?label.trim():null;}
 export function merchantSign(o){if(o.collected)return null;if(o.type==="collectible-shop")return o.name??o.label??"Collectibles";if(o.type==="exchange-counter")return o.name??o.label??"Grand Exchange";if(o.type==="city-bank")return o.name??o.label??"Bank";return null;}
 export function facadeSignPose(b){
  const w=b.width??1,d=b.height??1,floors=Math.max(1,b.estateExterior?.floors??1);

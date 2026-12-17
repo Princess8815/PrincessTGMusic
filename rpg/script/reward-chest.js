@@ -12,7 +12,7 @@ export function openRewardChest(game){
  const hud=game.servicesHUD;
  if(!hud.open({name:"Dungeon Reward Chest",heading:"Overflow rewards",empty:"No overflow rewards."},"reward-chest"))return;
  const content=hud.content,status=document.createElement("p");status.setAttribute("role","status");
- const entries=document.createElement("div"),intro=document.createElement("p");intro.textContent="Dungeon loot that does not fit in your bank is stored here. Withdraw only; deposits are not allowed.";
+ const entries=document.createElement("div"),intro=document.createElement("p");intro.textContent="Dungeon loot and tutorial rewards that don’t fit in your bank are stored here. Withdraw only; deposits are not allowed.";
  const all=document.createElement("button");all.type="button";all.className="inventory-close";all.textContent="Withdraw all that fits";
  function draw(){
   const rows=chestEntries(game);all.disabled=!rows.length;

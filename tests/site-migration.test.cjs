@@ -78,7 +78,10 @@ try {
  assert.equal(fs.readFileSync(path.join(root,"dist/assets/cd-printables/7-songs-in-7-days-back.png"),"utf8"),"back-art");
  for(const file of ["phoenix.html","break-the-loop.html"])assert.equal(fs.readFileSync(path.join(root,"dist",file),"utf8"),phoenix);
  assert.equal(fs.readFileSync(path.join(root,"dist/break-the-loop.js"),"utf8"),program);
- assert.equal(fs.readFileSync(path.join(root,"dist/rpg/index.html"),"utf8"),normal);
+ const builtRpg=fs.readFileSync(path.join(root,"dist/rpg/index.html"),"utf8");
+ const priority='<script src="../script/app-audio-priority.js"></script>';
+ assert.ok(builtRpg.includes(priority),"RPG retains its audio priority helper in the published build");
+ assert.equal(builtRpg.replace("<head>\n"+priority,"<head>"),normal);
  assert.equal(fs.readFileSync(path.join(root,"dist/rpg/script/game.js"),"utf8"),"export const game = true;");
  assert.equal(JSON.parse(fs.readFileSync(path.join(root,"dist/rpg/json/menu.json"),"utf8")).version,"Alpha 0.01");
  assert.equal(fs.readFileSync(path.join(root,"dist/ads.txt"),"utf8"),ads);

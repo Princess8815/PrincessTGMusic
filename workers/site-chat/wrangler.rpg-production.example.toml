@@ -1,0 +1,21 @@
+name = "princesstg-rpg-chat"
+main = "worker.mjs"
+compatibility_date = "2026-12-10"
+workers_dev = true
+
+# Keep this enabled only after the dedicated DB is initialized and both secrets exist.
+[vars]
+RPG_CHAT_DEPLOYMENT = "production"
+RPG_CHAT_PUBLIC_ENABLED = "no"
+FIREBASE_PROJECT = "music-and-poetry"
+CHAT_OPENAI_MODERATION = "yes"
+CHAT_PREVIEW_SIGNED_IN_OPEN = "yes"
+CHAT_PREVIEW_ENABLED = "no"
+
+[[d1_databases]]
+binding = "CHAT_DB"
+database_name = "princesstg-rpg-chat"
+database_id = "REPLACE_WITH_DEDICATED_PRODUCTION_DATABASE_ID"
+
+[triggers]
+crons = ["0 4 * * *"]

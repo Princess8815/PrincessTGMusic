@@ -8,8 +8,8 @@ This branch retains the original Canvas 2D renderer, movement/collision, world s
 - Menu/Options: options; View/Create/Share (standard browser mapping): map.
 - A/Cross: inventory in world, select in menus. B/Circle: back or dismount.
 - LB/RB or L1/R1: hotbar outside menus; cycle map/inventory/skills/quests/messages/forecast/crafting/options inside menus. A sticky, clickable tab strip shows the current page. In service menus, switch focus between controls and item grids.
-- X/Square: switch tool outside menus, contextual actions in inventory/bank, rotate furniture in placement cursor.
-- Y/Triangle: quick eat in world, buy/sell/withdraw/deposit maximum available and fitting quantity in the general store/bank, or move a stack between hotbar and inventory.
+- X/Square: open Crafting outside menus; contextual actions in inventory/bank.
+- Y/Triangle: switch tools or rotate selected furniture outside menus. Send in chat, transfer all in store/bank, or move a stack between hotbar and inventory.
 - L3: switch combat target.
 - Map/placement canvas: focus the canvas, A to enter cursor mode, stick to move and A to select; B to leave cursor mode.
 - Keyboard and touch remain supported. Right mouse drag rotates the 3D camera. Mobile players use independent MOVE and LOOK sticks, with dedicated gameplay actions in either orientation.

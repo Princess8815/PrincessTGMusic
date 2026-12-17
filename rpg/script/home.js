@@ -1,6 +1,8 @@
+import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js?v=willowfin-title-1";
-import { VillageGame } from "./game.js?v=creator-controller-1";
+import { RpgAudio } from "./audio.js?v=chat-overlay-1";
+import { VillageGame } from "./game.js?v=puddleton-arrow-supplies-1";
+import {installQuickWheel} from "./quick-wheel.js?v=chat-layout-3";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
@@ -12,6 +14,15 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
+const roster=new CharacterRoster(game);
+document.getElementById("open-rpg-mobile-chat")?.addEventListener("click",()=>{
+ if(!game.active)return;
+ game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();
+ const panel=document.getElementById("ptg-global-chat-panel");
+ if(!panel||panel.dispatchEvent(new Event("ptg-rpg-chat-mobile-menu",{cancelable:true})))game.notify("Sign in on the site to use chat.");
+});
+document.addEventListener("ptg-rpg-chat-ping",event=>{if(game.active)audio.playChatPing(event.detail);});
+game.quickWheel=installQuickWheel(game,{openCombat:view=>view==="settings"&&document.getElementById("open-combat-settings").click(),openAdmin:()=>game.adminTest?.openStats()});
 
 function volume(value, fallback) {
   return typeof value === "number" && Number.isFinite(value)
@@ -107,7 +118,9 @@ document.addEventListener("keydown", event => {
   if (!event.repeat) activateAudio();
 }, true);
 
-document.getElementById("play-button").addEventListener("click", () => game.enter());
+document.getElementById("play-button").addEventListener("click", () => roster.open({auto:true}));
+document.getElementById("rpg-characters-button").addEventListener("click",()=>roster.open());
+document.getElementById("rpg-switch-character").addEventListener("click",()=>roster.open());
 document.getElementById("game-options").addEventListener("click", () => {
   game.clearKeys();
   openDialog("options-dialog");
@@ -143,6 +156,9 @@ document.addEventListener("visibilitychange", () => {
   audio.setHidden(document.hidden);
   if (!document.hidden) activateAudio();
 });
+window.addEventListener("storage", event => {
+  if(event.key===SETTINGS_KEY)applySettings(loadSettings());
+});
 window.addEventListener("pagehide", () => audio.setHidden(true));
 window.addEventListener("pageshow", event => {
   if (event.persisted) {
@@ -155,4 +171,4 @@ for(const b of document.querySelectorAll("[data-rpg-feedback]"))b.addEventListen
 applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();
-try{if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}}catch{}
+try{if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}else roster.resume();}catch{}

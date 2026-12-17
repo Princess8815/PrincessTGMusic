@@ -3,8 +3,8 @@ test("all tool tiers have shaped models and correct metal colors",()=>{for(const
 test("resource tools remain equipped without occupying the cycling hotbar",()=>{
  const equipment=new Equipment(Object.fromEntries(TOOL_TYPES.map(type=>["rusty_"+type,{toolType:type}])));
  const available=farmContext=>ToolSlot.prototype.availableTypes.call({equipment,farmContext});
- assert.deepEqual(ROTATING_TOOLS,["sword","hoe","watering_can"]);
- assert.deepEqual(available(true),["sword","hoe","watering_can"]);
+ assert.deepEqual(ROTATING_TOOLS,["sword","hoe","seed_bag","watering_can"]);
+ assert.deepEqual(available(true),["sword","hoe","seed_bag","watering_can"]);
  assert.deepEqual(available(false),["sword"]);
  for(const type of ["hatchet","pickaxe","fishing_rod"]){
   assert.equal(equipment.get(type)?.id,"rusty_"+type);
