@@ -7,7 +7,7 @@ import {fireStrength} from "./campfire.js";
 import {drawEstateObject,FURNITURE} from "./construction.js";
 import {levelColor,playerCombatLevel} from "./monster-config.js";
 import { centerOf } from "./world.js";
-import {drawFarmTile,farmTargets} from "./farming.js";
+import {drawFarmTile,farmTargets} from "./farming.js?v=central-crops-1";
 import {SLAM_RADIUS,slamPose} from "./boss-slam.js";
 import {wateringCanSource} from "./watering-can-art.js";
 const COLORS={"?":"#bca678","^":"#777f87","|":"#987f6b","!":"#a27842","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8fb875",P:"#d9bf8c",W:"#518fa5",B:"#b99463",T:"#80aa70",O:"#80aa70",H:"#a1bd80",R:"#8fb875",F:"#b2c792",L:"#8ab06e",S:"#8fb875"};

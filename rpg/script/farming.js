@@ -2,6 +2,8 @@ import {drawPlant2D} from "./plant-visuals.js";
 import {EXTRA_CROPS} from "./crop-catalog.js";
 import {constructionBlocked} from "./construction.js";
 import {calendarAt} from "./calendar.js";
+import {worldTimestamp} from "./central-world-clock.js?v=central-1";
+const farmWallNow=()=>Math.floor(worldTimestamp());
 import {ownedLand,MAX_FARM_PLOTS} from "./farm-land.js";
 import {nearbyWater,regionAtTile} from "./geography.js";
 import {regionalWeather,watersCrops} from "./weather.js";
@@ -41,7 +43,7 @@ export function captureFarmPlots(world){
   return {x,y,crop:p.crop??null,growth:p.growth,watered:p.watered,dead:p.dead===true,...(hasCropTiming(p)?{timedAtMs:p.timedAtMs,growthMs:p.growthMs,wetUntilMs:p.wetUntilMs}:{})};
  });
 }
-export function restoreFarm(game,pos,now=Date.now()){
+export function restoreFarm(game,pos,now=farmWallNow()){
  const stored=Array.isArray(pos?.farmTiles)?pos.farmTiles.filter(v=>v&&Number.isSafeInteger(v.x)&&Number.isSafeInteger(v.y)).map(v=>[key(v.x,v.y),v]):Object.entries(pos?.farmPlots??{});
  const plots={};let migrated=0;for(const [k,v] of stored){
   if(!/^\d+,\d+$/.test(k)||!v||typeof v!=="object")continue;
@@ -69,7 +71,7 @@ function rainingOnFarm(g,minutes){
  const region=farmWeatherRegion(g.world);
  return !!region&&watersCrops(regionalWeather(region,minutes).condition);
 }
-export function advanceFarm(g,now=Date.now(),worldMinutes=g.worldMinute?.()??g.clock.minutes){
+export function advanceFarm(g,now=farmWallNow(),worldMinutes=g.worldMinute?.()??g.clock.minutes){
  const day=farmDay(g.clock.minutes),tick=Math.floor(now/1000),last=g.world.farmWallMs;
  g.farmLastDay=day;
  if(g.farmTick===tick&&last<=now)return;
@@ -86,7 +88,7 @@ export function advanceFarm(g,now=Date.now(),worldMinutes=g.worldMinute?.()??g.c
  }
  g.farmMigrationDay=undefined;
 }
-function waterNewPlotsInRain(g,now=Date.now()){
+function waterNewPlotsInRain(g,now=farmWallNow()){
  if(!rainingOnFarm(g,g.worldMinute?.()??g.clock.minutes))return;
  const day=farmDay(g.clock.minutes);
  for(const p of Object.values(g.world.farmPlots??{}))if(!p.dead){wetCropPlot(p,cropDefs(g.world)[p.crop],now,day);p.watered=day;}
@@ -100,16 +102,16 @@ function plantMenu(g){
  const content=hud.content,draw=()=>{
   content.replaceChildren();const plots=Object.values(g.world.farmPlots).filter(p=>!p.crop),season=calendarAt(g.clock.minutes).season;
   const heading=document.createElement("p");heading.textContent=plots.length+" empty tilled plots · Farm season: "+season;content.append(heading);
-  const eligible=Object.values(cropDefs(g.world)).filter(d=>d.seasons.includes(season));const wild=Math.min(plots.length,g.inventory.count("wild_seed"));if(wild&&eligible.length){const b=document.createElement("button");b.textContent="Plant "+wild+" wild seeds · any seasonal crop";b.onclick=()=>{if(!g.inventory.exchange([{id:"wild_seed",quantity:wild}],[]))return;const now=Date.now(),day=farmDay(g.clock.minutes);for(const p of plots.slice(0,wild)){const d=eligible[Math.floor(Math.random()*eligible.length)];seedCropPlot(p,d,now,day);}waterNewPlotsInRain(g,now);draw();};content.append(b);}
+  const eligible=Object.values(cropDefs(g.world)).filter(d=>d.seasons.includes(season));const wild=Math.min(plots.length,g.inventory.count("wild_seed"));if(wild&&eligible.length){const b=document.createElement("button");b.textContent="Plant "+wild+" wild seeds · any seasonal crop";b.onclick=()=>{if(!g.inventory.exchange([{id:"wild_seed",quantity:wild}],[]))return;const now=farmWallNow(),day=farmDay(g.clock.minutes);for(const p of plots.slice(0,wild)){const d=eligible[Math.floor(Math.random()*eligible.length)];seedCropPlot(p,d,now,day);}waterNewPlotsInRain(g,now);draw();};content.append(b);}
   for(const d of Object.values(cropDefs(g.world))){
    const id=d.id+"_seed",count=g.inventory.count(id),n=Math.min(count,plots.length);if(!count)continue;const b=document.createElement("button");b.type="button";b.className="farm-seed-choice";b.textContent=d.name+" · Lv "+d.level+" · "+cropDurationLabel(cropDurationMs(d))+" to grow while moist · "+d.seasons.join(", ")+" · "+count+" seeds · Plant "+n;
    b.disabled=!n||g.player.skills.farming.level<d.level||!d.seasons.includes(season);
-   b.onclick=()=>{if(b.disabled||!g.inventory.exchange([{id,quantity:n}],[]))return;const now=Date.now(),day=farmDay(g.clock.minutes);for(const p of plots.slice(0,n))seedCropPlot(p,d,now,day);waterNewPlotsInRain(g,now);g.audio.playEffect("pickup");g.notify("Planted "+n+" "+d.name+" seeds.");draw();};content.append(b);
+   b.onclick=()=>{if(b.disabled||!g.inventory.exchange([{id,quantity:n}],[]))return;const now=farmWallNow(),day=farmDay(g.clock.minutes);for(const p of plots.slice(0,n))seedCropPlot(p,d,now,day);waterNewPlotsInRain(g,now);g.audio.playEffect("pickup");g.notify("Planted "+n+" "+d.name+" seeds.");draw();};content.append(b);
   }
  };draw();
 }
 export function cropReady(world,plot){const d=cropDefs(world)[plot?.crop];return !!d&&!plot.dead&&(hasCropTiming(plot)?plot.growthMs>=cropDurationMs(d):plot.growth>=d.days);}
-function plotMoisture(g,p){return soilMoisture(p,g.world.farmWallMs??Date.now(),farmDay(g.clock.minutes));}
+function plotMoisture(g,p){return soilMoisture(p,g.world.farmWallMs??farmWallNow(),farmDay(g.clock.minutes));}
 export function readyFarmPlot(g){const near=nearbyPlot(g);return cropReady(g.world,near?.plot)?near:null;}
 export function priorityFarmPlot(g){const near=nearbyPlot(g);return near&&(cropReady(g.world,near.plot)||near.plot.dead||!near.plot.crop)?near:null;}
 export function farmPrompt(g){
@@ -128,12 +130,12 @@ export function priorityWateringCan(g){if(g.player?.tool?.toolType!=="watering_c
 export function interactFarm(g){
  const prompt=farmPrompt(g);if(!prompt)return false;
  const p=g.player,type=p.tool?.toolType,plots=g.world.farmPlots??={},near=nearbyPlot(g);
- if(cropReady(g.world,near?.plot)){const d=cropDefs(g.world)[near.plot.crop];if(!g.inventory.add(d.id,1)){g.notify("Inventory full.");return true;}clearCropPlot(near.plot,Date.now());g.gainXp("farming",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");g.notify("Harvested "+d.name+".");return true;}
- if(near?.plot.dead){clearCropPlot(near.plot,Date.now());g.notify("Cleared dead crop.");return true;}
+ if(cropReady(g.world,near?.plot)){const d=cropDefs(g.world)[near.plot.crop];if(!g.inventory.add(d.id,1)){g.notify("Inventory full.");return true;}clearCropPlot(near.plot,farmWallNow());g.gainXp("farming",d.xp);g.skillsHUD.render();g.audio.playEffect("pickup");g.notify("Harvested "+d.name+".");return true;}
+ if(near?.plot.dead){clearCropPlot(near.plot,farmWallNow());g.notify("Cleared dead crop.");return true;}
  if(near&&!near.plot.crop){plantMenu(g);return true;}
  if(type==="watering_can"&&nearbyWater(g.scene,p)){g.waterSupply[g.tools.currentId]=p.tool.capacity;g.notify("Watering can refilled.");g.audio.playEffect("pickup");return true;}
  if(type==="watering_can"&&prompt.startsWith("E · Water plots")){
-  const day=farmDay(g.clock.minutes),now=Date.now(),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>plots[key(t.x,t.y)]).filter(v=>v?.crop&&!v.dead&&!cropReady(g.world,v)&&soilMoisture(v,now,day)<100),n=Math.min(g.waterSupply[id]??0,targets.length);
+  const day=farmDay(g.clock.minutes),now=farmWallNow(),id=g.tools.currentId,targets=farmTargets(g.scene,p).map(t=>plots[key(t.x,t.y)]).filter(v=>v?.crop&&!v.dead&&!cropReady(g.world,v)&&soilMoisture(v,now,day)<100),n=Math.min(g.waterSupply[id]??0,targets.length);
   for(const v of targets.slice(0,n)){wetCropPlot(v,cropDefs(g.world)[v.crop],now,day);v.watered=day;}g.waterSupply[id]=(g.waterSupply[id]??0)-n;g.notify(n?"Watered "+n+" plots.":targets.length?"Refill your watering can at a water source.":"These plots are already watered.");if(n){g.audio.playEffect("interact");}return true;
  }
  if(type==="hoe"&&prompt==="E · Till soil"){const tiles=farmTargets(g.scene,p).filter(t=>!plots[key(t.x,t.y)]).slice(0,Math.max(0,MAX_FARM_PLOTS-Object.keys(plots).length));if(!tiles.length){g.notify("Farm plot limit reached.");return true;}for(const t of tiles)plots[key(t.x,t.y)]={crop:null,growth:0,watered:-1,dead:false};waterNewPlotsInRain(g);g.notify("Tilled "+tiles.length+" plots.");if(tiles.length){g.audio.playEffect("mine");}return true;}
@@ -141,7 +143,7 @@ export function interactFarm(g){
 }
 export function drawFarmTile(c,world,x,y,t){
  const p=world.farmPlots?.[key(x,y)];if(!p)return;
- c.fillStyle=soilMoisture(p,world.farmWallMs??Date.now(),world.currentFarmDay)>0?"#654632":"#9b6c42";c.fillRect(x*t+3,y*t+3,t-6,t-6);
+ c.fillStyle=soilMoisture(p,world.farmWallMs??farmWallNow(),world.currentFarmDay)>0?"#654632":"#9b6c42";c.fillRect(x*t+3,y*t+3,t-6,t-6);
  c.strokeStyle="#593b2a";c.lineWidth=1;for(let i=1;i<=3;i++){c.beginPath();c.moveTo(x*t+5,y*t+i*t/4);c.lineTo((x+1)*t-5,y*t+i*t/4);c.stroke();}
  if(!p.crop)return;const d=cropDefs(world)[p.crop],cx=(x+.5)*t,cy=(y+.5)*t;
  const ready=cropReady(world,p);
