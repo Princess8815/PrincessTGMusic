@@ -7,7 +7,7 @@ import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-ar
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
-import {DetailedWorldMap} from "./detailed-world-map.js?v=weapon-zones-1";
+import {DetailedWorldMap,worldPins} from "./detailed-world-map.js?v=map-navigation-1";
 import {paintSafeZones} from "./weapon-zones.js";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaAtGlobal,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
@@ -84,27 +84,145 @@ export function mapBounds(world,scene,player,mode){
  const region=world.regions.find(r=>y>=r.startY&&y<r.endY&&x>=(r.startX??0)&&x<(r.endX??world.width))??world.regions[0];
  return {world,x:region.startX??0,y:region.startY,width:(region.endX??world.width)-(region.startX??0),height:region.endY-region.startY};
 }
+// Compare in screen pixels so pad aim assistance works at every zoom and aspect ratio.
+export function hitMapMarker(hits,point,scaleX=1,scaleY=1,radius=17){
+ let best=null,dist=radius;
+ for(const hit of hits){
+  const d=Math.hypot((hit.px-point.x)*scaleX,(hit.py-point.y)*scaleY);
+  if(d<dist){dist=d;best=hit;}
+ }
+ return best??hits.find(h=>h.bounds&&point.x>=h.bounds[0]&&point.x<=h.bounds[2]&&point.y>=h.bounds[1]&&point.y<=h.bounds[3])??null;
+}
+export function localMapView(width,height,view){
+ const zoom=view.zoom,cx=Math.max(.5/zoom,Math.min(1-.5/zoom,view.x)),cy=Math.max(.5/zoom,Math.min(1-.5/zoom,view.y));
+ return {zoom,x:cx,y:cy,left:(cx-.5/zoom)*width,top:(cy-.5/zoom)*height};
+}
 export class MapHUD{
  constructor(game){
   this.game=game;this.mode="area";this.dialog=document.getElementById("map-dialog");
   this.canvas=document.getElementById("rpg-map-canvas");this.title=document.getElementById("rpg-map-title");this.legend=document.getElementById("rpg-map-caption");
   this.area=document.getElementById("rpg-area-map");this.world=document.getElementById("rpg-world-map");
-  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world"){if(this.placingWaypoint)this.placeOnMap(this.detail.point(e));else this.selectAtlas(e);}};this.canvas.addEventListener("contextmenu",e=>{e.preventDefault();this.placeOnMap(this.detail.point(e));});this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
+  this.nearby=document.getElementById("rpg-nearby-map");this.selection=document.getElementById("rpg-atlas-selection");this.travel=document.getElementById("rpg-atlas-travel");this.back=document.getElementById("rpg-atlas-return");this.mini=document.getElementById("rpg-minimap");this.nearby.onclick=()=>this.setMode("nearby");document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();this.canvas.onclick=e=>{if(this.mode!=="world")this.inspectPoint(this.detail.point(e));};this.canvas.addEventListener("contextmenu",e=>{e.preventDefault();this.dropWaypoint(this.detail.point(e));});this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;this.selection.after(this.landButton);this.detail=new DetailedWorldMap(this);this.setupMapControls();this.travel.onclick=()=>{if(this.selected&&this.game.expedition.enter(this.game,this.selected.x,this.selected.y))this.close();};this.back.onclick=null;
   this.placeButton=document.getElementById("rpg-waypoint-place");this.clearWaypointButton=document.getElementById("rpg-waypoint-clear");this.waypointStatus=document.getElementById("rpg-waypoint-status");
   this.placeButton.onclick=()=>{this.placingWaypoint=!this.placingWaypoint;this.syncWaypointTools();};
   this.clearWaypointButton.onclick=()=>this.commitWaypoint(null);
   this.canvas.addEventListener("keydown",e=>{if(e.key==="Enter"&&this.placingWaypoint){e.preventDefault();this.placeOnMap({x:this.canvas.width/2,y:this.canvas.height/2});}});
   this.area.addEventListener("click",()=>this.setMode("area"));this.world.addEventListener("click",()=>this.setMode("world"));
   document.getElementById("close-map").addEventListener("click",()=>this.dialog.close());
-  this.dialog.addEventListener("close",()=>{this.placingWaypoint=false;game.clearKeys();if(game.active)game.canvas.focus();});
+  this.dialog.addEventListener("close",()=>{this.placingWaypoint=false;this.controllerAim=this.mouseAim=null;this.hint.hidden=true;this.setMarkerSettings(false);game.clearKeys();if(game.active)game.canvas.focus();});
   window.addEventListener("resize",()=>{if(this.dialog.open)this.draw();});
  }
  toggle(){
   if(!this.game.active||!this.game.world||document.querySelector("dialog[open]:not(#map-dialog)"))return;
-  this.game.clearKeys();if(this.dialog.open)this.dialog.close();else{this.mode="area";this.dialog.showModal();this.draw();}
+  this.game.clearKeys();if(this.dialog.open)this.dialog.close();else{this.mode=this.lastMode??"area";this.dialog.showModal();this.draw();this.canvas.focus({preventScroll:true});}
  }
  close(){if(this.dialog.open)this.dialog.close();}
- setMode(mode){this.mode=mode;this.selected=null;this.draw();}
+ setMode(mode){this.mode=this.lastMode=mode;this.selected=null;this.localView={zoom:1,x:.5,y:.5};this.mouseAim=null;this.draw();}
+ setupMapControls(){
+  const get=id=>document.getElementById(id);
+  this.markerToggle=get("rpg-map-markers");this.markerPanel=get("rpg-map-marker-panel");
+  this.hint=get("rpg-map-controller-help");this.hoverName=get("rpg-map-hit-name");
+  this.aim=get("rpg-map-aim");this.highlight=document.createElement("div");this.highlight.className="rpg-map-highlight";this.highlight.hidden=true;this.aim.after(this.highlight);
+  this.zoomLabel=get("world-map-zoom");
+  const zoom=f=>this.zoomMap(f,{x:this.canvas.width/2,y:this.canvas.height/2});
+  get("world-map-plus").onclick=()=>zoom(1.5);get("world-map-minus").onclick=()=>zoom(1/1.5);
+  get("world-map-reset").onclick=()=>{if(this.mode==="world"){this.detail.zoom=1;this.detail.cx=this.detail.cy=48;this.detail.draw();}else{this.localView={zoom:1,x:.5,y:.5};this.paintLocalView();}};
+  get("world-map-center").onclick=()=>{if(this.mode==="world"){const p=worldPins(this.game).find(p=>p.type==="player");if(p){this.detail.cx=p.x;this.detail.cy=p.y;this.detail.zoom=Math.max(this.detail.zoom,55);this.detail.draw();}}else{this.localView={zoom:1,x:.5,y:.5};this.paintLocalView();}};
+  this.canvas.addEventListener("wheel",e=>{if(this.mode==="world")return;e.preventDefault();if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){this.panMap(e.deltaX||e.deltaY,e.shiftKey?0:e.deltaY);return;}this.zoomMap(Math.exp(-Math.max(-200,Math.min(200,e.deltaY))*.003),this.detail.point(e));},{passive:false});
+  this.markerToggle.onclick=()=>this.setMarkerSettings(this.markerPanel.hidden,true);
+  get("rpg-map-markers-done").onclick=()=>this.setMarkerSettings(false,true);
+  this.canvas.addEventListener("pointermove",e=>{if(!e.isTrusted)return;this.controllerAim=null;const r=this.canvas.getBoundingClientRect();this.mouseAim={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};this.refreshMapAim();});
+  this.canvas.addEventListener("pointerleave",()=>{this.mouseAim=null;this.refreshMapAim();});
+  this.canvas.addEventListener("keydown",e=>{
+   if(e.ctrlKey||e.altKey||e.metaKey)return;
+   const key=e.key.toLowerCase(),point=this.pointFor(this.controllerAim??{x:.5,y:.5});
+   if(key==="x"){e.preventDefault();this.setMarkerSettings(this.markerPanel.hidden,true);}
+   if(key==="y"){e.preventDefault();this.dropWaypoint(point);}
+   if(key==="enter"&&!this.placingWaypoint){e.preventDefault();this.inspectPoint(point);}
+   const d={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
+   if(d&&this.mode!=="world"){e.preventDefault();const a=this.controllerAim??{x:.5,y:.5};this.controllerAim={x:Math.max(.015,Math.min(.985,a.x+d[0]*.035)),y:Math.max(.015,Math.min(.985,a.y+d[1]*.035))};this.refreshMapAim();}
+   if(this.mode!=="world"&&["+","=","-"].includes(key)){e.preventDefault();this.zoomMap(key==="-"?1/1.35:1.35,point);}
+  });
+ }
+ setMarkerSettings(open,focus=false){
+  this.markerPanel.hidden=!open;this.markerToggle.setAttribute("aria-expanded",String(open));
+  if(open)this.mouseAim=null;
+  if(focus)(open?this.markerPanel.querySelector("input"):this.markerToggle)?.focus({preventScroll:true});
+  this.refreshMapAim();
+ }
+ refreshMarkerVisibility(){
+  const detail=this.selection.textContent;
+  if(this.mode==="world")this.detail.draw();else{this.draw();this.selection.textContent=detail;}
+ }
+ pointFor(aim){return {x:aim.x*this.canvas.width,y:aim.y*this.canvas.height};}
+ get mapView(){return this.localView??{zoom:1,x:.5,y:.5};}
+ localPoint(point){const v=localMapView(this.canvas.width,this.canvas.height,this.mapView);return {x:v.left+point.x/v.zoom,y:v.top+point.y/v.zoom};}
+ zoomMap(factor,point){
+  if(this.mode==="world"){this.detail.scale(factor,point);return;}
+  const c=this.canvas,p=this.localPoint(point),zoom=Math.max(1,Math.min(16,this.mapView.zoom*factor));
+  if(zoom===this.mapView.zoom)return;
+  this.localView=localMapView(c.width,c.height,{zoom,x:(p.x+(c.width/2-point.x)/zoom)/c.width,y:(p.y+(c.height/2-point.y)/zoom)/c.height});this.paintLocalView();
+ }
+ panMap(dx,dy){
+  if(this.mode==="world"){this.detail.pan(-dx,-dy);return;}
+  const c=this.canvas,v=this.mapView;if(v.zoom<=1)return;
+  this.localView=localMapView(c.width,c.height,{zoom:v.zoom,x:v.x+dx/(c.width*v.zoom),y:v.y+dy/(c.height*v.zoom)});
+  if(v.x!==this.localView.x||v.y!==this.localView.y)this.paintLocalView();
+ }
+ captureLocalMap(){
+  const c=this.canvas,b=this.localRaster??=document.createElement("canvas");b.width=c.width;b.height=c.height;b.getContext("2d").drawImage(c,0,0);
+  this.paintLocalView();
+ }
+ paintLocalView(){
+  const c=this.canvas,b=this.localRaster;if(!b)return;
+  const v=localMapView(c.width,c.height,this.mapView),ctx=c.getContext("2d");
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(b,v.left,v.top,b.width/v.zoom,b.height/v.zoom,0,0,c.width,c.height);
+  this.zoomLabel.textContent=Number(v.zoom.toFixed(1))+"\u00d7";this.refreshMapAim();
+ }
+ mapHit(point){
+  const rect=this.canvas.getBoundingClientRect(),isWorld=this.mode==="world",zoom=isWorld?1:this.mapView.zoom;
+  return hitMapMarker(isWorld?this.detail.hits:this.localHits??[],isWorld?point:this.localPoint(point),rect.width/this.canvas.width*zoom,rect.height/this.canvas.height*zoom);
+ }
+ refreshMapAim(){
+  if(!this.aim)return;
+  const aim=this.controllerAim??this.mouseAim,shown=!!aim&&this.dialog.open&&this.markerPanel.hidden,point=shown?this.pointFor(aim):null;
+  const hit=point&&this.mapHit(point),c=this.canvas,rect=c.getBoundingClientRect(),stage=c.parentElement.getBoundingClientRect();
+  const locate=(el,x,y)=>{
+   el.style.left=(rect.left-stage.left+(x/c.width)*rect.width-c.parentElement.clientLeft)+"px";
+   el.style.top=(rect.top-stage.top+(y/c.height)*rect.height-c.parentElement.clientTop)+"px";
+  };
+  this.aim.hidden=!shown||!this.controllerAim;
+  if(!this.aim.hidden)locate(this.aim,point.x,point.y);
+  this.highlight.hidden=!hit;
+  if(hit){
+   let x=hit.px,y=hit.py;
+   if(this.mode!=="world"){const v=localMapView(c.width,c.height,this.mapView);x=(x-v.left)*v.zoom;y=(y-v.top)*v.zoom;}
+   this.highlight.hidden=x<0||y<0||x>c.width||y>c.height;
+   if(!this.highlight.hidden)locate(this.highlight,x,y);
+  }
+  const label=hit?hit.name:shown?"Aim at a building, quest, or marker to highlight it.":"Hover over a marker to highlight it.";
+  if(this.hoverName.textContent!==label)this.hoverName.textContent=label;
+ }
+ inspectHit(hit){
+  this.landButton.hidden=true;
+  const coordinates=Number.isFinite(hit.x)?areaCoordinateLabel({x:Math.floor(hit.x),y:Math.floor(hit.y)}):tileCoordinateLabel(tileCoordinates(hit.tileX,hit.tileY,hit.scene??"outside"));
+  this.selection.textContent=[hit.name,hit.detail,coordinates].filter(Boolean).join(" · ");
+ }
+ inspectPoint(point){
+  if(this.mode==="world"){this.detail.select(point);return;}
+  if(this.placingWaypoint){this.placeOnMap(point);return;}
+  const hit=this.mapHit(point);
+  if(hit){this.inspectHit(hit);return;}
+  const native=this.localPoint(point),r=this.canvas.getBoundingClientRect();
+  this.selectAtlas({clientX:r.left+native.x/this.canvas.width*r.width,clientY:r.top+native.y/this.canvas.height*r.height});
+ }
+ dropWaypoint(point){
+  const hit=this.mapHit(point);
+  if(hit?.waypoint){this.commitWaypoint(hit.waypoint);return true;}
+  return this.placeOnMap(hit?.mapPoint??point);
+ }
+ addLocalHit(hit){const c=this.canvas;if(this.detail.enabled.has(hit.type)&&hit.px>=0&&hit.py>=0&&hit.px<c.width&&hit.py<c.height)this.localHits.push(hit);}
+
  get waypoint(){
   const wp=this.game.featureState?.mapWaypoint;
   return wp&&typeof wp.scene==="string"&&Number.isFinite(wp.x)&&Number.isFinite(wp.y)?wp:null;
@@ -122,6 +240,7 @@ export class MapHUD{
   this.placingWaypoint=false;this.draw();void this.game.saves?.save?.();
  }
  placeOnMap(point){
+ if(this.mode!=="world")point=this.localPoint(point);
   let x,y,scene="outside";
   if(this.mode==="world"){
    const atlas=this.detail.atlasPoint(point);
@@ -148,10 +267,13 @@ export class MapHUD{
    y:((g.world.returnPoints?.[g.player.mapId]?.y??g.world.houseReturn?.y??0)+.5)*scene.tileSize,mapId:scene.id}}});
   return {quest:g.player.devEditing?null:trackedQuestTarget(query,g.questLog?.tracked),waypoint:this.waypoint?aimMapDestination(query,this.waypoint):null};
  }
- drawNavigation(ctx,scene,project,width,height){
+ drawNavigation(ctx,scene,project,width,height,hits=this.localHits){
   const {quest,waypoint}=this.mapNavigation(scene);
-  if(quest)drawMapPointer(ctx,project(quest),width,height,"#55baff");
-  if(waypoint)drawMapPointer(ctx,project(waypoint),width,height,"#ff626b");
+  for(const [q,type,color,name] of [[quest,"quest","#55baff",quest?.label??"Tracked quest"],[waypoint,"waypoint","#ff626b","Your waypoint"]]){
+   if(!q||(type==="quest"&&!this.detail.enabled.has("quest")))continue;
+   const p=project(q);drawMapPointer(ctx,p,width,height,color);
+   if(p.x>=0&&p.y>=0&&p.x<width&&p.y<height)hits?.push({type,name,detail:type==="quest"?"Tracked objective":"Red waypoint",px:p.x,py:p.y,waypoint:{x:q.x,y:q.y,scene:scene.id}});
+  }
  }
  position(){const g=this.game;return g.player.mapId==="outside"?areaAtGlobal(g.player.x/g.world.tileSize,g.player.y/g.world.tileSize)??legacyArea(g.world,g.player):legacyArea(g.world,g.player);}
  selectAtlas(e){
@@ -187,12 +309,20 @@ export class MapHUD{
   const px=world?Math.floor(p.x/3):1,py=world?Math.floor(p.y/3):1;
   drawPlayerArrow(ctx,(px+.5)*size,(py+.5)*size,playerMapDirection(this.game.player,this.game.renderer),world?5:10);
   this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Farm land: green owned · yellow for sale · brown adjoining purchase required · Pink arrow: your facing direction";
+  this.localHits=[];
+  for(const h of worldPins(this.game).filter(h=>h.type!=="player")){
+   const px=(h.x-p.x+1)*size,py=(h.y-p.y+1)*size;
+   if(px<0||py<0||px>=this.canvas.width||py>=this.canvas.height||!this.detail.enabled.has(h.type))continue;
+   ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fillStyle=h.color??"#fff1cc";ctx.fill();ctx.strokeStyle="#18313a";ctx.stroke();
+   this.addLocalHit({...h,px,py,waypoint:{...atlasWaypoint(h.x,h.y),scene:"outside"}});
+  }
   this.drawNavigation(ctx,this.game.world,q=>({x:(toAtlasAxis(q.x,HOME_X)/CHUNK-p.x+1)*size,y:(toAtlasAxis(q.y,HOME_Y)/CHUNK-p.y+1)*size}),this.canvas.width,this.canvas.height);
   this.legend.textContent+=" · Blue: tracked quest · Red: waypoint · Cyan outlines: safe zones";
   const a=this.selected;this.selection.textContent=a?a.name+" · "+areaCoordinateLabel(a)+" · "+(access(a,this.game.player)||"Open"):"";
   this.travel.hidden=true;
   this.back.hidden=true;
   if(a)selectLand(this,a.x,a.y);
+  this.captureLocalMap();
  }
  drawMinimap(now){
   const g=this.game,w=g.scene,p=g.player,c=this.mini.getContext("2d"),size=6,t=w.tileSize,center=72;
@@ -236,9 +366,10 @@ export class MapHUD{
   this.syncWaypointTools();
   this.area.setAttribute("aria-pressed",String(this.mode==="area"));this.world.setAttribute("aria-pressed",String(this.mode==="world"));this.nearby.setAttribute("aria-pressed",String(this.mode==="nearby"));
   this.travel.hidden=true;this.back.hidden=true;this.landButton.hidden=true;this.selection.textContent="";
-  this.detail.controls.hidden=this.mode!=="world";this.canvas.classList.toggle("detailed-atlas",this.mode==="world");this.canvas.tabIndex=0;
+  document.getElementById("world-map-center").hidden=this.mode!=="world";this.canvas.classList.toggle("detailed-atlas",this.mode==="world");this.canvas.tabIndex=0;
   if(this.mode==="world"){this.detail.draw();return;}
   if(this.mode!=="area"){this.drawAtlas();return;}
+  this.localHits=[];
   const g=this.game,b=mapBounds(g.world,g.scene,g.player,this.mode),w=b.world,overview=this.mode==="world";
   const ctx=this.canvas.getContext("2d"),size=overview?Math.min(7,Math.max(3,Math.floor(400/b.height))):Math.min(24,Math.max(6,Math.floor(660/Math.max(b.width,b.height))));
   const width=b.width*size,height=b.height*size;
@@ -260,12 +391,18 @@ export class MapHUD{
    if(building.y>=b.y+b.height||building.y+building.height<=b.y||building.x>=b.x+b.width||building.x+building.width<=b.x)continue;
    ctx.fillStyle=({shop:"#d3a05e",blacksmith:"#6c8792",forge:"#ae6650",bank:"#8da587",sawmill:"#b88650"})[building.type]??"#b97278";
    ctx.fillRect((building.x-b.x)*size,(building.y-b.y)*size,building.width*size,building.height*size);
-   if(!overview)label(building.label,(building.x+building.width/2-b.x)*size,(building.y+building.height/2-b.y)*size);
+   const left=(building.x-b.x)*size,top=(building.y-b.y)*size,right=left+building.width*size,bottom=top+building.height*size;
+   if(building.label&&this.detail.enabled.has("building")){
+    label(building.label,(left+right)/2,(top+bottom)/2);
+    const entry=(w.portals??[]).find(q=>q.x>=building.x-1&&q.y>=building.y-1&&q.x<=building.x+building.width&&q.y<=building.y+building.height&&(/^Enter /.test(q.label??"")));
+    this.addLocalHit({type:"building",name:building.label,detail:"Building",px:(left+right)/2,py:(top+bottom)/2,bounds:[left,top,right,bottom],tileX:building.x,tileY:building.y,scene:w.id,waypoint:{x:(entry?.x??Math.floor(building.x+building.width/2))+.5,y:(entry?.y??Math.floor(building.y+building.height/2))+.5,scene:w.id}});
+   }
   }
   if(!overview)for(const o of w.objects??[]){
    if(o.collected||o.y<b.y||o.y>=b.y+b.height||o.x<b.x||o.x>=b.x+b.width)continue;
    ctx.fillStyle=o.type==="lodestone"?"#d8b5ff":o.type==="npc"?"#f4d393":o.type==="sign"?"#795c3d":"#f7eee0";
    ctx.beginPath();ctx.arc((o.x+.5-b.x)*size,(o.y+.5-b.y)*size,Math.max(2,size*.14),0,Math.PI*2);ctx.fill();
+   if(o.type==="npc"&&o.name)this.addLocalHit({type:"building",name:o.name,detail:"Villager",px:(o.x+.5-b.x)*size,py:(o.y+.5-b.y)*size,tileX:Math.floor(o.x),tileY:Math.floor(o.y),scene:w.id,waypoint:{x:Math.floor(o.x)+.5,y:Math.floor(o.y)+.5,scene:w.id}});
   }
   if(!overview)for(const e of w.enemies??[]){if(e.hp<=0||e.x/w.tileSize<b.x||e.x/w.tileSize>=b.x+b.width||e.y/w.tileSize<b.y||e.y/w.tileSize>=b.y+b.height)continue;ctx.fillStyle="#dc6271";ctx.beginPath();ctx.arc((e.x/w.tileSize-b.x)*size,(e.y/w.tileSize-b.y)*size,Math.max(2,size*.2),0,Math.PI*2);ctx.fill();}
   if(overview){
@@ -278,8 +415,8 @@ export class MapHUD{
   const px=((pos?pos.x+.5:g.player.x/w.tileSize)-b.x)*size,py=((pos?pos.y+.5:g.player.y/w.tileSize)-b.y)*size;
   drawPlayerArrow(ctx,px,py,playerMapDirection(g.player,g.renderer),Math.max(8,Math.min(13,size*.55)));
   for(const portal of w.portals??[]){if(portal.target!=="hedge-maze"||portal.x<b.x||portal.y<b.y||portal.x>=b.x+b.width||portal.y>=b.y+b.height)continue;const x=(portal.x+.5-b.x)*size,y=(portal.y+.5-b.y)*size;drawMoleMarker(ctx,x,y,Math.max(6,size*.36));label("Mole\'s Hedge Maze",Math.max(75,Math.min(width-75,x)),Math.max(10,y-16));}
-  const markers=questMarkers(g,b);
-  for(const q of markers)drawQuestIcon(ctx,{...q,x:q.x*size,y:q.y*size},Math.max(8,Math.min(13,size*.43)));
+  const markers=this.detail.enabled.has("quest")?questMarkers(g,b):[];
+  for(const q of markers){const x=q.x+b.x,y=q.y+b.y;drawQuestIcon(ctx,{...q,x:q.x*size,y:q.y*size},Math.max(8,Math.min(13,size*.43)));this.addLocalHit({type:"quest",name:q.name,detail:q.status+" | "+q.label,px:q.x*size,py:q.y*size,tileX:Math.floor(x),tileY:Math.floor(y),scene:w.id,waypoint:{x,y,scene:w.id}});}
   this.drawNavigation(ctx,w,q=>({x:(q.x-b.x)*size,y:(q.y-b.y)*size}),width,height);
   drawHomeMapKey(ctx,homeVector(g),width);
   this.canvas.setAttribute("aria-label",this.title.textContent+" showing terrain, player position"+(markers.length?", quests: "+markers.map(q=>q.name+" ("+q.status+")").join(", "):""));
@@ -287,6 +424,7 @@ export class MapHUD{
   this.legend.textContent+=" · "+tileCoordinateLabel(tileCoordinates(Math.floor(g.player.x/w.tileSize),Math.floor(g.player.y/w.tileSize),g.scene===g.world?"outside":g.scene.id))+" · Click any tile for its building coordinates";
   if((w.portals??[]).some(p=>p.target==="hedge-maze"&&p.x>=b.x&&p.x<b.x+b.width&&p.y>=b.y&&p.y<b.y+b.height))this.legend.textContent+=" · Purple diamond: Mole’s Hedge Maze";
   this.legend.textContent+=" · Blue arrow: tracked quest · Red: waypoint · Cyan outlines: safe zones";
+  this.captureLocalMap();
   if(markers.length)this.legend.textContent+=" · ! Quest (blue: available, yellow: active)";
  }
 }

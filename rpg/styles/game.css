@@ -425,3 +425,31 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 .rpg-character-roster{width:min(94vw,650px);max-height:90dvh;overflow:auto}.rpg-character-list{display:grid;gap:.6rem}.rpg-character-list article{border:1px solid #73928a;border-radius:8px;padding:.7rem;background:#183a40}.rpg-character-list p{margin:.35rem 0}.rpg-character-roster [hidden]{display:none!important}#rpg-character-mode-form label{display:block;margin:.65rem 0}#rpg-character-mode-form select{margin-left:.45rem}#rpg-character-bonus{display:block;color:#ffe09b;font-weight:700;margin-top:.8rem}
 
 .rpg-weapon-zone:not([hidden]){display:inline-block;margin:.1rem 0 .25rem;padding:.08rem .42rem;border:1px solid #68ead8a0;border-radius:.35rem;color:#9ff6e4;background:#163e39;font-size:.75rem;font-weight:700;letter-spacing:.015em}
+
+/* The reticle and the selected marker stay pinned to the rendered canvas. */
+.rpg-map-stage{position:relative;overflow:hidden}
+#rpg-map-aim,.rpg-map-highlight{position:absolute;z-index:1;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%}
+#rpg-map-aim{width:12px;height:12px;border:2px solid #fff3cf;box-shadow:0 0 0 2px #102a32}
+#rpg-map-aim::before,#rpg-map-aim::after{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);background:#fff3cf}
+#rpg-map-aim::before{width:20px;height:1px}
+#rpg-map-aim::after{width:1px;height:20px}
+.rpg-map-highlight{width:29px;height:29px;border:2px solid #ffdf6f;box-shadow:0 0 0 2px #17303a,0 0 9px #ffdb8390}
+.rpg-map-marker-panel{padding:.55rem;border:1px solid #72968b;border-radius:8px;background:#183d42}
+#world-map-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:.4rem;margin:.15rem 0}
+#world-map-filters label{min-height:30px;padding:.15rem .4rem;border-radius:.35rem;background:#102d31}
+#world-map-filters label:focus-within{outline:2px solid #ffdf6f}
+#rpg-map-hit-name,#rpg-map-controller-help,#rpg-atlas-selection{margin:.25rem 0;min-height:1.2em}
+#rpg-map-hit-name{font-weight:700;color:#ffe29b}
+#rpg-map-controller-help{font-size:.85rem;color:#e8f4f1}
+.rpg-map-dialog .rpg-map-tabs{flex-wrap:wrap}
+.rpg-map-dialog{scrollbar-gutter:stable}
+.rpg-map-dialog .rpg-controller-menu-help{display:none}
+.rpg-map-dialog canvas:focus-visible{outline:2px solid #ffdf6f;outline-offset:-2px}
+@media(max-width:525px){#world-map-filters{grid-template-columns:repeat(2,minmax(0,1fr))}#world-map-filters label{white-space:normal}.rpg-map-tabs button,.world-map-tools button{min-height:38px}}
+
+.rpg-map-dialog #rpg-atlas-selection,.rpg-map-dialog #rpg-waypoint-status,.rpg-map-dialog #world-map-zoom{color:#f5ebd1}
+.rpg-map-dialog .rpg-menu-bumper{display:none}
+.rpg-map-dialog .rpg-map-stage:has(canvas:not(.detailed-atlas)){padding:.25rem}
+
+#map-dialog.rpg-tabbed-menu .rpg-menu-tabs{grid-template-columns:repeat(10,minmax(0,1fr))}
+@media(max-width:660px){#map-dialog.rpg-tabbed-menu .rpg-menu-tabs{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:max-content;justify-content:start;overflow:auto;scrollbar-width:thin}#map-dialog.rpg-tabbed-menu .rpg-menu-tabs button{padding-inline:.6rem;font-size:.72rem;white-space:nowrap}}

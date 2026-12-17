@@ -129,7 +129,7 @@ export class GamepadControls{
   if(d?.dataset.puzzleComplete||g.player?.deepGateSequence){this.clearFocus();this.help.hidden=true;return;}
   if(d||!g.active){
    const root=d??document.querySelector(".home");if(!root)return;
-   if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){const slot=d.querySelector(d.querySelector(".trade-layout")?"#store-controller-help":"#lodestone-controller-help");(slot??d).append(this.help);d.append(this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
+   if(this.scope!==root){this.mapTools=null;this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){const slot=d.querySelector(d.querySelector(".trade-layout")?"#store-controller-help":"#lodestone-controller-help");(slot??d).append(this.help);d.append(this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
    if(d?.id===CHAT_DIALOG&&edge(BUTTON.right)){toggleRpgChatMode();this.chatComposerPanel=null;this.clearFocus();return;}
    if(d?.id===CHAT_DIALOG&&this.chatControllerShortcut(d,edge,cy,dt,l))return;
    if(d&&d===this.chatKeyboard?.dialog){
@@ -138,21 +138,13 @@ export class GamepadControls{
     if(edge(BUTTON.up)&&this.focus?.dataset.chatTopRow==="true"){this.chatKeyboard.apply("settings");return;}
    }
    if(d?.id==="achievements-dialog"&&cy){const progress=d.querySelector("#achievement-content");if(progress)progress.scrollTop+=cy*dt*720;}
+   if(d?.id==="map-dialog"){this.mapControls(root,l,now,dt,edge,down,x,y,cx,cy,dpadX,dpadY);return;}
    if(d?.id==="fishing-dialog"){if(edge(9)){closeDialog(d);g.mobile.setMenu(true);return;}if(g.life.method==="net"){g.life.netPad={x,y};if(edge(1))closeDialog(d);return;}if(x){this.fishingKey=x<0?"ArrowLeft":"ArrowRight";g.life.keys.add(this.fishingKey);}if(edge(0)||edge(7))g.life.strike?.();if(edge(1))closeDialog(d);return;}
    if(edge(1)){const contextMenu=this.contextRoot(root);if(contextMenu){const key=this.contextKey??this.focusKey;const owner=this.game.inventory?.contextMenu;if(owner?.menu===contextMenu)owner.close(true);else {contextMenu.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));}this.focusKey=key;this.contextKey=null;this.focusFirst(root);return;}if(this.focus?.tagName==="CANVAS"&&this.cursor){this.cursor=null;this.cursorEl.hidden=true;this.focus.classList.remove("rpg-pad-focus");this.focus=null;this.focusFirst(root,true);return;}const back=d?.id==="service-dialog"&&d.querySelector("[data-production-back]");if(visible(back)){back.click();this.clearFocus();this.setFocus(d.querySelector("[data-production-focus]"));this.focusFirst(root);return;}if(d){closeDialog(d);this.clearFocus();}return;}
    if(d&&edge(9)){if(closeDialog(d)&&g.active)g.mobile.setMenu(true);return;}
-   if(d&&edge(8)&&tabPanel(d)){if(d.id==="map-dialog")closeDialog(d);else this.openPanel("map-dialog");return;}
+   if(d&&edge(8)&&tabPanel(d)){this.openPanel("map-dialog");return;}
    if(d&&tabPanel(d)&&(edge(4)||edge(5))){this.openPanel(nextMenuTab(d.id,edge(5)?1:-1));return;}
    if(d&&(edge(4)||edge(5))&&!tabPanel(d)){const candidates=this.candidates(root),groups=[...new Set(candidates.map(e=>e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null))];if(groups.length>1){const current=this.focus?.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null;const next=groups[(groups.indexOf(current)+(edge(5)?1:-1)+groups.length)%groups.length];this.setFocus(candidates.find(e=>(e.closest(".bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid")??null)===next));}else this.focusFirst(root,true);return;}
-   if(d?.id==="map-dialog"&&g.mapHUD?.mode==="world"&&this.focus?.id==="rpg-map-canvas"&&this.cursor){
-    const map=g.mapHUD.detail;
-    if(x||y)map.pan(-x*dt*620,-y*dt*620);
-    if(edge(BUTTON.lt)||edge(BUTTON.rt)){const c=map.canvas;map.scale(edge(BUTTON.rt)?1.35:1/1.35,{x:this.cursor.x*c.width,y:this.cursor.y*c.height});}
-    if(cx||cy)this.moveCursor(cx*dt*1.7,cy*dt*1.7);
-    if(edge(BUTTON.a))this.canvasAction("click");
-    if(edge(BUTTON.x))this.canvasAction("contextmenu");
-    this.menuHelp(root,l);return;
-   }
    if(d&&!this.contextRoot(root)&&(edge(BUTTON.lt)||edge(BUTTON.rt))&&this.cycleSubmenu(root,edge(BUTTON.rt)?1:-1)){this.menuHelp(root,l);return;}
    this.focusFirst(root);
    const dir=navDirection(x,y),key=dir?.join(",")??"";
@@ -191,6 +183,66 @@ export class GamepadControls{
   // Reserved D-pad directions never leak into character movement.
   x=stickX;y=stickY;
   this.bowlingAnalog={x,y};const dirs=movementDirections(x,y,g.renderer.movementYaw??0);if(dirs.length&&g.workQueue.job)g.workQueue.cancel("Production stopped: you moved.");this.keys=new Set([...dirs,...(dirs.length?["climb-input"]:[]),...(y<-.25?["climb-up"]:y>.25?["climb-down"]:[]),...(leftStick.sprint?["sprint"]:[])]);
+ }
+ mapControls(root,l,now,dt,edge,down,x,y,cx,cy,dpadX,dpadY){
+  const hud=this.game.mapHUD,c=hud.canvas;
+  this.help.hidden=true;hud.hint.hidden=false;
+  const settings=!hud.markerPanel.hidden,tools=this.mapTools===root;
+  const hint=tools?[l.a+" Select",l.b+" Back to map"]:settings?[l.a+" Toggle",l.b+"/"+l.x+" Back to map"]:[l.a+" Details",l.x+" Markers",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in",l.lb+"/"+l.rb+" Map views","Left stick: pan","Right stick / D-pad: cursor",(this.ps?"L3":"LS")+" Map tools",l.b+" Back"];
+  const text=hint.join(" · ");if(hud.hint.textContent!==text)hud.hint.textContent=text;
+  if(edge(BUTTON.x)||settings&&edge(BUTTON.b)){
+   this.mapTools=null;
+   hud.setMarkerSettings(!settings);this.navKey="";
+   this.setFocus(settings?c:hud.markerPanel.querySelector("input"),false);return;
+  }
+  if(settings){
+   const items=[...hud.markerPanel.querySelectorAll("input,button")].filter(visible);
+   if(!items.includes(this.focus))this.setFocus(items[0],false);
+   const dir=navDirection(x,y),key=dir?.join(",")??"";
+   if(key&&(key!==this.navKey||now>=this.nextNav)){
+    const i=items.indexOf(this.focus),j=nextSpatial(items.map(center),i,...dir);
+    if(j>=0)this.setFocus(items[j],false);
+    this.nextNav=now+(key!==this.navKey?280:110);
+   }
+   this.navKey=key;
+   if(edge(BUTTON.a))this.focus?.click();
+   return;
+  }
+  if(edge(BUTTON.ls)||tools&&edge(BUTTON.b)){
+   this.mapTools=tools?null:root;this.setFocus(tools?c:hud.markerToggle,false);this.navKey="";return;
+  }
+  if(tools&&!edge(8)&&!edge(9)){
+   const items=this.candidates(root).filter(e=>e!==c&&!e.closest(".rpg-menu-tabs"));
+   if(!items.includes(this.focus))this.setFocus(hud.markerToggle,false);
+   const dir=navDirection(x,y),key=dir?.join(",")??"";
+   if(key&&(key!==this.navKey||now>=this.nextNav)){const i=nextSpatial(items.map(center),items.indexOf(this.focus),...dir);if(i>=0)this.setFocus(items[i]);this.nextNav=now+140;}
+   this.navKey=key;if(edge(BUTTON.a))this.focus?.click();return;
+  }
+  if(edge(BUTTON.b)||edge(8)||edge(9)){
+   this.mapTools=null;
+   hud.hint.hidden=true;
+   if(closeDialog(root)&&edge(9))this.game.mobile.setMenu(true);
+   this.clearFocus();return;
+  }
+  const modes=["area","nearby","world"];
+  if(edge(4)||edge(5))hud.setMode(modes[(modes.indexOf(hud.mode)+(edge(5)?1:2))%3]);
+  if(this.focus!==c){this.setFocus(c,false);}
+  const src=hud.controllerAim??{x:.5,y:.5},rect=c.getBoundingClientRect();
+  hud.controllerAim={x:clamp(src.x+(dpadX||cx)*dt*330/Math.max(1,rect.width),.015,.985),y:clamp(src.y+(dpadY||cy)*dt*330/Math.max(1,rect.height),.015,.985)};
+  if(!dpadX&&!dpadY&&(x||y)){
+   // On a fixed-scale overview the left stick also advances the cursor.
+   if(hud.mode!=="world"&&hud.mapView.zoom===1){
+    hud.controllerAim.x=clamp(hud.controllerAim.x+x*dt*330/Math.max(1,rect.width),.015,.985);
+    hud.controllerAim.y=clamp(hud.controllerAim.y+y*dt*330/Math.max(1,rect.height),.015,.985);
+   }else hud.panMap(x*dt*550*c.width/Math.max(1,rect.width),y*dt*550*c.height/Math.max(1,rect.height));
+  }
+  const aim=hud.pointFor(hud.controllerAim),zin=down[BUTTON.rt],zout=down[BUTTON.lt];
+  if(Boolean(zin)!==Boolean(zout)&&(edge(BUTTON.rt)||edge(BUTTON.lt)||now>=(this.nextMapZoom??0))){
+   hud.zoomMap(zin?1.28:1/1.28,aim);this.nextMapZoom=now+120;
+  }else if(!zin&&!zout)this.nextMapZoom=0;
+  if(edge(BUTTON.y))hud.dropWaypoint(aim);
+  else if(edge(BUTTON.a))hud.inspectPoint(aim);
+  hud.refreshMapAim();
  }
  movement(keys){const yaw=this.game.renderer.movementYaw??0;const x=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),y=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));const result=new Set([...movementDirections(x,y,yaw),...(x||y?["climb-input"]:[]),...(y<0?["climb-up"]:y>0?["climb-down"]:[]),...(keys.has("sprint")?["sprint"]:[]),...this.keys]);if(this.active&&this.game.hallBowling?.holding&&this.bowlingAnalog&&!x&&!y){const v=this.bowlingAnalog,c=Math.cos(yaw),s=Math.sin(yaw);result.touchVector={x:v.x*c-v.y*s,y:v.x*s+v.y*c,speed:1};}else if(keys.touchVector&&!this.active){const v=keys.touchVector,c=Math.cos(yaw),s=Math.sin(yaw);result.touchVector={x:v.x*c-v.y*s,y:v.x*s+v.y*c,speed:v.speed};}return result;}
  openPanel(id){const d=activeDialog();if(!this.game.active||d?.id===id)return;const target=panels.find(p=>p[0]===id);if(!target)return;if(id==="service-dialog"&&this.game.player?.mount){this.game.notify("Dismount to craft.");return;}if(d?.id==="skills-dialog")this.game.skillsHUD?.guide?.close(false);if(d&&!closeDialog(d))return;this.clearFocus();this.scope=null;press(target[1]);}
@@ -314,7 +366,7 @@ export class GamepadControls{
   if(e.matches(".bank-slot,.trade-tile,[data-controller-slot]")){e.dispatchEvent(new Event("rpg-transfer-all",{bubbles:false}));this.restore(root,e.id,e.dataset.slotIndex,e.getAttribute("aria-label"),index);return;}
   if(e.matches(".inventory-slot"))context(e);
  }
- menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;if(root.id==="achievements-dialog"){const text="Right stick scroll · "+l.lb+"/"+l.rb+" Tabs · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id===CHAT_DIALOG){const text=l.a+" Select · "+l.x+" Type · "+l.y+" Send · Right stick scroll · D-pad Up settings · Right game mode · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}const store=root.querySelector(".trade-layout");if(store){const slot=root.querySelector("#store-controller-help");if(slot&&this.help.parentElement!==slot)slot.append(this.help);const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Switch lists · "+l.y+" Trade all";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="map-dialog"&&this.game.mapHUD?.mode==="world"&&this.cursor&&this.focus?.id==="rpg-map-canvas"){const text="Left stick / D-pad Pan · Right stick Aim · "+l.lt+"/"+l.rt+" Zoom · "+l.a+" Inspect · "+l.x+" Set waypoint · "+l.b+" Back to map controls";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="lodestone-dialog"){const text=l.a+" Travel · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}const e=this.focus,description=e?.getAttribute("aria-label")||e?.title||e?.textContent?.trim()||"";if(root.id==="wardrobe-dialog"){const action=e?.id==="wardrobe-name"||e?.id==="wardrobe-pronouns"?"Type":e?.type==="color"?"Pick color":"Select";const text=l.a+" "+action+" · D-pad Move · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.classList.contains("rpg-chat-keyboard")){const text=l.a+" Type · "+l.y+" Send · D-pad Up from top row: Settings · Done, then Right: Game";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.classList.contains("rpg-console-keyboard")){const text=l.a+" Select · D-pad Move / Adjust · "+l.b+" Cancel";if(this.help.textContent!==text)this.help.textContent=text;return;}const note=e?.matches("[data-production-focus][type=number]")?" · Left/right adjust quantity":e?.tagName==="SELECT"?" · "+l.a+" open choices":e?.matches('input[type="checkbox"]')?" · "+l.a+" toggle":e?.matches(slots)?" · "+l.y+" all / move · "+l.x+" actions":e?.tagName==="CANVAS"?" · "+l.a+" cursor/select · "+l.x+(root.id==="map-dialog"?" set waypoint":" rotate"):"";const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Tabs"+(submenuButtons(root).length>1?" · "+l.lt+"/"+l.rt+" Sub-tabs":"")+note+(description?" | "+description.slice(0,145):"");if(this.help.textContent!==text)this.help.textContent=text;}
+ menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;if(root.id==="achievements-dialog"){const text="Right stick scroll · "+l.lb+"/"+l.rb+" Tabs · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id===CHAT_DIALOG){const text=l.a+" Select · "+l.x+" Type · "+l.y+" Send · Right stick scroll · D-pad Up settings · Right game mode · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}const store=root.querySelector(".trade-layout");if(store){const slot=root.querySelector("#store-controller-help");if(slot&&this.help.parentElement!==slot)slot.append(this.help);const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Switch lists · "+l.y+" Trade all";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="lodestone-dialog"){const text=l.a+" Travel · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}const e=this.focus,description=e?.getAttribute("aria-label")||e?.title||e?.textContent?.trim()||"";if(root.id==="wardrobe-dialog"){const action=e?.id==="wardrobe-name"||e?.id==="wardrobe-pronouns"?"Type":e?.type==="color"?"Pick color":"Select";const text=l.a+" "+action+" · D-pad Move · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.classList.contains("rpg-chat-keyboard")){const text=l.a+" Type · "+l.y+" Send · D-pad Up from top row: Settings · Done, then Right: Game";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.classList.contains("rpg-console-keyboard")){const text=l.a+" Select · D-pad Move / Adjust · "+l.b+" Cancel";if(this.help.textContent!==text)this.help.textContent=text;return;}const note=e?.matches("[data-production-focus][type=number]")?" · Left/right adjust quantity":e?.tagName==="SELECT"?" · "+l.a+" open choices":e?.matches('input[type="checkbox"]')?" · "+l.a+" toggle":e?.matches(slots)?" · "+l.y+" all / move · "+l.x+" actions":e?.tagName==="CANVAS"?" · "+l.a+" cursor/select · "+l.x+" rotate":"";const text=l.a+" Select · "+l.b+" Back · "+l.lb+"/"+l.rb+" Tabs"+(submenuButtons(root).length>1?" · "+l.lt+"/"+l.rt+" Sub-tabs":"")+note+(description?" | "+description.slice(0,145):"");if(this.help.textContent!==text)this.help.textContent=text;}
  moveCursor(dx,dy){if(!this.cursor||!this.focus)return;this.cursor.x=clamp(this.cursor.x+dx,.005,.995);this.cursor.y=clamp(this.cursor.y+dy,.005,.995);const r=this.focus.getBoundingClientRect();this.cursorEl.hidden=false;this.cursorEl.style.left=r.left+r.width*this.cursor.x+"px";this.cursorEl.style.top=r.top+r.height*this.cursor.y+"px";this.canvasAction("pointermove");}
  canvasAction(type){const e=this.focus;if(!e||!this.cursor)return;const r=e.getBoundingClientRect(),opts={bubbles:true,cancelable:true,clientX:r.left+r.width*this.cursor.x,clientY:r.top+r.height*this.cursor.y};if(type==="click"&&e.id==="rpg-map-canvas"&&this.game.mapHUD.mode==="world"){this.game.mapHUD.detail.select(this.game.mapHUD.detail.point(opts));return;}e.dispatchEvent(type==="pointermove"?new PointerEvent(type,opts):new MouseEvent(type,{...opts,button:type==="contextmenu"?2:0}));if(!e.isConnected){this.cursor=null;this.cursorEl.hidden=true;this.focus=null;}}
 }
