@@ -7,10 +7,10 @@
   <title>Health Tracker & Meal Planner | PrincessTG Creations</title>
   <link rel="stylesheet" href="../styles/auth.css">
   <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
-  <link rel="stylesheet" href="../styles/health-tracker.css">
+  <link rel="stylesheet" href="../styles/health-tracker.css?v=lifetime-weight-1">
   <script type="module" src="../script/site-shell.js"></script>
   <script type="module" src="../script/auth.js"></script>
-  <script type="module" src="../script/health-tracker.js"></script>
+  <script type="module" src="../script/health-tracker.js?v=lifetime-weight-1"></script>
 </head>
 <body class="ptg-health-page">
   <div id="auth-container"></div>
@@ -86,11 +86,26 @@
           </section>
           <section class="health-card">
             <h2>Weight trend</h2>
-            <p>Morning weights over the last 30 days. Fluctuations are normal.</p>
+            <label class="health-weight-control" for="health-weight-range">Time range
+                <select id="health-weight-range">
+                  <option value="days30">Last 30 days</option><option value="days90">Last 90 days</option><option value="lifetime">All time</option>
+                </select>
+              </label>
+              <p id="health-weight-description">Morning weigh-ins over the last 30 days.</p>
+              <p id="health-weight-load-status" class="health-hint" role="status"></p>
+              <button id="health-weight-retry" type="button" class="health-secondary" hidden>Retry full history</button>
             <svg id="health-weight-chart" viewBox="0 0 720 235" role="img" aria-label="Morning weight trend chart"></svg>
           </section>
         </div>
-        <section class="health-card">
+        <section id="health-lifetime-grid" class="health-card" hidden>
+            <h2>Lifetime weight history</h2>
+            <p id="health-weight-summary" aria-live="polite"></p>
+            <label class="health-weight-control" for="health-weight-group">Group history by
+              <select id="health-weight-group"><option value="month">Month</option><option value="year">Year</option></select>
+            </label>
+            <div id="health-lifetime-table" class="health-table-wrap"></div>
+          </section>
+          <section class="health-card">
           <h2>Today at a glance</h2>
           <p id="health-day-summary">Your entries will appear here.</p>
           <div class="health-shortcuts">

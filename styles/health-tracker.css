@@ -89,3 +89,8 @@
 /* Distinguish calorie lookup results from the primary save buttons. */
 .health-food-results button.health-food-choice{background:#141d30;color:#eff5ff;border:1px solid #596783;justify-content:space-between;text-align:left;display:flex;width:100%}
 .health-food-results button.health-food-choice:hover{background:#263450}
+
+.health-weight-control{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin:.5rem 0 .8rem}
+#health-weight-load-status:empty,#health-weight-summary:empty{display:none}
+#health-lifetime-table{max-height:27rem;overflow:auto}
+#health-lifetime-table thead{position:sticky;top:0;background:var(--health-card,#20152e);z-index:1}
