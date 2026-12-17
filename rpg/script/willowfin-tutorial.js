@@ -5,7 +5,7 @@ import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieTileClear,coralieRiverSpots,coralieVillageRoute} from "./coralie-village-route.js";
-import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=bar-only-smithing";
+import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=christmas-party";
 import {introductionLines} from "./willowfin-introductions.js";
 import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
 

@@ -186,6 +186,15 @@ test("a saved catch goes back to Coralie, then Puddleton interrupts in the origi
  assert(tutorial.talk(coralie));
  assert.deepEqual(lines.map(({speaker,text})=>({speaker,text})),WILLOWFIN_ONBOARDING_DIALOGUE.fishDone.map(({speaker,text})=>({speaker,text})));
  assert.equal(lines[0].speaker,"Coralie");
+ const christmas=lines.findIndex(line=>line.text==="Our Christmas party.");
+ assert.deepEqual(lines.slice(christmas-2,christmas+4).map(({speaker,text})=>[speaker,text]),[
+  ["Puddleton","Coralie might know how to catch fish, but if you want something edible, you're better off listening to me."],
+  ["Coralie","What's that supposed to mean?"],
+  ["Puddleton","Our Christmas party."],
+  ["Coralie","That happened one time!"],
+  ["Puddleton","You burned a hundred fish in a row."],
+  ["Player","A hundred?"]
+ ]);
  assert.equal(joined,0);assert.equal(tutorial.stage,"fishDone");
  const entrance=lines.find(line=>line.onEnter);
  assert.equal(entrance.speaker,"Puddleton");

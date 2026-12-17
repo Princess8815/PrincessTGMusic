@@ -264,8 +264,16 @@ export const WILLOWFIN_ONBOARDING_DIALOGUE = {
     },
     {
       "speaker": "Puddleton",
-      "text": "My sister Coralie can catch fish, but if you want something edible, you're better off listening to me.",
+      "text": "Coralie might know how to catch fish, but if you want something edible, you're better off listening to me.",
       "expression": "armsCrossed"
+    },
+    {
+      "speaker": "Coralie",
+      "text": "What's that supposed to mean?"
+    },
+    {
+      "speaker": "Puddleton",
+      "text": "Our Christmas party."
     },
     {
       "speaker": "Coralie",
