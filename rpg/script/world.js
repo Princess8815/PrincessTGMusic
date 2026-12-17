@@ -8,15 +8,17 @@ import {registerArcaneItems} from "./arcane-crafting.js";
 import {addThemePark} from "./theme-park-world.js";
 import {installStarterAirAltar,installThemeParkLawAltar} from "./arcane-altars.js";
 import {addMountainBatCave} from "./mountain-bat-cave.js";
+import {ensureItemArt} from "./item-art.js";
 import {registerBowlingFood,HALL,laneX} from "./bowling-hall.js";
 import {registerArcadePrizes} from "./village-arcade.js";
 import {registerRangeItems} from "./archery-range.js";
 import {registerArcheryItems} from "./archery.js";
+import {registerSeedBagItems} from "./seed-bags.js";
 import {registerTextileItems} from "./textile-workshops.js";
 import {registerFishingGear,registerFoodItems} from "./food-catalog.js";
 import {pitCollision} from "./custom-mines.js";
 import {shaftBlocked} from "./mine-shaft.js";
-import {objectBlocked,objectFootprint} from "./world-object-collision.js";
+import {objectBlocked,objectFootprint} from "./world-object-collision.js?v=rat-cellar-clues-1";
 import {barrierBlocked} from "./landscape-assets.js";
 import {clearGroveShopSite,groveShopBlocked} from "./grove-shop-site.js";
 import {onFishingDock} from "./fishing-dock.js";
@@ -37,7 +39,7 @@ import {placeEssenceSorcerer} from "./essence-quest.js";
 import {installEssenceTrials} from "./essence-trials.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
-import {addMayorWorld} from "./mayor-quest.js";
+import {addMayorWorld} from "./mayor-quest.js?v=rat-cellar-clues-1";
 import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaInfo,access,CHUNK} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
@@ -89,7 +91,7 @@ export async function loadWorld({placements=true}={}) {
   const [map,farm,items,types,skillSettings,house,south,shop,blacksmith,forge,bank,services,rockTypes,mines,shopStock,east] = await Promise.all([
     readJson(new URL("../json/maps/willowfin.json",import.meta.url)),
     readJson(new URL("../json/maps/farm.json",import.meta.url)),
-    readJson(new URL("../json/items.json",import.meta.url)),
+    readJson(new URL("../json/items.json?v=dagger-art",import.meta.url)),
     loadTreeTypes(),
     loadSkillSettings(),
     readJson(new URL("../json/maps/house.json",import.meta.url)),
@@ -154,11 +156,11 @@ export async function loadWorld({placements=true}={}) {
     buildings:[...farm.buildings.map(o=>shift(o)),...south.buildings.map(o=>shift(o,southY))],
     objects:[...farm.objects.map(o=>shift(o)),...map.objects.map(o=>shift(o,farm.height)),...south.objects.map(o=>shift(o,southY)),...mines.objects.map(o=>({...o,y:o.y+farm.height,wander:o.wander.map(p=>({...p,y:p.y+farm.height}))})),...east.objects.map(o=>({...o,x:o.x+eastX,y:o.y+farm.height}))].map(o=>({...o,collected:false}))
   },types);
-  world.objects.push({id:"fernwood-sign",type:"sign",x:12,y:farm.height-3,text:"Fernwood · Woodland paths and quiet pools."},{id:"moonmere-sign",type:"sign",x:eastX+12,y:southY+2,text:"Moonmere Lake · A peaceful lakeside retreat."},{id:"gilded-grove-gate",type:"sign",x:eastX+12,y:farm.height+1,text:"Gilded Grove · Paid members only."},{id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+12,y:12,name:"Gilded Grove Collectibles",paidRequired:true});
+  world.objects.push({id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+12,y:12,name:"Gilded Grove Collectibles",paidRequired:true});
   world.farmPlots={};world.objects.push({id:"bramble-jobs",type:"npc",name:"Bramble",role:"Village job broker",x:west+12,y:farm.height+13,skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
-  registerCropItems(items);registerFoodItems(items);registerFishingGear(items,shopStock);registerFurnitureItems(items,shopStock);registerTextileItems(items,shopStock);registerArcheryItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
+  registerCropItems(items);registerFoodItems(items);registerFishingGear(items,shopStock);registerFurnitureItems(items,shopStock);registerTextileItems(items,shopStock);registerSeedBagItems(items,shopStock);registerArcheryItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
   registerArcadePrizes(items);registerBowlingFood(items);registerArcaneItems(items,shopStock);registerRuneQuestItems(items);
-  const [recipes,balancedItems,requiredItems]=await Promise.all([loadRecipes(items),loadItemStats(items),loadItemRequirements({...items})]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);for(const [id,item] of Object.entries(requiredItems))if(item.requirements&&world.items[id])world.items[id].requirements=item.requirements;registerRangeItems(world.items);world.shopStock=shopStock;
+  const [recipes,balancedItems,requiredItems]=await Promise.all([loadRecipes(items),loadItemStats(items),loadItemRequirements({...items})]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);for(const [id,item] of Object.entries(requiredItems))if(item.requirements&&world.items[id])world.items[id].requirements=item.requirements;registerRangeItems(world.items);ensureItemArt(world.items);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
 
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));
@@ -173,9 +175,9 @@ export async function loadWorld({placements=true}={}) {
   addSawmill(world,createHouse);
   addFurnitureStore(world,createHouse);
   world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
-  // Move blocking signs and NPCs off roads onto nearby free grass, without moving service entrances.
+  // Move NPCs and merchants off roads onto nearby free grass, without moving service entrances.
   const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
-  for(const o of world.objects){if(!["sign","npc","collectible-shop"].includes(o.type)||world.tiles[Math.floor(o.y)]?.[Math.floor(o.x)]!=="P")continue;const region=world.regions.find(a=>o.x>=a.startX&&o.x<a.endX&&o.y>=a.startY&&o.y<a.endY);if(!region)continue;let moved=false;for(let d=1;d<=5&&!moved;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=o.x+dx,y=o.y+dy;if(x<region.startX||x>=region.endX||y<region.startY||y>=region.endY||world.tiles[y]?.[x]!=="G"||occupied.has(x+","+y))continue;occupied.delete(o.x+","+o.y);o.x=x;o.y=y;delete o.wander;occupied.add(x+","+y);moved=true;break;}}
+  for(const o of world.objects){if(!["npc","collectible-shop"].includes(o.type)||world.tiles[Math.floor(o.y)]?.[Math.floor(o.x)]!=="P")continue;const region=world.regions.find(a=>o.x>=a.startX&&o.x<a.endX&&o.y>=a.startY&&o.y<a.endY);if(!region)continue;let moved=false;for(let d=1;d<=5&&!moved;d++)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){const x=o.x+dx,y=o.y+dy;if(x<region.startX||x>=region.endX||y<region.startY||y>=region.endY||world.tiles[y]?.[x]!=="G"||occupied.has(x+","+y))continue;occupied.delete(o.x+","+o.y);o.x=x;o.y=y;delete o.wander;occupied.add(x+","+y);moved=true;break;}}
   scatterHomeTrees(world);
   if(placements)applyPlacements(world,placementDocs);
   world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
@@ -225,7 +227,7 @@ export function usesSlopeCollision(world,tile){return tile==="^"&&world.id==="ou
 // Sweep the actual slope surface, not a second solid column above it.
 export function blocksViewAboveGround(world,tile){return !!(TERRAIN[tile]?.solid&&tile!=="W"&&!usesSlopeCollision(world,tile));}
 export function movementTerrainSpeed(world,x,y){const t=terrainAt(world,x,y);if(usesSlopeCollision(world,tileAt(world,x,y)))return .85;return naturalRadius(t,world.tileSize)!==null?1:t.speed;}
-export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false}={}) {
+export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false,allowPitDrop=false,allowShaftDrop=false}={}) {
   if(centralBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize))return false;
   if(practiceBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize,fromX/world.tileSize,fromY/world.tileSize))return false;
   if(world.arcade&&radius>1){const a=x/world.tileSize,b=y/world.tileSize;if(a<10&&b<9)return false;if(b>HALL.foul&&b<51.6&&a>Math.min(laneX(0),laneX(HALL.count-1))-1.02&&a<Math.max(laneX(0),laneX(HALL.count-1))+1.02)return false;}
@@ -238,14 +240,14 @@ export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrain
     if ((terrain.solid&&natural===null&&!(terrainSlopes&&usesSlopeCollision(world,tileAt(world,x+dx,y+dy)))&&!(allowWater&&tileAt(world,x+dx,y+dy)==="W"))||constructionBlocked(world,Math.floor((x+dx)/world.tileSize),Math.floor((y+dy)/world.tileSize))) return false;
   }
   const t=world.tileSize;for(let ty=Math.floor((y-radius-t*.3)/t);ty<=Math.floor((y+radius+t*.3)/t);ty++)for(let tx=Math.floor((x-radius-t*.3)/t);tx<=Math.floor((x+radius+t*.3)/t);tx++){const cx=(tx+.5)*t,cy=(ty+.5)*t,obstacle=naturalRadius(terrainAt(world,cx,cy),t);if(obstacle>0&&overlapsNatural(x,y,radius,cx,cy,obstacle)&&!(overlapsNatural(fromX,fromY,radius,cx,cy,obstacle)&&naturalExit(x,y,fromX,fromY,cx,cy)))return false;}
-  if(pitCollision(world,x/t,y/t,radius/t,fromX/t,fromY/t)||shaftBlocked(world,x/t,y/t,radius/t)||objectBlocked(world,x/t,y/t,radius/t,fromX/t,fromY/t))return false;
+  if(pitCollision(world,x/t,y/t,radius/t,fromX/t,fromY/t,allowPitDrop)||!allowShaftDrop&&shaftBlocked(world,x/t,y/t,radius/t)||objectBlocked(world,x/t,y/t,radius/t,fromX/t,fromY/t))return false;
   return true;
 }
 export function nearestObject(world,player,range=64) {
   if(range===64){let best=null,score=Infinity;for(const o of world.objects){if(o.type!=="arcade-station"||o.collected)continue;const footprint=objectFootprint(o);if(!footprint)continue;const q=cabinetInteractionScore(player,footprint,world.tileSize,range);if(q<score){score=q;best=o;}}if(best)return best;}
   let nearest=null, distance=Infinity;
   for (const object of world.objects) {
-    if (object.collected||isMapSign(object)||(range===64&&object.type==="arcade-station")||object.type==="bowling-hall"||object.type==="bowling-seat"||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void") continue;
+    if (object.collected||isMapSign(object)||(range===64&&object.type==="arcade-station")||object.type==="bowling-hall"||object.type==="bowling-seat"||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void"||object.type==="cellar-sconce"||object.type==="cellar-clue"||object.type==="cellar-debris"||object.type==="rat-key"||object.type==="rat-door") continue;
     const p=centerOf(world,object);
     const d=interactionScore(player,p.x,p.y,range,range===64?10:0);
     if (d<distance) { nearest=object; distance=d; }

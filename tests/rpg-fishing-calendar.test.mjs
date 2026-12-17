@@ -51,7 +51,7 @@ test("each advanced seasonal cohort has recurring day and night catches in its o
 });
 
 test("cast uses the captured world minute rather than the virtual activity clock",()=>{
- const d=EXTRA_FISH.astral_whitefish,fish={astral_whitefish:d},rod={},notifications=[];
+ const d=EXTRA_FISH.astral_whitefish,fish={astral_whitefish:d},rod={fishingMethod:"fly"},notifications=[];
  const game={scene:shoreline("Lake",fish),world:{life:{fish}},clock:{minutes:civilMinute(7,15,12)},worldTime:civilMinute(1,15,0),combat:{hostile:()=>false},player:{...player(120),equipment:{item:()=>rod,get:()=>({id:"feather",quantity:1})}},inventory:{capacityFor:()=>0},notify:msg=>notifications.push(msg)};
  const life={game};
  assert.equal(LifeSkills.prototype.cast.call(life,rod,{method:"fly",ids:[]}),true);

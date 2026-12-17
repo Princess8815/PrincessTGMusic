@@ -1,3 +1,4 @@
+import {characterSkillUnlocked,skillUnlockMessage} from "./character-modes.js";
 // Craftable processing furniture; tanning jobs persist with the character.
 export const TANNING_MINUTES=1440;
 export function registerTextileItems(items,stock){
@@ -34,6 +35,7 @@ export function tanningState(g){
 export function interactTextileWorkshop(g){
  const f=nearbyTextileWorkshop(g);if(!f)return false;
  const spin=f.kind==="spinning_wheel",name=spin?"Spinning Wheel":"Tannery";
+ if(!characterSkillUnlocked(g,"crafting")){g.notify(skillUnlockMessage("crafting"));return true;}
  if(!g.servicesHUD.open({name,heading:spin?"Spin wool into bow string, or bow string into thread.":"Tan cow hides for one full in-game day.",empty:""},"textile-workshop"))return true;
  const root=g.servicesHUD.content,inv=g.inventory;
  const node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};

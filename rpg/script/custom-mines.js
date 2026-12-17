@@ -30,6 +30,12 @@ export function pitPoints(m){
  if(r===2)return {rim:{x:mx,y:y-1},ladder:{x:mx,y},door:{x:mx,y:y+h-1},dir:[0,1]};
  return {rim:{x:x+w,y:my},ladder:{x:x+w-1,y:my},door:{x,y:my},dir:[-1,0]};
 }
+// Shared by the visible woodwork and the character that climbs it.
+export function pitLadderGeometry(m){
+ const q=pitPoints(m),[dx,dz]=q.dir;
+ const x=q.ladder.x+.5-dx*.40,z=q.ladder.y+.5-dz*.40;
+ return {x,z,dx,dz,bodyX:x+dx*.36,bodyZ:z+dz*.36,rim:q.rim,foot:q.ladder,bottom:m.bottom};
+}
 // Same deterministic rounded, uneven boundary for rendering and collision.
 export function pitRimPoint(m,x,z){
  if(m.id!=="custom-excavation")return [x,z];
@@ -70,11 +76,12 @@ export function surfaceMineAt(w,x,y){
  }
  return null;
 }
-export function pitCollision(w,x,z,r,fx,fz){
+export function pitCollision(w,x,z,r,fx,fz,allowDrop=false){
  if(w.id!=="outside"||!w.customMines?.size)return false;
- const m=pitAt(w,x,z);
- for(const dx of [-r,r])for(const dz of [-r,r])if(pitAt(w,x+dx,z+dz)!==m)return true;
- if(Number.isFinite(fx)&&Number.isFinite(fz)&&pitAt(w,fx,fz)!==m)return true;
+ const m=pitAt(w,x,z),from=Number.isFinite(fx)&&Number.isFinite(fz)?pitAt(w,fx,fz):m;
+ // A deliberate jump may cross inward, never through the wall from below.
+ if(from!==m&&(!allowDrop||from))return true;
+ for(const dx of [-r,r])for(const dz of [-r,r]){const corner=pitAt(w,x+dx,z+dz);if(corner!==m&&(!allowDrop||corner&&m||!m&&from))return true;}
  // A mountainside recess has only one open end. Block its other three faces.
  for(const mine of w.customMines.values()){if(mine.id!=="custom-hillside"||!mine.wall?.cut)continue;const c=mine.wall.cut;
   const walls=[[c.x,c.y,c.x+c.w,c.y],[c.x+c.w,c.y,c.x+c.w,c.y+c.h],[c.x,c.y+c.h,c.x+c.w,c.y+c.h],[c.x,c.y,c.x,c.y+c.h]];

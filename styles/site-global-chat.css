@@ -1,0 +1,172 @@
+.ptg-global-chat{position:fixed;right:max(1rem,env(safe-area-inset-right));bottom:calc(max(1rem,env(safe-area-inset-bottom)) + var(--ptg-global-chat-bottom,64px));z-index:9005;font:14px/1.4 system-ui,sans-serif;color:#f8ebfa}
+.ptg-global-chat [hidden],.ptg-global-chat[hidden]{display:none!important}
+.ptg-global-chat button{font:inherit;min-height:39px;border:1px solid #a686c3;border-radius:.55rem;padding:.35rem .65rem;background:#30213f;color:#fff;cursor:pointer}
+.ptg-global-chat button:disabled{opacity:.6;cursor:not-allowed}
+.ptg-global-chat :focus-visible{outline:3px solid #a5ebff;outline-offset:2px}
+.ptg-global-chat .gc-toggle{margin-left:auto;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#f4c2f4;color:#2d1538;box-shadow:0 3px 14px #05000980}
+#ptg-global-chat-panel{width:min(365px,calc(100vw - 2rem - env(safe-area-inset-left)));min-width:0;max-height:min(73vh,calc(100dvh - 125px));overflow:auto;overscroll-behavior:contain;margin:0 0 .6rem;padding:.8rem;border:1px solid #a686c3;border-radius:1rem;background:#20182d;color:#f8ebfa;box-shadow:0 5px 24px #06020d9e;text-align:left}
+.ptg-global-chat .gc-head,.ptg-global-chat .gc-meta,.ptg-global-chat .gc-actions,.ptg-global-chat .gc-form{display:flex;align-items:center;gap:.5rem}
+.ptg-global-chat .gc-head,.ptg-global-chat .gc-meta{justify-content:space-between}
+.ptg-global-chat h2{margin:0;font-size:1.25rem;color:#f4c2f4}
+.ptg-global-chat p{margin:.5rem 0;overflow-wrap:anywhere;color:inherit}
+.ptg-global-chat .gc-policy,.ptg-global-chat .gc-identity,.ptg-global-chat time{color:#ddd0e6;font-size:.83em}
+.ptg-global-chat .gc-muted{background:#492539;color:#ffeaf5;padding:.45rem;border-radius:.4rem}
+.ptg-global-chat .gc-status:empty{display:none}
+.ptg-global-chat .gc-list{max-height:min(255px,35dvh);overflow:auto;overscroll-behavior:contain;list-style:none;padding:0;margin:.6rem 0}
+.ptg-global-chat .gc-list li,.ptg-global-chat .gc-tools li{list-style:none;padding:.55rem;margin:.4rem 0;border-radius:.5rem;background:#2c2339}
+.ptg-global-chat .gc-meta{color:#f4c2f4;font-weight:650}
+.ptg-global-chat input,.ptg-global-chat select{font:inherit;color:#f8ebfa;min-width:0;min-height:44px;padding:.4rem;border:1px solid #a686c3;border-radius:.55rem;background:#161120}
+.ptg-global-chat input{width:100%}
+.ptg-global-chat .gc-report{background:#362540;padding:.5rem;border-radius:.45rem}
+.ptg-global-chat label{display:block;margin-bottom:.35rem}
+.ptg-global-chat select{margin-left:.4rem;max-width:100%}
+.ptg-global-chat .gc-tools{padding-top:.5rem}
+.ptg-global-chat .gc-tools ul{padding-left:0}
+.ptg-global-chat .gc-tools summary{cursor:pointer;padding:.3rem 0}
+.ptg-global-chat .gc-actions{justify-content:flex-end}
+@media(max-width:480px){.ptg-global-chat .gc-toggle{width:48px;height:48px} .ptg-global-chat button{min-height:44px}}
+.ptg-global-chat .gc-rules{margin-block:.5rem}
+.ptg-global-chat .gc-rules ul{padding-left:1.35rem;margin:.5rem 0}
+.ptg-global-chat .gc-rules li{padding:.2rem 0}
+.ptg-global-chat .gc-tools .gc-actions{flex-wrap:wrap}
+.ptg-global-chat dialog#ptg-global-chat-panel::backdrop{background:#14111b59}
+
+/* Launcher stays fixed; its position follows the saved drag anchor, not page scroll. */
+.ptg-global-chat{left:var(--gc-x,auto);top:var(--gc-y,auto);right:auto;bottom:auto;width:48px;height:48px;pointer-events:none}
+.ptg-global-chat button.gc-toggle.ptg-theme-exempt{position:relative;z-index:1;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;background:var(--gc-alert-background,var(--gc-user-background,#82daf7))!important;color:var(--gc-alert-foreground,var(--gc-user-foreground,#173042))!important;margin:0}
+.ptg-global-chat.gc-dragging button.gc-toggle.ptg-theme-exempt{cursor:grabbing}
+.ptg-global-chat .gc-toggle[data-alert="unread"]{--gc-alert-background:#59e492;--gc-alert-foreground:#092a15;border-color:#1d7545}
+.ptg-global-chat .gc-toggle[data-alert="mention"]{--gc-alert-background:#ff636b;--gc-alert-foreground:#32090b;border-color:#921d32}
+.ptg-global-chat.gc-rpg .gc-toggle[data-alert="unread"]{--gc-alert-background:#ffe176;--gc-alert-foreground:#322608;border-color:#ffe176;box-shadow:0 0 16px #ffe176b0}
+.ptg-global-chat.gc-rpg .gc-toggle[data-alert="mention"]{--gc-alert-background:#77f3a2;--gc-alert-foreground:#0a3620;border-color:#77f3a2;box-shadow:0 0 16px #77f3a2b0}
+.ptg-global-chat .gc-toggle.gc-gradient[data-alert="none"] svg{background:#111b2d;color:#fff;border-radius:50%;box-sizing:content-box;padding:3px}
+.ptg-global-chat .gc-badge{position:absolute;top:-6px;right:-5px;min-width:20px;height:20px;padding:0 3px;border-radius:12px;background:#142233;color:#fff;border:1px solid #fff;font-size:11px;line-height:18px;font-weight:800}
+.ptg-global-chat #ptg-global-chat-panel{position:fixed;inset:var(--gc-panel-top,auto) auto var(--gc-panel-bottom,76px) var(--gc-panel-x,12px);width:min(390px,calc(100vw - 24px));box-sizing:border-box;max-height:var(--gc-panel-height,73dvh);margin:0;pointer-events:auto;z-index:2}
+.ptg-global-chat .gc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ptg-global-chat .gc-tools-top,.ptg-global-chat .gc-tags,.ptg-global-chat .gc-appearance-controls{display:flex;flex-wrap:wrap;gap:.38rem}
+.ptg-global-chat .gc-tools-top{justify-content:space-between;align-items:flex-start;margin-block:.55rem}
+.ptg-global-chat .gc-appearance{flex:1 1 170px}
+.ptg-global-chat .gc-appearance summary,.ptg-global-chat .gc-shortcuts summary{cursor:pointer;padding:.35rem 0}
+.ptg-global-chat .gc-appearance-controls label{display:flex;align-items:center;gap:.25rem}
+.ptg-global-chat .gc-appearance-controls select{max-width:100%;margin:0}
+.ptg-global-chat input[type="color"]{padding:3px;width:42px;height:42px}
+.ptg-global-chat .gc-actions{flex-wrap:wrap}
+.ptg-global-chat .gc-tag{color:#a9e6ff!important;text-decoration:underline}
+.ptg-global-chat .gc-mention{color:#c8caff;font-weight:650}
+.ptg-global-chat .gc-mention-self{color:#ffd5d5;background:#842237;padding:.08rem .22rem;border-radius:.23rem}
+
+/* Keep the feed and composer as the main surface; secondary views scroll separately. */
+.ptg-global-chat #ptg-global-chat-panel{display:flex;flex-direction:column;gap:0;width:min(570px,calc(100vw - 24px));height:var(--gc-panel-height,68dvh);max-height:var(--gc-panel-height,68dvh);overflow:hidden;padding:0;border-radius:.95rem}
+.ptg-global-chat .gc-head{flex:0 0 auto;padding:.55rem .8rem .48rem .95rem;border-bottom:1px solid #665274;background:#251c33}
+.ptg-global-chat .gc-head h2{font-size:1.14rem;letter-spacing:.01em;color:#f7ebfc}
+.ptg-global-chat button.gc-settings-toggle.ptg-theme-exempt{display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:.6rem;background:transparent!important;color:#ede1f5!important;border:1px solid transparent}
+.ptg-global-chat button.gc-settings-toggle.ptg-theme-exempt:hover,.ptg-global-chat button.gc-settings-toggle.ptg-theme-exempt[aria-expanded="true"]{background:#463553!important;border-color:#84669b}
+.ptg-global-chat .gc-view{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:.7rem .9rem}
+.ptg-global-chat .gc-view h3{margin:0 0 .65rem;font-size:1.1rem;color:#f7ebfc}
+.ptg-global-chat .gc-chat-view{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.ptg-global-chat .gc-list{flex:1 1 0;min-height:0;max-height:none;margin:0;padding:.5rem .8rem;scrollbar-gutter:stable}
+.ptg-global-chat .gc-list>li{margin:0 0 .2rem;padding:.55rem .45rem .6rem;border-radius:0;border-bottom:1px solid #4a3c55;background:transparent}
+.ptg-global-chat .gc-list>li p{margin:.13rem 0 0;white-space:pre-wrap}
+.ptg-global-chat .gc-list .gc-empty{border:0;margin:auto;color:#cbbbd4;text-align:center;padding:2.25rem 0}
+.ptg-global-chat .gc-meta{gap:.55rem;justify-content:flex-start;font-size:.86rem}
+.ptg-global-chat .gc-meta time{margin-left:auto;font-weight:400;white-space:nowrap}
+.ptg-global-chat .gc-row-menu{display:contents}
+.ptg-global-chat .gc-row-menu summary{order:4;cursor:pointer;list-style:none;border:0;border-radius:.4rem;color:#c9bbd4;font-size:1.05rem;text-align:center;min-width:30px;line-height:1.35;user-select:none}
+.ptg-global-chat .gc-row-menu summary::-webkit-details-marker{display:none}
+.ptg-global-chat .gc-row-menu summary:hover,.ptg-global-chat .gc-row-menu[open] summary{background:#47364f;color:#fff}
+.ptg-global-chat .gc-row-menu .gc-actions{position:absolute;right:12px;top:100%;z-index:3;padding:.4rem;border:1px solid #806991;border-radius:.45rem;background:#2c213c;box-shadow:0 4px 12px #120a1eaa;min-width:max-content}
+.ptg-global-chat .gc-meta{position:relative}
+.ptg-global-chat .gc-list>li:has(.gc-row-menu[open]) .gc-row-menu .gc-actions{position:static;order:5;min-width:0;flex-basis:100%;justify-content:flex-start;box-shadow:none}
+.ptg-global-chat .gc-list>li:has(.gc-row-menu[open]) .gc-meta{flex-wrap:wrap}
+.ptg-global-chat .gc-form{flex:0 0 auto;padding:.6rem .78rem;border-top:1px solid #665274;background:#251c33}
+.ptg-global-chat .gc-form input{width:0;flex:1 1 auto}
+.ptg-global-chat .gc-form button{min-height:43px}
+.ptg-global-chat .gc-muted{margin:.25rem .7rem}
+.ptg-global-chat .gc-status{flex:0 0 auto;margin:.45rem .8rem;font-size:.89rem}
+.ptg-global-chat .gc-status[data-kind="quiet"]{position:absolute;width:1px;height:1px;margin:0;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.ptg-global-chat .gc-status[data-kind="error"]{padding:.35rem .5rem;background:#4a273f;border-radius:.4rem}
+.ptg-global-chat .gc-settings-view>button,.ptg-global-chat .gc-rules>button,.ptg-global-chat .gc-shortcuts>button{margin:.18rem .35rem .18rem 0}
+.ptg-global-chat .gc-settings-view .gc-tools-top{margin-top:.75rem;padding-top:.55rem;border-top:1px solid #4a3c55}
+.ptg-global-chat .gc-rules ul{margin:.6rem 0 .95rem}
+.ptg-global-chat .gc-rules li{margin-bottom:.4rem}
+@media(hover:hover) and (pointer:fine){
+ .ptg-global-chat .gc-row-menu:not([open]) summary{opacity:0}
+ .ptg-global-chat .gc-list>li:hover .gc-row-menu summary,.ptg-global-chat .gc-list>li:focus-within .gc-row-menu summary{opacity:1}
+}
+.ptg-global-chat .gc-signin{margin:.2rem .85rem .85rem;align-self:flex-start;color:#a9e6ff;text-decoration:underline}
+
+.ptg-global-chat .gc-status[data-kind="info"]{padding:.35rem .5rem;background:#32304a;border-radius:.4rem}
+
+.ptg-global-chat .gc-rpg-portrait{flex:0 0 32px;width:32px;height:32px;display:block;border-radius:50%;box-shadow:inset 0 0 0 1px #68607e}
+
+
+/* RPG chat lives in the lower-right HUD corner, above the quick-use controls. */
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{
+ inset:auto max(.85rem,env(safe-area-inset-right)) calc(max(.75rem,env(safe-area-inset-bottom)) + 84px) auto;
+ width:min(48vw,920px);height:min(46dvh,560px);max-height:calc(100dvh - 116px);
+ background:transparent;border:0;box-shadow:none;
+ backdrop-filter:none;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;
+}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game]{pointer-events:none}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]{background:#111322e8;box-shadow:0 5px 18px #0008}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]::backdrop{background:transparent}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] :is(.gc-head,.gc-form){background:transparent;border-color:transparent;padding-inline:.45rem}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-head{padding:.18rem .45rem .18rem .62rem;min-height:32px}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-head h2{font-size:.85rem;margin-right:auto}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-rpg-mode{font-size:.76rem;min-height:26px;padding:.12rem .35rem;pointer-events:auto;background:transparent;border-color:#ffffff60;text-shadow:inherit}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game] :is(.gc-settings-toggle,.gc-status,.gc-signin,.gc-form,.gc-muted,.gc-policy,.gc-row-menu){display:none!important}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-list{font-size:.8rem;scrollbar-width:none}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-list>li{border-bottom-color:#ffffff34}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-policy{margin:.1rem .5rem;font-size:.66rem}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-rpg-portrait{flex-basis:22px;width:22px;height:22px}
+.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .rpg-controller-menu-help{position:static;transform:none;max-width:none;width:auto;box-shadow:none;border:0;border-radius:0;padding:.25rem .5rem;font-size:.69rem;background:transparent;text-shadow:inherit}
+@media(max-width:550px){.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{width:min(64vw,360px);height:min(46dvh,260px);bottom:calc(max(.45rem,env(safe-area-inset-bottom)) + 74px);right:max(.55rem,env(safe-area-inset-right))}}
+/* Touch players open a dedicated chat sheet from the game's menu, never a passive feed. */
+body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game]{display:none!important}
+body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]{
+ inset:auto max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) auto;
+ width:min(680px,calc(100vw - 1rem));height:min(74dvh,560px);max-height:calc(100dvh - 1rem);
+}
+body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-rpg-mode{min-height:40px}
+body.touch-rpg .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-list{font-size:.88rem}
+@media(pointer:coarse){
+ .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game]{display:none!important}
+ .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]{
+  inset:auto max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) auto;
+  width:min(680px,calc(100vw - 1rem));height:min(74dvh,560px);max-height:calc(100dvh - 1rem);
+ }
+}
+
+/* Desktop chat stays to the right of the bow and runs down to the gameplay edge. */
+@media(pointer:fine){
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode]{
+  inset:var(--rpg-dock-top,calc(clamp(80px,min(13vw,29dvh),160px) + 49px)) var(--rpg-dock-right,8px) var(--rpg-dock-bottom,4px) var(--rpg-dock-left,57vw);
+  width:auto;height:auto;max-height:none;border-radius:.55rem;background:transparent;box-shadow:none;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode] .gc-view{
+  margin-bottom:0;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-view{
+  margin-bottom:var(--rpg-dock-feed-gap,38px);
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]{isolation:isolate}
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat]::before{
+  content:"";position:absolute;inset:0 0 var(--rpg-dock-feed-gap,38px);background:#111322e8;border-radius:.55rem;z-index:-1;pointer-events:none;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-form{
+  position:absolute;inset:auto 0 0;height:34px;padding:0;gap:.35rem;box-sizing:border-box;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-form :is(input,button){
+  height:34px;min-height:0;box-sizing:border-box;padding:.25rem .55rem;background:#161526f0;border-radius:.38rem;
+ }
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .gc-chat-view>.gc-policy{display:none}
+ body:not(.touch-rpg) .ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=chat] .rpg-controller-menu-help{
+  position:absolute;inset:auto 0 calc(var(--rpg-dock-feed-gap,38px) + 2px) auto;max-width:min(100%,340px);padding:.1rem .25rem;text-align:right;
+ }
+}
+
+/* Pause the passive chat HUD, not conversation state, while an RPG menu is visible. */
+body:has(#rpg-game-actions:not([hidden]),dialog[open]:not(#ptg-global-chat-panel))
+ :is(.ptg-global-chat.gc-rpg #ptg-global-chat-panel[data-rpg-mode=game],.game-hud .rpg-chat-hud-alert){
+ display:none!important;
+}

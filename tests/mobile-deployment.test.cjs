@@ -12,7 +12,7 @@ test("manifest includes real correctly sized PNG install icons and the app shell
     const icon=m.icons.find(i=>i.sizes===size+"x"+size);assert.equal(icon.type,"image/png");
     const bytes=read(icon.src.slice(1).split("?")[0]);assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");assert.equal(bytes.readUInt32BE(16),size);assert.equal(bytes.readUInt32BE(20),size);
   }
-  assert.ok(read("app.html").toString().includes('src="/script/mobile-player.js"'));
+  assert.match(read("app.html").toString(),/src="\/script\/mobile-player\.js(?:\?[^"]+)?"/);
 });
 test("service worker does not intercept private pages, API requests or audio ranges",async()=>{
   const handlers={},origin="https://princesstg-creations.com";
@@ -23,7 +23,7 @@ test("service worker does not intercept private pages, API requests or audio ran
     handlers.fetch({request:{url,method,headers:new Headers(headers)},respondWith:p=>response=p});
     return response?await response:null;
   }
-  for(const p of ["/pages/profile.html","/push-admin.html","/api/private","/audioPlayer/audio/song.mp3","/app.html?private=x"])assert.equal(await check(origin+p),null);
+  for(const p of ["/pages/profile.html","/pages/app-playlists","/script/app-playlists-ui.js","/push-admin.html","/api/private","/audioPlayer/audio/song.mp3","/app.html?private=x"])assert.equal(await check(origin+p),null);
   assert.equal(await check(origin+"/app.html","POST"),null);
   assert.equal(await check(origin+"/app.html","GET",{Authorization:"Bearer private"}),null);
   assert.equal(await check(origin+"/app.html","GET",{Range:"bytes=0-10"}),null);
@@ -76,3 +76,13 @@ test("download failures expose reasons and the progress UI is outside the collap
 test("playlist song lists default closed and each row can request its own download",()=>{const h=read("pages/profile.html").toString(),s=read("script/profile-playlists.js").toString();assert.match(h,/<details id="profile-playlist-track-section" class="playlist-track-section">/);assert.ok(s.includes('download.addEventListener("click",()=>requestPlaylistDownload(playlist))'));assert.ok(s.includes('const keys=p.tracks.filter(k=>audioPaths.includes(k))'));assert.ok(s.includes('if(!playlist||!$("profile-playlist-track-section").open)return;'));});
 
 test("mobile games menu lists all game categories and links to existing pages",()=>{const h=read("pages/mobile-games.html").toString();assert.match(read("app.html").toString(),/data-page="\/pages\/mobile-games.html">Games/);for(const href of [...h.matchAll(/href="(\/[^"]+\.html)"/g)].map(m=>m[1]))assert.ok(read(href.slice(1)).length);assert.equal((h.match(/class="game"/g)||[]).length,15);assert.equal((h.match(/<section>/g)||[]).length,6);});
+
+test("app playlist page uses the shared library without loading unrelated profile tools",()=>{
+ const {appPlaylistPage}=require("../build-site.cjs");
+ const html=appPlaylistPage(read("pages/profile.html").toString());
+ assert.match(read("app.html").toString(),/data-page="\/pages\/app-playlists">My Playlists/);
+ assert.match(html,/<h2>My Playlists<\/h2>/);
+ assert.match(html,/id="profile-playlist-refresh"/);
+ assert.match(html,/src="\.\.\/script\/app-playlists-ui\.js"/);
+ assert.doesNotMatch(html,/profile-tabs\.js|src="[^"]*\/profile\.js"|id="profile-tab-account"|role="tabpanel"/);
+});

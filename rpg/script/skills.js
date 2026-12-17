@@ -1,3 +1,4 @@
+import {characterSkillUnlocked,unlockCharacterSkill,SKILL_UNLOCK_COST} from "./character-modes.js";
 import {SkillGuidePanel} from "./skill-guide.js";
 // XP is cumulative. Each next-level cost grows by 10% from the level 1 base.
 export const BASE_XP=80;
@@ -138,7 +139,8 @@ export function awardXp(skills,id,amount){
 }
 const fmt=formatXp;
 export class SkillsHUD{
-  constructor(skills,extraSkills=()=>[],guideProvider=null){
+  constructor(skills,extraSkills=()=>[],guideProvider=null,game=null){
+    this.game=game;
     this.skills=skills;this.extraSkills=extraSkills;this.grid=document.getElementById("skills-grid");
     this.detail=document.getElementById("skill-detail");
     this.total=document.getElementById("skill-total-level");
@@ -149,21 +151,27 @@ export class SkillsHUD{
   showDetail(id){
     this.selected=id;
     const def=this.definitions().find(s=>s.id===id);if(!def)return;const p=this.progressFor(def);
+    if(!characterSkillUnlocked(this.game,id)){
+      this.detail.textContent=def.name+" is locked in Adventurous mode. ";
+      const button=document.createElement("button");button.type="button";button.textContent="Unlock "+def.name+" ("+SKILL_UNLOCK_COST+" Village Coins)";
+      button.onclick=()=>{const error=unlockCharacterSkill(this.game,id);if(error){this.game.notify(error);return;}this.game.notify(def.name+" unlocked.");this.render();void this.game.saves?.save?.();};this.detail.append(button);return;
+    }
     this.detail.textContent=def.name+" · Level "+p.level+" · Total XP: "+fmt(p.totalXp)+" · XP to next level: "+fmt(p.remaining)+(def.locked?" · Members only · XP frozen; usable construction level 1":"");
   }
   render(){
-    this.total.textContent="Total level: "+this.definitions().reduce((n,s)=>n+this.progressFor(s).level,0);
+    this.total.textContent="Total level: "+this.definitions().reduce((n,s)=>n+(characterSkillUnlocked(this.game,s.id)?this.progressFor(s).level:0),0);
     this.grid.replaceChildren(...this.definitions().map(def=>{
       const p=this.progressFor(def),button=document.createElement("button");
       button.type="button";button.className="skill-panel";button.dataset.skillId=def.id;
       const icon=document.createElement("span");icon.className="skill-icon";icon.textContent=def.icon;icon.setAttribute("aria-hidden","true");
-      const title=document.createElement("span");title.className="skill-name";title.textContent=def.name+(def.locked?" · Members only":"");
-      const level=document.createElement("span");level.className="skill-level";level.textContent="Lv. "+p.level;
+      const unlocked=characterSkillUnlocked(this.game,def.id);
+      const title=document.createElement("span");title.className="skill-name";title.textContent=def.name+(!unlocked?" · Locked":def.locked?" · Members only":"");
+      const level=document.createElement("span");level.className="skill-level";level.textContent=unlocked?"Lv. "+p.level:"Locked";
       const progress=document.createElement("progress");progress.className="skill-progress";progress.max=1;progress.value=progressFraction(p);progress.setAttribute("aria-label",def.name+" level progress");
       const tip=document.createElement("span");tip.className="skill-tooltip";tip.textContent="Total XP: "+fmt(p.totalXp)+" · XP to next level: "+fmt(p.remaining)+(def.locked?" · Members only · XP frozen":"");
       button.title=tip.textContent;button.setAttribute("aria-label",def.name+", level "+p.level+", "+tip.textContent+(this.guide?", open skill guide":""));
       button.append(icon,title,level,progress,tip);
-      for(const event of ["mouseenter","focus"])button.addEventListener(event,()=>this.showDetail(def.id));button.addEventListener("click",()=>{this.showDetail(def.id);this.guide?.show(def.id);});
+      for(const event of ["mouseenter","focus"])button.addEventListener(event,()=>this.showDetail(def.id));button.addEventListener("click",()=>{this.showDetail(def.id);if(unlocked)this.guide?.show(def.id);});
       return button;
     }));
     this.showDetail(this.selected);this.guide?.render();

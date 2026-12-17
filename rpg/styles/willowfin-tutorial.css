@@ -1,0 +1,74 @@
+.willow-tutorial[open]{box-sizing:border-box;width:min(92vw,660px);max-width:660px;max-height:92dvh;overflow:auto;margin:auto;padding:clamp(14px,3vw,23px);background:#152b2c;color:#fff3db;border:1px solid #88b6ab;border-radius:16px}
+.willow-tutorial::backdrop{background:#071818cf}
+.willow-tutorial h2{margin:0 0 .65rem;color:#ffdf9e}
+.willow-tutorial video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#0a2023;border-radius:8px}
+.willow-tutorial video[hidden]{display:none}
+.willow-tutorial canvas{width:84px;height:84px;float:right;margin:0 0 0 10px;background:#345651;border-radius:50%}
+.willow-tutorial button{border:1px solid #9bbfb2;background:#285551;color:#fff3db;padding:.6rem 1.1rem;border-radius:8px;margin:.15rem .4rem .1rem 0;min-height:44px;cursor:pointer}
+.willow-subtitle{font-size:clamp(.98rem,2.25vw,1.18rem);line-height:1.5;min-height:3em;margin:.65rem 0;max-width:52ch}
+.willow-lesson{z-index:19;pointer-events:none;position:absolute;left:50%;bottom:clamp(130px,23vh,218px);transform:translateX(-50%);width:max-content;max-width:min(90vw,36rem);padding:.6rem .9rem;color:#fff7da;background:#183a37eb;border:1px solid #a6bc83;border-radius:9px;font-weight:650;text-align:center}
+.willow-lesson[hidden],.game-screen:has(dialog[open],#rpg-game-actions.mobile-open) .willow-lesson{display:none}
+.game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]),body.touch-rpg .game-screen .game-hud #rpg-game-actions.mobile-open:not([hidden]){
+ box-sizing:border-box;grid-template-columns:repeat(12,minmax(0,4.45rem));grid-auto-rows:minmax(2.75rem,auto);justify-content:safe center;align-content:safe center;gap:.55rem;
+ padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));
+}
+.game-screen .game-hud #rpg-game-actions.mobile-open>button{grid-column:span 4}
+.game-screen .game-hud #rpg-game-actions.mobile-open>:is(#exit-game,#rpg-resume-game){grid-column:span 6;margin-top:.35rem;min-height:2.9rem;order:3}
+.game-screen .game-hud #rpg-game-actions.mobile-open>#rpg-dev-stats-open:not([hidden]){order:2;grid-column:1/-1}
+@media(max-width:640px){
+ .game-screen .game-hud #rpg-game-actions.mobile-open>button{grid-column:span 6}
+ .rpg-tabbed-menu .rpg-menu-tabs{grid-template-columns:repeat(5,minmax(0,1fr));position:static}
+ .rpg-tabbed-menu .rpg-menu-tabs .rpg-menu-bumper{display:none}
+}
+
+/* Viewport-sized top-layer intro. Keep the whole picture visible, including on portrait phones. */
+.willow-tutorial.willow-opening[open]{
+ position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
+ padding:0;border:0;border-radius:0;overflow:hidden;background:#000;overscroll-behavior:none
+}
+.willow-tutorial.willow-opening::backdrop{background:#000}
+.willow-opening h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.willow-opening video{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:contain;border-radius:0;background:#000;pointer-events:none}
+.willow-tutorial.willow-opening .willow-story-caption{
+ position:absolute;left:50%;bottom:calc(max(env(safe-area-inset-bottom),.75rem) + 3rem);transform:translateX(-50%);
+ box-sizing:border-box;width:max-content;max-width:min(92vw,65ch);min-height:0;margin:0;padding:.35rem .75rem;
+ text-align:center;color:#fff;background:#000b;border-radius:.3rem;pointer-events:none
+}
+.willow-opening .willow-story-caption:empty{display:none}
+.willow-opening.willow-opening-text .willow-story-caption{top:50%;bottom:auto;transform:translate(-50%,-50%)}
+.willow-opening-hold{
+ position:absolute;right:max(.8rem,env(safe-area-inset-right));bottom:max(.75rem,env(safe-area-inset-bottom));
+ min-height:44px;box-sizing:border-box;display:grid;align-content:center;gap:.25rem;padding:.42rem .65rem;
+ color:#fff;background:#000b;border-radius:.4rem;touch-action:none;user-select:none;cursor:pointer
+}
+.willow-opening-progress{height:2px;background:#ffffff50;border-radius:2px;overflow:hidden}
+.willow-opening-progress::after{content:"";display:block;height:100%;background:#ffdf9e;transform:scaleX(var(--opening-hold,0));transform-origin:left}
+
+.willow-tutorial button[aria-pressed=true]{border-color:#ffdf9e;background:#3a4232}
+
+.willow-tutorial .willow-story-caption{max-width:none;min-height:3.25em;overflow-wrap:anywhere;font-size:clamp(.95rem,2.15vw,1.12rem)}
+
+.willow-control-intro{margin:.2rem 0 .8rem;line-height:1.5}
+.willow-control-options{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.6rem}
+.willow-control-options button{margin:0;padding:.4rem .62rem;font-size:clamp(.82rem,2.4vw,.95rem)}
+.willow-control-rows{display:grid;gap:.35rem;margin:.5rem 0 .8rem}
+.willow-control-rows>div{display:grid;grid-template-columns:minmax(5.5rem,.7fr) minmax(0,1.3fr);align-items:center;gap:.5rem;background:#213a3b;border-radius:7px;padding:.46rem .65rem}
+.willow-control-rows dt{font-weight:650}
+.willow-control-rows dd{margin:0;display:flex;align-items:center;gap:.4rem .55rem;flex-wrap:wrap}
+.willow-control-rows kbd{font:650 .91rem system-ui;border:1px solid #9abfae;border-radius:5px;padding:.13rem .34rem;color:#fff3c9}
+.willow-control-rows span{font-size:.86rem;color:#e3efd9}
+.willow-tutorial [data-willow-continue]{background:#ffdf9e;border-color:#ffdf9e;color:#172d2d;font-weight:750}
+
+#interaction-prompt.willow-player-prompt{
+ bottom:auto;left:var(--willow-x,50%);top:var(--willow-y,56%);padding:.32rem .65rem;transform:translate(-50%,-100%);max-width:min(82vw,30rem);font-size:clamp(.72rem,1.6vw,.88rem);z-index:19;
+}
+.willow-tutorial canvas[data-expression="blush"]{background:#794454}
+.willow-tutorial canvas[data-expression="examine"]{background:#645538}
+.willow-tutorial canvas[data-expression="celebrate"]{animation:willow-celebrate .48s ease-out}
+@keyframes willow-celebrate{50%{transform:translateY(-5px) rotate(-5deg)}}
+@media(prefers-reduced-motion:reduce){.willow-tutorial canvas[data-expression]{animation:none}}
+.quest-checkpoint{color:#dbc5ff}
+
+/* Follow the visible character; do not park the instructions over the viewfinder. */
+.willow-lesson:not([hidden]){--willow-gap:clamp(18px,4vw,62px);bottom:auto;top:var(--willow-y);left:calc(var(--willow-x) + var(--willow-gap));transform:translateY(-80%);max-width:min(39vw,18rem,calc(100% - var(--willow-x) - var(--willow-gap) - 10px));padding:.28rem .52rem;font-size:clamp(.68rem,1.25vw,.85rem);line-height:1.35;text-align:left}
+.willow-lesson[data-side=left]{left:calc(var(--willow-x) - var(--willow-gap));max-width:min(39vw,18rem,calc(var(--willow-x) - var(--willow-gap) - 10px));transform:translate(-100%,-80%)}

@@ -1,0 +1,25 @@
+/app
+  Cache-Control: no-cache
+/app.html
+  Cache-Control: no-cache
+/pages/app-playlists
+  Cache-Control: no-cache
+/pages/app-playlists.html
+  Cache-Control: no-cache
+/script/app-playlists-ui.js
+  Cache-Control: no-cache
+/script/mobile-player.js
+  Cache-Control: no-cache
+/script/mobile-core.mjs
+  Cache-Control: no-cache
+/script/music-playlists.js
+  Cache-Control: no-cache
+
+/pages/starlight-member-studio
+  Cache-Control: no-cache
+  Referrer-Policy: no-referrer
+/pages/starlight-member-studio.html
+  Cache-Control: no-cache
+  Referrer-Policy: no-referrer
+/script/site-shell.js
+  Cache-Control: no-cache

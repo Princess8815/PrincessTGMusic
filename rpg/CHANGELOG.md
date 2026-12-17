@@ -9,6 +9,12 @@
 
 Not playable in Alpha 2.2.0. The plan is a 100-floor dungeon with free access to floors 1–50 and paid membership for floors 51–100, varied tunnels and caverns, occasional underground rivers and waterfalls, optional parkour, keys and tougher puzzles as you descend, and a boss every five floors. No release date is announced.
 
+## Alpha 2.1.2 · Community preview
+
+- Added the optional Axolotl RPG-only chat bubble in the private preview.
+- The game pauses while chat is open. Posting requires accepting the current Chat Rules.
+- Chat mutes affect posting only, not gameplay.
+
 ## Alpha 2.0.0 · The 3D World Update
 
 ### 3D world and exploration

@@ -73,3 +73,7 @@
 .profile-retry-button:hover{background:#8553ba}
 .profile-retry-button:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
 .profile-retry-button:disabled{opacity:.6;cursor:wait}
+
+.profile-playlist-layout[hidden]{display:none}
+.ptg-app-playlist-view main>h1,.ptg-app-playlist-view .profile-tabs{display:none}
+.ptg-app-playlist-view #profile-playlist-refresh,.ptg-app-playlist-view .playlist-row-download{min-height:44px}

@@ -333,10 +333,14 @@
         <div class="profile-library-heading">
           <div>
 <h2>My Playlists</h2>
-          <p class="muted">Organize your music here. Adding a song or album elsewhere saves it to the chosen playlist.</p></div>
-          <p class="muted">Saved in this browser for the signed-in account, not synchronized across devices.</p>
+          <p class="muted">Your playlists sync with your account. Offline downloads stay on this device.</p></div>
+          <button type="button" id="profile-playlist-refresh" hidden>Refresh playlists</button>
         </div>
-        <div class="profile-playlist-layout">
+        <div id="profile-playlist-sign-in" class="playlist-detail-empty" hidden>
+          <p>Sign in to see your playlists and update offline music.</p>
+          <button type="button" id="profile-playlist-sign-in-button">Sign in</button>
+        </div>
+        <div id="profile-playlist-layout" class="profile-playlist-layout">
           <aside class="profile-playlist-sidebar" aria-label="Playlist library">
             <h3>Your playlists <span id="profile-playlist-count"></span></h3>
             <label for="profile-playlist-search">Find a playlist</label>
@@ -408,7 +412,7 @@
                 <audio id="profile-playlist-audio" controls controlslist="nodownload" preload="metadata"></audio>
               </div>
               <details id="profile-playlist-track-section" class="playlist-track-section"><summary class="playlist-track-title">Songs <span id="profile-playlist-track-count"></span></summary>
-              <p class="muted">Drag ☰ to reorder.</p><ol id="profile-playlist-tracks" class="profile-playlist-tracklist"></ol></details>
+              <p class="muted">Drag ☰ to reorder, or use To top.</p><ol id="profile-playlist-tracks" class="profile-playlist-tracklist"></ol></details>
             </div>
           </div>
         </div>

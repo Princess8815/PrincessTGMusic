@@ -4,7 +4,7 @@ import {arcadeStationLayout} from "./arcade-station-layout.js";
 export function objectFootprint(o){
  if(!o||o.type==="sign"||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
  const type=o.type??"";
- if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop"].includes(type)||/cave/.test(type))return null;
+ if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop","rat-key","cellar-sconce","cellar-clue"].includes(type)||/cave/.test(type))return null;
  let w,d;
  if(type==="bowling-hall")return null;
  if(type==="bowling-cashier"){w=.73;d=1.60;}

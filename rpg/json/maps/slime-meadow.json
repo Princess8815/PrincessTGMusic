@@ -83,12 +83,6 @@
     }
   ],
   "objects": [
-    {
-      "id": "slime-warning",
-      "type": "sign",
-      "x": 2,
-      "y": 10,
-      "text": "Slime Meadow: level 1 slimes. Press your interact key to fight; run beyond pursuit range to escape."
-    }
+
   ]
 }

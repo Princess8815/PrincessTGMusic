@@ -10,6 +10,17 @@ export function drawFurniture(c,d,x,y,t,rotation=0){
  const line=(x,y,X,Y,color,width=2)=>{c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.strokeStyle=color;c.lineWidth=width;c.stroke();};
  if(n.includes("rug")){const blue=n.includes("blue"),base=blue?"#477fa5":"#a94e62",rim=blue?"#b7d9e4":"#f4c291";box(4,7,92,86,4,base);box(9,12,82,76,3,rim);box(13,16,74,68,3,base);for(let j=0;j<3;j++)for(let i=0;i<3;i++){c.save();c.translate(28+i*22,28+j*22);c.rotate(Math.PI/4);box(-5,-5,10,10,1,rim);c.restore();}for(let i=10;i<95;i+=7){line(i,2,i,7,rim);line(i,93,i,98,rim);}c.restore();return;}
  oval(50,83,42,12,"#32281d35");
+ if(n.endsWith(" radio")){
+  const retro=n.startsWith("tabletop"),console=n.includes("console"),body=retro?"#b17341":console?"#73503d":"#348d87",front=retro?"#f0c682":console?"#d39c5c":"#8edaad",y=console?21:37,h=console?57:41;
+  if(console){for(const i of [18,72])box(i,68,10,20,2,dark);box(5,15,90,9,3,light);}
+  if(retro)line(72,39,88,13,"#a9b6bc",4);
+  if(!retro&&!console){box(31,22,38,23,5,dark);box(36,27,28,12,3,"#8edaad");}
+  box(8,y,84,h,8,body,dark);box(13,y+6,74,h-12,5,front);
+  for(const x of retro?[29]:[27,73]){oval(x,y+h/2,12,14,"#25323a");oval(x,y+h/2,8,10,"#56636b");oval(x,y+h/2,3.5,4.5,"#263138");}
+  box(retro?53:41,y+11,retro?27:18,8,2,"#203438");box(retro?55:43,y+13,retro?23:14,4,1,"#9df1d0");
+  for(const x of retro?[57,74]:[46,54])oval(x,y+h-12,3,3,dark);
+  c.restore();return;
+ }
  if(n==="dragon statue"){box(9,74,82,15,3,"#465b6c");box(15,65,70,12,3,"#a4b3bd");for(const s of [-1,1]){c.beginPath();c.moveTo(50,49);c.lineTo(50+s*35,13);c.lineTo(50+s*25,52);c.lineTo(50+s*12,62);c.closePath();c.fillStyle="#708794";c.fill();c.strokeStyle="#415566";c.stroke();}oval(50,53,19,25,"#718a97");oval(50,29,15,13,"#a4b3bd");oval(50,36,13,7,"#829ba8");for(const s of [-1,1]){line(50+s*8,20,50+s*13,9,"#a4b3bd",4);oval(50+s*7,28,2,2,"#233442");oval(50+s*15,68,11,7,"#718a97");}c.restore();return;}
  if(n==="spinning wheel"){box(12,67,76,16,4,dark);for(const i of [23,77])box(i-4,25,8,46,2,wood);oval(50,39,29,29,dark);oval(50,39,24,24,light);for(let i=0;i<8;i++){const a=i*Math.PI/4;line(50,39,50+24*Math.cos(a),39+24*Math.sin(a),wood,3);}oval(50,39,6,6,dark);c.restore();return;}
  if(n==="tannery"){box(5,25,90,53,4,dark);box(10,30,80,42,3,wood);box(15,33,70,35,2,"#c19562");for(let i=0;i<5;i++)line(19+i*13,37,22+i*13,64,light,2);c.restore();return;}

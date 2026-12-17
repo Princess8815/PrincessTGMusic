@@ -1,3 +1,4 @@
+import {itemArtUrl} from "./item-art.js";
 // The hotbar tool is a view of the equipment loadout, never a duplicate item.
 import { ROTATING_TOOLS } from "./held-items-3d.js";
 export class ToolSlot {
@@ -17,7 +18,7 @@ export class ToolSlot {
   get currentType(){return this.order[this.index]??null;}
   get currentId(){return this.equipment.get(this.currentType)?.id;}
   get current(){return this.equipment.item(this.currentType);}
-  availableTypes(){return ROTATING_TOOLS.filter(type=>this.equipment.item(type)&&(this.farmContext||!["hoe","watering_can"].includes(type)));}
+  availableTypes(){return ROTATING_TOOLS.filter(type=>this.equipment.item(type)&&(this.farmContext||!["hoe","seed_bag","watering_can"].includes(type)));}
   setFarmContext(active){active=!!active;if(this.farmContext===active)return false;this.farmContext=active;this.refresh();return true;}
   refresh(preferred=this.currentType){
     this.order=this.availableTypes();
@@ -35,7 +36,7 @@ export class ToolSlot {
     if(!tool){this.fallback.textContent="—";this.icon.hidden=true;this.fallback.hidden=false;this.label.textContent="No tool equipped";this.button.title="No tool equipped";this.button.setAttribute("aria-label","No tool equipped");this.onEquip?.(null);return;}
     this.fallback.textContent=tool.icon||"—";
     this.icon.hidden=!tool.iconAsset;this.fallback.hidden=Boolean(tool.iconAsset);
-    if(tool.iconAsset)this.icon.src=new URL("../"+tool.iconAsset,import.meta.url).href;
+    if(tool.iconAsset)this.icon.src=itemArtUrl(tool,import.meta.url);
     this.label.textContent="Equipped tool: "+tool.name;
     this.button.title=tool.name+" · T to switch";
     this.button.setAttribute("aria-label","Equipped "+tool.name+". Switch tool (T)");

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171426">
+<title>Starlight Member Voice Studio</title>
+<link rel="stylesheet" href="../styles/member-voice-studio.css?v=live1">
+<script type="module" src="../script/starlight-member-studio.js?v=live1"></script><style>#flowey-editor,#production-tools,#marina-tools{margin-top:1rem}input[type="checkbox"]{min-height:auto}</style>
+<link rel="stylesheet" href="../styles/member-flowey.css">
+</head>
+<body><main>
+ <div class="kicker">PrincessTG Creations</div>
+ <h1>Starlight Member Voice Studio</h1>
+ <p>Use voices from your own ElevenLabs workspace. ElevenLabs charges that workspace directly; this studio doesn’t use PrincessTG Creative Credits.</p>
+ <p id="status" role="status">Checking your connection…</p>
+ <details id="setup" open><summary>How to connect your ElevenLabs workspace</summary>
+  <ol>
+   <li>Sign in to <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noopener noreferrer">ElevenLabs API Keys</a> and select the workspace you want to use.</li>
+   <li>Create a restricted key with <strong>User (read)</strong>, <strong>Voices (read)</strong>, and <strong>Text to Speech</strong>. Set a credit limit. Only enable Sound Effects, Speech to Text, or Dubbing if you plan to use them. <a href="https://elevenlabs.io/docs/overview/administration/workspaces/api-keys" target="_blank" rel="noopener noreferrer">ElevenLabs key setup help</a></li>
+   <li>Enter the key below and select <strong>Connect my ElevenLabs workspace</strong>. You’ll see voices and usage from that workspace. Never send your key in chat.</li>
+  </ol>
+
+ </details>
+ <p><a href="upgrade-membership.html#voice-studio-tiers">Compare membership features on the Upgrade screen</a></p>
+ <form id="pair" hidden>
+  <div class="key-field-heading">
+   <label for="hosted-key">Your ElevenLabs API key</label>
+   <details class="key-help">
+    <summary aria-label="How we handle your ElevenLabs API key">?</summary>
+    <div class="key-help-body">
+     <h2>How your key is handled</h2>
+     <p>The field masks your key. It’s sent over HTTPS and stored encrypted on our server. Voice Studio decrypts it only to send requests to ElevenLabs for your connected account. We don’t put it in browser storage or show it back to you.</p>
+     <p><strong>Remove API key</strong> deletes the stored key from PrincessTG. Otherwise the connection expires after eight hours. Removing it here does not revoke it at ElevenLabs.</p>
+     <h2>If you think your key leaked</h2>
+     <ol>
+      <li>Go to <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noopener noreferrer">ElevenLabs API Keys</a> and revoke or delete the exposed key right away.</li>
+      <li>Check your ElevenLabs usage for activity you don’t recognize. If you find any, contact <a href="https://help.elevenlabs.io/" target="_blank" rel="noopener noreferrer">ElevenLabs support</a>.</li>
+      <li>Remove the old API key here. Create a new restricted key with a credit limit and connect it here.</li>
+     </ol>
+    </div>
+   </details>
+  </div>
+  <input id="hosted-key" aria-describedby="key-encryption key-warning" type="password" maxlength="200" autocomplete="off" spellcheck="false" required>
+  <p id="key-encryption">Your key is encrypted while stored and never shown back to you.</p>
+  <p id="key-warning" class="key-warning"><strong>Never reveal your API key to anyone.</strong> Enter it only in this connection form. Never send it in chat, email, or a screenshot.</p>
+  <button type="submit">Connect my ElevenLabs workspace</button>
+ </form>
+ <section id="studio" hidden aria-label="Member Voice Studio">
+  <div class="section-head"><h2>1. Record</h2><button id="disconnect" type="button">Remove API key</button></div>
+  <p id="tier"></p>
+  <div class="row"><p id="usage" aria-live="polite">ElevenLabs usage hasn’t been loaded yet.</p><button id="usage-refresh" type="button">Refresh usage</button></div>
+  <label>Your ElevenLabs voices <select id="voice"></select></label>
+  <details id="preset-panel" hidden><summary id="preset-label">Saved voices</summary>
+   <div class="row"><label>Voice preset name <input id="preset-name" maxlength="48" autocomplete="off"></label><button id="save" type="button">Save selected voice</button></div>
+   <ul id="presets"></ul>
+  </details>
+  <form id="record">
+   <label>Script <textarea id="line" rows="8" maxlength="7000" required placeholder="Write dialogue, or paste lines like Roger: Hello there."></textarea></label>
+   <details><summary>Local script files and drafts</summary>
+    <label>Import a plain-text script (.txt, .md) <input id="import-script" type="file" accept=".txt,.md,text/plain,text/markdown"></label>
+    <div class="row"><button id="save-draft" type="button">Save draft on this device</button><button id="load-draft" type="button">Load saved draft</button><button id="download-script" type="button">Download script</button></div>
+    <p>Drafts belong to this signed-in account and stay in this browser. Download a text copy to move it to another device.</p>
+   </details>
+   <div class="row"><button id="auto-tags" type="button">Auto-tag script</button><button id="insert-voice" type="button">Insert selected voice</button></div>
+   <label>My local songs <select id="script-music"><option value="">Choose a song</option></select></label>
+   <div class="row"><button id="insert-song" type="button">Insert song in script</button><label>Add a song on this device <input id="add-song" type="file" accept=".mp3,.wav,.m4a,.aac,.ogg,.opus,.flac"></label></div>
+   <p>Songs play where you insert them. Only spoken text goes to ElevenLabs. One spoken section exports MP3; a script with multiple sections or songs exports WAV.</p>
+   <div class="row"><button id="check-script" type="button">Check script before generating</button><button id="preview-section" type="button">Preview section at cursor</button><button id="generate" type="submit">Generate with my ElevenLabs account</button></div>
+   <p id="script-check" aria-live="polite"></p><audio id="line-preview" controls hidden></audio>
+   <div id="timed-controls" hidden><label><span><input type="checkbox" id="timed-speech"> Generate with word timing for captions</span></label></div>
+  </form>
+  <audio id="audio" controls hidden></audio><a id="download" hidden download="starlight-member-recording.mp3">Download MP3</a>
+  <div id="mix-panel" hidden><hr><h2>2. Mix and export</h2>
+  <p id="music-note"></p>
+  <label>Background track <select id="music"><option value="">No background music</option></select></label>
+  <label>Background volume <input id="gain" type="range" min="5" max="65" value="25"></label>
+  <button id="mix" type="button" disabled>Make WAV mix</button> <a id="mix-download" hidden download="starlight-member-mix.wav">Download WAV mix</a></div>
+ </section>
+ <section id="flowey-editor" hidden></section>
+ <section id="production-tools" hidden></section>
+ <section id="marina-tools" hidden></section>
+ <p><a href="../index.html">Back to the homepage</a></p>
+</main></body></html>

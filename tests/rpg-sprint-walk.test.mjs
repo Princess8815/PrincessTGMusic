@@ -6,24 +6,22 @@ import {updateNpcs,walkScriptedNpc} from "../rpg/script/npcs.js";
 import {hallObjects,tickNpcBowlers} from "../rpg/script/bowling-hall.js";
 import {updateGait} from "../rpg/script/character-rig-3d.js";
 
-test("tap L3 to toggle sheath, hold L3 to sprint; D-pad left opens wheel",()=>{
- const original=globalThis.document;
- globalThis.document={querySelectorAll:()=>[]};
+test("left opens the wheel; L3 taps sheath and holds sprint",()=>{
+ const original=globalThis.document;globalThis.document={querySelectorAll:()=>[]};
  try {
   let manual=0,target=0,wheel=0;
   const pad=Object.assign(Object.create(GamepadControls.prototype),{game:{
    active:true,world:{},player:{},renderer:{},mobile:{},paused:()=>false,combat:{cycleTarget:()=>target++},
-   toggleWeaponSheath:()=>manual++,cycleHotbar(){},quickWheel:{open(){wheel++;return true;}},workQueue:{}
-  },status:{textContent:""},help:{},clearFocus(){},previous:[]});
+   quickWheel:{open(o){assert.equal(o.leftHeld,true);wheel++;return true;}},toggleWeaponSheath:()=>manual++,workQueue:{},cycleHotbar(){}
+  },status:{textContent:""},help:{},clearFocus(){},l3Since:null,keys:new Set(),previous:[]});
   const buttons=(...pressed)=>Array.from({length:16},(_,i)=>pressed.includes(i));
   const poll=(now,down,previous=buttons())=>pad.update(now,.016,i=>down[i]&&!previous[i],down,0,1,0,0);
   poll(0,buttons(BUTTON.ls));assert.ok(!pad.keys.has("sprint"));
   poll(200,buttons(BUTTON.ls),buttons(BUTTON.ls));assert.ok(pad.keys.has("sprint"));
-  poll(250,buttons(),buttons(BUTTON.ls));assert.ok(!pad.keys.has("sprint"));assert.equal(manual,0);
-  poll(300,buttons(BUTTON.ls));poll(370,buttons(),buttons(BUTTON.ls));assert.equal(manual,1);
-  poll(400,buttons(BUTTON.left));assert.equal(wheel,1);assert.equal(manual,1);
-  poll(500,buttons(BUTTON.ls,BUTTON.rs),buttons(BUTTON.rs));assert.ok(!pad.keys.has("sprint"));assert.equal(target,1);
-  poll(550,buttons());assert.equal(manual,1);
+  poll(230,buttons(),buttons(BUTTON.ls));assert.ok(!pad.keys.has("sprint"));assert.equal(manual,0);
+  poll(300,buttons(BUTTON.left));assert.equal(wheel,1);assert.equal(manual,0);
+  poll(500,buttons(BUTTON.ls));poll(540,buttons(),buttons(BUTTON.ls));assert.equal(manual,1);
+  poll(600,buttons(BUTTON.ls,BUTTON.rs),buttons(BUTTON.rs));assert.ok(!pad.keys.has("sprint"));assert.equal(target,1);
  } finally {if(original===undefined)delete globalThis.document;else globalThis.document=original;}
 });
 

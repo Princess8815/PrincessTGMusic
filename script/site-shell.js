@@ -185,9 +185,11 @@ const GROUPS=[
     ["Axolotl RPG","rpg/index.html","challenges"]]},
   {title:"Research & Surveys",links:[
     ["Surveys","pages/research-surveys.html","docs"]]},
+  {title:"Members",links:[
+    ["Starlight Voice Studio","pages/starlight-member-studio.html","docs","memberVoice"]]},
   {title:"Productivity",links:[
     ["PrincessTG Docs","pages/docs.html","docs"],
-    ["Starlight Voice Studio","pages/voice-studio.html","docs"],
+    ["Staff Voice Studio","pages/voice-studio.html","docs"],
     ["Starlight Novel Crafter","pages/novel-crafter.html","docs"],
     ["Starlight Video Studio","pages/video-studio.html","docs"],
     ["PTG Map Editor","pages/map-editor.html","docs"],
@@ -255,9 +257,10 @@ function buildSidebar(){
       if(access){link.hidden=true;special[access]=link;}
       section.append(link);
     }
+    if(group.title==="Members"){section.hidden=true;special.memberVoiceGroup=section;}
     nav.append(section);
   }
-  const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);const app=document.createElement("a");app.className="ptg-nav-link";app.href=siteUrl("app.html");app.target="_top";app.textContent="Install PrincessTG app";nav.append(app);
+  const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);if(window.parent===window){const app=document.createElement("a");app.className="ptg-nav-link";app.href=siteUrl("app.html#install");app.textContent="Install App";nav.append(app);}
   aside.append(nav);
   attachUpgradeLink(nav);
   void import("./membership-ui.js").then(m=>m.attachUpgrade(nav)).catch(()=>{});
@@ -370,16 +373,17 @@ function init(){
   void import("./site-feedback.js").then(m=>m.attachNotifications(special.profile,special.admin,toggle)).catch(e=>console.warn("Notifications unavailable",e));
 }
 async function attachAccountVisibility(special){
-  if(!special.profile && !special.admin)return;
+  if(!special.profile && !special.admin && !special.memberVoice)return;
   try {
     const [{auth},{watchStaffRole},{onAuthStateChanged}] = await Promise.all([
       import("./firebase.js"),
       import("./staff-auth.js"),
       import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
     ]);
-    if(special.profile){
+    if(special.profile || special.memberVoice){
       onAuthStateChanged(auth,user=>{
-        special.profile.hidden=!user;
+        if(special.profile)special.profile.hidden=!user;
+        if(special.memberVoice){const show=user?.emailVerified===true;special.memberVoice.hidden=!show;special.memberVoiceGroup.hidden=!show;}
         if(!user && special.admin)special.admin.hidden=true;
       });
     }

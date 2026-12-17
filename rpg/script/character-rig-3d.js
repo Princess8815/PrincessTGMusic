@@ -1,3 +1,6 @@
+import {buildSkyVillager} from "./willowfin-sky-models.js";
+import {buildWillowfinSister} from "./willowfin-sister-models.js";
+
 // Visual-only articulated character rig. All pivots use the original model's scale.
 export const RIG_PIVOTS={body:[0,.37,0],head:[0,.70,0],tail:[0,.27,-.13],leftArm:[-.27,.56,.025],rightArm:[.27,.56,.025],leftElbow:[-.30,.39,.065],rightElbow:[.30,.39,.065],leftLeg:[-.18,.32,0],rightLeg:[.18,.32,0],leftKnee:[-.18,.17,.02],rightKnee:[.18,.17,.02],leftGill:[-.30,.79,0],rightGill:[.30,.79,0]};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -9,7 +12,15 @@ export function gaitPose(phase,amount,time,working=false,attack=1,holding=false,
  leftArm:-s*.42*stride,rightArm:(holding?-.20-s*.14*stride:-s*-.42*stride)-hit*.82-work,leftElbow:.08+Math.max(0,s)*.14*stride,rightElbow:(holding?.25:.08)+hit*.32+work*.3,
  handX:c*.020*a,handY:Math.abs(s)*.024*a+Math.sin(time*2.2)*.004*(1-a),handRoll:s*.045*a};
 }
-export function climbPose(phase,active=true){const s=Math.sin(phase),c=Math.cos(phase),p=gaitPose(0,0,0);return {...p,bob:0,lean:-.12,sway:s*.035,tail:.09*c,gill:.03*c,leftArm:-1.72+s*.48,rightArm:-1.72-s*.48,leftElbow:.8+c*.25,rightElbow:.8-c*.25,leftLeg:-.5-s*.48,rightLeg:-.5+s*.48,leftKnee:.8+s*.30,rightKnee:.8-s*.30,handY:s*.13,handX:0,handRoll:c*.09};}
+export function climbPose(phase){
+ const s=Math.sin(phase),c=Math.cos(phase),p=gaitPose(0,0,0);
+ // Compact alternating reach. Keep the body against the rungs and the
+ // opposite foot planted instead of swinging both legs out behind the body.
+ return {...p,bob:0,lean:.07,head:-.06,sway:s*.018,tail:.055*c,gill:.018*c,
+  leftArm:-1.98+s*.32,rightArm:-1.98-s*.32,leftElbow:.46+c*.13,rightElbow:.46-c*.13,
+  leftLeg:-.38-s*.30,rightLeg:-.38+s*.30,leftKnee:.58+s*.22,rightKnee:.58-s*.22,
+  handY:s*.13,handX:0,handRoll:c*.07};
+}
 export function swimPose(time,moving){const s=Math.sin(time*5)*(moving?1:.35),p=gaitPose(0,0,time);return {...p,bob:Math.sin(time*2)*.025,lean:-.25,leftArm:-.7+s*.6,rightArm:-.7-s*.6,leftElbow:.45,rightElbow:.45,leftLeg:s*.28,rightLeg:-s*.28,tail:s*.5,handY:s*.055};}
 export function updateGait(state,time,x,z,moving,walkTime=null){
  const dt=clamp(time-(state.time??time),0,.1),dx=x-(state.x??x),dz=z-(state.z??z),distance=Math.hypot(dx,dz);
@@ -34,6 +45,7 @@ export function buildRig(T,group,piece,appearance,armor){
  const origin={root:[0,0,0],...RIG_PIVOTS};
  for(const name of Object.keys(RIG_PIVOTS)){const p=parent[name]??"root",g=new T.Group();parts[name]=g;const v=origin[name],a=origin[p];g.position.set(v[0]-a[0],v[1]-a[1],v[2]-a[2]);parts[p].add(g);}
  const at=(part,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin")=>{const p=origin[part];return piece(parts[part],type,c,x-p[0],y-p[1],z-p[2],w,h,d,ry,rz,finish);};
+ if(!buildSkyVillager(T,at,appearance)&&!buildWillowfinSister(T,at,appearance)){
  const {skin,belly,gill,eye,accessory}=appearance;
  at("body","ball",skin,0,.42,0,.46,.57,.39);at("body","ball",belly,0,.39,.145,.30,.40,.15);
  at("head","ball",skin,0,.77,.03,.68,.45,.51);
@@ -66,6 +78,19 @@ export function buildRig(T,group,piece,appearance,armor){
  if(appearance.neck==="Necklace"){for(let i=0;i<9;i++){const a=i*Math.PI/8;at("body","ball",accessory,Math.cos(a)*.17,.60-Math.sin(a)*.11,.205,.035,.035,.035);}at("body","ball",accessory,0,.46,.215,.065,.075,.035);}
  if(appearance.neck==="Bow tie"){for(const s of [-1,1])at("body","ball",accessory,s*.075,.58,.218,.13,.075,.045,0,s*.3);at("body","ball",accessory,0,.58,.245,.06,.06,.045);}
 
+ if(appearance.tutorialCostume==="grower"){
+  at("body","ball",0x593b47,0,.36,.22,.32,.35,.049);
+  at("body","box",0xf6d9a3,0,.38,.25,.16,.117,.026);
+  for(const x of [-.12,.12])at("body","box",0x593b47,x,.51,.207,.04,.21,.025,0,x);
+  at("body","ball",0xa77a52,-.22,.37,-.071,.18,.22,.24);
+ }else if(appearance.tutorialCostume==="scout"){
+  at("body","ball",0x173d63,0,.44,-.165,.38,.46,.145);
+  at("body","box",0x1f5576,-.13,.43,.17,.085,.40,.04,0,-.40);
+  at("body","ball",0xd6eeaa,.098,.49,.221,.087,.087,.038,0,0,"gloss");
+  at("head","ball",0x194667,.17,.98,-.03,.35,.113,.35,0,-.16);
+  at("head","ball",0x8de3cd,.27,1.035,.034,.14,.038,.17,0,.27);
+ }
+ }
  armor((type,c,x,y,z,w,h,d,ry=0,rz=0,part="body",finish="metal")=>at(part,type,c,x,y,z,w,h,d,ry,rz,finish),appearance.gear);
  const grip=new T.Group();grip.position.set(0,-.12,.065);parts.rightElbow.add(grip);parts.grip=grip;
  return parts;

@@ -1,5 +1,6 @@
 // Render-only enclosed rooms. Door placement is derived from the existing
 // boundary portal tiles; no movement, portal or save data is modified.
+import {BANK_DOOR} from "./building-style-3d.js?v=matching-bank-door-1";
 const palettes={
  library:[0xe5d6b4,0x8f6447,0xd4c2a0,0x765037,0x654733],
  arcade:[0x353d65,0x5a98b5,0x242b48,0xc38a63,0x3b4565],
@@ -80,11 +81,11 @@ export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.est
   // doorway tile. Leave its walkable interior and interaction point clear.
   const doorOffset=w.arcade?ground(q.x,q.z)-base:0;
   const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y+doorOffset,q.z-x*sn+z*cs,s,h,d,angle);
-  const open=openPortal(p);
+  const open=openPortal(p),bankDoor=w.id==="bank"&&p.target==="outside"?BANK_DOOR:null;
   for(const s of [-1,1])at(trim,s*.43,.84,-.36,.14,1.68,.25);
   at(trim,0,1.70,-.36,1,.16,.25);
   at(trim,0,.025,-.35,.93,.05,.27);
-  if(hingedDoor){hingedDoor(p,{x:q.x-.35*cs-.35*sn,y:base+doorOffset+.085,z:q.z+.35*sn-.35*cs,yaw:angle,h:1.49,width:.70,color:door,metal:!!p.metal});}
+  if(hingedDoor){const half=(bankDoor?.width??.70)/2;hingedDoor(p,{x:q.x+(bankDoor?half:-half)*cs-.35*sn,y:base+doorOffset+(bankDoor?.sill??.085),z:q.z-(bankDoor?half:-half)*sn-.35*cs,yaw:angle+(bankDoor?Math.PI:0),h:bankDoor?.height??1.49,width:2*half,color:bankDoor?.color??door,metal:!!p.metal});}
   else if(!open){
    at(0x40362d,0,.83,-.43,.75,1.56,.12);
    at(door,0,.83,-.35,.70,1.49,.08);

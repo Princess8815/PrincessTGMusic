@@ -474,7 +474,7 @@ export const EXTRA_CROPS={
     "name": "Cabbage",
     "icon": "🌱",
     "days": 5,
-    "level": 14,
+    "level": 1,
     "seasons": [
       "Spring"
     ],

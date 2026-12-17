@@ -96,12 +96,6 @@
     }
   ],
   "objects": [
-    {
-      "id": "south-market-sign",
-      "type": "sign",
-      "x": 11,
-      "y": 3,
-      "text": "Welcome to South Willowfin! General Store and Blacksmith ahead; Smeltery and Bank farther south."
-    }
+
   ]
 }

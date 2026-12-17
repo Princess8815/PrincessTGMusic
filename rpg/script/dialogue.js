@@ -1,3 +1,5 @@
+import {paintCharacterHeads} from "./character-preview-3d.js?v=model-head-2";
+
 export async function loadDialogues(){
  try{const res=await fetch(new URL("../json/dialogues.json",import.meta.url));if(!res.ok)throw Error("Dialogue catalogue unavailable");return await res.json();}
  catch(e){console.warn("Using NPC fallback dialogue",e);return {};}
@@ -11,8 +13,10 @@ export class DialogueHUD{
  open(npc,definition){
   if(!npc||document.querySelector("dialog[open]"))return false;
   this.npc=npc;this.definition=definition??{};this.name.textContent=npc.name||"Villager";this.role.textContent=npc.role||"Willowfin resident";
-  const ctx=this.portrait.getContext("2d");ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,112,112);ctx.save();ctx.translate(56,62);ctx.scale(1.75,1.75);this.game.renderer.drawAxolotl(ctx,0,0,"down",0,true,null,npc);ctx.restore();
-  this.say(this.definition.greeting||npc.text||"Hello!");this.renderTopics();this.dialog.showModal();return true;
+  this.say(this.definition.greeting||npc.text||"Hello!");this.renderTopics();this.dialog.showModal();
+  const turn=this.portraitTurn=(this.portraitTurn??0)+1;
+  void paintCharacterHeads(this.portrait,[npc],()=>this.dialog.open&&this.portraitTurn===turn);
+  return true;
  }
  say(text){this.text.textContent=text;this.game.messages.add((this.npc.name||"Villager")+": "+text,"dialogue");}
  renderTopics(){

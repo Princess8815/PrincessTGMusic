@@ -1,4 +1,4 @@
-import {watchStaffRole} from "../../script/staff-auth.js";
+const watchStaffRole=callback=>{void import("../../script/staff-auth.js").then(m=>m.watchStaffRole(callback)).catch(()=>callback(false));};
 
 import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js";
 
@@ -8,10 +8,21 @@ const sections=[
  ["settings","🎛","Combat Settings","Change spells, food, auto-eat, and training."],
  ["wiki","📖","Wiki","Monsters and what they drop."],
  ["calculator","🧮","Combat Calc","Compare accuracy, damage and gear."],
- ["chat","💬","Chat","Coming soon"],
+ ["chat","💬","Chat","Show or hide the chat feed. D-pad Right switches chat and gaming modes."],
  ["admin","⚙","Admin","Manage item balance and requirements."],
  ["close","×","Close","Return to the game."]
 ];
+
+function chatCommand(type,doc){
+ const panel=doc.querySelector("#ptg-global-chat-panel");
+ return !!panel&&!panel.dispatchEvent(new Event(type,{cancelable:true}));
+}
+export function openRpgWheelChat(doc=document){
+ return chatCommand("ptg-rpg-chat-visibility",doc);
+}
+export function toggleRpgChatMode(doc=document){
+ return chatCommand("ptg-rpg-chat-mode",doc);
+}
 
 export function installQuickWheel(game,{openWiki,openCombat,watchRole=watchStaffRole,openAdmin=async (g,options)=>(await import("./game-admin.js")).openGameAdmin(g,options)}={}){
  const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
@@ -27,7 +38,7 @@ export function installQuickWheel(game,{openWiki,openCombat,watchRole=watchStaff
  }
  function choose(id){
   if(!element.open||id==="admin"&&!staff)return;
-  if(id==="chat"){select(id);caption.textContent="Chat is coming soon.";return;}
+  if(id==="chat"){replacing=true;element.close();if(!openRpgWheelChat(element.ownerDocument))game.notify("Chat is unavailable. Sign in on the site or try reopening the game.");return;}
   if(id==="close"){element.close();return;}
   replacing=true;element.close();
   if(id==="admin"){
@@ -41,7 +52,6 @@ export function installQuickWheel(game,{openWiki,openCombat,watchRole=watchStaff
  for(const [id,icon,label,description] of sections){
   const button=document.createElement("button");button.type="button";button.id="quick-wheel-"+id;
   button.className="quick-wheel-option";button.dataset.wheelChoice=id;button.hidden=id==="admin";
-  if(id==="chat")button.setAttribute("aria-label","Chat, coming soon");
   const picture=document.createElement("span");picture.setAttribute("aria-hidden","true");picture.textContent=icon;
   const title=document.createElement("strong");title.textContent=label;button.append(picture,title);
   if(id==="chat"){const status=document.createElement("small");status.textContent=description;button.append(status);}

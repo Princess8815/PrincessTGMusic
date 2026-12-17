@@ -115,13 +115,15 @@ export function planDoorPassage(world,scene,portal,player,canOccupy){
  return {from,to,dest,back,side,arrival,source:doorPoint(from,side,0),landing:doorPoint(to,-side,0),yawDelta:doorLink(from,to).angle};
 }
 export const DOOR_SWING_MS=650;
+export const TRAVEL_DOOR_SWING_MS=360;
+const WALK_CLEAR_FRACTION=.82;
 export function doorOpenFraction(portal,now,player){
  if(portal.memberOnly&&!player?.paidMembership)return 0;
  if(!Number.isFinite(portal.doorTransitionAt))return portal.open?1:0;
- const t=Math.max(0,Math.min(1,(now-portal.doorTransitionAt)/DOOR_SWING_MS)),smooth=t*t*(3-2*t);
+ const t=Math.max(0,Math.min(1,(now-portal.doorTransitionAt)/(typeof portal.target==="string"?TRAVEL_DOOR_SWING_MS:DOOR_SWING_MS))),smooth=t*t*(3-2*t);
  return portal.open?smooth:1-smooth;
 }
-export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
+export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null,now=globalThis.performance?.now?.()??Infinity){
  if(player.mount)return null;
  const t=scene.tileSize,x=player.x/t,z=player.y/t,v=moves?.touchVector;
  const dx=v?.x??(moves?Number(moves.has("d")||moves.has("arrowright"))-Number(moves.has("a")||moves.has("arrowleft")):(player.x-oldX)/t);
@@ -130,7 +132,8 @@ export function walkedTravelDoor(scene,player,oldX,oldY,world,moves=null){
  let best=null,nearest=Infinity;
  for(const p of scene.portals??[]){
   if(!p.open||!isTravelDoor(scene,p,world))continue;
-  if(Number.isFinite(p.doorTransitionAt)&&globalThis.performance?.now&&performance.now()-p.doorTransitionAt<DOOR_SWING_MS)continue;
+  // Once the panel is nearly perpendicular, the opening is already clear.
+  if(doorOpenFraction(p,now,player)<WALK_CLEAR_FRACTION)continue;
   const f=travelDoorFrame(scene,p),q=doorLocal(f,x,z),approach=-(dx*f.ix+dz*f.iz)/speed;
   const depth=p.roomDoor?Math.abs(q.depth):q.depth,forward=p.roomDoor&&q.depth<0?-approach:approach;
   if(depth<-.15||depth>.72||Math.abs(q.side)>.40||forward<.35||depth>=nearest)continue;

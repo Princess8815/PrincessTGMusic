@@ -1,5 +1,6 @@
+import {itemArtUrl} from "./item-art.js";
 import {renderBuildBench,renderFurnitureShop} from "./construction.js";
-import {renderBank} from "./bank.js";
+import {renderBank} from "./bank.js?v=item-art";
 import {renderSawmill} from "./sawmill.js";
 import {renderGeneralStore} from "./general-store.js";
 import {workDuration,workRestriction} from "./work-queue.js";
@@ -35,7 +36,7 @@ export function smithingMaterials(items,entries){
 function stationIcon(item){
  const icon=document.createElement("span");icon.className="station-icon";
  if(item?.iconAsset){
-  const img=document.createElement("img");img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.alt="";
+  const img=document.createElement("img");img.src=itemArtUrl(item,import.meta.url);img.alt="";
   img.addEventListener("error",()=>{icon.textContent=item.icon??"▰";},{once:true});icon.append(img);
  }else icon.textContent=item?.icon??"⚒";
  return icon;

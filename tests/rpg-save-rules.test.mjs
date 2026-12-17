@@ -139,4 +139,55 @@ test("item requirements are public balance data but only active staff can write 
  await assertFails(setDoc(ref(db),{...docData(),use:{mining:1001}}));
  await assertFails(setDoc(ref(db),{...docData(),use:{mining:"5"}}));
  await assertFails(setDoc(ref(db),{...docData(),extra:true}));
+const altPath="users/"+uid+"/rpgSaves/character2";
+const explicitMode={iron:false,difficulty:"hardcore",traveler:true,adventurous:false};
+test("three owner-only character slots require valid immutable modes; server claims names",async()=>{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"users/"+uid),{role:"owner",status:"active"}));
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),ref=doc(db,altPath);
+ const initial=structuredClone(state);initial.character.name="";initial.features={characterMode:explicitMode};
+ await assertSucceeds(setDoc(ref,envelope(initial)));
+ await assertSucceeds(setDoc(doc(db,altPath.replace("character2","character3")),envelope(initial)));
+ await assertFails(setDoc(doc(db,altPath.replace("character2","character4")),envelope(initial)));
+ await assertFails(getDoc(doc(env.authenticatedContext("another-player").firestore(),altPath)));
+ const named=structuredClone(initial);named.character.name="One-of-one Hero";
+ await assertFails(setDoc(ref,envelope(named)));
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),altPath),envelope(named)));
+ const changed=structuredClone(named);changed.features.characterMode.difficulty="easy";
+ await assertFails(setDoc(ref,envelope(changed)));await assertFails(setDoc(ref,envelope(null)));
+ const retired=structuredClone(named);retired.features.hardcoreDeath={at:1797440000000,sceneId:"outside",x:29.5,y:43.5,totalLevel:2001,memorial:true,name:named.character.name};
+ await assertSucceeds(setDoc(ref,envelope(retired)));
+ await assertFails(setDoc(ref,envelope(named)));await assertFails(setDoc(ref,envelope(null)));
+});
+test("an RPG debit can only fund its bound slot, and Iron cannot spend mixed-wallet coins",async()=>{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"users/"+uid),{role:"owner",status:"active"}));
+ const p3=altPath.replace("character2","character3"),wallet="users/"+uid+"/wallets/starCoins";
+ const open=structuredClone(state);open.features={characterMode:{...explicitMode,difficulty:"normal",traveler:false}};
+ const iron=structuredClone(open);iron.features.characterMode.iron=true;
+ await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,altPath),envelope(open));await setDoc(doc(db,path),envelope(state));await setDoc(doc(db,p3),envelope(iron));await setDoc(doc(db,wallet),{balance:3000});});
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),w=doc(db,wallet);
+ const next=s=>({...s,position:{...s.position,mapId:"bank"},bank:{...s.bank,capacity:125}});
+ const purchase=(slot,entries)=>runTransaction(db,async tx=>{
+  tx.update(w,{balance:2000,rpgSpendSlot:slot,rpgSpendAt:serverTimestamp()});
+  for(const [p,s] of entries)tx.set(doc(db,p),envelope(next(s)));
+ });
+ await assertFails(purchase("character2",[[altPath,open],[path,state]]));
+ await assertFails(purchase("character3",[[p3,iron]]));
+ await assertSucceeds(purchase("character2",[[altPath,open]]));
+});
+
+test("an existing named primary save can choose its modes once without changing names",async()=>{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"users/"+uid),{role:"owner",status:"active"}));
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),path),envelope(state)));
+ const ref=doc(env.authenticatedContext(uid,{email_verified:true}).firestore(),path),selected=structuredClone(state);
+ selected.features={characterMode:{...explicitMode}};
+ const renamed=structuredClone(selected);renamed.character.name="A replacement name";
+ await assertFails(setDoc(ref,envelope(renamed)));
+ await assertSucceeds(setDoc(ref,envelope(selected)));
+ const altered=structuredClone(selected);altered.features.characterMode.iron=true;
+ await assertFails(setDoc(ref,envelope(altered)));
+ const fakeClaim=structuredClone(selected);fakeClaim.features.characterNameKey="f".repeat(64);
+ await assertFails(setDoc(ref,envelope(fakeClaim)));
 });

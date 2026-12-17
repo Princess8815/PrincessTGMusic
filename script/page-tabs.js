@@ -102,6 +102,10 @@ function initAbout(){
 }
 function start(){
   if(document.querySelector(".ptg-tab-nav"))return;
+  if(window.parent!==window){
+    const install=document.querySelector(".ptg-install-callout");
+    if(install)install.hidden=true;
+  }
   initHome()||initAbout();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});

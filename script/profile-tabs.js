@@ -1,3 +1,4 @@
+import {isAppPlaylistView} from "./mobile-core.mjs";
 // Profile tabs stay independent of Firebase loading and are keyboard accessible.
 const tabs=[...document.querySelectorAll("[data-profile-tab]")];
 const panels=[...document.querySelectorAll("[data-profile-panel]")];
@@ -32,5 +33,11 @@ tabs.forEach((tab,index)=>{
     activate(tabs[next].dataset.profileTab,true);
   });
 });
-window.addEventListener("hashchange",()=>activate(location.hash.replace(/^#tab-/,"")));
-activate(location.hash.replace(/^#tab-/,""));
+if(isAppPlaylistView(window)){
+  document.body.classList.add("ptg-app-playlist-view");
+  document.getElementById("profile-app").hidden=false;
+  activate("playlists");
+}else{
+  window.addEventListener("hashchange",()=>activate(location.hash.replace(/^#tab-/,"")));
+  activate(location.hash.replace(/^#tab-/,""));
+}

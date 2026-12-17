@@ -7,6 +7,7 @@ export class ServicesHUD{
     this.heading=document.getElementById("service-heading");
     this.content=document.getElementById("service-content");
     document.getElementById("close-service").addEventListener("click",()=>this.dialog.close());
+    this.dialog.addEventListener("cancel",event=>{const back=this.content.querySelector("[data-production-back]");if(back){event.preventDefault();back.click();}});
     this.dialog.addEventListener("close",()=>{const after=this.afterClose;this.afterClose=null;onClose();after?.();});
   }
   open(service,station,afterClose=null){
