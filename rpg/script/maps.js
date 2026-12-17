@@ -143,9 +143,9 @@ export class MapHUD{
  setMarkerSettings(open,focus=false){
   if(this.adminButton){this.adminButton.hidden=!this.game.developer?.allowed;this.adminButton.setAttribute("aria-pressed",String(this.adminTileMode));this.adminButton.textContent="Admin tile selector: "+(this.adminTileMode?"On":"Off");}
   this.syncSafeTools();this.markerPanel.hidden=!open;this.markerToggle.setAttribute("aria-expanded",String(open));
-  if(open)this.mouseAim=null;
+  if(open){this.mouseAim=null;this.markerPanel.scrollTop=0;}
   else this.dialog.scrollTop=0;
-  if(focus)(open?this.markerPanel.querySelector("input"):this.markerToggle)?.focus({preventScroll:true});
+  if(focus)(open?this.markerPanel.querySelector("#world-map-minus"):this.markerToggle)?.focus({preventScroll:true});
   this.refreshMapAim();
  }
  refreshMarkerVisibility(){this.detail.draw();}

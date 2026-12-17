@@ -85,3 +85,34 @@ test("when the map fits, left stick aims instead of trying to pan",()=>{
  tick(1,0,0,0,-1,0);
  assert.ok(hud.controllerAim.x<aimed.x);assert.equal(pans.length,1);
 });
+
+test("marker settings move through adjacent rows, even with sparse rows above the filters",()=>{
+ const previous=[globalThis.HTMLElement,globalThis.getComputedStyle];
+ class Element{
+  constructor(left,top,right,bottom){this.rect={left,top,right,bottom};}
+  getBoundingClientRect(){return this.rect;}
+  getClientRects(){return [this.rect];}
+  getAttribute(){return null;}
+  closest(selector){return selector==="label"?this.label??null:null;}
+ }
+ globalThis.HTMLElement=Element;
+ globalThis.getComputedStyle=()=>({visibility:"visible"});
+ try{
+  const zoom=new Element(5,2,50,32),admin=new Element(5,40,175,70),directory=new Element(5,78,140,108);
+  const towns=new Element(12,123,22,133),states=new Element(210,123,220,133);
+  towns.label=new Element(5,113,198,143);states.label=new Element(200,113,400,143);
+  const items=[zoom,admin,directory,towns,states];
+  const markerPanel={hidden:false,querySelectorAll:()=>items},hud={canvas:{},hint:{},markerPanel};
+  const pad={game:{mapHUD:hud},help:{},focus:states,setFocus(e){this.focus=e;}};
+  let now=0;
+  const move=(x,y)=>{for(const [ax,ay] of [[0,0],[x,y]])GamepadControls.prototype.mapControls.call(pad,{}, {a:"A",b:"B",x:"X"},now+=200,.05,()=>false,[],ax,ay,0,0,0,0);};
+  move(0,-1);assert.equal(pad.focus,directory);
+  move(0,-1);assert.equal(pad.focus,admin);
+  move(0,-1);assert.equal(pad.focus,zoom);
+  pad.focus=towns;
+  move(-1,0);assert.equal(pad.focus,towns);
+  move(1,0);assert.equal(pad.focus,states);
+ }finally{
+  for(const [i,key] of ["HTMLElement","getComputedStyle"].entries())if(previous[i]===undefined)delete globalThis[key];else globalThis[key]=previous[i];
+ }
+});

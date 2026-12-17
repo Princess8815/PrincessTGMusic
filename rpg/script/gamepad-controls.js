@@ -14,7 +14,7 @@ export function stickVector(x=0,y=0,dead=.22){const len=Math.hypot(x,y);if(!Numb
 export function movementDirections(x,y,yaw=0){if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x,y)<.001)return [];const c=Math.cos(yaw),s=Math.sin(yaw),angle=Math.atan2(x*s+y*c,x*c-y*s);const i=(Math.round(angle/(Math.PI/4))+8)%8;return [["d"],["d","s"],["s"],["a","s"],["a"],["a","w"],["w"],["d","w"]][i];}
 export function navDirection(x,y){if(Math.hypot(x,y)<.38)return null;return Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];}
 export function nextSpatial(rects,index,dx,dy){const a=rects[index];if(!a)return 0;let best=-1,score=Infinity;for(let i=0;i<rects.length;i++){if(i===index)continue;const b=rects[i],x=b.x-a.x,y=b.y-a.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);if(forward<3)continue;const n=forward+side*3+side*side/Math.max(forward,1);if(n<score){score=n;best=i;}}return best;}
-// The responsive pause grid has a footer with wider cells than the rows above it.
+// Move by rendered rows in menus with controls of different widths.
 export function pauseGridStep(rects,index,dx,dy){
  const a=rects[index];if(!a)return -1;
  const x=r=>(r.left+r.right)/2,y=r=>(r.top+r.bottom)/2;
@@ -192,16 +192,18 @@ export class GamepadControls{
   const text=hint.join(" · ");if(hud.hint.textContent!==text)hud.hint.textContent=text;
   if(edge(BUTTON.x)||settings&&edge(BUTTON.b)){
    hud.setMarkerSettings(!settings);this.navKey="";
-   this.setFocus(settings?c:hud.markerPanel.querySelector("input"),false);return;
+   this.setFocus(settings?c:hud.markerPanel.querySelector("#world-map-minus"),false);return;
   }
   if(settings){
    const items=[...hud.markerPanel.querySelectorAll("input,button")].filter(visible);
    if(!items.includes(this.focus))this.setFocus(items[0],false);
    const dir=navDirection(x,y),key=dir?.join(",")??"";
    if(key&&(key!==this.navKey||now>=this.nextNav)){
-    const i=items.indexOf(this.focus),j=nextSpatial(items.map(center),i,...dir);
+    // A checkbox occupies its full label cell, not the small square at its left edge.
+    const i=items.indexOf(this.focus),rects=items.map(el=>(el.closest("label")??el).getBoundingClientRect());
+    const j=pauseGridStep(rects,i,...dir);
     if(j>=0)this.setFocus(items[j]);
-    this.nextNav=now+(key!==this.navKey?280:110);
+    this.nextNav=now+(key!==this.navKey?320:145);
    }
    this.navKey=key;
    if(edge(BUTTON.a))this.focus?.click();
