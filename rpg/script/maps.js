@@ -7,7 +7,7 @@ import {playerMapDirection,drawPlayerArrow} from "./player-map-arrow.js";
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
-import {DetailedWorldMap} from "./detailed-world-map.js?v=map-zones-1";
+import {DetailedWorldMap} from "./detailed-world-map.js?v=map-states-1";
 import {paintSafeZones,weaponZone} from "./weapon-zones.js?v=map-zones-1";
 import {fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaCoordinateLabel,CHUNK} from "./world-atlas.js";
@@ -181,7 +181,7 @@ export class MapHUD{
     this.highlight.style.width=(r-l)/c.width*rect.width+"px";this.highlight.style.height=(b-t)/c.height*rect.height+"px";locate(this.highlight,(l+r)/2,(t+b)/2);
    }else{this.highlight.style.width=this.highlight.style.height="";locate(this.highlight,hit.px,hit.py);}
   }
-  const label=hit?hit.name:shown?"Aim at a building, quest, or marker to highlight it.":"Hover over a marker to highlight it.";
+  const label=hit?hit.name:shown?"Aim at a town, building, quest, or marker to highlight it.":"Hover over a marker to highlight it.";
   if(this.hoverName.textContent!==label)this.hoverName.textContent=label;
  }
  inspectHit(hit){
