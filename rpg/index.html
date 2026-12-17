@@ -8,13 +8,13 @@
   <title>Axolotl RPG</title>
   <link rel="stylesheet" href="styles/home.css">
   <link rel="stylesheet" href="styles/village.css">
-  <link rel="stylesheet" href="styles/game.css?v=map-states-1">
+  <link rel="stylesheet" href="styles/game.css?v=map-safe-1">
   <link rel="stylesheet" href="styles/mobile.css">
   <link rel="stylesheet" href="styles/controller.css?v=quest-tracking-1">
   <link rel="stylesheet" href="styles/quick-wheel.css?v=rpg-chat-layout-3">
   <link rel="stylesheet" href="styles/willowfin-tutorial.css?v=character-side-1">
   <link rel="stylesheet" href="styles/furniture-radio.css?v=radio-1">
-  <script type="module" src="script/home.js?v=map-aim-1"></script>
+  <script type="module" src="script/home.js?v=map-safe-1"></script>
   <link rel="stylesheet" href="styles/rpg-ads.css">
   <script type="module" src="script/rpg-ads.js"></script>
   <script type="module" src="../script/site-global-chat.mjs?v=rpg-menu-clear-1"></script>
@@ -175,7 +175,7 @@
 <h2 id="rpg-map-title">World map</h2><button type="button" id="close-map" class="inventory-close">Close (M)</button></div>
     <p id="rpg-atlas-selection" role="status"></p>
     <div class="world-map-tools"><button type="button" id="rpg-map-markers" aria-controls="rpg-map-marker-panel" aria-expanded="false">Marker settings</button><span id="rpg-waypoint-status" role="status"></span></div>
-    <div id="rpg-map-marker-panel" class="rpg-map-marker-panel" hidden><section id="world-map-controls"><div class="world-map-tools"><button type="button" id="world-map-minus" aria-label="Zoom out">−</button><output id="world-map-zoom">1x</output><button type="button" id="world-map-plus" aria-label="Zoom in">+</button><button type="button" id="world-map-center">Find me</button><button type="button" id="world-map-reset">Reset zoom</button></div></section><div class="world-map-tools" id="rpg-map-places"><button type="button" id="rpg-map-admin-tiles" aria-pressed="false" hidden>Admin tile selector: Off</button><button type="button" id="rpg-waypoint-place" aria-pressed="false">Set waypoint</button><button type="button" id="rpg-waypoint-clear" hidden>Clear waypoint</button></div><div class="world-map-tools"><button type="button" id="world-map-towns" aria-expanded="false" aria-controls="world-map-town-list">Towns by state</button></div><div id="world-map-town-list" hidden></div><div id="world-map-filters" role="group" aria-label="Visible map markers"></div><div class="world-map-tools"><button type="button" id="world-map-all">Toggle all markers</button><button type="button" id="rpg-map-markers-done">Done</button></div></div>
+    <div id="rpg-map-marker-panel" class="rpg-map-marker-panel" hidden><section id="world-map-controls"><div class="world-map-tools"><button type="button" id="world-map-minus" aria-label="Zoom out">−</button><output id="world-map-zoom">1x</output><button type="button" id="world-map-plus" aria-label="Zoom in">+</button><button type="button" id="world-map-center">Find me</button><button type="button" id="world-map-reset">Reset zoom</button></div></section><div class="world-map-tools" id="rpg-map-places"><button type="button" id="rpg-map-admin-tiles" aria-pressed="false" hidden>Admin tile selector: Off</button><button type="button" id="rpg-waypoint-place" aria-pressed="false">Set waypoint</button><button type="button" id="rpg-waypoint-clear" hidden>Clear waypoint</button></div><div class="world-map-tools"><button type="button" id="world-map-towns" aria-expanded="false" aria-controls="world-map-town-list">Towns by state</button></div><div id="world-map-town-list" hidden></div><div class="world-map-tools" id="rpg-map-safe-tools" aria-label="Edit shared safe areas" hidden><button type="button" id="rpg-map-safe-add">Mark safe</button><button type="button" id="rpg-map-safe-remove">Clear custom safety</button><button type="button" id="rpg-map-safe-publish">Publish safe areas</button><button type="button" id="rpg-map-safe-discard">Discard draft</button><span id="rpg-map-safe-status" role="status"></span></div><div id="world-map-filters" role="group" aria-label="Visible map markers"></div><div class="world-map-tools"><button type="button" id="world-map-all">Toggle all markers</button><button type="button" id="rpg-map-markers-done">Done</button></div></div>
     <p id="rpg-map-controller-help" hidden></p>
     <p id="rpg-map-hit-name" aria-hidden="true">Move the cursor over a marker to highlight it.</p>
     <div class="rpg-map-stage"><div id="rpg-map-aim" aria-hidden="true" hidden></div><canvas tabindex="0" id="rpg-map-canvas" class="detailed-atlas" role="img" aria-label="RPG map"></canvas></div>

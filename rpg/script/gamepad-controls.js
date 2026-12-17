@@ -188,7 +188,7 @@ export class GamepadControls{
   const hud=this.game.mapHUD,c=hud.canvas;
   this.help.hidden=true;hud.hint.hidden=false;
   const settings=!hud.markerPanel.hidden,fit=hud.detail?.fitsViewport();
-  const hint=settings?[l.a+" Select",l.b+"/"+l.x+" Back to map"]:[l.a+(hud.adminTileMode?" Select tile":" Details"),l.x+" Map settings",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in",fit?"Either stick / D-pad: cursor":"Left stick: pan / Right stick or D-pad: cursor",l.b+" Back"];
+  const hint=settings?[l.a+" Select",l.b+"/"+l.x+" Back to map"]:[l.a+(hud.adminTileMode?" Select tile / corner":" Details"),...(hud.adminTileMode?[l.rb+" Mark safe",l.lb+" Clear custom"]:[]),l.x+" Map settings",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in",fit?"Either stick / D-pad: cursor":"Left stick: pan / Right stick or D-pad: cursor",l.b+" Back"];
   const text=hint.join(" · ");if(hud.hint.textContent!==text)hud.hint.textContent=text;
   if(edge(BUTTON.x)||settings&&edge(BUTTON.b)){
    hud.setMarkerSettings(!settings);this.navKey="";
@@ -222,7 +222,8 @@ export class GamepadControls{
   if(Boolean(zin)!==Boolean(zout)&&(edge(BUTTON.rt)||edge(BUTTON.lt)||now>=(this.nextMapZoom??0))){
    hud.zoomMap(zin?1.28:1/1.28,aim);this.nextMapZoom=now+120;
   }else if(!zin&&!zout)this.nextMapZoom=0;
-  if(edge(BUTTON.y))hud.dropWaypoint(aim);
+  if(hud.adminTileMode&&(edge(BUTTON.lb)||edge(BUTTON.rb)))hud.stageSafeArea(edge(BUTTON.rb));
+  else if(edge(BUTTON.y))hud.dropWaypoint(aim);
   else if(edge(BUTTON.a))hud.inspectPoint(aim);
   hud.refreshMapAim();
  }

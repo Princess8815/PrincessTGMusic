@@ -1,6 +1,6 @@
 import {aimMapDestination} from "./quest-tracking.js?v=fishing-checkpoint-1";
 import {WorldMapRaster} from "./world-map-raster.js?v=map-perf-1";
-import {paintSafeZones} from "./weapon-zones.js";
+import {paintSafeZones} from "./weapon-zones.js?v=map-safe-1";
 import {liveTrains} from "./railway-service.js";
 import {stations,railPorts} from "./railway.js";
 import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-arrow.js";
@@ -170,9 +170,9 @@ export class DetailedWorldMap{
  for(let z=51;z<=58;z++)for(let x=47;x<=51;x++){if(X(x+1)<0||X(x)>W||Y(z+1)<0||Y(z)>H)continue;const state=landState(w,x,z);ctx.fillStyle=landColor(state);ctx.globalAlpha=s>=45?.28:.8;ctx.fillRect(X(x),Y(z),s,s);ctx.globalAlpha=1;ctx.strokeStyle=landColor(state);ctx.lineWidth=2;ctx.strokeRect(X(x)+1,Y(z)+1,s-2,s-2);if(s>=28){ctx.fillStyle="#17332b";ctx.font="bold "+Math.min(13,s*.3)+"px system-ui";ctx.textAlign="center";ctx.fillText(state==="owned"?"Owned":state==="available"?"For sale":"Locked",X(x+.5),Y(z+.5),s-4);}}
  const x0=fromAtlasAxis(left*CHUNK,HOME_X),y0=fromAtlasAxis(top*CHUNK,HOME_Y),x1=fromAtlasAxis((left+W/s)*CHUNK,HOME_X),y1=fromAtlasAxis((top+H/s)*CHUNK,HOME_Y);
  const bounds={x:x0,y:y0,width:x1-x0,height:y1-y0},project=(x,y)=>[X(ax(x)),Y(ay(y))],safeHits=[];
- if(this.enabled.has("safe"))paintSafeZones(ctx,w,bounds,project,2,(r,l,t,rr,b)=>{
+ if(this.enabled.has("safe")||this.hud.adminTileMode)paintSafeZones(ctx,w,bounds,project,2,(r,l,t,rr,b)=>{
   safeHits.push({type:"safe",name:r.name??"Safe zone",detail:"Safe zone. Your weapon automatically sheathes here.",bounds:[l,t,rr,b],tileX:Math.floor(r.x),tileY:Math.floor(r.y),scene:"outside"});
- });
+ },this.hud.safeDraft?.rects);
 
  for(const b of w.buildings??[]){if(s<60)break;ctx.fillStyle="#a87969";ctx.fillRect(X(ax(b.x)),Y(ay(b.y)),(ax(b.x+b.width)-ax(b.x))*s,(ay(b.y+b.height)-ay(b.y))*s);}
  if(this.enabled.has("train")||this.enabled.has("station")){ctx.strokeStyle="#647586";ctx.lineWidth=Math.max(1,Math.min(3,s/25));for(const a of w.railway?.values()??[]){const x=X(ax(a.x+.5)),y=Y(ay(a.y+.5));if(x<-10||y<-10||x>W+10||y>H+10)continue;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(ax(a.x+.5+dx*.5)),Y(ay(a.y+.5+dy*.5)));ctx.stroke();}}}
@@ -216,7 +216,7 @@ export class DetailedWorldMap{
  }
  this.hud.drawNavigation(ctx,w,q=>({x:X(ax(q.x)),y:Y(ay(q.y))}),W,H,this.hits);
  this.hits.push(...monsterHits,...safeHits);
- if(this.hud.adminTileMode&&this.hud.adminTile){const [l,t,r,b]=this.tileScreenBounds(this.hud.adminTile);ctx.save();ctx.strokeStyle="#ffe599";ctx.lineWidth=3;ctx.strokeRect(l,t,r-l,b-t);ctx.restore();}
+ if(this.hud.adminTileMode&&this.hud.adminTile){const a=this.tileScreenBounds(this.hud.adminTile),b=this.tileScreenBounds(this.hud.adminEnd??this.hud.adminTile);const l=Math.min(a[0],b[0]),t=Math.min(a[1],b[1]),r=Math.max(a[2],b[2]),bottom=Math.max(a[3],b[3]);ctx.save();ctx.strokeStyle="#ffe599";ctx.fillStyle="#ffe59919";ctx.lineWidth=3;ctx.fillRect(l,t,r-l,bottom-t);ctx.strokeRect(l,t,r-l,bottom-t);ctx.restore();}
  if(this.enabled.has("player"))drawHomeMapKey(ctx,homeVector(g),W);
  this.hud.refreshMapAim();
  const label=Number(this.zoom.toFixed(1))+"\u00d7";if(this.zoomOutput.textContent!==label)this.zoomOutput.textContent=label;

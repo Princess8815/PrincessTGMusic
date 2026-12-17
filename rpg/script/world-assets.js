@@ -18,6 +18,7 @@ import {exteriorDoor} from "./building-access-3d.js";
 import {groundHeight,slopeAt} from "./landscape-3d.js";
 import {undergroundMine} from "./mine-sites.js";
 import {initializeRocks} from "./rock-system.js";
+import {applySafeAreaEdit} from "./safe-area-edits.js";
 export const MAX_WORLD_EDITS=4000;
 const key=(x,y)=>x+","+y;
 const finite=(x)=>Number.isSafeInteger(x)&&Math.abs(x)<2400;
@@ -324,6 +325,7 @@ function applyCaveAsset(root,e){
  return applyLocalAsset(f,e);
 }
 export function applyAssetEdit(w,e){
+ if(e?.kind==="safe-area")return applySafeAreaEdit(w,e);
  if(e?.kind==="railway")return applyRailEdit(w,e);
  if(e?.kind==="room-template"&&e.action==="place")return applyRoomTemplate(w,e);
  if(e?.kind==="room-entry"||e?.kind==="room-link"||e?.kind==="room-stamp"){if(typeof e.uid!=="string"||e.uid.length>100)return false;const scene=e.mapId&&e.mapId!=="outside"?w.interiors[e.mapId]:w;if(!scene)return false;if(e.kind==="room-entry")return applyRoomEntrance(w,scene,e,placementCheck);if(e.kind==="room-link")return linkRoomEntrance(w,scene,e);const room=w.roomTemplates?.get(e.id);return !!room&&!validateRoom(room,w.monsters)&&e.action==="place"&&scene.customMineFloor&&applyRoomStamp(w,scene,e,room);}

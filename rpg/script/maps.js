@@ -1,5 +1,5 @@
 import {family,opening} from "./landscape-assets.js";
-import {PATH_PRESETS} from "./world-assets.js";
+import {PATH_PRESETS} from "./world-assets.js?v=map-safe-1";
 import {onFishingDock} from "./fishing-dock.js";
 import {liveTrains} from "./railway-service.js";
 import {railPorts} from "./railway.js";
@@ -7,9 +7,11 @@ import {playerMapDirection,drawPlayerArrow} from "./player-map-arrow.js";
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
-import {DetailedWorldMap} from "./detailed-world-map.js?v=map-aim-1";
-import {paintSafeZones,weaponZone} from "./weapon-zones.js?v=map-zones-1";
+import {DetailedWorldMap} from "./detailed-world-map.js?v=map-safe-1";
+import {paintSafeZones,weaponZone} from "./weapon-zones.js?v=map-safe-1";
 import {fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
+import {MAX_WORLD_EDITS,publishWorldLayout} from "./world-assets.js";
+import {applySafeAreaEdit,editSafeAreas,safeAreaSelection} from "./safe-area-edits.js";
 import {areaCoordinateLabel,CHUNK} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
 import {minimapQuestMarkers,drawQuestIcon} from './quest-log.js?v=fishing-checkpoint-1';
@@ -101,6 +103,7 @@ export class MapHUD{
  }
  toggle(){
   if(!this.game.active||!this.game.world||document.querySelector("dialog[open]:not(#map-dialog)"))return;
+  if(this.safeAreaDraft?.world!==this.game.world)this.safeAreaDraft=null;
   this.game.clearKeys();if(this.dialog.open)this.dialog.close();else{this.detail.centerOnPlayer();this.dialog.showModal();this.draw();this.canvas.focus({preventScroll:true});}
  }
  close(){if(this.dialog.open)this.dialog.close();}
@@ -114,10 +117,15 @@ export class MapHUD{
   this.adminButton=get("rpg-map-admin-tiles");
   this.adminButton.onclick=()=>{
    if(!this.game.developer?.allowed)return;
-   this.adminTiles=!this.adminTiles;this.adminTile=null;this.placingWaypoint=false;this.syncWaypointTools();
-   this.selection.textContent=this.adminTiles?"Admin tile selector: select an exact tile with A or click.":"";
+   this.adminTiles=!this.adminTiles;this.adminTile=this.adminEnd=null;this.placingWaypoint=false;this.syncWaypointTools();
+   this.selection.textContent=this.adminTiles?"Select a tile with A or click. Select a second tile for a rectangle.":"";
    this.setMarkerSettings(false);this.canvas.focus({preventScroll:true});this.detail.draw();
   };
+  this.safeTools=get("rpg-map-safe-tools");this.safeStatus=get("rpg-map-safe-status");
+  this.safeAdd=get("rpg-map-safe-add");this.safeRemove=get("rpg-map-safe-remove");
+  this.safePublish=get("rpg-map-safe-publish");this.safeDiscard=get("rpg-map-safe-discard");
+  this.safeAdd.onclick=()=>this.stageSafeArea(true);this.safeRemove.onclick=()=>this.stageSafeArea(false);
+  this.safePublish.onclick=()=>void this.publishSafeAreas();this.safeDiscard.onclick=()=>this.discardSafeAreas();
   get("world-map-reset").onclick=()=>{this.detail.zoom=1;this.detail.cx=this.detail.cy=48;this.setMarkerSettings(false);this.detail.draw();this.canvas.focus({preventScroll:true});};
   get("world-map-center").onclick=()=>{this.detail.centerOnPlayer();this.setMarkerSettings(false);if(this.controllerAim)this.controllerAim={x:.5,y:.5};this.canvas.focus({preventScroll:true});this.detail.draw();};
   this.markerToggle.onclick=()=>this.setMarkerSettings(this.markerPanel.hidden,true);
@@ -134,7 +142,7 @@ export class MapHUD{
  }
  setMarkerSettings(open,focus=false){
   if(this.adminButton){this.adminButton.hidden=!this.game.developer?.allowed;this.adminButton.setAttribute("aria-pressed",String(this.adminTileMode));this.adminButton.textContent="Admin tile selector: "+(this.adminTileMode?"On":"Off");}
-  this.markerPanel.hidden=!open;this.markerToggle.setAttribute("aria-expanded",String(open));
+  this.syncSafeTools();this.markerPanel.hidden=!open;this.markerToggle.setAttribute("aria-expanded",String(open));
   if(open)this.mouseAim=null;
   else this.dialog.scrollTop=0;
   if(focus)(open?this.markerPanel.querySelector("input"):this.markerToggle)?.focus({preventScroll:true});
@@ -156,10 +164,71 @@ export class MapHUD{
  pickAdminTile(point){
   if(!this.adminTileMode)return false;
   const tile=this.adminTileAt(point);if(!tile)return false;
-  this.adminTile=tile;this.landButton.hidden=true;
+  if(!this.adminTile||this.adminEnd){this.adminTile=tile;this.adminEnd=null;}
+  else if(!safeAreaSelection(this.adminTile,tile)){this.selection.textContent="Select an area no larger than 128 × 128 tiles.";return false;}
+  else this.adminEnd=tile;
+  this.landButton.hidden=true;
   const w=this.game.world,safe=weaponZone(w,{x:tile.x*w.tileSize,y:tile.y*w.tileSize})?.kind==="safe";
-  this.selection.textContent=tileCoordinateLabel(tileCoordinates(Math.floor(tile.x),Math.floor(tile.y)))+(safe?" | Safe zone":"");
-  this.detail.draw();return true;
+  const box=safeAreaSelection(this.adminTile,this.adminEnd??this.adminTile);
+  this.selection.textContent=tileCoordinateLabel(tileCoordinates(Math.floor(tile.x),Math.floor(tile.y)))+
+   (safe?" | Safe zone":"")+(this.adminEnd?" | "+box.width+" × "+box.height+" tiles selected":"");
+  this.syncSafeTools?.();this.detail.draw();return true;
+ }
+ get safeDraft(){
+  return this.game.developer?.allowed&&this.safeAreaDraft?.world===this.game.world?this.safeAreaDraft:null;
+ }
+ syncSafeTools(message){
+  if(!this.safeTools)return;
+  const draft=this.safeDraft,canEdit=this.adminTileMode&&!this.game.developer?.active&&!this.game.developer?.busy&&!this.safeAreaPublishing;
+  this.safeTools.hidden=!this.game.developer?.allowed||!this.adminTileMode&&!draft?.edits.length;
+  this.safeAdd.disabled=this.safeRemove.disabled=!canEdit||!this.adminTile;
+  this.safePublish.disabled=this.safeDiscard.disabled=!(draft?.edits.length)||this.safeAreaPublishing||
+   this.game.developer?.active||this.game.developer?.busy;
+  if(message!==undefined)this.safeStatus.textContent=message;
+  else if(this.safeAreaPublishing)this.safeStatus.textContent="Publishing…";
+  else if(draft?.edits.length)this.safeStatus.textContent=draft.edits.length+" unpublished safe-area edit(s). Built-in town and farm safety is unchanged.";
+  else this.safeStatus.textContent="Select one tile or two corners. Clear only removes custom safety.";
+ }
+ stageSafeArea(mark){
+  const g=this.game;
+  if(!this.adminTileMode||g.developer.active||g.developer.busy||this.safeAreaPublishing)return false;
+  const rect=safeAreaSelection(this.adminTile,this.adminEnd??this.adminTile);
+  if(!rect){this.syncSafeTools("Select a tile or an area first.");return false;}
+  if(!g.worldLayout){this.syncSafeTools("The shared world layout is not loaded.");return false;}
+  const draft=this.safeDraft??{world:g.world,base:g.worldLayout,edits:[],rects:g.world.customSafeAreas??[]};
+  if(draft.base!==g.worldLayout){this.syncSafeTools("The layout changed. Discard this draft and select the area again.");return false;}
+  if(draft.base.edits.length+draft.edits.length>=MAX_WORLD_EDITS){this.syncSafeTools("The shared layout edit limit has been reached.");return false;}
+  if(!mark&&!draft.rects.some(r=>r.x<rect.x+rect.width&&rect.x<r.x+r.width&&r.y<rect.y+rect.height&&rect.y<r.y+r.height)){
+   this.syncSafeTools("No custom safety in this selection.");this.selection.textContent="No custom safety to clear. Built-in safety stays in place.";return false;
+  }
+  draft.edits.push({kind:"safe-area",action:mark?"place":"remove",uid:crypto.randomUUID(),...rect});
+  draft.rects=editSafeAreas(draft.rects,rect,mark);this.safeAreaDraft=draft;
+  this.adminTile=this.adminEnd=null;
+  this.selection.textContent=(mark?"Marked ":"Cleared custom safety from ")+rect.width+" × "+rect.height+" tiles in draft. X → Publish safe areas.";
+  this.setMarkerSettings(false);this.canvas.focus({preventScroll:true});this.detail.draw();return true;
+ }
+ discardSafeAreas(){
+  if(!this.safeDraft||this.safeAreaPublishing)return;
+  this.safeAreaDraft=null;this.syncSafeTools("Draft discarded.");this.selection.textContent="Safe-area draft discarded.";this.detail.draw();
+ }
+ async publishSafeAreas(verify=async()=> (await import("../../script/staff-auth.js")).verifyStaff()){
+  const g=this.game,draft=this.safeDraft;
+  if(!draft?.edits.length||this.safeAreaPublishing||g.developer.active||g.developer.busy)return false;
+  this.safeAreaPublishing=true;let notice;
+  try{
+   this.syncSafeTools();
+   if(!g.saves?.uid||g.saves.auth?.currentUser?.uid!==g.saves.uid||!await verify()||
+    !g.developer.allowed||g.saves.auth?.currentUser?.uid!==g.saves.uid)throw Error("Verified staff access is required.");
+   if(draft.world!==g.world||draft.base!==g.worldLayout||g.developer.active||g.developer.busy)throw Error("The world layout changed. Reopen the game before publishing.");
+   const edits=[...draft.base.edits,...draft.edits],revision=await publishWorldLayout(g.saves,draft.base,edits);
+   if(g.world!==draft.world)return true;
+   for(const e of draft.edits)applySafeAreaEdit(g.world,e);
+   g.worldLayout={revision,edits,available:true};this.safeAreaDraft=null;this.miniScene=null;
+   notice="Safe areas published for new game sessions.";this.selection.textContent=notice;
+   if(this.dialog?.open)this.detail.draw();
+   return true;
+  }catch(e){notice=e.message||"Could not publish safe areas.";this.selection.textContent=notice;return false;}
+  finally{this.safeAreaPublishing=false;this.syncSafeTools(notice);}
  }
   refreshMapAim(){
   if(!this.aim)return;

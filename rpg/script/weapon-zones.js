@@ -4,6 +4,7 @@ import {areaTileBounds} from "./tile-coordinates.js";
 import {ownedLand} from "./farm-land.js";
 import {walkHeight} from "./landscape-3d.js";
 
+import {safeAreaContains} from "./safe-area-edits.js";
 export const SAFE_ZONE_STROKE="#68ead8",SAFE_ZONE_FILL="#43d1c133";
 const safeRooms=new Set(["house","townhall","blacksmith","forge","shop","sawmill","bank","ikea","clover-farmhouse","clover-barn","clover-coop"]);
 const inRect=(r,x,y)=>r&&x>=r.x&&y>=r.y&&x<r.x+r.width&&y<r.y+r.height;
@@ -19,7 +20,7 @@ export function weaponZone(scene,p,rangeRun=false){
  const t=scene.tileSize,x=p.x/t,y=p.y/t;
  if(inRect(scene.cloverFarm,x,y))return {kind:"safe",key:"clover-farm",label:"Safe zone"};
  const a=scene.areaAt?.(Math.floor(x),Math.floor(y))??areaAtGlobal(x,y);
- if(!safeOutdoorArea(scene,a))return null;
+ if(!safeOutdoorArea(scene,a))return scene.customSafeAreas?.some(r=>safeAreaContains(r,x,y))?{kind:"safe",key:"custom-safe-area",label:"Safe zone"}:null;
  const key=ownedLand(scene,a.x,a.y)?"farm-estate":a.x===49&&[46,47].includes(a.y)?"silverfin-city":"outdoor:"+a.x+","+a.y;
  return {kind:"safe",key,label:"Safe zone"};
 }
@@ -61,19 +62,19 @@ function allSettlements(){
  return settlementAreas;
 }
 // Shared boundaries mean local and world maps highlight what the weapon rule uses.
-export function safeZoneRects(scene){
+export function safeZoneRects(scene,custom=scene?.customSafeAreas){
  if(!scene)return [];
  if(scene.id!=="outside")return ["safe","restricted"].includes(weaponZone(scene,{})?.kind)?[{x:0,y:0,width:scene.width,height:scene.height}]:[];
  const fields=["49,51",...(scene.farmLand??[])].flatMap(key=>{
   const [x,y]=key.split(",").map(Number);
   return ownedLand(scene,x,y)?[areaInfo(x,y)]:[];
  });
- return [...allSettlements(),...fields].map(a=>({...areaTileBounds(a),name:ownedLand(scene,a.x,a.y)?"Willowfin Farm":a.name})).concat(scene.cloverFarm?[{...scene.cloverFarm,name:"Clover Farm"}]:[]);
+ return [...allSettlements(),...fields].map(a=>({...areaTileBounds(a),name:ownedLand(scene,a.x,a.y)?"Willowfin Farm":a.name})).concat(scene.cloverFarm?[{...scene.cloverFarm,name:"Clover Farm"}]:[],(custom??[]).map(r=>({...r,name:"Custom safe area"})));
 }
-export function paintSafeZones(ctx,scene,bounds,project,lineWidth=2,onRect){
+export function paintSafeZones(ctx,scene,bounds,project,lineWidth=2,onRect,custom){
  const {x,y,width,height}=bounds;
  ctx.save();ctx.lineWidth=lineWidth;ctx.strokeStyle=SAFE_ZONE_STROKE;ctx.fillStyle=SAFE_ZONE_FILL;
- for(const r of safeZoneRects(scene)){
+ for(const r of safeZoneRects(scene,custom)){
   if(r.x>=x+width||r.x+r.width<=x||r.y>=y+height||r.y+r.height<=y)continue;
   const [left,top]=project(r.x,r.y),[right,bottom]=project(r.x+r.width,r.y+r.height);
   ctx.fillRect(left,top,right-left,bottom-top);
