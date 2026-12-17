@@ -1,3 +1,4 @@
+import {starlightPosterPose,paintStarlightPoster} from "./starlight-poster.js";
 import {cellarAnchors,drawCellarTile,drawCellarDoor,drawCellarKey,drawCellarClue,drawCellarSconce,drawCellarExit,cellarSconcePose} from "./cellar-models-3d.js?v=rat-cellar-clues-1";
 import {hockeyPlayfield} from "./air-hockey-art.js";
 import {HOCKEY_GOAL,HOCKEY_WIDTH} from "./air-hockey.js";
@@ -60,7 +61,7 @@ import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-r
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
-import {WorldRenderer} from "./renderer.js?v=rat-cellar-clues-1";
+import {WorldRenderer} from "./renderer.js?v=starlight-business-posters-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {farmTargets,cropDefs} from "./farming.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
@@ -307,6 +308,14 @@ export class ThreeWorld{
  }
 
  shopSign(label,x,y,z,width,height,freestanding=false,frame=null,worldSign=false){const T=this.T;const cacheKey=(worldSign?"world:":"shop:")+label;let material=this.signMaterials.get(cacheKey);if(!material){const canvas=worldSign?paintWorldSign(document.createElement("canvas"),label):paintSign(document.createElement("canvas"),label),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(cacheKey,material);}const add=frame?rotatedAdder((...args)=>this.add(...args),frame):(...args)=>this.add(...args);add("box",0x765337,x,y,z,width+.08,height+.08,.10);const face=new T.Mesh(this.signGeometry,material);const q=frame?frame.toWorld(x,z+.052):[x,z+.052];face.position.set(q[0],y,q[1]);if(frame)face.rotation.y=-frame.r*Math.PI/2;face.scale.set(width,height,1);this.signRoot.add(face);if(worldSign){const back=new T.Mesh(this.signGeometry,material),q=frame?frame.toWorld(x,z-.052):[x,z-.052];back.position.set(q[0],y,q[1]);back.rotation.y=Math.PI-(frame?.r??0)*Math.PI/2;back.scale.set(width,height,1);this.signRoot.add(back);}if(freestanding){for(const s of [-1,1])this.add("box",0x765337,x+s*width*.40,y-.38,z,.075,.76,.075);const back=new T.Mesh(this.signGeometry,material);back.position.set(x,y,z-.052);back.rotation.y=Math.PI;back.scale.set(width,height,1);this.signRoot.add(back);}}
+ starlightPoster(p,base){
+  const {T}=this,key="poster:starlight-show-episode-two";
+  let material=this.signMaterials.get(key);
+  if(!material){const texture=new T.CanvasTexture(paintStarlightPoster(document.createElement("canvas")));texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
+  const mesh=new T.Mesh(this.signGeometry,material);
+  mesh.position.set(p.x,base+p.height,p.z);mesh.rotation.y=p.yaw;mesh.scale.set(p.width,p.boardHeight,1);
+  this.signRoot.add(mesh);
+ }
  buildTiles(w,p,now,mode){
   this.doorRoot.clear();this.doorPanels=[];this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
   this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];this.ballMachines=[];
@@ -342,6 +351,7 @@ export class ThreeWorld{
    if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1);plantModel((...args)=>this.add(...args),plot.crop,growth,xx,y+.055,zz,plot.dead);if(growth>=1&&!plot.dead)this.add("glow-ball",0xffdf88,xx+.36,y+.12,zz+.36,.045,.045,.045);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
+  const poster=starlightPosterPose(w);if(poster&&near(poster.x,poster.z)&&mode!=="top")this.starlightPoster(poster,this.height(w,poster.x,poster.z));
   if(room)roomDetails((...args)=>this.add(...args),room,w);
   if(w.arcade&&w.objects.some(o=>o.type==="bowling-hall"))this.buildBowlingCenter(w,mode);
   if(w.arcadeBar)this.buildLounge(w);
