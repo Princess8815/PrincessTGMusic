@@ -75,15 +75,15 @@ export function attackPathClear(scene,a,b,canOccupy,step=12){const d=distance(a,
 function stepToward(e,x,y,step,scene,canOccupy){const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);if(d<=0)return;e.facingAngle=Math.atan2(dy,dx);const n=Math.min(d,step),nx=e.x+dx/d*n,ny=e.y+dy/d*n;if(canOccupy(scene,nx,ny,10)){e.x=nx;e.y=ny;}else{if(canOccupy(scene,nx,e.y,10))e.x=nx;if(canOccupy(scene,e.x,ny,10))e.y=ny;}}
 export class Combat{
  constructor(game){
-  this.game=game;this.target=null;this.draw=null;this.projectiles=[];this.shotSerial=0;this.time=0;this.nextAttack=0;this.lastCooldown=2400;this.attackMode="auto";this.style=document.getElementById("combat-style");this.mode=document.getElementById("combat-mode");this.hud=document.getElementById("combat-status");this.label=document.getElementById("combat-label");this.bar=document.getElementById("combat-cooldown");this.hint=document.getElementById("combat-hint");this.dummyHud=document.getElementById("dummy-damage");this.dummyUntil=0;
-  document.getElementById("combat-switch-target").addEventListener("click",()=>{if(game.active&&!game.paused())this.cycleTarget();});
+  this.game=game;this.target=null;this.draw=null;this.projectiles=[];this.shotSerial=0;this.time=0;this.nextAttack=0;this.lastCooldown=2400;this.confirmedCooldown=null;this.attackMode="auto";this.style=document.getElementById("combat-style");this.mode=document.getElementById("combat-mode");this.hud=document.getElementById("combat-status");this.label=document.getElementById("combat-label");this.bar=document.getElementById("combat-cooldown");this.hint=document.getElementById("combat-hint");this.switchTarget=document.getElementById("combat-switch-target");this.dummyHud=document.getElementById("dummy-damage");this.dummyUntil=0;
+  this.switchTarget.addEventListener("click",()=>{if(game.active&&!game.paused())this.cycleTarget();});
   try{this.attackMode=normalizeAttackMode(localStorage.getItem("rpg-combat-mode"));}catch{}this.mode.value=this.attackMode;
   this.mode.addEventListener("change",()=>{this.attackMode=normalizeAttackMode(this.mode.value);this.stop();try{localStorage.setItem("rpg-combat-mode",this.mode.value);}catch{}});
   this.style.addEventListener("change",()=>{if(game.player&&STYLES.includes(this.style.value))game.player.combatStyle=this.style.value;});
  }
  get manual(){return this.attackMode==="manual";}
  get autoInitiate(){return this.attackMode==="auto";}
- init(){this.stop();this.projectiles=[];this.time=0;this.nextAttack=0;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
+ init(){this.stop();this.projectiles=[];this.time=0;this.nextAttack=0;this.confirmedCooldown=null;const w=this.game.world;for(const scene of [w,...Object.values(w.interiors)])scene.enemies=createEnemies(scene,w.monsters);this.style.value=this.game.player.combatStyle;}
  stop(preserveDraw=false){if(!preserveDraw){this.meleeSwing=null;this.cancelBowDraw();}this.target=null;this.game.player&&(this.game.player.combatTarget=null);this.hud.hidden=true;}
  hostile(){if(!this.game.world||!this.game.player)return false;return (this.game.scene?.enemies??[]).some(e=>!e.dummy&&e.hp>0&&e.alert);}
  clearEncounter(){this.projectiles=[];if(this.game.player)this.game.player.arrowProjectiles=[];if(this.game.player)this.game.player.specialStatus={};for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
@@ -233,24 +233,25 @@ export class Combat{
      const contact=weapon.weaponClass==="maul"?bladeContact({...blade,x:blade.tipX,y:blade.tipY,z:blade.tipZ},e,bounds,bottom,tile,.15):bladeContact(blade,e,bounds,bottom,tile);
      if(!contact||!attackPathClear(scene,p,contact,g.canOccupy,4)||!g.canOccupy(scene,contact.x,contact.y,1))continue;
      candidates.splice(k,1);hit.add(e);this.focusEnemy(e);
-     this.applyHit(e,profile,weapon);
+     this.applyHit(e,profile,weapon,false,{x:contact.x/tile,y:contact.y/tile,z:blade.z+(blade.tipZ-blade.z)*contact.t,angle:Math.atan2(blade.tipY-blade.y,blade.tipX-blade.x)});
      if(g.dying||g.dungeonVictoryPending||g.scene!==scene)return;
     }
    }
   }
   if(this.meleeSwing===swing){swing.previous=q;if(q>=1)this.meleeSwing=null;}
  }
- applyHit(e,profile,weapon,projectile=false){
+ applyHit(e,profile,weapon,projectile=false,contact=null){
   const g=this.game,p=g.player;
   const damage=rollHit(profile.accuracy,e.def.defense+equipmentBonus(e.def,"equipmentDefense"),profile.maxHit),rolled=projectile?damage:Math.max(1,damage);const special=specialAttackGuard(g,e,rolled,this.time);if(special.blocked){g.notify(special.message);return special.message;}const hit=e.dummy?rolled:Math.min(e.hp,special.hit);
   const guard=mineAttackGuard(g,e,rolled,this.time);if(guard){if(!e.shield)g.notify(guard);return guard;}
   g.audio.playEffect(hit?"hit":"miss");if(hit&&e.hp>hit&&!e.dummy)g.audio.creatureSound(e,"hurt");if(!e.dummy)e.hp-=hit;const now=performance.now()/1000;e.hit=hit;e.hitUntil=now+.75;
+  if(hit&&contact){e.meleeImpact={...contact,damage:hit,at:this.time};this.confirmedCooldown={name:weapon.name??"Weapon",ends:this.nextAttack,duration:this.lastCooldown,scene:g.scene};this.renderCombatHud();}
   if(e.dummy){this.dummyHud.textContent=(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;this.dummyHud.hidden=false;this.dummyUntil=this.time+1600;return "";}
   if(hit){g.gainXp(profile.ranged?"ranged":p.combatStyle,hit*4);const previous=p.stats.maxHealth;g.gainXp("health",hit);p.stats.maxHealth=p.skills.health.level;if(p.stats.maxHealth>previous)p.stats.health=Math.min(p.stats.maxHealth,p.stats.health+p.stats.maxHealth-previous);g.skillsHUD.render();}
-  if(e.hp<=0){achievementEvent(g,"kills");if(e.boss)achievementEvent(g,"bossKills");clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect("monster-death");g.audio.creatureSound(e,"death");e.respawn=enemyRespawnAt(g.scene,e,this.time);e.alert=false;e.jump=null;e.impact=null;questKill(g,e);g.tutorial?.defeatedEnemy?.(e,projectile);miningKill(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&(g.scene.devRoom?roomDungeonScenes(g.world,g.scene).every(f=>(f.enemies??[]).every(other=>!other.boss||other.hp<=0)):g.scene.enemies.every(other=>!other.boss||other.hp<=0))){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}if(this.target===e){this.target=null;p.combatTarget=null;this.hud.hidden=true;}}return "";
+  if(e.hp<=0){achievementEvent(g,"kills");if(e.boss)achievementEvent(g,"bossKills");clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect("monster-death");g.audio.creatureSound(e,"death");e.respawn=enemyRespawnAt(g.scene,e,this.time);e.alert=false;e.jump=null;e.impact=null;questKill(g,e);g.tutorial?.defeatedEnemy?.(e,projectile);miningKill(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&(g.scene.devRoom?roomDungeonScenes(g.world,g.scene).every(f=>(f.enemies??[]).every(other=>!other.boss||other.hp<=0)):g.scene.enemies.every(other=>!other.boss||other.hp<=0))){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}if(this.target===e){this.target=null;p.combatTarget=null;this.renderCombatHud();}}return "";
  }
  tick(dt,canOccupy){
-  const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style,scene.tileSize);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);this.updateBowDraw();this.tickArrows(dt,canOccupy);if(g.dying||g.dungeonVictoryPending)return;
+  const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=combatProfile(p,style,scene.tileSize);this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);this.updateBowDraw();this.tickArrows(dt,canOccupy);if(g.dying||g.dungeonVictoryPending){this.renderCombatHud(profile);return;}
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
   if(miningTick(g,this.time,dt)||specialTick(g,this.time,dt))return;
   const enemies=scene.enemies??[];
@@ -278,15 +279,31 @@ export class Combat{
     if(this.time>=e.attackAt&&enemyCanReach(scene,e,p)&&attackPathClear(scene,e,p,canOccupy)){g.unsheatheWeapon?.(true);e.attackAt=this.time+e.def.cooldown*specialAttackCooldown(e,this.time);e.facingAngle=Math.atan2(p.y-e.y,p.x-e.x);const hit=Math.round(damageTaken(profile,style,Math.random,e.def)*specialAttackMultiplier(e,this.time));g.audio.playEffect(hit?"hurt":"miss");g.audio.creatureSound(e,"attack");p.stats.health=Math.max(0,p.stats.health-Math.max(0,hit-horseDamage(g,hit)));const now=performance.now()/1000;e.attackAnim={start:now,angle:Math.atan2(p.y-e.y,p.x-e.x)};p.damageFlash=now+.35;p.hitDisplay={hit,start:now};if(p.stats.health<=0){this.clearEncounter();g.defeated();return;}}
    }else patrolEnemy(scene,e,dt,canOccupy,this.time);
   }
-  this.resolveMelee();if(g.dying||g.dungeonVictoryPending)return;
+  this.resolveMelee();if(g.dying||g.dungeonVictoryPending){this.renderCombatHud(profile);return;}
   if(this.target&&!this.targetable(this.target))this.stop(true);
   if(this.drawnMelee()&&this.autoInitiate&&(!this.target||!this.inReach(this.target,profile))){const next=this.nearest();if(next&&next!==this.target&&!next.dummy&&p.equipment.item("sword"))this.engage(next);}
-  const e=this.target;if(!e)return;
+  const e=this.target;if(!e){this.renderCombatHud(profile);return;}
   if(g.dying||g.dungeonVictoryPending)return;
-  if(!profile.ranged&&this.attackMode==="hybrid"&&distance(p,e)>profile.range+scene.tileSize*2.5){this.stop();return;}
+  if(!profile.ranged&&this.attackMode==="hybrid"&&distance(p,e)>profile.range+scene.tileSize*2.5){this.stop();this.renderCombatHud(profile);return;}
   const reason=isWeaponSheathed(p)?"Weapon sheathed":profile.ranged?"Hold interact to draw, release to shoot.":this.manual?"Swing your weapon to attack":this.tryAttack(e);
-  if(this.target!==e)return;
-  this.label.textContent=e.def.name+(e.dummy?" · Practice": " · Lv "+e.level+" · "+e.hp+"/"+e.maxHp+" HP")+" · "+(profile.ranged?"Ranged":style);
-  this.hint.textContent=reason||"Automatic combat";this.bar.value=profile.ranged?(this.draw?bowCharge(this.time-this.draw.start,profile.cooldown):0):clamp(1-(this.nextAttack-this.time)/this.lastCooldown,0,1);
+  this.renderCombatHud(profile,reason);
+ }
+ renderCombatHud(profile=null,reason=""){
+  const g=this.game,p=g.player,e=this.target?.hp>0?this.target:null,c=this.confirmedCooldown;
+  const cooldown=c?.scene===g.scene&&this.time<c.ends?c:null;
+  this.hud.hidden=!e&&!cooldown;
+  if(this.switchTarget)this.switchTarget.hidden=!e;
+  if(!e&&!cooldown)return;
+  if(cooldown){
+   const remaining=Math.max(0,cooldown.ends-this.time);
+   this.label.textContent=cooldown.name+" cooldown";
+   this.hint.textContent=(remaining/1000).toFixed(1)+" s until ready"+(e?" · "+e.def.name+" "+e.hp+"/"+(e.maxHp??e.hp)+" HP":"");
+   this.bar.value=clamp(1-remaining/Math.max(1,cooldown.duration),0,1);
+   return;
+  }
+  profile??=combatProfile(p,p.combatStyle,g.scene.tileSize);
+  this.label.textContent=e.def.name+(e.dummy?" · Practice":" · Lv "+e.level+" · "+e.hp+"/"+e.maxHp+" HP")+" · "+(profile.ranged?"Ranged":p.combatStyle);
+  this.hint.textContent=reason||(this.manual?"Swing your weapon to attack":"Automatic combat");
+  this.bar.value=profile.ranged?(this.draw?bowCharge(this.time-this.draw.start,profile.cooldown):0):clamp(1-(this.nextAttack-this.time)/this.lastCooldown,0,1);
  }
 }

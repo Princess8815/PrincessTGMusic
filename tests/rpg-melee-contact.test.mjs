@@ -109,3 +109,20 @@ test("controller RT reaches free melee before doors, NPCs or gathering",()=>{
   assert.ok(game.indexOf("this.combat.swingMelee()",start)<game.indexOf(downstream,start));
  }
 });
+
+test("a damaging swing shows its weapon cooldown even after the target is gone",()=>{
+ const f=create();const {combat,actor,enemy}=f;
+ actor.stats={health:15,maxHealth:15};actor.skills.health={level:15};enemy.def.defense=2;enemy.maxHp=5;
+ Object.assign(f.game,{gainXp(){},skillsHUD:{render(){}}});
+ Object.assign(combat,{label:{},bar:{},hint:{},switchTarget:{},applyHit:Combat.prototype.applyHit});
+ f.game.audio.creatureSound=()=>{};
+ combat.swingMelee();tick(f,190);
+ assert.ok(enemy.meleeImpact.damage>0);
+ assert.match(combat.label.textContent,/Bronze Longsword cooldown/);
+ const started=combat.bar.value;
+ combat.target=null;combat.time+=200;combat.renderCombatHud();
+ assert.equal(combat.hud.hidden,false);assert.ok(combat.bar.value>started);
+ assert.equal(combat.switchTarget.hidden,true);
+ combat.time=combat.nextAttack;combat.renderCombatHud();
+ assert.equal(combat.hud.hidden,true);
+});
