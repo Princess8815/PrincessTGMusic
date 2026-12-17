@@ -7,7 +7,7 @@ import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieTileClear,coralieRiverSpots,coralieVillageRoute} from "./coralie-village-route.js";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=bar-only-smithing";
 import {introductionLines} from "./willowfin-introductions.js";
-import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=early-tutorial-progress";
+import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -16,7 +16,7 @@ const TALK={
  villageIntro:["Coralie","village","introductions"],villageDone:["Coralie","villageDone","smithIntro"],smithIntro:["Blacksmith","smithIntro","mine"],
  oreReturn:["Blacksmith","smelt","smelt"],barReturn:["Blacksmith","smith","smith"],daggerReturn:["Blacksmith","equip","equip"],slimeIntro:["Blacksmith","slime","slime"],
  bronzeReward:["Blacksmith","bronzeReward","oldFin","bronze"],oldFinDone:["Coralie","oldFinDone","fish"],fishIntro:["Coralie","fish","fish"],
- fishDone:["Puddleton","fishDone","logsIntro"],logsIntro:["Puddleton","logs","logs"],tinderbox:["Puddleton","tinderbox","fire","tinder"],
+ fishDone:["Coralie","fishDone","logsIntro"],logsIntro:["Puddleton","logs","logs"],tinderbox:["Puddleton","tinderbox","fire","tinder"],
  cookIntro:["Puddleton","cook","cook"],cookDone:["Puddleton","cookDone","ranged"],ranged:["Puddleton","ranged","rangeLog"],shaftsIntro:["Puddleton","shafts","shafts","knife"],
  arrowsIntro:["Puddleton","arrows","arrows","arrows"],rangedEquipment:["Puddleton","rangedEquipment","rangedEquip","ranged"],
  arcadeIntro:["Puddleton","arcadeIntro","arcade"],arcadeDone:["Puddleton","arcadeDone",CHECKPOINT]
@@ -28,7 +28,7 @@ function nextFarmLesson(s){
  if(s.stage==="water"&&s.planted.length>=STARTER_SEEDS&&!s.farmTaughtWater)return "watering_can";
  return null;
 }
-const BLUE_AFTER=new Set(["fishDone","logsIntro","logs","tinderbox","fire","cookIntro","cook","cookDone","ranged","rangeLog","shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone",CHECKPOINT]);
+const BLUE_AFTER=new Set(["logsIntro","logs","tinderbox","fire","cookIntro","cook","cookDone","ranged","rangeLog","shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone",CHECKPOINT]);
 export {TALK as WILLOWFIN_TALK};
 const PEOPLE={
  Coralie:{role:"Willowfin grower and Puddleton’s sister",bodyModel:"coralie",skin:"#ff947d",belly:"#ffe0c4",gills:"#ec6153",eyeColor:"#812a43",head:"None",neck:"None",gillStyle:"Feathery",pattern:"Freckles",eyes:"Sparkle",blush:true},
@@ -79,7 +79,7 @@ export function tutorialJournal(g){
  if(stage==="arrows")objective+=" ("+s.craftedArrows+"/100)";
  if(stage==="mine")objective+=" ("+s.mined.length+"/2 ores mined)";
  return {id:TUTORIAL_ID,name:"First Roots in Willowfin",status:stage==="intro"?"unstarted":stage===CHECKPOINT?"checkpoint":"started",
-  startNpc:FARM_STAGES.includes(stage)||["villageIntro","villageDone","oldFinDone","fishIntro"].includes(stage)?"tutorial-marina":BLUE_AFTER.has(stage)?"tutorial-aqualily":null,
+  startNpc:FARM_STAGES.includes(stage)||["villageIntro","villageDone","oldFinDone","fishIntro","fishDone"].includes(stage)?"tutorial-marina":BLUE_AFTER.has(stage)?"tutorial-aqualily":null,
   start:"Your farm at Willowfin.",notes:[objective]};
 }
 import {WILLOWFIN_CUES} from "./willowfin-opening-cues.mjs?v=willowfin-family-1";
@@ -236,15 +236,17 @@ export class WillowfinTutorial{
   return true;
  }
  get state(){return this.game.featureState?.[TUTORIAL_ID];}
- approachPlayer(name){
-  const g=this.game,w=g.world,p=g.player,n=this.npcs.find(a=>a.name===name);
+ joinFishingConversation(){
+  const g=this.game,w=g.world,p=g.player,n=this.npcs.find(a=>a.id==="tutorial-aqualily");
   if(!n||g.scene!==w||!p||!w.tileSize)return;
   const t=w.tileSize,bx=Math.floor(p.x/t),by=Math.floor(p.y/t),neighbors=[[2,-1],[-2,-1],[1,2],[-1,2],[2,1],[-2,1],[0,-2],[0,2],[3,-1],[-3,-1]];
   const occupied=this.npcs.find(a=>a!==n&&!a.collected);
   const safe=({x,y})=>!w.farmPlots?.[x+","+y]&&!(w.portals??[]).some(a=>Math.hypot(a.x-x,a.y-y)<1.5)&&(!occupied||Math.hypot(occupied.x-x,occupied.y-y)>1)&&canOccupy(w,(x+.5)*t,(y+.5)*t,p.radius,{terrainSlopes:true});
   const spots=neighbors.map(([dx,dy])=>({x:bx+dx,y:by+dy})).filter(safe);
-  const end=spots[0],start=end&&spots.find(a=>{const d=Math.hypot(a.x-end.x,a.y-end.y);return d>=1.4&&d<=3.1;});
-  if(end){n.home=end;Object.assign(n,start??end);n.walkingIn=Boolean(start);n.npcMoving=false;}
+  const end=spots[0];
+  if(end){n.home=end;Object.assign(n,end);}
+  n.collected=false;n.walkingIn=false;n.npcMoving=false;
+  if(end)faceNpcMotion(n,bx-n.x,by-n.y,true);
  }
  syncPeople(){
   for(const n of this.npcs){
@@ -254,7 +256,7 @@ export class WillowfinTutorial{
   }
  }
  dirty(){this.needsSave=true;this.game.renderQuest();}
- setStage(stage){const s=this.state;if(!s||s.stage===stage)return;s.stage=stage;s.felled=false;this.syncPeople();if(stage==="fishDone")this.approachPlayer("Puddleton");this.dirty();}
+ setStage(stage){const s=this.state;if(!s||s.stage===stage)return;s.stage=stage;s.felled=false;this.syncPeople();this.dirty();}
  event(id){
   const s=this.state;if(!s||this.replaying)return;
   if(["till","plant","water"].includes(s.stage)&&["till","plant","water"].includes(id))this.checkFarm();
@@ -505,6 +507,7 @@ export class WillowfinTutorial{
   this.refreshDialogueCopy=()=>{if(d.open&&copy.isConnected)updateCopy();};
   const render=()=>{
    const entry=lines[index],name=entry.speaker??entry[0],expression=entry.expression??"";
+   entry.onEnter?.();
    title.textContent=name==="Player"?(g.player.character.name||"You"):name;updateCopy();next.textContent=index===lines.length-1?"Done":"Continue";
    const dual=name==="Coralie and Puddleton",style=entry.portrait??portraits[name];portrait.hidden=!style&&!dual;portrait.dataset.expression=expression;
    const turn=index,looks=dual?[PEOPLE.Coralie,PEOPLE.Puddleton]:style?[style]:[];
@@ -533,6 +536,10 @@ export class WillowfinTutorial{
   if(plan[1]==="equip"&&!this.owns("bronze_dagger")&&!this.daggerSelected()&&!s.early.slime)return this.show([[name,"Bring your bronze dagger. Check your bank or smith another if you've lost it."]]);
   if(stage==="shaftsIntro"&&!s.early.shafts&&!g.inventory.count("wood"))return this.show([[name,"Bring a standard log with you. If you used the last one, chop another or check your bank."]]);
   const lines=stage==="oldFinDone"?[...DIALOGUE.oldFinDone,...DIALOGUE.fish]:[...DIALOGUE[plan[1]]];
+  if(stage==="fishDone"){
+   const entrance=lines.findIndex(line=>line.speaker==="Puddleton"&&line.expression==="approach");
+   if(entrance>=0)lines[entrance]={...lines[entrance],onEnter:()=>this.joinFishingConversation()};
+  }
   const completeCopy={
    introductions:"You've already met five villagers! Nice work.",
    mine:"You've already mined the copper and tin I needed. Come show me what you brought back.",

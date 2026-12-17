@@ -164,8 +164,8 @@ test("other tutorial conversations stay manual, even beside their speaker",()=>{
  Object.assign(g,{scene:g.world,loading:{hidden:true},paused:()=>false,mobile:{menuOpen:false},combat:{hostile:()=>false}});
  Object.assign(g.player,{character:{name:"Tester"},x:264,y:288});
  let shown=0;
- Object.assign(tutorial,{npcs:[coralie,puddleton],approachPlayer(){},updateHint(){},show(){shown++;return true;}});
- const scenes=[["slimeIntro",ember],["fishIntro",coralie],...["fishDone","logsIntro","cookIntro","cookDone","ranged","arcadeIntro"].map(stage=>[stage,puddleton])];
+ Object.assign(tutorial,{npcs:[coralie,puddleton],updateHint(){},show(){shown++;return true;}});
+ const scenes=[["slimeIntro",ember],["fishIntro",coralie],["fishDone",coralie],...["logsIntro","cookIntro","cookDone","ranged","arcadeIntro"].map(stage=>[stage,puddleton])];
  for(const [stage,npc] of scenes){
   tutorial.setStage(stage);g.scene=npc===ember?{id:"blacksmith",tileSize:48}:g.world;
   const before=shown;tutorial.tick(1);assert.equal(shown,before,stage);
@@ -173,6 +173,29 @@ test("other tutorial conversations stay manual, even beside their speaker",()=>{
  }
 });
 
+test("a saved catch goes back to Coralie, then Puddleton interrupts in the original scene",()=>{
+ const {g,tutorial}=fixture("fishDone");
+ const coralie={id:"tutorial-marina",name:"Coralie"},puddleton={id:"tutorial-aqualily",name:"Puddleton"};
+ tutorial.npcs=[coralie,puddleton];tutorial.syncPeople();
+ assert.equal(puddleton.collected,true);
+ assert.equal(tutorialJournal(g).startNpc,coralie.id);
+ assert.deepEqual(tutorialJournal(g).notes,["Talk to Coralie about your catch."]);
+ let lines,done,joined=0;
+ tutorial.joinFishingConversation=()=>{joined++;puddleton.collected=false;};
+ tutorial.show=(next,finish)=>{lines=next;done=finish;return true;};
+ assert(tutorial.talk(coralie));
+ assert.deepEqual(lines.map(({speaker,text})=>({speaker,text})),WILLOWFIN_ONBOARDING_DIALOGUE.fishDone.map(({speaker,text})=>({speaker,text})));
+ assert.equal(lines[0].speaker,"Coralie");
+ assert.equal(joined,0);assert.equal(tutorial.stage,"fishDone");
+ const entrance=lines.find(line=>line.onEnter);
+ assert.equal(entrance.speaker,"Puddleton");
+ assert.equal(entrance.text,"Absolutely not.");
+ entrance.onEnter();assert.equal(joined,1);assert.equal(puddleton.collected,false);
+ done();assert.equal(tutorial.stage,"logsIntro");
+ assert.equal(tutorialJournal(g).startNpc,puddleton.id);
+ assert(tutorial.talk(puddleton));
+ assert.deepEqual(lines,WILLOWFIN_ONBOARDING_DIALOGUE.logs);
+});
 test("early smelting, smithing and combat survive reload and require manual blacksmith handoffs",()=>{
  const {g,tutorial,counts}=fixture("smithIntro");
  const ember={id:"blacksmith-worker",type:"npc",name:"Ember Flint"};

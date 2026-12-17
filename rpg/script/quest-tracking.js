@@ -133,7 +133,7 @@ export function trackedQuestTarget(g,id){
     woodTargetCache.set(g,{world:w,stage,px,py,nearest,until:now+750});
    }
    target=point(outside,nearest,nearest?.name??"Chop a log")??aqualily;
-  }else if(["marina","till","plant","water","villageIntro","villageDone","oldFinDone","fishIntro","chapterBreak"].includes(stage))target=marina;
+  }else if(["marina","till","plant","water","villageIntro","villageDone","oldFinDone","fishIntro","fishDone","chapterBreak"].includes(stage))target=marina;
   else target=aqualily??marina;
   return aim(g,target)??aim(g,marina??point(outside,w.houseReturn,"Willowfin Farmhouse"));
  }

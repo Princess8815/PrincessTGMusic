@@ -35,7 +35,7 @@ import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,inte
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=character-slots-modes";
-import {QuestLog} from "./quest-log.js?v=fishing-checkpoint-1";
+import {QuestLog} from "./quest-log.js?v=coralie-catch-scene";
 import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage";
 import {DesktopMouse,resumeScreenshotGameplay} from "./desktop-mouse.js";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
@@ -60,7 +60,7 @@ import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
-import {MapHUD} from "./maps.js?v=coralie-village-1";
+import {MapHUD} from "./maps.js?v=coralie-catch-scene";
 import {syncWeaponZone,weaponZone} from "./weapon-zones.js?v=map-safe-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,wakeTime,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
@@ -94,7 +94,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=coralie-village-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=coralie-catch-scene";
 
 export class VillageGame {
   constructor(audio) {

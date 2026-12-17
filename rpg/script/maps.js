@@ -7,15 +7,15 @@ import {playerMapDirection,drawPlayerArrow} from "./player-map-arrow.js";
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
-import {DetailedWorldMap} from "./detailed-world-map.js?v=coralie-village-1";
+import {DetailedWorldMap} from "./detailed-world-map.js?v=coralie-catch-scene";
 import {paintSafeZones,weaponZone} from "./weapon-zones.js?v=map-safe-1";
 import {fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {MAX_WORLD_EDITS,publishWorldLayout} from "./world-assets.js";
 import {applySafeAreaEdit,editSafeAreas,safeAreaSelection} from "./safe-area-edits.js";
 import {areaCoordinateLabel,CHUNK} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
-import {minimapQuestMarkers,drawQuestIcon} from './quest-log.js?v=fishing-checkpoint-1';
-import {trackedQuestTarget,drawQuestArrow,aimMapDestination} from './quest-tracking.js?v=coralie-village-1';
+import {minimapQuestMarkers,drawQuestIcon} from './quest-log.js?v=coralie-catch-scene';
+import {trackedQuestTarget,drawQuestArrow,aimMapDestination} from './quest-tracking.js?v=coralie-catch-scene';
 export function drawMoleMarker(ctx,x,y,r=6){ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.fillStyle="#ca91f7";ctx.strokeStyle="#352447";ctx.lineWidth=1.5;ctx.fill();ctx.stroke();ctx.restore();}
 // Draw visible destinations at their projected coordinates, not at a fixed bearing.
 export function drawMinimapDestination(c,v,center,scale,kind){

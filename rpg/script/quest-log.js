@@ -1,5 +1,5 @@
 import {canReplayOldFinHandIn,replayOldFinHandIn,canResetQuest,resetQuest} from "./quest-reset.js";
-import {tutorialJournal} from "./willowfin-tutorial.js";
+import {tutorialJournal} from "./willowfin-tutorial.js?v=coralie-catch-scene";
 import {ratJournal} from "./mayor-quest.js";
 import {trackingSelection} from "./quest-tracking.js";
 // Quest descriptions reveal only events the player has reached.

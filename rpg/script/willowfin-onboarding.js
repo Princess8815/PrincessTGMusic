@@ -8,7 +8,7 @@ export const OBJECTIVES={
  smith:"Use the anvil to smith a bronze dagger.",daggerReturn:"Show your bronze dagger to the blacksmith.",equip:"Equip and select your bronze dagger.",
  slimeIntro:"Speak to the blacksmith about fighting a slime.",slime:"Defeat one slime with your bronze dagger.",bronzeReward:"Return to the blacksmith.",
  oldFin:"Complete Fishermen's Lost Rod with Old Fin.",oldFinDone:"Meet Coralie outside. She’ll come over to talk about Old Fin’s rod.",fishIntro:"Learn to fish with Coralie.",fish:"Catch one fish with a rod.",
- fishDone:"Talk to Puddleton about your catch.",logsIntro:"Talk to Puddleton about finding fuel.",logs:"Chop and collect a standard log.",tinderbox:"Return to Puddleton with the log.",
+ fishDone:"Talk to Coralie about your catch.",logsIntro:"Talk to Puddleton about finding fuel.",logs:"Chop and collect a standard log.",tinderbox:"Return to Puddleton with the log.",
  fire:"Use a log in your inventory with a tinderbox to light a fire outside.",cookIntro:"Talk to Puddleton about cooking your fish.",cook:"Interact with a campfire and cook your tutorial fish.",
  cookDone:"Tell Puddleton how your first meal turned out.",ranged:"Talk to Puddleton about ranged combat.",rangeLog:"Chop and collect another standard log.",
  shaftsIntro:"Take the log back to Puddleton.",shafts:"Use Fletching to make one batch of arrow shafts.",arrowsIntro:"Talk to Puddleton for your arrow supplies.",
