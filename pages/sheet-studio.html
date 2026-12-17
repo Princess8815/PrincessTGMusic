@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Build programmable workbooks with editable grids, images, formulas, objects and arrays.">
+<title>Sheet Studio | PrincessTG Creations</title>
+<link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
+<link rel="stylesheet" href="../styles/sheet-studio.css">
+<script type="module" src="../script/site-shell.js"></script>
+<script type="module" src="../script/sheet-studio.js"></script>
+</head>
+<body class="ss-page">
+<main id="ss-app">
+<header class="ss-head">
+ <div><p class="ss-brand">PRINCESSTG CREATIONS / PRODUCTIVITY</p><h1>Sheet Studio</h1><p>A spreadsheet you can program, one cell at a time.</p></div>
+ <button id="ss-full" type="button" aria-pressed="false">Full screen</button>
+</header>
+<section class="ss-workspace" aria-label="Workbook editor">
+ <div class="ss-tools">
+  <label>Workbook <input id="ss-name" maxlength="100" aria-label="Workbook name"></label>
+  <button id="ss-undo" title="Ctrl+Z">Undo</button><button id="ss-redo" title="Ctrl+Shift+Z">Redo</button>
+  <button id="ss-import">Import</button><button id="ss-save">Save workbook</button><button id="ss-csv">Export CSV</button><button id="ss-xlsx">Export Excel</button>
+  <input hidden id="ss-file" type="file" accept=".xlsx,.csv,.tsv,.json,.ptgsheet">
+ </div>
+ <div class="ss-tools ss-sheets">
+  <div id="ss-tabs" aria-label="Visible sheets"></div>
+  <button id="ss-add" aria-label="Add sheet">+ Sheet</button><button id="ss-manage">Manage sheets</button>
+ </div>
+ <div class="ss-tools ss-formula">
+  <label class="ss-address">Cell <input id="ss-address" value="A1" maxlength="4" aria-label="Go to cell"></label>
+  <label for="ss-inline" class="ss-fx">ƒx</label><input id="ss-inline" aria-label="Cell value or formula" placeholder="Type a value or =SUM(A1:A5)" maxlength="20000">
+  <button id="ss-apply">Apply</button><button id="ss-edit">Cell editor</button>
+ </div>
+ <div class="ss-tools ss-grid-tools">
+  <button id="ss-row">Add rows</button><button id="ss-col">Add columns</button><button id="ss-size">Resize row/column</button>
+  <button id="ss-copy">Copy</button><button id="ss-paste">Paste</button><button id="ss-clear">Clear cell</button>
+ </div>
+ <div id="ss-scroll" tabindex="-1" aria-label="Scrollable spreadsheet"><table id="ss-grid" role="grid" aria-label="Spreadsheet cells"></table></div>
+ <p id="ss-status" role="status">Saved in this browser. Download a workbook to keep a backup.</p>
+</section>
+<dialog id="ss-cell-dialog">
+ <form id="ss-cell-form">
+ <header><h2 id="ss-cell-title">Cell editor</h2><button type="button" data-close aria-label="Close cell editor">×</button></header>
+ <label>Cell type <select id="ss-mode"><option value="value">Value or formula</option><option value="text">Plain text</option><option value="code">Code expression</option><option value="action">Run button</option><option value="image">Image</option></select></label>
+ <label id="ss-source-wrap"><span id="ss-source-label">Value or formula</span><textarea id="ss-source" rows="4" spellcheck="false" maxlength="20000"></textarea></label>
+ <div id="ss-image-wrap" hidden><label>Upload image <input id="ss-image" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif"></label><label>Image sizing <select id="ss-fit"><option value="contain">Fit (show whole image)</option><option value="cover">Fill (crop to cell)</option></select></label><button id="ss-view-image" type="button" hidden>View full size</button></div>
+ <p id="ss-hint" class="ss-hint"></p>
+ <div class="ss-meta">
+ <label>Custom element ID <input id="ss-id" maxlength="64" placeholder="e.g. weeklyTotal"></label>
+ <label>Extra CSS classes <input id="ss-classes" maxlength="780" placeholder="e.g. summary highlight"></label>
+ <label>Text color <input id="ss-color" placeholder="#f9e8ff" maxlength="7"></label>
+ <label>Fill color <input id="ss-fill" placeholder="#312543" maxlength="7"></label>
+ <label>Alignment <select id="ss-align"><option value="">Default</option><option>left</option><option>center</option><option>right</option></select></label>
+ <label class="ss-check"><input id="ss-bold" type="checkbox"> Bold</label>
+ </div>
+ <div id="ss-result-wrap" hidden><strong>Current result</strong><pre id="ss-result"></pre><button id="ss-expand" type="button" hidden>Expand into adjacent cells</button></div>
+ <p id="ss-cell-error" class="ss-error" role="alert"></p>
+ <div class="ss-tools"><button class="ss-primary" type="submit">Save cell</button><button type="button" data-close>Cancel</button></div>
+ </form>
+</dialog>
+<dialog id="ss-manage-dialog"><div class="ss-dialog"><header><h2>Manage sheets</h2><button data-close aria-label="Close manage sheets">×</button></header><p>Rename, hide or show any sheet. At least one must stay visible.</p><div id="ss-sheet-list"></div></div></dialog>
+<dialog id="ss-size-dialog"><form id="ss-size-form"><header><h2>Resize row/column</h2><button type="button" data-close aria-label="Close resize">×</button></header><label id="ss-width-label">Column width (px)</label><input id="ss-width" type="number" min="60" max="640" required><label id="ss-height-label">Row height (px)</label><input id="ss-height" type="number" min="26" max="440" required><div class="ss-tools"><button class="ss-primary">Apply size</button><button type="button" data-close>Cancel</button></div></form></dialog>
+<dialog id="ss-paste-dialog"><form id="ss-paste-form"><header><h2>Paste cells</h2><button type="button" data-close aria-label="Close paste">×</button></header><label>Paste copied cells or tab-separated text <textarea id="ss-paste-text" rows="4"></textarea></label><p id="ss-paste-error" class="ss-error" role="alert"></p><button class="ss-primary">Paste starting at selected cell</button></form></dialog>
+<dialog id="ss-image-dialog"><div class="ss-dialog"><header><h2>Cell image</h2><button data-close aria-label="Close image">×</button></header><img id="ss-large-image" alt="Expanded cell image"></div></dialog>
+<details id="ss-guide"><summary>Formula and code reference</summary><p>Excel import brings in standard sheet tabs, values and common formulas. Unsupported formulas use saved results when available. Excel export includes computed cell values, not Studio code, photos or formatting. Use Save workbook to preserve everything.</p>
+<p><code>=SUM(A1:A5)</code> adds a range. <code>=CELL("Sheet 2","A1")</code> reads another sheet. <code>=CELLID("weeklyTotal")</code> reads a cell by its custom ID.</p>
+<p>Use <strong>Code expression</strong> for JavaScript-style values, for example <code>{name: "Willowfin", levels: [1, 2, 3]}</code>. Read a result with <code>=A1.levels[0]</code> or open the cell editor to inspect and expand it.</p>
+<p>Use <strong>Run button</strong> for <code>openSheet("Sheet 2")</code>, <code>hideSheet("Sheet 2")</code>, <code>showSheet("Sheet 2")</code>, or <code>setCell("Sheet 2", "A1", [1,2,3])</code>. Actions only run when clicked, never on recalculation. Code uses a restricted expression language, not unrestricted JavaScript.</p>
+<p>Other functions: AVERAGE, MIN, MAX, COUNT, COUNTA, IF, AND, OR, NOT, ROUND, ABS, CONCAT, LEN, UPPER and LOWER. Select a cell and press Enter to edit. Use arrow keys to move, Shift+arrows to select a range, and Ctrl/Cmd+C or V to copy and paste.</p>
+<p>Each grid cell exposes a coordinate ID such as <code>B4</code> and classes such as <code>row-4 col-b sheet-my-sheet</code>. The optional custom ID is attached inside that cell; extra classes are added to the cell itself. Exact sheet names and stable cell keys are available as data attributes.</p>
+</details>
+</main>
+</body>
+</html>
