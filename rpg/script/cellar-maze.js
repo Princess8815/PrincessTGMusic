@@ -58,10 +58,16 @@ export function cellarPlan(){
   .map(([x,y],i)=>({id:"cellar-debris-"+i,type:"cellar-debris",style:i%3,x,y}));
  const lamps=[[16,39],[11,38],[7,33],[4,38],[24,38],[19,34],[15,27],[8,24],[4,24],[12,21],[22,28],[28,25],[17,24],[21,18],[28,16],[30,11],[11,14],[6,11],[14,10],[13,6],[21,6],[13,2],[21,2]]
   .map(([x,y],i)=>({id:"cellar-light-"+i,type:"cellar-sconce",x,y}));
+ const clues=[
+  ["pantry-tracks",16,40,"Fresh paw prints lead west. The crates to the east are thick with dust."],
+  ["stock-slip",16,28,"A stock slip reads: Spare keys stay with the stock. Match the stamp on the lock."],
+  ["jade-paint",21,17,"A fleck of green paint marks the east passage. The rat tracks come back this way."],
+ ].map(([id,x,y,text])=>({id,type:"cellar-clue",x,y,text}));
  const enemySpawns=[[12,40],[4,40],[24,39],[18,28],[5,23],[28,28],[22,17],[31,13],[12,10]]
   .map(([x,y],i)=>({id:"cellar-rat-"+i,monster:"cellar_rat",respawnMs:CELLAR_RESPAWN_MS+(i%3)*7000,x,y}));
+ enemySpawns.unshift({id:"cellar-rat-landing",monster:"cellar_rat",respawnMs:CELLAR_RESPAWN_MS,settings:{aggroRange:72},x:17,y:38});
  enemySpawns.push({id:"rat-king",monster:"rat_king",boss:true,x:17,y:3});
- return {tiles:grid.map(row=>row.join("")),objects:[...doors,...keys,...debris,...lamps],enemySpawns};
+ return {tiles:grid.map(row=>row.join("")),objects:[...doors,...keys,...debris,...lamps,...clues],enemySpawns};
 }
 
 // Only pick a key visible from this corridor, or use a door from one of its
@@ -70,7 +76,7 @@ export function nearCellarLock(scene,player){
  const px=player.x/scene.tileSize,py=player.y/scene.tileSize;
  let found=null,best=1.18;
  for(const o of scene.objects){
-  if(o.collected||!["rat-key","rat-door"].includes(o.type))continue;
+  if(o.collected||!["rat-key","rat-door","cellar-clue"].includes(o.type))continue;
   const dx=o.x+.5-px,dy=o.y+.5-py,d=Math.hypot(dx,dy);
   if(d>=best||(o.type==="rat-door"&&Math.abs(o.axis==="x"?dy:dx)>.51))continue;
   let visible=true;

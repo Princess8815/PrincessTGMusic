@@ -8,7 +8,7 @@ import {registerTextileItems} from "./textile-workshops.js";
 import {registerFishingGear,registerFoodItems} from "./food-catalog.js";
 import {pitCollision} from "./custom-mines.js";
 import {shaftBlocked} from "./mine-shaft.js";
-import {objectBlocked,objectFootprint} from "./world-object-collision.js";
+import {objectBlocked,objectFootprint} from "./world-object-collision.js?v=rat-cellar-clues-1";
 import {barrierBlocked} from "./landscape-assets.js";
 import {clearGroveShopSite,groveShopBlocked} from "./grove-shop-site.js";
 import {onFishingDock} from "./fishing-dock.js";
@@ -25,7 +25,7 @@ import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
 import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js?v=remove-area-signposts";
 import {addMiningDungeon} from "./mining-dungeon.js?v=remove-area-signposts";
 import {scatterHomeTrees} from "./woodland.js";
-import {addMayorWorld} from "./mayor-quest.js";
+import {addMayorWorld} from "./mayor-quest.js?v=rat-cellar-clues-1";
 import {areaAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaInfo,access,CHUNK} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
@@ -217,7 +217,7 @@ export function nearestObject(world,player,range=64) {
   if(range===64){let best=null,score=Infinity;for(const o of world.objects){if(o.type!=="arcade-station"||o.collected)continue;const footprint=objectFootprint(o);if(!footprint)continue;const q=cabinetInteractionScore(player,footprint,world.tileSize,range);if(q<score){score=q;best=o;}}if(best)return best;}
   let nearest=null, distance=Infinity;
   for (const object of world.objects) {
-    if (object.collected||(range===64&&object.type==="arcade-station")||object.type==="bowling-hall"||object.type==="bowling-seat"||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void"||object.type==="cellar-sconce"||object.type==="cellar-debris"||object.type==="rat-key"||object.type==="rat-door") continue;
+    if (object.collected||(range===64&&object.type==="arcade-station")||object.type==="bowling-hall"||object.type==="bowling-seat"||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void"||object.type==="cellar-sconce"||object.type==="cellar-clue"||object.type==="cellar-debris"||object.type==="rat-key"||object.type==="rat-door") continue;
     const p=centerOf(world,object);
     const d=interactionScore(player,p.x,p.y,range,range===64?10:0);
     if (d<distance) { nearest=object; distance=d; }

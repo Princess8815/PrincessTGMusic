@@ -1,4 +1,4 @@
-import {cellarAnchors,drawCellarTile,drawCellarDoor,drawCellarKey,drawCellarSconce,drawCellarExit,cellarSconcePose} from "./cellar-models-3d.js";
+import {cellarAnchors,drawCellarTile,drawCellarDoor,drawCellarKey,drawCellarClue,drawCellarSconce,drawCellarExit,cellarSconcePose} from "./cellar-models-3d.js?v=rat-cellar-clues-1";
 import {hockeyPlayfield} from "./air-hockey-art.js";
 import {HOCKEY_GOAL,HOCKEY_WIDTH} from "./air-hockey.js";
 import {MOONLIGHT_CLAW} from "./moonlight-claw.js";
@@ -60,7 +60,7 @@ import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-r
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
-import {WorldRenderer} from "./renderer.js?v=swept-blades-1";
+import {WorldRenderer} from "./renderer.js?v=rat-cellar-clues-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {farmTargets,cropDefs} from "./farming.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
@@ -359,6 +359,7 @@ export class ThreeWorld{
   for(const o of w.objects??[]){if(o.collected&&!(cellar&&o.type==="rat-door")||o.type==="npc"||o.type==="service"||o.type==="cellar-stairs"&&w.id==="townhall"||!near(o.x,o.y)||o.monsterLoot)continue;const x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
    if(cellar&&o.type==="rat-door"){drawCellarDoor((...args)=>this.add(...args),o,x,y,z);continue;}
    if(cellar&&o.type==="rat-key"){drawCellarKey((...args)=>this.add(...args),o,x,y,z);continue;}
+   if(cellar&&o.type==="cellar-clue"){drawCellarClue((...args)=>this.add(...args),x,y,z);continue;}
    if(cellar&&o.type==="cellar-sconce"){drawCellarSconce((...args)=>this.add(...args),w,o,y);continue;}
    if(["bowling-hall","bowling-cashier","bowling-bar","bowling-rack","bowling-seat"].includes(o.type))continue;
    if(o.type==="collectible-shop"){
@@ -708,7 +709,8 @@ export class ThreeWorld{
     else if(a==="range_target"){const r=appearance.rangeRadius??.42;this.piece(g,"box",0x795638,0,.43,0,.09,.86,.09);for(const [scale,col,z] of [[1,c,.02],[.72,0xf8eee0,.045],[.48,0xb93a3a,.07],[.22,0xffd752,.095]])this.piece(g,"ball",col,0,.9,z,r*2*scale,r*2*scale,.09);}
     else if(a==="range_axolotl"){g.userData.rig=this.axolotl(g,{skin:"#f4a5c7",gills:"#df598c"});}
     else if(/dummy/i.test(a)){this.piece(g,"box",c,0,.48,0,.53,.63,.43);this.piece(g,"ball",0xaeb8bf,0,.92,0,.49,.47,.45);this.piece(g,"box",0x383f45,0,.94,.21,.30,.055,.05);this.piece(g,"box",0xc3c7c6,.37,.5,.15,.08,.7,.08);}
-    else if(/rat|mole/i.test(a)){this.piece(g,"ball",c,0,.28,0,.61,.49,.83);this.piece(g,"ball",c,0,.38,.39,.42,.34,.39);this.piece(g,"ball",0x453c3b,0,.36,.58,.10,.09,.10);for(const s of [-1,1])this.piece(g,"ball",c,s*.16,.56,.33,.16,.19,.10);this.piece(g,"cylinder",0xa4786c,0,.16,-.55,.05,.55,.05,0,0).rotation.x=Math.PI/2;}
+    else if(a==="rat"){this.piece(g,"ball",c,0,.22,-.02,.56,.40,.80);this.piece(g,"ball",c,0,.30,.37,.37,.29,.38);this.piece(g,"ball",0xa4978a,0,.265,.52,.23,.19,.23);this.piece(g,"ball",0xb6817d,0,.28,.65,.075,.065,.065);for(const s of [-1,1]){this.piece(g,"ball",c,s*.158,.45,.30,.17,.19,.085);this.piece(g,"ball",0xb88b83,s*.158,.465,.347,.104,.127,.028);this.piece(g,"ball",0x292325,s*.14,.345,.50,.060,.063,.052);for(const z of [-.23,.27])this.piece(g,"ball",0xb18c7d,s*.175,.057,z,.132,.092,.18);}const tail=this.piece(g,"cylinder",0xa4786c,0,.095,-.60,.042,.52,.042);tail.rotation.x=Math.PI/2;}
+    else if(/mole/i.test(a)){this.piece(g,"ball",c,0,.28,0,.61,.49,.83);this.piece(g,"ball",c,0,.38,.39,.42,.34,.39);this.piece(g,"ball",0x453c3b,0,.36,.58,.10,.09,.10);for(const s of [-1,1])this.piece(g,"ball",c,s*.16,.56,.33,.16,.19,.10);this.piece(g,"cylinder",0xa4786c,0,.16,-.55,.05,.55,.05,0,0).rotation.x=Math.PI/2;}
     else{const body=/slime/i.test(a+" "+(appearance.name??""))?new this.T.Group():g;if(body!==g){g.add(body);g.userData.slimeBody=body;}this.piece(body,"ball",c,0,.315,0,.85,.63,.77,0,0,"gloss");for(const s of [-1,1])this.piece(body,"ball",0x223632,s*.17,.40,.34,.08,.10,.06);}
     if(appearance.boss&&!g.userData.deepRig)g.scale.setScalar(1.7);
    }else if(type!=="entrance"&&type!=="construction-readout")this.piece(g,"rock",0xffd46c,0,.16,0,.27,.30,.27);

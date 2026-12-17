@@ -1,4 +1,4 @@
-import {cellarPlan,CELLAR_SPAWN,CELLAR_EXIT,CELLAR_ARENA,nearCellarLock} from "./cellar-maze.js";
+import {cellarPlan,CELLAR_SPAWN,CELLAR_EXIT,CELLAR_ARENA,nearCellarLock} from "./cellar-maze.js?v=rat-cellar-clues-1";
 import {payDungeonEntry} from "./dungeon-tutorial.js";
 import {townHallTiles} from "./town-hall-3d.js";
 import {moveThroughPortal} from "./house.js";
@@ -42,10 +42,13 @@ export function createCellar(w){
  return {...d,dungeon:true,elevation:-1,bossArena:CELLAR_ARENA,enemySpawns,baseTiles:[...tiles],originalObjects:structuredClone(objects)};
 }
 export function resetRatCellar(g,mode="easy"){
- const d=g.world.interiors[CELLAR];d.tiles=[...d.baseTiles];d.objects=structuredClone(d.originalObjects);
+ const d=g.world.interiors[CELLAR];d.tiles=[...d.baseTiles];d.objects=structuredClone(mode==="easy"?d.originalObjects:d.originalObjects.filter(o=>o.type!=="cellar-clue"));
  d.mode=mode;d.dungeon=mode!=="cleared";d.name="Mayor's Cellar · "+(mode==="cleared"?"Cleared":mode[0].toUpperCase()+mode.slice(1));
  d.regions[0].name=d.name;
- d.enemies=mode==="cleared"?[]:createEnemies(d,g.world.monsters);
+ const monsters={...g.world.monsters};
+ // Authored cellar encounters should remain visibly rats even with a global cosmetic override.
+ for(const id of ["cellar_rat","rat_king"])if(monsters[id])monsters[id]={...monsters[id],appearance:"rat"};
+ d.enemies=mode==="cleared"?[]:createEnemies(d,monsters);
  if(mode==="cleared"){
   for(const o of d.objects.filter(o=>o.type==="rat-door")){const row=d.tiles[o.y];d.tiles[o.y]=row.slice(0,o.x)+"."+row.slice(o.x+1);}
   for(const o of d.objects)if(o.type==="rat-door"||o.type==="rat-key")o.collected=true;
@@ -69,7 +72,7 @@ export function openCellarEntrance(g){
  if(q.stage===1){enter("easy");return;}
  const h=g.servicesHUD;if(!h.open({name:"Mayor's Cellar",heading:"Choose how to enter",empty:""},"cellar-selection"))return;
  const remaining=lampRemaining(q),hint=document.createElement("p");hint.textContent=remaining?"Easy boss lamp available in "+Math.ceil(remaining/60000)+" min.":"Easy boss lamp available.";h.content.replaceChildren(hint);
- for(const mode of ["cleared",...CELLAR_MODES]){const button=document.createElement("button");button.type="button";button.className="cellar-mode";button.textContent=mode==="cleared"?"Explore cellar":mode[0].toUpperCase()+mode.slice(1);const locked=mode!=="cleared"&&!canStartCellar(q,mode);button.disabled=locked;if(locked)button.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";button.textContent+=" · 10 stamina";button.onclick=()=>{h.close();enter(mode);};h.content.append(button);}
+ for(const mode of [...CELLAR_MODES,"cleared"]){const button=document.createElement("button");button.type="button";button.className="cellar-mode";button.textContent=mode==="cleared"?"Explore cleared cellar (no enemies)":mode[0].toUpperCase()+mode.slice(1);const locked=mode!=="cleared"&&!canStartCellar(q,mode);button.disabled=locked;if(locked)button.textContent+=" · Clear "+(mode==="medium"?"Easy":"Medium")+" first";button.textContent+=" · 10 stamina";button.onclick=()=>{h.close();enter(mode);};h.content.append(button);}
 }
 
 // Use a courtesy title when the selected pronouns clearly indicate one.
@@ -93,6 +96,7 @@ export function ratTalk(g,npc){
 export function ratObjectNear(g){return g.scene.id===CELLAR?nearCellarLock(g.scene,g.player):null;}
 export function interactRatObject(g,o){
  const run=g.ratRun;if(!run||g.scene.id!==CELLAR||o.collected||!g.scene.objects.includes(o))return;
+ if(o.type==="cellar-clue"){g.notify(o.text,false,6500);return;}
  if(o.type==="rat-key"){run.keys.add(o.key);o.collected=true;g.audio.playEffect("key");g.notify("Found "+o.key+" cellar key.");return;}
  if(o.type==="rat-door"){
   const scene=g.scene,unlock=()=>{if(g.scene!==scene||g.ratRun!==run||o.collected)return;const row=g.scene.tiles[o.y];g.scene.tiles[o.y]=row.slice(0,o.x)+"."+row.slice(o.x+1);o.collected=true;g.audio.playEffect("unlock");g.notify(o.key?"Unlocked the "+o.key+" door.":"The pipe lock clicks open.");};

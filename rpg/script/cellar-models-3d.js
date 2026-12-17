@@ -106,6 +106,12 @@ export function drawCellarSconce(add,scene,o,y){
  box(add,0x66513d,x,y+h+.123,z,.20,.04,.20);
  box(add,0x5b4a3c,x,y+h-.12,z,.20,.043,.20);
 }
+export function drawCellarClue(add,x,y,z){
+ // A yellowed scrap on a paving slab, rather than a waypoint or glowing arrow.
+ box(add,0x665640,x,y+.024,z,.32,.014,.24,.2);
+ box(add,0xc7ad79,x,y+.036,z,.29,.012,.21,.2);
+ for(const dz of [-.05,0,.05])box(add,0x806849,x,y+.044,z+dz,.16,.006,.013,.2);
+}
 export function drawCellarExit(add,x,y,z){
  box(add,0x625040,x,y+.05,z,.96,.10,.87);
  for(let i=0;i<5;i++)box(add,0x967759,x-.34+i*.17,y+.107,z,.156,.036,.76);

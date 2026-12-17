@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {createCellar,resetRatCellar,ratObjectNear,interactRatObject} from "../rpg/script/mayor-quest.js";
+import {createCellar,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject} from "../rpg/script/mayor-quest.js";
 import {CELLAR_COLORS,CELLAR_ARENA} from "../rpg/script/cellar-maze.js";
-import {drawCellarDoor,drawCellarKey,drawCellarTile,cellarAnchors} from "../rpg/script/cellar-models-3d.js";
+import {drawCellarDoor,drawCellarKey,drawCellarTile,drawCellarClue,cellarAnchors} from "../rpg/script/cellar-models-3d.js";
 import {canOccupy} from "../rpg/script/world.js";
 import {enemyRespawnAt,respawnEnemy} from "../rpg/script/combat.js";
 import {bossArena} from "../rpg/script/enemy-navigation.js";
@@ -92,4 +92,36 @@ test("each colored door and its matching key render with matching emblem; unlock
  const door=scene.objects.find(o=>o.puzzle);assert.equal(cellarAnchors(scene).get(pos(door)),door);
  drawCellarTile(add,scene,door.x,door.y,0,2,true,door);
  assert.ok(rendered.some(a=>a[3]<.05),"doorway has paving instead of a stone blockade");
+});
+
+test("quest entrance opens Easy with a living rat visible down the entry passage",()=>{
+ const g=game(),s=g.scene;
+ const monsters=g.world.monsters={...g.world.monsters,cellar_rat:{...g.world.monsters.cellar_rat,appearance:"slime"}};
+ Object.assign(g,{ratQuest:{stage:1},player:{mapId:"townhall",stats:{stamina:20}},clock:{minutes:720},combat:{hostile:()=>false,stop(){}},location:{},vitals:{render(){}},clearKeys(){}});
+ openCellarEntrance(g);
+ assert.equal(g.player.mapId,s.id);assert.equal(g.ratRun.mode,"easy");assert.equal(g.player.stats.stamina,10);
+ const rat=s.enemies.find(e=>e.id==="cellar-rat-landing");
+ assert.equal(rat.def.appearance,"rat");assert.equal(monsters.cellar_rat.appearance,"slime");
+ assert.equal(rat.hp,1);assert.equal(rat.homeX,g.player.x);assert.ok(rat.homeY<g.player.y);
+ for(let y=s.spawn.y;y>=Math.floor(rat.homeY/s.tileSize);y--)assert.equal(s.tiles[y][s.spawn.x],".");
+ assert.ok(s.enemies.filter(e=>e.def.appearance==="rat"&&!e.boss).length>=9);
+ assert.equal(s.enemies.filter(e=>e.boss).length,1);
+});
+
+test("Easy cellar clues are repeatable, visible from nearby, and are not obstacles or quest gates",()=>{
+ const g=game(),s=g.scene,notices=[];g.notify=(...v)=>notices.push(v);
+ const clues=s.objects.filter(o=>o.type==="cellar-clue");assert.equal(clues.length,3);
+ for(const clue of clues){
+  g.player=xy(clue.x,clue.y);
+  assert.ok(canOccupy(s,g.player.x,g.player.y,11));
+  assert.equal(ratObjectNear(g),clue);
+  interactRatObject(g,clue);interactRatObject(g,clue);
+  assert.deepEqual(notices.slice(-2),[[clue.text,false,6500],[clue.text,false,6500]]);
+  assert.equal(g.ratRun.keys.size,0);assert.equal(g.ratRun.solved,false);
+  const pieces=[];drawCellarClue((...v)=>pieces.push(v),clue.x+.5,0,clue.y+.5);assert.ok(pieces.some(v=>v[1]===0xc7ad79));
+ }
+ for(const mode of ["medium","hard","cleared"]){
+  resetRatCellar(g,mode);assert.equal(s.objects.some(o=>o.type==="cellar-clue"),false);
+  assert.equal(s.enemies.some(e=>e.monsterId==="cellar_rat"),mode!=="cleared");
+ }
 });

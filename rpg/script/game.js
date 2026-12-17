@@ -31,7 +31,7 @@ import {openExchange} from "./grand-exchange.js";
 import {rollShards,renderShardHUD} from "./stamina-shards.js";
 import {openCarpenter} from "./village-life.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
-import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js";
+import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js?v=rat-cellar-clues-1";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=character-slots-modes";
@@ -68,10 +68,10 @@ import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js?v=portable-work-queue";
 import {interactRail,tickRail,nearbyStation} from "./railway-travel.js";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js?v=door-flow-1";
-import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=smithing-item-art";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=rat-cellar-clues-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=door-flow-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=rat-cellar-clues-1";
 import {GamepadControls} from "./gamepad-controls.js?v=opening-hold-1";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";
@@ -430,11 +430,11 @@ export class VillageGame {
     }
     if(key==="escape"){event.preventDefault();if(this.desktopMouse?.escape())return;this.mobile.setMenu(true);}
   }
-  notify(text,warning=false) {
+  notify(text,warning=false,duration=null) {
     if(typeof text!=="string"||!text)return;
     const warn=warning||/\b(failed|cannot|can't|denied|required|not enough|inventory full|no inventory|no room|expired|defeated|lost|unblockable|dodge|leaping|passed out|closed|refill|escape|reload|unavailable|already watered|move closer)\b/i.test(text);
-    const last=this.message.lastElementChild;if(last?.textContent===text){last.expiresAt=performance.now()+4500;return;}
-    const row=document.createElement("p");row.className=warn?"rpg-toast warning":"rpg-toast";row.textContent=text;row.expiresAt=performance.now()+(warn?6500:3500);this.message.append(row);
+    const last=this.message.lastElementChild;if(last?.textContent===text){last.expiresAt=performance.now()+(duration??4500);return;}
+    const row=document.createElement("p");row.className=warn?"rpg-toast warning":"rpg-toast";row.textContent=text;row.expiresAt=performance.now()+(duration??(warn?6500:3500));this.message.append(row);
     while(this.message.children.length>3)this.message.firstElementChild.remove();this.messages.add(text);
   }
   syncContextTools(scene=this.scene){if(!this.tools||!this.player)return;const farm=inFarmableArea(scene,this.player);this.tools.setFarmContext(farm);this.inventory.setFarmContext(farm);}
@@ -700,7 +700,7 @@ export class VillageGame {
     if(object.deathGrave&&object.deathGrave!=="memorial"){void reclaimDeathLoot(this,object).catch(()=>this.notify("Could not save grave recovery."));return;}
     if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
-    if(["dirt","fire","quest-marker","cellar-stairs","rat-door","rat-key","rat-puzzle","cellar-debris","burrow-decor"].includes(object.type))return;
+    if(["dirt","fire","quest-marker","cellar-stairs","rat-door","rat-key","rat-puzzle","cellar-clue","cellar-debris","burrow-decor"].includes(object.type))return;
     this.collectObject(object);
   }
   collectObject(object){
@@ -782,7 +782,7 @@ export class VillageGame {
     const milk=this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!npc&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!cellarLock&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(this.combat.drawnMelee()){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":keyLabel(this.controls.keys.interact);this.prompt.hidden=false;this.prompt.textContent=key+" · Swing · Sheathe to interact";}
     else if(opening){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=opening.memberOnly&&!this.player.paidMembership?"Members only · "+(opening.id.endsWith("-gate")?"Gate":"Door"):key+" · "+(closedBarrier(opening,this.player)?"Open ":"Close ")+(opening.id.endsWith("-gate")?"gate":"door");}
-    else if(cellarLock){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":keyLabel(this.controls.keys.interact);this.prompt.textContent=key+" · "+(cellarLock.type==="rat-key"?"Pick up "+cellarLock.key+" key":cellarLock.puzzle?"Inspect pipe lock":"Try "+cellarLock.key+" door");}
+    else if(cellarLock){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":keyLabel(this.controls.keys.interact);this.prompt.textContent=key+" · "+(cellarLock.type==="rat-key"?"Pick up "+cellarLock.key+" key":cellarLock.type==="cellar-clue"?"Inspect cellar clue":cellarLock.puzzle?"Inspect pipe lock":"Try "+cellarLock.key+" door");}
     else if(shieldRock)this.prompt.textContent="E · Break shield rock ("+shieldRock.hp+" HP)";
     else if(lodestone)this.prompt.textContent="E · "+(this.player.lodestones?.includes(lodestone.lodestone)?"Travel":"Activate")+" "+lodestone.name+" lodestone";
     else if(portal?.target===DUNGEON_ID){if(this.fisherQuest.stage<3||this.combat.hostile())this.prompt.hidden=true;else this.prompt.textContent="E · "+slimeBurrowPrompt(this.player);}
