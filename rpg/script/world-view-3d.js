@@ -20,7 +20,7 @@ import {drawRail,drawTrainInterior,drawStationInterior} from "./railway-models.j
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
-import {travelDoorFrame,reciprocalDoor,doorLink,doorLocal,isTravelDoor,doorOpenFraction} from "./house.js";
+import {travelDoorFrame,reciprocalDoor,doorLink,doorLocal,isTravelDoor,doorOpenFraction} from "./house.js?v=door-flow-1";
 import {plantModel} from "./plant-visuals.js";
 import {climbPose,swimPose} from "./character-rig-3d.js";
 import {roomCode,roomWall,roomWet,drawRoomWall,roomWaterGeometry,drawPoolLadder,drawRoomStairs,drawRoomDoor} from "./room-terrain.js";
@@ -86,6 +86,18 @@ export function cameraPose(mode,yaw,pitch,x,y,z,aspect=1){
  if(mode==="first"){const height=1.05;return {position:[x,y+height,z],target:[x+s*Math.cos(pitch)*10,y+height+Math.sin(pitch)*10,z-c*Math.cos(pitch)*10]};}
  const dist=mode==="top"?18:4.3,angle=mode==="top"?clamp(1.30+pitch,.65,1.54):clamp(.42+pitch,.13,1.14),h=mode==="top"?0:.72;
  return {position:[x-s*dist*Math.cos(angle),y+h+dist*Math.sin(angle),z+c*dist*Math.cos(angle)],target:[x,y+h,z],forward,aspect};
+}
+// Bounds in render-target pixels. If a corner crosses the near plane, keep
+// the whole target rather than risking a clipped doorway at the threshold.
+export function doorRenderBounds(points,width,height,near=.025){
+ if(points.every(p=>p[2]<=near))return null;
+ if(points.some(p=>p[2]<=near))return [0,0,width,height];
+ let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
+ for(const [x,y,w] of points){left=Math.min(left,x/w);right=Math.max(right,x/w);bottom=Math.min(bottom,y/w);top=Math.max(top,y/w);}
+ if(left>=1||right<=-1||bottom>=1||top<=-1)return null;
+ const x=clamp(Math.floor((left+1)*width*.5)-2,0,width),y=clamp(Math.floor((bottom+1)*height*.5)-2,0,height);
+ const endX=clamp(Math.ceil((right+1)*width*.5)+2,0,width),endY=clamp(Math.ceil((top+1)*height*.5)+2,0,height);
+ return [x,y,endX-x,endY-y];
 }
 export class WorldView extends WorldRenderer{
  constructor(canvas){
@@ -597,16 +609,45 @@ export class ThreeWorld{
    const dest=o.target==="outside"?world:world.interiors?.[o.target],back=dest&&reciprocalDoor(world,w,o,dest);if(!back||dest===w)continue;
    candidates.push({o,f,d,dest,back});
   }
-  candidates.sort((a,b)=>Number(doorOpenFraction(b.o,time*1000,p)>0)-Number(doorOpenFraction(a.o,time*1000,p)>0)||a.d-b.d);const next=candidates[0];if(!next)return;
-  const {o,f,dest,back,d}=next,state=this.prepareNeighbor(dest,back,p,time,mode,r);if(!state||d>6.5)return;const opening=doorOpenFraction(o,time*1000,p);if(opening<=0&&(state.terrainPending?.length||this.portalWarmed?.get(dest)===state.sceneryStamp))return;
-  const panel=this.doorPanels.find(a=>a.o===o);if(!panel)return;
-  const to=travelDoorFrame(dest,back),link=doorLink(f,to),T=this.T,srcY=panel.d.y,destPanel=state.doorPanels.find(a=>a.o===back),dstY=destPanel?.d.y??this.height(dest,to.x,to.z),dy=walkHeight(w,f.x,f.z)-walkHeight(dest,to.x,to.z);
+  candidates.sort((a,b)=>Number(doorOpenFraction(b.o,time*1000,p)>0)-Number(doorOpenFraction(a.o,time*1000,p)>0)||a.d-b.d);
+  if(!candidates.length)return;
+  const T=this.T,size=this.renderer.getDrawingBufferSize(this.portalBufferSize??=new T.Vector2()),scale=this.mobile?.55:.8;
+  const tw=Math.max(1,Math.round(size.x*scale)),th=Math.max(1,Math.round(size.y*scale));
+  camera.updateMatrixWorld(true);
+  const scratch=this.portalClipPoint??=new T.Vector4();
+  let selected=null;
+  for(const candidate of candidates){
+   const {o,f,d}=candidate,panel=this.doorPanels.find(a=>a.o===o);
+   if(!panel||d>6.5)continue;
+   const srcY=panel.d.y,width=panel.d.width??.82,height=panel.d.h,points=[];
+   for(const side of [-width/2,width/2])for(const y of [srcY,srcY+height]){
+    scratch.set(f.x-f.ix*.025+f.iz*side,y,f.z-f.iz*.025-f.ix*side,1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+    points.push([scratch.x,scratch.y,scratch.w]);
+   }
+   const bounds=doorRenderBounds(points,tw,th,camera.near);
+   if(bounds){selected={...candidate,srcY,width,height,bounds};break;}
+  }
+  if(!selected){
+   // While walking through a door, still get the destination ready if the
+   // player turns the camera away. Don't render it until it is visible.
+   const pass=p.doorPassage?.sceneId===w.id?p.doorPassage.frame:null;
+   const crossing=pass&&candidates.find(c=>c.f.x===pass.x&&c.f.z===pass.z);
+   if(crossing)this.prepareNeighbor(crossing.dest,crossing.back,p,time,mode,r);
+   return;
+  }
+  const {o,f,dest,back,srcY,width,height,bounds}=selected;
+  const state=this.prepareNeighbor(dest,back,p,time,mode,r);
+  if(!state)return;
+  const opening=doorOpenFraction(o,time*1000,p);
+  if(opening<=0&&(state.terrainPending?.length||this.portalWarmed?.get(dest)===state.sceneryStamp))return;
+  const to=travelDoorFrame(dest,back),link=doorLink(f,to),destPanel=state.doorPanels.find(a=>a.o===back),dy=walkHeight(w,f.x,f.z)-walkHeight(dest,to.x,to.z);
   const {cs,sn}=link,pc=this.portalCamera,position=camera.position;
   pc.position.set((position.x-link.x)*cs-(position.z-link.z)*sn,position.y-dy,(position.x-link.x)*sn+(position.z-link.z)*cs);
   pc.quaternion.copy(camera.quaternion).premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-link.angle));pc.projectionMatrix.copy(camera.projectionMatrix);pc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);pc.updateMatrixWorld(true);
-  const surface=this.portalSurface,width=panel.d.width??.82,height=panel.d.h;
+  const surface=this.portalSurface;
   surface.position.set(f.x-f.ix*.025,srcY+height/2,f.z-f.iz*.025);surface.rotation.y=Math.atan2(f.ix,f.iz);surface.scale.set(width-.012,height-.018,1);
-  const size=this.renderer.getDrawingBufferSize(new T.Vector2()),scale=this.mobile?.55:.8,tw=Math.max(1,Math.round(size.x*scale)),th=Math.max(1,Math.round(size.y*scale));if(this.portalTarget.width!==tw||this.portalTarget.height!==th)this.portalTarget.setSize(tw,th);
+  if(this.portalTarget.width!==tw||this.portalTarget.height!==th)this.portalTarget.setSize(tw,th);
+  this.portalTarget.scissor.set(...bounds);this.portalTarget.scissorTest=true;
   const outdoor=dest.id==="outside"||dest.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;
   const sky=outdoor?new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day):new T.Color(0x827b6e);this.portalScene.background.copy(sky);this.portalScene.fog.color.copy(sky);this.portalAmbient.intensity=outdoor?.65+day*1.15:1.65;this.portalSun.intensity=outdoor?.18+day*2.1:1.05;
   const roots=this.cacheRoots(state),actors=this.portalEntities(dest,time,to,r);this.portalScene.add(...roots,actors);

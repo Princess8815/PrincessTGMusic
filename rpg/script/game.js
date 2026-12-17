@@ -67,11 +67,11 @@ import { createClock,advanceClock,wakeClock,wakeTime,recoverStamina,bedNear,Cale
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js?v=portable-work-queue";
 import {interactRail,tickRail,nearbyStation} from "./railway-travel.js";
-import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS } from "./house.js";
+import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js?v=door-flow-1";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=smithing-item-art";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=short-fingers-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=door-flow-1";
 import {GamepadControls} from "./gamepad-controls.js?v=map-bumpers-1";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";
@@ -514,7 +514,7 @@ export class VillageGame {
     const now=performance.now(),p=this.player,plan=planDoorPassage(this.world,scene,portal,p,canOccupy);
     if(plan?.blocked){this.notify("The other side of this doorway is blocked.");return false;}
     this.manualTravelDoors?.delete(portal);
-    if(!plan){this.doorTravel={scene,portal,travel,at:Math.max(now,(portal.doorTransitionAt??0)+DOOR_SWING_MS)};return true;}
+    if(!plan){this.doorTravel={scene,portal,travel,at:Math.max(now,(portal.doorTransitionAt??0)+TRAVEL_DOOR_SWING_MS)};return true;}
     const t=scene.tileSize,start={x:p.x,y:p.y},end={x:plan.source.x*t,y:plan.source.z*t};
     p.doorPassage={sceneId:scene.id,frame:plan.from};this.doorTravel={scene,portal,travel,plan,stage:"approach",start,end,started:now,at:now+Math.max(70,Math.hypot(end.x-start.x,end.y-start.y)/Math.max(100,p.speed)*1000)};return true;
   }
@@ -527,7 +527,7 @@ export class VillageGame {
     }
     for(const [o,state] of this.manualTravelDoors??[]){
       if(state.scene!==scene||!o.open){if(o.open){o.open=false;o.doorTransitionAt=now;}this.manualTravelDoors.delete(o);continue;}
-      if(Math.hypot(x-o.x-.5,z-o.y-.5)>2.8&&now-state.opened>DOOR_SWING_MS){o.open=false;o.doorTransitionAt=now;this.manualTravelDoors.delete(o);this.doorSound(o,false);}
+      if(Math.hypot(x-o.x-.5,z-o.y-.5)>2.8&&now-state.opened>TRAVEL_DOOR_SWING_MS){o.open=false;o.doorTransitionAt=now;this.manualTravelDoors.delete(o);this.doorSound(o,false);}
     }
   }
   tickTravelDoors(now){
@@ -549,7 +549,7 @@ export class VillageGame {
             const t=plan.dest.tileSize,start={x:plan.landing.x*t,y:plan.landing.z*t},end={x:plan.arrival.x*t,y:plan.arrival.z*t};
             p.x=start.x;p.y=start.y;p.motionX=p.x;p.motionY=p.y;p.moving=true;p.doorPassage={sceneId:plan.dest.id,frame:plan.to};
             if(this.renderer.cameraAvailable){this.renderer.yaw+=plan.yawDelta;p.facing=cameraFacing(this.renderer.yaw);}else{const {ix,iz}=plan.to;p.facing=Math.abs(ix)>Math.abs(iz)?ix>0?"right":"left":iz>0?"down":"up";}
-            plan.back.open=true;plan.back.doorTransitionAt=now-DOOR_SWING_MS;
+            plan.back.open=true;plan.back.doorTransitionAt=now-TRAVEL_DOOR_SWING_MS;
             this.doorTravel={...task,stage:"arrival",start,end,started:now,at:now+Math.max(80,Math.hypot(end.x-start.x,end.y-start.y)/Math.max(100,p.speed)*1000)};
             portal.open=false;portal.doorTransitionAt=now;
           }else{delete p.doorPassage;p.x=task.start.x;p.y=task.start.y;p.moving=false;portal.open=false;portal.doorTransitionAt=now;this.doorSound(portal,false);}
@@ -558,7 +558,7 @@ export class VillageGame {
         }
       }else if(now>=task.at){
         this.doorTravel=null;travel();const dest=this.scene,back=dest!==scene?(dest.portals??[]).find(q=>q.target===scene.id&&isTravelDoor(dest,q,this.world)):null;
-        if(back){back.open=true;back.doorTransitionAt=now-DOOR_SWING_MS;this.doorClosing={portal:back,scene:dest,at:now+350,frame:travelDoorFrame(dest,back)};}else this.doorSound(portal,false);
+        if(back){back.open=true;back.doorTransitionAt=now-TRAVEL_DOOR_SWING_MS;this.doorClosing={portal:back,scene:dest,at:now+350,frame:travelDoorFrame(dest,back)};}else this.doorSound(portal,false);
         portal.open=false;portal.doorTransitionAt=now;this.doorReentryAt=now+500;
       }
     }
@@ -732,14 +732,14 @@ export class VillageGame {
     if(!this.scene?.dungeon&&!this.paused())advanceClock(this.clock,elapsed);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     let scene=this.scene;syncWeaponZone(this);if(this.player.bossCinematic?.sceneId!==scene.id)delete this.player.bossCinematic;this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
-    if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.rangeRun||this.player.railSeated?new Set():this.gamepad.movement(this.mobile.movement(this.keys));this.tickLandscapeDoors(scene,moves,now);const approachingDoor=!this.player.testFlight&&!this.player.climb&&!this.player.jumpActive&&!this.dying&&now>=(this.doorReentryAt??0)&&now>=(this.doorAttemptAt??0)?walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves):null;if(approachingDoor){this.doorAttemptAt=now+450;this.interact(approachingDoor);}const wasSprinting=this.player.sprinting;
+    if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.rangeRun||this.player.railSeated?new Set():this.gamepad.movement(this.mobile.movement(this.keys));this.tickLandscapeDoors(scene,moves,now);const approachingDoor=!this.player.testFlight&&!this.player.climb&&!this.player.jumpActive&&!this.dying&&now>=(this.doorReentryAt??0)&&now>=(this.doorAttemptAt??0)?walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves,now):null;if(approachingDoor){this.doorAttemptAt=now+450;this.interact(approachingDoor);}const wasSprinting=this.player.sprinting;
       if(!this.rangeRun&&!this.doorTravel&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);
       else this.player.sprinting=false;
       if(this.player.sprinting&&!wasSprinting){this.player.attackAnim=null;this.combat.stop();}
       if(this.player.shaftLanding){const landing=this.player.shaftLanding;this.player.shaftLanding=null;finishShaftDrop(this,landing);}
       scene=this.scene;const rescued=!this.doorTravel&&this.player.needsRecovery&&this.recoverTerrain(true);if(rescued)scene=this.scene;
       if(this.player.landingImpact){const hit=this.player.landingImpact;this.player.landingImpact=null;this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:hit.damage,start:now/1000};this.audio.playEffect("hurt");this.vitals.render(this.player.stats);this.notify(hit.waterRescue&&!hit.fall?WATER_MESSAGE:(hit.waterRescue?"Hard landing in water.":"Hard landing.")+" (-"+hit.damage+" HP)",true);if(this.player.stats.health<=0)this.defeated();}
-      if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(now>=(this.doorReentryAt??0)){if(!this.doorTravel&&!approachingDoor){const door=walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves);if(door&&now>=(this.doorAttemptAt??0)){this.doorAttemptAt=now+450;this.interact(door);}else if(!door&&!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}}}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;syncWeaponZone(this);if(!this.player.bossCinematic){updateNpcs(scene,this.player,dt,canOccupy);const hpBeforeCombat=this.player.stats.health,hitBeforeCombat=this.player.hitDisplay;this.combat.tick(dt,canOccupy);if(this.player.weaponSheathed&&!this.player.sprinting&&this.combat.hostile()&&(this.player.stats.health<hpBeforeCombat||this.player.hitDisplay!==hitBeforeCombat))this.unsheatheWeapon(true);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
+      if(this.renderer.firstPersonActive&&!this.player.climb)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(now>=(this.doorReentryAt??0)){if(!this.doorTravel&&!approachingDoor){const door=walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves,now);if(door&&now>=(this.doorAttemptAt??0)){this.doorAttemptAt=now+450;this.interact(door);}else if(!door&&!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}}}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;syncWeaponZone(this);if(!this.player.bossCinematic){updateNpcs(scene,this.player,dt,canOccupy);const hpBeforeCombat=this.player.stats.health,hitBeforeCombat=this.player.hitDisplay;this.combat.tick(dt,canOccupy);if(this.player.weaponSheathed&&!this.player.sprinting&&this.combat.hostile()&&(this.player.stats.health<hpBeforeCombat||this.player.hitDisplay!==hitBeforeCombat))this.unsheatheWeapon(true);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
     else {this.player.sprinting=false;if(!this.doorTravel){this.clearKeys();this.player.moving=false;}}
     
     tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.life.tick(now);this.tutorial.tick(dt);
