@@ -16,6 +16,7 @@ firebase-export/
 
 # Generated site publishing output
 /dist/
+/rpg/downloads/local/
 
 audio-functions/node_modules/
 

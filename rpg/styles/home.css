@@ -71,3 +71,7 @@ footer { display:flex; flex-wrap:wrap; justify-content:space-between; width:min(
 @media(max-width:900px), (max-height:620px) {
   .planned-updates-launch { position:relative; top:auto; left:auto; align-self:flex-start; margin-left:env(safe-area-inset-left); }
 }
+
+.home-corner-actions { position:absolute; z-index:2; top:max(1rem,env(safe-area-inset-top)); left:max(1rem,env(safe-area-inset-left)); display:flex; flex-wrap:wrap; gap:.5rem; max-width:calc(100% - 2rem); }
+.home-corner-actions .planned-updates-launch { position:static; margin:0; text-decoration:none; }
+@media(max-width:900px), (max-height:620px) { .home-corner-actions { position:relative; top:auto; left:auto; align-self:flex-start; margin-left:env(safe-area-inset-left); } }
