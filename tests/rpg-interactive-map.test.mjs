@@ -65,3 +65,23 @@ test("map controller directly enters the cursor, opens details, drops waypoints,
  assert.deepEqual(calls,["details","waypoint","in","out","settings","map"]);
 });
 
+
+test("when the map fits, left stick aims instead of trying to pan",()=>{
+ const canvas={width:800,height:480,getBoundingClientRect(){return this;}};
+ const detail={canvas,s:4.7,fitsViewport:DetailedWorldMap.prototype.fitsViewport};
+ const pans=[],hud={canvas,detail,markerPanel:{hidden:true},hint:{},pointFor:p=>p,refreshMapAim(){},panMap:(...args)=>pans.push(args)};
+ const pad={game:{mapHUD:hud},help:{},focus:canvas};
+ const tick=(x,y,cx=0,cy=0,dx=0,dy=0)=>GamepadControls.prototype.mapControls.call(pad,{}, {a:"A",b:"B",x:"X",y:"Y",lt:"LT",rt:"RT"},100,.05,()=>false,[],x,y,cx,cy,dx,dy);
+ tick(1,-1);
+ assert.ok(hud.controllerAim.x>.5&&hud.controllerAim.y<.5);
+ assert.equal(pans.length,0);
+ const start={...hud.controllerAim};
+ tick(0,-1,1,0);
+ assert.ok(hud.controllerAim.x>start.x);assert.equal(hud.controllerAim.y,start.y);
+ detail.s=6;
+ const aimed={...hud.controllerAim};
+ tick(1,-1);
+ assert.deepEqual(hud.controllerAim,aimed);assert.equal(pans.length,1);
+ tick(1,0,0,0,-1,0);
+ assert.ok(hud.controllerAim.x<aimed.x);assert.equal(pans.length,1);
+});

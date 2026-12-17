@@ -141,6 +141,7 @@ export class DetailedWorldMap{
   this.cx+=(p.x-this.canvas.width/2)/old*(1-1/ratio);this.cy+=(p.y-this.canvas.height/2)/old*(1-1/ratio);this.zoom=zoom;
   if(defer){this.s=old*ratio;this.requestDraw();}else this.draw();
  }
+ fitsViewport(){return this.s>0&&this.s*SIZE<=Math.min(this.canvas.width,this.canvas.height)+.5;}
  atlasPoint(p){return this.s>0?{x:this.cx+(p.x-this.canvas.width/2)/this.s,y:this.cy+(p.y-this.canvas.height/2)/this.s}:null;}
  select(p){
   if(this.hud.placingWaypoint){this.hud.placeOnMap(p);return;}

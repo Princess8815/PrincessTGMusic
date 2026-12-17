@@ -7,7 +7,7 @@ import {playerMapDirection,drawPlayerArrow} from "./player-map-arrow.js";
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
-import {DetailedWorldMap} from "./detailed-world-map.js?v=map-states-1";
+import {DetailedWorldMap} from "./detailed-world-map.js?v=map-aim-1";
 import {paintSafeZones,weaponZone} from "./weapon-zones.js?v=map-zones-1";
 import {fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaCoordinateLabel,CHUNK} from "./world-atlas.js";
