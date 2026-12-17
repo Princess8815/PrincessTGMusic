@@ -111,7 +111,8 @@ export function trackedQuestTarget(g,id){
    target=slime?point(outside,{x:slime.x/t-.5,y:slime.y/t-.5},"Slime"):r?point(outside,{x:(r.startX+r.endX)/2,y:(r.startY+r.endY)/2},"Slime Meadow"):ember;
   }else if(stage==="fish"||stage==="cook"&&!g.inventory?.count(g.featureState[id].fish)){
    const dock=w.objects?.find(o=>!o.collected&&/fishing.*dock/.test(o.id));
-   target=point(outside,dock,"Willowfin fishing spot")??{scene:outside,x:FISHING_DOCK.x,y:FISHING_DOCK.z,label:"Willowfin fishing dock"};
+   const bank=g.tutorial?.coralieRiverHome;
+   target=(bank?.waterfront?point(outside,bank,"Willowfin riverbank"):null)??point(outside,dock,"Willowfin fishing spot")??{scene:outside,x:FISHING_DOCK.x,y:FISHING_DOCK.z,label:"Willowfin fishing dock"};
   }else if(stage==="cook"){
    const fire=closest(s.objects??[],o=>o.type==="fire"&&!o.collected&&o.expiresAt>performance.now());
    target=point(s.id,fire,"Your campfire")??aqualily??marina;

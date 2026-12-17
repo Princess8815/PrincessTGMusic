@@ -1,4 +1,4 @@
-import {aimMapDestination} from "./quest-tracking.js?v=fishing-checkpoint-1";
+import {aimMapDestination} from "./quest-tracking.js?v=coralie-village-1";
 import {WorldMapRaster} from "./world-map-raster.js?v=map-perf-1";
 import {paintSafeZones} from "./weapon-zones.js?v=map-safe-1";
 import {liveTrains} from "./railway-service.js";

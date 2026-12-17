@@ -72,3 +72,10 @@ test("Coralie tracks the player-facing fishing dock, not Old Fin",()=>{
  g.featureState[TUTORIAL_ID].stage="oldFinDone";assert.equal(target().label,"Coralie");
  g.featureState[TUTORIAL_ID].stage="fish";assert.deepEqual(target(),{scene:"outside",x:12,y:66.5,label:"Willowfin fishing dock"});
 });
+
+test("the fishing lesson points to Coralie's riverbank when available",()=>{
+ const g=fixture();
+ g.featureState[TUTORIAL_ID].stage="fish";
+ g.tutorial={coralieRiverHome:{x:42,y:36,waterfront:true}};
+ assert.deepEqual(trackedQuestTarget(g,TUTORIAL_ID),{scene:"outside",x:42.5,y:36.5,label:"Willowfin riverbank"});
+});
