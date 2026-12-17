@@ -16,11 +16,13 @@ const TALK={
  villageIntro:["Coralie","village","introductions"],villageDone:["Coralie","villageDone","smithIntro"],smithIntro:["Blacksmith","smithIntro","mine"],
  oreReturn:["Blacksmith","smelt","smelt"],barReturn:["Blacksmith","smith","smith"],daggerReturn:["Blacksmith","equip","equip"],slimeIntro:["Blacksmith","slime","slime"],
  bronzeReward:["Blacksmith","bronzeReward","oldFin","bronze"],oldFinDone:["Coralie","oldFinDone","fish"],fishIntro:["Coralie","fish","fish"],
- fishDone:["Coralie","fishDone","logsIntro"],logsIntro:["Puddleton","logs","logs"],tinderbox:["Puddleton","tinderbox","fire","tinder"],
- cookIntro:["Puddleton","cook","cook"],cookDone:["Puddleton","cookDone","ranged"],ranged:["Puddleton","ranged","rangeLog"],shaftsIntro:["Puddleton","shafts","shafts","knife"],
+ fishDone:["Coralie","fishDone","logs"],logsIntro:["Puddleton","logs","logs"],tinderbox:["Puddleton","tinderbox","fire","tinder"],
+ cookIntro:["Puddleton","cook","cook"],cookDone:["Puddleton","cookDone","rangeLog"],ranged:["Puddleton","ranged","rangeLog"],shaftsIntro:["Puddleton","shafts","shafts","knife"],
  arrowsIntro:["Puddleton","arrows","arrows","arrows"],rangedEquipment:["Puddleton","rangedEquipment","rangedEquip","ranged"],
  arcadeIntro:["Puddleton","arcadeIntro","arcade"],arcadeDone:["Puddleton","arcadeDone",CHECKPOINT]
 };
+// Keep the dialogue open across story beats that lead straight into the next task.
+const CONTINUOUS_TALK={oldFinDone:"fish",fishDone:"logs",cookDone:"ranged"};
 const EARLY_NEXT={introductions:"villageDone",mine:"oreReturn",smelt:"barReturn",smith:"daggerReturn",equip:"slimeIntro",slime:"bronzeReward",oldFin:"oldFinDone",fish:"fishDone",logs:"tinderbox",fire:"cookIntro",cook:"cookDone",rangeLog:"shaftsIntro",shafts:"arrowsIntro",arrows:"rangedEquipment",rangedEquip:"arcadeIntro",arcade:"arcadeDone"};
 function nextFarmLesson(s){
  if(!s||!["plant","water"].includes(s.stage))return null;
@@ -535,7 +537,7 @@ export class WillowfinTutorial{
   if(plan[1]==="smith"&&!this.owns("bronze_bar"))return this.show([[name,"Bring the bronze bar from your bank, or smelt another if it's gone."]]);
   if(plan[1]==="equip"&&!this.owns("bronze_dagger")&&!this.daggerSelected()&&!s.early.slime)return this.show([[name,"Bring your bronze dagger. Check your bank or smith another if you've lost it."]]);
   if(stage==="shaftsIntro"&&!s.early.shafts&&!g.inventory.count("wood"))return this.show([[name,"Bring a standard log with you. If you used the last one, chop another or check your bank."]]);
-  const lines=stage==="oldFinDone"?[...DIALOGUE.oldFinDone,...DIALOGUE.fish]:[...DIALOGUE[plan[1]]];
+  const follow=CONTINUOUS_TALK[stage],lines=[...DIALOGUE[plan[1]],...(follow?DIALOGUE[follow]:[])];
   if(stage==="fishDone"){
    const entrance=lines.findIndex(line=>line.speaker==="Puddleton"&&line.expression==="approach");
    if(entrance>=0)lines[entrance]={...lines[entrance],onEnter:()=>this.joinFishingConversation()};
@@ -559,7 +561,7 @@ export class WillowfinTutorial{
   if(stage==="oldFinDone"||stage==="fishIntro")lines.push(["Coralie",fishingEquipHint]);
   // Preserve reward and story scenes; only replace instructions for work already done.
   if(this.hasEarlyWork(plan[2])&&completeCopy[plan[2]]){
-   if(plan[3]==="bronze"||plan[3]==="ranged"||plan[1]==="village"||plan[1]==="oldFinDone"||stage==="fishIntro")lines.push([name,completeCopy[plan[2]]]);
+   if(follow||plan[3]==="bronze"||plan[3]==="ranged"||plan[1]==="village"||stage==="fishIntro")lines.push([stage==="fishDone"?"Puddleton":name,completeCopy[plan[2]]]);
    else lines.splice(0,lines.length,[name,completeCopy[plan[2]]]);
   }else if(stage==="oreReturn"&&plan[1]==="smith")lines.unshift([name,"You've already smelted the bronze. Good."]);
   if(stage==="shaftsIntro"&&!s.early.shafts)lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);

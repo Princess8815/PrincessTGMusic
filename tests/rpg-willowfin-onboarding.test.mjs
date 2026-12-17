@@ -184,7 +184,7 @@ test("a saved catch goes back to Coralie, then Puddleton interrupts in the origi
  tutorial.joinFishingConversation=()=>{joined++;puddleton.collected=false;};
  tutorial.show=(next,finish)=>{lines=next;done=finish;return true;};
  assert(tutorial.talk(coralie));
- assert.deepEqual(lines.map(({speaker,text})=>({speaker,text})),WILLOWFIN_ONBOARDING_DIALOGUE.fishDone.map(({speaker,text})=>({speaker,text})));
+ assert.deepEqual(lines.map(({speaker,text})=>({speaker,text})),[...WILLOWFIN_ONBOARDING_DIALOGUE.fishDone,...WILLOWFIN_ONBOARDING_DIALOGUE.logs].map(({speaker,text})=>({speaker,text})));
  assert.equal(lines[0].speaker,"Coralie");
  const christmas=lines.findIndex(line=>line.text==="Our Christmas party.");
  assert.deepEqual(lines.slice(christmas-2,christmas+4).map(({speaker,text})=>[speaker,text]),[
@@ -200,10 +200,25 @@ test("a saved catch goes back to Coralie, then Puddleton interrupts in the origi
  assert.equal(entrance.speaker,"Puddleton");
  assert.equal(entrance.text,"Absolutely not.");
  entrance.onEnter();assert.equal(joined,1);assert.equal(puddleton.collected,false);
- done();assert.equal(tutorial.stage,"logsIntro");
+ assert(lines.some(line=>line.speaker==="Puddleton"&&line.text==="Find a tree and chop yourself a log."));
+ done();assert.equal(tutorial.stage,"logs");
  assert.equal(tutorialJournal(g).startNpc,puddleton.id);
- assert(tutorial.talk(puddleton));
- assert.deepEqual(lines,WILLOWFIN_ONBOARDING_DIALOGUE.logs);
+ assert.equal(tutorialJournal(g).notes[0],"Chop and collect a standard log.");
+});
+test("Puddleton assigns the next log before closing her cooking debrief, and legacy pauses still resume",()=>{
+ for(const [stage,sections,next] of [
+  ["cookDone",["cookDone","ranged"],"rangeLog"],
+  ["ranged",["ranged"],"rangeLog"],
+  ["logsIntro",["logs"],"logs"]
+ ]){
+  const {tutorial}=fixture(stage);
+  let lines,done;
+  tutorial.show=(copy,finish)=>{lines=copy;done=finish;return true;};
+  assert(tutorial.talk({id:"tutorial-aqualily",name:"Puddleton"}));
+  assert.deepEqual(lines,sections.flatMap(section=>WILLOWFIN_ONBOARDING_DIALOGUE[section]));
+  assert.equal(tutorial.stage,stage);
+  done();assert.equal(tutorial.stage,next);
+ }
 });
 test("early smelting, smithing and combat survive reload and require manual blacksmith handoffs",()=>{
  const {g,tutorial,counts}=fixture("smithIntro");
