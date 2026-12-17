@@ -116,3 +116,14 @@ test("marker settings move through adjacent rows, even with sparse rows above th
   for(const [i,key] of ["HTMLElement","getComputedStyle"].entries())if(previous[i]===undefined)delete globalThis[key];else globalThis[key]=previous[i];
  }
 });
+
+test("map bumpers change tabs except while using the safe-area selector on the canvas",()=>{
+ const calls=[],panel={hidden:true},canvas={width:800,height:480,getBoundingClientRect(){return this;}};
+ const hud={canvas,markerPanel:panel,hint:{},pointFor:p=>p,refreshMapAim(){},stageSafeArea:mark=>calls.push(mark)};
+ const pad={game:{mapHUD:hud},help:{},focus:canvas,openPanel:id=>calls.push(id)};
+ const press=k=>GamepadControls.prototype.mapControls.call(pad,{}, {a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"},100,.05,i=>i===BUTTON[k],[],0,0,0,0,0,0);
+ press("rb");press("lb");
+ hud.adminTileMode=true;press("rb");press("lb");
+ panel.hidden=false;press("rb");
+ assert.deepEqual(calls,["inventory-dialog","options-dialog",true,false,"inventory-dialog"]);
+});

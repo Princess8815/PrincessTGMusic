@@ -187,13 +187,15 @@ export class GamepadControls{
  mapControls(root,l,now,dt,edge,down,x,y,cx,cy,dpadX,dpadY){
   const hud=this.game.mapHUD,c=hud.canvas;
   this.help.hidden=true;hud.hint.hidden=false;
-  const settings=!hud.markerPanel.hidden,fit=hud.detail?.fitsViewport();
-  const hint=settings?[l.a+" Select",l.b+"/"+l.x+" Back to map"]:[l.a+(hud.adminTileMode?" Select tile / corner":" Details"),...(hud.adminTileMode?[l.rb+" Mark safe",l.lb+" Clear custom"]:[]),l.x+" Map settings",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in",fit?"Either stick / D-pad: cursor":"Left stick: pan / Right stick or D-pad: cursor",l.b+" Back"];
+  const settings=!hud.markerPanel.hidden,fit=hud.detail?.fitsViewport(),editing=!settings&&hud.adminTileMode;
+  const bumper=edge(BUTTON.rb)?1:edge(BUTTON.lb)?-1:0,tabs=l.lb+"/"+l.rb+" Menu tabs";
+  const hint=settings?[l.a+" Select",tabs,l.b+"/"+l.x+" Back to map"]:[l.a+(hud.adminTileMode?" Select tile / corner":" Details"),...(editing?[l.rb+" Mark safe",l.lb+" Clear custom"]:[tabs]),l.x+" Map settings",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in",fit?"Either stick / D-pad: cursor":"Left stick: pan / Right stick or D-pad: cursor",l.b+" Back"];
   const text=hint.join(" · ");if(hud.hint.textContent!==text)hud.hint.textContent=text;
   if(edge(BUTTON.x)||settings&&edge(BUTTON.b)){
    hud.setMarkerSettings(!settings);this.navKey="";
    this.setFocus(settings?c:hud.markerPanel.querySelector("#world-map-minus"),false);return;
   }
+  if(bumper&&!editing){this.openPanel(nextMenuTab("map-dialog",bumper));return;}
   if(settings){
    const items=[...hud.markerPanel.querySelectorAll("input,button")].filter(visible);
    if(!items.includes(this.focus))this.setFocus(items[0],false);
@@ -224,7 +226,7 @@ export class GamepadControls{
   if(Boolean(zin)!==Boolean(zout)&&(edge(BUTTON.rt)||edge(BUTTON.lt)||now>=(this.nextMapZoom??0))){
    hud.zoomMap(zin?1.28:1/1.28,aim);this.nextMapZoom=now+120;
   }else if(!zin&&!zout)this.nextMapZoom=0;
-  if(hud.adminTileMode&&(edge(BUTTON.lb)||edge(BUTTON.rb)))hud.stageSafeArea(edge(BUTTON.rb));
+  if(editing&&bumper)hud.stageSafeArea(bumper>0);
   else if(edge(BUTTON.y))hud.dropWaypoint(aim);
   else if(edge(BUTTON.a))hud.inspectPoint(aim);
   hud.refreshMapAim();
