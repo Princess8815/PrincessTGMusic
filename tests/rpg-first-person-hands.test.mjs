@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "../rpg/vendor/three/three.module.min.js";
-import {addFirstPersonHand,handBodyGeometry,leftHandPose,rightHandPose,syncLeftHand} from "../rpg/script/first-person-hands-3d.js";
+import {addFirstPersonHand,addCompactRightHand,handBodyGeometry,leftHandPose,rightHandPose,syncLeftHand} from "../rpg/script/first-person-hands-3d.js";
 
 class Group{constructor(){this.children=[];this.position={set:(...v)=>this.xyz=v};this.rotation={set:(...v)=>this.angles=v};}add(o){o.removeFromParent();o.parent=this;this.children.push(o);}removeFromParent(){if(this.parent){this.parent.children=this.parent.children.filter(o=>o!==this);this.parent=null;}}traverse(f){f(this);for(const c of this.children)c.traverse(f);}}
 
@@ -31,13 +31,14 @@ test("wrist and palm share the same mesh and vertices across the cuff",()=>{
  }
 });
 
-test("equipping either glove keeps the exact bare mesh and finger placement",()=>{
+test("the shield hand keeps its bare mesh and finger placement when gloved",()=>{
  const skin=0xf392b2,glove={id:"bronze_gloves"};
  const view={T:THREE,material:(color,finish)=>Object.assign(new THREE.MeshBasicMaterial({color}),{name:finish}),
   piece:(group,type,c,x,y,z,w,h,d,ry,rz,finish)=>{
    const mesh=new THREE.Mesh(new THREE.SphereGeometry(1),view.material(c,finish));mesh.scale.set(w,h,d);mesh.position.set(x,y,z);mesh.rotation.y=ry;mesh.rotation.z=rz;group.add(mesh);return mesh;
   }};
- for(const side of ["left","right"])for(const occupied of [false,true]){
+ for(const occupied of [false,true]){
+  const side="left";
   const bare=new THREE.Group(),geared=new THREE.Group();
   const body=addFirstPersonHand(view,bare,skin,null,side,occupied),covered=addFirstPersonHand(view,geared,skin,glove,side,occupied);
   assert.equal(body.geometry,covered.geometry);
@@ -50,10 +51,16 @@ test("equipping either glove keeps the exact bare mesh and finger placement",()=
  }
 });
 
-test("the resting hand stays lower and angles forward instead of using the sword grip",()=>{
- const rest=rightHandPose({},false,false),held=rightHandPose({},false,true);
- assert.ok(rest.pitch<held.pitch-.5);
- assert.ok(rest.y<held.y);
- assert.notEqual(rest.roll,held.roll);
+test("right glove is the original compact palm with no wrist, arm or extra mesh",()=>{
+ const view={piece:(group,type,tint,x,y,z,w,h,d,ry,rz,finish)=>group.push({type,tint,shape:[x,y,z,w,h,d,ry,rz],finish})};
+ const skin=0xf392b2,glove={id:"bronze_gloves"};
+ for(const bow of [false,true]){
+  const bare=[],geared=[];
+  addCompactRightHand(view,bare,skin,null,bow);addCompactRightHand(view,geared,skin,glove,bow);
+  assert.equal(bare.length,1);assert.equal(geared.length,1);
+  assert.deepEqual(bare[0].shape,[0,bow?-.035:-.12,.035,.17,.20,.18,0,0]);
+  assert.deepEqual(geared[0].shape,bare[0].shape);
+  assert.notEqual(geared[0].tint,skin);assert.equal(geared[0].finish,"metal");
+ }
  assert.equal(rightHandPose({},true).y,-.19);
 });

@@ -41,6 +41,7 @@ export function handBodyGeometry(T,side,occupied){
 }
 
 export function addFirstPersonHand(view,group,skin,glove,side,occupied){
+ if(side==="right")return addCompactRightHand(view,group,skin,glove);
  const T=view.T,cache=view.firstPersonHandBodies??=new Map(),key=(occupied?side:"rest");
  if(!cache.has(key))cache.set(key,handBodyGeometry(T,side,occupied));
  const base=glove?gearPalette(glove.id)[0]:skin,finish=glove?gearStyle(glove):"skin";
@@ -60,6 +61,12 @@ export function addFirstPersonHand(view,group,skin,glove,side,occupied){
  }
  return body;
 }
+// Original first-person right palm dimensions. Equipping a glove changes
+// only the surface. There is no wrist mesh, forearm, or additional shell.
+export function addCompactRightHand(view,group,skin,glove,bow=false){
+ const tint=glove?gearPalette(glove.id)[0]:skin,finish=glove?gearStyle(glove):"skin";
+ return view.piece(group,"ball",tint,0,bow?-.035:-.12,.035,.17,.20,.18,0,0,finish);
+}
 export function syncLeftHand(view,appearance,item,shield,pose,occupied,buildHand,buildItem,buildShield){
  const parent=view.hand,glove=appearance?.gear?.gloves,skin=appearance?.skin??"",key=JSON.stringify([skin,glove?.id??"",shield?.id??"",item?.id??""]);
  if(!view.leftHand||view.leftHandKey!==key){
@@ -77,8 +84,7 @@ export function syncLeftHand(view,appearance,item,shield,pose,occupied,buildHand
 export function rightHandPose(pose={},bow=false,occupied=true){
  const dx=pose.handX??0,dy=pose.handY??0,roll=pose.handRoll??0;
  if(bow)return {x:-.23+dx,y:-.19+dy,z:-1.05,pitch:0,yaw:0,roll:0};
- if(occupied)return {x:.47+dx,y:-.33+dy,z:-1.04,pitch:-.17,yaw:.07,roll:-.36+roll};
- // The empty hand hangs diagonally by the shield. It should not read as
- // an upright fist in the middle of the view when the sword is sheathed.
- return {x:.48+dx*.65,y:-.36+dy*.65,z:-1.06,pitch:-.71,yaw:-.23,roll:.24+roll*.65};
+
+ const bob=occupied?1:.65;
+ return {x:.42+dx*bob,y:-.36+dy*bob,z:-.95,pitch:occupied?0:-.12,yaw:0,roll:-.45+roll*bob};
 }

@@ -45,7 +45,7 @@ import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js?v=perf-212-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
-import {addFirstPersonHand,syncLeftHand,rightHandPose} from "./first-person-hands-3d.js?v=continuous-glove-1";
+import {addFirstPersonHand,addCompactRightHand,syncLeftHand,rightHandPose} from "./first-person-hands-3d.js?v=original-right-palm-1";
 import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js?v=swept-blades-1";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js?v=perf-212-1";
@@ -681,7 +681,7 @@ export class ThreeWorld{
  if(this.toolStamp!==key||this.toolParent!==player){
   this.toolModel?.removeFromParent();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player.userData.rig?.grip??player).add(group);
   const skin=color(appearance?.skin,0xe991b4),glove=appearance?.gear?.gloves;
-  if(first&&bow){const grip=new this.T.Group();grip.position.y=.055;group.add(grip);addFirstPersonHand(this,grip,skin,glove,"right",true);}else if(first)addFirstPersonHand(this,group,skin,glove,"right",!!id);
+  if(first)addCompactRightHand(this,group,skin,glove,bow);
   const art=bow?new this.T.Group():group;if(bow){group.add(art);group.userData.bowArt=art;}
   if(id==="lane_ball")this.piece(art,"ball",ballColor(tool.ballWeight),0,.15,.04,.27,.27,.27,0,0,"gloss");else if(id)heldModel((...args)=>this.piece(art,...args),tool,true);
   if(bow&&bowDimensions(tool).strung){
