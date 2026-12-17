@@ -1,13 +1,13 @@
-import {MAX_ROWS,MAX_COLS,col,address,coords,cssName,validClass,validId,sheet,workbook,newCell,cleanBook,imageAllowed,evaluator,parseDelimited,encodeDelimited,display,renameSheetReferences} from "./sheet-studio-core.mjs";
+import {MAX_ROWS,MAX_COLS,col,address,coords,cssName,validClass,validId,sheet,workbook,newCell,cleanBook,imageAllowed,evaluator,parseDelimited,encodeDelimited,display,renameSheetReferences,pickFormulaReference} from "./sheet-studio-core.mjs?v=keyboard-formulas-1";
 
-import {importXlsx,exportXlsx} from "./sheet-studio-xlsx.mjs";
+import {importXlsx,exportXlsx} from "./sheet-studio-xlsx.mjs?v=keyboard-formulas-1";
 
 const $=id=>document.getElementById("ss-"+id), app=$("app"), grid=$("grid"), scroll=$("scroll"), status=$("status");
 const STORAGE="ptg.sheet-studio.v1";
 let book,loadWarning="";
 try{const stored=localStorage.getItem(STORAGE);book=stored?cleanBook(JSON.parse(stored)):workbook()}
 catch{book=workbook();loadWarning="The browser copy could not be opened. Import a backup if you have one."}
-let selected="A1",anchor="A1",past=[],future=[],engine=evaluator(book),imageDraft="",editPoint=null,resize=null;
+let selected="A1",anchor="A1",past=[],future=[],engine=evaluator(book),imageDraft="",editPoint=null,resize=null,formulaPick=null;
 const current=()=>book.sheets.find(x=>x.id===book.active);
 const say=s=>{status.textContent=s};
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x}
@@ -42,13 +42,14 @@ function labelOf(v){if(Array.isArray(v))return "Array · "+v.length;if(v&&typeof
 function tabBar(){
   const tabs=$("tabs");tabs.replaceChildren();
   for(const s of book.sheets.filter(x=>!x.hidden)){
-    const b=btn(s.name,()=>active(s));b.className="sheet-"+cssName(s.name)+" sheet-id-"+s.id;b.dataset.sheetName=s.name;b.setAttribute("aria-pressed",String(s.id===book.active));tabs.append(b);
+    const b=btn(s.name,()=>guarded(()=>{commitInline();active(s)}));b.className="sheet-"+cssName(s.name)+" sheet-id-"+s.id;b.dataset.sheetName=s.name;b.setAttribute("aria-pressed",String(s.id===book.active));tabs.append(b);
   }
 }
 function range(){
   const [ar,ac]=coords(anchor),[sr,sc]=coords(selected);return [Math.min(ar,sr),Math.min(ac,sc),Math.max(ar,sr),Math.max(ac,sc)];
 }
 function selection({focus=false,reveal=false}={}){
+  formulaPick=null;
   const [r0,c0,r1,c1]=range();
   for(const td of grid.querySelectorAll("td[data-coordinate]")){
     const r=+td.dataset.row-1,c=+td.dataset.columnIndex,here=td.dataset.coordinate===selected;
@@ -106,7 +107,7 @@ function gridPaint(){
           const label=m.buttonLabel||"Run";const b=el("button",label);b.type="button";b.disabled=rule.locked;b.dataset.action=a;b.title=m.raw;b.setAttribute("aria-label",label+" (action in "+a+")");content.append(b);
         }else{
           const result=evaluated(s,a);
-          content.textContent=result.error?"#ERROR!":labelOf(result.value);
+          content.textContent=result.error?(result.error.startsWith("#DIV/0!")?"#DIV/0!":"#ERROR!"):labelOf(result.value);
           if(result.error){content.classList.add("ss-error");td.title=result.error}
           else if(result.value&&typeof result.value==="object")td.title="Open Cell editor to inspect this result";
           else if(content.textContent)td.title=content.textContent;
@@ -125,30 +126,56 @@ function choose(a,{extend=false,focus=false,reveal=true}={}){
   if(r>=s.rows||c>=s.cols)mutate(()=>{s.rows=Math.max(s.rows,r+1);s.cols=Math.max(s.cols,c+1)});
   selected=a;if(!extend)anchor=a;selection({focus,reveal});
 }
-function inline(){
+function commitInline(){
   if($("inline").disabled)return;
   const raw=$("inline").value,s=current(),a=selected;
-  if((cell()?.raw??"")!==raw)mutate(()=>assign(s,a,raw,cell()?.mode==="text"?"text":"value"),"Saved "+a+".");
-  selection({focus:true});
+  if((cell()?.raw??"")!==raw)mutate(()=>{editable(s,a);assign(s,a,raw,cell()?.mode==="text"?"text":"value")},"Saved "+a+".");
 }
+function inline(){commitInline();selection({focus:true});}
+function editInline(){
+  if($("inline").disabled){openEditor();return;}
+  const input=$("inline");input.focus();input.setSelectionRange(input.value.length,input.value.length);
+}
+function stepCell(key,shift){
+  const [r,c]=coords(selected),s=current();
+  if(key==="Tab"){
+    const next=r*s.cols+c+(shift?-1:1);
+    return next<0||next>=s.rows*s.cols?null:address(Math.floor(next/s.cols),next%s.cols);
+  }
+  const [dr,dc]=key==="Enter"?[shift?-1:1,0]:arrowStep[key];
+  return address(Math.max(0,Math.min(s.rows-1,r+dr)),Math.max(0,Math.min(s.cols-1,c+dc)));
+}
+const arrowStep={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
 const isGridTarget=n=>n instanceof Element&&n.closest("#ss-grid")&&!n.closest("button");
 $("name").addEventListener("change",()=>mutate(()=>{book.name=$("name").value.trim()||"Untitled workbook"}));
-$("inline").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();inline()}});
-$("apply").onclick=inline;
-$("address").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const a=e.target.value.trim().toUpperCase();if(coords(a))choose(a,{focus:true});else say("Enter a cell from A1 to "+address(MAX_ROWS-1,MAX_COLS-1)+".")}});
+$("inline").addEventListener("input",()=>{formulaPick=null});
+$("inline").addEventListener("keydown",e=>{
+  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();selection({focus:true});say("Edit canceled.");return;}
+  if(!["Enter","Tab"].includes(e.key)&&(!Object.hasOwn(arrowStep,e.key)||e.shiftKey))return;
+  const next=stepCell(e.key,e.shiftKey);
+  if(!next){guarded(commitInline);return;}
+  e.preventDefault();guarded(()=>{commitInline();choose(next,{focus:true})});
+});
+$("apply").onclick=()=>guarded(inline);
+$("address").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const a=e.target.value.trim().toUpperCase();if(coords(a))guarded(()=>{commitInline();choose(a,{focus:true})});else say("Enter a cell from A1 to "+address(MAX_ROWS-1,MAX_COLS-1)+".")}});
 grid.addEventListener("click",e=>{
   const td=e.target.closest("td[data-coordinate]");if(!td)return;
-  choose(td.dataset.coordinate,{extend:e.shiftKey,focus:!e.target.closest("button"),reveal:false});
-  if(e.target.closest("button[data-action]"))runAction();
+  const target=td.dataset.coordinate,input=$("inline"),action=e.target.closest("button[data-action]");
+  if(!input.disabled&&input.value!==(cell()?.raw??"")&&cell()?.mode!=="text"){
+    const next=pickFormulaReference(input.value,input.selectionStart,input.selectionEnd,target,formulaPick,e.shiftKey);
+    if(next){formulaPick=next;input.value=next.raw;input.focus({preventScroll:true});input.setSelectionRange(next.to,next.to);return;}
+  }
+  guarded(()=>{commitInline();choose(target,{extend:e.shiftKey,focus:!action,reveal:false});if(action)runAction();});
 });
-grid.addEventListener("dblclick",e=>{if(isGridTarget(e.target)&&e.target.closest("td"))openEditor()});
+grid.addEventListener("dblclick",e=>{if(!formulaPick&&isGridTarget(e.target)&&e.target.closest("td"))openEditor()});
 grid.addEventListener("keydown",e=>{
   if(!isGridTarget(e.target))return;
-  const d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1],Tab:[0,e.shiftKey?-1:1]}[e.key];
-  if(d){
-    const [r,c]=coords(selected),s=current(),rr=Math.max(0,Math.min(s.rows-1,r+d[0])),cc=Math.max(0,Math.min(s.cols-1,c+d[1]));
-    if(e.key==="Tab"&&rr===r&&cc===c)return;e.preventDefault();choose(address(rr,cc),{extend:e.shiftKey&&e.key!=="Tab",focus:true,reveal:true});
-  }else if(e.key==="Enter"||e.key==="F2"){e.preventDefault();openEditor()}
+  if(e.isComposing)return;
+  if(Object.hasOwn(arrowStep,e.key)||e.key==="Tab"||e.key==="Enter"){
+    const next=stepCell(e.key,e.shiftKey);if(!next)return;
+    e.preventDefault();choose(next,{extend:e.shiftKey&&Object.hasOwn(arrowStep,e.key),focus:true,reveal:true});
+  }else if(e.key==="F2"){e.preventDefault();editInline()}
   else if(["Delete","Backspace"].includes(e.key)){e.preventDefault();guarded(clearRange)}
   else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.length===1){e.preventDefault();if($("inline").disabled){openEditor();return}$("inline").focus();$("inline").value=e.key}
 });

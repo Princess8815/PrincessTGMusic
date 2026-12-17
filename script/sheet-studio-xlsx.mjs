@@ -1,5 +1,5 @@
 // SpreadsheetML interchange for cells and sheets. Native .ptgsheet files preserve Studio-only features.
-import {coords,workbook,sheet,newCell,display,evaluator,MAX_ROWS,MAX_COLS} from "./sheet-studio-core.mjs";
+import {coords,workbook,sheet,newCell,display,evaluator,MAX_ROWS,MAX_COLS} from "./sheet-studio-core.mjs?v=keyboard-formulas-1";
 import {writeRecordingZip} from "../scripts/recording-zip.js";
 const MAIN="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const DOC="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -67,7 +67,7 @@ async function xmlPart(zip,path){
 }
 const activeRelationships=root=>all(root,"Relationship").filter(x=>x.getAttribute("TargetMode")!=="External");
 const textRuns=node=>node?all(node,"t").filter(x=>x.parentElement?.localName!=="rPh").map(x=>x.textContent).join(""):"";
-const compatible=/^(?:(?:"(?:[^"]|"")*")|(?:\b(?:SUM|AVERAGE|MIN|MAX|COUNT|COUNTA|ROUND|ABS|LEN|UPPER|LOWER|IF|AND|OR|NOT|TRUE|FALSE)\b)|(?:\$?[A-Z]{1,2}\$?[1-9]\d{0,2}\b)|(?:\d+(?:\.\d*)?(?:E[+-]?\d+)?|\.\d+)|[\s()+\-*/^,:%])+$/i;
+const compatible=/^(?:(?:"(?:[^"]|"")*")|(?:\b(?:SUM|AVERAGE|MIN|MAX|COUNT|COUNTA|ROUND|ABS|PRODUCT|SQRT|POWER|MOD|LEN|UPPER|LOWER|IF|AND|OR|NOT|TRUE|FALSE)\b)|(?:\$?[A-Z]{1,2}\$?[1-9]\d{0,2}\b)|(?:\d+(?:\.\d*)?(?:E[+-]?\d+)?|\.\d+)|[\s()+\-*/^,:%=<>&])+$/i;
 export async function importXlsx(file){
   const zip=directory(await file.arrayBuffer());
   const packageRels=await xmlPart(zip,"_rels/.rels");
@@ -101,8 +101,8 @@ export async function importXlsx(file){
       else if(t==="b"){m.raw=v==="1"?"=TRUE":"=FALSE";m.mode="value"}
       else m.raw=v;
       if(f){
-        if(!f.getAttribute("t")&&f.textContent.length<=4000&&compatible.test(f.textContent)&&!f.textContent.includes("%")){
-          m.raw="="+f.textContent.replace(/"(?:[^"]|"")*"|\$/g,x=>x==="$"?"":JSON.stringify(x.slice(1,-1).replaceAll('""','"')));m.mode="value";
+        if(!f.getAttribute("t")&&f.textContent.length<=4000&&compatible.test(f.textContent)){
+          m.raw="="+f.textContent.replace(/"(?:[^"]|"")*"/g,x=>JSON.stringify(x.slice(1,-1).replaceAll('""','"')));m.mode="value";
         }else{omitted++;if(!m.raw){m.raw="Unsupported Excel formula";m.mode="text"}}
       }
       m.raw=m.raw.slice(0,20000);s.cells[a]=m;

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/sheet-studio.css">
 <script type="module" src="../script/site-shell.js"></script>
-<script type="module" src="../script/sheet-studio.js"></script>
+<script type="module" src="../script/sheet-studio.js?v=keyboard-formulas-1"></script>
 </head>
 <body class="ss-page">
 <main id="ss-app">
@@ -85,7 +85,8 @@
   classes: [(ROW + COLUMN) % 2 === 0 &amp;&amp; "light" || "dark"]
 }))</code></pre>
 <p><code>ROW</code>, <code>COLUMN</code>, and <code>INDEX</code> start at 1; <code>COORD</code> is an address like A1. A template can also set <code>value</code>, <code>formula</code>, <code>code</code>, or <code>action</code> instead of <code>text</code>, plus <code>label</code>, <code>hideIf</code>, <code>lockIf</code>, <code>color</code>, <code>background</code>, <code>bold</code>, or <code>align</code>. You can pass an array of rows instead of using <code>makeGrid</code>. Generation adds a new sheet, never replaces an old one, and can be undone.</p>
-<p>Other functions: AVERAGE, MIN, MAX, COUNT, COUNTA, IF, AND, OR, NOT, ROUND, ABS, CONCAT, LEN, UPPER and LOWER. Select a cell and press Enter to edit. Use arrow keys to move, Shift+arrows to select a range, and Ctrl/Cmd+C or V to copy and paste.</p>
+<p>Other functions: AVERAGE, MIN, MAX, COUNT, COUNTA, IF, AND, OR, NOT, ROUND, ABS, CONCAT, LEN, UPPER and LOWER. Type to edit a selected cell, or press F2 to edit its existing value. Arrow keys, Enter, and Tab save and move; Esc cancels. Use Shift+arrows on the grid to select a range, and Ctrl/Cmd+C or V to copy and paste.</p>
+<p>Start a formula with <code>=</code>. To add two cells, type <code>=</code>, click the first cell, type <code>+</code>, and click the second cell. Shift-click after picking a reference to extend it to a range. Use <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>^</code>, percentages such as <code>20%</code>, and parentheses. <code>PRODUCT</code>, <code>SQRT</code>, <code>POWER</code>, and <code>MOD</code> are also supported.</p>
 <p>Each grid cell exposes a coordinate ID such as <code>B4</code> and classes such as <code>row-4 col-b sheet-my-sheet</code>. The optional custom ID is attached inside that cell; extra classes are added to the cell itself. Exact sheet names and stable cell keys are available as data attributes.</p>
 </details>
 </main>

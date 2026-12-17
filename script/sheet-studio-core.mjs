@@ -95,7 +95,7 @@ export function plain(s){return s===""?null:/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\
 
 function tokens(src){
   if(src.length>4000)throw Error("Code is limited to 4,000 characters.");
-  const re=/\s*(?:(\d+(?:\.\d*)?(?:e[+-]?\d+)?|\.\d+)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|([a-z_$][\w$]*)|(===|!==|==|!=|<=|>=|&&|\|\||\*\*|[,:.()[\]{}+\-*/%^<>!]))/iy;
+  const re=/\s*(?:(\d+(?:\.\d*)?(?:e[+-]?\d+)?|\.\d+)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|([a-z_$][\w$]*)|(===|!==|==|!=|<>|<=|>=|&&|\|\||\*\*|[,:.()[\]{}+\-*/%^<>!=&]))/iy;
   let at=0,out=[];
   while(at<src.length&&src.slice(at).trim()){
     re.lastIndex=at;const m=re.exec(src);
@@ -105,7 +105,7 @@ function tokens(src){
   }
   return out;
 }
-const precedence={"||":1,"&&":2,"==":3,"===":3,"!=":3,"!==":3,"<":4,">":4,"<=":4,">=":4,"+":5,"-":5,"*":6,"/":6,"%":6,"^":7,"**":7};
+const precedence={"||":1,"&&":2,"=":3,"<>":3,"==":3,"===":3,"!=":3,"!==":3,"&":4.5,"<":4,">":4,"<=":4,">=":4,"+":5,"-":5,"*":6,"/":6,"%":6,"^":7,"**":7};
 const unquote=s=>s[0]==='"'?JSON.parse(s):s.slice(1,-1).replace(/\\(.)/g,(_,c)=>({n:"\n",r:"\r",t:"\t"}[c]??c));
 export function renameSheetReferences(b,oldName,newName){
   for(const s of b.sheets)for(const m of Object.values(s.cells))for(const field of ["raw","hideIf","lockIf"]){
@@ -125,8 +125,21 @@ export function renameSheetReferences(b,oldName,newName){
     for(const token of changes.reverse())m[field]=m[field].slice(0,token.from+eq)+JSON.stringify(newName)+m[field].slice(token.to+eq);
   }
 }
+export function pickFormulaReference(raw,start,end,coordinate,previous,extend=false){
+  if(!raw.startsWith("=")||!coords(coordinate)||start<1||end<start||end>raw.length)return null;
+  const same=previous?.raw===raw&&start===end&&start===previous.to;
+  const from=same?previous.from:start;
+  if(!same){
+    const prefix=raw.slice(1,start).trimEnd();let last;
+    try{last=tokens(prefix).at(-1)}catch{return null}
+    if(last&&(last.k!=="symbol"||!["(","[",",",":","+","-","*","/","^","**","&","=","==","===","<>","!=","!==","<",">","<=",">="].includes(last.v))&&!/^\$?[A-Z]{1,2}\$?[1-9]\d{0,2}$/i.test(raw.slice(start,end)))return null;
+  }
+  const first=same&&extend?previous.first:coordinate;
+  const text=first===coordinate?coordinate:first+":"+coordinate;
+  return {raw:raw.slice(0,from)+text+raw.slice(end),from,to:from+text.length,first};
+}
 const GRID_NAMES=new Set(["ROW","COLUMN","INDEX","COORD"]);
-function parse(source){
+function parse(source,spreadsheet=false){
   const t=tokens(source);let i=0,depth=0;
   const has=v=>t[i]?.k==="symbol"&&t[i].v===v;
   const take=v=>{if(!has(v))return false;i++;return true};
@@ -142,9 +155,10 @@ function parse(source){
       const v=a.v.toUpperCase();
       if(take("("))node=["call",v,list(")",()=>expr())];
       else if(["TRUE","FALSE","NULL"].includes(v))node=["lit",v==="NULL"?null:v==="TRUE"];
-      else if(coords(v)){
-        if(take(":")){const b=t[i++];if(b?.k!=="id"||!coords(b.v))throw Error("Expected an end cell.");node=["range",v,b.v.toUpperCase()]}
-        else node=["ref",v];
+      else if(coords(v.replace(/\$/g,""))){
+        const ref=v.replace(/\$/g,"");
+        if(take(":")){const b=t[i++],end=b?.k==="id"?b.v.replace(/\$/g,"").toUpperCase():"";if(!coords(end))throw Error("Expected an end cell.");node=["range",ref,end]}
+        else node=["ref",ref];
       }else if(GRID_NAMES.has(v))node=["grid-var",v];else throw Error("Unknown name: "+a.v);
     }else if(a.v==="("){node=expr();need(")")}
     else if(a.v==="[")node=["array",list("]",()=>expr())];
@@ -154,7 +168,8 @@ function parse(source){
     while(true){
       if(take(".")){const k=t[i++];if(k?.k!=="id")throw Error("Expected a property.");node=["get",node,["lit",k.v]];continue}
       if(take("[")){const index=expr();need("]");node=["get",node,index];continue}
-      const op=t[i]?.k==="symbol"?t[i].v:"",p=Object.hasOwn(precedence,op)?precedence[op]:-1;if(p<min)break;
+      if(spreadsheet&&has("%")&&!(["num","str","id"].includes(t[i+1]?.k)||t[i+1]?.v==="(")){i++;node=["percent",node];continue;}
+      const op=t[i]?.k==="symbol"?t[i].v:"",p=Object.hasOwn(precedence,op)?precedence[op]:-1;if(p<min||!spreadsheet&&["=","<>","&"].includes(op))break;
       i++;node=["binary",op,node,expr(p+(p===7?0:1))];
     }
     depth--;return node;
@@ -167,7 +182,10 @@ const functions={
   MIN:(...v)=>{const n=nums(v);return n.length?Math.min(...n):null},MAX:(...v)=>{const n=nums(v);return n.length?Math.max(...n):null},
   COUNT:(...v)=>nums(v).length, COUNTA:(...v)=>bounded(v).flat(Infinity).filter(x=>x!=null&&x!=="").length,
   ROUND:(v,d=0)=>{const p=10**Math.max(-12,Math.min(12,Math.trunc(d)));return Math.round(Number(v)*p)/p},
-  ABS:v=>Math.abs(Number(v)),CONCAT:(...v)=>bounded(bounded(v).flat(Infinity).map(display)).join(""),LEN:v=>display(bounded(v)).length,
+  ABS:v=>Math.abs(Number(v)),PRODUCT:(...v)=>{const n=nums(v);return n.length?n.reduce((a,b)=>a*b,1):0},
+  SQRT:v=>Math.sqrt(Number(v)),POWER:(v,e)=>Number(v)**Number(e),
+  MOD:(v,d)=>{v=Number(v);d=Number(d);if(!d)throw Error("#DIV/0! Cannot divide by zero.");return v-Math.floor(v/d)*d},
+  CONCAT:(...v)=>bounded(bounded(v).flat(Infinity).map(display)).join(""),LEN:v=>display(bounded(v)).length,
   UPPER:v=>display(bounded(v)).toUpperCase(),LOWER:v=>display(bounded(v)).toLowerCase(),NOT:v=>!v,AND:(...v)=>v.every(Boolean),OR:(...v)=>v.some(Boolean)
 };
 const GRID_FIELDS=new Set(["value","text","formula","code","action","label","id","classes","hideIf","lockIf","color","background","bold","align"]);
@@ -237,7 +255,7 @@ export function evaluator(b){
     stack.add(k);
     const roll=budget.allowRoll,grid=budget.grid,generate=budget.allowGenerate;budget.allowRoll=false;budget.grid=null;budget.allowGenerate=false;
     try {
-      const val=m.mode==="text"?m.raw:m.mode==="code"||m.raw.startsWith("=")?run(parse(m.raw.replace(/^=/,"")),s,budget):plain(m.raw);
+      const val=m.mode==="text"?m.raw:m.mode==="code"||m.raw.startsWith("=")?run(parse(m.raw.replace(/^=/,""),m.mode==="value"),s,budget):plain(m.raw);
       if(typeof val==="number"&&!Number.isFinite(val))throw Error("Result is not a finite number.");
       if(typeof val==="string"&&val.length>25000)throw Error("Result is too long.");
       bounded(val);cache.set(k,val);return val;
@@ -258,10 +276,11 @@ export function evaluator(b){
     if(k==="array")return a.map(go);
     if(k==="object")return Object.assign(Object.create(null),Object.fromEntries(a.map(([key,v])=>[key,go(v)])));
     if(k==="get"){const value=go(a),p=go(y);if(!["string","number"].includes(typeof p))return null;return value!=null&&Object.hasOwn(value,p)?value[p]:null}
+    if(k==="percent")return Number(go(a))/100;
     if(k==="unary"){const v=go(y);return a==="!"?!v:a==="-"?-v:+v}
     if(k==="binary"){
       const l=go(y);if(a==="&&")return l&&go(z);if(a==="||")return l||go(z);const r=go(z);
-      switch(a){case "+":return bounded((typeof l==="object"&&l!==null?display(bounded(l)):l??0)+(typeof r==="object"&&r!==null?display(bounded(r)):r??0));case "-":return l-r;case "*":return l*r;case "/":return l/r;case "%":return l%r;case "^":case "**":return l**r;case "==":case "===":return l===r;case "!=":case "!==":return l!==r;case "<":return l<r;case ">":return l>r;case "<=":return l<=r;case ">=":return l>=r}
+      switch(a){case "+":return bounded((typeof l==="object"&&l!==null?display(bounded(l)):l??0)+(typeof r==="object"&&r!==null?display(bounded(r)):r??0));case "-":return l-r;case "*":return l*r;case "/":if(Number(r)===0)throw Error("#DIV/0! Cannot divide by zero.");return l/r;case "%":return l%r;case "^":case "**":return l**r;case "&":return bounded(display(l)+display(r));case "=":case "==":case "===":return l===r;case "<>":case "!=":case "!==":return l!==r;case "<":return l<r;case ">":return l>r;case "<=":return l<=r;case ">=":return l>=r}
     }
     if(k==="call"){
       if(a==="MAKEGRID"){

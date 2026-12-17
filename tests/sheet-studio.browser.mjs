@@ -11,6 +11,7 @@ if(!chrome)throw Error("Set SHEET_TEST_CHROME to a local Chrome executable.");
 const root=fileURLToPath(new URL("..",import.meta.url)).replace(/[\\/]+$/,"");
 const scenario=String.raw`<script type="module">
 import {importXlsx,exportXlsx} from "/script/sheet-studio-xlsx.mjs";
+import {evaluator} from "/script/sheet-studio-core.mjs";
 const $=id=>document.getElementById("ss-"+id),q=id=>document.getElementById(id);
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 const pick=a=>{$("address").value=a;$("address").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))};
@@ -26,6 +27,23 @@ try{
   document.body.dataset.sheetResult="RELOAD";
  }else{
  check(q("A1"),"Grid not rendered");
+ const key=(node,key,extra={})=>node.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true,...extra}));
+ const type=v=>{$("inline").focus();$("inline").value=v;$("inline").setSelectionRange(v.length,v.length);$("inline").dispatchEvent(new Event("input",{bubbles:true}))};
+ pick("H1");type("12");key($("inline"),"ArrowDown");
+ check(q("H1").textContent==="12"&&document.activeElement===q("H2"),"Down did not save and move");
+ key(q("H2"),"7");key($("inline"),"ArrowRight");
+ check(q("H2").textContent==="7"&&document.activeElement===q("I2"),"Right did not save typed value");
+ type("=");q("H1").click();check($("inline").value==="=H1"&&$("address").value==="I2","First pick changed the formula owner");
+ type($("inline").value+"+");q("H2").click();check($("inline").value==="=H1+H2","Operator did not retain both picked references");
+ key($("inline"),"Enter");check(q("I2").textContent==="19"&&document.activeElement===q("I3"),"Enter did not save and move");
+ type("=SUM(");q("H1").click();q("H2").dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:true}));
+ check($("inline").value==="=SUM(H1:H2","Shift-click did not extend the picked range");
+ type($("inline").value+")*50%");key($("inline"),"Tab");
+ check(q("I3").textContent==="9.5"&&document.activeElement===q("J3"),"Tab did not save percentage math and move");
+ type("discarded");key($("inline"),"Escape");check(q("J3").textContent===""&&document.activeElement===q("J3"),"Escape did not cancel");
+ pick("H2");type("8");q("J3").click();
+ check(q("I2").textContent==="20"&&q("I3").textContent==="10"&&document.activeElement===q("J3"),"Mouse selection lost edit or failed to recalculate");
+ pick("I2");key(q("I2"),"F2");check(document.activeElement===$("inline")&&$("inline").value==="=H1+H2","F2 did not edit the formula");key($("inline"),"Escape");
  check([...document.querySelectorAll(".ptg-nav-link")].some(a=>a.textContent.includes("Sheet Studio")),"Missing Productivity navigation");
  write("A1","4");write("A2","6");write("B1","=SUM(A1:A2)");check(q("B1").textContent==="10","SUM did not compute");
  edit("B4","code",'{name:"Willowfin", values:[2,4,6]}',"myData","summary blue");
@@ -65,7 +83,7 @@ try{
  const excel=await exportXlsx(b);const imported=await importXlsx(new File([excel],"Preview.xlsx"));
  check(imported.book.sheets.length===2&&imported.book.sheets[0].cells.B1.raw==="10"&&imported.book.sheets[0].cells.B5.raw==="6","Excel round-trip lost sheets or computed values");
  const fromFixture=await importXlsx(new File([await (await fetch("/tests/fixtures/sheet-studio-excel.xlsx")).blob()],"External.xlsx"));
- check(fromFixture.book.sheets[0].cells.A1.raw==="001"&&fromFixture.book.sheets[0].cells.A1.mode==="text"&&fromFixture.book.sheets[0].cells.A2.raw==="=SUM(B1:B2)","Compressed Excel import lost text or common formula");
+ check(fromFixture.book.sheets[0].cells.A1.raw==="001"&&fromFixture.book.sheets[0].cells.A1.mode==="text"&&fromFixture.book.sheets[0].cells.A2.raw==="=SUM($B$1:B2)"&&evaluator(fromFixture.book).cell(fromFixture.book.sheets[0],"A2")===5,"Compressed Excel import lost text or common formula");
  const rules=(a,hide,lock)=>{pick(a);$("rules").click();$("hide-if").value=hide;$("lock-if").value=lock;$("rules-form").requestSubmit();check(!$("rules-dialog").open,$("rules-error").textContent)};
  write("A11","0");write("B11","treasure");
  rules("B11","A11 === 0","A11 < 2");

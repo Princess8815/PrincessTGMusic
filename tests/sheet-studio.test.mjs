@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {address,coords,cssName,validId,workbook,sheet,newCell,cleanBook,evaluator,parseDelimited,encodeDelimited} from "../script/sheet-studio-core.mjs";
+import {address,coords,cssName,validId,workbook,sheet,newCell,cleanBook,evaluator,parseDelimited,encodeDelimited,pickFormulaReference} from "../script/sheet-studio-core.mjs";
 import {exportXlsx} from "../script/sheet-studio-xlsx.mjs";
 const put=(s,a,raw,mode="value",props={})=>s.cells[a]={...newCell(),raw,mode,...props};
 test("coordinates round-trip and CSS names stay valid",()=>{
@@ -90,4 +90,22 @@ test("sheet generation fills a template with per-cell data and unique CSS hooks"
   const list=calc.action(s,'generateSheet("Rooms",'+spec+')').target;
   assert.equal(evaluator({...b,sheets:[s,list]}).cell(list,"A1"),3);
   assert.equal(list.cells.B1.buttonLabel,"Go");
+});
+test("Excel-style arithmetic and absolute cell references preserve programmable code",()=>{
+  const b=workbook(),[s]=b.sheets;
+  put(s,"A1","80");put(s,"A2","4");put(s,"B1","=($A$1 + A$2) / 2^2");
+  put(s,"B2","=A1*25%+A2");put(s,"B3","=IF(A2<>0,PRODUCT(A2,3)+SQRT(16)+MOD(-3,2),0)");
+  put(s,"B4",'=IF(A2=4,"Total: "&A1,"wrong")');put(s,"B5","=A1/0");put(s,"B6","13 % 5","code");
+  const e=evaluator(b);assert.equal(e.cell(s,"B1"),21);assert.equal(e.cell(s,"B2"),24);
+  assert.equal(e.cell(s,"B3"),17);assert.equal(e.cell(s,"B4"),"Total: 80");
+  assert.throws(()=>e.cell(s,"B5"),/#DIV\/0!/);assert.equal(e.cell(s,"B6"),3);
+});
+test("pointing inserts references, replaces the last pick, and extends a range",()=>{
+  const p=pickFormulaReference("=SUM(",5,5,"A1");assert.equal(p.raw,"=SUM(A1");
+  const r=pickFormulaReference(p.raw,p.to,p.to,"A3",p,true);assert.equal(r.raw,"=SUM(A1:A3");
+  const shifted=pickFormulaReference(r.raw,r.to,r.to,"A4",r,true);assert.equal(shifted.raw,"=SUM(A1:A4");
+  const expression="=A1+";assert.equal(pickFormulaReference(expression,4,4,"B8").raw,"=A1+B8");
+  assert.equal(pickFormulaReference("=A1+B2",4,6,"B8").raw,"=A1+B8");
+  assert.equal(pickFormulaReference('=CONCAT("hi',11,11,"A1"),null);
+  assert.equal(pickFormulaReference("=A1",3,3,"B8"),null);
 });
