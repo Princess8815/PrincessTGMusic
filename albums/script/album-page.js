@@ -1,3 +1,5 @@
+import {musicPreroll} from "../../script/music-preroll.js";
+import {isAppParent} from "../../script/mobile-core.mjs";
 import {registerPhoenixTrack} from "../../script/phoenix-listener.js";
 import {publicError} from "../../script/site-errors.js";
 import {songAlbums} from "../../script/song-albums.js";
@@ -19,6 +21,7 @@ const audio=$("album-player");
 let tracks=[],official=[],currentId="",shuffling=false,repeating=false,shuffleBag=[],shuffleCycleStarted=false,history=[];
 let albumName="";
 function setMessage(text){$("album-playback-status").textContent=text;}
+const preroll=musicPreroll(audio,{message:setMessage});
 function playable(){return tracks.filter(track=>track.audioKey.startsWith("audio/"));}
 function isPlaying(){return !audio.paused && !audio.ended;}
 function refreshNowPlaying(song){
@@ -38,12 +41,14 @@ async function playTrack(track,auto=true,remember=true){
   if(!link) return;
   if(remember && currentId && currentId!==track.id) history.push(currentId);
   currentId=track.id;
+  if(isAppParent(window)){const q=playable();window.parent.postMessage({type:"ptg-play-queue",tracks:q.map(x=>({title:x.title,url:audioLink(x.audioKey)})),index:q.findIndex(x=>x.id===track.id)},location.origin);refreshNowPlaying(track);renderTracks();return;}
+  preroll.cancel();
   if(audio.src!==link) audio.src=link;
   audio.load();
   refreshNowPlaying(track);
   renderTracks();
   if(auto) {
-    try {await audio.play();setMessage("Playing "+track.title);}
+    try {await preroll.start();setMessage("Playing "+track.title);}
     catch(error){setMessage(publicError(error,"PTG-502"));}
   }
   refreshNowPlaying(track);

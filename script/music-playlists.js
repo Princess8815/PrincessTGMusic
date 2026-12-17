@@ -27,6 +27,7 @@ export function playlistState(){
   if(owner!==auth.currentUser.uid||!ready)return failure||"Loading account playlists…";
   return failure||"";
 }
+export const compareRecentPlaylists=(a,b)=>b.updatedAt-a.updatedAt||a.name.localeCompare(b.name);
 export function getPlaylists(){
   return current(owner)&&ready?cache.map(p=>({...p,tracks:[...p.tracks]})):[];
 }
@@ -73,12 +74,12 @@ async function migrate(uid){
   assertOwner(uid);
   try{localStorage.removeItem(KEY_PREFIX+uid);}catch{}
 }
-export async function ensurePlaylists(expectedUid){
+export async function ensurePlaylists(expectedUid,{refresh=false}={}){
   wanted=true;
   await auth.authStateReady();
   const uid=expectedUid??auth.currentUser?.uid;
   assertOwner(uid);
-  if(owner===uid&&ready)return getPlaylists();
+  if(owner===uid&&ready&&!refresh)return getPlaylists();
   if(owner===uid&&loading)return loading;
   clear();owner=uid;
   const token=generation;
@@ -145,6 +146,30 @@ async function changePlaylist(id, transform){
 export async function deletePlaylist(id){await changePlaylist(id,()=>null);}
 export async function addToPlaylist(id,keys){return (await changePlaylist(id,p=>({...p,tracks:unique([...p.tracks,...unique(keys)])}))).amount;}
 export async function removeFromPlaylist(id,key){await changePlaylist(id,p=>({...p,tracks:p.tracks.filter(k=>k!==key)}));}
+function frontTracks(tracks,key){
+  return [key,...tracks.filter(track=>track!==key)];
+}
+export async function movePlaylistSongToTop(id,key){
+  await changePlaylist(id,p=>{
+    if(!p.tracks.includes(key))return p;
+    return {...p,tracks:frontTracks(p.tracks,key)};
+  });
+}
+// Add Song calls this in the same transaction that creates the song. If the
+// destination is no longer available, neither write commits.
+export async function stageSongAtPlaylistTop(tx,uid,id,key){
+  assertOwner(uid);
+  if(!validId(id))throw Error("Invalid playlist.");
+  const ref=doc(pathFor(uid),id);
+  const snap=await tx.get(ref);
+  assertOwner(uid);
+  if(!snap.exists())throw Object.assign(Error("Playlist not found."),{playlistIssue:"missing"});
+  const data=snap.data(),tracks=frontTracks(unique(data.tracks),key);
+  if(tracks.length>1000)throw Object.assign(Error("Playlist full."),{playlistIssue:"full"});
+  validate(data.name,tracks);
+  tx.update(ref,{tracks,updatedAt:serverTimestamp()});
+  return data.name;
+}
 export async function movePlaylistSong(id,from,to){
   const p=getPlaylists().find(p=>p.id===id);
   if(!p||from<0||to<0||from>=p.tracks.length||to>=p.tracks.length||from===to)return;

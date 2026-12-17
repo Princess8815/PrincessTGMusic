@@ -1,4 +1,4 @@
-import {watchStaffRole} from "../../script/staff-auth.js";
+const watchStaffRole=listener=>{void import("../../script/staff-auth.js").then(m=>m.watchStaffRole(listener)).catch(()=>listener(false));};
 
 import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js";
 
@@ -8,12 +8,25 @@ const sections=[
  ["settings","🎛","Combat Settings","Change spells, food, auto-eat, and training."],
  ["wiki","📖","Wiki","Monsters and what they drop."],
  ["calculator","🧮","Combat Calc","Compare accuracy, damage and gear."],
- ["chat","💬","Chat","Coming soon"],
+ ["chat","💬","Chat","Show or hide the chat feed. D-pad Right switches chat and gaming modes."],
  ["admin","⚙","Admin","Manage item balance and requirements."],
  ["close","×","Close","Return to the game."]
 ];
 
-export function installQuickWheel(game,{openWiki,openCombat,watchRole=watchStaffRole,openAdmin=async (g,options)=>(await import("./game-admin.js")).openGameAdmin(g,options)}={}){
+function chatCommand(type,doc){
+ const panel=doc.querySelector("#ptg-global-chat-panel");
+ return !!panel&&!panel.dispatchEvent(new Event(type,{cancelable:true}));
+}
+export function openRpgWheelChat(doc=document){
+ return chatCommand("ptg-rpg-chat-visibility",doc);
+}
+export function toggleRpgChatMode(doc=document){
+ return chatCommand("ptg-rpg-chat-mode",doc);
+}
+
+export function installQuickWheel(game,{openWiki,openCombat,openAdmin=async (g,options)=>(await import('./game-admin.js')).openGameAdmin(g,options),openChat=()=>openRpgWheelChat(),watchRole=watchStaffRole,isStaff=()=>staffAllowed}={}){
+ let staffAllowed=false;
+ watchRole(allowed=>{staffAllowed=allowed===true;});
  const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
  const ring=element.querySelector(".quick-wheel-ring"),caption=element.querySelector(".quick-wheel-caption"),hint=element.querySelector(".quick-wheel-hint");
  const buttons=new Map();
@@ -27,11 +40,14 @@ export function installQuickWheel(game,{openWiki,openCombat,watchRole=watchStaff
  }
  function choose(id){
   if(!element.open||id==="admin"&&!staff)return;
-  if(id==="chat"){select(id);caption.textContent="Chat is coming soon.";return;}
+  const unavailable=(id==="wiki"||id==="calculator")&&!openWiki || ["spellbook","loadouts"].includes(id)&&!game.combatLoadoutUI || id==="settings"&&!openCombat || id==="admin"&&!openAdmin;
+  if(unavailable){select(id);caption.textContent="This shortcut is not available in this build.";return;}
   if(id==="close"){element.close();return;}
   replacing=true;element.close();
-  if(id==="admin"){
-   void openAdmin(game,{openBestiary:()=>openWiki("wiki")}).catch(err=>{
+  if(id==="chat"){
+   if(!openChat())game.notify("Chat is unavailable. Sign in on the site or try reopening the game.");
+  }else if(id==="admin"){
+   void Promise.resolve(openAdmin(game,{openBestiary:()=>openWiki?.("wiki")})).catch(err=>{
     console.warn("RPG management could not open:",err);
     if(game.active&&!document.querySelector("dialog[open]"))game.notify("Could not open this menu. Try again.",true);
    });
@@ -41,22 +57,27 @@ export function installQuickWheel(game,{openWiki,openCombat,watchRole=watchStaff
  for(const [id,icon,label,description] of sections){
   const button=document.createElement("button");button.type="button";button.id="quick-wheel-"+id;
   button.className="quick-wheel-option";button.dataset.wheelChoice=id;button.hidden=id==="admin";
-  if(id==="chat")button.setAttribute("aria-label","Chat, coming soon");
   const picture=document.createElement("span");picture.setAttribute("aria-hidden","true");picture.textContent=icon;
   const title=document.createElement("strong");title.textContent=label;button.append(picture,title);
-  if(id==="chat"){const status=document.createElement("small");status.textContent=description;button.append(status);}
   button.onclick=()=>choose(id);button.onfocus=()=>select(id,{focus:false});ring.append(button);buttons.set(id,button);
  }
- watchRole(allowed=>{
-  staff=allowed===true;buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
-  if(!staff&&choice==="admin"&&element.open)select("wiki");
- });
+ function refreshAccess(){
+  staff=isStaff();buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
+  const chat=buttons.get("chat"),bubble=document.querySelector(".ptg-global-chat:not([hidden]) .gc-toggle");
+  chat.dataset.chatAlert=bubble?.dataset.alert??"none";
+  const panel=document.getElementById("ptg-global-chat-panel");
+  const on=!!panel&&!panel.hidden;
+  chat.setAttribute("aria-pressed",String(on));
+  chat.querySelector("strong").textContent=on?"Chat: On":"Chat: Off";
+  const alerts=bubble?.getAttribute("aria-label")?.replace(/^(?:Open|Close) Axolotl RPG Chat/,"")??"";
+  chat.setAttribute("aria-label",(on?"Chat on":"Chat off")+alerts);
+ }
  function open({leftHeld=false}={}){
   if(!game.active||game.developer?.active||game.developer?.busy||game.paused()||element.open)return false;
   game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;dpadNavigating=false;
   const labels=game.gamepad?.active&&game.gamepad.labels();
   hint.textContent=labels?`D-pad or stick · ${labels.a} open · ${labels.b} back`:"Arrow keys or touch · Enter open · Esc back";
-  element.showModal();select("wiki");return true;
+  refreshAccess();element.showModal();select("wiki");return true;
  }
  launcher.onclick=()=>open();
  element.addEventListener("keydown",event=>{

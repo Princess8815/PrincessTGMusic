@@ -414,6 +414,18 @@
             </div>
 
             <div class="form-field full-width">
+              <label class="admin-inline-check" for="song-add-to-playlist">
+                <input type="checkbox" id="song-add-to-playlist" disabled>
+                Add to top of playlist
+              </label>
+              <label for="song-playlist">My playlist</label>
+              <select id="song-playlist" aria-describedby="song-playlist-status" disabled>
+                <option value="">Loading your playlists…</option>
+              </select>
+              <p class="helper" id="song-playlist-status" role="status"></p>
+            </div>
+
+            <div class="form-field full-width">
               <label class="newsletter-check" for="add-newsletter-queue">
                 <input type="checkbox" id="add-newsletter-queue">
                 Include this song's link in the next Sunday newsletter

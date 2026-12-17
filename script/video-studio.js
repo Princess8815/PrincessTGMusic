@@ -7,6 +7,7 @@ let tier="bubbles",privateCatalog=false,scope=null,epoch=0;
 import {loadAllSongs} from "./song-data.js";
 import {getAudioIndex,audioLink} from "./audio-catalog.js";
 import {splitClip,distribute,replaceInterval,active,end} from "./video-timeline.mjs";
+import {productionVideoClips,readProductionHandoff,removeProductionHandoff} from "./member-production-core.mjs";
 const $=id=>document.getElementById(id),uid=()=>crypto.randomUUID(),tracks=["Video","Text","Music","SFX"],ctx=$("preview").getContext("2d");
 let endArt=null,titleArt=null,artBusy=false;
 let allowed=false,assets=[],clips=[],selected=null,t=0,playing=false,recording=null,stopRequested=false,history=[],future=[],songs=[],song=null,brand={},backgrounds=[],raf=0,ac=null,destination=null;
@@ -197,6 +198,7 @@ async function applyMembership(m){
   else{stopRequested=true;pause();batchJob=null;artBusy=false;$("creative-image-stop").disabled=true;for(const id of ["creative-image-batch","creative-image-generate"])$(id).disabled=false;}
  }
  $("studio").hidden=!allowed;
+ $("import-voice-studio").hidden=!allowed||!meetsTier(tier,"aqualily");
  $("studio-upgrade").hidden=allowed||!!(m.uid&&!m.ready);
  $("private-catalog").hidden=$("private-artwork").hidden=!privateCatalog;
  if(!meetsTier(tier,"aqualily")){$("quality").value="Low";$("creative-image-quality").value="low";}
@@ -209,6 +211,23 @@ async function applyMembership(m){
 }
 watchSelfMembership(applyMembership);
 $("studio-upgrade").onclick=()=>upgradeDialog("flowey",{feature:"Video Studio"});
+$("import-voice-studio").onclick=guard(async()=>{
+ if(!meetsTier(tier,"aqualily"))throw Error("This handoff requires an Aqualily or Marina account.");
+ const s=currentSession(),b=$("import-voice-studio");
+ if(b.disabled)return;
+ b.disabled=true;
+ try{
+  const project=await readProductionHandoff(s.owner);assertCurrent(s);
+  if(!project)throw Error("No pending Voice Studio handoff for this account on this browser.");
+  // Put the new assets after the existing timeline, rather than overwriting a project.
+  const a=await add(project.blob,project.title+".wav","audio/wav",undefined,s);assertCurrent(s);
+  const at=length(),rows=productionVideoClips({audioId:a.id,title:project.title,at,duration:project.duration,cues:project.cues,id:uid});
+  pause();checkpoint();clips.push(...rows);selected=rows[0].id;t=at;
+  renderAssets();render();
+  await removeProductionHandoff(s.owner,project.id).catch(()=>{});
+  assertCurrent(s);status("Imported audio and "+project.cues.length+" aligned captions at "+at.toFixed(2)+" s. Save to keep this project.");
+ }finally{b.disabled=false;}
+});
 $("own-song").onchange=guard(async()=>{
  const s=currentSession(),f=$("own-song").files[0];if(!f)return;
  const a=await add(f,f.name,f.type,undefined,s);assertCurrent(s);

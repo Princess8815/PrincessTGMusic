@@ -5151,6 +5151,7 @@
   },
   "bronze_dagger": {
     "name": "Bronze Dagger",
+    "iconAsset": "images/items/bronze_dagger.svg",
     "category": "Tool",
     "icon": "⚔",
     "source": "Production / general store",

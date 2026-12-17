@@ -16,6 +16,7 @@ export function rockRestriction(p,r){
  return "";
 }
 export function removeRock(world,r,collected=false){
+ world.mapResourceRevision=(world.mapResourceRevision??0)+1;
  if(r.streamed)world.streamRockDamage.set(r.x+","+r.y,0);else{const row=world.tiles[r.y];world.tiles[r.y]=row.slice(0,r.x)+(world.regions?.some(a=>a.id==="mines"&&r.x>=a.startX&&r.x<a.endX&&r.y>=a.startY&&r.y<a.endY)?":":"G")+row.slice(r.x+1);world.rocks.delete(r.x+","+r.y);}
  world.objects.push({id:"rock-drop-"+r.x+"-"+r.y,type:"pickup",item:r.dropItem,quantity:1,x:r.x,y:r.y,collected});
 }

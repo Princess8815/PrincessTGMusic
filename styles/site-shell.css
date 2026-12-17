@@ -153,3 +153,5 @@ html[data-ptg-contrast="high"] body.ptg-shell-ready .ptg-sidebar a.ptg-nav-link.
 .ptg-upgrade-dialog a,.ptg-upgrade-dialog button{display:inline-block;margin:.4rem;padding:.6rem .9rem;border-radius:.55rem;text-decoration:none;font-weight:700;cursor:pointer}
 .ptg-upgrade-dialog a{background:#652052;color:#fff!important}
 .ptg-upgrade-dialog button{background:#fff8fc;color:#44213b;border:1px solid #a5558d}
+
+.ptg-nav-group[hidden]{display:none!important}

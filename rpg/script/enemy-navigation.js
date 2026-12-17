@@ -11,7 +11,7 @@ export function bossArena(scene,e){
  if(scene.deepMineFloor){const a=scene.deepArena;x0=a?.x0??1;x1=a?.x1??width-1;y0=a?.y0??1;y1=a?.y1??scene.deepGateY;}
  else if(scene.id==="mining-dungeon")y1=12;
  else if(scene.id==="slime-dungeon")y1=10;
- else if(scene.id==="rat-cellar"){x0=8;x1=17;y1=7;}
+ else if(scene.id==="rat-cellar"&&scene.bossArena)({x0,y0,x1,y1}=scene.bossArena);
  return {x0:x0*t,y0:y0*t,x1:x1*t,y1:y1*t,authored:!!scene.deepMineFloor||["mining-dungeon","slime-dungeon","rat-cellar"].includes(scene.id),radius:Math.hypot(width,height)*t};
 }
 export function inBossArena(scene,e,p){const a=bossArena(scene,e);return !!a&&p.x>=a.x0&&p.x<a.x1&&p.y>=a.y0&&p.y<a.y1;}

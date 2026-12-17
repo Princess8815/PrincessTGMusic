@@ -39,3 +39,17 @@
  .quick-wheel-option {min-height:2.15rem}
  .quick-wheel-option span {display:none}
 }
+
+.ptg-global-chat.gc-rpg .gc-toggle{display:none!important}
+body:not(.touch-rpg) #rpg-game-actions .rpg-touch-chat-entry{display:none!important}
+@media(pointer:coarse){body:not(.touch-rpg) #rpg-game-actions .rpg-touch-chat-entry{display:block!important}}
+.quick-wheel-option[data-chat-alert=unread],.rpg-chat-hud-alert[data-chat-alert=unread]{--rpg-chat-glow:#ffe176}
+.quick-wheel-option[data-chat-alert=mention],.rpg-chat-hud-alert[data-chat-alert=mention]{--rpg-chat-glow:#77f3a2}
+.rpg-quick-wheel .quick-wheel-option:is([data-chat-alert=unread],[data-chat-alert=mention]){border-color:var(--rpg-chat-glow);box-shadow:0 0 12px var(--rpg-chat-glow)}
+.rpg-chat-hud-alert:not([hidden]){position:absolute;z-index:23;top:48px;right:0;display:flex;align-items:center;gap:.55rem;padding:.42rem .62rem;border:1px solid var(--rpg-chat-glow);border-radius:12px;background:#101d24f5;color:#fff;box-shadow:0 0 15px color-mix(in srgb,var(--rpg-chat-glow) 55%,transparent);pointer-events:none}
+.rpg-chat-hud-icon{display:grid;place-items:center;position:relative;flex:none;width:31px;height:31px;color:var(--rpg-chat-glow);filter:drop-shadow(0 0 4px var(--rpg-chat-glow))}
+.rpg-chat-hud-badge{position:absolute;top:-.15rem;right:-.29rem;min-width:1rem;padding:0 .18rem;border-radius:1rem;background:var(--rpg-chat-glow);color:#132025;text-align:center;font:800 .68rem/1rem system-ui}
+.rpg-chat-hud-copy{display:grid;gap:.1rem;text-align:left;font:650 .75rem/1.15 system-ui}
+.rpg-chat-hud-hint{white-space:nowrap;color:var(--rpg-chat-glow);font-size:.68rem}
+body:has(#ptg-global-chat-panel[open]) .game-hud .rpg-chat-hud-alert{display:none}
+@media(max-width:560px){.rpg-chat-hud-alert:not([hidden]){gap:.28rem;padding:.28rem .35rem}.rpg-chat-hud-icon{width:25px;height:25px}.rpg-chat-hud-label{display:none}}

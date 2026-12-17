@@ -1,10 +1,13 @@
+import {itemArtUrl} from "./item-art.js";
+import {buyAlbumItem,ownedAlbumItems,refreshAlbumItems} from "./album-items.js";
 import {cropItemIcon} from "./crop-item-icons.js";
 import {isQuestItem} from "./item-stacking.js";
 import {ItemTooltip} from "./equipment-stats.js";
 import {seedGrowthText,seedDescription} from "./seed-info.js";
 const storeTooltips=new WeakMap();
-export const SHOP_CATEGORIES=["All","Archery","Fishing","Tools","Seeds","Food","Materials","Other"];
+export const SHOP_CATEGORIES=["All","Archery","Fishing","Tools","Seeds","Food","Materials","Albums","Other"];
 export function shopCategory(id,item){
+ if(item.albumCollectible)return "Albums";
  if(/bow|arrow|feather/.test(id))return "Archery";
  if(item.fishingMethod||/fishing_rod|_bait|_hook|line_float|line_sinker|line_spinner|harpoon/.test(id))return "Fishing";
  if(item.category==="Seed"||id.endsWith("_seed"))return "Seeds";
@@ -18,7 +21,7 @@ export function sellPrice(id,item){return isQuestItem(id,item)||id==="coin"?0:Nu
 function tile(item,qty,price,action,enabled,click,tooltip,id){
  const b=document.createElement("button");b.type="button";b.className="trade-tile";b.setAttribute("aria-disabled",String(!enabled));
  const icon=document.createElement("span");icon.className="trade-icon";
- const cropIcon=cropItemIcon(id);if(cropIcon)icon.append(cropIcon);else if(item.iconAsset){const img=document.createElement("img");img.alt="";img.src=new URL("../"+item.iconAsset,import.meta.url).href;img.onerror=()=>{icon.textContent=item.icon??"?"};icon.append(img);}else icon.textContent=item.icon??"?";
+ const cropIcon=cropItemIcon(id);if(cropIcon)icon.append(cropIcon);else if(item.iconAsset||item.albumArt){const img=document.createElement("img");img.alt="";img.referrerPolicy="no-referrer";img.src=itemArtUrl(item,import.meta.url);img.onerror=()=>{icon.textContent=item.icon??"?"};icon.append(img);}else icon.textContent=item.icon??"?";
  const name=document.createElement("strong");name.textContent=item.name;
  const count=document.createElement("small");count.textContent="×"+qty+" · "+(price?price+" coin"+(price===1?"":"s"):"Not for sale");
  b.title=action+" "+item.name;b.append(icon,name,count);
@@ -43,8 +46,10 @@ export function renderGeneralStore(g,content,stockLeft,buyItem,shopDay){
    const item=g.world.items[s.id],price=sellPrice(s.id,item);
    const sell=enableAll(tile(item,s.quantity,price,"Sell",price>0,()=>{const n=amount(g.inventory.slots[index]?.id===s.id?g.inventory.slots[index].quantity:0);if(!n||!g.inventory.exchange([{id:s.id,quantity:n}],[{id:"coin",quantity:n*price}])){status.textContent="Not enough room for your coins.";return;}finish("Sold "+n+" "+item.name+".");},tooltip,s.id));sell.dataset.controllerKey="shop-sell:"+index;left.append(sell);
   }
-  for(const [id,s] of Object.entries(g.world.shopStock).filter(([id])=>g.world.items[id]).filter(([id])=>{const item=g.world.items[id];return (category.value==="All"||shopCategory(id,item)===category.value)&&(!search.value.trim()||item.name.toLowerCase().includes(search.value.trim().toLowerCase()));}).sort(([a],[b])=>SHOP_CATEGORIES.indexOf(shopCategory(a,g.world.items[a]))-SHOP_CATEGORIES.indexOf(shopCategory(b,g.world.items[b]))||g.world.items[a].name.localeCompare(g.world.items[b].name))){const stock=stockLeft(g,id),item=g.world.items[id],bundle=s.bundle??1,price=s.price*bundle;const buy=enableAll(tile(bundle>1?{...item,name:item.name+" (×"+bundle+" pack)"}:item,Math.floor(stock/bundle),price,"Buy",stock>=bundle&&g.inventory.count("coin")>=price,()=>{const n=bundle*amount(Math.floor(Math.min(stockLeft(g,id),Math.floor(g.inventory.count("coin")/s.price),g.inventory.capacityFor(id))/bundle));if(!n||!g.inventory.exchange([{id:"coin",quantity:n*s.price}],[{id,quantity:n}])){status.textContent="Not enough coins or inventory space.";return;}const day=shopDay(g.clock.minutes);if(g.shopPurchases?.day!==day)g.shopPurchases={day};g.shopPurchases[id]=(g.shopPurchases[id]??0)+n;finish("Bought "+n+" "+item.name+".");},tooltip,id));buy.dataset.controllerKey="shop-buy:"+id;right.append(buy);}
+  const albumOwned=ownedAlbumItems(g.featureState);
+  for(const [id,s] of Object.entries(g.world.shopStock).filter(([id])=>g.world.items[id]).filter(([id])=>{const item=g.world.items[id];return (category.value==="All"||shopCategory(id,item)===category.value)&&(!search.value.trim()||item.name.toLowerCase().includes(search.value.trim().toLowerCase()));}).sort(([a],[b])=>SHOP_CATEGORIES.indexOf(shopCategory(a,g.world.items[a]))-SHOP_CATEGORIES.indexOf(shopCategory(b,g.world.items[b]))||g.world.items[a].name.localeCompare(g.world.items[b].name))){const stock=stockLeft(g,id),item=g.world.items[id],bundle=s.bundle??1,price=s.price*bundle,already=item.albumCollectible&&Object.hasOwn(albumOwned,id);const buy=enableAll(tile(bundle>1?{...item,name:item.name+" (×"+bundle+" pack)"}:item,Math.floor(stock/bundle),price,"Buy",!already&&stock>=bundle&&g.inventory.count("coin")>=price,()=>{if(item.albumCollectible){const error=buyAlbumItem(g,id);if(error){status.textContent=error;return;}finish(item.name+" added to your album collection.");return;}const n=bundle*amount(Math.floor(Math.min(stockLeft(g,id),Math.floor(g.inventory.count("coin")/s.price),g.inventory.capacityFor(id))/bundle));if(!n||!g.inventory.exchange([{id:"coin",quantity:n*s.price}],[{id,quantity:n}])){status.textContent="Not enough coins or inventory space.";return;}const day=shopDay(g.clock.minutes);if(g.shopPurchases?.day!==day)g.shopPurchases={day};g.shopPurchases[id]=(g.shopPurchases[id]??0)+n;finish("Bought "+n+" "+item.name+".");},tooltip,id));if(already)buy.querySelector("small").textContent="Collected";buy.dataset.controllerKey="shop-buy:"+id;right.append(buy);}
   left.scrollTop=leftScroll;right.scrollTop=rightScroll;if(dialog)dialog.scrollTop=scrollTop;
  }
  qty.onchange=draw;content.append(wallet,controls,layout,status);draw();
+ const openedWorld=g.world;void refreshAlbumItems(openedWorld).then(()=>{if(g.world===openedWorld&&layout.isConnected&&dialog?.open)draw();}).catch(()=>{if(layout.isConnected&&dialog?.open)status.textContent="The album catalog is unavailable. Reopen the shop to retry.";});
 }

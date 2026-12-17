@@ -1,3 +1,4 @@
+import {characterSkillUnlocked,skillUnlockMessage} from "./character-modes.js";
 import {PLANS,percent,effectiveLevel,awardConstructionXp} from "./construction.js";
 import {farmDay,cropDefs} from "./farming.js";
 export const ANIMALS={cow:{name:"Cow",building:"barn",capacity:4,price:150,hp:30,food:"wheat",icon:"🐄"},sheep:{name:"Sheep",building:"barn",capacity:4,price:100,hp:20,food:"wheat",icon:"🐑"},chicken:{name:"Chicken",building:"coop",capacity:6,price:40,hp:10,food:"seeds",icon:"🐔"},horse:{name:"Horse",building:"stable",capacity:2,price:350,hp:50,food:"oat",icon:"🐎"}};
@@ -54,6 +55,7 @@ export function advanceLivestock(g,random=Math.random){
  st.lastDay=today;syncMount(g);
 }
 export function openLivestock(g,only=null){
+ if(!characterSkillUnlocked(g,"farming")){g.notify(skillUnlockMessage("farming"));return;}
  if(!g.servicesHUD.open({name:"Farm livestock",heading:only?"Manage this building":"Farmer Finn · buy animals for your completed farm buildings",empty:""},"livestock"))return;
  const root=g.servicesHUD.content;
  function draw(){root.replaceChildren();root.append(ui("p","Feed animals daily to grow babies. Fed adults may breed automatically if their pen has room. Village coins: "+g.inventory.count("coin")));
@@ -95,6 +97,7 @@ export function advanceSeedMakers(g,random=Math.random){
  }
 }
 export function openSeedMaker(g,b){
+ if(!characterSkillUnlocked(g,"farming")){g.notify(skillUnlockMessage("farming"));return;}
  if(!g.servicesHUD.open({name:"Seed Maker",heading:"Automatic processing · 1 crop per in-game hour · 2–3 seeds, plus 5% wild seed chance",empty:""},"seed-maker"))return;
  advanceSeedMakers(g);const m=g.featureState.seedMakers[b.id],root=g.servicesHUD.content;
  function draw(){advanceSeedMakers(g);root.replaceChildren();root.append(ui("p","Queued crops: "+m.queue.length+"/"+SEED_QUEUE_LIMIT+" · Finished seeds stay here until collected."));if(m.queue.length)root.append(ui("p","Next: "+g.world.items[m.queue[0]].name+" · "+Math.max(0,m.next-g.clock.minutes)+" game minutes left"));

@@ -1,7 +1,24 @@
 import {keyLabel} from "./controls.js";
-export const GUIDE_IDS=["basics","farming","rain","dungeons"];
+export const GUIDE_IDS=["basics","farming","rain","dungeons","fishing","forging","campfire","fletching"];
 export function restoreGuides(raw){return Array.isArray(raw)?[...new Set(raw.filter(id=>GUIDE_IDS.includes(id)))]:[];}
+export function fishingInput(kind,method) {
+ const controller=kind==="xbox"||kind==="playstation", touch=kind==="touch";
+ if(method==="net")return controller?"Left stick or D-pad: steer the net":touch?"Drag the net to steer":"Drag the net or use WASD / arrows";
+ const move=controller?"Left stick or D-pad: aim":touch?"Hold the left or right arrow to aim":"Arrow keys or on-screen arrows: aim";
+ if(method==="rod")return move;
+ return move+" · "+(kind==="xbox"?"A / RT":kind==="playstation"?"Cross / R2":touch?"Tap the action button":"Space / Enter")+": "+(method==="fly"?"set the hook":"throw");
+}
 const descriptions={
+ fishing:g=>({title:"How to fish",rows:[
+ ["At the water","Equip your fishing gear in Equipment, approach a fishing spot, and interact. Gear, weather, time, and water type affect which fish are available."],
+ ["Rod fishing","Keep the fish inside the green zone until the catch meter fills. "+fishingInput(g.mobile?.inputKind,"rod")+"."],
+ ["Net fishing","Scoop fish before time runs out and avoid obstacles that tear the net. "+fishingInput(g.mobile?.inputKind,"net")+"."],
+ ["Fly fishing","Equip feathers as bait. Guide the fly into the fish’s path and set the hook twice while the fish is in the zone. "+fishingInput(g.mobile?.inputKind,"fly")+"."],
+ ["Harpoon fishing","Lead the fish as it swims and throw where it will be. You have three throws. "+fishingInput(g.mobile?.inputKind,"harpoon")+"."]
+ ]}),
+ forging:()=>({title:"Mining, smithing and equipment",rows:[["Mining","Equip a pickaxe, interact with ore rocks and collect the drops."],["Smelting","Open the smeltery. One copper ore and one tin ore make one bronze bar; no coal is needed."],["Smithing","Interact with an anvil, then select a recipe."],["Equip","Open Inventory, select the item, then choose Equip. A two-handed bow cannot be used with a shield."]]}),
+ campfire:()=>({title:"Firemaking and cooking",rows:[["Make a fire","Carry a tinderbox and a log. In Inventory use the log’s light-fire action on clear grass outdoors."],["Cook","Interact with a lit fire and select your recipe. The recipe shows your normal burn chance, which falls as your Cooking level rises."]]}),
+ fletching:()=>({title:"Fletching and archery",rows:[["Make ammunition","Open Crafting and Fletching (X on Xbox or Square on PlayStation while roaming). Fletch logs into shafts, then combine shafts with feathers and arrowtips."],["Equip for range","Equip a bow, eligible arrows and leather armor. A bow is two-handed; heavy metal armor can hurt ranged accuracy."]]}),
  basics:g=>({title:"Welcome to Willowfin!",rows:[
  ["Explore",g.mobile.touch?"Touch and drag the world to walk. Release to stop.":"Use "+["up","left","down","right"].map(k=>keyLabel(g.controls.keys[k])).join(" / ")+" or the arrow keys to walk."],
  ["Interact",g.mobile.touch?"Tap the round action button beside the hotbar to gather, talk, fight or enter a building.":"Press "+keyLabel(g.controls.keys.interact)+" to gather, talk, fight or enter buildings."],
@@ -18,10 +35,10 @@ export class Guides{
   this.game=game;this.dialog=document.getElementById("rpg-guides-dialog");this.title=document.getElementById("rpg-guides-title");this.content=document.getElementById("rpg-guides-content");this.back=document.getElementById("rpg-guides-back");
   document.getElementById("rpg-open-guides").onclick=()=>{document.getElementById("options-dialog").close();this.open();};
   document.getElementById("rpg-guides-close").onclick=()=>this.dialog.close();this.back.onclick=()=>this.draw();
-  this.dialog.addEventListener("close",()=>{if(this.current&&this.auto){const seen=this.game.guidesSeen??=[];if(!seen.includes(this.current))seen.push(this.current);}this.current=null;this.auto=false;game.clearKeys();if(game.active&&!document.querySelector("dialog[open]"))game.canvas.focus();});
+  this.dialog.addEventListener("close",()=>{if(this.current&&this.auto){const seen=this.game.guidesSeen??=[];if(!seen.includes(this.current)){seen.push(this.current);if(this.current==="fishing")void this.game.saves?.save?.();}}this.current=null;this.auto=false;game.clearKeys();if(game.active&&!document.querySelector("dialog[open]"))game.canvas.focus();});
  }
  open(id=null,auto=false){if(this.dialog.open||document.querySelector("dialog[open]"))return false;this.game.clearKeys();this.auto=auto;this.draw(id);this.dialog.showModal();return true;}
- draw(id=null){this.current=id;this.content.replaceChildren();this.back.hidden=this.auto||!id;if(!id){this.title.textContent="Guides";for(const key of GUIDE_IDS){const b=document.createElement("button");b.type="button";b.className="menu-button";b.textContent=descriptions[key](this.game).title;b.onclick=()=>this.draw(key);this.content.append(b);}return;}
+ draw(id=null){this.current=id;this.content.replaceChildren();this.back.hidden=this.auto||!id;if(!id){this.title.textContent="Game Wiki · Gameplay guides";for(const key of GUIDE_IDS){const b=document.createElement("button");b.type="button";b.className="menu-button";b.textContent=descriptions[key](this.game).title;b.onclick=()=>this.draw(key);this.content.append(b);}return;}
   const d=descriptions[id](this.game);this.title.textContent=d.title;for(const [heading,text] of d.rows){const row=document.createElement("section"),h=document.createElement("h3"),p=document.createElement("p");h.textContent=heading;p.textContent=text;row.append(h,p);this.content.append(row);}
  }
  maybeShow(){const g=this.game;if(!g.active||!g.world||g.entering||g.sleeping||g.mobile.blocked||document.querySelector("dialog[open]"))return;

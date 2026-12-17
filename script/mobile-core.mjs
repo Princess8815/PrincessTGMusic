@@ -23,7 +23,16 @@ export function acceptQueue(data,origin,owner,ready){
 export function wrapIndex(i,length){return length>0?((i%length)+length)%length:0;}
 export function isAppParent(win){
   if(win.parent===win)return false;
-  try{return win.parent.location.origin===win.location.origin&&/^\/app(?:\.html)?$/.test(win.parent.location.pathname);}catch{return false;}
+  try{return win.parent.location.origin===win.location.origin&&/^\/app(?:\.html)?\/?$/.test(win.parent.location.pathname);}catch{return false;}
+}
+export function isAppMusicRoute(path){
+  return /^\/(?:pages\/(?:profile|app-playlists)(?:\.html)?|audioPlayer(?:\/index(?:\.html)?)?)\/?$/.test(path);
+}
+export function isAppPlaylistView(win){
+  return isAppParent(win)&&(
+    /^\/pages\/app-playlists(?:\.html)?\/?$/.test(win.location.pathname)||
+    new URLSearchParams(win.location.search).get("view")==="app-playlists"
+  );
 }
 export function cleanLibrary(raw,origin){
   const result=Object.create(null);

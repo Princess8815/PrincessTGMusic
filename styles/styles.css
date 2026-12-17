@@ -269,3 +269,8 @@ footer {
 .back-link:hover {
     color: var(--accent-hover);
 }
+
+.ptg-install-callout{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px}
+.ptg-install-callout a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;background:var(--ptg-highlight,#ffc7e4);color:var(--ptg-on-highlight,#30283f);font-weight:750;text-decoration:none}
+.ptg-install-callout[hidden]{display:none}
+.ptg-install-callout a:focus-visible{outline:2px solid currentColor;outline-offset:3px}

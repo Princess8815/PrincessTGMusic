@@ -42,3 +42,13 @@ test("broadcast validation, staff authorization and stale token handling",()=>{
   assert.equal(push.staff({role:"owner"}),true);assert.equal(push.staff({role:"admin",status:"suspended"}),false);assert.equal(push.staff({role:"member"}),false);
   assert.equal(push.expired("messaging/registration-token-not-registered"),true);assert.equal(push.expired("messaging/internal-error"),false);
 });
+
+test("playlist app view stays scoped to the same-origin shell and games cannot drive the player",async()=>{
+  const {isAppMusicRoute,isAppPlaylistView}=await import("../script/mobile-core.mjs");
+  const win={location:{origin,search:"?view=app-playlists"},parent:{location:{origin,pathname:"/app/"}}};
+  assert.equal(isAppPlaylistView(win),true);
+  win.parent.location.origin="https://different.example";
+  assert.equal(isAppPlaylistView(win),false);
+  for(const p of ["/pages/profile","/pages/profile.html","/audioPlayer/","/audioPlayer/index.html"])assert.equal(isAppMusicRoute(p),true);
+  for(const p of ["/","/rpg/","/pages/mobile-games.html","/pages/video-studio.html","/audioPlayer/pages/song.html"])assert.equal(isAppMusicRoute(p),false);
+});

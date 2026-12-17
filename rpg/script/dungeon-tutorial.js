@@ -23,14 +23,13 @@ export function enterDungeonRun(game,destination){
  };
  if(!hud.open({name:"Discovering Dungeons",heading:"Your first dungeon",empty:""},"dungeon-tutorial",start)){beginDungeonRun(game,id);return;}
  const content=hud.content,wrap=document.createElement("section");wrap.className="dungeon-tutorial";
- const intro=document.createElement("p");intro.textContent="You found a hidden dungeon! Entering costs 10 stamina and advances the world clock by one hour. Dungeons admit adventurers from 6 AM until midnight. World time is frozen throughout the run. Mining inside dungeons costs no stamina. Explore carefully, prepare for combat, and make it to the final boss.";
+ const intro=document.createElement("p");intro.textContent="You remember the warning from Willowfin: “Getting in is the easy bit. Make sure you can get back out.”";
  wrap.append(intro);
  const lessons=[
-  ["⚔","Explore and defeat enemies","Fight monsters and search chests. Watch enemy attacks and move out of dangerous areas."],
-  ["◆","Collect dungeon loot","Regular loot is stored separately from your inventory and appears in the panel on the right. Quest items go to your inventory, or are reserved if it is full."],
-  ["♡","Stay alive","Leaving or logging out before a clear loses all unsecured dungeon loot and returns you to the entrance, without death or Star Coin loss. Actual defeat still has its normal penalty. Your original belongings and previously secured rewards remain safe."],
-  ["★","Clear the dungeon","Defeat the final boss to secure your rewards. Loot goes to your bank; anything that does not fit goes to the withdraw-only reward chest by your house. You will be returned to the entrance."],
-  ["◷","Replay and beat your time","Most dungeons can be replayed. Your fastest successful clear is saved for that dungeon. This first tutorial is not included in your clear time; other menus do not stop the timer."]
+  ["♡","Bring supplies","Entry costs 10 stamina. Bring food and watch your health."],
+  ["◷","Watch the timer","World time freezes underground. A run timer, if shown, keeps going in menus."],
+  ["◆","Unsecured loot","Leave, log out, or die before clearing and the loot is lost. Leaving is not a death."],
+  ["★","Beat the boss to bank your loot","Overflow goes to the reward chest at home. Quest items go to inventory or wait for a free slot."]
  ];
  for(const [symbol,title,description] of lessons){
   const row=document.createElement("div");row.className="dungeon-tutorial-row";

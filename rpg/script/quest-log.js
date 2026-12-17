@@ -1,10 +1,12 @@
 import {regionAt} from "./world.js";
 import {RUNE_RUINS_NAME} from "./missing-rune-world.js";
 import {bindQuestVoiceToggle} from "./quest-voice.js";
-import {questResetInfo,resetQuest} from "./quest-reset.js";
+import {questResetInfo,resetQuest,canReplayOldFinHandIn,replayOldFinHandIn} from "./quest-reset.js";
 import {ESSENCE_QUEST,essenceJournal} from "./essence-quest.js";
 import {BOARDWALK_CHAPTER,parkJournal} from "./theme-park-quest.js";
+import {tutorialJournal} from "./willowfin-tutorial.js?v=coralie-catch-scene";
 import {ratJournal} from "./mayor-quest.js";
+import {trackingSelection} from "./quest-tracking.js";
 // Quest descriptions reveal only events the player has reached.
 export const QUEST_COLORS={unstarted:"#55baff",started:"#ffe078",completed:"#91e3a2"};
 export function fisherJournal(q,hasBrokenRod=false){
@@ -37,7 +39,7 @@ export function questStartArea(world,id){
  return site.fallback;
 }
 export function questEntries(game){
- const entries=[fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game),parkJournal(game),essenceJournal(game)];
+ const entries=[tutorialJournal(game),fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game),parkJournal(game),essenceJournal(game)];
  if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});
  return entries.map(q=>({...q,startArea:questStartArea(game.world,q.id)}));
 }
@@ -47,7 +49,7 @@ export function questLocations(game,scene){
  const put=(q,o,label)=>{if(!o||o.collected||!Number.isFinite(o.x)||!Number.isFinite(o.y))return;const x=o.x+.5,y=o.y+.5;const old=out.find(m=>Math.abs(m.x-x)<.01&&Math.abs(m.y-y)<.01);if(old){if(q.status==="started"&&old.status!=="started")Object.assign(old,{...q,x,y,label});return;}out.push({...q,x,y,label});};
  const object=id=>(scene.objects??[]).find(o=>o.id===id&&!o.collected),portal=id=>(scene.portals??[]).find(p=>p.target===id),boss=id=>{const live=(scene.enemies??[]).find(e=>e.id===id||e.spawnId===id);if(live&&live.hp<=0)return null;if(live&&Number.isFinite(live.x)&&Number.isFinite(live.y)&&scene.tileSize)return {x:live.x/scene.tileSize-.5,y:live.y/scene.tileSize-.5};return (scene.enemySpawns??[]).find(e=>e.id===id);};
  for(const q of entries){
-  if(q.status==="completed"||completed.has(q.id)||q.id===ESSENCE_QUEST&&q.target==="arcane-altar-air")continue;
+  if(["completed","checkpoint"].includes(q.status)||completed.has(q.id)||q.id===ESSENCE_QUEST&&q.target==="arcane-altar-air")continue;
   if(q.id==="fishermens_lost_rod"){
    const stage=game.fisherQuest?.stage??0,hasRod=Boolean(game.inventory?.count("broken_fishing_rod")||game.inventory?.count("repaired_fishing_rod")||game.dungeonRewards?.broken_fishing_rod||game.fisherQuest?.highestClear);
    if(outside)put(q,object("old-fin"),"Old Fin");
@@ -144,5 +146,17 @@ export class QuestLog{
   this.resetButton.disabled=!reset.available;
   this.resetHint.textContent=reset.reason;
   document.getElementById("quest-progress").replaceChildren(...q.notes.map((note,i)=>{const p=document.createElement("p");p.textContent=note;if(i<q.notes.length-1)p.className="quest-past-note";return p;}));
+  this.detail.querySelector?.(".quest-reset-actions")?.remove();
+  if(q.id==="fishermens_lost_rod"&&canReplayOldFinHandIn(this.game)){
+   const actions=document.createElement("div");actions.className="quest-reset-actions";
+   const button=document.createElement("button");button.type="button";button.textContent="Replay Old Fin’s final hand-in";
+   button.onclick=async()=>{
+    button.disabled=true;const ok=await replayOldFinHandIn(this.game);
+    if(ok)this.close();
+    else{button.disabled=false;this.render();}
+    this.game.notify(ok?"Return the repaired rod to Old Fin. The rest of your tutorial is unchanged.":"Couldn’t restore the hand-in. Free an inventory slot and wait for your save to finish.");
+   };
+   actions.append(button);this.detail.append(actions);
+  }
  }
 }

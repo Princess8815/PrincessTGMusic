@@ -1,3 +1,4 @@
+import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=loom-combat-2";
 import { VillageGame } from "./game.js";
@@ -10,14 +11,23 @@ const SETTINGS_KEY = "axolotl-rpg:menu-settings";
 const motionInput = document.getElementById("motion-setting");
 const lightingInput = document.getElementById("lighting-setting");
 const musicInput = document.getElementById("music-volume");
+const radioInput = document.getElementById("radio-volume");
 const soundInput = document.getElementById("sound-volume");
 const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
+const roster=new CharacterRoster(game);
+document.getElementById("open-rpg-mobile-chat")?.addEventListener("click",()=>{
+ if(!game.active)return;
+ game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();
+ const panel=document.getElementById("ptg-global-chat-panel");
+ if(!panel||panel.dispatchEvent(new Event("ptg-rpg-chat-mobile-menu",{cancelable:true})))game.notify("Sign in on the site to use chat.");
+});
+document.addEventListener("ptg-rpg-chat-ping",event=>{if(game.active)audio.playChatPing(event.detail);});
 const wiki=installRpgWiki(game);
 game.combatLoadoutUI=mountCombatLoadoutUI(game);
-game.quickWheel=installQuickWheel(game,{openWiki:view=>wiki.show(null,view),openCombat:view=>game.combatLoadoutUI.open(view)});
+game.quickWheel=installQuickWheel(game,{openAdmin:()=>game.adminTest?.openStats(),openWiki:view=>wiki.show(null,view),openCombat:view=>game.combatLoadoutUI.open(view)});
 
 function volume(value, fallback) {
   return typeof value === "number" && Number.isFinite(value)
@@ -27,7 +37,7 @@ function volume(value, fallback) {
 function loadSettings() {
   const defaults = {
     motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    lighting: "day", musicVolume: 55, soundVolume: 70, ambienceVolume: 45
+    lighting: "day", musicVolume: 55, radioVolume: 55, soundVolume: 70, ambienceVolume: 45
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -35,6 +45,7 @@ function loadSettings() {
       motion: typeof saved.motion === "boolean" ? saved.motion : defaults.motion,
       lighting: saved.lighting === "evening" ? "evening" : "day",
       musicVolume: volume(saved.musicVolume, defaults.musicVolume),
+      radioVolume: volume(saved.radioVolume, volume(saved.musicVolume, defaults.radioVolume)),
       soundVolume: volume(saved.soundVolume, defaults.soundVolume), ambienceVolume: volume(saved.ambienceVolume, defaults.ambienceVolume)
     };
   } catch { return defaults; }
@@ -47,18 +58,21 @@ function applySettings(settings) {
   motionInput.checked = settings.motion;
   lightingInput.value = settings.lighting;
   musicInput.value = settings.musicVolume;
+  radioInput.value = settings.radioVolume;
+  document.getElementById("radio-volume-value").textContent = settings.radioVolume + "%";
   soundInput.value = settings.soundVolume;
   document.getElementById("music-volume-value").textContent = settings.musicVolume + "%";
   document.getElementById("sound-volume-value").textContent = settings.soundVolume + "%";
   ambienceInput.value=settings.ambienceVolume;
   document.getElementById("ambience-volume-value").textContent=settings.ambienceVolume+"%";
-  audio.setVolumes(settings.musicVolume / 100, settings.soundVolume / 100,settings.ambienceVolume/100);
+  audio.setVolumes(settings.musicVolume / 100, settings.soundVolume / 100,settings.ambienceVolume/100, settings.radioVolume/100);
+  game.radio.refreshVolume();
 }
 
 function saveSettings() {
   const settings = {
     motion: motionInput.checked, lighting: lightingInput.value,
-    musicVolume: Number(musicInput.value), soundVolume: Number(soundInput.value), ambienceVolume: Number(ambienceInput.value)
+    musicVolume: Number(musicInput.value), radioVolume: Number(radioInput.value), soundVolume: Number(soundInput.value), ambienceVolume: Number(ambienceInput.value)
   };
   applySettings(settings);
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
@@ -113,7 +127,9 @@ document.addEventListener("keydown", event => {
   if (!event.repeat) activateAudio();
 }, true);
 
-document.getElementById("play-button").addEventListener("click", () => game.enter());
+document.getElementById("play-button").addEventListener("click", () => roster.open({auto:true}));
+document.getElementById("rpg-characters-button").addEventListener("click",()=>roster.open());
+document.getElementById("rpg-switch-character").addEventListener("click",()=>roster.open());
 document.getElementById("game-options").addEventListener("click", () => {
   game.clearKeys();
   openDialog("options-dialog");
@@ -144,10 +160,14 @@ lightingInput.addEventListener("change", () => { saveSettings(); audio.playEffec
 musicInput.addEventListener("input", saveSettings);
 soundInput.addEventListener("input", saveSettings);
 ambienceInput.addEventListener("input",saveSettings);
+radioInput.addEventListener("input",saveSettings);
 soundInput.addEventListener("change", () => audio.playEffect("select"));
 document.addEventListener("visibilitychange", () => {
   audio.setHidden(document.hidden);
   if (!document.hidden) activateAudio();
+});
+window.addEventListener("storage", event => {
+  if(event.key===SETTINGS_KEY)applySettings(loadSettings());
 });
 window.addEventListener("pagehide", () => audio.setHidden(true));
 window.addEventListener("pageshow", event => {
@@ -161,4 +181,4 @@ for(const b of document.querySelectorAll("[data-rpg-feedback]"))b.addEventListen
 applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();
-try{if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}}catch{}
+try{if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}else roster.resume();}catch{}

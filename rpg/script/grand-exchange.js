@@ -1,3 +1,4 @@
+import {canCharacterTrade} from "./character-modes.js";
 import {captureSave} from "./save-state.js";
 import {app} from "../../script/firebase.js";
 import {getFunctions,httpsCallable,connectFunctionsEmulator} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-functions.js";
@@ -11,12 +12,13 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.te
 const btn=(text,fn)=>{const b=el("button",text);b.type="button";b.onclick=fn;return b;};
 let emulatorConnected=false;
 export function openExchange(g){
+ if(!canCharacterTrade(g)){g.notify("Iron characters cannot trade with other players.");return;}
  const h=g.servicesHUD;if(!h.open({name:"Grand Exchange",heading:"Silverfin trading plaza",empty:""},"exchange"))return;
  const root=h.content;g.exchangeOffers??=Array(8).fill(null);
  const test=()=>g.saves?.testMode===true&&!g.saves.blocked&&!g.saves.resetting&&g.saves.auth.currentUser?.uid===g.saves.uid;
  let busy=false,liveOffers=Array(8).fill(null),liveLimit=4,loaded=false;
  const live=()=>!g.saves?.testMode&&!!g.saves?.uid&&!g.saves.blocked&&!g.saves.resetting&&g.saves.auth.currentUser?.uid===g.saves.uid;
- const call=async data=>{const f=getFunctions(app,"us-central1");if(g.saves.emulator&&!emulatorConnected){connectFunctionsEmulator(f,"127.0.0.1",5001);emulatorConnected=true;}return (await httpsCallable(f,"rpgExchange")(data)).data;};
+ const call=async data=>{const f=getFunctions(app,"us-central1");if(g.saves.emulator&&!emulatorConnected){connectFunctionsEmulator(f,"127.0.0.1",5001);emulatorConnected=true;}const response=(await httpsCallable(f,"rpgExchange")({...data,saveId:g.saves.slotId??"character"})).data;if(g.saves.slotId!=="character"&&response.saveId!==g.saves.slotId)throw Error("Exchange service did not confirm the selected character.");return response;};
  const refresh=async()=>{if(!live())return;const d=await call({action:"list"});liveOffers=d.offers;liveLimit=d.limit;loaded=true;};
  const liveAction=async(data)=>{if(busy||!live())return;busy=true;const s=g.saves;let sent=false;try{await s.pending;if(!await s.save()||!live())throw Error("Save your character before trading.");s.bankPending=true;sent=true;const d=await call({...data,revision:s.revision});if(!live())throw Error("Account changed.");g.inventory.slots=d.inventory.slots;g.inventory.coins=d.inventory.coins;g.inventory.render();s.revision=d.revision;s.last=JSON.stringify(captureSave(g));sent=false;await refresh();}catch(e){if(sent&&!["functions/invalid-argument","functions/failed-precondition","functions/permission-denied","functions/not-found"].includes(e.code)){s.blocked=true;s.stop();s.message("Reload to synchronize exchange transaction.");}g.notify(e.message||"Exchange request failed.");}finally{s.bankPending=false;busy=false;if(h.dialog.open)draw();}};
  const transact=async(fn)=>{if(busy||!test())return;busy=true;const s=g.saves;try{await s.pending;if(!test())return;const slots=structuredClone(g.inventory.slots),coins=g.inventory.coins,offers=structuredClone(g.exchangeOffers);try{fn();if(!await s.save())throw Error("Test save failed.");}catch(e){g.inventory.slots=slots;g.inventory.coins=coins;g.exchangeOffers=offers;g.inventory.render();g.notify(e.message);}}finally{busy=false;if(h.dialog.open)draw();}};

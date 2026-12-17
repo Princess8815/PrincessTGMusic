@@ -31,3 +31,13 @@ export function cabinetInteractionScore(p,box,tileSize,range=64){
  // Forgiving corner interaction, but exact ray hits win over all grazing candidates.
  return reach+1+d+(1-dot)*tileSize;
 }
+
+export function nearestTalkTarget(world,player,eligible=()=>true){
+ let best=null,score=Infinity;const t=world.tileSize;
+ for(const o of world.objects){
+  if(o.collected||o.type!=="npc")continue;
+  const x=(o.x+.5)*t,y=(o.y+.5)*t;if(forwardDot(player,x,y)<.40)continue;
+  const s=interactionScore(player,x,y);if(s>=score||!eligible(o))continue;if(s<score){score=s;best=o;}
+ }
+ return best;
+}

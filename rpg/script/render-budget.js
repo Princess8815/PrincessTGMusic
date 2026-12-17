@@ -5,7 +5,7 @@ export const CHUNK_SIZE=8,SCENERY_STEP=4;
 const OUTDOOR_DESKTOP={terrain:22,scenery:19,horizon:48,fogNear:30,fogFar:64};
 const OUTDOOR_MOBILE={terrain:18,scenery:11,horizon:32,fogNear:20,fogFar:45};
 export function outdoorRenderBudget(mobile=false){return mobile?OUTDOOR_MOBILE:OUTDOOR_DESKTOP;}
-export function terrainWindow(x,z,r){const a=Math.floor((x-r)/CHUNK_SIZE),b=Math.floor((z-r)/CHUNK_SIZE),c=Math.floor((x+r)/CHUNK_SIZE),d=Math.floor((z+r)/CHUNK_SIZE);const chunks=[];for(let j=b;j<=d;j++)for(let i=a;i<=c;i++)chunks.push({key:i+","+j,x:i*CHUNK_SIZE,z:j*CHUNK_SIZE});return {key:[a,b,c,d].join(","),chunks,x0:a*CHUNK_SIZE,z0:b*CHUNK_SIZE,x1:(c+1)*CHUNK_SIZE-1,z1:(d+1)*CHUNK_SIZE-1};}
+export function terrainWindow(x,z,r,previous){const a=Math.floor((x-r)/CHUNK_SIZE),b=Math.floor((z-r)/CHUNK_SIZE),c=Math.floor((x+r)/CHUNK_SIZE),d=Math.floor((z+r)/CHUNK_SIZE);const key=[a,b,c,d].join(",");if(previous?.key===key)return previous;const chunks=[];for(let j=b;j<=d;j++)for(let i=a;i<=c;i++)chunks.push({key:i+","+j,x:i*CHUNK_SIZE,z:j*CHUNK_SIZE});return {key,chunks,wanted:new Set(chunks.map(c=>c.key)),x0:a*CHUNK_SIZE,z0:b*CHUNK_SIZE,x1:(c+1)*CHUNK_SIZE-1,z1:(d+1)*CHUNK_SIZE-1};}
 // Long-distance moves may need a complete warm start. Ordinary boundary
 // crossings already have ground underfoot; fill only a short slice of the edge.
 export function terrainStreamBudget(pending,centralReady,{prewarming=false,mobile=false,flying=false}={}){

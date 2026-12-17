@@ -4,6 +4,8 @@ import {captureGroveResources,restoreGroveResources} from "./secret-skilling.js"
 import {restoreCombatLoadouts} from "./combat-loadouts.js";
 import {MAGIC_SKILL,magicSpell} from "./magic.js";
 import {ARCANE_SKILL} from "./arcane-catalog.js";
+import {restoreAlbumItemDefinitions,restoreMissingAlbums} from "./album-items.js";
+import {persistedActiveTool} from "./equipment.js";
 import {restoreOffers} from "./grand-exchange.js";
 import {restoreShards} from "./stamina-shards.js";
 import {ratState} from "./mayor-quest.js";
@@ -31,8 +33,8 @@ import {restoreGuides} from "./guides.js";
 // Feature modules own their schema and defaults; never store trusted entitlements here.
 export function restoreFeatures(raw){return raw&&typeof raw==='object'&&!Array.isArray(raw)?structuredClone(raw):{};}
 export function captureSave(game){
-  const {player:p,inventory:i,world:w,tools}=game;const climb=p.climb,anchor=climb?.path?.points?.[climb.down?climb.path.points.length-1:0],exit=game.parkRideAnchor??game.railRide?.origin??game.railStationReturn??dungeonSavePosition(w,p)??(anchor?{x:anchor.x*w.tileSize,y:anchor.z*w.tileSize,mapId:p.mapId,facing:p.facing}:null);
-  const features=restoreFeatures(game.featureState);
+  const {player:p,inventory:i,world:w,tools}=game;const climb=p.climb,anchor=climb?.path?.points?.[climb.down?climb.path.points.length-1:0],exit=game.parkRideAnchor??game.railRide?.origin??game.railStationReturn??dungeonSavePosition(w,p)??(p.shaftFall&&p.jumpSafe?{...p.jumpSafe,mapId:p.mapId,facing:p.facing}:null)??(anchor?{x:anchor.x*w.tileSize,y:anchor.z*w.tileSize,mapId:p.mapId,facing:p.facing}:null);
+  const features={...restoreFeatures(game.featureState),extraEquipment:p.equipment.extraSnapshot()};
   const grove=captureGroveResources(w);
   if(grove.trees.length||grove.rocks.length)features.secretGroveResources=grove;else delete features.secretGroveResources;
   if(p.skills[ARCANE_SKILL])features.arcaneCrafting={xp:encodeXp(p.skills[ARCANE_SKILL].xp)};
@@ -47,7 +49,7 @@ export function captureSave(game){
     stats:{health:p.stats.health,stamina:p.stats.stamina},
     skills:Object.fromEntries(Object.entries(p.skills).filter(([id])=>id!==ARCANE_SKILL&&id!==MAGIC_SKILL).map(([id,s])=>[id,encodeXp(s.xp)])),
     inventory:{coins:i.coins,slots:i.slots.slice(0,Math.max(30,i.unlockedSlots)).map(s=>s?{id:s.id,quantity:s.quantity}:null),unlockedSlots:i.unlockedSlots,selected:i.selected},
-    equipment:structuredClone(game.rangeRun?.slots??p.equipment.slots),activeTool:game.rangeRun?.tool??tools.currentType??"sword",
+    equipment:structuredClone(game.rangeRun?.slots??p.equipment.slots),activeTool:persistedActiveTool(game.rangeRun?.tool??tools.currentType),
     trees:[...w.trees.values()].filter(t=>!t.protected&&t.remaining<t.maxHardness).map(t=>({x:t.x,y:t.y,remaining:t.remaining})).concat([...w.streamTreeDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
     felled:w.objects.filter(o=>o.id.startsWith("tree-drop-")).map(o=>({x:o.x,y:o.y,collected:o.collected})),
     rocks:[...w.rocks.values()].filter(r=>r.remaining<r.maxHardness).map(r=>({x:r.x,y:r.y,remaining:r.remaining})).concat([...w.streamRockDamage??[]].filter(([,n])=>n>0).map(([k,remaining])=>{const [x,y]=k.split(",").map(Number);return {x,y,remaining};})),
@@ -60,6 +62,7 @@ export function restoreSave(game,state){
   game.featureState=restoreFeatures(state?.features);
   restoreGroveResources(game.world,game.featureState.secretGroveResources);
   if(game.combatLoadouts)game.combatLoadouts.data=restoreCombatLoadouts(game.featureState.combatLoadouts,game.featureState.magicCombat?.spell);
+  restoreAlbumItemDefinitions(game.world,game.featureState);
   game.exchangeOffers=restoreOffers(game.saves?.testMode?state?.position?.testExchangeOffers:null,game.world.items);
   game.player.abyssalHighestClear=Math.max(0,Math.min(3,Number.isInteger(state?.position?.abyssalHighestClear)?state.position.abyssalHighestClear:(state?.position?.completedQuests??[]).includes("abyssal_mines_clear")?2:0));
   game.player.staminaShards=restoreShards(state?.position?.staminaShards);game.player.stats.maxStamina+=game.player.staminaShards.upgrades;
@@ -70,6 +73,7 @@ export function restoreSave(game,state){
   if(!state||typeof state!=="object"){restoreFarm(game,null);return;}
   const {player:p,inventory:i,world:w,tools}=game;
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
+  p.equipment.restoreExtra(game.featureState.extraEquipment);
   const pos=state.position;p.weaponSheathed=pos?.weaponSheathed===true;restoreLand(w,pos?.farmLand);initConstruction(game);
   p.elevation=0; // Ground level until vertical traversal is implemented.
   p.magicSpell=magicSpell(game.featureState.magicCombat?.spell)?.id??"";
@@ -134,5 +138,5 @@ export function restoreSave(game,state){
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
   retireLegacyExpansions(game);restoreFarm(game,pos);ejectFromPaidArea(w,p);
   tools.refresh(state.activeTool);
-  claimDungeonRewards(game);i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
+  restoreMissingAlbums(game);claimDungeonRewards(game);i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
 }

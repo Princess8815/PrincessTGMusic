@@ -47,6 +47,8 @@ export function buildingKind(b){
  return "city";
 }
 export function buildingStyle(b){return profiles[buildingKind(b)];}
+// The bank entrance is a single physical door seen from opposite sides.
+export const BANK_DOOR=Object.freeze({width:.82,height:1.58,sill:.08,color:0x526b61,frame:0x47665c});
 // Keep the marquee, taller storefront and doorway header on one scale.
 export const ARCADE_FACADE=Object.freeze({
  wallHeight:2.48,doorHeight:1.58,doorHeader:1.66,signY:2.075,signHeight:.43,

@@ -1,3 +1,4 @@
+import {musicPreroll} from "../../script/music-preroll.js";
 import {isAppParent} from "../../script/mobile-core.mjs";
 import {registerPhoenixTrack} from "../../script/phoenix-listener.js";
 import {publicError} from "../../script/site-errors.js";
@@ -51,25 +52,28 @@ function updateActiveTrack(){
     row.classList.toggle("active",row.dataset.path===currentPath&&!isStopped);
   });
 }
+const preroll=musicPreroll(player,{message:setStatus});
 function loadTrack(path,autoplay=true){
   const track=tracks.find(item=>item.path===path);
   if(!track||disabledTracks.has(track.path))return;
   currentPath=track.path;isStopped=false;
   if(isAppParent(window)){const q=playable();window.parent.postMessage({type:"ptg-play-queue",tracks:q.map(t=>({title:t.title,url:audioLink(t.path)})),index:q.findIndex(t=>t.path===path)},location.origin);nowPlaying.textContent=track.title+" · playing in app";updateActiveTrack();return;}
+  preroll.cancel();
   player.src=audioLink(track.path);registerPhoenixTrack(player.src,track.title);
   nowPlaying.textContent=track.title+" — "+formatAlbums(track.albums);
   updateActiveTrack();
-  if(autoplay)void player.play().catch(()=>setStatus(publicError(null,"PTG-502")));
+  if(autoplay)void preroll.start().catch(()=>setStatus(publicError(null,"PTG-502")));
 }
 function stopPlayback(){
   if(isAppParent(window))window.parent.postMessage({type:"ptg-player-control",action:"stop"},location.origin);
-  isStopped=true;player.pause();player.currentTime=0;
+  preroll.cancel();isStopped=true;player.pause();player.currentTime=0;
   nowPlaying.textContent="Stopped";updateActiveTrack();
 }
 function playCurrentOrTop(){
   const enabled=playable();
   if(!enabled.length){setStatus("No enabled tracks match the current filters.");return;}
   const choice=enabled.find(track=>track.path===currentPath)||enabled[0];
+  if(!isStopped&&player.getAttribute("src")&&!player.ended){void player.play().catch(()=>setStatus(publicError(null,"PTG-502")));return;}
   loadTrack(choice.path,true);
 }
 function goNext(){

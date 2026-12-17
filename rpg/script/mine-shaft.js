@@ -1,6 +1,7 @@
 // A real opening in the outdoor terrain, leading to the existing Willowfin mine.
 export const WILLOWFIN_SHAFT_ID="willowfin-shaft";
 export const WILLOWFIN_MINE_TARGET="ore-mine-willowfin-mines-1";
+export const SHAFT_DEPTH=3.6;
 export const isMineShaft=p=>p?.devShaft===true;
 export const shaftDirection=r=>[[0,1],[-1,0],[0,-1],[1,0]][((r??0)%4+4)%4];
 export function shaftLanding(x,y,r){const [dx,dz]=shaftDirection(r);return {x:x+dx,y:y+dz};}
@@ -23,7 +24,7 @@ export function cutShaftTriangles(data,shafts){
  return {...data,indices:out};
 }
 export function drawMineShaft(add,p,height){
- const x=p.x+.5,z=p.y+.5,base=height(x,z),bottom=base-3.6,wood=0x765039,stone=0x70675b;
+ const x=p.x+.5,z=p.y+.5,base=height(x,z),bottom=base-SHAFT_DEPTH,wood=0x765039,stone=0x70675b;
  const [dx,dz]=shaftDirection(p.devRotation),sx=dz,sz=-dx;
  const box=(color,a,b,y,w,h,d)=>add("box",color,x+sx*a+dx*b,y,z+sz*a+dz*b,dx?d:w,h,dx?w:d);
  // Stone-lined vertical chamber with an open center and dark floor below.

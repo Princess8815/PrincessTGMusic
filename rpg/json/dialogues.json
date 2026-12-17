@@ -1,4 +1,6 @@
 {
+  "glimmer": {"greeting":"There you are. The bridge lamp’s behaving today. Don’t let it hear me say that.","topics":[{"label":"What are you working on?","reply":"The glass at the crossroads keeps fogging up. I’m trying to find out whether it’s the weather or a very small ghost."}]},
+  "nebble": {"greeting":"If the river’s too choppy for stargazing, I turn around and use the sky.","topics":[{"label":"What should I look for tonight?","reply":"Three small stars in a crooked line. I call them the Spare Gills. The astronomers have not returned my letter."}]},
   "villager": {
     "greeting": "Hello, adventurer! Welcome to Willowfin.",
     "topics": [

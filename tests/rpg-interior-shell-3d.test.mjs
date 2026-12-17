@@ -1,4 +1,9 @@
 import {blocksViewAboveGround} from "../rpg/script/world.js";
+import {exteriorDoor} from "../rpg/script/building-access-3d.js";
+import {buildingStyle} from "../rpg/script/building-style-3d.js";
+import {buildingFrame} from "../rpg/script/asset-rotation.js";
+import {ThreeWorld} from "../rpg/script/world-view-3d.js";
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {enclosedBuilding,interiorShell,CEILING_HEIGHT} from "../rpg/script/interior-shell-3d.js";
@@ -41,4 +46,21 @@ test("the first-person held-item sweep only blocks solid walls above mountain gr
  for(const solid of ["#","|","!"])assert.equal(blocksViewAboveGround(mountain,solid),true);
  for(const clear of ["W","G","D"])assert.equal(blocksViewAboveGround(mountain,clear),false);
  assert.equal(blocksViewAboveGround({id:"cave",elevationAt:()=>15.5},"^"),true);
+});
+
+test("the real Willowfin bank portals render the same door on both sides",()=>{
+ const data=name=>JSON.parse(readFileSync(new URL("../rpg/json/maps/"+name+".json",import.meta.url),"utf8"));
+ const indoor=data("bank"),outside=data("south-willowfin");
+ const building=outside.buildings.find(b=>b.id==="bank"),frame=buildingFrame(building),entry=exteriorDoor(outside,building);
+ assert.equal(entry?.target,indoor.id);
+ assert.equal(entry.x+.5,frame.cx);
+ let insideDoor,outsideDoor;
+ const base=3;
+ interiorShell(()=>{},indoor,"bank","first",()=>base,()=>false,(portal,door)=>{assert.equal(portal.target,"outside");insideDoor=door;});
+ const style=buildingStyle(building);
+ ThreeWorld.prototype.building.call({addHingedDoor(portal,door){assert.equal(portal,entry);outsideDoor=door;}},frame.cx,base,frame.cz,building.width,building.height,style[0],style[1],true,1,style,()=>{},entry,frame);
+ for(const key of ["width","h","color","metal","y"])assert.equal(insideDoor[key],outsideDoor[key],key);
+ assert.ok(Math.abs(insideDoor.yaw-outsideDoor.yaw)<1e-9);
+ assert.ok(Math.abs(insideDoor.x+insideDoor.width/2-(indoor.portals[0].x+.5))<1e-9);
+ assert.ok(Math.abs(outsideDoor.x+outsideDoor.width/2-frame.cx)<1e-9);
 });

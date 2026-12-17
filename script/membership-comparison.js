@@ -1,6 +1,40 @@
 import {TIERS,TIER_ORDER} from "./membership-tiers.mjs";
 import {membershipArt} from "./membership-nav.js";
 import {currentTier,defaultTierCopy,tierOffers,TIER_PERKS} from "./membership-presentation.mjs";
+const voicePerks={
+ "bubbles": [
+  "The basics",
+  "Your ElevenLabs voices and workspace usage",
+  "Automatic speaker tags and script checks",
+  "Import, export and save private drafts",
+  "Add your own songs and cue them in scripts",
+  "Generate speech and export MP3 or WAV"
+ ],
+ "flowey": [
+  "Everything in Bubbles, plus",
+  "Saved casts and pronunciation rules",
+  "Per-line voice controls and alternate takes",
+  "Reuse unchanged takes",
+  "Trim, split, reorder, fade and add pauses",
+  "Dialogue leveling, music ducking and WAV mixes"
+ ],
+ "aqualily": [
+  "Everything in Flowey, plus",
+  "Separate dialogue, music and sound-effect tracks",
+  "Reusable project templates",
+  "Timed captions, SRT/VTT and transcript-based edits",
+  "Optional ElevenLabs sound effects and transcription",
+  "Send projects to Video Studio"
+ ],
+ "marina": [
+  "Everything in Aqualily, plus",
+  "Batch generation with budgets and checkpoints",
+  "Project versions and ZIP project packages",
+  "Private review file export and import",
+  "Export separate, time-aligned audio tracks",
+  "Optional ElevenLabs dubbing"
+ ]
+};
 const dollars=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}),money=c=>dollars.format(c/100);
 
 const host=document.getElementById("tier-comparison"),refs=new Map();
@@ -55,7 +89,13 @@ for(const tier of TIER_ORDER){
   buy.setAttribute("aria-label","Buy "+p.name+" "+(annual?"annually":"monthly"));
   buy.onclick=()=>document.dispatchEvent(new CustomEvent("ptg:membership-buy",{detail:{id:expected.id,priceCents:expected.priceCents}}));
  }
- card.append(h,badge,d,c,perks,offers);host.append(card);refs.set(tier,{d,badge,updateOffers});
+ const studio=document.createElement("section");studio.className="dp-tier-studio";
+ const studioTitle=document.createElement("h4");studioTitle.textContent="Starlight Voice Studio";
+ const studioNote=document.createElement("p");studioNote.textContent=voicePerks[tier][0];
+ const studioPerks=document.createElement("ul");
+ for(const text of voicePerks[tier].slice(1)){const li=document.createElement("li");li.textContent=text;studioPerks.append(li);}
+ studio.append(studioTitle,studioNote,studioPerks);
+ card.append(h,badge,d,c,perks,studio,offers);host.append(card);refs.set(tier,{d,badge,updateOffers});
 }
 void import("./membership-descriptions.js").then(({watchMembershipCopy})=>watchMembershipCopy(({descriptions})=>{for(const [tier,{d}] of refs)d.textContent=descriptions[tier];})).catch(()=>{});
 void import("./staff-membership.js").then(({watchSelfMembership})=>watchSelfMembership(state=>{const effective=currentTier(state);for(const [tier,{badge}] of refs)badge.hidden=!state.ready||!state.uid||tier!==effective;})).catch(()=>{});

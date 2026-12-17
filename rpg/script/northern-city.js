@@ -14,6 +14,5 @@ export function addNorthernCity(w){
  for(const [dx,dy,label] of [[-9,-8,"Merchant Hall"],[5,-8,"City Archives"],[-9,3,"Silverfin Inn"],[5,3,"Guild Hall"]])w.buildings.push({x:x+dx,y:y+dy,width:5,height:4,type:"townhall",label});
  for(const [dx,dy,type,label] of [[0,-3,"exchange-counter","Grand Exchange"],[0,3,"city-bank","Bank"]])w.objects.push({id:"silverfin-"+type,type,name:label,label,x:x+dx,y:y+dy});
  for(const [dx,dy,name] of [[-4,-1,"Opal Fin"],[4,-1,"Marigold"],[-4,7,"Silver Pebble"],[4,7,"Jasper"]])w.objects.push({id:"silverfin-"+name.toLowerCase().replaceAll(" ","-"),type:"npc",name,x:x+dx,y:y+dy,skin:"#d4d7ec",gills:"#8978be",facing:"down"});
- w.objects.push({id:"silverfin-sign",type:"sign",x:x+2,y:y+10,text:"Silverfin City · Grand Exchange and Bank in the central plaza."});
  w.city=CITY;
 }
