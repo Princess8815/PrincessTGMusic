@@ -7,7 +7,8 @@ import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-ar
 import {entranceKind} from "./dungeon-approach.js";
 import {homeVector,drawHomeArrow,rotateMapVector,homeMapMarker} from "./combat-grounds.js";
 import {areaTileBounds,tileCoordinates,tileCoordinateLabel} from "./tile-coordinates.js";
-import {DetailedWorldMap} from "./detailed-world-map.js?v=red-map-waypoints";
+import {DetailedWorldMap} from "./detailed-world-map.js?v=weapon-zones-1";
+import {paintSafeZones} from "./weapon-zones.js";
 import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaAtGlobal,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {regionInfo,areaInfo,areaCoordinateLabel,areaColors,legacyArea,access,CHUNK,LODESTONES} from "./world-atlas.js";
@@ -180,12 +181,14 @@ export class MapHUD{
     ctx.fillStyle="#fff";ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(a.name,x*size+size/2,y*size+size/2,size-8);ctx.font="11px system-ui";ctx.fillText(a.x+","+a.y+" · Sub "+a.subX+","+a.subZ,x*size+size/2,y*size+size/2+17,size-8);if(lock)ctx.fillText(lock,x*size+size/2,y*size+size/2+32,size-8);}
    ctx.strokeStyle="#182d38a0";ctx.lineWidth=1;ctx.strokeRect(x*size,y*size,size,size);
   }
+  const a0=atlasWaypoint(p.x-1,p.y-1),a1=atlasWaypoint(p.x+2,p.y+2);
+  paintSafeZones(ctx,this.game.world,{x:a0.x-1,y:a0.y-1,width:a1.x-a0.x+1,height:a1.y-a0.y+1},(x,y)=>[(toAtlasAxis(x,HOME_X)/CHUNK-p.x+1)*size,(toAtlasAxis(y,HOME_Y)/CHUNK-p.y+1)*size]);
   for(const l of LODESTONES){const x=world?Math.floor(l.x/3):l.x-p.x+1,y=world?Math.floor(l.y/3):l.y-p.y+1;if(x<0||y<0||x>=n||y>=n)continue;ctx.fillStyle=this.game.player.lodestones?.includes(l.id)?"#f9de75":"#b9a6e8";ctx.beginPath();const cx=(x+.82)*size,cy=(y+.18)*size,r=world?3:8;ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r,cy);ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r,cy);ctx.closePath();ctx.fill();}
   const px=world?Math.floor(p.x/3):1,py=world?Math.floor(p.y/3):1;
   drawPlayerArrow(ctx,(px+.5)*size,(py+.5)*size,playerMapDirection(this.game.player,this.game.renderer),world?5:10);
   this.legend.textContent=world?"Gold outlines: membership territories · Pink: your region":"Farm land: green owned · yellow for sale · brown adjoining purchase required · Pink arrow: your facing direction";
   this.drawNavigation(ctx,this.game.world,q=>({x:(toAtlasAxis(q.x,HOME_X)/CHUNK-p.x+1)*size,y:(toAtlasAxis(q.y,HOME_Y)/CHUNK-p.y+1)*size}),this.canvas.width,this.canvas.height);
-  this.legend.textContent+=" · Blue: tracked quest · Red: waypoint";
+  this.legend.textContent+=" · Blue: tracked quest · Red: waypoint · Cyan outlines: safe zones";
   const a=this.selected;this.selection.textContent=a?a.name+" · "+areaCoordinateLabel(a)+" · "+(access(a,this.game.player)||"Open"):"";
   this.travel.hidden=true;
   this.back.hidden=true;
@@ -208,6 +211,7 @@ export class MapHUD{
   const raster=this.miniTerrain??=new MinimapTerrain(document.createElement("canvas"));
   c.drawImage(raster.draw(w,ix,iy,now,radius,size),(ix-radius)*size,(iy-radius)*size);
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}
+  paintSafeZones(c,w,{x:px-radius,y:py-radius,width:radius*2,height:radius*2},(x,y)=>[x*size,y*size],1.4);
   for(const portal of w.portals??[]){if(portal.target==="slime-dungeon"&&!p.slimeBurrowDiscovered&&!p.devEditing)continue;const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=entranceKind(portal)?"#e3aa68":/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
   for(const a of w.railway?.values()??[]){if(Math.abs(a.x-px)>radius||Math.abs(a.y-py)>radius)continue;c.strokeStyle="#455363";c.lineWidth=2;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];c.beginPath();c.moveTo((a.x+.5)*size,(a.y+.5)*size);c.lineTo((a.x+.5+dx*.5)*size,(a.y+.5+dy*.5)*size);c.stroke();}if(a.id==="rail-station"){c.fillStyle="#ffd36b";c.fillRect(a.x*size,a.y*size,size,size);}}
   for(const a of liveTrains(w)){c.fillStyle="#ff7358";c.strokeStyle="#fff";c.lineWidth=1;c.beginPath();c.arc(a.x*size,a.z*size,4,0,Math.PI*2);c.fill();c.stroke();}
@@ -246,6 +250,7 @@ export class MapHUD{
    const tile=onFishingDock(w,b.x+x+.5,b.y+y+.5)?"B":w.visualTile?.(b.x+x,b.y+y)??w.tiles[b.y+y]?.[b.x+x];ctx.fillStyle=sharedMapColor(w,b.x+x,b.y+y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??"#8bb678");ctx.fillRect(x*size,y*size,size,size);
    if(!overview){ctx.strokeStyle="#273c3430";ctx.lineWidth=.5;ctx.strokeRect(x*size+.25,y*size+.25,size-.5,size-.5);}
   }
+  paintSafeZones(ctx,w,b,(x,y)=>[(x-b.x)*size,(y-b.y)*size]);
   const label=(name,x,y)=>{
    ctx.font="bold "+(overview?10:Math.max(10,Math.min(14,size*.8)))+"px system-ui";
    ctx.textAlign="center";ctx.textBaseline="middle";
@@ -281,7 +286,7 @@ export class MapHUD{
   this.legend.textContent=overview?"All outdoor regions • pale lines mark borders • pink dot: "+(pos?"current building entrance":"you"):"Current area • pink arrow: your facing direction · gold arrow: home · green: trees · blue: water · tan: path · gold dots: NPCs";
   this.legend.textContent+=" · "+tileCoordinateLabel(tileCoordinates(Math.floor(g.player.x/w.tileSize),Math.floor(g.player.y/w.tileSize),g.scene===g.world?"outside":g.scene.id))+" · Click any tile for its building coordinates";
   if((w.portals??[]).some(p=>p.target==="hedge-maze"&&p.x>=b.x&&p.x<b.x+b.width&&p.y>=b.y&&p.y<b.y+b.height))this.legend.textContent+=" · Purple diamond: Mole’s Hedge Maze";
-  this.legend.textContent+=" · Blue arrow: tracked quest · Red: waypoint";
+  this.legend.textContent+=" · Blue arrow: tracked quest · Red: waypoint · Cyan outlines: safe zones";
   if(markers.length)this.legend.textContent+=" · ! Quest (blue: available, yellow: active)";
  }
 }

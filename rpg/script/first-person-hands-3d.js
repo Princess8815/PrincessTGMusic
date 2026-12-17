@@ -29,3 +29,10 @@ export function syncLeftHand(view,appearance,item,shield,pose,occupied,buildHand
  const root=view.leftHand;if(root.parent!==parent)parent.add(root);
  const p=leftHandPose(pose,occupied,!!shield);root.position.set(p.x,p.y,p.z);root.rotation.set(0,-.12,p.roll);root.visible=true;return root;
 }
+
+export function rightHandPose(pose={},bow=false){
+ return {x:(bow?-.23:.42)+(pose.handX??0),y:(bow?-.19:-.28)+(pose.handY??0),z:bow?-1.05:-1.02};
+}
+export function rightHandModel(piece,skin,glove,occupied){
+ return leftHandModel((type,c,x,y,z,w,h,d,ry,rz,finish)=>piece(type,c,-x,y,z,w,h,d,-ry,-rz,finish),skin,glove,occupied);
+}

@@ -1,3 +1,4 @@
+import {paintSafeZones} from "./weapon-zones.js";
 import {liveTrains} from "./railway-service.js";
 import {stations,railPorts} from "./railway.js";
 import {playerMapDirection,drawPlayerArrow,drawHomeMapKey} from "./player-map-arrow.js";
@@ -57,6 +58,8 @@ export class DetailedWorldMap{
  // Use actual world tiles at close zoom, including procedural terrain and harvested resources.
  if(s>=45){const x0=Math.floor(fromAtlasAxis(Math.max(0,left)*CHUNK,HOME_X)),x1=Math.ceil(fromAtlasAxis(Math.min(96,left+W/s)*CHUNK,HOME_X));const y0=Math.floor(fromAtlasAxis(Math.max(0,top)*CHUNK,HOME_Y)),y1=Math.ceil(fromAtlasAxis(Math.min(96,top+H/s)*CHUNK,HOME_Y));for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const tile=w.visualTile?.(x,y)??w.tiles[y]?.[x];ctx.fillStyle=w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#3e7351":palette[tile]??"#8bb678");ctx.fillRect(X(ax(x)),Y(ay(y)),(ax(x+1)-ax(x))*s+.5,(ay(y+1)-ay(y))*s+.5);}}
  for(let z=51;z<=58;z++)for(let x=47;x<=51;x++){if(X(x+1)<0||X(x)>W||Y(z+1)<0||Y(z)>H)continue;const state=landState(w,x,z);ctx.fillStyle=landColor(state);ctx.globalAlpha=s>=45?.28:.8;ctx.fillRect(X(x),Y(z),s,s);ctx.globalAlpha=1;ctx.strokeStyle=landColor(state);ctx.lineWidth=2;ctx.strokeRect(X(x)+1,Y(z)+1,s-2,s-2);if(s>=28){ctx.fillStyle="#17332b";ctx.font="bold "+Math.min(13,s*.3)+"px system-ui";ctx.textAlign="center";ctx.fillText(state==="owned"?"Owned":state==="available"?"For sale":"Locked",X(x+.5),Y(z+.5),s-4);}}
+ const x0=fromAtlasAxis(left*CHUNK,HOME_X),y0=fromAtlasAxis(top*CHUNK,HOME_Y),x1=fromAtlasAxis((left+W/s)*CHUNK,HOME_X),y1=fromAtlasAxis((top+H/s)*CHUNK,HOME_Y);
+ paintSafeZones(ctx,w,{x:x0,y:y0,width:x1-x0,height:y1-y0},(x,y)=>[X(ax(x)),Y(ay(y))]);
  for(const b of w.buildings??[]){if(s<45)break;ctx.fillStyle="#a87969";ctx.fillRect(X(ax(b.x)),Y(ay(b.y)),(ax(b.x+b.width)-ax(b.x))*s,(ay(b.y+b.height)-ay(b.y))*s);}
  if(this.enabled.has("train")||this.enabled.has("station")){ctx.strokeStyle="#647586";ctx.lineWidth=Math.max(1,Math.min(3,s/25));for(const a of w.railway?.values()??[]){const x=X(ax(a.x+.5)),y=Y(ay(a.y+.5));if(x<-10||y<-10||x>W+10||y>H+10)continue;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(ax(a.x+.5+dx*.5)),Y(ay(a.y+.5+dy*.5)));ctx.stroke();}}}
  this.hits=[];const occupied=[];for(const p of worldPins(g).filter(p=>this.enabled.has(p.type))){let px=X(p.x),py=Y(p.y);if(px<0||py<0||px>W||py>H)continue;const info=categories.find(c=>c[0]===p.type);if(!info)continue;
@@ -67,6 +70,6 @@ export class DetailedWorldMap{
  }
  this.hud.drawNavigation(ctx,w,q=>({x:X(ax(q.x)),y:Y(ay(q.y))}),W,H);
  drawHomeMapKey(ctx,homeVector(g),W);
- document.getElementById("world-map-zoom").textContent=Math.round(this.zoom*100)+"%";this.hud.title.textContent="World map";this.canvas.setAttribute("aria-label","World map. Drag or use arrow keys to pan; scroll, pinch, or use plus and minus to zoom.");this.hud.legend.textContent="Pink arrow: facing · Gold arrow: home · Drag or Shift+scroll to pan · Scroll or pinch to zoom · Blue: tracked quest · Red: waypoint · Click farm parcels to buy · Green: owned · Yellow: for sale · Brown: adjoining purchase required";
+ document.getElementById("world-map-zoom").textContent=Math.round(this.zoom*100)+"%";this.hud.title.textContent="World map";this.canvas.setAttribute("aria-label","World map. Drag or use arrow keys to pan; scroll, pinch, or use plus and minus to zoom.");this.hud.legend.textContent="Pink arrow: facing · Gold arrow: home · Drag or Shift+scroll to pan · Scroll or pinch to zoom · Blue: tracked quest · Red: waypoint · Click farm parcels to buy · Green: owned · Yellow: for sale · Brown: adjoining purchase required · Cyan outlines: safe zones";
  }
 }

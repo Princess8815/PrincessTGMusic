@@ -45,7 +45,7 @@ import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js?v=perf-212-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
-import {leftHandModel,syncLeftHand} from "./first-person-hands-3d.js";
+import {leftHandModel,syncLeftHand,rightHandModel,rightHandPose} from "./first-person-hands-3d.js?v=right-hand-1";
 import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js?v=swept-blades-1";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js?v=perf-212-1";
@@ -681,7 +681,7 @@ export class ThreeWorld{
  if(this.toolStamp!==key||this.toolParent!==player){
   this.toolModel?.removeFromParent();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player.userData.rig?.grip??player).add(group);
   const skin=color(appearance?.skin,0xe991b4);
-  if(first){this.piece(group,"ball",skin,0,bow?-.035:-.12,.035,.17,.20,.18);this.armor(group,appearance?.gear,true);}
+  if(first&&bow){this.piece(group,"ball",skin,0,-.035,.035,.17,.20,.18);this.armor(group,appearance?.gear,true);}else if(first)rightHandModel((...args)=>this.piece(group,...args),skin,appearance?.gear?.gloves,!!id);
   const art=bow?new this.T.Group():group;if(bow){group.add(art);group.userData.bowArt=art;}
   if(id==="lane_ball")this.piece(art,"ball",ballColor(tool.ballWeight),0,.15,.04,.27,.27,.27,0,0,"gloss");else if(id)heldModel((...args)=>this.piece(art,...args),tool,true);
   if(bow&&bowDimensions(tool).strung){
@@ -689,7 +689,7 @@ export class ThreeWorld{
    if(first){const arrow=new this.T.Group();art.add(arrow);group.userData.nockedArrow=arrow;this.piece(arrow,"cylinder",0xbda078,.34,0,0,.014,.68,.014,0,-Math.PI/2);this.piece(arrow,"cone",0xbfc8ca,.70,0,0,.047,.085,.047,0,-Math.PI/2,"metal");for(const side of [-1,1])this.piece(arrow,"box",0xe4d7ad,.055,0,side*.012,.10,.038,.012);group.userData.drawHand=this.piece(art,"ball",skin,0,0,0,.16,.15,.16);arrow.visible=false;group.userData.drawHand.visible=false;}
   }
  }
- this.hand.visible=first;const model=this.toolModel;model.scale.setScalar(1);model.position.set(first?(bow?-.23:.42)+(pose?.handX??0):0,first?(bow?-.19:-.48)+(pose?.handY??0):0,first?(bow?-1.05:-.95):.045);
+ this.hand.visible=first;const model=this.toolModel;model.scale.setScalar(1);const handPose=first?rightHandPose(pose,bow):{x:0,y:0,z:.045};model.position.set(handPose.x,handPose.y,handPose.z);
  model.rotation.set(bow?0:first?((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0)):0,0,bow?0:-.45+(first?(pose?.handRoll??0):0));model.visible=first||!!id;
  if(bow){const art=model.userData.bowArt;art.rotation.y=first?Math.PI/2:-Math.PI/2;const segments=bowStringSegments(bowDimensions(tool).size,bowDraw);for(const [i,string] of (model.userData.bowStrings??[]).entries()){const s=segments[i];string.position.set(s.x,s.y,0);string.scale.set(.007,s.length,.007);string.rotation.z=s.angle;}const arrow=model.userData.nockedArrow,hand=model.userData.drawHand;if(arrow){arrow.visible=bowDrawing;arrow.position.set(segments[0].center[0],.018,.024);hand.visible=bowDrawing;hand.position.set(segments[0].center[0]-.035,0,0);}}
  }

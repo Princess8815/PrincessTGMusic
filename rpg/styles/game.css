@@ -423,3 +423,5 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 .rpg-map-dialog:has(.detailed-atlas) .rpg-map-tabs{margin:.3rem 0}
 
 .rpg-character-roster{width:min(94vw,650px);max-height:90dvh;overflow:auto}.rpg-character-list{display:grid;gap:.6rem}.rpg-character-list article{border:1px solid #73928a;border-radius:8px;padding:.7rem;background:#183a40}.rpg-character-list p{margin:.35rem 0}.rpg-character-roster [hidden]{display:none!important}#rpg-character-mode-form label{display:block;margin:.65rem 0}#rpg-character-mode-form select{margin-left:.45rem}#rpg-character-bonus{display:block;color:#ffe09b;font-weight:700;margin-top:.8rem}
+
+.rpg-weapon-zone:not([hidden]){display:inline-block;margin:.1rem 0 .25rem;padding:.08rem .42rem;border:1px solid #68ead8a0;border-radius:.35rem;color:#9ff6e4;background:#163e39;font-size:.75rem;font-weight:700;letter-spacing:.015em}
