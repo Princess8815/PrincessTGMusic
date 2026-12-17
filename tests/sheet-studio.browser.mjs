@@ -22,7 +22,7 @@ const edit=(a,mode,value,id="",classes="")=>{
 };
 try{
  if(location.search.includes("reload")){
-  check(q("myData")?.closest("td")?.id==="B4"&&q("B5")?.textContent==="6"&&q("F2")?.querySelector("img"),"Autosave did not restore workbook on reload");
+  check(q("myData")?.closest("td")?.id==="B4"&&q("B5")?.textContent==="6"&&q("F2")?.querySelector("img")&&q("C11")?.querySelector("button")?.textContent==="Roll die","Autosave did not restore workbook on reload");
   document.body.dataset.sheetResult="RELOAD";
  }else{
  check(q("A1"),"Grid not rendered");
@@ -66,6 +66,30 @@ try{
  check(imported.book.sheets.length===2&&imported.book.sheets[0].cells.B1.raw==="10"&&imported.book.sheets[0].cells.B5.raw==="6","Excel round-trip lost sheets or computed values");
  const fromFixture=await importXlsx(new File([await (await fetch("/tests/fixtures/sheet-studio-excel.xlsx")).blob()],"External.xlsx"));
  check(fromFixture.book.sheets[0].cells.A1.raw==="001"&&fromFixture.book.sheets[0].cells.A1.mode==="text"&&fromFixture.book.sheets[0].cells.A2.raw==="=SUM(B1:B2)","Compressed Excel import lost text or common formula");
+ const rules=(a,hide,lock)=>{pick(a);$("rules").click();$("hide-if").value=hide;$("lock-if").value=lock;$("rules-form").requestSubmit();check(!$("rules-dialog").open,$("rules-error").textContent)};
+ write("A11","0");write("B11","treasure");
+ rules("B11","A11 === 0","A11 < 2");
+ check(!q("B11").textContent&&!$("inline").value&&$("edit").disabled&&q("B11").getAttribute("aria-readonly")==="true","Hidden content leaked or could be edited");
+ write("A11","1");pick("B11");check(q("B11").textContent==="treasure"&&$("inline").disabled,"Reveal failed or edit lock was lost");
+ $("clear").click();check(q("B11").textContent==="treasure","Clear bypassed a locked cell");
+ $("paste").click();$("paste-text").value="overwrite";$("paste-form").requestSubmit();
+ check($("paste-dialog").open&&$("paste-error").textContent.includes("read-only"),"Paste bypassed a locked cell");$("paste-dialog").close();
+ write("A11","2");write("B11","opened");check(q("B11").textContent==="opened","Unlock did not restore editing");
+ edit("C11","action",'setCell("Sheet 1","D11",ROLL(6))');$("edit").click();$("button-label").value="Roll die";$("cell-form").requestSubmit();
+ check(q("C11").querySelector("button").textContent==="Roll die","Custom button label missing");
+ rules("C11","A11 === 0","A11 === 1");
+ write("A11","0");check(!q("C11").querySelector("button"),"Hidden button was still mounted");
+ write("A11","1");check(q("C11").querySelector("button").disabled,"Conditional lock did not disable a game button");
+ write("A11","2");q("C11").querySelector("button").click();check(/^[1-6]$/.test(q("D11").textContent),"Enabled dice button didn't roll");
+ const native=JSON.parse(localStorage.getItem("ptg.sheet-studio.v1"));
+ check(native.sheets[0].cells.C11.buttonLabel==="Roll die"&&native.sheets[0].cells.C11.hideIf,"Native workbook did not save rules and label");
+ edit("E11","action",'generateSheet("Board",makeGrid(3,3,{text:"Tile "+COORD,id:"tile-"+COORD,classes:["play-tile"],background:"#45325e"}))');
+ $("edit").click();$("button-label").value="Generate Board";$("cell-form").requestSubmit();
+ q("E11").querySelector("button").click();
+ check($("grid").classList.contains("sheet-board")&&q("B2").textContent==="Tile B2"&&q("B2").classList.contains("play-tile")&&q("tile-B2")?.closest("td").id==="B2","Generated board content, class or ID missing");
+ $("undo").click();check(!$("tabs").textContent.includes("Board"),"Undo did not remove generated board");
+ $("redo").click();check(q("tile-C3"),"Redo didn't restore generated board");
+ first();
  document.body.dataset.sheetResult="PASS";
  }
 }catch(e){document.body.dataset.sheetResult="FAIL";document.body.dataset.sheetError=e.message;}

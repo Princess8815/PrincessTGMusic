@@ -126,7 +126,7 @@ export async function exportXlsx(book){
     overrides.push('<Override PartName="/xl/worksheets/sheet'+n+'.xml" ContentType="'+mime+'.worksheet+xml"/>');
     const rows=new Map();
     for(const [a,cell] of Object.entries(s.cells)){
-      if(!cell.raw||["image","action"].includes(cell.mode))continue;
+      if(!cell.raw||["image","action"].includes(cell.mode)||engine.presentation(s,a).hidden)continue;
       let v=null;try{v=engine.cell(s,a)}catch{v="#ERROR!"}
       if(v==null)continue;
       const at=coords(a);if(!at)continue;

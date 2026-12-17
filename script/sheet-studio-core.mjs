@@ -13,7 +13,7 @@ export const validClass=s=>validToken(s)&&!/^(?:ss|ptg|row|col|sheet)-/i.test(s)
 export const validId=s=>validToken(s)&&!/^(?:[a-z]{1,2}[1-9]\d*|ss-|ptg-)/i.test(s);
 export const sheet=(name="Sheet 1")=>({id:uid(),name,hidden:false,rows:30,cols:12,widths:{},heights:{},cells:{}});
 export function workbook(){const first=sheet();return {version:1,name:"Untitled workbook",active:first.id,sheets:[first]}}
-export function newCell(){return {key:uid(),raw:"",mode:"value",domId:"",classes:[],fit:"contain",style:{}}}
+export function newCell(){return {key:uid(),raw:"",mode:"value",domId:"",classes:[],fit:"contain",style:{},hideIf:"",lockIf:"",buttonLabel:""}}
 export function cleanBook(input){
   if(!input||input.version!==1||!Array.isArray(input.sheets)||!input.sheets.length||input.sheets.length>30)throw Error("Invalid Sheet Studio workbook.");
   const b=workbook(), names=new Set(), ids=new Set(), keys=new Set(), customIds=new Set();
@@ -39,6 +39,8 @@ export function cleanBook(input){
       if(typeof item.domId==="string"&&validId(item.domId)&&!customIds.has(item.domId)){m.domId=item.domId;customIds.add(m.domId)}
       m.classes=Array.isArray(item.classes)?[...new Set(item.classes.filter(x=>typeof x==="string"&&validClass(x)))].slice(0,12):[];
       m.fit=item.fit==="cover"?"cover":"contain";
+      for(const k of ["hideIf","lockIf"])if(typeof item[k]==="string")m[k]=item[k].trim().slice(0,4000);
+      if(typeof item.buttonLabel==="string")m.buttonLabel=item.buttonLabel.trim().slice(0,48);
       for(const k of ["color","background"])if(/^#[0-9a-f]{6}$/i.test(item.style?.[k]??""))m.style[k]=item.style[k];
       if(item.style?.bold===true)m.style.bold=true;
       if(["left","center","right"].includes(item.style?.align))m.style.align=item.style.align;
@@ -106,9 +108,10 @@ function tokens(src){
 const precedence={"||":1,"&&":2,"==":3,"===":3,"!=":3,"!==":3,"<":4,">":4,"<=":4,">=":4,"+":5,"-":5,"*":6,"/":6,"%":6,"^":7,"**":7};
 const unquote=s=>s[0]==='"'?JSON.parse(s):s.slice(1,-1).replace(/\\(.)/g,(_,c)=>({n:"\n",r:"\r",t:"\t"}[c]??c));
 export function renameSheetReferences(b,oldName,newName){
-  for(const s of b.sheets)for(const m of Object.values(s.cells)){
-    if(!["value","code","action"].includes(m.mode)||m.mode==="value"&&!m.raw.startsWith("="))continue;
-    const eq=m.raw.startsWith("=")?1:0,raw=m.raw.slice(eq);
+  for(const s of b.sheets)for(const m of Object.values(s.cells))for(const field of ["raw","hideIf","lockIf"]){
+    const value=m[field];
+    if(!value||field==="raw"&&(!["value","code","action"].includes(m.mode)||m.mode==="value"&&!value.startsWith("=")))continue;
+    const eq=value.startsWith("=")?1:0,raw=value.slice(eq);
     let ts;try{ts=tokens(raw)}catch{continue}
     const changes=[];
     for(let i=0;i+3<ts.length;i++){
@@ -119,9 +122,10 @@ export function renameSheetReferences(b,oldName,newName){
       let value;try{value=unquote(name.v)}catch{continue}
       if(value.toLowerCase()===oldName.toLowerCase())changes.push(name);
     }
-    for(const token of changes.reverse())m.raw=m.raw.slice(0,token.from+eq)+JSON.stringify(newName)+m.raw.slice(token.to+eq);
+    for(const token of changes.reverse())m[field]=m[field].slice(0,token.from+eq)+JSON.stringify(newName)+m[field].slice(token.to+eq);
   }
 }
+const GRID_NAMES=new Set(["ROW","COLUMN","INDEX","COORD"]);
 function parse(source){
   const t=tokens(source);let i=0,depth=0;
   const has=v=>t[i]?.k==="symbol"&&t[i].v===v;
@@ -141,7 +145,7 @@ function parse(source){
       else if(coords(v)){
         if(take(":")){const b=t[i++];if(b?.k!=="id"||!coords(b.v))throw Error("Expected an end cell.");node=["range",v,b.v.toUpperCase()]}
         else node=["ref",v];
-      }else throw Error("Unknown name: "+a.v);
+      }else if(GRID_NAMES.has(v))node=["grid-var",v];else throw Error("Unknown name: "+a.v);
     }else if(a.v==="("){node=expr();need(")")}
     else if(a.v==="[")node=["array",list("]",()=>expr())];
     else if(a.v==="{")node=["object",list("}",()=>{const key=t[i++];if(!key||!["str","id","num"].includes(key.k))throw Error("Object keys must be names or strings.");need(":");return [key.k==="str"?unquote(key.v):key.v,expr()]})];
@@ -166,6 +170,60 @@ const functions={
   ABS:v=>Math.abs(Number(v)),CONCAT:(...v)=>bounded(bounded(v).flat(Infinity).map(display)).join(""),LEN:v=>display(bounded(v)).length,
   UPPER:v=>display(bounded(v)).toUpperCase(),LOWER:v=>display(bounded(v)).toLowerCase(),NOT:v=>!v,AND:(...v)=>v.every(Boolean),OR:(...v)=>v.some(Boolean)
 };
+const GRID_FIELDS=new Set(["value","text","formula","code","action","label","id","classes","hideIf","lockIf","color","background","bold","align"]);
+function generatedSheet(book,title,rows){
+  if(!Array.isArray(rows)||!rows.length||rows.length>MAX_ROWS||rows.some(row=>!Array.isArray(row)||row.length>MAX_COLS))throw Error("Supply a two-dimensional grid within the sheet limits.");
+  const columns=Math.max(...rows.map(r=>r.length));
+  if(!columns||columns*rows.length>1500)throw Error("Generate between 1 and 1,500 cells.");
+  const result=sheet(title),ids=new Set();let totalText=0;
+  for(const existing of book.sheets)for(const m of Object.values(existing.cells))if(m.domId)ids.add(m.domId);
+  result.rows=Math.max(result.rows,rows.length);result.cols=Math.max(result.cols,columns);
+  rows.forEach((row,r)=>row.forEach((value,c)=>{
+    if(value===null)return;
+    const a=address(r,c),m=newCell();
+    const descriptor=value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).some(k=>GRID_FIELDS.has(k))?value:{value};
+    try{
+      if(Object.keys(descriptor).some(k=>!GRID_FIELDS.has(k)))throw Error("Unknown template field.");
+      const input=["value","text","formula","code","action"].filter(k=>Object.hasOwn(descriptor,k));
+      if(input.length>1)throw Error("Set only one of value, text, formula, code or action.");
+      const field=input[0];
+      if(field==="value"){
+        const v=descriptor.value;
+        m.mode=typeof v==="string"?"text":typeof v==="boolean"||v!==null&&typeof v==="object"?"code":"value";
+        m.raw=typeof v==="string"?v:v===null?"":JSON.stringify(bounded(v));
+      }else if(field){
+        if(typeof descriptor[field]!=="string")throw Error(field+" must be text.");
+        m.mode=field==="formula"?"value":field;
+        m.raw=field==="formula"?"="+descriptor[field].trim().replace(/^=/,""):descriptor[field];
+      }
+      if(m.raw.length>(["action","code"].includes(m.mode)||field==="formula"?4000:20000))throw Error("Cell content is too long.");
+      if(descriptor.id!=null){
+        if(typeof descriptor.id!=="string"||!validId(descriptor.id)||ids.has(descriptor.id))throw Error("Use a unique custom ID.");
+        m.domId=descriptor.id;ids.add(m.domId);
+      }
+      if(descriptor.classes!=null){
+        const cls=typeof descriptor.classes==="string"?descriptor.classes.trim().split(/\s+/).filter(Boolean):descriptor.classes;
+        if(!Array.isArray(cls)||cls.length>12||cls.some(k=>typeof k!=="string"||!validClass(k)))throw Error("Use up to 12 valid custom classes.");
+        m.classes=[...new Set(cls)];
+      }
+      for(const k of ["hideIf","lockIf","label"])if(descriptor[k]!=null){
+        if(typeof descriptor[k]!=="string"||descriptor[k].length>(k==="label"?48:4000))throw Error("Invalid "+k+" text.");
+        m[k==="label"?"buttonLabel":k]=descriptor[k].trim();
+      }
+      for(const k of ["color","background"])if(descriptor[k]!=null){
+        if(typeof descriptor[k]!=="string"||!/^#[0-9a-f]{6}$/i.test(descriptor[k]))throw Error("Colors must use #rrggbb.");
+        m.style[k]=descriptor[k];
+      }
+      if(descriptor.bold===true)m.style.bold=true;
+      if(["left","center","right"].includes(descriptor.align))m.style.align=descriptor.align;
+      totalText+=m.raw.length+m.hideIf.length+m.lockIf.length;
+      if(totalText>2_000_000)throw Error("Generated cell content exceeds 2 MB.");
+      result.cells[a]=m;
+    }catch(e){throw Error("Template "+a+": "+e.message)}
+  }));
+  return result;
+}
+
 export function evaluator(b){
   const cache=new Map(),stack=new Set(),keyIndex=new Map();
   for(const s of b.sheets)for(const [a,m] of Object.entries(s.cells)) {keyIndex.set(m.key,[s,a]);if(m.domId)keyIndex.set("#"+m.domId,[s,a])}
@@ -177,18 +235,20 @@ export function evaluator(b){
     if(stack.size>=70)throw Error("Too many nested cell references.");
     const m=s.cells[a];if(!m||m.mode==="image"||m.mode==="action")return null;
     stack.add(k);
+    const roll=budget.allowRoll,grid=budget.grid,generate=budget.allowGenerate;budget.allowRoll=false;budget.grid=null;budget.allowGenerate=false;
     try {
       const val=m.mode==="text"?m.raw:m.mode==="code"||m.raw.startsWith("=")?run(parse(m.raw.replace(/^=/,"")),s,budget):plain(m.raw);
       if(typeof val==="number"&&!Number.isFinite(val))throw Error("Result is not a finite number.");
       if(typeof val==="string"&&val.length>25000)throw Error("Result is too long.");
       bounded(val);cache.set(k,val);return val;
-    }finally{stack.delete(k)}
+    }finally{budget.allowRoll=roll;budget.grid=grid;budget.allowGenerate=generate;stack.delete(k)}
   }
   function run(n,s,budget){
     if(--budget.n<0)throw Error("Calculation limit reached.");
     const go=x=>run(x,s,budget);
     const [k,a,y,z]=n;
     if(k==="lit")return a;
+    if(k==="grid-var"){if(!budget.grid)throw Error(a+" is only available inside a grid template.");return budget.grid[a]}
     if(k==="ref")return calc(s,a,budget);
     if(k==="range"){
       const [r,c]=coords(a),[R,C]=coords(y),out=[];
@@ -204,25 +264,76 @@ export function evaluator(b){
       switch(a){case "+":return bounded((typeof l==="object"&&l!==null?display(bounded(l)):l??0)+(typeof r==="object"&&r!==null?display(bounded(r)):r??0));case "-":return l-r;case "*":return l*r;case "/":return l/r;case "%":return l%r;case "^":case "**":return l**r;case "==":case "===":return l===r;case "!=":case "!==":return l!==r;case "<":return l<r;case ">":return l>r;case "<=":return l<=r;case ">=":return l>=r}
     }
     if(k==="call"){
+      if(a==="MAKEGRID"){
+        if(!budget.allowGenerate||budget.grid)throw Error("makeGrid is only available in Generate Sheet actions.");
+        if(y.length!==3)throw Error("Use makeGrid(rows, columns, cellTemplate).");
+        const rows=go(y[0]),cols=go(y[1]);
+        if(!Number.isInteger(rows)||!Number.isInteger(cols)||rows<1||cols<1||rows>MAX_ROWS||cols>MAX_COLS||rows*cols>1500)throw Error("Generate up to 1,500 cells within the grid's row and column limits.");
+        const out=[];
+        try{
+          for(let r=0;r<rows;r++){
+            const row=[];
+            for(let c=0;c<cols;c++){
+              budget.grid={ROW:r+1,COLUMN:c+1,INDEX:r*cols+c+1,COORD:address(r,c)};
+              const value=bounded(go(y[2]));
+              row.push(value);
+            }
+            out.push(row);
+          }
+        }finally{budget.grid=null}
+        return out;
+      }
       if(a==="IF"){if(y.length<2||y.length>3)throw Error("IF takes two or three values.");return go(y[0])?go(y[1]):y[2]?go(y[2]):null}
       const args=y.map(go);
       if(a==="CELL"){const target=args.length===1?s:lookup(b,args[0]),v=String(args.at(-1)).toUpperCase();if(!target||!coords(v))throw Error("Cell not found.");return calc(target,v,budget)}
       if(a==="CELLID"){const ref=keyIndex.get(String(args[0]))??keyIndex.get("#"+String(args[0]));if(!ref)throw Error("Cell ID not found.");return calc(ref[0],ref[1],budget)}
+      if(a==="ROLL"){
+        if(!budget.allowRoll)throw Error("ROLL only runs in a button action.");
+        const sides=args[0];if(args.length!==1||!Number.isInteger(sides)||sides<2||sides>10000)throw Error("ROLL takes a whole number from 2 to 10,000.");
+        return 1+Math.floor(Math.random()*sides);
+      }
       if(Object.hasOwn(functions,a))return bounded(functions[a](...args));
       throw Error("Unknown function: "+a);
     }
     throw Error("Invalid expression.");
   }
-  return {cell:calc,action(s,raw){
+  const ruleCache=new Map();
+  function condition(s,raw){
+    if(!raw?.trim())return false;
+    const value=run(parse(raw.trim().replace(/^=/,"")),s,{n:12000});
+    if(typeof value!=="boolean")throw Error("A condition must return true or false.");
+    return value;
+  }
+  function presentation(s,a){
+    const m=s.cells[a];
+    if(!m?.hideIf&&!m?.lockIf)return {hidden:false,locked:false,error:""};
+    const key=s.id+":"+a;if(ruleCache.has(key))return ruleCache.get(key);
+    const result={hidden:false,locked:false,error:""};
+    for(const [field,name] of [["hideIf","hidden"],["lockIf","locked"]]){
+      try{result[name]=condition(s,m[field])}catch(e){result[name]=true;result.error+=(result.error?" ":"")+(name==="hidden"?"Visibility":"Lock")+" rule: "+e.message}
+    }
+    if(result.hidden)result.locked=true;
+    ruleCache.set(key,result);return result;
+  }
+  return {cell:calc,condition,presentation,action(s,raw,validateOnly=false){
     const [kind,name,args]=parse(raw);
-    const lengths={OPENSHEET:1,HIDESHEET:1,SHOWSHEET:1,SETCELL:3};
-    if(kind!=="call"||!Object.hasOwn(lengths,name)||args.length!==lengths[name])throw Error('Use openSheet("Name"), hideSheet("Name"), showSheet("Name"), or setCell("Name", "A1", value).');
+    const lengths={OPENSHEET:1,HIDESHEET:1,SHOWSHEET:1,SETCELL:3,GENERATESHEET:2};
+    if(kind!=="call"||!Object.hasOwn(lengths,name)||args.length!==lengths[name])throw Error('Use openSheet("Name"), hideSheet("Name"), showSheet("Name"), setCell("Name", "A1", value), or generateSheet("Name", grid).');
+    if(validateOnly)return {kind:name};
+    if(name==="GENERATESHEET"){
+      if(b.sheets.length>=30)throw Error("A workbook can hold up to 30 sheets.");
+      const title=run(args[0],s,{n:12000});
+      if(typeof title!=="string"||!title.trim()||title.trim().length>50)throw Error("Enter a sheet name between 1 and 50 characters.");
+      if(lookup(b,title.trim()))throw Error("That sheet name is already in use. Pick a new name.");
+      const rows=run(args[1],s,{n:60000,allowGenerate:true,allowRoll:true});
+      return {kind:name,target:generatedSheet(b,title.trim(),rows)};
+    }
     const result=run(args[0],s,{n:12000});if(typeof result!=="string")throw Error("Use a sheet name as text.");const target=lookup(b,result);
     if(!target)throw Error("Sheet not found: "+display(result));
     if(name==="SETCELL"){
       const a=String(run(args[1],s,{n:12000})).toUpperCase();
       if(!coords(a))throw Error("Enter a valid cell coordinate.");
-      const v=bounded(run(args[2],s,{n:12000}));
+      const v=bounded(run(args[2],s,{n:12000,allowRoll:true}));
       const raw=typeof v==="string"?v:v===null?"":JSON.stringify(v);
       if((typeof v==="object"&&v!==null&&raw.length>4000)||raw.length>20000)throw Error("Result is too large for one cell.");
       return {kind:name,target,a,raw,mode:typeof v==="string"?"text":typeof v==="boolean"||typeof v==="object"&&v!==null?"code":"value"};

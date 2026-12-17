@@ -45,3 +45,8 @@ body.ss-page{margin:0;background:#100e1a;color:#f6efff;font-family:system-ui,san
 #ss-app.ss-full{position:fixed;inset:0;z-index:1200;background:#100e1a;overflow:auto;max-width:none;padding:10px clamp(10px,2vw,30px)}
 #ss-app.ss-full #ss-scroll{max-height:65dvh}
 @media(max-width:580px){.ss-head{align-items:flex-start}.ss-head #ss-full{flex:none}.ss-workspace{border-radius:9px}.ss-formula{flex-wrap:wrap}.ss-formula #ss-inline{flex-basis:47%}#ss-app button{min-height:38px}.ss-tools{gap:5px}.ss-head p{font-size:.8rem}}
+
+#ss-grid td.ss-locked:not(.ss-hidden-cell) .ss-content:not(:has(img,button)){padding-right:26px}
+#ss-grid td.ss-locked:not(.ss-hidden-cell)::after{content:"🔒";position:absolute;top:4px;right:4px;font-size:10px;pointer-events:none}
+
+#ss-guide .ss-example{white-space:pre-wrap;padding:10px;background:#100e1a;border-radius:7px}

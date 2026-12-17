@@ -29,6 +29,10 @@ function history(from,to){
 }
 function active(s){if(!s||s.hidden||s.id===book.active)return;book.active=s.id;anchor=selected="A1";scroll.scrollTop=scroll.scrollLeft=0;paint();save()}
 const cell=()=>current().cells[selected];
+function editable(s,a){
+  const rule=engine.presentation(s,a);
+  if(rule.hidden||rule.locked)throw Error(s.name+"!"+a+(rule.hidden?" is hidden.":" is read-only.")+(rule.error?" "+rule.error:" Check Cell rules."));
+}
 function assign(s,a,raw,mode="value"){
   const m=s.cells[a]??newCell();s.cells[a]={...m,raw,mode};
 }
@@ -53,10 +57,13 @@ function selection({focus=false,reveal=false}={}){
   }
   $("address").value=selected;
   const m=cell();
-  $("inline").value=m?.mode==="image"?"":m?.raw??"";
-  $("inline").disabled=!!m&&["image","code","action"].includes(m.mode);
-  $("inline").placeholder=m?.mode==="image"?"Open Cell editor to manage the image":m?.mode==="code"||m?.mode==="action"?"Open Cell editor to edit this code":"Type a value or =SUM(A1:A5)";
+  const rule=engine.presentation(current(),selected);
+  $("inline").value=rule.hidden||m?.mode==="image"?"":m?.raw??"";
+  $("inline").disabled=rule.locked||!!m&&["image","code","action"].includes(m.mode);
+  $("inline").placeholder=rule.error?"Check Cell rules":rule.hidden?"Contents hidden by rule":rule.locked?"Read-only by rule":m?.mode==="image"?"Open Cell editor to manage the image":m?.mode==="code"||m?.mode==="action"?"Open Cell editor to edit this code":"Type a value or =SUM(A1:A5)";
   $("apply").disabled=$("inline").disabled;
+  $("edit").disabled=rule.locked;
+  $("rules").title=rule.error||(rule.hidden?"Contents hidden by rule":rule.locked?"Read-only by rule":"Set conditional visibility and editing");
   const td=document.getElementById(selected);
   if(focus)td?.focus({preventScroll:true});if(reveal)td?.scrollIntoView({block:"nearest",inline:"nearest"});
 }
@@ -89,10 +96,14 @@ function gridPaint(){
         if(m.style.background)content.style.background=m.style.background;
         if(m.style.align)content.style.textAlign=m.style.align;
         if(m.style.bold)content.style.fontWeight="bold";
-        if(m.mode==="image"&&imageAllowed(m.raw)){
+        const rule=engine.presentation(s,a);
+        if(rule.locked){td.classList.add("ss-locked");td.setAttribute("aria-readonly","true")}
+        if(rule.hidden){
+          td.classList.add("ss-hidden-cell");td.title=rule.error||"Contents hidden by rule";td.setAttribute("aria-label",a+", contents hidden");
+        }else if(m.mode==="image"&&imageAllowed(m.raw)){
           const image=el("img");image.alt="Image in "+a;image.src=m.raw;image.loading="lazy";image.style.objectFit=m.fit;content.append(image);
         }else if(m.mode==="action"){
-          const b=el("button","▶ Run");b.type="button";b.dataset.action=a;b.title=m.raw;b.setAttribute("aria-label","Run action in "+a);content.append(b);
+          const label=m.buttonLabel||"Run";const b=el("button",label);b.type="button";b.disabled=rule.locked;b.dataset.action=a;b.title=m.raw;b.setAttribute("aria-label",label+" (action in "+a+")");content.append(b);
         }else{
           const result=evaluated(s,a);
           content.textContent=result.error?"#ERROR!":labelOf(result.value);
@@ -101,6 +112,7 @@ function gridPaint(){
           else if(content.textContent)td.title=content.textContent;
         }
       }
+      if(m&&engine.presentation(s,a).error)td.title=engine.presentation(s,a).error;
       row.append(td);
     }
     tbody.append(row);
@@ -137,14 +149,15 @@ grid.addEventListener("keydown",e=>{
     const [r,c]=coords(selected),s=current(),rr=Math.max(0,Math.min(s.rows-1,r+d[0])),cc=Math.max(0,Math.min(s.cols-1,c+d[1]));
     if(e.key==="Tab"&&rr===r&&cc===c)return;e.preventDefault();choose(address(rr,cc),{extend:e.shiftKey&&e.key!=="Tab",focus:true,reveal:true});
   }else if(e.key==="Enter"||e.key==="F2"){e.preventDefault();openEditor()}
-  else if(["Delete","Backspace"].includes(e.key)){e.preventDefault();clearRange()}
+  else if(["Delete","Backspace"].includes(e.key)){e.preventDefault();guarded(clearRange)}
   else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.length===1){e.preventDefault();if($("inline").disabled){openEditor();return}$("inline").focus();$("inline").value=e.key}
 });
 function clearRange(){
   const [r0,c0,r1,c1]=range(),s=current();
+  for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++)editable(s,address(r,c));
   mutate(()=>{for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const a=address(r,c),m=s.cells[a];if(m)s.cells[a]={...m,raw:"",mode:"value"}}},"Cleared selected cells.");selection({focus:true});
 }
-$("clear").onclick=clearRange;
+$("clear").onclick=()=>guarded(clearRange);
 $("undo").onclick=()=>history(past,future);
 $("redo").onclick=()=>history(future,past);
 app.addEventListener("keydown",e=>{
@@ -170,8 +183,14 @@ function hide(s){
 }
 function runAction(){
   guarded(()=>{
-    const s=current(),m=cell(),{kind,target,a,raw,mode}=engine.action(s,m.raw);
+        const s=current(),m=cell();editable(s,selected);
+    const {kind,target,a,raw,mode}=engine.action(s,m.raw);
+    if(kind==="GENERATESHEET"){
+      mutate(()=>{book.sheets.push(target);book.active=target.id;anchor=selected="A1"},"Generated "+target.name+".");
+      scroll.scrollTop=scroll.scrollLeft=0;selection({focus:true});return;
+    }
     if(kind==="SETCELL"){
+      editable(target,a);
       mutate(()=>{const [r,c]=coords(a);target.rows=Math.max(target.rows,r+1);target.cols=Math.max(target.cols,c+1);assign(target,a,raw,mode)},"Updated "+target.name+"!"+a+".");
       return;
     }
@@ -223,16 +242,16 @@ grid.addEventListener("pointercancel",()=>{resize=null;gridPaint()});
 
 function modeHint(){
   const mode=$("mode").value;
-  $("source-wrap").hidden=mode==="image";$("image-wrap").hidden=mode!=="image";
+  $("source-wrap").hidden=mode==="image";$("image-wrap").hidden=mode!=="image";$("button-wrap").hidden=mode!=="action";
   $("source-label").textContent=mode==="action"?"Action expression":mode==="code"?"Code expression":"Value or formula";
-  $("hint").textContent=mode==="action"?'Examples: openSheet("Sheet 2"), hideSheet("Sheet 2"), showSheet("Sheet 2"), or setCell("Sheet 2", "A1", [1,2,3]).':mode==="code"?'Example: {name: "Willowfin", values: [2, 4, 6]}. No access to your account, browser or network.':mode==="image"?"PNG, JPEG, GIF, WebP or AVIF, up to 1.5 MB. Resize the row and column for more room.":"Start with = to write a formula. Example: =SUM(B2:B6)";
+  $("hint").textContent=mode==="action"?'Examples: openSheet("Sheet 2"), hideSheet("Sheet 2"), showSheet("Sheet 2"), setCell("Sheet 2", "A1", [1,2,3]), or generateSheet("Board", makeGrid(8, 8, "Tile " + COORD)).':mode==="code"?'Example: {name: "Willowfin", values: [2, 4, 6]}. No access to your account, browser or network.':mode==="image"?"PNG, JPEG, GIF, WebP or AVIF, up to 1.5 MB. Resize the row and column for more room.":"Start with = to write a formula. Example: =SUM(B2:B6)";
 }
 function openEditor(){
-  const s=current(),m=cell()??newCell();editPoint={sheet:s.id,a:selected};
+  const s=current(),m=cell()??newCell();if(engine.presentation(s,selected).locked){say("This cell is not editable. Select Cell rules to see why.");return}editPoint={sheet:s.id,a:selected};
   $("cell-title").textContent=s.name+" · "+selected;
   $("mode").value=m.mode;$("source").value=m.mode==="image"?"":m.raw;$("id").value=m.domId;$("classes").value=m.classes.join(" ");
   $("fit").value=m.fit;$("color").value=m.style.color??"";$("fill").value=m.style.background??"";$("align").value=m.style.align??"";$("bold").checked=!!m.style.bold;
-  $("cell-error").textContent="";$("image").value="";imageDraft=m.mode==="image"?m.raw:"";$("view-image").hidden=!imageDraft;
+  $("button-label").value=m.buttonLabel??"";$("cell-error").textContent="";$("image").value="";imageDraft=m.mode==="image"?m.raw:"";$("view-image").hidden=!imageDraft;
   const result=evaluated(s,selected),complex=result.value&&typeof result.value==="object";
   $("result-wrap").hidden=!complex&&!result.error;$("expand").hidden=!complex;
   $("result").textContent=result.error??(complex?JSON.stringify(result.value,null,2):"");
@@ -252,15 +271,15 @@ $("cell-form").onsubmit=e=>{
   e.preventDefault();
   try{
     const s=book.sheets.find(x=>x.id===editPoint.sheet),a=editPoint.a,prev=s.cells[a]??newCell();
-    const mode=$("mode").value,raw=mode==="image"?imageDraft:$("source").value,domId=$("id").value.trim();
+    editable(s,a);const mode=$("mode").value,raw=mode==="image"?imageDraft:$("source").value,domId=$("id").value.trim();
     const classes=[...new Set($("classes").value.trim().split(/\s+/).filter(Boolean))],color=$("color").value.trim(),background=$("fill").value.trim();
     if(domId&&(!validId(domId)||[...book.sheets].some(x=>Object.entries(x.cells).some(([addr,m])=>m.domId===domId&&(x.id!==s.id||addr!==a)))||(document.getElementById(domId)&&document.getElementById(domId)?.closest("td")?.id!==a)))throw Error("Use a unique ID starting with a letter or underscore. Coordinate and site IDs are reserved.");
     if(classes.length>12||classes.some(x=>!validClass(x)))throw Error("Use up to 12 CSS classes with letters, digits, underscores or hyphens. Sheet, row, column and site prefixes are reserved.");
     if([color,background].some(x=>x&&!/^#[0-9a-f]{6}$/i.test(x)))throw Error("Colors must be in #rrggbb format.");
     if(mode==="image"&&!imageAllowed(raw))throw Error("Upload a supported image first.");
     if(["code","action"].includes(mode)&&(!raw.trim()||raw.length>4000))throw Error("Enter a code expression of up to 4,000 characters.");
-    if(mode==="action")engine.action(s,raw);
-    mutate(()=>{s.cells[a]={...prev,mode,raw,domId,classes,fit:$("fit").value,style:{color,background,align:$("align").value,bold:$("bold").checked}}},"Saved "+a+".");
+    if(mode==="action")engine.action(s,raw,true);
+    mutate(()=>{s.cells[a]={...prev,mode,raw,domId,classes,buttonLabel:$("button-label").value.trim(),fit:$("fit").value,style:{color,background,align:$("align").value,bold:$("bold").checked}}},"Saved "+a+".");
     $("cell-dialog").close();selection({focus:true});
   }catch(err){$("cell-error").textContent=err.message}
 };
@@ -272,7 +291,7 @@ $("expand").onclick=()=>{
     if(!rows.length)return;
     if(r+rows.length>=MAX_ROWS||rows.some(row=>c+row.length>MAX_COLS))throw Error("Not enough room below this cell.");
     for(let i=0;i<rows.length;i++)for(let j=0;j<rows[i].length;j++){
-      if(s.cells[address(r+1+i,c+j)]?.raw)throw Error("The cells below are not empty. Move the result or clear the destination.");
+      editable(s,address(r+1+i,c+j));if(s.cells[address(r+1+i,c+j)]?.raw)throw Error("The cells below are not empty. Move the result or clear the destination.");
     }
     mutate(()=>{
       s.rows=Math.max(s.rows,r+rows.length+1);
@@ -280,12 +299,33 @@ $("expand").onclick=()=>{
     },"Expanded below "+selected+".");$("cell-dialog").close();
   }catch(e){$("cell-error").textContent=e.message}
 };
+let rulePoint=null;
+$("rules").onclick=()=>{
+  const s=current(),a=selected,m=cell(),rule=engine.presentation(s,a);
+  rulePoint={sheet:s.id,a};
+  $("rules-title").textContent=s.name+" · "+a+" rules";
+  $("hide-if").value=m?.hideIf??"";$("lock-if").value=m?.lockIf??"";
+  $("rules-error").textContent=rule.error;
+  $("rules-dialog").showModal();
+};
+$("rules-form").onsubmit=e=>{
+  e.preventDefault();
+  const s=book.sheets.find(x=>x.id===rulePoint.sheet),a=rulePoint.a,m=s.cells[a]??newCell();
+  const hideIf=$("hide-if").value.trim(),lockIf=$("lock-if").value.trim();
+  try{
+    try{engine.condition(s,hideIf)}catch(err){throw Error("Hide contents: "+err.message)}
+    try{engine.condition(s,lockIf)}catch(err){throw Error("Lock editing: "+err.message)}
+    mutate(()=>{s.cells[a]={...m,hideIf,lockIf}},"Saved rules for "+a+".");
+    $("rules-dialog").close();selection({focus:true});
+  }catch(err){$("rules-error").textContent=err.message}
+};
 app.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
 
 function pasteText(text){
   if(text.length>2_000_000)throw Error("Paste is too large.");
   const rows=parseDelimited(text,"\t"),[r,c]=coords(selected),s=current();
   if(r+rows.length>MAX_ROWS||rows.some(x=>c+x.length>MAX_COLS))throw Error("Pasted cells do not fit the grid.");
+  rows.forEach((row,i)=>row.forEach((_,j)=>editable(s,address(r+i,c+j))));
   mutate(()=>{
     s.rows=Math.max(s.rows,r+rows.length);
     rows.forEach((row,i)=>{s.cols=Math.max(s.cols,c+row.length);row.forEach((raw,j)=>assign(s,address(r+i,c+j),raw.slice(0,20000)))});
@@ -293,7 +333,7 @@ function pasteText(text){
 }
 function copied(){
   const s=current(),[r0,c0,r1,c1]=range(),out=[];
-  for(let r=r0;r<=r1;r++){const row=[];for(let c=c0;c<=c1;c++){const m=s.cells[address(r,c)];row.push(m?.mode==="image"?"":m?.raw??"")}out.push(row)}
+  for(let r=r0;r<=r1;r++){const row=[];for(let c=c0;c<=c1;c++){const a=address(r,c),m=s.cells[a];row.push(engine.presentation(s,a).hidden||m?.mode==="image"?"":m?.raw??"")}out.push(row)}
   return encodeDelimited(out,"\t");
 }
 grid.addEventListener("paste",e=>{if(e.clipboardData){e.preventDefault();guarded(()=>pasteText(e.clipboardData.getData("text/plain")))}});
@@ -309,7 +349,7 @@ $("save").onclick=()=>download(JSON.stringify(book),book.name+".ptgsheet","appli
 $("csv").onclick=()=>{
   const s=current(),keys=Object.keys(s.cells).filter(a=>s.cells[a].raw!=="").map(coords);
   const r=Math.max(0,...keys.map(x=>x[0])),c=Math.max(0,...keys.map(x=>x[1]));
-  const rows=Array.from({length:r+1},(_,i)=>Array.from({length:c+1},(_,j)=>{const x=evaluated(s,address(i,j));return x.error?"#ERROR!":typeof x.value==="object"?display(x.value):x.value}));
+  const rows=Array.from({length:r+1},(_,i)=>Array.from({length:c+1},(_,j)=>{const a=address(i,j);if(engine.presentation(s,a).hidden)return "";const x=evaluated(s,a);return x.error?"#ERROR!":typeof x.value==="object"?display(x.value):x.value}));
   download("\ufeff"+encodeDelimited(rows,",",true),s.name+".csv","text/csv;charset=utf-8");
 };
 $("xlsx").onclick=async()=>{

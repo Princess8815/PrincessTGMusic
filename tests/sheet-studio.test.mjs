@@ -45,3 +45,49 @@ test("CSV escaping and Excel ZIP output",async()=>{
   assert.deepEqual([...z.slice(0,4)],[80,75,3,4]);assert.match(source,/<c r="A1"><v>6<\/v>/);
   assert.match(source,/<c r="A2" t="inlineStr">/);assert.doesNotMatch(source,/<f>/);
 });
+
+test("cell rules recalculate, survive native saves, and do not reveal hidden cells in Excel",async()=>{
+  const b=workbook(),[s]=b.sheets;
+  put(s,"A1","0");
+  put(s,"D1","private note","text",{hideIf:"A1 === 0",lockIf:"A1 < 2",buttonLabel:"Play"});
+  assert.deepEqual(evaluator(b).presentation(s,"D1"),{hidden:true,locked:true,error:""});
+  const saved=cleanBook(JSON.parse(JSON.stringify(b)));
+  assert.equal(saved.sheets[0].cells.D1.buttonLabel,"Play");
+  assert.equal(saved.sheets[0].cells.D1.hideIf,"A1 === 0");
+  const zip=await exportXlsx(saved);
+  assert.doesNotMatch(await zip.text(),/private note/);
+  put(s,"A1","1");
+  assert.deepEqual(evaluator(b).presentation(s,"D1"),{hidden:false,locked:true,error:""});
+  put(s,"A1","2");
+  assert.deepEqual(evaluator(b).presentation(s,"D1"),{hidden:false,locked:false,error:""});
+  s.cells.D1.hideIf="A1";
+  assert.match(evaluator(b).presentation(s,"D1").error,/true or false/);
+  assert.equal(evaluator(b).presentation(s,"D1").hidden,true);
+});
+test("game buttons can roll dice without randomizing formulas",()=>{
+  const b=workbook(),[s]=b.sheets;
+  put(s,"A1","=ROLL(6)");
+  const calc=evaluator(b);
+  assert.throws(()=>calc.cell(s,"A1"),/button action/);
+  assert.throws(()=>calc.action(s,'setCell("Sheet 1","B1",A1)'),/button action/);
+  const action=calc.action(s,'setCell("Sheet 1","B1",ROLL(6))');
+  assert.ok(+action.raw>=1&&+action.raw<=6);
+});
+test("sheet generation fills a template with per-cell data and unique CSS hooks",()=>{
+  const b=workbook(),[s]=b.sheets;
+  const calc=evaluator(b);
+  const {target}=calc.action(s,'generateSheet("Board",makeGrid(2, 3, {text: "Tile " + COORD, id: "tile-" + COORD, classes:[(ROW + COLUMN) % 2 === 0 && "light" || "dark"], lockIf:"TRUE"}))');
+  assert.equal(target.cells.C2.raw,"Tile C2");
+  assert.equal(target.cells.B2.domId,"tile-B2");
+  assert.deepEqual(target.cells.B2.classes,["light"]);
+  assert.equal(target.cells.B2.lockIf,"TRUE");
+  assert.equal(b.sheets.length,1);
+  assert.throws(()=>calc.action(s,'generateSheet("Board",makeGrid(2, 3,{id:"same"}))'),/unique custom ID/);
+  assert.throws(()=>calc.action(s,'generateSheet("Sheet 1",[[1]])'),/already in use/);
+  assert.throws(()=>calc.action(s,'generateSheet("Board",makeGrid(30, 60, 0))'),/1,500/);
+  assert.throws(()=>calc.condition(s,"COORD==='A1'"),/only available/);
+  const spec=JSON.stringify([[{formula:"1+2"},{action:'setCell("Rooms","C1",9)',label:"Go"}]]);
+  const list=calc.action(s,'generateSheet("Rooms",'+spec+')').target;
+  assert.equal(evaluator({...b,sheets:[s,list]}).cell(list,"A1"),3);
+  assert.equal(list.cells.B1.buttonLabel,"Go");
+});
